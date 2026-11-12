@@ -5,20 +5,20 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
-	"stuntgres/internal/engine/host"
+	"stuntgres/internal/engine/hostroutine"
 	"stuntgres/internal/engine/ids"
 )
 
 // InstallHostDefinitions is pure prepublication descriptor work. Each engine
 // receives its own immutable tokens, even when definitions came from one Driver.
-func (e *Engine) InstallHostDefinitions(definitions []*host.Runtime) error {
+func (e *Engine) InstallHostDefinitions(definitions []*hostroutine.Runtime) error {
 	if len(e.Catalog.HostRuntimes) != 0 {
 		return fmt.Errorf("stuntgres: host inventory already installed")
 	}
 	owner := e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres")
 	index := catalog.ProcedureIndexEdit{Index: e.Catalog.State.ProcedureNames()}
 	for _, source := range definitions {
-		r, err := host.New(source.Definition())
+		r, err := hostroutine.New(source.Definition())
 		if err != nil {
 			return err
 		}

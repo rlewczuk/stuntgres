@@ -2,7 +2,7 @@ package catalog
 
 import (
 	"fmt"
-	"stuntgres/internal/engine/host"
+	"stuntgres/internal/engine/hostroutine"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqltype"
 )
@@ -10,7 +10,7 @@ import (
 // Directional procedures and pairs have real catalog identities. Neither carries
 // an extension Origin nor belongs to the released hstore member cohort.
 type HostConversion struct {
-	Token   *host.Conversion
+	Token   *hostroutine.Conversion
 	Type    *sqltype.Descriptor
 	Handler ids.ObjectAddress
 	From    bool
@@ -20,7 +20,7 @@ type Transform struct {
 	ObjectRevision           ids.DefinitionRevision
 	Type, Language, From, To ids.ObjectAddress
 	SQLType                  *sqltype.Descriptor
-	Runtime                  *host.Runtime
+	Runtime                  *hostroutine.Runtime
 	// SQLDefined records actual SQL declaration provenance, not ownership or a
 	// historical volatility promise. Bootstrap materialization leaves it false.
 	SQLDefined bool

@@ -1,6 +1,6 @@
-// Package host owns immutable application-supplied scalar routine capabilities.
+// Package hostroutine owns immutable application-supplied scalar routine capabilities.
 // It has no catalog, session, SQL execution or mutable callback lookup authority.
-package host
+package hostroutine
 
 import (
 	"context"

@@ -8,7 +8,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/host"
+	"stuntgres/internal/engine/hostroutine"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/sqltype"
@@ -23,18 +23,18 @@ func TestHostTransformCatalogCarriers(t *testing.T) {
 			definition := enginetest.HostOwnerDefinition(nil)
 			if mode == "from-only" {
 				definition.Conversions[0].ToSQL = nil
-				definition.Conversions[0].ToName = host.Name{}
+				definition.Conversions[0].ToName = hostroutine.Name{}
 			}
 			if mode == "to-only" {
 				definition.Conversions[0].FromSQL = nil
-				definition.Conversions[0].FromName = host.Name{}
+				definition.Conversions[0].FromName = hostroutine.Name{}
 			}
-			runtime, err := host.New(definition)
+			runtime, err := hostroutine.New(definition)
 			if err != nil {
 				t.Fatal(err)
 			}
 			e := engine.New()
-			if err = e.InstallHostDefinitions([]*host.Runtime{runtime}); err != nil {
+			if err = e.InstallHostDefinitions([]*hostroutine.Runtime{runtime}); err != nil {
 				t.Fatal(err)
 			}
 			enginetest.Run(t, e, "CREATE EXTENSION hstore")

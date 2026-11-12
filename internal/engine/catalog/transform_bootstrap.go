@@ -1,6 +1,6 @@
 package catalog
 
-import "stuntgres/internal/engine/host"
+import "stuntgres/internal/engine/hostroutine"
 
 // TransformBootstrapEquivalent recognizes only the actual registered directional
 // selection already reconstructed by installation. Identity changes of callback
@@ -10,7 +10,7 @@ func TransformBootstrapEquivalent(v Read, d *Transform) bool {
 	if d == nil || d.SQLDefined || d.Runtime == nil || d.From.ObjectID == 0 || d.To.ObjectID == 0 || (TransformProvider{}).Validate(v, d) != nil {
 		return false
 	}
-	var selected *host.Conversion
+	var selected *hostroutine.Conversion
 	for _, address := range [...]struct {
 		from    bool
 		present bool

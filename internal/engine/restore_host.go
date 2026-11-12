@@ -4,20 +4,20 @@ import (
 	"context"
 	"fmt"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/host"
+	"stuntgres/internal/engine/hostroutine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 )
 
 func decodeRestoreHostRequirement(r *restoreRun, comment string, _ parser.Position) (bool, error) {
-	requirement, recognized, err := host.DecodeRequirement(comment)
+	requirement, recognized, err := hostroutine.DecodeRequirement(comment)
 	if err != nil || !recognized {
 		return recognized, err
 	}
 	if r.hostRequirements[requirement.Provider] {
 		return true, fmt.Errorf("stuntgres: duplicate host runtime prerequisite")
 	}
-	if err = host.ValidateRequirement(requirement, r.stage.Catalog.HostRuntimes); err != nil {
+	if err = hostroutine.ValidateRequirement(requirement, r.stage.Catalog.HostRuntimes); err != nil {
 		return true, err
 	}
 	if r.hostRequirements == nil {
@@ -34,7 +34,7 @@ func finishRestoreHostRequirements(r *restoreRun, ctx context.Context, _ *sessio
 		return fmt.Errorf("stuntgres: unconsumed host pair absence boundary")
 	}
 	for _, descriptor := range r.stage.Catalog.State.Descriptors() {
-		var runtime *host.Runtime
+		var runtime *hostroutine.Runtime
 		switch d := descriptor.(type) {
 		case *catalog.Language:
 			runtime = d.Host

@@ -10,7 +10,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/host"
+	"stuntgres/internal/engine/hostroutine"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/proc"
 	"stuntgres/internal/engine/stored"
@@ -21,56 +21,56 @@ import (
 // not copies. The public reference cohort owns scalar SQL outcomes and replay.
 // This supplement checks the private descriptor/token/frame cleanup boundaries.
 type primitiveOwnerObservation struct {
-	arguments    []host.Object
-	continuation host.ProgramFunc
+	arguments    []hostroutine.Object
+	continuation hostroutine.ProgramFunc
 }
 
-func primitiveOwnerDefinition(typ host.Type, arity int, fault string, observed *primitiveOwnerObservation) host.LanguageDefinition {
-	inputs := make([]host.Type, arity)
+func primitiveOwnerDefinition(typ hostroutine.Type, arity int, fault string, observed *primitiveOwnerObservation) hostroutine.LanguageDefinition {
+	inputs := make([]hostroutine.Type, arity)
 	for i := range inputs {
 		inputs[i] = typ
 	}
-	conversion := host.ConversionDefinition{
+	conversion := hostroutine.ConversionDefinition{
 		ID: string(typ), Type: typ, Bootstrap: true,
-		FromName: host.Name{Schema: "public", Name: "primitive_owner_from"},
-		ToName:   host.Name{Schema: "public", Name: "primitive_owner_to"},
-		FromSQL: func(_ context.Context, v host.SQLValue) (host.Object, error) {
+		FromName: hostroutine.Name{Schema: "public", Name: "primitive_owner_from"},
+		ToName:   hostroutine.Name{Schema: "public", Name: "primitive_owner_to"},
+		FromSQL: func(_ context.Context, v hostroutine.SQLValue) (hostroutine.Object, error) {
 			if v.Type != typ {
-				return host.Object{}, errors.New("wrong primitive carrier input")
+				return hostroutine.Object{}, errors.New("wrong primitive carrier input")
 			}
 			if v.Null {
-				return host.Object{Null: true}, nil
+				return hostroutine.Object{Null: true}, nil
 			}
 			switch typ {
-			case host.Bool:
-				return host.Object{Value: v.Bool}, nil
-			case host.Int4, host.Int8:
-				return host.Object{Value: v.Int64}, nil
-			case host.Text:
-				return host.Object{Value: v.Text}, nil
+			case hostroutine.Bool:
+				return hostroutine.Object{Value: v.Bool}, nil
+			case hostroutine.Int4, hostroutine.Int8:
+				return hostroutine.Object{Value: v.Int64}, nil
+			case hostroutine.Text:
+				return hostroutine.Object{Value: v.Text}, nil
 			}
-			return host.Object{}, errors.New("unsupported primitive")
+			return hostroutine.Object{}, errors.New("unsupported primitive")
 		},
-		ToSQL: func(_ context.Context, v host.Object) (host.SQLValue, error) {
-			out := host.SQLValue{Type: typ, Null: v.Null}
+		ToSQL: func(_ context.Context, v hostroutine.Object) (hostroutine.SQLValue, error) {
+			out := hostroutine.SQLValue{Type: typ, Null: v.Null}
 			if fault == "to-error" {
 				return out, errors.New("primitive owner TO failure")
 			}
 			if !v.Null {
 				switch typ {
-				case host.Bool:
+				case hostroutine.Bool:
 					x, ok := v.Value.(bool)
 					if !ok {
 						return out, errors.New("wrong bool object")
 					}
 					out.Bool = x
-				case host.Int4, host.Int8:
+				case hostroutine.Int4, hostroutine.Int8:
 					x, ok := v.Value.(int64)
 					if !ok {
 						return out, errors.New("wrong integer object")
 					}
 					out.Int64 = x
-				case host.Text:
+				case hostroutine.Text:
 					x, ok := v.Value.(string)
 					if !ok {
 						return out, errors.New("wrong text object")
@@ -80,9 +80,9 @@ func primitiveOwnerDefinition(typ host.Type, arity int, fault string, observed *
 			}
 			switch fault {
 			case "wrong-tag":
-				out.Type = host.Hstore
+				out.Type = hostroutine.Hstore
 			case "extra-payload":
-				out.Hstore = []host.HstoreEntry{}
+				out.Hstore = []hostroutine.HstoreEntry{}
 			case "null-payload":
 				out.Null, out.Bool = true, true
 			case "range":
@@ -95,57 +95,57 @@ func primitiveOwnerDefinition(typ host.Type, arity int, fault string, observed *
 			return out, nil
 		},
 	}
-	program := host.ProgramDefinition{
+	program := hostroutine.ProgramDefinition{
 		ID: "compute", Version: "1", Inputs: inputs, Result: typ,
-		Execute: func(_ context.Context, args []host.Object) (host.Object, error) {
+		Execute: func(_ context.Context, args []hostroutine.Object) (hostroutine.Object, error) {
 			if fault == "program-error" {
-				return host.Object{}, errors.New("primitive owner program failure")
+				return hostroutine.Object{}, errors.New("primitive owner program failure")
 			}
 			if fault == "wrong-object" {
-				return host.Object{Value: struct{}{}}, nil
+				return hostroutine.Object{Value: struct{}{}}, nil
 			}
 			if fault == "null-object" {
-				return host.Object{Null: true, Value: int64(7)}, nil
+				return hostroutine.Object{Null: true, Value: int64(7)}, nil
 			}
 			for _, arg := range args {
 				if arg.Null {
-					return host.Object{Null: true}, nil
+					return hostroutine.Object{Null: true}, nil
 				}
 			}
 			switch typ {
-			case host.Bool:
-				return host.Object{Value: !args[0].Value.(bool)}, nil
-			case host.Int4, host.Int8:
+			case hostroutine.Bool:
+				return hostroutine.Object{Value: !args[0].Value.(bool)}, nil
+			case hostroutine.Int4, hostroutine.Int8:
 				sum := int64(5)
 				for _, arg := range args {
 					sum += arg.Value.(int64)
 				}
-				return host.Object{Value: sum}, nil
-			case host.Text:
-				return host.Object{Value: args[0].Value.(string) + "!"}, nil
+				return hostroutine.Object{Value: sum}, nil
+			case hostroutine.Text:
+				return hostroutine.Object{Value: args[0].Value.(string) + "!"}, nil
 			}
-			return host.Object{}, errors.New("unsupported primitive")
+			return hostroutine.Object{}, errors.New("unsupported primitive")
 		},
 	}
-	return host.LanguageDefinition{
+	return hostroutine.LanguageDefinition{
 		Provider: "primitive-owner", ABIVersion: "1", Name: "primitive_owner",
-		HandlerName: host.Name{Schema: "public", Name: "primitive_owner_handler"},
-		Handler: func(ctx context.Context, program host.ProgramFunc, args []host.Object) (host.Object, error) {
+		HandlerName: hostroutine.Name{Schema: "public", Name: "primitive_owner_handler"},
+		Handler: func(ctx context.Context, program hostroutine.ProgramFunc, args []hostroutine.Object) (hostroutine.Object, error) {
 			observed.arguments, observed.continuation = args, program
 			return program(ctx, args)
 		},
-		Programs: []host.ProgramDefinition{program}, Conversions: []host.ConversionDefinition{conversion},
-		Defaults: []host.DefaultDefinition{{Type:typ,FromID:string(typ),ToID:string(typ)}},
+		Programs: []hostroutine.ProgramDefinition{program}, Conversions: []hostroutine.ConversionDefinition{conversion},
+		Defaults: []hostroutine.DefaultDefinition{{Type: typ, FromID: string(typ), ToID: string(typ)}},
 	}
 }
 
 func TestHostPrimitiveValueValidation(t *testing.T) {
-	for _, typ := range []host.Type{host.Bool, host.Int4, host.Int8, host.Text} {
+	for _, typ := range []hostroutine.Type{hostroutine.Bool, hostroutine.Int4, hostroutine.Int8, hostroutine.Text} {
 		faults := []string{"ok", "wrong-tag", "extra-payload", "null-payload", "wrong-object", "null-object", "program-error", "to-error"}
-		if typ == host.Int4 {
+		if typ == hostroutine.Int4 {
 			faults = append(faults, "range")
 		}
-		if typ == host.Text {
+		if typ == hostroutine.Text {
 			faults = append(faults, "nul", "utf8")
 		}
 		for _, fault := range faults {
@@ -158,21 +158,21 @@ func TestHostPrimitiveValueValidation(t *testing.T) {
 	// Retain the actual five-slot backing on success and both failure exits.
 	for _, fault := range []string{"ok", "program-error", "wrong-tag"} {
 		t.Run("five/"+fault, func(t *testing.T) {
-			primitiveOwnerInvocation(t, host.Int8, 5, fault)
+			primitiveOwnerInvocation(t, hostroutine.Int8, 5, fault)
 		})
 	}
 }
 
-func primitiveOwnerInvocation(t *testing.T, typ host.Type, arity int, fault string) {
+func primitiveOwnerInvocation(t *testing.T, typ hostroutine.Type, arity int, fault string) {
 	t.Helper()
 	observed := new(primitiveOwnerObservation)
 	definition := primitiveOwnerDefinition(typ, arity, fault, observed)
-	runtime, err := host.New(definition)
+	runtime, err := hostroutine.New(definition)
 	if err != nil {
 		t.Fatal(err)
 	}
 	e := engine.New()
-	if err := e.InstallHostDefinitions([]*host.Runtime{runtime}); err != nil {
+	if err := e.InstallHostDefinitions([]*hostroutine.Runtime{runtime}); err != nil {
 		t.Fatal(err)
 	}
 	// Installation mints destination-owned capabilities; the supplied registry
@@ -227,7 +227,7 @@ func primitiveOwnerInvocation(t *testing.T, typ host.Type, arity int, fault stri
 			t.Fatal("primitive default converter borrowed another type or runtime owner")
 		}
 	}
-	foreign, err := host.New(primitiveOwnerDefinition(typ, arity, fault, new(primitiveOwnerObservation)))
+	foreign, err := hostroutine.New(primitiveOwnerDefinition(typ, arity, fault, new(primitiveOwnerObservation)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,15 +235,15 @@ func primitiveOwnerInvocation(t *testing.T, typ host.Type, arity int, fault stri
 		func(h *catalog.HostRoutine) { h.Program = foreign.Program("compute") },
 		func(h *catalog.HostRoutine) { h.Program = source.Program("compute") },
 		func(h *catalog.HostRoutine) {
-			h.Tokens = append([]*host.Conversion(nil), h.Tokens...)
+			h.Tokens = append([]*hostroutine.Conversion(nil), h.Tokens...)
 			h.Tokens[0] = foreign.Conversion(string(typ))
 		},
 		func(h *catalog.HostRoutine) {
-			h.Tokens = append([]*host.Conversion(nil), h.Tokens...)
+			h.Tokens = append([]*hostroutine.Conversion(nil), h.Tokens...)
 			h.Tokens[arity] = foreign.Conversion(string(typ))
 		},
 		func(h *catalog.HostRoutine) {
-			h.Tokens = append([]*host.Conversion(nil), h.Tokens...)
+			h.Tokens = append([]*hostroutine.Conversion(nil), h.Tokens...)
 			h.Tokens[arity] = source.Conversion(string(typ))
 		},
 	} {
@@ -265,11 +265,11 @@ func primitiveOwnerInvocation(t *testing.T, typ host.Type, arity int, fault stri
 		}
 		var value sqltype.Value
 		switch typ {
-		case host.Bool:
+		case hostroutine.Bool:
 			value = sqltype.Boolean(usage.Type, false)
-		case host.Int4, host.Int8:
+		case hostroutine.Int4, hostroutine.Int8:
 			value, err = sqltype.Integer(usage.Type, int64(i+1))
-		case host.Text:
+		case hostroutine.Text:
 			value = sqltype.String(usage.Type, "λ")
 		}
 		if err != nil {

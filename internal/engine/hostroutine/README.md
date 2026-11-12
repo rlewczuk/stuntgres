@@ -1,4 +1,4 @@
-# internal/engine/host
+# internal/engine/hostroutine
 
 Immutable application-provisioned scalar routine contracts and executable tokens.
 This leaf owns no catalog, binder, session, transaction or mutable name fallback.

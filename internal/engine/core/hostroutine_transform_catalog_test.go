@@ -7,7 +7,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/host"
+	"stuntgres/internal/engine/hostroutine"
 	"stuntgres/internal/engine/ids"
 )
 
@@ -51,12 +51,12 @@ func TestHostMaterializationDetachedType(t *testing.T) {
 		}
 	})
 	t.Run("unrelated-same-name", func(t *testing.T) {
-		runtime, err := host.New(enginetest.HostOwnerDefinition(nil))
+		runtime, err := hostroutine.New(enginetest.HostOwnerDefinition(nil))
 		if err != nil {
 			t.Fatal(err)
 		}
 		e := engine.New()
-		if err = e.InstallHostDefinitions([]*host.Runtime{runtime}); err != nil {
+		if err = e.InstallHostDefinitions([]*hostroutine.Runtime{runtime}); err != nil {
 			t.Fatal(err)
 		}
 		enginetest.Run(t, e, "CREATE TYPE hstore AS ENUM ('unrelated')")

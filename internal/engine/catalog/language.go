@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/expr"
-	"stuntgres/internal/engine/host"
+	"stuntgres/internal/engine/hostroutine"
 	"stuntgres/internal/engine/ids"
 )
 
@@ -55,8 +55,8 @@ type Language struct {
 	ACL                     authorization.ACLValue
 	Procedural, Trusted     bool
 	Call, Inline, Validator ids.ObjectAddress
-	Host                    *host.Runtime
-	HostRegistration        *host.Runtime // Original baseline identity; aliases have none.
+	Host                    *hostroutine.Runtime
+	HostRegistration        *hostroutine.Runtime // Original baseline identity; aliases have none.
 }
 
 func (d *Language) Address() ids.ObjectAddress       { return d.ObjectAddress }

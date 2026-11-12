@@ -6,7 +6,7 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
-	"stuntgres/internal/engine/host"
+	"stuntgres/internal/engine/hostroutine"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/proc"
 	"stuntgres/internal/sqltype"
@@ -16,26 +16,26 @@ import (
 // transaction, connection, mutable callback registry or alternate authority.
 func (s *StatementScope) invokeHostRoutine(d *catalog.Procedure, frame *proc.Frame, result sqltype.Usage, admission AuthorizationView) (value sqltype.Value, err error) {
 	ctx := s.executionContext()
-	var inline [4]host.SQLValue
+	var inline [4]hostroutine.SQLValue
 	inputs := inline[:min(len(frame.Parameters), len(inline))]
 	if len(frame.Parameters) > len(inline) {
-		inputs = make([]host.SQLValue, len(frame.Parameters))
+		inputs = make([]hostroutine.SQLValue, len(frame.Parameters))
 	}
 	defer clear(inputs)
 	for i, v := range frame.Parameters {
 		typ := catalog.HostLogicalType(v.Type())
-		inputs[i] = host.SQLValue{Type: typ, Null: v.IsNull()}
+		inputs[i] = hostroutine.SQLValue{Type: typ, Null: v.IsNull()}
 		if v.IsNull() {
 			continue
 		}
 		switch typ {
-		case host.Bool:
+		case hostroutine.Bool:
 			inputs[i].Bool, err = v.Boolean()
-		case host.Int4, host.Int8:
+		case hostroutine.Int4, hostroutine.Int8:
 			inputs[i].Int64, err = v.Integer()
-		case host.Text:
+		case hostroutine.Text:
 			inputs[i].Text, err = v.Text()
-		case host.Hstore:
+		case hostroutine.Hstore:
 			inputs[i].Hstore, err = v.OwnedHstoreEntries(ctx, frame.Inputs[i].Type)
 		default:
 			err = fmt.Errorf("stuntgres: unsupported host input type")
@@ -96,7 +96,7 @@ func (s *StatementScope) invokeHostRoutine(d *catalog.Procedure, frame *proc.Fra
 	admit := func() error { e.Mu.Lock(); defer e.Mu.Unlock(); return readmit() }
 	s.releaseCatalogReservation()
 	e.Mu.Unlock()
-	var output host.SQLValue
+	var output hostroutine.SQLValue
 	func() {
 		defer e.Mu.Lock()
 		tokens := d.Host.Tokens
@@ -132,17 +132,17 @@ func (s *StatementScope) invokeHostRoutine(d *catalog.Procedure, frame *proc.Fra
 		return sqltype.Null(result.Type), nil
 	}
 	switch output.Type {
-	case host.Bool:
+	case hostroutine.Bool:
 		if output.Int64 != 0 || output.Text != "" || output.Hstore != nil {
 			break
 		}
 		return sqltype.Boolean(result.Type, output.Bool), nil
-	case host.Int4, host.Int8:
+	case hostroutine.Int4, hostroutine.Int8:
 		if output.Bool || output.Text != "" || output.Hstore != nil {
 			break
 		}
 		return sqltype.Integer(result.Type, output.Int64)
-	case host.Text:
+	case hostroutine.Text:
 		if output.Bool || output.Int64 != 0 || output.Hstore != nil {
 			break
 		}
@@ -150,7 +150,7 @@ func (s *StatementScope) invokeHostRoutine(d *catalog.Procedure, frame *proc.Fra
 			return value, err
 		}
 		return sqltype.String(result.Type, output.Text), nil
-	case host.Hstore:
+	case hostroutine.Hstore:
 		if output.Bool || output.Int64 != 0 || output.Text != "" || output.Hstore == nil {
 			break
 		}

@@ -9,7 +9,7 @@ import (
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
-	"stuntgres/internal/engine/host"
+	"stuntgres/internal/engine/hostroutine"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
@@ -53,65 +53,65 @@ func BindSelect(t testing.TB, e *core.Engine, op *session.Operation, q string) *
 
 // HostOwnerDefinition is a host language over hstore maps whose conversions, handler and
 // increment program first run check.
-func HostOwnerDefinition(check func() error) host.LanguageDefinition {
+func HostOwnerDefinition(check func() error) hostroutine.LanguageDefinition {
 	enter := func() error {
 		if check != nil {
 			return check()
 		}
 		return nil
 	}
-	from := func(_ context.Context, v host.SQLValue) (host.Object, error) {
+	from := func(_ context.Context, v hostroutine.SQLValue) (hostroutine.Object, error) {
 		if err := enter(); err != nil {
-			return host.Object{}, err
+			return hostroutine.Object{}, err
 		}
 		if v.Null {
-			return host.Object{Null: true}, nil
+			return hostroutine.Object{Null: true}, nil
 		}
-		m := make(host.HstoreMap, len(v.Hstore))
+		m := make(hostroutine.HstoreMap, len(v.Hstore))
 		for _, p := range v.Hstore {
-			m[p.Key] = host.HstoreValue{Text: p.Value, Null: p.Null}
+			m[p.Key] = hostroutine.HstoreValue{Text: p.Value, Null: p.Null}
 		}
-		return host.Object{Value: m}, nil
+		return hostroutine.Object{Value: m}, nil
 	}
-	to := func(_ context.Context, v host.Object) (host.SQLValue, error) {
+	to := func(_ context.Context, v hostroutine.Object) (hostroutine.SQLValue, error) {
 		if err := enter(); err != nil {
-			return host.SQLValue{}, err
+			return hostroutine.SQLValue{}, err
 		}
 		if v.Null {
-			return host.SQLValue{Type: host.Hstore, Null: true}, nil
+			return hostroutine.SQLValue{Type: hostroutine.Hstore, Null: true}, nil
 		}
-		m, ok := v.Value.(host.HstoreMap)
+		m, ok := v.Value.(hostroutine.HstoreMap)
 		if !ok || m == nil {
-			return host.SQLValue{}, errors.New("wrong map")
+			return hostroutine.SQLValue{}, errors.New("wrong map")
 		}
-		entries := make([]host.HstoreEntry, 0, len(m))
+		entries := make([]hostroutine.HstoreEntry, 0, len(m))
 		for k, v := range m {
-			entries = append(entries, host.HstoreEntry{Key: k, Value: v.Text, Null: v.Null})
+			entries = append(entries, hostroutine.HstoreEntry{Key: k, Value: v.Text, Null: v.Null})
 		}
-		return host.SQLValue{Type: host.Hstore, Hstore: entries}, nil
+		return hostroutine.SQLValue{Type: hostroutine.Hstore, Hstore: entries}, nil
 	}
-	program := func(_ context.Context, args []host.Object) (host.Object, error) {
+	program := func(_ context.Context, args []hostroutine.Object) (hostroutine.Object, error) {
 		if err := enter(); err != nil {
-			return host.Object{}, err
+			return hostroutine.Object{}, err
 		}
-		m, ok := args[0].Value.(host.HstoreMap)
+		m, ok := args[0].Value.(hostroutine.HstoreMap)
 		if !ok {
-			return host.Object{}, errors.New("wrong input")
+			return hostroutine.Object{}, errors.New("wrong input")
 		}
 		n, err := strconv.Atoi(m["a"].Text)
 		if err != nil {
-			return host.Object{}, err
+			return hostroutine.Object{}, err
 		}
-		m["a"] = host.HstoreValue{Text: strconv.Itoa(n + 1)}
-		m["c"] = host.HstoreValue{Text: "3"}
-		return host.Object{Value: m}, nil
+		m["a"] = hostroutine.HstoreValue{Text: strconv.Itoa(n + 1)}
+		m["c"] = hostroutine.HstoreValue{Text: "3"}
+		return hostroutine.Object{Value: m}, nil
 	}
-	return host.LanguageDefinition{Provider: "owner-host", ABIVersion: "map-v1", Name: "owner_host", HandlerName: host.Name{Schema: "public", Name: "owner_host_handler"}, Handler: func(ctx context.Context, p host.ProgramFunc, args []host.Object) (host.Object, error) {
+	return hostroutine.LanguageDefinition{Provider: "owner-host", ABIVersion: "map-v1", Name: "owner_host", HandlerName: hostroutine.Name{Schema: "public", Name: "owner_host_handler"}, Handler: func(ctx context.Context, p hostroutine.ProgramFunc, args []hostroutine.Object) (hostroutine.Object, error) {
 		if err := enter(); err != nil {
-			return host.Object{}, err
+			return hostroutine.Object{}, err
 		}
 		return p(ctx, args)
-	}, Conversions: []host.ConversionDefinition{{ID: "map", Type: host.Hstore, Bootstrap: true, FromName: host.Name{Schema: "public", Name: "owner_host_from"}, ToName: host.Name{Schema: "public", Name: "owner_host_to"}, FromSQL: from, ToSQL: to}}, Programs: []host.ProgramDefinition{{ID: "increment", Version: "1", Inputs: []host.Type{host.Hstore}, Result: host.Hstore, Execute: program}}}
+	}, Conversions: []hostroutine.ConversionDefinition{{ID: "map", Type: hostroutine.Hstore, Bootstrap: true, FromName: hostroutine.Name{Schema: "public", Name: "owner_host_from"}, ToName: hostroutine.Name{Schema: "public", Name: "owner_host_to"}, FromSQL: from, ToSQL: to}}, Programs: []hostroutine.ProgramDefinition{{ID: "increment", Version: "1", Inputs: []hostroutine.Type{hostroutine.Hstore}, Result: hostroutine.Hstore, Execute: program}}}
 }
 
 // QueryProbeExpression is an expression whose evaluation calls Probe with the engine context.

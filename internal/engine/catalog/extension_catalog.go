@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/expr"
-	"stuntgres/internal/engine/host"
+	"stuntgres/internal/engine/hostroutine"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/proc"
 	"stuntgres/internal/fts"
@@ -80,7 +80,7 @@ type Procedure struct {
 	// Transforms owns ordered exact pair identities independently of execution.
 	Transforms       *RoutineTransforms
 	PLHandler        PLHandler
-	HostHandler      *host.Runtime
+	HostHandler      *hostroutine.Runtime
 	Host             *HostRoutine
 	HostConversion   *HostConversion
 	Sepgsql          *SepgsqlRoutine

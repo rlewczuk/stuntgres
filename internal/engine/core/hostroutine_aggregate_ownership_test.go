@@ -13,7 +13,7 @@ import (
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/exec"
-	"stuntgres/internal/engine/host"
+	"stuntgres/internal/engine/hostroutine"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/proc"
@@ -59,45 +59,45 @@ func (h *hostAggregateOwnerHost) InvokeAggregateRoutine(ctx context.Context, d *
 	return h.StatementHost.InvokeAggregateRoutine(ctx, d, frame, usage, owner, collation)
 }
 
-func hostAggregateOwnerEngine(t *testing.T, retained *[]host.Object) (*core.Engine, *host.Runtime) {
+func hostAggregateOwnerEngine(t *testing.T, retained *[]hostroutine.Object) (*core.Engine, *hostroutine.Runtime) {
 	t.Helper()
-	definition := host.LanguageDefinition{Provider: "aggregate-owner-host", ABIVersion: "int8-v1", Name: "aggregate_owner_host", HandlerName: host.Name{Schema: "public", Name: "aggregate_owner_handler"}, Handler: func(ctx context.Context, p host.ProgramFunc, args []host.Object) (host.Object, error) {
+	definition := hostroutine.LanguageDefinition{Provider: "aggregate-owner-host", ABIVersion: "int8-v1", Name: "aggregate_owner_host", HandlerName: hostroutine.Name{Schema: "public", Name: "aggregate_owner_handler"}, Handler: func(ctx context.Context, p hostroutine.ProgramFunc, args []hostroutine.Object) (hostroutine.Object, error) {
 		return p(ctx, args)
 	}}
-	definition.Conversions = []host.ConversionDefinition{{ID: "int8", Type: host.Int8, Bootstrap: true, FromName: host.Name{Schema: "public", Name: "aggregate_owner_from"}, ToName: host.Name{Schema: "public", Name: "aggregate_owner_to"}, FromSQL: func(_ context.Context, value host.SQLValue) (host.Object, error) {
-		if value.Type != host.Int8 {
-			return host.Object{}, errors.New("aggregate owner: foreign SQL input")
+	definition.Conversions = []hostroutine.ConversionDefinition{{ID: "int8", Type: hostroutine.Int8, Bootstrap: true, FromName: hostroutine.Name{Schema: "public", Name: "aggregate_owner_from"}, ToName: hostroutine.Name{Schema: "public", Name: "aggregate_owner_to"}, FromSQL: func(_ context.Context, value hostroutine.SQLValue) (hostroutine.Object, error) {
+		if value.Type != hostroutine.Int8 {
+			return hostroutine.Object{}, errors.New("aggregate owner: foreign SQL input")
 		}
 		if value.Null {
-			return host.Object{Null: true}, nil
+			return hostroutine.Object{Null: true}, nil
 		}
-		return host.Object{Value: value.Int64}, nil
-	}, ToSQL: func(_ context.Context, value host.Object) (host.SQLValue, error) {
+		return hostroutine.Object{Value: value.Int64}, nil
+	}, ToSQL: func(_ context.Context, value hostroutine.Object) (hostroutine.SQLValue, error) {
 		if value.Null {
-			return host.SQLValue{Type: host.Int8, Null: true}, nil
+			return hostroutine.SQLValue{Type: hostroutine.Int8, Null: true}, nil
 		}
 		n, ok := value.Value.(int64)
 		if !ok {
-			return host.SQLValue{}, errors.New("aggregate owner: foreign Go result")
+			return hostroutine.SQLValue{}, errors.New("aggregate owner: foreign Go result")
 		}
-		return host.SQLValue{Type: host.Int8, Int64: n}, nil
+		return hostroutine.SQLValue{Type: hostroutine.Int8, Int64: n}, nil
 	}}}
-	definition.Defaults = []host.DefaultDefinition{{Type:host.Int8,FromID:"int8",ToID:"int8"}}
+	definition.Defaults = []hostroutine.DefaultDefinition{{Type: hostroutine.Int8, FromID: "int8", ToID: "int8"}}
 	for _, arity := range []int{1, 2} {
-		inputs := make([]host.Type, arity)
+		inputs := make([]hostroutine.Type, arity)
 		for i := range inputs {
-			inputs[i] = host.Int8
+			inputs[i] = hostroutine.Int8
 		}
 		id := "offset"
 		if arity == 2 {
 			id = "add"
 		}
-		definition.Programs = append(definition.Programs, host.ProgramDefinition{ID: id, Version: "1", Inputs: inputs, Result: host.Int8, Execute: func(ctx context.Context, args []host.Object) (host.Object, error) {
+		definition.Programs = append(definition.Programs, hostroutine.ProgramDefinition{ID: id, Version: "1", Inputs: inputs, Result: hostroutine.Int8, Execute: func(ctx context.Context, args []hostroutine.Object) (hostroutine.Object, error) {
 			if err := ctx.Err(); err != nil {
-				return host.Object{}, err
+				return hostroutine.Object{}, err
 			}
 			if len(args) != arity {
-				return host.Object{}, errors.New("aggregate owner: wrong arity")
+				return hostroutine.Object{}, errors.New("aggregate owner: wrong arity")
 			}
 			*retained = args
 			var sum int64
@@ -106,26 +106,26 @@ func hostAggregateOwnerEngine(t *testing.T, retained *[]host.Object) (*core.Engi
 			}
 			for _, arg := range args {
 				if arg.Null {
-					return host.Object{Null: true}, nil
+					return hostroutine.Object{Null: true}, nil
 				}
 				n, ok := arg.Value.(int64)
 				if !ok {
-					return host.Object{}, errors.New("aggregate owner: foreign Go input")
+					return hostroutine.Object{}, errors.New("aggregate owner: foreign Go input")
 				}
 				if n > 0 && sum > math.MaxInt64-n || n < 0 && sum < math.MinInt64-n {
-					return host.Object{}, errors.New("aggregate owner: int8 overflow")
+					return hostroutine.Object{}, errors.New("aggregate owner: int8 overflow")
 				}
 				sum += n
 			}
-			return host.Object{Value: sum}, nil
+			return hostroutine.Object{Value: sum}, nil
 		}})
 	}
-	runtime, err := host.New(definition)
+	runtime, err := hostroutine.New(definition)
 	if err != nil {
 		t.Fatal(err)
 	}
 	e := engine.New()
-	if err := e.InstallHostDefinitions([]*host.Runtime{runtime}); err != nil {
+	if err := e.InstallHostDefinitions([]*hostroutine.Runtime{runtime}); err != nil {
 		t.Fatal(err)
 	}
 	// Installation clones application definitions into engine-owned capability
@@ -181,7 +181,7 @@ func hostAggregateOwnerBind(t *testing.T, e *core.Engine) (*exec.TransitionAggre
 }
 
 func TestHostAggregateFrameOwnership(t *testing.T) {
-	var retained []host.Object
+	var retained []hostroutine.Object
 	source, runtime := hostAggregateOwnerEngine(t, &retained)
 	for _, q := range []string{
 		"CREATE FUNCTION aggregate_owner_step(s bigint,v bigint) RETURNS bigint LANGUAGE aggregate_owner_host STRICT AS 'add'",
@@ -194,7 +194,7 @@ func TestHostAggregateFrameOwnership(t *testing.T) {
 	if err := engine.Dump(context.Background(), source, &stream); err != nil {
 		t.Fatal(err)
 	}
-	var destinationRetained []host.Object
+	var destinationRetained []hostroutine.Object
 	destination, destinationRuntime := hostAggregateOwnerEngine(t, &destinationRetained)
 	if err := engine.Restore(context.Background(), destination, bytes.NewReader(stream.Bytes())); err != nil {
 		t.Fatal(err)
@@ -319,7 +319,7 @@ func TestHostAggregateFrameOwnership(t *testing.T) {
 	assertHostAggregateSlotsCleared(t, destinationRetained)
 }
 
-func assertHostAggregateSlotsCleared(t *testing.T, values []host.Object) {
+func assertHostAggregateSlotsCleared(t *testing.T, values []hostroutine.Object) {
 	t.Helper()
 	for _, value := range values {
 		if value.Null || value.Value != nil {

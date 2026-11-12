@@ -5,7 +5,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/ddl"
-	"stuntgres/internal/engine/host"
+	"stuntgres/internal/engine/hostroutine"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/role"
 	"stuntgres/internal/engine/storage"
@@ -24,7 +24,7 @@ func newDatabaseRuntime(e *core.Engine, seed *core.Engine, name string, owner au
 	target.Catalog = catalog.NewStore(catalog.Owner{Principals: &e.RoleStore.Domain, ACLAuthority: &e.RoleStore.ACLAuthority, Providers: make(map[ids.OID]catalog.Provider, len(e.Catalog.Providers)), Extensions: e.Catalog.Extensions}, seed.Catalog.NextOID(), seed.Catalog.NextRevision())
 	target.Sepgsql, target.Catalog.Sepgsql = e.Sepgsql, e.Sepgsql
 	for _, registration := range seed.Catalog.HostRuntimes {
-		runtime, err := host.New(registration.Definition())
+		runtime, err := hostroutine.New(registration.Definition())
 		if err != nil {
 			panic("stuntgres: invalid immutable host registry: " + err.Error())
 		}

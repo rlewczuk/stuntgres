@@ -15,7 +15,7 @@ import (
 	"stuntgres/internal/engine/tsdict"
 
 	"stuntgres/internal/engine/hbarules"
-	"stuntgres/internal/engine/host"
+	"stuntgres/internal/engine/hostroutine"
 	"stuntgres/internal/engine/identfile"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/sepgsql"
@@ -50,7 +50,7 @@ type Driver struct {
 	externalProviders   []ExternalSQLProviderDefinition
 	dblinkProvider      string
 	postgresFDWProvider string
-	hostLanguages       []*host.Runtime
+	hostLanguages       []*hostroutine.Runtime
 	textSearchFiles     map[string]string
 	textSearchResources *tsdict.DictionaryFiles
 	identFile           *identfile.Source

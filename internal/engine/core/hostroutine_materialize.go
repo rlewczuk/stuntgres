@@ -6,7 +6,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
-	"stuntgres/internal/engine/host"
+	"stuntgres/internal/engine/hostroutine"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
@@ -44,8 +44,8 @@ func (e *Engine) MaterializeHostConversions(stage *CatalogStage) error {
 	}
 	return nil
 }
-func hostMaterializationTypes(read catalog.Read, hstoreOnly bool) (map[host.Type]*sqltype.Descriptor, error) {
-	types := make(map[host.Type]*sqltype.Descriptor)
+func hostMaterializationTypes(read catalog.Read, hstoreOnly bool) (map[hostroutine.Type]*sqltype.Descriptor, error) {
+	types := make(map[hostroutine.Type]*sqltype.Descriptor)
 	if !hstoreOnly {
 		for _, id := range []sqltype.ID{sqltype.Bool, sqltype.Int4, sqltype.Int8, sqltype.Text} {
 			if typ, ok := read.LookupType(id); ok {
@@ -64,7 +64,7 @@ func hostMaterializationTypes(read catalog.Read, hstoreOnly bool) (map[host.Type
 		if err := (stored.TypeProvider{}).Validate(read, typ); err != nil {
 			return nil, err
 		}
-		types[host.Hstore] = typ.SQLType
+		types[hostroutine.Hstore] = typ.SQLType
 	}
 	return types, nil
 }
@@ -125,7 +125,7 @@ func (e *Engine) materializeHostConversions(stage *CatalogStage, createDirection
 			token := runtime.Conversion(definition.ID)
 			var from, to ids.ObjectAddress
 			for _, direction := range []struct {
-				name          host.Name
+				name          hostroutine.Name
 				present, from bool
 			}{{definition.FromName, definition.FromSQL != nil, true}, {definition.ToName, definition.ToSQL != nil, false}} {
 				if !direction.present {

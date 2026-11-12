@@ -9,7 +9,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/host"
+	"stuntgres/internal/engine/hostroutine"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqltype"
 )
@@ -140,12 +140,12 @@ func TestHostProcedureDeclarationSnapshot(t *testing.T) {
 
 func hostOwnerEngine(t *testing.T, check func() error) (*core.Engine, *catalog.Procedure) {
 	t.Helper()
-	r, err := host.New(enginetest.HostOwnerDefinition(check))
+	r, err := hostroutine.New(enginetest.HostOwnerDefinition(check))
 	if err != nil {
 		t.Fatal(err)
 	}
 	e := engine.New()
-	if err = e.InstallHostDefinitions([]*host.Runtime{r}); err != nil {
+	if err = e.InstallHostDefinitions([]*hostroutine.Runtime{r}); err != nil {
 		t.Fatal(err)
 	}
 	enginetest.Run(t, e, "CREATE EXTENSION hstore")

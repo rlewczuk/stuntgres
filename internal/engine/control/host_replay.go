@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/host"
+	"stuntgres/internal/engine/hostroutine"
 	"stuntgres/internal/engine/ids"
 )
 
@@ -18,16 +18,16 @@ func (s *dumpScript) prepareHostReplay() error {
 		return nil
 	}
 	var prefix []string
-	reserved := make(map[host.Name]bool)
+	reserved := make(map[hostroutine.Name]bool)
 	for _, d := range view.Descriptors() {
 		if p, ok := d.(*catalog.Procedure); ok {
 			if ns, ok := view.Namespace(p.Namespace()); ok {
-				reserved[host.Name{Schema: ns.Name(), Name: p.Name()}] = true
+				reserved[hostroutine.Name{Schema: ns.Name(), Name: p.Name()}] = true
 			}
 		}
 	}
 	serial := 0
-	absences := host.PairAbsences{}
+	absences := hostroutine.PairAbsences{}
 	namespaces := make(map[string]bool)
 	for _, runtime := range view.Owner().HostRuntimes {
 		definition := runtime.Definition()
@@ -41,7 +41,7 @@ func (s *dumpScript) prepareHostReplay() error {
 			}
 		}
 		baseline, handler := false, false
-		directions := make(map[*host.Conversion][2]bool)
+		directions := make(map[*hostroutine.Conversion][2]bool)
 		for _, d := range view.Descriptors() {
 			switch d := d.(type) {
 			case *catalog.Language:
@@ -79,7 +79,7 @@ func (s *dumpScript) prepareHostReplay() error {
 		for _, conversion := range definition.Conversions {
 			present := directions[runtime.Conversion(conversion.ID)]
 			for _, d := range []struct {
-				name                host.Name
+				name                hostroutine.Name
 				registered, present bool
 			}{{conversion.FromName, conversion.FromSQL != nil, present[0]}, {conversion.ToName, conversion.ToSQL != nil, present[1]}} {
 				if d.registered && !d.present {
@@ -107,7 +107,7 @@ func (s *dumpScript) prepareHostReplay() error {
 					if !ok {
 						return fmt.Errorf("stuntgres: missing host pair type namespace")
 					}
-					absences.Pairs = append(absences.Pairs, host.PairAbsence{Provider: runtime.Provider(), ABI: runtime.ABI(), Language: language.Name(), Type: conversion.Type, SQLName: host.Name{Schema: ns.Name(), Name: typ.Name()}})
+					absences.Pairs = append(absences.Pairs, hostroutine.PairAbsence{Provider: runtime.Provider(), ABI: runtime.ABI(), Language: language.Name(), Type: conversion.Type, SQLName: hostroutine.Name{Schema: ns.Name(), Name: typ.Name()}})
 				}
 			}
 		}
@@ -122,7 +122,7 @@ func (s *dumpScript) prepareHostReplay() error {
 	}
 	slices.Sort(namespaceDrops)
 	s.hostHandlerDrops = append(s.hostHandlerDrops, namespaceDrops...)
-	slices.SortFunc(absences.Pairs, func(a, b host.PairAbsence) int {
+	slices.SortFunc(absences.Pairs, func(a, b hostroutine.PairAbsence) int {
 		for _, pair := range [][2]string{{a.Provider, b.Provider}, {a.Language, b.Language}, {a.SQLName.Schema, b.SQLName.Schema}, {a.SQLName.Name, b.SQLName.Name}} {
 			if n := strings.Compare(pair[0], pair[1]); n != 0 {
 				return n
@@ -138,6 +138,6 @@ func (s *dumpScript) prepareHostReplay() error {
 	s.providerStatements = append(prefix, s.providerStatements...)
 	return nil
 }
-func hostQualified(name host.Name) string {
+func hostQualified(name hostroutine.Name) string {
 	return catalog.QuoteIdentifier(name.Schema) + "." + catalog.QuoteIdentifier(name.Name)
 }

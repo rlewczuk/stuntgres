@@ -7,7 +7,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/control"
 	"stuntgres/internal/engine/core"
-	"stuntgres/internal/engine/host"
+	"stuntgres/internal/engine/hostroutine"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
@@ -15,14 +15,14 @@ import (
 )
 
 type hostAbsenceState struct {
-	record   host.PairAbsences
+	record   hostroutine.PairAbsences
 	end      int
 	boundary *parser.SessionAuthorization
 	applied  bool
 }
 
 func decodeRestoreHostAbsences(r *restoreRun, comment string, position parser.Position) (bool, error) {
-	record, recognized, err := host.DecodePairAbsences(comment)
+	record, recognized, err := hostroutine.DecodePairAbsences(comment)
 	if err != nil || !recognized {
 		return recognized, err
 	}
@@ -101,7 +101,7 @@ func afterRestoreHostAbsences(r *restoreRun, op *session.Operation, statement pa
 	stage := e.BeginCatalogStage(read)
 	changed := false
 	for _, absence := range record.record.Pairs {
-		var runtime *host.Runtime
+		var runtime *hostroutine.Runtime
 		for _, candidate := range e.Catalog.HostRuntimes {
 			if candidate.Provider() == absence.Provider && candidate.ABI() == absence.ABI {
 				runtime = candidate

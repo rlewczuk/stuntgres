@@ -3,14 +3,14 @@ package core
 import (
 	"fmt"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/host"
+	"stuntgres/internal/engine/hostroutine"
 )
 
 // hostReplacementMapper resolves only destination registration capabilities;
 // source callbacks never become replacement execution authority.
 func (e *Engine) hostReplacementMapper(state *catalog.State) (func(*catalog.Procedure) error, error) {
-	runtimes := make(map[*host.Runtime]*host.Runtime)
-	runtimeOf := func(source *host.Runtime) (*host.Runtime, error) {
+	runtimes := make(map[*hostroutine.Runtime]*hostroutine.Runtime)
+	runtimeOf := func(source *hostroutine.Runtime) (*hostroutine.Runtime, error) {
 		if source == nil {
 			return nil, nil
 		}
@@ -48,7 +48,7 @@ func (e *Engine) hostReplacementMapper(state *catalog.State) (func(*catalog.Proc
 				if copy.Program == nil {
 					return fmt.Errorf("stuntgres: destination host program is unavailable")
 				}
-				copy.Tokens = make([]*host.Conversion, len(h.Tokens))
+				copy.Tokens = make([]*hostroutine.Conversion, len(h.Tokens))
 				for i, token := range h.Tokens {
 					copy.Tokens[i] = r.Conversion(token.Definition().ID)
 					if copy.Tokens[i] == nil {

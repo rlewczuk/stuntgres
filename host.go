@@ -2,41 +2,41 @@ package stuntgres
 
 import (
 	"fmt"
-	"stuntgres/internal/engine/host"
+	"stuntgres/internal/engine/hostroutine"
 )
 
 // Host capabilities execute explicitly supplied compiled Go code, not source
 // interpreters or PostgreSQL's C ABI. Register before opening any connector.
-type HostName = host.Name
-type HostType = host.Type
+type HostName = hostroutine.Name
+type HostType = hostroutine.Type
 
 const (
-	HostBool   = host.Bool
-	HostInt4   = host.Int4
-	HostInt8   = host.Int8
-	HostText   = host.Text
-	HostHstore = host.Hstore
+	HostBool   = hostroutine.Bool
+	HostInt4   = hostroutine.Int4
+	HostInt8   = hostroutine.Int8
+	HostText   = hostroutine.Text
+	HostHstore = hostroutine.Hstore
 )
 
-type HostHstoreEntry = host.HstoreEntry
-type HostHstoreValue = host.HstoreValue
-type HostHstoreMap = host.HstoreMap
-type HostSQLValue = host.SQLValue
-type HostObject = host.Object
-type HostProgramFunc = host.ProgramFunc
-type HostHandlerFunc = host.HandlerFunc
-type HostFromSQLFunc = host.FromSQLFunc
-type HostToSQLFunc = host.ToSQLFunc
-type HostConversionDefinition = host.ConversionDefinition
-type HostProgramDefinition = host.ProgramDefinition
-type HostDefaultDefinition = host.DefaultDefinition
-type HostLanguageDefinition = host.LanguageDefinition
+type HostHstoreEntry = hostroutine.HstoreEntry
+type HostHstoreValue = hostroutine.HstoreValue
+type HostHstoreMap = hostroutine.HstoreMap
+type HostSQLValue = hostroutine.SQLValue
+type HostObject = hostroutine.Object
+type HostProgramFunc = hostroutine.ProgramFunc
+type HostHandlerFunc = hostroutine.HandlerFunc
+type HostFromSQLFunc = hostroutine.FromSQLFunc
+type HostToSQLFunc = hostroutine.ToSQLFunc
+type HostConversionDefinition = hostroutine.ConversionDefinition
+type HostProgramDefinition = hostroutine.ProgramDefinition
+type HostDefaultDefinition = hostroutine.DefaultDefinition
+type HostLanguageDefinition = hostroutine.LanguageDefinition
 
 // RegisterHostLanguage validates and copies a definition without executing any
 // application callback. Stable provider/ABI/program versions are application
 // promises of compatible semantics and object representation across Drivers.
 func (d *Driver) RegisterHostLanguage(definition HostLanguageDefinition) error {
-	runtime, err := host.New(definition)
+	runtime, err := hostroutine.New(definition)
 	if err != nil {
 		return err
 	}

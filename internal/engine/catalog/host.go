@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-	"stuntgres/internal/engine/host"
+	"stuntgres/internal/engine/hostroutine"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/proc"
 	"stuntgres/internal/sqltype"
@@ -15,9 +15,9 @@ import (
 // Tokens are resolved against genuine current directional catalog declarations.
 type HostRoutine struct {
 	Layout            *proc.Definition
-	Program           *host.Program
+	Program           *hostroutine.Program
 	Converters, Pairs []ids.ObjectAddress
-	Tokens            []*host.Conversion
+	Tokens            []*hostroutine.Conversion
 	outputPlan        proc.ResultPlan
 	outputTuple       *sqltype.Descriptor
 }
@@ -59,7 +59,7 @@ func (d *Procedure) RoutineDefinition() *proc.Definition {
 	}
 	return d.SQL
 }
-func HostRuntimeInstalled(v Read, r *host.Runtime) bool {
+func HostRuntimeInstalled(v Read, r *hostroutine.Runtime) bool {
 	if v.Owner() == nil || r == nil {
 		return false
 	}
@@ -70,22 +70,22 @@ func HostRuntimeInstalled(v Read, r *host.Runtime) bool {
 	}
 	return false
 }
-func HostLogicalType(t *sqltype.Descriptor) host.Type {
+func HostLogicalType(t *sqltype.Descriptor) hostroutine.Type {
 	if t == nil {
 		return ""
 	}
 	if t.IsHstore() {
-		return host.Hstore
+		return hostroutine.Hstore
 	}
 	switch t.ID() {
 	case sqltype.Bool:
-		return host.Bool
+		return hostroutine.Bool
 	case sqltype.Int4:
-		return host.Int4
+		return hostroutine.Int4
 	case sqltype.Int8:
-		return host.Int8
+		return hostroutine.Int8
 	case sqltype.Text:
-		return host.Text
+		return hostroutine.Text
 	}
 	return ""
 }
@@ -101,7 +101,7 @@ func HostResultUsage(layout *proc.Definition) sqltype.Usage {
 	}
 	return layout.Result
 }
-func hostRuntimeOf(d *Procedure) *host.Runtime {
+func hostRuntimeOf(d *Procedure) *hostroutine.Runtime {
 	if d.HostHandler != nil {
 		return d.HostHandler
 	}
@@ -232,9 +232,9 @@ func ValidateHostProcedure(v Read, d *Procedure) error {
 	return nil
 }
 
-func ResolveHostRoutine(v Read, layout *proc.Definition, p *host.Program, language ids.ObjectAddress, associations *RoutineTransforms) (*HostRoutine, error) {
+func ResolveHostRoutine(v Read, layout *proc.Definition, p *hostroutine.Program, language ids.ObjectAddress, associations *RoutineTransforms) (*HostRoutine, error) {
 	count := len(layout.Inputs) + 1
-	h := &HostRoutine{Layout: layout, Program: p, Converters: make([]ids.ObjectAddress, count), Pairs: make([]ids.ObjectAddress, count), Tokens: make([]*host.Conversion, count)}
+	h := &HostRoutine{Layout: layout, Program: p, Converters: make([]ids.ObjectAddress, count), Pairs: make([]ids.ObjectAddress, count), Tokens: make([]*hostroutine.Conversion, count)}
 	if err := h.SetLayout(layout); err != nil {
 		return nil, err
 	}
