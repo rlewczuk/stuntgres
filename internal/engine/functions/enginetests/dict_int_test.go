@@ -6,8 +6,8 @@ import (
 	"reflect"
 	"testing"
 
-	"stuntgres/internal/engine/fts"
 	"stuntgres/internal/engine/functions"
+	"stuntgres/internal/fts"
 )
 
 func TestDictIntKernel(t *testing.T) {

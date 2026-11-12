@@ -10,7 +10,7 @@ import (
 	"strings"
 	"sync"
 
-	"stuntgres/internal/engine/fts"
+	"stuntgres/internal/fts"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype/unicode16"
 )

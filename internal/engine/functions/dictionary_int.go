@@ -3,7 +3,7 @@ package functions
 import (
 	"context"
 
-	"stuntgres/internal/engine/fts"
+	"stuntgres/internal/fts"
 )
 
 // IntDictionary is dict_int's immutable whole-token byte normalizer. The

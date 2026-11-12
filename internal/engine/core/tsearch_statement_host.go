@@ -6,10 +6,10 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core/tsearch"
 	"stuntgres/internal/engine/extension"
-	"stuntgres/internal/engine/fts"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/regobj"
 	"stuntgres/internal/engine/session"
+	"stuntgres/internal/fts"
 	"stuntgres/internal/sqltype"
 )
 

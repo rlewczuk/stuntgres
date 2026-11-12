@@ -7,8 +7,8 @@ import (
 
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/fts"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/fts"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 )

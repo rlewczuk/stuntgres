@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"stuntgres/internal/engine/fts"
+	"stuntgres/internal/fts"
 )
 
 type FTSQueryFunction uint8

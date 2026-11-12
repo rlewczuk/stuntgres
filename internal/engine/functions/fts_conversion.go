@@ -3,7 +3,7 @@ package functions
 import (
 	"fmt"
 	"stuntgres/internal/engine/expr"
-	"stuntgres/internal/engine/fts"
+	"stuntgres/internal/fts"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )

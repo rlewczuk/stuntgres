@@ -1,6 +1,6 @@
 # Immutable FTS scalar values and algebra
 
-`fts` is a stateless leaf below `internal/sqltype`, despite its engine directory.
+`fts` is a stateless leaf below `internal/sqltype`.
 It uses only standard/scalar diagnostic facilities, never catalog, sessions,
 dictionaries or engine authority. Core owns configured normalization/acquisition.
 

@@ -2,7 +2,7 @@ package expr
 
 import (
 	"context"
-	"stuntgres/internal/engine/fts"
+	"stuntgres/internal/fts"
 )
 
 // DictionaryLexizer is the scalar lexical capability borrowed by a phrase

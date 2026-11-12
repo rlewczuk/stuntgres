@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"slices"
 
-	"stuntgres/internal/engine/fts"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/fts"
 )
 
 // TSParser has no owner or ACL. Published descriptors and callback identities

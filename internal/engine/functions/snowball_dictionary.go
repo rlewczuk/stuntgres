@@ -6,7 +6,7 @@ import (
 	"slices"
 	"sync"
 
-	"stuntgres/internal/engine/fts"
+	"stuntgres/internal/fts"
 	"stuntgres/internal/sqltype/unicode16"
 )
 

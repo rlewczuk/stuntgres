@@ -8,8 +8,8 @@ import (
 	"stuntgres/internal/engine/core/tsearch"
 	"stuntgres/internal/engine/dml"
 	"stuntgres/internal/engine/extension"
-	"stuntgres/internal/engine/fts"
 	"stuntgres/internal/engine/stored"
+	"stuntgres/internal/fts"
 	"stuntgres/internal/sqltype"
 
 	"stuntgres/internal/sqlstate"

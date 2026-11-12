@@ -14,7 +14,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"stuntgres/internal/engine/fts"
+	"stuntgres/internal/fts"
 	"stuntgres/internal/sqltype/unicode16"
 )
 

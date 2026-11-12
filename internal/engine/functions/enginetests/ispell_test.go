@@ -8,8 +8,8 @@ import (
 	"sync"
 	"testing"
 
-	"stuntgres/internal/engine/fts"
 	"stuntgres/internal/engine/functions"
+	"stuntgres/internal/fts"
 	"stuntgres/internal/sqlstate"
 )
 

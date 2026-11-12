@@ -12,8 +12,8 @@ import (
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/core/tsearch"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/fts"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/fts"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )

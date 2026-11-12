@@ -3,12 +3,12 @@
 SQL type descriptors and immutable values, text/binary codecs, coercion,
 comparison, operator resolution and type-owned evaluation plans. Catalog
 namespaces, permissions and atomic publication belong to the engine; transport
-framing belongs to `pgserver`, and FTS algebra to `internal/engine/fts`.
+framing belongs to `pgserver`, and FTS algebra to `internal/fts`.
 
 ## Layering
 
 Production dependencies are the standard library, `sqlstate`, `util`,
-`engine/fts`, `internal/xml`, `internal/workadmission` and the local Unicode and
+`internal/fts`, `internal/xml`, `internal/workadmission` and the local Unicode and
 encoding providers. Generated Unicode tables are rebuilt by `make generate`.
 Encoding and embedded time-zone provenance live in the
 [pgencoding18](pgencoding18/README.md) and [tzdata](tzdata/README.md) READMEs.

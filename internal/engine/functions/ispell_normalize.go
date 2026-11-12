@@ -5,7 +5,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"stuntgres/internal/engine/fts"
+	"stuntgres/internal/fts"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )

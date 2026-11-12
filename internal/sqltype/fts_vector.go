@@ -3,7 +3,7 @@ package sqltype
 import (
 	"context"
 	"fmt"
-	"stuntgres/internal/engine/fts"
+	"stuntgres/internal/fts"
 )
 
 type FTSVectorFunction uint8

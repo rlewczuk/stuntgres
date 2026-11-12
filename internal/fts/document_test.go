@@ -74,7 +74,9 @@ func TestFTSParserDocumentClasses(t *testing.T) {
 	assertDocumentTokens(t, "a b", []DocumentToken{{1, "a"}, {12, " "}, {1, "b"}})
 	for _, text := range []string{strings.Repeat("A", 8192), strings.Repeat("🙂", 4096)} {
 		id := int32(1)
-		if text[0] >= 128 { id = 2 }
+		if text[0] >= 128 {
+			id = 2
+		}
 		assertDocumentTokens(t, text, []DocumentToken{{id, text}})
 	}
 	// Test every ASCII byte against the independent RFC/release whitelist;
@@ -82,7 +84,10 @@ func TestFTSParserDocumentClasses(t *testing.T) {
 	for c := range 128 {
 		p := documentParser{text: string(rune(c)), position: documentPosition{width: 1}}
 		want := c >= 33 && c <= 126
-		switch c { case '"', '<', '>', '\\', '^', '`', '{', '|', '}': want = false }
+		switch c {
+		case '"', '<', '>', '\\', '^', '`', '{', '|', '}':
+			want = false
+		}
 		if got := p.matches(documentAction{predicate: p_isurlchar}); got != want {
 			t.Fatalf("URL predicate byte %d: got %v want %v", c, got, want)
 		}
@@ -94,16 +99,23 @@ func TestFTSParserDocumentClasses(t *testing.T) {
 	for _, c := range []rune{'🙂', 'é', '\u0301', '\u0903', '\u200b', '\u00a0', '９'} {
 		p := documentParser{text: string(c), position: documentPosition{width: utf8.RuneLen(c)}}
 		for _, predicate := range []documentPredicate{p_isalpha, p_isalnum} {
-			if !p.matches(documentAction{predicate: predicate}) { t.Fatalf("%U is not alpha/alnum", c) }
+			if !p.matches(documentAction{predicate: predicate}) {
+				t.Fatalf("%U is not alpha/alnum", c)
+			}
 		}
 		for _, predicate := range []documentPredicate{p_isasclet, p_isdigit, p_isxdigit, p_isspace, p_isurlchar} {
-			if p.matches(documentAction{predicate: predicate}) { t.Fatalf("%U matched ASCII class %d", c, predicate) }
+			if p.matches(documentAction{predicate: predicate}) {
+				t.Fatalf("%U matched ASCII class %d", c, predicate)
+			}
 		}
 	}
 }
 
 func TestFTSParserDocumentTransitions(t *testing.T) {
-	tests := []struct { text string; want []DocumentToken }{
+	tests := []struct {
+		text string
+		want []DocumentToken
+	}{
 		{"qwe@efd.r", []DocumentToken{{1, "qwe"}, {12, "@"}, {19, "efd.r"}}},
 		{"readline-4.2", []DocumentToken{{1, "readline"}, {20, "-4.2"}}},
 		{"gist.c.", []DocumentToken{{19, "gist.c"}, {12, "."}}},
@@ -136,21 +148,26 @@ type documentCancelContext struct {
 
 func (c *documentCancelContext) Err() error {
 	c.remaining--
-	if c.remaining <= 0 { return context.Canceled }
+	if c.remaining <= 0 {
+		return context.Canceled
+	}
 	return nil
 }
 
 func TestFTSParserDocumentCancellation(t *testing.T) {
-	tests := []struct { name, text string; boundary int }{
+	tests := []struct {
+		name, text string
+		boundary   int
+	}{
 		{"before", "Word", 1},
 		{"singleToken", strings.Repeat("a", 8192), 2},
-		{"hostLookahead", "a@"+strings.Repeat("b", 8192)+".com", 2},
-		{"pathLookahead", "example.com/"+strings.Repeat("a", 8192), 2},
+		{"hostLookahead", "a@" + strings.Repeat("b", 8192) + ".com", 2},
+		{"pathLookahead", "example.com/" + strings.Repeat("a", 8192), 2},
 		// The whole hyphenated word is recognized after 4099 steps; the
 		// eighteenth Err call is inside component replay, not initial scan.
-		{"hyphenReplay", strings.Repeat("a", 4096)+"-b", 18},
-		{"tentativeStack", "a"+strings.Repeat("-a", 4096)+".", 2},
-		{"completedPrefix", "Word "+strings.Repeat("a", 8192), 2},
+		{"hyphenReplay", strings.Repeat("a", 4096) + "-b", 18},
+		{"tentativeStack", "a" + strings.Repeat("-a", 4096) + ".", 2},
+		{"completedPrefix", "Word " + strings.Repeat("a", 8192), 2},
 		{"finalization", "Word", 2},
 	}
 	for _, tt := range tests {
@@ -161,7 +178,9 @@ func TestFTSParserDocumentCancellation(t *testing.T) {
 			if !errors.Is(err, context.Canceled) || got != nil {
 				t.Fatalf("cancellation published %#v, error %v", got, err)
 			}
-			if tt.text != before { t.Fatal("input mutated") }
+			if tt.text != before {
+				t.Fatal("input mutated")
+			}
 			assertDocumentTokens(t, "Word", []DocumentToken{{1, "Word"}})
 		})
 	}

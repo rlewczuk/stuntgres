@@ -10,7 +10,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"stuntgres/internal/engine/fts"
+	"stuntgres/internal/fts"
 	"stuntgres/internal/sqlstate"
 )
 

@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"stuntgres/internal/engine/fts"
+	"stuntgres/internal/fts"
 )
 
 func TestSnowballFrenchDictionaryResources(t *testing.T) {

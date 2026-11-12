@@ -11,11 +11,11 @@ import (
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/extension"
-	"stuntgres/internal/engine/fts"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/schemacmds"
 	"stuntgres/internal/engine/session"
+	"stuntgres/internal/fts"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )

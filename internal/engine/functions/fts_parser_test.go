@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"stuntgres/internal/engine/expr"
-	"stuntgres/internal/engine/fts"
+	"stuntgres/internal/fts"
 	"stuntgres/internal/sqltype"
 )
 

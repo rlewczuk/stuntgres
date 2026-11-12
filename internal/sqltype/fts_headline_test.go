@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"stuntgres/internal/engine/fts"
+	"stuntgres/internal/fts"
 )
 
 func TestFTSHeadlineTypedPlan(t *testing.T) {

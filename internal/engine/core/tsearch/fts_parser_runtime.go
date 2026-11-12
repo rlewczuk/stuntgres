@@ -4,9 +4,9 @@ import (
 	"fmt"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/fts"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/regobj"
+	"stuntgres/internal/fts"
 	"stuntgres/internal/sqltype"
 
 	"stuntgres/internal/sqlstate"

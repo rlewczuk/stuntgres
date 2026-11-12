@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"stuntgres/internal/engine/fts"
+	"stuntgres/internal/fts"
 )
 
 func (v Value) AccumulateFTSStatistics(ctx context.Context, mask byte, into fts.Statistics) error {

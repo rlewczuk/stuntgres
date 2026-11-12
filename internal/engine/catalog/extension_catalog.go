@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/expr"
-	"stuntgres/internal/engine/fts"
 	"stuntgres/internal/engine/host"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/proc"
+	"stuntgres/internal/fts"
 	"stuntgres/internal/sqltype"
 )
 

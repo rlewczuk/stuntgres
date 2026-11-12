@@ -29,6 +29,8 @@
   Subpackages never import the root engine.
 - `internal/sqltype`: type descriptors, I/O codecs, coercion and comparison. Reuse
   it instead of adding adapter-local conversions.
+- `internal/fts`: immutable FTS scalar values and algebra, without engine authority;
+  read its [contract](internal/fts/README.md) for FTS library work.
 - `internal/util`: SQL-independent data structures (e.g. `PersistentMap`); stdlib only.
 - `internal/sqlstate`: shared SQL errors; root `Error` aliases it. Tests assert the
   SQLState interface, not `*pq.Error`.

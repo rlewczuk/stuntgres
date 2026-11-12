@@ -3,7 +3,7 @@ package sqltype
 import (
 	"context"
 	"fmt"
-	"stuntgres/internal/engine/fts"
+	"stuntgres/internal/fts"
 )
 
 func IsFTS(id ID) bool { return id == TSVector || id == TSQuery }

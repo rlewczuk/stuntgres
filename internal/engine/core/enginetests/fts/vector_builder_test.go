@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"stuntgres/internal/engine/fts"
+	"stuntgres/internal/fts"
 	"testing"
 )
 

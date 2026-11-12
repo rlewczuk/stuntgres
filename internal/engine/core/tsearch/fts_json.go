@@ -2,7 +2,7 @@ package tsearch
 
 import (
 	"context"
-	"stuntgres/internal/engine/fts"
+	"stuntgres/internal/fts"
 	"stuntgres/internal/sqltype"
 )
 

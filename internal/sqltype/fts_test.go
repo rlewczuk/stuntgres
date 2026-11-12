@@ -3,7 +3,7 @@ package sqltype
 import (
 	"context"
 	"strings"
-	"stuntgres/internal/engine/fts"
+	"stuntgres/internal/fts"
 	"testing"
 )
 

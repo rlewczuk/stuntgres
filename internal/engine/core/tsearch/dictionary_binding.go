@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
-	"stuntgres/internal/engine/fts"
+	"stuntgres/internal/fts"
 )
 
 // dictionaryBinding owns only captured immutable metadata/runtime. A session,

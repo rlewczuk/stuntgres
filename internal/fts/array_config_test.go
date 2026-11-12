@@ -128,7 +128,7 @@ func (c *arrayConfigPhaseContext) Err() error {
 	frames := runtime.CallersFrames(pcs[:n])
 	for {
 		frame, more := frames.Next()
-		if strings.HasPrefix(frame.Function, "stuntgres/internal/engine/fts.") {
+		if strings.HasPrefix(frame.Function, "stuntgres/internal/fts.") {
 			if strings.Contains(frame.Function, c.phase) {
 				c.remaining--
 				if c.remaining == 0 {

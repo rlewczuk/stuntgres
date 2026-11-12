@@ -223,7 +223,7 @@ func TestFTSMatchCancellation(t *testing.T) {
 			}
 		}
 		for _, tc := range []struct {
-			name string
+			name        string
 			left, right []int
 		}{
 			{"left_leading_then_pairs", all, all[1:]},
