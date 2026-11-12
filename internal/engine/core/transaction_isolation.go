@@ -141,9 +141,9 @@ func (s *StatementScope) snapshotPhase(stmt parser.Statement) error {
 	if !session.SnapshotStatement(stmt) {
 		return nil
 	}
-	previous := s.snapshotTargetAdmission
-	s.snapshotTargetAdmission = session.SnapshotTargetAdmission(stmt)
-	defer func() { s.snapshotTargetAdmission = previous }()
+	previous := s.snap.targetAdmission
+	s.snap.targetAdmission = session.SnapshotTargetAdmission(stmt)
+	defer func() { s.snap.targetAdmission = previous }()
 	return s.snapshotDataPhaseForUtility(stmt)
 }
 
@@ -160,7 +160,7 @@ func (s *StatementScope) snapshotDataPhaseForUtility(statement parser.Statement)
 	if err := s.AcquireSerializableSnapshot(); err != nil {
 		return err
 	}
-	if t.SnapshotSet && !t.NeedsSnapshotProjection(t.Roots) && s.currentSnapshot != nil {
+	if t.SnapshotSet && !t.NeedsSnapshotProjection(t.Roots) && s.snap.current != nil {
 		return nil
 	}
 	sess := s.Op.Session
@@ -235,7 +235,7 @@ func (s *StatementScope) snapshotDataPhaseForUtility(statement parser.Statement)
 // and tuple frontier together. Engine.mu is held, and stable owner acquisition
 // (including any SSI safe-snapshot wait) has already completed.
 func (e *Engine) captureStatementSnapshotLocked(s *StatementScope) error {
-	if s.currentSnapshot != nil {
+	if s.snap.current != nil {
 		return nil
 	}
 	t := s.Owner
@@ -243,10 +243,10 @@ func (e *Engine) captureStatementSnapshotLocked(s *StatementScope) error {
 		if !t.SnapshotSet || t.CurrentSnapshot == nil {
 			return sqlstate.New("55000", "no active transaction snapshot")
 		}
-		s.currentSnapshot, s.snapshotFrontier = t.CurrentSnapshot, t.Frontier
-		e.advertiseActivitySnapshotLocked(t.Ref, s.currentSnapshot)
-		if s.exportRootDemand {
-			s.exportCapture = &exportedSnapshot{roots: t.Roots, catalog: t.SequenceCatalog, frontier: t.Frontier, snapshot: t.CurrentSnapshot, xmin: e.Visibility.Entries[t.Ref].Xmin}
+		s.snap.current, s.snap.frontier = t.CurrentSnapshot, t.Frontier
+		e.advertiseActivitySnapshotLocked(t.Ref, s.snap.current)
+		if s.snap.exportRootDemand {
+			s.snap.exportCapture = &exportedSnapshot{roots: t.Roots, catalog: t.SequenceCatalog, frontier: t.Frontier, snapshot: t.CurrentSnapshot, xmin: e.Visibility.Entries[t.Ref].Xmin}
 		}
 		return nil
 	}
@@ -254,14 +254,14 @@ func (e *Engine) captureStatementSnapshotLocked(s *StatementScope) error {
 	if err != nil {
 		return err
 	}
-	s.currentSnapshot, s.snapshotFrontier = snapshot, e.Visibility.CommitSeq()
+	s.snap.current, s.snap.frontier = snapshot, e.Visibility.CommitSeq()
 	e.advertiseActivitySnapshotLocked(t.Ref, snapshot)
-	if s.exportRootDemand {
+	if s.snap.exportRootDemand {
 		xmin, err := e.Visibility.SnapshotLocked(t.Ref, false)
 		if err != nil {
 			return err
 		}
-		s.exportCapture = &exportedSnapshot{roots: session.CommittedRoots(e.Catalog.State, &e.Storage), catalog: e.Catalog.State, frontier: s.snapshotFrontier, snapshot: snapshot, xmin: xmin}
+		s.snap.exportCapture = &exportedSnapshot{roots: session.CommittedRoots(e.Catalog.State, &e.Storage), catalog: e.Catalog.State, frontier: s.snap.frontier, snapshot: snapshot, xmin: xmin}
 	}
 	s.retainSnapshotTargetRootsLocked(e)
 	// RC retains the command pair and admitted target roots, not transaction-wide

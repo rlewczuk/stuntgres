@@ -13,26 +13,26 @@ import (
 // NoteUtilityExpressionDemandLocked consumes an already cooked executable
 // recipe. It never binds, folds, authorizes or evaluates it. Engine.mu is held.
 func (s *StatementScope) NoteUtilityExpressionDemandLocked(read catalog.Read, node expr.Expr) {
-	if s.exportRootDemand || node == nil {
+	if s.snap.exportRootDemand || node == nil {
 		return
 	}
 	plan.WalkExpression(node, func(child expr.Expr) { s.noteUtilityNodeDemandLocked(read, child) })
 }
 
 func (s *StatementScope) noteUtilityNodeDemandLocked(read catalog.Read, node expr.Expr) {
-	if s.exportRootDemand {
+	if s.snap.exportRootDemand {
 		return
 	}
-	s.exportRootDemand = expressionExportRootDemand(read, node)
+	s.snap.exportRootDemand = expressionExportRootDemand(read, node)
 	s.NoteUtilityTypeDemandLocked(read, node.ResultUsage().Type)
 }
 
 func (s *StatementScope) NoteUtilityTypeDemandLocked(read catalog.Read, typ *sqltype.Descriptor) {
-	if s.exportRootDemand {
+	if s.snap.exportRootDemand {
 		return
 	}
 	var active [16]*sqltype.Descriptor
-	s.exportRootDemand = utilityTypeExportDemand(read, typ, active[:0])
+	s.snap.exportRootDemand = utilityTypeExportDemand(read, typ, active[:0])
 }
 
 func utilityTypeExportDemand(read catalog.Read, typ *sqltype.Descriptor, active []*sqltype.Descriptor) bool {
@@ -76,21 +76,21 @@ func utilityTypeExportDemand(read catalog.Read, typ *sqltype.Descriptor, active 
 }
 
 func (s *StatementScope) NoteUtilityRoutineDemandLocked(read catalog.Read, address ids.ObjectAddress) {
-	if s.exportRootDemand {
+	if s.snap.exportRootDemand {
 		return
 	}
 	if routine, ok := read.Procedure(address); ok {
-		s.exportRootDemand = exec.RoutineExportRootDemand(read, routine)
+		s.snap.exportRootDemand = exec.RoutineExportRootDemand(read, routine)
 	}
 }
 
 func (s *StatementScope) NoteUtilityWriteDemandLocked(read catalog.Read, defaults []expr.Expr, generations map[int32]catalog.ColumnGeneration, checks []catalog.CheckConstraint) {
-	if s.exportRootDemand {
+	if s.snap.exportRootDemand {
 		return
 	}
 	_ = analyze.VisitRetainedWriteExpressions(defaults, generations, checks, func(node expr.Expr) error {
 		s.noteUtilityNodeDemandLocked(read, node)
-		if s.exportRootDemand {
+		if s.snap.exportRootDemand {
 			return errExportRootDemand
 		}
 		return nil
@@ -100,14 +100,14 @@ func (s *StatementScope) NoteUtilityWriteDemandLocked(read catalog.Read, default
 // NoteOpaqueUtilityExportDemandLocked is only for specifically still-unbound
 // executable descendant recipes or not-yet-selectable index rebuild execution
 // at a genuine executor boundary. It is not a flag for ALTER TABLE in general.
-func (s *StatementScope) NoteOpaqueUtilityExportDemandLocked() { s.exportRootDemand = true }
+func (s *StatementScope) NoteOpaqueUtilityExportDemandLocked() { s.snap.exportRootDemand = true }
 
 // AcquireUtilityExpressionSnapshot is called unlocked immediately before the
 // first runtime preflight/Eval, after the complete possible recipe closure was
 // classified. Historical ALTER scan/rewrite frontiers remain independent: this
 // is a genuine active expression pair, never roots reconstructed for that cut.
 func (s *StatementScope) AcquireUtilityExpressionSnapshot() error {
-	if s.exportRootDemand && s.currentSnapshot != nil && s.exportCapture == nil && !s.Owner.Isolation.Stable() {
+	if s.snap.exportRootDemand && s.snap.current != nil && s.snap.exportCapture == nil && !s.Owner.Isolation.Stable() {
 		return ids.ErrCatalogReplaced
 	}
 	return s.snapshotDataPhase()
@@ -144,7 +144,7 @@ func (h *statementHost) PrepareUtilityIndexSnapshot(read catalog.Read, indexes [
 	s := h.scope()
 	e := s.Engine()
 	e.Mu.Lock()
-	executable := s.exportRootDemand
+	executable := s.snap.exportRootDemand
 	for _, relation := range indexes {
 		s.NoteUtilityIndexDemandLocked(read, relation)
 		if definition := relation.SQLIndex; definition != nil {
@@ -155,7 +155,7 @@ func (h *statementHost) PrepareUtilityIndexSnapshot(read catalog.Read, indexes [
 		}
 	}
 	e.Mu.Unlock()
-	if !executable && !s.exportRootDemand {
+	if !executable && !s.snap.exportRootDemand {
 		return nil
 	}
 	return s.AcquireUtilityExpressionSnapshot()

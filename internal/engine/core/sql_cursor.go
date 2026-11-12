@@ -48,9 +48,7 @@ type sqlCursor struct {
 	state                                       exec.State
 	stage                                       *exec.Stage
 	authority                                   *exec.Authority
-	currentSnapshot                             *sqltype.Snapshot
-	snapshotFrontier                            ids.CommitSeq
-	exportCapture                               *exportedSnapshot
+	snap                                        snapshotState
 	foreignOwner                                *exec.ForeignScanOwner
 	rlsPrograms                                 []*rowSecurityProgram // Admitted clause state and nested source pins.
 	scroll                                      bool
@@ -125,8 +123,8 @@ func (c *sqlCursor) releaseProducer(ctx context.Context) error {
 	c.visibilityCatalog = catalog.Read{}
 	c.routineDependencies = nil
 	c.routineAuth = AuthorizationView{}
-	c.currentSnapshot, c.snapshotFrontier = nil, 0
-	c.exportCapture = nil
+	c.snap.current, c.snap.frontier = nil, 0
+	c.snap.exportCapture = nil
 	if c.authority != nil {
 		c.authority.Host = nil
 		c.authority.RoutineInitialization = exec.RoutineInitialization{}
@@ -283,8 +281,8 @@ func (s *StatementScope) installCursor(declaration *parser.DeclareCursor, reques
 		routineDependencies: s.RoutineDependencies, routineAuth: s.RoutineAuth,
 		deparseAuth: s.Inquiry.deparseAuth, deparsePath: s.Inquiry.DeparsePath, collationPath: s.Inquiry.collationPath, visibilityCatalog: s.Inquiry.visibilityCatalog,
 		visibilityRelationPath: s.Inquiry.visibilityRelationPath, visibilityOtherPath: s.Inquiry.visibilityOtherPath}
-	c.currentSnapshot, c.snapshotFrontier = s.currentSnapshot, s.snapshotFrontier
-	c.exportCapture = s.exportCapture
+	c.snap.current, c.snap.frontier = s.snap.current, s.snap.frontier
+	c.snap.exportCapture = s.snap.exportCapture
 	c.plReadOnly = plLoopReadOnly(declaration.Query, root)
 	c.statement, c.created = declaration.Source, created
 	c.scroll = scroll
@@ -400,8 +398,8 @@ func (c *sqlCursor) motionInput(s *StatementScope) exec.CursorInput {
 // The operation, ticket, owner, command and write roots belong to the freshly
 // admitted FETCH; the initialized producer retains DECLARE's routine authority.
 func (c *sqlCursor) admit(s *StatementScope) {
-	s.currentSnapshot, s.snapshotFrontier = c.currentSnapshot, c.snapshotFrontier
-	s.exportCapture = c.exportCapture
+	s.snap.current, s.snap.frontier = c.snap.current, c.snap.frontier
+	s.snap.exportCapture = c.snap.exportCapture
 	s.QuerySources, s.QueryLockContext = c.leaves, c.locks
 	s.Inquiry.CommentCatalog, s.Inquiry.commentRoles = c.catalog, c.roles
 	s.Inquiry.databaseName = c.databaseName

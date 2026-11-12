@@ -668,7 +668,7 @@ func (s *StatementScope) execute(stmt parser.Statement, count int, importFrame F
 		if err := s.AcquireRelation(stmt, true); err != nil {
 			return Result{}, err
 		}
-		s.exportRootDemand = true
+		s.snap.exportRootDemand = true
 		if err := s.snapshotPhase(stmt); err != nil {
 			return Result{}, err
 		}

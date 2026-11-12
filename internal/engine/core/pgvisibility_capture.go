@@ -14,8 +14,8 @@ import (
 func (h *statementHost) PgvisibilityHorizonLocked(owners []*session.TransactionOwner) storage.VisibilityHorizon {
 	s, e := h.scope(), h.scope().Engine()
 	known := make(map[ids.TxRef]ids.CommitSeq, len(owners))
-	if s.currentSnapshot != nil {
-		known[s.TxRef] = s.snapshotFrontier
+	if s.snap.current != nil {
+		known[s.TxRef] = s.snap.frontier
 	}
 	for _, owner := range owners {
 		if owner != s.Owner && owner.Isolation.Stable() && owner.SnapshotSet && owner.CurrentSnapshot != nil && (owner.State == session.TxActive || owner.State == session.TxImplicit) && owner.Ref.Domain() == s.TxRef.Domain() && owner.Ref.Epoch() == s.TxRef.Epoch() {

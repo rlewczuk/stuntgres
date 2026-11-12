@@ -57,13 +57,7 @@ type sqlRoutineScratch struct {
 	autoExplainFamily         *bool
 	autoExplainCompletions    []*autoExplainFrame
 	autoExplainStatement      parser.Statement
-	currentSnapshot           *sqltype.Snapshot
-	snapshotFrontier          ids.CommitSeq
-	exportCapture             *exportedSnapshot
-	exportRootDemand          bool
-	snapshotTarget            visibility.Root
-	snapshotTargets           map[ids.ObjectAddress]visibility.Root
-	snapshotTargetAdmission   bool
+	snap                      snapshotState
 	command                   ruleCommandScratch
 	mutations                 []StatementMutation
 	activeMutation            int
@@ -113,10 +107,8 @@ func (s *StatementScope) sqlRoutineScratch() sqlRoutineScratch {
 		statementStatsMove:        s.statementStatsMove,
 		autoExplain:               s.autoExplain, autoExplainFamily: s.autoExplainFamily, autoExplainCompletions: s.autoExplainCompletions,
 		autoExplainStatement: s.autoExplainStatement,
-		currentSnapshot:      s.currentSnapshot, snapshotFrontier: s.snapshotFrontier,
-		exportCapture: s.exportCapture, exportRootDemand: s.exportRootDemand,
-		snapshotTarget: s.snapshotTarget, snapshotTargets: s.snapshotTargets, snapshotTargetAdmission: s.snapshotTargetAdmission,
-		command: s.ruleScratch(), mutations: s.mutations, activeMutation: s.ActiveMutation, cteInvocation: s.cteInvocation,
+		snap:                 s.snap,
+		command:              s.ruleScratch(), mutations: s.mutations, activeMutation: s.ActiveMutation, cteInvocation: s.cteInvocation,
 		activeViews: s.ViewCreationOrZero().Active, inheritance: s.Inheritance,
 		materialized: s.MaterializedSlot,
 		truncate:     s.truncateSlot,
@@ -147,9 +139,7 @@ func (s *StatementScope) installSQLRoutineScratch(c sqlRoutineScratch) {
 	s.statementStatsMove = c.statementStatsMove
 	s.autoExplain, s.autoExplainFamily, s.autoExplainCompletions = c.autoExplain, c.autoExplainFamily, c.autoExplainCompletions
 	s.autoExplainStatement = c.autoExplainStatement
-	s.currentSnapshot, s.snapshotFrontier = c.currentSnapshot, c.snapshotFrontier
-	s.exportCapture, s.exportRootDemand = c.exportCapture, c.exportRootDemand
-	s.snapshotTarget, s.snapshotTargets, s.snapshotTargetAdmission = c.snapshotTarget, c.snapshotTargets, c.snapshotTargetAdmission
+	s.snap = c.snap
 	s.mutations, s.ActiveMutation, s.cteInvocation = c.mutations, c.activeMutation, c.cteInvocation
 	s.setActiveViews(c.activeViews)
 	s.Inheritance = c.inheritance
@@ -225,10 +215,10 @@ func (s *StatementScope) ActivateSQLRoutine(inputs []sqltype.Usage, largeObjectR
 	if policy.readOnly {
 		opening = saved.largeObjectOpening
 	}
-	child := sqlRoutineScratch{methods: saved.methods, input: saved.input, output: saved.output, initialParameters: inputs, sqlRoutine: sqlRoutineDemand{scalar: true, policy: policy}, ownWrites: ownWrites, ownDeletes: ownDeletes, largeObjectRead: largeObjectRead, largeObjectOpening: opening, exportRootDemand: saved.exportRootDemand}
+	child := sqlRoutineScratch{methods: saved.methods, input: saved.input, output: saved.output, initialParameters: inputs, sqlRoutine: sqlRoutineDemand{scalar: true, policy: policy}, ownWrites: ownWrites, ownDeletes: ownDeletes, largeObjectRead: largeObjectRead, largeObjectOpening: opening, snap: snapshotState{exportRootDemand: saved.snap.exportRootDemand}}
 	if !policy.active || policy.readOnly || s.Owner.Isolation.Stable() {
-		child.currentSnapshot, child.snapshotFrontier, child.exportCapture = saved.currentSnapshot, saved.snapshotFrontier, saved.exportCapture
-		child.snapshotTarget, child.snapshotTargets, child.snapshotTargetAdmission = saved.snapshotTarget, saved.snapshotTargets, saved.snapshotTargetAdmission
+		child.snap.current, child.snap.frontier, child.snap.exportCapture = saved.snap.current, saved.snap.frontier, saved.snap.exportCapture
+		child.snap.target, child.snap.targets, child.snap.targetAdmission = saved.snap.target, saved.snap.targets, saved.snap.targetAdmission
 	}
 	s.installSQLRoutineScratch(child)
 	s.statementStatsDepth = saved.statementStatsDepth + 1
@@ -257,13 +247,13 @@ func (s *StatementScope) ActivateSQLRoutine(inputs []sqltype.Usage, largeObjectR
 		}
 		if saved.txRef != s.TxRef {
 			saved = s.rebaseRoutineScratch(saved)
-		} else if saved.currentSnapshot == nil && s.currentSnapshot != nil && s.Owner.Isolation.Stable() {
+		} else if saved.snap.current == nil && s.snap.current != nil && s.Owner.Isolation.Stable() {
 			// A lazy stable successor may acquire its first owner snapshot in
 			// this child. Empty caller scratch must not hide that admitted
 			// pair; RC and already-admitted callers retain their lexical cut.
-			saved.currentSnapshot, saved.snapshotFrontier = s.currentSnapshot, s.snapshotFrontier
-			if saved.exportRootDemand {
-				saved.exportCapture = s.exportCapture
+			saved.snap.current, saved.snap.frontier = s.snap.current, s.snap.frontier
+			if saved.snap.exportRootDemand {
+				saved.snap.exportCapture = s.snap.exportCapture
 			}
 		}
 		s.captureStatementStatsTerminal(s.statementStats)
@@ -277,7 +267,7 @@ func (s *StatementScope) ActivateSQLRoutine(inputs []sqltype.Usage, largeObjectR
 		if s.Op != nil && s.Op.Session != nil && s.TxRef != (ids.TxRef{}) {
 			if e := s.Engine(); e != nil && !exec.InParallelOperation(s.executionContext()) {
 				e.Mu.Lock()
-				e.advertiseActivitySnapshotLocked(s.TxRef, s.currentSnapshot)
+				e.advertiseActivitySnapshotLocked(s.TxRef, s.snap.current)
 				e.Mu.Unlock()
 			}
 		}
@@ -356,8 +346,7 @@ func (s *StatementScope) rebaseRoutineScratch(c sqlRoutineScratch) sqlRoutineScr
 		autoExplain:               c.autoExplain, autoExplainFamily: c.autoExplainFamily, autoExplainCompletions: c.autoExplainCompletions,
 		autoExplainStatement: c.autoExplainStatement,
 		statementStatsSpans:  c.statementStatsSpans,
-		currentSnapshot:      s.currentSnapshot, snapshotFrontier: s.snapshotFrontier, exportCapture: s.exportCapture, exportRootDemand: s.exportRootDemand,
-		snapshotTarget: s.snapshotTarget, snapshotTargets: s.snapshotTargets, snapshotTargetAdmission: s.snapshotTargetAdmission,
-		initialParameters: c.initialParameters, sqlRoutine: demand, expected: c.expected,
+		snap:                 s.snap,
+		initialParameters:    c.initialParameters, sqlRoutine: demand, expected: c.expected,
 		protocol: c.protocol, ownWrites: s.Owner.Writes, ownDeletes: s.Owner.Deletes}
 }

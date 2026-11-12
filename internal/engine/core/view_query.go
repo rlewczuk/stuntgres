@@ -54,7 +54,7 @@ func (e *Engine) prepareStoredSourceLocked(scope *StatementScope, ref ids.Object
 	if !ok || stored.ViewOf(consumer) != definition {
 		return nil, ids.ErrCatalogReplaced
 	}
-	if scope.MaterializedOrZero().Refresh && ref == scope.LockedRef && scope.currentSnapshot != nil && scope.exportCapture == nil && !scope.Owner.Isolation.Stable() && refreshExportRootDemand(catalog, consumer) {
+	if scope.MaterializedOrZero().Refresh && ref == scope.LockedRef && scope.snap.current != nil && scope.snap.exportCapture == nil && !scope.Owner.Isolation.Stable() && refreshExportRootDemand(catalog, consumer) {
 		// A source wait may have changed a selected routine closure. Never
 		// attach current roots retroactively to the utility's earlier cut.
 		return nil, ids.ErrCatalogReplaced
@@ -104,7 +104,7 @@ func (e *Engine) prepareStoredSourceLocked(scope *StatementScope, ref ids.Object
 			return nil, err
 		}
 		scope.Inquiry.visibilityDemand = scope.Inquiry.visibilityDemand || definition.Query().VisibilitySnapshot
-		scope.exportRootDemand = scope.exportRootDemand || definition.Query().ExportRoots
+		scope.snap.exportRootDemand = scope.snap.exportRootDemand || definition.Query().ExportRoots
 	}
 	sources, err := e.prepareQuerySourcesLocked(scope, leaves, len(leaves) == 0, invoker, plan.RowMark{})
 	if err != nil {

@@ -165,7 +165,7 @@ func deferredCancellation(t *testing.T, isolation session.Isolation) {
 	if rows := terminal.Stage.Rows[progress.Address()]; len(rows) != 1 || enginetest.Export(rows[0].Values[0]) != int64(1) || enginetest.Export(rows[0].Values[1]) != int64(10) {
 		t.Fatal("terminal body did not stage its earlier admitted command", rows)
 	}
-	// currentSnapshot is lexical command scratch, not ambient terminal state.
+	// The current snapshot is lexical command scratch, not ambient terminal state.
 	// Volatile RC commands capture only after target admission; stable commands
 	// must inherit exactly the transaction's original immutable snapshot.
 	current := core.ScopeCurrentSnapshot(terminal)

@@ -441,7 +441,7 @@ func (e *Engine) bindCopyLocked(s *StatementScope, syntax *parser.Copy) (b analy
 		s.Input = binder.Input
 		s.RoutineDependencies = b.Dependencies
 		predicateVisibilitySnapshot = binder.Consumer.VisibilitySnapshot
-		s.exportRootDemand = s.exportRootDemand || binder.Consumer.ExportRoots
+		s.snap.exportRootDemand = s.snap.exportRootDemand || binder.Consumer.ExportRoots
 	}
 	b.Targets, err = copyfmt.ResolveColumns(b.Relation, syntax.Columns)
 	if err != nil {
@@ -476,7 +476,7 @@ func (e *Engine) initCopyInputLocked(s *StatementScope, b *analyze.Binding, auth
 		return err
 	}
 	s.Input = binder.Input
-	s.exportRootDemand = s.exportRootDemand || binder.Consumer.ExportRoots
+	s.snap.exportRootDemand = s.snap.exportRootDemand || binder.Consumer.ExportRoots
 	s.installExportDemand(b)
 	if binder.Consumer.VisibilitySnapshot {
 		if err := e.captureVisibilitySnapshotLocked(s); err != nil {

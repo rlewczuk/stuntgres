@@ -57,7 +57,7 @@ func (s *StatementScope) AcquireRelation(stmt parser.Statement, execute bool) (e
 	// analysis/source capture, including after a PL transaction boundary.
 	// The existing phase classifier keeps utilities such as SET TRANSACTION
 	// snapshot-free and leaves read-committed selection at data admission.
-	if s.currentSnapshot == nil {
+	if s.snap.current == nil {
 		if err := s.snapshotAnalysisPhase(stmt); err != nil {
 			return err
 		}
@@ -145,7 +145,7 @@ func (s *StatementScope) AcquireRelation(stmt parser.Statement, execute bool) (e
 			}
 			// Bounds are still unbound at this required prewait utility cut.
 			// Preserve canonical later binding/error timing, as for direct CTAS.
-			s.exportRootDemand = true
+			s.snap.exportRootDemand = true
 			if err := s.snapshotDataPhaseForUtility(creation); err != nil {
 				return err
 			}

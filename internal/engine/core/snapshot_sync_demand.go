@@ -16,23 +16,23 @@ func (s *StatementScope) installExportDemand(b *analyze.Binding) {
 }
 
 func (s *StatementScope) installExportDemandFor(b *analyze.Binding, statement parser.Statement) {
-	s.exportRootDemand = s.exportRootDemand || b.ExportRoots
+	s.snap.exportRootDemand = s.snap.exportRootDemand || b.ExportRoots
 	if b.Query != nil {
-		s.exportRootDemand = s.exportRootDemand || b.Query.ExportRoots
+		s.snap.exportRootDemand = s.snap.exportRootDemand || b.Query.ExportRoots
 	}
 	if b.Returning != nil {
-		s.exportRootDemand = s.exportRootDemand || b.Returning.ExportRoots
+		s.snap.exportRootDemand = s.snap.exportRootDemand || b.Returning.ExportRoots
 	}
-	if s.exportRootDemand {
+	if s.snap.exportRootDemand {
 		return
 	}
 	for _, definition := range b.CTEs {
 		if mutation, ok := definition.Mutation.(*analyze.Binding); ok {
 			s.installExportDemandFor(mutation, definition.Statement)
 		} else if definition.Query != nil {
-			s.exportRootDemand = s.exportRootDemand || definition.Query.ExportRoots
+			s.snap.exportRootDemand = s.snap.exportRootDemand || definition.Query.ExportRoots
 		}
-		if s.exportRootDemand {
+		if s.snap.exportRootDemand {
 			return
 		}
 	}
@@ -44,13 +44,13 @@ func (s *StatementScope) installExportDemandFor(b *analyze.Binding, statement pa
 	if portal := s.protocolOrZero().execute; portal != nil && portal.defaults != nil {
 		if portal.Retired || portal.Transaction != s.TxRef || portal.Folds == nil ||
 			!portal.defaults.MatchesGeneration(portal.Folds.Generation) || portal.defaults.ExportRootDemand(read) {
-			s.exportRootDemand = true
+			s.snap.exportRootDemand = true
 			return
 		}
 	}
 	for _, dependency := range b.Dependencies {
 		if routine, ok := read.Procedure(dependency.Ref.Address); ok && exec.RoutineExportRootDemand(read, routine) {
-			s.exportRootDemand = true
+			s.snap.exportRootDemand = true
 			return
 		}
 	}
@@ -59,15 +59,15 @@ func (s *StatementScope) installExportDemandFor(b *analyze.Binding, statement pa
 			continue
 		}
 		if relation, ok := read.Relation(source.Ref.Address); ok && stored.RelationReadExportRootDemand(read, relation) {
-			s.exportRootDemand = true
+			s.snap.exportRootDemand = true
 			return
 		}
 	}
 	if b.Relation != nil {
 		event := bindingMutationEvent(b, statement)
 		if event != 0 {
-			s.exportRootDemand = mutationRelationExportRootDemand(read, b, b.Relation, event, b.Insert.Defaults)
-			if s.exportRootDemand {
+			s.snap.exportRootDemand = mutationRelationExportRootDemand(read, b, b.Relation, event, b.Insert.Defaults)
+			if s.snap.exportRootDemand {
 				return
 			}
 			// Use the already admitted occurrence, not a fresh catalog hierarchy
@@ -85,7 +85,7 @@ func (s *StatementScope) installExportDemandFor(b *analyze.Binding, statement pa
 			if mutation != nil {
 				for _, target := range mutation.InheritedTargets {
 					if mutationRelationExportRootDemand(read, b, target.Relation, event, nil) {
-						s.exportRootDemand = true
+						s.snap.exportRootDemand = true
 						return
 					}
 				}
@@ -94,7 +94,7 @@ func (s *StatementScope) installExportDemandFor(b *analyze.Binding, statement pa
 	}
 	for _, program := range s.routinePrograms {
 		if program.admission.ExportRootDemand(read) {
-			s.exportRootDemand = true
+			s.snap.exportRootDemand = true
 			return
 		}
 	}

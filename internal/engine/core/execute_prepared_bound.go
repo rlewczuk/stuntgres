@@ -167,10 +167,10 @@ func (e *Engine) executePreparedCommandLocked(scope *StatementScope, stmt parser
 		// RC enters here after target admission without snapshotPhase. Pin
 		// this actual command's targets even when ordinary mutation scratch
 		// has no Statement (unlike CTE/rule commands).
-		previous := scope.snapshotTargetAdmission
-		scope.snapshotTargetAdmission = session.SnapshotTargetAdmission(stmt)
+		previous := scope.snap.targetAdmission
+		scope.snap.targetAdmission = session.SnapshotTargetAdmission(stmt)
 		err := e.captureStatementSnapshotLocked(scope)
-		scope.snapshotTargetAdmission = previous
+		scope.snap.targetAdmission = previous
 		if err != nil {
 			e.Mu.Unlock()
 			return Result{}, err

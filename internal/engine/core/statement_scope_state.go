@@ -28,6 +28,17 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
+// snapshotState is the statement's current snapshot and its export bookkeeping.
+type snapshotState struct {
+	current          *sqltype.Snapshot
+	frontier         ids.CommitSeq
+	exportRootDemand bool
+	exportCapture    *exportedSnapshot
+	target           visibility.Root
+	targets          map[ids.ObjectAddress]visibility.Root
+	targetAdmission  bool // Actual snapshotPhase command, not CTE bookkeeping.
+}
+
 // StatementScope serializes one session's statement, from parsing through Finish.
 // Binding uses current resolution metadata; data consumers explicitly acquire a
 // policy-selected committed view. Writes stage effects here, never in storage.
@@ -40,13 +51,7 @@ type StatementScope struct {
 	invocationContext         context.Context // Scoped under aggregateGate; inherited by nested commands.
 	copyInputRaw              context.Context // Only actual session-owned standard effective children.
 	copyInputActive           context.Context // Invocation-private projection, retired at Finish.
-	currentSnapshot           *sqltype.Snapshot
-	snapshotFrontier          ids.CommitSeq
-	exportRootDemand          bool
-	exportCapture             *exportedSnapshot
-	snapshotTarget            visibility.Root
-	snapshotTargets           map[ids.ObjectAddress]visibility.Root
-	snapshotTargetAdmission   bool // Actual snapshotPhase command, not CTE bookkeeping.
+	snap                      snapshotState
 	mutations                 []StatementMutation
 	ActiveMutation            int
 	cteInvocation             *exec.CTEInvocation

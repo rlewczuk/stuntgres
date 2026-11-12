@@ -212,7 +212,7 @@ func (s *StatementScope) fireEventTrigger(event string) error {
 				}
 			}
 		}
-		if failure == nil && s.currentSnapshot != nil && s.exportCapture == nil && !s.Owner.Isolation.Stable() && exec.RoutineExportRootDemand(current.Catalog, d) {
+		if failure == nil && s.snap.current != nil && s.snap.exportCapture == nil && !s.Owner.Isolation.Stable() && exec.RoutineExportRootDemand(current.Catalog, d) {
 			// A later phase may select a changed/enabled opaque closure.
 			// Its old utility pair cannot acquire current roots retroactively.
 			failure = ids.ErrCatalogReplaced
@@ -270,7 +270,7 @@ func (s *StatementScope) invokePLEventTrigger(d *catalog.Procedure, frame *proc.
 // not sql_drop/table_rewrite. Use the existing event index/matcher; never
 // authorize, compile, create a frame or execute a body during classification.
 func (s *StatementScope) installUtilityEventExportDemandLocked(statement parser.Statement) {
-	if s.exportRootDemand {
+	if s.snap.exportRootDemand {
 		return
 	}
 	switch command := statement.(type) {
@@ -292,7 +292,7 @@ func (s *StatementScope) installUtilityEventExportDemandLocked(statement parser.
 // Callers supply actual phase capabilities of their cooked utility program.
 // This is metadata demand, not a replacement for canonical phase selection.
 func (s *StatementScope) NoteUtilityEventDemandLocked(tag string, start, drop, rewrite bool) {
-	if s.exportRootDemand {
+	if s.snap.exportRootDemand {
 		return
 	}
 	settings := s.Op.EffectiveSettings()
@@ -315,7 +315,7 @@ func (s *StatementScope) NoteUtilityEventDemandLocked(tag string, start, drop, r
 			continue
 		}
 		if routine, ok := auth.Catalog.Procedure(trigger.Function.Address); ok && exec.RoutineExportRootDemand(auth.Catalog, routine) {
-			s.exportRootDemand = true
+			s.snap.exportRootDemand = true
 			return
 		}
 	}

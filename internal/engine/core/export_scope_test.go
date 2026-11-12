@@ -29,8 +29,8 @@ func ScopeAuthority(x *StatementScope) *exec.Authority { return x.authority }
 // ScopeCTEInvocation returns x.cteInvocation.
 func ScopeCTEInvocation(x *StatementScope) *exec.CTEInvocation { return x.cteInvocation }
 
-// ScopeCurrentSnapshot returns x.currentSnapshot.
-func ScopeCurrentSnapshot(x *StatementScope) *sqltype.Snapshot { return x.currentSnapshot }
+// ScopeCurrentSnapshot returns x.snap.current.
+func ScopeCurrentSnapshot(x *StatementScope) *sqltype.Snapshot { return x.snap.current }
 
 // ScopeEffectCommand returns x.effectCommand.
 func ScopeEffectCommand(x *StatementScope) uint64 { return x.effectCommand }
@@ -80,8 +80,8 @@ func ScopeSessionCompleted(x *StatementScope) bool { return x.sessionCompleted }
 // ScopeSessionCompletedRef returns &x.sessionCompleted.
 func ScopeSessionCompletedRef(x *StatementScope) *bool { return &x.sessionCompleted }
 
-// ScopeSnapshotFrontier returns x.snapshotFrontier.
-func ScopeSnapshotFrontier(x *StatementScope) ids.CommitSeq { return x.snapshotFrontier }
+// ScopeSnapshotFrontier returns x.snap.frontier.
+func ScopeSnapshotFrontier(x *StatementScope) ids.CommitSeq { return x.snap.frontier }
 
 // ScopeStatementStart returns x.statementStart.
 func ScopeStatementStart(x *StatementScope) time.Time { return x.statementStart }

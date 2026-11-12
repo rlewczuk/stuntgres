@@ -50,7 +50,7 @@ func (s *StatementScope) releaseTerminalScope() {
 	s.Stage.DiscardedHeaps = nil
 	s.OwnWrites, s.OwnDeletes = nil, nil
 	s.Catalog, s.CatalogAuthority = nil, nil
-	s.currentSnapshot = nil
+	s.snap.current = nil
 	s.QuerySources, s.QueryLockContext = nil, nil
 	s.LockTicket = nil
 	s.tupleAdmissions = nil

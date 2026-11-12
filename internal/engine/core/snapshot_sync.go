@@ -47,17 +47,17 @@ func (h *statementHost) ExportSnapshot() (string, error) {
 	if len(t.Savepoints) != 0 {
 		return "", sqlstate.New("25001", "cannot export a snapshot from a subtransaction")
 	}
-	if s.exportCapture == nil && t.Isolation.Stable() && t.CurrentSnapshot != nil {
-		s.exportCapture = &exportedSnapshot{roots: t.Roots, catalog: t.SequenceCatalog, frontier: t.Frontier, snapshot: t.CurrentSnapshot, xmin: e.Visibility.Entries[t.Ref].Xmin}
+	if s.snap.exportCapture == nil && t.Isolation.Stable() && t.CurrentSnapshot != nil {
+		s.snap.exportCapture = &exportedSnapshot{roots: t.Roots, catalog: t.SequenceCatalog, frontier: t.Frontier, snapshot: t.CurrentSnapshot, xmin: e.Visibility.Entries[t.Ref].Xmin}
 	}
-	if s.exportCapture == nil {
+	if s.snap.exportCapture == nil {
 		return "", fmt.Errorf("stuntgres: snapshot export lacks admitted committed roots")
 	}
 	c := e.Cluster
 	if c.snapshotSerial == ^uint64(0) {
 		return "", fmt.Errorf("stuntgres: snapshot identifier exhausted")
 	}
-	record := *s.exportCapture
+	record := *s.snap.exportCapture
 	record.source, record.ref, record.isolation, record.readOnly = e, t.Ref, t.Isolation, t.ReadOnly
 	record.pid = s.Op.Session.Token().ID()
 	// The ordinary inquiry excludes self. A shared cut must keep the exporting

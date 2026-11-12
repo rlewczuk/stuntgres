@@ -61,10 +61,10 @@ func (s *StatementScope) retainSnapshotTargetRootsLocked(e *Engine) {
 			return
 		}
 		address := relation.Address()
-		if s.snapshotTarget.Relation != nil && s.snapshotTarget.Relation.Address() == address {
+		if s.snap.target.Relation != nil && s.snap.target.Relation.Address() == address {
 			return
 		}
-		if _, exists := s.snapshotTargets[address]; exists {
+		if _, exists := s.snap.targets[address]; exists {
 			return
 		}
 		// Private schema projections keep their existing snapshot owner.
@@ -76,14 +76,14 @@ func (s *StatementScope) retainSnapshotTargetRootsLocked(e *Engine) {
 			return
 		}
 		root := visibility.Root{Versions: stored.Versions, Ends: stored.Ends, Storage: stored, Relation: relation}
-		if s.snapshotTarget.Relation == nil {
-			s.snapshotTarget = root
+		if s.snap.target.Relation == nil {
+			s.snap.target = root
 			return
 		}
-		if s.snapshotTargets == nil {
-			s.snapshotTargets = make(map[ids.ObjectAddress]visibility.Root)
+		if s.snap.targets == nil {
+			s.snap.targets = make(map[ids.ObjectAddress]visibility.Root)
 		}
-		s.snapshotTargets[address] = root
+		s.snap.targets[address] = root
 	}
 	capture := func(mutation *StatementMutation, admitted bool) {
 		if !admitted && !parser.ModifyingStatement(mutation.Statement) {
@@ -98,7 +98,7 @@ func (s *StatementScope) retainSnapshotTargetRootsLocked(e *Engine) {
 			retain(target.Relation)
 		}
 	}
-	capture(&s.StatementMutation, s.snapshotTargetAdmission)
+	capture(&s.StatementMutation, s.snap.targetAdmission)
 	for i := range s.mutations {
 		if i != s.ActiveMutation {
 			capture(&s.mutations[i], false)
@@ -163,7 +163,7 @@ func (s *StatementScope) captureDataRootsAtLocked(e *Engine, refs []ids.ObjectRe
 	in.CommitSeq = e.Visibility.CommitSeq()
 	in.Frontier = in.CommitSeq
 	if !latest {
-		in.Frontier = s.snapshotFrontier
+		in.Frontier = s.snap.frontier
 	}
 	if base != nil {
 		in.Frontier = base.Frontier
@@ -178,13 +178,13 @@ func (s *StatementScope) captureDataRootsAtLocked(e *Engine, refs []ids.ObjectRe
 		// Stored mutation expressions own separate lifetime manifests. Preserve
 		// their dynamic roots before the INSERT/UPDATE source fixes its view.
 		if !in.RetainDynamic {
-			in.RetainDynamic, err = stored.HasDynamicMutationDependency(in.Read, s.snapshotTarget.Relation)
+			in.RetainDynamic, err = stored.HasDynamicMutationDependency(in.Read, s.snap.target.Relation)
 			if err != nil {
 				return nil, err
 			}
 		}
 		if !in.RetainDynamic {
-			for _, target := range s.snapshotTargets {
+			for _, target := range s.snap.targets {
 				in.RetainDynamic, err = stored.HasDynamicMutationDependency(in.Read, target.Relation)
 				if err != nil {
 					return nil, err
@@ -202,11 +202,11 @@ func (s *StatementScope) captureDataRootsAtLocked(e *Engine, refs []ids.ObjectRe
 		// Installed trigger bodies are reached through mutation targets, not
 		// the outer expression dependency manifest. Their lazy reads need the
 		// same retained command roots as ordinary SQL/PL routine calls.
-		if !in.RetainDynamic && s.snapshotTarget.Relation != nil {
-			in.RetainDynamic = len(stored.TriggersOf(s.snapshotTarget.Relation)) != 0
+		if !in.RetainDynamic && s.snap.target.Relation != nil {
+			in.RetainDynamic = len(stored.TriggersOf(s.snap.target.Relation)) != 0
 		}
 		if !in.RetainDynamic {
-			for _, target := range s.snapshotTargets {
+			for _, target := range s.snap.targets {
 				if len(stored.TriggersOf(target.Relation)) != 0 {
 					in.RetainDynamic = true
 					break
@@ -216,14 +216,14 @@ func (s *StatementScope) captureDataRootsAtLocked(e *Engine, refs []ids.ObjectRe
 	}
 	in.Base, in.Latest, in.Stable = base, latest, s.Owner.Isolation.Stable()
 	in.Tx, in.Command = s.TxRef, s.CommandID
-	in.Roots, in.Target, in.Targets = s.Owner.Roots, s.snapshotTarget, s.snapshotTargets
+	in.Roots, in.Target, in.Targets = s.Owner.Roots, s.snap.target, s.snap.targets
 	if !latest && base == nil && s.sqlRoutine.policy.active && !s.sqlRoutine.policy.readOnly && !in.Stable {
 		// Each reached volatile command has a fresh RC frontier. The lexical
 		// View fixes it for that command; transaction-stable isolation still
 		// uses the transaction roots. Outer mutation-target pins are not this
 		// nested command's source snapshot.
-		in.Frontier = s.snapshotFrontier
-		if s.currentSnapshot == nil {
+		in.Frontier = s.snap.frontier
+		if s.snap.current == nil {
 			// Direct internal data-view callers have no SQL active pair.
 			in.Frontier = in.CommitSeq
 		}

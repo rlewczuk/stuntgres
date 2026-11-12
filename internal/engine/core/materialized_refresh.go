@@ -69,7 +69,7 @@ func (s *StatementScope) acquireMaterializedRefresh(stmt *parser.RefreshMaterial
 	if err == nil {
 		err = view.MaterializedRefreshAccess(auth.View, auth, ref)
 	}
-	if err == nil && !stmt.NoData && !s.MaterializedOrZero().ExportRoots && s.exportCapture == nil && !s.Owner.Isolation.Stable() && refreshExportRootDemand(auth.Catalog, current) {
+	if err == nil && !stmt.NoData && !s.MaterializedOrZero().ExportRoots && s.snap.exportCapture == nil && !s.Owner.Isolation.Stable() && refreshExportRootDemand(auth.Catalog, current) {
 		err = ids.ErrCatalogReplaced
 	}
 	if err == nil && stmt.Concurrent.Character != 0 {
@@ -144,7 +144,7 @@ func (s *StatementScope) installRefreshExportDemandLocked(stmt *parser.RefreshMa
 	state := s.materialized()
 	state.Definition = relation
 	state.ExportRoots = refreshExportRootDemand(auth.Catalog, relation)
-	s.exportRootDemand = s.exportRootDemand || state.ExportRoots
+	s.snap.exportRootDemand = s.snap.exportRootDemand || state.ExportRoots
 }
 
 func refreshExportRootDemand(read catalog.Read, relation *catalog.Relation) bool {

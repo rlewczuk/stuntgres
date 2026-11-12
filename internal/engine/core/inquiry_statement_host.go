@@ -440,7 +440,7 @@ func (h *statementHost) CurrentSnapshotLocked() (*sqltype.Snapshot, error) {
 	if s.TxRef.Epoch() != e.Catalog.State.Epoch() {
 		return nil, ids.ErrCatalogReplaced
 	}
-	return s.currentSnapshot, nil
+	return s.snap.current, nil
 }
 
 // The exec capability groups enter core/inquiry with the statement host.

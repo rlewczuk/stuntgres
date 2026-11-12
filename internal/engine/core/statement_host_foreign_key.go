@@ -158,17 +158,17 @@ func (h *statementHost) BeginForeignActionSnapshot(job *dml.ForeignKeyJob, event
 		return nil, nil
 	}
 	e := s.Engine()
-	snapshot, frontier, capture, demand := s.currentSnapshot, s.snapshotFrontier, s.exportCapture, s.exportRootDemand
-	target, targets, targetAdmission := s.snapshotTarget, s.snapshotTargets, s.snapshotTargetAdmission
+	snapshot, frontier, capture, demand := s.snap.current, s.snap.frontier, s.snap.exportCapture, s.snap.exportRootDemand
+	target, targets, targetAdmission := s.snap.target, s.snap.targets, s.snap.targetAdmission
 	parentView, inquiry := s.View, s.Inquiry
-	s.currentSnapshot, s.exportCapture = nil, nil
-	s.snapshotFrontier = 0
-	s.snapshotTarget = visibility.Root{}
-	s.snapshotTargets = nil
-	s.snapshotTargetAdmission = false
+	s.snap.current, s.snap.exportCapture = nil, nil
+	s.snap.frontier = 0
+	s.snap.target = visibility.Root{}
+	s.snap.targets = nil
+	s.snap.targetAdmission = false
 	s.View = nil
 	s.Inquiry = inquirySnapshot{}
-	s.exportRootDemand = false
+	s.snap.exportRootDemand = false
 	e.Mu.Lock()
 	read := e.PrivateCatalogLocked(s.PendingCatalog())
 	childEvent := stored.TriggerUpdate
@@ -190,15 +190,15 @@ func (h *statementHost) BeginForeignActionSnapshot(job *dml.ForeignKeyJob, event
 			}
 		}
 	}
-	s.exportRootDemand = s.exportRootDemand || retainedWriteExportRootDemand(read, nil, job.Child, childEvent) || triggerExportRootDemand(read, job.Child, childEvent, attributes) || foreignActionExportRootDemand(read, job.Child, childEvent, attributes, nil)
+	s.snap.exportRootDemand = s.snap.exportRootDemand || retainedWriteExportRootDemand(read, nil, job.Child, childEvent) || triggerExportRootDemand(read, job.Child, childEvent, attributes) || foreignActionExportRootDemand(read, job.Child, childEvent, attributes, nil)
 	e.Mu.Unlock()
 	restore := func() {
 		if s.View != nil && s.View != parentView {
 			s.View.Release()
 		}
-		s.currentSnapshot, s.snapshotFrontier, s.exportCapture = snapshot, frontier, capture
-		s.exportRootDemand = demand
-		s.snapshotTarget, s.snapshotTargets, s.snapshotTargetAdmission = target, targets, targetAdmission
+		s.snap.current, s.snap.frontier, s.snap.exportCapture = snapshot, frontier, capture
+		s.snap.exportRootDemand = demand
+		s.snap.target, s.snap.targets, s.snap.targetAdmission = target, targets, targetAdmission
 		s.View, s.Inquiry = parentView, inquiry
 	}
 	if err := s.snapshotDataPhase(); err != nil {
@@ -248,8 +248,8 @@ func (h *statementHost) PlanForeignActionInput(ctx context.Context, a dml.Author
 	e.Mu.Lock()
 	err := binder.CaptureRetainedWriteInput(plan.Defaults, nil, nil)
 	if err == nil && retainedWriteExportRootDemand(auth.Catalog, plan.Defaults, job.Child, stored.TriggerUpdate) {
-		s.exportRootDemand = true
-		if !s.Owner.Isolation.Stable() && s.exportCapture == nil {
+		s.snap.exportRootDemand = true
+		if !s.Owner.Isolation.Stable() && s.snap.exportCapture == nil {
 			err = errors.New("stuntgres: foreign action export demand was not admitted before the active snapshot")
 		}
 	}

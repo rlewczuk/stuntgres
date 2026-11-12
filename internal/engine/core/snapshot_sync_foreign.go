@@ -200,7 +200,7 @@ func foreignActionExportRootDemand(read catalog.Read, parent *catalog.Relation, 
 // default preparation remain in initCopyInputLocked.
 func (s *StatementScope) installCopyExportDemand(read catalog.Read, b *analyze.Binding) {
 	s.installExportDemand(b)
-	if s.exportRootDemand {
+	if s.snap.exportRootDemand {
 		return
 	}
 	for slot := range b.Relation.Columns {
@@ -216,7 +216,7 @@ func (s *StatementScope) installCopyExportDemand(read catalog.Read, b *analyze.B
 			}
 			return nil
 		}) != nil {
-			s.exportRootDemand = true
+			s.snap.exportRootDemand = true
 			return
 		}
 	}

@@ -5,7 +5,6 @@ import (
 
 	"stuntgres/internal/engine/proc"
 	"stuntgres/internal/engine/session"
-	"stuntgres/internal/engine/visibility"
 	"stuntgres/internal/parser"
 
 	"stuntgres/internal/sqlstate"
@@ -163,10 +162,7 @@ func (s *StatementScope) resetPLSegment() {
 	s.Stage.Replacing = false
 	s.Catalog, s.CatalogAuthority = nil, nil
 	s.ProjectedRoots = false
-	s.currentSnapshot, s.snapshotFrontier = nil, 0
-	s.exportCapture = nil
-	s.exportRootDemand = false
-	s.snapshotTarget, s.snapshotTargets = visibility.Root{}, nil
+	s.snap = snapshotState{targetAdmission: s.snap.targetAdmission}
 	s.notificationActions, s.notificationEvents = nil, nil
 	s.logicalChanges = nil
 	s.multiEvents, s.alterNames = nil, nil

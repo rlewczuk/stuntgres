@@ -71,12 +71,12 @@ func (s *StatementScope) Finish(err error) (result error) {
 		s.OwnWrites, s.OwnDeletes = nil, nil
 		s.notificationActions, s.notificationEvents = nil, nil
 		s.logicalChanges = nil
-		s.currentSnapshot = nil
-		s.snapshotFrontier = 0
-		s.exportCapture = nil
-		s.exportRootDemand = false
-		s.snapshotTarget = visibility.Root{}
-		s.snapshotTargets = nil
+		s.snap.current = nil
+		s.snap.frontier = 0
+		s.snap.exportCapture = nil
+		s.snap.exportRootDemand = false
+		s.snap.target = visibility.Root{}
+		s.snap.targets = nil
 		for _, program := range s.rlsPrograms {
 			program.Close()
 		}

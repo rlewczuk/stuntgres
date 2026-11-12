@@ -135,9 +135,9 @@ func (s *StatementScope) sqlExecuteImporter(raw *parser.ExecuteSQL, utilityInput
 		// phases. Export records retain their actual cut, not authority to
 		// replace the body's later RC source-admission cut.
 		actualRef := s.TxRef
-		previousSnapshot, previousFrontier, previousCapture := s.currentSnapshot, s.snapshotFrontier, s.exportCapture
-		previousTarget, previousTargets, previousTargetAdmission := s.snapshotTarget, s.snapshotTargets, s.snapshotTargetAdmission
-		previousDemand := s.exportRootDemand
+		previousSnapshot, previousFrontier, previousCapture := s.snap.current, s.snap.frontier, s.snap.exportCapture
+		previousTarget, previousTargets, previousTargetAdmission := s.snap.target, s.snap.targets, s.snap.targetAdmission
+		previousDemand := s.snap.exportRootDemand
 		previousAdvertisement := e.Visibility.Entries[actualRef]
 		defer func() {
 			if !locked {
@@ -147,9 +147,9 @@ func (s *StatementScope) sqlExecuteImporter(raw *parser.ExecuteSQL, utilityInput
 			if s.TxRef != actualRef {
 				return
 			}
-			s.currentSnapshot, s.snapshotFrontier, s.exportCapture = previousSnapshot, previousFrontier, previousCapture
-			s.snapshotTarget, s.snapshotTargets, s.snapshotTargetAdmission = previousTarget, previousTargets, previousTargetAdmission
-			s.exportRootDemand = previousDemand
+			s.snap.current, s.snap.frontier, s.snap.exportCapture = previousSnapshot, previousFrontier, previousCapture
+			s.snap.target, s.snap.targets, s.snap.targetAdmission = previousTarget, previousTargets, previousTargetAdmission
+			s.snap.exportRootDemand = previousDemand
 			if current, ok := e.Visibility.Entries[actualRef]; ok {
 				current.Xmin, current.Snapshot, current.SafeBuilder = previousAdvertisement.Xmin, previousAdvertisement.Snapshot, previousAdvertisement.SafeBuilder
 				e.Visibility.Entries[actualRef] = current
@@ -170,7 +170,7 @@ func (s *StatementScope) sqlExecuteImporter(raw *parser.ExecuteSQL, utilityInput
 		input = binder.Input
 		e.Mu.Unlock()
 		locked = false
-		if s.exportRootDemand && s.currentSnapshot == nil {
+		if s.snap.exportRootDemand && s.snap.current == nil {
 			if err := s.snapshotDataPhase(); err != nil {
 				return err
 			}
