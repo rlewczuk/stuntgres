@@ -12,11 +12,11 @@ import (
 // The inactive portion of both fixed buffers is always empty.
 type IntarraySlice struct {
 	expr.Info
-	Args [3]expr.Expr
-	Formals [3]*sqltype.Descriptor
-	Operation sqltype.IntarraySliceOperation
-	Ref ids.ObjectRef
-	Member uint8
+	Args            [3]expr.Expr
+	Formals         [3]*sqltype.Descriptor
+	Operation       sqltype.IntarraySliceOperation
+	Ref             ids.ObjectRef
+	Member          uint8
 	Namespace, Name string
 }
 
@@ -27,7 +27,9 @@ func (e IntarraySlice) Validate() error {
 	}
 	for i := range e.Args {
 		if i >= n {
-			if e.Args[i] != nil || e.Formals[i] != nil { return fmt.Errorf("stuntgres: nonempty inactive intarray slice argument") }
+			if e.Args[i] != nil || e.Formals[i] != nil {
+				return fmt.Errorf("stuntgres: nonempty inactive intarray slice argument")
+			}
 		} else if e.Args[i] == nil || e.Args[i].ResultUsage().Type != e.Formals[i] {
 			return fmt.Errorf("stuntgres: invalid intarray slice operand")
 		}
@@ -42,7 +44,9 @@ func (e IntarraySlice) Children() []expr.Expr {
 	return children
 }
 func (e IntarraySlice) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	if err := checkChildren("IntarraySlice", children, e.Operation.Arity()); err != nil { return nil, err }
+	if err := checkChildren("IntarraySlice", children, e.Operation.Arity()); err != nil {
+		return nil, err
+	}
 	e.Info, e.Args = info, [3]expr.Expr{}
 	copy(e.Args[:], children)
 	return e, e.Validate()
@@ -61,46 +65,64 @@ func (e IntarraySlice) Retag(info expr.Info, children []expr.Expr, changed bool,
 }
 func (e IntarraySlice) Eval(c expr.Context) (sqltype.Value, error) {
 	ctx, err := evaluationContext(c)
-	if err != nil { return sqltype.Value{}, err }
+	if err != nil {
+		return sqltype.Value{}, err
+	}
 	n := e.Operation.Arity()
 	var arguments [3]sqltype.Value
 	for i := range n {
 		arguments[i], err = e.Args[i].Eval(c)
-		if err != nil { return sqltype.Value{}, err }
+		if err != nil {
+			return sqltype.Value{}, err
+		}
 	}
 	body, err := e.EnterRoutine(c, arguments[:n])
-	if err != nil { return sqltype.Value{}, err }
+	if err != nil {
+		return sqltype.Value{}, err
+	}
 	defer body.Leave()
 	return e.Operation.Eval(ctx, arguments[:n], e.Formals[:n], e.Usage.Type)
 }
-func (e IntarraySlice) ValidateStoredProvider() error { return e.Validate() }
+func (e IntarraySlice) ValidateStoredProvider() error        { return e.Validate() }
 func (e IntarraySlice) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
-func (e IntarraySlice) PlanningFold() expr.Fold { return expr.FoldConstant }
-func (e IntarraySlice) StrictNull() expr.Strict { return expr.StrictAfter }
-func (e IntarraySlice) PreflightFold() expr.Preflight { return expr.PreflightNullOrEvaluate }
-func (e IntarraySlice) LooksLikeFunction() bool { return true }
-func (e IntarraySlice) ClosureTransparent() {}
+func (e IntarraySlice) PlanningFold() expr.Fold              { return expr.FoldConstant }
+func (e IntarraySlice) StrictNull() expr.Strict              { return expr.StrictAfter }
+func (e IntarraySlice) PreflightFold() expr.Preflight        { return expr.PreflightNullOrEvaluate }
+func (e IntarraySlice) LooksLikeFunction() bool              { return true }
+func (e IntarraySlice) ClosureTransparent()                  {}
 func (e IntarraySlice) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction && kind != expr.CaptureOperator { return expr.CaptureOperands{}, false, nil }
+	if kind != expr.CaptureFunction && kind != expr.CaptureOperator {
+		return expr.CaptureOperands{}, false, nil
+	}
 	return expr.CaptureOperands{Args: e.Children(), Count: e.Operation.Arity()}, true, nil
 }
 func (e IntarraySlice) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(IntarraySlice)
-	if !ok || e.Formals != o.Formals || e.Operation != o.Operation || e.Ref != o.Ref || e.Member != o.Member || e.RoutineReference != o.RoutineReference { return false }
+	if !ok || e.Formals != o.Formals || e.Operation != o.Operation || e.Ref != o.Ref || e.Member != o.Member || e.RoutineReference != o.RoutineReference {
+		return false
+	}
 	for i := range e.Operation.Arity() {
-		if !same(e.Args[i], o.Args[i]) { return false }
+		if !same(e.Args[i], o.Args[i]) {
+			return false
+		}
 	}
 	return true
 }
 func (e IntarraySlice) Render() (expr.Rendering, error) {
-	if err := e.Validate(); err != nil { return expr.Rendering{}, err }
+	if err := e.Validate(); err != nil {
+		return expr.Rendering{}, err
+	}
 	args := make([]expr.RenderArg, e.Operation.Arity())
-	for i := range args { args[i] = expr.RenderArg{Expr: e.Args[i], Transport: expr.TransportCast, TransportType: e.Formals[i].Usage()} }
+	for i := range args {
+		args[i] = expr.RenderArg{Expr: e.Args[i], Transport: expr.TransportCast, TransportType: e.Formals[i].Usage()}
+	}
 	return expr.Rendering{Tree: "IntarraySlice " + e.Namespace + "." + e.Name, Inputs: e.Children(), Form: expr.FormCall, Name: e.Name, Namespace: e.Namespace, Quote: expr.QuoteIdentifier, Args: args, Replay: expr.Replay{QuoteNamespace: true}}, nil
 }
 func (e IntarraySlice) SourceAdmission() (bool, bool) { return true, false }
 func (e IntarraySlice) OpenSource(c expr.Context) (expr.SourceCursor, error) {
 	value, err := e.Eval(c)
-	if err != nil { return expr.SourceCursor{}, err }
+	if err != nil {
+		return expr.SourceCursor{}, err
+	}
 	return expr.ScalarSource(value), nil
 }

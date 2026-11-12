@@ -9,10 +9,12 @@ import (
 )
 
 func ValidateInstalledAutoinc(n plan.InstalledAutoincExpr, v catalog.Read) error {
-	if err:=n.ValidateStoredProvider();err!=nil { return err }
-	p,symbol,err:=currentInstalledProcedure(v,n.Ref,n.Procedure)
-	if err!=nil || symbol!="autoinc" || extension.AutoincProviderOf(p)!=extension.StockAutoinc {
+	if err := n.ValidateStoredProvider(); err != nil {
+		return err
+	}
+	p, symbol, err := currentInstalledProcedure(v, n.Ref, n.Procedure)
+	if err != nil || symbol != "autoinc" || extension.AutoincProviderOf(p) != extension.StockAutoinc {
 		return fmt.Errorf("stuntgres: invalid stored autoinc identity")
 	}
-	return extension.StockAutoinc.ValidateProcedure(v,p)
+	return extension.StockAutoinc.ValidateProcedure(v, p)
 }

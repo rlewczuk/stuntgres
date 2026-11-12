@@ -13,7 +13,9 @@ func ValidateInstalledPgBuffercacheAggregate(n plan.InstalledPgBuffercacheAggreg
 		return fmt.Errorf("stuntgres: invalid installed pg_buffercache aggregate reference")
 	}
 	proc, _, err := currentInstalledProcedure(view, n.Ref, n.Procedure)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	if n.CallRoutineReference() != n.Procedure || extension.PgBuffercacheProviderOf(proc) != extension.StockPgBuffercache {
 		return fmt.Errorf("stuntgres: invalid installed pg_buffercache aggregate carrier")
 	}

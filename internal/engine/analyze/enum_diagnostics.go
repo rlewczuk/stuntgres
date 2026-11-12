@@ -140,14 +140,20 @@ func VisitRetainedWriteExpressions(defaults []expr.Expr, generations map[int32]c
 		return failure
 	}
 	for _, node := range defaults {
-		if err := walk(node); err != nil { return err }
+		if err := walk(node); err != nil {
+			return err
+		}
 	}
 	for _, definition := range generations {
-		if err := walk(definition.Planned); err != nil { return err }
+		if err := walk(definition.Planned); err != nil {
+			return err
+		}
 	}
 	for _, definition := range checks {
 		if !definition.NotEnforced {
-			if err := walk(definition.Expression); err != nil { return err }
+			if err := walk(definition.Expression); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

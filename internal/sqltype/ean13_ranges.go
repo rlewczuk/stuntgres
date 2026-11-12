@@ -31,7 +31,7 @@ ON AN "AS IS" BASIS, AND THE UNIVERSITY OF CALIFORNIA HAS NO OBLIGATIONS TO
 PROVIDE MAINTENANCE, SUPPORT, UPDATES, ENHANCEMENTS, OR MODIFICATIONS.
 */
 
-type eanRange struct { low, high string }
+type eanRange struct{ low, high string }
 
 var eanEAN13_range = [...]eanRange{
 	{"000", "019"},
@@ -1087,4 +1087,3 @@ var eanISMN_range = [...]eanRange{
 var eanISSN_range = [...]eanRange{
 	{"0000-000", "9999-999"},
 }
-

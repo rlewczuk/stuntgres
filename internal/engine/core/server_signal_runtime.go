@@ -34,7 +34,7 @@ func (h *statementHost) ServerSignalValue(kind functions.ServerSignalKind, pid i
 	}
 	return sqltype.Value{}, &sqlstate.Error{
 		Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000",
-		Message: kind.Name()+" "+mechanism+" is unsupported in embedded mode",
+		Message: kind.Name() + " " + mechanism + " is unsupported in embedded mode",
 	}
 }
 
@@ -42,7 +42,9 @@ func (h *statementHost) ServerSignalValue(kind functions.ServerSignalKind, pid i
 // taking a session lock: session startup holds its session lock while publishing.
 // Classification linearizes at the state observation, without sending a signal.
 func (e *Engine) serverSignalPIDLive(pid int64) bool {
-	if pid <= 0 { return false }
+	if pid <= 0 {
+		return false
+	}
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
 	for _, runtime := range e.Cluster.Targets {

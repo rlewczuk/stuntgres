@@ -119,7 +119,7 @@ var AggregateDefinitions = [...]catalog.AggregateDefinition{
 	{2827, "n", 0, [8]ids.OID{2806, 2815, 3342, 0, 0, 0, 0, 0}, false, false, "r", "r", 0, 1022, 0, 0, 0, "{0,0,0,0,0,0}", "", true, false},           // covar_pop
 	{2828, "n", 0, [8]ids.OID{2806, 2816, 3342, 0, 0, 0, 0, 0}, false, false, "r", "r", 0, 1022, 0, 0, 0, "{0,0,0,0,0,0}", "", true, false},           // covar_samp
 	{2829, "n", 0, [8]ids.OID{2806, 2817, 3342, 0, 0, 0, 0, 0}, false, false, "r", "r", 0, 1022, 0, 0, 0, "{0,0,0,0,0,0}", "", true, false},           // corr
-	{2901, "n", 0, [8]ids.OID{2900, 0, 0, 0, 0, 0, 0, 0}, false, false, "r", "r", 0, 142, 0, 0, 0, "", "", false, false}, // xmlagg(xml)
+	{2901, "n", 0, [8]ids.OID{2900, 0, 0, 0, 0, 0, 0, 0}, false, false, "r", "r", 0, 142, 0, 0, 0, "", "", false, false},                              // xmlagg(xml)
 	{3175, "n", 0, [8]ids.OID{3173, 3174, 0, 0, 0, 0, 0, 0}, false, false, "r", "r", 0, 2281, 0, 0, 0, "", "", false, false},                          // json_agg
 	{3197, "n", 0, [8]ids.OID{3180, 3196, 0, 0, 0, 0, 0, 0}, false, false, "r", "r", 0, 2281, 0, 0, 0, "", "", false, false},                          // json_object_agg
 	{3267, "n", 0, [8]ids.OID{3265, 3266, 0, 0, 0, 0, 0, 0}, false, false, "r", "r", 0, 2281, 0, 0, 0, "", "", false, false},                          // jsonb_agg

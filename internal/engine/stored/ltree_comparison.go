@@ -129,5 +129,11 @@ func currentLtreeComparisonProcedure(view catalog.Read, original *catalog.Proced
 }
 
 func ltreeCaptureSignature(c ltreeComparisonCapture) catalog.ProcedureSignature {
- for i,n := range extension.LtreeComparisonNames { if n==c.name { _,sig,_:=extension.LtreeComparisonDeclaration(i,c.left.ID());return sig } };return ""
+	for i, n := range extension.LtreeComparisonNames {
+		if n == c.name {
+			_, sig, _ := extension.LtreeComparisonDeclaration(i, c.left.ID())
+			return sig
+		}
+	}
+	return ""
 }

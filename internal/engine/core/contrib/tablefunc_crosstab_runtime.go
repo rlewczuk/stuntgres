@@ -84,12 +84,12 @@ func runCrosstabSQL[A Authority](h Host[A], command *crosstabCommand[A]) error {
 // crosstabCommand is one command of the crosstab source SQL. Only the last
 // command's rows become the pivot.
 type crosstabCommand[A Authority] struct {
-	host   Host[A]
-	spi    exec.NestedSQL
-	text   string
-	result *sqltype.Descriptor
-	last   bool
-	values []sqltype.Value
+	host       Host[A]
+	spi        exec.NestedSQL
+	text       string
+	result     *sqltype.Descriptor
+	last       bool
+	values     []sqltype.Value
 	hash       bool
 	categories bool
 	ordinals   map[string]int

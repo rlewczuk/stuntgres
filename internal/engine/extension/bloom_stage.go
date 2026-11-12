@@ -100,7 +100,7 @@ func (p *BloomProvider) Stage(stage Stage, e *catalog.Extension, owner authoriza
 			return err
 		}
 		if err := stage.Create(&catalog.OperatorFamilyOperator{
-			ObjectAddress: ids.ObjectAddress{ClassID: ids.AccessMethodOperatorClassID, ObjectID: oid},
+			ObjectAddress:  ids.ObjectAddress{ClassID: ids.AccessMethodOperatorClassID, ObjectID: oid},
 			ObjectRevision: revision, Family: class.Family, Left: spec.input, Right: spec.input,
 			Operator: spec.equality, Method: class.Method, InternalOwner: class.Address(),
 			Number: 1, Purpose: 's',
@@ -116,7 +116,7 @@ func (p *BloomProvider) Stage(stage Stage, e *catalog.Extension, owner authoriza
 			return err
 		}
 		if err := stage.Create(&catalog.OperatorFamilySupport{
-			ObjectAddress: ids.ObjectAddress{ClassID: ids.AccessMethodProcedureClassID, ObjectID: oid},
+			ObjectAddress:  ids.ObjectAddress{ClassID: ids.AccessMethodProcedureClassID, ObjectID: oid},
 			ObjectRevision: revision, Family: class.Family, Left: spec.input, Right: spec.input,
 			Function: spec.hash, InternalOwner: class.Address(), Number: 1, CatalogVisible: true,
 		}); err != nil {

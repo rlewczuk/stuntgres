@@ -5,8 +5,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/storage"
-	"stuntgres/internal/engine/view"
 	"stuntgres/internal/engine/stored"
+	"stuntgres/internal/engine/view"
 	"stuntgres/internal/parser"
 )
 
@@ -125,14 +125,22 @@ func (s *StatementScope) snapshotRefreshPhase(stmt *parser.RefreshMaterializedVi
 // public/data cut. Ordinary resolution/ACL errors remain at their existing
 // admission sites; no authorization, preflight or expression is executed here.
 func (s *StatementScope) installRefreshExportDemandLocked(stmt *parser.RefreshMaterializedView) {
-	if stmt.NoData { return }
+	if stmt.NoData {
+		return
+	}
 	e := s.Engine()
 	auth, err := e.AuthorizationLocked(s.Op)
-	if err != nil { return }
+	if err != nil {
+		return
+	}
 	ref, err := e.ResolveRelationReference(auth, stmt.Name, true)
-	if err != nil { return }
+	if err != nil {
+		return
+	}
 	relation, ok := auth.Catalog.Relation(ref.Address)
-	if !ok || relation.RelationKind != catalog.MaterializedViewRelation { return }
+	if !ok || relation.RelationKind != catalog.MaterializedViewRelation {
+		return
+	}
 	state := s.materialized()
 	state.Definition = relation
 	state.ExportRoots = refreshExportRootDemand(auth.Catalog, relation)

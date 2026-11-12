@@ -13,7 +13,7 @@ import (
 // it privately; a nil slot is a stage without sequence work, and every read
 // method accepts nil. The caller holds Engine.mu, as for the stage itself.
 type Stage struct {
-	generators map[ids.ObjectAddress]*storage.SequenceGenerator
+	generators      map[ids.ObjectAddress]*storage.SequenceGenerator
 	lazyPersistence map[ids.ObjectAddress]bool
 	// identityOriginals hold the live descriptor an identity change started
 	// from; publication compares against it instead of the grant catalog.

@@ -86,7 +86,7 @@ func BackendMemoryRows(ctx context.Context, types [10]*sqltype.Descriptor, snaps
 		for j := range elements {
 			elements[j], _ = sqltype.Integer(types[3], int64(j+1))
 		}
-		path, err := sqltype.OwnedArrayValue(types[4], []sqltype.ArrayDimension{{Lower: 1, Length: int32(i+1)}}, elements)
+		path, err := sqltype.OwnedArrayValue(types[4], []sqltype.ArrayDimension{{Lower: 1, Length: int32(i + 1)}}, elements)
 		if err != nil {
 			return nil, err
 		}

@@ -59,7 +59,7 @@ func bindBackendMemory(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	}
 	members := make([]sqltype.CompositeMember, len(backendMemoryNames))
 	for i, name := range backendMemoryNames {
-		members[i] = sqltype.CompositeMember{Attribute: int32(i+1), Name: name, Usage: b.Type(backendMemoryTypes[i]).Usage()}
+		members[i] = sqltype.CompositeMember{Attribute: int32(i + 1), Name: name, Usage: b.Type(backendMemoryTypes[i]).Usage()}
 	}
 	shape, err := sqltype.RecordShape(members)
 	if err != nil {
@@ -108,14 +108,14 @@ func (n BackendMemoryContexts) OpenSource(ctx expr.Context) (expr.SourceCursor, 
 	return expr.OwnedSource(n.Usage.Type, values), nil
 }
 
-func (BackendMemoryContexts) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
-func (BackendMemoryContexts) PlanningFold() expr.Fold { return expr.FoldNever }
-func (BackendMemoryContexts) PreflightFold() expr.Preflight { return expr.PreflightKeep }
-func (BackendMemoryContexts) LooksLikeFunction() bool { return true }
+func (BackendMemoryContexts) IntrinsicVolatility() expr.Volatility    { return expr.Volatile }
+func (BackendMemoryContexts) PlanningFold() expr.Fold                 { return expr.FoldNever }
+func (BackendMemoryContexts) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
+func (BackendMemoryContexts) LooksLikeFunction() bool                 { return true }
 func (BackendMemoryContexts) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (BackendMemoryContexts) SourceAdmission() (bool, bool) { return true, true }
-func (BackendMemoryContexts) Children() []expr.Expr { return nil }
-func (BackendMemoryContexts) GroupLeaf() {}
+func (BackendMemoryContexts) SourceAdmission() (bool, bool)           { return true, true }
+func (BackendMemoryContexts) Children() []expr.Expr                   { return nil }
+func (BackendMemoryContexts) GroupLeaf()                              {}
 func (n BackendMemoryContexts) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(BackendMemoryContexts)
 	return ok && sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage())

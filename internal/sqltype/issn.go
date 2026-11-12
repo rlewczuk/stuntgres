@@ -17,7 +17,9 @@ func (v Value) validIssn() bool {
 }
 
 func validIssnNumber(packed int64) bool {
-	if packed < 0 { return false }
+	if packed < 0 {
+		return false
+	}
 	n := packed >> 1
 	if n < 9770000000000 || n > 9779999999999 {
 		return false
@@ -27,8 +29,10 @@ func validIssnNumber(packed int64) bool {
 	sum := int64(0)
 	for i := range 12 {
 		weight := int64(3)
-		if i%2 == 1 { weight = 1 }
-		sum += n%10 * weight
+		if i%2 == 1 {
+			weight = 1
+		}
+		sum += n % 10 * weight
 		n /= 10
 	}
 	return check == (10-sum%10)%10
@@ -45,22 +49,36 @@ func (v Value) RemapIssn(target *Descriptor) (Value, error) {
 
 func issnCheck(digits []byte) byte {
 	sum := 0
-	for i, c := range digits[:7] { sum += int(c-'0') * (8-i) }
-	check := (11-sum%11)%11
-	if check == 10 { return 'X' }
+	for i, c := range digits[:7] {
+		sum += int(c-'0') * (8 - i)
+	}
+	check := (11 - sum%11) % 11
+	if check == 10 {
+		return 'X'
+	}
 	return byte(check) + '0'
 }
 
 func (d *Descriptor) issnInput(text string, weak bool) (Value, error) {
 	var digits [14]byte
 	n, family, magic, valid, err := scanIsn(text, "ISSN", &digits)
-	if err != nil { return Value{}, err }
+	if err != nil {
+		return Value{}, err
+	}
 	if n == 13 {
 		family = "EAN13"
-		if digits[0] == '0' { family = "UPC" }
-		if string(digits[:3]) == "977" { family = "ISSN" }
-		if string(digits[:3]) == "978" || string(digits[:3]) == "979" { family = "ISBN" }
-		if string(digits[:4]) == "9790" { family = "ISMN" }
+		if digits[0] == '0' {
+			family = "UPC"
+		}
+		if string(digits[:3]) == "977" {
+			family = "ISSN"
+		}
+		if string(digits[:3]) == "978" || string(digits[:3]) == "979" {
+			family = "ISBN"
+		}
+		if string(digits[:4]) == "9790" {
+			family = "ISMN"
+		}
 	}
 	if family != "ISSN" {
 		return Value{}, failure("22P02", fmt.Sprintf("cannot cast %s to ISSN for number: \"%s\"", family, text))
@@ -68,7 +86,9 @@ func (d *Descriptor) issnInput(text string, weak bool) (Value, error) {
 	if n == 8 {
 		check := issnCheck(digits[:7])
 		actual := digits[7]
-		if actual == 'x' { actual = 'X' }
+		if actual == 'x' {
+			actual = 'X'
+		}
 		if !magic && actual != check {
 			if !weak {
 				return Value{}, failure("22P02", fmt.Sprintf("invalid check digit for ISSN number: \"%s\", should be %c", text, check))
@@ -83,7 +103,9 @@ func (d *Descriptor) issnInput(text string, weak bool) (Value, error) {
 	var number int64
 	for i, c := range digits[:12] {
 		weight := 1
-		if i%2 == 1 { weight = 3 }
+		if i%2 == 1 {
+			weight = 3
+		}
 		sum += int(c-'0') * weight
 		number = number*10 + int64(c-'0')
 	}
@@ -95,15 +117,21 @@ func (d *Descriptor) issnInput(text string, weak bool) (Value, error) {
 		valid = false
 	}
 	number = (number*10 + int64(check-'0')) << 1
-	if !valid { number |= 1 }
+	if !valid {
+		number |= 1
+	}
 	return Value{typ: d, integer: number}, nil
 }
 
 func (d *Descriptor) issnOutput(v Value) (string, error) {
-	if !v.validIssn() { return "", fmt.Errorf("invalid issn payload") }
-	if (v.integer>>1)/10%100 != 0 { return isnLongOutput(v.integer), nil }
+	if !v.validIssn() {
+		return "", fmt.Errorf("invalid issn payload")
+	}
+	if (v.integer>>1)/10%100 != 0 {
+		return isnLongOutput(v.integer), nil
+	}
 	var digits [7]byte
-	number := (v.integer >> 1)/1000
+	number := (v.integer >> 1) / 1000
 	for i := 6; i >= 0; i-- {
 		digits[i] = byte(number%10) + '0'
 		number /= 10
@@ -114,13 +142,18 @@ func (d *Descriptor) issnOutput(v Value) (string, error) {
 	copy(out[5:8], digits[4:])
 	out[8] = issnCheck(digits[:])
 	n := 9
-	if v.integer&1 != 0 { out[n] = '!'; n++ }
+	if v.integer&1 != 0 {
+		out[n] = '!'
+		n++
+	}
 	return string(out[:n]), nil
 }
 
 // Serialization never relies on short display, even for zero issue digits.
 func (d *Descriptor) issnSQLLiteral(v Value) (string, error) {
-	if !v.validIssn() && !v.validIssn13() { return "", fmt.Errorf("invalid issn payload") }
+	if !v.validIssn() && !v.validIssn13() {
+		return "", fmt.Errorf("invalid issn payload")
+	}
 	var out [16]byte
 	out[0] = '\''
 	number := v.integer >> 1
@@ -129,7 +162,10 @@ func (d *Descriptor) issnSQLLiteral(v Value) (string, error) {
 		number /= 10
 	}
 	n := 14
-	if v.integer&1 != 0 { out[n] = '!'; n++ }
+	if v.integer&1 != 0 {
+		out[n] = '!'
+		n++
+	}
 	out[n] = '\''
 	return string(out[:n+1]), nil
 }

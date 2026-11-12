@@ -5,7 +5,6 @@ import (
 	"stuntgres/internal/parser"
 )
 
-
 // Scalar lookup cannot coerce an ordinary SQL argument, including unknown NULL,
 // to INTERNAL. Aggregate invocation binds the real support through its private
 // context recipe instead of manufacturing a scalar state datum.

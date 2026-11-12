@@ -15,7 +15,7 @@ type InstalledXML2Expr struct {
 	functions.XML2
 	// Kernel retains the actual bind-time inner declaration of a SQL wrapper.
 	// Current lookup selects invocation metadata, never its original lifetime.
-	Kernel *catalog.Procedure
+	Kernel    *catalog.Procedure
 	Procedure *catalog.Procedure
 	Ref       ids.ObjectRef
 	// Inline is an invocation-private preflight route, never retained authority.

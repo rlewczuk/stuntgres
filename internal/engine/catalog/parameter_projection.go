@@ -51,10 +51,14 @@ func (s *Store) InheritParametersLocked(next *State) {
 // later removed. Such work must never cross a native authority replacement.
 func (c *Candidate) WritesParameters() bool {
 	for address := range c.Descriptors() {
-		if address.ClassID == ids.ParameterClassID { return true }
+		if address.ClassID == ids.ParameterClassID {
+			return true
+		}
 	}
 	for address := range c.Removals() {
-		if address.ClassID == ids.ParameterClassID { return true }
+		if address.ClassID == ids.ParameterClassID {
+			return true
+		}
 	}
 	return false
 }

@@ -11,7 +11,7 @@ import (
 )
 
 var cubeCoordinateOperators = [...]struct {
-	name string
+	name         string
 	routineIndex int
 }{
 	{"->", cubeRawCoordinateRoutineIndex},

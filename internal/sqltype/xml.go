@@ -74,7 +74,9 @@ func xmlError(err error) error {
 	var constructor *xml.ConstructError
 	if errors.As(err, &constructor) {
 		code := "2200S"
-		if constructor.PI { code = "2200T" }
+		if constructor.PI {
+			code = "2200T"
+		}
 		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: constructor.Message, Detail: constructor.Detail}
 	}
 	var xp *xml.XPathError

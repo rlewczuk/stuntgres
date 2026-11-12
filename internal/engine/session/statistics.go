@@ -23,7 +23,7 @@ type StatisticsChange struct {
 	ImportedAnalyzeCount int64
 	// Opaque last semantic new-file identity; ordinary storage transports and
 	// in-place TRUNCATE preserve it. Only the journal, never snapshots, owns it.
-	ImportedStorage  *storage.Relation
+	ImportedStorage *storage.Relation
 }
 
 func (j *Journal) RecordStatistics(address ids.ObjectAddress, original *storage.Relation, originalRelation, relation *catalog.Relation, columns map[storage.StatisticsKey]*storage.ColumnStatistics, extended map[storage.ExtendedStatisticsKey]*storage.ExtendedStatistics, privateMetadata *storage.RelationMetadata) {
@@ -32,19 +32,25 @@ func (j *Journal) RecordStatistics(address ids.ObjectAddress, original *storage.
 		original = previous.Original
 		originalRelation = previous.OriginalRelation
 	}
-	if privateMetadata == nil { privateMetadata = previous.PrivateMetadata }
+	if privateMetadata == nil {
+		privateMetadata = previous.PrivateMetadata
+	}
 	// This is a delta, not a resolved statistics root: nil tombstones must
 	// survive until application to the latest canonical facts at commit.
 	merged := previous.Columns
 	if len(columns) != 0 {
 		merged = maps.Clone(merged)
-		if merged == nil { merged = make(map[storage.StatisticsKey]*storage.ColumnStatistics, len(columns)) }
+		if merged == nil {
+			merged = make(map[storage.StatisticsKey]*storage.ColumnStatistics, len(columns))
+		}
 		maps.Copy(merged, columns)
 	}
 	mergedExtended := previous.Extended
 	if len(extended) != 0 {
 		mergedExtended = maps.Clone(mergedExtended)
-		if mergedExtended == nil { mergedExtended = make(map[storage.ExtendedStatisticsKey]*storage.ExtendedStatistics, len(extended)) }
+		if mergedExtended == nil {
+			mergedExtended = make(map[storage.ExtendedStatisticsKey]*storage.ExtendedStatistics, len(extended))
+		}
 		maps.Copy(mergedExtended, extended)
 	}
 	if j.Statistics == nil {
@@ -110,14 +116,18 @@ func (j *Journal) RecordRelationStatistics(address ids.ObjectAddress, original *
 	change := j.Statistics[address]
 	change.Imported = change.ImportedWrites(baseline)
 	change.ImportedAnalyzeCount = 0
-	if baseline != nil { change.ImportedAnalyzeCount = baseline.AnalyzeCount }
+	if baseline != nil {
+		change.ImportedAnalyzeCount = baseline.AnalyzeCount
+	}
 	change.Imported = *storage.MergeImportedRelationStatistics(&change.Imported, delta)
 	j.Statistics[address] = change
 }
 
 func ResolveRelationStatistics(j *Journal, address ids.ObjectAddress, metadata *storage.RelationMetadata) *storage.ImportedRelationStatistics {
 	var facts *storage.ImportedRelationStatistics
-	if metadata != nil { facts = metadata.Imported }
+	if metadata != nil {
+		facts = metadata.Imported
+	}
 	if j != nil {
 		if change, ok := j.Statistics[address]; ok {
 			facts = storage.WithoutImportedRelationStatistics(facts, change.ImportedReset)
@@ -129,9 +139,13 @@ func ResolveRelationStatistics(j *Journal, address ids.ObjectAddress, metadata *
 
 // ForgetRelationStatistics drops only estimates replaced by real maintenance.
 func (j *Journal) ForgetRelationStatistics(address ids.ObjectAddress, mask uint8) {
-	if j == nil { return }
+	if j == nil {
+		return
+	}
 	change, ok := j.Statistics[address]
-	if !ok { return }
+	if !ok {
+		return
+	}
 	change.Imported.Mask &^= mask
 	j.Statistics[address] = change
 }
@@ -143,7 +157,9 @@ func (j *Journal) ResetRelationStatistics(address ids.ObjectAddress, original *s
 	change := j.Statistics[address]
 	change.Imported = change.ImportedWrites(baseline)
 	change.ImportedAnalyzeCount = 0
-	if baseline != nil { change.ImportedAnalyzeCount = baseline.AnalyzeCount }
+	if baseline != nil {
+		change.ImportedAnalyzeCount = baseline.AnalyzeCount
+	}
 	change.ImportedReset |= mask
 	change.Imported.Mask &^= mask
 	change.Imported = *storage.MergeImportedRelationStatistics(&change.Imported, replacement)
@@ -156,10 +172,14 @@ func (j *Journal) ResetRelationStatistics(address ids.ObjectAddress, original *s
 func (change StatisticsChange) ImportedWrites(baseline *storage.RelationMetadata) storage.ImportedRelationStatistics {
 	writes := change.Imported
 	var count int64
-	if baseline != nil { count = baseline.AnalyzeCount }
+	if baseline != nil {
+		count = baseline.AnalyzeCount
+	}
 	if change.ImportedAnalyzeCount != count {
 		writes.Mask &^= storage.RelationTuples
-		if baseline != nil && baseline.ForeignAnalyze != nil { writes.Mask &^= storage.RelationPages }
+		if baseline != nil && baseline.ForeignAnalyze != nil {
+			writes.Mask &^= storage.RelationPages
+		}
 	}
 	return writes
 }

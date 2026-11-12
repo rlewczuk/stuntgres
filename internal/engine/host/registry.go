@@ -53,10 +53,10 @@ type ConversionDefinition struct {
 	ToSQL            ToSQLFunc
 }
 type ProgramDefinition struct {
-	ID, Version      string
-	Inputs           []Type
-	Result           Type
-	Execute          ProgramFunc
+	ID, Version string
+	Inputs      []Type
+	Result      Type
+	Execute     ProgramFunc
 }
 type DefaultDefinition struct {
 	Type         Type
@@ -258,11 +258,11 @@ func (p *Program) Invoke(ctx context.Context, inputs []SQLValue, from []*Convers
 }
 
 // Scalar accessors lend no mutable declaration backing on invocation hot paths.
-func (p *Program) ID() string                   { return p.definition.ID }
-func (p *Program) Version() string              { return p.definition.Version }
-func (p *Program) InputCount() int              { return len(p.definition.Inputs) }
-func (p *Program) InputType(i int) Type         { return p.definition.Inputs[i] }
-func (p *Program) ResultType() Type             { return p.definition.Result }
+func (p *Program) ID() string           { return p.definition.ID }
+func (p *Program) Version() string      { return p.definition.Version }
+func (p *Program) InputCount() int      { return len(p.definition.Inputs) }
+func (p *Program) InputType(i int) Type { return p.definition.Inputs[i] }
+func (p *Program) ResultType() Type     { return p.definition.Result }
 
 // ConfiguredNamespace reports only immutable bootstrap name configuration,
 // never catalog identity or permission to recreate a retired object.

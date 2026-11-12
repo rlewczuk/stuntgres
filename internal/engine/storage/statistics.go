@@ -40,7 +40,7 @@ type ColumnStatistics struct {
 	MCV              []StatisticMCV
 	Histogram        []sqltype.Value
 	Hierarchy        *StatisticsHierarchy
-	Imported *ImportedStatistics
+	Imported         *ImportedStatistics
 }
 
 type RelationStatistics struct {

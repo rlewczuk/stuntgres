@@ -20,7 +20,9 @@ func (p *AutoincProvider) Versions() catalog.ExtensionVersions {
 	return catalog.ExtensionVersions{Bases: []string{"1.0"}}
 }
 func AutoincProviderOf(p *catalog.Procedure) *AutoincProvider {
-	if p == nil { return nil }
+	if p == nil {
+		return nil
+	}
 	provider, _ := p.Implementation.(*AutoincProvider)
 	return provider
 }
@@ -29,7 +31,9 @@ func (p *AutoincProvider) validateRecipe(v catalog.Read, ext *catalog.Extension)
 		return fmt.Errorf("stuntgres: invalid autoinc manifest")
 	}
 	d, ok := v.Procedure(ext.Members[0])
-	if !ok { return fmt.Errorf("stuntgres: missing autoinc procedure") }
+	if !ok {
+		return fmt.Errorf("stuntgres: missing autoinc procedure")
+	}
 	return p.ValidateProcedure(v, d)
 }
 func (p *AutoincProvider) ValidateProcedure(v catalog.Read, d *catalog.Procedure) error {

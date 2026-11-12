@@ -40,7 +40,7 @@ func vacuumFreeze(row RowVersion, frontier ids.CommitSeq, cutoff uint64) bool {
 // VacuumProgress separates actual source fetching from batched completed work.
 // Only an admitted source consumer supplies Fetched; copy/history passes do not.
 type VacuumProgress struct {
-	Fetched func()
+	Fetched   func()
 	Completed func(int, int64)
 }
 

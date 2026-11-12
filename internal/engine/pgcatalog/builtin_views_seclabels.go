@@ -57,7 +57,7 @@ func seclabelsViewParts(pretty bool) []builtinViewPart {
 	}
 	branches := [...]struct {
 		catalog, alias, kind, name, namespace string
-		shared                               bool
+		shared                                bool
 	}{
 		{"pg_class", "rel", "", "relname", "relnamespace", false},
 		{"pg_class", "rel", "column", "relname", "relnamespace", false},

@@ -18,13 +18,19 @@ const pgBuffercacheNUMAViewContext = "SQL statement \"CREATE VIEW pg_buffercache
 
 func (provider *PgBuffercacheProvider) stageNUMA(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
 	oid, err := stage.AllocateOID()
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	revision, err := stage.Revision()
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	p := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}, ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: "pg_buffercache_numa_pages", RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: 2249, Volatility: expr.Volatile, Installed: pgBuffercacheDeclaration, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: "pg_buffercache_numa_pages", Binary: "$libdir/pg_buffercache", HasBinary: true}, Implementation: provider}
 	if address := stage.LookupName(catalog.DescriptorNameKey(p)); address != (ids.ObjectAddress{}) {
 		previous, ok := stage.CurrentRead().Procedure(address)
-		if !ok { return fmt.Errorf("stuntgres: existing pg_buffercache NUMA routine has no descriptor") }
+		if !ok {
+			return fmt.Errorf("stuntgres: existing pg_buffercache NUMA routine has no descriptor")
+		}
 		if diagnostic := catalog.CheckRoutineReplacementKind(previous, p.RoutineKind); diagnostic != nil {
 			diagnostic.Context = pgBuffercacheNUMAFunctionContext
 			return diagnostic
@@ -36,17 +42,25 @@ func (provider *PgBuffercacheProvider) stageNUMA(stage Stage, ext *catalog.Exten
 		}
 		if previous.Extension != (ids.ObjectAddress{}) {
 			incumbent, exists := stage.CurrentRead().Extension(previous.Extension)
-			if !exists { return fmt.Errorf("stuntgres: missing incumbent pg_buffercache function extension") }
+			if !exists {
+				return fmt.Errorf("stuntgres: missing incumbent pg_buffercache function extension")
+			}
 			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "55000", Message: fmt.Sprintf("function pg_buffercache_numa_pages() is already a member of extension %q", incumbent.Name()), Context: pgBuffercacheNUMAFunctionContext}
 		}
 		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "55000", Message: "function pg_buffercache_numa_pages() is not a member of extension \"pg_buffercache\"", Detail: "An extension is not allowed to replace an object that it does not own.", Context: pgBuffercacheNUMAFunctionContext}
 	}
 	p.ACL, err = stage.RoutineCreationACLWithoutPublic(owner, ext.TargetNamespace)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	monitor := stage.CurrentRead().Owner().Principals.Principal(3373)
 	p.ACL, _, err = authorization.ChangeObjectACL(context.Background(), stage.Roles(), p.ACL, owner, owner, []authorization.ACLGrantee{{Role: monitor}}, authorization.ExecutePrivilege, false, false, false, false)
-	if err != nil { return err }
-	if err := stage.Create(p); err != nil { return err }
+	if err != nil {
+		return err
+	}
+	if err := stage.Create(p); err != nil {
+		return err
+	}
 	stage.RecordInitialPrivilege(p.Address(), 'e', p.ACL)
 	ext.Members = append(ext.Members, p.Address())
 	return nil
@@ -71,7 +85,9 @@ func PgBuffercacheKindOf(v catalog.Read, p *catalog.Procedure) (functions.PgBuff
 	if p == nil || PgBuffercacheProviderOf(p) != StockPgBuffercache {
 		return 0, fmt.Errorf("stuntgres: invalid pg_buffercache operation identity")
 	}
-	if _, err := ProcedureSymbol(v, p); err != nil { return 0, err }
+	if _, err := ProcedureSymbol(v, p); err != nil {
+		return 0, err
+	}
 	switch p.Origin.Declaration {
 	case 0:
 		return functions.PgBuffercachePages, nil
@@ -83,9 +99,15 @@ func PgBuffercacheKindOf(v catalog.Read, p *catalog.Procedure) (functions.PgBuff
 }
 
 func ValidatePgBuffercacheCall(v catalog.Read, p *catalog.Procedure, call functions.PgBuffercache) error {
-	if call.RoutineReference != p { return fmt.Errorf("stuntgres: invalid pg_buffercache routine carrier") }
+	if call.RoutineReference != p {
+		return fmt.Errorf("stuntgres: invalid pg_buffercache routine carrier")
+	}
 	kind, err := PgBuffercacheKindOf(v, p)
-	if err != nil { return err }
-	if call.Kind != kind { return fmt.Errorf("stuntgres: mismatched pg_buffercache operation") }
+	if err != nil {
+		return err
+	}
+	if call.Kind != kind {
+		return fmt.Errorf("stuntgres: mismatched pg_buffercache operation")
+	}
 	return nil
 }

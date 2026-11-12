@@ -102,8 +102,8 @@ func RefreshStoredScalarRoutine(source, target catalog.Read, before, after *cata
 }
 
 type scalarRoutineRefresh struct {
-	source, target catalog.Read
-	before, after  *catalog.Procedure
+	source, target    catalog.Read
+	before, after     *catalog.Procedure
 	xml2Configuration bool
 }
 
@@ -211,12 +211,12 @@ func (r *scalarRoutineRefresh) expression(node expr.Expr, refs []ids.ObjectRef, 
 		// occurrence authority. Pair each execution with its own frozen
 		// Definition, never with a current or canonical kernel substitute.
 		type occurrence struct {
-			ref ids.ObjectRef
-			source expr.FoldSourceOccurrence
+			ref     ids.ObjectRef
+			source  expr.FoldSourceOccurrence
 			ordinal uint32
 		}
 		type capture struct {
-			call plan.InstalledXML2Expr
+			call      plan.InstalledXML2Expr
 			remaining int
 		}
 		key := func(call plan.InstalledXML2Expr) occurrence {

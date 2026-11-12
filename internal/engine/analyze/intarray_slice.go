@@ -14,10 +14,16 @@ import (
 func (b *Binder) bindSelectedIntarraySlice(raw parser.FunctionExpr, selected sqlCallableSelection, operation sqltype.IntarraySliceOperation) (expr.Expr, error) {
 	procedure := selected.Procedure
 	view := selected.auth.ReadCatalog()
-	if err := extension.StockIntarray.ValidateProcedure(view, procedure); err != nil { return nil, err }
-	if err := functions.ValidateCallSyntax(b, raw); err != nil { return nil, err }
+	if err := extension.StockIntarray.ValidateProcedure(view, procedure); err != nil {
+		return nil, err
+	}
+	if err := functions.ValidateCallSyntax(b, raw); err != nil {
+		return nil, err
+	}
 	n := operation.Arity()
-	if n == 0 || len(raw.Args) != n || len(raw.ArgNames) != 0 || raw.Variadic { return nil, b.functionSignatureError(raw) }
+	if n == 0 || len(raw.Args) != n || len(raw.ArgNames) != 0 || raw.Variadic {
+		return nil, b.functionSignatureError(raw)
+	}
 	var args [3]expr.Expr
 	var formals [3]*sqltype.Descriptor
 	properties := expr.Properties{Volatility: expr.Immutable}
@@ -25,16 +31,22 @@ func (b *Binder) bindSelectedIntarraySlice(raw parser.FunctionExpr, selected sql
 		arg := selected.args[i]
 		if arg == nil {
 			operand, err := b.comparisonOperand(raw.Args[i])
-			if err != nil { return nil, err }
+			if err != nil {
+				return nil, err
+			}
 			arg, err = b.CoerceConditional(operand, selected.Inputs[i], "function")
-			if err != nil { return nil, err }
+			if err != nil {
+				return nil, err
+			}
 		}
 		args[i], formals[i] = arg, selected.Inputs[i].Type
 		properties = expr.MergeProperties(properties, arg.Properties())
 	}
 	installation, ok := catalog.OriginInstallation(procedure)
 	member := extension.IntarraySliceProcedureStart + int(operation)
-	if !ok || procedure.Origin.Declaration != member || member >= len(installation.Members) || installation.Members[member] != procedure.Address() { return nil, fmt.Errorf("stuntgres: invalid intarray slice member") }
+	if !ok || procedure.Origin.Declaration != member || member >= len(installation.Members) || installation.Members[member] != procedure.Address() {
+		return nil, fmt.Errorf("stuntgres: invalid intarray slice member")
+	}
 	info := b.Info(b.Type(sqltype.ID(procedure.Result)).Usage(), raw.Pos, properties)
 	info.RoutineReference = procedure
 	ref := view.Owner().Domain.Ref(view.Epoch(), procedure.Address())

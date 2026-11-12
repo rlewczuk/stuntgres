@@ -29,14 +29,14 @@ const (
 // ScanDecision owns only detached facts. Estimates are display-saturated only
 // after comparing normalized work, so enormous valid settings do not cause ties.
 type ScanDecision struct {
-	Method                   ScanMethod
-	Index                    ids.ObjectAddress
-	IndexName                string
-	FullCost, HashCost       float64
-	FullStartup, HashStartup float64
-	FullScore, HashScore     float64
+	Method                              ScanMethod
+	Index                               ids.ObjectAddress
+	IndexName                           string
+	FullCost, HashCost                  float64
+	FullStartup, HashStartup            float64
+	FullScore, HashScore                float64
 	BloomCost, BloomStartup, BloomScore float64
-	candidateWork            float64 // Unsaturated normalized work for method comparisons.
+	candidateWork                       float64 // Unsaturated normalized work for method comparisons.
 }
 
 func (d ScanDecision) Cost() float64 {
@@ -95,7 +95,7 @@ func (c PlannerCosts) BloomScan(rows, fraction float64, index ids.ObjectAddress,
 	}
 	rows = max(0, rows)
 	tuple, entry, operator := c.Tuple/scale, c.IndexTuple/scale, c.Operator/scale
-	startup := float64(probes)*operator
+	startup := float64(probes) * operator
 	work := rows*(entry+float64(words)*operator) + rows/2*(tuple+operator)
 	d.BloomStartup = displayPlannerCost(startup, scale)
 	d.BloomCost = displayPlannerCost(startup+work, scale)

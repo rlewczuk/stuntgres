@@ -14,12 +14,12 @@ type sampleBudgetKey struct{}
 // This is cooperative scan control, not a context cancellation or SQL error.
 // The pointer identifies its owning invocation across nested sample stages.
 type sampleBudget struct {
-	parent *sampleBudget
-	start time.Time
-	millis float64
-	source *Source
+	parent   *sampleBudget
+	start    time.Time
+	millis   float64
+	source   *Source
 	physical ids.ObjectRef
-	cursor *Stage
+	cursor   *Stage
 }
 
 func (*sampleBudget) Error() string { return "stuntgres: sample scan budget exhausted" }

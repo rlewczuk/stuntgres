@@ -6,9 +6,9 @@ type SessionID uint64
 // catalog metadata. A detached token has a display ID but fresh opaque identity;
 // it never equals a registered session, even at the same domain and numeric ID.
 type SessionToken struct {
-	domain  *Domain
-	id      SessionID
-	private SessionOwner
+	domain   *Domain
+	id       SessionID
+	private  SessionOwner
 	detached *detachedSession
 }
 

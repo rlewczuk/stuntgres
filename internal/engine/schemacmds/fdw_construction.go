@@ -49,7 +49,9 @@ func finishForeignTableCreation(e *core.Engine, scope *core.StatementScope, stag
 			return ids.ObjectRef{}, err
 		}
 		_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()})
-		if err != nil || address == (ids.ObjectAddress{}) { return ids.ObjectRef{}, err }
+		if err != nil || address == (ids.ObjectAddress{}) {
+			return ids.ObjectRef{}, err
+		}
 		return e.Catalog.Domain.Ref(stage.Base.Epoch(), address), nil
 	}
 	var columns []int32
@@ -84,6 +86,8 @@ func finishForeignTableCreation(e *core.Engine, scope *core.StatementScope, stag
 			return ids.ObjectRef{}, err
 		}
 	}
-	if err := construction.Complete(); err != nil { return ids.ObjectRef{}, err }
+	if err := construction.Complete(); err != nil {
+		return ids.ObjectRef{}, err
+	}
 	return e.Catalog.Domain.Ref(stage.Base.Epoch(), address), nil
 }

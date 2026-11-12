@@ -23,12 +23,20 @@ func pgstattupleAuthority[A Authority](auth A, n plan.InstalledPgstattupleExpr) 
 		return ids.ErrCatalogReplaced
 	}
 	current, ok := view.Catalog.Procedure(n.Ref.Address)
-	if !ok || !exec.SameRoutineDeclaration(current, n.Procedure) { return ids.ErrCatalogReplaced }
-	if err := extension.ValidatePgstattupleIdentity(view.Catalog, current, n.Ref); err != nil { return err }
+	if !ok || !exec.SameRoutineDeclaration(current, n.Procedure) {
+		return ids.ErrCatalogReplaced
+	}
+	if err := extension.ValidatePgstattupleIdentity(view.Catalog, current, n.Ref); err != nil {
+		return err
+	}
 	boundary := n.Pgstattuple
 	boundary.RoutineReference = current
-	if err := extension.ValidatePgstattupleCall(view.Catalog, current, boundary); err != nil { return err }
-	if err := auth.Check(access.Requirement{Object: view.Ref(current.Namespace()), Privileges: authorization.UsagePrivilege}); err != nil { return err }
+	if err := extension.ValidatePgstattupleCall(view.Catalog, current, boundary); err != nil {
+		return err
+	}
+	if err := auth.Check(access.Requirement{Object: view.Ref(current.Namespace()), Privileges: authorization.UsagePrivilege}); err != nil {
+		return err
+	}
 	return auth.Check(access.Requirement{Object: n.Ref, Privileges: authorization.ExecutePrivilege})
 }
 
@@ -37,39 +45,62 @@ func pgstattupleAuthority[A Authority](auth A, n plan.InstalledPgstattupleExpr) 
 func PgstattupleTargetCheckable(v catalog.Read, target *catalog.Relation, token ids.SessionToken, kind functions.HeapStatisticsKind) error {
 	label := ""
 	switch target.RelationKind {
-	case catalog.ViewRelation: label = "views"
-	case catalog.ForeignRelation: label = "foreign tables"
-	case catalog.CompositeRelation: label = "composite types"
-	case catalog.PartitionedRelation: label = "partitioned tables"
+	case catalog.ViewRelation:
+		label = "views"
+	case catalog.ForeignRelation:
+		label = "foreign tables"
+	case catalog.CompositeRelation:
+		label = "composite types"
+	case catalog.PartitionedRelation:
+		label = "partitioned tables"
 	case catalog.IndexRelation:
 		if target.SQLIndex != nil {
-			if parent, ok := v.Relation(target.SQLIndex.Parent); ok && parent.Partition != nil { label = "partitioned indexes" }
+			if parent, ok := v.Relation(target.SQLIndex.Parent); ok && parent.Partition != nil {
+				label = "partitioned indexes"
+			}
 		}
-		if label == "" && kind == functions.HeapStatisticsApprox { label = "indexes" }
+		if label == "" && kind == functions.HeapStatisticsApprox {
+			label = "indexes"
+		}
 	case catalog.SequenceRelation:
-		if kind == functions.HeapStatisticsApprox { label = "sequences" }
+		if kind == functions.HeapStatisticsApprox {
+			label = "sequences"
+		}
 	case catalog.TableRelation, catalog.MaterializedViewRelation, catalog.CatalogRelation:
-	default: label = "composite types"
+	default:
+		label = "composite types"
 	}
 	if label != "" {
 		code, message := "0A000", fmt.Sprintf("cannot get tuple-level statistics for relation %q", target.Name())
-		if kind == functions.HeapStatisticsApprox { message = fmt.Sprintf("relation %q is of wrong relation kind", target.Name()) }
-		if kind == functions.HeapStatisticsPages { code, message = "42809", fmt.Sprintf("cannot get page count of relation %q", target.Name()) }
-		return &sqlstate.Error{Severity:"ERROR", SeverityUnlocalized:"ERROR", Code:code, Message:message, Detail:"This operation is not supported for "+label+"."}
+		if kind == functions.HeapStatisticsApprox {
+			message = fmt.Sprintf("relation %q is of wrong relation kind", target.Name())
+		}
+		if kind == functions.HeapStatisticsPages {
+			code, message = "42809", fmt.Sprintf("cannot get page count of relation %q", target.Name())
+		}
+		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message, Detail: "This operation is not supported for " + label + "."}
 	}
 	if kind != functions.HeapStatisticsPages {
-		if ns, ok := v.Namespace(target.Namespace()); ok && ns.Temporary != (ids.SessionToken{}) && ns.Temporary != token { return sqlError("0A000", "cannot access temporary tables of other sessions") }
+		if ns, ok := v.Namespace(target.Namespace()); ok && ns.Temporary != (ids.SessionToken{}) && ns.Temporary != token {
+			return sqlError("0A000", "cannot access temporary tables of other sessions")
+		}
 	}
 	if target.SQLIndex != nil && kind == functions.HeapStatisticsExact {
-		if !target.SQLIndex.Valid { return sqlError("55000", fmt.Sprintf("index %q is not valid", target.Name())) }
+		if !target.SQLIndex.Valid {
+			return sqlError("55000", fmt.Sprintf("index %q is not valid", target.Name()))
+		}
 		method := target.SQLIndex.MethodIdentity()
 		if method != 403 && method != 405 && method != 783 {
 			name := "unknown"
-			if am, ok := v.AccessMethod(method); ok { name = am.Name() }
+			if am, ok := v.AccessMethod(method); ok {
+				name = am.Name()
+			}
 			return sqlError("0A000", fmt.Sprintf("index %q (%s index) is not supported", target.Name(), name))
 		}
 	}
-	if target.SQLIndex == nil && target.Sequence == nil && kind != functions.HeapStatisticsPages && target.TableMethod != 0 && target.TableMethod != 2 { return sqlError("0A000", "only heap AM is supported") }
+	if target.SQLIndex == nil && target.Sequence == nil && kind != functions.HeapStatisticsPages && target.TableMethod != 0 && target.TableMethod != 2 {
+		return sqlError("0A000", "only heap AM is supported")
+	}
 	return nil
 }
 

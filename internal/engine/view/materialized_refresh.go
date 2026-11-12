@@ -49,11 +49,11 @@ type MaterializedReplacement struct {
 // MaterializedRefreshScope is the statement's REFRESH MATERIALIZED VIEW slot:
 // the refresh flag, the captured source descriptors and their visibility data.
 type MaterializedRefreshScope struct {
-	Refresh    bool
+	Refresh bool
 	// Definition pairs pre-cut export demand with the defining authority
 	// checked at target grant. It is not a source/data authorization.
-	Definition *catalog.Relation
+	Definition  *catalog.Relation
 	ExportRoots bool
-	Sources    []catalog.Descriptor
-	SourceView *visibility.Data
+	Sources     []catalog.Descriptor
+	SourceView  *visibility.Data
 }

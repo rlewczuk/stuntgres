@@ -7,11 +7,11 @@ import (
 )
 
 const (
-	resourceMemory = "Resource Usage / Memory"
-	resourceDisk = "Resource Usage / Disk"
-	resourceKernel = "Resource Usage / Kernel Resources"
-	resourceWriter = "Resource Usage / Background Writer"
-	resourceIO = "Resource Usage / I/O"
+	resourceMemory  = "Resource Usage / Memory"
+	resourceDisk    = "Resource Usage / Disk"
+	resourceKernel  = "Resource Usage / Kernel Resources"
+	resourceWriter  = "Resource Usage / Background Writer"
+	resourceIO      = "Resource Usage / I/O"
 	resourceWorkers = "Resource Usage / Worker Processes"
 )
 
@@ -69,18 +69,26 @@ func (d Definition) resourceNumber(number float64) (float64, error) {
 	detail, hint := "", ""
 	switch d.Name {
 	case "autovacuum_work_mem":
-		if number >= 0 && number < 64 { number = 64 }
+		if number >= 0 && number < 64 {
+			number = 64
+		}
 	case "vacuum_buffer_usage_limit":
-		if number > 0 && number < 128 { detail = `"vacuum_buffer_usage_limit" must be 0 or between 128 kB and 16777216 kB.` }
+		if number > 0 && number < 128 {
+			detail = `"vacuum_buffer_usage_limit" must be 0 or between 128 kB and 16777216 kB.`
+		}
 	case "max_stack_depth":
 		if number > 7680 {
 			detail = `"max_stack_depth" must not exceed 7680kB.`
 			hint = `Increase the platform's stack depth limit via "ulimit -s" or local equivalent.`
 		}
 	case "io_max_concurrency":
-		if number == 0 { detail = "Only -1 or values bigger than 0 are valid." }
+		if number == 0 {
+			detail = "Only -1 or values bigger than 0 are valid."
+		}
 	case "commit_timestamp_buffers", "multixact_member_buffers", "multixact_offset_buffers", "notify_buffers", "serializable_buffers", "subtransaction_buffers", "transaction_buffers":
-		if int64(number)%16 != 0 { detail = fmt.Sprintf(`"%s" must be a multiple of 16.`, d.Name) }
+		if int64(number)%16 != 0 {
+			detail = fmt.Sprintf(`"%s" must be a multiple of 16.`, d.Name)
+		}
 	}
 	if detail != "" {
 		return 0, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: fmt.Sprintf(`invalid value for parameter "%s": %d`, d.Name, int64(number)), Detail: detail, Hint: hint}

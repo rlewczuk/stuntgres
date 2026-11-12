@@ -17,7 +17,9 @@ func (e *Engine) remintParametersLocked(next *catalog.State, oids *catalog.OIDRe
 			break
 		}
 	}
-	if !hasParameters { return nil }
+	if !hasParameters {
+		return nil
+	}
 	// The destination's Base and root fence already cover the sole-store case,
 	// including registration (which projects a new database descriptor there).
 	if e.Cluster != nil && len(e.Cluster.Targets) > 1 {
@@ -31,14 +33,20 @@ func (e *Engine) remintParametersLocked(next *catalog.State, oids *catalog.OIDRe
 	for address := range next.Descriptors() {
 		if address.ObjectID >= floor {
 			floor = address.ObjectID + 1
-			if floor == 0 { return ids.ErrCatalogReplaced }
+			if floor == 0 {
+				return ids.ErrCatalogReplaced
+			}
 		}
 	}
 	for _, descriptor := range next.Descriptors() {
 		parameter, ok := descriptor.(*catalog.Parameter)
-		if !ok { continue }
+		if !ok {
+			continue
+		}
 		oid, err := catalog.DatabaseOIDLocked(floor, &e.Catalog, e.Cluster.Catalogs)
-		if err != nil { return err }
+		if err != nil {
+			return err
+		}
 		n := *parameter
 		n.ObjectAddress.ObjectID = oid
 		next.UnbindName(catalog.DescriptorNameKey(parameter))
@@ -46,7 +54,9 @@ func (e *Engine) remintParametersLocked(next *catalog.State, oids *catalog.OIDRe
 		next.SetDescriptor(n.Address(), &n)
 		next.BindName(catalog.DescriptorNameKey(&n), n.Address())
 		floor = oid + 1
-		if floor == 0 { return ids.ErrCatalogReplaced }
+		if floor == 0 {
+			return ids.ErrCatalogReplaced
+		}
 		oids.Next = max(oids.Next, floor)
 	}
 	return nil
@@ -56,12 +66,18 @@ func (e *Engine) remintParametersLocked(next *catalog.State, oids *catalog.OIDRe
 // allocation need not change this database's root or frontier, so validate both
 // the registered store set and each original frontier before installation.
 func (e *Engine) sharedOIDReservationCurrentLocked(oids catalog.OIDReservation) bool {
-	if oids.PeerFrontiers == nil { return true }
+	if oids.PeerFrontiers == nil {
+		return true
+	}
 	count := 0
 	for store := range e.Cluster.Catalogs {
-		if store == &e.Catalog { continue }
+		if store == &e.Catalog {
+			continue
+		}
 		original, captured := oids.PeerFrontiers[store]
-		if !captured || store.NextOID() != original { return false }
+		if !captured || store.NextOID() != original {
+			return false
+		}
 		count++
 	}
 	return count == len(oids.PeerFrontiers)

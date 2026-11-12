@@ -31,6 +31,7 @@ deadlines: 900 s for `check`, `racecheck` and `bench`; 1800 s for `quickcheck` a
 | --- | --- |
 | `make generate` | Regenerate `internal/parser/grammar_gen.go` and `internal/sqltype/unicode16` tables. |
 | `make build` | Compile all packages. |
+| `make fmtcheck` | Check tracked production Go formatting, excluding tests and files under `reference/` or `smoke/`. |
 | `make check RUN='...'` | Selected tests only (`RUN` required). `RACE=1` adds `-race`; `REFERENCE=1` also runs the pinned PostgreSQL backend. |
 | `make quickcheck` | Full Docker-free suite; run after implementation and rebases, before review or merge. |
 | `make racecheck` | Full Docker-free suite with `-race`. |

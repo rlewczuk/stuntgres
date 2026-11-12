@@ -137,7 +137,7 @@ type Operation struct {
 	private                  bool
 	Notices                  []sqlstate.Error
 	sepgsqlAudit             []sepgsqlAuditDelivery // Command-owned until the winning Done detaches it under Session.Mu.
-	SepgsqlDebug             bool // Captured before authorization takes Session.Mu.
+	SepgsqlDebug             bool                   // Captured before authorization takes Session.Mu.
 	NoticeThreshold          NoticeLevel
 	TimerCancel              context.CancelFunc
 	LockTimeout              time.Duration

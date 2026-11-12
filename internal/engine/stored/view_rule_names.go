@@ -199,7 +199,9 @@ func (v *QueryRenderer) prepareRuleRangeTable(ctx context.Context, read catalog.
 		case *parser.XMLTable:
 			if preferred == "" {
 				preferred = "xmltable"
-				if len(namespace.Qualifiers) != 0 { preferred = namespace.Qualifiers[0].Name }
+				if len(namespace.Qualifiers) != 0 {
+					preferred = namespace.Qualifiers[0].Name
+				}
 			}
 		case *parser.JSONTable:
 			if preferred == "" {

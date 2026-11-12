@@ -392,7 +392,9 @@ func remapDescriptor(d catalog.Descriptor, mapping map[ids.ObjectAddress]ids.Obj
 		n := *d
 		n.Extension = address(d.Extension)
 		n.Origin = origin(d.Origin)
-		if n.Extension == d.Extension && n.Origin == d.Origin { return d }
+		if n.Extension == d.Extension && n.Origin == d.Origin {
+			return d
+		}
 		return &n
 	case *catalog.Cast:
 		n := *d

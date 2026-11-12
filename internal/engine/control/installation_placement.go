@@ -98,7 +98,9 @@ func (s *dumpScript) placeInstallation(schedule *installationSchedule, placement
 			kind = "OPERATOR FAMILY"
 			signature = catalog.ProcedureSignature(identity.Signature)
 		case *catalog.ForeignObject:
-			if selected.Address().ClassID == ids.ForeignWrapperClassID { kind = "FOREIGN DATA WRAPPER" }
+			if selected.Address().ClassID == ids.ForeignWrapperClassID {
+				kind = "FOREIGN DATA WRAPPER"
+			}
 		}
 		if kind != "" {
 			originalName := d.Name()
@@ -106,7 +108,9 @@ func (s *dumpScript) placeInstallation(schedule *installationSchedule, placement
 				originalName = parked
 			}
 			originalSchema := item.schema
-			if selected.Namespace() == (ids.ObjectAddress{}) { originalSchema = "" }
+			if selected.Namespace() == (ids.ObjectAddress{}) {
+				originalSchema = ""
+			}
 			replay := providerReplay{original: providerKey{originalSchema, originalName, signature}, current: providerKey{identity.Schema, identity.Name, signature}, arguments: identity.Signature, family: family, objectKind: kind}
 			if procedure, ok := current.(*catalog.Procedure); ok {
 				if procedure.RoutineKind == catalog.AggregateRoutine {

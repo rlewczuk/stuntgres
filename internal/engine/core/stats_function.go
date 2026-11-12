@@ -10,9 +10,9 @@ import (
 )
 
 type statsFunctionFrame struct {
-	parent *statsFunctionFrame
+	parent  *statsFunctionFrame
 	started time.Time
-	usage statistics.FunctionUsage
+	usage   statistics.FunctionUsage
 }
 
 // Native dispatch is not a language: stock internal routines are never tracked,

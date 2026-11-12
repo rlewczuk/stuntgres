@@ -34,9 +34,13 @@ func insertTriggerUsername[A tsearch.Authority[A]](h Host[A], relation *catalog.
 		return sqlError("09000", `attribute "`+name+`" of "`+relation.Name()+`" must be type TEXT`)
 	}
 	identity, err := h.CurrentUserValue(text)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	username, err := identity.Text()
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	next[slot] = sqltype.String(text, username)
 	return nil
 }

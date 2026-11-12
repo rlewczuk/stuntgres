@@ -15,7 +15,7 @@ type Statement struct {
 	// administrator, then restores Owner. FollowingSQL must transfer ownership
 	// before any dependent declaration or owner-sensitive metadata is emitted.
 	PrivilegedCreation bool
-	Binding      *DefinitionBinding
+	Binding            *DefinitionBinding
 }
 
 // DefinitionBinding is an engine-owned requirement of one actual DDL, not a

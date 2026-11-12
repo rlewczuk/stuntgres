@@ -83,4 +83,3 @@ func promoteIsnImage(values map[string]string, typed map[string]settings.Value, 
 	}
 	return warning
 }
-

@@ -5,7 +5,7 @@ import "maps"
 // ColumnStorage contains independent logical TOAST policy fields. Empty storage
 // inherits the immutable type default; empty compression is the default method.
 type ColumnStorage struct {
-	Storage string
+	Storage     string
 	Compression string
 }
 
@@ -31,7 +31,9 @@ func (r *Relation) WithColumnStorage(slot int, value ColumnStorage) *Relation {
 	if value == (ColumnStorage{}) {
 		delete(next.ColumnMeta.Storage, attribute)
 	} else {
-		if next.ColumnMeta.Storage == nil { next.ColumnMeta.Storage = make(map[int32]ColumnStorage) }
+		if next.ColumnMeta.Storage == nil {
+			next.ColumnMeta.Storage = make(map[int32]ColumnStorage)
+		}
 		next.ColumnMeta.Storage[attribute] = value
 	}
 	return &next

@@ -3,17 +3,17 @@ package parser
 // SecurityLabel carries syntax only. Provider authority and object resolution
 // belong to execution, never protocol preparation.
 type SecurityLabel struct {
-	Kind string
-	Name ObjectName
-	Type TypeName
-	Routine GrantRoutineTarget
-	Number Identifier
-	Provider Identifier
+	Kind              string
+	Name              ObjectName
+	Type              TypeName
+	Routine           GrantRoutineTarget
+	Number            Identifier
+	Provider          Identifier
 	ProviderSpecified bool
-	Text string
-	Null bool
-	LabelPos Position
-	Pos Position
+	Text              string
+	Null              bool
+	LabelPos          Position
+	Pos               Position
 }
 
 func (*SecurityLabel) statement() {}
@@ -31,20 +31,30 @@ func securityLabelTypeModifiers(expressions []Expr) TypeName {
 
 func securityLabelLiteralType(l sqlLexer, tok lexeme) TypeName {
 	raw := columnType(tok)
-	if l.(*lexer).securityLabelSyntax { raw.Name = tok.text }
+	if l.(*lexer).securityLabelSyntax {
+		raw.Name = tok.text
+	}
 	return raw
 }
 
 // Empty brackets use native zero. Preserve an explicit zero distinctly until
 // raw identity validation; no binder sees this feature-private sentinel.
 func securityLabelArrayBound(l sqlLexer, bound int32) int32 {
-	if l.(*lexer).securityLabelSyntax && bound == 0 { return -1 }
+	if l.(*lexer).securityLabelSyntax && bound == 0 {
+		return -1
+	}
 	return bound
 }
 
 func discardSecurityLabelTypeSyntax(raw *TypeName) {
-	for i := range raw.Modifiers { raw.Modifiers[i].syntax = nil }
-	for i, bound := range raw.ArrayBounds { if bound == -1 { raw.ArrayBounds[i] = 0 } }
+	for i := range raw.Modifiers {
+		raw.Modifiers[i].syntax = nil
+	}
+	for i, bound := range raw.ArrayBounds {
+		if bound == -1 {
+			raw.ArrayBounds[i] = 0
+		}
+	}
 }
 
 func (s *SecurityLabel) discardModifierSyntax() {

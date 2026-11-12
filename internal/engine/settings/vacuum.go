@@ -2,9 +2,9 @@ package settings
 
 const (
 	vacuumAutomatic = "Vacuuming / Automatic Vacuuming"
-	vacuumCost = "Vacuuming / Cost-Based Vacuum Delay"
-	vacuumDefault = "Vacuuming / Default Behavior"
-	vacuumFreezing = "Vacuuming / Freezing"
+	vacuumCost      = "Vacuuming / Cost-Based Vacuum Delay"
+	vacuumDefault   = "Vacuuming / Default Behavior"
+	vacuumFreezing  = "Vacuuming / Freezing"
 )
 
 // Vacuum settings describe setting-only physical simulations, without hooks.

@@ -46,7 +46,9 @@ func (f *xpathFrame) call(e *xpathExpr) xpathValue {
 		}
 	}
 	if f.environment != nil {
-		if value, handled := f.environment.call(f, e.name, args); handled { return value }
+		if value, handled := f.environment.call(f, e.name, args); handled {
+			return value
+		}
 	}
 	minimum, maximum := 1, 1
 	switch e.name {
@@ -141,8 +143,10 @@ func (f *xpathFrame) call(e *xpathExpr) xpathValue {
 				for i < len(s) && !space(s[i]) && f.poll() {
 					i++
 				}
-				tree:=f.tree
-				if f.environment!=nil { tree=f.node.owner }
+				tree := f.tree
+				if f.environment != nil {
+					tree = f.node.owner
+				}
 				if n := tree.ids[s[start:i]]; n != nil {
 					out = checkedAppend(&f.p, out, n)
 				}

@@ -13,16 +13,16 @@ const (
 	ShmemAllocationsNUMAOID ids.OID = 12138
 
 	// Virtual accounting only: no segment, heap sampling or host NUMA inquiry.
-	simulatedShmemName           = "stuntgres simulated arena"
-	simulatedSegment      int64 = 1048576
-	simulatedHeader       int64 = 4096
-	simulatedRequest      int64 = 65537
-	simulatedAlignment    int64 = 64
-	simulatedPage         int64 = 4096
-	simulatedAllocated          = (simulatedRequest + simulatedAlignment - 1) / simulatedAlignment * simulatedAlignment
-	simulatedFreeOffset         = simulatedHeader + simulatedAllocated
-	simulatedFree               = simulatedSegment - simulatedFreeOffset
-	simulatedCoverage           = (simulatedFreeOffset + simulatedPage - 1) / simulatedPage * simulatedPage - simulatedHeader
+	simulatedShmemName        = "stuntgres simulated arena"
+	simulatedSegment    int64 = 1048576
+	simulatedHeader     int64 = 4096
+	simulatedRequest    int64 = 65537
+	simulatedAlignment  int64 = 64
+	simulatedPage       int64 = 4096
+	simulatedAllocated        = (simulatedRequest + simulatedAlignment - 1) / simulatedAlignment * simulatedAlignment
+	simulatedFreeOffset       = simulatedHeader + simulatedAllocated
+	simulatedFree             = simulatedSegment - simulatedFreeOffset
+	simulatedCoverage         = (simulatedFreeOffset+simulatedPage-1)/simulatedPage*simulatedPage - simulatedHeader
 )
 
 func capturePGShmemAllocations(in Input) ([][]sqltype.Value, error) {

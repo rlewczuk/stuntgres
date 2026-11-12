@@ -49,17 +49,17 @@ func (m *StatementMoments) clearExtrema() { m.Min, m.Max, m.extrema = 0, 0, 0 }
 // StatementCounters is successful logical work, copied with its owning entry.
 // Mechanisms without native producers remain zero; no runtime handles escape.
 type StatementCounters struct {
-	SharedHit, SharedRead, SharedDirtied, SharedWritten int64
-	LocalHit, LocalRead, LocalDirtied, LocalWritten int64
-	TempRead, TempWritten int64
-	SharedReadTime, SharedWriteTime, LocalReadTime, LocalWriteTime float64
-	TempReadTime, TempWriteTime float64
-	WALRecords, WALFPI int64
-	WALBytes uint64
-	WALBuffersFull int64
-	JITFunctions, JITInliningCount, JITOptimizationCount, JITEmissionCount, JITDeformCount int64
+	SharedHit, SharedRead, SharedDirtied, SharedWritten                                     int64
+	LocalHit, LocalRead, LocalDirtied, LocalWritten                                         int64
+	TempRead, TempWritten                                                                   int64
+	SharedReadTime, SharedWriteTime, LocalReadTime, LocalWriteTime                          float64
+	TempReadTime, TempWriteTime                                                             float64
+	WALRecords, WALFPI                                                                      int64
+	WALBytes                                                                                uint64
+	WALBuffersFull                                                                          int64
+	JITFunctions, JITInliningCount, JITOptimizationCount, JITEmissionCount, JITDeformCount  int64
 	JITGenerationTime, JITInliningTime, JITOptimizationTime, JITEmissionTime, JITDeformTime float64
-	WorkersPlanned, WorkersLaunched int64
+	WorkersPlanned, WorkersLaunched                                                         int64
 }
 
 func (c *StatementCounters) Add(v StatementCounters) {

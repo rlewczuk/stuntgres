@@ -12,10 +12,10 @@ import (
 // ForeignConstruction owns CREATE's statement-private relation phases. Only this
 // token can advance its immutable shell; ordinary catalog validation stays strict.
 type ForeignConstruction struct {
-	scope    *StatementScope
-	expected *catalog.Relation
-	foreign  *catalog.ForeignTableDefinition
-	columns  []int32
+	scope      *StatementScope
+	expected   *catalog.Relation
+	foreign    *catalog.ForeignTableDefinition
+	columns    []int32
 	nextColumn int
 }
 

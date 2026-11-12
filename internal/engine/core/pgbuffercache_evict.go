@@ -21,18 +21,30 @@ func pgBuffercacheEvictionAuthority(auth AuthorizationView, n plan.InstalledPgBu
 		return ids.ErrCatalogReplaced
 	}
 	current, ok := view.Catalog.Procedure(n.Ref.Address)
-	if !ok || !exec.SameRoutineDeclaration(current, n.Procedure) { return ids.ErrCatalogReplaced }
-	if err := extension.ValidatePgBuffercacheIdentity(view.Catalog, current, n.Ref); err != nil { return err }
+	if !ok || !exec.SameRoutineDeclaration(current, n.Procedure) {
+		return ids.ErrCatalogReplaced
+	}
+	if err := extension.ValidatePgBuffercacheIdentity(view.Catalog, current, n.Ref); err != nil {
+		return err
+	}
 	boundary := n.PgBuffercacheEviction
 	boundary.RoutineReference = current
-	if err := extension.ValidatePgBuffercacheEvictionCall(view.Catalog, current, boundary); err != nil { return err }
-	if err := auth.Check(access.Requirement{Object: view.Ref(current.Namespace()), Privileges: authorization.UsagePrivilege}); err != nil { return err }
-	if err := auth.Check(access.Requirement{Object: n.Ref, Privileges: authorization.ExecutePrivilege, RoutineACLOnly: true}); err != nil { return err }
+	if err := extension.ValidatePgBuffercacheEvictionCall(view.Catalog, current, boundary); err != nil {
+		return err
+	}
+	if err := auth.Check(access.Requirement{Object: view.Ref(current.Namespace()), Privileges: authorization.UsagePrivilege}); err != nil {
+		return err
+	}
+	if err := auth.Check(access.Requirement{Object: n.Ref, Privileges: authorization.ExecutePrivilege, RoutineACLOnly: true}); err != nil {
+		return err
+	}
 	actor, err := view.Roles.Descriptor(view.State.CurrentUser)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	if !actor.Superuser {
 		name := extension.PgBuffercacheEvictionMembers[current.Origin.Declaration-1].Name
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: "must be superuser to use "+name+"()"}
+		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: "must be superuser to use " + name + "()"}
 	}
 	return nil
 }
@@ -41,11 +53,15 @@ func pgBuffercacheEvictionAuthority(auth AuthorizationView, n plan.InstalledPgBu
 // and relation authority precede the cache leaf; no authority is acquired there.
 func (h *contribHost) PgBuffercacheEviction(n plan.InstalledPgBuffercacheEvictionExpr, input int64) (result [3]int64, err error) {
 	host := h.host()
-	if err = host.Active(); err != nil { return }
+	if err = host.Active(); err != nil {
+		return
+	}
 	e := host.scope().Engine()
 	host.ReacquireEngine()
 	auth, err := host.RoutineAuthorizationLocked()
-	if err == nil { err = pgBuffercacheEvictionAuthority(auth, n) }
+	if err == nil {
+		err = pgBuffercacheEvictionAuthority(auth, n)
+	}
 	var target *catalog.Relation
 	var targetRef ids.ObjectRef
 	if err == nil && n.Kind == functions.EvictRelation {
@@ -58,29 +74,47 @@ func (h *contribHost) PgBuffercacheEviction(n plan.InstalledPgBuffercacheEvictio
 		}
 	}
 	host.ReleaseEngineLocked()
-	if err != nil { return }
+	if err != nil {
+		return
+	}
 	var contribution lock.RelationContribution
 	if target != nil {
 		defer host.LockManager().ReleaseRelation(&contribution)
-		if err = host.AcquireRelationContribution(targetRef, lock.AccessShare, &contribution); err != nil { return }
+		if err = host.AcquireRelationContribution(targetRef, lock.AccessShare, &contribution); err != nil {
+			return
+		}
 	}
 	host.ReacquireEngine()
 	defer host.ReleaseEngineLocked()
 	auth, err = host.RoutineAuthorizationLocked()
-	if err == nil { err = pgBuffercacheEvictionAuthority(auth, n) }
-	if err != nil { return }
-	if target != nil && auth.Access().Catalog.Get(target.Address()) != target { err = ids.ErrCatalogReplaced; return }
-	if err = e.registeredLogicalBufferOwnerLocked(); err != nil { return }
+	if err == nil {
+		err = pgBuffercacheEvictionAuthority(auth, n)
+	}
+	if err != nil {
+		return
+	}
+	if target != nil && auth.Access().Catalog.Get(target.Address()) != target {
+		err = ids.ErrCatalogReplaced
+		return
+	}
+	if err = e.registeredLogicalBufferOwnerLocked(); err != nil {
+		return
+	}
 	var key *logicalBufferIncarnation
 	if target != nil {
 		namespace, ok := auth.Access().Catalog.Namespace(target.Namespace())
-		if !ok { err = ids.ErrCatalogReplaced; return }
+		if !ok {
+			err = ids.ErrCatalogReplaced
+			return
+		}
 		if namespace.Temporary != (ids.SessionToken{}) {
 			err = &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: "relation uses local buffers, pg_buffercache_evict_relation() is intended to be used for shared buffers only"}
 			return
 		}
 		identity, eligible := logicalBufferIdentity(auth.Access().Catalog, target)
-		if !eligible { return }
+		if !eligible {
+			return
+		}
 		key = &identity
 	}
 	if n.Kind == functions.EvictBuffer {
@@ -93,11 +127,15 @@ func (h *contribHost) PgBuffercacheEviction(n plan.InstalledPgBuffercacheEvictio
 	}
 	// Admission may have preceded an engine-mutex wait. Fence cancellation
 	// under the final engine lock before any nontransactional cache change.
-	if err = host.Operation().Context().Err(); err != nil { return }
+	if err = host.Operation().Context().Err(); err != nil {
+		return
+	}
 	e.reconcileLogicalBuffersLocked()
 	cache := e.logicalBuffersLocked()
 	if n.Kind == functions.EvictBuffer {
-		if cache.evictSlot(input) { result[0] = 1 }
+		if cache.evictSlot(input) {
+			result[0] = 1
+		}
 	} else {
 		result[0], result[2] = cache.evictMatching(key)
 	}

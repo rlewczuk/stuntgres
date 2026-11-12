@@ -134,10 +134,10 @@ func (n PgBuffercacheEviction) Substitute(info expr.Info, children []expr.Expr) 
 	return n.Rebuild(info, children)
 }
 func (PgBuffercacheEviction) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
-func (PgBuffercacheEviction) PlanningFold() expr.Fold { return expr.FoldNever }
-func (PgBuffercacheEviction) PreflightFold() expr.Preflight { return expr.PreflightChildren }
-func (PgBuffercacheEviction) StrictNull() expr.Strict { return expr.StrictNone }
-func (PgBuffercacheEviction) LooksLikeFunction() bool { return true }
+func (PgBuffercacheEviction) PlanningFold() expr.Fold              { return expr.FoldNever }
+func (PgBuffercacheEviction) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
+func (PgBuffercacheEviction) StrictNull() expr.Strict              { return expr.StrictNone }
+func (PgBuffercacheEviction) LooksLikeFunction() bool              { return true }
 func (n PgBuffercacheEviction) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	return expr.CaptureOperands{Args: n.Args, Count: len(n.Args)}, kind == expr.CaptureFunction, nil
 }

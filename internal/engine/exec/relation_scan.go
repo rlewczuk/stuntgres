@@ -10,13 +10,13 @@ import (
 // DML's separate candidate loops use the same owner before their predicates.
 type RelationScan struct {
 	source     *Source
-	admission  *Source // Enclosing mixed hierarchy's borrowed statement authority.
+	admission  *Source             // Enclosing mixed hierarchy's borrowed statement authority.
 	local      *relationScanCounts // Worker-owned scalars, reduced only after join.
 	ordinary   relationScanProgress
 	segments   []relationScanProgress
 	pruned     bool
 	crossed    int
-	rangeStart int // Worker-local physical prefix, not fetched by this invocation.
+	rangeStart int  // Worker-local physical prefix, not fetched by this invocation.
 	readSource bool // DML owns activation here; query stages own their own frontier.
 }
 
@@ -110,7 +110,7 @@ func (s *RelationScan) Fetch(ordinal int) {
 		s.start(s.source, p)
 	}
 	if local >= p.fetched {
-		delta := int64(local+1-p.fetched)
+		delta := int64(local + 1 - p.fetched)
 		if s.local != nil {
 			s.local.tuples += delta
 		} else {

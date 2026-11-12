@@ -36,7 +36,6 @@ func relationActiveQueryError(view catalog.Read, address ids.ObjectAddress, comm
 	return SQLError("55006", fmt.Sprintf(`cannot %s "%s" because it is being used by active queries in this session`, command, view.MustRelation(address).Name()))
 }
 
-
 // CheckPendingRelationDrops follows the stage's actual retirement closure, not
 // the spelling of the utility or every object a trigger references. This also
 // covers relations retired by schema/dependency/partition cascades.

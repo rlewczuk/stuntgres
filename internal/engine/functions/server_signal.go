@@ -21,7 +21,9 @@ var serverSignalNames = [...]string{"pg_reload_conf", "pg_rotate_logfile", "pg_l
 var serverSignalInputs = [...]sqltype.ID{sqltype.Int4}
 
 func (k ServerSignalKind) Name() string {
-	if int(k) >= len(serverSignalNames) { return "" }
+	if int(k) >= len(serverSignalNames) {
+		return ""
+	}
 	return serverSignalNames[k]
 }
 
@@ -36,28 +38,47 @@ func bindServerSignal(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	var operand Argument
 	var inline [1]string
 	names := inline[:min(len(raw.Args), 1)]
-	if len(raw.Args) > 1 && len(raw.Args) <= 100 { names = make([]string, len(raw.Args)) }
+	if len(raw.Args) > 1 && len(raw.Args) <= 100 {
+		names = make([]string, len(raw.Args))
+	}
 	for i, child := range raw.Args {
 		arg, err := b.AnalyzeArgument(child, AnalysisRequest{Intent: ComparisonArgument})
-		if err != nil { return nil, err }
-		if i == 0 { operand = arg }
+		if err != nil {
+			return nil, err
+		}
+		if i == 0 {
+			operand = arg
+		}
 		if i < len(names) {
 			name := "unknown"
-			if arg.Usage.Type != nil { name = b.DiagnosticTypeName(arg.Usage.Type) }
+			if arg.Usage.Type != nil {
+				name = b.DiagnosticTypeName(arg.Usage.Type)
+			}
 			names[i] = NamedArgumentType(raw, i, name)
 		}
 	}
-	if len(raw.Args) > 100 { return nil, expr.ErrorAt("54023", "cannot pass more than 100 arguments to a function", raw.Pos) }
-	if err := ValidateCallSyntax(b, raw); err != nil { return nil, err }
+	if len(raw.Args) > 100 {
+		return nil, expr.ErrorAt("54023", "cannot pass more than 100 arguments to a function", raw.Pos)
+	}
+	if err := ValidateCallSyntax(b, raw); err != nil {
+		return nil, err
+	}
 	visible, err := b.BuiltinVisible(raw.Name)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
 	kind := ServerSignalKind(255)
 	for i, candidate := range serverSignalNames {
-		if name == candidate { kind = ServerSignalKind(i); break }
+		if name == candidate {
+			kind = ServerSignalKind(i)
+			break
+		}
 	}
 	count := 0
-	if kind == SignalMemory { count = 1 }
+	if kind == SignalMemory {
+		count = 1
+	}
 	if !visible || kind.Name() == "" || len(raw.Args) != count || len(raw.ArgNames) != 0 || raw.Variadic || raw.ResolutionOnly {
 		return nil, b.SignatureError(raw.Name, raw.Pos, names)
 	}
@@ -71,20 +92,32 @@ func bindServerSignal(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 			}
 		}
 		arg, err := b.CoerceArgument(operand, CoercionRequest{Intent: FinalizeArgument, Target: target})
-		if err != nil { return nil, err }
+		if err != nil {
+			return nil, err
+		}
 		if arg.ResultUsage() != target {
 			plan, failure := sqltype.PlanCoercion(arg.ResultUsage(), target, sqltype.Implicit)
-			if failure != nil { return nil, failure }
+			if failure != nil {
+				return nil, failure
+			}
 			arg, err = b.CoerceArgument(Argument{Expression: arg, Raw: raw.Args[0], Usage: arg.ResultUsage()}, CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: plan, Planned: true})
-			if err != nil { return nil, err }
+			if err != nil {
+				return nil, err
+			}
 		}
 		node.Args[0] = arg
 		properties = expr.MergeProperties(properties, arg.Properties())
 	}
-	if raw.Star { return nil, expr.ErrorAt("42809", name+"(*) specified, but "+name+" is not an aggregate function", raw.Pos) }
-	if err := CallDecorationError(raw); err != nil { return nil, err }
+	if raw.Star {
+		return nil, expr.ErrorAt("42809", name+"(*) specified, but "+name+" is not an aggregate function", raw.Pos)
+	}
+	if err := CallDecorationError(raw); err != nil {
+		return nil, err
+	}
 	node.Info, err = b.BuiltinRoutineInfo(b.Info(b.Type(sqltype.Bool).Usage(), raw.Pos, properties), CatalogRoutineProvider, name, serverSignalInputs[:count]...)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	return node, nil
 }
 
@@ -93,7 +126,9 @@ func (n ServerSignal) Validate() error {
 		return fmt.Errorf("stuntgres: invalid server signal signature")
 	}
 	if n.Kind == SignalMemory {
-		if n.Args[0] == nil { return fmt.Errorf("stuntgres: missing server signal PID") }
+		if n.Args[0] == nil {
+			return fmt.Errorf("stuntgres: missing server signal PID")
+		}
 		u := n.Args[0].ResultUsage()
 		if u.Type == nil || u.Type.ID() != sqltype.Int4 || u != u.Type.Usage() {
 			return fmt.Errorf("stuntgres: invalid server signal PID")
@@ -105,23 +140,37 @@ func (n ServerSignal) Validate() error {
 }
 
 func (n ServerSignal) Eval(ctx expr.Context) (sqltype.Value, error) {
-	if _, err := evaluationContext(ctx); err != nil { return sqltype.Value{}, err }
-	if err := n.Validate(); err != nil { return sqltype.Value{}, err }
+	if _, err := evaluationContext(ctx); err != nil {
+		return sqltype.Value{}, err
+	}
+	if err := n.Validate(); err != nil {
+		return sqltype.Value{}, err
+	}
 	var pid int64
 	if n.Kind == SignalMemory {
 		v, err := n.Args[0].Eval(ctx)
-		if err != nil { return sqltype.Value{}, err }
-		if v.IsNull() { return sqltype.Null(n.Usage.Type), nil }
+		if err != nil {
+			return sqltype.Value{}, err
+		}
+		if v.IsNull() {
+			return sqltype.Null(n.Usage.Type), nil
+		}
 		pid, err = v.Integer()
-		if err != nil { return sqltype.Value{}, err }
+		if err != nil {
+			return sqltype.Value{}, err
+		}
 	}
 	runtime, ok := ctx.(ServerSignalRuntime)
-	if !ok { return sqltype.Value{}, fmt.Errorf("stuntgres: missing server signal runtime") }
+	if !ok {
+		return sqltype.Value{}, fmt.Errorf("stuntgres: missing server signal runtime")
+	}
 	return runtime.ServerSignalValue(n.Kind, pid, n.Usage.Type)
 }
 
 func (n ServerSignal) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	value, err := n.Eval(ctx)
-	if err != nil { return expr.SourceCursor{}, err }
+	if err != nil {
+		return expr.SourceCursor{}, err
+	}
 	return expr.ScalarSource(value), nil
 }

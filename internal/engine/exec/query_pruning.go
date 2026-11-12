@@ -11,8 +11,8 @@ import (
 type QueryBranchInterval struct{ Start, End int }
 
 type QueryBranchSelection struct {
-	Applied   bool
-	Intervals []QueryBranchInterval
+	Applied       bool
+	Intervals     []QueryBranchInterval
 	EmptySegments []int // Selected empty physical leaves, lost by ordinal intervals.
 }
 
@@ -23,8 +23,8 @@ type QueryBranchPruner interface {
 }
 
 type queryBranchCursor struct {
-	selection QueryBranchSelection
-	position  int
+	selection     QueryBranchSelection
+	position      int
 	emptyPosition int
 }
 
@@ -74,8 +74,12 @@ func (c *queryBranchCursor) crossEmpty(child *Stage, ordinal int) {
 	for c.emptyPosition < len(c.selection.EmptySegments) {
 		index := c.selection.EmptySegments[c.emptyPosition]
 		start := 0
-		if index > 0 { start = child.Source.InheritanceEnds[index-1] }
-		if start > ordinal { break }
+		if index > 0 {
+			start = child.Source.InheritanceEnds[index-1]
+		}
+		if start > ordinal {
+			break
+		}
 		if child.scan != nil && (!child.scanRange || start >= child.scanStart && start <= child.scanEnd) {
 			child.scan.CrossEmpty(index)
 		}

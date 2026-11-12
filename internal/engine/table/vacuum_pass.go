@@ -22,7 +22,7 @@ type VacuumCapture struct {
 	Discarded  *storage.HeapPredecessor
 	Headers    *storage.HeapHeaderRoot
 	Visibility *storage.VisibilityRoot
-	Auxiliary storage.AuxiliaryForks
+	Auxiliary  storage.AuxiliaryForks
 	KeepDead   bool
 	Generation uint64
 	Frontier   ids.CommitSeq
@@ -113,7 +113,7 @@ type VacuumPass struct {
 	Generation uint64
 	Roots      map[ids.ObjectAddress]*storage.IndexRoot
 	Catalog    *catalog.State
-	Auxiliary storage.AuxiliaryForks
+	Auxiliary  storage.AuxiliaryForks
 }
 
 // VacuumProgress is a detached pass snapshot. Prefixes count completed version
@@ -159,7 +159,9 @@ func PrepareVacuumPass(ctx context.Context, c VacuumCapture, store *storage.Rela
 	}
 	changed := !storage.SameVersionRoot(candidate.Versions, c.Rows) || candidate.Ends != c.Ends || candidate.Retained != c.Retained || candidate.Discarded != c.Discarded || candidate.Headers != c.Headers
 	auxiliary, err := storage.VacuumForks(ctx, c.Auxiliary, candidate.Versions)
-	if err != nil { return VacuumPass{}, err }
+	if err != nil {
+		return VacuumPass{}, err
+	}
 	pass := VacuumPass{Candidate: candidate, Generation: c.Generation, Auxiliary: auxiliary}
 	if changed {
 		if pass.Generation == ^uint64(0) {

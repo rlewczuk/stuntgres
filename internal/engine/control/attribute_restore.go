@@ -35,26 +35,26 @@ type ForeignAttributeOptionPair struct {
 	Column string
 }
 type AttributeConstructorPairs struct {
-	Creates     map[*parser.CreateTable]AttributeDropTarget
-	Drops       map[*parser.AlterTable]AttributeDropPair
-	Adds        map[*parser.AlterTable]AttributeAddPair
-	Constraints map[*parser.AlterTable]AttributeDropTarget
-	Detaches    map[*parser.AlterTable]AttributeDetachPair
-	Teardowns   map[*parser.DropTable]AttributeDropTarget
+	Creates        map[*parser.CreateTable]AttributeDropTarget
+	Drops          map[*parser.AlterTable]AttributeDropPair
+	Adds           map[*parser.AlterTable]AttributeAddPair
+	Constraints    map[*parser.AlterTable]AttributeDropTarget
+	Detaches       map[*parser.AlterTable]AttributeDetachPair
+	Teardowns      map[*parser.DropTable]AttributeDropTarget
 	ForeignOptions map[*parser.ForeignDDL]ForeignAttributeOptionPair
 }
 type constructorColumn struct {
 	Name                        string
 	Local, Dropped, Placeholder bool
-	OptionsCompleted bool
+	OptionsCompleted            bool
 	Origins                     []AttributeDropTarget
 }
 type attributeConstructor struct {
-	parents        []AttributeDropTarget
-	columns        []constructorColumn
-	closed, staged bool
+	parents                []AttributeDropTarget
+	columns                []constructorColumn
+	closed, staged         bool
 	foreign, optionsClosed bool
-	completionOnly bool
+	completionOnly         bool
 }
 
 func attributeTarget(name parser.ObjectName) (AttributeDropTarget, bool) {
@@ -233,12 +233,16 @@ func PairAttributeConstructors(statements []parser.Statement) (AttributeConstruc
 			if s.PartitionOf != nil {
 				parent, qualified := attributeTarget(s.PartitionOf.Name)
 				p := constructors[parent]
-				if !qualified || p == nil || p.optionsClosed { continue }
+				if !qualified || p == nil || p.optionsClosed {
+					continue
+				}
 				// Compact partition construction copies only the preceding
 				// parent's live columns into dense slots. It is not an ordinary
 				// history edge and grants no staged ADD/DROP/helper authority.
 				for _, a := range p.columns {
-					if !a.Dropped { c.columns = append(c.columns, constructorColumn{Name: a.Name, Placeholder: a.Placeholder}) }
+					if !a.Dropped {
+						c.columns = append(c.columns, constructorColumn{Name: a.Name, Placeholder: a.Placeholder})
+					}
 				}
 			}
 			for _, name := range s.Parents {
@@ -273,17 +277,27 @@ func PairAttributeConstructors(statements []parser.Statement) (AttributeConstruc
 				order = append(order, target)
 			}
 			constructors[target] = c
-			if !completionOnly || foreignCreation { pairs.Creates[s] = target }
+			if !completionOnly || foreignCreation {
+				pairs.Creates[s] = target
+			}
 		case *parser.ForeignDDL:
 			action := ForeignAttributeOptions(s)
-			if action == nil { continue }
+			if action == nil {
+				continue
+			}
 			target, qualified := attributeTarget(s.Name)
 			c := constructors[target]
-			if !qualified || c == nil || !c.foreign || c.optionsClosed { continue }
+			if !qualified || c == nil || !c.foreign || c.optionsClosed {
+				continue
+			}
 			i := constructorLive(c, action.Column.Text)
-			if i < 0 || c.columns[i].Placeholder || c.columns[i].OptionsCompleted { continue }
-			if pairs.ForeignOptions == nil { pairs.ForeignOptions = make(map[*parser.ForeignDDL]ForeignAttributeOptionPair) }
-			pairs.ForeignOptions[s] = ForeignAttributeOptionPair{Target: target, Number: int32(i+1), Column: action.Column.Text}
+			if i < 0 || c.columns[i].Placeholder || c.columns[i].OptionsCompleted {
+				continue
+			}
+			if pairs.ForeignOptions == nil {
+				pairs.ForeignOptions = make(map[*parser.ForeignDDL]ForeignAttributeOptionPair)
+			}
+			pairs.ForeignOptions[s] = ForeignAttributeOptionPair{Target: target, Number: int32(i + 1), Column: action.Column.Text}
 			c.columns[i].OptionsCompleted = true
 		case *parser.AlterTable:
 			target, qualified := attributeTarget(s.Name)
@@ -298,7 +312,9 @@ func PairAttributeConstructors(statements []parser.Statement) (AttributeConstruc
 			if c.completionOnly && !c.optionsClosed && generatedAttributeDrop(s) {
 				// Observe literal parent shape for dense partition completion,
 				// without pairing or admitting an ordinary history operation.
-				if i := constructorLive(c, a.Column.Text); i >= 0 && c.columns[i].Placeholder { c.columns[i].Dropped = true }
+				if i := constructorLive(c, a.Column.Text); i >= 0 && c.columns[i].Placeholder {
+					c.columns[i].Dropped = true
+				}
 				continue
 			}
 			if pair, ok := pairAttributeHelperDetach(s, constructors, helperObligations); ok {
@@ -467,16 +483,27 @@ func ForeignAttributeOptions(s *parser.ForeignDDL) *parser.ForeignTableAction {
 		return nil
 	}
 	action := &s.TableActions[0]
-	if action.Ordinary != nil || action.Default != nil || action.Column.Text == "" || len(action.ColumnOptions) != 0 || len(action.Options) == 0 || len(action.Options) > 2 { return nil }
+	if action.Ordinary != nil || action.Default != nil || action.Column.Text == "" || len(action.ColumnOptions) != 0 || len(action.Options) == 0 || len(action.Options) > 2 {
+		return nil
+	}
 	var forceNull, forceNotNull bool
 	for _, option := range action.Options {
-		if option.Action != "" { return nil }
+		if option.Action != "" {
+			return nil
+		}
 		switch option.Name.Text {
 		case "force_null":
-			if forceNull { return nil }; forceNull = true
+			if forceNull {
+				return nil
+			}
+			forceNull = true
 		case "force_not_null":
-			if forceNotNull { return nil }; forceNotNull = true
-		default: return nil
+			if forceNotNull {
+				return nil
+			}
+			forceNotNull = true
+		default:
+			return nil
 		}
 	}
 	return action

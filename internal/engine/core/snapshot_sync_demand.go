@@ -17,16 +17,24 @@ func (s *StatementScope) installExportDemand(b *analyze.Binding) {
 
 func (s *StatementScope) installExportDemandFor(b *analyze.Binding, statement parser.Statement) {
 	s.exportRootDemand = s.exportRootDemand || b.ExportRoots
-	if b.Query != nil { s.exportRootDemand = s.exportRootDemand || b.Query.ExportRoots }
-	if b.Returning != nil { s.exportRootDemand = s.exportRootDemand || b.Returning.ExportRoots }
-	if s.exportRootDemand { return }
+	if b.Query != nil {
+		s.exportRootDemand = s.exportRootDemand || b.Query.ExportRoots
+	}
+	if b.Returning != nil {
+		s.exportRootDemand = s.exportRootDemand || b.Returning.ExportRoots
+	}
+	if s.exportRootDemand {
+		return
+	}
 	for _, definition := range b.CTEs {
 		if mutation, ok := definition.Mutation.(*analyze.Binding); ok {
 			s.installExportDemandFor(mutation, definition.Statement)
 		} else if definition.Query != nil {
 			s.exportRootDemand = s.exportRootDemand || definition.Query.ExportRoots
 		}
-		if s.exportRootDemand { return }
+		if s.exportRootDemand {
+			return
+		}
 	}
 	read := s.Engine().PrivateCatalogLocked(s.PendingCatalog())
 	// Execute has selected this exact portal before default preflight chooses
@@ -41,24 +49,36 @@ func (s *StatementScope) installExportDemandFor(b *analyze.Binding, statement pa
 		}
 	}
 	for _, dependency := range b.Dependencies {
-		if routine, ok := read.Procedure(dependency.Ref.Address); ok && exec.RoutineExportRootDemand(read, routine) { s.exportRootDemand = true; return }
+		if routine, ok := read.Procedure(dependency.Ref.Address); ok && exec.RoutineExportRootDemand(read, routine) {
+			s.exportRootDemand = true
+			return
+		}
 	}
-	for _,source:=range b.QuerySources{
-		if source.AnalysisOnly{continue}
-		if relation,ok:=read.Relation(source.Ref.Address);ok&&stored.RelationReadExportRootDemand(read,relation){s.exportRootDemand=true;return}
+	for _, source := range b.QuerySources {
+		if source.AnalysisOnly {
+			continue
+		}
+		if relation, ok := read.Relation(source.Ref.Address); ok && stored.RelationReadExportRootDemand(read, relation) {
+			s.exportRootDemand = true
+			return
+		}
 	}
 	if b.Relation != nil {
 		event := bindingMutationEvent(b, statement)
 		if event != 0 {
 			s.exportRootDemand = mutationRelationExportRootDemand(read, b, b.Relation, event, b.Insert.Defaults)
-			if s.exportRootDemand { return }
+			if s.exportRootDemand {
+				return
+			}
 			// Use the already admitted occurrence, not a fresh catalog hierarchy
 			// walk (and not the active sibling CTE's mutation manifest).
 			mutation := &s.StatementMutation
 			if statement != mutation.Statement {
 				if index := s.mutationIndex(statement); index >= 0 {
-					if index != s.ActiveMutation { mutation = &s.mutations[index] }
-				} else if len(s.mutations)!=0 || mutation.LockedRef!=b.Ref {
+					if index != s.ActiveMutation {
+						mutation = &s.mutations[index]
+					}
+				} else if len(s.mutations) != 0 || mutation.LockedRef != b.Ref {
 					mutation = nil
 				}
 			}
@@ -73,7 +93,10 @@ func (s *StatementScope) installExportDemandFor(b *analyze.Binding, statement pa
 		}
 	}
 	for _, program := range s.routinePrograms {
-		if program.admission.ExportRootDemand(read) { s.exportRootDemand = true; return }
+		if program.admission.ExportRootDemand(read) {
+			s.exportRootDemand = true
+			return
+		}
 	}
 }
 
@@ -81,7 +104,9 @@ func (s *StatementScope) installExportDemandFor(b *analyze.Binding, statement pa
 // recipes, triggers and incoming actions. Translate known targets by name;
 // nil attributes deliberately denotes an unknown UPDATE target set.
 func mutationRelationExportRootDemand(read catalog.Read, b *analyze.Binding, relation *catalog.Relation, event stored.TriggerEvent, defaults []expr.Expr) bool {
-	if retainedWriteExportRootDemand(read, defaults, relation, event) { return true }
+	if retainedWriteExportRootDemand(read, defaults, relation, event) {
+		return true
+	}
 	if relation == b.Relation && !relation.HasTriggers() {
 		return foreignActionExportRootDemand(read, relation, event, nil, b.Targets)
 	}
@@ -89,9 +114,13 @@ func mutationRelationExportRootDemand(read catalog.Read, b *analyze.Binding, rel
 	var attributes []int32
 	if b.Targets != nil {
 		attributes = buffer[:0]
-		if len(b.Targets) > len(buffer) { attributes = make([]int32, 0, len(b.Targets)) }
+		if len(b.Targets) > len(buffer) {
+			attributes = make([]int32, 0, len(b.Targets))
+		}
 		for _, slot := range b.Targets {
-			if slot < 0 || slot >= len(b.Relation.Columns) { continue }
+			if slot < 0 || slot >= len(b.Relation.Columns) {
+				continue
+			}
 			name := b.Relation.Columns[slot].Name
 			for childSlot, column := range relation.Columns {
 				if column.Name == name {

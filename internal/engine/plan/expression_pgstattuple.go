@@ -12,7 +12,7 @@ import (
 type InstalledPgstattupleExpr struct {
 	functions.Pgstattuple
 	Procedure *catalog.Procedure
-	Ref ids.ObjectRef
+	Ref       ids.ObjectRef
 }
 
 func (n InstalledPgstattupleExpr) Eval(ctx expr.Context) (sqltype.Value, error) {

@@ -25,36 +25,53 @@ func (v Value) OID() (uint32, error) {
 func unsignedPrefix(text string) (n uint64, end int, overflow bool) {
 	start := 0
 	negative := false
-	if len(text)>0 && (text[0]=='+' || text[0]=='-') {
-		negative = text[0]=='-'
+	if len(text) > 0 && (text[0] == '+' || text[0] == '-') {
+		negative = text[0] == '-'
 		start++
 	}
 	base := uint64(10)
-	if start<len(text) && text[start]=='0' {
-		base=8
-		if start+2<len(text) && (text[start+1]=='x' || text[start+1]=='X') {
-			if _,ok:=digit(text[start+2],16);ok { base=16;start+=2 }
+	if start < len(text) && text[start] == '0' {
+		base = 8
+		if start+2 < len(text) && (text[start+1] == 'x' || text[start+1] == 'X') {
+			if _, ok := digit(text[start+2], 16); ok {
+				base = 16
+				start += 2
+			}
 		}
 	}
-	end=start
-	for end<len(text) {
-		x,ok:=digit(text[end],base)
-		if !ok { break }
-		if n>(^uint64(0)-x)/base { overflow=true } else if !overflow { n=n*base+x }
+	end = start
+	for end < len(text) {
+		x, ok := digit(text[end], base)
+		if !ok {
+			break
+		}
+		if n > (^uint64(0)-x)/base {
+			overflow = true
+		} else if !overflow {
+			n = n*base + x
+		}
 		end++
 	}
-	if end==start { return 0,0,false }
-	if negative { n=-n }
-	return n,end,overflow
+	if end == start {
+		return 0, 0, false
+	}
+	if negative {
+		n = -n
+	}
+	return n, end, overflow
 }
 
 // Whole-input scalar policy remains separate from vector prefix scanning.
-func (d *Descriptor) unsignedInput(text string) (uint64,error) {
-	s:=trim(text)
-	n,end,overflow:=unsignedPrefix(s)
-	if overflow { return 0,vectorInputError("22003",d.name,text) }
-	if end==0 || trim(s[end:])!="" { return 0,vectorInputError("22P02",d.name,text) }
-	return n,nil
+func (d *Descriptor) unsignedInput(text string) (uint64, error) {
+	s := trim(text)
+	n, end, overflow := unsignedPrefix(s)
+	if overflow {
+		return 0, vectorInputError("22003", d.name, text)
+	}
+	if end == 0 || trim(s[end:]) != "" {
+		return 0, vectorInputError("22P02", d.name, text)
+	}
+	return n, nil
 }
 
 func (d *Descriptor) oidInput(text string) (Value, error) {

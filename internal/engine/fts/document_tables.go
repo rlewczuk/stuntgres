@@ -107,13 +107,13 @@ const (
 )
 
 const (
-	A_NEXT uint8 = 0
-	A_BINGO uint8 = 1
-	A_POP uint8 = 2
-	A_PUSH uint8 = 4
-	A_RERUN uint8 = 8
-	A_CLEAR uint8 = 16
-	A_MERGE uint8 = 32
+	A_NEXT   uint8 = 0
+	A_BINGO  uint8 = 1
+	A_POP    uint8 = 2
+	A_PUSH   uint8 = 4
+	A_RERUN  uint8 = 8
+	A_CLEAR  uint8 = 16
+	A_MERGE  uint8 = 32
 	A_CLRALL uint8 = 64
 )
 
@@ -127,11 +127,11 @@ const (
 
 type documentAction struct {
 	predicate documentPredicate
-	c byte
-	flags uint8
-	to documentState
-	token int32
-	special uint8
+	c         byte
+	flags     uint8
+	to        documentState
+	token     int32
+	special   uint8
 }
 
 var documentActions = [...][]documentAction{

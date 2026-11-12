@@ -10,11 +10,21 @@ import (
 
 func decodeRestoreExtendedStatistics(r *restoreRun, comment string, _ parser.Position) (bool, error) {
 	relation, recognized, err := storage.DecodeRelationStatisticsSnapshot(comment)
-	if err != nil { return recognized, err }
-	if recognized { r.relationStatistics = append(r.relationStatistics, relation); return true, nil }
+	if err != nil {
+		return recognized, err
+	}
+	if recognized {
+		r.relationStatistics = append(r.relationStatistics, relation)
+		return true, nil
+	}
 	attribute, recognized, err := storage.DecodeAttributeStatisticsSnapshot(comment)
-	if err != nil { return recognized, err }
-	if recognized { r.attributeStatistics = append(r.attributeStatistics, attribute); return true, nil }
+	if err != nil {
+		return recognized, err
+	}
+	if recognized {
+		r.attributeStatistics = append(r.attributeStatistics, attribute)
+		return true, nil
+	}
 	record, recognized, err := storage.DecodeExtendedStatisticsSnapshot(comment)
 	if err != nil || !recognized {
 		return recognized, err
@@ -38,15 +48,23 @@ func finishRestoreExtendedStatistics(r *restoreRun, ctx context.Context, op *ses
 		return err
 	}
 	attributes, err := storage.RestoreAttributeStatisticsSnapshots(ctx, read, r.attributeStatistics, core.StatisticsSnapshotCodec(ctx, r.stage, read))
-	if err != nil { return err }
-	if metadata == nil { metadata = attributes } else {
+	if err != nil {
+		return err
+	}
+	if metadata == nil {
+		metadata = attributes
+	} else {
 		for address, entry := range attributes {
-			if previous := metadata[address]; previous != nil { entry.Statistics = storage.MergeExtendedStatistics(entry.Statistics, previous.Statistics.Extended) }
+			if previous := metadata[address]; previous != nil {
+				entry.Statistics = storage.MergeExtendedStatistics(entry.Statistics, previous.Statistics.Extended)
+			}
 			metadata[address] = entry
 		}
 	}
 	relations, err := storage.RestoreRelationStatisticsSnapshots(ctx, read, r.relationStatistics)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	metadata = storage.MergeRelationStatisticsMetadata(metadata, relations)
 	if err := ctx.Err(); err != nil {
 		return err

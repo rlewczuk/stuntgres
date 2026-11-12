@@ -43,6 +43,8 @@ func ResolveRelationHeapAccess(view catalog.Read, ref ids.ObjectRef) (HeapOperat
 		return HeapOperations{}, ids.ErrCatalogReplaced
 	}
 	relation, ok := view.Relation(ref.Address)
-	if !ok || !relation.RelationKind.Stored() { return HeapOperations{}, fmt.Errorf("stuntgres: invalid physical table access target") }
+	if !ok || !relation.RelationKind.Stored() {
+		return HeapOperations{}, fmt.Errorf("stuntgres: invalid physical table access target")
+	}
 	return ResolveHeapAccess(view, relation.TableMethod)
 }

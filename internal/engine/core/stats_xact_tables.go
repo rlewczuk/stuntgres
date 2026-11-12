@@ -25,8 +25,8 @@ func (r *catalogRuntime) XactRelationStatistics(address ids.ObjectAddress) pgcat
 		SeqScans: f.SeqScans, SeqTuples: f.SeqTuples,
 		IndexScans: f.IndexScans, IndexFetches: f.IndexFetches,
 		TableIndexFetches: f.TableIndexFetches,
-		Inserts: f.Inserts + counts.Inserts,
-		Updates: f.Updates + counts.Updates,
-		Deletes: f.Deletes + counts.Deletes,
+		Inserts:           f.Inserts + counts.Inserts,
+		Updates:           f.Updates + counts.Updates,
+		Deletes:           f.Deletes + counts.Deletes,
 	}
 }

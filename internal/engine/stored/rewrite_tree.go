@@ -225,7 +225,9 @@ func appendRewriteBinding(ctx context.Context, out *strings.Builder, binding ana
 	if err := targets(binding.Relation, binding.Targets); err != nil {
 		return err
 	}
-	if err := appendRewriteAssignmentTargets(ctx, out, "input", binding.Relation, binding.Targets, binding.ArrayTargets); err != nil { return err }
+	if err := appendRewriteAssignmentTargets(ctx, out, "input", binding.Relation, binding.Targets, binding.ArrayTargets); err != nil {
+		return err
+	}
 	var failure error
 	visitRuleActionValues(binding, func(node expr.Expr) {
 		if node != nil && failure == nil {
@@ -242,7 +244,9 @@ func appendRewriteBinding(ctx context.Context, out *strings.Builder, binding ana
 		}
 	}
 	if binding.Update != nil {
-		if err := appendRewriteAssignmentTargets(ctx, out, "update", binding.Relation, binding.Targets, binding.Update.ArrayTargets); err != nil { return err }
+		if err := appendRewriteAssignmentTargets(ctx, out, "update", binding.Relation, binding.Targets, binding.Update.ArrayTargets); err != nil {
+			return err
+		}
 		for _, group := range binding.Update.Groups {
 			fmt.Fprintf(out, " {assignment_group start %d width %d}", group.Start, group.Width)
 		}
@@ -262,9 +266,13 @@ func appendRewriteBinding(ctx context.Context, out *strings.Builder, binding ana
 			if err := targets(arm.Input.Relation, arm.Input.Targets); err != nil {
 				return err
 			}
-			if err := appendRewriteAssignmentTargets(ctx, out, "input", arm.Input.Relation, arm.Input.Targets, arm.Input.ArrayTargets); err != nil { return err }
+			if err := appendRewriteAssignmentTargets(ctx, out, "input", arm.Input.Relation, arm.Input.Targets, arm.Input.ArrayTargets); err != nil {
+				return err
+			}
 			if arm.Input.Update != nil {
-				if err := appendRewriteAssignmentTargets(ctx, out, "update", arm.Input.Relation, arm.Input.Targets, arm.Input.Update.ArrayTargets); err != nil { return err }
+				if err := appendRewriteAssignmentTargets(ctx, out, "update", arm.Input.Relation, arm.Input.Targets, arm.Input.Update.ArrayTargets); err != nil {
+					return err
+				}
 				for _, group := range arm.Input.Update.Groups {
 					fmt.Fprintf(out, " {assignment_group start %d width %d}", group.Start, group.Width)
 				}
@@ -309,7 +317,9 @@ func appendRewriteBinding(ctx context.Context, out *strings.Builder, binding ana
 			if err := targets(binding.Relation, conflict.UpdateTargets); err != nil {
 				return err
 			}
-			if err := appendRewriteAssignmentTargets(ctx, out, "conflict", binding.Relation, conflict.UpdateTargets, conflict.Update.ArrayTargets); err != nil { return err }
+			if err := appendRewriteAssignmentTargets(ctx, out, "conflict", binding.Relation, conflict.UpdateTargets, conflict.Update.ArrayTargets); err != nil {
+				return err
+			}
 			for _, group := range conflict.Update.Groups {
 				fmt.Fprintf(out, " {assignment_group start %d width %d}", group.Start, group.Width)
 			}

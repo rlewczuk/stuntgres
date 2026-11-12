@@ -43,14 +43,14 @@ type routineStandardBody struct {
 // RoutineAttribute retains utility-validation input in source order.
 // Security values are normalized unquoted "definer" or "invoker" keywords.
 type RoutineAttribute struct {
-	Kind    string
-	Value   string
-	Setting *Set
+	Kind      string
+	Value     string
+	Setting   *Set
 	Transform *RoutineTransformClause // CREATE-only ordered list.
-	Pos     Position
+	Pos       Position
 }
 
-type RoutineTransformClause struct { Types []TypeName }
+type RoutineTransformClause struct{ Types []TypeName }
 
 func (d *CreateFunction) setProcedureAttributes(groups ...[]RoutineAttribute) {
 	for _, group := range groups {
@@ -129,22 +129,24 @@ func (*DropLanguage) statement() {}
 // CreateTransform selects independently optional directional callback identities.
 // A nil direction means the language default, not a synthetic identity function.
 type CreateTransform struct {
-	Type TypeName
-	Language Identifier
-	From, To *GrantRoutineTarget
+	Type           TypeName
+	Language       Identifier
+	From, To       *GrantRoutineTarget
 	FromPos, ToPos Position
-	Replace bool
-	Pos Position
+	Replace        bool
+	Pos            Position
 }
+
 func (*CreateTransform) statement() {}
 
 type DropTransform struct {
-	Type TypeName
+	Type     TypeName
 	Language Identifier
 	IfExists bool
-	Mode DropMode
-	Pos Position
+	Mode     DropMode
+	Pos      Position
 }
+
 func (*DropTransform) statement() {}
 
 // BodyPos is the position immediately preceding the decoded body. Keep the

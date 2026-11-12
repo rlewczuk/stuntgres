@@ -75,7 +75,6 @@ func (r *catalogRuntime) VisitVacuumProgress(ctx context.Context, visit func(pgc
 	return nil
 }
 
-
 func (r *catalogRuntime) VisitClusterProgress(ctx context.Context, visit func(pgcatalog.ClusterProgressFact) error) error {
 	if len(r.engine.ClusterProgress) == 0 {
 		return nil

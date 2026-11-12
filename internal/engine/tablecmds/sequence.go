@@ -361,7 +361,9 @@ func ExecuteSequenceDDL(e *core.Engine, scope *core.StatementScope, stmt parser.
 		}
 		if effects.ReplaceGenerator {
 			d.StorageLocator, err = e.Catalog.AllocateOIDLocked()
-			if err != nil { return core.Result{}, err }
+			if err != nil {
+				return core.Result{}, err
+			}
 		}
 		key := catalog.DescriptorNameKey(&d)
 		if a, exists := auth.Catalog.LookupName(key); exists && a != d.Address() {

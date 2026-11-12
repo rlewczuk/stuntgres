@@ -27,7 +27,9 @@ func RestrictedServerSignalRoutines() iter.Seq[ids.OID] {
 func SeedServerSignalACLs(procedures []catalog.Procedure, owner authorization.PrincipalRef) {
 	for i := range procedures {
 		p := &procedures[i]
-		if !RestrictedServerSignalRoutine(p.Address().ObjectID) { continue }
+		if !RestrictedServerSignalRoutine(p.Address().ObjectID) {
+			continue
+		}
 		p.ACL = authorization.ACLValue{Explicit: true, Entries: []authorization.ACLEntry{{
 			Grantor: owner, Grantee: authorization.ACLGrantee{Role: owner}, Privileges: authorization.ExecutePrivilege,
 		}}}

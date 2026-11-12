@@ -24,7 +24,7 @@ type logicalBufferIncarnation struct {
 }
 type logicalBufferKey struct {
 	logicalBufferIncarnation
-	fork int16
+	fork  int16
 	block int64
 }
 type logicalBufferEntry struct {
@@ -34,8 +34,8 @@ type logicalBufferEntry struct {
 }
 type logicalBufferRow struct {
 	node, space, database ids.OID
-	fork int16
-	block int64
+	fork                  int16
+	block                 int64
 	usage, pins           int64
 }
 

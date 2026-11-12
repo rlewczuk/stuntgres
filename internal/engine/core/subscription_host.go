@@ -27,7 +27,9 @@ func (h DDLHost) SubscriptionInBlock() bool { return h.Op.Session.Transactions.I
 // Creation establishes shared statistics immediately, while the descriptor stays
 // private. Stage discard or the adopted journal owns exact-key retirement.
 func (h DDLHost) InitializeSubscriptionStatistics(d *catalog.Subscription) {
-	if d.Database != h.E.Catalog.DatabaseAddress() { return }
+	if d.Database != h.E.Catalog.DatabaseAddress() {
+		return
+	}
 	key := statistics.Key{Object: h.E.Catalog.Domain.Ref(h.StageRead().Epoch(), d.Address()), Category: statistics.Subscription}
 	h.E.Statistics.EnsureSubscription(key)
 	h.CatalogStage.subscriptionStats = append(h.CatalogStage.subscriptionStats, key)

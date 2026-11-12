@@ -15,7 +15,9 @@ func ValidateInstalledDblinkBuildSQLDelete(n plan.InstalledDblinkBuildSQLDeleteE
 		return fmt.Errorf("stuntgres: invalid installed dblink reference")
 	}
 	p, _, err := currentInstalledProcedure(view, n.Ref, n.Procedure)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	if n.CallRoutineReference() != n.Procedure || extension.DblinkProviderOf(p) != extension.StockDblink {
 		return fmt.Errorf("stuntgres: invalid installed dblink carrier")
 	}
@@ -29,9 +31,13 @@ func dblinkDeleteCallSQL(n plan.InstalledDblinkBuildSQLDeleteExpr, name string, 
 	out.WriteString(name)
 	out.WriteByte('(')
 	for i, arg := range n.Args {
-		if i != 0 { out.WriteString(", ") }
+		if i != 0 {
+			out.WriteString(", ")
+		}
 		text, err := render(arg)
-		if err != nil { return "", err }
+		if err != nil {
+			return "", err
+		}
 		out.WriteString(text)
 	}
 	out.WriteByte(')')

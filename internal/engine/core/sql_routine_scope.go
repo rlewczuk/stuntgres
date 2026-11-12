@@ -103,7 +103,7 @@ func (s *StatementScope) sqlRoutineScratch() sqlRoutineScratch {
 	return sqlRoutineScratch{
 		txRef:          s.TxRef,
 		statementStats: s.statementStats, statementStatsDepth: s.statementStatsDepth, statementStatsSource: s.statementStatsSource,
-		statementStatsParent: s.statementStatsParent,
+		statementStatsParent:      s.statementStatsParent,
 		statementStatsUtilityBody: s.statementStatsUtilityBody,
 		statementStatsOffset:      s.statementStatsOffset,
 		statementStatsSpans:       s.statementStatsSpans,
@@ -348,7 +348,7 @@ func (s *StatementScope) rebaseRoutineScratch(c sqlRoutineScratch) sqlRoutineScr
 	demand.policy.base, demand.policy.writes, demand.policy.deletes = nil, nil, nil
 	return sqlRoutineScratch{txRef: s.TxRef, input: input, output: output,
 		statementStats: c.statementStats, statementStatsDepth: c.statementStatsDepth, statementStatsSource: c.statementStatsSource, statementStatsOffset: c.statementStatsOffset,
-		statementStatsParent: c.statementStatsParent,
+		statementStatsParent:      c.statementStatsParent,
 		statementStatsUtilityBody: c.statementStatsUtilityBody,
 		statementStatsCompletions: c.statementStatsCompletions,
 		autoExplain:               c.autoExplain, autoExplainFamily: c.autoExplainFamily, autoExplainCompletions: c.autoExplainCompletions,

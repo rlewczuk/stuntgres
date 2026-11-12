@@ -129,14 +129,14 @@ type sourceReadWorker struct {
 	storageAddress  ids.ObjectAddress
 	storageRelation *catalog.Relation
 	storage         *storage.Relation
-	context  context.Context
-	epoch    uint64
-	private  bool
-	local    bool
-	counts   bool
-	active   bool
-	counters statistics.StatementCounters
-	requests int64
+	context         context.Context
+	epoch           uint64
+	private         bool
+	local           bool
+	counts          bool
+	active          bool
+	counters        statistics.StatementCounters
+	requests        int64
 }
 
 func (r *sourceRead) CaptureWorker() exec.SourceReadLease {
@@ -153,7 +153,7 @@ func (r *sourceRead) CaptureWorker() exec.SourceReadLease {
 		storageAddress: r.storageAddress, storageRelation: r.storageRelation, storage: r.storage,
 		context: s.Op.Context(), epoch: r.workerEpoch.Load(), active: true, counts: policy.Counts,
 		private: e.Storage.Relations[r.storageAddress] != stored,
-		local: table.EffectivePersistence(read, relation) == "temporary"}
+		local:   table.EffectivePersistence(read, relation) == "temporary"}
 	if r.hasBuffer {
 		worker.buffer = &r.buffer
 	}
@@ -257,7 +257,9 @@ func (e *Engine) captureReadLeaseLocked(scope *StatementScope, source *exec.Sour
 	}
 	// Sequences now expose a genuine locator for explicit preload, but their
 	// ordinary generator source retains its existing no-read-lease frontier.
-	if relation.RelationKind == catalog.SequenceRelation { return nil }
+	if relation.RelationKind == catalog.SequenceRelation {
+		return nil
+	}
 	node := relation.EffectiveStorageLocator(read)
 	if node == 0 {
 		return nil

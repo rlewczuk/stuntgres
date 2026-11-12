@@ -15,7 +15,9 @@ const Count = 42
 
 // ID resolves a raw encoding name, rejecting 64-byte names before cleaning.
 func ID(name string) int {
-	if len(name) >= 64 { return -1 }
+	if len(name) >= 64 {
+		return -1
+	}
 	// NAME coercion, when required, belongs to the caller.
 	// C-locale clean_encoding_name retains only ASCII alphanumerics.
 	var clean [63]byte
@@ -125,5 +127,8 @@ func ID(name string) int {
 
 // Name returns the canonical release name, or empty for an invalid ID.
 func Name(id int) string {
-	if id < 0 || id >= Count { return "" }; return names[id]
+	if id < 0 || id >= Count {
+		return ""
+	}
+	return names[id]
 }

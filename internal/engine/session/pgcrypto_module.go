@@ -21,22 +21,26 @@ import (
 // mu protects pre-load setter collection; loaded publishes immutable recipe and
 // replay authority. No operation, catalog view, callback or provider is retained.
 type pgcryptoModule struct {
-	mu sync.Mutex
-	loaded atomic.Bool
-	definition settings.Definition
-	setters map[authorization.PrincipalRef]struct{}
-	permissions map[authorization.PrincipalRef]bool
+	mu               sync.Mutex
+	loaded           atomic.Bool
+	definition       settings.Definition
+	setters          map[authorization.PrincipalRef]struct{}
+	permissions      map[authorization.PrincipalRef]bool
 	registeredPrefix map[string]bool // Immutable genuine definitions, never placeholders.
-	assignment uint64
+	assignment       uint64
 }
 
 func (s *SettingsStore) pgcryptoAuthority() *pgcryptoModule {
-	if s.pgcryptoOwner != nil { return &s.pgcryptoOwner.pgcrypto }
+	if s.pgcryptoOwner != nil {
+		return &s.pgcryptoOwner.pgcrypto
+	}
 	return &s.pgcrypto
 }
 
 func (s *SettingsStore) pgcryptoPhysicalOwner() *SettingsStore {
-	if s.pgcryptoOwner != nil { return s.pgcryptoOwner }
+	if s.pgcryptoOwner != nil {
+		return s.pgcryptoOwner
+	}
 	return s
 }
 
@@ -47,12 +51,18 @@ func (s *SettingsStore) PgcryptoInitialized() bool { return s.pgcryptoAuthority(
 // PgcryptoAssignmentHeadroomLocked precedes successful setting publication.
 // The physical Session lock serializes every effective invocation image.
 func (s *SettingsStore) PgcryptoAssignmentHeadroomLocked(name string, present bool) error {
-	if name != settings.PgcryptoBuiltinCrypto || !present { return nil }
+	if name != settings.PgcryptoBuiltinCrypto || !present {
+		return nil
+	}
 	m := s.pgcryptoAuthority()
-	if m.loaded.Load() { return nil }
+	if m.loaded.Load() {
+		return nil
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.assignment == ^uint64(0) { return fmt.Errorf("stuntgres: pgcrypto setting assignment identity exhausted") }
+	if m.assignment == ^uint64(0) {
+		return fmt.Errorf("stuntgres: pgcrypto setting assignment identity exhausted")
+	}
 	return nil
 }
 
@@ -60,19 +70,28 @@ func (s *SettingsStore) PgcryptoAssignmentHeadroomLocked(name string, present bo
 // not CREATE EXTENSION's later bootstrap member owner. Caller holds the setting
 // and Session publication locks. This is inert for ordinary registry settings.
 func (s *SettingsStore) CapturePgcryptoSetterLocked(name string, setter authorization.PrincipalRef, present bool) {
-	if name != settings.PgcryptoBuiltinCrypto { return }
-	if !present { s.pgcryptoSetter, s.pgcryptoAssignment = authorization.PrincipalRef{}, 0; return }
+	if name != settings.PgcryptoBuiltinCrypto {
+		return
+	}
+	if !present {
+		s.pgcryptoSetter, s.pgcryptoAssignment = authorization.PrincipalRef{}, 0
+		return
+	}
 	m := s.pgcryptoAuthority()
-	if m.loaded.Load() { s.pgcryptoSetter, s.pgcryptoAssignment = authorization.PrincipalRef{}, 0; return }
+	if m.loaded.Load() {
+		s.pgcryptoSetter, s.pgcryptoAssignment = authorization.PrincipalRef{}, 0
+		return
+	}
 	m.mu.Lock()
 	m.assignment++
 	s.pgcryptoAssignment = m.assignment
-	if m.setters == nil { m.setters = make(map[authorization.PrincipalRef]struct{}) }
+	if m.setters == nil {
+		m.setters = make(map[authorization.PrincipalRef]struct{})
+	}
 	m.setters[setter] = struct{}{}
 	m.mu.Unlock()
 	s.pgcryptoSetter = setter
 }
-
 
 // InitializePgcrypto owns the one physical transition. The caller holds the
 // transaction owner's Mu, then Engine.Mu; allow is an internal pure query over
@@ -99,66 +118,95 @@ func (s *SettingsStore) InitializePgcrypto(op *Operation, domain *ids.Domain, re
 	}
 	s.Mu.Lock()
 	defer s.Mu.Unlock()
-	if effective != s { effective.Mu.Lock(); defer effective.Mu.Unlock() }
+	if effective != s {
+		effective.Mu.Lock()
+		defer effective.Mu.Unlock()
+	}
 	op.Session.Mu.Lock()
 	defer op.Session.Mu.Unlock()
-	if err := s.AdmitLocked(domain, op); err != nil { return nil, err }
+	if err := s.AdmitLocked(domain, op); err != nil {
+		return nil, err
+	}
 	if m.loaded.Load() {
 		s.syncPgcryptoLocked(nil)
-		if effective != s { effective.syncPgcryptoLocked(nil) }
+		if effective != s {
+			effective.syncPgcryptoLocked(nil)
+		}
 		return nil, nil
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var permissions map[authorization.PrincipalRef]bool
-	if len(m.setters) != 0 { permissions = make(map[authorization.PrincipalRef]bool, len(m.setters)) }
+	if len(m.setters) != 0 {
+		permissions = make(map[authorization.PrincipalRef]bool, len(m.setters))
+	}
 	for setter := range m.setters {
 		allowed, err := allow(setter)
-		if err != nil { return nil, err }
+		if err != nil {
+			return nil, err
+		}
 		permissions[setter] = allowed
 	}
 	var registeredPrefix map[string]bool
 	for _, name := range registry.Order() {
 		if strings.HasPrefix(name, "pgcrypto.") {
-			if registeredPrefix == nil { registeredPrefix = make(map[string]bool) }
+			if registeredPrefix == nil {
+				registeredPrefix = make(map[string]bool)
+			}
 			registeredPrefix[name] = true
 		}
 	}
-	if err := op.Context().Err(); err != nil { return nil, err }
+	if err := op.Context().Err(); err != nil {
+		return nil, err
+	}
 	m.definition, m.permissions, m.registeredPrefix = settings.PgcryptoDefinition(), permissions, registeredPrefix
 	m.setters = nil
 	m.loaded.Store(true)
 	var notices, removals []sqlstate.Error
 	seen := make(map[pgcryptoReplayKey]bool)
 	emit := func(n sqlstate.Error, key pgcryptoReplayKey) {
-		if seen[key] { return }
+		if seen[key] {
+			return
+		}
 		seen[key] = true
 		n.Severity, n.SeverityUnlocalized, n.Context = "WARNING", "WARNING", scriptContext
-		if key.name == settings.PgcryptoBuiltinCrypto { notices = append(notices, n) } else { removals = append(removals, n) }
+		if key.name == settings.PgcryptoBuiltinCrypto {
+			notices = append(notices, n)
+		} else {
+			removals = append(removals, n)
+		}
 	}
 	for i := range marks {
 		marks[i].Settings = marks[i].Settings.promotePgcrypto(emit, s)
-		if mark := marks[i].Invocation; mark != nil { mark.image.syncPgcryptoLocked(emit) }
+		if mark := marks[i].Invocation; mark != nil {
+			mark.image.syncPgcryptoLocked(emit)
+		}
 	}
 	s.syncPgcryptoLocked(emit)
-	if effective != s { effective.syncPgcryptoLocked(emit) }
-	if marks != nil { op.Session.Transactions.Savepoints = marks }
+	if effective != s {
+		effective.syncPgcryptoLocked(emit)
+	}
+	if marks != nil {
+		op.Session.Transactions.Savepoints = marks
+	}
 	return append(notices, removals...), nil
 }
 
 type pgcryptoReplayKey struct {
 	name, value string
-	setter authorization.PrincipalRef
-	assignment uint64
-	level int
-	action SettingAction
+	setter      authorization.PrincipalRef
+	assignment  uint64
+	level       int
+	action      SettingAction
 }
 
 // promotePgcrypto operates on an already owned mark, never its retained backing.
 // Initialization supplies the raw reset entry so its diagnostic precedes every
 // historical/current replay; ordinary later Clone needs only overrides/actions.
 func (m SettingsMark) promotePgcrypto(emit func(sqlstate.Error, pgcryptoReplayKey), reset *SettingsStore) SettingsMark {
-	if m.pgcryptoOwner == nil || m.pgcryptoPromoted || !m.pgcryptoOwner.pgcryptoAuthority().loaded.Load() { return m }
+	if m.pgcryptoOwner == nil || m.pgcryptoPromoted || !m.pgcryptoOwner.pgcryptoAuthority().loaded.Load() {
+		return m
+	}
 	image := &SettingsStore{Values: m.Values, Typed: m.Typed, Actions: m.Actions, pgcryptoSetter: m.pgcryptoSetter, pgcryptoAssignment: m.pgcryptoAssignment, pgcryptoOwner: m.pgcryptoOwner}
 	if reset != nil {
 		name := settings.PgcryptoBuiltinCrypto
@@ -179,18 +227,30 @@ func (m SettingsMark) promotePgcrypto(emit func(sqlstate.Error, pgcryptoReplayKe
 // transition, not today's caller/grants. It never unloads or emits notices twice.
 func (s *SettingsStore) syncPgcryptoLocked(emit func(sqlstate.Error, pgcryptoReplayKey)) {
 	m := s.pgcryptoAuthority()
-	if s.pgcryptoPromoted || !m.loaded.Load() || s.Ended { return }
+	if s.pgcryptoPromoted || !m.loaded.Load() || s.Ended {
+		return
+	}
 	d := m.definition
 	if s.defaultsShared {
 		s.Defaults, s.DefaultTyped = maps.Clone(s.Defaults), maps.Clone(s.DefaultTyped)
 		s.defaultsShared = false
 	}
-	if s.Defaults == nil { s.Defaults = make(map[string]string) }
-	if s.DefaultTyped == nil { s.DefaultTyped = make(map[string]settings.Value) }
-	if s.Values == nil { s.Values = make(map[string]string) }
-	if s.Typed == nil { s.Typed = make(map[string]settings.Value) }
+	if s.Defaults == nil {
+		s.Defaults = make(map[string]string)
+	}
+	if s.DefaultTyped == nil {
+		s.DefaultTyped = make(map[string]settings.Value)
+	}
+	if s.Values == nil {
+		s.Values = make(map[string]string)
+	}
+	if s.Typed == nil {
+		s.Typed = make(map[string]settings.Value)
+	}
 	convert := func(v settingOverride, fallback settingOverride, level int, action SettingAction) (settingOverride, bool) {
-		if !v.Present { return v, true }
+		if !v.Present {
+			return v, true
+		}
 		var failure error
 		if v.Setter != (authorization.PrincipalRef{}) && !m.permissions[v.Setter] {
 			failure = sqlError("42501", `permission denied to set parameter "pgcrypto.builtin_crypto_enabled"`)
@@ -200,7 +260,9 @@ func (s *SettingsStore) syncPgcryptoLocked(emit func(sqlstate.Error, pgcryptoRep
 		if failure != nil {
 			if emit != nil {
 				var n *sqlstate.Error
-				if errors.As(failure, &n) { emit(*n, pgcryptoReplayKey{name: d.Name, value: v.Text, setter: v.Setter, assignment: v.Assignment, level: level, action: action}) }
+				if errors.As(failure, &n) {
+					emit(*n, pgcryptoReplayKey{name: d.Name, value: v.Text, setter: v.Setter, assignment: v.Assignment, level: level, action: action})
+				}
 			}
 			return fallback, false
 		}
@@ -213,7 +275,10 @@ func (s *SettingsStore) syncPgcryptoLocked(emit func(sqlstate.Error, pgcryptoRep
 	if text, ok := s.Defaults[d.Name]; ok {
 		var valid bool
 		reset, valid = convert(settingOverride{Present: true, Text: text, Typed: s.DefaultTyped[d.Name]}, reset, -1, SettingSet)
-		if !valid { delete(s.DefaultSources, d.Name); delete(s.ProviderDefaults, d.Name) }
+		if !valid {
+			delete(s.DefaultSources, d.Name)
+			delete(s.ProviderDefaults, d.Name)
+		}
 	}
 	s.Defaults[d.Name], s.DefaultTyped[d.Name] = reset.Text, reset.Typed
 	// Reapply logical actions bottom-to-top, just like define_custom_variable:
@@ -229,7 +294,9 @@ func (s *SettingsStore) syncPgcryptoLocked(emit func(sqlstate.Error, pgcryptoRep
 	nestLevel := s.NestLevel
 	apply := func(raw settingOverride, level int, action SettingAction, journal bool) {
 		value, valid := convert(raw, settingOverride{}, level, action)
-		if !valid { return }
+		if !valid {
+			return
+		}
 		if journal {
 			s.NestLevel = level
 			s.Touch(d.Name, action)
@@ -237,13 +304,16 @@ func (s *SettingsStore) syncPgcryptoLocked(emit func(sqlstate.Error, pgcryptoRep
 		if value.Present {
 			s.Values[d.Name], s.Typed[d.Name] = value.Text, value.Typed
 		} else {
-			delete(s.Values, d.Name); delete(s.Typed, d.Name)
+			delete(s.Values, d.Name)
+			delete(s.Typed, d.Name)
 		}
 	}
 	var replay func(*settingAction, settingOverride)
 	replay = func(a *settingAction, current settingOverride) {
 		if a == nil {
-			if current.Present { apply(current, 0, SettingSet, false) }
+			if current.Present {
+				apply(current, 0, SettingSet, false)
+			}
 			return
 		}
 		replay(a.previous, a.original)
@@ -259,26 +329,46 @@ func (s *SettingsStore) syncPgcryptoLocked(emit func(sqlstate.Error, pgcryptoRep
 			apply(current, a.level, SettingLocal, true)
 		}
 	}
-	if stacked { replay(&rawAction, rawCurrent) } else { replay(nil, rawCurrent) }
+	if stacked {
+		replay(&rawAction, rawCurrent)
+	} else {
+		replay(nil, rawCurrent)
+	}
 	s.NestLevel = nestLevel
 	delete(s.Placeholders, d.Name)
 	var removed []string
 	for name := range s.Placeholders {
-		if strings.HasPrefix(name, "pgcrypto.") && !m.registeredPrefix[name] { removed = append(removed, name) }
+		if strings.HasPrefix(name, "pgcrypto.") && !m.registeredPrefix[name] {
+			removed = append(removed, name)
+		}
 	}
 	sort.Strings(removed)
 	for _, name := range removed {
-		delete(s.Placeholders, name); delete(s.Values, name); delete(s.Typed, name)
-		delete(s.Defaults, name); delete(s.DefaultTyped, name); delete(s.Actions, name)
-		if emit != nil { emit(sqlstate.Error{Code: "42602", Message: fmt.Sprintf("invalid configuration parameter name %q, removing it", name), Detail: `"pgcrypto" is now a reserved prefix.`}, pgcryptoReplayKey{name: name}) }
+		delete(s.Placeholders, name)
+		delete(s.Values, name)
+		delete(s.Typed, name)
+		delete(s.Defaults, name)
+		delete(s.DefaultTyped, name)
+		delete(s.Actions, name)
+		if emit != nil {
+			emit(sqlstate.Error{Code: "42602", Message: fmt.Sprintf("invalid configuration parameter name %q, removing it", name), Detail: `"pgcrypto" is now a reserved prefix.`}, pgcryptoReplayKey{name: name})
+		}
 	}
 	// A retained mark can contain a removed value even though recognition is
 	// sticky and was already removed on the live image.
 	for name := range s.Values {
-		if name != d.Name && strings.HasPrefix(name, "pgcrypto.") && !m.registeredPrefix[name] { delete(s.Values, name); delete(s.Typed, name); delete(s.Actions, name) }
+		if name != d.Name && strings.HasPrefix(name, "pgcrypto.") && !m.registeredPrefix[name] {
+			delete(s.Values, name)
+			delete(s.Typed, name)
+			delete(s.Actions, name)
+		}
 	}
 	for name := range s.Actions {
-		if name != d.Name && strings.HasPrefix(name, "pgcrypto.") && !m.registeredPrefix[name] { delete(s.Actions, name); delete(s.Values, name); delete(s.Typed, name) }
+		if name != d.Name && strings.HasPrefix(name, "pgcrypto.") && !m.registeredPrefix[name] {
+			delete(s.Actions, name)
+			delete(s.Values, name)
+			delete(s.Typed, name)
+		}
 	}
 	s.pgcryptoPromoted = true
 }
@@ -288,14 +378,18 @@ func (s *SettingsStore) syncPgcryptoLocked(emit func(sqlstate.Error, pgcryptoRep
 func (s *SettingsStore) CheckPgcryptoBuiltinCrypto(actualFIPS bool) error {
 	s.Mu.Lock()
 	defer s.Mu.Unlock()
-	if !s.pgcryptoAuthority().loaded.Load() { return fmt.Errorf("stuntgres: pgcrypto provider is not initialized") }
+	if !s.pgcryptoAuthority().loaded.Load() {
+		return fmt.Errorf("stuntgres: pgcrypto provider is not initialized")
+	}
 	switch s.Value(settings.PgcryptoBuiltinCrypto) {
 	case "on":
 		return nil
 	case "off":
 		return sqlError("XX000", "use of built-in crypto functions is disabled")
 	case "fips":
-		if actualFIPS { return sqlError("XX000", "use of non-FIPS validated crypto not allowed when OpenSSL is in FIPS mode") }
+		if actualFIPS {
+			return sqlError("XX000", "use of non-FIPS validated crypto not allowed when OpenSSL is in FIPS mode")
+		}
 		return nil
 	default:
 		return fmt.Errorf("stuntgres: invalid active pgcrypto policy")

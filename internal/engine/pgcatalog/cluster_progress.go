@@ -14,16 +14,16 @@ const ProgressClusterRuleOID ids.OID = 12209
 // ClusterProgressFact is a detached snapshot of an admitted CLUSTER or FULL
 // target. Numeric zero denotes absent authorized work; visibility masks it NULL.
 type ClusterProgressFact struct {
-	PID                       int64
-	Database                  ids.OID
-	DatabaseName              string
-	Relation                  ids.OID
-	Command                   string
-	ClusterIndex              ids.OID
+	PID                                int64
+	Database                           ids.OID
+	DatabaseName                       string
+	Relation                           ids.OID
+	Command                            string
+	ClusterIndex                       ids.OID
 	HeapBlocksTotal, HeapBlocksScanned int64
-	Phase                     string
-	Scanned, Written, Indexes int64
-	Visible                   bool
+	Phase                              string
+	Scanned, Written, Indexes          int64
+	Visible                            bool
 }
 
 var progressClusterColumns = []ColumnSpec{

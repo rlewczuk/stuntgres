@@ -31,7 +31,9 @@ func (v Value) validEan13() bool {
 func (d *Descriptor) ean13Input(text string, weak bool) (Value, error) {
 	var digits [14]byte
 	_, family, magic, valid, err := scanIsn(text, "EAN13", &digits)
-	if err != nil { return Value{}, err }
+	if err != nil {
+		return Value{}, err
+	}
 	if family != "" {
 		return Value{}, failure("22P02", fmt.Sprintf("cannot cast %s to EAN13 for number: \"%s\"", family, text))
 	}
@@ -39,7 +41,9 @@ func (d *Descriptor) ean13Input(text string, weak bool) (Value, error) {
 	var number int64
 	for i, c := range digits[:12] {
 		weight := 1
-		if i%2 == 1 { weight = 3 }
+		if i%2 == 1 {
+			weight = 3
+		}
 		sum += int(c-'0') * weight
 		number = number*10 + int64(c-'0')
 	}
@@ -51,7 +55,9 @@ func (d *Descriptor) ean13Input(text string, weak bool) (Value, error) {
 		valid = false
 	}
 	number = (number*10 + int64(check-'0')) << 1
-	if !valid { number |= 1 }
+	if !valid {
+		number |= 1
+	}
 	return Value{typ: d, integer: number}, nil
 }
 
@@ -60,9 +66,15 @@ func (d *Descriptor) ean13Input(text string, weak bool) (Value, error) {
 func compareEanPrefix(digits []byte, pattern string) int {
 	i := 0
 	for j := range len(pattern) {
-		if pattern[j] == '-' { continue }
-		if digits[i] < pattern[j] { return -1 }
-		if digits[i] > pattern[j] { return 1 }
+		if pattern[j] == '-' {
+			continue
+		}
+		if digits[i] < pattern[j] {
+			return -1
+		}
+		if digits[i] > pattern[j] {
+			return 1
+		}
 		i++
 	}
 	return 0
@@ -85,7 +97,9 @@ func eanPattern(digits []byte, ranges []eanRange) string {
 }
 
 func (d *Descriptor) ean13Output(v Value) (string, error) {
-	if !v.validEan13() { return "", fmt.Errorf("invalid ean13 payload") }
+	if !v.validEan13() {
+		return "", fmt.Errorf("invalid ean13 payload")
+	}
 	return isnLongOutput(v.integer), nil
 }
 
@@ -103,25 +117,43 @@ func isnLongOutput(packed int64) string {
 		separators[3] = true
 		var ranges []eanRange
 		switch string(digits[:3]) {
-		case "978": ranges = eanISBN_range[:]
-		case "977": ranges = eanISSN_range[:]
+		case "978":
+			ranges = eanISBN_range[:]
+		case "977":
+			ranges = eanISSN_range[:]
 		case "979":
-			if digits[3] == '0' { ranges = eanISMN_range[:] } else { ranges = eanISBN_range_new[:] }
+			if digits[3] == '0' {
+				ranges = eanISMN_range[:]
+			} else {
+				ranges = eanISBN_range_new[:]
+			}
 		}
 		pattern := eanPattern(digits[3:], ranges)
 		pos := 3
 		for i := range len(pattern) {
-			if pattern[i] == '-' { separators[pos] = true } else { pos++ }
+			if pattern[i] == '-' {
+				separators[pos] = true
+			} else {
+				pos++
+			}
 		}
-		if pattern != "" { separators[pos] = true }
+		if pattern != "" {
+			separators[pos] = true
+		}
 	}
 	var out [19]byte
 	n := 0
 	for i, c := range digits {
-		if separators[i] { out[n] = '-'; n++ }
+		if separators[i] {
+			out[n] = '-'
+			n++
+		}
 		out[n] = c
 		n++
 	}
-	if packed&1 != 0 { out[n] = '!'; n++ }
+	if packed&1 != 0 {
+		out[n] = '!'
+		n++
+	}
 	return string(out[:n])
 }

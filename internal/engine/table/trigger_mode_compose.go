@@ -31,14 +31,20 @@ func PreserveTriggerModes(source, next *catalog.Relation) *catalog.Relation {
 		if at >= len(priorUsers) || priorUsers[at].OID() != t.OID() {
 			if userPositions == nil {
 				userPositions = make(map[ids.OID]int, len(priorUsers))
-				for j, prior := range priorUsers { userPositions[prior.OID()] = j }
+				for j, prior := range priorUsers {
+					userPositions[prior.OID()] = j
+				}
 			}
 			var found bool
 			at, found = userPositions[t.OID()]
-			if !found { continue }
+			if !found {
+				continue
+			}
 		}
 		prior := priorUsers[at]
-		if prior.Mode() == t.Mode() { continue }
+		if prior.Mode() == t.Mode() {
+			continue
+		}
 		if !clonedTriggers {
 			list = slices.Clone(list)
 			own().Triggers = stored.TriggersPayload(list)
@@ -55,14 +61,20 @@ func PreserveTriggerModes(source, next *catalog.Relation) *catalog.Relation {
 		if at >= len(priorKeys) || priorKeys[at].OID != fk.OID {
 			if keyPositions == nil {
 				keyPositions = make(map[ids.OID]int, len(priorKeys))
-				for j, prior := range priorKeys { keyPositions[prior.OID] = j }
+				for j, prior := range priorKeys {
+					keyPositions[prior.OID] = j
+				}
 			}
 			var found bool
 			at, found = keyPositions[fk.OID]
-			if !found { continue }
+			if !found {
+				continue
+			}
 		}
 		prior := priorKeys[at]
-		if prior.TriggerOIDs != fk.TriggerOIDs || prior.TriggerModes == fk.TriggerModes { continue }
+		if prior.TriggerOIDs != fk.TriggerOIDs || prior.TriggerModes == fk.TriggerModes {
+			continue
+		}
 		d := own()
 		if !clonedFK {
 			d.Constraints.ForeignKeys = slices.Clone(next.Constraints.ForeignKeys)

@@ -16,9 +16,15 @@ import (
 // re-admission. The immutable owner's manifest remains authoritative even after
 // a callee implementation is replaced; labels come from this statement's read.
 func (p *RoutineProgram) DefinitionSQL(ctx context.Context, view catalog.Read, d *catalog.Procedure, presentation Presentation) (string, error) {
-	if p == nil || d == nil || view.State() == nil || view.Get(d.Address()) != d || d.SQLBody != p { return "", ids.ErrCatalogReplaced }
-	if err := p.ValidateDefinition(d); err != nil { return "", err }
-	if err := p.ValidateMetadata(view); err != nil { return "", err }
+	if p == nil || d == nil || view.State() == nil || view.Get(d.Address()) != d || d.SQLBody != p {
+		return "", ids.ErrCatalogReplaced
+	}
+	if err := p.ValidateDefinition(d); err != nil {
+		return "", err
+	}
+	if err := p.ValidateMetadata(view); err != nil {
+		return "", err
+	}
 	presentation.Deparse = true
 	presentation.Pretty = false
 	presentation.RoutineDeclaration = true
@@ -29,28 +35,44 @@ func (p *RoutineProgram) DefinitionSQL(ctx context.Context, view catalog.Read, d
 		// continuation clauses through the existing query layout policy.
 		presentation.Indent = 1
 	}
-	if d.SQL.StandardReturn && p.Len() != 1 { return "", fmt.Errorf("stuntgres: invalid SQL-standard RETURN body") }
+	if d.SQL.StandardReturn && p.Len() != 1 {
+		return "", fmt.Errorf("stuntgres: invalid SQL-standard RETURN body")
+	}
 	var out strings.Builder
-	if !d.SQL.StandardReturn { out.WriteString("BEGIN ATOMIC\n") }
+	if !d.SQL.StandardReturn {
+		out.WriteString("BEGIN ATOMIC\n")
+	}
 	for i, action := range p.actions {
-		if err := ctx.Err(); err != nil { return "", err }
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
 		render := ruleRendering{RuleAction: action, policy: presentation, temporaryOwner: presentation.TemporaryOwner}
 		var text string
 		var err error
 		if raw, ok := d.SQL.Statements[i].(*parser.Select); ok && raw.RoutineReturn {
 			text, err = routineReturnSQL(ctx, view, render)
 		} else {
-			if d.SQL.StandardReturn { return "", fmt.Errorf("stuntgres: missing SQL-standard RETURN statement") }
+			if d.SQL.StandardReturn {
+				return "", fmt.Errorf("stuntgres: missing SQL-standard RETURN statement")
+			}
 			text, err = ruleActionSQL(ctx, view, render)
 			text = strings.TrimLeft(text, " ")
 		}
-		if err != nil { return "", err }
-		if !d.SQL.StandardReturn { out.WriteByte(' ') }
+		if err != nil {
+			return "", err
+		}
+		if !d.SQL.StandardReturn {
+			out.WriteByte(' ')
+		}
 		out.WriteString(text)
-		if !d.SQL.StandardReturn { out.WriteByte(';') }
+		if !d.SQL.StandardReturn {
+			out.WriteByte(';')
+		}
 		out.WriteByte('\n')
 	}
-	if !d.SQL.StandardReturn { out.WriteString("END\n") }
+	if !d.SQL.StandardReturn {
+		out.WriteString("END\n")
+	}
 	return out.String(), nil
 }
 
@@ -69,6 +91,8 @@ func routineReturnSQL(ctx context.Context, view catalog.Read, render ruleRenderi
 	r := render.renderer(action.presentation)
 	r.Frame = action.presentation.query.Root.(*plan.ProjectNode).Frame
 	text, err := r.ExpressionSQL(ctx, view, selecting.Targets[0], analyze.ViewLiteralPath{Clause: analyze.ViewTargetLiteral})
-	if err != nil { return "", err }
+	if err != nil {
+		return "", err
+	}
 	return "RETURN " + text, nil
 }

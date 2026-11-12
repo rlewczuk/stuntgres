@@ -872,10 +872,14 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 		args := [1]expr.Expr{n.Arg}
 		return function("pg_extension_update_paths", args[:], true)
 	case plan.InstalledPgPrewarmExpr:
-		if err := ValidateInstalledPgPrewarm(n, r.View); err != nil { return "", err }
+		if err := ValidateInstalledPgPrewarm(n, r.View); err != nil {
+			return "", err
+		}
 		procedure, _ := r.View.Procedure(n.Ref.Address)
 		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok { return "", fmt.Errorf("stuntgres: missing pg_prewarm namespace") }
+		if !ok {
+			return "", fmt.Errorf("stuntgres: missing pg_prewarm namespace")
+		}
 		return pgPrewarmCallSQL(n, procedure, r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), r.Identifier, func(arg expr.Expr) (string, error) { return r.SQL(ctx, arg, DeparseParent{}) })
 	case plan.InstalledPgFreespaceExpr:
 		if err := ValidateInstalledPgFreespace(n, r.View); err != nil {

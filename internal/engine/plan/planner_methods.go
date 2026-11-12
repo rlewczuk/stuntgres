@@ -4,10 +4,10 @@ package plan
 // bits make detached/internal zero values preserve existing enabled algorithms.
 // Async and parallel authority remain separate admission capabilities.
 type PlannerMethods struct {
-	NoHashJoin bool
-	NoHashAgg bool
-	NoIndexScan bool
-	NoSeqScan bool
+	NoHashJoin         bool
+	NoHashAgg          bool
+	NoIndexScan        bool
+	NoSeqScan          bool
 	NoPartitionPruning bool
-	NoGatherMerge bool
+	NoGatherMerge      bool
 }

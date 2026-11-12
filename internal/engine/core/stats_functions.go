@@ -18,7 +18,9 @@ func (r *catalogRuntime) FunctionStatistics(address ids.ObjectAddress) (pgcatalo
 		return pgcatalog.FunctionFact{}, false
 	}
 	settings := r.settings
-	if settings == nil { settings = r.auth.Session.Settings }
+	if settings == nil {
+		settings = r.auth.Session.Settings
+	}
 	reader := statsReader(r.auth.Session, settings)
 	key := statistics.Key{Object: r.engine.Catalog.Domain.Ref(r.auth.Catalog.Epoch(), address), Category: statistics.Function}
 	captureDatabaseStats(r.engine, reader)

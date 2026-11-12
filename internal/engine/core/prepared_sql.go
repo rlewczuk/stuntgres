@@ -140,8 +140,13 @@ func (s *StatementScope) sqlExecuteImporter(raw *parser.ExecuteSQL, utilityInput
 		previousDemand := s.exportRootDemand
 		previousAdvertisement := e.Visibility.Entries[actualRef]
 		defer func() {
-			if !locked { e.Mu.Lock(); defer e.Mu.Unlock() }
-			if s.TxRef != actualRef { return }
+			if !locked {
+				e.Mu.Lock()
+				defer e.Mu.Unlock()
+			}
+			if s.TxRef != actualRef {
+				return
+			}
 			s.currentSnapshot, s.snapshotFrontier, s.exportCapture = previousSnapshot, previousFrontier, previousCapture
 			s.snapshotTarget, s.snapshotTargets, s.snapshotTargetAdmission = previousTarget, previousTargets, previousTargetAdmission
 			s.exportRootDemand = previousDemand
@@ -166,7 +171,9 @@ func (s *StatementScope) sqlExecuteImporter(raw *parser.ExecuteSQL, utilityInput
 		e.Mu.Unlock()
 		locked = false
 		if s.exportRootDemand && s.currentSnapshot == nil {
-			if err := s.snapshotDataPhase(); err != nil { return err }
+			if err := s.snapshotDataPhase(); err != nil {
+				return err
+			}
 		}
 		ctx = s.ActivateRuntime(ctx)
 		// Actuals are their own executable recipe, not the prepared body's

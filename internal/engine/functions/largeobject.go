@@ -10,20 +10,20 @@ import (
 )
 
 type LargeObjectRequest struct {
-	Name     string
-	OID      ids.OID
-	Offset   int64
-	Length   int64
-	Fragment bool
-	Data     string
+	Name       string
+	OID        ids.OID
+	Offset     int64
+	Length     int64
+	Fragment   bool
+	Data       string
 	Descriptor int32
-	Mode int32
-	Whence int32
+	Mode       int32
+	Whence     int32
 }
 type LargeObjectResult struct {
-	OID  ids.OID
-	Data string
-	Integer int32
+	OID      ids.OID
+	Data     string
+	Integer  int32
 	Position int64
 }
 type LargeObjectRuntime interface {

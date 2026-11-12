@@ -14,10 +14,10 @@ import (
 
 // Slot zero remains pages. These released declarations occupy recipe slots 1–3.
 var PgBuffercacheEvictionMembers = [...]struct {
-	Name string
-	Signature catalog.ProcedureSignature
-	Kind functions.PgBuffercacheEvictionKind
-	Strict bool
+	Name        string
+	Signature   catalog.ProcedureSignature
+	Kind        functions.PgBuffercacheEvictionKind
+	Strict      bool
 	Declaration catalog.InstalledRoutineDeclaration
 }{
 	{"pg_buffercache_evict", "23", functions.EvictBuffer, true, catalog.InstalledRoutineDeclaration{Parallel: 's', Outputs: catalog.NewRoutineOutputs([]ids.OID{16, 16}, "", "buffer_evicted", "buffer_flushed")}},
@@ -28,9 +28,13 @@ var PgBuffercacheEvictionMembers = [...]struct {
 func (provider *PgBuffercacheProvider) stageEvictions(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
 	for _, member := range PgBuffercacheEvictionMembers {
 		oid, err := stage.AllocateOID()
-		if err != nil { return err }
+		if err != nil {
+			return err
+		}
 		revision, err := stage.Revision()
-		if err != nil { return err }
+		if err != nil {
+			return err
+		}
 		p := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}, ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: member.Name, Signature: member.Signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: 2249, Volatility: expr.Volatile, Strict: member.Strict, Installed: member.Declaration, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: member.Name, Binary: "$libdir/pg_buffercache", HasBinary: true}, Implementation: provider}
 		if stage.LookupName(catalog.DescriptorNameKey(p)) != (ids.ObjectAddress{}) {
 			context := ""
@@ -47,7 +51,9 @@ func (provider *PgBuffercacheProvider) stageEvictions(stage Stage, ext *catalog.
 			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf("function %q already exists with same argument types", member.Name), Context: context}
 		}
 		p.ACL = stage.CreationRoutineACL(owner, ext.TargetNamespace)
-		if err := stage.Create(p); err != nil { return err }
+		if err := stage.Create(p); err != nil {
+			return err
+		}
 		ext.Members = append(ext.Members, p.Address())
 	}
 	return nil
@@ -57,13 +63,19 @@ func ValidatePgBuffercacheEvictionCall(v catalog.Read, proc *catalog.Procedure, 
 	if proc == nil || PgBuffercacheProviderOf(proc) != StockPgBuffercache || call.RoutineReference != proc {
 		return fmt.Errorf("stuntgres: invalid pg_buffercache eviction identity")
 	}
-	if _, err := ProcedureSymbol(v, proc); err != nil { return err }
+	if _, err := ProcedureSymbol(v, proc); err != nil {
+		return err
+	}
 	if proc.Origin.Declaration == 0 || int(proc.Origin.Declaration) > len(PgBuffercacheEvictionMembers) {
 		return fmt.Errorf("stuntgres: invalid pg_buffercache eviction declaration")
 	}
 	member := PgBuffercacheEvictionMembers[proc.Origin.Declaration-1]
-	if call.Kind != member.Kind { return fmt.Errorf("stuntgres: mismatched pg_buffercache eviction operation") }
-	if err := call.ValidateArguments(call.Args); err != nil { return err }
+	if call.Kind != member.Kind {
+		return fmt.Errorf("stuntgres: mismatched pg_buffercache eviction operation")
+	}
+	if err := call.ValidateArguments(call.Args); err != nil {
+		return err
+	}
 	d, outputs := call.ResultUsage().Type, proc.OutputDeclaration()
 	if d == nil || outputs == nil || d.CompositeLen() != outputs.Len() {
 		return fmt.Errorf("stuntgres: invalid pg_buffercache eviction record")

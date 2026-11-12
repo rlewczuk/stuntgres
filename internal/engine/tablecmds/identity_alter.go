@@ -84,7 +84,9 @@ func stageIdentitySequenceOptionsLocked(e *core.Engine, scope *core.StatementSco
 	changed.SequencePlanStamp = revision
 	if stage.Base.Get(changed.Address()) != nil {
 		changed.StorageLocator, err = e.Catalog.AllocateOIDLocked()
-		if err != nil { return err }
+		if err != nil {
+			return err
+		}
 	}
 	if stage.Base.Get(changed.Address()) == nil {
 		stage.UpdateDescriptor(&changed)

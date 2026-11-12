@@ -131,7 +131,9 @@ func Step(src, dst int, s string) (first, second uint32, consumed int, invalid b
 	}
 	if dir == 0 {
 		first, second = lookupUTF8(local, code, n)
-		if first != 0 { return first, second, n, false }
+		if first != 0 {
+			return first, second, n, false
+		}
 		return 0, 0, 0, false
 	}
 	if local == 8 {
@@ -168,7 +170,7 @@ func Step(src, dst int, s string) (first, second uint32, consumed int, invalid b
 // PostgreSQL byte-string validation. Both words of combined mappings are retained.
 // Invalid IDs/packed widths and unmapped characters return two zero words.
 func LookupUTF8(src int, packed uint32, width int) (first, second uint32) {
-	if !HasPair(src,6) || width < 1 || width > 4 || Width(packed) != width {
+	if !HasPair(src, 6) || width < 1 || width > 4 || Width(packed) != width {
 		return 0, 0
 	}
 	return lookupUTF8(src, packed, width)
@@ -176,12 +178,22 @@ func LookupUTF8(src int, packed uint32, width int) (first, second uint32) {
 
 // Step has already established its PostgreSQL framing and source identity.
 func lookupUTF8(src int, code uint32, width int) (first, second uint32) {
-	if code < 128 { return code, 0 }
-	if src == 8 { return utfWord(code), 0 }
-	if mapped := unicodeTrees[src][0].lookup(code, width); mapped != 0 { return mapped, 0 }
-	for _, c := range unicodeCombined[src][0] {
-		if c[0] == code { return c[1], c[2] }
+	if code < 128 {
+		return code, 0
 	}
-	if src == 39 { return gbMap(code, true), 0 }
+	if src == 8 {
+		return utfWord(code), 0
+	}
+	if mapped := unicodeTrees[src][0].lookup(code, width); mapped != 0 {
+		return mapped, 0
+	}
+	for _, c := range unicodeCombined[src][0] {
+		if c[0] == code {
+			return c[1], c[2]
+		}
+	}
+	if src == 39 {
+		return gbMap(code, true), 0
+	}
 	return 0, 0
 }

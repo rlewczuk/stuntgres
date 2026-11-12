@@ -41,7 +41,9 @@ func emitDumpDeclaration(ctx context.Context, s *dumpScript, w *dumpWriter, even
 	if declaration, exists := s.declarations[oid]; exists {
 		r, foreign := s.OriginalCatalog.Relation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid})
 		foreign = foreign && r.Foreign != nil
-		if foreign { declaration.FollowingSQL = "" }
+		if foreign {
+			declaration.FollowingSQL = ""
+		}
 		if err := emitDumpStatement(s, w, oid, declaration); err != nil {
 			return err
 		}
@@ -440,7 +442,9 @@ func dumpTableCreateSQL(ctx context.Context, s *dumpScript, t *table.DumpRelatio
 		typed := t.Descriptor.OfType != (ids.ObjectAddress{}) && !attachAfterCreate
 		hasElements := !typed || len(t.Columns) != 0 || len(t.Descriptor.Constraints.Check) != 0 || len(t.Descriptor.Constraints.Unique) != 0 || len(t.Descriptor.Constraints.Exclusion) != 0 || len(t.Descriptor.Constraints.ForeignKeys) != 0
 		prefix := "CREATE TABLE "
-		if t.Descriptor.Foreign != nil { prefix = "CREATE FOREIGN TABLE " }
+		if t.Descriptor.Foreign != nil {
+			prefix = "CREATE FOREIGN TABLE "
+		}
 		if t.Descriptor.Foreign == nil && t.Descriptor.Persistence == "unlogged" {
 			prefix = "CREATE UNLOGGED TABLE "
 		}
@@ -612,7 +616,9 @@ func dumpTableCreateSQL(ctx context.Context, s *dumpScript, t *table.DumpRelatio
 		}
 		if t.Descriptor.Foreign != nil {
 			tail, ok := strings.CutPrefix(definition, "CREATE TABLE ")
-			if !ok { return "", fmt.Errorf("stuntgres: invalid foreign partition constructor") }
+			if !ok {
+				return "", fmt.Errorf("stuntgres: invalid foreign partition constructor")
+			}
 			line.WriteString("CREATE FOREIGN TABLE " + tail)
 		} else {
 			line.WriteString(definition)
@@ -623,7 +629,9 @@ func dumpTableCreateSQL(ctx context.Context, s *dumpScript, t *table.DumpRelatio
 		return "", err
 	}
 	foreign, err := foreignTableClause(s.CatalogView, t.Descriptor)
-	if err != nil { return "", err }
+	if err != nil {
+		return "", err
+	}
 	line.WriteString(key + foreign + ";\n")
 	return line.String(), nil
 }

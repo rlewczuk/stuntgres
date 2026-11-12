@@ -8,11 +8,15 @@ import "stuntgres/internal/engine/catalog"
 type dependencyRefresh func(catalog.ExpressionDependency) (catalog.ExpressionDependency, error)
 
 func (refresh dependencyRefresh) apply(dependencies []catalog.ExpressionDependency) error {
-	if refresh == nil { return nil }
+	if refresh == nil {
+		return nil
+	}
 	for i := range dependencies {
 		var err error
 		dependencies[i], err = refresh(dependencies[i])
-		if err != nil { return err }
+		if err != nil {
+			return err
+		}
 	}
 	return nil
 }

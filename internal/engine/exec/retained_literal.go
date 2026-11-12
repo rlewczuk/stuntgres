@@ -10,4 +10,3 @@ func FoldOriginOf(node expr.Expr) FoldOrigin {
 	}
 	return FoldOrigin{}
 }
-

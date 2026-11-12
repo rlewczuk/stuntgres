@@ -8,7 +8,9 @@ func (e RegexpSet) SourceAdmission() (bool, bool) { return e.Plan.ReturnsSet(), 
 
 func (e RegexpSet) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(RegexpSet)
-	if !ok { return false }
+	if !ok {
+		return false
+	}
 	if e.Citext != nil || o.Citext != nil {
 		return e.Citext != nil && o.Citext != nil && *e.Citext == *o.Citext && e.RoutineReference == o.RoutineReference && e.Plan == o.Plan
 	}

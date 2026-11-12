@@ -72,7 +72,6 @@ func (s *TempTablespaceSelector) Install(tx ids.TxRef, assignment *TempTablespac
 	*s = TempTablespaceSelector{transaction: tx, assignment: assignment, spaces: spaces, next: start, initialized: true}
 }
 
-
 func (s *TempTablespaceSelector) Next() ids.OID {
 	if len(s.spaces) == 0 {
 		return 0

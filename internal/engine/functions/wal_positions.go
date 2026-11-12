@@ -34,7 +34,7 @@ func (k WALPositionKind) Name() string {
 type WALPosition struct {
 	expr.Info
 	Kind WALPositionKind
-	Arg expr.Expr
+	Arg  expr.Expr
 }
 
 func bindWALPosition(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
@@ -157,7 +157,7 @@ func (n WALPosition) Eval(ctx expr.Context) (sqltype.Value, error) {
 			return sqltype.Value{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: "value too long for restore point (maximum 63 characters)"}
 		}
 	}
-	return sqltype.Value{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: n.Kind.Name()+" physical WAL access is unsupported in embedded mode"}
+	return sqltype.Value{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: n.Kind.Name() + " physical WAL access is unsupported in embedded mode"}
 }
 
 func (n WALPosition) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {

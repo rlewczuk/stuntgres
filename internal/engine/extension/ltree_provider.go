@@ -87,12 +87,23 @@ func (p *LtreeProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) e
 			return err
 		}
 	}
-	base,ok:=v.Type(ext.Members[3]);if !ok{return invalid()}
-	if err := validateLtreeComparisons(v, ext, base); err != nil { return err }
- if err := validateLtreeHierarchy(v, ext, base); err != nil { return err }
- if err := validateLtreePaths(v, ext); err != nil { return err }
- if err := validateLtreeLquery(v, ext); err != nil { return err }
- return validateLtreeLtxtquery(v, ext, base)
+	base, ok := v.Type(ext.Members[3])
+	if !ok {
+		return invalid()
+	}
+	if err := validateLtreeComparisons(v, ext, base); err != nil {
+		return err
+	}
+	if err := validateLtreeHierarchy(v, ext, base); err != nil {
+		return err
+	}
+	if err := validateLtreePaths(v, ext); err != nil {
+		return err
+	}
+	if err := validateLtreeLquery(v, ext); err != nil {
+		return err
+	}
+	return validateLtreeLtxtquery(v, ext, base)
 }
 
 func (p *LtreeProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {

@@ -3,8 +3,8 @@ package parser
 // AlterOwner retains the object family and role operand without resolving either
 // during preparation. Existing sequence/view/schema/collation ASTs stay unchanged.
 type AlterOwner struct {
-	Kind     string
-	Name     ObjectName
+	Kind string
+	Name ObjectName
 	// Number retains the NumericOnly node for large objects, without OID input
 	// or catalog resolution during Prepare. Other ownership families use Name.
 	Number   Value
@@ -14,7 +14,6 @@ type AlterOwner struct {
 }
 
 func (*AlterOwner) statement() {}
-
 
 // ownershipNumber reproduces NumericOnly's int32 scanner-node boundary. Larger
 // integer spellings remain textual nodes, including their radix/underscores;
@@ -39,6 +38,7 @@ func ownershipNumber(tok lexeme) Value {
 	}
 	return Value{Kind: NumericValue, Text: text, Pos: tok.pos}
 }
+
 type ReassignOwned struct {
 	Sources []RoleSpec
 	Target  RoleSpec

@@ -18,9 +18,9 @@ type Manifest struct {
 	Defaults            []DefaultDefinition
 }
 type ProgramManifest struct {
-	ID, Version      string
-	Inputs           []Type
-	Result           Type
+	ID, Version string
+	Inputs      []Type
+	Result      Type
 }
 type ConversionManifest struct {
 	ID                  string

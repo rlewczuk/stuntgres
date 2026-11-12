@@ -23,7 +23,9 @@ func (n ControlData) Substitute(info expr.Info, children []expr.Expr) (expr.Expr
 		return nil, fmt.Errorf("stuntgres: invalid control data children")
 	}
 	n.Info = info
-	if err := n.Validate(); err != nil { return nil, err }
+	if err := n.Validate(); err != nil {
+		return nil, err
+	}
 	return n, nil
 }
 func (n ControlData) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
@@ -36,7 +38,9 @@ func (n ControlData) Render() (expr.Rendering, error) {
 	return expr.Rendering{Tree: "ControlData", Form: expr.FormCall, Name: n.Kind.Name()}, nil
 }
 func (n ControlData) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if err := n.Validate(); err != nil { return expr.CaptureOperands{}, false, err }
+	if err := n.Validate(); err != nil {
+		return expr.CaptureOperands{}, false, err
+	}
 	return expr.CaptureOperands{}, kind == expr.CaptureFunction, nil
 }
 func (n ControlData) ValidateStoredProvider() error { return n.Validate() }

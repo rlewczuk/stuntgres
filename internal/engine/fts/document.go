@@ -9,7 +9,7 @@ import (
 // DocumentToken is a released default-parser category and an unchanged input span.
 // Whole URL and hyphenated-word spans intentionally overlap subsequent tokens.
 type DocumentToken struct {
-	ID int32
+	ID   int32
 	Text string
 }
 
@@ -25,7 +25,7 @@ func ParseDocument(ctx context.Context, text string) ([]DocumentToken, error) {
 	p := documentParser{text: text, budget: &budget, stack: frames[:0]}
 	var tokens []DocumentToken
 	for p.next() {
-		tokens = append(tokens, DocumentToken{ID: p.kind, Text: text[p.start:p.start+p.length]})
+		tokens = append(tokens, DocumentToken{ID: p.kind, Text: text[p.start : p.start+p.length]})
 	}
 	if budget.err != nil {
 		return nil, budget.err
@@ -38,9 +38,9 @@ func ParseDocument(ctx context.Context, text string) ([]DocumentToken, error) {
 
 // A single budget is shared with lookahead and survives every rewind/replay.
 type documentBudget struct {
-	ctx context.Context
+	ctx   context.Context
 	steps uint8
-	err error
+	err   error
 }
 
 func (b *documentBudget) tick() bool {
@@ -52,20 +52,20 @@ func (b *documentBudget) tick() bool {
 }
 
 type documentPosition struct {
-	pos, chars, width int
+	pos, chars, width  int
 	length, charLength int
-	state documentState
-	resume int
+	state              documentState
+	resume             int
 }
 
 type documentParser struct {
-	text string
-	budget *documentBudget
-	position documentPosition
-	stack []documentPosition
-	ignore, wantHost bool
+	text                      string
+	budget                    *documentBudget
+	position                  documentPosition
+	stack                     []documentPosition
+	ignore, wantHost          bool
 	start, length, charLength int
-	kind int32
+	kind                      int32
 }
 
 // next preserves the released interpreter ordering: predicate (which may do
@@ -108,7 +108,7 @@ func (p *documentParser) next() bool {
 			p.position = p.stack[len(p.stack)-1]
 			p.stack = p.stack[:len(p.stack)-1]
 		case a.flags&A_PUSH != 0:
-			p.position.resume = i+1
+			p.position.resume = i + 1
 			p.stack = append(p.stack, p.position)
 			p.position.resume = 0
 		case a.flags&A_CLEAR != 0:

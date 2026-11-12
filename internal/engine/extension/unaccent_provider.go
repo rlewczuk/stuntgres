@@ -48,12 +48,16 @@ func (p *UnaccentProvider) validateRecipe(v catalog.Read, d *catalog.Extension) 
 	if !ok || tmpl.Extension != d.Address() || tmpl.Init != d.Members[2] || tmpl.Lexize != d.Members[3] || UnaccentTemplateProviderOf(tmpl) != p {
 		return invalid()
 	}
-	if err := ValidateProviderHeader(v, tmpl, ids.TSTemplateClassID); err != nil { return err }
+	if err := ValidateProviderHeader(v, tmpl, ids.TSTemplateClassID); err != nil {
+		return err
+	}
 	dict, ok := v.TSDictionary(d.Members[5])
 	if !ok || dict.Extension != d.Address() || dict.Template != d.Members[4] || UnaccentDictionaryProviderOf(dict) != p {
 		return invalid()
 	}
-	if err := ValidateProviderHeader(v, dict, ids.TSDictionaryClassID); err != nil { return err }
+	if err := ValidateProviderHeader(v, dict, ids.TSDictionaryClassID); err != nil {
+		return err
+	}
 	return nil
 }
 

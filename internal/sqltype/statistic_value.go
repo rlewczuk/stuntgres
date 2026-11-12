@@ -9,47 +9,94 @@ import (
 
 // statisticArrayPayload is a catalog-result-only typed container. There need
 // not be a catalog array type for its element (notably an array-valued column).
-type statisticArrayPayload struct { element Usage }
+type statisticArrayPayload struct{ element Usage }
 
 func StatisticArrayValue(slot *Descriptor, element Usage, dimensions []ArrayDimension, elements []Value) (Value, error) {
 	return ownedStatisticArrayValue(slot, element, slices.Clone(dimensions), slices.Clone(elements))
 }
+
 // OwnedStatisticArrayValue transfers exclusive construction buffers.
-func OwnedStatisticArrayValue(slot *Descriptor, element Usage, dimensions []ArrayDimension, elements []Value) (Value,error) {
-	return ownedStatisticArrayValue(slot,element,dimensions,elements)
+func OwnedStatisticArrayValue(slot *Descriptor, element Usage, dimensions []ArrayDimension, elements []Value) (Value, error) {
+	return ownedStatisticArrayValue(slot, element, dimensions, elements)
 }
 func ownedStatisticArrayValue(slot *Descriptor, element Usage, dimensions []ArrayDimension, elements []Value) (Value, error) {
-	if slot == nil || slot.ID() != 2277 || !slot.Usage().CatalogNullUsage() || !element.Valid() || !element.Type.Concrete() { return Value{}, fmt.Errorf("invalid statistic anyarray payload") }
+	if slot == nil || slot.ID() != 2277 || !slot.Usage().CatalogNullUsage() || !element.Valid() || !element.Type.Concrete() {
+		return Value{}, fmt.Errorf("invalid statistic anyarray payload")
+	}
 	size, err := arrayShapeSize(dimensions)
-	if err != nil || size != len(elements) { return Value{}, fmt.Errorf("invalid statistic array shape") }
-	for _, v := range elements { if !v.ValidResult(element) { return Value{}, fmt.Errorf("foreign statistic array element") } }
-	return Value{typ:slot, array:&arrayPayload{dimensions:dimensions,elements:elements},statisticArray:&statisticArrayPayload{element:element}},nil
+	if err != nil || size != len(elements) {
+		return Value{}, fmt.Errorf("invalid statistic array shape")
+	}
+	for _, v := range elements {
+		if !v.ValidResult(element) {
+			return Value{}, fmt.Errorf("foreign statistic array element")
+		}
+	}
+	return Value{typ: slot, array: &arrayPayload{dimensions: dimensions, elements: elements}, statisticArray: &statisticArrayPayload{element: element}}, nil
 }
-func ParseStatisticArray(ctx context.Context, slot *Descriptor, element Usage, text string, env InputEnvironment) (Value,error) {
-	if err:=ctx.Err();err!=nil{return Value{},err}
-	if !element.Valid(){return Value{},fmt.Errorf("invalid statistic array element usage")}
-	if err:=ValidateTextInput(text);err!=nil{return Value{},err}
-	v,err:=readArrayPayload(ctx,element.Type,text,element.Typmod,env)
-	if err!=nil{return Value{},err}
-	return ownedStatisticArrayValue(slot,element,v.array.dimensions,v.array.elements)
+func ParseStatisticArray(ctx context.Context, slot *Descriptor, element Usage, text string, env InputEnvironment) (Value, error) {
+	if err := ctx.Err(); err != nil {
+		return Value{}, err
+	}
+	if !element.Valid() {
+		return Value{}, fmt.Errorf("invalid statistic array element usage")
+	}
+	if err := ValidateTextInput(text); err != nil {
+		return Value{}, err
+	}
+	v, err := readArrayPayload(ctx, element.Type, text, element.Typmod, env)
+	if err != nil {
+		return Value{}, err
+	}
+	return ownedStatisticArrayValue(slot, element, v.array.dimensions, v.array.elements)
 }
+
 // StatisticArrayUsage exposes element authority; shape and elements use the
 // ordinary immutable ArrayRank/ArrayDimension/ArrayElement accessors.
-func(v Value) StatisticArrayUsage()(Usage,bool){
-	if v.null||v.typ==nil||v.typ.ID()!=2277||!v.typ.Usage().CatalogNullUsage()||v.statisticArray==nil{return Usage{},false}
-	return v.statisticArray.element,true
+func (v Value) StatisticArrayUsage() (Usage, bool) {
+	if v.null || v.typ == nil || v.typ.ID() != 2277 || !v.typ.Usage().CatalogNullUsage() || v.statisticArray == nil {
+		return Usage{}, false
+	}
+	return v.statisticArray.element, true
 }
+
 // MapStatisticArray translates every retained typed element and its usage.
 // The null witness translates usage even for an empty array.
-func(v Value) MapStatisticArray(target *Descriptor, transform func(Value,Usage)(Value,Usage,error))(Value,error){
-	if v.typ==nil||v.typ.ID()!=2277||!v.typ.Usage().CatalogNullUsage()||target==nil||target.ID()!=2277||!target.Usage().CatalogNullUsage(){return Value{},fmt.Errorf("invalid statistic anyarray mapping")}
-	if v.null{return ResultNull(target.Usage()),nil}
-	usage,ok:=v.StatisticArrayUsage();if !ok{return Value{},fmt.Errorf("invalid statistic anyarray")}
-	if transform==nil{if target==v.typ{return v,nil};next:=v;next.typ=target;return next,nil}
-	_,destination,err:=transform(Null(usage.Type),usage);if err!=nil{return Value{},err}
-	elements:=make([]Value,v.ArrayLen())
-	for i:=range elements{next,u,err:=transform(v.ArrayElement(i),usage);if err!=nil{return Value{},err};if u!=destination{return Value{},fmt.Errorf("inconsistent statistic array usage")};elements[i]=next}
-	return ownedStatisticArrayValue(target,destination,slices.Clone(v.array.dimensions),elements)
+func (v Value) MapStatisticArray(target *Descriptor, transform func(Value, Usage) (Value, Usage, error)) (Value, error) {
+	if v.typ == nil || v.typ.ID() != 2277 || !v.typ.Usage().CatalogNullUsage() || target == nil || target.ID() != 2277 || !target.Usage().CatalogNullUsage() {
+		return Value{}, fmt.Errorf("invalid statistic anyarray mapping")
+	}
+	if v.null {
+		return ResultNull(target.Usage()), nil
+	}
+	usage, ok := v.StatisticArrayUsage()
+	if !ok {
+		return Value{}, fmt.Errorf("invalid statistic anyarray")
+	}
+	if transform == nil {
+		if target == v.typ {
+			return v, nil
+		}
+		next := v
+		next.typ = target
+		return next, nil
+	}
+	_, destination, err := transform(Null(usage.Type), usage)
+	if err != nil {
+		return Value{}, err
+	}
+	elements := make([]Value, v.ArrayLen())
+	for i := range elements {
+		next, u, err := transform(v.ArrayElement(i), usage)
+		if err != nil {
+			return Value{}, err
+		}
+		if u != destination {
+			return Value{}, fmt.Errorf("inconsistent statistic array usage")
+		}
+		elements[i] = next
+	}
+	return ownedStatisticArrayValue(target, destination, slices.Clone(v.array.dimensions), elements)
 }
 
 // StatisticRowValue freezes the fixed released pg_statistic result shape.

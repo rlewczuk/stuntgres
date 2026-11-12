@@ -18,11 +18,11 @@ type AggregateContextOrdering struct {
 // identities, never an aggregate-name dispatch. It contains no execution state.
 type AggregateContextSupport struct {
 	transitionOID, finalOID uint32
-	finalExtra             bool
-	hypothetical           bool
-	result                 sqltype.Usage
-	rows, direct           []sqltype.Usage
-	keys                   []AggregateSortKey
+	finalExtra              bool
+	hypothetical            bool
+	result                  sqltype.Usage
+	rows, direct            []sqltype.Usage
+	keys                    []AggregateSortKey
 }
 
 // orderedSupportState is private to one execution/group. Immutable Value
@@ -77,17 +77,17 @@ func NewAggregateContextSupport(transitionOID, finalOID uint32, finalExtra, hypo
 	}, nil
 }
 
-func (p *AggregateContextSupport) TransitionOID() uint32   { return p.transitionOID }
-func (p *AggregateContextSupport) FinalOID() uint32        { return p.finalOID }
-func (p *AggregateContextSupport) FinalExtra() bool        { return p.finalExtra }
-func (p *AggregateContextSupport) Hypothetical() bool      { return p.hypothetical }
+func (p *AggregateContextSupport) TransitionOID() uint32      { return p.transitionOID }
+func (p *AggregateContextSupport) FinalOID() uint32           { return p.finalOID }
+func (p *AggregateContextSupport) FinalExtra() bool           { return p.finalExtra }
+func (p *AggregateContextSupport) Hypothetical() bool         { return p.hypothetical }
 func (p *AggregateContextSupport) ResultUsage() sqltype.Usage { return p.result }
 
 // Rows, Direct and Keys are borrowed immutable recipe metadata.
 func (p *AggregateContextSupport) Rows() []sqltype.Usage    { return p.rows }
 func (p *AggregateContextSupport) Direct() []sqltype.Usage  { return p.direct }
 func (p *AggregateContextSupport) Keys() []AggregateSortKey { return p.keys }
-func (p *AggregateContextSupport) NewState() any           { return &orderedSupportState{owner: p} }
+func (p *AggregateContextSupport) NewState() any            { return &orderedSupportState{owner: p} }
 
 func (p *AggregateContextSupport) state(state any) (*orderedSupportState, error) {
 	s, ok := state.(*orderedSupportState)

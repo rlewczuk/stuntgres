@@ -11,7 +11,7 @@ import (
 // All offsets are UTF8 byte boundaries. Length gates count codepoints, not
 // graphemes. The case flag is invocation-local and survives subsequent phases.
 type tamilWord struct {
-	word string
+	word        string
 	caseRemoved bool
 }
 
@@ -80,13 +80,13 @@ func (t *tamilWord) fixEnding() bool {
 	prefix = t.word[:len(t.word)-len("்")]
 	r, size := utf8.DecodeLastRuneInString(prefix)
 	if size != 0 && strings.ContainsRune(tamilHard, r) {
-		start := len(prefix)-size
+		start := len(prefix) - size
 		before := prefix[:start]
 		if strings.HasSuffix(before, "்") {
 			previous := before[:len(before)-len("்")]
 			if tamilLastIn(previous, tamilHard) {
 				_, n := utf8.DecodeLastRuneInString(previous)
-				start = len(previous)-n
+				start = len(previous) - n
 			}
 		}
 		t.word = t.word[:start]
@@ -123,14 +123,16 @@ func (t *tamilWord) prefix(question bool) {
 	t.word = t.word[n+size+len("்"):]
 	for _, rule := range [][2]string{{"வோ", "ஓ"}, {"வொ", "ஒ"}, {"வு", "உ"}, {"வூ", "ஊ"}} {
 		if strings.HasPrefix(t.word, rule[0]) {
-			t.word = rule[1]+t.word[len(rule[0]):]
+			t.word = rule[1] + t.word[len(rule[0]):]
 			break
 		}
 	}
 }
 
 func (t *tamilWord) question() {
-	if !t.long() { return }
+	if !t.long() {
+		return
+	}
 	if s := tamilAmong(t.word, []string{"ோ", "ே", "ா"}); s != "" {
 		t.replace(s, "்")
 	}
@@ -139,7 +141,9 @@ func (t *tamilWord) question() {
 }
 
 func (t *tamilWord) um() {
-	if !t.long() || !strings.HasSuffix(t.word, "ும்") { return }
+	if !t.long() || !strings.HasSuffix(t.word, "ும்") {
+		return
+	}
 	t.replace("ும்", "்")
 	t.fixEnding()
 }
@@ -150,15 +154,21 @@ var tamilCommon = [...]string{
 }
 
 func (t *tamilWord) common() {
-	if !t.long() { return }
+	if !t.long() {
+		return
+	}
 	s := tamilAmong(t.word, tamilCommon[:])
-	if s == "" { return }
+	if s == "" {
+		return
+	}
 	replacement := ""
 	switch s {
 	case "ுடன்", "ில்லை", "ிடம்", "ின்றி", "ாகி", "ாகிய", "ென்று", "ுள்ள", "ுடைய", "ுடை", "ெனும்", "ென":
 		replacement = "்"
 	case "ல்ல":
-		if tamilLastIn(t.word[:len(t.word)-len(s)], tamilSigns) { return }
+		if tamilLastIn(t.word[:len(t.word)-len(s)], tamilSigns) {
+			return
+		}
 		replacement = "்"
 	}
 	t.replace(s, replacement)
@@ -171,31 +181,46 @@ var tamilCases = [...]string{
 
 func (t *tamilWord) cases() {
 	t.caseRemoved = false
-	if !t.long() { return }
+	if !t.long() {
+		return
+	}
 	s := tamilAmong(t.word, tamilCases[:])
 	prefix := t.word[:len(t.word)-len(s)]
 	accepted, replacement := s != "", "்"
 	switch s {
-	case "னை", "கண்", "முன்", "மேல்", "மேற்", "கீழ்": replacement = ""
-	case "ின்": accepted = !strings.HasSuffix(prefix, "ம")
-	case "ிடம்": accepted = utf8.RuneCountInString(t.word) >= 7
-	case "ல்": accepted = !tamilLastIn(prefix, tamilSigns)
-	case "து": accepted = !tamilLastIn(prefix, tamilSigns); replacement = ""
-	case "ீ": replacement = "ி"
+	case "னை", "கண்", "முன்", "மேல்", "மேற்", "கீழ்":
+		replacement = ""
+	case "ின்":
+		accepted = !strings.HasSuffix(prefix, "ம")
+	case "ிடம்":
+		accepted = utf8.RuneCountInString(t.word) >= 7
+	case "ல்":
+		accepted = !tamilLastIn(prefix, tamilSigns)
+	case "து":
+		accepted = !tamilLastIn(prefix, tamilSigns)
+		replacement = ""
+	case "ீ":
+		replacement = "ி"
 	}
 	if accepted {
 		t.replace(s, replacement)
 	} else {
-		if !strings.HasSuffix(t.word, "ை") { return }
+		if !strings.HasSuffix(t.word, "ை") {
+			return
+		}
 		prefix = t.word[:len(t.word)-len("ை")]
 		if tamilLastIn(prefix, tamilHard) {
 			_, n := utf8.DecodeLastRuneInString(prefix)
-			if !strings.HasSuffix(prefix[:len(prefix)-n], "்") { return }
+			if !strings.HasSuffix(prefix[:len(prefix)-n], "்") {
+				return
+			}
 		}
 		t.replace("ை", "்")
 	}
 	t.caseRemoved = true
-	if strings.HasSuffix(t.word, "ின்") { t.replace("ின்", "்") }
+	if strings.HasSuffix(t.word, "ின்") {
+		t.replace("ின்", "்")
+	}
 	t.fixEndings()
 }
 
@@ -204,17 +229,26 @@ func (t *tamilWord) plural() {
 	switch s {
 	case "ுங்கள்":
 		replacement := "்"
-		if tamilLastIn(t.word[:len(t.word)-len(s)], tamilHard) { replacement = "ுங்" }
+		if tamilLastIn(t.word[:len(t.word)-len(s)], tamilHard) {
+			replacement = "ுங்"
+		}
 		t.replace(s, replacement)
-	case "ற்கள்": t.replace(s, "ல்")
-	case "ட்கள்": t.replace(s, "ள்")
-	case "கள்": t.replace(s, "")
+	case "ற்கள்":
+		t.replace(s, "ல்")
+	case "ட்கள்":
+		t.replace(s, "ள்")
+	case "கள்":
+		t.replace(s, "")
 	}
 }
 
 func (t *tamilWord) command() {
-	if !t.long() { return }
-	if s := tamilAmong(t.word, []string{"பி", "வி"}); s != "" { t.replace(s, "") }
+	if !t.long() {
+		return
+	}
+	if s := tamilAmong(t.word, []string{"பி", "வி"}); s != "" {
+		t.replace(s, "")
+	}
 }
 
 var tamilTenses = [...]string{
@@ -224,20 +258,32 @@ var tamilTenses = [...]string{
 var tamilSecondaryTenses = [...]string{"ாநின்ற", "ாநின்ற்", "கின்ற", "கின்ற்", "கிற", "கிற்"}
 
 func (t *tamilWord) tense() bool {
-	if !t.long() { return false }
+	if !t.long() {
+		return false
+	}
 	s := tamilAmong(t.word, tamilTenses[:])
 	prefix := t.word[:len(t.word)-len(s)]
 	accepted, replacement := s != "", ""
 	switch s {
-	case "வன்": accepted = !tamilLastIn(prefix, "அஆஇஈஉஊஎஏஐஒஓஔ")
-	case "து": accepted = !tamilLastIn(prefix, tamilSigns)
-	case "ான்": accepted = !strings.HasSuffix(prefix, "ச"); replacement = "்"
-	case "ாள்", "ார்", "ேன்", "ா", "ாம்", "ெம்", "ேம்", "ோம்", "டும்", "ாய்", "னிர்", "ீர்", "ீயர்": replacement = "்"
-	case "கு": accepted = strings.HasSuffix(prefix, "்")
+	case "வன்":
+		accepted = !tamilLastIn(prefix, "அஆஇஈஉஊஎஏஐஒஓஔ")
+	case "து":
+		accepted = !tamilLastIn(prefix, tamilSigns)
+	case "ான்":
+		accepted = !strings.HasSuffix(prefix, "ச")
+		replacement = "்"
+	case "ாள்", "ார்", "ேன்", "ா", "ாம்", "ெம்", "ேம்", "ோம்", "டும்", "ாய்", "னிர்", "ீர்", "ீயர்":
+		replacement = "்"
+	case "கு":
+		accepted = strings.HasSuffix(prefix, "்")
 	}
-	if accepted { t.replace(s, replacement) }
+	if accepted {
+		t.replace(s, replacement)
+	}
 	secondary := tamilAmong(t.word, tamilSecondaryTenses[:])
-	if secondary != "" { t.replace(secondary, "") }
+	if secondary != "" {
+		t.replace(secondary, "")
+	}
 	t.fixEndings()
 	return accepted || secondary != ""
 }
@@ -245,7 +291,9 @@ func (t *tamilWord) tense() bool {
 func tamilStem(word string) string {
 	t := tamilWord{word: word}
 	t.fixEnding() // Deliberately only once before the main length gate.
-	if !t.long() { return t.word }
+	if !t.long() {
+		return t.word
+	}
 	t.prefix(true)
 	t.prefix(false)
 	t.question()

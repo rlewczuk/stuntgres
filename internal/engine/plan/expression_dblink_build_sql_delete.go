@@ -13,25 +13,33 @@ import (
 type InstalledDblinkBuildSQLDeleteExpr struct {
 	functions.DblinkBuildSQLDelete
 	Procedure *catalog.Procedure
-	Ref ids.ObjectRef
+	Ref       ids.ObjectRef
 }
 
 func (n InstalledDblinkBuildSQLDeleteExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	runtime, ok := ctx.(interface {
 		EvalDblinkBuildSQLDelete(InstalledDblinkBuildSQLDeleteExpr) (sqltype.Value, error)
 	})
-	if !ok { return sqltype.Value{}, fmt.Errorf("stuntgres: missing installed dblink runtime") }
+	if !ok {
+		return sqltype.Value{}, fmt.Errorf("stuntgres: missing installed dblink runtime")
+	}
 	return runtime.EvalDblinkBuildSQLDelete(n)
 }
 func (n InstalledDblinkBuildSQLDeleteExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	value, err := n.Eval(ctx)
-	if err != nil { return expr.SourceCursor{}, err }
+	if err != nil {
+		return expr.SourceCursor{}, err
+	}
 	return expr.ScalarSource(value), nil
 }
 func (n InstalledDblinkBuildSQLDeleteExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	if info.RoutineReference != n.Procedure { return nil, fmt.Errorf("stuntgres: dblink constructor lost installed identity") }
+	if info.RoutineReference != n.Procedure {
+		return nil, fmt.Errorf("stuntgres: dblink constructor lost installed identity")
+	}
 	call, err := n.DblinkBuildSQLDelete.Rebuild(info, children)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	n.DblinkBuildSQLDelete = call.(functions.DblinkBuildSQLDelete)
 	return n, nil
 }

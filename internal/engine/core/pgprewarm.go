@@ -8,14 +8,24 @@ import "stuntgres/internal/engine/ids"
 func (h *statementHost) PrewarmBlockLocked(ref ids.ObjectRef, fork int16, block int64) error {
 	scope := h.scope()
 	e := scope.Engine()
-	if err := scope.Op.Context().Err(); err != nil { return err }
-	if e.Cluster == nil { return ids.ErrCatalogReplaced }
+	if err := scope.Op.Context().Err(); err != nil {
+		return err
+	}
+	if e.Cluster == nil {
+		return ids.ErrCatalogReplaced
+	}
 	view := e.Catalog.Current()
 	database, ok := view.Database(e.Catalog.DatabaseAddress())
-	if !ok || e.Cluster.Targets[database.Name()] != e { return ids.ErrCatalogReplaced }
+	if !ok || e.Cluster.Targets[database.Name()] != e {
+		return ids.ErrCatalogReplaced
+	}
 	key, eligible := e.logicalBufferReadKeyLocked(scope, h.PrivateCatalogLocked(scope.PendingCatalog()), ref.Address)
-	if !eligible { return nil }
-	if key.epoch != ref.Epoch || key.domain != ref.Domain() { return ids.ErrCatalogReplaced }
+	if !eligible {
+		return nil
+	}
+	if key.epoch != ref.Epoch || key.domain != ref.Domain() {
+		return ids.ErrCatalogReplaced
+	}
 	key.fork, key.block = fork, block
 	cache := e.logicalBuffersLocked()
 	entry, _ := cache.open(key, scope.Op.Session.SessionToken)

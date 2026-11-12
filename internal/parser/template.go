@@ -3,22 +3,23 @@ package parser
 // Template callbacks retain the same positioned, ordered utility values as
 // dictionary options; exact signatures are resolved by the catalog owner.
 type CreateTemplate struct {
-	Name ObjectName
+	Name    ObjectName
 	Options []DictionaryOption
-	Pos Position
+	Pos     Position
 }
 type AlterTemplate struct {
-	Name ObjectName
+	Name   ObjectName
 	Action string
 	Target Identifier
-	Pos Position
+	Pos    Position
 }
 type DropTemplate struct {
-	Names []ObjectName
+	Names    []ObjectName
 	IfExists bool
-	Mode DropMode
-	Pos Position
+	Mode     DropMode
+	Pos      Position
 }
+
 func (*CreateTemplate) statement() {}
-func (*AlterTemplate) statement() {}
-func (*DropTemplate) statement() {}
+func (*AlterTemplate) statement()  {}
+func (*DropTemplate) statement()   {}

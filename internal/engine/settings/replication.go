@@ -1,9 +1,9 @@
 package settings
 
 const (
-	replicationSending = "Replication / Sending Servers"
-	replicationPrimary = "Replication / Primary Server"
-	replicationStandby = "Replication / Standby Servers"
+	replicationSending     = "Replication / Sending Servers"
+	replicationPrimary     = "Replication / Primary Server"
+	replicationStandby     = "Replication / Standby Servers"
 	replicationSubscribers = "Replication / Subscribers"
 )
 

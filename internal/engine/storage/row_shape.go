@@ -15,7 +15,7 @@ type RowShape struct {
 	ObservedLength     int
 	ObservedEnds       *DeletionRoot
 	ObservedVisibility *VisibilityRoot
-	ObservedAuxiliary AuxiliaryForks
+	ObservedAuxiliary  AuxiliaryForks
 	// PreservesVisibility is minted only by a codec-only copy, never inferred
 	// from equal generations. Destructive replacements break this provenance.
 	PreservesVisibility bool

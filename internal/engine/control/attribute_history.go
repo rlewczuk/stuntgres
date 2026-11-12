@@ -20,16 +20,18 @@ type attributeSlot struct {
 }
 
 type attributeHistory struct {
-	names   map[attributeSlot]string
-	origins map[attributeSlot]attributeSlot
-	shared  map[attributeSlot][]attributeSlot
+	names       map[attributeSlot]string
+	origins     map[attributeSlot]attributeSlot
+	shared      map[attributeSlot][]attributeSlot
 	policyTypes map[string]bool
-	relations []*catalog.Relation
+	relations   []*catalog.Relation
 }
 
 func attributeConsumerEvent(r *catalog.Relation) dump.Event {
 	phase := dump.Rows
-	if r.Foreign != nil { phase = dump.TableCompletion }
+	if r.Foreign != nil {
+		phase = dump.TableCompletion
+	}
 	return dump.Event{OID: r.Address().ObjectID, Phase: phase}
 }
 
@@ -48,7 +50,9 @@ func (s *dumpScript) prepareAttributeHistory() error {
 	for i := range s.Tables {
 		relations = append(relations, s.Tables[i].Descriptor)
 	}
-	for _, t := range s.ForeignTables { relations = append(relations, t.Descriptor) }
+	for _, t := range s.ForeignTables {
+		relations = append(relations, t.Descriptor)
+	}
 	identity := func(r *catalog.Relation) string { return s.OriginalCatalog.Get(r.Namespace()).Name() + "." + r.Name() }
 	slices.SortFunc(relations, func(a, b *catalog.Relation) int { return strings.Compare(identity(a), identity(b)) })
 	h.relations = relations
@@ -176,7 +180,9 @@ func (s *dumpScript) emitLocalAttributeRetirements(w *dumpWriter, r *catalog.Rel
 			continue
 		}
 		qualified := catalog.QuoteIdentifier(s.OriginalCatalog.Get(r.Namespace()).Name()) + "." + catalog.QuoteIdentifier(r.Name())
-		if err := s.emitRetiredStorage(w, r, number); err != nil { return err }
+		if err := s.emitRetiredStorage(w, r, number); err != nil {
+			return err
+		}
 		if err := w.emit("ALTER TABLE ONLY " + qualified + " DROP COLUMN " + catalog.QuoteIdentifier(name) + ";\n"); err != nil {
 			return err
 		}
@@ -192,7 +198,9 @@ func emitDumpAttributeRetirement(ctx context.Context, s *dumpScript, w *dumpWrit
 		model := schedule.models[op.Relation]
 		qualified = catalog.QuoteIdentifier(s.OriginalCatalog.Get(model.Namespace()).Name()) + "." + catalog.QuoteIdentifier(model.Name())
 		for _, participant := range op.Participants {
-			if err := s.emitRetiredStorage(w, schedule.models[participant.Relation], participant.Number); err != nil { return err }
+			if err := s.emitRetiredStorage(w, schedule.models[participant.Relation], participant.Number); err != nil {
+				return err
+			}
 		}
 		only := "ONLY "
 		if len(op.Participants) > 1 {
@@ -208,9 +216,13 @@ func emitDumpAttributeRetirement(ctx context.Context, s *dumpScript, w *dumpWrit
 		if len(s.attributeHistory.shared[slot]) == 0 {
 			continue
 		}
-		if err := s.emitRetiredStorage(w, r, number); err != nil { return err }
+		if err := s.emitRetiredStorage(w, r, number); err != nil {
+			return err
+		}
 		for _, participant := range s.attributeHistory.shared[slot] {
-			if err := s.emitRetiredStorage(w, s.OriginalCatalog.MustRelation(participant.Relation), participant.Number); err != nil { return err }
+			if err := s.emitRetiredStorage(w, s.OriginalCatalog.MustRelation(participant.Relation), participant.Number); err != nil {
+				return err
+			}
 		}
 		if err := w.emit("ALTER TABLE " + qualified + " DROP COLUMN " + catalog.QuoteIdentifier(s.attributeHistory.names[slot]) + ";\n"); err != nil {
 			return err

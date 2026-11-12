@@ -9,7 +9,7 @@ const (
 	writeAllDataRoleID   uint64 = 6182
 	maintainRoleID       uint64 = 6337
 	LastPredefinedRoleID uint64 = 6392
-	FirstMembershipOID uint64 = 16384
+	FirstMembershipOID   uint64 = 16384
 )
 
 // Only initialization consumes this table. All subsequent identity, membership,

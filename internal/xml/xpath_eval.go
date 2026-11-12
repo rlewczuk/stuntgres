@@ -16,11 +16,11 @@ const (
 )
 
 type xpathValue struct {
-	kind    xpathValueKind
-	nodes   []*xpathNode
-	number  float64
-	text    string
-	boolean bool
+	kind     xpathValueKind
+	nodes    []*xpathNode
+	number   float64
+	text     string
+	boolean  bool
 	fragment *xsltResultTree
 }
 
@@ -152,7 +152,9 @@ func (f *xpathFrame) compare(a, b xpathValue, op string) bool {
 		}
 		lexical := equality && (b.kind == xpathString || b.kind == xpathFragment)
 		textB := b.text
-		if b.kind == xpathFragment { textB = f.string(b) }
+		if b.kind == xpathFragment {
+			textB = f.string(b)
+		}
 		numericB := 0.0
 		if !lexical {
 			numericB = f.number(b)
@@ -235,7 +237,11 @@ func (f *xpathFrame) eval(e *xpathExpr) xpathValue {
 	case "path":
 		nodes := []*xpathNode{f.node}
 		if e.absolute {
-			if f.environment != nil { nodes[0] = f.node.owner.root } else { nodes[0] = f.tree.root }
+			if f.environment != nil {
+				nodes[0] = f.node.owner.root
+			} else {
+				nodes[0] = f.tree.root
+			}
 		} else if len(e.args) != 0 {
 			v := f.eval(e.args[0])
 			if v.kind != xpathNodes {

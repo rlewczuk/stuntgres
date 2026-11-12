@@ -122,15 +122,17 @@ func nextOptionsSource(_ context.Context, s *expr.SourceCursor) (sqltype.Value, 
 }
 func (n OptionsToTable) Children() []expr.Expr { return []expr.Expr{n.Arg} }
 func (n OptionsToTable) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	if err := checkChildren("options-to-table", children, 1); err != nil { return nil, err }
+	if err := checkChildren("options-to-table", children, 1); err != nil {
+		return nil, err
+	}
 	n.Info, n.Arg = info, children[0]
 	return n, n.Validate()
 }
-func (OptionsToTable) IntrinsicVolatility() expr.Volatility { return expr.Stable }
-func (OptionsToTable) PlanningFold() expr.Fold { return expr.FoldNever }
-func (OptionsToTable) StrictNull() expr.Strict { return expr.StrictAfterBare }
+func (OptionsToTable) IntrinsicVolatility() expr.Volatility           { return expr.Stable }
+func (OptionsToTable) PlanningFold() expr.Fold                        { return expr.FoldNever }
+func (OptionsToTable) StrictNull() expr.Strict                        { return expr.StrictAfterBare }
 func (OptionsToTable) ResultNullability(expr.ResultSite) (bool, bool) { return true, true }
-func (OptionsToTable) LooksLikeFunction() bool { return true }
+func (OptionsToTable) LooksLikeFunction() bool                        { return true }
 func (n OptionsToTable) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(OptionsToTable)
 	return ok && same(n.Arg, o.Arg)
@@ -139,7 +141,11 @@ func (n OptionsToTable) Render() (expr.Rendering, error) {
 	return expr.Rendering{Tree: "OptionsToTable", Inputs: n.Children(), Form: expr.FormCall, Name: "pg_options_to_table", Quote: expr.QuoteIdentifier, Args: []expr.RenderArg{{Expr: n.Arg}}, Replay: expr.Replay{RelationOnly: true, Validate: n.Validate}}, nil
 }
 func (n OptionsToTable) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction { return expr.CaptureOperands{}, false, nil }
+	if kind != expr.CaptureFunction {
+		return expr.CaptureOperands{}, false, nil
+	}
 	return captureShape(1, 1)
 }
-func (n OptionsToTable) CaptureOperand(written int) (expr.Expr, error) { return captureAt(n.Children(), 1, written) }
+func (n OptionsToTable) CaptureOperand(written int) (expr.Expr, error) {
+	return captureAt(n.Children(), 1, written)
+}

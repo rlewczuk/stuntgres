@@ -175,29 +175,41 @@ func statementWALBytes(ctx context.Context, typ *sqltype.Descriptor, value uint6
 }
 
 func projectStatementCounters(ctx context.Context, result *sqltype.Descriptor, fields []sqltype.Value, c statistics.StatementCounters) error {
-	for _, cell := range [...]struct{ index int; value int64 }{
-		{18,c.SharedHit},{19,c.SharedRead},{20,c.SharedDirtied},{21,c.SharedWritten},
-		{22,c.LocalHit},{23,c.LocalRead},{24,c.LocalDirtied},{25,c.LocalWritten},
-		{26,c.TempRead},{27,c.TempWritten},{34,c.WALRecords},{35,c.WALFPI},
-		{37,c.WALBuffersFull},{38,c.JITFunctions},{40,c.JITInliningCount},
-		{42,c.JITOptimizationCount},{44,c.JITEmissionCount},{46,c.JITDeformCount},
-		{48,c.WorkersPlanned},{49,c.WorkersLaunched},
+	for _, cell := range [...]struct {
+		index int
+		value int64
+	}{
+		{18, c.SharedHit}, {19, c.SharedRead}, {20, c.SharedDirtied}, {21, c.SharedWritten},
+		{22, c.LocalHit}, {23, c.LocalRead}, {24, c.LocalDirtied}, {25, c.LocalWritten},
+		{26, c.TempRead}, {27, c.TempWritten}, {34, c.WALRecords}, {35, c.WALFPI},
+		{37, c.WALBuffersFull}, {38, c.JITFunctions}, {40, c.JITInliningCount},
+		{42, c.JITOptimizationCount}, {44, c.JITEmissionCount}, {46, c.JITDeformCount},
+		{48, c.WorkersPlanned}, {49, c.WorkersLaunched},
 	} {
 		value, err := sqltype.Integer(result.CompositeMember(cell.index).Usage.Type, cell.value)
-		if err != nil { return err }
+		if err != nil {
+			return err
+		}
 		fields[cell.index] = value
 	}
-	for _, cell := range [...]struct{ index int; value float64 }{
-		{28,c.SharedReadTime},{29,c.SharedWriteTime},{30,c.LocalReadTime},{31,c.LocalWriteTime},
-		{32,c.TempReadTime},{33,c.TempWriteTime},{39,c.JITGenerationTime},{41,c.JITInliningTime},
-		{43,c.JITOptimizationTime},{45,c.JITEmissionTime},{47,c.JITDeformTime},
+	for _, cell := range [...]struct {
+		index int
+		value float64
+	}{
+		{28, c.SharedReadTime}, {29, c.SharedWriteTime}, {30, c.LocalReadTime}, {31, c.LocalWriteTime},
+		{32, c.TempReadTime}, {33, c.TempWriteTime}, {39, c.JITGenerationTime}, {41, c.JITInliningTime},
+		{43, c.JITOptimizationTime}, {45, c.JITEmissionTime}, {47, c.JITDeformTime},
 	} {
 		value, err := sqltype.Float(result.CompositeMember(cell.index).Usage.Type, cell.value)
-		if err != nil { return err }
+		if err != nil {
+			return err
+		}
 		fields[cell.index] = value
 	}
 	value, err := statementWALBytes(ctx, result.CompositeMember(36).Usage.Type, c.WALBytes)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	fields[36] = value
 	return nil
 }

@@ -7,13 +7,13 @@ import (
 )
 
 const (
-	walSettings = "Write-Ahead Log / Settings"
-	walCheckpoints = "Write-Ahead Log / Checkpoints"
-	walArchiving = "Write-Ahead Log / Archiving"
-	walRecovery = "Write-Ahead Log / Recovery"
+	walSettings        = "Write-Ahead Log / Settings"
+	walCheckpoints     = "Write-Ahead Log / Checkpoints"
+	walArchiving       = "Write-Ahead Log / Archiving"
+	walRecovery        = "Write-Ahead Log / Recovery"
 	walArchiveRecovery = "Write-Ahead Log / Archive Recovery"
-	walRecoveryTarget = "Write-Ahead Log / Recovery Target"
-	walSummarization = "Write-Ahead Log / Summarization"
+	walRecoveryTarget  = "Write-Ahead Log / Recovery Target"
+	walSummarization   = "Write-Ahead Log / Summarization"
 )
 
 // These released Linux-profile settings configure session values only. They do
@@ -69,15 +69,25 @@ func walEnum(name, words string) func(string) (string, *sqlstate.Error, error) {
 		key := FoldName(input)
 		switch name {
 		case "wal_level":
-			if key == "archive" || key == "hot_standby" { return "replica", nil, nil }
+			if key == "archive" || key == "hot_standby" {
+				return "replica", nil, nil
+			}
 		default:
 			switch key {
-			case "true", "yes", "1": key = "on"
-			case "false", "no", "0": key = "off"
+			case "true", "yes", "1":
+				key = "on"
+			case "false", "no", "0":
+				key = "off"
 			}
 		}
-		if name == "wal_compression" && key == "on" { key = "pglz" }
-		for _, value := range values { if key == value { return value, nil, nil } }
+		if name == "wal_compression" && key == "on" {
+			key = "pglz"
+		}
+		for _, value := range values {
+			if key == value {
+				return value, nil, nil
+			}
+		}
 		return "", nil, (Definition{Name: name}).invalid(input, "Available values: "+strings.Join(values, ", ")+".")
 	}
 }

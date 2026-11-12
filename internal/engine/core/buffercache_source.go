@@ -15,13 +15,13 @@ import (
 type logicalBufferRead struct {
 	// Engine.Mu precedes this mutex; Close takes only this mutex then the
 	// cache leaf. Parallel scan invocations share one capture-owned lease.
-	mu     sync.Mutex
-	engine *Engine
-	key    logicalBufferKey
-	owner  ids.SessionToken
-	cache  *logicalBufferCache
-	entry  *logicalBufferEntry
-	opened bool
+	mu        sync.Mutex
+	engine    *Engine
+	key       logicalBufferKey
+	owner     ids.SessionToken
+	cache     *logicalBufferCache
+	entry     *logicalBufferEntry
+	opened    bool
 	authority *exec.Authority
 	// Only index captures collect. Operation supplies live restricted/proconfig
 	// settings at Open; its transaction owner serializes the pending Writer.

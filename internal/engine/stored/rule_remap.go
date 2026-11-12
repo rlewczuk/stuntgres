@@ -236,7 +236,9 @@ func remapRuleBindingMapped(view catalog.Read, b analyze.Binding, ref func(ids.O
 	for i := range b.Dependencies {
 		b.Dependencies[i].Ref = ref(b.Dependencies[i].Ref)
 	}
-	if err := mapper.refreshDependency.apply(b.Dependencies); err != nil { return b, err }
+	if err := mapper.refreshDependency.apply(b.Dependencies); err != nil {
+		return b, err
+	}
 	b.Prepared.SequenceConstants = slices.Clone(b.Prepared.SequenceConstants)
 	for i := range b.Prepared.SequenceConstants {
 		b.Prepared.SequenceConstants[i].Ref = ref(b.Prepared.SequenceConstants[i].Ref)

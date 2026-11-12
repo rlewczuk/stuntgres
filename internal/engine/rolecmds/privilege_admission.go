@@ -15,10 +15,10 @@ import (
 )
 
 type privilegeClaim struct {
-	address  ids.ObjectAddress
-	original catalog.Descriptor
-	name ids.NameKey
-	binding ids.ObjectAddress
+	address     ids.ObjectAddress
+	original    catalog.Descriptor
+	name        ids.NameKey
+	binding     ids.ObjectAddress
 	incarnation uint64
 }
 
@@ -81,8 +81,8 @@ func admitObjectGrant(s *core.StatementScope, req role.GrantRequest, statement *
 			}
 			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "23505",
 				Message: `duplicate key value violates unique constraint "pg_parameter_acl_parname_index"`,
-				Detail: fmt.Sprintf("Key (parname)=(%s) already exists.", claim.name.Name),
-				Schema: "pg_catalog", Table: "pg_parameter_acl", Constraint: "pg_parameter_acl_parname_index"}
+				Detail:  fmt.Sprintf("Key (parname)=(%s) already exists.", claim.name.Name),
+				Schema:  "pg_catalog", Table: "pg_parameter_acl", Constraint: "pg_parameter_acl_parname_index"}
 		}
 	}
 	if statement.Kind == "" || statement.Kind == "sequence" {

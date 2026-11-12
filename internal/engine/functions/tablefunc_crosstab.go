@@ -11,7 +11,7 @@ import (
 // SQL execution and materialization belong to the current statement host.
 type TablefuncCrosstab struct {
 	expr.Info
-	Args []expr.Expr
+	Args       []expr.Expr
 	Categories bool
 }
 

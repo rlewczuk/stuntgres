@@ -38,10 +38,10 @@ func (v *View) xmlSourceOccurrenceAt(path analyze.ViewLiteralPath, raw parser.Ex
 }
 
 type xmlCapture struct {
-	Usage sqltype.Usage
+	Usage   sqltype.Usage
 	Sources []expr.Expr
-	Name string
-	Names []string
+	Name    string
+	Names   []string
 }
 
 // Authenticate the parent in its actual owning frame. Source occurrence checks
@@ -51,43 +51,59 @@ func (v *View) capturedXML(path analyze.ViewLiteralPath, raw parser.Expr) (xmlCa
 	var captured xmlCapture
 	var failure error
 	accept := func(usage sqltype.Usage, children []expr.Expr, opener parser.Position, name string, names []string) {
-		sources:=make([]expr.Expr,len(children))
-		for i,child:=range children {
+		sources := make([]expr.Expr, len(children))
+		for i, child := range children {
 			var err error
-			sources[i],err=plan.XMLSourceOperand(child,opener)
-			if err!=nil{failure=err;return}
+			sources[i], err = plan.XMLSourceOperand(child, opener)
+			if err != nil {
+				failure = err
+				return
+			}
 		}
-		if found&&(captured.Usage!=usage||!reflect.DeepEqual(captured.Sources,sources)||captured.Name!=name||!reflect.DeepEqual(captured.Names,names)){
-			failure=fmt.Errorf("stuntgres: ambiguous frozen XML occurrence")
+		if found && (captured.Usage != usage || !reflect.DeepEqual(captured.Sources, sources) || captured.Name != name || !reflect.DeepEqual(captured.Names, names)) {
+			failure = fmt.Errorf("stuntgres: ambiguous frozen XML occurrence")
 			return
 		}
-		captured=xmlCapture{Usage:usage,Sources:sources,Name:name,Names:names}
-		found=true
+		captured = xmlCapture{Usage: usage, Sources: sources, Name: name, Names: names}
+		found = true
 	}
 	check := func(node expr.Expr) {
-		if failure!=nil{return}
-		switch n:=node.(type) {
+		if failure != nil {
+			return
+		}
+		switch n := node.(type) {
 		case functions.XMLConstruct:
-			if r,ok:=raw.(parser.XMLConstructExpr);ok&&n.SourcePosition()==r.Pos&&n.MatchesSyntax(r){
-				failure=n.ValidateStoredProvider()
-				if failure==nil{accept(n.ResultUsage(),n.Children(),n.Pos,n.Name(),n.Names())}
+			if r, ok := raw.(parser.XMLConstructExpr); ok && n.SourcePosition() == r.Pos && n.MatchesSyntax(r) {
+				failure = n.ValidateStoredProvider()
+				if failure == nil {
+					accept(n.ResultUsage(), n.Children(), n.Pos, n.Name(), n.Names())
+				}
 			}
 		case functions.XMLDocumentPredicate:
-			if r,ok:=raw.(parser.XMLDocumentPredicateExpr);ok&&reflect.DeepEqual(n.Syntax,r)&&n.SourcePosition()==r.Pos&&n.Negated==r.Negated{
-				failure=n.ValidateStoredProvider()
-				if failure==nil{accept(n.ResultUsage(),[]expr.Expr{n.Child},n.Pos,"",nil)}
+			if r, ok := raw.(parser.XMLDocumentPredicateExpr); ok && reflect.DeepEqual(n.Syntax, r) && n.SourcePosition() == r.Pos && n.Negated == r.Negated {
+				failure = n.ValidateStoredProvider()
+				if failure == nil {
+					accept(n.ResultUsage(), []expr.Expr{n.Child}, n.Pos, "", nil)
+				}
 			}
 		case functions.XMLParse:
-			if r,ok:=raw.(parser.XMLParseExpr);ok&&reflect.DeepEqual(n.Syntax,r)&&n.SourcePosition()==r.Pos&&n.Document==r.Document&&n.Whitespace==r.Whitespace{
-				failure=n.ValidateStoredProvider()
-				if failure==nil{accept(n.ResultUsage(),[]expr.Expr{n.Child},n.Pos,"",nil)}
+			if r, ok := raw.(parser.XMLParseExpr); ok && reflect.DeepEqual(n.Syntax, r) && n.SourcePosition() == r.Pos && n.Document == r.Document && n.Whitespace == r.Whitespace {
+				failure = n.ValidateStoredProvider()
+				if failure == nil {
+					accept(n.ResultUsage(), []expr.Expr{n.Child}, n.Pos, "", nil)
+				}
 			}
 		case plan.CoercionExpr:
-			if !n.XMLSerializeResult{return}
-			source,target,err:=plan.XMLSerialization(n)
-			if err!=nil{failure=err;return}
-			if r,ok:=raw.(parser.XMLSerializeExpr);ok&&reflect.DeepEqual(source.Syntax,r)&&n.SourcePosition()==r.Pos&&source.Document==r.Document&&source.Indent==r.Indent{
-				accept(target,[]expr.Expr{source.Child},source.Pos,"",nil)
+			if !n.XMLSerializeResult {
+				return
+			}
+			source, target, err := plan.XMLSerialization(n)
+			if err != nil {
+				failure = err
+				return
+			}
+			if r, ok := raw.(parser.XMLSerializeExpr); ok && reflect.DeepEqual(source.Syntax, r) && n.SourcePosition() == r.Pos && source.Document == r.Document && source.Indent == r.Indent {
+				accept(target, []expr.Expr{source.Child}, source.Pos, "", nil)
 			}
 		}
 	}

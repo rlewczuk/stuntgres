@@ -1,9 +1,9 @@
 package storage
 
 import (
- "stuntgres/internal/engine/catalog"
- "stuntgres/internal/engine/ids"
- "stuntgres/internal/sqltype"
+	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/sqltype"
 )
 
 // AttributeStatisticsHasLessThan checks captured operator metadata, rather than
@@ -61,9 +61,9 @@ func AttributeStatisticsHasLessThan(read catalog.Read, usage sqltype.Usage) (boo
 		return false, nil
 	}
 	operator, found := read.Operator(read.NameAddress(ids.NameKey{
-		ClassID: ids.OperatorClassID,
+		ClassID:   ids.OperatorClassID,
 		Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID},
-		Name: "<",
+		Name:      "<",
 		Signature: signature,
 	}))
 	return found && operator.Result == ids.OID(sqltype.Bool) && operator.Function != 0, nil

@@ -122,11 +122,17 @@ func (e *Engine) prepareRetainedRelationMetadataLocked(ctx context.Context, next
 			var replacements map[storage.StatisticsKey]*storage.ColumnStatistics
 			for key, fact := range previous.Statistics.Columns {
 				slot := retained.IndexForAttribute(key.Attribute)
-				if slot < 0 { continue }
+				if slot < 0 {
+					continue
+				}
 				value, err := storage.ReownRetainedColumnStatistics(ctx, fact, retained.Columns[slot].Usage, oldRead, read, source, destination)
-				if err != nil { return nil, err }
+				if err != nil {
+					return nil, err
+				}
 				if value != fact {
-					if replacements == nil { replacements = make(map[storage.StatisticsKey]*storage.ColumnStatistics) }
+					if replacements == nil {
+						replacements = make(map[storage.StatisticsKey]*storage.ColumnStatistics)
+					}
 					replacements[key] = value
 				}
 			}

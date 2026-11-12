@@ -48,7 +48,7 @@ func TriggerModeCandidate(ctx context.Context, read catalog.Read, target *catalo
 	// Each owner gets one envelope, with independently lazy payload copies.
 	// Subsequent selected entries update only invocation-private backing.
 	type ownerEdit struct {
-		relation catalog.Relation
+		relation    catalog.Relation
 		users, keys bool
 	}
 	changed := make(map[ids.ObjectAddress]*ownerEdit)

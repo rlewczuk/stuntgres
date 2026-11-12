@@ -362,7 +362,7 @@ func FinalizeParallelQuery(ctx context.Context, project *plan.ProjectNode, order
 			lease := runs[i].readLease
 			run, err := RunParallelQuery(workerCtx, project, source, parameters, i*n/workers, (i+1)*n/workers, captures[i].Input, captures[i].Output, direct, methods, captures[i], lease)
 			run.readLease = lease // Retain even if worker-source construction failed.
-			runs[i] = run // Failed output still owns its actual fetched prefix.
+			runs[i] = run         // Failed output still owns its actual fetched prefix.
 			if err != nil {
 				errorMu.Lock()
 				if first == nil {

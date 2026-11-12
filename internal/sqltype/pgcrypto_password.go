@@ -54,7 +54,9 @@ func (p PgcryptoPlan) PrepareSalt(checkBuiltin func() error, values ...Value) (P
 		return parameters, null, err
 	}
 	if checkBuiltin != nil {
-		if err := checkBuiltin(); err != nil { return parameters, false, err }
+		if err := checkBuiltin(); err != nil {
+			return parameters, false, err
+		}
 	}
 	name, err := values[0].Text()
 	if err != nil {

@@ -22,7 +22,7 @@ const (
 )
 
 type document struct {
-	nodes []*node
+	nodes   []*node
 	baseURI string
 }
 type node struct {
@@ -33,9 +33,9 @@ type node struct {
 	doctype                         *doctype
 	textParts                       []string
 	dataPresent                     bool
-	line, offset int
-	baseURI string
-	disableEscaping bool
+	line, offset                    int
+	baseURI                         string
+	disableEscaping                 bool
 }
 type nodeAttribute struct {
 	name, prefix, local, uri, value string
@@ -177,7 +177,9 @@ func (p *parser) collectElement(name, local string, attrs []ordinaryAttribute, n
 	}
 	n := &node{kind: elementNode, name: name, local: local, prefix: attributePrefix(name, local), namespaces: ns}
 	n.uri = p.boundURI(n.prefix, true)
-	if p.parent != nil { n.baseURI = p.parent.baseURI }
+	if p.parent != nil {
+		n.baseURI = p.parent.baseURI
+	}
 	for _, a := range attrs {
 		p.err = p.ctx.Err()
 		if p.err != nil {
@@ -186,7 +188,7 @@ func (p *parser) collectElement(name, local string, attrs []ordinaryAttribute, n
 		prefix := attributePrefix(a.name, a.local)
 		n.attributes = checkedAppend(p, n.attributes, nodeAttribute{name: a.name, local: a.local, prefix: prefix, uri: p.boundURI(prefix, false), value: a.value, defaulted: a.defaulted, id: a.id})
 		if p.boundURI(prefix, false) == xmlNamespaceURI && a.local == "base" {
-			n.baseURI = xsltResolveBase(n.baseURI,a.value)
+			n.baseURI = xsltResolveBase(n.baseURI, a.value)
 		}
 		if p.err != nil {
 			return nil

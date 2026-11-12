@@ -29,7 +29,9 @@ var controlRecoveryLabels = [...]string{"min_recovery_end_lsn", "min_recovery_en
 var controlRecoveryTypes = [...]sqltype.ID{sqltype.PgLSN, sqltype.Int4, sqltype.PgLSN, sqltype.PgLSN, sqltype.Bool}
 
 func (k ControlDataKind) Name() string {
-	if int(k) >= len(controlDataNames) { return "" }
+	if int(k) >= len(controlDataNames) {
+		return ""
+	}
 	return controlDataNames[k]
 }
 func (k ControlDataKind) members() ([]string, []sqltype.ID) {
@@ -114,7 +116,9 @@ func bindControlData(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 }
 
 func (n ControlData) Validate() error {
-	if n.Kind.Name() == "" { return fmt.Errorf("stuntgres: invalid control data signature") }
+	if n.Kind.Name() == "" {
+		return fmt.Errorf("stuntgres: invalid control data signature")
+	}
 	labels, types := n.Kind.members()
 	d := n.Usage.Type
 	if d == nil || d.ID() != 2249 || !d.IsComposite() || d.CompositeLen() != len(labels) || n.Usage != d.Usage() {
@@ -129,12 +133,18 @@ func (n ControlData) Validate() error {
 	return nil
 }
 func (n ControlData) Eval(ctx expr.Context) (sqltype.Value, error) {
-	if _, err := evaluationContext(ctx); err != nil { return sqltype.Value{}, err }
-	if err := n.Validate(); err != nil { return sqltype.Value{}, err }
+	if _, err := evaluationContext(ctx); err != nil {
+		return sqltype.Value{}, err
+	}
+	if err := n.Validate(); err != nil {
+		return sqltype.Value{}, err
+	}
 	return sqltype.Value{}, expr.ErrorAt("0A000", n.Kind.Name()+" physical control-file access is unsupported in embedded mode", parser.Position{})
 }
 func (n ControlData) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	value, err := n.Eval(ctx)
-	if err != nil { return expr.SourceCursor{}, err }
+	if err != nil {
+		return expr.SourceCursor{}, err
+	}
 	return expr.ScalarSource(value), nil
 }

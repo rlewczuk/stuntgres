@@ -94,7 +94,7 @@ func (call RegexpCall) citextRendering() (expr.Rendering, error) {
 	}
 	name := call.Citext.Name
 	return expr.Rendering{
-		Tree: "CitextRegexp " + call.Citext.Namespace + "." + name,
+		Tree:   "CitextRegexp " + call.Citext.Namespace + "." + name,
 		Inputs: call.Args, Form: expr.FormCall, Name: name, Namespace: call.Citext.Namespace,
 		Quote: expr.QuoteIdentifier, Args: args, Replay: expr.Replay{QuoteNamespace: true},
 	}, nil

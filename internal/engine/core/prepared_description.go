@@ -1,7 +1,7 @@
 package core
 
 import (
- "context"
+	"context"
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
 
@@ -29,7 +29,6 @@ type Description struct {
 	PlanGeneration   uint64
 	RefreshTemporals bool // Candidate-only request; never published in a description.
 }
-
 
 // RetireAnalysisTypeCasts retires the description's refreshable type occurrences:
 // casts and constructor shapes. It makes invalidation sticky, so a
@@ -62,18 +61,29 @@ func (d *Description) RetireAnalysisTypeCastsForRebind(installedScalarAuthorityR
 	d.RetireAnalysisTypeCasts()
 	return analyze.PublishRefreshableTypes(d.Types, captures)
 }
+
 // AcceptAnalysis publishes a complete successful capture refresh before frame
 // import or execution. The caller has validated the canonical signature and
 // admitted native binding; failures before this operation leave the old group.
 func (d *Description) AcceptAnalysis(ctx context.Context, sequences sequence.Analysis, regtypes *regobj.Analysis, refreshed *Description) error {
- if err := ctx.Err(); err != nil { return err }
- if d.Sequences != nil { *d.Sequences = sequences } else if len(sequences.Constants) != 0 { d.Sequences = &sequences }
- if d.Regtypes != nil && regtypes != nil { *d.Regtypes = *regtypes } else { d.Regtypes = regtypes }
- if refreshed != nil {
-  d.Temporals = refreshed.Temporals
-  d.Types = analyze.PublishRefreshableTypes(d.Types,refreshed.Types)
-  d.Analysis = refreshed.Analysis
-  d.PlanGeneration = refreshed.PlanGeneration
- }
- return nil
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if d.Sequences != nil {
+		*d.Sequences = sequences
+	} else if len(sequences.Constants) != 0 {
+		d.Sequences = &sequences
+	}
+	if d.Regtypes != nil && regtypes != nil {
+		*d.Regtypes = *regtypes
+	} else {
+		d.Regtypes = regtypes
+	}
+	if refreshed != nil {
+		d.Temporals = refreshed.Temporals
+		d.Types = analyze.PublishRefreshableTypes(d.Types, refreshed.Types)
+		d.Analysis = refreshed.Analysis
+		d.PlanGeneration = refreshed.PlanGeneration
+	}
+	return nil
 }

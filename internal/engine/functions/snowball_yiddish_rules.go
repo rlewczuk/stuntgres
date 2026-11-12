@@ -15,8 +15,8 @@ const (
 )
 
 type yiddishRule struct {
-	ending string
-	action uint8
+	ending      string
+	action      uint8
 	replacement string
 }
 

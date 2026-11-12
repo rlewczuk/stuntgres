@@ -24,14 +24,14 @@ type xpathNode struct {
 	children, attributes, namespaces []*xpathNode
 	source                           *node
 	name, local, uri, value          string
-	owner *xpathTree
+	owner                            *xpathTree
 }
 type xpathTree struct {
 	root     *xpathNode
 	ordered  []*xpathNode
 	ids      map[string]*xpathNode
 	document *document
-	ordinal int
+	ordinal  int
 }
 type xpathFrame struct {
 	p                     parser
@@ -39,7 +39,7 @@ type xpathFrame struct {
 	node                  *xpathNode
 	position, size, depth int
 	bindings              map[string]string
-	environment *xsltEnvironment
+	environment           *xsltEnvironment
 }
 
 func (f *xpathFrame) poll() bool {
@@ -144,11 +144,16 @@ func (f *xpathFrame) stringValue(n *xpathNode) string {
 	if f.environment != nil {
 		var b strings.Builder
 		stack := []*xpathNode{n}
-		for len(stack)>0 && f.poll() {
-			last:=len(stack)-1
-			c:=stack[last]; stack=stack[:last]
-			if c.kind==xpathText { f.p.appendValue(&b,c.value) }
-			for i:=len(c.children)-1;i>=0;i-- { stack=checkedAppend(&f.p,stack,c.children[i]) }
+		for len(stack) > 0 && f.poll() {
+			last := len(stack) - 1
+			c := stack[last]
+			stack = stack[:last]
+			if c.kind == xpathText {
+				f.p.appendValue(&b, c.value)
+			}
+			for i := len(c.children) - 1; i >= 0; i-- {
+				stack = checkedAppend(&f.p, stack, c.children[i])
+			}
 		}
 		return b.String()
 	}
@@ -219,10 +224,10 @@ func (f *xpathFrame) normalize(nodes []*xpathNode) []*xpathNode {
 	sift := func(root, end int) {
 		for root < end/2 && f.poll() {
 			child := root*2 + 1
-			if child+1 < end && xpathNodeBefore(nodes[child],nodes[child+1]) {
+			if child+1 < end && xpathNodeBefore(nodes[child], nodes[child+1]) {
 				child++
 			}
-			if !xpathNodeBefore(nodes[root],nodes[child]) {
+			if !xpathNodeBefore(nodes[root], nodes[child]) {
 				return
 			}
 			nodes[root], nodes[child] = nodes[child], nodes[root]
@@ -387,7 +392,9 @@ func (f *xpathFrame) namespaceURI(prefix string) (string, bool) {
 	return uri, ok
 }
 
-func xpathNodeBefore(a,b *xpathNode) bool {
-	if a.owner!=b.owner { return a.owner.ordinal<b.owner.ordinal }
-	return a.order<b.order
+func xpathNodeBefore(a, b *xpathNode) bool {
+	if a.owner != b.owner {
+		return a.owner.ordinal < b.owner.ordinal
+	}
+	return a.order < b.order
 }

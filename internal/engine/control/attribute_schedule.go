@@ -94,7 +94,9 @@ func (s *dumpScript) prepareAttributeSchedules(ctx context.Context) error {
 	s.deferredColumnStorage = make(map[ids.ObjectAddress]bool)
 	byAddress := make(map[ids.ObjectAddress]*catalog.Relation, len(s.attributeHistory.relations))
 	ordered := s.attributeHistory.relations
-	for _, r := range ordered { byAddress[r.Address()] = r }
+	for _, r := range ordered {
+		byAddress[r.Address()] = r
+	}
 	identity := func(r *catalog.Relation) string { return s.OriginalCatalog.Get(r.Namespace()).Name() + "." + r.Name() }
 	seen := make(map[ids.ObjectAddress]bool)
 	for _, root := range ordered {
@@ -275,7 +277,9 @@ func (s *dumpScript) finishAttributeScheduleGraph() {
 func (s *dumpScript) stagedTableCreateSQL(ctx context.Context, t *table.DumpRelation, op attributeOperation) (string, error) {
 	var line strings.Builder
 	prefix := "CREATE TABLE "
-	if t.Descriptor.Foreign != nil { prefix = "CREATE FOREIGN TABLE " }
+	if t.Descriptor.Foreign != nil {
+		prefix = "CREATE FOREIGN TABLE "
+	}
 	line.WriteString(prefix + catalog.QuoteIdentifier(t.Schema) + "." + catalog.QuoteIdentifier(t.Name) + " (")
 	for i, number := range op.Locals {
 		if i != 0 {
@@ -303,7 +307,9 @@ func (s *dumpScript) stagedTableCreateSQL(ctx context.Context, t *table.DumpRela
 		line.WriteString(")")
 	}
 	foreign, err := foreignTableClause(s.CatalogView, t.Descriptor)
-	if err != nil { return "", err }
+	if err != nil {
+		return "", err
+	}
 	line.WriteString(foreign + ";\n")
 	return line.String(), nil
 }
@@ -339,7 +345,9 @@ func emitDumpAttributeCompletion(ctx context.Context, s *dumpScript, w *dumpWrit
 	if event.Step != 0 {
 		return nil
 	}
-	if t.Descriptor.Foreign != nil { return nil }
+	if t.Descriptor.Foreign != nil {
+		return nil
+	}
 	return emitTableCompletion(ctx, s, w, t, t.Descriptor.OfType != (ids.ObjectAddress{}))
 }
 

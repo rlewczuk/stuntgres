@@ -55,7 +55,7 @@ type RegexpPlan struct {
 	conflict                                                  bool
 	citext                                                    bool
 	replacement, start, occurrence, endOption, flags, subexpr int8
- splitField int64 // Positive one-based scalar collection; zero retains array/table output.
+	splitField                                                int64 // Positive one-based scalar collection; zero retains array/table output.
 }
 
 func (p RegexpPlan) Name() string {
@@ -81,12 +81,12 @@ func (p RegexpPlan) Name() string {
 	}
 	return ""
 }
-func (p RegexpPlan) ArgCount() int           { return int(p.argCount) }
+func (p RegexpPlan) ArgCount() int             { return int(p.argCount) }
 func (p RegexpPlan) ArgumentUsage(i int) Usage { return p.args[i] }
-func (p RegexpPlan) ReturnsSet() bool        { return p.kind == RegexpMatches || p.kind == RegexpSplitTable }
-func (p RegexpPlan) ResultUsage() Usage      { return p.result }
-func (p RegexpPlan) Collation() CollationRef { return p.collation }
-func (p RegexpPlan) Conflict() bool          { return p.conflict }
+func (p RegexpPlan) ReturnsSet() bool          { return p.kind == RegexpMatches || p.kind == RegexpSplitTable }
+func (p RegexpPlan) ResultUsage() Usage        { return p.result }
+func (p RegexpPlan) Collation() CollationRef   { return p.collation }
+func (p RegexpPlan) Conflict() bool            { return p.conflict }
 func BindRegexpFunction(name string, args []Usage, result Usage, collation CollationRef, conflict bool) (RegexpPlan, error) {
 	p := RegexpPlan{kind: RegexpFunctionKind(name), argCount: uint8(len(args)), result: result, collation: collation, conflict: conflict,
 		replacement: -1, start: -1, occurrence: -1, endOption: -1, flags: -1, subexpr: -1}
@@ -180,6 +180,7 @@ func BindRegexpFunction(name string, args []Usage, result Usage, collation Colla
 	}
 	return p, nil
 }
+
 // BindCitextRegexpFunction preserves the installed formal descriptors while
 // sharing the text kernel. Citext values already retain their original spelling.
 func BindCitextRegexpFunction(name string, args []Usage, result, text Usage, collation CollationRef, conflict bool) (RegexpPlan, error) {
@@ -201,6 +202,7 @@ func BindCitextRegexpFunction(name string, args []Usage, result, text Usage, col
 	p.citext = true
 	return p, nil
 }
+
 // Starting insensitive is equivalent to the citext SQL wrappers' appended i:
 // any explicit c resets it, and subsequent i/c options retain written order.
 func regexpFlags(ctx context.Context, text string, insensitive bool) (PGRegexOptions, bool, error) {
@@ -390,18 +392,24 @@ func (p RegexpPlan) evaluate(ctx context.Context, args [7]Value, state *PGRegexE
 		*dst = append(next, v)
 		return nil
 	}
- fieldCount:=int64(0)
- appendField:=func(text string) error {
-  if p.splitField>0 {
-   fieldCount++
-   if fieldCount==p.splitField {value=String(p.result.Type,text)}
-   return nil
-  }
-  element:=p.result.Type
-  if p.kind==RegexpSplitArray {element=element.Element()}
-  return appendValue(&fields,String(element,text))
- }
- if p.splitField>0 {value=Null(p.result.Type)}
+	fieldCount := int64(0)
+	appendField := func(text string) error {
+		if p.splitField > 0 {
+			fieldCount++
+			if fieldCount == p.splitField {
+				value = String(p.result.Type, text)
+			}
+			return nil
+		}
+		element := p.result.Type
+		if p.kind == RegexpSplitArray {
+			element = element.Element()
+		}
+		return appendValue(&fields, String(element, text))
+	}
+	if p.splitField > 0 {
+		value = Null(p.result.Type)
+	}
 	array := func(elements []Value) (Value, error) {
 		if err := reserve(int(unsafe.Sizeof(arrayPayload{})) + int(unsafe.Sizeof(ArrayDimension{}))); err != nil {
 			return Value{}, err
@@ -596,7 +604,7 @@ func (p RegexpPlan) evaluate(ctx context.Context, args [7]Value, state *PGRegexE
 			}
 		case RegexpSplitArray, RegexpSplitTable:
 			if m.Whole.Start < len(source) && m.Whole.End > previousEnd {
-    err = appendField(source[last:m.Whole.Start])
+				err = appendField(source[last:m.Whole.Start])
 				if err != nil {
 					return
 				}
@@ -634,16 +642,16 @@ func (p RegexpPlan) evaluate(ctx context.Context, args [7]Value, state *PGRegexE
 		// output is invocation-owned and never mutated after publication.
 		value = String(p.result.Type, unsafe.String(unsafe.SliceData(output), len(output)))
 	case RegexpSplitArray, RegexpSplitTable:
-  err = appendField(source[last:])
+		err = appendField(source[last:])
 		if err != nil {
 			return
 		}
-  if p.splitField==0 {
-   if p.kind == RegexpSplitTable {
-    values = fields
-   } else {
-    value, err = array(fields)
-   }
+		if p.splitField == 0 {
+			if p.kind == RegexpSplitTable {
+				values = fields
+			} else {
+				value, err = array(fields)
+			}
 		}
 	}
 	if err == nil {

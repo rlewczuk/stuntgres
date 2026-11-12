@@ -1,4 +1,4 @@
-.PHONY: generate build quickcheck racecheck finalcheck refcheck check bench deps
+.PHONY: generate build fmtcheck quickcheck racecheck finalcheck refcheck check bench deps
 
 # Library packages (including pgserver) may list only stuntgres/... paths;
 # cmd/stuntgres may also use cobra, viper and their dependencies.
@@ -18,10 +18,13 @@ generate:
 build:
 	go build ./...
 
+fmtcheck:
+	@out=$$(git ls-files '*.go' | grep -v -e '_test\.go$$' -e '^reference/' -e '^smoke/' | xargs gofmt -l); if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
+
 # Full-project verification: uncached units, legacy smoke and quick reference tests.
 # Fixed quick mode; use check for development selections, not this target.
 # -timeout=0 disables Go's implicit deadline; callers own command timeouts.
-quickcheck:
+quickcheck: fmtcheck
 	go generate ./internal/parser
 	go run ./internal/sqltype/unicode16/generate -source ./internal/sqltype/unicode16/data -output ./internal/sqltype/unicode16/tables_generated.go -case-output ./internal/sqltype/unicode16/case_tables_generated.go -assigned-output ./internal/sqltype/unicode16/assigned_tables_generated.go -regex-output ./internal/sqltype/unicode16/regex_tables_generated.go
 	go test -count=1 -timeout=0 ./...

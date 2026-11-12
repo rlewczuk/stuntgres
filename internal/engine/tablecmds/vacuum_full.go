@@ -98,7 +98,9 @@ func vacuumFullRelation(e *core.Engine, s *core.StatementScope, selected table.V
 		access.Record(1, 0, 0)
 		candidate, err := storage.RewriteHeapVacuum(ctx, storage.Relation{Versions: capture.Rows, Ends: capture.Ends, Retained: capture.Retained, Discarded: capture.Discarded, Headers: capture.Headers}, capture.Frontier, capture.Cutoff, capture.Retire, storage.VacuumProgress{
 			Fetched: func() { access.Record(0, 1, 0) },
-			Completed: func(scanned int, written int64) { entry.RewriteProgress("seq scanning heap", int64(scanned), written, 0) },
+			Completed: func(scanned int, written int64) {
+				entry.RewriteProgress("seq scanning heap", int64(scanned), written, 0)
+			},
 		})
 		if err != nil {
 			return false, err

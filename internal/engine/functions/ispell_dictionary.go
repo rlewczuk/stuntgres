@@ -36,11 +36,11 @@ type ispellWord struct {
 	flagID      int
 }
 type ispellNode struct {
-	children    map[byte]*ispellNode
-	word        bool
-	flags       map[string]bool
-	flagError   error // Deferred malformed flag, when release has not demanded it at init.
-	compound    uint8
+	children  map[byte]*ispellNode
+	word      bool
+	flags     map[string]bool
+	flagError error // Deferred malformed flag, when release has not demanded it at init.
+	compound  uint8
 }
 type ispellAffixNode struct {
 	children map[byte]*ispellAffixNode
