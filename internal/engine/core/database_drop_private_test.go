@@ -18,6 +18,9 @@ func TestDatabaseDropPrivateMaintenance(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), enginetest.Liveness)
 	defer cancel()
 	public := enginetest.StartSession(t, target, nil)
+	// Collation-bearing TEMP namespaces defer their children to runner maintenance,
+	// rather than removing the relation in the ordinary transaction-end callback.
+	enginetest.SessionSQL(t, public, `CREATE COLLATION pg_temp.drop_private_collation FROM pg_catalog."C"`)
 	enginetest.SessionSQL(t, public, "CREATE TEMP TABLE drop_private_temp(v integer)")
 	enginetest.SessionSQL(t, public, "INSERT INTO drop_private_temp VALUES(11)")
 	namespace := public.TemporaryNamespace
@@ -111,12 +114,17 @@ func TestDatabaseDropPrivateMaintenance(t *testing.T) {
 			}
 		}
 		core.EngineSessionMuRef(target).Unlock()
-		if count >= 3 {
+		entry := target.Locks.Inspect().Resources[lock.Resource{ObjectRef: ref}]
+		if count >= 3 && entry != nil && len(entry.Pending) == 1 && entry.Pending[0].Mode == lock.AccessExclusive {
+			maintenance := session.PrivateSessionOf(entry.Pending[0].Ticket.Ref().Session())
+			if maintenance == nil || maintenance == private[0] || maintenance == private[1] {
+				t.Fatal("TEMP relation AX wait lacks a separate private maintenance owner")
+			}
 			break
 		}
 		select {
 		case <-ctx.Done():
-			t.Fatal("causal TEMP maintenance never registered", ctx.Err())
+			t.Fatal("causal TEMP maintenance never queued its relation AX wait", ctx.Err())
 		default:
 			runtime.Gosched()
 		}
