@@ -28,7 +28,7 @@ func TestCallLabelErrorOrder(t *testing.T) {
 		{"positional before duplicate", parser.FunctionExpr{Args: []parser.Expr{arg(3), arg(5), arg(9)}, ArgNames: []parser.Identifier{label("a", 1), label("", 5), label("a", 7)}}, "42601", "5"},
 	}
 	for _, c := range cases {
-		err := CallLabelError(c.raw)
+		err := callLabelError(c.raw)
 		var diagnostic *sqlstate.Error
 		switch {
 		case c.code == "" && err != nil:
@@ -38,7 +38,7 @@ func TestCallLabelErrorOrder(t *testing.T) {
 		}
 	}
 	malformed := parser.FunctionExpr{Args: []parser.Expr{arg(3)}, ArgNames: []parser.Identifier{label("a", 1), label("b", 2)}}
-	if err := CallLabelError(malformed); err == nil || errors.As(err, new(*sqlstate.Error)) {
+	if err := callLabelError(malformed); err == nil || errors.As(err, new(*sqlstate.Error)) {
 		t.Fatalf("malformed labels: got %v, want an internal error", err)
 	}
 }

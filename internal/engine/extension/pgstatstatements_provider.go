@@ -7,25 +7,25 @@ import (
 	"stuntgres/internal/engine/ids"
 )
 
-type PgStatStatementsProvider struct{ control catalog.ExtensionControl }
+type pgStatStatementsProvider struct{ control catalog.ExtensionControl }
 
-var StockPgStatStatements = &PgStatStatementsProvider{control: catalog.ExtensionControl{Version: "1.12", Superuser: true, Relocatable: true, Comment: new("track planning and execution statistics of all SQL statements executed")}}
+var StockPgStatStatements = &pgStatStatementsProvider{control: catalog.ExtensionControl{Version: "1.12", Superuser: true, Relocatable: true, Comment: new("track planning and execution statistics of all SQL statements executed")}}
 
-func (p *PgStatStatementsProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
-func (*PgStatStatementsProvider) Versions() catalog.ExtensionVersions {
+func (p *pgStatStatementsProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
+func (*pgStatStatementsProvider) Versions() catalog.ExtensionVersions {
 	return catalog.ExtensionVersions{Bases: []string{"1.12"}}
 }
-func PgStatStatementsProviderOf(p *catalog.Procedure) *PgStatStatementsProvider {
-	provider, _ := p.Implementation.(*PgStatStatementsProvider)
+func PgStatStatementsProviderOf(p *catalog.Procedure) *pgStatStatementsProvider {
+	provider, _ := p.Implementation.(*pgStatStatementsProvider)
 	return provider
 }
-func (p *PgStatStatementsProvider) ValidateProcedure(v catalog.Read, r *catalog.Procedure) error {
+func (p *pgStatStatementsProvider) ValidateProcedure(v catalog.Read, r *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, r, p)
 }
-func (p *PgStatStatementsProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
+func (p *pgStatStatementsProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
 	return ValidateCurrentInstallation(v, e, p)
 }
-func (p *PgStatStatementsProvider) validateRecipe(v catalog.Read, e *catalog.Extension) error {
+func (p *pgStatStatementsProvider) validateRecipe(v catalog.Read, e *catalog.Extension) error {
 	if p != StockPgStatStatements || !currentManifest(v, e) || e.Name() != "pg_stat_statements" || e.Version != "1.12" || len(e.Members) != 3 {
 		return fmt.Errorf("stuntgres: invalid pg_stat_statements manifest")
 	}

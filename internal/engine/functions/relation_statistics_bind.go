@@ -62,7 +62,7 @@ func bindRelationStatistics(b Binder, raw parser.FunctionExpr) (expr.Expr, error
 	if !visible || !valid || raw.ResolutionOnly {
 		return nil, b.SignatureError(raw.Name, raw.Pos, names)
 	}
-	node := RelationStatistics{Clear: clear, Variadic: raw.Variadic, Args: make([]expr.Expr, len(operands))}
+	node := relationStatistics{Clear: clear, Variadic: raw.Variadic, Args: make([]expr.Expr, len(operands))}
 	properties := expr.Properties{Volatility: expr.Volatile}
 	for i, a := range operands {
 		arg := a.Expression
@@ -107,7 +107,7 @@ func bindRelationStatistics(b Binder, raw parser.FunctionExpr) (expr.Expr, error
 	node.Info, err = b.BuiltinRoutineInfo(b.Info(result.Usage(), raw.Pos, properties), provider, name, formal...)
 	return node, err
 }
-func namedRelationStatistics(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedRelationStatistics(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
 	if name == "pg_clear_relation_stats" && declaredTypes(declared, clearRelationStatisticsTypes) {
 		return fixedNamedInputs(b, raw, args, declared, clearRelationStatisticsLabels, 2)

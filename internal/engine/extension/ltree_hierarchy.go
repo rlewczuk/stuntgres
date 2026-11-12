@@ -54,7 +54,7 @@ func LtreeHierarchyProcedure(v catalog.Read, proc *catalog.Procedure) (sqltype.L
 	return sqltype.LtreeHierarchyOperation(index), true
 }
 
-func (p *LtreeProvider) stageHierarchy(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef, base *sqltype.Descriptor) error {
+func (p *ltreeProvider) stageHierarchy(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef, base *sqltype.Descriptor) error {
 	signature := catalog.ProcedureSignature(fmt.Sprintf("%d,%d", base.ID(), base.ID()))
 	for i, name := range ltreeHierarchyNames {
 		revision, err := stage.Revision()

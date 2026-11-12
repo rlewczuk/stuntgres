@@ -9,32 +9,32 @@ import (
 	"time"
 )
 
-type DatetimeSleepKind uint8
+type datetimeSleepKind uint8
 
 const (
-	DatetimeSleepSeconds DatetimeSleepKind = iota + 1
-	DatetimeSleepInterval
-	DatetimeSleepUntil
+	datetimeSleepSeconds datetimeSleepKind = iota + 1
+	datetimeSleepInterval
+	datetimeSleepUntil
 )
 
-func DatetimeSleepDefinition(name string) (DatetimeSleepKind, sqltype.ID) {
+func datetimeSleepDefinition(name string) (datetimeSleepKind, sqltype.ID) {
 	switch name {
 	case "pg_sleep":
-		return DatetimeSleepSeconds, sqltype.Float8
+		return datetimeSleepSeconds, sqltype.Float8
 	case "pg_sleep_for":
-		return DatetimeSleepInterval, sqltype.Interval
+		return datetimeSleepInterval, sqltype.Interval
 	case "pg_sleep_until":
-		return DatetimeSleepUntil, sqltype.Timestamptz
+		return datetimeSleepUntil, sqltype.Timestamptz
 	}
 	return 0, 0
 }
-func (kind DatetimeSleepKind) Name() string {
+func (kind datetimeSleepKind) Name() string {
 	switch kind {
-	case DatetimeSleepSeconds:
+	case datetimeSleepSeconds:
 		return "pg_sleep"
-	case DatetimeSleepInterval:
+	case datetimeSleepInterval:
 		return "pg_sleep_for"
-	case DatetimeSleepUntil:
+	case datetimeSleepUntil:
 		return "pg_sleep_until"
 	}
 	return ""
@@ -42,7 +42,7 @@ func (kind DatetimeSleepKind) Name() string {
 
 type DatetimeSleep struct {
 	expr.Info
-	Kind       DatetimeSleepKind
+	Kind       datetimeSleepKind
 	Arg        expr.Expr
 	ClockUsage sqltype.Usage
 	Calendar   sqltype.Arithmetic
@@ -59,12 +59,12 @@ func (x DatetimeSleep) OpenSource(c expr.Context) (expr.SourceCursor, error) {
 }
 
 func (x DatetimeSleep) Validate(intrinsicMatch, argPresent bool) bool {
-	_, id := DatetimeSleepDefinition(x.Kind.Name())
+	_, id := datetimeSleepDefinition(x.Kind.Name())
 	if id == 0 || !argPresent {
 		return false
 	}
 	argUsage := x.Arg.ResultUsage()
-	return x.Usage.Type != nil && x.Usage.Valid() && x.Usage.Type.ID() == sqltype.Void && intrinsicMatch && argUsage.Type != nil && argUsage.Valid() && argUsage.Type.ID() == id && x.ClockUsage.Type != nil && x.ClockUsage.Valid() && x.ClockUsage.Type.ID() == sqltype.Timestamptz && (x.Kind != DatetimeSleepInterval || x.Calendar.ResultType() == x.ClockUsage.Type)
+	return x.Usage.Type != nil && x.Usage.Valid() && x.Usage.Type.ID() == sqltype.Void && intrinsicMatch && argUsage.Type != nil && argUsage.Valid() && argUsage.Type.ID() == id && x.ClockUsage.Type != nil && x.ClockUsage.Valid() && x.ClockUsage.Type.ID() == sqltype.Timestamptz && (x.Kind != datetimeSleepInterval || x.Calendar.ResultType() == x.ClockUsage.Type)
 }
 func (x DatetimeSleep) Eval(c expr.Context) (sqltype.Value, error) {
 	ctx, err := evaluationContext(c)
@@ -89,13 +89,13 @@ func (x DatetimeSleep) Eval(c expr.Context) (sqltype.Value, error) {
 		defer body.Leave()
 	}
 	switch x.Kind {
-	case DatetimeSleepSeconds:
+	case datetimeSleepSeconds:
 		var seconds float64
 		seconds, err = value.Float()
 		if err == nil {
 			err = datetimeSleepWait(c, seconds)
 		}
-	case DatetimeSleepInterval:
+	case datetimeSleepInterval:
 		var start sqltype.Value
 		start, err = c.FunctionSleepClock(x.ClockUsage)
 		if err == nil {
@@ -111,7 +111,7 @@ func (x DatetimeSleep) Eval(c expr.Context) (sqltype.Value, error) {
 				}
 			}
 		}
-	case DatetimeSleepUntil:
+	case datetimeSleepUntil:
 		target, _ := value.Timestamp()
 		err = datetimeSleepWaitRemaining(c, datetimeSleepRemaining{until: true, target: target, clockUsage: x.ClockUsage})
 	}
@@ -207,20 +207,20 @@ func datetimeSleepWaitRemaining(c expr.Context, remaining datetimeSleepRemaining
 		}
 	}
 }
-func AnalyzeDatetimeSleepArgument(b ArgumentAnalyzer, raw parser.Expr) (Argument, error) {
+func analyzeDatetimeSleepArgument(b argumentAnalyzer, raw parser.Expr) (Argument, error) {
 	return b.AnalyzeArgument(raw, AnalysisRequest{Intent: ComparisonArgument})
 }
-func DatetimeSleepShape(raw parser.FunctionExpr, visible bool, kind DatetimeSleepKind) bool {
+func datetimeSleepShape(raw parser.FunctionExpr, visible bool, kind datetimeSleepKind) bool {
 	return kind != 0 && visible && !raw.Variadic && len(raw.ArgNames) == 0 && len(raw.Args) == 1
 }
-func DatetimeSleepCompatible(source, target sqltype.Usage) bool {
+func datetimeSleepCompatible(source, target sqltype.Usage) bool {
 	if source.Type == nil {
 		return true
 	}
 	_, err := sqltype.PlanCoercion(source, target, sqltype.Implicit)
 	return err == nil
 }
-func DatetimeSleepDecoration(raw parser.FunctionExpr) string {
+func datetimeSleepDecoration(raw parser.FunctionExpr) string {
 	switch {
 	case raw.Star:
 		return "(*)"
@@ -233,20 +233,20 @@ func DatetimeSleepDecoration(raw parser.FunctionExpr) string {
 	}
 	return ""
 }
-func CoerceDatetimeSleepArgument(b ArgumentCoercer, arg Argument, target sqltype.Usage) (expr.Expr, error) {
+func coerceDatetimeSleepArgument(b argumentCoercer, arg Argument, target sqltype.Usage) (expr.Expr, error) {
 	return b.CoerceArgument(arg, CoercionRequest{Intent: ExactFormalArgument, Target: target, PreserveProperties: true})
 }
-func NewDatetimeSleep(info expr.Info, kind DatetimeSleepKind, arg expr.Expr, clock sqltype.Usage) (DatetimeSleep, error) {
+func newDatetimeSleep(info expr.Info, kind datetimeSleepKind, arg expr.Expr, clock sqltype.Usage) (DatetimeSleep, error) {
 	var calendar sqltype.Arithmetic
 	var err error
-	if kind == DatetimeSleepInterval {
+	if kind == datetimeSleepInterval {
 		calendar, err = sqltype.BindArithmetic(sqltype.ArithmeticAdd, clock.Type, arg.ResultUsage().Type, clock.Type)
 	}
 	return DatetimeSleep{info, kind, arg, clock, calendar}, err
 }
 func (x DatetimeSleep) Reconstruct(info expr.Info, arg expr.Expr, clock sqltype.Usage) (DatetimeSleep, error) {
 	calendar := x.Calendar
-	if x.Kind == DatetimeSleepInterval {
+	if x.Kind == datetimeSleepInterval {
 		var err error
 		calendar, err = sqltype.BindArithmetic(sqltype.ArithmeticAdd, clock.Type, arg.ResultUsage().Type, clock.Type)
 		if err != nil {

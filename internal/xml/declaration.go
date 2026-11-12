@@ -98,7 +98,7 @@ func readContentDeclaration(ctx context.Context, s string) (Declaration, string,
 		if v == "yes" {
 			d.Standalone = Yes
 		} else {
-			d.Standalone = No
+			d.Standalone = no
 		}
 		p.spaces()
 	}
@@ -251,7 +251,7 @@ func (p *parser) documentDeclaration() {
 				p.declaration.Standalone = Yes
 			} else if p.has("no") {
 				p.advance(2)
-				p.declaration.Standalone = No
+				p.declaration.Standalone = no
 			} else {
 				p.declEvent("XML_ERR_STANDALONE_VALUE", "standalone accepts only 'yes' or 'no'")
 			}

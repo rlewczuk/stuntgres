@@ -9,9 +9,9 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// SQLJSONQuery owns runtime child ordering and lazy behavior selection. The
+// sqljsonQuery owns runtime child ordering and lazy behavior selection. The
 // sqltype plan owns selection/cardinality and the recoverable result boundary.
-type SQLJSONQuery struct {
+type sqljsonQuery struct {
 	expr.Info
 	Raw      parser.SQLJSONQueryExpr
 	Args     []expr.Expr
@@ -20,10 +20,10 @@ type SQLJSONQuery struct {
 	Column   string
 }
 
-func NewSQLJSONQuery(info expr.Info, raw parser.SQLJSONQueryExpr, args []expr.Expr, jsonb sqltype.Usage) (SQLJSONQuery, error) {
+func newSQLJSONQuery(info expr.Info, raw parser.SQLJSONQueryExpr, args []expr.Expr, jsonb sqltype.Usage) (sqljsonQuery, error) {
 	count := 2 + len(raw.Passing)
 	if len(args) < count {
-		return SQLJSONQuery{}, fmt.Errorf("invalid SQL/JSON query children")
+		return sqljsonQuery{}, fmt.Errorf("invalid SQL/JSON query children")
 	}
 	usages := make([]sqltype.Usage, len(raw.Passing))
 	names := make([]string, len(raw.Passing))
@@ -37,31 +37,31 @@ func NewSQLJSONQuery(info expr.Info, raw parser.SQLJSONQueryExpr, args []expr.Ex
 	}
 	plan, err := bind(raw.Kind, raw.Wrapper, raw.Quotes == "omit", info.Usage, args[0].ResultUsage(), args[1].ResultUsage(), jsonb, usages, names)
 	if err != nil {
-		return SQLJSONQuery{}, err
+		return sqljsonQuery{}, err
 	}
 	if raw.TableColumn != "" {
 		plan = plan.TableColumn(raw.TableColumn, info.Usage)
 	}
-	node := SQLJSONQuery{Info: info, Raw: raw, Args: args, Plan: plan, Column: raw.TableColumn}
+	node := sqljsonQuery{Info: info, Raw: raw, Args: args, Plan: plan, Column: raw.TableColumn}
 	for i, behavior := range []parser.SQLJSONBehavior{raw.Empty, raw.Error} {
 		if behavior.Default != nil {
 			if count >= len(args) {
-				return SQLJSONQuery{}, fmt.Errorf("missing SQL/JSON default")
+				return sqljsonQuery{}, fmt.Errorf("missing SQL/JSON default")
 			}
 			node.Defaults[i], err = sqltype.PlanCoercion(args[count].ResultUsage(), info.Usage, sqltype.Assignment)
 			if err != nil {
-				return SQLJSONQuery{}, err
+				return sqljsonQuery{}, err
 			}
 			count++
 		}
 	}
 	if count != len(args) {
-		return SQLJSONQuery{}, fmt.Errorf("invalid SQL/JSON default children")
+		return sqljsonQuery{}, fmt.Errorf("invalid SQL/JSON default children")
 	}
 	return node, nil
 }
 
-func (e SQLJSONQuery) Eval(c expr.Context) (sqltype.Value, error) {
+func (e sqljsonQuery) Eval(c expr.Context) (sqltype.Value, error) {
 	ctx, err := evaluationContext(c)
 	if err != nil {
 		return sqltype.Value{}, err
@@ -73,7 +73,7 @@ func (e SQLJSONQuery) Eval(c expr.Context) (sqltype.Value, error) {
 	return e.evalDocument(ctx, c, document)
 }
 
-func (e SQLJSONQuery) evalDocument(ctx context.Context, c expr.Context, document sqltype.Value) (sqltype.Value, error) {
+func (e sqljsonQuery) evalDocument(ctx context.Context, c expr.Context, document sqltype.Value) (sqltype.Value, error) {
 	if document.IsNull() {
 		return sqltype.Null(e.Usage.Type), nil
 	}
@@ -143,7 +143,7 @@ func (e SQLJSONQuery) evalDocument(ctx context.Context, c expr.Context, document
 
 // ResultNullability publishes the query expression's nullable output even for
 // composite destinations, whose descriptor does not supply scalar defaults.
-func (e SQLJSONQuery) ResultNullability(expr.ResultSite) (bool, bool) { return true, true }
+func (e sqljsonQuery) ResultNullability(expr.ResultSite) (bool, bool) { return true, true }
 
 // sqlJSONDocument owns the execution-time input phase of an unknown document.
 // Its child still participates in binding, capture and constant preflight.
@@ -199,34 +199,34 @@ func (e sqlJSONDocument) Render() (expr.Rendering, error) {
 	return expr.Rendering{Inputs: []expr.Expr{e.Child}, Form: expr.FormTemplate, Args: []expr.RenderArg{{Expr: e.Child, Listed: true}}, Pieces: []expr.Piece{expr.ArgPiece(0)}}, nil
 }
 
-func (e SQLJSONQuery) Children() []expr.Expr { return e.Args }
-func (e SQLJSONQuery) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (e sqljsonQuery) Children() []expr.Expr { return e.Args }
+func (e sqljsonQuery) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if len(children) != len(e.Args) {
 		return nil, fmt.Errorf("invalid SQL/JSON query children")
 	}
 	// The JSONB source owner is remapped with the document child.
-	node, err := NewSQLJSONQuery(info, e.Raw, children, children[0].ResultUsage())
+	node, err := newSQLJSONQuery(info, e.Raw, children, children[0].ResultUsage())
 	if err == nil && e.Column != "" {
 		node.Column = e.Column
 		node.Plan = node.Plan.TableColumn(e.Column, info.Usage)
 	}
 	return node, err
 }
-func (e SQLJSONQuery) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (e sqljsonQuery) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	return e.Rebuild(info, children)
 }
-func (e SQLJSONQuery) IntrinsicVolatility() expr.Volatility { return e.Property.Volatility }
-func (e SQLJSONQuery) ValidateStoredProvider() error        { return nil }
-func (e SQLJSONQuery) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
-func (e SQLJSONQuery) LooksLikeFunction() bool              { return true }
-func (e SQLJSONQuery) ClosureTransparent()                  {}
-func (e SQLJSONQuery) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
+func (e sqljsonQuery) IntrinsicVolatility() expr.Volatility { return e.Property.Volatility }
+func (e sqljsonQuery) ValidateStoredProvider() error        { return nil }
+func (e sqljsonQuery) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
+func (e sqljsonQuery) LooksLikeFunction() bool              { return true }
+func (e sqljsonQuery) ClosureTransparent()                  {}
+func (e sqljsonQuery) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	if kind != expr.CaptureSQLJSON {
 		return expr.CaptureOperands{}, false, nil
 	}
 	return expr.CaptureOperands{Count: len(e.Args), Indexed: true, JSONSources: true}, true, nil
 }
-func (e SQLJSONQuery) CaptureOperand(written int) (expr.Expr, error) {
+func (e sqljsonQuery) CaptureOperand(written int) (expr.Expr, error) {
 	if written < 0 || written >= len(e.Args) {
 		return nil, fmt.Errorf("invalid SQL/JSON query capture operand")
 	}
@@ -236,15 +236,15 @@ func (e SQLJSONQuery) CaptureOperand(written int) (expr.Expr, error) {
 	}
 	return arg, nil
 }
-func (e SQLJSONQuery) Render() (expr.Rendering, error) {
+func (e sqljsonQuery) Render() (expr.Rendering, error) {
 	args := make([]expr.RenderArg, len(e.Args))
 	for i, arg := range e.Args {
 		args[i] = expr.RenderArg{Expr: arg, HideImplicit: true, Listed: true}
 	}
 	return expr.Rendering{Tree: "SQLJSONQuery " + e.Raw.Kind, Inputs: e.Args, Form: expr.FormTemplate, Args: args, Pieces: SQLJSONQueryPieces(e.Raw), JSONConstructor: true, OwnedReturning: e.Usage}, nil
 }
-func (e SQLJSONQuery) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
-	o, ok := other.(SQLJSONQuery)
+func (e sqljsonQuery) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
+	o, ok := other.(sqljsonQuery)
 	if ok && e.Column != o.Column {
 		return false
 	}

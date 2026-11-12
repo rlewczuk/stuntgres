@@ -24,7 +24,7 @@ type AuthorityObservation struct {
 func (o AuthorityObservation) Current(names map[ids.NameKey]ids.ObjectAddress, state *catalog.State, roles uint64) error {
 	for key, original := range names {
 		if key.ClassID == ids.ExtensionClassID && original == (ids.ObjectAddress{}) && state.NameAddress(key) != original {
-			return NameConflict(key.Name)
+			return nameConflict(key.Name)
 		}
 	}
 	if roles != o.Roles || o.NamespaceAddress.ClassID != ids.NamespaceClassID || o.NamespaceAddress.ObjectID == 0 || o.NamespaceAddress.SubID != 0 || o.Database == nil ||

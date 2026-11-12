@@ -15,7 +15,7 @@ const (
 	TableVisibility VisibilityInquiryKind = iota
 	TypeVisibility
 	CollationVisibility
-	ConversionVisibility
+	conversionVisibility
 	CollationVersionInquiry
 	DatabaseCollationVersionInquiry
 	ImportSystemCollationsInquiry
@@ -38,7 +38,7 @@ func (k VisibilityInquiryKind) name() string {
 		return "pg_type_is_visible"
 	case CollationVisibility:
 		return "pg_collation_is_visible"
-	case ConversionVisibility:
+	case conversionVisibility:
 		return "pg_conversion_is_visible"
 	case CollationVersionInquiry:
 		return "pg_collation_actual_version"
@@ -75,7 +75,7 @@ func (k VisibilityInquiryKind) Class() ids.OID {
 		return ids.TypeClassID
 	case CollationVisibility, CollationVersionInquiry:
 		return ids.CollationClassID
-	case ConversionVisibility:
+	case conversionVisibility:
 		return ids.ConversionClassID
 	case DatabaseCollationVersionInquiry:
 		return ids.DatabaseClassID
@@ -192,7 +192,7 @@ func BindVisibilityInquiryStructure(b Binder, raw parser.FunctionExpr) (Visibili
 	case "pg_collation_is_visible":
 		kind = CollationVisibility
 	case "pg_conversion_is_visible":
-		kind = ConversionVisibility
+		kind = conversionVisibility
 	case "pg_collation_actual_version":
 		kind = CollationVersionInquiry
 	case "pg_database_collation_actual_version":

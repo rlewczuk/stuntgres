@@ -15,7 +15,7 @@ type OutputWarning struct{ Message, Detail string }
 func OutputText(ctx context.Context, value Result) (string, OutputWarning, error) {
 	return output(ctx, value, 6, false)
 }
-func OutputBinary(ctx context.Context, value Result, targetEncoding int) (string, OutputWarning, error) {
+func outputBinary(ctx context.Context, value Result, targetEncoding int) (string, OutputWarning, error) {
 	return output(ctx, value, targetEncoding, true)
 }
 

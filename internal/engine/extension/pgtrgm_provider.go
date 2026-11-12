@@ -13,25 +13,25 @@ const (
 	PgTrgmMemberCount   = PgTrgmOperatorStart + 10
 )
 
-type PgTrgmProvider struct{ control catalog.ExtensionControl }
+type pgTrgmProvider struct{ control catalog.ExtensionControl }
 
-var StockPgTrgm = &PgTrgmProvider{control: catalog.ExtensionControl{
+var StockPgTrgm = &pgTrgmProvider{control: catalog.ExtensionControl{
 	Version: "1.6", Trusted: true, Superuser: true, Relocatable: true,
 	Comment: new("text similarity measurement and index searching based on trigrams"),
 }}
 
-func (p *PgTrgmProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
-func (p *PgTrgmProvider) Versions() catalog.ExtensionVersions {
+func (p *pgTrgmProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
+func (p *pgTrgmProvider) Versions() catalog.ExtensionVersions {
 	return catalog.ExtensionVersions{Bases: []string{"1.6"}}
 }
-func (p *PgTrgmProvider) ValidateProcedure(v catalog.Read, procedure *catalog.Procedure) error {
+func (p *pgTrgmProvider) ValidateProcedure(v catalog.Read, procedure *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, procedure, p)
 }
-func (p *PgTrgmProvider) ValidateExtension(v catalog.Read, ext *catalog.Extension) error {
+func (p *pgTrgmProvider) ValidateExtension(v catalog.Read, ext *catalog.Extension) error {
 	return ValidateCurrentInstallation(v, ext, p)
 }
-func PgTrgmProviderOf(procedure *catalog.Procedure) *PgTrgmProvider {
-	p, _ := procedure.Implementation.(*PgTrgmProvider)
+func PgTrgmProviderOf(procedure *catalog.Procedure) *pgTrgmProvider {
+	p, _ := procedure.Implementation.(*pgTrgmProvider)
 	return p
 }
 
@@ -53,7 +53,7 @@ var pgTrgmOperators = [...]struct {
 	{"<->>>", 13, 8, 56},
 }
 
-func (p *PgTrgmProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
+func (p *pgTrgmProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
 	if p != StockPgTrgm || v.Owner() == nil || !currentManifest(v, ext) || ext.Name() != "pg_trgm" || ext.Version != "1.6" || len(ext.Members) != PgTrgmMemberCount {
 		return fmt.Errorf("stuntgres: invalid pg_trgm manifest")
 	}

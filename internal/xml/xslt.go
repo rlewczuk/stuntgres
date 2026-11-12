@@ -6,21 +6,21 @@ import (
 	"strings"
 )
 
-type XSLTResult struct {
+type xsltResult struct {
 	Text string
 	Null bool
 }
-type XSLTStage uint8
+type xsltStage uint8
 
 const (
-	XSLTSourceParse XSLTStage = iota
+	XSLTSourceParse xsltStage = iota
 	XSLTStyleParse
 	XSLTCompile
 	XSLTApply
 )
 
 type XSLTError struct {
-	Stage  XSLTStage
+	Stage  xsltStage
 	Detail string
 }
 
@@ -39,17 +39,17 @@ func (e *XSLTError) Error() string {
 
 // ProcessXSLT owns both readers, the compiled stylesheet, transformation state
 // and serialization. Only a complete immutable datum crosses this boundary.
-func ProcessXSLT(ctx context.Context, source, stylesheet, params string) (XSLTResult, error) {
+func ProcessXSLT(ctx context.Context, source, stylesheet, params string) (xsltResult, error) {
 	if err := ctx.Err(); err != nil {
-		return XSLTResult{}, err
+		return xsltResult{}, err
 	}
 	pairs, err := xsltSplitParams(ctx, params)
 	if err != nil {
-		return XSLTResult{}, err
+		return xsltResult{}, err
 	}
 	var diagnostics []Diagnostic
-	read := func(input string, stage XSLTStage) (*document, error) {
-		_, d, events, err := parseConfigured(ctx, input, Options{Mode: Document, InputKind: RawMemory}, parsePolicy{collect: true, strictNamespaces: true, strictValidity: true, omitDefaultAttributes: true, legacyDiagnostics: true, xsltReader: true})
+	read := func(input string, stage xsltStage) (*document, error) {
+		_, d, events, err := parseConfigured(ctx, input, Options{Mode: Document, InputKind: rawMemory}, parsePolicy{collect: true, strictNamespaces: true, strictValidity: true, omitDefaultAttributes: true, legacyDiagnostics: true, xsltReader: true})
 		for _, event := range events {
 			p := parser{ctx: ctx}
 			diagnostics = checkedAppend(&p, diagnostics, event)
@@ -64,7 +64,7 @@ func ProcessXSLT(ctx context.Context, source, stylesheet, params string) (XSLTRe
 			return nil, ctx.Err()
 		}
 		var pe *ParseError
-		var re *RawInputError
+		var re *rawInputError
 		if errors.As(err, &pe) || errors.As(err, &re) {
 			detail, renderError := xsltDiagnosticText(ctx, diagnostics)
 			if renderError != nil {
@@ -76,26 +76,26 @@ func ProcessXSLT(ctx context.Context, source, stylesheet, params string) (XSLTRe
 	}
 	src, err := read(source, XSLTSourceParse)
 	if err != nil {
-		return XSLTResult{}, err
+		return xsltResult{}, err
 	}
 	style, err := read(stylesheet, XSLTStyleParse)
 	if err != nil {
-		return XSLTResult{}, err
+		return xsltResult{}, err
 	}
 	program, err := compileXSLT(ctx, style)
 	if err != nil {
-		return XSLTResult{}, xsltStageError(ctx, err, XSLTCompile, diagnostics)
+		return xsltResult{}, xsltStageError(ctx, err, XSLTCompile, diagnostics)
 	}
 	tree, err := applyXSLT(ctx, program, src, pairs)
 	if err != nil {
-		return XSLTResult{}, xsltStageError(ctx, err, XSLTApply, diagnostics)
+		return xsltResult{}, xsltStageError(ctx, err, XSLTApply, diagnostics)
 	}
 	if err = ctx.Err(); err != nil {
-		return XSLTResult{}, err
+		return xsltResult{}, err
 	}
 	return saveXSLT(ctx, tree, program.output)
 }
-func xsltStageError(ctx context.Context, err error, stage XSLTStage, events []Diagnostic) error {
+func xsltStageError(ctx context.Context, err error, stage xsltStage, events []Diagnostic) error {
 	var xe *XSLTError
 	var xp *XPathError
 	var detail string
@@ -134,7 +134,7 @@ func xsltDiagnosticText(ctx context.Context, events []Diagnostic) (string, error
 			p.builderByte(&b, '\n')
 		}
 		text := d.Message
-		if d.Domain != EncodingDomain && d.Domain != IODomain {
+		if d.Domain != encodingDomain && d.Domain != ioDomain {
 			text = d.String()
 		}
 		p.appendValue(&b, text)

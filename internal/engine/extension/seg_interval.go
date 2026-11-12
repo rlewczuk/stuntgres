@@ -43,7 +43,7 @@ func segIntervalCommutator(ext *catalog.Extension, member int) ids.OID {
 }
 
 func SegBinarySignature(id sqltype.ID) catalog.ProcedureSignature {
-	one := SegSignature(id)
+	one := segSignature(id)
 	return one + "," + one
 }
 

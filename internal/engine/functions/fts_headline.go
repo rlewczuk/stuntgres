@@ -15,7 +15,7 @@ type FTSHeadline struct {
 	Args [4]expr.Expr
 }
 
-func NewFTSHeadline(info expr.Info, op sqltype.FTSHeadlineFunction, args [4]expr.Expr) (FTSHeadline, error) {
+func newFTSHeadline(info expr.Info, op sqltype.FTSHeadlineFunction, args [4]expr.Expr) (FTSHeadline, error) {
 	var usages [4]sqltype.Usage
 	for i, arg := range args {
 		if i >= op.Arity() {
@@ -80,13 +80,13 @@ func (e FTSHeadline) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, e
 	}
 	var args [4]expr.Expr
 	copy(args[:], children)
-	return rebuilt(NewFTSHeadline(info, e.Plan.Operation(), args))
+	return rebuilt(newFTSHeadline(info, e.Plan.Operation(), args))
 }
 func (e FTSHeadline) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	return e.Rebuild(info, children)
 }
 func (e FTSHeadline) Validate() error {
-	next, err := NewFTSHeadline(e.Info, e.Plan.Operation(), e.Args)
+	next, err := newFTSHeadline(e.Info, e.Plan.Operation(), e.Args)
 	if err != nil || next.Plan != e.Plan {
 		return fmt.Errorf("invalid stored headline provider")
 	}

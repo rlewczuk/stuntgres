@@ -93,7 +93,7 @@ func TestXMLPredicateParsePolicies(t *testing.T) {
 		}
 		exists, notices, err := XMLExists(context.Background(), `false()`, value)
 		var failure *XPathContextError
-		want := Diagnostic{Condition: "XML_DTD_XMLID_VALUE", Domain: DTDValidityDomain, Severity: Error, Line: 1, Column: 16, Offset: 15, Message: "xml:id : attribute value a b is not an NCName", SourceContext: source, Caret: "               ^"}
+		want := Diagnostic{Condition: "XML_DTD_XMLID_VALUE", Domain: dtdValidityDomain, Severity: Error, Line: 1, Column: 16, Offset: 15, Message: "xml:id : attribute value a b is not an NCName", SourceContext: source, Caret: "               ^"}
 		if exists || !errors.As(err, &failure) || !reflect.DeepEqual(failure.Parse.Diagnostics, []Diagnostic{want}) || !reflect.DeepEqual(notices, []Diagnostic{want}) || failure.Parse.Detail() != "line 1: xml:id : attribute value a b is not an NCName\n<r xml:id=\"a b\"/>\n               ^" {
 			t.Fatal("xml:id context parse diagnostic", exists, notices, err)
 		}
@@ -154,7 +154,7 @@ func TestXMLPredicateParsePolicies(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		source, path string
-		effective Mode
+		effective    Mode
 	}{
 		{`<!DOCTYPE r [<!ATTLIST r xmlns CDATA 'urn:d'>]><r/>`, `/*[namespace-uri()='urn:d' and namespace::*[name()='' and .='urn:d']]`, Document},
 		{`<!DOCTYPE p:r [<!ATTLIST p:r xmlns:p CDATA 'urn:p'>]><p:r/>`, `/*[namespace-uri()='urn:p' and namespace::*[name()='p' and .='urn:p']]`, Document},
@@ -201,7 +201,7 @@ func TestXMLIDNCNameValidation(t *testing.T) {
 		for _, collect := range []bool{false, true} {
 			value, tree, events, err := parseConfigured(context.Background(), tc.source, Options{Mode: Document}, parsePolicy{collect: collect, strictValidity: true})
 			var failure *ParseError
-			if !errors.As(err, &failure) || value.Valid() || tree != nil || len(events) != 1 || events[0].Condition != "XML_DTD_XMLID_VALUE" || events[0].Domain != DTDValidityDomain || events[0].Severity != Error || events[0].Offset != tc.offset || events[0].Column != tc.offset+1 || events[0].SourceContext != tc.source || events[0].Caret != strings.Repeat(" ", tc.offset)+"^" {
+			if !errors.As(err, &failure) || value.Valid() || tree != nil || len(events) != 1 || events[0].Condition != "XML_DTD_XMLID_VALUE" || events[0].Domain != dtdValidityDomain || events[0].Severity != Error || events[0].Offset != tc.offset || events[0].Column != tc.offset+1 || events[0].SourceContext != tc.source || events[0].Caret != strings.Repeat(" ", tc.offset)+"^" {
 				t.Fatal("strict validity policy depended on collection, used an early cursor or published a partial result", tc, collect, value, tree, events, err)
 			}
 		}

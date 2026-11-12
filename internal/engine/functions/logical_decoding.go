@@ -164,7 +164,7 @@ func bindLogicalDecoding(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	return node, nil
 }
 
-func namedLogicalDecoding(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedLogicalDecoding(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	if !raw.Variadic || len(args) != 4 || !declaredTypes(declared, logicalDecodingFormals[:]) {
 		return nil, nil, false
 	}
@@ -237,9 +237,9 @@ type LogicalDecodingRow struct {
 	Data []byte
 }
 
-// LogicalDecodingRuntime decodes from live slot state. Every demanded call
+// logicalDecodingRuntime decodes from live slot state. Every demanded call
 // reaches it after evaluating operands; the rows are materialized.
-type LogicalDecodingRuntime interface {
+type logicalDecodingRuntime interface {
 	LogicalDecoding(LogicalDecodingRequest) ([]LogicalDecodingRow, error)
 }
 
@@ -283,7 +283,7 @@ func (n LogicalDecoding) OpenSource(ctx expr.Context) (expr.SourceCursor, error)
 		}
 	}
 	request.Options = options
-	runtime, ok := ctx.(LogicalDecodingRuntime)
+	runtime, ok := ctx.(logicalDecodingRuntime)
 	if !ok {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing logical decoding runtime")
 	}

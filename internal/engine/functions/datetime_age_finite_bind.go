@@ -7,7 +7,7 @@ import (
 )
 
 // The candidates are only this PG18 function family's homogeneous signatures.
-func BindDatetimeAgeFinite(b Binder, raw parser.FunctionExpr, visible bool) (expr.Expr, error) {
+func bindDatetimeAgeFinite(b Binder, raw parser.FunctionExpr, visible bool) (expr.Expr, error) {
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
 	var small [2]Argument
 	operands := small[:min(len(raw.Args), len(small))]
@@ -29,15 +29,15 @@ func BindDatetimeAgeFinite(b Binder, raw parser.FunctionExpr, visible bool) (exp
 	signature := func() (expr.Expr, error) {
 		names := make([]string, len(operands))
 		for i, o := range operands {
-			names[i] = NamedArgumentType(raw, i, DiagnosticNameOrUnknown(o.Usage.Type))
+			names[i] = NamedArgumentType(raw, i, diagnosticNameOrUnknown(o.Usage.Type))
 		}
 		return nil, b.SignatureError(raw.Name, raw.Pos, names)
 	}
 	if len(raw.ArgNames) != 0 {
 		return signature()
 	}
-	prepared := PrepareDatetimeAgeFinite(name, visible, raw.Variadic, operands)
-	selection := ResolveDatetimeAgeFinite(prepared, name, operands, TemporalTypesFor(b, prepared.Demand))
+	prepared := prepareDatetimeAgeFinite(name, visible, raw.Variadic, operands)
+	selection := resolveDatetimeAgeFinite(prepared, name, operands, temporalTypesFor(b, prepared.Demand))
 	if selection.Resolution == Missing {
 		return signature()
 	}
@@ -45,7 +45,7 @@ func BindDatetimeAgeFinite(b Binder, raw parser.FunctionExpr, visible bool) (exp
 		names := func() []string {
 			names := make([]string, len(operands))
 			for i, o := range operands {
-				names[i] = DiagnosticNameOrUnknown(o.Usage.Type)
+				names[i] = diagnosticNameOrUnknown(o.Usage.Type)
 			}
 			return names
 		}()
@@ -73,7 +73,7 @@ func BindDatetimeAgeFinite(b Binder, raw parser.FunctionExpr, visible bool) (exp
 	}
 	e := DatetimeAgeFinite{Count: len(operands)}
 	properties := expr.Properties{Volatility: expr.Immutable}
-	if DatetimeAgeFiniteIntrinsicStable(name, e.Count) {
+	if datetimeAgeFiniteIntrinsicStable(name, e.Count) {
 		properties.Volatility = expr.Stable
 	}
 	target := b.Type(selected)
@@ -91,7 +91,7 @@ func BindDatetimeAgeFinite(b Binder, raw parser.FunctionExpr, visible bool) (exp
 		properties.DomainDependent = properties.DomainDependent || p.DomainDependent
 		properties.RuntimeDomainConversion = properties.RuntimeDomainConversion || p.RuntimeDomainConversion
 	}
-	result := DatetimeAgeFiniteResult(name)
+	result := datetimeAgeFiniteResult(name)
 	info := b.Info(b.Type(result).Usage(), raw.Pos, properties)
 	e.Info = info
 	plan, err := sqltype.BindDatetimeAgeFinite(name, target, e.Usage.Type, b.Type(sqltype.Date), e.Count)

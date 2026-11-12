@@ -14,10 +14,10 @@ type RecoveryControlKind uint8
 
 const (
 	RecoveryReplayPaused RecoveryControlKind = iota
-	RecoveryReplayPauseState
-	RecoveryPromote
-	RecoveryReplayPause
-	RecoveryReplayResume
+	recoveryReplayPauseState
+	recoveryPromote
+	recoveryReplayPause
+	recoveryReplayResume
 )
 
 var recoveryControlNames = [...]string{"pg_is_wal_replay_paused", "pg_get_wal_replay_pause_state", "pg_promote", "pg_wal_replay_pause", "pg_wal_replay_resume"}
@@ -25,18 +25,18 @@ var recoveryControlLabels = [...]string{"wait", "wait_seconds"}
 var recoveryControlInputs = [...]sqltype.ID{sqltype.Bool, sqltype.Int4}
 
 func (k RecoveryControlKind) Name() string {
-	if k > RecoveryReplayResume {
+	if k > recoveryReplayResume {
 		return ""
 	}
 	return recoveryControlNames[k]
 }
 func (k RecoveryControlKind) result() sqltype.ID {
 	switch k {
-	case RecoveryReplayPaused, RecoveryPromote:
+	case RecoveryReplayPaused, recoveryPromote:
 		return sqltype.Bool
-	case RecoveryReplayPauseState:
+	case recoveryReplayPauseState:
 		return sqltype.Text
-	case RecoveryReplayPause, RecoveryReplayResume:
+	case recoveryReplayPause, recoveryReplayResume:
 		return sqltype.Void
 	}
 	return 0
@@ -53,8 +53,8 @@ type RecoveryControl struct {
 	Slots [2]uint8
 }
 
-func namedRecoveryControl(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
-	if raw.Name.Parts[len(raw.Name.Parts)-1].Text != recoveryControlNames[RecoveryPromote] || !declaredTypes(declared, recoveryControlInputs[:]) {
+func namedRecoveryControl(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+	if raw.Name.Parts[len(raw.Name.Parts)-1].Text != recoveryControlNames[recoveryPromote] || !declaredTypes(declared, recoveryControlInputs[:]) {
 		return nil, nil, false
 	}
 	return fixedNamedInputs(b, raw, args, declared, recoveryControlLabels[:], 0)
@@ -102,7 +102,7 @@ func bindRecoveryControl(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		}
 	}
 	formalCount := 0
-	if kind == RecoveryPromote {
+	if kind == recoveryPromote {
 		formalCount = 2
 	}
 	slots, valid := namedSlots(raw, recoveryControlLabels[:formalCount], 0)
@@ -151,7 +151,7 @@ func bindRecoveryControl(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 }
 
 func (n RecoveryControl) Validate() error {
-	if n.Kind.Name() == "" || n.Usage.Type == nil || n.Usage.Type.ID() != n.Kind.result() || n.Usage != n.Usage.Type.Usage() || n.Arity > 2 || n.Kind != RecoveryPromote && n.Arity != 0 {
+	if n.Kind.Name() == "" || n.Usage.Type == nil || n.Usage.Type.ID() != n.Kind.result() || n.Usage != n.Usage.Type.Usage() || n.Arity > 2 || n.Kind != recoveryPromote && n.Arity != 0 {
 		return fmt.Errorf("stuntgres: invalid recovery control signature")
 	}
 	var seen [2]bool

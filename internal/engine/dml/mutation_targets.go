@@ -19,7 +19,7 @@ type MutationRowIdentity struct {
 	Version ids.VersionID
 }
 
-func MutationPositionMatches(positioned MutationRowIdentity, physical exec.QueryPhysicalRow, source *exec.Source) bool {
+func mutationPositionMatches(positioned MutationRowIdentity, physical exec.QueryPhysicalRow, source *exec.Source) bool {
 	if positioned.Ref != physical.Leaf.Ref || positioned.Row != physical.Version.Row {
 		return false
 	}
@@ -49,9 +49,9 @@ func ScatterMutationRow(physical exec.QueryPhysicalRow, old storage.RowVersion, 
 	return row
 }
 
-// BeforeMutationUpdate preserves lexical targets independently of hook changes.
+// beforeMutationUpdate preserves lexical targets independently of hook changes.
 // Mapped named rows are projected from the finalized physical tuple after generation.
-func BeforeMutationUpdate(h Host, b analyze.Binding, physical exec.QueryPhysicalRow, old storage.RowVersion, named, row []sqltype.Value) (BeforeResult, error) {
+func beforeMutationUpdate(h Host, b analyze.Binding, physical exec.QueryPhysicalRow, old storage.RowVersion, named, row []sqltype.Value) (BeforeResult, error) {
 	relation := physical.Leaf.Relation
 	if !relation.HasTriggers() {
 		return BeforeResult{Row: row, Proceed: true}, nil
@@ -60,8 +60,8 @@ func BeforeMutationUpdate(h Host, b analyze.Binding, physical exec.QueryPhysical
 	if physical.Segment != nil {
 		layout = physical.Segment.Layout
 	}
-	targets := UpdateTargetAttributes(h, physical.Leaf.Ref, relation, b.Targets, layout)
-	result, err := Before(h, relation, BeforeRow{Relation: physical.Leaf.Ref, Event: BeforeUpdate, Old: old.Values, New: row, Targets: targets})
+	targets := updateTargetAttributes(h, physical.Leaf.Ref, relation, b.Targets, layout)
+	result, err := before(h, relation, BeforeRow{Relation: physical.Leaf.Ref, Event: BeforeUpdate, Old: old.Values, New: row, Targets: targets})
 	if err != nil || !result.Proceed {
 		return result, err
 	}

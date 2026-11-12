@@ -7,13 +7,13 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// WALSummaryKind distinguishes physical inquiries without retaining physical state.
-type WALSummaryKind uint8
+// walSummaryKind distinguishes physical inquiries without retaining physical state.
+type walSummaryKind uint8
 
 const (
-	WALSummaryAvailable WALSummaryKind = iota
-	WALSummaryContents
-	WALSummaryState
+	walSummaryAvailable walSummaryKind = iota
+	walSummaryContents
+	walSummaryState
 )
 
 var walSummaryNames = [...]string{"pg_available_wal_summaries", "pg_wal_summary_contents", "pg_get_wal_summarizer_state"}
@@ -24,19 +24,19 @@ var walSummaryContentTypes = [...]sqltype.ID{sqltype.Oid, sqltype.Oid, sqltype.O
 var walSummaryStateLabels = [...]string{"summarized_tli", "summarized_lsn", "pending_lsn", "summarizer_pid"}
 var walSummaryStateTypes = [...]sqltype.ID{sqltype.Int8, sqltype.PgLSN, sqltype.PgLSN, sqltype.Int4}
 
-func (k WALSummaryKind) Name() string {
-	if k > WALSummaryState {
+func (k walSummaryKind) Name() string {
+	if k > walSummaryState {
 		return ""
 	}
 	return walSummaryNames[k]
 }
-func (k WALSummaryKind) members() ([]string, []sqltype.ID) {
+func (k walSummaryKind) members() ([]string, []sqltype.ID) {
 	switch k {
-	case WALSummaryAvailable:
+	case walSummaryAvailable:
 		return walSummaryLabels[:], walSummaryInputs[:]
-	case WALSummaryContents:
+	case walSummaryContents:
 		return walSummaryContentLabels[:], walSummaryContentTypes[:]
-	case WALSummaryState:
+	case walSummaryState:
 		return walSummaryStateLabels[:], walSummaryStateTypes[:]
 	}
 	return nil, nil
@@ -45,14 +45,14 @@ func (k WALSummaryKind) members() ([]string, []sqltype.ID) {
 // WALSummary owns written operands and their formal slots, never authority or cursors.
 type WALSummary struct {
 	expr.Info
-	Kind  WALSummaryKind
+	Kind  walSummaryKind
 	Arity uint8
 	Args  [3]expr.Expr
 	Slots [3]uint8
 }
 
-func namedWALSummary(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
-	if raw.Name.Parts[len(raw.Name.Parts)-1].Text != walSummaryNames[WALSummaryContents] || !declaredTypes(declared, walSummaryInputs[:]) {
+func namedWALSummary(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+	if raw.Name.Parts[len(raw.Name.Parts)-1].Text != walSummaryNames[walSummaryContents] || !declaredTypes(declared, walSummaryInputs[:]) {
 		return nil, nil, false
 	}
 	return fixedNamedInputs(b, raw, args, declared, walSummaryLabels[:], 3)
@@ -91,15 +91,15 @@ func bindWALSummary(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		return nil, err
 	}
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
-	kind := WALSummaryKind(3)
+	kind := walSummaryKind(3)
 	for i, candidate := range walSummaryNames {
 		if name == candidate {
-			kind = WALSummaryKind(i)
+			kind = walSummaryKind(i)
 			break
 		}
 	}
 	arity := 0
-	if kind == WALSummaryContents {
+	if kind == walSummaryContents {
 		arity = 3
 	}
 	slots, valid := namedSlots(raw, walSummaryLabels[:arity], arity)
@@ -140,7 +140,7 @@ func bindWALSummary(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if err := CallDecorationError(raw); err != nil {
 		return nil, err
 	}
-	if kind != WALSummaryState {
+	if kind != walSummaryState {
 		if err := b.AdmitSetReturning(raw.Pos); err != nil {
 			return nil, err
 		}
@@ -162,7 +162,7 @@ func bindWALSummary(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 }
 func (n WALSummary) Validate() error {
 	arity := uint8(0)
-	if n.Kind == WALSummaryContents {
+	if n.Kind == walSummaryContents {
 		arity = 3
 	}
 	if n.Kind.Name() == "" || n.Arity != arity {
@@ -200,10 +200,10 @@ func (n WALSummary) Validate() error {
 }
 func (n WALSummary) unsupported() error {
 	mechanism := "physical WAL summary file listing"
-	if n.Kind == WALSummaryContents {
+	if n.Kind == walSummaryContents {
 		mechanism = "physical WAL summary file access"
 	}
-	if n.Kind == WALSummaryState {
+	if n.Kind == walSummaryState {
 		mechanism = "physical WAL summarizer state"
 	}
 	return expr.ErrorAt("0A000", n.Kind.Name()+" "+mechanism+" is unsupported in embedded mode", parser.Position{})
@@ -215,7 +215,7 @@ func (n WALSummary) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err := n.Validate(); err != nil {
 		return sqltype.Value{}, err
 	}
-	if n.Kind != WALSummaryState {
+	if n.Kind != walSummaryState {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: WAL summary set used as scalar")
 	}
 	return sqltype.Value{}, n.unsupported()
@@ -240,7 +240,7 @@ func (n WALSummary) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	if null {
 		return expr.NewSourceCursor(expr.SourceCursor{Type: n.Usage.Type, Exhausted: true}), nil
 	}
-	if n.Kind == WALSummaryContents {
+	if n.Kind == walSummaryContents {
 		timeline, err := values[0].Integer()
 		if err != nil {
 			return expr.SourceCursor{}, err

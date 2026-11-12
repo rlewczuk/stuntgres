@@ -6,10 +6,10 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-type ArgumentKind uint8
+type argumentKind uint8
 
 const (
-	BoundArgument ArgumentKind = iota
+	boundArgument argumentKind = iota
 	DeferredStringArgument
 	DeferredNullArgument
 	UnresolvedParameterArgument
@@ -24,7 +24,7 @@ type Argument struct {
 	Expression expr.Expr
 	Raw        parser.Expr
 	Usage      sqltype.Usage
-	Kind       ArgumentKind
+	Kind       argumentKind
 	// TypeInquiryUnknown is analyzer-confirmed logical UNKNOWN provenance,
 	// including an existing successful pseudo-cast no-op.
 	TypeInquiryUnknown *TypeInquiryUnknownArgument
@@ -40,10 +40,10 @@ type TypeInquiryUnknownArgument struct {
 	Chain    []expr.TransparentInputCast
 }
 
-type AnalysisIntent uint8
+type analysisIntent uint8
 
 const (
-	ComparisonArgument AnalysisIntent = iota
+	ComparisonArgument analysisIntent = iota
 	DirectDeferredArgument
 	StringTextArgument
 	StringOtherArgument
@@ -67,8 +67,8 @@ const (
 	CallableArgument
 )
 
-type AnalysisRequest struct{ Intent AnalysisIntent }
-type ArgumentAnalyzer interface {
+type AnalysisRequest struct{ Intent analysisIntent }
+type argumentAnalyzer interface {
 	AnalyzeArgument(parser.Expr, AnalysisRequest) (Argument, error)
 }
 
@@ -84,19 +84,19 @@ func OriginalArgument(b any, raw parser.Expr) (parser.Expr, bool) {
 	return raw, false
 }
 
-func ResolveAnyValue(visible, star bool, count int, usage sqltype.Usage) Resolution {
+func resolveAnyValue(visible, star bool, count int, usage sqltype.Usage) resolution {
 	if !visible || star || count != 1 {
 		return Missing
 	}
 	if !usage.Type.Concrete() {
-		return UnknownPolymorphic
+		return unknownPolymorphic
 	}
 	return Resolved
 }
 
 // Value windows use anyelement, with an implicit INT4 ordinal only for nth.
 // Signature selection precedes polymorphic resolution and value evaluation.
-func ResolveWindowValue(visible, star, nth bool, count int, value, ordinal, integer sqltype.Usage) (Resolution, sqltype.CoercionPlan) {
+func resolveWindowValue(visible, star, nth bool, count int, value, ordinal, integer sqltype.Usage) (resolution, sqltype.CoercionPlan) {
 	var plan sqltype.CoercionPlan
 	arity := 1
 	if nth {
@@ -113,13 +113,13 @@ func ResolveWindowValue(visible, star, nth bool, count int, value, ordinal, inte
 		}
 	}
 	if !value.Type.Concrete() {
-		return UnknownPolymorphic, plan
+		return unknownPolymorphic, plan
 	}
 	return Resolved, plan
 }
 
 // Ntile has one monomorphic INT4 formal, including unknown literals/parameters.
-func ResolveNtile(visible, star bool, count int, argument, integer sqltype.Usage) (Resolution, sqltype.CoercionPlan) {
+func resolveNtile(visible, star bool, count int, argument, integer sqltype.Usage) (resolution, sqltype.CoercionPlan) {
 	var plan sqltype.CoercionPlan
 	if !visible || star || count != 1 {
 		return Missing, plan
@@ -136,7 +136,7 @@ func ResolveNtile(visible, star bool, count int, argument, integer sqltype.Usage
 
 // Offset windows have anyelement value overloads at arity one/two, and
 // anycompatible value/default at arity three. Common-type choice is binder-owned.
-func ResolveWindowOffset(visible, star bool, count int, value, offset, integer sqltype.Usage) (Resolution, sqltype.CoercionPlan) {
+func resolveWindowOffset(visible, star bool, count int, value, offset, integer sqltype.Usage) (resolution, sqltype.CoercionPlan) {
 	var plan sqltype.CoercionPlan
 	if !visible || star || count < 1 || count > 3 {
 		return Missing, plan
@@ -149,15 +149,15 @@ func ResolveWindowOffset(visible, star bool, count int, value, offset, integer s
 		}
 	}
 	if count < 3 && !value.Type.Concrete() {
-		return UnknownPolymorphic, plan
+		return unknownPolymorphic, plan
 	}
 	return Resolved, plan
 }
 
-type CoercionIntent uint8
+type coercionIntent uint8
 
 const (
-	FinalizeArgument CoercionIntent = iota
+	FinalizeArgument coercionIntent = iota
 	LikeArgument
 	DirectFormalArgument
 	ExactFormalArgument
@@ -187,7 +187,7 @@ const (
 )
 
 type CoercionRequest struct {
-	Intent  CoercionIntent
+	Intent  coercionIntent
 	Target  sqltype.Usage
 	Plan    sqltype.CoercionPlan
 	Planned bool
@@ -200,40 +200,40 @@ type CoercionRequest struct {
 	AtRaw              bool
 	Label              string
 }
-type ArgumentCoercer interface {
+type argumentCoercer interface {
 	CoerceArgument(Argument, CoercionRequest) (expr.Expr, error)
 }
 
-type FunctionLabelIssue struct {
+type functionLabelIssue struct {
 	Malformed  bool
 	Positional bool
 	Duplicate  string
 	Position   parser.Position
 }
 
-func FunctionLabels(raw parser.FunctionExpr) FunctionLabelIssue {
+func FunctionLabels(raw parser.FunctionExpr) functionLabelIssue {
 	if len(raw.ArgNames) != 0 && len(raw.ArgNames) != len(raw.Args) {
-		return FunctionLabelIssue{Malformed: true}
+		return functionLabelIssue{Malformed: true}
 	}
 	named := false
 	for i, label := range raw.ArgNames {
 		if label.Text == "" {
 			if named {
-				return FunctionLabelIssue{Positional: true, Position: raw.Args[i].SourcePosition()}
+				return functionLabelIssue{Positional: true, Position: raw.Args[i].SourcePosition()}
 			}
 			continue
 		}
 		named = true
 		for _, previous := range raw.ArgNames[:i] {
 			if previous.Text == label.Text {
-				return FunctionLabelIssue{Duplicate: label.Text, Position: label.Pos}
+				return functionLabelIssue{Duplicate: label.Text, Position: label.Pos}
 			}
 		}
 	}
-	return FunctionLabelIssue{}
+	return functionLabelIssue{}
 }
 
-func AnalyzeDirectArguments(b ArgumentAnalyzer, raw []parser.Expr) ([]expr.Expr, []bool, error) {
+func analyzeDirectArguments(b argumentAnalyzer, raw []parser.Expr) ([]expr.Expr, []bool, error) {
 	var args []expr.Expr
 	var unknown []bool
 	if len(raw) <= 100 {

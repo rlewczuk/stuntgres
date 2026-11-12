@@ -18,7 +18,7 @@ type accessSpecialEligibilityBinder struct {
 	Binder
 	args       []Argument
 	analyzed   int
-	coerced    []CoercionIntent
+	coerced    []coercionIntent
 	signatures [][]string
 	rejection  error
 }
@@ -58,7 +58,7 @@ func TestAccessSpecialBinderEligibility(t *testing.T) {
 		Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "has_largeobject_privilege"}}},
 		Args: []parser.Expr{parser.LiteralExpr{}, parser.LiteralExpr{}, parser.LiteralExpr{}},
 	}
-	for _, first := range []ArgumentKind{DeferredStringArgument, UnresolvedParameterArgument} {
+	for _, first := range []argumentKind{DeferredStringArgument, UnresolvedParameterArgument} {
 		b := &accessSpecialEligibilityBinder{
 			args:      []Argument{{Kind: first}, {Kind: DeferredStringArgument}, {Usage: aclTestTypes[sqltype.Bool].Usage()}},
 			rejection: errors.New("full signature rejected"),
@@ -73,7 +73,7 @@ func TestAccessSpecialBinderEligibility(t *testing.T) {
 	}
 	_, err := bindAccessInquiry(b, raw)
 	var diagnostic *sqlstate.Error
-	if !errors.As(err, &diagnostic) || diagnostic.Code != "22P02" || diagnostic.Message != `invalid input syntax for type oid: "x"` || b.analyzed != 3 || !reflect.DeepEqual(b.coerced, []CoercionIntent{FinalizeArgument, FinalizeArgument}) || len(b.signatures) != 0 {
+	if !errors.As(err, &diagnostic) || diagnostic.Code != "22P02" || diagnostic.Message != `invalid input syntax for type oid: "x"` || b.analyzed != 3 || !reflect.DeepEqual(b.coerced, []coercionIntent{FinalizeArgument, FinalizeArgument}) || len(b.signatures) != 0 {
 		t.Fatal("eligible signature must reach real OID input failure", err, b.analyzed, b.coerced, b.signatures)
 	}
 }

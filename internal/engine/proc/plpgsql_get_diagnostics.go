@@ -26,11 +26,11 @@ func validPLDiagnosticsSource(source string, position parser.Position, d *parser
 	return true
 }
 
-func (p *PLProgram) compileDiagnostics(raw *parser.PLDiagnostics, scopes []*PLBlock) (*PLDiagnostics, error) {
+func (p *PLProgram) compileDiagnostics(raw *parser.PLDiagnostics, scopes []*PLBlock) (*plDiagnostics, error) {
 	if !parser.ValidPLDiagnostics(raw) {
 		return nil, fmt.Errorf("stuntgres: invalid PL diagnostics syntax")
 	}
-	checked := &PLDiagnostics{Stacked: raw.Stacked, Assignments: make([]PLDiagnosticAssignment, len(raw.Assignments))}
+	checked := &plDiagnostics{Stacked: raw.Stacked, Assignments: make([]plDiagnosticAssignment, len(raw.Assignments))}
 	for i, a := range raw.Assignments {
 		target, err := p.ResolveTarget(a.Target, scopes)
 		if err != nil {
@@ -52,7 +52,7 @@ func (p *PLProgram) compileDiagnostics(raw *parser.PLDiagnostics, scopes []*PLBl
 		if !scalar {
 			return nil, parser.PLPositionError("42601", fmt.Sprintf("%q is not a scalar variable", variable.Name), a.Target.SourcePosition())
 		}
-		checked.Assignments[i] = PLDiagnosticAssignment{Target: target, Item: a.Item}
+		checked.Assignments[i] = plDiagnosticAssignment{Target: target, Item: a.Item}
 	}
 	return checked, nil
 }

@@ -7,7 +7,7 @@ func (p *parser) xmlIDValue(value string) {
 	if p.saxDisabled || p.validXMLID(value) {
 		return
 	}
-	p.domainEvent("XML_DTD_XMLID_VALUE", p.joinMessage("xml:id : attribute value ", value, " is not an NCName"), Error, DTDValidityDomain)
+	p.domainEvent("XML_DTD_XMLID_VALUE", p.joinMessage("xml:id : attribute value ", value, " is not an NCName"), Error, dtdValidityDomain)
 }
 
 func (p *parser) validXMLID(value string) bool {

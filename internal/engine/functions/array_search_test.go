@@ -65,7 +65,7 @@ func TestArraySearchCarrierDemand(t *testing.T) {
 		t.Fatal(err)
 	}
 	args := []expr.Expr{arraySearchTestLiteral(payload), arraySearchTestLiteral(seven), arraySearchTestLiteral(start)}
-	call := NewArraySearch(expr.Info{Usage: integer.Usage()}, plan, args, "")
+	call := newArraySearch(expr.Info{Usage: integer.Usage()}, plan, args, "")
 	c := &arraySearchTestContext{Context: context.Background()}
 	got, err := call.Eval(c)
 	number, numberErr := got.Integer()
@@ -116,7 +116,7 @@ func TestArraySearchCarrierReconstruct(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return NewArraySearch(expr.Info{Usage: array.Usage()}, plan, []expr.Expr{arraySearchTestLiteral(payload), arraySearchTestLiteral(one)}, "pg_catalog")
+		return newArraySearch(expr.Info{Usage: array.Usage()}, plan, []expr.Expr{arraySearchTestLiteral(payload), arraySearchTestLiteral(one)}, "pg_catalog")
 	}
 	old, mapped := makeCall(source), makeCall(target)
 	ref, conflict := mapped.Plan.InputCollation()
@@ -158,33 +158,33 @@ func TestArraySearchSelectionFacts(t *testing.T) {
 	}{
 		{"array_position", 3, true, 2}, {"array_replace", 3, true, 3}, {"array_positions", 3, false, 2}, {"ARRAY_REMOVE", 2, false, 2},
 	} {
-		arity, valid := ArraySearchArity(tc.name, true, false, tc.count)
+		arity, valid := arraySearchArity(tc.name, true, false, tc.count)
 		if arity != tc.arity || valid != tc.valid {
 			t.Fatal(tc, arity, valid)
 		}
 	}
-	if _, valid := ArraySearchArity("array_position", false, false, 2); valid {
+	if _, valid := arraySearchArity("array_position", false, false, 2); valid {
 		t.Fatal("invisible signature")
 	}
-	if _, valid := ArraySearchArity("array_position", true, true, 2); valid {
+	if _, valid := arraySearchArity("array_position", true, true, 2); valid {
 		t.Fatal("named signature")
 	}
 	usage := array.Usage()
 	usage.Typmod = 8
-	leaf, valid := ArraySearchLeafUsage(usage)
+	leaf, valid := arraySearchLeafUsage(usage)
 	if !valid || leaf.Type != integer || leaf.Typmod != 8 || leaf.Collation != usage.Collation {
 		t.Fatal(leaf, valid)
 	}
-	if _, valid := ArraySearchLeafUsage(integer.Usage()); valid {
+	if _, valid := arraySearchLeafUsage(integer.Usage()); valid {
 		t.Fatal("scalar array slot")
 	}
 	args := []Argument{{Usage: array.Usage()}, {Usage: integer.Usage()}, {Usage: integer.Usage()}}
-	targets, valid := SelectArraySearch("array_position", args, array.Usage(), integer.Usage(), integer.Usage())
+	targets, valid := selectArraySearch("array_position", args, array.Usage(), integer.Usage(), integer.Usage())
 	if !valid || targets[0].Type != array || targets[1].Type != integer || targets[2].Type != integer {
 		t.Fatal(targets, valid)
 	}
 	args[2].Usage = types[sqltype.Text].Usage()
-	if _, valid := SelectArraySearch("array_position", args, array.Usage(), integer.Usage(), integer.Usage()); valid {
+	if _, valid := selectArraySearch("array_position", args, array.Usage(), integer.Usage(), integer.Usage()); valid {
 		t.Fatal("accepted nonimplicit start")
 	}
 }

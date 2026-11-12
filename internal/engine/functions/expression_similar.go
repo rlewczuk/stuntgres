@@ -105,13 +105,13 @@ func (e LikeEscape) Eval(c expr.Context) (sqltype.Value, error) {
 	}
 	return e.Provider.Evaluate(ctx, pattern, escape)
 }
-func SimilarShape(raw parser.OperatorExpr) bool {
+func similarShape(raw parser.OperatorExpr) bool {
 	return raw.SQLSimilar && len(raw.Args) == 2 && len(raw.Name.Parts) == 1
 }
-func SimilarEscapeShape(raw parser.FunctionExpr) (valid, omitted bool) {
+func similarEscapeShape(raw parser.FunctionExpr) (valid, omitted bool) {
 	return len(raw.Args) >= 1 && len(raw.Args) <= 2 && len(raw.Name.Parts) == 2 && raw.Name.Parts[0].Text == "pg_catalog" && raw.Name.Parts[1].Text == "similar_to_escape", len(raw.Args) == 1
 }
-func SimilarSubstringWrapper(raw []parser.Expr, defaultConsumer bool) bool {
+func similarSubstringWrapper(raw []parser.Expr, defaultConsumer bool) bool {
 	if defaultConsumer {
 		return true
 	}
@@ -133,7 +133,7 @@ func similarLiteralRaw(raw parser.Expr) bool {
 	}
 	return false
 }
-func CoerceSimilarSubstringArguments(b ArgumentCoercer, operands []Argument, text sqltype.Usage) (args [3]expr.Expr, err error) {
+func coerceSimilarSubstringArguments(b argumentCoercer, operands []Argument, text sqltype.Usage) (args [3]expr.Expr, err error) {
 	for i, operand := range operands {
 		args[i], err = b.CoerceArgument(operand, CoercionRequest{Intent: LikeArgument, Target: text})
 		if err != nil {
@@ -142,7 +142,7 @@ func CoerceSimilarSubstringArguments(b ArgumentCoercer, operands []Argument, tex
 	}
 	return args, nil
 }
-func LikeEscapeTarget(operands [2]Argument) sqltype.ID {
+func likeEscapeTarget(operands [2]Argument) sqltype.ID {
 	for _, operand := range operands {
 		if d := operand.Usage.Type; d != nil && d.BaseType().ID() == sqltype.Bytea {
 			return sqltype.Bytea
@@ -150,7 +150,7 @@ func LikeEscapeTarget(operands [2]Argument) sqltype.ID {
 	}
 	return sqltype.Text
 }
-func LikeEscapeAllowed(visible, variadic bool, operands [2]Argument, target sqltype.ID) bool {
+func likeEscapeAllowed(visible, variadic bool, operands [2]Argument, target sqltype.ID) bool {
 	if !visible || variadic {
 		return false
 	}
@@ -167,7 +167,7 @@ func LikeEscapeAllowed(visible, variadic bool, operands [2]Argument, target sqlt
 	}
 	return true
 }
-func CoerceLikeEscapeArguments(b ArgumentCoercer, operands [2]Argument, target sqltype.Usage) (pattern, escape expr.Expr, err error) {
+func coerceLikeEscapeArguments(b argumentCoercer, operands [2]Argument, target sqltype.Usage) (pattern, escape expr.Expr, err error) {
 	pattern, err = b.CoerceArgument(operands[0], CoercionRequest{Intent: LikeArgument, Target: target})
 	if err != nil {
 		return pattern, escape, err
@@ -175,19 +175,19 @@ func CoerceLikeEscapeArguments(b ArgumentCoercer, operands [2]Argument, target s
 	escape, err = b.CoerceArgument(operands[1], CoercionRequest{Intent: LikeArgument, Target: target})
 	return pattern, escape, err
 }
-func NewSimilar(info expr.Info, left, right expr.Expr, operator string, collation sqltype.CollationRef, conflict bool) (Similar, error) {
+func newSimilar(info expr.Info, left, right expr.Expr, operator string, collation sqltype.CollationRef, conflict bool) (Similar, error) {
 	provider, err := sqltype.BindSimilar(operator, left.ResultUsage(), right.ResultUsage(), info.Usage, collation, conflict)
 	return Similar{info, left, right, provider, operator}, err
 }
 func (e Similar) Reconstruct(info expr.Info, left, right expr.Expr, collation sqltype.CollationRef, conflict bool) (Similar, error) {
-	return NewSimilar(info, left, right, e.Operator, collation, conflict)
+	return newSimilar(info, left, right, e.Operator, collation, conflict)
 }
-func NewSimilarEscape(info expr.Info, pattern, escape expr.Expr, omitted bool) (SimilarEscape, error) {
+func newSimilarEscape(info expr.Info, pattern, escape expr.Expr, omitted bool) (SimilarEscape, error) {
 	provider, err := sqltype.BindSimilarEscape(pattern.ResultUsage(), escape.ResultUsage(), info.Usage)
 	return SimilarEscape{info, pattern, escape, provider, omitted}, err
 }
 func (e SimilarEscape) Reconstruct(info expr.Info, pattern, escape expr.Expr) (SimilarEscape, error) {
-	return NewSimilarEscape(info, pattern, escape, e.Omitted)
+	return newSimilarEscape(info, pattern, escape, e.Omitted)
 }
 
 // SimilarEscape implements expr.Composite.
@@ -200,13 +200,13 @@ func (e SimilarEscape) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr,
 	}
 	return rebuilt(e.Reconstruct(info, children[0], children[1]))
 }
-func NewSimilarSubstring(info expr.Info, args [3]expr.Expr, syntax parser.FunctionSyntax, wrapper bool) (SimilarSubstring, error) {
+func newSimilarSubstring(info expr.Info, args [3]expr.Expr, syntax parser.FunctionSyntax, wrapper bool) (SimilarSubstring, error) {
 	usages := [3]sqltype.Usage{args[0].ResultUsage(), args[1].ResultUsage(), args[2].ResultUsage()}
 	provider, err := sqltype.BindSimilarSubstring(usages, info.Usage, wrapper)
 	return SimilarSubstring{info, args, provider, syntax}, err
 }
 func (e SimilarSubstring) Reconstruct(info expr.Info, args [3]expr.Expr) (SimilarSubstring, error) {
-	return NewSimilarSubstring(info, args, e.Syntax, e.Provider.WrapperContext())
+	return newSimilarSubstring(info, args, e.Syntax, e.Provider.WrapperContext())
 }
 
 // SimilarSubstring implements expr.Composite.
@@ -221,12 +221,12 @@ func (e SimilarSubstring) Rebuild(info expr.Info, children []expr.Expr) (expr.Ex
 	copy(args[:], children)
 	return rebuilt(e.Reconstruct(info, args))
 }
-func NewLikeEscape(info expr.Info, pattern, escape expr.Expr) (LikeEscape, error) {
+func newLikeEscape(info expr.Info, pattern, escape expr.Expr) (LikeEscape, error) {
 	provider, err := sqltype.BindLikeEscape(pattern.ResultUsage(), escape.ResultUsage(), info.Usage)
 	return LikeEscape{info, pattern, escape, provider}, err
 }
 func (e LikeEscape) Reconstruct(info expr.Info, pattern, escape expr.Expr) (LikeEscape, error) {
-	return NewLikeEscape(info, pattern, escape)
+	return newLikeEscape(info, pattern, escape)
 }
 
 // LikeEscape implements expr.Composite.

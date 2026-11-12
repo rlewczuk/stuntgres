@@ -29,7 +29,7 @@ var SSLInfoMembers = [...]SSLInfoMember{
 	{Name: "ssl_extension_info", Result: 2249, Set: true},
 }
 
-func SSLInfoLookup(name string) (SSLInfoMember, bool) {
+func sslInfoLookup(name string) (SSLInfoMember, bool) {
 	for _, member := range SSLInfoMembers {
 		if member.Name == name {
 			return member, true
@@ -47,7 +47,7 @@ type SSLInfo struct {
 }
 
 func (n SSLInfo) Validate() error {
-	member, ok := SSLInfoLookup(n.Name)
+	member, ok := sslInfoLookup(n.Name)
 	if !ok || !n.Usage.Valid() || n.Usage.Type.ID() != member.Result || n.Usage != n.Usage.Type.Usage() {
 		return fmt.Errorf("stuntgres: invalid sslinfo signature")
 	}
@@ -79,7 +79,7 @@ func (n SSLInfo) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err := n.Validate(); err != nil {
 		return sqltype.Value{}, err
 	}
-	if member, _ := SSLInfoLookup(n.Name); member.Set {
+	if member, _ := sslInfoLookup(n.Name); member.Set {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: sslinfo requires a source invocation")
 	}
 	var arguments [1]sqltype.Value
@@ -106,7 +106,7 @@ func (n SSLInfo) Eval(ctx expr.Context) (sqltype.Value, error) {
 }
 
 func (n SSLInfo) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	if member, ok := SSLInfoLookup(n.Name); ok && member.Set {
+	if member, ok := sslInfoLookup(n.Name); ok && member.Set {
 		if _, err := evaluationContext(ctx); err != nil {
 			return expr.SourceCursor{}, err
 		}

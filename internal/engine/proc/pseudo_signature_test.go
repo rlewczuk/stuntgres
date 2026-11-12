@@ -70,7 +70,7 @@ func TestPseudoSignatureSafetyBoundary(t *testing.T) {
 			t.Fatal("genuine PL signature checks lost compiler restrictions", err)
 		}
 	}
-	if err := ValidatePseudoSignature([]sqltype.Usage{u[sqltype.Int4]}, []sqltype.Usage{u[sqltype.Int4]}, []Formal{{Mode: "i", Usage: u[sqltype.Int4]}}, PLpgSQLBody, false); err != nil {
+	if err := validatePseudoSignature([]sqltype.Usage{u[sqltype.Int4]}, []sqltype.Usage{u[sqltype.Int4]}, []Formal{{Mode: "i", Usage: u[sqltype.Int4]}}, PLpgSQLBody, false); err != nil {
 		t.Fatal("ordinary checked signature acceptance changed", err)
 	}
 }

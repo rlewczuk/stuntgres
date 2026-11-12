@@ -26,19 +26,19 @@ func (e DatetimeJustify) Eval(c expr.Context) (sqltype.Value, error) {
 	return e.Plan.Evaluate(ctx, value)
 }
 
-func ResolveDatetimeJustify(visible, variadic bool, args []Argument, interval sqltype.Usage) TemporalSelection {
+func resolveDatetimeJustify(visible, variadic bool, args []Argument, interval sqltype.Usage) temporalSelection {
 	if !visible || variadic || len(args) != 1 {
-		return TemporalSelection{Resolution: Missing}
+		return temporalSelection{Resolution: Missing}
 	}
 	if d := args[0].Usage.Type; d != nil {
 		if d.BaseType().ID() == sqltype.Time {
-			return TemporalSelection{Unsupported: "time to interval conversion is unsupported"}
+			return temporalSelection{Unsupported: "time to interval conversion is unsupported"}
 		}
 		if _, err := sqltype.PlanCoercion(args[0].Usage, interval, sqltype.Implicit); err != nil {
-			return TemporalSelection{Resolution: Missing}
+			return temporalSelection{Resolution: Missing}
 		}
 	}
-	return TemporalSelection{Selected: sqltype.Interval}
+	return temporalSelection{Selected: sqltype.Interval}
 }
 
 func (e DatetimeJustify) Reconstruct(info expr.Info, arg expr.Expr, retain func(*sqltype.Descriptor) *sqltype.Descriptor) (DatetimeJustify, bool, error) {

@@ -9,9 +9,9 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// CubeRoutine carries the installed result type selected by catalog authority.
+// cubeRoutine carries the installed result type selected by catalog authority.
 // The generic Binder interface does not gain a second type/name resolver.
-type CubeRoutine interface {
+type cubeRoutine interface {
 	InstalledRoutine
 	CubeDescriptor() *sqltype.Descriptor
 }
@@ -30,7 +30,7 @@ func bindCube(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if len(raw.Args) > 100 {
 		return nil, expr.ErrorAt("54023", "cannot pass more than 100 arguments to a function", raw.Pos)
 	}
-	if err := CallLabelError(raw); err != nil {
+	if err := callLabelError(raw); err != nil {
 		return nil, err
 	}
 	if len(raw.Args) < 1 || len(raw.Args) > 3 {
@@ -48,7 +48,7 @@ func bindCube(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if err != nil {
 		return nil, err
 	}
-	selected, ok := routine.(CubeRoutine)
+	selected, ok := routine.(cubeRoutine)
 	if !ok || raw.Variadic || raw.Star || len(raw.ArgNames) != 0 {
 		return nil, b.SignatureError(raw.Name, raw.Pos, installedArgumentNames(b, raw, args))
 	}

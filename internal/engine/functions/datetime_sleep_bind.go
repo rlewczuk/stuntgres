@@ -19,7 +19,7 @@ func bindDatetimeSleep(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		operands = make([]Argument, len(raw.Args))
 	}
 	for i, child := range raw.Args {
-		operand, err := AnalyzeDatetimeSleepArgument(b, child)
+		operand, err := analyzeDatetimeSleepArgument(b, child)
 		if err != nil {
 			return nil, err
 		}
@@ -34,26 +34,26 @@ func bindDatetimeSleep(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	signature := func() error {
 		names := make([]string, len(operands))
 		for i, operand := range operands {
-			names[i] = NamedArgumentType(raw, i, DiagnosticNameOrUnknown(operand.Usage.Type))
+			names[i] = NamedArgumentType(raw, i, diagnosticNameOrUnknown(operand.Usage.Type))
 		}
 		return ResolutionError(raw.Name, raw.Pos, names, false)
 	}
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
-	kind, id := DatetimeSleepDefinition(name)
-	if !DatetimeSleepShape(raw, visible, kind) {
+	kind, id := datetimeSleepDefinition(name)
+	if !datetimeSleepShape(raw, visible, kind) {
 		return nil, signature()
 	}
 	usage := b.Type(id).Usage()
-	if !DatetimeSleepCompatible(operands[0].Usage, usage) {
+	if !datetimeSleepCompatible(operands[0].Usage, usage) {
 		return nil, signature()
 	}
-	if decoration := DatetimeSleepDecoration(raw); decoration != "" {
+	if decoration := datetimeSleepDecoration(raw); decoration != "" {
 		if decoration == "(*)" {
 			return nil, expr.ErrorAt("42809", name+"(*) specified, but "+name+" is not an aggregate function", raw.Pos)
 		}
 		return nil, expr.ErrorAt("42809", decoration+" specified, but "+name+" is not an aggregate function", raw.Pos)
 	}
-	arg, err := CoerceDatetimeSleepArgument(b, operands[0], usage)
+	arg, err := coerceDatetimeSleepArgument(b, operands[0], usage)
 	if err != nil {
 		return nil, err
 	}
@@ -64,5 +64,5 @@ func bindDatetimeSleep(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if err != nil {
 		return nil, err
 	}
-	return NewDatetimeSleep(info, kind, arg, clockUsage)
+	return newDatetimeSleep(info, kind, arg, clockUsage)
 }

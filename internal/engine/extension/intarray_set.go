@@ -96,8 +96,8 @@ func IntarraySetProcedure(v catalog.Read, p *catalog.Procedure) (sqltype.Intarra
 	return sqltype.IntarraySetOperation(slot - IntarraySetProcedureStart), true
 }
 
-func (p *IntarrayProvider) stageSet(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
-	for slot := IntarraySetProcedureStart; slot < IntarraySetOperatorStart; slot++ {
+func (p *intarrayProvider) stageSet(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
+	for slot := IntarraySetProcedureStart; slot < intarraySetOperatorStart; slot++ {
 		name, signature, result, volatility := intarrayProcedureDeclaration(slot)
 		revision, err := stage.Revision()
 		if err != nil {
@@ -116,9 +116,9 @@ func (p *IntarrayProvider) stageSet(stage Stage, ext *catalog.Extension, owner a
 		if err != nil {
 			return err
 		}
-		op := &catalog.Operator{ObjectAddress: ext.Members[IntarraySetOperatorStart+i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: r.operator, Owner: owner, Left: 1007, Right: r.right, Result: r.result, Function: ext.Members[IntarraySetProcedureStart+i].ObjectID}
+		op := &catalog.Operator{ObjectAddress: ext.Members[intarraySetOperatorStart+i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: r.operator, Owner: owner, Left: 1007, Right: r.right, Result: r.result, Function: ext.Members[IntarraySetProcedureStart+i].ObjectID}
 		if r.commutator >= 0 {
-			op.Commutator = ext.Members[IntarraySetOperatorStart+r.commutator].ObjectID
+			op.Commutator = ext.Members[intarraySetOperatorStart+r.commutator].ObjectID
 		}
 		if i < 3 {
 			op.Restriction = ext.Members[IntarrayEstimatorStart+i].ObjectID

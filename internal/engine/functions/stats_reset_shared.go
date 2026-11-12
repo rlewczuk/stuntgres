@@ -36,7 +36,7 @@ type StatsResetShared struct {
 	Kind     StatsResetSharedKind
 	Argument expr.Expr
 }
-type StatsResetSharedRuntime interface {
+type statsResetSharedRuntime interface {
 	StatsResetShared(StatsResetSharedKind, sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
 }
 
@@ -138,7 +138,7 @@ func (n StatsResetShared) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if n.Kind == ResetBackendStats && value.IsNull() {
 		return sqltype.Null(n.Usage.Type), nil
 	}
-	runtime, ok := ctx.(StatsResetSharedRuntime)
+	runtime, ok := ctx.(statsResetSharedRuntime)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing shared statistics reset runtime")
 	}
@@ -206,7 +206,7 @@ func (n StatsResetShared) ValidateStoredProvider() error { return n.Validate() }
 func (StatsResetShared) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.StatsResetShared")
 }
-func namedStatsResetShared(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedStatsResetShared(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
 	if name == "pg_stat_reset_backend_stats" || !declaredTypes(declared, []sqltype.ID{sqltype.Text}) {
 		return nil, nil, false

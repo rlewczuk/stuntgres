@@ -77,25 +77,25 @@ func DatetimeMakeSignature(name string) (labels [7]string, types [7]sqltype.ID, 
 	return
 }
 
-type DatetimeMakeSelection struct {
+type datetimeMakeSelection struct {
 	Count, WrittenCount int
 	WrittenSlots        [7]uint8
 	Labels              [7]string
-	Resolution          Resolution
+	Resolution          resolution
 }
-type DatetimeMakePreparation struct {
+type datetimeMakePreparation struct {
 	types     *[7]sqltype.ID
-	selection DatetimeMakeSelection
+	selection datetimeMakeSelection
 	valid     bool
 	invalidAt int
 	Demand    TemporalDemand
 }
 
-func PrepareDatetimeMake(name string, visible, variadic bool, args []Argument, argNames []parser.Identifier, labels *[7]string, types *[7]sqltype.ID, count int, result sqltype.ID) DatetimeMakePreparation {
+func prepareDatetimeMake(name string, visible, variadic bool, args []Argument, argNames []parser.Identifier, labels *[7]string, types *[7]sqltype.ID, count int, result sqltype.ID) datetimeMakePreparation {
 	if !visible || variadic || result == 0 || len(args) > count {
-		return DatetimeMakePreparation{}
+		return datetimeMakePreparation{}
 	}
-	p := DatetimeMakePreparation{types: types, valid: true, invalidAt: len(args), selection: DatetimeMakeSelection{Count: count, WrittenCount: len(args)}}
+	p := datetimeMakePreparation{types: types, valid: true, invalidAt: len(args), selection: datetimeMakeSelection{Count: count, WrittenCount: len(args)}}
 	var supplied [7]bool
 	for i, arg := range args {
 		slot := i
@@ -135,25 +135,25 @@ func PrepareDatetimeMake(name string, visible, variadic bool, args []Argument, a
 	}
 	return p
 }
-func ResolveDatetimeMake(prepared DatetimeMakePreparation, args []Argument, types TemporalTypes) DatetimeMakeSelection {
+func resolveDatetimeMake(prepared datetimeMakePreparation, args []Argument, types temporalTypes) datetimeMakeSelection {
 	if !prepared.valid {
-		return DatetimeMakeSelection{Resolution: Missing}
+		return datetimeMakeSelection{Resolution: Missing}
 	}
 	for i, arg := range args {
 		if i == prepared.invalidAt {
-			return DatetimeMakeSelection{Resolution: Missing}
+			return datetimeMakeSelection{Resolution: Missing}
 		}
 		if arg.Usage.Type != nil {
 			target := prepared.types[prepared.selection.WrittenSlots[i]]
 			if _, err := sqltype.PlanCoercion(arg.Usage, types.Usage(target), sqltype.Implicit); err != nil {
-				return DatetimeMakeSelection{Resolution: Missing}
+				return datetimeMakeSelection{Resolution: Missing}
 			}
 		}
 	}
 	return prepared.selection
 }
 
-func DatetimeMakeIntrinsicStable(name string) bool { return name == "make_timestamptz" }
+func datetimeMakeIntrinsicStable(name string) bool { return name == "make_timestamptz" }
 
 func (e DatetimeMake) Reconstruct(info expr.Info, args [7]expr.Expr) (DatetimeMake, error) {
 	plan, err := sqltype.BindDatetimeMake(e.Plan.Name(), info.Usage.Type, e.Count)
@@ -240,7 +240,7 @@ func (e DatetimeMake) CaptureOperand(written int) (expr.Expr, error) {
 	return captureWrittenAt(e.Args[:], e.WrittenSlots[:], e.WrittenCount, e.Count, written)
 }
 
-func namedDatetimeMake(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedDatetimeMake(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
 	labels, types, count, result := DatetimeMakeSignature(name)
 	if raw.Variadic || result == 0 {

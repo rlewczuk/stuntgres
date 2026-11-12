@@ -22,7 +22,7 @@ func cubeCoordinateOwnerName(name string) bool {
 	return name == "->" || name == "~>"
 }
 
-func (p *CubeProvider) stageCoordinates(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef, typ *sqltype.Descriptor) error {
+func (p *cubeProvider) stageCoordinates(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef, typ *sqltype.Descriptor) error {
 	for i, member := range cubeCoordinateOperators {
 		revision, err := stage.Revision()
 		if err != nil {
@@ -40,7 +40,7 @@ func (p *CubeProvider) stageCoordinates(stage Stage, ext *catalog.Extension, own
 	return nil
 }
 
-func (p *CubeProvider) validateCoordinates(v catalog.Read, ext *catalog.Extension, base *catalog.Type) error {
+func (p *cubeProvider) validateCoordinates(v catalog.Read, ext *catalog.Extension, base *catalog.Type) error {
 	for i, member := range cubeCoordinateOperators {
 		address := ext.Members[cubeCoordinateOperatorStart+i]
 		op, ok := v.Operator(address)

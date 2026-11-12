@@ -99,7 +99,7 @@ func bindVerifyHeapam(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	}
 	return routine.Attach(VerifyHeapam{Info: b.Info(shape.Usage(), raw.Pos, properties), Args: args})
 }
-func namedVerifyHeapam(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedVerifyHeapam(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	if raw.Variadic || !declaredTypes(declared, verifyHeapamTypes[:]) {
 		return nil, nil, false
 	}
@@ -127,7 +127,7 @@ func (n VerifyHeapam) Substitute(info expr.Info, children []expr.Expr) (expr.Exp
 }
 func (VerifyHeapam) SourceAdmission() (bool, bool) { return true, true }
 
-type VerifyHeapamRuntime interface {
+type verifyHeapamRuntime interface {
 	VerifyHeapam([6]sqltype.Value, *sqltype.Descriptor) ([]sqltype.Value, error)
 }
 
@@ -145,7 +145,7 @@ func (n VerifyHeapam) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 		return expr.SourceCursor{}, err
 	}
 	defer body.Leave()
-	runtime, ok := ctx.(VerifyHeapamRuntime)
+	runtime, ok := ctx.(verifyHeapamRuntime)
 	if !ok {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing verify_heapam statement runtime")
 	}

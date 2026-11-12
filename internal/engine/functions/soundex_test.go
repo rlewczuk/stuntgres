@@ -32,7 +32,7 @@ func TestSoundexKernel(t *testing.T) {
 	}{
 		{"Anne", "Ann", 4}, {"Anne", "Andrew", 2}, {"Anne", "Margaret", 0}, {"", "", 4}, {"", "!?", 4}, {"", "A", 0}, {"A", "B", 3},
 	} {
-		got, err := SoundexDifference(context.Background(), tc.left, tc.right)
+		got, err := soundexDifference(context.Background(), tc.left, tc.right)
 		if err != nil || got != tc.want {
 			t.Fatal(tc, got, err)
 		}
@@ -47,12 +47,12 @@ func TestSoundexKernel(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := SoundexDifference(ctx, "", ""); !errors.Is(err, context.Canceled) {
+	if _, err := soundexDifference(ctx, "", ""); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
 	// A score uses fixed buffers, never temporary output strings/input copies.
 	input := strings.Repeat("a", 65536)
-	if n := testing.AllocsPerRun(10, func() { _, _ = SoundexDifference(context.Background(), input, input) }); n != 0 {
+	if n := testing.AllocsPerRun(10, func() { _, _ = soundexDifference(context.Background(), input, input) }); n != 0 {
 		t.Fatal("difference allocations", n)
 	}
 }
@@ -69,7 +69,7 @@ func TestSoundexExpression(t *testing.T) {
 			t.Fatal(tc, got)
 		}
 	}
-	if SoundexInput("soundex", []Argument{{Usage: integer.Usage()}}, text.Usage()) != Missing {
+	if soundexInput("soundex", []Argument{{Usage: integer.Usage()}}, text.Usage()) != Missing {
 		t.Fatal("implicit integer-to-text overload admitted")
 	}
 	var order []int

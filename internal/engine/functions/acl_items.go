@@ -94,7 +94,7 @@ const aclScanCheckMask = 255
 
 // checkACLValue validates an aclitem[] argument: one dimension, no NULL
 // items, and every item of the statement's own ACL authority.
-func checkACLValue(ctx context.Context, source ACLAuthoritySource, array sqltype.Value) error {
+func checkACLValue(ctx context.Context, source aclAuthoritySource, array sqltype.Value) error {
 	if array.ArrayRank() != 1 {
 		return sqlstate.New("22023", "ACL arrays must be one-dimensional")
 	}
@@ -132,7 +132,7 @@ func checkACLValue(ctx context.Context, source ACLAuthoritySource, array sqltype
 
 // aclContains is aclitem[] @> aclitem: some item has the grantee and
 // grantor and covers the privileges and grant options.
-func aclContains(ctx context.Context, source ACLAuthoritySource, array, item sqltype.Value) (bool, error) {
+func aclContains(ctx context.Context, source aclAuthoritySource, array, item sqltype.Value) (bool, error) {
 	if err := checkACLValue(ctx, source, array); err != nil {
 		return false, err
 	}
@@ -160,10 +160,10 @@ func aclContains(ctx context.Context, source ACLAuthoritySource, array, item sql
 	return false, ctx.Err()
 }
 
-// ACLExplodeCursor is one aclexplode invocation. It owns only its input and
+// aclExplodeCursor is one aclexplode invocation. It owns only its input and
 // progress, not a materialized rowset; the engine's set-returning function
 // scan drives it.
-type ACLExplodeCursor struct {
+type aclExplodeCursor struct {
 	array                     sqltype.Value
 	index                     int
 	remaining                 uint32
@@ -172,11 +172,11 @@ type ACLExplodeCursor struct {
 }
 
 // Close releases the input; later Next calls report no row.
-func (s *ACLExplodeCursor) Close() { *s = ACLExplodeCursor{closed: true} }
+func (s *aclExplodeCursor) Close() { *s = aclExplodeCursor{closed: true} }
 
 // Next returns the next (grantor, grantee, privilege_type, is_grantable)
 // record of shape, one per granted privilege bit, or false at the end.
-func (s *ACLExplodeCursor) Next(ctx context.Context, shape *sqltype.Descriptor) (sqltype.Value, bool, error) {
+func (s *aclExplodeCursor) Next(ctx context.Context, shape *sqltype.Descriptor) (sqltype.Value, bool, error) {
 	if err := ctx.Err(); err != nil {
 		s.Close()
 		return sqltype.Value{}, false, err

@@ -114,7 +114,7 @@ func bindPgstattupleStats(b Binder, raw parser.FunctionExpr) (expr.Expr, error) 
 	n.Info = b.Info(shape.Usage(), raw.Pos, expr.MergeProperties(expr.Properties{Volatility: expr.Volatile, StageDependent: true}, child.Properties()))
 	return routine.Attach(n)
 }
-func namedPgstattupleStats(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedPgstattupleStats(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	slots, ok := namedSlots(raw, []string{"relname"}, 1)
 	if !ok || raw.Variadic || len(args) != 1 || len(declared) != 1 || declared[0].Type == nil || declared[0].Type.ID() != sqltype.Text && declared[0].Type.ID() != sqltype.Regclass {
 		return nil, nil, false

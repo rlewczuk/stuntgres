@@ -25,7 +25,7 @@ func EarthFunctionName(name string) bool {
 	return false
 }
 
-type EarthRoutine interface {
+type earthRoutine interface {
 	InstalledRoutine
 	EarthDescriptor() *sqltype.Descriptor
 }
@@ -43,14 +43,14 @@ func bindEarthCoordinate(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		}
 		operands[i] = o
 	}
-	if err := CallLabelError(raw); err != nil {
+	if err := callLabelError(raw); err != nil {
 		return nil, err
 	}
 	routine, err := b.InstalledRoutine(raw.Name, EarthdistanceExtension, "")
 	if err != nil {
 		return nil, err
 	}
-	selected, ok := routine.(EarthRoutine)
+	selected, ok := routine.(earthRoutine)
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
 	op := sqltype.EarthOperation(255)
 	for candidate := sqltype.EarthRadiusOperation; candidate <= sqltype.EarthBox; candidate++ {
@@ -108,9 +108,9 @@ const (
 	EarthBoxInlining
 )
 
-// EarthCoordinateRuntime exposes already-captured command policy. Diagnostic
+// earthCoordinateRuntime exposes already-captured command policy. Diagnostic
 // names are resolved from checked current declarations only after body failure.
-type EarthCoordinateRuntime interface {
+type earthCoordinateRuntime interface {
 	EarthCoordinatePreserveParameterDemand() bool
 	EarthCoordinateDiagnosticNames(EarthCoordinate) (routine, helper string, err error)
 	EarthCoordinateBody(EarthCoordinate, []sqltype.Value, bool) (sqltype.Value, error)
@@ -218,13 +218,13 @@ func (e EarthCoordinate) Eval(c expr.Context) (sqltype.Value, error) {
 	}
 	conversionDemand, boxContext := e.BoxConversionDemand, e.BoxContext
 	if e.Plan.Operation() == sqltype.EarthBox && !conversionDemand {
-		runtime, ok := c.(EarthCoordinateRuntime)
+		runtime, ok := c.(earthCoordinateRuntime)
 		if !ok {
 			return sqltype.Value{}, fmt.Errorf("stuntgres: missing earth coordinate runtime")
 		}
 		conversionDemand, boxContext = e.BoxExecutionRoute(runtime.EarthCoordinatePreserveParameterDemand())
 	}
-	runtime, ok := c.(EarthCoordinateRuntime)
+	runtime, ok := c.(earthCoordinateRuntime)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing earth coordinate runtime")
 	}

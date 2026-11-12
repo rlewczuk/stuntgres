@@ -15,7 +15,7 @@ func TestCatalogInquiryGroupProperties(t *testing.T) {
 	second.Property = expr.Properties{StageDependent: true, RuntimeDomainConversion: true}
 	children := []expr.Expr{first, second}
 	want := expr.Properties{Volatility: expr.Volatile, RowDependent: true, ParameterDependent: true, StageDependent: true, DomainDependent: true, RuntimeDomainConversion: true}
-	index := IndexProperty{Kind: WholeIndexProperty, Info: expr.Info{Property: expr.Properties{StageDependent: true}}}
+	index := indexProperty{Kind: WholeIndexProperty, Info: expr.Info{Property: expr.Properties{StageDependent: true}}}
 	deparse := Deparse{Signature: DeparseViewOID, Info: expr.Info{Property: expr.Properties{StageDependent: true}}}
 	originalIndex, originalDeparse := index, deparse
 	for _, tc := range []struct {

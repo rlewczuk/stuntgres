@@ -52,26 +52,26 @@ func CopyRelationKind(relation *catalog.Relation, from bool) error {
 
 // Physical input keeps its immediate codec/default/constraint events. Eligible
 // COPY buffers then own a distinct insertion flush, unlike ordinary INSERT.
-type CopyInsertionCursor interface {
+type copyInsertionCursor interface {
 	InsertionOrigin() (line int64, textBytes int)
 }
 
-type CopyInsertionBuffer struct {
+type copyInsertionBuffer struct {
 	Group     *partition.InsertGroup
 	Positions []int
 }
 
-type CopyInsertionState struct {
-	Cursor       CopyInsertionCursor
+type copyInsertionState struct {
+	Cursor       copyInsertionCursor
 	single       bool
 	First, Bytes int
 	Lines        []int64
-	Buffers      []CopyInsertionBuffer
+	Buffers      []copyInsertionBuffer
 	Groups       map[*partition.InsertGroup]int
 }
 
-func NewCopyInsertionState(cursor CopyInsertionCursor, b analyze.Binding) *CopyInsertionState {
-	state := &CopyInsertionState{Cursor: cursor}
+func newCopyInsertionState(cursor copyInsertionCursor, b analyze.Binding) *copyInsertionState {
+	state := &copyInsertionState{Cursor: cursor}
 	for _, expression := range b.Insert.Defaults {
 		if exec.PlannedPhysicalVolatility(expression, true) == expr.Volatile {
 			state.single = true
@@ -81,11 +81,11 @@ func NewCopyInsertionState(cursor CopyInsertionCursor, b analyze.Binding) *CopyI
 	return state
 }
 
-func (state *CopyInsertionState) Full() bool {
+func (state *copyInsertionState) Full() bool {
 	return state.single || len(state.Lines) >= 1000 || state.Bytes >= 65535
 }
 
-func CopyInsertionDiagnostic(err error, relation string, line int64) error {
+func copyInsertionDiagnostic(err error, relation string, line int64) error {
 	var record *sqlstate.Error
 	if !errors.As(err, &record) {
 		return err

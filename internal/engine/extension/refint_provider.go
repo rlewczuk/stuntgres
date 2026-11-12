@@ -9,33 +9,33 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-// RefintProvider owns the two immutable stock declarations, not their SQL names.
-type RefintProvider struct{ control catalog.ExtensionControl }
+// refintProvider owns the two immutable stock declarations, not their SQL names.
+type refintProvider struct{ control catalog.ExtensionControl }
 
-var StockRefint = &RefintProvider{control: catalog.ExtensionControl{Version: "1.0", Superuser: true, Relocatable: true, Comment: new("functions for implementing referential integrity (obsolete)")}}
+var StockRefint = &refintProvider{control: catalog.ExtensionControl{Version: "1.0", Superuser: true, Relocatable: true, Comment: new("functions for implementing referential integrity (obsolete)")}}
 var refintSymbols = [...]string{"check_primary_key", "check_foreign_key"}
 
-func (p *RefintProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
-func (*RefintProvider) Versions() catalog.ExtensionVersions {
+func (p *refintProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
+func (*refintProvider) Versions() catalog.ExtensionVersions {
 	return catalog.ExtensionVersions{Bases: []string{"1.0"}}
 }
-func RefintProviderOf(d *catalog.Procedure) *RefintProvider {
+func RefintProviderOf(d *catalog.Procedure) *refintProvider {
 	if d == nil {
 		return nil
 	}
-	p, _ := d.Implementation.(*RefintProvider)
+	p, _ := d.Implementation.(*refintProvider)
 	return p
 }
-func (p *RefintProvider) ValidateProcedure(v catalog.Read, d *catalog.Procedure) error {
+func (p *refintProvider) ValidateProcedure(v catalog.Read, d *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, d, p)
 }
-func (p *RefintProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
+func (p *refintProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
 	return ValidateCurrentInstallation(v, e, p)
 }
-func (p *RefintProvider) SupportsDMLTrigger(d *catalog.Procedure) bool {
+func (p *refintProvider) SupportsDMLTrigger(d *catalog.Procedure) bool {
 	return p == StockRefint && d != nil && d.Implementation == p && d.Origin.Valid(d.Address()) && d.Origin.Installation.Implementation == p && d.Origin.Declaration < len(refintSymbols) && d.SQL == nil && d.Builtin == nil && d.RoutineKind == catalog.FunctionRoutine && d.Result == 2279 && d.Signature == ""
 }
-func (p *RefintProvider) validateRecipe(v catalog.Read, e *catalog.Extension) error {
+func (p *refintProvider) validateRecipe(v catalog.Read, e *catalog.Extension) error {
 	if p != StockRefint || !currentManifest(v, e) || e.Name() != "refint" || e.Version != "1.0" || len(e.Members) != 2 {
 		return fmt.Errorf("stuntgres: invalid refint manifest")
 	}
@@ -50,7 +50,7 @@ func (p *RefintProvider) validateRecipe(v catalog.Read, e *catalog.Extension) er
 	}
 	return nil
 }
-func (p *RefintProvider) Stage(s Stage, e *catalog.Extension, owner authorization.PrincipalRef) error {
+func (p *refintProvider) Stage(s Stage, e *catalog.Extension, owner authorization.PrincipalRef) error {
 	for slot, name := range refintSymbols {
 		oid, err := s.AllocateOID()
 		if err != nil {

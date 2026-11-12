@@ -7,31 +7,31 @@ import (
 	"stuntgres/internal/engine/ids"
 )
 
-// BtreeGinProvider owns the released scalar GIN installation, not a C loader.
+// btreeGinProvider owns the released scalar GIN installation, not a C loader.
 // Nonzero size makes independently constructed providers distinct authorities.
-type BtreeGinProvider struct{ identity byte }
+type btreeGinProvider struct{ identity byte }
 
-var StockBtreeGin = &BtreeGinProvider{}
+var StockBtreeGin = &btreeGinProvider{}
 
-func (*BtreeGinProvider) Control() catalog.ExtensionControl {
+func (*btreeGinProvider) Control() catalog.ExtensionControl {
 	return catalog.ExtensionControl{Version: "1.3", Superuser: true, Trusted: true, Relocatable: true, Comment: new("support for indexing common datatypes in GIN")}
 }
-func (*BtreeGinProvider) Versions() catalog.ExtensionVersions {
+func (*btreeGinProvider) Versions() catalog.ExtensionVersions {
 	return catalog.ExtensionVersions{Bases: []string{"1.3"}}
 }
-func (p *BtreeGinProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
+func (p *btreeGinProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
 	if p != StockBtreeGin {
 		return InvalidProviderDescriptor()
 	}
 	return ValidateCurrentInstallation(v, e, p)
 }
-func (p *BtreeGinProvider) ValidateProcedure(v catalog.Read, d *catalog.Procedure) error {
+func (p *btreeGinProvider) ValidateProcedure(v catalog.Read, d *catalog.Procedure) error {
 	if p != StockBtreeGin {
 		return InvalidProviderDescriptor()
 	}
 	return ValidateProcedureOrigin(v, d, p)
 }
-func (p *BtreeGinProvider) validateRecipe(v catalog.Read, e *catalog.Extension) error {
+func (p *btreeGinProvider) validateRecipe(v catalog.Read, e *catalog.Extension) error {
 	if p != StockBtreeGin || !currentManifest(v, e) || e.Version != "1.3" || len(e.Members) != btreeGinMemberCount {
 		return InvalidProviderDescriptor()
 	}
@@ -203,7 +203,7 @@ func (spec btreeGinClass) memberOwner(class ids.ObjectAddress, number int, suppo
 	return ids.ObjectAddress{}
 }
 
-type BtreeGinBindings struct {
+type btreeGinBindings struct {
 	Support, Search [5]ids.OID
 	SearchType      ids.OID
 }
@@ -211,9 +211,9 @@ type BtreeGinBindings struct {
 // BtreeGinClassBindings authenticates the original installation and its exact
 // support/search graph independently of current names, owners and membership.
 // The returned IDs are mapped destination declarations, never source handles.
-func BtreeGinClassBindings(v catalog.Read, c *catalog.OperatorClass) (BtreeGinBindings, error) {
-	invalid := func() (BtreeGinBindings, error) {
-		return BtreeGinBindings{}, fmt.Errorf("stuntgres: invalid btree_gin class binding")
+func BtreeGinClassBindings(v catalog.Read, c *catalog.OperatorClass) (btreeGinBindings, error) {
+	invalid := func() (btreeGinBindings, error) {
+		return btreeGinBindings{}, fmt.Errorf("stuntgres: invalid btree_gin class binding")
 	}
 	if c == nil || catalog.ValidateInstalledClassOrigin(v, c) != nil || !c.Origin.Valid(c.Address()) {
 		return invalid()
@@ -254,7 +254,7 @@ func BtreeGinClassBindings(v catalog.Read, c *catalog.OperatorClass) (BtreeGinBi
 			return invalid()
 		}
 		if err := provider.Validate(v, procedure); err != nil {
-			return BtreeGinBindings{}, err
+			return btreeGinBindings{}, err
 		}
 	}
 	if _, ok := v.FamilySupport(c.Family, c.InputType, c.InputType, 6); ok {
@@ -271,5 +271,5 @@ func BtreeGinClassBindings(v catalog.Read, c *catalog.OperatorClass) (BtreeGinBi
 			return invalid()
 		}
 	}
-	return BtreeGinBindings{Support: routines, Search: spec.operators, SearchType: spec.search}, nil
+	return btreeGinBindings{Support: routines, Search: spec.operators, SearchType: spec.search}, nil
 }

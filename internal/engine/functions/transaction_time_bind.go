@@ -13,7 +13,7 @@ func bindTransactionTime(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	var names []string
 	if len(raw.Args) != 0 {
 		var err error
-		names, err = ArgumentTypeNames(b, raw)
+		names, err = argumentTypeNames(b, raw)
 		if err != nil {
 			return nil, err
 		}
@@ -24,14 +24,14 @@ func bindTransactionTime(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if len(raw.Args) > 100 {
 		return nil, expr.ErrorAt("54023", "cannot pass more than 100 arguments to a function", raw.Pos)
 	}
-	if err := CallLabelError(raw); err != nil {
+	if err := callLabelError(raw); err != nil {
 		return nil, err
 	}
 	visible, err := b.BuiltinVisible(raw.Name)
 	if err != nil {
 		return nil, err
 	}
-	if !TransactionTimeAllowed(raw, visible, kind) {
+	if !transactionTimeAllowed(raw, visible, kind) {
 		return nil, b.SignatureError(raw.Name, raw.Pos, names)
 	}
 	name := kind.Name()

@@ -57,7 +57,7 @@ func (p *UnaccentProvider) Stage(stage Stage, ext *catalog.Extension, owner auth
 			proc.Dictionary = ext.Members[5]
 		}
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return MemberConflict(proc, ext.TargetNamespace)
+			return memberConflict(proc, ext.TargetNamespace)
 		}
 		if err := stage.Create(proc); err != nil {
 			return err
@@ -83,7 +83,7 @@ func (p *UnaccentProvider) Stage(stage Stage, ext *catalog.Extension, owner auth
 	}
 	tmpl := &catalog.TSTemplate{ObjectAddress: ext.Members[4], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: rev, ObjectName: "unaccent", Init: helpers[0], Lexize: helpers[1], Implementation: p}
 	if stage.LookupName(catalog.DescriptorNameKey(tmpl)) != (ids.ObjectAddress{}) {
-		return MemberConflict(tmpl, ext.TargetNamespace)
+		return memberConflict(tmpl, ext.TargetNamespace)
 	}
 	if err := stage.Create(tmpl); err != nil {
 		return err
@@ -96,7 +96,7 @@ func (p *UnaccentProvider) Stage(stage Stage, ext *catalog.Extension, owner auth
 	dict.Options = []catalog.DictionaryOption{{Name: "rules", Value: "unaccent", Supplied: true}}
 	dict.Runtime = functions.StockUnaccent
 	if stage.LookupName(catalog.DescriptorNameKey(dict)) != (ids.ObjectAddress{}) {
-		return MemberConflict(dict, ext.TargetNamespace)
+		return memberConflict(dict, ext.TargetNamespace)
 	}
 	return stage.Create(dict)
 }

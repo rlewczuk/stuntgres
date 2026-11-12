@@ -8,7 +8,7 @@ import (
 
 // Lexical scopes also carry their non-owning control tokens. Synthetic variable
 // overlays have no token and cannot become transfer targets.
-func resolvePLControl(raw *parser.PLTransfer, pos parser.Position, scopes []*PLBlock) (*PLControl, error) {
+func resolvePLControl(raw *parser.PLTransfer, pos parser.Position, scopes []*PLBlock) (*plControl, error) {
 	for i := len(scopes) - 1; i >= 0; i-- {
 		block := scopes[i]
 		if block.Control == nil {

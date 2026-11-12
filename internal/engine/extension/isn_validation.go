@@ -41,7 +41,7 @@ func validateIsnDeclarations(v catalog.Read, ext *catalog.Extension) error {
 				return err
 			}
 		case *catalog.Cast:
-			pair := isnCastPairs[slot-IsnCastStart]
+			pair := isnCastPairs[slot-isnCastStart]
 			context, method, function := "a", "b", ids.ObjectAddress{}
 			if pair[0] == 0 {
 				context, method, function = "e", "f", ext.Members[IsnConversionStart+pair[1]-1]

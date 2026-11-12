@@ -5,8 +5,8 @@ import (
 	"strings"
 )
 
-// NormalizeDocument uses the already captured parser and dictionary chain.
-type NormalizeDocument func(string) ([]LexicalPosition, error)
+// normalizeDocument uses the already captured parser and dictionary chain.
+type normalizeDocument func(string) ([]LexicalPosition, error)
 
 func addNode(nodes *[]queryNode, n queryNode) int {
 	*nodes = append(*nodes, n)
@@ -15,7 +15,7 @@ func addNode(nodes *[]queryNode, n queryNode) int {
 func joinNode(nodes *[]queryNode, op byte, left, right, distance int) int {
 	return addNode(nodes, queryNode{op: op, left: left, right: right, distance: uint16(distance)})
 }
-func expandOperand(ctx context.Context, nodes *[]queryNode, source queryNode, normalize NormalizeDocument, phrase bool) (int, error) {
+func expandOperand(ctx context.Context, nodes *[]queryNode, source queryNode, normalize normalizeDocument, phrase bool) (int, error) {
 	positions, err := normalize(source.word)
 	if err != nil {
 		return 0, err
@@ -80,7 +80,7 @@ func expandOperand(ctx context.Context, nodes *[]queryNode, source queryNode, no
 
 // ConvertQuery constructs one owned postorder arena. The boolean distinguishes
 // an empty grammar from operands that normalized entirely to stopwords.
-func ConvertQuery(ctx context.Context, kind ConversionKind, text string, normalize NormalizeDocument) (*Query, bool, error) {
+func ConvertQuery(ctx context.Context, kind ConversionKind, text string, normalize normalizeDocument) (*Query, bool, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, false, err
 	}
@@ -235,7 +235,7 @@ func webOR(ctx context.Context, text string, at int) (bool, error) {
 
 // Web input has operand/operator states, but no strict tsquery punctuation.
 // Quoted and unquoted spans both normalize through the document parser.
-func webQuery(ctx context.Context, text string, normalize NormalizeDocument) (*Query, bool, error) {
+func webQuery(ctx context.Context, text string, normalize normalizeDocument) (*Query, bool, error) {
 	q := &Query{root: -1}
 	conjunction, disjunction := -1, -1
 	negate, pendingOR := 0, false

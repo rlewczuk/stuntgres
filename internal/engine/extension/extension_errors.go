@@ -7,7 +7,7 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func MemberConflict(d catalog.Descriptor, ns ids.ObjectAddress) error {
+func memberConflict(d catalog.Descriptor, ns ids.ObjectAddress) error {
 	err := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR"}
 	switch d := d.(type) {
 	case *catalog.Procedure:
@@ -44,11 +44,11 @@ func MemberConflict(d catalog.Descriptor, ns ids.ObjectAddress) error {
 	return err
 }
 
-func NameConflict(name string) error {
+func nameConflict(name string) error {
 	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "23505", Message: `duplicate key value violates unique constraint "pg_extension_name_index"`, Detail: fmt.Sprintf("Key (extname)=(%s) already exists.", name), Schema: "pg_catalog", Table: "pg_extension", Constraint: "pg_extension_name_index"}
 }
 
-func VersionError(version string) error {
+func versionError(version string) error {
 	if detail := catalog.ExtensionNameDetail(version, true); detail != "" {
 		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: fmt.Sprintf(`invalid extension version name: "%s"`, version), Detail: detail}
 	}

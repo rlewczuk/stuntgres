@@ -6,8 +6,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (n IndexProperty) Children() []expr.Expr { return n.children() }
-func (n IndexProperty) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (n indexProperty) Children() []expr.Expr { return n.children() }
+func (n indexProperty) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("index property", children, n.Kind.count()); err != nil {
 		return nil, err
 	}
@@ -19,12 +19,12 @@ func (n IndexProperty) Substitute(info expr.Info, children []expr.Expr) (expr.Ex
 	}
 	return n, nil
 }
-func (n IndexProperty) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (n indexProperty) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	next, err := n.Substitute(info, children)
 	if err != nil {
 		return nil, err
 	}
-	n = next.(IndexProperty)
+	n = next.(indexProperty)
 	if n.Kind != AccessMethodProperty {
 		n.oidPlan, err = sqltype.PlanCoercion(n.Args[0].ResultUsage(), n.oidUsage, sqltype.Implicit)
 		if err != nil {
@@ -33,7 +33,7 @@ func (n IndexProperty) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr,
 	}
 	return n, nil
 }
-func (n IndexProperty) Retag(info expr.Info, children []expr.Expr, changed bool, env expr.Retag) (expr.Expr, bool, error) {
+func (n indexProperty) Retag(info expr.Info, children []expr.Expr, changed bool, env expr.Retag) (expr.Expr, bool, error) {
 	if err := checkChildren("index property", children, n.Kind.count()); err != nil {
 		return nil, false, err
 	}
@@ -53,15 +53,15 @@ func (n IndexProperty) Retag(info expr.Info, children []expr.Expr, changed bool,
 }
 
 // Keep the historical analyzed-property fallback, including eliminated arms.
-func (n IndexProperty) IntrinsicVolatility() expr.Volatility { return n.Property.Volatility }
-func (IndexProperty) PlanningFold() expr.Fold                { return expr.FoldNever }
-func (IndexProperty) PreflightFold() expr.Preflight          { return expr.PreflightChildren }
-func (IndexProperty) LooksLikeFunction() bool                { return true }
-func (n IndexProperty) SnapshotDemand(func(expr.Expr) bool) (bool, bool, bool) {
+func (n indexProperty) IntrinsicVolatility() expr.Volatility { return n.Property.Volatility }
+func (indexProperty) PlanningFold() expr.Fold                { return expr.FoldNever }
+func (indexProperty) PreflightFold() expr.Preflight          { return expr.PreflightChildren }
+func (indexProperty) LooksLikeFunction() bool                { return true }
+func (n indexProperty) SnapshotDemand(func(expr.Expr) bool) (bool, bool, bool) {
 	return true, false, false
 }
-func (n IndexProperty) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
-	o, ok := other.(IndexProperty)
+func (n indexProperty) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
+	o, ok := other.(indexProperty)
 	if !ok || n.Kind != o.Kind {
 		return false
 	}
@@ -72,7 +72,7 @@ func (n IndexProperty) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr
 	}
 	return true
 }
-func (n IndexProperty) Render() (expr.Rendering, error) {
+func (n indexProperty) Render() (expr.Rendering, error) {
 	if err := validateStoredIndexPropertyExpression(n); err != nil {
 		return expr.Rendering{}, err
 	}
@@ -87,17 +87,17 @@ func (n IndexProperty) Render() (expr.Rendering, error) {
 	}
 	return spec, nil
 }
-func (n IndexProperty) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
+func (n indexProperty) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	if kind != expr.CaptureFunction {
 		return expr.CaptureOperands{}, false, nil
 	}
 	return captureShape(n.Kind.count(), len(n.Args))
 }
-func (n IndexProperty) CaptureOperand(written int) (expr.Expr, error) {
+func (n indexProperty) CaptureOperand(written int) (expr.Expr, error) {
 	return captureAt(n.Args[:], n.Kind.count(), written)
 }
 
-func (IndexProperty) GroupProperties(children []expr.Expr) expr.Properties {
+func (indexProperty) GroupProperties(children []expr.Expr) expr.Properties {
 	properties := expr.Properties{Volatility: expr.Stable}
 	for _, child := range children {
 		properties = expr.MergeProperties(properties, child.Properties())

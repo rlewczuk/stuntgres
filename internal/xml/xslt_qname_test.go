@@ -166,7 +166,7 @@ func TestXSLTQNames(t *testing.T) {
 func xsltQNameTestRuntime(t *testing.T, style string) *xsltRuntime {
 	t.Helper()
 	program := xsltTestProgram(t, style)
-	_, doc, _, err := parseConfigured(context.Background(), `<r/>`, Options{Mode: Document, InputKind: RawMemory}, parsePolicy{collect: true, strictNamespaces: true, strictValidity: true, omitDefaultAttributes: true, legacyDiagnostics: true, xsltReader: true})
+	_, doc, _, err := parseConfigured(context.Background(), `<r/>`, Options{Mode: Document, InputKind: rawMemory}, parsePolicy{collect: true, strictNamespaces: true, strictValidity: true, omitDefaultAttributes: true, legacyDiagnostics: true, xsltReader: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +187,7 @@ func TestXSLTQNameCancellation(t *testing.T) {
 			ctx := &phaseContext{Context: context.Background(), phase: tc.phase, after: 2, cause: cause}
 			result, err := ProcessXSLT(ctx, `<r/>`, xsltTestStylesheet(`<xsl:param name="p" select="'D'"/>`, tc.body), tc.params)
 			var failure *XSLTError
-			if !ctx.admitted || !errors.Is(err, cause) || errors.As(err, &failure) || result != (XSLTResult{}) {
+			if !ctx.admitted || !errors.Is(err, cause) || errors.As(err, &failure) || result != (xsltResult{}) {
 				t.Fatalf("phase=%s admitted=%v result=%+v error=%v; want ordinary %v", tc.phase, ctx.admitted, result, err, cause)
 			}
 			xsltExpectText(t, `<r/>`, xsltTestStylesheet(`<xsl:param name="p" select="'D'"/>`, `<xsl:value-of select="$p"/>`), ":p='X'", "D")

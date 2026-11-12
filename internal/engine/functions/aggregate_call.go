@@ -52,14 +52,14 @@ type AggregateOperation uint8
 
 const (
 	AggregateCount AggregateOperation = iota
-	AggregateAnd
-	AggregateOr
+	aggregateAnd
+	aggregateOr
 	AggregateIntervalAvg
 	AggregateNumericAvg
 	AggregateFloatAvg
-	AggregateAnyValue
+	aggregateAnyValue
 	AggregateString
-	AggregateXML
+	aggregateXML
 	AggregateMin
 	AggregateMax
 	AggregateIntegralSum
@@ -83,21 +83,21 @@ const (
 	AggregatePercentileCont
 	AggregatePercentileDisc
 	AggregateMode
-	AggregateVarPop
-	AggregateVarSamp
-	AggregateStddevPop
-	AggregateStddevSamp
-	AggregateRegrSlope
-	AggregateRegrSxx
-	AggregateRegrSxy
-	AggregateRegrSyy
-	AggregateCorr
-	AggregateCovarPop
-	AggregateCovarSamp
-	AggregateRegrAvgx
-	AggregateRegrAvgy
-	AggregateRegrIntercept
-	AggregateRegrR2
+	aggregateVarPop
+	aggregateVarSamp
+	aggregateStddevPop
+	aggregateStddevSamp
+	aggregateRegrSlope
+	aggregateRegrSxx
+	aggregateRegrSxy
+	aggregateRegrSyy
+	aggregateCorr
+	aggregateCovarPop
+	aggregateCovarSamp
+	aggregateRegrAvgx
+	aggregateRegrAvgy
+	aggregateRegrIntercept
+	aggregateRegrR2
 	AggregateRegrCount
 	AggregateHypotheticalRank
 	AggregateHypotheticalDenseRank

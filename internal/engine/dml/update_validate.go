@@ -78,7 +78,7 @@ func validateInheritedMutationConstraints(h Host, named analyze.Binding, physica
 	diagnostic := func(column, check string) error {
 		// A copy keeps named off the heap on the success path.
 		failing := named
-		detail, err := h.RowDetail(&failing, physical.Values(storage.RowVersion{Values: row}), DetailConstraint)
+		detail, err := h.RowDetail(&failing, physical.Values(storage.RowVersion{Values: row}), detailConstraint)
 		if err != nil {
 			return err
 		}

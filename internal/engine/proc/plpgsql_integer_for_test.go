@@ -116,7 +116,7 @@ func TestPLpgSQLIntegerForValidation(t *testing.T) {
 			case "collation":
 				d.PL.Variables[loop.Counter].InheritInputCollation = true
 			case "cursor":
-				d.PL.Variables[loop.Counter].Cursor = &PLCursorRecipe{}
+				d.PL.Variables[loop.Counter].Cursor = &plCursorRecipe{}
 			case "lower":
 				loop.Lower = nil
 			case "upper":

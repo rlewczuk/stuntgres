@@ -6,7 +6,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func namedFTSInspection(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedFTSInspection(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	n := FTSInspection{Stat: raw.Name.Parts[len(raw.Name.Parts)-1].Text == "ts_stat", Count: len(declared)}
 	if n.Count < 1 || n.Count > 2 || raw.Variadic {
 		return nil, nil, false

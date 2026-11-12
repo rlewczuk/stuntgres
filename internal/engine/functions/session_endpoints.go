@@ -12,10 +12,10 @@ import (
 type SessionEndpointKind uint8
 
 const (
-	EndpointClientAddr SessionEndpointKind = iota
-	EndpointClientPort
-	EndpointServerAddr
-	EndpointServerPort
+	endpointClientAddr SessionEndpointKind = iota
+	endpointClientPort
+	endpointServerAddr
+	endpointServerPort
 )
 
 var sessionEndpointNames = [...]string{"inet_client_addr", "inet_client_port", "inet_server_addr", "inet_server_port"}
@@ -79,7 +79,7 @@ func bindSessionEndpoint(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 }
 
 func (k SessionEndpointKind) resultType() sqltype.ID {
-	if k == EndpointClientPort || k == EndpointServerPort {
+	if k == endpointClientPort || k == endpointServerPort {
 		return sqltype.Int4
 	}
 	return sqltype.Inet

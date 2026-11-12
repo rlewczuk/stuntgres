@@ -10,9 +10,9 @@ import (
 
 var cubeSpatialNames = [...]string{"cube_overlap", "cube_contains", "cube_contained", "cube_distance", "distance_taxicab", "distance_chebyshev"}
 
-// InstalledCubeRoutine exposes the actual installed scalar descriptor. Empty
+// installedCubeRoutine exposes the actual installed scalar descriptor. Empty
 // signature resolution is specific to this family, not wildcard overload lookup.
-type InstalledCubeRoutine interface {
+type installedCubeRoutine interface {
 	InstalledRoutine
 	CubeType() *sqltype.Descriptor
 }
@@ -38,14 +38,14 @@ func bindCubeSpatial(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		}
 		names[i] = NamedArgumentType(raw, i, name)
 	}
-	if err := CallLabelError(raw); err != nil {
+	if err := callLabelError(raw); err != nil {
 		return nil, err
 	}
 	routine, err := b.InstalledRoutine(raw.Name, CubeExtension, "")
 	if err != nil {
 		return nil, err
 	}
-	installed, ok := routine.(InstalledCubeRoutine)
+	installed, ok := routine.(installedCubeRoutine)
 	name := strings.ToLower(raw.Name.Parts[len(raw.Name.Parts)-1].Text)
 	op, selected := sqltype.CubeSpatialKind(name)
 	if !ok || !selected || len(raw.Args) != 2 || raw.Variadic || len(raw.ArgNames) != 0 || raw.Distinct || raw.All || raw.Star || raw.Window != nil || raw.Filter != nil || len(raw.Order) != 0 {

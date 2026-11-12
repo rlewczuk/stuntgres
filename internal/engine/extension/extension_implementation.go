@@ -21,13 +21,13 @@ func DictXsynProviderOf(d *catalog.Procedure) *DictXsynProvider {
 	return p
 }
 
-func HstoreProviderOf(d *catalog.Procedure) *HstoreProvider {
-	p, _ := d.Implementation.(*HstoreProvider)
+func HstoreProviderOf(d *catalog.Procedure) *hstoreProvider {
+	p, _ := d.Implementation.(*hstoreProvider)
 	return p
 }
 
-func IntarrayProviderOf(d *catalog.Procedure) *IntarrayProvider {
-	p, _ := d.Implementation.(*IntarrayProvider)
+func IntarrayProviderOf(d *catalog.Procedure) *intarrayProvider {
+	p, _ := d.Implementation.(*intarrayProvider)
 	return p
 }
 
@@ -36,22 +36,22 @@ func SegProviderOf(d *catalog.Procedure) *SegProvider {
 	return p
 }
 
-func LtreeProviderOf(d *catalog.Procedure) *LtreeProvider {
-	p, _ := d.Implementation.(*LtreeProvider)
+func LtreeProviderOf(d *catalog.Procedure) *ltreeProvider {
+	p, _ := d.Implementation.(*ltreeProvider)
 	return p
 }
 
-func CubeProviderOf(d *catalog.Procedure) *CubeProvider {
-	p, _ := d.Implementation.(*CubeProvider)
+func CubeProviderOf(d *catalog.Procedure) *cubeProvider {
+	p, _ := d.Implementation.(*cubeProvider)
 	return p
 }
-func EarthdistanceProviderOf(d *catalog.Procedure) *EarthdistanceProvider {
-	p, _ := d.Implementation.(*EarthdistanceProvider)
+func EarthdistanceProviderOf(d *catalog.Procedure) *earthdistanceProvider {
+	p, _ := d.Implementation.(*earthdistanceProvider)
 	return p
 }
 
-func CitextProviderOf(d *catalog.Procedure) *CitextProvider {
-	p, _ := d.Implementation.(*CitextProvider)
+func CitextProviderOf(d *catalog.Procedure) *citextProvider {
+	p, _ := d.Implementation.(*citextProvider)
 	return p
 }
 
@@ -70,13 +70,13 @@ func PgcryptoProviderOf(d *catalog.Procedure) *PgcryptoProvider {
 	return p
 }
 
-func IntaggProviderOf(d *catalog.Procedure) *IntaggProvider {
-	p, _ := d.Implementation.(*IntaggProvider)
+func IntaggProviderOf(d *catalog.Procedure) *intaggProvider {
+	p, _ := d.Implementation.(*intaggProvider)
 	return p
 }
 
-func UUIDOsspProviderOf(d *catalog.Procedure) *UUIDOsspProvider {
-	p, _ := d.Implementation.(*UUIDOsspProvider)
+func UUIDOsspProviderOf(d *catalog.Procedure) *uuidOsspProvider {
+	p, _ := d.Implementation.(*uuidOsspProvider)
 	return p
 }
 

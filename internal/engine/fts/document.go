@@ -98,38 +98,38 @@ func (p *documentParser) next() bool {
 		}
 		a := actions[i]
 		p.special(a.special)
-		if a.flags&A_BINGO != 0 {
+		if a.flags&a_BINGO != 0 {
 			p.length, p.charLength = p.position.length, p.position.charLength
 			p.position.length, p.position.charLength = 0, 0
 			p.kind = a.token
 		}
 		switch {
-		case a.flags&A_POP != 0:
+		case a.flags&a_POP != 0:
 			p.position = p.stack[len(p.stack)-1]
 			p.stack = p.stack[:len(p.stack)-1]
-		case a.flags&A_PUSH != 0:
+		case a.flags&a_PUSH != 0:
 			p.position.resume = i + 1
 			p.stack = append(p.stack, p.position)
 			p.position.resume = 0
-		case a.flags&A_CLEAR != 0:
+		case a.flags&a_CLEAR != 0:
 			p.stack = p.stack[:len(p.stack)-1]
-		case a.flags&A_CLRALL != 0:
+		case a.flags&a_CLRALL != 0:
 			p.stack = p.stack[:0]
-		case a.flags&A_MERGE != 0:
+		case a.flags&a_MERGE != 0:
 			saved := p.stack[len(p.stack)-1]
 			p.stack = p.stack[:len(p.stack)-1]
 			p.position.state, p.position.resume = saved.state, saved.resume
 		}
-		if a.to != TPS_Null {
+		if a.to != tps_Null {
 			p.position.state = a.to
 		}
-		if a.flags&A_BINGO != 0 {
+		if a.flags&a_BINGO != 0 {
 			return true
 		}
-		if p.position.pos >= len(p.text) && a.flags&A_RERUN == 0 {
+		if p.position.pos >= len(p.text) && a.flags&a_RERUN == 0 {
 			return false
 		}
-		if a.flags&(A_RERUN|A_POP) != 0 {
+		if a.flags&(a_RERUN|a_POP) != 0 {
 			continue
 		}
 		if p.position.width != 0 {
@@ -144,7 +144,7 @@ func (p *documentParser) next() bool {
 
 func (p *documentParser) special(s uint8) {
 	switch s {
-	case SpecialTags:
+	case specialTags:
 		// The special is called at the end of the tag name, before consuming
 		// the delimiter; attributes and self-closing tags retain stock rules.
 		n := p.position.charLength
@@ -159,12 +159,12 @@ func (p *documentParser) special(s uint8) {
 		} else if n == 6 && strings.EqualFold(p.text[p.start:p.position.pos], "<style") {
 			p.ignore = true
 		}
-	case SpecialFURL:
+	case specialFURL:
 		p.wantHost = true
 		p.rewind()
-	case SpecialHyphen:
+	case specialHyphen:
 		p.rewind()
-	case SpecialVerVersion:
+	case specialVerVersion:
 		p.rewind()
 		p.position.length, p.position.charLength = 0, 0
 	}
@@ -184,7 +184,7 @@ func (p *documentParser) lookahead(host bool) bool {
 	want := int32(6)
 	if !host {
 		q.stack = append(q.stack, q.position)
-		q.position.state = TPS_InURLPathFirst
+		q.position.state = tps_InURLPathFirst
 		want = 18
 	}
 	if !q.next() || q.kind != want {

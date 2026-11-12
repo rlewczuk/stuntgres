@@ -10,9 +10,9 @@ import (
 
 var segIntervalNames = [...]string{"seg_left", "seg_right", "seg_over_left", "seg_over_right", "seg_same", "seg_overlap", "seg_contains", "seg_contained"}
 
-// InstalledSegRoutine exposes the actual installed scalar descriptor. Empty
+// installedSegRoutine exposes the actual installed scalar descriptor. Empty
 // signature resolution is specific to this family, not wildcard overload lookup.
-type InstalledSegRoutine interface {
+type installedSegRoutine interface {
 	InstalledRoutine
 	SegType() *sqltype.Descriptor
 }
@@ -38,14 +38,14 @@ func bindSegInterval(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		}
 		names[i] = NamedArgumentType(raw, i, name)
 	}
-	if err := CallLabelError(raw); err != nil {
+	if err := callLabelError(raw); err != nil {
 		return nil, err
 	}
 	routine, err := b.InstalledRoutine(raw.Name, SegExtension, "")
 	if err != nil {
 		return nil, err
 	}
-	installed, ok := routine.(InstalledSegRoutine)
+	installed, ok := routine.(installedSegRoutine)
 	name := strings.ToLower(raw.Name.Parts[len(raw.Name.Parts)-1].Text)
 	op, selected := sqltype.SegIntervalKind(name)
 	if !ok || !selected || len(raw.Args) != 2 || raw.Variadic || len(raw.ArgNames) != 0 || raw.Distinct || raw.All || raw.Star || raw.Window != nil || raw.Filter != nil || len(raw.Order) != 0 {

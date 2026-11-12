@@ -40,9 +40,9 @@ func (e ACLValue) OpenSource(c expr.Context) (expr.SourceCursor, error) {
 }
 
 func nextACLSource(ctx context.Context, s *expr.SourceCursor) (sqltype.Value, bool, error) {
-	return s.State.(*ACLExplodeCursor).Next(ctx, s.Type)
+	return s.State.(*aclExplodeCursor).Next(ctx, s.Type)
 }
 
 func closeACLSource(state any) {
-	state.(*ACLExplodeCursor).Close()
+	state.(*aclExplodeCursor).Close()
 }

@@ -11,7 +11,7 @@ import (
 
 // The insertion producer has already materialized every checked index in order.
 // Staging validates exact produced-data authority and never invokes index SQL.
-func ValidateIndexCandidates(h Host, ref ids.ObjectRef, batch *index.WriteBatch) error {
+func validateIndexCandidates(h Host, ref ids.ObjectRef, batch *index.WriteBatch) error {
 	if len(batch.Values) == 0 {
 		return nil
 	}

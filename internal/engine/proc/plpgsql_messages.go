@@ -9,19 +9,19 @@ import (
 
 // Message programs contain only immutable syntax and ordinary expression queries.
 // No operand is bound or evaluated while a definition is compiled or captured.
-type PLRaise struct {
+type plRaise struct {
 	Level     parser.PLRaiseLevel
 	Form      parser.PLRaiseForm
 	Format    string
 	Code      string
 	Arguments []*parser.Select
-	Options   []PLRaiseOption
+	Options   []plRaiseOption
 }
-type PLRaiseOption struct {
+type plRaiseOption struct {
 	Kind  parser.PLRaiseOptionKind
 	Query *parser.Select
 }
-type PLAssert struct {
+type plAssert struct {
 	Condition *parser.Select
 	Message   *parser.Select
 }
@@ -72,8 +72,8 @@ func raiseArity(format string) int {
 	return count
 }
 
-func (p *PLProgram) compileRaise(raw *parser.PLRaise, pos parser.Position) (*PLRaise, error) {
-	checked := &PLRaise{Level: raw.Level, Form: raw.Form, Format: raw.Format}
+func (p *PLProgram) compileRaise(raw *parser.PLRaise, pos parser.Position) (*plRaise, error) {
+	checked := &plRaise{Level: raw.Level, Form: raw.Form, Format: raw.Format}
 	compilationError := func(code, message string) error {
 		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message,
 			Context: fmt.Sprintf("compilation of PL/pgSQL function %q near line %d", p.Function, strings.Count(p.Source[:pos.Offset], "\n")+1)}
@@ -106,14 +106,14 @@ func (p *PLProgram) compileRaise(raw *parser.PLRaise, pos parser.Position) (*PLR
 	for i, operand := range raw.Arguments {
 		checked.Arguments[i] = plExpressionQuery(operand.Expression)
 	}
-	checked.Options = make([]PLRaiseOption, len(raw.Options))
+	checked.Options = make([]plRaiseOption, len(raw.Options))
 	for i, option := range raw.Options {
-		checked.Options[i] = PLRaiseOption{Kind: option.Kind, Query: plExpressionQuery(option.Value.Expression)}
+		checked.Options[i] = plRaiseOption{Kind: option.Kind, Query: plExpressionQuery(option.Value.Expression)}
 	}
 	return checked, nil
 }
 
-func (p *PLProgram) validRaise(raw *parser.PLRaise, checked *PLRaise, pos parser.Position) bool {
+func (p *PLProgram) validRaise(raw *parser.PLRaise, checked *plRaise, pos parser.Position) bool {
 	if checked == nil || raw.Level > parser.PLRaiseWarning || checked.Level != raw.Level || checked.Form != raw.Form || checked.Format != raw.Format || len(checked.Arguments) != len(raw.Arguments) || len(checked.Options) != len(raw.Options) {
 		return false
 	}

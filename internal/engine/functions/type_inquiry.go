@@ -8,12 +8,12 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-type TypeInquiryKind uint8
+type typeInquiryKind uint8
 
 const (
-	FormatTypeInquiry TypeInquiryKind = iota
-	BaseTypeInquiry
-	TypeofInquiry
+	formatTypeInquiry typeInquiryKind = iota
+	baseTypeInquiry
+	typeofInquiry
 )
 
 // TypeInquiry retains logical argument identity independently of the concrete
@@ -21,7 +21,7 @@ const (
 // lookup, but every demanded operand still executes.
 type TypeInquiry struct {
 	expr.Info
-	Kind           TypeInquiryKind
+	Kind           typeInquiryKind
 	Args           []expr.Expr
 	logical        sqltype.ID
 	unknown        *typeInquiryUnknown
@@ -55,7 +55,7 @@ func (n TypeInquiry) Eval(ctx expr.Context) (sqltype.Value, error) {
 		}
 		values[i] = value
 	}
-	if n.Kind == TypeofInquiry {
+	if n.Kind == typeofInquiry {
 		return sqltype.RegtypeValue(n.Usage.Type, uint32(n.logical))
 	}
 	if values[0].IsNull() {
@@ -65,7 +65,7 @@ func (n TypeInquiry) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	if n.Kind == BaseTypeInquiry {
+	if n.Kind == baseTypeInquiry {
 		id, err := values[0].TypeOID()
 		if err != nil {
 			return sqltype.Value{}, err

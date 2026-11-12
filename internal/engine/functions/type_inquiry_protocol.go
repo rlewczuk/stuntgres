@@ -16,7 +16,7 @@ func (n TypeInquiry) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, e
 		return nil, fmt.Errorf("stuntgres: changed type inquiry provider generation")
 	}
 	arity := 1
-	if n.Kind == FormatTypeInquiry {
+	if n.Kind == formatTypeInquiry {
 		arity = 2
 	}
 	if err := checkChildren("type inquiry", children, arity); err != nil {
@@ -34,7 +34,7 @@ func (n TypeInquiry) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, e
 		}
 	}
 	n.Info, n.Args = info, children
-	if n.Kind == TypeofInquiry && n.unknown == nil && n.stringIO == nil && children[0].ResultUsage().Type != nil {
+	if n.Kind == typeofInquiry && n.unknown == nil && n.stringIO == nil && children[0].ResultUsage().Type != nil {
 		n.logical = children[0].ResultUsage().Type.ID()
 	}
 	if err := n.Validate(); err != nil {
@@ -116,7 +116,7 @@ func (TypeInquiry) PreflightFold() expr.Preflight        { return expr.Preflight
 func (TypeInquiry) LooksLikeFunction() bool              { return true }
 func (TypeInquiry) CallCost() int                        { return 1 }
 func (n TypeInquiry) SnapshotDemand(func(expr.Expr) bool) (bool, bool, bool) {
-	return false, false, n.Kind != TypeofInquiry
+	return false, false, n.Kind != typeofInquiry
 }
 func (n TypeInquiry) ClosedDefault(closed func(expr.Expr) bool) bool {
 	for _, arg := range n.Args {
@@ -138,9 +138,9 @@ func (n TypeInquiry) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) 
 }
 func (n TypeInquiry) name() string {
 	switch n.Kind {
-	case FormatTypeInquiry:
+	case formatTypeInquiry:
 		return "format_type"
-	case BaseTypeInquiry:
+	case baseTypeInquiry:
 		return "pg_basetype"
 	default:
 		return "pg_typeof"
@@ -151,9 +151,9 @@ func (n TypeInquiry) Validate() error {
 		return fmt.Errorf("stuntgres: invalid stored type inquiry generation")
 	}
 	routineID := uint32(1619)
-	if n.Kind == FormatTypeInquiry {
+	if n.Kind == formatTypeInquiry {
 		routineID = 1081
-	} else if n.Kind == BaseTypeInquiry {
+	} else if n.Kind == baseTypeInquiry {
 		routineID = 6315
 	}
 	if n.routine.RoutineOID() != routineID {
@@ -162,10 +162,10 @@ func (n TypeInquiry) Validate() error {
 	arity, result := 1, sqltype.Regtype
 	formals := [2]sqltype.ID{sqltype.Regtype, 0}
 	switch n.Kind {
-	case FormatTypeInquiry:
+	case formatTypeInquiry:
 		arity, result = 2, sqltype.Text
 		formals = [2]sqltype.ID{sqltype.Oid, sqltype.Int4}
-	case BaseTypeInquiry, TypeofInquiry:
+	case baseTypeInquiry, typeofInquiry:
 	default:
 		return fmt.Errorf("stuntgres: invalid stored type inquiry kind")
 	}
@@ -178,10 +178,10 @@ func (n TypeInquiry) Validate() error {
 		if arg == nil || arg.ResultUsage().Type == nil {
 			return fmt.Errorf("stuntgres: invalid stored type inquiry argument")
 		}
-		if n.Kind != TypeofInquiry && (arg.ResultUsage() != arg.ResultUsage().Type.Usage() || arg.ResultUsage().Type.ID() != formals[i]) {
+		if n.Kind != typeofInquiry && (arg.ResultUsage() != arg.ResultUsage().Type.Usage() || arg.ResultUsage().Type.ID() != formals[i]) {
 			return fmt.Errorf("stuntgres: invalid stored type inquiry formal")
 		}
-		if n.Kind != TypeofInquiry && arg.ResultUsage().Type != n.formals[i] {
+		if n.Kind != typeofInquiry && arg.ResultUsage().Type != n.formals[i] {
 			return fmt.Errorf("stuntgres: invalid stored type inquiry formal generation")
 		}
 		properties = expr.MergeProperties(properties, arg.Properties())
@@ -189,7 +189,7 @@ func (n TypeInquiry) Validate() error {
 	if n.Properties() != properties {
 		return fmt.Errorf("stuntgres: invalid stored type inquiry properties")
 	}
-	if n.Kind != TypeofInquiry {
+	if n.Kind != typeofInquiry {
 		if n.logical != 0 || n.unknown != nil || n.stringIO != nil {
 			return fmt.Errorf("stuntgres: invalid stored type inquiry witness")
 		}
@@ -258,7 +258,7 @@ func (n TypeInquiry) Render() (expr.Rendering, error) {
 	for i, arg := range n.Args {
 		args[i] = expr.RenderArg{Expr: arg, Transport: expr.TransportAmbiguousText}
 	}
-	r := expr.Rendering{Tree: fmt.Sprintf("TypeInquiry %d", n.Kind), Inputs: n.Args, Form: expr.FormCall, Name: n.name(), Args: args, Replay: expr.Replay{Validate: n.Validate, AlwaysVisibilitySnapshot: n.Kind != TypeofInquiry}}
+	r := expr.Rendering{Tree: fmt.Sprintf("TypeInquiry %d", n.Kind), Inputs: n.Args, Form: expr.FormCall, Name: n.name(), Args: args, Replay: expr.Replay{Validate: n.Validate, AlwaysVisibilitySnapshot: n.Kind != typeofInquiry}}
 	if n.unknown != nil {
 		// Display and replay preserve original logical UNKNOWN syntax, rather
 		// than introducing a cast from the concrete executable TEXT transport.

@@ -14,7 +14,7 @@ func bindDatetimeFormatting(b Binder, raw parser.FunctionExpr, visible bool) (ex
 		operands = make([]Argument, len(raw.Args))
 	}
 	for i, arg := range raw.Args {
-		o, err := b.AnalyzeArgument(arg, AnalysisRequest{Intent: DatetimeFormattingAnalysis(name, i)})
+		o, err := b.AnalyzeArgument(arg, AnalysisRequest{Intent: datetimeFormattingAnalysis(name, i)})
 		if err != nil {
 			return nil, err
 		}
@@ -35,12 +35,12 @@ func bindDatetimeFormatting(b Binder, raw parser.FunctionExpr, visible bool) (ex
 		}
 		return nil, b.SignatureError(raw.Name, raw.Pos, names)
 	}
-	selection := ResolveDatetimeFormatting(name, visible, raw.Variadic, operands)
+	selection := resolveDatetimeFormatting(name, visible, raw.Variadic, operands)
 	if selection.Resolution == Missing {
 		return signature()
 	}
 	if selection.Resolution == Ambiguous {
-		return nil, ResolutionError(raw.Name, raw.Pos, []string{"unknown", DiagnosticNameOrUnknown(operands[1].Usage.Type)}, true)
+		return nil, ResolutionError(raw.Name, raw.Pos, []string{"unknown", diagnosticNameOrUnknown(operands[1].Usage.Type)}, true)
 	}
 	if selection.Unsupported != "" {
 		return nil, expr.ErrorAt("0A000", selection.Unsupported, raw.Pos)
@@ -50,7 +50,7 @@ func bindDatetimeFormatting(b Binder, raw parser.FunctionExpr, visible bool) (ex
 		return numericFormattingOperands(b, raw, operands, source)
 	}
 	var args [2]expr.Expr
-	properties := expr.IntrinsicProperties(DatetimeFormattingIntrinsicRule())
+	properties := expr.IntrinsicProperties(datetimeFormattingIntrinsicRule())
 	for i, o := range operands {
 		target := b.Type(sqltype.Text)
 		if i == 0 {
@@ -69,7 +69,7 @@ func bindDatetimeFormatting(b Binder, raw parser.FunctionExpr, visible bool) (ex
 		properties.DomainDependent = properties.DomainDependent || p.DomainDependent
 		properties.RuntimeDomainConversion = properties.RuntimeDomainConversion || p.RuntimeDomainConversion
 	}
-	result := b.Type(DatetimeFormattingResult(name)).Usage()
+	result := b.Type(datetimeFormattingResult(name)).Usage()
 	info := b.Info(result, raw.Pos, properties)
 	collated, err := b.CollatedInfo(b.Info(b.Type(sqltype.Text).Usage(), raw.Pos, properties), args[:]...)
 	if err != nil {

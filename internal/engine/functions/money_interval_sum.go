@@ -8,9 +8,9 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// MoneySum is sum(money): money addition with overflow errors, NULL for no
+// moneySum is sum(money): money addition with overflow errors, NULL for no
 // input rows.
-type MoneySum struct {
+type moneySum struct {
 	usage sqltype.Usage
 	bound sqltype.Arithmetic
 }
@@ -20,8 +20,8 @@ type moneySumState struct {
 	seen bool
 }
 
-func (p MoneySum) ResultUsage() sqltype.Usage { return p.usage }
-func (p MoneySum) Init(ctx context.Context) (any, error) {
+func (p moneySum) ResultUsage() sqltype.Usage { return p.usage }
+func (p moneySum) Init(ctx context.Context) (any, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -34,7 +34,7 @@ func (p MoneySum) Init(ctx context.Context) (any, error) {
 	}
 	return state, nil
 }
-func (p MoneySum) Advance(ctx context.Context, state any, values []sqltype.Value, _ expr.Context) error {
+func (p moneySum) Advance(ctx context.Context, state any, values []sqltype.Value, _ expr.Context) error {
 	value := values[0]
 	if err := ctx.Err(); err != nil {
 		return err
@@ -56,7 +56,7 @@ func (p MoneySum) Advance(ctx context.Context, state any, values []sqltype.Value
 	}
 	return ctx.Err()
 }
-func (p MoneySum) Finalize(ctx context.Context, state any) (sqltype.Value, error) {
+func (p moneySum) Finalize(ctx context.Context, state any) (sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return sqltype.Value{}, err
 	}
@@ -75,22 +75,22 @@ func (p MoneySum) Finalize(ctx context.Context, state any) (sqltype.Value, error
 }
 
 // NewMoneySum builds sum(money) over the bound money addition.
-func NewMoneySum(usage sqltype.Usage, bound sqltype.Arithmetic) MoneySum {
-	return MoneySum{usage: usage, bound: bound}
+func NewMoneySum(usage sqltype.Usage, bound sqltype.Arithmetic) moneySum {
+	return moneySum{usage: usage, bound: bound}
 }
 
 // Reconstruct rebinds the provider for a remapped money result usage.
-func (p MoneySum) Reconstruct(usage sqltype.Usage) (MoneySum, error) {
+func (p moneySum) Reconstruct(usage sqltype.Usage) (moneySum, error) {
 	bound, err := sqltype.BindArithmetic(sqltype.ArithmeticAdd, usage.Type, usage.Type, usage.Type)
-	return MoneySum{usage: usage, bound: bound}, err
+	return moneySum{usage: usage, bound: bound}, err
 }
 
-// IntervalSum is sum(interval), accumulated exactly and normalized at
+// intervalSum is sum(interval), accumulated exactly and normalized at
 // finalization.
-type IntervalSum struct{ usage sqltype.Usage }
+type intervalSum struct{ usage sqltype.Usage }
 
-func (p IntervalSum) ResultUsage() sqltype.Usage { return p.usage }
-func (p IntervalSum) Init(ctx context.Context) (any, error) {
+func (p intervalSum) ResultUsage() sqltype.Usage { return p.usage }
+func (p intervalSum) Init(ctx context.Context) (any, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -103,7 +103,7 @@ func (p IntervalSum) Init(ctx context.Context) (any, error) {
 	}
 	return state, nil
 }
-func (p IntervalSum) Advance(ctx context.Context, state any, values []sqltype.Value, _ expr.Context) error {
+func (p intervalSum) Advance(ctx context.Context, state any, values []sqltype.Value, _ expr.Context) error {
 	value := values[0]
 	if err := ctx.Err(); err != nil {
 		return err
@@ -117,7 +117,7 @@ func (p IntervalSum) Advance(ctx context.Context, state any, values []sqltype.Va
 	}
 	return ctx.Err()
 }
-func (p IntervalSum) Finalize(ctx context.Context, state any) (sqltype.Value, error) {
+func (p intervalSum) Finalize(ctx context.Context, state any) (sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return sqltype.Value{}, err
 	}
@@ -136,7 +136,7 @@ func (p IntervalSum) Finalize(ctx context.Context, state any) (sqltype.Value, er
 }
 
 // NewIntervalSum builds sum(interval).
-func NewIntervalSum(usage sqltype.Usage) IntervalSum { return IntervalSum{usage} }
+func NewIntervalSum(usage sqltype.Usage) intervalSum { return intervalSum{usage} }
 
 // Reconstruct returns the provider for a remapped interval result usage.
-func (p IntervalSum) Reconstruct(usage sqltype.Usage) IntervalSum { return IntervalSum{usage} }
+func (p intervalSum) Reconstruct(usage sqltype.Usage) intervalSum { return intervalSum{usage} }

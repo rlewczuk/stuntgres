@@ -60,7 +60,7 @@ func (e PosixSubstring) Eval(c expr.Context) (sqltype.Value, error) {
 	return e.Provider.Evaluate(ctx, values, c.FunctionRegexExecution())
 }
 func PosixName(name string) bool { return name == "~" || name == "~*" || name == "!~" || name == "!~*" }
-func PosixShape(raw parser.OperatorExpr) bool {
+func posixShape(raw parser.OperatorExpr) bool {
 	return len(raw.Args) == 2 && len(raw.Name.Parts) >= 1 && len(raw.Name.Parts) <= 2
 }
 func PatternTextType(d *sqltype.Descriptor) bool {
@@ -73,10 +73,10 @@ func PatternTextType(d *sqltype.Descriptor) bool {
 	}
 	return false
 }
-func PatternAllowed(visible bool, left, right sqltype.Usage) bool {
+func patternAllowed(visible bool, left, right sqltype.Usage) bool {
 	return visible && PatternTextType(left.Type) && PatternTextType(right.Type)
 }
-func CoercePatternArguments(b ArgumentCoercer, left, right Argument, text sqltype.Usage) (l, r expr.Expr, err error) {
+func coercePatternArguments(b argumentCoercer, left, right Argument, text sqltype.Usage) (l, r expr.Expr, err error) {
 	target := text
 	if d := left.Usage.Type; d != nil && (d.BaseType().ID() == sqltype.Name || d.BaseType().ID() == sqltype.BPChar) {
 		target = d.BaseType().Usage()
@@ -88,7 +88,7 @@ func CoercePatternArguments(b ArgumentCoercer, left, right Argument, text sqltyp
 	r, err = b.CoerceArgument(right, CoercionRequest{Intent: LikeArgument, Target: text})
 	return l, r, err
 }
-func CoercePosixSubstringArguments(b ArgumentCoercer, operands []Argument, text sqltype.Usage) (args [2]expr.Expr, err error) {
+func coercePosixSubstringArguments(b argumentCoercer, operands []Argument, text sqltype.Usage) (args [2]expr.Expr, err error) {
 	for i, operand := range operands {
 		args[i], err = b.CoerceArgument(operand, CoercionRequest{Intent: LikeArgument, Target: text})
 		if err != nil {
@@ -97,20 +97,20 @@ func CoercePosixSubstringArguments(b ArgumentCoercer, operands []Argument, text 
 	}
 	return args, nil
 }
-func NewPosix(info expr.Info, left, right expr.Expr, operator, namespace string, collation sqltype.CollationRef, conflict bool) (Posix, error) {
+func newPosix(info expr.Info, left, right expr.Expr, operator, namespace string, collation sqltype.CollationRef, conflict bool) (Posix, error) {
 	provider, err := sqltype.BindPosix(operator, left.ResultUsage(), right.ResultUsage(), info.Usage, collation, conflict)
 	return Posix{info, left, right, provider, operator, namespace}, err
 }
 func (e Posix) Reconstruct(info expr.Info, left, right expr.Expr, collation sqltype.CollationRef, conflict bool) (Posix, error) {
-	return NewPosix(info, left, right, e.Operator, e.Namespace, collation, conflict)
+	return newPosix(info, left, right, e.Operator, e.Namespace, collation, conflict)
 }
-func NewPosixSubstring(info expr.Info, args [2]expr.Expr, syntax parser.FunctionSyntax) (PosixSubstring, error) {
+func newPosixSubstring(info expr.Info, args [2]expr.Expr, syntax parser.FunctionSyntax) (PosixSubstring, error) {
 	usages := [2]sqltype.Usage{args[0].ResultUsage(), args[1].ResultUsage()}
 	provider, err := sqltype.BindPosixSubstring(usages, info.Usage, info.Usage.Collation, info.CollationConflict)
 	return PosixSubstring{info, args, provider, syntax}, err
 }
 func (e PosixSubstring) Reconstruct(info expr.Info, args [2]expr.Expr) (PosixSubstring, error) {
-	return NewPosixSubstring(info, args, e.Syntax)
+	return newPosixSubstring(info, args, e.Syntax)
 }
 
 // PosixSubstring implements expr.Composite.

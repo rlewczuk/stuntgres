@@ -43,7 +43,7 @@ func cubeBinaryInputs(signature catalog.ProcedureSignature, id sqltype.ID) bool 
 	return err == nil && actual == uint64(id)
 }
 
-func (p *CubeProvider) stageSpatial(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef, typ *sqltype.Descriptor) error {
+func (p *cubeProvider) stageSpatial(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef, typ *sqltype.Descriptor) error {
 	signature := CubeBinarySignature(typ.ID())
 	for i, member := range cubeSpatialMembers {
 		revision, err := stage.Revision()
@@ -73,7 +73,7 @@ func (p *CubeProvider) stageSpatial(stage Stage, ext *catalog.Extension, owner a
 	return nil
 }
 
-func (p *CubeProvider) validateSpatial(v catalog.Read, ext *catalog.Extension, base *catalog.Type) error {
+func (p *cubeProvider) validateSpatial(v catalog.Read, ext *catalog.Extension, base *catalog.Type) error {
 	for i, member := range cubeSpatialMembers {
 		proc, ok := v.Procedure(ext.Members[cubeSpatialProcedureStart+i])
 		if !ok {

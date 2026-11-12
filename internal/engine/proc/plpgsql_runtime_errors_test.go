@@ -29,7 +29,7 @@ func TestPLpgSQLCursorCurrentDiagnosticPhase(t *testing.T) {
 				failure = &PLExpressionPlanningError{Err: inner}
 			}
 			query := PLCursorExpressionDiagnostic(failure, "outer", parser.Position{Character: 1}, parser.Position{Offset: 5, Character: 6})
-			gotError := PLFormatError(failure, query, "outer action")
+			gotError := plFormatError(failure, query, "outer action")
 			var got *sqlstate.Error
 			want := before
 			if !tc.simple {
@@ -43,7 +43,7 @@ func TestPLpgSQLCursorCurrentDiagnosticPhase(t *testing.T) {
 	}
 	original := &sqlstate.Error{Code: "23505", Position: "12", Context: "inner trace", InternalQuery: "inner query", InternalPosition: "3"}
 	before := *original
-	mapped := PLFormatError(original, PLDiagnosticQuery{Text: "parent query", Offset: 4, Callback: PLSQLCallback}, "outer action")
+	mapped := plFormatError(original, PLDiagnosticQuery{Text: "parent query", Offset: 4, Callback: PLSQLCallback}, "outer action")
 	var got *sqlstate.Error
 	want := before
 	want.Position, want.InternalPosition, want.InternalQuery, want.Context = "", "8", "parent query", "inner trace\nouter action"
@@ -51,7 +51,7 @@ func TestPLpgSQLCursorCurrentDiagnosticPhase(t *testing.T) {
 		t.Fatal("original position callback branch lost fields or appended an extra query frame", mapped)
 	}
 	canceled := &PLExpressionExecutionError{Err: context.Canceled, Simple: false}
-	if PLFormatError(canceled, PLDiagnosticQuery{Text: "parent", Callback: PLSQLCallback}, "outer action") != canceled || !errors.Is(canceled, context.Canceled) {
+	if plFormatError(canceled, PLDiagnosticQuery{Text: "parent", Callback: PLSQLCallback}, "outer action") != canceled || !errors.Is(canceled, context.Canceled) {
 		t.Fatal("non-diagnostic cancellation identity changed")
 	}
 }
@@ -59,12 +59,12 @@ func TestPLpgSQLCursorCurrentDiagnosticPhase(t *testing.T) {
 func TestPLCaseExpressionError(t *testing.T) {
 	t.Run("diagnostic_coordinates", func(t *testing.T) {
 		source := "/*é*/ BEGIN CASE 1 WHEN absent(1+missing()) THEN RETURN 7; END CASE; END"
-		operator := PLSearchOperatorPosition(source, 0)
+		operator := plSearchOperatorPosition(source, 0)
 		if operator.Character <= utf8.RuneCountInString(source)+1 || operator.Offset <= len(source) {
 			t.Fatal("synthetic coordinate aliases body EOF")
 		}
 		start := parser.Position{Offset: 25, Character: 24}
-		branch := PLBranch{DiagnosticQuery: `"__Case__Variable_1__" IN (absent(1+missing()))`, OperatorPosition: operator, DiagnosticOperator: 24, DiagnosticItems: 28}
+		branch := plBranch{DiagnosticQuery: `"__Case__Variable_1__" IN (absent(1+missing()))`, OperatorPosition: operator, DiagnosticOperator: 24, DiagnosticItems: 28}
 		for _, tc := range []struct {
 			name           string
 			position, want int
@@ -75,7 +75,7 @@ func TestPLCaseExpressionError(t *testing.T) {
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				original := &sqlstate.Error{Code: "42883", Position: strconv.Itoa(tc.position)}
-				err := PLCaseExpressionError(original, branch, start)
+				err := plCaseExpressionError(original, branch, start)
 				var mapped *sqlstate.Error
 				if !errors.As(err, &mapped) {
 					t.Fatal("mapped diagnostic unavailable", err)
@@ -86,18 +86,18 @@ func TestPLCaseExpressionError(t *testing.T) {
 			})
 		}
 		ordinary := context.Canceled
-		if PLCaseExpressionError(ordinary, branch, start) != ordinary {
+		if plCaseExpressionError(ordinary, branch, start) != ordinary {
 			t.Fatal("ordinary error decorated")
 		}
 	})
 	t.Run("diagnostic_error_chain", func(t *testing.T) {
 		start := parser.Position{Offset: 20, Character: 21}
-		branch := PLBranch{DiagnosticQuery: `"__Case__Variable_1__" IN (called())`, DiagnosticOperator: 24, DiagnosticItems: 28}
+		branch := plBranch{DiagnosticQuery: `"__Case__Variable_1__" IN (called())`, DiagnosticOperator: 24, DiagnosticItems: 28}
 		original := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42883", Message: "producer failure", Position: "21", Detail: "original detail"}
 		before := *original
 		failure := errors.New("provider cleanup failure")
 		fatal := &PLExceptionCleanupError{Primary: original, Cleanup: failure}
-		mapped := PLCaseExpressionError(fatal, branch, start)
+		mapped := plCaseExpressionError(fatal, branch, start)
 		var cleanup *PLExceptionCleanupError
 		if !errors.As(mapped, &cleanup) || cleanup != fatal || !errors.Is(mapped, original) || !errors.Is(mapped, failure) {
 			t.Fatal("CASE diagnostic discarded fatal cleanup classification or originating evidence", mapped)
@@ -110,7 +110,7 @@ func TestPLCaseExpressionError(t *testing.T) {
 		}
 	})
 	t.Run("diagnostic_phase", func(t *testing.T) {
-		branch := PLBranch{DiagnosticQuery: `"__Case__Variable_2__" IN (12/x)`}
+		branch := plBranch{DiagnosticQuery: `"__Case__Variable_2__" IN (12/x)`}
 		for _, tc := range []struct {
 			name     string
 			planning bool
@@ -129,7 +129,7 @@ func TestPLCaseExpressionError(t *testing.T) {
 				if tc.planning {
 					cause = &PLExpressionPlanningError{Err: original}
 				}
-				mapped := PLCaseExpressionError(cause, branch, parser.Position{})
+				mapped := plCaseExpressionError(cause, branch, parser.Position{})
 				var diagnostic *sqlstate.Error
 				var planning *PLExpressionPlanningError
 				if !errors.As(mapped, &diagnostic) || diagnostic.Context != tc.context {
@@ -157,11 +157,11 @@ func TestPLFormatErrorPositionMapping(t *testing.T) {
 			sqlstate.Error{InternalPosition: "5", InternalQuery: "a, b", Context: "action"}},
 		{"span_end_exclusive", "25", "", PLDiagnosticQuery{Text: "a, b", Offset: 4, Positions: []PLDiagnosticPosition{{Start: 20, End: 25, Output: 3}}, Callback: PLExpressionCallbackKind},
 			sqlstate.Error{InternalPosition: "21", InternalQuery: "a, b", Context: "action"}},
-		{"binding_positioned_and_framed", "7", "inner", PLDiagnosticQuery{Text: "a := b", Offset: 2, Callback: PLAssignmentBinding},
+		{"binding_positioned_and_framed", "7", "inner", PLDiagnosticQuery{Text: "a := b", Offset: 2, Callback: plAssignmentBinding},
 			sqlstate.Error{InternalPosition: "5", InternalQuery: "a := b", Context: "inner\nPL/pgSQL assignment \"a := b\"\naction"}},
-		{"assignment_context_never_positioned", "7", "", PLDiagnosticQuery{Text: "q", Offset: 2, Callback: PLAssignmentContext},
+		{"assignment_context_never_positioned", "7", "", PLDiagnosticQuery{Text: "q", Offset: 2, Callback: plAssignmentContext},
 			sqlstate.Error{Position: "7", Context: "PL/pgSQL assignment \"q\"\naction"}},
-		{"query_detail_unquoted", "7", "inner", PLDiagnosticQuery{Text: "SELECT 1", Callback: PLQueryDetail},
+		{"query_detail_unquoted", "7", "inner", PLDiagnosticQuery{Text: "SELECT 1", Callback: plQueryDetail},
 			sqlstate.Error{Position: "7", Context: "inner\nquery: SELECT 1\naction"}},
 		{"sql_unpositioned", "", "", PLDiagnosticQuery{Text: "q", Callback: PLSQLCallback},
 			sqlstate.Error{Context: "SQL statement \"q\"\naction"}},
@@ -172,14 +172,14 @@ func TestPLFormatErrorPositionMapping(t *testing.T) {
 			original := &sqlstate.Error{Code: "22012", Message: "m", Position: tc.position, Context: tc.context}
 			before := *original
 			var got *sqlstate.Error
-			err := PLFormatError(original, tc.query, "action")
+			err := plFormatError(original, tc.query, "action")
 			tc.want.Code, tc.want.Message = "22012", "m"
 			if !errors.As(err, &got) || *got != tc.want || *original != before || !errors.Is(err, original) {
 				t.Fatalf("got %+v want %+v", got, tc.want)
 			}
 		})
 	}
-	if canceled := PLFormatError(context.Canceled, PLDiagnosticQuery{Text: "q", Callback: PLSQLCallback}, "action"); canceled != context.Canceled {
+	if canceled := plFormatError(context.Canceled, PLDiagnosticQuery{Text: "q", Callback: PLSQLCallback}, "action"); canceled != context.Canceled {
 		t.Fatal("non-diagnostic error decorated", canceled)
 	}
 }
@@ -222,7 +222,7 @@ func TestPLAssignmentErrorPhaseMarkers(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			original := &sqlstate.Error{Code: "22012", Message: "m", Position: "12"}
-			err := PLAssignmentError(tc.wrap(original), d, func() string { return "f()" }, statement)
+			err := plAssignmentError(tc.wrap(original), d, func() string { return "f()" }, statement)
 			var got *sqlstate.Error
 			tc.want.Code, tc.want.Message = "22012", "m"
 			if !errors.As(err, &got) || *got != tc.want || !errors.Is(err, original) {
@@ -230,7 +230,7 @@ func TestPLAssignmentErrorPhaseMarkers(t *testing.T) {
 			}
 		})
 	}
-	err := PLAssignmentError(context.Canceled, d, func() string { t.Fatal("identity formatted for a non-diagnostic error"); return "" }, statement)
+	err := plAssignmentError(context.Canceled, d, func() string { t.Fatal("identity formatted for a non-diagnostic error"); return "" }, statement)
 	if err != context.Canceled {
 		t.Fatal("non-diagnostic error decorated", err)
 	}

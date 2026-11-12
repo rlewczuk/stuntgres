@@ -65,7 +65,7 @@ func (m CitextRegexpMember) Signature(id sqltype.ID) catalog.ProcedureSignature 
 	return catalog.ProcedureSignature(signature)
 }
 
-func (p *CitextProvider) stageRegexp(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef, typ *sqltype.Descriptor) error {
+func (p *citextProvider) stageRegexp(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef, typ *sqltype.Descriptor) error {
 	for i, member := range CitextRegexpMembers {
 		revision, err := stage.Revision()
 		if err != nil {

@@ -20,7 +20,7 @@ type StatisticsMCVItems struct {
 
 var _ expr.StatementJumbler = StatisticsMCVItems{}
 
-func namedStatisticsMCVItems(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedStatisticsMCVItems(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	if raw.Variadic || !declaredTypes(declared, []sqltype.ID{sqltype.PgMCVList}) {
 		return nil, nil, false
 	}

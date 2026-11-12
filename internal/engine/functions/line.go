@@ -7,9 +7,9 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// LineEquality is the callable spelling of the same released scalar predicate.
+// lineEquality is the callable spelling of the same released scalar predicate.
 // Its routine authority is retained in Info; it grants no default comparator.
-type LineEquality struct {
+type lineEquality struct {
 	expr.Info
 	Args      [2]expr.Expr
 	Predicate sqltype.ComparisonPredicate
@@ -60,14 +60,14 @@ func bindLineEquality(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	}
 	return newLineEquality(info, args)
 }
-func newLineEquality(info expr.Info, args [2]expr.Expr) (LineEquality, error) {
+func newLineEquality(info expr.Info, args [2]expr.Expr) (lineEquality, error) {
 	if missingArgument(args[:]) {
-		return LineEquality{}, fmt.Errorf("stuntgres: missing LINE equality operand")
+		return lineEquality{}, fmt.Errorf("stuntgres: missing LINE equality operand")
 	}
 	predicate, err := sqltype.BindComparisonPredicate(sqltype.CompareEqual, args[0].ResultUsage().Type, args[1].ResultUsage().Type, info.Usage.Type, sqltype.CollationRef{}, false)
-	return LineEquality{info, args, predicate}, err
+	return lineEquality{info, args, predicate}, err
 }
-func (e LineEquality) Eval(c expr.Context) (sqltype.Value, error) {
+func (e lineEquality) Eval(c expr.Context) (sqltype.Value, error) {
 	ctx, err := evaluationContext(c)
 	if err != nil {
 		return sqltype.Value{}, err
@@ -82,38 +82,38 @@ func (e LineEquality) Eval(c expr.Context) (sqltype.Value, error) {
 	}
 	return e.Predicate.Evaluate(ctx, a, b, sqltype.InputEnvironment{})
 }
-func (e LineEquality) Children() []expr.Expr { return e.Args[:] }
-func (e LineEquality) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (e lineEquality) Children() []expr.Expr { return e.Args[:] }
+func (e lineEquality) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("LineEquality", children, 2); err != nil {
 		return nil, err
 	}
 	return rebuilt(newLineEquality(info, [2]expr.Expr{children[0], children[1]}))
 }
-func (e LineEquality) ValidateStoredProvider() error {
+func (e lineEquality) ValidateStoredProvider() error {
 	n, err := newLineEquality(e.Info, e.Args)
 	if err != nil || n.Predicate != e.Predicate {
 		return fmt.Errorf("stuntgres: invalid LINE equality provider")
 	}
 	return nil
 }
-func (e LineEquality) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
-func (e LineEquality) Render() (expr.Rendering, error) {
+func (e lineEquality) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
+func (e lineEquality) Render() (expr.Rendering, error) {
 	spec := callRendering("LineEquality", e.Args[:], "line_eq", e.Args[:])
 	spec.Namespace = "pg_catalog"
 	spec.Replay.QuoteNamespace = true
 	spec.Replay.Validate = e.ValidateStoredProvider
 	return spec, nil
 }
-func (e LineEquality) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
-	o, ok := other.(LineEquality)
+func (e lineEquality) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
+	o, ok := other.(lineEquality)
 	return ok && e.Predicate == o.Predicate && same(e.Args[0], o.Args[0]) && same(e.Args[1], o.Args[1])
 }
-func (e LineEquality) LooksLikeFunction() bool { return true }
-func (e LineEquality) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (e lineEquality) LooksLikeFunction() bool { return true }
+func (e lineEquality) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	return e.Rebuild(info, children)
 }
-func (e LineEquality) ClosureTransparent() {}
-func (e LineEquality) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
+func (e lineEquality) ClosureTransparent() {}
+func (e lineEquality) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	if kind != expr.CaptureFunction {
 		return expr.CaptureOperands{}, false, nil
 	}

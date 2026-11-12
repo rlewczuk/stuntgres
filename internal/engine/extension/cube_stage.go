@@ -14,7 +14,7 @@ import (
 
 // Stage allocates the complete scalar, routine, comparison and spatial
 // manifest before creating descriptors. The caller publishes the stage once.
-func (p *CubeProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
+func (p *cubeProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
 	available, err := stage.DisplaceAssociatedArray(ext.TargetNamespace, "cube")
 	if err != nil {
 		return err
@@ -73,7 +73,7 @@ func (p *CubeProvider) Stage(stage Stage, ext *catalog.Extension, owner authoriz
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
 			err := sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, name))
 			if i == 0 {
-				err.Context = CubeInputContext
+				err.Context = cubeInputContext
 			} else if i == 1 {
 				err.Context = "SQL statement \"CREATE FUNCTION cube_out(cube)\nRETURNS cstring\nAS '$libdir/cube'\nLANGUAGE C STRICT IMMUTABLE PARALLEL SAFE\"\nextension script file \"cube--1.2.sql\", near line 16"
 			}

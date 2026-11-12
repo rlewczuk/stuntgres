@@ -38,7 +38,7 @@ type StatsResetReplication struct {
 	Kind     StatsResetReplicationKind
 	Argument expr.Expr
 }
-type StatsResetReplicationRuntime interface {
+type statsResetReplicationRuntime interface {
 	StatsResetReplication(StatsResetReplicationKind, sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
 }
 
@@ -129,7 +129,7 @@ func (n StatsResetReplication) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, ok := ctx.(StatsResetReplicationRuntime)
+	runtime, ok := ctx.(statsResetReplicationRuntime)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing replication statistics reset runtime")
 	}

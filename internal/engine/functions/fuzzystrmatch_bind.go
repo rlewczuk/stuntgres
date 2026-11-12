@@ -14,40 +14,40 @@ var fuzzystrmatchNames = [...]string{"levenshtein", "levenshtein_less_equal", "m
 // fuzzystrmatchKernel is one installed fuzzystrmatch function group's
 // overload selection, formal coercion and node construction.
 type fuzzystrmatchKernel struct {
-	input     func(name string, args []Argument, text, integer sqltype.Usage) Resolution
+	input     func(name string, args []Argument, text, integer sqltype.Usage) resolution
 	signature func(name string, count int) string
-	coerce    func(b ArgumentCoercer, args []Argument, text, integer sqltype.Usage) ([]expr.Expr, error)
+	coerce    func(b argumentCoercer, args []Argument, text, integer sqltype.Usage) ([]expr.Expr, error)
 	result    func(name string) sqltype.ID
 	build     func(info expr.Info, name string, args []expr.Expr) (expr.Expr, error)
 }
 
 var levenshteinKernel = fuzzystrmatchKernel{
-	input:     LevenshteinInput,
+	input:     levenshteinInput,
 	signature: LevenshteinSignature,
-	coerce:    CoerceLevenshteinArguments,
+	coerce:    coerceLevenshteinArguments,
 	result:    func(string) sqltype.ID { return sqltype.Int4 },
 	build: func(info expr.Info, name string, args []expr.Expr) (expr.Expr, error) {
-		return NewLevenshtein(info, name, args)
+		return newLevenshtein(info, name, args)
 	},
 }
 
 var metaphoneKernel = fuzzystrmatchKernel{
-	input:     MetaphoneInput,
+	input:     metaphoneInput,
 	signature: MetaphoneSignature,
-	coerce:    CoerceMetaphoneArguments,
+	coerce:    coerceMetaphoneArguments,
 	result:    func(string) sqltype.ID { return sqltype.Text },
 	build: func(info expr.Info, name string, args []expr.Expr) (expr.Expr, error) {
-		return NewMetaphone(info, name, args)
+		return newMetaphone(info, name, args)
 	},
 }
 
 var soundexKernel = fuzzystrmatchKernel{
-	input: func(name string, args []Argument, text, _ sqltype.Usage) Resolution {
-		return SoundexInput(name, args, text)
+	input: func(name string, args []Argument, text, _ sqltype.Usage) resolution {
+		return soundexInput(name, args, text)
 	},
 	signature: SoundexSignature,
-	coerce: func(b ArgumentCoercer, args []Argument, text, _ sqltype.Usage) ([]expr.Expr, error) {
-		return CoerceSoundexArguments(b, args, text)
+	coerce: func(b argumentCoercer, args []Argument, text, _ sqltype.Usage) ([]expr.Expr, error) {
+		return coerceSoundexArguments(b, args, text)
 	},
 	result: func(name string) sqltype.ID {
 		if name == "difference" {
@@ -91,7 +91,7 @@ func bindFuzzystrmatch(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if len(raw.Args) > 100 {
 		return nil, expr.ErrorAt("54023", "cannot pass more than 100 arguments to a function", raw.Pos)
 	}
-	if err := CallLabelError(raw); err != nil {
+	if err := callLabelError(raw); err != nil {
 		return nil, err
 	}
 	names := installedArgumentNames(b, raw, operands)

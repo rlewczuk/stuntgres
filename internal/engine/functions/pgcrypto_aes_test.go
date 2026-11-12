@@ -19,13 +19,13 @@ func TestPgcryptoAESCarrier(t *testing.T) {
 			count = 4
 		}
 		args := make([]Argument, count)
-		recipe, resolution := ResolvePgcrypto(name, args, pgcryptoUnitTypes(types))
+		recipe, resolution := resolvePgcrypto(name, args, pgcryptoUnitTypes(types))
 		if resolution != Resolved || recipe.Inputs[0] != sqltype.Bytea {
 			t.Fatal(name, recipe, resolution)
 		}
 		for i := range count - 1 {
 			args[i].Usage = text
-			if _, resolution := ResolvePgcrypto(name, args, pgcryptoUnitTypes(types)); resolution != Missing {
+			if _, resolution := resolvePgcrypto(name, args, pgcryptoUnitTypes(types)); resolution != Missing {
 				t.Fatal("TEXT raw overload admitted", name, i)
 			}
 			args[i].Usage = binary
@@ -45,7 +45,7 @@ func TestPgcryptoAESCarrier(t *testing.T) {
 		binaryUnitArgument{Info: expr.Info{Usage: binary}, value: value("abcd"), order: &order, index: 2},
 		binaryUnitArgument{Info: expr.Info{Usage: text}, value: sqltype.String(text.Type, "NO_SUCH_CIPHER"), order: &order, index: 3},
 	}
-	call, err := NewPgcrypto(expr.Info{Usage: binary}, "encrypt_iv", args)
+	call, err := newPgcrypto(expr.Info{Usage: binary}, "encrypt_iv", args)
 	if err != nil {
 		t.Fatal(err)
 	}

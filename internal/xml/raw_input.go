@@ -6,32 +6,32 @@ import (
 	"stuntgres/internal/sqltype/pgencoding18"
 )
 
-// RawInputInfo is factual immutable transport provenance. Codec is the effective
+// rawInputInfo is factual immutable transport provenance. Codec is the effective
 // decoder identity, not the written alias. BufferedBytes counts only unconsumed
 // physical EOF bytes, not complete designations which emitted no character.
 // The zero value belongs to non-RawMemory results.
-type RawInputInfo struct {
+type rawInputInfo struct {
 	Codec            string
 	Default, UTF8BOM bool
 	BufferedBytes    int
 }
 
-type RawInputErrorKind uint8
+type rawInputErrorKind uint8
 
 const (
-	RawUnknownLabel RawInputErrorKind = iota
-	RawUnavailableCodec
-	RawInvalidSequence
-	RawEmptyInput
+	rawUnknownLabel rawInputErrorKind = iota
+	rawUnavailableCodec
+	rawInvalidSequence
+	rawEmptyInput
 )
 
-// RawInputError separates capability/conversion failures from XML grammar errors.
+// rawInputError separates capability/conversion failures from XML grammar errors.
 // RawOffset is a zero-based transport-byte coordinate (including initial BOM).
 // Bytes owns up to four actual bytes starting at the fault, excluding EOF guards;
 // parser diagnostics instead refer to the decoded, BOM-less character spelling.
 // There is deliberately no SQLState method at this package boundary.
-type RawInputError struct {
-	Kind         RawInputErrorKind
+type rawInputError struct {
+	Kind         rawInputErrorKind
 	Label, Codec string
 	RawOffset    int
 	Bytes        string
@@ -40,26 +40,26 @@ type RawInputError struct {
 	Cause        error
 }
 
-func (e *RawInputError) Error() string {
+func (e *rawInputError) Error() string {
 	switch e.Kind {
-	case RawUnknownLabel:
+	case rawUnknownLabel:
 		return "unsupported raw XML encoding " + e.Label
-	case RawUnavailableCodec:
+	case rawUnavailableCodec:
 		return "raw XML decoder unavailable for " + e.Label
-	case RawEmptyInput:
+	case rawEmptyInput:
 		return "empty raw XML input"
 	default:
 		return "invalid raw XML input for " + e.Codec
 	}
 }
-func (e *RawInputError) Unwrap() error  { return e.Cause }
-func (e *RawInputError) Detail() string { return (&ParseError{Diagnostics: e.Diagnostics}).Detail() }
+func (e *rawInputError) Unwrap() error  { return e.Cause }
+func (e *rawInputError) Detail() string { return (&ParseError{Diagnostics: e.Diagnostics}).Detail() }
 
 func (p *parser) startRaw() error {
 	p.raw = true
-	p.rawInfo = RawInputInfo{Codec: "UTF8", Default: true}
+	p.rawInfo = rawInputInfo{Codec: "UTF8", Default: true}
 	if len(p.s) == 0 {
-		return &RawInputError{Kind: RawEmptyInput}
+		return &rawInputError{Kind: rawEmptyInput}
 	}
 	if strings.HasPrefix(p.s, "\xef\xbb\xbf") {
 		p.s = p.s[3:]
@@ -78,15 +78,15 @@ func (p *parser) selectRawEncoding(label string) bool {
 	}
 	id := rawEncoding(label)
 	if id == -1 {
-		kind := RawUnknownLabel
+		kind := rawUnknownLabel
 		// PG-only spellings explicitly rejected by the pinned raw entry must
 		// not become capability successes through recognition's fuzzy lookup.
 		rejected := labelRejectedRaw(label)
 		if !rejected && recognizedEncoding(label) {
-			kind = RawUnavailableCodec
+			kind = rawUnavailableCodec
 		}
-		p.rawFailure = &RawInputError{Kind: kind, Label: label, RawOffset: p.i + p.rawBOMBytes}
-		if kind == RawUnknownLabel {
+		p.rawFailure = &rawInputError{Kind: kind, Label: label, RawOffset: p.i + p.rawBOMBytes}
+		if kind == rawUnknownLabel {
 			p.declEvent("XML_ERR_UNSUPPORTED_ENCODING", p.joinMessage("Unsupported encoding ", label))
 		}
 		p.stopped = true
@@ -117,7 +117,7 @@ func (p *parser) selectRawEncoding(label string) bool {
 	p.rawInfo.BufferedBytes = status.incomplete
 	if status.fault >= 0 {
 		at := prefix + status.fault
-		p.rawFailure = &RawInputError{Kind: RawInvalidSequence, Label: decoded[prefix-len(label)-1 : prefix-1], Codec: p.rawInfo.Codec, RawOffset: at + p.rawBOMBytes, Bytes: strings.Clone(original[at : at+min(4, len(original)-at)]), Cause: status.cause}
+		p.rawFailure = &rawInputError{Kind: rawInvalidSequence, Label: decoded[prefix-len(label)-1 : prefix-1], Codec: p.rawInfo.Codec, RawOffset: at + p.rawBOMBytes, Bytes: strings.Clone(original[at : at+min(4, len(original)-at)]), Cause: status.cause}
 		// Builtin ASCII has no converter callbacks. Still reject its entire
 		// physical input, retaining only real grammar events from the prefix.
 		if id != rawASCII {
@@ -126,7 +126,7 @@ func (p *parser) selectRawEncoding(label string) bool {
 			// Sizing/emission are private passes, not conversion attempts.
 			if p.retryRawBuffer(original[at:], id, status) {
 				p.rawConversionEvent(original[at:])
-				p.rawEvent(Diagnostic{Condition: "XML_IO_ENCODER", Domain: IODomain, Severity: Error, Message: "encoder error"})
+				p.rawEvent(Diagnostic{Condition: "XML_IO_ENCODER", Domain: ioDomain, Severity: Error, Message: "encoder error"})
 			}
 		}
 	}
@@ -202,7 +202,7 @@ func (p *parser) rawConversionEvent(input string) {
 	if len(input) < 4 {
 		b.WriteString(" 0x00")
 	}
-	p.rawEvent(Diagnostic{Condition: "XML_I18N_CONV_FAILED", Domain: EncodingDomain, Severity: Fatal, Message: b.String()})
+	p.rawEvent(Diagnostic{Condition: "XML_I18N_CONV_FAILED", Domain: encodingDomain, Severity: Fatal, Message: b.String()})
 }
 func (p *parser) rawEvent(d Diagnostic) {
 	if p.err != nil {

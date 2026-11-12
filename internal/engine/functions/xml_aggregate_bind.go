@@ -22,7 +22,7 @@ func bindXMLAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.O
 			return nil, err
 		}
 		if operands != nil {
-			operands[i], types[i] = o, DiagnosticNameOrUnknown(o.Usage.Type)
+			operands[i], types[i] = o, diagnosticNameOrUnknown(o.Usage.Type)
 		}
 	}
 	filter, err := b.AnalyzeAggregateFilter(raw)
@@ -34,7 +34,7 @@ func bindXMLAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.O
 		return nil, err
 	}
 	usage := b.Type(sqltype.XML).Usage()
-	call := AggregateCall{Provider: NewXMLAggregateProvider(usage), Arguments: []expr.Expr{arg}, Operation: AggregateXML}
+	call := AggregateCall{Provider: newXMLAggregateProvider(usage), Arguments: []expr.Expr{arg}, Operation: aggregateXML}
 	call.Routine, err = b.BuiltinRoutineReference(AggregateRoutineProvider, raw.Name, sqltype.XML)
 	if err != nil {
 		return nil, err

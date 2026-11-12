@@ -58,7 +58,7 @@ func ValidateInsertRow(h Host, b analyze.Binding, schema string, row []sqltype.V
 	if h.Command().PartitionInsert != nil {
 		return validatePartitionInsert(h, b, row, evaluation)
 	}
-	result, err := Before(h, b.Relation, BeforeRow{Relation: b.Ref, Event: BeforeInsert, New: row})
+	result, err := before(h, b.Relation, BeforeRow{Relation: b.Ref, Event: BeforeInsert, New: row})
 	if err != nil || !result.Proceed {
 		return false, err
 	}
@@ -107,7 +107,7 @@ func validatePhysicalInsertRow(h Host, b analyze.Binding, named *analyze.Binding
 	}
 	// Copy the binding so only this failure path allocates it.
 	detailBinding := *named
-	detail, err := h.RowDetail(&detailBinding, row, DetailConstraint)
+	detail, err := h.RowDetail(&detailBinding, row, detailConstraint)
 	if err != nil {
 		return err
 	}
@@ -117,7 +117,7 @@ func validatePhysicalInsertRow(h Host, b analyze.Binding, named *analyze.Binding
 // RowConstraintError is the NOT NULL (column) or CHECK (check) violation of
 // row in b's relation, with the failing-row detail the actor may see.
 func RowConstraintError(h Host, b analyze.Binding, schema, column, check string, row []sqltype.Value) error {
-	detail, err := h.RowDetail(&b, row, DetailConstraint)
+	detail, err := h.RowDetail(&b, row, detailConstraint)
 	if err != nil {
 		return err
 	}

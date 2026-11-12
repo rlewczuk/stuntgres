@@ -65,7 +65,7 @@ func TestGeometryAlignmentProviderLifecycle(t *testing.T) {
 			}
 		}
 		rebuilt, err := n.Rebuild(fresh.Info, fresh.Children())
-		if err != nil || rebuilt.(GeometryRelation).Validate() != nil || rebuilt.(GeometryRelation).Plan == n.Plan {
+		if err != nil || rebuilt.(geometryRelation).Validate() != nil || rebuilt.(geometryRelation).Plan == n.Plan {
 			t.Fatal("reownership", tc, err)
 		}
 		if _, err := n.Rebuild(n.Info, fresh.Children()); err == nil {
@@ -78,7 +78,7 @@ func TestGeometryAlignmentProviderLifecycle(t *testing.T) {
 			t.Fatal("missing substitution", tc)
 		}
 		sub, err := n.Substitute(n.Info, n.Children())
-		if err != nil || sub.(GeometryRelation).Validate() != nil {
+		if err != nil || sub.(geometryRelation).Validate() != nil {
 			t.Fatal("substitution", tc, err)
 		}
 		same := func(a, b expr.Expr) bool { return a.ResultUsage() == b.ResultUsage() }

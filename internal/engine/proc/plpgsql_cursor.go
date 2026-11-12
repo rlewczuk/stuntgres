@@ -8,19 +8,19 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-type PLSlotRole uint8
+type plSlotRole uint8
 
 const (
-	PLOrdinarySlot PLSlotRole = iota
+	PLOrdinarySlot plSlotRole = iota
 	PLFoundSlot
-	PLCursorArgumentSlot
-	PLLoopRecordSlot
+	plCursorArgumentSlot
+	plLoopRecordSlot
 	PLIntegerForSlot
 )
 
 // Recipes contain immutable syntax and lexical slot references only. All typed
 // metadata and all values remain in Variables and PLFrame respectively.
-type PLCursorRecipe struct {
+type plCursorRecipe struct {
 	Syntax    *parser.PLCursorDeclaration
 	Slot      int
 	Arguments []int
@@ -28,7 +28,7 @@ type PLCursorRecipe struct {
 }
 type PLCursorInstruction struct {
 	Slot          int
-	Arguments     []PLInitializer // Declaration-ordered destinations and original actual spans.
+	Arguments     []plInitializer // Declaration-ordered destinations and original actual spans.
 	ArgumentQuery *parser.Select  // One ordinary, uncoerced projection; never per-argument execution.
 	Targets       []PLTarget
 	Loop          *PLBlock
@@ -43,7 +43,7 @@ func snapshotPLScopes(scopes []*PLBlock) []*PLBlock {
 	return out
 }
 
-func (p *PLProgram) compileCursorDeclaration(decl parser.PLDeclaration, block *PLBlock, scopes []*PLBlock, collate PLCollationResolver, resolve PLTypeResolver, diagnostics *plDiagnosticDatums) error {
+func (p *PLProgram) compileCursorDeclaration(decl parser.PLDeclaration, block *PLBlock, scopes []*PLBlock, collate PLCollationResolver, resolve plTypeResolver, diagnostics *plDiagnosticDatums) error {
 	usage, record, err := resolve(parser.PLType{Type: parser.TypeName{Name: "refcursor", Schema: &parser.Identifier{Text: "pg_catalog"}, Pos: decl.Name.Pos}})
 	if err != nil {
 		return err
@@ -52,7 +52,7 @@ func (p *PLProgram) compileCursorDeclaration(decl parser.PLDeclaration, block *P
 		return fmt.Errorf("stuntgres: invalid cursor type resolver")
 	}
 	slot := len(p.Variables)
-	recipe := &PLCursorRecipe{Syntax: decl.Cursor, Slot: slot, Scopes: snapshotPLScopes(scopes)}
+	recipe := &plCursorRecipe{Syntax: decl.Cursor, Slot: slot, Scopes: snapshotPLScopes(scopes)}
 	p.Variables = append(p.Variables, PLVariable{Name: decl.Name.Text, Usage: usage, Cursor: recipe})
 	argumentScope := &PLBlock{Label: decl.Name.Text, Bindings: make(map[string]int)}
 	argumentScopes := append(scopes, argumentScope)
@@ -68,7 +68,7 @@ func (p *PLProgram) compileCursorDeclaration(decl parser.PLDeclaration, block *P
 			return parser.PLPositionError("0A000", "cursor arguments must have a concrete type", argument.Name.Pos)
 		}
 		index := len(p.Variables)
-		p.Variables = append(p.Variables, PLVariable{Name: argument.Name.Text, Usage: u, Role: PLCursorArgumentSlot, InheritInputCollation: inherit})
+		p.Variables = append(p.Variables, PLVariable{Name: argument.Name.Text, Usage: u, Role: plCursorArgumentSlot, InheritInputCollation: inherit})
 		recipe.Arguments = append(recipe.Arguments, index)
 		argumentScope.Bindings[argument.Name.Text] = index
 	}
@@ -77,7 +77,7 @@ func (p *PLProgram) compileCursorDeclaration(decl parser.PLDeclaration, block *P
 		return err
 	}
 	block.Bindings[decl.Name.Text] = slot
-	block.Declarations = append(block.Declarations, PLInitializer{Slot: slot})
+	block.Declarations = append(block.Declarations, plInitializer{Slot: slot})
 	return nil
 }
 
@@ -119,7 +119,7 @@ func (p *PLProgram) compileCursor(raw *parser.PLCursorStatement, scopes []*PLBlo
 			if len(recipe.Arguments) == 0 && raw.HasArguments {
 				return nil, parser.PLPositionError("42601", fmt.Sprintf("cursor %q has no arguments", variable.Name), raw.ArgumentsStart)
 			}
-			out.Arguments = make([]PLInitializer, len(recipe.Arguments))
+			out.Arguments = make([]plInitializer, len(recipe.Arguments))
 			assigned := make([]bool, len(recipe.Arguments))
 			for i, actual := range raw.Arguments {
 				index := i
@@ -146,7 +146,7 @@ func (p *PLProgram) compileCursor(raw *parser.PLCursorStatement, scopes []*PLBlo
 					return nil, parser.PLPositionError("42601", fmt.Sprintf("value for parameter %q of cursor %q specified more than once", p.Variables[recipe.Arguments[index]].Name, variable.Name), pos)
 				}
 				assigned[index] = true
-				out.Arguments[index] = PLInitializer{Slot: recipe.Arguments[index], Expression: actual.Expression, Start: actual.Start, End: actual.End, Delimiter: actual.Delimiter}
+				out.Arguments[index] = plInitializer{Slot: recipe.Arguments[index], Expression: actual.Expression, Start: actual.Start, End: actual.End, Delimiter: actual.Delimiter}
 			}
 			for _, present := range assigned {
 				if !present {
@@ -173,7 +173,7 @@ func (f *PLFrame) SetFound(found bool) {
 	f.Values[f.Program.FoundSlot] = sqltype.Boolean(f.Program.Variables[f.Program.FoundSlot].Usage.Type, found)
 }
 
-func (p *PLProgram) cursorArgumentQuery(arguments []PLInitializer, actuals []parser.PLCursorActual) *parser.Select {
+func (p *PLProgram) cursorArgumentQuery(arguments []plInitializer, actuals []parser.PLCursorActual) *parser.Select {
 	if len(arguments) == 0 {
 		return nil
 	}

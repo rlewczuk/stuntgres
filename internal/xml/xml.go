@@ -13,24 +13,24 @@ const (
 	Document
 )
 
-type InputKind uint8
+type inputKind uint8
 
 const (
-	Text InputKind = iota
+	Text inputKind = iota
 	Binary
-	// RawMemory selects a bounded declaration-aware document byte decoder.
-	RawMemory
+	// rawMemory selects a bounded declaration-aware document byte decoder.
+	rawMemory
 )
 
 type Options struct {
 	Mode      Mode
-	InputKind InputKind
+	InputKind inputKind
 }
 type Standalone uint8
 
 const (
 	Absent Standalone = iota
-	No
+	no
 	Yes
 )
 
@@ -52,7 +52,7 @@ type Result struct {
 	declaration          Declaration
 	diagnostics          []Diagnostic
 	valid                bool
-	rawInput             RawInputInfo
+	rawInput             rawInputInfo
 }
 
 func (r Result) Original() string          { return r.original }
@@ -60,7 +60,7 @@ func (r Result) RequestedMode() Mode       { return r.requested }
 func (r Result) EffectiveMode() Mode       { return r.effective }
 func (r Result) Declaration() Declaration  { return r.declaration }
 func (r Result) Diagnostics() []Diagnostic { return append([]Diagnostic(nil), r.diagnostics...) }
-func (r Result) RawInput() RawInputInfo    { return r.rawInput }
+func (r Result) RawInput() rawInputInfo    { return r.rawInput }
 
 // Valid reports genuine parser acceptance or checked accepted-value construction,
 // including empty CONTENT. It does not promise a constructed value is reparsable.
@@ -90,7 +90,7 @@ func parseConfigured(ctx context.Context, input string, opts Options, policy par
 	if err := ctx.Err(); err != nil {
 		return Result{}, nil, nil, err
 	}
-	if opts.Mode > Document || opts.InputKind > RawMemory || opts.InputKind == RawMemory && opts.Mode != Document {
+	if opts.Mode > Document || opts.InputKind > rawMemory || opts.InputKind == rawMemory && opts.Mode != Document {
 		return Result{}, nil, nil, fmt.Errorf("invalid XML options")
 	}
 	if opts.InputKind == Binary {
@@ -117,12 +117,12 @@ func parseConfigured(ctx context.Context, input string, opts Options, policy par
 		}
 	}
 	p := parser{ctx: ctx, s: input, requested: opts.Mode, effective: opts.Mode, line: 1, column: 1, replaceEntities: opts.Mode == Document, ignoreBlanks: policy.ignoreBlanks, policy: policy, spaceState: -1}
-	if opts.InputKind == RawMemory {
+	if opts.InputKind == rawMemory {
 		if err := p.startRaw(); err != nil {
 			return Result{}, nil, nil, err
 		}
 	}
-	if opts.InputKind != RawMemory && policy.documentContext && opts.Mode == Document && len(input) >= 3 && input[:3] == "\xef\xbb\xbf" {
+	if opts.InputKind != rawMemory && policy.documentContext && opts.Mode == Document && len(input) >= 3 && input[:3] == "\xef\xbb\xbf" {
 		p.i = 3
 	}
 	if policy.collect {
@@ -165,7 +165,7 @@ func parseConfigured(ctx context.Context, input string, opts Options, policy par
 	// Only a genuinely completed grammar/tree may survive a converter failure;
 	// all callbacks remain in p.events and the default policy still rejects it.
 	xsltTree := policy.xsltReader && p.rawFailure != nil &&
-		p.rawFailure.Kind == RawInvalidSequence && !p.failed() &&
+		p.rawFailure.Kind == rawInvalidSequence && !p.failed() &&
 		p.rootSeen && p.parent == nil && p.i == len(p.s) && !p.stopped
 	if p.rawFailure != nil && !xsltTree {
 		p.rawFailure.Declaration = p.declaration
@@ -187,7 +187,7 @@ func parseConfigured(ctx context.Context, input string, opts Options, policy par
 	if xsltTree {
 		return Result{}, p.tree, p.events, nil
 	}
-	if opts.InputKind == RawMemory {
+	if opts.InputKind == rawMemory {
 		input = p.s
 	}
 	return Result{original: input, requested: opts.Mode, effective: p.effective, declaration: p.declaration, diagnostics: p.events, valid: true, rawInput: p.rawInfo}, p.tree, p.events, nil

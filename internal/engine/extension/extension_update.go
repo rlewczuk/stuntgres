@@ -36,7 +36,7 @@ func StageUpdate(host Host, auth ddl.Authority, view access.View, s *parser.Alte
 		}
 		version = option.Value.Text
 	}
-	if err := VersionError(version); err != nil {
+	if err := versionError(version); err != nil {
 		return nil, err
 	}
 	if old.Version == version {
@@ -85,7 +85,7 @@ func StageUpdate(host Host, auth ddl.Authority, view access.View, s *parser.Alte
 	if err := stage.Replace(&ext); err != nil {
 		return nil, err
 	}
-	if err := StagePath(host.Context(), stage, implementation, &ext, owner, path); err != nil {
+	if err := stagePath(host.Context(), stage, implementation, &ext, owner, path); err != nil {
 		return nil, err
 	}
 	recipe := ext.Members
@@ -103,7 +103,7 @@ func StageUpdate(host Host, auth ddl.Authority, view access.View, s *parser.Alte
 			ext.Members = append(ext.Members, a)
 		}
 	}
-	if err := SealInstallation(stage, &ext, recipe); err != nil {
+	if err := sealInstallation(stage, &ext, recipe); err != nil {
 		return nil, err
 	}
 	if err := ValidateCurrentInstallation(stage.CurrentRead(), &ext, implementation); err != nil {

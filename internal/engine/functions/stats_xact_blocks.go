@@ -32,7 +32,7 @@ type StatsXactBlocks struct {
 	Argument expr.Expr
 }
 
-type StatsXactBlocksRuntime interface {
+type statsXactBlocksRuntime interface {
 	StatsXactBlocksValue(StatsXactBlocksKind, uint32, *sqltype.Descriptor) (sqltype.Value, error)
 }
 
@@ -140,7 +140,7 @@ func (n StatsXactBlocks) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, ok := ctx.(StatsXactBlocksRuntime)
+	runtime, ok := ctx.(statsXactBlocksRuntime)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing transaction block inquiry runtime")
 	}

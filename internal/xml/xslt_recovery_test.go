@@ -53,7 +53,7 @@ func TestXSLTRecovery(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		body, params string
-		stage        XSLTStage
+		stage        xsltStage
 	}{
 		{`<e a="{"/>`, "", XSLTCompile},
 		{`<xsl:element name="1bad"/>`, "", XSLTCompile},
@@ -120,7 +120,7 @@ func TestXSLTRecoveryCancellation(t *testing.T) {
 	} {
 		ctx := &phaseContext{Context: context.Background(), phase: tc.phase, after: 2, cause: context.Canceled}
 		result, err := ProcessXSLT(ctx, "<r/>", xsltTestStylesheet(tc.declarations, `<e xsl:use-attribute-sets="a"/>`), "")
-		if !ctx.admitted || !errors.Is(err, context.Canceled) || result != (XSLTResult{}) {
+		if !ctx.admitted || !errors.Is(err, context.Canceled) || result != (xsltResult{}) {
 			t.Fatalf("phase %s admitted=%v result=%+v error=%v", tc.phase, ctx.admitted, result, err)
 		}
 		xsltExpectText(t, "<r/>", xsltTestStylesheet("", "healthy"), "", "healthy")

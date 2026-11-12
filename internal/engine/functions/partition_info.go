@@ -12,11 +12,11 @@ import (
 
 // These nodes retain only their typed operand and routine identity. Topology is
 // borrowed from the executing statement's catalog, never retained by a plan.
-type PartitionTree struct {
+type partitionTree struct {
 	expr.Info
 	Arg expr.Expr
 }
-type PartitionAncestors struct {
+type partitionAncestors struct {
 	expr.Info
 	Arg expr.Expr
 }
@@ -117,9 +117,9 @@ func bindPartitionInfo(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	b.NoteCatalogText()
 	switch name {
 	case "pg_partition_tree":
-		return PartitionTree{info, arg}, nil
+		return partitionTree{info, arg}, nil
 	case "pg_partition_ancestors":
-		return PartitionAncestors{info, arg}, nil
+		return partitionAncestors{info, arg}, nil
 	default:
 		return PartitionRoot{info, arg}, nil
 	}
@@ -150,8 +150,8 @@ func validatePartitionInfo(info expr.Info, arg expr.Expr, tree bool) error {
 	}
 	return nil
 }
-func (n PartitionTree) Validate() error      { return validatePartitionInfo(n.Info, n.Arg, true) }
-func (n PartitionAncestors) Validate() error { return validatePartitionInfo(n.Info, n.Arg, false) }
+func (n partitionTree) Validate() error      { return validatePartitionInfo(n.Info, n.Arg, true) }
+func (n partitionAncestors) Validate() error { return validatePartitionInfo(n.Info, n.Arg, false) }
 func (n PartitionRoot) Validate() error      { return validatePartitionInfo(n.Info, n.Arg, false) }
 
 func partitionInfoInput(ctx expr.Context, arg expr.Expr) (sqltype.Value, error) {
@@ -178,16 +178,16 @@ func (n PartitionRoot) Eval(ctx expr.Context) (sqltype.Value, error) {
 	}
 	return runtime.PartitionRoot(oid, n.Usage.Type)
 }
-func (PartitionTree) Eval(expr.Context) (sqltype.Value, error) {
+func (partitionTree) Eval(expr.Context) (sqltype.Value, error) {
 	return sqltype.Value{}, fmt.Errorf("stuntgres: partition tree set used as scalar")
 }
-func (PartitionAncestors) Eval(expr.Context) (sqltype.Value, error) {
+func (partitionAncestors) Eval(expr.Context) (sqltype.Value, error) {
 	return sqltype.Value{}, fmt.Errorf("stuntgres: partition ancestors set used as scalar")
 }
-func (n PartitionTree) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
+func (n partitionTree) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	return openPartitionInfo(ctx, n.Arg, n.Usage.Type, true)
 }
-func (n PartitionAncestors) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
+func (n partitionAncestors) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	return openPartitionInfo(ctx, n.Arg, n.Usage.Type, false)
 }
 func openPartitionInfo(ctx expr.Context, arg expr.Expr, result *sqltype.Descriptor, tree bool) (expr.SourceCursor, error) {
@@ -218,7 +218,7 @@ func (n PartitionRoot) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	}
 	return expr.ScalarSource(value), nil
 }
-func (PartitionAncestors) ScalarSourceOutName() string { return "relid" }
+func (partitionAncestors) ScalarSourceOutName() string { return "relid" }
 
 func partitionInfoOID(value sqltype.Value) (uint32, error) {
 	text, err := value.Text()
@@ -249,7 +249,7 @@ func partitionInfoArguments(raw parser.FunctionExpr) bool {
 
 // Applicability shares the binder's formal labels, without analyzing children
 // or resolving a competing routine a second time.
-func namedPartitionInfo(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedPartitionInfo(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	if len(args) != 1 || !partitionInfoArguments(raw) || !declaredTypes(declared, []sqltype.ID{sqltype.Regclass}) {
 		return nil, nil, false
 	}

@@ -8,14 +8,14 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-type NamespaceInquiryKind uint8
+type namespaceInquiryKind uint8
 
 const (
-	MyTempNamespace NamespaceInquiryKind = iota
+	MyTempNamespace namespaceInquiryKind = iota
 	OtherTempNamespace
 )
 
-func (k NamespaceInquiryKind) name() string {
+func (k namespaceInquiryKind) name() string {
 	if k == MyTempNamespace {
 		return "pg_my_temp_schema"
 	}
@@ -27,7 +27,7 @@ func (k NamespaceInquiryKind) name() string {
 
 type NamespaceInquiry struct {
 	expr.Info
-	Kind NamespaceInquiryKind
+	Kind namespaceInquiryKind
 	Arg  expr.Expr
 }
 

@@ -90,8 +90,8 @@ func (n Pgrowlocks) Substitute(info expr.Info, children []expr.Expr) (expr.Expr,
 }
 func (Pgrowlocks) SourceAdmission() (bool, bool) { return true, true }
 
-// PgrowlocksRuntime is implemented by the existing statement evaluation host.
-type PgrowlocksRuntime interface {
+// pgrowlocksRuntime is implemented by the existing statement evaluation host.
+type pgrowlocksRuntime interface {
 	Pgrowlocks(string, *sqltype.Descriptor) ([]sqltype.Value, error)
 }
 
@@ -113,7 +113,7 @@ func (n Pgrowlocks) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	if err != nil {
 		return expr.SourceCursor{}, err
 	}
-	runtime, ok := ctx.(PgrowlocksRuntime)
+	runtime, ok := ctx.(pgrowlocksRuntime)
 	if !ok {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing pgrowlocks statement runtime")
 	}
@@ -133,7 +133,7 @@ func pgrowlocksNamed(raw parser.FunctionExpr) bool {
 	return len(raw.ArgNames) == 1 && raw.ArgNames[0].Text == "relname"
 }
 
-func namedPgrowlocks(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedPgrowlocks(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	// Discovery supplied an actual installed descriptor; this never creates
 	// an extension candidate from its spelling or signature alone.
 	if raw.Variadic || len(args) != 1 || !pgrowlocksNamed(raw) || !declaredTypes(declared, []sqltype.ID{sqltype.Text}) {

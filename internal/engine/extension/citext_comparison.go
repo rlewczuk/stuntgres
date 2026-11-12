@@ -15,7 +15,7 @@ const CitextComparisonProcedureStart = 3
 const CitextComparisonOperatorStart = 9
 const CitextConversionProcedureStart = 15
 const CitextPatternProcedureStart = 18
-const CitextPatternOperatorStart = 26
+const citextPatternOperatorStart = 26
 const CitextPatternOperatorEnd = 42
 const CitextRegexpProcedureStart = CitextPatternOperatorEnd
 const CitextRegexpProcedureEnd = 52
@@ -39,7 +39,7 @@ func CitextComparisonSignature(id sqltype.ID) catalog.ProcedureSignature {
 	return catalog.ProcedureSignature(s + "," + s)
 }
 
-func (p *CitextProvider) stageComparisons(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef, typ *sqltype.Descriptor) error {
+func (p *citextProvider) stageComparisons(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef, typ *sqltype.Descriptor) error {
 	for i, name := range CitextComparisonNames {
 		revision, err := stage.Revision()
 		if err != nil {

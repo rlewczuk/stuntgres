@@ -21,7 +21,7 @@ func bindUUIDGeneration(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 // pgcrypto's gen_random_uuid also binds here when pg_catalog wins the path.
 func BindUUIDGeneration(b Binder, raw parser.FunctionExpr, visible bool) (expr.Expr, error) {
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
-	args, unknown, err := AnalyzeDirectArguments(b, raw.Args)
+	args, unknown, err := analyzeDirectArguments(b, raw.Args)
 	if err != nil {
 		return nil, err
 	}
@@ -39,10 +39,10 @@ func BindUUIDGeneration(b Binder, raw parser.FunctionExpr, visible bool) (expr.E
 		}
 		return nil, b.SignatureError(raw.Name, raw.Pos, types)
 	}
-	if err := CallLabelError(raw); err != nil {
+	if err := callLabelError(raw); err != nil {
 		return nil, err
 	}
-	if !UUIDGenerationShape(raw, visible) {
+	if !uuidGenerationShape(raw, visible) {
 		return signature()
 	}
 	properties := expr.Properties{Volatility: expr.Volatile}
@@ -53,10 +53,10 @@ func BindUUIDGeneration(b Binder, raw parser.FunctionExpr, visible bool) (expr.E
 		if !unknown[0] {
 			argument.Usage = args[0].ResultUsage()
 		}
-		if !UUIDShiftCompatible(argument.Usage, target) {
+		if !uuidShiftCompatible(argument.Usage, target) {
 			return signature()
 		}
-		args[0], err = CoerceUUIDShift(b, argument, target)
+		args[0], err = coerceUUIDShift(b, argument, target)
 		if err != nil {
 			return nil, err
 		}

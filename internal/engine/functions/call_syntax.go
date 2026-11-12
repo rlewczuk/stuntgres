@@ -18,13 +18,13 @@ func ValidateCallSyntax(b Binder, raw parser.FunctionExpr) error {
 	if len(raw.Args) > 100 {
 		return expr.ErrorAt("54023", "cannot pass more than 100 arguments to a function", raw.Pos)
 	}
-	return CallLabelError(raw)
+	return callLabelError(raw)
 }
 
-// ArgumentTypeNames analyzes every argument as a plain projection operand and
+// argumentTypeNames analyzes every argument as a plain projection operand and
 // spells it for a 42883 diagnostic: string and NULL literals are unknown,
 // labeled arguments keep their names.
-func ArgumentTypeNames(b Binder, raw parser.FunctionExpr) ([]string, error) {
+func argumentTypeNames(b Binder, raw parser.FunctionExpr) ([]string, error) {
 	names := make([]string, len(raw.Args))
 	for i, child := range raw.Args {
 		arg, err := b.AnalyzeArgument(child, AnalysisRequest{Intent: ProjectionArgument})
@@ -42,9 +42,9 @@ func ArgumentTypeNames(b Binder, raw parser.FunctionExpr) ([]string, error) {
 	return names, nil
 }
 
-// CallLabelError reports malformed, positional-after-named and duplicate
+// callLabelError reports malformed, positional-after-named and duplicate
 // argument labels, in that order.
-func CallLabelError(raw parser.FunctionExpr) error {
+func callLabelError(raw parser.FunctionExpr) error {
 	issue := FunctionLabels(raw)
 	switch {
 	case issue.Malformed:

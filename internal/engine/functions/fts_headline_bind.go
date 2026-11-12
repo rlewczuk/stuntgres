@@ -34,5 +34,5 @@ func bindFTSHeadline(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if err != nil {
 		return nil, err
 	}
-	return NewFTSHeadline(info, op, args)
+	return newFTSHeadline(info, op, args)
 }

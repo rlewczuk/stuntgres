@@ -67,11 +67,11 @@ func bindSlots(b Binder, raw parser.FunctionExpr, admitted bool, spec slotSpec) 
 	if len(raw.ArgNames) != 0 && len(raw.ArgNames) != len(raw.Args) {
 		return call, fmt.Errorf("invalid function argument labels")
 	}
-	failure := AnalyzeLabels(raw.ArgNames, raw.Args)
+	failure := analyzeLabels(raw.ArgNames, raw.Args)
 	switch failure.Kind {
-	case PositionalAfterNamed:
+	case positionalAfterNamed:
 		return call, expr.ErrorAt("42601", "positional argument cannot follow named argument", failure.Pos)
-	case DuplicateLabel:
+	case duplicateLabel:
 		return call, expr.ErrorAt("42601", fmt.Sprintf("argument name %q used more than once", failure.Name), failure.Pos)
 	}
 	count := len(spec.labels)
@@ -186,7 +186,7 @@ func bindJSONBPathQuery(b Binder, raw parser.FunctionExpr, visible bool) (expr.E
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
 	baseName := strings.TrimSuffix(name, "_tz")
 	timezone := baseName != name
-	args, call, err := bindJSONPathSlots(b, raw, visible && !raw.ResolutionOnly && JSONBPathQueryName(name))
+	args, call, err := bindJSONPathSlots(b, raw, visible && !raw.ResolutionOnly && jsonbPathQueryName(name))
 	if err != nil {
 		return nil, err
 	}
@@ -242,9 +242,9 @@ func bindJSONBPathQuery(b Binder, raw parser.FunctionExpr, visible bool) (expr.E
 	return nil, fmt.Errorf("invalid JSONPath query provider")
 }
 
-// JSONBPathQueryName reports the exact scalar/set query provider names
+// jsonbPathQueryName reports the exact scalar/set query provider names
 // that share one slot layout (the array consumer has its own route).
-func JSONBPathQueryName(name string) bool {
+func jsonbPathQueryName(name string) bool {
 	switch name {
 	case "jsonb_path_exists", "jsonb_path_match", "jsonb_path_query_first", "jsonb_path_query",
 		"jsonb_path_exists_tz", "jsonb_path_match_tz", "jsonb_path_query_first_tz", "jsonb_path_query_tz":
@@ -340,11 +340,11 @@ func bindJSONExtract(b Binder, raw parser.FunctionExpr, visible bool) (expr.Expr
 	if len(raw.ArgNames) != 0 && len(raw.ArgNames) != len(raw.Args) {
 		return nil, fmt.Errorf("invalid JSON extraction labels")
 	}
-	failure := AnalyzeLabels(raw.ArgNames, raw.Args)
+	failure := analyzeLabels(raw.ArgNames, raw.Args)
 	switch failure.Kind {
-	case PositionalAfterNamed:
+	case positionalAfterNamed:
 		return nil, expr.ErrorAt("42601", "positional argument cannot follow named argument", failure.Pos)
-	case DuplicateLabel:
+	case duplicateLabel:
 		return nil, expr.ErrorAt("42601", fmt.Sprintf("argument name %q used more than once", failure.Name), failure.Pos)
 	}
 	if !visible || raw.ResolutionOnly || len(operands) < 2 || raw.Variadic && len(operands) != 2 {
@@ -464,7 +464,7 @@ func jsonSlotMapping(raw parser.FunctionExpr, spec slotSpec) ([7]int, [5]bool, b
 // binder contract is richer than catalog arity (named slots or redundant
 // VARIADIC). The caller must independently prove the captured provider identity.
 func StoredProviderCallShape(symbol string, raw parser.FunctionExpr) (known, valid bool) {
-	if raw.Star || raw.Within || len(raw.ArgNames) != 0 && len(raw.ArgNames) != len(raw.Args) || CallLabelError(raw) != nil {
+	if raw.Star || raw.Within || len(raw.ArgNames) != 0 && len(raw.ArgNames) != len(raw.Args) || callLabelError(raw) != nil {
 		return true, false
 	}
 	if symbol == "normal_rand" {
@@ -484,18 +484,18 @@ func StoredProviderCallShape(symbol string, raw parser.FunctionExpr) (known, val
 	}
 	// JSONFunctionCall owns the legacy processing families' label and arity
 	// contract, including from_json and redundant VARIADIC single operands.
-	_, family := JSONFunctionCall(symbol, true, 1, 0)
+	_, family := jsonFunctionCall(symbol, true, 1, 0)
 	if family == Resolved {
 		call := raw
 		parts := [1]parser.Identifier{{Text: symbol}}
 		call.Name = parser.ObjectName{Parts: parts[:]}
-		_, resolution := JSONFunctionCall(symbol, true, len(raw.Args), jsonNamedCount(call))
+		_, resolution := jsonFunctionCall(symbol, true, len(raw.Args), jsonNamedCount(call))
 		return true, resolution == Resolved && CallDecorationError(raw) == nil
 	}
 	return false, false
 }
 
-func namedJSONCall(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedJSONCall(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
 	if spec, known := jsonSlotSpecification(name); known {
 		if !declaredTypes(declared, spec.formals) {
@@ -517,7 +517,7 @@ func namedJSONCall(b CallTypeContext, raw parser.FunctionExpr, args []Argument, 
 		return namedInputs(b, args, declared, []int{0, 1})
 	}
 	if len(args) == 1 && jsonNamedCount(raw) == 0 {
-		definition, resolution := JSONFunctionCall(name, true, 1, 0)
+		definition, resolution := jsonFunctionCall(name, true, 1, 0)
 		if resolution != Resolved || !declaredTypes(declared, []sqltype.ID{definition.Input}) {
 			return nil, nil, false
 		}

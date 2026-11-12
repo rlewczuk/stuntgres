@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-type HeadlineOptions struct {
+type headlineOptions struct {
 	MaxWords, MinWords, ShortWord, MaxFragments int
 	HighlightAll                                bool
 	StartSel, StopSel, FragmentDelimiter        string
@@ -16,40 +16,40 @@ type headlineParameter struct{ key, value string }
 
 // ParseHeadlineOptions shares SQL's int4 input through integer, without making
 // this catalog-free leaf depend on descriptors or copying the integer codec.
-func ParseHeadlineOptions(ctx context.Context, text string, integer func(string) (int32, error)) (HeadlineOptions, error) {
-	options := HeadlineOptions{MaxWords: 35, MinWords: 15, ShortWord: 3, StartSel: "<b>", StopSel: "</b>", FragmentDelimiter: " ... "}
+func ParseHeadlineOptions(ctx context.Context, text string, integer func(string) (int32, error)) (headlineOptions, error) {
+	options := headlineOptions{MaxWords: 35, MinWords: 15, ShortWord: 3, StartSel: "<b>", StopSel: "</b>", FragmentDelimiter: " ... "}
 	parameters, err := headlineParameters(ctx, text)
 	if err != nil {
-		return HeadlineOptions{}, err
+		return headlineOptions{}, err
 	}
 	for _, parameter := range parameters {
 		if err := ctx.Err(); err != nil {
-			return HeadlineOptions{}, err
+			return headlineOptions{}, err
 		}
 		key, value := parameter.key, parameter.value
 		switch {
 		case headlineOptionEqual(key, "maxwords"):
 			n, err := integer(value)
 			if err != nil {
-				return HeadlineOptions{}, err
+				return headlineOptions{}, err
 			}
 			options.MaxWords = int(n)
 		case headlineOptionEqual(key, "minwords"):
 			n, err := integer(value)
 			if err != nil {
-				return HeadlineOptions{}, err
+				return headlineOptions{}, err
 			}
 			options.MinWords = int(n)
 		case headlineOptionEqual(key, "shortword"):
 			n, err := integer(value)
 			if err != nil {
-				return HeadlineOptions{}, err
+				return headlineOptions{}, err
 			}
 			options.ShortWord = int(n)
 		case headlineOptionEqual(key, "maxfragments"):
 			n, err := integer(value)
 			if err != nil {
-				return HeadlineOptions{}, err
+				return headlineOptions{}, err
 			}
 			options.MaxFragments = int(n)
 		case headlineOptionEqual(key, "startsel"):
@@ -66,7 +66,7 @@ func ParseHeadlineOptions(ctx context.Context, text string, integer func(string)
 				headlineOptionEqual(value, "y") ||
 				headlineOptionEqual(value, "yes")
 		default:
-			return HeadlineOptions{}, failure("22023", fmt.Sprintf("unrecognized headline parameter: \"%s\"", key))
+			return headlineOptions{}, failure("22023", fmt.Sprintf("unrecognized headline parameter: \"%s\"", key))
 		}
 	}
 	if !options.HighlightAll {
@@ -82,7 +82,7 @@ func ParseHeadlineOptions(ctx context.Context, text string, integer func(string)
 			message = "MaxFragments must be >= 0"
 		}
 		if message != "" {
-			return HeadlineOptions{}, failure("22023", message)
+			return headlineOptions{}, failure("22023", message)
 		}
 	}
 	return options, ctx.Err()

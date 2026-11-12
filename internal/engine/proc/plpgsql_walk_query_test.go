@@ -60,7 +60,7 @@ func TestPLRunQueryLoop(t *testing.T) {
 	})
 	for _, tc := range []struct {
 		name, body string
-		kind       PLFlowKind
+		kind       plFlowKind
 	}{
 		{"own_exit", "EXIT;", PLReturn},
 		{"own_continue", "CONTINUE; s:=99;", PLReturn},

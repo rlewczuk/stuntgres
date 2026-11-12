@@ -15,7 +15,7 @@ func bindBooleanAggregate(b AggregateBinder, raw parser.AggregateExpr, name pars
 			return nil, err
 		}
 		operands[i] = operand
-		types[i] = DiagnosticNameOrUnknown(operand.Usage.Type)
+		types[i] = diagnosticNameOrUnknown(operand.Usage.Type)
 	}
 	filter, err := b.AnalyzeAggregateFilter(raw)
 	if err != nil {
@@ -26,11 +26,11 @@ func bindBooleanAggregate(b AggregateBinder, raw parser.AggregateExpr, name pars
 		return nil, err
 	}
 	typ := arg.ResultUsage().Type
-	operation := AggregateAnd
+	operation := aggregateAnd
 	if raw.Name == "bool_or" {
-		operation = AggregateOr
+		operation = aggregateOr
 	}
-	call := AggregateCall{Provider: NewBooleanAggregateProvider(typ.Usage(), operation == AggregateAnd), Arguments: []expr.Expr{arg}, Operation: operation}
+	call := AggregateCall{Provider: NewBooleanAggregateProvider(typ.Usage(), operation == aggregateAnd), Arguments: []expr.Expr{arg}, Operation: operation}
 	call.Routine, err = b.BuiltinRoutineReference(AggregateRoutineProvider, raw.Name, sqltype.Bool)
 	if err != nil {
 		return nil, err

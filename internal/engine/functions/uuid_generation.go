@@ -184,7 +184,7 @@ func uuidGenerateV4(ctx context.Context, source interface{ FunctionUUIDEntropy([
 func uuidOsspTime(name string) bool {
 	return name == "uuid_generate_v1" || name == "uuid_generate_v1mc"
 }
-func UUIDGenerationShape(raw parser.FunctionExpr, visible bool) bool {
+func uuidGenerationShape(raw parser.FunctionExpr, visible bool) bool {
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
 	valid := visible && !raw.Variadic && (len(raw.Args) == 0 || name == "uuidv7" && len(raw.Args) == 1)
 	for _, label := range raw.ArgNames {
@@ -192,14 +192,14 @@ func UUIDGenerationShape(raw parser.FunctionExpr, visible bool) bool {
 	}
 	return valid
 }
-func UUIDShiftCompatible(usage, target sqltype.Usage) bool {
+func uuidShiftCompatible(usage, target sqltype.Usage) bool {
 	if usage.Type == nil {
 		return true
 	}
 	_, err := sqltype.PlanCoercion(usage, target, sqltype.Implicit)
 	return err == nil
 }
-func CoerceUUIDShift(b ArgumentCoercer, argument Argument, target sqltype.Usage) (expr.Expr, error) {
+func coerceUUIDShift(b argumentCoercer, argument Argument, target sqltype.Usage) (expr.Expr, error) {
 	return b.CoerceArgument(argument, CoercionRequest{Intent: DirectFormalArgument, Target: target, AtRaw: true})
 }
 func NewUUIDGeneration(info expr.Info, name string, args []expr.Expr, timestamp *sqltype.Descriptor) (UUIDGeneration, error) {
@@ -342,8 +342,8 @@ func (e UUIDGeneration) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bo
 	return expr.CaptureOperands{Args: args, Count: len(args)}, true, nil
 }
 
-func namedUUIDGeneration(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
-	if !UUIDGenerationShape(raw, true) || len(args) != 1 || !declaredTypes(declared, []sqltype.ID{sqltype.Interval}) {
+func namedUUIDGeneration(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+	if !uuidGenerationShape(raw, true) || len(args) != 1 || !declaredTypes(declared, []sqltype.ID{sqltype.Interval}) {
 		return nil, nil, false
 	}
 	return namedInputs(b, args, declared, []int{0})

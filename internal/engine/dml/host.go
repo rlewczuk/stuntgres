@@ -37,13 +37,13 @@ type Host interface {
 	// CaptureForeignPartition captures the already routed and locked foreign
 	// destination. It takes Engine.mu, never waits or invokes a provider.
 	CaptureForeignPartition(ids.ObjectRef) (*exec.ForeignQuerySource, error)
-	Statement
+	statement
 	Stage
 	// StageInsertAttempt records the actual immutable insertion before index
 	// rejection. It publishes no table effect; the accepted stage owns that.
 	StageInsertAttempt(ids.ObjectRef, *index.WriteCandidate) error
-	RowLocks
-	Presentation
+	rowLocks
+	presentation
 	// BeforeRow captures live trigger provenance under synchronization, then
 	// admits/evaluates WHEN and the PL body unlocked in the caller's stage.
 	BeforeRow(BeforeRow) (BeforeResult, error)
@@ -61,7 +61,7 @@ type Host interface {
 // FK actions, then FK checks. The engine's statementHost implements it.
 type FinishHost interface {
 	Host
-	ForeignKeys
+	foreignKeys
 	ExposeAfterStatement(ids.ObjectRef, stored.TriggerEvent) error
 }
 
@@ -78,9 +78,9 @@ type Authority interface {
 	ActingAs(owner authorization.PrincipalRef) Authority
 }
 
-// ForeignKeys is the FK runtime's engine side. The caller holds nothing; the
+// foreignKeys is the FK runtime's engine side. The caller holds nothing; the
 // lock contract is stated per method.
-type ForeignKeys interface {
+type foreignKeys interface {
 	// Internal trigger entry is per admitted RI callback, never per queue.
 	// These paired operations borrow the root invocation owner and never lock.
 	EnterForeignKeyTrigger()
@@ -145,10 +145,10 @@ type ForeignKeys interface {
 	SwapForeignActionAuthority(next Authority) Authority
 }
 
-// Statement is the active command's state. Its methods never lock and never
+// statement is the active command's state. Its methods never lock and never
 // wait; they read the statement at call time, because writable CTEs, rules
 // and SQL routine bodies swap the active command while an executor runs.
-type Statement interface {
+type statement interface {
 	// Command is the active command's DML state: a pointer to the active
 	// slot, so it follows every command switch.
 	Command() *Command
@@ -265,8 +265,8 @@ const (
 	ReplaceConflict
 )
 
-// RowLocks is row acquisition and the latest-row reads.
-type RowLocks interface {
+// rowLocks is row acquisition and the latest-row reads.
+type rowLocks interface {
 	// AcquireRow takes c's row FOR UPDATE after checking the candidate's
 	// authority. Waits with the caller holding nothing, releasing the
 	// replacement read across the wait; then locks once to revalidate.
@@ -287,13 +287,13 @@ type RowLocks interface {
 	PhysicalRowLock(ref ids.ObjectRef, row storage.RowVersion, mode lock.Mode) error
 }
 
-// RowKind selects a LatestRow read.
-type RowKind uint8
+// rowKind selects a LatestRow read.
+type rowKind uint8
 
 const (
 	// RowUpdate checks both catalog epochs and the repeatable-read conflict;
 	// Own reads the transaction's own writes.
-	RowUpdate RowKind = iota
+	RowUpdate rowKind = iota
 	// RowDelete checks that the relation storage is still Storage and the
 	// repeatable-read conflict; Own reads the transaction's own writes.
 	RowDelete
@@ -309,7 +309,7 @@ const (
 // RowRequest names one row for LatestRow. Hint is the expected position of
 // the row in its source.
 type RowRequest struct {
-	Kind      RowKind
+	Kind      rowKind
 	Ref       ids.ObjectRef
 	Row       ids.RowID
 	Physical  ids.VersionID // Exact captured tuple; successor links arbitrate waits.
@@ -353,9 +353,9 @@ func DeleteRowRequest(c visibility.DeleteCandidate) RowRequest {
 	return request
 }
 
-// Presentation is diagnostic and output presentation. Each method locks
+// presentation is diagnostic and output presentation. Each method locks
 // once and never waits.
-type Presentation interface {
+type presentation interface {
 	// RowDetail is the failing-row detail of row for b, limited to the
 	// columns the actor may SELECT.
 	RowDetail(b *analyze.Binding, row []sqltype.Value, p DetailPurpose) (string, error)
@@ -369,10 +369,10 @@ type Presentation interface {
 type DetailPurpose uint8
 
 const (
-	// DetailConstraint is a constraint violation's detail; a row routed into
+	// detailConstraint is a constraint violation's detail; a row routed into
 	// a partition is shown as the named target row, and an empty detail is
 	// kept.
-	DetailConstraint DetailPurpose = iota
+	detailConstraint DetailPurpose = iota
 	// DetailViewCheck is a view CHECK OPTION detail; it is empty when the
 	// actor may see no column.
 	DetailViewCheck

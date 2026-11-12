@@ -7,10 +7,10 @@ import (
 	"stuntgres/internal/engine/catalog"
 )
 
-func (*PostgresFDWProvider) ForeignTransactionCapabilities(ctx context.Context, _ catalog.ForeignRequest) (catalog.ForeignTransactionCapabilities, error) {
+func (*postgresFDWProvider) ForeignTransactionCapabilities(ctx context.Context, _ catalog.ForeignRequest) (catalog.ForeignTransactionCapabilities, error) {
 	return catalog.ForeignTransactionCapabilities{StatementRollback: true, TransactionRollback: true, Savepoints: true}, ctx.Err()
 }
-func (*PostgresFDWProvider) BeginForeignTransaction(ctx context.Context, request catalog.ForeignRequest) (catalog.ForeignTransaction, error) {
+func (*postgresFDWProvider) BeginForeignTransaction(ctx context.Context, request catalog.ForeignRequest) (catalog.ForeignTransaction, error) {
 	capability, ok := request.ExternalSQL.(catalog.PostgresFDWSession)
 	if !ok {
 		return nil, &catalog.ExternalSQLUnavailableError{Capability: "postgres_fdw execution lease"}

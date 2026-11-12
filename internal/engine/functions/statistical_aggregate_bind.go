@@ -61,20 +61,20 @@ func bindStatisticalAggregate(b AggregateBinder, raw parser.AggregateExpr, name 
 		provider = NewRegressionCountAggregate(b.Type(sqltype.Float8), usage)
 	} else if final, ok := regressionFinals[raw.Name]; ok {
 		// The operation constants follow sqltype's regression final order.
-		operation = AggregateRegrSlope + AggregateOperation(final)
+		operation = aggregateRegrSlope + AggregateOperation(final)
 		provider = NewRegressionAggregate(b.Type(sqltype.Float8), usage, final)
 	} else {
 		sample := raw.Name != "var_pop" && raw.Name != "stddev_pop"
 		stddev := raw.Name == "stddev" || raw.Name == "stddev_samp" || raw.Name == "stddev_pop"
-		operation = AggregateVarPop
+		operation = aggregateVarPop
 		if sample {
-			operation = AggregateVarSamp
+			operation = aggregateVarSamp
 		}
 		if stddev {
 			if sample {
-				operation = AggregateStddevSamp
+				operation = aggregateStddevSamp
 			} else {
-				operation = AggregateStddevPop
+				operation = aggregateStddevPop
 			}
 		}
 		provider = NewStatisticalAggregate(args[0].ResultUsage().Type, usage, sample, stddev)

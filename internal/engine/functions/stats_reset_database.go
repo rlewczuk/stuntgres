@@ -30,7 +30,7 @@ type StatsResetDatabase struct {
 	Argument expr.Expr
 }
 
-type StatsResetDatabaseRuntime interface {
+type statsResetDatabaseRuntime interface {
 	StatsResetDatabase(StatsResetDatabaseKind, sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
 }
 
@@ -144,7 +144,7 @@ func (n StatsResetDatabase) Eval(ctx expr.Context) (sqltype.Value, error) {
 			return sqltype.Null(n.Usage.Type), nil
 		}
 	}
-	runtime, ok := ctx.(StatsResetDatabaseRuntime)
+	runtime, ok := ctx.(statsResetDatabaseRuntime)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing database statistics reset runtime")
 	}

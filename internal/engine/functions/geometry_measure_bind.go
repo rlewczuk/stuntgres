@@ -21,11 +21,11 @@ func bindGeometryMeasure(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		}
 		operands[i] = arg
 	}
-	return FinishGeometryMeasure(b, raw, operands)
+	return finishGeometryMeasure(b, raw, operands)
 }
 
-// FinishGeometryMeasure reuses analyzed operands, including shared-name length.
-func FinishGeometryMeasure(b Binder, raw parser.FunctionExpr, operands []Argument) (expr.Expr, error) {
+// finishGeometryMeasure reuses analyzed operands, including shared-name length.
+func finishGeometryMeasure(b Binder, raw parser.FunctionExpr, operands []Argument) (expr.Expr, error) {
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
 	if err := ValidateCallSyntax(b, raw); err != nil {
 		return nil, err
@@ -43,7 +43,7 @@ func FinishGeometryMeasure(b Binder, raw parser.FunctionExpr, operands []Argumen
 			}
 			names[i] = NamedArgumentType(raw, i, names[i])
 		}
-		return nil, NotedResolutionError(b, raw.Name, raw.Pos, names, ambiguous)
+		return nil, notedResolutionError(b, raw.Name, raw.Pos, names, ambiguous)
 	}
 	if !visible || raw.Star || len(raw.ArgNames) != 0 {
 		return missing(false)
@@ -98,5 +98,5 @@ func FinishGeometryMeasure(b Binder, raw parser.FunctionExpr, operands []Argumen
 	if err != nil {
 		return nil, err
 	}
-	return NewGeometryMeasure(info, selected, args, "pg_catalog")
+	return newGeometryMeasure(info, selected, args, "pg_catalog")
 }

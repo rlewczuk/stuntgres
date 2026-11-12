@@ -145,7 +145,7 @@ func TestPgcryptoArmorTypedCarrier(t *testing.T) {
 		for i, id := range tc.ids {
 			args[i].Usage = types[id].Usage()
 		}
-		recipe, resolution := ResolvePgcrypto(tc.name, args, pgcryptoUnitTypes(types))
+		recipe, resolution := resolvePgcrypto(tc.name, args, pgcryptoUnitTypes(types))
 		if resolution != Resolved || recipe.SQL != tc.signature || recipe.Result != tc.result {
 			t.Fatal(tc, recipe, resolution)
 		}
@@ -154,7 +154,7 @@ func TestPgcryptoArmorTypedCarrier(t *testing.T) {
 		for i, id := range tc.ids {
 			children[i] = binaryUnitArgument{Info: expr.Info{Usage: types[id].Usage()}, value: sqltype.Null(types[id]), order: &order, index: i}
 		}
-		call, err := NewPgcrypto(expr.Info{Usage: types[tc.result].Usage()}, tc.name, children)
+		call, err := newPgcrypto(expr.Info{Usage: types[tc.result].Usage()}, tc.name, children)
 		if err != nil || call.Validate() != nil || call.Plan.Signature() != recipe {
 			t.Fatal(call, err)
 		}

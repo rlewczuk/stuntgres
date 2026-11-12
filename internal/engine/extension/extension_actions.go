@@ -9,10 +9,10 @@ import (
 	"stuntgres/internal/engine/catalog"
 )
 
-// Actions returns implementation's update actions, none unless it is an
+// actions returns implementation's update actions, none unless it is an
 // Updater.
-func Actions(implementation catalog.ExtensionImplementation) []UpdateAction {
-	if updater, ok := implementation.(Updater); ok {
+func actions(implementation catalog.ExtensionImplementation) []UpdateAction {
+	if updater, ok := implementation.(updater); ok {
 		return updater.Updates()
 	}
 	return nil
@@ -26,7 +26,7 @@ func ValidateActions(implementation catalog.ExtensionImplementation) error {
 		return err
 	}
 	seen := map[catalog.ExtensionVersionEdge]bool{}
-	for _, action := range Actions(implementation) {
+	for _, action := range actions(implementation) {
 		if action.Stage == nil || seen[action.Edge] || !slices.Contains(versions.Edges, action.Edge) {
 			return fmt.Errorf("stuntgres: invalid extension update action")
 		}
@@ -40,16 +40,16 @@ func ValidateActions(implementation catalog.ExtensionImplementation) error {
 	return nil
 }
 
-// StagePath stages each edge of path after its first version, in order, and
+// stagePath stages each edge of path after its first version, in order, and
 // requires every action to leave ext at the edge's target version.
-func StagePath(ctx context.Context, stage Stage, implementation catalog.ExtensionImplementation, ext *catalog.Extension, owner authorization.PrincipalRef, path []string) error {
+func stagePath(ctx context.Context, stage Stage, implementation catalog.ExtensionImplementation, ext *catalog.Extension, owner authorization.PrincipalRef, path []string) error {
 	for i := 1; i < len(path); i++ {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		edge := catalog.ExtensionVersionEdge{From: path[i-1], To: path[i]}
 		found := false
-		for _, action := range Actions(implementation) {
+		for _, action := range actions(implementation) {
 			if action.Edge == edge {
 				if err := action.Stage(stage, ext, owner); err != nil {
 					return err

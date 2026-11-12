@@ -134,17 +134,17 @@ func (e StringVariadic) Eval(c expr.Context) (sqltype.Value, error) {
 	}
 	return sqltype.String(e.Usage.Type, out.String()), nil
 }
-func StringVariadicRoles(name string) (concatenation, textFirst bool) {
+func stringVariadicRoles(name string) (concatenation, textFirst bool) {
 	return name == "concat" || name == "concat_ws", name == "quote_ident" || name == "quote_literal" || name == "quote_nullable" || name == "concat_ws"
 }
-func StringVariadicAnalysis(name string, index int) AnalysisRequest {
-	_, textFirst := StringVariadicRoles(name)
+func stringVariadicAnalysis(name string, index int) AnalysisRequest {
+	_, textFirst := stringVariadicRoles(name)
 	if index == 0 && textFirst {
 		return AnalysisRequest{Intent: StringTextArgument}
 	}
 	return AnalysisRequest{Intent: StringProjectionArgument}
 }
-func ResolveStringVariadic(name string, visible, variadic, resolutionOnly bool, labels, count int, first sqltype.Usage) Resolution {
+func resolveStringVariadic(name string, visible, variadic, resolutionOnly bool, labels, count int, first sqltype.Usage) resolution {
 	valid := visible && labels == 0 && name == strings.ToLower(name) && !resolutionOnly
 	switch name {
 	case "concat":
@@ -156,7 +156,7 @@ func ResolveStringVariadic(name string, visible, variadic, resolutionOnly bool, 
 	default:
 		valid = valid && count == 1
 	}
-	_, textFirst := StringVariadicRoles(name)
+	_, textFirst := stringVariadicRoles(name)
 	if textFirst && count > 0 && first.Type != nil && (name == "quote_ident" || name == "concat_ws") {
 		valid = valid && sqltype.StringTextInput(first.Type)
 	}
@@ -165,15 +165,15 @@ func ResolveStringVariadic(name string, visible, variadic, resolutionOnly bool, 
 	}
 	return Missing
 }
-func StringVariadicCharAmbiguous(name string, count int, first sqltype.Usage) bool {
-	concatenation, _ := StringVariadicRoles(name)
+func stringVariadicCharAmbiguous(name string, count int, first sqltype.Usage) bool {
+	concatenation, _ := stringVariadicRoles(name)
 	return !concatenation && name != "quote_ident" && count == 1 && first.Type != nil && first.Type.BaseType().ID() == sqltype.Char
 }
-func StringVariadicIntrinsicStable(name string) bool {
+func stringVariadicIntrinsicStable(name string) bool {
 	return name == "concat" || name == "concat_ws" || name == "pg_client_encoding"
 }
 
-type StringVariadicFirst struct {
+type stringVariadicFirst struct {
 	AnyElement  bool
 	Cast        sqltype.CoercionPlan
 	CastPlanned bool
@@ -182,8 +182,8 @@ type StringVariadicFirst struct {
 	Target      sqltype.Usage
 }
 
-func ResolveStringVariadicFirst(name string, source, text sqltype.Usage) StringVariadicFirst {
-	selection := StringVariadicFirst{Stable: StringVariadicIntrinsicStable(name)}
+func resolveStringVariadicFirst(name string, source, text sqltype.Usage) stringVariadicFirst {
+	selection := stringVariadicFirst{Stable: stringVariadicIntrinsicStable(name)}
 	if !sqltype.StringTextInput(source.Type) && name != "concat_ws" && name != "quote_ident" {
 		selection.AnyElement = true
 		if source.Type.BaseType().ID() != sqltype.Cidr {
@@ -205,19 +205,19 @@ func ResolveStringVariadicFirst(name string, source, text sqltype.Usage) StringV
 	}
 	return selection
 }
-func CoerceStringVariadicFirst(b ArgumentCoercer, first Argument, text sqltype.Usage) (expr.Expr, error) {
+func coerceStringVariadicFirst(b argumentCoercer, first Argument, text sqltype.Usage) (expr.Expr, error) {
 	if first.Usage.Type == nil {
 		return b.CoerceArgument(first, CoercionRequest{Intent: FinalizeArgument, Target: text})
 	}
 	return first.Expression, nil
 }
-func StringVariadicFirstCoercion(selection StringVariadicFirst) CoercionRequest {
+func stringVariadicFirstCoercion(selection stringVariadicFirst) CoercionRequest {
 	return CoercionRequest{Intent: CollatedTextFormalArgument, Target: selection.Target}
 }
-func StringVariadicArray(usage sqltype.Usage) bool {
+func stringVariadicArray(usage sqltype.Usage) bool {
 	return usage.Type != nil && usage.Type.BaseType().IsArray()
 }
-func StringVariadicResult(name string) sqltype.ID {
+func stringVariadicResult(name string) sqltype.ID {
 	if name == "pg_client_encoding" {
 		return sqltype.Name
 	}

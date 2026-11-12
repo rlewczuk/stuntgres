@@ -50,17 +50,17 @@ func bindInt4Larger(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if err != nil {
 		return nil, err
 	}
-	return Int4Larger{Info: info, Args: args}, nil
+	return int4Larger{Info: info, Args: args}, nil
 }
 
-// Int4Larger is the strict scalar support function, not an aggregate finalizer.
-type Int4Larger struct {
+// int4Larger is the strict scalar support function, not an aggregate finalizer.
+type int4Larger struct {
 	expr.Info
 	Args [2]expr.Expr
 }
 
-func (e Int4Larger) Children() []expr.Expr { return e.Args[:] }
-func (e Int4Larger) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (e int4Larger) Children() []expr.Expr { return e.Args[:] }
+func (e int4Larger) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("Int4Larger", children, 2); err != nil {
 		return nil, err
 	}
@@ -68,10 +68,10 @@ func (e Int4Larger) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, er
 	copy(e.Args[:], children)
 	return e, e.ValidateStoredProvider()
 }
-func (e Int4Larger) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (e int4Larger) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	return e.Rebuild(info, children)
 }
-func (e Int4Larger) Eval(c expr.Context) (sqltype.Value, error) {
+func (e int4Larger) Eval(c expr.Context) (sqltype.Value, error) {
 	ctx, err := evaluationContext(c)
 	if err != nil {
 		return sqltype.Value{}, err
@@ -102,9 +102,9 @@ func (e Int4Larger) Eval(c expr.Context) (sqltype.Value, error) {
 	}
 	return sqltype.Integer(e.Usage.Type, max(left, right))
 }
-func (e Int4Larger) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
-func (e Int4Larger) PreflightFold() expr.Preflight        { return expr.PreflightNullOrEvaluate }
-func (e Int4Larger) ValidateStoredProvider() error {
+func (e int4Larger) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
+func (e int4Larger) PreflightFold() expr.Preflight        { return expr.PreflightNullOrEvaluate }
+func (e int4Larger) ValidateStoredProvider() error {
 	if e.Usage.Type == nil || e.Usage.Type.ID() != sqltype.Int4 {
 		return fmt.Errorf("stuntgres: invalid int4larger result")
 	}
@@ -115,12 +115,12 @@ func (e Int4Larger) ValidateStoredProvider() error {
 	}
 	return nil
 }
-func (e Int4Larger) Render() (expr.Rendering, error) {
+func (e int4Larger) Render() (expr.Rendering, error) {
 	spec := callRendering("Int4Larger", e.Children(), "int4larger", e.Children())
 	spec.Replay.Validate = e.ValidateStoredProvider
 	return spec, nil
 }
-func (e Int4Larger) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
-	o, ok := other.(Int4Larger)
+func (e int4Larger) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
+	o, ok := other.(int4Larger)
 	return ok && e.Usage == o.Usage && same(e.Args[0], o.Args[0]) && same(e.Args[1], o.Args[1])
 }

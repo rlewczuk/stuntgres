@@ -2,10 +2,10 @@ package functions
 
 import "stuntgres/internal/sqltype"
 
-// TemporalTypes contains only engine-supplied, generation-owned builtin usages.
-type TemporalTypes struct{ Text, Date, Time, Timetz, Timestamp, Timestamptz, Interval, Int4, Float8 sqltype.Usage }
+// temporalTypes contains only engine-supplied, generation-owned builtin usages.
+type temporalTypes struct{ Text, Date, Time, Timetz, Timestamp, Timestamptz, Interval, Int4, Float8 sqltype.Usage }
 
-func (t TemporalTypes) Usage(id sqltype.ID) sqltype.Usage {
+func (t temporalTypes) Usage(id sqltype.ID) sqltype.Usage {
 	switch id {
 	case sqltype.Text:
 		return t.Text
@@ -32,43 +32,43 @@ func (t TemporalTypes) Usage(id sqltype.ID) sqltype.Usage {
 type TemporalDemand uint16
 
 const (
-	NeedText TemporalDemand = 1 << iota
-	NeedDate
-	NeedTime
-	NeedTimetz
-	NeedTimestamp
-	NeedTimestamptz
-	NeedInterval
-	NeedInt4
-	NeedFloat8
+	needText TemporalDemand = 1 << iota
+	needDate
+	needTime
+	needTimetz
+	needTimestamp
+	needTimestamptz
+	needInterval
+	needInt4
+	needFloat8
 )
 
 func temporalDemand(id sqltype.ID) TemporalDemand {
 	switch id {
 	case sqltype.Text:
-		return NeedText
+		return needText
 	case sqltype.Date:
-		return NeedDate
+		return needDate
 	case sqltype.Time:
-		return NeedTime
+		return needTime
 	case sqltype.Timetz:
-		return NeedTimetz
+		return needTimetz
 	case sqltype.Timestamp:
-		return NeedTimestamp
+		return needTimestamp
 	case sqltype.Timestamptz:
-		return NeedTimestamptz
+		return needTimestamptz
 	case sqltype.Interval:
-		return NeedInterval
+		return needInterval
 	case sqltype.Int4:
-		return NeedInt4
+		return needInt4
 	case sqltype.Float8:
-		return NeedFloat8
+		return needFloat8
 	}
 	return 0
 }
 
-type TemporalSelection struct {
+type temporalSelection struct {
 	Selected, Input sqltype.ID
-	Resolution      Resolution
+	Resolution      resolution
 	Unsupported     string
 }

@@ -12,7 +12,7 @@ import (
 
 // Stage installs the uuid-ossp functions into stage, owned by owner,
 // allocating identities in member order.
-func (p *UUIDOsspProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
+func (p *uuidOsspProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
 	ext.Members = make([]ids.ObjectAddress, 0, len(functions.UUIDOsspMembers))
 	for _, member := range functions.UUIDOsspMembers {
 		oid, err := stage.AllocateOID()

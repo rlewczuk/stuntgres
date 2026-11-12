@@ -66,7 +66,7 @@ func (provider *PgBuffercacheProvider) stageNUMA(stage Stage, ext *catalog.Exten
 	return nil
 }
 
-func pgBuffercacheNUMAView(all authorization.Privileges) ConsumerView {
+func pgBuffercacheNUMAView(all authorization.Privileges) consumerView {
 	names := [...]string{"bufferid", "os_page_num", "numa_node"}
 	types := [...]string{"integer", "bigint", "integer"}
 	definitions := make([]parser.FunctionColumnDefinition, len(names))
@@ -76,7 +76,7 @@ func pgBuffercacheNUMAView(all authorization.Privileges) ConsumerView {
 	call := parser.FunctionExpr{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "pg_buffercache_numa_pages"}}}}
 	from := &parser.AliasReference{Input: &parser.FunctionTable{Calls: []parser.FunctionExpr{call}}, Name: parser.Identifier{Text: "p"}, ColumnDefinitions: definitions}
 	view := &parser.CreateView{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "pg_buffercache_numa"}}}, Query: &parser.Select{Targets: []parser.Expr{parser.StarExpr{}}, From: from}}
-	return ConsumerView{Statement: view, InstallContext: pgBuffercacheNUMAViewContext, ACL: []ConsumerViewACL{{Public: true, Privileges: all, Revoke: true}, {Role: 3373, Privileges: authorization.SelectPrivilege}}}
+	return consumerView{Statement: view, InstallContext: pgBuffercacheNUMAViewContext, ACL: []consumerViewACL{{Public: true, Privileges: all, Revoke: true}, {Role: 3373, Privileges: authorization.SelectPrivilege}}}
 }
 
 // PgBuffercacheKindOf accepts only the authenticated anonymous-record slots.

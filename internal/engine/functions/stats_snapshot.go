@@ -13,7 +13,7 @@ type StatsSnapshot struct {
 	expr.Info
 	Clear bool
 }
-type StatsSnapshotRuntime interface {
+type statsSnapshotRuntime interface {
 	StatsSnapshotValue(bool, *sqltype.Descriptor) (sqltype.Value, error)
 }
 
@@ -83,7 +83,7 @@ func (n StatsSnapshot) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err := n.Validate(); err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, ok := ctx.(StatsSnapshotRuntime)
+	runtime, ok := ctx.(statsSnapshotRuntime)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing statistics snapshot runtime")
 	}

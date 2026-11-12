@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-func relationProviderUnit(t *testing.T, name string, left, right sqltype.ID, a, b string) (GeometryRelation, *stringUnitContext, *[]int) {
+func relationProviderUnit(t *testing.T, name string, left, right sqltype.ID, a, b string) (geometryRelation, *stringUnitContext, *[]int) {
 	t.Helper()
 	types := inspectCarrierTypes()
 	op, ok := sqltype.GeometryRelationKind(name, left, right)
@@ -56,7 +56,7 @@ func TestGeometryRelationProviderLifecycle(t *testing.T) {
 			t.Fatal("evaluation/result/order", v, err, *order)
 		}
 		next, err := n.Rebuild(fresh.Info, fresh.Children())
-		if err != nil || next.(GeometryRelation).Validate() != nil || next.(GeometryRelation).Plan == n.Plan {
+		if err != nil || next.(geometryRelation).Validate() != nil || next.(geometryRelation).Plan == n.Plan {
 			t.Fatal("rebuild authority", err)
 		}
 		if _, err := n.Rebuild(n.Info, fresh.Children()); err == nil {
@@ -71,7 +71,7 @@ func TestGeometryRelationProviderLifecycle(t *testing.T) {
 			t.Fatal("missing stored operand admitted")
 		}
 		substituted, err := n.Substitute(n.Info, n.Children())
-		if err != nil || substituted.(GeometryRelation).Validate() != nil {
+		if err != nil || substituted.(geometryRelation).Validate() != nil {
 			t.Fatal("substitution", err)
 		}
 		if _, err := n.Substitute(n.Info, n.Children()[:1]); err == nil {
@@ -142,7 +142,7 @@ func TestGeometryPositionProviderLifecycle(t *testing.T) {
 	} {
 		t.Run(tc.name+tc.a, func(t *testing.T) {
 			n, c, _ := relationProviderUnit(t, tc.name, tc.id, tc.id, tc.a, tc.b)
-			check := func(node GeometryRelation) {
+			check := func(node geometryRelation) {
 				t.Helper()
 				if err := node.ValidateStoredProvider(); err != nil {
 					t.Fatal(err)
@@ -162,7 +162,7 @@ func TestGeometryPositionProviderLifecycle(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			check(rebuilt.(GeometryRelation))
+			check(rebuilt.(geometryRelation))
 			if _, err := n.Rebuild(n.Info, fresh.Children()); err == nil {
 				t.Fatal("foreign children admitted with old result")
 			}
@@ -181,7 +181,7 @@ func TestGeometryPositionProviderLifecycle(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			check(rebuilt.(GeometryRelation))
+			check(rebuilt.(geometryRelation))
 			if _, err := n.Rebuild(n.Info, n.Children()[:1]); err == nil {
 				t.Fatal("short rebuild admitted")
 			}
@@ -189,7 +189,7 @@ func TestGeometryPositionProviderLifecycle(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			check(sub.(GeometryRelation))
+			check(sub.(geometryRelation))
 			bad := n
 			bad.Args[1] = fresh.Args[1]
 			if bad.ValidateStoredProvider() == nil {

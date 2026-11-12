@@ -61,7 +61,7 @@ func ApplyValidated(ctx context.Context, h Host, ref ids.ObjectRef, batch index.
 		return err
 	}
 	for {
-		if err := ValidateIndexCandidates(h, ref, &batch); err != nil {
+		if err := validateIndexCandidates(h, ref, &batch); err != nil {
 			return err
 		}
 		stale, err := h.StageInsert(ref, batch)
@@ -127,7 +127,7 @@ func ReplaceRows(ctx context.Context, h Host, ref ids.ObjectRef, old []storage.R
 		}
 	}
 	for {
-		if err := ValidateIndexCandidates(h, ref, &batch); err != nil {
+		if err := validateIndexCandidates(h, ref, &batch); err != nil {
 			return -1, err
 		}
 		result, err := h.StageReplacement(ref, old, batch, modes, lane)

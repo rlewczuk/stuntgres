@@ -87,12 +87,12 @@ func (e JSONCreate) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, er
 	}
 	return rebuilt(e.Reconstruct(info, children))
 }
-func NewJSONCreate(info expr.Info, kind sqltype.JSONCreateKind, args []expr.Expr, variadic bool, unknown [2]uint64) (JSONCreate, error) {
+func newJSONCreate(info expr.Info, kind sqltype.JSONCreateKind, args []expr.Expr, variadic bool, unknown [2]uint64) (JSONCreate, error) {
 	expression := JSONCreate{Info: info, Kind: kind, Args: args, Variadic: variadic, Unknown: unknown}
 	return expression.Reconstruct(info, args)
 }
 
-func ResolveJSONCreate(kind sqltype.JSONCreateKind, name string, visible, variadic, resolutionOnly bool, names int, args []Argument, boolean sqltype.Usage) Resolution {
+func resolveJSONCreate(kind sqltype.JSONCreateKind, name string, visible, variadic, resolutionOnly bool, names int, args []Argument, boolean sqltype.Usage) resolution {
 	valid := visible && name == kind.Name() && !resolutionOnly && names == 0
 	if kind.Builder() {
 		valid = valid && (!variadic || len(args) == 1)
@@ -121,77 +121,77 @@ func ResolveJSONCreate(kind sqltype.JSONCreateKind, name string, visible, variad
 	return Resolved
 }
 
-type JSONCreateArgumentRule uint8
+type jsonCreateArgumentRule uint8
 
 const (
-	JSONKeepArgument JSONCreateArgumentRule = iota
-	JSONUnknownPolymorphic
-	JSONRecordFormal
-	JSONBooleanFormal
-	JSONTextUnknown
+	jsonKeepArgument jsonCreateArgumentRule = iota
+	jsonUnknownPolymorphic
+	jsonRecordFormal
+	jsonBooleanFormal
+	jsonTextUnknown
 )
 
-func JSONCreateRawUnknown(raw parser.Expr) bool {
+func jsonCreateRawUnknown(raw parser.Expr) bool {
 	literal, ok := raw.(parser.LiteralExpr)
 	return ok && (literal.Value.Kind == parser.StringValue || literal.Value.Kind == parser.NullValue)
 }
-func JSONCreateRule(kind sqltype.JSONCreateKind, index int, usage sqltype.Usage, rawUnknown bool) JSONCreateArgumentRule {
+func jsonCreateRule(kind sqltype.JSONCreateKind, index int, usage sqltype.Usage, rawUnknown bool) jsonCreateArgumentRule {
 	if !kind.Builder() && index == 0 && usage.Type == nil {
 		if kind != sqltype.RowToJSON {
-			return JSONUnknownPolymorphic
+			return jsonUnknownPolymorphic
 		}
-		return JSONRecordFormal
+		return jsonRecordFormal
 	}
 	if !kind.Builder() && index == 1 {
-		return JSONBooleanFormal
+		return jsonBooleanFormal
 	}
 	if kind.Builder() && usage.Type == nil && rawUnknown {
-		return JSONTextUnknown
+		return jsonTextUnknown
 	}
-	return JSONKeepArgument
+	return jsonKeepArgument
 }
-func JSONCreateResult(kind sqltype.JSONCreateKind) sqltype.ID {
+func jsonCreateResult(kind sqltype.JSONCreateKind) sqltype.ID {
 	if kind == sqltype.ToJSONB || kind == sqltype.JSONBBuildArray || kind == sqltype.JSONBBuildObject {
 		return sqltype.JSONB
 	}
 	return sqltype.JSON
 }
 
-type LabelFailureKind uint8
+type labelFailureKind uint8
 
 const (
-	LabelsValid LabelFailureKind = iota
-	PositionalAfterNamed
-	DuplicateLabel
+	labelsValid labelFailureKind = iota
+	positionalAfterNamed
+	duplicateLabel
 )
 
-type LabelFailure struct {
-	Kind LabelFailureKind
+type labelFailure struct {
+	Kind labelFailureKind
 	Name string
 	Pos  parser.Position
 }
 
-func AnalyzeLabels(labels []parser.Identifier, args []parser.Expr) LabelFailure {
+func analyzeLabels(labels []parser.Identifier, args []parser.Expr) labelFailure {
 	named := false
 	for i, label := range labels {
 		if label.Text == "" {
 			if named {
-				return LabelFailure{Kind: PositionalAfterNamed, Pos: args[i].SourcePosition()}
+				return labelFailure{Kind: positionalAfterNamed, Pos: args[i].SourcePosition()}
 			}
 			continue
 		}
 		named = true
 		for _, previous := range labels[:i] {
 			if previous.Text == label.Text {
-				return LabelFailure{Kind: DuplicateLabel, Name: label.Text, Pos: label.Pos}
+				return labelFailure{Kind: duplicateLabel, Name: label.Text, Pos: label.Pos}
 			}
 		}
 	}
-	return LabelFailure{}
+	return labelFailure{}
 }
 
-func JSONCreateIntrinsicRule() expr.IntrinsicPropertyRule { return expr.ExactStable }
-func JSONCreateVariadicArgumentValid(usage sqltype.Usage) bool {
+func jsonCreateIntrinsicRule() expr.IntrinsicPropertyRule { return expr.ExactStable }
+func jsonCreateVariadicArgumentValid(usage sqltype.Usage) bool {
 	return usage.Type != nil && usage.Type.BaseType().IsArray()
 }
 

@@ -26,7 +26,7 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 		return invalid()
 	}
 	nextControl := 2
-	controls := map[*PLControl]bool{p.Root.Control: true}
+	controls := map[*plControl]bool{p.Root.Control: true}
 	bindings := p.FormalCount
 	formalBindings := make(map[string]int)
 	if p.Invocation != d.Invocation || d.Invocation > EventTriggerInvocation {
@@ -120,8 +120,8 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 		return true
 	}
 	var walkList func([]PLInstruction, []parser.PLStatement, []*PLBlock) error
-	var walkConditional func(*PLConditional, *parser.PLConditional, bool, []*PLBlock) error
-	walkConditional = func(checked *PLConditional, raw *parser.PLConditional, simple bool, scopes []*PLBlock) error {
+	var walkConditional func(*plConditional, *parser.PLConditional, bool, []*PLBlock) error
+	walkConditional = func(checked *plConditional, raw *parser.PLConditional, simple bool, scopes []*PLBlock) error {
 		if checked == nil || len(raw.Arms) == 0 || len(checked.Arms) != len(raw.Arms) || checked.HasElse != raw.HasElse || !raw.HasElse && len(raw.Else) != 0 || !plSourceSpan(d.Source, raw.Search.Expression, raw.Search.Start, raw.Search.End, raw.Search.Delimiter) || !query(checked.Search, raw.Search.Expression) {
 			return invalid()
 		}
@@ -160,7 +160,7 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 				in, ok := branch.Query.Targets[0].(parser.InListExpr)
 				pos := first.SourcePosition()
 				left := parser.ColumnExpr{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: PLSearchName(checked.SearchSlot), Pos: pos}}}, Pos: pos}
-				if !ok || in.Negate || len(in.Items) != len(arm.Conditions) || !reflect.DeepEqual(in.Left, left) || in.Pos != PLSearchOperatorPosition(d.Source, checked.SearchSlot) || branch.OperatorPosition != in.Pos {
+				if !ok || in.Negate || len(in.Items) != len(arm.Conditions) || !reflect.DeepEqual(in.Left, left) || in.Pos != plSearchOperatorPosition(d.Source, checked.SearchSlot) || branch.OperatorPosition != in.Pos {
 					return invalid()
 				}
 				for j, item := range arm.Conditions {
@@ -454,7 +454,7 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 						return invalid()
 					}
 					v := p.Variables[slot]
-					if v.Name != raw.Cursor.LoopName.Text || !v.Record || v.Role != PLLoopRecordSlot || v.Usage != (sqltype.Usage{}) || v.Constant || v.NotNull || v.Cursor != nil || v.InheritInputCollation {
+					if v.Name != raw.Cursor.LoopName.Text || !v.Record || v.Role != plLoopRecordSlot || v.Usage != (sqltype.Usage{}) || v.Constant || v.NotNull || v.Cursor != nil || v.InheritInputCollation {
 						return invalid()
 					}
 					slot++
@@ -595,7 +595,7 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 							inherit = p.Variables[source].InheritInputCollation
 						}
 					}
-					if arg.Collation != nil || !ok || bound != slot || argument.Name != arg.Name.Text || argument.Role != PLCursorArgumentSlot || argument.Record || argument.Constant || argument.NotNull || argument.Cursor != nil || argument.InheritInputCollation != inherit {
+					if arg.Collation != nil || !ok || bound != slot || argument.Name != arg.Name.Text || argument.Role != plCursorArgumentSlot || argument.Record || argument.Constant || argument.NotNull || argument.Cursor != nil || argument.InheritInputCollation != inherit {
 						return invalid()
 					}
 					if _, exists := argumentVisible.Bindings[arg.Name.Text]; exists {

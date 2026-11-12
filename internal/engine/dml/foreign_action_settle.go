@@ -125,7 +125,7 @@ func SettleForeignActions(ctx context.Context, h FinishHost) error {
 				}
 				// Expose only relevant ROW transition consumers, after the
 				// action's EOF qualification, actor and trigger-depth unwind.
-				if action != parser.ForeignKeyRestrict && HasTransitionRowTriggers(job.Child, statementEvent) {
+				if action != parser.ForeignKeyRestrict && hasTransitionRowTriggers(job.Child, statementEvent) {
 					ref := auth.Access().Catalog.Domain().Ref(auth.Access().Catalog.Epoch(), job.Child.Address())
 					if err = h.ExposeAfterStatement(ref, statementEvent); err != nil {
 						return err

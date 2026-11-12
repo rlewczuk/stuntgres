@@ -6,26 +6,26 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// RelationStatistics owns only immutable operands and written/formal mapping.
+// relationStatistics owns only immutable operands and written/formal mapping.
 // Every invocation resolves targets and current authority through its live host.
-type RelationStatistics struct {
+type relationStatistics struct {
 	expr.Info
 	Args            []expr.Expr
 	Clear, Variadic bool
 	Slots           [2]uint8
 	Labels          [2]string
 }
-type RelationStatisticsRuntime interface {
+type relationStatisticsRuntime interface {
 	RelationStatistics(clear, variadic bool, values []sqltype.Value) (bool, error)
 }
 
-func (n RelationStatistics) name() string {
+func (n relationStatistics) name() string {
 	if n.Clear {
 		return "pg_clear_relation_stats"
 	}
 	return "pg_restore_relation_stats"
 }
-func (n RelationStatistics) Eval(c expr.Context) (sqltype.Value, error) {
+func (n relationStatistics) Eval(c expr.Context) (sqltype.Value, error) {
 	if _, err := evaluationContext(c); err != nil {
 		return sqltype.Value{}, err
 	}
@@ -43,7 +43,7 @@ func (n RelationStatistics) Eval(c expr.Context) (sqltype.Value, error) {
 		}
 		scratch[slot] = v
 	}
-	runtime, ok := c.(RelationStatisticsRuntime)
+	runtime, ok := c.(relationStatisticsRuntime)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing relation statistics runtime")
 	}
@@ -56,7 +56,7 @@ func (n RelationStatistics) Eval(c expr.Context) (sqltype.Value, error) {
 	}
 	return sqltype.Boolean(n.Usage.Type, restored), nil
 }
-func (n RelationStatistics) Validate() error {
+func (n relationStatistics) Validate() error {
 	if len(n.Args) == 0 || len(n.Args) > 100 || n.Usage.Type == nil {
 		return fmt.Errorf("stuntgres: invalid relation statistics recipe")
 	}
@@ -84,32 +84,32 @@ func (n RelationStatistics) Validate() error {
 	}
 	return nil
 }
-func (n RelationStatistics) Children() []expr.Expr { return n.Args }
-func (n RelationStatistics) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (n relationStatistics) Children() []expr.Expr { return n.Args }
+func (n relationStatistics) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("RelationStatistics", children, len(n.Args)); err != nil {
 		return nil, err
 	}
 	n.Info, n.Args = info, append([]expr.Expr(nil), children...)
 	return n, nil
 }
-func (n RelationStatistics) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (n relationStatistics) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("RelationStatistics", children, len(n.Args)); err != nil {
 		return nil, err
 	}
 	n.Info, n.Args = info, children
 	return n, nil
 }
-func (n RelationStatistics) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
-func (n RelationStatistics) PlanningFold() expr.Fold              { return expr.FoldNever }
-func (n RelationStatistics) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
-func (n RelationStatistics) ValidateStoredProvider() error        { return n.Validate() }
-func (n RelationStatistics) ClosureTransparent()                  {}
-func (n RelationStatistics) Retag(info expr.Info, children []expr.Expr, changed bool, _ expr.Retag) (expr.Expr, bool, error) {
+func (n relationStatistics) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
+func (n relationStatistics) PlanningFold() expr.Fold              { return expr.FoldNever }
+func (n relationStatistics) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
+func (n relationStatistics) ValidateStoredProvider() error        { return n.Validate() }
+func (n relationStatistics) ClosureTransparent()                  {}
+func (n relationStatistics) Retag(info expr.Info, children []expr.Expr, changed bool, _ expr.Retag) (expr.Expr, bool, error) {
 	n.Info, n.Args = info, children
 	return n, changed, nil
 }
-func (n RelationStatistics) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, _ bool) bool {
-	o, ok := other.(RelationStatistics)
+func (n relationStatistics) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, _ bool) bool {
+	o, ok := other.(relationStatistics)
 	if !ok || n.Clear != o.Clear || n.Variadic != o.Variadic || n.Slots != o.Slots || len(n.Args) != len(o.Args) {
 		return false
 	}
@@ -120,7 +120,7 @@ func (n RelationStatistics) SameGroup(other expr.Expr, same func(expr.Expr, expr
 	}
 	return true
 }
-func (n RelationStatistics) Render() (expr.Rendering, error) {
+func (n relationStatistics) Render() (expr.Rendering, error) {
 	spec := variadicRendering("RelationStatistics", n.name(), n.Args, n.Variadic)
 	for i := range spec.Args {
 		spec.Args[i].Transport = expr.TransportAmbiguousText
@@ -133,29 +133,29 @@ func (n RelationStatistics) Render() (expr.Rendering, error) {
 	return spec, nil
 }
 
-func (n RelationStatistics) StrictNull() expr.Strict                 { return expr.StrictNone }
-func (n RelationStatistics) LooksLikeFunction() bool                 { return true }
-func (n RelationStatistics) CallCost() int                           { return 1 }
-func (n RelationStatistics) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (n RelationStatistics) SourceAdmission() (bool, bool)           { return true, false }
-func (n RelationStatistics) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
+func (n relationStatistics) StrictNull() expr.Strict                 { return expr.StrictNone }
+func (n relationStatistics) LooksLikeFunction() bool                 { return true }
+func (n relationStatistics) CallCost() int                           { return 1 }
+func (n relationStatistics) ClosedDefault(func(expr.Expr) bool) bool { return false }
+func (n relationStatistics) SourceAdmission() (bool, bool)           { return true, false }
+func (n relationStatistics) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	v, err := n.Eval(ctx)
 	if err != nil {
 		return expr.SourceCursor{}, err
 	}
 	return expr.ScalarSource(v), nil
 }
-func (n RelationStatistics) SameSourceOccurrence(other expr.Expr) bool {
-	o, ok := other.(RelationStatistics)
+func (n relationStatistics) SameSourceOccurrence(other expr.Expr) bool {
+	o, ok := other.(relationStatistics)
 	return ok && n.Clear == o.Clear && n.Variadic == o.Variadic && n.Slots == o.Slots && n.Labels == o.Labels && n.ResultUsage() == o.ResultUsage()
 }
-func (n RelationStatistics) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
+func (n relationStatistics) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	if kind != expr.CaptureFunction {
 		return expr.CaptureOperands{}, false, nil
 	}
 	return expr.CaptureOperands{Count: len(n.Args), Indexed: true}, true, nil
 }
-func (n RelationStatistics) CaptureOperand(i int) (expr.Expr, error) {
+func (n relationStatistics) CaptureOperand(i int) (expr.Expr, error) {
 	if i < 0 || i >= len(n.Args) {
 		return nil, fmt.Errorf("stuntgres: invalid statistics capture")
 	}

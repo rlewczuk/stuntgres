@@ -12,7 +12,7 @@ func arrayAggregateFormal(input *sqltype.Descriptor) sqltype.ID {
 	return 2776
 }
 
-func probeArrayAggregate(b CallTypeContext, raw parser.FunctionExpr, operands []Argument, declared, targets []sqltype.Usage) bool {
+func probeArrayAggregate(b callTypeContext, raw parser.FunctionExpr, operands []Argument, declared, targets []sqltype.Usage) bool {
 	if len(operands) != 1 {
 		return false
 	}
@@ -35,7 +35,7 @@ func rangeAggregateInput(input *sqltype.Descriptor) *sqltype.Descriptor {
 	return nil
 }
 
-func probeRangeAggregate(b CallTypeContext, raw parser.FunctionExpr, operands []Argument, declared, targets []sqltype.Usage) bool {
+func probeRangeAggregate(b callTypeContext, raw parser.FunctionExpr, operands []Argument, declared, targets []sqltype.Usage) bool {
 	if len(operands) != 1 {
 		return false
 	}
@@ -51,14 +51,14 @@ func probeRangeAggregate(b CallTypeContext, raw parser.FunctionExpr, operands []
 	return true
 }
 
-func probeAnyAggregate(b CallTypeContext, raw parser.FunctionExpr, operands []Argument, declared, targets []sqltype.Usage) bool {
+func probeAnyAggregate(b callTypeContext, raw parser.FunctionExpr, operands []Argument, declared, targets []sqltype.Usage) bool {
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
 	if name == "count" {
-		if AnalyzeCountSignature(true, raw.Star, len(operands)) != CountCallable {
+		if analyzeCountSignature(true, raw.Star, len(operands)) != countCallable {
 			return false
 		}
 	} else if len(declared) == 1 && declared[0].Type.ID() == 2283 {
-		if ResolveAnyValue(true, raw.Star, len(operands), operands[0].Usage) == Missing {
+		if resolveAnyValue(true, raw.Star, len(operands), operands[0].Usage) == Missing {
 			return false
 		}
 	}

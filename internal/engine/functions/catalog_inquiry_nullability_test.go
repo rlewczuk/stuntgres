@@ -14,7 +14,7 @@ func TestResultNullabilityCatalogInquiry(t *testing.T) {
 		node                                                           expr.ResultNullability
 		selectNullable, selectKnown, returningNullable, returningKnown bool
 	}{
-		{"current_schemas", CurrentSchemas{}, true, true, true, true},
+		{"current_schemas", currentSchemas{}, true, true, true, true},
 		{"my_temp", NamespaceInquiry{Kind: MyTempNamespace}, false, true, false, true},
 		{"other_temp", NamespaceInquiry{Kind: OtherTempNamespace}, true, true, true, true},
 		{"constraint", Deparse{Signature: DeparseConstraint}, true, true, false, false},
@@ -26,7 +26,7 @@ func TestResultNullabilityCatalogInquiry(t *testing.T) {
 		{"view_text", Deparse{Signature: DeparseViewText}, true, true, false, false},
 		{"view_oid", Deparse{Signature: DeparseViewOID}, true, true, false, false},
 		{"view_text_pretty", Deparse{Signature: DeparseViewTextPretty}, true, true, false, false},
-		{"view_oid_pretty", Deparse{Signature: DeparseViewOIDPretty}, true, true, false, false},
+		{"view_oid_pretty", Deparse{Signature: deparseViewOIDPretty}, true, true, false, false},
 		{"view_wrap", Deparse{Signature: DeparseViewWrap}, true, true, false, false},
 		{"serial_sequence", Deparse{Signature: DeparseSerialSequence}, true, true, false, false},
 		{"trigger", Deparse{Signature: DeparseTrigger}, true, true, false, false},
@@ -36,9 +36,9 @@ func TestResultNullabilityCatalogInquiry(t *testing.T) {
 		{"partition_constraint", Deparse{Signature: DeparsePartitionConstraint}, true, true, false, false},
 		{"partition_key", Deparse{Signature: DeparsePartitionKey}, true, true, false, false},
 		{"statistics", Deparse{Signature: DeparseStatistics}, true, true, false, false},
-		{"access_method_property", IndexProperty{Kind: AccessMethodProperty}, true, true, false, false},
-		{"index_property", IndexProperty{Kind: WholeIndexProperty}, true, true, false, false},
-		{"index_column_property", IndexProperty{Kind: IndexColumnProperty}, true, true, false, false},
+		{"access_method_property", indexProperty{Kind: AccessMethodProperty}, true, true, false, false},
+		{"index_property", indexProperty{Kind: WholeIndexProperty}, true, true, false, false},
+		{"index_column_property", indexProperty{Kind: indexColumnProperty}, true, true, false, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

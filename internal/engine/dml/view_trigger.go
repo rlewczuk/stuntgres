@@ -73,7 +73,7 @@ func ExecuteViewTrigger(h Host, in ViewTriggerCommand) (outcome Outcome, err err
 	var count int64
 	accept := func(old, row, frame []sqltype.Value) error {
 		evaluation.Row = frame
-		request := BeforeRow{Relation: b.Ref, Event: BeforeEvent(event), Old: old, New: row, Instead: true}
+		request := BeforeRow{Relation: b.Ref, Event: beforeEvent(event), Old: old, New: row, Instead: true}
 		result, failure := h.BeforeRow(request)
 		if failure != nil {
 			return failure
@@ -87,7 +87,7 @@ func ExecuteViewTrigger(h Host, in ViewTriggerCommand) (outcome Outcome, err err
 		} else if failure = CheckViewRow(h, &b, actual, &evaluation); failure != nil {
 			return failure
 		}
-		if failure = ProjectReturning(h, b, rows, actual, old, &evaluation); failure != nil {
+		if failure = projectReturning(h, b, rows, actual, old, &evaluation); failure != nil {
 			return failure
 		}
 		count++

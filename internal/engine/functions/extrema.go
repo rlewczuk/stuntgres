@@ -9,15 +9,15 @@ import (
 
 // A provider is immutable; each execution/group owns just one retained datum.
 // Comparison is demanded only after the first eligible candidate.
-type ExtremaProvider struct {
+type extremaProvider struct {
 	usage      sqltype.Usage
 	comparison sqltype.Comparison
 	maximum    bool
 }
 type extremaState struct{ value sqltype.Value }
 
-func (p ExtremaProvider) ResultUsage() sqltype.Usage { return p.usage }
-func (p ExtremaProvider) Init(ctx context.Context) (any, error) {
+func (p extremaProvider) ResultUsage() sqltype.Usage { return p.usage }
+func (p extremaProvider) Init(ctx context.Context) (any, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -26,7 +26,7 @@ func (p ExtremaProvider) Init(ctx context.Context) (any, error) {
 	}
 	return &extremaState{value: sqltype.Null(p.usage.Type)}, nil
 }
-func (p ExtremaProvider) Advance(ctx context.Context, state any, values []sqltype.Value, evaluation expr.Context) error {
+func (p extremaProvider) Advance(ctx context.Context, state any, values []sqltype.Value, evaluation expr.Context) error {
 	value := values[0]
 	if err := ctx.Err(); err != nil {
 		return err
@@ -60,7 +60,7 @@ func (p ExtremaProvider) Advance(ctx context.Context, state any, values []sqltyp
 	}
 	return ctx.Err()
 }
-func (p ExtremaProvider) Finalize(ctx context.Context, state any) (sqltype.Value, error) {
+func (p extremaProvider) Finalize(ctx context.Context, state any) (sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return sqltype.Value{}, err
 	}
@@ -71,13 +71,13 @@ func (p ExtremaProvider) Finalize(ctx context.Context, state any) (sqltype.Value
 	return s.value, nil
 }
 
-func NewExtremaProvider(usage sqltype.Usage, comparison sqltype.Comparison, maximum bool) ExtremaProvider {
-	return ExtremaProvider{usage, comparison, maximum}
+func newExtremaProvider(usage sqltype.Usage, comparison sqltype.Comparison, maximum bool) extremaProvider {
+	return extremaProvider{usage, comparison, maximum}
 }
-func (p ExtremaProvider) Maximum() bool { return p.maximum }
+func (p extremaProvider) Maximum() bool { return p.maximum }
 
-func (p ExtremaProvider) Comparison() sqltype.Comparison { return p.comparison }
+func (p extremaProvider) Comparison() sqltype.Comparison { return p.comparison }
 
-func (p ExtremaProvider) VisitIndexSupports(visit func(sqltype.IndexSupport, uint16) error) error {
+func (p extremaProvider) VisitIndexSupports(visit func(sqltype.IndexSupport, uint16) error) error {
 	return p.comparison.VisitIndexSupports(visit)
 }

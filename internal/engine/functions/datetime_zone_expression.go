@@ -83,23 +83,23 @@ func datetimeZonePreferred(id sqltype.ID) bool {
 	return id == sqltype.Text || id == sqltype.Timestamptz || id == sqltype.Interval
 }
 
-type DatetimeZoneSelection struct {
+type datetimeZoneSelection struct {
 	Name       string
 	Args       [3]sqltype.ID
 	Count      int
 	Result     sqltype.ID
-	Resolution Resolution
+	Resolution resolution
 }
-type DatetimeZonePreparation struct {
+type datetimeZonePreparation struct {
 	candidates []datetimeZoneSignature
 	Demand     TemporalDemand
 }
 
-func PrepareDatetimeZone(name string, visible, variadic bool, args []Argument) DatetimeZonePreparation {
+func prepareDatetimeZone(name string, visible, variadic bool, args []Argument) datetimeZonePreparation {
 	if !visible || variadic {
-		return DatetimeZonePreparation{}
+		return datetimeZonePreparation{}
 	}
-	p := DatetimeZonePreparation{}
+	p := datetimeZonePreparation{}
 	for _, signature := range datetimeZoneSignatures {
 		if signature.name != name || signature.count != len(args) {
 			continue
@@ -114,9 +114,9 @@ func PrepareDatetimeZone(name string, visible, variadic bool, args []Argument) D
 	return p
 }
 
-func ResolveDatetimeZone(prepared DatetimeZonePreparation, name string, operands []Argument, types TemporalTypes) DatetimeZoneSelection {
+func resolveDatetimeZone(prepared datetimeZonePreparation, name string, operands []Argument, types temporalTypes) datetimeZoneSelection {
 	if len(prepared.candidates) == 0 {
-		return DatetimeZoneSelection{Resolution: Missing}
+		return datetimeZoneSelection{Resolution: Missing}
 	}
 
 	var viable [13]bool
@@ -195,16 +195,16 @@ func ResolveDatetimeZone(prepared DatetimeZonePreparation, name string, operands
 	}
 	if matches != 1 {
 		if matches > 1 {
-			return DatetimeZoneSelection{Resolution: Ambiguous}
+			return datetimeZoneSelection{Resolution: Ambiguous}
 		}
-		return DatetimeZoneSelection{Resolution: Missing}
+		return datetimeZoneSelection{Resolution: Missing}
 	}
 	signature := prepared.candidates[selected]
-	return DatetimeZoneSelection{Name: signature.name, Args: signature.args, Count: signature.count, Result: signature.result}
+	return datetimeZoneSelection{Name: signature.name, Args: signature.args, Count: signature.count, Result: signature.result}
 
 }
 
-func (s DatetimeZoneSelection) IntrinsicStable() bool {
+func (s datetimeZoneSelection) IntrinsicStable() bool {
 	return s.Name != "timezone" && s.Count == 2 || s.Name == "timezone" && (s.Count == 1 || s.Args[1] == sqltype.Timetz && s.Args[0] == sqltype.Text)
 }
 

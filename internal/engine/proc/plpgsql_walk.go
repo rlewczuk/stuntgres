@@ -260,8 +260,8 @@ func (r *PLRun) returnValue(instruction PLInstruction) (sqltype.Value, error) {
 		// RETURN expressions retain their own SPI/planning callback, including
 		// trigger returns. Trigger assignment diagnostics have a different rule.
 		query := PLDiagnosticQuery{}
-		if expressionError && PLExpressionCallback(err) {
-			query = PLBodyDiagnostic(r.Definition.Source, statement.ExpressionStart, statement.ExpressionEnd, PLExpressionCallbackKind)
+		if expressionError && plExpressionCallback(err) {
+			query = plBodyDiagnostic(r.Definition.Source, statement.ExpressionStart, statement.ExpressionEnd, PLExpressionCallbackKind)
 		}
 		return sqltype.Value{}, PLRuntimeQueryError(err, r.Definition, r.Host.Identity, statement.Pos, "at RETURN", query)
 	}
@@ -273,7 +273,7 @@ func (r *PLRun) assign(instruction PLInstruction) error {
 	at := PLOrigin{Position: statement.Pos, Action: "at assignment", Start: statement.ExpressionStart, End: statement.ExpressionEnd}
 	if len(instruction.Target.Steps) != 0 {
 		if err := r.Host.AssignTarget(f, instruction.Target, statement.Target, instruction.Query, at); err != nil {
-			return PLAssignmentError(err, d, r.Host.Identity, statement)
+			return plAssignmentError(err, d, r.Host.Identity, statement)
 		}
 		return nil
 	}
@@ -288,15 +288,15 @@ func (r *PLRun) assign(instruction PLInstruction) error {
 	var diagnostic *sqlstate.Error
 	var domain interface{ PLAssignmentDomain() }
 	query := PLDiagnosticQuery{}
-	triggerBinding := d.Invocation == DMLTriggerInvocation && PLTriggerExpressionBinding(err) && plAssignmentExpressionCallback(err)
+	triggerBinding := d.Invocation == DMLTriggerInvocation && plTriggerExpressionBinding(err) && plAssignmentExpressionCallback(err)
 	if !errors.As(err, &domain) && errors.As(err, &diagnostic) && ((!expressionError || d.Invocation == DMLTriggerInvocation) && strings.HasPrefix(diagnostic.Context, "SQL function ") || triggerBinding) {
-		callback := PLAssignmentContext
+		callback := plAssignmentContext
 		if triggerBinding {
-			callback = PLAssignmentBinding
+			callback = plAssignmentBinding
 		}
-		query = PLBodyDiagnostic(d.Source, statement.Pos, statement.ExpressionEnd, callback)
+		query = plBodyDiagnostic(d.Source, statement.Pos, statement.ExpressionEnd, callback)
 	} else if expressionError && d.Invocation != DMLTriggerInvocation && plAssignmentExpressionCallback(err) {
-		query = PLBodyDiagnostic(d.Source, statement.Pos, statement.ExpressionEnd, PLAssignmentCallback)
+		query = plBodyDiagnostic(d.Source, statement.Pos, statement.ExpressionEnd, plAssignmentCallback)
 	}
 	return PLRuntimeQueryError(err, d, r.Host.Identity, statement.Pos, "at assignment", query)
 }

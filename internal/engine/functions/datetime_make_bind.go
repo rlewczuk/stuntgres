@@ -33,28 +33,28 @@ func bindDatetimeMake(b Binder, raw parser.FunctionExpr, visible bool) (expr.Exp
 	signature := func() (expr.Expr, error) {
 		names := make([]string, len(operands))
 		for i, o := range operands {
-			names[i] = NamedArgumentType(raw, i, DiagnosticNameOrUnknown(o.Usage.Type))
+			names[i] = NamedArgumentType(raw, i, diagnosticNameOrUnknown(o.Usage.Type))
 		}
 		return nil, b.SignatureError(raw.Name, raw.Pos, names)
 	}
 	if len(raw.ArgNames) != 0 && len(raw.ArgNames) != len(raw.Args) {
 		return nil, fmt.Errorf("invalid function argument labels")
 	}
-	labelFailure := AnalyzeLabels(raw.ArgNames, raw.Args)
+	labelFailure := analyzeLabels(raw.ArgNames, raw.Args)
 	switch labelFailure.Kind {
-	case PositionalAfterNamed:
+	case positionalAfterNamed:
 		return nil, expr.ErrorAt("42601", "positional argument cannot follow named argument", labelFailure.Pos)
-	case DuplicateLabel:
+	case duplicateLabel:
 		return nil, expr.ErrorAt("42601", fmt.Sprintf("argument name %q used more than once", labelFailure.Name), labelFailure.Pos)
 	}
-	prepared := PrepareDatetimeMake(name, visible, raw.Variadic, operands, raw.ArgNames, &labels, &types, count, result)
-	selection := ResolveDatetimeMake(prepared, operands, TemporalTypesFor(b, prepared.Demand))
+	prepared := prepareDatetimeMake(name, visible, raw.Variadic, operands, raw.ArgNames, &labels, &types, count, result)
+	selection := resolveDatetimeMake(prepared, operands, temporalTypesFor(b, prepared.Demand))
 	if selection.Resolution != Resolved {
 		return signature()
 	}
 	e := DatetimeMake{Count: selection.Count, WrittenCount: selection.WrittenCount, WrittenSlots: selection.WrittenSlots, Labels: selection.Labels}
 	properties := expr.Properties{Volatility: expr.Immutable}
-	if DatetimeMakeIntrinsicStable(name) {
+	if datetimeMakeIntrinsicStable(name) {
 		properties.Volatility = expr.Stable
 	}
 	// Finalize in written order to retain unknown/parameter/coercion locations.

@@ -151,7 +151,7 @@ func TestDatetimeSleepScalarSource(t *testing.T) {
 	}
 	node := DatetimeSleep{
 		Info:       expr.Info{Usage: types[sqltype.Void].Usage(), Property: expr.IntrinsicProperties(DatetimeSleepIntrinsicRule())},
-		Kind:       DatetimeSleepSeconds,
+		Kind:       datetimeSleepSeconds,
 		Arg:        datetimeSleepUnitArgument{Info: expr.Info{Usage: types[sqltype.Float8].Usage()}, value: zero},
 		ClockUsage: types[sqltype.Timestamptz].Usage(),
 	}
@@ -243,7 +243,7 @@ func TestDatetimeSleepZeroDelayAllocations(t *testing.T) {
 		t.Fatal(err)
 	}
 	arg := datetimeSleepUnitArgument{Info: expr.Info{Usage: types[sqltype.Float8].Usage()}, value: value}
-	node, err := NewDatetimeSleep(expr.Info{Usage: types[sqltype.Void].Usage(), Property: expr.IntrinsicProperties(expr.VolatileOnly)}, DatetimeSleepSeconds, arg, types[sqltype.Timestamptz].Usage())
+	node, err := newDatetimeSleep(expr.Info{Usage: types[sqltype.Void].Usage(), Property: expr.IntrinsicProperties(expr.VolatileOnly)}, datetimeSleepSeconds, arg, types[sqltype.Timestamptz].Usage())
 	if err != nil {
 		t.Fatal(err)
 	}

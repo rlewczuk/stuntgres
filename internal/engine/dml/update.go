@@ -176,7 +176,7 @@ func ExecuteUpdate(h Host, in UpdateInput) (outcome Outcome, err error) {
 		targetActual.Emit()
 		targetActual.EndWork()
 		old := physical.Version
-		if b.CurrentOf != "" && !MutationPositionMatches(positioned, physical, source) {
+		if b.CurrentOf != "" && !mutationPositionMatches(positioned, physical, source) {
 			continue
 		}
 		if sourceCount == 0 {
@@ -342,7 +342,7 @@ candidateLoop:
 				return Outcome{}, err
 			}
 			if externalChange || late {
-				matches, err := MutationMatches(h, &eval, b.Update.Predicate)
+				matches, err := mutationMatches(h, &eval, b.Update.Predicate)
 				if err != nil {
 					return Outcome{}, err
 				}
@@ -361,7 +361,7 @@ candidateLoop:
 			}
 			physicalRow := ScatterMutationRow(candidate.Physical, old, row, b.Targets)
 			if !beforeDone {
-				before, failure := BeforeMutationUpdate(h, b, candidate.Physical, old, row, physicalRow)
+				before, failure := beforeMutationUpdate(h, b, candidate.Physical, old, row, physicalRow)
 				if failure != nil {
 					return Outcome{}, failure
 				}
@@ -471,7 +471,7 @@ candidateLoop:
 					_, err = ReplaceRows(ctx, h, ref, batch.old[len(batch.old)-1:], one, ReplaceAppend)
 				}
 				if errors.Is(err, ErrTupleRecheck) {
-					DiscardExclusion(h, &proposal)
+					discardExclusion(h, &proposal)
 					batch.old = batch.old[:len(batch.old)-1]
 					batch.rows = batch.rows.Slice(0, len(batch.rows.Values)-1)
 					late = true
@@ -488,7 +488,7 @@ candidateLoop:
 					eval.OldPhysicalVersion.DeleteFullXID = accepted[0].InsertFullXID
 				}
 				batch.staged = len(h.PrivateRows(ref.Address).Staged)
-				if ref != b.Ref && NeedsTransition(b.Relation, stored.TriggerUpdate) {
+				if ref != b.Ref && needsTransition(b.Relation, stored.TriggerUpdate) {
 					if err := captureTransition(h, b, stored.TriggerUpdate, candidate.Physical.Values(old), row); err != nil {
 						return Outcome{}, err
 					}

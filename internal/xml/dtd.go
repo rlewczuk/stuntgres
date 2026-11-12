@@ -36,7 +36,7 @@ type dtdState struct {
 type inputFrame struct {
 	s                                        string
 	i, base, line, column, nextPoll, inputID int
-	source                                   DiagnosticSource
+	source                                   diagnosticSource
 	entityName                               string
 }
 
@@ -301,7 +301,7 @@ func (p *parser) parameterReference() {
 	p.line = 1
 	p.column = 1
 	p.nextPoll = 0
-	p.source = EntitySource
+	p.source = entitySource
 	p.entityName = name
 	p.dtdState.peReferences = true
 }

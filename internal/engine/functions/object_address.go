@@ -12,7 +12,7 @@ type ObjectAddressOperation uint8
 const (
 	IdentifyObject ObjectAddressOperation = iota
 	IdentifyObjectAddress
-	GetObjectAddress
+	getObjectAddress
 	DescribeObject
 )
 
@@ -22,7 +22,7 @@ func (op ObjectAddressOperation) name() string {
 		return "pg_identify_object"
 	case IdentifyObjectAddress:
 		return "pg_identify_object_as_address"
-	case GetObjectAddress:
+	case getObjectAddress:
 		return "pg_get_object_address"
 	case DescribeObject:
 		return "pg_describe_object"
@@ -30,7 +30,7 @@ func (op ObjectAddressOperation) name() string {
 	return ""
 }
 func (op ObjectAddressOperation) signature() ([3]sqltype.ID, [3]string) {
-	if op == GetObjectAddress {
+	if op == getObjectAddress {
 		return [3]sqltype.ID{sqltype.Text, 1009, 1009}, [3]string{"type", "object_names", "object_args"}
 	}
 	labels := [3]string{"classid", "objid", "objsubid"}
@@ -232,7 +232,7 @@ func (n ObjectAddress) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	if n.op == GetObjectAddress {
+	if n.op == getObjectAddress {
 		address, err := runtime.LookupObjectAddress(values)
 		if err != nil {
 			return sqltype.Value{}, err
@@ -271,7 +271,7 @@ func objectAddressOperation(name string) ObjectAddressOperation {
 	return operation
 }
 
-func namedObjectAddress(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedObjectAddress(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	operation := objectAddressOperation(raw.Name.Parts[len(raw.Name.Parts)-1].Text)
 	if operation >= DescribeObject || len(args) != 3 {
 		return nil, nil, false

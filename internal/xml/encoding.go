@@ -7,17 +7,17 @@ import (
 	"stuntgres/internal/sqltype/pgencoding18"
 )
 
-type EncodingErrorKind uint8
+type encodingErrorKind uint8
 
 const (
-	InvalidEncodingName EncodingErrorKind = iota
+	InvalidEncodingName encodingErrorKind = iota
 	MissingConversion
 	InvalidSequence
 	UntranslatableCharacter
 )
 
 type EncodingError struct {
-	Kind                               EncodingErrorKind
+	Kind                               encodingErrorKind
 	Label                              string
 	SourceID, DestinationID            int
 	SourceName, DestinationName, Bytes string
@@ -26,15 +26,15 @@ type EncodingError struct {
 
 func (e *EncodingError) Error() string { return e.Message }
 
-type SizeErrorKind uint8
+type sizeErrorKind uint8
 
 const (
-	ConversionSize SizeErrorKind = iota
+	ConversionSize sizeErrorKind = iota
 	AppendSize
 )
 
 type SizeError struct {
-	Kind                                          SizeErrorKind
+	Kind                                          sizeErrorKind
 	Message, Detail                               string
 	SourceLength, CurrentLength, AdditionalLength int
 }
@@ -51,7 +51,7 @@ func appendSizeError(current, needed int) error {
 	return &SizeError{Kind: AppendSize, CurrentLength: current, AdditionalLength: needed, Message: "string buffer exceeds maximum allowed length (1073741823 bytes)", Detail: fmt.Sprintf("Cannot enlarge string buffer containing %d bytes by %d more bytes.", current, needed)}
 }
 func encodingID(name string) int { return pgencoding18.ID(name) }
-func encodingFailure(kind EncodingErrorKind, src, dst int, raw string) error {
+func encodingFailure(kind encodingErrorKind, src, dst int, raw string) error {
 	e := &EncodingError{Kind: kind, SourceID: src, DestinationID: dst, SourceName: pgencoding18.Name(src), DestinationName: pgencoding18.Name(dst)}
 	if raw != "" {
 		n := min(pgencoding18.Length(src, raw), len(raw), 8)

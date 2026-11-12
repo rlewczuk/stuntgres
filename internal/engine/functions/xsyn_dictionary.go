@@ -40,7 +40,7 @@ func CompileXsynDictionary(ctx context.Context, rulesPresent bool, basename stri
 	if !rulesPresent {
 		return d, nil
 	}
-	if err := CheckDictionaryResourceName(ctx, basename); err != nil {
+	if err := checkDictionaryResourceName(ctx, basename); err != nil {
 		return nil, err
 	}
 	path := basename + ".rules"

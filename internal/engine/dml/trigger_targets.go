@@ -7,16 +7,16 @@ import (
 	"stuntgres/internal/engine/stored"
 )
 
-// BeforeTargets borrows immutable binding/layout slices and owns their one-time
+// beforeTargets borrows immutable binding/layout slices and owns their one-time
 // physical attribute projection. It lives in the active command, not a cache
 // attached to a prepared statement or a relation descriptor.
-type BeforeTargets struct {
+type beforeTargets struct {
 	Relation      ids.ObjectRef
 	Slots, Layout []int
 	Attributes    []int32
 }
 
-func UpdateTargetAttributes(h Host, ref ids.ObjectRef, relation *catalog.Relation, slots, layout []int) []int32 {
+func updateTargetAttributes(h Host, ref ids.ObjectRef, relation *catalog.Relation, slots, layout []int) []int32 {
 	command := h.Command()
 	for _, capture := range command.BeforeTargets {
 		if capture.Relation == ref && slices.Equal(capture.Slots, slots) && slices.Equal(capture.Layout, layout) {
@@ -65,6 +65,6 @@ func UpdateTargetAttributes(h Host, ref ids.ObjectRef, relation *catalog.Relatio
 			}
 		}
 	}
-	command.BeforeTargets = append(command.BeforeTargets, BeforeTargets{Relation: ref, Slots: slots, Layout: layout, Attributes: attributes})
+	command.BeforeTargets = append(command.BeforeTargets, beforeTargets{Relation: ref, Slots: slots, Layout: layout, Attributes: attributes})
 	return attributes
 }

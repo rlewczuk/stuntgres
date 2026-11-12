@@ -49,8 +49,8 @@ func dictionaryError(code, message string) error {
 	return sqlstate.New(code, message)
 }
 
-// CheckDictionaryResourceName checks PostgreSQL's text-search resource basename.
-func CheckDictionaryResourceName(ctx context.Context, name string) error {
+// checkDictionaryResourceName checks PostgreSQL's text-search resource basename.
+func checkDictionaryResourceName(ctx context.Context, name string) error {
 	for i := range len(name) {
 		if i&255 == 0 {
 			if err := ctx.Err(); err != nil {
@@ -65,8 +65,8 @@ func CheckDictionaryResourceName(ctx context.Context, name string) error {
 	return ctx.Err()
 }
 
-func CompileUnaccentDictionary(ctx context.Context, name string) (*UnaccentMatcher, error) {
-	if err := CheckDictionaryResourceName(ctx, name); err != nil {
+func CompileUnaccentDictionary(ctx context.Context, name string) (*unaccentMatcher, error) {
+	if err := checkDictionaryResourceName(ctx, name); err != nil {
 		return nil, err
 	}
 	if name == "unaccent" {
@@ -105,7 +105,7 @@ func loadDictionaryStopwords(ctx context.Context, stopwords string) ([]string, e
 	if stopwords == "" {
 		return nil, ctx.Err()
 	}
-	if err := CheckDictionaryResourceName(ctx, stopwords); err != nil {
+	if err := checkDictionaryResourceName(ctx, stopwords); err != nil {
 		return nil, err
 	}
 	path := stopwords + ".stop"
@@ -168,7 +168,7 @@ func compileStopwords(ctx context.Context, data string) ([]string, error) {
 }
 
 func (*SimpleDictionary) Filtering() bool { return false }
-func (*UnaccentMatcher) Filtering() bool  { return true }
+func (*unaccentMatcher) Filtering() bool  { return true }
 
 func (d *SimpleDictionary) Lexize(ctx context.Context, input string) (fts.LexicalResult, error) {
 	token, err := unicode16.ConvertCase(ctx, input, unicode16.Lower, unicode16.ASCII)
@@ -186,7 +186,7 @@ func (d *SimpleDictionary) Lexize(ctx context.Context, input string) (fts.Lexica
 }
 
 // Lexize retains the filtering provider's recognized/unrecognized distinction.
-func (p *UnaccentMatcher) Lexize(ctx context.Context, input string) (fts.LexicalResult, error) {
+func (p *unaccentMatcher) Lexize(ctx context.Context, input string) (fts.LexicalResult, error) {
 	token, changed, err := p.lexize(ctx, p.init(), input)
 	if err != nil {
 		return fts.LexicalResult{}, err

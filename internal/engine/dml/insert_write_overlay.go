@@ -9,7 +9,7 @@ import (
 // Slots refer to this command's append-only stage or its captured immutable
 // prior-own prefix. Provider hashes only select buckets; matches supplies the
 // installed ordering equality, predicate, and expression-key semantics.
-type InsertWriteKeyOverlay struct {
+type insertWriteKeyOverlay struct {
 	Stage      map[uint64][]int
 	Own        map[uint64][]int
 	StageCount int
@@ -28,7 +28,7 @@ func writeIdentity(row storage.RowVersion) writeVersionIdentity {
 type InsertWriteOverlay struct {
 	AffectedVersions map[writeVersionIdentity]int
 	OwnVersionSlots  map[ids.ObjectAddress]map[writeVersionIdentity]int
-	Overlays         map[*index.UniqueBoundKey]*InsertWriteKeyOverlay
+	Overlays         map[*index.UniqueBoundKey]*insertWriteKeyOverlay
 }
 
 func (o *InsertWriteOverlay) AffectedSlot(row storage.RowVersion) (int, bool) {

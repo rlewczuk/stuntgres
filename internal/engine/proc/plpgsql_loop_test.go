@@ -104,7 +104,7 @@ func TestPLpgSQLLoopValidation(t *testing.T) {
 			case "condition_span":
 				transfer.Syntax.ExpressionStart.Character++
 			case "extra_variant":
-				transfer.If = &PLConditional{}
+				transfer.If = &plConditional{}
 			}
 			if err := d.PL.ValidateDefinition(d); err == nil {
 				t.Fatal("forged loop program accepted", name)
@@ -211,11 +211,11 @@ func TestPLpgSQLWhileValidation(t *testing.T) {
 			case "missing_owner":
 				loop.Body.Control = nil
 			case "foreign_owner":
-				loop.Body.Control = &PLControl{ID: 99, Loop: true}
+				loop.Body.Control = &plControl{ID: 99, Loop: true}
 			case "sibling_target":
 				inner.Body.Statements[0].Transfer = body.Statements[1].While.Body.Control
 			case "foreign_target":
-				inner.Body.Statements[0].Transfer = &PLControl{ID: 3, Loop: true}
+				inner.Body.Statements[0].Transfer = &plControl{ID: 3, Loop: true}
 			case "mixed_checked":
 				in.Loop = loop.Body
 			case "mixed_raw":

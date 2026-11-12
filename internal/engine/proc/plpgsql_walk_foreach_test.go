@@ -14,7 +14,7 @@ type foreachWalkHost struct {
 }
 
 func (h *foreachWalkHost) Convert(value sqltype.Value, target sqltype.Usage, at PLOrigin) (sqltype.Value, error) {
-	if at.Action == PLForeachAction {
+	if at.Action == plForeachAction {
 		h.deliveries = append(h.deliveries, value)
 	}
 	return h.walkHost.Convert(value, target, at)
@@ -62,7 +62,7 @@ func TestPLpgSQLForeachFrame(t *testing.T) {
 			}
 			calls := 0
 			for _, call := range h.calls {
-				if call == "evaluate "+PLForeachAction {
+				if call == "evaluate "+plForeachAction {
 					calls++
 				}
 			}

@@ -195,22 +195,22 @@ func (n ACLValue) defaultACL(authority *sqltype.ACLAuthority, values [4]sqltype.
 
 // OpenExplode starts one aclexplode invocation. A NULL argument yields a
 // closed cursor; the array is validated before the first row.
-func (n ACLValue) OpenExplode(c expr.Context) (ACLExplodeCursor, error) {
+func (n ACLValue) OpenExplode(c expr.Context) (aclExplodeCursor, error) {
 	values, null, err := n.values(c)
 	if err != nil {
-		return ACLExplodeCursor{}, err
+		return aclExplodeCursor{}, err
 	}
 	if null {
-		return ACLExplodeCursor{closed: true}, nil
+		return aclExplodeCursor{closed: true}, nil
 	}
 	runtime, err := aclRuntime(c)
 	if err != nil {
-		return ACLExplodeCursor{}, err
+		return aclExplodeCursor{}, err
 	}
 	if err := checkACLValue(c.FunctionContext(), runtime, values[0]); err != nil {
-		return ACLExplodeCursor{}, err
+		return aclExplodeCursor{}, err
 	}
-	return ACLExplodeCursor{array: values[0]}, nil
+	return aclExplodeCursor{array: values[0]}, nil
 }
 
 // Validate checks the stored recipe: signature, properties, result and

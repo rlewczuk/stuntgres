@@ -6,31 +6,31 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// GeometryRelation preserves selected operator authority, never function-call
+// geometryRelation preserves selected operator authority, never function-call
 // admission. Its children retain their formal transports during stored replay.
-type GeometryRelation struct {
+type geometryRelation struct {
 	expr.Info
 	Plan      sqltype.GeometryRelationPlan
 	Args      [2]expr.Expr
 	Namespace string
 }
 
-func NewGeometryRelation(info expr.Info, op sqltype.GeometryRelationOperator, args [2]expr.Expr, namespace string) (GeometryRelation, error) {
+func NewGeometryRelation(info expr.Info, op sqltype.GeometryRelationOperator, args [2]expr.Expr, namespace string) (geometryRelation, error) {
 	var usages [2]sqltype.Usage
 	for i, arg := range args {
 		if i < op.Arity() {
 			if arg == nil {
-				return GeometryRelation{}, fmt.Errorf("stuntgres: missing geometry relation operand")
+				return geometryRelation{}, fmt.Errorf("stuntgres: missing geometry relation operand")
 			}
 			usages[i] = arg.ResultUsage()
 		} else if arg != nil {
-			return GeometryRelation{}, fmt.Errorf("stuntgres: extra geometry relation operand")
+			return geometryRelation{}, fmt.Errorf("stuntgres: extra geometry relation operand")
 		}
 	}
 	p, err := sqltype.BindGeometryRelation(op, info.Usage, usages)
-	return GeometryRelation{info, p, args, namespace}, err
+	return geometryRelation{info, p, args, namespace}, err
 }
-func (e GeometryRelation) Eval(c expr.Context) (sqltype.Value, error) {
+func (e geometryRelation) Eval(c expr.Context) (sqltype.Value, error) {
 	ctx, err := evaluationContext(c)
 	if err != nil {
 		return sqltype.Value{}, err
@@ -54,8 +54,8 @@ func (e GeometryRelation) Eval(c expr.Context) (sqltype.Value, error) {
 	defer body.Leave()
 	return e.Plan.Evaluate(ctx, values)
 }
-func (e GeometryRelation) Children() []expr.Expr { return e.Args[:e.Plan.Operation().Arity()] }
-func (e GeometryRelation) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (e geometryRelation) Children() []expr.Expr { return e.Args[:e.Plan.Operation().Arity()] }
+func (e geometryRelation) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("GeometryRelation", children, e.Plan.Operation().Arity()); err != nil {
 		return nil, err
 	}
@@ -63,16 +63,16 @@ func (e GeometryRelation) Rebuild(info expr.Info, children []expr.Expr) (expr.Ex
 	copy(args[:], children)
 	return rebuilt(NewGeometryRelation(info, e.Plan.Operation(), args, e.Namespace))
 }
-func (e GeometryRelation) Validate() error {
+func (e geometryRelation) Validate() error {
 	n, err := NewGeometryRelation(e.Info, e.Plan.Operation(), e.Args, e.Namespace)
 	if err != nil || n.Plan != e.Plan {
 		return fmt.Errorf("stuntgres: invalid stored geometry relation provider")
 	}
 	return nil
 }
-func (e GeometryRelation) ValidateStoredProvider() error        { return e.Validate() }
-func (e GeometryRelation) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
-func (e GeometryRelation) Render() (expr.Rendering, error) {
+func (e geometryRelation) ValidateStoredProvider() error        { return e.Validate() }
+func (e geometryRelation) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
+func (e geometryRelation) Render() (expr.Rendering, error) {
 	if err := e.Validate(); err != nil {
 		return expr.Rendering{}, err
 	}
@@ -101,8 +101,8 @@ func (e GeometryRelation) Render() (expr.Rendering, error) {
 	}
 	return spec, nil
 }
-func (e GeometryRelation) SameGroup(other expr.Expr, same func(a, b expr.Expr) bool, definition bool) bool {
-	o, ok := other.(GeometryRelation)
+func (e geometryRelation) SameGroup(other expr.Expr, same func(a, b expr.Expr) bool, definition bool) bool {
+	o, ok := other.(geometryRelation)
 	if !ok || e.Plan != o.Plan || e.Namespace != o.Namespace {
 		return false
 	}
@@ -113,8 +113,8 @@ func (e GeometryRelation) SameGroup(other expr.Expr, same func(a, b expr.Expr) b
 	}
 	return true
 }
-func (e GeometryRelation) LooksLikeFunction() bool { return false }
-func (e GeometryRelation) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (e geometryRelation) LooksLikeFunction() bool { return false }
+func (e geometryRelation) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("GeometryRelation", children, e.Plan.Operation().Arity()); err != nil {
 		return nil, err
 	}
@@ -122,13 +122,13 @@ func (e GeometryRelation) Substitute(info expr.Info, children []expr.Expr) (expr
 	copy(e.Args[:], children)
 	return e, nil
 }
-func (e GeometryRelation) ClosureTransparent() {}
-func (e GeometryRelation) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
+func (e geometryRelation) ClosureTransparent() {}
+func (e geometryRelation) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	if kind != expr.CaptureOperator {
 		return expr.CaptureOperands{}, false, nil
 	}
 	return expr.CaptureOperands{Inline: e.Args, Count: e.Plan.Operation().Arity()}, true, nil
 }
 
-var _ expr.Composite = GeometryRelation{}
-var _ expr.Renderable = GeometryRelation{}
+var _ expr.Composite = geometryRelation{}
+var _ expr.Renderable = geometryRelation{}

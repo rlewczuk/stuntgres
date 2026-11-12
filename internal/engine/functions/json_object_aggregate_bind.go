@@ -171,7 +171,7 @@ func resolveSQLJSONObjectAggregate(b Binder, raw parser.AggregateExpr, name pars
 			if err != nil {
 				return fail(err)
 			}
-			operands[i].Expression, operands[i].Usage, operands[i].Kind = node, node.ResultUsage(), BoundArgument
+			operands[i].Expression, operands[i].Usage, operands[i].Kind = node, node.ResultUsage(), boundArgument
 		}
 	}
 	args, _, err = resolveJSONObjectAggregateSignature(b, raw, name, operands[:], types[:])

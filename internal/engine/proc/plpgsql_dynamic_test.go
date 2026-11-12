@@ -41,7 +41,7 @@ func TestPLpgSQLDynamicSQLValidation(t *testing.T) {
 			case "source":
 				in.Syntax.Dynamic.Using[0].Expression = parser.LiteralExpr{}
 			case "variant":
-				in.SQL = &PLSQL{}
+				in.SQL = &plsql{}
 			case "ledger":
 				body.Statements[1].Case.SearchName = "__Case__Variable_0__"
 			}

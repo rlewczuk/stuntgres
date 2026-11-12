@@ -8,7 +8,7 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func (p *AutoincProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
+func (p *autoincProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
 	oid, err := stage.AllocateOID()
 	if err != nil {
 		return err

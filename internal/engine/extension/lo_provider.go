@@ -12,18 +12,18 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// LoProvider installs logical large-object references and the opt-in lo_manage
+// loProvider installs logical large-object references and the opt-in lo_manage
 // trigger body. Numeric coercion neither looks up objects nor attaches triggers.
-type LoProvider struct{ control catalog.ExtensionControl }
+type loProvider struct{ control catalog.ExtensionControl }
 
-var StockLo = &LoProvider{control: catalog.ExtensionControl{Version: "1.2", Superuser: true, Trusted: true, Relocatable: true, Comment: new("Large Object maintenance")}}
+var StockLo = &loProvider{control: catalog.ExtensionControl{Version: "1.2", Superuser: true, Trusted: true, Relocatable: true, Comment: new("Large Object maintenance")}}
 
-func (p *LoProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
-func (*LoProvider) Versions() catalog.ExtensionVersions {
+func (p *loProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
+func (*loProvider) Versions() catalog.ExtensionVersions {
 	return catalog.ExtensionVersions{Bases: []string{"1.2"}}
 }
 
-func (p *LoProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
+func (p *loProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
 	base, ok := stage.Read().LookupType(sqltype.Oid)
 	if !ok {
 		return fmt.Errorf("stuntgres: missing lo OID base")
@@ -90,7 +90,7 @@ func (p *LoProvider) Stage(stage Stage, ext *catalog.Extension, owner authorizat
 	return nil
 }
 
-func (p *LoProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
+func (p *loProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid lo manifest") }
 	if p != StockLo || ext == nil || ext.Name() != "lo" || ext.Version != "1.2" || len(ext.Members) != 3 || v.Owner() == nil || v.Owner().Extensions["lo"] != p {
 		return invalid()
@@ -135,13 +135,13 @@ func (p *LoProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) erro
 	return p.ValidateProcedure(v, procedure)
 }
 
-func (p *LoProvider) ValidateProcedure(v catalog.Read, procedure *catalog.Procedure) error {
+func (p *loProvider) ValidateProcedure(v catalog.Read, procedure *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, procedure, p)
 }
 
 // SupportsDMLTrigger checks the immutable installed body, not mutable SQL names
 // or membership. Current catalog and execution authority are checked by callers.
-func (p *LoProvider) SupportsDMLTrigger(procedure *catalog.Procedure) bool {
+func (p *loProvider) SupportsDMLTrigger(procedure *catalog.Procedure) bool {
 	if p != StockLo || procedure == nil || procedure.Implementation != p || !procedure.Origin.Valid(procedure.Address()) {
 		return false
 	}

@@ -30,16 +30,16 @@ type PLVariable struct {
 	Usage                     sqltype.Usage
 	Constant, NotNull, Record bool
 	InheritInputCollation     bool
-	Role                      PLSlotRole
-	Cursor                    *PLCursorRecipe
+	Role                      plSlotRole
+	Cursor                    *plCursorRecipe
 }
 type PLBlock struct {
 	Syntax        *parser.PLBlock
-	Control       *PLControl
+	Control       *plControl
 	Label         string
 	FunctionScope bool // Implicit FOUND overlay; Bindings remains the canonical formal namespace.
 	Bindings      map[string]int
-	Declarations  []PLInitializer
+	Declarations  []plInitializer
 	Statements    []PLInstruction
 	HandlerScope  *PLBlock
 	Handlers      []PLHandler
@@ -47,7 +47,7 @@ type PLBlock struct {
 
 // Control is an immutable, acyclic owner token. Targets retain identity without
 // retaining an enclosing instruction/block graph or any invocation state.
-type PLControl struct {
+type plControl struct {
 	ID   int
 	Loop bool
 }
@@ -60,7 +60,7 @@ type PLHandler struct {
 	Conditions []PLCondition
 	Statements []PLInstruction
 }
-type PLInitializer struct {
+type plInitializer struct {
 	Slot       int
 	Start      parser.Position
 	End        parser.Position
@@ -78,39 +78,39 @@ type PLInstruction struct {
 	Query       *parser.Select
 	Block       *PLBlock
 	Target      PLTarget
-	If          *PLConditional
-	Case        *PLConditional
+	If          *plConditional
+	Case        *plConditional
 	Cursor      *PLCursorInstruction
 	Loop        *PLBlock
-	While       *PLWhile
-	Transfer    *PLControl
-	QueryLoop   *PLQueryLoop
-	Foreach     *PLForeach
-	IntegerFor  *PLIntegerFor
-	Raise       *PLRaise
-	Assert      *PLAssert
-	Into        *PLInto
-	SQL         *PLSQL
-	Dynamic     *PLDynamic
+	While       *plWhile
+	Transfer    *plControl
+	QueryLoop   *plQueryLoop
+	Foreach     *plForeach
+	IntegerFor  *plIntegerFor
+	Raise       *plRaise
+	Assert      *plAssert
+	Into        *plInto
+	SQL         *plsql
+	Dynamic     *plDynamic
 	Transaction *parser.PLTransaction
-	Diagnostics *PLDiagnostics
-	ReturnNext  *PLReturnNext
+	Diagnostics *plDiagnostics
+	ReturnNext  *plReturnNext
 }
 
-// PLReturnNext is a checked whole-variable read, never an assignment target.
-type PLReturnNext struct {
+// plReturnNext is a checked whole-variable read, never an assignment target.
+type plReturnNext struct {
 	Slot int
 }
-type PLWhile struct {
+type plWhile struct {
 	Condition *parser.Select
 	Body      *PLBlock
 }
-type PLQueryLoop struct {
+type plQueryLoop struct {
 	Target PLTarget
 	Query  parser.Statement
 	Body   *PLBlock
 }
-type PLForeach struct {
+type plForeach struct {
 	Targets        []PLTarget
 	Query          *parser.Select
 	Slice          int
@@ -118,48 +118,48 @@ type PLForeach struct {
 	SlicePos       parser.Position
 	Body           *PLBlock
 }
-type PLInto struct {
+type plInto struct {
 	Query   parser.Statement
 	Targets []PLTarget
 	Strict  bool
 }
 
-type PLSQL struct {
+type plsql struct {
 	Kind  parser.PLSQLKind
 	Query parser.Statement
 }
 
-type PLDynamic struct {
+type plDynamic struct {
 	ReturnQuery bool
 	Command     *parser.Select
 	Using       []*parser.Select
 	Targets     []PLTarget
 	Strict      bool
 }
-type PLDiagnostics struct {
+type plDiagnostics struct {
 	Stacked     bool
-	Assignments []PLDiagnosticAssignment
+	Assignments []plDiagnosticAssignment
 }
-type PLDiagnosticAssignment struct {
+type plDiagnosticAssignment struct {
 	Target PLTarget
 	Item   parser.PLDiagnosticItem
 }
-type PLIntegerFor struct {
+type plIntegerFor struct {
 	Lower, Upper, Step *parser.Select
 	Counter            int
 	Name               string
 	Reverse            bool
 	Body               *PLBlock
 }
-type PLConditional struct {
+type plConditional struct {
 	Search     *parser.Select
 	HasElse    bool
 	SearchSlot int
 	SearchName string
-	Arms       []PLBranch
+	Arms       []plBranch
 	Else       []PLInstruction
 }
-type PLBranch struct {
+type plBranch struct {
 	Query      *parser.Select
 	Statements []PLInstruction
 	// DiagnosticQuery describes PG's private IN expression, not executable SQL.
@@ -175,7 +175,7 @@ func PLSearchName(slot int) string { return plSearchPrefix + strconv.Itoa(slot) 
 
 // Synthetic operator coordinates are strictly beyond body EOF. Only the CASE
 // diagnostic mapper consumes them; query and source-span origins remain real.
-func PLSearchOperatorPosition(source string, slot int) parser.Position {
+func plSearchOperatorPosition(source string, slot int) parser.Position {
 	return parser.Position{Offset: len(source) + 2 + slot, Character: utf8.RuneCountInString(source) + 2 + slot}
 }
 
@@ -209,10 +209,10 @@ func PLReturnPolicy(result sqltype.Usage, outputs int, procedure bool) parser.PL
 	}
 }
 
-type PLTypeResolver func(parser.PLType) (sqltype.Usage, bool, error)
+type plTypeResolver func(parser.PLType) (sqltype.Usage, bool, error)
 type PLCollationResolver func(sqltype.Usage, *parser.ObjectName) (sqltype.Usage, error)
 
-func CompilePL(definition *Definition, syntax *parser.PLBlock, procedure bool, collate PLCollationResolver, resolve PLTypeResolver) (*PLProgram, error) {
+func CompilePL(definition *Definition, syntax *parser.PLBlock, procedure bool, collate PLCollationResolver, resolve plTypeResolver) (*PLProgram, error) {
 	if resolve == nil || collate == nil {
 		return nil, fmt.Errorf("stuntgres: missing PL declaration resolver")
 	}
@@ -222,7 +222,7 @@ func CompilePL(definition *Definition, syntax *parser.PLBlock, procedure bool, c
 		returnPolicy = parser.PLReturnPolicy{Code: "42804", Message: "RETURN cannot have a parameter in function returning set"}
 	}
 	var diagnostics plDiagnosticDatums
-	outer := &PLBlock{Label: definition.Name, Bindings: make(map[string]int), FunctionScope: true, Control: &PLControl{ID: 1}}
+	outer := &PLBlock{Label: definition.Name, Bindings: make(map[string]int), FunctionScope: true, Control: &plControl{ID: 1}}
 	p.Root = outer
 	if definition.Invocation != OrdinaryInvocation {
 		if procedure || len(definition.Formals) != 0 || definition.Result.Type == nil {
@@ -235,12 +235,12 @@ func CompilePL(definition *Definition, syntax *parser.PLBlock, procedure bool, c
 			if definition.Result.Type.ID() != 2279 {
 				return nil, fmt.Errorf("stuntgres: invalid DML trigger result")
 			}
-			variables, err = TriggerVariables(resolve)
+			variables, err = triggerVariables(resolve)
 		case EventTriggerInvocation:
 			if definition.Result.Type.ID() != 3838 {
 				return nil, fmt.Errorf("stuntgres: invalid event trigger result")
 			}
-			variables, err = EventTriggerVariables(resolve)
+			variables, err = eventTriggerVariables(resolve)
 		default:
 			return nil, fmt.Errorf("stuntgres: invalid PL invocation kind")
 		}
@@ -281,16 +281,16 @@ func CompilePL(definition *Definition, syntax *parser.PLBlock, procedure bool, c
 	nextControl := 2
 	var compile func(*parser.PLBlock, []*PLBlock, ...map[string]int) (*PLBlock, error)
 	var compileStatements func([]parser.PLStatement, []*PLBlock) ([]PLInstruction, error)
-	var compileConditional func(*parser.PLConditional, bool, []*PLBlock) (*PLConditional, error)
-	compileConditional = func(raw *parser.PLConditional, simple bool, scopes []*PLBlock) (*PLConditional, error) {
-		checked := &PLConditional{SearchSlot: -1, Search: plExpressionQuery(raw.Search.Expression), HasElse: raw.HasElse, Arms: make([]PLBranch, len(raw.Arms))}
+	var compileConditional func(*parser.PLConditional, bool, []*PLBlock) (*plConditional, error)
+	compileConditional = func(raw *parser.PLConditional, simple bool, scopes []*PLBlock) (*plConditional, error) {
+		checked := &plConditional{SearchSlot: -1, Search: plExpressionQuery(raw.Search.Expression), HasElse: raw.HasElse, Arms: make([]plBranch, len(raw.Arms))}
 		if err := diagnostics.expression(p, definition.Source, raw.Search.Start, raw.Search.End, scopes); err != nil {
 			return nil, err
 		}
 		var operatorPosition parser.Position
 		if simple {
 			checked.SearchSlot = p.SearchCount
-			operatorPosition = PLSearchOperatorPosition(definition.Source, checked.SearchSlot)
+			operatorPosition = plSearchOperatorPosition(definition.Source, checked.SearchSlot)
 			p.SearchCount++
 		}
 		for i, arm := range raw.Arms {
@@ -302,7 +302,7 @@ func CompilePL(definition *Definition, syntax *parser.PLBlock, procedure bool, c
 					return nil, err
 				}
 			}
-			branch := PLBranch{}
+			branch := plBranch{}
 			expression := arm.Conditions[0].Expression
 			if simple {
 				items := make([]parser.Expr, len(arm.Conditions))
@@ -369,7 +369,7 @@ func CompilePL(definition *Definition, syntax *parser.PLBlock, procedure bool, c
 					err = diagnostics.diagnostics(p, definition.Source, statement.Diagnostics, scopes)
 				}
 			case statement.SQL != nil:
-				instruction.SQL = &PLSQL{Kind: statement.SQL.Kind, Query: statement.SQL.Query}
+				instruction.SQL = &plsql{Kind: statement.SQL.Kind, Query: statement.SQL.Query}
 				err = diagnostics.expression(p, definition.Source, statement.SQL.Start, statement.SQL.End, scopes)
 			case statement.Into != nil:
 				instruction.Into, err = p.compileInto(statement.Into, scopes)
@@ -394,7 +394,7 @@ func CompilePL(definition *Definition, syntax *parser.PLBlock, procedure bool, c
 				}
 			case statement.Assert != nil:
 				rawAssert := statement.Assert
-				instruction.Assert = &PLAssert{Condition: plExpressionQuery(rawAssert.Condition.Expression), Message: plExpressionQuery(rawAssert.Message.Expression)}
+				instruction.Assert = &plAssert{Condition: plExpressionQuery(rawAssert.Condition.Expression), Message: plExpressionQuery(rawAssert.Message.Expression)}
 				err = diagnostics.expression(p, definition.Source, rawAssert.Condition.Start, rawAssert.Condition.End, scopes)
 				if err == nil {
 					err = diagnostics.expression(p, definition.Source, rawAssert.Message.Start, rawAssert.Message.End, scopes)
@@ -421,7 +421,7 @@ func CompilePL(definition *Definition, syntax *parser.PLBlock, procedure bool, c
 				if bodyErr != nil {
 					return nil, bodyErr
 				}
-				instruction.IntegerFor = &PLIntegerFor{Lower: plOperandQuery(rawLoop.Lower), Upper: plOperandQuery(rawLoop.Upper), Step: plOperandQuery(rawLoop.Step), Counter: slot, Name: name, Reverse: rawLoop.Reverse, Body: body}
+				instruction.IntegerFor = &plIntegerFor{Lower: plOperandQuery(rawLoop.Lower), Upper: plOperandQuery(rawLoop.Upper), Step: plOperandQuery(rawLoop.Step), Counter: slot, Name: name, Reverse: rawLoop.Reverse, Body: body}
 			case statement.Foreach != nil:
 				rawLoop := statement.Foreach
 				targets, targetErr := p.foreachTargets(rawLoop, scopes)
@@ -435,7 +435,7 @@ func CompilePL(definition *Definition, syntax *parser.PLBlock, procedure bool, c
 				if bodyErr != nil {
 					return nil, bodyErr
 				}
-				instruction.Foreach = &PLForeach{Targets: targets, Query: plExpressionQuery(rawLoop.Source.Expression), Slice: rawLoop.Slice, SliceSpecified: rawLoop.SliceSpecified, SlicePos: rawLoop.SlicePos, Body: body}
+				instruction.Foreach = &plForeach{Targets: targets, Query: plExpressionQuery(rawLoop.Source.Expression), Slice: rawLoop.Slice, SliceSpecified: rawLoop.SliceSpecified, SlicePos: rawLoop.SlicePos, Body: body}
 			case statement.QueryLoop != nil:
 				rawLoop := statement.QueryLoop
 				target, targetErr := p.queryLoopTarget(rawLoop.Target, scopes)
@@ -452,7 +452,7 @@ func CompilePL(definition *Definition, syntax *parser.PLBlock, procedure bool, c
 				if bodyErr != nil {
 					return nil, bodyErr
 				}
-				instruction.QueryLoop = &PLQueryLoop{Target: target, Query: rawLoop.Query, Body: body}
+				instruction.QueryLoop = &plQueryLoop{Target: target, Query: rawLoop.Query, Body: body}
 			case statement.Cursor != nil:
 				cursor, err := p.compileCursor(statement.Cursor, scopes, statement.Pos)
 				if err != nil {
@@ -464,7 +464,7 @@ func CompilePL(definition *Definition, syntax *parser.PLBlock, procedure bool, c
 				}
 				if statement.Cursor.Loop != nil {
 					loopSlot := len(p.Variables)
-					p.Variables = append(p.Variables, PLVariable{Name: statement.Cursor.LoopName.Text, Record: true, Role: PLLoopRecordSlot})
+					p.Variables = append(p.Variables, PLVariable{Name: statement.Cursor.LoopName.Text, Record: true, Role: plLoopRecordSlot})
 					loopScope := &PLBlock{Bindings: map[string]int{statement.Cursor.LoopName.Text: loopSlot}}
 					loop, err := compile(statement.Cursor.Loop, append(scopes, loopScope))
 					if err != nil {
@@ -484,7 +484,7 @@ func CompilePL(definition *Definition, syntax *parser.PLBlock, procedure bool, c
 				if bodyErr != nil {
 					return nil, bodyErr
 				}
-				instruction.While = &PLWhile{Condition: plOperandQuery(rawLoop.Condition), Body: body}
+				instruction.While = &plWhile{Condition: plOperandQuery(rawLoop.Condition), Body: body}
 			case statement.Transfer != nil:
 				instruction.Transfer, err = resolvePLControl(statement.Transfer, statement.Pos, scopes)
 				if statement.Transfer.Alias.Text != "" && instruction.Query != nil {
@@ -541,7 +541,7 @@ func CompilePL(definition *Definition, syntax *parser.PLBlock, procedure bool, c
 		return instructions, nil
 	}
 	compile = func(raw *parser.PLBlock, scopes []*PLBlock, initial ...map[string]int) (*PLBlock, error) {
-		block := &PLBlock{Syntax: raw, Label: raw.Label.Text, Bindings: make(map[string]int), Control: &PLControl{ID: nextControl, Loop: raw.IsLoop}}
+		block := &PLBlock{Syntax: raw, Label: raw.Label.Text, Bindings: make(map[string]int), Control: &plControl{ID: nextControl, Loop: raw.IsLoop}}
 		if len(initial) != 0 {
 			maps.Copy(block.Bindings, initial[0])
 		}
@@ -585,7 +585,7 @@ func CompilePL(definition *Definition, syntax *parser.PLBlock, procedure bool, c
 				return nil, err
 			}
 			block.Bindings[decl.Name.Text] = slot
-			block.Declarations = append(block.Declarations, PLInitializer{Slot: slot, Expression: decl.Default, Start: decl.DefaultStart, End: decl.DefaultEnd, Delimiter: decl.DefaultDelimiter, Query: plExpressionQuery(decl.Default), Scope: initializerScope})
+			block.Declarations = append(block.Declarations, plInitializer{Slot: slot, Expression: decl.Default, Start: decl.DefaultStart, End: decl.DefaultEnd, Delimiter: decl.DefaultDelimiter, Query: plExpressionQuery(decl.Default), Scope: initializerScope})
 		}
 		var err error
 		block.Statements, err = compileStatements(raw.Statements, scopes)
@@ -696,7 +696,7 @@ func (p *PLProgram) ResolveTarget(raw parser.Expr, scopes []*PLBlock) (PLTarget,
 	return PLTarget{}, parser.PLPositionError("42704", fmt.Sprintf("variable %q does not exist", names[0]), raw.SourcePosition())
 }
 
-func (p *PLProgram) compileReturnNext(raw parser.Expr, scopes []*PLBlock) (*PLReturnNext, error) {
+func (p *PLProgram) compileReturnNext(raw parser.Expr, scopes []*PLBlock) (*plReturnNext, error) {
 	target, err := p.ResolveTarget(raw, scopes)
 	if err != nil {
 		return nil, err
@@ -705,7 +705,7 @@ func (p *PLProgram) compileReturnNext(raw parser.Expr, scopes []*PLBlock) (*PLRe
 	if len(target.Steps) != 0 || (!variable.Record && !variable.Usage.Type.BaseType().IsComposite()) {
 		return nil, parser.PLPositionError("42804", "RETURN NEXT requires a row variable", raw.SourcePosition())
 	}
-	return &PLReturnNext{Slot: target.Slot}, nil
+	return &plReturnNext{Slot: target.Slot}, nil
 }
 func plTargetPath(raw parser.Expr) (parser.Expr, []parser.TargetStep, bool) {
 	switch raw := raw.(type) {
@@ -868,7 +868,7 @@ func plExpressionQuery(raw parser.Expr) *parser.Select {
 	return &parser.Select{Targets: []parser.Expr{raw}, Pos: raw.SourcePosition()}
 }
 
-func (p *PLProgram) resolvePLVariableType(decl parser.PLDeclaration, scopes []*PLBlock, collate PLCollationResolver, resolve PLTypeResolver) (sqltype.Usage, bool, bool, error) {
+func (p *PLProgram) resolvePLVariableType(decl parser.PLDeclaration, scopes []*PLBlock, collate PLCollationResolver, resolve plTypeResolver) (sqltype.Usage, bool, bool, error) {
 	var usage sqltype.Usage
 	var record, inherit, local bool
 	if len(decl.Type.Copy.Parts) > 0 && !decl.Type.Row {

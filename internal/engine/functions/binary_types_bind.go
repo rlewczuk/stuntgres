@@ -2,9 +2,9 @@ package functions
 
 import "stuntgres/internal/sqltype"
 
-// SupplyBinaryTypes fills the binding catalog's usages a binary resolution
+// supplyBinaryTypes fills the binding catalog's usages a binary resolution
 // demands, keeping usages already supplied.
-func SupplyBinaryTypes(b Binder, demand BinaryDemand, types *BinaryTypes) {
+func supplyBinaryTypes(b Binder, demand binaryDemand, types *BinaryTypes) {
 	if demand == 0 {
 		return
 	}

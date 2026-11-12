@@ -64,7 +64,7 @@ func earthRoutineResult(op sqltype.EarthOperation, earth, cube sqltype.ID) ids.O
 	}
 	return ids.OID(sqltype.Float8)
 }
-func (p *EarthdistanceProvider) stageRoutines(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef, earth *sqltype.Descriptor) error {
+func (p *earthdistanceProvider) stageRoutines(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef, earth *sqltype.Descriptor) error {
 	read := stage.CurrentRead()
 	cube, err := earthCube(read)
 	if err != nil {
@@ -101,7 +101,7 @@ func (p *EarthdistanceProvider) stageRoutines(stage Stage, ext *catalog.Extensio
 	}
 	return nil
 }
-func (p *EarthdistanceProvider) ValidateProcedure(v catalog.Read, d *catalog.Procedure) error {
+func (p *earthdistanceProvider) ValidateProcedure(v catalog.Read, d *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, d, p)
 }
 

@@ -168,7 +168,7 @@ func (p *parser) expandGeneral(e *entity) {
 		}
 		return
 	}
-	child := parser{ctx: p.ctx, s: e.value, line: 1, column: 1, requested: p.requested, effective: Content, replaceEntities: p.replaceEntities, priorError: p.illFormed || p.priorError, entityDepth: p.entityDepth + 2, source: EntitySource, entityName: e.name, dtdState: p.dtdState, namespaceBindings: p.namespaceBindings, namespaceHashes: p.namespaceHashes, namespaceURIs: p.namespaceURIs}
+	child := parser{ctx: p.ctx, s: e.value, line: 1, column: 1, requested: p.requested, effective: Content, replaceEntities: p.replaceEntities, priorError: p.illFormed || p.priorError, entityDepth: p.entityDepth + 2, source: entitySource, entityName: e.name, dtdState: p.dtdState, namespaceBindings: p.namespaceBindings, namespaceHashes: p.namespaceHashes, namespaceURIs: p.namespaceURIs}
 	child.policy = p.policy
 	child.ignoreBlanks = p.ignoreBlanks
 	child.spaceState = -1

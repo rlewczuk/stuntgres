@@ -52,9 +52,9 @@ func FinishRangeInspect(b Binder, raw parser.FunctionExpr, visible bool, operand
 			return nil, expr.ErrorAt("0A000", "temporal multirange construction is unsupported", raw.Pos)
 		}
 	}
-	selected, resolution := ResolveRangeInspect(operation, visible && known && len(raw.ArgNames) == 0, operands)
+	selected, resolution := resolveRangeInspect(operation, visible && known && len(raw.ArgNames) == 0, operands)
 	if resolution != Resolved {
-		if resolution == UnknownPolymorphic {
+		if resolution == unknownPolymorphic {
 			return nil, expr.ErrorAt("42804", "could not determine polymorphic type because input has type unknown", parser.Position{})
 		}
 		names := make([]string, len(operands))
@@ -70,11 +70,11 @@ func FinishRangeInspect(b Binder, raw parser.FunctionExpr, visible bool, operand
 	if err := CallDecorationError(raw); err != nil {
 		return nil, err
 	}
-	args, err := CoerceRangeInspectArguments(b, operands, selected.Usage(), name)
+	args, err := coerceRangeInspectArguments(b, operands, selected.Usage(), name)
 	if err != nil {
 		return nil, err
 	}
-	properties := expr.IntrinsicProperties(RangeInspectIntrinsicRule())
+	properties := expr.IntrinsicProperties(rangeInspectIntrinsicRule())
 	for _, arg := range args {
 		properties = expr.MergeProperties(properties, arg.Properties())
 	}

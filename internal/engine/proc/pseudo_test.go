@@ -48,7 +48,7 @@ func TestPseudoSignatureValidation(t *testing.T) {
 		if tc.language == "plpgsql" {
 			kind = PLpgSQLBody
 		}
-		err := ValidatePseudoSignature(inputs, []sqltype.Usage{u[tc.result]}, formals, kind, false)
+		err := validatePseudoSignature(inputs, []sqltype.Usage{u[tc.result]}, formals, kind, false)
 		if tc.code == "" {
 			if err != nil {
 				t.Fatal(err)

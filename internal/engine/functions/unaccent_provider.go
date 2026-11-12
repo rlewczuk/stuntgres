@@ -18,7 +18,7 @@ var stockUnaccentRules string
 
 // StockUnaccent is the compiled stock unaccent.rules; the engine's installed
 // unaccent provider evaluates through it.
-var StockUnaccent = CompileUnaccent(stockUnaccentRules)
+var StockUnaccent = compileUnaccent(stockUnaccentRules)
 
 type unaccentRuleNode struct {
 	next        map[byte]*unaccentRuleNode
@@ -26,11 +26,11 @@ type unaccentRuleNode struct {
 	terminal    bool
 }
 
-// UnaccentMatcher holds immutable compiled rules, not installed dictionary identity.
-type UnaccentMatcher struct{ rules *unaccentRuleNode }
+// unaccentMatcher holds immutable compiled rules, not installed dictionary identity.
+type unaccentMatcher struct{ rules *unaccentRuleNode }
 
-// CompileUnaccent compiles PostgreSQL unaccent rules.
-func CompileUnaccent(data string) *UnaccentMatcher {
+// compileUnaccent compiles PostgreSQL unaccent rules.
+func compileUnaccent(data string) *unaccentMatcher {
 	root := &unaccentRuleNode{}
 	for _, line := range strings.Split(data, "\n") {
 		if line == "" {
@@ -64,11 +64,11 @@ func CompileUnaccent(data string) *UnaccentMatcher {
 		node.terminal = true
 		node.replacement = replacement
 	}
-	return &UnaccentMatcher{rules: root}
+	return &unaccentMatcher{rules: root}
 }
 
-func (p *UnaccentMatcher) init() *unaccentRuleNode { return p.rules }
-func (p *UnaccentMatcher) lexize(ctx context.Context, dictionary *unaccentRuleNode, input string) (string, bool, error) {
+func (p *unaccentMatcher) init() *unaccentRuleNode { return p.rules }
+func (p *unaccentMatcher) lexize(ctx context.Context, dictionary *unaccentRuleNode, input string) (string, bool, error) {
 	if dictionary == nil || dictionary != p.rules {
 		return "", false, fmt.Errorf("stuntgres: invalid unaccent dictionary")
 	}
@@ -120,7 +120,7 @@ func (p *UnaccentMatcher) lexize(ctx context.Context, dictionary *unaccentRuleNo
 }
 
 // Text applies the longest matching rule at each byte position.
-func (p *UnaccentMatcher) Text(ctx context.Context, input string) (string, error) {
+func (p *unaccentMatcher) Text(ctx context.Context, input string) (string, error) {
 	result, _, err := p.lexize(ctx, p.init(), input)
 	return result, err
 }

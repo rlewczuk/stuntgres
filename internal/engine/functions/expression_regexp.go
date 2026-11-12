@@ -65,7 +65,7 @@ func (e RegexpSet) EvalSet(c expr.Context) ([]sqltype.Value, error) {
 	valuesOut, err := e.Plan.EvaluateSet(c.FunctionContext(), values, c.FunctionRegexExecution())
 	return valuesOut, e.citextError(c, err)
 }
-func NewRegexpCall(info expr.Info, name string, args []expr.Expr, writtenSlots [7]uint8, labels [7]string, collation sqltype.CollationRef, conflict bool) (RegexpCall, error) {
+func newRegexpCall(info expr.Info, name string, args []expr.Expr, writtenSlots [7]uint8, labels [7]string, collation sqltype.CollationRef, conflict bool) (RegexpCall, error) {
 	usages := make([]sqltype.Usage, len(args))
 	for i, arg := range args {
 		usages[i] = arg.ResultUsage()
@@ -77,7 +77,7 @@ func (call RegexpCall) Reconstruct(info expr.Info, args []expr.Expr, collation s
 	if call.Citext != nil {
 		return NewCitextRegexpCall(info, call.Plan.Name(), args, call.WrittenSlots, call.Labels, *call.Citext)
 	}
-	return NewRegexpCall(info, call.Plan.Name(), args, call.WrittenSlots, call.Labels, collation, conflict)
+	return newRegexpCall(info, call.Plan.Name(), args, call.WrittenSlots, call.Labels, collation, conflict)
 }
 func RegexpSignature(name string, n int, replaceFlags bool) (labels [7]string, types [7]sqltype.ID, result sqltype.ID, valid bool) {
 	labels = [7]string{"string", "pattern"}
@@ -122,7 +122,7 @@ func RegexpSignature(name string, n int, replaceFlags bool) (labels [7]string, t
 	return
 }
 
-func RegexpReplaceSelection(raw parser.FunctionExpr, args []Argument) (flags bool, probe *Argument) {
+func regexpReplaceSelection(raw parser.FunctionExpr, args []Argument) (flags bool, probe *Argument) {
 	if raw.Name.Parts[len(raw.Name.Parts)-1].Text != "regexp_replace" || len(args) != 4 {
 		return true, nil
 	}
@@ -136,7 +136,7 @@ func RegexpReplaceSelection(raw parser.FunctionExpr, args []Argument) (flags boo
 	}
 	return true, nil
 }
-func RegexpReplaceFlags(source, integer sqltype.Usage) bool {
+func regexpReplaceFlags(source, integer sqltype.Usage) bool {
 	_, err := sqltype.PlanCoercion(source, integer, sqltype.Implicit)
 	return err != nil
 }
@@ -164,14 +164,14 @@ func RegexpSlots(raw parser.FunctionExpr, roster [7]string, count int) (written 
 	}
 	return written, labels, true
 }
-func RegexpCompatible(source, target sqltype.Usage) bool {
+func regexpCompatible(source, target sqltype.Usage) bool {
 	if source.Type == nil {
 		return true
 	}
 	_, err := sqltype.PlanCoercion(source, target, sqltype.Implicit)
 	return err == nil
 }
-func CoerceRegexpArguments(b ArgumentCoercer, operands []Argument, written [7]uint8, targets [7]sqltype.Usage) ([]expr.Expr, error) {
+func coerceRegexpArguments(b argumentCoercer, operands []Argument, written [7]uint8, targets [7]sqltype.Usage) ([]expr.Expr, error) {
 	args := make([]expr.Expr, len(operands))
 	for i, operand := range operands {
 		slot := written[i]
@@ -372,11 +372,11 @@ func (e RegexpCall) CaptureOperand(written int) (expr.Expr, error) {
 	return captureWrittenAt(e.Args, e.WrittenSlots[:], len(e.Args), len(e.Args), written)
 }
 
-func namedRegexp(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedRegexp(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	if raw.Variadic || len(args) > 7 {
 		return nil, nil, false
 	}
-	flags, probe := RegexpReplaceSelection(raw, args)
+	flags, probe := regexpReplaceSelection(raw, args)
 	if probe != nil {
 		flags = !b.CanCoerce(probe.Usage, b.Type(sqltype.Int4).Usage(), sqltype.Implicit)
 	}

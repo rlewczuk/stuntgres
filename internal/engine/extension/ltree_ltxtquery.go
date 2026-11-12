@@ -75,7 +75,7 @@ func ltreeLtxtqueryTypes(v catalog.Read, installation *catalog.Installation, ind
 	return left, right, nil
 }
 
-func (p *LtreeProvider) stageLtxtquery(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef, base, query *sqltype.Descriptor) error {
+func (p *ltreeProvider) stageLtxtquery(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef, base, query *sqltype.Descriptor) error {
 	for i, recipe := range ltreeLtxtqueryRecipes {
 		name := recipe.name
 		left, right := base, query

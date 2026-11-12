@@ -13,7 +13,7 @@ import (
 )
 
 // Stage allocates the scalar, codecs, comparison pairs and conversions atomically.
-func (p *CitextProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
+func (p *citextProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
 	available, err := stage.DisplaceAssociatedArray(ext.TargetNamespace, "citext")
 	if err != nil {
 		return err
@@ -26,7 +26,7 @@ func (p *CitextProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 		class := ids.ProcedureClassID
 		if i == 0 {
 			class = ids.TypeClassID
-		} else if CitextOperatorSlot(i) {
+		} else if citextOperatorSlot(i) {
 			class = ids.OperatorClassID
 		}
 		oid, err := stage.AllocateOID()
@@ -69,7 +69,7 @@ func (p *CitextProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
 			err := sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, name))
 			if i == 0 {
-				err.Context = CitextInputContext
+				err.Context = citextInputContext
 			} else {
 				err.Context = "SQL statement \"CREATE FUNCTION citextout(citext)\nRETURNS cstring\nAS 'textout'\nLANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE\"\nextension script file \"citext--1.4.sql\", near line 27"
 			}

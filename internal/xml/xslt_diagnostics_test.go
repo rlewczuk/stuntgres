@@ -33,13 +33,13 @@ func TestXSLTDiagnostics(t *testing.T) {
 	}{{"ASCII", "é", 0}, {"ISO-2022-KR", "éABCD", 3}, {"ISO-2022-CN", "éABCD", 3}, {"UTF-7", "+3AA-ABCD", 3}} {
 		input := `<?xml version="1.0" encoding="` + tc.codec + `"?><r/>` + tc.tail
 		policy := parsePolicy{collect: true, strictNamespaces: true, strictValidity: true, omitDefaultAttributes: true, legacyDiagnostics: true}
-		strict, tree, events, err := parseConfigured(context.Background(), input, Options{Mode: Document, InputKind: RawMemory}, policy)
-		var raw *RawInputError
+		strict, tree, events, err := parseConfigured(context.Background(), input, Options{Mode: Document, InputKind: rawMemory}, policy)
+		var raw *rawInputError
 		if strict.Valid() || tree != nil || !errors.As(err, &raw) || len(events) != tc.events {
 			t.Fatalf("strict %s result=%+v tree=%p events=%+v error=%v", tc.codec, strict, tree, events, err)
 		}
 		policy.xsltReader = true
-		accepted, tree, events, err := parseConfigured(context.Background(), input, Options{Mode: Document, InputKind: RawMemory}, policy)
+		accepted, tree, events, err := parseConfigured(context.Background(), input, Options{Mode: Document, InputKind: rawMemory}, policy)
 		if err != nil || accepted.Valid() || tree == nil || len(tree.nodes) == 0 || len(events) != tc.events {
 			t.Fatalf("XSLT %s result=%+v tree=%p events=%+v error=%v", tc.codec, accepted, tree, events, err)
 		}
@@ -51,7 +51,7 @@ func TestXSLTDiagnostics(t *testing.T) {
 			t.Fatal("not the actual completed source tree")
 		}
 		open := `<?xml version="1.0" encoding="` + tc.codec + `"?><r>` + tc.tail
-		_, tree, _, err = parseConfigured(context.Background(), open, Options{Mode: Document, InputKind: RawMemory}, policy)
+		_, tree, _, err = parseConfigured(context.Background(), open, Options{Mode: Document, InputKind: rawMemory}, policy)
 		if err == nil || tree != nil {
 			t.Fatalf("open-root conversion published %s tree=%p error=%v", tc.codec, tree, err)
 		}

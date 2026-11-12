@@ -7,25 +7,25 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// RegressionCountAggregate counts admitted pairs without inspecting their payloads
+// regressionCountAggregate counts admitted pairs without inspecting their payloads
 // or computing floating moments. Input and result descriptors belong to its catalog.
-type RegressionCountAggregate struct {
+type regressionCountAggregate struct {
 	input *sqltype.Descriptor
 	usage sqltype.Usage
 }
 
-func NewRegressionCountAggregate(input *sqltype.Descriptor, usage sqltype.Usage) RegressionCountAggregate {
-	return RegressionCountAggregate{input, usage}
+func NewRegressionCountAggregate(input *sqltype.Descriptor, usage sqltype.Usage) regressionCountAggregate {
+	return regressionCountAggregate{input, usage}
 }
-func (p RegressionCountAggregate) InputType() *sqltype.Descriptor { return p.input }
-func (p RegressionCountAggregate) ResultUsage() sqltype.Usage     { return p.usage }
-func (p RegressionCountAggregate) Reconstruct(input *sqltype.Descriptor, usage sqltype.Usage) RegressionCountAggregate {
+func (p regressionCountAggregate) InputType() *sqltype.Descriptor { return p.input }
+func (p regressionCountAggregate) ResultUsage() sqltype.Usage     { return p.usage }
+func (p regressionCountAggregate) Reconstruct(input *sqltype.Descriptor, usage sqltype.Usage) regressionCountAggregate {
 	return NewRegressionCountAggregate(input, usage)
 }
-func (p RegressionCountAggregate) Init(ctx context.Context) (any, error) {
+func (p regressionCountAggregate) Init(ctx context.Context) (any, error) {
 	return NewCountProvider(p.usage).Init(ctx)
 }
-func (p RegressionCountAggregate) Advance(ctx context.Context, state any, values []sqltype.Value, _ expr.Context) error {
+func (p regressionCountAggregate) Advance(ctx context.Context, state any, values []sqltype.Value, _ expr.Context) error {
 	y := values[0]
 	x := values[1]
 	if err := ctx.Err(); err != nil {
@@ -43,7 +43,7 @@ func (p RegressionCountAggregate) Advance(ctx context.Context, state any, values
 	}
 	return NewCountProvider(p.usage).Advance(ctx, s, values, nil)
 }
-func (p RegressionCountAggregate) Finalize(ctx context.Context, state any) (sqltype.Value, error) {
+func (p regressionCountAggregate) Finalize(ctx context.Context, state any) (sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return sqltype.Value{}, err
 	}

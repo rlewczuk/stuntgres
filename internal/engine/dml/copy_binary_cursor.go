@@ -14,11 +14,11 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// CopyBinaryCursor executes binary COPY FROM: it converts the fields its
+// copyBinaryCursor executes binary COPY FROM: it converts the fields its
 // binary reader frames into target values and attaches COPY diagnostics. It
 // reads the operation's COPY input state and the host's input environment at
 // every use, as the rows arrive.
-type CopyBinaryCursor struct {
+type copyBinaryCursor struct {
 	op                *session.Operation
 	host              Host
 	binding           analyze.Binding
@@ -28,8 +28,8 @@ type CopyBinaryCursor struct {
 }
 
 // NewCopyBinaryCursor is the binary COPY FROM cursor of b over in.
-func NewCopyBinaryCursor(h Host, b analyze.Binding, in copyfmt.BinaryReader) *CopyBinaryCursor {
-	c := &CopyBinaryCursor{op: h.Operation(), host: h, binding: b, in: in, defaults: make([]bool, len(b.Relation.Columns)), omitted: make([]bool, len(b.Relation.Columns))}
+func NewCopyBinaryCursor(h Host, b analyze.Binding, in copyfmt.BinaryReader) *copyBinaryCursor {
+	c := &copyBinaryCursor{op: h.Operation(), host: h, binding: b, in: in, defaults: make([]bool, len(b.Relation.Columns)), omitted: make([]bool, len(b.Relation.Columns))}
 	for i := range c.omitted {
 		c.omitted[i] = true
 	}
@@ -38,16 +38,16 @@ func NewCopyBinaryCursor(h Host, b analyze.Binding, in copyfmt.BinaryReader) *Co
 	}
 	return c
 }
-func (c *CopyBinaryCursor) Schema() []catalog.Column { return nil }
-func (c *CopyBinaryCursor) Close() error             { return nil }
-func (c *CopyBinaryCursor) input() sqltype.InputEnvironment {
+func (c *copyBinaryCursor) Schema() []catalog.Column { return nil }
+func (c *copyBinaryCursor) Close() error             { return nil }
+func (c *copyBinaryCursor) input() sqltype.InputEnvironment {
 	input, _ := c.host.Environments()
 	input.ByteTransport = true
 	input.Transport = c.op.EffectiveSettings().ClientEncoding()
 	return input
 }
-func (c *CopyBinaryCursor) rowDefaults() []bool { return c.defaults }
-func (c *CopyBinaryCursor) Next(ctx context.Context, dst []sqltype.Value) (bool, error) {
+func (c *copyBinaryCursor) rowDefaults() []bool { return c.defaults }
+func (c *copyBinaryCursor) Next(ctx context.Context, dst []sqltype.Value) (bool, error) {
 	wireInput := c.op.CopyInput.Active.Load()
 	if wireInput {
 		ctx = c.host.CopyInputContext()
@@ -119,7 +119,7 @@ func (c *CopyBinaryCursor) Next(ctx context.Context, dst []sqltype.Value) (bool,
 }
 
 // Diagnostic attaches the COPY line and column context to err.
-func (c *CopyBinaryCursor) Diagnostic(err error) error {
+func (c *copyBinaryCursor) Diagnostic(err error) error {
 	if err == nil {
 		return nil
 	}

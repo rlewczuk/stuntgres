@@ -13,7 +13,7 @@ type IndexPropertyKind uint8
 const (
 	AccessMethodProperty IndexPropertyKind = iota
 	WholeIndexProperty
-	IndexColumnProperty
+	indexColumnProperty
 )
 
 func (k IndexPropertyKind) name() string {
@@ -22,13 +22,13 @@ func (k IndexPropertyKind) name() string {
 		return "pg_indexam_has_property"
 	case WholeIndexProperty:
 		return "pg_index_has_property"
-	case IndexColumnProperty:
+	case indexColumnProperty:
 		return "pg_index_column_has_property"
 	}
 	return ""
 }
 func (k IndexPropertyKind) count() int {
-	if k == IndexColumnProperty {
+	if k == indexColumnProperty {
 		return 3
 	}
 	if k == AccessMethodProperty || k == WholeIndexProperty {
@@ -43,13 +43,13 @@ func (k IndexPropertyKind) argument(i int) sqltype.ID {
 		}
 		return sqltype.Regclass
 	}
-	if k == IndexColumnProperty && i == 1 {
+	if k == indexColumnProperty && i == 1 {
 		return sqltype.Int4
 	}
 	return sqltype.Text
 }
 
-type IndexProperty struct {
+type indexProperty struct {
 	expr.Info
 	Kind     IndexPropertyKind
 	Args     [3]expr.Expr
@@ -57,14 +57,14 @@ type IndexProperty struct {
 	oidUsage sqltype.Usage
 }
 
-func (IndexProperty) ResultNullability(site expr.ResultSite) (nullable, known bool) {
+func (indexProperty) ResultNullability(site expr.ResultSite) (nullable, known bool) {
 	if site == expr.ResultSelect {
 		return true, true
 	}
 	return false, false
 }
 
-func (e IndexProperty) children() []expr.Expr { return e.Args[:e.Kind.count()] }
+func (e indexProperty) children() []expr.Expr { return e.Args[:e.Kind.count()] }
 
 func bindIndexProperty(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	return BindIndexPropertyStructure(b, raw, true)
@@ -81,7 +81,7 @@ func BindIndexPropertyStructure(b Binder, raw parser.FunctionExpr, foldNull bool
 	case "pg_index_has_property":
 		kind = WholeIndexProperty
 	case "pg_index_column_has_property":
-		kind = IndexColumnProperty
+		kind = indexColumnProperty
 	default:
 		return nil, fmt.Errorf("stuntgres: invalid index property function")
 	}
@@ -127,7 +127,7 @@ func BindIndexPropertyStructure(b Binder, raw parser.FunctionExpr, foldNull bool
 			}
 		}
 	}
-	n := IndexProperty{Kind: kind}
+	n := indexProperty{Kind: kind}
 	properties := expr.Properties{Volatility: expr.Stable}
 	null := false
 	for i := range raw.Args {
@@ -175,7 +175,7 @@ func BindIndexPropertyStructure(b Binder, raw parser.FunctionExpr, foldNull bool
 	return n, nil
 }
 
-func validateIndexPropertyExpression(e IndexProperty) error {
+func validateIndexPropertyExpression(e indexProperty) error {
 	if e.Kind.count() == 0 || e.Usage.Type == nil || e.Usage != e.Usage.Type.Usage() || e.Usage.Type.ID() != sqltype.Bool {
 		return fmt.Errorf("stuntgres: invalid stored index property signature")
 	}
@@ -205,7 +205,7 @@ func validateIndexPropertyExpression(e IndexProperty) error {
 	return nil
 }
 
-func validateStoredIndexPropertyExpression(e IndexProperty) error {
+func validateStoredIndexPropertyExpression(e indexProperty) error {
 	if err := validateIndexPropertyExpression(e); err != nil {
 		return err
 	}
@@ -218,7 +218,7 @@ func validateStoredIndexPropertyExpression(e IndexProperty) error {
 	return nil
 }
 
-func (e IndexProperty) Eval(ctx expr.Context) (sqltype.Value, error) {
+func (e indexProperty) Eval(ctx expr.Context) (sqltype.Value, error) {
 	c := ctx
 	if _, err := evaluationContext(c); err != nil {
 		return sqltype.Value{}, err
@@ -269,7 +269,7 @@ func (e IndexProperty) Eval(ctx expr.Context) (sqltype.Value, error) {
 		return sqltype.Value{}, failure
 	}
 	var ordinal sqltype.Value
-	if e.Kind == IndexColumnProperty {
+	if e.Kind == indexColumnProperty {
 		ordinal = values[1]
 	}
 	result, known, err := runtime.IndexProperty(e.Kind, oid, ordinal, property)

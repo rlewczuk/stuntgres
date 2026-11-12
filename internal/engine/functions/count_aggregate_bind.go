@@ -6,35 +6,35 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// ArgumentTypeName spells a bound argument for a signature diagnostic:
+// argumentTypeName spells a bound argument for a signature diagnostic:
 // string and NULL literals are unknown, as are untyped parameters.
-func ArgumentTypeName(raw parser.Expr, arg expr.Expr) string {
+func argumentTypeName(raw parser.Expr, arg expr.Expr) string {
 	if literal, ok := raw.(parser.LiteralExpr); ok && (literal.Value.Kind == parser.StringValue || literal.Value.Kind == parser.NullValue) {
 		return "unknown"
 	}
-	return DiagnosticNameOrUnknown(arg.ResultUsage().Type)
+	return diagnosticNameOrUnknown(arg.ResultUsage().Type)
 }
 
-// ResolveCountSignature resolves the ordinary COUNT callable without
+// resolveCountSignature resolves the ordinary COUNT callable without
 // registering aggregate state; window COUNT shares it.
-func ResolveCountSignature(b Binder, raw parser.AggregateExpr, name parser.ObjectName, args []expr.Expr) error {
-	fact := AnalyzeCountSignature(raw.Name == "count", raw.Star, len(args))
-	if fact == CountTooMany {
+func resolveCountSignature(b Binder, raw parser.AggregateExpr, name parser.ObjectName, args []expr.Expr) error {
+	fact := analyzeCountSignature(raw.Name == "count", raw.Star, len(args))
+	if fact == countTooMany {
 		return aggregateLimitError(raw.Pos)
 	}
 	visible, err := b.BuiltinVisible(name)
 	if err != nil {
 		return err
 	}
-	if !visible || fact == CountMismatch {
+	if !visible || fact == countMismatch {
 		types := make([]string, len(args))
 		for i, arg := range args {
 			syntax, _ := OriginalArgument(b, raw.Args[i])
-			types[i] = ArgumentTypeName(syntax, arg)
+			types[i] = argumentTypeName(syntax, arg)
 		}
 		return ResolutionError(name, raw.Pos, types, false)
 	}
-	if fact == CountRequiresStar {
+	if fact == countRequiresStar {
 		return expr.ErrorAt("42809", qualifiedName(name)+"(*) must be used to call a parameterless aggregate function", raw.Pos)
 	}
 	return nil
@@ -55,7 +55,7 @@ func BindCount(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectNa
 	if err != nil {
 		return nil, err
 	}
-	if err := ResolveCountSignature(b, raw, name, args); err != nil {
+	if err := resolveCountSignature(b, raw, name, args); err != nil {
 		return nil, err
 	}
 	// The ANY formal leaves an untyped parameter argument pending unless
@@ -90,5 +90,5 @@ func windowCount(b AggregateBinder, raw parser.AggregateExpr, name parser.Object
 	if _, err := b.AnalyzeAggregateFilter(raw); err != nil {
 		return nil, sqltype.Usage{}, err
 	}
-	return nil, b.Type(sqltype.Int8).Usage(), ResolveCountSignature(b, raw, name, args)
+	return nil, b.Type(sqltype.Int8).Usage(), resolveCountSignature(b, raw, name, args)
 }

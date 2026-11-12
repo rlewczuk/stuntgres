@@ -291,7 +291,7 @@ riCandidate:
 			}
 			if deletion {
 				if !beforeDone {
-					before, failure := Before(h, job.Child, BeforeRow{Relation: ref, Event: BeforeDelete, Old: old.Values})
+					before, failure := before(h, job.Child, BeforeRow{Relation: ref, Event: BeforeDelete, Old: old.Values})
 					if failure != nil {
 						return foreignActionError(h, failure, job, event, action, view)
 					}
@@ -318,8 +318,8 @@ riCandidate:
 			}
 			if !beforeDone {
 				if job.Child.HasTriggers() {
-					targets := UpdateTargetAttributes(h, ref, job.Child, plan.Targets, nil)
-					before, failure := Before(h, job.Child, BeforeRow{Relation: ref, Event: BeforeUpdate, Old: old.Values, New: row, Targets: targets})
+					targets := updateTargetAttributes(h, ref, job.Child, plan.Targets, nil)
+					before, failure := before(h, job.Child, BeforeRow{Relation: ref, Event: BeforeUpdate, Old: old.Values, New: row, Targets: targets})
 					if failure != nil {
 						return foreignActionError(h, failure, job, event, action, view)
 					}
@@ -361,7 +361,7 @@ riCandidate:
 			batch.Set(0, proposal)
 			if _, err = ReplaceRows(ctx, h, ref, predecessor[:], batch, ReplaceMerge); err != nil {
 				if errors.Is(err, ErrTupleRecheck) {
-					DiscardExclusion(h, &proposal)
+					discardExclusion(h, &proposal)
 					late = true
 					continue retryRI
 				}

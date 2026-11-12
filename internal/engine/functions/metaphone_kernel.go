@@ -49,9 +49,9 @@ func metaphoneFlags(c byte) byte {
 	return codes[c-'A']
 }
 
-// MetaphoneCode implements the nontraditional release variant in the C locale.
+// metaphoneCode implements the nontraditional release variant in the C locale.
 // Byte positions (including punctuation) are deliberately not pre-cleaned.
-func MetaphoneCode(ctx context.Context, source string, limit int32) (string, error) {
+func metaphoneCode(ctx context.Context, source string, limit int32) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}

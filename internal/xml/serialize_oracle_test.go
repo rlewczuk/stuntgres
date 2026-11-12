@@ -200,7 +200,7 @@ func TestXMLSerializeQualification(t *testing.T) {
 	if err != nil || warning.Message != "" || text != "<a>é</a>" {
 		t.Fatal(text, warning, err)
 	}
-	binary, warning, err := OutputBinary(context.Background(), value, 8)
+	binary, warning, err := outputBinary(context.Background(), value, 8)
 	if err != nil || warning.Message != "" || binary != "<?xml version=\"1.0\" encoding=\"LATIN1\"?><a>\xe9</a>" {
 		t.Fatal(binary, warning, err)
 	}

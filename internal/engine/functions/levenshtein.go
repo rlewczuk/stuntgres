@@ -27,7 +27,7 @@ func LevenshteinSignature(name string, count int) string {
 	return ""
 }
 
-func LevenshteinInput(name string, args []Argument, text, integer sqltype.Usage) Resolution {
+func levenshteinInput(name string, args []Argument, text, integer sqltype.Usage) resolution {
 	if LevenshteinSignature(name, len(args)) == "" {
 		return Missing
 	}
@@ -45,7 +45,7 @@ func LevenshteinInput(name string, args []Argument, text, integer sqltype.Usage)
 	return Resolved
 }
 
-func CoerceLevenshteinArguments(b ArgumentCoercer, args []Argument, text, integer sqltype.Usage) ([]expr.Expr, error) {
+func coerceLevenshteinArguments(b argumentCoercer, args []Argument, text, integer sqltype.Usage) ([]expr.Expr, error) {
 	children := make([]expr.Expr, len(args))
 	for i, arg := range args {
 		target := text
@@ -67,13 +67,13 @@ type Levenshtein struct {
 	Args     []expr.Expr
 }
 
-func NewLevenshtein(info expr.Info, name string, args []expr.Expr) (Levenshtein, error) {
+func newLevenshtein(info expr.Info, name string, args []expr.Expr) (Levenshtein, error) {
 	call := Levenshtein{Info: info, Function: name, Args: args}
 	return call, call.Validate()
 }
 
 func (e Levenshtein) Reconstruct(info expr.Info, args []expr.Expr) (Levenshtein, error) {
-	return NewLevenshtein(info, e.Function, args)
+	return newLevenshtein(info, e.Function, args)
 }
 
 // Levenshtein implements expr.Composite.

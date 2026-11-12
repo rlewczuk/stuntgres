@@ -84,7 +84,7 @@ func overlapsPreferred(id sqltype.ID) bool {
 	return id == sqltype.Timestamptz || id == sqltype.Interval
 }
 
-func overlapsImplicit(types TemporalTypes, source sqltype.Usage, target sqltype.ID) bool {
+func overlapsImplicit(types temporalTypes, source sqltype.Usage, target sqltype.ID) bool {
 	if source.Type.BaseType().ID() == sqltype.Time && target == sqltype.Interval {
 		return true
 	}
@@ -92,9 +92,9 @@ func overlapsImplicit(types TemporalTypes, source sqltype.Usage, target sqltype.
 	return err == nil
 }
 
-type OverlapsSelection struct {
+type overlapsSelection struct {
 	Signature  [4]sqltype.ID
-	Resolution Resolution
+	Resolution resolution
 }
 
 var datetimeOverlapsCandidates = [...][4]sqltype.ID{
@@ -113,17 +113,17 @@ var datetimeOverlapsCandidates = [...][4]sqltype.ID{
 	{sqltype.Timetz, sqltype.Timetz, sqltype.Timetz, sqltype.Timetz},
 }
 
-type DatetimeOverlapsPreparation struct {
+type datetimeOverlapsPreparation struct {
 	candidates [][4]sqltype.ID
 	exact      int
 	Demand     TemporalDemand
 }
 
-func PrepareDatetimeOverlaps(visible, variadic bool, args []Argument) DatetimeOverlapsPreparation {
+func prepareDatetimeOverlaps(visible, variadic bool, args []Argument) datetimeOverlapsPreparation {
 	if !visible || variadic || len(args) != 4 {
-		return DatetimeOverlapsPreparation{}
+		return datetimeOverlapsPreparation{}
 	}
-	p := DatetimeOverlapsPreparation{candidates: datetimeOverlapsCandidates[:], exact: -1}
+	p := datetimeOverlapsPreparation{candidates: datetimeOverlapsCandidates[:], exact: -1}
 	for j, signature := range p.candidates {
 		exact := true
 		for i, target := range signature {
@@ -166,9 +166,9 @@ func PrepareDatetimeOverlaps(visible, variadic bool, args []Argument) DatetimeOv
 	return p
 }
 
-func ResolveDatetimeOverlaps(prepared DatetimeOverlapsPreparation, operands []Argument, types TemporalTypes) OverlapsSelection {
+func resolveDatetimeOverlaps(prepared datetimeOverlapsPreparation, operands []Argument, types temporalTypes) overlapsSelection {
 	if len(prepared.candidates) == 0 {
-		return OverlapsSelection{Resolution: Missing}
+		return overlapsSelection{Resolution: Missing}
 	}
 
 	candidates := prepared.candidates
@@ -248,7 +248,7 @@ func ResolveDatetimeOverlaps(prepared DatetimeOverlapsPreparation, operands []Ar
 			}
 		}
 		if count == 0 {
-			return OverlapsSelection{Resolution: Missing}
+			return overlapsSelection{Resolution: Missing}
 		}
 		if count > 1 {
 			// Last gasp runs even after category conflict, never as an early operator shortcut.
@@ -287,11 +287,11 @@ func ResolveDatetimeOverlaps(prepared DatetimeOverlapsPreparation, operands []Ar
 				}
 			}
 			if count > 1 {
-				return OverlapsSelection{Resolution: Ambiguous}
+				return overlapsSelection{Resolution: Ambiguous}
 			}
 		}
 	}
-	return OverlapsSelection{Signature: candidates[selected]}
+	return overlapsSelection{Signature: candidates[selected]}
 
 }
 func OverlapsErrorContext(err error, context string) error {
@@ -303,7 +303,7 @@ func OverlapsErrorContext(err error, context string) error {
 	return err
 }
 
-func DatetimeOverlapsResult() sqltype.ID { return sqltype.Bool }
+func datetimeOverlapsResult() sqltype.ID { return sqltype.Bool }
 
 func (e DatetimeOverlaps) Reconstruct(info expr.Info, args [4]expr.Expr, retain func(*sqltype.Descriptor) *sqltype.Descriptor, remapValue func(sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)) (DatetimeOverlaps, bool, error) {
 	plan, err := e.Plan.Retag(retain)

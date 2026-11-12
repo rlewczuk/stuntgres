@@ -43,7 +43,7 @@ func (p IntegralSum) Remap(r ProviderRemap) (AggregateProvider, error) {
 	return p.Reconstruct(r.Type(p.InputType()), usage), nil
 }
 
-func (p NumericSum) Remap(r ProviderRemap) (AggregateProvider, error) {
+func (p numericSum) Remap(r ProviderRemap) (AggregateProvider, error) {
 	usage, err := r.Usage(p.ResultUsage())
 	if err != nil {
 		return nil, err
@@ -51,7 +51,7 @@ func (p NumericSum) Remap(r ProviderRemap) (AggregateProvider, error) {
 	return p.Reconstruct(r.Type(p.InputType()), usage), nil
 }
 
-func (p FloatSum) Remap(r ProviderRemap) (AggregateProvider, error) {
+func (p floatSum) Remap(r ProviderRemap) (AggregateProvider, error) {
 	usage, err := r.Usage(p.ResultUsage())
 	if err != nil {
 		return nil, err
@@ -59,7 +59,7 @@ func (p FloatSum) Remap(r ProviderRemap) (AggregateProvider, error) {
 	return p.Reconstruct(r.Type(p.InputType()), usage), nil
 }
 
-func (p MoneySum) Remap(r ProviderRemap) (AggregateProvider, error) {
+func (p moneySum) Remap(r ProviderRemap) (AggregateProvider, error) {
 	usage, err := r.Usage(p.ResultUsage())
 	if err != nil {
 		return nil, err
@@ -71,7 +71,7 @@ func (p MoneySum) Remap(r ProviderRemap) (AggregateProvider, error) {
 	return rebound, nil
 }
 
-func (p IntervalSum) Remap(r ProviderRemap) (AggregateProvider, error) {
+func (p intervalSum) Remap(r ProviderRemap) (AggregateProvider, error) {
 	usage, err := r.Usage(p.ResultUsage())
 	if err != nil {
 		return nil, err
@@ -79,7 +79,7 @@ func (p IntervalSum) Remap(r ProviderRemap) (AggregateProvider, error) {
 	return p.Reconstruct(usage), nil
 }
 
-func (p IntervalAvg) Remap(r ProviderRemap) (AggregateProvider, error) {
+func (p intervalAvg) Remap(r ProviderRemap) (AggregateProvider, error) {
 	usage, err := r.Usage(p.ResultUsage())
 	if err != nil {
 		return nil, err
@@ -87,7 +87,7 @@ func (p IntervalAvg) Remap(r ProviderRemap) (AggregateProvider, error) {
 	return p.Reconstruct(usage), nil
 }
 
-func (p NumericAvg) Remap(r ProviderRemap) (AggregateProvider, error) {
+func (p numericAvg) Remap(r ProviderRemap) (AggregateProvider, error) {
 	usage, err := r.Usage(p.ResultUsage())
 	if err != nil {
 		return nil, err
@@ -95,7 +95,7 @@ func (p NumericAvg) Remap(r ProviderRemap) (AggregateProvider, error) {
 	return p.Reconstruct(r.Type(p.InputType()), usage), nil
 }
 
-func (p FloatAvg) Remap(r ProviderRemap) (AggregateProvider, error) {
+func (p floatAvg) Remap(r ProviderRemap) (AggregateProvider, error) {
 	usage, err := r.Usage(p.ResultUsage())
 	if err != nil {
 		return nil, err
@@ -103,7 +103,7 @@ func (p FloatAvg) Remap(r ProviderRemap) (AggregateProvider, error) {
 	return p.Reconstruct(r.Type(p.InputType()), usage), nil
 }
 
-func (p StatisticalAggregate) Remap(r ProviderRemap) (AggregateProvider, error) {
+func (p statisticalAggregate) Remap(r ProviderRemap) (AggregateProvider, error) {
 	usage, err := r.Usage(p.ResultUsage())
 	if err != nil {
 		return nil, err
@@ -111,7 +111,7 @@ func (p StatisticalAggregate) Remap(r ProviderRemap) (AggregateProvider, error) 
 	return p.Reconstruct(r.Type(p.InputType()), usage), nil
 }
 
-func (p RegressionAggregate) Remap(r ProviderRemap) (AggregateProvider, error) {
+func (p regressionAggregate) Remap(r ProviderRemap) (AggregateProvider, error) {
 	usage, err := r.Usage(p.ResultUsage())
 	if err != nil {
 		return nil, err
@@ -119,7 +119,7 @@ func (p RegressionAggregate) Remap(r ProviderRemap) (AggregateProvider, error) {
 	return p.Reconstruct(r.Type(p.InputType()), usage), nil
 }
 
-func (p RegressionCountAggregate) Remap(r ProviderRemap) (AggregateProvider, error) {
+func (p regressionCountAggregate) Remap(r ProviderRemap) (AggregateProvider, error) {
 	usage, err := r.Usage(p.ResultUsage())
 	if err != nil {
 		return nil, err
@@ -127,7 +127,7 @@ func (p RegressionCountAggregate) Remap(r ProviderRemap) (AggregateProvider, err
 	return p.Reconstruct(r.Type(p.InputType()), usage), nil
 }
 
-func (p CountProvider) Remap(r ProviderRemap) (AggregateProvider, error) {
+func (p countProvider) Remap(r ProviderRemap) (AggregateProvider, error) {
 	usage, err := r.Usage(p.ResultUsage())
 	if err != nil {
 		return nil, err
@@ -135,7 +135,7 @@ func (p CountProvider) Remap(r ProviderRemap) (AggregateProvider, error) {
 	return NewCountProvider(usage), nil
 }
 
-func (p BooleanAggregateProvider) Remap(r ProviderRemap) (AggregateProvider, error) {
+func (p booleanAggregateProvider) Remap(r ProviderRemap) (AggregateProvider, error) {
 	usage, err := r.Usage(p.ResultUsage())
 	if err != nil {
 		return nil, err
@@ -143,7 +143,7 @@ func (p BooleanAggregateProvider) Remap(r ProviderRemap) (AggregateProvider, err
 	return NewBooleanAggregateProvider(usage, p.Conjunction()), nil
 }
 
-func (p AnyValue) Remap(r ProviderRemap) (AggregateProvider, error) {
+func (p anyValue) Remap(r ProviderRemap) (AggregateProvider, error) {
 	usage, err := r.Usage(p.ResultUsage())
 	if err != nil {
 		return nil, err
@@ -270,7 +270,7 @@ func (p JSONObjectAggregate) Remap(r ProviderRemap) (AggregateProvider, error) {
 	return rebound, nil
 }
 
-func (p ExtremaProvider) Remap(r ProviderRemap) (AggregateProvider, error) {
+func (p extremaProvider) Remap(r ProviderRemap) (AggregateProvider, error) {
 	result, err := r.Usage(p.ResultUsage())
 	if err != nil {
 		return nil, err
@@ -280,7 +280,7 @@ func (p ExtremaProvider) Remap(r ProviderRemap) (AggregateProvider, error) {
 	if err != nil {
 		return nil, err
 	}
-	return NewExtremaProvider(result, comparison, p.Maximum()), nil
+	return newExtremaProvider(result, comparison, p.Maximum()), nil
 }
 
 func (p RangeAggregateProvider) Remap(r ProviderRemap) (AggregateProvider, error) {

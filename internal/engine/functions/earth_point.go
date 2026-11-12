@@ -21,7 +21,7 @@ func bindEarthPoint(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		}
 		operands[i] = o
 	}
-	if err := CallLabelError(raw); err != nil {
+	if err := callLabelError(raw); err != nil {
 		return nil, err
 	}
 	selected, err := b.InstalledRoutine(raw.Name, EarthdistanceExtension, "600,600")

@@ -8,7 +8,7 @@ import (
 func xsltConstructTree(t *testing.T, source, style string) *xsltResultTree {
 	t.Helper()
 	program := xsltTestProgram(t, style)
-	_, doc, _, err := parseConfigured(context.Background(), source, Options{Mode: Document, InputKind: RawMemory}, parsePolicy{collect: true, strictNamespaces: true, strictValidity: true, omitDefaultAttributes: true, legacyDiagnostics: true, xsltReader: true})
+	_, doc, _, err := parseConfigured(context.Background(), source, Options{Mode: Document, InputKind: rawMemory}, parsePolicy{collect: true, strictNamespaces: true, strictValidity: true, omitDefaultAttributes: true, legacyDiagnostics: true, xsltReader: true})
 	if err != nil {
 		t.Fatal(err)
 	}

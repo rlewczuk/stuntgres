@@ -7,13 +7,13 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-type IntervalAvg struct{ usage sqltype.Usage }
+type intervalAvg struct{ usage sqltype.Usage }
 
-func NewIntervalAvg(usage sqltype.Usage) IntervalAvg              { return IntervalAvg{usage} }
-func (p IntervalAvg) Reconstruct(usage sqltype.Usage) IntervalAvg { return IntervalAvg{usage} }
+func newIntervalAvg(usage sqltype.Usage) intervalAvg              { return intervalAvg{usage} }
+func (p intervalAvg) Reconstruct(usage sqltype.Usage) intervalAvg { return intervalAvg{usage} }
 
-func (p IntervalAvg) ResultUsage() sqltype.Usage { return p.usage }
-func (p IntervalAvg) Init(ctx context.Context) (any, error) {
+func (p intervalAvg) ResultUsage() sqltype.Usage { return p.usage }
+func (p intervalAvg) Init(ctx context.Context) (any, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -23,7 +23,7 @@ func (p IntervalAvg) Init(ctx context.Context) (any, error) {
 	}
 	return state, nil
 }
-func (p IntervalAvg) Advance(ctx context.Context, state any, values []sqltype.Value, _ expr.Context) error {
+func (p intervalAvg) Advance(ctx context.Context, state any, values []sqltype.Value, _ expr.Context) error {
 	value := values[0]
 	if err := ctx.Err(); err != nil {
 		return err
@@ -40,7 +40,7 @@ func (p IntervalAvg) Advance(ctx context.Context, state any, values []sqltype.Va
 	}
 	return ctx.Err()
 }
-func (p IntervalAvg) Finalize(ctx context.Context, state any) (sqltype.Value, error) {
+func (p intervalAvg) Finalize(ctx context.Context, state any) (sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return sqltype.Value{}, err
 	}

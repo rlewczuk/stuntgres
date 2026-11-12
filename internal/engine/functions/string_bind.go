@@ -68,7 +68,7 @@ func bindLowerUpper(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		operands = make([]Argument, len(raw.Args))
 	}
 	for i, child := range raw.Args {
-		operand, err := b.AnalyzeArgument(child, StringArgumentAnalysis(name, i))
+		operand, err := b.AnalyzeArgument(child, stringArgumentAnalysis(name, i))
 		if err != nil {
 			return nil, err
 		}
@@ -83,7 +83,7 @@ func bindLowerUpper(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if err != nil {
 		return nil, err
 	}
-	return FinishString(b, raw, visible, operands)
+	return finishString(b, raw, visible, operands)
 }
 
 // BindString analyzes and binds a string function call.
@@ -97,7 +97,7 @@ func BindString(b Binder, raw parser.FunctionExpr, visible bool) (expr.Expr, err
 		operands = make([]Argument, len(raw.Args))
 	}
 	for i, r := range raw.Args {
-		request := StringArgumentAnalysis(name, i)
+		request := stringArgumentAnalysis(name, i)
 		if name == "parse_ident" && stringIdentStrictArgument(raw, i) {
 			request = AnalysisRequest{Intent: StringOtherArgument}
 		}
@@ -113,28 +113,28 @@ func BindString(b Binder, raw parser.FunctionExpr, visible bool) (expr.Expr, err
 		if err := ValidateCallSyntax(b, raw); err != nil {
 			return nil, err
 		}
-		return FinishString(b, raw, visible, operands)
+		return finishString(b, raw, visible, operands)
 	}
 	if len(raw.Args) > 100 {
 		return nil, expr.ErrorAt("54023", "cannot pass more than 100 arguments to a function", raw.Pos)
 	}
-	return FinishString(b, raw, visible, operands)
+	return finishString(b, raw, visible, operands)
 }
 
 // Reuse already transformed operands when selected lower/upper routing shares
 // the text provider. Other string providers retain their existing analysis.
-// FinishString selects and builds a string call over analyzed operands; a
+// finishString selects and builds a string call over analyzed operands; a
 // single range operand of lower/upper goes to the range family. The binary
 // substring route reuses its transformed operands.
-func FinishString(b Binder, raw parser.FunctionExpr, visible bool, operands []Argument) (expr.Expr, error) {
+func finishString(b Binder, raw parser.FunctionExpr, visible bool, operands []Argument) (expr.Expr, error) {
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
 	if visible && name == "length" && len(operands) == 1 && operands[0].Usage.Type != nil {
 		id := operands[0].Usage.Type.BaseType().ID()
 		if id == sqltype.TSVector {
-			return FinishFTSVector(b, raw, operands)
+			return finishFTSVector(b, raw, operands)
 		}
 		if id == sqltype.Path || id == sqltype.Lseg {
-			return FinishGeometryMeasure(b, raw, operands)
+			return finishGeometryMeasure(b, raw, operands)
 		}
 	}
 	if (name == "lower" || name == "upper") && len(operands) == 1 && sqltype.IsRangeInspectType(operands[0].Usage.Type) {
@@ -150,21 +150,21 @@ func FinishString(b Binder, raw parser.FunctionExpr, visible bool, operands []Ar
 			encodingName = b.Type(sqltype.Name).Usage()
 		}
 	}
-	if StringEncodingLength(name, visible, operands, encodingName) {
+	if stringEncodingLength(name, visible, operands, encodingName) {
 		if b.DefaultConsumer() {
 			return nil, expr.ErrorAt("0A000", "functions are unsupported", raw.Pos)
 		}
 		return nil, expr.ErrorAt("0A000", "encoding-aware length is unsupported", raw.Pos)
 	}
-	bitCandidate := BinaryBitCandidate(name, raw.Variadic, operands)
-	if visible && StringBinaryCandidate(name, raw.Variadic, operands) {
+	bitCandidate := binaryBitCandidate(name, raw.Variadic, operands)
+	if visible && stringBinaryCandidate(name, raw.Variadic, operands) {
 		var binaryTypes BinaryTypes
 		family := sqltype.Bytea
 		if bitCandidate {
 			family = sqltype.Bit
 		}
-		SupplyBinaryTypes(b, BinaryArgumentDemand(name, family, operands, true), &binaryTypes)
-		if BinaryArgumentsViable(name, family, operands, &binaryTypes) {
+		supplyBinaryTypes(b, binaryArgumentDemand(name, family, operands, true), &binaryTypes)
+		if binaryArgumentsViable(name, family, operands, &binaryTypes) {
 			if raw.Window != nil {
 				if err := CallDecorationError(raw); err != nil {
 					return nil, err
@@ -180,8 +180,8 @@ func FinishString(b Binder, raw parser.FunctionExpr, visible bool, operands []Ar
 			return FinishBinary(b, name, family, raw.Pos, operands, syntax, &binaryTypes)
 		}
 	}
-	targets := StringTargets{Text: b.Type(sqltype.Text).Usage()}
-	integer, nameTarget := StringTargetDemand(name, len(operands))
+	targets := stringTargets{Text: b.Type(sqltype.Text).Usage()}
+	integer, nameTarget := stringTargetDemand(name, len(operands))
 	if integer {
 		targets.Integer = b.Type(sqltype.Int4).Usage()
 	}
@@ -193,12 +193,12 @@ func FinishString(b Binder, raw parser.FunctionExpr, visible bool, operands []Ar
 	}
 	textInspection := strings.EqualFold(name, "lower") || strings.EqualFold(name, "upper")
 	selectionVisible := visible && (!textInspection || len(raw.ArgNames) == 0)
-	var selection StringSelection
-	var resolution Resolution
+	var selection stringSelection
+	var resolution resolution
 	if name == "parse_ident" {
 		selection, resolution = selectStringIdent(raw, visible, operands, targets)
 	} else {
-		selection, resolution = SelectStringFunction(name, selectionVisible, raw.Variadic, operands, targets)
+		selection, resolution = selectStringFunction(name, selectionVisible, raw.Variadic, operands, targets)
 	}
 	if resolution != Resolved {
 		names := make([]string, len(operands))
@@ -218,7 +218,7 @@ func FinishString(b Binder, raw parser.FunctionExpr, visible bool, operands []Ar
 			return nil, err
 		}
 	}
-	args, err := CoerceStringArguments(b, operands, selection, targets)
+	args, err := coerceStringArguments(b, operands, selection, targets)
 	if err != nil {
 		return nil, err
 	}

@@ -22,7 +22,7 @@ func TestMACADDR8CompareSupportLifecycle(t *testing.T) {
 		args[i] = stringUnitArgument{Info: expr.Info{Usage: types[sqltype.Macaddr8].Usage()}, value: value, order: &order, index: i}
 	}
 	info := expr.Info{Usage: types[sqltype.Int4].Usage(), RoutineReference: macaddr8UnitRoutine(4119)}
-	node, err := NewMacaddr8Compare(info, args)
+	node, err := newMacaddr8Compare(info, args)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func TestMACADDR8CompareSupportLifecycle(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		current := next.(Macaddr8Compare)
+		current := next.(macaddr8Compare)
 		if !current.comparison.Equal(node.comparison) || current.CallRoutineReference() != info.RoutineReference || current.ValidateStoredProvider() != nil {
 			t.Fatal("same-source reconstruction lost captured authority")
 		}
@@ -67,7 +67,7 @@ func TestMACADDR8CompareSupportLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	destination := rebuilt.(Macaddr8Compare)
+	destination := rebuilt.(macaddr8Compare)
 	if destination.comparison.Equal(node.comparison) || destination.ValidateStoredProvider() != nil {
 		t.Fatal("destination retained source comparison generation")
 	}

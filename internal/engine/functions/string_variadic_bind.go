@@ -30,14 +30,14 @@ func bindStringVariadic(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 // the quote capture cache.
 func bindStringVariadicNode(b Binder, raw parser.FunctionExpr) (StringVariadic, error) {
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
-	concatenation, textInput := StringVariadicRoles(name)
+	concatenation, textInput := stringVariadicRoles(name)
 	var args []expr.Expr
 	if len(raw.Args) <= 100 {
 		args = make([]expr.Expr, len(raw.Args))
 	}
 	var first Argument
 	for i, r := range raw.Args {
-		operand, err := b.AnalyzeArgument(r, StringVariadicAnalysis(name, i))
+		operand, err := b.AnalyzeArgument(r, stringVariadicAnalysis(name, i))
 		if i == 0 && textInput {
 			first = operand
 		}
@@ -51,10 +51,10 @@ func bindStringVariadicNode(b Binder, raw parser.FunctionExpr) (StringVariadic, 
 	if len(raw.ArgNames) != 0 && len(raw.ArgNames) != len(raw.Args) {
 		return StringVariadic{}, fmt.Errorf("invalid function argument labels")
 	}
-	switch failure := AnalyzeLabels(raw.ArgNames, raw.Args); failure.Kind {
-	case PositionalAfterNamed:
+	switch failure := analyzeLabels(raw.ArgNames, raw.Args); failure.Kind {
+	case positionalAfterNamed:
 		return StringVariadic{}, expr.ErrorAt("42601", "positional argument cannot follow named argument", failure.Pos)
-	case DuplicateLabel:
+	case duplicateLabel:
 		return StringVariadic{}, expr.ErrorAt("42601", fmt.Sprintf("argument name %q used more than once", failure.Name), failure.Pos)
 	}
 	if len(raw.Args) > 100 {
@@ -64,7 +64,7 @@ func bindStringVariadicNode(b Binder, raw parser.FunctionExpr) (StringVariadic, 
 	if err != nil {
 		return StringVariadic{}, err
 	}
-	resolution := ResolveStringVariadic(name, visible, raw.Variadic, raw.ResolutionOnly, len(raw.ArgNames), len(args), first.Usage)
+	resolution := resolveStringVariadic(name, visible, raw.Variadic, raw.ResolutionOnly, len(raw.ArgNames), len(args), first.Usage)
 	names := func() []string {
 		result := make([]string, len(args))
 		for i, arg := range args {
@@ -92,21 +92,21 @@ func bindStringVariadicNode(b Binder, raw parser.FunctionExpr) (StringVariadic, 
 	case raw.Filter != nil:
 		return StringVariadic{}, expr.ErrorAt("42809", "FILTER specified, but "+name+" is not an aggregate function", raw.Pos)
 	}
-	if StringVariadicCharAmbiguous(name, len(args), first.Usage) {
+	if stringVariadicCharAmbiguous(name, len(args), first.Usage) {
 		return StringVariadic{}, ResolutionError(raw.Name, raw.Pos, names(), true)
 	}
 	text := b.Type(sqltype.Text).Usage()
-	node := StringVariadic{Name: name, Args: args, Variadic: raw.Variadic && concatenation, Stable: StringVariadicIntrinsicStable(name), Frame: b.Frame()}
+	node := StringVariadic{Name: name, Args: args, Variadic: raw.Variadic && concatenation, Stable: stringVariadicIntrinsicStable(name), Frame: b.Frame()}
 	if textInput && len(args) > 0 {
-		args[0], err = CoerceStringVariadicFirst(b, first, text)
+		args[0], err = coerceStringVariadicFirst(b, first, text)
 		if err != nil {
 			return StringVariadic{}, err
 		}
 		first.Expression, first.Usage = args[0], args[0].ResultUsage()
-		selection := ResolveStringVariadicFirst(name, first.Usage, text)
+		selection := resolveStringVariadicFirst(name, first.Usage, text)
 		node.AnyElement, node.Cast, node.CastPlanned, node.Stable = selection.AnyElement, selection.Cast, selection.CastPlanned, selection.Stable
 		if selection.CoerceText {
-			args[0], err = b.CoerceArgument(first, StringVariadicFirstCoercion(selection))
+			args[0], err = b.CoerceArgument(first, stringVariadicFirstCoercion(selection))
 			if err != nil {
 				return StringVariadic{}, err
 			}
@@ -114,7 +114,7 @@ func bindStringVariadicNode(b Binder, raw parser.FunctionExpr) (StringVariadic, 
 	}
 	if node.Variadic {
 		i := len(args) - 1
-		if !StringVariadicArray(args[i].ResultUsage()) {
+		if !stringVariadicArray(args[i].ResultUsage()) {
 			return StringVariadic{}, expr.ErrorAt("42804", "VARIADIC argument must be an array", raw.Args[i].SourcePosition())
 		}
 	}
@@ -136,7 +136,7 @@ func bindStringVariadicNode(b Binder, raw parser.FunctionExpr) (StringVariadic, 
 		}
 	}
 	usage := text
-	if id := StringVariadicResult(name); id != usage.Type.ID() {
+	if id := stringVariadicResult(name); id != usage.Type.ID() {
 		usage = b.Type(id).Usage()
 	}
 	info, err := b.CollatedInfo(b.Info(usage, raw.Pos, properties), args...)

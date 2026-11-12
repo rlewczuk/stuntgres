@@ -22,8 +22,8 @@ type PLOrigin struct {
 // created it recovers its concrete type.
 type PLCheckpoint any
 
-// PLColumns describes a row producer's output columns.
-type PLColumns interface {
+// plColumns describes a row producer's output columns.
+type plColumns interface {
 	Width() int
 	Column(i int) (name string, usage sqltype.Usage)
 }
@@ -33,7 +33,7 @@ type PLColumns interface {
 // loop's activation; it receives the walk's primary error and returns the final
 // one. Close is called exactly once.
 type PLRows interface {
-	PLColumns
+	plColumns
 	Next(ctx context.Context, dst []sqltype.Value) (bool, error)
 	Close(primary error) error
 }

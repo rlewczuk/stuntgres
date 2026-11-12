@@ -39,7 +39,7 @@ func deleteUsingSource(h Host, b analyze.Binding, source *exec.Source, evaluatio
 		frame = make([]sqltype.Value, len(b.Relation.Columns)+b.Delete.SourceWidth)
 		targetCount = source.Count()
 	}
-	var candidates []DeleteUsingCandidate
+	var candidates []deleteUsingCandidate
 	roles := exec.DMLObservationOf(ctx)
 	targetActual := roles.Role(exec.DMLTargetScan)
 	pairActual := roles.Role(exec.DMLCandidateJoin)
@@ -68,7 +68,7 @@ func deleteUsingSource(h Host, b analyze.Binding, source *exec.Source, evaluatio
 		targetActual.Emit()
 		targetActual.EndWork()
 		version := physical.Version
-		if b.CurrentOf != "" && !MutationPositionMatches(positioned, physical, source) {
+		if b.CurrentOf != "" && !mutationPositionMatches(positioned, physical, source) {
 			continue
 		}
 		evaluation.Row = physical.Values(version)
@@ -101,7 +101,7 @@ func deleteUsingSource(h Host, b analyze.Binding, source *exec.Source, evaluatio
 			}
 			if matches {
 				predicateActual.Emit()
-				candidates = append(candidates, DeleteUsingCandidate{DeleteCandidate: candidate, SourceIndex: j, Physical: physical})
+				candidates = append(candidates, deleteUsingCandidate{DeleteCandidate: candidate, SourceIndex: j, Physical: physical})
 			}
 		}
 	}
@@ -164,7 +164,7 @@ usingCandidate:
 				if err := exec.CaptureReturningXmax(evaluation, evaluation.PhysicalRawXmax != nil); err != nil {
 					return Outcome{}, err
 				}
-				matches, err := MutationMatches(h, evaluation, b.Predicate)
+				matches, err := mutationMatches(h, evaluation, b.Predicate)
 				if err != nil {
 					return Outcome{}, err
 				}
@@ -173,7 +173,7 @@ usingCandidate:
 				}
 			}
 			if !beforeDone {
-				before, failure := Before(h, pair.Physical.Leaf.Relation, BeforeRow{Relation: candidate.Ref, Event: BeforeDelete, Old: current.Values})
+				before, failure := before(h, pair.Physical.Leaf.Relation, BeforeRow{Relation: candidate.Ref, Event: BeforeDelete, Old: current.Values})
 				if failure != nil {
 					return Outcome{}, failure
 				}
@@ -196,7 +196,7 @@ usingCandidate:
 			if !deleted {
 				continue usingCandidate
 			}
-			if candidate.Ref != b.Ref && NeedsTransition(b.Relation, stored.TriggerDelete) {
+			if candidate.Ref != b.Ref && needsTransition(b.Relation, stored.TriggerDelete) {
 				if err := captureTransition(h, b, stored.TriggerDelete, pair.Physical.Values(current), nil); err != nil {
 					return Outcome{}, err
 				}

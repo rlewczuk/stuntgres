@@ -18,15 +18,24 @@ func TestFTSVectorFunctionsProviderLifecycle(t *testing.T) {
 		var args [3]expr.Expr
 		order := []int{}
 		for i := range op.Arity() {
-            input := "a:1A b:2"
-            switch op.Formal(i) {case sqltype.Char: input="A";case sqltype.Text: input="a";case 1009: input="{a}";case 1002: input="{A}"}
+			input := "a:1A b:2"
+			switch op.Formal(i) {
+			case sqltype.Char:
+				input = "A"
+			case sqltype.Text:
+				input = "a"
+			case 1009:
+				input = "{a}"
+			case 1002:
+				input = "{A}"
+			}
 			v, err := types[op.Formal(i)].Input(context.Background(), input, -1)
 			if err != nil {
 				t.Fatal(err)
 			}
 			args[i] = stringUnitArgument{Info: expr.Info{Usage: types[op.Formal(i)].Usage()}, value: v, order: &order, index: i}
 		}
-		node, err := NewFTSVector(expr.Info{Usage: types[op.ResultID()].Usage()}, op, args)
+		node, err := newFTSVector(expr.Info{Usage: types[op.ResultID()].Usage()}, op, args)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -72,7 +81,9 @@ func TestFTSVectorFunctionsProviderLifecycle(t *testing.T) {
 		}
 		c := &stringUnitContext{Context: context.Background()}
 		_, err = node.Eval(c)
-        if err != nil { t.Fatal(err) }
+		if err != nil {
+			t.Fatal(err)
+		}
 		left := args[0].(stringUnitArgument)
 		left.value, left.literal = sqltype.Null(left.Usage.Type), true
 		node.Args[0] = left

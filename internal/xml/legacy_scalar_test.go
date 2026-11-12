@@ -117,19 +117,19 @@ func TestXML2LegacyScalar(t *testing.T) {
 	t.Run("DiagnosticPolicies", func(t *testing.T) {
 		for _, tc := range []struct {
 			doc, message string
-			domain       Domain
-			severity     Severity
+			domain       domain
+			severity     severity
 			strict       bool
 		}{
-			{`<p:r>8</p:r>`, "Namespace prefix p on r is not defined", NamespaceDomain, Error, true},
-			{`<r xmlns:xml='urn:wrong' xml:lang='en'>8</r>`, "xml namespace prefix mapped to wrong URI", NamespaceDomain, Error, true},
-			{`<r xmlns:p='urn:x' xmlns:q='urn:x' p:a='1' q:a='2'/>`, "Namespaced Attribute a in 'urn:x' redefined", NamespaceDomain, Error, true},
-			{`<r xml:id='bad id'>8</r>`, "xml:id : attribute value bad id is not an NCName", DTDValidityDomain, Error, true},
-			{`<r xml:space='invalid'>8</r>`, `Invalid value "invalid" for xml:space : "default" or "preserve" expected`, ParserDomain, Warning, false},
-			{`<?xml version='1.2'?><r>8</r>`, "Unsupported version '1.2'", ParserDomain, Warning, false},
+			{`<p:r>8</p:r>`, "Namespace prefix p on r is not defined", namespaceDomain, Error, true},
+			{`<r xmlns:xml='urn:wrong' xml:lang='en'>8</r>`, "xml namespace prefix mapped to wrong URI", namespaceDomain, Error, true},
+			{`<r xmlns:p='urn:x' xmlns:q='urn:x' p:a='1' q:a='2'/>`, "Namespaced Attribute a in 'urn:x' redefined", namespaceDomain, Error, true},
+			{`<r xml:id='bad id'>8</r>`, "xml:id : attribute value bad id is not an NCName", dtdValidityDomain, Error, true},
+			{`<r xml:space='invalid'>8</r>`, `Invalid value "invalid" for xml:space : "default" or "preserve" expected`, parserDomain, Warning, false},
+			{`<?xml version='1.2'?><r>8</r>`, "Unsupported version '1.2'", parserDomain, Warning, false},
 		} {
 			policy := parsePolicy{collect: true, strictNamespaces: true, strictValidity: true, omitDefaultAttributes: true, documentContext: true, legacyDiagnostics: true}
-			_, d, events, err := parseConfigured(ctx, tc.doc, Options{Mode: Document, InputKind: RawMemory}, policy)
+			_, d, events, err := parseConfigured(ctx, tc.doc, Options{Mode: Document, InputKind: rawMemory}, policy)
 			if err != nil || d == nil || len(events) != 1 || events[0].Message != tc.message || events[0].Domain != tc.domain || events[0].Severity != tc.severity {
 				t.Fatal("legacy accepted events", tc, events, err)
 			}
@@ -139,7 +139,7 @@ func TestXML2LegacyScalar(t *testing.T) {
 				t.Fatal("all-severity ordered accumulation", legacy, err)
 			}
 			policy.legacyDiagnostics = false
-			_, strictDoc, strictEvents, strictErr := parseConfigured(ctx, tc.doc, Options{Mode: Document, InputKind: RawMemory}, policy)
+			_, strictDoc, strictEvents, strictErr := parseConfigured(ctx, tc.doc, Options{Mode: Document, InputKind: rawMemory}, policy)
 			if tc.strict && (strictErr == nil || strictDoc != nil) || len(strictEvents) == 0 {
 				t.Fatal("strict core contrast", tc, strictDoc, strictEvents, strictErr)
 			}
@@ -152,19 +152,19 @@ func TestXML2LegacyScalar(t *testing.T) {
 		if !errors.As(err, &accumulated) || accumulated.Detail != want {
 			t.Fatal("ordered multiple warnings", err)
 		}
-		for _, kind := range []RawInputErrorKind{RawUnknownLabel, RawUnavailableCodec, RawInvalidSequence, RawEmptyInput} {
-			if !legacyDocumentFailure(&RawInputError{Kind: kind}) {
+		for _, kind := range []rawInputErrorKind{rawUnknownLabel, rawUnavailableCodec, rawInvalidSequence, rawEmptyInput} {
+			if !legacyDocumentFailure(&rawInputError{Kind: kind}) {
 				t.Fatal(kind)
 			}
 		}
 		ordinary := errors.New("ordinary")
-		for _, err := range []error{ordinary, &SizeError{}, &RawInputError{Kind: 99}, &RawInputError{Kind: RawInvalidSequence, Cause: context.Canceled}} {
+		for _, err := range []error{ordinary, &SizeError{}, &rawInputError{Kind: 99}, &rawInputError{Kind: rawInvalidSequence, Cause: context.Canceled}} {
 			if legacyDocumentFailure(err) {
 				t.Fatal("ordinary failure projected", err)
 			}
 		}
 		p := parser{ctx: ctx, policy: parsePolicy{legacyDiagnostics: true}, line: 1, column: 1, illFormed: true, saxDisabled: true}
-		p.domainEvent("XML_NS_ERR_UNDEFINED_NAMESPACE", "namespace", Error, NamespaceDomain)
+		p.domainEvent("XML_NS_ERR_UNDEFINED_NAMESPACE", "namespace", Error, namespaceDomain)
 		if !p.illFormed || !p.saxDisabled {
 			t.Fatal("cleared prior fatality")
 		}
@@ -188,7 +188,7 @@ func TestXML2LegacyCancellation(t *testing.T) {
 		} {
 			c := &phaseContext{Context: context.Background(), phase: tc.phase, after: 1, cause: cause}
 			got, err := XPathScalar(c, tc.doc, tc.path, tc.kind)
-			if !c.admitted || !errors.Is(err, cause) || got != (LegacyScalar{}) {
+			if !c.admitted || !errors.Is(err, cause) || got != (legacyScalar{}) {
 				t.Fatal("failure atomicity", tc.phase, c.admitted, got, err)
 			}
 			if _, ok := err.(interface{ SQLState() string }); ok {
@@ -201,7 +201,7 @@ func TestXML2LegacyCancellation(t *testing.T) {
 		}
 		c := &phaseContext{Context: context.Background(), phase: "eval", final: true, cause: cause}
 		got, err := XPathScalar(c, `<r/>`, "unregistered()", LegacyBoolean)
-		if !c.admitted || !errors.Is(err, cause) || got != (LegacyScalar{}) {
+		if !c.admitted || !errors.Is(err, cause) || got != (legacyScalar{}) {
 			t.Fatal("evaluation failure hid publication cancellation", got, err)
 		}
 	}

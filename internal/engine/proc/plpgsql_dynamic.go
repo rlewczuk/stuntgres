@@ -6,7 +6,7 @@ import (
 	"stuntgres/internal/parser"
 )
 
-func (p *PLProgram) compileDynamic(d *Definition, statement *parser.PLStatement, scopes []*PLBlock) (*PLDynamic, error) {
+func (p *PLProgram) compileDynamic(d *Definition, statement *parser.PLStatement, scopes []*PLBlock) (*plDynamic, error) {
 	raw := statement.Dynamic
 	if !parser.ValidPLDynamicStatement(raw) {
 		return nil, fmt.Errorf("stuntgres: invalid dynamic syntax admission")
@@ -17,7 +17,7 @@ func (p *PLProgram) compileDynamic(d *Definition, statement *parser.PLStatement,
 	if raw.ReturnQuery && len(raw.Targets) != 0 {
 		return nil, parser.PLPositionError("42601", "syntax error at or near \"INTO\"", raw.IntoStart)
 	}
-	out := &PLDynamic{ReturnQuery: raw.ReturnQuery, Command: plExpressionQuery(raw.Command.Expression), Strict: raw.Strict, Using: make([]*parser.Select, len(raw.Using))}
+	out := &plDynamic{ReturnQuery: raw.ReturnQuery, Command: plExpressionQuery(raw.Command.Expression), Strict: raw.Strict, Using: make([]*parser.Select, len(raw.Using))}
 	for i, value := range raw.Using {
 		out.Using[i] = plExpressionQuery(value.Expression)
 	}
@@ -31,7 +31,7 @@ func (p *PLProgram) compileDynamic(d *Definition, statement *parser.PLStatement,
 	return out, nil
 }
 
-func (d *plDiagnosticDatums) dynamic(p *PLProgram, source string, raw *parser.PLDynamicStatement, checked *PLDynamic, scopes []*PLBlock) error {
+func (d *plDiagnosticDatums) dynamic(p *PLProgram, source string, raw *parser.PLDynamicStatement, checked *plDynamic, scopes []*PLBlock) error {
 	// Visit operands and destinations in lexical source order. INTO's synthetic
 	// row datum follows its targets, never the later USING operands.
 	if err := d.expression(p, source, raw.Command.Start, raw.Command.End, scopes); err != nil {
@@ -66,7 +66,7 @@ func (d *plDiagnosticDatums) dynamic(p *PLProgram, source string, raw *parser.PL
 	return nil
 }
 
-func (p *PLProgram) validDynamic(d *Definition, statement *parser.PLStatement, in *PLDynamic, scopes []*PLBlock, diagnostics *plDiagnosticDatums) bool {
+func (p *PLProgram) validDynamic(d *Definition, statement *parser.PLStatement, in *plDynamic, scopes []*PLBlock, diagnostics *plDiagnosticDatums) bool {
 	raw := statement.Dynamic
 	if !parser.ValidPLDynamicStatement(raw) || raw.Command.Expression == nil || raw.End.Offset >= len(d.Source) || raw.End.Offset < 0 || d.Source[raw.End.Offset] != ';' || raw.Strict && len(raw.Targets) == 0 {
 		return false

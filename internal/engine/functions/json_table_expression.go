@@ -18,7 +18,7 @@ type JSONTable struct {
 	Depth int
 }
 
-func NewJSONTable(info expr.Info, raw *parser.JSONTable, args []expr.Expr, level JSONTableLevel) (JSONTable, error) {
+func newJSONTable(info expr.Info, raw *parser.JSONTable, args []expr.Expr, level JSONTableLevel) (JSONTable, error) {
 	if raw == nil || !info.Usage.Valid() || !info.Usage.Type.IsComposite() || len(args) < 1+len(raw.Passing) || level.Path < 0 || level.Path >= len(args) {
 		return JSONTable{}, fmt.Errorf("invalid JSON_TABLE descriptor or children")
 	}
@@ -109,7 +109,7 @@ func (e JSONTable) OpenSource(c expr.Context) (expr.SourceCursor, error) {
 					usage := e.Args[field.Child].ResultUsage()
 					value, err = sqltype.Integer(usage.Type, int64(a.ordinal))
 				} else {
-					column, ok := e.Args[field.Child].(SQLJSONQuery)
+					column, ok := e.Args[field.Child].(sqljsonQuery)
 					if !ok {
 						return fmt.Errorf("invalid JSON_TABLE column provider")
 					}
@@ -204,7 +204,7 @@ func (e JSONTable) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, err
 		return nil, err
 	}
 	info.Usage = shape.Usage()
-	return NewJSONTable(info, e.Raw, children, e.Level)
+	return newJSONTable(info, e.Raw, children, e.Level)
 }
 func (e JSONTable) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	return e.Rebuild(info, children)
@@ -272,12 +272,12 @@ func (e JSONTable) WrittenChildren() []expr.Expr {
 	}
 	result := []expr.Expr{document}
 	result = append(result, e.Args[1:1+len(e.Raw.Passing)]...)
-	columns := map[string]SQLJSONQuery{}
+	columns := map[string]sqljsonQuery{}
 	var index func(JSONTableLevel)
 	index = func(level JSONTableLevel) {
 		for _, field := range level.Columns {
 			if !field.Ordinality {
-				query := e.Args[field.Child].(SQLJSONQuery)
+				query := e.Args[field.Child].(sqljsonQuery)
 				columns[query.Column] = query
 			}
 		}

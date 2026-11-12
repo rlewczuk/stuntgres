@@ -29,16 +29,16 @@ func verifyHeapamDeclaration() catalog.InstalledRoutineDeclaration {
 	return catalog.InstalledRoutineDeclaration{Parallel: 'u', ReturnsSet: true, Rows: 1000, Defaults: 5, Outputs: verifyHeapamOutputs}
 }
 
-// AmcheckMember is one released scalar declaration. Slots one through seven
+// amcheckMember is one released scalar declaration. Slots one through seven
 // remain B-tree declarations; slot eight is GIN. Slot zero is verify_heapam.
 // A mutable SQL name is not an implementation selector.
-type AmcheckMember struct {
+type amcheckMember struct {
 	Name        string
 	Signature   catalog.ProcedureSignature
 	Declaration catalog.InstalledRoutineDeclaration
 }
 
-var AmcheckMembers = [...]AmcheckMember{
+var amcheckMembers = [...]amcheckMember{
 	{"bt_index_check", "2205", amcheckDeclaration("index")},
 	{"bt_index_check", "2205,16", amcheckDeclaration("index", "heapallindexed")},
 	{"bt_index_check", "2205,16,16", amcheckDeclaration("index", "heapallindexed", "checkunique")},
@@ -75,7 +75,7 @@ func AmcheckProviderOf(p *catalog.Procedure) *AmcheckProvider {
 }
 
 func (p *AmcheckProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
-	if p != StockAmcheck || v.Owner() == nil || !currentManifest(v, ext) || ext.Name() != "amcheck" || ext.Version != "1.5" || len(ext.Members) != 1+len(AmcheckMembers) {
+	if p != StockAmcheck || v.Owner() == nil || !currentManifest(v, ext) || ext.Name() != "amcheck" || ext.Version != "1.5" || len(ext.Members) != 1+len(amcheckMembers) {
 		return fmt.Errorf("stuntgres: invalid amcheck manifest")
 	}
 	for _, address := range ext.Members {
@@ -162,7 +162,7 @@ func ValidateAmcheckCall(v catalog.Read, proc *catalog.Procedure, call functions
 	return nil
 }
 func (p *AmcheckProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
-	for slot := 0; slot <= len(AmcheckMembers); slot++ {
+	for slot := 0; slot <= len(amcheckMembers); slot++ {
 		oid, err := stage.AllocateOID()
 		if err != nil {
 			return err
@@ -178,7 +178,7 @@ func (p *AmcheckProvider) Stage(stage Stage, ext *catalog.Extension, owner autho
 			proc.Installed = verifyHeapamDeclaration()
 			proc.LiteralDefaults = verifyHeapamDefaults
 		} else {
-			member := AmcheckMembers[slot-1]
+			member := amcheckMembers[slot-1]
 			proc.ObjectName, proc.Signature, proc.Result = member.Name, member.Signature, 2278
 			proc.Strict, proc.Installed = true, member.Declaration
 		}

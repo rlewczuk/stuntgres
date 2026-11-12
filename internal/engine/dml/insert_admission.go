@@ -19,7 +19,7 @@ func AdmitInsertRow(ctx context.Context, h Host, ref ids.ObjectRef, candidate *i
 	if action.Update != nil {
 		return false, admitInsertConflictUpdate(h, ref, candidate, evaluation)
 	}
-	return AdmitInsertConflictRow(ctx, h, ref, candidate, prefix, index.ProbeRuntime)
+	return admitInsertConflictRow(ctx, h, ref, candidate, prefix, index.ProbeRuntime)
 }
 
 // ApplyInsertBatch stages an unpartitioned INSERT batch and reports the

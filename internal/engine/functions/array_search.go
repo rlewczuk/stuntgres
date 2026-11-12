@@ -16,7 +16,7 @@ type ArraySearch struct {
 	Namespace string
 }
 
-func NewArraySearch(info expr.Info, plan sqltype.ArraySearchPlan, args []expr.Expr, namespace string) ArraySearch {
+func newArraySearch(info expr.Info, plan sqltype.ArraySearchPlan, args []expr.Expr, namespace string) ArraySearch {
 	return ArraySearch{Info: info, Plan: plan, Args: args, Namespace: namespace}
 }
 
@@ -59,7 +59,7 @@ func (e ArraySearch) Validate() error {
 	return nil
 }
 
-func AnalyzeArraySearch(b ArgumentAnalyzer, raw []parser.Expr) ([]Argument, error) {
+func analyzeArraySearch(b argumentAnalyzer, raw []parser.Expr) ([]Argument, error) {
 	args := make([]Argument, len(raw))
 	for i, arg := range raw {
 		next, err := b.AnalyzeArgument(arg, AnalysisRequest{Intent: ComparisonArgument})
@@ -71,8 +71,8 @@ func AnalyzeArraySearch(b ArgumentAnalyzer, raw []parser.Expr) ([]Argument, erro
 	return args, nil
 }
 
-// ArraySearchArity excludes the optional INT4 start from common leaf selection.
-func ArraySearchArity(name string, visible, named bool, count int) (int, bool) {
+// arraySearchArity excludes the optional INT4 start from common leaf selection.
+func arraySearchArity(name string, visible, named bool, count int) (int, bool) {
 	arity := 2
 	if name == "array_replace" {
 		arity = 3
@@ -80,7 +80,7 @@ func ArraySearchArity(name string, visible, named bool, count int) (int, bool) {
 	return arity, visible && name == strings.ToLower(name) && !named && (count == arity || name == "array_position" && count == 3)
 }
 
-func ArraySearchLeafUsage(usage sqltype.Usage) (sqltype.Usage, bool) {
+func arraySearchLeafUsage(usage sqltype.Usage) (sqltype.Usage, bool) {
 	if usage.Type == nil {
 		return usage, true
 	}
@@ -95,7 +95,7 @@ func ArraySearchLeafUsage(usage sqltype.Usage) (sqltype.Usage, bool) {
 
 // Targets are supplied by the engine's generation-owned association lookup.
 // Probe every known edge before converting any literal or parameter occurrence.
-func SelectArraySearch(name string, args []Argument, array, common, integer sqltype.Usage) ([3]sqltype.Usage, bool) {
+func selectArraySearch(name string, args []Argument, array, common, integer sqltype.Usage) ([3]sqltype.Usage, bool) {
 	targets := [3]sqltype.Usage{array, common}
 	if name == "array_replace" {
 		targets[2] = common
@@ -113,7 +113,7 @@ func SelectArraySearch(name string, args []Argument, array, common, integer sqlt
 	return targets, true
 }
 
-func FinishArraySearch(b ArgumentCoercer, name string, args []Argument, targets [3]sqltype.Usage) ([]expr.Expr, error) {
+func finishArraySearch(b argumentCoercer, name string, args []Argument, targets [3]sqltype.Usage) ([]expr.Expr, error) {
 	result := make([]expr.Expr, len(args))
 	for i, arg := range args {
 		next, err := b.CoerceArgument(arg, CoercionRequest{Intent: ConditionalArgument, Target: targets[i], Label: name})

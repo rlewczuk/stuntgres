@@ -49,18 +49,18 @@ func (e DatetimeExtract) Eval(c expr.Context) (sqltype.Value, error) {
 
 var datetimeExtractCandidates = [...]sqltype.ID{sqltype.Date, sqltype.Time, sqltype.Timetz, sqltype.Timestamp, sqltype.Timestamptz, sqltype.Interval}
 
-type DatetimeExtractPreparation struct {
+type datetimeExtractPreparation struct {
 	candidates []sqltype.ID
 	Demand     TemporalDemand
 }
 
-func PrepareDatetimeExtract(visible, variadic bool, args []Argument) DatetimeExtractPreparation {
+func prepareDatetimeExtract(visible, variadic bool, args []Argument) datetimeExtractPreparation {
 	if !visible || variadic || len(args) != 2 {
-		return DatetimeExtractPreparation{}
+		return datetimeExtractPreparation{}
 	}
-	p := DatetimeExtractPreparation{candidates: datetimeExtractCandidates[:]}
+	p := datetimeExtractPreparation{candidates: datetimeExtractCandidates[:]}
 	if d := args[0].Usage.Type; d != nil && d.BaseType().ID() != sqltype.Text {
-		p.Demand |= NeedText
+		p.Demand |= needText
 	}
 	if d := args[1].Usage.Type; d != nil {
 		for _, id := range p.candidates {
@@ -72,14 +72,14 @@ func PrepareDatetimeExtract(visible, variadic bool, args []Argument) DatetimeExt
 	return p
 }
 
-func ResolveDatetimeExtract(prepared DatetimeExtractPreparation, operands []Argument, types TemporalTypes) TemporalSelection {
+func resolveDatetimeExtract(prepared datetimeExtractPreparation, operands []Argument, types temporalTypes) temporalSelection {
 	if len(prepared.candidates) == 0 {
-		return TemporalSelection{Resolution: Missing}
+		return temporalSelection{Resolution: Missing}
 	}
 
 	if d := operands[0].Usage.Type; d != nil && d.BaseType().ID() != sqltype.Text {
 		if _, err := sqltype.PlanCoercion(operands[0].Usage, types.Usage(sqltype.Text), sqltype.Implicit); err != nil {
-			return TemporalSelection{Resolution: Missing}
+			return temporalSelection{Resolution: Missing}
 		}
 	}
 	candidates := prepared.candidates
@@ -136,25 +136,25 @@ func ResolveDatetimeExtract(prepared DatetimeExtractPreparation, operands []Argu
 		}
 	}
 	if matches == 0 {
-		return TemporalSelection{Resolution: Missing}
+		return temporalSelection{Resolution: Missing}
 	}
 	if matches > 1 {
-		return TemporalSelection{Resolution: Ambiguous}
+		return temporalSelection{Resolution: Ambiguous}
 	}
 
-	return TemporalSelection{Selected: selected, Input: selected}
+	return temporalSelection{Selected: selected, Input: selected}
 }
 
-func DatetimeExtractIntrinsicStable(selected sqltype.ID) bool { return selected == sqltype.Timestamptz }
+func datetimeExtractIntrinsicStable(selected sqltype.ID) bool { return selected == sqltype.Timestamptz }
 
-func DatetimeExtractResult(name string) sqltype.ID {
+func datetimeExtractResult(name string) sqltype.ID {
 	if name == "date_part" {
 		return sqltype.Float8
 	}
 	return sqltype.Numeric
 }
 
-func DatetimeExtractWrapperContext(name string, selected sqltype.ID, immutableArguments bool) bool {
+func datetimeExtractWrapperContext(name string, selected sqltype.ID, immutableArguments bool) bool {
 	return name == "date_part" && selected == sqltype.Date && immutableArguments
 }
 

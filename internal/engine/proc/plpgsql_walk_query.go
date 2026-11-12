@@ -79,7 +79,7 @@ func (r *PLRun) consumeQuery(in PLInstruction, rows PLRows, iterated *bool) (val
 // Named rows use the ordinal assignment conversion and keep their declared
 // descriptor. *shape caches the producer's record descriptor across rows; nil
 // fields assign a row of typed NULLs.
-func (r *PLRun) AssignRow(slot int, shape **sqltype.Descriptor, columns PLColumns, fields []sqltype.Value, at PLOrigin) error {
+func (r *PLRun) AssignRow(slot int, shape **sqltype.Descriptor, columns plColumns, fields []sqltype.Value, at PLOrigin) error {
 	width := columns.Width()
 	if *shape == nil {
 		members := make([]sqltype.CompositeMember, width)

@@ -9,14 +9,14 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-type LtreeProvider struct{ control catalog.ExtensionControl }
+type ltreeProvider struct{ control catalog.ExtensionControl }
 
-func (p *LtreeProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
-func (p *LtreeProvider) Versions() catalog.ExtensionVersions {
+func (p *ltreeProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
+func (p *ltreeProvider) Versions() catalog.ExtensionVersions {
 	return catalog.ExtensionVersions{Bases: []string{"1.3"}}
 }
 
-var StockLtree = &LtreeProvider{control: catalog.ExtensionControl{Version: "1.3", Trusted: true, Superuser: true, Relocatable: true, Comment: new("data type for hierarchical tree-like structures")}}
+var StockLtree = &ltreeProvider{control: catalog.ExtensionControl{Version: "1.3", Trusted: true, Superuser: true, Relocatable: true, Comment: new("data type for hierarchical tree-like structures")}}
 
 // Each scalar owns a fixed type/input/output triple. Keep the existing slots stable.
 var ltreeRecipes = [...]struct {
@@ -32,13 +32,13 @@ var ltreeRecipes = [...]struct {
 }
 
 const LtreeTypeContext = "SQL statement \"CREATE TYPE lquery (\n\tINTERNALLENGTH = -1,\n\tINPUT = lquery_in,\n\tOUTPUT = lquery_out,\n\tSTORAGE = extended\n)\"\nextension script file \"ltree--1.1.sql\", near line 315"
-const LtreeInputContext = "SQL statement \"CREATE FUNCTION lquery_in(cstring)\nRETURNS lquery\nAS '$libdir/ltree'\nLANGUAGE C STRICT IMMUTABLE PARALLEL SAFE\"\nextension script file \"ltree--1.1.sql\", near line 305"
+const ltreeInputContext = "SQL statement \"CREATE FUNCTION lquery_in(cstring)\nRETURNS lquery\nAS '$libdir/ltree'\nLANGUAGE C STRICT IMMUTABLE PARALLEL SAFE\"\nextension script file \"ltree--1.1.sql\", near line 305"
 
 func LquerySignature(id sqltype.ID) catalog.ProcedureSignature {
 	return catalog.ProcedureSignature(strconv.FormatUint(uint64(id), 10))
 }
 
-func (p *LtreeProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
+func (p *ltreeProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid ltree manifest") }
 	if !currentManifest(v, ext) || p != StockLtree || ext.Name() != "ltree" || ext.Version != p.control.Version || len(ext.Members) != LtreeMemberCount {
 		return invalid()
@@ -106,6 +106,6 @@ func (p *LtreeProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) e
 	return validateLtreeLtxtquery(v, ext, base)
 }
 
-func (p *LtreeProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
+func (p *ltreeProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, proc, p)
 }

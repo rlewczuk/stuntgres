@@ -33,10 +33,10 @@ func CurrentDateTimeType(kind parser.CurrentDateTimeKind) sqltype.ID {
 	}
 	return 0
 }
-func CurrentDateTimeShape(raw parser.CurrentDateTimeExpr) bool {
+func currentDateTimeShape(raw parser.CurrentDateTimeExpr) bool {
 	return CurrentDateTimeType(raw.Kind) != 0 && (!raw.HasPrecision || raw.Kind != parser.CurrentDate && raw.Precision >= 0)
 }
-func ResolveCurrentDateTimeUsage(raw parser.CurrentDateTimeExpr, usage sqltype.Usage) (sqltype.Usage, *sqlstate.Error, error) {
+func resolveCurrentDateTimeUsage(raw parser.CurrentDateTimeExpr, usage sqltype.Usage) (sqltype.Usage, *sqlstate.Error, error) {
 	if raw.HasPrecision {
 		return usage.Type.ResolveModifiers(raw.Precision)
 	}

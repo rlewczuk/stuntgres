@@ -10,19 +10,19 @@ import (
 type XML2Operation uint8
 
 const (
-	XML2Valid XML2Operation = iota
+	xml2Valid XML2Operation = iota
 	XML2String
-	XML2Number
-	XML2Boolean
+	xml2Number
+	xml2Boolean
 	XML2Nodeset
 	XML2List
-	XML2Table
+	xml2Table
 	XML2XSLT
 )
 
-// XML2Member names an exact released signature. Kernel is the authentic full
+// xml2Member names an exact released signature. Kernel is the authentic full
 // arity installation slot for a structural SQL wrapper, or -1 for a kernel.
-type XML2Member struct {
+type xml2Member struct {
 	Name, Signature string
 	Result          sqltype.ID
 	Volatility      expr.Volatility
@@ -31,12 +31,12 @@ type XML2Member struct {
 	Kernel          int
 }
 
-var XML2Members = [...]XML2Member{
-	{"xml_valid", "25", sqltype.Bool, expr.Stable, 1, XML2Valid, -1},
+var XML2Members = [...]xml2Member{
+	{"xml_valid", "25", sqltype.Bool, expr.Stable, 1, xml2Valid, -1},
 	{"xpath_string", "25,25", sqltype.Text, expr.Immutable, 2, XML2String, -1},
-	{"xpath_number", "25,25", sqltype.Float4, expr.Immutable, 2, XML2Number, -1},
-	{"xpath_bool", "25,25", sqltype.Bool, expr.Immutable, 2, XML2Boolean, -1},
-	{"xpath_table", "25,25,25,25,25", 2249, expr.Stable, 5, XML2Table, -1},
+	{"xpath_number", "25,25", sqltype.Float4, expr.Immutable, 2, xml2Number, -1},
+	{"xpath_bool", "25,25", sqltype.Bool, expr.Immutable, 2, xml2Boolean, -1},
+	{"xpath_table", "25,25,25,25,25", 2249, expr.Stable, 5, xml2Table, -1},
 	{"xpath_nodeset", "25,25,25,25", sqltype.Text, expr.Immutable, 4, XML2Nodeset, -1},
 	{"xpath_nodeset", "25,25,25", sqltype.Text, expr.Immutable, 3, XML2Nodeset, 5},
 	{"xpath_nodeset", "25,25", sqltype.Text, expr.Immutable, 2, XML2Nodeset, 5},
@@ -46,13 +46,13 @@ var XML2Members = [...]XML2Member{
 	{"xslt_process", "25,25", sqltype.Text, expr.Immutable, 2, XML2XSLT, -1},
 }
 
-func XML2Lookup(name string, arity int) (XML2Member, bool) {
+func XML2Lookup(name string, arity int) (xml2Member, bool) {
 	for _, m := range XML2Members {
 		if m.Name == name && m.Arity == arity {
 			return m, true
 		}
 	}
-	return XML2Member{}, false
+	return xml2Member{}, false
 }
 
 // XML2 retains only a released selector and immutable typed operands.
@@ -65,7 +65,7 @@ type XML2 struct {
 
 func (n XML2) Validate() error {
 	m, ok := XML2Lookup(n.Name, len(n.Args))
-	if !ok || n.Operation != m.Operation || n.Operation == XML2Table || !n.Usage.Valid() || n.Usage != n.Usage.Type.Usage() || n.Usage.Type.ID() != m.Result {
+	if !ok || n.Operation != m.Operation || n.Operation == xml2Table || !n.Usage.Valid() || n.Usage != n.Usage.Type.Usage() || n.Usage.Type.ID() != m.Result {
 		return fmt.Errorf("invalid xml2 signature")
 	}
 	for _, a := range n.Args {
@@ -123,9 +123,9 @@ func XML2Invoke(c expr.Context, info expr.Info, operation XML2Operation, values 
 		}
 	}
 	switch operation {
-	case XML2Valid:
+	case xml2Valid:
 		return sqltype.XML2Valid(ctx, info.Usage.Type, text[0], c.FunctionInput())
-	case XML2String, XML2Number, XML2Boolean:
+	case XML2String, xml2Number, xml2Boolean:
 		return sqltype.XML2Scalar(ctx, info.Usage.Type, text[0], text[1])
 	case XML2Nodeset:
 		return sqltype.XML2Set(ctx, info.Usage.Type, text[0], text[1], text[2], text[3], "", false, c.FunctionInput())

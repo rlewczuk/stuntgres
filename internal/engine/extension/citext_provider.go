@@ -9,24 +9,24 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-type CitextProvider struct{ control catalog.ExtensionControl }
+type citextProvider struct{ control catalog.ExtensionControl }
 
 // Control implements catalog.ExtensionImplementation.
-func (p *CitextProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
-func (p *CitextProvider) Versions() catalog.ExtensionVersions {
+func (p *citextProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
+func (p *citextProvider) Versions() catalog.ExtensionVersions {
 	return catalog.ExtensionVersions{Bases: []string{"1.8"}}
 }
 
-var StockCitext = &CitextProvider{control: catalog.ExtensionControl{Version: "1.8", Trusted: true, Superuser: true, Relocatable: true, Comment: new("data type for case-insensitive character strings")}}
+var StockCitext = &citextProvider{control: catalog.ExtensionControl{Version: "1.8", Trusted: true, Superuser: true, Relocatable: true, Comment: new("data type for case-insensitive character strings")}}
 
 const CitextTypeContext = "SQL statement \"CREATE TYPE citext\"\nextension script file \"citext--1.4.sql\", near line 17"
-const CitextInputContext = "SQL statement \"CREATE FUNCTION citextin(cstring)\nRETURNS citext\nAS 'textin'\nLANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE\"\nextension script file \"citext--1.4.sql\", near line 22"
+const citextInputContext = "SQL statement \"CREATE FUNCTION citextin(cstring)\nRETURNS citext\nAS 'textin'\nLANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE\"\nextension script file \"citext--1.4.sql\", near line 22"
 
 func CitextSignature(id sqltype.ID) catalog.ProcedureSignature {
 	return catalog.ProcedureSignature(strconv.FormatUint(uint64(id), 10))
 }
 
-func (p *CitextProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
+func (p *citextProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid citext manifest") }
 	if !currentManifest(v, ext) {
 		return invalid()
@@ -49,7 +49,7 @@ func (p *CitextProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) 
 		return err
 	}
 	for slot := 1; slot < CitextMemberCount; slot++ {
-		if CitextOperatorSlot(slot) {
+		if citextOperatorSlot(slot) {
 			continue
 		}
 		proc, ok := v.Procedure(ext.Members[slot])
@@ -73,6 +73,6 @@ func (p *CitextProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) 
 	return nil
 }
 
-func (p *CitextProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
+func (p *citextProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, proc, p)
 }

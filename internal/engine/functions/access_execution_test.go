@@ -128,7 +128,7 @@ func accessInquiryCarrier(t *testing.T, kinds []AccessKind) {
 				t.Fatal("rebuild group")
 			}
 			other := n
-			other.Kind = AccessMembership
+			other.Kind = accessMembership
 			if n.SameGroup(other, func(a, b expr.Expr) bool { return true }, false) {
 				t.Fatal("kind lost from group")
 			}

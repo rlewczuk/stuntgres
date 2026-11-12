@@ -44,7 +44,7 @@ func TestJSONCreateEvaluatesChildrenOnceInOrder(t *testing.T) {
 		jsonCreateCountingExpression{Info: expr.Info{Usage: one.Type().Usage()}, count: &counts[1], failure: failure},
 		jsonCreateCountingExpression{Info: expr.Info{Usage: one.Type().Usage()}, value: one, count: &counts[2]},
 	}
-	node, err := NewJSONCreate(expr.Info{Usage: types[sqltype.JSON].Usage()}, sqltype.JSONBuildObject, args, false, [2]uint64{})
+	node, err := newJSONCreate(expr.Info{Usage: types[sqltype.JSON].Usage()}, sqltype.JSONBuildObject, args, false, [2]uint64{})
 	if err != nil {
 		t.Fatal(err)
 	}

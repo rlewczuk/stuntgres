@@ -2,8 +2,8 @@ package functions
 
 import "stuntgres/internal/engine/expr"
 
-// UUIDOsspMember describes one strict, parallel-safe UUID-returning overload.
-type UUIDOsspMember struct {
+// uuidOsspMember describes one strict, parallel-safe UUID-returning overload.
+type uuidOsspMember struct {
 	Name, Selector, Signature string
 	Volatility                expr.Volatility
 	ArgumentNames             [2]string
@@ -11,7 +11,7 @@ type UUIDOsspMember struct {
 
 // UUIDOsspMembers preserves installation order and identities of the original
 // eight members; namespace/name generation adds exactly two documented overloads.
-var UUIDOsspMembers = [...]UUIDOsspMember{
+var UUIDOsspMembers = [...]uuidOsspMember{
 	{Name: "uuid_generate_v4", Selector: "uuidv4", Volatility: expr.Volatile},
 	{Name: "uuid_nil", Selector: "uuid_nil", Volatility: expr.Immutable},
 	{Name: "uuid_ns_dns", Selector: "uuid_ns_dns", Volatility: expr.Immutable},
@@ -24,24 +24,24 @@ var UUIDOsspMembers = [...]UUIDOsspMember{
 	{Name: "uuid_generate_v5", Selector: "uuid_generate_v5", Signature: "2950,25", Volatility: expr.Immutable, ArgumentNames: [2]string{"namespace", "name"}},
 }
 
-func UUIDOsspLookup(name string) (UUIDOsspMember, bool) {
+func UUIDOsspLookup(name string) (uuidOsspMember, bool) {
 	for _, member := range UUIDOsspMembers {
 		if member.Name == name {
 			return member, true
 		}
 	}
-	return UUIDOsspMember{}, false
+	return uuidOsspMember{}, false
 }
 
 // UUIDOsspLookupSelector checks an executable selector independently of its
 // mutable public catalog label.
-func UUIDOsspLookupSelector(selector string) (UUIDOsspMember, bool) {
+func UUIDOsspLookupSelector(selector string) (uuidOsspMember, bool) {
 	for _, member := range UUIDOsspMembers {
 		if member.Selector == selector {
 			return member, true
 		}
 	}
-	return UUIDOsspMember{}, false
+	return uuidOsspMember{}, false
 }
 
 func uuidOsspConstant(name string) ([16]byte, bool) {

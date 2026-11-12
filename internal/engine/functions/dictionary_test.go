@@ -46,11 +46,11 @@ func TestDictionaryLexizeLifecycle(t *testing.T) {
 		t.Fatal("missing operands")
 	}
 	rebuilt, err := node.Rebuild(node.Info, node.Children())
-	if err != nil || rebuilt.(DictionaryLexize).Validate() != nil {
+	if err != nil || rebuilt.(dictionaryLexize).Validate() != nil {
 		t.Fatal("rebuilt lexize", err)
 	}
 	substituted, err := node.Substitute(node.Info, node.Children())
-	if err != nil || substituted.(DictionaryLexize).Validate() != nil {
+	if err != nil || substituted.(dictionaryLexize).Validate() != nil {
 		t.Fatal("substituted lexize", err)
 	}
 	if !node.SameGroup(node, func(a, b expr.Expr) bool { return a == b }, false) {

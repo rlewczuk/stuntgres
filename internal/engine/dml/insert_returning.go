@@ -119,7 +119,7 @@ func acceptInsertReturning(ctx context.Context, h Host, ref ids.ObjectRef, candi
 				if err := h.AfterRow(BeforeRow{Relation: ref, Event: BeforeInsert, New: actual}); err != nil {
 					return err
 				}
-				if named != ref && NeedsTransition(command.InsertReturning.Binding.Relation, stored.TriggerInsert) {
+				if named != ref && needsTransition(command.InsertReturning.Binding.Relation, stored.TriggerInsert) {
 					return captureTransition(h, command.InsertReturning.Binding, stored.TriggerInsert, nil, row)
 				}
 				return nil
@@ -148,7 +148,7 @@ func acceptInsertReturning(ctx context.Context, h Host, ref ids.ObjectRef, candi
 		if accepted {
 			evaluation.PhysicalTable, evaluation.PhysicalVersion = ref, physical
 		}
-		if accepted && command.PartitionInsert != nil && named != ref && NeedsTransition(command.InsertReturning.Binding.Relation, stored.TriggerInsert) {
+		if accepted && command.PartitionInsert != nil && named != ref && needsTransition(command.InsertReturning.Binding.Relation, stored.TriggerInsert) {
 			if err := captureTransition(h, command.InsertReturning.Binding, stored.TriggerInsert, nil, row); err != nil {
 				return false, err
 			}
@@ -172,7 +172,7 @@ func AppendAcceptedInsert(h Host, ref ids.ObjectRef, candidate *index.WriteCandi
 	if candidate.Indexes != nil || candidate.Precheck != nil || candidate.Exclusion != nil || candidate.Logical != nil {
 		batch.States = states[:]
 	}
-	if err := ValidateIndexCandidates(h, ref, &batch); err != nil {
+	if err := validateIndexCandidates(h, ref, &batch); err != nil {
 		return false, false, storage.RowVersion{}, err
 	}
 	*candidate = batch.Candidate(0)

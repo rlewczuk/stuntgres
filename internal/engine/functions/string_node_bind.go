@@ -10,7 +10,7 @@ import (
 // arguments, attaching its builtin routine identity. The engine's operator
 // binder records catalog-identifier output and polymorphic body casts.
 func StringNode(b Binder, name string, result sqltype.Usage, pos parser.Position, args []expr.Expr, textual [4]bool, syntax parser.StringSyntax) (expr.Expr, error) {
-	stable, stage := StringIntrinsic(name, textual)
+	stable, stage := stringIntrinsic(name, textual)
 	p := expr.Properties{Volatility: expr.Immutable, StageDependent: stage}
 	if stable {
 		p.Volatility = expr.Stable
@@ -26,7 +26,7 @@ func StringNode(b Binder, name string, result sqltype.Usage, pos parser.Position
 	}
 	info := b.Info(result, pos, p)
 	inputInfo := info
-	if StringOperationCollation(name) {
+	if stringOperationCollation(name) {
 		// Search/prefix demand input collation despite a noncollatable result.
 		inputInfo = b.Info(b.Type(sqltype.Text).Usage(), pos, p)
 	}

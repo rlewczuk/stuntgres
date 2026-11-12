@@ -26,7 +26,7 @@ type AggregateDefinition struct {
 	Window func(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (expr.Expr, sqltype.Usage, error)
 	// ProbeCall performs pure pseudo-signature applicability before a winner
 	// is handed back to this family's normal aggregate binder.
-	ProbeCall CallShape
+	ProbeCall callShape
 }
 
 // The static table is the registry: no init() registration. Names must not

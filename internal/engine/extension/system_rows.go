@@ -10,26 +10,26 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-// SystemRowsProvider owns the released internal handler declaration. It is not
+// systemRowsProvider owns the released internal handler declaration. It is not
 // a SQL-callable C ABI: analysis obtains a checked logical sampling capability.
-type SystemRowsProvider struct{ control catalog.ExtensionControl }
+type systemRowsProvider struct{ control catalog.ExtensionControl }
 
-var StockSystemRows = &SystemRowsProvider{control: catalog.ExtensionControl{
+var StockSystemRows = &systemRowsProvider{control: catalog.ExtensionControl{
 	Version: "1.0", Superuser: true, Trusted: true, Relocatable: true,
 	Comment: new("TABLESAMPLE method which accepts number of rows as a limit"),
 }}
 
-func (p *SystemRowsProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
-func (p *SystemRowsProvider) Versions() catalog.ExtensionVersions {
+func (p *systemRowsProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
+func (p *systemRowsProvider) Versions() catalog.ExtensionVersions {
 	return catalog.ExtensionVersions{Bases: []string{"1.0"}}
 }
-func (p *SystemRowsProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
+func (p *systemRowsProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
 	return ValidateCurrentInstallation(v, e, p)
 }
-func (p *SystemRowsProvider) ValidateProcedure(v catalog.Read, procedure *catalog.Procedure) error {
+func (p *systemRowsProvider) ValidateProcedure(v catalog.Read, procedure *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, procedure, p)
 }
-func (p *SystemRowsProvider) validateRecipe(v catalog.Read, e *catalog.Extension) error {
+func (p *systemRowsProvider) validateRecipe(v catalog.Read, e *catalog.Extension) error {
 	if p != StockSystemRows || !currentManifest(v, e) || e.Name() != "tsm_system_rows" || e.Version != "1.0" || len(e.Members) != 1 {
 		return fmt.Errorf("stuntgres: invalid system_rows manifest")
 	}
@@ -40,7 +40,7 @@ func (p *SystemRowsProvider) validateRecipe(v catalog.Read, e *catalog.Extension
 	return p.ValidateProcedure(v, procedure)
 }
 
-func (p *SystemRowsProvider) Stage(stage Stage, e *catalog.Extension, owner authorization.PrincipalRef) error {
+func (p *systemRowsProvider) Stage(stage Stage, e *catalog.Extension, owner authorization.PrincipalRef) error {
 	oid, err := stage.AllocateOID()
 	if err != nil {
 		return err

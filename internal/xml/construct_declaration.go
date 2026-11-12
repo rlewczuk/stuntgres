@@ -32,7 +32,7 @@ func declarationParts(version string, present bool, standalone Standalone) ([]st
 	parts := []string{"<?xml version=\"", version, "\""}
 	if standalone == Yes {
 		parts = append(parts, " standalone=\"yes\"")
-	} else if standalone == No {
+	} else if standalone == no {
 		parts = append(parts, " standalone=\"no\"")
 	}
 	parts = append(parts, "?>")
@@ -68,8 +68,8 @@ func ConstructConcat(ctx context.Context, values []Result) (Result, error) {
 		}
 		if d.Standalone == Absent {
 			standalone = Absent
-		} else if d.Standalone == No && standalone == Yes {
-			standalone = No
+		} else if d.Standalone == no && standalone == Yes {
+			standalone = no
 		}
 	}
 	prefix, d := declarationParts(version, common, standalone)
@@ -85,16 +85,16 @@ type RootStandalone uint8
 
 const (
 	RootPreserve RootStandalone = iota
-	RootRemove
-	RootYes
-	RootNo
+	rootRemove
+	rootYes
+	rootNo
 )
 
 func ConstructRoot(ctx context.Context, value Result, version *string, standalone RootStandalone) (Result, error) {
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
 	}
-	if standalone > RootNo {
+	if standalone > rootNo {
 		return Result{}, fmt.Errorf("invalid XMLROOT standalone option")
 	}
 	old, body, err := constructorDeclaration(ctx, value)
@@ -103,12 +103,12 @@ func ConstructRoot(ctx context.Context, value Result, version *string, standalon
 	}
 	next := old.Standalone
 	switch standalone {
-	case RootRemove:
+	case rootRemove:
 		next = Absent
-	case RootYes:
+	case rootYes:
 		next = Yes
-	case RootNo:
-		next = No
+	case rootNo:
+		next = no
 	}
 	v := ""
 	if version != nil {

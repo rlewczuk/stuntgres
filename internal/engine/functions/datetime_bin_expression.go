@@ -29,18 +29,18 @@ func (e DatetimeBin) Eval(c expr.Context) (sqltype.Value, error) {
 
 var datetimeBinCandidates = [...]sqltype.ID{sqltype.Timestamp, sqltype.Timestamptz}
 
-type DatetimeBinPreparation struct {
+type datetimeBinPreparation struct {
 	candidates []sqltype.ID
 	Demand     TemporalDemand
 }
 
-func PrepareDatetimeBin(visible, variadic bool, args []Argument) DatetimeBinPreparation {
+func prepareDatetimeBin(visible, variadic bool, args []Argument) datetimeBinPreparation {
 	if !visible || variadic || len(args) != 3 {
-		return DatetimeBinPreparation{}
+		return datetimeBinPreparation{}
 	}
-	p := DatetimeBinPreparation{candidates: datetimeBinCandidates[:]}
+	p := datetimeBinPreparation{candidates: datetimeBinCandidates[:]}
 	if args[0].Usage.Type != nil {
-		p.Demand |= NeedInterval
+		p.Demand |= needInterval
 	}
 	for _, id := range p.candidates {
 		for _, arg := range args[1:] {
@@ -52,14 +52,14 @@ func PrepareDatetimeBin(visible, variadic bool, args []Argument) DatetimeBinPrep
 	return p
 }
 
-func ResolveDatetimeBin(prepared DatetimeBinPreparation, operands []Argument, types TemporalTypes) TemporalSelection {
+func resolveDatetimeBin(prepared datetimeBinPreparation, operands []Argument, types temporalTypes) temporalSelection {
 	if len(prepared.candidates) == 0 {
-		return TemporalSelection{Resolution: Missing}
+		return temporalSelection{Resolution: Missing}
 	}
 
 	if operands[0].Usage.Type != nil {
 		if _, err := sqltype.PlanCoercion(operands[0].Usage, types.Usage(sqltype.Interval), sqltype.Implicit); err != nil {
-			return TemporalSelection{Resolution: Missing}
+			return temporalSelection{Resolution: Missing}
 		}
 	}
 	// The only candidates have the same INTERVAL first slot and datetime
@@ -109,10 +109,10 @@ func ResolveDatetimeBin(prepared DatetimeBinPreparation, operands []Argument, ty
 	if viable[1] {
 		selected = sqltype.Timestamptz
 	} else if !viable[0] {
-		return TemporalSelection{Resolution: Missing}
+		return temporalSelection{Resolution: Missing}
 	}
 
-	return TemporalSelection{Selected: selected, Input: selected}
+	return temporalSelection{Selected: selected, Input: selected}
 }
 
 func (e DatetimeBin) Reconstruct(info expr.Info, args [3]expr.Expr, retain func(*sqltype.Descriptor) *sqltype.Descriptor) (DatetimeBin, bool, error) {

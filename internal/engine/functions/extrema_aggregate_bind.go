@@ -44,7 +44,7 @@ func bindExtrema(b AggregateBinder, raw parser.AggregateExpr, name parser.Object
 	if raw.Name == "max" {
 		operation = AggregateMax
 	}
-	provider := NewExtremaProvider(usage, comparison, operation == AggregateMax)
+	provider := newExtremaProvider(usage, comparison, operation == AggregateMax)
 	call := AggregateCall{Provider: provider, Arguments: []expr.Expr{arg}, Operation: operation}
 	call.Routine, err = b.BuiltinRoutineReference(AggregateRoutineProvider, raw.Name, selected.ID())
 	if err != nil {

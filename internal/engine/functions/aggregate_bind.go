@@ -39,7 +39,7 @@ func finalizeOperand(b Binder, operand Argument, typ *sqltype.Descriptor) (expr.
 
 // Type spellings used for an aggregate's signature diagnostics.
 func plainTypeName(_ AggregateBinder, operand Argument) (string, error) {
-	return DiagnosticNameOrUnknown(operand.Usage.Type), nil
+	return diagnosticNameOrUnknown(operand.Usage.Type), nil
 }
 
 func catalogTypeName(b AggregateBinder, operand Argument) (string, error) {

@@ -218,5 +218,5 @@ func bindFTSRank(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if err != nil {
 		return nil, err
 	}
-	return NewFTSRank(info, op, args)
+	return newFTSRank(info, op, args)
 }

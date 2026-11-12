@@ -8,7 +8,7 @@ import (
 // Probe only selects the existing declaration. In particular, ANY retains the
 // operand's logical usage, including an unresolved parameter or UNKNOWN; it
 // neither coerces transport nor supplies TEXT for overload ranking.
-func probeTypeInquiry(b CallTypeContext, raw parser.FunctionExpr, operands []Argument, declared, targets []sqltype.Usage) bool {
+func probeTypeInquiry(b callTypeContext, raw parser.FunctionExpr, operands []Argument, declared, targets []sqltype.Usage) bool {
 	if len(raw.Name.Parts) == 0 || len(raw.ArgNames) != 0 {
 		return false
 	}

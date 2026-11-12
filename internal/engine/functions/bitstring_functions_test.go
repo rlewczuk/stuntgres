@@ -11,7 +11,7 @@ func TestBitStringFunctionsSelection(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		ids        []sqltype.ID
-		resolution Resolution
+		resolution resolution
 		family     sqltype.ID
 		result     sqltype.ID
 	}{
@@ -38,34 +38,34 @@ func TestBitStringFunctionsSelection(t *testing.T) {
 					}
 				}
 			}
-			prepared := PrepareBinary(tc.name, true, false, defaults, args)
-			selected := ResolveBinary(prepared, tc.name, args, &supplied)
-			if selected.Resolution != tc.resolution || selected.Route != BinaryCall || selected.Family != tc.family {
+			prepared := prepareBinary(tc.name, true, false, defaults, args)
+			selected := resolveBinary(prepared, tc.name, args, &supplied)
+			if selected.Resolution != tc.resolution || selected.Route != binaryCall || selected.Family != tc.family {
 				t.Fatal(tc, defaults, selected)
 			}
-			if tc.result != 0 && BinaryResultID(tc.name, selected.Family) != tc.result {
+			if tc.result != 0 && binaryResultID(tc.name, selected.Family) != tc.result {
 				t.Fatal(tc, selected)
 			}
-			demand := BinaryArgumentDemand(tc.name, selected.Family, args, false)
+			demand := binaryArgumentDemand(tc.name, selected.Family, args, false)
 			if !demand.Needs(sqltype.Bit) || demand.Needs(sqltype.Bytea) {
 				t.Fatal("wrong family demand", tc, demand)
 			}
-			if selected.Resolution == Resolved && !BinaryArgumentsViable(tc.name, selected.Family, args, &supplied) {
+			if selected.Resolution == Resolved && !binaryArgumentsViable(tc.name, selected.Family, args, &supplied) {
 				t.Fatal("resolved but not viable", tc)
 			}
 		}
 	}
 	args := []Argument{{Usage: types[sqltype.Bit].Usage()}}
 	for _, name := range []string{"reverse", "md5", "get_bit", "set_bit", "substr", "btrim", "||"} {
-		if BinaryBitCandidate(name, false, args) {
+		if binaryBitCandidate(name, false, args) {
 			t.Fatal("adjacent candidate", name)
 		}
 	}
-	if BinaryBitCandidate("length", true, args) {
+	if binaryBitCandidate("length", true, args) {
 		t.Fatal("variadic candidate")
 	}
 	unknown := []Argument{{Kind: DeferredNullArgument}}
-	selection := ResolveBinary(PrepareBinary("bit_count", true, false, false, unknown), "bit_count", unknown, &supplied)
+	selection := resolveBinary(prepareBinary("bit_count", true, false, false, unknown), "bit_count", unknown, &supplied)
 	if selection.Resolution != Ambiguous {
 		t.Fatal(selection)
 	}
@@ -103,12 +103,12 @@ func TestBitStringOperatorsConcatSelection(t *testing.T) {
 	}
 	supplied := BinaryTypes{VarBit: types[sqltype.VarBit].Usage()}
 	if supplied.Usage(sqltype.VarBit) != types[sqltype.VarBit].Usage() ||
-		!BinaryResultDemand("||", sqltype.VarBit).Needs(sqltype.VarBit) {
+		!binaryResultDemand("||", sqltype.VarBit).Needs(sqltype.VarBit) {
 		t.Fatal("VARBIT demand lost")
 	}
 	args := []Argument{{Usage: types[sqltype.Bit].Usage()}, {Usage: types[sqltype.VarBit].Usage()}}
-	if !BinaryArgumentDemand("||", sqltype.VarBit, args, false).Needs(sqltype.VarBit) ||
-		!BinaryArgumentsViable("||", sqltype.VarBit, args, &supplied) {
+	if !binaryArgumentDemand("||", sqltype.VarBit, args, false).Needs(sqltype.VarBit) ||
+		!binaryArgumentsViable("||", sqltype.VarBit, args, &supplied) {
 		t.Fatal("VARBIT concat coercion not viable")
 	}
 }

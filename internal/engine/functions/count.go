@@ -1,25 +1,25 @@
 package functions
 
-// CountSignature describes only the intrinsic argument shape. Catalog visibility
+// countSignature describes only the intrinsic argument shape. Catalog visibility
 // and diagnostics remain with the engine binder.
-type CountSignature uint8
+type countSignature uint8
 
 const (
-	CountCallable CountSignature = iota
-	CountTooMany
-	CountMismatch
-	CountRequiresStar
+	countCallable countSignature = iota
+	countTooMany
+	countMismatch
+	countRequiresStar
 )
 
-func AnalyzeCountSignature(countName, star bool, arity int) CountSignature {
+func analyzeCountSignature(countName, star bool, arity int) countSignature {
 	if arity > 100 {
-		return CountTooMany
+		return countTooMany
 	}
 	if !countName || (!star && arity > 1) {
-		return CountMismatch
+		return countMismatch
 	}
 	if !star && arity == 0 {
-		return CountRequiresStar
+		return countRequiresStar
 	}
-	return CountCallable
+	return countCallable
 }

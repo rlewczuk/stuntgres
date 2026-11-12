@@ -11,7 +11,7 @@ import (
 )
 
 func BindPosix(b Binder, raw parser.OperatorExpr) (expr.Expr, error) {
-	if !PosixShape(raw) {
+	if !posixShape(raw) {
 		return nil, fmt.Errorf("stuntgres: invalid POSIX expression")
 	}
 	left, err := b.AnalyzeArgument(raw.Args[0], AnalysisRequest{Intent: ComparisonArgument})
@@ -29,7 +29,7 @@ func BindPosix(b Binder, raw parser.OperatorExpr) (expr.Expr, error) {
 	if !visible || (!PatternTextType(left.Usage.Type) && !left.Usage.Type.IsCitext()) || (!PatternTextType(right.Usage.Type) && !right.Usage.Type.IsCitext()) {
 		return nil, OperatorError(sqlstate.New("42883", "operator does not exist"), left.Usage.Type, right.Usage.Type, raw)
 	}
-	l, r, err := CoercePatternArguments(b, left, right, b.Type(sqltype.Text).Usage())
+	l, r, err := coercePatternArguments(b, left, right, b.Type(sqltype.Text).Usage())
 	if err != nil {
 		return nil, err
 	}
@@ -44,7 +44,7 @@ func BindPosix(b Binder, raw parser.OperatorExpr) (expr.Expr, error) {
 	if len(raw.Name.Parts) == 2 {
 		namespace = raw.Name.Parts[0].Text
 	}
-	node, err := NewPosix(info, l, r, op, namespace, collation.Usage.Collation, collation.CollationConflict)
+	node, err := newPosix(info, l, r, op, namespace, collation.Usage.Collation, collation.CollationConflict)
 	if err != nil {
 		return nil, err
 	}
@@ -56,9 +56,9 @@ func BindPosix(b Binder, raw parser.OperatorExpr) (expr.Expr, error) {
 	return node, nil
 }
 
-func BindPosixSubstring(b Binder, raw parser.FunctionExpr, operands []Argument) (expr.Expr, error) {
+func bindPosixSubstring(b Binder, raw parser.FunctionExpr, operands []Argument) (expr.Expr, error) {
 	text := b.Type(sqltype.Text).Usage()
-	args, err := CoercePosixSubstringArguments(b, operands, text)
+	args, err := coercePosixSubstringArguments(b, operands, text)
 	if err != nil {
 		return nil, err
 	}
@@ -70,5 +70,5 @@ func BindPosixSubstring(b Binder, raw parser.FunctionExpr, operands []Argument) 
 	if err != nil {
 		return nil, err
 	}
-	return NewPosixSubstring(info, args, raw.Syntax)
+	return newPosixSubstring(info, args, raw.Syntax)
 }

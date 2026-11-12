@@ -13,7 +13,7 @@ type FTSVector struct {
 	Args [3]expr.Expr
 }
 
-func NewFTSVector(info expr.Info, operation sqltype.FTSVectorFunction, args [3]expr.Expr) (FTSVector, error) {
+func newFTSVector(info expr.Info, operation sqltype.FTSVectorFunction, args [3]expr.Expr) (FTSVector, error) {
 	if operation.Name() == "" {
 		return FTSVector{}, fmt.Errorf("invalid vector function")
 	}
@@ -62,10 +62,10 @@ func (e FTSVector) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, err
 	}
 	var args [3]expr.Expr
 	copy(args[:], children)
-	return rebuilt(NewFTSVector(info, e.Plan.Operation(), args))
+	return rebuilt(newFTSVector(info, e.Plan.Operation(), args))
 }
 func (e FTSVector) Validate() error {
-	next, err := NewFTSVector(e.Info, e.Plan.Operation(), e.Args)
+	next, err := newFTSVector(e.Info, e.Plan.Operation(), e.Args)
 	if err != nil || next.Plan != e.Plan {
 		return fmt.Errorf("invalid stored vector function provider")
 	}

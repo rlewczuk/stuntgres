@@ -1,9 +1,9 @@
 package proc
 
-type PLFlowKind uint8
+type plFlowKind uint8
 
 const (
-	PLNormal PLFlowKind = iota
+	PLNormal plFlowKind = iota
 	PLReturn
 	PLExit
 	PLContinue
@@ -12,6 +12,6 @@ const (
 // PLFlow is not a SQL error: exception checkpoints commit normal transfers and
 // lexical/cursor owners unwind before the addressed control token consumes it.
 type PLFlow struct {
-	Kind   PLFlowKind
-	Target *PLControl
+	Kind   plFlowKind
+	Target *plControl
 }

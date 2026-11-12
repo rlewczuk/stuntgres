@@ -78,12 +78,12 @@ func (e NullCount) Eval(c expr.Context) (sqltype.Value, error) {
 	return sqltype.Integer(e.Usage.Type, count)
 }
 
-type NullCountArgumentIssue struct {
+type nullCountArgumentIssue struct {
 	UnsupportedArithmetic bool
 	Position              parser.Position
 }
 
-func AnalyzeNullCountArgument(b ArgumentAnalyzer, raw parser.Expr) (Argument, NullCountArgumentIssue, error) {
+func AnalyzeNullCountArgument(b argumentAnalyzer, raw parser.Expr) (Argument, nullCountArgumentIssue, error) {
 	// Casts remain selected arguments, but cannot hide computed arithmetic.
 	// Former signed literal input remains admitted through either spelling.
 	argument, selected := OriginalArgument(b, raw)
@@ -95,7 +95,7 @@ func AnalyzeNullCountArgument(b ArgumentAnalyzer, raw parser.Expr) (Argument, Nu
 		argument = cast.Child
 	}
 	if operator, ok := argument.(parser.OperatorExpr); ok {
-		issue := NullCountArgumentIssue{UnsupportedArithmetic: true, Position: operator.Pos}
+		issue := nullCountArgumentIssue{UnsupportedArithmetic: true, Position: operator.Pos}
 		if len(operator.Name.Parts) != 1 || (operator.Name.Parts[0].Text != "+" && operator.Name.Parts[0].Text != "-") || len(operator.Args) != 1 {
 			return Argument{}, issue, nil
 		}
@@ -119,7 +119,7 @@ func AnalyzeNullCountArgument(b ArgumentAnalyzer, raw parser.Expr) (Argument, Nu
 		}
 	}
 	bound, err := b.AnalyzeArgument(raw, AnalysisRequest{Intent: ProjectionArgument})
-	return bound, NullCountArgumentIssue{}, err
+	return bound, nullCountArgumentIssue{}, err
 }
 func NullCountAllowed(visible, variadic bool, count int) bool {
 	return visible && count != 0 && (!variadic || count == 1)

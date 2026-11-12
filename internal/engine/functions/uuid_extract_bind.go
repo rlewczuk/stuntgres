@@ -35,7 +35,7 @@ func bindUUIDExtract(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		return nil, err
 	}
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
-	kind := UUIDExtractFunction(name)
+	kind := uuidExtractFunction(name)
 	valid := visible && kind != 0 && len(operands) == 1 && len(raw.ArgNames) == 0 && !raw.Variadic
 	if valid && operands[0].Usage.Type != nil {
 		valid = operands[0].Usage.Type.BaseType() == b.Type(sqltype.UUID)
@@ -58,6 +58,6 @@ func bindUUIDExtract(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if err != nil {
 		return nil, err
 	}
-	properties := expr.MergeProperties(expr.IntrinsicProperties(UUIDExtractIntrinsicRule()), arg.Properties())
+	properties := expr.MergeProperties(expr.IntrinsicProperties(uuidExtractIntrinsicRule()), arg.Properties())
 	return NewUUIDExtract(b.Info(b.Type(kind.Result()).Usage(), raw.Pos, properties), kind, arg)
 }

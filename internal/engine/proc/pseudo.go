@@ -7,8 +7,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// ValidatePseudoSignature composes catalog safety and language admission.
-func ValidatePseudoSignature(inputs []sqltype.Usage, outputs []sqltype.Usage, formals []Formal, kind BodyKind, standard bool) error {
+// validatePseudoSignature composes catalog safety and language admission.
+func validatePseudoSignature(inputs []sqltype.Usage, outputs []sqltype.Usage, formals []Formal, kind bodyKind, standard bool) error {
 	if err := ValidatePseudoResultSafety(inputs, outputs); err != nil {
 		return err
 	}
@@ -62,7 +62,7 @@ func ValidatePseudoResultSafety(inputs, outputs []sqltype.Usage) error {
 
 // ValidatePseudoLanguageSignature follows replacement authority and compatibility,
 // like the language's body validator.
-func ValidatePseudoLanguageSignature(inputs, outputs []sqltype.Usage, formals []Formal, kind BodyKind, standard bool) error {
+func ValidatePseudoLanguageSignature(inputs, outputs []sqltype.Usage, formals []Formal, kind bodyKind, standard bool) error {
 	fail := func(code, message, detail string) error {
 		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message, Detail: detail}
 	}

@@ -17,15 +17,15 @@ func arrayInputTarget(u sqltype.Usage, catalogNull bool) (sqltype.Usage, bool) {
 	return u.Type.BaseType().Usage(), true
 }
 
-func probeArrayInput(b CallTypeContext, raw parser.FunctionExpr, operands []Argument, declared, targets []sqltype.Usage) bool {
+func probeArrayInput(b callTypeContext, raw parser.FunctionExpr, operands []Argument, declared, targets []sqltype.Usage) bool {
 	var ok bool
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
-	targets[0], ok = arrayInputTarget(operands[0].Usage, ArrayRandomFunction(name) == 0)
+	targets[0], ok = arrayInputTarget(operands[0].Usage, arrayRandomFunction(name) == 0)
 	return ok && knownCallEdges(b, operands, targets)
 }
 
-func probeArrayTransform(b CallTypeContext, raw parser.FunctionExpr, operands []Argument, declared, targets []sqltype.Usage) bool {
-	kind := ArrayTransformFunction(raw.Name.Parts[len(raw.Name.Parts)-1].Text)
+func probeArrayTransform(b callTypeContext, raw parser.FunctionExpr, operands []Argument, declared, targets []sqltype.Usage) bool {
+	kind := arrayTransformFunction(raw.Name.Parts[len(raw.Name.Parts)-1].Text)
 	if kind == ArrayAppend || kind == ArrayPrepend || kind == ArrayConcatenate {
 		arrays := [2]bool{kind != ArrayPrepend, kind != ArrayAppend}
 		_, ok := compatibleArrayTargets(b, operands, arrays[:], targets, true)
@@ -38,7 +38,7 @@ func probeArrayTransform(b CallTypeContext, raw parser.FunctionExpr, operands []
 	return probeArrayInput(b, raw, operands, declared, targets)
 }
 
-func probeArraySearch(b CallTypeContext, raw parser.FunctionExpr, operands []Argument, declared, targets []sqltype.Usage) bool {
+func probeArraySearch(b callTypeContext, raw parser.FunctionExpr, operands []Argument, declared, targets []sqltype.Usage) bool {
 	n := len(operands)
 	if raw.Name.Parts[len(raw.Name.Parts)-1].Text == "array_position" && n == 3 {
 		n = 2
@@ -48,7 +48,7 @@ func probeArraySearch(b CallTypeContext, raw parser.FunctionExpr, operands []Arg
 	return ok && knownCallEdges(b, operands, targets)
 }
 
-func probeThresholdBucket(b CallTypeContext, raw parser.FunctionExpr, operands []Argument, declared, targets []sqltype.Usage) bool {
+func probeThresholdBucket(b callTypeContext, raw parser.FunctionExpr, operands []Argument, declared, targets []sqltype.Usage) bool {
 	if len(operands) != 2 {
 		return false
 	}
@@ -57,6 +57,6 @@ func probeThresholdBucket(b CallTypeContext, raw parser.FunctionExpr, operands [
 	return ok
 }
 
-func arrayInputCallResult(_ CallTypeContext, _ parser.FunctionExpr, targets []sqltype.Usage) (sqltype.Usage, bool) {
+func arrayInputCallResult(_ callTypeContext, _ parser.FunctionExpr, targets []sqltype.Usage) (sqltype.Usage, bool) {
 	return targets[0], true
 }

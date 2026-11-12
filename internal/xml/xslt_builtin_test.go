@@ -76,7 +76,7 @@ func TestXSLTBuiltinCancellation(t *testing.T) {
 		t.Run(phase, func(t *testing.T) {
 			ctx := &phaseContext{Context: context.Background(), phase: phase, after: 4, cause: context.Canceled}
 			out, err := ProcessXSLT(ctx, `<r><n>X<![CDATA[Y]]>Z</n><![CDATA[B]]>C</r>`, style, "")
-			if !ctx.admitted || !errors.Is(err, context.Canceled) || out != (XSLTResult{}) {
+			if !ctx.admitted || !errors.Is(err, context.Canceled) || out != (xsltResult{}) {
 				t.Fatalf("admitted=%v result=%+v error=%v", ctx.admitted, out, err)
 			}
 			if _, ok := err.(interface{ SQLState() string }); ok {

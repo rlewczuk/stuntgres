@@ -24,12 +24,12 @@ func pgcryptoDeclaration(slot int) catalog.InstalledRoutineDeclaration {
 	return catalog.InstalledRoutineDeclaration{}
 }
 
-const PgcryptoDigestContext = `SQL statement "CREATE FUNCTION digest(text, text)
+const pgcryptoDigestContext = `SQL statement "CREATE FUNCTION digest(text, text)
 RETURNS bytea
 AS '$libdir/pgcrypto', 'pg_digest'
 LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE"
 extension script file "pgcrypto--1.3.sql", near line 6`
-const PgcryptoCryptContext = `SQL statement "CREATE FUNCTION crypt(text, text)
+const pgcryptoCryptContext = `SQL statement "CREATE FUNCTION crypt(text, text)
 RETURNS text
 AS '$libdir/pgcrypto', 'pg_crypt'
 LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE"
@@ -56,15 +56,15 @@ func (p *PgcryptoProvider) Stage(stage Stage, ext *catalog.Extension, owner auth
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
 			context := ""
 			if i == 0 {
-				context = PgcryptoDigestContext
+				context = pgcryptoDigestContext
 			}
 			if i == 4 {
-				context = PgcryptoCryptContext
+				context = pgcryptoCryptContext
 			}
 			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf("function %q already exists with same argument types", proc.Name()), Context: context}
 		}
 		if i == 0 {
-			if err := stage.InitializePgcrypto(PgcryptoDigestContext); err != nil {
+			if err := stage.InitializePgcrypto(pgcryptoDigestContext); err != nil {
 				return err
 			}
 		}

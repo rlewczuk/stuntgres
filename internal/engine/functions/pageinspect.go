@@ -175,7 +175,7 @@ func bindPageinspect(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	call.Info = b.Info(usage, raw.Pos, properties)
 	return routine.Attach(call)
 }
-func namedPageinspect(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedPageinspect(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	labels, types := pageinspectFormals(raw.Name.Parts[len(raw.Name.Parts)-1].Text, len(args))
 	slots, ok := namedSlots(raw, labels, len(labels))
 	if !ok || raw.Variadic || len(args) != len(types) || !declaredTypes(declared, types) {

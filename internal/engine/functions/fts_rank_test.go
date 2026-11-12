@@ -35,7 +35,7 @@ func TestFTSRankProviderLifecycle(t *testing.T) {
 					}
 					args[i] = stringUnitArgument{Info: expr.Info{Usage: types[id].Usage()}, value: value, order: &order, index: i}
 				}
-				node, err := NewFTSRank(expr.Info{Usage: types[sqltype.Float4].Usage()}, op, args)
+				node, err := newFTSRank(expr.Info{Usage: types[sqltype.Float4].Usage()}, op, args)
 				if err != nil || node.ValidateStoredProvider() != nil {
 					t.Fatal(op, err)
 				}
@@ -83,7 +83,7 @@ func TestFTSRankProviderLifecycle(t *testing.T) {
 				}
 				bad := args
 				bad[0] = nil
-				if _, err := NewFTSRank(node.Info, op, bad); err == nil {
+				if _, err := newFTSRank(node.Info, op, bad); err == nil {
 					t.Fatal("missing argument")
 				}
 				left := args[0].(stringUnitArgument)

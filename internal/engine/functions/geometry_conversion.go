@@ -7,28 +7,28 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// GeometryConversion retains the selected formal signature and routine Info.
+// geometryConversion retains the selected formal signature and routine Info.
 // Spelling alone never authorizes conversion execution or stored replay.
-type GeometryConversion struct {
+type geometryConversion struct {
 	expr.Info
 	Plan      sqltype.GeometryConversionPlan
 	Args      [2]expr.Expr
 	Namespace string
 }
 
-func NewGeometryConversion(info expr.Info, op sqltype.GeometryConversion, args [2]expr.Expr, namespace string) (GeometryConversion, error) {
+func newGeometryConversion(info expr.Info, op sqltype.GeometryConversion, args [2]expr.Expr, namespace string) (geometryConversion, error) {
 	if op.Name() == "" || missingArgument(args[:op.Arity()]) || op.Arity() == 1 && args[1] != nil {
-		return GeometryConversion{}, fmt.Errorf("stuntgres: invalid geometry conversion operands")
+		return geometryConversion{}, fmt.Errorf("stuntgres: invalid geometry conversion operands")
 	}
 	var usages [2]sqltype.Usage
 	for i := range op.Arity() {
 		usages[i] = args[i].ResultUsage()
 	}
 	p, err := sqltype.BindGeometryConversion(op, info.Usage, usages)
-	return GeometryConversion{info, p, args, namespace}, err
+	return geometryConversion{info, p, args, namespace}, err
 }
-func (e GeometryConversion) Children() []expr.Expr { return e.Args[:e.Plan.Operation().Arity()] }
-func (e GeometryConversion) Eval(c expr.Context) (sqltype.Value, error) {
+func (e geometryConversion) Children() []expr.Expr { return e.Args[:e.Plan.Operation().Arity()] }
+func (e geometryConversion) Eval(c expr.Context) (sqltype.Value, error) {
 	ctx, err := evaluationContext(c)
 	if err != nil {
 		return sqltype.Value{}, err
@@ -52,15 +52,15 @@ func (e GeometryConversion) Eval(c expr.Context) (sqltype.Value, error) {
 	defer body.Leave()
 	return e.Plan.Evaluate(ctx, values)
 }
-func (e GeometryConversion) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (e geometryConversion) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("GeometryConversion", children, len(e.Children())); err != nil {
 		return nil, err
 	}
 	var args [2]expr.Expr
 	copy(args[:], children)
-	return rebuilt(NewGeometryConversion(info, e.Plan.Operation(), args, e.Namespace))
+	return rebuilt(newGeometryConversion(info, e.Plan.Operation(), args, e.Namespace))
 }
-func (e GeometryConversion) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (e geometryConversion) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("GeometryConversion", children, len(e.Children())); err != nil {
 		return nil, err
 	}
@@ -68,25 +68,25 @@ func (e GeometryConversion) Substitute(info expr.Info, children []expr.Expr) (ex
 	copy(e.Args[:], children)
 	return e, nil
 }
-func (e GeometryConversion) Validate() error {
-	n, err := NewGeometryConversion(e.Info, e.Plan.Operation(), e.Args, e.Namespace)
+func (e geometryConversion) Validate() error {
+	n, err := newGeometryConversion(e.Info, e.Plan.Operation(), e.Args, e.Namespace)
 	if err != nil || n.Plan != e.Plan {
 		return fmt.Errorf("stuntgres: invalid stored geometry conversion")
 	}
 	return nil
 }
-func (e GeometryConversion) ValidateStoredProvider() error        { return e.Validate() }
-func (e GeometryConversion) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
-func (e GeometryConversion) LooksLikeFunction() bool              { return true }
-func (e GeometryConversion) ClosureTransparent()                  {}
-func (e GeometryConversion) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
+func (e geometryConversion) ValidateStoredProvider() error        { return e.Validate() }
+func (e geometryConversion) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
+func (e geometryConversion) LooksLikeFunction() bool              { return true }
+func (e geometryConversion) ClosureTransparent()                  {}
+func (e geometryConversion) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	if kind != expr.CaptureFunction {
 		return expr.CaptureOperands{}, false, nil
 	}
 	return expr.CaptureOperands{Inline: e.Args, Count: len(e.Children())}, true, nil
 }
-func (e GeometryConversion) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
-	o, ok := other.(GeometryConversion)
+func (e geometryConversion) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
+	o, ok := other.(geometryConversion)
 	if !ok || e.Plan != o.Plan || e.Namespace != o.Namespace {
 		return false
 	}
@@ -97,7 +97,7 @@ func (e GeometryConversion) SameGroup(other expr.Expr, same func(expr.Expr, expr
 	}
 	return true
 }
-func (e GeometryConversion) Render() (expr.Rendering, error) {
+func (e geometryConversion) Render() (expr.Rendering, error) {
 	spec := callRendering("GeometryConversion "+e.Plan.Operation().Name()+" namespace "+e.Namespace, e.Children(), e.Plan.Operation().Name(), e.Children())
 	// Quoted geometry and NULL literals must retain their selected formal type;
 	// otherwise replay can select a typename input cast or another overload.
@@ -108,5 +108,5 @@ func (e GeometryConversion) Render() (expr.Rendering, error) {
 	return spec, nil
 }
 
-var _ expr.Composite = GeometryConversion{}
-var _ expr.Renderable = GeometryConversion{}
+var _ expr.Composite = geometryConversion{}
+var _ expr.Renderable = geometryConversion{}

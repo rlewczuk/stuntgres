@@ -11,7 +11,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func conversionProviderUnit(t *testing.T, op sqltype.GeometryConversion) (GeometryConversion, *stringUnitContext, *[]int) {
+func conversionProviderUnit(t *testing.T, op sqltype.GeometryConversion) (geometryConversion, *stringUnitContext, *[]int) {
 	t.Helper()
 	types := inspectCarrierTypes()
 	order := []int{}
@@ -45,7 +45,7 @@ func conversionProviderUnit(t *testing.T, op sqltype.GeometryConversion) (Geomet
 		}
 		args[i] = stringUnitArgument{Info: expr.Info{Usage: d.Usage()}, value: v, order: &order, index: i}
 	}
-	n, err := NewGeometryConversion(expr.Info{Usage: types[op.ResultID()].Usage()}, op, args, "pg_catalog")
+	n, err := newGeometryConversion(expr.Info{Usage: types[op.ResultID()].Usage()}, op, args, "pg_catalog")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func TestGeometryConversionProviderLifecycle(t *testing.T) {
 			t.Fatal("evaluation order", *order)
 		}
 		rebuilt, err := n.Rebuild(fresh.Info, fresh.Children())
-		if err != nil || rebuilt.(GeometryConversion).Validate() != nil || rebuilt.(GeometryConversion).Plan == n.Plan {
+		if err != nil || rebuilt.(geometryConversion).Validate() != nil || rebuilt.(geometryConversion).Plan == n.Plan {
 			t.Fatal("rebuild", err)
 		}
 		if _, err := n.Rebuild(n.Info, fresh.Children()); err == nil {
@@ -100,7 +100,7 @@ func TestGeometryConversionProviderLifecycle(t *testing.T) {
 			t.Fatal("namespace lost from group identity")
 		}
 		foreign, err := n.Substitute(n.Info, fresh.Children())
-		if err != nil || foreign.(GeometryConversion).ValidateStoredProvider() == nil {
+		if err != nil || foreign.(geometryConversion).ValidateStoredProvider() == nil {
 			t.Fatal("substituted foreign operands passed stored validation", err)
 		}
 		for _, arg := range spec.Args {

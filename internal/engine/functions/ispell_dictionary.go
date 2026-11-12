@@ -62,9 +62,9 @@ type IspellDictionary struct {
 	stops                        []string
 }
 
-// IspellCompiler belongs to one detached initialization. Finish consumes it;
+// ispellCompiler belongs to one detached initialization. Finish consumes it;
 // no catalog, session, callback or input token enters the published runtime.
-type IspellCompiler struct {
+type ispellCompiler struct {
 	files      *DictionaryFiles
 	d          *IspellDictionary
 	words      []ispellWord
@@ -75,14 +75,14 @@ type IspellCompiler struct {
 	compound   map[string]uint8
 }
 
-func NewIspellCompiler(files *DictionaryFiles) *IspellCompiler {
-	return &IspellCompiler{files: files, d: &IspellDictionary{}, compound: make(map[string]uint8)}
+func NewIspellCompiler(files *DictionaryFiles) *ispellCompiler {
+	return &ispellCompiler{files: files, d: &IspellDictionary{}, compound: make(map[string]uint8)}
 }
 func ispellLower(ctx context.Context, s string) (string, error) {
 	return unicode16.ConvertCase(ctx, s, unicode16.Lower, unicode16.ASCII)
 }
 func ispellSpace(c byte) bool { return strings.ContainsRune(" \t\r\n\v\f", rune(c)) }
-func (b *IspellCompiler) LoadDictionary(ctx context.Context, name string) error {
+func (b *ispellCompiler) LoadDictionary(ctx context.Context, name string) error {
 	data, err := b.files.resource(ctx, name, "dict", "dictionary")
 	if err != nil {
 		return err
@@ -106,7 +106,7 @@ func (b *IspellCompiler) LoadDictionary(ctx context.Context, name string) error 
 		return err
 	})
 }
-func (b *IspellCompiler) LoadStopwords(ctx context.Context, name string) error {
+func (b *ispellCompiler) LoadStopwords(ctx context.Context, name string) error {
 	b.d.stopwords = name
 	if name == "" {
 		return ctx.Err()
@@ -160,7 +160,7 @@ func ispellNumber(s string) (int64, error) {
 	n, err := strconv.ParseInt(s[start:i], 10, 64)
 	return int64(int32(n)), err
 }
-func (b *IspellCompiler) compoundFlag(s string) (string, error) {
+func (b *ispellCompiler) compoundFlag(s string) (string, error) {
 	if b.mode != "num" {
 		return s, nil
 	}
@@ -173,7 +173,7 @@ func (b *IspellCompiler) compoundFlag(s string) (string, error) {
 	}
 	return strconv.FormatInt(n, 10), nil
 }
-func (b *IspellCompiler) flags(ctx context.Context, s string) ([]string, error) {
+func (b *ispellCompiler) flags(ctx context.Context, s string) ([]string, error) {
 	var out []string
 	for len(s) > 0 {
 		if err := ctx.Err(); err != nil {
@@ -232,7 +232,7 @@ func (b *IspellCompiler) flags(ctx context.Context, s string) ([]string, error) 
 	}
 	return out, nil
 }
-func (b *IspellCompiler) alias(s string) (string, error) {
+func (b *ispellCompiler) alias(s string) (string, error) {
 	if b.aliases == nil || s == "" {
 		return s, nil
 	}
@@ -246,7 +246,7 @@ func (b *IspellCompiler) alias(s string) (string, error) {
 	}
 	return "", nil
 }
-func (b *IspellCompiler) dictionaryAliasID(s string) (int, error) {
+func (b *ispellCompiler) dictionaryAliasID(s string) (int, error) {
 	if s == "" {
 		return 0, nil
 	}
@@ -266,7 +266,7 @@ func (b *IspellCompiler) dictionaryAliasID(s string) (int, error) {
 	}
 	return int(n), nil
 }
-func (b *IspellCompiler) flagBits(ctx context.Context, s string) (uint8, error) {
+func (b *ispellCompiler) flagBits(ctx context.Context, s string) (uint8, error) {
 	if len(b.compound) == 0 {
 		return 0, ctx.Err()
 	}
@@ -280,7 +280,7 @@ func (b *IspellCompiler) flagBits(ctx context.Context, s string) (uint8, error) 
 	}
 	return bits, err
 }
-func (b *IspellCompiler) Finish(ctx context.Context) (*IspellDictionary, error) {
+func (b *ispellCompiler) Finish(ctx context.Context) (*IspellDictionary, error) {
 	d := b.d
 	vectors, err := b.flagVectors(ctx)
 	if err != nil {

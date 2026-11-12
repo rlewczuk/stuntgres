@@ -49,7 +49,7 @@ func IntarraySliceProcedure(v catalog.Read, p *catalog.Procedure) (sqltype.Intar
 	return sqltype.IntarraySliceOperation(slot - IntarraySliceProcedureStart), true
 }
 
-func (p *IntarrayProvider) stageSlice(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
+func (p *intarrayProvider) stageSlice(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
 	for i, recipe := range intarraySliceRecipes {
 		revision, err := stage.Revision()
 		if err != nil {
@@ -85,7 +85,7 @@ func (p *IntarrayProvider) stageSlice(stage Stage, ext *catalog.Extension, owner
 	return nil
 }
 
-func (p *IntarrayProvider) validateSlice(v catalog.Read, ext *catalog.Extension) error {
+func (p *intarrayProvider) validateSlice(v catalog.Read, ext *catalog.Extension) error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid intarray slice manifest") }
 	for slot := IntarraySliceProcedureStart; slot < IntarraySliceOperatorStart; slot++ {
 		proc, ok := v.Procedure(ext.Members[slot])

@@ -59,7 +59,7 @@ func TestLevenshteinWeights(t *testing.T) {
 	for i := 2; i < 6; i++ {
 		args = append(args, binaryUnitArgument{Info: expr.Info{Usage: integer.Usage()}, value: one, order: &order, index: i})
 	}
-	call, err := NewLevenshtein(expr.Info{Usage: integer.Usage()}, "levenshtein_less_equal", args)
+	call, err := newLevenshtein(expr.Info{Usage: integer.Usage()}, "levenshtein_less_equal", args)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestLevenshteinWeights(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		ids  []sqltype.ID
-		want Resolution
+		want resolution
 	}{
 		{"levenshtein", []sqltype.ID{0, 0}, Resolved},
 		{"levenshtein", []sqltype.ID{sqltype.Text, sqltype.Text, sqltype.Int4, sqltype.Int4, sqltype.Int4}, Resolved},
@@ -92,7 +92,7 @@ func TestLevenshteinWeights(t *testing.T) {
 				arguments[i].Usage = types[id].Usage()
 			}
 		}
-		if got := LevenshteinInput(tc.name, arguments, text.Usage(), integer.Usage()); got != tc.want {
+		if got := levenshteinInput(tc.name, arguments, text.Usage(), integer.Usage()); got != tc.want {
 			t.Fatal(tc, got)
 		}
 	}

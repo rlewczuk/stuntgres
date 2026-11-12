@@ -21,7 +21,7 @@ func xsltOutputElement(name string, children ...*xsltResultNode) *xsltResultNode
 func xsltOutputMethod(method string) xsltOutputProperties {
 	return xsltOutputProperties{Method: xsltName{Local: method}, MethodSet: true}
 }
-func xsltOutputAssert(t *testing.T, tree *xsltResultTree, props xsltOutputProperties, want string) XSLTResult {
+func xsltOutputAssert(t *testing.T, tree *xsltResultTree, props xsltOutputProperties, want string) xsltResult {
 	t.Helper()
 	got, err := saveXSLT(context.Background(), tree, props)
 	if err != nil || got.Null || got.Text != want {
@@ -313,7 +313,7 @@ func TestXSLTOutput(t *testing.T) {
 				props.Encoding = "UTF-16"
 				props.EncodingSet = true
 				got, err := saveXSLT(c, &xsltResultTree{Children: []*xsltResultNode{xsltOutputText(strings.Repeat("あ😀é", 10000))}}, props)
-				if !c.admitted || !errors.Is(err, cause) || got != (XSLTResult{}) {
+				if !c.admitted || !errors.Is(err, cause) || got != (xsltResult{}) {
 					t.Fatalf("phase %s admitted %t: %+v %v", phase, c.admitted, got, err)
 				}
 			}
@@ -375,7 +375,7 @@ func TestXSLTOutput(t *testing.T) {
 		for err := range failures {
 			t.Error(err)
 		}
-		if !reflect.DeepEqual(got, XSLTResult{Text: saved}) || unsafe.StringData(got.Text) != backing {
+		if !reflect.DeepEqual(got, xsltResult{Text: saved}) || unsafe.StringData(got.Text) != backing {
 			t.Fatal("later saves changed accepted bytes")
 		}
 	})

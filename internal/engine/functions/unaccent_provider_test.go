@@ -23,7 +23,7 @@ func TestExtensionRules(t *testing.T) {
 	}); allocs != 0 {
 		t.Fatal("unchanged output allocated", allocs)
 	}
-	matcher := CompileUnaccent("a\tx\nab\ty\n")
+	matcher := compileUnaccent("a\tx\nab\ty\n")
 	got, changed, err := matcher.lexize(ctx, matcher.init(), "abc")
 	if err != nil || !changed || got != "yc" {
 		t.Fatal("longest match", got, changed, err)

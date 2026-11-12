@@ -10,7 +10,7 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func (p *PgStatStatementsProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
+func (p *pgStatStatementsProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
 	ext.Members = make([]ids.ObjectAddress, 0, 3)
 	for slot, name := range []string{"pg_stat_statements", "pg_stat_statements_info", "pg_stat_statements_reset"} {
 		oid, err := stage.AllocateOID()
@@ -54,17 +54,17 @@ func (p *PgStatStatementsProvider) Stage(stage Stage, ext *catalog.Extension, ow
 	}
 	return nil
 }
-func (*PgStatStatementsProvider) ConsumerViews(version string) ([]ConsumerView, error) {
+func (*pgStatStatementsProvider) ConsumerViews(version string) ([]consumerView, error) {
 	if version != "1.12" {
 		return nil, fmt.Errorf("stuntgres: unsupported pg_stat_statements consumer release %q", version)
 	}
-	declarations := make([]ConsumerView, 2)
+	declarations := make([]consumerView, 2)
 	for i, name := range []string{"pg_stat_statements", "pg_stat_statements_info"} {
 		call := parser.FunctionExpr{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: name}}}}
 		if i == 0 {
 			call.Args = []parser.Expr{parser.LiteralExpr{Value: parser.Value{Kind: parser.BooleanValue, Boolean: true}}}
 		}
-		declarations[i] = ConsumerView{Statement: &parser.CreateView{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: name}}}, Query: &parser.Select{Targets: []parser.Expr{parser.StarExpr{}}, From: &parser.FunctionTable{Calls: []parser.FunctionExpr{call}}}}, ACL: []ConsumerViewACL{{Public: true, Privileges: authorization.SelectPrivilege}}}
+		declarations[i] = consumerView{Statement: &parser.CreateView{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: name}}}, Query: &parser.Select{Targets: []parser.Expr{parser.StarExpr{}}, From: &parser.FunctionTable{Calls: []parser.FunctionExpr{call}}}}, ACL: []consumerViewACL{{Public: true, Privileges: authorization.SelectPrivilege}}}
 	}
 	return declarations, nil
 }

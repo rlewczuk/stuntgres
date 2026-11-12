@@ -16,7 +16,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func MergeOnTruth(value sqltype.Value) (plan.Truth, error) {
+func mergeOnTruth(value sqltype.Value) (plan.Truth, error) {
 	if value.Type().IsDomain() {
 		var err error
 		value, err = value.BaseValue()
@@ -78,7 +78,7 @@ func MergeHasIdentityReads(merge *analyze.MergeBinding) bool {
 
 // DELETE carries captured identity only; payload indexes name INSERT/UPDATE
 // rows. All records remain private until the sole statement Finish.
-type MergeActionRow struct {
+type mergeActionRow struct {
 	Action     parser.MergeAction
 	Payload    int
 	Deletion   visibility.DeleteCandidate
@@ -90,7 +90,7 @@ type MergeActionRow struct {
 type MergeRows struct {
 	index.WriteBatch
 	Predecessors  []storage.RowVersion
-	Actions       []MergeActionRow
+	Actions       []mergeActionRow
 	Returning     *exec.FinalRows
 	StagedActions int           // Accepted prefix already visible to later BEFORE invocations.
 	producer      mergeProducer // Execution-only; never copied into plans or results.
@@ -101,22 +101,22 @@ type MergeRows struct {
 // callers also defer it for cancellation before the explicit stage boundary.
 func (r *MergeRows) ReleaseProducer() { r.producer = mergeProducer{} }
 
-type MergeCandidate struct {
+type mergeCandidate struct {
 	UpdateCandidate
 	Class    parser.MergeMatch
 	Deletion visibility.DeleteCandidate
 }
 
-func MergeCardinalityError() error {
+func mergeCardinalityError() error {
 	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "21000", Message: "MERGE command cannot affect row a second time", Hint: "Ensure that not more than one source row matches any one target row."}
 }
 
-func MergeMatches(evaluation *exec.Context, on expr.Expr) (bool, error) {
+func mergeMatches(evaluation *exec.Context, on expr.Expr) (bool, error) {
 	value, err := on.Eval(evaluation)
 	if err != nil {
 		return false, err
 	}
-	truth, err := MergeOnTruth(value)
+	truth, err := mergeOnTruth(value)
 	return truth == plan.True, err
 }
 
@@ -137,10 +137,10 @@ func SelectMergeArm(merge *analyze.MergeBinding, evaluation *exec.Context, class
 	return nil, nil
 }
 
-// MergeFollowStrong reports whether a MERGE follows an update chain with a
+// mergeFollowStrong reports whether a MERGE follows an update chain with a
 // FOR UPDATE row lock: it has a DELETE arm, or an UPDATE arm assigns one of
 // the unique key slots.
-func MergeFollowStrong(m *analyze.MergeBinding, keySlots []int) bool {
+func mergeFollowStrong(m *analyze.MergeBinding, keySlots []int) bool {
 	if m.HasDelete {
 		return true
 	}

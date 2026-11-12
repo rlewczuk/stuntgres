@@ -10,26 +10,26 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-// SystemTimeProvider owns the released internal handler declaration. It is not
+// systemTimeProvider owns the released internal handler declaration. It is not
 // a SQL-callable C ABI: analysis obtains a checked logical sampling capability.
-type SystemTimeProvider struct{ control catalog.ExtensionControl }
+type systemTimeProvider struct{ control catalog.ExtensionControl }
 
-var StockSystemTime = &SystemTimeProvider{control: catalog.ExtensionControl{
+var StockSystemTime = &systemTimeProvider{control: catalog.ExtensionControl{
 	Version: "1.0", Superuser: true, Trusted: true, Relocatable: true,
 	Comment: new("TABLESAMPLE method which accepts time in milliseconds as a limit"),
 }}
 
-func (p *SystemTimeProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
-func (p *SystemTimeProvider) Versions() catalog.ExtensionVersions {
+func (p *systemTimeProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
+func (p *systemTimeProvider) Versions() catalog.ExtensionVersions {
 	return catalog.ExtensionVersions{Bases: []string{"1.0"}}
 }
-func (p *SystemTimeProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
+func (p *systemTimeProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
 	return ValidateCurrentInstallation(v, e, p)
 }
-func (p *SystemTimeProvider) ValidateProcedure(v catalog.Read, procedure *catalog.Procedure) error {
+func (p *systemTimeProvider) ValidateProcedure(v catalog.Read, procedure *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, procedure, p)
 }
-func (p *SystemTimeProvider) validateRecipe(v catalog.Read, e *catalog.Extension) error {
+func (p *systemTimeProvider) validateRecipe(v catalog.Read, e *catalog.Extension) error {
 	if p != StockSystemTime || !currentManifest(v, e) || e.Name() != "tsm_system_time" || e.Version != "1.0" || len(e.Members) != 1 {
 		return fmt.Errorf("stuntgres: invalid system_time manifest")
 	}
@@ -40,7 +40,7 @@ func (p *SystemTimeProvider) validateRecipe(v catalog.Read, e *catalog.Extension
 	return p.ValidateProcedure(v, procedure)
 }
 
-func (p *SystemTimeProvider) Stage(stage Stage, e *catalog.Extension, owner authorization.PrincipalRef) error {
+func (p *systemTimeProvider) Stage(stage Stage, e *catalog.Extension, owner authorization.PrincipalRef) error {
 	oid, err := stage.AllocateOID()
 	if err != nil {
 		return err

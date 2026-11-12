@@ -10,7 +10,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func pointProviderUnit(t *testing.T, op sqltype.PointOperator, function bool) (Point, *stringUnitContext, *[]int) {
+func pointProviderUnit(t *testing.T, op sqltype.PointOperator, function bool) (point, *stringUnitContext, *[]int) {
 	t.Helper()
 	types := inspectCarrierTypes()
 	order := []int{}
@@ -41,7 +41,7 @@ func TestPointProviderLifecycle(t *testing.T) {
 				t.Fatal("evaluation order", *order, err)
 			}
 			next, err := n.Rebuild(fresh.Info, fresh.Children())
-			if err != nil || next.(Point).Validate() != nil || next.(Point).Plan == n.Plan {
+			if err != nil || next.(point).Validate() != nil || next.(point).Plan == n.Plan {
 				t.Fatal("rebuild authority", err)
 			}
 			if _, err := n.Rebuild(n.Info, fresh.Children()); err == nil {
@@ -87,7 +87,7 @@ func TestPointProviderLifecycle(t *testing.T) {
 				t.Fatal("group expression identity")
 			}
 			substitute, err := n.Substitute(n.Info, n.Children())
-			if err != nil || substitute.(Point).Validate() != nil {
+			if err != nil || substitute.(point).Validate() != nil {
 				t.Fatal("substitute", err)
 			}
 			null := n.Args[0].(stringUnitArgument)

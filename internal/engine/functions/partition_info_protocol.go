@@ -6,46 +6,46 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (PartitionTree) IntrinsicVolatility() expr.Volatility      { return expr.Volatile }
-func (PartitionAncestors) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
+func (partitionTree) IntrinsicVolatility() expr.Volatility      { return expr.Volatile }
+func (partitionAncestors) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (PartitionRoot) IntrinsicVolatility() expr.Volatility      { return expr.Immutable }
 
 // Even IMMUTABLE pg_partition_root consults a captured catalog. Do not compute
 // non-NULL results into a reusable plan; strict NULL still eliminates admission.
 func (PartitionRoot) PlanningFold() expr.Fold                          { return expr.FoldNever }
-func (PartitionTree) PlanningFold() expr.Fold                          { return expr.FoldNever }
-func (PartitionAncestors) PlanningFold() expr.Fold                     { return expr.FoldNever }
+func (partitionTree) PlanningFold() expr.Fold                          { return expr.FoldNever }
+func (partitionAncestors) PlanningFold() expr.Fold                     { return expr.FoldNever }
 func (PartitionRoot) StrictNull() expr.Strict                          { return expr.StrictAfter }
 func (PartitionRoot) PreflightFold() expr.Preflight                    { return expr.PreflightSimplify }
-func (PartitionTree) PreflightFold() expr.Preflight                    { return expr.PreflightChildren }
-func (PartitionAncestors) PreflightFold() expr.Preflight               { return expr.PreflightChildren }
-func (PartitionTree) LooksLikeFunction() bool                          { return true }
-func (PartitionAncestors) LooksLikeFunction() bool                     { return true }
+func (partitionTree) PreflightFold() expr.Preflight                    { return expr.PreflightChildren }
+func (partitionAncestors) PreflightFold() expr.Preflight               { return expr.PreflightChildren }
+func (partitionTree) LooksLikeFunction() bool                          { return true }
+func (partitionAncestors) LooksLikeFunction() bool                     { return true }
 func (PartitionRoot) LooksLikeFunction() bool                          { return true }
 func (PartitionRoot) CallCost() int                                    { return 1 }
 func (n PartitionRoot) ClosedDefault(closed func(expr.Expr) bool) bool { return closed(n.Arg) }
-func (PartitionTree) ClosedDefault(func(expr.Expr) bool) bool          { return false }
-func (PartitionAncestors) ClosedDefault(func(expr.Expr) bool) bool     { return false }
-func (PartitionTree) SourceAdmission() (bool, bool)                    { return true, true }
-func (PartitionAncestors) SourceAdmission() (bool, bool)               { return true, true }
+func (partitionTree) ClosedDefault(func(expr.Expr) bool) bool          { return false }
+func (partitionAncestors) ClosedDefault(func(expr.Expr) bool) bool     { return false }
+func (partitionTree) SourceAdmission() (bool, bool)                    { return true, true }
+func (partitionAncestors) SourceAdmission() (bool, bool)               { return true, true }
 func (PartitionRoot) SourceAdmission() (bool, bool)                    { return true, false }
-func (n PartitionTree) Children() []expr.Expr                          { return []expr.Expr{n.Arg} }
-func (n PartitionAncestors) Children() []expr.Expr                     { return []expr.Expr{n.Arg} }
+func (n partitionTree) Children() []expr.Expr                          { return []expr.Expr{n.Arg} }
+func (n partitionAncestors) Children() []expr.Expr                     { return []expr.Expr{n.Arg} }
 func (n PartitionRoot) Children() []expr.Expr                          { return []expr.Expr{n.Arg} }
-func (n PartitionTree) SameSourceOccurrence(other expr.Expr) bool {
-	o, ok := other.(PartitionTree)
+func (n partitionTree) SameSourceOccurrence(other expr.Expr) bool {
+	o, ok := other.(partitionTree)
 	return ok && sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage())
 }
-func (n PartitionAncestors) SameSourceOccurrence(other expr.Expr) bool {
-	o, ok := other.(PartitionAncestors)
+func (n partitionAncestors) SameSourceOccurrence(other expr.Expr) bool {
+	o, ok := other.(partitionAncestors)
 	return ok && n.ResultUsage() == o.ResultUsage()
 }
-func (n PartitionTree) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, _ bool) bool {
-	o, ok := other.(PartitionTree)
+func (n partitionTree) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, _ bool) bool {
+	o, ok := other.(partitionTree)
 	return ok && same(n.Arg, o.Arg)
 }
-func (n PartitionAncestors) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, _ bool) bool {
-	o, ok := other.(PartitionAncestors)
+func (n partitionAncestors) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, _ bool) bool {
+	o, ok := other.(partitionAncestors)
 	return ok && same(n.Arg, o.Arg)
 }
 func (n PartitionRoot) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, _ bool) bool {
@@ -58,14 +58,14 @@ func partitionInfoChild(children []expr.Expr) error {
 	}
 	return nil
 }
-func (n PartitionTree) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (n partitionTree) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := partitionInfoChild(children); err != nil {
 		return nil, err
 	}
 	n.Info, n.Arg = info, children[0]
 	return n, nil
 }
-func (n PartitionAncestors) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (n partitionAncestors) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := partitionInfoChild(children); err != nil {
 		return nil, err
 	}
@@ -79,20 +79,20 @@ func (n PartitionRoot) Substitute(info expr.Info, children []expr.Expr) (expr.Ex
 	n.Info, n.Arg = info, children[0]
 	return n, nil
 }
-func (n PartitionTree) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (n partitionTree) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	next, err := n.Substitute(info, children)
 	if err != nil {
 		return nil, err
 	}
-	rebuilt := next.(PartitionTree)
+	rebuilt := next.(partitionTree)
 	return rebuilt, rebuilt.Validate()
 }
-func (n PartitionAncestors) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (n partitionAncestors) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	next, err := n.Substitute(info, children)
 	if err != nil {
 		return nil, err
 	}
-	rebuilt := next.(PartitionAncestors)
+	rebuilt := next.(partitionAncestors)
 	return rebuilt, rebuilt.Validate()
 }
 func (n PartitionRoot) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
@@ -106,13 +106,13 @@ func (n PartitionRoot) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr,
 func partitionInfoRendering(tree, name string, arg expr.Expr) expr.Rendering {
 	return expr.Rendering{Tree: tree, Inputs: []expr.Expr{arg}, Form: expr.FormCall, Name: name, Args: []expr.RenderArg{{Expr: arg}}, Replay: expr.Replay{CatalogSnapshot: true}}
 }
-func (n PartitionTree) Render() (expr.Rendering, error) {
+func (n partitionTree) Render() (expr.Rendering, error) {
 	if err := n.Validate(); err != nil {
 		return expr.Rendering{}, err
 	}
 	return partitionInfoRendering("PartitionTree", "pg_partition_tree", n.Arg), nil
 }
-func (n PartitionAncestors) Render() (expr.Rendering, error) {
+func (n partitionAncestors) Render() (expr.Rendering, error) {
 	if err := n.Validate(); err != nil {
 		return expr.Rendering{}, err
 	}
@@ -130,22 +130,22 @@ func partitionInfoCapture(kind expr.CaptureKind, arg expr.Expr) (expr.CaptureOpe
 	}
 	return expr.CaptureOperands{Count: 1, Inline: [2]expr.Expr{arg}}, true, nil
 }
-func (n PartitionTree) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
+func (n partitionTree) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	return partitionInfoCapture(kind, n.Arg)
 }
-func (n PartitionAncestors) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
+func (n partitionAncestors) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	return partitionInfoCapture(kind, n.Arg)
 }
 func (n PartitionRoot) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	return partitionInfoCapture(kind, n.Arg)
 }
-func (n PartitionTree) ValidateStoredProvider() error      { return n.Validate() }
-func (n PartitionAncestors) ValidateStoredProvider() error { return n.Validate() }
+func (n partitionTree) ValidateStoredProvider() error      { return n.Validate() }
+func (n partitionAncestors) ValidateStoredProvider() error { return n.Validate() }
 func (n PartitionRoot) ValidateStoredProvider() error      { return n.Validate() }
-func (PartitionTree) SnapshotDemand(func(expr.Expr) bool) (bool, bool, bool) {
+func (partitionTree) SnapshotDemand(func(expr.Expr) bool) (bool, bool, bool) {
 	return true, true, false
 }
-func (PartitionAncestors) SnapshotDemand(func(expr.Expr) bool) (bool, bool, bool) {
+func (partitionAncestors) SnapshotDemand(func(expr.Expr) bool) (bool, bool, bool) {
 	return true, true, false
 }
 func (PartitionRoot) SnapshotDemand(func(expr.Expr) bool) (bool, bool, bool) {

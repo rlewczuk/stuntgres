@@ -432,7 +432,7 @@ func procedureIdentityName(v catalog.Read, p *catalog.Procedure, selection proce
 		}
 	case StockIntarray:
 		count = IntarrayMemberCount
-		if len(ext.Members) != count || slot < 0 || slot >= count || slot >= IntarraySliceOperatorStart && slot < IntarraySortProcedureStart || slot >= IntarraySetOperatorStart && slot < IntarraySliceProcedureStart || slot == 0 || slot == 3 || ext.Provider != "intarray" || ext.Version != "1.5" {
+		if len(ext.Members) != count || slot < 0 || slot >= count || slot >= IntarraySliceOperatorStart && slot < IntarraySortProcedureStart || slot >= intarraySetOperatorStart && slot < IntarraySliceProcedureStart || slot == 0 || slot == 3 || ext.Provider != "intarray" || ext.Version != "1.5" {
 			return invalid()
 		}
 		if slot >= IntarraySetProcedureStart {
@@ -466,7 +466,7 @@ func procedureIdentityName(v catalog.Read, p *catalog.Procedure, selection proce
 		if p.Implementation == StockSeg {
 			count = SegMemberCount
 		}
-		if slot < 1 || slot >= count || p.Implementation == StockSeg && slot >= segIntervalOperatorStart || p.Implementation == StockCitext && CitextOperatorSlot(slot) || p.Implementation == StockHstore && hstoreMemberClass(slot) != ids.ProcedureClassID {
+		if slot < 1 || slot >= count || p.Implementation == StockSeg && slot >= segIntervalOperatorStart || p.Implementation == StockCitext && citextOperatorSlot(slot) || p.Implementation == StockHstore && hstoreMemberClass(slot) != ids.ProcedureClassID {
 			return invalid()
 		}
 		base, ok := v.Type(ext.Members[0])
@@ -527,7 +527,7 @@ func procedureIdentityName(v catalog.Read, p *catalog.Procedure, selection proce
 		if p.Implementation == StockCitext && slot >= CitextConversionProcedureStart && slot < CitextPatternProcedureStart {
 			name, signature, result = "citext", []catalog.ProcedureSignature{"1042", "16", "869"}[slot-CitextConversionProcedureStart], ids.OID(base.SQLType.ID())
 		}
-		if p.Implementation == StockCitext && slot >= CitextPatternProcedureStart && slot < CitextPatternOperatorStart {
+		if p.Implementation == StockCitext && slot >= CitextPatternProcedureStart && slot < citextPatternOperatorStart {
 			index := slot - CitextPatternProcedureStart
 			name = CitextPatternNames[index/2]
 			signature, result = CitextPatternSignature(base.SQLType.ID(), citextPatternRight(base.SQLType.ID(), index%2)), ids.OID(sqltype.Bool)
@@ -652,14 +652,14 @@ func procedureIdentityName(v catalog.Read, p *catalog.Procedure, selection proce
 			return invalid()
 		}
 	case StockAmcheck:
-		count = 1 + len(AmcheckMembers)
+		count = 1 + len(amcheckMembers)
 		if slot >= count {
 			return invalid()
 		}
 		declaration := verifyHeapamDeclaration()
 		name, signature, result, volatility, strict = "verify_heapam", VerifyHeapamSignature, 2249, expr.Volatile, false
 		if slot > 0 {
-			m := AmcheckMembers[slot-1]
+			m := amcheckMembers[slot-1]
 			name, signature, result, strict = m.Name, m.Signature, 2278, true
 			declaration = m.Declaration
 		}

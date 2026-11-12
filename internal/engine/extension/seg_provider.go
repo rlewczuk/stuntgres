@@ -19,10 +19,10 @@ func (p *SegProvider) Versions() catalog.ExtensionVersions {
 
 var StockSeg = &SegProvider{control: catalog.ExtensionControl{Version: "1.4", Trusted: true, Superuser: true, Relocatable: true, Comment: new("data type for representing line segments or floating-point intervals")}}
 
-const SegTypeContext = "SQL statement \"CREATE TYPE seg (\n\tINTERNALLENGTH = 12,\n\tINPUT = seg_in,\n\tOUTPUT = seg_out\n)\"\nextension script file \"seg--1.1.sql\", near line 18"
-const SegInputContext = "SQL statement \"CREATE FUNCTION seg_in(cstring)\nRETURNS seg\nAS '$libdir/seg'\nLANGUAGE C STRICT IMMUTABLE PARALLEL SAFE\"\nextension script file \"seg--1.1.sql\", near line 11"
+const segTypeContext = "SQL statement \"CREATE TYPE seg (\n\tINTERNALLENGTH = 12,\n\tINPUT = seg_in,\n\tOUTPUT = seg_out\n)\"\nextension script file \"seg--1.1.sql\", near line 18"
+const segInputContext = "SQL statement \"CREATE FUNCTION seg_in(cstring)\nRETURNS seg\nAS '$libdir/seg'\nLANGUAGE C STRICT IMMUTABLE PARALLEL SAFE\"\nextension script file \"seg--1.1.sql\", near line 11"
 
-func SegSignature(id sqltype.ID) catalog.ProcedureSignature {
+func segSignature(id sqltype.ID) catalog.ProcedureSignature {
 	return catalog.ProcedureSignature(strconv.FormatUint(uint64(id), 10))
 }
 

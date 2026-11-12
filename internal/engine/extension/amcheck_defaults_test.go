@@ -28,7 +28,7 @@ func TestRoutineDefaultDeclarationsInstalled(t *testing.T) {
 			t.Fatal("output type", i)
 		}
 	}
-	for _, m := range AmcheckMembers {
+	for _, m := range amcheckMembers {
 		if m.Declaration.Defaults != 0 {
 			t.Fatal("invented B-tree defaults", m.Name)
 		}

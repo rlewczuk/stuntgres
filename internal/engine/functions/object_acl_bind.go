@@ -86,7 +86,7 @@ func bindObjectACL(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	return n, nil
 }
 
-func namedObjectACL(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedObjectACL(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	if len(args) != 3 || !declaredTypes(declared, objectACLTypes[:]) {
 		return nil, nil, false
 	}

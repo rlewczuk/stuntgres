@@ -38,9 +38,9 @@ func publishExclusionCandidate(ctx context.Context, h Host, ref ids.ObjectRef, b
 	return row, nil
 }
 
-// DiscardExclusion drops c's reserved exclusion identity and its projected
+// discardExclusion drops c's reserved exclusion identity and its projected
 // entries, when it has one.
-func DiscardExclusion(h Host, c *index.WriteCandidate) {
+func discardExclusion(h Host, c *index.WriteCandidate) {
 	if version := c.TakeExclusion(); version != 0 {
 		h.DiscardExclusion(version)
 	}
@@ -50,17 +50,17 @@ func DiscardExclusion(h Host, c *index.WriteCandidate) {
 // bound's index with every other visible entry, waiting for an undecided
 // owner; recheck is a deferred recheck (SET CONSTRAINTS or commit). It also
 // reports whether a deferred conflict is possible. The caller holds nothing.
-func ProbeExclusion(ctx context.Context, h Host, ref ids.ObjectRef, binding *index.UniqueWriteBinding, bound *index.UniqueBoundKey, candidate storage.RowVersion, recheck bool, purpose index.ProbePurpose) (UniqueConflict, bool, error) {
+func ProbeExclusion(ctx context.Context, h Host, ref ids.ObjectRef, binding *index.UniqueWriteBinding, bound *index.UniqueBoundKey, candidate storage.RowVersion, recheck bool, purpose index.ProbePurpose) (uniqueConflict, bool, error) {
 	idx := bound.Index
 	for {
 		scan, err := h.CaptureExclusionScan(ref, binding, idx)
 		if err != nil {
-			return UniqueConflict{}, false, err
+			return uniqueConflict{}, false, err
 		}
 		ticket := h.Ticket()
 		current, found := index.OwnExclusionEntry(&scan, ticket, idx.Address(), candidate)
 		if !found {
-			return UniqueConflict{}, false, nil
+			return uniqueConflict{}, false, nil
 		}
 		input, output := h.Environments()
 		evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx, Input: input, Output: output, Host: h, Catalog: scan.View}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
@@ -69,66 +69,66 @@ func ProbeExclusion(ctx context.Context, h Host, ref ids.ObjectRef, binding *ind
 		}
 		visit, err := index.VisitExclusion(h, &evaluation, &scan, ticket, ref.Address, bound, current, purpose)
 		if err != nil {
-			return UniqueConflict{}, false, err
+			return uniqueConflict{}, false, err
 		}
 		if !h.ExclusionScanCurrent(scan, idx.Address()) {
 			continue
 		}
 		deferred, err := index.ExclusionDeferred(binding.Parent, idx, recheck)
 		if err != nil {
-			return UniqueConflict{}, false, err
+			return uniqueConflict{}, false, err
 		}
 		if deferred {
-			return UniqueConflict{}, visit.Potential, nil
+			return uniqueConflict{}, visit.Potential, nil
 		}
 		if visit.Wait != nil {
 			if err := h.WaitTransaction(visit.Wait, lock.CompletionTransaction); err != nil {
-				return UniqueConflict{}, false, err
+				return uniqueConflict{}, false, err
 			}
 			continue
 		}
 		if !visit.Hit {
-			return UniqueConflict{}, visit.Potential, nil
+			return uniqueConflict{}, visit.Potential, nil
 		}
-		return UniqueConflict{Parent: binding.Parent, Index: idx, Key: visit.Key, Existing: visit.Existing, Auth: scan.Authority, View: scan.View, Schema: scan.Schema, Row: visit.Row, Committed: visit.Committed}, visit.Potential, nil
+		return uniqueConflict{Parent: binding.Parent, Index: idx, Key: visit.Key, Existing: visit.Existing, Auth: scan.Authority, View: scan.View, Schema: scan.Schema, Row: visit.Row, Committed: visit.Committed}, visit.Potential, nil
 	}
 }
 
-func probeExclusionRow(ctx context.Context, h Host, ref ids.ObjectRef, binding *index.UniqueWriteBinding, bound *index.UniqueBoundKey, proposal *index.WriteCandidate, excluded []storage.RowVersion, action *InsertConflictState, purpose index.ProbePurpose) (UniqueConflict, error) {
+func probeExclusionRow(ctx context.Context, h Host, ref ids.ObjectRef, binding *index.UniqueWriteBinding, bound *index.UniqueBoundKey, proposal *index.WriteCandidate, excluded []storage.RowVersion, action *InsertConflictState, purpose index.ProbePurpose) (uniqueConflict, error) {
 	idx := bound.Index
 	if action != nil && !slices.Contains(action.Selected, idx.Address()) {
-		return UniqueConflict{}, nil
+		return uniqueConflict{}, nil
 	}
 	candidate, err := publishExclusionCandidate(ctx, h, ref, binding, bound, proposal, excluded, action != nil, purpose)
 	if err != nil {
-		return UniqueConflict{}, err
+		return uniqueConflict{}, err
 	}
 	oid, deferrable, _, found := index.IndexConstraintTiming(binding.Parent, idx)
 	if !found {
-		return UniqueConflict{}, ids.ErrCatalogReplaced
+		return uniqueConflict{}, ids.ErrCatalogReplaced
 	}
 	if action != nil && deferrable {
 		schema := binding.Catalog.Get(binding.Parent.Namespace()).Name()
-		return UniqueConflict{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "55000", Message: "ON CONFLICT does not support deferrable unique constraints/exclusion constraints as arbiters", Schema: schema, Table: binding.Parent.Name(), Constraint: idx.Name()}
+		return uniqueConflict{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "55000", Message: "ON CONFLICT does not support deferrable unique constraints/exclusion constraints as arbiters", Schema: schema, Table: binding.Parent.Name(), Constraint: idx.Name()}
 	}
 	if !deferrable {
 		// Existing exact-key grants serialize nondeferrable equal admissions.
 		keys := h.OwnExclusionKeys(idx.Address(), candidate.Version)
 		if keys == nil {
-			return UniqueConflict{}, nil
+			return uniqueConflict{}, nil
 		}
 		indexRef := ref
 		indexRef.Address = idx.Address()
 		if idx.SQLIndex.ExactEqualityClaims() {
 			if err := h.ClaimUniqueKey(indexRef, bound, keys); err != nil {
-				return UniqueConflict{}, err
+				return uniqueConflict{}, err
 			}
 		}
 		h.AdmitExclusion(idx.Address(), candidate.Version)
 	}
 	conflict, potential, err := ProbeExclusion(ctx, h, ref, binding, bound, candidate, false, purpose)
 	if err != nil {
-		return UniqueConflict{}, err
+		return uniqueConflict{}, err
 	}
 	if conflict.Index != nil {
 		return conflict, nil
@@ -146,5 +146,5 @@ func probeExclusionRow(ctx context.Context, h Host, ref ids.ObjectRef, binding *
 			}
 		}
 	}
-	return UniqueConflict{}, nil
+	return uniqueConflict{}, nil
 }

@@ -78,7 +78,7 @@ func TestACLValuesScanCancellation(t *testing.T) {
 	}
 	t.Run("zero_rights_expansion", func(t *testing.T) {
 		shape := aclTestShape(t)
-		cursor := ACLExplodeCursor{array: array}
+		cursor := aclExplodeCursor{array: array}
 		progress := -1
 		ctx, cancel := context.WithCancel(original)
 		defer cancel()
@@ -90,7 +90,7 @@ func TestACLValuesScanCancellation(t *testing.T) {
 		if progress <= 0 || progress >= array.ArrayLen() {
 			t.Fatal("cancellation did not occur inside zero-rights scan", progress)
 		}
-		restarted := ACLExplodeCursor{array: array}
+		restarted := aclExplodeCursor{array: array}
 		_, present, err = restarted.Next(original, shape)
 		if err != nil || present || !restarted.closed {
 			t.Fatal("fresh invocation recovery", present, err)

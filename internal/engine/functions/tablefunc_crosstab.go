@@ -102,7 +102,7 @@ func (n TablefuncCrosstab) Substitute(info expr.Info, children []expr.Expr) (exp
 }
 func (TablefuncCrosstab) SourceAdmission() (bool, bool) { return true, true }
 
-type TablefuncCrosstabRuntime interface {
+type tablefuncCrosstabRuntime interface {
 	TablefuncCrosstab(string, string, bool, *sqltype.Descriptor) ([]sqltype.Value, error)
 }
 
@@ -144,7 +144,7 @@ func (n TablefuncCrosstab) OpenSource(ctx expr.Context) (expr.SourceCursor, erro
 		}
 		return expr.SourceCursor{}, expr.ErrorAt("0A000", "function returning record called in context that cannot accept type record", parser.Position{})
 	}
-	runtime, ok := ctx.(TablefuncCrosstabRuntime)
+	runtime, ok := ctx.(tablefuncCrosstabRuntime)
 	if !ok {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing crosstab statement runtime")
 	}

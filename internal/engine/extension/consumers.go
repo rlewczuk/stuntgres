@@ -14,18 +14,18 @@ import (
 // ConsumerInstaller describes ordinary SQL script products, never callable
 // provenance. Installation and native replay consume this one declaration list.
 type ConsumerInstaller interface {
-	ConsumerViews(version string) ([]ConsumerView, error)
+	ConsumerViews(version string) ([]consumerView, error)
 }
 
-// ConsumerView is ordinary CREATE VIEW followed by its actual script ACL
+// consumerView is ordinary CREATE VIEW followed by its actual script ACL
 // events. Nil ACL means no script grant/revoke, not implicit PUBLIC access.
-type ConsumerView struct {
+type consumerView struct {
 	Statement      *parser.CreateView
-	ACL            []ConsumerViewACL
+	ACL            []consumerViewACL
 	InstallContext string
 }
 
-type ConsumerViewACL struct {
+type consumerViewACL struct {
 	Public     bool
 	Role       uint64
 	Privileges authorization.Privileges
@@ -36,7 +36,7 @@ type consumerStage interface {
 	ScriptView(authorization.PrincipalRef, ids.ObjectAddress, *parser.CreateView) (*catalog.Relation, error)
 }
 
-func StageConsumers(ctx context.Context, stage Stage, implementation catalog.ExtensionImplementation, ext *catalog.Extension, owner authorization.PrincipalRef) error {
+func stageConsumers(ctx context.Context, stage Stage, implementation catalog.ExtensionImplementation, ext *catalog.Extension, owner authorization.PrincipalRef) error {
 	provider, ok := implementation.(ConsumerInstaller)
 	if !ok {
 		return nil

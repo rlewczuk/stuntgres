@@ -7,20 +7,20 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-type BooleanAggregateProvider struct {
+type booleanAggregateProvider struct {
 	usage       sqltype.Usage
 	conjunction bool
 }
 type booleanAggregateState struct{ seen, value bool }
 
-func (p BooleanAggregateProvider) ResultUsage() sqltype.Usage { return p.usage }
-func (p BooleanAggregateProvider) Init(ctx context.Context) (any, error) {
+func (p booleanAggregateProvider) ResultUsage() sqltype.Usage { return p.usage }
+func (p booleanAggregateProvider) Init(ctx context.Context) (any, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	return &booleanAggregateState{}, nil
 }
-func (p BooleanAggregateProvider) Advance(ctx context.Context, state any, values []sqltype.Value, _ expr.Context) error {
+func (p booleanAggregateProvider) Advance(ctx context.Context, state any, values []sqltype.Value, _ expr.Context) error {
 	value := values[0]
 	if err := ctx.Err(); err != nil {
 		return err
@@ -42,7 +42,7 @@ func (p BooleanAggregateProvider) Advance(ctx context.Context, state any, values
 	}
 	return ctx.Err()
 }
-func (p BooleanAggregateProvider) Finalize(ctx context.Context, state any) (sqltype.Value, error) {
+func (p booleanAggregateProvider) Finalize(ctx context.Context, state any) (sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return sqltype.Value{}, err
 	}
@@ -56,8 +56,8 @@ func (p BooleanAggregateProvider) Finalize(ctx context.Context, state any) (sqlt
 	return sqltype.Boolean(p.usage.Type, s.value), nil
 }
 
-func NewBooleanAggregateProvider(usage sqltype.Usage, conjunction bool) BooleanAggregateProvider {
-	return BooleanAggregateProvider{usage, conjunction}
+func NewBooleanAggregateProvider(usage sqltype.Usage, conjunction bool) booleanAggregateProvider {
+	return booleanAggregateProvider{usage, conjunction}
 }
 
-func (p BooleanAggregateProvider) Conjunction() bool { return p.conjunction }
+func (p booleanAggregateProvider) Conjunction() bool { return p.conjunction }

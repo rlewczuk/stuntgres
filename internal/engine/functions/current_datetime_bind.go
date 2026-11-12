@@ -12,10 +12,10 @@ import (
 // returned for the caller to deliver, so a held description's re-analysis
 // can stay silent.
 func BindCurrentDateTime(b Binder, raw parser.CurrentDateTimeExpr) (expr.Expr, *sqlstate.Error, error) {
-	if !CurrentDateTimeShape(raw) {
+	if !currentDateTimeShape(raw) {
 		return nil, nil, fmt.Errorf("stuntgres: invalid current datetime expression")
 	}
-	usage, warning, err := ResolveCurrentDateTimeUsage(raw, b.Type(CurrentDateTimeType(raw.Kind)).Usage())
+	usage, warning, err := resolveCurrentDateTimeUsage(raw, b.Type(CurrentDateTimeType(raw.Kind)).Usage())
 	if err != nil {
 		return nil, nil, err
 	}

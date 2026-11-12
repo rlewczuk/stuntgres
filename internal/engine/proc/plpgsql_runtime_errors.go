@@ -10,17 +10,17 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-// PLDiagnosticCallback names the SPI/query frame a runtime failure gains.
-type PLDiagnosticCallback uint8
+// plDiagnosticCallback names the SPI/query frame a runtime failure gains.
+type plDiagnosticCallback uint8
 
 const (
-	PLNoCallback PLDiagnosticCallback = iota
+	plNoCallback plDiagnosticCallback = iota
 	PLExpressionCallbackKind
 	PLSQLCallback
-	PLAssignmentCallback
-	PLAssignmentContext // Existing semantic-datum projection/conversion frame, no SPI position mapping.
-	PLAssignmentBinding // Trigger's actual binder: preserve its ASSIGN frame and source mapping.
-	PLQueryDetail       // Existing scalar assignment cardinality's unquoted "query: " frame.
+	plAssignmentCallback
+	plAssignmentContext // Existing semantic-datum projection/conversion frame, no SPI position mapping.
+	plAssignmentBinding // Trigger's actual binder: preserve its ASSIGN frame and source mapping.
+	plQueryDetail       // Existing scalar assignment cardinality's unquoted "query: " frame.
 )
 
 type PLDiagnosticPosition struct{ Start, End, Output int }
@@ -32,10 +32,10 @@ type PLDiagnosticQuery struct {
 	Text      string
 	Offset    int
 	Positions []PLDiagnosticPosition
-	Callback  PLDiagnosticCallback
+	Callback  plDiagnosticCallback
 }
 
-func PLBodyDiagnostic(source string, start, end parser.Position, callback PLDiagnosticCallback) PLDiagnosticQuery {
+func plBodyDiagnostic(source string, start, end parser.Position, callback plDiagnosticCallback) PLDiagnosticQuery {
 	return PLDiagnosticQuery{Text: parser.PLExpressionSource(source, start, end), Offset: start.Character - 1, Callback: callback}
 }
 
@@ -43,8 +43,8 @@ func PLBodyDiagnostic(source string, start, end parser.Position, callback PLDiag
 // runs only when err carries a SQL diagnostic.
 func PLRuntimeError(err error, d *Definition, identity func() string, start, end, origin parser.Position, action string, expression bool) error {
 	query := PLDiagnosticQuery{}
-	if expression && PLExpressionCallback(err) && (d.Invocation != DMLTriggerInvocation || PLTriggerExpressionBinding(err)) {
-		query = PLBodyDiagnostic(d.Source, start, end, PLExpressionCallbackKind)
+	if expression && plExpressionCallback(err) && (d.Invocation != DMLTriggerInvocation || plTriggerExpressionBinding(err)) {
+		query = plBodyDiagnostic(d.Source, start, end, PLExpressionCallbackKind)
 	}
 	return PLRuntimeQueryError(err, d, identity, origin, action, query)
 }
@@ -55,7 +55,7 @@ func PLRuntimeQueryError(err error, d *Definition, identity func() string, origi
 		return err
 	}
 	context := PLActionContext(d.Source, identity(), origin, action)
-	return PLFormatError(err, query, context)
+	return plFormatError(err, query, context)
 }
 
 // PLActionContext formats the shared action frame for errors and buffered
@@ -65,18 +65,18 @@ func PLActionContext(source, identity string, origin parser.Position, action str
 	return fmt.Sprintf("PL/pgSQL function %s line %d %s", identity, line, action)
 }
 
-// PLFormatError is the single SPI/query and PL action formatter. Eligibility is
+// plFormatError is the single SPI/query and PL action formatter. Eligibility is
 // the actual producer phase and ORIGINAL positive Position, never SQLSTATE, a
 // previously mapped InternalPosition, existing Context, or source-text guesses.
-func PLFormatError(err error, query PLDiagnosticQuery, action string) error {
+func plFormatError(err error, query PLDiagnosticQuery, action string) error {
 	var original *sqlstate.Error
 	if !errors.As(err, &original) {
 		return err
 	}
 	next := *original
-	if query.Callback != PLNoCallback {
+	if query.Callback != plNoCallback {
 		position, _ := strconv.Atoi(original.Position)
-		positioned := position > 0 && query.Callback != PLAssignmentContext && query.Callback != PLQueryDetail
+		positioned := position > 0 && query.Callback != plAssignmentContext && query.Callback != plQueryDetail
 		if positioned {
 			mapped := position - query.Offset
 			for _, span := range query.Positions {
@@ -87,20 +87,20 @@ func PLFormatError(err error, query PLDiagnosticQuery, action string) error {
 			}
 			next.InternalPosition, next.InternalQuery, next.Position = strconv.Itoa(mapped), query.Text, ""
 		}
-		if !positioned || query.Callback == PLAssignmentBinding {
+		if !positioned || query.Callback == plAssignmentBinding {
 			prefix := "PL/pgSQL expression "
 			switch query.Callback {
 			case PLSQLCallback:
 				prefix = "SQL statement "
-			case PLAssignmentCallback, PLAssignmentContext, PLAssignmentBinding:
+			case plAssignmentCallback, plAssignmentContext, plAssignmentBinding:
 				prefix = "PL/pgSQL assignment "
-			case PLQueryDetail:
+			case plQueryDetail:
 				prefix = "query: "
 			}
 			if next.Context != "" {
 				next.Context += "\n"
 			}
-			if query.Callback == PLQueryDetail {
+			if query.Callback == plQueryDetail {
 				next.Context += prefix + query.Text
 			} else {
 				next.Context += prefix + "\"" + query.Text + "\""
@@ -168,9 +168,9 @@ func (e *PLExceptionCleanupError) Error() string {
 }
 func (e *PLExceptionCleanupError) Unwrap() []error { return []error{e.Primary, e.Cleanup} }
 
-// PLExpressionCallback reports whether the current owner's phase grants an
+// plExpressionCallback reports whether the current owner's phase grants an
 // expression callback frame; an unmarked error does.
-func PLExpressionCallback(err error) bool {
+func plExpressionCallback(err error) bool {
 	var phase interface{ plCallback() bool }
 	return !errors.As(err, &phase) || phase.plCallback()
 }
@@ -201,10 +201,10 @@ func plAssignmentExpressionCallback(err error) bool {
 	return !datum
 }
 
-// PLTriggerExpressionBinding grants the trigger traceback only at the current
+// plTriggerExpressionBinding grants the trigger traceback only at the current
 // owner's binding boundary. An inner trigger's binding failure under an outer
 // execution/planning callback must not look like the outer lexical binder.
-func PLTriggerExpressionBinding(err error) bool {
+func plTriggerExpressionBinding(err error) bool {
 	var phase interface{ plCallback() bool }
 	if !errors.As(err, &phase) {
 		return false
@@ -220,11 +220,11 @@ func PLTriggerExpressionBinding(err error) bool {
 	}
 }
 
-// PLCaseExpressionError maps a simple-CASE WHEN failure into its synthesized
+// plCaseExpressionError maps a simple-CASE WHEN failure into its synthesized
 // query. The operator has its own disjoint coordinate; original WHEN children
 // retain their original byte/character coordinates. Neither is reparsed.
-func PLCaseExpressionError(err error, branch PLBranch, start parser.Position) error {
-	if !PLExpressionCallback(err) {
+func plCaseExpressionError(err error, branch plBranch, start parser.Position) error {
+	if !plExpressionCallback(err) {
 		return err
 	}
 	query := PLDiagnosticQuery{
@@ -235,14 +235,14 @@ func PLCaseExpressionError(err error, branch PLBranch, start parser.Position) er
 	if branch.OperatorPosition.Character > 0 {
 		query.Positions = []PLDiagnosticPosition{{Start: branch.OperatorPosition.Character, End: branch.OperatorPosition.Character + 1, Output: branch.DiagnosticOperator}}
 	}
-	return PLFormatError(err, query, "")
+	return plFormatError(err, query, "")
 }
 
 func PLCursorExpressionDiagnostic(err error, source string, start, end parser.Position) PLDiagnosticQuery {
-	if !PLExpressionCallback(err) {
+	if !plExpressionCallback(err) {
 		return PLDiagnosticQuery{}
 	}
-	return PLBodyDiagnostic(source, start, end, PLExpressionCallbackKind)
+	return plBodyDiagnostic(source, start, end, PLExpressionCallbackKind)
 }
 
 // The assignment phase markers are implemented by plan's error types; proc
@@ -253,25 +253,25 @@ type (
 	plAssignmentProjection interface{ PLAssignmentProjection() }
 )
 
-// PLAssignmentError formats a target assignment failure by producer phase.
-func PLAssignmentError(err error, d *Definition, identity func() string, statement *parser.PLStatement) error {
-	callback := PLNoCallback
+// plAssignmentError formats a target assignment failure by producer phase.
+func plAssignmentError(err error, d *Definition, identity func() string, statement *parser.PLStatement) error {
+	callback := plNoCallback
 	var planning plAssignmentPlanning
 	var domain plAssignmentDomain
 	var projection plAssignmentProjection
 	var cardinality *PLCardinalityError
 	switch {
 	case errors.As(err, &cardinality):
-		callback = PLQueryDetail
+		callback = plQueryDetail
 	case errors.As(err, &planning) && !errors.As(err, &domain) || errors.As(err, &projection):
-		callback = PLAssignmentContext
+		callback = plAssignmentContext
 		if planning != nil {
-			callback = PLAssignmentCallback
+			callback = plAssignmentCallback
 		}
 	}
 	query := PLDiagnosticQuery{}
-	if callback != PLNoCallback {
-		query = PLBodyDiagnostic(d.Source, statement.Pos, statement.ExpressionEnd, callback)
+	if callback != plNoCallback {
+		query = plBodyDiagnostic(d.Source, statement.Pos, statement.ExpressionEnd, callback)
 	}
 	return PLRuntimeQueryError(err, d, identity, statement.Pos, "at assignment", query)
 }

@@ -10,32 +10,32 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-type PostgresFDWProvider struct{ control catalog.ExtensionControl }
+type postgresFDWProvider struct{ control catalog.ExtensionControl }
 
-var StockPostgresFDW = &PostgresFDWProvider{control: catalog.ExtensionControl{Version: "1.2", Superuser: true, Relocatable: true, Comment: new("foreign-data wrapper for remote PostgreSQL servers")}}
+var StockPostgresFDW = &postgresFDWProvider{control: catalog.ExtensionControl{Version: "1.2", Superuser: true, Relocatable: true, Comment: new("foreign-data wrapper for remote PostgreSQL servers")}}
 var postgresFDWHandler = &catalog.ForeignProcedure{Wrapper: StockPostgresFDW}
 var postgresFDWValidator = &catalog.ForeignProcedure{}
 
-func (p *PostgresFDWProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
-func (*PostgresFDWProvider) Versions() catalog.ExtensionVersions {
+func (p *postgresFDWProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
+func (*postgresFDWProvider) Versions() catalog.ExtensionVersions {
 	return catalog.ExtensionVersions{Bases: []string{"1.2"}}
 }
-func (p *PostgresFDWProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
+func (p *postgresFDWProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
 	return ValidateCurrentInstallation(v, e, p)
 }
-func (p *PostgresFDWProvider) ValidateProcedure(v catalog.Read, d *catalog.Procedure) error {
+func (p *postgresFDWProvider) ValidateProcedure(v catalog.Read, d *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, d, p)
 }
-func (p *PostgresFDWProvider) SupportsValidator(d *catalog.Procedure) bool {
+func (p *postgresFDWProvider) SupportsValidator(d *catalog.Procedure) bool {
 	return p == StockPostgresFDW && d != nil && d.Implementation == p && d.Foreign == postgresFDWValidator
 }
-func (p *PostgresFDWProvider) SupportsHandler(d *catalog.Procedure) bool {
+func (p *postgresFDWProvider) SupportsHandler(d *catalog.Procedure) bool {
 	return p == StockPostgresFDW && d != nil && d.Implementation == p && d.Foreign == postgresFDWHandler
 }
-func (*PostgresFDWProvider) HandlerToken(token *catalog.ForeignProcedure) bool {
+func (*postgresFDWProvider) HandlerToken(token *catalog.ForeignProcedure) bool {
 	return token == postgresFDWHandler
 }
-func (p *PostgresFDWProvider) validateRecipe(v catalog.Read, e *catalog.Extension) error {
+func (p *postgresFDWProvider) validateRecipe(v catalog.Read, e *catalog.Extension) error {
 	if p != StockPostgresFDW || !currentManifest(v, e) || e.Name() != "postgres_fdw" || e.Version != "1.2" || len(e.Members) != 3 {
 		return InvalidProviderDescriptor()
 	}
@@ -110,13 +110,13 @@ func postgresFDWProcedureName(v catalog.Read, d *catalog.Procedure) (string, err
 	name, _, _, _ := postgresFDWDeclaration(d.Origin.Declaration)
 	return name, nil
 }
-func (p *PostgresFDWProvider) ValidateForeign(v catalog.Read, d *catalog.ForeignObject) error {
+func (p *postgresFDWProvider) ValidateForeign(v catalog.Read, d *catalog.ForeignObject) error {
 	if p != StockPostgresFDW || d == nil || v.Get(d.Address()) != d || d.Revision() == 0 || !d.Origin.Valid(d.Address()) || d.Origin.Declaration != 2 {
 		return InvalidProviderDescriptor()
 	}
 	return validatePostgresFDWRecipe(v, d.Origin.Installation)
 }
-func (p *PostgresFDWProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
+func (p *postgresFDWProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
 	members := make([]ids.ObjectAddress, 3)
 	for slot := range 3 {
 		oid, err := stage.AllocateOID()

@@ -8,9 +8,9 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// MACADDR8Comparison is the callable spelling of the owned scalar predicate.
+// macaddr8Comparison is the callable spelling of the owned scalar predicate.
 // Info retains the genuine routine authority; no index provider is implied.
-type MACADDR8Comparison struct {
+type macaddr8Comparison struct {
 	expr.Info
 	Args      [2]expr.Expr
 	Name      string
@@ -82,21 +82,21 @@ func bindMACADDR8Comparison(b Binder, raw parser.FunctionExpr) (expr.Expr, error
 	return newMACADDR8Comparison(info, name, args)
 }
 
-func newMACADDR8Comparison(info expr.Info, name string, args [2]expr.Expr) (MACADDR8Comparison, error) {
+func newMACADDR8Comparison(info expr.Info, name string, args [2]expr.Expr) (macaddr8Comparison, error) {
 	op, ok := macaddr8ComparisonOperator(name)
 	if !ok || missingArgument(args[:]) {
-		return MACADDR8Comparison{}, fmt.Errorf("stuntgres: invalid MACADDR8 comparison")
+		return macaddr8Comparison{}, fmt.Errorf("stuntgres: invalid MACADDR8 comparison")
 	}
 	for _, arg := range args {
 		if arg.ResultUsage().Type == nil || arg.ResultUsage().Type.ID() != sqltype.Macaddr8 {
-			return MACADDR8Comparison{}, fmt.Errorf("stuntgres: invalid MACADDR8 comparison operand")
+			return macaddr8Comparison{}, fmt.Errorf("stuntgres: invalid MACADDR8 comparison operand")
 		}
 	}
 	predicate, err := sqltype.BindComparisonPredicate(op, args[0].ResultUsage().Type, args[1].ResultUsage().Type, info.Usage.Type, sqltype.CollationRef{}, false)
-	return MACADDR8Comparison{Info: info, Args: args, Name: name, Predicate: predicate}, err
+	return macaddr8Comparison{Info: info, Args: args, Name: name, Predicate: predicate}, err
 }
 
-func (e MACADDR8Comparison) Eval(c expr.Context) (sqltype.Value, error) {
+func (e macaddr8Comparison) Eval(c expr.Context) (sqltype.Value, error) {
 	ctx, err := evaluationContext(c)
 	if err != nil {
 		return sqltype.Value{}, err
@@ -116,38 +116,38 @@ func (e MACADDR8Comparison) Eval(c expr.Context) (sqltype.Value, error) {
 	}
 	return e.Predicate.Evaluate(ctx, a, b, sqltype.InputEnvironment{})
 }
-func (e MACADDR8Comparison) Children() []expr.Expr { return e.Args[:] }
-func (e MACADDR8Comparison) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (e macaddr8Comparison) Children() []expr.Expr { return e.Args[:] }
+func (e macaddr8Comparison) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("MACADDR8Comparison", children, 2); err != nil {
 		return nil, err
 	}
 	return rebuilt(newMACADDR8Comparison(info, e.Name, [2]expr.Expr{children[0], children[1]}))
 }
-func (e MACADDR8Comparison) ValidateStoredProvider() error {
+func (e macaddr8Comparison) ValidateStoredProvider() error {
 	n, err := newMACADDR8Comparison(e.Info, e.Name, e.Args)
 	if err != nil || n.Predicate != e.Predicate {
 		return fmt.Errorf("stuntgres: invalid MACADDR8 comparison provider")
 	}
 	return nil
 }
-func (e MACADDR8Comparison) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
-func (e MACADDR8Comparison) Render() (expr.Rendering, error) {
+func (e macaddr8Comparison) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
+func (e macaddr8Comparison) Render() (expr.Rendering, error) {
 	spec := callRendering("MACADDR8Comparison", e.Args[:], e.Name, e.Args[:])
 	spec.Namespace = "pg_catalog"
 	spec.Replay.QuoteNamespace = true
 	spec.Replay.Validate = e.ValidateStoredProvider
 	return spec, nil
 }
-func (e MACADDR8Comparison) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
-	o, ok := other.(MACADDR8Comparison)
+func (e macaddr8Comparison) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
+	o, ok := other.(macaddr8Comparison)
 	return ok && e.Name == o.Name && e.Predicate == o.Predicate && same(e.Args[0], o.Args[0]) && same(e.Args[1], o.Args[1])
 }
-func (e MACADDR8Comparison) LooksLikeFunction() bool { return true }
-func (e MACADDR8Comparison) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (e macaddr8Comparison) LooksLikeFunction() bool { return true }
+func (e macaddr8Comparison) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	return e.Rebuild(info, children)
 }
-func (e MACADDR8Comparison) ClosureTransparent() {}
-func (e MACADDR8Comparison) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
+func (e macaddr8Comparison) ClosureTransparent() {}
+func (e macaddr8Comparison) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	if kind != expr.CaptureFunction {
 		return expr.CaptureOperands{}, false, nil
 	}

@@ -76,7 +76,7 @@ func TestRenderReplayForms(t *testing.T) {
 
 	// SQL value functions replay in lower case.
 	raw := parser.CurrentDateTimeExpr{Kind: parser.LocalTimestamp, HasPrecision: true, Precision: 3}
-	usage, _, err := ResolveCurrentDateTimeUsage(raw, d[CurrentDateTimeType(raw.Kind)].Usage())
+	usage, _, err := resolveCurrentDateTimeUsage(raw, d[CurrentDateTimeType(raw.Kind)].Usage())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -301,7 +301,7 @@ func TestRenderReplayFaults(t *testing.T) {
 	}
 	// pg_sleep carries its clock type for the catalog check.
 	clock := d[sqltype.Timestamptz]
-	sleep := DatetimeSleep{Info: expr.Info{Usage: d[sqltype.Void].Usage()}, Kind: DatetimeSleepSeconds, Arg: a, ClockUsage: clock.Usage()}
+	sleep := DatetimeSleep{Info: expr.Info{Usage: d[sqltype.Void].Usage()}, Kind: datetimeSleepSeconds, Arg: a, ClockUsage: clock.Usage()}
 	sleep.Property = expr.IntrinsicProperties(DatetimeSleepIntrinsicRule())
 	if spec, err := sleep.Render(); err == nil && !reflect.DeepEqual(spec.Replay.Types, []*sqltype.Descriptor{clock}) {
 		t.Errorf("pg_sleep types: %+v", spec.Replay.Types)

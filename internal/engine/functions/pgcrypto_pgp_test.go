@@ -23,7 +23,7 @@ func pgpEvaluationCall(t *testing.T, name, options string) Pgcrypto {
 		args[0].Info.Usage = types[sqltype.Bytea].Usage()
 		args[0].value, _ = sqltype.Binary(types[sqltype.Bytea], "message")
 	}
-	call, err := NewPgcrypto(expr.Info{Usage: types[sqltype.Bytea].Usage()}, name, unitArgs(args))
+	call, err := newPgcrypto(expr.Info{Usage: types[sqltype.Bytea].Usage()}, name, unitArgs(args))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestPgcryptoPGPResolution(t *testing.T) {
 		for i, id := range tc.ids {
 			args[i].Usage = types[id].Usage()
 		}
-		s, got := ResolvePgcrypto(tc.name, args, pgcryptoUnitTypes(types))
+		s, got := resolvePgcrypto(tc.name, args, pgcryptoUnitTypes(types))
 		if got != Resolved || s.Result != tc.result || s.Count != len(args) {
 			t.Fatal("PGP formal resolution", tc.name, got)
 		}

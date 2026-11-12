@@ -42,7 +42,7 @@ func (e InstalledText) Eval(c expr.Context) (sqltype.Value, error) {
 	}
 	switch e.Function {
 	case "daitch_mokotoff":
-		codes, err := DaitchMokotoff(ctx, input)
+		codes, err := daitchMokotoff(ctx, input)
 		if err != nil {
 			return sqltype.Value{}, err
 		}

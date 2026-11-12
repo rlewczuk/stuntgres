@@ -15,10 +15,10 @@ func walNameKind(name string) WALNameKind {
 	return WALNameKind(255)
 }
 func walNameLabel(k WALNameKind) string {
-	if k == WALFileNameOffset {
+	if k == walFileNameOffset {
 		return "lsn"
 	}
-	if k == WALSplitFileName {
+	if k == walSplitFileName {
 		return "file_name"
 	}
 	return ""
@@ -83,7 +83,7 @@ func bindWALName(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	}
 	n := WALName{Kind: kind, Arg: arg, Metadata: b.WALNameMetadata()}
 	usage := b.Type(sqltype.Text).Usage()
-	if kind != WALFileName {
+	if kind != walFileName {
 		labels, types := kind.fields()
 		members := []sqltype.CompositeMember{
 			{Attribute: 1, Name: labels[0], Usage: b.Type(types[0]).Usage()},
@@ -106,9 +106,9 @@ func bindWALName(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	return n, nil
 }
 
-func namedWALName(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedWALName(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	kind := walNameKind(raw.Name.Parts[len(raw.Name.Parts)-1].Text)
-	if kind != WALFileNameOffset && kind != WALSplitFileName || raw.Variadic || len(args) != 1 || len(raw.ArgNames) != 1 || raw.ArgNames[0].Text != walNameLabel(kind) || !declaredTypes(declared, []sqltype.ID{kind.input()}) {
+	if kind != walFileNameOffset && kind != walSplitFileName || raw.Variadic || len(args) != 1 || len(raw.ArgNames) != 1 || raw.ArgNames[0].Text != walNameLabel(kind) || !declaredTypes(declared, []sqltype.ID{kind.input()}) {
 		return nil, nil, false
 	}
 	return namedInputs(b, args, declared, []int{0})

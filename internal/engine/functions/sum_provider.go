@@ -85,21 +85,21 @@ func (p IntegralSum) Finalize(ctx context.Context, state any) (sqltype.Value, er
 	return value, nil
 }
 
-type NumericSum struct {
+type numericSum struct {
 	input *sqltype.Descriptor
 	usage sqltype.Usage
 }
 
-func NewNumericSum(input *sqltype.Descriptor, usage sqltype.Usage) NumericSum {
-	return NumericSum{input, usage}
+func NewNumericSum(input *sqltype.Descriptor, usage sqltype.Usage) numericSum {
+	return numericSum{input, usage}
 }
-func (p NumericSum) InputType() *sqltype.Descriptor { return p.input }
-func (p NumericSum) Reconstruct(input *sqltype.Descriptor, usage sqltype.Usage) NumericSum {
-	return NumericSum{input, usage}
+func (p numericSum) InputType() *sqltype.Descriptor { return p.input }
+func (p numericSum) Reconstruct(input *sqltype.Descriptor, usage sqltype.Usage) numericSum {
+	return numericSum{input, usage}
 }
 
-func (p NumericSum) ResultUsage() sqltype.Usage { return p.usage }
-func (p NumericSum) Init(ctx context.Context) (any, error) {
+func (p numericSum) ResultUsage() sqltype.Usage { return p.usage }
+func (p numericSum) Init(ctx context.Context) (any, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -112,7 +112,7 @@ func (p NumericSum) Init(ctx context.Context) (any, error) {
 	}
 	return state, nil
 }
-func (p NumericSum) Advance(ctx context.Context, state any, values []sqltype.Value, _ expr.Context) error {
+func (p numericSum) Advance(ctx context.Context, state any, values []sqltype.Value, _ expr.Context) error {
 	value := values[0]
 	if err := ctx.Err(); err != nil {
 		return err
@@ -126,7 +126,7 @@ func (p NumericSum) Advance(ctx context.Context, state any, values []sqltype.Val
 	}
 	return ctx.Err()
 }
-func (p NumericSum) Finalize(ctx context.Context, state any) (sqltype.Value, error) {
+func (p numericSum) Finalize(ctx context.Context, state any) (sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return sqltype.Value{}, err
 	}
@@ -144,7 +144,7 @@ func (p NumericSum) Finalize(ctx context.Context, state any) (sqltype.Value, err
 	return value, nil
 }
 
-type FloatSum struct {
+type floatSum struct {
 	input *sqltype.Descriptor
 	usage sqltype.Usage
 }
@@ -153,16 +153,16 @@ type floatSumState struct {
 	seen bool
 }
 
-func NewFloatSum(input *sqltype.Descriptor, usage sqltype.Usage) FloatSum {
-	return FloatSum{input, usage}
+func NewFloatSum(input *sqltype.Descriptor, usage sqltype.Usage) floatSum {
+	return floatSum{input, usage}
 }
-func (p FloatSum) InputType() *sqltype.Descriptor { return p.input }
-func (p FloatSum) Reconstruct(input *sqltype.Descriptor, usage sqltype.Usage) FloatSum {
-	return FloatSum{input, usage}
+func (p floatSum) InputType() *sqltype.Descriptor { return p.input }
+func (p floatSum) Reconstruct(input *sqltype.Descriptor, usage sqltype.Usage) floatSum {
+	return floatSum{input, usage}
 }
 
-func (p FloatSum) ResultUsage() sqltype.Usage { return p.usage }
-func (p FloatSum) Init(ctx context.Context) (any, error) {
+func (p floatSum) ResultUsage() sqltype.Usage { return p.usage }
+func (p floatSum) Init(ctx context.Context) (any, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -175,7 +175,7 @@ func (p FloatSum) Init(ctx context.Context) (any, error) {
 	}
 	return state, nil
 }
-func (p FloatSum) Advance(ctx context.Context, state any, values []sqltype.Value, _ expr.Context) error {
+func (p floatSum) Advance(ctx context.Context, state any, values []sqltype.Value, _ expr.Context) error {
 	value := values[0]
 	if err := ctx.Err(); err != nil {
 		return err
@@ -207,7 +207,7 @@ func (p FloatSum) Advance(ctx context.Context, state any, values []sqltype.Value
 	s.sum = sum
 	return ctx.Err()
 }
-func (p FloatSum) Finalize(ctx context.Context, state any) (sqltype.Value, error) {
+func (p floatSum) Finalize(ctx context.Context, state any) (sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return sqltype.Value{}, err
 	}

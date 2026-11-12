@@ -5,12 +5,12 @@ import (
 	"strings"
 )
 
-// DeclarationPartKind is the closed set of release-analyzed metadata slots.
+// declarationPartKind is the closed set of release-analyzed metadata slots.
 // None is a bound expression, dependency, provider or execution capability.
-type DeclarationPartKind uint8
+type declarationPartKind uint8
 
 const (
-	DeclarationSyntax DeclarationPartKind = iota
+	DeclarationSyntax declarationPartKind = iota
 	DeclarationFormal
 	DeclarationRoutine
 	DeclarationType
@@ -25,7 +25,7 @@ const (
 )
 
 type DeclarationPart struct {
-	Kind          DeclarationPartKind
+	Kind          declarationPartKind
 	Text          string // Canonical spelling (syntax) or literal value.
 	Name          string
 	Signature     string

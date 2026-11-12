@@ -6,21 +6,21 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// IntegerIndexSupport is a scalar declaration wrapper, not the index hot path.
-type IntegerIndexSupport struct {
+// integerIndexSupport is a scalar declaration wrapper, not the index hot path.
+type integerIndexSupport struct {
 	expr.Info
 	OID  uint32
 	Args [2]expr.Expr
 }
 
-func (e IntegerIndexSupport) arity() int {
+func (e integerIndexSupport) arity() int {
 	if e.OID == 450 {
 		return 1
 	}
 	return 2
 }
-func (e IntegerIndexSupport) Children() []expr.Expr { return e.Args[:e.arity()] }
-func (e IntegerIndexSupport) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (e integerIndexSupport) Children() []expr.Expr { return e.Args[:e.arity()] }
+func (e integerIndexSupport) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("IntegerIndexSupport", children, e.arity()); err != nil {
 		return nil, err
 	}
@@ -28,10 +28,10 @@ func (e IntegerIndexSupport) Rebuild(info expr.Info, children []expr.Expr) (expr
 	copy(e.Args[:], children)
 	return e, e.ValidateStoredProvider()
 }
-func (e IntegerIndexSupport) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (e integerIndexSupport) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	return e.Rebuild(info, children)
 }
-func (e IntegerIndexSupport) Eval(c expr.Context) (sqltype.Value, error) {
+func (e integerIndexSupport) Eval(c expr.Context) (sqltype.Value, error) {
 	ctx, err := evaluationContext(c)
 	if err != nil {
 		return sqltype.Value{}, err
@@ -48,9 +48,9 @@ func (e IntegerIndexSupport) Eval(c expr.Context) (sqltype.Value, error) {
 	}
 	return sqltype.IntegerIndexSupport(ctx, e.OID, e.Usage.Type, values[0], values[1])
 }
-func (e IntegerIndexSupport) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
-func (e IntegerIndexSupport) PreflightFold() expr.Preflight        { return expr.PreflightNullOrEvaluate }
-func (e IntegerIndexSupport) ValidateStoredProvider() error {
+func (e integerIndexSupport) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
+func (e integerIndexSupport) PreflightFold() expr.Preflight        { return expr.PreflightNullOrEvaluate }
+func (e integerIndexSupport) ValidateStoredProvider() error {
 	if e.OID != 351 && e.OID != 450 && e.OID != 425 {
 		return fmt.Errorf("stuntgres: invalid integer index support routine")
 	}
@@ -72,14 +72,14 @@ func (e IntegerIndexSupport) ValidateStoredProvider() error {
 	}
 	return nil
 }
-func (e IntegerIndexSupport) Render() (expr.Rendering, error) {
+func (e integerIndexSupport) Render() (expr.Rendering, error) {
 	n, _ := sqltype.NativeIndexRoutineByOID(e.OID)
 	spec := callRendering("IntegerIndexSupport", e.Children(), n.Name, e.Children())
 	spec.Replay.Validate = e.ValidateStoredProvider
 	return spec, nil
 }
-func (e IntegerIndexSupport) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
-	o, ok := other.(IntegerIndexSupport)
+func (e integerIndexSupport) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
+	o, ok := other.(integerIndexSupport)
 	if !ok || o.OID != e.OID {
 		return false
 	}
@@ -90,9 +90,9 @@ func (e IntegerIndexSupport) SameGroup(other expr.Expr, same func(expr.Expr, exp
 	}
 	return true
 }
-func (e IntegerIndexSupport) LooksLikeFunction() bool { return true }
-func (e IntegerIndexSupport) ClosureTransparent()     {}
-func (e IntegerIndexSupport) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
+func (e integerIndexSupport) LooksLikeFunction() bool { return true }
+func (e integerIndexSupport) ClosureTransparent()     {}
+func (e integerIndexSupport) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	if kind != expr.CaptureFunction {
 		return expr.CaptureOperands{}, false, nil
 	}

@@ -11,33 +11,33 @@ type FTSQueryRuntime interface {
 	RewriteQuerySQL(sqltype.Value, string, *sqltype.Descriptor) (sqltype.Value, error)
 }
 
-type FTSQuery struct {
+type ftsQuery struct {
 	expr.Info
 	Plan sqltype.FTSQueryPlan
 	Args [3]expr.Expr
 }
 
-func NewFTSQuery(info expr.Info, operation sqltype.FTSQueryFunction, args [3]expr.Expr) (FTSQuery, error) {
+func newFTSQuery(info expr.Info, operation sqltype.FTSQueryFunction, args [3]expr.Expr) (ftsQuery, error) {
 	if operation.Name() == "" {
-		return FTSQuery{}, fmt.Errorf("invalid query function")
+		return ftsQuery{}, fmt.Errorf("invalid query function")
 	}
 	var usages [3]sqltype.Usage
 	for i, arg := range args {
 		if i >= operation.Arity() {
 			if arg != nil {
-				return FTSQuery{}, fmt.Errorf("extra query function operand")
+				return ftsQuery{}, fmt.Errorf("extra query function operand")
 			}
 			continue
 		}
 		if arg == nil {
-			return FTSQuery{}, fmt.Errorf("missing query function operand")
+			return ftsQuery{}, fmt.Errorf("missing query function operand")
 		}
 		usages[i] = arg.ResultUsage()
 	}
 	p, err := sqltype.BindFTSQuery(operation, info.Usage, usages)
-	return FTSQuery{info, p, args}, err
+	return ftsQuery{info, p, args}, err
 }
-func (e FTSQuery) Eval(c expr.Context) (sqltype.Value, error) {
+func (e ftsQuery) Eval(c expr.Context) (sqltype.Value, error) {
 	ctx, err := evaluationContext(c)
 	if err != nil {
 		return sqltype.Value{}, err
@@ -80,37 +80,37 @@ func (e FTSQuery) Eval(c expr.Context) (sqltype.Value, error) {
 	}
 	return runtime.RewriteQuerySQL(values[0], text, e.Usage.Type)
 }
-func (e FTSQuery) Children() []expr.Expr { return e.Args[:e.Plan.Operation().Arity()] }
-func (e FTSQuery) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (e ftsQuery) Children() []expr.Expr { return e.Args[:e.Plan.Operation().Arity()] }
+func (e ftsQuery) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("FTSQuery", children, e.Plan.Operation().Arity()); err != nil {
 		return nil, err
 	}
 	var args [3]expr.Expr
 	copy(args[:], children)
-	return rebuilt(NewFTSQuery(info, e.Plan.Operation(), args))
+	return rebuilt(newFTSQuery(info, e.Plan.Operation(), args))
 }
-func (e FTSQuery) Validate() error {
-	next, err := NewFTSQuery(e.Info, e.Plan.Operation(), e.Args)
+func (e ftsQuery) Validate() error {
+	next, err := newFTSQuery(e.Info, e.Plan.Operation(), e.Args)
 	if err != nil || next.Plan != e.Plan {
 		return fmt.Errorf("invalid stored query function provider")
 	}
 	return nil
 }
-func (e FTSQuery) ValidateStoredProvider() error { return e.Validate() }
-func (e FTSQuery) IntrinsicVolatility() expr.Volatility {
+func (e ftsQuery) ValidateStoredProvider() error { return e.Validate() }
+func (e ftsQuery) IntrinsicVolatility() expr.Volatility {
 	if e.Plan.Operation() == sqltype.FTSRewriteSQL {
 		return expr.Volatile
 	}
 	return expr.Immutable
 }
-func (e FTSQuery) PreflightFold() expr.Preflight {
+func (e ftsQuery) PreflightFold() expr.Preflight {
 	if e.Plan.Operation() == sqltype.FTSRewriteSQL {
 		return expr.PreflightChildren
 	}
 	return expr.PreflightNullOrEvaluate
 }
-func (e FTSQuery) LooksLikeFunction() bool { return true }
-func (e FTSQuery) Render() (expr.Rendering, error) {
+func (e ftsQuery) LooksLikeFunction() bool { return true }
+func (e ftsQuery) Render() (expr.Rendering, error) {
 	if err := e.Validate(); err != nil {
 		return expr.Rendering{}, err
 	}
@@ -120,8 +120,8 @@ func (e FTSQuery) Render() (expr.Rendering, error) {
 	spec.Replay.Validate = e.Validate
 	return spec, nil
 }
-func (e FTSQuery) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
-	o, ok := other.(FTSQuery)
+func (e ftsQuery) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
+	o, ok := other.(ftsQuery)
 	if !ok || e.Plan != o.Plan {
 		return false
 	}
@@ -132,7 +132,7 @@ func (e FTSQuery) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) boo
 	}
 	return true
 }
-func (e FTSQuery) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (e ftsQuery) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("FTSQuery", children, e.Plan.Operation().Arity()); err != nil {
 		return nil, err
 	}
@@ -140,19 +140,19 @@ func (e FTSQuery) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, e
 	copy(e.Args[:], children)
 	return e, nil
 }
-func (FTSQuery) ClosureTransparent() {}
-func (e FTSQuery) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
+func (ftsQuery) ClosureTransparent() {}
+func (e ftsQuery) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	if kind != expr.CaptureFunction {
 		return expr.CaptureOperands{}, false, nil
 	}
 	return expr.CaptureOperands{Count: e.Plan.Operation().Arity(), Indexed: true}, true, nil
 }
-func (e FTSQuery) CaptureOperand(written int) (expr.Expr, error) {
+func (e ftsQuery) CaptureOperand(written int) (expr.Expr, error) {
 	if written < 0 || written >= e.Plan.Operation().Arity() || e.Args[written] == nil {
 		return nil, fmt.Errorf("invalid query function capture operand")
 	}
 	return e.Args[written], nil
 }
 
-var _ expr.Composite = FTSQuery{}
-var _ expr.Renderable = FTSQuery{}
+var _ expr.Composite = ftsQuery{}
+var _ expr.Renderable = ftsQuery{}

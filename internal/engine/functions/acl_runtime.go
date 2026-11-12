@@ -5,10 +5,10 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// ACLAuthoritySource supplies the ACL identity of the executing statement's
+// aclAuthoritySource supplies the ACL identity of the executing statement's
 // role store. aclitem values carry that identity; a nil result means the
 // evaluation has no live statement scope.
-type ACLAuthoritySource interface {
+type aclAuthoritySource interface {
 	ACLAuthority() *sqltype.ACLAuthority
 }
 
@@ -18,7 +18,7 @@ type ACLAuthoritySource interface {
 // inquiry borrows the executing statement's authority, catalog and role
 // snapshot for one call and retains nothing.
 type ACLRuntime interface {
-	ACLAuthoritySource
+	aclAuthoritySource
 	// ObjectACL is pg_get_acl: the raw ACL of the object at address, as a
 	// result-typed aclitem[] value, or SQL NULL when it has none.
 	ObjectACL(address ids.ObjectAddress, result *sqltype.Descriptor) (sqltype.Value, error)

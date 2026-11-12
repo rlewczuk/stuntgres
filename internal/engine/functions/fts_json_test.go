@@ -16,7 +16,7 @@ func TestFTSJSONLifecycle(t *testing.T) {
 		for _, filtered := range []bool{false, true} {
 			for _, explicit := range []bool{false, true} {
 				var order []int
-				node := FTSConversion{Info: expr.Info{Usage: types[sqltype.TSVector].Usage()}, Kind: fts.VectorConversion, Input: input, Filtered: filtered, Explicit: explicit}
+				node := ftsConversion{Info: expr.Info{Usage: types[sqltype.TSVector].Usage()}, Kind: fts.VectorConversion, Input: input, Filtered: filtered, Explicit: explicit}
 				for i := range node.arity() {
 					typ := types[input]
 					if filtered && i == node.arity()-1 {

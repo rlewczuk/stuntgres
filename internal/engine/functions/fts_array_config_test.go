@@ -17,7 +17,7 @@ func TestFTSArrayConfigProviderLifecycle(t *testing.T) {
 	}
 	var order []int
 	arg := stringUnitArgument{Info: expr.Info{Usage: types[1009].Usage()}, value: value, order: &order}
-	n, err := NewFTSVector(expr.Info{Usage: types[sqltype.TSVector].Usage()}, sqltype.FTSArrayToVector, [3]expr.Expr{arg})
+	n, err := newFTSVector(expr.Info{Usage: types[sqltype.TSVector].Usage()}, sqltype.FTSArrayToVector, [3]expr.Expr{arg})
 	if err != nil {
 		t.Fatal(err)
 	}

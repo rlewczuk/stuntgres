@@ -177,7 +177,7 @@ func ExecuteForeign(h Host, in ForeignCommand) (outcome Outcome, err error) {
 				}
 				inputActual.EndWork()
 				inputActual.Emit()
-				before, failure := Before(h, b.Relation, BeforeRow{Relation: b.Ref, Event: BeforeInsert, New: row})
+				before, failure := before(h, b.Relation, BeforeRow{Relation: b.Ref, Event: BeforeInsert, New: row})
 				if failure != nil {
 					return Outcome{}, failure
 				}
@@ -216,7 +216,7 @@ func foreignInsertResult(h Host, m *fdw.Modification, b analyze.Binding, rows []
 		if err := CheckViewRow(h, &b, row, evaluation); err != nil {
 			return err
 		}
-		return ProjectReturning(h, b, output, row, nil, evaluation)
+		return projectReturning(h, b, output, row, nil, evaluation)
 	})
 	if err != nil {
 		if output != nil {
@@ -227,7 +227,7 @@ func foreignInsertResult(h Host, m *fdw.Modification, b analyze.Binding, rows []
 	return finishMutationResult(h, b, output, count)
 }
 
-func foreignTargetRows(ctx context.Context, h Host, m *fdw.Modification) ([]ForeignMutationRow, error) {
+func foreignTargetRows(ctx context.Context, h Host, m *fdw.Modification) ([]foreignMutationRow, error) {
 	f := m.Source
 	r := exec.CopyForeignRequest(m.Request.ForeignRequest)
 	r.Identity = &m.Request.Targets
@@ -250,7 +250,7 @@ func foreignTargetRows(ctx context.Context, h Host, m *fdw.Modification) ([]Fore
 	if !ok {
 		return nil, sqlstate.New("0A000", "foreign modification scan does not supply row identity")
 	}
-	var rows []ForeignMutationRow
+	var rows []foreignMutationRow
 	targetActual := exec.DMLObservationOf(ctx).Role(exec.DMLTargetScan)
 	targetActual.BeginLoop()
 	for {
@@ -284,7 +284,7 @@ func foreignTargetRows(ctx context.Context, h Host, m *fdw.Modification) ([]Fore
 		if err != nil {
 			return nil, err
 		}
-		rows = append(rows, ForeignMutationRow{Row: values, Identity: exec.CopyForeignCells(identity)})
+		rows = append(rows, foreignMutationRow{Row: values, Identity: exec.CopyForeignCells(identity)})
 	}
 	return rows, nil
 }
@@ -398,8 +398,8 @@ func executeForeignRowMutation(h Host, m *fdw.Modification, b analyze.Binding, s
 					return Outcome{}, err
 				}
 				if b.Relation.HasTriggers() {
-					targets := UpdateTargetAttributes(h, b.Ref, b.Relation, b.Targets, nil)
-					before, failure := Before(h, b.Relation, BeforeRow{Relation: b.Ref, Event: BeforeUpdate, Old: candidate.Row, New: row, Targets: targets})
+					targets := updateTargetAttributes(h, b.Ref, b.Relation, b.Targets, nil)
+					before, failure := before(h, b.Relation, BeforeRow{Relation: b.Ref, Event: BeforeUpdate, Old: candidate.Row, New: row, Targets: targets})
 					if failure != nil {
 						return Outcome{}, failure
 					}
@@ -420,7 +420,7 @@ func executeForeignRowMutation(h Host, m *fdw.Modification, b analyze.Binding, s
 					return Outcome{}, exec.ForeignCallbackError(err)
 				}
 			} else {
-				before, failure := Before(h, b.Relation, BeforeRow{Relation: b.Ref, Event: BeforeDelete, Old: candidate.Row})
+				before, failure := before(h, b.Relation, BeforeRow{Relation: b.Ref, Event: BeforeDelete, Old: candidate.Row})
 				if failure != nil {
 					return Outcome{}, failure
 				}
@@ -452,13 +452,13 @@ func executeForeignRowMutation(h Host, m *fdw.Modification, b analyze.Binding, s
 				request := BeforeRow{Relation: b.Ref, Event: BeforeDelete, Old: actual}
 				if b.Update != nil {
 					request.Event, request.Old, request.New = BeforeUpdate, candidate.Row, actual
-					request.Targets = UpdateTargetAttributes(h, b.Ref, b.Relation, b.Targets, nil)
+					request.Targets = updateTargetAttributes(h, b.Ref, b.Relation, b.Targets, nil)
 				}
 				if err := h.AfterRow(request); err != nil {
 					return Outcome{}, err
 				}
 			}
-			if err := ProjectReturning(h, b, output, actual, candidate.Row, evaluation); err != nil {
+			if err := projectReturning(h, b, output, actual, candidate.Row, evaluation); err != nil {
 				return Outcome{}, err
 			}
 			count++

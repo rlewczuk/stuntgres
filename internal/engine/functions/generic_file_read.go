@@ -225,11 +225,11 @@ func (n GenericFileRead) Validate() error {
 	return nil
 }
 
-// GenericFileReadRuntime borrows current statement authority without host I/O.
-type GenericFileReadRuntime interface {
+// genericFileReadRuntime borrows current statement authority without host I/O.
+type genericFileReadRuntime interface {
 	GenericFileRead(GenericFileReadKind, string, int64, bool) error
 }
-type GenericFileTmpdirRuntime interface{ GenericFileTmpdir(uint32) error }
+type genericFileTmpdirRuntime interface{ GenericFileTmpdir(uint32) error }
 
 func (n GenericFileRead) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if _, err := evaluationContext(ctx); err != nil {
@@ -260,14 +260,14 @@ func (n GenericFileRead) Eval(ctx expr.Context) (sqltype.Value, error) {
 			return sqltype.Value{}, err
 		}
 	}
-	runtime, ok := ctx.(GenericFileReadRuntime)
+	runtime, ok := ctx.(genericFileReadRuntime)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing generic file read runtime")
 	}
 	return sqltype.Value{}, runtime.GenericFileRead(n.Kind, filename, length, hasLength)
 }
 
-func namedGenericFileRead(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedGenericFileRead(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	if raw.Name.Parts[len(raw.Name.Parts)-1].Text != "pg_stat_file" || len(args) < 1 || len(args) > 2 || !declaredTypes(declared, []sqltype.ID{sqltype.Text, sqltype.Bool}[:len(args)]) {
 		return nil, nil, false
 	}

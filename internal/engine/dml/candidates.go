@@ -14,7 +14,7 @@ type UpdateCandidate struct {
 	Physical    exec.QueryPhysicalRow
 }
 
-type DeleteUsingCandidate struct {
+type deleteUsingCandidate struct {
 	visibility.DeleteCandidate
 	SourceIndex int
 	Physical    exec.QueryPhysicalRow

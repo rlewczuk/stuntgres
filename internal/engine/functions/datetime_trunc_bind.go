@@ -27,13 +27,13 @@ func bindDatetimeTrunc(b Binder, raw parser.FunctionExpr, visible bool) (expr.Ex
 	names := func() []string {
 		result := make([]string, len(operands))
 		for i, o := range operands {
-			result[i] = DiagnosticNameOrUnknown(o.Usage.Type)
+			result[i] = diagnosticNameOrUnknown(o.Usage.Type)
 		}
 		return result
 	}
 	signature := func() (expr.Expr, error) { return nil, b.SignatureError(raw.Name, raw.Pos, names()) }
-	prepared := PrepareDatetimeTrunc(visible, raw.Variadic, operands)
-	selection := ResolveDatetimeTrunc(prepared, operands, TemporalTypesFor(b, prepared.Demand))
+	prepared := prepareDatetimeTrunc(visible, raw.Variadic, operands)
+	selection := resolveDatetimeTrunc(prepared, operands, temporalTypesFor(b, prepared.Demand))
 	if selection.Resolution == Missing {
 		return signature()
 	}
@@ -47,7 +47,7 @@ func bindDatetimeTrunc(b Binder, raw parser.FunctionExpr, visible bool) (expr.Ex
 	input := selection.Input
 	e := DatetimeTrunc{Count: len(operands)}
 	properties := expr.Properties{Volatility: expr.Immutable}
-	if DatetimeTruncIntrinsicStable(selected, e.Count) {
+	if datetimeTruncIntrinsicStable(selected, e.Count) {
 		properties.Volatility = expr.Stable
 	}
 	for i, o := range operands {

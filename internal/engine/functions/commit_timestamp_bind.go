@@ -101,7 +101,7 @@ func commitTimestampNamed(raw parser.FunctionExpr) bool {
 	return len(raw.ArgNames) == 1 && raw.ArgNames[0].Text == "xid"
 }
 
-func namedCommitTimestamp(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedCommitTimestamp(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	if raw.Name.Parts[len(raw.Name.Parts)-1].Text != "pg_xact_commit_timestamp_origin" || raw.Variadic || len(args) != 1 || !commitTimestampNamed(raw) || !declaredTypes(declared, []sqltype.ID{sqltype.Xid}) {
 		return nil, nil, false
 	}

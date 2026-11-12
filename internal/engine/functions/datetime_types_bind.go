@@ -2,40 +2,40 @@ package functions
 
 import "stuntgres/internal/sqltype"
 
-// TemporalTypesFor supplies the binding catalog's usages for the types a
+// temporalTypesFor supplies the binding catalog's usages for the types a
 // prepared datetime resolution demands, and nothing else.
-func TemporalTypesFor(b interface {
+func temporalTypesFor(b interface {
 	Type(sqltype.ID) *sqltype.Descriptor
-}, demand TemporalDemand) TemporalTypes {
-	var types TemporalTypes
+}, demand TemporalDemand) temporalTypes {
+	var types temporalTypes
 	if demand == 0 {
 		return types
 	}
-	if demand&NeedText != 0 {
+	if demand&needText != 0 {
 		types.Text = b.Type(sqltype.Text).Usage()
 	}
-	if demand&NeedDate != 0 {
+	if demand&needDate != 0 {
 		types.Date = b.Type(sqltype.Date).Usage()
 	}
-	if demand&NeedTime != 0 {
+	if demand&needTime != 0 {
 		types.Time = b.Type(sqltype.Time).Usage()
 	}
-	if demand&NeedTimetz != 0 {
+	if demand&needTimetz != 0 {
 		types.Timetz = b.Type(sqltype.Timetz).Usage()
 	}
-	if demand&NeedTimestamp != 0 {
+	if demand&needTimestamp != 0 {
 		types.Timestamp = b.Type(sqltype.Timestamp).Usage()
 	}
-	if demand&NeedTimestamptz != 0 {
+	if demand&needTimestamptz != 0 {
 		types.Timestamptz = b.Type(sqltype.Timestamptz).Usage()
 	}
-	if demand&NeedInterval != 0 {
+	if demand&needInterval != 0 {
 		types.Interval = b.Type(sqltype.Interval).Usage()
 	}
-	if demand&NeedInt4 != 0 {
+	if demand&needInt4 != 0 {
 		types.Int4 = b.Type(sqltype.Int4).Usage()
 	}
-	if demand&NeedFloat8 != 0 {
+	if demand&needFloat8 != 0 {
 		types.Float8 = b.Type(sqltype.Float8).Usage()
 	}
 	return types

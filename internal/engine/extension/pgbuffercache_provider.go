@@ -97,7 +97,7 @@ func (provider *PgBuffercacheProvider) Stage(stage Stage, ext *catalog.Extension
 	}
 	return provider.stageNUMA(stage, ext, owner)
 }
-func (*PgBuffercacheProvider) ConsumerViews(version string) ([]ConsumerView, error) {
+func (*PgBuffercacheProvider) ConsumerViews(version string) ([]consumerView, error) {
 	if version != "1.6" {
 		return nil, fmt.Errorf("stuntgres: unsupported pg_buffercache consumer release %q", version)
 	}
@@ -111,8 +111,8 @@ func (*PgBuffercacheProvider) ConsumerViews(version string) ([]ConsumerView, err
 	from := &parser.AliasReference{Input: &parser.FunctionTable{Calls: []parser.FunctionExpr{call}}, Name: parser.Identifier{Text: "p"}, ColumnDefinitions: definitions}
 	view := &parser.CreateView{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "pg_buffercache"}}}, Query: &parser.Select{Targets: []parser.Expr{parser.StarExpr{}}, From: from}}
 	all := authorization.SelectPrivilege | authorization.InsertPrivilege | authorization.UpdatePrivilege | authorization.DeletePrivilege | authorization.TruncatePrivilege | authorization.ReferencesPrivilege | authorization.TriggerPrivilege | authorization.MaintainPrivilege
-	return []ConsumerView{
-		{Statement: view, InstallContext: pgBuffercacheViewContext, ACL: []ConsumerViewACL{{Public: true, Privileges: all, Revoke: true}, {Role: 3373, Privileges: authorization.SelectPrivilege}}},
+	return []consumerView{
+		{Statement: view, InstallContext: pgBuffercacheViewContext, ACL: []consumerViewACL{{Public: true, Privileges: all, Revoke: true}, {Role: 3373, Privileges: authorization.SelectPrivilege}}},
 		pgBuffercacheNUMAView(all),
 	}, nil
 }

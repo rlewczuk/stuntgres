@@ -92,7 +92,7 @@ func PreflightMerge(c *exec.Context, merge *analyze.MergeBinding, catalog catalo
 			var value sqltype.Value
 			value, err = merge.On.Eval(&owner)
 			if err == nil {
-				facts.Truth, err = MergeOnTruth(value)
+				facts.Truth, err = mergeOnTruth(value)
 				facts.Constant = true
 			}
 		} else {

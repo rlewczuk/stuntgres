@@ -7,7 +7,7 @@ import "stuntgres/internal/sqltype"
 type AdvisoryAction uint8
 
 const (
-	AdvisoryAcquire AdvisoryAction = iota
+	advisoryAcquire AdvisoryAction = iota
 	AdvisoryTry
 	AdvisoryUnlock
 	AdvisoryUnlockAll
@@ -16,7 +16,7 @@ const (
 type AdvisoryMode uint8
 
 const (
-	AdvisoryExclusive AdvisoryMode = iota
+	advisoryExclusive AdvisoryMode = iota
 	AdvisoryShare
 )
 

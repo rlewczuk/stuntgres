@@ -36,10 +36,10 @@ func ArrayTypeName(b Binder, d *sqltype.Descriptor) string {
 	return b.DiagnosticTypeName(d)
 }
 
-// DirectResolutionError reports a failed overload choice over arguments from
+// directResolutionError reports a failed overload choice over arguments from
 // AnalyzeDirectArguments: unknown literals display as unknown, a missing
 // signature goes through Binder.SignatureError and an ambiguous one is 42725.
-func DirectResolutionError(b Binder, raw parser.FunctionExpr, args []expr.Expr, unknown []bool, ambiguous bool) error {
+func directResolutionError(b Binder, raw parser.FunctionExpr, args []expr.Expr, unknown []bool, ambiguous bool) error {
 	types := make([]string, len(args))
 	for i, arg := range args {
 		types[i] = "unknown"
@@ -53,19 +53,19 @@ func DirectResolutionError(b Binder, raw parser.FunctionExpr, args []expr.Expr, 
 	return b.SignatureError(raw.Name, raw.Pos, types)
 }
 
-// NotedResolutionError is ResolutionError for bind code whose missing
+// notedResolutionError is ResolutionError for bind code whose missing
 // signature must reach the engine: 42883 goes through Binder.SignatureError,
 // while an ambiguous call is reported without a note.
-func NotedResolutionError(b Binder, name parser.ObjectName, pos parser.Position, names []string, ambiguous bool) error {
+func notedResolutionError(b Binder, name parser.ObjectName, pos parser.Position, names []string, ambiguous bool) error {
 	if ambiguous {
 		return ResolutionError(name, pos, names, true)
 	}
 	return b.SignatureError(name, pos, names)
 }
 
-// DiagnosticNameOrUnknown spells an analyzed argument type, or "unknown" for
+// diagnosticNameOrUnknown spells an analyzed argument type, or "unknown" for
 // a deferred literal. Unlike Binder.DiagnosticTypeName it never qualifies.
-func DiagnosticNameOrUnknown(d *sqltype.Descriptor) string {
+func diagnosticNameOrUnknown(d *sqltype.Descriptor) string {
 	if d != nil {
 		return d.DiagnosticName()
 	}

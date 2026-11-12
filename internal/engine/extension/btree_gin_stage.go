@@ -7,7 +7,7 @@ import (
 	"stuntgres/internal/engine/ids"
 )
 
-func (p *BtreeGinProvider) Stage(stage Stage, e *catalog.Extension, owner authorization.PrincipalRef) error {
+func (p *btreeGinProvider) Stage(stage Stage, e *catalog.Extension, owner authorization.PrincipalRef) error {
 	e.Members = make([]ids.ObjectAddress, btreeGinMemberCount)
 	for slot := range e.Members {
 		class := ids.ProcedureClassID
@@ -36,7 +36,7 @@ func (p *BtreeGinProvider) Stage(stage Stage, e *catalog.Extension, owner author
 			Display:   catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: spec.name, Binary: "$libdir/btree_gin", HasBinary: true},
 		}
 		if stage.LookupName(catalog.DescriptorNameKey(procedure)) != (ids.ObjectAddress{}) {
-			return MemberConflict(procedure, e.TargetNamespace)
+			return memberConflict(procedure, e.TargetNamespace)
 		}
 		if err := stage.Create(procedure); err != nil {
 			return err

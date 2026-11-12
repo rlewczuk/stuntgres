@@ -48,11 +48,11 @@ func (e NumericFormatting) Rebuild(info expr.Info, children []expr.Expr) (expr.E
 	copy(args[:], children)
 	return rebuilt(e.Reconstruct(info, args))
 }
-func NewNumericFormatting(ctx context.Context, info expr.Info, name string, args [2]expr.Expr, constant *string) (NumericFormatting, error) {
+func newNumericFormatting(ctx context.Context, info expr.Info, name string, args [2]expr.Expr, constant *string) (NumericFormatting, error) {
 	plan, err := sqltype.BindNumericFormat(ctx, name, info.Usage, args[0].ResultUsage(), constant)
 	return NumericFormatting{info, plan, args}, err
 }
-func ResolveNumericFormatting(visible, variadic bool, args []Argument) Resolution {
+func resolveNumericFormatting(visible, variadic bool, args []Argument) resolution {
 	if !visible || len(args) != 2 || variadic {
 		return Missing
 	}
@@ -63,7 +63,7 @@ func ResolveNumericFormatting(visible, variadic bool, args []Argument) Resolutio
 	}
 	return Resolved
 }
-func CoerceNumericFormattingArguments(b ArgumentCoercer, arguments []Argument, source, text sqltype.Usage) (args [2]expr.Expr, err error) {
+func coerceNumericFormattingArguments(b argumentCoercer, arguments []Argument, source, text sqltype.Usage) (args [2]expr.Expr, err error) {
 	for i, argument := range arguments {
 		target := text
 		if i == 0 {
@@ -76,13 +76,13 @@ func CoerceNumericFormattingArguments(b ArgumentCoercer, arguments []Argument, s
 	}
 	return args, nil
 }
-func NumericFormattingResult(name string) sqltype.ID {
+func numericFormattingResult(name string) sqltype.ID {
 	if name == "to_number" {
 		return sqltype.Numeric
 	}
 	return sqltype.Text
 }
-func NumericFormattingIntrinsicRule() expr.IntrinsicPropertyRule { return expr.ExactStable }
+func numericFormattingIntrinsicRule() expr.IntrinsicPropertyRule { return expr.ExactStable }
 
 func (e NumericFormatting) IntrinsicVolatility() expr.Volatility { return expr.Stable }
 

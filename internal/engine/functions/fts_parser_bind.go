@@ -17,7 +17,7 @@ func parserLabels(name string, oid bool) []string {
 	return []string{first}
 }
 
-func namedFTSParser(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedFTSParser(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
 	count := 1
 	if name == "ts_parse" {

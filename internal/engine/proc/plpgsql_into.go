@@ -7,8 +7,8 @@ import (
 	"unicode/utf8"
 )
 
-func (p *PLProgram) compileInto(raw *parser.PLIntoStatement, scopes []*PLBlock) (*PLInto, error) {
-	out := &PLInto{Query: raw.Query, Strict: raw.Strict}
+func (p *PLProgram) compileInto(raw *parser.PLIntoStatement, scopes []*PLBlock) (*plInto, error) {
+	out := &plInto{Query: raw.Query, Strict: raw.Strict}
 	if len(raw.Targets) == 0 {
 		return nil, fmt.Errorf("stuntgres: empty INTO target list")
 	}
@@ -44,7 +44,7 @@ func (p *PLProgram) wholeIntoTarget(target PLTarget) bool {
 	return len(target.Steps) == 0 && (variable.Record || variable.Usage.Type != nil && variable.Usage.Type.BaseType().IsComposite())
 }
 
-func (d *plDiagnosticDatums) into(p *PLProgram, source string, raw *parser.PLIntoStatement, checked *PLInto, scopes []*PLBlock) error {
+func (d *plDiagnosticDatums) into(p *PLProgram, source string, raw *parser.PLIntoStatement, checked *plInto, scopes []*PLBlock) error {
 	if err := d.expression(p, source, raw.Start, raw.IntoStart, scopes); err != nil {
 		return err
 	}

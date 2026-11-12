@@ -33,7 +33,7 @@ func BindBinary(b Binder, raw parser.FunctionExpr, visible bool) (expr.Expr, err
 		operands = make([]Argument, len(raw.Args))
 	}
 	for i, r := range raw.Args {
-		o, err := b.AnalyzeArgument(r, BinaryArgumentAnalysis(name, i))
+		o, err := b.AnalyzeArgument(r, binaryArgumentAnalysis(name, i))
 		if err != nil {
 			return nil, err
 		}
@@ -45,13 +45,13 @@ func BindBinary(b Binder, raw parser.FunctionExpr, visible bool) (expr.Expr, err
 		return nil, expr.ErrorAt("54023", "cannot pass more than 100 arguments to a function", raw.Pos)
 	}
 	access := name == "get_bit" || name == "set_bit"
-	if b.DefaultConsumer() && !access && !BinaryDefaultAllowed(name, len(raw.Args)) && !BinaryBitCandidate(name, raw.Variadic, operands) {
+	if b.DefaultConsumer() && !access && !binaryDefaultAllowed(name, len(raw.Args)) && !binaryBitCandidate(name, raw.Variadic, operands) {
 		return nil, expr.ErrorAt("0A000", "functions are unsupported", raw.Pos)
 	}
-	prepared := PrepareBinary(name, visible, raw.Variadic, b.DefaultConsumer(), operands)
+	prepared := prepareBinary(name, visible, raw.Variadic, b.DefaultConsumer(), operands)
 	var types BinaryTypes
-	SupplyBinaryTypes(b, prepared.Demand, &types)
-	selection := ResolveBinary(prepared, name, operands, &types)
+	supplyBinaryTypes(b, prepared.Demand, &types)
+	selection := resolveBinary(prepared, name, operands, &types)
 	if selection.Resolution != Resolved {
 		names := make([]string, len(operands))
 		for i, operand := range operands {
@@ -69,15 +69,15 @@ func BindBinary(b Binder, raw parser.FunctionExpr, visible bool) (expr.Expr, err
 		return nil, expr.ErrorAt("0A000", "functions are unsupported", raw.Pos)
 	}
 	switch selection.Route {
-	case BinaryFunctionsUnsupported:
+	case binaryFunctionsUnsupported:
 		return nil, expr.ErrorAt("0A000", "functions are unsupported", raw.Pos)
-	case BinaryPosixSubstring:
-		return BindPosixSubstring(b, raw, operands)
-	case BinarySimilarSubstring:
-		return BindSimilarSubstring(b, raw, operands)
-	case BinaryTextSubstring:
-		return FinishString(b, raw, visible, operands)
-	case BinaryTextUnsupported:
+	case binaryPosixSubstring:
+		return bindPosixSubstring(b, raw, operands)
+	case binarySimilarSubstring:
+		return bindSimilarSubstring(b, raw, operands)
+	case binaryTextSubstring:
+		return finishString(b, raw, visible, operands)
+	case binaryTextUnsupported:
 		return nil, expr.ErrorAt("0A000", "text overloads of "+name+" are unsupported", raw.Pos)
 	}
 	return FinishBinary(b, name, selection.Family, raw.Pos, operands, raw.Syntax, &types)
@@ -87,23 +87,23 @@ func BindBinary(b Binder, raw parser.FunctionExpr, visible bool) (expr.Expr, err
 // overload and builds its node. The string family finishes its binary
 // candidates here too.
 func FinishBinary(b Binder, name string, family sqltype.ID, pos parser.Position, operands []Argument, syntax parser.FunctionSyntax, types *BinaryTypes) (expr.Expr, error) {
-	SupplyBinaryTypes(b, BinaryArgumentDemand(name, family, operands, false), types)
-	args, err := CoerceBinaryArguments(b, name, family, operands, types)
+	supplyBinaryTypes(b, binaryArgumentDemand(name, family, operands, false), types)
+	args, err := coerceBinaryArguments(b, name, family, operands, types)
 	if err != nil {
 		return nil, err
 	}
 	properties := expr.Properties{Volatility: expr.Immutable}
-	if BinaryIntrinsicStable(name) {
+	if binaryIntrinsicStable(name) {
 		properties.Volatility = expr.Stable
 	}
 	for _, arg := range args {
 		properties = expr.MergeProperties(properties, arg.Properties())
 	}
-	SupplyBinaryTypes(b, BinaryResultDemand(name, family), types)
-	id := BinaryResultID(name, family)
+	supplyBinaryTypes(b, binaryResultDemand(name, family), types)
+	id := binaryResultID(name, family)
 	usage := types.Usage(id)
 	info := b.Info(usage, pos, properties)
-	if BinaryIntrinsicStable(name) {
+	if binaryIntrinsicStable(name) {
 		demand := true
 		for _, arg := range args {
 			if b.LiteralNull(arg) {

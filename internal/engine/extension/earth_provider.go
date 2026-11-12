@@ -12,14 +12,14 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-type EarthdistanceProvider struct{ control catalog.ExtensionControl }
+type earthdistanceProvider struct{ control catalog.ExtensionControl }
 
-var StockEarthdistance = &EarthdistanceProvider{control: catalog.ExtensionControl{Version: "1.2", Superuser: true, Relocatable: true, Requires: []string{"cube"}, Comment: new("calculate great-circle distances on the surface of the Earth")}}
+var StockEarthdistance = &earthdistanceProvider{control: catalog.ExtensionControl{Version: "1.2", Superuser: true, Relocatable: true, Requires: []string{"cube"}, Comment: new("calculate great-circle distances on the surface of the Earth")}}
 
-func (p *EarthdistanceProvider) Control() catalog.ExtensionControl {
+func (p *earthdistanceProvider) Control() catalog.ExtensionControl {
 	return p.control.Detached()
 }
-func (*EarthdistanceProvider) Versions() catalog.ExtensionVersions {
+func (*earthdistanceProvider) Versions() catalog.ExtensionVersions {
 	return catalog.ExtensionVersions{Bases: []string{"1.2"}}
 }
 
@@ -71,7 +71,7 @@ func EarthCheckHelper(view catalog.Read, base *catalog.Type, kind sqltype.EarthC
 	return helper, nil
 }
 
-func (*EarthdistanceProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
+func (*earthdistanceProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
 	read := stage.CurrentRead()
 	cube, err := earthCube(read)
 	if err != nil {
@@ -124,7 +124,7 @@ func (*EarthdistanceProvider) Stage(stage Stage, ext *catalog.Extension, owner a
 	return StockEarthdistance.stageRoutines(stage, ext, owner, typ)
 }
 
-func (p *EarthdistanceProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
+func (p *earthdistanceProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid earthdistance manifest") }
 	if p != StockEarthdistance || !currentManifest(v, ext) || ext.Name() != "earthdistance" || ext.Version != "1.2" || len(ext.Members) != EarthMemberCount {
 		return invalid()

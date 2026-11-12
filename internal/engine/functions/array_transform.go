@@ -10,20 +10,20 @@ import (
 	"stuntgres/internal/workadmission"
 )
 
-type ArrayTransformKind uint8
+type arrayTransformKind uint8
 
 const (
-	ArrayAppend ArrayTransformKind = iota + 1
+	ArrayAppend arrayTransformKind = iota + 1
 	ArrayPrepend
 	ArrayConcatenate
 	ArrayFill
-	ArrayReverse
+	arrayReverse
 	ArraySort
-	ArrayTrim
+	arrayTrim
 	ArrayToString
 )
 
-func ArrayTransformFunction(name string) ArrayTransformKind {
+func arrayTransformFunction(name string) arrayTransformKind {
 	switch name {
 	case "array_append":
 		return ArrayAppend
@@ -34,17 +34,17 @@ func ArrayTransformFunction(name string) ArrayTransformKind {
 	case "array_fill":
 		return ArrayFill
 	case "array_reverse":
-		return ArrayReverse
+		return arrayReverse
 	case "array_sort":
 		return ArraySort
 	case "trim_array":
-		return ArrayTrim
+		return arrayTrim
 	case "array_to_string":
 		return ArrayToString
 	}
 	return 0
 }
-func (k ArrayTransformKind) Name() string {
+func (k arrayTransformKind) Name() string {
 	switch k {
 	case ArrayAppend:
 		return "array_append"
@@ -54,22 +54,22 @@ func (k ArrayTransformKind) Name() string {
 		return "array_cat"
 	case ArrayFill:
 		return "array_fill"
-	case ArrayReverse:
+	case arrayReverse:
 		return "array_reverse"
 	case ArraySort:
 		return "array_sort"
-	case ArrayTrim:
+	case arrayTrim:
 		return "trim_array"
 	case ArrayToString:
 		return "array_to_string"
 	}
 	return ""
 }
-func (k ArrayTransformKind) Arity(n int) bool {
+func (k arrayTransformKind) Arity(n int) bool {
 	switch k {
-	case ArrayAppend, ArrayPrepend, ArrayConcatenate, ArrayTrim:
+	case ArrayAppend, ArrayPrepend, ArrayConcatenate, arrayTrim:
 		return n == 2
-	case ArrayReverse:
+	case arrayReverse:
 		return n == 1
 	case ArrayFill, ArrayToString:
 		return n == 2 || n == 3
@@ -81,7 +81,7 @@ func (k ArrayTransformKind) Arity(n int) bool {
 
 type ArrayTransform struct {
 	expr.Info
-	Kind ArrayTransformKind
+	Kind arrayTransformKind
 	// Args and labels retain written order; Slots maps each written child to its
 	// formal position. Evaluation uses formal order without rebinding children.
 	Args      []expr.Expr
@@ -133,7 +133,7 @@ func (e ArrayTransform) Validate() error {
 	}
 	pseudo := first.CatalogNullUsage() && (first.Type.ID() == 2277 || first.Type.IsArray())
 	if pseudo {
-		if e.Kind != ArrayReverse && e.Kind != ArraySort && e.Kind != ArrayTrim && e.Kind != ArrayToString {
+		if e.Kind != arrayReverse && e.Kind != ArraySort && e.Kind != arrayTrim && e.Kind != ArrayToString {
 			return bad()
 		}
 	} else if !array.Concrete() || !array.IsArray() {
@@ -159,7 +159,7 @@ func (e ArrayTransform) Validate() error {
 			if d == nil || d.ID() != sqltype.Bool || !d.Concrete() {
 				return bad()
 			}
-		case ArrayTrim:
+		case arrayTrim:
 			if d == nil || d.ID() != sqltype.Int4 || !d.Concrete() {
 				return bad()
 			}
@@ -247,12 +247,12 @@ func (e ArrayTransform) Eval(c expr.Context) (sqltype.Value, error) {
 			bounds = &values[2]
 		}
 		return sqltype.ArrayFill(ctx, e.Usage.Type, a, values[1], bounds)
-	case ArrayReverse:
+	case arrayReverse:
 		if a.IsNull() {
 			return null, nil
 		}
 		return sqltype.ArrayReverse(ctx, a)
-	case ArrayTrim:
+	case arrayTrim:
 		if a.IsNull() || values[1].IsNull() {
 			return null, nil
 		}

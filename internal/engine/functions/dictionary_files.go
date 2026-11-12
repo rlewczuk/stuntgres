@@ -22,7 +22,7 @@ func NewDictionaryFiles(files map[string]string) *DictionaryFiles {
 }
 
 func (f *DictionaryFiles) resource(ctx context.Context, name, suffix, kind string) (string, error) {
-	if err := CheckDictionaryResourceName(ctx, name); err != nil {
+	if err := checkDictionaryResourceName(ctx, name); err != nil {
 		return "", err
 	}
 	file := name + "." + suffix

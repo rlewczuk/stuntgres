@@ -17,12 +17,12 @@ func bindFormat(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	var first Argument
 	var rawUnknown [2]uint64
 	for i, r := range raw.Args {
-		operand, err := b.AnalyzeArgument(r, FormatArgumentAnalysis(i))
+		operand, err := b.AnalyzeArgument(r, formatArgumentAnalysis(i))
 		node := operand.Expression
 		if i == 0 {
 			first = operand
 		} else if err == nil {
-			if FormatUnknownArgument(operand.Raw, i) {
+			if formatUnknownArgument(operand.Raw, i) {
 				rawUnknown[i/64] |= uint64(1) << uint(i%64)
 			}
 			b.RetainUntypedParameter(node)
@@ -41,7 +41,7 @@ func bindFormat(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if err != nil {
 		return nil, err
 	}
-	if ResolveFormat(visible, raw.Variadic, len(args), first.Usage) != Resolved {
+	if resolveFormat(visible, raw.Variadic, len(args), first.Usage) != Resolved {
 		names := make([]string, len(args))
 		for i, arg := range args {
 			names[i] = "unknown"
@@ -58,7 +58,7 @@ func bindFormat(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	// Retain this occurrence's unresolved type until every child has been
 	// analyzed and the signature selected; a later occurrence may constrain it.
 	if first.Usage.Type == nil {
-		args[0], err = CoerceFormatFirst(b, first, b.Type(sqltype.Text).Usage())
+		args[0], err = coerceFormatFirst(b, first, b.Type(sqltype.Text).Usage())
 		if err != nil {
 			return nil, err
 		}
@@ -67,14 +67,14 @@ func bindFormat(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		return nil, expr.ErrorAt("42804", "VARIADIC argument must be an array", raw.Args[1].SourcePosition())
 	}
 	text := b.Type(sqltype.Text).Usage()
-	if request, needed := FormatFirstCoercion(args[0].ResultUsage(), text); needed {
+	if request, needed := formatFirstCoercion(args[0].ResultUsage(), text); needed {
 		first.Expression, first.Usage = args[0], args[0].ResultUsage()
 		args[0], err = b.CoerceArgument(first, request)
 		if err != nil {
 			return nil, err
 		}
 	}
-	properties := expr.IntrinsicProperties(FormatIntrinsicRule())
+	properties := expr.IntrinsicProperties(formatIntrinsicRule())
 	for _, arg := range args {
 		p := arg.Properties()
 		properties.Volatility = max(properties.Volatility, p.Volatility)

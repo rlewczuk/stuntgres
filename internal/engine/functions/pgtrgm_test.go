@@ -81,7 +81,7 @@ func TestPgTrgmKernels(t *testing.T) {
 		{"café", []string{"  c", " ca", "af ", "caf"}},
 		{"A1", []string{"  a", " a1", "a1 "}},
 	} {
-		keys, err := PgTrgmTrigrams(ctx, test.text)
+		keys, err := pgTrgmTrigrams(ctx, test.text)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -94,7 +94,7 @@ func TestPgTrgmKernels(t *testing.T) {
 		}
 		if len(keys) != 0 {
 			keys[0] = 0
-			fresh, err := PgTrgmTrigrams(ctx, test.text)
+			fresh, err := pgTrgmTrigrams(ctx, test.text)
 			if err != nil || fresh[0] == 0 {
 				t.Fatal("trigram output reused caller-owned storage", err)
 			}
@@ -110,7 +110,7 @@ func TestPgTrgmKernels(t *testing.T) {
 		{"two words", "word", 4.0 / 11, 2.0 / 5, 4.0 / 11},
 		{"a b", "x a b y", 4.0 / 8, 1, 1},
 	} {
-		ordinary, err := PgTrgmSimilarity(ctx, test.left, test.right)
+		ordinary, err := pgTrgmSimilarity(ctx, test.left, test.right)
 		if err != nil || ordinary != test.ordinary {
 			t.Fatalf("ordinary(%q,%q)=%v want %v: %v", test.left, test.right, ordinary, test.ordinary, err)
 		}
@@ -129,7 +129,7 @@ func TestPgTrgmKernels(t *testing.T) {
 		a, _, _ := pgTrgmOracleStream(first)
 		for _, second := range corpus {
 			b, _, _ := pgTrgmOracleStream(second)
-			ordinary, err := PgTrgmSimilarity(ctx, first, second)
+			ordinary, err := pgTrgmSimilarity(ctx, first, second)
 			if err != nil || math.Float32bits(ordinary) != math.Float32bits(pgTrgmOracleScore(pgTrgmOracleSet(a), pgTrgmOracleSet(b))) {
 				t.Fatalf("independent ordinary oracle disagrees for %q/%q: %v", first, second, err)
 			}
@@ -157,10 +157,10 @@ func TestPgTrgmKernels(t *testing.T) {
 	}
 	cancelled, cancel := context.WithCancel(ctx)
 	cancel()
-	if _, err := PgTrgmTrigrams(cancelled, strings.Repeat("a", 8192)); !errors.Is(err, context.Canceled) {
+	if _, err := pgTrgmTrigrams(cancelled, strings.Repeat("a", 8192)); !errors.Is(err, context.Canceled) {
 		t.Fatal("extractor ignored cancellation", err)
 	}
-	if _, err := PgTrgmSimilarity(cancelled, "a", "aa"); !errors.Is(err, context.Canceled) {
+	if _, err := pgTrgmSimilarity(cancelled, "a", "aa"); !errors.Is(err, context.Canceled) {
 		t.Fatal("similarity ignored cancellation", err)
 	}
 	for _, strict := range []bool{false, true} {

@@ -8,7 +8,7 @@ import (
 
 var eventTriggerNames = [...]string{"tg_event", "tg_tag"}
 
-func EventTriggerVariables(resolve PLTypeResolver) ([]PLVariable, error) {
+func eventTriggerVariables(resolve plTypeResolver) ([]PLVariable, error) {
 	pg := parser.Identifier{Text: "pg_catalog"}
 	u, record, err := resolve(parser.PLType{Type: parser.TypeName{Name: "text", Schema: &pg}})
 	if err != nil {

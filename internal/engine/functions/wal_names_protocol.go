@@ -7,7 +7,7 @@ import (
 )
 
 func (n WALName) IntrinsicVolatility() expr.Volatility {
-	if n.Kind == WALSplitFileName {
+	if n.Kind == walSplitFileName {
 		return expr.Stable
 	}
 	return expr.Immutable

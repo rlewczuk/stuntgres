@@ -14,7 +14,7 @@ func xmlMappingOperation(name string) XMLMappingOperation {
 	}
 	return XMLMappingOperation(255)
 }
-func namedXMLMapping(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedXMLMapping(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	op := xmlMappingOperation(raw.Name.Parts[len(raw.Name.Parts)-1].Text)
 	if op.Name() == "" || len(declared) != op.Arity() {
 		return nil, nil, false

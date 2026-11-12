@@ -10,17 +10,17 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-type CountProvider struct{ usage sqltype.Usage }
+type countProvider struct{ usage sqltype.Usage }
 type countState struct{ count int64 }
 
-func (p CountProvider) ResultUsage() sqltype.Usage { return p.usage }
-func (p CountProvider) Init(ctx context.Context) (any, error) {
+func (p countProvider) ResultUsage() sqltype.Usage { return p.usage }
+func (p countProvider) Init(ctx context.Context) (any, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	return &countState{}, nil
 }
-func (p CountProvider) Advance(ctx context.Context, state any, values []sqltype.Value, _ expr.Context) error {
+func (p countProvider) Advance(ctx context.Context, state any, values []sqltype.Value, _ expr.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -34,7 +34,7 @@ func (p CountProvider) Advance(ctx context.Context, state any, values []sqltype.
 	s.count++
 	return ctx.Err()
 }
-func (p CountProvider) Finalize(ctx context.Context, state any) (sqltype.Value, error) {
+func (p countProvider) Finalize(ctx context.Context, state any) (sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return sqltype.Value{}, err
 	}
@@ -45,4 +45,4 @@ func (p CountProvider) Finalize(ctx context.Context, state any) (sqltype.Value, 
 	return sqltype.Integer(p.usage.Type, s.count)
 }
 
-func NewCountProvider(usage sqltype.Usage) CountProvider { return CountProvider{usage} }
+func NewCountProvider(usage sqltype.Usage) countProvider { return countProvider{usage} }

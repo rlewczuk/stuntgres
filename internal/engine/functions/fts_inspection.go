@@ -16,7 +16,7 @@ type FTSInspection struct {
 	Stat  bool
 }
 
-type FTSInspectionRuntime interface {
+type ftsInspectionRuntime interface {
 	DebugTextSearch(context.Context, expr.Info, bool, sqltype.Value, string, *sqltype.Descriptor) ([]sqltype.Value, error)
 	StatTextSearch(context.Context, string, string, *sqltype.Descriptor) ([]sqltype.Value, error)
 }
@@ -126,7 +126,7 @@ func (e FTSInspection) OpenSource(c expr.Context) (expr.SourceCursor, error) {
 		return expr.SourceCursor{}, err
 	}
 	defer body.Leave()
-	runtime, ok := c.(FTSInspectionRuntime)
+	runtime, ok := c.(ftsInspectionRuntime)
 	if !ok {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing inspection authority")
 	}

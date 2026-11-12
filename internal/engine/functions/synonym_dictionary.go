@@ -37,7 +37,7 @@ func CompileSynonymDictionary(ctx context.Context, basename string, caseSensitiv
 }
 
 func loadSynonymDictionary(ctx context.Context, resources fs.FS, basename string, caseSensitive bool) (*SynonymDictionary, error) {
-	if err := CheckDictionaryResourceName(ctx, basename); err != nil {
+	if err := checkDictionaryResourceName(ctx, basename); err != nil {
 		return nil, err
 	}
 	path := basename + ".syn"

@@ -5,14 +5,14 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-const PLIntegerForAction = "at FOR with integer loop variable"
+const plIntegerForAction = "at FOR with integer loop variable"
 
 // executePLIntegerFor is also the public fixture's live cancellation admission
 // frame. Progression is independent of writes to the SQL-visible counter.
 func (r *PLRun) executePLIntegerFor(in PLInstruction) (value sqltype.Value, flow PLFlow, err error) {
 	loop, raw := in.IntegerFor, in.Syntax.IntegerFor
 	defer func() { r.Frame.Values[loop.Counter] = sqltype.Value{} }()
-	at := PLOrigin{Position: in.Syntax.Pos, Action: PLIntegerForAction}
+	at := PLOrigin{Position: in.Syntax.Pos, Action: plIntegerForAction}
 	usage := r.Frame.Usage(loop.Counter)
 	operand := func(q *parser.Select, span parser.PLExpression, nullMessage string) (int64, error) {
 		at.Start, at.End = span.Start, span.End
@@ -25,7 +25,7 @@ func (r *PLRun) executePLIntegerFor(in PLInstruction) (value sqltype.Value, flow
 			err = plError("22004", nullMessage)
 		}
 		if err != nil {
-			return 0, PLRuntimeError(err, r.Definition, r.Host.Identity, span.Start, span.End, in.Syntax.Pos, PLIntegerForAction, expressionError)
+			return 0, PLRuntimeError(err, r.Definition, r.Host.Identity, span.Start, span.End, in.Syntax.Pos, plIntegerForAction, expressionError)
 		}
 		return v.Integer()
 	}
@@ -44,7 +44,7 @@ func (r *PLRun) executePLIntegerFor(in PLInstruction) (value sqltype.Value, flow
 			return value, flow, err
 		}
 		if step <= 0 {
-			return value, flow, PLRuntimeError(plError("22023", "BY value of FOR loop must be greater than zero"), r.Definition, r.Host.Identity, raw.Step.Start, raw.Step.End, in.Syntax.Pos, PLIntegerForAction, false)
+			return value, flow, PLRuntimeError(plError("22023", "BY value of FOR loop must be greater than zero"), r.Definition, r.Host.Identity, raw.Step.Start, raw.Step.End, in.Syntax.Pos, plIntegerForAction, false)
 		}
 	}
 	iterated := false

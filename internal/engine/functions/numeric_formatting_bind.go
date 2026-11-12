@@ -30,10 +30,10 @@ func bindNumericFormatting(b Binder, raw parser.FunctionExpr) (expr.Expr, error)
 	if len(raw.Args) > 100 {
 		return nil, expr.ErrorAt("54023", "cannot pass more than 100 arguments to a function", raw.Pos)
 	}
-	if ResolveNumericFormatting(visible, raw.Variadic, operands) != Resolved {
+	if resolveNumericFormatting(visible, raw.Variadic, operands) != Resolved {
 		names := make([]string, len(operands))
 		for i, o := range operands {
-			names[i] = DiagnosticNameOrUnknown(o.Usage.Type)
+			names[i] = diagnosticNameOrUnknown(o.Usage.Type)
 		}
 		return nil, b.SignatureError(raw.Name, raw.Pos, names)
 	}
@@ -49,16 +49,16 @@ func numericFormattingOperands(b Binder, raw parser.FunctionExpr, operands []Arg
 	if source.ID() != sqltype.Text {
 		text = b.Type(sqltype.Text).Usage()
 	}
-	args, err := CoerceNumericFormattingArguments(b, operands, source.Usage(), text)
+	args, err := coerceNumericFormattingArguments(b, operands, source.Usage(), text)
 	if err != nil {
 		return nil, err
 	}
-	properties := expr.IntrinsicProperties(NumericFormattingIntrinsicRule())
+	properties := expr.IntrinsicProperties(numericFormattingIntrinsicRule())
 	for _, argument := range args {
 		properties = expr.MergeProperties(properties, argument.Properties())
 	}
 	result := text
-	if id := NumericFormattingResult(name); id != sqltype.Text {
+	if id := numericFormattingResult(name); id != sqltype.Text {
 		result = b.Type(id).Usage()
 	}
 	info := b.Info(result, raw.Pos, properties)
@@ -73,7 +73,7 @@ func numericFormattingOperands(b Binder, raw parser.FunctionExpr, operands []Arg
 	if err != nil {
 		return nil, err
 	}
-	node, err := NewNumericFormatting(b.Context(), info, name, args, constant)
+	node, err := newNumericFormatting(b.Context(), info, name, args, constant)
 	if err != nil {
 		return nil, err
 	}

@@ -74,7 +74,7 @@ func TestPGLSNDiffProviderLifecycle(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got := next.(PGLSNDiff)
+		got := next.(pglsnDiff)
 		if got.Provider != wantProvider || got.CallRoutineReference() != info.RoutineReference || got.ValidateStoredProvider() != nil {
 			t.Fatal("reconstruction retained stale authority", got)
 		}
@@ -92,7 +92,7 @@ func TestPGLSNDiffProviderLifecycle(t *testing.T) {
 			t.Fatal("wrong result admitted")
 		}
 	}
-	for _, bad := range []PGLSNDiff{
+	for _, bad := range []pglsnDiff{
 		{Info: info, Args: args},
 		{Info: nextInfo, Args: nextArgs, Provider: n.Provider},
 		{Info: info, Args: [2]expr.Expr{nil, args[1]}, Provider: n.Provider},
@@ -178,9 +178,9 @@ func TestPGLSNDiffStatementJumble(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name string
-		node PGLSNDiff
+		node pglsnDiff
 	}{
-		{"zero", PGLSNDiff{}},
+		{"zero", pglsnDiff{}},
 		{"bound", bound},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

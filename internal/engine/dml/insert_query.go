@@ -88,9 +88,9 @@ func AssembleInsertRows(ctx context.Context, b analyze.Binding, cursor exec.RowC
 	}
 	scratch := make([]sqltype.Value, len(b.Targets))
 	defaultSource, _ := cursor.(interface{ rowDefaults() []bool })
-	var copyInsert *CopyInsertionState
-	if producer, ok := cursor.(CopyInsertionCursor); ok && command != nil && command.InsertReturning == nil && (unique || command.PartitionInsert != nil) {
-		copyInsert = NewCopyInsertionState(producer, b)
+	var copyInsert *copyInsertionState
+	if producer, ok := cursor.(copyInsertionCursor); ok && command != nil && command.InsertReturning == nil && (unique || command.PartitionInsert != nil) {
+		copyInsert = newCopyInsertionState(producer, b)
 		unique = false // COPY admission belongs to its genuine flush, not decode.
 	}
 	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx, Parameters: parameters, Input: input, Output: output, Host: runtime}, EvalAdmission: exec.EvalAdmission{DefaultOccurrence: occurrence}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1, Query: query}}
@@ -184,7 +184,7 @@ func AssembleInsertRows(ctx context.Context, b analyze.Binding, cursor exec.RowC
 			continue
 		}
 		if h != nil {
-			result, failure := Before(h, b.Relation, BeforeRow{Relation: b.Ref, Event: BeforeInsert, New: row})
+			result, failure := before(h, b.Relation, BeforeRow{Relation: b.Ref, Event: BeforeInsert, New: row})
 			if failure != nil {
 				return index.WriteBatch{}, failure
 			}

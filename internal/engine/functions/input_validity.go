@@ -22,7 +22,7 @@ type InputValidity struct {
 	ErrorInfo bool
 }
 
-func namedInputValidity(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedInputValidity(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	if raw.Name.Parts[len(raw.Name.Parts)-1].Text != "pg_input_error_info" || raw.Variadic || !declaredTypes(declared, []sqltype.ID{sqltype.Text, sqltype.Text}) {
 		return nil, nil, false
 	}

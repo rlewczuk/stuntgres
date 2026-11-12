@@ -70,7 +70,7 @@ func ltreeLqueryTypes(v catalog.Read, installation *catalog.Installation, index 
 	return left, right, nil
 }
 
-func (p *LtreeProvider) stageLquery(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef, path, query *sqltype.Descriptor) error {
+func (p *ltreeProvider) stageLquery(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef, path, query *sqltype.Descriptor) error {
 	for i, name := range ltreeLqueryNames {
 		left, right := path, query
 		if i == 1 {

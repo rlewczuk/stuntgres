@@ -98,7 +98,7 @@ func TestPLpgSQLConditionalCompiler(t *testing.T) {
 					if instruction.Block != nil {
 						walk(instruction.Block.Statements)
 					}
-					for _, c := range []*PLConditional{instruction.If, instruction.Case} {
+					for _, c := range []*plConditional{instruction.If, instruction.Case} {
 						if c == nil {
 							continue
 						}
@@ -280,23 +280,23 @@ func TestPLpgSQLConditionalValidation(t *testing.T) {
 	d := conditionalUnitDefinition(t, "DECLARE x integer := 7; y integer := 8; BEGIN CASE x WHEN 7,8 THEN x := 9; WHEN 10 THEN x := 11; ELSE x := 12; END CASE; RETURN x; END")
 	for _, tc := range []struct {
 		name    string
-		corrupt func(*PLProgram, *PLConditional)
+		corrupt func(*PLProgram, *plConditional)
 	}{
-		{"missing_search", func(_ *PLProgram, c *PLConditional) { c.Search = nil }},
-		{"foreign_search", func(_ *PLProgram, c *PLConditional) { c.Search = c.Arms[0].Query }},
-		{"missing_arm", func(_ *PLProgram, c *PLConditional) { c.Arms = c.Arms[:1] }},
-		{"reordered_arms", func(_ *PLProgram, c *PLConditional) { c.Arms[0], c.Arms[1] = c.Arms[1], c.Arms[0] }},
-		{"missing_query", func(_ *PLProgram, c *PLConditional) { c.Arms[0].Query = nil }},
-		{"foreign_query", func(_ *PLProgram, c *PLConditional) { c.Arms[0].Query = c.Search }},
-		{"extra_search_slot", func(p *PLProgram, _ *PLConditional) { p.SearchCount++ }},
-		{"cross_owned_slot", func(_ *PLProgram, c *PLConditional) { c.SearchSlot++ }},
-		{"private_name", func(_ *PLProgram, c *PLConditional) { c.SearchName = "user_visible" }},
-		{"missing_else", func(_ *PLProgram, c *PLConditional) { c.Else = nil }},
-		{"wrong_else_presence", func(_ *PLProgram, c *PLConditional) { c.HasElse = !c.HasElse }},
-		{"operator_origin", func(_ *PLProgram, c *PLConditional) { c.Arms[0].OperatorPosition.Character-- }},
-		{"rendered_origin", func(_ *PLProgram, c *PLConditional) { c.Arms[0].DiagnosticItems++ }},
-		{"rendered_query", func(_ *PLProgram, c *PLConditional) { c.Arms[0].DiagnosticQuery += "garbage" }},
-		{"redirected_target", func(p *PLProgram, c *PLConditional) {
+		{"missing_search", func(_ *PLProgram, c *plConditional) { c.Search = nil }},
+		{"foreign_search", func(_ *PLProgram, c *plConditional) { c.Search = c.Arms[0].Query }},
+		{"missing_arm", func(_ *PLProgram, c *plConditional) { c.Arms = c.Arms[:1] }},
+		{"reordered_arms", func(_ *PLProgram, c *plConditional) { c.Arms[0], c.Arms[1] = c.Arms[1], c.Arms[0] }},
+		{"missing_query", func(_ *PLProgram, c *plConditional) { c.Arms[0].Query = nil }},
+		{"foreign_query", func(_ *PLProgram, c *plConditional) { c.Arms[0].Query = c.Search }},
+		{"extra_search_slot", func(p *PLProgram, _ *plConditional) { p.SearchCount++ }},
+		{"cross_owned_slot", func(_ *PLProgram, c *plConditional) { c.SearchSlot++ }},
+		{"private_name", func(_ *PLProgram, c *plConditional) { c.SearchName = "user_visible" }},
+		{"missing_else", func(_ *PLProgram, c *plConditional) { c.Else = nil }},
+		{"wrong_else_presence", func(_ *PLProgram, c *plConditional) { c.HasElse = !c.HasElse }},
+		{"operator_origin", func(_ *PLProgram, c *plConditional) { c.Arms[0].OperatorPosition.Character-- }},
+		{"rendered_origin", func(_ *PLProgram, c *plConditional) { c.Arms[0].DiagnosticItems++ }},
+		{"rendered_query", func(_ *PLProgram, c *plConditional) { c.Arms[0].DiagnosticQuery += "garbage" }},
+		{"redirected_target", func(p *PLProgram, c *plConditional) {
 			c.Arms[0].Statements = slices.Clone(c.Arms[0].Statements)
 			other, ok := p.Root.Statements[0].Block.Bindings["y"]
 			if !ok || other == c.Arms[0].Statements[0].Target.Slot {
@@ -304,7 +304,7 @@ func TestPLpgSQLConditionalValidation(t *testing.T) {
 			}
 			c.Arms[0].Statements[0].Target.Slot = other
 		}},
-		{"foreign_items", func(_ *PLProgram, c *PLConditional) {
+		{"foreign_items", func(_ *PLProgram, c *plConditional) {
 			q := *c.Arms[0].Query
 			in := q.Targets[0].(parser.InListExpr)
 			in.Items = slices.Clone(in.Items)
@@ -312,7 +312,7 @@ func TestPLpgSQLConditionalValidation(t *testing.T) {
 			q.Targets = []parser.Expr{in}
 			c.Arms[0].Query = &q
 		}},
-		{"extra_query_clause", func(_ *PLProgram, c *PLConditional) {
+		{"extra_query_clause", func(_ *PLProgram, c *plConditional) {
 			q := *c.Arms[0].Query
 			q.Where = c.Search.Targets[0]
 			c.Arms[0].Query = &q

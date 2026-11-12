@@ -24,7 +24,7 @@ func TestIndexPropertyExpressionGuardsAndNull(t *testing.T) {
 		return temporalTestLiteral(v)
 	}
 	oid, _ := sqltype.OIDValue(oidType, 403)
-	n := IndexProperty{Info: expr.Info{Usage: boolType.Usage(), Property: expr.Properties{Volatility: expr.Stable}}, Kind: AccessMethodProperty, Args: [3]expr.Expr{literal(oid), literal(sqltype.String(textType, "can_order"))}}
+	n := indexProperty{Info: expr.Info{Usage: boolType.Usage(), Property: expr.Properties{Volatility: expr.Stable}}, Kind: AccessMethodProperty, Args: [3]expr.Expr{literal(oid), literal(sqltype.String(textType, "can_order"))}}
 	value, err := n.Eval(&temporalTestContext{Context: context.Background()})
 	if err == nil {
 		t.Fatal("method inquiry without a catalog runtime succeeded", value)
@@ -37,11 +37,11 @@ func TestIndexPropertyExpressionGuardsAndNull(t *testing.T) {
 			t.Fatal(i, value, err)
 		}
 	}
-	for _, change := range []func(*IndexProperty){
-		func(n *IndexProperty) { n.Kind = 255 }, func(n *IndexProperty) { n.Args[0] = nil },
-		func(n *IndexProperty) { n.Args[2] = literal(oid) }, func(n *IndexProperty) { n.Usage = textType.Usage() },
-		func(n *IndexProperty) { n.Args[0] = literal(sqltype.String(textType, "403")) }, func(n *IndexProperty) { n.Property.Volatility = expr.Immutable },
-		func(n *IndexProperty) { n.oidUsage = oidType.Usage() },
+	for _, change := range []func(*indexProperty){
+		func(n *indexProperty) { n.Kind = 255 }, func(n *indexProperty) { n.Args[0] = nil },
+		func(n *indexProperty) { n.Args[2] = literal(oid) }, func(n *indexProperty) { n.Usage = textType.Usage() },
+		func(n *indexProperty) { n.Args[0] = literal(sqltype.String(textType, "403")) }, func(n *indexProperty) { n.Property.Volatility = expr.Immutable },
+		func(n *indexProperty) { n.oidUsage = oidType.Usage() },
 	} {
 		broken := n
 		change(&broken)
@@ -49,7 +49,7 @@ func TestIndexPropertyExpressionGuardsAndNull(t *testing.T) {
 			t.Fatal("accepted corrupt index property node", broken)
 		}
 	}
-	index := IndexProperty{Info: n.Info, Kind: WholeIndexProperty, Args: [3]expr.Expr{literal(sqltype.String(regType, "0")), literal(sqltype.String(textType, "index_scan"))}, oidUsage: oidType.Usage()}
+	index := indexProperty{Info: n.Info, Kind: WholeIndexProperty, Args: [3]expr.Expr{literal(sqltype.String(regType, "0")), literal(sqltype.String(textType, "index_scan"))}, oidUsage: oidType.Usage()}
 	index.oidPlan, err = sqltype.PlanCoercion(regType.Usage(), oidType.Usage(), sqltype.Implicit)
 	if err != nil {
 		t.Fatal(err)

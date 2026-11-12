@@ -7,23 +7,23 @@ import (
 	"stuntgres/internal/engine/ids"
 )
 
-// PLpgSQLProvider registers the stock bootstrap script. Handler execution stays
+// pLpgSQLProvider registers the stock bootstrap script. Handler execution stays
 // under catalog.PLHandler authority; this is not a scalar ABI or language DDL.
-type PLpgSQLProvider struct{}
+type pLpgSQLProvider struct{}
 
-var StockPLpgSQL = &PLpgSQLProvider{}
+var StockPLpgSQL = &pLpgSQLProvider{}
 
-func (*PLpgSQLProvider) Control() catalog.ExtensionControl {
+func (*pLpgSQLProvider) Control() catalog.ExtensionControl {
 	return catalog.ExtensionControl{Version: "1.0", Trusted: true, Superuser: true, Relocatable: false, Schema: new("pg_catalog"), Comment: new("PL/pgSQL procedural language")}
 }
-func (*PLpgSQLProvider) Versions() catalog.ExtensionVersions {
+func (*pLpgSQLProvider) Versions() catalog.ExtensionVersions {
 	return catalog.ExtensionVersions{Bases: []string{"1.0"}}
 }
-func (p *PLpgSQLProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
+func (p *pLpgSQLProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
 	return ValidateCurrentInstallation(v, e, p)
 }
 
-func (p *PLpgSQLProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
+func (p *pLpgSQLProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
 	if p != StockPLpgSQL || ext.Version != "1.0" || ext.TargetNamespace != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}) {
 		return fmt.Errorf("stuntgres: invalid plpgsql script target")
 	}
@@ -69,7 +69,7 @@ func (p *PLpgSQLProvider) Stage(stage Stage, ext *catalog.Extension, owner autho
 	return stage.Create(language)
 }
 
-func (p *PLpgSQLProvider) validateRecipe(v catalog.Read, e *catalog.Extension) error {
+func (p *pLpgSQLProvider) validateRecipe(v catalog.Read, e *catalog.Extension) error {
 	if len(e.Members) != 4 || e.Version != "1.0" {
 		return InvalidProviderDescriptor()
 	}

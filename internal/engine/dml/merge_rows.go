@@ -182,12 +182,12 @@ func AssembleMergeRows(h Host, in MergeInput, cursor exec.RowCursor, state *exec
 			evaluation.QueryProvenance = provenance[index*width : (index+1)*width]
 		}
 	}
-	var pairs []MergeCandidate
+	var pairs []mergeCandidate
 	var targetMatched []bool
 	if b.Merge.HasBySource {
 		targetMatched = make([]bool, target.Count())
 	}
-	capture := func(i int, class parser.MergeMatch, source int) MergeCandidate {
+	capture := func(i int, class parser.MergeMatch, source int) mergeCandidate {
 		slot := target.RawIndex(i)
 		var old storage.RowVersion
 		if sourceCount == 0 {
@@ -202,7 +202,7 @@ func AssembleMergeRows(h Host, in MergeInput, cursor exec.RowCursor, state *exec
 			deletion.Own = true
 			deletion.Ordinal -= len(target.Committed)
 		}
-		return MergeCandidate{UpdateCandidate: UpdateCandidate{RowVersion: old, Slot: slot, SourceIndex: source}, Class: class, Deletion: deletion}
+		return mergeCandidate{UpdateCandidate: UpdateCandidate{RowVersion: old, Slot: slot, SourceIndex: source}, Class: class, Deletion: deletion}
 	}
 	for j := range sourceCount {
 		if presenceCount != 0 {
@@ -219,7 +219,7 @@ func AssembleMergeRows(h Host, in MergeInput, cursor exec.RowCursor, state *exec
 			targetPass.Emit()
 			copy(frame, old.Values)
 			evaluation.PhysicalTable, evaluation.PhysicalVersion = b.Ref, old
-			truth, err := MergeMatches(&evaluation, b.Merge.On)
+			truth, err := mergeMatches(&evaluation, b.Merge.On)
 			if err != nil {
 				targetPass.EndWork()
 				return nil, err
@@ -235,7 +235,7 @@ func AssembleMergeRows(h Host, in MergeInput, cursor exec.RowCursor, state *exec
 		}
 		targetPass.EndWork()
 		if !matched && b.Merge.HasByTarget {
-			pairs = append(pairs, MergeCandidate{UpdateCandidate: UpdateCandidate{SourceIndex: j}, Class: parser.MergeNotMatched})
+			pairs = append(pairs, mergeCandidate{UpdateCandidate: UpdateCandidate{SourceIndex: j}, Class: parser.MergeNotMatched})
 			candidates.Emit()
 		}
 	}
@@ -313,7 +313,7 @@ func appendMergeAction(h Host, b analyze.Binding, result *MergeRows, pending *in
 				return err
 			}
 		}
-		before, failure := Before(h, b.Relation, BeforeRow{Relation: b.Ref, Event: BeforeDelete, Old: old.Values})
+		before, failure := before(h, b.Relation, BeforeRow{Relation: b.Ref, Event: BeforeDelete, Old: old.Values})
 		if failure != nil {
 			return failure
 		}
@@ -321,7 +321,7 @@ func appendMergeAction(h Host, b analyze.Binding, result *MergeRows, pending *in
 			return nil
 		}
 		if mergeAlreadyAccepted(accepted, old) {
-			return MergeCardinalityError()
+			return mergeCardinalityError()
 		}
 		// Initial DELETE owns rowUpdate before following a predecessor; an
 		// initial UPDATE restarts under the hasDelete strong-mode union.
@@ -330,7 +330,7 @@ func appendMergeAction(h Host, b analyze.Binding, result *MergeRows, pending *in
 		}
 		*excluded = append(*excluded, old)
 		accepted[old.Version] = true
-		result.Actions = append(result.Actions, MergeActionRow{Action: arm.Action, Deletion: deletion, Expected: old.Version})
+		result.Actions = append(result.Actions, mergeActionRow{Action: arm.Action, Deletion: deletion, Expected: old.Version})
 		return nil
 	}
 	row := projected
@@ -362,8 +362,8 @@ func appendMergeAction(h Host, b analyze.Binding, result *MergeRows, pending *in
 			}
 		}
 		if b.Relation.HasTriggers() {
-			targets := UpdateTargetAttributes(h, b.Ref, b.Relation, arm.Input.Targets, nil)
-			before, failure := Before(h, b.Relation, BeforeRow{Relation: b.Ref, Event: BeforeUpdate, Old: old.Values, New: row, Targets: targets})
+			targets := updateTargetAttributes(h, b.Ref, b.Relation, arm.Input.Targets, nil)
+			before, failure := before(h, b.Relation, BeforeRow{Relation: b.Ref, Event: BeforeUpdate, Old: old.Values, New: row, Targets: targets})
 			if failure != nil {
 				return failure
 			}
@@ -389,7 +389,7 @@ func appendMergeAction(h Host, b analyze.Binding, result *MergeRows, pending *in
 	if arm.Action == parser.MergeUpdateAction {
 		// Demanded projection/constraints precede second-modification arbitration.
 		if mergeAlreadyAccepted(accepted, old) {
-			return MergeCardinalityError()
+			return mergeCardinalityError()
 		}
 		keyChanged, err := UniqueKeyChanged(h, b.Ref, old.Values, row)
 		if err != nil {
@@ -428,7 +428,7 @@ func appendMergeAction(h Host, b analyze.Binding, result *MergeRows, pending *in
 	if arm.Action == parser.MergeUpdateAction {
 		accepted[old.Version] = true
 	}
-	result.Actions = append(result.Actions, MergeActionRow{Action: arm.Action, Payload: len(result.Values), UpdateMode: actionMode})
+	result.Actions = append(result.Actions, mergeActionRow{Action: arm.Action, Payload: len(result.Values), UpdateMode: actionMode})
 	result.Predecessors = append(result.Predecessors, predecessor)
 	result.Append(candidate)
 	return nil
@@ -442,14 +442,14 @@ func mergeFollowChainStrong(h Host, b analyze.Binding) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return MergeFollowStrong(b.Merge, unique.KeySlots), nil
+	return mergeFollowStrong(b.Merge, unique.KeySlots), nil
 }
 
-func newMergeReturningOutput(b analyze.Binding, output sqltype.OutputEnvironment) *MergeReturningOutput {
+func newMergeReturningOutput(b analyze.Binding, output sqltype.OutputEnvironment) *mergeReturningOutput {
 	if b.Returning == nil {
 		return nil
 	}
 	rows := exec.NewFinalRows(b.Returning.Schema, 0)
 	rows.Output = output
-	return &MergeReturningOutput{Returning: b.Returning, Rows: rows, Frame: make([]sqltype.Value, b.Merge.TargetWidth+b.Merge.SourceWidth)}
+	return &mergeReturningOutput{Returning: b.Returning, Rows: rows, Frame: make([]sqltype.Value, b.Merge.TargetWidth+b.Merge.SourceWidth)}
 }

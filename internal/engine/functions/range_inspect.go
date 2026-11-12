@@ -73,7 +73,7 @@ func NewRangeInspect(info expr.Info, operation sqltype.RangeInspectOperation, ar
 	return RangeInspect{info, plan, args}, err
 }
 
-func ResolveRangeInspect(operation sqltype.RangeInspectOperation, visible bool, args []Argument) (*sqltype.Descriptor, Resolution) {
+func resolveRangeInspect(operation sqltype.RangeInspectOperation, visible bool, args []Argument) (*sqltype.Descriptor, resolution) {
 	if !visible || len(args) < 1 || len(args) > 2 || operation != sqltype.RangeMerge && len(args) != 1 {
 		return nil, Missing
 	}
@@ -90,7 +90,7 @@ func ResolveRangeInspect(operation sqltype.RangeInspectOperation, visible bool, 
 	}
 	if selected == nil {
 		if operation == sqltype.RangeMerge || operation == sqltype.RangeConstruct {
-			return nil, UnknownPolymorphic
+			return nil, unknownPolymorphic
 		}
 		return nil, Ambiguous
 	}
@@ -106,7 +106,7 @@ func ResolveRangeInspect(operation sqltype.RangeInspectOperation, visible bool, 
 	}
 	return selected, Resolved
 }
-func CoerceRangeInspectArguments(b ArgumentCoercer, args []Argument, target sqltype.Usage, name string) ([]expr.Expr, error) {
+func coerceRangeInspectArguments(b argumentCoercer, args []Argument, target sqltype.Usage, name string) ([]expr.Expr, error) {
 	result := make([]expr.Expr, len(args))
 	for i, arg := range args {
 		value, err := b.CoerceArgument(arg, CoercionRequest{Intent: ConditionalArgument, Target: target, Label: name})
@@ -117,7 +117,7 @@ func CoerceRangeInspectArguments(b ArgumentCoercer, args []Argument, target sqlt
 	}
 	return result, nil
 }
-func RangeInspectIntrinsicRule() expr.IntrinsicPropertyRule { return expr.ExactImmutable }
+func rangeInspectIntrinsicRule() expr.IntrinsicPropertyRule { return expr.ExactImmutable }
 
 func (e RangeInspect) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 

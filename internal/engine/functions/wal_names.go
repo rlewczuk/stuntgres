@@ -80,9 +80,9 @@ func (m WALNameMetadata) Split(name string) (uint64, int64, error) {
 type WALNameKind uint8
 
 const (
-	WALFileName WALNameKind = iota
-	WALFileNameOffset
-	WALSplitFileName
+	walFileName WALNameKind = iota
+	walFileNameOffset
+	walSplitFileName
 )
 
 var walNameNames = [...]string{"pg_walfile_name", "pg_walfile_name_offset", "pg_split_walfile_name"}
@@ -94,13 +94,13 @@ func (k WALNameKind) Name() string {
 	return walNameNames[k]
 }
 func (k WALNameKind) input() sqltype.ID {
-	if k == WALSplitFileName {
+	if k == walSplitFileName {
 		return sqltype.Text
 	}
 	return sqltype.PgLSN
 }
 func (k WALNameKind) fields() ([2]string, [2]sqltype.ID) {
-	if k == WALSplitFileName {
+	if k == walSplitFileName {
 		return [2]string{"segment_number", "timeline_id"}, [2]sqltype.ID{sqltype.Numeric, sqltype.Int8}
 	}
 	return [2]string{"file_name", "file_offset"}, [2]sqltype.ID{sqltype.Text, sqltype.Int4}
@@ -125,7 +125,7 @@ func (n WALName) Validate() error {
 	if u.Type == nil || u.Type.ID() != n.Kind.input() || !u.Type.Concrete() || u != u.Type.Usage() {
 		return fmt.Errorf("stuntgres: invalid WAL name operand")
 	}
-	if n.Kind == WALFileName {
+	if n.Kind == walFileName {
 		if n.Usage.Type.ID() != sqltype.Text {
 			return fmt.Errorf("stuntgres: invalid WAL name result")
 		}
@@ -159,7 +159,7 @@ func (n WALName) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if value.IsNull() {
 		return sqltype.Null(n.Usage.Type), nil
 	}
-	if n.Kind == WALSplitFileName {
+	if n.Kind == walSplitFileName {
 		name, err := value.Text()
 		if err != nil {
 			return sqltype.Value{}, err
@@ -187,7 +187,7 @@ func (n WALName) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	if n.Kind == WALFileName {
+	if n.Kind == walFileName {
 		return sqltype.String(n.Usage.Type, name), nil
 	}
 	fields := make([]sqltype.Value, 2)

@@ -12,8 +12,8 @@ import (
 	"stuntgres/internal/parser"
 )
 
-// ThesaurusInput is detached compiler input. It retains no caller authority.
-type ThesaurusInput struct {
+// thesaurusInput is detached compiler input. It retains no caller authority.
+type thesaurusInput struct {
 	Resource, LogicalName string
 	Normalizer            *catalog.TSDictionary
 	Template              *catalog.TSTemplate
@@ -74,12 +74,12 @@ func (h normalizerLookupHost) SearchNamespaces(auth ddl.Authority, name parser.O
 
 // CaptureThesaurusInput runs under the catalog mutex, without resource I/O or
 // callbacks. Resolution errors are delivered after resource validation.
-func CaptureThesaurusInput(h DictionaryHost, auth ddl.Authority, template *catalog.TSTemplate, options []catalog.DictionaryOption) (*ThesaurusInput, error) {
+func CaptureThesaurusInput(h DictionaryHost, auth ddl.Authority, template *catalog.TSTemplate, options []catalog.DictionaryOption) (*thesaurusInput, error) {
 	if dictionaryCapability(h.AccessView(auth).Catalog, template) != 5 {
 		return nil, nil
 	}
 	resource, logical, readResource, optionError := thesaurusOptionInputs(options)
-	input := &ThesaurusInput{Resource: resource, LogicalName: logical, ReadResource: readResource, OptionError: optionError}
+	input := &thesaurusInput{Resource: resource, LogicalName: logical, ReadResource: readResource, OptionError: optionError}
 	if optionError != nil {
 		return input, nil
 	}
@@ -109,7 +109,7 @@ func CaptureThesaurusInput(h DictionaryHost, auth ddl.Authority, template *catal
 	return input, nil
 }
 
-func (input *ThesaurusInput) Compile(ctx context.Context, borrowed expr.DictionaryLexizer) (catalog.DictionaryRuntime, error) {
+func (input *thesaurusInput) Compile(ctx context.Context, borrowed expr.DictionaryLexizer) (catalog.DictionaryRuntime, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -129,7 +129,7 @@ func (input *ThesaurusInput) Compile(ctx context.Context, borrowed expr.Dictiona
 	return functions.CompileThesaurusDictionary(ctx, rules, input.Normalizer.Runtime, borrowed)
 }
 
-func (input *ThesaurusInput) Current(view catalog.Read) bool {
+func (input *thesaurusInput) Current(view catalog.Read) bool {
 	if input == nil {
 		return true
 	}

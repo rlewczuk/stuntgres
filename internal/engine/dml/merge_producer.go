@@ -28,7 +28,7 @@ type mergeProducer struct {
 	schema                                 string
 	targetRaw                              map[ids.VersionID]uint32
 	state                                  *exec.State
-	pairs                                  []MergeCandidate
+	pairs                                  []mergeCandidate
 	sources, nullSource, frame             []sqltype.Value
 	width                                  int
 	occurrences, provenance, presenceSlots []int
@@ -38,12 +38,12 @@ type mergeProducer struct {
 	presenceCount                          int
 	evaluation                             exec.Context
 	unique, physicalReturning              bool
-	output                                 *MergeReturningOutput
+	output                                 *mergeReturningOutput
 	accepted                               map[ids.VersionID]bool
 	excluded                               []storage.RowVersion
 }
 
-func (p *mergeProducer) producePair(ctx context.Context, h Host, rows *MergeRows, output *MergeReturningOutput, pairIndex int, late, acceptNow bool) error {
+func (p *mergeProducer) producePair(ctx context.Context, h Host, rows *MergeRows, output *mergeReturningOutput, pairIndex int, late, acceptNow bool) error {
 	b, candidate := p.binding, p.pairs[pairIndex]
 retryPair:
 	for {
@@ -118,7 +118,7 @@ retryPair:
 		}
 		setFrame()
 		if class == parser.MergeMatched && (late || b.Merge.HasBySource) {
-			matched, err := MergeMatches(evaluation, b.Merge.On)
+			matched, err := mergeMatches(evaluation, b.Merge.On)
 			if err != nil {
 				return err
 			}
@@ -189,7 +189,7 @@ retryPair:
 				old = current.Version
 				setFrame()
 				if class == parser.MergeMatched {
-					matched, err := MergeMatches(evaluation, b.Merge.On)
+					matched, err := mergeMatches(evaluation, b.Merge.On)
 					if err != nil {
 						return err
 					}
@@ -327,7 +327,7 @@ func (p *mergeProducer) discardPair(h Host, rows *MergeRows, pairIndex int) (int
 				delete(p.accepted, rows.Predecessors[action.Payload].Version)
 			}
 			candidate := rows.WriteBatch.Candidate(action.Payload)
-			DiscardExclusion(h, &candidate)
+			discardExclusion(h, &candidate)
 			payloadFirst = min(payloadFirst, action.Payload)
 			payloadLast = max(payloadLast, action.Payload+1)
 		}

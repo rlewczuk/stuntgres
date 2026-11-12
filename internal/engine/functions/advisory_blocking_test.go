@@ -24,7 +24,7 @@ func TestAdvisoryNodeRuntimeDemand(t *testing.T) {
 			name = "pg_try_advisory_xact_lock"
 		}
 		var order []int
-		n := Advisory{Info: expr.Info{Usage: types[sqltype.Bool].Usage(), Property: expr.Properties{Volatility: expr.Volatile}}, Name: name, Mode: AdvisoryExclusive, Action: AdvisoryTry, Lifetime: lifetime, Args: []expr.Expr{
+		n := Advisory{Info: expr.Info{Usage: types[sqltype.Bool].Usage(), Property: expr.Properties{Volatility: expr.Volatile}}, Name: name, Mode: advisoryExclusive, Action: AdvisoryTry, Lifetime: lifetime, Args: []expr.Expr{
 			formatUnitArgument{Info: expr.Info{Usage: types[sqltype.Int4].Usage()}, value: sqltype.Null(types[sqltype.Int4]), order: &order, index: 0},
 			formatUnitArgument{Info: expr.Info{Usage: types[sqltype.Int4].Usage()}, value: one, order: &order, index: 1},
 		}}
@@ -45,7 +45,7 @@ func TestAdvisoryNodeProtocols(t *testing.T) {
 	types := formatUnitTypes()
 	a := &captureMarker{Info: expr.Info{Usage: types[sqltype.Int4].Usage()}, index: 0}
 	b := &captureMarker{Info: a.Info, index: 1}
-	n := Advisory{Info: expr.Info{Usage: types[sqltype.Bool].Usage(), Property: expr.Properties{Volatility: expr.Volatile}}, Name: "pg_try_advisory_xact_lock", Mode: AdvisoryExclusive, Action: AdvisoryTry, Lifetime: AdvisoryTransaction, Args: []expr.Expr{a, b}}
+	n := Advisory{Info: expr.Info{Usage: types[sqltype.Bool].Usage(), Property: expr.Properties{Volatility: expr.Volatile}}, Name: "pg_try_advisory_xact_lock", Mode: advisoryExclusive, Action: AdvisoryTry, Lifetime: AdvisoryTransaction, Args: []expr.Expr{a, b}}
 	if !n.ValidStored() {
 		t.Fatal("valid recipe rejected")
 	}

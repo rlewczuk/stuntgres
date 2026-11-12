@@ -30,21 +30,21 @@ func (e DatetimeTrunc) Eval(c expr.Context) (sqltype.Value, error) {
 
 var datetimeTruncCandidates = [...]sqltype.ID{sqltype.Timestamp, sqltype.Timestamptz, sqltype.Interval}
 
-type DatetimeTruncPreparation struct {
+type datetimeTruncPreparation struct {
 	candidates []sqltype.ID
 	valid      bool
 	Demand     TemporalDemand
 }
 
-func PrepareDatetimeTrunc(visible, variadic bool, args []Argument) DatetimeTruncPreparation {
+func prepareDatetimeTrunc(visible, variadic bool, args []Argument) datetimeTruncPreparation {
 	if !visible || variadic || (len(args) != 2 && len(args) != 3) {
-		return DatetimeTruncPreparation{}
+		return datetimeTruncPreparation{}
 	}
-	p := DatetimeTruncPreparation{valid: true}
+	p := datetimeTruncPreparation{valid: true}
 	for _, i := range [...]int{0, 2} {
 		if i < len(args) {
 			if d := args[i].Usage.Type; d != nil && d.BaseType().ID() != sqltype.Text {
-				p.Demand |= NeedText
+				p.Demand |= needText
 			}
 		}
 	}
@@ -62,9 +62,9 @@ func PrepareDatetimeTrunc(visible, variadic bool, args []Argument) DatetimeTrunc
 	return p
 }
 
-func ResolveDatetimeTrunc(prepared DatetimeTruncPreparation, operands []Argument, types TemporalTypes) TemporalSelection {
+func resolveDatetimeTrunc(prepared datetimeTruncPreparation, operands []Argument, types temporalTypes) temporalSelection {
 	if !prepared.valid {
-		return TemporalSelection{Resolution: Missing}
+		return temporalSelection{Resolution: Missing}
 	}
 
 	for _, i := range []int{0, 2} {
@@ -73,7 +73,7 @@ func ResolveDatetimeTrunc(prepared DatetimeTruncPreparation, operands []Argument
 		}
 		if d := operands[i].Usage.Type; d != nil && d.BaseType().ID() != sqltype.Text {
 			if _, err := sqltype.PlanCoercion(operands[i].Usage, types.Usage(sqltype.Text), sqltype.Implicit); err != nil {
-				return TemporalSelection{Resolution: Missing}
+				return temporalSelection{Resolution: Missing}
 			}
 		}
 	}
@@ -82,10 +82,10 @@ func ResolveDatetimeTrunc(prepared DatetimeTruncPreparation, operands []Argument
 		if d := operands[1].Usage.Type; d != nil {
 			source := d.BaseType().ID()
 			if source == sqltype.Timestamp || source == sqltype.Date {
-				return TemporalSelection{Unsupported: "date_trunc with time zone requires timestamp with time zone"}
+				return temporalSelection{Unsupported: "date_trunc with time zone requires timestamp with time zone"}
 			}
 			if source != sqltype.Timestamptz {
-				return TemporalSelection{Resolution: Missing}
+				return temporalSelection{Resolution: Missing}
 			}
 		}
 	} else {
@@ -125,10 +125,10 @@ func ResolveDatetimeTrunc(prepared DatetimeTruncPreparation, operands []Argument
 			}
 		}
 		if matches == 0 {
-			return TemporalSelection{Resolution: Missing}
+			return temporalSelection{Resolution: Missing}
 		}
 		if matches > 1 {
-			return TemporalSelection{Resolution: Ambiguous}
+			return temporalSelection{Resolution: Ambiguous}
 		}
 	}
 	input := selected
@@ -136,10 +136,10 @@ func ResolveDatetimeTrunc(prepared DatetimeTruncPreparation, operands []Argument
 		input = sqltype.Time
 	}
 
-	return TemporalSelection{Selected: selected, Input: input}
+	return temporalSelection{Selected: selected, Input: input}
 }
 
-func DatetimeTruncIntrinsicStable(selected sqltype.ID, count int) bool {
+func datetimeTruncIntrinsicStable(selected sqltype.ID, count int) bool {
 	return selected == sqltype.Timestamptz && count == 2
 }
 

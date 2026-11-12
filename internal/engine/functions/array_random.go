@@ -12,14 +12,14 @@ import (
 type ArrayRandomKind uint8
 
 const (
-	ArrayShuffle ArrayRandomKind = iota + 1
+	arrayShuffle ArrayRandomKind = iota + 1
 	ArraySample
 )
 
-func ArrayRandomFunction(name string) ArrayRandomKind {
+func arrayRandomFunction(name string) ArrayRandomKind {
 	switch name {
 	case "array_shuffle":
-		return ArrayShuffle
+		return arrayShuffle
 	case "array_sample":
 		return ArraySample
 	}
@@ -27,7 +27,7 @@ func ArrayRandomFunction(name string) ArrayRandomKind {
 }
 func (k ArrayRandomKind) Name() string {
 	switch k {
-	case ArrayShuffle:
+	case arrayShuffle:
 		return "array_shuffle"
 	case ArraySample:
 		return "array_sample"
@@ -36,7 +36,7 @@ func (k ArrayRandomKind) Name() string {
 }
 func (k ArrayRandomKind) Arity() int {
 	switch k {
-	case ArrayShuffle:
+	case arrayShuffle:
 		return 1
 	case ArraySample:
 		return 2
@@ -122,7 +122,7 @@ func (e ArrayRandom) Eval(c expr.Context) (sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return sqltype.Value{}, err
 	}
-	if e.Kind == ArrayShuffle && total < 2 {
+	if e.Kind == arrayShuffle && total < 2 {
 		return a, nil
 	}
 	if n == 0 {

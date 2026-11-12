@@ -107,7 +107,7 @@ func bindAmcheck(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	n.Info = b.Info(b.Type(sqltype.Void).Usage(), raw.Pos, properties)
 	return routine.Attach(n)
 }
-func namedAmcheck(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedAmcheck(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	slots, valid := amcheckSlots(raw)
 	if !valid || raw.Variadic || len(declared) != len(args) {
 		return nil, nil, false

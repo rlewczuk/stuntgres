@@ -28,12 +28,12 @@ func bindDatetimeZone(b Binder, raw parser.FunctionExpr, visible bool) (expr.Exp
 	resolutionError := func(ambiguous bool) (expr.Expr, error) {
 		names := make([]string, len(operands))
 		for i, o := range operands {
-			names[i] = DiagnosticNameOrUnknown(o.Usage.Type)
+			names[i] = diagnosticNameOrUnknown(o.Usage.Type)
 		}
-		return nil, NotedResolutionError(b, raw.Name, raw.Pos, names, ambiguous)
+		return nil, notedResolutionError(b, raw.Name, raw.Pos, names, ambiguous)
 	}
-	prepared := PrepareDatetimeZone(name, visible, raw.Variadic, operands)
-	signature := ResolveDatetimeZone(prepared, name, operands, TemporalTypesFor(b, prepared.Demand))
+	prepared := prepareDatetimeZone(name, visible, raw.Variadic, operands)
+	signature := resolveDatetimeZone(prepared, name, operands, temporalTypesFor(b, prepared.Demand))
 	if signature.Resolution != Resolved {
 		return resolutionError(signature.Resolution == Ambiguous)
 	}

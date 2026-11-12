@@ -25,7 +25,7 @@ func bindStringAggregate(b AggregateBinder, raw parser.AggregateExpr, name parse
 		}
 		if operands != nil {
 			operands[i] = o
-			types[i] = DiagnosticNameOrUnknown(o.Usage.Type)
+			types[i] = diagnosticNameOrUnknown(o.Usage.Type)
 		}
 	}
 	filter, err := b.AnalyzeAggregateFilter(raw)

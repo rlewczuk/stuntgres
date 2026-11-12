@@ -57,7 +57,7 @@ type BackupControl struct {
 	Slots [2]uint8
 }
 
-func namedBackupControl(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedBackupControl(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	kind := backupControlKind(raw.Name.Parts[len(raw.Name.Parts)-1].Text)
 	labels, inputs, required := kind.formals()
 	if kind.Name() == "" || !declaredTypes(declared, inputs) {

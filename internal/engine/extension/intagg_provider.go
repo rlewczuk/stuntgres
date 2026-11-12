@@ -8,15 +8,15 @@ import (
 	"stuntgres/internal/engine/ids"
 )
 
-type IntaggProvider struct{ control catalog.ExtensionControl }
+type intaggProvider struct{ control catalog.ExtensionControl }
 
 // Control implements catalog.ExtensionImplementation.
-func (p *IntaggProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
-func (p *IntaggProvider) Versions() catalog.ExtensionVersions {
+func (p *intaggProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
+func (p *intaggProvider) Versions() catalog.ExtensionVersions {
 	return catalog.ExtensionVersions{Bases: []string{"1.1"}}
 }
 
-var StockIntagg = &IntaggProvider{control: catalog.ExtensionControl{Version: "1.1", Superuser: true, Relocatable: true, Comment: new("integer aggregator and enumerator (obsolete)")}}
+var StockIntagg = &intaggProvider{control: catalog.ExtensionControl{Version: "1.1", Superuser: true, Relocatable: true, Comment: new("integer aggregator and enumerator (obsolete)")}}
 
 var IntaggMembers = [...]struct {
 	Name       string
@@ -33,7 +33,7 @@ var IntaggMembers = [...]struct {
 	{"int_array_enum", "1007", 23, true, catalog.FunctionRoutine, "array_unnest", expr.Immutable},
 }
 
-func (p *IntaggProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
+func (p *intaggProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid intagg manifest") }
 	if !currentManifest(v, ext) {
 		return invalid()
@@ -53,6 +53,6 @@ func (p *IntaggProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) 
 	return nil
 }
 
-func (p *IntaggProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
+func (p *intaggProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, proc, p)
 }

@@ -7,8 +7,8 @@ import (
 	"stuntgres/internal/engine/ids"
 )
 
-// InstalledTypeRole pairs a canonical recipe key with its current descriptor.
-type InstalledTypeRole struct {
+// installedTypeRole pairs a canonical recipe key with its current descriptor.
+type installedTypeRole struct {
 	Name string
 	Type *catalog.Type
 }
@@ -16,7 +16,7 @@ type InstalledTypeRole struct {
 // InstalledTypes resolves independently declared types from the validated
 // manifest, not mutable names. Generated companions follow their primary type
 // during SQL replay; MemberTypeRole also identifies direct-member companions.
-func InstalledTypes(v catalog.Read, ext *catalog.Extension) ([]InstalledTypeRole, error) {
+func InstalledTypes(v catalog.Read, ext *catalog.Extension) ([]installedTypeRole, error) {
 	if ext == nil || ext.Installation == nil {
 		return nil, fmt.Errorf("stuntgres: missing installed type recipe")
 	}
@@ -31,19 +31,19 @@ func InstalledTypes(v catalog.Read, ext *catalog.Extension) ([]InstalledTypeRole
 		if !ok || !catalog.SameInstallation(typ, ext.Installation) {
 			return nil, fmt.Errorf("stuntgres: missing installed dblink type role")
 		}
-		return []InstalledTypeRole{{dblinkPkeyTypeRole, typ}}, nil
+		return []installedTypeRole{{dblinkPkeyTypeRole, typ}}, nil
 	case "tablefunc":
 		if err := StockTablefunc.ValidateExtension(v, ext); err != nil {
 			return nil, err
 		}
-		roles := make([]InstalledTypeRole, 0, 3)
+		roles := make([]installedTypeRole, 0, 3)
 		for n := 2; n <= 4; n++ {
 			slot := tablefuncCrosstabStart + 1 + 2*(n-2)
 			typ, ok := v.Type(ext.Installation.Members[slot])
 			if !ok || !catalog.SameInstallation(typ, ext.Installation) {
 				return nil, fmt.Errorf("stuntgres: missing installed type role")
 			}
-			roles = append(roles, InstalledTypeRole{tablefuncTypeRole(slot), typ})
+			roles = append(roles, installedTypeRole{tablefuncTypeRole(slot), typ})
 		}
 		return roles, nil
 	case "cube":
@@ -53,13 +53,13 @@ func InstalledTypes(v catalog.Read, ext *catalog.Extension) ([]InstalledTypeRole
 		if err := StockIntarray.ValidateExtension(v, ext); err != nil {
 			return nil, err
 		}
-		roles := make([]InstalledTypeRole, 2)
+		roles := make([]installedTypeRole, 2)
 		for i, name := range intarrayTypeNames {
 			typ, ok := v.Type(ext.Installation.Members[i*3])
 			if !ok || !catalog.SameInstallation(typ, ext.Installation) {
 				return nil, fmt.Errorf("stuntgres: missing installed intarray type role")
 			}
-			roles[i] = InstalledTypeRole{name, typ}
+			roles[i] = installedTypeRole{name, typ}
 		}
 		return roles, nil
 	case "seg":
@@ -69,13 +69,13 @@ func InstalledTypes(v catalog.Read, ext *catalog.Extension) ([]InstalledTypeRole
 		if err := StockLtree.ValidateExtension(v, ext); err != nil {
 			return nil, err
 		}
-		roles := make([]InstalledTypeRole, len(ltreeRecipes))
+		roles := make([]installedTypeRole, len(ltreeRecipes))
 		for i, recipe := range ltreeRecipes {
 			t, ok := v.Type(ext.Installation.Members[recipe.slot])
 			if !ok {
 				return nil, fmt.Errorf("stuntgres: missing installed type role")
 			}
-			roles[i] = InstalledTypeRole{recipe.name, t}
+			roles[i] = installedTypeRole{recipe.name, t}
 		}
 		return roles, nil
 	case "hstore":
@@ -88,13 +88,13 @@ func InstalledTypes(v catalog.Read, ext *catalog.Extension) ([]InstalledTypeRole
 		if err := StockIsn.ValidateExtension(v, ext); err != nil {
 			return nil, err
 		}
-		roles := make([]InstalledTypeRole, len(isnRecipes))
+		roles := make([]installedTypeRole, len(isnRecipes))
 		for i, recipe := range isnRecipes {
 			t, ok := v.Type(ext.Installation.Members[recipe.slot])
 			if !ok {
 				return nil, fmt.Errorf("stuntgres: missing installed type role")
 			}
-			roles[i] = InstalledTypeRole{recipe.name, t}
+			roles[i] = installedTypeRole{recipe.name, t}
 		}
 		return roles, nil
 	case "earthdistance":
@@ -113,7 +113,7 @@ func InstalledTypes(v catalog.Read, ext *catalog.Extension) ([]InstalledTypeRole
 	if !ok || !catalog.SameInstallation(t, ext.Installation) {
 		return nil, fmt.Errorf("stuntgres: missing installed type role")
 	}
-	return []InstalledTypeRole{{name, t}}, nil
+	return []installedTypeRole{{name, t}}, nil
 }
 
 func MemberTypeRole(v catalog.Read, ext *catalog.Extension, t *catalog.Type) (string, error) {

@@ -10,7 +10,7 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func (p *ModdatetimeProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
+func (p *moddatetimeProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
 	oid, err := stage.AllocateOID()
 	if err != nil {
 		return err

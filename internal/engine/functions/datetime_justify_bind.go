@@ -27,12 +27,12 @@ func bindDatetimeJustify(b Binder, raw parser.FunctionExpr, visible bool) (expr.
 	signature := func() (expr.Expr, error) {
 		names := make([]string, len(operands))
 		for i, o := range operands {
-			names[i] = DiagnosticNameOrUnknown(o.Usage.Type)
+			names[i] = diagnosticNameOrUnknown(o.Usage.Type)
 		}
 		return nil, b.SignatureError(raw.Name, raw.Pos, names)
 	}
 	target := b.Type(sqltype.Interval)
-	selection := ResolveDatetimeJustify(visible, raw.Variadic, operands, target.Usage())
+	selection := resolveDatetimeJustify(visible, raw.Variadic, operands, target.Usage())
 	if selection.Resolution == Missing {
 		return signature()
 	}

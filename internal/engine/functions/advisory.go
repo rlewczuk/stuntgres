@@ -9,7 +9,7 @@ import (
 )
 
 func advisoryDefinition(name string) (mode AdvisoryMode, action AdvisoryAction, lifetime AdvisoryLifetime, id sqltype.ID, ok bool) {
-	mode, action, id, ok = AdvisoryExclusive, AdvisoryAcquire, sqltype.Void, true
+	mode, action, id, ok = advisoryExclusive, advisoryAcquire, sqltype.Void, true
 	switch name {
 	case "pg_advisory_lock":
 	case "pg_advisory_lock_shared":

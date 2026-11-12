@@ -31,7 +31,7 @@ type Command struct {
 	Partition
 	RLS            view.RowSecurity
 	BeforeCaptures map[BeforeKey]BeforeCapture
-	BeforeTargets  []BeforeTargets
+	BeforeTargets  []beforeTargets
 	// Capture belongs only to this static PL command, never nested mutations.
 	Capture *CaptureCardinality
 }

@@ -26,10 +26,10 @@ func postgresOptionValue(options []catalog.ForeignOption, name, fallback string)
 func postgresSQLError(code, message string) error {
 	return sqlstate.New(code, message)
 }
-func (*PostgresFDWProvider) GetForeignRelSize(ctx context.Context, request catalog.ForeignRequest) (catalog.ForeignRelSize, error) {
+func (*postgresFDWProvider) GetForeignRelSize(ctx context.Context, request catalog.ForeignRequest) (catalog.ForeignRelSize, error) {
 	return catalog.ForeignRelSize{Rows: 1000, Width: float64(32 * len(request.RequiredAttributes))}, ctx.Err()
 }
-func (*PostgresFDWProvider) GetForeignPaths(ctx context.Context, request catalog.ForeignRequest, size catalog.ForeignRelSize) ([]catalog.ForeignPath, error) {
+func (*postgresFDWProvider) GetForeignPaths(ctx context.Context, request catalog.ForeignRequest, size catalog.ForeignRelSize) ([]catalog.ForeignPath, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -57,7 +57,7 @@ func (*PostgresFDWProvider) GetForeignPaths(ctx context.Context, request catalog
 	total := min(startup+size.Rows*tuple, math.MaxFloat64)
 	return []catalog.ForeignPath{{StartupCost: startup, TotalCost: total, Attributes: slices.Clone(request.RequiredAttributes)}}, nil
 }
-func (*PostgresFDWProvider) GetForeignPlan(ctx context.Context, _ catalog.ForeignRequest, path catalog.ForeignPath) (catalog.ForeignPlan, error) {
+func (*postgresFDWProvider) GetForeignPlan(ctx context.Context, _ catalog.ForeignRequest, path catalog.ForeignPath) (catalog.ForeignPlan, error) {
 	return catalog.ForeignPlan{Attributes: slices.Clone(path.Attributes)}, ctx.Err()
 }
 func postgresFetchSize(request catalog.ForeignRequest) (int32, error) {
@@ -73,7 +73,7 @@ func postgresFetchSize(request catalog.ForeignRequest) (int32, error) {
 	return int32(n), nil
 }
 
-func (*PostgresFDWProvider) BeginForeignScan(ctx context.Context, request catalog.ForeignRequest, plan catalog.ForeignPlan) (catalog.ForeignScan, error) {
+func (*postgresFDWProvider) BeginForeignScan(ctx context.Context, request catalog.ForeignRequest, plan catalog.ForeignPlan) (catalog.ForeignScan, error) {
 	tx, ok := request.Transaction.(*postgresFDWTransaction)
 	if !ok || tx.lease == nil {
 		return nil, errors.New("stuntgres: postgres_fdw transaction missing")

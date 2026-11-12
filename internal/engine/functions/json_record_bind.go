@@ -63,7 +63,7 @@ func bindJSONRecord(b Binder, raw parser.FunctionExpr, visible bool) (expr.Expr,
 			}
 		}
 	}
-	if ResolveJSONArgument(operands[jsonIndex].Usage, b.Type(sqltype.JSON).Usage()) != Resolved {
+	if resolveJSONArgument(operands[jsonIndex].Usage, b.Type(sqltype.JSON).Usage()) != Resolved {
 		return missing()
 	}
 	if populate && operands[baseIndex].Usage.Type == nil {
@@ -160,7 +160,7 @@ func bindJSONBRecord(b Binder, raw parser.FunctionExpr, visible bool) (expr.Expr
 		return nil, expr.ErrorAt("42804", "could not determine polymorphic type because input has type unknown", parser.Position{})
 	}
 	input := b.Type(sqltype.JSONB).Usage()
-	if ResolveJSONArgument(operands[count-1].Usage, input) != Resolved {
+	if resolveJSONArgument(operands[count-1].Usage, input) != Resolved {
 		return missing()
 	}
 	args := make([]expr.Expr, count)
@@ -226,7 +226,7 @@ func jsonRecordSlots(raw parser.FunctionExpr) ([7]int, bool) {
 	return namedSlots(raw, []string{"base", "from_json"}, 2)
 }
 
-func namedJSONRecord(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedJSONRecord(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	if raw.Variadic || len(args) != 2 || !declaredTypes(declared, []sqltype.ID{2283, sqltype.JSON, sqltype.Bool}) {
 		return nil, nil, false
 	}

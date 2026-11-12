@@ -7,21 +7,21 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-type RegressionAggregate struct {
+type regressionAggregate struct {
 	input     *sqltype.Descriptor
 	usage     sqltype.Usage
 	operation sqltype.RegressionOperation
 }
 
-func NewRegressionAggregate(input *sqltype.Descriptor, usage sqltype.Usage, operation sqltype.RegressionOperation) RegressionAggregate {
-	return RegressionAggregate{input, usage, operation}
+func NewRegressionAggregate(input *sqltype.Descriptor, usage sqltype.Usage, operation sqltype.RegressionOperation) regressionAggregate {
+	return regressionAggregate{input, usage, operation}
 }
-func (p RegressionAggregate) InputType() *sqltype.Descriptor { return p.input }
-func (p RegressionAggregate) ResultUsage() sqltype.Usage     { return p.usage }
-func (p RegressionAggregate) Reconstruct(input *sqltype.Descriptor, usage sqltype.Usage) RegressionAggregate {
+func (p regressionAggregate) InputType() *sqltype.Descriptor { return p.input }
+func (p regressionAggregate) ResultUsage() sqltype.Usage     { return p.usage }
+func (p regressionAggregate) Reconstruct(input *sqltype.Descriptor, usage sqltype.Usage) regressionAggregate {
 	return NewRegressionAggregate(input, usage, p.operation)
 }
-func (p RegressionAggregate) Init(ctx context.Context) (any, error) {
+func (p regressionAggregate) Init(ctx context.Context) (any, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -31,7 +31,7 @@ func (p RegressionAggregate) Init(ctx context.Context) (any, error) {
 	}
 	return state, nil
 }
-func (p RegressionAggregate) Advance(ctx context.Context, state any, values []sqltype.Value, _ expr.Context) error {
+func (p regressionAggregate) Advance(ctx context.Context, state any, values []sqltype.Value, _ expr.Context) error {
 	y := values[0]
 	x := values[1]
 	if err := ctx.Err(); err != nil {
@@ -49,7 +49,7 @@ func (p RegressionAggregate) Advance(ctx context.Context, state any, values []sq
 	}
 	return ctx.Err()
 }
-func (p RegressionAggregate) Finalize(ctx context.Context, state any) (sqltype.Value, error) {
+func (p regressionAggregate) Finalize(ctx context.Context, state any) (sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return sqltype.Value{}, err
 	}

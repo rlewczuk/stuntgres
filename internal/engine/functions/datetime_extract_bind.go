@@ -34,15 +34,15 @@ func bindDatetimeExtract(b Binder, raw parser.FunctionExpr, visible bool) (expr.
 	names := func() []string {
 		result := make([]string, len(operands))
 		for i, o := range operands {
-			result[i] = DiagnosticNameOrUnknown(o.Usage.Type)
+			result[i] = diagnosticNameOrUnknown(o.Usage.Type)
 		}
 		return result
 	}
 	signature := func() (expr.Expr, error) {
 		return nil, b.SignatureError(diagnosticName, raw.Pos, names())
 	}
-	prepared := PrepareDatetimeExtract(visible, raw.Variadic, operands)
-	selection := ResolveDatetimeExtract(prepared, operands, TemporalTypesFor(b, prepared.Demand))
+	prepared := prepareDatetimeExtract(visible, raw.Variadic, operands)
+	selection := resolveDatetimeExtract(prepared, operands, temporalTypesFor(b, prepared.Demand))
 	if selection.Resolution == Missing {
 		return signature()
 	}
@@ -63,7 +63,7 @@ func bindDatetimeExtract(b Binder, raw parser.FunctionExpr, visible bool) (expr.
 		e.Field = literal.Value.Text
 	}
 	properties := expr.Properties{Volatility: expr.Immutable}
-	if DatetimeExtractIntrinsicStable(selected) {
+	if datetimeExtractIntrinsicStable(selected) {
 		properties.Volatility = expr.Stable
 	}
 	for i, o := range operands {
@@ -88,8 +88,8 @@ func bindDatetimeExtract(b Binder, raw parser.FunctionExpr, visible bool) (expr.
 	// Bound parameters can become constants in PostgreSQL's custom plan. A
 	// row/stage-dependent or nonimmutable argument instead permits SQL inlining;
 	// that distinction applies to both arguments, not only the DATE source.
-	e.DateWrapperContext = DatetimeExtractWrapperContext(name, selected, properties.Volatility == expr.Immutable && !properties.RowDependent && !properties.StageDependent)
-	result := DatetimeExtractResult(name)
+	e.DateWrapperContext = datetimeExtractWrapperContext(name, selected, properties.Volatility == expr.Immutable && !properties.RowDependent && !properties.StageDependent)
+	result := datetimeExtractResult(name)
 	info := b.Info(b.Type(result).Usage(), raw.Pos, properties)
 	e.Info = info
 	plan, err := sqltype.BindDatetimeExtract(name, b.Type(sqltype.Text), b.Type(selected), e.Usage.Type, b.Type(sqltype.Timestamp))

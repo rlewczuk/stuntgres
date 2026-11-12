@@ -177,23 +177,23 @@ func TestPLpgSQLForeachDatumDiagnostic(t *testing.T) {
 	cause := plError("55000", `record "r" is not assigned yet`)
 	datum := &PLDatumAccessError{Err: cause}
 	for _, phase := range []error{datum, &PLExpressionPlanningError{Err: datum}, &PLExpressionBindingError{Err: datum}} {
-		if !PLExpressionCallback(phase) || plAssignmentExpressionCallback(phase) || !errors.Is(phase, cause) {
+		if !plExpressionCallback(phase) || plAssignmentExpressionCallback(phase) || !errors.Is(phase, cause) {
 			t.Fatal("expression/assignment datum provenance lost its owner or cause", phase)
 		}
 	}
 	// A real outer execution boundary still owns its own callback policy.
-	if !PLExpressionCallback(&PLExpressionExecutionError{Err: datum, Simple: false}) ||
-		PLExpressionCallback(&PLExpressionExecutionError{Err: datum, Simple: true}) ||
+	if !plExpressionCallback(&PLExpressionExecutionError{Err: datum, Simple: false}) ||
+		plExpressionCallback(&PLExpressionExecutionError{Err: datum, Simple: true}) ||
 		!plAssignmentExpressionCallback(&PLExpressionExecutionError{Err: datum, Simple: false}) ||
 		plAssignmentExpressionCallback(&PLExpressionExecutionError{Err: datum, Simple: true}) {
 		t.Fatal("inner datum access overrode the current execution route")
 	}
-	if !PLExpressionCallback(&PLExpressionPlanningError{Err: &PLExpressionExecutionError{Err: datum, Simple: true}}) ||
+	if !plExpressionCallback(&PLExpressionPlanningError{Err: &PLExpressionExecutionError{Err: datum, Simple: true}}) ||
 		!plAssignmentExpressionCallback(&PLExpressionPlanningError{Err: &PLExpressionExecutionError{Err: datum, Simple: true}}) {
 		t.Fatal("inner executed datum access overrode the outer planning callback")
 	}
 	ordinary := &PLExpressionPlanningError{Err: plError("55000", "unrelated planning failure")}
-	if !PLExpressionCallback(ordinary) || !plAssignmentExpressionCallback(ordinary) {
+	if !plExpressionCallback(ordinary) || !plAssignmentExpressionCallback(ordinary) {
 		t.Fatal("datum provenance was inferred from SQLSTATE")
 	}
 }

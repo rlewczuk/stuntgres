@@ -144,7 +144,7 @@ func (r *PLRun) conditional(instruction PLInstruction) (sqltype.Value, PLFlow, e
 			arm := raw.Arms[i]
 			first := arm.Conditions[0]
 			if checked.Search != nil && expressionError {
-				err = PLCaseExpressionError(err, branch, first.Start)
+				err = plCaseExpressionError(err, branch, first.Start)
 			}
 			return sqltype.Value{}, PLFlow{}, PLRuntimeError(err, r.Definition, r.Host.Identity, first.Start, arm.Conditions[len(arm.Conditions)-1].End, instruction.Syntax.Pos, action, expressionError && checked.Search == nil)
 		}

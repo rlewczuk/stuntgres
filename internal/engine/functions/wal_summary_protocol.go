@@ -11,7 +11,7 @@ func (WALSummary) PreflightFold() expr.Preflight           { return expr.Preflig
 func (WALSummary) LooksLikeFunction() bool                 { return true }
 func (WALSummary) CallCost() int                           { return 1 }
 func (WALSummary) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (n WALSummary) SourceAdmission() (bool, bool)         { return true, n.Kind != WALSummaryState }
+func (n WALSummary) SourceAdmission() (bool, bool)         { return true, n.Kind != walSummaryState }
 func (n WALSummary) Children() []expr.Expr                 { return n.Args[:n.Arity] }
 func (n WALSummary) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(WALSummary)

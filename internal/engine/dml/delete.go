@@ -128,14 +128,14 @@ deleteCandidate:
 		targetActual.Emit()
 		targetActual.EndWork()
 		version := physical.Version
-		if b.CurrentOf != "" && !MutationPositionMatches(positioned, physical, source) {
+		if b.CurrentOf != "" && !mutationPositionMatches(positioned, physical, source) {
 			continue
 		}
 		evaluation.Row = physical.Values(version)
 		evaluation.PhysicalTable, evaluation.PhysicalVersion = physical.Leaf.Ref, version
 		evaluation.PhysicalXmaxValid, evaluation.OldPhysicalXmaxValid = false, false
 		predicateActual.StartWork()
-		matches, err := MutationMatches(h, &evaluation, b.Predicate)
+		matches, err := mutationMatches(h, &evaluation, b.Predicate)
 		predicateActual.EndWork()
 		if err != nil {
 			return Outcome{}, err
@@ -170,7 +170,7 @@ deleteCandidate:
 				if err := exec.CaptureReturningXmax(&evaluation, rawDemand); err != nil {
 					return Outcome{}, err
 				}
-				matches, err := MutationMatches(h, &evaluation, b.Predicate)
+				matches, err := mutationMatches(h, &evaluation, b.Predicate)
 				if err != nil {
 					return Outcome{}, err
 				}
@@ -179,7 +179,7 @@ deleteCandidate:
 				}
 			}
 			if !beforeDone {
-				before, failure := Before(h, physical.Leaf.Relation, BeforeRow{Relation: candidate.Ref, Event: BeforeDelete, Old: current.Values})
+				before, failure := before(h, physical.Leaf.Relation, BeforeRow{Relation: candidate.Ref, Event: BeforeDelete, Old: current.Values})
 				if failure != nil {
 					return Outcome{}, failure
 				}
@@ -200,7 +200,7 @@ deleteCandidate:
 				return Outcome{}, err
 			}
 			if deleted {
-				if candidate.Ref != b.Ref && NeedsTransition(b.Relation, stored.TriggerDelete) {
+				if candidate.Ref != b.Ref && needsTransition(b.Relation, stored.TriggerDelete) {
 					if err := captureTransition(h, b, stored.TriggerDelete, physical.Values(current), nil); err != nil {
 						return Outcome{}, err
 					}

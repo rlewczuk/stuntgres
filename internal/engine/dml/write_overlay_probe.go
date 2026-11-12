@@ -8,9 +8,9 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// InsertOwnRow finds the exact private version or its genuinely admitted
+// insertOwnRow finds the exact private version or its genuinely admitted
 // successor through the command's immutable prior-own prefix index.
-func InsertOwnRow(h Host, ref ids.ObjectRef, target storage.RowVersion) (storage.RowVersion, bool) {
+func insertOwnRow(h Host, ref ids.ObjectRef, target storage.RowVersion) (storage.RowVersion, bool) {
 	own := h.PrivateRows(ref.Address).Own
 	if len(own) == 0 {
 		return storage.RowVersion{}, false
@@ -40,7 +40,7 @@ func InsertOwnRow(h Host, ref ids.ObjectRef, target storage.RowVersion) (storage
 	return own[slot], true
 }
 
-func addInsertWriteKey(o *InsertWriteKeyOverlay, h Host, bound *index.UniqueBoundKey, evaluation *exec.Context, row storage.RowVersion, slot int, buckets map[uint64][]int, purpose index.ProbePurpose) error {
+func addInsertWriteKey(o *insertWriteKeyOverlay, h Host, bound *index.UniqueBoundKey, evaluation *exec.Context, row storage.RowVersion, slot int, buckets map[uint64][]int, purpose index.ProbePurpose) error {
 	member, keys, err := ExistingUniqueOutput(h, bound, row, evaluation, purpose)
 	if err != nil || !member {
 		return err
@@ -59,11 +59,11 @@ func addInsertWriteKey(o *InsertWriteKeyOverlay, h Host, bound *index.UniqueBoun
 func probeInsertWriteOverlay(h Host, ref ids.ObjectRef, bound *index.UniqueBoundKey, evaluation *exec.Context, key []sqltype.Value, excluded []storage.RowVersion, purpose index.ProbePurpose, headers *storage.HeapHeaderRoot) (storage.RowVersion, bool, error) {
 	c := h.Command().WriteOverlay()
 	if c.Overlays == nil {
-		c.Overlays = make(map[*index.UniqueBoundKey]*InsertWriteKeyOverlay)
+		c.Overlays = make(map[*index.UniqueBoundKey]*insertWriteKeyOverlay)
 	}
 	o := c.Overlays[bound]
 	if o == nil {
-		o = &InsertWriteKeyOverlay{Stage: make(map[uint64][]int), Own: make(map[uint64][]int)}
+		o = &insertWriteKeyOverlay{Stage: make(map[uint64][]int), Own: make(map[uint64][]int)}
 		c.Overlays[bound] = o
 	}
 	if !o.OwnReady {

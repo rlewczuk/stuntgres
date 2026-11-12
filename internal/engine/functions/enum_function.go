@@ -91,12 +91,12 @@ func NewEnum(info expr.Info, name string, args []expr.Expr, enumName string) (En
 	return Enum{info, plan, args, enumName}, err
 }
 
-type EnumSelection struct {
+type enumSelection struct {
 	Descriptor *sqltype.Descriptor
 	Range      bool
 }
 
-func ResolveEnum(name string, visible bool, arguments []Argument) (EnumSelection, Resolution) {
+func ResolveEnum(name string, visible bool, arguments []Argument) (enumSelection, resolution) {
 	var selected *sqltype.Descriptor
 	valid := visible && (len(arguments) == 1 || name == "enum_range" && len(arguments) == 2)
 	for _, argument := range arguments {
@@ -109,12 +109,12 @@ func ResolveEnum(name string, visible bool, arguments []Argument) (EnumSelection
 		}
 	}
 	if !valid || selected == nil {
-		return EnumSelection{}, Missing
+		return enumSelection{}, Missing
 	}
-	return EnumSelection{Descriptor: selected, Range: name == "enum_range"}, Resolved
+	return enumSelection{Descriptor: selected, Range: name == "enum_range"}, Resolved
 }
 
-func (s EnumSelection) Result(b CallTypeContext) (sqltype.Usage, bool) {
+func (s enumSelection) Result(b callTypeContext) (sqltype.Usage, bool) {
 	if !s.Range {
 		return s.Descriptor.Usage(), true
 	}
@@ -124,7 +124,7 @@ func (s EnumSelection) Result(b CallTypeContext) (sqltype.Usage, bool) {
 	}
 	return array.Usage(), true
 }
-func CoerceEnumArguments(b ArgumentCoercer, arguments []Argument, target sqltype.Usage, name string) ([]expr.Expr, error) {
+func CoerceEnumArguments(b argumentCoercer, arguments []Argument, target sqltype.Usage, name string) ([]expr.Expr, error) {
 	args := make([]expr.Expr, len(arguments))
 	for i, argument := range arguments {
 		arg, err := b.CoerceArgument(argument, CoercionRequest{Intent: ConditionalArgument, Target: target, Label: name})

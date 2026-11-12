@@ -8,7 +8,7 @@ import (
 
 func TestBooleanAggregateProvider(t *testing.T) {
 	typ, _ := aggregateUnitType(sqltype.Bool)
-	for i, p := range []BooleanAggregateProvider{NewBooleanAggregateProvider(typ.Usage(), true), NewBooleanAggregateProvider(typ.Usage(), false)} {
+	for i, p := range []booleanAggregateProvider{NewBooleanAggregateProvider(typ.Usage(), true), NewBooleanAggregateProvider(typ.Usage(), false)} {
 		for _, inputs := range [][]bool{nil, {true}, {false}, {true, true}, {false, false}, {true, false}, {false, true}} {
 			state, err := p.Init(context.Background())
 			if err != nil {

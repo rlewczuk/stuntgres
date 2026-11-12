@@ -8,7 +8,7 @@ import (
 
 // VisitProcedureDependencies implements catalog's released-body dependency
 // contract. Repeated calls in a parsed body contribute one direct normal edge.
-func (provider *EarthdistanceProvider) VisitProcedureDependencies(v catalog.Read, p *catalog.Procedure, yield func(ids.ObjectAddress) bool) bool {
+func (provider *earthdistanceProvider) VisitProcedureDependencies(v catalog.Read, p *catalog.Procedure, yield func(ids.ObjectAddress) bool) bool {
 	if provider != StockEarthdistance || p == nil || p.Implementation != provider || !p.Origin.Valid(p.Address()) || p.Origin.Installation.Version != "1.2" {
 		return true
 	}

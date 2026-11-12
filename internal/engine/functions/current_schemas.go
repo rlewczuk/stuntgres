@@ -8,15 +8,15 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// CurrentSchemas contains only the BOOL recipe; path caches and pending-TEMP
+// currentSchemas contains only the BOOL recipe; path caches and pending-TEMP
 // staging belong to the executing session inquiry runtime.
-type CurrentSchemas struct {
+type currentSchemas struct {
 	expr.Info
 	Arg expr.Expr
 }
 
-func (CurrentSchemas) ResultNullability(expr.ResultSite) (bool, bool) { return true, true }
-func (n CurrentSchemas) Eval(c expr.Context) (sqltype.Value, error) {
+func (currentSchemas) ResultNullability(expr.ResultSite) (bool, bool) { return true, true }
+func (n currentSchemas) Eval(c expr.Context) (sqltype.Value, error) {
 	value, err := n.Arg.Eval(c)
 	if err != nil {
 		return sqltype.Value{}, err
@@ -55,10 +55,10 @@ func bindCurrentSchemas(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if err != nil {
 		return nil, err
 	}
-	return CurrentSchemas{info, arg}, nil
+	return currentSchemas{info, arg}, nil
 }
-func (n CurrentSchemas) Children() []expr.Expr { return []expr.Expr{n.Arg} }
-func (n CurrentSchemas) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (n currentSchemas) Children() []expr.Expr { return []expr.Expr{n.Arg} }
+func (n currentSchemas) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("current_schemas", children, 1); err != nil {
 		return nil, err
 	}
@@ -67,21 +67,21 @@ func (n CurrentSchemas) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr
 }
 
 // Keep the historical analyzed-property fallback, including eliminated arms.
-func (n CurrentSchemas) IntrinsicVolatility() expr.Volatility { return n.Property.Volatility }
-func (CurrentSchemas) PlanningFold() expr.Fold                { return expr.FoldNever }
-func (CurrentSchemas) PreflightFold() expr.Preflight          { return expr.PreflightChildren }
-func (CurrentSchemas) LooksLikeFunction() bool                { return true }
-func (n CurrentSchemas) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
-	o, ok := other.(CurrentSchemas)
+func (n currentSchemas) IntrinsicVolatility() expr.Volatility { return n.Property.Volatility }
+func (currentSchemas) PlanningFold() expr.Fold                { return expr.FoldNever }
+func (currentSchemas) PreflightFold() expr.Preflight          { return expr.PreflightChildren }
+func (currentSchemas) LooksLikeFunction() bool                { return true }
+func (n currentSchemas) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
+	o, ok := other.(currentSchemas)
 	return ok && same(n.Arg, o.Arg)
 }
-func (n CurrentSchemas) Render() (expr.Rendering, error) {
+func (n currentSchemas) Render() (expr.Rendering, error) {
 	if n.Arg == nil || n.Arg.ResultUsage().Type == nil || n.Arg.ResultUsage().Type.ID() != sqltype.Bool || n.Usage.Type == nil || n.Usage.Type.ID() != sqltype.NameArray {
 		return expr.Rendering{}, fmt.Errorf("stuntgres: invalid stored current_schemas signature")
 	}
 	return expr.Rendering{Tree: "CurrentSchemas", Inputs: n.Children(), Form: expr.FormCall, Name: "current_schemas", Args: []expr.RenderArg{{Expr: n.Arg}}}, nil
 }
-func (n CurrentSchemas) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
+func (n currentSchemas) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	if kind != expr.CaptureFunction {
 		return expr.CaptureOperands{}, false, nil
 	}

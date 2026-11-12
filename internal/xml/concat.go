@@ -51,7 +51,7 @@ func mergeConcatDeclaration(ctx context.Context, a, b Declaration) (Declaration,
 		d.Version, d.Present = a.Version, true
 	}
 	if a.Standalone != Absent && b.Standalone != Absent {
-		d.Standalone = No
+		d.Standalone = no
 		if a.Standalone == Yes && b.Standalone == Yes {
 			d.Standalone = Yes
 		}
@@ -74,7 +74,7 @@ func concatHeaderParts(d Declaration) [5]string {
 	if d.Standalone == Yes {
 		standalone = " standalone=\"yes\""
 	}
-	if d.Standalone == No {
+	if d.Standalone == no {
 		standalone = " standalone=\"no\""
 	}
 	return [5]string{"<?xml version=\"", d.Version, "\"", standalone, "?>"}

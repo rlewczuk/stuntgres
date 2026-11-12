@@ -20,7 +20,7 @@ func plUnitInteger(t *testing.T) *sqltype.Descriptor {
 	t.Helper()
 	return plUnitBuiltin(t, sqltype.Int4)
 }
-func plUnitResolver(t *testing.T, usage sqltype.Usage) PLTypeResolver {
+func plUnitResolver(t *testing.T, usage sqltype.Usage) plTypeResolver {
 	t.Helper()
 	boolean := plUnitBuiltin(t, sqltype.Bool).Usage()
 	return func(raw parser.PLType) (sqltype.Usage, bool, error) {

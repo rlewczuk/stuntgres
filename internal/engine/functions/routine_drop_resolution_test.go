@@ -49,7 +49,7 @@ func TestRoutineDropUnnotedResolution(t *testing.T) {
 		t.Fatal("hidden window miss requested composite-field recovery")
 	}
 	// The separate public noted route still requests analyzer recovery.
-	assert(NotedResolutionError(b, name, pos, nil, false), "42883", "function public.num_nulls() does not exist", SignatureHint)
+	assert(notedResolutionError(b, name, pos, nil, false), "42883", "function public.num_nulls() does not exist", SignatureHint)
 	if !b.noted {
 		t.Fatal("noted signature lost composite-field recovery")
 	}

@@ -47,7 +47,7 @@ func bindRegexpCall(b Binder, raw parser.FunctionExpr, visible bool) (RegexpCall
 	signature := func() error {
 		names := make([]string, len(operands))
 		for i, o := range operands {
-			names[i] = NamedArgumentType(raw, i, DiagnosticNameOrUnknown(o.Usage.Type))
+			names[i] = NamedArgumentType(raw, i, diagnosticNameOrUnknown(o.Usage.Type))
 		}
 		return ResolutionError(raw.Name, raw.Pos, names, false)
 	}
@@ -63,11 +63,11 @@ func bindRegexpCall(b Binder, raw parser.FunctionExpr, visible bool) (RegexpCall
 	case issue.Duplicate != "":
 		return call, expr.ErrorAt("42601", fmt.Sprintf("argument name %q used more than once", issue.Duplicate), issue.Position)
 	}
-	replaceFlags, probe := RegexpReplaceSelection(raw, operands)
+	replaceFlags, probe := regexpReplaceSelection(raw, operands)
 	var integer *sqltype.Descriptor
 	if probe != nil {
 		integer = b.Type(sqltype.Int4)
-		replaceFlags = RegexpReplaceFlags(probe.Usage, integer.Usage())
+		replaceFlags = regexpReplaceFlags(probe.Usage, integer.Usage())
 	}
 	labels, types, result, valid := RegexpSignature(name, len(operands), replaceFlags)
 	if !visible || raw.Variadic || !valid {
@@ -94,12 +94,12 @@ func bindRegexpCall(b Binder, raw parser.FunctionExpr, visible bool) (RegexpCall
 			target = integer
 		}
 		targets[slot] = target.Usage()
-		if !RegexpCompatible(operand.Usage, targets[slot]) {
+		if !regexpCompatible(operand.Usage, targets[slot]) {
 			return call, signature()
 		}
 	}
 	var err error
-	call.Args, err = CoerceRegexpArguments(b, operands, call.WrittenSlots, targets)
+	call.Args, err = coerceRegexpArguments(b, operands, call.WrittenSlots, targets)
 	if err != nil {
 		return call, err
 	}
@@ -127,7 +127,7 @@ func bindRegexpCall(b Binder, raw parser.FunctionExpr, visible bool) (RegexpCall
 		info.Usage.Collation = input.Usage.Collation
 		info.CollationConflict = input.CollationConflict
 	}
-	call, err = NewRegexpCall(info, name, call.Args, call.WrittenSlots, call.Labels, input.Usage.Collation, input.CollationConflict)
+	call, err = newRegexpCall(info, name, call.Args, call.WrittenSlots, call.Labels, input.Usage.Collation, input.CollationConflict)
 	if err == nil && call.Plan.ReturnsSet() {
 		err = b.RegexpSetPlacement(call)
 	}

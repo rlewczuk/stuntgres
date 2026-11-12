@@ -186,7 +186,7 @@ func pgStatStatementsNamed(raw parser.FunctionExpr) bool {
 	return len(raw.ArgNames) == 1 && raw.ArgNames[0].Text == "showtext"
 }
 
-func namedPgStatStatements(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedPgStatStatements(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	if raw.Variadic || len(args) != 1 || !pgStatStatementsNamed(raw) || !declaredTypes(declared, []sqltype.ID{sqltype.Bool}) {
 		return nil, nil, false
 	}

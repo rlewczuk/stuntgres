@@ -13,7 +13,7 @@ func TestRangeMoreScalarCarrier(t *testing.T) {
 	for _, id := range []sqltype.ID{sqltype.Int4Range, sqltype.Int8Range, sqltype.NumRange} {
 		r, nextRange := old[id], fresh[id]
 		m, nextMulti := sqltype.RangeInspectResult(sqltype.RangeConstruct, r), sqltype.RangeInspectResult(sqltype.RangeConstruct, nextRange)
-		selected, resolution := ResolveRangeInspect(sqltype.RangeConstruct, true, []Argument{{Usage: r.Usage()}})
+		selected, resolution := resolveRangeInspect(sqltype.RangeConstruct, true, []Argument{{Usage: r.Usage()}})
 		if selected != r || resolution != Resolved {
 			t.Fatal(selected, resolution)
 		}
@@ -39,15 +39,15 @@ func TestRangeMoreScalarCarrier(t *testing.T) {
 	for _, tc := range []struct {
 		args    []Argument
 		visible bool
-		want    Resolution
+		want    resolution
 	}{
 		{nil, true, Missing},
-		{[]Argument{{}}, true, UnknownPolymorphic},
+		{[]Argument{{}}, true, unknownPolymorphic},
 		{[]Argument{{Usage: old[sqltype.Int4Multirange].Usage()}}, true, Missing},
 		{[]Argument{{Usage: old[sqltype.Int4Range].Usage()}}, false, Missing},
 		{[]Argument{{Usage: old[sqltype.Int4Range].Usage()}, {Usage: old[sqltype.Int4Range].Usage()}}, true, Missing},
 	} {
-		if _, got := ResolveRangeInspect(sqltype.RangeConstruct, tc.visible, tc.args); got != tc.want {
+		if _, got := resolveRangeInspect(sqltype.RangeConstruct, tc.visible, tc.args); got != tc.want {
 			t.Fatal(got, tc.want)
 		}
 	}

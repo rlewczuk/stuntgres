@@ -91,7 +91,7 @@ func (n XML2XPathTable) Substitute(info expr.Info, children []expr.Expr) (expr.E
 }
 func (XML2XPathTable) SourceAdmission() (bool, bool) { return true, true }
 
-type XML2XPathTableRuntime interface {
+type xml2XPathTableRuntime interface {
 	XML2XPathTable([5]string, *sqltype.Descriptor, expr.RoutineReference) ([]sqltype.Value, error)
 }
 
@@ -128,7 +128,7 @@ func (n XML2XPathTable) OpenSource(ctx expr.Context) (expr.SourceCursor, error) 
 	if !n.Usage.Type.IsComposite() || n.Usage.Type.CompositeLen() == 0 {
 		return expr.SourceCursor{}, expr.ErrorAt("0A000", "materialize mode required, but it is not allowed in this context", parser.Position{})
 	}
-	runtime, ok := ctx.(XML2XPathTableRuntime)
+	runtime, ok := ctx.(xml2XPathTableRuntime)
 	if !ok {
 		return expr.SourceCursor{}, fmt.Errorf("missing xpath_table statement runtime")
 	}

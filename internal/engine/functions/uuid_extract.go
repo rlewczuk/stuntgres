@@ -13,7 +13,7 @@ const (
 	UUIDExtractVersion
 )
 
-func UUIDExtractFunction(name string) UUIDExtractKind {
+func uuidExtractFunction(name string) UUIDExtractKind {
 	switch name {
 	case "uuid_extract_timestamp":
 		return UUIDExtractTimestamp
@@ -120,7 +120,7 @@ func (e UUIDExtract) Eval(c expr.Context) (sqltype.Value, error) {
 	}
 }
 
-func UUIDExtractIntrinsicRule() expr.IntrinsicPropertyRule { return expr.ExactImmutable }
+func uuidExtractIntrinsicRule() expr.IntrinsicPropertyRule { return expr.ExactImmutable }
 
 func (e UUIDExtract) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 

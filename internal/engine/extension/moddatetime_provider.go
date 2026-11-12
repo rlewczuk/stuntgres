@@ -6,31 +6,31 @@ import (
 	"stuntgres/internal/engine/catalog"
 )
 
-type ModdatetimeProvider struct{ control catalog.ExtensionControl }
+type moddatetimeProvider struct{ control catalog.ExtensionControl }
 
-var StockModdatetime = &ModdatetimeProvider{control: catalog.ExtensionControl{
+var StockModdatetime = &moddatetimeProvider{control: catalog.ExtensionControl{
 	Version: "1.0", Superuser: true, Relocatable: true,
 	Comment: new("functions for tracking last modification time"),
 }}
 
-func (p *ModdatetimeProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
-func (p *ModdatetimeProvider) Versions() catalog.ExtensionVersions {
+func (p *moddatetimeProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
+func (p *moddatetimeProvider) Versions() catalog.ExtensionVersions {
 	return catalog.ExtensionVersions{Bases: []string{"1.0"}}
 }
-func ModdatetimeProviderOf(p *catalog.Procedure) *ModdatetimeProvider {
+func ModdatetimeProviderOf(p *catalog.Procedure) *moddatetimeProvider {
 	if p == nil {
 		return nil
 	}
-	provider, _ := p.Implementation.(*ModdatetimeProvider)
+	provider, _ := p.Implementation.(*moddatetimeProvider)
 	return provider
 }
-func (p *ModdatetimeProvider) ValidateExtension(v catalog.Read, ext *catalog.Extension) error {
+func (p *moddatetimeProvider) ValidateExtension(v catalog.Read, ext *catalog.Extension) error {
 	return ValidateCurrentInstallation(v, ext, p)
 }
-func (p *ModdatetimeProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
+func (p *moddatetimeProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, proc, p)
 }
-func (p *ModdatetimeProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
+func (p *moddatetimeProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
 	if p != StockModdatetime || !currentManifest(v, ext) || ext.Name() != "moddatetime" || ext.Version != "1.0" || len(ext.Members) != 1 {
 		return fmt.Errorf("stuntgres: invalid moddatetime manifest")
 	}
@@ -43,7 +43,7 @@ func (p *ModdatetimeProvider) validateRecipe(v catalog.Read, ext *catalog.Extens
 
 // SupportsDMLTrigger describes the sealed released body, not current
 // catalog authority. Firing must still validate the current routine descriptor.
-func (p *ModdatetimeProvider) SupportsDMLTrigger(proc *catalog.Procedure) bool {
+func (p *moddatetimeProvider) SupportsDMLTrigger(proc *catalog.Procedure) bool {
 	if p != StockModdatetime || proc == nil || proc.Implementation != p || !proc.Origin.Valid(proc.Address()) {
 		return false
 	}

@@ -81,7 +81,7 @@ func bindScalarIndexSupport(b Binder, raw parser.FunctionExpr) (expr.Expr, error
 		return nil, err
 	}
 	if oid == 4119 {
-		return NewMacaddr8Compare(info, args)
+		return newMacaddr8Compare(info, args)
 	}
-	return IntegerIndexSupport{Info: info, OID: oid, Args: args}, nil
+	return integerIndexSupport{Info: info, OID: oid, Args: args}, nil
 }

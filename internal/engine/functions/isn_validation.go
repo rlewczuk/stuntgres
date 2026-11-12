@@ -8,9 +8,9 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// IsnRuntime borrows only the current execution's physical settings authority.
+// isnRuntime borrows only the current execution's physical settings authority.
 // No instance of that authority is retained by an installed expression.
-type IsnRuntime interface {
+type isnRuntime interface {
 	InvokeIsnWeak(bool, bool, *sqltype.Descriptor) (sqltype.Value, error)
 }
 
@@ -101,7 +101,7 @@ func (n IsnValidation) Eval(c expr.Context) (sqltype.Value, error) {
 	case sqltype.ISNMakeValid:
 		return sqltype.MakeValidISN(value, n.Args[0].ResultUsage())
 	default:
-		runtime, ok := c.(IsnRuntime)
+		runtime, ok := c.(isnRuntime)
 		if !ok {
 			return sqltype.Value{}, fmt.Errorf("ISN weak call lacks execution authority")
 		}

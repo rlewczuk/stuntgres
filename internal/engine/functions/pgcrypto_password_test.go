@@ -22,7 +22,7 @@ type pgcryptoEntropyUnitContext struct {
 	notices []sqlstate.Error
 }
 
-func (c *pgcryptoEntropyUnitContext) FunctionContext() context.Context { return c.Context }
+func (c *pgcryptoEntropyUnitContext) FunctionContext() context.Context  { return c.Context }
 func (c *pgcryptoEntropyUnitContext) CheckPgcryptoBuiltinCrypto() error { return nil }
 func (c *pgcryptoEntropyUnitContext) FunctionPgcryptoEntropy(dst []byte) error {
 	c.calls++
@@ -97,7 +97,7 @@ func TestPgcryptoPasswordEntropy(t *testing.T) {
 			name = sqltype.Null(text)
 		}
 		args := []pgcryptoEntropyArgument{{Info: expr.Info{Usage: text.Usage()}, value: name, index: 0}, {Info: expr.Info{Usage: integer.Usage()}, value: count, index: 1}}
-		call, err := NewPgcrypto(expr.Info{Usage: text.Usage()}, "gen_salt", unitArgs(args))
+		call, err := newPgcrypto(expr.Info{Usage: text.Usage()}, "gen_salt", unitArgs(args))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -142,7 +142,7 @@ func TestPgcryptoPasswordEntropy(t *testing.T) {
 	}
 	count, _ := sqltype.Integer(integer, 4)
 	failure := errors.New("reached sibling")
-	call, err := NewPgcrypto(expr.Info{Usage: text.Usage()}, "gen_salt", unitArgs([]pgcryptoEntropyArgument{
+	call, err := newPgcrypto(expr.Info{Usage: text.Usage()}, "gen_salt", unitArgs([]pgcryptoEntropyArgument{
 		{Info: expr.Info{Usage: text.Usage()}, value: sqltype.Null(text), index: 0},
 		{Info: expr.Info{Usage: integer.Usage()}, value: count, failure: failure, index: 1},
 	}))
@@ -161,7 +161,7 @@ func TestPgcryptoPasswordNotices(t *testing.T) {
 		{Info: expr.Info{Usage: text.Usage()}, value: sqltype.String(text, "p"), index: 0},
 		{Info: expr.Info{Usage: text.Usage()}, value: sqltype.String(text, "$5$rounds=10$!"), index: 1},
 	}
-	call, err := NewPgcrypto(expr.Info{Usage: text.Usage()}, "crypt", unitArgs(args))
+	call, err := newPgcrypto(expr.Info{Usage: text.Usage()}, "crypt", unitArgs(args))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +175,7 @@ func TestPgcryptoPasswordNotices(t *testing.T) {
 		}
 	}
 	args[0].value = sqltype.Null(text)
-	strict, err := NewPgcrypto(expr.Info{Usage: text.Usage()}, "crypt", unitArgs(args))
+	strict, err := newPgcrypto(expr.Info{Usage: text.Usage()}, "crypt", unitArgs(args))
 	if err != nil {
 		t.Fatal(err)
 	}

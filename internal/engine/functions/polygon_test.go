@@ -10,7 +10,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func polygonProviderUnit(t *testing.T, op sqltype.PolygonOperator, function bool) (Polygon, *stringUnitContext, *[]int) {
+func polygonProviderUnit(t *testing.T, op sqltype.PolygonOperator, function bool) (polygon, *stringUnitContext, *[]int) {
 	t.Helper()
 	types := inspectCarrierTypes()
 	left, right := op.Signature()
@@ -45,7 +45,7 @@ func TestPolygonProviderLifecycle(t *testing.T) {
 				t.Fatal(v, err, *order)
 			}
 			next, err := n.Rebuild(fresh.Info, fresh.Children())
-			if err != nil || next.(Polygon).Validate() != nil || next.(Polygon).Plan == n.Plan {
+			if err != nil || next.(polygon).Validate() != nil || next.(polygon).Plan == n.Plan {
 				t.Fatal("rebuild authority", err)
 			}
 			if _, err := n.Rebuild(n.Info, fresh.Children()); err == nil {
@@ -86,7 +86,7 @@ func TestPolygonProviderLifecycle(t *testing.T) {
 				t.Fatal("group authority")
 			}
 			substitute, err := n.Substitute(n.Info, n.Children())
-			if err != nil || substitute.(Polygon).Validate() != nil {
+			if err != nil || substitute.(polygon).Validate() != nil {
 				t.Fatal(err)
 			}
 			null := n.Args[0].(stringUnitArgument)

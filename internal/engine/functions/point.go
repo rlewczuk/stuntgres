@@ -7,8 +7,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// Point owns the selected point predicate; Function records syntax, not authority.
-type Point struct {
+// point owns the selected point predicate; Function records syntax, not authority.
+type point struct {
 	expr.Info
 	Plan      sqltype.PointPlan
 	Args      [2]expr.Expr
@@ -16,14 +16,14 @@ type Point struct {
 	Function  bool
 }
 
-func NewPoint(info expr.Info, op sqltype.PointOperator, args [2]expr.Expr, namespace string, function bool) (Point, error) {
+func NewPoint(info expr.Info, op sqltype.PointOperator, args [2]expr.Expr, namespace string, function bool) (point, error) {
 	if missingArgument(args[:]) {
-		return Point{}, fmt.Errorf("stuntgres: invalid point operands")
+		return point{}, fmt.Errorf("stuntgres: invalid point operands")
 	}
 	p, err := sqltype.BindPoint(op, info.Usage, args[0].ResultUsage(), args[1].ResultUsage())
-	return Point{info, p, args, namespace, function}, err
+	return point{info, p, args, namespace, function}, err
 }
-func (e Point) Eval(c expr.Context) (sqltype.Value, error) {
+func (e point) Eval(c expr.Context) (sqltype.Value, error) {
 	ctx, err := evaluationContext(c)
 	if err != nil {
 		return sqltype.Value{}, err
@@ -42,23 +42,23 @@ func (e Point) Eval(c expr.Context) (sqltype.Value, error) {
 	}
 	return e.Plan.Evaluate(ctx, values)
 }
-func (e Point) Children() []expr.Expr { return e.Args[:] }
-func (e Point) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (e point) Children() []expr.Expr { return e.Args[:] }
+func (e point) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("Point", children, 2); err != nil {
 		return nil, err
 	}
 	return rebuilt(NewPoint(info, e.Plan.Operation(), [2]expr.Expr{children[0], children[1]}, e.Namespace, e.Function))
 }
-func (e Point) Validate() error {
+func (e point) Validate() error {
 	n, err := NewPoint(e.Info, e.Plan.Operation(), e.Args, e.Namespace, e.Function)
 	if err != nil || n.Plan != e.Plan {
 		return fmt.Errorf("stuntgres: invalid stored point provider")
 	}
 	return nil
 }
-func (e Point) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
-func (e Point) ValidateStoredProvider() error        { return e.Validate() }
-func (e Point) Render() (expr.Rendering, error) {
+func (e point) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
+func (e point) ValidateStoredProvider() error        { return e.Validate() }
+func (e point) Render() (expr.Rendering, error) {
 	name := e.Plan.Name()
 	if e.Function {
 		name = e.Plan.Operation().Routine()
@@ -72,8 +72,8 @@ func (e Point) Render() (expr.Rendering, error) {
 	spec.Replay.Validate = e.Validate
 	return spec, nil
 }
-func (e Point) SameGroup(other expr.Expr, same func(a, b expr.Expr) bool, definition bool) bool {
-	o, ok := other.(Point)
+func (e point) SameGroup(other expr.Expr, same func(a, b expr.Expr) bool, definition bool) bool {
+	o, ok := other.(point)
 	if !ok || e.Plan != o.Plan || e.Namespace != o.Namespace || e.Function != o.Function {
 		return false
 	}
@@ -84,8 +84,8 @@ func (e Point) SameGroup(other expr.Expr, same func(a, b expr.Expr) bool, defini
 	}
 	return true
 }
-func (e Point) LooksLikeFunction() bool { return e.Function }
-func (e Point) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (e point) LooksLikeFunction() bool { return e.Function }
+func (e point) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("Point", children, 2); err != nil {
 		return nil, err
 	}
@@ -93,8 +93,8 @@ func (e Point) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, erro
 	copy(e.Args[:], children)
 	return e, nil
 }
-func (e Point) ClosureTransparent() {}
-func (e Point) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
+func (e point) ClosureTransparent() {}
+func (e point) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	want := expr.CaptureOperator
 	if e.Function {
 		want = expr.CaptureFunction
@@ -105,5 +105,5 @@ func (e Point) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error
 	return expr.CaptureOperands{Inline: e.Args, Count: 2}, true, nil
 }
 
-var _ expr.Composite = Point{}
-var _ expr.Renderable = Point{}
+var _ expr.Composite = point{}
+var _ expr.Renderable = point{}

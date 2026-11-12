@@ -10,12 +10,12 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-type HstoreProvider struct{ control catalog.ExtensionControl }
+type hstoreProvider struct{ control catalog.ExtensionControl }
 
 const (
 	HstoreTypeSlot = iota
-	HstoreInputSlot
-	HstoreOutputSlot
+	hstoreInputSlot
+	hstoreOutputSlot
 	HstoreArrayProcedureSlot
 	HstoreMatrixProcedureSlot
 	HstoreJSONProcedureSlot
@@ -49,11 +49,11 @@ const (
 	HstoreContainedSlot
 	HstoreKeysSlot
 	HstoreValuesSlot
-	HstoreExistsOperatorSlot
-	HstoreExistsAllOperatorSlot
-	HstoreExistsAnyOperatorSlot
-	HstoreContainsOperatorSlot
-	HstoreContainedOperatorSlot
+	hstoreExistsOperatorSlot
+	hstoreExistsAllOperatorSlot
+	hstoreExistsAnyOperatorSlot
+	hstoreContainsOperatorSlot
+	hstoreContainedOperatorSlot
 	HstoreRecordConstructorSlot
 	HstorePopulateRecordSlot
 	HstorePopulateRecordOperatorSlot
@@ -66,18 +66,18 @@ const (
 	HstoreDeleteHstoreSlot
 	HstoreUpdateSliceSlot
 	HstoreConcatOperatorSlot
-	HstoreDeleteOperatorSlot
-	HstoreDeleteArrayOperatorSlot
+	hstoreDeleteOperatorSlot
+	hstoreDeleteArrayOperatorSlot
 	HstoreDeleteHstoreOperatorSlot
 	// The 1.7--1.8 handler is the newest member; type hstore's typsubscript.
-	HstoreSubscriptHandlerSlot
+	hstoreSubscriptHandlerSlot
 	HstoreMemberCount
 )
 
-var StockHstore = &HstoreProvider{control: catalog.ExtensionControl{Version: "1.8", Trusted: true, Superuser: true, Relocatable: true, Comment: new("data type for storing sets of (key, value) pairs")}}
+var StockHstore = &hstoreProvider{control: catalog.ExtensionControl{Version: "1.8", Trusted: true, Superuser: true, Relocatable: true, Comment: new("data type for storing sets of (key, value) pairs")}}
 
-func (p *HstoreProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
-func (p *HstoreProvider) Versions() catalog.ExtensionVersions {
+func (p *hstoreProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
+func (p *hstoreProvider) Versions() catalog.ExtensionVersions {
 	return catalog.ExtensionVersions{Bases: []string{"1.8"}}
 }
 
@@ -93,8 +93,8 @@ type hstoreRoutine struct {
 }
 
 var hstoreRoutines = [...]hstoreRoutine{
-	{HstoreInputSlot, "hstore_in", "hstore_in", "2275", 0, true},
-	{HstoreOutputSlot, "hstore_out", "hstore_out", "hstore", 2275, true},
+	{hstoreInputSlot, "hstore_in", "hstore_in", "2275", 0, true},
+	{hstoreOutputSlot, "hstore_out", "hstore_out", "hstore", 2275, true},
 	{HstoreArrayProcedureSlot, "hstore_to_array", "hstore_to_array", "hstore", 1009, true},
 	{HstoreMatrixProcedureSlot, "hstore_to_matrix", "hstore_to_matrix", "hstore", 1009, true},
 	{HstoreJSONProcedureSlot, "hstore_to_json", "hstore_to_json", "hstore", 114, true},
@@ -124,7 +124,7 @@ var hstoreRoutines = [...]hstoreRoutine{
 	{HstoreDeleteArraySlot, "delete", "hstore_delete_array", "hstore,1009", 0, true},
 	{HstoreDeleteHstoreSlot, "delete", "hstore_delete_hstore", "hstore,hstore", 0, true},
 	{HstoreUpdateSliceSlot, "slice", "hstore_slice_to_hstore", "hstore,1009", 0, true},
-	{HstoreSubscriptHandlerSlot, "hstore_subscript_handler", "hstore_subscript_handler", "2281", 2281, true},
+	{hstoreSubscriptHandlerSlot, "hstore_subscript_handler", "hstore_subscript_handler", "2281", 2281, true},
 }
 
 var hstoreEachOutputs = catalog.NewRoutineOutputs([]ids.OID{25, 25}, "hs", "key", "value")
@@ -182,15 +182,15 @@ var hstoreOperators = [...]hstoreOperator{
 	{slot: HstoreMatrixOperatorSlot, procedure: HstoreMatrixProcedureSlot, name: "%#", result: 1009},
 	{slot: HstoreFetchOperatorSlot, procedure: HstoreFetchSlot, name: "->", right: 25, result: 25},
 	{slot: HstoreSliceOperatorSlot, procedure: HstoreSliceSlot, name: "->", right: 1009, result: 1009},
-	{slot: HstoreExistsOperatorSlot, procedure: HstoreExistsSlot, name: "?", right: 25, result: 16, restriction: 5040, join: 5041},
-	{slot: HstoreExistsAllOperatorSlot, procedure: HstoreExistsAllSlot, name: "?&", right: 1009, result: 16, restriction: 5040, join: 5041},
-	{slot: HstoreExistsAnyOperatorSlot, procedure: HstoreExistsAnySlot, name: "?|", right: 1009, result: 16, restriction: 5040, join: 5041},
-	{slot: HstoreContainsOperatorSlot, procedure: HstoreContainsSlot, name: "@>", rightHstore: true, result: 16, commutator: HstoreContainedOperatorSlot, restriction: 5040, join: 5041},
-	{slot: HstoreContainedOperatorSlot, procedure: HstoreContainedSlot, name: "<@", rightHstore: true, result: 16, commutator: HstoreContainsOperatorSlot, restriction: 5040, join: 5041},
+	{slot: hstoreExistsOperatorSlot, procedure: HstoreExistsSlot, name: "?", right: 25, result: 16, restriction: 5040, join: 5041},
+	{slot: hstoreExistsAllOperatorSlot, procedure: HstoreExistsAllSlot, name: "?&", right: 1009, result: 16, restriction: 5040, join: 5041},
+	{slot: hstoreExistsAnyOperatorSlot, procedure: HstoreExistsAnySlot, name: "?|", right: 1009, result: 16, restriction: 5040, join: 5041},
+	{slot: hstoreContainsOperatorSlot, procedure: HstoreContainsSlot, name: "@>", rightHstore: true, result: 16, commutator: hstoreContainedOperatorSlot, restriction: 5040, join: 5041},
+	{slot: hstoreContainedOperatorSlot, procedure: HstoreContainedSlot, name: "<@", rightHstore: true, result: 16, commutator: hstoreContainsOperatorSlot, restriction: 5040, join: 5041},
 	{slot: HstorePopulateRecordOperatorSlot, procedure: HstorePopulateRecordSlot, name: "#=", rightHstore: true, result: 2283},
 	{slot: HstoreConcatOperatorSlot, procedure: HstoreConcatSlot, name: "||", rightHstore: true},
-	{slot: HstoreDeleteOperatorSlot, procedure: HstoreDeleteSlot, name: "-", right: 25},
-	{slot: HstoreDeleteArrayOperatorSlot, procedure: HstoreDeleteArraySlot, name: "-", right: 1009},
+	{slot: hstoreDeleteOperatorSlot, procedure: HstoreDeleteSlot, name: "-", right: 25},
+	{slot: hstoreDeleteArrayOperatorSlot, procedure: HstoreDeleteArraySlot, name: "-", right: 1009},
 	{slot: HstoreDeleteHstoreOperatorSlot, procedure: HstoreDeleteHstoreSlot, name: "-", rightHstore: true},
 }
 
@@ -232,7 +232,7 @@ func (r hstoreOperator) commutatorOID(ext *catalog.Extension) ids.OID {
 	return ext.Members[r.commutator].ObjectID
 }
 
-func (p *HstoreProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
+func (p *hstoreProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid hstore manifest") }
 	if !currentManifest(v, ext) || p != StockHstore || ext.Name() != "hstore" || ext.Version != p.control.Version || len(ext.Members) != HstoreMemberCount {
 		return invalid()
@@ -281,11 +281,11 @@ func (p *HstoreProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) 
 }
 
 // TypeSubscriptDeclaration names the handler slot of the hstore type slot.
-func (p *HstoreProvider) TypeSubscriptDeclaration(declaration int) (int, bool) {
-	return HstoreSubscriptHandlerSlot, declaration == HstoreTypeSlot
+func (p *hstoreProvider) TypeSubscriptDeclaration(declaration int) (int, bool) {
+	return hstoreSubscriptHandlerSlot, declaration == HstoreTypeSlot
 }
 
-func (p *HstoreProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
+func (p *hstoreProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, proc, p)
 }
 

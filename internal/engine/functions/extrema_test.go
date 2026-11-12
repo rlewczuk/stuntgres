@@ -6,13 +6,13 @@ import (
 	"testing"
 )
 
-func extremaUnitProvider(t *testing.T, d *sqltype.Descriptor, maximum bool) ExtremaProvider {
+func extremaUnitProvider(t *testing.T, d *sqltype.Descriptor, maximum bool) extremaProvider {
 	t.Helper()
 	comparison, err := sqltype.BindComparison(d, d, d.Usage().Collation, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return ExtremaProvider{usage: d.Usage(), comparison: comparison, maximum: maximum}
+	return extremaProvider{usage: d.Usage(), comparison: comparison, maximum: maximum}
 }
 
 func TestExtremaProviderFamiliesAndTies(t *testing.T) {
@@ -167,7 +167,7 @@ func TestExtremaProviderDemandAndInvariants(t *testing.T) {
 			t.Fatal("foreign candidate accepted")
 		}
 	}
-	if _, err := (ExtremaProvider{}).Init(ctx); err == nil {
+	if _, err := (extremaProvider{}).Init(ctx); err == nil {
 		t.Fatal("invalid descriptor")
 	}
 	canceled, cancel := context.WithCancel(ctx)

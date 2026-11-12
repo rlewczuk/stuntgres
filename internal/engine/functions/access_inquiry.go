@@ -11,7 +11,7 @@ import (
 type AccessKind uint8
 
 const (
-	AccessMembership AccessKind = iota
+	accessMembership AccessKind = iota
 	AccessRowSecurity
 	AccessFunction
 	AccessLanguage
@@ -43,7 +43,7 @@ func (AccessInquiry) ResultNullability(expr.ResultSite) (nullable, known bool) {
 
 func (n AccessInquiry) Name() string {
 	switch n.Kind {
-	case AccessMembership:
+	case accessMembership:
 		return "pg_has_role"
 	case AccessRowSecurity:
 		return "row_security_active"
@@ -130,7 +130,7 @@ func (n AccessInquiry) Eval(c expr.Context) (sqltype.Value, error) {
 		if failure != nil {
 			return sqltype.Value{}, failure
 		}
-		if n.Kind == AccessMembership {
+		if n.Kind == accessMembership {
 			result, err = runtime.RoleMembership(actor, target, privilege)
 		} else {
 			var exists bool
@@ -234,7 +234,7 @@ func (n AccessInquiry) validArity() bool {
 		return n.Count == 1
 	case AccessColumnPrivilege:
 		return n.Count == 3 || n.Count == 4
-	case AccessMembership, AccessFunction, AccessLanguage, AccessForeignWrapper,
+	case accessMembership, AccessFunction, AccessLanguage, AccessForeignWrapper,
 		AccessServer, AccessDatabase, AccessSchema, AccessType, AccessTablespace,
 		AccessTable, AccessSequence, AccessAnyColumn, AccessLargeObject, AccessParameter:
 		return n.Count == 2 || n.Count == 3
@@ -253,7 +253,7 @@ func (n AccessInquiry) formalAxis(i int) (sqltype.ID, sqltype.ID) {
 	if n.Kind == AccessColumnPrivilege && i == n.Count-2 {
 		return sqltype.Text, sqltype.Int2
 	}
-	if n.Kind != AccessMembership && i == n.Count-n.minimumArity() {
+	if n.Kind != accessMembership && i == n.Count-n.minimumArity() {
 		if n.Kind == AccessLargeObject {
 			return sqltype.Oid, 0
 		}

@@ -11,11 +11,11 @@ import (
 // JSONTableLevel contains only immutable child indexes and output slots.
 type JSONTableLevel struct {
 	Path       int
-	Columns    []JSONTableField
+	Columns    []jsonTableField
 	Nested     []JSONTableLevel
 	Start, End int
 }
-type JSONTableField struct {
+type jsonTableField struct {
 	Slot, Child int
 	Ordinality  bool
 }
@@ -151,7 +151,7 @@ func BindJSONTable(b Binder, raw *parser.JSONTable) (expr.Expr, error) {
 				}
 			}
 			b.Info(usage, c.Pos, expr.Properties{})
-			level.Columns = append(level.Columns, JSONTableField{Slot: len(members), Child: len(args), Ordinality: c.Ordinality})
+			level.Columns = append(level.Columns, jsonTableField{Slot: len(members), Child: len(args), Ordinality: c.Ordinality})
 			members = append(members, sqltype.CompositeMember{Attribute: int32(len(members) + 1), Name: c.Name.Text, Usage: usage})
 			args = append(args, node)
 		}
@@ -201,5 +201,5 @@ func BindJSONTable(b Binder, raw *parser.JSONTable) (expr.Expr, error) {
 	if mutable(level) {
 		properties.Volatility = max(properties.Volatility, expr.Stable)
 	}
-	return NewJSONTable(b.Info(shape.Usage(), raw.Pos, properties), raw, args, level)
+	return newJSONTable(b.Info(shape.Usage(), raw.Pos, properties), raw, args, level)
 }

@@ -7,22 +7,22 @@ import (
 )
 
 type SizeTypes struct{ Text, Int8, Numeric *sqltype.Descriptor }
-type SizeTypeDemand uint8
+type sizeTypeDemand uint8
 
 const (
-	SizeText SizeTypeDemand = 1 << iota
+	SizeText sizeTypeDemand = 1 << iota
 	SizeInt8
 	SizeNumeric
 )
 
-func AnalyzeSizeArgument(b ArgumentAnalyzer, name string, raw parser.Expr) (Argument, error) {
+func AnalyzeSizeArgument(b argumentAnalyzer, name string, raw parser.Expr) (Argument, error) {
 	intent := StringOtherArgument
 	if name == "pg_size_bytes" {
 		intent = StringTextArgument
 	}
 	return b.AnalyzeArgument(raw, AnalysisRequest{Intent: intent})
 }
-func NeededSizeTypes(name string, visible bool, count int, input sqltype.Usage) SizeTypeDemand {
+func NeededSizeTypes(name string, visible bool, count int, input sqltype.Usage) sizeTypeDemand {
 	if !visible || count != 1 {
 		return 0
 	}
@@ -34,7 +34,7 @@ func NeededSizeTypes(name string, visible bool, count int, input sqltype.Usage) 
 	}
 	return SizeInt8 | SizeNumeric
 }
-func SelectSize(name string, visible bool, count int, input sqltype.Usage, types SizeTypes) (target *sqltype.Descriptor, resolution Resolution) {
+func SelectSize(name string, visible bool, count int, input sqltype.Usage, types SizeTypes) (target *sqltype.Descriptor, resolution resolution) {
 	matches := 0
 	if visible && count == 1 {
 		candidates := [2]*sqltype.Descriptor{types.Text}
@@ -64,7 +64,7 @@ func SelectSize(name string, visible bool, count int, input sqltype.Usage, types
 	}
 	return target, Missing
 }
-func CoerceSizeArgument(b ArgumentCoercer, operand Argument, target sqltype.Usage) (expr.Expr, error) {
+func CoerceSizeArgument(b argumentCoercer, operand Argument, target sqltype.Usage) (expr.Expr, error) {
 	return b.CoerceArgument(operand, CoercionRequest{Intent: SizeFormalArgument, Target: target})
 }
 

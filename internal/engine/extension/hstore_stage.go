@@ -13,7 +13,7 @@ import (
 )
 
 // Stage publishes the bounded hstore manifest through the shared atomic stage.
-func (p *HstoreProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
+func (p *hstoreProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
 	available, err := stage.DisplaceAssociatedArray(ext.TargetNamespace, "hstore")
 	if err != nil {
 		return err

@@ -6,38 +6,38 @@ import (
 )
 
 type Condition string
-type Domain string
-type Severity uint8
+type domain string
+type severity uint8
 
 const (
-	Warning Severity = iota + 1
+	Warning severity = iota + 1
 	Error
 	Fatal
 )
 const (
-	ParserDomain      Domain = "parser"
-	NamespaceDomain   Domain = "namespace"
-	DTDValidityDomain Domain = "dtd"
+	parserDomain      domain = "parser"
+	namespaceDomain   domain = "namespace"
+	dtdValidityDomain domain = "dtd"
 )
 const (
-	EncodingDomain Domain = "encoding"
-	IODomain       Domain = "io"
+	encodingDomain domain = "encoding"
+	ioDomain       domain = "io"
 )
 
-type DiagnosticSource uint8
+type diagnosticSource uint8
 
 const (
-	OriginalSource DiagnosticSource = iota
-	EntitySource
+	originalSource diagnosticSource = iota
+	entitySource
 )
 
 type Diagnostic struct {
 	Condition                              Condition
-	Domain                                 Domain
-	Severity                               Severity
+	Domain                                 domain
+	Severity                               severity
 	Line, Column, Offset, SourceBaseOffset int
 	Message, SourceContext, Caret          string
-	Source                                 DiagnosticSource
+	Source                                 diagnosticSource
 	EntityName                             string
 }
 
@@ -45,15 +45,15 @@ func (d Diagnostic) String() string {
 	return fmt.Sprintf("line %d: %s\n%s\n%s", d.Line, d.Message, d.SourceContext, d.Caret)
 }
 
-type ErrorCategory uint8
+type errorCategory uint8
 
 const (
-	GrammarError ErrorCategory = iota
+	grammarError errorCategory = iota
 	DeclarationError
 )
 
 type ParseError struct {
-	Category                     ErrorCategory
+	Category                     errorCategory
 	RequestedMode, EffectiveMode Mode
 	Declaration                  Declaration
 	SourceBaseOffset             int
@@ -118,7 +118,7 @@ func fileContext(s string, base, at int) (string, string) {
 	return s[q:end], string(caret[:count+1])
 }
 func (p *parser) event(code Condition, message string) { p.eventLevel(code, message, Fatal) }
-func (p *parser) eventLevel(code Condition, message string, level Severity) {
+func (p *parser) eventLevel(code Condition, message string, level severity) {
 	if p.err != nil {
 		return
 	}
@@ -157,26 +157,26 @@ func (p *parser) eventLevel(code Condition, message string, level Severity) {
 		p.illFormed = true
 	}
 	p.lastEntityError = code
-	p.events = checkedAppend(p, p.events, Diagnostic{Condition: code, Domain: ParserDomain, Severity: level, Line: p.line, Column: p.column, Offset: p.i, SourceBaseOffset: p.base, Message: message, SourceContext: context, Caret: caret, Source: p.source, EntityName: p.entityName})
+	p.events = checkedAppend(p, p.events, Diagnostic{Condition: code, Domain: parserDomain, Severity: level, Line: p.line, Column: p.column, Offset: p.i, SourceBaseOffset: p.base, Message: message, SourceContext: context, Caret: caret, Source: p.source, EntityName: p.entityName})
 }
 
 // Domain diagnostics are recorded at their real parser sites. Only the legacy
 // document entry permits namespace/validity failures to accompany a usable tree;
 // ordinary grammar failures and preexisting fatality remain untouched.
-func (p *parser) domainEvent(code Condition, message string, level Severity, domain Domain) {
+func (p *parser) domainEvent(code Condition, message string, level severity, domain domain) {
 	illFormed, saxDisabled := p.illFormed, p.saxDisabled
 	before := len(p.events)
 	p.eventLevel(code, message, level)
 	if len(p.events) > before {
 		p.events[len(p.events)-1].Domain = domain
 	}
-	if p.policy.legacyDiagnostics && (domain == NamespaceDomain || domain == DTDValidityDomain) {
+	if p.policy.legacyDiagnostics && (domain == namespaceDomain || domain == dtdValidityDomain) {
 		p.illFormed, p.saxDisabled = illFormed, saxDisabled
 	}
 }
 func (p *parser) failed() bool { return p.illFormed || p.saxDisabled }
 func (p *parser) parseError() *ParseError {
-	return &ParseError{Category: GrammarError, RequestedMode: p.requested, EffectiveMode: p.effective, Declaration: p.declaration, SourceBaseOffset: p.base, Diagnostics: p.events}
+	return &ParseError{Category: grammarError, RequestedMode: p.requested, EffectiveMode: p.effective, Declaration: p.declaration, SourceBaseOffset: p.base, Diagnostics: p.events}
 }
 
 // joinMessage bounds copies of potentially long written names/version labels.

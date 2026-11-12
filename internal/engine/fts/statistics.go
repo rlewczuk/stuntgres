@@ -3,8 +3,8 @@ package fts
 import "context"
 
 // Statistics is invocation-owned. Counts use the released int4 arithmetic.
-type Statistics map[string]WordStatistics
-type WordStatistics struct{ Documents, Entries int32 }
+type Statistics map[string]wordStatistics
+type wordStatistics struct{ Documents, Entries int32 }
 
 func StatisticsWeights(text string) byte {
 	var mask byte

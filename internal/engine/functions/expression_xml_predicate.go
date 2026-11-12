@@ -142,13 +142,13 @@ func (e XMLExists) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bo
 	return ok && same(e.Path, o.Path) && same(e.Context, o.Context)
 }
 
-type XMLValidator struct {
+type xmlValidator struct {
 	expr.Info
 	Child expr.Expr
 	Name  string
 }
 
-func (e XMLValidator) Eval(c expr.Context) (sqltype.Value, error) {
+func (e xmlValidator) Eval(c expr.Context) (sqltype.Value, error) {
 	v, err := e.Child.Eval(c)
 	if err != nil {
 		return sqltype.Value{}, err
@@ -177,8 +177,8 @@ func (e XMLValidator) Eval(c expr.Context) (sqltype.Value, error) {
 	}
 	return sqltype.Boolean(e.Usage.Type, ok), nil
 }
-func (e XMLValidator) Children() []expr.Expr { return []expr.Expr{e.Child} }
-func (e XMLValidator) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (e xmlValidator) Children() []expr.Expr { return []expr.Expr{e.Child} }
+func (e xmlValidator) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := e.ValidateStoredProvider(); err != nil {
 		return nil, err
 	}
@@ -188,19 +188,19 @@ func (e XMLValidator) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, 
 	e.Info, e.Child = info, children[0]
 	return e, e.ValidateStoredProvider()
 }
-func (e XMLValidator) IntrinsicVolatility() expr.Volatility {
+func (e xmlValidator) IntrinsicVolatility() expr.Volatility {
 	if e.Name == "xml_is_well_formed" {
 		return expr.Stable
 	}
 	return expr.Immutable
 }
-func (XMLValidator) PlanningFold() expr.Fold       { return expr.FoldNever }
-func (XMLValidator) ExecutionDemand()              {}
-func (XMLValidator) PreflightFold() expr.Preflight { return expr.PreflightChildren }
-func (XMLValidator) StrictNull() expr.Strict       { return expr.StrictAfter }
-func (XMLValidator) LooksLikeFunction() bool       { return true }
-func (XMLValidator) ClosureTransparent()           {}
-func (e XMLValidator) ValidateStoredProvider() error {
+func (xmlValidator) PlanningFold() expr.Fold       { return expr.FoldNever }
+func (xmlValidator) ExecutionDemand()              {}
+func (xmlValidator) PreflightFold() expr.Preflight { return expr.PreflightChildren }
+func (xmlValidator) StrictNull() expr.Strict       { return expr.StrictAfter }
+func (xmlValidator) LooksLikeFunction() bool       { return true }
+func (xmlValidator) ClosureTransparent()           {}
+func (e xmlValidator) ValidateStoredProvider() error {
 	if !xmlPredicateOperand(e.Child, sqltype.Text) || e.Usage.Type == nil || e.Usage.Type.ID() != sqltype.Bool {
 		return fmt.Errorf("invalid XML validator recipe")
 	}
@@ -210,14 +210,14 @@ func (e XMLValidator) ValidateStoredProvider() error {
 	}
 	return fmt.Errorf("invalid XML validator name")
 }
-func (e XMLValidator) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
+func (e xmlValidator) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	return expr.CaptureOperands{Count: 1, Inline: [2]expr.Expr{e.Child}}, kind == expr.CaptureFunction, nil
 }
-func (e XMLValidator) Render() (expr.Rendering, error) {
+func (e xmlValidator) Render() (expr.Rendering, error) {
 	return expr.Rendering{Tree: e.Name, Inputs: e.Children(), Form: expr.FormCall, Name: e.Name, Args: []expr.RenderArg{{Expr: e.Child}}}, e.ValidateStoredProvider()
 }
-func (e XMLValidator) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
-	o, ok := other.(XMLValidator)
+func (e xmlValidator) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
+	o, ok := other.(xmlValidator)
 	return ok && e.Name == o.Name && same(e.Child, o.Child)
 }
 
@@ -272,6 +272,6 @@ func bindXMLPredicateCall(b Binder, raw parser.FunctionExpr) (expr.Expr, error) 
 		node := XMLExists{Info: info, Path: children[0], Context: children[1]}
 		return node, node.ValidateStoredProvider()
 	}
-	node := XMLValidator{Info: info, Child: children[0], Name: name}
+	node := xmlValidator{Info: info, Child: children[0], Name: name}
 	return node, node.ValidateStoredProvider()
 }

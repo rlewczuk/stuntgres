@@ -18,7 +18,7 @@ type OptionsToTable struct {
 	Arg expr.Expr
 }
 
-func namedOptionsToTable(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedOptionsToTable(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	if raw.Variadic || !declaredTypes(declared, []sqltype.ID{1009}) {
 		return nil, nil, false
 	}

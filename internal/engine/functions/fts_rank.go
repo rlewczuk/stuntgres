@@ -12,7 +12,7 @@ type FTSRank struct {
 	Args [4]expr.Expr
 }
 
-func NewFTSRank(info expr.Info, op sqltype.FTSRankFunction, args [4]expr.Expr) (FTSRank, error) {
+func newFTSRank(info expr.Info, op sqltype.FTSRankFunction, args [4]expr.Expr) (FTSRank, error) {
 	var usages [4]sqltype.Usage
 	for i, arg := range args {
 		if i >= op.Arity() {
@@ -55,13 +55,13 @@ func (e FTSRank) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error
 	}
 	var args [4]expr.Expr
 	copy(args[:], children)
-	return rebuilt(NewFTSRank(info, e.Plan.Operation(), args))
+	return rebuilt(newFTSRank(info, e.Plan.Operation(), args))
 }
 func (e FTSRank) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	return e.Rebuild(info, children)
 }
 func (e FTSRank) Validate() error {
-	next, err := NewFTSRank(e.Info, e.Plan.Operation(), e.Args)
+	next, err := newFTSRank(e.Info, e.Plan.Operation(), e.Args)
 	if err != nil || next.Plan != e.Plan {
 		return fmt.Errorf("invalid stored rank provider")
 	}

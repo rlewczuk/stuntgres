@@ -84,5 +84,5 @@ func bindFTSQuery(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if err != nil {
 		return nil, err
 	}
-	return NewFTSQuery(info, op, args)
+	return newFTSQuery(info, op, args)
 }

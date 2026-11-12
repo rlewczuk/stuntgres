@@ -84,7 +84,7 @@ func bindPgstattuple(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	return routine.Attach(n)
 }
 
-func namedPgstattuple(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedPgstattuple(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	// The shared installed-call selector passes the authentic canonical symbol;
 	// public renames never select a different formal declaration.
 	formal := "relname"

@@ -8,14 +8,14 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// ControlDataKind identifies a control-file inquiry, never physical state.
-type ControlDataKind uint8
+// controlDataKind identifies a control-file inquiry, never physical state.
+type controlDataKind uint8
 
 const (
-	ControlCheckpoint ControlDataKind = iota
-	ControlSystem
-	ControlInit
-	ControlRecovery
+	controlCheckpoint controlDataKind = iota
+	controlSystem
+	controlInit
+	controlRecovery
 )
 
 var controlDataNames = [...]string{"pg_control_checkpoint", "pg_control_system", "pg_control_init", "pg_control_recovery"}
@@ -28,21 +28,21 @@ var controlInitTypes = [...]sqltype.ID{sqltype.Int4, sqltype.Int4, sqltype.Int4,
 var controlRecoveryLabels = [...]string{"min_recovery_end_lsn", "min_recovery_end_timeline", "backup_start_lsn", "backup_end_lsn", "end_of_backup_record_required"}
 var controlRecoveryTypes = [...]sqltype.ID{sqltype.PgLSN, sqltype.Int4, sqltype.PgLSN, sqltype.PgLSN, sqltype.Bool}
 
-func (k ControlDataKind) Name() string {
+func (k controlDataKind) Name() string {
 	if int(k) >= len(controlDataNames) {
 		return ""
 	}
 	return controlDataNames[k]
 }
-func (k ControlDataKind) members() ([]string, []sqltype.ID) {
+func (k controlDataKind) members() ([]string, []sqltype.ID) {
 	switch k {
-	case ControlCheckpoint:
+	case controlCheckpoint:
 		return controlCheckpointLabels[:], controlCheckpointTypes[:]
-	case ControlSystem:
+	case controlSystem:
 		return controlSystemLabels[:], controlSystemTypes[:]
-	case ControlInit:
+	case controlInit:
 		return controlInitLabels[:], controlInitTypes[:]
-	case ControlRecovery:
+	case controlRecovery:
 		return controlRecoveryLabels[:], controlRecoveryTypes[:]
 	}
 	return nil, nil
@@ -51,7 +51,7 @@ func (k ControlDataKind) members() ([]string, []sqltype.ID) {
 // ControlData retains only the immutable typed recipe and routine provenance.
 type ControlData struct {
 	expr.Info
-	Kind ControlDataKind
+	Kind controlDataKind
 }
 
 func bindControlData(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
@@ -83,10 +83,10 @@ func bindControlData(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		return nil, err
 	}
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
-	kind := ControlDataKind(len(controlDataNames))
+	kind := controlDataKind(len(controlDataNames))
 	for i, candidate := range controlDataNames {
 		if candidate == name {
-			kind = ControlDataKind(i)
+			kind = controlDataKind(i)
 			break
 		}
 	}

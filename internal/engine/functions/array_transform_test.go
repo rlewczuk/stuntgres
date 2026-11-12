@@ -117,10 +117,10 @@ func TestArrayTransformOutputAndVolatility(t *testing.T) {
 		t.Fatal(text, err, terr)
 	}
 	pseudo := types[2277].Usage()
-	for _, kind := range []ArrayTransformKind{ArrayReverse, ArraySort, ArrayTrim, ArrayToString} {
+	for _, kind := range []arrayTransformKind{arrayReverse, ArraySort, arrayTrim, ArrayToString} {
 		args := []expr.Expr{literal(sqltype.CatalogResultNull(pseudo))}
 		result := pseudo
-		if kind == ArrayTrim {
+		if kind == arrayTrim {
 			zero, _ := sqltype.Integer(types[sqltype.Int4], 0)
 			args = append(args, literal(zero))
 		}

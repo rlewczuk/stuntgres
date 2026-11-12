@@ -38,7 +38,7 @@ func bindGeometryConversion(b Binder, raw parser.FunctionExpr) (expr.Expr, error
 			}
 			names[i] = NamedArgumentType(raw, i, names[i])
 		}
-		return nil, NotedResolutionError(b, raw.Name, raw.Pos, names, ambiguous)
+		return nil, notedResolutionError(b, raw.Name, raw.Pos, names, ambiguous)
 	}
 	if !visible || raw.Star || len(raw.ArgNames) != 0 || raw.Variadic {
 		return missing(false)
@@ -128,5 +128,5 @@ func bindGeometryConversion(b Binder, raw parser.FunctionExpr) (expr.Expr, error
 	if err != nil {
 		return nil, err
 	}
-	return NewGeometryConversion(info, selected, args, "pg_catalog")
+	return newGeometryConversion(info, selected, args, "pg_catalog")
 }

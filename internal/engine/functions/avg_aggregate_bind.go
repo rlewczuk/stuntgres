@@ -22,7 +22,7 @@ func bindAvg(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName
 			operand = o
 		}
 		if types != nil {
-			types[i] = DiagnosticNameOrUnknown(o.Usage.Type)
+			types[i] = diagnosticNameOrUnknown(o.Usage.Type)
 		}
 	}
 	filter, err := b.AnalyzeAggregateFilter(raw)
@@ -37,7 +37,7 @@ func bindAvg(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName
 	var provider AggregateProvider
 	switch operation {
 	case AggregateIntervalAvg:
-		provider = NewIntervalAvg(typ.Usage())
+		provider = newIntervalAvg(typ.Usage())
 	case AggregateNumericAvg:
 		provider = NewNumericAvg(typ, b.Type(sqltype.Numeric).Usage())
 	case AggregateFloatAvg:
@@ -61,7 +61,7 @@ func resolveAvgSignature(b Binder, raw parser.AggregateExpr, name parser.ObjectN
 	}
 	typ := operand.Usage.Type
 	if len(raw.Args) == 1 {
-		types = []string{DiagnosticNameOrUnknown(typ)}
+		types = []string{diagnosticNameOrUnknown(typ)}
 	}
 	if !visible || raw.Star || len(raw.Args) != 1 {
 		return nil, 0, ResolutionError(name, raw.Pos, types, false)

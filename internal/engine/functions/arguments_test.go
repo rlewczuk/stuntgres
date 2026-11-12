@@ -20,12 +20,12 @@ func TestResolveWindowOffset(t *testing.T) {
 		visible, star bool
 		count         int
 		value, offset sqltype.Usage
-		want          Resolution
+		want          resolution
 	}{
 		{"one", true, false, 1, text, unknown, Resolved},
 		{"two", true, false, 2, integer, integer, Resolved},
-		{"unknown-one", true, false, 1, unknown, unknown, UnknownPolymorphic},
-		{"unknown-two", true, false, 2, unknown, integer, UnknownPolymorphic},
+		{"unknown-one", true, false, 1, unknown, unknown, unknownPolymorphic},
+		{"unknown-two", true, false, 2, unknown, integer, unknownPolymorphic},
 		{"unknown-three", true, false, 3, unknown, unknown, Resolved},
 		{"offset-before-poly", true, false, 2, unknown, text, Missing},
 		{"int2-offset", true, false, 2, text, types[sqltype.Int2].Usage(), Resolved},
@@ -41,7 +41,7 @@ func TestResolveWindowOffset(t *testing.T) {
 		{"four", true, false, 4, integer, integer, Missing},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got, _ := ResolveWindowOffset(tc.visible, tc.star, tc.count, tc.value, tc.offset, integer); got != tc.want {
+			if got, _ := resolveWindowOffset(tc.visible, tc.star, tc.count, tc.value, tc.offset, integer); got != tc.want {
 				t.Fatal(got, tc.want)
 			}
 		})

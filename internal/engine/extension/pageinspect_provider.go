@@ -27,14 +27,14 @@ func PageinspectProviderOf(p *catalog.Procedure) *PageinspectProvider {
 	return provider
 }
 
-type PageinspectMember struct {
+type pageinspectMember struct {
 	Name, Source string
 	Signature    catalog.ProcedureSignature
 	Result       ids.OID
 	Declaration  catalog.InstalledRoutineDeclaration
 }
 
-var PageinspectMembers = [...]PageinspectMember{
+var PageinspectMembers = [...]pageinspectMember{
 	{"brin_page_type", "brin_page_type", "17", 25, catalog.InstalledRoutineDeclaration{Parallel: 's', ArgumentNames: [4]string{"page"}}},
 	{"brin_metapage_info", "brin_metapage_info", "17", 2249, catalog.InstalledRoutineDeclaration{Parallel: 's', Outputs: catalog.NewRoutineOutputs([]ids.OID{25, 23, 23, 20}, "page", "magic", "version", "pagesperrange", "lastrevmappage")}},
 	{"brin_revmap_data", "brin_revmap_data", "17", 27, catalog.InstalledRoutineDeclaration{Parallel: 's', ReturnsSet: true, Rows: 1000, Outputs: catalog.NewRoutineOutputs([]ids.OID{27}, "page", "pages")}},

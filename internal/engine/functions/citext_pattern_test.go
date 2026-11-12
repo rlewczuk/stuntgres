@@ -24,18 +24,18 @@ func TestCitextPatternEscapeAdmission(t *testing.T) {
 	}
 	for _, types := range [][2]*sqltype.Descriptor{{citext, citext}, {text, citext}, {citext, text}} {
 		args := [2]Argument{{Usage: types[0].Usage()}, {Usage: types[1].Usage()}}
-		if !LikeEscapeAllowed(true, false, args, sqltype.Text) {
+		if !likeEscapeAllowed(true, false, args, sqltype.Text) {
 			t.Fatal("citext escape rejected")
 		}
-		if LikeEscapeAllowed(false, false, args, sqltype.Text) || LikeEscapeAllowed(true, true, args, sqltype.Text) || LikeEscapeAllowed(true, false, args, sqltype.Bytea) {
+		if likeEscapeAllowed(false, false, args, sqltype.Text) || likeEscapeAllowed(true, true, args, sqltype.Text) || likeEscapeAllowed(true, false, args, sqltype.Bytea) {
 			t.Fatal("escape policy widened")
 		}
 	}
 	mixed := [2]Argument{{Usage: citext.Usage()}, {Usage: binary.Usage()}}
-	if LikeEscapeAllowed(true, false, mixed, LikeEscapeTarget(mixed)) {
+	if likeEscapeAllowed(true, false, mixed, likeEscapeTarget(mixed)) {
 		t.Fatal("mixed binary admitted")
 	}
-	if PatternTextType(citext) || PatternAllowed(true, citext.Usage(), text.Usage()) {
+	if PatternTextType(citext) || patternAllowed(true, citext.Usage(), text.Usage()) {
 		t.Fatal("SIMILAR admission widened")
 	}
 }

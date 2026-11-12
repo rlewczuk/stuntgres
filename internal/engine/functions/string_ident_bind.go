@@ -14,8 +14,8 @@ func stringIdentStrictArgument(raw parser.FunctionExpr, i int) bool {
 	return i == 1
 }
 
-func selectStringIdent(raw parser.FunctionExpr, visible bool, args []Argument, targets StringTargets) (StringSelection, Resolution) {
-	selected := StringSelection{Result: sqltype.Text, Array: true}
+func selectStringIdent(raw parser.FunctionExpr, visible bool, args []Argument, targets stringTargets) (stringSelection, resolution) {
+	selected := stringSelection{Result: sqltype.Text, Array: true}
 	if !visible || raw.Variadic || len(args) < 1 || len(args) > 2 {
 		return selected, Missing
 	}
@@ -58,7 +58,7 @@ func selectStringIdent(raw parser.FunctionExpr, visible bool, args []Argument, t
 	return selected, Resolved
 }
 
-func namedStringIdent(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedStringIdent(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	if raw.Variadic || !declaredTypes(declared, []sqltype.ID{sqltype.Text, sqltype.Bool}) {
 		return nil, nil, false
 	}

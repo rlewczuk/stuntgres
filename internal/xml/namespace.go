@@ -268,11 +268,11 @@ func (p *parser) attributeDuplicates(attributes []ordinaryAttribute) {
 func (p *parser) namespaceError(code Condition, message string) {
 	p.namespaceEvent(code, message, Error)
 }
-func (p *parser) namespaceEvent(code Condition, message string, severity Severity) {
+func (p *parser) namespaceEvent(code Condition, message string, severity severity) {
 	if !p.policy.strictNamespaces {
 		return
 	}
-	p.domainEvent(code, message, severity, NamespaceDomain)
+	p.domainEvent(code, message, severity, namespaceDomain)
 }
 func (p *parser) namespaceDeclaration(name, local string, v *namespaceValue) {
 	if !p.policy.strictNamespaces {

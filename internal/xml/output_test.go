@@ -18,7 +18,7 @@ func TestXMLCoreOutputDeclarationEligibility(t *testing.T) {
 	for _, label := range []string{"UTF8", "UTF-8", "UTF16", "UTF-16", "utf8", "utf-8", "utf16", "utf-16"} {
 		for _, tail := range []string{`standalone="yes"?>`, ` standalone="yes"?>`, `?>`} {
 			input := `<?xml version="1.0" encoding="` + label + `"` + tail + `<a/>`
-			for _, kind := range []InputKind{Text, Binary} {
+			for _, kind := range []inputKind{Text, Binary} {
 				t.Run(fmt.Sprintf("%s/%s/%d", label, tail, kind), func(t *testing.T) {
 					result, err := Parse(ctx, input, Options{Mode: Document, InputKind: kind})
 					if kind == Binary && (label == "UTF16" || label == "UTF-16" || label == "utf16" || label == "utf-16") {
@@ -29,7 +29,7 @@ func TestXMLCoreOutputDeclarationEligibility(t *testing.T) {
 						if out, w, err := OutputText(ctx, result); out != "" || w != (OutputWarning{}) || err == nil {
 							t.Fatalf("invalid label text%q warning%+v error%v", out, w, err)
 						}
-						if out, w, err := OutputBinary(ctx, result, 8); out != "" || w != (OutputWarning{}) || err == nil {
+						if out, w, err := outputBinary(ctx, result, 8); out != "" || w != (OutputWarning{}) || err == nil {
 							t.Fatalf("invalid label binary%q warning%+v error%v", out, w, err)
 						}
 						healthy := accept(t, "<healthy/>", Document)
@@ -68,7 +68,7 @@ func TestXMLCoreOutputDeclarationEligibility(t *testing.T) {
 							}
 							want += `?><a/>`
 						}
-						out, w, err := OutputBinary(ctx, result, target)
+						out, w, err := outputBinary(ctx, result, target)
 						if err != nil || out != want || w != warning {
 							t.Fatalf("target%d output%q warning%+v error%v want%q warning%+v", target, out, w, err, want, warning)
 						}
@@ -100,7 +100,7 @@ func TestXMLCoreOutputDeclarationEligibility(t *testing.T) {
 		message                   string
 		offset                    int
 	}{
-		{name: "adjacent_no", input: `<?xml version="1.0" encoding="UTF8"standalone="no"?><a/>`, version: "1.0", encoding: "UTF8", standalone: No, warning: true},
+		{name: "adjacent_no", input: `<?xml version="1.0" encoding="UTF8"standalone="no"?><a/>`, version: "1.0", encoding: "UTF8", standalone: no, warning: true},
 		{name: "adjacent_single", input: `<?xml version='1.0' encoding='UTF8'standalone='yes'?><a/>`, version: "1.0", encoding: "UTF8", standalone: Yes, warning: true},
 		{name: "adjacent_eq_spaces", input: "<?xml version=\"1.0\" encoding=\"UTF8\"standalone \t= \t\"yes\"?><a/>", version: "1.0", encoding: "UTF8", standalone: Yes, warning: true},
 		{name: "adjacent_multiline", input: "<?xml version=\"1.0\"\nencoding=\"UTF8\"standalone=\"yes\"?><a/>", version: "1.0", encoding: "UTF8", standalone: Yes, warning: true},
@@ -119,7 +119,7 @@ func TestXMLCoreOutputDeclarationEligibility(t *testing.T) {
 		{name: "legacy_adjacent", input: `<?xml version="1.0" encoding="LATIN1"standalone="yes"?><a/>`, version: "1.0", encoding: "LATIN1", standalone: Yes, condition: "XML_ERR_SPACE_REQUIRED", message: "Blank needed here", offset: 37},
 		{name: "special_junk", input: `<?xml version="1.0" encoding="UTF8"junk?><a/>`, version: "1.0", encoding: "UTF8", condition: "XML_ERR_XMLDECL_NOT_FINISHED", message: "parsing XML declaration: '?>' expected", offset: 35},
 	} {
-		for _, kind := range []InputKind{Text, Binary} {
+		for _, kind := range []inputKind{Text, Binary} {
 			t.Run(fmt.Sprintf("%s/%d", tc.name, kind), func(t *testing.T) {
 				declaration := Declaration{}
 				if tc.version != "" {
@@ -128,15 +128,15 @@ func TestXMLCoreOutputDeclarationEligibility(t *testing.T) {
 				result, err := Parse(ctx, tc.input, Options{Mode: Document, InputKind: kind})
 				if tc.condition != "" {
 					var failure *ParseError
-					want := Diagnostic{Condition: tc.condition, Domain: ParserDomain, Severity: Fatal, Line: 1, Column: tc.offset + 1, Offset: tc.offset, Message: tc.message, SourceContext: tc.input, Caret: strings.Repeat(" ", tc.offset) + "^"}
+					want := Diagnostic{Condition: tc.condition, Domain: parserDomain, Severity: Fatal, Line: 1, Column: tc.offset + 1, Offset: tc.offset, Message: tc.message, SourceContext: tc.input, Caret: strings.Repeat(" ", tc.offset) + "^"}
 					detail := "line 1: " + tc.message + "\n" + tc.input + "\n" + strings.Repeat(" ", tc.offset) + "^"
-					if !errors.As(err, &failure) || result.valid || result.original != "" || result.requested != 0 || result.effective != 0 || result.declaration != (Declaration{}) || result.diagnostics != nil || failure.Category != GrammarError || failure.RequestedMode != Document || failure.EffectiveMode != Document || failure.Declaration != declaration || failure.SourceBaseOffset != 0 || failure.Error() != "invalid XML document" || len(failure.Diagnostics) != 1 || failure.Diagnostics[0] != want || failure.Detail() != detail {
+					if !errors.As(err, &failure) || result.valid || result.original != "" || result.requested != 0 || result.effective != 0 || result.declaration != (Declaration{}) || result.diagnostics != nil || failure.Category != grammarError || failure.RequestedMode != Document || failure.EffectiveMode != Document || failure.Declaration != declaration || failure.SourceBaseOffset != 0 || failure.Error() != "invalid XML document" || len(failure.Diagnostics) != 1 || failure.Diagnostics[0] != want || failure.Detail() != detail {
 						t.Fatalf("rejected result%+v error%+v want%+v detail%q", result, err, want, detail)
 					}
 					if out, w, err := OutputText(ctx, result); out != "" || w != (OutputWarning{}) || err == nil {
 						t.Fatalf("rejected output%q warning%+v error%v", out, w, err)
 					}
-					if out, w, err := OutputBinary(ctx, result, 8); out != "" || w != (OutputWarning{}) || err == nil {
+					if out, w, err := outputBinary(ctx, result, 8); out != "" || w != (OutputWarning{}) || err == nil {
 						t.Fatalf("rejected binary%q warning%+v error%v", out, w, err)
 					}
 				} else {
@@ -145,7 +145,7 @@ func TestXMLCoreOutputDeclarationEligibility(t *testing.T) {
 					}
 					diagnostics := result.Diagnostics()
 					if tc.versionWarning {
-						want := Diagnostic{Condition: "XML_WAR_UNKNOWN_VERSION", Domain: ParserDomain, Severity: Warning, Line: 1, Column: 20, Offset: 19, Message: "Unsupported version '1.1'", SourceContext: tc.input, Caret: strings.Repeat(" ", 19) + "^"}
+						want := Diagnostic{Condition: "XML_WAR_UNKNOWN_VERSION", Domain: parserDomain, Severity: Warning, Line: 1, Column: 20, Offset: 19, Message: "Unsupported version '1.1'", SourceContext: tc.input, Caret: strings.Repeat(" ", 19) + "^"}
 						if len(diagnostics) != 1 || diagnostics[0] != want {
 							t.Fatalf("parse diagnostics%+v want%+v", diagnostics, want)
 						}
@@ -166,7 +166,7 @@ func TestXMLCoreOutputDeclarationEligibility(t *testing.T) {
 						if target == 8 {
 							want = binary
 						}
-						if out, w, err := OutputBinary(ctx, result, target); err != nil || out != want || w != warning {
+						if out, w, err := outputBinary(ctx, result, target); err != nil || out != want || w != warning {
 							t.Fatalf("target%d output%q warning%+v error%v want%q", target, out, w, err, want)
 						}
 					}
@@ -186,7 +186,7 @@ func TestXMLCoreOutputDeclarationEligibility(t *testing.T) {
 	const prefix = `<?xml version="1.0" encoding="UTF8"standalone="yes"?>`
 	warning := OutputWarning{Message: "could not parse XML declaration in stored value", Detail: "Space required."}
 	for _, body := range []string{"é", "∑"} {
-		for _, kind := range []InputKind{Text, Binary} {
+		for _, kind := range []inputKind{Text, Binary} {
 			input := prefix + "<a>" + body + "</a>"
 			result, err := Parse(ctx, input, Options{Mode: Document, InputKind: kind})
 			declaration := Declaration{Present: true, Version: "1.0", Encoding: "UTF8", EncodingPresent: true, Standalone: Yes, End: len(prefix)}
@@ -196,7 +196,7 @@ func TestXMLCoreOutputDeclarationEligibility(t *testing.T) {
 			if out, w, err := OutputText(ctx, result); err != nil || out != input || w != warning {
 				t.Fatalf("body text%q warning%+v error%v", out, w, err)
 			}
-			out, w, err := OutputBinary(ctx, result, 8)
+			out, w, err := outputBinary(ctx, result, 8)
 			if body == "é" {
 				if err != nil || out != prefix+"<a>\xe9</a>" || w != warning {
 					t.Fatalf("converted original%q warning%+v error%v", out, w, err)
@@ -208,7 +208,7 @@ func TestXMLCoreOutputDeclarationEligibility(t *testing.T) {
 				}
 			}
 			for _, target := range []int{0, 6} {
-				if out, w, err := OutputBinary(ctx, result, target); err != nil || out != input || w != warning {
+				if out, w, err := outputBinary(ctx, result, target); err != nil || out != input || w != warning {
 					t.Fatalf("preserved output%q warning%+v error%v", out, w, err)
 				}
 			}
@@ -223,7 +223,7 @@ func TestXMLCoreOutputDeclarationEligibility(t *testing.T) {
 	}
 	// Capture957's CONTENT BOM controls are real accepted/rejected values, not
 	// artificial DOCUMENT Results manufactured to exercise the output seam.
-	for _, kind := range []InputKind{Text, Binary} {
+	for _, kind := range []inputKind{Text, Binary} {
 		input := "\ufeff<a/>"
 		result, err := Parse(ctx, input, Options{InputKind: kind})
 		if err != nil || !result.valid || result.Original() != input || result.RequestedMode() != Content || result.EffectiveMode() != Content || result.Declaration() != (Declaration{}) || len(result.Diagnostics()) != 0 {
@@ -233,11 +233,11 @@ func TestXMLCoreOutputDeclarationEligibility(t *testing.T) {
 			t.Fatalf("Content BOM text%q warning%+v error%v", out, w, err)
 		}
 		for _, target := range []int{0, 6} {
-			if out, w, err := OutputBinary(ctx, result, target); err != nil || out != input || w != (OutputWarning{}) {
+			if out, w, err := outputBinary(ctx, result, target); err != nil || out != input || w != (OutputWarning{}) {
 				t.Fatalf("Content BOM target%d output%q warning%+v error%v", target, out, w, err)
 			}
 		}
-		out, w, err := OutputBinary(ctx, result, 8)
+		out, w, err := outputBinary(ctx, result, 8)
 		var encoding *EncodingError
 		if out != "" || w != (OutputWarning{}) || !errors.As(err, &encoding) || encoding.Kind != UntranslatableCharacter || encoding.Bytes != "0xef 0xbb 0xbf" || encoding.Error() != `character with byte sequence 0xef 0xbb 0xbf in encoding "UTF8" has no equivalent in encoding "LATIN1"` {
 			t.Fatalf("Content BOM conversion%q warning%+v error%v", out, w, err)
@@ -245,14 +245,14 @@ func TestXMLCoreOutputDeclarationEligibility(t *testing.T) {
 		input = "\ufeff<?xml version=\"1.0\"?><a/>"
 		result, err = Parse(ctx, input, Options{InputKind: kind})
 		var failure *ParseError
-		want := Diagnostic{Condition: "XML_ERR_RESERVED_XML_NAME", Domain: ParserDomain, Severity: Fatal, Line: 1, Column: 7, Offset: 8, Message: "XML declaration allowed only at the start of the document", SourceContext: input, Caret: "        ^"}
-		if !errors.As(err, &failure) || result.valid || result.original != "" || result.requested != 0 || result.effective != 0 || result.declaration != (Declaration{}) || result.diagnostics != nil || failure.Category != GrammarError || failure.RequestedMode != Content || failure.EffectiveMode != Content || failure.Declaration != (Declaration{}) || failure.SourceBaseOffset != 0 || failure.Error() != "invalid XML content" || len(failure.Diagnostics) != 1 || failure.Diagnostics[0] != want || failure.Detail() != "line 1: XML declaration allowed only at the start of the document\n"+input+"\n        ^" {
+		want := Diagnostic{Condition: "XML_ERR_RESERVED_XML_NAME", Domain: parserDomain, Severity: Fatal, Line: 1, Column: 7, Offset: 8, Message: "XML declaration allowed only at the start of the document", SourceContext: input, Caret: "        ^"}
+		if !errors.As(err, &failure) || result.valid || result.original != "" || result.requested != 0 || result.effective != 0 || result.declaration != (Declaration{}) || result.diagnostics != nil || failure.Category != grammarError || failure.RequestedMode != Content || failure.EffectiveMode != Content || failure.Declaration != (Declaration{}) || failure.SourceBaseOffset != 0 || failure.Error() != "invalid XML content" || len(failure.Diagnostics) != 1 || failure.Diagnostics[0] != want || failure.Detail() != "line 1: XML declaration allowed only at the start of the document\n"+input+"\n        ^" {
 			t.Fatalf("Content BOM declaration result%+v error%+v want%+v", result, err, want)
 		}
 		if out, w, err := OutputText(ctx, result); out != "" || w != (OutputWarning{}) || err == nil {
 			t.Fatalf("Content rejected text%q warning%+v error%v", out, w, err)
 		}
-		if out, w, err := OutputBinary(ctx, result, 8); out != "" || w != (OutputWarning{}) || err == nil {
+		if out, w, err := outputBinary(ctx, result, 8); out != "" || w != (OutputWarning{}) || err == nil {
 			t.Fatalf("Content rejected binary%q warning%+v error%v", out, w, err)
 		}
 		healthy := accept(t, "<healthy/>", Content)
@@ -281,7 +281,7 @@ func TestXMLCoreOutputWarningLifecycle(t *testing.T) {
 		{"convertParts", 0, true, warning},
 	} {
 		c := &phaseContext{Context: ctx, phase: tc.phase, after: tc.at, final: tc.final, cause: context.Canceled}
-		out, w, err := OutputBinary(c, retained, 8)
+		out, w, err := outputBinary(c, retained, 8)
 		if !c.admitted || out != "" || w != tc.want || !errors.Is(err, context.Canceled) {
 			t.Fatalf("phase%s/%d final%t admitted%t output%q warning%+v error%v", tc.phase, tc.at, tc.final, c.admitted, out, w, err)
 		}
@@ -307,7 +307,7 @@ func TestXMLCoreOutputWarningLifecycle(t *testing.T) {
 			t.Fatal("prefix cancellation changed retained value")
 		}
 		c = &phaseContext{Context: ctx, phase: "readContentDeclaration", after: at, cause: context.Canceled}
-		if out, w, err := OutputBinary(c, longValue, 8); !c.admitted || out != "" || w != (OutputWarning{}) || !errors.Is(err, context.Canceled) {
+		if out, w, err := outputBinary(c, longValue, 8); !c.admitted || out != "" || w != (OutputWarning{}) || !errors.Is(err, context.Canceled) {
 			t.Fatalf("binary prefix scan/%d admitted%t output%q warning%+v error%v", at, c.admitted, out, w, err)
 		}
 		healthy := accept(t, "<healthy/>", Content)
@@ -333,11 +333,11 @@ func TestXMLCoreOutputWarningLifecycle(t *testing.T) {
 		t.Fatalf("zero Result%q warning%+v error%v", out, w, err)
 	}
 	for _, target := range []int{-1, 42} {
-		if out, w, err := OutputBinary(ctx, retained, target); out != "" || w != (OutputWarning{}) || err == nil {
+		if out, w, err := outputBinary(ctx, retained, target); out != "" || w != (OutputWarning{}) || err == nil {
 			t.Fatalf("invalid target%d output%q warning%+v error%v", target, out, w, err)
 		}
 	}
-	if out, w, err := OutputBinary(ctx, retained, 7); out != "" || w != warning {
+	if out, w, err := outputBinary(ctx, retained, 7); out != "" || w != warning {
 		t.Fatalf("missing pair output%q warning%+v error%v", out, w, err)
 	} else {
 		var encoding *EncodingError
@@ -389,7 +389,7 @@ func TestXMLCoreOutputBinaryCharacters(t *testing.T) {
 		t.Fatal(text, warning, err)
 	}
 	// Character formatting does not claim that the target can encode the body.
-	if _, _, err := OutputBinary(ctx, value, 8); err == nil {
+	if _, _, err := outputBinary(ctx, value, 8); err == nil {
 		t.Fatal("binary codec accepted untranslatable body")
 	}
 	const adjacent = `<?xml version="1.0" encoding="UTF8"standalone="yes"?><a>€</a>`

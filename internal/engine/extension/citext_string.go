@@ -10,16 +10,16 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// CitextStringMember is one immutable slot in the released scalar string roster.
+// citextStringMember is one immutable slot in the released scalar string roster.
 // ThirdCitext distinguishes the installed scalar from a builtin third formal.
-type CitextStringMember struct {
+type citextStringMember struct {
 	Name        string
 	Third       sqltype.ID
 	ThirdCitext bool
 	Result      ids.OID
 }
 
-var CitextStringMembers = [...]CitextStringMember{
+var CitextStringMembers = [...]citextStringMember{
 	{"strpos", 0, false, 23}, {"replace", 0, true, 25}, {"split_part", sqltype.Int4, false, 25}, {"translate", sqltype.Text, false, 25},
 }
 
@@ -31,13 +31,13 @@ func CitextStringName(name string) bool {
 	}
 	return false
 }
-func (m CitextStringMember) ArgCount() int {
+func (m citextStringMember) ArgCount() int {
 	if m.Third == 0 && !m.ThirdCitext {
 		return 2
 	}
 	return 3
 }
-func (m CitextStringMember) Signature(id sqltype.ID) catalog.ProcedureSignature {
+func (m citextStringMember) Signature(id sqltype.ID) catalog.ProcedureSignature {
 	s := string(CitextComparisonSignature(id))
 	if m.ArgCount() == 3 {
 		third := m.Third
@@ -48,7 +48,7 @@ func (m CitextStringMember) Signature(id sqltype.ID) catalog.ProcedureSignature 
 	}
 	return catalog.ProcedureSignature(s)
 }
-func (m CitextStringMember) OwnerSignature() string {
+func (m citextStringMember) OwnerSignature() string {
 	s := "citext,citext"
 	if m.ThirdCitext {
 		return s + ",citext"
@@ -58,10 +58,10 @@ func (m CitextStringMember) OwnerSignature() string {
 	}
 	return s
 }
-func (m CitextStringMember) Declaration() catalog.InstalledRoutineDeclaration {
+func (m citextStringMember) Declaration() catalog.InstalledRoutineDeclaration {
 	return catalog.InstalledRoutineDeclaration{Parallel: 's'}
 }
-func (p *CitextProvider) stageStrings(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef, typ *sqltype.Descriptor) error {
+func (p *citextProvider) stageStrings(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef, typ *sqltype.Descriptor) error {
 	for i, m := range CitextStringMembers {
 		revision, err := stage.Revision()
 		if err != nil {

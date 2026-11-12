@@ -10,9 +10,9 @@ const TriggerSlotCount = 12
 var triggerNames = [TriggerSlotCount]string{"old", "new", "tg_name", "tg_when", "tg_level", "tg_op", "tg_relid", "tg_table_name", "tg_table_schema", "tg_relname", "tg_nargs", "tg_argv"}
 var triggerTypes = [TriggerSlotCount]uint32{0, 0, 19, 25, 25, 25, 26, 19, 19, 19, 23, 1009}
 
-// TriggerVariables resolves engine-created slots in pg_catalog, independently
+// triggerVariables resolves engine-created slots in pg_catalog, independently
 // of caller search_path. User-written declarations keep their ordinary resolver.
-func TriggerVariables(resolve PLTypeResolver) ([]PLVariable, error) {
+func triggerVariables(resolve plTypeResolver) ([]PLVariable, error) {
 	variables := make([]PLVariable, TriggerSlotCount)
 	pgCatalog := parser.Identifier{Text: "pg_catalog"}
 	for i := range variables {

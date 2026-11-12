@@ -7,17 +7,17 @@ import (
 	"stuntgres/internal/engine/functions"
 )
 
-type UUIDOsspProvider struct{ control catalog.ExtensionControl }
+type uuidOsspProvider struct{ control catalog.ExtensionControl }
 
 // Control implements catalog.ExtensionImplementation.
-func (p *UUIDOsspProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
-func (p *UUIDOsspProvider) Versions() catalog.ExtensionVersions {
+func (p *uuidOsspProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
+func (p *uuidOsspProvider) Versions() catalog.ExtensionVersions {
 	return catalog.ExtensionVersions{Bases: []string{"1.1"}}
 }
 
-var StockUUIDOssp = &UUIDOsspProvider{control: catalog.ExtensionControl{Version: "1.1", Trusted: true, Superuser: true, Relocatable: true, Comment: new("generate universally unique identifiers (UUIDs)")}}
+var StockUUIDOssp = &uuidOsspProvider{control: catalog.ExtensionControl{Version: "1.1", Trusted: true, Superuser: true, Relocatable: true, Comment: new("generate universally unique identifiers (UUIDs)")}}
 
-func (p *UUIDOsspProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
+func (p *uuidOsspProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid uuid-ossp manifest") }
 	if !currentManifest(v, ext) {
 		return invalid()
@@ -37,6 +37,6 @@ func (p *UUIDOsspProvider) validateRecipe(v catalog.Read, ext *catalog.Extension
 	return nil
 }
 
-func (p *UUIDOsspProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
+func (p *uuidOsspProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, proc, p)
 }

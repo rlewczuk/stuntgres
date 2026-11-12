@@ -127,7 +127,7 @@ func bindBackendState(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	}
 	return BackendState{Info: info, Kind: kind, Argument: argument}, nil
 }
-func namedBackendState(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedBackendState(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	if raw.Name.Parts[len(raw.Name.Parts)-1].Text != "pg_stat_get_backend_subxact" || !declaredTypes(declared, []sqltype.ID{sqltype.Int4}) {
 		return nil, nil, false
 	}

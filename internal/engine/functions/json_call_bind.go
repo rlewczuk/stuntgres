@@ -103,10 +103,10 @@ func bindJSONCreate(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if len(raw.ArgNames) != 0 && len(raw.ArgNames) != len(raw.Args) {
 		return nil, fmt.Errorf("invalid JSON function argument labels")
 	}
-	switch failure := AnalyzeLabels(raw.ArgNames, raw.Args); failure.Kind {
-	case PositionalAfterNamed:
+	switch failure := analyzeLabels(raw.ArgNames, raw.Args); failure.Kind {
+	case positionalAfterNamed:
 		return nil, expr.ErrorAt("42601", "positional argument cannot follow named argument", failure.Pos)
-	case DuplicateLabel:
+	case duplicateLabel:
 		return nil, expr.ErrorAt("42601", fmt.Sprintf("argument name %q used more than once", failure.Name), failure.Pos)
 	}
 	if len(raw.Args) > 100 {
@@ -120,7 +120,7 @@ func bindJSONCreate(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if !kind.Builder() && len(operands) == 2 && operands[1].Usage.Type != nil {
 		boolean = b.Type(sqltype.Bool).Usage()
 	}
-	if ResolveJSONCreate(kind, raw.Name.Parts[len(raw.Name.Parts)-1].Text, visible, raw.Variadic, raw.ResolutionOnly, len(raw.ArgNames), operands, boolean) != Resolved {
+	if resolveJSONCreate(kind, raw.Name.Parts[len(raw.Name.Parts)-1].Text, visible, raw.Variadic, raw.ResolutionOnly, len(raw.ArgNames), operands, boolean) != Resolved {
 		names := make([]string, len(operands))
 		for i, o := range operands {
 			names[i] = "unknown"
@@ -146,23 +146,23 @@ func bindJSONCreate(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	}
 	args := make([]expr.Expr, len(operands))
 	var unknown [2]uint64
-	properties := expr.IntrinsicProperties(JSONCreateIntrinsicRule())
+	properties := expr.IntrinsicProperties(jsonCreateIntrinsicRule())
 	for i, o := range operands {
 		arg := o.Expression
-		rawUnknown := JSONCreateRawUnknown(o.Raw)
+		rawUnknown := jsonCreateRawUnknown(o.Raw)
 		if rawUnknown {
 			unknown[i/64] |= uint64(1) << uint(i%64)
 		}
-		switch JSONCreateRule(kind, i, o.Usage, rawUnknown) {
-		case JSONUnknownPolymorphic:
+		switch jsonCreateRule(kind, i, o.Usage, rawUnknown) {
+		case jsonUnknownPolymorphic:
 			return nil, expr.ErrorAt("42804", "could not determine polymorphic type because input has type unknown", parser.Position{})
-		case JSONRecordFormal:
+		case jsonRecordFormal:
 			// The fixed RECORD formal supplies an occurrence-owned transport identity,
 			// not a promotion of catalog RECORD or an anonymous composite text codec.
 			arg, err = b.CoerceArgument(o, CoercionRequest{Intent: RecordFormalArgument})
-		case JSONBooleanFormal:
+		case jsonBooleanFormal:
 			arg, err = b.CoerceArgument(o, CoercionRequest{Intent: LikeArgument, Target: b.Type(sqltype.Bool).Usage()})
-		case JSONTextUnknown:
+		case jsonTextUnknown:
 			arg, err = b.CoerceArgument(o, CoercionRequest{Intent: FinalizeArgument, Target: b.Type(sqltype.Text).Usage()})
 		}
 		if err != nil {
@@ -184,11 +184,11 @@ func bindJSONCreate(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 			b.NoteCatalogText()
 		}
 	}
-	if kind.Builder() && raw.Variadic && !JSONCreateVariadicArgumentValid(args[0].ResultUsage()) {
+	if kind.Builder() && raw.Variadic && !jsonCreateVariadicArgumentValid(args[0].ResultUsage()) {
 		return nil, expr.ErrorAt("42804", "VARIADIC argument must be an array", raw.Args[0].SourcePosition())
 	}
-	info := b.Info(b.Type(JSONCreateResult(kind)).Usage(), raw.Pos, properties)
-	node, err := NewJSONCreate(info, kind, args, raw.Variadic, unknown)
+	info := b.Info(b.Type(jsonCreateResult(kind)).Usage(), raw.Pos, properties)
+	node, err := newJSONCreate(info, kind, args, raw.Variadic, unknown)
 	if err != nil {
 		return nil, err
 	}
@@ -254,12 +254,12 @@ func bindJSONFunction(b Binder, raw parser.FunctionExpr, visible bool) (expr.Exp
 	}
 	missing := func() (expr.Expr, error) { return nil, b.SignatureError(raw.Name, raw.Pos, names) }
 	namedCount := jsonNamedCount(raw)
-	definition, resolution := JSONFunctionCall(name, visible, len(raw.Args), namedCount)
+	definition, resolution := jsonFunctionCall(name, visible, len(raw.Args), namedCount)
 	if resolution != Resolved {
 		return missing()
 	}
 	input := b.Type(definition.Input)
-	if ResolveJSONArgument(operand.Usage, input.Usage()) != Resolved {
+	if resolveJSONArgument(operand.Usage, input.Usage()) != Resolved {
 		return missing()
 	}
 	arg, err := b.CoerceArgument(operand, CoercionRequest{Intent: definition.ArgumentIntent, Target: input.Usage()})
@@ -314,12 +314,12 @@ func bindJSONFunction(b Binder, raw parser.FunctionExpr, visible bool) (expr.Exp
 			if definition.Input == sqltype.JSONB {
 				return NewJSONBElements(info, name, arg)
 			}
-			return NewJSONElements(info, name, arg)
+			return newJSONElements(info, name, arg)
 		}
 		if definition.Each {
-			return NewJSONEach(info, name, arg)
+			return newJSONEach(info, name, arg)
 		}
-		return NewJSONKeys(info, name, arg)
+		return newJSONKeys(info, name, arg)
 	}
 	return NewBinary(info, name, []expr.Expr{arg}, parser.OrdinaryFunctionSyntax)
 }
@@ -356,15 +356,15 @@ func bindTextObjectFunction(b Binder, raw parser.FunctionExpr, name string, visi
 		return nil, expr.ErrorAt("54023", "cannot pass more than 100 arguments to a function", raw.Pos)
 	}
 	missing := func() (expr.Expr, error) { return nil, b.SignatureError(raw.Name, raw.Pos, names) }
-	definition, resolution := ResolveTextObject(name, visible, len(raw.Args))
+	definition, resolution := resolveTextObject(name, visible, len(raw.Args))
 	if resolution != Resolved {
 		return missing()
 	}
 	target := b.Type(definition.Argument).Usage()
-	if !TextObjectArgumentsViable(operands, target) {
+	if !textObjectArgumentsViable(operands, target) {
 		return missing()
 	}
-	args, err := CoerceTextObjectArguments(b, operands, target, definition.Intent)
+	args, err := coerceTextObjectArguments(b, operands, target, definition.Intent)
 	if err != nil {
 		return nil, err
 	}

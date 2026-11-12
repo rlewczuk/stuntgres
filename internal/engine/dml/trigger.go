@@ -11,17 +11,17 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-type BeforeEvent uint8
+type beforeEvent uint8
 
 const (
-	BeforeInsert BeforeEvent = 1 << iota
+	BeforeInsert beforeEvent = 1 << iota
 	BeforeUpdate
 	BeforeDelete
 )
 
 type BeforeRow struct {
 	Relation ids.ObjectRef
-	Event    BeforeEvent
+	Event    beforeEvent
 	Old, New []sqltype.Value
 	Targets  []int32
 	Instead  bool
@@ -34,7 +34,7 @@ type BeforeResult struct {
 
 type BeforeKey struct {
 	Relation ids.ObjectRef
-	Event    BeforeEvent
+	Event    beforeEvent
 	Instead  bool
 }
 
@@ -55,10 +55,10 @@ type TriggerWhenKey struct {
 	Timing   stored.TriggerTiming
 }
 
-// Before invokes the physical relation's admitted chain exactly once at the
+// before invokes the physical relation's admitted chain exactly once at the
 // semantic row boundary, before generation and proposal checks. It never holds
 // Engine.mu. Relations without triggers allocate nothing and call no host.
-func Before(h Host, relation *catalog.Relation, request BeforeRow) (BeforeResult, error) {
+func before(h Host, relation *catalog.Relation, request BeforeRow) (BeforeResult, error) {
 	if !HasRowTriggers(relation, stored.TriggerEvent(request.Event), stored.TriggerBefore) {
 		return BeforeResult{Row: request.New, Proceed: true}, nil
 	}
@@ -85,9 +85,9 @@ func HasRowTriggers(relation *catalog.Relation, event stored.TriggerEvent, timin
 	return false
 }
 
-// NeedsTransition gates logical hierarchy capture without an irrelevant host
+// needsTransition gates logical hierarchy capture without an irrelevant host
 // call. Physical ROW firing remains at the storage acceptance boundary.
-func NeedsTransition(relation *catalog.Relation, event stored.TriggerEvent) bool {
+func needsTransition(relation *catalog.Relation, event stored.TriggerEvent) bool {
 	old, next := transitionDemand(relation, event)
 	return old || next
 }
@@ -106,12 +106,12 @@ func transitionDemand(relation *catalog.Relation, event stored.TriggerEvent) (ol
 func captureTransition(h Host, b analyze.Binding, event stored.TriggerEvent, old, next []sqltype.Value) error {
 	var targets []int32
 	if event == stored.TriggerUpdate {
-		targets = UpdateTargetAttributes(h, b.Ref, b.Relation, b.Targets, nil)
+		targets = updateTargetAttributes(h, b.Ref, b.Relation, b.Targets, nil)
 	}
-	return h.AfterTransition(BeforeRow{Relation: b.Ref, Event: BeforeEvent(event), Old: old, New: next, Targets: targets})
+	return h.AfterTransition(BeforeRow{Relation: b.Ref, Event: beforeEvent(event), Old: old, New: next, Targets: targets})
 }
 
-func HasTransitionRowTriggers(relation *catalog.Relation, event stored.TriggerEvent) bool {
+func hasTransitionRowTriggers(relation *catalog.Relation, event stored.TriggerEvent) bool {
 	for _, definition := range stored.TriggersOf(relation) {
 		p := definition.Parts()
 		if p.Timing == stored.TriggerAfter && p.Level == stored.TriggerRow && p.Events&event != 0 && (p.OldTable != "" || p.NewTable != "") {
@@ -130,7 +130,7 @@ func BeforeStatement(h Host, b analyze.Binding, event stored.TriggerEvent) error
 	}
 	var targets []int32
 	if event == stored.TriggerUpdate {
-		targets = UpdateTargetAttributes(h, b.Ref, b.Relation, b.Targets, nil)
+		targets = updateTargetAttributes(h, b.Ref, b.Relation, b.Targets, nil)
 	}
 	return h.BeforeStatement(b.Ref, event, targets)
 }
@@ -187,7 +187,7 @@ func RegisterAfterStatement(h Host, b analyze.Binding, event stored.TriggerEvent
 		if p.Timing == stored.TriggerAfter && p.Level == stored.TriggerStatement && p.Events&event != 0 {
 			var targets []int32
 			if event == stored.TriggerUpdate {
-				targets = UpdateTargetAttributes(h, b.Ref, b.Relation, b.Targets, nil)
+				targets = updateTargetAttributes(h, b.Ref, b.Relation, b.Targets, nil)
 			}
 			return h.AfterStatement(b.Ref, event, targets)
 		}

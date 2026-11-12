@@ -13,7 +13,7 @@ func TestIntervalAvgProvider(t *testing.T) {
 	if !ok {
 		t.Fatal("missing interval descriptor")
 	}
-	p := NewIntervalAvg(typ.Usage())
+	p := newIntervalAvg(typ.Usage())
 	ctx := context.Background()
 	state, err := p.Init(ctx)
 	if err != nil {
@@ -68,7 +68,7 @@ func TestIntervalAvgProvider(t *testing.T) {
 func TestIntervalAvgProviderCancellation(t *testing.T) {
 	e := numericUnitTypes()
 	typ := e[sqltype.Interval]
-	p := NewIntervalAvg(typ.Usage())
+	p := newIntervalAvg(typ.Usage())
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	state, err := p.Init(ctx)

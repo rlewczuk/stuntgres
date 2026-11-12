@@ -234,7 +234,7 @@ func TestAnyValueProviderDatums(t *testing.T) {
 				values = append(values, raw)
 			}
 			for _, want := range values {
-				p := AnyValue{d.Usage()}
+				p := anyValue{d.Usage()}
 				state, err := p.Init(ctx)
 				if err != nil {
 					t.Fatal(err)
@@ -298,7 +298,7 @@ func TestAnyValueProviderStateAndCancellation(t *testing.T) {
 			foreign = d
 		}
 	}
-	p := AnyValue{typ.Usage()}
+	p := anyValue{typ.Usage()}
 	state, err := p.Init(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -328,7 +328,7 @@ func TestAnyValueProviderStateAndCancellation(t *testing.T) {
 			t.Fatal("foreign/invalid candidate accepted after retention")
 		}
 	}
-	if _, err := (AnyValue{}).Init(ctx); err == nil {
+	if _, err := (anyValue{}).Init(ctx); err == nil {
 		t.Fatal("invalid result descriptor accepted")
 	}
 	canceled, cancel := context.WithCancel(ctx)

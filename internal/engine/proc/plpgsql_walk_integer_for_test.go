@@ -53,7 +53,7 @@ func TestPLpgSQLIntegerForFrame(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name, bounds, body, code string
-		flow                     PLFlowKind
+		flow                     plFlowKind
 	}{
 		{"outward_exit", "1..3", "EXIT o;", "", PLExit},
 		{"outward_continue", "1..3", "CONTINUE o;", "", PLContinue},

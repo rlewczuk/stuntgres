@@ -24,7 +24,7 @@ type ispellAffix struct {
 
 var ispellNewFormat = errors.New("new-format affix commands")
 
-func (b *IspellCompiler) LoadAffixes(ctx context.Context, name string) error {
+func (b *ispellCompiler) LoadAffixes(ctx context.Context, name string) error {
 	data, err := b.files.resource(ctx, name, "affix", "affix")
 	if err != nil {
 		return err
@@ -36,7 +36,7 @@ func (b *IspellCompiler) LoadAffixes(ctx context.Context, name string) error {
 	}
 	return err
 }
-func (b *IspellCompiler) addCompound(ctx context.Context, s string, bits uint8) error {
+func (b *ispellCompiler) addCompound(ctx context.Context, s string, bits uint8) error {
 	at := 0
 	for at < len(s) && ispellSpace(s[at]) {
 		if at&255 == 0 {
@@ -123,7 +123,7 @@ func ispellAffixField(ctx context.Context, s string) (string, error) {
 	}
 	return field.String(), ctx.Err()
 }
-func (b *IspellCompiler) readNewAffixes(ctx context.Context, file, data string) error {
+func (b *ispellCompiler) readNewAffixes(ctx context.Context, file, data string) error {
 	err := readDictionaryLines(ctx, file, data, func(line string) error {
 		if line == "" || ispellSpace(line[0]) || line[0] == '#' {
 			return nil
@@ -263,7 +263,7 @@ func (b *IspellCompiler) readNewAffixes(ctx context.Context, file, data string) 
 	}
 	return ctx.Err()
 }
-func (b *IspellCompiler) readOldAffixes(ctx context.Context, file, data string) error {
+func (b *ispellCompiler) readOldAffixes(ctx context.Context, file, data string) error {
 	active, suffix := false, false
 	var flag string
 	var bits uint8
@@ -435,7 +435,7 @@ func ispellOldMask(ctx context.Context, s string) (string, error) {
 	}
 	return mask.String(), ctx.Err()
 }
-func (b *IspellCompiler) addAffix(ctx context.Context, flag string, bits uint8, strip, add, mask string, suffix bool) error {
+func (b *ispellCompiler) addAffix(ctx context.Context, flag string, bits uint8, strip, add, mask string, suffix bool) error {
 	a := &ispellAffix{flag: flag, bits: bits, strip: strip, add: add, suffix: suffix}
 	if bits&(ispellOnly|ispellPermit) != 0 && bits&ispellAll == 0 {
 		a.bits |= ispellAll

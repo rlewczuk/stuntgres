@@ -34,19 +34,19 @@ func (e JSONKeys) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, erro
 	return rebuilt(e.Reconstruct(info, children))
 }
 
-type JSONFunctionDefinition struct {
+type jsonFunctionDefinition struct {
 	Input, Result  sqltype.ID
 	Keys           bool
 	Each           bool
 	Elements       bool
-	ArgumentIntent CoercionIntent
+	ArgumentIntent coercionIntent
 }
 
-func JSONFunctionCall(name string, visible bool, count, names int) (JSONFunctionDefinition, Resolution) {
+func jsonFunctionCall(name string, visible bool, count, names int) (jsonFunctionDefinition, resolution) {
 	if !visible || count != 1 || names != 0 {
-		return JSONFunctionDefinition{}, Missing
+		return jsonFunctionDefinition{}, Missing
 	}
-	definition := JSONFunctionDefinition{Input: sqltype.JSON, Result: sqltype.Text, ArgumentIntent: LikeArgument}
+	definition := jsonFunctionDefinition{Input: sqltype.JSON, Result: sqltype.Text, ArgumentIntent: LikeArgument}
 	switch name {
 	case "json_typeof":
 	case "jsonb_typeof", "jsonb_pretty":
@@ -74,11 +74,11 @@ func JSONFunctionCall(name string, visible bool, count, names int) (JSONFunction
 			definition.Result = sqltype.Text
 		}
 	default:
-		return JSONFunctionDefinition{}, Missing
+		return jsonFunctionDefinition{}, Missing
 	}
 	return definition, Resolved
 }
-func ResolveJSONArgument(argument, input sqltype.Usage) Resolution {
+func resolveJSONArgument(argument, input sqltype.Usage) resolution {
 	if argument.Type != nil {
 		if _, err := sqltype.PlanCoercion(argument, input, sqltype.Implicit); err != nil {
 			return Missing
@@ -87,7 +87,7 @@ func ResolveJSONArgument(argument, input sqltype.Usage) Resolution {
 	return Resolved
 }
 
-func NewJSONKeys(info expr.Info, name string, arg expr.Expr) (JSONKeys, error) {
+func newJSONKeys(info expr.Info, name string, arg expr.Expr) (JSONKeys, error) {
 	plan, err := sqltype.BindJSONKeys(name, arg.ResultUsage(), info.Usage)
 	if err != nil {
 		return JSONKeys{}, err
@@ -126,7 +126,7 @@ func (e JSONEach) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, erro
 	return rebuilt(e.Reconstruct(info, children))
 }
 
-func NewJSONEach(info expr.Info, name string, arg expr.Expr) (JSONEach, error) {
+func newJSONEach(info expr.Info, name string, arg expr.Expr) (JSONEach, error) {
 	plan, err := sqltype.BindJSONEach(name, arg.ResultUsage(), info.Usage)
 	if err != nil {
 		return JSONEach{}, err
@@ -166,7 +166,7 @@ func (e JSONElements) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, 
 	return rebuilt(e.Reconstruct(info, children))
 }
 
-func NewJSONElements(info expr.Info, name string, arg expr.Expr) (JSONElements, error) {
+func newJSONElements(info expr.Info, name string, arg expr.Expr) (JSONElements, error) {
 	plan, err := sqltype.BindJSONElements(name, arg.ResultUsage(), info.Usage)
 	if err != nil {
 		return JSONElements{}, err

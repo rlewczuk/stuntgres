@@ -11,7 +11,7 @@ func (SSLInfo) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (SSLInfo) PreflightFold() expr.Preflight        { return expr.PreflightKeep }
 func (SSLInfo) LooksLikeFunction() bool              { return true }
 func (n SSLInfo) SourceAdmission() (bool, bool) {
-	member, ok := SSLInfoLookup(n.Name)
+	member, ok := sslInfoLookup(n.Name)
 	return ok, member.Set
 }
 func (n SSLInfo) Children() []expr.Expr {
@@ -25,7 +25,7 @@ func (n SSLInfo) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool
 	return ok && n.Name == o.Name && n.Usage == o.Usage && (n.Arg == nil && o.Arg == nil || n.Arg != nil && o.Arg != nil && same(n.Arg, o.Arg))
 }
 func (n SSLInfo) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	member, ok := SSLInfoLookup(n.Name)
+	member, ok := sslInfoLookup(n.Name)
 	arity := 0
 	if member.Signature != "" {
 		arity = 1

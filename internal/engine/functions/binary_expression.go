@@ -108,7 +108,7 @@ func NewBinary(info expr.Info, name string, args []expr.Expr, syntax parser.Func
 	node := Binary{info, plan, args, syntax}
 	return node, node.ValidateSyntax()
 }
-func BinaryTextType(d *sqltype.Descriptor) bool {
+func binaryTextType(d *sqltype.Descriptor) bool {
 	if d == nil {
 		return true
 	}
@@ -118,13 +118,13 @@ func BinaryTextType(d *sqltype.Descriptor) bool {
 	}
 	return false
 }
-func BinaryDefaultAllowed(name string, count int) bool {
+func binaryDefaultAllowed(name string, count int) bool {
 	return (name == "substring" || name == "substr") && (count == 2 || count == 3)
 }
 
-// BinaryBitCandidate identifies only the released measurement/slice overloads.
+// binaryBitCandidate identifies only the released measurement/slice overloads.
 // Unknowns acquire the BIT family only when a known BIT/VARBIT operand selects it.
-func BinaryBitCandidate(name string, variadic bool, args []Argument) bool {
+func binaryBitCandidate(name string, variadic bool, args []Argument) bool {
 	if variadic {
 		return false
 	}
@@ -166,10 +166,10 @@ func BinaryBitCandidate(name string, variadic bool, args []Argument) bool {
 func binaryConversion(name string) bool {
 	return name == "convert" || name == "convert_from" || name == "convert_to" || name == "encode" || name == "decode"
 }
-func BinaryIntrinsicStable(name string) bool {
+func binaryIntrinsicStable(name string) bool {
 	return name == "convert" || name == "convert_from" || name == "convert_to"
 }
-func BinaryArgumentAnalysis(name string, index int) AnalysisRequest {
+func binaryArgumentAnalysis(name string, index int) AnalysisRequest {
 	if binaryConversion(name) && BinaryArgumentID(name, index, sqltype.Bytea) != sqltype.Bytea {
 		return AnalysisRequest{Intent: StringTextArgument}
 	}
@@ -212,7 +212,7 @@ func BinaryArgumentID(name string, index int, family sqltype.ID) sqltype.ID {
 	}
 	return family
 }
-func BinaryResultID(name string, family sqltype.ID) sqltype.ID {
+func binaryResultID(name string, family sqltype.ID) sqltype.ID {
 	switch name {
 	case "length", "octet_length", "bit_length", "position", "get_bit", "get_byte":
 		return sqltype.Int4
@@ -224,9 +224,9 @@ func BinaryResultID(name string, family sqltype.ID) sqltype.ID {
 	return family
 }
 
-type BinaryDemand uint8
+type binaryDemand uint8
 
-func binaryTypeDemand(id sqltype.ID) BinaryDemand {
+func binaryTypeDemand(id sqltype.ID) binaryDemand {
 	switch id {
 	case sqltype.Bytea:
 		return 1
@@ -245,7 +245,7 @@ func binaryTypeDemand(id sqltype.ID) BinaryDemand {
 	}
 	return 0
 }
-func (d BinaryDemand) Needs(id sqltype.ID) bool { return d&binaryTypeDemand(id) != 0 }
+func (d binaryDemand) Needs(id sqltype.ID) bool { return d&binaryTypeDemand(id) != 0 }
 
 type BinaryTypes struct{ Bytea, Bit, VarBit, Integer, Bigint, Name, Text sqltype.Usage }
 
@@ -268,7 +268,7 @@ func (t *BinaryTypes) Usage(id sqltype.ID) sqltype.Usage {
 	}
 	return sqltype.Usage{}
 }
-func BinaryArgumentDemand(name string, family sqltype.ID, args []Argument, knownOnly bool) (demand BinaryDemand) {
+func binaryArgumentDemand(name string, family sqltype.ID, args []Argument, knownOnly bool) (demand binaryDemand) {
 	for i, arg := range args {
 		if !knownOnly || arg.Usage.Type != nil {
 			demand |= binaryTypeDemand(BinaryArgumentID(name, i, family))
@@ -276,25 +276,25 @@ func BinaryArgumentDemand(name string, family sqltype.ID, args []Argument, known
 	}
 	return
 }
-func BinaryResultDemand(name string, family sqltype.ID) BinaryDemand {
-	return binaryTypeDemand(BinaryResultID(name, family)) | binaryTypeDemand(sqltype.Text)
+func binaryResultDemand(name string, family sqltype.ID) binaryDemand {
+	return binaryTypeDemand(binaryResultID(name, family)) | binaryTypeDemand(sqltype.Text)
 }
 
-type BinaryRoute uint8
+type binaryRoute uint8
 
 const (
-	BinaryCall BinaryRoute = iota
-	BinaryPosixSubstring
-	BinarySimilarSubstring
-	BinaryTextSubstring
-	BinaryTextUnsupported
-	BinaryFunctionsUnsupported
+	binaryCall binaryRoute = iota
+	binaryPosixSubstring
+	binarySimilarSubstring
+	binaryTextSubstring
+	binaryTextUnsupported
+	binaryFunctionsUnsupported
 )
 
-type BinarySelection struct {
-	Route      BinaryRoute
+type binarySelection struct {
+	Route      binaryRoute
 	Family     sqltype.ID
-	Resolution Resolution
+	Resolution resolution
 }
 type binarySelectionKind uint8
 
@@ -304,23 +304,23 @@ const (
 	binaryAccessSelection
 )
 
-type BinaryPreparation struct {
-	Selection BinarySelection
-	Demand    BinaryDemand
+type binaryPreparation struct {
+	Selection binarySelection
+	Demand    binaryDemand
 	kind      binarySelectionKind
 }
 
-func PrepareBinary(name string, visible, variadic, defaultConsumer bool, args []Argument) BinaryPreparation {
-	selected := BinaryPreparation{Selection: BinarySelection{Family: sqltype.Bytea}}
-	missing := BinaryPreparation{Selection: BinarySelection{Family: sqltype.Bytea, Resolution: Missing}}
-	bits := BinaryBitCandidate(name, variadic, args)
+func prepareBinary(name string, visible, variadic, defaultConsumer bool, args []Argument) binaryPreparation {
+	selected := binaryPreparation{Selection: binarySelection{Family: sqltype.Bytea}}
+	missing := binaryPreparation{Selection: binarySelection{Family: sqltype.Bytea, Resolution: Missing}}
+	bits := binaryBitCandidate(name, variadic, args)
 	if bits && name != "bit_count" {
 		if !visible {
 			return missing
 		}
 		selected.Selection.Family = sqltype.Bit
 		selected.kind = binaryCoercionSelection
-		selected.Demand = BinaryArgumentDemand(name, sqltype.Bit, args, true)
+		selected.Demand = binaryArgumentDemand(name, sqltype.Bit, args, true)
 		return selected
 	}
 	switch name {
@@ -356,7 +356,7 @@ func PrepareBinary(name string, visible, variadic, defaultConsumer bool, args []
 			return missing
 		}
 		selected.kind = binaryCoercionSelection
-		selected.Demand = BinaryArgumentDemand(name, sqltype.Bytea, args, true)
+		selected.Demand = binaryArgumentDemand(name, sqltype.Bytea, args, true)
 		return selected
 	}
 	switch name {
@@ -383,35 +383,35 @@ func PrepareBinary(name string, visible, variadic, defaultConsumer bool, args []
 			d := arg.Usage.Type
 			textual = textual && (d == nil || d.BaseType().ID() == sqltype.Int2 || d.BaseType().ID() == sqltype.Int4)
 		} else {
-			textual = textual && BinaryTextType(arg.Usage.Type)
+			textual = textual && binaryTextType(arg.Usage.Type)
 		}
 	}
-	if sliced && len(args) >= 2 && len(args) <= 3 && BinaryTextType(args[0].Usage.Type) {
+	if sliced && len(args) >= 2 && len(args) <= 3 && binaryTextType(args[0].Usage.Type) {
 		regex := name == "substring"
 		for _, arg := range args[1:] {
-			regex = regex && BinaryTextType(arg.Usage.Type)
+			regex = regex && binaryTextType(arg.Usage.Type)
 		}
 		if regex {
-			selected.Selection.Route = BinarySimilarSubstring
+			selected.Selection.Route = binarySimilarSubstring
 			if len(args) == 2 {
-				selected.Selection.Route = BinaryPosixSubstring
+				selected.Selection.Route = binaryPosixSubstring
 			}
 			return selected
 		}
 		if textual {
-			selected.Selection.Route = BinaryTextSubstring
+			selected.Selection.Route = binaryTextSubstring
 			return selected
 		}
 	}
 	if textual {
-		selected.Selection.Route = BinaryTextUnsupported
+		selected.Selection.Route = binaryTextUnsupported
 		return selected
 	}
 	if len(args) != arity {
 		return missing
 	}
 	if defaultConsumer {
-		selected.Selection.Route = BinaryFunctionsUnsupported
+		selected.Selection.Route = binaryFunctionsUnsupported
 		return selected
 	}
 	known := false
@@ -422,7 +422,7 @@ func PrepareBinary(name string, visible, variadic, defaultConsumer bool, args []
 		return missing
 	}
 	selected.kind = binaryCoercionSelection
-	selected.Demand = BinaryArgumentDemand(name, sqltype.Bytea, args, true)
+	selected.Demand = binaryArgumentDemand(name, sqltype.Bytea, args, true)
 	return selected
 }
 func binaryAccessArgumentID(name string, index, candidate int) sqltype.ID {
@@ -434,9 +434,9 @@ func binaryAccessArgumentID(name string, index, candidate int) sqltype.ID {
 	}
 	return BinaryArgumentID(name, index, sqltype.Bytea)
 }
-func ResolveBinary(prepared BinaryPreparation, name string, args []Argument, types *BinaryTypes) BinarySelection {
+func resolveBinary(prepared binaryPreparation, name string, args []Argument, types *BinaryTypes) binarySelection {
 	selection := prepared.Selection
-	if selection.Resolution != Resolved || selection.Route != BinaryCall {
+	if selection.Resolution != Resolved || selection.Route != binaryCall {
 		return selection
 	}
 	switch prepared.kind {
@@ -492,7 +492,7 @@ func ResolveBinary(prepared BinaryPreparation, name string, args []Argument, typ
 	}
 	return selection
 }
-func BinaryArgumentsViable(name string, family sqltype.ID, args []Argument, types *BinaryTypes) bool {
+func binaryArgumentsViable(name string, family sqltype.ID, args []Argument, types *BinaryTypes) bool {
 	valid := true
 	for i, arg := range args {
 		if arg.Usage.Type != nil {
@@ -502,7 +502,7 @@ func BinaryArgumentsViable(name string, family sqltype.ID, args []Argument, type
 	}
 	return valid
 }
-func CoerceBinaryArguments(b ArgumentCoercer, name string, family sqltype.ID, arguments []Argument, types *BinaryTypes) ([]expr.Expr, error) {
+func coerceBinaryArguments(b argumentCoercer, name string, family sqltype.ID, arguments []Argument, types *BinaryTypes) ([]expr.Expr, error) {
 	args := make([]expr.Expr, len(arguments))
 	for i, argument := range arguments {
 		target := types.Usage(BinaryArgumentID(name, i, family))

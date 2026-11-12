@@ -8,10 +8,10 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-type BodyKind uint8
+type bodyKind uint8
 
 const (
-	SQLBody BodyKind = iota
+	SQLBody bodyKind = iota
 	PLpgSQLBody
 	HostBody
 	NativeBody // Explicitly admitted engine-native declaration; not SQL source.
@@ -29,7 +29,7 @@ const (
 // Definition contains syntax, not executable resources or permission decisions.
 // Standard bodies additionally require a checked catalog-owned frozen program.
 type Definition struct {
-	Kind              BodyKind
+	Kind              bodyKind
 	Procedure         bool
 	Invocation        InvocationKind
 	PLSyntax          *parser.PLBlock

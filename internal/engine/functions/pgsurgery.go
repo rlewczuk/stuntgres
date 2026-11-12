@@ -90,7 +90,7 @@ func bindPgsurgery(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	call.Info = b.Info(b.Type(sqltype.Void).Usage(), raw.Pos, properties)
 	return routine.Attach(call)
 }
-func namedPgsurgery(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedPgsurgery(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	if len(args) != 2 || raw.Variadic || !declaredTypes(declared, []sqltype.ID{sqltype.Regclass, 1010}) {
 		return nil, nil, false
 	}

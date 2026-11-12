@@ -129,7 +129,7 @@ func bindPublicationInfo(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	return publicationInfo{Info: info, Arg: arg, Tables: tables}, nil
 }
 
-func namedPublicationInfo(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedPublicationInfo(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	id, _, valid := publicationInfoSignature(raw)
 	if !valid || len(args) != 1 || !declaredTypes(declared, []sqltype.ID{id}) {
 		return nil, nil, false

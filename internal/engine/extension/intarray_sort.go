@@ -48,7 +48,7 @@ func IntarraySortProcedure(v catalog.Read, p *catalog.Procedure) (sqltype.Intarr
 	return sqltype.IntarraySortOperation(slot - IntarraySortProcedureStart), true
 }
 
-func (p *IntarrayProvider) stageSort(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
+func (p *intarrayProvider) stageSort(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
 	for i, recipe := range intarraySortRecipes {
 		revision, err := stage.Revision()
 		if err != nil {
@@ -65,7 +65,7 @@ func (p *IntarrayProvider) stageSort(stage Stage, ext *catalog.Extension, owner 
 	return nil
 }
 
-func (p *IntarrayProvider) validateSort(v catalog.Read, ext *catalog.Extension) error {
+func (p *intarrayProvider) validateSort(v catalog.Read, ext *catalog.Extension) error {
 	for slot := IntarraySortProcedureStart; slot < IntarrayMemberCount; slot++ {
 		proc, ok := v.Procedure(ext.Members[slot])
 		if !ok || ext.Members[slot].ClassID != ids.ProcedureClassID {

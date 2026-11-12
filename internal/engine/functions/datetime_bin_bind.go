@@ -27,12 +27,12 @@ func bindDatetimeBin(b Binder, raw parser.FunctionExpr, visible bool) (expr.Expr
 	signature := func() (expr.Expr, error) {
 		names := make([]string, len(operands))
 		for i, o := range operands {
-			names[i] = DiagnosticNameOrUnknown(o.Usage.Type)
+			names[i] = diagnosticNameOrUnknown(o.Usage.Type)
 		}
 		return nil, b.SignatureError(raw.Name, raw.Pos, names)
 	}
-	prepared := PrepareDatetimeBin(visible, raw.Variadic, operands)
-	selection := ResolveDatetimeBin(prepared, operands, TemporalTypesFor(b, prepared.Demand))
+	prepared := prepareDatetimeBin(visible, raw.Variadic, operands)
+	selection := resolveDatetimeBin(prepared, operands, temporalTypesFor(b, prepared.Demand))
 	if selection.Resolution == Missing {
 		return signature()
 	}

@@ -62,7 +62,7 @@ func TestQueryAggregateCountProvider(t *testing.T) {
 func TestCountProviderOverflow(t *testing.T) {
 	typ, _ := aggregateUnitType(sqltype.Int8)
 	var diagnostic *sqlstate.Error
-	provider := CountProvider{usage: typ.Usage()}
+	provider := countProvider{usage: typ.Usage()}
 	state, err := provider.Init(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -81,9 +81,9 @@ func TestCountSignatureFacts(t *testing.T) {
 	for _, tc := range []struct {
 		name, star bool
 		n          int
-		want       CountSignature
-	}{{true, true, 0, CountCallable}, {true, false, 1, CountCallable}, {true, false, 0, CountRequiresStar}, {false, true, 0, CountMismatch}, {true, false, 2, CountMismatch}, {true, true, 101, CountTooMany}} {
-		if got := AnalyzeCountSignature(tc.name, tc.star, tc.n); got != tc.want {
+		want       countSignature
+	}{{true, true, 0, countCallable}, {true, false, 1, countCallable}, {true, false, 0, countRequiresStar}, {false, true, 0, countMismatch}, {true, false, 2, countMismatch}, {true, true, 101, countTooMany}} {
+		if got := analyzeCountSignature(tc.name, tc.star, tc.n); got != tc.want {
 			t.Fatal(tc, got)
 		}
 	}

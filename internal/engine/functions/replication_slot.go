@@ -154,7 +154,7 @@ func bindReplicationSlot(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	node.Info, err = b.BuiltinRoutineInfo(b.Info(result.Usage(), raw.Pos, properties), CatalogRoutineProvider, name, types[:declared]...)
 	return node, err
 }
-func namedReplicationSlot(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedReplicationSlot(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
 	for i, n := range replicationSlotNames {
 		if name != n || ReplicationSlotKind(i) == SlotDrop {
@@ -218,9 +218,9 @@ func (n ReplicationSlot) Validate() error {
 	return nil
 }
 
-// ReplicationSlotRuntime performs the operation on live slot state and returns
+// replicationSlotRuntime performs the operation on live slot state and returns
 // the result value of descriptor result.
-type ReplicationSlotRuntime interface {
+type replicationSlotRuntime interface {
 	ReplicationSlot(ReplicationSlotKind, uint8, [5]sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
 }
 
@@ -241,7 +241,7 @@ func (n ReplicationSlot) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if null {
 		return sqltype.Null(n.Usage.Type), nil
 	}
-	runtime, ok := ctx.(ReplicationSlotRuntime)
+	runtime, ok := ctx.(replicationSlotRuntime)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing replication slot runtime")
 	}

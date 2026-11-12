@@ -41,11 +41,11 @@ type Definition struct {
 	Bind   func(b Binder, call parser.FunctionExpr) (expr.Expr, error)
 	// ProbeCall is pure family-owned applicability for pseudo signatures.
 	// It shares the provider's target-selection helpers; it never calls Bind.
-	ProbeCall CallShape
+	ProbeCall callShape
 	// ResultCall resolves a selected pseudo return through the family's existing
 	// pure type rule. Targets have already passed ProbeCall; no provider runs.
-	ResultCall func(CallTypeContext, parser.FunctionExpr, []sqltype.Usage) (sqltype.Usage, bool)
-	NamedCall  NamedCallShape
+	ResultCall func(callTypeContext, parser.FunctionExpr, []sqltype.Usage) (sqltype.Usage, bool)
+	NamedCall  namedCallShape
 }
 
 // The static table is the registry: no init() registration. Names must not

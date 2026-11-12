@@ -8,13 +8,13 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-type AnyValue struct{ usage sqltype.Usage }
+type anyValue struct{ usage sqltype.Usage }
 type anyValueState struct{ value sqltype.Value }
 
-func NewAnyValue(usage sqltype.Usage) AnyValue              { return AnyValue{usage} }
-func (p AnyValue) Reconstruct(usage sqltype.Usage) AnyValue { return AnyValue{usage} }
-func (p AnyValue) ResultUsage() sqltype.Usage               { return p.usage }
-func (p AnyValue) Init(ctx context.Context) (any, error) {
+func NewAnyValue(usage sqltype.Usage) anyValue              { return anyValue{usage} }
+func (p anyValue) Reconstruct(usage sqltype.Usage) anyValue { return anyValue{usage} }
+func (p anyValue) ResultUsage() sqltype.Usage               { return p.usage }
+func (p anyValue) Init(ctx context.Context) (any, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -23,7 +23,7 @@ func (p AnyValue) Init(ctx context.Context) (any, error) {
 	}
 	return &anyValueState{value: sqltype.Null(p.usage.Type)}, nil
 }
-func (p AnyValue) Advance(ctx context.Context, state any, values []sqltype.Value, _ expr.Context) error {
+func (p anyValue) Advance(ctx context.Context, state any, values []sqltype.Value, _ expr.Context) error {
 	value := values[0]
 	if err := ctx.Err(); err != nil {
 		return err
@@ -42,7 +42,7 @@ func (p AnyValue) Advance(ctx context.Context, state any, values []sqltype.Value
 	}
 	return ctx.Err()
 }
-func (p AnyValue) Finalize(ctx context.Context, state any) (sqltype.Value, error) {
+func (p anyValue) Finalize(ctx context.Context, state any) (sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return sqltype.Value{}, err
 	}

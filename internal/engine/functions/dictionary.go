@@ -11,7 +11,7 @@ type DictionaryRuntime interface {
 	LexizeDictionary(sqltype.Value, string, *sqltype.Descriptor) (sqltype.Value, error)
 }
 
-type DictionaryLexize struct {
+type dictionaryLexize struct {
 	expr.Info
 	Args [2]expr.Expr
 }
@@ -79,11 +79,11 @@ func bindDictionary(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	return newDictionaryLexize(info, args)
 }
 
-func newDictionaryLexize(info expr.Info, args [2]expr.Expr) (DictionaryLexize, error) {
-	e := DictionaryLexize{info, args}
+func newDictionaryLexize(info expr.Info, args [2]expr.Expr) (dictionaryLexize, error) {
+	e := dictionaryLexize{info, args}
 	return e, e.Validate()
 }
-func (e DictionaryLexize) Validate() error {
+func (e dictionaryLexize) Validate() error {
 	if e.Usage.Type == nil || e.Usage.Type.ID() != 1009 {
 		return fmt.Errorf("invalid lexize result")
 	}
@@ -94,7 +94,7 @@ func (e DictionaryLexize) Validate() error {
 	}
 	return nil
 }
-func (e DictionaryLexize) Eval(c expr.Context) (sqltype.Value, error) {
+func (e dictionaryLexize) Eval(c expr.Context) (sqltype.Value, error) {
 	if _, err := evaluationContext(c); err != nil {
 		return sqltype.Value{}, err
 	}
@@ -124,8 +124,8 @@ func (e DictionaryLexize) Eval(c expr.Context) (sqltype.Value, error) {
 	}
 	return runtime.LexizeDictionary(values[0], text, e.Usage.Type)
 }
-func (e DictionaryLexize) Children() []expr.Expr { return e.Args[:] }
-func (e DictionaryLexize) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (e dictionaryLexize) Children() []expr.Expr { return e.Args[:] }
+func (e dictionaryLexize) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("DictionaryLexize", children, 2); err != nil {
 		return nil, err
 	}
@@ -133,15 +133,15 @@ func (e DictionaryLexize) Rebuild(info expr.Info, children []expr.Expr) (expr.Ex
 	copy(args[:], children)
 	return rebuilt(newDictionaryLexize(info, args))
 }
-func (e DictionaryLexize) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (e dictionaryLexize) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	return e.Rebuild(info, children)
 }
-func (e DictionaryLexize) ValidateStoredProvider() error      { return e.Validate() }
-func (DictionaryLexize) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
-func (DictionaryLexize) PreflightFold() expr.Preflight        { return expr.PreflightNullOrEvaluate }
-func (DictionaryLexize) LooksLikeFunction() bool              { return true }
-func (DictionaryLexize) ClosureTransparent()                  {}
-func (e DictionaryLexize) Render() (expr.Rendering, error) {
+func (e dictionaryLexize) ValidateStoredProvider() error      { return e.Validate() }
+func (dictionaryLexize) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
+func (dictionaryLexize) PreflightFold() expr.Preflight        { return expr.PreflightNullOrEvaluate }
+func (dictionaryLexize) LooksLikeFunction() bool              { return true }
+func (dictionaryLexize) ClosureTransparent()                  {}
+func (e dictionaryLexize) Render() (expr.Rendering, error) {
 	if err := e.Validate(); err != nil {
 		return expr.Rendering{}, err
 	}
@@ -151,22 +151,22 @@ func (e DictionaryLexize) Render() (expr.Rendering, error) {
 	spec.Replay.Validate = e.Validate
 	return spec, nil
 }
-func (e DictionaryLexize) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
-	o, ok := other.(DictionaryLexize)
+func (e dictionaryLexize) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
+	o, ok := other.(dictionaryLexize)
 	return ok && same(e.Args[0], o.Args[0]) && same(e.Args[1], o.Args[1])
 }
-func (e DictionaryLexize) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
+func (e dictionaryLexize) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	if kind != expr.CaptureFunction {
 		return expr.CaptureOperands{}, false, nil
 	}
 	return expr.CaptureOperands{Count: 2, Indexed: true}, true, nil
 }
-func (e DictionaryLexize) CaptureOperand(i int) (expr.Expr, error) {
+func (e dictionaryLexize) CaptureOperand(i int) (expr.Expr, error) {
 	if i < 0 || i >= 2 {
 		return nil, fmt.Errorf("invalid lexize operand")
 	}
 	return e.Args[i], nil
 }
 
-var _ expr.Composite = DictionaryLexize{}
-var _ expr.Renderable = DictionaryLexize{}
+var _ expr.Composite = dictionaryLexize{}
+var _ expr.Renderable = dictionaryLexize{}

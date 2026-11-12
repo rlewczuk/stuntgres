@@ -7,25 +7,25 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// StatisticalAggregate is immutable; each group's Init owns its arithmetic.
-type StatisticalAggregate struct {
+// statisticalAggregate is immutable; each group's Init owns its arithmetic.
+type statisticalAggregate struct {
 	input          *sqltype.Descriptor
 	usage          sqltype.Usage
 	sample, stddev bool
 }
 
-func NewStatisticalAggregate(input *sqltype.Descriptor, usage sqltype.Usage, sample, stddev bool) StatisticalAggregate {
-	return StatisticalAggregate{input, usage, sample, stddev}
+func NewStatisticalAggregate(input *sqltype.Descriptor, usage sqltype.Usage, sample, stddev bool) statisticalAggregate {
+	return statisticalAggregate{input, usage, sample, stddev}
 }
-func (p StatisticalAggregate) InputType() *sqltype.Descriptor { return p.input }
-func (p StatisticalAggregate) ResultUsage() sqltype.Usage     { return p.usage }
-func (p StatisticalAggregate) Reconstruct(input *sqltype.Descriptor, usage sqltype.Usage) StatisticalAggregate {
+func (p statisticalAggregate) InputType() *sqltype.Descriptor { return p.input }
+func (p statisticalAggregate) ResultUsage() sqltype.Usage     { return p.usage }
+func (p statisticalAggregate) Reconstruct(input *sqltype.Descriptor, usage sqltype.Usage) statisticalAggregate {
 	return NewStatisticalAggregate(input, usage, p.sample, p.stddev)
 }
-func (p StatisticalAggregate) floating() bool {
+func (p statisticalAggregate) floating() bool {
 	return p.input.ID() == sqltype.Float4 || p.input.ID() == sqltype.Float8
 }
-func (p StatisticalAggregate) Init(ctx context.Context) (any, error) {
+func (p statisticalAggregate) Init(ctx context.Context) (any, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -40,7 +40,7 @@ func (p StatisticalAggregate) Init(ctx context.Context) (any, error) {
 	}
 	return state, nil
 }
-func (p StatisticalAggregate) Advance(ctx context.Context, state any, values []sqltype.Value, _ expr.Context) error {
+func (p statisticalAggregate) Advance(ctx context.Context, state any, values []sqltype.Value, _ expr.Context) error {
 	value := values[0]
 	if err := ctx.Err(); err != nil {
 		return err
@@ -67,7 +67,7 @@ func (p StatisticalAggregate) Advance(ctx context.Context, state any, values []s
 	}
 	return ctx.Err()
 }
-func (p StatisticalAggregate) Finalize(ctx context.Context, state any) (sqltype.Value, error) {
+func (p statisticalAggregate) Finalize(ctx context.Context, state any) (sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return sqltype.Value{}, err
 	}

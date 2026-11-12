@@ -17,7 +17,7 @@ func MetaphoneSignature(name string, count int) string {
 	return ""
 }
 
-func MetaphoneInput(name string, args []Argument, text, integer sqltype.Usage) Resolution {
+func metaphoneInput(name string, args []Argument, text, integer sqltype.Usage) resolution {
 	if MetaphoneSignature(name, len(args)) == "" {
 		return Missing
 	}
@@ -35,7 +35,7 @@ func MetaphoneInput(name string, args []Argument, text, integer sqltype.Usage) R
 	return Resolved
 }
 
-func CoerceMetaphoneArguments(b ArgumentCoercer, args []Argument, text, integer sqltype.Usage) ([]expr.Expr, error) {
+func coerceMetaphoneArguments(b argumentCoercer, args []Argument, text, integer sqltype.Usage) ([]expr.Expr, error) {
 	children := make([]expr.Expr, len(args))
 	for i, arg := range args {
 		target := text
@@ -57,12 +57,12 @@ type Metaphone struct {
 	Args     []expr.Expr
 }
 
-func NewMetaphone(info expr.Info, name string, args []expr.Expr) (Metaphone, error) {
+func newMetaphone(info expr.Info, name string, args []expr.Expr) (Metaphone, error) {
 	call := Metaphone{Info: info, Function: name, Args: args}
 	return call, call.Validate()
 }
 func (e Metaphone) Reconstruct(info expr.Info, args []expr.Expr) (Metaphone, error) {
-	return NewMetaphone(info, e.Function, args)
+	return newMetaphone(info, e.Function, args)
 }
 
 // Metaphone implements expr.Composite.
@@ -123,7 +123,7 @@ func (e Metaphone) Eval(c expr.Context) (sqltype.Value, error) {
 		if err != nil {
 			return sqltype.Value{}, err
 		}
-		result, err = MetaphoneCode(ctx, source, int32(cap))
+		result, err = metaphoneCode(ctx, source, int32(cap))
 		if err != nil {
 			return sqltype.Value{}, err
 		}

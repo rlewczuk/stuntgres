@@ -46,7 +46,7 @@ func TestMACADDR8ComparisonProviderLifecycle(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got := next.(MACADDR8Comparison)
+		got := next.(macaddr8Comparison)
 		if got.Name != n.Name || got.Predicate != n.Predicate || got.CallRoutineReference() != info.RoutineReference || got.ValidateStoredProvider() != nil {
 			t.Fatal("reconstruction authority", got)
 		}

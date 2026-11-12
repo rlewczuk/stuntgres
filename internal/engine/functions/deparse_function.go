@@ -19,7 +19,7 @@ const (
 	DeparseViewText
 	DeparseViewOID
 	DeparseViewTextPretty
-	DeparseViewOIDPretty
+	deparseViewOIDPretty
 	DeparseViewWrap
 	DeparseSerialSequence
 	DeparseTrigger
@@ -214,7 +214,7 @@ func bindDeparse(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		}
 	}
 	if count != 1 {
-		return nil, DirectResolutionError(b, raw, args, unknown, count > 1)
+		return nil, directResolutionError(b, raw, args, unknown, count > 1)
 	}
 	if err := CallDecorationError(raw); err != nil {
 		return nil, err

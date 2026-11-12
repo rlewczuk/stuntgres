@@ -10,7 +10,7 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func (p *PgTrgmProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
+func (p *pgTrgmProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
 	if p != StockPgTrgm || ext.Version != "1.6" {
 		return fmt.Errorf("stuntgres: invalid pg_trgm base")
 	}
@@ -40,7 +40,7 @@ func (p *PgTrgmProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 	return nil
 }
 
-func (p *PgTrgmProvider) stageProcedure(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef, slot int) error {
+func (p *pgTrgmProvider) stageProcedure(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef, slot int) error {
 	member := functions.PgTrgmMembers[slot]
 	revision, err := stage.Revision()
 	if err != nil {
@@ -66,7 +66,7 @@ func (p *PgTrgmProvider) stageProcedure(stage Stage, ext *catalog.Extension, own
 	return stage.Create(procedure)
 }
 
-func (p *PgTrgmProvider) stageOperator(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef, index int) error {
+func (p *pgTrgmProvider) stageOperator(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef, index int) error {
 	recipe := pgTrgmOperators[index]
 	member := functions.PgTrgmMembers[recipe.procedure]
 	revision, err := stage.Revision()

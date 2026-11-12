@@ -77,7 +77,7 @@ func TestPgcryptoPolicyEvaluation(t *testing.T) {
 				if scenario == "demanded_failure" {
 					args[1] = pgcryptoPolicyUnitArgument{Info: expr.Info{Usage: second.Type().Usage()}, failure: childError}
 				}
-				call, err := NewPgcrypto(expr.Info{Usage: text.Usage()}, name, args)
+				call, err := newPgcrypto(expr.Info{Usage: text.Usage()}, name, args)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -139,7 +139,7 @@ func TestPgcryptoPolicyEvaluation(t *testing.T) {
 			if null {
 				value = sqltype.Null(text)
 			}
-			call, err := NewPgcrypto(expr.Info{Usage: text.Usage()}, "gen_salt", []expr.Expr{pgcryptoPolicyUnitArgument{Info: expr.Info{Usage: text.Usage()}, value: value}})
+			call, err := newPgcrypto(expr.Info{Usage: text.Usage()}, "gen_salt", []expr.Expr{pgcryptoPolicyUnitArgument{Info: expr.Info{Usage: text.Usage()}, value: value}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -158,7 +158,7 @@ func TestPgcryptoPolicyEvaluation(t *testing.T) {
 		}
 	})
 	t.Run("SameRecipeDifferentExecutionAuthority", func(t *testing.T) {
-		call, err := NewPgcrypto(expr.Info{Usage: text.Usage()}, "crypt", []expr.Expr{
+		call, err := newPgcrypto(expr.Info{Usage: text.Usage()}, "crypt", []expr.Expr{
 			pgcryptoPolicyUnitArgument{Info: expr.Info{Usage: text.Usage()}, value: sqltype.String(text, "foox")},
 			pgcryptoPolicyUnitArgument{Info: expr.Info{Usage: text.Usage()}, value: sqltype.String(text, "NB")},
 		})
@@ -174,7 +174,7 @@ func TestPgcryptoPolicyEvaluation(t *testing.T) {
 		}
 	})
 	t.Run("UnrelatedDigestNeverBorrowsPasswordPolicy", func(t *testing.T) {
-		call, err := NewPgcrypto(expr.Info{Usage: binary.Usage()}, "digest", []expr.Expr{
+		call, err := newPgcrypto(expr.Info{Usage: binary.Usage()}, "digest", []expr.Expr{
 			pgcryptoPolicyUnitArgument{Info: expr.Info{Usage: text.Usage()}, value: sqltype.String(text, "abc")},
 			pgcryptoPolicyUnitArgument{Info: expr.Info{Usage: text.Usage()}, value: sqltype.String(text, "sha256")},
 		})

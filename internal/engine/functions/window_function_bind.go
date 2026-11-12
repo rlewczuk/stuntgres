@@ -8,28 +8,28 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-// WindowSignature is a resolved window-function call: its coerced inputs and
+// windowSignature is a resolved window-function call: its coerced inputs and
 // result usage. Window planning, frames and execution stay in the engine.
-type WindowSignature struct {
+type windowSignature struct {
 	Argument, Ordinal, Default expr.Expr
 	Usage                      sqltype.Usage
 }
 
-// WindowFunction registers a builtin window function with the engine's
+// windowFunction registers a builtin window function with the engine's
 // window binding. Signature analyzes the arguments and FILTER (analyzed, not
 // kept) and resolves the call; for a call without OVER the engine reports
 // "requires an OVER clause" after it succeeds.
-type WindowFunction struct {
+type windowFunction struct {
 	Names     []string
-	Signature func(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowSignature, error)
+	Signature func(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (windowSignature, error)
 	// ProbeCall is pure applicability for this window family's pseudo formals.
 	// Window execution and diagnostics stay with Signature and the engine owner.
-	ProbeCall CallShape
+	ProbeCall callShape
 }
 
 // The static table is the registry: no init() registration. The rank family
 // is also registered as hypothetical-set aggregates for WITHIN GROUP calls.
-var windowFunctions = [...]WindowFunction{
+var windowFunctions = [...]windowFunction{
 	{Names: []string{"row_number"}, Signature: rowNumberSignature},
 	{Names: []string{"ntile"}, Signature: ntileSignature},
 	{Names: []string{"first_value", "last_value", "nth_value"}, Signature: windowValueSignature, ProbeCall: probeWindowValue},
@@ -39,7 +39,7 @@ var windowFunctions = [...]WindowFunction{
 
 // LookupWindowFunction returns the definition that claims a window function
 // name; names are matched exactly, as the parser folds them.
-func LookupWindowFunction(name string) (WindowFunction, bool) {
+func LookupWindowFunction(name string) (windowFunction, bool) {
 	for _, function := range windowFunctions {
 		for _, candidate := range function.Names {
 			if candidate == name {
@@ -47,7 +47,7 @@ func LookupWindowFunction(name string) (WindowFunction, bool) {
 			}
 		}
 	}
-	return WindowFunction{}, false
+	return windowFunction{}, false
 }
 
 // WindowValueName reports first_value, last_value and nth_value.
@@ -58,65 +58,65 @@ func WindowValueName(name string) bool {
 // WindowOffsetName reports lead and lag.
 func WindowOffsetName(name string) bool { return name == "lead" || name == "lag" }
 
-func rowNumberSignature(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowSignature, error) {
+func rowNumberSignature(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (windowSignature, error) {
 	types := make([]string, len(raw.Args))
 	for i, child := range raw.Args {
 		arg, err := b.AnalyzeArgument(child, AnalysisRequest{Intent: BareProjectionArgument})
 		if err != nil {
-			return WindowSignature{}, err
+			return windowSignature{}, err
 		}
-		types[i] = ArgumentTypeName(arg.Raw, arg.Expression)
+		types[i] = argumentTypeName(arg.Raw, arg.Expression)
 	}
 	if _, err := b.AnalyzeAggregateFilter(raw); err != nil {
-		return WindowSignature{}, err
+		return windowSignature{}, err
 	}
 	if len(raw.Args) > 100 {
-		return WindowSignature{}, aggregateLimitError(raw.Pos)
+		return windowSignature{}, aggregateLimitError(raw.Pos)
 	}
 	visible, err := b.BuiltinVisible(name)
 	if err != nil {
-		return WindowSignature{}, err
+		return windowSignature{}, err
 	}
 	if !visible || len(raw.Args) != 0 || raw.Star {
-		return WindowSignature{}, ResolutionError(name, raw.Pos, types, false)
+		return windowSignature{}, ResolutionError(name, raw.Pos, types, false)
 	}
-	return WindowSignature{Usage: b.Type(sqltype.Int8).Usage()}, nil
+	return windowSignature{Usage: b.Type(sqltype.Int8).Usage()}, nil
 }
 
 // rankingSignature resolves rank, dense_rank, percent_rank and cume_dist as
 // window functions: their arguments are not analyzed, and a hidden builtin
 // reports a signature with no types.
-func rankingSignature(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowSignature, error) {
+func rankingSignature(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (windowSignature, error) {
 	if _, err := b.AnalyzeAggregateFilter(raw); err != nil {
-		return WindowSignature{}, err
+		return windowSignature{}, err
 	}
 	visible, err := b.BuiltinVisible(name)
 	if err != nil {
-		return WindowSignature{}, err
+		return windowSignature{}, err
 	}
 	if !visible {
-		return WindowSignature{}, ResolutionError(name, raw.Pos, nil, false)
+		return windowSignature{}, ResolutionError(name, raw.Pos, nil, false)
 	}
 	usage := b.Type(sqltype.Int8).Usage()
 	if raw.Name == "percent_rank" || raw.Name == "cume_dist" {
 		usage = b.Type(sqltype.Float8).Usage()
 	}
-	return WindowSignature{Usage: usage}, nil
+	return windowSignature{Usage: usage}, nil
 }
 
-func ntileSignature(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowSignature, error) {
+func ntileSignature(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (windowSignature, error) {
 	argument, err := resolveNtileSignature(b, raw, name)
-	return WindowSignature{Argument: argument, Usage: b.Type(sqltype.Int4).Usage()}, err
+	return windowSignature{Argument: argument, Usage: b.Type(sqltype.Int4).Usage()}, err
 }
 
-func windowValueSignature(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowSignature, error) {
+func windowValueSignature(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (windowSignature, error) {
 	value, ordinal, usage, err := resolveWindowValueSignature(b, raw, name)
-	return WindowSignature{Argument: value, Ordinal: ordinal, Usage: usage}, err
+	return windowSignature{Argument: value, Ordinal: ordinal, Usage: usage}, err
 }
 
-func windowOffsetSignature(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowSignature, error) {
+func windowOffsetSignature(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (windowSignature, error) {
 	value, offset, fallback, usage, err := resolveWindowOffsetSignature(b, raw, name)
-	return WindowSignature{Argument: value, Ordinal: offset, Default: fallback, Usage: usage}, err
+	return windowSignature{Argument: value, Ordinal: offset, Default: fallback, Usage: usage}, err
 }
 
 func resolveNtileSignature(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (expr.Expr, error) {
@@ -155,7 +155,7 @@ func resolveNtileSignature(b AggregateBinder, raw parser.AggregateExpr, name par
 		usage = arguments[0].Usage
 	}
 	integer := b.Type(sqltype.Int4).Usage()
-	decision, plan := ResolveNtile(visible, raw.Star, len(arguments), usage, integer)
+	decision, plan := resolveNtile(visible, raw.Star, len(arguments), usage, integer)
 	if decision == Missing {
 		return nil, ResolutionError(name, raw.Pos, types, false)
 	}
@@ -195,14 +195,14 @@ func resolveWindowOffsetSignature(b AggregateBinder, raw parser.AggregateExpr, n
 		return
 	}
 	integer := b.Type(sqltype.Int4).Usage()
-	var decision Resolution
+	var decision resolution
 	var offsetPlan sqltype.CoercionPlan
 	usage, offsetPlan, decision = windowOffsetTargets(b, arguments, visible, raw.Star)
 	if decision == Missing {
 		err = ResolutionError(name, raw.Pos, types, false)
 		return
 	}
-	if decision == UnknownPolymorphic {
+	if decision == unknownPolymorphic {
 		err = sqlstate.New("42804", "could not determine polymorphic type because input has type unknown")
 		return
 	}
@@ -272,12 +272,12 @@ func resolveWindowValueSignature(b AggregateBinder, raw parser.AggregateExpr, na
 		ordinalUsage = arguments[1].Usage
 	}
 	integer := b.Type(sqltype.Int4).Usage()
-	decision, plan := ResolveWindowValue(visible, raw.Star, raw.Name == "nth_value", len(arguments), valueUsage, ordinalUsage, integer)
+	decision, plan := resolveWindowValue(visible, raw.Star, raw.Name == "nth_value", len(arguments), valueUsage, ordinalUsage, integer)
 	switch decision {
 	case Missing:
 		err = ResolutionError(name, raw.Pos, types, false)
 		return
-	case UnknownPolymorphic:
+	case unknownPolymorphic:
 		err = sqlstate.New("42804", "could not determine polymorphic type because input has type unknown")
 		return
 	}

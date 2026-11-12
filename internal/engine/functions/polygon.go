@@ -6,8 +6,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// Polygon retains selected routine authority independently of call syntax.
-type Polygon struct {
+// polygon retains selected routine authority independently of call syntax.
+type polygon struct {
 	expr.Info
 	Plan      sqltype.PolygonPlan
 	Args      [2]expr.Expr
@@ -15,14 +15,14 @@ type Polygon struct {
 	Function  bool
 }
 
-func NewPolygon(info expr.Info, op sqltype.PolygonOperator, args [2]expr.Expr, namespace string, function bool) (Polygon, error) {
+func NewPolygon(info expr.Info, op sqltype.PolygonOperator, args [2]expr.Expr, namespace string, function bool) (polygon, error) {
 	if missingArgument(args[:]) {
-		return Polygon{}, fmt.Errorf("stuntgres: invalid polygon operands")
+		return polygon{}, fmt.Errorf("stuntgres: invalid polygon operands")
 	}
 	p, err := sqltype.BindPolygon(op, info.Usage, args[0].ResultUsage(), args[1].ResultUsage())
-	return Polygon{info, p, args, namespace, function}, err
+	return polygon{info, p, args, namespace, function}, err
 }
-func (e Polygon) Eval(c expr.Context) (sqltype.Value, error) {
+func (e polygon) Eval(c expr.Context) (sqltype.Value, error) {
 	ctx, err := evaluationContext(c)
 	if err != nil {
 		return sqltype.Value{}, err
@@ -41,23 +41,23 @@ func (e Polygon) Eval(c expr.Context) (sqltype.Value, error) {
 	}
 	return e.Plan.Evaluate(ctx, values)
 }
-func (e Polygon) Children() []expr.Expr { return e.Args[:] }
-func (e Polygon) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (e polygon) Children() []expr.Expr { return e.Args[:] }
+func (e polygon) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("Polygon", children, 2); err != nil {
 		return nil, err
 	}
 	return rebuilt(NewPolygon(info, e.Plan.Operation(), [2]expr.Expr{children[0], children[1]}, e.Namespace, e.Function))
 }
-func (e Polygon) Validate() error {
+func (e polygon) Validate() error {
 	n, err := NewPolygon(e.Info, e.Plan.Operation(), e.Args, e.Namespace, e.Function)
 	if err != nil || n.Plan != e.Plan {
 		return fmt.Errorf("stuntgres: invalid stored polygon provider")
 	}
 	return nil
 }
-func (e Polygon) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
-func (e Polygon) ValidateStoredProvider() error        { return e.Validate() }
-func (e Polygon) Render() (expr.Rendering, error) {
+func (e polygon) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
+func (e polygon) ValidateStoredProvider() error        { return e.Validate() }
+func (e polygon) Render() (expr.Rendering, error) {
 	if err := e.Validate(); err != nil {
 		return expr.Rendering{}, err
 	}
@@ -79,12 +79,12 @@ func (e Polygon) Render() (expr.Rendering, error) {
 	}
 	return spec, nil
 }
-func (e Polygon) SameGroup(other expr.Expr, same func(a, b expr.Expr) bool, definition bool) bool {
-	o, ok := other.(Polygon)
+func (e polygon) SameGroup(other expr.Expr, same func(a, b expr.Expr) bool, definition bool) bool {
+	o, ok := other.(polygon)
 	return ok && e.Plan == o.Plan && e.Namespace == o.Namespace && e.Function == o.Function && same(e.Args[0], o.Args[0]) && same(e.Args[1], o.Args[1])
 }
-func (e Polygon) LooksLikeFunction() bool { return e.Function }
-func (e Polygon) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (e polygon) LooksLikeFunction() bool { return e.Function }
+func (e polygon) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("Polygon", children, 2); err != nil {
 		return nil, err
 	}
@@ -92,8 +92,8 @@ func (e Polygon) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, er
 	copy(e.Args[:], children)
 	return e, nil
 }
-func (e Polygon) ClosureTransparent() {}
-func (e Polygon) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
+func (e polygon) ClosureTransparent() {}
+func (e polygon) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	want := expr.CaptureOperator
 	if e.Function {
 		want = expr.CaptureFunction
@@ -104,5 +104,5 @@ func (e Polygon) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, err
 	return expr.CaptureOperands{Inline: e.Args, Count: 2}, true, nil
 }
 
-var _ expr.Composite = Polygon{}
-var _ expr.Renderable = Polygon{}
+var _ expr.Composite = polygon{}
+var _ expr.Renderable = polygon{}

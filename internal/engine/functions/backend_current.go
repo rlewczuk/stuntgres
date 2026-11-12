@@ -11,14 +11,14 @@ import (
 // routine provenance. In particular Prepare never borrows monitoring state.
 type BackendCurrent struct {
 	expr.Info
-	Kind     BackendCurrentKind
+	Kind     backendCurrentKind
 	Argument expr.Expr
 }
-type BackendCurrentKind uint8
+type backendCurrentKind uint8
 
 const (
-	BackendActivity BackendCurrentKind = iota
-	BackendIO
+	backendActivity backendCurrentKind = iota
+	backendIO
 	BackendWAL
 )
 
@@ -34,20 +34,20 @@ var backendCurrentTypes = [...][]sqltype.ID{
 	{20, 20, 1700, 20, 1184},
 }
 
-func (k BackendCurrentKind) Name() string {
+func (k backendCurrentKind) Name() string {
 	if int(k) >= len(backendCurrentNames) {
 		return ""
 	}
 	return backendCurrentNames[k]
 }
-func (k BackendCurrentKind) inputName() string {
-	if k == BackendActivity {
+func (k backendCurrentKind) inputName() string {
+	if k == backendActivity {
 		return "pid"
 	}
 	return "backend_pid"
 }
-func (k BackendCurrentKind) volatility() expr.Volatility {
-	if k == BackendActivity {
+func (k backendCurrentKind) volatility() expr.Volatility {
+	if k == backendActivity {
 		return expr.Stable
 	}
 	return expr.Volatile
@@ -89,11 +89,11 @@ func bindBackendCurrent(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if err != nil {
 		return nil, err
 	}
-	kind := BackendCurrentKind(len(backendCurrentNames))
+	kind := backendCurrentKind(len(backendCurrentNames))
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
 	for i, n := range backendCurrentNames {
 		if n == name {
-			kind = BackendCurrentKind(i)
+			kind = backendCurrentKind(i)
 			break
 		}
 	}
@@ -136,7 +136,7 @@ func bindBackendCurrent(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	}
 	return BackendCurrent{Info: info, Kind: kind, Argument: argument}, nil
 }
-func namedBackendCurrent(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedBackendCurrent(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	if !declaredTypes(declared, []sqltype.ID{sqltype.Int4}) {
 		return nil, nil, false
 	}
@@ -203,7 +203,7 @@ func (n BackendCurrent) OpenSource(ctx expr.Context) (expr.SourceCursor, error) 
 	if err != nil {
 		return expr.SourceCursor{}, err
 	}
-	if n.Kind == BackendIO && value.IsNull() {
+	if n.Kind == backendIO && value.IsNull() {
 		return expr.OwnedSource(n.Usage.Type, nil), nil
 	}
 	runtime, ok := ctx.(BackendCurrentRuntime)
@@ -211,7 +211,7 @@ func (n BackendCurrent) OpenSource(ctx expr.Context) (expr.SourceCursor, error) 
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing backend inquiry runtime")
 	}
 	var values []sqltype.Value
-	if n.Kind == BackendActivity {
+	if n.Kind == backendActivity {
 		values, err = runtime.BackendActivity(value, n.Usage.Type)
 	} else {
 		pid, failure := value.Integer()

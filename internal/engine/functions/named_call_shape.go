@@ -5,9 +5,9 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// NamedCallShape maps one checked declaration into written-operand order.
+// namedCallShape maps one checked declaration into written-operand order.
 // It is a producer-free extension of CallShape, not a resolver or Bind retry.
-type NamedCallShape func(CallTypeContext, parser.FunctionExpr, []Argument, []sqltype.Usage) (inputs, targets []sqltype.Usage, valid bool)
+type namedCallShape func(callTypeContext, parser.FunctionExpr, []Argument, []sqltype.Usage) (inputs, targets []sqltype.Usage, valid bool)
 
 // namedSlots is shared by provider binding and applicability. The caller owns
 // the roster and its required/default/variadic rules; this helper owns only
@@ -53,7 +53,7 @@ func declaredTypes(declared []sqltype.Usage, types []sqltype.ID) bool {
 	return true
 }
 
-func namedInputs(b CallTypeContext, operands []Argument, declared []sqltype.Usage, slots []int) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedInputs(b callTypeContext, operands []Argument, declared []sqltype.Usage, slots []int) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	storage := make([]sqltype.Usage, 2*len(slots))
 	inputs, targets := storage[:len(slots):len(slots)], storage[len(slots):]
 	for i, slot := range slots {
@@ -68,7 +68,7 @@ func namedInputs(b CallTypeContext, operands []Argument, declared []sqltype.Usag
 	return inputs, targets, knownCallEdges(b, operands, targets)
 }
 
-func fixedNamedInputs(b CallTypeContext, raw parser.FunctionExpr, operands []Argument, declared []sqltype.Usage, labels []string, required int) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func fixedNamedInputs(b callTypeContext, raw parser.FunctionExpr, operands []Argument, declared []sqltype.Usage, labels []string, required int) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	slots, ok := namedSlots(raw, labels, required)
 	if !ok {
 		return nil, nil, false

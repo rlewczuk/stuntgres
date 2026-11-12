@@ -91,7 +91,7 @@ func TestRangeInspectCarrierReconstruct(t *testing.T) {
 	if _, err := NewRangeInspect(expr.Info{Usage: source[sqltype.Int4Range].Usage()}, sqltype.RangeMerge, nil); err == nil {
 		t.Fatal("invalid arity")
 	}
-	if RangeInspectIntrinsicRule() != expr.ExactImmutable {
+	if rangeInspectIntrinsicRule() != expr.ExactImmutable {
 		t.Fatal("not immutable")
 	}
 }
@@ -100,11 +100,11 @@ func TestRangeInspectSelection(t *testing.T) {
 	for _, tc := range []struct {
 		op   sqltype.RangeInspectOperation
 		ids  []sqltype.ID
-		want Resolution
+		want resolution
 	}{
 		{sqltype.RangeLower, []sqltype.ID{sqltype.Int4Range}, Resolved}, {sqltype.RangeLower, []sqltype.ID{sqltype.DateRange}, Resolved},
 		{sqltype.RangeIsEmpty, []sqltype.ID{sqltype.NumMultirange}, Resolved}, {sqltype.RangeIsEmpty, []sqltype.ID{0}, Ambiguous},
-		{sqltype.RangeMerge, []sqltype.ID{0}, UnknownPolymorphic}, {sqltype.RangeMerge, []sqltype.ID{0, 0}, UnknownPolymorphic},
+		{sqltype.RangeMerge, []sqltype.ID{0}, unknownPolymorphic}, {sqltype.RangeMerge, []sqltype.ID{0, 0}, unknownPolymorphic},
 		{sqltype.RangeMerge, []sqltype.ID{sqltype.Int4Range, 0}, Resolved}, {sqltype.RangeMerge, []sqltype.ID{0, sqltype.Int4Range}, Resolved},
 		{sqltype.RangeMerge, []sqltype.ID{sqltype.Int4Range, sqltype.Int8Range}, Missing},
 		{sqltype.RangeMerge, []sqltype.ID{sqltype.Int4Range}, Missing}, {sqltype.RangeMerge, []sqltype.ID{sqltype.Int4Multirange}, Resolved},
@@ -116,11 +116,11 @@ func TestRangeInspectSelection(t *testing.T) {
 				args[i].Usage = types[id].Usage()
 			}
 		}
-		selected, got := ResolveRangeInspect(tc.op, true, args)
+		selected, got := resolveRangeInspect(tc.op, true, args)
 		if got != tc.want || got == Resolved && selected == nil {
 			t.Fatal(tc, selected, got)
 		}
-		if _, got := ResolveRangeInspect(tc.op, false, args); got != Missing {
+		if _, got := resolveRangeInspect(tc.op, false, args); got != Missing {
 			t.Fatal("invisible overload", got)
 		}
 	}

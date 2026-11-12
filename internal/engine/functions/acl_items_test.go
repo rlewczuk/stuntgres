@@ -195,7 +195,7 @@ func TestACLValuesInvocation(t *testing.T) {
 	noRights := aclTestItem(t, authority, 0, 0, 0, 0)
 	array := aclTestArray(t, noRights, item, item)
 	shape := aclTestShape(t)
-	first, second := ACLExplodeCursor{array: array}, ACLExplodeCursor{array: array}
+	first, second := aclExplodeCursor{array: array}, aclExplodeCursor{array: array}
 	for i, name := range []string{"SELECT", "MAINTAIN", "SELECT", "MAINTAIN"} {
 		value, ok, err := first.Next(context.Background(), shape)
 		if err != nil || !ok {
@@ -219,7 +219,7 @@ func TestACLValuesInvocation(t *testing.T) {
 	if _, ok, err := second.Next(context.Background(), shape); err != nil || ok {
 		t.Fatal("closed cursor", ok, err)
 	}
-	canceled := ACLExplodeCursor{array: array}
+	canceled := aclExplodeCursor{array: array}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if _, _, err := canceled.Next(ctx, shape); !errors.Is(err, context.Canceled) || !canceled.closed {

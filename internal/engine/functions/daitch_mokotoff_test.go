@@ -31,7 +31,7 @@ func TestDaitchMokotoffPublishedCodes(t *testing.T) {
 		{"ACCURSO", "059400,054000,054940,054400,045940,045400,049400,044000"},
 	} {
 		t.Run(tc.input, func(t *testing.T) {
-			got, err := DaitchMokotoff(context.Background(), tc.input)
+			got, err := daitchMokotoff(context.Background(), tc.input)
 			if err != nil || !reflect.DeepEqual(got, strings.Split(tc.output, ",")) {
 				t.Fatalf("codes=%v err=%v want=%s", got, err, tc.output)
 			}
@@ -53,7 +53,7 @@ func TestDaitchMokotoffPublishedCodes(t *testing.T) {
 
 func TestDaitchMokotoffBoundaries(t *testing.T) {
 	for _, word := range []string{"", " \t\n", "-.,![]\\", "0123456789", "東京🙂", "Жуков"} {
-		if got, err := DaitchMokotoff(context.Background(), word); got != nil || err != nil {
+		if got, err := daitchMokotoff(context.Background(), word); got != nil || err != nil {
 			t.Fatal("no encodable input", word, got, err)
 		}
 	}
@@ -63,18 +63,18 @@ func TestDaitchMokotoffBoundaries(t *testing.T) {
 		{"S-c h w a r t z e n e g g e r", "479465"}, {"Strasburg", "294795"},
 		{"Mu\u0308ller", "689000"}, {"łJohn", "160000,460000"}, {"ß", "400000"},
 	} {
-		got, err := DaitchMokotoff(context.Background(), tc.word)
+		got, err := daitchMokotoff(context.Background(), tc.word)
 		if err != nil || !reflect.DeepEqual(got, strings.Split(tc.want, ",")) {
 			t.Fatal(tc.word, got, tc.want, err)
 		}
 	}
 	// Returned buffers never alias state from later evaluations.
-	first, err := DaitchMokotoff(context.Background(), "John")
+	first, err := daitchMokotoff(context.Background(), "John")
 	if err != nil {
 		t.Fatal(err)
 	}
 	first[0] = "changed"
-	second, err := DaitchMokotoff(context.Background(), "John")
+	second, err := daitchMokotoff(context.Background(), "John")
 	if err != nil || second[0] != "160000" {
 		t.Fatal("call-local result ownership", second, err)
 	}
@@ -99,13 +99,13 @@ func (c *dmCancelAtCheckpoint) Err() error {
 func TestDaitchMokotoffCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if got, err := DaitchMokotoff(ctx, "John"); got != nil || !errors.Is(err, context.Canceled) {
+	if got, err := daitchMokotoff(ctx, "John"); got != nil || !errors.Is(err, context.Canceled) {
 		t.Fatal("precancel", got, err)
 	}
 	for _, word := range []string{strings.Repeat("🙂", 1024), "S" + strings.Repeat("-", 1024) + "CH", strings.Repeat("CJC", 1024)} {
 		ctx, cancel := context.WithCancel(context.Background())
 		c := &dmCancelAtCheckpoint{Context: ctx, cancel: cancel, remaining: 20}
-		got, err := DaitchMokotoff(c, word)
+		got, err := daitchMokotoff(c, word)
 		cancel()
 		if got != nil || !errors.Is(err, context.Canceled) {
 			t.Fatal("incremental cancellation", got, err)

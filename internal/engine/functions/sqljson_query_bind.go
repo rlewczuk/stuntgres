@@ -140,7 +140,7 @@ func BindSQLJSONQuery(b Binder, raw parser.SQLJSONQueryExpr) (expr.Expr, error) 
 	if err := b.CaptureTypeInput(result.Type); err != nil {
 		return nil, err
 	}
-	return NewSQLJSONQuery(b.Info(result, raw.Pos, properties), raw, args, b.Type(sqltype.JSONB).Usage())
+	return newSQLJSONQuery(b.Info(result, raw.Pos, properties), raw, args, b.Type(sqltype.JSONB).Usage())
 }
 
 func sqlJSONQuerySource(b Binder, raw parser.Expr, id sqltype.ID, format *parser.JSONFormat) (expr.Expr, error) {

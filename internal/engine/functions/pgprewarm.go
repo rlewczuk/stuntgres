@@ -97,7 +97,7 @@ func bindPgPrewarm(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	call.Info = b.Info(b.Type(sqltype.Int8).Usage(), raw.Pos, properties)
 	return routine.Attach(call)
 }
-func namedPgPrewarm(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedPgPrewarm(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	if raw.Variadic || !declaredTypes(declared, pgPrewarmTypes[:]) {
 		return nil, nil, false
 	}

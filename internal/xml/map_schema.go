@@ -7,10 +7,10 @@ import (
 	"strings"
 )
 
-type MappingTypeKind uint8
+type mappingTypeKind uint8
 
 const (
-	MappingUDT MappingTypeKind = iota
+	MappingUDT mappingTypeKind = iota
 	MappingDomain
 	MappingChar
 	MappingVarchar
@@ -32,7 +32,7 @@ const (
 )
 
 type MappingTypeName struct {
-	Kind                       MappingTypeKind
+	Kind                       mappingTypeKind
 	Database, Namespace, Local string
 	Typmod                     int32
 }

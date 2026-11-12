@@ -119,9 +119,9 @@ func (call Regexp) InlineSQLBody() (Regexp, bool) {
 	return call, true
 }
 
-// CitextRegexpRuntime supplies descriptive current identity after ordinary
+// citextRegexpRuntime supplies descriptive current identity after ordinary
 // routine admission. Names never select an executable provider.
-type CitextRegexpRuntime interface {
+type citextRegexpRuntime interface {
 	CitextRegexpDiagnosticName(RegexpCall) (string, error)
 }
 
@@ -135,7 +135,7 @@ func (call RegexpCall) citextError(ctx expr.Context, err error) error {
 	if !ok || diagnostic.Context != "" || (diagnostic.Code != "2201B" && diagnostic.Code != "22023" && diagnostic.Code != "42P22") {
 		return err
 	}
-	runtime, ok := ctx.(CitextRegexpRuntime)
+	runtime, ok := ctx.(citextRegexpRuntime)
 	if !ok {
 		return fmt.Errorf("stuntgres: missing citext regexp diagnostic runtime")
 	}

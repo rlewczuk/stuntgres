@@ -25,7 +25,7 @@ func (n WALPosition) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) 
 }
 func (n WALPosition) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	count := 0
-	if n.Kind == WALRestorePoint {
+	if n.Kind == walRestorePoint {
 		count = 1
 	}
 	if len(children) != count {

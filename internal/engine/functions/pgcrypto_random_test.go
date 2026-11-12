@@ -62,7 +62,7 @@ func TestPgcryptoRandomResolution(t *testing.T) {
 	for _, v := range []struct {
 		name string
 		ids  []sqltype.ID
-		want Resolution
+		want resolution
 	}{
 		{"gen_random_bytes", []sqltype.ID{0}, Resolved}, {"gen_random_bytes", []sqltype.ID{sqltype.Int2}, Resolved}, {"gen_random_bytes", []sqltype.ID{sqltype.Int4}, Resolved},
 		{"gen_random_bytes", nil, Missing}, {"gen_random_bytes", []sqltype.ID{sqltype.Int4, sqltype.Int4}, Missing},
@@ -75,7 +75,7 @@ func TestPgcryptoRandomResolution(t *testing.T) {
 				args[i].Usage = types[id].Usage()
 			}
 		}
-		recipe, got := ResolvePgcrypto(v.name, args, pgcryptoUnitTypes(types))
+		recipe, got := resolvePgcrypto(v.name, args, pgcryptoUnitTypes(types))
 		if got != v.want || got == Resolved && recipe.Result == 0 || got == Resolved && v.name == "gen_random_bytes" && recipe.Inputs[0] != sqltype.Int4 {
 			t.Fatal(v, recipe, got)
 		}
@@ -102,7 +102,7 @@ func pgcryptoRandomCall(t *testing.T, name string, count int64, null bool) (Pgcr
 	case "fips_mode":
 		result = types[sqltype.Bool]
 	}
-	call, err := NewPgcrypto(expr.Info{Usage: result.Usage()}, name, unitArgs(args))
+	call, err := newPgcrypto(expr.Info{Usage: result.Usage()}, name, unitArgs(args))
 	if err != nil {
 		t.Fatal(err)
 	}

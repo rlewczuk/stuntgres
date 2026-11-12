@@ -22,7 +22,7 @@ func TestPgcryptoOverloadResolution(t *testing.T) {
 		name       string
 		ids        []sqltype.ID
 		input      sqltype.ID
-		resolution Resolution
+		resolution resolution
 	}{
 		{"digest", []sqltype.ID{0, 0}, sqltype.Text, Resolved},
 		{"digest", []sqltype.ID{sqltype.Bytea, 0}, sqltype.Bytea, Resolved},
@@ -45,7 +45,7 @@ func TestPgcryptoOverloadResolution(t *testing.T) {
 				args[i].Usage = types[id].Usage()
 			}
 		}
-		recipe, resolution := ResolvePgcrypto(test.name, args, typeContext)
+		recipe, resolution := resolvePgcrypto(test.name, args, typeContext)
 		if resolution != test.resolution || resolution == Resolved && recipe.Inputs[0] != test.input {
 			t.Fatal(test, recipe, resolution)
 		}
@@ -119,7 +119,7 @@ func TestPgcryptoStrictDemand(t *testing.T) {
 		binaryUnitArgument{Info: expr.Info{Usage: text.Usage()}, value: sqltype.String(text, "key"), order: &order, index: 1},
 		binaryUnitArgument{Info: expr.Info{Usage: text.Usage()}, value: sqltype.String(text, "NO_SUCH_HASH"), order: &order, index: 2},
 	}
-	call, err := NewPgcrypto(expr.Info{Usage: binary.Usage()}, "hmac", args)
+	call, err := newPgcrypto(expr.Info{Usage: binary.Usage()}, "hmac", args)
 	if err != nil {
 		t.Fatal(err)
 	}

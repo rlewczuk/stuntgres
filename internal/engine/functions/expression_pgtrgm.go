@@ -171,7 +171,7 @@ func (e PgTrgm) Eval(c expr.Context) (sqltype.Value, error) {
 		return sqltype.Value{}, err
 	}
 	if e.Member == 0 {
-		keys, err := PgTrgmTrigrams(ctx, left)
+		keys, err := pgTrgmTrigrams(ctx, left)
 		if err != nil {
 			return sqltype.Value{}, err
 		}
@@ -205,7 +205,7 @@ func (e PgTrgm) Eval(c expr.Context) (sqltype.Value, error) {
 	}
 	var score float32
 	if member.Kernel == 0 {
-		score, err = PgTrgmSimilarity(ctx, left, right)
+		score, err = pgTrgmSimilarity(ctx, left, right)
 	} else {
 		score, err = pgTrgmWordSimilarity(ctx, left, right, member.Kernel == 2, member.Threshold != "", threshold)
 	}

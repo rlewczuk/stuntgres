@@ -30,7 +30,7 @@ func markHeadlineFragment(ctx context.Context, words []headlineWord, all bool, s
 	}
 	return ctx.Err()
 }
-func headlineFallback(ctx context.Context, words []headlineWord, options HeadlineOptions) error {
+func headlineFallback(ctx context.Context, words []headlineWord, options headlineOptions) error {
 	count, end := 0, -1
 	for i := 0; i < len(words) && count < options.MinWords; i++ {
 		if err := ctx.Err(); err != nil {
@@ -43,7 +43,7 @@ func headlineFallback(ctx context.Context, words []headlineWord, options Headlin
 	}
 	return markHeadlineFragment(ctx, words, options.HighlightAll, 0, end)
 }
-func markHeadlineWords(ctx context.Context, q *Query, words []headlineWord, locations []matchResult, o HeadlineOptions) error {
+func markHeadlineWords(ctx context.Context, q *Query, words []headlineWord, locations []matchResult, o headlineOptions) error {
 	if o.HighlightAll {
 		return markHeadlineFragment(ctx, words, true, 0, len(words)-1)
 	}
@@ -191,7 +191,7 @@ func nextHeadlineFragment(ctx context.Context, words []headlineWord, start, end,
 	}
 	return f, nil
 }
-func markHeadlineFragments(ctx context.Context, q *Query, words []headlineWord, locations []matchResult, o HeadlineOptions) error {
+func markHeadlineFragments(ctx context.Context, q *Query, words []headlineWord, locations []matchResult, o headlineOptions) error {
 	var fragments []headlineFragment
 	next := 0
 	for {

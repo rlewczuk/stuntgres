@@ -110,7 +110,7 @@ func resolveJSONArrayAggregateSignature(b Binder, raw parser.AggregateExpr, name
 		return nil, sqltype.Usage{}, sqltype.Usage{}, err
 	}
 	if raw.JSON == nil {
-		arg, err = ResolveAnyValueSignature(b, raw, name, operand.Expression, sqltype.Usage{Type: operand.Usage.Type}, types)
+		arg, err = resolveAnyValueSignature(b, raw, name, operand.Expression, sqltype.Usage{Type: operand.Usage.Type}, types)
 	} else {
 		arg = operand.Expression
 		if operand.Usage.Type == nil {

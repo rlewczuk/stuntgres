@@ -63,17 +63,17 @@ func (e Format) Validate() error {
 	}
 	return nil
 }
-func FormatArgumentAnalysis(index int) AnalysisRequest {
+func formatArgumentAnalysis(index int) AnalysisRequest {
 	if index == 0 {
 		return AnalysisRequest{Intent: StringTextArgument}
 	}
 	return AnalysisRequest{Intent: ProjectionArgument}
 }
-func FormatUnknownArgument(raw parser.Expr, index int) bool {
+func formatUnknownArgument(raw parser.Expr, index int) bool {
 	literal, ok := raw.(parser.LiteralExpr)
 	return index > 0 && index < 100 && ok && literal.Value.Kind == parser.StringValue
 }
-func ResolveFormat(visible, variadic bool, count int, first sqltype.Usage) Resolution {
+func resolveFormat(visible, variadic bool, count int, first sqltype.Usage) resolution {
 	valid := visible && count > 0 && (!variadic || count == 2)
 	if count > 0 && first.Type != nil {
 		valid = valid && sqltype.StringTextInput(first.Type)
@@ -83,13 +83,13 @@ func ResolveFormat(visible, variadic bool, count int, first sqltype.Usage) Resol
 	}
 	return Missing
 }
-func CoerceFormatFirst(b ArgumentCoercer, first Argument, text sqltype.Usage) (expr.Expr, error) {
+func coerceFormatFirst(b argumentCoercer, first Argument, text sqltype.Usage) (expr.Expr, error) {
 	if first.Usage.Type == nil {
 		return b.CoerceArgument(first, CoercionRequest{Intent: FinalizeArgument, Target: text})
 	}
 	return first.Expression, nil
 }
-func FormatFirstCoercion(source, text sqltype.Usage) (CoercionRequest, bool) {
+func formatFirstCoercion(source, text sqltype.Usage) (CoercionRequest, bool) {
 	if source.Type == text.Type {
 		return CoercionRequest{}, false
 	}
@@ -99,7 +99,7 @@ func FormatFirstCoercion(source, text sqltype.Usage) (CoercionRequest, bool) {
 	}
 	return CoercionRequest{Intent: TextFormalArgument, Target: target}, true
 }
-func FormatIntrinsicRule() expr.IntrinsicPropertyRule { return expr.ExactStable }
+func formatIntrinsicRule() expr.IntrinsicPropertyRule { return expr.ExactStable }
 
 // Format implements expr.Composite. It has no provider to revalidate, so Rebuild
 // only takes the new metadata and children.

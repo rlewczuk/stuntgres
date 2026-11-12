@@ -47,7 +47,7 @@ type SessionSignal struct {
 	Slots [2]uint8
 }
 
-func namedSessionSignal(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedSessionSignal(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	if raw.Name.Parts[len(raw.Name.Parts)-1].Text != "pg_terminate_backend" || !declaredTypes(declared, sessionSignalTypes[:]) {
 		return nil, nil, false
 	}
@@ -156,8 +156,8 @@ func (n SessionSignal) Validate() error {
 	return nil
 }
 
-// SessionSignalRuntime borrows the executing statement, never prepared authority.
-type SessionSignalRuntime interface {
+// sessionSignalRuntime borrows the executing statement, never prepared authority.
+type sessionSignalRuntime interface {
 	SessionSignalValue(SessionSignalKind, int64, int64, *sqltype.Descriptor) (sqltype.Value, error)
 }
 
@@ -187,7 +187,7 @@ func (n SessionSignal) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if null {
 		return sqltype.Null(n.Usage.Type), nil
 	}
-	runtime, ok := ctx.(SessionSignalRuntime)
+	runtime, ok := ctx.(sessionSignalRuntime)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing session signal runtime")
 	}

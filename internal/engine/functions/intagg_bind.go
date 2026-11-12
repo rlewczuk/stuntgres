@@ -31,7 +31,7 @@ func AnalyzeIntaggArguments(b Binder, raw parser.FunctionExpr) ([]Argument, erro
 	if len(raw.Args) > 100 {
 		return nil, expr.ErrorAt("54023", "cannot pass more than 100 arguments to a function", raw.Pos)
 	}
-	if err := CallLabelError(raw); err != nil {
+	if err := callLabelError(raw); err != nil {
 		return nil, err
 	}
 	return operands, nil

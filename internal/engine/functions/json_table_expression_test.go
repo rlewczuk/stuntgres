@@ -24,11 +24,11 @@ func TestJSONTableExpression(t *testing.T) {
 	child := func(label string, value sqltype.Value) expr.Expr {
 		return sqlJSONQueryUnitChild{temporalTestArgument: temporalTestLiteral(value), label: label, events: &events}
 	}
-	query := func(name string) SQLJSONQuery {
+	query := func(name string) sqljsonQuery {
 		t.Helper()
 		raw := parser.SQLJSONQueryExpr{Kind: "json_value", TableColumn: name, Error: parser.SQLJSONBehavior{Kind: "error"}}
 		args := []expr.Expr{child("synthetic document", sqltype.Null(types[sqltype.JSONB])), child(name+" path", input(sqltype.JSONPath, `$`))}
-		node, err := NewSQLJSONQuery(expr.Info{Usage: types[sqltype.Int4].Usage()}, raw, args, types[sqltype.JSONB].Usage())
+		node, err := newSQLJSONQuery(expr.Info{Usage: types[sqltype.Int4].Usage()}, raw, args, types[sqltype.JSONB].Usage())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -43,11 +43,11 @@ func TestJSONTableExpression(t *testing.T) {
 		t.Fatal(err)
 	}
 	args := []expr.Expr{child("document", input(sqltype.JSONB, `[{"a":[10,20],"b":[30]},{"a":[],"b":[]}]`)), child("root path", input(sqltype.JSONPath, `$[*]`)), child("ordinal placeholder", input(sqltype.Int4, "1")), child("a path", input(sqltype.JSONPath, `$.a[*]`)), query("av"), child("b path", input(sqltype.JSONPath, `$.b[*]`)), query("bv")}
-	level := JSONTableLevel{Path: 1, Start: 0, End: 5, Columns: []JSONTableField{{Slot: 0, Child: 2, Ordinality: true}}, Nested: []JSONTableLevel{
-		{Path: 3, Start: 1, End: 3, Columns: []JSONTableField{{Slot: 1, Child: 2, Ordinality: true}, {Slot: 2, Child: 4}}},
-		{Path: 5, Start: 3, End: 5, Columns: []JSONTableField{{Slot: 3, Child: 2, Ordinality: true}, {Slot: 4, Child: 6}}},
+	level := JSONTableLevel{Path: 1, Start: 0, End: 5, Columns: []jsonTableField{{Slot: 0, Child: 2, Ordinality: true}}, Nested: []JSONTableLevel{
+		{Path: 3, Start: 1, End: 3, Columns: []jsonTableField{{Slot: 1, Child: 2, Ordinality: true}, {Slot: 2, Child: 4}}},
+		{Path: 5, Start: 3, End: 5, Columns: []jsonTableField{{Slot: 3, Child: 2, Ordinality: true}, {Slot: 4, Child: 6}}},
 	}}
-	node, err := NewJSONTable(expr.Info{Usage: shape.Usage()}, &parser.JSONTable{}, args, level)
+	node, err := newJSONTable(expr.Info{Usage: shape.Usage()}, &parser.JSONTable{}, args, level)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestJSONTableExpression(t *testing.T) {
 		bad := append([]expr.Expr(nil), args...)
 		bad[5] = child("b path", input(sqltype.JSONPath, `strict $.missing`))
 		raw := &parser.JSONTable{Error: parser.SQLJSONBehavior{Kind: "error"}}
-		broken, err := NewJSONTable(expr.Info{Usage: shape.Usage()}, raw, bad, level)
+		broken, err := newJSONTable(expr.Info{Usage: shape.Usage()}, raw, bad, level)
 		if err != nil {
 			t.Fatal(err)
 		}

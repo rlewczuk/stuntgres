@@ -219,7 +219,7 @@ func rawJOHABWidth(input string) int {
 	}
 	return 2
 }
-func rawEncodingFailure(kind EncodingErrorKind, id int, input string) error {
+func rawEncodingFailure(kind encodingErrorKind, id int, input string) error {
 	if id == 40 {
 		n := 1
 		if rawJOHABLead(input[0]) {

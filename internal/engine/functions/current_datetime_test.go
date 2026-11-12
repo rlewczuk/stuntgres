@@ -31,7 +31,7 @@ func TestCurrentDateTimeInputDemand(t *testing.T) {
 			raw.HasPrecision = true
 			raw.Precision = 3
 		}
-		usage, _, err := ResolveCurrentDateTimeUsage(raw, types[CurrentDateTimeType(kind)].Usage())
+		usage, _, err := resolveCurrentDateTimeUsage(raw, types[CurrentDateTimeType(kind)].Usage())
 		if err != nil {
 			t.Fatal(err)
 		}

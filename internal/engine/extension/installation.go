@@ -69,10 +69,10 @@ func validateInstallationHeader(v catalog.Read, ext *catalog.Extension, implemen
 	return catalog.ValidateExtensionMembership(v, ext)
 }
 
-// SealInstallation is called on a complete unpublished script candidate. New
+// sealInstallation is called on a complete unpublished script candidate. New
 // declarations acquire immutable release provenance; surviving UPDATE objects
 // retain their original declaration recipe. This is not membership mutation.
-func SealInstallation(stage Stage, ext *catalog.Extension, recipe []ids.ObjectAddress) error {
+func sealInstallation(stage Stage, ext *catalog.Extension, recipe []ids.ObjectAddress) error {
 	implementation := stage.Read().Owner().Extensions[ext.Name()]
 	previous := ext.Installation
 	installation := catalog.NewInstallation(ext.Address(), ext.Name(), ext.Version, implementation, slices.Clone(recipe))
@@ -117,34 +117,34 @@ func SealInstallation(stage Stage, ext *catalog.Extension, recipe []ids.ObjectAd
 func (p *AmcheckProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
 	return ValidateCurrentInstallation(v, e, p)
 }
-func (p *CitextProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
+func (p *citextProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
 	return ValidateCurrentInstallation(v, e, p)
 }
-func (p *CubeProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
+func (p *cubeProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
 	return ValidateCurrentInstallation(v, e, p)
 }
-func (p *EarthdistanceProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
+func (p *earthdistanceProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
 	return ValidateCurrentInstallation(v, e, p)
 }
 func (p *FuzzystrmatchProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
 	return ValidateCurrentInstallation(v, e, p)
 }
-func (p *HstoreProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
+func (p *hstoreProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
 	return ValidateCurrentInstallation(v, e, p)
 }
-func (p *IntaggProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
+func (p *intaggProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
 	return ValidateCurrentInstallation(v, e, p)
 }
-func (p *IntarrayProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
+func (p *intarrayProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
 	return ValidateCurrentInstallation(v, e, p)
 }
 func (p *IsnProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
 	return ValidateCurrentInstallation(v, e, p)
 }
-func (p *LoProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
+func (p *loProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
 	return ValidateCurrentInstallation(v, e, p)
 }
-func (p *LtreeProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
+func (p *ltreeProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
 	return ValidateCurrentInstallation(v, e, p)
 }
 func (p *PgcryptoProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
@@ -159,7 +159,7 @@ func (p *SegProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) er
 func (p *UnaccentProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
 	return ValidateCurrentInstallation(v, e, p)
 }
-func (p *UUIDOsspProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
+func (p *uuidOsspProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
 	return ValidateCurrentInstallation(v, e, p)
 }
 

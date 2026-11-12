@@ -18,7 +18,7 @@ func TestMetaphoneSignatures(t *testing.T) {
 		name      string
 		ids       []sqltype.ID
 		signature string
-		want      Resolution
+		want      resolution
 	}{
 		{"metaphone", []sqltype.ID{0, 0}, "25,23", Resolved},
 		{"metaphone", []sqltype.ID{sqltype.Text, sqltype.Int2}, "25,23", Resolved},
@@ -40,7 +40,7 @@ func TestMetaphoneSignatures(t *testing.T) {
 		if got := MetaphoneSignature(tc.name, len(args)); got != tc.signature {
 			t.Fatal(tc, got)
 		}
-		if got := MetaphoneInput(tc.name, args, types[sqltype.Text].Usage(), types[sqltype.Int4].Usage()); got != tc.want {
+		if got := metaphoneInput(tc.name, args, types[sqltype.Text].Usage(), types[sqltype.Int4].Usage()); got != tc.want {
 			t.Fatal(tc, got)
 		}
 	}
@@ -57,7 +57,7 @@ func TestMetaphoneCodes(t *testing.T) {
 		{"AE", 8, "E"}, {"!!AE", 8, "E"}, {"X", 8, "S"}, {"AX", 1, "A"}, {"AX", 2, "AK"}, {"AX", 3, "AKS"},
 		{"ch", 8, "X"}, {"c-h", 8, "K"}, {"éa", 8, "A"}, {"123!?", 8, ""},
 	} {
-		got, err := MetaphoneCode(context.Background(), tc.source, tc.cap)
+		got, err := metaphoneCode(context.Background(), tc.source, tc.cap)
 		if err != nil || got != tc.want {
 			t.Fatal(tc, got, err)
 		}
@@ -65,7 +65,7 @@ func TestMetaphoneCodes(t *testing.T) {
 }
 func TestMetaphoneBoundaries(t *testing.T) {
 	for _, cap := range []int32{-2147483648, -1, 0, 256, 2147483647} {
-		got, err := MetaphoneCode(context.Background(), "", cap)
+		got, err := metaphoneCode(context.Background(), "", cap)
 		if err != nil || got != "" {
 			t.Fatal(cap, got, err)
 		}
@@ -81,17 +81,17 @@ func TestMetaphoneBoundaries(t *testing.T) {
 		{"a", 0, "2200F", "output cannot be empty string"},
 		{"!", -1, "2200F", "output cannot be empty string"},
 	} {
-		_, err := MetaphoneCode(context.Background(), tc.source, tc.cap)
+		_, err := metaphoneCode(context.Background(), tc.source, tc.cap)
 		var diagnostic *sqlstate.Error
 		if !errors.As(err, &diagnostic) || diagnostic.Code != tc.code || diagnostic.Message != tc.message || diagnostic.Position != "" {
 			t.Fatal(tc, err)
 		}
 	}
-	got, err := MetaphoneCode(context.Background(), strings.Repeat("a", 255), 255)
+	got, err := metaphoneCode(context.Background(), strings.Repeat("a", 255), 255)
 	if err != nil || got != "A" {
 		t.Fatal(got, err)
 	}
-	got, err = MetaphoneCode(context.Background(), strings.Repeat("é", 127), 4)
+	got, err = metaphoneCode(context.Background(), strings.Repeat("é", 127), 4)
 	if err != nil || got != "" {
 		t.Fatal(got, err)
 	}
@@ -105,7 +105,7 @@ func TestMetaphoneStrictDemand(t *testing.T) {
 		binaryUnitArgument{Info: expr.Info{Usage: text.Usage()}, value: sqltype.Null(text), order: &order, index: 0},
 		binaryUnitArgument{Info: expr.Info{Usage: integer.Usage()}, value: cap, order: &order, index: 1},
 	}
-	call, err := NewMetaphone(expr.Info{Usage: text.Usage()}, "metaphone", args)
+	call, err := newMetaphone(expr.Info{Usage: text.Usage()}, "metaphone", args)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +126,7 @@ func TestMetaphoneStrictDemand(t *testing.T) {
 func TestMetaphoneCancellation(t *testing.T) {
 	for _, after := range []int{1, 2, 4} {
 		ctx := &cryptoCancelContext{Context: context.Background(), after: after}
-		if _, err := MetaphoneCode(ctx, strings.Repeat("a", 255), 4); !errors.Is(err, context.Canceled) {
+		if _, err := metaphoneCode(ctx, strings.Repeat("a", 255), 4); !errors.Is(err, context.Canceled) {
 			t.Fatal(after, err)
 		}
 	}

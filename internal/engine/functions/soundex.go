@@ -17,7 +17,7 @@ func SoundexSignature(name string, count int) string {
 	return ""
 }
 
-func SoundexInput(name string, args []Argument, text sqltype.Usage) Resolution {
+func soundexInput(name string, args []Argument, text sqltype.Usage) resolution {
 	if SoundexSignature(name, len(args)) == "" {
 		return Missing
 	}
@@ -31,7 +31,7 @@ func SoundexInput(name string, args []Argument, text sqltype.Usage) Resolution {
 	return Resolved
 }
 
-func CoerceSoundexArguments(b ArgumentCoercer, args []Argument, text sqltype.Usage) ([]expr.Expr, error) {
+func coerceSoundexArguments(b argumentCoercer, args []Argument, text sqltype.Usage) ([]expr.Expr, error) {
 	children := make([]expr.Expr, len(args))
 	for i, arg := range args {
 		child, err := b.CoerceArgument(arg, CoercionRequest{Intent: DirectFormalArgument, Target: text})
@@ -123,7 +123,7 @@ func (e Soundex) Eval(c expr.Context) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	score, err := SoundexDifference(ctx, source, target)
+	score, err := soundexDifference(ctx, source, target)
 	if err != nil {
 		return sqltype.Value{}, err
 	}

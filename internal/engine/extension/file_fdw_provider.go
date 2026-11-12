@@ -11,29 +11,29 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-type FileFDWProvider struct{ control catalog.ExtensionControl }
+type fileFDWProvider struct{ control catalog.ExtensionControl }
 
-var StockFileFDW = &FileFDWProvider{control: catalog.ExtensionControl{Version: "1.0", Superuser: true, Relocatable: true, Comment: new("foreign-data wrapper for flat file access")}}
+var StockFileFDW = &fileFDWProvider{control: catalog.ExtensionControl{Version: "1.0", Superuser: true, Relocatable: true, Comment: new("foreign-data wrapper for flat file access")}}
 var fileFDWHandler = &catalog.ForeignProcedure{Wrapper: StockFileFDW}
 var fileFDWValidator = &catalog.ForeignProcedure{}
 
-func (p *FileFDWProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
-func (p *FileFDWProvider) Versions() catalog.ExtensionVersions {
+func (p *fileFDWProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
+func (p *fileFDWProvider) Versions() catalog.ExtensionVersions {
 	return catalog.ExtensionVersions{Bases: []string{"1.0"}}
 }
-func (p *FileFDWProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
+func (p *fileFDWProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
 	return ValidateCurrentInstallation(v, e, p)
 }
-func (p *FileFDWProvider) ValidateProcedure(v catalog.Read, d *catalog.Procedure) error {
+func (p *fileFDWProvider) ValidateProcedure(v catalog.Read, d *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, d, p)
 }
-func (p *FileFDWProvider) SupportsValidator(d *catalog.Procedure) bool {
+func (p *fileFDWProvider) SupportsValidator(d *catalog.Procedure) bool {
 	return p == StockFileFDW && d != nil && d.Implementation == p && d.Foreign == fileFDWValidator
 }
-func (p *FileFDWProvider) SupportsHandler(d *catalog.Procedure) bool {
+func (p *fileFDWProvider) SupportsHandler(d *catalog.Procedure) bool {
 	return p == StockFileFDW && d != nil && d.Implementation == p && d.Foreign == fileFDWHandler
 }
-func (p *FileFDWProvider) validateRecipe(v catalog.Read, e *catalog.Extension) error {
+func (p *fileFDWProvider) validateRecipe(v catalog.Read, e *catalog.Extension) error {
 	if p != StockFileFDW || !currentManifest(v, e) || e.Name() != "file_fdw" || e.Version != "1.0" || len(e.Members) != 3 {
 		return InvalidProviderDescriptor()
 	}
@@ -115,14 +115,14 @@ func fileFDWProcedureName(v catalog.Read, d *catalog.Procedure) (string, error) 
 	return name, nil
 }
 
-func (p *FileFDWProvider) ValidateForeign(v catalog.Read, d *catalog.ForeignObject) error {
+func (p *fileFDWProvider) ValidateForeign(v catalog.Read, d *catalog.ForeignObject) error {
 	if p != StockFileFDW || d == nil || v.Get(d.Address()) != d || d.Revision() == 0 || !d.Origin.Valid(d.Address()) || d.Origin.Declaration != 2 {
 		return InvalidProviderDescriptor()
 	}
 	return validateFileFDWRecipe(v, d.Origin.Installation)
 }
 
-func (p *FileFDWProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
+func (p *fileFDWProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
 	members := make([]ids.ObjectAddress, 3)
 	for slot := range 3 {
 		oid, err := stage.AllocateOID()
@@ -164,23 +164,23 @@ func (p *FileFDWProvider) Stage(stage Stage, ext *catalog.Extension, owner autho
 	return nil
 }
 
-const FileFDWExternalBoundary = "file_fdw server filesystem and program execution are not supported by the embedded engine"
+const fileFDWExternalBoundary = "file_fdw server filesystem and program execution are not supported by the embedded engine"
 
 func fileFDWBoundary(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return sqlstate.New("0A000", FileFDWExternalBoundary)
+	return sqlstate.New("0A000", fileFDWExternalBoundary)
 }
-func (*FileFDWProvider) GetForeignRelSize(ctx context.Context, _ catalog.ForeignRequest) (catalog.ForeignRelSize, error) {
+func (*fileFDWProvider) GetForeignRelSize(ctx context.Context, _ catalog.ForeignRequest) (catalog.ForeignRelSize, error) {
 	return catalog.ForeignRelSize{}, fileFDWBoundary(ctx)
 }
-func (*FileFDWProvider) GetForeignPaths(ctx context.Context, _ catalog.ForeignRequest, _ catalog.ForeignRelSize) ([]catalog.ForeignPath, error) {
+func (*fileFDWProvider) GetForeignPaths(ctx context.Context, _ catalog.ForeignRequest, _ catalog.ForeignRelSize) ([]catalog.ForeignPath, error) {
 	return nil, fileFDWBoundary(ctx)
 }
-func (*FileFDWProvider) GetForeignPlan(ctx context.Context, _ catalog.ForeignRequest, _ catalog.ForeignPath) (catalog.ForeignPlan, error) {
+func (*fileFDWProvider) GetForeignPlan(ctx context.Context, _ catalog.ForeignRequest, _ catalog.ForeignPath) (catalog.ForeignPlan, error) {
 	return catalog.ForeignPlan{}, fileFDWBoundary(ctx)
 }
-func (*FileFDWProvider) BeginForeignScan(ctx context.Context, _ catalog.ForeignRequest, _ catalog.ForeignPlan) (catalog.ForeignScan, error) {
+func (*fileFDWProvider) BeginForeignScan(ctx context.Context, _ catalog.ForeignRequest, _ catalog.ForeignPlan) (catalog.ForeignScan, error) {
 	return nil, fileFDWBoundary(ctx)
 }

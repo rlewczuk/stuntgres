@@ -116,7 +116,7 @@ func transactionTimeOfDayText(stamp time.Time, zone *sqltype.Zone) string {
 	text = append(text, abbreviation...)
 	return string(text)
 }
-func TransactionTimeAllowed(raw parser.FunctionExpr, visible bool, kind TransactionTimeKind) bool {
+func transactionTimeAllowed(raw parser.FunctionExpr, visible bool, kind TransactionTimeKind) bool {
 	return visible && kind != 0 && len(raw.Args) == 0 && !raw.Variadic && len(raw.ArgNames) == 0
 }
 func TransactionTimeDecoration(raw parser.FunctionExpr) string {

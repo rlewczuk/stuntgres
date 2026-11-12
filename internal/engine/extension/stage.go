@@ -71,8 +71,8 @@ type Installer interface {
 	Stage(Stage, *catalog.Extension, authorization.PrincipalRef) error
 }
 
-// Updater is an implementation with executable version transitions.
-type Updater interface {
+// updater is an implementation with executable version transitions.
+type updater interface {
 	Updates() []UpdateAction
 }
 

@@ -39,7 +39,7 @@ func TestFTSHeadlineProviderLifecycle(t *testing.T) {
 				}
 				args[i] = stringUnitArgument{Info: expr.Info{Usage: types[id].Usage()}, value: value, order: &order, index: i}
 			}
-			node, err := NewFTSHeadline(expr.Info{Usage: types[sqltype.Text].Usage()}, op, args)
+			node, err := newFTSHeadline(expr.Info{Usage: types[sqltype.Text].Usage()}, op, args)
 			if err != nil || node.ValidateStoredProvider() != nil {
 				t.Fatal(op, err)
 			}

@@ -14,19 +14,19 @@ type LegacyCell struct {
 	Null bool
 }
 
-// LegacyXPathTable owns one invocation's literal path list and accumulated XML
+// legacyXPathTable owns one invocation's literal path list and accumulated XML
 // diagnostics. It is never retained by a prepared expression or shared by calls.
-type LegacyXPathTable struct {
+type legacyXPathTable struct {
 	paths       []string
 	columns     int
 	diagnostics []string
 }
 
-func NewLegacyXPathTable(paths string, columns int) (*LegacyXPathTable, error) {
+func NewLegacyXPathTable(paths string, columns int) (*legacyXPathTable, error) {
 	if columns < 0 {
 		return nil, fmt.Errorf("invalid legacy XPath table width")
 	}
-	n := &LegacyXPathTable{columns: columns}
+	n := &legacyXPathTable{columns: columns}
 	for range columns {
 		path, rest, more := strings.Cut(paths, "|")
 		n.paths = append(n.paths, path)
@@ -41,7 +41,7 @@ func NewLegacyXPathTable(paths string, columns int) (*LegacyXPathTable, error) {
 // Document parses before compiling, then zips nodesets by index. Scalar strings
 // repeat on nodeset-driven rows; unsupported scalar notices also include the
 // final exhausted iteration. NULL/unusable documents emit one all-NULL row.
-func (n *LegacyXPathTable) Document(ctx context.Context, input *string, emit func([]LegacyCell) error, notice func(int)) error {
+func (n *legacyXPathTable) Document(ctx context.Context, input *string, emit func([]LegacyCell) error, notice func(int)) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -55,7 +55,7 @@ func (n *LegacyXPathTable) Document(ctx context.Context, input *string, emit fun
 	if input == nil {
 		return emit(cells)
 	}
-	_, document, events, err := parseConfigured(ctx, *input, Options{Mode: Document, InputKind: RawMemory}, parsePolicy{collect: true, strictNamespaces: true, strictValidity: true, omitDefaultAttributes: true, documentContext: true, legacyDiagnostics: true})
+	_, document, events, err := parseConfigured(ctx, *input, Options{Mode: Document, InputKind: rawMemory}, parsePolicy{collect: true, strictNamespaces: true, strictValidity: true, omitDefaultAttributes: true, documentContext: true, legacyDiagnostics: true})
 	p := parser{ctx: ctx}
 	for _, event := range events {
 		n.diagnostics = checkedAppend(&p, n.diagnostics, event.String())

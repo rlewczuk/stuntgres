@@ -16,10 +16,10 @@ func TestCatalogInquiryIntrinsicVolatility(t *testing.T) {
 		want expr.Volatility
 	}{
 		{"identity", Identity{Info: info, Kind: IdentityCurrentUser}, expr.Volatile},
-		{"schemas", CurrentSchemas{Info: info}, expr.Volatile},
+		{"schemas", currentSchemas{Info: info}, expr.Volatile},
 		{"namespace", NamespaceInquiry{Info: info, Kind: OtherTempNamespace}, expr.Volatile},
 		{"visibility", VisibilityInquiry{Info: info, Kind: TableVisibility}, expr.Volatile},
-		{"index", IndexProperty{Info: info, Kind: WholeIndexProperty}, expr.Volatile},
+		{"index", indexProperty{Info: info, Kind: WholeIndexProperty}, expr.Volatile},
 		{"comment", CommentInquiry{Info: info, Kind: ObjectDescription}, expr.Volatile},
 		{"deparse", Deparse{Info: info, Signature: DeparseExpr}, expr.Volatile},
 		{"username_physical_children", CatalogUserName{Info: info}, expr.Stable},

@@ -12,12 +12,12 @@ import (
 type WALPositionKind uint8
 
 const (
-	WALCurrentFlush WALPositionKind = iota
-	WALCurrentInsert
+	walCurrentFlush WALPositionKind = iota
+	walCurrentInsert
 	WALCurrentWrite
-	WALSwitch
-	WALRestorePoint
-	WALStandbySnapshot
+	walSwitch
+	walRestorePoint
+	walStandbySnapshot
 )
 
 var walPositionNames = [...]string{"pg_current_wal_flush_lsn", "pg_current_wal_insert_lsn", "pg_current_wal_lsn", "pg_switch_wal", "pg_create_restore_point", "pg_log_standby_snapshot"}
@@ -79,7 +79,7 @@ func bindWALPosition(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		}
 	}
 	count := 0
-	if kind == WALRestorePoint {
+	if kind == walRestorePoint {
 		count = 1
 	}
 	labels := [1]string{""}
@@ -118,7 +118,7 @@ func (n WALPosition) Validate() error {
 	if n.Kind.Name() == "" || n.Usage.Type == nil || n.Usage.Type.ID() != sqltype.PgLSN || n.Usage != n.Usage.Type.Usage() {
 		return fmt.Errorf("stuntgres: invalid WAL position signature")
 	}
-	if n.Kind != WALRestorePoint {
+	if n.Kind != walRestorePoint {
 		if n.Arg != nil {
 			return fmt.Errorf("stuntgres: unused WAL position operand")
 		}

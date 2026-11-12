@@ -261,9 +261,9 @@ func (s *dmState) update(node, ix, letter, prevIndex, nextIndex int, digits stri
 	return nil
 }
 
-// DaitchMokotoff returns complete ordered six-digit codes, or nil when no
+// daitchMokotoff returns complete ordered six-digit codes, or nil when no
 // encodable phoneme exists (SQL NULL, not an empty array). State is call-local.
-func DaitchMokotoff(ctx context.Context, word string) ([]string, error) {
+func daitchMokotoff(ctx context.Context, word string) ([]string, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}

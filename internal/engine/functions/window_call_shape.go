@@ -5,7 +5,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func probeWindowValue(b CallTypeContext, raw parser.FunctionExpr, arguments []Argument, declared, targets []sqltype.Usage) bool {
+func probeWindowValue(b callTypeContext, raw parser.FunctionExpr, arguments []Argument, declared, targets []sqltype.Usage) bool {
 	var value, ordinal sqltype.Usage
 	if len(arguments) > 0 {
 		value = arguments[0].Usage
@@ -14,7 +14,7 @@ func probeWindowValue(b CallTypeContext, raw parser.FunctionExpr, arguments []Ar
 		ordinal = arguments[1].Usage
 	}
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
-	decision, _ := ResolveWindowValue(true, raw.Star, name == "nth_value", len(arguments), value, ordinal, b.Type(sqltype.Int4).Usage())
+	decision, _ := resolveWindowValue(true, raw.Star, name == "nth_value", len(arguments), value, ordinal, b.Type(sqltype.Int4).Usage())
 	if decision == Missing {
 		return false
 	}
@@ -25,7 +25,7 @@ func probeWindowValue(b CallTypeContext, raw parser.FunctionExpr, arguments []Ar
 // windowOffsetTargets is the existing lag/lead signature and common-default
 // selection, shared by candidate applicability and the selected signature owner.
 // It never binds or imports unknown operands.
-func windowOffsetTargets(b CallTypeContext, arguments []Argument, visible, star bool) (usage sqltype.Usage, offsetPlan sqltype.CoercionPlan, decision Resolution) {
+func windowOffsetTargets(b callTypeContext, arguments []Argument, visible, star bool) (usage sqltype.Usage, offsetPlan sqltype.CoercionPlan, decision resolution) {
 	var value, offset sqltype.Usage
 	if len(arguments) > 0 {
 		value = arguments[0].Usage
@@ -33,7 +33,7 @@ func windowOffsetTargets(b CallTypeContext, arguments []Argument, visible, star 
 	if len(arguments) > 1 {
 		offset = arguments[1].Usage
 	}
-	decision, offsetPlan = ResolveWindowOffset(visible, star, len(arguments), value, offset, b.Type(sqltype.Int4).Usage())
+	decision, offsetPlan = resolveWindowOffset(visible, star, len(arguments), value, offset, b.Type(sqltype.Int4).Usage())
 	if decision != Resolved {
 		return value, offsetPlan, decision
 	}
@@ -62,7 +62,7 @@ func windowOffsetTargets(b CallTypeContext, arguments []Argument, visible, star 
 	return usage, offsetPlan, Resolved
 }
 
-func probeWindowOffset(b CallTypeContext, raw parser.FunctionExpr, arguments []Argument, declared, targets []sqltype.Usage) bool {
+func probeWindowOffset(b callTypeContext, raw parser.FunctionExpr, arguments []Argument, declared, targets []sqltype.Usage) bool {
 	usage, _, decision := windowOffsetTargets(b, arguments, true, raw.Star)
 	if decision == Missing {
 		return false

@@ -15,7 +15,7 @@ import (
 const (
 	IntarraySetProcedureStart   = 6
 	IntarrayEstimatorStart      = 16
-	IntarraySetOperatorStart    = 22
+	intarraySetOperatorStart    = 22
 	IntarraySliceProcedureStart = 32
 	IntarraySliceOperatorStart  = 37
 	IntarraySortProcedureStart  = 39
@@ -29,7 +29,7 @@ var intarrayTypeContexts = [2]string{
 	"SQL statement \"CREATE TYPE intbig_gkey (\n        INTERNALLENGTH = -1,\n        INPUT = _intbig_in,\n        OUTPUT = _intbig_out\n)\"\nextension script file \"intarray--1.2.sql\", near line 432",
 }
 var intarrayIOContexts = [4]string{
-	IntarrayInputContext,
+	intarrayInputContext,
 	"SQL statement \"CREATE FUNCTION bqarr_out(query_int)\nRETURNS cstring\nAS '$libdir/_int'\nLANGUAGE C STRICT IMMUTABLE PARALLEL SAFE\"\nextension script file \"intarray--1.2.sql\", near line 16",
 	"SQL statement \"CREATE FUNCTION _intbig_in(cstring)\nRETURNS intbig_gkey\nAS '$libdir/_int'\nLANGUAGE C STRICT IMMUTABLE PARALLEL SAFE\"\nextension script file \"intarray--1.2.sql\", near line 422",
 	"SQL statement \"CREATE FUNCTION _intbig_out(intbig_gkey)\nRETURNS cstring\nAS '$libdir/_int'\nLANGUAGE C STRICT IMMUTABLE PARALLEL SAFE\"\nextension script file \"intarray--1.2.sql\", near line 427",
@@ -38,14 +38,14 @@ var intarrayIOContexts = [4]string{
 // Stage installs both real base types and their I/O in one private candidate.
 // The original query_int slots remain stable; generated companions are expanded
 // by the ordinary extension installation path, not declared as extra roles.
-func (p *IntarrayProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
+func (p *intarrayProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
 	ext.Members = make([]ids.ObjectAddress, IntarrayMemberCount)
 	for i := range ext.Members {
 		class := ids.ProcedureClassID
 		if i < IntarraySetProcedureStart && i%3 == 0 {
 			class = ids.TypeClassID
 		}
-		if i >= IntarraySetOperatorStart && i < IntarraySliceProcedureStart || i >= IntarraySliceOperatorStart && i < IntarraySortProcedureStart {
+		if i >= intarraySetOperatorStart && i < IntarraySliceProcedureStart || i >= IntarraySliceOperatorStart && i < IntarraySortProcedureStart {
 			class = ids.OperatorClassID
 		}
 		oid, err := stage.AllocateOID()

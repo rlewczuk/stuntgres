@@ -19,7 +19,7 @@ func bindArraySearch(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		return nil, err
 	}
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
-	operands, err := AnalyzeArraySearch(b, raw.Args)
+	operands, err := analyzeArraySearch(b, raw.Args)
 	if err != nil {
 		return nil, err
 	}
@@ -35,7 +35,7 @@ func bindArraySearch(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		return nil, err
 	}
 	signature := func() (expr.Expr, error) { return nil, b.SignatureError(raw.Name, raw.Pos, names) }
-	arity, valid := ArraySearchArity(name, visible, len(raw.ArgNames) != 0, len(operands))
+	arity, valid := arraySearchArity(name, visible, len(raw.ArgNames) != 0, len(operands))
 	if !valid {
 		return signature()
 	}
@@ -50,7 +50,7 @@ func bindArraySearch(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if name == "array_position" && len(operands) == 3 {
 		integer = b.Type(sqltype.Int4).Usage()
 	}
-	targets, valid := SelectArraySearch(name, operands, array, common, integer)
+	targets, valid := selectArraySearch(name, operands, array, common, integer)
 	if !valid {
 		return signature()
 	}
@@ -66,7 +66,7 @@ func bindArraySearch(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	case raw.Window != nil:
 		return nil, expr.ErrorAt("42809", "OVER specified, but "+name+" is not a window function nor an aggregate function", raw.Pos)
 	}
-	args, err := FinishArraySearch(b, name, operands, targets)
+	args, err := finishArraySearch(b, name, operands, targets)
 	if err != nil {
 		return nil, err
 	}
@@ -130,10 +130,10 @@ func ArraySearchNode(b Binder, name string, rawName parser.ObjectName, pos parse
 	if err != nil {
 		return nil, err
 	}
-	return NewArraySearch(info, plan, args, arrayNamespace(rawName)), nil
+	return newArraySearch(info, plan, args, arrayNamespace(rawName)), nil
 }
 
-func arraySearchResult(b CallTypeContext, name string, array sqltype.Usage) (sqltype.Usage, bool) {
+func arraySearchResult(b callTypeContext, name string, array sqltype.Usage) (sqltype.Usage, bool) {
 	if name == "array_position" {
 		return b.Type(sqltype.Int4).Usage(), true
 	}
@@ -147,6 +147,6 @@ func arraySearchResult(b CallTypeContext, name string, array sqltype.Usage) (sql
 	return array, true
 }
 
-func arraySearchCallResult(b CallTypeContext, raw parser.FunctionExpr, targets []sqltype.Usage) (sqltype.Usage, bool) {
+func arraySearchCallResult(b callTypeContext, raw parser.FunctionExpr, targets []sqltype.Usage) (sqltype.Usage, bool) {
 	return arraySearchResult(b, raw.Name.Parts[len(raw.Name.Parts)-1].Text, targets[0])
 }

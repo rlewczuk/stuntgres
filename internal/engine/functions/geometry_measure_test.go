@@ -14,11 +14,11 @@ func TestGeometryMeasureGroupIdentity(t *testing.T) {
 	types := inspectCarrierTypes()
 	// Typed NULL inputs make every numeric result NULL, but do not make the
 	// selected overload interchangeable in a grouped/stored expression.
-	makeNode := func(op sqltype.GeometryMeasure, namespace string) GeometryMeasure {
+	makeNode := func(op sqltype.GeometryMeasure, namespace string) geometryMeasure {
 		t.Helper()
 		d := types[op.Formal(0)]
 		arg := stringUnitArgument{Info: expr.Info{Usage: d.Usage()}, value: sqltype.Null(d)}
-		n, err := NewGeometryMeasure(expr.Info{Usage: types[op.ResultID()].Usage()}, op, [2]expr.Expr{arg}, namespace)
+		n, err := newGeometryMeasure(expr.Info{Usage: types[op.ResultID()].Usage()}, op, [2]expr.Expr{arg}, namespace)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -29,7 +29,7 @@ func TestGeometryMeasureGroupIdentity(t *testing.T) {
 	if !a.SameGroup(a, sameChildren, false) {
 		t.Fatal("same measurement changed group")
 	}
-	for _, other := range []GeometryMeasure{
+	for _, other := range []geometryMeasure{
 		makeNode(sqltype.AreaPath, "pg_catalog"),
 		makeNode(sqltype.AreaCircle, "pg_catalog"),
 		makeNode(sqltype.AreaBox, "other"),
@@ -39,7 +39,7 @@ func TestGeometryMeasureGroupIdentity(t *testing.T) {
 		}
 	}
 	center := makeNode(sqltype.CenterBox, "pg_catalog")
-	conversion, err := NewGeometryConversion(center.Info, sqltype.PointBox, center.Args, "pg_catalog")
+	conversion, err := newGeometryConversion(center.Info, sqltype.PointBox, center.Args, "pg_catalog")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestGeometryMeasureProviderLifecycle(t *testing.T) {
 	for op := sqltype.WidthBox; op <= sqltype.NPointsPolygon; op++ {
 		t.Run(op.Name(), func(t *testing.T) {
 			order := []int{}
-			makeNode := func() GeometryMeasure {
+			makeNode := func() geometryMeasure {
 				types := inspectCarrierTypes()
 				var args [2]expr.Expr
 				for i := range op.Arity() {
@@ -80,7 +80,7 @@ func TestGeometryMeasureProviderLifecycle(t *testing.T) {
 					}
 					args[i] = stringUnitArgument{Info: expr.Info{Usage: d.Usage()}, value: v, order: &order, index: i}
 				}
-				n, err := NewGeometryMeasure(expr.Info{Usage: types[op.ResultID()].Usage()}, op, args, "pg_catalog")
+				n, err := newGeometryMeasure(expr.Info{Usage: types[op.ResultID()].Usage()}, op, args, "pg_catalog")
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -102,7 +102,7 @@ func TestGeometryMeasureProviderLifecycle(t *testing.T) {
 				t.Fatal("actuals not evaluated once in child order", order)
 			}
 			rebuilt, err := n.Rebuild(fresh.Info, fresh.Children())
-			if err != nil || rebuilt.(GeometryMeasure).Validate() != nil || rebuilt.(GeometryMeasure).Plan == n.Plan {
+			if err != nil || rebuilt.(geometryMeasure).Validate() != nil || rebuilt.(geometryMeasure).Plan == n.Plan {
 				t.Fatal("reconstruction authority", err)
 			}
 			if _, err := n.Rebuild(n.Info, fresh.Children()); err == nil {
@@ -115,7 +115,7 @@ func TestGeometryMeasureProviderLifecycle(t *testing.T) {
 				t.Fatal("missing substitution admitted")
 			}
 			sub, err := n.Substitute(n.Info, n.Children())
-			if err != nil || sub.(GeometryMeasure).Validate() != nil {
+			if err != nil || sub.(geometryMeasure).Validate() != nil {
 				t.Fatal("substitution", err)
 			}
 			spec, err := n.Render()

@@ -20,7 +20,7 @@ func intaggDeclaration(slot int) catalog.InstalledRoutineDeclaration {
 
 // Stage installs the released helper aliases, aggregate and enumerator as
 // genuine extension member procedures, allocating identities in script order.
-func (p *IntaggProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
+func (p *intaggProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
 	ext.Members = make([]ids.ObjectAddress, len(IntaggMembers))
 	for i, member := range IntaggMembers {
 		oid, err := stage.AllocateOID()
@@ -38,7 +38,7 @@ func (p *IntaggProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 		if i == 2 {
 			state, final := ext.Members[0].ObjectID, ext.Members[1].ObjectID
 			proc.Aggregate = &catalog.OwnedAggregate{
-				Definition: IntaggDefinition(oid, state, final),
+				Definition: intaggDefinition(oid, state, final),
 				Helpers: [2]catalog.RoutineIdentity{
 					{state, ext.TargetNamespace.ObjectID, IntaggMembers[0].Name, IntaggMembers[0].Signature},
 					{final, ext.TargetNamespace.ObjectID, IntaggMembers[1].Name, IntaggMembers[1].Signature},

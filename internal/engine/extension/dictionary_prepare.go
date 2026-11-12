@@ -23,7 +23,7 @@ type DictionaryPreparation struct {
 	Options   []catalog.DictionaryOption
 	Runtime   catalog.DictionaryRuntime
 	View      catalog.Read
-	Thesaurus *ThesaurusInput
+	Thesaurus *thesaurusInput
 	Files     *functions.DictionaryFiles
 }
 

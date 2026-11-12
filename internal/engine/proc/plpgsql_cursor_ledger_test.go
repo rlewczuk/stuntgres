@@ -11,7 +11,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func cursorLedgerDefinition(t *testing.T, source string) (*Definition, PLTypeResolver) {
+func cursorLedgerDefinition(t *testing.T, source string) (*Definition, plTypeResolver) {
 	t.Helper()
 	types := make(map[string]*sqltype.Descriptor)
 	for _, typ := range sqltype.Builtins() {
@@ -47,7 +47,7 @@ func cursorLedgerDefinition(t *testing.T, source string) (*Definition, PLTypeRes
 	return d, resolve
 }
 
-func cursorLedgerCase(p *PLProgram, loop bool) *PLConditional {
+func cursorLedgerCase(p *PLProgram, loop bool) *plConditional {
 	body := p.Root.Statements[0].Block
 	if loop {
 		return body.Statements[0].Cursor.Loop.Statements[0].Block.Statements[0].Case

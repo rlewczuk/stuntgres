@@ -38,7 +38,7 @@ func (p *BloomProvider) Stage(stage Stage, e *catalog.Extension, owner authoriza
 		},
 	}
 	if stage.LookupName(catalog.DescriptorNameKey(handler)) != (ids.ObjectAddress{}) {
-		return MemberConflict(handler, e.TargetNamespace)
+		return memberConflict(handler, e.TargetNamespace)
 	}
 	if err := stage.Create(handler); err != nil {
 		return err

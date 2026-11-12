@@ -13,7 +13,7 @@ import (
 )
 
 // Stage installs all scalar triples privately before the complete graph is published.
-func (p *LtreeProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
+func (p *ltreeProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
 	ext.Members = make([]ids.ObjectAddress, LtreeMemberCount)
 	for i := range LtreeMemberCount {
 		oid, err := stage.AllocateOID()
@@ -173,7 +173,7 @@ func ltreeTypeContext(name string) string {
 
 func ltreeCodecContext(name string, output bool) string {
 	if name == "lquery" && !output {
-		return LtreeInputContext
+		return ltreeInputContext
 	}
 	line, argument, result, suffix := 6, "cstring", name, "_in"
 	if output {

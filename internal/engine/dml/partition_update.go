@@ -100,7 +100,7 @@ func moveUpdateRow(h Host, named analyze.Binding, physical exec.QueryPhysicalRow
 				return false, err
 			}
 		}
-		before, err := Before(h, physical.Leaf.Relation, BeforeRow{Relation: physical.Leaf.Ref, Event: BeforeDelete, Old: old.Values})
+		before, err := before(h, physical.Leaf.Relation, BeforeRow{Relation: physical.Leaf.Ref, Event: BeforeDelete, Old: old.Values})
 		if err != nil {
 			return false, err
 		}
@@ -131,7 +131,7 @@ func moveUpdateRow(h Host, named analyze.Binding, physical exec.QueryPhysicalRow
 	// Destination BEFORE INSERT observes the source deletion, just as a
 	// volatile function called by the physical INSERT would.
 	ref := named.Ref.Domain().Ref(named.Ref.Epoch, destination.Address())
-	before, err := Before(h, destination, BeforeRow{Relation: ref, Event: BeforeInsert, New: values})
+	before, err := before(h, destination, BeforeRow{Relation: ref, Event: BeforeInsert, New: values})
 	if err != nil || !before.Proceed {
 		return false, err
 	}

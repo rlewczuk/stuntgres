@@ -141,7 +141,7 @@ func aclValueLabels(kind ACLKind, raw parser.FunctionExpr) (named, valid bool) {
 	return
 }
 
-func namedACLValue(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedACLValue(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	_, valid := aclValueLabels(ACLExplode, raw)
 	if !valid || raw.Name.Parts[len(raw.Name.Parts)-1].Text != ACLExplode.Name() || raw.Variadic || len(args) != 1 || !declaredTypes(declared, ACLExplode.types()) {
 		return nil, nil, false

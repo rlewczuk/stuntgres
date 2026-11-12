@@ -15,21 +15,21 @@ func retainAnyCallTargets(operands []Argument, declared, targets []sqltype.Usage
 	}
 }
 
-func probeFormat(b CallTypeContext, raw parser.FunctionExpr, operands []Argument, declared, targets []sqltype.Usage) bool {
-	if len(operands) == 0 || ResolveFormat(true, raw.Variadic, len(operands), operands[0].Usage) != Resolved {
+func probeFormat(b callTypeContext, raw parser.FunctionExpr, operands []Argument, declared, targets []sqltype.Usage) bool {
+	if len(operands) == 0 || resolveFormat(true, raw.Variadic, len(operands), operands[0].Usage) != Resolved {
 		return false
 	}
 	retainAnyCallTargets(operands, declared, targets)
 	return true
 }
 
-func probeStringVariadic(b CallTypeContext, raw parser.FunctionExpr, operands []Argument, declared, targets []sqltype.Usage) bool {
+func probeStringVariadic(b callTypeContext, raw parser.FunctionExpr, operands []Argument, declared, targets []sqltype.Usage) bool {
 	var first sqltype.Usage
 	if len(operands) != 0 {
 		first = operands[0].Usage
 	}
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
-	if ResolveStringVariadic(name, true, raw.Variadic, raw.ResolutionOnly, len(raw.ArgNames), len(operands), first) != Resolved {
+	if resolveStringVariadic(name, true, raw.Variadic, raw.ResolutionOnly, len(raw.ArgNames), len(operands), first) != Resolved {
 		return false
 	}
 	retainAnyCallTargets(operands, declared, targets)
@@ -43,9 +43,9 @@ func rangeCallFormal(selected *sqltype.Descriptor) sqltype.ID {
 	return 3831
 }
 
-func probeRangeInspect(b CallTypeContext, raw parser.FunctionExpr, operands []Argument, declared, targets []sqltype.Usage) bool {
+func probeRangeInspect(b callTypeContext, raw parser.FunctionExpr, operands []Argument, declared, targets []sqltype.Usage) bool {
 	operation, known := sqltype.RangeInspectKind(raw.Name.Parts[len(raw.Name.Parts)-1].Text)
-	selected, resolution := ResolveRangeInspect(operation, known, operands)
+	selected, resolution := resolveRangeInspect(operation, known, operands)
 	if resolution == Missing {
 		return false
 	}
@@ -64,10 +64,10 @@ func probeRangeInspect(b CallTypeContext, raw parser.FunctionExpr, operands []Ar
 	return true
 }
 
-func probeJSONCall(b CallTypeContext, raw parser.FunctionExpr, operands []Argument, declared, targets []sqltype.Usage) bool {
+func probeJSONCall(b callTypeContext, raw parser.FunctionExpr, operands []Argument, declared, targets []sqltype.Usage) bool {
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
 	if kind := JSONCreateKind(name); kind != 0 {
-		if ResolveJSONCreate(kind, name, true, raw.Variadic, raw.ResolutionOnly, len(raw.ArgNames), operands, b.Type(sqltype.Bool).Usage()) != Resolved {
+		if resolveJSONCreate(kind, name, true, raw.Variadic, raw.ResolutionOnly, len(raw.ArgNames), operands, b.Type(sqltype.Bool).Usage()) != Resolved {
 			return false
 		}
 		retainAnyCallTargets(operands, declared, targets)
@@ -76,11 +76,11 @@ func probeJSONCall(b CallTypeContext, raw parser.FunctionExpr, operands []Argume
 	return probeJSONRecordCall(b, raw, operands, declared, targets)
 }
 
-func probeJSONRecordCall(b CallTypeContext, raw parser.FunctionExpr, operands []Argument, declared, targets []sqltype.Usage) bool {
+func probeJSONRecordCall(b callTypeContext, raw parser.FunctionExpr, operands []Argument, declared, targets []sqltype.Usage) bool {
 	retainAnyCallTargets(operands, declared, targets)
 	for i, input := range declared {
 		if input.Type.ID() == sqltype.JSON || input.Type.ID() == sqltype.JSONB {
-			if ResolveJSONArgument(operands[i].Usage, input) != Resolved {
+			if resolveJSONArgument(operands[i].Usage, input) != Resolved {
 				return false
 			}
 		}
@@ -88,7 +88,7 @@ func probeJSONRecordCall(b CallTypeContext, raw parser.FunctionExpr, operands []
 	return true
 }
 
-func rangeInspectCallResult(_ CallTypeContext, raw parser.FunctionExpr, targets []sqltype.Usage) (sqltype.Usage, bool) {
+func rangeInspectCallResult(_ callTypeContext, raw parser.FunctionExpr, targets []sqltype.Usage) (sqltype.Usage, bool) {
 	if targets[0].Type == nil {
 		return sqltype.Usage{}, true
 	}
@@ -103,6 +103,6 @@ func rangeInspectCallResult(_ CallTypeContext, raw parser.FunctionExpr, targets 
 	return result.Usage(), true
 }
 
-func jsonRecordCallResult(_ CallTypeContext, _ parser.FunctionExpr, targets []sqltype.Usage) (sqltype.Usage, bool) {
+func jsonRecordCallResult(_ callTypeContext, _ parser.FunctionExpr, targets []sqltype.Usage) (sqltype.Usage, bool) {
 	return targets[0], true
 }

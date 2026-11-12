@@ -103,7 +103,7 @@ func (n SQLJSON) JumbleReturning(s expr.StatementFields, returning sqltype.Usage
 	}
 	jumbleJSONFormat(s, n.Raw.Output, format)
 }
-func (n SQLJSONQuery) JumbleFields(s expr.StatementFields) {
+func (n sqljsonQuery) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.SQLJSONQuery")
 	s.JumbleText(n.Raw.Kind)
 	s.JumbleText(n.Raw.TableColumn)
@@ -212,13 +212,13 @@ func (n XMLParse) JumbleChildren(visit func(expr.Expr), fields expr.StatementFie
 func (AccessInquiry) JumbleFields(s expr.StatementFields)  { s.JumbleText("functions.AccessInquiry") }
 func (ACLValue) JumbleFields(s expr.StatementFields)       { s.JumbleText("functions.ACLValue") }
 func (Advisory) JumbleFields(s expr.StatementFields)       { s.JumbleText("functions.Advisory") }
-func (Int4Larger) JumbleFields(s expr.StatementFields)     { s.JumbleText("functions.Int4Larger") }
+func (int4Larger) JumbleFields(s expr.StatementFields)     { s.JumbleText("functions.Int4Larger") }
 func (Amcheck) JumbleFields(s expr.StatementFields)        { s.JumbleText("functions.Amcheck") }
 func (ArrayInspect) JumbleFields(s expr.StatementFields)   { s.JumbleText("functions.ArrayInspect") }
 func (ArrayRandom) JumbleFields(s expr.StatementFields)    { s.JumbleText("functions.ArrayRandom") }
 func (ArraySearch) JumbleFields(s expr.StatementFields)    { s.JumbleText("functions.ArraySearch") }
 func (ArrayTransform) JumbleFields(s expr.StatementFields) { s.JumbleText("functions.ArrayTransform") }
-func (AttributeStatistics) JumbleFields(s expr.StatementFields) {
+func (attributeStatistics) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.AttributeStatistics")
 }
 func (BlockingInquiry) JumbleFields(s expr.StatementFields) {
@@ -231,7 +231,7 @@ func (CatalogUserName) JumbleFields(s expr.StatementFields) {
 func (CatalogForeignKeys) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.CatalogForeignKeys")
 }
-func (Circle) JumbleFields(s expr.StatementFields) { s.JumbleText("functions.Circle") }
+func (circle) JumbleFields(s expr.StatementFields) { s.JumbleText("functions.Circle") }
 func (ColumnCompression) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.ColumnCompression")
 }
@@ -244,7 +244,7 @@ func (ControlData) JumbleFields(s expr.StatementFields)    { s.JumbleText("funct
 func (Cube) JumbleFields(s expr.StatementFields)           { s.JumbleText("functions.Cube") }
 func (CubeSpatial) JumbleFields(s expr.StatementFields)    { s.JumbleText("functions.CubeSpatial") }
 func (SegInterval) JumbleFields(s expr.StatementFields)    { s.JumbleText("functions.SegInterval") }
-func (CurrentSchemas) JumbleFields(s expr.StatementFields) { s.JumbleText("functions.CurrentSchemas") }
+func (currentSchemas) JumbleFields(s expr.StatementFields) { s.JumbleText("functions.CurrentSchemas") }
 func (DatabaseFilesInquiry) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.DatabaseFilesInquiry")
 }
@@ -275,7 +275,7 @@ func (DblinkBuildSQLUpdate) JumbleFields(s expr.StatementFields) {
 }
 func (DblinkGetPkey) JumbleFields(s expr.StatementFields) { s.JumbleText("functions.DblinkGetPkey") }
 func (Deparse) JumbleFields(s expr.StatementFields)       { s.JumbleText("functions.Deparse") }
-func (DictionaryLexize) JumbleFields(s expr.StatementFields) {
+func (dictionaryLexize) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.DictionaryLexize")
 }
 func (EarthCoordinate) JumbleFields(s expr.StatementFields) {
@@ -324,17 +324,17 @@ func (LikeEscape) JumbleFields(s expr.StatementFields)     { s.JumbleText("funct
 func (XMLParse) JumbleFields(s expr.StatementFields)       { s.JumbleText("functions.XMLParse") }
 func (XMLTextCall) JumbleFields(s expr.StatementFields)    { s.JumbleText("functions.XMLTextCall") }
 func (XMLExists) JumbleFields(s expr.StatementFields)      { s.JumbleText("functions.XMLExists") }
-func (XMLValidator) JumbleFields(s expr.StatementFields)   { s.JumbleText("functions.XMLValidator") }
+func (xmlValidator) JumbleFields(s expr.StatementFields)   { s.JumbleText("functions.XMLValidator") }
 func (XMLXPath) JumbleFields(s expr.StatementFields)       { s.JumbleText("functions.XMLXPath") }
 func (Format) JumbleFields(s expr.StatementFields)         { s.JumbleText("functions.Format") }
 func (FTS) JumbleFields(s expr.StatementFields)            { s.JumbleText("functions.FTS") }
-func (FTSConversion) JumbleFields(s expr.StatementFields)  { s.JumbleText("functions.FTSConversion") }
+func (ftsConversion) JumbleFields(s expr.StatementFields)  { s.JumbleText("functions.FTSConversion") }
 func (FTSCurrentConfig) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.FTSCurrentConfig")
 }
 func (FTSInspection) JumbleFields(s expr.StatementFields) { s.JumbleText("functions.FTSInspection") }
 func (FTSParser) JumbleFields(s expr.StatementFields)     { s.JumbleText("functions.FTSParser") }
-func (FTSQuery) JumbleFields(s expr.StatementFields)      { s.JumbleText("functions.FTSQuery") }
+func (ftsQuery) JumbleFields(s expr.StatementFields)      { s.JumbleText("functions.FTSQuery") }
 func (FTSVector) JumbleFields(s expr.StatementFields)     { s.JumbleText("functions.FTSVector") }
 func (FTSRank) JumbleFields(s expr.StatementFields)       { s.JumbleText("functions.FTSRank") }
 func (FTSHeadline) JumbleFields(s expr.StatementFields)   { s.JumbleText("functions.FTSHeadline") }
@@ -344,21 +344,21 @@ func (GenericFileList) JumbleFields(s expr.StatementFields) {
 func (GenericFileRead) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.GenericFileRead")
 }
-func (GeometryConversion) JumbleFields(s expr.StatementFields) {
+func (geometryConversion) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.GeometryConversion")
 }
-func (GeometryMeasure) JumbleFields(s expr.StatementFields) {
+func (geometryMeasure) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.GeometryMeasure")
 }
-func (GeometryRelation) JumbleFields(s expr.StatementFields) {
+func (geometryRelation) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.GeometryRelation")
 }
 func (HstoreRows) JumbleFields(s expr.StatementFields)    { s.JumbleText("functions.HstoreRows") }
-func (IndexProperty) JumbleFields(s expr.StatementFields) { s.JumbleText("functions.IndexProperty") }
-func (IntegerIndexSupport) JumbleFields(s expr.StatementFields) {
+func (indexProperty) JumbleFields(s expr.StatementFields) { s.JumbleText("functions.IndexProperty") }
+func (integerIndexSupport) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.IntegerIndexSupport")
 }
-func (Macaddr8Compare) JumbleFields(s expr.StatementFields) {
+func (macaddr8Compare) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.Macaddr8Compare")
 }
 func (InputValidity) JumbleFields(s expr.StatementFields) { s.JumbleText("functions.InputValidity") }
@@ -393,12 +393,12 @@ func (LargeObjectCall) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.LargeObjectCall")
 }
 func (Levenshtein) JumbleFields(s expr.StatementFields)  { s.JumbleText("functions.Levenshtein") }
-func (LineEquality) JumbleFields(s expr.StatementFields) { s.JumbleText("functions.LineEquality") }
+func (lineEquality) JumbleFields(s expr.StatementFields) { s.JumbleText("functions.LineEquality") }
 func (LogicalDecoding) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.LogicalDecoding")
 }
 func (MACUnary) JumbleFields(s expr.StatementFields) { s.JumbleText("functions.MACUnary") }
-func (MACADDR8Comparison) JumbleFields(s expr.StatementFields) {
+func (macaddr8Comparison) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.MACADDR8Comparison")
 }
 func (Math) JumbleFields(s expr.StatementFields)      { s.JumbleText("functions.Math") }
@@ -424,15 +424,15 @@ func (ObjectAddress) JumbleFields(s expr.StatementFields)  { s.JumbleText("funct
 func (OptionsToTable) JumbleFields(s expr.StatementFields) { s.JumbleText("functions.OptionsToTable") }
 func (Pageinspect) JumbleFields(s expr.StatementFields)    { s.JumbleText("functions.Pageinspect") }
 func (PartitionRoot) JumbleFields(s expr.StatementFields)  { s.JumbleText("functions.PartitionRoot") }
-func (PartitionTree) JumbleFields(s expr.StatementFields)  { s.JumbleText("functions.PartitionTree") }
-func (PartitionAncestors) JumbleFields(s expr.StatementFields) {
+func (partitionTree) JumbleFields(s expr.StatementFields)  { s.JumbleText("functions.PartitionTree") }
+func (partitionAncestors) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.PartitionAncestors")
 }
 func (snapshotExpression) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.snapshotExpression")
 }
 func (Pgcrypto) JumbleFields(s expr.StatementFields)  { s.JumbleText("functions.Pgcrypto") }
-func (PGLSNDiff) JumbleFields(s expr.StatementFields) { s.JumbleText("functions.PGLSNDiff") }
+func (pglsnDiff) JumbleFields(s expr.StatementFields) { s.JumbleText("functions.PGLSNDiff") }
 func (PgpArmorHeaders) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.PgpArmorHeaders")
 }
@@ -456,8 +456,8 @@ func (n Pgsurgery) JumbleFields(s expr.StatementFields) {
 	s.JumbleUint64(uint64(n.Slots[0]))
 	s.JumbleUint64(uint64(n.Slots[1]))
 }
-func (Point) JumbleFields(s expr.StatementFields)   { s.JumbleText("functions.Point") }
-func (Polygon) JumbleFields(s expr.StatementFields) { s.JumbleText("functions.Polygon") }
+func (point) JumbleFields(s expr.StatementFields)   { s.JumbleText("functions.Point") }
+func (polygon) JumbleFields(s expr.StatementFields) { s.JumbleText("functions.Polygon") }
 func (publicationInfo) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.publicationInfo")
 }
@@ -473,7 +473,7 @@ func (WALResourceManagers) JumbleFields(s expr.StatementFields) {
 }
 func (RegLookup) JumbleFields(s expr.StatementFields)   { s.JumbleText("functions.RegLookup") }
 func (SizeInquiry) JumbleFields(s expr.StatementFields) { s.JumbleText("functions.SizeInquiry") }
-func (RelationStatistics) JumbleFields(s expr.StatementFields) {
+func (relationStatistics) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.RelationStatistics")
 }
 func (StatisticsMCVItems) JumbleFields(s expr.StatementFields) {
@@ -508,7 +508,7 @@ func (sqlJSONDocument) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.sqlJSONDocument")
 }
 func (SSLInfo) JumbleFields(s expr.StatementFields)       { s.JumbleText("functions.SSLInfo") }
-func (StatisticsIO) JumbleFields(s expr.StatementFields)  { s.JumbleText("functions.StatisticsIO") }
+func (statisticsIO) JumbleFields(s expr.StatementFields)  { s.JumbleText("functions.StatisticsIO") }
 func (StatsSnapshot) JumbleFields(s expr.StatementFields) { s.JumbleText("functions.StatsSnapshot") }
 func (StatsXactBlocks) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.StatsXactBlocks")

@@ -12,7 +12,7 @@ func TestXML2LegacySets(t *testing.T) {
 	const document = "<r><a>A<b>B</b>C</a><a>D&amp;E</a></r>"
 	for _, test := range []struct {
 		doc, path, root, item, separator, want string
-		kind LegacySetKind
+		kind                                   legacySetKind
 	}{
 		{document, "/r/a", "", "", "", "<a>A<b>B</b>C</a><a>D&amp;E</a>", LegacyNodeset},
 		{document, "/r/a", "", "i", "", "<i><a>A<b>B</b>C</a></i><i><a>D&amp;E</a></i>", LegacyNodeset},
@@ -47,33 +47,36 @@ func TestXML2LegacySets(t *testing.T) {
 		{`<!DOCTYPE r [<!ATTLIST r a CDATA "default">]><r/>`, "/r/@a", "", "", "", "", LegacyNodeset},
 	} {
 		got, err := XPathSet(ctx, test.doc, test.path, test.root, test.item, test.separator, test.kind)
-		if err != nil || got != (LegacySetResult{Text: test.want}) {
+		if err != nil || got != (legacySetResult{Text: test.want}) {
 			t.Fatalf("set conversion %+v: got=%+v err=%v", test, got, err)
 		}
 	}
-	for _, kind := range []LegacySetKind{LegacyNodeset, LegacyList} {
-		for _, test := range []struct{ path string; result int }{{"true()", 2}, {"count(/r/a)", 3}} {
+	for _, kind := range []legacySetKind{LegacyNodeset, LegacyList} {
+		for _, test := range []struct {
+			path   string
+			result int
+		}{{"true()", 2}, {"count(/r/a)", 3}} {
 			got, err := XPathSet(ctx, document, test.path, "o", "i", "|", kind)
-			if err != nil || got != (LegacySetResult{Text: "<unsupported/>", Unsupported: test.result}) {
+			if err != nil || got != (legacySetResult{Text: "<unsupported/>", Unsupported: test.result}) {
 				t.Fatal("actual unsupported classification", test, got, err)
 			}
 		}
 		for _, doc := range []string{"", "<r>", "<r>&missing;</r>", `<?xml version="1.0" encoding="NO-SUCH-ENCODING"?><r/>`} {
 			got, err := XPathSet(ctx, doc, "[", "", "", "", kind)
-			if err != nil || got != (LegacySetResult{Null: true}) {
+			if err != nil || got != (legacySetResult{Null: true}) {
 				t.Fatal("parse-before-compile NULL", got, err)
 			}
 		}
 		for _, path := range []string{"$v", "/p:r", "unknown()"} {
 			got, err := XPathSet(ctx, "<r/>", path, "", "", "", kind)
-			if err != nil || got != (LegacySetResult{Null: true}) {
+			if err != nil || got != (legacySetResult{Null: true}) {
 				t.Fatal("evaluation NULL", got, err)
 			}
 		}
 		for _, path := range []string{"[", "", " \t\n"} {
 			got, err := XPathSet(ctx, "<r/>", path, "", "", "", kind)
 			var legacy *LegacyXPathError
-			if !errors.As(err, &legacy) || legacy.Detail != "Invalid expression" || got != (LegacySetResult{}) {
+			if !errors.As(err, &legacy) || legacy.Detail != "Invalid expression" || got != (legacySetResult{}) {
 				t.Fatal("unwrapped compile error", got, err)
 			}
 		}
@@ -93,7 +96,7 @@ func TestXML2LegacySetsCancellation(t *testing.T) {
 	for _, cause := range []error{context.Canceled, context.DeadlineExceeded} {
 		for _, test := range []struct {
 			phase, doc, path, root, item, separator string
-			kind LegacySetKind
+			kind                                    legacySetKind
 		}{
 			{"startRaw", "<r/>", ".", "", "", "", LegacyNodeset},
 			{"text", "<r>" + strings.Repeat("x", 20000) + "</r>", ".", "", "", "", LegacyNodeset},
@@ -107,14 +110,14 @@ func TestXML2LegacySetsCancellation(t *testing.T) {
 		} {
 			ctx := &phaseContext{Context: context.Background(), phase: test.phase, after: 1, cause: cause}
 			got, err := XPathSet(ctx, test.doc, test.path, test.root, test.item, test.separator, test.kind)
-			if !ctx.admitted || !errors.Is(err, cause) || got != (LegacySetResult{}) {
+			if !ctx.admitted || !errors.Is(err, cause) || got != (legacySetResult{}) {
 				t.Fatal("set cancellation atomicity", test.phase, ctx.admitted, got, err)
 			}
 			if _, ok := err.(interface{ SQLState() string }); ok {
 				t.Fatal("ordinary cause acquired SQLSTATE")
 			}
 			healthy, err := XPathSet(context.Background(), "<r><a>A</a></r>", "/r/a", "", "", "", LegacyNodeset)
-			if err != nil || healthy != (LegacySetResult{Text: "<a>A</a>"}) {
+			if err != nil || healthy != (legacySetResult{Text: "<a>A</a>"}) {
 				t.Fatal("healthy set call after cancellation", healthy, err)
 			}
 		}

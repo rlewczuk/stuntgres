@@ -23,11 +23,11 @@ type ispellFlagVector struct {
 }
 
 type ispellFlagVectors struct {
-	compiler *IspellCompiler
+	compiler *ispellCompiler
 	values   []ispellFlagVector
 }
 
-func (b *IspellCompiler) flagVectors(ctx context.Context) (*ispellFlagVectors, error) {
+func (b *ispellCompiler) flagVectors(ctx context.Context) (*ispellFlagVectors, error) {
 	vectors := &ispellFlagVectors{compiler: b}
 	if b.aliases != nil {
 		vectors.values = make([]ispellFlagVector, len(b.aliases))

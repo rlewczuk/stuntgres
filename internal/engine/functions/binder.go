@@ -17,8 +17,8 @@ type Binder interface {
 	// WALNameMetadata returns binding-time immutable startup arithmetic input.
 	// Binding already holds the engine lock; this method never acquires it.
 	WALNameMetadata() WALNameMetadata
-	ArgumentAnalyzer
-	ArgumentCoercer
+	argumentAnalyzer
+	argumentCoercer
 	// CanCoerce is an effect-free catalog-aware feasibility probe.
 	CanCoerce(sqltype.Usage, sqltype.Usage, sqltype.CoercionContext) bool
 

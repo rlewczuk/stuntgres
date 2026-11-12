@@ -30,7 +30,7 @@ func TestMathFourArgumentTraversal(t *testing.T) {
 		return args
 	}
 	args := makeArgs(source)
-	call, err := NewMath(expr.Info{Usage: source[sqltype.Int4].Usage()}, "width_bucket", args)
+	call, err := newMath(expr.Info{Usage: source[sqltype.Int4].Usage()}, "width_bucket", args)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestMathFourArgumentTraversal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wrapper, err := NewMath(expr.Info{Usage: d.Usage()}, "log10", []expr.Expr{functionTestArgument{Info: expr.Info{Usage: d.Usage()}, value: negative}})
+	wrapper, err := newMath(expr.Info{Usage: d.Usage()}, "log10", []expr.Expr{functionTestArgument{Info: expr.Info{Usage: d.Usage()}, value: negative}})
 	if err != nil {
 		t.Fatal(err)
 	}

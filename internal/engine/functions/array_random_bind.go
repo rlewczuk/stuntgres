@@ -22,7 +22,7 @@ func bindArrayRandom(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	}
 	signature := func() (expr.Expr, error) { return nil, arraySignatureError(b, raw, operands) }
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
-	kind := ArrayRandomFunction(name)
+	kind := arrayRandomFunction(name)
 	if !visible || kind == 0 || len(raw.ArgNames) != 0 || len(operands) != kind.Arity() {
 		return signature()
 	}

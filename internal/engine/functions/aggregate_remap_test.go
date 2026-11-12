@@ -90,7 +90,7 @@ func (g remapGenerations) providers(t *testing.T) map[string]RemappableProvider 
 		"FloatSum":             NewFloatSum(float8, g.usage(sqltype.Float8)),
 		"MoneySum":             NewMoneySum(g.usage(sqltype.Money), moneyAdd),
 		"IntervalSum":          NewIntervalSum(interval.Usage()),
-		"IntervalAvg":          NewIntervalAvg(interval.Usage()),
+		"IntervalAvg":          newIntervalAvg(interval.Usage()),
 		"NumericAvg":           NewNumericAvg(numeric, g.usage(sqltype.Numeric)),
 		"FloatAvg":             NewFloatAvg(float8, g.usage(sqltype.Float8)),
 		"StatisticalAggregate": NewStatisticalAggregate(float8, g.usage(sqltype.Float8), true, false),
@@ -107,8 +107,8 @@ func (g remapGenerations) providers(t *testing.T) map[string]RemappableProvider 
 		"BitString":            NewBitStringAggregateProvider(g.usage(sqltype.VarBit), sqltype.BitwiseAnd),
 		"JSONArray":            NewJSONArrayAggregateProvider(g.usage(sqltype.Int4), g.usage(sqltype.JSON), false, jsonArray),
 		"JSONObject":           jsonObject,
-		"Extrema":              NewExtremaProvider(g.usage(sqltype.Int4), extremaComparison, true),
-		"XMLAggregate":         NewXMLAggregateProvider(g.usage(sqltype.XML)),
+		"Extrema":              newExtremaProvider(g.usage(sqltype.Int4), extremaComparison, true),
+		"XMLAggregate":         newXMLAggregateProvider(g.usage(sqltype.XML)),
 		"Range":                NewRangeAggregateProvider(g.usage(sqltype.Int4Range), g.usage(sqltype.Int4Range), sqltype.RangeAggregateIntersection, rangeBound),
 	}
 }

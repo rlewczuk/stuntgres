@@ -43,7 +43,7 @@ func validatePartitionInsert(h Host, b analyze.Binding, row []sqltype.Value, eva
 	leafBinding.Relation, leafBinding.Ref = destination, ref
 	schema := state.Catalog.Get(destination.Namespace()).Name()
 	physicalRow := state.RowFor(destination, row)
-	result, err := Before(h, destination, BeforeRow{Relation: ref, Event: BeforeInsert, New: physicalRow})
+	result, err := before(h, destination, BeforeRow{Relation: ref, Event: BeforeInsert, New: physicalRow})
 	if err != nil || !result.Proceed {
 		return false, err
 	}
@@ -93,7 +93,7 @@ func validateSelectedPartition(h Host, b analyze.Binding, destination *catalog.R
 			err := sqlstate.New("23514", fmt.Sprintf("new row for relation %q violates partition constraint", destination.Name()))
 			err.Schema, err.Table = state.Catalog.Get(destination.Namespace()).Name(), destination.Name()
 			detailBinding := b
-			detail, failure := h.RowDetail(&detailBinding, row, DetailConstraint)
+			detail, failure := h.RowDetail(&detailBinding, row, detailConstraint)
 			if failure != nil {
 				return failure
 			}
@@ -118,7 +118,7 @@ func validateTargetPartitionConstraint(h Host, b analyze.Binding, row []sqltype.
 			err.Schema, err.Table = state.Catalog.Get(state.Target.Namespace()).Name(), state.Target.Name()
 			// Copy the binding so only this failure path allocates it.
 			detailBinding := b
-			detail, detailErr := h.RowDetail(&detailBinding, row, DetailConstraint)
+			detail, detailErr := h.RowDetail(&detailBinding, row, detailConstraint)
 			if detailErr != nil {
 				return detailErr
 			}
@@ -164,7 +164,7 @@ func ApplyInsertValidated(ctx context.Context, h Host, ref ids.ObjectRef, rows i
 				return 0, err
 			}
 			var accept func([]sqltype.Value) error
-			if command.PartitionInsert.AfterInsert || NeedsTransition(command.PartitionInsert.Target, stored.TriggerInsert) {
+			if command.PartitionInsert.AfterInsert || needsTransition(command.PartitionInsert.Target, stored.TriggerInsert) {
 				accept = func(actual []sqltype.Value) error {
 					if command.PartitionInsert.AfterInsert {
 						if err := h.AfterRow(BeforeRow{Relation: group.Ref, Event: BeforeInsert, New: actual}); err != nil {
@@ -198,7 +198,7 @@ func ApplyInsertValidated(ctx context.Context, h Host, ref ids.ObjectRef, rows i
 // run in the accepted storage window. Routing layouts map leaf slots to target.
 func capturePartitionInsert(h Host, named, physical ids.ObjectRef, rows [][]sqltype.Value) error {
 	state := h.Command().PartitionInsert
-	if named == physical || !NeedsTransition(state.Target, stored.TriggerInsert) {
+	if named == physical || !needsTransition(state.Target, stored.TriggerInsert) {
 		return nil
 	}
 	binding := analyze.Binding{Ref: named, Relation: state.Target}

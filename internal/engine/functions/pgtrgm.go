@@ -92,9 +92,9 @@ func pgTrgmExtract(ctx context.Context, text string, strict bool) ([]uint32, []u
 	return keys, bounds, nil
 }
 
-// PgTrgmTrigrams returns owned sorted distinct packed ASCII trigrams. Each key
+// pgTrgmTrigrams returns owned sorted distinct packed ASCII trigrams. Each key
 // contains its three bytes in lexicographic, most-significant-byte-first order.
-func PgTrgmTrigrams(ctx context.Context, text string) ([]uint32, error) {
+func pgTrgmTrigrams(ctx context.Context, text string) ([]uint32, error) {
 	keys, _, err := pgTrgmExtract(ctx, text, false)
 	if err != nil {
 		return nil, err
@@ -110,14 +110,14 @@ func pgTrgmScore(matches, first, second int) float32 {
 	return float32(matches) / float32(first+second-matches)
 }
 
-// PgTrgmSimilarity uses released float4 Jaccard arithmetic, including zero for
+// pgTrgmSimilarity uses released float4 Jaccard arithmetic, including zero for
 // either empty trigram set (and therefore for empty versus empty).
-func PgTrgmSimilarity(ctx context.Context, left, right string) (float32, error) {
-	first, err := PgTrgmTrigrams(ctx, left)
+func pgTrgmSimilarity(ctx context.Context, left, right string) (float32, error) {
+	first, err := pgTrgmTrigrams(ctx, left)
 	if err != nil {
 		return 0, err
 	}
-	second, err := PgTrgmTrigrams(ctx, right)
+	second, err := pgTrgmTrigrams(ctx, right)
 	if err != nil {
 		return 0, err
 	}
@@ -156,7 +156,7 @@ func PgTrgmWordSimilarity(ctx context.Context, left, right string, strict bool) 
 // Check-only mode returns a qualifying float4 score as soon as a legal extent
 // reaches the float64 threshold; otherwise it returns the full maximum.
 func pgTrgmWordSimilarity(ctx context.Context, left, right string, strict, checkOnly bool, threshold float64) (float32, error) {
-	first, err := PgTrgmTrigrams(ctx, left)
+	first, err := pgTrgmTrigrams(ctx, left)
 	if err != nil {
 		return 0, err
 	}

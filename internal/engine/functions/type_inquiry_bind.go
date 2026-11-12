@@ -45,14 +45,14 @@ func bindTypeInquiry(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		return nil, err
 	}
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
-	kind, result, arity := TypeofInquiry, sqltype.Regtype, 1
+	kind, result, arity := typeofInquiry, sqltype.Regtype, 1
 	formals := [2]sqltype.ID{2276, 0}
 	switch name {
 	case "format_type":
-		kind, result, arity = FormatTypeInquiry, sqltype.Text, 2
+		kind, result, arity = formatTypeInquiry, sqltype.Text, 2
 		formals = [2]sqltype.ID{sqltype.Oid, sqltype.Int4}
 	case "pg_basetype":
-		kind, formals[0] = BaseTypeInquiry, sqltype.Regtype
+		kind, formals[0] = baseTypeInquiry, sqltype.Regtype
 	}
 	missing := func() error { return b.SignatureError(raw.Name, raw.Pos, names) }
 	if !visible || len(raw.Args) != arity || len(raw.ArgNames) != 0 || raw.ResolutionOnly {
@@ -62,7 +62,7 @@ func bindTypeInquiry(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	properties := expr.Properties{Volatility: expr.Stable}
 	for i := range n.Args {
 		arg := operands[i]
-		if kind == TypeofInquiry {
+		if kind == typeofInquiry {
 			if arg.TypeInquiryStringIO != nil {
 				n.logical, n.stringIO, n.Args[i] = sqltype.Unknown, arg.TypeInquiryStringIO, arg.Expression
 				carrier, ok := n.Args[i].(expr.InputCaster)
@@ -111,12 +111,12 @@ func bindTypeInquiry(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		return nil, err
 	}
 	n.result, n.routine = n.Usage.Type, n.RoutineReference
-	if kind != TypeofInquiry {
+	if kind != typeofInquiry {
 		for i := range n.Args {
 			n.formals[i] = b.Type(formals[i])
 		}
 	}
-	if kind != TypeofInquiry {
+	if kind != typeofInquiry {
 		b.NoteVisibilitySnapshot()
 	}
 	return n, nil

@@ -28,7 +28,7 @@ func TestFTSQueryFunctionsProviderLifecycle(t *testing.T) {
 			}
 			args[i] = stringUnitArgument{Info: expr.Info{Usage: types[op.Formal(i)].Usage()}, value: v, order: &order, index: i}
 		}
-		node, err := NewFTSQuery(expr.Info{Usage: types[op.ResultID()].Usage()}, op, args)
+		node, err := newFTSQuery(expr.Info{Usage: types[op.ResultID()].Usage()}, op, args)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -60,11 +60,11 @@ func TestFTSQueryFunctionsProviderLifecycle(t *testing.T) {
 			t.Fatal("capture overflow")
 		}
 		rebuilt, err := node.Rebuild(node.Info, node.Children())
-		if err != nil || rebuilt.(FTSQuery).Validate() != nil {
+		if err != nil || rebuilt.(ftsQuery).Validate() != nil {
 			t.Fatal("rebuild", err)
 		}
 		changed, err := node.Substitute(node.Info, node.Children())
-		if err != nil || changed.(FTSQuery).Validate() != nil {
+		if err != nil || changed.(ftsQuery).Validate() != nil {
 			t.Fatal("substitute", err)
 		}
 		if _, err := node.Rebuild(node.Info, nil); err == nil {

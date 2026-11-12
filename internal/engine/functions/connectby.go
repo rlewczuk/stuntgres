@@ -138,7 +138,7 @@ type ConnectbyRequest struct {
 	Input                                          sqltype.InputEnvironment
 	Output                                         sqltype.OutputEnvironment
 }
-type ConnectbyRuntime interface {
+type connectbyRuntime interface {
 	Connectby(ConnectbyRequest) ([]sqltype.Value, error)
 }
 
@@ -188,7 +188,7 @@ func (n Connectby) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 			return expr.SourceCursor{}, err
 		}
 	}
-	runtime, ok := ctx.(ConnectbyRuntime)
+	runtime, ok := ctx.(connectbyRuntime)
 	if !ok {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing connectby statement runtime")
 	}

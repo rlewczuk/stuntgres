@@ -104,7 +104,7 @@ func ltreePathSignatureWith(resolve func(string) (*sqltype.Descriptor, error), i
 func ltreePathSignature(v catalog.Read, installation *catalog.Installation, index int) (catalog.ProcedureSignature, ids.OID, error) {
 	return ltreePathSignatureWith(func(role string) (*sqltype.Descriptor, error) { return ltreeRoleType(v, installation, role) }, index)
 }
-func (p *LtreeProvider) stagePaths(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef, resolve func(string) (*sqltype.Descriptor, error)) error {
+func (p *ltreeProvider) stagePaths(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef, resolve func(string) (*sqltype.Descriptor, error)) error {
 	for i, recipe := range ltreePathRecipes {
 		signature, result, err := ltreePathSignatureWith(resolve, i)
 		if err != nil {

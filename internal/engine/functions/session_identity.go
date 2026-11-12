@@ -89,7 +89,7 @@ func bindIdentityFunction(b Binder, raw parser.FunctionExpr) (expr.Expr, error) 
 	var names []string
 	if len(raw.Args) != 0 {
 		var err error
-		names, err = ArgumentTypeNames(b, raw)
+		names, err = argumentTypeNames(b, raw)
 		if err != nil {
 			return nil, err
 		}

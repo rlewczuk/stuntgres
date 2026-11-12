@@ -45,7 +45,7 @@ func admitInsertConflictUpdate(h Host, ref ids.ObjectRef, candidate *index.Write
 			}
 			if c.Catalog != command.UniqueBinding.Catalog {
 				journal.RestoreDelta()
-				DiscardExclusion(h, candidate)
+				discardExclusion(h, candidate)
 				continue
 			}
 			if other.Index != nil {
@@ -66,7 +66,7 @@ func admitInsertConflictUpdate(h Host, ref ids.ObjectRef, candidate *index.Write
 				}
 				if retry {
 					journal.RestoreDelta()
-					DiscardExclusion(h, candidate)
+					discardExclusion(h, candidate)
 					continue
 				}
 				evaluation.PhysicalTable, evaluation.PhysicalVersion = ref, physical
@@ -84,7 +84,7 @@ func admitInsertConflictUpdate(h Host, ref ids.ObjectRef, candidate *index.Write
 		// A speculative key must never be held while queuing for the selected row.
 		// Restore only this candidate's newly granted keys, preserving prior claims.
 		journal.RestoreDelta()
-		DiscardExclusion(h, candidate)
+		discardExclusion(h, candidate)
 		mode := lock.ForNoKeyUpdate
 		for _, target := range c.UpdateTargets {
 			for _, key := range command.UniqueBinding.KeySlots {
@@ -112,7 +112,7 @@ func admitInsertConflictUpdate(h Host, ref ids.ObjectRef, candidate *index.Write
 		}
 		if checked.Index == nil || checked.Row.Row != old.Row || checked.Row.Version != old.Version {
 			journal.RestoreDelta()
-			DiscardExclusion(h, candidate)
+			discardExclusion(h, candidate)
 			continue
 		}
 		if _, duplicate := c.AffectedSlot(old); duplicate {
@@ -151,7 +151,7 @@ func admitInsertConflictUpdate(h Host, ref ids.ObjectRef, candidate *index.Write
 				if !prologueDone {
 					journal.RestoreDelta()
 				}
-				DiscardExclusion(h, candidate)
+				discardExclusion(h, candidate)
 				return nil
 			}
 			row, err := EvaluateUpdateAssignments(&evaluation, c.Update, c.UpdateTargets, old.Values)
@@ -163,14 +163,14 @@ func admitInsertConflictUpdate(h Host, ref ids.ObjectRef, candidate *index.Write
 			b.Targets = c.UpdateTargets
 			if !prologueDone {
 				if parent.HasTriggers() {
-					targets := UpdateTargetAttributes(h, ref, parent, c.UpdateTargets, nil)
-					before, failure := Before(h, parent, BeforeRow{Relation: ref, Event: BeforeUpdate, Old: old.Values, New: row, Targets: targets})
+					targets := updateTargetAttributes(h, ref, parent, c.UpdateTargets, nil)
+					before, failure := before(h, parent, BeforeRow{Relation: ref, Event: BeforeUpdate, Old: old.Values, New: row, Targets: targets})
 					if failure != nil {
 						return failure
 					}
 					if !before.Proceed {
 						journal.RestoreDelta()
-						DiscardExclusion(h, candidate)
+						discardExclusion(h, candidate)
 						return nil
 					}
 					row = before.Row
@@ -224,7 +224,7 @@ func admitInsertConflictUpdate(h Host, ref ids.ObjectRef, candidate *index.Write
 			batch.Accepted = accepted
 			if _, err := ReplaceRows(evaluation.Context, h, ref, []storage.RowVersion{old}, batch, ReplaceConflict); err != nil {
 				if errors.Is(err, ErrTupleRecheck) {
-					DiscardExclusion(h, &replacement)
+					discardExclusion(h, &replacement)
 					continue retryConflictUpdate
 				}
 				return err
@@ -249,7 +249,7 @@ func admitInsertConflictUpdate(h Host, ref ids.ObjectRef, candidate *index.Write
 }
 
 // conflictRowRequest is the RowConflictUpdate request of a unique conflict.
-func conflictRowRequest(ref ids.ObjectRef, c UniqueConflict, mode lock.Mode) RowRequest {
+func conflictRowRequest(ref ids.ObjectRef, c uniqueConflict, mode lock.Mode) RowRequest {
 	return RowRequest{Kind: RowConflictUpdate, Ref: ref, Row: c.Row.Row, Physical: c.Row.Version, Own: !c.Committed, Hint: c.Position, Parent: c.Parent, GrantMode: mode}
 }
 

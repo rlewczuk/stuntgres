@@ -28,7 +28,7 @@ func bindMath(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if name == "width_bucket" && len(raw.Args) == 2 {
 		return bindThresholdBucket(b, raw, visible)
 	}
-	args, unknown, err := AnalyzeDirectArguments(b, raw.Args)
+	args, unknown, err := analyzeDirectArguments(b, raw.Args)
 	if err != nil {
 		return nil, err
 	}
@@ -36,7 +36,7 @@ func bindMath(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		return nil, err
 	}
 	if !visible {
-		return nil, DirectResolutionError(b, raw, args, unknown, false)
+		return nil, directResolutionError(b, raw, args, unknown, false)
 	}
 	if name == "trunc" && len(args) == 1 && !unknown[0] && !raw.Variadic {
 		typ := args[0].ResultUsage().Type.BaseType()
@@ -54,8 +54,8 @@ func bindMath(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if b.DefaultConsumer() && !selectedLogPower(name) {
 		return nil, expr.ErrorAt("0A000", "functions are unsupported", raw.Pos)
 	}
-	prepared := PrepareMath(name)
-	var types NumericTypes
+	prepared := prepareMath(name)
+	var types numericTypes
 	if prepared.Needs(sqltype.Int2) {
 		types.Int2 = b.Type(sqltype.Int2).Usage()
 	}
@@ -74,14 +74,14 @@ func bindMath(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if prepared.Needs(sqltype.Numeric) {
 		types.Numeric = b.Type(sqltype.Numeric).Usage()
 	}
-	signature, resolution := SelectMath(prepared, name, raw.Variadic, args, unknown, types)
+	signature, resolution := selectMath(prepared, name, raw.Variadic, args, unknown, types)
 	if resolution != Resolved {
-		return nil, DirectResolutionError(b, raw, args, unknown, resolution == Ambiguous)
+		return nil, directResolutionError(b, raw, args, unknown, resolution == Ambiguous)
 	}
 	if err := mathModifiers(raw, name); err != nil {
 		return nil, err
 	}
-	if err := CoerceMathArguments(b, name, raw.Args, args, unknown, signature, types); err != nil {
+	if err := coerceMathArguments(b, name, raw.Args, args, unknown, signature, types); err != nil {
 		return nil, err
 	}
 	properties := expr.Properties{Volatility: expr.Immutable}
@@ -90,7 +90,7 @@ func bindMath(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	}
 	usage := b.Type(signature.Result).Usage()
 	info := b.Info(usage, raw.Pos, properties)
-	node, err := NewMath(info, name, args)
+	node, err := newMath(info, name, args)
 	if err != nil {
 		return nil, err
 	}

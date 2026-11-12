@@ -78,7 +78,7 @@ func TestCompositeNamedArguments(t *testing.T) {
 	text := inspectCarrierTypes()[sqltype.Text]
 	pattern := stringUnitArgument{Info: expr.Info{Usage: text.Usage()}, value: sqltype.Null(text), index: 0}
 	escape := stringUnitArgument{Info: expr.Info{Usage: text.Usage()}, value: sqltype.Null(text), index: 1}
-	node, err := NewLikeEscape(expr.Info{Usage: text.Usage()}, pattern, escape)
+	node, err := newLikeEscape(expr.Info{Usage: text.Usage()}, pattern, escape)
 	if err != nil {
 		t.Fatal(err)
 	}

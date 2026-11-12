@@ -10,7 +10,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func arrayInspectTestCall(t *testing.T, kind ArrayInspectKind, input string, dimension int64) ArrayInspect {
+func arrayInspectTestCall(t *testing.T, kind arrayInspectKind, input string, dimension int64) ArrayInspect {
 	t.Helper()
 	types := arraySearchTestTypes()
 	a, err := types[1007].Input(context.Background(), input, -1)
@@ -35,14 +35,14 @@ func arrayInspectTestCall(t *testing.T, kind ArrayInspectKind, input string, dim
 func TestArrayInspectValues(t *testing.T) {
 	ctx := &arraySearchTestContext{Context: context.Background()}
 	for _, tc := range []struct {
-		kind ArrayInspectKind
+		kind arrayInspectKind
 		d    int64
 		want any
 	}{
-		{ArrayDims, 1, "[-2:-1][3:5]"}, {ArrayNDims, 1, int64(2)}, {ArrayCardinality, 1, int64(6)},
-		{ArrayLength, 1, int64(2)}, {ArrayLower, 1, int64(-2)}, {ArrayUpper, 1, int64(-1)},
-		{ArrayLength, 2, int64(3)}, {ArrayLower, 2, int64(3)}, {ArrayUpper, 2, int64(5)},
-		{ArrayLength, 0, nil}, {ArrayLower, -1, nil}, {ArrayUpper, 3, nil}, {ArrayLength, 2147483647, nil}, {ArrayUpper, -2147483648, nil},
+		{arrayDims, 1, "[-2:-1][3:5]"}, {arrayNDims, 1, int64(2)}, {arrayCardinality, 1, int64(6)},
+		{arrayLength, 1, int64(2)}, {ArrayLower, 1, int64(-2)}, {arrayUpper, 1, int64(-1)},
+		{arrayLength, 2, int64(3)}, {ArrayLower, 2, int64(3)}, {arrayUpper, 2, int64(5)},
+		{arrayLength, 0, nil}, {ArrayLower, -1, nil}, {arrayUpper, 3, nil}, {arrayLength, 2147483647, nil}, {arrayUpper, -2147483648, nil},
 	} {
 		call := arrayInspectTestCall(t, tc.kind, "[-2:-1][3:5]={{1,NULL,3},{4,5,6}}", tc.d)
 		value, err := call.Eval(ctx)
@@ -51,7 +51,7 @@ func TestArrayInspectValues(t *testing.T) {
 		}
 		var got any
 		if !value.IsNull() {
-			if tc.kind == ArrayDims {
+			if tc.kind == arrayDims {
 				got, err = value.Text()
 			} else {
 				got, err = value.Integer()
@@ -61,13 +61,13 @@ func TestArrayInspectValues(t *testing.T) {
 			t.Fatalf("%s dimension%d=%v want%v: %v", tc.kind.Name(), tc.d, got, tc.want, err)
 		}
 	}
-	for kind := ArrayDims; kind <= ArrayCardinality; kind++ {
+	for kind := arrayDims; kind <= arrayCardinality; kind++ {
 		call := arrayInspectTestCall(t, kind, "{}", 1)
 		v, err := call.Eval(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if kind == ArrayCardinality {
+		if kind == arrayCardinality {
 			n, _ := v.Integer()
 			if n != 0 || v.IsNull() {
 				t.Fatal(v)
@@ -84,7 +84,7 @@ func TestArrayInspectValues(t *testing.T) {
 }
 
 func TestArrayInspectDemand(t *testing.T) {
-	call := arrayInspectTestCall(t, ArrayLength, "{1}", 1)
+	call := arrayInspectTestCall(t, arrayLength, "{1}", 1)
 	var order []int
 	first, second := errors.New("first"), errors.New("second")
 	a := arraySearchTestArgument{Info: expr.Info{Usage: call.Args[0].ResultUsage()}, value: sqltype.Null(call.Args[0].ResultUsage().Type), order: &order, index: 0}
@@ -118,7 +118,7 @@ func TestArrayInspectDemand(t *testing.T) {
 
 func TestArrayInspectNoCopy(t *testing.T) {
 	ctx := &arraySearchTestContext{Context: context.Background()}
-	for _, kind := range []ArrayInspectKind{ArrayLength, ArrayLower, ArrayUpper, ArrayNDims, ArrayCardinality} {
+	for _, kind := range []arrayInspectKind{arrayLength, ArrayLower, arrayUpper, arrayNDims, arrayCardinality} {
 		call := arrayInspectTestCall(t, kind, "[-2:-1][3:5]={{1,NULL,3},{4,5,6}}", 2)
 		input, _ := call.Args[0].Eval(ctx)
 		if allocations := testing.AllocsPerRun(100, func() {
@@ -140,7 +140,7 @@ func TestArrayInspectNoCopy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	call := ArrayInspect{Info: expr.Info{Usage: types[sqltype.Int4].Usage()}, Kind: ArrayCardinality, Args: []expr.Expr{arraySearchTestLiteral(payload)}}
+	call := ArrayInspect{Info: expr.Info{Usage: types[sqltype.Int4].Usage()}, Kind: arrayCardinality, Args: []expr.Expr{arraySearchTestLiteral(payload)}}
 	v, err := call.Eval(ctx)
 	n, nerr := v.Integer()
 	if err != nil || nerr != nil || n != 2 {

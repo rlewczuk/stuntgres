@@ -17,15 +17,15 @@ func bindRandom(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		return nil, expr.ErrorAt("0A000", "functions are unsupported", raw.Pos)
 	}
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
-	args, unknown, err := AnalyzeDirectArguments(b, raw.Args)
+	args, unknown, err := analyzeDirectArguments(b, raw.Args)
 	if err != nil {
 		return nil, err
 	}
 	if err := ValidateCallSyntax(b, raw); err != nil {
 		return nil, err
 	}
-	prepared := PrepareRandom(name, visible, raw.Variadic, len(args), unknown)
-	var types NumericTypes
+	prepared := prepareRandom(name, visible, raw.Variadic, len(args), unknown)
+	var types numericTypes
 	if prepared.Needs(sqltype.Int4) {
 		types.Int4 = b.Type(sqltype.Int4).Usage()
 	}
@@ -38,9 +38,9 @@ func bindRandom(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if prepared.Needs(sqltype.Numeric) {
 		types.Numeric = b.Type(sqltype.Numeric).Usage()
 	}
-	selected, resolution := SelectRandom(prepared, args, unknown, types)
+	selected, resolution := selectRandom(prepared, args, unknown, types)
 	if resolution != Resolved {
-		return nil, DirectResolutionError(b, raw, args, unknown, resolution == Ambiguous)
+		return nil, directResolutionError(b, raw, args, unknown, resolution == Ambiguous)
 	}
 	if raw.Star {
 		return nil, expr.ErrorAt("42809", name+"(*) specified, but "+name+" is not an aggregate function", raw.Pos)
@@ -48,7 +48,7 @@ func bindRandom(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if err := CallDecorationError(raw); err != nil {
 		return nil, err
 	}
-	if err := CoerceRandomArguments(b, raw.Args, args, unknown, selected); err != nil {
+	if err := coerceRandomArguments(b, raw.Args, args, unknown, selected); err != nil {
 		return nil, err
 	}
 	properties := expr.Properties{Volatility: expr.Volatile}

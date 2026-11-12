@@ -21,13 +21,13 @@ type InsertReturningOutput struct {
 
 // This execution-private collector never escapes before executeMerge's staging
 // and the request's sole Finish. It reuses one full target-first/source frame.
-type MergeReturningOutput struct {
+type mergeReturningOutput struct {
 	Returning *analyze.Returning
 	Rows      *exec.FinalRows
 	Frame     []sqltype.Value
 }
 
-func (o *MergeReturningOutput) Project(b analyze.Binding, c *exec.Context, action parser.MergeAction, old, row, source []sqltype.Value, sourcePresent bool) error {
+func (o *mergeReturningOutput) Project(b analyze.Binding, c *exec.Context, action parser.MergeAction, old, row, source []sqltype.Value, sourcePresent bool) error {
 	if o == nil {
 		return nil
 	}
@@ -62,7 +62,7 @@ func (o *MergeReturningOutput) Project(b analyze.Binding, c *exec.Context, actio
 	return nil
 }
 
-func ProjectReturning(h Host, b analyze.Binding, output *exec.FinalRows, row, old []sqltype.Value, evaluation *exec.Context) error {
+func projectReturning(h Host, b analyze.Binding, output *exec.FinalRows, row, old []sqltype.Value, evaluation *exec.Context) error {
 	if output == nil {
 		return nil
 	}
@@ -108,7 +108,7 @@ func finishMutationResult(h Host, b analyze.Binding, output *exec.FinalRows, cou
 	return Outcome{Count: count, Rows: output}, nil
 }
 
-type ForeignMutationRow struct {
+type foreignMutationRow struct {
 	Row      []sqltype.Value
 	Identity catalog.ForeignRowIdentity
 }

@@ -20,7 +20,7 @@ const (
 	EarthMemberCount           = 12
 )
 
-func (p *EarthdistanceProvider) stagePoint(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
+func (p *earthdistanceProvider) stagePoint(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
 	oid, err := stage.AllocateOID()
 	if err != nil {
 		return err
@@ -54,7 +54,7 @@ func (p *EarthdistanceProvider) stagePoint(stage Stage, ext *catalog.Extension, 
 	return stage.Create(op)
 }
 
-func (p *EarthdistanceProvider) validatePoint(v catalog.Read, ext *catalog.Extension) error {
+func (p *earthdistanceProvider) validatePoint(v catalog.Read, ext *catalog.Extension) error {
 	proc, ok := v.Procedure(ext.Members[EarthPointProcedureSlot])
 	if !ok || EarthdistanceProviderOf(proc) != p {
 		return InvalidProviderDescriptor()

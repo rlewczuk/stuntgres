@@ -11,17 +11,17 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-type CubeProvider struct{ control catalog.ExtensionControl }
+type cubeProvider struct{ control catalog.ExtensionControl }
 
-func (p *CubeProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
-func (p *CubeProvider) Versions() catalog.ExtensionVersions {
+func (p *cubeProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
+func (p *cubeProvider) Versions() catalog.ExtensionVersions {
 	return catalog.ExtensionVersions{Bases: []string{"1.5"}}
 }
 
-var StockCube = &CubeProvider{control: catalog.ExtensionControl{Version: "1.5", Trusted: true, Superuser: true, Relocatable: true, Comment: new("data type for multidimensional cubes")}}
+var StockCube = &cubeProvider{control: catalog.ExtensionControl{Version: "1.5", Trusted: true, Superuser: true, Relocatable: true, Comment: new("data type for multidimensional cubes")}}
 
 const CubeTypeContext = "SQL statement \"CREATE TYPE cube (\n\tINTERNALLENGTH = variable,\n\tINPUT = cube_in,\n\tOUTPUT = cube_out,\n\tALIGNMENT = double\n)\"\nextension script file \"cube--1.2.sql\", near line 26"
-const CubeInputContext = "SQL statement \"CREATE FUNCTION cube_in(cstring)\nRETURNS cube\nAS '$libdir/cube'\nLANGUAGE C STRICT IMMUTABLE PARALLEL SAFE\"\nextension script file \"cube--1.2.sql\", near line 11"
+const cubeInputContext = "SQL statement \"CREATE FUNCTION cube_in(cstring)\nRETURNS cube\nAS '$libdir/cube'\nLANGUAGE C STRICT IMMUTABLE PARALLEL SAFE\"\nextension script file \"cube--1.2.sql\", near line 11"
 
 func CubeSignature(id sqltype.ID) catalog.ProcedureSignature {
 	return catalog.ProcedureSignature(strconv.FormatUint(uint64(id), 10))
@@ -100,8 +100,8 @@ var cubeRoutines = [...]cubeRoutineSpec{
 // The selected comparison graph keeps its stable prefix. Other installed
 // routines follow it; each existing registry retains its feature authority.
 const (
-	CubeComparisonMemberCount   = 18
-	cubeCoordinateOperatorStart = CubeComparisonMemberCount + len(cubeRoutines) - 2 - len(CubeComparisonNames)
+	cubeComparisonMemberCount   = 18
+	cubeCoordinateOperatorStart = cubeComparisonMemberCount + len(cubeRoutines) - 2 - len(CubeComparisonNames)
 	cubeSpatialProcedureStart   = cubeCoordinateOperatorStart + len(cubeCoordinateOperators)
 	cubeSpatialOperatorStart    = cubeSpatialProcedureStart + len(cubeSpatialMembers)
 	CubeMemberCount             = cubeSpatialOperatorStart + len(cubeSpatialMembers)
@@ -111,7 +111,7 @@ func cubeRoutineMember(index int) int {
 	if index < 2+len(CubeComparisonNames) {
 		return index + 1
 	}
-	return CubeComparisonMemberCount + index - 2 - len(CubeComparisonNames)
+	return cubeComparisonMemberCount + index - 2 - len(CubeComparisonNames)
 }
 
 func cubeRoutineForMember(slot int) (cubeRoutineSpec, bool) {
@@ -154,7 +154,7 @@ func (s cubeRoutineSpec) resultOID(cube sqltype.ID) ids.OID {
 	return ids.OID(s.result)
 }
 
-func (p *CubeProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
+func (p *cubeProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid cube manifest") }
 	if !currentManifest(v, ext) {
 		return invalid()
@@ -233,6 +233,6 @@ func validateCubeClassBindings(v catalog.Read, class *catalog.OperatorClass, mem
 	return nil
 }
 
-func (p *CubeProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
+func (p *cubeProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, proc, p)
 }

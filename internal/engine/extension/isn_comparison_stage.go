@@ -84,7 +84,7 @@ func (p *IsnProvider) stageDeclarations(stage Stage, ext *catalog.Extension, own
 		if err != nil {
 			return err
 		}
-		d := &catalog.Cast{OID: ext.Members[IsnCastStart+i].ObjectID, ObjectRevision: rev, Source: sqltype.ID(ext.Members[isnRecipes[pair[0]].slot].ObjectID), Target: sqltype.ID(ext.Members[isnRecipes[pair[1]].slot].ObjectID), Context: "a", Method: "b", Extension: ext.Address()}
+		d := &catalog.Cast{OID: ext.Members[isnCastStart+i].ObjectID, ObjectRevision: rev, Source: sqltype.ID(ext.Members[isnRecipes[pair[0]].slot].ObjectID), Target: sqltype.ID(ext.Members[isnRecipes[pair[1]].slot].ObjectID), Context: "a", Method: "b", Extension: ext.Address()}
 		if pair[0] == 0 {
 			d.Context, d.Method, d.Function = "e", "f", ext.Members[IsnConversionStart+pair[1]-1]
 		}

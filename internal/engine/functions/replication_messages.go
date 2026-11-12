@@ -52,7 +52,7 @@ type ReplicationMessages struct {
 	Slots [4]uint8
 }
 
-func namedReplicationMessages(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedReplicationMessages(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	if raw.Name.Parts[len(raw.Name.Parts)-1].Text != replicationMessagesNames[0] {
 		return nil, nil, false
 	}
@@ -174,7 +174,7 @@ func (n ReplicationMessages) Validate() error {
 	return nil
 }
 
-type SyncReplicationSlotsRuntime interface{ SyncReplicationSlots() error }
+type syncReplicationSlotsRuntime interface{ SyncReplicationSlots() error }
 
 func (n ReplicationMessages) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if _, err := evaluationContext(ctx); err != nil {
@@ -195,7 +195,7 @@ func (n ReplicationMessages) Eval(ctx expr.Context) (sqltype.Value, error) {
 		return sqltype.Null(n.Usage.Type), nil
 	}
 	if n.Kind == ReplicationSyncSlots {
-		runtime, ok := ctx.(SyncReplicationSlotsRuntime)
+		runtime, ok := ctx.(syncReplicationSlotsRuntime)
 		if !ok {
 			return sqltype.Value{}, fmt.Errorf("stuntgres: missing replication synchronization runtime")
 		}

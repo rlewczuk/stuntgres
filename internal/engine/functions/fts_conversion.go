@@ -14,8 +14,8 @@ type FTSConversionRuntime interface {
 	CurrentTextSearchConfig(*sqltype.Descriptor) (sqltype.Value, error)
 }
 
-// FTSConversion owns checked SQL operands, never configuration or dictionary state.
-type FTSConversion struct {
+// ftsConversion owns checked SQL operands, never configuration or dictionary state.
+type ftsConversion struct {
 	expr.Info
 	Args     [3]expr.Expr
 	Kind     fts.ConversionKind
@@ -123,10 +123,10 @@ func bindFTSConversion(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if err != nil {
 		return nil, err
 	}
-	e := FTSConversion{Info: info, Args: args, Kind: kind, Explicit: explicit, Input: input, Filtered: filtered}
+	e := ftsConversion{Info: info, Args: args, Kind: kind, Explicit: explicit, Input: input, Filtered: filtered}
 	return e, e.Validate()
 }
-func (e FTSConversion) arity() int {
+func (e ftsConversion) arity() int {
 	n := 1
 	if e.Explicit {
 		n++
@@ -136,10 +136,10 @@ func (e FTSConversion) arity() int {
 	}
 	return n
 }
-func (e FTSConversion) inputType() sqltype.ID {
+func (e ftsConversion) inputType() sqltype.ID {
 	return e.Input
 }
-func (e FTSConversion) name() string {
+func (e ftsConversion) name() string {
 	if e.Filtered {
 		if e.inputType() == sqltype.JSONB {
 			return "jsonb_to_tsvector"
@@ -148,7 +148,7 @@ func (e FTSConversion) name() string {
 	}
 	return e.Kind.Name()
 }
-func (e FTSConversion) Validate() error {
+func (e ftsConversion) Validate() error {
 	result := sqltype.TSQuery
 	if e.Kind == fts.VectorConversion {
 		result = sqltype.TSVector
@@ -180,7 +180,7 @@ func (e FTSConversion) Validate() error {
 	}
 	return nil
 }
-func (e FTSConversion) Eval(c expr.Context) (sqltype.Value, error) {
+func (e ftsConversion) Eval(c expr.Context) (sqltype.Value, error) {
 	if _, err := evaluationContext(c); err != nil {
 		return sqltype.Value{}, err
 	}
@@ -227,29 +227,29 @@ func (e FTSConversion) Eval(c expr.Context) (sqltype.Value, error) {
 	}
 	return runtime.ConvertTextSearch(e.Kind, e.Explicit, config, text, e.Usage.Type)
 }
-func (e FTSConversion) Children() []expr.Expr { return e.Args[:e.arity()] }
-func (e FTSConversion) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (e ftsConversion) Children() []expr.Expr { return e.Args[:e.arity()] }
+func (e ftsConversion) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("FTSConversion", children, e.arity()); err != nil {
 		return nil, err
 	}
-	next := FTSConversion{Info: info, Kind: e.Kind, Explicit: e.Explicit, Input: e.Input, Filtered: e.Filtered}
+	next := ftsConversion{Info: info, Kind: e.Kind, Explicit: e.Explicit, Input: e.Input, Filtered: e.Filtered}
 	copy(next.Args[:], children)
 	return next, next.Validate()
 }
-func (e FTSConversion) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (e ftsConversion) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	return e.Rebuild(info, children)
 }
-func (e FTSConversion) ValidateStoredProvider() error { return e.Validate() }
-func (e FTSConversion) IntrinsicVolatility() expr.Volatility {
+func (e ftsConversion) ValidateStoredProvider() error { return e.Validate() }
+func (e ftsConversion) IntrinsicVolatility() expr.Volatility {
 	if e.Explicit {
 		return expr.Immutable
 	}
 	return expr.Stable
 }
-func (FTSConversion) PreflightFold() expr.Preflight { return expr.PreflightNullOrEvaluate }
-func (FTSConversion) LooksLikeFunction() bool       { return true }
-func (FTSConversion) ClosureTransparent()           {}
-func (e FTSConversion) Render() (expr.Rendering, error) {
+func (ftsConversion) PreflightFold() expr.Preflight { return expr.PreflightNullOrEvaluate }
+func (ftsConversion) LooksLikeFunction() bool       { return true }
+func (ftsConversion) ClosureTransparent()           {}
+func (e ftsConversion) Render() (expr.Rendering, error) {
 	if err := e.Validate(); err != nil {
 		return expr.Rendering{}, err
 	}
@@ -259,8 +259,8 @@ func (e FTSConversion) Render() (expr.Rendering, error) {
 	spec.Replay.Validate = e.Validate
 	return spec, nil
 }
-func (e FTSConversion) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
-	o, ok := other.(FTSConversion)
+func (e ftsConversion) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
+	o, ok := other.(ftsConversion)
 	if !ok || e.Kind != o.Kind || e.Explicit != o.Explicit || e.inputType() != o.inputType() || e.Filtered != o.Filtered {
 		return false
 	}
@@ -271,18 +271,18 @@ func (e FTSConversion) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr
 	}
 	return true
 }
-func (e FTSConversion) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
+func (e ftsConversion) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	if kind != expr.CaptureFunction {
 		return expr.CaptureOperands{}, false, nil
 	}
 	return expr.CaptureOperands{Count: e.arity(), Indexed: true}, true, nil
 }
-func (e FTSConversion) CaptureOperand(i int) (expr.Expr, error) {
+func (e ftsConversion) CaptureOperand(i int) (expr.Expr, error) {
 	if i < 0 || i >= e.arity() {
 		return nil, fmt.Errorf("invalid text search conversion operand")
 	}
 	return e.Args[i], nil
 }
 
-var _ expr.Composite = FTSConversion{}
-var _ expr.Renderable = FTSConversion{}
+var _ expr.Composite = ftsConversion{}
+var _ expr.Renderable = ftsConversion{}

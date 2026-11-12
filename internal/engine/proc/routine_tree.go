@@ -38,22 +38,22 @@ func NewRoutineDeclarationBody(recipe DeclarationRecipe) (sqltype.StructuralTree
 	return &routineDeclarationBody{statements: statements, recipe: recipe, callParts: calls}, nil
 }
 
-// DeclarationParts exposes immutable values without copying the retained list
+// declarationParts exposes immutable values without copying the retained list
 // or leaking mutable parser syntax.
-type DeclarationParts struct{ body *routineDeclarationBody }
+type declarationParts struct{ body *routineDeclarationBody }
 
-func (p DeclarationParts) Return() bool             { return p.body.recipe.Return }
-func (p DeclarationParts) Len() int                 { return len(p.body.recipe.Parts) }
-func (p DeclarationParts) At(i int) DeclarationPart { return p.body.recipe.Parts[i] }
-func (p DeclarationParts) CallCount() int           { return len(p.body.callParts) }
-func (p DeclarationParts) CallPart(ordinal int) (int, DeclarationPart) {
+func (p declarationParts) Return() bool             { return p.body.recipe.Return }
+func (p declarationParts) Len() int                 { return len(p.body.recipe.Parts) }
+func (p declarationParts) At(i int) DeclarationPart { return p.body.recipe.Parts[i] }
+func (p declarationParts) CallCount() int           { return len(p.body.callParts) }
+func (p declarationParts) CallPart(ordinal int) (int, DeclarationPart) {
 	index := p.body.callParts[ordinal]
 	return index, p.body.recipe.Parts[index]
 }
 
-func RoutineDeclarationRecipe(tree sqltype.StructuralTree) (DeclarationParts, bool) {
+func RoutineDeclarationRecipe(tree sqltype.StructuralTree) (declarationParts, bool) {
 	body, ok := tree.(*routineDeclarationBody)
-	return DeclarationParts{body: body}, ok && body != nil
+	return declarationParts{body: body}, ok && body != nil
 }
 
 // EarthDeclarationCubeSchema reads placement from the private parsed owner.

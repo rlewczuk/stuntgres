@@ -85,7 +85,7 @@ func SoundexCode(ctx context.Context, source string) (string, error) {
 	return string(code[:]), nil
 }
 
-func SoundexDifference(ctx context.Context, left, right string) (int32, error) {
+func soundexDifference(ctx context.Context, left, right string) (int32, error) {
 	a, err := soundexCode(ctx, left)
 	if err != nil {
 		return 0, err

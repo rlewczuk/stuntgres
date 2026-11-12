@@ -35,7 +35,7 @@ func bindPgcrypto(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	names := installedArgumentNames(b, raw, operands)
 	canonical := strings.ToLower(raw.Name.Parts[len(raw.Name.Parts)-1].Text)
 	text, bytea := b.Type(sqltype.Text).Usage(), b.Type(sqltype.Bytea).Usage()
-	recipe, resolution := ResolvePgcrypto(canonical, operands, b)
+	recipe, resolution := resolvePgcrypto(canonical, operands, b)
 	signature := recipe.SQL
 	routine, err := b.InstalledRoutine(raw.Name, PgcryptoExtension, signature)
 	if err != nil {
@@ -61,7 +61,7 @@ func bindPgcrypto(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	for i := range recipe.Count {
 		formals[i] = b.Type(recipe.Inputs[i]).Usage()
 	}
-	args, err := CoercePgcrypto(b, operands, formals[:recipe.Count])
+	args, err := coercePgcrypto(b, operands, formals[:recipe.Count])
 	if err != nil {
 		return nil, err
 	}
@@ -82,7 +82,7 @@ func bindPgcrypto(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	default:
 		return nil, fmt.Errorf("stuntgres: invalid pgcrypto result")
 	}
-	call, err := NewPgcrypto(b.Info(result, raw.Pos, properties), canonical, args)
+	call, err := newPgcrypto(b.Info(result, raw.Pos, properties), canonical, args)
 	if err != nil {
 		return nil, err
 	}

@@ -24,7 +24,7 @@ func bindDatetime(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	}
 	switch raw.Name.Parts[len(raw.Name.Parts)-1].Text {
 	case "age", "isfinite":
-		return BindDatetimeAgeFinite(b, raw, visible)
+		return bindDatetimeAgeFinite(b, raw, visible)
 	case "extract", "date_part":
 		return bindDatetimeExtract(b, raw, visible)
 	case "date_trunc":

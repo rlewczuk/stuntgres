@@ -17,7 +17,7 @@ func TestQueryWindowNtileSignature(t *testing.T) {
 		visible, star bool
 		count         int
 		usage         sqltype.Usage
-		want          Resolution
+		want          resolution
 	}{
 		{"unknown", true, false, 1, sqltype.Usage{}, Resolved},
 		{"int4", true, false, 1, integer, Resolved},
@@ -32,7 +32,7 @@ func TestQueryWindowNtileSignature(t *testing.T) {
 		{"star", true, true, 1, integer, Missing},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got, _ := ResolveNtile(tc.visible, tc.star, tc.count, tc.usage, integer); got != tc.want {
+			if got, _ := resolveNtile(tc.visible, tc.star, tc.count, tc.usage, integer); got != tc.want {
 				t.Fatal(got, tc.want)
 			}
 		})
@@ -46,7 +46,7 @@ func TestQueryWindowNtileSignature(t *testing.T) {
 		if id == sqltype.Int8 {
 			want = Missing
 		}
-		if got, _ := ResolveNtile(true, false, 1, domain.Usage(), integer); got != want {
+		if got, _ := resolveNtile(true, false, 1, domain.Usage(), integer); got != want {
 			t.Fatal("integer domain", id, got, want)
 		}
 	}

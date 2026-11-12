@@ -39,7 +39,7 @@ type parser struct {
 	ignoreBlanks                          bool
 	spaceState                            int
 	dtdState                              *dtdState
-	source                                DiagnosticSource
+	source                                diagnosticSource
 	entityName                            string
 	entityDepth                           int
 	entityShape                           uint8
@@ -57,8 +57,8 @@ type parser struct {
 	declarationInput                      int
 	raw                                   bool
 	rawBOMBytes                           int
-	rawInfo                               RawInputInfo
-	rawFailure                            *RawInputError
+	rawInfo                               rawInputInfo
+	rawFailure                            *rawInputError
 }
 
 func (p *parser) poll() bool {

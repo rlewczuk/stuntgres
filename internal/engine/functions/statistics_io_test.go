@@ -8,7 +8,7 @@ import (
 
 func TestStatisticsObjectIOVolatility(t *testing.T) {
 	for _, operation := range []string{"in", "out", "send"} {
-		node := StatisticsIO{Operation: operation}
+		node := statisticsIO{Operation: operation}
 		volatility, fold, preflight := expr.Immutable, expr.FoldConstant, expr.PreflightNullOrEvaluate
 		if operation == "send" {
 			volatility, fold, preflight = expr.Stable, expr.FoldNever, expr.PreflightChildren

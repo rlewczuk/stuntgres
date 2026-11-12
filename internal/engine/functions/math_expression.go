@@ -101,9 +101,9 @@ func selectedLogPower(name string) bool {
 	return false
 }
 
-type NumericTypes struct{ Int2, Int4, Int8, Float4, Float8, Numeric sqltype.Usage }
+type numericTypes struct{ Int2, Int4, Int8, Float4, Float8, Numeric sqltype.Usage }
 
-func (t NumericTypes) usage(id sqltype.ID) sqltype.Usage {
+func (t numericTypes) usage(id sqltype.ID) sqltype.Usage {
 	switch id {
 	case sqltype.Int2:
 		return t.Int2
@@ -121,55 +121,55 @@ func (t NumericTypes) usage(id sqltype.ID) sqltype.Usage {
 	return sqltype.Usage{}
 }
 
-type MathSignature struct {
+type mathSignature struct {
 	Args   [4]sqltype.ID
 	Arity  int
 	Result sqltype.ID
 }
 
-func mathSignatures(name string) []MathSignature {
-	unary := func(id sqltype.ID) MathSignature { return MathSignature{[4]sqltype.ID{id}, 1, id} }
+func mathSignatures(name string) []mathSignature {
+	unary := func(id sqltype.ID) mathSignature { return mathSignature{[4]sqltype.ID{id}, 1, id} }
 	switch name {
 	case "pi":
-		return []MathSignature{{Arity: 0, Result: sqltype.Float8}}
+		return []mathSignature{{Arity: 0, Result: sqltype.Float8}}
 	case "scale", "min_scale":
-		return []MathSignature{{[4]sqltype.ID{sqltype.Numeric}, 1, sqltype.Int4}}
+		return []mathSignature{{[4]sqltype.ID{sqltype.Numeric}, 1, sqltype.Int4}}
 	case "trim_scale":
-		return []MathSignature{unary(sqltype.Numeric)}
+		return []mathSignature{unary(sqltype.Numeric)}
 	case "abs":
-		return []MathSignature{unary(sqltype.Int2), unary(sqltype.Int4), unary(sqltype.Int8), unary(sqltype.Float4), unary(sqltype.Float8), unary(sqltype.Numeric)}
+		return []mathSignature{unary(sqltype.Int2), unary(sqltype.Int4), unary(sqltype.Int8), unary(sqltype.Float4), unary(sqltype.Float8), unary(sqltype.Numeric)}
 	case "div":
-		return []MathSignature{{[4]sqltype.ID{sqltype.Numeric, sqltype.Numeric}, 2, sqltype.Numeric}}
+		return []mathSignature{{[4]sqltype.ID{sqltype.Numeric, sqltype.Numeric}, 2, sqltype.Numeric}}
 	case "gcd", "lcm":
-		return []MathSignature{{[4]sqltype.ID{sqltype.Int4, sqltype.Int4}, 2, sqltype.Int4}, {[4]sqltype.ID{sqltype.Int8, sqltype.Int8}, 2, sqltype.Int8}, {[4]sqltype.ID{sqltype.Numeric, sqltype.Numeric}, 2, sqltype.Numeric}}
+		return []mathSignature{{[4]sqltype.ID{sqltype.Int4, sqltype.Int4}, 2, sqltype.Int4}, {[4]sqltype.ID{sqltype.Int8, sqltype.Int8}, 2, sqltype.Int8}, {[4]sqltype.ID{sqltype.Numeric, sqltype.Numeric}, 2, sqltype.Numeric}}
 	case "factorial":
-		return []MathSignature{{[4]sqltype.ID{sqltype.Int8}, 1, sqltype.Numeric}}
+		return []mathSignature{{[4]sqltype.ID{sqltype.Int8}, 1, sqltype.Numeric}}
 	case "ln", "log10", "sqrt":
-		return []MathSignature{unary(sqltype.Numeric), unary(sqltype.Float8)}
+		return []mathSignature{unary(sqltype.Numeric), unary(sqltype.Float8)}
 	case "lgamma":
-		return []MathSignature{unary(sqltype.Float8)}
+		return []mathSignature{unary(sqltype.Float8)}
 	case "log":
-		return []MathSignature{unary(sqltype.Numeric), unary(sqltype.Float8), {[4]sqltype.ID{sqltype.Numeric, sqltype.Numeric}, 2, sqltype.Numeric}}
+		return []mathSignature{unary(sqltype.Numeric), unary(sqltype.Float8), {[4]sqltype.ID{sqltype.Numeric, sqltype.Numeric}, 2, sqltype.Numeric}}
 	case "pow", "power":
-		return []MathSignature{{[4]sqltype.ID{sqltype.Numeric, sqltype.Numeric}, 2, sqltype.Numeric}, {[4]sqltype.ID{sqltype.Float8, sqltype.Float8}, 2, sqltype.Float8}}
+		return []mathSignature{{[4]sqltype.ID{sqltype.Numeric, sqltype.Numeric}, 2, sqltype.Numeric}, {[4]sqltype.ID{sqltype.Float8, sqltype.Float8}, 2, sqltype.Float8}}
 	case "width_bucket":
-		return []MathSignature{{[4]sqltype.ID{sqltype.Numeric, sqltype.Numeric, sqltype.Numeric, sqltype.Int4}, 4, sqltype.Int4}, {[4]sqltype.ID{sqltype.Float8, sqltype.Float8, sqltype.Float8, sqltype.Int4}, 4, sqltype.Int4}}
+		return []mathSignature{{[4]sqltype.ID{sqltype.Numeric, sqltype.Numeric, sqltype.Numeric, sqltype.Int4}, 4, sqltype.Int4}, {[4]sqltype.ID{sqltype.Float8, sqltype.Float8, sqltype.Float8, sqltype.Int4}, 4, sqltype.Int4}}
 	case "sign", "ceil", "ceiling", "floor", "exp":
-		return []MathSignature{unary(sqltype.Numeric), unary(sqltype.Float8)}
+		return []mathSignature{unary(sqltype.Numeric), unary(sqltype.Float8)}
 	case "cbrt", "degrees", "radians", "erf", "erfc", "gamma", "acos", "acosd", "asin", "asind", "atan", "atand", "cos", "cosd", "cot", "cotd", "sin", "sind", "tan", "tand", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh":
-		return []MathSignature{unary(sqltype.Float8)}
+		return []mathSignature{unary(sqltype.Float8)}
 	case "atan2", "atan2d":
-		return []MathSignature{{[4]sqltype.ID{sqltype.Float8, sqltype.Float8}, 2, sqltype.Float8}}
+		return []mathSignature{{[4]sqltype.ID{sqltype.Float8, sqltype.Float8}, 2, sqltype.Float8}}
 	case "round", "trunc":
-		return []MathSignature{unary(sqltype.Numeric), unary(sqltype.Float8), {[4]sqltype.ID{sqltype.Numeric, sqltype.Int4}, 2, sqltype.Numeric}}
+		return []mathSignature{unary(sqltype.Numeric), unary(sqltype.Float8), {[4]sqltype.ID{sqltype.Numeric, sqltype.Int4}, 2, sqltype.Numeric}}
 	case "mod":
-		return []MathSignature{{[4]sqltype.ID{sqltype.Int2, sqltype.Int2}, 2, sqltype.Int2}, {[4]sqltype.ID{sqltype.Int4, sqltype.Int4}, 2, sqltype.Int4}, {[4]sqltype.ID{sqltype.Int8, sqltype.Int8}, 2, sqltype.Int8}, {[4]sqltype.ID{sqltype.Numeric, sqltype.Numeric}, 2, sqltype.Numeric}}
+		return []mathSignature{{[4]sqltype.ID{sqltype.Int2, sqltype.Int2}, 2, sqltype.Int2}, {[4]sqltype.ID{sqltype.Int4, sqltype.Int4}, 2, sqltype.Int4}, {[4]sqltype.ID{sqltype.Int8, sqltype.Int8}, 2, sqltype.Int8}, {[4]sqltype.ID{sqltype.Numeric, sqltype.Numeric}, 2, sqltype.Numeric}}
 	}
 	return nil
 }
 
-type MathCandidates struct {
-	signatures []MathSignature
+type mathCandidates struct {
+	signatures []mathSignature
 	demand     uint8
 }
 
@@ -190,8 +190,8 @@ func numericTypeBit(id sqltype.ID) uint8 {
 	}
 	return 0
 }
-func PrepareMath(name string) MathCandidates {
-	prepared := MathCandidates{signatures: mathSignatures(name)}
+func prepareMath(name string) mathCandidates {
+	prepared := mathCandidates{signatures: mathSignatures(name)}
 	for _, signature := range prepared.signatures {
 		for _, id := range signature.Args[:signature.Arity] {
 			prepared.demand |= numericTypeBit(id)
@@ -199,12 +199,12 @@ func PrepareMath(name string) MathCandidates {
 	}
 	return prepared
 }
-func (p MathCandidates) Needs(id sqltype.ID) bool { return p.demand&numericTypeBit(id) != 0 }
-func SelectMath(prepared MathCandidates, name string, variadic bool, args []expr.Expr, unknown []bool, types NumericTypes) (MathSignature, Resolution) {
+func (p mathCandidates) Needs(id sqltype.ID) bool { return p.demand&numericTypeBit(id) != 0 }
+func selectMath(prepared mathCandidates, name string, variadic bool, args []expr.Expr, unknown []bool, types numericTypes) (mathSignature, resolution) {
 	if name == "trunc" && len(args) == 1 && unknown[0] && !variadic {
-		return MathSignature{}, Ambiguous
+		return mathSignature{}, Ambiguous
 	}
-	var candidates []MathSignature
+	var candidates []mathSignature
 	bestExact, bestPreferred := -1, -1
 	for _, s := range prepared.signatures {
 		if variadic || s.Arity != len(args) {
@@ -290,14 +290,14 @@ func SelectMath(prepared MathCandidates, name string, variadic bool, args []expr
 	}
 	if len(candidates) != 1 {
 		if len(candidates) > 1 {
-			return MathSignature{}, Ambiguous
+			return mathSignature{}, Ambiguous
 		}
-		return MathSignature{}, Missing
+		return mathSignature{}, Missing
 	}
 	return candidates[0], Resolved
 }
 
-func CoerceMathArguments(b ArgumentCoercer, name string, raw []parser.Expr, args []expr.Expr, unknown []bool, signature MathSignature, types NumericTypes) error {
+func coerceMathArguments(b argumentCoercer, name string, raw []parser.Expr, args []expr.Expr, unknown []bool, signature mathSignature, types numericTypes) error {
 	for i, arg := range args {
 		syntax, _ := OriginalArgument(b, raw[i])
 		argument := Argument{Expression: arg, Raw: syntax}
@@ -318,7 +318,7 @@ func CoerceMathArguments(b ArgumentCoercer, name string, raw []parser.Expr, args
 	}
 	return nil
 }
-func NewMath(info expr.Info, name string, args []expr.Expr) (Math, error) {
+func newMath(info expr.Info, name string, args []expr.Expr) (Math, error) {
 	if len(args) > 4 {
 		return Math{}, fmt.Errorf("invalid math arity")
 	}

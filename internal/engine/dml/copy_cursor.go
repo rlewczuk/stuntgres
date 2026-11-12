@@ -16,11 +16,11 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// CopyCursor executes text and CSV COPY FROM: it converts the fields its
+// copyCursor executes text and CSV COPY FROM: it converts the fields its
 // line reader produces into target values and attaches COPY diagnostics. It
 // reads the operation's COPY input state and the host's input environment at
 // every use, as the rows arrive.
-type CopyCursor struct {
+type copyCursor struct {
 	op                *session.Operation
 	host              Host
 	binding           analyze.Binding
@@ -33,11 +33,11 @@ type CopyCursor struct {
 }
 
 // NewCopyCursor is the text or CSV COPY FROM cursor of b over in.
-func NewCopyCursor(h Host, b analyze.Binding, in copyfmt.LineReader, state *CopyFromState) *CopyCursor {
+func NewCopyCursor(h Host, b analyze.Binding, in copyfmt.LineReader, state *CopyFromState) *copyCursor {
 	// One backing array for both row flags offsets the targets allocation.
 	n := len(b.Relation.Columns)
 	flags := make([]bool, 2*n)
-	c := &CopyCursor{op: h.Operation(), host: h, binding: b, in: in, state: state, defaults: flags[:n:n], omitted: flags[n:]}
+	c := &copyCursor{op: h.Operation(), host: h, binding: b, in: in, state: state, defaults: flags[:n:n], omitted: flags[n:]}
 	c.evaluation = exec.Context{EvalStatement: exec.EvalStatement{Host: h}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
 	for i := range c.omitted {
 		c.omitted[i] = true
@@ -48,9 +48,9 @@ func NewCopyCursor(h Host, b analyze.Binding, in copyfmt.LineReader, state *Copy
 	return c
 }
 
-func (c *CopyCursor) Schema() []catalog.Column { return nil }
-func (c *CopyCursor) Close() error             { return nil }
-func (c *CopyCursor) input() sqltype.InputEnvironment {
+func (c *copyCursor) Schema() []catalog.Column { return nil }
+func (c *copyCursor) Close() error             { return nil }
+func (c *copyCursor) input() sqltype.InputEnvironment {
 	input, _ := c.host.Environments()
 	if c.state != nil && c.state.InputChecks != nil {
 		input.DomainChecks = c.state.InputChecks
@@ -60,8 +60,8 @@ func (c *CopyCursor) input() sqltype.InputEnvironment {
 	}
 	return input
 }
-func (c *CopyCursor) rowDefaults() []bool { return c.defaults }
-func (c *CopyCursor) Next(ctx context.Context, dst []sqltype.Value) (bool, error) {
+func (c *copyCursor) rowDefaults() []bool { return c.defaults }
+func (c *copyCursor) Next(ctx context.Context, dst []sqltype.Value) (bool, error) {
 	wireInput := c.op.CopyInput.Active.Load()
 	if wireInput {
 		ctx = c.host.CopyInputContext()
@@ -154,7 +154,7 @@ func (c *CopyCursor) Next(ctx context.Context, dst []sqltype.Value) (bool, error
 
 // Recovery is confined to fresh selected-field conversion. Defaults, WHERE,
 // framing and table constraints never enter this classifier.
-func (c *CopyCursor) reject(err error) bool {
+func (c *copyCursor) reject(err error) bool {
 	if c.state == nil || c.state.Options.OnError != copyfmt.Ignore || !sqltype.InputSoftError(err) {
 		return false
 	}
@@ -171,7 +171,7 @@ func (c *CopyCursor) reject(err error) bool {
 }
 
 // Diagnostic attaches the COPY line and column context to err.
-func (c *CopyCursor) Diagnostic(err error) error {
+func (c *copyCursor) Diagnostic(err error) error {
 	if err == nil {
 		return nil
 	}

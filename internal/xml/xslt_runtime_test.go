@@ -19,17 +19,17 @@ func xsltExpectText(t *testing.T, source, style, params, want string) {
 		t.Fatalf("result %q null=%v error=%v; want %q", got.Text, got.Null, err, want)
 	}
 }
-func xsltExpectError(t *testing.T, source, style, params string, stage XSLTStage, detail string) {
+func xsltExpectError(t *testing.T, source, style, params string, stage xsltStage, detail string) {
 	t.Helper()
 	got, err := ProcessXSLT(context.Background(), source, style, params)
 	var failure *XSLTError
-	if !errors.As(err, &failure) || failure.Stage != stage || failure.Detail != detail || got != (XSLTResult{}) {
+	if !errors.As(err, &failure) || failure.Stage != stage || failure.Detail != detail || got != (xsltResult{}) {
 		t.Fatalf("result %+v error %#v; want stage %v detail %q", got, err, stage, detail)
 	}
 }
 func xsltTestProgram(t *testing.T, style string) *xsltProgram {
 	t.Helper()
-	_, doc, _, err := parseConfigured(context.Background(), style, Options{Mode: Document, InputKind: RawMemory}, parsePolicy{collect: true, strictNamespaces: true, strictValidity: true, omitDefaultAttributes: true, legacyDiagnostics: true, xsltReader: true})
+	_, doc, _, err := parseConfigured(context.Background(), style, Options{Mode: Document, InputKind: rawMemory}, parsePolicy{collect: true, strictNamespaces: true, strictValidity: true, omitDefaultAttributes: true, legacyDiagnostics: true, xsltReader: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,14 +167,14 @@ func TestXSLTCancellation(t *testing.T) {
 	for _, phase := range []string{"instruction", "matches", "run", "keyIndex", "sortNodes"} {
 		ctx := &phaseContext{Context: context.Background(), phase: phase, after: 2, cause: context.Canceled}
 		out, err := ProcessXSLT(ctx, source, style, "")
-		if !ctx.admitted || !errors.Is(err, context.Canceled) || out != (XSLTResult{}) {
+		if !ctx.admitted || !errors.Is(err, context.Canceled) || out != (xsltResult{}) {
 			t.Fatalf("phase %s admitted=%v result=%+v error=%v", phase, ctx.admitted, out, err)
 		}
 		xsltExpectText(t, "<r/>", xsltTestStylesheet("", "healthy"), "", "healthy")
 	}
 }
 func TestXSLTOwnership(t *testing.T) {
-	resultType := reflect.TypeFor[XSLTResult]()
+	resultType := reflect.TypeFor[xsltResult]()
 	if resultType.NumField() != 2 || resultType.Field(0).Type.Kind() != reflect.String || resultType.Field(1).Type.Kind() != reflect.Bool {
 		t.Fatal("result retains runtime state")
 	}
@@ -184,7 +184,7 @@ func TestXSLTOwnership(t *testing.T) {
 		t.Fatal(err)
 	}
 	var group sync.WaitGroup
-	outputs := make([]XSLTResult, 12)
+	outputs := make([]xsltResult, 12)
 	failures := make([]error, 12)
 	for at := range outputs {
 		group.Add(1)

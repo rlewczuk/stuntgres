@@ -82,7 +82,7 @@ func TestPLpgSQLCursorCompile(t *testing.T) {
 		t.Fatal("named actuals not mapped before evaluation")
 	}
 	loop := body.Statements[2].Cursor
-	if p.Variables[loop.LoopSlot].Role != PLLoopRecordSlot || !p.Variables[loop.LoopSlot].Record || loop.Loop.Bindings["r"] != loop.LoopSlot {
+	if p.Variables[loop.LoopSlot].Role != plLoopRecordSlot || !p.Variables[loop.LoopSlot].Record || loop.Loop.Bindings["r"] != loop.LoopSlot {
 		t.Fatal("implicit loop RECORD")
 	}
 	if _, leaked := body.Bindings["r"]; leaked {
@@ -269,7 +269,7 @@ func TestPLpgSQLCursorOperandIdentity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			resolver := func(operand *sqltype.Descriptor) PLTypeResolver {
+			resolver := func(operand *sqltype.Descriptor) plTypeResolver {
 				return func(raw parser.PLType) (sqltype.Usage, bool, error) {
 					switch raw.Type.Name {
 					case "bool", "boolean":

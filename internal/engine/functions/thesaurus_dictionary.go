@@ -25,7 +25,7 @@ type ThesaurusDictionary struct {
 
 const thesaurusStopword = "\x00"
 
-func CompileThesaurusDictionary(ctx context.Context, source *ThesaurusRules, normalizer, borrowed expr.DictionaryLexizer) (*ThesaurusDictionary, error) {
+func CompileThesaurusDictionary(ctx context.Context, source *thesaurusRules, normalizer, borrowed expr.DictionaryLexizer) (*ThesaurusDictionary, error) {
 	if normalizer == nil || borrowed == nil {
 		return nil, fmt.Errorf("stuntgres: missing thesaurus normalizer capability")
 	}

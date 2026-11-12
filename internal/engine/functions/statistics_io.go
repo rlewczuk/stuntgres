@@ -78,18 +78,18 @@ func bindStatisticsIO(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if err != nil {
 		return nil, err
 	}
-	return StatisticsIO{Info: info, Arg: child, Name: name, Datum: b.Type(datum), Operation: operation}, nil
+	return statisticsIO{Info: info, Arg: child, Name: name, Datum: b.Type(datum), Operation: operation}, nil
 }
 
-type StatisticsIO struct {
+type statisticsIO struct {
 	expr.Info
 	Arg             expr.Expr
 	Name, Operation string
 	Datum           *sqltype.Descriptor
 }
 
-func (e StatisticsIO) Children() []expr.Expr { return []expr.Expr{e.Arg} }
-func (e StatisticsIO) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (e statisticsIO) Children() []expr.Expr { return []expr.Expr{e.Arg} }
+func (e statisticsIO) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("StatisticsIO", children, 1); err != nil {
 		return nil, err
 	}
@@ -103,10 +103,10 @@ func (e StatisticsIO) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, 
 	}
 	return e, e.ValidateStoredProvider()
 }
-func (e StatisticsIO) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (e statisticsIO) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	return e.Rebuild(info, children)
 }
-func (e StatisticsIO) Eval(c expr.Context) (sqltype.Value, error) {
+func (e statisticsIO) Eval(c expr.Context) (sqltype.Value, error) {
 	ctx, err := evaluationContext(c)
 	if err != nil {
 		return sqltype.Value{}, err
@@ -139,37 +139,37 @@ func (e StatisticsIO) Eval(c expr.Context) (sqltype.Value, error) {
 	}
 	return sqltype.Value{}, fmt.Errorf("stuntgres: invalid statistics I/O operation")
 }
-func (e StatisticsIO) IntrinsicVolatility() expr.Volatility {
+func (e statisticsIO) IntrinsicVolatility() expr.Volatility {
 	if e.Operation == "send" {
 		return expr.Stable
 	}
 	return expr.Immutable
 }
-func (e StatisticsIO) PlanningFold() expr.Fold {
+func (e statisticsIO) PlanningFold() expr.Fold {
 	if e.Operation == "send" {
 		return expr.FoldNever
 	}
 	return expr.FoldConstant
 }
-func (e StatisticsIO) PreflightFold() expr.Preflight {
+func (e statisticsIO) PreflightFold() expr.Preflight {
 	if e.Operation == "send" {
 		return expr.PreflightChildren
 	}
 	return expr.PreflightNullOrEvaluate
 }
-func (e StatisticsIO) ValidateStoredProvider() error {
+func (e statisticsIO) ValidateStoredProvider() error {
 	formal, result, datum, operation := statisticsIOSignature(e.Name)
 	if operation == "" || operation != e.Operation || e.Arg == nil || e.Arg.ResultUsage().Type.ID() != formal || e.Usage.Type.ID() != result || e.Datum == nil || e.Datum.ID() != datum {
 		return fmt.Errorf("stuntgres: invalid statistics I/O provider")
 	}
 	return nil
 }
-func (e StatisticsIO) Render() (expr.Rendering, error) {
+func (e statisticsIO) Render() (expr.Rendering, error) {
 	spec := callRendering("StatisticsIO", e.Children(), e.Name, e.Children())
 	spec.Replay.Validate = e.ValidateStoredProvider
 	return spec, nil
 }
-func (e StatisticsIO) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
-	o, ok := other.(StatisticsIO)
+func (e statisticsIO) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
+	o, ok := other.(statisticsIO)
 	return ok && e.Name == o.Name && e.Datum == o.Datum && e.Usage == o.Usage && same(e.Arg, o.Arg)
 }

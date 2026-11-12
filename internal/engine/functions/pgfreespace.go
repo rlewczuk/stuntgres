@@ -108,7 +108,7 @@ func bindPgFreespace(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	call.Info = b.Info(usage, raw.Pos, properties)
 	return routine.Attach(call)
 }
-func namedPgFreespace(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedPgFreespace(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	count := len(declared)
 	if count < 1 || count > 2 || len(args) != count || raw.Variadic {
 		return nil, nil, false

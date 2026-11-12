@@ -16,7 +16,7 @@ const (
 	IsnSupportStart    = 367
 	IsnFamilySlot      = 375
 	IsnClassStart      = 376
-	IsnCastStart       = 384
+	isnCastStart       = 384
 	IsnValidityStart   = 404
 	IsnRepairStart     = 412
 	IsnWeakGetterSlot  = 420
@@ -55,7 +55,7 @@ func isnMemberClass(slot int) ids.OID {
 		return ids.ProcedureClassID
 	case slot == IsnFamilySlot:
 		return ids.OperatorFamilyClassID
-	case slot < IsnCastStart:
+	case slot < isnCastStart:
 		return ids.OperatorClassCatalogID
 	case slot < IsnValidityStart:
 		return ids.CastClassID

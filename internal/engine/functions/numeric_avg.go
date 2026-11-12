@@ -7,21 +7,21 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-type NumericAvg struct {
+type numericAvg struct {
 	input *sqltype.Descriptor
 	usage sqltype.Usage
 }
 
-func NewNumericAvg(input *sqltype.Descriptor, usage sqltype.Usage) NumericAvg {
-	return NumericAvg{input, usage}
+func NewNumericAvg(input *sqltype.Descriptor, usage sqltype.Usage) numericAvg {
+	return numericAvg{input, usage}
 }
-func (p NumericAvg) InputType() *sqltype.Descriptor { return p.input }
-func (p NumericAvg) Reconstruct(input *sqltype.Descriptor, usage sqltype.Usage) NumericAvg {
-	return NumericAvg{input, usage}
+func (p numericAvg) InputType() *sqltype.Descriptor { return p.input }
+func (p numericAvg) Reconstruct(input *sqltype.Descriptor, usage sqltype.Usage) numericAvg {
+	return numericAvg{input, usage}
 }
 
-func (p NumericAvg) ResultUsage() sqltype.Usage { return p.usage }
-func (p NumericAvg) Init(ctx context.Context) (any, error) {
+func (p numericAvg) ResultUsage() sqltype.Usage { return p.usage }
+func (p numericAvg) Init(ctx context.Context) (any, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -31,7 +31,7 @@ func (p NumericAvg) Init(ctx context.Context) (any, error) {
 	}
 	return state, nil
 }
-func (p NumericAvg) Advance(ctx context.Context, state any, values []sqltype.Value, _ expr.Context) error {
+func (p numericAvg) Advance(ctx context.Context, state any, values []sqltype.Value, _ expr.Context) error {
 	value := values[0]
 	if err := ctx.Err(); err != nil {
 		return err
@@ -48,7 +48,7 @@ func (p NumericAvg) Advance(ctx context.Context, state any, values []sqltype.Val
 	}
 	return ctx.Err()
 }
-func (p NumericAvg) Finalize(ctx context.Context, state any) (sqltype.Value, error) {
+func (p numericAvg) Finalize(ctx context.Context, state any) (sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return sqltype.Value{}, err
 	}

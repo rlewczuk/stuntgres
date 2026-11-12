@@ -9,24 +9,24 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-type IntarrayProvider struct{ control catalog.ExtensionControl }
+type intarrayProvider struct{ control catalog.ExtensionControl }
 
 // Control implements catalog.ExtensionImplementation.
-func (p *IntarrayProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
-func (p *IntarrayProvider) Versions() catalog.ExtensionVersions {
+func (p *intarrayProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
+func (p *intarrayProvider) Versions() catalog.ExtensionVersions {
 	return catalog.ExtensionVersions{Bases: []string{"1.5"}}
 }
 
-var StockIntarray = &IntarrayProvider{control: catalog.ExtensionControl{Version: "1.5", Trusted: true, Superuser: true, Relocatable: true, Comment: new("functions, operators, and index support for 1-D arrays of integers")}}
+var StockIntarray = &intarrayProvider{control: catalog.ExtensionControl{Version: "1.5", Trusted: true, Superuser: true, Relocatable: true, Comment: new("functions, operators, and index support for 1-D arrays of integers")}}
 
 const IntarrayTypeContext = "SQL statement \"CREATE TYPE query_int (\n\tINTERNALLENGTH = -1,\n\tINPUT = bqarr_in,\n\tOUTPUT = bqarr_out\n)\"\nextension script file \"intarray--1.2.sql\", near line 21"
-const IntarrayInputContext = "SQL statement \"CREATE FUNCTION bqarr_in(cstring)\nRETURNS query_int\nAS '$libdir/_int'\nLANGUAGE C STRICT IMMUTABLE PARALLEL SAFE\"\nextension script file \"intarray--1.2.sql\", near line 11"
+const intarrayInputContext = "SQL statement \"CREATE FUNCTION bqarr_in(cstring)\nRETURNS query_int\nAS '$libdir/_int'\nLANGUAGE C STRICT IMMUTABLE PARALLEL SAFE\"\nextension script file \"intarray--1.2.sql\", near line 11"
 
 func QueryIntSignature(id sqltype.ID) catalog.ProcedureSignature {
 	return catalog.ProcedureSignature(strconv.FormatUint(uint64(id), 10))
 }
 
-func (p *IntarrayProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
+func (p *intarrayProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid intarray manifest") }
 	if !currentManifest(v, ext) {
 		return invalid()
@@ -60,7 +60,7 @@ func (p *IntarrayProvider) validateRecipe(v catalog.Read, ext *catalog.Extension
 			}
 		}
 	}
-	for slot := IntarraySetProcedureStart; slot < IntarraySetOperatorStart; slot++ {
+	for slot := IntarraySetProcedureStart; slot < intarraySetOperatorStart; slot++ {
 		if ext.Members[slot].ClassID != ids.ProcedureClassID {
 			return invalid()
 		}
@@ -73,7 +73,7 @@ func (p *IntarrayProvider) validateRecipe(v catalog.Read, ext *catalog.Extension
 		}
 	}
 	for i, recipe := range intarraySetRecipes {
-		address := ext.Members[IntarraySetOperatorStart+i]
+		address := ext.Members[intarraySetOperatorStart+i]
 		op, ok := v.Operator(address)
 		if !ok || address.ClassID != ids.OperatorClassID || op.Function != ext.Members[IntarraySetProcedureStart+i].ObjectID || op.Left != 1007 || op.Right != recipe.right || op.Result != recipe.result {
 			return invalid()
@@ -87,13 +87,13 @@ func (p *IntarrayProvider) validateRecipe(v catalog.Read, ext *catalog.Extension
 		if err := catalog.ValidateInstalledClassOrigin(v, op); err != nil {
 			return err
 		}
-		canonical, ok := ext.Installation.Declarations[IntarraySetOperatorStart+i].(*catalog.Operator)
+		canonical, ok := ext.Installation.Declarations[intarraySetOperatorStart+i].(*catalog.Operator)
 		if !ok || canonical.Name() != recipe.operator {
 			return invalid()
 		}
 		var commutator, restriction, join ids.OID
 		if recipe.commutator >= 0 {
-			commutator = ext.Members[IntarraySetOperatorStart+recipe.commutator].ObjectID
+			commutator = ext.Members[intarraySetOperatorStart+recipe.commutator].ObjectID
 		}
 		if i < 3 {
 			restriction = ext.Members[IntarrayEstimatorStart+i].ObjectID
@@ -109,6 +109,6 @@ func (p *IntarrayProvider) validateRecipe(v catalog.Read, ext *catalog.Extension
 	return p.validateSort(v, ext)
 }
 
-func (p *IntarrayProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
+func (p *intarrayProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, proc, p)
 }

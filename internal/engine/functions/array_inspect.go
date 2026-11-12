@@ -9,53 +9,53 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-type ArrayInspectKind uint8
+type arrayInspectKind uint8
 
 const (
-	ArrayDims ArrayInspectKind = iota + 1
-	ArrayLength
+	arrayDims arrayInspectKind = iota + 1
+	arrayLength
 	ArrayLower
-	ArrayUpper
-	ArrayNDims
-	ArrayCardinality
+	arrayUpper
+	arrayNDims
+	arrayCardinality
 )
 
-func ArrayInspectFunction(name string) ArrayInspectKind {
+func ArrayInspectFunction(name string) arrayInspectKind {
 	switch name {
 	case "array_dims":
-		return ArrayDims
+		return arrayDims
 	case "array_length":
-		return ArrayLength
+		return arrayLength
 	case "array_lower":
 		return ArrayLower
 	case "array_upper":
-		return ArrayUpper
+		return arrayUpper
 	case "array_ndims":
-		return ArrayNDims
+		return arrayNDims
 	case "cardinality":
-		return ArrayCardinality
+		return arrayCardinality
 	}
 	return 0
 }
-func (k ArrayInspectKind) Name() string {
+func (k arrayInspectKind) Name() string {
 	switch k {
-	case ArrayDims:
+	case arrayDims:
 		return "array_dims"
-	case ArrayLength:
+	case arrayLength:
 		return "array_length"
 	case ArrayLower:
 		return "array_lower"
-	case ArrayUpper:
+	case arrayUpper:
 		return "array_upper"
-	case ArrayNDims:
+	case arrayNDims:
 		return "array_ndims"
-	case ArrayCardinality:
+	case arrayCardinality:
 		return "cardinality"
 	}
 	return ""
 }
-func (k ArrayInspectKind) Arity() int {
-	if k >= ArrayLength && k <= ArrayUpper {
+func (k arrayInspectKind) Arity() int {
+	if k >= arrayLength && k <= arrayUpper {
 		return 2
 	}
 	if k.Name() != "" {
@@ -63,8 +63,8 @@ func (k ArrayInspectKind) Arity() int {
 	}
 	return 0
 }
-func (k ArrayInspectKind) Result() sqltype.ID {
-	if k == ArrayDims {
+func (k arrayInspectKind) Result() sqltype.ID {
+	if k == arrayDims {
 		return sqltype.Text
 	}
 	return sqltype.Int4
@@ -72,7 +72,7 @@ func (k ArrayInspectKind) Result() sqltype.ID {
 
 type ArrayInspect struct {
 	expr.Info
-	Kind      ArrayInspectKind
+	Kind      arrayInspectKind
 	Args      []expr.Expr
 	Namespace string
 }
@@ -135,17 +135,17 @@ func (e ArrayInspect) Eval(c expr.Context) (sqltype.Value, error) {
 		}
 	}
 	a := values[0]
-	if e.Kind == ArrayCardinality {
+	if e.Kind == arrayCardinality {
 		return sqltype.Integer(e.Usage.Type, int64(a.ArrayLen()))
 	}
 	rank := a.ArrayRank()
 	if rank == 0 {
 		return sqltype.Null(e.Usage.Type), nil
 	}
-	if e.Kind == ArrayNDims {
+	if e.Kind == arrayNDims {
 		return sqltype.Integer(e.Usage.Type, int64(rank))
 	}
-	if e.Kind == ArrayDims {
+	if e.Kind == arrayDims {
 		var text strings.Builder
 		text.Grow(rank * 26)
 		var scratch [20]byte
@@ -171,7 +171,7 @@ func (e ArrayInspect) Eval(c expr.Context) (sqltype.Value, error) {
 	if e.Kind == ArrayLower {
 		n = int64(d.Lower)
 	}
-	if e.Kind == ArrayUpper {
+	if e.Kind == arrayUpper {
 		n = int64(d.Lower) + int64(d.Length) - 1
 	}
 	return sqltype.Integer(e.Usage.Type, n)

@@ -6,26 +6,26 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// AttributeStatistics owns only immutable operands and written/formal mapping.
+// attributeStatistics owns only immutable operands and written/formal mapping.
 // Every invocation resolves targets and current authority through its live host.
-type AttributeStatistics struct {
+type attributeStatistics struct {
 	expr.Info
 	Args            []expr.Expr
 	Clear, Variadic bool
 	Slots           [4]uint8
 	Labels          [4]string
 }
-type AttributeStatisticsRuntime interface {
+type attributeStatisticsRuntime interface {
 	AttributeStatistics(clear, variadic bool, values []sqltype.Value) (bool, error)
 }
 
-func (n AttributeStatistics) name() string {
+func (n attributeStatistics) name() string {
 	if n.Clear {
 		return "pg_clear_attribute_stats"
 	}
 	return "pg_restore_attribute_stats"
 }
-func (n AttributeStatistics) Eval(c expr.Context) (sqltype.Value, error) {
+func (n attributeStatistics) Eval(c expr.Context) (sqltype.Value, error) {
 	if _, err := evaluationContext(c); err != nil {
 		return sqltype.Value{}, err
 	}
@@ -41,7 +41,7 @@ func (n AttributeStatistics) Eval(c expr.Context) (sqltype.Value, error) {
 		}
 		scratch[slot] = v
 	}
-	runtime, ok := c.(AttributeStatisticsRuntime)
+	runtime, ok := c.(attributeStatisticsRuntime)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing attribute statistics runtime")
 	}
@@ -54,7 +54,7 @@ func (n AttributeStatistics) Eval(c expr.Context) (sqltype.Value, error) {
 	}
 	return sqltype.Boolean(n.Usage.Type, restored), nil
 }
-func (n AttributeStatistics) Validate() error {
+func (n attributeStatistics) Validate() error {
 	if len(n.Args) == 0 || len(n.Args) > 100 || n.Usage.Type == nil {
 		return fmt.Errorf("stuntgres: invalid attribute statistics recipe")
 	}
@@ -82,32 +82,32 @@ func (n AttributeStatistics) Validate() error {
 	}
 	return nil
 }
-func (n AttributeStatistics) Children() []expr.Expr { return n.Args }
-func (n AttributeStatistics) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (n attributeStatistics) Children() []expr.Expr { return n.Args }
+func (n attributeStatistics) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("AttributeStatistics", children, len(n.Args)); err != nil {
 		return nil, err
 	}
 	n.Info, n.Args = info, append([]expr.Expr(nil), children...)
 	return n, nil
 }
-func (n AttributeStatistics) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
+func (n attributeStatistics) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("AttributeStatistics", children, len(n.Args)); err != nil {
 		return nil, err
 	}
 	n.Info, n.Args = info, children
 	return n, nil
 }
-func (n AttributeStatistics) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
-func (n AttributeStatistics) PlanningFold() expr.Fold              { return expr.FoldNever }
-func (n AttributeStatistics) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
-func (n AttributeStatistics) ValidateStoredProvider() error        { return n.Validate() }
-func (n AttributeStatistics) ClosureTransparent()                  {}
-func (n AttributeStatistics) Retag(info expr.Info, children []expr.Expr, changed bool, _ expr.Retag) (expr.Expr, bool, error) {
+func (n attributeStatistics) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
+func (n attributeStatistics) PlanningFold() expr.Fold              { return expr.FoldNever }
+func (n attributeStatistics) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
+func (n attributeStatistics) ValidateStoredProvider() error        { return n.Validate() }
+func (n attributeStatistics) ClosureTransparent()                  {}
+func (n attributeStatistics) Retag(info expr.Info, children []expr.Expr, changed bool, _ expr.Retag) (expr.Expr, bool, error) {
 	n.Info, n.Args = info, children
 	return n, changed, nil
 }
-func (n AttributeStatistics) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, _ bool) bool {
-	o, ok := other.(AttributeStatistics)
+func (n attributeStatistics) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, _ bool) bool {
+	o, ok := other.(attributeStatistics)
 	if !ok || n.Clear != o.Clear || n.Variadic != o.Variadic || n.Slots != o.Slots || len(n.Args) != len(o.Args) {
 		return false
 	}
@@ -118,7 +118,7 @@ func (n AttributeStatistics) SameGroup(other expr.Expr, same func(expr.Expr, exp
 	}
 	return true
 }
-func (n AttributeStatistics) Render() (expr.Rendering, error) {
+func (n attributeStatistics) Render() (expr.Rendering, error) {
 	spec := variadicRendering("AttributeStatistics", n.name(), n.Args, n.Variadic)
 	for i := range spec.Args {
 		spec.Args[i].Transport = expr.TransportAmbiguousText
@@ -131,29 +131,29 @@ func (n AttributeStatistics) Render() (expr.Rendering, error) {
 	return spec, nil
 }
 
-func (n AttributeStatistics) StrictNull() expr.Strict                 { return expr.StrictNone }
-func (n AttributeStatistics) LooksLikeFunction() bool                 { return true }
-func (n AttributeStatistics) CallCost() int                           { return 1 }
-func (n AttributeStatistics) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (n AttributeStatistics) SourceAdmission() (bool, bool)           { return true, false }
-func (n AttributeStatistics) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
+func (n attributeStatistics) StrictNull() expr.Strict                 { return expr.StrictNone }
+func (n attributeStatistics) LooksLikeFunction() bool                 { return true }
+func (n attributeStatistics) CallCost() int                           { return 1 }
+func (n attributeStatistics) ClosedDefault(func(expr.Expr) bool) bool { return false }
+func (n attributeStatistics) SourceAdmission() (bool, bool)           { return true, false }
+func (n attributeStatistics) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	v, err := n.Eval(ctx)
 	if err != nil {
 		return expr.SourceCursor{}, err
 	}
 	return expr.ScalarSource(v), nil
 }
-func (n AttributeStatistics) SameSourceOccurrence(other expr.Expr) bool {
-	o, ok := other.(AttributeStatistics)
+func (n attributeStatistics) SameSourceOccurrence(other expr.Expr) bool {
+	o, ok := other.(attributeStatistics)
 	return ok && n.Clear == o.Clear && n.Variadic == o.Variadic && n.Slots == o.Slots && n.Labels == o.Labels && n.ResultUsage() == o.ResultUsage()
 }
-func (n AttributeStatistics) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
+func (n attributeStatistics) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	if kind != expr.CaptureFunction {
 		return expr.CaptureOperands{}, false, nil
 	}
 	return expr.CaptureOperands{Count: len(n.Args), Indexed: true}, true, nil
 }
-func (n AttributeStatistics) CaptureOperand(i int) (expr.Expr, error) {
+func (n attributeStatistics) CaptureOperand(i int) (expr.Expr, error) {
 	if i < 0 || i >= len(n.Args) {
 		return nil, fmt.Errorf("stuntgres: invalid statistics capture")
 	}

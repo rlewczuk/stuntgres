@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-func circleProviderUnit(t *testing.T, op sqltype.CircleOperator) (Circle, *stringUnitContext, *[]int) {
+func circleProviderUnit(t *testing.T, op sqltype.CircleOperator) (circle, *stringUnitContext, *[]int) {
 	t.Helper()
 	types := inspectCarrierTypes()
 	order := []int{}
@@ -45,7 +45,7 @@ func TestCircleProviderLifecycle(t *testing.T) {
 			t.Fatal(op, *order, err)
 		}
 		next, err := n.Rebuild(fresh.Info, fresh.Children())
-		if err != nil || next.(Circle).Validate() != nil || next.(Circle).Plan == n.Plan {
+		if err != nil || next.(circle).Validate() != nil || next.(circle).Plan == n.Plan {
 			t.Fatal("rebuild authority", op, err)
 		}
 		if _, err := n.Rebuild(n.Info, fresh.Children()); err == nil {
@@ -84,7 +84,7 @@ func TestCircleProviderLifecycle(t *testing.T) {
 			t.Fatal("group expression identity", op)
 		}
 		substitute, err := n.Substitute(n.Info, n.Children())
-		if err != nil || substitute.(Circle).Validate() != nil {
+		if err != nil || substitute.(circle).Validate() != nil {
 			t.Fatal(err)
 		}
 		null := n.Args[0].(stringUnitArgument)

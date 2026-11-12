@@ -7,11 +7,11 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// ResolvePgcrypto selects the shared formal recipe. Unknown digest/HMAC inputs
+// resolvePgcrypto selects the shared formal recipe. Unknown digest/HMAC inputs
 // prefer TEXT; an explicitly binary data/key selects the BYTEA overload.
-func ResolvePgcrypto(name string, args []Argument, types interface {
+func resolvePgcrypto(name string, args []Argument, types interface {
 	Type(sqltype.ID) *sqltype.Descriptor
-}) (sqltype.PgcryptoSignature, Resolution) {
+}) (sqltype.PgcryptoSignature, resolution) {
 	binary := false
 	if name == "digest" || name == "hmac" {
 		for i := range max(0, len(args)-1) {
@@ -34,7 +34,7 @@ func ResolvePgcrypto(name string, args []Argument, types interface {
 	return s, Resolved
 }
 
-func CoercePgcrypto(b ArgumentCoercer, args []Argument, formals []sqltype.Usage) ([]expr.Expr, error) {
+func coercePgcrypto(b argumentCoercer, args []Argument, formals []sqltype.Usage) ([]expr.Expr, error) {
 	children := make([]expr.Expr, len(args))
 	for i, arg := range args {
 		child, err := b.CoerceArgument(arg, CoercionRequest{Intent: DirectFormalArgument, Target: formals[i]})
@@ -187,7 +187,7 @@ func missingPgcryptoBuiltinPolicy() error {
 	return fmt.Errorf("stuntgres: missing pgcrypto policy context")
 }
 
-func NewPgcrypto(info expr.Info, name string, args []expr.Expr) (Pgcrypto, error) {
+func newPgcrypto(info expr.Info, name string, args []expr.Expr) (Pgcrypto, error) {
 	var usages [4]sqltype.Usage
 	if len(args) > 4 {
 		return Pgcrypto{}, fmt.Errorf("invalid crypto call")
@@ -200,7 +200,7 @@ func NewPgcrypto(info expr.Info, name string, args []expr.Expr) (Pgcrypto, error
 }
 
 func (e Pgcrypto) Reconstruct(info expr.Info, args []expr.Expr) (Pgcrypto, error) {
-	return NewPgcrypto(info, e.Plan.Name(), args)
+	return newPgcrypto(info, e.Plan.Name(), args)
 }
 
 // Pgcrypto implements expr.Composite.

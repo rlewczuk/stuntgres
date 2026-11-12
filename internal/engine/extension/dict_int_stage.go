@@ -35,7 +35,7 @@ func (p *DictIntProvider) Stage(stage Stage, ext *catalog.Extension, owner autho
 		}
 		procedure := &catalog.Procedure{ObjectAddress: ext.Members[i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: rev, ObjectName: helper.Name, Signature: helper.Signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: 2281, Volatility: expr.Volatile, Strict: true, Installed: catalog.InstalledRoutineDeclaration{Parallel: 'u'}, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: helper.Name, Binary: "$libdir/dict_int", HasBinary: true}, Implementation: p}
 		if stage.LookupName(catalog.DescriptorNameKey(procedure)) != (ids.ObjectAddress{}) {
-			return MemberConflict(procedure, ext.TargetNamespace)
+			return memberConflict(procedure, ext.TargetNamespace)
 		}
 		if err := stage.Create(procedure); err != nil {
 			return err
@@ -62,7 +62,7 @@ func (p *DictIntProvider) Stage(stage Stage, ext *catalog.Extension, owner autho
 	}
 	template := &catalog.TSTemplate{ObjectAddress: ext.Members[2], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: rev, ObjectName: "intdict_template", Init: helpers[0], Lexize: helpers[1], Implementation: p}
 	if stage.LookupName(catalog.DescriptorNameKey(template)) != (ids.ObjectAddress{}) {
-		return MemberConflict(template, ext.TargetNamespace)
+		return memberConflict(template, ext.TargetNamespace)
 	}
 	if err := stage.Create(template); err != nil {
 		return err
@@ -73,7 +73,7 @@ func (p *DictIntProvider) Stage(stage Stage, ext *catalog.Extension, owner autho
 	}
 	dictionary := &catalog.TSDictionary{ObjectAddress: ext.Members[3], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: rev, ObjectName: "intdict", Template: template.Address(), Owner: owner, Implementation: p, Runtime: functions.NewIntDictionary(6, false, false)}
 	if stage.LookupName(catalog.DescriptorNameKey(dictionary)) != (ids.ObjectAddress{}) {
-		return MemberConflict(dictionary, ext.TargetNamespace)
+		return memberConflict(dictionary, ext.TargetNamespace)
 	}
 	return stage.Create(dictionary)
 }

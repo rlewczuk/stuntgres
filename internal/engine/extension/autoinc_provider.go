@@ -7,26 +7,26 @@ import (
 	"stuntgres/internal/engine/ids"
 )
 
-// AutoincProvider owns the released declaration, not PostgreSQL's C loader.
-type AutoincProvider struct{ control catalog.ExtensionControl }
+// autoincProvider owns the released declaration, not PostgreSQL's C loader.
+type autoincProvider struct{ control catalog.ExtensionControl }
 
-var StockAutoinc = &AutoincProvider{control: catalog.ExtensionControl{
+var StockAutoinc = &autoincProvider{control: catalog.ExtensionControl{
 	Version: "1.0", Superuser: true, Relocatable: true,
 	Comment: new("functions for autoincrementing fields"),
 }}
 
-func (p *AutoincProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
-func (p *AutoincProvider) Versions() catalog.ExtensionVersions {
+func (p *autoincProvider) Control() catalog.ExtensionControl { return p.control.Detached() }
+func (p *autoincProvider) Versions() catalog.ExtensionVersions {
 	return catalog.ExtensionVersions{Bases: []string{"1.0"}}
 }
-func AutoincProviderOf(p *catalog.Procedure) *AutoincProvider {
+func AutoincProviderOf(p *catalog.Procedure) *autoincProvider {
 	if p == nil {
 		return nil
 	}
-	provider, _ := p.Implementation.(*AutoincProvider)
+	provider, _ := p.Implementation.(*autoincProvider)
 	return provider
 }
-func (p *AutoincProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
+func (p *autoincProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
 	if p != StockAutoinc || !currentManifest(v, ext) || ext.Name() != "autoinc" || ext.Version != "1.0" || len(ext.Members) != 1 {
 		return fmt.Errorf("stuntgres: invalid autoinc manifest")
 	}
@@ -36,20 +36,20 @@ func (p *AutoincProvider) validateRecipe(v catalog.Read, ext *catalog.Extension)
 	}
 	return p.ValidateProcedure(v, d)
 }
-func (p *AutoincProvider) ValidateProcedure(v catalog.Read, d *catalog.Procedure) error {
+func (p *autoincProvider) ValidateProcedure(v catalog.Read, d *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, d, p)
 }
 
 // SupportsDMLTrigger exposes native body capability after ordinary current
 // provider admission. Public spelling and membership never grant capability.
-func (p *AutoincProvider) SupportsDMLTrigger(d *catalog.Procedure) bool {
+func (p *autoincProvider) SupportsDMLTrigger(d *catalog.Procedure) bool {
 	return p == StockAutoinc && d != nil && d.Implementation == p &&
 		d.Origin.Valid(d.Address()) && d.Origin.Installation.Implementation == p &&
 		d.Origin.Declaration == 0 && d.RoutineKind == catalog.FunctionRoutine &&
 		d.Result == 2279 && d.Signature == "" && d.SQL == nil && d.Builtin == nil
 }
 
-func (p *AutoincProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
+func (p *autoincProvider) ValidateExtension(v catalog.Read, e *catalog.Extension) error {
 	return ValidateCurrentInstallation(v, e, p)
 }
 

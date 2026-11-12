@@ -108,14 +108,14 @@ func (x Random) Eval(c expr.Context) (sqltype.Value, error) {
 	return sqltype.Value{}, fmt.Errorf("stuntgres: invalid random expression")
 }
 
-type RandomPreparation struct {
+type randomPreparation struct {
 	valid, bounded bool
 	demand         uint8
 	result         sqltype.ID
 }
 
-func PrepareRandom(name string, visible, variadic bool, count int, unknown []bool) RandomPreparation {
-	p := RandomPreparation{valid: visible && !variadic, result: sqltype.Float8}
+func prepareRandom(name string, visible, variadic bool, count int, unknown []bool) randomPreparation {
+	p := randomPreparation{valid: visible && !variadic, result: sqltype.Float8}
 	switch name {
 	case "setseed":
 		p.valid = p.valid && count == 1
@@ -141,16 +141,16 @@ func PrepareRandom(name string, visible, variadic bool, count int, unknown []boo
 	}
 	return p
 }
-func (p RandomPreparation) Needs(id sqltype.ID) bool { return p.demand&numericTypeBit(id) != 0 }
+func (p randomPreparation) Needs(id sqltype.ID) bool { return p.demand&numericTypeBit(id) != 0 }
 
-type RandomSelection struct {
+type randomSelection struct {
 	Result    sqltype.ID
 	Target    sqltype.Usage
 	Coercions [2]sqltype.CoercionPlan
 }
 
-func SelectRandom(p RandomPreparation, args []expr.Expr, unknown []bool, types NumericTypes) (RandomSelection, Resolution) {
-	selected := RandomSelection{Result: p.result, Target: types.Float8}
+func selectRandom(p randomPreparation, args []expr.Expr, unknown []bool, types numericTypes) (randomSelection, resolution) {
+	selected := randomSelection{Result: p.result, Target: types.Float8}
 	if !p.valid {
 		return selected, Missing
 	}
@@ -205,7 +205,7 @@ func SelectRandom(p RandomPreparation, args []expr.Expr, unknown []bool, types N
 	}
 	return selected, Resolved
 }
-func CoerceRandomArguments(b ArgumentCoercer, raw []parser.Expr, args []expr.Expr, unknown []bool, selected RandomSelection) error {
+func coerceRandomArguments(b argumentCoercer, raw []parser.Expr, args []expr.Expr, unknown []bool, selected randomSelection) error {
 	for i, arg := range args {
 		argument := Argument{Expression: arg, Raw: raw[i]}
 		if !unknown[i] {

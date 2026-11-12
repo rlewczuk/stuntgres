@@ -35,7 +35,7 @@ func bindArrayTransform(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		}
 		return signature()
 	}
-	kind := ArrayTransformFunction(raw.Name.Parts[len(raw.Name.Parts)-1].Text)
+	kind := arrayTransformFunction(raw.Name.Parts[len(raw.Name.Parts)-1].Text)
 	if !visible || !kind.Arity(len(operands)) {
 		return signature()
 	}
@@ -48,7 +48,7 @@ func bindArrayTransform(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 
 // FinishArrayTransform selects and coerces a transform's formals. The ||
 // operator reaches it in operator mode with already analyzed operands.
-func FinishArrayTransform(b Binder, raw parser.FunctionExpr, kind ArrayTransformKind, operands []Argument, slots [3]uint8, labels [3]string, operator bool, signature func() (expr.Expr, error)) (expr.Expr, error) {
+func FinishArrayTransform(b Binder, raw parser.FunctionExpr, kind arrayTransformKind, operands []Argument, slots [3]uint8, labels [3]string, operator bool, signature func() (expr.Expr, error)) (expr.Expr, error) {
 	var formal [3]Argument
 	for i, o := range operands {
 		formal[slots[i]] = o
@@ -91,7 +91,7 @@ func FinishArrayTransform(b Binder, raw parser.FunctionExpr, kind ArrayTransform
 			switch kind {
 			case ArraySort:
 				targets[1], targets[2] = b.Type(sqltype.Bool).Usage(), b.Type(sqltype.Bool).Usage()
-			case ArrayTrim:
+			case arrayTrim:
 				targets[1] = b.Type(sqltype.Int4).Usage()
 			case ArrayToString:
 				targets[1], targets[2] = b.Type(sqltype.Text).Usage(), b.Type(sqltype.Text).Usage()
@@ -162,11 +162,11 @@ func FinishArrayTransform(b Binder, raw parser.FunctionExpr, kind ArrayTransform
 		inputs[0], inputs[1] = 5078, 5078
 	case ArrayFill:
 		inputs[0], inputs[1], inputs[2] = 2283, 1007, 1007
-	case ArrayReverse:
+	case arrayReverse:
 		inputs[0] = 2277
 	case ArraySort:
 		inputs[0], inputs[1], inputs[2] = 2277, sqltype.Bool, sqltype.Bool
-	case ArrayTrim:
+	case arrayTrim:
 		inputs[0], inputs[1] = 2277, sqltype.Int4
 	case ArrayToString:
 		inputs[0], inputs[1], inputs[2] = 2277, sqltype.Text, sqltype.Text
@@ -205,7 +205,7 @@ func FinishArrayTransform(b Binder, raw parser.FunctionExpr, kind ArrayTransform
 	return e, e.Validate()
 }
 
-func arrayTransformSlots(raw parser.FunctionExpr, kind ArrayTransformKind, count int) ([3]uint8, [3]string, bool) {
+func arrayTransformSlots(raw parser.FunctionExpr, kind arrayTransformKind, count int) ([3]uint8, [3]string, bool) {
 	slots, labels := [3]uint8{0, 1, 2}, [3]string{}
 	if len(raw.ArgNames) == 0 {
 		return slots, labels, true
@@ -224,8 +224,8 @@ func arrayTransformSlots(raw parser.FunctionExpr, kind ArrayTransformKind, count
 	return slots, labels, true
 }
 
-func namedArrayTransform(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
-	kind := ArrayTransformFunction(raw.Name.Parts[len(raw.Name.Parts)-1].Text)
+func namedArrayTransform(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+	kind := arrayTransformFunction(raw.Name.Parts[len(raw.Name.Parts)-1].Text)
 	slots, _, valid := arrayTransformSlots(raw, kind, len(args))
 	if !valid || kind != ArraySort || len(declared) != len(args) {
 		return nil, nil, false
@@ -247,7 +247,7 @@ func namedArrayTransform(b CallTypeContext, raw parser.FunctionExpr, args []Argu
 	return inputs, written, true
 }
 
-func arrayTransformResult(b CallTypeContext, kind ArrayTransformKind, targets []sqltype.Usage) (sqltype.Usage, bool) {
+func arrayTransformResult(b callTypeContext, kind arrayTransformKind, targets []sqltype.Usage) (sqltype.Usage, bool) {
 	switch kind {
 	case ArrayPrepend:
 		return targets[1], true
@@ -267,6 +267,6 @@ func arrayTransformResult(b CallTypeContext, kind ArrayTransformKind, targets []
 	}
 }
 
-func arrayTransformCallResult(b CallTypeContext, raw parser.FunctionExpr, targets []sqltype.Usage) (sqltype.Usage, bool) {
-	return arrayTransformResult(b, ArrayTransformFunction(raw.Name.Parts[len(raw.Name.Parts)-1].Text), targets)
+func arrayTransformCallResult(b callTypeContext, raw parser.FunctionExpr, targets []sqltype.Usage) (sqltype.Usage, bool) {
+	return arrayTransformResult(b, arrayTransformFunction(raw.Name.Parts[len(raw.Name.Parts)-1].Text), targets)
 }

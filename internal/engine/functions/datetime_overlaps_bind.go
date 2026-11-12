@@ -29,12 +29,12 @@ func BindDatetimeOverlaps(b Binder, raw parser.FunctionExpr, visible bool) (expr
 	resolution := func(ambiguous bool) (expr.Expr, error) {
 		names := make([]string, len(operands))
 		for i, o := range operands {
-			names[i] = DiagnosticNameOrUnknown(o.Usage.Type)
+			names[i] = diagnosticNameOrUnknown(o.Usage.Type)
 		}
-		return nil, NotedResolutionError(b, raw.Name, raw.Pos, names, ambiguous)
+		return nil, notedResolutionError(b, raw.Name, raw.Pos, names, ambiguous)
 	}
-	prepared := PrepareDatetimeOverlaps(visible, raw.Variadic, operands)
-	selection := ResolveDatetimeOverlaps(prepared, operands, TemporalTypesFor(b, prepared.Demand))
+	prepared := prepareDatetimeOverlaps(visible, raw.Variadic, operands)
+	selection := resolveDatetimeOverlaps(prepared, operands, temporalTypesFor(b, prepared.Demand))
 	if selection.Resolution != Resolved {
 		return resolution(selection.Resolution == Ambiguous)
 	}
@@ -72,7 +72,7 @@ func BindDatetimeOverlaps(b Binder, raw parser.FunctionExpr, visible bool) (expr
 	if plan.SessionDependent() {
 		properties.Volatility = max(properties.Volatility, expr.Stable)
 	}
-	info, err := b.BuiltinRoutineInfo(b.Info(b.Type(DatetimeOverlapsResult()).Usage(), raw.Pos, properties), DatetimeRoutineProvider, "overlaps", signature[:]...)
+	info, err := b.BuiltinRoutineInfo(b.Info(b.Type(datetimeOverlapsResult()).Usage(), raw.Pos, properties), DatetimeRoutineProvider, "overlaps", signature[:]...)
 	if err != nil {
 		return nil, err
 	}

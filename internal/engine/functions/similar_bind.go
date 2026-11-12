@@ -11,7 +11,7 @@ import (
 )
 
 func BindSimilar(b Binder, raw parser.OperatorExpr) (expr.Expr, error) {
-	if !SimilarShape(raw) {
+	if !similarShape(raw) {
 		return nil, fmt.Errorf("stuntgres: invalid SQL SIMILAR expression")
 	}
 	left, err := b.AnalyzeArgument(raw.Args[0], AnalysisRequest{Intent: ComparisonArgument})
@@ -22,10 +22,10 @@ func BindSimilar(b Binder, raw parser.OperatorExpr) (expr.Expr, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !PatternAllowed(true, left.Usage, right.Usage) {
+	if !patternAllowed(true, left.Usage, right.Usage) {
 		return nil, OperatorError(sqlstate.New("42883", "operator does not exist"), left.Usage.Type, right.Usage.Type, raw)
 	}
-	l, r, err := CoercePatternArguments(b, left, right, b.Type(sqltype.Text).Usage())
+	l, r, err := coercePatternArguments(b, left, right, b.Type(sqltype.Text).Usage())
 	if err != nil {
 		return nil, err
 	}
@@ -36,7 +36,7 @@ func BindSimilar(b Binder, raw parser.OperatorExpr) (expr.Expr, error) {
 	op := raw.Name.Parts[0].Text
 	result := b.Type(sqltype.Bool).Usage()
 	info := b.Info(result, raw.Pos, expr.MergeProperties(l.Properties(), r.Properties()))
-	node, err := NewSimilar(info, l, r, op, collation.Usage.Collation, collation.CollationConflict)
+	node, err := newSimilar(info, l, r, op, collation.Usage.Collation, collation.CollationConflict)
 	if err != nil {
 		return nil, err
 	}
@@ -49,7 +49,7 @@ func BindSimilar(b Binder, raw parser.OperatorExpr) (expr.Expr, error) {
 }
 
 func BindSimilarEscape(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
-	valid, omitted := SimilarEscapeShape(raw)
+	valid, omitted := similarEscapeShape(raw)
 	if !valid {
 		return nil, b.CallSignatureError(raw)
 	}
@@ -97,12 +97,12 @@ func BindSimilarEscape(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if err != nil {
 		return nil, err
 	}
-	return NewSimilarEscape(info, pattern, escape, omitted)
+	return newSimilarEscape(info, pattern, escape, omitted)
 }
 
-func BindSimilarSubstring(b Binder, raw parser.FunctionExpr, operands []Argument) (expr.Expr, error) {
+func bindSimilarSubstring(b Binder, raw parser.FunctionExpr, operands []Argument) (expr.Expr, error) {
 	text := b.Type(sqltype.Text).Usage()
-	args, err := CoerceSimilarSubstringArguments(b, operands, text)
+	args, err := coerceSimilarSubstringArguments(b, operands, text)
 	if err != nil {
 		return nil, err
 	}
@@ -116,7 +116,7 @@ func BindSimilarSubstring(b Binder, raw parser.FunctionExpr, operands []Argument
 		props.DomainDependent = props.DomainDependent || p.DomainDependent
 		props.RuntimeDomainConversion = props.RuntimeDomainConversion || p.RuntimeDomainConversion
 	}
-	wrapper := raw.Syntax == parser.OrdinaryFunctionSyntax || SimilarSubstringWrapper(raw.Args, b.DefaultConsumer())
+	wrapper := raw.Syntax == parser.OrdinaryFunctionSyntax || similarSubstringWrapper(raw.Args, b.DefaultConsumer())
 	info, err := b.CollatedInfo(b.Info(text, raw.Pos, props), args[:]...)
 	if err != nil {
 		return nil, err
@@ -125,5 +125,5 @@ func BindSimilarSubstring(b Binder, raw parser.FunctionExpr, operands []Argument
 	if err != nil {
 		return nil, err
 	}
-	return NewSimilarSubstring(info, args, raw.Syntax, wrapper)
+	return newSimilarSubstring(info, args, raw.Syntax, wrapper)
 }

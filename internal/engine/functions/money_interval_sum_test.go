@@ -22,7 +22,7 @@ func builtinUnitType(types []*sqltype.Descriptor, id sqltype.ID) (*sqltype.Descr
 	return nil, false
 }
 
-func moneySumUnitProvider(t *testing.T, types []*sqltype.Descriptor) MoneySum {
+func moneySumUnitProvider(t *testing.T, types []*sqltype.Descriptor) moneySum {
 	t.Helper()
 	d, ok := builtinUnitType(types, sqltype.Money)
 	if !ok {
@@ -144,7 +144,7 @@ func TestMoneySumProvider(t *testing.T) {
 			t.Fatal("invalid final state accepted")
 		}
 	}
-	for _, invalid := range []MoneySum{{}, {usage: p.usage}} {
+	for _, invalid := range []moneySum{{}, {usage: p.usage}} {
 		if _, err := invalid.Init(ctx); err == nil {
 			t.Fatal("invalid descriptor/binding accepted")
 		}
@@ -179,7 +179,7 @@ func TestMoneySumProviderCancellation(t *testing.T) {
 
 func TestIntervalSumProvider(t *testing.T) {
 	d, _ := builtinUnitType(sqltype.Builtins(), sqltype.Interval)
-	p := IntervalSum{d.Usage()}
+	p := intervalSum{d.Usage()}
 	ctx := context.Background()
 	state, err := p.Init(ctx)
 	if err != nil {
@@ -247,7 +247,7 @@ func TestIntervalSumProvider(t *testing.T) {
 		}
 	}
 	money, _ := builtinUnitType(sqltype.Builtins(), sqltype.Money)
-	for _, invalid := range []IntervalSum{{}, {money.Usage()}} {
+	for _, invalid := range []intervalSum{{}, {money.Usage()}} {
 		if _, err := invalid.Init(ctx); err == nil {
 			t.Fatal("invalid descriptor accepted")
 		}
@@ -256,7 +256,7 @@ func TestIntervalSumProvider(t *testing.T) {
 
 func TestIntervalSumProviderCancellation(t *testing.T) {
 	d, _ := builtinUnitType(sqltype.Builtins(), sqltype.Interval)
-	p := IntervalSum{d.Usage()}
+	p := intervalSum{d.Usage()}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if state, err := p.Init(ctx); state != nil || err != context.Canceled {

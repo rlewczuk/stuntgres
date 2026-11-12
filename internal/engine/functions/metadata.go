@@ -16,11 +16,11 @@ func evaluationContext(c expr.Context) (context.Context, error) {
 	return ctx, ctx.Err()
 }
 
-type Resolution uint8
+type resolution uint8
 
 const (
-	Resolved Resolution = iota
+	Resolved resolution = iota
 	Missing
 	Ambiguous
-	UnknownPolymorphic
+	unknownPolymorphic
 )

@@ -6,10 +6,10 @@ import (
 	"stuntgres/internal/engine/ids"
 )
 
-// AdmitInstallationCompanions records PostgreSQL's generated type membership
+// admitInstallationCompanions records PostgreSQL's generated type membership
 // after the installer's released recipe is validated/sealed. Generated arrays
 // have genuine element authority, not invented provider declaration slots.
-func AdmitInstallationCompanions(stage Stage, ext *catalog.Extension) error {
+func admitInstallationCompanions(stage Stage, ext *catalog.Extension) error {
 	view := stage.CurrentRead()
 	seen := make(map[ids.ObjectAddress]bool, len(ext.Members))
 	for _, a := range ext.Members {

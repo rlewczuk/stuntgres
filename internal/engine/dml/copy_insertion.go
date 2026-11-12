@@ -7,7 +7,7 @@ import (
 	"stuntgres/internal/engine/partition"
 )
 
-func recordCopyInsertion(state *CopyInsertionState, h Host, b analyze.Binding, candidate *index.WriteCandidate, position int) {
+func recordCopyInsertion(state *copyInsertionState, h Host, b analyze.Binding, candidate *index.WriteCandidate, position int) {
 	line, size := state.Cursor.InsertionOrigin()
 	state.Lines = append(state.Lines, line)
 	state.Bytes += size
@@ -26,12 +26,12 @@ func recordCopyInsertion(state *CopyInsertionState, h Host, b analyze.Binding, c
 	if !exists {
 		at = len(state.Buffers)
 		state.Groups[group] = at
-		state.Buffers = append(state.Buffers, CopyInsertionBuffer{Group: group})
+		state.Buffers = append(state.Buffers, copyInsertionBuffer{Group: group})
 	}
 	state.Buffers[at].Positions = append(state.Buffers[at].Positions, position)
 }
 
-func flushCopyInsertion(state *CopyInsertionState, h Host, b analyze.Binding, rows *index.WriteBatch, evaluation *exec.Context) error {
+func flushCopyInsertion(state *copyInsertionState, h Host, b analyze.Binding, rows *index.WriteBatch, evaluation *exec.Context) error {
 	command := h.Command()
 	insert := func(position int, group *partition.InsertGroup) error {
 		candidate := rows.Candidate(position)
@@ -47,7 +47,7 @@ func flushCopyInsertion(state *CopyInsertionState, h Host, b analyze.Binding, ro
 			}
 		}
 		if err != nil {
-			return CopyInsertionDiagnostic(h.CopyCommandError(err), b.Relation.Name(), state.Lines[position-state.First])
+			return copyInsertionDiagnostic(h.CopyCommandError(err), b.Relation.Name(), state.Lines[position-state.First])
 		}
 		rows.Set(position, candidate)
 		return nil
@@ -82,10 +82,10 @@ func flushCopyInsertion(state *CopyInsertionState, h Host, b analyze.Binding, ro
 	return nil
 }
 
-func (c *CopyCursor) InsertionOrigin() (int64, int)       { return c.in.Number(), len(c.in.Line()) }
-func (c *CopyBinaryCursor) InsertionOrigin() (int64, int) { return c.in.Number(), 0 }
+func (c *copyCursor) InsertionOrigin() (int64, int)       { return c.in.Number(), len(c.in.Line()) }
+func (c *copyBinaryCursor) InsertionOrigin() (int64, int) { return c.in.Number(), 0 }
 
 var (
-	_ CopyInsertionCursor = (*CopyCursor)(nil)
-	_ CopyInsertionCursor = (*CopyBinaryCursor)(nil)
+	_ copyInsertionCursor = (*copyCursor)(nil)
+	_ copyInsertionCursor = (*copyBinaryCursor)(nil)
 )

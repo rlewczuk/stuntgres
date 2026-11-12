@@ -7,16 +7,16 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-type DblinkConnectionOperation uint8
+type dblinkConnectionOperation uint8
 
 const (
-	DblinkConnect DblinkConnectionOperation = iota
+	DblinkConnect dblinkConnectionOperation = iota
 	DblinkConnectU
 	DblinkDisconnect
 	DblinkConnections
 )
 
-func (op DblinkConnectionOperation) Name() string {
+func (op dblinkConnectionOperation) Name() string {
 	switch op {
 	case DblinkConnect:
 		return "dblink_connect"
@@ -34,7 +34,7 @@ func (op DblinkConnectionOperation) Name() string {
 // a provider, owner, connection, conninfo value or caller authority.
 type DblinkConnection struct {
 	expr.Info
-	Operation DblinkConnectionOperation
+	Operation dblinkConnectionOperation
 	Args      [2]expr.Expr
 	Count     int
 }

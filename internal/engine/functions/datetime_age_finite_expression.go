@@ -55,16 +55,16 @@ func ageFinitePreferred(id sqltype.ID) bool {
 var datetimeAgeCandidates = [...]sqltype.ID{sqltype.Timestamp, sqltype.Timestamptz, sqltype.Xid}
 var datetimeFiniteCandidates = [...]sqltype.ID{sqltype.Date, sqltype.Timestamp, sqltype.Timestamptz, sqltype.Interval}
 
-type DatetimeAgeFinitePreparation struct {
+type datetimeAgeFinitePreparation struct {
 	candidates []sqltype.ID
 	Demand     TemporalDemand
 }
 
-func PrepareDatetimeAgeFinite(name string, visible, variadic bool, args []Argument) DatetimeAgeFinitePreparation {
+func prepareDatetimeAgeFinite(name string, visible, variadic bool, args []Argument) datetimeAgeFinitePreparation {
 	if !visible || variadic || len(args) < 1 || len(args) > 2 || name == "isfinite" && len(args) != 1 {
-		return DatetimeAgeFinitePreparation{}
+		return datetimeAgeFinitePreparation{}
 	}
-	p := DatetimeAgeFinitePreparation{candidates: datetimeAgeCandidates[:2]}
+	p := datetimeAgeFinitePreparation{candidates: datetimeAgeCandidates[:2]}
 	if name == "isfinite" {
 		p.candidates = datetimeFiniteCandidates[:]
 	} else if len(args) == 1 {
@@ -83,9 +83,9 @@ func PrepareDatetimeAgeFinite(name string, visible, variadic bool, args []Argume
 	return p
 }
 
-func ResolveDatetimeAgeFinite(prepared DatetimeAgeFinitePreparation, name string, operands []Argument, types TemporalTypes) TemporalSelection {
+func resolveDatetimeAgeFinite(prepared datetimeAgeFinitePreparation, name string, operands []Argument, types temporalTypes) temporalSelection {
 	if len(prepared.candidates) == 0 {
-		return TemporalSelection{Resolution: Missing}
+		return temporalSelection{Resolution: Missing}
 	}
 
 	candidates := prepared.candidates
@@ -167,26 +167,26 @@ func ResolveDatetimeAgeFinite(prepared DatetimeAgeFinitePreparation, name string
 		}
 	}
 	if matches == 0 {
-		return TemporalSelection{Resolution: Missing}
+		return temporalSelection{Resolution: Missing}
 	}
 	if matches > 1 {
-		return TemporalSelection{Resolution: Ambiguous}
+		return temporalSelection{Resolution: Ambiguous}
 	}
 	if selected == sqltype.Timestamptz {
-		return TemporalSelection{Unsupported: name + " with time zone is unsupported"}
+		return temporalSelection{Unsupported: name + " with time zone is unsupported"}
 	}
 	if selected == sqltype.Interval && operands[0].Usage.Type != nil && operands[0].Usage.Type.BaseType().ID() == sqltype.Time {
-		return TemporalSelection{Unsupported: "time to interval conversion is unsupported"}
+		return temporalSelection{Unsupported: "time to interval conversion is unsupported"}
 	}
 
-	return TemporalSelection{Selected: selected, Input: selected}
+	return temporalSelection{Selected: selected, Input: selected}
 }
 
-func DatetimeAgeFiniteIntrinsicStable(name string, count int) bool {
+func datetimeAgeFiniteIntrinsicStable(name string, count int) bool {
 	return name == "age" && count == 1
 }
 
-func DatetimeAgeFiniteResult(name string) sqltype.ID {
+func datetimeAgeFiniteResult(name string) sqltype.ID {
 	if name == "isfinite" {
 		return sqltype.Bool
 	}

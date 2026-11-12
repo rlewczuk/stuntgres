@@ -8,9 +8,9 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-// ThesaurusRules is immutable parsed resource input, without a normalizer or
+// thesaurusRules is immutable parsed resource input, without a normalizer or
 // executable authority. Parsing completes before later option/source errors.
-type ThesaurusRules struct {
+type thesaurusRules struct {
 	resource string
 	rules    []thesaurusRule
 }
@@ -27,8 +27,8 @@ type thesaurusSubstitute struct {
 
 // ReadThesaurusRules performs the complete resource read at the ordered DictFile
 // acquisition point. It runs detached and returns no partially parsed result.
-func ReadThesaurusRules(ctx context.Context, resource string) (*ThesaurusRules, error) {
-	if err := CheckDictionaryResourceName(ctx, resource); err != nil {
+func ReadThesaurusRules(ctx context.Context, resource string) (*thesaurusRules, error) {
+	if err := checkDictionaryResourceName(ctx, resource); err != nil {
 		return nil, err
 	}
 	path := resource + ".ths"
@@ -39,8 +39,8 @@ func ReadThesaurusRules(ctx context.Context, resource string) (*ThesaurusRules, 
 	return parseThesaurusRules(ctx, resource, string(data))
 }
 
-func parseThesaurusRules(ctx context.Context, resource, data string) (*ThesaurusRules, error) {
-	parsed := &ThesaurusRules{resource: resource}
+func parseThesaurusRules(ctx context.Context, resource, data string) (*thesaurusRules, error) {
+	parsed := &thesaurusRules{resource: resource}
 	physical := 0
 	for line := range strings.SplitAfterSeq(data, "\n") {
 		physical++

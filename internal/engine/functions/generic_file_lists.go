@@ -13,12 +13,12 @@ type GenericFileListKind uint8
 
 const (
 	GenericFileDir GenericFileListKind = iota
-	GenericFileLog
-	GenericFileWAL
-	GenericFileLogicalMap
-	GenericFileLogicalSnap
+	genericFileLog
+	genericFileWAL
+	genericFileLogicalMap
+	genericFileLogicalSnap
 	GenericFileReplSlot
-	GenericFileSummaries
+	genericFileSummaries
 	GenericFileArchiveStatus
 	GenericFileTmp
 )
@@ -253,7 +253,7 @@ func (n GenericFileList) OpenSource(ctx expr.Context) (expr.SourceCursor, error)
 				return expr.SourceCursor{}, err
 			}
 		}
-		runtime, ok := ctx.(GenericFileTmpdirRuntime)
+		runtime, ok := ctx.(genericFileTmpdirRuntime)
 		if !ok {
 			return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing temporary file listing runtime")
 		}
@@ -267,14 +267,14 @@ func (n GenericFileList) OpenSource(ctx expr.Context) (expr.SourceCursor, error)
 			return expr.SourceCursor{}, err
 		}
 	}
-	runtime, ok := ctx.(GenericFileListRuntime)
+	runtime, ok := ctx.(genericFileListRuntime)
 	if !ok {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing generic file listing runtime")
 	}
 	return expr.SourceCursor{}, runtime.GenericFileList(n.Kind, dirname)
 }
 
-func namedGenericFileList(b CallTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedGenericFileList(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
 	label, typ := "slot_name", sqltype.Text
 	if name == "pg_ls_tmpdir" {

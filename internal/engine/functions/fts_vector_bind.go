@@ -21,12 +21,12 @@ func bindFTSVector(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		}
 		operands[i] = arg
 	}
-	return FinishFTSVector(b, raw, operands)
+	return finishFTSVector(b, raw, operands)
 }
 
-// FinishFTSVector also accepts length's already analyzed operand; there is only
+// finishFTSVector also accepts length's already analyzed operand; there is only
 // one name owner and no second analysis of parameter/column expressions.
-func FinishFTSVector(b Binder, raw parser.FunctionExpr, operands []Argument) (expr.Expr, error) {
+func finishFTSVector(b Binder, raw parser.FunctionExpr, operands []Argument) (expr.Expr, error) {
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
 	op := sqltype.FTSVectorFunction(255)
 	switch name {
@@ -97,5 +97,5 @@ func FinishFTSVector(b Binder, raw parser.FunctionExpr, operands []Argument) (ex
 	if err != nil {
 		return nil, err
 	}
-	return NewFTSVector(info, op, args)
+	return newFTSVector(info, op, args)
 }

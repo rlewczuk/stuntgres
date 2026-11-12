@@ -109,19 +109,19 @@ func NewString(info expr.Info, name string, text sqltype.Usage, args []expr.Expr
 	plan, err := sqltype.BindString(name, info.Usage, text, usages[:len(args)], textual, conflict)
 	return String{Info: info, Plan: plan, Args: args, Textual: textual, Syntax: syntax}, err
 }
-func StringIntrinsic(name string, textual [4]bool) (stable, stage bool) {
+func stringIntrinsic(name string, textual [4]bool) (stable, stage bool) {
 	return name == "||" && (!textual[0] || !textual[1]), name == "string_to_table"
 }
-func StringOperationCollation(name string) bool {
+func stringOperationCollation(name string) bool {
 	return name == "position" || name == "strpos" || name == "starts_with"
 }
 func StringCatalogOutput(name string, textual bool, usage sqltype.Usage) bool {
 	return name == "||" && !textual && usage.Type.ContainsCatalogIdentifier()
 }
 
-type StringTargets struct{ Text, Integer, Name, Boolean sqltype.Usage }
+type stringTargets struct{ Text, Integer, Name, Boolean sqltype.Usage }
 
-func (t StringTargets) usage(id sqltype.ID) sqltype.Usage {
+func (t stringTargets) usage(id sqltype.ID) sqltype.Usage {
 	switch id {
 	case sqltype.Text:
 		return t.Text
@@ -135,14 +135,14 @@ func (t StringTargets) usage(id sqltype.ID) sqltype.Usage {
 	return sqltype.Usage{}
 }
 
-type StringSelection struct {
+type stringSelection struct {
 	Arguments [4]sqltype.ID
 	Textual   [4]bool
 	Result    sqltype.ID
 	Array     bool
 }
 
-func StringEncodingLength(name string, visible bool, args []Argument, encodingName sqltype.Usage) bool {
+func stringEncodingLength(name string, visible bool, args []Argument, encodingName sqltype.Usage) bool {
 	if !visible || name != "length" || len(args) != 2 {
 		return false
 	}
@@ -157,8 +157,8 @@ func StringEncodingLength(name string, visible bool, args []Argument, encodingNa
 	}
 	return true
 }
-func StringBinaryCandidate(name string, variadic bool, args []Argument) bool {
-	if BinaryBitCandidate(name, variadic, args) {
+func stringBinaryCandidate(name string, variadic bool, args []Argument) bool {
+	if binaryBitCandidate(name, variadic, args) {
 		return true
 	}
 	binary := (!variadic && len(args) == 2 && (name == "btrim" || name == "ltrim" || name == "rtrim")) ||
@@ -177,7 +177,7 @@ func StringBinaryCandidate(name string, variadic bool, args []Argument) bool {
 	}
 	return binary && known
 }
-func StringTargetDemand(name string, count int) (integer, encodingName bool) {
+func stringTargetDemand(name string, count int) (integer, encodingName bool) {
 	for i := range count {
 		integer = integer || sqltype.StringIntegerArgument(name, i)
 	}
@@ -189,7 +189,7 @@ func StringTargetDemand(name string, count int) (integer, encodingName bool) {
 	}
 	return
 }
-func SelectStringFunction(name string, visible, variadic bool, args []Argument, targets StringTargets) (StringSelection, Resolution) {
+func selectStringFunction(name string, visible, variadic bool, args []Argument, targets stringTargets) (stringSelection, resolution) {
 	encodingID := sqltype.Name
 	if name == "to_ascii" && len(args) > 1 && args[1].Usage.Type != nil {
 		if _, err := sqltype.PlanCoercion(args[1].Usage, targets.Integer, sqltype.Implicit); err == nil {
@@ -246,9 +246,9 @@ func SelectStringFunction(name string, visible, variadic bool, args []Argument, 
 		}
 	}
 	if !valid {
-		return StringSelection{}, Missing
+		return stringSelection{}, Missing
 	}
-	selection := StringSelection{Result: sqltype.Text}
+	selection := stringSelection{Result: sqltype.Text}
 	for i := range args {
 		selection.Arguments[i], selection.Textual[i] = sqltype.Text, true
 		if sqltype.StringIntegerArgument(name, i) {
@@ -269,7 +269,7 @@ func SelectStringFunction(name string, visible, variadic bool, args []Argument, 
 	}
 	return selection, Resolved
 }
-func CoerceStringArguments(b ArgumentCoercer, arguments []Argument, selection StringSelection, targets StringTargets) ([]expr.Expr, error) {
+func coerceStringArguments(b argumentCoercer, arguments []Argument, selection stringSelection, targets stringTargets) ([]expr.Expr, error) {
 	args := make([]expr.Expr, len(arguments))
 	for i, argument := range arguments {
 		intent := FinalizeArgument
@@ -291,7 +291,7 @@ func StringPrefixViable(visible bool, count int, types [2]*sqltype.Descriptor) b
 	}
 	return valid
 }
-func SelectStringConcat(visible bool, types [2]*sqltype.Descriptor) (textual [2]bool, binary sqltype.ID, resolution Resolution) {
+func SelectStringConcat(visible bool, types [2]*sqltype.Descriptor) (textual [2]bool, binary sqltype.ID, resolution resolution) {
 	bit := func(t *sqltype.Descriptor) bool {
 		return t != nil && (t.BaseType().ID() == sqltype.Bit || t.BaseType().ID() == sqltype.VarBit)
 	}
@@ -370,7 +370,7 @@ func SelectStringConcat(visible bool, types [2]*sqltype.Descriptor) (textual [2]
 	return signatures[candidates[0]], 0, Resolved
 }
 
-func StringArgumentAnalysis(name string, index int) AnalysisRequest {
+func stringArgumentAnalysis(name string, index int) AnalysisRequest {
 	if sqltype.StringIntegerArgument(name, index) {
 		return AnalysisRequest{Intent: StringOtherArgument}
 	}

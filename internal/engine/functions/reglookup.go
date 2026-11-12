@@ -18,9 +18,9 @@ const (
 	RegLookupProcedure
 	RegLookupOper
 	RegLookupOperator
-	RegLookupClass
-	RegLookupNamespace
-	RegLookupType
+	regLookupClass
+	regLookupNamespace
+	regLookupType
 	RegLookupTypemod
 )
 
@@ -46,11 +46,11 @@ func (n RegLookup) signature() (string, sqltype.ID, uint32) {
 		return "to_regoper", sqltype.Regoper, 3492
 	case RegLookupOperator:
 		return "to_regoperator", sqltype.Regoperator, 3476
-	case RegLookupClass:
+	case regLookupClass:
 		return "to_regclass", sqltype.Regclass, 3495
-	case RegLookupNamespace:
+	case regLookupNamespace:
 		return "to_regnamespace", sqltype.Regnamespace, 4086
-	case RegLookupType:
+	case regLookupType:
 		return "to_regtype", sqltype.Regtype, 3493
 	case RegLookupTypemod:
 		return "to_regtypemod", sqltype.Int4, 6317
@@ -116,11 +116,11 @@ func bindRegLookup(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	case "to_regoperator":
 		n.Kind = RegLookupOperator
 	case "to_regclass":
-		n.Kind = RegLookupClass
+		n.Kind = regLookupClass
 	case "to_regnamespace":
-		n.Kind = RegLookupNamespace
+		n.Kind = regLookupNamespace
 	case "to_regtype":
-		n.Kind = RegLookupType
+		n.Kind = regLookupType
 	case "to_regtypemod":
 		n.Kind = RegLookupTypemod
 	default:

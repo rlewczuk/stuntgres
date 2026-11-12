@@ -34,12 +34,12 @@ func bindLikeEscapeVisible(b Binder, raw parser.FunctionExpr, visible bool) (exp
 		names = append(names, name)
 	}
 	missing := func() (expr.Expr, error) { return nil, b.SignatureError(raw.Name, raw.Pos, names) }
-	targetID := LikeEscapeTarget(operands)
-	if !LikeEscapeAllowed(visible, raw.Variadic, operands, targetID) {
+	targetID := likeEscapeTarget(operands)
+	if !likeEscapeAllowed(visible, raw.Variadic, operands, targetID) {
 		return missing()
 	}
 	target := b.Type(targetID)
-	pattern, escape, err := CoerceLikeEscapeArguments(b, operands, target.Usage())
+	pattern, escape, err := coerceLikeEscapeArguments(b, operands, target.Usage())
 	if err != nil {
 		return nil, err
 	}
@@ -52,5 +52,5 @@ func bindLikeEscapeVisible(b Binder, raw parser.FunctionExpr, visible bool) (exp
 	if err != nil {
 		return nil, err
 	}
-	return NewLikeEscape(info, pattern, escape)
+	return newLikeEscape(info, pattern, escape)
 }
