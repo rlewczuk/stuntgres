@@ -157,15 +157,6 @@ func (e *Engine) CaptureQuerySourcesLocked(scope *StatementScope, leaves []exec.
 	return e.CaptureQuerySourcesForInvokerLocked(scope, leaves, singleton, invoker, plan.RowMark{}, scope.QueryLockContext)
 }
 
-// commentEngine returns the engine whose catalog the comment snapshot was
-// captured from, or nil before capture.
-func (s *StatementScope) commentEngine() *Engine {
-	if s.Inquiry.CommentCatalog.Owner() == nil {
-		return nil
-	}
-	return s.Engine()
-}
-
 // CaptureCommentSnapshotLocked shares one immutable catalog/role pair across
 // query providers and completed-row CHECK evaluation. The caller holds e.mu.
 func (e *Engine) CaptureCommentSnapshotLocked(scope *StatementScope) error {

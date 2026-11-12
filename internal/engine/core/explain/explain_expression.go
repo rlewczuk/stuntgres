@@ -507,13 +507,6 @@ func explainContains(root, candidate plan.Node) bool {
 	return explainContains(left, candidate) || explainContains(right, candidate)
 }
 
-// A nil INSERT/MERGE bound cell is the command binder's DEFAULT request,
-// not a folded NULL or an expression to evaluate.
-func (r *Renderer) valueRow(root plan.Node, row []expr.Expr) (string, error) {
-	parts, err := r.valueParts(root, row)
-	return strings.Join(parts, ", "), err
-}
-
 func (r *Renderer) valueParts(root plan.Node, row []expr.Expr) ([]string, error) {
 	parts := make([]string, len(row))
 	for i, expression := range row {

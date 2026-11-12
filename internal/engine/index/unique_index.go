@@ -1,7 +1,6 @@
 package index
 
 import (
-	"slices"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/routine"
@@ -10,28 +9,6 @@ import (
 
 	"stuntgres/internal/sqlstate"
 )
-
-// Membership and identity come from the existing immutable catalog. The caller
-// caches this enumeration by catalog identity, never by the parent alone.
-func enforcingIndexes(view catalog.Read, parent ids.ObjectAddress) []*catalog.Relation {
-	var indexes []*catalog.Relation
-	for _, descriptor := range view.Descriptors() {
-		index, ok := descriptor.(*catalog.Relation)
-		if ok && index.SQLIndex != nil && index.SQLIndex.Parent == parent && (index.SQLIndex.Unique || index.SQLIndex.IsExclusion()) {
-			indexes = append(indexes, index)
-		}
-	}
-	slices.SortFunc(indexes, func(a, b *catalog.Relation) int {
-		if a.Address().ObjectID < b.Address().ObjectID {
-			return -1
-		}
-		if a.Address().ObjectID > b.Address().ObjectID {
-			return 1
-		}
-		return 0
-	})
-	return indexes
-}
 
 // Index ordering owns comparison; existing column grouping owns normalized
 // claims. Every key resolves usage through KeyUsage, so derived keys use their

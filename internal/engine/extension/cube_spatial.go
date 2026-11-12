@@ -93,12 +93,3 @@ func (p *cubeProvider) validateSpatial(v catalog.Read, ext *catalog.Extension, b
 	}
 	return nil
 }
-
-func cubeSpatialOwnerName(name string, operator bool) bool {
-	for _, member := range cubeSpatialMembers {
-		if operator && name == member.operator || !operator && name == member.operation.Routine() {
-			return true
-		}
-	}
-	return false
-}

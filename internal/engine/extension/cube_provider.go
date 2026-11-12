@@ -135,18 +135,6 @@ func (s cubeRoutineSpec) signature(cube sqltype.ID) catalog.ProcedureSignature {
 	return catalog.ProcedureSignature(strings.Join(parts[:s.nargs], ","))
 }
 
-func (s cubeRoutineSpec) ownerSignature() string {
-	var parts [3]string
-	for i := range s.nargs {
-		if s.args[i] == 0 {
-			parts[i] = "cube"
-		} else {
-			parts[i] = strconv.FormatUint(uint64(s.args[i]), 10)
-		}
-	}
-	return strings.Join(parts[:s.nargs], ",")
-}
-
 func (s cubeRoutineSpec) resultOID(cube sqltype.ID) ids.OID {
 	if s.result == 0 {
 		return ids.OID(cube)

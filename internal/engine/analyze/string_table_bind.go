@@ -165,15 +165,6 @@ func (b *Binder) MapQuerySetStage(bound expr.Expr, leaf func(expr.Expr) (expr.Ex
 	})
 }
 
-func functionFrameReference(bound expr.Expr, frame uint32) bool {
-	found := false
-	WalkQueryArgumentExpression(bound, func(node expr.Expr) {
-		if column, ok := node.(plan.ColumnExpr); ok && column.Frame == frame {
-			found = true
-		}
-	})
-	return found
-}
 func stringForbiddenColumn(ns QueryNamespace, slot int, pos parser.Position) error {
 	for _, qualifier := range ns.Qualifiers {
 		for _, column := range qualifier.Columns {

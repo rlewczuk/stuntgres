@@ -61,7 +61,3 @@ func (r stageDefinitionReader) IndexLayout(address ids.ObjectAddress) (index.Lay
 	lineage, ok := r.stage.IndexesOrZero().Layouts[address]
 	return lineage, ok
 }
-
-func (a AuthorizationView) definitionArray(element *sqltype.Descriptor) (*sqltype.Descriptor, bool) {
-	return catalog.DefinitionArrayAt(a.Catalog, a.Definition, element)
-}

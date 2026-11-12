@@ -18,10 +18,6 @@ var cubeCoordinateOperators = [...]struct {
 	{"~>", cubeSignedCoordinateRoutineIndex},
 }
 
-func cubeCoordinateOwnerName(name string) bool {
-	return name == "->" || name == "~>"
-}
-
 func (p *cubeProvider) stageCoordinates(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef, typ *sqltype.Descriptor) error {
 	for i, member := range cubeCoordinateOperators {
 		revision, err := stage.Revision()

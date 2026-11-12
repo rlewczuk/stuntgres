@@ -208,11 +208,6 @@ func (b *Binder) DomainTypeName(typ *sqltype.Descriptor) (string, error) {
 	return b.domainTypeName(typ)
 }
 
-// extremaArgumentTypeName spells an aggregate operand as DomainTypeName does.
-func (b *Binder) extremaArgumentTypeName(operand ComparisonOperand) (string, error) {
-	return b.domainTypeName(operand.descriptor())
-}
-
 func (b *Binder) domainTypeName(typ *sqltype.Descriptor) (string, error) {
 	if typ == nil {
 		return "unknown", nil

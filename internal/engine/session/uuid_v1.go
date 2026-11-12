@@ -10,7 +10,6 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-const uuidV1Epoch int64 = 122192928000000000
 const uuidV1Max uint64 = 1<<60 - 1
 
 // The physical session owns both the fallback node and its allocation authority.

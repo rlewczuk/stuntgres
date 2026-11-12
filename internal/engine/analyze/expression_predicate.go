@@ -14,23 +14,6 @@ func rawNull(raw parser.Expr) bool {
 	return ok && literal.Value.Kind == parser.NullValue
 }
 
-func unknownOperand(raw parser.Expr, node expr.Expr) bool {
-	if node.ResultUsage().Type == nil {
-		return true
-	}
-	literal, ok := raw.(parser.LiteralExpr)
-	return ok && (literal.Value.Kind == parser.StringValue || literal.Value.Kind == parser.NullValue)
-}
-
-// Only the coerced occurrence acquires a type. Earlier unknown parameters
-// beneath null tests deliberately remain unresolved through final validation.
-func (b *Binder) contextualOperand(raw parser.Expr, node expr.Expr, u sqltype.Usage, context ExpressionContext) (expr.Expr, error) {
-	if p, ok := node.(plan.ParameterExpr); ok {
-		return b.CoerceParameter(p, u)
-	}
-	return b.Bind(raw, ExpressionPolicy{Context: context, Expected: u, operand: true})
-}
-
 func (b *Binder) nullTest(raw parser.Expr, pos parser.Position, not, whole bool, context ExpressionContext) (expr.Expr, error) {
 	child, err := b.Bind(raw, ExpressionPolicy{Context: context, operand: true})
 	if err != nil {

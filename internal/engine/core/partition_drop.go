@@ -10,10 +10,6 @@ import (
 	"stuntgres/internal/engine/partition"
 )
 
-func (stage *CatalogStage) removePartitionHierarchyLocked(relation *catalog.Relation) error {
-	return StageDropProvider(nil, stage, nil, nil, nil).removePartitionHierarchyLocked(relation)
-}
-
 func (provider *DropProvider) removePartitionHierarchyLocked(relation *catalog.Relation) error {
 	if relation.Partition != nil {
 		for _, address := range relation.Partition.Children {

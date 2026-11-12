@@ -100,9 +100,6 @@ func familySupportImplemented(view catalog.Read, oid ids.OID) bool {
 	}
 	return catalog.ValidateBrinSupport(d) == nil || catalog.ValidateGinSupport(d) == nil || d.SQL != nil || d.Builtin != nil && d.Builtin.Providers != 0 || d.Implementation != nil
 }
-func familyOperator(h FamilyDDLHost, auth ddl.Authority, item parser.OperatorFamilyItem) (*catalog.Operator, error) {
-	return familyOperatorInput(h, auth, item, 0)
-}
 func familyOperatorInput(h FamilyDDLHost, auth ddl.Authority, item parser.OperatorFamilyItem, input ids.OID) (*catalog.Operator, error) {
 	if !item.Signature && input == 0 {
 		return nil, familyError("42601", "operator argument types must be specified in ALTER OPERATOR FAMILY")
