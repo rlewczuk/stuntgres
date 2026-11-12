@@ -12,6 +12,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Only an original binding lifetime can authorize a selected call. The opaque
@@ -459,7 +461,7 @@ func AdmitRoutineReference(c *Context, ref ids.ObjectRef, captured *catalog.Proc
 			return err
 		}
 		if rights&authorization.ExecutePrivilege == 0 {
-			return sqlError("42501", "permission denied for "+noun+" "+d.Name())
+			return sqlstate.New("42501", "permission denied for "+noun+" "+d.Name())
 		}
 		return nil
 	}

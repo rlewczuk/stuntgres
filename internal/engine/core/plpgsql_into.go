@@ -35,7 +35,7 @@ func (h *plHost) Capture(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 		return s.plRuntimeQueryError(cause, h.read, h.d, in.Syntax.Pos, plIntoAction, diagnostic)
 	}
 	cardinality := func(many bool) error {
-		e := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "P0002", Message: "query returned no rows"}
+		e := sqlstate.New("P0002", "query returned no rows")
 		if many {
 			e.Code = "P0003"
 			e.Message = "query returned more than one row"
@@ -128,7 +128,7 @@ func (h *plHost) Capture(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 		return failure(e)
 	}
 	if result.Rows == nil {
-		return s.plRuntimeQueryError(SQLError("42601", "INTO used with a command that cannot return data"), h.read, h.d, in.Syntax.Pos, plIntoAction, proc.PLDiagnosticQuery{})
+		return s.plRuntimeQueryError(sqlstate.New("42601", "INTO used with a command that cannot return data"), h.read, h.d, in.Syntax.Pos, plIntoAction, proc.PLDiagnosticQuery{})
 	}
 	schema := result.Rows.Schema()
 	fields, present, more, e := demandPLCapture(h.Context(), result.Rows, plColumns(schema), checked.Strict || mutation)

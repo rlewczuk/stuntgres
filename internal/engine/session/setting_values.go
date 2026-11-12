@@ -219,7 +219,7 @@ func SetInput(op *Operation, s *parser.Set, implicit bool) (*string, error) {
 			input = &value
 		default:
 			if len(s.Values) != 1 {
-				return nil, sqlError("22023", "SET "+name+" takes only one argument")
+				return nil, sqlstate.New("22023", "SET "+name+" takes only one argument")
 			}
 			input = &s.Values[0]
 		}

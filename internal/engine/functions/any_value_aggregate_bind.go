@@ -4,6 +4,8 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func bindAnyValue(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (expr.Expr, error) {
@@ -55,7 +57,7 @@ func ResolveAnyValueSignature(b Binder, raw parser.AggregateExpr, name parser.Ob
 	case Missing:
 		return nil, ResolutionError(name, raw.Pos, types, false)
 	case UnknownPolymorphic:
-		return nil, sqlError("42804", "could not determine polymorphic type because input has type unknown")
+		return nil, sqlstate.New("42804", "could not determine polymorphic type because input has type unknown")
 	}
 	return argument, nil
 }

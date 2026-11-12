@@ -171,7 +171,7 @@ func TestFTSQueryFunctionsBatchShapePrecedence(t *testing.T) {
 			for i := range rows.schema {
 				rows.schema[i].Usage = integer.Usage()
 			}
-			failure := sqlError("22012", "division by zero")
+			failure := sqlstate.New("22012", "division by zero")
 			rows.failAt, rows.failure = tc.failureAt, failure
 			rows.closeFailure = errors.New("shape cleanup")
 			value, err := ConsumeRewriteRules(ctx, rows, accumulator)

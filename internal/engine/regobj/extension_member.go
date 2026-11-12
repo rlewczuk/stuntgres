@@ -9,6 +9,8 @@ import (
 	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // ResolveExtensionMember shares the address resolver's coherent path and real
@@ -27,7 +29,7 @@ func ResolveExtensionMember(h routine.DDLHost, auth ddl.Authority, target parser
 		t := view.Catalog.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: oid})
 		if target.Kind == "domain" && !t.SQLType.IsDomain() {
 			path, _ := auth.ReferencePath()
-			return nil, sqlError("42809", catalog.TypeDiagnosticNameAt(view.Catalog, nil, t, path)+" is not a domain")
+			return nil, sqlstate.New("42809", catalog.TypeDiagnosticNameAt(view.Catalog, nil, t, path)+" is not a domain")
 		}
 		return t, nil
 	}
@@ -51,7 +53,7 @@ func ResolveExtensionMember(h routine.DDLHost, auth ddl.Authority, target parser
 		if cast, ok := view.Catalog.Cast(sqltype.ID(source), sqltype.ID(destination)); ok {
 			return cast, nil
 		}
-		return nil, sqlError("42704", fmt.Sprintf("cast from type %s to type %s does not exist", TypeSpelling(view.Catalog, path, source), TypeSpelling(view.Catalog, path, destination)))
+		return nil, sqlstate.New("42704", fmt.Sprintf("cast from type %s to type %s does not exist", TypeSpelling(view.Catalog, path, source), TypeSpelling(view.Catalog, path, destination)))
 	}
 	name := target.Name
 	if target.Kind == "operator" {
@@ -131,12 +133,12 @@ func ResolveExtensionMember(h routine.DDLHost, auth ddl.Authority, target parser
 			}
 		}
 		if d == nil {
-			return nil, sqlError("42883", fmt.Sprintf("operator %s(%s, %s) does not exist", catalog.ObjectNameText(name), TypeSpelling(view.Catalog, path, operands[0]), TypeSpelling(view.Catalog, path, operands[1])))
+			return nil, sqlstate.New("42883", fmt.Sprintf("operator %s(%s, %s) does not exist", catalog.ObjectNameText(name), TypeSpelling(view.Catalog, path, operands[0]), TypeSpelling(view.Catalog, path, operands[1])))
 		}
 	} else if target.Kind == "operator class" || target.Kind == "operator family" {
 		method, ok := view.Catalog.LookupAccessMethod(target.Method.Text)
 		if !ok || method.MethodKind() != "i" {
-			return nil, sqlError("42704", fmt.Sprintf("access method %q does not exist", target.Method.Text))
+			return nil, sqlstate.New("42704", fmt.Sprintf("access method %q does not exist", target.Method.Text))
 		}
 		ns, err := q.path(names)
 		if err != nil {
@@ -153,7 +155,7 @@ func ResolveExtensionMember(h routine.DDLHost, auth ddl.Authority, target parser
 			}
 		}
 		if d == nil {
-			return nil, sqlError("42704", fmt.Sprintf("%s %q for access method %q does not exist", target.Kind, catalog.ObjectNameText(name), target.Method.Text))
+			return nil, sqlstate.New("42704", fmt.Sprintf("%s %q for access method %q does not exist", target.Kind, catalog.ObjectNameText(name), target.Method.Text))
 		}
 	} else {
 		d, err = q.descriptor(class, names)
@@ -171,12 +173,12 @@ func ResolveExtensionMember(h routine.DDLHost, auth ddl.Authority, target parser
 		if class == ids.NamespaceClassID {
 			code = "3F000"
 		}
-		return nil, sqlError(code, fmt.Sprintf("%s %q does not exist", noun, catalog.ObjectNameText(name)))
+		return nil, sqlstate.New(code, fmt.Sprintf("%s %q does not exist", noun, catalog.ObjectNameText(name)))
 	}
 	if r, ok := d.(*catalog.Relation); ok {
 		matches := target.Kind == "table" && (r.RelationKind == catalog.TableRelation || r.RelationKind == catalog.PartitionedRelation || r.RelationKind == catalog.CatalogRelation) || target.Kind == "foreign table" && r.RelationKind == catalog.ForeignRelation || target.Kind == "view" && r.RelationKind == catalog.ViewRelation || target.Kind == "materialized view" && r.RelationKind == catalog.MaterializedViewRelation || target.Kind == "sequence" && r.RelationKind == catalog.SequenceRelation
 		if !matches {
-			return nil, sqlError("42809", fmt.Sprintf("%q is not a %s", catalog.ObjectNameText(name), target.Kind))
+			return nil, sqlstate.New("42809", fmt.Sprintf("%q is not a %s", catalog.ObjectNameText(name), target.Kind))
 		}
 	}
 	return d, nil

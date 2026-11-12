@@ -8,6 +8,8 @@ import (
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func physicalSameAttributes(a, b []int32) bool {
@@ -112,7 +114,7 @@ func CompetingUniqueShape(op *session.Operation, raw *parser.AlterTable, provide
 	}
 	definition := raw.Actions[0].Unique
 	if provider == nil || !provider.Permuted || provider.Op != op || !raw.Only || raw.IfExists || len(raw.Name.Parts) != 2 || definition == nil || definition.Primary || definition.Name.Text == "" || len(definition.Columns) != len(provider.Primary.Keys) {
-		return false, sqlError("0A000", RestorePhysicalNotNullBoundary)
+		return false, sqlstate.New("0A000", RestorePhysicalNotNullBoundary)
 	}
 	return true, nil
 }
@@ -123,7 +125,7 @@ func CompetingUniqueShape(op *session.Operation, raw *parser.AlterTable, provide
 func PreparePhysicalCompetingUnique(view catalog.Read, raw *parser.AlterTable, provider *RestoredPhysicalForeignKeyProvider) (*PhysicalNotNullConstructor, error) {
 	definition := raw.Actions[0].Unique
 	reject := func() (*PhysicalNotNullConstructor, error) {
-		return nil, sqlError("0A000", RestorePhysicalNotNullBoundary)
+		return nil, sqlstate.New("0A000", RestorePhysicalNotNullBoundary)
 	}
 	old := provider.Current
 	namespace := view.Get(old.Namespace())

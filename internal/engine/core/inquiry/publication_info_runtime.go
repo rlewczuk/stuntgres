@@ -53,7 +53,7 @@ func PublicationTables(h CatalogHost, names sqltype.Value, result *sqltype.Descr
 	// deconstruct_array with no null bitmap rejects any NULL before name lookup.
 	for i := range names.ArrayLen() {
 		if names.ArrayElement(i).IsNull() {
-			return expr.SourceCursor{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22004", Message: "null array element not allowed in this context"}
+			return expr.SourceCursor{}, sqlstate.New("22004", "null array element not allowed in this context")
 		}
 	}
 	var tables []publicationTableInfo
@@ -74,7 +74,7 @@ func PublicationTables(h CatalogHost, names sqltype.Value, result *sqltype.Descr
 			}
 		}
 		if p == nil {
-			return expr.SourceCursor{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42704", Message: fmt.Sprintf("publication \"%s\" does not exist", name)}
+			return expr.SourceCursor{}, sqlstate.New("42704", fmt.Sprintf("publication \"%s\" does not exist", name))
 		}
 		if err := (catalog.PublicationProvider{}).Validate(view, p); err != nil {
 			return expr.SourceCursor{}, err

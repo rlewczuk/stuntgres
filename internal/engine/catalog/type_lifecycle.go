@@ -86,7 +86,7 @@ func TypeDropProtection(v Read, typ *Type, path []ids.ObjectAddress, pending map
 	}
 	name := "type " + TypeDiagnosticNameAt(v, nil, typ, path)
 	if typ.OwningRelation == (ids.ObjectAddress{}) && !typ.SQLType.IsUserDefined() && !(typ.SQLType.IsArray() && typ.SQLType.Element().IsUserDefined()) {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "2BP01", Message: "cannot drop " + name + " because it is required by the database system"}
+		return sqlstate.New("2BP01", "cannot drop "+name+" because it is required by the database system")
 	}
 	owner := ""
 	// An explicit companion root follows its internal owner before checking

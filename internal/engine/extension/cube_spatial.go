@@ -53,7 +53,7 @@ func (p *CubeProvider) stageSpatial(stage Stage, ext *catalog.Extension, owner a
 		proc := &catalog.Procedure{ObjectAddress: ext.Members[cubeSpatialProcedureStart+i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: member.operation.Routine(), Signature: signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: ids.OID(member.operation.ResultID()), Volatility: expr.Immutable, Strict: true, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: member.operation.Routine()}, Implementation: p}
 		proc.Display.Binary, proc.Display.HasBinary = "$libdir/cube", true
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf(`function "%s" already exists with same argument types`, proc.Name())}
+			return sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, proc.Name()))
 		}
 		if err := stage.Create(proc); err != nil {
 			return err
@@ -64,7 +64,7 @@ func (p *CubeProvider) stageSpatial(stage Stage, ext *catalog.Extension, owner a
 		}
 		op := &catalog.Operator{ObjectAddress: ext.Members[cubeSpatialOperatorStart+i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: member.operator, Left: ids.OID(typ.ID()), Right: ids.OID(typ.ID()), Owner: owner, Result: proc.Result, Function: proc.Address().ObjectID, Commutator: ext.Members[cubeSpatialOperatorStart+member.commutator].ObjectID, Restriction: member.restriction, Join: member.join}
 		if stage.LookupName(catalog.DescriptorNameKey(op)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42710", Message: fmt.Sprintf(`operator %s already exists`, op.Name())}
+			return sqlstate.New("42710", fmt.Sprintf(`operator %s already exists`, op.Name()))
 		}
 		if err := stage.Create(op); err != nil {
 			return err

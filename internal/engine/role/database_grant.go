@@ -17,7 +17,7 @@ import (
 // error follows them. revision allocates the new descriptor revision.
 func PlanDatabaseGrant(ctx context.Context, view access.View, s *parser.ObjectGrant, revision func() (ids.DefinitionRevision, error)) (*catalog.Database, []sqlstate.Error, error) {
 	if s.Kind != "database" || len(s.Relations) != 1 || len(s.Schemas) != 0 {
-		return nil, nil, sqlError("0A000", "statement is not supported")
+		return nil, nil, sqlstate.New("0A000", "statement is not supported")
 	}
 	var requested authorization.Privileges
 	all := false
@@ -31,12 +31,12 @@ func PlanDatabaseGrant(ctx context.Context, view access.View, s *parser.ObjectGr
 	}
 	name := s.Relations[0]
 	if len(name.Parts) != 1 {
-		return nil, nil, sqlError("0A000", "statement is not supported")
+		return nil, nil, sqlstate.New("0A000", "statement is not supported")
 	}
 	address := view.Catalog.NameAddress(ids.NameKey{ClassID: ids.DatabaseClassID, Name: name.Parts[0].Text})
 	db, ok := view.Catalog.Database(address)
 	if !ok {
-		return nil, nil, sqlError("3D000", fmt.Sprintf(`database "%s" does not exist`, name.Parts[0].Text))
+		return nil, nil, sqlstate.New("3D000", fmt.Sprintf(`database "%s" does not exist`, name.Parts[0].Text))
 	}
 	if s.Grantor != nil {
 		grantor, err := authorization.MembershipRole(view.Roles, view.State, *s.Grantor)
@@ -44,14 +44,14 @@ func PlanDatabaseGrant(ctx context.Context, view access.View, s *parser.ObjectGr
 			return nil, nil, err
 		}
 		if grantor != view.State.CurrentUser {
-			return nil, nil, sqlError("0A000", "grantor must be current user")
+			return nil, nil, sqlstate.New("0A000", "grantor must be current user")
 		}
 	}
 	grantees := make([]authorization.ACLGrantee, len(s.Grantees))
 	for i, spec := range s.Grantees {
 		if spec.Public {
 			if s.GrantOption {
-				return nil, nil, sqlError("0LP01", "grant options can only be granted to roles")
+				return nil, nil, sqlstate.New("0LP01", "grant options can only be granted to roles")
 			}
 			grantees[i].Public = true
 		} else {
@@ -76,7 +76,7 @@ func PlanDatabaseGrant(ctx context.Context, view access.View, s *parser.ObjectGr
 		return nil, nil, err
 	}
 	if available == 0 && authorization.ACLRights(baseline, db.Owner, principals, authorization.DatabasePrivileges, false) == 0 {
-		return nil, nil, sqlError("42501", "permission denied for database "+catalog.DependencyIdentifier(db.Name()))
+		return nil, nil, sqlstate.New("42501", "permission denied for database "+catalog.DependencyIdentifier(db.Name()))
 	}
 	var warnings []sqlstate.Error
 	if warning, ok := authorization.GrantWarning(db.Name(), "", requested, available, all, s.Revoke); ok {

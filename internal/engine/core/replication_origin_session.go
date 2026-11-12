@@ -40,9 +40,9 @@ func (e *Engine) originActiveErrorLocked(id ids.OID, drop bool) error {
 	}
 	if owner := e.Cluster.replicationOriginOwners[id]; owner != nil {
 		if drop {
-			return SQLError("55006", fmt.Sprintf("could not drop replication origin with ID %d, in use by PID %d", id, owner.token.ID()))
+			return sqlstate.New("55006", fmt.Sprintf("could not drop replication origin with ID %d, in use by PID %d", id, owner.token.ID()))
 		}
-		return SQLError("55006", fmt.Sprintf("replication origin with ID %d is already active for PID %d", id, owner.token.ID()))
+		return sqlstate.New("55006", fmt.Sprintf("replication origin with ID %d is already active for PID %d", id, owner.token.ID()))
 	}
 	return nil
 }
@@ -62,7 +62,7 @@ func (e *Engine) releaseOriginSessionLocked(s *session.Session, token ids.Sessio
 func (e *Engine) setupOriginSessionLocked(s *session.Session, read catalog.Read, d *catalog.ReplicationOrigin, capacity int) error {
 	c := &PayloadOf(s).origin
 	if c.id != 0 {
-		return SQLError("55000", "cannot setup replication origin when one is already setup")
+		return sqlstate.New("55000", "cannot setup replication origin when one is already setup")
 	}
 	id := d.Address().ObjectID
 	if err := e.originActiveErrorLocked(id, false); err != nil {
@@ -121,7 +121,7 @@ func (h *statementHost) replicationOriginSessionCall(kind functions.ReplicationO
 		return sqltype.VoidValue(result), nil
 	}
 	if c.id == 0 {
-		return sqltype.Value{}, SQLError("55000", "no replication origin is configured")
+		return sqltype.Value{}, sqlstate.New("55000", "no replication origin is configured")
 	}
 	switch kind {
 	case functions.ReplicationOriginSessionReset:
@@ -144,7 +144,7 @@ func (h *statementHost) replicationOriginSessionCall(kind functions.ReplicationO
 			return sqltype.Value{}, err
 		}
 		if flush {
-			return sqltype.Value{}, SQLError("0A000", "pg_replication_origin_session_progress with flush=true requires durable WAL flushing, which is unsupported in embedded mode")
+			return sqltype.Value{}, sqlstate.New("0A000", "pg_replication_origin_session_progress with flush=true requires durable WAL flushing, which is unsupported in embedded mode")
 		}
 		if position := e.Cluster.replicationOriginProgress[c.id]; position != 0 {
 			return sqltype.PGLSNValue(result, position)

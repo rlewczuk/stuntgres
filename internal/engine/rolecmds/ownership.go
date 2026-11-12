@@ -10,6 +10,8 @@ import (
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/role"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // ExecuteOwnership runs ALTER ... OWNER TO for types, domains, statistics, databases and large objects,
@@ -104,7 +106,7 @@ func executeUnqualifiedOwnership(e *core.Engine, scope *core.StatementScope, s *
 			return fail(err)
 		}
 		if change.Object != nil && change.Object.Address() != address {
-			return fail(core.SQLError("3D000", fmt.Sprintf(`database "%s" does not exist`, s.Name.Parts[0].Text)))
+			return fail(sqlstate.New("3D000", fmt.Sprintf(`database "%s" does not exist`, s.Name.Parts[0].Text)))
 		}
 	}
 	if change.Object == nil {

@@ -355,10 +355,10 @@ func (s *StatementScope) executeSQLRoutineCommand(d *catalog.Procedure, activati
 		return value, err
 	}
 	if _, transaction := statement.(*parser.TransactionControl); transaction {
-		return value, SQLError("0A000", RoutineCommandTag(statement)+" is not allowed in an SQL function")
+		return value, sqlstate.New("0A000", RoutineCommandTag(statement)+" is not allowed in an SQL function")
 	}
 	if _, savepoint := statement.(*parser.SavepointControl); savepoint {
-		return value, SQLError("0A000", RoutineCommandTag(statement)+" is not allowed in an SQL function")
+		return value, sqlstate.New("0A000", RoutineCommandTag(statement)+" is not allowed in an SQL function")
 	}
 	if tag, eligible := session.EventCommand(statement); eligible {
 		if err := s.readOnlyUtilityEligibility(statement); err != nil {

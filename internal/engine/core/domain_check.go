@@ -78,7 +78,7 @@ func (e *Engine) BindDomainConstraintDefinitions(ctx context.Context, op *sessio
 			name = generatedName()
 		}
 		if installed[name] {
-			return SQLError("42710", fmt.Sprintf("constraint %q for domain %q already exists", name, d.Name()))
+			return sqlstate.New("42710", fmt.Sprintf("constraint %q for domain %q already exists", name, d.Name()))
 		}
 		installed[name] = true
 		claim(name)
@@ -148,7 +148,7 @@ func (enginePreparation) CheckDomain(ctx context.Context, c *exec.Context, targe
 				name = captured
 			}
 		}
-		diagnostic := SQLError("23502", fmt.Sprintf("domain %s does not allow null values", name)).(*sqlstate.Error)
+		diagnostic := sqlstate.New("23502", fmt.Sprintf("domain %s does not allow null values", name))
 		diagnostic.Schema, diagnostic.DataType = view.Get(d.ObjectNamespace).Name(), d.Name()
 		return diagnostic
 	}

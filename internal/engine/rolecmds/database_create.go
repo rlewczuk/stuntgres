@@ -13,6 +13,8 @@ import (
 	"stuntgres/internal/engine/sepgsql"
 	"stuntgres/internal/engine/statistics"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type databaseCreateAdmission struct {
@@ -172,7 +174,7 @@ func createDatabaseTarget(e *core.Engine, ctx context.Context, scope *core.State
 
 func publishDatabaseTargetLocked(e *core.Engine, ctx context.Context, name string, target *core.Engine, owner authorization.PrincipalRef, source *core.Engine, auth core.AuthorizationView) (core.Result, error) {
 	if e.Cluster.Targets[name] != nil {
-		return core.Result{}, core.SQLError("42P04", fmt.Sprintf(`database "%s" already exists`, name))
+		return core.Result{}, sqlstate.New("42P04", fmt.Sprintf(`database "%s" already exists`, name))
 	}
 	if target == nil || target.Mu != e.Mu || target.RoleStore != e.RoleStore || target.Cluster != nil || target.DatabaseName != name || target.Catalog.Domain == e.Catalog.Domain || target.Catalog.Principals != &e.RoleStore.Domain || target.Catalog.ACLAuthority != &e.RoleStore.ACLAuthority {
 		return core.Result{}, fmt.Errorf("stuntgres: foreign or already registered database target")
@@ -265,7 +267,7 @@ func databaseTemplatePermissionLocked(e *core.Engine, scope *core.StatementScope
 		return err
 	}
 	if !allowed {
-		return core.SQLError("42501", fmt.Sprintf("permission denied to copy database \"%s\"", database.Name()))
+		return sqlstate.New("42501", fmt.Sprintf("permission denied to copy database \"%s\"", database.Name()))
 	}
 	return nil
 }

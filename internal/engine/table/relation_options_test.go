@@ -149,8 +149,8 @@ func TestRelationOptionsBoundsText(t *testing.T) {
 
 func TestRelationOptionsTransformationOrder(t *testing.T) {
 	bounds := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: `value 9 out of bounds for option "fillfactor"`, Detail: `Valid values are between "10" and "100".`}
-	namespaceError := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: `unrecognized parameter namespace "bogus"`}
-	nameError := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: `invalid option name "a=b": must not contain "="`}
+	namespaceError := sqlstate.New("22023", `unrecognized parameter namespace "bogus"`)
+	nameError := sqlstate.New("22023", `invalid option name "a=b": must not contain "="`)
 	toastName := relationOptionUnit("a=b", "1")
 	toastName.Namespace = "toast"
 	unknownNamespace := relationOptionUnit("a=b", "1")
@@ -209,7 +209,7 @@ func TestRelationOptionsResetTransformation(t *testing.T) {
 	}
 	unknown.HasValue = true
 	next, err = RelationOptionsCandidate(old, parser.AlterTableAction{Action: parser.ResetRelationOptions, Options: []parser.IndexOption{remove, unknown}})
-	want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42601", Message: "RESET must not include values for parameters"}
+	want := sqlstate.New("42601", "RESET must not include values for parameters")
 	if next != nil || !reflect.DeepEqual(err, want) || old.StorageOptions.Base[0].Text != "70" {
 		t.Fatalf("RESET value admission: %v, %#v", next, err)
 	}

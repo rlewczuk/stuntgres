@@ -1,6 +1,10 @@
 package functions
 
-import "stuntgres/internal/engine/expr"
+import (
+	"stuntgres/internal/engine/expr"
+
+	"stuntgres/internal/sqlstate"
+)
 import "stuntgres/internal/sqltype"
 
 func (e Binary) evalConversion(c expr.Context, values []sqltype.Value) (sqltype.Value, error) {
@@ -30,7 +34,7 @@ func (e Binary) evalConversion(c expr.Context, values []sqltype.Value) (sqltype.
 			return sqltype.Value{}, err
 		}
 		if consumed != len(raw) {
-			return sqltype.Value{}, sqlError("XX000", "encoding conversion function returned incorrect result")
+			return sqltype.Value{}, sqlstate.New("XX000", "encoding conversion function returned incorrect result")
 		}
 		raw = output
 	}

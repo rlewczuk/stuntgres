@@ -172,7 +172,7 @@ func DropRuleDependents(r DropReader, targets []ids.ObjectAddress, mode parser.D
 func TypeChangeError(r DropReader, target ids.ObjectAddress, column string) error {
 	base, path := r.BaseRead(), r.Path()
 	if dependents := RuleDependentLabels(base, []ids.ObjectAddress{target}, path); len(dependents) != 0 {
-		d := sqlError("0A000", "cannot alter type of a column used by a view or rule").(*sqlstate.Error)
+		d := sqlstate.New("0A000", "cannot alter type of a column used by a view or rule")
 		d.Detail = fmt.Sprintf(`%s depends on column "%s"`, dependents[0].Label, column)
 		return d
 	}
@@ -200,7 +200,7 @@ func TypeChangeError(r DropReader, target ids.ObjectAddress, column string) erro
 		}
 		name = namespace + "." + name
 	}
-	d := sqlError("0A000", "cannot alter type of a column used by a view or rule").(*sqlstate.Error)
+	d := sqlstate.New("0A000", "cannot alter type of a column used by a view or rule")
 	d.Detail = fmt.Sprintf(`rule _RETURN on view %s depends on column "%s"`, name, column)
 	return d
 }

@@ -6,6 +6,8 @@ import (
 
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 const LoadUnsupported = "LOAD native libraries are unsupported in embedded mode"
@@ -32,12 +34,12 @@ func checkLoad(ctx context.Context, view access.View, s *parser.Load) error {
 		const prefix = "$libdir/plugins/"
 		suffix, permitted := strings.CutPrefix(filename, prefix)
 		if !permitted || strings.Contains(suffix, "/") {
-			return sqlError("42501", "access to library \""+filename+"\" is not allowed")
+			return sqlstate.New("42501", "access to library \""+filename+"\" is not allowed")
 		}
 	}
 	if strings.HasPrefix(filename, "$") {
 		if macro, _, slash := strings.Cut(filename, "/"); slash && macro != "$libdir" {
-			return sqlError("42602", "invalid macro name in path: "+filename)
+			return sqlstate.New("42602", "invalid macro name in path: "+filename)
 		}
 	}
 	if err := ctx.Err(); err != nil {
@@ -50,7 +52,7 @@ func checkLoad(ctx context.Context, view access.View, s *parser.Load) error {
 // before selecting a supported module. It never performs filesystem loading.
 func Load(ctx context.Context, view access.View, s *parser.Load) (LoadModule, error) {
 	if view.Sepgsql.Policy != nil && !view.Sepgsql.Policy.Permissive(view.Sepgsql.Subject) {
-		return 0, sqlError("42501", "SELinux: LOAD is not permitted")
+		return 0, sqlstate.New("42501", "SELinux: LOAD is not permitted")
 	}
 	if err := checkLoad(ctx, view, s); err != nil {
 		return 0, err
@@ -65,5 +67,5 @@ func Load(ctx context.Context, view access.View, s *parser.Load) (LoadModule, er
 			return LoadSepgsql, nil
 		}
 	}
-	return 0, sqlError("0A000", LoadUnsupported)
+	return 0, sqlstate.New("0A000", LoadUnsupported)
 }

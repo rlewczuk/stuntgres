@@ -51,7 +51,7 @@ func ConsumeRewriteRules(ctx context.Context, rows RowCursor, accumulator *sqlty
 		if _, err := fetchTextSearchBatch(ctx, rows, make([]sqltype.Value, len(schema)), len(schema), false); err != nil {
 			return value, err
 		}
-		return value, sqlError("22023", "ts_rewrite query must return two tsquery columns")
+		return value, sqlstate.New("22023", "ts_rewrite query must return two tsquery columns")
 	}
 	var batch [textSearchFetchSize * 2]sqltype.Value
 	count, err := fetchTextSearchBatch(ctx, rows, batch[:], 2, true)

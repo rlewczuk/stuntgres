@@ -23,7 +23,7 @@ type Value struct {
 func (v Value) Size() int64 { return v.size }
 
 func failure(code, message string) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message}
+	return sqlstate.New(code, message)
 }
 
 func Seek(offset int64) error {

@@ -10,6 +10,8 @@ import (
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/largeobject"
+
+	"stuntgres/internal/sqlstate"
 )
 
 const largeObjectWrite = 131072
@@ -33,14 +35,14 @@ type largeObjectDescriptors struct {
 
 func (t *largeObjectDescriptors) open(d largeObjectDescriptor) (int32, error) {
 	if t.ordinal == math.MaxUint64 {
-		return 0, SQLError("54000", "too many large-object descriptors")
+		return 0, sqlstate.New("54000", "too many large-object descriptors")
 	}
 	i := 0
 	for i < len(t.slots) && t.slots[i].ordinal != 0 {
 		i++
 	}
 	if i > math.MaxInt32 {
-		return 0, SQLError("54000", "too many large-object descriptors")
+		return 0, sqlstate.New("54000", "too many large-object descriptors")
 	}
 	t.ordinal++
 	d.ordinal = t.ordinal
@@ -54,7 +56,7 @@ func (t *largeObjectDescriptors) open(d largeObjectDescriptor) (int32, error) {
 
 func (t *largeObjectDescriptors) lookup(fd int32) (*largeObjectDescriptor, error) {
 	if fd < 0 || int64(fd) >= int64(len(t.slots)) || t.slots[fd].ordinal == 0 {
-		return nil, SQLError("42704", fmt.Sprintf("invalid large-object descriptor: %d", fd))
+		return nil, sqlstate.New("42704", fmt.Sprintf("invalid large-object descriptor: %d", fd))
 	}
 	return &t.slots[fd], nil
 }
@@ -120,10 +122,10 @@ func (s *StatementScope) largeObjectDescriptorLocked(e *Engine, r functions.Larg
 	if r.Name == "lo_open" {
 		writable := r.Mode&largeObjectWrite != 0
 		if writable && s.Op.EffectiveReadOnly() {
-			return out, SQLError("25006", "cannot execute lo_open(INV_WRITE) in a read-only transaction")
+			return out, sqlstate.New("25006", "cannot execute lo_open(INV_WRITE) in a read-only transaction")
 		}
 		if r.Mode&(largeObjectRead|largeObjectWrite) == 0 {
-			return out, SQLError("22023", fmt.Sprintf("invalid flags for opening a large object: %d", r.Mode))
+			return out, sqlstate.New("22023", fmt.Sprintf("invalid flags for opening a large object: %d", r.Mode))
 		}
 		auth, err := s.callableAuthorizationLocked(e)
 		if err != nil {
@@ -158,12 +160,12 @@ func (s *StatementScope) largeObjectDescriptorLocked(e *Engine, r functions.Larg
 	}
 	truncate := r.Name == "lo_truncate" || r.Name == "lo_truncate64"
 	if (r.Name == "lowrite" || truncate) && s.Op.EffectiveReadOnly() {
-		return out, SQLError("25006", "cannot execute "+r.Name+"() in a read-only transaction")
+		return out, sqlstate.New("25006", "cannot execute "+r.Name+"() in a read-only transaction")
 	}
 	if r.Name == "loread" {
 		r.Length = max(r.Length, 0)
 		if r.Length > largeobject.MaximumRead {
-			return out, SQLError("XX000", fmt.Sprintf("invalid memory alloc request size %d", r.Length+4))
+			return out, sqlstate.New("XX000", fmt.Sprintf("invalid memory alloc request size %d", r.Length+4))
 		}
 	}
 	d, err := table.lookup(r.Descriptor)
@@ -199,7 +201,7 @@ func (s *StatementScope) largeObjectDescriptorLocked(e *Engine, r functions.Larg
 				}
 				position = content.Size() + r.Offset
 			default:
-				return out, SQLError("22023", fmt.Sprintf("invalid whence setting: %d", r.Whence))
+				return out, sqlstate.New("22023", fmt.Sprintf("invalid whence setting: %d", r.Whence))
 			}
 			if err := largeobject.Seek(position); err != nil {
 				return out, err
@@ -209,13 +211,13 @@ func (s *StatementScope) largeObjectDescriptorLocked(e *Engine, r functions.Larg
 		// The int32 wrapper checks its result after inv_seek moves the cursor.
 		// Savepoint recovery therefore retains that movement on overflow.
 		if (r.Name == "lo_lseek" || r.Name == "lo_tell") && position > math.MaxInt32 {
-			return out, SQLError("22003", fmt.Sprintf("%s result out of range for large-object descriptor %d", r.Name, r.Descriptor))
+			return out, sqlstate.New("22003", fmt.Sprintf("%s result out of range for large-object descriptor %d", r.Name, r.Descriptor))
 		}
 		out.Position = position
 		return out, nil
 	}
 	if (r.Name == "lowrite" || truncate) && !d.writable {
-		return out, SQLError("55000", fmt.Sprintf("large object descriptor %d was not opened for writing", r.Descriptor))
+		return out, sqlstate.New("55000", fmt.Sprintf("large object descriptor %d was not opened for writing", r.Descriptor))
 	}
 	content := d.content
 	var object *catalog.LargeObject

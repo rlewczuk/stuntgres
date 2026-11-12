@@ -134,7 +134,7 @@ func TestRoleOwnershipDatabaseDiagnosticNouns(t *testing.T) {
 		{access.Requirement{Object: ref, Privileges: authorization.CreatePrivilege}, `permission denied for database "ownership ""odd"" database"`},
 	} {
 		err := auth.Check(tc.requirement)
-		expected := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: tc.message}
+		expected := sqlstate.New("42501", tc.message)
 		if !reflect.DeepEqual(err, expected) {
 			t.Fatal("distinct database diagnostic convention", err, "want", expected)
 		}

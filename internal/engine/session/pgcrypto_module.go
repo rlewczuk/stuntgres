@@ -253,7 +253,7 @@ func (s *SettingsStore) syncPgcryptoLocked(emit func(sqlstate.Error, pgcryptoRep
 		}
 		var failure error
 		if v.Setter != (authorization.PrincipalRef{}) && !m.permissions[v.Setter] {
-			failure = sqlError("42501", `permission denied to set parameter "pgcrypto.builtin_crypto_enabled"`)
+			failure = sqlstate.New("42501", `permission denied to set parameter "pgcrypto.builtin_crypto_enabled"`)
 		} else {
 			v.Typed, failure = d.Parse(v.Text)
 		}
@@ -385,10 +385,10 @@ func (s *SettingsStore) CheckPgcryptoBuiltinCrypto(actualFIPS bool) error {
 	case "on":
 		return nil
 	case "off":
-		return sqlError("XX000", "use of built-in crypto functions is disabled")
+		return sqlstate.New("XX000", "use of built-in crypto functions is disabled")
 	case "fips":
 		if actualFIPS {
-			return sqlError("XX000", "use of non-FIPS validated crypto not allowed when OpenSSL is in FIPS mode")
+			return sqlstate.New("XX000", "use of non-FIPS validated crypto not allowed when OpenSSL is in FIPS mode")
 		}
 		return nil
 	default:

@@ -12,6 +12,8 @@ import (
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/engine/view"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // openRelationSourceLocked consumes e.mu on every return. Definition relation
@@ -56,7 +58,7 @@ func (e *Engine) openRelationSourceLocked(scope *StatementScope, ref ids.ObjectR
 		for _, active := range scope.ViewCreationOrZero().Active {
 			if active == d.Address() {
 				e.Mu.Unlock()
-				return nil, SQLError("42P17", fmt.Sprintf(`infinite recursion detected in rules for relation "%s"`, d.Name()))
+				return nil, sqlstate.New("42P17", fmt.Sprintf(`infinite recursion detected in rules for relation "%s"`, d.Name()))
 			}
 		}
 		views := scope.viewCreation()
@@ -88,7 +90,7 @@ func (e *Engine) openRelationSourceLocked(scope *StatementScope, ref ids.ObjectR
 		return source, nil
 	case catalog.IndexRelation:
 		e.Mu.Unlock()
-		return nil, SQLError("42809", fmt.Sprintf(`cannot read from index "%s"`, d.Name()))
+		return nil, sqlstate.New("42809", fmt.Sprintf(`cannot read from index "%s"`, d.Name()))
 	default:
 		e.Mu.Unlock()
 		return nil, fmt.Errorf("stuntgres: unsupported relation source")

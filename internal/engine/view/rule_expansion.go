@@ -72,7 +72,7 @@ func (rw RuleRewriter) ExpandLocked(auth RuleAuthority, stmt parser.Statement, b
 		for _, r := range rules {
 			// UPDATE presence precedes filtering in PostgreSQL's matchLocks.
 			if r.Event() == "UPDATE" || r.Event() == "INSERT" && r.Mode().Fires(replica) && len(r.Actions()) != 0 {
-				return -1, sqlError("0A000", "INSERT with ON CONFLICT clause cannot be used with table that has INSERT or UPDATE rules")
+				return -1, sqlstate.New("0A000", "INSERT with ON CONFLICT clause cannot be used with table that has INSERT or UPDATE rules")
 			}
 		}
 	}
@@ -93,7 +93,7 @@ func (rw RuleRewriter) ExpandLocked(auth RuleAuthority, stmt parser.Statement, b
 	}
 	key := ruleAncestry{b.Ref, event}
 	if slices.Contains(ancestry, key) {
-		return -1, sqlError("42P17", fmt.Sprintf(`infinite recursion detected in rules for relation "%s"`, b.Relation.Name()))
+		return -1, sqlstate.New("42P17", fmt.Sprintf(`infinite recursion detected in rules for relation "%s"`, b.Relation.Name()))
 	}
 	ancestry = append(ancestry, key)
 	// Bind stored routine authority to exact original rule occurrences before
@@ -168,7 +168,7 @@ func (rw RuleRewriter) ExpandLocked(auth RuleAuthority, stmt parser.Statement, b
 			} else if action.Binding().Returning != nil {
 				providers++
 				if providers > 1 {
-					return -1, sqlError("0A000", "cannot have RETURNING lists in multiple rules")
+					return -1, sqlstate.New("0A000", "cannot have RETURNING lists in multiple rules")
 				}
 				composed.Returning, err = ruleReturningProjection(auth.Access().Catalog, b.Returning, action.Binding().Returning)
 				if err != nil {
@@ -210,7 +210,7 @@ func (rw RuleRewriter) ExpandLocked(auth RuleAuthority, stmt parser.Statement, b
 		return -1, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: fmt.Sprintf(`cannot perform %s RETURNING on relation "%s"`, event, b.Relation.Name()), Hint: "You need an unconditional ON " + event + " DO INSTEAD rule with a RETURNING clause."}
 	}
 	if len(parser.StatementWith(stmt)) != 0 && len(program.Commands)-firstCommand > 1 {
-		return -1, sqlError("0A000", "WITH cannot be used in a query that is rewritten by rules into multiple queries")
+		return -1, sqlstate.New("0A000", "WITH cannot be used in a query that is rewritten by rules into multiple queries")
 	}
 	return count, nil
 }

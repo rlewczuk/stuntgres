@@ -80,18 +80,18 @@ func (r *recorder) Startup(s logical.Startup) (logical.Options, error) {
 		case "binary", "stream", "rewrites", "local", "fail":
 			r.opts[o.Name] = o.Value
 		default:
-			return logical.Options{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: fmt.Sprintf(`option "%s" = "%s" is unknown`, o.Name, o.Value)}
+			return logical.Options{}, sqlstate.New("22023", fmt.Sprintf(`option "%s" = "%s" is unknown`, o.Name, o.Value))
 		}
 	}
 	if r.opts["fail"] == "startup" {
-		return logical.Options{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "XX000", Message: "recorder: startup failure"}
+		return logical.Options{}, sqlstate.New("XX000", "recorder: startup failure")
 	}
 	return logical.Options{Binary: r.opts["binary"] == "1", Streaming: r.opts["stream"] == "1", ReceiveRewrites: r.opts["rewrites"] == "1"}, nil
 }
 
 func (r *recorder) fail(o *logical.Output, callback, line string) error {
 	if r.opts["fail"] == callback {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "XX000", Message: "recorder: " + callback + " failure"}
+		return sqlstate.New("XX000", "recorder: "+callback+" failure")
 	}
 	o.Write([]byte(line))
 	return nil

@@ -71,7 +71,7 @@ func AlterGraph(d *catalog.Relation) *catalog.TableInheritance {
 
 func planPartitionAlter(view catalog.Read, root *catalog.Relation, raw *parser.AlterTable) (InheritanceAlterPlan, bool, error) {
 	if !PartitionConstraintActions(root, raw.Actions) {
-		return InheritanceAlterPlan{}, false, sqlError("0A000", "altering partition hierarchies is unsupported")
+		return InheritanceAlterPlan{}, false, sqlstate.New("0A000", "altering partition hierarchies is unsupported")
 	}
 	if err := PartitionConstraintDirectGuard(root, raw.Actions); err != nil {
 		return InheritanceAlterPlan{}, false, err
@@ -90,7 +90,7 @@ func planPartitionAlter(view catalog.Read, root *catalog.Relation, raw *parser.A
 				}
 			}
 			if fresh {
-				err := sqlError("42P16", "constraint must be added to child tables too").(*sqlstate.Error)
+				err := sqlstate.New("42P16", "constraint must be added to child tables too")
 				if a.Action == parser.SetNotNull {
 					err.Hint = "Do not specify the ONLY keyword."
 				}
@@ -106,7 +106,7 @@ func PartitionConstraintDirectGuard(root *catalog.Relation, actions []parser.Alt
 		if a.Action == parser.DropConstraint {
 			for _, c := range root.Constraints.Check {
 				if c.Name == a.Constraint.Text && catalog.ConstraintOrigin(c.PartitionOrigin).Count() != 0 {
-					return sqlError("42P16", fmt.Sprintf(`cannot drop inherited constraint "%s" of relation "%s"`, c.Name, root.Name()))
+					return sqlstate.New("42P16", fmt.Sprintf(`cannot drop inherited constraint "%s" of relation "%s"`, c.Name, root.Name()))
 				}
 			}
 		}
@@ -117,9 +117,9 @@ func PartitionConstraintDirectGuard(root *catalog.Relation, actions []parser.Alt
 			}
 			if match && catalog.ConstraintOrigin(c.PartitionOrigin).Count() != 0 {
 				if a.Action == parser.DropNotNull {
-					return sqlError("42P16", fmt.Sprintf(`column "%s" is marked NOT NULL in parent table`, a.Column.Text))
+					return sqlstate.New("42P16", fmt.Sprintf(`column "%s" is marked NOT NULL in parent table`, a.Column.Text))
 				}
-				return sqlError("42P16", fmt.Sprintf(`cannot drop inherited constraint "%s" of relation "%s"`, c.Name, root.Name()))
+				return sqlstate.New("42P16", fmt.Sprintf(`cannot drop inherited constraint "%s" of relation "%s"`, c.Name, root.Name()))
 			}
 		}
 	}

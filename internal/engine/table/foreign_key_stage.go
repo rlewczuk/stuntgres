@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // StageForeignKey stages one FOREIGN KEY of child; a zero target resolves
@@ -27,22 +29,22 @@ func StageForeignKey(h Host, auth ddl.Authority, child *catalog.Relation, raw pa
 		return fmt.Errorf("stuntgres: missing foreign-key parent")
 	}
 	if catalog.HierarchyRelation(child) || catalog.HierarchyRelation(parent) {
-		return sqlError("0A000", "foreign keys involving partition hierarchies are unsupported")
+		return sqlstate.New("0A000", "foreign keys involving partition hierarchies are unsupported")
 	}
 	if parent.RelationKind != catalog.TableRelation {
-		return sqlError("42809", fmt.Sprintf(`referenced relation "%s" is not a table`, parent.Name()))
+		return sqlstate.New("42809", fmt.Sprintf(`referenced relation "%s" is not a table`, parent.Name()))
 	}
 	childTemp := view.MustNamespace(child.Namespace()).Temporary
 	parentTemp := view.MustNamespace(parent.Namespace()).Temporary
 	if childTemp != (ids.SessionToken{}) && parentTemp == (ids.SessionToken{}) {
-		return sqlError("42P16", "constraints on temporary tables may reference only temporary tables")
+		return sqlstate.New("42P16", "constraints on temporary tables may reference only temporary tables")
 	}
 	childPersistence, parentPersistence := EffectivePersistence(view, child), EffectivePersistence(view, parent)
 	if childPersistence == "logged" && parentPersistence != "logged" {
-		return sqlError("42P16", "constraints on permanent tables may reference only permanent tables")
+		return sqlstate.New("42P16", "constraints on permanent tables may reference only permanent tables")
 	}
 	if childPersistence == "unlogged" && parentPersistence == "temporary" {
-		return sqlError("42P16", "constraints on unlogged tables may reference only permanent or unlogged tables")
+		return sqlstate.New("42P16", "constraints on unlogged tables may reference only permanent or unlogged tables")
 	}
 	if childTemp != parentTemp {
 		return ids.ErrCatalogReplaced
@@ -58,7 +60,7 @@ func StageForeignKey(h Host, auth ddl.Authority, child *catalog.Relation, raw pa
 	normalized := deleteAttributes[:0]
 	for i, a := range deleteAttributes {
 		if !slices.Contains(local, a) {
-			return sqlError("42P10", fmt.Sprintf(`column "%s" referenced in ON DELETE SET action must be part of foreign key`, raw.DeleteColumns[i].Text))
+			return sqlstate.New("42P10", fmt.Sprintf(`column "%s" referenced in ON DELETE SET action must be part of foreign key`, raw.DeleteColumns[i].Text))
 		}
 		if !slices.Contains(normalized, a) {
 			normalized = append(normalized, a)
@@ -70,10 +72,10 @@ func StageForeignKey(h Host, auth ddl.Authority, child *catalog.Relation, raw pa
 			continue
 		}
 		if raw.UpdateAction == parser.ForeignKeyCascade || raw.UpdateAction == parser.ForeignKeySetNull || raw.UpdateAction == parser.ForeignKeySetDefault {
-			return sqlError("42601", "invalid ON UPDATE action for foreign key constraint containing generated column")
+			return sqlstate.New("42601", "invalid ON UPDATE action for foreign key constraint containing generated column")
 		}
 		if raw.DeleteAction == parser.ForeignKeySetNull || raw.DeleteAction == parser.ForeignKeySetDefault {
-			return sqlError("42601", "invalid ON DELETE action for foreign key constraint containing generated column")
+			return sqlstate.New("42601", "invalid ON DELETE action for foreign key constraint containing generated column")
 		}
 	}
 	var referenced []int32
@@ -81,7 +83,7 @@ func StageForeignKey(h Host, auth ddl.Authority, child *catalog.Relation, raw pa
 		for _, key := range parent.Constraints.Unique {
 			if key.Primary {
 				if key.Deferrable {
-					return sqlError("55000", fmt.Sprintf(`cannot use a deferrable primary key for referenced table "%s"`, parent.Name()))
+					return sqlstate.New("55000", fmt.Sprintf(`cannot use a deferrable primary key for referenced table "%s"`, parent.Name()))
 				}
 				referenced = slices.Clone(key.Attributes)
 				if supporting == (ids.ObjectAddress{}) {
@@ -91,7 +93,7 @@ func StageForeignKey(h Host, auth ddl.Authority, child *catalog.Relation, raw pa
 			}
 		}
 		if referenced == nil {
-			return sqlError("42704", fmt.Sprintf(`there is no primary key for referenced table "%s"`, parent.Name()))
+			return sqlstate.New("42704", fmt.Sprintf(`there is no primary key for referenced table "%s"`, parent.Name()))
 		}
 	} else {
 		referenced, err = ForeignKeyAttributes(parent, raw.Referenced)
@@ -100,11 +102,11 @@ func StageForeignKey(h Host, auth ddl.Authority, child *catalog.Relation, raw pa
 		}
 	}
 	if len(local) != len(referenced) {
-		return sqlError("42830", "number of referencing and referenced columns for foreign key disagree")
+		return sqlstate.New("42830", "number of referencing and referenced columns for foreign key disagree")
 	}
 	for i, a := range referenced {
 		if slices.Contains(referenced[:i], a) {
-			return sqlError("42830", "foreign key referenced-columns list must not contain duplicates")
+			return sqlstate.New("42830", "foreign key referenced-columns list must not contain duplicates")
 		}
 	}
 	var index *catalog.Relation
@@ -133,7 +135,7 @@ func StageForeignKey(h Host, auth ddl.Authority, child *catalog.Relation, raw pa
 		name = ForeignKeyConstraintName(child, raw, catalog.ConstraintNames(view, child.Namespace(), child))
 	}
 	if catalog.RelationConstraintNameExists(child, name) {
-		return sqlError("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, name, child.Name()))
+		return sqlstate.New("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, name, child.Name()))
 	}
 	f := catalog.ForeignKeyConstraint{Name: name, Attributes: local, Target: parent.Address(), Referenced: referenced, Index: index.Address(), Full: raw.Full, UpdateAction: raw.UpdateAction, DeleteAction: raw.DeleteAction, DeleteAttributes: deleteAttributes, NotValid: raw.NotValid || raw.NotEnforced, NotEnforced: raw.NotEnforced, Deferrable: raw.Deferrable, InitiallyDeferred: raw.InitiallyDeferred}
 	if _, err := BindForeignKeyComparison(view, child, parent, index, f); err != nil {

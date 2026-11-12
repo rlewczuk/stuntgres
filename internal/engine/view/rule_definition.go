@@ -16,11 +16,11 @@ func RuleIndex(d *catalog.Relation, name string) int {
 }
 
 func RuleMissing(name string, d *catalog.Relation) error {
-	return sqlError("42704", fmt.Sprintf(`rule "%s" for relation "%s" does not exist`, name, d.Name()))
+	return sqlstate.New("42704", fmt.Sprintf(`rule "%s" for relation "%s" does not exist`, name, d.Name()))
 }
 
 func RuleDuplicate(name string, d *catalog.Relation) error {
-	return sqlError("42710", fmt.Sprintf(`rule "%s" for relation "%s" already exists`, name, d.Name()))
+	return sqlstate.New("42710", fmt.Sprintf(`rule "%s" for relation "%s" already exists`, name, d.Name()))
 }
 
 func RuleResultCheck(d *catalog.Relation, schema []catalog.Column, selectRule bool) error {
@@ -33,13 +33,13 @@ func RuleResultCheck(d *catalog.Relation, schema []catalog.Column, selectRule bo
 		if selectRule {
 			message = "cannot convert relation containing dropped columns to view"
 		}
-		return sqlError("0A000", message)
+		return sqlstate.New("0A000", message)
 	}
 	if len(schema) < len(d.Columns) {
-		return sqlError("42P17", prefix+" has too few entries")
+		return sqlstate.New("42P17", prefix+" has too few entries")
 	}
 	if len(schema) > len(d.Columns) {
-		return sqlError("42P17", prefix+" has too many entries")
+		return sqlstate.New("42P17", prefix+" has too many entries")
 	}
 	for i, column := range schema {
 		want := d.Columns[i]

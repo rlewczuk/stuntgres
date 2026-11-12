@@ -11,7 +11,7 @@ import (
 // ErrorAt returns an ERROR with the SQLSTATE code and message, positioned at
 // pos. A zero position leaves the error unpositioned.
 func ErrorAt(code, message string, pos parser.Position) error {
-	d := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message}
+	d := sqlstate.New(code, message)
 	if pos.Character > 0 {
 		d.Position = strconv.Itoa(pos.Character)
 	}

@@ -111,7 +111,7 @@ func TestMergeDeleteRepeatableReadLineage(t *testing.T) {
 			enginetest.RowLockPending(t, e, ref, row, worker, holder.Transactions.Ticket, lock.ForUpdate)
 			enginetest.TransactionEnd(t, holder, tx, commit)
 			if commit {
-				mergeUpdatePendingOutcome(t, done, 0, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "40001", Message: "could not serialize access due to concurrent delete"})
+				mergeUpdatePendingOutcome(t, done, 0, sqlstate.New("40001", "could not serialize access due to concurrent delete"))
 			} else {
 				mergeUpdatePendingOutcome(t, done, 1, nil)
 				enginetest.TransactionRows(t, worker, "SELECT v FROM t")

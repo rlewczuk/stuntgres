@@ -61,7 +61,7 @@ func TestDefaultPrivilegesArrayAuthority(t *testing.T) {
 					t.Fatal("element default ACL should permit scalar and associated array", descriptor.Name(), err)
 				}
 			} else {
-				want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: "permission denied for type default_schema." + base.Name()}
+				want := sqlstate.New("42501", "permission denied for type default_schema."+base.Name())
 				var actual *sqlstate.Error
 				if !errors.As(err, &actual) || !reflect.DeepEqual(actual, want) {
 					t.Fatal("array must redirect to denied element, not its own PUBLIC baseline", descriptor.Name(), err, want)

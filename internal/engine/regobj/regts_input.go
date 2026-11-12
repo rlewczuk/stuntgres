@@ -29,7 +29,7 @@ func (r TextSearchInput) name(ctx context.Context, text string) ([]parser.Identi
 	}
 	raw, err := parser.ParseRegclassName(text)
 	if err != nil {
-		return nil, "", sqlstate.SoftInputError(sqlError("42602", "invalid name syntax"))
+		return nil, "", sqlstate.SoftInputError(sqlstate.New("42602", "invalid name syntax"))
 	}
 	parts := raw.Parts
 	names := make([]string, len(parts))
@@ -38,11 +38,11 @@ func (r TextSearchInput) name(ctx context.Context, text string) ([]parser.Identi
 	}
 	spelling := strings.Join(names, ".")
 	if len(parts) > 3 {
-		return nil, "", sqlError("42601", "improper qualified name (too many dotted names): "+spelling)
+		return nil, "", sqlstate.New("42601", "improper qualified name (too many dotted names): "+spelling)
 	}
 	if len(parts) == 3 {
 		if parts[0].Text != r.capture.Database {
-			return nil, "", sqlError("0A000", "cross-database references are not implemented: "+spelling)
+			return nil, "", sqlstate.New("0A000", "cross-database references are not implemented: "+spelling)
 		}
 		parts = parts[1:]
 	}
@@ -70,7 +70,7 @@ func (r TextSearchInput) resolveConfig(ctx context.Context, text string, require
 		return 0, err
 	}
 	if requireQualified && len(parts) < 2 {
-		return 0, sqlError("22023", "text search configuration name \""+text+"\" must be schema-qualified")
+		return 0, sqlstate.New("22023", "text search configuration name \""+text+"\" must be schema-qualified")
 	}
 	selection, err := r.namespaces(parts, requireNamespace)
 	if err != nil {
@@ -100,7 +100,7 @@ func (r TextSearchInput) resolveConfig(ctx context.Context, text string, require
 			return uint32(d.Address().ObjectID), nil
 		}
 	}
-	return 0, sqlstate.SoftInputError(sqlError("42704", "text search configuration \""+spelling+"\" does not exist"))
+	return 0, sqlstate.SoftInputError(sqlstate.New("42704", "text search configuration \""+spelling+"\" does not exist"))
 }
 func (r TextSearchInput) ResolveRegdictionary(ctx context.Context, text string) (uint32, error) {
 	parts, spelling, err := r.name(ctx, text)
@@ -126,7 +126,7 @@ func (r TextSearchInput) ResolveRegdictionary(ctx context.Context, text string) 
 			return uint32(d.Address().ObjectID), nil
 		}
 	}
-	return 0, sqlstate.SoftInputError(sqlError("42704", "text search dictionary \""+spelling+"\" does not exist"))
+	return 0, sqlstate.SoftInputError(sqlstate.New("42704", "text search dictionary \""+spelling+"\" does not exist"))
 }
 
 // ResolveTextParser shares text-search identifier parsing and captured namespace
@@ -150,7 +150,7 @@ func (r TextSearchInput) ResolveTextParser(ctx context.Context, text string) (ui
 			return uint32(address.ObjectID), nil
 		}
 	}
-	return 0, sqlError("42704", "text search parser \""+spelling+"\" does not exist")
+	return 0, sqlstate.New("42704", "text search parser \""+spelling+"\" does not exist")
 }
 
 // ResolveParserRuntime uses exactly the snapshot that resolved the textual name.
@@ -176,7 +176,7 @@ func (r TextSearchInput) namespaces(parts []parser.Identifier, requireNamespace 
 		ns = r.capture.Temporary
 	}
 	if ns == (ids.ObjectAddress{}) && requireNamespace {
-		return analyze.NamespaceSelection{}, sqlError("3F000", "schema \""+parts[0].Text+"\" does not exist")
+		return analyze.NamespaceSelection{}, sqlstate.New("3F000", "schema \""+parts[0].Text+"\" does not exist")
 	}
 	if ns != (ids.ObjectAddress{}) {
 		if err := a.View.CanUse(a.Environment, a.View.Ref(ns)); err != nil {

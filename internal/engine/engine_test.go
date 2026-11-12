@@ -17,6 +17,8 @@ import (
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 var testSessionID atomic.Uint64
@@ -190,7 +192,7 @@ func testExecuteFrame(e *core.Engine, op *session.Operation, stmt parser.Stateme
 			case bool:
 				s = strconv.FormatBool(v)
 			default:
-				return core.SQLError("0A000", "unsupported parameter value")
+				return sqlstate.New("0A000", "unsupported parameter value")
 			}
 			value, err := p.Types[i].Type.InputWithEnvironment(ctx, s, -1, input)
 			if err != nil {

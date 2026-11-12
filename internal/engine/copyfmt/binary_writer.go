@@ -8,13 +8,15 @@ import (
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // writeBinary writes the binary file header, one tuple per row and the -1
 // trailer.
 func writeBinary(ctx context.Context, w io.Writer, rows RowSource, schema []catalog.Column, checkSend bool, completed func()) (int64, error) {
 	if len(schema) > math.MaxInt16 {
-		return 0, sqlError("54000", "too many binary COPY columns")
+		return 0, sqlstate.New("54000", "too many binary COPY columns")
 	}
 	if checkSend {
 		// CopyOutResponse has already been sent. Resolve the declared send
@@ -58,7 +60,7 @@ func writeBinary(ctx context.Context, w io.Writer, rows RowSource, schema []cata
 			}
 			n := len(buffer) - start - 4
 			if n > math.MaxInt32 {
-				return 0, sqlError("54000", "binary value is too large")
+				return 0, sqlstate.New("54000", "binary value is too large")
 			}
 			binary.BigEndian.PutUint32(buffer[start:], uint32(n))
 		}

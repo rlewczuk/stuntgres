@@ -9,10 +9,9 @@ import (
 
 // UserCancelCause is the sole immutable identity for a requested query cancel.
 // Execution owners enrich copies, never this shared cross-session value.
-var UserCancelCause = &sqlstate.Error{
-	Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "57014",
-	Message: "canceling statement due to user request",
-}
+var UserCancelCause = sqlstate.New(
+	"57014",
+	"canceling statement due to user request")
 
 // SignalTimeout matches the released int64 argument's assignment to signed C int
 // before negative validation. It is independent of the embedding host's int size.

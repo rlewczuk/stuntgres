@@ -43,7 +43,7 @@ func CreateTablespace(ctx context.Context, view access.View, s *parser.CreateTab
 	}
 	// WITH is retained structurally but cannot be applied without physical
 	// creation. Never allocate an OID, stage a row or pretend data was placed.
-	return sqlError("0A000", TablespacePhysicalUnsupported)
+	return sqlstate.New("0A000", TablespacePhysicalUnsupported)
 }
 
 // TablespaceRef resolves a tablespace named by GRANT, ALTER TABLESPACE or
@@ -51,7 +51,7 @@ func CreateTablespace(ctx context.Context, view access.View, s *parser.CreateTab
 func TablespaceRef(view access.View, name string) (ids.ObjectRef, error) {
 	address := view.Catalog.NameAddress(ids.NameKey{ClassID: ids.TablespaceClassID, Name: name})
 	if address == (ids.ObjectAddress{}) {
-		return ids.ObjectRef{}, sqlError("42704", fmt.Sprintf(`tablespace "%s" does not exist`, name))
+		return ids.ObjectRef{}, sqlstate.New("42704", fmt.Sprintf(`tablespace "%s" does not exist`, name))
 	}
 	return view.Ref(address), nil
 }
@@ -90,7 +90,7 @@ func checkDefaultTablespaceCreation(view access.View, env access.Environment, na
 	}
 	if address.ObjectID == 1663 {
 		if partitioned {
-			return sqlError("0A000", "cannot specify default tablespace for partitioned relations")
+			return sqlstate.New("0A000", "cannot specify default tablespace for partitioned relations")
 		}
 		return nil
 	}
@@ -100,7 +100,7 @@ func checkDefaultTablespaceCreation(view access.View, env access.Environment, na
 		}
 	}
 	if address.ObjectID == 1664 {
-		return sqlError("22023", "only shared relations can be placed in pg_global tablespace")
+		return sqlstate.New("22023", "only shared relations can be placed in pg_global tablespace")
 	}
 	return nil
 }
@@ -123,7 +123,7 @@ func AlterAllTablespace(view access.View, env access.Environment, s *parser.Alte
 		return err
 	}
 	if source.Address.ObjectID == 1664 || destination.Address.ObjectID == 1664 {
-		return sqlError("22023", "cannot move relations in to or out of pg_global tablespace")
+		return sqlstate.New("22023", "cannot move relations in to or out of pg_global tablespace")
 	}
 	if err := CheckAlterTablespaceCreate(view, env, destination); err != nil {
 		return err
@@ -131,7 +131,7 @@ func AlterAllTablespace(view access.View, env access.Environment, s *parser.Alte
 	if source.Address == destination.Address {
 		return nil
 	}
-	return sqlError("0A000", "physical tablespace relocation is unsupported")
+	return sqlstate.New("0A000", "physical tablespace relocation is unsupported")
 }
 
 // AlterTablespaceKind rejects SET TABLESPACE on relation kinds that have no

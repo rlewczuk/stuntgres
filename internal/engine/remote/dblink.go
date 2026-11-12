@@ -81,7 +81,7 @@ func (o *Owner) BeginDblink(ctx context.Context, op *session.Operation, provider
 	return pending, nil
 }
 func duplicateDblink() error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42710", Message: "duplicate connection name"}
+	return sqlstate.New("42710", "duplicate connection name")
 }
 
 func (p *DblinkOpen) Open() (catalog.ExternalSQLConnectionInfo, error) {
@@ -184,7 +184,7 @@ func (o *Owner) DisconnectDblink(ctx context.Context, name string, named bool) e
 		if named {
 			message = fmt.Sprintf("connection \"%s\" not available", name)
 		}
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "08003", Message: message}
+		return sqlstate.New("08003", message)
 	}
 	err := c.Close(ctx)
 	o.mu.Lock()

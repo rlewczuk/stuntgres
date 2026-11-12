@@ -65,7 +65,7 @@ func (p *InsertUsernameProvider) Stage(stage Stage, ext *catalog.Extension, owne
 		Implementation: p,
 	}
 	if stage.LookupName(catalog.DescriptorNameKey(d)) != (ids.ObjectAddress{}) {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf("function %q already exists with same argument types", d.Name())}
+		return sqlstate.New("42723", fmt.Sprintf("function %q already exists with same argument types", d.Name()))
 	}
 	if err := stage.Create(d); err != nil {
 		return err

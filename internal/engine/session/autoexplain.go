@@ -60,7 +60,7 @@ func (s *SettingsStore) ActivateAutoExplainLocked(op *Operation, registry settin
 	}
 	for _, d := range settings.AutoExplainDefinitions() {
 		if _, exists := registry.Definitions()[d.Name]; exists {
-			return nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "XX000", Message: fmt.Sprintf(`attempt to redefine parameter "%s"`, d.Name)}
+			return nil, sqlstate.New("XX000", fmt.Sprintf(`attempt to redefine parameter "%s"`, d.Name))
 		}
 	}
 	m := &owner.autoExplainReplay

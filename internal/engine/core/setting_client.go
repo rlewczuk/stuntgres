@@ -46,7 +46,7 @@ func checkClientSettingAuthority(auth AuthorizationView, d settings.Definition, 
 			return invalid(fmt.Sprintf(`Table access method "%s" does not exist.`, v.Text))
 		}
 		if method.MethodKind() != "t" {
-			return SQLError("55000", fmt.Sprintf(`access method "%s" is not of type TABLE`, v.Text))
+			return sqlstate.New("55000", fmt.Sprintf(`access method "%s" is not of type TABLE`, v.Text))
 		}
 	case "default_tablespace":
 		if v.Text != "" {
@@ -69,10 +69,10 @@ func checkClientSettingAuthority(auth AuthorizationView, d settings.Definition, 
 			}
 			spelling := strings.Join(names, ".")
 			if len(parts) > 3 {
-				return SQLError("42601", "improper qualified name (too many dotted names): "+spelling)
+				return sqlstate.New("42601", "improper qualified name (too many dotted names): "+spelling)
 			}
 			if parts[0].Text != auth.Session.DatabaseName {
-				return SQLError("0A000", "cross-database references are not implemented: "+spelling)
+				return sqlstate.New("0A000", "cross-database references are not implemented: "+spelling)
 			}
 			parts = parts[1:]
 		}

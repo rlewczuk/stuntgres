@@ -36,17 +36,17 @@ type ginOwnerCapture struct {
 // like pg_is_in_recovery, the embedded engine currently supplies false.
 func ginMaintenanceTarget(auth AuthorizationView, target *catalog.Relation, recovery bool, token ids.SessionToken) error {
 	if target.RelationKind != catalog.IndexRelation || target.SQLIndex == nil {
-		return SQLError("42809", fmt.Sprintf("\"%s\" is not an index", target.Name()))
+		return sqlstate.New("42809", fmt.Sprintf("\"%s\" is not an index", target.Name()))
 	}
 	if recovery {
 		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "55000", Message: "recovery is in progress", Hint: "GIN pending list cannot be cleaned up during recovery."}
 	}
 	parent, _ := auth.Catalog.Relation(target.SQLIndex.Parent)
 	if target.SQLIndex.Method != catalog.GinMethod || target.SQLIndex.MethodIdentity() != 2742 || parent != nil && parent.Partition != nil {
-		return SQLError("42809", fmt.Sprintf("\"%s\" is not a GIN index", target.Name()))
+		return sqlstate.New("42809", fmt.Sprintf("\"%s\" is not a GIN index", target.Name()))
 	}
 	if ns, ok := auth.Catalog.Namespace(target.Namespace()); ok && ns.Temporary != (ids.SessionToken{}) && ns.Temporary != token {
-		return SQLError("0A000", "cannot access temporary indexes of other sessions")
+		return sqlstate.New("0A000", "cannot access temporary indexes of other sessions")
 	}
 	return auth.Check(access.Requirement{Object: auth.Ref(target.Address()), OwnerOnly: true})
 }
@@ -65,7 +65,7 @@ func (h *statementHost) GinCleanPendingList(oid ids.OID) (int64, error) {
 		target, _ = auth.Catalog.Relation(address)
 		ref = auth.Ref(address)
 		if target == nil {
-			err = SQLError("XX000", fmt.Sprintf("could not open relation with OID %d", oid))
+			err = sqlstate.New("XX000", fmt.Sprintf("could not open relation with OID %d", oid))
 		}
 	}
 	e.Mu.Unlock()

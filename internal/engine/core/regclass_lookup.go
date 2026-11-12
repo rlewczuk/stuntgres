@@ -5,6 +5,8 @@ import (
 	"stuntgres/internal/engine/regobj"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func (e *Engine) regclassLocked(auth AuthorizationView, text string) (ids.ObjectRef, error) {
@@ -17,7 +19,7 @@ func (e *Engine) regclassLocked(auth AuthorizationView, text string) (ids.Object
 	}
 	name, err := parser.ParseRegclassName(text)
 	if err != nil {
-		return ids.ObjectRef{}, SQLError("42602", "invalid name syntax")
+		return ids.ObjectRef{}, sqlstate.New("42602", "invalid name syntax")
 	}
 	database := ""
 	if auth.Session != nil {

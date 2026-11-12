@@ -80,11 +80,11 @@ func validateForeignMark(wrapper catalog.ForeignDataWrapper, request catalog.For
 		}
 	}
 	if _, ok := wrapper.(catalog.ForeignRowRefetcher); !ok {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "foreign row marking requires a refetch callback"}
+		return sqlstate.New("0A000", "foreign row marking requires a refetch callback")
 	}
 	if selected.Type >= catalog.ForeignRowMarkKeyShare {
 		if _, ok := wrapper.(catalog.ForeignTransactionProvider); !ok {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "foreign row locking requires transaction support"}
+			return sqlstate.New("0A000", "foreign row locking requires transaction support")
 		}
 	}
 	return nil

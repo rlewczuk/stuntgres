@@ -236,7 +236,7 @@ func (r *analyzeRun) authorityLocked() error {
 		return err
 	}
 	if !allowed {
-		return core.SQLError("42501", fmt.Sprintf(`permission denied for table %s`, now.Name()))
+		return sqlstate.New("42501", fmt.Sprintf(`permission denied for table %s`, now.Name()))
 	}
 	return r.s.Op.Context().Err()
 }

@@ -68,7 +68,7 @@ func (c *Context) EvalStockFDW(n plan.StockFDWExpr) (sqltype.Value, error) {
 	}
 	defer body.Leave()
 	if extension.StockFileFDW.SupportsHandler(current) || extension.StockPostgresFDW.SupportsHandler(current) {
-		return sqltype.Value{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "cannot display a value of type fdw_handler"}
+		return sqltype.Value{}, sqlstate.New("0A000", "cannot display a value of type fdw_handler")
 	}
 	host := c.LiveHost()
 	if host == nil {

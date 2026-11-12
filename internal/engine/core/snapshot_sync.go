@@ -45,7 +45,7 @@ func (h *statementHost) ExportSnapshot() (string, error) {
 		return "", ids.ErrCatalogReplaced
 	}
 	if len(t.Savepoints) != 0 {
-		return "", SQLError("25001", "cannot export a snapshot from a subtransaction")
+		return "", sqlstate.New("25001", "cannot export a snapshot from a subtransaction")
 	}
 	if s.exportCapture == nil && t.Isolation.Stable() && t.CurrentSnapshot != nil {
 		s.exportCapture = &exportedSnapshot{roots: t.Roots, catalog: t.SequenceCatalog, frontier: t.Frontier, snapshot: t.CurrentSnapshot, xmin: e.Visibility.Entries[t.Ref].Xmin}
@@ -115,40 +115,40 @@ func (s *StatementScope) importSnapshot(token string) error {
 		return ids.ErrCatalogReplaced
 	}
 	if t.SnapshotSet || e.Visibility.FullXIDLocked(t.Ref) != 0 || len(t.Savepoints) != 0 {
-		return SQLError("25001", "SET TRANSACTION SNAPSHOT must be called before any query")
+		return sqlstate.New("25001", "SET TRANSACTION SNAPSHOT must be called before any query")
 	}
 	if !t.Isolation.Stable() {
-		return SQLError("0A000", "a snapshot-importing transaction must have isolation level SERIALIZABLE or REPEATABLE READ")
+		return sqlstate.New("0A000", "a snapshot-importing transaction must have isolation level SERIALIZABLE or REPEATABLE READ")
 	}
 	if strings.IndexFunc(token, func(r rune) bool { return !(r >= '0' && r <= '9' || r >= 'A' && r <= 'F' || r == '-') }) >= 0 {
-		return SQLError("22023", "invalid snapshot identifier: \""+token+"\"")
+		return sqlstate.New("22023", "invalid snapshot identifier: \""+token+"\"")
 	}
 	// PostgreSQL's legal empty identifier names its snapshot directory rather
 	// than a missing export. Preserve the released diagnostic without filesystem
 	// access or using native persistence as snapshot transport.
 	if token == "" {
-		return SQLError("XX000", `could not read file "pg_snapshots/": Is a directory`)
+		return sqlstate.New("XX000", `could not read file "pg_snapshots/": Is a directory`)
 	}
 	record := e.Cluster.snapshots[token]
 	if record == nil {
-		return SQLError("42704", "snapshot \""+token+"\" does not exist")
+		return sqlstate.New("42704", "snapshot \""+token+"\" does not exist")
 	}
 	if t.Isolation == session.Serializable {
 		if record.isolation != session.Serializable {
-			return SQLError("0A000", "a serializable transaction cannot import a snapshot from a non-serializable transaction")
+			return sqlstate.New("0A000", "a serializable transaction cannot import a snapshot from a non-serializable transaction")
 		}
 		if !t.ReadOnly && record.readOnly {
-			return SQLError("0A000", "a non-read-only serializable transaction cannot import a snapshot from a read-only transaction")
+			return sqlstate.New("0A000", "a non-read-only serializable transaction cannot import a snapshot from a read-only transaction")
 		}
 	}
 	if record.source != e {
-		return SQLError("0A000", "cannot import a snapshot from a different database")
+		return sqlstate.New("0A000", "cannot import a snapshot from a different database")
 	}
 	if record.aborted {
 		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "55000", Message: "could not import the requested snapshot", Detail: fmt.Sprintf("The source process with PID %d is not running anymore.", record.pid)}
 	}
 	if t.Isolation == session.Serializable && t.ReadOnly && t.Deferrable {
-		return SQLError("0A000", "a snapshot-importing transaction must not be READ ONLY DEFERRABLE")
+		return sqlstate.New("0A000", "a snapshot-importing transaction must not be READ ONLY DEFERRABLE")
 	}
 	if _, err := e.Visibility.SnapshotLocked(t.Ref, false); err != nil {
 		return err

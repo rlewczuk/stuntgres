@@ -79,15 +79,15 @@ func (s *logicalSlot) activePID() int32 {
 }
 
 func slotMissing(name string) error {
-	return SQLError("42704", fmt.Sprintf(`replication slot "%s" does not exist`, name))
+	return sqlstate.New("42704", fmt.Sprintf(`replication slot "%s" does not exist`, name))
 }
 
 func slotActive(s *logicalSlot) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "55006", Message: fmt.Sprintf(`replication slot "%s" is active for PID %d`, s.name, s.activePID())}
+	return sqlstate.New("55006", fmt.Sprintf(`replication slot "%s" is active for PID %d`, s.name, s.activePID()))
 }
 
 func logicalWALRequired() error {
-	return SQLError("55000", `logical decoding requires "wal_level" >= "logical"`)
+	return sqlstate.New("55000", `logical decoding requires "wal_level" >= "logical"`)
 }
 
 // acquireSlotLocked makes token the slot's holder, as ReplicationSlotAcquire

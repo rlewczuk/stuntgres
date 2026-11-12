@@ -28,13 +28,13 @@ func RelationshipOnly(actions []parser.AlterTableAction) bool {
 
 func RelationshipChildKind(child *catalog.Relation, action parser.AlterTableActionKind) error {
 	if action == parser.InheritTable && child.OfType != (ids.ObjectAddress{}) {
-		return sqlError("42809", "cannot change inheritance of typed table")
+		return sqlstate.New("42809", "cannot change inheritance of typed table")
 	}
 	if child.Membership != nil {
-		return sqlError("42809", "cannot change inheritance of a partition")
+		return sqlstate.New("42809", "cannot change inheritance of a partition")
 	}
 	if action == parser.InheritTable && child.Partition != nil {
-		return sqlError("42809", "cannot change inheritance of partitioned table")
+		return sqlstate.New("42809", "cannot change inheritance of partitioned table")
 	}
 	if child.RelationKind == catalog.ForeignRelation {
 		return nil
@@ -69,10 +69,10 @@ func AttachInheritance(ctx context.Context, view catalog.Read, child, parent *ca
 		return nil, err
 	}
 	if parent.Partition != nil {
-		return nil, sqlError("42809", fmt.Sprintf(`cannot inherit from partitioned table "%s"`, parent.Name()))
+		return nil, sqlstate.New("42809", fmt.Sprintf(`cannot inherit from partitioned table "%s"`, parent.Name()))
 	}
 	if parent.Membership != nil {
-		return nil, sqlError("42809", "cannot inherit from a partition")
+		return nil, sqlstate.New("42809", "cannot inherit from a partition")
 	}
 	if parent.RelationKind != catalog.ForeignRelation {
 		if err := analyze.TableKindError(parent, "INHERIT"); err != nil {
@@ -85,10 +85,10 @@ func AttachInheritance(ctx context.Context, view catalog.Read, child, parent *ca
 		return nil, fmt.Errorf("stuntgres: missing inheritance namespace")
 	}
 	if pns.Temporary != (ids.SessionToken{}) && pns.Temporary != cns.Temporary {
-		return nil, sqlError("42809", fmt.Sprintf(`cannot inherit from temporary relation "%s"`, parent.Name()))
+		return nil, sqlstate.New("42809", fmt.Sprintf(`cannot inherit from temporary relation "%s"`, parent.Name()))
 	}
 	if child.Inheritance.HasParent(parent.Address()) {
-		return nil, sqlError("42P07", fmt.Sprintf(`relation "%s" would be inherited from more than once`, parent.Name()))
+		return nil, sqlstate.New("42P07", fmt.Sprintf(`relation "%s" would be inherited from more than once`, parent.Name()))
 	}
 	if parent.Address() == child.Address() || InheritedForeignKeyDescendant(view, parent, child.Address()) {
 		return nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P07", Message: "circular inheritance not allowed", Detail: fmt.Sprintf(`"%s" is already a child of "%s".`, parent.Name(), child.Name())}
@@ -97,17 +97,17 @@ func AttachInheritance(ctx context.Context, view catalog.Read, child, parent *ca
 	for i, column := range parent.Columns {
 		slot, ok := child.Index[column.Name]
 		if !ok {
-			return nil, sqlError("42804", fmt.Sprintf(`child table is missing column "%s"`, column.Name))
+			return nil, sqlstate.New("42804", fmt.Sprintf(`child table is missing column "%s"`, column.Name))
 		}
 		actual := child.Columns[slot]
 		if column.Usage.Type != actual.Usage.Type || column.Usage.Typmod != actual.Usage.Typmod {
-			return nil, sqlError("42804", fmt.Sprintf(`child table "%s" has different type for column "%s"`, child.Name(), column.Name))
+			return nil, sqlstate.New("42804", fmt.Sprintf(`child table "%s" has different type for column "%s"`, child.Name(), column.Name))
 		}
 		if column.Usage.Collation.ID != actual.Usage.Collation.ID {
-			return nil, sqlError("42P21", fmt.Sprintf(`child table "%s" has different collation for column "%s"`, child.Name(), column.Name))
+			return nil, sqlstate.New("42P21", fmt.Sprintf(`child table "%s" has different collation for column "%s"`, child.Name(), column.Name))
 		}
 		if !column.Nullable && actual.Nullable && slices.ContainsFunc(parent.Constraints.NotNull, func(c catalog.NotNullConstraint) bool { return c.Attribute == parent.Attributes[i] && !c.NoInherit }) {
-			return nil, sqlError("42804", fmt.Sprintf(`column "%s" in child table "%s" must be marked NOT NULL`, column.Name, child.Name()))
+			return nil, sqlstate.New("42804", fmt.Sprintf(`column "%s" in child table "%s" must be marked NOT NULL`, column.Name, child.Name()))
 		}
 		pg, parentGenerated := parent.ColumnMeta.Generations[parent.Attributes[i]]
 		cg, childGenerated := child.ColumnMeta.Generations[child.Attributes[slot]]
@@ -116,7 +116,7 @@ func AttachInheritance(ctx context.Context, view catalog.Read, child, parent *ca
 			if parentGenerated {
 				must = "must"
 			}
-			return nil, sqlError("42804", fmt.Sprintf(`column "%s" in child table %s be a generated column`, column.Name, must))
+			return nil, sqlstate.New("42804", fmt.Sprintf(`column "%s" in child table %s be a generated column`, column.Name, must))
 		}
 		if parentGenerated && pg.Kind != cg.Kind {
 			// ALTER INHERIT uses datatype_mismatch; CREATE uses invalid_column_definition.
@@ -133,14 +133,14 @@ func AttachInheritance(ctx context.Context, view catalog.Read, child, parent *ca
 		attribute := child.Attributes[mapper.TargetSlots[parent.IndexForAttribute(required.Attribute)]]
 		at := slices.IndexFunc(child.Constraints.NotNull, func(c catalog.NotNullConstraint) bool { return c.Attribute == attribute })
 		if at < 0 {
-			return nil, sqlError("42804", fmt.Sprintf(`child table is missing constraint "%s"`, required.Name))
+			return nil, sqlstate.New("42804", fmt.Sprintf(`child table is missing constraint "%s"`, required.Name))
 		}
 		actual := child.Constraints.NotNull[at]
 		if actual.NoInherit {
-			return nil, sqlError("42P17", fmt.Sprintf(`constraint "%s" conflicts with non-inherited constraint on child table "%s"`, actual.Name, child.Name()))
+			return nil, sqlstate.New("42P17", fmt.Sprintf(`constraint "%s" conflicts with non-inherited constraint on child table "%s"`, actual.Name, child.Name()))
 		}
 		if !required.NotValid && actual.NotValid {
-			return nil, sqlError("42P17", fmt.Sprintf(`constraint "%s" conflicts with NOT VALID constraint on child table "%s"`, actual.Name, child.Name()))
+			return nil, sqlstate.New("42P17", fmt.Sprintf(`constraint "%s" conflicts with NOT VALID constraint on child table "%s"`, actual.Name, child.Name()))
 		}
 	}
 	for _, required := range parent.Constraints.Check {
@@ -149,7 +149,7 @@ func AttachInheritance(ctx context.Context, view catalog.Read, child, parent *ca
 		}
 		at := slices.IndexFunc(child.Constraints.Check, func(c catalog.CheckConstraint) bool { return c.Name == required.Name })
 		if at < 0 {
-			return nil, sqlError("42804", fmt.Sprintf(`child table is missing constraint "%s"`, required.Name))
+			return nil, sqlstate.New("42804", fmt.Sprintf(`child table is missing constraint "%s"`, required.Name))
 		}
 		actual := child.Constraints.Check[at]
 		mapped, err := stored.RemapLikeExpression(&mapper, required.Expression, child, view)
@@ -161,16 +161,16 @@ func AttachInheritance(ctx context.Context, view catalog.Read, child, parent *ca
 			return nil, err
 		}
 		if !same {
-			return nil, sqlError("42804", fmt.Sprintf(`child table "%s" has different definition for check constraint "%s"`, child.Name(), required.Name))
+			return nil, sqlstate.New("42804", fmt.Sprintf(`child table "%s" has different definition for check constraint "%s"`, child.Name(), required.Name))
 		}
 		if actual.NoInherit {
-			return nil, sqlError("42P17", fmt.Sprintf(`constraint "%s" conflicts with non-inherited constraint on child table "%s"`, required.Name, child.Name()))
+			return nil, sqlstate.New("42P17", fmt.Sprintf(`constraint "%s" conflicts with non-inherited constraint on child table "%s"`, required.Name, child.Name()))
 		}
 		if !required.NotEnforced && actual.NotEnforced {
-			return nil, sqlError("42P17", fmt.Sprintf(`constraint "%s" conflicts with NOT ENFORCED constraint on child table "%s"`, required.Name, child.Name()))
+			return nil, sqlstate.New("42P17", fmt.Sprintf(`constraint "%s" conflicts with NOT ENFORCED constraint on child table "%s"`, required.Name, child.Name()))
 		}
 		if !required.NotValid && actual.NotValid {
-			return nil, sqlError("42P17", fmt.Sprintf(`constraint "%s" conflicts with NOT VALID constraint on child table "%s"`, required.Name, child.Name()))
+			return nil, sqlstate.New("42P17", fmt.Sprintf(`constraint "%s" conflicts with NOT VALID constraint on child table "%s"`, required.Name, child.Name()))
 		}
 	}
 	g := catalog.CloneInheritance(child.Inheritance)
@@ -182,14 +182,14 @@ func AttachInheritance(ctx context.Context, view catalog.Read, child, parent *ca
 		seqno = g.Parents[len(g.Parents)-1].Seqno
 	}
 	if seqno == math.MaxInt32 {
-		return nil, sqlError("54000", "too many inheritance parents")
+		return nil, sqlstate.New("54000", "too many inheritance parents")
 	}
 	g.Parents = append(g.Parents, catalog.InheritanceParent{Relation: parent.Address(), Seqno: seqno + 1})
 	for i, attribute := range parent.Attributes {
 		target := child.Attributes[mapper.TargetSlots[i]]
 		p := g.Columns[target]
 		if len(p.Origins) >= math.MaxInt16 {
-			return nil, sqlError("54000", "too many inheritance parents")
+			return nil, sqlstate.New("54000", "too many inheritance parents")
 		}
 		p.Origins = append(slices.Clone(p.Origins), catalog.InheritanceOrigin{Parent: parent.Address(), Attribute: attribute})
 		var err error
@@ -206,7 +206,7 @@ func AttachInheritance(ctx context.Context, view catalog.Read, child, parent *ca
 		target := child.Attributes[mapper.TargetSlots[parent.IndexForAttribute(c.Attribute)]]
 		p := g.NotNull[target]
 		if p.Count() >= math.MaxInt16 {
-			return nil, sqlError("54000", "too many inheritance parents")
+			return nil, sqlstate.New("54000", "too many inheritance parents")
 		}
 		p.Origins = append(slices.Clone(p.Origins), catalog.InheritanceOrigin{Parent: parent.Address(), Attribute: c.Attribute, Constraint: c.OID})
 		g.NotNull[target] = p
@@ -217,7 +217,7 @@ func AttachInheritance(ctx context.Context, view catalog.Read, child, parent *ca
 		}
 		p := g.Checks[c.Name]
 		if p.Count() >= math.MaxInt16 {
-			return nil, sqlError("54000", "too many inheritance parents")
+			return nil, sqlstate.New("54000", "too many inheritance parents")
 		}
 		p.Origins = append(slices.Clone(p.Origins), catalog.InheritanceOrigin{Parent: parent.Address(), Constraint: c.OID})
 		g.Checks[c.Name] = p
@@ -236,7 +236,7 @@ func DetachInheritance(view catalog.Read, child, parent *catalog.Relation, paren
 		return nil, ids.ErrCatalogReplaced
 	}
 	if !child.Inheritance.HasParent(parent.Address()) {
-		return nil, sqlError("42P01", fmt.Sprintf(`relation "%s" is not a parent of relation "%s"`, parent.Name(), child.Name()))
+		return nil, sqlstate.New("42P01", fmt.Sprintf(`relation "%s" is not a parent of relation "%s"`, parent.Name(), child.Name()))
 	}
 	g := catalog.CloneInheritance(child.Inheritance)
 	g.Parents = slices.DeleteFunc(g.Parents, func(p catalog.InheritanceParent) bool { return p.Relation == parent.Address() })

@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 var jsonArrayAggregateNames = [...]string{"json_agg", "jsonb_agg", "json_agg_strict", "jsonb_agg_strict", "json_arrayagg"}
@@ -131,7 +133,7 @@ func resolveJSONArrayAggregateSignature(b Binder, raw parser.AggregateExpr, name
 	if options := raw.JSON; options != nil {
 		if options.Returning != nil {
 			if options.Returning.Setof {
-				return fail(sqlError("0A000", "returning SETOF types is not supported in SQL/JSON functions"))
+				return fail(sqlstate.New("0A000", "returning SETOF types is not supported in SQL/JSON functions"))
 			}
 			returning, err = b.JSONReturningType(*options.Returning)
 			if err != nil {

@@ -48,7 +48,7 @@ func (h *plHost) Dynamic(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 		return failure(err)
 	}
 	if value.IsNull() {
-		return failure(SQLError("22004", "query string argument of EXECUTE is null"))
+		return failure(sqlstate.New("22004", "query string argument of EXECUTE is null"))
 	}
 	command, err := s.plValueText(value)
 	if err != nil {
@@ -89,7 +89,7 @@ func (h *plHost) Dynamic(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 	}
 	if checked.ReturnQuery {
 		if len(statements) == 0 {
-			return failure(SQLError("42601", "empty query does not return tuples"))
+			return failure(sqlstate.New("42601", "empty query does not return tuples"))
 		}
 		processed := int64(len(*run.Values) - sinkStart)
 		f.SetRowCount(processed)
@@ -103,13 +103,13 @@ func (h *plHost) Dynamic(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 		return nil
 	}
 	if !final.descriptor {
-		return failure(SQLError("42601", "INTO used with a command that cannot return data"))
+		return failure(sqlstate.New("42601", "INTO used with a command that cannot return data"))
 	}
 	if checked.Strict && final.count != 1 {
 		if final.count == 0 {
-			return failure(SQLError("P0002", "query returned no rows"))
+			return failure(sqlstate.New("P0002", "query returned no rows"))
 		}
-		return failure(SQLError("P0003", "query returned more than one row"))
+		return failure(sqlstate.New("P0003", "query returned more than one row"))
 	}
 	if len(checked.Targets) == 1 {
 		target := checked.Targets[0]
@@ -137,7 +137,7 @@ func (h *plHost) Dynamic(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 func (h *plHost) dynamicCommand(run *proc.PLRun, statement parser.Statement, command string, inputs []sqltype.Usage, parameters []sqltype.Value, capture, set bool) (out plDynamicResult, err error) {
 	s := h.s
 	if _, ok := statement.(*parser.TransactionControl); ok {
-		return out, SQLError("0A000", "EXECUTE of transaction commands is not implemented")
+		return out, sqlstate.New("0A000", "EXECUTE of transaction commands is not implemented")
 	}
 	live := routineLive{parent: s.routineLive, query: command}
 	s.routineLive = &live
@@ -247,7 +247,7 @@ func (h *plHost) dynamicCommand(run *proc.PLRun, statement parser.Statement, com
 		out.processed = result.Count
 	}
 	if set && !out.descriptor {
-		return out, SQLError("42601", "query does not return tuples")
+		return out, sqlstate.New("42601", "query does not return tuples")
 	}
 	return out, nil
 }

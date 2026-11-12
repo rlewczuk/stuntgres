@@ -8,6 +8,8 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // PolicyCarrier retains the actual immutable condition and its complete frozen
@@ -81,7 +83,7 @@ func PolicyDisplay(ctx context.Context, view catalog.Read, relation *catalog.Rel
 		return "", fmt.Errorf("stuntgres: foreign policy carrier")
 	}
 	if relation == nil && policy.expression.Properties().RowDependent {
-		return "", sqlError("22023", "expression contains variables")
+		return "", sqlstate.New("22023", "expression contains variables")
 	}
 	r := NewQueryRenderer(policy.presentation)
 	presentation.Deparse, presentation.Rule, presentation.Policy = true, true, true

@@ -85,7 +85,7 @@ func stageCommentLocked(e *core.Engine, scope *core.StatementScope, s *parser.Co
 			}
 		}
 		if resolved.Domain() == nil {
-			return nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42704", Message: fmt.Sprintf(`text search dictionary "%s" does not exist`, catalog.ObjectNameText(s.Name))}
+			return nil, sqlstate.New("42704", fmt.Sprintf(`text search dictionary "%s" does not exist`, catalog.ObjectNameText(s.Name)))
 		}
 	}
 	host := RoutineHost{core.DDLHost{E: e, Op: op}}

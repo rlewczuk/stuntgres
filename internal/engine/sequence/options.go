@@ -8,6 +8,8 @@ import (
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // TypeLimits returns the bounds and SQL name of a sequence data type.
@@ -30,7 +32,7 @@ func defaultBounds(id sqltype.ID, inc int64) (int64, int64) {
 
 // OptionError is an invalid_parameter_value sequence option error.
 func OptionError(format string, args ...any) error {
-	return sqlError("22023", fmt.Sprintf(format, args...))
+	return sqlstate.New("22023", fmt.Sprintf(format, args...))
 }
 
 // BindOptions validates CREATE or ALTER SEQUENCE options against old
@@ -183,7 +185,7 @@ func reserve(o catalog.SequenceOptions, g *storage.SequenceGenerator, name strin
 			if o.Increment < 0 {
 				which, bound = "minimum", o.Min
 			}
-			return 0, 0, sqlError("2200H", fmt.Sprintf(`nextval: reached %s value of sequence "%s" (%d)`, which, name, bound))
+			return 0, 0, sqlstate.New("2200H", fmt.Sprintf(`nextval: reached %s value of sequence "%s" (%d)`, which, name, bound))
 		}
 		first = v
 	}

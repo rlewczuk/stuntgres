@@ -77,7 +77,7 @@ func (c *CopyBinaryCursor) Next(ctx context.Context, dst []sqltype.Value) (bool,
 		return false, nil
 	}
 	if int(count) != len(c.binding.Targets) {
-		return false, c.Diagnostic(sqlError("22P04", fmt.Sprintf("row field count is %d, expected %d", count, len(c.binding.Targets))))
+		return false, c.Diagnostic(sqlstate.New("22P04", fmt.Sprintf("row field count is %d, expected %d", count, len(c.binding.Targets))))
 	}
 	copy(c.defaults, c.omitted)
 	for i, target := range c.binding.Targets {

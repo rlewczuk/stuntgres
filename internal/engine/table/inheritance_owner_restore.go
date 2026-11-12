@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 const RestoreInheritedOwnerBoundary = "restore accepts only immediately paired table declaration ownership"
@@ -21,7 +23,7 @@ type RestoredInheritedOwner struct {
 // members) the current superuser created, for an immediately following transfer.
 func CaptureInheritedOwner(view access.View, created ids.ObjectRef, owner authorization.PrincipalRef) (RestoredInheritedOwner, error) {
 	reject := func() (RestoredInheritedOwner, error) {
-		return RestoredInheritedOwner{}, sqlError("0A000", RestoreInheritedOwnerBoundary)
+		return RestoredInheritedOwner{}, sqlstate.New("0A000", RestoreInheritedOwnerBoundary)
 	}
 	tbl, ok := view.Catalog.Relation(created.Address)
 	if !ok || tbl.RelationKind != catalog.TableRelation || tbl.Partition != nil || tbl.Membership != nil {
@@ -53,7 +55,7 @@ func InheritedOwnerShape(raw *parser.AlterOwner, pair RestoredInheritedOwner) bo
 // InheritedOwnerDirective checks that pair's creator, a superuser, is the
 // current user and that raw hands the relation to pair's captured owner.
 func InheritedOwnerDirective(view access.View, raw *parser.AlterOwner, pair RestoredInheritedOwner) error {
-	reject := func() error { return sqlError("0A000", RestoreInheritedOwnerBoundary) }
+	reject := func() error { return sqlstate.New("0A000", RestoreInheritedOwnerBoundary) }
 	actor, err := view.Roles.Descriptor(view.State.CurrentUser)
 	if err != nil {
 		return err
@@ -74,7 +76,7 @@ func InheritedOwnerDirective(view access.View, raw *parser.AlterOwner, pair Rest
 // InheritedOwnerTarget checks that ref, the relation raw names, is pair's
 // permanent ordinary table, still owned by its creator.
 func InheritedOwnerTarget(view catalog.Read, ref ids.ObjectRef, pair RestoredInheritedOwner) error {
-	reject := func() error { return sqlError("0A000", RestoreInheritedOwnerBoundary) }
+	reject := func() error { return sqlstate.New("0A000", RestoreInheritedOwnerBoundary) }
 	if ref != pair.Ref {
 		return reject()
 	}

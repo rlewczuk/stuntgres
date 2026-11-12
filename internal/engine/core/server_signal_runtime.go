@@ -32,10 +32,10 @@ func (h *statementHost) ServerSignalValue(kind functions.ServerSignalKind, pid i
 	default:
 		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid server signal kind")
 	}
-	return sqltype.Value{}, &sqlstate.Error{
-		Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000",
-		Message: kind.Name() + " " + mechanism + " is unsupported in embedded mode",
-	}
+	return sqltype.Value{}, sqlstate.New(
+		"0A000",
+		kind.Name()+" "+mechanism+" is unsupported in embedded mode")
+
 }
 
 // The cluster mutex owns target publication. Registry locks are released before

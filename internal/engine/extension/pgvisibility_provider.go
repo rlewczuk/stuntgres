@@ -93,7 +93,7 @@ func (p *PgvisibilityProvider) Stage(stage Stage, ext *catalog.Extension, owner 
 		address := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}
 		proc := &catalog.Procedure{ObjectAddress: address, ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: member.Name, Signature: member.Signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: member.Result, Volatility: expr.Volatile, Strict: true, Installed: member.Declaration, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: member.Source, Binary: "$libdir/pg_visibility", HasBinary: true}, Implementation: p}
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf("function %q already exists with same argument types", proc.Name())}
+			return sqlstate.New("42723", fmt.Sprintf("function %q already exists with same argument types", proc.Name()))
 		}
 		proc.ACL, err = stage.RoutineCreationACLWithoutPublic(owner, ext.TargetNamespace)
 		if err != nil {

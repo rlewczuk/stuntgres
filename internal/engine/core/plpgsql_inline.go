@@ -7,11 +7,13 @@ import (
 	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func (e *Engine) executeDO(s *StatementScope, raw *parser.Do, count int) (Result, error) {
 	if count != 0 {
-		return Result{}, SQLError("42P02", "there is no parameter $1")
+		return Result{}, sqlstate.New("42P02", "there is no parameter $1")
 	}
 	e.Mu.Lock()
 	auth, err := e.AuthorizationLocked(s.Op)
@@ -27,7 +29,7 @@ func (e *Engine) executeDO(s *StatementScope, raw *parser.Do, count int) (Result
 	handler, ok := auth.Catalog.Get(language.Inline).(*catalog.Procedure)
 	if !ok || handler.PLHandler != catalog.PLInlineHandler {
 		e.Mu.Unlock()
-		return Result{}, SQLError("0A000", fmt.Sprintf("language %q does not support inline code execution", language.Name()))
+		return Result{}, sqlstate.New("0A000", fmt.Sprintf("language %q does not support inline code execution", language.Name()))
 	}
 	if err = catalog.ValidatePLHandler(auth.Catalog, handler); err != nil {
 		e.Mu.Unlock()

@@ -26,11 +26,11 @@ func CheckTruncate(a access.View, env access.Environment, ref ids.ObjectRef, d *
 			return err
 		}
 		if _, ok := handler.Wrapper.(catalog.ForeignTruncater); !ok {
-			return sqlError("0A000", fmt.Sprintf("cannot truncate foreign table %q", d.Name()))
+			return sqlstate.New("0A000", fmt.Sprintf("cannot truncate foreign table %q", d.Name()))
 		}
 	}
 	if d.RelationKind != catalog.TableRelation && d.RelationKind != catalog.PartitionedRelation && d.RelationKind != catalog.ForeignRelation {
-		return sqlError("42809", fmt.Sprintf("%q is not a table", d.Name()))
+		return sqlstate.New("42809", fmt.Sprintf("%q is not a table", d.Name()))
 	}
 	if privilege {
 		if err := a.Check(env, access.Requirement{Object: ref, Privileges: authorization.TruncatePrivilege}); err != nil {
@@ -54,10 +54,10 @@ func GuardedCatalogMutationError(a access.View, d *catalog.Relation, truncate bo
 		return err
 	}
 	if actor.Superuser {
-		return sqlError("0A000", "catalog source mutation is unsupported")
+		return sqlstate.New("0A000", "catalog source mutation is unsupported")
 	}
 	if truncate {
-		return sqlError("42501", fmt.Sprintf("permission denied: %q is a system catalog", d.Name()))
+		return sqlstate.New("42501", fmt.Sprintf("permission denied: %q is a system catalog", d.Name()))
 	}
-	return sqlError("42501", "permission denied for table "+d.Name())
+	return sqlstate.New("42501", "permission denied for table "+d.Name())
 }

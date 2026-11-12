@@ -70,10 +70,10 @@ func PlanPolicy(h Host, auth ddl.Authority, stmt parser.Statement, locked ids.Ob
 		return RelationChange{}, err
 	}
 	if old.RelationKind == catalog.CatalogRelation {
-		return RelationChange{}, sqlError("42501", fmt.Sprintf(`permission denied: "%s" is a system catalog`, old.Name()))
+		return RelationChange{}, sqlstate.New("42501", fmt.Sprintf(`permission denied: "%s" is a system catalog`, old.Name()))
 	}
 	if old.RelationKind != catalog.TableRelation && old.RelationKind != catalog.PartitionedRelation {
-		return RelationChange{}, sqlError("42809", fmt.Sprintf(`"%s" is not a table`, old.Name()))
+		return RelationChange{}, sqlstate.New("42809", fmt.Sprintf(`"%s" is not a table`, old.Name()))
 	}
 	var using, check *stored.Policy
 	if !drop {

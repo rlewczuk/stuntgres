@@ -45,15 +45,15 @@ func AlterDefaultSlot(old *catalog.Relation, column parser.Identifier, action pa
 		}
 	}
 	if catalog.IsSystemColumn(column.Text) {
-		return 0, sqlError("0A000", fmt.Sprintf(`cannot alter system column "%s"`, column.Text))
+		return 0, sqlstate.New("0A000", fmt.Sprintf(`cannot alter system column "%s"`, column.Text))
 	}
 	slot, exists := old.Index[column.Text]
 	if !exists {
-		return 0, sqlError("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, column.Text, old.Name()))
+		return 0, sqlstate.New("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, column.Text, old.Name()))
 	}
 	attr := old.Attributes[slot]
 	if _, generated := old.ColumnMeta.Generations[attr]; generated {
-		diagnostic := sqlError("42601", fmt.Sprintf(`column "%s" of relation "%s" is a generated column`, column.Text, old.Name())).(*sqlstate.Error)
+		diagnostic := sqlstate.New("42601", fmt.Sprintf(`column "%s" of relation "%s" is a generated column`, column.Text, old.Name()))
 		diagnostic.Hint = "Use ALTER TABLE ... ALTER COLUMN ... SET EXPRESSION instead."
 		if action == parser.DropDefault {
 			diagnostic.Hint = "Use ALTER TABLE ... ALTER COLUMN ... DROP EXPRESSION instead."
@@ -61,7 +61,7 @@ func AlterDefaultSlot(old *catalog.Relation, column parser.Identifier, action pa
 		return 0, diagnostic
 	}
 	if _, ok := old.ColumnMeta.Identities[attr]; ok {
-		diagnostic := sqlError("42601", fmt.Sprintf(`column "%s" of relation "%s" is an identity column`, column.Text, old.Name())).(*sqlstate.Error)
+		diagnostic := sqlstate.New("42601", fmt.Sprintf(`column "%s" of relation "%s" is an identity column`, column.Text, old.Name()))
 		if action == parser.DropDefault {
 			diagnostic.Hint = "Use ALTER TABLE ... ALTER COLUMN ... DROP IDENTITY instead."
 		}

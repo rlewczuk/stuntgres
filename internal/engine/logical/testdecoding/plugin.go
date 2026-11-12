@@ -64,7 +64,7 @@ func (p *plugin) Startup(s logical.Startup) (logical.Options, error) {
 }
 
 func diagnostic(message string) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: message}
+	return sqlstate.New("22023", message)
 }
 
 func badBoolean(o logical.Option) error {

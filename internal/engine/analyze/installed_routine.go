@@ -12,6 +12,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // InstalledRoutine resolves the namespace path first, so its lookup errors
@@ -499,7 +501,7 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 				return nil, expr.ErrorAt("0A000", "set-returning functions are not allowed in EXECUTE parameters", c.Pos)
 			}
 			if b.Consumer.PolicyConsumer && b.Query.Frame == 0 {
-				return nil, sqlError("0A000", "set-returning functions are not allowed in policy expressions")
+				return nil, sqlstate.New("0A000", "set-returning functions are not allowed in policy expressions")
 			}
 			if err := b.AdmitSetReturning(c.Pos); err != nil {
 				return nil, err
@@ -530,7 +532,7 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 				return nil, expr.ErrorAt("0A000", "set-returning functions are not allowed in EXECUTE parameters", c.Pos)
 			}
 			if b.Consumer.PolicyConsumer && b.Query.Frame == 0 {
-				return nil, sqlError("0A000", "set-returning functions are not allowed in policy expressions")
+				return nil, sqlstate.New("0A000", "set-returning functions are not allowed in policy expressions")
 			}
 			if err := b.AdmitSetReturning(c.Pos); err != nil {
 				return nil, err
@@ -551,7 +553,7 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 				return nil, expr.ErrorAt("0A000", "set-returning functions are not allowed in EXECUTE parameters", c.Pos)
 			}
 			if b.Consumer.PolicyConsumer && b.Query.Frame == 0 {
-				return nil, sqlError("0A000", "set-returning functions are not allowed in policy expressions")
+				return nil, sqlstate.New("0A000", "set-returning functions are not allowed in policy expressions")
 			}
 			if err := b.AdmitSetReturning(c.Pos); err != nil {
 				return nil, err
@@ -601,7 +603,7 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 				return nil, expr.ErrorAt("0A000", "set-returning functions are not allowed in EXECUTE parameters", c.Pos)
 			}
 			if b.Consumer.PolicyConsumer && b.Query.Frame == 0 {
-				return nil, sqlError("0A000", "set-returning functions are not allowed in policy expressions")
+				return nil, sqlstate.New("0A000", "set-returning functions are not allowed in policy expressions")
 			}
 			if err := b.AdmitSetReturning(c.Pos); err != nil {
 				return nil, err
@@ -670,7 +672,7 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 				return nil, expr.ErrorAt("0A000", "set-returning functions are not allowed in EXECUTE parameters", c.Pos)
 			}
 			if b.Consumer.PolicyConsumer && b.Query.Frame == 0 {
-				return nil, sqlError("0A000", "set-returning functions are not allowed in policy expressions")
+				return nil, sqlstate.New("0A000", "set-returning functions are not allowed in policy expressions")
 			}
 			if err := b.AdmitSetReturning(c.Pos); err != nil {
 				return nil, err
@@ -758,7 +760,7 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 				return nil, expr.ErrorAt("0A000", "set-returning functions are not allowed in EXECUTE parameters", c.Pos)
 			}
 			if b.Consumer.PolicyConsumer && b.Query.Frame == 0 {
-				return nil, sqlError("0A000", "set-returning functions are not allowed in policy expressions")
+				return nil, sqlstate.New("0A000", "set-returning functions are not allowed in policy expressions")
 			}
 			if err := b.AdmitSetReturning(c.Pos); err != nil {
 				return nil, err
@@ -789,7 +791,7 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 			return nil, expr.ErrorAt("0A000", "set-returning functions are not allowed in EXECUTE parameters", c.Pos)
 		}
 		if b.Consumer.PolicyConsumer && b.Query.Frame == 0 {
-			return nil, sqlError("0A000", "set-returning functions are not allowed in policy expressions")
+			return nil, sqlstate.New("0A000", "set-returning functions are not allowed in policy expressions")
 		}
 		if err := b.AdmitSetReturning(c.Pos); err != nil {
 			return nil, err

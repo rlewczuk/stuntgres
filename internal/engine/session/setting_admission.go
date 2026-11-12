@@ -105,7 +105,7 @@ func (op *Operation) CommandError(err error) error {
 			return &copy
 		}
 		if errors.Is(cause, StatementTimeoutCause) {
-			return sqlError("57014", "canceling statement due to statement timeout")
+			return sqlstate.New("57014", "canceling statement due to statement timeout")
 		}
 	}
 	return op.fatalError(err)

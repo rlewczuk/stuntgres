@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func bindJSONObjectAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (expr.Expr, sqltype.Usage, error) {
@@ -186,14 +188,14 @@ func resolveSQLJSONObjectAggregate(b Binder, raw parser.AggregateExpr, name pars
 	id := sqltype.JSON
 	if options.Returning != nil {
 		if options.Returning.Setof {
-			return fail(sqlError("0A000", "returning SETOF types is not supported in SQL/JSON functions"))
+			return fail(sqlstate.New("0A000", "returning SETOF types is not supported in SQL/JSON functions"))
 		}
 		returning, err = b.JSONReturningType(*options.Returning)
 		if err != nil {
 			return fail(err)
 		}
 		if JSONReturningPseudoType(returning.Type) {
-			return fail(sqlError("0A000", "returning pseudo-types is not supported in SQL/JSON functions"))
+			return fail(sqlstate.New("0A000", "returning pseudo-types is not supported in SQL/JSON functions"))
 		}
 		if returning.Type.ID() == sqltype.JSONB {
 			id = sqltype.JSONB

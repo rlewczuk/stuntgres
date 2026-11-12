@@ -13,7 +13,7 @@ func TestTimezoneReviewIntervalDecodedField(t *testing.T) {
 	for _, text := range []string{"@", "@ ", "@ ago", "@  ago", "ago"} {
 		t.Run(text, func(t *testing.T) {
 			_, err := DecodeZoneInterval(text, "", -1)
-			want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22007", Message: "invalid input syntax for type interval: \"" + text + "\""}
+			want := sqlstate.New("22007", "invalid input syntax for type interval: \""+text+"\"")
 			var got *sqlstate.Error
 			if !errors.As(err, &got) || !reflect.DeepEqual(got, want) {
 				t.Fatalf("diagnostic = %#v (%v), want %#v", got, err, want)
@@ -35,7 +35,7 @@ func TestTimezoneReviewIntervalSettingDecoderErrors(t *testing.T) {
 		{"9223372036854775808 microseconds", "22015", `interval field value out of range: "9223372036854775808 microseconds"`},
 	} {
 		zone, detail, err := ParseSessionZone("INTERVAL '" + tc.text + "'")
-		want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: tc.code, Message: tc.message}
+		want := sqlstate.New(tc.code, tc.message)
 		var got *sqlstate.Error
 		if zone != nil || detail != "" || !errors.As(err, &got) || !reflect.DeepEqual(got, want) {
 			t.Fatalf("setting %q = %v, %q, %#v (%v), want %#v", tc.text, zone, detail, got, err, want)

@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/parser"
 	"unicode/utf8"
+
+	"stuntgres/internal/sqlstate"
 )
 
 const RestoreIndexStorageBoundary = "restore accepts only canonical pg_attribute index storage repairs"
@@ -21,7 +23,7 @@ type RestoredIndexStorage struct {
 
 func RestoreIndexStorageSyntax(raw *parser.Update) (parser.ObjectName, int32, RestoredIndexStorage, error) {
 	reject := func() (parser.ObjectName, int32, RestoredIndexStorage, error) {
-		return parser.ObjectName{}, 0, RestoredIndexStorage{}, sqlError("0A000", RestoreIndexStorageBoundary)
+		return parser.ObjectName{}, 0, RestoredIndexStorage{}, sqlstate.New("0A000", RestoreIndexStorageBoundary)
 	}
 	if len(raw.Name.Parts) != 2 || raw.Name.Parts[0].Text != "pg_catalog" || raw.Name.Parts[1].Text != "pg_attribute" || raw.Only || raw.Star || raw.WithRecursive || len(raw.With) != 0 || raw.Alias.Text != "" || raw.From != nil || raw.CurrentOf != nil || raw.Returning != nil || len(raw.Assignments) < 1 || len(raw.Assignments) > 3 {
 		return reject()

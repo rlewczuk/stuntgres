@@ -16,6 +16,8 @@ import (
 	"stuntgres/internal/engine/visibility"
 	"stuntgres/internal/sqltype"
 	"unicode/utf8"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type Ordering struct {
@@ -100,7 +102,7 @@ func BindIndexOrdering(view catalog.Read, parent *catalog.Relation, definition *
 			return o, fmt.Errorf("stuntgres: index attribute is missing")
 		}
 		if key.Collation != 0 && parent.Columns[slot].Usage.Type.Usage().Collation.ID == 0 {
-			return o, sqlError("42804", "collations are not supported by type "+parent.Columns[slot].Usage.Type.DiagnosticName())
+			return o, sqlstate.New("42804", "collations are not supported by type "+parent.Columns[slot].Usage.Type.DiagnosticName())
 		}
 		usage := KeyCollation(parent.Columns[slot].Usage, key)
 		class := key.Class

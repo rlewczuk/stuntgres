@@ -5,6 +5,8 @@ import (
 	"strings"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Force is one parsed FORCE_QUOTE, FORCE_NULL or FORCE_NOT_NULL option:
@@ -75,7 +77,7 @@ func ParseOptions(s *parser.Copy) (Options, error) {
 		switch name {
 		case "format", "delimiter", "quote", "escape", "null", "default", "on_error", "log_verbosity", "encoding":
 			if !v.HasValue {
-				return o, sqlError("42601", name+" requires a parameter")
+				return o, sqlstate.New("42601", name+" requires a parameter")
 			}
 		}
 		switch name {
@@ -122,11 +124,11 @@ func ParseOptions(s *parser.Copy) (Options, error) {
 				o.Header = 0
 			case "match":
 				if !s.From {
-					return o, sqlError("0A000", `cannot use "match" with HEADER in COPY TO`)
+					return o, sqlstate.New("0A000", `cannot use "match" with HEADER in COPY TO`)
 				}
 				o.Header = 2
 			default:
-				return o, sqlError("42601", `header requires a Boolean value or "match"`)
+				return o, sqlstate.New("42601", `header requires a Boolean value or "match"`)
 			}
 		case "force_quote", "force_null", "force_not_null":
 			if v.Argument != parser.CopyArgumentStar && v.Argument != parser.CopyArgumentColumns {
@@ -179,14 +181,14 @@ func ParseOptions(s *parser.Copy) (Options, error) {
 			}
 		case "reject_limit":
 			if !v.HasValue || v.Argument != parser.CopyArgumentScalar {
-				return o, sqlError("42601", "reject_limit requires a numeric value")
+				return o, sqlstate.New("42601", "reject_limit requires a numeric value")
 			}
 			limit, err := sqltype.ParseInt8(v.Value)
 			if err != nil {
 				return o, err
 			}
 			if limit <= 0 {
-				return o, sqlError("22023", fmt.Sprintf("REJECT_LIMIT (%d) must be greater than zero", limit))
+				return o, sqlstate.New("22023", fmt.Sprintf("REJECT_LIMIT (%d) must be greater than zero", limit))
 			}
 			o.RejectLimit = limit
 		case "encoding":
@@ -196,16 +198,16 @@ func ParseOptions(s *parser.Copy) (Options, error) {
 			}
 			o.EncodingSet = true
 		case "freeze":
-			return o, sqlError("0A000", "COPY "+strings.ToUpper(name)+" is unsupported")
+			return o, sqlstate.New("0A000", "COPY "+strings.ToUpper(name)+" is unsupported")
 		default:
 			return o, insertError("42601", fmt.Sprintf("option \"%s\" not recognized", name), v.Pos)
 		}
 	}
 	if o.RejectLimit != 0 && o.OnError != Ignore {
-		return o, sqlError("22023", "COPY REJECT_LIMIT requires ON_ERROR to be set to IGNORE")
+		return o, sqlstate.New("22023", "COPY REJECT_LIMIT requires ON_ERROR to be set to IGNORE")
 	}
 	if o.Format == Binary && o.OnError != Stop {
-		return o, sqlError("42601", "only ON_ERROR STOP is allowed in BINARY mode")
+		return o, sqlstate.New("42601", "only ON_ERROR STOP is allowed in BINARY mode")
 	}
 	if o.Format == Binary {
 		for _, option := range []struct {
@@ -213,13 +215,13 @@ func ParseOptions(s *parser.Copy) (Options, error) {
 			set  bool
 		}{{"DELIMITER", delimiterSet}, {"NULL", nullSet}, {"DEFAULT", o.HasDefault}} {
 			if option.set {
-				return o, sqlError("42601", "cannot specify "+option.name+" in BINARY mode")
+				return o, sqlstate.New("42601", "cannot specify "+option.name+" in BINARY mode")
 			}
 		}
 	}
 	if delimiterSet {
 		if len(delimiter) != 1 {
-			return o, sqlError("0A000", "COPY delimiter must be a single one-byte character")
+			return o, sqlstate.New("0A000", "COPY delimiter must be a single one-byte character")
 		}
 		o.Delimiter = delimiter[0]
 	}
@@ -234,45 +236,45 @@ func ParseOptions(s *parser.Copy) (Options, error) {
 		o.Null = `\N`
 	}
 	if o.Delimiter == '\r' || o.Delimiter == '\n' {
-		return o, sqlError("22023", "COPY delimiter cannot be newline or carriage return")
+		return o, sqlstate.New("22023", "COPY delimiter cannot be newline or carriage return")
 	}
 	if strings.ContainsAny(o.Null, "\r\n") {
-		return o, sqlError("22023", "COPY null representation cannot use newline or carriage return")
+		return o, sqlstate.New("22023", "COPY null representation cannot use newline or carriage return")
 	}
 	if o.HasDefault && strings.ContainsAny(o.Default, "\r\n") {
-		return o, sqlError("22023", "COPY default representation cannot use newline or carriage return")
+		return o, sqlstate.New("22023", "COPY default representation cannot use newline or carriage return")
 	}
 	d := o.Delimiter
 	if o.Format != CSV && (d == '\\' || d == '.' || d >= 'a' && d <= 'z' || d >= '0' && d <= '9') {
-		return o, sqlError("22023", fmt.Sprintf("COPY delimiter cannot be \"%c\"", d))
+		return o, sqlstate.New("22023", fmt.Sprintf("COPY delimiter cannot be \"%c\"", d))
 	}
 	if o.Format == Binary && o.Header != 0 {
-		return o, sqlError("0A000", "cannot specify HEADER in BINARY mode")
+		return o, sqlstate.New("0A000", "cannot specify HEADER in BINARY mode")
 	}
 	if !quoteSet {
 		o.Quote = '"'
 	}
 	if quoteSet && o.Format != CSV {
-		return o, sqlError("0A000", "COPY QUOTE requires CSV mode")
+		return o, sqlstate.New("0A000", "COPY QUOTE requires CSV mode")
 	}
 	if quoteSet && o.Format == CSV {
 		if len(quote) != 1 {
-			return o, sqlError("0A000", "COPY quote must be a single one-byte character")
+			return o, sqlstate.New("0A000", "COPY quote must be a single one-byte character")
 		}
 		o.Quote = quote[0]
 	}
 	if o.Format == CSV && d == o.Quote {
-		return o, sqlError("22023", "COPY delimiter and quote must be different")
+		return o, sqlstate.New("22023", "COPY delimiter and quote must be different")
 	}
 	if escapeSet && o.Format != CSV {
-		return o, sqlError("0A000", "COPY ESCAPE requires CSV mode")
+		return o, sqlstate.New("0A000", "COPY ESCAPE requires CSV mode")
 	}
 	if !escapeSet {
 		o.Escape = o.Quote
 	}
 	if escapeSet && o.Format == CSV {
 		if len(escape) != 1 {
-			return o, sqlError("0A000", "COPY escape must be a single one-byte character")
+			return o, sqlstate.New("0A000", "COPY escape must be a single one-byte character")
 		}
 		o.Escape = escape[0]
 	}
@@ -285,7 +287,7 @@ func ParseOptions(s *parser.Copy) (Options, error) {
 			{"FORCE_NOT_NULL", o.ForceNotNull.specified}, {"FORCE_NULL", o.ForceNull.specified},
 		} {
 			if option.set {
-				return o, sqlError("0A000", "COPY "+option.name+" requires CSV mode")
+				return o, sqlstate.New("0A000", "COPY "+option.name+" requires CSV mode")
 			}
 		}
 	}
@@ -293,32 +295,32 @@ func ParseOptions(s *parser.Copy) (Options, error) {
 		return o, nil
 	}
 	if o.ForceQuote.specified && s.From {
-		return o, sqlError("0A000", "COPY FORCE_QUOTE cannot be used with COPY FROM")
+		return o, sqlstate.New("0A000", "COPY FORCE_QUOTE cannot be used with COPY FROM")
 	}
 	if o.ForceNotNull.specified && !s.From {
-		return o, sqlError("22023", "COPY FORCE_NOT_NULL cannot be used with COPY TO")
+		return o, sqlstate.New("22023", "COPY FORCE_NOT_NULL cannot be used with COPY TO")
 	}
 	if o.ForceNull.specified && !s.From {
-		return o, sqlError("22023", "COPY FORCE_NULL cannot be used with COPY TO")
+		return o, sqlstate.New("22023", "COPY FORCE_NULL cannot be used with COPY TO")
 	}
 	if strings.IndexByte(o.Null, d) >= 0 {
-		return o, sqlError("22023", "COPY delimiter character must not appear in the NULL specification")
+		return o, sqlstate.New("22023", "COPY delimiter character must not appear in the NULL specification")
 	}
 	if o.Format == CSV && strings.IndexByte(o.Null, o.Quote) >= 0 {
-		return o, sqlError("22023", "CSV quote character must not appear in the NULL specification")
+		return o, sqlstate.New("22023", "CSV quote character must not appear in the NULL specification")
 	}
 	if o.HasDefault {
 		if !s.From {
-			return o, sqlError("0A000", "COPY DEFAULT cannot be used with COPY TO")
+			return o, sqlstate.New("0A000", "COPY DEFAULT cannot be used with COPY TO")
 		}
 		if strings.IndexByte(o.Default, d) >= 0 {
-			return o, sqlError("0A000", "COPY delimiter character must not appear in the DEFAULT specification")
+			return o, sqlstate.New("0A000", "COPY delimiter character must not appear in the DEFAULT specification")
 		}
 		if o.Format == CSV && strings.IndexByte(o.Default, o.Quote) >= 0 {
-			return o, sqlError("0A000", "CSV quote character must not appear in the DEFAULT specification")
+			return o, sqlstate.New("0A000", "CSV quote character must not appear in the DEFAULT specification")
 		}
 		if o.Null == o.Default {
-			return o, sqlError("0A000", "NULL specification and DEFAULT specification cannot be the same")
+			return o, sqlstate.New("0A000", "NULL specification and DEFAULT specification cannot be the same")
 		}
 	}
 	return o, nil

@@ -3,6 +3,8 @@ package authorization
 import (
 	"fmt"
 	"strings"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // ParseRelationPrivileges validates the complete comma list before returning
@@ -38,7 +40,7 @@ func ParseRelationPrivileges(text string, allowed Privileges) (ordinary, options
 			}
 		}
 		if bit == 0 || bit&allowed == 0 {
-			return 0, 0, sqlError("22023", fmt.Sprintf(`unrecognized privilege type: "%s"`, token))
+			return 0, 0, sqlstate.New("22023", fmt.Sprintf(`unrecognized privilege type: "%s"`, token))
 		}
 		if option {
 			options |= bit

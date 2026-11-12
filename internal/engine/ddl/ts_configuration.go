@@ -20,7 +20,7 @@ type ConfigurationHost interface {
 }
 
 func configurationError(code, message string) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message}
+	return sqlstate.New(code, message)
 }
 func configurationLookup(h ConfigurationHost, auth Authority, name parser.ObjectName, class ids.OID) (catalog.Descriptor, error) {
 	path, err := h.SearchConfigurationNamespaces(auth, name, class)

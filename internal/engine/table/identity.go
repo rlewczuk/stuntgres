@@ -10,6 +10,8 @@ import (
 	"stuntgres/internal/engine/sequence"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func ownedSequenceName(relation, column string, used func(string) bool) string {
@@ -63,11 +65,11 @@ func StageCreateIdentities(h Host, auth ddl.Authority, relation *catalog.Relatio
 					return err
 				}
 				if ns.Address != namespace {
-					return sqlError("55000", "sequence must be in same schema as table it is linked to")
+					return sqlstate.New("55000", "sequence must be in same schema as table it is linked to")
 				}
 				name = explicit.Parts[len(explicit.Parts)-1].Text
 				if used(name) {
-					return sqlError("42P07", fmt.Sprintf(`relation "%s" already exists`, name))
+					return sqlstate.New("42P07", fmt.Sprintf(`relation "%s" already exists`, name))
 				}
 			}
 			if err := StageIdentitySequence(h, auth, relation, slot, name, definition.Mode, options, restart); err != nil {
@@ -114,10 +116,10 @@ func StageIdentitySequence(h Host, auth ddl.Authority, relation *catalog.Relatio
 func identityColumn(old *catalog.Relation, action parser.AlterTableAction) (int, string, error) {
 	slot, ok := old.Index[action.Column.Text]
 	if catalog.IsSystemColumn(action.Column.Text) {
-		return 0, "", sqlError("0A000", fmt.Sprintf(`cannot alter system column "%s"`, action.Column.Text))
+		return 0, "", sqlstate.New("0A000", fmt.Sprintf(`cannot alter system column "%s"`, action.Column.Text))
 	}
 	if !ok {
-		return 0, "", sqlError("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, action.Column.Text, old.Name()))
+		return 0, "", sqlstate.New("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, action.Column.Text, old.Name()))
 	}
 	return slot, fmt.Sprintf(`column "%s" of relation "%s"`, action.Column.Text, old.Name()), nil
 }
@@ -139,13 +141,13 @@ func AddIdentityCandidate(h Host, auth ddl.Authority, old *catalog.Relation, act
 		return old, err
 	}
 	if exists {
-		return old, sqlError("55000", message+" is already an identity column")
+		return old, sqlstate.New("55000", message+" is already an identity column")
 	}
 	if old.Columns[slot].Nullable {
-		return old, sqlError("55000", message+" must be declared NOT NULL before identity can be added")
+		return old, sqlstate.New("55000", message+" must be declared NOT NULL before identity can be added")
 	}
 	if _, ok := old.ColumnMeta.Defaults[attribute]; ok || old.ColumnMeta.Generations[attribute].Expression != nil {
-		return old, sqlError("55000", message+" already has a default value")
+		return old, sqlstate.New("55000", message+" already has a default value")
 	}
 	return &next, nil
 }
@@ -161,7 +163,7 @@ func PrepareIdentitySet(old *catalog.Relation, action parser.AlterTableAction) (
 	attribute := old.Attributes[slot]
 	identity, exists := old.ColumnMeta.Identities[attribute]
 	if !exists {
-		return 0, catalog.ColumnIdentity{}, sqlError("55000", message+" is not an identity column")
+		return 0, catalog.ColumnIdentity{}, sqlstate.New("55000", message+" is not an identity column")
 	}
 	if len(action.Identity.Options) != 0 {
 		if err := sequence.CheckIdentitySetOptions(action.Identity.Options); err != nil {
@@ -176,7 +178,7 @@ func PrepareIdentitySet(old *catalog.Relation, action parser.AlterTableAction) (
 func FinishIdentitySet(old *catalog.Relation, attribute int32, identity catalog.ColumnIdentity, action parser.AlterTableAction) (*catalog.Relation, error) {
 	definition := action.Identity
 	if definition.ConflictingModes {
-		return old, sqlError("42601", "conflicting or redundant options")
+		return old, sqlstate.New("42601", "conflicting or redundant options")
 	}
 	next := *old
 	next.ColumnMeta.Identities = maps.Clone(old.ColumnMeta.Identities)

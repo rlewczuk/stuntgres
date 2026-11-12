@@ -64,7 +64,7 @@ func RenameRelationLocked(e *core.Engine, scope *core.StatementScope, op *sessio
 	var renamed *catalog.Relation
 	if columnRename {
 		if old.OfType != (ids.ObjectAddress{}) {
-			return fail(core.SQLError("42809", "cannot rename column of typed table"))
+			return fail(sqlstate.New("42809", "cannot rename column of typed table"))
 		}
 		if catalog.HierarchyRelation(old) {
 			return renamePartitionColumnLocked(e, scope, op, auth, old, column, destination, only)
@@ -91,7 +91,7 @@ func RenameRelationLocked(e *core.Engine, scope *core.StatementScope, op *sessio
 			return fail(err)
 		}
 		if _, exists := auth.Catalog.LookupName(ids.NameKey{ClassID: ids.RelationClassID, Namespace: old.Namespace(), Name: destination}); exists {
-			return fail(core.SQLError("42P07", fmt.Sprintf(`relation "%s" already exists`, destination)))
+			return fail(sqlstate.New("42P07", fmt.Sprintf(`relation "%s" already exists`, destination)))
 		}
 	}
 	if old.Revision() == ids.DefinitionRevision(^uint64(0)) {
@@ -151,7 +151,7 @@ func RenameRelationLocked(e *core.Engine, scope *core.StatementScope, op *sessio
 		sameEpoch := current.Epoch() == ref.Epoch
 		e.Mu.Unlock()
 		if sameEpoch && exists && winner != ref.Address {
-			return core.Result{}, core.SQLError("42P07", fmt.Sprintf(`relation "%s" already exists`, destination))
+			return core.Result{}, sqlstate.New("42P07", fmt.Sprintf(`relation "%s" already exists`, destination))
 		}
 	}
 	if err != nil {

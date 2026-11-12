@@ -8,6 +8,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/regobj"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // ResolveParser is the parser a ts_parse or ts_token_type argument names.
@@ -37,7 +39,7 @@ func ResolveParser[A Authority[A]](h Host[A], value sqltype.Value) (fts.ParserRu
 	}
 	h.ReleaseEngineLocked()
 	if !ok {
-		return fts.ParserRuntime{}, sqlError("XX000", fmt.Sprintf("cache lookup failed for text search parser %d", oid))
+		return fts.ParserRuntime{}, sqlstate.New("XX000", fmt.Sprintf("cache lookup failed for text search parser %d", oid))
 	}
 	return runtime, err
 }

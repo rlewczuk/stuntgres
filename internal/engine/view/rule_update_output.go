@@ -3,6 +3,8 @@ package view
 import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Match PostgreSQL's lexical PARAM_MULTIEXPR check at actual NEW substitution.
@@ -18,7 +20,7 @@ func ValidateRuleNewUpdateOutput(recipe expr.Expr) error {
 		}
 	})
 	if found {
-		return sqlError("0A000", "NEW variables in ON UPDATE rules cannot reference columns that are part of a multiple assignment in the subject UPDATE command")
+		return sqlstate.New("0A000", "NEW variables in ON UPDATE rules cannot reference columns that are part of a multiple assignment in the subject UPDATE command")
 	}
 	return nil
 }

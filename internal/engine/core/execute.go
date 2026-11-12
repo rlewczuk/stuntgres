@@ -16,6 +16,8 @@ import (
 	"stuntgres/internal/engine/view"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func (e *Engine) executeStatement(scope *StatementScope, stmt parser.Statement, count int, importFrame FrameImporter) (result Result, failure error) {
@@ -98,11 +100,11 @@ func (e *Engine) executeStatement(scope *StatementScope, stmt parser.Statement, 
 		// checks. Ordinary declarations keep their existing execution order.
 		if !parser.HasModifyingCTE(declaration.Query) {
 			if !scope.Owner.InBlock() && !declaration.Hold {
-				return Result{}, SQLError("25P01", "DECLARE CURSOR can only be used in transaction blocks")
+				return Result{}, sqlstate.New("25P01", "DECLARE CURSOR can only be used in transaction blocks")
 			}
 			name := declaration.Name.Text
 			if PayloadOf(op.Session).Cursors.Entries[name] != nil || protocolPortalExists(op.Session, name) {
-				return Result{}, SQLError("42P03", fmt.Sprintf("cursor %q already exists", name))
+				return Result{}, sqlstate.New("42P03", fmt.Sprintf("cursor %q already exists", name))
 			}
 		}
 	case *parser.TransactionCharacteristics:

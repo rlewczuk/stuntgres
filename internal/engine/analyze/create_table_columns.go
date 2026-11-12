@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/sequence"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // LIKE contributes copied identities at its original table-element position.
@@ -24,20 +26,20 @@ func ValidateColumnConstraintEnforcement(constraint parser.ColumnConstraint) err
 	if constraint.TimingError != "" &&
 		(constraint.EnforcementRepeat.Offset == 0 || constraint.TimingPos.Offset < constraint.EnforcementRepeat.Offset) &&
 		(!misplacedEnforcement || constraint.TimingPos.Offset < constraint.EnforcementPos.Offset) {
-		return insertError("42601", constraint.TimingError, constraint.TimingPos)
+		return sqlstate.NewAt("42601", constraint.TimingError, constraint.TimingPos.Character)
 	}
 	if constraint.EnforcementRepeat.Offset != 0 {
-		return insertError("42601", "multiple ENFORCED/NOT ENFORCED clauses not allowed", constraint.EnforcementRepeat)
+		return sqlstate.NewAt("42601", "multiple ENFORCED/NOT ENFORCED clauses not allowed", constraint.EnforcementRepeat.Character)
 	}
 	if misplacedEnforcement {
 		property := "ENFORCED"
 		if constraint.NotEnforced {
 			property = "NOT ENFORCED"
 		}
-		return insertError("42601", "misplaced "+property+" clause", constraint.EnforcementPos)
+		return sqlstate.NewAt("42601", "misplaced "+property+" clause", constraint.EnforcementPos.Character)
 	}
 	if constraint.TimingError != "" {
-		return insertError("42601", constraint.TimingError, constraint.TimingPos)
+		return sqlstate.NewAt("42601", constraint.TimingError, constraint.TimingPos.Character)
 	}
 	return nil
 }
@@ -66,7 +68,7 @@ func BindCreateColumnDeclaration(column *parser.Column, table string) (ColumnDec
 		if constraint.Generation != nil {
 			generation := constraint.Generation
 			if generation.Mode != parser.IdentityAlways {
-				return declaration, insertError("42601", "for a generated column, GENERATED ALWAYS must be specified", generation.ModePos)
+				return declaration, sqlstate.NewAt("42601", "for a generated column, GENERATED ALWAYS must be specified", generation.ModePos.Character)
 			}
 			conflict := ""
 			if declaration.Generation != nil {
@@ -79,43 +81,43 @@ func BindCreateColumnDeclaration(column *parser.Column, table string) (ColumnDec
 				conflict = "both identity and generation expression"
 			}
 			if conflict != "" {
-				return declaration, insertError("42601", fmt.Sprintf(`%s specified for column "%s" of table "%s"`, conflict, column.Name, table), constraint.Pos)
+				return declaration, sqlstate.NewAt("42601", fmt.Sprintf(`%s specified for column "%s" of table "%s"`, conflict, column.Name, table), constraint.Pos.Character)
 			}
 			declaration.Generation = generation
 			continue
 		}
 		if constraint.Identity != nil {
 			if declaration.Generation != nil {
-				return declaration, insertError("42601", fmt.Sprintf(`both identity and generation expression specified for column "%s" of table "%s"`, column.Name, table), constraint.Pos)
+				return declaration, sqlstate.NewAt("42601", fmt.Sprintf(`both identity and generation expression specified for column "%s" of table "%s"`, column.Name, table), constraint.Pos.Character)
 			}
 			if declaration.Identity != nil {
-				return declaration, insertError("42601", fmt.Sprintf(`multiple identity specifications for column "%s" of table "%s"`, column.Name, table), constraint.Pos)
+				return declaration, sqlstate.NewAt("42601", fmt.Sprintf(`multiple identity specifications for column "%s" of table "%s"`, column.Name, table), constraint.Pos.Character)
 			}
 			if declaration.DefaultExpr != nil {
-				return declaration, insertError("42601", fmt.Sprintf(`both default and identity specified for column "%s" of table "%s"`, column.Name, table), constraint.Pos)
+				return declaration, sqlstate.NewAt("42601", fmt.Sprintf(`both default and identity specified for column "%s" of table "%s"`, column.Name, table), constraint.Pos.Character)
 			}
 			declaration.Identity = constraint.Identity
 			constraint.NotNull = true
 		}
 		if constraint.Default != nil {
 			if declaration.Generation != nil {
-				return declaration, insertError("42601", fmt.Sprintf(`both default and generation expression specified for column "%s" of table "%s"`, column.Name, table), constraint.Pos)
+				return declaration, sqlstate.NewAt("42601", fmt.Sprintf(`both default and generation expression specified for column "%s" of table "%s"`, column.Name, table), constraint.Pos.Character)
 			}
 			if declaration.Identity != nil {
-				return declaration, insertError("42601", fmt.Sprintf(`both default and identity specified for column "%s" of table "%s"`, column.Name, table), constraint.Pos)
+				return declaration, sqlstate.NewAt("42601", fmt.Sprintf(`both default and identity specified for column "%s" of table "%s"`, column.Name, table), constraint.Pos.Character)
 			}
 			if declaration.DefaultExpr != nil {
-				return declaration, insertError("42601", fmt.Sprintf(`multiple default values specified for column "%s" of table "%s"`, column.Name, table), constraint.Pos)
+				return declaration, sqlstate.NewAt("42601", fmt.Sprintf(`multiple default values specified for column "%s" of table "%s"`, column.Name, table), constraint.Pos.Character)
 			}
 			declaration.DefaultExpr = constraint.Default
 			continue
 		}
 		if seen && declaration.ColumnNotNull != constraint.NotNull {
-			return declaration, insertError("42601", fmt.Sprintf(`conflicting NULL/NOT NULL declarations for column "%s" of table "%s"`, column.Name, table), constraint.Pos)
+			return declaration, sqlstate.NewAt("42601", fmt.Sprintf(`conflicting NULL/NOT NULL declarations for column "%s" of table "%s"`, column.Name, table), constraint.Pos.Character)
 		}
 		name := constraint.Name.Text
 		if constraint.NotNull && declaration.ColumnName != "" && name != "" && declaration.ColumnName != name {
-			return declaration, sqlError("XX000", fmt.Sprintf(`conflicting not-null constraint names "%s" and "%s"`, declaration.ColumnName, name))
+			return declaration, sqlstate.New("XX000", fmt.Sprintf(`conflicting not-null constraint names "%s" and "%s"`, declaration.ColumnName, name))
 		}
 		seen, declaration.ColumnNotNull = true, constraint.NotNull
 		if constraint.NotNull && name != "" {
@@ -124,10 +126,10 @@ func BindCreateColumnDeclaration(column *parser.Column, table string) (ColumnDec
 	}
 	if declaration.Serial {
 		if declaration.DefaultExpr != nil {
-			return declaration, sqlError("42601", fmt.Sprintf(`multiple default values specified for column "%s" of table "%s"`, column.Name, table))
+			return declaration, sqlstate.New("42601", fmt.Sprintf(`multiple default values specified for column "%s" of table "%s"`, column.Name, table))
 		}
 		if declaration.Identity != nil {
-			return declaration, sqlError("42601", fmt.Sprintf(`both default and identity specified for column "%s" of table "%s"`, column.Name, table))
+			return declaration, sqlstate.New("42601", fmt.Sprintf(`both default and identity specified for column "%s" of table "%s"`, column.Name, table))
 		}
 	}
 	return declaration, nil
@@ -137,10 +139,10 @@ func BindCreateColumnIndex(columns []catalog.Column) (map[string]int, error) {
 	index := make(map[string]int, len(columns))
 	for i, c := range columns {
 		if _, exists := index[c.Name]; exists {
-			return nil, sqlError("42701", fmt.Sprintf(`column "%s" specified more than once`, c.Name))
+			return nil, sqlstate.New("42701", fmt.Sprintf(`column "%s" specified more than once`, c.Name))
 		}
 		if catalog.IsSystemColumn(c.Name) {
-			return nil, sqlError("42701", fmt.Sprintf("column name %q conflicts with a system column name", c.Name))
+			return nil, sqlstate.New("42701", fmt.Sprintf("column name %q conflicts with a system column name", c.Name))
 		}
 		index[c.Name] = i
 	}
@@ -154,7 +156,7 @@ func BindCreateNotNull(s *parser.CreateTable, columns []catalog.Column, declarat
 	merge := func(slot int, name string) error {
 		old := &declarations[slot]
 		if old.Name != "" && name != "" && old.Name != name {
-			return sqlError("42601", fmt.Sprintf(`conflicting not-null constraint names "%s" and "%s"`, old.Name, name))
+			return sqlstate.New("42601", fmt.Sprintf(`conflicting not-null constraint names "%s" and "%s"`, old.Name, name))
 		}
 		if !old.NotNull {
 			constraints = append(constraints, catalog.NotNullConstraint{Attribute: int32(slot + 1)})
@@ -176,11 +178,11 @@ func BindCreateNotNull(s *parser.CreateTable, columns []catalog.Column, declarat
 			}
 		} else if constraint := element.NotNull; constraint != nil {
 			if catalog.IsSystemColumn(constraint.Column.Text) {
-				return nil, sqlError("0A000", fmt.Sprintf(`cannot add not-null constraint on system column "%s"`, constraint.Column.Text))
+				return nil, sqlstate.New("0A000", fmt.Sprintf(`cannot add not-null constraint on system column "%s"`, constraint.Column.Text))
 			}
 			slot, exists := index[constraint.Column.Text]
 			if !exists {
-				return nil, sqlError("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, constraint.Column.Text, table))
+				return nil, sqlstate.New("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, constraint.Column.Text, table))
 			}
 			if err := merge(slot, constraint.Name.Text); err != nil {
 				return nil, err
@@ -222,7 +224,7 @@ func BindCreateUniques(s *parser.CreateTable, index map[string]int, likes []Like
 	primary := -1
 	bind := func(raw *parser.UniqueConstraint, column *parser.Column) error {
 		if raw.Primary && primary >= 0 {
-			return insertError("42P16", fmt.Sprintf(`multiple primary keys for table "%s" are not allowed`, table), raw.Pos)
+			return sqlstate.NewAt("42P16", fmt.Sprintf(`multiple primary keys for table "%s" are not allowed`, table), raw.Pos.Character)
 		}
 		definition, err := BindUniqueAttributes(raw, column, index, nil)
 		if err != nil {
@@ -285,7 +287,7 @@ func BindCreateUniques(s *parser.CreateTable, index map[string]int, likes []Like
 				continue
 			}
 			if primary >= 0 {
-				return nil, sqlError("42P16", fmt.Sprintf(`multiple primary keys for table "%s" are not allowed`, table))
+				return nil, sqlstate.New("42P16", fmt.Sprintf(`multiple primary keys for table "%s" are not allowed`, table))
 			}
 			source, ok := view.Relation(old.Index)
 			if !ok || source.SQLIndex == nil {
@@ -316,7 +318,7 @@ func BindUniqueAttributes(raw *parser.UniqueConstraint, column *parser.Column, i
 		width = 1
 	}
 	if width == 0 || width > 32 {
-		return catalog.UniqueConstraint{}, sqlError("54011", "cannot use more than 32 columns in an index")
+		return catalog.UniqueConstraint{}, sqlstate.New("54011", "cannot use more than 32 columns in an index")
 	}
 	c := catalog.UniqueConstraint{Name: raw.Name.Text, Primary: raw.Primary, NullsNotDistinct: raw.NullsNotDistinct, Deferrable: raw.Deferrable, InitiallyDeferred: raw.InitiallyDeferred, Attributes: make([]int32, width)}
 	for i := range c.Attributes {
@@ -328,7 +330,7 @@ func BindUniqueAttributes(raw *parser.UniqueConstraint, column *parser.Column, i
 		}
 		slot, ok := index[name]
 		if !ok {
-			return catalog.UniqueConstraint{}, insertError("42703", fmt.Sprintf(`column "%s" named in key does not exist`, name), raw.Pos)
+			return catalog.UniqueConstraint{}, sqlstate.NewAt("42703", fmt.Sprintf(`column "%s" named in key does not exist`, name), raw.Pos.Character)
 		}
 		attribute := int32(slot + 1)
 		if attributes != nil {
@@ -339,7 +341,7 @@ func BindUniqueAttributes(raw *parser.UniqueConstraint, column *parser.Column, i
 			if raw.Primary {
 				kind = "primary key"
 			}
-			return catalog.UniqueConstraint{}, insertError("42701", fmt.Sprintf(`column "%s" appears twice in %s constraint`, name, kind), raw.Pos)
+			return catalog.UniqueConstraint{}, sqlstate.NewAt("42701", fmt.Sprintf(`column "%s" appears twice in %s constraint`, name, kind), raw.Pos.Character)
 		}
 		c.Attributes[i] = attribute
 	}

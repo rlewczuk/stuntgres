@@ -62,7 +62,7 @@ func ComparisonError(b Binder, err error, left, right *sqltype.Descriptor, raw p
 // concatenation, ranges and JSONB): array operands are named by element type
 // with a "[]" suffix.
 func ArrayOperatorError(b Binder, left, right *sqltype.Descriptor, raw parser.OperatorExpr) error {
-	err := ComparisonError(b, sqlError("42883", "operator does not exist"), left, right, raw)
+	err := ComparisonError(b, sqlstate.New("42883", "operator does not exist"), left, right, raw)
 	if d, ok := err.(*sqlstate.Error); ok {
 		copy := *d
 		copy.Message = fmt.Sprintf("operator does not exist: %s %s %s", ArrayTypeName(b, left), qualifiedName(raw.Name), ArrayTypeName(b, right))

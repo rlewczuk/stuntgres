@@ -28,7 +28,7 @@ func admitFunctionLanguage(h ddl.Host, auth ddl.Authority, s *parser.CreateFunct
 		return nil, kind, err
 	}
 	if kind == catalog.ExternalLanguage && !(d.Address().ObjectID == 13 && view.Owner.Sepgsql != nil && s.Body == "$libdir/sepgsql" && s.SymbolSpecified) {
-		return nil, kind, sqlError("0A000", "LANGUAGE "+d.Name()+" functions are unsupported in embedded mode")
+		return nil, kind, sqlstate.New("0A000", "LANGUAGE "+d.Name()+" functions are unsupported in embedded mode")
 	}
 	return d, kind, nil
 }
@@ -36,7 +36,7 @@ func admitFunctionLanguage(h ddl.Host, auth ddl.Authority, s *parser.CreateFunct
 func AdmitLanguage(view access.View, env access.Environment, name string) (*catalog.Language, error) {
 	address := view.Catalog.NameAddress(ids.NameKey{ClassID: ids.LanguageClassID, Name: name})
 	if address == (ids.ObjectAddress{}) {
-		d := sqlError("42704", fmt.Sprintf("language %q does not exist", name)).(*sqlstate.Error)
+		d := sqlstate.New("42704", fmt.Sprintf("language %q does not exist", name))
 		if name == "plpgsql" {
 			d.Hint = "Use CREATE EXTENSION to load the language into the database."
 		}
@@ -52,7 +52,7 @@ func AdmitLanguage(view access.View, env access.Environment, name string) (*cata
 			return nil, err
 		}
 		if !actor.Superuser {
-			return nil, sqlError("42501", "permission denied for language "+name)
+			return nil, sqlstate.New("42501", "permission denied for language "+name)
 		}
 		return d, nil
 	}
@@ -64,10 +64,10 @@ func AdmitLanguage(view access.View, env access.Environment, name string) (*cata
 
 func checkRoutineBodyForm(s *parser.CreateFunction, kind catalog.LanguageExecution, language *catalog.Language) error {
 	if s.Standard != nil && kind != catalog.SQLLanguage {
-		return sqlError("42P13", "inline SQL function body only valid for language SQL")
+		return sqlstate.New("42P13", "inline SQL function body only valid for language SQL")
 	}
 	if s.SymbolSpecified && (kind != catalog.ExternalLanguage || language.Address().ObjectID != 13) {
-		return sqlError("42P13", "only one AS item needed for language \""+language.Name()+"\"")
+		return sqlstate.New("42P13", "only one AS item needed for language \""+language.Name()+"\"")
 	}
 	return nil
 }
@@ -79,7 +79,7 @@ func StageCreateLanguage(h DDLHost, auth ddl.Authority, s *parser.CreateLanguage
 		return err
 	}
 	if !actor.Superuser {
-		return sqlError("42501", "must be superuser to create custom procedural language")
+		return sqlstate.New("42501", "must be superuser to create custom procedural language")
 	}
 	d := &catalog.Language{ObjectAddress: ids.ObjectAddress{ClassID: ids.LanguageClassID}, ObjectName: s.Name.Text, Owner: view.State.CurrentUser, Procedural: true, Trusted: s.Trusted}
 	// All SQL lookup/type checks precede duplicate detection and the native ABI
@@ -104,10 +104,10 @@ func StageCreateLanguage(h DDLHost, auth ddl.Authority, s *parser.CreateLanguage
 			if i == 2 {
 				args = "oid"
 			}
-			return sqlError("42883", "function "+catalog.ObjectNameText(raw)+"("+args+") does not exist")
+			return sqlstate.New("42883", "function "+catalog.ObjectNameText(raw)+"("+args+") does not exist")
 		}
 		if i == 0 && p.Result != 2280 {
-			return sqlError("42809", "function "+catalog.ObjectNameText(raw)+" must return type language_handler")
+			return sqlstate.New("42809", "function "+catalog.ObjectNameText(raw)+" must return type language_handler")
 		}
 		handlers[i] = p
 	}
@@ -115,7 +115,7 @@ func StageCreateLanguage(h DDLHost, auth ddl.Authority, s *parser.CreateLanguage
 	address := h.Stage().LookupName(catalog.DescriptorNameKey(d))
 	if address != (ids.ObjectAddress{}) {
 		if !s.Replace {
-			return sqlError("42710", fmt.Sprintf("language %q already exists", d.Name()))
+			return sqlstate.New("42710", fmt.Sprintf("language %q already exists", d.Name()))
 		}
 		old, ok := h.AccessView(auth).Catalog.Get(address).(*catalog.Language)
 		if !ok {
@@ -132,7 +132,7 @@ func StageCreateLanguage(h DDLHost, auth ddl.Authority, s *parser.CreateLanguage
 		}
 		if i == 0 && p.HostHandler != nil && catalog.ValidateHostProcedure(h.AccessView(auth).Catalog, p) == nil {
 			if handlers[1] != nil || handlers[2] != nil {
-				return sqlError("0A000", "host languages do not support inline or validator handlers")
+				return sqlstate.New("0A000", "host languages do not support inline or validator handlers")
 			}
 			d.Host = p.HostHandler
 			d.Origin = nil
@@ -141,7 +141,7 @@ func StageCreateLanguage(h DDLHost, auth ddl.Authority, s *parser.CreateLanguage
 		kind := catalog.PLHandler(i + 1)
 		if p.PLHandler != kind || catalog.ValidatePLHandler(h.AccessView(auth).Catalog, p) != nil {
 			role := []string{"call handler", "inline handler", "validator"}[i]
-			return sqlError("0A000", "language "+role+" has no implemented native capability")
+			return sqlstate.New("0A000", "language "+role+" has no implemented native capability")
 		}
 	}
 	if previous != nil && previous.Host != d.Host {
@@ -194,7 +194,7 @@ func StageCreateLanguage(h DDLHost, auth ddl.Authority, s *parser.CreateLanguage
 func languageOwner(h DDLHost, auth ddl.Authority, d *catalog.Language) error {
 	if err := ddl.Check(h, auth, access.Requirement{Object: ddl.ObjectRef(h, auth, d.Address()), OwnerOnly: true}); err != nil {
 		if diagnostic, ok := err.(*sqlstate.Error); ok && diagnostic.Code == "42501" {
-			return sqlError("42501", "must be owner of language "+d.Name())
+			return sqlstate.New("42501", "must be owner of language "+d.Name())
 		}
 		return err
 	}
@@ -205,7 +205,7 @@ func languageTarget(h DDLHost, auth ddl.Authority, name string) (*catalog.Langua
 	v := h.AccessView(auth).Catalog
 	d, _ := v.Get(v.NameAddress(ids.NameKey{ClassID: ids.LanguageClassID, Name: name})).(*catalog.Language)
 	if d == nil {
-		return nil, sqlError("42704", fmt.Sprintf("language %q does not exist", name))
+		return nil, sqlstate.New("42704", fmt.Sprintf("language %q does not exist", name))
 	}
 	if err := (catalog.LanguageProvider{}).Validate(v, d); err != nil {
 		return nil, err
@@ -240,7 +240,7 @@ func StageAlterLanguage(h DDLHost, auth ddl.Authority, s *parser.AlterLanguage) 
 	} else {
 		next.ObjectName = s.Target.Text
 		if h.Stage().LookupName(catalog.DescriptorNameKey(&next)) != (ids.ObjectAddress{}) {
-			return sqlError("42710", fmt.Sprintf("language %q already exists", next.Name()))
+			return sqlstate.New("42710", fmt.Sprintf("language %q already exists", next.Name()))
 		}
 	}
 	next.ObjectRevision, err = h.Revision()

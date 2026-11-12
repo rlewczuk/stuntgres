@@ -94,7 +94,7 @@ func openOptionsSource(ctx context.Context, typ *sqltype.Descriptor, value sqlty
 			return expr.SourceCursor{}, err
 		}
 		if value.ArrayElement(i).IsNull() {
-			return expr.SourceCursor{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22004", Message: "null array element not allowed in this context"}
+			return expr.SourceCursor{}, sqlstate.New("22004", "null array element not allowed in this context")
 		}
 	}
 	if err := ctx.Err(); err != nil {

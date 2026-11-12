@@ -201,7 +201,7 @@ func (n ReplicationMessages) Eval(ctx expr.Context) (sqltype.Value, error) {
 		}
 		return sqltype.Value{}, runtime.SyncReplicationSlots()
 	}
-	return sqltype.Value{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "pg_logical_emit_message logical WAL publication is unsupported in embedded mode"}
+	return sqltype.Value{}, sqlstate.New("0A000", "pg_logical_emit_message logical WAL publication is unsupported in embedded mode")
 }
 func (n ReplicationMessages) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	value, err := n.Eval(ctx)

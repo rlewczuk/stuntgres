@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type DefaultACLClass uint8
@@ -145,7 +147,7 @@ func EqualACL(a, b ACLValue) bool {
 }
 func DefaultPrivilege(item parser.GrantPrivilege, class DefaultACLClass) (Privileges, error) {
 	if item.Columns != nil {
-		return 0, sqlError("0LP01", "default privileges cannot be set for columns")
+		return 0, sqlstate.New("0LP01", "default privileges cannot be set for columns")
 	}
 	if item.All {
 		return DefaultMask(class), nil
@@ -176,14 +178,14 @@ func DefaultPrivilege(item parser.GrantPrivilege, class DefaultACLClass) (Privil
 		bit = ExecutePrivilege
 	case "connect", "temporary", "temp", "set", "alter system":
 	default:
-		return 0, sqlError("42601", fmt.Sprintf(`unrecognized privilege type "%s"`, item.Name))
+		return 0, sqlstate.New("42601", fmt.Sprintf(`unrecognized privilege type "%s"`, item.Name))
 	}
 	if bit == 0 || bit & ^DefaultMask(class) != 0 {
 		name := strings.ToUpper(item.Name)
 		if name == "TEMPORARY" {
 			name = "TEMP"
 		}
-		return 0, sqlError("0LP01", "invalid privilege type "+name+" for "+defaultKind(class))
+		return 0, sqlstate.New("0LP01", "invalid privilege type "+name+" for "+defaultKind(class))
 	}
 	return bit, nil
 }

@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func PreparePhysicalCompetingUnique(e *core.Engine, op *session.Operation, raw *parser.AlterTable, provider *table.RestoredPhysicalForeignKeyProvider, created map[ids.ObjectAddress]ids.ObjectRef) (*table.PhysicalNotNullConstructor, error) {
@@ -19,7 +21,7 @@ func PreparePhysicalCompetingUnique(e *core.Engine, op *session.Operation, raw *
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
 	if !core.PartitionConstraintReplayImport(e, op, auth) || !provider.Holds(auth.RoleRecord, auth.Catalog) || created[provider.Ref.Address] != provider.Ref {
-		return nil, core.SQLError("0A000", table.RestorePhysicalNotNullBoundary)
+		return nil, sqlstate.New("0A000", table.RestorePhysicalNotNullBoundary)
 	}
 	return table.PreparePhysicalCompetingUnique(auth.Catalog, raw, provider)
 }

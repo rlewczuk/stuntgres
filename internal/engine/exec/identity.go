@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type IdentitySnapshot struct {
@@ -51,12 +53,12 @@ func (i IdentitySnapshot) Value(kind functions.IdentityKind) (sqltype.Value, err
 		return i.Database, nil
 	case functions.IdentityRole, functions.IdentityCurrentUser, functions.IdentityUser:
 		if i.CurrentMissing != (authorization.PrincipalRef{}) {
-			return sqltype.Value{}, sqlError("42704", fmt.Sprintf("invalid role OID: %d", i.CurrentMissing.ID()))
+			return sqltype.Value{}, sqlstate.New("42704", fmt.Sprintf("invalid role OID: %d", i.CurrentMissing.ID()))
 		}
 		return i.Current, nil
 	case functions.IdentitySessionUser:
 		if i.SessionMissing != (authorization.PrincipalRef{}) {
-			return sqltype.Value{}, sqlError("42704", fmt.Sprintf("invalid role OID: %d", i.SessionMissing.ID()))
+			return sqltype.Value{}, sqlstate.New("42704", fmt.Sprintf("invalid role OID: %d", i.SessionMissing.ID()))
 		}
 		return i.Session, nil
 	case functions.IdentitySystemUser:

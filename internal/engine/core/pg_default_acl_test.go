@@ -1,12 +1,12 @@
 package core_test
 
 import (
-	"stuntgres/internal/engine/core"
 	"context"
 	"errors"
 	"maps"
 	"reflect"
 	"slices"
+	"stuntgres/internal/engine/core"
 	"testing"
 
 	"stuntgres/internal/engine"
@@ -392,7 +392,7 @@ func TestPGDefaultACLPermissionPublication(t *testing.T) {
 		err = scope.Finish(executeErr)
 		if denied {
 			var diagnostic *sqlstate.Error
-			want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: "permission denied for table pg_default_acl"}
+			want := sqlstate.New("42501", "permission denied for table pg_default_acl")
 			if !errors.As(err, &diagnostic) || !reflect.DeepEqual(diagnostic, want) {
 				t.Fatal("execution permission recheck", err)
 			}

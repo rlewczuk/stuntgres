@@ -90,7 +90,7 @@ func (e JSONBRecord) inputs(c expr.Context) (sqltype.Value, sqltype.Value, sqlty
 		name = "jsonb_populate_record"
 	}
 	missing := func() (sqltype.Value, sqltype.Value, sqltype.Usage, error) {
-		err := sqlError("0A000", "could not determine row type for result of "+name).(*sqlstate.Error)
+		err := sqlstate.New("0A000", "could not determine row type for result of "+name)
 		err.Hint = "Provide a non-null record argument, or call the function in the FROM clause using a column definition list."
 		return sqltype.Value{}, sqltype.Value{}, sqltype.Usage{}, err
 	}
@@ -106,7 +106,7 @@ func (e JSONBRecord) inputs(c expr.Context) (sqltype.Value, sqltype.Value, sqlty
 	} else {
 		declared := e.Args[0].ResultUsage()
 		if !declared.Type.BaseType().IsComposite() && !declared.Type.IsDeferredRecord() {
-			return sqltype.Value{}, sqltype.Value{}, sqltype.Usage{}, sqlError("42804", "first argument of "+name+" must be a row type")
+			return sqltype.Value{}, sqltype.Value{}, sqltype.Usage{}, sqlstate.New("42804", "first argument of "+name+" must be a row type")
 		}
 		base = values[0]
 		if base.Type() != declared.Type {

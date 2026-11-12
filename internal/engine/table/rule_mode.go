@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func RuleModeAction(action parser.AlterTableActionKind) bool {
@@ -54,7 +56,7 @@ func RuleModeCandidate(old *catalog.Relation, action parser.AlterTableAction) (*
 		next.Rules = stored.RulesPayload(rules)
 		return &next, nil
 	}
-	return nil, sqlError("42704", fmt.Sprintf(`rule "%s" for relation "%s" does not exist`, action.Rule.Text, old.Name()))
+	return nil, sqlstate.New("42704", fmt.Sprintf(`rule "%s" for relation "%s" does not exist`, action.Rule.Text, old.Name()))
 }
 
 // RestoreRuleMode admits only the qualified, unconditional nondefault form

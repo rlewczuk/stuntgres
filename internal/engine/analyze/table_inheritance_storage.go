@@ -30,14 +30,14 @@ func mergeColumnStorage(name string, old, next catalog.ColumnStorage, parents bo
 		if parents {
 			prefix = "inherited column"
 		}
-		d := sqlError("42804", fmt.Sprintf(`%s "%s" has a storage parameter conflict`, prefix, name)).(*sqlstate.Error)
+		d := sqlstate.New("42804", fmt.Sprintf(`%s "%s" has a storage parameter conflict`, prefix, name))
 		d.Detail = inheritedStorageName(old.Storage) + " versus " + inheritedStorageName(next.Storage)
 		return catalog.ColumnStorage{}, d
 	}
 	if old.Compression == "" {
 		old.Compression = next.Compression
 	} else if next.Compression != "" && old.Compression != next.Compression {
-		d := sqlError("42804", fmt.Sprintf(`column "%s" has a compression method conflict`, name)).(*sqlstate.Error)
+		d := sqlstate.New("42804", fmt.Sprintf(`column "%s" has a compression method conflict`, name))
 		d.Detail = inheritedCompressionName(old.Compression) + " versus " + inheritedCompressionName(next.Compression)
 		return catalog.ColumnStorage{}, d
 	}

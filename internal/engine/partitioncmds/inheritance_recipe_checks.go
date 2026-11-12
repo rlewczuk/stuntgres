@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // PairRestoredGeneration admits a private Restore SET EXPRESSION only when it
@@ -16,7 +18,7 @@ func PairRestoredGeneration(e *core.Engine, op *session.Operation, raw *parser.A
 		return err
 	}
 	if !table.RestoredGenerationShape(raw) {
-		return core.SQLError("0A000", table.RestoreGenerationBoundary)
+		return sqlstate.New("0A000", table.RestoreGenerationBoundary)
 	}
 	auth, err := core.OperationAuthorization(op)
 	if err != nil {
@@ -26,7 +28,7 @@ func PairRestoredGeneration(e *core.Engine, op *session.Operation, raw *parser.A
 	trusted := core.PartitionConstraintReplayImport(e, op, auth)
 	e.Mu.Unlock()
 	if !trusted {
-		return core.SQLError("0A000", table.RestoreGenerationBoundary)
+		return sqlstate.New("0A000", table.RestoreGenerationBoundary)
 	}
 	ref, err := e.ResolveRelationReference(auth, raw.Name, false)
 	if err != nil {
@@ -68,7 +70,7 @@ func RestoreCheck(e *core.Engine, op *session.Operation, raw *parser.AlterTable,
 		return err
 	}
 	if !core.PartitionConstraintReplayImport(e, op, auth) {
-		return core.SQLError("0A000", table.RestoreInheritedCheckBoundary)
+		return sqlstate.New("0A000", table.RestoreInheritedCheckBoundary)
 	}
 	ref, err := e.ResolveRelationReference(auth, raw.Name, false)
 	if err != nil {
@@ -76,22 +78,22 @@ func RestoreCheck(e *core.Engine, op *session.Operation, raw *parser.AlterTable,
 	}
 	target, ok := auth.Catalog.Relation(ref.Address)
 	if !ok || target.RelationKind != catalog.TableRelation || target.Partition != nil || target.Membership != nil {
-		return core.SQLError("0A000", table.RestoreInheritedCheckBoundary)
+		return sqlstate.New("0A000", table.RestoreInheritedCheckBoundary)
 	}
 	namespace, exists := auth.Catalog.Namespace(target.Namespace())
 	if !exists || namespace.Temporary != (ids.SessionToken{}) {
-		return core.SQLError("0A000", table.RestoreInheritedCheckBoundary)
+		return sqlstate.New("0A000", table.RestoreInheritedCheckBoundary)
 	}
 	inherited := catalog.InheritanceParticipant(auth.Catalog, target)
 	if raw.Only {
 		if !inherited || !raw.Actions[0].Check.NoInherit && catalog.InheritanceHasChildren(auth.Catalog, target.Address()) {
-			return core.SQLError("0A000", table.RestoreInheritedCheckBoundary)
+			return sqlstate.New("0A000", table.RestoreInheritedCheckBoundary)
 		}
 		for _, check := range target.Constraints.Check {
 			if check.Name == raw.Actions[0].Check.Name.Text {
 				// An existing inherited CHECK must not be merged into a local
 				// declaration merely to authorize a historical replay window.
-				return core.SQLError("0A000", table.RestoreInheritedCheckBoundary)
+				return sqlstate.New("0A000", table.RestoreInheritedCheckBoundary)
 			}
 		}
 		return table.ValidateInheritance(auth.Catalog, target)
@@ -115,7 +117,7 @@ func RestoreCheck(e *core.Engine, op *session.Operation, raw *parser.AlterTable,
 			}
 			namespace, exists := auth.Catalog.Namespace(member.Namespace())
 			if member.RelationKind != catalog.TableRelation || member.Partition != nil || member.Membership != nil || !exists || namespace.Temporary != (ids.SessionToken{}) {
-				return core.SQLError("0A000", table.RestoreInheritedCheckBoundary)
+				return sqlstate.New("0A000", table.RestoreInheritedCheckBoundary)
 			}
 			if err := core.RelationProvider.Validate(auth.Catalog, member); err != nil {
 				return err
@@ -125,7 +127,7 @@ func RestoreCheck(e *core.Engine, op *session.Operation, raw *parser.AlterTable,
 			}
 			for _, check := range member.Constraints.Check {
 				if check.Name == raw.Actions[0].Check.Name.Text {
-					return core.SQLError("0A000", table.RestoreInheritedCheckBoundary)
+					return sqlstate.New("0A000", table.RestoreInheritedCheckBoundary)
 				}
 			}
 		}
@@ -136,7 +138,7 @@ func RestoreCheck(e *core.Engine, op *session.Operation, raw *parser.AlterTable,
 		return err
 	}
 	if !actor.Superuser {
-		return core.SQLError("0A000", table.RestoreInheritedCheckBoundary)
+		return sqlstate.New("0A000", table.RestoreInheritedCheckBoundary)
 	}
 	return table.InheritedCheckRecipe(auth.Catalog, core.RelationProvider, ref, repairs)
 }

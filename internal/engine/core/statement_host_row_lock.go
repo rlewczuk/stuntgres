@@ -11,6 +11,8 @@ import (
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // The source manifest identifies the grant. Manager waits never retain owner or
@@ -36,7 +38,7 @@ func (h *statementHost) AcquireQueryRow(leaf exec.Leaf, row storage.RowVersion, 
 		if mark.Wait == parser.RowLockSkip {
 			return false, nil
 		}
-		return false, SQLError("55P03", fmt.Sprintf("could not obtain lock on row in relation %q", leaf.Relation.Name()))
+		return false, sqlstate.New("55P03", fmt.Sprintf("could not obtain lock on row in relation %q", leaf.Relation.Name()))
 	}
 	if err != nil {
 		return false, err
@@ -82,7 +84,7 @@ func (h *statementHost) LatestQueryRow(leaf exec.Leaf, candidate storage.RowVers
 				if mark.Mode == lock.ForKeyShare && latest.Live && current.Version != original.Version && current.KeyChangedAt <= s.Owner.Frontier {
 					result = original
 				} else {
-					err = SQLError("40001", "could not serialize access due to concurrent update")
+					err = sqlstate.New("40001", "could not serialize access due to concurrent update")
 				}
 			}
 		}

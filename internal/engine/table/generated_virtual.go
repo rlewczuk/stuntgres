@@ -30,10 +30,10 @@ func virtualTypeRestriction(t *sqltype.Descriptor) (domain, user bool) {
 func VirtualDestination(column catalog.Column) error {
 	domain, user := virtualTypeRestriction(column.Usage.Type)
 	if domain {
-		return sqlError("0A000", fmt.Sprintf(`virtual generated column "%s" cannot have a domain type`, column.Name))
+		return sqlstate.New("0A000", fmt.Sprintf(`virtual generated column "%s" cannot have a domain type`, column.Name))
 	}
 	if user {
-		err := sqlError("0A000", fmt.Sprintf(`virtual generated column "%s" cannot have a user-defined type`, column.Name)).(*sqlstate.Error)
+		err := sqlstate.New("0A000", fmt.Sprintf(`virtual generated column "%s" cannot have a user-defined type`, column.Name))
 		err.Detail = "Virtual generated columns that make use of user-defined types are not yet supported."
 		return err
 	}

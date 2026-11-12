@@ -26,13 +26,13 @@ func PolicyOwnerNoun(stmt parser.Statement) string {
 
 func PolicyClauses(command catalog.PolicyCommand, using, check parser.Expr, creating bool) error {
 	if command == catalog.PolicyInsert && using != nil {
-		return sqlError("42601", "only WITH CHECK expression allowed for INSERT")
+		return sqlstate.New("42601", "only WITH CHECK expression allowed for INSERT")
 	}
 	if (command == catalog.PolicySelect || command == catalog.PolicyDelete) && check != nil {
 		if creating {
-			return sqlError("42601", "WITH CHECK cannot be applied to SELECT or DELETE")
+			return sqlstate.New("42601", "WITH CHECK cannot be applied to SELECT or DELETE")
 		}
-		return sqlError("42601", "only USING expression allowed for SELECT, DELETE")
+		return sqlstate.New("42601", "only USING expression allowed for SELECT, DELETE")
 	}
 	return nil
 }
@@ -47,7 +47,7 @@ func ResolvePolicyRoles(view access.View, raw []parser.GrantGrantee) ([]catalog.
 			return []catalog.PolicyRole{{Public: true}}, len(raw) > 1, nil
 		}
 		if role.Role.Name == "none" {
-			return nil, false, sqlError("42939", `role name "none" is reserved`)
+			return nil, false, sqlstate.New("42939", `role name "none" is reserved`)
 		}
 		ref, err := authorization.MembershipRole(view.Roles, view.SessionRoleState, role.Role)
 		if err != nil {
@@ -90,11 +90,11 @@ func PolicyIndex(d *catalog.Relation, name string) int {
 }
 
 func PolicyMissing(name string, d *catalog.Relation) error {
-	return sqlError("42704", fmt.Sprintf(`policy "%s" for table "%s" does not exist`, name, d.Name()))
+	return sqlstate.New("42704", fmt.Sprintf(`policy "%s" for table "%s" does not exist`, name, d.Name()))
 }
 
 func PolicyDuplicate(name string, d *catalog.Relation) error {
-	return sqlError("42710", fmt.Sprintf(`policy "%s" for table "%s" already exists`, name, d.Name()))
+	return sqlstate.New("42710", fmt.Sprintf(`policy "%s" for table "%s" already exists`, name, d.Name()))
 }
 
 func ValidatePolicies(view catalog.Read, d *catalog.Relation) error {

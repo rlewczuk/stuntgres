@@ -34,7 +34,7 @@ func (b *Binder) bindRangeShared(raw parser.OperatorExpr) (expr.Expr, error) {
 		if _, err := b.builtinVisible(raw.Name, OperatorLookup); err != nil {
 			return nil, err
 		}
-		return nil, functions.OperatorError(sqlError("42883", "operator does not exist"), left, nil, raw)
+		return nil, functions.OperatorError(sqlstate.New("42883", "operator does not exist"), left, nil, raw)
 	}
 	if _, point := sqltype.PointKind(name); point && (pointOperand(left) || pointOperand(right)) {
 		return b.finishPointOperator(raw, operands)

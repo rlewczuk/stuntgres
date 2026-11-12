@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func (b *Binder) bindSubscripts(raw parser.FunctionExpr, visible bool) (expr.Expr, error) {
@@ -53,7 +55,7 @@ func (b *Binder) bindSubscripts(raw parser.FunctionExpr, visible bool) (expr.Exp
 		}
 	}
 	if targets[0].Type == nil {
-		return nil, sqlError("42804", "could not determine polymorphic type because input has type unknown")
+		return nil, sqlstate.New("42804", "could not determine polymorphic type because input has type unknown")
 	}
 	args := make([]expr.Expr, len(operands))
 	properties := expr.Properties{Volatility: expr.Immutable, StageDependent: true}
@@ -86,7 +88,7 @@ func (b *Binder) bindSubscripts(raw parser.FunctionExpr, visible bool) (expr.Exp
 		return nil, expr.ErrorAt("0A000", "set-returning functions are not allowed in EXECUTE parameters", raw.Pos)
 	}
 	if b.Consumer.PolicyConsumer && b.Query.Frame == 0 {
-		return nil, sqlError("0A000", "set-returning functions are not allowed in policy expressions")
+		return nil, sqlstate.New("0A000", "set-returning functions are not allowed in policy expressions")
 	}
 	if b.Clause.AggregateClause == "INSERT VALUES" {
 		return nil, expr.ErrorAt("0A000", "generate_subscripts is unsupported in INSERT VALUES", raw.Pos)

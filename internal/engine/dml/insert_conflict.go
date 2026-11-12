@@ -39,7 +39,7 @@ func NewInsertConflictState(c *analyze.InsertConflict) *InsertConflictState {
 func (c *InsertConflictState) SelectArbiters(ctx *exec.Context, parent *catalog.Relation, view catalog.Read) error {
 	c.Selected = c.Selected[:0]
 	if c.Constraint != (ids.ObjectAddress{}) && c.NamedIndex == (ids.ObjectAddress{}) {
-		return sqlError("42809", "constraint in ON CONFLICT clause has no associated index")
+		return sqlstate.New("42809", "constraint in ON CONFLICT clause has no associated index")
 	}
 	for _, index := range view.Relations() {
 		if index.SQLIndex == nil {
@@ -52,7 +52,7 @@ func (c *InsertConflictState) SelectArbiters(ctx *exec.Context, parent *catalog.
 		if c.Constraint != (ids.ObjectAddress{}) {
 			if index.Address() == c.NamedIndex {
 				if c.Update != nil && def.IsExclusion() {
-					return sqlError("42809", "ON CONFLICT DO UPDATE not supported with exclusion constraints")
+					return sqlstate.New("42809", "ON CONFLICT DO UPDATE not supported with exclusion constraints")
 				}
 				c.Selected = append(c.Selected, index.Address())
 			}
@@ -88,7 +88,7 @@ func (c *InsertConflictState) SelectArbiters(ctx *exec.Context, parent *catalog.
 		}
 	}
 	if (len(c.Keys) != 0 || c.Constraint != (ids.ObjectAddress{})) && len(c.Selected) == 0 {
-		return sqlError("42P10", "there is no unique or exclusion constraint matching the ON CONFLICT specification")
+		return sqlstate.New("42P10", "there is no unique or exclusion constraint matching the ON CONFLICT specification")
 	}
 	c.Catalog = view.State()
 	return nil
@@ -156,7 +156,7 @@ func (c *InsertConflictState) MarkAffected(row storage.RowVersion, slot int) {
 }
 
 func ConflictUpdateCardinalityError() error {
-	d := sqlError("21000", "ON CONFLICT DO UPDATE command cannot affect row a second time").(*sqlstate.Error)
+	d := sqlstate.New("21000", "ON CONFLICT DO UPDATE command cannot affect row a second time")
 	d.Hint = "Ensure that no rows proposed for insertion within the same command have duplicate constrained values."
 	return d
 }

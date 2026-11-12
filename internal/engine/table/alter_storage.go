@@ -9,6 +9,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func ColumnStorageAction(kind parser.AlterTableActionKind) bool {
@@ -32,11 +34,11 @@ func ColumnStorageOnly(actions []parser.AlterTableAction) bool {
 func ColumnStorageCandidate(view catalog.Read, env access.Environment, old *catalog.Relation, action parser.AlterTableAction) (*catalog.Relation, int, error) {
 	name := action.Column.Text
 	if catalog.IsSystemColumn(name) {
-		return nil, 0, sqlError("0A000", fmt.Sprintf(`cannot alter system column "%s"`, name))
+		return nil, 0, sqlstate.New("0A000", fmt.Sprintf(`cannot alter system column "%s"`, name))
 	}
 	slot, exists := old.Index[name]
 	if !exists {
-		return nil, 0, sqlError("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, name, old.Name()))
+		return nil, 0, sqlstate.New("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, name, old.Name()))
 	}
 	typ := old.Columns[slot].Usage.Type
 	defaults := typ.AttributeFacts().Storage
@@ -55,7 +57,7 @@ func ColumnStorageCandidate(view catalog.Read, env access.Environment, old *cata
 		case "default":
 			value.Storage = defaults
 		default:
-			return nil, 0, sqlError("22023", fmt.Sprintf(`invalid storage type "%s"`, property))
+			return nil, 0, sqlstate.New("22023", fmt.Sprintf(`invalid storage type "%s"`, property))
 		}
 		if value.Storage != "p" && defaults == "p" {
 			return nil, 0, columnStorageTypeError(view, env, typ, "can only have storage PLAIN")
@@ -73,7 +75,7 @@ func ColumnStorageCandidate(view catalog.Read, env access.Environment, old *cata
 			case "lz4":
 				value.Compression = "l"
 			default:
-				return nil, 0, sqlError("22023", fmt.Sprintf(`invalid compression method "%s"`, property))
+				return nil, 0, sqlstate.New("22023", fmt.Sprintf(`invalid compression method "%s"`, property))
 			}
 		}
 	}
@@ -86,5 +88,5 @@ func columnStorageTypeError(view catalog.Read, env access.Environment, typ *sqlt
 		return err
 	}
 	descriptor := view.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(typ.ID())})
-	return sqlError("0A000", fmt.Sprintf("column data type %s %s", catalog.TypeDiagnosticNameAt(view, nil, descriptor, path), reason))
+	return sqlstate.New("0A000", fmt.Sprintf("column data type %s %s", catalog.TypeDiagnosticNameAt(view, nil, descriptor, path), reason))
 }

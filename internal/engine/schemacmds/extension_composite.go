@@ -17,10 +17,10 @@ func (h *extensionHost) Composite(ns ids.ObjectAddress, name string, owner autho
 		return nil, nil, err
 	}
 	if !available {
-		return nil, nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42710", Message: fmt.Sprintf("type %q already exists", name)}
+		return nil, nil, sqlstate.New("42710", fmt.Sprintf("type %q already exists", name))
 	}
 	if h.LookupName(ids.NameKey{ClassID: ids.RelationClassID, Namespace: ns, Name: name}) != (ids.ObjectAddress{}) {
-		return nil, nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P07", Message: fmt.Sprintf("relation %q already exists", name)}
+		return nil, nil, sqlstate.New("42P07", fmt.Sprintf("relation %q already exists", name))
 	}
 	index := make(map[string]int, len(columns))
 	for i, column := range columns {

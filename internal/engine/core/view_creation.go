@@ -33,7 +33,7 @@ func (s *StatementScope) prepareViewCreation(createView *parser.CreateView) erro
 		return err
 	}
 	if parser.HasModifyingCTE(createView.Query) {
-		return SQLError("0A000", "views must not contain data-modifying statements in WITH")
+		return sqlstate.New("0A000", "views must not contain data-modifying statements in WITH")
 	}
 	persistence := view.RequestedViewPersistence(auth.Catalog, createView, b.QuerySources)
 	if persistence == "temporary" && createView.Persistence != "temporary" {

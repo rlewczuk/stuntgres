@@ -1,6 +1,10 @@
 package session
 
-import "stuntgres/internal/parser"
+import (
+	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
+)
 
 // ForeignGrantKind reports whether a GRANT object kind is a wrapper or server.
 func ForeignGrantKind(kind string) bool {
@@ -450,7 +454,7 @@ func ReadOnlyRefusal(stmt parser.Statement, readOnly bool) error {
 		return nil
 	}
 	if tag := ModifyingTag(stmt); tag != "" {
-		return sqlError("25006", "cannot execute "+tag+" in a read-only transaction")
+		return sqlstate.New("25006", "cannot execute "+tag+" in a read-only transaction")
 	}
 	return nil
 }
@@ -487,7 +491,7 @@ func ExplicitUtilityRefusal(stmt parser.Statement, state TxState, inBlock bool) 
 		}
 	}
 	if command != "" && inBlock {
-		return sqlError("25001", command+" cannot run inside a transaction block")
+		return sqlstate.New("25001", command+" cannot run inside a transaction block")
 	}
 	if command == "CREATE DATABASE" || command == "DROP DATABASE" || command == "CREATE TABLESPACE" || command == "DROP TABLESPACE" || command == "ALTER DATABASE SET TABLESPACE" || command == "ALTER SYSTEM" || state != TxActive {
 		return nil
@@ -497,5 +501,5 @@ func ExplicitUtilityRefusal(stmt parser.Statement, state TxState, inBlock bool) 
 
 // UnsupportedInBlockError refuses a utility in an explicit transaction.
 func UnsupportedInBlockError() error {
-	return sqlError("0A000", "statement is unsupported in an explicit transaction")
+	return sqlstate.New("0A000", "statement is unsupported in an explicit transaction")
 }

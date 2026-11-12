@@ -9,6 +9,8 @@ import (
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // BindCondition binds and freezes the qualification once, before any action.
@@ -41,7 +43,7 @@ func (p *RulePlan) BindAction(h Host, auth ddl.Authority, ordinal int, input sql
 	s := p.stmt.(*parser.CreateRule)
 	action := s.Actions[ordinal]
 	if _, notify := action.(*parser.Notify); notify {
-		return analyze.Binding{}, sqlError("0A000", "NOTIFY is unsupported")
+		return analyze.Binding{}, sqlstate.New("0A000", "NOTIFY is unsupported")
 	}
 	var target ids.ObjectRef
 	var err error
@@ -66,7 +68,7 @@ func (p *RulePlan) BindAction(h Host, auth ddl.Authority, ordinal int, input sql
 		return b, err
 	}
 	if p.parts.Condition != nil && RuleSetAction(b, action) {
-		return b, sqlError("0A000", "conditional UNION/INTERSECT/EXCEPT statements are not implemented")
+		return b, sqlstate.New("0A000", "conditional UNION/INTERSECT/EXCEPT statements are not implemented")
 	}
 	if err := ValidateRuleActionCTEs(action, b); err != nil {
 		return b, err
@@ -74,21 +76,21 @@ func (p *RulePlan) BindAction(h Host, auth ddl.Authority, ordinal int, input sql
 	b = RetainRuleCTEPresentation(catalogView, b)
 	b.Rule.Template = true
 	if b.Parameters.Count != 0 {
-		return b, sqlError("42P02", "there is no parameter $1")
+		return b, sqlstate.New("42P02", "there is no parameter $1")
 	}
 	for i := range b.QuerySources {
 		b.QuerySources[i].FrozenAttributes = slices.Clone(b.QuerySources[i].Relation.Attributes)
 	}
 	if b.Returning != nil {
 		if p.parts.Condition != nil {
-			return b, sqlError("0A000", "RETURNING lists are not supported in conditional rules")
+			return b, sqlstate.New("0A000", "RETURNING lists are not supported in conditional rules")
 		}
 		if !p.parts.Instead {
-			return b, sqlError("0A000", "RETURNING lists are not supported in non-INSTEAD rules")
+			return b, sqlstate.New("0A000", "RETURNING lists are not supported in non-INSTEAD rules")
 		}
 		p.providers++
 		if p.providers > 1 {
-			return b, sqlError("0A000", "cannot have multiple RETURNING lists in a rule")
+			return b, sqlstate.New("0A000", "cannot have multiple RETURNING lists in a rule")
 		}
 		if err := RuleResultCheck(p.old, b.Returning.Schema, false); err != nil {
 			return b, err

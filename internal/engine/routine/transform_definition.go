@@ -82,13 +82,13 @@ func transformCallback(h DDLHost, a ddl.Authority, target *parser.GrantRoutineTa
 	}
 	if err = checkRoutineOwner(h, a, p); err != nil {
 		if diagnostic, ok := err.(*sqlstate.Error); ok && diagnostic.Code == "42501" {
-			return ids.ObjectAddress{}, sqlError("42501", "must be owner of function "+catalog.ObjectNameText(target.Name))
+			return ids.ObjectAddress{}, sqlstate.New("42501", "must be owner of function "+catalog.ObjectNameText(target.Name))
 		}
 		return ids.ObjectAddress{}, err
 	}
 	if err = ddl.Check(h, a, access.Requirement{Object: ddl.ObjectRef(h, a, p.Address()), Privileges: authorization.ExecutePrivilege}); err != nil {
 		if diagnostic, ok := err.(*sqlstate.Error); ok && diagnostic.Code == "42501" {
-			return ids.ObjectAddress{}, sqlError("42501", "permission denied for function "+catalog.ObjectNameText(target.Name))
+			return ids.ObjectAddress{}, sqlstate.New("42501", "permission denied for function "+catalog.ObjectNameText(target.Name))
 		}
 		return ids.ObjectAddress{}, err
 	}
@@ -120,7 +120,7 @@ func transformCallback(h DDLHost, a ddl.Authority, target *parser.GrantRoutineTa
 		}
 	}
 	if message != "" {
-		return ids.ObjectAddress{}, sqlError("42P17", message)
+		return ids.ObjectAddress{}, sqlstate.New("42P17", message)
 	}
 	return p.Address(), nil
 }
@@ -134,7 +134,7 @@ func transformLanguageTarget(h DDLHost, a ddl.Authority, name string, missingOK 
 		if missingOK {
 			return nil, nil
 		}
-		return nil, sqlError("42704", fmt.Sprintf("language \"%s\" does not exist", name))
+		return nil, sqlstate.New("42704", fmt.Sprintf("language \"%s\" does not exist", name))
 	}
 	return language, err
 }
@@ -148,10 +148,10 @@ func StageCreateTransform(h DDLHost, a ddl.Authority, s *parser.CreateTransform)
 	}
 	facts, _ := typ.SQLType.PGTypeMetadata()
 	if facts.Kind == "p" {
-		return sqlError("42809", "data type "+writtenTransformTypeName(s.Type)+" is a pseudo-type")
+		return sqlstate.New("42809", "data type "+writtenTransformTypeName(s.Type)+" is a pseudo-type")
 	}
 	if typ.SQLType.IsDomain() {
-		return sqlError("42809", "data type "+writtenTransformTypeName(s.Type)+" is a domain")
+		return sqlstate.New("42809", "data type "+writtenTransformTypeName(s.Type)+" is a domain")
 	}
 	if err = checkTransformTypeOwner(h, a, typ); err != nil {
 		return err
@@ -177,12 +177,12 @@ func StageCreateTransform(h DDLHost, a ddl.Authority, s *parser.CreateTransform)
 		return err
 	}
 	if from.ObjectID == 0 && to.ObjectID == 0 {
-		return sqlError("42601", "transform requires at least one direction")
+		return sqlstate.New("42601", "transform requires at least one direction")
 	}
 	previous := transformPair(h.StageRead(), typ.Address(), language.Address())
 	source := h.StageRead()
 	if previous != nil && !s.Replace {
-		return sqlError("42710", fmt.Sprintf("transform for type %s language \"%s\" already exists", name, language.Name()))
+		return sqlstate.New("42710", fmt.Sprintf("transform for type %s language \"%s\" already exists", name, language.Name()))
 	}
 	pair := &catalog.Transform{Type: typ.Address(), SQLType: typ.SQLType, Language: language.Address(), From: from, To: to, Runtime: language.Host, SQLDefined: true}
 	if previous != nil {
@@ -250,7 +250,7 @@ func StageDropTransform(h DDLHost, a ddl.Authority, s *parser.DropTransform) err
 			ddl.Notice(h, "00000", fmt.Sprintf("transform for type %s language \"%s\" does not exist, skipping", writtenTransformTypeName(s.Type), s.Language.Text))
 			return nil
 		}
-		return sqlError("42704", fmt.Sprintf("transform for type %s language \"%s\" does not exist", name, language.Name()))
+		return sqlstate.New("42704", fmt.Sprintf("transform for type %s language \"%s\" does not exist", name, language.Name()))
 	}
 	// Pinned18.6 tests10 resolves the manual/source discrepancy: type owner is
 	// the actual DROP authority; transform has no independent owner or ACL.

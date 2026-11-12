@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type CaseBranch struct {
@@ -174,7 +176,7 @@ func (e ConditionalExpr) ExtremaError() error {
 	if e.Kind != parser.Greatest && e.Kind != parser.Least {
 		return fmt.Errorf("stuntgres: invalid extrema capability")
 	}
-	return sqlError("42883", "could not identify a comparison function for type "+e.Usage.Type.DiagnosticName())
+	return sqlstate.New("42883", "could not identify a comparison function for type "+e.Usage.Type.DiagnosticName())
 }
 
 // A physical non-NULL BOOL left operand decides AND/OR without its right

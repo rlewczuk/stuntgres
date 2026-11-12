@@ -16,14 +16,14 @@ func StandaloneComposite(view catalog.Read, typ *catalog.Type, path []ids.Object
 		name = catalog.TypeDiagnosticNameAt(view, nil, typ, path)
 	}
 	if !typ.SQLType.IsComposite() {
-		return nil, sqlError("42809", "type "+name+" is not a composite type")
+		return nil, sqlstate.New("42809", "type "+name+" is not a composite type")
 	}
 	source, ok := view.Relation(typ.OwningRelation)
 	if !ok || source.RowType != typ.SQLType.ID() {
 		return nil, fmt.Errorf("stuntgres: missing composite type authority")
 	}
 	if source.RelationKind != catalog.CompositeRelation {
-		d := sqlError("42809", "type "+name+" is the row type of another table").(*sqlstate.Error)
+		d := sqlstate.New("42809", "type "+name+" is the row type of another table")
 		d.Detail = "A typed table must use a stand-alone composite type created with CREATE TYPE."
 		return nil, d
 	}
@@ -33,18 +33,18 @@ func StandaloneComposite(view catalog.Read, typ *catalog.Type, path []ids.Object
 func TypedShape(table, source *catalog.Relation) error {
 	for i, member := range source.Columns {
 		if i >= len(table.Columns) {
-			return sqlError("42804", fmt.Sprintf(`table is missing column "%s"`, member.Name))
+			return sqlstate.New("42804", fmt.Sprintf(`table is missing column "%s"`, member.Name))
 		}
 		actual := table.Columns[i]
 		if actual.Name != member.Name {
-			return sqlError("42804", fmt.Sprintf(`table has column "%s" where type requires "%s"`, actual.Name, member.Name))
+			return sqlstate.New("42804", fmt.Sprintf(`table has column "%s" where type requires "%s"`, actual.Name, member.Name))
 		}
 		if actual.Usage != member.Usage {
-			return sqlError("42804", fmt.Sprintf(`table "%s" has different type for column "%s"`, table.Name(), member.Name))
+			return sqlstate.New("42804", fmt.Sprintf(`table "%s" has different type for column "%s"`, table.Name(), member.Name))
 		}
 	}
 	if len(table.Columns) > len(source.Columns) {
-		return sqlError("42804", fmt.Sprintf(`table has extra column "%s"`, table.Columns[len(source.Columns)].Name))
+		return sqlstate.New("42804", fmt.Sprintf(`table has extra column "%s"`, table.Columns[len(source.Columns)].Name))
 	}
 	return nil
 }
@@ -65,7 +65,7 @@ func ValidateTypedAttachment(view catalog.Read, table *catalog.Relation) error {
 		return err
 	}
 	if table.Inheritance != nil && len(table.Inheritance.Parents) != 0 {
-		return sqlError("42809", "typed tables cannot inherit")
+		return sqlstate.New("42809", "typed tables cannot inherit")
 	}
 	return TypedShape(table, source)
 }
@@ -77,12 +77,12 @@ func TypedDirectActionsGuard(table *catalog.Relation, actions []parser.AlterTabl
 	for _, action := range actions {
 		switch action.Action {
 		case parser.AddColumn:
-			return sqlError("42809", "cannot add column to typed table")
+			return sqlstate.New("42809", "cannot add column to typed table")
 		case parser.DropColumn:
-			return sqlError("42809", "cannot drop column from typed table")
+			return sqlstate.New("42809", "cannot drop column from typed table")
 		case parser.AlterColumnType:
 			if _, exists := table.Index[action.Column.Text]; !exists {
-				return sqlError("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, action.Column.Text, table.Name()))
+				return sqlstate.New("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, action.Column.Text, table.Name()))
 			}
 			return expr.ErrorAt("42809", "cannot alter column type of typed table", action.Column.Pos)
 		}

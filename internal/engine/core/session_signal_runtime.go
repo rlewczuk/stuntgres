@@ -18,7 +18,7 @@ func (h *statementHost) SessionSignalValue(c *exec.Context, kind functions.Sessi
 	}
 	timeout = session.SignalTimeout(timeout)
 	if kind == functions.SignalTerminate && timeout < 0 {
-		return sqltype.Value{}, SQLError("22003", `"timeout" must not be negative`)
+		return sqltype.Value{}, sqlstate.New("22003", `"timeout" must not be negative`)
 	}
 	e := s.Engine()
 	e.Mu.Lock()

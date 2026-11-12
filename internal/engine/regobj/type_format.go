@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // FormatType describes a logical catalog identity and a raw PostgreSQL typmod.
@@ -157,7 +159,7 @@ func rawIntervalModifier(typmod int32) (string, error) {
 		fields = " minute to second"
 	case 32767:
 	default:
-		return "", sqlError("XX000", fmt.Sprintf("invalid INTERVAL typmod: 0x%x", typmod))
+		return "", sqlstate.New("XX000", fmt.Sprintf("invalid INTERVAL typmod: 0x%x", typmod))
 	}
 	precision := typmod & 65535
 	if precision != 65535 {

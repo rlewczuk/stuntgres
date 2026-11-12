@@ -5,6 +5,8 @@ import (
 
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Admission is an admit entry's answer for one statement.
@@ -78,7 +80,7 @@ func runAdmit[R any](hooks []Hook[R], run R, op *session.Operation, stmt parser.
 			return answer, err
 		}
 	}
-	return NotHandled, sqlError("0A000", rejection)
+	return NotHandled, sqlstate.New("0A000", rejection)
 }
 
 // runPrepare walks the Prepare entries until one fails.

@@ -22,7 +22,7 @@ func sequenceInteger(l sqlLexer, tok lexeme, sign string) (int64, bool) {
 	if num, ok := err.(*strconv.NumError); ok && num.Err == strconv.ErrRange {
 		code, message = "22003", fmt.Sprintf("value %q is out of range for type bigint", v.Text)
 	}
-	l.(*lexer).err = &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message}
+	l.(*lexer).err = sqlstate.New(code, message)
 	return 0, false
 }
 

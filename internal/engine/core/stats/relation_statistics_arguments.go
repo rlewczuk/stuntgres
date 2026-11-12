@@ -15,7 +15,7 @@ type relationStatsArguments [6]sqltype.Value
 func (a relationStatsArguments) has(i int) bool { return a[i].Type() != nil && !a[i].IsNull() }
 func (a relationStatsArguments) required(i int) error {
 	if !a.has(i) {
-		return sqlError("22023", fmt.Sprintf(`argument "%s" must not be null`, relationStatsKeys[i]))
+		return sqlstate.New("22023", fmt.Sprintf(`argument "%s" must not be null`, relationStatsKeys[i]))
 	}
 	return nil
 }
@@ -46,10 +46,10 @@ func decodeRelationStats(op *session.Operation, values []sqltype.Value, variadic
 	for i := 0; i < count; i += 2 {
 		key, value := at(i), at(i+1)
 		if key.IsNull() {
-			return args, false, sqlError("XX000", fmt.Sprintf("name at variadic position %d is null", i+1))
+			return args, false, sqlstate.New("XX000", fmt.Sprintf("name at variadic position %d is null", i+1))
 		}
 		if key.Type().ID() != sqltype.Text {
-			return args, false, sqlError("XX000", fmt.Sprintf("name at variadic position %d has type %s, expected type text", i+1, key.Type().DiagnosticName()))
+			return args, false, sqlstate.New("XX000", fmt.Sprintf("name at variadic position %d has type %s, expected type text", i+1, key.Type().DiagnosticName()))
 		}
 		if value.IsNull() {
 			continue

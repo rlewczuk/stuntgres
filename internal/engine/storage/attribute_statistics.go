@@ -43,7 +43,7 @@ func (s *ImportedStatistics) SetSlot(slot AttributeStatisticsSlot) error {
 		}
 	}
 	if empty < 0 {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "XX000", Message: "maximum number of statistics slots exceeded: 6"}
+		return sqlstate.New("XX000", "maximum number of statistics slots exceeded: 6")
 	}
 	if slot.Kind < 1 || slot.Kind > 7 {
 		return fmt.Errorf("stuntgres: invalid statistics kind %d", slot.Kind)

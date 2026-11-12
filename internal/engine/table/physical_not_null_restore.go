@@ -11,6 +11,8 @@ import (
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type PhysicalNotNullConstructor struct {
@@ -136,7 +138,7 @@ func PhysicalNotNullConstructorShape(raw *parser.AlterTable, repairs []PhysicalN
 // NOT NULL on any repaired column yet.
 func PreparePhysicalNotNullConstructor(view catalog.Read, ref ids.ObjectRef, raw *parser.AlterTable, repairs []PhysicalNotNullRepair, created map[ids.ObjectAddress]ids.ObjectRef) (*PhysicalNotNullConstructor, error) {
 	reject := func() (*PhysicalNotNullConstructor, error) {
-		return nil, sqlError("0A000", RestorePhysicalNotNullBoundary)
+		return nil, sqlstate.New("0A000", RestorePhysicalNotNullBoundary)
 	}
 	old, ok := view.Relation(ref.Address)
 	if !ok || old.RelationKind != catalog.TableRelation || old.Partition != nil || old.Membership != nil || created[ref.Address] != ref || catalog.InheritanceHasChildren(view, old.Address()) || slices.ContainsFunc(old.Constraints.Unique, func(c catalog.UniqueConstraint) bool { return c.Primary }) {
@@ -172,7 +174,7 @@ func PreparePhysicalNotNullConstructor(view catalog.Read, ref ids.ObjectRef, raw
 // created by name.
 func CapturePhysicalNotNullConstructor(op *session.Operation, roles *access.RoleRecord, view catalog.Read, constructor *PhysicalNotNullConstructor, indexes map[ids.ObjectAddress]*catalog.Relation) (*RestoredPhysicalNotNull, error) {
 	reject := func() (*RestoredPhysicalNotNull, error) {
-		return nil, sqlError("0A000", RestorePhysicalNotNullBoundary)
+		return nil, sqlstate.New("0A000", RestorePhysicalNotNullBoundary)
 	}
 	current, ok := view.Relation(constructor.Ref.Address)
 	if !ok || current == constructor.Before || current.Owner != constructor.Before.Owner || current.RelationKind != catalog.TableRelation || current.Partition != nil || current.Membership != nil {
@@ -238,7 +240,7 @@ func CapturePhysicalNotNullConstructor(op *session.Operation, roles *access.Role
 // NOT NULL's column on ref. The surviving flag is not a synthetic NOT NULL.
 func PhysicalNotNullCleanup(view catalog.Read, pair *RestoredPhysicalNotNull, ref ids.ObjectRef, repair PhysicalNotNullRepair) (*catalog.Relation, error) {
 	reject := func() (*catalog.Relation, error) {
-		return nil, sqlError("0A000", RestorePhysicalNotNullBoundary)
+		return nil, sqlstate.New("0A000", RestorePhysicalNotNullBoundary)
 	}
 	old := pair.Current
 	if ref != pair.Ref || old.Partition != nil || old.Membership != nil || catalog.InheritanceHasChildren(view, old.Address()) {

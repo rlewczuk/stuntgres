@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/storage"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // AdmitInsertConflictRow admits candidate under ON CONFLICT DO NOTHING: it
@@ -56,7 +58,7 @@ func InsertConflictVisible(h Host, row storage.RowVersion, committed bool) error
 		return nil
 	}
 	if stable, frontier := h.Snapshot(); stable && row.Born > frontier {
-		return sqlError("40001", "could not serialize access due to concurrent update")
+		return sqlstate.New("40001", "could not serialize access due to concurrent update")
 	}
 	return nil
 }

@@ -13,7 +13,7 @@ const maxWordBytes = 2046
 const maxStringOffset = 1048575
 
 func failure(code, message string) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message}
+	return sqlstate.New(code, message)
 }
 func space(c byte) bool {
 	return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v'

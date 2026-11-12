@@ -113,7 +113,7 @@ func bindCreateTable(host Host, auth Authority, s *parser.CreateTable, b *Bindin
 				if source.RelationKind == catalog.IndexRelation {
 					kind = "indexes"
 				}
-				diagnostic := sqlError("42809", fmt.Sprintf(`relation "%s" is invalid in LIKE clause`, source.Name())).(*sqlstate.Error)
+				diagnostic := sqlstate.New("42809", fmt.Sprintf(`relation "%s" is invalid in LIKE clause`, source.Name()))
 				diagnostic.Detail = "This operation is not supported for " + kind + "."
 				if pos := like.Name.Parts[0].Pos.Character; pos > 0 {
 					diagnostic.Position = strconv.Itoa(pos)
@@ -172,7 +172,7 @@ func bindCreateTable(host Host, auth Authority, s *parser.CreateTable, b *Bindin
 		return mergeErr
 	}
 	if len(columns) > 1600 {
-		return sqlError("54011", "tables can have at most 1600 columns")
+		return sqlstate.New("54011", "tables can have at most 1600 columns")
 	}
 	b.Create.Columns = columns
 	var err error

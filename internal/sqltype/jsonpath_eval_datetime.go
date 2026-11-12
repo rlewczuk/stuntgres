@@ -206,7 +206,7 @@ func jsonpathDatetimePrecision(n Value) (int32, bool) {
 }
 
 func jsonpathDatetimeUnrecognized(method, input string) error {
-	d := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22031", Message: method + ` format is not recognized: "` + input + `"`}
+	d := sqlstate.New("22031", method+` format is not recognized: "`+input+`"`)
 	if method == "datetime" {
 		d.Hint = "Use a datetime template argument to specify the input data format."
 	}

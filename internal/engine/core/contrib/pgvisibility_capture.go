@@ -139,7 +139,7 @@ func capturePgvisibility[A Authority](h Host[A], n plan.InstalledPgvisibilityExp
 		err = pgvisibilityTargetCheckable(auth.Access().Catalog, target)
 	}
 	if err == nil && n.Kind.Block() && (block < 0 || block > 4294967294) {
-		err = sqlError("22023", "invalid block number")
+		err = sqlstate.New("22023", "invalid block number")
 	}
 	var facts []storage.HeapTupleFact
 	var horizon storage.VisibilityHorizon
@@ -166,7 +166,7 @@ func capturePgvisibility[A Authority](h Host[A], n plan.InstalledPgvisibilityExp
 		return storage.VisibilityMap{}, nil, err
 	}
 	if foreign && n.Kind.Check() {
-		return storage.VisibilityMap{}, nil, sqlError("0A000", "cannot access temporary tables of other sessions")
+		return storage.VisibilityMap{}, nil, sqlstate.New("0A000", "cannot access temporary tables of other sessions")
 	}
 	var heap storage.VisibilityMap
 	var prepared storage.PreparedVisibilityFacts
@@ -250,7 +250,7 @@ func capturePgvisibility[A Authority](h Host[A], n plan.InstalledPgvisibilityExp
 			buffer = buffer || result.Blocks != 0 && result.MappedBlocks != 0
 		}
 		if buffer {
-			return storage.VisibilityMap{}, nil, sqlError("0A000", "cannot access temporary tables of other sessions")
+			return storage.VisibilityMap{}, nil, sqlstate.New("0A000", "cannot access temporary tables of other sessions")
 		}
 	}
 	// Final readmission uses the current exact owner cohort. Neither payload

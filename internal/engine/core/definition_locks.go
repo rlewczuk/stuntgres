@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func definitionEndpoint(d catalog.Descriptor) bool {
@@ -74,7 +76,7 @@ func (s *StatementScope) acquireDefinitionDependencyLocks(stage *CatalogStage) e
 			case ids.OperatorFamilyClassID:
 				kind = "operator family"
 			}
-			return SQLError("42704", "referenced "+kind+" was concurrently dropped")
+			return sqlstate.New("42704", "referenced "+kind+" was concurrently dropped")
 		}
 		if actual != stage.Base.Get(a) {
 			return catalog.Conflict{}

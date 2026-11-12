@@ -41,7 +41,7 @@ func raiseConditionSQLState(name string) (string, error) {
 			return entry.code, nil
 		}
 	}
-	return "", &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42704", Message: fmt.Sprintf("unrecognized exception condition %q", name)}
+	return "", sqlstate.New("42704", fmt.Sprintf("unrecognized exception condition %q", name))
 }
 
 func validRaiseSQLState(code string) bool {

@@ -18,7 +18,7 @@ func CopyRelationKind(relation *catalog.Relation, from bool) error {
 		kindOfRelation = catalog.ViewRelation
 	}
 	if !from && relation.RelationKind == catalog.MaterializedViewRelation && !relation.Populated {
-		d := sqlError("0A000", fmt.Sprintf("cannot copy from unpopulated materialized view \"%s\"", relation.Name())).(*sqlstate.Error)
+		d := sqlstate.New("0A000", fmt.Sprintf("cannot copy from unpopulated materialized view \"%s\"", relation.Name()))
 		d.Hint = "Use the REFRESH MATERIALIZED VIEW command."
 		return d
 	}
@@ -38,7 +38,7 @@ func CopyRelationKind(relation *catalog.Relation, from bool) error {
 		if from {
 			direction = "to"
 		}
-		d := sqlError("42809", fmt.Sprintf("cannot copy %s %s \"%s\"", direction, label, relation.Name())).(*sqlstate.Error)
+		d := sqlstate.New("42809", fmt.Sprintf("cannot copy %s %s \"%s\"", direction, label, relation.Name()))
 		if !from && (kindOfRelation == catalog.ViewRelation || kindOfRelation == catalog.PartitionedRelation) {
 			d.Hint = "Try the COPY (SELECT ...) TO variant."
 		}

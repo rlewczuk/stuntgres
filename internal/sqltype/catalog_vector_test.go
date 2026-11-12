@@ -78,7 +78,7 @@ func TestCatalogVectorCodec(t *testing.T) {
 		if tc.code == "22003" {
 			message = "value \"" + tc.suffix + "\" is out of range for type " + tc.name
 		}
-		want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: tc.code, Message: message}
+		want := sqlstate.New(tc.code, message)
 		var got *sqlstate.Error
 		if !errors.As(err, &got) || !reflect.DeepEqual(got, want) {
 			t.Fatalf("%v: got %#v want %#v", tc, got, want)
@@ -411,7 +411,7 @@ func TestCatalogVectorRoutineSignatures(t *testing.T) {
 		if tc.code == "22003" {
 			message = "value \"" + tc.suffix + "\" is out of range for type oid"
 		}
-		want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: tc.code, Message: message}
+		want := sqlstate.New(tc.code, message)
 		var got *sqlstate.Error
 		if !errors.As(err, &got) || !reflect.DeepEqual(got, want) {
 			t.Fatal(tc.input, got, want)

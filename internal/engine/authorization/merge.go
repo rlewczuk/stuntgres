@@ -6,6 +6,8 @@ import (
 	"iter"
 	"maps"
 	"slices"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type membershipIdentity struct{ role, member, grantor PrincipalRef }
@@ -162,7 +164,7 @@ func MergeRoots(ctx context.Context, base, candidate, current *Root) (*Root, err
 				return nil, err
 			}
 			if slices.Contains(ancestors, edge.Member) {
-				return nil, sqlError("0LP01", fmt.Sprintf("role \"%s\" is a member of role \"%s\"", next.roles[edge.Role].Name, next.roles[edge.Member].Name))
+				return nil, sqlstate.New("0LP01", fmt.Sprintf("role \"%s\" is a member of role \"%s\"", next.roles[edge.Role].Name, next.roles[edge.Member].Name))
 			}
 		}
 	}

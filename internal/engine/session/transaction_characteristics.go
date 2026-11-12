@@ -1,6 +1,10 @@
 package session
 
-import "stuntgres/internal/parser"
+import (
+	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
+)
 
 // AssignModes validates modes in order against t's snapshot and savepoint
 // state and, when every mode is valid, installs the resulting isolation,
@@ -29,28 +33,28 @@ func (t *TransactionOwner) evaluateModes(modes []parser.TransactionMode, snapsho
 		if mode.Isolation != parser.IsolationDefault {
 			next := Isolation(mode.Isolation)
 			if snapshotSet && next != isolation {
-				return isolation, readOnly, deferrable, sqlError("25001", "SET TRANSACTION ISOLATION LEVEL must be called before any query")
+				return isolation, readOnly, deferrable, sqlstate.New("25001", "SET TRANSACTION ISOLATION LEVEL must be called before any query")
 			}
 			if len(t.Savepoints) != 0 && next != isolation {
-				return isolation, readOnly, deferrable, sqlError("25001", "SET TRANSACTION ISOLATION LEVEL must not be called in a subtransaction")
+				return isolation, readOnly, deferrable, sqlstate.New("25001", "SET TRANSACTION ISOLATION LEVEL must not be called in a subtransaction")
 			}
 			isolation = next
 		}
 		if mode.AccessSet {
 			if len(t.Savepoints) != 0 && readOnly && !mode.ReadOnly {
-				return isolation, readOnly, deferrable, sqlError("25001", "cannot set transaction read-write mode inside a read-only transaction")
+				return isolation, readOnly, deferrable, sqlstate.New("25001", "cannot set transaction read-write mode inside a read-only transaction")
 			}
 			if snapshotSet && readOnly && !mode.ReadOnly {
-				return isolation, readOnly, deferrable, sqlError("25001", "transaction read-write mode must be set before any query")
+				return isolation, readOnly, deferrable, sqlstate.New("25001", "transaction read-write mode must be set before any query")
 			}
 			readOnly = mode.ReadOnly
 		}
 		if mode.DeferrableSet {
 			if len(t.Savepoints) != 0 {
-				return isolation, readOnly, deferrable, sqlError("25001", "SET TRANSACTION [NOT] DEFERRABLE cannot be called within a subtransaction")
+				return isolation, readOnly, deferrable, sqlstate.New("25001", "SET TRANSACTION [NOT] DEFERRABLE cannot be called within a subtransaction")
 			}
 			if snapshotSet {
-				return isolation, readOnly, deferrable, sqlError("25001", "SET TRANSACTION [NOT] DEFERRABLE must be called before any query")
+				return isolation, readOnly, deferrable, sqlstate.New("25001", "SET TRANSACTION [NOT] DEFERRABLE must be called before any query")
 			}
 			deferrable = mode.Deferrable
 		}

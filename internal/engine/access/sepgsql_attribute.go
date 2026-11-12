@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/sepgsql"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // SepgsqlAttributePostAlter consumes the actual stable attribute number emitted
@@ -39,7 +41,7 @@ func (v View) sepgsqlAttributeDemand(relation *catalog.Relation, address ids.Obj
 	}
 	name := catalog.SepgsqlAttributeName(relation, address.SubID)
 	if name == "" {
-		return sqlError("XX000", fmt.Sprintf("cache lookup failed for attribute %d of relation %d", address.SubID, uint32(parent.ObjectID)))
+		return sqlstate.New("XX000", fmt.Sprintf("cache lookup failed for attribute %d of relation %d", address.SubID, uint32(parent.ObjectID)))
 	}
 	identity := catalog.SepgsqlObjectKey(v.Catalog, relation, 0) + "." + catalog.DependencyIdentifier(name)
 	if _, err = v.SepgsqlDecision(v.SepgsqlContext(address), "db_column", identity, mask, true); err != nil {

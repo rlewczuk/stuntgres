@@ -146,7 +146,7 @@ func checkACLGrantCycle(ctx context.Context, roles Read, acl ACLValue, owner, so
 		return err
 	}
 	if mask&^options != 0 {
-		return sqlError("0LP01", "grant options cannot be granted back to your own grantor")
+		return sqlstate.New("0LP01", "grant options cannot be granted back to your own grantor")
 	}
 	return nil
 }

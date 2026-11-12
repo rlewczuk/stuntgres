@@ -11,7 +11,7 @@ import (
 )
 
 func failure(code, message string) *sqlstate.Error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message}
+	return sqlstate.New(code, message)
 }
 
 func applyOptions(d *catalog.Publication, options []parser.DictionaryOption) error {

@@ -48,7 +48,7 @@ func bindUpdateAssignments(b *Binding, binder *Binder, assignments []parser.Upda
 		}
 		partial := len(a.Steps) != 0
 		if previous, exists := seen[slot]; exists && (!previous || !partial) {
-			return sqlError("42601", fmt.Sprintf(`multiple assignments to same column "%s"`, a.Target.Text))
+			return sqlstate.New("42601", fmt.Sprintf(`multiple assignments to same column "%s"`, a.Target.Text))
 		}
 		seen[slot] = partial
 		if _, generated := b.Relation.ColumnMeta.Generations[b.Relation.Attributes[slot]]; generated {

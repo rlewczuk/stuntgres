@@ -143,10 +143,10 @@ func ExecuteFrame(e *core.Engine, op *session.Operation, stmt parser.Statement, 
 			case bool:
 				s = strconv.FormatBool(v)
 			default:
-				return &sqlstate.Error{
-					Severity: "ERROR", SeverityUnlocalized: "ERROR",
-					Code: "0A000", Message: "unsupported parameter value",
-				}
+				return sqlstate.New(
+
+					"0A000", "unsupported parameter value")
+
 			}
 			value, err := p.Types[i].Type.InputWithEnvironment(ctx, s, -1, input)
 			if err != nil {

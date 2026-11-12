@@ -218,7 +218,7 @@ func TestFDWProcedureIdentity(t *testing.T) {
 	replacement.BindName(key, copy.Address())
 	_, err := fdw.HandlerFor(e.Catalog.Read(replacement), wrapper, 0)
 	var diagnostic *sqlstate.Error
-	want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "55000", Message: `foreign-data wrapper "wrapper" has no registered handler`}
+	want := sqlstate.New("55000", `foreign-data wrapper "wrapper" has no registered handler`)
 	if !errors.As(err, &diagnostic) || !reflect.DeepEqual(diagnostic, want) {
 		t.Fatal("retired address retargeted by same SQL name or lost defensive diagnostic", err)
 	}

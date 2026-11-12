@@ -53,5 +53,5 @@ func FileError(operation, path string, err error) error {
 			reason = strings.ToUpper(reason[:1]) + reason[1:]
 		}
 	}
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: fmt.Sprintf("could not %s file \"%s\": %s", operation, path, reason)}
+	return sqlstate.New(code, fmt.Sprintf("could not %s file \"%s\": %s", operation, path, reason))
 }

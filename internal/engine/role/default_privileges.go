@@ -78,7 +78,7 @@ func DefaultPrivilegesPlan(ctx context.Context, view access.View, s *parser.Alte
 			return nil, err
 		}
 		if !allowed {
-			return nil, sqlError("42501", "permission denied to change default privileges")
+			return nil, sqlstate.New("42501", "permission denied to change default privileges")
 		}
 		// Match PostgreSQL's resolve-and-act order without publishing any of
 		// these private updates until every creator/schema action succeeds.
@@ -88,14 +88,14 @@ func DefaultPrivilegesPlan(ctx context.Context, view access.View, s *parser.Alte
 				name := schemas[i].Text
 				schema = view.Catalog.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: name})
 				if schema == (ids.ObjectAddress{}) {
-					return nil, sqlError("3F000", fmt.Sprintf(`schema "%s" does not exist`, name))
+					return nil, sqlstate.New("3F000", fmt.Sprintf(`schema "%s" does not exist`, name))
 				}
 				if class == authorization.DefaultSchemas || class == authorization.DefaultLargeObjects {
-					return nil, sqlError("0LP01", "cannot use IN SCHEMA clause when using GRANT/REVOKE ON "+strings.ToUpper(s.Class))
+					return nil, sqlstate.New("0LP01", "cannot use IN SCHEMA clause when using GRANT/REVOKE ON "+strings.ToUpper(s.Class))
 				}
 			}
 			if publicGrantOption {
-				return nil, sqlError("0LP01", "grant options can only be granted to roles")
+				return nil, sqlstate.New("0LP01", "grant options can only be granted to roles")
 			}
 			if err := ctx.Err(); err != nil {
 				return nil, err

@@ -37,7 +37,7 @@ func (h *statementHost) xmlCursorMapping(op functions.XMLMappingOperation, name 
 			return value, missingSQLCursor(name)
 		}
 		if !session.ProtocolHasRows(portal.Entry.Body, portal.columns) {
-			return value, SQLError("24000", fmt.Sprintf("portal \"%s\" does not return tuples", name))
+			return value, sqlstate.New("24000", fmt.Sprintf("portal \"%s\" does not return tuples", name))
 		}
 		columns = portal.columns
 	}
@@ -71,7 +71,7 @@ func (h *statementHost) xmlCursorMapping(op functions.XMLMappingOperation, name 
 		return consumeXMLMapping(s, batch.Rows, options, nil, result, output, "")
 	}
 	if portal.running || portal.state == protocolPortalFailed || portal.state == protocolPortalDone {
-		return value, SQLError("55000", fmt.Sprintf("portal \"%s\" cannot be run", name))
+		return value, sqlstate.New("55000", fmt.Sprintf("portal \"%s\" cannot be run", name))
 	}
 	motionComplete := false
 	portal.running = true
@@ -118,11 +118,11 @@ func (h *statementHost) xmlCursorMapping(op functions.XMLMappingOperation, name 
 	// Eager tuple utilities already own a typed RowResult. Their ordinary wire
 	// pull and this bounded borrow share the portal's sole fallback position.
 	if portal.rows == nil {
-		return value, SQLError("24000", fmt.Sprintf("portal \"%s\" does not return tuples", name))
+		return value, sqlstate.New("24000", fmt.Sprintf("portal \"%s\" does not return tuples", name))
 	}
 	if count < 0 || count == 0 && portal.rowPosition.Place == exec.CursorOn {
-		failure := SQLError("55000", "cursor can only scan forward")
-		failure.(*sqlstate.Error).Hint = "Declare it with SCROLL option to enable backward scan."
+		failure := sqlstate.New("55000", "cursor can only scan forward")
+		failure.Hint = "Declare it with SCROLL option to enable backward scan."
 		return value, failure
 	}
 	rows := &xmlProtocolRows{portal: portal, remaining: count, output: portal.rows.OutputEnvironment()}

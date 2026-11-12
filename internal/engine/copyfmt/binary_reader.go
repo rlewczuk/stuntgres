@@ -54,35 +54,35 @@ func (r *BinaryReader) readHeader() error {
 		if !binaryEOF(err) {
 			return err
 		}
-		return sqlError("22P04", "COPY file signature not recognized")
+		return sqlstate.New("22P04", "COPY file signature not recognized")
 	}
 	if string(p) != BinarySignature {
-		return sqlError("22P04", "COPY file signature not recognized")
+		return sqlstate.New("22P04", "COPY file signature not recognized")
 	}
 	p, err = r.readFixed(4)
 	if err != nil {
 		if !binaryEOF(err) {
 			return err
 		}
-		return sqlError("22P04", "invalid COPY file header (missing flags)")
+		return sqlstate.New("22P04", "invalid COPY file header (missing flags)")
 	}
 	flags := binary.BigEndian.Uint32(p)
 	if flags&0x10000 != 0 {
-		return sqlError("22P04", "invalid COPY file header (WITH OIDS)")
+		return sqlstate.New("22P04", "invalid COPY file header (WITH OIDS)")
 	}
 	if flags&0xffff0000 != 0 {
-		return sqlError("22P04", "unrecognized critical flags in COPY file header")
+		return sqlstate.New("22P04", "unrecognized critical flags in COPY file header")
 	}
 	p, err = r.readFixed(4)
 	if err != nil {
 		if !binaryEOF(err) {
 			return err
 		}
-		return sqlError("22P04", "invalid COPY file header (missing length)")
+		return sqlstate.New("22P04", "invalid COPY file header (missing length)")
 	}
 	length := int32(binary.BigEndian.Uint32(p))
 	if length < 0 {
-		return sqlError("22P04", "invalid COPY file header (missing length)")
+		return sqlstate.New("22P04", "invalid COPY file header (missing length)")
 	}
 	for length > 0 {
 		n := min(int(length), len(r.scratch))
@@ -90,7 +90,7 @@ func (r *BinaryReader) readHeader() error {
 			if !binaryEOF(err) {
 				return err
 			}
-			return sqlError("22P04", "invalid COPY file header (wrong length)")
+			return sqlstate.New("22P04", "invalid COPY file header (wrong length)")
 		}
 		length -= int32(n)
 	}
@@ -122,7 +122,7 @@ func (r *BinaryReader) Row() (count int16, ok bool, err error) {
 		return 0, false, nil
 	}
 	if err == nil {
-		err = sqlError("22P04", "received copy data after EOF marker")
+		err = sqlstate.New("22P04", "received copy data after EOF marker")
 	}
 	return 0, false, err
 }
@@ -133,7 +133,7 @@ func (r *BinaryReader) Field() (payload []byte, null bool, err error) {
 	p, err := r.readFixed(4)
 	if err != nil {
 		if binaryEOF(err) {
-			err = sqlError("22P04", "unexpected EOF in COPY data")
+			err = sqlstate.New("22P04", "unexpected EOF in COPY data")
 		}
 		return nil, false, err
 	}
@@ -142,7 +142,7 @@ func (r *BinaryReader) Field() (payload []byte, null bool, err error) {
 		return nil, true, nil
 	}
 	if length < -1 {
-		return nil, false, sqlError("22P04", "invalid field size")
+		return nil, false, sqlstate.New("22P04", "invalid field size")
 	}
 	if length >= 1073741823 {
 		return nil, false, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "54000", Message: "string buffer exceeds maximum allowed length (1073741823 bytes)", Detail: fmt.Sprintf("Cannot enlarge string buffer containing 0 bytes by %d more bytes.", length)}
@@ -154,7 +154,7 @@ func (r *BinaryReader) Field() (payload []byte, null bool, err error) {
 		p, err = r.readFixed(n)
 		if err != nil {
 			if binaryEOF(err) {
-				err = sqlError("22P04", "unexpected EOF in COPY data")
+				err = sqlstate.New("22P04", "unexpected EOF in COPY data")
 			}
 			return nil, false, err
 		}

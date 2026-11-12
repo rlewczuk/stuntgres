@@ -4,6 +4,8 @@ import (
 	"context"
 	"stuntgres/internal/engine/fts"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // ConsumeFTSStatistics executes the first bounded fetch even for invalid shapes.
@@ -22,7 +24,7 @@ func ConsumeFTSStatistics(ctx context.Context, rows RowCursor, weights string, r
 		if _, err := fetchTextSearchBatch(ctx, rows, make([]sqltype.Value, len(schema)), len(schema), false); err != nil {
 			return nil, err
 		}
-		return nil, sqlError("22023", "ts_stat query must return one tsvector column")
+		return nil, sqlstate.New("22023", "ts_stat query must return one tsvector column")
 	}
 	var batch [textSearchFetchSize]sqltype.Value
 	counts := make(fts.Statistics)

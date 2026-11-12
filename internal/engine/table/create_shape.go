@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // CheckCreateShape returns the first CREATE TABLE shape error once the
@@ -21,7 +23,7 @@ func CheckCreateShape(s *parser.CreateTable, temporary, exists bool) (existing b
 		return false, expr.ErrorAt("0A000", "temporary partition definitions are unsupported", s.PartitionBy.Pos)
 	}
 	if !temporary && s.OnCommit != parser.OnCommitUnspecified {
-		return false, sqlError("42P16", "ON COMMIT can only be used on temporary tables")
+		return false, sqlstate.New("42P16", "ON COMMIT can only be used on temporary tables")
 	}
 	if exists && s.IfNotExists {
 		return true, nil
@@ -39,13 +41,13 @@ func CheckCreateShape(s *parser.CreateTable, temporary, exists bool) (existing b
 		}
 	}
 	if exists {
-		return false, sqlError("42P07", fmt.Sprintf(`relation "%s" already exists`, s.Name.Parts[len(s.Name.Parts)-1].Text))
+		return false, sqlstate.New("42P07", fmt.Sprintf(`relation "%s" already exists`, s.Name.Parts[len(s.Name.Parts)-1].Text))
 	}
 	if s.PartitionBy != nil && s.Persistence == "unlogged" {
-		return false, sqlError("0A000", "partitioned tables cannot be unlogged")
+		return false, sqlstate.New("0A000", "partitioned tables cannot be unlogged")
 	}
 	if s.PartitionBy != nil && len(s.Parents) != 0 {
-		return false, sqlError("42P17", "cannot create partitioned table as inheritance child")
+		return false, sqlstate.New("42P17", "cannot create partitioned table as inheritance child")
 	}
 	return false, nil
 }

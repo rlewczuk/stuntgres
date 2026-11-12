@@ -20,12 +20,12 @@ func OrdinaryColumnDrop(provider DropDependencyReader, old *catalog.Relation, re
 		return nil, fmt.Errorf("stuntgres: invalid column drop")
 	}
 	if old.RelationKind != catalog.CompositeRelation && catalog.IsSystemColumn(a.Column.Text) {
-		return nil, sqlError("0A000", fmt.Sprintf(`cannot drop system column "%s"`, a.Column.Text))
+		return nil, sqlstate.New("0A000", fmt.Sprintf(`cannot drop system column "%s"`, a.Column.Text))
 	}
 	slot, exists := old.Index[a.Column.Text]
 	if !exists {
 		if !a.IfExists {
-			return nil, sqlError("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, a.Column.Text, old.Name()))
+			return nil, sqlstate.New("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, a.Column.Text, old.Name()))
 		}
 		if provider.StatementBound() {
 			provider.Notice(sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf(`column "%s" of relation "%s" does not exist, skipping`, a.Column.Text, old.Name())})

@@ -8,6 +8,8 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func schemaReserved(name string) error {
@@ -21,7 +23,7 @@ func schemaReserved(name string) error {
 func lookupSchema(read catalog.Read, name string) (*catalog.Namespace, error) {
 	a, ok := read.LookupName(ids.NameKey{ClassID: ids.NamespaceClassID, Name: name})
 	if !ok {
-		return nil, sqlError("3F000", fmt.Sprintf(`schema "%s" does not exist`, name))
+		return nil, sqlstate.New("3F000", fmt.Sprintf(`schema "%s" does not exist`, name))
 	}
 	d, ok := read.Namespace(a)
 	if !ok {
@@ -49,7 +51,7 @@ func checkDatabaseCreate(view access.View, auth Authority) error {
 		if name == "" {
 			name = "stuntgres" // The unnamed native Engine's existing database display.
 		}
-		return sqlError("42501", "permission denied for database "+name)
+		return sqlstate.New("42501", "permission denied for database "+name)
 	}
 	return nil
 }

@@ -276,7 +276,7 @@ func TestPGDBRoleSettingAuthorization(t *testing.T) {
 		err = scope.Finish(executeErr)
 		if denied {
 			var diagnostic *sqlstate.Error
-			want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: "permission denied for table pg_db_role_setting"}
+			want := sqlstate.New("42501", "permission denied for table pg_db_role_setting")
 			if !errors.As(err, &diagnostic) || !reflect.DeepEqual(diagnostic, want) {
 				t.Fatal("empty-source denial", err)
 			}

@@ -126,7 +126,7 @@ func (p BtreePage) Item(ctx context.Context, slot int) (BtreePageItem, error) {
 	}
 	length := end - start
 	if length < 0 || length > 8191 {
-		return BtreePageItem{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "XX000", Message: fmt.Sprintf("invalid tuple length %d for tuple at offset number %d", length, slot+1)}
+		return BtreePageItem{}, sqlstate.New("XX000", fmt.Sprintf("invalid tuple length %d for tuple at offset number %d", length, slot+1))
 	}
 	if start > len(tuple) || end > len(tuple) {
 		return BtreePageItem{}, nativeLayoutError()

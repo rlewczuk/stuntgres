@@ -116,7 +116,7 @@ func (p *LtreeProvider) stagePaths(stage Stage, ext *catalog.Extension, owner au
 		}
 		proc := &catalog.Procedure{ObjectAddress: ext.Members[LtreePathProcedureStart+i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: recipe.name, Signature: signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: result, Volatility: expr.Immutable, Strict: true, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: recipe.symbol, Binary: "$libdir/ltree", HasBinary: true}, Implementation: p}
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf(`function "%s" already exists with same argument types`, recipe.name)}
+			return sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, recipe.name))
 		}
 		if err := stage.Create(proc); err != nil {
 			return err
@@ -143,7 +143,7 @@ func (p *LtreeProvider) stagePaths(stage Stage, ext *catalog.Extension, owner au
 		}
 		op := &catalog.Operator{ObjectAddress: ext.Members[LtreePathOperatorStart+i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: "||", Owner: owner, Left: ids.OID(left.ID()), Right: ids.OID(right.ID()), Result: ids.OID(base.ID()), Function: ext.Members[LtreePathProcedureStart+index].ObjectID}
 		if stage.LookupName(catalog.DescriptorNameKey(op)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: "operator || already exists"}
+			return sqlstate.New("42723", "operator || already exists")
 		}
 		if err := stage.Create(op); err != nil {
 			return err

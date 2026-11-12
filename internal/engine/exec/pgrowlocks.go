@@ -26,7 +26,7 @@ func CheckPgrowlocksTable(view access.View, env access.Environment, ref ids.Obje
 		}
 	}
 	if d.RelationKind != catalog.TableRelation {
-		return sqlError("42809", fmt.Sprintf(`"%s" is not a table`, d.Name()))
+		return sqlstate.New("42809", fmt.Sprintf(`"%s" is not a table`, d.Name()))
 	}
 	// Every represented native ordinary storage relation uses heap. There is no
 	// table-AM descriptor or public native CREATE ACCESS METHOD authority.

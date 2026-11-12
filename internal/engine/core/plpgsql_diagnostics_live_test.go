@@ -464,7 +464,7 @@ func TestPLpgSQLDiagnosticsCursorCleanupOwnership(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			e := engine.New()
-			primary := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22012", Message: "division by zero"}
+			primary := sqlstate.New("22012", "division by zero")
 			secondary := errors.New("diagnostics cursor End failure")
 			scan := &diagnosticsLiveScan{}
 			provider := &diagnosticsLiveProvider{scan: scan, tx: &plExceptionFaultTx{}, observe: func(string) {}}

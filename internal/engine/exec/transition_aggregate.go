@@ -12,6 +12,8 @@ import (
 	"stuntgres/internal/engine/proc"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // TransitionAggregate is immutable. It borrows the actual statement runtime at
@@ -188,7 +190,7 @@ func (p *TransitionAggregate) Advance(ctx context.Context, opaque any, values []
 	}
 	if p.Moving {
 		if result.IsNull() {
-			return sqlError("22004", "moving-aggregate transition function must not return null")
+			return sqlstate.New("22004", "moving-aggregate transition function must not return null")
 		}
 		state.contributed++
 	}

@@ -11,6 +11,8 @@ import (
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func (e *Engine) definitionCreationNamespaceLocked(auth *AuthorizationView, stage *CatalogStage, name parser.ObjectName, system bool) (ids.ObjectRef, error) {
@@ -58,7 +60,7 @@ func (e *Engine) definitionCreationNamespaceLocked(auth *AuthorizationView, stag
 			return ids.ObjectRef{}, err
 		}
 		if !actor.Superuser {
-			return ids.ObjectRef{}, SQLError("42501", "permission denied for schema "+ns.Name())
+			return ids.ObjectRef{}, sqlstate.New("42501", "permission denied for schema "+ns.Name())
 		}
 	}
 	return ref, nil

@@ -73,7 +73,7 @@ func TestVerifyHeapamTemporaryAdmission(t *testing.T) {
 					}
 					rows, err := scope.WriteHost().Contrib().VerifyHeapam(heapUnitArgs(t, e, target, false), n.Usage.Type)
 					var diagnostic *sqlstate.Error
-					want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "cannot access temporary tables of other sessions"}
+					want := sqlstate.New("0A000", "cannot access temporary tables of other sessions")
 					if !errors.As(err, &diagnostic) || !reflect.DeepEqual(diagnostic, want) || len(rows) != 0 {
 						t.Fatal("foreign TEMP must be denied before materialization", rows, err)
 					}

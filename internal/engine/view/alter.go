@@ -28,7 +28,7 @@ func AlterViewAuthority(view access.View, env access.Environment, ref ids.Object
 		}
 	}
 	if d.RelationKind != kind {
-		return sqlError("42809", fmt.Sprintf(`"%s" is not a %s`, d.Name(), label))
+		return sqlstate.New("42809", fmt.Sprintf(`"%s" is not a %s`, d.Name(), label))
 	}
 	if ownerChecked {
 		return nil
@@ -57,5 +57,5 @@ func ViewDropMissing(err error, name parser.ObjectName, label string) error {
 	if !ok || diagnostic.Code != "42P01" {
 		return err
 	}
-	return sqlError("42P01", fmt.Sprintf(`%s "%s" does not exist`, label, name.Parts[len(name.Parts)-1].Text))
+	return sqlstate.New("42P01", fmt.Sprintf(`%s "%s" does not exist`, label, name.Parts[len(name.Parts)-1].Text))
 }

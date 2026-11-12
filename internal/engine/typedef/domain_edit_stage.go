@@ -74,7 +74,7 @@ func StageAlterDomainLocked(h StageHost, auth ddl.Authority, old *catalog.Type, 
 				ddl.Notice(h, "00000", message+", skipping")
 				return DomainEdit{Skipped: true}, nil
 			}
-			err = sqlError("42704", message)
+			err = sqlstate.New("42704", message)
 		} else if raw.Action == parser.DomainDropCheck {
 			err = h.RemoveDomainCheck(old, next.DomainChecks[selected].OID)
 		} else {

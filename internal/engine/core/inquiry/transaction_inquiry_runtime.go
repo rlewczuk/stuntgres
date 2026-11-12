@@ -41,7 +41,7 @@ func CurrentSnapshot(h SessionHost) (*sqltype.Snapshot, error) {
 		return nil, err
 	}
 	if snapshot == nil {
-		return nil, sqlError("55000", "no active snapshot")
+		return nil, sqlstate.New("55000", "no active snapshot")
 	}
 	return snapshot, nil
 }

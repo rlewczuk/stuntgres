@@ -52,14 +52,14 @@ func ResolveAlterEnumLocked(h ddl.Host, auth ddl.Authority, name parser.ObjectNa
 				}
 				display = catalog.TypeDiagnosticNameAt(view.Catalog, nil, d, path)
 			}
-			return nil, ref, sqlError("42809", display+" is not an enum")
+			return nil, ref, sqlstate.New("42809", display+" is not an enum")
 		}
 		if err := ddl.Check(h, auth, access.Requirement{Object: ref, OwnerOnly: true}); err != nil {
 			return nil, ref, err
 		}
 		return d, ref, nil
 	}
-	return nil, ids.ObjectRef{}, sqlError("42704", fmt.Sprintf("type %q does not exist", catalog.ObjectNameText(name)))
+	return nil, ids.ObjectRef{}, sqlstate.New("42704", fmt.Sprintf("type %q does not exist", catalog.ObjectNameText(name)))
 }
 
 // ResolveAlterDomainLocked resolves the domain an ALTER DOMAIN statement
@@ -84,15 +84,15 @@ func ResolveAlterDomainLocked(h ddl.Host, auth ddl.Authority, name parser.Object
 			return nil, ref, err
 		}
 		if !d.SQLType.IsDomain() {
-			return nil, ref, sqlError("42809", d.SQLType.DiagnosticName()+" is not a domain")
+			return nil, ref, sqlstate.New("42809", d.SQLType.DiagnosticName()+" is not a domain")
 		}
 		if err := ddl.Check(h, auth, access.Requirement{Object: ref, OwnerOnly: true}); err != nil {
 			if diagnostic, ok := err.(*sqlstate.Error); ok && diagnostic.Code == "42501" {
-				err = sqlError("42501", "must be owner of type "+catalog.TypeDiagnosticNameAt(view.Catalog, nil, d, diagnosticPath))
+				err = sqlstate.New("42501", "must be owner of type "+catalog.TypeDiagnosticNameAt(view.Catalog, nil, d, diagnosticPath))
 			}
 			return nil, ref, err
 		}
 		return d, ref, nil
 	}
-	return nil, ids.ObjectRef{}, sqlError("42704", fmt.Sprintf("type %q does not exist", catalog.ObjectNameText(name)))
+	return nil, ids.ObjectRef{}, sqlstate.New("42704", fmt.Sprintf("type %q does not exist", catalog.ObjectNameText(name)))
 }

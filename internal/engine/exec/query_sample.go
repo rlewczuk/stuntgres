@@ -8,6 +8,8 @@ import (
 
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func sampledSource(node plan.Node) bool {
@@ -61,7 +63,7 @@ func sampleArgument(ctx context.Context, state *State, sample *plan.TableSample)
 		return sqltype.Value{}, err
 	}
 	if value.IsNull() {
-		return sqltype.Value{}, sqlError("2202H", "TABLESAMPLE parameter cannot be null")
+		return sqltype.Value{}, sqlstate.New("2202H", "TABLESAMPLE parameter cannot be null")
 	}
 	if value.Type().ID() == sqltype.Float8 {
 		millis, err := value.Float()
@@ -69,7 +71,7 @@ func sampleArgument(ctx context.Context, state *State, sample *plan.TableSample)
 			return sqltype.Value{}, err
 		}
 		if millis < 0 || math.IsNaN(millis) {
-			return sqltype.Value{}, sqlError("2202H", "sample collection time must not be negative")
+			return sqltype.Value{}, sqlstate.New("2202H", "sample collection time must not be negative")
 		}
 	} else {
 		count, err := value.Integer()
@@ -77,7 +79,7 @@ func sampleArgument(ctx context.Context, state *State, sample *plan.TableSample)
 			return sqltype.Value{}, err
 		}
 		if count < 0 {
-			return sqltype.Value{}, sqlError("2202H", "sample size must not be negative")
+			return sqltype.Value{}, sqlstate.New("2202H", "sample size must not be negative")
 		}
 	}
 	return value, sampleCheckpoint(ctx)

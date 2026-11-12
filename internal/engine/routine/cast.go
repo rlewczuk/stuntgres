@@ -47,7 +47,7 @@ func castTypeError(h DDLHost, a ddl.Authority, s, t *catalog.Type, code, format 
 		}
 		return t.SQLType.DiagnosticName()
 	}
-	return sqlError(code, fmt.Sprintf(format, typeName(s), typeName(t)))
+	return sqlstate.New(code, fmt.Sprintf(format, typeName(s), typeName(t)))
 }
 func StageCreateCast(h DDLHost, a ddl.Authority, s *parser.CreateCast) error {
 	source, target, err := castEndpoints(h, a, s.Source, s.Target)
@@ -62,7 +62,7 @@ func StageCreateCast(h DDLHost, a ddl.Authority, s *parser.CreateCast) error {
 			if i == 1 {
 				which = "target"
 			}
-			return sqlError("42809", fmt.Sprintf("%s data type %s is a pseudo-type", which, t.DiagnosticName()))
+			return sqlstate.New("42809", fmt.Sprintf("%s data type %s is a pseudo-type", which, t.DiagnosticName()))
 		}
 	}
 	if err = castOwner(h, a, source, target); err != nil {
@@ -102,13 +102,13 @@ func StageCreateCast(h DDLHost, a ddl.Authority, s *parser.CreateCast) error {
 		p, count := selectUtilityRoutine(v, namespaces, name, "routine", exact)
 		display := catalog.ObjectNameText(s.Function.Name)
 		if count == 0 {
-			return sqlError("42883", "function "+display+"("+canonical+") does not exist")
+			return sqlstate.New("42883", "function "+display+"("+canonical+") does not exist")
 		}
 		if count > 1 {
 			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42725", Message: fmt.Sprintf("function name \"%s\" is not unique", display), Hint: "Specify the argument list to select the function unambiguously."}
 		}
 		if p.RoutineKind == catalog.ProcedureRoutine {
-			return sqlError("42809", display+"("+canonical+") is not a function")
+			return sqlstate.New("42809", display+"("+canonical+") is not a function")
 		}
 		var inputs []sqltype.ID
 		if p.Signature != "" {
@@ -122,28 +122,28 @@ func StageCreateCast(h DDLHost, a ddl.Authority, s *parser.CreateCast) error {
 		}
 		arity = len(inputs)
 		if arity < 1 || arity > 3 {
-			return sqlError("42P17", "cast function must take one to three arguments")
+			return sqlstate.New("42P17", "cast function must take one to three arguments")
 		}
 		var ok bool
 		d.InputCast, ok = catalog.ImplicitBinaryCast(v, x.ID(), inputs[0])
 		if !ok {
-			return sqlError("42P17", "argument of cast function must match or be binary-coercible from source data type")
+			return sqlstate.New("42P17", "argument of cast function must match or be binary-coercible from source data type")
 		}
 		if arity > 1 && inputs[1] != sqltype.Int4 {
-			return sqlError("42P17", "second argument of cast function must be type integer")
+			return sqlstate.New("42P17", "second argument of cast function must be type integer")
 		}
 		if arity > 2 && inputs[2] != sqltype.Bool {
-			return sqlError("42P17", "third argument of cast function must be type boolean")
+			return sqlstate.New("42P17", "third argument of cast function must be type boolean")
 		}
 		d.ResultCast, ok = catalog.ImplicitBinaryCast(v, sqltype.ID(p.Result), y.ID())
 		if !ok {
-			return sqlError("42P17", "return data type of cast function must match or be binary-coercible to target data type")
+			return sqlstate.New("42P17", "return data type of cast function must match or be binary-coercible to target data type")
 		}
 		if p.RoutineKind != catalog.FunctionRoutine {
-			return sqlError("42P17", "cast function must be a normal function")
+			return sqlstate.New("42P17", "cast function must be a normal function")
 		}
 		if p.Builtin != nil && p.Builtin.ReturnsSet {
-			return sqlError("42P17", "cast function must not return a set")
+			return sqlstate.New("42P17", "cast function must not return a set")
 		}
 		d.Function = p.Address()
 	} else if s.Method == "b" {
@@ -153,27 +153,27 @@ func StageCreateCast(h DDLHost, a ddl.Authority, s *parser.CreateCast) error {
 			return e
 		}
 		if !actor.Superuser {
-			return sqlError("42501", "must be superuser to create a cast WITHOUT FUNCTION")
+			return sqlstate.New("42501", "must be superuser to create a cast WITHOUT FUNCTION")
 		}
 		f, g := x.AttributeFacts(), y.AttributeFacts()
 		if f.Length != g.Length || f.ByValue != g.ByValue || f.Alignment != g.Alignment {
-			return sqlError("42P17", "source and target data types are not physically compatible")
+			return sqlstate.New("42P17", "source and target data types are not physically compatible")
 		}
 		switch {
 		case x.IsComposite() || y.IsComposite():
-			return sqlError("42P17", "composite data types are not binary-compatible")
+			return sqlstate.New("42P17", "composite data types are not binary-compatible")
 		case x.IsArray() || y.IsArray():
-			return sqlError("42P17", "array data types are not binary-compatible")
+			return sqlstate.New("42P17", "array data types are not binary-compatible")
 		case sqltype.IsRangeInspectType(x) || sqltype.IsRangeInspectType(y):
-			return sqlError("42P17", "range data types are not binary-compatible")
+			return sqlstate.New("42P17", "range data types are not binary-compatible")
 		case x.IsEnum() || y.IsEnum():
-			return sqlError("42P17", "enum data types are not binary-compatible")
+			return sqlstate.New("42P17", "enum data types are not binary-compatible")
 		case x.IsDomain() || y.IsDomain():
-			return sqlError("42P17", "domain data types must not be marked binary-compatible")
+			return sqlstate.New("42P17", "domain data types must not be marked binary-compatible")
 		}
 	}
 	if x == y && arity < 2 {
-		return sqlError("42P17", "source data type and target data type are the same")
+		return sqlstate.New("42P17", "source data type and target data type are the same")
 	}
 	if s.Method == "b" {
 		if _, err = sqltype.PlanBinaryCoercion(x, y); err != nil {
@@ -240,7 +240,7 @@ func StageDropCast(h DDLHost, a ddl.Authority, s *parser.DropCast) error {
 		if err != nil {
 			return err
 		}
-		diagnostic := sqlError("2BP01", "cannot drop "+object+" because extension "+ext.Name()+" requires it").(*sqlstate.Error)
+		diagnostic := sqlstate.New("2BP01", "cannot drop "+object+" because extension "+ext.Name()+" requires it")
 		diagnostic.Hint = "You can drop extension " + ext.Name() + " instead."
 		return diagnostic
 	}
@@ -256,7 +256,7 @@ func StageDropCast(h DDLHost, a ddl.Authority, s *parser.DropCast) error {
 		if err != nil {
 			return err
 		}
-		diagnostic := sqlError("2BP01", "cannot drop "+cast+" because "+function+" requires it").(*sqlstate.Error)
+		diagnostic := sqlstate.New("2BP01", "cannot drop "+cast+" because "+function+" requires it")
 		diagnostic.Hint = "You can drop " + function + " instead."
 		return diagnostic
 	}

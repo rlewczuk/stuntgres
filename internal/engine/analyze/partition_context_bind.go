@@ -3,6 +3,8 @@ package analyze
 import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func (c *ConsumerContext) partitionContextPlural() string {
@@ -14,7 +16,7 @@ func (c *ConsumerContext) partitionContextPlural() string {
 
 func (c *ConsumerContext) partitionExpressionError(code, message string, pos parser.Position) error {
 	if c.PartitionConsumer == "partition key expression" {
-		return sqlError(code, message)
+		return sqlstate.New(code, message)
 	}
 	return expr.ErrorAt(code, message, pos)
 }

@@ -74,7 +74,7 @@ func TestAlterTypeOrderedTransformsAtomicity(t *testing.T) {
 			wantRows := enginetest.Tuples(enginetest.Run(t, e, "SELECT * FROM t"))
 			_, err := enginetest.Execute(e, context.Background(), enginetest.Statement(t, "ALTER TABLE t "+tc.action), nil)
 			var got *sqlstate.Error
-			want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: tc.code, Message: tc.message}
+			want := sqlstate.New(tc.code, tc.message)
 			if !errors.As(err, &got) || !reflect.DeepEqual(got, want) || e.Catalog.State.Get(ref.Address) != old || e.Storage.Relations[ref.Address] != store {
 				t.Fatal(got, err, "failed ordered list published descriptor/storage")
 			}

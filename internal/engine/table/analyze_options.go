@@ -3,6 +3,8 @@ package table
 import (
 	"fmt"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // AnalyzeOptions retains the last occurrence of each supported control.
@@ -35,7 +37,7 @@ func NormalizeAnalyze(s *parser.Analyze) (AnalyzeOptions, error) {
 		if destination != nil {
 			value, ok := vacuumBoolean(v.Value)
 			if !ok {
-				return o, sqlError("42601", v.Name.Text+" requires a Boolean value")
+				return o, sqlstate.New("42601", v.Name.Text+" requires a Boolean value")
 			}
 			*destination = value
 		}

@@ -220,5 +220,5 @@ func (r Read) defaultClassAmbiguity(input sqltype.ID) error {
 	if typ, ok := r.LookupType(input); ok {
 		name = typ.DiagnosticName()
 	}
-	return &DefaultClassAmbiguity{Input: input, diagnostic: sqlError("42710", "there are multiple default operator classes for data type "+name).(*sqlstate.Error)}
+	return &DefaultClassAmbiguity{Input: input, diagnostic: sqlstate.New("42710", "there are multiple default operator classes for data type "+name)}
 }

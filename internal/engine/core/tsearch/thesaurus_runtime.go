@@ -8,6 +8,8 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // A successful initialization belongs to one physical session. Namespace USAGE
@@ -91,7 +93,7 @@ func acquireDictionaryFor[A Authority[A]](h Host[A], address ids.ObjectAddress, 
 	d, ok := view.TSDictionary(address)
 	if !ok {
 		h.ReleaseEngineLocked()
-		return dictionaryBinding{}, sqlError("XX000", fmt.Sprintf("cache lookup failed for text search dictionary %d", address.ObjectID))
+		return dictionaryBinding{}, sqlstate.New("XX000", fmt.Sprintf("cache lookup failed for text search dictionary %d", address.ObjectID))
 	}
 	if selected != nil && selected != d {
 		h.ReleaseEngineLocked()

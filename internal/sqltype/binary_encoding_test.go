@@ -90,7 +90,7 @@ func TestBinaryEncodingPairs(t *testing.T) {
 				}
 			}
 			_, e := ConvertBinaryEncoding(context.Background(), "\x00", w.name, w.name)
-			stringEncodingUnitDiagnostic(t, e, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22021", Message: fmt.Sprintf("invalid byte sequence for encoding %q: 0x00", w.name)})
+			stringEncodingUnitDiagnostic(t, e, sqlstate.New("22021", fmt.Sprintf("invalid byte sequence for encoding %q: 0x00", w.name)))
 		})
 	}
 }
@@ -108,7 +108,7 @@ func TestBinaryEncodingDiagnostics(t *testing.T) {
 		{"\x8e\xa3\xa1\xa1", "EUC_TW", "BIG5", "22P05", `character with byte sequence 0x8e 0xa3 0xa1 0xa1 in encoding "EUC_TW" has no equivalent in encoding "BIG5"`},
 	} {
 		_, e := ConvertBinaryEncoding(context.Background(), tc.raw, tc.src, tc.dst)
-		stringEncodingUnitDiagnostic(t, e, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: tc.code, Message: tc.message})
+		stringEncodingUnitDiagnostic(t, e, sqlstate.New(tc.code, tc.message))
 	}
 	for _, tc := range []struct{ raw, src, dst string }{{"\x81", "WIN1252", "WIN1252"}, {"é", "SQL_ASCII", "UTF8"}, {"\xff", "SQL_ASCII", "LATIN1"}, {"é", "UTF8", "SQL_ASCII"}, {"", "LATIN1", "LATIN2"}} {
 		got, e := ConvertBinaryEncoding(context.Background(), tc.raw, tc.src, tc.dst)
@@ -117,7 +117,7 @@ func TestBinaryEncodingDiagnostics(t *testing.T) {
 		}
 	}
 	_, e := ConvertBinaryEncoding(context.Background(), "\xff", "SQL_ASCII", "UTF8")
-	stringEncodingUnitDiagnostic(t, e, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22021", Message: `invalid byte sequence for encoding "UTF8": 0xff`})
+	stringEncodingUnitDiagnostic(t, e, sqlstate.New("22021", `invalid byte sequence for encoding "UTF8": 0xff`))
 	for _, tc := range []struct{ alias, in, out string }{{"unicode", "c3a9", "c3a9"}, {"windows950", "a140", "e38080"}, {"mskanji", "8140", "e38080"}, {"ABC", "a0", "c2a0"}} {
 		got, e := ConvertBinaryEncoding(context.Background(), binaryEncodingHex(t, tc.in), tc.alias, "UTF8")
 		if e != nil || got != binaryEncodingHex(t, tc.out) {

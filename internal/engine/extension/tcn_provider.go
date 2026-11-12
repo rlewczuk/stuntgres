@@ -57,7 +57,7 @@ func (p *TcnProvider) Stage(stage Stage, e *catalog.Extension, owner authorizati
 	}
 	d := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}, ObjectNamespace: e.TargetNamespace, Extension: e.Address(), ObjectRevision: revision, ObjectName: "triggered_change_notification", RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: 2279, Volatility: expr.Volatile, Installed: catalog.InstalledRoutineDeclaration{Parallel: 'u'}, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: "triggered_change_notification", Binary: "$libdir/tcn", HasBinary: true}, Implementation: p}
 	if stage.LookupName(catalog.DescriptorNameKey(d)) != (ids.ObjectAddress{}) {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf("function %q already exists with same argument types", d.Name())}
+		return sqlstate.New("42723", fmt.Sprintf("function %q already exists with same argument types", d.Name()))
 	}
 	if err := stage.Create(d); err != nil {
 		return err

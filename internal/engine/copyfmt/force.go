@@ -29,15 +29,15 @@ func ResolveColumns(relation *catalog.Relation, columns []parser.Identifier) ([]
 			}
 		}
 		if target < 0 {
-			return nil, sqlError("42703", fmt.Sprintf("column \"%s\" of relation \"%s\" does not exist", name.Text, relation.Name()))
+			return nil, sqlstate.New("42703", fmt.Sprintf("column \"%s\" of relation \"%s\" does not exist", name.Text, relation.Name()))
 		}
 		for _, prior := range targets {
 			if prior == target {
-				return nil, sqlError("42701", fmt.Sprintf("column \"%s\" specified more than once", name.Text))
+				return nil, sqlstate.New("42701", fmt.Sprintf("column \"%s\" specified more than once", name.Text))
 			}
 		}
 		if _, generated := relation.ColumnMeta.Generations[relation.Attributes[target]]; generated {
-			d := sqlError("42P10", fmt.Sprintf("column \"%s\" is a generated column", name.Text)).(*sqlstate.Error)
+			d := sqlstate.New("42P10", fmt.Sprintf("column \"%s\" is a generated column", name.Text))
 			d.Detail = "Generated columns cannot be used in COPY."
 			return nil, d
 		}
@@ -78,14 +78,14 @@ func bindForce(force Force, name string, relation *catalog.Relation, targets []i
 				}
 			}
 			if !found {
-				return nil, sqlError("42P10", fmt.Sprintf("%s column \"%s\" not referenced by COPY", name, force.columns[n].Text))
+				return nil, sqlstate.New("42P10", fmt.Sprintf("%s column \"%s\" not referenced by COPY", name, force.columns[n].Text))
 			}
 		}
 	} else {
 		for n, column := range force.columns {
 			for _, prior := range force.columns[:n] {
 				if prior.Text == column.Text {
-					return nil, sqlError("42701", fmt.Sprintf("column \"%s\" specified more than once", column.Text))
+					return nil, sqlstate.New("42701", fmt.Sprintf("column \"%s\" specified more than once", column.Text))
 				}
 			}
 			found := false
@@ -97,7 +97,7 @@ func bindForce(force Force, name string, relation *catalog.Relation, targets []i
 				}
 			}
 			if !found {
-				return nil, sqlError("42703", fmt.Sprintf("column \"%s\" does not exist", column.Text))
+				return nil, sqlstate.New("42703", fmt.Sprintf("column \"%s\" does not exist", column.Text))
 			}
 		}
 	}

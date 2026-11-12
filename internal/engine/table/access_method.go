@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // AccessMethodPreparation is original-state intent, retained across root reentry.
@@ -18,10 +20,10 @@ type AccessMethodPreparation struct {
 func ResolveTableMethod(read catalog.Read, name string) (ids.OID, error) {
 	method, ok := read.LookupAccessMethod(name)
 	if !ok {
-		return 0, sqlError("42704", fmt.Sprintf(`access method "%s" does not exist`, name))
+		return 0, sqlstate.New("42704", fmt.Sprintf(`access method "%s" does not exist`, name))
 	}
 	if method.MethodKind() != "t" {
-		return 0, sqlError("55000", fmt.Sprintf(`access method "%s" is not of type TABLE`, name))
+		return 0, sqlstate.New("55000", fmt.Sprintf(`access method "%s" is not of type TABLE`, name))
 	}
 	if err := (catalog.AccessMethodProvider{}).Validate(read, method); err != nil {
 		return 0, err
@@ -31,7 +33,7 @@ func ResolveTableMethod(read catalog.Read, name string) (ids.OID, error) {
 
 func PrepareAccessMethod(read catalog.Read, original *catalog.Relation, action parser.AlterTableAction, defaultName string, prior AccessMethodPreparation) (AccessMethodPreparation, error) {
 	if prior.Changed {
-		return prior, sqlError("0A000", "cannot have multiple SET ACCESS METHOD subcommands")
+		return prior, sqlstate.New("0A000", "cannot have multiple SET ACCESS METHOD subcommands")
 	}
 	var method ids.OID
 	if !action.MethodDefault || original.RelationKind != catalog.PartitionedRelation {

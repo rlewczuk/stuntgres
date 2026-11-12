@@ -298,7 +298,7 @@ func TestAggregateCombineParallelSafety(t *testing.T) {
 	evaluation := &exec.Context{EvalStatement: exec.EvalStatement{Context: ctx}}
 	_, err := evaluation.Sequence(functions.SequenceRequest{Name: "nextval"})
 	var diagnostic *sqlstate.Error
-	want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "25000", Message: "cannot execute nextval() during a parallel operation"}
+	want := sqlstate.New("25000", "cannot execute nextval() during a parallel operation")
 	if !errors.As(err, &diagnostic) || !reflect.DeepEqual(diagnostic, want) {
 		t.Fatal(err, diagnostic)
 	}

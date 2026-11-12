@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // BackupControlKind identifies a physical online backup boundary, not state.
@@ -227,10 +229,10 @@ func (n BackupControl) Eval(ctx expr.Context) (sqltype.Value, error) {
 			return sqltype.Value{}, err
 		}
 		if len(text) > 1024 {
-			return sqltype.Value{}, sqlError("22023", "backup label too long (max 1024 bytes)")
+			return sqltype.Value{}, sqlstate.New("22023", "backup label too long (max 1024 bytes)")
 		}
 	}
-	return sqltype.Value{}, sqlError("0A000", n.Kind.Name()+" physical online backup lifecycle is unsupported in embedded mode")
+	return sqltype.Value{}, sqlstate.New("0A000", n.Kind.Name()+" physical online backup lifecycle is unsupported in embedded mode")
 }
 func (n BackupControl) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	value, err := n.Eval(ctx)

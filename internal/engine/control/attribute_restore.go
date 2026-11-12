@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Constructor manifests contain only fresh qualified SQL identities and physical
@@ -442,22 +444,22 @@ func PairAttributeConstructors(statements []parser.Statement) (AttributeConstruc
 // named constraint. Pairing grants no broader expression or catalog capability.
 func CheckAttributeDefinition(s *parser.AlterTable) error {
 	if s == nil || s.IfExists || len(s.Name.Parts) != 2 || len(s.Actions) != 1 {
-		return sqlError("0A000", "restore accepts only paired attribute constructors")
+		return sqlstate.New("0A000", "restore accepts only paired attribute constructors")
 	}
 	a := s.Actions[0]
 	if a.IfExists || a.IfNotExists {
-		return sqlError("0A000", "restore accepts only unconditional attribute constructors")
+		return sqlstate.New("0A000", "restore accepts only unconditional attribute constructors")
 	}
 	element := parser.TableElement{}
 	switch a.Action {
 	case parser.AddColumn:
 		if s.Only || a.Definition == nil {
-			return sqlError("0A000", "restore accepts only recursive paired column additions")
+			return sqlstate.New("0A000", "restore accepts only recursive paired column additions")
 		}
 		element.Column = a.Definition
 	case parser.AddNotNull:
 		if a.Constraint.Text == "" {
-			return sqlError("0A000", "restore requires named staged constraints")
+			return sqlstate.New("0A000", "restore requires named staged constraints")
 		}
 	case parser.AddCheck:
 		element.Check = a.Check
@@ -468,7 +470,7 @@ func CheckAttributeDefinition(s *parser.AlterTable) error {
 	case parser.AddForeignKey:
 		element.ForeignKey = a.ForeignKey
 	default:
-		return sqlError("0A000", "restore accepts only paired attribute constructors")
+		return sqlstate.New("0A000", "restore accepts only paired attribute constructors")
 	}
 	return CheckCreateTable(&parser.CreateTable{Name: s.Name, Elements: []parser.TableElement{element}})
 }

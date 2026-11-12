@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/stored"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // BeforeStatement uses the admitted logical target, not a physical row grant.
@@ -90,7 +92,7 @@ func beforeStatementNativeResult(result dml.BeforeResult, err error) error {
 		return err
 	}
 	if result.Row != nil {
-		return SQLError("39P01", "BEFORE STATEMENT trigger cannot return a value")
+		return sqlstate.New("39P01", "BEFORE STATEMENT trigger cannot return a value")
 	}
 	return nil
 }

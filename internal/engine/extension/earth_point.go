@@ -48,7 +48,7 @@ func (p *EarthdistanceProvider) stagePoint(stage Stage, ext *catalog.Extension, 
 	}
 	op := &catalog.Operator{ObjectAddress: ids.ObjectAddress{ClassID: ids.OperatorClassID, ObjectID: oid}, ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: "<@>", Left: ids.OID(sqltype.Point), Right: ids.OID(sqltype.Point), Owner: owner, Result: ids.OID(sqltype.Float8), Function: proc.Address().ObjectID, Commutator: oid}
 	if stage.LookupName(catalog.DescriptorNameKey(op)) != (ids.ObjectAddress{}) {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42710", Message: "operator <@> already exists"}
+		return sqlstate.New("42710", "operator <@> already exists")
 	}
 	ext.Members[EarthPointOperatorSlot] = op.Address()
 	return stage.Create(op)

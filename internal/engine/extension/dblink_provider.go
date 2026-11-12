@@ -105,7 +105,7 @@ func (p *DblinkProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 			}
 		}
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf("function %q already exists with same argument types", proc.Name())}
+			return sqlstate.New("42723", fmt.Sprintf("function %q already exists with same argument types", proc.Name()))
 		}
 		if err := stage.Create(proc); err != nil {
 			return err

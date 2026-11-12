@@ -14,7 +14,7 @@ import (
 )
 
 func extensionAlterError(code, message string) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message}
+	return sqlstate.New(code, message)
 }
 
 // ExecuteExtensionAlter keeps membership and relocation in the existing

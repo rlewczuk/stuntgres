@@ -1,5 +1,7 @@
 package ddl
 
+import "stuntgres/internal/sqlstate"
+
 // DatabaseCollationVersion separates metadata validity from genuine provider
 // inquiry. A changed version is copied into owned immutable descriptor data.
 func DatabaseCollationVersion(recorded, actual *string) (*string, bool, error) {
@@ -7,7 +9,7 @@ func DatabaseCollationVersion(recorded, actual *string) (*string, bool, error) {
 		return nil, false, nil
 	}
 	if recorded == nil || actual == nil {
-		return nil, false, sqlError("XX000", "invalid collation version change")
+		return nil, false, sqlstate.New("XX000", "invalid collation version change")
 	}
 	if *recorded == *actual {
 		return recorded, false, nil

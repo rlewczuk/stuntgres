@@ -35,7 +35,7 @@ func ParseTypeName(ctx context.Context, input string, notice func(sqlstate.Error
 }
 
 func invalidTypeName(input string) error {
-	return sqlstate.SoftInputError(&sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42601", Message: fmt.Sprintf("invalid type name \"%s\"", input)})
+	return sqlstate.SoftInputError(sqlstate.New("42601", fmt.Sprintf("invalid type name \"%s\"", input)))
 }
 
 func inputColumnType(l sqlLexer, tok lexeme) TypeName {

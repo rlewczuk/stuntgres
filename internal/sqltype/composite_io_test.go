@@ -284,20 +284,20 @@ func TestCompositeEnumDiagnosticEnvironment(t *testing.T) {
 					return ""
 				}}
 				_, err := test.typ.InputWithEnvironment(context.Background(), test.bad, -1, env)
-				want := &sqlstate.Error{
-					Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22P02",
-					Message: `invalid input value for enum ` + spelling + `: "nope"`,
-				}
+				want := sqlstate.New(
+					"22P02",
+					`invalid input value for enum `+spelling+`: "nope"`)
+
 				var got *sqlstate.Error
 				if !errors.As(err, &got) || !reflect.DeepEqual(got, want) {
 					t.Fatalf("recursive enum diagnostic: %#v, want %#v", err, want)
 				}
 			}
 			_, err := test.typ.Input(context.Background(), test.bad, -1)
-			want := &sqlstate.Error{
-				Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22P02",
-				Message: `invalid input value for enum public.mood: "nope"`,
-			}
+			want := sqlstate.New(
+				"22P02",
+				`invalid input value for enum public.mood: "nope"`)
+
 			var got *sqlstate.Error
 			if !errors.As(err, &got) || !reflect.DeepEqual(got, want) {
 				t.Fatalf("descriptor diagnostic fallback: %#v, want %#v", err, want)

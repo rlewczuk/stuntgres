@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 	"testing"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // codecInput is a wire message body; the engine's protocol tests drive the
@@ -18,7 +20,7 @@ type codecInput struct {
 
 func (r *codecInput) Bytes(n int) ([]byte, error) {
 	if n < 0 || n > len(r.data)-r.position {
-		return nil, sqlError("08P01", "insufficient data left in message")
+		return nil, sqlstate.New("08P01", "insufficient data left in message")
 	}
 	p := r.data[r.position : r.position+n]
 	r.position += n
@@ -40,7 +42,7 @@ func (r *codecInput) Int32() (int32, error) {
 }
 func (r *codecInput) End() error {
 	if r.position != len(r.data) {
-		return sqlError("08P01", "invalid message format")
+		return sqlstate.New("08P01", "invalid message format")
 	}
 	return nil
 }

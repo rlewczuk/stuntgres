@@ -93,7 +93,7 @@ func (v AlterRowValidator) Validate(row []sqltype.Value, evaluation *exec.Contex
 			return err
 		}
 		if value.IsNull() {
-			diagnostic := sqlError("23502", fmt.Sprintf(`column "%s" of relation "%s" contains null values`, column.Name, v.relation.Name())).(*sqlstate.Error)
+			diagnostic := sqlstate.New("23502", fmt.Sprintf(`column "%s" of relation "%s" contains null values`, column.Name, v.relation.Name()))
 			diagnostic.Schema, diagnostic.Table, diagnostic.Column = v.schema, v.relation.Name(), column.Name
 			return diagnostic
 		}
@@ -105,7 +105,7 @@ func (v AlterRowValidator) Validate(row []sqltype.Value, evaluation *exec.Contex
 	if err != nil || failed == nil {
 		return err
 	}
-	diagnostic := sqlError("23514", fmt.Sprintf(`check constraint "%s" of relation "%s" is violated by some row`, failed.Name, v.relation.Name())).(*sqlstate.Error)
+	diagnostic := sqlstate.New("23514", fmt.Sprintf(`check constraint "%s" of relation "%s" is violated by some row`, failed.Name, v.relation.Name()))
 	diagnostic.Schema, diagnostic.Table, diagnostic.Constraint = v.schema, v.relation.Name(), failed.Name
 	return diagnostic
 }

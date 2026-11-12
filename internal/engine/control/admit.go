@@ -3,6 +3,8 @@ package control
 import (
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Admit adapters for Restore's statement allow-list. The caller's hook table
@@ -100,5 +102,5 @@ func AdmitRelationIdentity[R any](_ R, _ *session.Operation, stmt parser.Stateme
 	default:
 		return NotHandled, nil
 	}
-	return NotHandled, sqlError("0A000", "restore accepts only unconditional qualified relation identity ALTER")
+	return NotHandled, sqlstate.New("0A000", "restore accepts only unconditional qualified relation identity ALTER")
 }

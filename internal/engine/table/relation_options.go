@@ -90,12 +90,12 @@ func validateRelationOption(o parser.IndexOption) (catalog.RelationOption, error
 		}
 	}
 	if definition == nil {
-		return catalog.RelationOption{}, sqlError("22023", fmt.Sprintf(`unrecognized parameter "%s"`, name))
+		return catalog.RelationOption{}, sqlstate.New("22023", fmt.Sprintf(`unrecognized parameter "%s"`, name))
 	}
 	d := definition
 	entry := catalog.RelationOption{Name: name, Text: text, Kind: d.kind}
 	invalid := func(kind string) (catalog.RelationOption, error) {
-		return entry, sqlError("22023", fmt.Sprintf(`invalid value for %s option "%s": %s`, kind, name, text))
+		return entry, sqlstate.New("22023", fmt.Sprintf(`invalid value for %s option "%s": %s`, kind, name, text))
 	}
 	switch d.kind {
 	case catalog.RelationOptionBoolean:
@@ -151,7 +151,7 @@ func RelationOptionsCandidate(old *catalog.Relation, action parser.AlterTableAct
 	if reset {
 		for _, o := range action.Options {
 			if o.HasValue {
-				return nil, sqlError("42601", "RESET must not include values for parameters")
+				return nil, sqlstate.New("42601", "RESET must not include values for parameters")
 			}
 		}
 	}
@@ -161,10 +161,10 @@ func RelationOptionsCandidate(old *catalog.Relation, action parser.AlterTableAct
 			// values. Other namespaces' names belong to their own later pass.
 			for _, o := range action.Options {
 				if o.Namespace != "" && o.Namespace != "toast" {
-					return nil, sqlError("22023", fmt.Sprintf(`unrecognized parameter namespace "%s"`, o.Namespace))
+					return nil, sqlstate.New("22023", fmt.Sprintf(`unrecognized parameter namespace "%s"`, o.Namespace))
 				}
 				if o.Namespace == namespace && strings.Contains(o.Name.Text, "=") {
-					return nil, sqlError("22023", fmt.Sprintf(`invalid option name "%s": must not contain "="`, o.Name.Text))
+					return nil, sqlstate.New("22023", fmt.Sprintf(`invalid option name "%s": must not contain "="`, o.Name.Text))
 				}
 			}
 		}
@@ -179,7 +179,7 @@ func RelationOptionsCandidate(old *catalog.Relation, action parser.AlterTableAct
 			// Validate before detecting a later duplicate, preserving the first error.
 			for _, prior := range action.Options[:i] {
 				if prior.Namespace == namespace && prior.Name.Text == o.Name.Text {
-					return nil, sqlError("22023", fmt.Sprintf(`parameter "%s" specified more than once`, o.Name.Text))
+					return nil, sqlstate.New("22023", fmt.Sprintf(`parameter "%s" specified more than once`, o.Name.Text))
 				}
 			}
 			entry, err := validateRelationOption(o)

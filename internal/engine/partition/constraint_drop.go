@@ -10,6 +10,8 @@ import (
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // ConstraintDrop captures the original descendant-before-primary physical
@@ -29,7 +31,7 @@ func PrepareConstraintDrop(op *session.Operation, stage index.DropStage, removal
 	plan := &ConstraintDrop{source: view}
 	add := func(name string, oid, parent ids.OID, address ids.ObjectAddress) error {
 		if parent != 0 {
-			return sqlError("42P16", fmt.Sprintf(`cannot drop inherited constraint "%s" of relation "%s"`, name, relation.Name()))
+			return sqlstate.New("42P16", fmt.Sprintf(`cannot drop inherited constraint "%s" of relation "%s"`, name, relation.Name()))
 		}
 		idx := view.MustRelation(address)
 		if err := index.PartitionIndexDropDependency(view, idx); err != nil {

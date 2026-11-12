@@ -13,7 +13,7 @@ import (
 func moneyUnitFailure(t *testing.T, got Value, err error, code, message string) {
 	t.Helper()
 	var diagnostic *sqlstate.Error
-	want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message}
+	want := sqlstate.New(code, message)
 	if got != (Value{}) || !errors.As(err, &diagnostic) || !reflect.DeepEqual(diagnostic, want) {
 		t.Fatal("money failure", got, err, want)
 	}

@@ -249,7 +249,7 @@ func (s *StatementScope) acquireRelationTarget(stmt, authorityStmt parser.Statem
 	viewReplacement := target.ViewReplacement
 	if !source && parser.ModifyingStatement(stmt) && len(name.Parts) == 1 {
 		if _, named := s.Engine().AnalysisHost(s.Op).LookupNamedRelation(name.Parts[0].Text); named {
-			return SQLError("0A000", fmt.Sprintf(`relation "%s" cannot be the target of a modifying statement`, name.Parts[0].Text))
+			return sqlstate.New("0A000", fmt.Sprintf(`relation "%s" cannot be the target of a modifying statement`, name.Parts[0].Text))
 		}
 	}
 	policy := lock.Policy{TimeoutSlot: &s.Op.LockWait, Timeout: s.Op.LockTimeout, StatementDeadline: s.Op.StatementDeadline, Source: s.Op.SourceContext}
@@ -333,7 +333,7 @@ func (s *StatementScope) acquireRelationTarget(stmt, authorityStmt parser.Statem
 				if err == nil {
 					d := auth.Catalog.MustRelation(ref.Address)
 					if d.RelationKind != catalog.ViewRelation {
-						err = SQLError("42809", fmt.Sprintf(`"%s" is not a view`, d.Name()))
+						err = sqlstate.New("42809", fmt.Sprintf(`"%s" is not a view`, d.Name()))
 					}
 				}
 			}
@@ -422,7 +422,7 @@ func (s *StatementScope) acquireRelationTarget(stmt, authorityStmt parser.Statem
 		if len(name.Parts) == 2 {
 			relationName += "." + name.Parts[1].Text
 		}
-		return SQLError("55P03", fmt.Sprintf("could not obtain lock on relation \"%s\"", relationName))
+		return sqlstate.New("55P03", fmt.Sprintf("could not obtain lock on relation \"%s\"", relationName))
 	}
 	if request != nil {
 		s.admissionWaited = true
@@ -579,7 +579,7 @@ func (s *StatementScope) acquireRelationTarget(stmt, authorityStmt parser.Statem
 			return err
 		}
 		if descriptor.RelationKind != catalog.ViewRelation {
-			return SQLError("42809", fmt.Sprintf(`"%s" is not a view`, descriptor.Name()))
+			return sqlstate.New("42809", fmt.Sprintf(`"%s" is not a view`, descriptor.Name()))
 		}
 		return nil
 	}

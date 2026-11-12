@@ -33,7 +33,7 @@ func PrepareCreate(h Host, auth ddl.Authority, parent *catalog.Relation, s *pars
 		return CreatePlan{}, err
 	}
 	if len(s.Keys)+len(s.Include) > 32 {
-		return CreatePlan{}, sqlError("54011", "cannot use more than 32 columns in an index")
+		return CreatePlan{}, sqlstate.New("54011", "cannot use more than 32 columns in an index")
 	}
 	if parent.RelationKind != catalog.TableRelation && parent.RelationKind != catalog.MaterializedViewRelation && parent.RelationKind != catalog.PartitionedRelation {
 		if parent.RelationKind == catalog.IndexRelation {
@@ -83,7 +83,7 @@ func PrepareCreate(h Host, auth ddl.Authority, parent *catalog.Relation, s *pars
 		return CreatePlan{}, err
 	}
 	if s.Concurrent.Character != 0 && s.Predicate != nil {
-		return CreatePlan{}, sqlError("0A000", "partial concurrent indexes are unsupported")
+		return CreatePlan{}, sqlstate.New("0A000", "partial concurrent indexes are unsupported")
 	}
 	if len(s.Options) != 0 {
 		if err := ValidateIndexReloptions(s.Options, physical, false); err != nil {
@@ -129,7 +129,7 @@ func PrepareCreate(h Host, auth ddl.Authority, parent *catalog.Relation, s *pars
 		if s.IfNotExists {
 			return CreatePlan{Key: key, Namespace: ns, Skip: true}, nil
 		}
-		return CreatePlan{}, sqlError("42P07", fmt.Sprintf(`relation "%s" already exists`, name))
+		return CreatePlan{}, sqlstate.New("42P07", fmt.Sprintf(`relation "%s" already exists`, name))
 	}
 	if parent.Persistence != "temporary" {
 		if err := h.CheckCreationTablespace(auth, parent.Persistence, parent.Partition != nil); err != nil {

@@ -38,7 +38,7 @@ func StageCreateEnumLocked(h StageHost, auth ddl.Authority, s *parser.CreateEnum
 		return err
 	}
 	if !available || RelationTypeNameOccupied(view.Catalog, ns.Address, name) {
-		return sqlError("42710", fmt.Sprintf(`type "%s" already exists`, name))
+		return sqlstate.New("42710", fmt.Sprintf(`type "%s" already exists`, name))
 	}
 	oid, err := h.AllocateOID()
 	if err != nil {
@@ -48,12 +48,12 @@ func StageCreateEnumLocked(h StageHost, auth ddl.Authority, s *parser.CreateEnum
 	seen := make(map[string]bool, len(members))
 	for i, label := range s.Labels {
 		if len(label.Text) > 63 {
-			diagnostic := sqlError("42602", fmt.Sprintf(`invalid enum label "%s"`, label.Text)).(*sqlstate.Error)
+			diagnostic := sqlstate.New("42602", fmt.Sprintf(`invalid enum label "%s"`, label.Text))
 			diagnostic.Detail = "Labels must be 63 bytes or less."
 			return diagnostic
 		}
 		if seen[label.Text] {
-			diagnostic := sqlError("23505", `duplicate key value violates unique constraint "pg_enum_typid_label_index"`).(*sqlstate.Error)
+			diagnostic := sqlstate.New("23505", `duplicate key value violates unique constraint "pg_enum_typid_label_index"`)
 			diagnostic.Detail = fmt.Sprintf("Key (enumtypid, enumlabel)=(%d, %s) already exists.", oid, label.Text)
 			diagnostic.Schema = "pg_catalog"
 			diagnostic.Table = "pg_enum"

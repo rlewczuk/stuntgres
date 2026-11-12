@@ -6,6 +6,8 @@ import (
 	"strings"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func restorePlainSelect(q *parser.Select) bool {
@@ -42,7 +44,7 @@ func retiredTerms(raw parser.Expr, terms *[]parser.Expr) {
 
 func RestoreRetiredSyntax(raw *parser.Update) (RetiredRepair, error) {
 	var result RetiredRepair
-	reject := func() (RetiredRepair, error) { return RetiredRepair{}, sqlError("0A000", RestoreRetiredBoundary) }
+	reject := func() (RetiredRepair, error) { return RetiredRepair{}, sqlstate.New("0A000", RestoreRetiredBoundary) }
 	if !RestoreCatalogName(raw.Name, "pg_constraint") || raw.Only || raw.Star || raw.WithRecursive || len(raw.With) != 0 || raw.Alias.Text != "" || raw.From != nil || raw.CurrentOf != nil || raw.Returning != nil || len(raw.Assignments) != 2 {
 		return reject()
 	}

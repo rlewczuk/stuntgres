@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Array target plans retain only analysis state. Every bound and RHS is evaluated
@@ -68,7 +70,7 @@ func (t *ArrayAssignmentTarget) applyPath(ctx expr.Context, current sqltype.Valu
 	}
 	for _, bound := range bounds {
 		if bound.LowerNull || bound.UpperNull {
-			return sqltype.Value{}, sqlError("22004", "array subscript in assignment must not be null")
+			return sqltype.Value{}, sqlstate.New("22004", "array subscript in assignment must not be null")
 		}
 	}
 	if t.Next != nil {

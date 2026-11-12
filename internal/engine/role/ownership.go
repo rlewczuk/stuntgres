@@ -12,6 +12,8 @@ import (
 	"stuntgres/internal/engine/sequence"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Ownership changes retain immutable type, row, index, sequence generator and
@@ -233,7 +235,7 @@ func PlanLargeObjectOwnership(h Host, auth ddl.Authority, s *parser.AlterOwner, 
 	address := ids.ObjectAddress{ClassID: ids.LargeObjectClassID, ObjectID: ids.OID(oid)}
 	old, ok := view.Catalog.Get(address).(*catalog.LargeObject)
 	if !ok {
-		return OwnerChange{}, sqlError("42704", fmt.Sprintf("large object %d does not exist", oid))
+		return OwnerChange{}, sqlstate.New("42704", fmt.Sprintf("large object %d does not exist", oid))
 	}
 	if target == old.Owner {
 		return OwnerChange{Address: address}, nil
@@ -287,12 +289,12 @@ func PlanTypeOwnership(h Host, auth ddl.Authority, s *parser.AlterOwner, name st
 		}
 	}
 	if old == nil {
-		return OwnerChange{}, sqlError("42704", fmt.Sprintf(`type "%s" does not exist`, catalog.ObjectNameText(s.Name)))
+		return OwnerChange{}, sqlstate.New("42704", fmt.Sprintf(`type "%s" does not exist`, catalog.ObjectNameText(s.Name)))
 	}
 	diagnosticPath, _ := auth.ReferencePath()
 	display := catalog.TypeDiagnosticNameAt(view.Catalog, nil, old, diagnosticPath)
 	if s.Kind == "domain" && !old.SQLType.IsDomain() {
-		return OwnerChange{}, sqlError("42809", display+" is not a domain")
+		return OwnerChange{}, sqlstate.New("42809", display+" is not a domain")
 	}
 	if err := catalog.TypeAlterProtection(view.Catalog, old, diagnosticPath); err != nil {
 		return OwnerChange{}, err
@@ -305,7 +307,7 @@ func PlanTypeOwnership(h Host, auth ddl.Authority, s *parser.AlterOwner, name st
 		return OwnerChange{}, err
 	}
 	if !old.SQLType.IsUserDefined() {
-		return OwnerChange{}, sqlError("0A000", "ownership of builtin types is unsupported")
+		return OwnerChange{}, sqlstate.New("0A000", "ownership of builtin types is unsupported")
 	}
 	if target == old.Owner {
 		return OwnerChange{Address: old.Address()}, nil
@@ -328,7 +330,7 @@ func PlanDatabaseOwnership(view access.View, env access.Environment, s *parser.A
 	address := view.Catalog.NameAddress(ids.NameKey{ClassID: ids.DatabaseClassID, Name: s.Name.Parts[len(s.Name.Parts)-1].Text})
 	database, ok := view.Catalog.Database(address)
 	if len(s.Name.Parts) != 1 || !ok {
-		return OwnerChange{}, sqlError("3D000", fmt.Sprintf(`database "%s" does not exist`, s.Name.Parts[len(s.Name.Parts)-1].Text))
+		return OwnerChange{}, sqlstate.New("3D000", fmt.Sprintf(`database "%s" does not exist`, s.Name.Parts[len(s.Name.Parts)-1].Text))
 	}
 	if target == database.Owner {
 		return OwnerChange{}, nil
@@ -344,7 +346,7 @@ func PlanDatabaseOwnership(view access.View, env access.Environment, s *parser.A
 		return OwnerChange{}, err
 	}
 	if !actor.Superuser && !actor.CreateDB {
-		return OwnerChange{}, sqlError("42501", "permission denied to change owner of database")
+		return OwnerChange{}, sqlstate.New("42501", "permission denied to change owner of database")
 	}
 	return OwnerChange{Object: database, Target: target}, nil
 }
@@ -354,7 +356,7 @@ func PlanDatabaseOwnership(view access.View, env access.Environment, s *parser.A
 // engine checks materialized view authority before it.
 func PlanRelationOwnership(view access.View, env access.Environment, old *catalog.Relation, ref ids.ObjectRef, kind, name string, identity bool) (OwnerChange, error) {
 	if kind == "view" && old.RelationKind != catalog.ViewRelation {
-		return OwnerChange{}, sqlError("42809", fmt.Sprintf(`"%s" is not a %s`, old.Name(), kind))
+		return OwnerChange{}, sqlstate.New("42809", fmt.Sprintf(`"%s" is not a %s`, old.Name(), kind))
 	}
 	if old.RelationKind == catalog.CatalogRelation || old.RelationKind == catalog.IndexRelation || old.RelationKind == catalog.CompositeRelation {
 		return OwnerChange{}, analyze.TableKindError(old, "change")

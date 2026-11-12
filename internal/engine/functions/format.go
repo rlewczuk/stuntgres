@@ -14,7 +14,7 @@ import (
 const formatHint = `For a single "%" use "%%".`
 
 func formatSpecifierError(message string) error {
-	d := sqlError("22023", message).(*sqlstate.Error)
+	d := sqlstate.New("22023", message)
 	d.Hint = formatHint
 	return d
 }
@@ -29,7 +29,7 @@ func formatDigits(ctx context.Context, pattern string, at int) (int, int, error)
 		}
 		digit := int(pattern[at] - '0')
 		if n > (2147483647-digit)/10 {
-			return 0, at, sqlError("22003", "number is out of range")
+			return 0, at, sqlstate.New("22003", "number is out of range")
 		}
 		n = n*10 + digit
 		at++
@@ -68,7 +68,7 @@ func (c *formatCursor) argument(position int) (sqltype.Value, error) {
 		index = position - 1
 	}
 	if index >= c.values.Len() {
-		return sqltype.Value{}, sqlError("22023", "too few arguments for format()")
+		return sqltype.Value{}, sqlstate.New("22023", "too few arguments for format()")
 	}
 	c.next = index + 1
 	return c.values.At(index), nil
@@ -125,7 +125,7 @@ func FormatText(ctx context.Context, pattern string, values FormatValues, int4 *
 			if pattern[at] == '$' {
 				valuePosition, width = width, 0
 				if valuePosition == 0 {
-					return "", sqlError("22023", "format specifies argument 0, but arguments are numbered from 1")
+					return "", sqlstate.New("22023", "format specifies argument 0, but arguments are numbered from 1")
 				}
 				at++
 			} else {
@@ -154,10 +154,10 @@ func FormatText(ctx context.Context, pattern string, values FormatValues, int4 *
 						return "", formatSpecifierError("unterminated format() type specifier")
 					}
 					if pattern[at] != '$' {
-						return "", sqlError("22023", `width argument position must be ended by "$"`)
+						return "", sqlstate.New("22023", `width argument position must be ended by "$"`)
 					}
 					if widthPosition == 0 {
-						return "", sqlError("22023", "format specifies argument 0, but arguments are numbered from 1")
+						return "", sqlstate.New("22023", "format specifies argument 0, but arguments are numbered from 1")
 					}
 					at++
 				}
@@ -243,7 +243,7 @@ func formatField(ctx context.Context, out *strings.Builder, value sqltype.Value,
 	quote, escape := byte(0), false
 	if value.IsNull() {
 		if verb == 'I' {
-			return sqlError("22004", "null values cannot be formatted as an SQL identifier")
+			return sqlstate.New("22004", "null values cannot be formatted as an SQL identifier")
 		}
 		if verb == 'L' {
 			text = "NULL"
@@ -271,7 +271,7 @@ func formatField(ctx context.Context, out *strings.Builder, value sqltype.Value,
 	}
 	// Identifier NULL wins over INT_MIN padding overflow.
 	if width == -2147483648 {
-		return sqlError("22003", "number is out of range")
+		return sqlstate.New("22003", "number is out of range")
 	}
 	if width < 0 {
 		left = true
@@ -361,7 +361,7 @@ func formatField(ctx context.Context, out *strings.Builder, value sqltype.Value,
 
 func formatSize(size, additional int) (int, error) {
 	if additional > int(^uint(0)>>1)-size {
-		return 0, sqlError("54000", "requested length too large")
+		return 0, sqlstate.New("54000", "requested length too large")
 	}
 	return size + additional, nil
 }

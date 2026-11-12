@@ -122,7 +122,7 @@ func (e *Engine) checkControlSepgsqlLocked(ctx context.Context, next *catalog.St
 			a.SepgsqlAudit(policy, *event)
 		}
 		if !allowed {
-			return SQLError("42501", "SELinux: security policy violation")
+			return sqlstate.New("42501", "SELinux: security policy violation")
 		}
 		return nil
 	}

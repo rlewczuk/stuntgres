@@ -169,7 +169,7 @@ func (n RangeConstructorExpr) Eval(c expr.Context) (sqltype.Value, error) {
 		flags := "[)"
 		if len(values) == 3 {
 			if values[2].IsNull() {
-				return sqltype.Value{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22000", Message: "range constructor flags argument must not be null"}
+				return sqltype.Value{}, sqlstate.New("22000", "range constructor flags argument must not be null")
 			}
 			var err error
 			flags, err = values[2].Text()

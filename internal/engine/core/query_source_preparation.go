@@ -13,6 +13,8 @@ import (
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/engine/view"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // A command-private occurrence tree, not a permission/identity cache. Metadata
@@ -152,7 +154,7 @@ func (e *Engine) prepareQuerySourcesLocked(s *StatementScope, leaves []exec.Leaf
 		}
 		for _, active := range s.ViewCreationOrZero().Active {
 			if active == leaf.Relation.Address() {
-				return nil, SQLError("42P17", fmt.Sprintf(`infinite recursion detected in rules for relation "%s"`, leaf.Relation.Name()))
+				return nil, sqlstate.New("42P17", fmt.Sprintf(`infinite recursion detected in rules for relation "%s"`, leaf.Relation.Name()))
 			}
 		}
 		active := s.viewCreation()

@@ -4,6 +4,8 @@ import (
 	"context"
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // SecurityLabel selects a provider before resolving the target or its owner.
@@ -16,7 +18,7 @@ func SecurityLabel(ctx context.Context, view access.View, s *parser.SecurityLabe
 		return err
 	}
 	if !s.ProviderSpecified {
-		return sqlError("22023", "no security label providers have been loaded")
+		return sqlstate.New("22023", "no security label providers have been loaded")
 	}
-	return sqlError("22023", "security label provider \""+s.Provider.Text+"\" is not loaded")
+	return sqlstate.New("22023", "security label provider \""+s.Provider.Text+"\" is not loaded")
 }

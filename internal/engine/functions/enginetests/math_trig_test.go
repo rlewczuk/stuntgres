@@ -70,7 +70,7 @@ func TestMathTrigEvaluationPhase(t *testing.T) {
 	c := &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}}
 	_, err = node.Eval(c)
 	var diagnostic *sqlstate.Error
-	want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22003", Message: "input is out of range"}
+	want := sqlstate.New("22003", "input is out of range")
 	if !errors.As(err, &diagnostic) || !reflect.DeepEqual(diagnostic, want) {
 		t.Fatal("execution domain diagnostic", err)
 	}

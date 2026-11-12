@@ -31,7 +31,7 @@ func (p *CubeProvider) stageCoordinates(stage Stage, ext *catalog.Extension, own
 		proc := ext.Members[cubeRoutineMember(member.routineIndex)]
 		op := &catalog.Operator{ObjectAddress: ext.Members[cubeCoordinateOperatorStart+i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: member.name, Left: ids.OID(typ.ID()), Right: ids.OID(sqltype.Int4), Owner: owner, Result: ids.OID(sqltype.Float8), Function: proc.ObjectID}
 		if stage.LookupName(catalog.DescriptorNameKey(op)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42710", Message: fmt.Sprintf("operator %s already exists", member.name)}
+			return sqlstate.New("42710", fmt.Sprintf("operator %s already exists", member.name))
 		}
 		if err := stage.Create(op); err != nil {
 			return err

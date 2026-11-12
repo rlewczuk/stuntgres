@@ -46,7 +46,7 @@ type SimpleDictionary struct {
 var DefaultSimpleDictionary = &SimpleDictionary{accept: true}
 
 func dictionaryError(code, message string) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message}
+	return sqlstate.New(code, message)
 }
 
 // CheckDictionaryResourceName checks PostgreSQL's text-search resource basename.

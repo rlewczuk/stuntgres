@@ -35,7 +35,7 @@ func (b *Binder) regexpPlacement(call functions.RegexpCall) error {
 		case b.DefaultConsumer():
 			context = "DEFAULT expressions"
 		case b.Consumer.PolicyConsumer && b.Query.Frame == 0:
-			return sqlError("0A000", "set-returning functions are not allowed in policy expressions")
+			return sqlstate.New("0A000", "set-returning functions are not allowed in policy expressions")
 		default:
 			switch b.Clause.AggregateClause {
 			case "WHERE", "HAVING", "FILTER", "JOIN conditions", "LIMIT", "OFFSET", "UPDATE", "RETURNING", "VALUES", "window RANGE", "window ROWS", "window GROUPS":

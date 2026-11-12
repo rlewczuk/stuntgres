@@ -136,7 +136,7 @@ func (b *Binder) bindAssignmentTargetPath(column catalog.Column, steps []parser.
 		shape := column.Usage.Type.BaseType()
 		if !shape.IsComposite() {
 			if b.PL != nil {
-				return nil, sqlError("42703", fmt.Sprintf("record %q has no field %q", rootName, field.Text))
+				return nil, sqlstate.New("42703", fmt.Sprintf("record %q has no field %q", rootName, field.Text))
 			}
 			return nil, expr.ErrorAt("42804", fmt.Sprintf("cannot assign to field %q of column %q because its type %s is not a composite type", field.Text, column.Name, b.DiagnosticTypeName(shape)), pos)
 		}
@@ -160,7 +160,7 @@ func (b *Binder) bindAssignmentTargetPath(column catalog.Column, steps []parser.
 			return target, nil
 		}
 		if b.PL != nil {
-			return nil, sqlError("42703", fmt.Sprintf("record %q has no field %q", rootName, field.Text))
+			return nil, sqlstate.New("42703", fmt.Sprintf("record %q has no field %q", rootName, field.Text))
 		}
 		return nil, expr.ErrorAt("42703", fmt.Sprintf("cannot assign to field %q of column %q because there is no such column in data type %s", field.Text, column.Name, b.DiagnosticTypeName(shape)), pos)
 	}

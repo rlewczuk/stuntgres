@@ -10,6 +10,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // ExplicitLockMode is the lock a LOCK TABLE mode takes; 0 for an unknown mode.
@@ -55,7 +57,7 @@ func CheckExplicitLock(v access.View, env access.Environment, ref ids.ObjectRef,
 	}
 	if rights&alternatives != 0 {
 		if catalog.HierarchyRelation(d) {
-			return sqlError("0A000", "locking partition hierarchies is unsupported")
+			return sqlstate.New("0A000", "locking partition hierarchies is unsupported")
 		}
 		return nil
 	}
@@ -63,5 +65,5 @@ func CheckExplicitLock(v access.View, env access.Environment, ref ids.ObjectRef,
 	if d.RelationKind == catalog.ViewRelation {
 		kind = "view"
 	}
-	return sqlError("42501", fmt.Sprintf("permission denied for %s %s", kind, d.Name()))
+	return sqlstate.New("42501", fmt.Sprintf("permission denied for %s %s", kind, d.Name()))
 }

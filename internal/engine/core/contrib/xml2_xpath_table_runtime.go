@@ -59,7 +59,7 @@ func XML2XPathTable[A Authority](h Host[A], args [5]string, result *sqltype.Desc
 		}
 	}
 	if !command.selected {
-		return nil, sqlError("XX000", "xpath_table: SPI execution failed for query "+text)
+		return nil, sqlstate.New("XX000", "xpath_table: SPI execution failed for query "+text)
 	}
 	if command.width != 2 {
 		return nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: "expression returning multiple columns is not valid in parameter list", Detail: fmt.Sprintf("Expected two columns in SPI result, got %d.", command.width)}

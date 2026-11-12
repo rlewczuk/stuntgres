@@ -109,7 +109,7 @@ func scanSnapshotUint(text string, pos *int) (uint64, bool) {
 }
 func (d *Descriptor) snapshotInput(text string) (Value, error) {
 	bad := func() (Value, error) {
-		return Value{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22P02", Message: "invalid input syntax for type pg_snapshot: \"" + text + "\""}
+		return Value{}, sqlstate.New("22P02", "invalid input syntax for type pg_snapshot: \""+text+"\"")
 	}
 	pos := 0
 	xmin, ok := scanSnapshotUint(text, &pos)

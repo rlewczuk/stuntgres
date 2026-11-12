@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Only the analyzed projection is frozen. The function source keeps its current
@@ -85,7 +87,7 @@ func (b *Binder) JSONBRecordCallStar(columns, source []QueryColumn, star parser.
 	}
 	for _, attribute := range captured.Attributes {
 		if _, exists := shape.CompositeAttributeIndex(attribute); !exists {
-			return nil, sqlError("42703", fmt.Sprintf("attribute %d of type record has been dropped", attribute))
+			return nil, sqlstate.New("42703", fmt.Sprintf("attribute %d of type record has been dropped", attribute))
 		}
 	}
 	if len(source) == 0 {

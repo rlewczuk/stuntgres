@@ -9,6 +9,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func TriggerModeAction(action parser.AlterTableActionKind) bool {
@@ -157,7 +159,7 @@ func TriggerModeCandidate(ctx context.Context, read catalog.Read, target *catalo
 			}
 			found = true
 			if !superuser {
-				return nil, sqlError("42501", fmt.Sprintf(`permission denied: "%s" is a system trigger`, fact.Name))
+				return nil, sqlstate.New("42501", fmt.Sprintf(`permission denied: "%s" is a system trigger`, fact.Name))
 			}
 			if owner == nil || owner.Address() != fact.Owner {
 				var ok bool
@@ -186,7 +188,7 @@ func TriggerModeCandidate(ctx context.Context, read catalog.Read, target *catalo
 		}
 	}
 	if !found && action.TriggerSelector == parser.TriggerNamed {
-		return nil, sqlError("42704", fmt.Sprintf(`trigger "%s" for table "%s" does not exist`, action.Trigger.Text, target.Name()))
+		return nil, sqlstate.New("42704", fmt.Sprintf(`trigger "%s" for table "%s" does not exist`, action.Trigger.Text, target.Name()))
 	}
 	result := make([]*catalog.Relation, 0, len(changed))
 	for _, next := range changed {

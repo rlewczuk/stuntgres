@@ -8,6 +8,8 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func (b *Binder) RuleColumn(raw parser.ColumnExpr) (expr.Expr, bool, error) {
@@ -65,7 +67,7 @@ func (b *Binder) RuleColumn(raw parser.ColumnExpr) (expr.Expr, bool, error) {
 		}
 	}
 	if side == "old" && ns.Event == "INSERT" || side == "new" && ns.Event == "DELETE" || ns.Event == "SELECT" {
-		return nil, true, sqlError("42P17", fmt.Sprintf("ON %s rule cannot use %s", ns.Event, strings.ToUpper(side)))
+		return nil, true, sqlstate.New("42P17", fmt.Sprintf("ON %s rule cannot use %s", ns.Event, strings.ToUpper(side)))
 	}
 	if len(raw.Name.Parts) == 1 {
 		row, err := b.ruleWholeRow(raw.Name.Parts[0], raw.Pos)

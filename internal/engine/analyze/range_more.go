@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func (b *Binder) BindUnnest(raw parser.FunctionExpr) (expr.Expr, error) {
@@ -65,7 +67,7 @@ func (b *Binder) BindUnnest(raw parser.FunctionExpr) (expr.Expr, error) {
 		return nil, expr.ErrorAt("0A000", "set-returning functions are not allowed in EXECUTE parameters", raw.Pos)
 	}
 	if b.Consumer.PolicyConsumer && b.Query.Frame == 0 {
-		return nil, sqlError("0A000", "set-returning functions are not allowed in policy expressions")
+		return nil, sqlstate.New("0A000", "set-returning functions are not allowed in policy expressions")
 	}
 	if err := b.stringSetAllowed(raw.Pos); err != nil {
 		return nil, err

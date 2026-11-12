@@ -33,11 +33,11 @@ type PersistencePreparation struct {
 // genuine-change guard. Execution installs the intention only after definitions.
 func PreparePersistence(view catalog.Read, original *catalog.Relation, action parser.AlterTableActionKind, prior PersistencePreparation) (PersistencePreparation, error) {
 	if prior.Changed {
-		return prior, sqlError("0A000", "cannot change persistence setting twice")
+		return prior, sqlstate.New("0A000", "cannot change persistence setting twice")
 	}
 	current := EffectivePersistence(view, original)
 	if current == "temporary" {
-		err := sqlError("42P16", fmt.Sprintf(`cannot change logged status of table "%s" because it is temporary`, original.Name())).(*sqlstate.Error)
+		err := sqlstate.New("42P16", fmt.Sprintf(`cannot change logged status of table "%s" because it is temporary`, original.Name()))
 		err.Schema = view.MustNamespace(original.Namespace()).Name()
 		err.Table = original.Name()
 		return prior, err
@@ -81,7 +81,7 @@ func PreparePersistence(view catalog.Read, original *catalog.Relation, action pa
 			if destination == "unlogged" {
 				otherIdentity = "logged"
 			}
-			err := sqlError("42P16", fmt.Sprintf(`could not change table "%s" to %s because it references %s table "%s"`, original.Name(), destination, otherIdentity, other.Name())).(*sqlstate.Error)
+			err := sqlstate.New("42P16", fmt.Sprintf(`could not change table "%s" to %s because it references %s table "%s"`, original.Name(), destination, otherIdentity, other.Name()))
 			err.Schema = view.MustNamespace(original.Namespace()).Name()
 			err.Table = original.Name()
 			err.Constraint = fk.Name
@@ -92,13 +92,13 @@ func PreparePersistence(view catalog.Read, original *catalog.Relation, action pa
 }
 
 func persistenceKindError(relation *catalog.Relation, action, kind string) error {
-	err := sqlError("42809", fmt.Sprintf(`ALTER action %s cannot be performed on relation "%s"`, action, relation.Name())).(*sqlstate.Error)
+	err := sqlstate.New("42809", fmt.Sprintf(`ALTER action %s cannot be performed on relation "%s"`, action, relation.Name()))
 	err.Detail = "This operation is not supported for " + kind + "."
 	return err
 }
 
 func persistenceCompositeError(relation *catalog.Relation) error {
-	err := sqlError("42809", fmt.Sprintf(`"%s" is a composite type`, relation.Name())).(*sqlstate.Error)
+	err := sqlstate.New("42809", fmt.Sprintf(`"%s" is a composite type`, relation.Name()))
 	err.Hint = "Use ALTER TYPE instead."
 	return err
 }

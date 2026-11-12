@@ -80,7 +80,7 @@ func utilityRoutineArguments(h DDLHost, auth ddl.Authority, target parser.GrantR
 		}
 		count++
 		if count > 100 {
-			return "", "", "", sqlError("54023", "functions cannot have more than 100 arguments")
+			return "", "", "", sqlstate.New("54023", "functions cannot have more than 100 arguments")
 		}
 		id, err := h.ResolveRegtype(auth, argument.Type)
 		if err != nil {
@@ -153,21 +153,21 @@ func ResolveUtilityRoutine(h DDLHost, auth ddl.Authority, kind string, target pa
 	display, noun := catalog.ObjectNameText(target.Name), utilityRoutineNoun(kind)
 	if count == 0 {
 		if !target.SignatureSpecified {
-			return nil, "", sqlError("42883", fmt.Sprintf(`could not find a %s named "%s"`, noun, display))
+			return nil, "", sqlstate.New("42883", fmt.Sprintf(`could not find a %s named "%s"`, noun, display))
 		}
 		if kind == "aggregate" && canonical == "" {
 			canonical = "*"
 		}
-		return nil, "", sqlError("42883", noun+" "+display+"("+canonical+") does not exist")
+		return nil, "", sqlstate.New("42883", noun+" "+display+"("+canonical+") does not exist")
 	}
 	if count > 1 {
 		return nil, "", &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42725", Message: fmt.Sprintf(`%s name "%s" is not unique`, kind, display), Hint: "Specify the argument list to select the " + kind + " unambiguously."}
 	}
 	if kind == "procedure" && d.RoutineKind != catalog.ProcedureRoutine || kind == "function" && d.RoutineKind == catalog.ProcedureRoutine {
-		return nil, "", sqlError("42809", display+"("+canonical+") is not a "+noun)
+		return nil, "", sqlstate.New("42809", display+"("+canonical+") is not a "+noun)
 	}
 	if kind == "aggregate" && d.RoutineKind != catalog.AggregateRoutine {
-		return nil, "", sqlError("42809", "function "+display+"("+canonical+") is not an aggregate")
+		return nil, "", sqlstate.New("42809", "function "+display+"("+canonical+") is not an aggregate")
 	}
 	return d, canonical, nil
 }

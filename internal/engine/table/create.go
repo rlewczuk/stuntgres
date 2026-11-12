@@ -135,14 +135,14 @@ func StageCreateTable(h Host, auth ddl.Authority, s *parser.CreateTable, ns ids.
 			h.EmitNotice(session.LevelNotice, session.ExistingRelation(name))
 			return nil
 		}
-		return sqlError("42P07", fmt.Sprintf(`relation "%s" already exists`, name))
+		return sqlstate.New("42P07", fmt.Sprintf(`relation "%s" already exists`, name))
 	}
 	available, err := h.DisplaceAssociatedArray(ns, name)
 	if err != nil {
 		return err
 	}
 	if !available {
-		diagnostic := sqlError("42710", fmt.Sprintf(`type "%s" already exists`, name)).(*sqlstate.Error)
+		diagnostic := sqlstate.New("42710", fmt.Sprintf(`type "%s" already exists`, name))
 		diagnostic.Hint = "A relation has an associated type of the same name, so you must use a name that doesn't conflict with any existing type."
 		return diagnostic
 	}
@@ -302,7 +302,7 @@ func StageCreateTable(h Host, auth ddl.Authority, s *parser.CreateTable, ns ids.
 	if kind != catalog.ForeignRelation {
 		for _, element := range s.Elements {
 			if element.Column != nil && len(element.Column.ForeignOptions) != 0 {
-				return sqlError("42809", fmt.Sprintf(`"%s" is not a foreign table`, name))
+				return sqlstate.New("42809", fmt.Sprintf(`"%s" is not a foreign table`, name))
 			}
 		}
 	}

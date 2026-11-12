@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/proc"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // These borrowed live nodes belong to one serialized operation. They are never
@@ -74,7 +76,7 @@ func (h *plHost) Diagnostics(f *proc.PLFrame, in proc.PLInstruction) error {
 	}
 	caught := f.HandledError()
 	if in.Diagnostics.Stacked && caught == nil {
-		return failure(SQLError("0Z002", "GET STACKED DIAGNOSTICS cannot be used outside an exception handler"))
+		return failure(sqlstate.New("0Z002", "GET STACKED DIAGNOSTICS cannot be used outside an exception handler"))
 	}
 	// Snapshot the source before sequential destination conversions. In particular
 	// assigning SQLSTATE/SQLERRM does not modify the original handled diagnostic.

@@ -80,7 +80,7 @@ func ParseCreateDatabaseOptions(options []parser.DatabaseOption) (CreateDatabase
 	}
 	if option, ok := seen["locale_provider"]; ok && !option.Default {
 		if !strings.EqualFold(option.Value, "builtin") && !strings.EqualFold(option.Value, "icu") && !strings.EqualFold(option.Value, "libc") {
-			return result, sqlError("42P17", "unrecognized locale provider: "+option.Value)
+			return result, sqlstate.New("42P17", "unrecognized locale provider: "+option.Value)
 		}
 	}
 	// Boolean syntax and limit validation precede actor/owner authorization.
@@ -106,7 +106,7 @@ func ParseCreateDatabaseOptions(options []parser.DatabaseOption) (CreateDatabase
 			return result, databaseOptionError(option, "22P02", fmt.Sprintf(`invalid input syntax for type integer: "%s"`, option.Value))
 		}
 		if limit < -1 {
-			return result, sqlError("22023", fmt.Sprintf("invalid connection limit: %d", limit))
+			return result, sqlstate.New("22023", fmt.Sprintf("invalid connection limit: %d", limit))
 		}
 		result.ConnectionLimit = int32(limit)
 	}
@@ -122,7 +122,7 @@ func ParseCreateDatabaseOptions(options []parser.DatabaseOption) (CreateDatabase
 		}
 	}
 	if option, ok := seen["owner"]; ok && !option.Default && option.Value == "" {
-		return result, sqlError("42704", `role "" does not exist`)
+		return result, sqlstate.New("42704", `role "" does not exist`)
 	}
 	return result, nil
 }
@@ -134,7 +134,7 @@ func CreateDatabaseOwner(roles authorization.Read, current authorization.Princip
 	if name != "" {
 		descriptor, ok := roles.Lookup(name)
 		if !ok {
-			return owner, sqlError("42704", fmt.Sprintf(`role "%s" does not exist`, name))
+			return owner, sqlstate.New("42704", fmt.Sprintf(`role "%s" does not exist`, name))
 		}
 		owner = descriptor.Ref
 	}
@@ -143,7 +143,7 @@ func CreateDatabaseOwner(roles authorization.Read, current authorization.Princip
 		return owner, err
 	}
 	if !actor.Superuser && !actor.CreateDB {
-		return owner, sqlError("42501", "permission denied to create database")
+		return owner, sqlstate.New("42501", "permission denied to create database")
 	}
 	allowed, err := roles.CanSetRole(actor.Ref, owner)
 	if err != nil {
@@ -154,7 +154,7 @@ func CreateDatabaseOwner(roles authorization.Read, current authorization.Princip
 		if err != nil {
 			return owner, err
 		}
-		return owner, sqlError("42501", fmt.Sprintf(`must be able to SET ROLE "%s"`, target.Name))
+		return owner, sqlstate.New("42501", fmt.Sprintf(`must be able to SET ROLE "%s"`, target.Name))
 	}
 	return owner, nil
 }
@@ -165,10 +165,10 @@ func CheckCreateDatabase(name string, options CreateDatabaseOptions, exists func
 	switch options.Template {
 	case "template1":
 	case "template0":
-		return sqlError("0A000", "CREATE DATABASE with TEMPLATE template0 is not supported")
+		return sqlstate.New("0A000", "CREATE DATABASE with TEMPLATE template0 is not supported")
 	default:
 		if !exists(options.Template) {
-			return sqlError("3D000", fmt.Sprintf(`template database "%s" does not exist`, options.Template))
+			return sqlstate.New("3D000", fmt.Sprintf(`template database "%s" does not exist`, options.Template))
 		}
 		// Registered sources are copied by the runtime after authorization.
 	}
@@ -177,14 +177,14 @@ func CheckCreateDatabase(name string, options CreateDatabaseOptions, exists func
 	}
 	for _, locale := range []struct{ value, kind string }{{options.Collate, "LC_COLLATE"}, {options.CType, "LC_CTYPE"}} {
 		if locale.value != "C" && locale.value != "POSIX" {
-			return sqlError("0A000", "CREATE DATABASE with "+locale.kind+" other than C is not supported")
+			return sqlstate.New("0A000", "CREATE DATABASE with "+locale.kind+" other than C is not supported")
 		}
 	}
 	if options.Capability != "" {
-		return sqlError("0A000", "CREATE DATABASE with "+options.Capability+" is not supported")
+		return sqlstate.New("0A000", "CREATE DATABASE with "+options.Capability+" is not supported")
 	}
 	if exists(name) {
-		return sqlError("42P04", fmt.Sprintf(`database "%s" already exists`, name))
+		return sqlstate.New("42P04", fmt.Sprintf(`database "%s" already exists`, name))
 	}
 	return nil
 }

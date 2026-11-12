@@ -197,7 +197,7 @@ func (p *PLProgram) cursorArgumentQuery(arguments []PLInitializer, actuals []par
 func (f *PLFrame) CursorName(slot int) (string, error) {
 	v := f.Values[slot]
 	if v.Type() == nil || v.IsNull() {
-		return "", &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22004", Message: fmt.Sprintf("cursor variable %q is null", f.Program.Variables[slot].Name)}
+		return "", sqlstate.New("22004", fmt.Sprintf("cursor variable %q is null", f.Program.Variables[slot].Name))
 	}
 	return v.Text()
 }

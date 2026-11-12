@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type windowPartition struct {
@@ -76,7 +78,7 @@ func evaluateWindowOffsets(ctx context.Context, state *State, spec plan.WindowSp
 			if i == 1 {
 				word = "ending"
 			}
-			return values, sqlError("22004", "frame "+word+" offset must not be null")
+			return values, sqlstate.New("22004", "frame "+word+" offset must not be null")
 		}
 		if spec.Frame.Unit == parser.FrameGroups || spec.Frame.Unit == parser.FrameRows {
 			size, err := value.Integer()
@@ -91,7 +93,7 @@ func evaluateWindowOffsets(ctx context.Context, state *State, spec plan.WindowSp
 				if i == 1 {
 					word = "ending"
 				}
-				return values, sqlError("22013", "frame "+word+" offset must not be negative")
+				return values, sqlstate.New("22013", "frame "+word+" offset must not be negative")
 			}
 			if i == 0 {
 				values.integerStart = size
@@ -576,7 +578,7 @@ func openWindowNode(ctx context.Context, state *State, n *plan.WindowNode) (out 
 				if err != nil {
 					return Stage{}, err
 				}
-				return Stage{}, sqlError("0A000", "aggregate function "+identity+" does not support use as a window function")
+				return Stage{}, sqlstate.New("0A000", "aggregate function "+identity+" does not support use as a window function")
 			}
 			evaluation := state.Evaluation(ctx)
 			if err := provider.Start(&evaluation); err != nil {

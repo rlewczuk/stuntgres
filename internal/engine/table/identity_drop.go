@@ -15,18 +15,18 @@ import (
 // only the execution sink owns a stage.
 func DropIdentity(provider DropDependencyReader, old *catalog.Relation, action parser.AlterTableAction) (*catalog.Relation, error) {
 	if catalog.IsSystemColumn(action.Column.Text) {
-		return old, sqlError("0A000", fmt.Sprintf(`cannot alter system column "%s"`, action.Column.Text))
+		return old, sqlstate.New("0A000", fmt.Sprintf(`cannot alter system column "%s"`, action.Column.Text))
 	}
 	slot, present := old.Index[action.Column.Text]
 	if !present {
-		return old, sqlError("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, action.Column.Text, old.Name()))
+		return old, sqlstate.New("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, action.Column.Text, old.Name()))
 	}
 	attribute := old.Attributes[slot]
 	identity, exists := old.ColumnMeta.Identities[attribute]
 	if !exists {
 		message := fmt.Sprintf(`column "%s" of relation "%s" is not an identity column`, action.Column.Text, old.Name())
 		if !action.IfExists {
-			return old, sqlError("55000", message)
+			return old, sqlstate.New("55000", message)
 		}
 		provider.Notice(sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: message + ", skipping"})
 		return old, nil

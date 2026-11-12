@@ -97,7 +97,7 @@ func (s *StatementScope) executePLRaise(d *catalog.Procedure, f *proc.PLFrame, i
 			return err
 		}
 		if value.IsNull() {
-			return fail(SQLError("22004", "RAISE statement option cannot be null"))
+			return fail(sqlstate.New("22004", "RAISE statement option cannot be null"))
 		}
 		output, err := s.plMessageText(value, s.plNoticeOrigin(f, in.Syntax.Pos, "at RAISE"))
 		if err != nil {
@@ -105,7 +105,7 @@ func (s *StatementScope) executePLRaise(d *catalog.Procedure, f *proc.PLFrame, i
 		}
 		if option.Kind == parser.PLRaiseErrcode {
 			if diagnostic.Code != "" && diagnostic.Code != "00000" {
-				return fail(SQLError("42601", "RAISE option already specified: ERRCODE"))
+				return fail(sqlstate.New("42601", "RAISE option already specified: ERRCODE"))
 			}
 			diagnostic.Code, err = proc.RaiseSQLState(output)
 			if err != nil {
@@ -116,7 +116,7 @@ func (s *StatementScope) executePLRaise(d *catalog.Procedure, f *proc.PLFrame, i
 		}
 		bit := uint16(1) << option.Kind
 		if seen&bit != 0 {
-			return fail(SQLError("42601", "RAISE option already specified: "+option.Kind.String()))
+			return fail(sqlstate.New("42601", "RAISE option already specified: "+option.Kind.String()))
 		}
 		seen |= bit
 		switch option.Kind {
@@ -213,5 +213,5 @@ func (s *StatementScope) executePLAssert(d *catalog.Procedure, f *proc.PLFrame, 
 			}
 		}
 	}
-	return s.plRuntimeError(SQLError("P0004", message), read, d, parser.Position{}, parser.Position{}, in.Syntax.Pos, "at ASSERT", false)
+	return s.plRuntimeError(sqlstate.New("P0004", message), read, d, parser.Position{}, parser.Position{}, in.Syntax.Pos, "at ASSERT", false)
 }

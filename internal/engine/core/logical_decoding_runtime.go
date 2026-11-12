@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/logical"
 	"stuntgres/internal/sqltype"
 	"stuntgres/internal/util"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // LogicalDecoding is pg_logical_slot_{get,peek}[_binary]_changes: acquire the
@@ -49,7 +51,7 @@ func (h *statementHost) LogicalDecoding(req functions.LogicalDecodingRequest) ([
 	e.Mu.Lock()
 	slot, err := e.acquireSlotLocked(name, s.Op.Session.Token())
 	if err == nil && slot.target != e {
-		err = SQLError("55000", fmt.Sprintf(`replication slot "%s" was not created in this database`, name))
+		err = sqlstate.New("55000", fmt.Sprintf(`replication slot "%s" was not created in this database`, name))
 		e.releaseSlotLocked(slot)
 	}
 	e.Mu.Unlock()
@@ -67,7 +69,7 @@ func (h *statementHost) LogicalDecoding(req functions.LogicalDecodingRequest) ([
 	}
 	defer plugin.Shutdown()
 	if !req.Binary && opts.Binary {
-		return nil, SQLError("0A000", fmt.Sprintf(`logical decoding output plugin "%s" produces binary output, but function "%s" expects textual data`, slot.plugin, req.Function))
+		return nil, sqlstate.New("0A000", fmt.Sprintf(`logical decoding output plugin "%s" produces binary output, but function "%s" expects textual data`, slot.plugin, req.Function))
 	}
 	decode.Plugin, decode.Options = plugin, opts
 	decode.StreamLimit, decode.StreamImmediate = h.streamingBoundary()

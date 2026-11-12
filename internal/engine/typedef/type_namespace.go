@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // StageMoveTypeNamespace is the direct type member entry, not public ALTER
@@ -81,7 +83,7 @@ func stageRangeIdentity(h StageHost, old *catalog.Type, destination ids.ObjectAd
 	for _, t := range []*catalog.Type{&rn, &mn} {
 		if t.Namespace() != view.MustType(t.Address()).Namespace() || t.Name() != view.MustType(t.Address()).Name() {
 			if a := h.Stage().LookupName(catalog.DescriptorNameKey(t)); a != (ids.ObjectAddress{}) && a != t.Address() {
-				return sqlError("42710", fmt.Sprintf("type %q already exists in schema %q", t.Name(), view.MustNamespace(t.Namespace()).Name()))
+				return sqlstate.New("42710", fmt.Sprintf("type %q already exists in schema %q", t.Name(), view.MustNamespace(t.Namespace()).Name()))
 			}
 		}
 		t.ObjectRevision, err = h.Revision()
@@ -102,7 +104,7 @@ func stageRangeIdentity(h StageHost, old *catalog.Type, destination ids.ObjectAd
 			return err
 		}
 		if a := h.Stage().LookupName(catalog.DescriptorNameKey(&array)); a != (ids.ObjectAddress{}) && a != array.Address() {
-			return sqlError("42710", fmt.Sprintf("type %q already exists in schema %q", array.Name(), view.MustNamespace(array.Namespace()).Name()))
+			return sqlstate.New("42710", fmt.Sprintf("type %q already exists in schema %q", array.Name(), view.MustNamespace(array.Namespace()).Name()))
 		}
 		array.ObjectRevision, err = h.Revision()
 		if err != nil {

@@ -1,11 +1,11 @@
 package core_test
 
 import (
-	"stuntgres/internal/engine/core"
 	"context"
 	"errors"
 	"maps"
 	"reflect"
+	"stuntgres/internal/engine/core"
 	"testing"
 
 	"stuntgres/internal/engine"
@@ -450,7 +450,7 @@ func TestPGParameterACLAuthorization(t *testing.T) {
 		err = scope.Finish(executeErr)
 		if denied {
 			var diagnostic *sqlstate.Error
-			want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: "permission denied for table pg_parameter_acl"}
+			want := sqlstate.New("42501", "permission denied for table pg_parameter_acl")
 			if !errors.As(err, &diagnostic) || !reflect.DeepEqual(diagnostic, want) {
 				t.Fatal("current execution denial", err)
 			}

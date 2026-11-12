@@ -10,6 +10,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/regobj"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // RelationPrivilege borrows coherent private catalog/role authority under Mu.
@@ -61,7 +63,7 @@ func (h *statementHost) RelationPrivilege(c *exec.Context, kind functions.Access
 	} else {
 		name, failure := parser.ParseRegclassName(relation.Name)
 		if failure != nil {
-			return false, false, SQLError("42602", "invalid name syntax")
+			return false, false, sqlstate.New("42602", "invalid name syntax")
 		}
 		name, failure = regobj.ClassQualifiedName(name, relation.Name, auth.Session.DatabaseName)
 		if failure != nil {
@@ -104,7 +106,7 @@ func (h *statementHost) RelationPrivilege(c *exec.Context, kind functions.Access
 				}
 			}
 			if !found {
-				return false, false, SQLError("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, column.Name, d.Name()))
+				return false, false, sqlstate.New("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, column.Name, d.Name()))
 			}
 		}
 	}
@@ -122,7 +124,7 @@ func (h *statementHost) RelationPrivilege(c *exec.Context, kind functions.Access
 		if !relation.ByOID {
 			name = relation.Name
 		}
-		return false, false, SQLError("42809", fmt.Sprintf(`"%s" is not a sequence`, name))
+		return false, false, sqlstate.New("42809", fmt.Sprintf(`"%s" is not a sequence`, name))
 	}
 	if kind == functions.AccessColumnPrivilege && !(sub > 0 && d.HasAttribute(sub) || sub >= -6 && sub <= -1 && d.HasSystemAttributes()) {
 		return false, false, nil

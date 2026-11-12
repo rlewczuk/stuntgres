@@ -97,7 +97,7 @@ func xmlError(err error) error {
 	}
 	var nd *xml.NotDocumentError
 	if errors.As(err, &nd) {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "2200L", Message: nd.Error()}
+		return sqlstate.New("2200L", nd.Error())
 	}
 	var enc *xml.EncodingError
 	if errors.As(err, &enc) {

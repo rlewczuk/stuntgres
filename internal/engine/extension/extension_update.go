@@ -20,7 +20,7 @@ func StageUpdate(host Host, auth ddl.Authority, view access.View, s *parser.Alte
 	address := view.Catalog.NameAddress(ids.NameKey{ClassID: ids.ExtensionClassID, Name: s.Name.Text})
 	old, exists := view.Catalog.Extension(address)
 	if !exists {
-		return nil, sqlError("42704", fmt.Sprintf(`extension "%s" does not exist`, s.Name.Text))
+		return nil, sqlstate.New("42704", fmt.Sprintf(`extension "%s" does not exist`, s.Name.Text))
 	}
 	if err := view.Check(auth, access.Requirement{Object: view.Owner.Domain.Ref(view.Catalog.Epoch(), address), OwnerOnly: true, OwnerNoun: "extension"}); err != nil {
 		return nil, err
@@ -45,7 +45,7 @@ func StageUpdate(host Host, auth ddl.Authority, view access.View, s *parser.Alte
 	}
 	path := implementation.Versions().Path(old.Version, version)
 	if path == nil {
-		return nil, sqlError("22023", fmt.Sprintf(`extension "%s" has no update path from version "%s" to version "%s"`, old.Name(), old.Version, version))
+		return nil, sqlstate.New("22023", fmt.Sprintf(`extension "%s" has no update path from version "%s" to version "%s"`, old.Name(), old.Version, version))
 	}
 	actor, err := view.Roles.Descriptor(view.State.CurrentUser)
 	if err != nil {
@@ -54,7 +54,7 @@ func StageUpdate(host Host, auth ddl.Authority, view access.View, s *parser.Alte
 	control := implementation.Control()
 	if !actor.Superuser {
 		if !control.Trusted {
-			return nil, sqlError("42501", fmt.Sprintf(`permission denied to update extension "%s"`, old.Name()))
+			return nil, sqlstate.New("42501", fmt.Sprintf(`permission denied to update extension "%s"`, old.Name()))
 		}
 		rights, err := view.Effective(auth, view.Owner.Domain.Ref(view.Catalog.Epoch(), view.Owner.DatabaseAddress()), false)
 		if err != nil {

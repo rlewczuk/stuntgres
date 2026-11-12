@@ -67,7 +67,7 @@ func (p *CitextProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 		}
 		proc := &catalog.Procedure{ObjectAddress: ext.Members[i+1], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: name, Signature: signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: result, Volatility: expr.Immutable, Strict: true, Display: catalog.RoutineDisplay{Language: catalog.InternalRoutineLanguage, Source: [2]string{"textin", "textout"}[i]}, Implementation: p}
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			err := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf(`function "%s" already exists with same argument types`, name)}
+			err := sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, name))
 			if i == 0 {
 				err.Context = CitextInputContext
 			} else {

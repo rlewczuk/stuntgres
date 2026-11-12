@@ -23,7 +23,7 @@ func (h publicationHost) PublicationSchema(a ddl.Authority, m parser.Publication
 			return nil, err
 		}
 		if len(path) == 0 {
-			return nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "3F000", Message: "no schema has been selected for CURRENT_SCHEMA"}
+			return nil, sqlstate.New("3F000", "no schema has been selected for CURRENT_SCHEMA")
 		}
 		address = path[0]
 	} else if m.Schema.Text == "pg_temp" {
@@ -33,7 +33,7 @@ func (h publicationHost) PublicationSchema(a ddl.Authority, m parser.Publication
 	}
 	ns, ok := auth.Catalog.Namespace(address)
 	if !ok {
-		return nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "3F000", Message: fmt.Sprintf(`schema "%s" does not exist`, m.Schema.Text)}
+		return nil, sqlstate.New("3F000", fmt.Sprintf(`schema "%s" does not exist`, m.Schema.Text))
 	}
 	return ns, nil
 }

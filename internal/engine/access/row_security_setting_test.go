@@ -43,7 +43,7 @@ func TestRowSecuritySettingGuard(t *testing.T) {
 						}
 						continue
 					}
-					want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: `query would be affected by row-level security policy for table "t"`}
+					want := sqlstate.New("42501", `query would be affected by row-level security policy for table "t"`)
 					if owner {
 						want.Hint = "To disable the policy for the table's owner, use ALTER TABLE NO FORCE ROW LEVEL SECURITY."
 					}

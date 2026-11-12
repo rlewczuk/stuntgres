@@ -56,7 +56,7 @@ func (p *IsnProvider) Stage(stage Stage, ext *catalog.Extension, owner authoriza
 			return err
 		}
 		if !available || typedef.RelationTypeNameOccupied(stage.Read(), ext.TargetNamespace, recipe.name) {
-			e := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42710", Message: fmt.Sprintf(`type "%s" already exists`, recipe.name)}
+			e := sqlstate.New("42710", fmt.Sprintf(`type "%s" already exists`, recipe.name))
 			if recipe.name == "isbn" {
 				e.Context = "SQL statement \"CREATE TYPE isbn (\n\tINPUT = isbn_in,\n\tOUTPUT = isn_out,\n\tLIKE = pg_catalog.int8\n)\"\nextension script file \"isn--1.1.sql\", near line 112"
 			}
@@ -143,7 +143,7 @@ func isnCodecConflict(recipe isnRecipe, codec int) error {
 	if codec == 1 {
 		name = recipe.output
 	}
-	e := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf(`function "%s" already exists with same argument types`, name)}
+	e := sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, name))
 	if recipe.name == "isbn" || recipe.name == "ismn" || recipe.name == "issn" || recipe.name == "upc" {
 		argument, result, line := "cstring", recipe.name, 100
 		if recipe.name == "ismn" {

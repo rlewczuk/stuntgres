@@ -70,7 +70,7 @@ func MembershipRole(r Read, state RoleState, spec parser.RoleSpec) (PrincipalRef
 	default:
 		d, ok := r.Lookup(spec.Name)
 		if !ok {
-			return PrincipalRef{}, sqlError("42704", fmt.Sprintf("role \"%s\" does not exist", spec.Name))
+			return PrincipalRef{}, sqlstate.New("42704", fmt.Sprintf("role \"%s\" does not exist", spec.Name))
 		}
 		ref = d.Ref
 	}
@@ -153,7 +153,7 @@ func membershipGrantor(ctx context.Context, r Read, state RoleState, actor RoleD
 				return ref, nil
 			}
 		}
-		return PrincipalRef{}, sqlError("XX000", "no possible grantors")
+		return PrincipalRef{}, sqlstate.New("XX000", "no possible grantors")
 	}
 	grantor := *explicit
 	g, err := r.Descriptor(grantor)
@@ -242,7 +242,7 @@ func planMembership(ctx context.Context, r Read, state RoleState, s *parser.Role
 		case "set":
 			index = 2
 		default:
-			return nil, notices, insertError("42601", fmt.Sprintf("unrecognized role option \"%s\"", option.Name), option.Pos)
+			return nil, notices, sqlstate.NewAt("42601", fmt.Sprintf("unrecognized role option \"%s\"", option.Name), option.Pos.Character)
 		}
 		values[index] = option.Value
 		specified[index] = true
@@ -314,13 +314,13 @@ func planMembership(ctx context.Context, r Read, state RoleState, s *parser.Role
 					return nil, notices, err
 				}
 				if slices.Contains(ancestors, member) {
-					return nil, notices, sqlError("0LP01", fmt.Sprintf("role \"%s\" is a member of role \"%s\"", roleName, r.state.roles[member].Name))
+					return nil, notices, sqlstate.New("0LP01", fmt.Sprintf("role \"%s\" is a member of role \"%s\"", roleName, r.state.roles[member].Name))
 				}
 			}
 		}
 		if !s.Revoke && values[0] && grantor != r.state.names["postgres"] {
 			if slices.Contains(members, r.state.names["postgres"]) {
-				return nil, notices, sqlError("0LP01", "ADMIN option cannot be granted back to your own grantor")
+				return nil, notices, sqlstate.New("0LP01", "ADMIN option cannot be granted back to your own grantor")
 			}
 			actions := make([]membershipRevokeAction, len(edges))
 			for i, edge := range edges {
@@ -338,7 +338,7 @@ func planMembership(ctx context.Context, r Read, state RoleState, s *parser.Role
 				}
 			}
 			if !supported {
-				return nil, notices, sqlError("0LP01", "ADMIN option cannot be granted back to your own grantor")
+				return nil, notices, sqlstate.New("0LP01", "ADMIN option cannot be granted back to your own grantor")
 			}
 		}
 		// Duplicate recipients share this target's action plan, but later
@@ -407,7 +407,7 @@ func planMembership(ctx context.Context, r Read, state RoleState, s *parser.Role
 					continue
 				}
 				if applied[i] != membershipRevokeUnchanged {
-					return nil, notices, sqlError("XX000", "tuple already updated by self")
+					return nil, notices, sqlstate.New("XX000", "tuple already updated by self")
 				}
 				applied[i] = action
 				revokeChanged = true

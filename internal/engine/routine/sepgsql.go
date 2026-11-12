@@ -6,16 +6,18 @@ import (
 	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/proc"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func stageSepgsqlFunction(h DDLHost, auth ddl.Authority, s *parser.CreateFunction, d *catalog.Procedure, layout *proc.Definition, previous *catalog.Procedure, language *catalog.Language) error {
 	signature, result, _, known := catalog.SepgsqlDeclaration(s.Symbol)
 	if !known || s.Body != "$libdir/sepgsql" || !s.SymbolSpecified || language.Address().ObjectID != 13 || s.Procedure || d.Signature != signature || d.Result != result || layout.ReturnsSet || layout.TableResult || len(layout.OutputFormals) != 0 || d.Transforms != nil {
-		return sqlError("0A000", "unsupported sepgsql C declaration")
+		return sqlstate.New("0A000", "unsupported sepgsql C declaration")
 	}
 	for _, formal := range layout.Formals {
 		if formal.Mode != "i" || formal.HasDefault {
-			return sqlError("0A000", "unsupported sepgsql C declaration")
+			return sqlstate.New("0A000", "unsupported sepgsql C declaration")
 		}
 	}
 	if previous == nil {

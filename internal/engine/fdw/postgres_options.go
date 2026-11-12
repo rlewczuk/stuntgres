@@ -45,7 +45,7 @@ func postgresOptionAllowed(name string, kind catalog.ForeignObjectKind) bool {
 }
 
 func postgresOptionError(ctx context.Context, name string, kind catalog.ForeignObjectKind) error {
-	d := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "HV00D", Message: fmt.Sprintf(`invalid option "%s"`, name)}
+	d := sqlstate.New("HV00D", fmt.Sprintf(`invalid option "%s"`, name))
 	if kind != catalog.ForeignServer && kind != catalog.ForeignUserMapping && kind != catalog.ForeignTable && kind != catalog.ForeignAttribute {
 		d.Hint = "There are no valid options in this context."
 		return d
@@ -88,7 +88,7 @@ func ValidatePostgresOptionArray(ctx context.Context, kind catalog.ForeignObject
 	// Array deconstruction rejects any NULL before processing the first option.
 	for i := range array.ArrayLen() {
 		if array.ArrayElement(i).IsNull() {
-			return sqlError("22004", "null array element not allowed in this context")
+			return sqlstate.New("22004", "null array element not allowed in this context")
 		}
 	}
 	for i := range array.ArrayLen() {
@@ -119,7 +119,7 @@ func validatePostgresOption(ctx context.Context, kind catalog.ForeignObjectKind,
 			case strings.EqualFold(value, "false"), strings.EqualFold(value, "off"):
 				boolean = false
 			default:
-				return sqlError("42601", name+" requires a Boolean value")
+				return sqlstate.New("42601", name+" requires a Boolean value")
 			}
 		}
 		if name == "password_required" && !boolean && !privileges.Superuser {
@@ -127,7 +127,7 @@ func validatePostgresOption(ctx context.Context, kind catalog.ForeignObjectKind,
 		}
 	case "fetch_size", "batch_size", "fdw_startup_cost", "fdw_tuple_cost", "extensions", "analyze_sampling":
 		if !present {
-			return sqlError("42601", name+" requires a parameter")
+			return sqlstate.New("42601", name+" requires a parameter")
 		}
 		switch name {
 		case "fetch_size", "batch_size":
@@ -136,21 +136,21 @@ func validatePostgresOption(ctx context.Context, kind catalog.ForeignObjectKind,
 		case "fdw_startup_cost", "fdw_tuple_cost":
 			n, suffix, valid := settings.ParseNumber(value, false)
 			if !valid || suffix != "" {
-				return sqlError("22023", fmt.Sprintf("invalid value for floating point option %q: %s", name, value))
+				return sqlstate.New("22023", fmt.Sprintf("invalid value for floating point option %q: %s", name, value))
 			}
 			if n < 0 {
-				return sqlError("22023", fmt.Sprintf("%q must be a floating point value greater than or equal to zero", name))
+				return sqlstate.New("22023", fmt.Sprintf("%q must be a floating point value greater than or equal to zero", name))
 			}
 		case "analyze_sampling":
 			switch value {
 			case "off", "auto", "random", "system", "bernoulli":
 			default:
-				return sqlError("22023", "invalid value for string option \"analyze_sampling\": "+value)
+				return sqlstate.New("22023", "invalid value for string option \"analyze_sampling\": "+value)
 			}
 		case "extensions":
 			list, err := settings.ParseIdentifierList("extensions", value)
 			if err != nil {
-				return sqlError("22023", `parameter "extensions" must be a list of extension names`)
+				return sqlstate.New("22023", `parameter "extensions" must be a list of extension names`)
 			}
 			for _, extension := range list {
 				if privileges.Installed != nil && privileges.Installed(extension) {
@@ -173,10 +173,10 @@ func PostgresIntegerOption(name, value string) (int32, error) {
 	n, suffix, valid := settings.ParseNumber(value, true)
 	n = math.RoundToEven(n)
 	if !valid || suffix != "" || math.IsNaN(n) || n < math.MinInt32 || n > math.MaxInt32 {
-		return 0, sqlError("22023", fmt.Sprintf("invalid value for integer option %q: %s", name, value))
+		return 0, sqlstate.New("22023", fmt.Sprintf("invalid value for integer option %q: %s", name, value))
 	}
 	if n <= 0 {
-		return 0, sqlError("22023", fmt.Sprintf("%q must be an integer value greater than zero", name))
+		return 0, sqlstate.New("22023", fmt.Sprintf("%q must be an integer value greater than zero", name))
 	}
 	return int32(n), nil
 }

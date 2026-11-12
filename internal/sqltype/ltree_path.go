@@ -131,7 +131,7 @@ func (op LtreePathOperation) Validate(formals [8]*Descriptor, count int, result 
 }
 
 func pathFailure(code, message string) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message}
+	return sqlstate.New(code, message)
 }
 
 func (op LtreePathOperation) Eval(ctx context.Context, values [8]Value, formals [8]*Descriptor, count int, result *Descriptor) (Value, error) {

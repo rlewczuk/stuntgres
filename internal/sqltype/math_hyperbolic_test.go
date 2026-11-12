@@ -132,7 +132,7 @@ func TestMathHyperbolicValues(t *testing.T) {
 
 func TestMathHyperbolicDomains(t *testing.T) {
 	d := mathTypes()[Float8]
-	want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22003", Message: "input is out of range"}
+	want := sqlstate.New("22003", "input is out of range")
 	for _, tc := range []struct {
 		name   string
 		inputs []float64

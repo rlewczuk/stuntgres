@@ -73,7 +73,7 @@ func bindInsertConflict(b *Binding, shared *Binder, auth Authority, raw *parser.
 				return nil
 			}
 		}
-		return sqlError("42704", fmt.Sprintf("constraint %q for table %q does not exist", raw.Constraint.Text, b.Relation.Name()))
+		return sqlstate.New("42704", fmt.Sprintf("constraint %q for table %q does not exist", raw.Constraint.Text, b.Relation.Name()))
 	}
 	binder := shared.Host.IndexExpressionBinder(shared.Input, auth, b.Relation)
 	binder.Params.Parameters = shared.Params.Parameters
@@ -118,7 +118,7 @@ func bindInsertConflict(b *Binding, shared *Binder, auth Authority, raw *parser.
 				return expr.WithPosition(err, raw.Pos)
 			}
 			if expression.ResultUsage().Type.Usage().Collation.ID == 0 {
-				return sqlError("42804", "collations are not supported by type "+expression.ResultUsage().Type.DiagnosticName())
+				return sqlstate.New("42804", "collations are not supported by type "+expression.ResultUsage().Type.DiagnosticName())
 			}
 			c.Keys[i].Collation = id
 		}

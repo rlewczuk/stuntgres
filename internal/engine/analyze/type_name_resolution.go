@@ -66,7 +66,7 @@ func ResolveTypeName(raw parser.TypeName, name string, object parser.ObjectName,
 		return sqltype.Usage{}, fmt.Errorf("stuntgres: missing definition type provider")
 	}
 	if in.JSONReturning && functions.JSONReturningPseudoType(d) {
-		return sqltype.Usage{}, sqlError("0A000", "returning pseudo-types is not supported in SQL/JSON functions")
+		return sqltype.Usage{}, sqlstate.New("0A000", "returning pseudo-types is not supported in SQL/JSON functions")
 	}
 	if in.DomainBase && (!d.Concrete() || sqltype.IsPseudo(d.ID())) {
 		return sqltype.Usage{}, typedef.TypeDiagnostic(raw, "42804", fmt.Sprintf(`"%s" is not a valid base type for a domain`, d.Name()))

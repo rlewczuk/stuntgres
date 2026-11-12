@@ -6,6 +6,8 @@ import (
 	"math"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Providers belong to immutable plans; a state belongs to exactly one provider
@@ -87,7 +89,7 @@ func (p *ArrayAggregateProvider) Advance(ctx context.Context, state any, values 
 		defer body.Leave()
 	}
 	if s.count == math.MaxInt32-1 {
-		return sqlError("54000", "array size exceeds the maximum allowed")
+		return sqlstate.New("54000", "array size exceeds the maximum allowed")
 	}
 	if !p.arrays {
 		s.elements = append(s.elements, value)
@@ -95,15 +97,15 @@ func (p *ArrayAggregateProvider) Advance(ctx context.Context, state any, values 
 		return ctx.Err()
 	}
 	if value.IsNull() {
-		return sqlError("22004", "cannot accumulate null arrays")
+		return sqlstate.New("22004", "cannot accumulate null arrays")
 	}
 	rank := value.ArrayRank()
 	if s.count == 0 {
 		if rank == 0 {
-			return sqlError("2202E", "cannot accumulate empty arrays")
+			return sqlstate.New("2202E", "cannot accumulate empty arrays")
 		}
 		if rank >= 6 {
-			return sqlError("54000", fmt.Sprintf("number of array dimensions (%d) exceeds the maximum allowed (6)", rank+1))
+			return sqlstate.New("54000", fmt.Sprintf("number of array dimensions (%d) exceeds the maximum allowed (6)", rank+1))
 		}
 		s.dimensions = make([]sqltype.ArrayDimension, rank+1)
 		s.dimensions[0].Lower = 1
@@ -115,19 +117,19 @@ func (p *ArrayAggregateProvider) Advance(ctx context.Context, state any, values 
 		}
 	} else {
 		if rank != len(s.dimensions)-1 {
-			return sqlError("2202E", "cannot accumulate arrays of different dimensionality")
+			return sqlstate.New("2202E", "cannot accumulate arrays of different dimensionality")
 		}
 		for i := range rank {
 			if err := ctx.Err(); err != nil {
 				return err
 			}
 			if value.ArrayDimension(i) != s.dimensions[i+1] {
-				return sqlError("2202E", "cannot accumulate arrays of different dimensionality")
+				return sqlstate.New("2202E", "cannot accumulate arrays of different dimensionality")
 			}
 		}
 	}
 	if value.ArrayLen() > math.MaxInt32-len(s.elements) {
-		return sqlError("54000", "array size exceeds the maximum allowed")
+		return sqlstate.New("54000", "array size exceeds the maximum allowed")
 	}
 	for i := range value.ArrayLen() {
 		if err := ctx.Err(); err != nil {

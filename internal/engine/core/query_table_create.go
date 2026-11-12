@@ -64,7 +64,7 @@ func (e *Engine) prepareQueryTableLocked(scope *StatementScope, auth Authorizati
 			op.ExistingRelationNotice(name)
 			return nil, nil, true, nil
 		}
-		return nil, nil, false, SQLError("42P07", fmt.Sprintf(`relation "%s" already exists`, name))
+		return nil, nil, false, sqlstate.New("42P07", fmt.Sprintf(`relation "%s" already exists`, name))
 	}
 	if err = auth.CheckCreate(ns); err != nil {
 		return nil, nil, false, err
@@ -75,7 +75,7 @@ func (e *Engine) prepareQueryTableLocked(scope *StatementScope, auth Authorizati
 			return nil, nil, false, err
 		}
 		if op.Restricted != nil && persistence == "temporary" {
-			return nil, nil, false, SQLError("42501", "cannot create temporary table within security-restricted operation")
+			return nil, nil, false, sqlstate.New("42501", "cannot create temporary table within security-restricted operation")
 		}
 	}
 	if err := (DDLHost{E: e, Op: op}).CheckCreationTablespace(auth, persistence, false); err != nil {
@@ -157,7 +157,7 @@ func (e *Engine) prepareQueryTableLocked(scope *StatementScope, auth Authorizati
 // or without planning for NO DATA. Existing-target skips never reach this check.
 func checkQueryTableOnCommit(s *parser.CreateQueryTable, d *catalog.Relation) error {
 	if s.Form == parser.CreateTableAs && s.OnCommit != parser.OnCommitUnspecified && d.Persistence != "temporary" {
-		return SQLError("42P16", "ON COMMIT can only be used on temporary tables")
+		return sqlstate.New("42P16", "ON COMMIT can only be used on temporary tables")
 	}
 	return nil
 }

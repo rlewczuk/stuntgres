@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Tcn is an ordinary SQL call, never a borrowed trigger activation.
@@ -65,7 +67,7 @@ func (n Tcn) Eval(c expr.Context) (sqltype.Value, error) {
 		return sqltype.Value{}, err
 	}
 	defer body.Leave()
-	return sqltype.Value{}, sqlError("39P01", "triggered_change_notification: must be called as trigger")
+	return sqltype.Value{}, sqlstate.New("39P01", "triggered_change_notification: must be called as trigger")
 }
 func (n Tcn) OpenSource(c expr.Context) (expr.SourceCursor, error) {
 	_, err := n.Eval(c)

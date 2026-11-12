@@ -38,7 +38,7 @@ func bindMutationCommand(binder *Binder, auth Authority, requiredRef ids.ObjectR
 			// SELECT frame allocation stays monotonic across stored modifiers.
 		}
 		if binder.Host.ReplayInsertAuthority() && len(b.Relation.ColumnMeta.Identities) != 0 && s.Override != parser.OverrideSystem {
-			return b, sqlError("0A000", "restore identity rows require OVERRIDING SYSTEM VALUE")
+			return b, sqlstate.New("0A000", "restore identity rows require OVERRIDING SYSTEM VALUE")
 		}
 		if !b.Relation.VirtualView {
 			b.Storage = binder.Host.AuthorizationStorage(auth, b.Ref.Address)

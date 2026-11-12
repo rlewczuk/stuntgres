@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // LargeObjectACL decodes the ACL text of a Restore large-object ACL repair.
@@ -32,7 +34,7 @@ func ObjectACL(ctx context.Context, view catalog.Read, text string, input ACLIte
 		return nil, err
 	}
 	if canonical != text {
-		return nil, sqlError("0A000", "restore accepts only canonical object ACL arrays")
+		return nil, sqlstate.New("0A000", "restore accepts only canonical object ACL arrays")
 	}
 	allowed, err := authorization.ACLItemBits(mask)
 	if err != nil {

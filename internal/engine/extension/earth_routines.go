@@ -91,7 +91,7 @@ func (p *EarthdistanceProvider) stageRoutines(stage Stage, ext *catalog.Extensio
 			return fmt.Errorf("stuntgres: invalid %s declaration body: %w", op.Name(), err)
 		}
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf(`function "%s" already exists with same argument types`, proc.Name())}
+			return sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, proc.Name()))
 		}
 		slot, _ := EarthOperationSlot(op)
 		ext.Members[slot] = proc.Address()

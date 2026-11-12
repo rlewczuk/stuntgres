@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // RenameInheritanceColumnPrecheck is the renamed root before the recursion:
@@ -14,7 +16,7 @@ func RenameInheritanceColumnPrecheck(view catalog.Read, root *catalog.Relation, 
 		return nil, err
 	}
 	if only && catalog.InheritanceHasChildren(view, root.Address()) {
-		return nil, sqlError("42P16", fmt.Sprintf(`inherited column "%s" must be renamed in child tables too`, column))
+		return nil, sqlstate.New("42P16", fmt.Sprintf(`inherited column "%s" must be renamed in child tables too`, column))
 	}
 	return candidate, nil
 }
@@ -31,7 +33,7 @@ func RenameInheritanceColumn(selected map[ids.ObjectAddress]bool, root, candidat
 		}
 		for _, origin := range old.Inheritance.Columns[old.Attributes[slot]].Origins {
 			if !selected[origin.Parent] {
-				return nil, sqlError("42P16", fmt.Sprintf(`cannot rename inherited column "%s"`, column))
+				return nil, sqlstate.New("42P16", fmt.Sprintf(`cannot rename inherited column "%s"`, column))
 			}
 		}
 		var err error
@@ -65,7 +67,7 @@ func RenameInheritanceConstraintPrecheck(view catalog.Read, root *catalog.Relati
 		}
 	}
 	if inherited {
-		return false, sqlError("42P16", fmt.Sprintf(`cannot rename inherited constraint "%s"`, name))
+		return false, sqlstate.New("42P16", fmt.Sprintf(`cannot rename inherited constraint "%s"`, name))
 	}
 	if kind == 'c' {
 		for _, c := range root.Constraints.Check {
@@ -81,7 +83,7 @@ func RenameInheritanceConstraintPrecheck(view catalog.Read, root *catalog.Relati
 		}
 	}
 	if only && !noInherit && catalog.InheritanceHasChildren(view, root.Address()) {
-		return false, sqlError("42P16", fmt.Sprintf(`inherited constraint "%s" must be renamed in child tables too`, name))
+		return false, sqlstate.New("42P16", fmt.Sprintf(`inherited constraint "%s" must be renamed in child tables too`, name))
 	}
 	return !only && !noInherit, nil
 }
@@ -100,11 +102,11 @@ func RenameInheritanceConstraint(selected map[ids.ObjectAddress]bool, root, old 
 			}
 		}
 		if len(provenance.Retired) != 0 {
-			return nil, sqlError("42P16", fmt.Sprintf(`cannot rename inherited constraint "%s"`, name))
+			return nil, sqlstate.New("42P16", fmt.Sprintf(`cannot rename inherited constraint "%s"`, name))
 		}
 		for _, origin := range provenance.Origins {
 			if !selected[origin.Parent] {
-				return nil, sqlError("42P16", fmt.Sprintf(`cannot rename inherited constraint "%s"`, name))
+				return nil, sqlstate.New("42P16", fmt.Sprintf(`cannot rename inherited constraint "%s"`, name))
 			}
 		}
 	}

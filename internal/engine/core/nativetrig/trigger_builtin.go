@@ -11,6 +11,8 @@ import (
 	"stuntgres/internal/engine/fts"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Invoke runs one admitted native trigger body inside the body boundary core
@@ -62,27 +64,27 @@ func Invoke[A tsearch.Authority[A]](h Host[A], d *catalog.Procedure, relation *c
 func builtinTriggerProtocol(suppress bool, p stored.TriggerParts, event stored.TriggerEvent) error {
 	if suppress {
 		if event != stored.TriggerUpdate {
-			return sqlError("39P01", "suppress_redundant_updates_trigger: must be called on update")
+			return sqlstate.New("39P01", "suppress_redundant_updates_trigger: must be called on update")
 		}
 		if p.Timing != stored.TriggerBefore {
-			return sqlError("39P01", "suppress_redundant_updates_trigger: must be called before update")
+			return sqlstate.New("39P01", "suppress_redundant_updates_trigger: must be called before update")
 		}
 		if p.Level != stored.TriggerRow {
-			return sqlError("39P01", "suppress_redundant_updates_trigger: must be called for each row")
+			return sqlstate.New("39P01", "suppress_redundant_updates_trigger: must be called for each row")
 		}
 		return nil
 	}
 	if p.Level != stored.TriggerRow {
-		return sqlError("XX000", "tsvector_update_trigger: must be fired for row")
+		return sqlstate.New("XX000", "tsvector_update_trigger: must be fired for row")
 	}
 	if p.Timing != stored.TriggerBefore {
-		return sqlError("XX000", "tsvector_update_trigger: must be fired BEFORE event")
+		return sqlstate.New("XX000", "tsvector_update_trigger: must be fired BEFORE event")
 	}
 	if event != stored.TriggerInsert && event != stored.TriggerUpdate {
-		return sqlError("XX000", "tsvector_update_trigger: must be fired for INSERT or UPDATE")
+		return sqlstate.New("XX000", "tsvector_update_trigger: must be fired for INSERT or UPDATE")
 	}
 	if len(p.Arguments) < 3 {
-		return sqlError("XX000", "tsvector_update_trigger: arguments must be tsvector_field, ts_config, text_field1, ...)")
+		return sqlstate.New("XX000", "tsvector_update_trigger: arguments must be tsvector_field, ts_config, text_field1, ...)")
 	}
 	return nil
 }
@@ -108,10 +110,10 @@ func updateTriggerVector[A tsearch.Authority[A]](h Host[A], byColumn bool, relat
 				slot = -6
 			}
 		} else {
-			return 0, sqlError("42703", fmt.Sprintf(missing, name))
+			return 0, sqlstate.New("42703", fmt.Sprintf(missing, name))
 		}
 		if _, ok := catalog.ImplicitBinaryCast(read, id, target); !ok {
-			return 0, sqlError("42804", fmt.Sprintf(wrong, name))
+			return 0, sqlstate.New("42804", fmt.Sprintf(wrong, name))
 		}
 		return slot, nil
 	}
@@ -131,7 +133,7 @@ func updateTriggerVector[A tsearch.Authority[A]](h Host[A], byColumn bool, relat
 			return err
 		}
 		if config.IsNull() {
-			return sqlError("22004", fmt.Sprintf("configuration column %q must not be null", args[1]))
+			return sqlstate.New("22004", fmt.Sprintf("configuration column %q must not be null", args[1]))
 		}
 		value, err := triggerBinaryValue(ctx, read, config, sqltype.Regconfig)
 		if err != nil {

@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // TablefuncNormal is immutable bound code; each opening owns its advancement.
@@ -159,7 +161,7 @@ func nextTablefuncNormal(_ context.Context, cursor *expr.SourceCursor) (sqltype.
 			return sqltype.Value{}, false, err
 		}
 		if count < 0 {
-			return sqltype.Value{}, false, sqlError("22023", "number of rows cannot be negative")
+			return sqltype.Value{}, false, sqlstate.New("22023", "number of rows cannot be negative")
 		}
 		mean, err := state.inputs[0].Float()
 		if err != nil {

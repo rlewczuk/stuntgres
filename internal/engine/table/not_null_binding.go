@@ -21,10 +21,10 @@ func NameCreateNotNull(d *catalog.Relation, read catalog.Read) error {
 		} else {
 			if explicit, exists := local[constraint.Name]; exists {
 				if explicit {
-					return sqlError("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, constraint.Name, d.Name()))
+					return sqlstate.New("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, constraint.Name, d.Name()))
 				}
 				const index = "pg_constraint_conrelid_contypid_conname_index"
-				diagnostic := sqlError("23505", `duplicate key value violates unique constraint "`+index+`"`).(*sqlstate.Error)
+				diagnostic := sqlstate.New("23505", `duplicate key value violates unique constraint "`+index+`"`)
 				diagnostic.Detail = fmt.Sprintf("Key (conrelid, contypid, conname)=(%d, 0, %s) already exists.", d.Address().ObjectID, constraint.Name)
 				diagnostic.Schema, diagnostic.Table, diagnostic.Constraint = "pg_catalog", "pg_constraint", index
 				return diagnostic

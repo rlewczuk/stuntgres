@@ -34,7 +34,7 @@ func resolveOperatorLink(h DDLHost, auth ddl.Authority, d *catalog.Operator, nam
 	}
 	symbol := name.Parts[len(name.Parts)-1].Text
 	if !ValidOperatorName(symbol) {
-		return nil, sqlError("42602", fmt.Sprintf(`"%s" is not a valid operator name`, symbol))
+		return nil, sqlstate.New("42602", fmt.Sprintf(`"%s" is not a valid operator name`, symbol))
 	}
 	left, right := d.Right, d.Left
 	if negator {
@@ -62,11 +62,11 @@ func resolveOperatorLink(h DDLHost, auth ddl.Authority, d *catalog.Operator, nam
 		}
 	}
 	if peer != nil && !allowShell && peer.Function == 0 {
-		return nil, sqlError("42883", "operator is only a shell: "+OperatorInputName(h.AccessView(auth).Catalog, left, right, name))
+		return nil, sqlstate.New("42883", "operator is only a shell: "+OperatorInputName(h.AccessView(auth).Catalog, left, right, name))
 	}
 	if peer == nil {
 		if !allowShell {
-			return nil, sqlError("42883", "operator does not exist: "+OperatorInputName(h.AccessView(auth).Catalog, left, right, name))
+			return nil, sqlstate.New("42883", "operator does not exist: "+OperatorInputName(h.AccessView(auth).Catalog, left, right, name))
 		}
 		// An implicit namespace recaptures this helper's authority only.
 		var ns ids.ObjectRef
@@ -113,7 +113,7 @@ func stageResolvedOperatorLink(h DDLHost, d, peer *catalog.Operator, negator boo
 	peer = view.MustOperator(peer.Address())
 	if peer.Address() == d.Address() {
 		if negator {
-			return sqlError("42P13", "operator cannot be its own negator")
+			return sqlstate.New("42P13", "operator cannot be its own negator")
 		}
 		d.Commutator = d.Address().ObjectID
 		return nil
@@ -130,7 +130,7 @@ func stageResolvedOperatorLink(h DDLHost, d, peer *catalog.Operator, negator boo
 		if !ok {
 			return fmt.Errorf("stuntgres: missing reciprocal operator")
 		}
-		return sqlError("42P13", attribute+" operator "+peer.Name()+" is already the "+attribute+" of operator "+third.Name())
+		return sqlstate.New("42P13", attribute+" operator "+peer.Name()+" is already the "+attribute+" of operator "+third.Name())
 	}
 	if negator {
 		d.Negator = peer.Address().ObjectID

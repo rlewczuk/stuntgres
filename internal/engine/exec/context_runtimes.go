@@ -845,7 +845,7 @@ func (c *Context) SequenceAuthority() error {
 // physical-session memory are read under Engine.mu after the lock is held.
 func (c *Context) Sequence(request functions.SequenceRequest) (int64, error) {
 	if InParallelOperation(c.Context) && (request.Name == "nextval" || request.Name == "setval") {
-		return 0, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "25000", Message: "cannot execute " + request.Name + "() during a parallel operation"}
+		return 0, sqlstate.New("25000", "cannot execute "+request.Name+"() during a parallel operation")
 	}
 	host := c.LiveHost()
 	if host == nil {

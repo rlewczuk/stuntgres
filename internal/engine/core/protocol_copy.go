@@ -65,12 +65,12 @@ func (s *StatementScope) startProtocolCopy(hooks CopyProtocolHooks, from bool, o
 func CopyBoundary(s *parser.Copy) error {
 	switch s.Endpoint {
 	case parser.CopyFile:
-		return SQLError("0A000", "COPY server files are unsupported")
+		return sqlstate.New("0A000", "COPY server files are unsupported")
 	case parser.CopyProgram:
-		return SQLError("0A000", "COPY PROGRAM is unsupported")
+		return sqlstate.New("0A000", "COPY PROGRAM is unsupported")
 	}
 	if s.From {
-		return SQLError("0A000", "COPY FROM STDIN requires stuntgres.CopyFrom")
+		return sqlstate.New("0A000", "COPY FROM STDIN requires stuntgres.CopyFrom")
 	}
-	return SQLError("0A000", "COPY TO STDOUT requires stuntgres.CopyTo")
+	return sqlstate.New("0A000", "COPY TO STDOUT requires stuntgres.CopyTo")
 }

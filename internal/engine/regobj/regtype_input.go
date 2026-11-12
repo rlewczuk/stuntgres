@@ -164,11 +164,11 @@ func (r TypeInput) resolveParsed(ctx context.Context, raw parser.TypeName, emit 
 		return strings.Join(names, ".")
 	}
 	if len(parts) > 3 {
-		return sqltype.Usage{}, sqlError("42601", "improper qualified name (too many dotted names): "+spelling())
+		return sqltype.Usage{}, sqlstate.New("42601", "improper qualified name (too many dotted names): "+spelling())
 	}
 	if len(parts) == 3 {
 		if parts[0].Text != r.capture.Database {
-			return sqltype.Usage{}, sqlError("0A000", "cross-database references are not implemented: "+spelling())
+			return sqltype.Usage{}, sqlstate.New("0A000", "cross-database references are not implemented: "+spelling())
 		}
 		parts = parts[1:]
 	}
@@ -182,11 +182,11 @@ func (r TypeInput) resolveParsed(ctx context.Context, raw parser.TypeName, emit 
 			ns = r.capture.Temporary
 		}
 		if ns == (ids.ObjectAddress{}) {
-			return sqltype.Usage{}, sqlstate.SoftInputError(sqlError("3F000", fmt.Sprintf("schema \"%s\" does not exist", parts[0].Text)))
+			return sqltype.Usage{}, sqlstate.SoftInputError(sqlstate.New("3F000", fmt.Sprintf("schema \"%s\" does not exist", parts[0].Text)))
 		}
 		namespace, _ := catalog.DefinitionNamespaceAt(a.View.Catalog, a.Definitions, ns)
 		if namespace.Temporary != (ids.SessionToken{}) && namespace.Temporary != r.capture.Token {
-			return sqltype.Usage{}, sqlError("42501", "permission denied for schema "+namespace.Name())
+			return sqltype.Usage{}, sqlstate.New("42501", "permission denied for schema "+namespace.Name())
 		}
 		if err := a.View.CanUse(a.Environment, a.View.Ref(ns)); err != nil {
 			return sqltype.Usage{}, err
@@ -219,7 +219,7 @@ func (r TypeInput) resolveParsed(ctx context.Context, raw parser.TypeName, emit 
 		typ, _ = catalog.DefinitionArrayAt(a.View.Catalog, a.Definitions, typ)
 	}
 	if typ == nil {
-		return sqltype.Usage{}, sqlstate.SoftInputError(sqlError("42704", fmt.Sprintf("type \"%s\" does not exist", parsedName())))
+		return sqltype.Usage{}, sqlstate.SoftInputError(sqlstate.New("42704", fmt.Sprintf("type \"%s\" does not exist", parsedName())))
 	}
 	usage := typ.Usage()
 	if len(raw.Modifiers) > 0 {
@@ -230,12 +230,12 @@ func (r TypeInput) resolveParsed(ctx context.Context, raw parser.TypeName, emit 
 		switch provider.ID() {
 		case sqltype.BPChar, sqltype.VarChar, sqltype.Time, sqltype.Timestamp, sqltype.Timestamptz, sqltype.Interval, sqltype.Timetz, sqltype.Bit, sqltype.VarBit, sqltype.Numeric:
 		default:
-			return sqltype.Usage{}, sqlstate.HardInputError(sqlError("42601", fmt.Sprintf("type modifier is not allowed for type \"%s\"", parsedName())))
+			return sqltype.Usage{}, sqlstate.HardInputError(sqlstate.New("42601", fmt.Sprintf("type modifier is not allowed for type \"%s\"", parsedName())))
 		}
 		modifiers := make([]int32, len(raw.Modifiers))
 		for i, m := range raw.Modifiers {
 			if m.NonSimple || m.UnaryPlus {
-				return sqltype.Usage{}, sqlstate.HardInputError(sqlError("42601", "type modifiers must be simple constants or identifiers"))
+				return sqltype.Usage{}, sqlstate.HardInputError(sqlstate.New("42601", "type modifiers must be simple constants or identifiers"))
 			}
 			if m.Integer != nil {
 				modifiers[i] = *m.Integer
@@ -252,7 +252,7 @@ func (r TypeInput) resolveParsed(ctx context.Context, raw parser.TypeName, emit 
 		switch provider.ID() {
 		case sqltype.Time, sqltype.Timestamp, sqltype.Timestamptz, sqltype.Timetz:
 			if len(modifiers) != 1 {
-				return sqltype.Usage{}, sqlstate.HardInputError(sqlError("22023", "invalid type modifier"))
+				return sqltype.Usage{}, sqlstate.HardInputError(sqlstate.New("22023", "invalid type modifier"))
 			}
 		}
 		modified, warning, err := provider.ResolveModifiers(modifiers...)

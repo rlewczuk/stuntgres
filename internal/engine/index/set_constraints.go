@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // SelectConstraintName resolves all actual constraint declarations in the first
@@ -25,7 +27,7 @@ func SelectConstraintName(view catalog.Read, path analyze.NamespaceSelection, la
 				}
 				matched = true
 				if deferred && !c.Deferrable {
-					return sqlError("42809", fmt.Sprintf(`constraint "%s" is not deferrable`, label))
+					return sqlstate.New("42809", fmt.Sprintf(`constraint "%s" is not deferrable`, label))
 				}
 				if c.Deferrable {
 					selected[c.OID] = true
@@ -38,7 +40,7 @@ func SelectConstraintName(view catalog.Read, path analyze.NamespaceSelection, la
 				}
 				matched = true
 				if deferred && !c.Deferrable {
-					return sqlError("42809", fmt.Sprintf(`constraint "%s" is not deferrable`, label))
+					return sqlstate.New("42809", fmt.Sprintf(`constraint "%s" is not deferrable`, label))
 				}
 				if c.Deferrable {
 					selected[c.OID] = true
@@ -50,7 +52,7 @@ func SelectConstraintName(view catalog.Read, path analyze.NamespaceSelection, la
 				}
 				matched = true
 				if deferred && !c.Deferrable {
-					return sqlError("42809", fmt.Sprintf(`constraint "%s" is not deferrable`, label))
+					return sqlstate.New("42809", fmt.Sprintf(`constraint "%s" is not deferrable`, label))
 				}
 				if c.Deferrable {
 					selected[c.OID] = true
@@ -63,7 +65,7 @@ func SelectConstraintName(view catalog.Read, path analyze.NamespaceSelection, la
 				}
 				matched = true
 				if deferred && !c.Deferrable {
-					return sqlError("42809", fmt.Sprintf(`constraint "%s" is not deferrable`, label))
+					return sqlstate.New("42809", fmt.Sprintf(`constraint "%s" is not deferrable`, label))
 				}
 				if c.Deferrable {
 					selected[c.OID] = true
@@ -85,7 +87,7 @@ func SelectConstraintName(view catalog.Read, path analyze.NamespaceSelection, la
 			if nondeferrable {
 				matched = true
 				if deferred {
-					return sqlError("42809", fmt.Sprintf(`constraint "%s" is not deferrable`, label))
+					return sqlstate.New("42809", fmt.Sprintf(`constraint "%s" is not deferrable`, label))
 				}
 			}
 		}
@@ -93,7 +95,7 @@ func SelectConstraintName(view catalog.Read, path analyze.NamespaceSelection, la
 			return nil
 		}
 	}
-	return sqlError("42704", fmt.Sprintf(`constraint "%s" does not exist`, label))
+	return sqlstate.New("42704", fmt.Sprintf(`constraint "%s" does not exist`, label))
 }
 
 // SelectInheritedConstraints extends selection through actual index-backed

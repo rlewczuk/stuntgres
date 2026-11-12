@@ -4,6 +4,8 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func bindArrayAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (expr.Expr, error) {
@@ -82,7 +84,7 @@ func resolveArrayAggregateSignature(b Binder, raw parser.AggregateExpr, name par
 	} else {
 		array, ok := b.ArrayType(usage.Type)
 		if !ok || !array.Concrete() {
-			return nil, sqltype.Usage{}, false, sqlError("42704", "could not find array type for data type "+b.DiagnosticTypeName(usage.Type))
+			return nil, sqltype.Usage{}, false, sqlstate.New("42704", "could not find array type for data type "+b.DiagnosticTypeName(usage.Type))
 		}
 		usage.Type = array
 	}

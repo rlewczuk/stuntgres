@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // handlerProcedure resolves the HANDLER or VALIDATOR function of a wrapper.
@@ -25,13 +27,13 @@ func handlerProcedure(h Host, auth ddl.Authority, name *parser.ObjectName, signa
 		if signature == catalog.ForeignValidatorSignature {
 			args = "text[], oid"
 		}
-		return nil, sqlError("42883", "function "+catalog.ObjectNameText(*name)+"("+args+") does not exist")
+		return nil, sqlstate.New("42883", "function "+catalog.ObjectNameText(*name)+"("+args+") does not exist")
 	}
 	if err := ddl.Check(h, auth, access.Requirement{Object: ObjectRef(h.AccessView(auth), p), Privileges: authorization.ExecutePrivilege}); err != nil {
 		return nil, err
 	}
 	if signature == catalog.ForeignHandlerSignature && p.Result != ids.OID(3115) {
-		return nil, sqlError("42809", "function "+catalog.ObjectNameText(*name)+" must return type fdw_handler")
+		return nil, sqlstate.New("42809", "function "+catalog.ObjectNameText(*name)+" must return type fdw_handler")
 	}
 	return p, nil
 }

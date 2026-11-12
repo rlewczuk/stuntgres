@@ -12,6 +12,8 @@ import (
 	"stuntgres/internal/engine/view"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // ExecuteSQLRoutineDDL runs CREATE FUNCTION, CREATE PROCEDURE and CREATE
@@ -47,7 +49,7 @@ func BindSQLRoutineLocked(e *core.Engine, op *session.Operation, auth core.Autho
 		_, calling := statement.(*parser.Call)
 		if !sqlRoutineDataCommand(statement) || d.SQL.Standard && calling {
 			if d.SQL.Standard {
-				return last, resultPlan, core.SQLError("0A000", core.RoutineCommandTag(statement)+" is not yet supported in unquoted SQL function body")
+				return last, resultPlan, sqlstate.New("0A000", core.RoutineCommandTag(statement)+" is not yet supported in unquoted SQL function body")
 			}
 			// Transaction statements are syntactically valid in quoted bodies;
 			// PostgreSQL rejects them only when reached at execution.

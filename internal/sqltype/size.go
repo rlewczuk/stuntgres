@@ -99,7 +99,7 @@ func sizePrettyNumeric(ctx context.Context, n Value) (string, error) {
 // and then rejected by the numeric codec with the extracted original spelling.
 func sizeBytes(ctx context.Context, result Usage, original string) (Value, error) {
 	invalid := func(unit string) error {
-		d := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: `invalid size: "` + original + `"`}
+		d := sqlstate.New("22023", `invalid size: "`+original+`"`)
 		if unit != "" {
 			d.Detail = `Invalid size unit: "` + unit + `".`
 			d.Hint = `Valid units are "bytes", "B", "kB", "MB", "GB", "TB", and "PB".`

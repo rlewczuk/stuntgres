@@ -24,7 +24,7 @@ func checkFunctionReplacement(h DDLHost, auth ddl.Authority, old *catalog.Proced
 	// Preserve the existing unsupported-body priority only when result identity
 	// already matches. A changed result must still report 42P13 first.
 	if old.Result == result && old.RoutineDefinition() == nil {
-		return sqlError("0A000", "replacement of built-in or externally implemented functions is unsupported")
+		return sqlstate.New("0A000", "replacement of built-in or externally implemented functions is unsupported")
 	}
 	if diagnostic := catalog.CheckRoutineReplacementResult(old, result, layout.ReturnsSet, layout); diagnostic != nil {
 		signature, err := h.RoutineSignatureSpelling(auth, old.Address().ObjectID)

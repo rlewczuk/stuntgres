@@ -10,6 +10,8 @@ import (
 	"stuntgres/internal/engine/regobj"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // restoreLargeObjectACL is reachable only through the isolated Restore repair
@@ -17,7 +19,7 @@ import (
 func restoreLargeObjectACL(e *core.Engine, op *session.Operation, raw *parser.Update) error {
 	oid, text, absent, ok := largeobject.ACLRepair(raw)
 	if !ok {
-		return core.SQLError("0A000", "restore accepts only generated large object ACL repairs")
+		return sqlstate.New("0A000", "restore accepts only generated large object ACL repairs")
 	}
 	e.Mu.Lock()
 	auth, err := e.AuthorizationLocked(op)

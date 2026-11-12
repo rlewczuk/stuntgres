@@ -8,6 +8,8 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func QuerySetDepth(bound expr.Expr) int {
@@ -229,7 +231,7 @@ func OpenFunctionFromNode(ctx context.Context, state *State, n *plan.FunctionFro
 		}
 		if n.Ordinality {
 			if ordinal == math.MaxInt64 {
-				return false, sqlError("22003", "bigint out of range")
+				return false, sqlstate.New("22003", "bigint out of range")
 			}
 			ordinal++
 			frame[len(frame)-1], err = sqltype.Integer(n.Schema()[len(frame)-1].Usage.Type, ordinal)

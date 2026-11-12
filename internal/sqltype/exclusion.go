@@ -66,7 +66,7 @@ func BindExclusionOperator(u Usage, class IndexClass, name string, member uint32
 	signature := name + "(" + operatorType + "," + operatorType + ")"
 	missing := func(coercion bool) error {
 		message := "operator does not exist: " + operatorType + " " + name + " " + operatorType
-		d := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42883", Message: message}
+		d := sqlstate.New("42883", message)
 		if coercion {
 			d.Message = "operator requires run-time type coercion: " + operatorType + " " + name + " " + operatorType
 		} else {

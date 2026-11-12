@@ -43,7 +43,7 @@ func PartitionUniqueCoverage(view catalog.Read, table *catalog.Relation, index *
 				}
 				operator := index.Exclusion[i]
 				if !operator.IsEquality() {
-					return sqlError("0A000", fmt.Sprintf(`cannot match partition key to index on column "%s" using non-equal operator "%s"`, partitionKey.Label, operator.Name))
+					return sqlstate.New("0A000", fmt.Sprintf(`cannot match partition key to index on column "%s" using non-equal operator "%s"`, partitionKey.Label, operator.Name))
 				}
 				inputs, err := operator.OperatorInputs()
 				equality, bindErr := routine.BindExclusionOperator(view, partitionKey.Usage, partitionKey.Class, "=")

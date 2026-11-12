@@ -6,16 +6,18 @@ import (
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/settings"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func restrictedParameter(op *session.Operation, name string) error {
 	name = settings.FoldName(name)
 	if name == "role" || name == "session_authorization" {
 		if op.Restricted != nil {
-			return SQLError("42501", fmt.Sprintf("cannot set parameter %q within security-restricted operation", name))
+			return sqlstate.New("42501", fmt.Sprintf("cannot set parameter %q within security-restricted operation", name))
 		}
 		if op.EffectiveUser != nil {
-			return SQLError("42501", fmt.Sprintf("cannot set parameter %q within security-definer function", name))
+			return sqlstate.New("42501", fmt.Sprintf("cannot set parameter %q within security-definer function", name))
 		}
 	}
 	return nil
@@ -62,15 +64,15 @@ func restrictedStatement(op *session.Operation, statement parser.Statement) erro
 		}
 	case *parser.CreateTable:
 		if s.Persistence == "temporary" {
-			return SQLError("42501", "cannot create temporary table within security-restricted operation")
+			return sqlstate.New("42501", "cannot create temporary table within security-restricted operation")
 		}
 	case *parser.DeclareCursor:
 		if s.Hold {
-			return SQLError("42501", "cannot create a cursor WITH HOLD within security-restricted operation")
+			return sqlstate.New("42501", "cannot create a cursor WITH HOLD within security-restricted operation")
 		}
 	}
 	if tag != "" {
-		return SQLError("42501", fmt.Sprintf("cannot execute %s within security-restricted operation", tag))
+		return sqlstate.New("42501", fmt.Sprintf("cannot execute %s within security-restricted operation", tag))
 	}
 	return nil
 }

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type IntegralBitwiseAggregateProvider struct {
@@ -102,7 +104,7 @@ func (p BitStringAggregateProvider) Advance(ctx context.Context, state any, valu
 		if p.operation == sqltype.BitwiseXor {
 			operation = "XOR"
 		}
-		return sqlError("22026", "cannot "+operation+" bit strings of different sizes")
+		return sqlstate.New("22026", "cannot "+operation+" bit strings of different sizes")
 	}
 	return p.fold(ctx, s, bits)
 }

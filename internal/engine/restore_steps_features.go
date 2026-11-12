@@ -20,6 +20,8 @@ import (
 	"stuntgres/internal/engine/view"
 	"stuntgres/internal/engine/viewcmds"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Restore hook entries owned by the type, extension, view, partition and
@@ -95,7 +97,7 @@ func prepareRestorePartitionUnique(r *restoreRun, op *session.Operation, stmt pa
 		return err
 	}
 	if len(alteration.Actions) == 1 && alteration.Actions[0].Action == parser.AddUnique && core.OperationReplayOrZero(op).PartitionUnique == nil && r.cur.physicalConstructor == nil {
-		return core.SQLError("0A000", "restore accepts only captured private virtual unique definitions")
+		return sqlstate.New("0A000", "restore accepts only captured private virtual unique definitions")
 	}
 	return nil
 }

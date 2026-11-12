@@ -168,7 +168,7 @@ func (e XMLTable) OpenSource(c expr.Context) (expr.SourceCursor, error) {
 			return expr.SourceCursor{}, err
 		}
 		if ns.Default {
-			return expr.SourceCursor{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "DEFAULT namespace is not supported"}
+			return expr.SourceCursor{}, sqlstate.New("0A000", "DEFAULT namespace is not supported")
 		}
 		if err := table.Namespace(ns.Name.Text, uri, env); err != nil {
 			return expr.SourceCursor{}, err

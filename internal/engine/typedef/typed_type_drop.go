@@ -30,7 +30,7 @@ func stageDropTypes(h StageHost, auth ddl.Authority, names []parser.ObjectName, 
 			return err
 		}
 		if domainOnly && !typ.SQLType.IsDomain() {
-			return sqlError("42809", fmt.Sprintf(`"%s" is not a domain`, catalog.ObjectNameText(name)))
+			return sqlstate.New("42809", fmt.Sprintf(`"%s" is not a domain`, catalog.ObjectNameText(name)))
 		}
 		ref := ddl.ObjectRef(h, auth, typ.Address())
 		if err := ddl.Check(h, auth, access.Requirement{Object: ref, OwnerOnly: true}); err != nil {
@@ -60,7 +60,7 @@ func stageDropTypes(h StageHost, auth ddl.Authority, names []parser.ObjectName, 
 			if seen[parentAddress] == nil {
 				companion, _ := h.DependencyObject(auth, typ.Address())
 				parent, _ := h.DependencyObject(auth, parentAddress)
-				d := sqlError("2BP01", "cannot drop "+companion+" because "+parent+" requires it").(*sqlstate.Error)
+				d := sqlstate.New("2BP01", "cannot drop "+companion+" because "+parent+" requires it")
 				d.Hint = "You can drop " + parent + " instead."
 				return d
 			}

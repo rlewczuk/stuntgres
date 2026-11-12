@@ -39,7 +39,7 @@ func vacuumBoolean(v parser.Value) (bool, bool) {
 	return false, false
 }
 func vacuumOptionError(code, message string, pos parser.Position) error {
-	d := sqlError(code, message).(*sqlstate.Error)
+	d := sqlstate.New(code, message)
 	if pos.Character > 0 {
 		d.Position = strconv.Itoa(pos.Character)
 	}
@@ -76,7 +76,7 @@ func NormalizeVacuum(s *parser.Vacuum) (VacuumOptions, error) {
 			destination = &o.OnlyDatabase
 		case "truncate":
 			if _, ok := vacuumBoolean(v.Value); !ok {
-				return o, sqlError("42601", name+" requires a Boolean value")
+				return o, sqlstate.New("42601", name+" requires a Boolean value")
 			}
 		case "index_cleanup":
 			o.SkipIndexCleanup = false
@@ -85,7 +85,7 @@ func NormalizeVacuum(s *parser.Vacuum) (VacuumOptions, error) {
 			}
 			cleanup, ok := vacuumBoolean(v.Value)
 			if !ok {
-				return o, sqlError("42601", name+" requires a Boolean value")
+				return o, sqlstate.New("42601", name+" requires a Boolean value")
 			}
 			o.SkipIndexCleanup = !cleanup
 		case "parallel":
@@ -94,7 +94,7 @@ func NormalizeVacuum(s *parser.Vacuum) (VacuumOptions, error) {
 			}
 			n, err := strconv.ParseInt(v.Value.Text, 10, 32)
 			if err != nil {
-				return o, sqlError("42601", "parallel requires an integer value")
+				return o, sqlstate.New("42601", "parallel requires an integer value")
 			}
 			if n < 0 || n > 1024 {
 				return o, vacuumOptionError("42601", "parallel workers for vacuum must be between 0 and 1024", v.Name.Pos)
@@ -111,12 +111,12 @@ func NormalizeVacuum(s *parser.Vacuum) (VacuumOptions, error) {
 		if destination != nil {
 			value, ok := vacuumBoolean(v.Value)
 			if !ok {
-				return o, sqlError("42601", name+" requires a Boolean value")
+				return o, sqlstate.New("42601", name+" requires a Boolean value")
 			}
 			*destination = value
 		}
 	}
-	incompatible := func(message string) (VacuumOptions, error) { return o, sqlError("0A000", message) }
+	incompatible := func(message string) (VacuumOptions, error) { return o, sqlstate.New("0A000", message) }
 	if o.Full && o.Parallel > 0 {
 		return incompatible("VACUUM FULL cannot be performed in parallel")
 	}
@@ -147,9 +147,9 @@ func NormalizeVacuum(s *parser.Vacuum) (VacuumOptions, error) {
 	return o, nil
 }
 func vacuumBuffer(v parser.VacuumOption) error {
-	d := sqlError("22023", "BUFFER_USAGE_LIMIT option must be 0 or between 128 kB and 16777216 kB").(*sqlstate.Error)
+	d := sqlstate.New("22023", "BUFFER_USAGE_LIMIT option must be 0 or between 128 kB and 16777216 kB")
 	if !v.HasValue {
-		return sqlError("42601", "buffer_usage_limit requires a parameter")
+		return sqlstate.New("42601", "buffer_usage_limit requires a parameter")
 	}
 	n, unit, ok := settings.ParseNumber(v.Value.Text, true)
 	if !ok {
@@ -188,10 +188,10 @@ func vacuumBuffer(v parser.VacuumOption) error {
 // FULL ANALYZE composes the existing per-relation analysis collector.
 func CheckVacuumEntry(o VacuumOptions, inBlock bool) error {
 	if inBlock {
-		return sqlError("25001", "VACUUM cannot run inside a transaction block")
+		return sqlstate.New("25001", "VACUUM cannot run inside a transaction block")
 	}
 	if o.Analyze && !o.Full {
-		return sqlError("0A000", "VACUUM ANALYZE is not supported")
+		return sqlstate.New("0A000", "VACUUM ANALYZE is not supported")
 	}
 	return nil
 }

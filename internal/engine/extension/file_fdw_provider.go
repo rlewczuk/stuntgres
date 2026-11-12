@@ -152,7 +152,7 @@ func (p *FileFDWProvider) Stage(stage Stage, ext *catalog.Extension, owner autho
 			a := ids.ObjectAddress{ClassID: ids.ForeignWrapperClassID, ObjectID: oid}
 			d := &catalog.ForeignObject{ObjectAddress: a, Extension: ext.Address(), ObjectRevision: revision, ObjectName: "file_fdw", Owner: owner, Handler: members[0], Validator: members[1]}
 			if stage.LookupName(catalog.DescriptorNameKey(d)) != (ids.ObjectAddress{}) {
-				return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42710", Message: `foreign-data wrapper "file_fdw" already exists`}
+				return sqlstate.New("42710", `foreign-data wrapper "file_fdw" already exists`)
 			}
 			if err := stage.Create(d); err != nil {
 				return err
@@ -170,7 +170,7 @@ func fileFDWBoundary(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: FileFDWExternalBoundary}
+	return sqlstate.New("0A000", FileFDWExternalBoundary)
 }
 func (*FileFDWProvider) GetForeignRelSize(ctx context.Context, _ catalog.ForeignRequest) (catalog.ForeignRelSize, error) {
 	return catalog.ForeignRelSize{}, fileFDWBoundary(ctx)

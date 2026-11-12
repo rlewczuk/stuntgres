@@ -209,7 +209,7 @@ func TestMathTrigDomainAndNaN(t *testing.T) {
 			a, _ := Float(d, input)
 			v, err := plan.Evaluate(ctx, []Value{a, Value{}}[:plan.arity], InputEnvironment{})
 			var diagnostic *sqlstate.Error
-			want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22003", Message: "input is out of range"}
+			want := sqlstate.New("22003", "input is out of range")
 			if v.typ != nil || !errors.As(err, &diagnostic) || !reflect.DeepEqual(diagnostic, want) {
 				t.Fatal(name, input, v, err)
 			}
@@ -338,7 +338,7 @@ func TestMathTrigDirectDomainAndNaN(t *testing.T) {
 			a, _ := Float(d, input)
 			got, err := plan.Evaluate(context.Background(), []Value{a, Value{}}[:plan.arity], InputEnvironment{})
 			var diagnostic *sqlstate.Error
-			want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22003", Message: "input is out of range"}
+			want := sqlstate.New("22003", "input is out of range")
 			if got.typ != nil || !errors.As(err, &diagnostic) || !reflect.DeepEqual(diagnostic, want) {
 				t.Fatal(name, input, got, err)
 			}

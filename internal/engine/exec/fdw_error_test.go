@@ -25,7 +25,7 @@ func TestFDWProviderContractErrors(t *testing.T) {
 		}
 	}
 	ordinary := errors.New("ordinary provider failure")
-	diagnostic := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "P0001", Message: "provider SQL diagnostic"}
+	diagnostic := sqlstate.New("P0001", "provider SQL diagnostic")
 	for _, original := range []error{nil, ordinary, diagnostic, context.Canceled, context.DeadlineExceeded, errors.Join(ordinary, context.Canceled)} {
 		if got := ForeignCallbackError(original); got != original {
 			t.Fatal("ordinary error identity changed", original, got)

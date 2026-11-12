@@ -202,7 +202,7 @@ func TestQueryTableCreateStructuralOutputWrappers(t *testing.T) {
 	for _, typ := range []*sqltype.Descriptor{tree, domain, array, outer} {
 		err := table.ValidateQueryTableOutputType(typ)
 		var got *sqlstate.Error
-		want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "query table output type pg_node_tree is unsupported"}
+		want := sqlstate.New("0A000", "query table output type pg_node_tree is unsupported")
 		if !errors.As(err, &got) || *got != *want {
 			t.Fatal("structural wrapper crossed physical output boundary", typ.Name(), err)
 		}
@@ -292,7 +292,7 @@ func TestQueryTableCreateStructuralDescriptorAdmission(t *testing.T) {
 		}
 		e.Mu.Unlock()
 		var got *sqlstate.Error
-		want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "query table output type pg_node_tree is unsupported"}
+		want := sqlstate.New("0A000", "query table output type pg_node_tree is unsupported")
 		if stage != nil || !errors.As(err, &got) || *got != *want || calls != 0 {
 			done()
 			t.Fatal("structural DATA/NO DATA admission reached runtime or stage", noData, stage, err, calls)

@@ -44,7 +44,7 @@ func pgBuffercacheEvictionAuthority(auth AuthorizationView, n plan.InstalledPgBu
 	}
 	if !actor.Superuser {
 		name := extension.PgBuffercacheEvictionMembers[current.Origin.Declaration-1].Name
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: "must be superuser to use " + name + "()"}
+		return sqlstate.New("42501", "must be superuser to use "+name+"()")
 	}
 	return nil
 }
@@ -68,7 +68,7 @@ func (h *contribHost) PgBuffercacheEviction(n plan.InstalledPgBuffercacheEvictio
 		var ok bool
 		target, ok = auth.Access().Catalog.Relation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.OID(input)})
 		if !ok {
-			err = &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "XX000", Message: fmt.Sprintf("could not open relation with OID %d", input)}
+			err = sqlstate.New("XX000", fmt.Sprintf("could not open relation with OID %d", input))
 		} else {
 			targetRef = auth.Access().Ref(target.Address())
 		}
@@ -108,7 +108,7 @@ func (h *contribHost) PgBuffercacheEviction(n plan.InstalledPgBuffercacheEvictio
 			return
 		}
 		if namespace.Temporary != (ids.SessionToken{}) {
-			err = &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: "relation uses local buffers, pg_buffercache_evict_relation() is intended to be used for shared buffers only"}
+			err = sqlstate.New("22023", "relation uses local buffers, pg_buffercache_evict_relation() is intended to be used for shared buffers only")
 			return
 		}
 		identity, eligible := logicalBufferIdentity(auth.Access().Catalog, target)
@@ -121,7 +121,7 @@ func (h *contribHost) PgBuffercacheEviction(n plan.InstalledPgBuffercacheEvictio
 		definition, _ := e.Settings.Lookup("shared_buffers")
 		capacity := int64(definition.DefaultValue().Number)
 		if input < 1 || input > capacity {
-			err = &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "XX000", Message: fmt.Sprintf("bad buffer ID: %d", input)}
+			err = sqlstate.New("XX000", fmt.Sprintf("bad buffer ID: %d", input))
 			return
 		}
 	}

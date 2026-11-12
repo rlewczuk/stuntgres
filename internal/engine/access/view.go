@@ -8,6 +8,8 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // View is the immutable captured authorization pair: a catalog read
@@ -355,7 +357,7 @@ func (v View) checkACL(env Environment, req Requirement) error {
 		kind := "table"
 		if t, ok := d.(*catalog.Type); ok {
 			path, _ := env.ReferencePath()
-			return sqlError("42501", "must be owner of type "+catalog.TypeDiagnosticNameAt(v.Catalog, nil, t, path))
+			return sqlstate.New("42501", "must be owner of type "+catalog.TypeDiagnosticNameAt(v.Catalog, nil, t, path))
 		}
 		if d.Kind() == ids.NamespaceObject {
 			kind = "schema"
@@ -417,7 +419,7 @@ func (v View) checkACL(env Environment, req Requirement) error {
 		if req.OwnerName != nil && len(req.OwnerName.Parts) != 0 {
 			name = catalog.ObjectNameText(*req.OwnerName)
 		}
-		return sqlError("42501", fmt.Sprintf("must be owner of %s %s", kind, name))
+		return sqlstate.New("42501", fmt.Sprintf("must be owner of %s %s", kind, name))
 	}
 	mask := ClassPrivileges(d)
 	if req.Object.Address.SubID > 0 {
@@ -436,10 +438,10 @@ func (v View) checkACL(env Environment, req Requirement) error {
 	kind := "table"
 	if t, ok := d.(*catalog.Type); ok {
 		if t.Namespace().ObjectID == ids.PGCatalogNamespaceOID && !t.SQLType.IsUserDefined() {
-			return sqlError("42501", "permission denied for type "+t.SQLType.DiagnosticName())
+			return sqlstate.New("42501", "permission denied for type "+t.SQLType.DiagnosticName())
 		}
 		path, _ := env.ReferencePath()
-		return sqlError("42501", "permission denied for type "+catalog.TypeDiagnosticNameAt(v.Catalog, nil, t, path))
+		return sqlstate.New("42501", "permission denied for type "+catalog.TypeDiagnosticNameAt(v.Catalog, nil, t, path))
 	}
 	if d.Kind() == ids.NamespaceObject {
 		kind = "schema"
@@ -481,7 +483,7 @@ func (v View) checkACL(env Environment, req Requirement) error {
 	if d.Kind() == ids.DatabaseObject {
 		name = catalog.DependencyIdentifier(name)
 	}
-	return sqlError("42501", fmt.Sprintf("permission denied for %s %s", kind, name))
+	return sqlstate.New("42501", fmt.Sprintf("permission denied for %s %s", kind, name))
 }
 
 // CanUse checks USAGE on ref.

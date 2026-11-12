@@ -47,7 +47,7 @@ func ExecuteRenameTablespace(e *core.Engine, scope *core.StatementScope, stmt *p
 	if err := auth.View.Check(auth, access.Requirement{Object: ref, OwnerOnly: true}); err != nil {
 		var diagnostic *sqlstate.Error
 		if errors.As(err, &diagnostic) && diagnostic.Code == "42501" {
-			err = &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: "permission denied for tablespace " + stmt.Name.Text}
+			err = sqlstate.New("42501", "permission denied for tablespace "+stmt.Name.Text)
 		}
 		return fail(err)
 	}
@@ -104,5 +104,5 @@ func ExecuteDropTablespace(e *core.Engine, scope *core.StatementScope, stmt *par
 	if err := auth.View.Check(auth, access.Requirement{Object: ref, OwnerOnly: true}); err != nil {
 		return fail(err)
 	}
-	return fail(&sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: "permission denied for tablespace " + stmt.Name.Text})
+	return fail(sqlstate.New("42501", "permission denied for tablespace "+stmt.Name.Text))
 }

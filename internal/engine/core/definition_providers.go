@@ -11,6 +11,8 @@ import (
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Persistent definition holds use the incumbent ticket and replacement fence.
@@ -38,7 +40,7 @@ func (s *StatementScope) AcquireDefinitionProviders(stage *CatalogStage) error {
 			if !ok && existed {
 				// The provider existed when the definition was analyzed and was
 				// dropped while this statement waited for it (PostgreSQL 18.6).
-				err = SQLError("42704", "referenced relation was concurrently dropped")
+				err = sqlstate.New("42704", "referenced relation was concurrently dropped")
 			} else if !ok || !existed || ref.Domain() != e.Catalog.Domain || ref.Epoch != auth.Catalog.Epoch() || provider.RelationKind != original.RelationKind || retained[ref.Address] != nil && provider != retained[ref.Address] {
 				err = fmt.Errorf("stuntgres: definition provider disappeared before publication")
 			}
@@ -162,9 +164,9 @@ func (s *StatementScope) AcquireRoutineDefinitionProviders(stage *CatalogStage) 
 		}
 		current := auth.Catalog.Get(source.Address())
 		if current == nil && source.Address().ClassID == ids.ProcedureClassID {
-			err = SQLError("42704", "referenced function was concurrently dropped")
+			err = sqlstate.New("42704", "referenced function was concurrently dropped")
 		} else if current == nil && source.Address().ClassID == ids.RelationClassID {
-			err = SQLError("42704", "referenced relation was concurrently dropped")
+			err = sqlstate.New("42704", "referenced relation was concurrently dropped")
 		} else if current != source {
 			err = catalog.Conflict{}
 		}

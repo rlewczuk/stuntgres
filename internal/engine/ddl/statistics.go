@@ -78,10 +78,10 @@ func StageCreateStatistics(h StatisticsHost, auth Authority, s *parser.CreateSta
 			Notice(h, "42710", message+", skipping")
 			return nil
 		}
-		return sqlError("42710", message)
+		return sqlstate.New("42710", message)
 	}
 	if len(s.Elements) > 8 {
-		return sqlError("54011", "cannot have more than 8 columns in statistics")
+		return sqlstate.New("54011", "cannot have more than 8 columns in statistics")
 	}
 	keys := make([]int32, 0, len(s.Elements))
 	names := make([]string, 0, len(s.Elements))
@@ -94,18 +94,18 @@ func StageCreateStatistics(h StatisticsHost, auth Authority, s *parser.CreateSta
 			if !exists {
 				for _, system := range []string{"tableoid", "ctid", "xmin", "xmax", "cmin", "cmax"} {
 					if name == system {
-						return sqlError("0A000", "statistics creation on system columns is not supported")
+						return sqlstate.New("0A000", "statistics creation on system columns is not supported")
 					}
 				}
-				return sqlError("42703", fmt.Sprintf(`column "%s" does not exist`, name))
+				return sqlstate.New("42703", fmt.Sprintf(`column "%s" does not exist`, name))
 			}
 			attribute := rel.Attributes[slot]
 			if rel.ColumnMeta.Generations[attribute].Kind == catalog.GenerationVirtual {
-				return sqlError("0A000", "statistics creation on virtual generated columns is not supported")
+				return sqlstate.New("0A000", "statistics creation on virtual generated columns is not supported")
 			}
 			typ := rel.Columns[slot].Usage.Type
 			if _, ok := view.Catalog.UniqueDefaultIndexClass(403, typ); !ok {
-				return sqlError("0A000", fmt.Sprintf(`column "%s" cannot be used in statistics because its type %s has no default btree operator class`, name, typ.Name()))
+				return sqlstate.New("0A000", fmt.Sprintf(`column "%s" cannot be used in statistics because its type %s has no default btree operator class`, name, typ.Name()))
 			}
 			keys = append(keys, attribute)
 			continue
@@ -113,19 +113,19 @@ func StageCreateStatistics(h StatisticsHost, auth Authority, s *parser.CreateSta
 		recipe := bound[elementIndex]
 		if len(s.Elements) > 1 {
 			if _, ok := view.Catalog.UniqueDefaultIndexClass(403, recipe.Usage().Type); !ok {
-				return sqlError("0A000", fmt.Sprintf("expression cannot be used in multivariate statistics because its type %s has no default btree operator class", recipe.Usage().Type.Name()))
+				return sqlstate.New("0A000", fmt.Sprintf("expression cannot be used in multivariate statistics because its type %s has no default btree operator class", recipe.Usage().Type.Name()))
 			}
 		}
 		for _, prior := range expressions {
 			if h.SameStatisticsExpression(prior, recipe) {
-				return sqlError("42701", "duplicate expression in statistics definition")
+				return sqlstate.New("42701", "duplicate expression in statistics definition")
 			}
 		}
 		expressions = append(expressions, recipe)
 		names = append(names, "expr")
 	}
 	if len(s.Elements) == 1 && len(expressions) == 1 && len(s.Kinds) != 0 {
-		return sqlError("0A000", "when building statistics on a single expression, statistics kinds may not be specified")
+		return sqlstate.New("0A000", "when building statistics on a single expression, statistics kinds may not be specified")
 	}
 	kinds := ""
 	if len(s.Kinds) == 0 {
@@ -142,16 +142,16 @@ func StageCreateStatistics(h StatisticsHost, auth Authority, s *parser.CreateSta
 		case "mcv":
 			kinds += "m"
 		default:
-			return sqlError("42601", fmt.Sprintf(`unrecognized statistics kind "%s"`, k.Text))
+			return sqlstate.New("42601", fmt.Sprintf(`unrecognized statistics kind "%s"`, k.Text))
 		}
 	}
 	if len(s.Elements) < 2 && len(expressions) == 0 {
-		return sqlError("42P17", "extended statistics require at least 2 columns")
+		return sqlstate.New("42P17", "extended statistics require at least 2 columns")
 	}
 	for i, k := range keys {
 		for _, prior := range keys[:i] {
 			if k == prior {
-				return sqlError("42701", "duplicate column name in statistics definition")
+				return sqlstate.New("42701", "duplicate column name in statistics definition")
 			}
 		}
 	}
@@ -209,7 +209,7 @@ func StageDropStatistics(h StatisticsHost, auth Authority, s *parser.DropStatist
 				Notice(h, "00000", message+", skipping")
 				continue
 			}
-			return sqlError("42704", message)
+			return sqlstate.New("42704", message)
 		}
 		err = Check(h, auth, access.Requirement{Object: ObjectRef(h, auth, d.Address()), OwnerOnly: true})
 		if err != nil {

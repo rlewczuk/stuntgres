@@ -91,10 +91,10 @@ func planCreateTrigger(h Host, auth ddl.Authority, s *parser.CreateTrigger, lock
 		return RelationChange{}, err
 	}
 	if index >= 0 && !s.Replace {
-		return RelationChange{}, sqlError("42710", fmt.Sprintf("trigger %q for relation %q already exists", p.Name, old.Name()))
+		return RelationChange{}, sqlstate.New("42710", fmt.Sprintf("trigger %q for relation %q already exists", p.Name, old.Name()))
 	}
 	if index >= 0 && s.Replace && list[index].Parts().Constraint.OID != 0 {
-		return RelationChange{}, sqlError("42710", fmt.Sprintf("trigger %q for relation %q is a constraint trigger", p.Name, old.Name()))
+		return RelationChange{}, sqlstate.New("42710", fmt.Sprintf("trigger %q for relation %q is a constraint trigger", p.Name, old.Name()))
 	}
 	p.References = []ids.ObjectAddress{address}
 	for _, attribute := range p.UpdateColumns {
@@ -191,23 +191,23 @@ func triggerKind(old *catalog.Relation, s *parser.CreateTrigger) error {
 	}
 	for _, event := range s.Events {
 		if s.Row && event.Name == "truncate" {
-			return sqlError("0A000", "TRUNCATE FOR EACH ROW triggers are not supported")
+			return sqlstate.New("0A000", "TRUNCATE FOR EACH ROW triggers are not supported")
 		}
 	}
 	if s.Timing == "instead" {
 		if !s.Row {
-			return sqlError("0A000", "INSTEAD OF triggers must be FOR EACH ROW")
+			return sqlstate.New("0A000", "INSTEAD OF triggers must be FOR EACH ROW")
 		}
 		if s.When != nil {
-			return sqlError("0A000", "INSTEAD OF triggers cannot have WHEN conditions")
+			return sqlstate.New("0A000", "INSTEAD OF triggers cannot have WHEN conditions")
 		}
 		for _, event := range s.Events {
 			if len(event.Columns) != 0 {
-				return sqlError("0A000", "INSTEAD OF triggers cannot have column lists")
+				return sqlstate.New("0A000", "INSTEAD OF triggers cannot have column lists")
 			}
 		}
 	} else if s.Timing != "after" && s.Timing != "before" {
-		return sqlError("0A000", "unsupported trigger timing")
+		return sqlstate.New("0A000", "unsupported trigger timing")
 	}
 	return nil
 }
@@ -225,17 +225,17 @@ func triggerEvents(p *stored.TriggerParts, old *catalog.Relation, events []parse
 			bit = stored.TriggerDelete
 		case "truncate":
 			if p.Level == stored.TriggerRow {
-				return sqlError("0A000", "TRUNCATE FOR EACH ROW triggers are not supported")
+				return sqlstate.New("0A000", "TRUNCATE FOR EACH ROW triggers are not supported")
 			}
 			bit = stored.TriggerTruncate
 		default:
-			return sqlError("0A000", "unsupported trigger event")
+			return sqlstate.New("0A000", "unsupported trigger event")
 		}
 		p.Events |= bit
 		for _, column := range event.Columns {
 			slot, ok := old.Index[column.Text]
 			if !ok {
-				return sqlError("42703", fmt.Sprintf("column %q of relation %q does not exist", column.Text, old.Name()))
+				return sqlstate.New("42703", fmt.Sprintf("column %q of relation %q does not exist", column.Text, old.Name()))
 			}
 			p.UpdateColumns = append(p.UpdateColumns, old.Attributes[slot])
 		}
@@ -251,15 +251,15 @@ func triggerFunction(h Host, auth ddl.Authority, catalogAccess access.View, name
 		return ids.ObjectAddress{}, err
 	}
 	if n != 1 {
-		return ids.ObjectAddress{}, sqlError("42883", fmt.Sprintf("function %s() does not exist", catalog.ObjectNameText(name)))
+		return ids.ObjectAddress{}, sqlstate.New("42883", fmt.Sprintf("function %s() does not exist", catalog.ObjectNameText(name)))
 	}
 	address := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: identity.ID}
 	d, ok := catalogAccess.Catalog.Get(address).(*catalog.Procedure)
 	if ok && d.RoutineKind == catalog.ProcedureRoutine {
-		return ids.ObjectAddress{}, sqlError("42883", fmt.Sprintf("function %s() does not exist", catalog.ObjectNameText(name)))
+		return ids.ObjectAddress{}, sqlstate.New("42883", fmt.Sprintf("function %s() does not exist", catalog.ObjectNameText(name)))
 	}
 	if !ok || !catalog.SupportsDMLTrigger(d) {
-		return ids.ObjectAddress{}, sqlError("42P17", fmt.Sprintf("function %s must return type trigger", catalog.ObjectNameText(name)))
+		return ids.ObjectAddress{}, sqlstate.New("42P17", fmt.Sprintf("function %s must return type trigger", catalog.ObjectNameText(name)))
 	}
 	return address, nil
 }

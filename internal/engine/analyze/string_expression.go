@@ -69,7 +69,7 @@ func (b *Binder) bindStringPrefix(raw parser.OperatorExpr) (expr.Expr, error) {
 		return nil, err
 	}
 	if !functions.StringPrefixViable(visible, len(raw.Args), types) {
-		return nil, functions.OperatorError(sqlError("42883", "operator does not exist"), types[0], types[1], raw)
+		return nil, functions.OperatorError(sqlstate.New("42883", "operator does not exist"), types[0], types[1], raw)
 	}
 	args := make([]expr.Expr, 2)
 	for i, o := range operands {
@@ -111,7 +111,7 @@ func (b *Binder) BindStringConcat(raw parser.OperatorExpr) (expr.Expr, error) {
 	}
 	if resolution != functions.Resolved {
 		if resolution == functions.Missing {
-			return nil, functions.OperatorError(sqlError("42883", "operator does not exist"), types[0], types[1], raw)
+			return nil, functions.OperatorError(sqlstate.New("42883", "operator does not exist"), types[0], types[1], raw)
 		}
 		typeName := func(t *sqltype.Descriptor) string {
 			if t == nil {

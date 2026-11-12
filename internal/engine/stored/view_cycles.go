@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/settings"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Publication permits cyclic rewrite definitions. Expansion rejects only an
@@ -48,7 +50,7 @@ func ValidateViewReadGraph(view catalog.Read, leaves []exec.Leaf, restricted set
 			return nil
 		}
 		if active[d.Address()] {
-			return sqlError("42P17", fmt.Sprintf(`infinite recursion detected in rules for relation "%s"`, d.Name()))
+			return sqlstate.New("42P17", fmt.Sprintf(`infinite recursion detected in rules for relation "%s"`, d.Name()))
 		}
 		active[d.Address()] = true
 		visibilityDemand = visibilityDemand || ViewOf(d).query.VisibilitySnapshot
@@ -86,7 +88,7 @@ func ValidateViewReadGraph(view catalog.Read, leaves []exec.Leaf, restricted set
 // AdmitView uses object identity, never namespace spelling or ownership.
 func AdmitView(d *catalog.Relation, restricted settings.RestrictedRelationKinds) error {
 	if restricted&settings.RestrictView != 0 && (d.RelationKind == catalog.ViewRelation || d.RelationKind == catalog.CatalogRelation && d.CatalogView) && d.Address().ObjectID >= 16384 {
-		return sqlError("55000", fmt.Sprintf(`access to non-system view "%s" is restricted`, d.Name()))
+		return sqlstate.New("55000", fmt.Sprintf(`access to non-system view "%s" is restricted`, d.Name()))
 	}
 	return nil
 }

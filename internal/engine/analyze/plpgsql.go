@@ -24,7 +24,7 @@ func (b *Binder) plLocal(names []string, pos parser.Position) (expr.Expr, bool, 
 		variable := f.Program.Variables[slot]
 		value := f.Values[slot]
 		if value.Type() == nil {
-			d := sqlError("55000", fmt.Sprintf("record %q is not assigned yet", variable.Name)).(*sqlstate.Error)
+			d := sqlstate.New("55000", fmt.Sprintf("record %q is not assigned yet", variable.Name))
 			d.Detail = "The tuple structure of a not-yet-assigned record is indeterminate."
 			return nil, true, &proc.PLDatumAccessError{Err: d}
 		}
@@ -45,7 +45,7 @@ func (b *Binder) plLocal(names []string, pos parser.Position) (expr.Expr, bool, 
 				}
 			}
 			if !found {
-				return nil, true, sqlError("42703", fmt.Sprintf("record %q has no field %q", variable.Name, field))
+				return nil, true, sqlstate.New("42703", fmt.Sprintf("record %q has no field %q", variable.Name, field))
 			}
 			var err error
 			node, err = b.SelectCompositeField(node, field, pos)

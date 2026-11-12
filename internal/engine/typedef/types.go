@@ -5,6 +5,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // StoredArrayElement reports whether typ may be an element of a stored array
@@ -69,9 +71,9 @@ func CanonicalDeclarationTypeName(name string) string {
 
 func TypeDiagnostic(raw parser.TypeName, code, message string) error {
 	if raw.Pos.Character > 0 {
-		return insertError(code, message, raw.Pos)
+		return sqlstate.NewAt(code, message, raw.Pos.Character)
 	}
-	return sqlError(code, message)
+	return sqlstate.New(code, message)
 }
 
 // Recognized PostgreSQL types outside the concrete storage authority are a

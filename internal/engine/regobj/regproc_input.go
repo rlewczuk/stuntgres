@@ -86,7 +86,7 @@ func (r RoutineInput) resolveRoutine(ctx context.Context, text string, signature
 	} else {
 		name, err = parser.ParseRegclassName(text)
 		if err != nil {
-			err = sqlstate.SoftInputError(sqlError("42602", "invalid name syntax"))
+			err = sqlstate.SoftInputError(sqlstate.New("42602", "invalid name syntax"))
 		}
 	}
 	if err != nil {
@@ -94,17 +94,17 @@ func (r RoutineInput) resolveRoutine(ctx context.Context, text string, signature
 	}
 	parts := name.Parts
 	if len(parts) > 3 {
-		return 0, sqlError("42601", "improper qualified name (too many dotted names): "+catalog.ObjectNameText(name))
+		return 0, sqlstate.New("42601", "improper qualified name (too many dotted names): "+catalog.ObjectNameText(name))
 	}
 	if len(parts) == 3 {
 		if parts[0].Text != r.types.capture.Database {
-			return 0, sqlError("0A000", "cross-database references are not implemented: "+catalog.ObjectNameText(name))
+			return 0, sqlstate.New("0A000", "cross-database references are not implemented: "+catalog.ObjectNameText(name))
 		}
 		parts = parts[1:]
 	}
 	selection := analyze.NamespaceSelection{Path: r.path}
 	missing := func() (uint32, error) {
-		return 0, sqlstate.SoftInputError(sqlError("42883", fmt.Sprintf(`function "%s" does not exist`, text)))
+		return 0, sqlstate.SoftInputError(sqlstate.New("42883", fmt.Sprintf(`function "%s" does not exist`, text)))
 	}
 	if len(parts) == 2 {
 		namespace := catalog.DefinitionLookupAt(a.View.Catalog, a.Definitions, ids.NameKey{ClassID: ids.NamespaceClassID, Name: parts[0].Text})
@@ -127,7 +127,7 @@ func (r RoutineInput) resolveRoutine(ctx context.Context, text string, signature
 		return missing()
 	}
 	if count > 1 {
-		return 0, sqlstate.SoftInputError(sqlError("42725", fmt.Sprintf(`more than one function named "%s"`, text)))
+		return 0, sqlstate.SoftInputError(sqlstate.New("42725", fmt.Sprintf(`more than one function named "%s"`, text)))
 	}
 	// The selected routine is the OID datum, not a parsed signature operand
 	// or an executable dependency. Stored definitions record genuine routine

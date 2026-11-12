@@ -59,7 +59,7 @@ func (g *MaintenanceGrant) AddTarget(view catalog.Read, name parser.ObjectName, 
 			kind, label = "schema", name.Parts[0].Text
 		} else if drop {
 			kind = "index"
-			err = sqlError("42704", fmt.Sprintf(`index "%s" does not exist`, label))
+			err = sqlstate.New("42704", fmt.Sprintf(`index "%s" does not exist`, label))
 		}
 		if !ifExists {
 			return err

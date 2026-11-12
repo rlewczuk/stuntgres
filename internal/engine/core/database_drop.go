@@ -100,16 +100,16 @@ func (e *Engine) authorizeDatabaseDropLocked(scope *StatementScope, target *Engi
 		return err
 	}
 	if !allowed {
-		return SQLError("42501", "must be owner of database "+database.Name())
+		return sqlstate.New("42501", "must be owner of database "+database.Name())
 	}
 	if err := auth.View.SepgsqlCheck(database.Address(), sepgsql.Permission("db_database", "drop")); err != nil {
 		return err
 	}
 	if database.IsTemplate {
-		return SQLError("42809", "cannot drop a template database")
+		return sqlstate.New("42809", "cannot drop a template database")
 	}
 	if target == e {
-		return SQLError("55006", "cannot drop the currently open database")
+		return sqlstate.New("55006", "cannot drop the currently open database")
 	}
 	return nil
 }
@@ -139,7 +139,7 @@ func (e *Engine) DropDatabase(scope *StatementScope, statement *parser.DropDatab
 	if lockedTarget == nil {
 		e.Mu.Unlock()
 		if !statement.IfExists {
-			return Result{}, SQLError("3D000", fmt.Sprintf(`database "%s" does not exist`, statement.Name))
+			return Result{}, sqlstate.New("3D000", fmt.Sprintf(`database "%s" does not exist`, statement.Name))
 		}
 		scope.Op.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf(`database "%s" does not exist, skipping`, statement.Name)})
 		scope.CompleteUtility()

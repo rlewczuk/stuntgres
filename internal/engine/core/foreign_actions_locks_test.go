@@ -461,7 +461,7 @@ func (e *defaultOrdinal) Eval(ctx expr.Context) (sqltype.Value, error) {
 			e.cancel()
 			return sqltype.Value{}, c.Context.Err()
 		}
-		return sqltype.Value{}, core.SQLError("22003", "integer out of range")
+		return sqltype.Value{}, sqlstate.New("22003", "integer out of range")
 	}
 	return sqltype.Integer(e.Usage.Type, e.ordinal)
 }

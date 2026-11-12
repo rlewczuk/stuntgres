@@ -21,16 +21,16 @@ func PrepareBounds(parent *catalog.Relation, raw parser.PartitionBound) (*catalo
 	bound := &catalog.PartitionMembership{Parent: parent.Address(), Strategy: parent.Partition.Strategy, DefaultBound: raw.Default}
 	if parent.Partition.Strategy == parser.PartitionHash {
 		if raw.Default {
-			return nil, sqlError("42P16", "a hash-partitioned table may not have a default partition")
+			return nil, sqlstate.New("42P16", "a hash-partitioned table may not have a default partition")
 		}
 		if raw.Strategy != parser.PartitionHash {
 			return nil, expr.ErrorAt("42P16", "invalid bound specification for a hash partition", raw.Pos)
 		}
 		if raw.Modulus <= 0 {
-			return nil, sqlError("42P16", "modulus for hash partition must be an integer value greater than zero")
+			return nil, sqlstate.New("42P16", "modulus for hash partition must be an integer value greater than zero")
 		}
 		if raw.Remainder >= raw.Modulus {
-			return nil, sqlError("42P16", "remainder for hash partition must be less than modulus")
+			return nil, sqlstate.New("42P16", "remainder for hash partition must be less than modulus")
 		}
 		bound.Modulus, bound.Remainder = raw.Modulus, raw.Remainder
 		return bound, nil
@@ -53,10 +53,10 @@ func PrepareBounds(parent *catalog.Relation, raw parser.PartitionBound) (*catalo
 	}
 	keys := parent.Partition.Keys
 	if len(raw.Lower) != len(keys) {
-		return nil, sqlError("42P16", "FROM must specify exactly one value per partitioning column")
+		return nil, sqlstate.New("42P16", "FROM must specify exactly one value per partitioning column")
 	}
 	if len(raw.Upper) != len(keys) {
-		return nil, sqlError("42P16", "TO must specify exactly one value per partitioning column")
+		return nil, sqlstate.New("42P16", "TO must specify exactly one value per partitioning column")
 	}
 	bound.Lower, bound.Upper = make([]catalog.PartitionDatum, len(keys)), make([]catalog.PartitionDatum, len(keys))
 	return bound, nil

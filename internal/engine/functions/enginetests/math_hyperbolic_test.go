@@ -43,7 +43,7 @@ func TestMathHyperbolicBinding(t *testing.T) {
 }
 
 func TestMathHyperbolicEvaluationPhase(t *testing.T) {
-	want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22003", Message: "input is out of range"}
+	want := sqlstate.New("22003", "input is out of range")
 	for _, query := range []string{"SELECT acosh(0)", "SELECT atanh(2)"} {
 		b := enginetest.ExpressionBinder(t, context.Background(), engine.New(), sqltype.InputEnvironment{}, nil)
 		raw := enginetest.Statement(t, query).(*parser.Select).Targets[0]

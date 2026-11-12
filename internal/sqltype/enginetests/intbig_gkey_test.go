@@ -36,7 +36,7 @@ func TestIntbigGkeyType(t *testing.T) {
 			t.Fatal("invalid support descriptor accepted", tc)
 		}
 	}
-	want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "cannot accept a value of type intbig_gkey"}
+	want := sqlstate.New("0A000", "cannot accept a value of type intbig_gkey")
 	for _, input := range []string{"", "x", "{}", "NULL", "é", "\x00"} {
 		value, err := d.Input(t.Context(), input, -1)
 		var diagnostic *sqlstate.Error

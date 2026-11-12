@@ -20,7 +20,7 @@ func (p *HstoreProvider) stageComparisons(stage Stage, ext *catalog.Extension, o
 		proc := &catalog.Procedure{ObjectAddress: ext.Members[HstoreComparisonProcedureStart+i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: name, Signature: signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: result, Volatility: expr.Immutable, Strict: true, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: name}, Implementation: p}
 		proc.Display.Binary, proc.Display.HasBinary = "$libdir/hstore", true
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf(`function "%s" already exists with same argument types`, name)}
+			return sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, name))
 		}
 		if err := stage.Create(proc); err != nil {
 			return err

@@ -3,9 +3,11 @@ package engine
 import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/control"
-	"stuntgres/internal/engine/core"
+
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // The bounded canonical replay form must resolve one selected-database
@@ -21,7 +23,7 @@ func beforeRestoreReplicationOrigin(r *restoreRun, _ *session.Operation, stmt pa
 	address := read.NameAddress(catalog.SubscriptionNameKey(read.Owner().DatabaseAddress(), name))
 	subscription, ok := read.Get(address).(*catalog.Subscription)
 	if !ok || subscription.Database != read.Owner().DatabaseAddress() {
-		return false, core.SQLError("0A000", "restore replication origin state requires exactly one selected subscription")
+		return false, sqlstate.New("0A000", "restore replication origin state requires exactly one selected subscription")
 	}
 	count := 0
 	for _, d := range read.Subscriptions() {
@@ -30,7 +32,7 @@ func beforeRestoreReplicationOrigin(r *restoreRun, _ *session.Operation, stmt pa
 		}
 	}
 	if count != 1 {
-		return false, core.SQLError("0A000", "restore replication origin state requires exactly one selected subscription")
+		return false, sqlstate.New("0A000", "restore replication origin state requires exactly one selected subscription")
 	}
 	return false, nil
 }

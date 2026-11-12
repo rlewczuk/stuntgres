@@ -10,6 +10,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // TriggerCarrier retains the actual element of the immutable owner payload,
@@ -92,10 +94,10 @@ func (t TriggerCarrier) Preflight(ctx context.Context, relation ids.OID) error {
 		return err
 	}
 	if relation == 0 && (old || other) {
-		return sqlError("22023", "expression contains variables")
+		return sqlstate.New("22023", "expression contains variables")
 	}
 	if relation != 0 && other {
-		return sqlError("22023", "expression contains variables of more than one relation")
+		return sqlstate.New("22023", "expression contains variables of more than one relation")
 	}
 	return nil
 }
@@ -114,7 +116,7 @@ func TriggerDisplay(ctx context.Context, carrier TriggerCarrier, renderer Depars
 		}
 		if row, ok := node.(plan.RowExpr); ok && row.RuleSide == 1 {
 			if renderer.Relation == nil {
-				return "", true, sqlError("22023", "expression contains variables")
+				return "", true, sqlstate.New("22023", "expression contains variables")
 			}
 			return renderer.Identifier(renderer.Relation.Name()) + ".*", true, nil
 		}

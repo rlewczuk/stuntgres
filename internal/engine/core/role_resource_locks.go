@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Every shared role resource uses the cluster's genuine stable lock domain;
@@ -52,7 +54,7 @@ func (s *StatementScope) RoleStillPresent(ref authorization.PrincipalRef) error 
 		return err
 	}
 	if _, ok := v.Roles.Find(ref); !ok {
-		return SQLError("42704", fmt.Sprintf("role %d was concurrently dropped", ref.ID()))
+		return sqlstate.New("42704", fmt.Sprintf("role %d was concurrently dropped", ref.ID()))
 	}
 	return nil
 }

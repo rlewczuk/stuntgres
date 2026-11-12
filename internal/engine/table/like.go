@@ -123,7 +123,7 @@ func StageLikeColumns(h Host, auth ddl.Authority, destination *catalog.Relation,
 			if in.Options&analyze.LikeGenerated != 0 {
 				if old, ok := in.Source.ColumnMeta.Generations[attribute]; ok {
 					if _, inherited := destination.ColumnMeta.Generations[target]; inherited {
-						diagnostic := sqlError("2BP01", fmt.Sprintf("cannot drop default value for column %s of table %s because column %s of table %s requires it", destination.Columns[in.TargetSlot(slot)].Name, destination.Name(), destination.Columns[in.TargetSlot(slot)].Name, destination.Name())).(*sqlstate.Error)
+						diagnostic := sqlstate.New("2BP01", fmt.Sprintf("cannot drop default value for column %s of table %s because column %s of table %s requires it", destination.Columns[in.TargetSlot(slot)].Name, destination.Name(), destination.Columns[in.TargetSlot(slot)].Name, destination.Name()))
 						diagnostic.Hint = fmt.Sprintf("You can drop column %s of table %s instead.", destination.Columns[in.TargetSlot(slot)].Name, destination.Name())
 						return diagnostic
 					}
@@ -180,7 +180,7 @@ func StageLikeChecks(h Host, auth ddl.Authority, destination *catalog.Relation, 
 		}
 		for _, old := range OrderedChecks(in.Source) {
 			if names[old.Name] {
-				return sqlError("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, old.Name, destination.Name()))
+				return sqlstate.New("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, old.Name, destination.Name()))
 			}
 			if ordinal == int(^uint(0)>>1) {
 				return fmt.Errorf("stuntgres: CHECK ordinal exhausted")

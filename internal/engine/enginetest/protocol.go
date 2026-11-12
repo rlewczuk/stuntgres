@@ -3,7 +3,7 @@ package enginetest
 import (
 	"encoding/binary"
 
-	"stuntgres/internal/engine/core"
+	"stuntgres/internal/sqlstate"
 )
 
 // ProtocolReader is a session.ProtocolInput over Data, for tests that exercise
@@ -17,7 +17,7 @@ type ProtocolReader struct {
 // Bytes consumes the next n bytes.
 func (r *ProtocolReader) Bytes(n int) ([]byte, error) {
 	if n < 0 || n > len(r.Data)-r.Position {
-		return nil, core.SQLError("08P01", "insufficient data left in message")
+		return nil, sqlstate.New("08P01", "insufficient data left in message")
 	}
 	p := r.Data[r.Position : r.Position+n]
 	r.Position += n
@@ -45,7 +45,7 @@ func (r *ProtocolReader) Int32() (int32, error) {
 // End requires that every byte was consumed.
 func (r *ProtocolReader) End() error {
 	if r.Position != len(r.Data) {
-		return core.SQLError("08P01", "invalid message format")
+		return sqlstate.New("08P01", "invalid message format")
 	}
 	return nil
 }

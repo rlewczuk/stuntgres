@@ -9,6 +9,8 @@ import (
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/typedef"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // restoreReplay is an operation's native Restore replay and materialized
@@ -64,7 +66,7 @@ func OperationReplayOrZero(op *session.Operation) restoreReplay {
 // names, volatility or statement-local reconstruction authority.
 func CheckRestoreEffect(op *session.Operation) error {
 	if op != nil && OperationReplayOrZero(op).StagingEffects {
-		return SQLError("0A000", "restore cannot stage non-retractable effects")
+		return sqlstate.New("0A000", "restore cannot stage non-retractable effects")
 	}
 	return nil
 }

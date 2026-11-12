@@ -10,6 +10,8 @@ import (
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type RestoredForeignKey struct {
@@ -43,7 +45,7 @@ func (d RestoredForeignKey) ResolveTarget(base catalog.Read) (ids.ObjectAddress,
 		}
 	}
 	if target == (ids.ObjectAddress{}) {
-		return ids.ObjectAddress{}, sqlError("42P01", fmt.Sprintf(`relation "%s" does not exist`, catalog.ObjectNameText(d.Raw.Target)))
+		return ids.ObjectAddress{}, sqlstate.New("42P01", fmt.Sprintf(`relation "%s" does not exist`, catalog.ObjectNameText(d.Raw.Target)))
 	}
 	if _, ok := base.Find(target); !ok {
 		return ids.ObjectAddress{}, ids.ErrCatalogReplaced

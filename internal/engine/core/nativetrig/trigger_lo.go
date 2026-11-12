@@ -11,6 +11,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // manageLargeObjectReference borrows the row chain's current NEW and original
@@ -18,15 +20,15 @@ import (
 // copies, reference counting or separate rollback authority are introduced.
 func manageLargeObjectReference[A tsearch.Authority[A]](h Host[A], relation *catalog.Relation, p stored.TriggerParts, event stored.TriggerEvent, next, old []sqltype.Value, targets []int32) error {
 	if p.Level != stored.TriggerRow {
-		return sqlError("XX000", p.Name+": must be fired for row")
+		return sqlstate.New("XX000", p.Name+": must be fired for row")
 	}
 	if len(p.Arguments) == 0 {
-		return sqlError("XX000", p.Name+": no column name provided in the trigger definition")
+		return sqlstate.New("XX000", p.Name+": no column name provided in the trigger definition")
 	}
 	name := p.Arguments[0]
 	slot, ok := relation.Index[name]
 	if !ok || slot < 0 || relation.Attributes[slot] <= 0 {
-		return sqlError("XX000", fmt.Sprintf(`%s: column "%s" does not exist`, p.Name, name))
+		return sqlstate.New("XX000", fmt.Sprintf(`%s: column "%s" does not exist`, p.Name, name))
 	}
 	compare := event == stored.TriggerUpdate
 	if event != stored.TriggerDelete && (!compare || !slices.Contains(targets, relation.Attributes[slot])) {

@@ -9,6 +9,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqltype"
 	"stuntgres/internal/xml"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func (h *statementHost) xmlScopeMapping(c *exec.Context, op functions.XMLMappingOperation, args [5]sqltype.Value, result *sqltype.Descriptor, output sqltype.OutputEnvironment) (value sqltype.Value, failure error) {
@@ -68,11 +70,11 @@ func (h *statementHost) xmlScopeMapping(c *exec.Context, op functions.XMLMapping
 				return value, ids.ErrCatalogReplaced
 			}
 			if current.Namespace() != scopes[i].namespace.Address() || !xmlMappingScopeRelation(current) {
-				return value, SQLError("XX000", fmt.Sprintf("could not open relation with OID %d", rel.Address().ObjectID))
+				return value, sqlstate.New("XX000", fmt.Sprintf("could not open relation with OID %d", rel.Address().ObjectID))
 			}
 			ns, ok := fresh.Catalog.Namespace(current.Namespace())
 			if !ok {
-				return value, SQLError("3F000", fmt.Sprintf(`schema "%s" does not exist`, scopes[i].namespace.Name()))
+				return value, sqlstate.New("3F000", fmt.Sprintf(`schema "%s" does not exist`, scopes[i].namespace.Name()))
 			}
 			if err := fresh.CanUse(fresh.View.Ref(ns.Address())); err != nil {
 				return value, err
@@ -82,7 +84,7 @@ func (h *statementHost) xmlScopeMapping(c *exec.Context, op functions.XMLMapping
 				return value, err
 			}
 			if !allowed {
-				return value, SQLError("42501", "permission denied for table "+current.Name())
+				return value, sqlstate.New("42501", "permission denied for table "+current.Name())
 			}
 			auth = fresh
 			scopes[i].namespace = ns

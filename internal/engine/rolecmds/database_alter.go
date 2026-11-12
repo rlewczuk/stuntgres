@@ -23,7 +23,7 @@ func databaseAlterAuthorityLocked(e *core.Engine, scope *core.StatementScope, na
 	address := auth.Catalog.NameAddress(ids.NameKey{ClassID: ids.DatabaseClassID, Name: name})
 	database, ok := auth.Catalog.Database(address)
 	if !ok {
-		return auth, nil, nil, core.SQLError("3D000", fmt.Sprintf(`database "%s" does not exist`, name))
+		return auth, nil, nil, sqlstate.New("3D000", fmt.Sprintf(`database "%s" does not exist`, name))
 	}
 	if err := auth.Check(access.Requirement{Object: auth.View.Ref(address), OwnerOnly: true}); err != nil {
 		return auth, nil, nil, err
@@ -89,13 +89,13 @@ func ExecuteAlterDatabase(e *core.Engine, scope *core.StatementScope, statement 
 			return fail(err)
 		}
 		if !actor.Superuser && !actor.CreateDB {
-			return fail(core.SQLError("42501", "permission denied to rename database"))
+			return fail(sqlstate.New("42501", "permission denied to rename database"))
 		}
 		if auth.Catalog.NameAddress(ids.NameKey{ClassID: ids.DatabaseClassID, Name: statement.NewName}) != (ids.ObjectAddress{}) {
-			return fail(core.SQLError("42P04", fmt.Sprintf(`database "%s" already exists`, statement.NewName)))
+			return fail(sqlstate.New("42P04", fmt.Sprintf(`database "%s" already exists`, statement.NewName)))
 		}
 		if target == e {
-			return fail(core.SQLError("0A000", "current database cannot be renamed"))
+			return fail(sqlstate.New("0A000", "current database cannot be renamed"))
 		}
 		if err := target.DatabaseBusyLocked(nil, false); err != nil {
 			return fail(err)
@@ -104,7 +104,7 @@ func ExecuteAlterDatabase(e *core.Engine, scope *core.StatementScope, statement 
 	case "options":
 		if !options.HasTablespace {
 			if options.HasAllow && !options.Allow && target == e {
-				return fail(core.SQLError("22023", "cannot disallow connections for current database"))
+				return fail(sqlstate.New("22023", "cannot disallow connections for current database"))
 			}
 			if options.HasTemplate {
 				next.IsTemplate = options.Template
@@ -120,7 +120,7 @@ func ExecuteAlterDatabase(e *core.Engine, scope *core.StatementScope, statement 
 		fallthrough
 	case "tablespace":
 		if target == e {
-			return fail(core.SQLError("55006", "cannot change the tablespace of the currently open database"))
+			return fail(sqlstate.New("55006", "cannot change the tablespace of the currently open database"))
 		}
 		name := statement.Tablespace
 		if options.HasTablespace {
@@ -134,10 +134,10 @@ func ExecuteAlterDatabase(e *core.Engine, scope *core.StatementScope, statement 
 			return fail(err)
 		}
 		if ref.Address.ObjectID == catalog.GlobalTablespaceOID {
-			return fail(core.SQLError("22023", "pg_global cannot be used as default tablespace"))
+			return fail(sqlstate.New("22023", "pg_global cannot be used as default tablespace"))
 		}
 		if ref.Address.ObjectID != current.DefaultTablespace {
-			return fail(core.SQLError("42704", fmt.Sprintf(`tablespace "%s" does not exist`, name)))
+			return fail(sqlstate.New("42704", fmt.Sprintf(`tablespace "%s" does not exist`, name)))
 		}
 	case "refresh":
 		actual, err := pgcatalog.DatabaseCollationActualVersion()

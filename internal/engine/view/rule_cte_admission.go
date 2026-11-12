@@ -5,6 +5,8 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // PostgreSQL checks the action's own WITH and INSERT source SELECT's WITH,
@@ -143,10 +145,10 @@ func ValidateRuleActionCTEs(action parser.Statement, b analyze.Binding) error {
 		}, true)
 	}
 	if old {
-		return sqlError("0A000", "cannot refer to OLD within WITH query")
+		return sqlstate.New("0A000", "cannot refer to OLD within WITH query")
 	}
 	if new {
-		return sqlError("0A000", "cannot refer to NEW within WITH query")
+		return sqlstate.New("0A000", "cannot refer to NEW within WITH query")
 	}
 	return nil
 }

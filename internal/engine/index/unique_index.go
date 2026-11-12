@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Membership and identity come from the existing immutable catalog. The caller
@@ -48,13 +50,13 @@ func ValidateUniqueProviders(view catalog.Read, parent *catalog.Relation, defini
 		}
 		class, exists := view.OperatorClass(ids.OID(key.Class.OID()))
 		if !exists {
-			return insertError("42704", "index operator class does not exist", position)
+			return sqlstate.NewAt("42704", "index operator class does not exist", position.Character)
 		}
 		if class.InputType == ids.OID(sqltype.BPChar) && usage.Type.BaseType().ID() != sqltype.BPChar {
 			if len(raw) != 0 && raw[i].Opclass != nil {
 				position = raw[i].Opclass.Parts[0].Pos
 			}
-			return insertError("0A000", "unique index operator class is unsupported", position)
+			return sqlstate.NewAt("0A000", "unique index operator class is unsupported", position.Character)
 		}
 		if usage.Type.BaseType().ID() == sqltype.Inet || usage.Type.BaseType().ID() == sqltype.Cidr {
 			if _, err := routine.BindIndexOrdering(view, usage, key.Class); err != nil {

@@ -17,8 +17,8 @@ func TestAuthorizationDiagnosticCharacterPosition(t *testing.T) {
 		{"multibyte_prefix", parser.Position{Offset: 17, Character: 14}, "14"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			err := insertError("42601", "conflicting or redundant options", tc.position)
-			if got := err.(*sqlstate.Error).Position; got != tc.want {
+			err := sqlstate.NewAt("42601", "conflicting or redundant options", tc.position.Character)
+			if got := err.Position; got != tc.want {
 				t.Fatalf("diagnostic position = %q, want character position %q", got, tc.want)
 			}
 		})

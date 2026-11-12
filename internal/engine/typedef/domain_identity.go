@@ -10,6 +10,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Utility lookup diagnostics do not carry an expression's type-name position.
@@ -33,7 +35,7 @@ func utilityType(h StageHost, auth ddl.Authority, name parser.ObjectName) (*cata
 			return v.MustType(a), nil
 		}
 	}
-	return nil, sqlError("42704", fmt.Sprintf(`type "%s" does not exist`, catalog.ObjectNameText(name)))
+	return nil, sqlstate.New("42704", fmt.Sprintf(`type "%s" does not exist`, catalog.ObjectNameText(name)))
 }
 
 func StageAlterDomainIdentityLocked(h StageHost, auth ddl.Authority, s *parser.AlterDomain) error {
@@ -70,7 +72,7 @@ func stageTypeIdentity(h StageHost, auth ddl.Authority, source parser.ObjectName
 		}
 	}
 	if domainOnly && !old.SQLType.IsDomain() {
-		return sqlError("42809", old.SQLType.DiagnosticName()+" is not a domain")
+		return sqlstate.New("42809", old.SQLType.DiagnosticName()+" is not a domain")
 	}
 	if (domainOnly || !moving) && !old.SQLType.IsUserDefined() {
 		return expr.ErrorAt("0A000", "alteration of builtin types is unsupported", pos)
@@ -81,10 +83,10 @@ func stageTypeIdentity(h StageHost, auth ddl.Authority, source parser.ObjectName
 		if target.Text == "pg_temp" {
 			address = auth.TemporaryNamespace()
 			if address == (ids.ObjectAddress{}) {
-				return sqlError("0A000", "cannot move objects into or out of temporary schemas")
+				return sqlstate.New("0A000", "cannot move objects into or out of temporary schemas")
 			}
 		} else if !exists {
-			return sqlError("3F000", fmt.Sprintf(`schema "%s" does not exist`, target.Text))
+			return sqlstate.New("3F000", fmt.Sprintf(`schema "%s" does not exist`, target.Text))
 		}
 		destination := ddl.ObjectRef(h, auth, address)
 		if err := view.CheckCreate(auth, destination); err != nil {
@@ -117,22 +119,22 @@ func stageTypeIdentity(h StageHost, auth ddl.Authority, source parser.ObjectName
 		}
 		from, to := view.Catalog.MustNamespace(old.Namespace()), view.Catalog.MustNamespace(namespace)
 		if from.Temporary != (ids.SessionToken{}) || to.Temporary != (ids.SessionToken{}) {
-			return sqlError("0A000", "cannot move objects into or out of temporary schemas")
+			return sqlstate.New("0A000", "cannot move objects into or out of temporary schemas")
 		}
 		if from.Name() == "pg_toast" || to.Name() == "pg_toast" {
-			return sqlError("0A000", "cannot move objects into or out of TOAST schema")
+			return sqlstate.New("0A000", "cannot move objects into or out of TOAST schema")
 		}
 	} else {
 		name = target.Text
 		if old.SQLType.IsComposite() && h.Stage().LookupName(ids.NameKey{ClassID: ids.RelationClassID, Namespace: namespace, Name: name}) != (ids.ObjectAddress{}) {
-			return sqlError("42P07", fmt.Sprintf(`relation "%s" already exists`, name))
+			return sqlstate.New("42P07", fmt.Sprintf(`relation "%s" already exists`, name))
 		}
 		available, err := h.DisplaceAssociatedArray(namespace, name)
 		if err != nil {
 			return err
 		}
 		if !available || RelationTypeNameOccupied(h.StageRead(), namespace, name) {
-			return sqlError("42710", fmt.Sprintf(`type "%s" already exists`, name))
+			return sqlstate.New("42710", fmt.Sprintf(`type "%s" already exists`, name))
 		}
 	}
 	if err := stageTypeIdentityReplacement(h, old, namespace, name, moving, domainOnly, path); err != nil {
@@ -157,7 +159,7 @@ func stageTypeIdentityReplacement(h StageHost, old *catalog.Type, namespace ids.
 	}
 	if moving {
 		if h.Stage().LookupName(ids.NameKey{ClassID: ids.TypeClassID, Namespace: namespace, Name: old.Name()}) != (ids.ObjectAddress{}) || RelationTypeNameOccupied(current, namespace, old.Name()) {
-			return sqlError("42710", fmt.Sprintf(`type "%s" already exists in schema "%s"`, old.Name(), current.MustNamespace(namespace).Name()))
+			return sqlstate.New("42710", fmt.Sprintf(`type "%s" already exists in schema "%s"`, old.Name(), current.MustNamespace(namespace).Name()))
 		}
 		if !domainOnly {
 			if err := catalog.TypeAlterRowProtection(current, old, path); err != nil {
@@ -165,7 +167,7 @@ func stageTypeIdentityReplacement(h StageHost, old *catalog.Type, namespace ids.
 			}
 		}
 		if h.Stage().LookupName(ids.NameKey{ClassID: ids.TypeClassID, Namespace: namespace, Name: array.Name()}) != (ids.ObjectAddress{}) || RelationTypeNameOccupied(current, namespace, array.Name()) {
-			return sqlError("42710", fmt.Sprintf(`type "%s" already exists in schema "%s"`, array.Name(), current.MustNamespace(namespace).Name()))
+			return sqlstate.New("42710", fmt.Sprintf(`type "%s" already exists in schema "%s"`, array.Name(), current.MustNamespace(namespace).Name()))
 		}
 	}
 	if old.SQLType.IsRange() || old.SQLType.IsMultirange() {

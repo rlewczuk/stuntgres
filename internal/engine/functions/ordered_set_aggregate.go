@@ -8,6 +8,8 @@ import (
 	"stuntgres/internal/engine/expr"
 
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // OrderedInput is an ordered-set aggregate's sorted group input, borrowed
@@ -81,7 +83,7 @@ func orderedSetFraction(value sqltype.Value) (float64, error) {
 		if math.IsInf(fraction, -1) {
 			text = "-Infinity"
 		}
-		return 0, sqlError("22003", "percentile value "+text+" is not between 0 and 1")
+		return 0, sqlstate.New("22003", "percentile value "+text+" is not between 0 and 1")
 	}
 	return fraction, nil
 }

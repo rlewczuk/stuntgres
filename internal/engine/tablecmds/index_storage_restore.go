@@ -8,6 +8,8 @@ import (
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // This interpreter is reachable only inside the isolated Restore engine.
@@ -28,7 +30,7 @@ func RestoreIndexStorage(e *core.Engine, op *session.Operation, raw *parser.Upda
 		return err
 	}
 	if !actor.Superuser {
-		return core.SQLError("42501", "permission denied for table pg_attribute")
+		return sqlstate.New("42501", "permission denied for table pg_attribute")
 	}
 	e.Mu.Lock()
 	if e.ImportTargets == nil || auth.Owner != &e.Catalog.Owner || auth.Session != op.Session || auth.RoleRecord != e.RoleStore.Published || auth.Catalog.Owner() == nil || auth.Catalog.Owner().Domain != e.Catalog.Domain || auth.Catalog.State() != e.Catalog.State || auth.Catalog.Epoch() != e.Catalog.State.Epoch() {
@@ -49,7 +51,7 @@ func RestoreIndexStorage(e *core.Engine, op *session.Operation, raw *parser.Upda
 	slot := old.IndexForAttribute(attribute)
 	if old.SQLIndex == nil || slot < 0 {
 		e.Mu.Unlock()
-		return core.SQLError("0A000", table.RestoreIndexStorageBoundary)
+		return sqlstate.New("0A000", table.RestoreIndexStorageBoundary)
 	}
 	next := old
 	if properties.SetStorage {
@@ -58,7 +60,7 @@ func RestoreIndexStorage(e *core.Engine, op *session.Operation, raw *parser.Upda
 	if properties.Rename && old.Columns[slot].Name != properties.Name {
 		if other, exists := old.Index[properties.Name]; exists && other != slot {
 			e.Mu.Unlock()
-			return core.SQLError("42701", fmt.Sprintf(`column "%s" of relation "%s" already exists`, properties.Name, old.Name()))
+			return sqlstate.New("42701", fmt.Sprintf(`column "%s" of relation "%s" already exists`, properties.Name, old.Name()))
 		}
 		copy := *next
 		next = &copy

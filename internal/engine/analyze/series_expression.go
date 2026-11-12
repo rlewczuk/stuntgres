@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type seriesSignature struct {
@@ -206,7 +208,7 @@ func (b *Binder) bindSeries(raw parser.FunctionExpr, visible bool) (expr.Expr, e
 		return nil, expr.ErrorAt("0A000", "set-returning functions are not allowed in EXECUTE parameters", raw.Pos)
 	}
 	if b.Consumer.PolicyConsumer && b.Query.Frame == 0 {
-		return nil, sqlError("0A000", "set-returning functions are not allowed in policy expressions")
+		return nil, sqlstate.New("0A000", "set-returning functions are not allowed in policy expressions")
 	}
 	if b.Clause.AggregateClause == "INSERT VALUES" {
 		return nil, expr.ErrorAt("0A000", "generate_series is unsupported in INSERT VALUES", raw.Pos)

@@ -24,9 +24,9 @@ func CheckViewOutputNames(columns []catalog.Column, old *catalog.Relation) error
 	for _, column := range columns {
 		if seen[column.Name] {
 			if old != nil {
-				return sqlError("42701", fmt.Sprintf(`column "%s" of relation "%s" already exists`, column.Name, old.Name()))
+				return sqlstate.New("42701", fmt.Sprintf(`column "%s" of relation "%s" already exists`, column.Name, old.Name()))
 			}
-			return sqlError("42701", fmt.Sprintf(`column "%s" specified more than once`, column.Name))
+			return sqlstate.New("42701", fmt.Sprintf(`column "%s" specified more than once`, column.Name))
 		}
 		seen[column.Name] = true
 	}
@@ -49,7 +49,7 @@ func RequestedViewPersistence(catalog catalog.Read, view *parser.CreateView, sou
 
 func CheckViewPrefix(catalog catalog.Read, old, next []catalog.Column) error {
 	if len(next) < len(old) {
-		return sqlError("42P16", "cannot drop columns from view")
+		return sqlstate.New("42P16", "cannot drop columns from view")
 	}
 	for i, column := range old {
 		replacement := next[i]
@@ -66,10 +66,10 @@ func CheckViewPrefix(catalog catalog.Read, old, next []catalog.Column) error {
 			if err != nil {
 				return err
 			}
-			return sqlError("42P16", fmt.Sprintf(`cannot change data type of view column "%s" from %s to %s`, column.Name, oldType, newType))
+			return sqlstate.New("42P16", fmt.Sprintf(`cannot change data type of view column "%s" from %s to %s`, column.Name, oldType, newType))
 		}
 		if a.Collation.ID != b.Collation.ID {
-			return sqlError("42P16", fmt.Sprintf(`cannot change collation of view column "%s" from "%s" to "%s"`, column.Name, typedef.CollationName(catalog, a.Collation.ID), typedef.CollationName(catalog, b.Collation.ID)))
+			return sqlstate.New("42P16", fmt.Sprintf(`cannot change collation of view column "%s" from "%s" to "%s"`, column.Name, typedef.CollationName(catalog, a.Collation.ID), typedef.CollationName(catalog, b.Collation.ID)))
 		}
 	}
 	return nil

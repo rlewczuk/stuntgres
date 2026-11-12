@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/view"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func viewTriggerInsert(h Host, in ViewTriggerCommand, state *exec.State, evaluation *exec.Context, accept func([]sqltype.Value) error) (err error) {
@@ -20,7 +22,7 @@ func viewTriggerInsert(h Host, in ViewTriggerCommand, state *exec.State, evaluat
 	if b.CommandQuery {
 		project, ok := in.QueryRoot.(*plan.ProjectNode)
 		if !ok {
-			return sqlError("XX000", "INSERT query lacks final projection")
+			return sqlstate.New("XX000", "INSERT query lacks final projection")
 		}
 		borrowed := *state
 		borrowed.SourceMode = exec.SourceBorrowed

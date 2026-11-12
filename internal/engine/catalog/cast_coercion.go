@@ -5,6 +5,8 @@ import (
 
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // SelectCoercion is effect-free. A declared pair that disallows the context
@@ -42,7 +44,7 @@ func SelectCoercion(view Read, source, target sqltype.Usage, mode sqltype.Coerci
 		if mode == sqltype.Explicit {
 			code = "42846"
 		}
-		return nil, sqlError(code, fmt.Sprintf("cannot cast type %s to %s", source.Type.DiagnosticName(), target.Type.DiagnosticName()))
+		return nil, sqlstate.New(code, fmt.Sprintf("cannot cast type %s to %s", source.Type.DiagnosticName(), target.Type.DiagnosticName()))
 	}
 	return nil, nil
 }

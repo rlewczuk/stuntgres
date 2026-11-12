@@ -12,6 +12,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func TestPGSequenceSnapshotTerminalRelease(t *testing.T) {
@@ -40,7 +42,7 @@ func TestPGSequenceSnapshotTerminalRelease(t *testing.T) {
 			case "abort":
 				core.SetScopeSelf(scope, scope)
 				owner.Admission.Lock()
-				failure := core.SQLError("22023", "unit admitted failure")
+				failure := sqlstate.New("22023", "unit admitted failure")
 				if err := scope.Finish(failure); err != failure {
 					t.Fatal(err)
 				}

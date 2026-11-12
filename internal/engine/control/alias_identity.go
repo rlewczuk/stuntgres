@@ -7,6 +7,8 @@ import (
 	"sort"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // planAliasIdentities runs under the catalog lock. It consumes only the ordinary
@@ -387,7 +389,7 @@ func planAliasIdentities(ctx context.Context, next *catalog.State, retained, res
 			}
 			return restrictions[i][1] < restrictions[j][1]
 		})
-		return nil, fmt.Errorf("stuntgres: imported alias range ordering is unsatisfiable for endpoint identity constraints %v: %w", restrictions, sqlError("22000", "range lower bound must be less than or equal to range upper bound"))
+		return nil, fmt.Errorf("stuntgres: imported alias range ordering is unsatisfiable for endpoint identity constraints %v: %w", restrictions, sqlstate.New("22000", "range lower bound must be less than or equal to range upper bound"))
 	}
 	mapping := make(map[ids.ObjectAddress]ids.ObjectAddress)
 	for _, i := range variables {
@@ -408,5 +410,5 @@ func planAliasIdentities(ctx context.Context, next *catalog.State, retained, res
 // Preserve the existing Restore adapter's range-data diagnostic. This is an
 // exhausted structural assignment proof, not a synthesized source SQL failure.
 func aliasIdentityNoFit(lower, upper ids.OID) error {
-	return fmt.Errorf("stuntgres: imported alias range ordering is unsatisfiable for endpoint identities %d and %d: %w", lower, upper, sqlError("22000", "range lower bound must be less than or equal to range upper bound"))
+	return fmt.Errorf("stuntgres: imported alias range ordering is unsatisfiable for endpoint identities %d and %d: %w", lower, upper, sqlstate.New("22000", "range lower bound must be less than or equal to range upper bound"))
 }

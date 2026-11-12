@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type Random struct {
@@ -50,7 +52,7 @@ func (x Random) Eval(c expr.Context) (sqltype.Value, error) {
 			if math.IsInf(seed, -1) {
 				text = "-Infinity"
 			}
-			return sqltype.Value{}, sqlError("22023", "setseed parameter "+text+" is out of allowed range [-1,1]")
+			return sqltype.Value{}, sqlstate.New("22023", "setseed parameter "+text+" is out of allowed range [-1,1]")
 		}
 		a, b := randomSeedWords(seed)
 		owner.SeedWords(a, b)
@@ -67,7 +69,7 @@ func (x Random) Eval(c expr.Context) (sqltype.Value, error) {
 			return sqltype.Value{}, err
 		}
 		if lower > upper {
-			return sqltype.Value{}, sqlError("22023", "lower bound must be less than or equal to upper bound")
+			return sqltype.Value{}, sqlstate.New("22023", "lower bound must be less than or equal to upper bound")
 		}
 		if lower == upper {
 			return sqltype.Integer(x.Usage.Type, lower)

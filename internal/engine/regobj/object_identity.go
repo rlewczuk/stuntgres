@@ -11,6 +11,8 @@ import (
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type ObjectIdentity struct {
@@ -199,7 +201,7 @@ func IdentifyAddress(view catalog.Read, roles authorization.Read, path []ids.Obj
 func identifyAddress(view catalog.Read, roles authorization.Read, path []ids.ObjectAddress, a ids.ObjectAddress, dropped *catalog.DroppedObject, temporary ids.SessionToken) (ObjectIdentity, error) {
 	kind, known := objectAddressClassKind(a.ClassID)
 	if !known {
-		return ObjectIdentity{}, sqlError("XX000", fmt.Sprintf("unsupported object class: %d", a.ClassID))
+		return ObjectIdentity{}, sqlstate.New("XX000", fmt.Sprintf("unsupported object class: %d", a.ClassID))
 	}
 	r := ObjectIdentity{Kind: kind}
 	key := a
@@ -686,9 +688,9 @@ func ObjectInputClass(kind string) (ids.OID, error) {
 	case "publication namespace":
 		return 6237, nil
 	case "role membership", "toast table", "composite type", "index column", "sequence column", "toast table column", "view column", "materialized view column", "composite type column":
-		return 0, sqlError("22023", fmt.Sprintf("unsupported object type %q", kind))
+		return 0, sqlstate.New("22023", fmt.Sprintf("unsupported object type %q", kind))
 	}
-	return 0, sqlError("22023", fmt.Sprintf("unrecognized object type %q", kind))
+	return 0, sqlstate.New("22023", fmt.Sprintf("unrecognized object type %q", kind))
 }
 
 func ObjectInputArray(value sqltype.Value) ([]string, error) {
@@ -696,7 +698,7 @@ func ObjectInputArray(value sqltype.Value) ([]string, error) {
 	for i := range out {
 		cell := value.ArrayElement(i)
 		if cell.IsNull() {
-			return nil, sqlError("22023", "name or argument lists may not contain nulls")
+			return nil, sqlstate.New("22023", "name or argument lists may not contain nulls")
 		}
 		s, err := cell.Text()
 		if err != nil {
@@ -712,7 +714,7 @@ func ObjectListLength(list string, n int, exact bool) error {
 	if exact {
 		word = "exactly"
 	}
-	return sqlError("22023", fmt.Sprintf("%s list length must be %s %d", list, word, n))
+	return sqlstate.New("22023", fmt.Sprintf("%s list length must be %s %d", list, word, n))
 }
 
 func OwnedAddressByName(d *catalog.Relation, class ids.OID, name string) ids.OID {

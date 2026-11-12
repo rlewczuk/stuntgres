@@ -97,14 +97,14 @@ func (c *Context) pgBuffercacheRows(n plan.InstalledPgBuffercacheExpr) (expr.Sou
 	// anonymous record/count/type checks, including permission on bad shapes.
 	shape := n.Usage.Type
 	if shape == nil || !shape.IsComposite() {
-		return expr.SourceCursor{}, sqlError("XX000", "return type must be a row type")
+		return expr.SourceCursor{}, sqlstate.New("XX000", "return type must be a row type")
 	}
 	types := pgBuffercachePageTypes[:]
 	if n.Kind == functions.PgBuffercacheNUMA {
 		types = pgBuffercacheNUMATypes[:]
 	}
 	if shape.CompositeLen() != len(types) && !(n.Kind == functions.PgBuffercachePages && shape.CompositeLen() == 8) {
-		return expr.SourceCursor{}, sqlError("XX000", "incorrect number of output arguments")
+		return expr.SourceCursor{}, sqlstate.New("XX000", "incorrect number of output arguments")
 	}
 	for i := range shape.CompositeLen() {
 		actual, ok := auth.Catalog.LookupType(types[i])

@@ -11,6 +11,8 @@ import (
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func (e *Engine) capturePGSequencesLocked(scope *StatementScope, ref ids.ObjectRef, source *catalog.Relation) (*exec.Source, error) {
@@ -75,7 +77,7 @@ func (h *statementHost) CompletePGSequence(ctx context.Context, ref ids.ObjectRe
 	auth.Recapture(auth.Catalog)
 	relation, ok := auth.Catalog.Relation(ref.Address)
 	if !ok || relation.RelationKind != catalog.SequenceRelation {
-		return SQLError("XX000", fmt.Sprintf("could not open relation with OID %d", ref.Address.ObjectID))
+		return sqlstate.New("XX000", fmt.Sprintf("could not open relation with OID %d", ref.Address.ObjectID))
 	}
 	rights, err := auth.Effective(ref, false)
 	if err != nil {

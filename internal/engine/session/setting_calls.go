@@ -5,6 +5,8 @@ import (
 
 	"stuntgres/internal/engine/settings"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // CurrentSettingLocked decodes the evaluated current_setting argument and
@@ -44,7 +46,7 @@ func (s *SettingsStore) CurrentSettingLocked(ctx context.Context, registry setti
 // the SET LOCAL flag. Caller holds Settings.Mu.
 func (s *SettingsStore) SetConfigInputLocked(registry settings.Registry, args [3]sqltype.Value) (settings.Definition, *string, bool, error) {
 	if args[0].IsNull() {
-		return settings.Definition{}, nil, false, sqlError("22004", "SET requires parameter name")
+		return settings.Definition{}, nil, false, sqlstate.New("22004", "SET requires parameter name")
 	}
 	local := false
 	if !args[2].IsNull() {
@@ -60,7 +62,7 @@ func (s *SettingsStore) SetConfigInputLocked(registry settings.Registry, args [3
 	}
 	folded := settings.FoldName(name)
 	if s.Invocation && (folded == "role" || folded == "session_authorization") {
-		return settings.Definition{}, nil, false, sqlError("42501", "cannot set parameter \""+folded+"\" within security-restricted operation")
+		return settings.Definition{}, nil, false, sqlstate.New("42501", "cannot set parameter \""+folded+"\" within security-restricted operation")
 	}
 	d, err := s.LookupDefinition(registry, name, true)
 	if err != nil {

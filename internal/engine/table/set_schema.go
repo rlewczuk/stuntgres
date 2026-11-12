@@ -5,6 +5,8 @@ import (
 	"sort"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // SetSchemaOwned lists the relations that move with old: its indexes and,
@@ -98,9 +100,9 @@ func SetSchemaConflict(current catalog.Read, group []*catalog.Relation, destinat
 }
 
 func setSchemaCollision(r *catalog.Relation, schema string) error {
-	return sqlError("42P07", fmt.Sprintf(`relation "%s" already exists in schema "%s"`, r.Name(), schema))
+	return sqlstate.New("42P07", fmt.Sprintf(`relation "%s" already exists in schema "%s"`, r.Name(), schema))
 }
 
 func setSchemaTypeCollision(r *catalog.Relation, schema string) error {
-	return sqlError("42710", fmt.Sprintf(`type "%s" already exists in schema "%s"`, r.Name(), schema))
+	return sqlstate.New("42710", fmt.Sprintf(`type "%s" already exists in schema "%s"`, r.Name(), schema))
 }

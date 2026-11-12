@@ -444,11 +444,11 @@ func GenerationDepends(d *catalog.Relation, target ids.ObjectAddress) bool {
 func GenerationCandidate(h AlterHost, auth ddl.Authority, old *catalog.Relation, action parser.AlterTableAction) (*catalog.Relation, int32, error) {
 	name := action.Column.Text
 	if catalog.IsSystemColumn(name) {
-		return nil, 0, sqlError("0A000", fmt.Sprintf(`cannot alter system column "%s"`, name))
+		return nil, 0, sqlstate.New("0A000", fmt.Sprintf(`cannot alter system column "%s"`, name))
 	}
 	slot, exists := old.Index[name]
 	if !exists {
-		return nil, 0, sqlError("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, name, old.Name()))
+		return nil, 0, sqlstate.New("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, name, old.Name()))
 	}
 	attribute := old.Attributes[slot]
 	definition, generated := old.ColumnMeta.Generations[attribute]
@@ -457,7 +457,7 @@ func GenerationCandidate(h AlterHost, auth ddl.Authority, old *catalog.Relation,
 			h.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf(`column "%s" of relation "%s" is not a generated column, skipping`, name, old.Name())})
 			return old, 0, nil
 		}
-		return nil, 0, sqlError("55000", fmt.Sprintf(`column "%s" of relation "%s" is not a generated column`, name, old.Name()))
+		return nil, 0, sqlstate.New("55000", fmt.Sprintf(`column "%s" of relation "%s" is not a generated column`, name, old.Name()))
 	}
 	if definition.Kind == catalog.GenerationVirtual {
 		message := ""
@@ -476,7 +476,7 @@ func GenerationCandidate(h AlterHost, auth ddl.Authority, old *catalog.Relation,
 			}
 		}
 		if message != "" {
-			diagnostic := sqlError("0A000", message).(*sqlstate.Error)
+			diagnostic := sqlstate.New("0A000", message)
 			diagnostic.Detail = fmt.Sprintf(`Column "%s" of relation "%s" is a virtual generated column.`, name, old.Name())
 			return nil, 0, diagnostic
 		}

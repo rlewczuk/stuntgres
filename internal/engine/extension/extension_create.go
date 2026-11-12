@@ -23,7 +23,7 @@ func StageCreate(host Host, auth ddl.Authority, view access.View, s *parser.Crea
 			host.Notice(sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "42710", Message: fmt.Sprintf(`extension "%s" already exists, skipping`, s.Name.Text)})
 			return nil, nil
 		}
-		return nil, sqlError("42710", fmt.Sprintf(`extension "%s" already exists`, s.Name.Text))
+		return nil, sqlstate.New("42710", fmt.Sprintf(`extension "%s" already exists`, s.Name.Text))
 	}
 	implementation, installer, err := installationProvider(view, s.Name.Text)
 	if err != nil {
@@ -79,7 +79,7 @@ func installationProvider(view access.View, name string) (catalog.ExtensionImple
 	implementation, ok := view.Owner.Extensions[name]
 	installer, installable := implementation.(Installer)
 	if !ok || !installable {
-		return nil, nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: fmt.Sprintf(`extension "%s" is not available`, name)}
+		return nil, nil, sqlstate.New("0A000", fmt.Sprintf(`extension "%s" is not available`, name))
 	}
 	return implementation, installer, nil
 }
@@ -89,16 +89,16 @@ func (i *statementInstaller) namespace(name string, control catalog.ExtensionCon
 	if i.explicitSchema {
 		explicit = i.view.Catalog.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: i.schema})
 		if explicit == (ids.ObjectAddress{}) {
-			return explicit, explicit, sqlError("3F000", fmt.Sprintf(`schema "%s" does not exist`, i.schema))
+			return explicit, explicit, sqlstate.New("3F000", fmt.Sprintf(`schema "%s" does not exist`, i.schema))
 		}
 	}
 	if control.Schema != nil {
 		if i.explicitSchema && i.schema != *control.Schema && !i.cascade {
-			return ids.ObjectAddress{}, explicit, sqlError("0A000", fmt.Sprintf("extension %q must be installed in schema %q", name, *control.Schema))
+			return ids.ObjectAddress{}, explicit, sqlstate.New("0A000", fmt.Sprintf("extension %q must be installed in schema %q", name, *control.Schema))
 		}
 		namespace := i.view.Catalog.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: *control.Schema})
 		if namespace == (ids.ObjectAddress{}) {
-			return namespace, explicit, sqlError("3F000", fmt.Sprintf(`schema "%s" does not exist`, *control.Schema))
+			return namespace, explicit, sqlstate.New("3F000", fmt.Sprintf(`schema "%s" does not exist`, *control.Schema))
 		}
 		return namespace, explicit, nil
 	}
@@ -110,7 +110,7 @@ func (i *statementInstaller) namespace(name string, control catalog.ExtensionCon
 		return ids.ObjectAddress{}, explicit, err
 	}
 	if len(path) == 0 {
-		return ids.ObjectAddress{}, explicit, sqlError("3F000", "no schema has been selected to create in")
+		return ids.ObjectAddress{}, explicit, sqlstate.New("3F000", "no schema has been selected to create in")
 	}
 	return path[0], explicit, nil
 }
@@ -124,7 +124,7 @@ func (i *statementInstaller) install(name string, implementation catalog.Extensi
 	}
 	path := implementation.Versions().InstallPath(version)
 	if path == nil {
-		return sqlError("22023", fmt.Sprintf(`extension "%s" has no installation script nor update path for version "%s"`, name, version))
+		return sqlstate.New("22023", fmt.Sprintf(`extension "%s" has no installation script nor update path for version "%s"`, name, version))
 	}
 	namespace, explicit, err := i.namespace(name, control)
 	if err != nil {
@@ -153,7 +153,7 @@ func (i *statementInstaller) install(name string, implementation catalog.Extensi
 		}
 		for _, active := range i.active {
 			if required == active {
-				return sqlError("42P19", fmt.Sprintf(`cyclic dependency detected between extensions "%s" and "%s"`, required, name))
+				return sqlstate.New("42P19", fmt.Sprintf(`cyclic dependency detected between extensions "%s" and "%s"`, required, name))
 			}
 		}
 		address := i.stage.LookupName(ids.NameKey{ClassID: ids.ExtensionClassID, Name: required})

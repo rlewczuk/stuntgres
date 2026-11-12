@@ -157,7 +157,7 @@ func (p Arithmetic) networkBinary(a, b Value) (Value, error) {
 	}
 	n, ok := networkOffset(n, addend)
 	if !ok {
-		d := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22003", Message: "result is out of range"}
+		d := sqlstate.New("22003", "result is out of range")
 		if commuted {
 			d.Context = "SQL function \"int8pl_inet\" statement 1"
 		}

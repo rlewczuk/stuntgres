@@ -25,7 +25,7 @@ func TestPartitionAttachEligibility(t *testing.T) {
 	ns := ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: 32202}
 	view.State().SetDescriptor(ns, &catalog.Namespace{ObjectAddress: ns, Temporary: e.Catalog.Domain.Session(99)})
 	child.ObjectNamespace = ns
-	want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: `cannot attach a temporary relation as partition of permanent relation "parent"`}
+	want := sqlstate.New("42809", `cannot attach a temporary relation as partition of permanent relation "parent"`)
 	var got *sqlstate.Error
 	if err := partition.AttachEligibility(view, parent, child); !errors.As(err, &got) || !reflect.DeepEqual(got, want) {
 		t.Fatalf("temporary eligibility: got %v want %v", err, want)
@@ -107,7 +107,7 @@ func TestPartitionAttachNotNullValidity(t *testing.T) {
 			view := inheritanceUnitView(e, parent, child)
 			next, err := partition.AttachSchema(op.Context(), view, parent, child)
 			if !c.parentInvalid && c.childInvalid {
-				want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P17", Message: `constraint "` + name + `" conflicts with NOT VALID constraint on child table "child"`}
+				want := sqlstate.New("42P17", `constraint "`+name+`" conflicts with NOT VALID constraint on child table "child"`)
 				var got *sqlstate.Error
 				if next != nil || !errors.As(err, &got) || !reflect.DeepEqual(got, want) {
 					t.Fatalf("invalid mapped NOT NULL got %v, %v want %v", next, err, want)

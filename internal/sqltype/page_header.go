@@ -42,7 +42,7 @@ func ReadPageHeader(raw string) (PageHeader, error) {
 // suppressed calculation. Block validation precedes size and PageIsNew checks.
 func ReadPageChecksum(raw string, block int64) (int16, bool, error) {
 	if block < 0 || block > 4294967294 {
-		return 0, false, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: "invalid block number"}
+		return 0, false, sqlstate.New("22023", "invalid block number")
 	}
 	if err := rawPageSize(raw); err != nil {
 		return 0, false, err

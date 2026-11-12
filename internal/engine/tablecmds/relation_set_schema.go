@@ -10,6 +10,8 @@ import (
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Engine.mu is held on entry and released on every return. Dependency waits
@@ -34,7 +36,7 @@ func AlterSchemaLocked(e *core.Engine, scope *core.StatementScope, op *session.O
 	}
 	old := scope.LockedDescriptor.(*catalog.Relation)
 	if old.RelationKind != catalog.TableRelation && old.RelationKind != catalog.ViewRelation && old.RelationKind != catalog.MaterializedViewRelation && old.RelationKind != catalog.ForeignRelation {
-		return fail(core.SQLError("0A000", "ALTER TABLE SET SCHEMA supports ordinary tables only"))
+		return fail(sqlstate.New("0A000", "ALTER TABLE SET SCHEMA supports ordinary tables only"))
 	}
 	destination, err := e.CreationNamespace(auth, parser.ObjectName{Parts: []parser.Identifier{s.Schema, {Text: old.Name()}}})
 	if err != nil {
@@ -47,7 +49,7 @@ func AlterSchemaLocked(e *core.Engine, scope *core.StatementScope, op *session.O
 		return fail(err)
 	}
 	if auth.Catalog.MustNamespace(old.Namespace()).Temporary != (ids.SessionToken{}) {
-		return fail(core.SQLError("0A000", "cannot move objects into or out of temporary schemas"))
+		return fail(sqlstate.New("0A000", "cannot move objects into or out of temporary schemas"))
 	}
 	if destination.Address == old.Namespace() {
 		if err = auth.View.SepgsqlRelationPostAlter(old); err != nil {

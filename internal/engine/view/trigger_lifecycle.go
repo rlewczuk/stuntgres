@@ -44,7 +44,7 @@ func planTriggerLifecycle(h Host, auth ddl.Authority, stmt parser.Statement, loc
 	list := stored.TriggersOf(old)
 	index := slices.IndexFunc(list, func(t stored.Trigger) bool { return t.Name() == name })
 	missing := func() error {
-		return sqlError("42704", fmt.Sprintf(`trigger "%s" for table "%s" does not exist`, name, old.Name()))
+		return sqlstate.New("42704", fmt.Sprintf(`trigger "%s" for table "%s" does not exist`, name, old.Name()))
 	}
 	// Generic attached-object lookup checks absence before ownership. Rename
 	// checks table ownership first, including when the trigger is missing.
@@ -111,7 +111,7 @@ func alterTriggerParts(catalogAccess access.View, alter *parser.AlterTrigger, ol
 			return p, nil, false, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: fmt.Sprintf(`cannot rename trigger "%s" on table "%s"`, p.Name, old.Name()), Hint: fmt.Sprintf(`Rename the trigger on the partitioned table "%s" instead.`, parent.Name())}
 		}
 		if p.Name != alter.Target.Text && slices.ContainsFunc(list, func(t stored.Trigger) bool { return t.Name() == alter.Target.Text }) {
-			return p, nil, false, sqlError("42710", fmt.Sprintf(`trigger "%s" for relation "%s" already exists`, alter.Target.Text, old.Name()))
+			return p, nil, false, sqlstate.New("42710", fmt.Sprintf(`trigger "%s" for relation "%s" already exists`, alter.Target.Text, old.Name()))
 		}
 		if p.Name == alter.Target.Text {
 			return p, nil, false, nil
@@ -120,7 +120,7 @@ func alterTriggerParts(catalogAccess access.View, alter *parser.AlterTrigger, ol
 	case "depends", "no_depends":
 		address, exists := catalogAccess.Catalog.LookupName(ids.NameKey{ClassID: ids.ExtensionClassID, Name: alter.Target.Text})
 		if !exists {
-			return p, nil, false, sqlError("42704", fmt.Sprintf(`extension "%s" does not exist`, alter.Target.Text))
+			return p, nil, false, sqlstate.New("42704", fmt.Sprintf(`extension "%s" does not exist`, alter.Target.Text))
 		}
 		extension, ok := catalogAccess.Catalog.Extension(address)
 		if !ok {
@@ -137,7 +137,7 @@ func alterTriggerParts(catalogAccess access.View, alter *parser.AlterTrigger, ol
 			p.AutoExtensions = slices.DeleteFunc(slices.Clone(p.AutoExtensions), func(a ids.ObjectAddress) bool { return a == address })
 		}
 	default:
-		return p, nil, false, sqlError("0A000", "unsupported ALTER TRIGGER action")
+		return p, nil, false, sqlstate.New("0A000", "unsupported ALTER TRIGGER action")
 	}
 	return p, sources, true, nil
 }

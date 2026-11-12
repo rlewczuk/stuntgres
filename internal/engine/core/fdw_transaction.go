@@ -11,6 +11,8 @@ import (
 	"stuntgres/internal/engine/fdw"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/session"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func (s *StatementScope) foreignCharacteristics() (*catalog.ForeignTransactionCharacteristics, error) {
@@ -129,7 +131,7 @@ func (s *StatementScope) enlistForeign(ctx context.Context, source *exec.Foreign
 		return nil, errors.New("stuntgres: foreign transaction is already disposed")
 	}
 	if len(marks) != 0 && !participant.Capabilities.Savepoints {
-		return nil, SQLError("0A000", "foreign transaction does not support savepoints")
+		return nil, sqlstate.New("0A000", "foreign transaction does not support savepoints")
 	}
 	if !slices.Contains(s.foreignTablesOrZero().statements, participant) {
 		// Record before entry: a partial BeginStatement must be rolled back.

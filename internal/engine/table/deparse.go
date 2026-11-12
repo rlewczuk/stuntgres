@@ -16,6 +16,8 @@ import (
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // DeparseInputs is what the pg_get_*def, pg_get_expr and
@@ -190,14 +192,14 @@ func Deparse(c *exec.Context, in DeparseInputs, signature functions.DeparseSigna
 		}
 		switch tree := carrier.(type) {
 		case stored.RewriteActionCarrier:
-			return sqltype.Value{}, sqlError("22023", "input is a query, not an expression")
+			return sqltype.Value{}, sqlstate.New("22023", "input is a query, not an expression")
 		case stored.RewriteQualCarrier:
 			if err := tree.Preflight(c.Context, ids.OID(id)); err != nil {
 				return sqltype.Value{}, err
 			}
 		}
 		if pgcatalog.IsBuiltinRewriteAction(carrier) {
-			return sqltype.Value{}, sqlError("22023", "input is a query, not an expression")
+			return sqltype.Value{}, sqlstate.New("22023", "input is a query, not an expression")
 		}
 		var relation *catalog.Relation
 		if id != 0 {
@@ -254,11 +256,11 @@ func deparseRelation(c *exec.Context, in DeparseInputs, signature functions.Depa
 		}
 		name, err := parser.ParseRegclassName(text)
 		if err != nil || len(name.Parts) > 2 {
-			return sqltype.Value{}, sqlError("42602", "invalid name syntax")
+			return sqltype.Value{}, sqlstate.New("42602", "invalid name syntax")
 		}
 		for i := range name.Parts {
 			if name.Parts[i].Text == "" {
-				return sqltype.Value{}, sqlError("42602", "invalid name syntax")
+				return sqltype.Value{}, sqlstate.New("42602", "invalid name syntax")
 			}
 			name.Parts[i].Pos = parser.Position{}
 		}
@@ -339,7 +341,7 @@ func serialSequence(c *exec.Context, in DeparseInputs, values [3]sqltype.Value, 
 	}
 	name, err := parser.ParseRegclassName(table)
 	if err != nil {
-		return sqltype.Value{}, sqlError("42602", "invalid name syntax")
+		return sqltype.Value{}, sqlstate.New("42602", "invalid name syntax")
 	}
 	name, err = regobj.ClassQualifiedName(name, table, in.Database)
 	if err != nil {
@@ -368,7 +370,7 @@ func serialSequence(c *exec.Context, in DeparseInputs, values [3]sqltype.Value, 
 				return sqltype.Null(result), nil
 			}
 		}
-		return sqltype.Value{}, sqlError("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, column, relation.Name()))
+		return sqltype.Value{}, sqlstate.New("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, column, relation.Name()))
 	}
 	for _, descriptor := range view.Descriptors() {
 		if err := c.Context.Err(); err != nil {

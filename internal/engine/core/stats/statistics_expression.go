@@ -11,6 +11,8 @@ import (
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // BindExpression binds a statistics expression with the ordinary
@@ -31,7 +33,7 @@ func BindExpression(op *session.Operation, binder *analyze.Binder, auth RecipeAu
 	var forbidden error
 	plan.WalkExpression(definition, func(node expr.Expr) {
 		if column, ok := node.(plan.ColumnExpr); ok && column.Virtual != nil {
-			forbidden = sqlError("0A000", "statistics creation on virtual generated columns is not supported")
+			forbidden = sqlstate.New("0A000", "statistics creation on virtual generated columns is not supported")
 		}
 	})
 	if forbidden != nil {
@@ -42,10 +44,10 @@ func BindExpression(op *session.Operation, binder *analyze.Binder, auth RecipeAu
 	for _, slot := range binder.Query.Sources[0].Uses {
 		attr := parent.Attributes[slot]
 		if attr <= 0 {
-			return catalog.StatisticsExpression{}, sqlError("0A000", "statistics creation on system columns is not supported")
+			return catalog.StatisticsExpression{}, sqlstate.New("0A000", "statistics creation on system columns is not supported")
 		}
 		if parent.ColumnMeta.Generations[attr].Kind == catalog.GenerationVirtual {
-			return catalog.StatisticsExpression{}, sqlError("0A000", "statistics creation on virtual generated columns is not supported")
+			return catalog.StatisticsExpression{}, sqlstate.New("0A000", "statistics creation on virtual generated columns is not supported")
 		}
 		address := parent.Address()
 		address.SubID = attr

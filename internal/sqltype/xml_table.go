@@ -41,7 +41,7 @@ func (t *XMLTableInvocation) Column(ctx context.Context, index int, usage Usage,
 	if err != nil {
 		var cardinality *xml.TableCardinalityError
 		if errors.As(err, &cardinality) {
-			return Value{}, false, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "21000", Message: err.Error()}
+			return Value{}, false, sqlstate.New("21000", err.Error())
 		}
 		return Value{}, false, xmlInputError(err, env)
 	}

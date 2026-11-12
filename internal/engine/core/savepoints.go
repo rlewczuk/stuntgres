@@ -8,6 +8,8 @@ import (
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func captureSavepoint(t *session.TransactionOwner, name string) session.SavepointMark {
@@ -136,7 +138,7 @@ func (s *StatementScope) executeSavepoint(control *parser.SavepointControl, coun
 		}
 	}
 	if control.Kind != parser.CreateSavepoint && position < 0 {
-		return Result{}, SQLError("3B001", fmt.Sprintf("savepoint \"%s\" does not exist", control.Name.Text))
+		return Result{}, sqlstate.New("3B001", fmt.Sprintf("savepoint \"%s\" does not exist", control.Name.Text))
 	}
 	kind := 0
 	if control.Kind == parser.RollbackSavepoint {
@@ -169,7 +171,7 @@ func (s *StatementScope) executeSavepoint(control *parser.SavepointControl, coun
 			return Result{}, ids.ErrCatalogReplaced
 		}
 		if control.Kind != parser.CreateSavepoint && position < 0 {
-			return Result{}, SQLError("3B001", fmt.Sprintf("savepoint \"%s\" does not exist", control.Name.Text))
+			return Result{}, sqlstate.New("3B001", fmt.Sprintf("savepoint \"%s\" does not exist", control.Name.Text))
 		}
 		if (t.IdentityCaptured || t.Session.Settings.RoleAction.Present) && (control.Kind == parser.CreateSavepoint || control.Kind == parser.RollbackSavepoint) {
 			// Reserve failed-preflight restoration and remaining boundaries.

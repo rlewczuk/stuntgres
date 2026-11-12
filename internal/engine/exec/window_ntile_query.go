@@ -5,6 +5,8 @@ import (
 
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // One state per actual call, reset at partition boundaries. A zero bucket means
@@ -17,7 +19,7 @@ type WindowNtileState struct {
 
 func (s *WindowNtileState) Initialize(total, buckets int64) error {
 	if buckets <= 0 {
-		return sqlError("22014", "argument of ntile must be greater than zero")
+		return sqlstate.New("22014", "argument of ntile must be greater than zero")
 	}
 	s.Bucket, s.Members = 1, 0
 	s.Boundary = total / buckets

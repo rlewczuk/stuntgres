@@ -75,7 +75,7 @@ func AlterTableLocked(e *core.Engine, scope *core.StatementScope, op *session.Op
 		}()
 	}
 	if s.Materialized && old.RelationKind != catalog.MaterializedViewRelation {
-		return fail(core.SQLError("42809", fmt.Sprintf(`"%s" is not a materialized view`, old.Name())))
+		return fail(sqlstate.New("42809", fmt.Sprintf(`"%s" is not a materialized view`, old.Name())))
 	}
 	if err := scope.ConstraintPendingPreflight(auth.Catalog, old.Address(), "ALTER TABLE"); err != nil {
 		return fail(err)
@@ -86,7 +86,7 @@ func AlterTableLocked(e *core.Engine, scope *core.StatementScope, op *session.Op
 	if old.RelationKind != catalog.ForeignRelation && catalog.HierarchyRelation(old) {
 		for _, action := range s.Actions {
 			if action.Action == parser.SetColumnDefault || action.Action == parser.DropColumnDefault {
-				return fail(core.SQLError("0A000", "altering partition hierarchies is unsupported"))
+				return fail(sqlstate.New("0A000", "altering partition hierarchies is unsupported"))
 			}
 		}
 	}
@@ -929,7 +929,7 @@ func AlterTableLocked(e *core.Engine, scope *core.StatementScope, op *session.Op
 		}
 		plan := inheritancePlan(scope)
 		if plan != nil && !plan.Descendant && plan.Only && len(plan.Targets) > 1 && selected.Recursive() {
-			return core.Result{}, core.SQLError("42P16", "constraint must be validated on child tables too")
+			return core.Result{}, sqlstate.New("42P16", "constraint must be validated on child tables too")
 		}
 		next = promoted
 		plan.RecordAction(before, next, action)

@@ -10,6 +10,8 @@ import (
 	"stuntgres/internal/engine/proc"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // plQueryRows is an open query-FOR producer under the loop's lexical
@@ -85,7 +87,7 @@ func (q *plQueryRows) open(f *proc.PLFrame, in proc.PLInstruction) (err error) {
 	}
 	s.Expected = &description
 	if !nestedTupleStatement(query) {
-		return q.Close(q.queryError(SQLError("42P11", "cannot open "+RoutineCommandTag(query)+" query as cursor")))
+		return q.Close(q.queryError(sqlstate.New("42P11", "cannot open "+RoutineCommandTag(query)+" query as cursor")))
 	}
 	finishCommand, err := s.BeginRoutineCommand()
 	if err != nil {

@@ -17,6 +17,8 @@ import (
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type EndResult struct{ Committed bool }
@@ -494,7 +496,7 @@ func (s *StatementScope) execute(stmt parser.Statement, count int, importFrame F
 	}
 	base, counted, insert, ok := session.ClassifyCommandTag(stmt, before)
 	if !ok {
-		return Result{}, SQLError("0A000", "statement command tag is not supported")
+		return Result{}, sqlstate.New("0A000", "statement command tag is not supported")
 	}
 	defer func() {
 		if err != nil || result.CommandTag != "" {
@@ -572,7 +574,7 @@ func (s *StatementScope) execute(stmt parser.Statement, count int, importFrame F
 			return Result{}, err
 		}
 		if len(cluster.Table.Parts) == 0 && s.Owner.InBlock() {
-			return Result{}, SQLError("25001", "CLUSTER cannot run inside a transaction block")
+			return Result{}, sqlstate.New("25001", "CLUSTER cannot run inside a transaction block")
 		}
 		// Target work chooses its grant-time frontier; bare CLUSTER must not
 		// retain one database-wide statement snapshot or journal.

@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func PhysicalImportedIndexMatches(source *catalog.Relation, constructor *PhysicalNotNullConstructor, current *catalog.Relation, primary *catalog.UniqueConstraint) bool {
@@ -24,7 +26,7 @@ func PhysicalImportedIndexMatches(source *catalog.Relation, constructor *Physica
 }
 
 func ValidateDeferredPhysicalPrimary(constructor *PhysicalNotNullConstructor, current *catalog.Relation) error {
-	reject := func() error { return sqlError("0A000", RestorePhysicalNotNullBoundary) }
+	reject := func() error { return sqlstate.New("0A000", RestorePhysicalNotNullBoundary) }
 	definition := constructor.Deferred
 	var primary *catalog.UniqueConstraint
 	for i := range current.Constraints.Unique {
@@ -98,7 +100,7 @@ func DeferredPhysicalPrimaryShape(op *session.Operation, raw *parser.AlterTable,
 	}
 	definition := raw.Actions[0].Unique
 	if !raw.Only || raw.IfExists || len(raw.Name.Parts) != 2 || definition == nil || !definition.Primary || definition.NullsNotDistinct || definition.Name.Text == "" || len(definition.Columns) == 0 || pair.Position != len(pair.Repairs) || pair.Primary != nil || pair.Op != op {
-		return false, sqlError("0A000", RestorePhysicalNotNullBoundary)
+		return false, sqlstate.New("0A000", RestorePhysicalNotNullBoundary)
 	}
 	return true, nil
 }
@@ -110,7 +112,7 @@ func DeferredPhysicalPrimaryShape(op *session.Operation, raw *parser.AlterTable,
 // primary key (or as an INCLUDE payload key).
 func PrepareDeferredPhysicalPrimary(view catalog.Read, ref ids.ObjectRef, raw *parser.AlterTable, pair *RestoredPhysicalNotNull) (*PhysicalNotNullConstructor, error) {
 	reject := func() (*PhysicalNotNullConstructor, error) {
-		return nil, sqlError("0A000", RestorePhysicalNotNullBoundary)
+		return nil, sqlstate.New("0A000", RestorePhysicalNotNullBoundary)
 	}
 	definition := raw.Actions[0].Unique
 	old := pair.Current

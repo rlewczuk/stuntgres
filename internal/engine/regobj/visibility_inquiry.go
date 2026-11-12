@@ -9,6 +9,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // VisibilityInquiry answers the pg_*_is_visible and collation-version
@@ -31,7 +33,7 @@ func VisibilityInquiry(view catalog.Read, relations, others []ids.ObjectAddress,
 			if kind == functions.DatabaseCollationVersionInquiry {
 				objectKind = "database"
 			}
-			return sqltype.Value{}, sqlError("42704", fmt.Sprintf("%s with OID %d does not exist", objectKind, oid))
+			return sqltype.Value{}, sqlstate.New("42704", fmt.Sprintf("%s with OID %d does not exist", objectKind, oid))
 		}
 		return sqltype.Null(result), nil
 	}

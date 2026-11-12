@@ -81,7 +81,7 @@ func CheckTempTablespaceCreation(view access.View, env access.Environment, desti
 		return err
 	}
 	if destination == 1664 {
-		return sqlError("22023", "only shared relations can be placed in pg_global tablespace")
+		return sqlstate.New("22023", "only shared relations can be placed in pg_global tablespace")
 	}
 	return nil
 }

@@ -5,6 +5,8 @@ import (
 	"stuntgres/internal/engine/dump"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // RestoreGenerationBoundary rejects a SET EXPRESSION that does not pair a
@@ -75,7 +77,7 @@ func RestoredGenerationShape(raw *parser.AlterTable) bool {
 // permanent relation, only when it pairs the placeholder captured for the
 // same generation, type and kind; relations validates the relation.
 func PairRestoredGeneration(view catalog.Read, relations catalog.Provider, ref ids.ObjectRef, raw *parser.AlterTable, origins map[RestoredGenerationKey]RestoredGenerationRecipe) error {
-	reject := func() error { return sqlError("0A000", RestoreGenerationBoundary) }
+	reject := func() error { return sqlstate.New("0A000", RestoreGenerationBoundary) }
 	tbl, ok := view.Relation(ref.Address)
 	if !ok {
 		return reject()
@@ -120,7 +122,7 @@ func CaptureRestoredGeneration(view catalog.Read, ref ids.ObjectRef, raw *parser
 // restorable scalar expression. The root separately admits guarded fresh local
 // or recursive checks, or enforces connected generation-repair authority.
 func RestoredCheckShape(raw *parser.AlterTable) error {
-	reject := func() error { return sqlError("0A000", RestoreInheritedCheckBoundary) }
+	reject := func() error { return sqlstate.New("0A000", RestoreInheritedCheckBoundary) }
 	if raw.IfExists || len(raw.Name.Parts) != 2 || len(raw.Actions) != 1 {
 		return reject()
 	}
@@ -135,7 +137,7 @@ func RestoredCheckShape(raw *parser.AlterTable) error {
 // permanent ordinary table with a valid inheritance graph, only when one of
 // repairs is still current, valid under relations, and connected to it.
 func InheritedCheckRecipe(view catalog.Read, relations catalog.Provider, ref ids.ObjectRef, repairs []RestoredGenerationRecipe) error {
-	reject := func() error { return sqlError("0A000", RestoreInheritedCheckBoundary) }
+	reject := func() error { return sqlstate.New("0A000", RestoreInheritedCheckBoundary) }
 	target, ok := view.Relation(ref.Address)
 	if !ok || target.RelationKind != catalog.TableRelation || target.Partition != nil || target.Membership != nil {
 		return reject()

@@ -46,28 +46,28 @@ func StageDropRoutine(h DDLHost, auth ddl.Authority, s *parser.DropRoutine) erro
 				continue
 			}
 			if !target.SignatureSpecified {
-				return sqlError("42883", fmt.Sprintf(`could not find a %s named "%s"`, noun, display))
+				return sqlstate.New("42883", fmt.Sprintf(`could not find a %s named "%s"`, noun, display))
 			}
 			if s.Kind == "aggregate" && canonical == "" {
 				canonical = "*"
 			}
-			return sqlError("42883", noun+" "+display+"("+canonical+") does not exist")
+			return sqlstate.New("42883", noun+" "+display+"("+canonical+") does not exist")
 		}
 		if count > 1 {
-			diagnostic := sqlError("42725", fmt.Sprintf(`%s name "%s" is not unique`, s.Kind, display)).(*sqlstate.Error)
+			diagnostic := sqlstate.New("42725", fmt.Sprintf(`%s name "%s" is not unique`, s.Kind, display))
 			if !target.SignatureSpecified {
 				diagnostic.Hint = "Specify the argument list to select the " + s.Kind + " unambiguously."
 			}
 			return diagnostic
 		}
 		if s.Kind == "procedure" && d.RoutineKind != catalog.ProcedureRoutine || s.Kind == "function" && d.RoutineKind == catalog.ProcedureRoutine {
-			return sqlError("42809", display+"("+canonical+") is not a "+noun)
+			return sqlstate.New("42809", display+"("+canonical+") is not a "+noun)
 		}
 		if s.Kind == "aggregate" && d.RoutineKind != catalog.AggregateRoutine {
-			return sqlError("42809", "function "+display+"("+canonical+") is not an aggregate")
+			return sqlstate.New("42809", "function "+display+"("+canonical+") is not an aggregate")
 		}
 		if s.Kind == "function" && d.RoutineKind == catalog.AggregateRoutine {
-			diagnostic := sqlError("42809", fmt.Sprintf(`"%s" is an aggregate function`, display)).(*sqlstate.Error)
+			diagnostic := sqlstate.New("42809", fmt.Sprintf(`"%s" is an aggregate function`, display))
 			diagnostic.Hint = "Use DROP AGGREGATE to drop aggregate functions."
 			return diagnostic
 		}
@@ -75,7 +75,7 @@ func StageDropRoutine(h DDLHost, auth ddl.Authority, s *parser.DropRoutine) erro
 		if !namespaceOwner {
 			if err := ddl.Check(h, auth, access.Requirement{Object: ddl.ObjectRef(h, auth, d.Address()), OwnerOnly: true}); err != nil {
 				if diagnostic, ok := err.(*sqlstate.Error); ok && diagnostic.Code == "42501" {
-					return sqlError("42501", "must be owner of "+noun+" "+display)
+					return sqlstate.New("42501", "must be owner of "+noun+" "+display)
 				}
 				return err
 			}
@@ -89,19 +89,19 @@ func StageDropRoutine(h DDLHost, auth ddl.Authority, s *parser.DropRoutine) erro
 			if err != nil {
 				return err
 			}
-			diagnostic := sqlError("2BP01", "cannot drop "+object+" because "+typeObject+" requires it").(*sqlstate.Error)
+			diagnostic := sqlstate.New("2BP01", "cannot drop "+object+" because "+typeObject+" requires it")
 			diagnostic.Hint = "You can drop " + typeObject + " instead."
 			return diagnostic
 		}
 		if d.Pinned() {
-			return sqlError("2BP01", "cannot drop "+object+" because it is required by the database system")
+			return sqlstate.New("2BP01", "cannot drop "+object+" because it is required by the database system")
 		}
 		if d.Extension != (ids.ObjectAddress{}) {
 			ext, ok := h.AccessView(auth).Catalog.Descriptor(d.Extension)
 			if !ok {
 				return fmt.Errorf("stuntgres: routine extension is absent")
 			}
-			diagnostic := sqlError("2BP01", "cannot drop "+object+" because extension "+ext.Name()+" requires it").(*sqlstate.Error)
+			diagnostic := sqlstate.New("2BP01", "cannot drop "+object+" because extension "+ext.Name()+" requires it")
 			diagnostic.Hint = "You can drop extension " + ext.Name() + " instead."
 			return diagnostic
 		}

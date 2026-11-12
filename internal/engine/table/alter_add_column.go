@@ -93,18 +93,18 @@ func AddColumnCandidate(h AlterHost, auth ddl.Authority, old *catalog.Relation, 
 		return fail(fmt.Errorf("stuntgres: missing ADD column declaration"))
 	}
 	if old.RelationKind != catalog.CompositeRelation && catalog.IsSystemColumn(column.Name) {
-		return fail(sqlError("42701", fmt.Sprintf(`column name "%s" conflicts with a system column name`, column.Name)))
+		return fail(sqlstate.New("42701", fmt.Sprintf(`column name "%s" conflicts with a system column name`, column.Name)))
 	}
 	if _, exists := old.Index[column.Name]; exists {
 		message := fmt.Sprintf(`column "%s" of relation "%s" already exists`, column.Name, old.Name())
 		if !action.IfNotExists {
-			return fail(sqlError("42701", message))
+			return fail(sqlstate.New("42701", message))
 		}
 		h.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "42701", Message: message + ", skipping"})
 		return old, AddedColumn{}, nil
 	}
 	if old.ColumnMeta.HighWater >= 1600 {
-		return fail(sqlError("54011", "tables can have at most 1600 columns"))
+		return fail(sqlstate.New("54011", "tables can have at most 1600 columns"))
 	}
 	if view.Catalog.Epoch() != h.LiveEpoch() {
 		return fail(ids.ErrCatalogReplaced)
@@ -136,7 +136,7 @@ func AddColumnCandidate(h AlterHost, auth ddl.Authority, old *catalog.Relation, 
 		return fail(err)
 	}
 	if declaration.Identity != nil {
-		return fail(insertError("0A000", "ADD COLUMN identity declarations are unsupported", declaration.Identity.Pos))
+		return fail(sqlstate.NewAt("0A000", "ADD COLUMN identity declarations are unsupported", declaration.Identity.Pos.Character))
 	}
 	attribute := old.ColumnMeta.HighWater + 1
 	next := *old

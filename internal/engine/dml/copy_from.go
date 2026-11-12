@@ -45,7 +45,7 @@ func (s *CopyFromState) admit(evaluation *exec.Context) (bool, error) {
 			s.Progress.Skipped.Add(1)
 		}
 		if s.Options.RejectLimit > 0 && s.Rejected > s.Options.RejectLimit {
-			return false, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22P02", Message: fmt.Sprintf("skipped more than REJECT_LIMIT (%d) rows due to data type incompatibility", s.Options.RejectLimit)}
+			return false, sqlstate.New("22P02", fmt.Sprintf("skipped more than REJECT_LIMIT (%d) rows due to data type incompatibility", s.Options.RejectLimit))
 		}
 		return false, nil
 	}

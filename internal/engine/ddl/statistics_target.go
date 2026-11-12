@@ -13,7 +13,7 @@ import (
 func StageAlterStatisticsTarget(h StatisticsHost, auth Authority, s *parser.AlterStatisticsTarget) error {
 	target := s.Target
 	if target < -1 {
-		return sqlError("22023", fmt.Sprintf("statistics target %d is too low", target))
+		return sqlstate.New("22023", fmt.Sprintf("statistics target %d is too low", target))
 	}
 	if target > 10000 {
 		h.EmitNotice(session.LevelWarning, sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "22023", Message: "lowering statistics target to 10000"})
@@ -31,7 +31,7 @@ func StageAlterStatisticsTarget(h StatisticsHost, auth Authority, s *parser.Alte
 	if err := Check(h, auth, access.Requirement{Object: ObjectRef(h, auth, d.Address()), OwnerOnly: true}); err != nil {
 		var diagnostic *sqlstate.Error
 		if errors.As(err, &diagnostic) && diagnostic.Code == "42501" {
-			return sqlError("42501", "must be owner of statistics object "+catalog.ObjectNameText(s.Name))
+			return sqlstate.New("42501", "must be owner of statistics object "+catalog.ObjectNameText(s.Name))
 		}
 		return err
 	}

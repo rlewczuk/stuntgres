@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func BindPosix(b Binder, raw parser.OperatorExpr) (expr.Expr, error) {
@@ -25,7 +27,7 @@ func BindPosix(b Binder, raw parser.OperatorExpr) (expr.Expr, error) {
 		return nil, err
 	}
 	if !visible || (!PatternTextType(left.Usage.Type) && !left.Usage.Type.IsCitext()) || (!PatternTextType(right.Usage.Type) && !right.Usage.Type.IsCitext()) {
-		return nil, OperatorError(sqlError("42883", "operator does not exist"), left.Usage.Type, right.Usage.Type, raw)
+		return nil, OperatorError(sqlstate.New("42883", "operator does not exist"), left.Usage.Type, right.Usage.Type, raw)
 	}
 	l, r, err := CoercePatternArguments(b, left, right, b.Type(sqltype.Text).Usage())
 	if err != nil {

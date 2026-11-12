@@ -3,6 +3,8 @@ package table
 import (
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Target is how a statement admits the relation it targets, decided from its
@@ -83,7 +85,7 @@ func TargetAdmission(stmt parser.Statement, execute bool) (Target, bool, error) 
 			name := v.Name
 			if v.Kind == parser.CommentColumn {
 				if len(name.Parts) < 2 {
-					return Target{}, false, sqlError("42601", "column name must be qualified")
+					return Target{}, false, sqlstate.New("42601", "column name must be qualified")
 				}
 				name.Parts = name.Parts[:len(name.Parts)-1]
 			}

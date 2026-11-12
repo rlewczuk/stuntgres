@@ -26,7 +26,7 @@ func findUtilityConversion(h StageHost, auth ddl.Authority, name parser.ObjectNa
 			return d, nil
 		}
 	}
-	return nil, sqlError("42704", fmt.Sprintf(`conversion "%s" does not exist`, catalog.ObjectNameText(name)))
+	return nil, sqlstate.New("42704", fmt.Sprintf(`conversion "%s" does not exist`, catalog.ObjectNameText(name)))
 }
 
 func StageCreateConversionLocked(h StageHost, auth ddl.Authority, s *parser.CreateConversion) error {
@@ -39,14 +39,14 @@ func StageCreateConversionLocked(h StageHost, auth ddl.Authority, s *parser.Crea
 	}
 	source := sqltype.EncodingID(s.Source)
 	if source < 0 {
-		return sqlError("42704", fmt.Sprintf(`source encoding "%s" does not exist`, s.Source))
+		return sqlstate.New("42704", fmt.Sprintf(`source encoding "%s" does not exist`, s.Source))
 	}
 	destination := sqltype.EncodingID(s.Destination)
 	if destination < 0 {
-		return sqlError("42704", fmt.Sprintf(`destination encoding "%s" does not exist`, s.Destination))
+		return sqlstate.New("42704", fmt.Sprintf(`destination encoding "%s" does not exist`, s.Destination))
 	}
 	if source == 0 || destination == 0 {
-		return sqlError("42P17", `encoding conversion to or from "SQL_ASCII" is not supported`)
+		return sqlstate.New("42P17", `encoding conversion to or from "SQL_ASCII" is not supported`)
 	}
 	procedure, err := h.LookupFunction(auth, s.Function, catalog.ConversionSignature)
 	if err != nil {
@@ -54,19 +54,19 @@ func StageCreateConversionLocked(h StageHost, auth ddl.Authority, s *parser.Crea
 	}
 	functionName := catalog.ObjectNameText(s.Function)
 	if procedure == nil {
-		return sqlError("42883", "function "+functionName+"(integer, integer, cstring, internal, integer, boolean) does not exist")
+		return sqlstate.New("42883", "function "+functionName+"(integer, integer, cstring, internal, integer, boolean) does not exist")
 	}
 	if procedure.Result != 23 {
-		return sqlError("42P17", "encoding conversion function "+functionName+" must return type integer")
+		return sqlstate.New("42P17", "encoding conversion function "+functionName+" must return type integer")
 	}
 	if err = ddl.Check(h, auth, access.Requirement{Object: ddl.ObjectRef(h, auth, procedure.Address()), Privileges: authorization.ExecutePrivilege}); err != nil {
 		if d, ok := err.(*sqlstate.Error); ok && d.Code == "42501" {
-			return sqlError("42501", "permission denied for function "+functionName)
+			return sqlstate.New("42501", "permission denied for function "+functionName)
 		}
 		return err
 	}
 	if procedure.Conversion.Name() == "" {
-		return sqlError("0A000", "encoding conversion routine has no registered provider")
+		return sqlstate.New("0A000", "encoding conversion routine has no registered provider")
 	}
 	_, consumed, err := procedure.Conversion.Convert(h.Context(), "", source, destination)
 	if err != nil {
@@ -78,12 +78,12 @@ func StageCreateConversionLocked(h StageHost, auth ddl.Authority, s *parser.Crea
 	object := s.Name.Parts[len(s.Name.Parts)-1].Text
 	key := ids.NameKey{ClassID: ids.ConversionClassID, Namespace: namespace.Address, Name: object}
 	if h.Stage().LookupName(key) != (ids.ObjectAddress{}) {
-		return sqlError("42710", fmt.Sprintf(`conversion "%s" already exists`, object))
+		return sqlstate.New("42710", fmt.Sprintf(`conversion "%s" already exists`, object))
 	}
 	if s.Default {
 		for _, descriptor := range h.StageRead().Descriptors() {
 			if d, ok := descriptor.(*catalog.Conversion); ok && d.Namespace() == namespace.Address && d.Source == source && d.Destination == destination && d.DefaultConversion {
-				return sqlError("42710", "default conversion for "+sqltype.EncodingName(source)+" to "+sqltype.EncodingName(destination)+" already exists")
+				return sqlstate.New("42710", "default conversion for "+sqltype.EncodingName(source)+" to "+sqltype.EncodingName(destination)+" already exists")
 			}
 		}
 	}
@@ -130,7 +130,7 @@ func StageAlterConversionLocked(h StageHost, auth ddl.Authority, s *parser.Alter
 		sourceNamespace := view.Catalog.MustNamespace(d.Namespace())
 		targetNamespace := view.Catalog.MustNamespace(destination.Address)
 		if sourceNamespace.Temporary != (ids.SessionToken{}) || targetNamespace.Temporary != (ids.SessionToken{}) {
-			return sqlError("0A000", "cannot move objects into or out of temporary schemas")
+			return sqlstate.New("0A000", "cannot move objects into or out of temporary schemas")
 		}
 	}
 	ref := ddl.ObjectRef(h, auth, d.Address())
@@ -158,7 +158,7 @@ func StageAlterConversionLocked(h StageHost, auth ddl.Authority, s *parser.Alter
 		return fmt.Errorf("stuntgres: invalid conversion alteration")
 	}
 	if address := h.Stage().LookupName(catalog.DescriptorNameKey(&next)); address != (ids.ObjectAddress{}) && (address != d.Address() || s.Action == "rename") {
-		return sqlError("42710", fmt.Sprintf(`conversion "%s" already exists in schema "%s"`, next.Name(), view.Catalog.Get(next.Namespace()).Name()))
+		return sqlstate.New("42710", fmt.Sprintf(`conversion "%s" already exists in schema "%s"`, next.Name(), view.Catalog.Get(next.Namespace()).Name()))
 	}
 	// CREATE alone checks default-pair uniqueness; legal schema moves may leave
 	// multiple defaults and must never be rejected by a universal invariant.
@@ -186,7 +186,7 @@ func StageDropConversionLocked(h StageHost, auth ddl.Authority, s *parser.DropCo
 		}
 		if err = ddl.Check(h, auth, access.Requirement{Object: ddl.ObjectRef(h, auth, d.Address()), OwnerOnly: true}); err != nil {
 			if diagnostic, ok := err.(*sqlstate.Error); ok && diagnostic.Code == "42501" {
-				return sqlError("42501", "must be owner of conversion "+catalog.ObjectNameText(name))
+				return sqlstate.New("42501", "must be owner of conversion "+catalog.ObjectNameText(name))
 			}
 			return err
 		}
@@ -195,7 +195,7 @@ func StageDropConversionLocked(h StageHost, auth ddl.Authority, s *parser.DropCo
 			if pathErr != nil {
 				return pathErr
 			}
-			return sqlError("2BP01", "cannot drop "+object+" because it is required by the database system")
+			return sqlstate.New("2BP01", "cannot drop "+object+" because it is required by the database system")
 		}
 		if !seen[d.Address()] {
 			seen[d.Address()] = true

@@ -5,6 +5,8 @@ import (
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Called under Engine.mu after namespace relation collisions have been checked.
@@ -17,7 +19,7 @@ func StageBackingIndexRename(stage DescriptorStage, index *catalog.Relation) err
 	}
 	collision := func(name string) error {
 		if name == index.Name() {
-			return sqlError("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, name, parent.Name()))
+			return sqlstate.New("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, name, parent.Name()))
 		}
 		return nil
 	}

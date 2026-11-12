@@ -8,7 +8,7 @@ import (
 )
 
 func failure(code, message string) *sqlstate.Error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message}
+	return sqlstate.New(code, message)
 }
 func ValidateSlotName(name string) error {
 	if len(name) == 0 {

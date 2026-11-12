@@ -7,6 +7,8 @@ import (
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // PartitionRenameOrder captures the selected breadth-first closure, with each
@@ -33,7 +35,7 @@ func PartitionRenameOrder(view catalog.Read, root *catalog.Relation, selectChild
 
 func PartitionRenameOnly(children []ids.ObjectAddress, column string) error {
 	if len(children) != 0 {
-		return sqlError("42P16", fmt.Sprintf(`inherited column "%s" must be renamed in child tables too`, column))
+		return sqlstate.New("42P16", fmt.Sprintf(`inherited column "%s" must be renamed in child tables too`, column))
 	}
 	return nil
 }
@@ -43,13 +45,13 @@ func PartitionRenameOnly(children []ids.ObjectAddress, column string) error {
 // parent contribution, so inherited eligibility precedes destination collision.
 func RenamePartitionColumn(old *catalog.Relation, column, destination string, addressed bool) (*catalog.Relation, error) {
 	if catalog.IsSystemColumn(column) {
-		return nil, sqlError("0A000", fmt.Sprintf(`cannot rename system column "%s"`, column))
+		return nil, sqlstate.New("0A000", fmt.Sprintf(`cannot rename system column "%s"`, column))
 	}
 	if _, exists := old.Index[column]; !exists {
-		return nil, sqlError("42703", fmt.Sprintf(`column "%s" does not exist`, column))
+		return nil, sqlstate.New("42703", fmt.Sprintf(`column "%s" does not exist`, column))
 	}
 	if addressed && old.Membership != nil {
-		return nil, sqlError("42P16", fmt.Sprintf(`cannot rename inherited column "%s"`, column))
+		return nil, sqlstate.New("42P16", fmt.Sprintf(`cannot rename inherited column "%s"`, column))
 	}
 	next, err := RenameColumnCandidate(old, column, destination)
 	if err == nil {

@@ -49,7 +49,7 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 			hypothetical, err = aggregateOptionBoolean(option)
 			if err == nil && hypothetical {
 				if !s.Ordered {
-					return sqlError("42P13", "only ordered-set aggregates can be hypothetical")
+					return sqlstate.New("42P13", "only ordered-set aggregates can be hypothetical")
 				}
 				definition.Kind = "h"
 			}
@@ -94,10 +94,10 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 				case "unsafe":
 					parallel = 'u'
 				default:
-					err = sqlError("42601", `parameter "parallel" must be SAFE, RESTRICTED, or UNSAFE`)
+					err = sqlstate.New("42601", `parameter "parallel" must be SAFE, RESTRICTED, or UNSAFE`)
 				}
 			} else {
-				err = sqlError("42601", `parameter "parallel" must be SAFE, RESTRICTED, or UNSAFE`)
+				err = sqlstate.New("42601", `parameter "parallel" must be SAFE, RESTRICTED, or UNSAFE`)
 			}
 		case "initcond":
 			definition.Initial, err = aggregateInitialText(option)
@@ -118,17 +118,17 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 		}
 	}
 	if stateSyntax.Name == "" {
-		return sqlError("42P13", "aggregate stype must be specified")
+		return sqlstate.New("42P13", "aggregate stype must be specified")
 	}
 	if len(support.Parts) == 0 {
-		return sqlError("42P13", "aggregate sfunc must be specified")
+		return sqlstate.New("42P13", "aggregate sfunc must be specified")
 	}
 	if movingSyntax.Name != "" {
 		if len(movingName.Parts) == 0 {
-			return sqlError("42P13", "aggregate msfunc must be specified when mstype is specified")
+			return sqlstate.New("42P13", "aggregate msfunc must be specified when mstype is specified")
 		}
 		if len(inverseName.Parts) == 0 {
-			return sqlError("42P13", "aggregate minvfunc must be specified when mstype is specified")
+			return sqlstate.New("42P13", "aggregate minvfunc must be specified when mstype is specified")
 		}
 	} else {
 		for _, option := range []struct {
@@ -140,7 +140,7 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 			{"minitcond", definition.HasMovingInitial},
 		} {
 			if option.present {
-				return sqlError("42P13", "aggregate "+option.name+" must not be specified without mstype")
+				return sqlstate.New("42P13", "aggregate "+option.name+" must not be specified without mstype")
 			}
 		}
 	}
@@ -165,7 +165,7 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 		return err
 	}
 	if !inputs[0].Type.Concrete() && inputs[0].Type.ID() != 2281 {
-		return sqlError("0A000", "aggregate state type must be concrete")
+		return sqlstate.New("0A000", "aggregate state type must be concrete")
 	}
 	if inputs[0].Type.ID() == 2281 {
 		av := h.AccessView(auth)
@@ -174,14 +174,14 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 			return e
 		}
 		if !actor.Superuser {
-			return sqlError("42P13", "aggregate transition data type cannot be internal")
+			return sqlstate.New("42P13", "aggregate transition data type cannot be internal")
 		}
 	}
 	if (len(additional[3].Parts) == 0) != (len(additional[4].Parts) == 0) {
-		return sqlError("42P13", "must specify both or neither of serialization and deserialization functions")
+		return sqlstate.New("42P13", "must specify both or neither of serialization and deserialization functions")
 	}
 	if len(additional[3].Parts) != 0 && inputs[0].Type.ID() != 2281 {
-		return sqlError("42P13", "serialization functions may be specified only when the aggregate transition data type is internal")
+		return sqlstate.New("42P13", "serialization functions may be specified only when the aggregate transition data type is internal")
 	}
 	signature := make([]string, len(s.Arguments))
 	variadic := false
@@ -191,7 +191,7 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 		}
 		for _, prior := range s.Arguments[:i] {
 			if prior.Name.Text == argument.Name.Text {
-				return sqlError("42P13", fmt.Sprintf("parameter name %q used more than once", argument.Name.Text))
+				return sqlstate.New("42P13", fmt.Sprintf("parameter name %q used more than once", argument.Name.Text))
 			}
 		}
 	}
@@ -247,14 +247,14 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 	}
 	// Function parameter rules precede aggregate-specific variadic restrictions.
 	if s.Ordered && variadic && declarations[len(declarations)-1].Type.ID() != 2276 {
-		return sqlError("0A000", "a variadic ordered-set aggregate must use VARIADIC type ANY")
+		return sqlstate.New("0A000", "a variadic ordered-set aggregate must use VARIADIC type ANY")
 	}
 	if len(declarations) > 99 {
-		return sqlError("54023", "aggregates cannot have more than 99 arguments")
+		return sqlstate.New("54023", "aggregates cannot have more than 99 arguments")
 	}
 	direct := s.DirectArgs
 	if direct < 0 || direct > len(declarations) {
-		return sqlError("42P13", "invalid aggregate direct argument count")
+		return sqlstate.New("42P13", "invalid aggregate direct argument count")
 	}
 	rows := declarations[direct:]
 	if variadic && direct == len(declarations) {
@@ -262,14 +262,14 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 	}
 	if definition.Kind == "h" {
 		if variadic && direct != len(declarations) {
-			return sqlError("42P13", "a hypothetical-set aggregate must have direct arguments matching its aggregated arguments")
+			return sqlstate.New("42P13", "a hypothetical-set aggregate must have direct arguments matching its aggregated arguments")
 		}
 		if direct < len(rows) {
-			return sqlError("42P13", "a hypothetical-set aggregate must have direct arguments matching its aggregated arguments")
+			return sqlstate.New("42P13", "a hypothetical-set aggregate must have direct arguments matching its aggregated arguments")
 		}
 		for i, row := range rows {
 			if declarations[direct-len(rows)+i].Type != row.Type {
-				return sqlError("42P13", "a hypothetical-set aggregate must have direct arguments matching its aggregated arguments")
+				return sqlstate.New("42P13", "a hypothetical-set aggregate must have direct arguments matching its aggregated arguments")
 			}
 		}
 	}
@@ -284,7 +284,7 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 	}
 	diagnosticName := catalog.ObjectNameText(support) + "(" + strings.Join(types, ", ") + ")"
 	if function.Builtin != nil && function.Builtin.ReturnsSet {
-		return sqlError("42804", "function "+diagnosticName+" returns a set")
+		return sqlstate.New("42804", "function "+diagnosticName+" returns a set")
 	}
 	view := h.AccessView(auth).Catalog
 	var recipe *catalog.AggregateBinaryRecipe
@@ -316,17 +316,17 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 	}
 	for i, u := range inputs {
 		if !capture(u, formals[i]) {
-			return sqlError("42804", "function "+diagnosticName+" requires run-time type coercion")
+			return sqlstate.New("42804", "function "+diagnosticName+" requires run-time type coercion")
 		}
 	}
 	if result.Type != inputs[0].Type {
-		return sqlError("42804", "return type of transition function "+catalog.ObjectNameText(support)+" is not "+inputs[0].Type.DiagnosticName())
+		return sqlstate.New("42804", "return type of transition function "+catalog.ObjectNameText(support)+" is not "+inputs[0].Type.DiagnosticName())
 	}
 	if err = ddl.Check(h, auth, access.Requirement{Object: ddl.ObjectRef(h, auth, function.Address()), Privileges: authorization.ExecutePrivilege}); err != nil {
 		return err
 	}
 	if function.Strict && !definition.HasInitial && (len(declarations) == 0 || !capture(declarations[0], inputs[0])) {
-		return sqlError("42P13", "must not omit initial value when transition function is strict and transition type is not compatible with input type")
+		return sqlstate.New("42P13", "must not omit initial value when transition function is strict and transition type is not compatible with input type")
 	}
 	for slot := 2; slot <= 4; slot++ {
 		name := additional[slot]
@@ -350,27 +350,27 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 			return e
 		}
 		if result.Type != expected {
-			return sqlError("42804", "return type of "+label+" function "+catalog.ObjectNameText(name)+" is not "+expected.DiagnosticName())
+			return sqlstate.New("42804", "return type of "+label+" function "+catalog.ObjectNameText(name)+" is not "+expected.DiagnosticName())
 		}
 		if slot == 2 && inputs[0].Type.ID() == 2281 && selected.Strict {
-			return sqlError("42P13", "combine function with transition type internal must not be declared STRICT")
+			return sqlstate.New("42P13", "combine function with transition type internal must not be declared STRICT")
 		}
 		for i, u := range arguments {
 			if !capture(u, formal[i]) {
-				return sqlError("42804", "function "+catalog.ObjectNameText(name)+" requires run-time type coercion")
+				return sqlstate.New("42804", "function "+catalog.ObjectNameText(name)+" requires run-time type coercion")
 			}
 		}
 		if err = ddl.Check(h, auth, access.Requirement{Object: ddl.ObjectRef(h, auth, selected.Address()), Privileges: authorization.ExecutePrivilege}); err != nil {
 			return err
 		}
 		if selected.RoutineDefinition() == nil && (selected.Builtin == nil || selected.Builtin.Providers == 0) && selected.Implementation == nil && !aggregateInternalSupport(selected, slot) {
-			return sqlError("0A000", "aggregate "+label+" function has no native implementation")
+			return sqlstate.New("0A000", "aggregate "+label+" function has no native implementation")
 		}
 		definition.Functions[slot] = selected.Address().ObjectID
 	}
 	if len(sortName.Parts) != 0 {
 		if len(s.Arguments) != 1 {
-			return sqlError("42P13", "sort operator can only be specified for single-argument aggregates")
+			return sqlstate.New("42P13", "sort operator can only be specified for single-argument aggregates")
 		}
 		operator, e := findUtilityOperator(h, auth, parser.OperatorSignature{Name: sortName, Left: s.Arguments[0].Type, Right: s.Arguments[0].Type})
 		if e != nil {
@@ -396,18 +396,18 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 		}
 		finalDiagnostic := catalog.ObjectNameText(finalName) + "(" + strings.Join(finalTypes, ", ") + ")"
 		if final.Builtin != nil && final.Builtin.ReturnsSet {
-			return sqlError("42804", "function "+finalDiagnostic+" returns a set")
+			return sqlstate.New("42804", "function "+finalDiagnostic+" returns a set")
 		}
 		for i, actual := range finalInputs {
 			if !capture(actual, finalFormals[i]) {
-				return sqlError("42804", "function "+finalDiagnostic+" requires run-time type coercion")
+				return sqlstate.New("42804", "function "+finalDiagnostic+" requires run-time type coercion")
 			}
 		}
 		if final.Strict && definition.FinalExtra {
-			return sqlError("42P13", "final function with extra arguments must not be declared STRICT")
+			return sqlstate.New("42P13", "final function with extra arguments must not be declared STRICT")
 		}
 		if final.RoutineDefinition() == nil && (final.Builtin == nil || final.Builtin.Providers == 0) && final.Implementation == nil {
-			return sqlError("0A000", "aggregate final function has no native implementation")
+			return sqlstate.New("0A000", "aggregate final function has no native implementation")
 		}
 		if err = ddl.Check(h, auth, access.Requirement{Object: ddl.ObjectRef(h, auth, final.Address()), Privileges: authorization.ExecutePrivilege}); err != nil {
 			return err
@@ -428,10 +428,10 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 		}
 	}
 	if inputs[0].Type.ID() == 2281 && !functions.IsAggregateContextSupport(uint32(function.Address().ObjectID)) && !aggregateInternalSupport(function, 0) {
-		return sqlError("0A000", "aggregate transition function has no aggregate-context implementation")
+		return sqlstate.New("0A000", "aggregate transition function has no aggregate-context implementation")
 	}
 	if function.RoutineDefinition() == nil && (function.Builtin == nil || function.Builtin.Providers == 0) && function.Implementation == nil && !aggregateInternalSupport(function, 0) {
-		return sqlError("0A000", "aggregate transition function has no native implementation")
+		return sqlstate.New("0A000", "aggregate transition function has no native implementation")
 	}
 	if movingSyntax.Name != "" {
 		movingInputs := append([]sqltype.Usage(nil), inputs...)
@@ -447,15 +447,15 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 			}
 			diagnostic := catalog.ObjectNameText(name) + "(" + strings.Join(names, ", ") + ")"
 			if selected.Builtin != nil && selected.Builtin.ReturnsSet {
-				return nil, result, sqlError("42804", "function "+diagnostic+" returns a set")
+				return nil, result, sqlstate.New("42804", "function "+diagnostic+" returns a set")
 			}
 			for i, source := range actual {
 				if !capture(source, declared[i]) {
-					return nil, result, sqlError("42804", "function "+diagnostic+" requires run-time type coercion")
+					return nil, result, sqlstate.New("42804", "function "+diagnostic+" requires run-time type coercion")
 				}
 			}
 			if selected.RoutineDefinition() == nil && (selected.Builtin == nil || selected.Builtin.Providers == 0) && selected.Implementation == nil {
-				return nil, result, sqlError("0A000", "aggregate support function has no native implementation")
+				return nil, result, sqlstate.New("0A000", "aggregate support function has no native implementation")
 			}
 			e = ddl.Check(h, auth, access.Requirement{Object: ddl.ObjectRef(h, auth, selected.Address()), Privileges: authorization.ExecutePrivilege})
 			return selected, result, e
@@ -465,20 +465,20 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 			return e
 		}
 		if movingResult.Type != movingInputs[0].Type {
-			return sqlError("42804", "return type of transition function "+catalog.ObjectNameText(movingName)+" is not "+movingInputs[0].Type.DiagnosticName())
+			return sqlstate.New("42804", "return type of transition function "+catalog.ObjectNameText(movingName)+" is not "+movingInputs[0].Type.DiagnosticName())
 		}
 		if moving.Strict && !definition.HasMovingInitial && (len(declarations) == 0 || !capture(declarations[0], movingInputs[0])) {
-			return sqlError("42P13", "must not omit initial value when transition function is strict and transition type is not compatible with input type")
+			return sqlstate.New("42P13", "must not omit initial value when transition function is strict and transition type is not compatible with input type")
 		}
 		inverse, inverseResult, e := selectSupport(inverseName, movingInputs)
 		if e != nil {
 			return e
 		}
 		if inverseResult.Type != movingInputs[0].Type {
-			return sqlError("42804", "return type of inverse transition function "+catalog.ObjectNameText(inverseName)+" is not "+movingInputs[0].Type.DiagnosticName())
+			return sqlstate.New("42804", "return type of inverse transition function "+catalog.ObjectNameText(inverseName)+" is not "+movingInputs[0].Type.DiagnosticName())
 		}
 		if inverse.Strict != moving.Strict {
-			return sqlError("42P13", "strictness of aggregate's forward and inverse transition functions must match")
+			return sqlstate.New("42P13", "strictness of aggregate's forward and inverse transition functions must match")
 		}
 		definition.Functions[5], definition.Functions[6] = moving.Address().ObjectID, inverse.Address().ObjectID
 		definition.MovingType = ids.OID(movingInputs[0].Type.ID())
@@ -489,12 +489,12 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 				return e
 			}
 			if final.Strict && definition.MovingFinalExtra {
-				return sqlError("42P13", "final function with extra arguments must not be declared STRICT")
+				return sqlstate.New("42P13", "final function with extra arguments must not be declared STRICT")
 			}
 			definition.Functions[7], movingResult = final.Address().ObjectID, result
 		}
 		if movingResult.Type != aggregateResult.Type {
-			return sqlError("42P13", "moving-aggregate implementation returns type "+movingResult.Type.DiagnosticName()+", but plain implementation returns type "+aggregateResult.Type.DiagnosticName())
+			return sqlstate.New("42P13", "moving-aggregate implementation returns type "+movingResult.Type.DiagnosticName()+", but plain implementation returns type "+aggregateResult.Type.DiagnosticName())
 		}
 		if definition.HasMovingInitial {
 			if err = h.ValidateAggregateInitial(auth, movingInputs[0], definition.MovingInitial, input); err != nil {
@@ -504,7 +504,7 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 	}
 	d := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID}, ObjectNamespace: ns.Address, ObjectName: s.Name.Parts[len(s.Name.Parts)-1].Text, Signature: catalog.ProcedureSignature(strings.Join(signature, ",")), RoutineKind: catalog.AggregateRoutine, Result: ids.OID(aggregateResult.Type.ID()), Owner: h.AccessView(auth).State.CurrentUser, Volatility: expr.Immutable, Display: catalog.RoutineDisplay{Language: catalog.InternalRoutineLanguage, Source: "aggregate_dummy"}, Aggregate: &catalog.OwnedAggregate{Definition: *definition}}
 	if h.DefinitionLookup(auth, catalog.DescriptorNameKey(d)) != (ids.ObjectAddress{}) {
-		return sqlError("42723", fmt.Sprintf("function %q already exists with same argument types", d.Name()))
+		return sqlstate.New("42723", fmt.Sprintf("function %q already exists with same argument types", d.Name()))
 	}
 	oid, err := h.AllocateOID()
 	if err != nil {
@@ -567,7 +567,7 @@ func aggregateInitialText(option parser.OperatorOption) (string, error) {
 	case parser.OperatorOptionNoneArgument:
 		return "none", nil
 	default:
-		return "", sqlError("42601", option.Name+" requires a parameter")
+		return "", sqlstate.New("42601", option.Name+" requires a parameter")
 	}
 }
 
@@ -606,7 +606,7 @@ func aggregateOptionBoolean(option parser.OperatorOption) (bool, error) {
 			return false, nil
 		}
 	}
-	return false, sqlError("42601", option.Name+" requires a Boolean value")
+	return false, sqlstate.New("42601", option.Name+" requires a Boolean value")
 }
 
 func aggregateModify(option parser.OperatorOption) (string, error) {
@@ -622,18 +622,18 @@ func aggregateModify(option parser.OperatorOption) (string, error) {
 	case "read_write":
 		return "w", nil
 	}
-	return "", sqlError("42601", `parameter "`+option.Name+`" must be READ_ONLY, SHAREABLE, or READ_WRITE`)
+	return "", sqlstate.New("42601", `parameter "`+option.Name+`" must be READ_ONLY, SHAREABLE, or READ_WRITE`)
 }
 
 func aggregateSpace(option parser.OperatorOption) (int32, error) {
 	if option.Kind != parser.OperatorOptionIntegerArgument {
-		return 0, sqlError("42601", option.Name+" requires an integer value")
+		return 0, sqlstate.New("42601", option.Name+" requires an integer value")
 	}
 	n, err := strconv.ParseInt(strings.TrimLeft(option.Value, "+-"), 10, 32)
 	// Generic definition syntax classifies the unsigned magnitude before
 	// applying its sign; out-of-range magnitudes are Float, not Integer.
 	if err != nil {
-		return 0, sqlError("42601", option.Name+" requires an integer value")
+		return 0, sqlstate.New("42601", option.Name+" requires an integer value")
 	}
 	if strings.HasPrefix(option.Value, "-") {
 		n = -n
@@ -643,7 +643,7 @@ func aggregateSpace(option parser.OperatorOption) (int32, error) {
 
 func checkAggregateCreatorState(state sqltype.Usage, superuser bool) error {
 	if state.Type.ID() == 2281 && !superuser {
-		return sqlError("42P13", "aggregate transition data type cannot be internal")
+		return sqlstate.New("42P13", "aggregate transition data type cannot be internal")
 	}
 	return nil
 }

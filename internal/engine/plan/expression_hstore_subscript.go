@@ -5,6 +5,8 @@ import (
 
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // SubscriptHandler selects the container semantics of a SubscriptExpr, the
@@ -54,7 +56,7 @@ func (t *ArrayAssignmentTarget) applyHstore(ctx expr.Context, current sqltype.Va
 		}
 	}
 	if key.IsNull() {
-		return sqltype.Value{}, sqlError("22004", "hstore subscript in assignment must not be null")
+		return sqltype.Value{}, sqlstate.New("22004", "hstore subscript in assignment must not be null")
 	}
 	source := t.Container.Type.BaseType()
 	result, err := source.HstoreFromText(ctx.FunctionContext(), key, rhs)

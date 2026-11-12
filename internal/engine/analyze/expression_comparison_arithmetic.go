@@ -190,7 +190,7 @@ func (b *Binder) finishArithmetic(raw parser.OperatorExpr, left, right Compariso
 		return nil, err
 	}
 	if !visible {
-		return nil, functions.OperatorError(sqlError("42883", "operator does not exist"), lt, rt, raw)
+		return nil, functions.OperatorError(sqlstate.New("42883", "operator does not exist"), lt, rt, raw)
 	}
 	if name == "-" && len(raw.Args) == 2 {
 		if node, selected, err := functions.SelectJSONBDelete(b, raw, operandArgument(left), operandArgument(right)); selected {

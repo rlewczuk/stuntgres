@@ -8,6 +8,8 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Definition is one pending partition edge: the parent and the child being
@@ -28,7 +30,7 @@ type Definition struct {
 // CheckSupported returns the 0A000 of an unsupported combination.
 func CheckSupported(d *Definition) error {
 	if d.Unsupported {
-		return sqlError("0A000", "partitioned table constraint combination is unsupported")
+		return sqlstate.New("0A000", "partitioned table constraint combination is unsupported")
 	}
 	return nil
 }

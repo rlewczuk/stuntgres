@@ -102,7 +102,7 @@ func prepareAutoExplain(source *SettingsStore, emit autoExplainWarning) *Setting
 			}
 			var err error
 			if !v.SuperuserContext && v.Setter != (authorization.PrincipalRef{}) && !permissions[autoExplainSetterKey{d.Name, v.Setter}] {
-				err = sqlError("42501", fmt.Sprintf(`permission denied to set parameter "%s"`, d.Name))
+				err = sqlstate.New("42501", fmt.Sprintf(`permission denied to set parameter "%s"`, d.Name))
 			} else {
 				v.Typed, err = d.Parse(v.Text)
 			}

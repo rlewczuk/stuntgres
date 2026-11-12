@@ -58,7 +58,7 @@ func ClassifyControl(kind parser.TransactionControlKind, chain bool, state TxSta
 		return ControlStep{Action: ControlPrepare}
 	case parser.KindCommitPrepared, parser.KindRollbackPrepared:
 		if state != TxIdle {
-			return ControlStep{Action: ControlRefuse, Err: sqlError("25001", controlWord(kind)+" PREPARED cannot run inside a transaction block")}
+			return ControlStep{Action: ControlRefuse, Err: sqlstate.New("25001", controlWord(kind)+" PREPARED cannot run inside a transaction block")}
 		}
 		return ControlStep{Action: ControlComplete}
 	}
@@ -81,7 +81,7 @@ func noTransactionStep(action ControlAction) ControlStep {
 }
 
 func chainOutsideBlockError(kind parser.TransactionControlKind) error {
-	return sqlError("25P01", controlWord(kind)+" AND CHAIN can only be used in transaction blocks")
+	return sqlstate.New("25P01", controlWord(kind)+" AND CHAIN can only be used in transaction blocks")
 }
 
 func controlWord(kind parser.TransactionControlKind) string {
@@ -113,12 +113,12 @@ func SavepointOutsideBlockError(kind parser.SavepointControlKind) error {
 	case parser.ReleaseSavepoint:
 		word = "RELEASE SAVEPOINT"
 	}
-	return sqlError("25P01", word+" can only be used in transaction blocks")
+	return sqlstate.New("25P01", word+" can only be used in transaction blocks")
 }
 
 // AbortedError refuses a statement in an aborted transaction block.
 func AbortedError() error {
-	return sqlError("25P02", "current transaction is aborted, commands ignored until end of transaction block")
+	return sqlstate.New("25P02", "current transaction is aborted, commands ignored until end of transaction block")
 }
 
 // NoTransactionWarning is the notice for an end control outside a block.

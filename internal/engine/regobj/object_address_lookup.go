@@ -36,17 +36,17 @@ func (q AddressLookup) path(names []string) (analyze.NamespaceSelection, error) 
 		return analyze.NamespaceSelection{Path: q.Capture.Path}, nil
 	}
 	if len(names) > 3 {
-		return analyze.NamespaceSelection{}, sqlError("42601", "improper qualified name (too many dotted names): "+strings.Join(names, "."))
+		return analyze.NamespaceSelection{}, sqlstate.New("42601", "improper qualified name (too many dotted names): "+strings.Join(names, "."))
 	}
 	if len(names) == 3 {
 		if names[0] != q.Capture.Database {
-			return analyze.NamespaceSelection{}, sqlError("0A000", "cross-database references are not implemented: "+strings.Join(names, "."))
+			return analyze.NamespaceSelection{}, sqlstate.New("0A000", "cross-database references are not implemented: "+strings.Join(names, "."))
 		}
 		names = names[1:]
 	}
 	a := q.Capture.Authority
 	if catalog.DefinitionLookupAt(a.View.Catalog, a.Definitions, ids.NameKey{ClassID: ids.NamespaceClassID, Name: names[0]}) == (ids.ObjectAddress{}) && names[0] != "pg_temp" {
-		return analyze.NamespaceSelection{}, sqlError("3F000", fmt.Sprintf("schema %q does not exist", names[0]))
+		return analyze.NamespaceSelection{}, sqlstate.New("3F000", fmt.Sprintf("schema %q does not exist", names[0]))
 	}
 	name := parser.ObjectName{Parts: []parser.Identifier{{Text: names[0]}, {Text: names[1]}}}
 	return q.Namespace(name)
@@ -80,7 +80,7 @@ func (q AddressLookup) Lookup(ctx context.Context, values [3]sqltype.Value) (ids
 		return ids.ObjectAddress{}, ObjectListLength("name", 1, true)
 	}
 	if class == 2613 && values[1].ArrayElement(0).IsNull() {
-		return ids.ObjectAddress{}, sqlError("22023", "large object OID may not be null")
+		return ids.ObjectAddress{}, sqlstate.New("22023", "large object OID may not be null")
 	}
 	names, err := ObjectInputArray(values[1])
 	if err != nil {
@@ -117,7 +117,7 @@ func (q AddressLookup) Lookup(ctx context.Context, values [3]sqltype.Value) (ids
 		for i := range args {
 			cell := values[2].ArrayElement(i)
 			if cell.IsNull() {
-				return ids.ObjectAddress{}, sqlError("22023", "name or argument lists may not contain nulls")
+				return ids.ObjectAddress{}, sqlstate.New("22023", "name or argument lists may not contain nulls")
 			}
 			args[i], err = cell.Text()
 			if err != nil {
@@ -160,7 +160,7 @@ func (q AddressLookup) Lookup(ctx context.Context, values [3]sqltype.Value) (ids
 		if kind == "procedure" {
 			noun = "procedures"
 		}
-		return ids.ObjectAddress{}, sqlError("54023", noun+" cannot have more than 100 arguments")
+		return ids.ObjectAddress{}, sqlstate.New("54023", noun+" cannot have more than 100 arguments")
 	}
 	if typeName {
 		var usage sqltype.Usage
@@ -183,7 +183,7 @@ func (q AddressLookup) Lookup(ctx context.Context, values [3]sqltype.Value) (ids
 	}
 	a := ids.ObjectAddress{ClassID: class}
 	missing := func(code, message string) (ids.ObjectAddress, error) {
-		return ids.ObjectAddress{}, sqlError(code, message)
+		return ids.ObjectAddress{}, sqlstate.New(code, message)
 	}
 	switch class {
 	case ids.SubscriptionClassID:
@@ -363,7 +363,7 @@ func (q AddressLookup) Lookup(ctx context.Context, values [3]sqltype.Value) (ids
 				if class == 1259 || class == 2604 {
 					message = "column name must be qualified"
 				}
-				return ids.ObjectAddress{}, sqlError("42601", message)
+				return ids.ObjectAddress{}, sqlstate.New("42601", message)
 			}
 			relationNames = names[:len(names)-1]
 		}

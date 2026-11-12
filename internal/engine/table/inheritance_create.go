@@ -119,7 +119,7 @@ func StageInheritance(h Host, auth ddl.Authority, d *catalog.Relation, b analyze
 			incumbent := slices.IndexFunc(d.Constraints.Check, func(c catalog.CheckConstraint) bool { return c.Name == old.Name })
 			if incumbent >= 0 {
 				if !analyze.SameGroupExpression(d.Constraints.Check[incumbent].Expression, node) {
-					return sqlError("42710", fmt.Sprintf(`check constraint name "%s" appears multiple times but with different expressions`, old.Name))
+					return sqlstate.New("42710", fmt.Sprintf(`check constraint name "%s" appears multiple times but with different expressions`, old.Name))
 				}
 				if !old.NotEnforced {
 					d.Constraints.Check[incumbent].NotEnforced = false
@@ -162,12 +162,12 @@ func StageInheritance(h Host, auth ddl.Authority, d *catalog.Relation, b analyze
 	}
 	for slot, attribute := range d.Attributes {
 		if defaultConflicts[attribute] {
-			diagnostic := sqlError("42611", fmt.Sprintf(`column "%s" inherits conflicting default values`, d.Columns[slot].Name)).(*sqlstate.Error)
+			diagnostic := sqlstate.New("42611", fmt.Sprintf(`column "%s" inherits conflicting default values`, d.Columns[slot].Name))
 			diagnostic.Hint = "To resolve the conflict, specify a default explicitly."
 			return diagnostic
 		}
 		if generationConflicts[attribute] {
-			diagnostic := sqlError("42611", fmt.Sprintf(`column "%s" inherits conflicting generation expressions`, d.Columns[slot].Name)).(*sqlstate.Error)
+			diagnostic := sqlstate.New("42611", fmt.Sprintf(`column "%s" inherits conflicting generation expressions`, d.Columns[slot].Name))
 			diagnostic.Hint = "To resolve the conflict, specify a generation expression explicitly."
 			return diagnostic
 		}

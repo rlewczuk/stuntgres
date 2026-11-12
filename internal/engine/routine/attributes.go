@@ -8,6 +8,8 @@ import (
 	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // normalizeRoutineAttributes edits only the caller's unpublished candidate.
@@ -56,18 +58,18 @@ func normalizeRoutineAttributes(h DDLHost, auth ddl.Authority, d *catalog.Proced
 			case "unsafe":
 				d.Parallel = 'u'
 			default:
-				return sqlError("42601", `parameter "parallel" must be SAFE, RESTRICTED, or UNSAFE`)
+				return sqlstate.New("42601", `parameter "parallel" must be SAFE, RESTRICTED, or UNSAFE`)
 			}
 		case "cost", "rows":
 			value, err := strconv.ParseFloat(attribute.Value, 32)
 			if err != nil || !(value > 0) {
-				return sqlError("22023", strings.ToUpper(kind)+" must be positive")
+				return sqlstate.New("22023", strings.ToUpper(kind)+" must be positive")
 			}
 			if kind == "cost" {
 				d.Cost = float32(value)
 			} else {
 				if !returnsSet {
-					return sqlError("22023", "ROWS is not applicable when function does not return a set")
+					return sqlstate.New("22023", "ROWS is not applicable when function does not return a set")
 				}
 				d.Rows = float32(value)
 			}

@@ -99,7 +99,7 @@ func (h TypeHost) RangeClass(a ddl.Authority, u sqltype.Usage, name *parser.Obje
 			return class, err
 		}
 		if !class.Accepts(u.Type) {
-			return class, core.SQLError("42804", fmt.Sprintf(`operator class "%s" does not accept data type %s`, catalog.ObjectNameText(*name), u.Type.DiagnosticName()))
+			return class, sqlstate.New("42804", fmt.Sprintf(`operator class "%s" does not accept data type %s`, catalog.ObjectNameText(*name), u.Type.DiagnosticName()))
 		}
 		ok = true
 	} else {
@@ -110,7 +110,7 @@ func (h TypeHost) RangeClass(a ddl.Authority, u sqltype.Usage, name *parser.Obje
 		}
 	}
 	if !ok {
-		d := core.SQLError("42704", fmt.Sprintf(`data type %s has no default operator class for access method "btree"`, u.Type.DiagnosticName())).(*sqlstate.Error)
+		d := sqlstate.New("42704", fmt.Sprintf(`data type %s has no default operator class for access method "btree"`, u.Type.DiagnosticName()))
 		d.Hint = "You must specify an operator class for the range type or define a default operator class for the subtype."
 		return class, d
 	}

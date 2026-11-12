@@ -24,7 +24,7 @@ func postgresOptionValue(options []catalog.ForeignOption, name, fallback string)
 	return fallback
 }
 func postgresSQLError(code, message string) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message}
+	return sqlstate.New(code, message)
 }
 func (*PostgresFDWProvider) GetForeignRelSize(ctx context.Context, request catalog.ForeignRequest) (catalog.ForeignRelSize, error) {
 	return catalog.ForeignRelSize{Rows: 1000, Width: float64(32 * len(request.RequiredAttributes))}, ctx.Err()

@@ -5,6 +5,8 @@ import (
 
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type ArrayRandomKind uint8
@@ -113,7 +115,7 @@ func (e ArrayRandom) Eval(c expr.Context) (sqltype.Value, error) {
 			return sqltype.Value{}, err
 		}
 		if count < 0 || count > int64(total) {
-			return sqltype.Value{}, sqlError("22023", fmt.Sprintf("sample size must be between 0 and %d", total))
+			return sqltype.Value{}, sqlstate.New("22023", fmt.Sprintf("sample size must be between 0 and %d", total))
 		}
 		n = int(count)
 	}

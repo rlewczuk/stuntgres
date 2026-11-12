@@ -6,6 +6,8 @@ import (
 
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // GenericFileRead checks a pg_read_file or pg_stat_file request, then rejects
@@ -15,19 +17,19 @@ func GenericFileRead[A Authority](h Host[A], kind functions.GenericFileReadKind,
 		return fmt.Errorf("stuntgres: invalid generic file read request")
 	}
 	if hasLength && length < 0 {
-		return sqlError("22023", "requested length cannot be negative")
+		return sqlstate.New("22023", "requested length cannot be negative")
 	}
 	if err := checkGenericFilePath(h, filename); err != nil {
 		return err
 	}
 	if hasLength && length > 1073741819 {
-		return sqlError("22023", "requested length too large")
+		return sqlstate.New("22023", "requested length too large")
 	}
 	mechanism := "physical file reading"
 	if kind == functions.GenericFileStat {
 		mechanism = "physical file metadata"
 	}
-	return sqlError("0A000", kind.Name()+" "+mechanism+" is unsupported in embedded mode")
+	return sqlstate.New("0A000", kind.Name()+" "+mechanism+" is unsupported in embedded mode")
 }
 
 // GenericFileTmpdir checks the tablespace of pg_ls_tmpdir, then rejects
@@ -38,7 +40,7 @@ func GenericFileTmpdir[A Authority](h Host[A], oid uint32) error {
 		return err
 	}
 	if _, found := view.Tablespace(ids.ObjectAddress{ClassID: ids.TablespaceClassID, ObjectID: ids.OID(oid)}); !found {
-		return sqlError("42704", "tablespace with OID "+strconv.FormatUint(uint64(oid), 10)+" does not exist")
+		return sqlstate.New("42704", "tablespace with OID "+strconv.FormatUint(uint64(oid), 10)+" does not exist")
 	}
 	return functions.GenericFileListUnsupported(functions.GenericFileTmp)
 }

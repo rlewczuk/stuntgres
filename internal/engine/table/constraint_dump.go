@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/dump"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func (t *DumpRelation) HasInvalidConstraints() bool {
@@ -82,27 +84,27 @@ func (t *DumpRelation) EmitInvalidConstraints(ctx context.Context, catalogView c
 
 func RestoreAlterConstraints(raw *parser.AlterTable) error {
 	if len(raw.Actions) == 0 {
-		return sqlError("0A000", "restore accepts only existing-index or NOT VALID constraint attachments")
+		return sqlstate.New("0A000", "restore accepts only existing-index or NOT VALID constraint attachments")
 	}
 	for _, action := range raw.Actions {
 		switch action.Action {
 		case parser.ClusterOn:
 			if len(raw.Actions) != 1 || raw.Only || raw.IfExists || len(raw.Name.Parts) != 2 || action.ClusterIndex.Text == "" {
-				return sqlError("0A000", "restore accepts only unconditional qualified clustering preferences")
+				return sqlstate.New("0A000", "restore accepts only unconditional qualified clustering preferences")
 			}
 		case parser.AddUsingIndex:
 		case parser.AddUnique:
 			if action.Unique == nil || len(raw.Actions) != 1 || raw.Only || raw.IfExists || !strings.HasPrefix(action.Unique.Name.Text, "__stuntgres_partition_key_") {
-				return sqlError("0A000", "restore accepts only captured private virtual unique definitions")
+				return sqlstate.New("0A000", "restore accepts only captured private virtual unique definitions")
 			}
 		case parser.AddExclusion:
 			if action.Exclusion == nil || len(raw.Actions) != 1 || raw.IfExists || len(raw.Name.Parts) != 2 {
-				return sqlError("0A000", "restore accepts only captured private exclusion definitions")
+				return sqlstate.New("0A000", "restore accepts only captured private exclusion definitions")
 			}
 			captured := strings.HasPrefix(action.Exclusion.Name.Text, "__stuntgres_partition_key_")
 			scratch := strings.HasPrefix(raw.Name.Parts[1].Text, "__stuntgres_partition_replay_") && strings.HasPrefix(action.Exclusion.Name.Text, "__stuntgres_partition_replay_")
 			if !captured && !scratch {
-				return sqlError("0A000", "restore accepts only captured private exclusion definitions")
+				return sqlstate.New("0A000", "restore accepts only captured private exclusion definitions")
 			}
 			for _, key := range action.Exclusion.Index.Keys {
 				if err := dump.RestoreScalar(key.Expression, true); err != nil {
@@ -114,35 +116,35 @@ func RestoreAlterConstraints(raw *parser.AlterTable) error {
 			}
 		case parser.SetExpression:
 			if !raw.Only || raw.IfExists || len(raw.Name.Parts) != 2 || len(raw.Actions) != 1 || action.Generation == nil {
-				return sqlError("0A000", "restore accepts only inherited ONLY generation repairs")
+				return sqlstate.New("0A000", "restore accepts only inherited ONLY generation repairs")
 			}
 			if err := dump.RestoreScalar(action.Generation.Expression, true); err != nil {
 				return err
 			}
 		case parser.AlterConstraintInherit:
 			if !raw.Only || raw.IfExists || raw.Star || raw.Materialized || len(raw.Actions) != 1 || len(raw.Name.Parts) != 2 || action.Constraint.Text == "" || !action.InheritabilitySet || !action.NoInherit || action.EnforcementSet || action.DeferrabilitySet || action.InitiallySet {
-				return sqlError("0A000", RestoreConstraintModeBoundary)
+				return sqlstate.New("0A000", RestoreConstraintModeBoundary)
 			}
 		case parser.AddNotNull:
 			if !action.NotValid {
-				return sqlError("0A000", "restore accepts only existing-index or NOT VALID constraint attachments")
+				return sqlstate.New("0A000", "restore accepts only existing-index or NOT VALID constraint attachments")
 			}
 			if action.NoInherit && (raw.Only || raw.IfExists || raw.Star || raw.Materialized || len(raw.Name.Parts) != 2 || len(raw.Actions) != 1 || action.Constraint.Text == "" || action.EnforcementSet || action.DeferrabilitySet || action.InitiallySet) {
-				return sqlError("0A000", "restore accepts only unconditional qualified single invalid NO INHERIT not-null attachments")
+				return sqlstate.New("0A000", "restore accepts only unconditional qualified single invalid NO INHERIT not-null attachments")
 			}
 		case parser.AddCheck:
 			if action.Check == nil || !action.Check.NotValid {
-				return sqlError("0A000", "restore accepts only existing-index or NOT VALID constraint attachments")
+				return sqlstate.New("0A000", "restore accepts only existing-index or NOT VALID constraint attachments")
 			}
 			if err := dump.RestoreScalar(action.Check.Expression, true); err != nil {
 				return err
 			}
 		case parser.AddForeignKey:
 			if action.ForeignKey == nil || !action.ForeignKey.NotValid {
-				return sqlError("0A000", "restore accepts only existing-index or NOT VALID constraint attachments")
+				return sqlstate.New("0A000", "restore accepts only existing-index or NOT VALID constraint attachments")
 			}
 		default:
-			return sqlError("0A000", "restore accepts only existing-index or NOT VALID constraint attachments")
+			return sqlstate.New("0A000", "restore accepts only existing-index or NOT VALID constraint attachments")
 		}
 	}
 	return nil

@@ -34,7 +34,7 @@ type EventTriggerDroppedRuntime interface {
 }
 
 func EventTriggerDroppedContextError() error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "39P03", Message: "pg_event_trigger_dropped_objects() can only be called in a sql_drop event trigger function"}
+	return sqlstate.New("39P03", "pg_event_trigger_dropped_objects() can only be called in a sql_drop event trigger function")
 }
 
 func bindEventTriggerDroppedObjects(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {

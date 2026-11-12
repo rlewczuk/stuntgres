@@ -17,7 +17,7 @@ func IdentityOwnershipError(d, table *catalog.Relation) error {
 // TemporaryLoggedError rejects SET LOGGED or UNLOGGED of TEMP sequence d in
 // schema.
 func TemporaryLoggedError(d *catalog.Relation, schema string) error {
-	diagnostic := sqlError("42P16", fmt.Sprintf(`cannot change logged status of table "%s" because it is temporary`, d.Name())).(*sqlstate.Error)
+	diagnostic := sqlstate.New("42P16", fmt.Sprintf(`cannot change logged status of table "%s" because it is temporary`, d.Name()))
 	diagnostic.Schema, diagnostic.Table = schema, d.Name()
 	return diagnostic
 }
@@ -25,7 +25,7 @@ func TemporaryLoggedError(d *catalog.Relation, schema string) error {
 // CheckSchemaMove rejects SET SCHEMA into or out of a TEMP schema.
 func CheckSchemaMove(from, to *catalog.Namespace) error {
 	if from.Temporary != (ids.SessionToken{}) || to.Temporary != (ids.SessionToken{}) {
-		return sqlError("0A000", "cannot move objects into or out of temporary schemas")
+		return sqlstate.New("0A000", "cannot move objects into or out of temporary schemas")
 	}
 	return nil
 }

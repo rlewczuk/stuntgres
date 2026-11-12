@@ -6,6 +6,8 @@ import (
 	"slices"
 
 	"stuntgres/internal/engine/ids"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // The existing manager arbitrates by the admitted tuple resource. History also
@@ -146,7 +148,7 @@ func (m *Manager) MultiXactMembers(domain *ids.Domain, owner *Ticket, id uint32)
 		return nil, ids.ErrCatalogReplaced
 	}
 	if id == 0 {
-		return nil, sqlError("22023", "invalid MultiXactId: 0")
+		return nil, sqlstate.New("22023", "invalid MultiXactId: 0")
 	}
 	if members, ok := state.multiHistory[id]; ok {
 		if owner != nil {
@@ -158,7 +160,7 @@ func (m *Manager) MultiXactMembers(domain *ids.Domain, owner *Ticket, id uint32)
 	if int32(id-state.multiNext) >= 0 {
 		message = "has not been created yet"
 	}
-	return nil, sqlError("XX000", fmt.Sprintf("MultiXactId %d %s -- apparent wraparound", id, message))
+	return nil, sqlstate.New("XX000", fmt.Sprintf("MultiXactId %d %s -- apparent wraparound", id, message))
 }
 func (m *Manager) MultiAge(owner *Ticket, id uint32) (int32, error) {
 	m.mu.Lock()

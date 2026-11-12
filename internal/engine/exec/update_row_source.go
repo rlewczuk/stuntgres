@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // This is the scalar-subquery zero/one/second-row protocol with a tuple output.
@@ -39,7 +41,7 @@ func (c *Context) subqueryUpdateOutputs(e plan.SubqueryExpr) (value sqltype.Valu
 			return sqltype.Value{}, failure
 		}
 		if extra {
-			return sqltype.Value{}, sqlError("21000", "more than one row returned by a subquery used as an expression")
+			return sqltype.Value{}, sqlstate.New("21000", "more than one row returned by a subquery used as an expression")
 		}
 	}
 	c.UpdateOutputsReady = true

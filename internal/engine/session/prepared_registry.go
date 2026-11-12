@@ -91,13 +91,13 @@ func (r *PreparedRegistry) RemoveLocked(gid string) { delete(r.entries, gid) }
 func (r *PreparedRegistry) ClaimLocked(gid string, roles authorization.Read, current authorization.PrincipalRef) (*PreparedTransaction, error) {
 	entry := r.entries[gid]
 	if entry == nil {
-		return nil, sqlError("42704", `prepared transaction with identifier "`+gid+`" does not exist`)
+		return nil, sqlstate.New("42704", `prepared transaction with identifier "`+gid+`" does not exist`)
 	}
 	if err := entry.checkFinisher(roles, current); err != nil {
 		return nil, err
 	}
 	if entry.Claimed {
-		return nil, sqlError("55000", `prepared transaction with identifier "`+gid+`" is busy`)
+		return nil, sqlstate.New("55000", `prepared transaction with identifier "`+gid+`" is busy`)
 	}
 	entry.Claimed = true
 	return entry, nil
@@ -116,7 +116,7 @@ func (r *PreparedRegistry) PublicationPreflightLocked(p *PreparedPublication) er
 			return errors.New("stuntgres: stale preparing transaction")
 		}
 		if r.entries[p.Entry.GID] != nil {
-			return sqlError("42710", `transaction identifier "`+p.Entry.GID+`" is already in use`)
+			return sqlstate.New("42710", `transaction identifier "`+p.Entry.GID+`" is already in use`)
 		}
 		return nil
 	}

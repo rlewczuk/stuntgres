@@ -121,7 +121,7 @@ func (e SQLJSONQuery) evalDocument(ctx context.Context, c expr.Context, document
 		if e.Column != "" {
 			message += " of column \"" + e.Column + "\""
 		}
-		return sqltype.Value{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22035", Message: message}
+		return sqltype.Value{}, sqlstate.New("22035", message)
 	}
 	if behavior.Default != nil {
 		child := 2 + len(e.Raw.Passing)

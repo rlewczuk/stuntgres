@@ -148,7 +148,7 @@ func ExecuteCreateIndex(e *core.Engine, scope *core.StatementScope, s *parser.Cr
 					return core.Result{}, nil
 				}
 			}
-			return core.Result{}, core.SQLError("42P07", fmt.Sprintf(`relation "%s" already exists`, name))
+			return core.Result{}, sqlstate.New("42P07", fmt.Sprintf(`relation "%s" already exists`, name))
 		}
 		if err == nil && s.Concurrent.Character != 0 {
 			scope.IndexProgressCommand("CREATE INDEX CONCURRENTLY", d.Address().ObjectID)

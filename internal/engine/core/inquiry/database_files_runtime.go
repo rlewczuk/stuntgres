@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // DatabaseFilesInquiry answers catalog-only absence, never inventing physical storage.
@@ -47,9 +49,9 @@ func DatabaseFilesInquiry(h CatalogHost, kind functions.DatabaseFilesKind, arg, 
 	switch pgcatalog.ClassKind(view, relation) {
 	case "r", "i", "S", "t", "m":
 		if kind == functions.RelationFilenode {
-			return sqltype.Value{}, sqlError("0A000", "pg_relation_filenode is not supported: the embedded engine has no physical PostgreSQL relation filenode mapping")
+			return sqltype.Value{}, sqlstate.New("0A000", "pg_relation_filenode is not supported: the embedded engine has no physical PostgreSQL relation filenode mapping")
 		}
-		return sqltype.Value{}, sqlError("0A000", "pg_relation_filepath is not supported: the embedded engine has no physical PostgreSQL relation file paths")
+		return sqltype.Value{}, sqlstate.New("0A000", "pg_relation_filepath is not supported: the embedded engine has no physical PostgreSQL relation file paths")
 	default:
 		return sqltype.Null(result), nil
 	}

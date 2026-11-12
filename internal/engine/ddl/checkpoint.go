@@ -6,6 +6,8 @@ import (
 
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 const CheckpointUnsupported = "CHECKPOINT physical WAL and fsync operations are unsupported in embedded mode"
@@ -27,5 +29,5 @@ func Checkpoint(ctx context.Context, view access.View, _ *parser.Checkpoint) err
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return sqlError("0A000", CheckpointUnsupported)
+	return sqlstate.New("0A000", CheckpointUnsupported)
 }

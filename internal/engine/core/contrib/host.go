@@ -14,7 +14,7 @@ import (
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/visibility"
 	"stuntgres/internal/parser"
-	"stuntgres/internal/sqlstate"
+
 	"stuntgres/internal/sqltype"
 )
 
@@ -138,11 +138,4 @@ type Authority interface {
 	access.Environment
 	Access() access.View
 	Check(access.Requirement) error
-}
-
-func sqlError(code, message string) error {
-	return &sqlstate.Error{
-		Severity: "ERROR", SeverityUnlocalized: "ERROR",
-		Code: code, Message: message,
-	}
 }

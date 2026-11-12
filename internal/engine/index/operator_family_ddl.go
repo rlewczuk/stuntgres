@@ -22,7 +22,7 @@ type FamilyDDLHost interface {
 }
 
 func familyError(code, message string) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message}
+	return sqlstate.New(code, message)
 }
 func familyMethod(view catalog.Read, name string) (ids.OID, error) {
 	if method, ok := view.LookupAccessMethod(name); ok {

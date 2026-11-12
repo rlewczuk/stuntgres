@@ -8,6 +8,8 @@ import (
 	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // EnumLabelEdit is the outcome of staging ALTER TYPE ... ADD or RENAME VALUE.
@@ -31,14 +33,14 @@ func StageAlterEnumLabelLocked(h StageHost, old *catalog.Type, alter *parser.Alt
 		}
 	}
 	if alter.Rename && oldIndex < 0 {
-		return EnumLabelEdit{}, sqlError("22023", fmt.Sprintf(`"%s" is not an existing enum label`, alter.Old.Text))
+		return EnumLabelEdit{}, sqlstate.New("22023", fmt.Sprintf(`"%s" is not an existing enum label`, alter.Old.Text))
 	}
 	if newIndex >= 0 {
 		if !alter.Rename && alter.IfNotExists {
 			ddl.Notice(h, "42710", fmt.Sprintf(`enum label "%s" already exists, skipping`, alter.Label.Text))
 			return EnumLabelEdit{Skipped: true}, nil
 		}
-		return EnumLabelEdit{}, sqlError("42710", fmt.Sprintf(`enum label "%s" already exists`, alter.Label.Text))
+		return EnumLabelEdit{}, sqlstate.New("42710", fmt.Sprintf(`enum label "%s" already exists`, alter.Label.Text))
 	}
 	var edit EnumLabelEdit
 	if alter.Rename {
@@ -54,7 +56,7 @@ func StageAlterEnumLabelLocked(h StageHost, old *catalog.Type, alter *parser.Alt
 				}
 			}
 			if at < 0 {
-				return EnumLabelEdit{}, sqlError("22023", fmt.Sprintf(`"%s" is not an existing enum label`, alter.Neighbor.Text))
+				return EnumLabelEdit{}, sqlstate.New("22023", fmt.Sprintf(`"%s" is not an existing enum label`, alter.Neighbor.Text))
 			}
 			if !alter.Before {
 				at++

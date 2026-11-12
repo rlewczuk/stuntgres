@@ -1,5 +1,7 @@
 package core
 
+import "stuntgres/internal/sqlstate"
+
 // ALTER SYSTEM is strictly read-only for database admission. PostgreSQL's block
 // predicate includes live internal subtransactions, unlike Owner.InBlock's
 // SQL block predicate. Check those existing marks before routine scope, without
@@ -16,10 +18,10 @@ func (s *StatementScope) alterSystemEligibility() error {
 	}
 	s.Owner.Mu.Unlock()
 	if inBlock {
-		return SQLError("25001", "ALTER SYSTEM cannot run inside a transaction block")
+		return sqlstate.New("25001", "ALTER SYSTEM cannot run inside a transaction block")
 	}
 	if s.activeSQLRoutineDepth != 0 {
-		return SQLError("25001", "ALTER SYSTEM cannot be executed from a function")
+		return sqlstate.New("25001", "ALTER SYSTEM cannot be executed from a function")
 	}
 	return nil
 }
@@ -28,5 +30,5 @@ func (s *StatementScope) executeAlterSystem() (Result, error) {
 	if err := s.alterSystemEligibility(); err != nil {
 		return Result{}, err
 	}
-	return Result{}, SQLError("0A000", "ALTER SYSTEM is not allowed in this environment")
+	return Result{}, sqlstate.New("0A000", "ALTER SYSTEM is not allowed in this environment")
 }

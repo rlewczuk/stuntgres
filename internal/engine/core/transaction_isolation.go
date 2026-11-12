@@ -35,7 +35,7 @@ func assignModes(t *session.TransactionOwner, modes []parser.TransactionMode) er
 
 func (e *Engine) applyCurrentCharacteristic(op *session.Operation, d settings.Definition, input *string) (string, error) {
 	if input == nil {
-		return "", SQLError("0A000", fmt.Sprintf(`parameter "%s" cannot be reset`, d.Name))
+		return "", sqlstate.New("0A000", fmt.Sprintf(`parameter "%s" cannot be reset`, d.Name))
 	}
 	value, err := d.Parse(*input)
 	if err != nil {
@@ -241,7 +241,7 @@ func (e *Engine) captureStatementSnapshotLocked(s *StatementScope) error {
 	t := s.Owner
 	if t.Isolation.Stable() {
 		if !t.SnapshotSet || t.CurrentSnapshot == nil {
-			return SQLError("55000", "no active transaction snapshot")
+			return sqlstate.New("55000", "no active transaction snapshot")
 		}
 		s.currentSnapshot, s.snapshotFrontier = t.CurrentSnapshot, t.Frontier
 		e.advertiseActivitySnapshotLocked(t.Ref, s.currentSnapshot)
@@ -319,7 +319,7 @@ func (s *StatementScope) parallelExecutionEligibility(stmt parser.Statement) err
 		}
 	}
 	if tag != "" {
-		return SQLError("25000", "cannot execute "+tag+" during a parallel operation")
+		return sqlstate.New("25000", "cannot execute "+tag+" during a parallel operation")
 	}
 	return nil
 }
@@ -339,7 +339,7 @@ func (s *StatementScope) executionEligibility(stmt parser.Statement) error {
 		inBlock := s.Owner.InBlock()
 		s.Owner.Mu.Unlock()
 		if inBlock {
-			return SQLError("25001", "ALTER TABLE ... DETACH CONCURRENTLY cannot run inside a transaction block")
+			return sqlstate.New("25001", "ALTER TABLE ... DETACH CONCURRENTLY cannot run inside a transaction block")
 		}
 	}
 	if !session.ExplicitUtility(stmt) || session.TransactionalSchemaUtility(stmt) || transactionalIndexMaintenance(stmt) || transactionalRoleUtility(stmt) || s.partitionIndexTransaction(stmt) {

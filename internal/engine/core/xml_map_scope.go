@@ -11,6 +11,8 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type xmlMappingScope struct {
@@ -39,12 +41,12 @@ func xmlMappingExplicitNamespace(auth AuthorizationView, name string) (*catalog.
 	}
 	ns, ok := auth.Catalog.Namespace(address)
 	if !ok {
-		return nil, SQLError("3F000", fmt.Sprintf(`schema "%s" does not exist`, name))
+		return nil, sqlstate.New("3F000", fmt.Sprintf(`schema "%s" does not exist`, name))
 	}
 	if ns.Temporary != (ids.SessionToken{}) && !ns.TemporaryToast && !access.OwnTemporaryNamespace(auth.TemporaryNamespace(), ns) {
 		actor, exists := auth.Roles.Find(auth.State.CurrentUser)
 		if !exists || !actor.Superuser {
-			return nil, SQLError("42501", "permission denied for schema "+ns.Name())
+			return nil, sqlstate.New("42501", "permission denied for schema "+ns.Name())
 		}
 	}
 	if err := auth.CanUse(auth.View.Ref(address)); err != nil {

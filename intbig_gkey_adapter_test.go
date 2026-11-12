@@ -43,7 +43,7 @@ func TestIntbigGkeyAdapter(t *testing.T) {
 		}
 		value, err := importParameter(t.Context(), arguments[0], typ.Usage(), sqltype.InputEnvironment{})
 		var diagnostic *sqlstate.Error
-		want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "cannot accept a value of type intbig_gkey"}
+		want := sqlstate.New("0A000", "cannot accept a value of type intbig_gkey")
 		if value.Type() != nil || !errors.As(err, &diagnostic) || !reflect.DeepEqual(diagnostic, want) {
 			t.Fatal("adapter bypassed genuine rejecting input", value, diagnostic, err)
 		}

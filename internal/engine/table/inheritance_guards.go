@@ -9,6 +9,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Ordinary LOCK and view-target paths retain their capability boundary.
@@ -16,7 +18,7 @@ import (
 func InheritanceTargetGuard(view catalog.Read, relation *catalog.Relation) error {
 	if relation.View == nil {
 		if relation.RelationKind == catalog.TableRelation && catalog.InheritanceHasChildren(view, relation.Address()) {
-			return sqlError("0A000", "recursive table inheritance is unsupported")
+			return sqlstate.New("0A000", "recursive table inheritance is unsupported")
 		}
 		return nil
 	}
@@ -52,7 +54,7 @@ func InheritanceDependencyAlterGuard(descriptors iter.Seq2[ids.ObjectAddress, ca
 		relation = current
 	}
 	if relation.Inheritance != nil {
-		return sqlError("0A000", "ALTER TABLE inheritance operations are unsupported")
+		return sqlstate.New("0A000", "ALTER TABLE inheritance operations are unsupported")
 	}
 	for address, descriptor := range descriptors {
 		if removed(address) {
@@ -62,7 +64,7 @@ func InheritanceDependencyAlterGuard(descriptors iter.Seq2[ids.ObjectAddress, ca
 			descriptor = current
 		}
 		if child, ok := descriptor.(*catalog.Relation); ok && child.Inheritance.HasParent(relation.Address()) {
-			return sqlError("0A000", "ALTER TABLE inheritance operations are unsupported")
+			return sqlstate.New("0A000", "ALTER TABLE inheritance operations are unsupported")
 		}
 	}
 	return nil
@@ -80,7 +82,7 @@ func InheritanceColumnGuard(relation *catalog.Relation, name, operation string, 
 	if operation == "alter" {
 		return expr.ErrorAt("42P16", message, position)
 	}
-	return sqlError("42P16", message)
+	return sqlstate.New("42P16", message)
 }
 
 // Check prohibited inherited actions before admitting any member of a list;
@@ -105,13 +107,13 @@ func InheritanceAlterActionsGuard(view catalog.Read, relation *catalog.Relation,
 		case parser.DropExpression:
 			if relation.Inheritance != nil {
 				if slot, exists := relation.Index[action.Column.Text]; exists && len(relation.Inheritance.Columns[relation.Attributes[slot]].Origins) != 0 {
-					return sqlError("42P16", "cannot drop generation expression from inherited column")
+					return sqlstate.New("42P16", "cannot drop generation expression from inherited column")
 				}
 			}
 		case parser.DropNotNull, parser.DropConstraint:
 			if action.Action == parser.DropConstraint && relation.Inheritance != nil {
 				if provenance, exists := relation.Inheritance.Checks[action.Constraint.Text]; exists && provenance.Count() != 0 {
-					return sqlError("42P16", fmt.Sprintf(`cannot drop inherited constraint "%s" of relation "%s"`, action.Constraint.Text, relation.Name()))
+					return sqlstate.New("42P16", fmt.Sprintf(`cannot drop inherited constraint "%s" of relation "%s"`, action.Constraint.Text, relation.Name()))
 				}
 			}
 			if relation.Inheritance == nil {
@@ -123,7 +125,7 @@ func InheritanceAlterActionsGuard(view catalog.Read, relation *catalog.Relation,
 					matches = constraint.Attribute == relation.Attributes[slot]
 				}
 				if matches && relation.Inheritance.NotNull[constraint.Attribute].Count() != 0 {
-					return sqlError("42P16", fmt.Sprintf(`cannot drop inherited constraint "%s" of relation "%s"`, constraint.Name, relation.Name()))
+					return sqlstate.New("42P16", fmt.Sprintf(`cannot drop inherited constraint "%s" of relation "%s"`, constraint.Name, relation.Name()))
 				}
 			}
 		}

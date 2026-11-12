@@ -35,7 +35,7 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 		}
 	}()
 	if s.Into != nil {
-		return nil, insertError("42601", "SELECT ... INTO is not allowed here", s.Into.Parts[0].Pos)
+		return nil, sqlstate.NewAt("42601", "SELECT ... INTO is not allowed here", s.Into.Parts[0].Pos.Character)
 	}
 	if b.Query.lockAdmission == nil || b.Query.lockAdmission.Queries == nil {
 		admission, _, _, err := NewLockAdmission(s, b.Host.LookupNamedRelation)
@@ -75,10 +75,10 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 	plainDistinct := s.Distinct != nil && len(s.Distinct.On) == 0
 	if s.Set != nil {
 		if mode := FirstSetRowClause(s); mode != "" {
-			return nil, sqlError("0A000", mode+" is not allowed with UNION/INTERSECT/EXCEPT")
+			return nil, sqlstate.New("0A000", mode+" is not allowed with UNION/INTERSECT/EXCEPT")
 		}
 		if mode := b.inheritedDerivedSetMode(s); mode != "" {
-			return nil, sqlError("0A000", mode+" is not allowed with UNION/INTERSECT/EXCEPT")
+			return nil, sqlstate.New("0A000", mode+" is not allowed with UNION/INTERSECT/EXCEPT")
 		}
 		return b.bindSet(s)
 	}
@@ -104,7 +104,7 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 		// VALUES cell analysis precedes row-lock legality; retain the wrapper
 		// through INSERT and derived conversion so this owner sees every clause.
 		if len(s.Locking) != 0 {
-			return nil, sqlError("0A000", s.Locking[0].Mode+" cannot be applied to VALUES")
+			return nil, sqlstate.New("0A000", s.Locking[0].Mode+" cannot be applied to VALUES")
 		}
 		project := query.Root.(*plan.ProjectNode)
 		project.Frame, project.Syntax = b.FrameID(), s
@@ -422,7 +422,7 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 	var distinctFamilies []plan.Grouping
 	if plainDistinct {
 		if width == 0 {
-			return nil, sqlError("42601", "SELECT DISTINCT must have at least one column")
+			return nil, sqlstate.New("42601", "SELECT DISTINCT must have at least one column")
 		}
 		distinctFamilies = make([]plan.Grouping, width)
 		for i, expression := range projection {
@@ -465,7 +465,7 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 			if len(s.Locking) != 0 {
 				mode = s.Locking[0].Mode
 			}
-			return nil, sqlError("0A000", mode+" is not allowed with "+suffix)
+			return nil, sqlstate.New("0A000", mode+" is not allowed with "+suffix)
 		}
 	}
 	var preparedWindows []plan.WindowCall
@@ -553,7 +553,7 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 	}
 	if b.plAssignmentDatum != nil && b.plAssignmentQuery == s {
 		if len(projection) != 1 {
-			return nil, sqlError("42601", "query returned more than one column")
+			return nil, sqlstate.New("42601", "query returned more than one column")
 		}
 		projection[0], err = b.bindPLAssignmentProjection(projection[0])
 		if err != nil {

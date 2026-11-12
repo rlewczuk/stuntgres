@@ -9,6 +9,8 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // PlanRoleComment decides COMMENT ON ROLE name: the role must exist and the
@@ -18,7 +20,7 @@ import (
 func PlanRoleComment(view access.View, name, text string) (*access.RoleRecord, error) {
 	target, ok := view.Roles.Lookup(name)
 	if !ok {
-		return nil, sqlError("42704", fmt.Sprintf(`role "%s" does not exist`, name))
+		return nil, sqlstate.New("42704", fmt.Sprintf(`role "%s" does not exist`, name))
 	}
 	actor, err := view.Roles.Descriptor(view.State.CurrentUser)
 	if err != nil {
@@ -67,13 +69,13 @@ func PlanObjectComment(view access.View, env access.Environment, domain *ids.Dom
 	case parser.CommentSchema:
 		a, ok := view.Catalog.LookupName(ids.NameKey{ClassID: ids.NamespaceClassID, Name: s.Name.Parts[0].Text})
 		if !ok {
-			return nil, sqlError("3F000", fmt.Sprintf(`schema "%s" does not exist`, s.Name.Parts[0].Text))
+			return nil, sqlstate.New("3F000", fmt.Sprintf(`schema "%s" does not exist`, s.Name.Parts[0].Text))
 		}
 		ref = domain.Ref(view.Catalog.Epoch(), a)
 	case parser.CommentExtension:
 		a, ok := view.Catalog.LookupName(ids.NameKey{ClassID: ids.ExtensionClassID, Name: s.Name.Parts[0].Text})
 		if !ok {
-			return nil, sqlError("42704", fmt.Sprintf(`extension "%s" does not exist`, s.Name.Parts[0].Text))
+			return nil, sqlstate.New("42704", fmt.Sprintf(`extension "%s" does not exist`, s.Name.Parts[0].Text))
 		}
 		ref = domain.Ref(view.Catalog.Epoch(), a)
 	case parser.CommentTextSearchDictionary:
@@ -101,7 +103,7 @@ func PlanObjectComment(view access.View, env access.Environment, domain *ids.Dom
 			return nil, fmt.Errorf("stuntgres: COMMENT relation lock is missing")
 		}
 		if relation := view.Catalog.MustRelation(ref.Address); relation.RelationKind != catalog.IndexRelation {
-			return nil, sqlError("42809", fmt.Sprintf(`"%s" is not an index`, relation.Name()))
+			return nil, sqlstate.New("42809", fmt.Sprintf(`"%s" is not an index`, relation.Name()))
 		}
 	case parser.CommentTrigger:
 		ref = resolved
@@ -112,7 +114,7 @@ func PlanObjectComment(view access.View, env access.Environment, domain *ids.Dom
 		name := s.Name.Parts[0].Text
 		oid, ok := catalog.TriggerOIDByName(view.Catalog, relation, name)
 		if !ok {
-			return nil, sqlError("42704", fmt.Sprintf(`trigger "%s" for table "%s" does not exist`, name, relation.Name()))
+			return nil, sqlstate.New("42704", fmt.Sprintf(`trigger "%s" for table "%s" does not exist`, name, relation.Name()))
 		}
 		triggerOID = oid
 	case parser.CommentTable, parser.CommentView, parser.CommentForeignTable, parser.CommentColumn:
@@ -127,11 +129,11 @@ func PlanObjectComment(view access.View, env access.Environment, domain *ids.Dom
 		}
 		if s.Kind == parser.CommentView {
 			if relation.RelationKind != catalog.ViewRelation {
-				return nil, sqlError("42809", fmt.Sprintf(`"%s" is not a view`, relation.Name()))
+				return nil, sqlstate.New("42809", fmt.Sprintf(`"%s" is not a view`, relation.Name()))
 			}
 		} else if s.Kind == parser.CommentForeignTable {
 			if relation.RelationKind != catalog.ForeignRelation {
-				return nil, sqlError("42809", fmt.Sprintf(`"%s" is not a foreign table`, relation.Name()))
+				return nil, sqlstate.New("42809", fmt.Sprintf(`"%s" is not a foreign table`, relation.Name()))
 			}
 		} else if !(s.Kind == parser.CommentColumn && relation.RelationKind == catalog.ForeignRelation) {
 			if err := analyze.TableKindError(relation, operation); err != nil {
@@ -150,12 +152,12 @@ func PlanObjectComment(view access.View, env access.Environment, domain *ids.Dom
 				for i := range parts {
 					parts[i] = s.Name.Parts[i].Text
 				}
-				return nil, sqlError("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, name, strings.Join(parts, ".")))
+				return nil, sqlstate.New("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, name, strings.Join(parts, ".")))
 			}
 			ref.Address.SubID = d.Attributes[index]
 		}
 	default:
-		return nil, sqlError("0A000", "COMMENT object kind is unsupported")
+		return nil, sqlstate.New("0A000", "COMMENT object kind is unsupported")
 	}
 	requirement := access.Requirement{Object: ref, OwnerOnly: true}
 	switch s.Kind {

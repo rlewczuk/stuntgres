@@ -11,6 +11,8 @@ import (
 	"stuntgres/internal/engine/proc"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // All three finite handler routes reach this entry, not a scalar
@@ -127,7 +129,7 @@ func (s *StatementScope) evaluatePLExpression(f *proc.PLFrame, statement *parser
 	}()
 	schema := result.Rows.Schema()
 	if len(schema) != 1 {
-		return value, usage, false, SQLError("42601", "query returned more than one column")
+		return value, usage, false, sqlstate.New("42601", "query returned more than one column")
 	}
 	usage = schema[0].Usage
 	var row [1]sqltype.Value
@@ -154,7 +156,7 @@ func (s *StatementScope) evaluatePLExpression(f *proc.PLFrame, statement *parser
 		}
 	}
 	if more {
-		return sqltype.Value{}, usage, false, &proc.PLCardinalityError{Err: SQLError("21000", "query returned more than one row")}
+		return sqltype.Value{}, usage, false, &proc.PLCardinalityError{Err: sqlstate.New("21000", "query returned more than one row")}
 	}
 	return value, usage, true, nil
 }

@@ -10,16 +10,18 @@ import (
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func analyzeColumns(s *core.StatementScope, relation *catalog.Relation, target analyzeTarget) ([]storage.StatisticsColumn, error) {
 	selected := make(map[string]bool, len(target.columns))
 	for _, name := range target.columns {
 		if _, ok := relation.Index[name.Text]; !ok {
-			return nil, core.SQLError("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, name.Text, relation.Name()))
+			return nil, sqlstate.New("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, name.Text, relation.Name()))
 		}
 		if selected[name.Text] {
-			return nil, core.SQLError("42701", fmt.Sprintf(`column "%s" of relation "%s" appears more than once`, name.Text, relation.Name()))
+			return nil, sqlstate.New("42701", fmt.Sprintf(`column "%s" of relation "%s" appears more than once`, name.Text, relation.Name()))
 		}
 		selected[name.Text] = true
 	}

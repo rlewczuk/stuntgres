@@ -24,6 +24,8 @@ import (
 	"stuntgres/internal/engine/visibility"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // The inquiry hosts. Operation, the Engine.Mu pair, InquiryCatalog, the
@@ -230,7 +232,7 @@ func (h *statementHost) AggregateAllocationsLocked(ctx context.Context, kind fun
 			if kind == functions.DatabaseSize {
 				code = "3D000"
 			}
-			return nil, false, SQLError(code, fmt.Sprintf(`%s "%s" does not exist`, label, name))
+			return nil, false, sqlstate.New(code, fmt.Sprintf(`%s "%s" does not exist`, label, name))
 		}
 	} else {
 		oid, err := arg.OID()
@@ -239,7 +241,7 @@ func (h *statementHost) AggregateAllocationsLocked(ctx context.Context, kind fun
 		}
 		descriptor = view.Get(ids.ObjectAddress{ClassID: class, ObjectID: ids.OID(oid)})
 		if descriptor == nil {
-			return nil, false, SQLError("42704", fmt.Sprintf("%s with OID %d does not exist", label, oid))
+			return nil, false, sqlstate.New("42704", fmt.Sprintf("%s with OID %d does not exist", label, oid))
 		}
 	}
 	auth, err := s.RoutineAuthorizationLocked()
@@ -266,7 +268,7 @@ func (h *statementHost) AggregateAllocationsLocked(ctx context.Context, kind fun
 		}
 	}
 	if !allowed {
-		return nil, false, SQLError("42501", "permission denied for "+label+" "+descriptor.Name())
+		return nil, false, sqlstate.New("42501", "permission denied for "+label+" "+descriptor.Name())
 	}
 	if kind == functions.DatabaseSize && e.Cluster.Targets[descriptor.Name()] == nil {
 		return nil, false, fmt.Errorf("stuntgres: database allocation runtime is not registered")
@@ -322,12 +324,12 @@ func (h *statementHost) ImportSystemCollationsLocked(oid uint32) error {
 		return err
 	}
 	if !actor.Superuser {
-		return SQLError("42501", "must be superuser to import system collations")
+		return sqlstate.New("42501", "must be superuser to import system collations")
 	}
 	if _, exists := auth.Catalog.Descriptor(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.OID(oid)}); !exists {
-		return SQLError("3F000", fmt.Sprintf("schema with OID %d does not exist", oid))
+		return sqlstate.New("3F000", fmt.Sprintf("schema with OID %d does not exist", oid))
 	}
-	return SQLError("0A000", "system collation import is unsupported in embedded mode")
+	return sqlstate.New("0A000", "system collation import is unsupported in embedded mode")
 }
 
 func (h *statementHost) ExpressionIdentity(c *exec.Context) (exec.IdentitySnapshot, error) {

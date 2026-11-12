@@ -298,7 +298,7 @@ func TestObjectGrantGrantorPrecedence(t *testing.T) {
 	request.Grantor = &grantor
 	err := applyObjectGrantUnit(e, op, request)
 	var diagnostic *sqlstate.Error
-	want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "grantor must be current user"}
+	want := sqlstate.New("0A000", "grantor must be current user")
 	if !errors.As(err, &diagnostic) || !reflect.DeepEqual(diagnostic, want) {
 		t.Fatal(err, want)
 	}

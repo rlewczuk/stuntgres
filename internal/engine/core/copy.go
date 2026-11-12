@@ -140,7 +140,7 @@ func (s *StatementScope) copyProtocol(syntax *parser.Copy, source io.Reader, des
 		readOnly := s.Op.EffectiveReadOnly()
 		s.Owner.Mu.Unlock()
 		if readOnly && !TemporaryDataTarget(auth, &b, syntax) {
-			return 0, SQLError("25006", "cannot execute COPY FROM in a read-only transaction")
+			return 0, sqlstate.New("25006", "cannot execute COPY FROM in a read-only transaction")
 		}
 	} else if err = dml.CopyRelationKind(b.Relation, false); err != nil {
 		return 0, err
@@ -430,7 +430,7 @@ func (e *Engine) bindCopyLocked(s *StatementScope, syntax *parser.Copy) (b analy
 		}
 		for _, slot := range binder.Target.Uses {
 			if _, generated := b.Relation.ColumnMeta.Generations[b.Relation.Attributes[slot]]; generated {
-				record := SQLError("42P10", "generated columns are not supported in COPY FROM WHERE conditions").(*sqlstate.Error)
+				record := sqlstate.New("42P10", "generated columns are not supported in COPY FROM WHERE conditions")
 				record.Detail = fmt.Sprintf("Column \"%s\" is a generated column.", b.Relation.Columns[slot].Name)
 				err = record
 				return

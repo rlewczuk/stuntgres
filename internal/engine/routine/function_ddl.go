@@ -115,7 +115,7 @@ func StageCreateFunction(h DDLHost, auth ddl.Authority, s *parser.CreateFunction
 					return failure
 				}
 				if id != 2249 {
-					return sqlError("42P13", "function result type must be record because of OUT parameters")
+					return sqlstate.New("42P13", "function result type must be record because of OUT parameters")
 				}
 				if failure := checkOperatorArgumentUsage(h, auth, id); failure != nil {
 					return failure
@@ -134,12 +134,12 @@ func StageCreateFunction(h DDLHost, auth ddl.Authority, s *parser.CreateFunction
 					return failure
 				}
 				if explicit.Type != result.Type {
-					return sqlError("42P13", "function result type must be "+result.Type.DiagnosticName()+" because of OUT parameters")
+					return sqlstate.New("42P13", "function result type must be "+result.Type.DiagnosticName()+" because of OUT parameters")
 				}
 			}
 		}
 	} else if !s.ResultSpecified {
-		return sqlError("42P13", "function result type must be specified")
+		return sqlstate.New("42P13", "function result type must be specified")
 	}
 	if result.Type == nil {
 		result, err = resolve(resultSyntax, true)
@@ -173,7 +173,7 @@ func StageCreateFunction(h DDLHost, auth ddl.Authority, s *parser.CreateFunction
 	var replacementSource catalog.Read
 	if address := h.DefinitionLookup(auth, catalog.DescriptorNameKey(d)); address != (ids.ObjectAddress{}) {
 		if !s.Replace {
-			return sqlError("42723", fmt.Sprintf("function %q already exists with same argument types", name))
+			return sqlstate.New("42723", fmt.Sprintf("function %q already exists with same argument types", name))
 		}
 		previous, _ = h.AccessView(auth).Catalog.Get(address).(*catalog.Procedure)
 		if previous == nil {
@@ -209,11 +209,11 @@ func StageCreateFunction(h DDLHost, auth ddl.Authority, s *parser.CreateFunction
 	}
 	if execution == catalog.HostLanguage {
 		if layout.ReturnsSet || layout.TableResult || (!s.Procedure && len(layout.OutputFormals) != 0) || (s.Procedure && len(layout.OutputFormals) != 1) {
-			return sqlError("0A000", "host routines require a scalar result or one scalar procedure output")
+			return sqlstate.New("0A000", "host routines require a scalar result or one scalar procedure output")
 		}
 		for _, formal := range layout.Formals {
 			if formal.Mode != "i" && !(s.Procedure && (formal.Mode == "o" || formal.Mode == "b")) {
-				return sqlError("0A000", "host routines require ordinary scalar arguments")
+				return sqlstate.New("0A000", "host routines require ordinary scalar arguments")
 			}
 		}
 		program := language.Host.Program(s.Body)

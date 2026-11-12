@@ -139,7 +139,7 @@ func TestCubeCoordinateDiagnostics(t *testing.T) {
 	} {
 		_, err := CubeCoordinate(ctx, d, v, tc.op, tc.index)
 		var got *sqlstate.Error
-		want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "2202E", Message: tc.message}
+		want := sqlstate.New("2202E", tc.message)
 		if !errors.As(err, &got) || !reflect.DeepEqual(got, want) {
 			t.Fatal("diagnostic", err, want)
 		}

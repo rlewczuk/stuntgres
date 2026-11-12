@@ -75,7 +75,7 @@ func objectGrantTargets(h Host, auth ddl.Authority, s *parser.ObjectGrant) ([]ca
 			addr = auth.TemporaryNamespace()
 		}
 		if addr == (ids.ObjectAddress{}) {
-			return nil, sqlError("3F000", fmt.Sprintf(`schema "%s" does not exist`, name.Text))
+			return nil, sqlstate.New("3F000", fmt.Sprintf(`schema "%s" does not exist`, name.Text))
 		}
 		ref := view.Ref(addr)
 		if err := view.Check(auth, access.Requirement{Object: ref, Privileges: authorization.UsagePrivilege}); err != nil {
@@ -117,7 +117,7 @@ func grantObject(h Host, auth ddl.Authority, name parser.ObjectName, kind string
 		text := catalog.ObjectNameText(name)
 		address := view.Catalog.NameAddress(ids.NameKey{ClassID: ids.LanguageClassID, Name: text})
 		if address == (ids.ObjectAddress{}) {
-			return ids.ObjectRef{}, sqlError("42704", fmt.Sprintf("language %q does not exist", text))
+			return ids.ObjectRef{}, sqlstate.New("42704", fmt.Sprintf("language %q does not exist", text))
 		}
 		return view.Ref(address), nil
 	}
@@ -125,11 +125,11 @@ func grantObject(h Host, auth ddl.Authority, name parser.ObjectName, kind string
 		text := catalog.ObjectNameText(name)
 		n, err := strconv.ParseInt(text, 10, 64)
 		if err != nil || n < -2147483648 || n > 4294967295 {
-			return ids.ObjectRef{}, sqlError("22003", fmt.Sprintf("value %q is out of range for type oid", text))
+			return ids.ObjectRef{}, sqlstate.New("22003", fmt.Sprintf("value %q is out of range for type oid", text))
 		}
 		a := ids.ObjectAddress{ClassID: ids.LargeObjectClassID, ObjectID: ids.OID(uint32(n))}
 		if view.Catalog.Get(a) == nil {
-			return ids.ObjectRef{}, sqlError("42704", fmt.Sprintf("large object %d does not exist", a.ObjectID))
+			return ids.ObjectRef{}, sqlstate.New("42704", fmt.Sprintf("large object %d does not exist", a.ObjectID))
 		}
 		return view.Ref(a), nil
 	}
@@ -148,7 +148,7 @@ func grantObject(h Host, auth ddl.Authority, name parser.ObjectName, kind string
 			}
 		}
 		if address == (ids.ObjectAddress{}) {
-			return ids.ObjectRef{}, sqlError("3F000", fmt.Sprintf(`schema "%s" does not exist`, catalog.ObjectNameText(name)))
+			return ids.ObjectRef{}, sqlstate.New("3F000", fmt.Sprintf(`schema "%s" does not exist`, catalog.ObjectNameText(name)))
 		}
 	} else {
 		path, err := h.SearchNamespaces(auth, name, ids.TypeClassID)
@@ -163,19 +163,19 @@ func grantObject(h Host, auth ddl.Authority, name parser.ObjectName, kind string
 			}
 		}
 		if address == (ids.ObjectAddress{}) {
-			return ids.ObjectRef{}, sqlError("42704", fmt.Sprintf(`type "%s" does not exist`, catalog.ObjectNameText(name)))
+			return ids.ObjectRef{}, sqlstate.New("42704", fmt.Sprintf(`type "%s" does not exist`, catalog.ObjectNameText(name)))
 		}
 		t := view.Catalog.MustType(address)
 		if kind == "domain" && !t.SQLType.IsDomain() {
-			return ids.ObjectRef{}, sqlError("42809", fmt.Sprintf(`"%s" is not a domain`, catalog.ObjectNameText(name)))
+			return ids.ObjectRef{}, sqlstate.New("42809", fmt.Sprintf(`"%s" is not a domain`, catalog.ObjectNameText(name)))
 		}
 		if t.SQLType.IsArray() {
-			diagnostic := sqlError("0LP01", "cannot set privileges of array types").(*sqlstate.Error)
+			diagnostic := sqlstate.New("0LP01", "cannot set privileges of array types")
 			diagnostic.Hint = "Set the privileges of the element type instead."
 			return ids.ObjectRef{}, diagnostic
 		}
 		if t.SQLType.IsMultirange() {
-			diagnostic := sqlError("0LP01", "cannot set privileges of multirange types").(*sqlstate.Error)
+			diagnostic := sqlstate.New("0LP01", "cannot set privileges of multirange types")
 			diagnostic.Hint = "Set the privileges of the range type instead."
 			return ids.ObjectRef{}, diagnostic
 		}
@@ -215,7 +215,7 @@ func grantRoutine(h Host, auth ddl.Authority, target parser.GrantRoutineTarget, 
 				if kind == "procedure" {
 					noun = "procedures"
 				}
-				return ids.ObjectRef{}, sqlError("54023", noun+" cannot have more than 100 arguments")
+				return ids.ObjectRef{}, sqlstate.New("54023", noun+" cannot have more than 100 arguments")
 			}
 			id, err := types(h.Context(), argument.Type)
 			if err != nil {
@@ -256,13 +256,13 @@ func grantRoutine(h Host, auth ddl.Authority, target parser.GrantRoutineTarget, 
 	display := catalog.ObjectNameText(target.Name)
 	if count == 0 {
 		if !target.SignatureSpecified {
-			return ids.ObjectRef{}, sqlError("42883", fmt.Sprintf(`could not find a %s named "%s"`, noun, display))
+			return ids.ObjectRef{}, sqlstate.New("42883", fmt.Sprintf(`could not find a %s named "%s"`, noun, display))
 		}
 		display += "(" + grantRoutineArgumentDisplay(view, auth, inputTypes[:inputCount]) + ")"
-		return ids.ObjectRef{}, sqlError("42883", noun+" "+display+" does not exist")
+		return ids.ObjectRef{}, sqlstate.New("42883", noun+" "+display+" does not exist")
 	}
 	if count > 1 {
-		diagnostic := sqlError("42725", fmt.Sprintf(`%s name "%s" is not unique`, kind, display)).(*sqlstate.Error)
+		diagnostic := sqlstate.New("42725", fmt.Sprintf(`%s name "%s" is not unique`, kind, display))
 		if !target.SignatureSpecified {
 			diagnostic.Hint = "Specify the argument list to select the " + kind + " unambiguously."
 		}
@@ -273,10 +273,10 @@ func grantRoutine(h Host, auth ddl.Authority, target parser.GrantRoutineTarget, 
 	if !ok {
 		// Lookup-only inventory cannot manufacture an owning ACL descriptor or
 		// an execution capability.
-		return ids.ObjectRef{}, sqlError("0A000", "routine privileges are unsupported for unimplemented routines in embedded mode")
+		return ids.ObjectRef{}, sqlstate.New("0A000", "routine privileges are unsupported for unimplemented routines in embedded mode")
 	}
 	if !routine.GrantRoutineKindMatches(kind, p.RoutineKind) {
-		return ids.ObjectRef{}, sqlError("42809", display+"("+grantRoutineArgumentDisplay(view, auth, inputTypes[:inputCount])+") is not a "+noun)
+		return ids.ObjectRef{}, sqlstate.New("42809", display+"("+grantRoutineArgumentDisplay(view, auth, inputTypes[:inputCount])+") is not a "+noun)
 	}
 	return view.Ref(address), nil
 }

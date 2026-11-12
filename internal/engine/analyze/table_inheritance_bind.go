@@ -18,7 +18,7 @@ func describeInheritance(host Host, auth Authority, syntax *parser.CreateTable, 
 	localNames := make(map[string]bool, len(columns))
 	for _, c := range columns {
 		if localNames[c.Name] {
-			return nil, nil, nil, sqlError("42701", fmt.Sprintf(`column "%s" specified more than once`, c.Name))
+			return nil, nil, nil, sqlstate.New("42701", fmt.Sprintf(`column "%s" specified more than once`, c.Name))
 		}
 		localNames[c.Name] = true
 	}
@@ -41,28 +41,28 @@ func describeInheritance(host Host, auth Authority, syntax *parser.CreateTable, 
 		}
 		source := auth.ReadCatalog().MustRelation(ref.Address)
 		if source.RelationKind == catalog.CompositeRelation {
-			d := sqlError("42809", fmt.Sprintf(`cannot open relation "%s"`, source.Name())).(*sqlstate.Error)
+			d := sqlstate.New("42809", fmt.Sprintf(`cannot open relation "%s"`, source.Name()))
 			d.Detail = "This operation is not supported for composite types."
 			return nil, nil, nil, d
 		}
 		if source.Partition != nil {
-			return nil, nil, nil, sqlError("42809", fmt.Sprintf(`cannot inherit from partitioned table "%s"`, source.Name()))
+			return nil, nil, nil, sqlstate.New("42809", fmt.Sprintf(`cannot inherit from partitioned table "%s"`, source.Name()))
 		}
 		if source.Membership != nil {
-			return nil, nil, nil, sqlError("42809", fmt.Sprintf(`cannot inherit from partition "%s"`, source.Name()))
+			return nil, nil, nil, sqlstate.New("42809", fmt.Sprintf(`cannot inherit from partition "%s"`, source.Name()))
 		}
 		if source.RelationKind != catalog.TableRelation && source.RelationKind != catalog.ForeignRelation {
-			return nil, nil, nil, sqlError("42809", fmt.Sprintf(`inherited relation "%s" is not a table or foreign table`, source.Name()))
+			return nil, nil, nil, sqlstate.New("42809", fmt.Sprintf(`inherited relation "%s" is not a table or foreign table`, source.Name()))
 		}
 		if err := host.CheckPrivilege(auth, access.Requirement{Object: ref, OwnerOnly: true}); err != nil {
 			return nil, nil, nil, err
 		}
 		parentNS := auth.ReadCatalog().MustNamespace(source.Namespace())
 		if parentNS.Temporary != (ids.SessionToken{}) && syntax.Persistence != "temporary" && host.StagedTemporary(auth) == (ids.ObjectAddress{}) {
-			return nil, nil, nil, sqlError("42809", fmt.Sprintf(`cannot inherit from temporary relation "%s"`, source.Name()))
+			return nil, nil, nil, sqlstate.New("42809", fmt.Sprintf(`cannot inherit from temporary relation "%s"`, source.Name()))
 		}
 		if seen[ref.Address] {
-			return nil, nil, nil, sqlError("42P07", fmt.Sprintf(`relation "%s" would be inherited from more than once`, source.Name()))
+			return nil, nil, nil, sqlstate.New("42P07", fmt.Sprintf(`relation "%s" would be inherited from more than once`, source.Name()))
 		}
 		seen[ref.Address] = true
 		b.Create.Inheritance = append(b.Create.Inheritance, InheritanceInput{Ref: ref, Source: source})
@@ -79,7 +79,7 @@ func describeInheritance(host Host, auth Authority, syntax *parser.CreateTable, 
 				}
 				b.Create.InheritedStorage[c.Name] = properties
 				if generated[c.Name] != isGenerated {
-					return nil, nil, nil, sqlError("42804", fmt.Sprintf(`inherited column "%s" has a generation conflict`, c.Name))
+					return nil, nil, nil, sqlstate.New("42804", fmt.Sprintf(`inherited column "%s" has a generation conflict`, c.Name))
 				}
 				if isGenerated && kinds[c.Name] != definition.Kind {
 					return nil, nil, nil, GenerationInheritanceError(c.Name, kinds[c.Name], definition.Kind)
@@ -125,10 +125,10 @@ func describeInheritance(host Host, auth Authority, syntax *parser.CreateTable, 
 			resultDeclarations = append(resultDeclarations, ColumnDeclaration{})
 		}
 		if generated[c.Name] && (declarations[i].DefaultExpr != nil || declarations[i].Serial) {
-			return nil, nil, nil, sqlError("42611", fmt.Sprintf(`column "%s" inherits from generated column but specifies default`, c.Name))
+			return nil, nil, nil, sqlstate.New("42611", fmt.Sprintf(`column "%s" inherits from generated column but specifies default`, c.Name))
 		}
 		if ok && !generated[c.Name] && declarations[i].Generation != nil {
-			diagnostic := sqlError("42611", fmt.Sprintf(`child column "%s" specifies generation expression`, c.Name)).(*sqlstate.Error)
+			diagnostic := sqlstate.New("42611", fmt.Sprintf(`child column "%s" specifies generation expression`, c.Name))
 			diagnostic.Hint = "A child table column cannot be generated unless its parent column is."
 			return nil, nil, nil, diagnostic
 		}
@@ -160,7 +160,7 @@ func describeInheritance(host Host, auth Authority, syntax *parser.CreateTable, 
 				if _, exists := in.Source.ColumnMeta.Generations[attribute]; exists {
 					name := in.Source.Columns[i].Name
 					if isGenerated, inherited := generated[name]; inherited && !isGenerated {
-						diagnostic := sqlError("42611", fmt.Sprintf(`child column "%s" specifies generation expression`, name)).(*sqlstate.Error)
+						diagnostic := sqlstate.New("42611", fmt.Sprintf(`child column "%s" specifies generation expression`, name))
 						diagnostic.Hint = "A child table column cannot be generated unless its parent column is."
 						return nil, nil, nil, diagnostic
 					}
@@ -183,7 +183,7 @@ func describeInheritance(host Host, auth Authority, syntax *parser.CreateTable, 
 	}
 	for slot, column := range merged {
 		if generated[column.Name] && resultDeclarations[slot].CopiedDefault {
-			return nil, nil, nil, sqlError("42611", fmt.Sprintf(`column "%s" inherits from generated column but specifies default`, column.Name))
+			return nil, nil, nil, sqlstate.New("42611", fmt.Sprintf(`column "%s" inherits from generated column but specifies default`, column.Name))
 		}
 	}
 	return merged, resultDeclarations, likeConstraints, nil

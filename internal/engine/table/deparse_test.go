@@ -57,7 +57,7 @@ func newDeparseFixture(t *testing.T) *deparseFixture {
 		ResolveRelation: func(name parser.ObjectName) (ids.ObjectRef, error) {
 			f.resolved = append(f.resolved, name)
 			if name.Parts[len(name.Parts)-1].Text != "t" {
-				return ids.ObjectRef{}, sqlError("42P01", "missing")
+				return ids.ObjectRef{}, sqlstate.New("42P01", "missing")
 			}
 			return domain.Ref(3, table.Address()), nil
 		},

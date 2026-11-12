@@ -23,11 +23,11 @@ func TestStringEncodingEscapeBoundaries(t *testing.T) {
 	for _, format := range []string{`\%04X`, `\u%04X`, `\+%06X`, `\U%08X`} {
 		source := fmt.Sprintf(format, 0)
 		_, err := stringUnistr(context.Background(), source)
-		stringEncodingUnitDiagnostic(t, err, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: "invalid Unicode code point: 0000"})
+		stringEncodingUnitDiagnostic(t, err, sqlstate.New("22023", "invalid Unicode code point: 0000"))
 	}
 	for _, source := range []string{`\DC00`, `\DFFF`, `\D800`, `\D800x`, `\D800é`, `\D800\\`, `\D800\0041`, `\D800\D800`} {
 		_, err := stringUnistr(context.Background(), source)
-		stringEncodingUnitDiagnostic(t, err, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42601", Message: "invalid Unicode surrogate pair"})
+		stringEncodingUnitDiagnostic(t, err, sqlstate.New("42601", "invalid Unicode surrogate pair"))
 	}
 	for _, source := range []string{`\`, `\n`, `\123`, `\uABC`, `\+12345`, `\U1234567`, `\uZZZZ`, `\D800\uZZZZ`} {
 		_, err := stringUnistr(context.Background(), source)
@@ -35,6 +35,6 @@ func TestStringEncodingEscapeBoundaries(t *testing.T) {
 	}
 	for _, tc := range []struct{ source, code string }{{`\+110000`, "110000"}, {`\UFFFFFFFF`, "FFFFFFFF"}, {`\D800\+110000`, "110000"}, {`\D800\UFFFFFFFF`, "FFFFFFFF"}} {
 		_, err := stringUnistr(context.Background(), tc.source)
-		stringEncodingUnitDiagnostic(t, err, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: "invalid Unicode code point: " + tc.code})
+		stringEncodingUnitDiagnostic(t, err, sqlstate.New("22023", "invalid Unicode code point: "+tc.code))
 	}
 }

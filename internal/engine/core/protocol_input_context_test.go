@@ -163,7 +163,7 @@ func TestProtocolCopyStartCancellation(t *testing.T) {
 					t.Fatal(err)
 				}
 				*core.ProtocolScopeSimpleRef(core.ScopeProtocol(scope)), *core.ProtocolScopeCommandRef(core.ScopeProtocol(scope)) = simple, !simple
-				cause := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "57014", Message: "canceling statement due to user request"}
+				cause := sqlstate.New("57014", "canceling statement due to user request")
 				count, err := core.ScopeCopyProtocol(scope, enginetest.Statement(t, "COPY t FROM STDIN").(*parser.Copy), strings.NewReader(input.text), nil, core.CopyProtocolHooks{
 					Start: func(core.CopyProtocolMetadata) error {
 						// The frontend can cancel as soon as CopyInResponse is sent,

@@ -11,6 +11,8 @@ import (
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Pageinspect captures only immutable catalog descriptors. No physical state or
@@ -41,7 +43,7 @@ func capturePageinspect[A Authority](h Host[A], n plan.InstalledPageinspectExpr,
 		ref = h.CatalogDomain().Ref(auth.Access().Catalog.Epoch(), ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.OID(oid)})
 		target, _ = auth.Access().Catalog.Relation(ref.Address)
 		if target == nil {
-			err = sqlError("XX000", fmt.Sprintf("could not open relation with OID %d", oid))
+			err = sqlstate.New("XX000", fmt.Sprintf("could not open relation with OID %d", oid))
 		}
 	}
 	h.ReleaseEngineLocked()
@@ -75,10 +77,10 @@ func capturePageinspect[A Authority](h Host[A], n plan.InstalledPageinspectExpr,
 		return nil, err
 	}
 	if target.RelationKind != catalog.IndexRelation || target.SQLIndex == nil {
-		return nil, sqlError("42809", fmt.Sprintf("\"%s\" is not an index", target.Name()))
+		return nil, sqlstate.New("42809", fmt.Sprintf("\"%s\" is not an index", target.Name()))
 	}
 	if target.SQLIndex.Method != catalog.BrinMethod {
-		return nil, sqlError("42809", fmt.Sprintf("\"%s\" is not a BRIN index", target.Name()))
+		return nil, sqlstate.New("42809", fmt.Sprintf("\"%s\" is not a BRIN index", target.Name()))
 	}
 	parent, ok := view.Relation(target.SQLIndex.Parent)
 	if !ok {
@@ -124,7 +126,7 @@ func pageinspectAuthority(auth access.View, n plan.InstalledPageinspectExpr) err
 		return err
 	}
 	if !actor.Superuser {
-		return sqlError("42501", "must be superuser to use raw page functions")
+		return sqlstate.New("42501", "must be superuser to use raw page functions")
 	}
 	return nil
 }

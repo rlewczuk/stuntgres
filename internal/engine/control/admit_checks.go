@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/largeobject"
 	"stuntgres/internal/engine/sequence"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Restore admission checks that read only the statement. Each returns the
@@ -23,7 +25,7 @@ func stagesTemporary(persistence string, name parser.ObjectName) bool {
 // expressions. The caller has already captured and stripped its foreign keys.
 func CheckCreateTable(s *parser.CreateTable) error {
 	if stagesTemporary(s.Persistence, s.Name) {
-		return sqlError("0A000", "restore cannot stage non-retractable effects")
+		return sqlstate.New("0A000", "restore cannot stage non-retractable effects")
 	}
 	for _, element := range s.Elements {
 		if element.Column != nil {
@@ -71,7 +73,7 @@ func CheckAlterDomain(raw *parser.AlterDomain) error {
 		return nil
 	}
 	if raw == nil || raw.Action != parser.DomainAddCheck || raw.Check == nil || raw.Check.NoInherit || raw.Check.Name.Text == "" || raw.Constraint != raw.Check.Name || raw.IfExists || raw.Mode != 0 || len(raw.Name.Parts) != 2 || raw.Name.Parts[0].Text == "pg_temp" || strings.HasPrefix(raw.Name.Parts[0].Text, "pg_temp_") {
-		return sqlError("0A000", "restore accepts only qualified named domain CHECK additions")
+		return sqlstate.New("0A000", "restore accepts only qualified named domain CHECK additions")
 	}
 	return dump.RestoreScalar(raw.Check.Expression, true)
 }
@@ -83,7 +85,7 @@ func CheckAlterView(s *parser.AlterView) error {
 		return nil
 	}
 	if !s.Materialized || (s.Action != "depends" && s.Action != "no_depends") || s.IfExists {
-		return sqlError("0A000", "restore accepts only materialized extension dependency ALTER")
+		return sqlstate.New("0A000", "restore accepts only materialized extension dependency ALTER")
 	}
 	return nil
 }
@@ -93,7 +95,7 @@ func CheckAlterView(s *parser.AlterView) error {
 func CheckAlterTrigger(s *parser.AlterTrigger) error {
 	rename := s.Action == "rename" && s.Name.Text != "" && s.Target.Text != ""
 	if (!rename && s.Action != "depends") || len(s.Table.Parts) != 2 || stagesTemporary("", s.Table) {
-		return sqlError("0A000", "restore accepts only qualified trigger rename or extension dependency ALTER")
+		return sqlstate.New("0A000", "restore accepts only qualified trigger rename or extension dependency ALTER")
 	}
 	return nil
 }
@@ -101,7 +103,7 @@ func CheckAlterTrigger(s *parser.AlterTrigger) error {
 // CheckCreateView rejects a temporary view.
 func CheckCreateView(s *parser.CreateView) error {
 	if stagesTemporary(s.Persistence, s.Name) {
-		return sqlError("0A000", "restore cannot stage non-retractable effects")
+		return sqlstate.New("0A000", "restore cannot stage non-retractable effects")
 	}
 	return nil
 }
@@ -110,7 +112,7 @@ func CheckCreateView(s *parser.CreateView) error {
 // ordinary consumers. Normal view DDL still checks ownership and dependencies.
 func CheckDropView(s *parser.DropView) error {
 	if s.Materialized || s.IfExists || s.Mode != parser.DropRestrict || len(s.Names) != 1 || len(s.Names[0].Parts) != 2 || stagesTemporary("", s.Names[0]) {
-		return sqlError("0A000", "restore accepts only unconditional qualified RESTRICT DROP VIEW")
+		return sqlstate.New("0A000", "restore accepts only unconditional qualified RESTRICT DROP VIEW")
 	}
 	return nil
 }
@@ -118,7 +120,7 @@ func CheckDropView(s *parser.DropView) error {
 // CheckCreateQueryTable admits only an unpopulated materialized view.
 func CheckCreateQueryTable(s *parser.CreateQueryTable) error {
 	if s.Form != parser.CreateMaterializedView || !s.NoData {
-		return sqlError("0A000", "restore accepts only unpopulated materialized view definitions")
+		return sqlstate.New("0A000", "restore accepts only unpopulated materialized view definitions")
 	}
 	return nil
 }
@@ -127,7 +129,7 @@ func CheckCreateQueryTable(s *parser.CreateQueryTable) error {
 // qualified option replay, but no other ALTER capability.
 func CheckAlterIndex(s *parser.AlterIndex) error {
 	if s.Action != "rename" && s.Action != "attach" && !(s.Action == "set" && len(s.Name.Parts) == 2 && !s.IfExists && !stagesTemporary("", s.Name)) {
-		return sqlError("0A000", "restore accepts only index rename, partition attachment and qualified options")
+		return sqlstate.New("0A000", "restore accepts only index rename, partition attachment and qualified options")
 	}
 	return nil
 }
@@ -135,7 +137,7 @@ func CheckAlterIndex(s *parser.AlterIndex) error {
 // CheckAlterTableOf admits only a typed-table attachment.
 func CheckAlterTableOf(s *parser.AlterTableOf) error {
 	if s.Type == nil {
-		return sqlError("0A000", "restore accepts only typed-table attachments")
+		return sqlstate.New("0A000", "restore accepts only typed-table attachments")
 	}
 	return nil
 }
@@ -144,7 +146,7 @@ func CheckAlterTableOf(s *parser.AlterTableOf) error {
 // expressions are Restore scalars.
 func CheckAttachPartition(s *parser.AlterTableAttachPartition) error {
 	if s.IfExists {
-		return sqlError("0A000", "restore accepts only unconditional partition attachments")
+		return sqlstate.New("0A000", "restore accepts only unconditional partition attachments")
 	}
 	for _, tuple := range [3][]parser.PartitionDatum{s.Bound.Lower, s.Bound.Upper, s.Bound.Values} {
 		for _, datum := range tuple {
@@ -161,7 +163,7 @@ func CheckAttachPartition(s *parser.AlterTableAttachPartition) error {
 // CheckCreateSequence rejects a temporary sequence.
 func CheckCreateSequence(s *parser.CreateSequence) error {
 	if s.Persistence == "temporary" {
-		return sqlError("0A000", "restore cannot stage non-retractable effects")
+		return sqlstate.New("0A000", "restore cannot stage non-retractable effects")
 	}
 	return nil
 }
@@ -170,7 +172,7 @@ func CheckCreateSequence(s *parser.CreateSequence) error {
 // DROP DEFAULT.
 func CheckAlterTableDefault(s *parser.AlterTableDefault) error {
 	if s.IfExists || !(s.Action == parser.SetDefault && s.Expression != nil) && !(s.Action == parser.DropDefault && s.Only && len(s.Name.Parts) == 2) {
-		return sqlError("0A000", "restore accepts only deferred SET DEFAULT or inherited ONLY DEFAULT alterations")
+		return sqlstate.New("0A000", "restore accepts only deferred SET DEFAULT or inherited ONLY DEFAULT alterations")
 	}
 	return nil
 }
@@ -178,7 +180,7 @@ func CheckAlterTableDefault(s *parser.AlterTableDefault) error {
 // CheckSelect admits only generated sequence, large object or origin state.
 func CheckSelect(s *parser.Select) error {
 	if !sequence.RestoresState(s) && !largeobject.RestoresBytes(s) && !RestoresReplicationOrigin(s) {
-		return sqlError("0A000", "restore accepts only generated sequence or large object state")
+		return sqlstate.New("0A000", "restore accepts only generated sequence or large object state")
 	}
 	return nil
 }
@@ -186,7 +188,7 @@ func CheckSelect(s *parser.Select) error {
 // CheckComment rejects a role comment, which is not database-local.
 func CheckComment(s *parser.Comment) error {
 	if s.Kind == parser.CommentRole {
-		return sqlError("0A000", "restore accepts only database-local COMMENT targets")
+		return sqlstate.New("0A000", "restore accepts only database-local COMMENT targets")
 	}
 	return nil
 }
@@ -195,16 +197,16 @@ func CheckComment(s *parser.Comment) error {
 // Restore scalars.
 func CheckInsert(s *parser.Insert, eligible ...func(parser.FunctionExpr) bool) error {
 	if len(s.With) != 0 {
-		return sqlError("0A000", "restore INSERT WITH clauses are unsupported")
+		return sqlstate.New("0A000", "restore INSERT WITH clauses are unsupported")
 	}
 	if s.Returning != nil {
-		return sqlError("0A000", "restore INSERT RETURNING is unsupported")
+		return sqlstate.New("0A000", "restore INSERT RETURNING is unsupported")
 	}
 	if s.Conflict != nil {
-		return sqlError("0A000", "restore INSERT conflict clauses are unsupported")
+		return sqlstate.New("0A000", "restore INSERT conflict clauses are unsupported")
 	}
 	if s.Source != nil {
-		return sqlError("0A000", "restore INSERT query sources are unsupported")
+		return sqlstate.New("0A000", "restore INSERT query sources are unsupported")
 	}
 	for _, target := range s.Targets {
 		for _, step := range target.Steps {

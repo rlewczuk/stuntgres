@@ -77,7 +77,7 @@ func (p *LtreeProvider) Stage(stage Stage, ext *catalog.Extension, owner authori
 			proc := &catalog.Procedure{ObjectAddress: ext.Members[recipe.slot+i+1], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: name, Signature: signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: result, Volatility: expr.Immutable, Strict: true, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: [2]string{recipe.input, recipe.output}[i]}, Implementation: p}
 			proc.Display.Binary, proc.Display.HasBinary = "$libdir/ltree", true
 			if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-				err := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf(`function "%s" already exists with same argument types`, name)}
+				err := sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, name))
 				err.Context = ltreeCodecContext(recipe.name, i == 1)
 				return err
 			}
@@ -111,7 +111,7 @@ func (p *LtreeProvider) Stage(stage Stage, ext *catalog.Extension, owner authori
 		}
 		proc := &catalog.Procedure{ObjectAddress: ext.Members[LtreeArrayProcedureStart+index], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: recipe.name, Signature: signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: result, Volatility: expr.Immutable, Strict: true, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: recipe.name, Binary: "$libdir/ltree", HasBinary: true}, Implementation: p}
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf(`function "%s" already exists with same argument types`, recipe.name)}
+			return sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, recipe.name))
 		}
 		if err := stage.Create(proc); err != nil {
 			return err
@@ -140,7 +140,7 @@ func (p *LtreeProvider) Stage(stage Stage, ext *catalog.Extension, owner authori
 			op.Restriction, op.Join = 5040, 5041
 		}
 		if stage.LookupName(catalog.DescriptorNameKey(op)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf("operator %s already exists", recipe.operator)}
+			return sqlstate.New("42723", fmt.Sprintf("operator %s already exists", recipe.operator))
 		}
 		if err := stage.Create(op); err != nil {
 			return err

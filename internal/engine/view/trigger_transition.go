@@ -31,47 +31,47 @@ func triggerTransitions(p *stored.TriggerParts, relation *catalog.Relation, s *p
 		}
 		if s.Row {
 			if relation.Membership != nil {
-				return sqlError("0A000", "ROW triggers with transition tables are not supported on partitions")
+				return sqlstate.New("0A000", "ROW triggers with transition tables are not supported on partitions")
 			}
 			if relation.Inheritance != nil && len(relation.Inheritance.Parents) != 0 {
-				return sqlError("0A000", "ROW triggers with transition tables are not supported on inheritance children")
+				return sqlstate.New("0A000", "ROW triggers with transition tables are not supported on inheritance children")
 			}
 		}
 		if s.Timing != "after" {
-			return sqlError("42P17", "transition table name can only be specified for an AFTER trigger")
+			return sqlstate.New("42P17", "transition table name can only be specified for an AFTER trigger")
 		}
 		for _, event := range s.Events {
 			if event.Name == "truncate" {
-				return sqlError("0A000", "TRUNCATE triggers with transition tables are not supported")
+				return sqlstate.New("0A000", "TRUNCATE triggers with transition tables are not supported")
 			}
 		}
 		if len(s.Events) != 1 {
-			return sqlError("0A000", "transition tables cannot be specified for triggers with more than one event")
+			return sqlstate.New("0A000", "transition tables cannot be specified for triggers with more than one event")
 		}
 		event := s.Events[0]
 		if len(event.Columns) != 0 {
-			return sqlError("0A000", "transition tables cannot be specified for triggers with column lists")
+			return sqlstate.New("0A000", "transition tables cannot be specified for triggers with column lists")
 		}
 		if transition.New {
 			if event.Name != "insert" && event.Name != "update" {
-				return sqlError("42P17", "NEW TABLE can only be specified for an INSERT or UPDATE trigger")
+				return sqlstate.New("42P17", "NEW TABLE can only be specified for an INSERT or UPDATE trigger")
 			}
 			if p.NewTable != "" {
-				return sqlError("42P17", "NEW TABLE cannot be specified multiple times")
+				return sqlstate.New("42P17", "NEW TABLE cannot be specified multiple times")
 			}
 			p.NewTable = transition.Alias.Text
 		} else {
 			if event.Name != "delete" && event.Name != "update" {
-				return sqlError("42P17", "OLD TABLE can only be specified for a DELETE or UPDATE trigger")
+				return sqlstate.New("42P17", "OLD TABLE can only be specified for a DELETE or UPDATE trigger")
 			}
 			if p.OldTable != "" {
-				return sqlError("42P17", "OLD TABLE cannot be specified multiple times")
+				return sqlstate.New("42P17", "OLD TABLE cannot be specified multiple times")
 			}
 			p.OldTable = transition.Alias.Text
 		}
 	}
 	if p.OldTable != "" && p.OldTable == p.NewTable {
-		return sqlError("42P17", "OLD TABLE name and NEW TABLE name cannot be the same")
+		return sqlstate.New("42P17", "OLD TABLE name and NEW TABLE name cannot be the same")
 	}
 	return nil
 }

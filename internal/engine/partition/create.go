@@ -64,7 +64,7 @@ func RejectForeignKeys(s *parser.CreateTable) error {
 			}
 		}
 		if foreign {
-			return sqlError("0A000", "foreign keys involving partition hierarchies are unsupported")
+			return sqlstate.New("0A000", "foreign keys involving partition hierarchies are unsupported")
 		}
 	}
 	return nil
@@ -80,7 +80,7 @@ func RejectForeignKeys(s *parser.CreateTable) error {
 // resolved. It runs with Engine.mu held and never waits.
 func StageCreate(h Host, auth ddl.Authority, s *parser.CreateTable, namespace ids.ObjectAddress, parent *catalog.Relation, owner authorization.PrincipalRef, input sqltype.InputEnvironment, foreignTargets []ids.ObjectRef, childKind ...catalog.RelationKind) (*Definition, error) {
 	if parent != nil && parent.Partition == nil {
-		return nil, sqlError("42P17", fmt.Sprintf(`"%s" is not partitioned`, parent.Name()))
+		return nil, sqlstate.New("42P17", fmt.Sprintf(`"%s" is not partitioned`, parent.Name()))
 	}
 	kind := catalog.TableRelation
 	if len(childKind) != 0 {
@@ -110,7 +110,7 @@ func StageCreate(h Host, auth ddl.Authority, s *parser.CreateTable, namespace id
 	if part != nil {
 		for _, constraint := range child.Constraints.Check {
 			if constraint.NoInherit {
-				return nil, sqlError("42P16", fmt.Sprintf(`cannot add NO INHERIT constraint to partitioned table "%s"`, child.Name()))
+				return nil, sqlstate.New("42P16", fmt.Sprintf(`cannot add NO INHERIT constraint to partitioned table "%s"`, child.Name()))
 			}
 		}
 		child.Partition = part
@@ -167,7 +167,7 @@ func stageChild(h Host, auth ddl.Authority, parent *catalog.Relation, syntax *pa
 		return nil, err
 	}
 	if !available {
-		d := sqlError("42710", fmt.Sprintf(`type "%s" already exists`, name)).(*sqlstate.Error)
+		d := sqlstate.New("42710", fmt.Sprintf(`type "%s" already exists`, name))
 		d.Hint = "A relation has an associated type of the same name, so you must use a name that doesn't conflict with any existing type."
 		return nil, d
 	}
@@ -227,7 +227,7 @@ func stageChild(h Host, auth ddl.Authority, parent *catalog.Relation, syntax *pa
 			seenColumns = make([]bool, len(d.Columns))
 		}
 		if seenColumns[slot] {
-			return nil, sqlError("42701", fmt.Sprintf(`column "%s" specified more than once`, element.Column.Name))
+			return nil, sqlstate.New("42701", fmt.Sprintf(`column "%s" specified more than once`, element.Column.Name))
 		}
 		seenColumns[slot] = true
 		declaration, err := analyze.BindCreateColumnDeclaration(element.Column, name)
@@ -379,10 +379,10 @@ func BindKeys(h Host, auth ddl.Authority, d *catalog.Relation, raw *parser.Parti
 		return nil, nil
 	}
 	if raw.Strategy == parser.PartitionList && len(raw.Keys) != 1 {
-		return nil, sqlError("42P17", `cannot use "list" partition strategy with more than one column`)
+		return nil, sqlstate.New("42P17", `cannot use "list" partition strategy with more than one column`)
 	}
 	if len(raw.Keys) == 0 || len(raw.Keys) > 32 {
-		return nil, sqlError("54011", "cannot partition using more than 32 columns")
+		return nil, sqlstate.New("54011", "cannot partition using more than 32 columns")
 	}
 	definition := &catalog.PartitionDefinition{Strategy: raw.Strategy, Keys: make([]catalog.PartitionKeyEntry, len(raw.Keys))}
 	for i, r := range raw.Keys {
@@ -400,7 +400,7 @@ func BindKeys(h Host, auth ddl.Authority, d *catalog.Relation, raw *parser.Parti
 			usage = d.Columns[slot].Usage
 			key.Label = r.Column.Text
 			if _, generated := d.ColumnMeta.Generations[key.Attribute]; generated {
-				diagnostic := sqlError("42P17", "cannot use generated column in partition key")
+				diagnostic := sqlstate.New("42P17", "cannot use generated column in partition key")
 				return nil, GeneratedError(diagnostic, r.Pos, key.Label)
 			}
 		} else {
@@ -409,14 +409,14 @@ func BindKeys(h Host, auth ddl.Authority, d *catalog.Relation, raw *parser.Parti
 				return nil, err
 			}
 			if exec.PlannedVolatility(derived.Execution) != expr.Immutable {
-				return nil, sqlError("42P17", "functions in partition key expression must be marked IMMUTABLE")
+				return nil, sqlstate.New("42P17", "functions in partition key expression must be marked IMMUTABLE")
 			}
 			if !derived.Execution.Properties().RowDependent {
-				return nil, sqlError("42P17", "cannot use constant expression as partition key")
+				return nil, sqlstate.New("42P17", "cannot use constant expression as partition key")
 			}
 			for _, slot := range uses {
 				if _, generated := d.ColumnMeta.Generations[d.Attributes[slot]]; generated {
-					return nil, GeneratedError(sqlError("42P17", "cannot use generated column in partition key"), r.Pos, d.Columns[slot].Name)
+					return nil, GeneratedError(sqlstate.New("42P17", "cannot use generated column in partition key"), r.Pos, d.Columns[slot].Name)
 				}
 			}
 			key.Derived = derived

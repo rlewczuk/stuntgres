@@ -66,7 +66,7 @@ func BeginRule(h Host, auth ddl.Authority, stmt parser.Statement, locked ids.Obj
 		return nil, err
 	}
 	if old.RelationKind == catalog.MaterializedViewRelation {
-		return nil, sqlError("0A000", "rules on materialized views are not supported")
+		return nil, sqlstate.New("0A000", "rules on materialized views are not supported")
 	}
 	if old.RelationKind != catalog.TableRelation && old.RelationKind != catalog.PartitionedRelation && old.RelationKind != catalog.ViewRelation {
 		return nil, analyze.TableKindError(old, "change")
@@ -82,7 +82,7 @@ func BeginRule(h Host, auth ddl.Authority, stmt parser.Statement, locked ids.Obj
 			}
 		} else {
 			if name == "_RETURN" {
-				return nil, sqlError("42P17", "non-view rule must not be named \"_RETURN\"")
+				return nil, sqlstate.New("42P17", "non-view rule must not be named \"_RETURN\"")
 			}
 			if index >= 0 && !s.Replace {
 				return nil, RuleDuplicate(name, old)
@@ -91,7 +91,7 @@ func BeginRule(h Host, auth ddl.Authority, stmt parser.Statement, locked ids.Obj
 		}
 	case *parser.AlterRule:
 		if old.View != nil && name == "_RETURN" {
-			return nil, sqlError("42P17", "renaming an ON SELECT rule is not allowed")
+			return nil, sqlstate.New("42P17", "renaming an ON SELECT rule is not allowed")
 		}
 		if index < 0 {
 			return nil, RuleMissing(name, old)
@@ -175,23 +175,23 @@ func checkSelectRule(s *parser.CreateRule, old *catalog.Relation, name string) e
 		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf(`relation "%s" cannot have ON SELECT rules`, old.Name()), Detail: "This operation is not supported for tables."}
 	}
 	if !s.Instead || len(s.Actions) == 0 {
-		return sqlError("0A000", "rules on SELECT must have action INSTEAD SELECT")
+		return sqlstate.New("0A000", "rules on SELECT must have action INSTEAD SELECT")
 	}
 	if len(s.Actions) > 1 {
-		return sqlError("0A000", "multiple actions for rules on SELECT are not implemented")
+		return sqlstate.New("0A000", "multiple actions for rules on SELECT are not implemented")
 	}
 	_, ok := s.Actions[0].(*parser.Select)
 	if !ok {
-		return sqlError("0A000", "rules on SELECT must have action INSTEAD SELECT")
+		return sqlstate.New("0A000", "rules on SELECT must have action INSTEAD SELECT")
 	}
 	if s.Condition != nil {
-		return sqlError("0A000", "event qualifications are not implemented for rules on SELECT")
+		return sqlstate.New("0A000", "event qualifications are not implemented for rules on SELECT")
 	}
 	if name != "_RETURN" {
-		return sqlError("42P17", fmt.Sprintf(`view rule for "%s" must be named "_RETURN"`, old.Name()))
+		return sqlstate.New("42P17", fmt.Sprintf(`view rule for "%s" must be named "_RETURN"`, old.Name()))
 	}
 	if !s.Replace {
-		return sqlError("55000", fmt.Sprintf(`"%s" is already a view`, old.Name()))
+		return sqlstate.New("55000", fmt.Sprintf(`"%s" is already a view`, old.Name()))
 	}
 	return nil
 }
@@ -210,7 +210,7 @@ func (p *RulePlan) bindSelectAction(h Host, auth ddl.Authority, input sqltype.In
 		return b, err
 	}
 	if parser.HasModifyingCTE(query) {
-		return b, sqlError("0A000", "rules on SELECT must not contain data-modifying statements in WITH")
+		return b, sqlstate.New("0A000", "rules on SELECT must not contain data-modifying statements in WITH")
 	}
 	if err := RuleResultCheck(old, b.Query.Root.Schema(), true); err != nil {
 		return b, err

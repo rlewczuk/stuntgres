@@ -9,6 +9,8 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // SetRoleTarget returns the complete physical SET ROLE or RESET ROLE state,
@@ -21,7 +23,7 @@ func SetRoleTarget(view access.View, s *parser.RoleSelection) (authorization.Rol
 	} else if !s.Reset && s.Name != "none" {
 		d, ok := view.Roles.Lookup(s.Name)
 		if !ok {
-			return authorization.RoleState{}, sqlError("22023", fmt.Sprintf("role \"%s\" does not exist", s.Name))
+			return authorization.RoleState{}, sqlstate.New("22023", fmt.Sprintf("role \"%s\" does not exist", s.Name))
 		}
 		state.CurrentUser, state.ActiveRole, state.RoleText = d.Ref, true, s.Name
 	}
@@ -40,7 +42,7 @@ func SetRoleTarget(view access.View, s *parser.RoleSelection) (authorization.Rol
 		}
 	}
 	if !allowed {
-		return authorization.RoleState{}, sqlError("42501", fmt.Sprintf("permission denied to set role \"%s\"", s.Name))
+		return authorization.RoleState{}, sqlstate.New("42501", fmt.Sprintf("permission denied to set role \"%s\"", s.Name))
 	}
 	return state, nil
 }
@@ -52,13 +54,13 @@ func SessionAuthorizationTarget(view access.View, s *parser.SessionAuthorization
 	if !s.Default {
 		d, ok := view.Roles.Lookup(s.Name)
 		if !ok {
-			return authorization.RoleState{}, sqlError("22023", fmt.Sprintf("role \"%s\" does not exist", s.Name))
+			return authorization.RoleState{}, sqlstate.New("22023", fmt.Sprintf("role \"%s\" does not exist", s.Name))
 		}
 		target = d.Ref
 	}
 	authenticated, _ := view.Roles.Descriptor(view.State.Authenticated)
 	if !authenticated.Superuser && target != authenticated.Ref {
-		return authorization.RoleState{}, sqlError("42501", fmt.Sprintf("permission denied to set session authorization \"%s\"", s.Name))
+		return authorization.RoleState{}, sqlstate.New("42501", fmt.Sprintf("permission denied to set session authorization \"%s\"", s.Name))
 	}
 	state := view.SessionRoleState
 	state.SessionUser, state.CurrentUser = target, target
@@ -93,10 +95,10 @@ func CheckDropRoleActor(view access.View) error {
 // Lock readmission must never adopt a same-name replacement.
 func CheckDropRoleIdentity(view access.View, ref authorization.PrincipalRef) error {
 	if ref == view.State.CurrentUser {
-		return sqlError("55006", "current user cannot be dropped")
+		return sqlstate.New("55006", "current user cannot be dropped")
 	}
 	if ref == view.State.SessionUser {
-		return sqlError("55006", "session user cannot be dropped")
+		return sqlstate.New("55006", "session user cannot be dropped")
 	}
 	return nil
 }
@@ -106,7 +108,7 @@ func CheckDropRoleIdentity(view access.View, ref authorization.PrincipalRef) err
 func DropRoleTarget(view access.View, name string) (authorization.RoleDescriptor, error) {
 	d, exists := view.Roles.Lookup(name)
 	if !exists {
-		return authorization.RoleDescriptor{}, sqlError("42704", fmt.Sprintf("role \"%s\" does not exist", name))
+		return authorization.RoleDescriptor{}, sqlstate.New("42704", fmt.Sprintf("role \"%s\" does not exist", name))
 	}
 	if err := CheckDropRoleIdentity(view, d.Ref); err != nil {
 		return authorization.RoleDescriptor{}, err

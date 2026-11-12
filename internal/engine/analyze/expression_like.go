@@ -10,6 +10,8 @@ import (
 	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func likeName(name string) bool {
@@ -117,7 +119,7 @@ func bindLike(b functions.Binder, raw parser.OperatorExpr) (expr.Expr, error) {
 		return nil, err
 	}
 	missing := func() (expr.Expr, error) {
-		return nil, functions.OperatorError(sqlError("42883", "operator does not exist"), left.Usage.Type, right.Usage.Type, raw)
+		return nil, functions.OperatorError(sqlstate.New("42883", "operator does not exist"), left.Usage.Type, right.Usage.Type, raw)
 	}
 	if !visible {
 		return missing()

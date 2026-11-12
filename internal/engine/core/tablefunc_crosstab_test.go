@@ -147,7 +147,7 @@ func TestTablefuncCrosstabDeferredRecordContext(t *testing.T) {
 	}
 	defer stage.Close()
 	_, present, err := stage.NextOccurrence(context.Background())
-	want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "function returning record called in context that cannot accept type record"}
+	want := sqlstate.New("0A000", "function returning record called in context that cannot accept type record")
 	var diagnostic *sqlstate.Error
 	if present || !errors.As(err, &diagnostic) || !reflect.DeepEqual(diagnostic, want) {
 		t.Fatal("missing complete execution context diagnostic", present, err)
@@ -432,10 +432,14 @@ func crosstabPreparedOwnership(t *testing.T, categories bool) {
 		for _, input := range child.Inputs {
 			if input.Value.Type() != nil && input.Value.Type().ID() == sqltype.Int4 {
 				value, err := input.Value.Integer()
-				if err == nil && value == 7 { inputSeven = true }
+				if err == nil && value == 7 {
+					inputSeven = true
+				}
 			}
 		}
-		if !inputSeven { t.Fatal("accepted unary source child lost typed input seven") }
+		if !inputSeven {
+			t.Fatal("accepted unary source child lost typed input seven")
+		}
 		for i, entry := range accepted.Entries {
 			if enginetest.SamePublishedFold(entry, child) {
 				childIndex = i
@@ -470,7 +474,9 @@ func crosstabPreparedOwnership(t *testing.T, categories bool) {
 	var publication *core.FoldPublication
 	if categories {
 		op, err := s.Acquire(t.Context())
-		if err != nil { t.Fatal(err) }
+		if err != nil {
+			t.Fatal(err)
+		}
 		e.Mu.Lock()
 		auth, err := e.AuthorizationLocked(op)
 		if err == nil {
@@ -482,7 +488,9 @@ func crosstabPreparedOwnership(t *testing.T, categories bool) {
 		}
 		e.Mu.Unlock()
 		op.Done()
-		if err != nil || publication == nil { t.Fatal("missing actual next publication", publication, err) }
+		if err != nil || publication == nil {
+			t.Fatal("missing actual next publication", publication, err)
+		}
 	}
 	command(func(scope *core.StatementScope) error { return scope.CloseProtocolStatement("ct_definition") })
 	if owner.Live() || binding.Retired || binding.Resource.Root != graph {
@@ -497,13 +505,17 @@ func crosstabPreparedOwnership(t *testing.T, categories bool) {
 	if categories {
 		retired := owner.Current()
 		op, err := s.Acquire(t.Context())
-		if err != nil { t.Fatal(err) }
+		if err != nil {
+			t.Fatal(err)
+		}
 		e.Mu.Lock()
 		auth, err := e.AuthorizationLocked(op)
 		if err == nil {
 			var environment core.PreparedEnvironment
 			environment, err = e.PreparedEnvironmentLocked(auth, true)
-			if err == nil { err = publication.Accept(op.Ctx, auth.Catalog, environment, e.Catalog.State.Epoch()) }
+			if err == nil {
+				err = publication.Accept(op.Ctx, auth.Catalog, environment, e.Catalog.State.Epoch())
+			}
 		}
 		e.Mu.Unlock()
 		op.Done()

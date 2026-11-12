@@ -196,7 +196,7 @@ func ValidateCheckRow(d *catalog.Relation, row []sqltype.Value, eval *exec.Conte
 }
 
 func CheckDetailError(schema, table, name, detail string) error {
-	d := sqlError("23514", `new row for relation "`+table+`" violates check constraint "`+name+`"`).(*sqlstate.Error)
+	d := sqlstate.New("23514", `new row for relation "`+table+`" violates check constraint "`+name+`"`)
 	d.Schema, d.Table, d.Constraint, d.Detail = schema, table, name, detail
 	return d
 }

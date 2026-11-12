@@ -147,10 +147,10 @@ func (s *StatementScope) BindProtocolPortal(name, statement string, input sessio
 		return out, err
 	}
 	if len(formats) > 1 && len(formats) != int(count) {
-		return out, SQLError("08P01", fmt.Sprintf("bind message has %d parameter formats but %d parameters", len(formats), count))
+		return out, sqlstate.New("08P01", fmt.Sprintf("bind message has %d parameter formats but %d parameters", len(formats), count))
 	}
 	if int(count) != entry.Description.Parameters.Count {
-		return out, SQLError("08P01", fmt.Sprintf("bind message supplies %d parameters, but prepared statement \"%s\" requires %d", count, statement, entry.Description.Parameters.Count))
+		return out, sqlstate.New("08P01", fmt.Sprintf("bind message supplies %d parameters, but prepared statement \"%s\" requires %d", count, statement, entry.Description.Parameters.Count))
 	}
 	if err = s.Gate(entry.Body); err != nil {
 		return out, err
@@ -166,14 +166,14 @@ func (s *StatementScope) BindProtocolPortal(name, statement string, input sessio
 	r := PayloadOf(s.Op.Session).PreparedSQL
 	if old := protocolPortalOf(r.Binding(name)); old != nil && !old.Retired {
 		if name != "" {
-			return out, SQLError("42P03", fmt.Sprintf("cursor \"%s\" already exists", name))
+			return out, sqlstate.New("42P03", fmt.Sprintf("cursor \"%s\" already exists", name))
 		}
 		if err = s.protocolSimpleIO(func() error { return s.closeStatementStatsPortal(old) }); err != nil {
 			return out, err
 		}
 	}
 	if PayloadOf(s.Op.Session).Cursors.Entries[name] != nil {
-		return out, SQLError("42P03", fmt.Sprintf("cursor \"%s\" already exists", name))
+		return out, sqlstate.New("42P03", fmt.Sprintf("cursor \"%s\" already exists", name))
 	}
 	births := PayloadOf(s.Op.Session).Cursors
 	if births.ordinal == ^uint64(0) {
@@ -264,7 +264,7 @@ func (s *StatementScope) BindProtocolPortal(name, statement string, input sessio
 				for i, oid := range entry.ParameterOIDs {
 					typ, ok := auth.Catalog.LookupType(sqltype.ID(oid))
 					if !ok {
-						lookupErr = SQLError("42704", fmt.Sprintf("type with OID %d does not exist", oid))
+						lookupErr = sqlstate.New("42704", fmt.Sprintf("type with OID %d does not exist", oid))
 						break
 					}
 					formal.Types[i] = typ.Usage()
@@ -439,10 +439,10 @@ func (s *StatementScope) executeProtocolPortal(p *protocolPortal, name string, m
 		}()
 	}
 	if p.state == protocolPortalDone || p.state == protocolPortalFailed {
-		return out, SQLError("55000", fmt.Sprintf("portal \"%s\" cannot be run", name))
+		return out, sqlstate.New("55000", fmt.Sprintf("portal \"%s\" cannot be run", name))
 	}
 	if p.running {
-		return out, SQLError("55000", fmt.Sprintf("portal \"%s\" cannot be run", name))
+		return out, sqlstate.New("55000", fmt.Sprintf("portal \"%s\" cannot be run", name))
 	}
 	p.running = true
 	defer func() { p.running = false }()

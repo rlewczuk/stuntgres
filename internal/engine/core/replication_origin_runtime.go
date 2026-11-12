@@ -76,7 +76,7 @@ func (h *statementHost) ReplicationOrigin(kind functions.ReplicationOriginKind, 
 			return sqltype.Value{}, err
 		}
 		if capacity == 0 {
-			return sqltype.Value{}, SQLError("55000", `cannot query or manipulate replication origin when "max_active_replication_origins" is 0`)
+			return sqltype.Value{}, sqlstate.New("55000", `cannot query or manipulate replication origin when "max_active_replication_origins" is 0`)
 		}
 	}
 	if kind > functions.ReplicationOriginSessionSetup {
@@ -157,7 +157,7 @@ func (h *statementHost) ReplicationOrigin(kind functions.ReplicationOriginKind, 
 		return sqltype.OIDValue(result, uint32(id))
 	}
 	if d == nil {
-		return sqltype.Value{}, SQLError("42704", fmt.Sprintf(`replication origin "%s" does not exist`, name))
+		return sqltype.Value{}, sqlstate.New("42704", fmt.Sprintf(`replication origin "%s" does not exist`, name))
 	}
 	id := d.Address().ObjectID
 	switch kind {
@@ -205,7 +205,7 @@ func (h *statementHost) ReplicationOrigin(kind functions.ReplicationOriginKind, 
 			return sqltype.Value{}, err
 		}
 		if flush {
-			return sqltype.Value{}, SQLError("0A000", "pg_replication_origin_progress with flush=true requires durable WAL flushing, which is unsupported in embedded mode")
+			return sqltype.Value{}, sqlstate.New("0A000", "pg_replication_origin_progress with flush=true requires durable WAL flushing, which is unsupported in embedded mode")
 		}
 		position := e.Cluster.replicationOriginProgress[id]
 		if position == 0 {

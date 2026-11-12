@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func ObjectPrivilege(item parser.GrantPrivilege, kind string) (Privileges, error) {
@@ -32,7 +34,7 @@ func ObjectPrivilege(item parser.GrantPrivilege, kind string) (Privileges, error
 		classMask |= DefaultMask(DefaultSequences)
 	}
 	if kind != "" && kind != "relation" && item.Columns != nil {
-		return 0, sqlError("0LP01", "column privileges are only valid for relations")
+		return 0, sqlstate.New("0LP01", "column privileges are only valid for relations")
 	}
 	if item.All {
 		if item.Columns != nil {
@@ -53,10 +55,10 @@ func ObjectPrivilege(item parser.GrantPrivilege, kind string) (Privileges, error
 		if kind != "" {
 			noun = kind
 		}
-		return 0, sqlError("0LP01", "invalid privilege type "+privilegeName+" for "+noun)
+		return 0, sqlstate.New("0LP01", "invalid privilege type "+privilegeName+" for "+noun)
 	}
 	if item.Columns != nil && mask&^ColumnGrantPrivileges != 0 {
-		return 0, sqlError("0LP01", "invalid privilege type "+privilegeName+" for column")
+		return 0, sqlstate.New("0LP01", "invalid privilege type "+privilegeName+" for column")
 	}
 	return mask, nil
 }
@@ -65,7 +67,7 @@ func ObjectPrivilege(item parser.GrantPrivilege, kind string) (Privileges, error
 // privilege vocabulary, but the SQL/MED object's USAGE-only mask and diagnostics.
 func ForeignPrivilege(item parser.GrantPrivilege, kind string) (Privileges, error) {
 	if item.Columns != nil {
-		return 0, sqlError("0LP01", "column privileges are only valid for relations")
+		return 0, sqlstate.New("0LP01", "column privileges are only valid for relations")
 	}
 	if item.All {
 		return UsagePrivilege, nil
@@ -79,7 +81,7 @@ func ForeignPrivilege(item parser.GrantPrivilege, kind string) (Privileges, erro
 		if name == "TEMPORARY" {
 			name = "TEMP"
 		}
-		return 0, sqlError("0LP01", "invalid privilege type "+name+" for "+kind)
+		return 0, sqlstate.New("0LP01", "invalid privilege type "+name+" for "+kind)
 	}
 	return mask, nil
 }
@@ -117,6 +119,6 @@ func grantPrivilegeMask(name string) (Privileges, error) {
 	case "alter system":
 		return AlterSystemPrivilege, nil
 	default:
-		return 0, sqlError("42601", fmt.Sprintf(`unrecognized privilege type "%s"`, name))
+		return 0, sqlstate.New("42601", fmt.Sprintf(`unrecognized privilege type "%s"`, name))
 	}
 }

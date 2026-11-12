@@ -22,5 +22,5 @@ func CheckSetNamespace(view Read, source, destination ids.ObjectAddress) error {
 	if message == "" {
 		return nil
 	}
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: message}
+	return sqlstate.New("0A000", message)
 }

@@ -15,6 +15,8 @@ import (
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type ruleProducer struct {
@@ -378,7 +380,7 @@ func RuleSetAction(b analyze.Binding, syntax parser.Statement) bool {
 func ComposeRuleAction(auth RuleAuthority, original analyze.Binding, event string, r stored.Rule, action stored.RuleAction) (analyze.Binding, error) {
 	qualified := original.Predicate != nil || original.Update != nil && original.Update.Predicate != nil
 	if (qualified || r.Condition() != nil) && RuleSetAction(action.Binding(), action.Syntax()) {
-		return analyze.Binding{}, sqlError("0A000", "conditional UNION/INTERSECT/EXCEPT statements are not implemented")
+		return analyze.Binding{}, sqlstate.New("0A000", "conditional UNION/INTERSECT/EXCEPT statements are not implemented")
 	}
 	catalog := auth.Access().Catalog
 	p, err := MakeRuleProducer(catalog, original, event, ruleProducerOutputUses(original, event, r, action.Binding()))

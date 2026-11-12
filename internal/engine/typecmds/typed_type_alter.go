@@ -37,7 +37,7 @@ func ExecuteAlterComposite(e *core.Engine, scope *core.StatementScope, op *sessi
 		if err == nil {
 			source = auth.Catalog.MustRelation(ref.Address)
 			if source.RelationKind != catalog.CompositeRelation {
-				err = core.SQLError("42809", fmt.Sprintf(`"%s" is not a composite type`, source.Name()))
+				err = sqlstate.New("42809", fmt.Sprintf(`"%s" is not a composite type`, source.Name()))
 			} else {
 				typ = auth.Catalog.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(source.RowType)})
 			}
@@ -72,7 +72,7 @@ func ExecuteAlterComposite(e *core.Engine, scope *core.StatementScope, op *sessi
 			restrict = restrict || action.Mode != parser.DropCascade
 		}
 		if restrict {
-			diagnostic := core.SQLError("2BP01", fmt.Sprintf(`cannot alter type "%s" because it is the type of a typed table`, source.Name())).(*sqlstate.Error)
+			diagnostic := sqlstate.New("2BP01", fmt.Sprintf(`cannot alter type "%s" because it is the type of a typed table`, source.Name()))
 			diagnostic.Hint = "Use ALTER ... CASCADE to alter the typed tables too."
 			return core.Result{}, diagnostic
 		}

@@ -25,7 +25,7 @@ func VerifyHeapamOptions(args [6]sqltype.Value) (HeapVerificationOptions, error)
 	var options HeapVerificationOptions
 	for i, name := range [...]string{"relation", "on_error_stop", "check_toast", "skip"} {
 		if args[i].IsNull() {
-			return options, sqlError("22023", name+" cannot be null")
+			return options, sqlstate.New("22023", name+" cannot be null")
 		}
 	}
 	skip, err := args[3].Text()
@@ -76,10 +76,10 @@ func CheckVerifyHeapamTarget(view catalog.Read, d *catalog.Relation, options Hea
 		if pgcatalog.ClassKind(view, d) == "v" {
 			kind = "views"
 		} else {
-			return sqlError("0A000", "verify_heapam requires stored heap data")
+			return sqlstate.New("0A000", "verify_heapam requires stored heap data")
 		}
 	default:
-		return sqlError("0A000", "verify_heapam requires stored heap data")
+		return sqlstate.New("0A000", "verify_heapam requires stored heap data")
 	}
 	if kind != "" {
 		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf(`cannot check relation "%s"`, d.Name()), Detail: "This operation is not supported for " + kind + "."}

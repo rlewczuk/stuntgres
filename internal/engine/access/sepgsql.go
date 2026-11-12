@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/sepgsql"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // SepgsqlAuditSink queues events; it may not execute application callbacks.
@@ -39,7 +41,7 @@ func (v View) SepgsqlDecision(target, class, name string, mask sepgsql.Mask, abo
 		v.Sepgsql.Audit.SepgsqlAudit(v.Sepgsql.Policy, *event)
 	}
 	if !allowed && abort {
-		return false, sqlError("42501", "SELinux: security policy violation")
+		return false, sqlstate.New("42501", "SELinux: security policy violation")
 	}
 	return allowed, nil
 }
@@ -167,7 +169,7 @@ func (v View) SepgsqlColumns(relation *catalog.Relation, privileges authorizatio
 // demanded column at a time avoids allocating a remapped slice for every child.
 func (v View) sepgsqlColumns(selected, relation *catalog.Relation, privileges authorization.Privileges, indices []int, system []int32, inherit, wholeRow bool) error {
 	if relation.RelationKind == catalog.CatalogRelation && privileges&(authorization.InsertPrivilege|authorization.UpdatePrivilege|authorization.DeletePrivilege) != 0 && !v.Sepgsql.Policy.Permissive(v.Sepgsql.Subject) {
-		return sqlError("42501", "SELinux: hardwired security policy violation")
+		return sqlstate.New("42501", "SELinux: hardwired security policy violation")
 	}
 	if err := v.SepgsqlCheck(relation.Address(), sepgsqlRelationMask(catalog.SepgsqlClass(relation, 0), privileges)); err != nil {
 		return err
@@ -246,7 +248,7 @@ func (v View) sepgsqlRelations(relation *catalog.Relation, mask sepgsql.Mask, in
 		return nil
 	}
 	if relation.RelationKind == catalog.CatalogRelation && mask&(sepgsql.Permission("db_table", "insert")|sepgsql.Permission("db_table", "update")|sepgsql.Permission("db_table", "delete")) != 0 && !v.Sepgsql.Policy.Permissive(v.Sepgsql.Subject) {
-		return sqlError("42501", "SELinux: hardwired security policy violation")
+		return sqlstate.New("42501", "SELinux: hardwired security policy violation")
 	}
 	if err := v.SepgsqlCheck(relation.Address(), mask); err != nil {
 		return err

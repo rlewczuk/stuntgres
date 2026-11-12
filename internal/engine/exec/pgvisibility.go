@@ -222,7 +222,7 @@ func (c *Context) AdvancePgvisibility(n plan.InstalledPgvisibilityExpr, ctx cont
 			} else {
 				state.result, err = c.LiveHost().Contrib().Pgvisibility(n, oid, block)
 				if err == nil && state.result.Blocks > int64(^uint(0)>>1) {
-					err = &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22003", Message: "bigint out of range"}
+					err = sqlstate.New("22003", "bigint out of range")
 				}
 			}
 		}

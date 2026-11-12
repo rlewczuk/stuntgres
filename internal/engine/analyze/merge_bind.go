@@ -15,9 +15,9 @@ func mergeRelationKind(relation *catalog.Relation) error {
 		return nil
 	}
 	if relation.RelationKind == catalog.ViewRelation {
-		return sqlError("0A000", "MERGE into views is unsupported")
+		return sqlstate.New("0A000", "MERGE into views is unsupported")
 	}
-	err := sqlError("0A000", fmt.Sprintf(`cannot execute MERGE on relation "%s"`, relation.Name())).(*sqlstate.Error)
+	err := sqlstate.New("0A000", fmt.Sprintf(`cannot execute MERGE on relation "%s"`, relation.Name()))
 	switch relation.RelationKind {
 	case catalog.SequenceRelation:
 		err.Detail = "This operation is not supported for sequences."
@@ -61,7 +61,7 @@ func bindMerge(out *Binding, binder *Binder, auth Authority, requiredRef ids.Obj
 	for _, q := range source.Qualifiers {
 		t := target.Qualifiers[0]
 		if t.Name == q.Name && (t.Alias != "" || q.Alias != "" || t.Ref == q.Ref || q.Ref == (ids.ObjectRef{})) {
-			d := sqlError("42712", fmt.Sprintf(`name "%s" specified more than once`, t.Name)).(*sqlstate.Error)
+			d := sqlstate.New("42712", fmt.Sprintf(`name "%s" specified more than once`, t.Name))
 			d.Detail = "The name is used both as MERGE target table and data source."
 			return d
 		}

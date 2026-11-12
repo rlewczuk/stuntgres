@@ -13,13 +13,13 @@ import (
 func SettingAccess(d settings.Definition, allowed func(name string) (bool, error)) error {
 	switch d.Access {
 	case settings.Backend, settings.SuperuserBackend:
-		return sqlError("55P02", fmt.Sprintf(`parameter "%s" cannot be set after connection start`, d.Name))
+		return sqlstate.New("55P02", fmt.Sprintf(`parameter "%s" cannot be set after connection start`, d.Name))
 	case settings.Sighup:
-		return sqlError("55P02", fmt.Sprintf(`parameter "%s" cannot be changed now`, d.Name))
+		return sqlstate.New("55P02", fmt.Sprintf(`parameter "%s" cannot be changed now`, d.Name))
 	case settings.StartupOnly:
-		return sqlError("55P02", fmt.Sprintf(`parameter "%s" cannot be changed without restarting the server`, d.Name))
+		return sqlstate.New("55P02", fmt.Sprintf(`parameter "%s" cannot be changed without restarting the server`, d.Name))
 	case settings.ReadOnly:
-		return sqlError("55P02", fmt.Sprintf(`parameter "%s" cannot be changed`, d.Name))
+		return sqlstate.New("55P02", fmt.Sprintf(`parameter "%s" cannot be changed`, d.Name))
 	case settings.Privileged:
 		if parameterGrantSetting(d.Name) {
 			ok, err := allowed(d.Name)
@@ -30,7 +30,7 @@ func SettingAccess(d settings.Definition, allowed func(name string) (bool, error
 				return nil
 			}
 		}
-		return sqlError("42501", fmt.Sprintf(`permission denied to set parameter "%s"`, d.Name))
+		return sqlstate.New("42501", fmt.Sprintf(`permission denied to set parameter "%s"`, d.Name))
 	}
 	return nil
 }

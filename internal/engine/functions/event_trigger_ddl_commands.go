@@ -32,7 +32,7 @@ type EventTriggerDDLCommandsRuntime interface {
 }
 
 func EventTriggerDDLCommandsContextError() error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "39P03", Message: "pg_event_trigger_ddl_commands() can only be called in an event trigger function"}
+	return sqlstate.New("39P03", "pg_event_trigger_ddl_commands() can only be called in an event trigger function")
 }
 
 func bindEventTriggerDDLCommands(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {

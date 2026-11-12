@@ -9,6 +9,8 @@ import (
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 	"stuntgres/internal/util"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func openDistinctNode(ctx context.Context, state *State, n *plan.DistinctNode) (out Stage, err error) {
@@ -323,7 +325,7 @@ func queryBoundEvaluation(ctx context.Context, evaluation expr.Context, bound ex
 		if clause == "OFFSET" {
 			code = "2201X"
 		}
-		return 0, false, sqlError(code, clause+" must not be negative")
+		return 0, false, sqlstate.New(code, clause+" must not be negative")
 	}
 	return n, true, sampleCheckpoint(ctx)
 }
@@ -668,7 +670,7 @@ func evaluateWindowValue(ctx context.Context, evaluation *Context, child *Stage,
 			return sqltype.Value{}, err
 		}
 		if ordinal <= 0 {
-			return sqltype.Value{}, sqlError("22016", "argument of nth_value must be greater than zero")
+			return sqltype.Value{}, sqlstate.New("22016", "argument of nth_value must be greater than zero")
 		}
 		ordinal--
 	}

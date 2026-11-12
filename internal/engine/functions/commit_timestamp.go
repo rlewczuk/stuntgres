@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type commitTimestampKind uint8
@@ -83,7 +85,7 @@ func (n commitTimestampExpression) Eval(ctx expr.Context) (sqltype.Value, error)
 			return sqltype.Value{}, err
 		}
 		if xid == 0 {
-			return sqltype.Value{}, sqlError("22023", "cannot retrieve commit timestamp for transaction 0")
+			return sqltype.Value{}, sqlstate.New("22023", "cannot retrieve commit timestamp for transaction 0")
 		}
 	}
 	var stamp int64

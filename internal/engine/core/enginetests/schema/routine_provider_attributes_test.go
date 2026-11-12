@@ -145,7 +145,7 @@ func TestRoutineProviderAttributeEligibility(t *testing.T) {
 			for _, action := range []string{"SECURITY DEFINER", "SECURITY INVOKER", "SET application_name='ignored'", "RESET application_name", "RESET ALL", "STRICT", "CALLED ON NULL INPUT", "IMMUTABLE", "STABLE", "VOLATILE", "COST 9 SECURITY INVOKER"} {
 				stage, err := stageAction(action)
 				var diagnostic *sqlstate.Error
-				if !errors.As(err, &diagnostic) || !reflect.DeepEqual(diagnostic, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "execution attributes are unsupported for native routine providers"}) {
+				if !errors.As(err, &diagnostic) || !reflect.DeepEqual(diagnostic, sqlstate.New("0A000", "execution attributes are unsupported for native routine providers")) {
 					t.Fatalf("%s diagnostic: %#v", action, err)
 				}
 				if stage == nil || stage.Candidate.DescriptorCount() != 0 || e.CatalogRead().State() != view.State() || !reflect.DeepEqual(*d, original) {

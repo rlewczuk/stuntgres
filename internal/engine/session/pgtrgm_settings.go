@@ -73,7 +73,7 @@ func (s *SettingsStore) ActivatePgTrgmLocked(registry settings.Registry) ([]*sql
 	}
 	for _, d := range settings.PgTrgmDefinitions() {
 		if _, exists := registry.Definitions()[d.Name]; exists {
-			return nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "XX000", Message: fmt.Sprintf(`attempt to redefine parameter "%s"`, d.Name)}
+			return nil, sqlstate.New("XX000", fmt.Sprintf(`attempt to redefine parameter "%s"`, d.Name))
 		}
 	}
 	candidate, warnings := preparePgTrgmSettings(s, true)

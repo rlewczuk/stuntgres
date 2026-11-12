@@ -15,6 +15,8 @@ import (
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Planning-only restrictions run on execution-owned parameters, never Prepare.
@@ -440,7 +442,7 @@ func ValidateMarkedQueryJoin(c *exec.Context, node plan.Node, view catalog.Read,
 			mark = analyze.FirstNullableQueryMark(mark, analyze.NullableQueryRowMark(n.Left, marks, inherited))
 		}
 		if mark.Mode != 0 {
-			return sqlError("0A000", analyze.RowLockClause(mark.Mode)+" cannot be applied to the nullable side of an outer join")
+			return sqlstate.New("0A000", analyze.RowLockClause(mark.Mode)+" cannot be applied to the nullable side of an outer join")
 		}
 		if n.Kind == parser.JoinFull && !emptyInput {
 			facts, err := analyze.FullJoinCondition(c, n, n.Predicate, false)
@@ -448,7 +450,7 @@ func ValidateMarkedQueryJoin(c *exec.Context, node plan.Node, view catalog.Read,
 				return err
 			}
 			if !facts.Constant && len(facts.Keys) == 0 {
-				return sqlError("0A000", "FULL JOIN is only supported with merge-joinable or hash-joinable join conditions")
+				return sqlstate.New("0A000", "FULL JOIN is only supported with merge-joinable or hash-joinable join conditions")
 			}
 		}
 	case *plan.RowLockNode:
@@ -478,7 +480,7 @@ func ValidateMarkedQueryJoin(c *exec.Context, node plan.Node, view catalog.Read,
 		}
 	case *plan.DistinctNode:
 		if inherited.Mode != 0 {
-			return sqlError("0A000", analyze.RowLockClause(analyze.RowLockDiagnostic(inherited))+" is not allowed with DISTINCT clause")
+			return sqlstate.New("0A000", analyze.RowLockClause(analyze.RowLockDiagnostic(inherited))+" is not allowed with DISTINCT clause")
 		}
 		if !n.PresenceOnly {
 			if err := admitQueryGroupings(c, n.Grouping, n.Expressions); err != nil {
@@ -487,7 +489,7 @@ func ValidateMarkedQueryJoin(c *exec.Context, node plan.Node, view catalog.Read,
 		}
 	case *plan.DistinctOnNode:
 		if inherited.Mode != 0 {
-			return sqlError("0A000", analyze.RowLockClause(analyze.RowLockDiagnostic(inherited))+" is not allowed with DISTINCT clause")
+			return sqlstate.New("0A000", analyze.RowLockClause(analyze.RowLockDiagnostic(inherited))+" is not allowed with DISTINCT clause")
 		}
 		if !n.PresenceOnly {
 			if err := admitQueryGroupings(c, n.Grouping, n.Expressions); err != nil {

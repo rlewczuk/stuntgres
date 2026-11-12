@@ -51,14 +51,14 @@ func SQLJSONInput(b Binder, arg expr.Expr, format *parser.JSONFormat, implicit, 
 // and pseudo-types.
 func SQLJSONReturningType(b Binder, raw parser.TypeName) (sqltype.Usage, error) {
 	if raw.Setof {
-		return sqltype.Usage{}, sqlError("0A000", "returning SETOF types is not supported in SQL/JSON functions")
+		return sqltype.Usage{}, sqlstate.New("0A000", "returning SETOF types is not supported in SQL/JSON functions")
 	}
 	returning, err := b.JSONReturningType(raw)
 	if err != nil {
 		return sqltype.Usage{}, err
 	}
 	if JSONReturningPseudoType(returning.Type) {
-		return sqltype.Usage{}, sqlError("0A000", "returning pseudo-types is not supported in SQL/JSON functions")
+		return sqltype.Usage{}, sqlstate.New("0A000", "returning pseudo-types is not supported in SQL/JSON functions")
 	}
 	return returning, nil
 }
@@ -136,7 +136,7 @@ func BindSQLJSON(b Binder, raw parser.SQLJSONExpr) (expr.Expr, sqltype.Usage, er
 		}
 		base := returning.Type.BaseType()
 		if base.ID() != sqltype.Bytea && !sqltype.StringCategory(base.ID()) {
-			d := sqlError("42804", "cannot use type "+returning.Type.DiagnosticName()+" in RETURNING clause of JSON_SERIALIZE()").(*sqlstate.Error)
+			d := sqlstate.New("42804", "cannot use type "+returning.Type.DiagnosticName()+" in RETURNING clause of JSON_SERIALIZE()")
 			d.Hint = "Try returning a string type or bytea."
 			return nil, sqltype.Usage{}, d
 		}
@@ -175,7 +175,7 @@ func BindJSONPredicate(b Binder, raw parser.JSONPredicateExpr) (expr.Expr, error
 	}
 	typ := child.ResultUsage().Type
 	if typ.ID() != sqltype.JSON && typ.ID() != sqltype.JSONB && typ.ID() != sqltype.Bytea && !sqltype.StringCategory(typ.ID()) {
-		return nil, sqlError("42804", "cannot use type "+b.DiagnosticTypeName(typ)+" in IS JSON predicate")
+		return nil, sqlstate.New("42804", "cannot use type "+b.DiagnosticTypeName(typ)+" in IS JSON predicate")
 	}
 	return JSONPredicate{Info: b.Info(b.Type(sqltype.Bool).Usage(), raw.Pos, child.Properties()), Child: child, Kind: raw.Kind, Unique: raw.Unique, Not: raw.Not}, nil
 }

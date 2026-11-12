@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/engine/tablecmds"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // CaptureInheritedForeignKey captures an inherited FOREIGN KEY that a
@@ -29,7 +31,7 @@ func CaptureInheritedForeignKey(e *core.Engine, op *session.Operation, raw *pars
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
 	if !core.PartitionConstraintReplayImport(e, op, auth) {
-		return table.RestoredForeignKeys{}, false, core.SQLError("0A000", table.RestoreInheritedForeignKeyBoundary)
+		return table.RestoredForeignKeys{}, false, sqlstate.New("0A000", table.RestoreInheritedForeignKeyBoundary)
 	}
 	sourceRef, err := e.ResolveRelationReference(auth, raw.Name, false)
 	if err != nil {

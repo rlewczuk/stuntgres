@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Owner transitions edit only the owner's own fields (and, where named, the
@@ -118,17 +120,17 @@ func (t *TransactionOwner) InstallChain(next ids.TxRef, modes TxOptions, start t
 func (t *TransactionOwner) PrepareRefusal(gid string, withHold, foreign bool) error {
 	switch {
 	case withHold:
-		return sqlError("0A000", "cannot PREPARE a transaction that has created a cursor WITH HOLD")
+		return sqlstate.New("0A000", "cannot PREPARE a transaction that has created a cursor WITH HOLD")
 	case len(gid) >= 200:
-		return sqlError("22023", `transaction identifier "`+gid+`" is too long`)
+		return sqlstate.New("22023", `transaction identifier "`+gid+`" is too long`)
 	case t.AccessedTemporary:
-		return sqlError("0A000", "cannot PREPARE a transaction that has operated on temporary objects")
+		return sqlstate.New("0A000", "cannot PREPARE a transaction that has operated on temporary objects")
 	case t.ExportedSnapshots:
-		return sqlError("0A000", "cannot PREPARE a transaction that has exported snapshots")
+		return sqlstate.New("0A000", "cannot PREPARE a transaction that has exported snapshots")
 	case foreign:
-		return sqlError("0A000", "cannot PREPARE a transaction that has operated on foreign tables")
+		return sqlstate.New("0A000", "cannot PREPARE a transaction that has operated on foreign tables")
 	case len(t.NotificationActions) != 0 || len(t.NotificationEvents) != 0:
-		return sqlError("0A000", "cannot PREPARE a transaction that has executed LISTEN, UNLISTEN, or NOTIFY")
+		return sqlstate.New("0A000", "cannot PREPARE a transaction that has executed LISTEN, UNLISTEN, or NOTIFY")
 	}
 	return nil
 }

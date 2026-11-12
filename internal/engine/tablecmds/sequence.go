@@ -108,7 +108,7 @@ func ExecuteSequenceDDL(e *core.Engine, scope *core.StatementScope, stmt parser.
 				op.ExistingRelationNotice(name)
 				return core.Result{}, nil
 			}
-			return core.Result{}, core.SQLError("42P07", fmt.Sprintf(`relation "%s" already exists`, name))
+			return core.Result{}, sqlstate.New("42P07", fmt.Sprintf(`relation "%s" already exists`, name))
 		}
 		if s.IfNotExists {
 			options, restart, err = sequence.BindOptions(nil, storage.SequenceGenerator{}, s.Options)
@@ -316,7 +316,7 @@ func ExecuteSequenceDDL(e *core.Engine, scope *core.StatementScope, stmt parser.
 					return core.Result{}, err
 				}
 				if !allowed {
-					return core.Result{}, core.SQLError("42501", fmt.Sprintf(`must be able to SET ROLE "%s"`, role.Name))
+					return core.Result{}, sqlstate.New("42501", fmt.Sprintf(`must be able to SET ROLE "%s"`, role.Name))
 				}
 				targetAuth := auth
 				targetAuth.State.CurrentUser = target
@@ -367,7 +367,7 @@ func ExecuteSequenceDDL(e *core.Engine, scope *core.StatementScope, stmt parser.
 		}
 		key := catalog.DescriptorNameKey(&d)
 		if a, exists := auth.Catalog.LookupName(key); exists && a != d.Address() {
-			return core.Result{}, core.SQLError("42P07", fmt.Sprintf(`relation "%s" already exists`, d.Name()))
+			return core.Result{}, sqlstate.New("42P07", fmt.Sprintf(`relation "%s" already exists`, d.Name()))
 		}
 		if old.Namespace() != d.Namespace() {
 			if err = auth.View.SepgsqlCheck(old.Namespace(), sepgsql.Permission("db_schema", "remove_name")); err != nil {
@@ -401,7 +401,7 @@ func ExecuteSequenceDDL(e *core.Engine, scope *core.StatementScope, stmt parser.
 	case *parser.DropSequence:
 		return dropSequences(e, scope, s)
 	}
-	return core.Result{}, core.SQLError("0A000", "unsupported sequence statement")
+	return core.Result{}, sqlstate.New("0A000", "unsupported sequence statement")
 }
 func dropSequences(e *core.Engine, scope *core.StatementScope, s *parser.DropSequence) (core.Result, error) {
 	refs := make([]ids.ObjectRef, 0, len(s.Names))
@@ -420,7 +420,7 @@ func dropSequences(e *core.Engine, scope *core.StatementScope, s *parser.DropSeq
 			}
 			e.Mu.Unlock()
 			if d, ok := er.(*sqlstate.Error); ok && d.Code == "42P01" {
-				return core.Result{}, core.SQLError("42P01", fmt.Sprintf(`sequence "%s" does not exist`, catalog.ObjectNameText(name)))
+				return core.Result{}, sqlstate.New("42P01", fmt.Sprintf(`sequence "%s" does not exist`, catalog.ObjectNameText(name)))
 			}
 			return core.Result{}, er
 		}

@@ -48,23 +48,23 @@ func BindClassOptions(view catalog.Read, class sqltype.IndexClass, options []par
 		if fact, ok := view.OperatorClass(ids.OID(class.OID())); ok && fact.Namespace().ObjectID != ids.PGCatalogNamespaceOID {
 			name = catalog.Identifier(view.MustNamespace(fact.Namespace()).Name()) + "." + name
 		}
-		return captured, sqlError("22023", fmt.Sprintf("operator class %s has no options", name))
+		return captured, sqlstate.New("22023", fmt.Sprintf("operator class %s has no options", name))
 	}
 	for _, option := range options {
 		name := option.Name.Text
 		if strings.Contains(name, "=") {
-			return catalog.IndexClassOptions{}, sqlError("22023", fmt.Sprintf(`invalid option name "%s": must not contain "="`, name))
+			return catalog.IndexClassOptions{}, sqlstate.New("22023", fmt.Sprintf(`invalid option name "%s": must not contain "="`, name))
 		}
 		if name != "siglen" {
-			return catalog.IndexClassOptions{}, sqlError("22023", fmt.Sprintf(`unrecognized parameter "%s"`, name))
+			return catalog.IndexClassOptions{}, sqlstate.New("22023", fmt.Sprintf(`unrecognized parameter "%s"`, name))
 		}
 		if captured.Explicit {
-			return catalog.IndexClassOptions{}, sqlError("22023", `parameter "siglen" specified more than once`)
+			return catalog.IndexClassOptions{}, sqlstate.New("22023", `parameter "siglen" specified more than once`)
 		}
 		n, suffix, ok := settings.ParseNumber(option.Value, true)
 		n = math.RoundToEven(n)
 		if !ok || suffix != "" || math.IsNaN(n) || n < math.MinInt32 || n > math.MaxInt32 {
-			return catalog.IndexClassOptions{}, sqlError("22023", fmt.Sprintf(`invalid value for integer option "siglen": %s`, option.Value))
+			return catalog.IndexClassOptions{}, sqlstate.New("22023", fmt.Sprintf(`invalid value for integer option "siglen": %s`, option.Value))
 		}
 		if n < 1 || n > 2024 {
 			return catalog.IndexClassOptions{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: fmt.Sprintf(`value %s out of bounds for option "siglen"`, option.Value), Detail: `Valid values are between "1" and "2024".`}

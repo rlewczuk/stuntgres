@@ -19,6 +19,8 @@ import (
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // routineInquiry borrows only this statement's coherent inquiry snapshot.
@@ -40,7 +42,7 @@ func deparseRoutine(h CatalogHost, c *exec.Context, signature functions.DeparseS
 		return sqltype.Null(result), nil
 	}
 	if signature == functions.DeparseFunction && d.RoutineKind == catalog.AggregateRoutine {
-		return sqltype.Value{}, sqlError("42809", fmt.Sprintf("\"%s\" is an aggregate function", d.Name()))
+		return sqltype.Value{}, sqlstate.New("42809", fmt.Sprintf("\"%s\" is an aggregate function", d.Name()))
 	}
 	in := h.DeparseInputs()
 	r := routineInquiry{Deparser: stored.Deparser{View: view, Path: in.Path, Output: in.Output, NonstandardStrings: in.NonstandardStrings, TemporaryOwner: in.TemporaryOwner, RoutineDeclaration: true}}

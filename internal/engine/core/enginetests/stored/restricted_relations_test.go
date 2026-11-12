@@ -29,7 +29,7 @@ func TestRestrictedRelationKindIdentity(t *testing.T) {
 						continue
 					}
 					var diagnostic *sqlstate.Error
-					want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "55000", Message: `access to non-system view "a"b" is restricted`}
+					want := sqlstate.New("55000", `access to non-system view "a"b" is restricted`)
 					if !errors.As(err, &diagnostic) || !reflect.DeepEqual(diagnostic, want) {
 						t.Fatal(ns, oid, kind, err)
 					}
@@ -62,7 +62,7 @@ func TestRestrictedRelationKindIdentity(t *testing.T) {
 	// restricted inquiry cannot enter application code or resolve a fallback.
 	_, err := fdw.HandlerFor(catalog.Read{}, nil, settings.RestrictForeignTable)
 	var diagnostic *sqlstate.Error
-	want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "55000", Message: "access to non-system foreign table is restricted"}
+	want := sqlstate.New("55000", "access to non-system foreign table is restricted")
 	if !errors.As(err, &diagnostic) || !reflect.DeepEqual(diagnostic, want) {
 		t.Fatal(err)
 	}

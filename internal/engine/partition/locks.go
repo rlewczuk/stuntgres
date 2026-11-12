@@ -22,12 +22,12 @@ func WriteExtensionBoundary(statement parser.Statement, d *catalog.Relation) err
 	switch syntax := statement.(type) {
 	case *parser.Insert:
 		if syntax.Conflict != nil {
-			return sqlError("0A000", "ON CONFLICT on partition hierarchies is unsupported")
+			return sqlstate.New("0A000", "ON CONFLICT on partition hierarchies is unsupported")
 		}
 	case *parser.Merge:
-		return sqlError("0A000", "merging partition hierarchies is unsupported")
+		return sqlstate.New("0A000", "merging partition hierarchies is unsupported")
 	case *parser.Delete:
-		return sqlError("0A000", "deleting from partition hierarchies is unsupported")
+		return sqlstate.New("0A000", "deleting from partition hierarchies is unsupported")
 	}
 	return nil
 }
@@ -122,12 +122,12 @@ func ConsumerBoundary(read catalog.Read, statement parser.Statement, d *catalog.
 				continue
 			}
 			if s.Only && d.Partition != nil && len(d.Partition.Children) != 0 {
-				err := sqlError("42P16", "cannot drop column from only the partitioned table when partitions exist").(*sqlstate.Error)
+				err := sqlstate.New("42P16", "cannot drop column from only the partitioned table when partitions exist")
 				err.Hint = "Do not specify the ONLY keyword."
 				return err
 			}
 			if slot, ok := d.Index[action.Column.Text]; ok && KeyUsesAttribute(d, d.Attributes[slot]) {
-				return sqlError("42P16", fmt.Sprintf(`cannot drop column "%s" because it is part of the partition key of relation "%s"`, action.Column.Text, d.Name()))
+				return sqlstate.New("42P16", fmt.Sprintf(`cannot drop column "%s" because it is part of the partition key of relation "%s"`, action.Column.Text, d.Name()))
 			}
 		}
 		message = "altering partition hierarchies is unsupported"
@@ -139,7 +139,7 @@ func ConsumerBoundary(read catalog.Read, statement parser.Statement, d *catalog.
 		message = "altering partition hierarchies is unsupported"
 	}
 	if message != "" {
-		return sqlError("0A000", message)
+		return sqlstate.New("0A000", message)
 	}
 	return nil
 }

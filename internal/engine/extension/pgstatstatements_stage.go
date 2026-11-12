@@ -42,7 +42,7 @@ func (p *PgStatStatementsProvider) Stage(stage Stage, ext *catalog.Extension, ow
 			procedure.ACL = stage.CreationRoutineACL(owner, ext.TargetNamespace)
 		}
 		if stage.LookupName(catalog.DescriptorNameKey(procedure)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf("function %q already exists with same argument types", name)}
+			return sqlstate.New("42723", fmt.Sprintf("function %q already exists with same argument types", name))
 		}
 		if err := stage.Create(procedure); err != nil {
 			return err

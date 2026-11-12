@@ -69,17 +69,17 @@ func (g *MaintenanceGrant) Check(view access.View, env access.Environment, stmt 
 				}
 				parent = view.Catalog.MustRelation(d.SQLIndex.Parent)
 			} else if d.RelationKind != catalog.TableRelation && d.RelationKind != catalog.PartitionedRelation {
-				return sqlError("42809", fmt.Sprintf(`"%s" is not a table or materialized view`, d.Name()))
+				return sqlstate.New("42809", fmt.Sprintf(`"%s" is not a table or materialized view`, d.Name()))
 			}
 			rights, err := view.Effective(env, ref.Domain().Ref(ref.Epoch, parent.Address()), false)
 			if err != nil {
 				return err
 			}
 			if rights&authorization.MaintainPrivilege == 0 {
-				return sqlError("42501", fmt.Sprintf("permission denied for %s %s", s.Kind.Text, d.Name()))
+				return sqlstate.New("42501", fmt.Sprintf("permission denied for %s %s", s.Kind.Text, d.Name()))
 			}
 			if parent.Partition != nil {
-				return sqlError("0A000", "partitioned indexes are unsupported")
+				return sqlstate.New("0A000", "partitioned indexes are unsupported")
 			}
 		}
 	}
@@ -109,7 +109,7 @@ func (g *MaintenanceGrant) Check(view access.View, env access.Environment, stmt 
 }
 
 func WrongKind(d *catalog.Relation, drop bool) error {
-	diagnostic := sqlError("42809", fmt.Sprintf(`"%s" is not an index`, d.Name())).(*sqlstate.Error)
+	diagnostic := sqlstate.New("42809", fmt.Sprintf(`"%s" is not an index`, d.Name()))
 	if drop {
 		switch d.RelationKind {
 		case catalog.TableRelation, catalog.PartitionedRelation:

@@ -30,7 +30,7 @@ func ValidOperatorName(name string) bool {
 
 func operatorOptionName(o parser.OperatorOption) (parser.ObjectName, error) {
 	if !o.HasValue {
-		return parser.ObjectName{}, sqlError("42601", o.Name+" requires a parameter")
+		return parser.ObjectName{}, sqlstate.New("42601", o.Name+" requires a parameter")
 	}
 	switch o.Kind {
 	case parser.OperatorOptionNameArgument:
@@ -50,12 +50,12 @@ func operatorOptionName(o parser.OperatorOption) (parser.ObjectName, error) {
 	case parser.OperatorOptionNoneArgument:
 		return parser.ObjectName{Parts: []parser.Identifier{{Text: "none", Pos: o.ValuePos}}}, nil
 	}
-	return parser.ObjectName{}, sqlError("42601", "argument of "+o.Name+" must be a name")
+	return parser.ObjectName{}, sqlstate.New("42601", "argument of "+o.Name+" must be a name")
 }
 
 func operatorOptionType(o parser.OperatorOption) (parser.TypeName, error) {
 	if !o.HasValue {
-		return parser.TypeName{}, sqlError("42601", o.Name+" requires a parameter")
+		return parser.TypeName{}, sqlstate.New("42601", o.Name+" requires a parameter")
 	}
 	switch o.Kind {
 	case parser.OperatorOptionTypeArgument:
@@ -67,7 +67,7 @@ func operatorOptionType(o parser.OperatorOption) (parser.TypeName, error) {
 		}
 		return parser.TypeName{Name: name, Quoted: true, Parts: []parser.Identifier{{Text: name, Pos: o.ValuePos}}, Pos: o.ValuePos}, nil
 	}
-	return parser.TypeName{}, sqlError("42601", "argument of "+o.Name+" must be a type name")
+	return parser.TypeName{}, sqlstate.New("42601", "argument of "+o.Name+" must be a type name")
 }
 
 // ALTER's unquoted NONE is a NULL argument; quoted/literal none remains a name.
@@ -95,7 +95,7 @@ func OperatorInputName(v catalog.Read, left, right ids.OID, name parser.ObjectNa
 // exist. Inputs are lookup identities, not callable provider declarations.
 func operatorEstimatorVariant(name parser.ObjectName, five catalog.RoutineIdentity, fiveCount int, four catalog.RoutineIdentity, fourCount int) (catalog.RoutineIdentity, int, error) {
 	if fiveCount != 0 && fourCount != 0 {
-		return catalog.RoutineIdentity{}, 0, sqlError("42725", "join estimator function "+objectNameText(name)+" has multiple matches")
+		return catalog.RoutineIdentity{}, 0, sqlstate.New("42725", "join estimator function "+objectNameText(name)+" has multiple matches")
 	}
 	if fiveCount != 0 {
 		return five, fiveCount, nil
@@ -105,23 +105,23 @@ func operatorEstimatorVariant(name parser.ObjectName, five catalog.RoutineIdenti
 
 func validateOperatorEstimatorMetadata(name parser.ObjectName, join bool, result ids.OID, builtin, superuser bool) error {
 	if !builtin && !superuser {
-		return sqlError("42501", "must be superuser to specify a non-built-in selectivity estimation function")
+		return sqlstate.New("42501", "must be superuser to specify a non-built-in selectivity estimation function")
 	}
 	if result == 0 {
-		return sqlError("0A000", "operator estimator return metadata is unavailable")
+		return sqlstate.New("0A000", "operator estimator return metadata is unavailable")
 	}
 	if result != 701 {
 		kind := "restriction"
 		if join {
 			kind = "join"
 		}
-		return sqlError("42P17", kind+" estimator function "+objectNameText(name)+" must return type float8")
+		return sqlstate.New("42P17", kind+" estimator function "+objectNameText(name)+" must return type float8")
 	}
 	return nil
 }
 
 func operatorOptionError(name string) error {
-	return sqlError("42P13", fmt.Sprintf(`operator attribute "%s" cannot be changed if it has already been set`, name))
+	return sqlstate.New("42P13", fmt.Sprintf(`operator attribute "%s" cannot be changed if it has already been set`, name))
 }
 
 func validateOperatorOptions(d *catalog.Operator, comm, neg parser.ObjectName) error {
@@ -129,33 +129,33 @@ func validateOperatorOptions(d *catalog.Operator, comm, neg parser.ObjectName) e
 	// Boolean results, even when an earlier Boolean-only option is also set.
 	if d.Left == 0 {
 		if len(comm.Parts) > 0 {
-			return sqlError("42P13", "only binary operators can have commutators")
+			return sqlstate.New("42P13", "only binary operators can have commutators")
 		}
 		if d.Join != 0 {
-			return sqlError("42P13", "only binary operators can have join selectivity")
+			return sqlstate.New("42P13", "only binary operators can have join selectivity")
 		}
 		if d.Merge {
-			return sqlError("42P13", "only binary operators can merge join")
+			return sqlstate.New("42P13", "only binary operators can merge join")
 		}
 		if d.Hash {
-			return sqlError("42P13", "only binary operators can hash")
+			return sqlstate.New("42P13", "only binary operators can hash")
 		}
 	}
 	if d.Result != ids.OID(sqltype.Bool) {
 		if len(neg.Parts) > 0 {
-			return sqlError("42P13", "only boolean operators can have negators")
+			return sqlstate.New("42P13", "only boolean operators can have negators")
 		}
 		if d.Restriction != 0 {
-			return sqlError("42P13", "only boolean operators can have restriction selectivity")
+			return sqlstate.New("42P13", "only boolean operators can have restriction selectivity")
 		}
 		if d.Join != 0 {
-			return sqlError("42P13", "only boolean operators can have join selectivity")
+			return sqlstate.New("42P13", "only boolean operators can have join selectivity")
 		}
 		if d.Merge {
-			return sqlError("42P13", "only boolean operators can merge join")
+			return sqlstate.New("42P13", "only boolean operators can merge join")
 		}
 		if d.Hash {
-			return sqlError("42P13", "only boolean operators can hash")
+			return sqlstate.New("42P13", "only boolean operators can hash")
 		}
 	}
 	return nil
@@ -207,7 +207,7 @@ func operatorBoolean(o parser.OperatorOption) (bool, error) {
 			return false, nil
 		}
 	}
-	return false, sqlError("42601", o.Name+" requires a Boolean value")
+	return false, sqlstate.New("42601", o.Name+" requires a Boolean value")
 }
 
 func checkOperatorLinkReplacement(d, peer *catalog.Operator, negator bool) error {
@@ -244,18 +244,18 @@ func operatorOptionsSyntax(h DDLHost, options []parser.OperatorOption, alter boo
 		switch o.Name {
 		case "leftarg", "rightarg":
 			if alter {
-				return sqlError("42601", fmt.Sprintf(`operator attribute "%s" cannot be changed`, o.Name))
+				return sqlstate.New("42601", fmt.Sprintf(`operator attribute "%s" cannot be changed`, o.Name))
 			}
 			typ, err := operatorOptionType(o)
 			if err != nil {
 				return err
 			}
 			if typ.Setof {
-				return sqlError("42P13", "SETOF type not allowed for operator argument")
+				return sqlstate.New("42P13", "SETOF type not allowed for operator argument")
 			}
 		case "function", "procedure":
 			if alter {
-				return sqlError("42601", fmt.Sprintf(`operator attribute "%s" cannot be changed`, o.Name))
+				return sqlstate.New("42601", fmt.Sprintf(`operator attribute "%s" cannot be changed`, o.Name))
 			}
 			if _, err := operatorOptionName(o); err != nil {
 				return err
@@ -273,12 +273,12 @@ func operatorOptionsSyntax(h DDLHost, options []parser.OperatorOption, alter boo
 			}
 		case "sort1", "sort2", "ltcmp", "gtcmp":
 			if alter {
-				return sqlError("42601", fmt.Sprintf(`operator attribute "%s" not recognized`, o.Name))
+				return sqlstate.New("42601", fmt.Sprintf(`operator attribute "%s" not recognized`, o.Name))
 			}
 		default:
 			message := fmt.Sprintf(`operator attribute "%s" not recognized`, o.Name)
 			if alter {
-				return sqlError("42601", message)
+				return sqlstate.New("42601", message)
 			}
 			h.EmitNotice(session.LevelWarning, sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "42601", Message: message})
 		}

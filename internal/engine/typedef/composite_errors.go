@@ -60,7 +60,7 @@ func RowRewriteError(view catalog.Read, source *catalog.Relation) error {
 		return nil
 	}
 	if source.RelationKind == catalog.CompositeRelation {
-		return sqlError("0A000", fmt.Sprintf(`cannot alter type "%s" because column "%s.%s" uses it`, source.Name(), consumer.Name(), column))
+		return sqlstate.New("0A000", fmt.Sprintf(`cannot alter type "%s" because column "%s.%s" uses it`, source.Name(), consumer.Name(), column))
 	}
-	return sqlError("0A000", fmt.Sprintf(`cannot alter table "%s" because column "%s.%s" uses its row type`, source.Name(), consumer.Name(), column))
+	return sqlstate.New("0A000", fmt.Sprintf(`cannot alter table "%s" because column "%s.%s" uses its row type`, source.Name(), consumer.Name(), column))
 }

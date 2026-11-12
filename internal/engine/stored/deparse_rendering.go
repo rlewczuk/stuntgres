@@ -9,6 +9,8 @@ import (
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // rendering displays a protocol node from its expr.Rendering. The node states
@@ -190,12 +192,12 @@ func (r Deparser) operatorSpelling(namespace, spelling string) string {
 
 func DeparseAttribute(relation *catalog.Relation, attr int32) (string, error) {
 	if relation == nil {
-		return "", sqlError("22023", "expression contains variables")
+		return "", sqlstate.New("22023", "expression contains variables")
 	}
 	for i, live := range relation.Attributes {
 		if live == attr {
 			return catalog.Identifier(relation.Columns[i].Name), nil
 		}
 	}
-	return "", sqlError("XX000", fmt.Sprintf("invalid attnum %d for relation %q", attr, relation.Name()))
+	return "", sqlstate.New("XX000", fmt.Sprintf("invalid attnum %d for relation %q", attr, relation.Name()))
 }

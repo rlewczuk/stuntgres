@@ -32,7 +32,7 @@ func LookupClass(h KeyHost, auth ddl.Authority, raw parser.ObjectName, methodOID
 			}
 		}
 	}
-	return sqltype.IndexClass{}, sqlError("42704", fmt.Sprintf(`operator class "%s" does not exist for access method "%s"`, catalog.ObjectNameText(raw), method.Name()))
+	return sqltype.IndexClass{}, sqlstate.New("42704", fmt.Sprintf(`operator class "%s" does not exist for access method "%s"`, catalog.ObjectNameText(raw), method.Name()))
 }
 
 // DefaultClassDiagnostic presents a propagated exact ambiguity through the
@@ -63,7 +63,7 @@ func BindKey(h KeyHost, auth ddl.Authority, u sqltype.Usage, raw parser.IndexKey
 	}
 	method, indexKind := fact.IndexImplementation()
 	if !indexKind {
-		return key, sqlError("55000", fmt.Sprintf(`access method "%s" is not of type INDEX`, fact.Name()))
+		return key, sqlstate.New("55000", fmt.Sprintf(`access method "%s" is not of type INDEX`, fact.Name()))
 	}
 	if raw.Collation != nil {
 		id, err := h.LookupCollation(*raw.Collation)
@@ -71,7 +71,7 @@ func BindKey(h KeyHost, auth ddl.Authority, u sqltype.Usage, raw parser.IndexKey
 			return key, SemanticError(err)
 		}
 		if u.Type.Usage().Collation.ID == 0 {
-			return key, sqlError("42804", "collations are not supported by type "+u.Type.DiagnosticName())
+			return key, sqlstate.New("42804", "collations are not supported by type "+u.Type.DiagnosticName())
 		}
 		key.Collation = id
 		d := h.AccessView(auth).Catalog.MustCollation(ids.ObjectAddress{ClassID: ids.CollationClassID, ObjectID: ids.OID(id)})
@@ -97,7 +97,7 @@ func BindKey(h KeyHost, auth ddl.Authority, u sqltype.Usage, raw parser.IndexKey
 	}
 	base := u.Type.BaseType()
 	if method == catalog.HashMethod && base.IsArray() {
-		return key, sqlError("0A000", "index operator class is unsupported")
+		return key, sqlstate.New("0A000", "index operator class is unsupported")
 	}
 	var c sqltype.IndexClass
 	var exists bool
@@ -108,7 +108,7 @@ func BindKey(h KeyHost, auth ddl.Authority, u sqltype.Usage, raw parser.IndexKey
 			return key, err
 		}
 		if !c.Accepts(u.Type) {
-			return key, sqlError("42804", fmt.Sprintf(`operator class "%s" does not accept data type %s`, catalog.ObjectNameText(*raw.Opclass), typeName))
+			return key, sqlstate.New("42804", fmt.Sprintf(`operator class "%s" does not accept data type %s`, catalog.ObjectNameText(*raw.Opclass), typeName))
 		}
 		key.ExplicitClass = true
 		exists = true
@@ -171,7 +171,7 @@ func validateSystemKey(h KeyHost, auth ddl.Authority, raw parser.IndexKey, metho
 				return SemanticError(err)
 			}
 		}
-		return sqlError("42804", "collations are not supported by type "+name)
+		return sqlstate.New("42804", "collations are not supported by type "+name)
 	}
 	if raw.Opclass != nil {
 		class, err := LookupClass(h, auth, *raw.Opclass, methodOID)
@@ -179,7 +179,7 @@ func validateSystemKey(h KeyHost, auth ddl.Authority, raw parser.IndexKey, metho
 			return err
 		}
 		if !class.AcceptsID(id) {
-			return sqlError("42804", fmt.Sprintf(`operator class "%s" does not accept data type %s`, catalog.ObjectNameText(*raw.Opclass), name))
+			return sqlstate.New("42804", fmt.Sprintf(`operator class "%s" does not accept data type %s`, catalog.ObjectNameText(*raw.Opclass), name))
 		}
 	} else {
 		_, exists, err := h.AccessView(auth).Catalog.DefaultIndexClassID(methodOID, id)
@@ -203,7 +203,7 @@ func BindAttributes(h Host, auth ddl.Authority, input sqltype.InputEnvironment, 
 		return nil, nil, nil, nil, fmt.Errorf("stuntgres: unknown index method identity")
 	}
 	if _, indexKind := method.IndexImplementation(); !indexKind {
-		return nil, nil, nil, nil, sqlError("55000", fmt.Sprintf(`access method "%s" is not of type INDEX`, method.Name()))
+		return nil, nil, nil, nil, sqlstate.New("55000", fmt.Sprintf(`access method "%s" is not of type INDEX`, method.Name()))
 	}
 	physical, err := h.InitializeIndexMethod(auth, method)
 	if err != nil {
@@ -232,7 +232,7 @@ func bindAttributes(h Host, auth ddl.Authority, input sqltype.InputEnvironment, 
 		}
 		label := raw.Column.Text
 		if raw.Expression != nil && included {
-			return fail(sqlError("0A000", "expressions are not supported in included columns"))
+			return fail(sqlstate.New("0A000", "expressions are not supported in included columns"))
 		}
 		if raw.Expression != nil {
 			var analysis ExpressionTransform
@@ -281,7 +281,7 @@ func bindAttributes(h Host, auth ddl.Authority, input sqltype.InputEnvironment, 
 			}
 			slot, exists := parent.Index[raw.Column.Text]
 			if !exists {
-				return fail(sqlError("42703", fmt.Sprintf(`column "%s" does not exist`, raw.Column.Text)))
+				return fail(sqlstate.New("42703", fmt.Sprintf(`column "%s" does not exist`, raw.Column.Text)))
 			}
 			if err := RejectVirtualUses(parent, []int{slot}); err != nil {
 				return fail(err)
@@ -314,7 +314,7 @@ func bindAttributes(h Host, auth ddl.Authority, input sqltype.InputEnvironment, 
 		attributes[i] = int32(i + 1)
 	}
 	if system {
-		return nil, nil, nil, nil, sqlError("0A000", "index creation on system columns is not supported")
+		return nil, nil, nil, nil, sqlstate.New("0A000", "index creation on system columns is not supported")
 	}
 	return d, columns, attributes, lookup, nil
 }

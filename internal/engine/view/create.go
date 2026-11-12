@@ -54,7 +54,7 @@ func CreateTarget(v access.View, env access.Environment, s *parser.CreateView, n
 		return nil, nil
 	}
 	if !s.Replace {
-		return nil, sqlError("42P07", fmt.Sprintf(`relation "%s" already exists`, name))
+		return nil, sqlstate.New("42P07", fmt.Sprintf(`relation "%s" already exists`, name))
 	}
 	old := v.Catalog.MustRelation(address)
 	ref := v.Ref(address)
@@ -65,7 +65,7 @@ func CreateTarget(v access.View, env access.Environment, s *parser.CreateView, n
 		return nil, err
 	}
 	if old.RelationKind != catalog.ViewRelation {
-		return nil, sqlError("42809", fmt.Sprintf(`"%s" is not a view`, name))
+		return nil, sqlstate.New("42809", fmt.Sprintf(`"%s" is not a view`, name))
 	}
 	return old, nil
 }
@@ -100,7 +100,7 @@ func CheckCreate(catalogView catalog.Read, s *parser.CreateView, b analyze.Bindi
 			if sqltype.OccurrenceRecordArray(column.Usage.Type) {
 				typeName = "record[]"
 			}
-			return CreateOptions{}, sqlError("42P16", fmt.Sprintf(`column "%s" has pseudo-type %s`, column.Name, typeName))
+			return CreateOptions{}, sqlstate.New("42P16", fmt.Sprintf(`column "%s" has pseudo-type %s`, column.Name, typeName))
 		}
 	}
 	// Existing replacement shape errors precede the creation-only VOID

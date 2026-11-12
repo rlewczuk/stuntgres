@@ -446,7 +446,7 @@ func EvaluateBounds(ctx context.Context, d *Definition, binder BoundBinder, eval
 				return err
 			}
 			if value.IsNull() {
-				return sqlError("42P17", "cannot specify NULL in range bound")
+				return sqlstate.New("42P17", "cannot specify NULL in range bound")
 			}
 			tuple[i].Value = value
 			finite++
@@ -673,7 +673,7 @@ func CheckDefaultRows(ctx context.Context, evaluation *exec.Context, rows *visib
 			if contains {
 				source.Close()
 				defaultRelation := base.MustRelation(d.Parent.Partition.DefaultChild)
-				diagnostic := sqlError("23514", fmt.Sprintf(`updated partition constraint for default partition "%s" would be violated by some row`, defaultRelation.Name())).(*sqlstate.Error)
+				diagnostic := sqlstate.New("23514", fmt.Sprintf(`updated partition constraint for default partition "%s" would be violated by some row`, defaultRelation.Name()))
 				diagnostic.Schema, diagnostic.Table = base.Get(defaultRelation.Namespace()).Name(), defaultRelation.Name()
 				return diagnostic
 			}

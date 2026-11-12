@@ -9,6 +9,8 @@ import (
 	"stuntgres/internal/engine/view"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Each Execute has a newly analyzed binding. Preflight mutates only that private
@@ -100,7 +102,7 @@ func PreflightMerge(c *exec.Context, merge *analyze.MergeBinding, catalog catalo
 			return err
 		}
 		if !facts.Constant && len(facts.Keys) == 0 {
-			return sqlError("0A000", "FULL JOIN is only supported with merge-joinable or hash-joinable join conditions")
+			return sqlstate.New("0A000", "FULL JOIN is only supported with merge-joinable or hash-joinable join conditions")
 		}
 	}
 	return nil

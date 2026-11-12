@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // ValidateTablefuncCrosstab checks the installed crosstab declaration against
@@ -105,7 +107,7 @@ func (c *crosstabCommand[A]) NestedAnalyzed(statement parser.Statement) error {
 		}
 	}
 	if tag != "" {
-		return exec.RewriteSQLDiagnostic(sqlError("0A000", tag+" is not allowed in a non-volatile function"), c.text)
+		return exec.RewriteSQLDiagnostic(sqlstate.New("0A000", tag+" is not allowed in a non-volatile function"), c.text)
 	}
 	return nil
 }

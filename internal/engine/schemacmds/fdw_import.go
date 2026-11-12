@@ -8,6 +8,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/tablecmds"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func executeForeignImport(e *core.Engine, scope *core.StatementScope, s *parser.ForeignDDL) (core.Result, error) {
@@ -38,7 +40,7 @@ func executeForeignImport(e *core.Engine, scope *core.StatementScope, s *parser.
 	}
 	importer, ok := methods.(fdw.SchemaImporter)
 	if !ok {
-		return core.Result{}, core.SQLError("HV00P", fmt.Sprintf(`foreign-data wrapper "%s" does not support IMPORT FOREIGN SCHEMA`, wrapperName))
+		return core.Result{}, sqlstate.New("HV00P", fmt.Sprintf(`foreign-data wrapper "%s" does not support IMPORT FOREIGN SCHEMA`, wrapperName))
 	}
 	definitions, err := importer.ImportForeignSchema(scope.Op.Context(), request)
 	if err != nil {

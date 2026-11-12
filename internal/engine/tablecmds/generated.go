@@ -83,7 +83,7 @@ func BindGeneration(h core.DDLHost, auth core.AuthorizationView, d *catalog.Rela
 		return catalog.ColumnGeneration{}, err
 	}
 	if !plan.GenerationImmutable(node) {
-		return catalog.ColumnGeneration{}, core.SQLError("42P17", "generation expression is not immutable")
+		return catalog.ColumnGeneration{}, sqlstate.New("42P17", "generation expression is not immutable")
 	}
 	if node.ResultUsage() != column.Usage {
 		input, annotations := analyze.DomainCoercionInput(node, column.Usage)
@@ -93,7 +93,7 @@ func BindGeneration(h core.DDLHost, auth core.AuthorizationView, d *catalog.Rela
 		}
 		coercionPlan, failure := sqltype.PlanCoercion(input.ResultUsage(), info.Usage, sqltype.Assignment)
 		if failure != nil {
-			diagnostic := core.SQLError("42804", fmt.Sprintf(`column "%s" is of type %s but default expression is of type %s`, column.Name, column.Usage.Type.DiagnosticName(), node.ResultUsage().Type.DiagnosticName())).(*sqlstate.Error)
+			diagnostic := sqlstate.New("42804", fmt.Sprintf(`column "%s" is of type %s but default expression is of type %s`, column.Name, column.Usage.Type.DiagnosticName(), node.ResultUsage().Type.DiagnosticName()))
 			diagnostic.Hint = "You will need to rewrite or cast the expression."
 			return catalog.ColumnGeneration{}, diagnostic
 		}

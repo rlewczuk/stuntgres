@@ -30,7 +30,7 @@ func rewriteHelperName(oid bool) string {
 }
 
 func EventTriggerRewriteContextError(oid bool) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "39P03", Message: rewriteHelperName(oid) + "() can only be called in a table_rewrite event trigger function"}
+	return sqlstate.New("39P03", rewriteHelperName(oid)+"() can only be called in a table_rewrite event trigger function")
 }
 
 func bindEventTriggerRewrite(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {

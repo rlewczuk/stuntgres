@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func PreparePhysicalNotNullConstructor(e *core.Engine, op *session.Operation, raw *parser.AlterTable, repairs []table.PhysicalNotNullRepair, created map[ids.ObjectAddress]ids.ObjectRef) (*table.PhysicalNotNullConstructor, error) {
@@ -14,7 +16,7 @@ func PreparePhysicalNotNullConstructor(e *core.Engine, op *session.Operation, ra
 		return nil, nil
 	}
 	if !table.PhysicalNotNullConstructorShape(raw, repairs) {
-		return nil, core.SQLError("0A000", table.RestorePhysicalNotNullBoundary)
+		return nil, sqlstate.New("0A000", table.RestorePhysicalNotNullBoundary)
 	}
 	auth, err := core.OperationAuthorization(op)
 	if err != nil {
@@ -23,7 +25,7 @@ func PreparePhysicalNotNullConstructor(e *core.Engine, op *session.Operation, ra
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
 	if !core.PartitionConstraintReplayImport(e, op, auth) {
-		return nil, core.SQLError("0A000", table.RestorePhysicalNotNullBoundary)
+		return nil, sqlstate.New("0A000", table.RestorePhysicalNotNullBoundary)
 	}
 	ref, err := e.ResolveRelationReference(auth, raw.Name, false)
 	if err != nil {
@@ -41,7 +43,7 @@ func CapturePhysicalNotNullConstructor(e *core.Engine, op *session.Operation, co
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
 	if !core.PartitionConstraintReplayImport(e, op, auth) || constructor.Ref.Epoch != auth.Catalog.Epoch() {
-		return nil, core.SQLError("0A000", table.RestorePhysicalNotNullBoundary)
+		return nil, sqlstate.New("0A000", table.RestorePhysicalNotNullBoundary)
 	}
 	return table.CapturePhysicalNotNullConstructor(op, auth.RoleRecord, auth.Catalog, constructor, indexes)
 }
@@ -50,7 +52,7 @@ func CapturePhysicalNotNullConstructor(e *core.Engine, op *session.Operation, co
 // the sole private stage. The surviving physical flag is not a synthetic NN row.
 func RestorePhysicalNotNull(e *core.Engine, op *session.Operation, raw *parser.Delete, pair *table.RestoredPhysicalNotNull) error {
 	repair, valid := table.RestorePhysicalNotNullSyntax(raw)
-	reject := func() error { return core.SQLError("0A000", table.RestorePhysicalNotNullBoundary) }
+	reject := func() error { return sqlstate.New("0A000", table.RestorePhysicalNotNullBoundary) }
 	if !valid || !pair.Pairs(op, repair) {
 		return reject()
 	}
@@ -66,7 +68,7 @@ func RestorePhysicalNotNull(e *core.Engine, op *session.Operation, raw *parser.D
 		return err
 	}
 	if !actor.Superuser {
-		return core.SQLError("42501", "permission denied for table pg_constraint")
+		return sqlstate.New("42501", "permission denied for table pg_constraint")
 	}
 	e.Mu.Lock()
 	if !core.PartitionConstraintReplayImport(e, op, auth) || auth.Catalog.Epoch() != pair.Ref.Epoch || !pair.Holds(auth.RoleRecord, auth.Catalog) {

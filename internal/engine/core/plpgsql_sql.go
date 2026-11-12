@@ -192,7 +192,7 @@ func (h *plHost) Command(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 		f.SetFound(present)
 	case parser.PLCallSQL:
 		if len(outputs) != 0 && (!present || len(returned) != len(outputs)) {
-			return runtimeFailure(SQLError("XX000", "procedure returned no output row"))
+			return runtimeFailure(sqlstate.New("XX000", "procedure returned no output row"))
 		}
 		at := proc.PLOrigin{Position: in.Syntax.Pos, Action: action}
 		for i, output := range outputs {
@@ -214,7 +214,7 @@ func (h *plHost) Command(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 			}
 		}
 		if hasDescriptor {
-			diagnostic := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42601", Message: "query has no destination for result data"}
+			diagnostic := sqlstate.New("42601", "query has no destination for result data")
 			if _, selecting := dml.StatementCTERoot(statement).(*parser.Select); selecting {
 				diagnostic.Hint = "If you want to discard the results of a SELECT, use PERFORM instead."
 			}
@@ -239,11 +239,11 @@ func validatePLCallOutputs(f *proc.PLFrame, outputs []analyze.PLCallOutput) erro
 			if output.Name != "" {
 				name = fmt.Sprintf("%q", output.Name)
 			}
-			return SQLError("42601", "procedure parameter "+name+" is an output parameter but corresponding argument is not writable")
+			return sqlstate.New("42601", "procedure parameter "+name+" is an output parameter but corresponding argument is not writable")
 		}
 		variable := f.Program.Variables[output.Target.Slot]
 		if variable.Constant {
-			return SQLError("22005", fmt.Sprintf("variable %q is declared CONSTANT", variable.Name))
+			return sqlstate.New("22005", fmt.Sprintf("variable %q is declared CONSTANT", variable.Name))
 		}
 	}
 	return nil

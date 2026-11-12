@@ -1,6 +1,10 @@
 package authorization
 
-import "fmt"
+import (
+	"fmt"
+
+	"stuntgres/internal/sqlstate"
+)
 
 // CanSetRole follows only SET-authorized membership edges. Valid descriptors
 // are required even for self/superuser shortcuts; stale identities fail closed.
@@ -59,7 +63,7 @@ func ValidateInitialRole(r Read, authenticated, target PrincipalRef) error {
 	}
 	if !allowed {
 		role, _ := r.Descriptor(target)
-		return sqlError("42501", fmt.Sprintf("permission denied to set role \"%s\"", role.Name))
+		return sqlstate.New("42501", fmt.Sprintf("permission denied to set role \"%s\"", role.Name))
 	}
 	return nil
 }

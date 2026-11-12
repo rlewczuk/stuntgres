@@ -5,6 +5,8 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 var logicalDecodingNames = [...]string{"pg_logical_slot_get_changes", "pg_logical_slot_get_binary_changes", "pg_logical_slot_peek_changes", "pg_logical_slot_peek_binary_changes"}
@@ -324,21 +326,21 @@ func (n LogicalDecoding) decodedSource(rows []LogicalDecodingRow) (expr.SourceCu
 // authorization. It neither looks up nor manufactures replication slots.
 func CheckLogicalDecodingOptions(slot, options sqltype.Value) error {
 	if slot.IsNull() {
-		return sqlError("22004", "slot name must not be null")
+		return sqlstate.New("22004", "slot name must not be null")
 	}
 	if options.IsNull() {
-		return sqlError("22004", "options array must not be null")
+		return sqlstate.New("22004", "options array must not be null")
 	}
 	if options.ArrayRank() > 1 {
-		return sqlError("0A000", "array must be one-dimensional")
+		return sqlstate.New("0A000", "array must be one-dimensional")
 	}
 	for i := range options.ArrayLen() {
 		if options.ArrayElement(i).IsNull() {
-			return sqlError("0A000", "array must not contain nulls")
+			return sqlstate.New("0A000", "array must not contain nulls")
 		}
 	}
 	if options.ArrayLen()%2 != 0 {
-		return sqlError("0A000", "array must have even number of elements")
+		return sqlstate.New("0A000", "array must have even number of elements")
 	}
 	return nil
 }

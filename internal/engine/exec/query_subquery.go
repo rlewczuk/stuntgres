@@ -5,6 +5,8 @@ import (
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func (c *Context) RowAbsent(n plan.RowExpr) (bool, error) {
@@ -280,7 +282,7 @@ func (c *Context) evalSubquery(e plan.SubqueryExpr) (value sqltype.Value, err er
 			return sqltype.Value{}, failure
 		}
 		if extra {
-			return sqltype.Value{}, sqlError("21000", "more than one row returned by a subquery used as an expression")
+			return sqltype.Value{}, sqlstate.New("21000", "more than one row returned by a subquery used as an expression")
 		}
 		return value, nil
 	}
@@ -315,7 +317,7 @@ func (c *Context) evalSubquery(e plan.SubqueryExpr) (value sqltype.Value, err er
 				return sqltype.Value{}, failure
 			}
 			if extra {
-				return sqltype.Value{}, sqlError("21000", "more than one row returned by a subquery used as an expression")
+				return sqltype.Value{}, sqlstate.New("21000", "more than one row returned by a subquery used as an expression")
 			}
 			return answer, nil
 		}

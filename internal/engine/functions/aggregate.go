@@ -6,6 +6,8 @@ import (
 	"math"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type CountProvider struct{ usage sqltype.Usage }
@@ -27,7 +29,7 @@ func (p CountProvider) Advance(ctx context.Context, state any, values []sqltype.
 		return fmt.Errorf("stuntgres: invalid count state")
 	}
 	if s.count == math.MaxInt64 {
-		return sqlError("22003", "bigint out of range")
+		return sqlstate.New("22003", "bigint out of range")
 	}
 	s.count++
 	return ctx.Err()

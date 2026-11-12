@@ -39,13 +39,13 @@ func StageCreateCompositeLocked(h StageHost, auth ddl.Authority, s *parser.Creat
 		return err
 	}
 	if !available || RelationTypeNameOccupied(view.Catalog, ns.Address, name) {
-		return sqlError("42710", fmt.Sprintf(`type "%s" already exists`, name))
+		return sqlstate.New("42710", fmt.Sprintf(`type "%s" already exists`, name))
 	}
 	if h.Stage().LookupName(ids.NameKey{ClassID: ids.RelationClassID, Namespace: ns.Address, Name: name}) != (ids.ObjectAddress{}) {
-		return sqlError("42P07", fmt.Sprintf(`relation "%s" already exists`, name))
+		return sqlstate.New("42P07", fmt.Sprintf(`relation "%s" already exists`, name))
 	}
 	if len(s.Members) > 1600 {
-		return sqlError("54011", "tables can have at most 1600 columns")
+		return sqlstate.New("54011", "tables can have at most 1600 columns")
 	}
 	columns := make([]catalog.Column, len(s.Members))
 	index := make(map[string]int, len(columns))
@@ -54,11 +54,11 @@ func StageCreateCompositeLocked(h StageHost, auth ddl.Authority, s *parser.Creat
 			return err
 		}
 		if _, exists := index[member.Name]; exists {
-			return sqlError("42701", fmt.Sprintf(`column "%s" specified more than once`, member.Name))
+			return sqlstate.New("42701", fmt.Sprintf(`column "%s" specified more than once`, member.Name))
 		}
 		index[member.Name] = i
 		if member.TypeName.Name == "record" && (member.TypeName.Schema == nil || member.TypeName.Schema.Text == "pg_catalog") {
-			return sqlError("42P16", fmt.Sprintf(`column "%s" has pseudo-type record`, member.Name))
+			return sqlstate.New("42P16", fmt.Sprintf(`column "%s" has pseudo-type record`, member.Name))
 		}
 		// CREATE TYPE member semantic errors have no SQL input location; syntax
 		// errors remain parser-owned and retain their exact original position.

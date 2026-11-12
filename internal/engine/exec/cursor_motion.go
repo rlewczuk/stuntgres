@@ -61,8 +61,8 @@ type CursorInput struct {
 }
 
 func forwardCursorError() error {
-	err := sqlError("55000", "cursor can only scan forward")
-	err.(*sqlstate.Error).Hint = "Declare it with SCROLL option to enable backward scan."
+	err := sqlstate.New("55000", "cursor can only scan forward")
+	err.Hint = "Declare it with SCROLL option to enable backward scan."
 	return err
 }
 

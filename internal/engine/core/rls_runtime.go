@@ -12,6 +12,8 @@ import (
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/engine/view"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Called with Engine.mu held and returns with it held. Only immutable metadata
@@ -63,7 +65,7 @@ func (e *Engine) captureRowSecurityLocked(s *StatementScope, d *catalog.Relation
 	}
 	for _, active := range s.rlsActive {
 		if active == d.Address() {
-			return nil, SQLError("42P17", fmt.Sprintf(`infinite recursion detected in policy for relation "%s"`, d.Name()))
+			return nil, sqlstate.New("42P17", fmt.Sprintf(`infinite recursion detected in policy for relation "%s"`, d.Name()))
 		}
 	}
 	s.rlsActive = append(s.rlsActive, d.Address())
@@ -197,7 +199,7 @@ func (e *Engine) importPolicyClauseLocked(s *StatementScope, consumer *catalog.R
 			return err
 		}
 		if mode != 0 {
-			return SQLError("25006", "cannot execute SELECT "+analyze.RowLockClause(mode)+" in a read-only transaction")
+			return sqlstate.New("25006", "cannot execute SELECT "+analyze.RowLockClause(mode)+" in a read-only transaction")
 		}
 	}
 	prepared, err := e.prepareQuerySourcesLocked(s, binding.QuerySources, true, auth.State.CurrentUser, plan.RowMark{})

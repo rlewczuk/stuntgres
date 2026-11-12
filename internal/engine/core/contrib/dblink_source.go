@@ -10,6 +10,8 @@ import (
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // dblinkSourceKeys validates only the used logical live-column prefix.
@@ -20,7 +22,7 @@ func dblinkSourceKeys(ctx context.Context, target *catalog.Relation, keys, count
 	}
 	effective := int(min(requested, int64(keys.ArrayLen())))
 	if effective <= 0 {
-		return 0, sqlError("22023", "number of key attributes must be > 0")
+		return 0, sqlstate.New("22023", "number of key attributes must be > 0")
 	}
 	for i := range effective {
 		if err := ctx.Err(); err != nil {
@@ -31,14 +33,14 @@ func dblinkSourceKeys(ctx context.Context, target *catalog.Relation, keys, count
 			return 0, err
 		}
 		if number <= 0 || number > int64(len(target.Columns)) {
-			return 0, sqlError("22023", fmt.Sprintf("invalid attribute number %d", number))
+			return 0, sqlstate.New("22023", fmt.Sprintf("invalid attribute number %d", number))
 		}
 	}
 	if source.ArrayLen() != effective {
-		return 0, sqlError("2202E", "source key array length must match number of key attributes")
+		return 0, sqlstate.New("2202E", "source key array length must match number of key attributes")
 	}
 	if remote.ArrayLen() != effective {
-		return 0, sqlError("2202E", "target key array length must match number of key attributes")
+		return 0, sqlstate.New("2202E", "target key array length must match number of key attributes")
 	}
 	return effective, nil
 }

@@ -36,11 +36,11 @@ func DropTargets(h Resolver, auth ddl.Authority, s *parser.DropTable) ([]ids.Obj
 		var ref ids.ObjectRef
 		var err error
 		if kind == "schema" {
-			err = sqlError("3F000", fmt.Sprintf(`schema "%s" does not exist`, missing))
+			err = sqlstate.New("3F000", fmt.Sprintf(`schema "%s" does not exist`, missing))
 		} else {
 			ref, err = h.ResolveReference(auth, name)
 			if d, ok := err.(*sqlstate.Error); ok && d.Code == "42P01" {
-				err = sqlError("42P01", fmt.Sprintf(`table "%s" does not exist`, missing))
+				err = sqlstate.New("42P01", fmt.Sprintf(`table "%s" does not exist`, missing))
 			}
 		}
 		if err != nil {

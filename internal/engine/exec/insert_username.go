@@ -49,5 +49,5 @@ func (c *Context) EvalInsertUsername(n plan.InsertUsernameExpr) (sqltype.Value, 
 		return sqltype.Value{}, err
 	}
 	defer body.Leave()
-	return sqltype.Value{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "XX000", Message: "insert_username: not fired by trigger manager"}
+	return sqltype.Value{}, sqlstate.New("XX000", "insert_username: not fired by trigger manager")
 }

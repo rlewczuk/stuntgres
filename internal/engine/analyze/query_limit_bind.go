@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func (b *Binder) bindQueryBounds(raw *parser.QueryBounds, captureLiterals bool) (*plan.LimitNode, error) {
@@ -26,7 +28,7 @@ func (b *Binder) bindQueryBounds(raw *parser.QueryBounds, captureLiterals bool) 
 	n.Count, err = b.bindQueryBound(raw.Count, "LIMIT", ViewLimitLiteral, captureLiterals)
 	if err == nil && raw.WithTies {
 		if literal, ok := raw.Count.(parser.LiteralExpr); ok && literal.Value.Kind == parser.NullValue {
-			return nil, sqlError("2201W", "row count cannot be null in FETCH FIRST ... WITH TIES clause")
+			return nil, sqlstate.New("2201W", "row count cannot be null in FETCH FIRST ... WITH TIES clause")
 		}
 	}
 	return n, err

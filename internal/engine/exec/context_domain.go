@@ -119,7 +119,7 @@ func (c *Context) evaluateOwnDomainChecks(view catalog.Read, target, d *catalog.
 					name = captured
 				}
 			}
-			diagnostic := sqlError("23514", fmt.Sprintf("value for domain %s violates check constraint %q", name, check.Name)).(*sqlstate.Error)
+			diagnostic := sqlstate.New("23514", fmt.Sprintf("value for domain %s violates check constraint %q", name, check.Name))
 			diagnostic.Schema = view.Get(target.ObjectNamespace).Name()
 			diagnostic.DataType, diagnostic.Constraint = target.Name(), check.Name
 			return diagnostic

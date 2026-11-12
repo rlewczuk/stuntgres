@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/typedef"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func bindTypedColumns(host Host, auth Authority, s *parser.CreateTable) ([]catalog.Column, []ColumnDeclaration, *catalog.Type, error) {
@@ -28,7 +30,7 @@ func bindTypedColumns(host Host, auth Authority, s *parser.CreateTable) ([]catal
 	declarations := make([]ColumnDeclaration, len(columns))
 	for i, member := range source.Columns {
 		if catalog.IsSystemColumn(member.Name) {
-			return nil, nil, nil, sqlError("42701", fmt.Sprintf(`column name "%s" conflicts with a system column name`, member.Name))
+			return nil, nil, nil, sqlstate.New("42701", fmt.Sprintf(`column name "%s" conflicts with a system column name`, member.Name))
 		}
 		columns[i] = catalog.Column{Name: member.Name, Usage: member.Usage, Nullable: true, NullabilityKnown: true}
 	}
@@ -40,10 +42,10 @@ func bindTypedColumns(host Host, auth Authority, s *parser.CreateTable) ([]catal
 		}
 		slot, exists := source.Index[column.Name]
 		if !exists {
-			return nil, nil, nil, sqlError("42703", fmt.Sprintf(`column "%s" does not exist`, column.Name))
+			return nil, nil, nil, sqlstate.New("42703", fmt.Sprintf(`column "%s" does not exist`, column.Name))
 		}
 		if seen[column.Name] {
-			return nil, nil, nil, sqlError("42701", fmt.Sprintf(`column "%s" specified more than once`, column.Name))
+			return nil, nil, nil, sqlstate.New("42701", fmt.Sprintf(`column "%s" specified more than once`, column.Name))
 		}
 		seen[column.Name] = true
 		declaration, err := BindCreateColumnDeclaration(column, s.Name.Parts[len(s.Name.Parts)-1].Text)
@@ -51,10 +53,10 @@ func bindTypedColumns(host Host, auth Authority, s *parser.CreateTable) ([]catal
 			return nil, nil, nil, err
 		}
 		if declaration.Identity != nil {
-			return nil, nil, nil, sqlError("0A000", "identity columns are not supported on typed tables")
+			return nil, nil, nil, sqlstate.New("0A000", "identity columns are not supported on typed tables")
 		}
 		if declaration.Generation != nil {
-			return nil, nil, nil, sqlError("0A000", "generated columns are not supported on typed tables")
+			return nil, nil, nil, sqlstate.New("0A000", "generated columns are not supported on typed tables")
 		}
 		declarations[slot] = declaration
 	}

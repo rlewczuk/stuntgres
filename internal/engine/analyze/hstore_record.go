@@ -8,6 +8,8 @@ import (
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func (b *Binder) bindSelectedHstoreRecord(raw parser.FunctionExpr, selected sqlCallableSelection, symbol string) (expr.Expr, error) {
@@ -45,7 +47,7 @@ func (b *Binder) bindSelectedHstoreRecord(raw parser.FunctionExpr, selected sqlC
 		if arg == nil {
 			target := selected.Targets[i]
 			if target.Type == nil {
-				return nil, sqlError("42804", "could not determine polymorphic type because input has type unknown")
+				return nil, sqlstate.New("42804", "could not determine polymorphic type because input has type unknown")
 			}
 			operand, err := b.comparisonOperand(raw.Args[i])
 			if err != nil {

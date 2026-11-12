@@ -223,7 +223,7 @@ func ExpandGroupingItems(ctx context.Context, items []AnalyzedGroupItem) ([][]in
 			return nil, err
 		}
 		if len(part) > maximumGroupingSets/len(sets) {
-			return nil, sqlError("54001", "too many grouping sets present (maximum 4096)")
+			return nil, sqlstate.New("54001", "too many grouping sets present (maximum 4096)")
 		}
 		product := make([][]int, 0, len(sets)*len(part))
 		for _, a := range sets {

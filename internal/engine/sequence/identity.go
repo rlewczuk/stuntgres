@@ -8,6 +8,8 @@ import (
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // IdentityTypeOption is the AS option an identity sequence takes from its
@@ -81,7 +83,7 @@ func (o IdentityOptions) CheckTemporary() error {
 func CheckIdentitySetOptions(options []parser.SequenceOption) error {
 	for _, option := range options {
 		if option.Name == "logged" || option.Name == "unlogged" {
-			return sqlError("XX000", fmt.Sprintf(`option "%s" not recognized`, option.Name))
+			return sqlstate.New("XX000", fmt.Sprintf(`option "%s" not recognized`, option.Name))
 		}
 		if option.Name == "as" || option.Name == "owned" {
 			return expr.ErrorAt("42601", fmt.Sprintf(`sequence option "%s" not supported here`, option.Name), option.Pos)
@@ -110,19 +112,19 @@ func SerialDefault(namespace, name string) parser.Expr {
 // history.
 func CheckRestoreIdentityConfiguration(relation *catalog.Relation, syntax *parser.AlterSequence) error {
 	if relation == nil || relation.Sequence == nil || !relation.Sequence.Identity {
-		return sqlError("0A000", "restore accepts only generated sequence ownership or identity configuration")
+		return sqlstate.New("0A000", "restore accepts only generated sequence ownership or identity configuration")
 	}
 	if syntax.Action == "logged" || syntax.Action == "unlogged" {
 		return nil
 	}
 	if syntax.Action != "" || len(syntax.Options) == 0 {
-		return sqlError("0A000", "restore accepts only generated identity configuration")
+		return sqlstate.New("0A000", "restore accepts only generated identity configuration")
 	}
 	for _, option := range syntax.Options {
 		switch option.Name {
 		case "as", "increment", "min", "max", "start", "cache", "cycle", "restart":
 		default:
-			return sqlError("0A000", "restore accepts only generated identity configuration")
+			return sqlstate.New("0A000", "restore accepts only generated identity configuration")
 		}
 	}
 	return nil

@@ -56,7 +56,7 @@ func StageCreateRangeLocked(h StageHost, auth ddl.Authority, s *parser.CreateRan
 		return err
 	}
 	if !available || RelationTypeNameOccupied(view.Catalog, ns.Address, name) {
-		return sqlError("42710", fmt.Sprintf(`type "%s" already exists`, name))
+		return sqlstate.New("42710", fmt.Sprintf(`type "%s" already exists`, name))
 	}
 	var subtype sqltype.Usage
 	var className, collationName, diffName *parser.ObjectName
@@ -102,14 +102,14 @@ func StageCreateRangeLocked(h StageHost, auth ddl.Authority, s *parser.CreateRan
 			}
 			multiName = object.Parts[len(object.Parts)-1].Text
 		default:
-			return sqlError("42601", fmt.Sprintf(`type attribute "%s" not recognized`, key))
+			return sqlstate.New("42601", fmt.Sprintf(`type attribute "%s" not recognized`, key))
 		}
 	}
 	if subtype.Type == nil {
-		return sqlError("42601", `type attribute "subtype" is required`)
+		return sqlstate.New("42601", `type attribute "subtype" is required`)
 	}
 	if !subtype.Type.Concrete() {
-		return sqlError("42804", "range subtype cannot be "+subtype.Type.Name())
+		return sqlstate.New("42804", "range subtype cannot be "+subtype.Type.Name())
 	}
 	if err = view.CanUse(auth, ddl.ObjectRef(h, auth, ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(subtype.Type.ID())})); err != nil {
 		return rangeSemanticError(err)
@@ -119,7 +119,7 @@ func StageCreateRangeLocked(h StageHost, auth ddl.Authority, s *parser.CreateRan
 		return rangeSemanticError(err)
 	}
 	if collationName != nil && subtype.Collation.ID == 0 {
-		return sqlError("42809", "range collation specified but subtype does not support collation")
+		return sqlstate.New("42809", "range collation specified but subtype does not support collation")
 	}
 	subtype, err = h.ResolveColumnCollation(subtype, collationName)
 	if err != nil {
@@ -138,19 +138,19 @@ func StageCreateRangeLocked(h StageHost, auth ddl.Authority, s *parser.CreateRan
 		}
 		spelling := catalog.ObjectNameText(*diffName) + "(" + subtype.Type.DiagnosticName() + ", " + subtype.Type.DiagnosticName() + ")"
 		if procedure == nil {
-			return sqlError("42883", "function "+spelling+" does not exist")
+			return sqlstate.New("42883", "function "+spelling+" does not exist")
 		}
 		if procedure.Result != 701 {
-			return sqlError("42P17", "range subtype diff function "+spelling+" must return type double precision")
+			return sqlstate.New("42P17", "range subtype diff function "+spelling+" must return type double precision")
 		}
 		if procedure.Volatility != expr.Immutable {
-			return sqlError("42P17", "range subtype diff function "+spelling+" must be immutable")
+			return sqlstate.New("42P17", "range subtype diff function "+spelling+" must be immutable")
 		}
 		if err = ddl.Check(h, auth, access.Requirement{Object: ddl.ObjectRef(h, auth, procedure.Address()), Privileges: authorization.ExecutePrivilege}); err != nil {
 			return rangeSemanticError(err)
 		}
 		if procedure.Builtin == nil && procedure.SQL == nil {
-			return sqlError("0A000", "range subtype diff function has no registered provider")
+			return sqlstate.New("0A000", "range subtype diff function has no registered provider")
 		}
 		diff = uint32(procedure.Address().ObjectID)
 	}
@@ -169,7 +169,7 @@ func StageCreateRangeLocked(h StageHost, auth ddl.Authority, s *parser.CreateRan
 		}
 	}
 	if multiNS.Address == ns.Address && multiName == name {
-		d := sqlError("23505", `duplicate key value violates unique constraint "pg_type_typname_nsp_index"`).(*sqlstate.Error)
+		d := sqlstate.New("23505", `duplicate key value violates unique constraint "pg_type_typname_nsp_index"`)
 		d.Detail = fmt.Sprintf("Key (typname, typnamespace)=(%s, %d) already exists.", name, ns.Address.ObjectID)
 		d.Schema, d.Table, d.Constraint = "pg_catalog", "pg_type", "pg_type_typname_nsp_index"
 		return d
@@ -179,7 +179,7 @@ func StageCreateRangeLocked(h StageHost, auth ddl.Authority, s *parser.CreateRan
 		return err
 	}
 	if !available || RelationTypeNameOccupied(view.Catalog, multiNS.Address, multiName) {
-		d := sqlError("42710", fmt.Sprintf(`type "%s" already exists`, multiName)).(*sqlstate.Error)
+		d := sqlstate.New("42710", fmt.Sprintf(`type "%s" already exists`, multiName))
 		if automatic {
 			d.Detail = fmt.Sprintf(`Failed while creating a multirange type for type "%s".`, name)
 			d.Hint = `You can manually specify a multirange type name using the "multirange_type_name" attribute.`

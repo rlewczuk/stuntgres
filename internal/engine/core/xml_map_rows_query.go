@@ -9,6 +9,8 @@ import (
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Data SPI parses the entire input before effects, then analyzes/executes each
@@ -33,10 +35,10 @@ func (s *StatementScope) xmlMappingQuery(text string, schema bool, consume func(
 				return exec.SPIStatementDiagnostic(err, text)
 			}
 		}
-		return SQLError("42P11", "cannot open multi-query plan as cursor")
+		return sqlstate.New("42P11", "cannot open multi-query plan as cursor")
 	}
 	if len(statements) == 0 {
-		return SQLError("22000", "invalid query")
+		return sqlstate.New("22000", "invalid query")
 	}
 	for i, statement := range statements {
 		if err := s.xmlMappingStatement(statement, read, text, schema, i == len(statements)-1, consume); err != nil {
@@ -54,7 +56,7 @@ func (s *StatementScope) xmlMappingStatement(statement parser.Statement, read ca
 		if err := s.xmlMappingPrepare(statement, read); err != nil {
 			return exec.SPIStatementDiagnostic(err, text)
 		}
-		return SQLError("42P11", "cannot open "+RoutineCommandTag(statement)+" query as cursor")
+		return sqlstate.New("42P11", "cannot open "+RoutineCommandTag(statement)+" query as cursor")
 	}
 	view, refs := s.View, s.rlsDataRefs
 	restore := s.ActivateSQLRoutine(nil, read)
@@ -65,10 +67,10 @@ func (s *StatementScope) xmlMappingStatement(statement parser.Statement, read ca
 	if !schema {
 		switch stmt := statement.(type) {
 		case *parser.TransactionControl, *parser.SavepointControl:
-			return SQLError("22000", "invalid query")
+			return sqlstate.New("22000", "invalid query")
 		case *parser.Copy:
 			if stmt.Endpoint == parser.CopyStdin || stmt.Endpoint == parser.CopyStdout {
-				return SQLError("22000", "invalid query")
+				return sqlstate.New("22000", "invalid query")
 			}
 		}
 		if err := s.routineUtilityEligibility(statement); err != nil {
@@ -88,7 +90,7 @@ func (s *StatementScope) xmlMappingStatement(statement parser.Statement, read ca
 		tag = RoutineCommandTag(statement)
 	}
 	if tag != "" {
-		return exec.SPIStatementDiagnostic(SQLError("0A000", tag+" is not allowed in a non-volatile function"), text)
+		return exec.SPIStatementDiagnostic(sqlstate.New("0A000", tag+" is not allowed in a non-volatile function"), text)
 	}
 	execution, err := s.Engine().executeStatement(s, statement, 0, func(_ context.Context, info analyze.ParameterInfo, _ []sqltype.Value, _ sqltype.InputEnvironment) error {
 		if info.Count != 0 {
@@ -112,7 +114,7 @@ func (s *StatementScope) xmlMappingStatement(statement parser.Statement, read ca
 		}
 	}()
 	if execution.Rows == nil {
-		return SQLError("22000", "invalid query")
+		return sqlstate.New("22000", "invalid query")
 	}
 	if schema || last {
 		return consume(execution.Rows)

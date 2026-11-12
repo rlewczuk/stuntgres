@@ -11,6 +11,8 @@ import (
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Policies share analyzed expression/query presentation without inheriting a
@@ -22,7 +24,7 @@ func FreezeQueryPresentation(view catalog.Read, session ids.SessionToken, syntax
 	plan.VisitCTEQuery(b.Query.Root, func(node plan.Node) {
 		if namedRelationError == nil {
 			if relation, ok := node.(*plan.NamedRelationScanNode); ok {
-				namedRelationError = sqlError("0A000", fmt.Sprintf("transition table %q cannot be referenced in a persistent object", relation.Name))
+				namedRelationError = sqlstate.New("0A000", fmt.Sprintf("transition table %q cannot be referenced in a persistent object", relation.Name))
 			}
 		}
 	}, func(expr.Expr) {}, true)
@@ -47,7 +49,7 @@ func FreezeQueryPresentation(view catalog.Read, session ids.SessionToken, syntax
 	definition.sequenceRefs = make(map[int]ids.ObjectRef, len(b.Prepared.SequenceConstants))
 	for _, constant := range b.Prepared.SequenceConstants {
 		if constant.Temporary != (ids.SessionToken{}) && temporaryMessage != "" && (!temporaryConsumer || constant.Temporary != session) {
-			return nil, sqlError("0A000", temporaryMessage)
+			return nil, sqlstate.New("0A000", temporaryMessage)
 		}
 		definition.sequenceRefs[constant.Offset] = constant.Ref
 		if _, exists := view.Find(constant.Ref.Address); exists {
@@ -88,7 +90,7 @@ func FreezeQueryPresentation(view catalog.Read, session ids.SessionToken, syntax
 			leaf.Reads = append(leaf.Reads, source.Relation.Attributes[slot])
 		}
 		if ns := view.MustNamespace(source.Relation.Namespace()); ns.Temporary != (ids.SessionToken{}) && temporaryMessage != "" && (!temporaryConsumer || ns.Temporary != session) {
-			return nil, sqlError("0A000", temporaryMessage)
+			return nil, sqlstate.New("0A000", temporaryMessage)
 		}
 	}
 	if temporaryConsumer {

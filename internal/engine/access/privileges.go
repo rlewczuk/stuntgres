@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // DatabaseRights reads one captured catalog/role pair; callers own its coherence
@@ -87,7 +89,7 @@ func RawObjectACL(view catalog.Read, address ids.ObjectAddress) (authorization.A
 	}
 	hasACL, known := ObjectACLClass(address.ClassID)
 	if !known {
-		return authorization.ACLValue{}, sqlError("XX000", fmt.Sprintf("unrecognized class ID: %d", address.ClassID))
+		return authorization.ACLValue{}, sqlstate.New("XX000", fmt.Sprintf("unrecognized class ID: %d", address.ClassID))
 	}
 	if !hasACL {
 		return authorization.ACLValue{}, nil

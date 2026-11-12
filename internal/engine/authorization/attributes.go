@@ -28,10 +28,10 @@ func ValidateRoleAttributes(r Read, state RoleState, stmt parser.Statement) (Rol
 		o = stmt.(*parser.AlterRole).Options
 	}
 	if o.Duplicate != (parser.Position{}) {
-		return actor, target, o, insertError("42601", "conflicting or redundant options", o.Duplicate)
+		return actor, target, o, sqlstate.NewAt("42601", "conflicting or redundant options", o.Duplicate.Character)
 	}
 	if o.Present&parser.RoleConnectionLimit != 0 && o.ConnectionLimit < -1 {
-		return actor, target, o, sqlError("22023", fmt.Sprintf("invalid connection limit: %d", o.ConnectionLimit))
+		return actor, target, o, sqlstate.New("22023", fmt.Sprintf("invalid connection limit: %d", o.ConnectionLimit))
 	}
 	if creating {
 		o = create.Options
@@ -51,7 +51,7 @@ func ValidateRoleAttributes(r Read, state RoleState, stmt parser.Statement) (Rol
 			target, ok = r.Lookup(s.Name.Text)
 		}
 		if !ok {
-			return actor, target, o, sqlError("42704", "role \""+s.Name.Text+"\" does not exist")
+			return actor, target, o, sqlstate.New("42704", "role \""+s.Name.Text+"\" does not exist")
 		}
 	}
 	denied := func(detail string) error {
@@ -120,10 +120,10 @@ func ValidateRoleAttributes(r Read, state RoleState, stmt parser.Statement) (Rol
 	}
 	if creating {
 		if target.Name == "public" || target.Name == "none" {
-			return actor, target, o, sqlError("42939", "role name \""+target.Name+"\" is reserved")
+			return actor, target, o, sqlstate.New("42939", "role name \""+target.Name+"\" is reserved")
 		}
 		if _, ok := r.Lookup(target.Name); ok {
-			return actor, target, o, sqlError("42710", "role \""+target.Name+"\" already exists")
+			return actor, target, o, sqlstate.New("42710", "role \""+target.Name+"\" already exists")
 		}
 
 	}

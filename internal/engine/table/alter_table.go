@@ -11,9 +11,9 @@ import (
 func AlterTableLookupKind(d *catalog.Relation) error {
 	switch d.RelationKind {
 	case catalog.CatalogRelation:
-		return sqlError("42501", fmt.Sprintf(`permission denied: "%s" is a system catalog`, d.Name()))
+		return sqlstate.New("42501", fmt.Sprintf(`permission denied: "%s" is a system catalog`, d.Name()))
 	case catalog.CompositeRelation:
-		diagnostic := sqlError("42809", fmt.Sprintf(`"%s" is a composite type`, d.Name())).(*sqlstate.Error)
+		diagnostic := sqlstate.New("42809", fmt.Sprintf(`"%s" is a composite type`, d.Name()))
 		diagnostic.Hint = "Use ALTER TYPE instead."
 		return diagnostic
 	default:

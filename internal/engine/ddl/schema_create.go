@@ -9,6 +9,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // StageCreateSchema stages CREATE SCHEMA and its table elements. It returns
@@ -25,7 +27,7 @@ func StageCreateSchema(h SchemaHost, auth Authority, s *parser.CreateSchema, inp
 			Notice(h, "42P06", fmt.Sprintf(`schema "%s" already exists, skipping`, name))
 			return false, nil
 		}
-		return false, sqlError("42P06", fmt.Sprintf(`schema "%s" already exists`, name))
+		return false, sqlstate.New("42P06", fmt.Sprintf(`schema "%s" already exists`, name))
 	}
 	oid, err := h.AllocateOID()
 	if err != nil {
@@ -42,13 +44,13 @@ func StageCreateSchema(h SchemaHost, auth Authority, s *parser.CreateSchema, inp
 	}
 	for _, table := range s.Tables {
 		if table.Persistence == "temporary" {
-			return false, sqlError("0A000", "temporary tables in CREATE SCHEMA are unsupported")
+			return false, sqlstate.New("0A000", "temporary tables in CREATE SCHEMA are unsupported")
 		}
 		if table.OnCommit != parser.OnCommitUnspecified {
-			return false, sqlError("42P16", "ON COMMIT can only be used on temporary tables")
+			return false, sqlstate.New("42P16", "ON COMMIT can only be used on temporary tables")
 		}
 		if len(table.Name.Parts) == 2 && table.Name.Parts[0].Text != name {
-			return false, sqlError("42P15", fmt.Sprintf("CREATE specifies a schema (%s) different from the one being created (%s)", table.Name.Parts[0].Text, name))
+			return false, sqlstate.New("42P15", fmt.Sprintf("CREATE specifies a schema (%s) different from the one being created (%s)", table.Name.Parts[0].Text, name))
 		}
 		if err = h.StageSchemaTable(auth, ns.Address(), owner, table, input); err != nil {
 			return false, err
@@ -81,7 +83,7 @@ func ResolveSchemaCreation(h Host, auth Authority, s *parser.CreateSchema) (auth
 		return authorization.PrincipalRef{}, "", err
 	}
 	if !actor.Superuser && owner != actor.Ref {
-		return authorization.PrincipalRef{}, "", sqlError("42501", fmt.Sprintf(`must be able to SET ROLE "%s"`, s.Authorization))
+		return authorization.PrincipalRef{}, "", sqlstate.New("42501", fmt.Sprintf(`must be able to SET ROLE "%s"`, s.Authorization))
 	}
 	if err = schemaReserved(name); err != nil {
 		return authorization.PrincipalRef{}, "", err

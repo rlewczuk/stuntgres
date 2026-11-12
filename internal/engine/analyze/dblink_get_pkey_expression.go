@@ -9,6 +9,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func (r installedExtensionRoutine) attachDblinkGetPkey(call functions.DblinkGetPkey, ref ids.ObjectRef) (expr.Expr, error) {
@@ -27,7 +29,7 @@ func (r installedExtensionRoutine) attachDblinkGetPkey(call functions.DblinkGetP
 		return nil, expr.ErrorAt("0A000", "set-returning functions are not allowed in EXECUTE parameters", call.Pos)
 	}
 	if b.Consumer.PolicyConsumer && b.Query.Frame == 0 {
-		return nil, sqlError("0A000", "set-returning functions are not allowed in policy expressions")
+		return nil, sqlstate.New("0A000", "set-returning functions are not allowed in policy expressions")
 	}
 	if err := b.AdmitSetReturning(call.Pos); err != nil {
 		return nil, err

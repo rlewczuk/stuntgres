@@ -72,7 +72,7 @@ func (s *StatementScope) preparePLTargetValue(run *proc.PLRun, f *proc.PLFrame, 
 func (s *StatementScope) preparePLTargetDatum(f *proc.PLFrame, checked proc.PLTarget, current sqltype.Value, raw parser.Expr, rhs *sqltype.Value) (*plTargetDatum, error) {
 	variable := f.Program.Variables[checked.Slot]
 	if current.Type() == nil {
-		d := SQLError("55000", fmt.Sprintf("record %q is not assigned yet", variable.Name)).(*sqlstate.Error)
+		d := sqlstate.New("55000", fmt.Sprintf("record %q is not assigned yet", variable.Name))
 		d.Detail = "The tuple structure of a not-yet-assigned record is indeterminate."
 		return nil, &plan.PLAssignmentPlanningError{Err: d}
 	}
@@ -140,7 +140,7 @@ func finishPLTarget(f *proc.PLFrame, slot int, prepared *plTargetDatum, value sq
 	}
 	variable := f.Program.Variables[slot]
 	if variable.NotNull && value.IsNull() {
-		return sqltype.Value{}, SQLError("22004", fmt.Sprintf("null value cannot be assigned to variable %q declared NOT NULL", variable.Name))
+		return sqltype.Value{}, sqlstate.New("22004", fmt.Sprintf("null value cannot be assigned to variable %q declared NOT NULL", variable.Name))
 	}
 	return value, nil
 }

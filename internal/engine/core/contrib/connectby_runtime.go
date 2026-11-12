@@ -204,7 +204,7 @@ func Connectby[A Authority](h Host[A], r functions.ConnectbyRequest) ([]sqltype.
 		branch := frame.branch
 		if key != nil {
 			if strings.Contains(r.Delimiter+branch+r.Delimiter, r.Delimiter+*key+r.Delimiter) {
-				return nil, sqlError("42P19", "infinite recursion detected")
+				return nil, sqlstate.New("42P19", "infinite recursion detected")
 			}
 			branch += r.Delimiter + *key
 		}
@@ -286,7 +286,7 @@ func (c *connectbyCommand[A]) NestedCommand(statement parser.Statement) (bool, e
 	switch statement.(type) {
 	case *parser.Select, *parser.Insert, *parser.Update, *parser.Delete, *parser.Merge:
 	default:
-		return false, sqlError("0A000", c.spi.NestedCommandTag(statement)+" is not allowed in a non-volatile function")
+		return false, sqlstate.New("0A000", c.spi.NestedCommandTag(statement)+" is not allowed in a non-volatile function")
 	}
 	return false, nil
 }

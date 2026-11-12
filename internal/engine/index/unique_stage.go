@@ -10,6 +10,8 @@ import (
 	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/stored"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // CREATE and ALTER share index/provider/ownership construction. ALTER appends
@@ -29,7 +31,7 @@ func StageUniqueDefinitions(h Host, auth ddl.Authority, d *catalog.Relation, dec
 				if declaration.Primary {
 					message = "primary keys on virtual generated columns are not supported"
 				}
-				return sqlError("0A000", message)
+				return sqlstate.New("0A000", message)
 			}
 		}
 	}
@@ -84,7 +86,7 @@ func StageUniqueDefinitions(h Host, auth ddl.Authority, d *catalog.Relation, dec
 		}
 		c := &d.Constraints.Unique[i]
 		if c.Name == d.Name() {
-			return sqlError("42P07", fmt.Sprintf(`relation "%s" already exists`, c.Name))
+			return sqlstate.New("42P07", fmt.Sprintf(`relation "%s" already exists`, c.Name))
 		}
 		if c.Name == "" {
 			if c.Primary {
@@ -102,20 +104,20 @@ func StageUniqueDefinitions(h Host, auth ddl.Authority, d *catalog.Relation, dec
 		if c.Primary || altering {
 			key := ids.NameKey{ClassID: ids.RelationClassID, Namespace: d.Namespace(), Name: c.Name}
 			if h.Stage().LookupName(key) != (ids.ObjectAddress{}) {
-				return sqlError("42P07", fmt.Sprintf(`relation "%s" already exists`, c.Name))
+				return sqlstate.New("42P07", fmt.Sprintf(`relation "%s" already exists`, c.Name))
 			}
 		}
 		if local[c.Name] {
-			return sqlError("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, c.Name, d.Name()))
+			return sqlstate.New("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, c.Name, d.Name()))
 		}
 		// Two distinct UNIQUE definitions with the same name collide as relations.
 		key := ids.NameKey{ClassID: ids.RelationClassID, Namespace: d.Namespace(), Name: c.Name}
 		if h.Stage().LookupName(key) != (ids.ObjectAddress{}) {
-			return sqlError("42P07", fmt.Sprintf(`relation "%s" already exists`, c.Name))
+			return sqlstate.New("42P07", fmt.Sprintf(`relation "%s" already exists`, c.Name))
 		}
 		for _, staged := range indices {
 			if staged.Name() == c.Name {
-				return sqlError("42P07", fmt.Sprintf(`relation "%s" already exists`, c.Name))
+				return sqlstate.New("42P07", fmt.Sprintf(`relation "%s" already exists`, c.Name))
 			}
 		}
 		used[c.Name] = true

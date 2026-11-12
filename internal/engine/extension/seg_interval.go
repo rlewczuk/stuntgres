@@ -68,7 +68,7 @@ func (p *SegProvider) stageInterval(stage Stage, ext *catalog.Extension, owner a
 		proc := &catalog.Procedure{ObjectAddress: ext.Members[segIntervalProcedureStart+i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: member.operation.Routine(), Signature: signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: ids.OID(member.operation.ResultID()), Volatility: expr.Immutable, Strict: true, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: member.operation.Routine()}, Implementation: p}
 		proc.Display.Binary, proc.Display.HasBinary = "$libdir/seg", true
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf(`function "%s" already exists with same argument types`, proc.Name())}
+			return sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, proc.Name()))
 		}
 		if err := stage.Create(proc); err != nil {
 			return err
@@ -79,7 +79,7 @@ func (p *SegProvider) stageInterval(stage Stage, ext *catalog.Extension, owner a
 		}
 		op := &catalog.Operator{ObjectAddress: ext.Members[segIntervalOperatorStart+i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: member.operator, Left: ids.OID(typ.ID()), Right: ids.OID(typ.ID()), Owner: owner, Result: proc.Result, Function: proc.Address().ObjectID, Commutator: segIntervalCommutator(ext, member.commutator), Restriction: member.restriction, Join: member.join, Merge: member.operation == sqltype.SegSame}
 		if stage.LookupName(catalog.DescriptorNameKey(op)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42710", Message: fmt.Sprintf(`operator %s already exists`, op.Name())}
+			return sqlstate.New("42710", fmt.Sprintf(`operator %s already exists`, op.Name()))
 		}
 		if err := stage.Create(op); err != nil {
 			return err

@@ -12,6 +12,8 @@ import (
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func databaseDropControlFixture(t *testing.T, simulation bool) (*core.Engine, *core.Engine, *session.Session) {
@@ -127,7 +129,7 @@ func TestDatabaseDropControlCapture(t *testing.T) {
 						}
 						ready, valid, live, older, writers, err := target.InspectIndex(barrier, "public", "drop_capture_index")
 						if ready || valid || live || older || writers {
-							done <- core.SQLError("XX000", "stale inspection published old flags")
+							done <- sqlstate.New("XX000", "stale inspection published old flags")
 							return
 						}
 						done <- err

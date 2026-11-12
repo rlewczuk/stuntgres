@@ -103,7 +103,7 @@ func (r Registry) Lookup(name string) (Definition, error) {
 	if d, ok := r.definitions[FoldName(name)]; ok {
 		return d, nil
 	}
-	return Definition{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42704", Message: fmt.Sprintf(`unrecognized configuration parameter "%s"`, name)}
+	return Definition{}, sqlstate.New("42704", fmt.Sprintf(`unrecognized configuration parameter "%s"`, name))
 }
 
 // Definitions borrows immutable definitions, including their enum and boot paths.

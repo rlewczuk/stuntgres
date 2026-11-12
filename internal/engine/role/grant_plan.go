@@ -59,7 +59,7 @@ func ObjectGrantRequest(h Host, auth ddl.Authority, s *parser.ObjectGrant) (Gran
 			return GrantRequest{}, err
 		}
 		if grantor != view.State.CurrentUser {
-			return GrantRequest{}, sqlError("0A000", "grantor must be current user")
+			return GrantRequest{}, sqlstate.New("0A000", "grantor must be current user")
 		}
 	}
 	unavailable := ""
@@ -70,7 +70,7 @@ func ObjectGrantRequest(h Host, auth ddl.Authority, s *parser.ObjectGrant) (Gran
 		unavailable = "FOREIGN SERVER privileges are unsupported in embedded mode"
 	case "", "language", "sequence", "schema", "type", "domain", "function", "procedure", "routine", "parameter", "tablespace", "large object":
 	default:
-		return GrantRequest{}, sqlError("0A000", "statement is not supported")
+		return GrantRequest{}, sqlstate.New("0A000", "statement is not supported")
 	}
 	var req GrantRequest
 	var err error
@@ -117,12 +117,12 @@ func ObjectGrantRequest(h Host, auth ddl.Authority, s *parser.ObjectGrant) (Gran
 	if s.GrantOption {
 		for _, grantee := range req.grantees {
 			if grantee.Public {
-				return GrantRequest{}, sqlError("0LP01", "grant options can only be granted to roles")
+				return GrantRequest{}, sqlstate.New("0LP01", "grant options can only be granted to roles")
 			}
 		}
 	}
 	if unavailable != "" {
-		return GrantRequest{}, sqlError("0A000", unavailable)
+		return GrantRequest{}, sqlstate.New("0A000", unavailable)
 	}
 	actor, err := view.Roles.Descriptor(view.State.CurrentUser)
 	if err != nil {
@@ -199,7 +199,7 @@ func ObjectGrantPlan(ctx context.Context, view access.View, s *parser.ObjectGran
 		}
 		relation := target.(*catalog.Relation)
 		if relation.RelationKind == catalog.CatalogRelation && !pgcatalog.RegisteredSource(view.Catalog, relation) {
-			return GrantPlan{}, warnings, sqlError("0A000", "statement is not supported")
+			return GrantPlan{}, warnings, sqlstate.New("0A000", "statement is not supported")
 		}
 		prior := plan.Changed[address]
 		if prior.Descriptor != nil {
@@ -234,13 +234,13 @@ func ObjectGrantPlan(ctx context.Context, view access.View, s *parser.ObjectGran
 // It returns false when neither ACL changes.
 func relationGrantChange(ctx context.Context, view access.View, s *parser.ObjectGrant, req GrantRequest, relation *catalog.Relation, prior ObjectGrantChange, warn func(sqlstate.Error)) (ObjectGrantChange, bool, error) {
 	if s.Kind == "sequence" && relation.RelationKind != catalog.SequenceRelation {
-		return ObjectGrantChange{}, false, sqlError("42809", fmt.Sprintf(`"%s" is not a sequence`, relation.Name()))
+		return ObjectGrantChange{}, false, sqlstate.New("42809", fmt.Sprintf(`"%s" is not a sequence`, relation.Name()))
 	}
 	switch relation.RelationKind {
 	case catalog.IndexRelation:
-		return ObjectGrantChange{}, false, sqlError("42809", fmt.Sprintf(`"%s" is an index`, relation.Name()))
+		return ObjectGrantChange{}, false, sqlstate.New("42809", fmt.Sprintf(`"%s" is an index`, relation.Name()))
 	case catalog.CompositeRelation:
-		return ObjectGrantChange{}, false, sqlError("42809", fmt.Sprintf(`"%s" is a composite type`, relation.Name()))
+		return ObjectGrantChange{}, false, sqlstate.New("42809", fmt.Sprintf(`"%s" is a composite type`, relation.Name()))
 	}
 	classMask := authorization.TableGrantPrivileges
 	noun := "table"
@@ -275,7 +275,7 @@ func relationGrantChange(ctx context.Context, view access.View, s *parser.Object
 		if available == 0 {
 			hasRelationPrivileges := authorization.ACLRights(originalTable, relation.Owner, req.principals, classMask, false) != 0 || access.PredefinedPrivileges(relation, req.principals) != 0
 			if !hasRelationPrivileges {
-				return ObjectGrantChange{}, false, sqlError("42501", "permission denied for "+noun+" "+relation.Name())
+				return ObjectGrantChange{}, false, sqlstate.New("42501", "permission denied for "+noun+" "+relation.Name())
 			}
 		}
 		if warning, ok := authorization.GrantWarning(relation.Name(), "", targetMask, available, req.tableAll, s.Revoke); ok {
@@ -328,7 +328,7 @@ func relationGrantChange(ctx context.Context, view access.View, s *parser.Object
 		for _, column := range item.Columns {
 			index, ok := relation.Index[column.Text]
 			if !ok {
-				return ObjectGrantChange{}, false, sqlError("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, column.Text, relation.Name()))
+				return ObjectGrantChange{}, false, sqlstate.New("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, column.Text, relation.Name()))
 			}
 			if mask != 0 {
 				addColumn(relation.Attributes[index], column.Text, mask)
@@ -353,7 +353,7 @@ func relationGrantChange(ctx context.Context, view access.View, s *parser.Object
 				columnPrivilegesChecked = true
 			}
 			if !hasColumnPrivileges && authorization.ACLRights(old, authorization.PrincipalRef{}, req.principals, authorization.ColumnGrantPrivileges, false)&authorization.ColumnGrantPrivileges == 0 {
-				return ObjectGrantChange{}, false, sqlError("42501", fmt.Sprintf(`permission denied for column "%s" of relation "%s"`, column.name, relation.Name()))
+				return ObjectGrantChange{}, false, sqlstate.New("42501", fmt.Sprintf(`permission denied for column "%s" of relation "%s"`, column.name, relation.Name()))
 			}
 		}
 		if warning, ok := authorization.GrantWarning(relation.Name(), column.name, column.mask, available, column.mask == authorization.ColumnGrantPrivileges, s.Revoke); ok {

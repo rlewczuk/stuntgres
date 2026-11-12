@@ -12,6 +12,8 @@ import (
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // RewriteQualCarrier retains the installed rule, including its frozen binding.
@@ -398,10 +400,10 @@ func (t RewriteQualCarrier) Preflight(ctx context.Context, relation ids.OID) err
 		return err
 	}
 	if relation == 0 && variables {
-		return sqlError("22023", "expression contains variables")
+		return sqlstate.New("22023", "expression contains variables")
 	}
 	if relation != 0 && other {
-		return sqlError("22023", "expression contains variables of more than one relation")
+		return sqlstate.New("22023", "expression contains variables of more than one relation")
 	}
 	return nil
 }

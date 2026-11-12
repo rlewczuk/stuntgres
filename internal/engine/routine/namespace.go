@@ -16,7 +16,7 @@ func checkRoutineOwner(h DDLHost, auth ddl.Authority, d *catalog.Procedure) erro
 		if d.RoutineKind == catalog.ProcedureRoutine {
 			kind = "procedure"
 		}
-		return sqlError("42501", "must be owner of "+kind+" "+d.Name())
+		return sqlstate.New("42501", "must be owner of "+kind+" "+d.Name())
 	}
 	return err
 }
@@ -45,7 +45,7 @@ func StageRoutineNamespace(h DDLHost, auth ddl.Authority, d *catalog.Procedure, 
 		if err != nil {
 			return ids.ObjectAddress{}, err
 		}
-		return ids.ObjectAddress{}, sqlError("42723", fmt.Sprintf("function %s(%s) already exists in schema %q", catalog.DependencyIdentifier(next.Name()), canonical, view.Catalog.MustNamespace(destination).Name()))
+		return ids.ObjectAddress{}, sqlstate.New("42723", fmt.Sprintf("function %s(%s) already exists in schema %q", catalog.DependencyIdentifier(next.Name()), canonical, view.Catalog.MustNamespace(destination).Name()))
 	}
 	var err error
 	next.ObjectRevision, err = h.Revision()

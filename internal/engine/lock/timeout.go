@@ -60,9 +60,9 @@ func relationTimeoutCode(err error) uint32 {
 func relationTimeoutError(state uint32) error {
 	switch state {
 	case relationTimeoutLock:
-		return sqlError("55P03", "canceling statement due to lock timeout")
+		return sqlstate.New("55P03", "canceling statement due to lock timeout")
 	case relationTimeoutStatement:
-		return sqlError("57014", "canceling statement due to statement timeout")
+		return sqlstate.New("57014", "canceling statement due to statement timeout")
 	}
 	return nil
 }

@@ -40,7 +40,7 @@ func (h DDLHost) ValidateRoutineSetting(actor ddl.Authority, clause *parser.Set)
 			return "", "", false, err
 		}
 		if !ok {
-			return "", "", false, SQLError("42501", fmt.Sprintf(`permission denied to set parameter "%s"`, d.Name))
+			return "", "", false, sqlstate.New("42501", fmt.Sprintf(`permission denied to set parameter "%s"`, d.Name))
 		}
 	}
 	if clause.Default {

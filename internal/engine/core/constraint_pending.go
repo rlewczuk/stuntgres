@@ -5,6 +5,8 @@ import (
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // RelationPendingPreflight adds the caller's retained-cursor safety policy to
@@ -27,13 +29,13 @@ func (s *StatementScope) ConstraintPendingPreflight(view catalog.Read, address i
 		}
 	}
 	if s.HasPendingConstraintEvents(address) {
-		return SQLError("55006", fmt.Sprintf(`cannot %s "%s" because it has pending trigger events`, command, view.MustRelation(address).Name()))
+		return sqlstate.New("55006", fmt.Sprintf(`cannot %s "%s" because it has pending trigger events`, command, view.MustRelation(address).Name()))
 	}
 	return nil
 }
 
 func relationActiveQueryError(view catalog.Read, address ids.ObjectAddress, command string) error {
-	return SQLError("55006", fmt.Sprintf(`cannot %s "%s" because it is being used by active queries in this session`, command, view.MustRelation(address).Name()))
+	return sqlstate.New("55006", fmt.Sprintf(`cannot %s "%s" because it is being used by active queries in this session`, command, view.MustRelation(address).Name()))
 }
 
 // CheckPendingRelationDrops follows the stage's actual retirement closure, not

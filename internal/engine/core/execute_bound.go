@@ -19,6 +19,8 @@ import (
 	"stuntgres/internal/engine/view"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type preparedCommandExecution struct {
@@ -371,7 +373,7 @@ func (e *Engine) executeBoundCommandLocked(scope *StatementScope, stmt parser.St
 		if prepared != nil && prepared.primaryTag != "" {
 			tag = prepared.primaryTag
 		}
-		return Result{}, SQLError("25006", "cannot execute "+tag+" in a read-only transaction")
+		return Result{}, sqlstate.New("25006", "cannot execute "+tag+" in a read-only transaction")
 	}
 	if err = admitBindingRelations(auth, b); err != nil {
 		e.Mu.Unlock()
@@ -455,7 +457,7 @@ func (e *Engine) executeBoundCommandLocked(scope *StatementScope, stmt parser.St
 	}
 	if scope.Op.EffectiveReadOnly() && tag != "" && !TemporaryDataTarget(auth, &b, stmt) {
 		e.Mu.Unlock()
-		return Result{}, SQLError("25006", "cannot execute "+tag+" in a read-only transaction")
+		return Result{}, sqlstate.New("25006", "cannot execute "+tag+" in a read-only transaction")
 	}
 	if b.Relation != nil && b.Relation.RelationKind == catalog.MaterializedViewRelation {
 		switch stmt.(type) {
@@ -511,11 +513,11 @@ func (e *Engine) executeBoundCommandLocked(scope *StatementScope, stmt parser.St
 			// without a second lookup or changes to ordinary diagnostics.
 			if OperationReplayOrZero(op).InsertAuthority {
 				e.Mu.Unlock()
-				return Result{}, SQLError("0A000", "restore cannot write foreign tables")
+				return Result{}, sqlstate.New("0A000", "restore cannot write foreign tables")
 			}
 			if b.Insert.Conflict != nil {
 				e.Mu.Unlock()
-				return Result{}, SQLError("0A000", "ON CONFLICT on foreign tables is unsupported in embedded mode")
+				return Result{}, sqlstate.New("0A000", "ON CONFLICT on foreign tables is unsupported in embedded mode")
 			}
 		case *parser.Update:
 			operation = catalog.ForeignUpdate

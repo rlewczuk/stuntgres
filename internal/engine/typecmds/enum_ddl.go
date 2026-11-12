@@ -36,7 +36,7 @@ func ExecuteEnumDDL(e *core.Engine, scope *core.StatementScope, stmt parser.Stat
 		// New-label bytes are immutable: reject invalid input before entering
 		// the type queue, after object/kind/owner precedence has been resolved.
 		if len(alter.Label.Text) > 63 {
-			d := core.SQLError("42602", fmt.Sprintf(`invalid enum label "%s"`, alter.Label.Text)).(*sqlstate.Error)
+			d := sqlstate.New("42602", fmt.Sprintf(`invalid enum label "%s"`, alter.Label.Text))
 			d.Detail = "Labels must be 63 bytes or less."
 			return core.Result{}, d
 		}

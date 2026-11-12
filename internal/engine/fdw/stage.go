@@ -46,7 +46,7 @@ func StageDDL(h Host, auth ddl.Authority, s *parser.ForeignDDL, input sqltype.In
 	}
 	changesCapability := s.Action == "create" || s.Action == "alter" && (len(s.Support) != 0 || s.Options != nil)
 	if s.Kind == "wrapper" && changesCapability && !actor.Superuser {
-		d := sqlError("42501", fmt.Sprintf(`permission denied to %s foreign-data wrapper "%s"`, s.Action, s.Name.Parts[len(s.Name.Parts)-1].Text)).(*sqlstate.Error)
+		d := sqlstate.New("42501", fmt.Sprintf(`permission denied to %s foreign-data wrapper "%s"`, s.Action, s.Name.Parts[len(s.Name.Parts)-1].Text))
 		d.Hint = "Must be superuser to " + s.Action + " a foreign-data wrapper."
 		return nil, nil, d
 	}
@@ -56,7 +56,7 @@ func StageDDL(h Host, auth ddl.Authority, s *parser.ForeignDDL, input sqltype.In
 	target := stageTarget{class: Class(s.Kind)}
 	if len(s.Name.Parts) != 0 {
 		if len(s.Name.Parts) != 1 {
-			return nil, nil, sqlError("42601", "SQL/MED global names cannot be qualified")
+			return nil, nil, sqlstate.New("42601", "SQL/MED global names cannot be qualified")
 		}
 		target.name = s.Name.Parts[0].Text
 	}
@@ -110,12 +110,12 @@ func stageDefinition(h Host, auth ddl.Authority, s *parser.ForeignDDL, target st
 			ddl.Notice(h, "42710", message+", skipping")
 			return nil, nil, nil
 		}
-		return nil, nil, sqlError("42710", message)
+		return nil, nil, sqlstate.New("42710", message)
 	}
 	var err error
 	if s.Action == "alter" && old == nil {
 		if class == ids.ForeignMappingClassID {
-			return nil, nil, sqlError("42704", MappingDiagnostic(view, role, server, false))
+			return nil, nil, sqlstate.New("42704", MappingDiagnostic(view, role, server, false))
 		}
 		_, err = Find(view.Catalog, class, name)
 		return nil, nil, err
@@ -225,7 +225,7 @@ func stageDefinition(h Host, auth ddl.Authority, s *parser.ForeignDDL, target st
 		next.Owner = successor
 	}
 	if a := h.Stage().LookupName(catalog.DescriptorNameKey(&next)); a != (ids.ObjectAddress{}) && (old == nil || a != old.Address()) {
-		return nil, nil, sqlError("42710", fmt.Sprintf(`%s "%s" already exists`, catalog.ForeignLabel(class), next.Name()))
+		return nil, nil, sqlstate.New("42710", fmt.Sprintf(`%s "%s" already exists`, catalog.ForeignLabel(class), next.Name()))
 	}
 	h.AddDomainBase(wrapper)
 	var jobs []Validation

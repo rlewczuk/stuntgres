@@ -63,7 +63,7 @@ func (p *LtreeProvider) stageHierarchy(stage Stage, ext *catalog.Extension, owne
 		}
 		proc := &catalog.Procedure{ObjectAddress: ext.Members[LtreeHierarchyProcedureStart+i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: name, Signature: signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: 16, Volatility: expr.Immutable, Strict: true, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: name, Binary: "$libdir/ltree", HasBinary: true}, Implementation: p}
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf(`function "%s" already exists with same argument types`, name)}
+			return sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, name))
 		}
 		if err := stage.Create(proc); err != nil {
 			return err
@@ -76,7 +76,7 @@ func (p *LtreeProvider) stageHierarchy(stage Stage, ext *catalog.Extension, owne
 		}
 		op := &catalog.Operator{ObjectAddress: ext.Members[LtreeHierarchyOperatorStart+i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: name, Owner: owner, Left: ids.OID(base.ID()), Right: ids.OID(base.ID()), Result: 16, Function: ext.Members[LtreeHierarchyProcedureStart+i].ObjectID, Commutator: ext.Members[LtreeHierarchyOperatorStart+(i^1)].ObjectID, Restriction: 5040, Join: 5041}
 		if stage.LookupName(catalog.DescriptorNameKey(op)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf("operator %s already exists", name)}
+			return sqlstate.New("42723", fmt.Sprintf("operator %s already exists", name))
 		}
 		if err := stage.Create(op); err != nil {
 			return err

@@ -216,7 +216,7 @@ func TestDatetimeMakeDiagnostics(t *testing.T) {
 	} {
 		_, err := datetimeMakeEvaluate(t, tc.name, tc.result, tc.ints, tc.sec, tc.zone, InputEnvironment{})
 		var d *sqlstate.Error
-		want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: tc.code, Message: tc.message}
+		want := sqlstate.New(tc.code, tc.message)
 		if !errors.As(err, &d) || !reflect.DeepEqual(d, want) {
 			t.Fatal(tc, err, want)
 		}

@@ -5,6 +5,8 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // PathInput is auth as the input of the analyze search path decisions. With
@@ -98,7 +100,7 @@ func (e *Engine) CreationNamespace(auth AuthorizationView, name parser.ObjectNam
 func (e *Engine) creationNamespaceWithSystem(auth AuthorizationView, name parser.ObjectName, system bool) (ids.ObjectRef, error) {
 	ref, deferredTemp, err := e.creationNamespaceDestination(auth, name, system)
 	if err == nil && deferredTemp {
-		return ids.ObjectRef{}, SQLError("0A000", "temporary schema creation is unsupported")
+		return ids.ObjectRef{}, sqlstate.New("0A000", "temporary schema creation is unsupported")
 	}
 	return ref, err
 }

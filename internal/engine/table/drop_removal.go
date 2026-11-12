@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // CheckRemovalLocked reports whether a DROP may remove the whole object ref
@@ -32,35 +34,35 @@ func CheckRemovalLocked(base catalog.Read, path []ids.ObjectAddress, ref ids.Obj
 	case *catalog.Type:
 		t := d.(*catalog.Type)
 		if t.OwningRelation == (ids.ObjectAddress{}) && !t.SQLType.IsUserDefined() && !(t.SQLType.IsArray() && t.SQLType.Element().IsUserDefined()) {
-			return sqlError("2BP01", "cannot drop "+stored.DependencyObject(base, t.Address(), path)+" because it is required by the database system")
+			return sqlstate.New("2BP01", "cannot drop "+stored.DependencyObject(base, t.Address(), path)+" because it is required by the database system")
 		}
 	case *catalog.Collation:
 		if d.(*catalog.Collation).Seeded() {
-			return sqlError("2BP01", "cannot drop "+stored.DependencyObject(base, d.Address(), path)+" because it is required by the database system")
+			return sqlstate.New("2BP01", "cannot drop "+stored.DependencyObject(base, d.Address(), path)+" because it is required by the database system")
 		}
 	case *catalog.Conversion:
 		if d.(*catalog.Conversion).Seeded() {
-			return sqlError("2BP01", "cannot drop "+stored.DependencyObject(base, d.Address(), path)+" because it is required by the database system")
+			return sqlstate.New("2BP01", "cannot drop "+stored.DependencyObject(base, d.Address(), path)+" because it is required by the database system")
 		}
 	case *catalog.AccessMethod:
 		method := d.(*catalog.AccessMethod)
 		if catalog.AccessMethodSeeded(method) {
-			return sqlError("2BP01", "cannot drop "+stored.DependencyObject(base, d.Address(), path)+" because it is required by the database system")
+			return sqlstate.New("2BP01", "cannot drop "+stored.DependencyObject(base, d.Address(), path)+" because it is required by the database system")
 		}
 		if err := (catalog.AccessMethodProvider{}).Validate(base, d); err != nil {
 			return err
 		}
 	case *catalog.OperatorClass:
 		if catalog.OperatorClassSeeded(d) {
-			return sqlError("2BP01", "cannot drop "+stored.DependencyObject(base, d.Address(), path)+" because it is required by the database system")
+			return sqlstate.New("2BP01", "cannot drop "+stored.DependencyObject(base, d.Address(), path)+" because it is required by the database system")
 		}
 	case *catalog.OperatorFamily, *catalog.OperatorFamilyOperator, *catalog.OperatorFamilySupport:
 		if catalog.OperatorFamilySeeded(d) {
-			return sqlError("2BP01", "cannot drop "+stored.DependencyObject(base, d.Address(), path)+" because it is required by the database system")
+			return sqlstate.New("2BP01", "cannot drop "+stored.DependencyObject(base, d.Address(), path)+" because it is required by the database system")
 		}
 	case *catalog.Operator:
 		if routine.OperatorSeeded(d.(*catalog.Operator)) {
-			return sqlError("2BP01", "cannot drop "+stored.DependencyObject(base, d.Address(), path)+" because it is required by the database system")
+			return sqlstate.New("2BP01", "cannot drop "+stored.DependencyObject(base, d.Address(), path)+" because it is required by the database system")
 		}
 	case *catalog.ForeignObject:
 		if err := base.Owner().Provider(ref.Address.ClassID).Validate(base, d); err != nil {
@@ -73,26 +75,26 @@ func CheckRemovalLocked(base catalog.Read, path []ids.ObjectAddress, ref ids.Obj
 	case *catalog.Language:
 		language := d.(*catalog.Language)
 		if language.Address().ObjectID >= 12 && language.Address().ObjectID <= 14 {
-			return sqlError("2BP01", "cannot drop "+stored.DependencyObject(base, d.Address(), path)+" because it is required by the database system")
+			return sqlstate.New("2BP01", "cannot drop "+stored.DependencyObject(base, d.Address(), path)+" because it is required by the database system")
 		}
 		if err := (catalog.LanguageProvider{}).Validate(base, language); err != nil {
 			return err
 		}
 	case *catalog.ReplicationOrigin, *catalog.Publication, *catalog.PublicationRelation, *catalog.PublicationNamespace, *catalog.Subscription, *catalog.EventTrigger, *catalog.Cast, *catalog.Extension, *catalog.Procedure, *catalog.TSTemplate, *catalog.TSDictionary, *catalog.TSConfiguration, *catalog.TSParser:
 		if procedure, ok := d.(*catalog.Procedure); ok && procedure.Pinned() {
-			return sqlError("2BP01", "cannot drop "+stored.DependencyObject(base, d.Address(), path)+" because it is required by the database system")
+			return sqlstate.New("2BP01", "cannot drop "+stored.DependencyObject(base, d.Address(), path)+" because it is required by the database system")
 		}
 		if p, ok := d.(*catalog.TSParser); ok && p.Seeded() {
-			return sqlError("2BP01", "cannot drop "+stored.DependencyObject(base, d.Address(), path)+" because it is required by the database system")
+			return sqlstate.New("2BP01", "cannot drop "+stored.DependencyObject(base, d.Address(), path)+" because it is required by the database system")
 		}
 		if configuration, ok := d.(*catalog.TSConfiguration); ok && configuration.Pinned() {
-			return sqlError("2BP01", "cannot drop "+stored.DependencyObject(base, d.Address(), path)+" because it is required by the database system")
+			return sqlstate.New("2BP01", "cannot drop "+stored.DependencyObject(base, d.Address(), path)+" because it is required by the database system")
 		}
 		if dictionary, ok := d.(*catalog.TSDictionary); ok && dictionary.Pinned() {
-			return sqlError("2BP01", "cannot drop "+stored.DependencyObject(base, d.Address(), path)+" because it is required by the database system")
+			return sqlstate.New("2BP01", "cannot drop "+stored.DependencyObject(base, d.Address(), path)+" because it is required by the database system")
 		}
 		if template, ok := d.(*catalog.TSTemplate); ok && template.Pinned() {
-			return sqlError("2BP01", "cannot drop "+stored.DependencyObject(base, d.Address(), path)+" because it is required by the database system")
+			return sqlstate.New("2BP01", "cannot drop "+stored.DependencyObject(base, d.Address(), path)+" because it is required by the database system")
 		}
 		objectProvider := base.Owner().Provider(ref.Address.ClassID)
 		if objectProvider == nil {
@@ -106,7 +108,7 @@ func CheckRemovalLocked(base catalog.Read, path []ids.ObjectAddress, ref ids.Obj
 			return err
 		}
 	case *catalog.Tablespace:
-		return sqlError("2BP01", "cannot drop tablespace "+catalog.DependencyIdentifier(d.Name())+" because it is required by the database system")
+		return sqlstate.New("2BP01", "cannot drop tablespace "+catalog.DependencyIdentifier(d.Name())+" because it is required by the database system")
 	default:
 		return fmt.Errorf("stuntgres: only user relations can be removed")
 	}

@@ -17,7 +17,7 @@ func NewParserRuntime(start, token, end, headline, lexType uint32) ParserRuntime
 }
 
 func unsupportedParserMethod() error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "text search parser callback has no native implementation"}
+	return sqlstate.New("0A000", "text search parser callback has no native implementation")
 }
 
 func (r ParserRuntime) Parse(ctx context.Context, text string) ([]DocumentToken, error) {

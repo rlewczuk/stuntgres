@@ -3,6 +3,8 @@ package authorization
 import (
 	"fmt"
 	"strings"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // ParseObjectPrivileges validates every list item and returns independent ANY
@@ -45,7 +47,7 @@ func ParseObjectPrivileges(text string, allowed Privileges) (ordinary, options P
 			mask = AlterSystemPrivilege
 		}
 		if mask == 0 || mask&allowed == 0 {
-			return 0, 0, sqlError("22023", fmt.Sprintf(`unrecognized privilege type: "%s"`, token))
+			return 0, 0, sqlstate.New("22023", fmt.Sprintf(`unrecognized privilege type: "%s"`, token))
 		}
 		if grant {
 			options |= mask

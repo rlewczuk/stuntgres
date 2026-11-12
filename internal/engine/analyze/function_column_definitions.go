@@ -46,7 +46,7 @@ func (b *Binder) CompleteFunctionDefinitions(raw parser.FunctionExpr, call expr.
 	seen := make(map[string]bool, len(definitions))
 	for i, definition := range definitions {
 		if seen[definition.Name.Text] {
-			return nil, sqlError("42701", `column name "`+definition.Name.Text+`" specified more than once`)
+			return nil, sqlstate.New("42701", `column name "`+definition.Name.Text+`" specified more than once`)
 		}
 		seen[definition.Name.Text] = true
 		u, err := b.resolveFunctionColumnUsage(definition, true)
@@ -144,7 +144,7 @@ func (b *Binder) BindJSONBRecordDefinition(raw []parser.FunctionColumnDefinition
 		members[i] = sqltype.CompositeMember{Attribute: int32(i + 1), Name: definition.Name.Text, Usage: u}
 	}
 	if duplicate != "" {
-		return sqltype.Usage{}, sqlError("42701", "column name \""+duplicate+"\" specified more than once")
+		return sqltype.Usage{}, sqlstate.New("42701", "column name \""+duplicate+"\" specified more than once")
 	}
 	shape, err := sqltype.RecordShape(members)
 	if err != nil {

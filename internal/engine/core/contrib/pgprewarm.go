@@ -231,7 +231,7 @@ func PgPrewarm[A Authority](h Host[A], n plan.InstalledPgPrewarmExpr, oid uint32
 		return 0, fmt.Errorf("stuntgres: invalid typed prewarm fork")
 	}
 	if !present {
-		return 0, sqlError("22023", fmt.Sprintf("fork %q does not exist for this relation", [...]string{"main", "fsm", "vm", "init"}[request.Fork]))
+		return 0, sqlstate.New("22023", fmt.Sprintf("fork %q does not exist for this relation", [...]string{"main", "fsm", "vm", "init"}[request.Fork]))
 	}
 	first, last, err := request.Bounds(blocks)
 	if err != nil {

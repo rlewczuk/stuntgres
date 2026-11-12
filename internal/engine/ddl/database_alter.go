@@ -6,6 +6,8 @@ import (
 
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // AlterDatabaseOptions distinguishes omission from explicit DEFAULT.
@@ -63,7 +65,7 @@ func ParseAlterDatabaseOptions(options []parser.DatabaseOption) (AlterDatabaseOp
 		if item.option.Numeric {
 			integer, err := sqltype.ParseInt8(item.option.Value)
 			if err != nil || integer != 0 && integer != 1 {
-				return result, sqlError("42601", item.option.Name+" requires a Boolean value")
+				return result, sqlstate.New("42601", item.option.Name+" requires a Boolean value")
 			}
 			*item.value = integer == 1
 			continue
@@ -75,7 +77,7 @@ func ParseAlterDatabaseOptions(options []parser.DatabaseOption) (AlterDatabaseOp
 		case text == "false" || text == "off":
 			*item.value = false
 		default:
-			return result, sqlError("42601", item.option.Name+" requires a Boolean value")
+			return result, sqlstate.New("42601", item.option.Name+" requires a Boolean value")
 		}
 	}
 	if limit != nil {
@@ -83,10 +85,10 @@ func ParseAlterDatabaseOptions(options []parser.DatabaseOption) (AlterDatabaseOp
 		if !limit.Default {
 			value, err := sqltype.ParseInt8(limit.Value)
 			if !limit.Numeric || err != nil || value != int64(int32(value)) {
-				return result, sqlError("42601", "connection_limit requires an integer value")
+				return result, sqlstate.New("42601", "connection_limit requires an integer value")
 			}
 			if value < -1 {
-				return result, sqlError("22023", fmt.Sprintf("invalid connection limit: %d", value))
+				return result, sqlstate.New("22023", fmt.Sprintf("invalid connection limit: %d", value))
 			}
 			result.Limit = int32(value)
 		}

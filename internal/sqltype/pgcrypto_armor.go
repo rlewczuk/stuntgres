@@ -12,10 +12,10 @@ const armorBegin = "-----BEGIN PGP MESSAGE-----\n"
 const armorEnd = "\n-----END PGP MESSAGE-----\n"
 
 func corruptArmor() error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "39000", Message: "Corrupt ascii-armor"}
+	return sqlstate.New("39000", "Corrupt ascii-armor")
 }
 func armorError(code, message string) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message}
+	return sqlstate.New(code, message)
 }
 
 func armorCRC(ctx context.Context, data string) (uint32, error) {

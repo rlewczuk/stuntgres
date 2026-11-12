@@ -70,7 +70,7 @@ func TestAnalyzePreservesVacuumAnalyzeBoundary(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got *sqlstate.Error
-	want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "VACUUM ANALYZE is not supported"}
+	want := sqlstate.New("0A000", "VACUUM ANALYZE is not supported")
 	if err := CheckVacuumEntry(o, false); !errors.As(err, &got) || *got != *want {
 		t.Fatalf("got %#v want %#v", got, want)
 	}

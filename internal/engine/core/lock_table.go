@@ -12,6 +12,8 @@ import (
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func (s *StatementScope) acquireExplicitLocks(stmt *parser.LockTable) error {
@@ -19,7 +21,7 @@ func (s *StatementScope) acquireExplicitLocks(stmt *parser.LockTable) error {
 	active := s.Owner.InBlock()
 	s.Owner.Mu.Unlock()
 	if !active {
-		return SQLError("25P01", "LOCK TABLE can only be used in transaction blocks")
+		return sqlstate.New("25P01", "LOCK TABLE can only be used in transaction blocks")
 	}
 	e := s.Engine()
 	mode := table.ExplicitLockMode(stmt.Mode)
@@ -83,7 +85,7 @@ func (s *StatementScope) acquireExplicitRelation(stmt *parser.LockTable, ref ids
 	}
 	request, err := e.Locks.StartAcquire(s.Op.Context(), s.LockTicket, lock.Resource{ObjectRef: ref}, mode, policy)
 	if errors.Is(err, lock.ErrUnavailable) {
-		return SQLError("55P03", fmt.Sprintf("could not obtain lock on relation \"%s\"", name))
+		return sqlstate.New("55P03", fmt.Sprintf("could not obtain lock on relation \"%s\"", name))
 	}
 	if request != nil {
 		if s.ReplacementRead {

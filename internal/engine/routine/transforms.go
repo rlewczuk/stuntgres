@@ -66,7 +66,7 @@ func admitRoutineTransforms(h DDLHost, auth ddl.Authority, s *parser.CreateFunct
 			view := h.StageRead()
 			declaration := view.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(typ.ID())})
 			name := catalog.TypeDiagnosticNameAt(view, nil, declaration, path)
-			return nil, nil, sqlError("42704", "transform for type "+name+" language \""+language.Name()+"\" does not exist")
+			return nil, nil, sqlstate.New("42704", "transform for type "+name+" language \""+language.Name()+"\" does not exist")
 		}
 		if err := (catalog.TransformProvider{}).Validate(h.StageRead(), pair); err != nil {
 			return nil, nil, err

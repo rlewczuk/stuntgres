@@ -185,7 +185,7 @@ func (p *AmcheckProvider) Stage(stage Stage, ext *catalog.Extension, owner autho
 		proc.Display = catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: proc.Name()}
 		proc.Display.Binary, proc.Display.HasBinary = "$libdir/amcheck", true
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf("function %q already exists with same argument types", proc.Name())}
+			return sqlstate.New("42723", fmt.Sprintf("function %q already exists with same argument types", proc.Name()))
 		}
 		proc.ACL, err = stage.RoutineCreationACLWithoutPublic(owner, ext.TargetNamespace)
 		if err != nil {

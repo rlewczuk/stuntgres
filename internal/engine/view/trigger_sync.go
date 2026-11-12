@@ -10,6 +10,8 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/stored"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // SynchronizeTriggersLocked maintains partition clone provenance at catalog
@@ -113,7 +115,7 @@ func SynchronizeTriggersLocked(c *catalog.Candidate, stageRead func() catalog.Re
 				prior := slices.IndexFunc(list, func(t stored.Trigger) bool { return t.Parts().Parent == parentAddress })
 				occupant := slices.IndexFunc(list, func(t stored.Trigger) bool { return t.Name() == source.Name() })
 				if occupant >= 0 && prior >= 0 && occupant != prior {
-					return sqlError("42710", fmt.Sprintf("trigger %q for relation %q already exists", source.Name(), child.Name()))
+					return sqlstate.New("42710", fmt.Sprintf("trigger %q for relation %q already exists", source.Name(), child.Name()))
 				}
 				if prior < 0 {
 					prior = occupant
@@ -125,7 +127,7 @@ func SynchronizeTriggersLocked(c *catalog.Candidate, stageRead func() catalog.Re
 					sameParent := p.Parent == (ids.ObjectAddress{ClassID: 2620, ObjectID: source.OID()})
 					if !sameParent {
 						if p.Parent != (ids.ObjectAddress{}) || !replaceLocal {
-							return sqlError("42710", fmt.Sprintf("trigger %q for relation %q already exists", source.Name(), child.Name()))
+							return sqlstate.New("42710", fmt.Sprintf("trigger %q for relation %q already exists", source.Name(), child.Name()))
 						}
 						next = slices.DeleteFunc(next, func(t stored.Trigger) bool { return t.OID() == p.OID })
 					}

@@ -55,7 +55,7 @@ func (c *Context) EvalPgPrewarm(n plan.InstalledPgPrewarmExpr) (sqltype.Value, e
 	defer token.Leave()
 	for i, message := range [...]string{"relation cannot be null", "prewarm type cannot be null", "relation fork cannot be null"} {
 		if values[i].IsNull() {
-			return sqltype.Value{}, sqlError("22023", message)
+			return sqltype.Value{}, sqlstate.New("22023", message)
 		}
 		if i == 1 {
 			mode, err := values[i].Text()

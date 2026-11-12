@@ -15,6 +15,8 @@ import (
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/engine/view"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // ForeignCommand is one foreign-table INSERT, UPDATE or DELETE: the binding,
@@ -246,7 +248,7 @@ func foreignTargetRows(ctx context.Context, h Host, m *fdw.Modification) ([]Fore
 	}
 	identityScan, ok := scan.(catalog.ForeignIdentityScan)
 	if !ok {
-		return nil, sqlError("0A000", "foreign modification scan does not supply row identity")
+		return nil, sqlstate.New("0A000", "foreign modification scan does not supply row identity")
 	}
 	var rows []ForeignMutationRow
 	targetActual := exec.DMLObservationOf(ctx).Role(exec.DMLTargetScan)

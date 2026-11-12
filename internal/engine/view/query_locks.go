@@ -12,6 +12,8 @@ import (
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/stored"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // FirstQueryRowMode returns the first row-lock mode that root or a query leaf
@@ -120,19 +122,19 @@ func QueryLocks(read catalog.Read, root plan.Node, leaves []exec.Leaf) (QueryLoc
 			return nil // Expanded catalog view: no represented physical tuple input.
 		}
 		if (referenceMarked || inherited.Mode != 0) && d.RelationKind == catalog.MaterializedViewRelation {
-			return sqlError("42809", fmt.Sprintf("cannot lock rows in materialized view %q", d.Name()))
+			return sqlstate.New("42809", fmt.Sprintf("cannot lock rows in materialized view %q", d.Name()))
 		}
 		// PostgreSQL validates reference rowmark kinds even for an unselected
 		// sequence sibling. This does not confer UPDATE ACLs or tuple grants.
 		if referenceMarked && d.RelationKind == catalog.SequenceRelation {
-			return sqlError("42809", fmt.Sprintf("cannot lock rows in sequence %q", d.Name()))
+			return sqlstate.New("42809", fmt.Sprintf("cannot lock rows in sequence %q", d.Name()))
 		}
 		if inherited.Mode == 0 {
 			return nil
 		}
 		demand.Marked = true
 		if d.RelationKind == catalog.CatalogRelation {
-			return sqlError("0A000", "row locking is not supported for virtual catalog relations")
+			return sqlstate.New("0A000", "row locking is not supported for virtual catalog relations")
 		}
 		return nil
 	}

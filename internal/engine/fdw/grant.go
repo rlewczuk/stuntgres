@@ -32,7 +32,7 @@ func PlanGrant(ctx context.Context, view access.View, s *parser.ObjectGrant, pen
 			return nil, nil, err
 		}
 		if grantor != view.State.CurrentUser {
-			return nil, nil, sqlError("0A000", "grantor must be current user")
+			return nil, nil, sqlstate.New("0A000", "grantor must be current user")
 		}
 	}
 	for _, privilege := range s.Privileges {
@@ -44,7 +44,7 @@ func PlanGrant(ctx context.Context, view access.View, s *parser.ObjectGrant, pen
 	for i, grantee := range s.Grantees {
 		if grantee.Public {
 			if s.GrantOption {
-				return nil, nil, sqlError("0LP01", "grant options can only be granted to roles")
+				return nil, nil, sqlstate.New("0LP01", "grant options can only be granted to roles")
 			}
 			grantees[i].Public = true
 		} else {
@@ -72,7 +72,7 @@ func PlanGrant(ctx context.Context, view access.View, s *parser.ObjectGrant, pen
 	changed := make(map[ids.ObjectAddress]*catalog.ForeignObject)
 	for _, name := range s.Relations {
 		if len(name.Parts) != 1 {
-			return nil, warnings, sqlError("42601", "SQL/MED global names cannot be qualified")
+			return nil, warnings, sqlstate.New("42601", "SQL/MED global names cannot be qualified")
 		}
 		d, er := Find(view.Catalog, class, name.Parts[0].Text)
 		if er != nil {
@@ -88,7 +88,7 @@ func PlanGrant(ctx context.Context, view access.View, s *parser.ObjectGrant, pen
 			return nil, warnings, er
 		}
 		if available == 0 && authorization.ACLRights(d.ACL, d.Owner, principals, authorization.UsagePrivilege, false) == 0 {
-			return nil, warnings, sqlError("42501", "permission denied for "+s.Kind+" "+d.Name())
+			return nil, warnings, sqlstate.New("42501", "permission denied for "+s.Kind+" "+d.Name())
 		}
 		if warning, ok := authorization.GrantWarning(d.Name(), "", authorization.UsagePrivilege, available, false, s.Revoke); ok {
 			warnings = append(warnings, warning)

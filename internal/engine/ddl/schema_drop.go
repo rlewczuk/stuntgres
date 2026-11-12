@@ -210,7 +210,7 @@ func schemaDependents(read catalog.Read, children []ids.ObjectAddress) ([]*catal
 		} else if t, ok := d.(*catalog.Type); ok && (t.OwningRelation != (ids.ObjectAddress{}) || t.SQLType.IsArray() && t.SQLType.Element().IsUserDefined()) {
 			continue // removed automatically with the owning relation or element type
 		} else {
-			return nil, nil, sqlError("0A000", "dropping schemas with unsupported object dependencies is unsupported")
+			return nil, nil, sqlstate.New("0A000", "dropping schemas with unsupported object dependencies is unsupported")
 		}
 	}
 	return dependent, domains, nil

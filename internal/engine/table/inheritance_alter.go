@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // inheritanceAlterPlan is the statement's recursion plan: the ordered targets,
@@ -175,13 +177,13 @@ func InheritanceOnlyActions(root *catalog.Relation, children bool, actions []par
 	for i, a := range next {
 		switch a.Action {
 		case parser.AddColumn:
-			return nil, sqlError("42P16", "column must be added to child tables too")
+			return nil, sqlstate.New("42P16", "column must be added to child tables too")
 		case parser.AlterColumnType:
-			return nil, sqlError("42P16", fmt.Sprintf(`type of inherited column "%s" must be changed in child tables too`, a.Column.Text))
+			return nil, sqlstate.New("42P16", fmt.Sprintf(`type of inherited column "%s" must be changed in child tables too`, a.Column.Text))
 		case parser.AddCheck:
 			existing := slices.ContainsFunc(root.Constraints.Check, func(c catalog.CheckConstraint) bool { return c.Name == a.Check.Name.Text })
 			if !a.Check.NoInherit && !existing {
-				return nil, sqlError("42P16", "constraint must be added to child tables too")
+				return nil, sqlstate.New("42P16", "constraint must be added to child tables too")
 			}
 		case parser.AddNotNull:
 			existing := false
@@ -189,14 +191,14 @@ func InheritanceOnlyActions(root *catalog.Relation, children bool, actions []par
 				existing = slices.ContainsFunc(root.Constraints.NotNull, func(c catalog.NotNullConstraint) bool { return c.Attribute == root.Attributes[slot] })
 			}
 			if !a.NoInherit && !existing {
-				return nil, sqlError("42P16", "constraint must be added to child tables too")
+				return nil, sqlstate.New("42P16", "constraint must be added to child tables too")
 			}
 		case parser.SetNotNull:
 			// Retain ONLY intent for an existing invalid fact too; validation cannot
 			// silently stop above children. Existing valid facts remain genuine no-ops.
 			next[i].NoInherit = true
 		case parser.DropExpression:
-			return nil, sqlError("0A000", "ALTER TABLE / DROP EXPRESSION must be applied to child tables too")
+			return nil, sqlstate.New("0A000", "ALTER TABLE / DROP EXPRESSION must be applied to child tables too")
 		}
 	}
 	return next, nil
@@ -235,7 +237,7 @@ func PlanInheritanceAlter(view catalog.Read, root *catalog.Relation, raw *parser
 			if a.Action == parser.AddUnique && a.Unique.Primary && len(children) != 0 {
 				for _, column := range a.Unique.Columns {
 					if slot, ok := root.Index[column.Text]; ok && root.Columns[slot].Nullable {
-						return InheritanceAlterPlan{}, false, sqlError("XX000", fmt.Sprintf(`column "%s" of table "%s" is not marked NOT NULL`, column.Text, children[0].Name()))
+						return InheritanceAlterPlan{}, false, sqlstate.New("XX000", fmt.Sprintf(`column "%s" of table "%s" is not marked NOT NULL`, column.Text, children[0].Name()))
 					}
 				}
 			}

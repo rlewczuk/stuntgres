@@ -71,7 +71,7 @@ func (e *Engine) CompilePLRoutineLocked(op *session.Operation, auth Authorizatio
 			usage, err := e.AnalysisHost(op).ResolveAnnotationTypeInput(annotation, false, false, false)
 			if err == nil {
 				if !usage.Type.BaseType().IsComposite() {
-					err = SQLError("42809", "%ROWTYPE requires a composite type")
+					err = sqlstate.New("42809", "%ROWTYPE requires a composite type")
 				} else if typ, ok := auth.Catalog.Get(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(usage.Type.ID())}).(*catalog.Type); ok {
 					dependency(typ.OwningRelation)
 				}
@@ -80,7 +80,7 @@ func (e *Engine) CompilePLRoutineLocked(op *session.Operation, auth Authorizatio
 		}
 		parts := raw.Copy.Parts
 		if len(parts) < 2 {
-			return sqltype.Usage{}, false, SQLError("42704", fmt.Sprintf("variable %q does not exist", parts[0].Text))
+			return sqltype.Usage{}, false, sqlstate.New("42704", fmt.Sprintf("variable %q does not exist", parts[0].Text))
 		}
 		name := parser.ObjectName{Parts: parts[:len(parts)-1]}
 		path, err := e.LookupNamespaces(auth, name, analyze.RelationLookup)
@@ -100,9 +100,9 @@ func (e *Engine) CompilePLRoutineLocked(op *session.Operation, auth Authorizatio
 					return column.Usage, false, nil
 				}
 			}
-			return sqltype.Usage{}, false, SQLError("42703", fmt.Sprintf("column %q does not exist", parts[len(parts)-1].Text))
+			return sqltype.Usage{}, false, sqlstate.New("42703", fmt.Sprintf("column %q does not exist", parts[len(parts)-1].Text))
 		}
-		return sqltype.Usage{}, false, SQLError("42P01", fmt.Sprintf("relation %q does not exist", catalog.ObjectNameText(name)))
+		return sqltype.Usage{}, false, sqlstate.New("42P01", fmt.Sprintf("relation %q does not exist", catalog.ObjectNameText(name)))
 	}
 	checkedResolve := func(raw parser.PLType) (sqltype.Usage, bool, error) {
 		usage, record, err := resolve(raw)
@@ -110,7 +110,7 @@ func (e *Engine) CompilePLRoutineLocked(op *session.Operation, auth Authorizatio
 			return usage, record, err
 		}
 		if !usage.Valid() || !usage.Type.Concrete() {
-			return sqltype.Usage{}, false, SQLError("0A000", "unsupported PL variable type")
+			return sqltype.Usage{}, false, sqlstate.New("0A000", "unsupported PL variable type")
 		}
 		err = auth.Check(access.Requirement{Object: auth.Ref(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(usage.Type.ID())}), Privileges: authorization.UsagePrivilege})
 		if err == nil {

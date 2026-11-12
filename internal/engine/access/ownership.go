@@ -18,7 +18,7 @@ func OwnershipSuccessor(auth View, target authorization.PrincipalRef) error {
 	}
 	if !allowed {
 		role, _ := auth.Roles.Descriptor(target)
-		return sqlError("42501", fmt.Sprintf(`must be able to SET ROLE "%s"`, role.Name))
+		return sqlstate.New("42501", fmt.Sprintf(`must be able to SET ROLE "%s"`, role.Name))
 	}
 	return nil
 }
@@ -79,7 +79,7 @@ func SchemaOwner(auth View, name string, identity bool) (authorization.Principal
 	}
 	role, ok := auth.Roles.Lookup(name)
 	if !ok {
-		return authorization.PrincipalRef{}, sqlError("42704", fmt.Sprintf(`role "%s" does not exist`, name))
+		return authorization.PrincipalRef{}, sqlstate.New("42704", fmt.Sprintf(`role "%s" does not exist`, name))
 	}
 	return role.Ref, nil
 }
@@ -160,7 +160,7 @@ func ForeignOwnershipEligibility(view View, env Environment, object *catalog.For
 	}
 	if object.Address().ClassID == ids.ForeignWrapperClassID {
 		failure := func(hint string) error {
-			d := sqlError("42501", fmt.Sprintf(`permission denied to change owner of foreign-data wrapper "%s"`, object.Name())).(*sqlstate.Error)
+			d := sqlstate.New("42501", fmt.Sprintf(`permission denied to change owner of foreign-data wrapper "%s"`, object.Name()))
 			d.Hint = hint
 			return d
 		}

@@ -8,7 +8,7 @@ import (
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/regobj"
 	"stuntgres/internal/parser"
-	"stuntgres/internal/sqlstate"
+
 	"stuntgres/internal/sqltype"
 )
 
@@ -51,11 +51,4 @@ type Host[A tsearch.Authority[A]] interface {
 	// command's row count, or whether it returned a row.
 	PrepareTriggerSQL(statement parser.Statement, inputs []sqltype.Usage, read catalog.Read) error
 	ExecuteTriggerSQL(statement parser.Statement, inputs []sqltype.Usage, read catalog.Read, parameters []sqltype.Value) (int64, error)
-}
-
-func sqlError(code, message string) error {
-	return &sqlstate.Error{
-		Severity: "ERROR", SeverityUnlocalized: "ERROR",
-		Code: code, Message: message,
-	}
 }

@@ -21,5 +21,5 @@ func (h *statementHost) SyncReplicationSlots() error {
 	if !actor.Superuser && !actor.Replication {
 		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: "permission denied to use replication slots", Detail: "Only roles with the REPLICATION attribute may use replication slots."}
 	}
-	return SQLError("0A000", "pg_sync_replication_slots physical replication slot synchronization is unsupported in embedded mode")
+	return sqlstate.New("0A000", "pg_sync_replication_slots physical replication slot synchronization is unsupported in embedded mode")
 }

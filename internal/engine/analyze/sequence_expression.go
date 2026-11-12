@@ -70,7 +70,7 @@ func (b *Binder) bindRegclass(raw parser.Expr) (expr.Expr, ids.ObjectRef, error)
 		return nil, ids.ObjectRef{}, err
 	}
 	if node.ResultUsage().BaseUsage().Type != typ {
-		return nil, ids.ObjectRef{}, sqlError("42804", "incompatible source and destination types")
+		return nil, ids.ObjectRef{}, sqlstate.New("42804", "incompatible source and destination types")
 	}
 	if node.ResultUsage() == typ.Usage() {
 		return node, ids.ObjectRef{}, nil

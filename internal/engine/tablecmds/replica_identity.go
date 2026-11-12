@@ -8,6 +8,8 @@ import (
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // stageReplicaIdentity owns no published payload. The ordinary ALTER stage
@@ -18,11 +20,11 @@ func stageReplicaIdentity(e *core.Engine, stage *core.CatalogStage, old *catalog
 	if action.ReplicaIdentity == parser.ReplicaIdentityIndex {
 		address, ok := view.LookupName(ids.NameKey{ClassID: ids.RelationClassID, Namespace: old.Namespace(), Name: action.ReplicaIndex.Text})
 		if !ok {
-			return nil, core.SQLError("42704", fmt.Sprintf(`index "%s" for table "%s" does not exist`, action.ReplicaIndex.Text, old.Name()))
+			return nil, sqlstate.New("42704", fmt.Sprintf(`index "%s" for table "%s" does not exist`, action.ReplicaIndex.Text, old.Name()))
 		}
 		idx, ok := view.Relation(address)
 		if !ok || idx.SQLIndex == nil {
-			return nil, core.SQLError("42809", fmt.Sprintf(`"%s" is not an index`, action.ReplicaIndex.Text))
+			return nil, sqlstate.New("42809", fmt.Sprintf(`"%s" is not an index`, action.ReplicaIndex.Text))
 		}
 		if err := index.ReplicaIdentityEligibility(old, idx); err != nil {
 			return nil, err

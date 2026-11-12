@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // TriggerBuiltin retains immutable stock trigger call provenance only. Ordinary
@@ -94,18 +96,18 @@ func (n TriggerBuiltin) Eval(ctx expr.Context) (sqltype.Value, error) {
 	}
 	defer body.Leave()
 	if n.Name == "moddatetime" || n.Name == "lo_manage" {
-		return sqltype.Value{}, sqlError("XX000", n.Name+": not fired by trigger manager")
+		return sqltype.Value{}, sqlstate.New("XX000", n.Name+": not fired by trigger manager")
 	}
 	if n.Name == "suppress_redundant_updates_trigger" {
-		return sqltype.Value{}, sqlError("39P01", "suppress_redundant_updates_trigger: must be called as trigger")
+		return sqltype.Value{}, sqlstate.New("39P01", "suppress_redundant_updates_trigger: must be called as trigger")
 	}
 	if n.Name == "check_primary_key" || n.Name == "check_foreign_key" {
-		return sqltype.Value{}, sqlError("XX000", n.Name+": not fired by trigger manager")
+		return sqltype.Value{}, sqlstate.New("XX000", n.Name+": not fired by trigger manager")
 	}
 	if n.Name == "autoinc" {
-		return sqltype.Value{}, sqlError("XX000", "not fired by trigger manager")
+		return sqltype.Value{}, sqlstate.New("XX000", "not fired by trigger manager")
 	}
-	return sqltype.Value{}, sqlError("XX000", "tsvector_update_trigger: not fired by trigger manager")
+	return sqltype.Value{}, sqlstate.New("XX000", "tsvector_update_trigger: not fired by trigger manager")
 }
 func (n TriggerBuiltin) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	value, err := n.Eval(ctx)

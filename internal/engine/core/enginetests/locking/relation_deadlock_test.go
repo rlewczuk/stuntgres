@@ -261,7 +261,7 @@ func TestRelationDeadlockCommandErrorIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer op.Done()
-	original := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "40P01", Message: "deadlock detected"}
+	original := sqlstate.New("40P01", "deadlock detected")
 	cancel()
 	if got := op.CommandError(original); got != original {
 		t.Fatalf("genuine SQL error translated: %v", got)

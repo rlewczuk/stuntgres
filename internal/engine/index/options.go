@@ -13,7 +13,7 @@ import (
 )
 
 func Capability(message string, pos parser.Position) error {
-	d := sqlError("0A000", message).(*sqlstate.Error)
+	d := sqlstate.New("0A000", message)
 	if pos.Character > 0 {
 		d.Position = strconv.Itoa(pos.Character)
 	}
@@ -25,16 +25,16 @@ func Capability(message string, pos parser.Position) error {
 func ValidateIndexOptions(s *parser.AlterIndex, method catalog.IndexMethod) error {
 	for _, o := range s.Options {
 		if s.Action == "reset" && o.HasValue {
-			return sqlError("42601", "RESET must not include values for parameters")
+			return sqlstate.New("42601", "RESET must not include values for parameters")
 		}
 		if s.Action == "reset" || o.Namespace == "toast" {
 			continue
 		}
 		if strings.Contains(o.Name.Text, "=") {
-			return sqlError("22023", fmt.Sprintf(`invalid option name "%s": must not contain "="`, o.Name.Text))
+			return sqlstate.New("22023", fmt.Sprintf(`invalid option name "%s": must not contain "="`, o.Name.Text))
 		}
 		if o.Namespace != "" && o.Namespace != "toast" {
-			return sqlError("22023", fmt.Sprintf(`unrecognized parameter namespace "%s"`, o.Namespace))
+			return sqlstate.New("22023", fmt.Sprintf(`unrecognized parameter namespace "%s"`, o.Namespace))
 		}
 	}
 	if s.Action == "reset" {
@@ -106,10 +106,10 @@ func ValidateIndexReloptions(options []parser.IndexOption, method catalog.IndexM
 		}
 		name := o.Name.Text
 		if strings.Contains(name, "=") {
-			return sqlError("22023", fmt.Sprintf(`invalid option name "%s": must not contain "="`, name))
+			return sqlstate.New("22023", fmt.Sprintf(`invalid option name "%s": must not contain "="`, name))
 		}
 		if o.Namespace != "" {
-			return sqlError("22023", fmt.Sprintf(`unrecognized parameter namespace "%s"`, o.Namespace))
+			return sqlstate.New("22023", fmt.Sprintf(`unrecognized parameter namespace "%s"`, o.Namespace))
 		}
 		recognized := name == "fillfactor" || name == "deduplicate_items" && method == catalog.BtreeMethod || name == "buffering" && method == catalog.GistMethod
 		if method == catalog.BrinMethod {
@@ -122,10 +122,10 @@ func ValidateIndexReloptions(options []parser.IndexOption, method catalog.IndexM
 			recognized = name == "fastupdate" || name == "gin_pending_list_limit"
 		}
 		if !recognized {
-			return sqlError("22023", fmt.Sprintf(`unrecognized parameter "%s"`, name))
+			return sqlstate.New("22023", fmt.Sprintf(`unrecognized parameter "%s"`, name))
 		}
 		if seen[name] {
-			return sqlError("22023", fmt.Sprintf(`parameter "%s" specified more than once`, name))
+			return sqlstate.New("22023", fmt.Sprintf(`parameter "%s" specified more than once`, name))
 		}
 		seen[name] = true
 		if name == "fillfactor" || name == "pages_per_range" || name == "gin_pending_list_limit" || method == catalog.BloomMethod {
@@ -135,7 +135,7 @@ func ValidateIndexReloptions(options []parser.IndexOption, method catalog.IndexM
 			}
 			n = math.RoundToEven(n)
 			if !ok || suffix != "" || math.IsNaN(n) || n < math.MinInt32 || n > math.MaxInt32 {
-				return sqlError("22023", fmt.Sprintf(`invalid value for integer option "%s": %s`, name, indexOptionText(o.Value)))
+				return sqlstate.New("22023", fmt.Sprintf(`invalid value for integer option "%s": %s`, name, indexOptionText(o.Value)))
 			}
 			low, high := 10, 100
 			if name == "pages_per_range" {
@@ -167,7 +167,7 @@ func ValidateIndexReloptions(options []parser.IndexOption, method catalog.IndexM
 				valid = err == nil
 			}
 			if !valid {
-				return sqlError("22023", fmt.Sprintf(`invalid value for boolean option "%s": %s`, name, indexOptionText(o.Value)))
+				return sqlstate.New("22023", fmt.Sprintf(`invalid value for boolean option "%s": %s`, name, indexOptionText(o.Value)))
 			}
 		}
 	}
@@ -181,14 +181,14 @@ func ValidateReindexOptions(s *parser.Reindex) error {
 		switch o.Name.Text {
 		case "verbose", "concurrently":
 			if _, ok := reindexBoolean(o.Value); !ok {
-				return sqlError("42601", o.Name.Text+" requires a Boolean value")
+				return sqlstate.New("42601", o.Name.Text+" requires a Boolean value")
 			}
 		case "tablespace":
 			if !o.HasValue {
-				return sqlError("42601", "tablespace requires a parameter")
+				return sqlstate.New("42601", "tablespace requires a parameter")
 			}
 		default:
-			d := sqlError("42601", fmt.Sprintf(`unrecognized REINDEX option "%s"`, o.Name.Text)).(*sqlstate.Error)
+			d := sqlstate.New("42601", fmt.Sprintf(`unrecognized REINDEX option "%s"`, o.Name.Text))
 			d.Position = strconv.Itoa(o.Name.Pos.Character)
 			return d
 		}

@@ -8,6 +8,8 @@ import (
 	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // stageDrop stages DROP of the wrappers, servers or the user mapping s
@@ -23,7 +25,7 @@ func stageDrop(h Host, auth ddl.Authority, s *parser.ForeignDDL, target stageTar
 	var roots []ids.ObjectAddress
 	for _, n := range names {
 		if len(n.Parts) != 1 {
-			return nil, sqlError("42601", "SQL/MED global names cannot be qualified")
+			return nil, sqlstate.New("42601", "SQL/MED global names cannot be qualified")
 		}
 		d, er := Find(view.Catalog, class, n.Parts[0].Text)
 		if er != nil {
@@ -33,7 +35,7 @@ func stageDrop(h Host, auth ddl.Authority, s *parser.ForeignDDL, target stageTar
 					ddl.Notice(h, "00000", message+", skipping")
 					continue
 				}
-				return nil, sqlError("42704", message)
+				return nil, sqlstate.New("42704", message)
 			}
 			if s.IfExists {
 				ddl.Notice(h, "00000", fmt.Sprintf(`%s "%s" does not exist, skipping`, catalog.ForeignLabel(class), n.Parts[0].Text))

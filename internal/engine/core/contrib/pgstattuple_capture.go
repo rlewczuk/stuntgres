@@ -82,12 +82,12 @@ func PgstattupleTargetCheckable(v catalog.Read, target *catalog.Relation, token 
 	}
 	if kind != functions.HeapStatisticsPages {
 		if ns, ok := v.Namespace(target.Namespace()); ok && ns.Temporary != (ids.SessionToken{}) && ns.Temporary != token {
-			return sqlError("0A000", "cannot access temporary tables of other sessions")
+			return sqlstate.New("0A000", "cannot access temporary tables of other sessions")
 		}
 	}
 	if target.SQLIndex != nil && kind == functions.HeapStatisticsExact {
 		if !target.SQLIndex.Valid {
-			return sqlError("55000", fmt.Sprintf("index %q is not valid", target.Name()))
+			return sqlstate.New("55000", fmt.Sprintf("index %q is not valid", target.Name()))
 		}
 		method := target.SQLIndex.MethodIdentity()
 		if method != 403 && method != 405 && method != 783 {
@@ -95,11 +95,11 @@ func PgstattupleTargetCheckable(v catalog.Read, target *catalog.Relation, token 
 			if am, ok := v.AccessMethod(method); ok {
 				name = am.Name()
 			}
-			return sqlError("0A000", fmt.Sprintf("index %q (%s index) is not supported", target.Name(), name))
+			return sqlstate.New("0A000", fmt.Sprintf("index %q (%s index) is not supported", target.Name(), name))
 		}
 	}
 	if target.SQLIndex == nil && target.Sequence == nil && kind != functions.HeapStatisticsPages && target.TableMethod != 0 && target.TableMethod != 2 {
-		return sqlError("0A000", "only heap AM is supported")
+		return sqlstate.New("0A000", "only heap AM is supported")
 	}
 	return nil
 }

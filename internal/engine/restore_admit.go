@@ -20,6 +20,8 @@ import (
 	"stuntgres/internal/engine/typecmds"
 	"stuntgres/internal/engine/typedef"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Restore's statement allow-list: one admit entry per statement kind. A
@@ -60,7 +62,7 @@ func restoreAdmitReplayed[T parser.Statement](replay func(*restoreRun, *session.
 // It grants no replay privilege and cannot smuggle other session configuration.
 func admitRestoreTableMethodSetting(_ *restoreRun, _ *session.Operation, s *parser.Set) error {
 	if s.Name.Text != "default_table_access_method" || s.Local || s.Default || s.FromCurrent || s.Interval != nil || len(s.Values) != 1 {
-		return core.SQLError("0A000", "restore accepts only explicit table access method creation settings")
+		return sqlstate.New("0A000", "restore accepts only explicit table access method creation settings")
 	}
 	return nil
 }
@@ -73,7 +75,7 @@ func restoreAdmitForeignDDL(r *restoreRun, op *session.Operation, stmt parser.St
 		return control.NotHandled, nil
 	}
 	if s.Action == "import" {
-		return control.NotHandled, core.SQLError("0A000", "restore cannot replay IMPORT FOREIGN SCHEMA")
+		return control.NotHandled, sqlstate.New("0A000", "restore cannot replay IMPORT FOREIGN SCHEMA")
 	}
 	if s.Action == "create" && !s.IfExists && !s.IfNotExists {
 		switch s.Kind {
@@ -131,7 +133,7 @@ func restoreAdmitForeignDDL(r *restoreRun, op *session.Operation, stmt parser.St
 		}
 		return control.Admitted, nil
 	}
-	return control.NotHandled, core.SQLError("0A000", "restore accepts only SQL/MED declarations, owner transfers and deferred foreign defaults")
+	return control.NotHandled, sqlstate.New("0A000", "restore accepts only SQL/MED declarations, owner transfers and deferred foreign defaults")
 }
 
 // Keep admission and post-bind validation on the same single-action shape.
@@ -169,9 +171,9 @@ func admitRestoreAlterOwner(r *restoreRun, op *session.Operation, s *parser.Alte
 func admitRestoreInstalledTypeOwner(r *restoreRun, op *session.Operation, s *parser.AlterOwner) error {
 	reject := func() error {
 		if s.Kind == "domain" {
-			return core.SQLError("0A000", typedef.RestoreTypeOwnerBoundary(s.Kind))
+			return sqlstate.New("0A000", typedef.RestoreTypeOwnerBoundary(s.Kind))
 		}
-		return core.SQLError("0A000", table.RestoreInheritedOwnerBoundary)
+		return sqlstate.New("0A000", table.RestoreInheritedOwnerBoundary)
 	}
 	if s.IfExists || len(s.Name.Parts) != 2 || s.Target.Identity != "" || s.Target.Name == "" {
 		return reject()
@@ -287,7 +289,7 @@ func admitRestoreAlterTable(r *restoreRun, op *session.Operation, s *parser.Alte
 // TABLE completes.
 func admitRestoreDetachPartition(r *restoreRun, op *session.Operation, s *parser.AlterTableDetachPartition) error {
 	if s.Mode != parser.DetachOrdinary || s.IfExists || s.Only || len(s.Name.Parts) != 2 || len(s.Partition.Parts) != 2 {
-		return core.SQLError("0A000", "restore accepts only unconditional qualified partition detachments")
+		return sqlstate.New("0A000", "restore accepts only unconditional qualified partition detachments")
 	}
 	record, err := partitioncmds.CapturePartitionReplayTeardown(r.stage, op, s)
 	if err != nil {
@@ -305,7 +307,7 @@ func admitRestoreDropTable(r *restoreRun, op *session.Operation, s *parser.DropT
 		return r.admitAttributeHelperTeardown(op, s)
 	}
 	if s.IfExists || s.Mode != parser.DropRestrict || len(s.Names) != 1 || len(s.Names[0].Parts) != 2 || !strings.HasPrefix(s.Names[0].Parts[1].Text, partition.ReplayStem) {
-		return core.SQLError("0A000", "restore accepts only generated empty partition replay teardown")
+		return sqlstate.New("0A000", "restore accepts only generated empty partition replay teardown")
 	}
 	return partitioncmds.ValidatePartitionReplayTeardown(r.stage, op, s.Names[0], r.partitionTeardowns)
 }
@@ -334,7 +336,7 @@ func admitRestoreSessionAuthorization(r *restoreRun, _ *session.Operation, s *pa
 		}
 	}
 	if !s.OwnerDirective && !s.Default {
-		return core.SQLError("0A000", "restore accepts only named SET SESSION AUTHORIZATION owner directives or DEFAULT")
+		return sqlstate.New("0A000", "restore accepts only named SET SESSION AUTHORIZATION owner directives or DEFAULT")
 	}
 	return nil
 }

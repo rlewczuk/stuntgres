@@ -3,6 +3,8 @@ package visibility
 import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/storage"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // RepeatableConflict reports the serialization failure of fetching head under
@@ -16,7 +18,7 @@ func RepeatableConflict(stable bool, frontier ids.CommitSeq, head storage.RowVer
 	}
 	if head.ForcedFrozen {
 		if head.ForcedEnd > frontier {
-			return sqlError("40001", "could not serialize access due to concurrent delete")
+			return sqlstate.New("40001", "could not serialize access due to concurrent delete")
 		}
 		return nil
 	}
@@ -26,14 +28,14 @@ func RepeatableConflict(stable bool, frontier ids.CommitSeq, head storage.RowVer
 	// The snapshot's predecessor was replaced before its successor was deleted.
 	// PostgreSQL reports that first update, rather than the successor's tombstone.
 	if head.Born > frontier {
-		return sqlError("40001", "could not serialize access due to concurrent update")
+		return sqlstate.New("40001", "could not serialize access due to concurrent update")
 	}
 	if head.ForcedEnd > frontier {
-		return sqlError("40001", "could not serialize access due to concurrent delete")
+		return sqlstate.New("40001", "could not serialize access due to concurrent delete")
 	}
 	if end != nil {
 		if tombstone, ok := end.Lookup(head.Row, head.Version); ok && tombstone.End > frontier {
-			return sqlError("40001", "could not serialize access due to concurrent delete")
+			return sqlstate.New("40001", "could not serialize access due to concurrent delete")
 		}
 	}
 	return nil

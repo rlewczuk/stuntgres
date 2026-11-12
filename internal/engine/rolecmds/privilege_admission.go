@@ -77,7 +77,7 @@ func admitObjectGrant(s *core.StatementScope, req role.GrantRequest, statement *
 		}
 		if changed {
 			if claim.original != nil {
-				return core.SQLError("XX000", "tuple concurrently updated")
+				return sqlstate.New("XX000", "tuple concurrently updated")
 			}
 			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "23505",
 				Message: `duplicate key value violates unique constraint "pg_parameter_acl_parname_index"`,
@@ -142,7 +142,7 @@ func admitObjectGrant(s *core.StatementScope, req role.GrantRequest, statement *
 		e.Mu.Unlock()
 		if changed {
 			if claim.address.ClassID == ids.RelationClassID {
-				return core.SQLError("XX000", "tuple concurrently updated")
+				return sqlstate.New("XX000", "tuple concurrently updated")
 			}
 			return catalog.Conflict{}
 		}
@@ -182,7 +182,7 @@ func admitDefaultPrivileges(s *core.StatementScope, claims []defaultPrivilegeCla
 			continue
 		}
 		if claim.original != nil {
-			return core.SQLError("XX000", "tuple concurrently updated")
+			return sqlstate.New("XX000", "tuple concurrently updated")
 		}
 		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "23505",
 			Message: `duplicate key value violates unique constraint "pg_default_acl_role_nsp_obj_index"`,

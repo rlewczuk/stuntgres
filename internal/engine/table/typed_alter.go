@@ -12,6 +12,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/typedef"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // TypedResolver is what resolving the OF type of a typed table needs: the
@@ -52,7 +54,7 @@ func AlterTableOf(h TypedResolver, auth ddl.Authority, old *catalog.Relation, s 
 	next := *old
 	if s.Type == nil {
 		if old.OfType == (ids.ObjectAddress{}) {
-			return nil, sqlError("42809", fmt.Sprintf(`"%s" is not a typed table`, old.Name()))
+			return nil, sqlstate.New("42809", fmt.Sprintf(`"%s" is not a typed table`, old.Name()))
 		}
 		next.OfType = ids.ObjectAddress{}
 	} else {
@@ -67,7 +69,7 @@ func AlterTableOf(h TypedResolver, auth ddl.Authority, old *catalog.Relation, s 
 			return nil, err
 		}
 		if old.Inheritance != nil && len(old.Inheritance.Parents) != 0 {
-			return nil, sqlError("42809", "typed tables cannot inherit")
+			return nil, sqlstate.New("42809", "typed tables cannot inherit")
 		}
 		if err := typedef.TypedShape(old, source); err != nil {
 			return nil, err

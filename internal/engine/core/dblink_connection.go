@@ -21,7 +21,7 @@ import (
 )
 
 func dblinkSQLError(code, message string) *sqlstate.Error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message}
+	return sqlstate.New(code, message)
 }
 func dblinkPasswordError(post bool) error {
 	err := dblinkSQLError("2F003", "password or GSSAPI delegated credentials required")

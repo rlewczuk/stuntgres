@@ -112,7 +112,7 @@ func StageCreateOperator(h DDLHost, auth ddl.Authority, s *parser.CreateOperator
 		}
 	}
 	if len(function.Parts) == 0 {
-		return sqlError("42P13", "operator function must be specified")
+		return sqlstate.New("42P13", "operator function must be specified")
 	}
 	var l, r ids.OID
 	if hasLeft {
@@ -128,7 +128,7 @@ func StageCreateOperator(h DDLHost, auth ddl.Authority, s *parser.CreateOperator
 		}
 	}
 	if l == 0 && r == 0 {
-		return sqlError("42P13", "operator argument types must be specified")
+		return sqlstate.New("42P13", "operator argument types must be specified")
 	}
 	if r == 0 {
 		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P13", Message: "operator right argument type must be specified", Detail: "Postfix operators are not supported."}
@@ -160,7 +160,7 @@ func StageCreateOperator(h DDLHost, auth ddl.Authority, s *parser.CreateOperator
 		return err
 	}
 	if !ValidOperatorName(symbol) {
-		return sqlError("42602", fmt.Sprintf(`"%s" is not a valid operator name`, symbol))
+		return sqlstate.New("42602", fmt.Sprintf(`"%s" is not a valid operator name`, symbol))
 	}
 	if err = validateOperatorOptions(&next, comm, neg); err != nil {
 		return err
@@ -168,7 +168,7 @@ func StageCreateOperator(h DDLHost, auth ddl.Authority, s *parser.CreateOperator
 	old, _ := view.Catalog.Operator(view.Catalog.NameAddress(catalog.DescriptorNameKey(&next)))
 	if old != nil {
 		if old.Function != 0 {
-			return sqlError("42723", "operator "+symbol+" already exists")
+			return sqlstate.New("42723", "operator "+symbol+" already exists")
 		}
 		if err = ddl.Check(h, auth, access.Requirement{Object: ddl.ObjectRef(h, auth, old.Address()), OwnerOnly: true}); err != nil {
 			return err
@@ -196,7 +196,7 @@ func StageCreateOperator(h DDLHost, auth ddl.Authority, s *parser.CreateOperator
 		return err
 	}
 	if negator != nil && negator.Address() == next.Address() {
-		return sqlError("42P13", "operator cannot be its own negator")
+		return sqlstate.New("42P13", "operator cannot be its own negator")
 	}
 	if old == nil {
 		err = ddl.CreateCommand(h.Stage(), "CREATE OPERATOR", &next)
@@ -241,7 +241,7 @@ func StageAlterOperator(h DDLHost, auth ddl.Authority, s *parser.AlterOperator) 
 		source := view.MustNamespace(d.Namespace())
 		target := view.MustNamespace(ns.Address)
 		if source.Temporary != (ids.SessionToken{}) || target.Temporary != (ids.SessionToken{}) {
-			return sqlError("0A000", "cannot move objects into or out of temporary schemas")
+			return sqlstate.New("0A000", "cannot move objects into or out of temporary schemas")
 		}
 		next.ObjectNamespace = ns.Address
 	}
@@ -249,7 +249,7 @@ func StageAlterOperator(h DDLHost, auth ddl.Authority, s *parser.AlterOperator) 
 		return err
 	}
 	if OperatorSeeded(d) {
-		return sqlError("0A000", "altering built-in operators is unsupported")
+		return sqlstate.New("0A000", "altering built-in operators is unsupported")
 	}
 	switch s.Action {
 	case "owner":
@@ -268,7 +268,7 @@ func StageAlterOperator(h DDLHost, auth ddl.Authority, s *parser.AlterOperator) 
 		next.Owner = target
 	case "schema":
 		if a := h.Stage().LookupName(catalog.DescriptorNameKey(&next)); a != (ids.ObjectAddress{}) && a != d.Address() {
-			return sqlError("42723", "operator "+d.Name()+" already exists in schema \""+s.Target.Text+"\"")
+			return sqlstate.New("42723", "operator "+d.Name()+" already exists in schema \""+s.Target.Text+"\"")
 		}
 	case "options":
 		comm, neg, err := collectOperatorOptions(h, auth, &next, s.Options, true)
@@ -286,7 +286,7 @@ func StageAlterOperator(h DDLHost, auth ddl.Authority, s *parser.AlterOperator) 
 			return err
 		}
 		if negator != nil && negator.Address() == next.Address() {
-			return sqlError("42P13", "operator cannot be its own negator")
+			return sqlstate.New("42P13", "operator cannot be its own negator")
 		}
 		if err = checkOperatorLinkReplacement(d, commutator, false); err != nil {
 			return err
@@ -339,14 +339,14 @@ func StageDropOperator(h DDLHost, auth ddl.Authority, s *parser.DropOperator) er
 		if !namespaceOwner {
 			if err = ddl.Check(h, auth, access.Requirement{Object: ddl.ObjectRef(h, auth, d.Address()), OwnerOnly: true}); err != nil {
 				if diag, ok := err.(*sqlstate.Error); ok && diag.Code == "42501" {
-					return sqlError("42501", "must be owner of operator "+catalog.ObjectNameText(sig.Name))
+					return sqlstate.New("42501", "must be owner of operator "+catalog.ObjectNameText(sig.Name))
 				}
 				return err
 			}
 		}
 		if OperatorSeeded(d) {
 			object, _ := h.DependencyObject(auth, d.Address())
-			return sqlError("2BP01", "cannot drop "+object+" because it is required by the database system")
+			return sqlstate.New("2BP01", "cannot drop "+object+" because it is required by the database system")
 		}
 		if !seen[d.Address()] {
 			seen[d.Address()] = true

@@ -54,7 +54,7 @@ func checkHashOverlap(ctx context.Context, base catalog.Read, d *Definition) err
 		}
 	}
 	factorError := func(detail string) error {
-		diagnostic := sqlError("42P17", "every hash partition modulus must be a factor of the next larger modulus").(*sqlstate.Error)
+		diagnostic := sqlstate.New("42P17", "every hash partition modulus must be a factor of the next larger modulus")
 		diagnostic.Detail = detail
 		return diagnostic
 	}

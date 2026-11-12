@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // ProtocolInput reads a Bind or FunctionCall message body.
@@ -63,7 +65,7 @@ func ProtocolResultFormats(input ProtocolInput, columns int) ([]int16, error) {
 		return nil, err
 	}
 	if len(formats) > 1 && len(formats) != columns {
-		return nil, sqlError("08P01", fmt.Sprintf("bind message has %d result formats but query has %d columns", len(formats), columns))
+		return nil, sqlstate.New("08P01", fmt.Sprintf("bind message has %d result formats but query has %d columns", len(formats), columns))
 	}
 	if err = input.End(); err != nil {
 		return nil, err
@@ -72,7 +74,7 @@ func ProtocolResultFormats(input ProtocolInput, columns int) ([]int16, error) {
 	for i := range expanded {
 		f := ProtocolFormat(formats, i)
 		if f != 0 && f != 1 {
-			return nil, sqlError("22023", fmt.Sprintf("unsupported format code: %d", f))
+			return nil, sqlstate.New("22023", fmt.Sprintf("unsupported format code: %d", f))
 		}
 		expanded[i] = f
 	}
@@ -99,9 +101,9 @@ func ImportProtocolParameters(ctx context.Context, output sqltype.OutputEnvironm
 		}
 		if n < -1 {
 			if kind == ProtocolFunctionInput {
-				return sqlError("08P01", fmt.Sprintf("invalid argument size %d in function call message", n))
+				return sqlstate.New("08P01", fmt.Sprintf("invalid argument size %d in function call message", n))
 			}
-			return sqlError("08P01", "invalid message format")
+			return sqlstate.New("08P01", "invalid message format")
 		}
 		parameter := ProtocolLogParameter{OID: uint32(types[i].Type.ID()), Type: types[i].Type.DiagnosticName(), Format: ProtocolFormat(formats, i), Null: n == -1}
 		var raw []byte
@@ -146,7 +148,7 @@ func ImportProtocolParameters(ctx context.Context, output sqltype.OutputEnvironm
 			}
 		default:
 			log.Parameters[i].Bytes = slices.Clone(raw)
-			return sqlError("22023", fmt.Sprintf("unsupported format code: %d", parameter.Format))
+			return sqlstate.New("22023", fmt.Sprintf("unsupported format code: %d", parameter.Format))
 		}
 		if err != nil {
 			log.Parameters[i].Bytes = slices.Clone(raw)

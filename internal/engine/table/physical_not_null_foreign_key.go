@@ -9,6 +9,8 @@ import (
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func PhysicalSelfForeignKeyDeferred(table *catalog.Relation, foreign catalog.ForeignKeyConstraint) bool {
@@ -86,7 +88,7 @@ func CapturePhysicalForeignKeyProvider(op *session.Operation, roles *access.Role
 	}
 	for attribute, proof := range old.Constraints.PhysicalNotNull {
 		if !index.PhysicalNotNullOriginValid(view, old, attribute, proof) || proof.Cause.Origin != ref || proof.Cause.Kind != catalog.PhysicalNotNullImportCleanup && proof.Cause.Kind != catalog.PhysicalNotNullImportFlag {
-			return nil, sqlError("0A000", RestorePhysicalNotNullBoundary)
+			return nil, sqlstate.New("0A000", RestorePhysicalNotNullBoundary)
 		}
 	}
 	for i := range old.Constraints.Unique {
@@ -96,7 +98,7 @@ func CapturePhysicalForeignKeyProvider(op *session.Operation, roles *access.Role
 		}
 		support := catalog.CapturePhysicalPrimarySupport(old, primary)
 		if !index.PhysicalPrimarySupportValid(view, old, primary, support) {
-			return nil, sqlError("0A000", RestorePhysicalNotNullBoundary)
+			return nil, sqlstate.New("0A000", RestorePhysicalNotNullBoundary)
 		}
 		return &RestoredPhysicalForeignKeyProvider{Op: op, RoleRecord: roles, Ref: ref, Current: old, Primary: support}, nil
 	}
@@ -113,11 +115,11 @@ func PhysicalSelfForeignKeyShape(op *session.Operation, raw *parser.AlterTable, 
 	}
 	foreign := raw.Actions[0].ForeignKey
 	if provider == nil || provider.Op != op || !raw.Only || raw.IfExists || len(raw.Name.Parts) != 2 || len(foreign.Target.Parts) != 2 || foreign.Name.Text == "" || len(foreign.Columns) != len(provider.Primary.Keys) {
-		return false, sqlError("0A000", RestorePhysicalNotNullBoundary)
+		return false, sqlstate.New("0A000", RestorePhysicalNotNullBoundary)
 	}
 	for i := range raw.Name.Parts {
 		if raw.Name.Parts[i].Text != foreign.Target.Parts[i].Text {
-			return false, sqlError("0A000", RestorePhysicalNotNullBoundary)
+			return false, sqlstate.New("0A000", RestorePhysicalNotNullBoundary)
 		}
 	}
 	return true, nil
@@ -128,7 +130,7 @@ func PhysicalSelfForeignKeyShape(op *session.Operation, raw *parser.AlterTable, 
 // permute the primary key's columns, and no other index may be eligible for
 // it; the receipt then records the permutation.
 func PhysicalSelfForeignKeyColumns(view catalog.Read, raw *parser.AlterTable, provider *RestoredPhysicalForeignKeyProvider) error {
-	reject := func() error { return sqlError("0A000", RestorePhysicalNotNullBoundary) }
+	reject := func() error { return sqlstate.New("0A000", RestorePhysicalNotNullBoundary) }
 	foreign := raw.Actions[0].ForeignKey
 	old := provider.Current
 	namespace := view.Get(old.Namespace())
@@ -188,7 +190,7 @@ func PhysicalSelfForeignKeyColumns(view catalog.Read, raw *parser.AlterTable, pr
 // to provider's relation.
 func PinPhysicalSelfForeignKey(pending *RestoredForeignKeys, provider *RestoredPhysicalForeignKeyProvider) error {
 	if pending.Definitions[0].Target != provider.Ref.Address {
-		return sqlError("0A000", RestorePhysicalNotNullBoundary)
+		return sqlstate.New("0A000", RestorePhysicalNotNullBoundary)
 	}
 	pending.Definitions[0].Supporting = provider.Primary.Index
 	return nil

@@ -4,6 +4,8 @@ import (
 	"errors"
 
 	"stuntgres/internal/engine/ids"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // RegisterSession admits a session's persistent advisory ticket. The engine
@@ -214,7 +216,7 @@ func (m *Manager) CheckPreparedAdvisory(t *Ticket) error {
 			continue
 		}
 		if entry := m.entries[ref]; entry != nil && entry.holders[t].Mode != 0 && entry.holders[session].Mode != 0 {
-			return sqlError("0A000", "cannot PREPARE while holding both session-level and transaction-level locks on the same object")
+			return sqlstate.New("0A000", "cannot PREPARE while holding both session-level and transaction-level locks on the same object")
 		}
 	}
 	return nil

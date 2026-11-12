@@ -14,8 +14,8 @@ import (
 func TestDefaultTablespaceCreationPolicy(t *testing.T) {
 	for _, tc := range []struct {
 		name, actor, setting, persistence string
-		partitioned, grant, cloned bool
-		code, message string
+		partitioned, grant, cloned        bool
+		code, message                     string
 	}{
 		{name: "empty", actor: "pg_signal_backend"},
 		{name: "missing-provider-default", actor: "pg_signal_backend", setting: "provider_missing_space"},
@@ -50,10 +50,12 @@ func TestDefaultTablespaceCreationPolicy(t *testing.T) {
 				err = CheckDefaultTablespaceCreation(view, authority{}, tc.setting, tc.persistence, tc.partitioned)
 			}
 			if tc.code == "" {
-				if err != nil { t.Fatal(err) }
+				if err != nil {
+					t.Fatal(err)
+				}
 				return
 			}
-			want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: tc.code, Message: tc.message}
+			want := sqlstate.New(tc.code, tc.message)
 			var got *sqlstate.Error
 			if !errors.As(err, &got) || !reflect.DeepEqual(got, want) {
 				t.Fatalf("diagnostic got %#v (%v), want %#v", got, err, want)

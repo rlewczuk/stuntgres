@@ -31,7 +31,7 @@ func (d *Definition) SetFormals(formals []Formal) error {
 	variadic, defaulted := false, false
 	for i, f := range formals {
 		fail := func(message string) error {
-			d := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P13", Message: message}
+			d := sqlstate.New("42P13", message)
 			if f.Position.Character > 0 {
 				d.Position = strconv.Itoa(f.Position.Character)
 			}

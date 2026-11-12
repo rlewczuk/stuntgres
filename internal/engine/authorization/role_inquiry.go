@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"strings"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // RolePrivileges are the pg_has_role privilege kinds.
@@ -56,7 +58,7 @@ func ParseRolePrivileges(text string) (RolePrivileges, error) {
 		case rolePrivilegeEqual(token, "MEMBER WITH ADMIN OPTION"), rolePrivilegeEqual(token, "USAGE WITH ADMIN OPTION"), rolePrivilegeEqual(token, "SET WITH ADMIN OPTION"), rolePrivilegeEqual(token, "MEMBER WITH GRANT OPTION"), rolePrivilegeEqual(token, "USAGE WITH GRANT OPTION"), rolePrivilegeEqual(token, "SET WITH GRANT OPTION"):
 			mask |= RoleAdmin
 		default:
-			return 0, sqlError("22023", fmt.Sprintf(`unrecognized privilege type: "%s"`, token))
+			return 0, sqlstate.New("22023", fmt.Sprintf(`unrecognized privilege type: "%s"`, token))
 		}
 		if !more {
 			return mask, nil

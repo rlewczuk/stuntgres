@@ -32,7 +32,7 @@ func fileOptionContext(name string) (catalog.ForeignObjectKind, bool) {
 }
 
 func fileOptionError(ctx context.Context, name string, kind catalog.ForeignObjectKind) error {
-	d := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "HV00D", Message: fmt.Sprintf("invalid option %q", name)}
+	d := sqlstate.New("HV00D", fmt.Sprintf("invalid option %q", name))
 	if kind != catalog.ForeignTable && kind != catalog.ForeignAttribute {
 		d.Hint = "There are no valid options in this context."
 		return d
@@ -84,7 +84,7 @@ func ValidateFileOptionArray(ctx context.Context, kind catalog.ForeignObjectKind
 	for i := range options {
 		value := array.ArrayElement(i)
 		if value.IsNull() {
-			return sqlError("22004", "null array element not allowed in this context")
+			return sqlstate.New("22004", "null array element not allowed in this context")
 		}
 		text, err := value.Text()
 		if err != nil {
@@ -111,7 +111,7 @@ func validateFileOptions(ctx context.Context, kind catalog.ForeignObjectKind, op
 		switch option.Name {
 		case "filename", "program":
 			if source {
-				return sqlError("42601", "conflicting or redundant options")
+				return sqlstate.New("42601", "conflicting or redundant options")
 			}
 			role, allowed := "pg_read_server_files", privileges.ReadFiles
 			if option.Name == "program" {
@@ -121,7 +121,7 @@ func validateFileOptions(ctx context.Context, kind catalog.ForeignObjectKind, op
 				return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: fmt.Sprintf("permission denied to set the %q option of a file_fdw foreign table", option.Name), Detail: fmt.Sprintf("Only roles with privileges of the %q role may set this option.", role)}
 			}
 			if !option.HasValue {
-				return sqlError("42601", option.Name+" requires a parameter")
+				return sqlstate.New("42601", option.Name+" requires a parameter")
 			}
 			source = true
 		case "force_null", "force_not_null":
@@ -137,7 +137,7 @@ func validateFileOptions(ctx context.Context, kind catalog.ForeignObjectKind, op
 				switch strings.ToLower(option.Value) {
 				case "true", "false", "on", "off":
 				default:
-					return sqlError("42601", option.Name+" requires a Boolean value")
+					return sqlstate.New("42601", option.Name+" requires a Boolean value")
 				}
 			}
 		default:
@@ -148,7 +148,7 @@ func validateFileOptions(ctx context.Context, kind catalog.ForeignObjectKind, op
 		return err
 	}
 	if kind == catalog.ForeignTable && !source {
-		return sqlError("HV002", "either filename or program is required for file_fdw foreign tables")
+		return sqlstate.New("HV002", "either filename or program is required for file_fdw foreign tables")
 	}
 	return ctx.Err()
 }

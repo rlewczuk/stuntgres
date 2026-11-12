@@ -59,7 +59,7 @@ func (p *SystemRowsProvider) Stage(stage Stage, e *catalog.Extension, owner auth
 		Implementation: p,
 	}
 	if stage.LookupName(catalog.DescriptorNameKey(procedure)) != (ids.ObjectAddress{}) {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: `function "system_rows" already exists with same argument types`}
+		return sqlstate.New("42723", `function "system_rows" already exists with same argument types`)
 	}
 	if err := stage.Create(procedure); err != nil {
 		return err

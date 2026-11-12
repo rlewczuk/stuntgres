@@ -25,13 +25,13 @@ func (r ObjectInput) ResolveRegnamespace(ctx context.Context, input string) (uin
 	}
 	parts, err := parser.ParseRegclassName(input)
 	if err != nil || len(parts.Parts) != 1 {
-		return 0, sqlstate.SoftInputError(sqlError("42602", "invalid name syntax"))
+		return 0, sqlstate.SoftInputError(sqlstate.New("42602", "invalid name syntax"))
 	}
 	name := parts.Parts[0].Text
 	a := r.capture.Authority
 	address := catalog.DefinitionLookupAt(a.View.Catalog, a.Definitions, ids.NameKey{ClassID: ids.NamespaceClassID, Name: name})
 	if _, exists := catalog.DefinitionNamespaceAt(a.View.Catalog, a.Definitions, address); !exists {
-		return 0, sqlstate.SoftInputError(sqlError("3F000", `schema "`+name+`" does not exist`))
+		return 0, sqlstate.SoftInputError(sqlstate.New("3F000", `schema "`+name+`" does not exist`))
 	}
 	return uint32(address.ObjectID), nil
 }
@@ -42,7 +42,7 @@ func (r ObjectInput) ResolveRegcollation(ctx context.Context, input string) (uin
 	}
 	raw, err := parser.ParseRegclassName(input)
 	if err != nil {
-		return 0, sqlstate.SoftInputError(sqlError("42602", "invalid name syntax"))
+		return 0, sqlstate.SoftInputError(sqlstate.New("42602", "invalid name syntax"))
 	}
 	a := r.capture.Authority
 	parts := raw.Parts
@@ -60,16 +60,16 @@ func (r ObjectInput) ResolveRegcollation(ctx context.Context, input string) (uin
 		return name.String()
 	}
 	if len(parts) > 3 {
-		return 0, sqlError("42601", "improper qualified name (too many dotted names): "+spelling())
+		return 0, sqlstate.New("42601", "improper qualified name (too many dotted names): "+spelling())
 	}
 	if len(parts) == 3 {
 		if parts[0].Text != r.capture.Database {
-			return 0, sqlError("0A000", "cross-database references are not implemented: "+spelling())
+			return 0, sqlstate.New("0A000", "cross-database references are not implemented: "+spelling())
 		}
 		parts = parts[1:]
 	}
 	missing := func() (uint32, error) {
-		return 0, sqlstate.SoftInputError(sqlError("42704", `collation "`+spelling()+`" for encoding "UTF8" does not exist`))
+		return 0, sqlstate.SoftInputError(sqlstate.New("42704", `collation "`+spelling()+`" for encoding "UTF8" does not exist`))
 	}
 	path := analyze.NamespaceSelection{Path: r.capture.Path}
 	if len(parts) == 2 {
@@ -84,7 +84,7 @@ func (r ObjectInput) ResolveRegcollation(ctx context.Context, input string) (uin
 		if ns.Temporary != (ids.SessionToken{}) && ns.Temporary != r.capture.Token {
 			actor, exists := a.View.Roles.Find(a.View.State.CurrentUser)
 			if !exists || !actor.Superuser {
-				return 0, sqlError("42501", "permission denied for schema "+ns.Name())
+				return 0, sqlstate.New("42501", "permission denied for schema "+ns.Name())
 			}
 		}
 		if err := a.View.CanUse(a.Environment, a.View.Ref(namespace)); err != nil {

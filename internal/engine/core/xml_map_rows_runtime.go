@@ -9,6 +9,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqltype"
 	"stuntgres/internal/xml"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func (h *statementHost) MapXMLRows(c *exec.Context, op functions.XMLMappingOperation, args [5]sqltype.Value, result *sqltype.Descriptor, output sqltype.OutputEnvironment) (sqltype.Value, error) {
@@ -58,7 +60,7 @@ func (h *statementHost) MapXMLRows(c *exec.Context, op functions.XMLMappingOpera
 		if relation != nil {
 			options.TableName = relation.Name()
 		} else if op.Schema() {
-			return sqltype.Value{}, SQLError("XX000", fmt.Sprintf("could not open relation with OID %d", oid))
+			return sqltype.Value{}, sqlstate.New("XX000", fmt.Sprintf("could not open relation with OID %d", oid))
 		}
 		spelling, err := args[0].Type().OutputWithEnvironment(ctx, args[0], output)
 		if err != nil {

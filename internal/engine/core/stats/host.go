@@ -11,7 +11,7 @@ import (
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/storage"
-	"stuntgres/internal/sqlstate"
+
 	"stuntgres/internal/sqltype"
 )
 
@@ -88,11 +88,4 @@ type SnapshotHost interface {
 	// BindingHost is the binder host for one constructor scalar: type,
 	// namespace and object-name hooks over the captured authority.
 	BindingHost(ctx context.Context) analyze.Host
-}
-
-func sqlError(code, message string) error {
-	return &sqlstate.Error{
-		Severity: "ERROR", SeverityUnlocalized: "ERROR",
-		Code: code, Message: message,
-	}
 }

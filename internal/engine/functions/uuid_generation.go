@@ -46,7 +46,7 @@ func uuidPackV7(ms uint64, fractionNS int64, entropy [16]byte, coarse bool) [16]
 	return entropy
 }
 func uuidTimestampError() error {
-	diagnostic := sqlError("22008", "timestamp out of range for UUID version 7").(*sqlstate.Error)
+	diagnostic := sqlstate.New("22008", "timestamp out of range for UUID version 7")
 	diagnostic.Detail = "UUID version 7 supports timestamps from 1970-01-01 to approximately year 10889."
 	return diagnostic
 }
@@ -136,7 +136,7 @@ func (e UUIDGeneration) Eval(c expr.Context) (sqltype.Value, error) {
 			return sqltype.Value{}, err
 		}
 		if uuidInfiniteInterval(months, days, micros) {
-			diagnostic := sqlError("22008", "interval out of range for UUID version 7").(*sqlstate.Error)
+			diagnostic := sqlstate.New("22008", "interval out of range for UUID version 7")
 			diagnostic.Detail = "UUID version 7 does not support infinite intervals."
 			return sqltype.Value{}, diagnostic
 		}
@@ -159,7 +159,7 @@ func (e UUIDGeneration) Eval(c expr.Context) (sqltype.Value, error) {
 	}
 	var entropy [16]byte
 	if err := c.FunctionUUIDEntropy(entropy[8:]); err != nil {
-		return sqltype.Value{}, sqlError("XX000", "could not generate random values")
+		return sqltype.Value{}, sqlstate.New("XX000", "could not generate random values")
 	}
 	return sqltype.UUIDValue(e.Usage.Type, uuidPackV7(ms, fraction, entropy, UUIDClockStep() == 977))
 }
@@ -174,7 +174,7 @@ func uuidGenerateV4(ctx context.Context, source interface{ FunctionUUIDEntropy([
 		if canceled := ctx.Err(); canceled != nil {
 			return sqltype.Value{}, canceled
 		}
-		return sqltype.Value{}, sqlError("XX000", "could not generate random values")
+		return sqltype.Value{}, sqlstate.New("XX000", "could not generate random values")
 	}
 	if err := ctx.Err(); err != nil {
 		return sqltype.Value{}, err

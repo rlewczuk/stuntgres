@@ -173,7 +173,7 @@ func (b *Binder) Constrain(n int, u sqltype.Usage, pos parser.Position) error {
 			_, err := b.CoerceParameter(plan.ParameterExpr{Info: expr.Info{Pos: pos}, Number: n}, u)
 			return err
 		}
-		return sqlError("0A000", "parameter reused with different destination types")
+		return sqlstate.New("0A000", "parameter reused with different destination types")
 	}
 	b.Params.Parameters[n] = u.Type.Usage()
 	return nil
@@ -193,7 +193,7 @@ func (b *Binder) Finish() (ParameterInfo, error) {
 	sort.Ints(keys)
 	for i, n := range keys {
 		if n != i+1 || b.Params.Parameters[n].Type == nil {
-			return ParameterInfo{}, sqlError("42P18", fmt.Sprintf("could not determine data type of parameter $%d", i+1))
+			return ParameterInfo{}, sqlstate.New("42P18", fmt.Sprintf("could not determine data type of parameter $%d", i+1))
 		}
 	}
 	info := ParameterInfo{Count: len(keys), Types: make([]sqltype.Usage, len(keys))}

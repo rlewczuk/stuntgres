@@ -194,7 +194,7 @@ func TestCopyBinaryFraming(t *testing.T) {
 	}{
 		{name: "full", payload: copyBinaryUnitStream, count: 2},
 		{name: "partial_next_count", payload: func(t *testing.T) []byte { p := copyBinaryUnitStream(t); return append(p[:len(p)-2], 0) }, count: 2},
-		{name: "signature", payload: func(*testing.T) []byte { return []byte("not binary") }, diagnostic: &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22P04", Message: "COPY file signature not recognized"}},
+		{name: "signature", payload: func(*testing.T) []byte { return []byte("not binary") }, diagnostic: sqlstate.New("22P04", "COPY file signature not recognized")},
 		{name: "trailer_tail", payload: func(t *testing.T) []byte { return append(copyBinaryUnitStream(t), 0) }, diagnostic: &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22P04", Message: "received copy data after EOF marker", Context: "COPY t, line 3"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -70,7 +70,7 @@ func (b *Binder) resolveComparisonCandidates(raw parser.OperatorExpr, lt, rt *sq
 		return b.comparisonInputType(sqltype.ID(selected.Left), lt, rt), b.comparisonInputType(sqltype.ID(selected.Right), rt, lt), nil
 	}
 	if !set.available {
-		err = sqlError("42883", "operator does not exist")
+		err = sqlstate.New("42883", "operator does not exist")
 	}
 	if err != nil {
 		return nil, nil, functions.ComparisonError(b, err, lt, rt, raw)
@@ -139,12 +139,12 @@ func (b *Binder) bindArrayComparison(raw parser.ArrayComparisonExpr) (expr.Expr,
 		lt = b.comparisonInputType(sqltype.ID(selected.Left), left.descriptor(), element)
 		rt = b.comparisonInputType(sqltype.ID(selected.Right), element, left.descriptor())
 		if !ok {
-			return nil, functions.ComparisonError(b, sqlError("42883", "operator does not exist"), left.descriptor(), element, operatorRaw)
+			return nil, functions.ComparisonError(b, sqlstate.New("42883", "operator does not exist"), left.descriptor(), element, operatorRaw)
 		}
 	} else {
 		signature, resolveErr := sqltype.ResolveComparison(operator, left.descriptor(), element)
 		if !set.available {
-			resolveErr = sqlError("42883", "operator does not exist")
+			resolveErr = sqlstate.New("42883", "operator does not exist")
 		}
 		if resolveErr != nil {
 			return nil, functions.ComparisonError(b, resolveErr, left.descriptor(), element, operatorRaw)

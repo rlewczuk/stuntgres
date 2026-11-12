@@ -81,10 +81,10 @@ func (p *CitextProvider) stageRegexp(stage Stage, ext *catalog.Extension, owner 
 			Installed:       member.Declaration, Implementation: p,
 		}
 		if stage.LookupName(catalog.DescriptorNameKey(routine)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{
-				Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723",
-				Message: fmt.Sprintf(`function "%s" already exists with same argument types`, member.Name),
-			}
+			return sqlstate.New(
+				"42723",
+				fmt.Sprintf(`function "%s" already exists with same argument types`, member.Name))
+
 		}
 		if err := stage.Create(routine); err != nil {
 			return err

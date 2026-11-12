@@ -11,6 +11,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func checkOperatorArgumentUsage(h DDLHost, auth ddl.Authority, id ids.OID) error {
@@ -25,7 +27,7 @@ func operatorArgument(h DDLHost, auth ddl.Authority, raw parser.TypeName) (ids.O
 		return 0, nil
 	}
 	if raw.Setof {
-		return 0, sqlError("42P13", "SETOF type not allowed for operator argument")
+		return 0, sqlstate.New("42P13", "SETOF type not allowed for operator argument")
 	}
 	id, err := h.ResolveRegtype(auth, raw)
 	if err != nil {
@@ -56,7 +58,7 @@ func findUtilityOperator(h DDLHost, auth ddl.Authority, s parser.OperatorSignatu
 			return d, nil
 		}
 	}
-	return nil, sqlError("42883", "operator does not exist: "+OperatorInputName(view, left, right, s.Name))
+	return nil, sqlstate.New("42883", "operator does not exist: "+OperatorInputName(view, left, right, s.Name))
 }
 
 func operatorRoutine(h DDLHost, auth ddl.Authority, name parser.ObjectName, inputs []ids.OID) (*catalog.Procedure, error) {
@@ -74,10 +76,10 @@ func operatorRoutine(h DDLHost, auth ddl.Authority, name parser.ObjectName, inpu
 		return nil, err
 	}
 	if d == nil {
-		return nil, sqlError("42883", "function "+catalog.ObjectNameText(name)+"("+strings.Join(types, ", ")+") does not exist")
+		return nil, sqlstate.New("42883", "function "+catalog.ObjectNameText(name)+"("+strings.Join(types, ", ")+") does not exist")
 	}
 	if d.RoutineKind != 'f' {
-		return nil, sqlError("42809", catalog.ObjectNameText(name)+" is not a function")
+		return nil, sqlstate.New("42809", catalog.ObjectNameText(name)+" is not a function")
 	}
 	if err = ddl.Check(h, auth, access.Requirement{Object: ddl.ObjectRef(h, auth, d.Address()), Privileges: authorization.ExecutePrivilege}); err != nil {
 		return nil, err
@@ -120,7 +122,7 @@ func operatorEstimator(h DDLHost, auth ddl.Authority, name parser.ObjectName, jo
 	result := ReleasedOperatorEstimatorResult(identity.ID)
 	if d, ok := view.Catalog.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: identity.ID}); ok {
 		if d.RoutineKind != catalog.FunctionRoutine {
-			return 0, sqlError("42809", catalog.ObjectNameText(name)+" is not a function")
+			return 0, sqlstate.New("42809", catalog.ObjectNameText(name)+" is not a function")
 		}
 		result = d.Result
 		if err = ddl.Check(h, auth, access.Requirement{Object: ddl.ObjectRef(h, auth, d.Address()), Privileges: authorization.ExecutePrivilege}); err != nil {

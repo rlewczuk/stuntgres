@@ -485,12 +485,6 @@ func (e *Engine) CatalogRead() catalog.Read {
 	return e.Catalog.Current()
 }
 
-func SQLError(code, message string) error {
-	return &sqlstate.Error{
-		Severity: "ERROR", SeverityUnlocalized: "ERROR",
-		Code: code, Message: message,
-	}
-}
 func (e *Engine) Describe(op *session.Operation, stmt parser.Statement) (info Description, err error) {
 	scope, err := e.StartStatement(op)
 	if err != nil {
@@ -803,7 +797,7 @@ func resolveRelationSnapshot(auth AuthorizationView, name parser.ObjectName, uti
 			ns = temporaryNamespace(auth)
 		}
 		if ns == (ids.ObjectAddress{}) {
-			return ids.ObjectRef{}, SQLError("3F000", fmt.Sprintf(`schema "%s" does not exist`, name.Parts[0].Text))
+			return ids.ObjectRef{}, sqlstate.New("3F000", fmt.Sprintf(`schema "%s" does not exist`, name.Parts[0].Text))
 		}
 	}
 	path, err := LookupNamespacesSnapshot(auth, name, analyze.RelationLookup)
@@ -833,7 +827,7 @@ func ResolveRelationPathSnapshot(auth AuthorizationView, name parser.ObjectName,
 		}
 	}
 	if !ok {
-		return ids.ObjectRef{}, SQLError("42P01", fmt.Sprintf(`relation "%s" does not exist`, catalog.ObjectNameText(name)))
+		return ids.ObjectRef{}, sqlstate.New("42P01", fmt.Sprintf(`relation "%s" does not exist`, catalog.ObjectNameText(name)))
 	}
 	descriptor, exists := auth.definitionDescriptor(a)
 	d, valid := descriptor.(*catalog.Relation)
@@ -847,10 +841,6 @@ func ResolveRelationPathSnapshot(auth AuthorizationView, name parser.ObjectName,
 		}
 	}
 	return auth.ref(a), nil
-}
-
-func insertError(code, message string, pos parser.Position) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message, Position: strconv.Itoa(pos.Character)}
 }
 
 // FrameImporter fills one canonical frame and completes input CHECKs in lexical

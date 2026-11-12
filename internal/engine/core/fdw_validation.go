@@ -68,7 +68,7 @@ func (s *StatementScope) invokeFDWValidator(d *catalog.Procedure, frame *proc.Fr
 	// declared return type are otherwise ignored. Native void callbacks have
 	// their own genuine provider path and do not pass through this SQL check.
 	if value.IsNull() {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "XX000", Message: fmt.Sprintf("function %d returned NULL", d.Address().ObjectID)}
+		return sqlstate.New("XX000", fmt.Sprintf("function %d returned NULL", d.Address().ObjectID))
 	}
 	return nil
 }

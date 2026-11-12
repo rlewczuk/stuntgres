@@ -87,7 +87,7 @@ func TestTimeCodecFailures(t *testing.T) {
 		})
 	}
 	_, err := d.Input(context.Background(), "04:05 America/Bogus", -1)
-	if !reflect.DeepEqual(err, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: "time zone \"america/bogus\" not recognized"}) {
+	if !reflect.DeepEqual(err, sqlstate.New("22023", "time zone \"america/bogus\" not recognized")) {
 		t.Fatal(err)
 	}
 }
@@ -161,7 +161,7 @@ func TestTimePrecisionAndComparison(t *testing.T) {
 		t.Fatal(u, w, err)
 	}
 	_, _, err = d.ResolveModifiers(-1)
-	if !reflect.DeepEqual(err, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: "TIME(-1) precision must not be negative"}) {
+	if !reflect.DeepEqual(err, sqlstate.New("22023", "TIME(-1) precision must not be negative")) {
 		t.Fatal(err)
 	}
 	cmp, err := BindComparison(d, d, CollationRef{}, false)

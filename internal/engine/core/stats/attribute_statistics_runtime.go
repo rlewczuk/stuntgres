@@ -154,23 +154,23 @@ func attributeStatsAuthority[A Authority](h Host[A], auth A, r *catalog.Relation
 		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf(`cannot modify statistics for relation "%s"`, r.Name()), Detail: "This operation is not supported for " + catalog.RelationDiagnosticKind(r) + "s."}
 	}
 	if catalog.SharedRelation(r) {
-		return sqlError("0A000", "cannot modify statistics for shared relation")
+		return sqlstate.New("0A000", "cannot modify statistics for shared relation")
 	}
 	allowed, err := h.VacuumAllowedLocked(auth, r)
 	if err != nil {
 		return err
 	}
 	if !allowed {
-		return sqlError("42501", fmt.Sprintf("permission denied for %s %s", catalog.RelationDiagnosticKind(r), r.Name()))
+		return sqlstate.New("42501", fmt.Sprintf("permission denied for %s %s", catalog.RelationDiagnosticKind(r), r.Name()))
 	}
 	return nil
 }
 func attributeStatsColumn(r *catalog.Relation, a attributeStatsArguments, clear bool) (int, error) {
 	if a.has(2) && a.has(3) {
-		return 0, sqlError("22023", `cannot specify both "attname" and "attnum"`)
+		return 0, sqlstate.New("22023", `cannot specify both "attname" and "attnum"`)
 	}
 	if !a.has(2) && !a.has(3) {
-		return 0, sqlError("22023", `must specify either "attname" or "attnum"`)
+		return 0, sqlstate.New("22023", `must specify either "attname" or "attnum"`)
 	}
 	var name string
 	if a.has(2) {
@@ -192,7 +192,7 @@ func attributeStatsColumn(r *catalog.Relation, a attributeStatsArguments, clear 
 			}
 		}
 		if name == "" {
-			return 0, sqlError("42703", fmt.Sprintf(`column %d of relation "%s" does not exist`, n, r.Name()))
+			return 0, sqlstate.New("42703", fmt.Sprintf(`column %d of relation "%s" does not exist`, n, r.Name()))
 		}
 	}
 	for _, system := range []string{"ctid", "xmin", "cmin", "xmax", "cmax", "tableoid"} {
@@ -201,8 +201,8 @@ func attributeStatsColumn(r *catalog.Relation, a attributeStatsArguments, clear 
 			if clear {
 				verb = "clear statistics on"
 			}
-			return 0, sqlError("0A000", fmt.Sprintf(`cannot %s system column "%s"`, verb, name))
+			return 0, sqlstate.New("0A000", fmt.Sprintf(`cannot %s system column "%s"`, verb, name))
 		}
 	}
-	return 0, sqlError("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, name, r.Name()))
+	return 0, sqlstate.New("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, name, r.Name()))
 }

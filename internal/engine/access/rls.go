@@ -57,7 +57,7 @@ func RowSecuritySettingGuard(enabled bool, roles authorization.Read, d *catalog.
 	if err != nil {
 		return err
 	}
-	diagnostic := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: fmt.Sprintf(`query would be affected by row-level security policy for table "%s"`, d.Name())}
+	diagnostic := sqlstate.New("42501", fmt.Sprintf(`query would be affected by row-level security policy for table "%s"`, d.Name()))
 	if owner {
 		diagnostic.Hint = "To disable the policy for the table's owner, use ALTER TABLE NO FORCE ROW LEVEL SECURITY."
 	}
@@ -81,13 +81,13 @@ func AdjacentRowSecurityGroups(roles authorization.Read, d *catalog.Relation, pr
 }
 
 func AdjacentRowSecurityExpressionError() error {
-	return sqlError("0A000", "row-security policy expression enforcement is unsupported")
+	return sqlstate.New("0A000", "row-security policy expression enforcement is unsupported")
 }
 
 func AdjacentRowSecurityProposal(decision AdjacentRLSDisposition, table string) error {
 	switch decision {
 	case AdjacentRLSDefaultDeny:
-		return sqlError("42501", fmt.Sprintf(`new row violates row-level security policy for table "%s"`, table))
+		return sqlstate.New("42501", fmt.Sprintf(`new row violates row-level security policy for table "%s"`, table))
 	case AdjacentRLSNeedsExpressions:
 		return AdjacentRowSecurityExpressionError()
 	default:

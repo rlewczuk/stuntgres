@@ -5,6 +5,8 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // RecordAction records the inherited events of one action applied to before.
@@ -171,12 +173,12 @@ func (plan *InheritanceAlterPlan) OnlyCreatedConstraint(before, after *catalog.R
 	}
 	for _, fact := range after.Constraints.NotNull {
 		if !fact.NoInherit && !slices.ContainsFunc(before.Constraints.NotNull, func(old catalog.NotNullConstraint) bool { return old.Attribute == fact.Attribute }) {
-			return sqlError("42P16", "constraint must be added to child tables too")
+			return sqlstate.New("42P16", "constraint must be added to child tables too")
 		}
 	}
 	for _, fact := range after.Constraints.Check {
 		if !fact.NoInherit && !slices.ContainsFunc(before.Constraints.Check, func(old catalog.CheckConstraint) bool { return old.Name == fact.Name }) {
-			return sqlError("42P16", "constraint must be added to child tables too")
+			return sqlstate.New("42P16", "constraint must be added to child tables too")
 		}
 	}
 	return nil

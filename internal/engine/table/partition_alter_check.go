@@ -10,6 +10,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // The root binder is the sole authority for an inherited expression. Transfer
@@ -55,23 +57,23 @@ func preparePartitionChecks(h AlterHost, plan *InheritanceAlterPlan, auth ddl.Au
 		if existing >= 0 {
 			old := next.Constraints.Check[existing]
 			if old.NoInherit {
-				return result, sqlError("42P17", fmt.Sprintf(`constraint "%s" conflicts with non-inherited constraint on relation "%s"`, old.Name, child.Name()))
+				return result, sqlstate.New("42P17", fmt.Sprintf(`constraint "%s" conflicts with non-inherited constraint on relation "%s"`, old.Name, child.Name()))
 			}
 			equality := analyze.Binder{Consumer: analyze.ConsumerContext{CheckDefinitionEquality: true}}
 			if !equality.SameGroupExpression(expression, old.Expression) {
-				return result, sqlError("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, old.Name, child.Name()))
+				return result, sqlstate.New("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, old.Name, child.Name()))
 			}
 			if !source.NotEnforced && old.NotEnforced {
-				return result, sqlError("42P17", fmt.Sprintf(`constraint "%s" conflicts with NOT ENFORCED constraint on relation "%s"`, old.Name, child.Name()))
+				return result, sqlstate.New("42P17", fmt.Sprintf(`constraint "%s" conflicts with NOT ENFORCED constraint on relation "%s"`, old.Name, child.Name()))
 			}
 			if old.NotValid && !source.NotValid {
-				return result, sqlError("42P17", fmt.Sprintf(`constraint "%s" conflicts with NOT VALID constraint on relation "%s"`, old.Name, child.Name()))
+				return result, sqlstate.New("42P17", fmt.Sprintf(`constraint "%s" conflicts with NOT VALID constraint on relation "%s"`, old.Name, child.Name()))
 			}
 			ddl.Notice(h, "00000", fmt.Sprintf(`merging constraint "%s" with inherited definition`, old.Name))
 			continue // No new event: this action's contribution stops at this merge.
 		}
 		if catalog.RelationConstraintNameExists(&next, source.Name) {
-			return result, sqlError("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, source.Name, child.Name()))
+			return result, sqlstate.New("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, source.Name, child.Name()))
 		}
 		c := source
 		c.OID = 0

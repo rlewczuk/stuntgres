@@ -15,6 +15,8 @@ import (
 	"stuntgres/internal/engine/statistics"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // engineDomain is the domain of the engine that built auth, or nil for a view
@@ -97,7 +99,7 @@ func (e *Engine) temporaryNamespaceStagedLocked(auth AuthorizationView, c *sessi
 	}
 	if rights&authorization.TemporaryPrivilege == 0 {
 		db := auth.Catalog.MustDatabase(auth.Owner.DatabaseAddress())
-		return ids.ObjectRef{}, SQLError("42501", fmt.Sprintf(`permission denied to create temporary tables in database "%s"`, db.Name()))
+		return ids.ObjectRef{}, sqlstate.New("42501", fmt.Sprintf(`permission denied to create temporary tables in database "%s"`, db.Name()))
 	}
 	oid, err := e.Catalog.AllocateOIDLocked()
 	if err != nil {

@@ -14,6 +14,8 @@ import (
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // PgstattupleStats captures installed B-tree, hash and GIN statistics. Only the
@@ -167,13 +169,13 @@ func pgstattupleStatsTargetCheckable(v catalog.Read, target *catalog.Relation, t
 		return fmt.Errorf("stuntgres: invalid pgstattuple statistics operation")
 	}
 	if target.RelationKind != catalog.IndexRelation || target.SQLIndex == nil || target.SQLIndex.MethodIdentity() != method || parentPartitioned {
-		return sqlError("42809", fmt.Sprintf("relation \"%s\" is not a %s index", target.Name(), kind))
+		return sqlstate.New("42809", fmt.Sprintf("relation \"%s\" is not a %s index", target.Name(), kind))
 	}
 	if ns, ok := v.Namespace(target.Namespace()); ok && ns.Temporary != (ids.SessionToken{}) && ns.Temporary != token {
-		return sqlError("0A000", "cannot access temporary "+temporary+" of other sessions")
+		return sqlstate.New("0A000", "cannot access temporary "+temporary+" of other sessions")
 	}
 	if !target.SQLIndex.Valid {
-		return sqlError("55000", fmt.Sprintf("index \"%s\" is not valid", target.Name()))
+		return sqlstate.New("55000", fmt.Sprintf("index \"%s\" is not valid", target.Name()))
 	}
 	return nil
 }

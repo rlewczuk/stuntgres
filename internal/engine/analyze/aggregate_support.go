@@ -103,7 +103,7 @@ func (b *Binder) SelectAggregateSupport(view catalog.Read, reader catalog.Defini
 					// but no variadic mode. Lookup evidence diagnoses that
 					// incompatibility; it does not install executable support.
 					if identity.ID == 3970 && identity.Signature == "2281,2276" {
-						return SQLCallable{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42804", Message: "function " + catalog.ObjectNameText(name) + `(internal, "any") must accept VARIADIC ANY to be used in this aggregate`}
+						return SQLCallable{}, sqlstate.New("42804", "function "+catalog.ObjectNameText(name)+`(internal, "any") must accept VARIADIC ANY to be used in this aggregate`)
 					}
 				}
 			}
@@ -113,11 +113,11 @@ func (b *Binder) SelectAggregateSupport(view catalog.Read, reader catalog.Defini
 			code = "42725"
 			message = "function " + catalog.ObjectNameText(name) + "(" + strings.Join(names, ", ") + ") is not unique"
 		}
-		return SQLCallable{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message}
+		return SQLCallable{}, sqlstate.New(code, message)
 	}
 	selected := candidates[0]
 	if selected.Procedure.RoutineKind != catalog.FunctionRoutine {
-		return SQLCallable{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42883", Message: fmt.Sprintf("function %s(%s) does not exist", catalog.ObjectNameText(name), strings.Join(names, ", "))}
+		return SQLCallable{}, sqlstate.New("42883", fmt.Sprintf("function %s(%s) does not exist", catalog.ObjectNameText(name), strings.Join(names, ", ")))
 	}
 	return selected, nil
 }

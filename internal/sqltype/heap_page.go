@@ -15,7 +15,7 @@ type HeapPage struct {
 
 func ReadHeapPage(raw string) (HeapPage, error) {
 	if len(raw) < 24 {
-		return HeapPage{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: fmt.Sprintf("input page too small (%d bytes)", len(raw))}
+		return HeapPage{}, sqlstate.New("22023", fmt.Sprintf("input page too small (%d bytes)", len(raw)))
 	}
 	count := 0
 	if lower := int(native16(raw[12:])); lower > 24 {

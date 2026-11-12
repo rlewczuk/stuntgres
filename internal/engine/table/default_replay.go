@@ -10,6 +10,8 @@ import (
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // One replay decision over an already-bound, validated definition, not DEFAULT
@@ -109,7 +111,7 @@ func ValidateRestoredDefault(view catalog.Read, ref ids.ObjectRef, s *parser.Alt
 	slot, ok := d.Index[s.Column.Text]
 	if !ok || !(DefaultReplayDeferrable(d.ColumnMeta.Defaults[d.Attributes[slot]]) ||
 		retainedCastDefault(d.ColumnMeta.Defaults[d.Attributes[slot]])) {
-		return sqlError("0A000", "restore accepts only deferred captured-reference or regclass defaults")
+		return sqlstate.New("0A000", "restore accepts only deferred captured-reference or regclass defaults")
 	}
 	return nil
 }

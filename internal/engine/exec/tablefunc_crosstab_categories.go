@@ -73,7 +73,7 @@ func ConsumeCrosstabCategories(ctx context.Context, rows RowCursor, output sqlty
 			return nil, err
 		}
 		if value.IsNull() {
-			return nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22004", Message: "crosstab category value must not be null"}
+			return nil, sqlstate.New("22004", "crosstab category value must not be null")
 		}
 		category, err := value.Type().OutputWithEnvironment(ctx, value, output)
 		if err != nil {
@@ -81,7 +81,7 @@ func ConsumeCrosstabCategories(ctx context.Context, rows RowCursor, output sqlty
 		}
 		key := crosstabCategoryKey(category)
 		if _, exists := ordinals[key]; exists {
-			return nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42710", Message: "duplicate category name"}
+			return nil, sqlstate.New("42710", "duplicate category name")
 		}
 		ordinals[key] = len(ordinals)
 	}
@@ -98,7 +98,7 @@ func ConsumeCrosstabHash(ctx context.Context, rows RowCursor, result *sqltype.De
 		return nil, err
 	}
 	if len(categories) == 0 {
-		return nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "21000", Message: "crosstab categories query must return at least one row"}
+		return nil, sqlstate.New("21000", "crosstab categories query must return at least one row")
 	}
 	if width < 3 {
 		return nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: "invalid crosstab source data query", Detail: "The query must return at least 3 columns: row_name, category, and value."}

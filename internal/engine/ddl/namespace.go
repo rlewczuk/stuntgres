@@ -5,6 +5,8 @@ import (
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // StageObjectNamespace implements the generic lower catalog utility. Types,
@@ -56,7 +58,7 @@ func StageObjectNamespace(h Host, auth Authority, d catalog.Descriptor, destinat
 			if err != nil {
 				return ids.ObjectAddress{}, err
 			}
-			return ids.ObjectAddress{}, sqlError("42501", "must be superuser to set schema of "+description)
+			return ids.ObjectAddress{}, sqlstate.New("42501", "must be superuser to set schema of "+description)
 		}
 	} else {
 		if err := view.Check(auth, access.Requirement{Object: ObjectRef(h, auth, d.Address()), OwnerOnly: true, OwnerNoun: kind}); err != nil {
@@ -124,7 +126,7 @@ func StageObjectNamespace(h Host, auth Authority, d catalog.Descriptor, destinat
 		next = &n
 	}
 	if a := h.Stage().LookupName(catalog.DescriptorNameKey(next)); a != (ids.ObjectAddress{}) {
-		return ids.ObjectAddress{}, sqlError("42710", fmt.Sprintf("%s %q already exists in schema %q", kind, d.Name(), view.Catalog.MustNamespace(destination).Name()))
+		return ids.ObjectAddress{}, sqlstate.New("42710", fmt.Sprintf("%s %q already exists in schema %q", kind, d.Name(), view.Catalog.MustNamespace(destination).Name()))
 	}
 	if err := h.Stage().Replace(next); err != nil {
 		return ids.ObjectAddress{}, err

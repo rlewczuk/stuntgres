@@ -12,6 +12,8 @@ import (
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // RelationOptionsOnlyCandidate applies an ALTER TABLE whose actions only set
@@ -125,7 +127,7 @@ type AlterFinish struct {
 // candidate. A relationship-only statement stops before the no-op check.
 func FinishAlterCandidate(in AlterFinishInput) (AlterFinish, error) {
 	if catalog.HierarchyRelation(in.Old) && HasRelationOptions(in.Actions) && !PartitionConstraintActions(in.Old, in.Actions) {
-		return AlterFinish{}, sqlError("0A000", "altering partition hierarchies is unsupported")
+		return AlterFinish{}, sqlstate.New("0A000", "altering partition hierarchies is unsupported")
 	}
 	next := in.Next
 	if in.Prepared && next != in.Old {

@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // EnforceConstraintCandidate owns only the changed FK slice. The returned scan
@@ -15,9 +17,9 @@ func EnforceConstraintCandidate(a ddl.Allocator, old *catalog.Relation, name str
 	at := slices.IndexFunc(old.Constraints.ForeignKeys, func(f catalog.ForeignKeyConstraint) bool { return f.Name == name })
 	if at < 0 {
 		if catalog.RelationConstraintNameExists(old, name) {
-			return old, nil, sqlError("42809", fmt.Sprintf(`cannot alter enforceability of constraint "%s" of relation "%s"`, name, old.Name()))
+			return old, nil, sqlstate.New("42809", fmt.Sprintf(`cannot alter enforceability of constraint "%s" of relation "%s"`, name, old.Name()))
 		}
-		return old, nil, sqlError("42704", fmt.Sprintf(`constraint "%s" of relation "%s" does not exist`, name, old.Name()))
+		return old, nil, sqlstate.New("42704", fmt.Sprintf(`constraint "%s" of relation "%s" does not exist`, name, old.Name()))
 	}
 	if old.Constraints.ForeignKeys[at].NotEnforced == negative {
 		return old, nil, nil

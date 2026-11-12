@@ -46,7 +46,7 @@ func (p *CitextProvider) stagePatterns(stage Stage, ext *catalog.Extension, owne
 			}
 			proc := &catalog.Procedure{ObjectAddress: ext.Members[CitextPatternProcedureStart+kind*2+pair], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: name, Signature: CitextPatternSignature(typ.ID(), citextPatternRight(typ.ID(), pair)), RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: ids.OID(sqltype.Bool), Volatility: expr.Immutable, Strict: true, Display: catalog.RoutineDisplay{Language: catalog.InternalRoutineLanguage, Source: name}, Implementation: p}
 			if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-				return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf(`function "%s" already exists with same argument types`, name)}
+				return sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, name))
 			}
 			if err := stage.Create(proc); err != nil {
 				return err

@@ -74,7 +74,7 @@ func identityWant(t *testing.T, err error, update bool, reason string) {
 	if update {
 		verb, action, gerund = "update table", "updates", "updating"
 	}
-	want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P10", Message: "cannot " + verb + ` "identity_leaf"`}
+	want := sqlstate.New("42P10", "cannot "+verb+` "identity_leaf"`)
 	switch reason {
 	case "filter":
 		want.Detail = "Column used in the publication WHERE expression is not part of the replica identity."

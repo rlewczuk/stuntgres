@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func (v AuthorizationView) checkSequenceAny(ref ids.ObjectRef, mask authorization.Privileges) error {
@@ -20,7 +22,7 @@ func (v AuthorizationView) checkSequenceAny(ref ids.ObjectRef, mask authorizatio
 	if rights&mask != 0 {
 		return nil
 	}
-	return SQLError("42501", fmt.Sprintf("permission denied for sequence %s", d.Name()))
+	return sqlstate.New("42501", fmt.Sprintf("permission denied for sequence %s", d.Name()))
 }
 
 func (s *StatementScope) AcquireSequence(ref ids.ObjectRef, mode lock.Mode, reserveReplacement bool) error {

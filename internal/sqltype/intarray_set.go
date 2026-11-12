@@ -54,7 +54,7 @@ func validateIntarray(ctx context.Context, value Value) error {
 			return fmt.Errorf("foreign intarray element generation")
 		}
 		if entry.null {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22004", Message: "array must not contain nulls"}
+			return sqlstate.New("22004", "array must not contain nulls")
 		}
 	}
 	return nil

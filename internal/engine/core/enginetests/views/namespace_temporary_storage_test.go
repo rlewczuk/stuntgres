@@ -129,7 +129,7 @@ func TestPGNamespaceForeignTemporaryStorageExecution(t *testing.T) {
 				op.Done()
 			}
 			var diagnostic *sqlstate.Error
-			want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "cannot access temporary tables of other sessions"}
+			want := sqlstate.New("0A000", "cannot access temporary tables of other sessions")
 			if !errors.As(err, &diagnostic) || !reflect.DeepEqual(diagnostic, want) || e.Catalog.State != before || e.Visibility.CommitSeq() != sequence || e.Catalog.NextOID() != oid || e.Catalog.NextRevision() != revision || peer.TemporaryNamespace != (ids.ObjectAddress{}) || peer.Transactions.AccessedTemporary {
 				t.Fatal("foreign physical execution boundary/atomicity", prepared, err)
 			}
@@ -172,7 +172,7 @@ func TestPGNamespaceForeignTemporaryStorageTargets(t *testing.T) {
 				op.Done()
 			}
 			var diagnostic *sqlstate.Error
-			want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "cannot access temporary tables of other sessions"}
+			want := sqlstate.New("0A000", "cannot access temporary tables of other sessions")
 			if !errors.As(err, &diagnostic) || !reflect.DeepEqual(diagnostic, want) || e.Catalog.State != before || e.Visibility.CommitSeq() != sequence || e.Catalog.NextOID() != oid || e.Catalog.NextRevision() != revision || e.Storage.Relations[foreign.Address()] != store || !storage.SameVersionRoot(store.Versions, root) || store.Ends != ends || peer.Transactions.AccessedTemporary {
 				t.Fatal("foreign target changed owner state or rejection boundary", query, prepared, err)
 			}
@@ -194,7 +194,7 @@ func TestPGNamespaceForeignTemporaryStorageTargets(t *testing.T) {
 		err = scope.Finish(err)
 		op.Done()
 		var diagnostic *sqlstate.Error
-		want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "cannot access temporary tables of other sessions"}
+		want := sqlstate.New("0A000", "cannot access temporary tables of other sessions")
 		if !errors.As(err, &diagnostic) || !reflect.DeepEqual(diagnostic, want) || count != 0 || output.Len() != 0 || e.Catalog.State != before || e.Visibility.CommitSeq() != sequence || e.Catalog.NextOID() != oid || e.Catalog.NextRevision() != revision || e.Storage.Relations[foreign.Address()] != store || !storage.SameVersionRoot(store.Versions, root) || store.Ends != ends || peer.Transactions.AccessedTemporary {
 			t.Fatal("foreign COPY changed owner state or emitted rows", query, count, err)
 		}

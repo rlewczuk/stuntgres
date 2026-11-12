@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // A keyless physical cleanup may be followed immediately by the captured,
@@ -22,7 +24,7 @@ func PrepareDeferredPhysicalPrimary(e *core.Engine, op *session.Operation, raw *
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
 	if !core.PartitionConstraintReplayImport(e, op, auth) || !pair.Holds(auth.RoleRecord, auth.Catalog) || created[pair.Ref.Address] != pair.Ref || pair.Ref.Epoch != auth.Catalog.Epoch() {
-		return nil, core.SQLError("0A000", table.RestorePhysicalNotNullBoundary)
+		return nil, sqlstate.New("0A000", table.RestorePhysicalNotNullBoundary)
 	}
 	ref, err := e.ResolveRelationReference(auth, raw.Name, false)
 	if err != nil {

@@ -97,7 +97,7 @@ type Capture[A Authority[A]] struct {
 func CaptureConfiguration[A Authority[A]](ctx context.Context, read catalog.Read, oid uint32) (Capture[A], error) {
 	config, ok := read.TSConfiguration(ids.ObjectAddress{ClassID: ids.TSConfigurationClassID, ObjectID: ids.OID(oid)})
 	if !ok {
-		return Capture[A]{}, sqlError("XX000", fmt.Sprintf("cache lookup failed for text search configuration %d", oid))
+		return Capture[A]{}, sqlstate.New("XX000", fmt.Sprintf("cache lookup failed for text search configuration %d", oid))
 	}
 	if err := (catalog.TSConfigurationProvider{}).Validate(read, config); err != nil {
 		return Capture[A]{}, err

@@ -4,6 +4,8 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // SameStatementUsage compares parameter Usages exactly, including the
@@ -71,7 +73,7 @@ func CheckSignature(expected, actual Signature) error {
 	if lifetimeChanged {
 		for _, t := range expected.Parameters.Types {
 			if StatementCatalogType(t.Type) {
-				return sqlError("0A000", "cached plan must not change parameter type")
+				return sqlstate.New("0A000", "cached plan must not change parameter type")
 			}
 		}
 	}
@@ -86,14 +88,14 @@ func CheckSignature(expected, actual Signature) error {
 		}
 	}
 	if changed {
-		return sqlError("0A000", "cached plan must not change result type")
+		return sqlstate.New("0A000", "cached plan must not change result type")
 	}
 	if expected.Parameters.Count != actual.Parameters.Count || len(expected.Parameters.Types) != len(actual.Parameters.Types) {
-		return sqlError("0A000", "cached plan must not change parameter type")
+		return sqlstate.New("0A000", "cached plan must not change parameter type")
 	}
 	for i, t := range expected.Parameters.Types {
 		if !SameStatementUsage(t, actual.Parameters.Types[i]) {
-			return sqlError("0A000", "cached plan must not change parameter type")
+			return sqlstate.New("0A000", "cached plan must not change parameter type")
 		}
 	}
 	return nil

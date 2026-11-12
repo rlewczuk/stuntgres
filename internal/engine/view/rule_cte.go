@@ -8,6 +8,8 @@ import (
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // The original definition remains the provider key and SQL/output authority.
@@ -25,17 +27,17 @@ func RuleCTEProgramError(program RuleProgram) error {
 		return nil
 	}
 	if len(program.Commands) == 0 {
-		return sqlError("0A000", "DO INSTEAD NOTHING rules are not supported for data-modifying statements in WITH")
+		return sqlstate.New("0A000", "DO INSTEAD NOTHING rules are not supported for data-modifying statements in WITH")
 	}
 	for _, command := range program.Commands {
 		switch command.Source {
 		case RuleConditionalInstead:
-			return sqlError("0A000", "conditional DO INSTEAD rules are not supported for data-modifying statements in WITH")
+			return sqlstate.New("0A000", "conditional DO INSTEAD rules are not supported for data-modifying statements in WITH")
 		case RuleAlso:
-			return sqlError("0A000", "DO ALSO rules are not supported for data-modifying statements in WITH")
+			return sqlstate.New("0A000", "DO ALSO rules are not supported for data-modifying statements in WITH")
 		}
 	}
-	return sqlError("0A000", "multi-statement DO INSTEAD rules are not supported for data-modifying statements in WITH")
+	return sqlstate.New("0A000", "multi-statement DO INSTEAD rules are not supported for data-modifying statements in WITH")
 }
 
 // All original bodies have completed ordinary typed analysis and parameter

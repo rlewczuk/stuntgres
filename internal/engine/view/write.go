@@ -147,7 +147,7 @@ func BindViewWrite(owner *catalog.Owner, view catalog.Read, replica bool, restri
 			break
 		}
 		if seen[ref] {
-			return sqlError("42P17", fmt.Sprintf("infinite recursion detected in rules for relation %q", d.Name()))
+			return sqlstate.New("42P17", fmt.Sprintf("infinite recursion detected in rules for relation %q", d.Name()))
 		}
 		seen[ref] = true
 		project, sourceNode, predicates, reason := stored.ViewWriteShape(d)
@@ -206,7 +206,7 @@ func BindViewWrite(owner *catalog.Owner, view catalog.Read, replica bool, restri
 						partial = len(b.ArrayTargets) != 0 && b.ArrayTargets[i] != nil && b.ArrayTargets[j] != nil
 					}
 					if !partial {
-						return sqlError("42601", fmt.Sprintf("multiple assignments to same column %q", source.Columns[prior].Name))
+						return sqlstate.New("42601", fmt.Sprintf("multiple assignments to same column %q", source.Columns[prior].Name))
 					}
 				}
 			}
@@ -530,7 +530,7 @@ func lowerViewWrite(owner *catalog.Owner, view catalog.Read, b *analyze.Binding,
 				}
 				output, ok := stored.ViewDirectColumn(w.outputs[slot])
 				if !ok {
-					return sqlError("42P10", "there is no unique or exclusion constraint matching the ON CONFLICT specification")
+					return sqlstate.New("42P10", "there is no unique or exclusion constraint matching the ON CONFLICT specification")
 				}
 				conflict.Keys[i].Attribute = w.BaseRelation.Attributes[output.Slot]
 			} else if key.Expression != nil {

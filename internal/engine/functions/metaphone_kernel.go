@@ -1,6 +1,10 @@
 package functions
 
-import "context"
+import (
+	"context"
+
+	"stuntgres/internal/sqlstate"
+)
 
 /*
 Metaphone, ported to bounded Go buffers and byte lookaround on 2026-10-15.
@@ -55,13 +59,13 @@ func MetaphoneCode(ctx context.Context, source string, limit int32) (string, err
 		return "", nil
 	}
 	if len(source) > 255 {
-		return "", sqlError("22023", "argument exceeds the maximum length of 255 bytes")
+		return "", sqlstate.New("22023", "argument exceeds the maximum length of 255 bytes")
 	}
 	if limit > 255 {
-		return "", sqlError("22023", "output exceeds the maximum length of 255 bytes")
+		return "", sqlstate.New("22023", "output exceeds the maximum length of 255 bytes")
 	}
 	if limit <= 0 {
-		return "", sqlError("2200F", "output cannot be empty string")
+		return "", sqlstate.New("2200F", "output cannot be empty string")
 	}
 	at := func(i int) byte {
 		if i < 0 || i >= len(source) {

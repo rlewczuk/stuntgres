@@ -4,6 +4,8 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // WindowSignature is a resolved window-function call: its coerced inputs and
@@ -201,7 +203,7 @@ func resolveWindowOffsetSignature(b AggregateBinder, raw parser.AggregateExpr, n
 		return
 	}
 	if decision == UnknownPolymorphic {
-		err = sqlError("42804", "could not determine polymorphic type because input has type unknown")
+		err = sqlstate.New("42804", "could not determine polymorphic type because input has type unknown")
 		return
 	}
 	// Coerce in argument order, so reused parameter occurrence diagnostics agree
@@ -276,7 +278,7 @@ func resolveWindowValueSignature(b AggregateBinder, raw parser.AggregateExpr, na
 		err = ResolutionError(name, raw.Pos, types, false)
 		return
 	case UnknownPolymorphic:
-		err = sqlError("42804", "could not determine polymorphic type because input has type unknown")
+		err = sqlstate.New("42804", "could not determine polymorphic type because input has type unknown")
 		return
 	}
 	value = arguments[0].Expression

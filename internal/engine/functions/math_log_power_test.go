@@ -84,7 +84,7 @@ func TestMathFourArgumentTraversal(t *testing.T) {
 	if !errors.As(err, &diagnostic) || diagnostic.Context != wrapper.WrapperContext || diagnostic.Position != "" || diagnostic.Code != "2201E" {
 		t.Fatal(err)
 	}
-	child := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22003", Message: "child failure"}
+	child := sqlstate.New("22003", "child failure")
 	wrapper.Args[0] = functionTestArgument{Info: expr.Info{Usage: d.Usage()}, err: child}
 	_, err = wrapper.Eval(ctx)
 	if err != child || child.Context != "" {

@@ -36,10 +36,10 @@ func (f *copyAliasInputFailure) ResolveRegclass(ctx context.Context, _ string) (
 }
 
 func TestCopyFilterAliasProvenance(t *testing.T) {
-	missing := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P01", Message: `relation "missing" does not exist`}
+	missing := sqlstate.New("42P01", `relation "missing" does not exist`)
 	soft := sqlstate.SoftInputError(missing)
-	primitive := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22P02", Message: "bad primitive input"}
-	typmod := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: "bad type modifier"}
+	primitive := sqlstate.New("22P02", "bad primitive input")
+	typmod := sqlstate.New("22023", "bad type modifier")
 	for _, tc := range []struct {
 		name string
 		err  error

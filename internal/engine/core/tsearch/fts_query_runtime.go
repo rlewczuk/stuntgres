@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Rewrite is ts_rewrite with its rules from text's query.
@@ -40,7 +42,7 @@ func textSearchSQL[A Authority[A]](spi Host[A], text string, readOnlySPI bool, c
 				return exec.RewriteSQLDiagnostic(err, text)
 			}
 		}
-		return sqlError("42P11", "cannot open multi-query plan as cursor")
+		return sqlstate.New("42P11", "cannot open multi-query plan as cursor")
 	}
 	statement := statements[0]
 	// SPI rejects non-cursor command kinds before its read-only plan check.
@@ -60,10 +62,10 @@ func (q *textSearchQuery[A]) NestedCommand(parser.Statement) (bool, error) { ret
 
 func (q *textSearchQuery[A]) NestedAnalyzed(statement parser.Statement) error {
 	if !q.host.NestedCursorStatement(statement) {
-		return sqlError("42P11", "cannot open "+q.host.NestedCommandTag(statement)+" query as cursor")
+		return sqlstate.New("42P11", "cannot open "+q.host.NestedCommandTag(statement)+" query as cursor")
 	}
 	if tag := q.host.NestedReadOnlyViolation(statement); tag != "" {
-		return exec.RewriteSQLDiagnostic(sqlError("0A000", tag+" is not allowed in a non-volatile function"), q.text)
+		return exec.RewriteSQLDiagnostic(sqlstate.New("0A000", tag+" is not allowed in a non-volatile function"), q.text)
 	}
 	return nil
 }

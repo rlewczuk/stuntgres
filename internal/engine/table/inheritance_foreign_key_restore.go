@@ -10,6 +10,8 @@ import (
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // A valid FK to an ordinary descendant cannot live in its ancestor's CREATE:
@@ -196,7 +198,7 @@ func InheritedForeignKeyShape(raw *parser.AlterTable) (bool, error) {
 	}
 	foreign := raw.Actions[0].ForeignKey
 	if !raw.Only || raw.IfExists || len(raw.Name.Parts) != 2 || len(foreign.Target.Parts) != 2 || foreign.Name.Text == "" || len(foreign.Columns) == 0 {
-		return false, sqlError("0A000", RestoreInheritedForeignKeyBoundary)
+		return false, sqlstate.New("0A000", RestoreInheritedForeignKeyBoundary)
 	}
 	if raw.Name.Parts[0].Text == foreign.Target.Parts[0].Text && raw.Name.Parts[1].Text == foreign.Target.Parts[1].Text {
 		return false, nil
@@ -210,7 +212,7 @@ func InheritedForeignKeyShape(raw *parser.AlterTable) (bool, error) {
 // This is not a general valid ALTER whitelist; the source's owner must
 // declare it, and every index of the target is recorded as observed.
 func CaptureInheritedForeignKey(view access.View, env access.Environment, sourceRef, targetRef ids.ObjectRef, created map[ids.ObjectAddress]ids.ObjectRef, foreign parser.ForeignKeyConstraint, pending *RestoredForeignKeys) error {
-	reject := func() error { return sqlError("0A000", RestoreInheritedForeignKeyBoundary) }
+	reject := func() error { return sqlstate.New("0A000", RestoreInheritedForeignKeyBoundary) }
 	source, sourceOK := view.Catalog.Relation(sourceRef.Address)
 	target, targetOK := view.Catalog.Relation(targetRef.Address)
 	if !sourceOK || !targetOK || created[sourceRef.Address] != sourceRef || created[targetRef.Address] != targetRef || source.RelationKind != catalog.TableRelation || target.RelationKind != catalog.TableRelation || source.Partition != nil || source.Membership != nil || target.Partition != nil || target.Membership != nil || sourceRef == targetRef || !InheritedForeignKeyDescendant(view.Catalog, target, source.Address()) {

@@ -29,7 +29,7 @@ func CheckRoutineReplacementKind(previous *Procedure, kind RoutineKind) *sqlstat
 // Callers retain eligibility, input/default checks, Hint formatting and publication.
 func CheckRoutineReplacementResult(previous *Procedure, result ids.OID, returnsSet bool, next *proc.Definition) *sqlstate.Error {
 	if previous.Result != result || previous.ReturnsSet() != returnsSet {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P13", Message: "cannot change return type of existing function"}
+		return sqlstate.New("42P13", "cannot change return type of existing function")
 	}
 	mismatch := false
 	if old := previous.RoutineDefinition(); result == 2249 && old != nil && old.DerivedResult() {

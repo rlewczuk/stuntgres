@@ -16,13 +16,13 @@ func ValidateTablespaceLocation(location string) (string, error) {
 		location = path.Clean(location)
 	}
 	if strings.ContainsRune(location, '\'') {
-		return location, sqlError("42602", "tablespace location cannot contain single quotes")
+		return location, sqlstate.New("42602", "tablespace location cannot contain single quotes")
 	}
 	if !path.IsAbs(location) {
-		return location, sqlError("42P17", "tablespace location must be an absolute path")
+		return location, sqlstate.New("42P17", "tablespace location must be an absolute path")
 	}
 	if len(location) > tablespaceLocationLimit {
-		return location, sqlError("42P17", "tablespace location \""+location+"\" is too long")
+		return location, sqlstate.New("42P17", "tablespace location \""+location+"\" is too long")
 	}
 	return location, nil
 }
@@ -34,7 +34,7 @@ func ValidateTablespaceName(name string, existing bool) error {
 		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42939", Message: "unacceptable tablespace name \"" + name + "\"", Detail: "The prefix \"pg_\" is reserved for system tablespaces."}
 	}
 	if existing {
-		return sqlError("42710", "tablespace \""+name+"\" already exists")
+		return sqlstate.New("42710", "tablespace \""+name+"\" already exists")
 	}
 	return nil
 }

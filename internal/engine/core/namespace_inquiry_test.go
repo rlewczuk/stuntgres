@@ -17,6 +17,8 @@ import (
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/settings"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func TestNamespaceIdentityStagedAuthorityAndFinishVeto(t *testing.T) {
@@ -35,7 +37,7 @@ func TestNamespaceIdentityStagedAuthorityAndFinishVeto(t *testing.T) {
 			}
 			failure := error(context.Canceled)
 			if prior {
-				failure = core.SQLError("22012", "division by zero")
+				failure = sqlstate.New("22012", "division by zero")
 			}
 			defer scope.Finish(context.Canceled)
 			base := e.Catalog.State

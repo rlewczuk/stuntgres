@@ -149,5 +149,5 @@ func CheckRowSecurity(p *RLSProgram, c *Context, row []sqltype.Value) error {
 	if name != "" {
 		message = fmt.Sprintf(`new row violates row-level security policy "%s" for table "%s"`, name, p.Table)
 	}
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: message}
+	return sqlstate.New("42501", message)
 }

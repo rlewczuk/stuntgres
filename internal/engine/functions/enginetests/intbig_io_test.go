@@ -105,7 +105,7 @@ func TestIntbigGkeyIOBinding(t *testing.T) {
 				}
 				value, err := counted.Eval(&exec.Context{EvalStatement: exec.EvalStatement{Context: t.Context()}})
 				var diagnostic *sqlstate.Error
-				want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "cannot accept a value of type intbig_gkey"}
+				want := sqlstate.New("0A000", "cannot accept a value of type intbig_gkey")
 				if calls != 1 || value.Type() != nil || !errors.As(err, &diagnostic) || !reflect.DeepEqual(diagnostic, want) {
 					t.Fatal("genuine cstring kernel did not reject exactly once", calls, value, diagnostic, err)
 				}

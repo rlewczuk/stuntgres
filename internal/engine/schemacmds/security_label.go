@@ -20,7 +20,7 @@ import (
 // utilityError is the positionless SQL error shared by COMMENT and SECURITY
 // LABEL: target resolution is a runtime decision with no expression position.
 func utilityError(code, message string) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message}
+	return sqlstate.New(code, message)
 }
 
 // Provider selection precedes target lookup and ownership. The target lock and

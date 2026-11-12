@@ -30,7 +30,7 @@ func bindInsertInput(b *Binding, binder *Binder, auth Authority, s *parser.Inser
 		}
 		width := len(firstList.raw)
 		if width > len(b.Relation.Columns) {
-			return insertError("42601", "INSERT has more expressions than target columns", firstList.raw[len(b.Relation.Columns)].SourcePosition())
+			return sqlstate.NewAt("42601", "INSERT has more expressions than target columns", firstList.raw[len(b.Relation.Columns)].SourcePosition().Character)
 		}
 		b.Targets = make([]int, width)
 		for i := range b.Targets {
@@ -106,10 +106,10 @@ func bindInsertInput(b *Binding, binder *Binder, auth Authority, s *parser.Inser
 			return expr.ErrorAt("42601", "VALUES lists must all be the same length", pos)
 		}
 		if len(row) > len(b.Targets) {
-			return insertError("42601", "INSERT has more expressions than target columns", row[len(b.Targets)].SourcePosition())
+			return sqlstate.NewAt("42601", "INSERT has more expressions than target columns", row[len(b.Targets)].SourcePosition().Character)
 		}
 		if rowIndex == 0 && len(s.Targets) != 0 && len(row) < len(b.Targets) {
-			return insertError("42601", "INSERT has more target columns than expressions", s.Targets[len(row)].Pos)
+			return sqlstate.NewAt("42601", "INSERT has more target columns than expressions", s.Targets[len(row)].Pos.Character)
 		}
 		b.Expressions[rowIndex] = make([]expr.Expr, len(row))
 		stringRow := binder.Target.mergeInput

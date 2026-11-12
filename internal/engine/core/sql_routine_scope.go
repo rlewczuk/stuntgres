@@ -14,6 +14,8 @@ import (
 	"stuntgres/internal/engine/visibility"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // This is a native active-body safety bound, not PostgreSQL's byte-valued
@@ -22,7 +24,7 @@ const maxSQLRoutineDepth = 128
 
 func (s *StatementScope) enterSQLRoutine() error {
 	if s.activeSQLRoutineDepth >= maxSQLRoutineDepth {
-		return SQLError("54001", "stack depth limit exceeded")
+		return sqlstate.New("54001", "stack depth limit exceeded")
 	}
 	s.activeSQLRoutineDepth++
 	return nil

@@ -9,6 +9,8 @@ import (
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func (b *Binder) bindSelectedGinEnumComparison(raw parser.FunctionExpr, selected sqlCallableSelection) (expr.Expr, error) {
@@ -47,7 +49,7 @@ func (b *Binder) bindSelectedGinEnumComparison(raw parser.FunctionExpr, selected
 				target = selected.Targets[i]
 			}
 			if target.Type == nil {
-				return nil, sqlError("42804", "could not determine polymorphic type because input has type unknown")
+				return nil, sqlstate.New("42804", "could not determine polymorphic type because input has type unknown")
 			}
 			args[i], err = b.CoerceConditional(operand, target, "function")
 			if err != nil {

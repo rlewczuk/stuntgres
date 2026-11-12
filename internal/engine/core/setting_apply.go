@@ -30,7 +30,7 @@ func (e *Engine) applySetting(ctx context.Context, op *session.Operation, owner 
 	}()
 	// Resolve names first, but reject parallel mutation before access/parsing.
 	if exec.InParallelOperation(ctx) {
-		return "", SQLError("25000", fmt.Sprintf(`parameter "%s" cannot be set during a parallel operation`, settings.DisplayName(d.Name)))
+		return "", sqlstate.New("25000", fmt.Sprintf(`parameter "%s" cannot be set during a parallel operation`, settings.DisplayName(d.Name)))
 	}
 	if err := restrictedParameter(op, d.Name); err != nil {
 		return "", err
@@ -173,10 +173,10 @@ func isCurrentTransactionSetting(name string) bool {
 func settingActionEligibility(d settings.Definition, input *string, action session.SettingAction) error {
 	if isCurrentTransactionSetting(d.Name) {
 		if input == nil {
-			return SQLError("0A000", fmt.Sprintf(`parameter "%s" cannot be reset`, d.Name))
+			return sqlstate.New("0A000", fmt.Sprintf(`parameter "%s" cannot be reset`, d.Name))
 		}
 		if action == session.SettingSave {
-			return SQLError("0A000", fmt.Sprintf(`parameter "%s" cannot be set locally in functions`, d.Name))
+			return sqlstate.New("0A000", fmt.Sprintf(`parameter "%s" cannot be set locally in functions`, d.Name))
 		}
 	}
 	return nil
@@ -186,7 +186,7 @@ func settingActionEligibility(d settings.Definition, input *string, action sessi
 // ExecSetVariableStmt. set_config reaches the named guard in applySetting.
 func parallelSettingCommandEligibility(ctx context.Context, stmt parser.Statement) error {
 	if exec.InParallelOperation(ctx) {
-		return SQLError("25000", "cannot execute "+RoutineCommandTag(stmt)+" during a parallel operation")
+		return sqlstate.New("25000", "cannot execute "+RoutineCommandTag(stmt)+" during a parallel operation")
 	}
 	return nil
 }

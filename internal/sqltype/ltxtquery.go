@@ -24,7 +24,7 @@ type ltxtqueryPayload struct {
 }
 
 func ltxtqueryError(code, message string) error {
-	err := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message}
+	err := sqlstate.New(code, message)
 	if code == "XX000" {
 		return err
 	}

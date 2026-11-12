@@ -21,7 +21,7 @@ func DropTargets(auth ddl.Authority, view access.View, s *parser.DropExtension, 
 		address := view.Catalog.NameAddress(ids.NameKey{ClassID: ids.ExtensionClassID, Name: name.Text})
 		if address == (ids.ObjectAddress{}) {
 			if !s.IfExists {
-				return nil, sqlError("42704", fmt.Sprintf(`extension "%s" does not exist`, name.Text))
+				return nil, sqlstate.New("42704", fmt.Sprintf(`extension "%s" does not exist`, name.Text))
 			}
 			notice(sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf(`extension "%s" does not exist, skipping`, name.Text)})
 			continue

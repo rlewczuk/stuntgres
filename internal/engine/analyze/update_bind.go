@@ -3,6 +3,8 @@ package analyze
 import (
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Transform FROM, WHERE, RETURNING (output fallback), then RHS/destinations.
@@ -64,7 +66,7 @@ func bindUpdate(b *Binding, binder *Binder, s *parser.Update) error {
 		return err
 	}
 	if s.CurrentOf != nil && b.Relation.View != nil {
-		return sqlError("0A000", "WHERE CURRENT OF on a view is not implemented")
+		return sqlstate.New("0A000", "WHERE CURRENT OF on a view is not implemented")
 	}
 	return nil
 }

@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // LookupStatistics uses the ordinary statistics search policy, including explicit
@@ -31,7 +33,7 @@ func LookupStatistics(h interface {
 			return d, nil
 		}
 	}
-	return nil, sqlError("42704", fmt.Sprintf(`statistics object "%s" does not exist`, catalog.ObjectNameText(name)))
+	return nil, sqlstate.New("42704", fmt.Sprintf(`statistics object "%s" does not exist`, catalog.ObjectNameText(name)))
 }
 
 func StageRenameStatistics(h StatisticsHost, auth Authority, s *parser.AlterStatisticsRename) error {
@@ -48,7 +50,7 @@ func StageRenameStatistics(h StatisticsHost, auth Authority, s *parser.AlterStat
 	next := *d
 	next.ObjectName = s.NewName.Text
 	if h.Stage().LookupName(catalog.DescriptorNameKey(&next)) != (ids.ObjectAddress{}) {
-		return sqlError("42710", fmt.Sprintf(`statistics object "%s" already exists in schema "%s"`, next.Name(), h.AccessView(auth).Catalog.MustNamespace(d.Namespace()).Name()))
+		return sqlstate.New("42710", fmt.Sprintf(`statistics object "%s" already exists in schema "%s"`, next.Name(), h.AccessView(auth).Catalog.MustNamespace(d.Namespace()).Name()))
 	}
 	h.AddDomainBase(d)
 	next.ObjectRevision, err = h.Revision()

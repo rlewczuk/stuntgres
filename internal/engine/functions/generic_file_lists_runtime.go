@@ -3,6 +3,8 @@ package functions
 import (
 	"path"
 	"strings"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // GenericFileListRuntime borrows statement-local role and settings authority.
@@ -32,14 +34,14 @@ func CheckGenericFileListPath(dirname, dataDirectory, logDirectory string, privi
 			return root != "" && (dirname == root || strings.HasPrefix(dirname, root+"/"))
 		}
 		if !prefix(dataDirectory) && !(path.IsAbs(logDirectory) && prefix(logDirectory)) {
-			return dirname, sqlError("42501", "absolute path not allowed")
+			return dirname, sqlstate.New("42501", "absolute path not allowed")
 		}
 	} else if dirname == ".." || strings.HasPrefix(dirname, "../") {
-		return dirname, sqlError("42501", "path must be in or below the data directory")
+		return dirname, sqlstate.New("42501", "path must be in or below the data directory")
 	}
 	return dirname, nil
 }
 
 func GenericFileListUnsupported(kind GenericFileListKind) error {
-	return sqlError("0A000", kind.Name()+" physical directory listing is unsupported in embedded mode")
+	return sqlstate.New("0A000", kind.Name()+" physical directory listing is unsupported in embedded mode")
 }

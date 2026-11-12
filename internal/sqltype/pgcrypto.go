@@ -253,7 +253,7 @@ func (p PgcryptoPlan) Evaluate(ctx context.Context, notice func(sqlstate.Error),
 	}
 	newHash, blockSize := cryptoHash(name)
 	if newHash == nil {
-		return Value{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: fmt.Sprintf("Cannot use \"%s\": No such hash algorithm", name)}
+		return Value{}, sqlstate.New("22023", fmt.Sprintf("Cannot use \"%s\": No such hash algorithm", name))
 	}
 	raw := func(v Value) (string, error) {
 		if p.input == Bytea {
@@ -326,7 +326,7 @@ func (p PgcryptoPlan) PrepareRandomBytes(values ...Value) (int, bool, error) {
 		return 0, false, err
 	}
 	if count < 1 || count > 1024 {
-		return 0, false, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "39000", Message: "Length not in range"}
+		return 0, false, sqlstate.New("39000", "Length not in range")
 	}
 	return int(count), false, nil
 }
@@ -348,5 +348,5 @@ func pgcryptoSaltAlgorithmEqual(raw, lower string) bool {
 }
 
 func pgcryptoError(code, message string) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message}
+	return sqlstate.New(code, message)
 }

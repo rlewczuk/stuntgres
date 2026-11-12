@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/visibility"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // LatestRowSource is the locked state a latest-row read decides over: the
@@ -87,7 +89,7 @@ func (src LatestRowSource) movementConflict(row storage.RowVersion) error {
 	}
 	if ends := src.Store.Ends; ends != nil {
 		if end, ok := ends.Lookup(row.Row, row.Version); ok && end.End <= src.CommitSeq && end.Moved {
-			return sqlError("40001", "tuple to be locked was already moved to another partition due to concurrent update")
+			return sqlstate.New("40001", "tuple to be locked was already moved to another partition due to concurrent update")
 		}
 	}
 	return nil

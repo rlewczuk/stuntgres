@@ -108,7 +108,7 @@ func PlanOwned(view access.View, stmt parser.Statement, describe func(ids.Object
 		if reassign {
 			noun = "reassign ownership of objects owned by"
 		}
-		return OwnedPlan{}, sqlError("2BP01", fmt.Sprintf(`cannot %s role %s because they are required by the database system`, noun, role.Name))
+		return OwnedPlan{}, sqlstate.New("2BP01", fmt.Sprintf(`cannot %s role %s because they are required by the database system`, noun, role.Name))
 	}
 	plan.Sources = sources
 	if reassign && len(sources) == 1 && sources[plan.Target] {

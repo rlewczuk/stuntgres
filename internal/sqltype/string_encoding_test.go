@@ -47,7 +47,7 @@ func TestStringEncodingNames(t *testing.T) {
 		name := pgencoding18.Name(id)
 		if id != 8 && id != 9 && id != 16 && id != 29 {
 			_, err := stringToASCII(context.Background(), "", id)
-			d := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "encoding conversion from " + name + " to ASCII not supported"}
+			d := sqlstate.New("0A000", "encoding conversion from "+name+" to ASCII not supported")
 			stringEncodingUnitDiagnostic(t, err, d)
 		}
 	}
@@ -156,7 +156,7 @@ func TestStringEncodingPlans(t *testing.T) {
 		} else if n >= 0xd800 {
 			message = fmt.Sprintf("requested character not valid for encoding: %d", n)
 		}
-		stringEncodingUnitDiagnostic(t, err, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message})
+		stringEncodingUnitDiagnostic(t, err, sqlstate.New(code, message))
 	}
 }
 

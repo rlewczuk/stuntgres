@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // StageAlterSchema stages ALTER SCHEMA RENAME TO or OWNER TO. It returns
@@ -21,7 +23,7 @@ func StageAlterSchema(h Host, auth Authority, s *parser.AlterSchema) (bool, erro
 	next := *old
 	if s.NewName != "" {
 		if _, ok := view.Catalog.LookupName(ids.NameKey{ClassID: ids.NamespaceClassID, Name: s.NewName}); ok {
-			return false, sqlError("42P06", fmt.Sprintf(`schema "%s" already exists`, s.NewName))
+			return false, sqlstate.New("42P06", fmt.Sprintf(`schema "%s" already exists`, s.NewName))
 		}
 		if err = checkSchemaOwner(h, auth, old); err != nil {
 			return false, err

@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/settings"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // ParameterProvider validates parameter ACL identities against the engine's
@@ -39,7 +41,7 @@ func CanonicalGrantParameter(registry settings.Registry, name string) (string, e
 	if settings.CustomName(key) {
 		return key, nil
 	}
-	return "", sqlError("42704", fmt.Sprintf(`unrecognized configuration parameter "%s"`, name))
+	return "", sqlstate.New("42704", fmt.Sprintf(`unrecognized configuration parameter "%s"`, name))
 }
 
 // CanonicalInquiryParameter accepts arbitrary inquiry names without creating or

@@ -14,6 +14,8 @@ import (
 	"stuntgres/internal/engine/role"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // restoreObjectACL runs only in Restore's isolated engine. The public UPDATE
@@ -21,7 +23,7 @@ import (
 func restoreObjectACL(e *core.Engine, op *session.Operation, raw *parser.Update) error {
 	repair, ok := control.ParseObjectACLRepair(raw)
 	if !ok {
-		return core.SQLError("0A000", "restore accepts only generated object ACL repairs")
+		return sqlstate.New("0A000", "restore accepts only generated object ACL repairs")
 	}
 	e.Mu.Lock()
 	auth, err := e.AuthorizationLocked(op)

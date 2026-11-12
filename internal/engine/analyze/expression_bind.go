@@ -517,7 +517,7 @@ func (b *Binder) Bind(raw parser.Expr, policy ExpressionPolicy) (boundResult exp
 				catalog := b.BindingCatalog()
 				if b.Expected.Held && StatementCatalogType(u.Type) && b.Expected.CatalogOwner != nil &&
 					(b.Expected.CatalogOwner != catalog.Owner() || b.Expected.CatalogEpoch != catalog.Epoch()) {
-					return nil, sqlError("0A000", "cached plan must not change parameter type")
+					return nil, sqlstate.New("0A000", "cached plan must not change parameter type")
 				}
 				current, _ := catalog.LookupType(u.Type.ID())
 				if u.Type.IsDeferredRecord() || u.Type.ID() == 2249 && u.Type.IsComposite() {
@@ -526,7 +526,7 @@ func (b *Binder) Bind(raw parser.Expr, policy ExpressionPolicy) (boundResult exp
 					current = b.Params.Parameters[r.Number].Type
 				}
 				if current == nil && StatementCatalogType(u.Type) {
-					return nil, sqlError("0A000", "cached plan must not change parameter type")
+					return nil, sqlstate.New("0A000", "cached plan must not change parameter type")
 				}
 				u.Type = current
 				b.Params.Parameters[r.Number] = u

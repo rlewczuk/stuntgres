@@ -73,7 +73,7 @@ func NotNullCandidate(op *session.Operation, view catalog.Read, old *catalog.Rel
 		for i, c := range old.Constraints.Unique {
 			if c.Name == a.Constraint.Text {
 				if c.Parent != 0 {
-					return nil, sqlError("42P16", fmt.Sprintf(`cannot drop inherited constraint "%s" of relation "%s"`, c.Name, old.Name()))
+					return nil, sqlstate.New("42P16", fmt.Sprintf(`cannot drop inherited constraint "%s" of relation "%s"`, c.Name, old.Name()))
 				}
 				idx, exists := view.Relation(c.Index)
 				if !exists {
@@ -110,7 +110,7 @@ func NotNullCandidate(op *session.Operation, view catalog.Read, old *catalog.Rel
 		}
 		if slot < 0 {
 			if !a.IfExists {
-				return nil, sqlError("42704", fmt.Sprintf(`constraint "%s" of relation "%s" does not exist`, a.Constraint.Text, old.Name()))
+				return nil, sqlstate.New("42704", fmt.Sprintf(`constraint "%s" of relation "%s" does not exist`, a.Constraint.Text, old.Name()))
 			}
 			op.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf(`constraint "%s" of relation "%s" does not exist, skipping`, a.Constraint.Text, old.Name())})
 			return old, nil
@@ -123,16 +123,16 @@ func NotNullCandidate(op *session.Operation, view catalog.Read, old *catalog.Rel
 			} else if a.Action == parser.DropNotNull {
 				message = fmt.Sprintf(`cannot alter system column "%s"`, a.Column.Text)
 			}
-			return nil, sqlError("0A000", message)
+			return nil, sqlstate.New("0A000", message)
 		}
 		if slot < 0 {
-			return nil, sqlError("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, a.Column.Text, old.Name()))
+			return nil, sqlstate.New("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, a.Column.Text, old.Name()))
 		}
 	}
 	adding := a.Action == parser.SetNotNull || a.Action == parser.AddNotNull
 	if a.Action == parser.DropNotNull && idx < 0 {
 		if _, physical := old.Constraints.PhysicalNotNull[old.Attributes[slot]]; physical {
-			return nil, sqlError("XX000", fmt.Sprintf(`cache lookup failed for not-null constraint on column "%s" of relation "%s"`, old.Columns[slot].Name, old.Name()))
+			return nil, sqlstate.New("XX000", fmt.Sprintf(`cache lookup failed for not-null constraint on column "%s" of relation "%s"`, old.Columns[slot].Name, old.Name()))
 		}
 	}
 	if !adding {
@@ -140,25 +140,25 @@ func NotNullCandidate(op *session.Operation, view catalog.Read, old *catalog.Rel
 		// ALTER COLUMN checks identity before entering constraint removal.
 		// Named DROP reaches the primary-key protection first instead.
 		if identity && a.Action != parser.DropConstraint {
-			return nil, sqlError("42601", fmt.Sprintf(`column "%s" of relation "%s" is an identity column`, old.Columns[slot].Name, old.Name()))
+			return nil, sqlstate.New("42601", fmt.Sprintf(`column "%s" of relation "%s" is an identity column`, old.Columns[slot].Name, old.Name()))
 		}
 		for _, constraint := range old.Constraints.Unique {
 			if constraint.Primary && slices.Contains(constraint.Attributes, old.Attributes[slot]) {
-				return nil, sqlError("42P16", fmt.Sprintf(`column "%s" is in a primary key`, old.Columns[slot].Name))
+				return nil, sqlstate.New("42P16", fmt.Sprintf(`column "%s" is in a primary key`, old.Columns[slot].Name))
 			}
 		}
 		if identity {
-			return nil, sqlError("42601", fmt.Sprintf(`column "%s" of relation "%s" is an identity column`, old.Columns[slot].Name, old.Name()))
+			return nil, sqlstate.New("42601", fmt.Sprintf(`column "%s" of relation "%s" is an identity column`, old.Columns[slot].Name, old.Name()))
 		}
 		if catalog.ReplicaIdentityKey(view, old, old.Attributes[slot]) {
-			return nil, sqlError("42P16", fmt.Sprintf(`column "%s" is in index used as replica identity`, old.Columns[slot].Name))
+			return nil, sqlstate.New("42P16", fmt.Sprintf(`column "%s" is in index used as replica identity`, old.Columns[slot].Name))
 		}
 	}
 	if adding && idx >= 0 {
 		if a.Action == parser.AddNotNull {
 			constraint := old.Constraints.NotNull[idx]
 			if constraint.NoInherit != a.NoInherit {
-				diagnostic := sqlError("55000", fmt.Sprintf(`cannot change NO INHERIT status of NOT NULL constraint "%s" on relation "%s"`, constraint.Name, old.Name())).(*sqlstate.Error)
+				diagnostic := sqlstate.New("55000", fmt.Sprintf(`cannot change NO INHERIT status of NOT NULL constraint "%s" on relation "%s"`, constraint.Name, old.Name()))
 				diagnostic.Hint = "You might need to make the existing constraint inheritable using ALTER TABLE ... ALTER CONSTRAINT ... INHERIT."
 				return nil, diagnostic
 			}
@@ -166,7 +166,7 @@ func NotNullCandidate(op *session.Operation, view catalog.Read, old *catalog.Rel
 				return nil, index.IncompatibleNotValid(constraint.Name, old.Name())
 			}
 			if recursion == NotNullDirect && a.Constraint.Text != "" && a.Constraint.Text != constraint.Name {
-				diagnostic := sqlError("55000", fmt.Sprintf(`cannot create not-null constraint "%s" on column "%s" of table "%s"`, a.Constraint.Text, old.Columns[slot].Name, old.Name())).(*sqlstate.Error)
+				diagnostic := sqlstate.New("55000", fmt.Sprintf(`cannot create not-null constraint "%s" on column "%s" of table "%s"`, a.Constraint.Text, old.Columns[slot].Name, old.Name()))
 				diagnostic.Detail = fmt.Sprintf(`A not-null constraint named "%s" already exists for this column.`, constraint.Name)
 				return nil, diagnostic
 			}
@@ -189,7 +189,7 @@ func NotNullCandidate(op *session.Operation, view catalog.Read, old *catalog.Rel
 		if a.Action == parser.SetNotNull {
 			constraint := old.Constraints.NotNull[idx]
 			if constraint.NoInherit && !a.NoInherit {
-				return nil, sqlError("0A000", fmt.Sprintf(`cannot change NO INHERIT status of NOT NULL constraint "%s" on relation "%s"`, constraint.Name, old.Name()))
+				return nil, sqlstate.New("0A000", fmt.Sprintf(`cannot change NO INHERIT status of NOT NULL constraint "%s" on relation "%s"`, constraint.Name, old.Name()))
 			}
 			// The first direct SET localizes an inherited fact; it does not
 			// validate an inherited NOT VALID fact or visit its descendants.
@@ -212,7 +212,7 @@ func NotNullCandidate(op *session.Operation, view catalog.Read, old *catalog.Rel
 				return &next, nil
 			}
 			if constraint.NotValid && a.NoInherit && !constraint.NoInherit && len(catalog.InheritanceChildren(view, old.Address())) != 0 {
-				return nil, sqlError("42P16", "constraint must be validated on child tables too")
+				return nil, sqlstate.New("42P16", "constraint must be validated on child tables too")
 			}
 		}
 		if !old.Constraints.NotNull[idx].NotValid || a.NotValid {
@@ -235,7 +235,7 @@ func NotNullCandidate(op *session.Operation, view catalog.Read, old *catalog.Rel
 			name = catalog.GeneratedConstraintName(old.Name(), old.Columns[slot].Name, "not_null", catalog.ConstraintNames(view, old.Namespace(), old, op.Definition))
 		}
 		if catalog.RelationConstraintNameExists(old, name) {
-			return nil, sqlError("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, name, old.Name()))
+			return nil, sqlstate.New("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, name, old.Name()))
 		}
 	}
 	next := *old

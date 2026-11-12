@@ -212,7 +212,7 @@ func (e *Engine) executePreparedCommandLocked(scope *StatementScope, stmt parser
 			return Result{CommandTag: "CALL"}, nil
 		}
 		if value.IsNull() {
-			return Result{}, SQLError("XX000", "procedure returned null record")
+			return Result{}, sqlstate.New("XX000", "procedure returned null record")
 		}
 		fields := make([]sqltype.Value, len(schema))
 		for i := range fields {
@@ -388,7 +388,7 @@ func (e *Engine) executePreparedCommandLocked(scope *StatementScope, stmt parser
 			if source.Locks.RowMarked() {
 				if scroll {
 					source.Close()
-					err := SQLError("0A000", "DECLARE SCROLL CURSOR ... FOR UPDATE/SHARE is not supported").(*sqlstate.Error)
+					err := sqlstate.New("0A000", "DECLARE SCROLL CURSOR ... FOR UPDATE/SHARE is not supported")
 					err.Detail = "Scrollable cursors must be READ ONLY."
 					return Result{}, err
 				}
@@ -429,5 +429,5 @@ func (e *Engine) executePreparedCommandLocked(scope *StatementScope, stmt parser
 		return Result{Count: int64(count), Rows: rows}, nil
 	}
 	e.Mu.Unlock()
-	return Result{}, SQLError("0A000", "unsupported statement")
+	return Result{}, sqlstate.New("0A000", "unsupported statement")
 }

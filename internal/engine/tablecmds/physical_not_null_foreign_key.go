@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Only the actual completed constructor/cleanup can issue this short-lived
@@ -18,7 +20,7 @@ func CapturePhysicalForeignKeyProvider(e *core.Engine, op *session.Operation, na
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
 	if !core.PartitionConstraintReplayImport(e, op, auth) {
-		return nil, core.SQLError("0A000", table.RestorePhysicalNotNullBoundary)
+		return nil, sqlstate.New("0A000", table.RestorePhysicalNotNullBoundary)
 	}
 	ref, err := e.ResolveRelationReference(auth, name, false)
 	if err != nil {
@@ -42,7 +44,7 @@ func CapturePhysicalSelfForeignKey(e *core.Engine, op *session.Operation, raw *p
 	valid := core.PartitionConstraintReplayImport(e, op, auth) && provider.Holds(auth.RoleRecord, auth.Catalog) && created[provider.Ref.Address] == provider.Ref && provider.Ref.Epoch == auth.Catalog.Epoch()
 	e.Mu.Unlock()
 	if !valid {
-		return table.RestoredForeignKeys{}, false, core.SQLError("0A000", table.RestorePhysicalNotNullBoundary)
+		return table.RestoredForeignKeys{}, false, sqlstate.New("0A000", table.RestorePhysicalNotNullBoundary)
 	}
 	if err := table.PhysicalSelfForeignKeyColumns(auth.Catalog, raw, provider); err != nil {
 		return table.RestoredForeignKeys{}, false, err

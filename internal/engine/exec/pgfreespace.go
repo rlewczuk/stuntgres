@@ -14,6 +14,8 @@ import (
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/proc"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func (c *Context) pgFreespaceArguments(n plan.InstalledPgFreespaceExpr) (values [2]sqltype.Value, err error) {
@@ -204,7 +206,7 @@ func (c *Context) pgFreespaceExtent(n plan.InstalledPgFreespaceExpr, relation sq
 		return sqltype.Null(result), nil
 	}
 	if layout.Blocks < 0 || layout.Blocks > math.MaxInt64/8192 {
-		return sqltype.Value{}, sqlError("22003", "bigint out of range")
+		return sqltype.Value{}, sqlstate.New("22003", "bigint out of range")
 	}
 	return sqltype.Integer(result, layout.Blocks*8192)
 }

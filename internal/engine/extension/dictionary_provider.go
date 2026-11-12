@@ -14,7 +14,7 @@ import (
 )
 
 func dictionaryError(code, message string) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message}
+	return sqlstate.New(code, message)
 }
 
 func SimpleTemplate(d *catalog.TSTemplate) bool {

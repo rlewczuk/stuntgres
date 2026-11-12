@@ -14,6 +14,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/settings"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // FindMapping selects the current user's mapping before PUBLIC from the
@@ -36,19 +38,19 @@ func MappingFor(view access.View, server *catalog.ForeignObject) (*catalog.Forei
 	if err != nil {
 		return nil, err
 	}
-	return nil, sqlError("42704", fmt.Sprintf(`user mapping not found for user "%s", server "%s"`, role.Name, server.Name()))
+	return nil, sqlstate.New("42704", fmt.Sprintf(`user mapping not found for user "%s", server "%s"`, role.Name, server.Name()))
 }
 
 func HandlerFor(catalog catalog.Read, wrapper *catalog.ForeignObject, restricted settings.RestrictedRelationKinds) (*catalog.ForeignProcedure, error) {
 	if restricted&settings.RestrictForeignTable != 0 {
-		return nil, sqlError("55000", "access to non-system foreign table is restricted")
+		return nil, sqlstate.New("55000", "access to non-system foreign table is restricted")
 	}
 	if wrapper.Handler == (ids.ObjectAddress{}) {
-		return nil, sqlError("55000", fmt.Sprintf(`foreign-data wrapper "%s" has no handler`, wrapper.Name()))
+		return nil, sqlstate.New("55000", fmt.Sprintf(`foreign-data wrapper "%s" has no handler`, wrapper.Name()))
 	}
 	p, ok := catalog.Procedure(wrapper.Handler)
 	if !ok || p.Foreign == nil || p.Foreign.Wrapper == nil {
-		return nil, sqlError("55000", fmt.Sprintf(`foreign-data wrapper "%s" has no registered handler`, wrapper.Name()))
+		return nil, sqlstate.New("55000", fmt.Sprintf(`foreign-data wrapper "%s" has no registered handler`, wrapper.Name()))
 	}
 	if p.Implementation == extension.StockFileFDW || p.Foreign.Wrapper == extension.StockFileFDW {
 		if err := extension.StockFileFDW.ValidateProcedure(catalog, p); err != nil {

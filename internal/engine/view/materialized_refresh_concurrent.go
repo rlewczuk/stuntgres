@@ -37,10 +37,10 @@ func MaterializedIndexEligible(parent, index *catalog.Relation) bool {
 
 func MaterializedConcurrentAdmission(view catalog.Read, parent *catalog.Relation, noData bool) error {
 	if !parent.Populated {
-		return sqlError("0A000", "CONCURRENTLY cannot be used when the materialized view is not populated")
+		return sqlstate.New("0A000", "CONCURRENTLY cannot be used when the materialized view is not populated")
 	}
 	if noData {
-		return sqlError("42601", "CONCURRENTLY and WITH NO DATA options cannot be used together")
+		return sqlstate.New("42601", "CONCURRENTLY and WITH NO DATA options cannot be used together")
 	}
 	for _, descriptor := range view.Descriptors() {
 		if index, ok := descriptor.(*catalog.Relation); ok && MaterializedIndexEligible(parent, index) {

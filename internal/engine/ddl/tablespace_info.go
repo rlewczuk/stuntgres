@@ -18,7 +18,7 @@ func TablespaceLocation(view catalog.Read, oid uint32, result *sqltype.Descripto
 		oid = uint32(catalog.DefaultTablespaceOID)
 	}
 	if ids.OID(oid) != catalog.DefaultTablespaceOID && ids.OID(oid) != catalog.GlobalTablespaceOID {
-		return sqltype.Value{}, sqlError("0A000", "pg_tablespace_location physical directory inspection is unsupported in embedded mode")
+		return sqltype.Value{}, sqlstate.New("0A000", "pg_tablespace_location physical directory inspection is unsupported in embedded mode")
 	}
 	descriptor := view.Get(ids.ObjectAddress{ClassID: ids.TablespaceClassID, ObjectID: ids.OID(oid)})
 	if err := (catalog.TablespaceProvider{}).Validate(view, descriptor); err != nil {

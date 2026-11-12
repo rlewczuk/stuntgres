@@ -8,6 +8,8 @@ import (
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // DblinkBuildSQLUpdate admits a runtime-named relation, then uses the ordinary
@@ -48,10 +50,10 @@ func DblinkBuildSQLUpdate[A Authority](h Host[A], n plan.InstalledDblinkBuildSQL
 		return "", err
 	}
 	if consumer.count == 0 {
-		return "", sqlError("21000", "source row not found")
+		return "", sqlstate.New("21000", "source row not found")
 	}
 	if consumer.count > 1 {
-		return "", sqlError("21000", "source criteria matched more than one record")
+		return "", sqlstate.New("21000", "source criteria matched more than one record")
 	}
 	// Nested restoration refreshes presentation for escaped source SET effects.
 	// Only column identifiers and tuple output use this post-source environment.

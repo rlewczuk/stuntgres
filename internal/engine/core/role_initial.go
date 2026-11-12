@@ -37,7 +37,7 @@ func (e *Engine) initialRole(op *session.Operation, authenticated authorization.
 	}
 	target, exists := roles.Lookup(name)
 	if !exists {
-		err = SQLError("22023", fmt.Sprintf(`role "%s" does not exist`, name))
+		err = sqlstate.New("22023", fmt.Sprintf(`role "%s" does not exist`, name))
 	} else {
 		err = authorization.ValidateInitialRole(roles, authenticated, target.Ref)
 	}

@@ -87,10 +87,10 @@ func ViewOptions(options []parser.ViewOption) (barrier, invoker bool, mode Check
 	for _, option := range options {
 		name := option.Name.Text
 		if name != "check_option" && name != "security_barrier" && name != "security_invoker" {
-			return false, false, CheckNone, sqlError("22023", fmt.Sprintf(`unrecognized parameter "%s"`, name))
+			return false, false, CheckNone, sqlstate.New("22023", fmt.Sprintf(`unrecognized parameter "%s"`, name))
 		}
 		if seen[name] {
-			return false, false, CheckNone, sqlError("22023", fmt.Sprintf(`parameter "%s" specified more than once`, name))
+			return false, false, CheckNone, sqlstate.New("22023", fmt.Sprintf(`parameter "%s" specified more than once`, name))
 		}
 		seen[name] = true
 		if name == "check_option" {
@@ -127,7 +127,7 @@ func ViewOptions(options []parser.ViewOption) (barrier, invoker bool, mode Check
 			}
 		}
 		if !valid {
-			return false, false, CheckNone, sqlError("22023", fmt.Sprintf(`invalid value for boolean option "%s": %s`, name, option.Value))
+			return false, false, CheckNone, sqlstate.New("22023", fmt.Sprintf(`invalid value for boolean option "%s": %s`, name, option.Value))
 		}
 		if name == "security_barrier" {
 			barrier = value

@@ -14,10 +14,12 @@ import (
 	"stuntgres/internal/engine/tablecmds"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func attributeRestoreBoundary() error {
-	return core.SQLError("0A000", "restore accepts only paired generated attribute constructors")
+	return sqlstate.New("0A000", "restore accepts only paired generated attribute constructors")
 }
 
 // The caller holds stage.Mu. Literal names supplement, never replace, the fresh
@@ -241,7 +243,7 @@ func afterRestoreAttributeConstructor(r *restoreRun, _ *session.Operation, stmt 
 
 func (r *restoreRun) admitForeignAttributeOptions(op *session.Operation, s *parser.ForeignDDL) error {
 	boundary := func() error {
-		return core.SQLError("0A000", "restore accepts only paired generated foreign column options")
+		return sqlstate.New("0A000", "restore accepts only paired generated foreign column options")
 	}
 	pair, paired := r.attributePairs.ForeignOptions[s]
 	action := control.ForeignAttributeOptions(s)
@@ -305,7 +307,7 @@ func afterRestoreAttributeDefinition(r *restoreRun, _ *session.Operation, stmt p
 
 func finishRestoreAttributeRetirements(r *restoreRun, _ context.Context, _ *session.Operation) error {
 	if len(r.attributePairs.Drops)+len(r.attributePairs.Adds)+len(r.attributePairs.Constraints)+len(r.attributePairs.Creates)+len(r.attributePairs.Detaches)+len(r.attributePairs.Teardowns)+len(r.attributePairs.ForeignOptions) != 0 {
-		return core.SQLError("0A000", "restore has unconsumed generated attribute constructors")
+		return sqlstate.New("0A000", "restore has unconsumed generated attribute constructors")
 	}
 	return nil
 }

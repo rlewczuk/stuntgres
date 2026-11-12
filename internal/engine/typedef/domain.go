@@ -40,7 +40,7 @@ func StageCreateDomainLocked(h StageHost, auth ddl.Authority, s *parser.CreateDo
 		return err
 	}
 	if !available || RelationTypeNameOccupied(view.Catalog, ns.Address, name) {
-		return sqlError("42710", fmt.Sprintf(`type "%s" already exists`, name))
+		return sqlstate.New("42710", fmt.Sprintf(`type "%s" already exists`, name))
 	}
 	var defaultRaw parser.Expr
 	seenNull, ownNotNull := false, false

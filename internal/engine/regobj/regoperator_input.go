@@ -52,7 +52,7 @@ func (r OperatorInput) numeric(ctx context.Context, text string) (uint32, bool, 
 func (r OperatorInput) candidates(text string) ([]*catalog.Operator, error) {
 	raw, err := parser.ParseRegclassName(text)
 	if err != nil {
-		return nil, sqlstate.SoftInputError(sqlError("42602", "invalid name syntax"))
+		return nil, sqlstate.SoftInputError(sqlstate.New("42602", "invalid name syntax"))
 	}
 	parts := raw.Parts
 	names := make([]string, len(parts))
@@ -61,11 +61,11 @@ func (r OperatorInput) candidates(text string) ([]*catalog.Operator, error) {
 	}
 	spelling := strings.Join(names, ".")
 	if len(parts) > 3 {
-		return nil, sqlError("42601", "improper qualified name (too many dotted names): "+spelling)
+		return nil, sqlstate.New("42601", "improper qualified name (too many dotted names): "+spelling)
 	}
 	if len(parts) == 3 {
 		if parts[0].Text != r.types.capture.Database {
-			return nil, sqlError("0A000", "cross-database references are not implemented: "+spelling)
+			return nil, sqlstate.New("0A000", "cross-database references are not implemented: "+spelling)
 		}
 		parts = parts[1:]
 	}
@@ -101,10 +101,10 @@ func (r OperatorInput) ResolveRegoper(ctx context.Context, text string) (uint32,
 		return 0, err
 	}
 	if len(candidates) == 0 {
-		return 0, sqlstate.SoftInputError(sqlError("42883", "operator does not exist: "+text))
+		return 0, sqlstate.SoftInputError(sqlstate.New("42883", "operator does not exist: "+text))
 	}
 	if len(candidates) > 1 {
-		return 0, sqlstate.SoftInputError(sqlError("42725", "more than one operator named "+text))
+		return 0, sqlstate.SoftInputError(sqlstate.New("42725", "more than one operator named "+text))
 	}
 	return uint32(candidates[0].Address().ObjectID), nil
 }
@@ -126,7 +126,7 @@ func (r OperatorInput) ResolveRegoperator(ctx context.Context, text string) (uin
 		// Split syntax precedes the right delimiter; semantic namespace checks
 		// still follow resolution of every operand.
 		if _, err := parser.ParseRegclassName(name); err != nil {
-			return sqlstate.SoftInputError(sqlError("42602", "invalid name syntax"))
+			return sqlstate.SoftInputError(sqlstate.New("42602", "invalid name syntax"))
 		}
 		return nil
 	}, func(arg string) error {
@@ -141,7 +141,7 @@ func (r OperatorInput) ResolveRegoperator(ctx context.Context, text string) (uin
 		// PostgreSQL resolves even the first over-limit operand before checking
 		// FUNC_MAX_ARGS. Only the first two identities are needed for lookup.
 		if count >= 100 {
-			return sqlstate.SoftInputError(sqlError("54023", "too many arguments"))
+			return sqlstate.SoftInputError(sqlstate.New("54023", "too many arguments"))
 		}
 		if count < len(oids) {
 			oids[count] = ids.OID(id)
@@ -170,5 +170,5 @@ func (r OperatorInput) ResolveRegoperator(ctx context.Context, text string) (uin
 			return uint32(d.Address().ObjectID), nil
 		}
 	}
-	return 0, sqlstate.SoftInputError(sqlError("42883", "operator does not exist: "+text))
+	return 0, sqlstate.SoftInputError(sqlstate.New("42883", "operator does not exist: "+text))
 }

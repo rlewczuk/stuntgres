@@ -8,6 +8,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/engine/stored"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // ForeignUpdatableEvents is a metadata-only capability; it must not invoke a
@@ -43,7 +45,7 @@ func columnUpdatableEvent(ctx context.Context, view catalog.Read, relation *cata
 	}
 	for frame := parent; frame != nil; frame = frame.parent {
 		if frame.relation == relation.Address() {
-			return false, sqlError("42P17", fmt.Sprintf("infinite recursion detected in rules for relation %q", relation.Name()))
+			return false, sqlstate.New("42P17", fmt.Sprintf("infinite recursion detected in rules for relation %q", relation.Name()))
 		}
 	}
 	switch pgcatalog.ClassKind(view, relation) {

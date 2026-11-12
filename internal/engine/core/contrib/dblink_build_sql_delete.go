@@ -9,6 +9,8 @@ import (
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // DblinkBuildSQLDelete captures only the invocation's catalog metadata. It never
@@ -36,7 +38,7 @@ func DblinkDeleteSQL(ctx context.Context, target *catalog.Relation, schema strin
 	}
 	effective := min(requested, int64(keys.ArrayLen()))
 	if effective <= 0 {
-		return "", sqlError("22023", "number of key attributes must be > 0")
+		return "", sqlstate.New("22023", "number of key attributes must be > 0")
 	}
 	// Validate the used logical prefix before target cardinality or allocation.
 	for i := range int(effective) {
@@ -48,11 +50,11 @@ func DblinkDeleteSQL(ctx context.Context, target *catalog.Relation, schema strin
 			return "", err
 		}
 		if number <= 0 || number > int64(len(target.Columns)) {
-			return "", sqlError("22023", fmt.Sprintf("invalid attribute number %d", number))
+			return "", sqlstate.New("22023", fmt.Sprintf("invalid attribute number %d", number))
 		}
 	}
 	if values.ArrayLen() != int(effective) {
-		return "", sqlError("2202E", "target key array length must match number of key attributes")
+		return "", sqlstate.New("2202E", "target key array length must match number of key attributes")
 	}
 	identifier := catalog.DependencyIdentifier
 	if output.QuoteAllIdentifiers {

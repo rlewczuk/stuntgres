@@ -4,6 +4,8 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // checkRoutineProviderAttributes admits actions, not differences: even a no-op
@@ -19,19 +21,19 @@ func checkRoutineProviderAttributes(d *catalog.Procedure, attributes []parser.Ro
 			if extension.StockInsertUsername.SupportsDMLTrigger(d) || extension.StockDblink.SupportsConnectionRoutine(d) || extension.StockXML2.SupportsRoutineConfiguration(d) {
 				continue
 			}
-			return sqlError("0A000", "execution attributes are unsupported for native routine providers")
+			return sqlstate.New("0A000", "execution attributes are unsupported for native routine providers")
 		case "security":
 			if extension.StockInsertUsername.SupportsDMLTrigger(d) || extension.StockDblink.SupportsConnectionRoutine(d) {
 				continue
 			}
-			return sqlError("0A000", "execution attributes are unsupported for native routine providers")
+			return sqlstate.New("0A000", "execution attributes are unsupported for native routine providers")
 		case "immutable", "stable", "volatile":
 			if d.HostConversion != nil {
 				continue
 			}
-			return sqlError("0A000", "execution attributes are unsupported for native routine providers")
+			return sqlstate.New("0A000", "execution attributes are unsupported for native routine providers")
 		case "strict":
-			return sqlError("0A000", "execution attributes are unsupported for native routine providers")
+			return sqlstate.New("0A000", "execution attributes are unsupported for native routine providers")
 		}
 	}
 	return nil

@@ -23,7 +23,7 @@ func BindClassSupport(view catalog.Read, class sqltype.IndexClass) (sqltype.Inde
 func bindClassSupport(view catalog.Read, class sqltype.IndexClass, method *catalog.AccessMethod) (sqltype.IndexClass, error) {
 	fact, found := view.OperatorClass(ids.OID(class.OID()))
 	if !found {
-		return class, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "index operator class is unsupported"}
+		return class, sqlstate.New("0A000", "index operator class is unsupported")
 	}
 	if class.MethodOID() != uint32(fact.Method) || class.FamilyOID() != uint32(fact.Family) {
 		return class, fmt.Errorf("stuntgres: inconsistent index operator class identity")
@@ -63,7 +63,7 @@ func bindClassSupport(view catalog.Read, class sqltype.IndexClass, method *catal
 			}
 		}
 		if !supported {
-			return class, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "index operator class is unsupported"}
+			return class, sqlstate.New("0A000", "index operator class is unsupported")
 		}
 	}
 	if class.IsGiST() || class.IsSPGiST() {
@@ -71,7 +71,7 @@ func bindClassSupport(view catalog.Read, class sqltype.IndexClass, method *catal
 	}
 	if class.IsBrin() {
 		if !sqltype.BrinMinmaxIdentity(class) {
-			return class, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "index operator class is unsupported"}
+			return class, sqlstate.New("0A000", "index operator class is unsupported")
 		}
 		for slot := 1; slot <= 4; slot++ {
 			member, ok := view.FamilySupport(fact.Family, fact.InputType, fact.InputType, int16(slot))

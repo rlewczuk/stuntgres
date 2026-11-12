@@ -8,6 +8,8 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/session"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Transaction is the transaction owner's FDW state, held in the owner's
@@ -29,7 +31,7 @@ type Participant struct {
 }
 
 func CapabilityError() error {
-	return sqlError("0A000", "foreign writes require statement and transaction rollback support")
+	return sqlstate.New("0A000", "foreign writes require statement and transaction rollback support")
 }
 
 func Rollback(ctx context.Context, participants []*Participant) error {
@@ -63,7 +65,7 @@ func BeginParticipant(ctx context.Context, provider catalog.ForeignTransactionPr
 		return nil, CapabilityError()
 	}
 	if len(marks) != 0 && !capabilities.Savepoints {
-		return nil, sqlError("0A000", "foreign transaction does not support savepoints")
+		return nil, sqlstate.New("0A000", "foreign transaction does not support savepoints")
 	}
 	tx, err := provider.BeginForeignTransaction(ctx, exec.CopyForeignRequest(request))
 	if err != nil {
@@ -176,7 +178,7 @@ func (f *Transaction) Savepoint(ctx context.Context, kind int, id uint64) error 
 			return errors.New("stuntgres: foreign transaction is already disposed")
 		}
 		if !p.Capabilities.Savepoints {
-			return sqlError("0A000", "foreign transaction does not support savepoints")
+			return sqlstate.New("0A000", "foreign transaction does not support savepoints")
 		}
 	}
 	for _, p := range f.participants {

@@ -5,6 +5,8 @@ import (
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func (b *Binder) bindBoxSame(raw parser.OperatorExpr) (expr.Expr, error) {
@@ -26,7 +28,7 @@ func (b *Binder) bindBoxSame(raw parser.OperatorExpr) (expr.Expr, error) {
 		return b.finishPolygonOperator(raw, [2]ComparisonOperand{operands[0], operands[1]})
 	}
 	if len(operands) != 2 || left != nil && left.BaseType().ID() != sqltype.Box || right != nil && right.BaseType().ID() != sqltype.Box {
-		return nil, functions.OperatorError(sqlError("42883", "incompatible operands"), left, right, raw)
+		return nil, functions.OperatorError(sqlstate.New("42883", "incompatible operands"), left, right, raw)
 	}
 	args := make([]expr.Expr, 2)
 	properties := expr.Properties{}

@@ -54,7 +54,7 @@ func XMLXPath(ctx context.Context, target *Descriptor, path string, value Value,
 			if ns.Null {
 				code = "22004"
 			}
-			return Value{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: ns.Error()}
+			return Value{}, sqlstate.New(code, ns.Error())
 		}
 		return Value{}, xmlInputError(err, in)
 	}

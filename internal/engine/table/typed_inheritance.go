@@ -12,6 +12,8 @@ import (
 	"stuntgres/internal/engine/typedef"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func TypedClosure(view catalog.Read, source ids.ObjectAddress) map[ids.ObjectAddress]catalog.Descriptor {
@@ -143,7 +145,7 @@ func TypedInheritedActions(view catalog.Read, old *catalog.Relation, forced map[
 			}
 			member := &parent.Columns[slot]
 			if desired != nil && (desired.Name != member.Name || desired.Usage != member.Usage) {
-				return nil, nil, nil, sqlError("42P16", fmt.Sprintf(`cannot alter inherited column "%s"`, old.Columns[i].Name))
+				return nil, nil, nil, sqlstate.New("42P16", fmt.Sprintf(`cannot alter inherited column "%s"`, old.Columns[i].Name))
 			}
 			desired = member
 			origins = append(origins, origin)
@@ -193,7 +195,7 @@ func TypedInheritedActions(view catalog.Read, old *catalog.Relation, forced map[
 					continue
 				}
 				if err := analyze.InheritanceColumnConflict(view, old.Columns[slot], member, graph.Columns[attribute].Local); err != nil {
-					return nil, nil, nil, sqlError("42804", fmt.Sprintf(`child table "%s" has different type for column "%s"`, old.Name(), member.Name))
+					return nil, nil, nil, sqlstate.New("42804", fmt.Sprintf(`child table "%s" has different type for column "%s"`, old.Name(), member.Name))
 				}
 				provenance := graph.Columns[attribute]
 				provenance.Origins = append(slices.Clone(provenance.Origins), origin)
@@ -202,7 +204,7 @@ func TypedInheritedActions(view catalog.Read, old *catalog.Relation, forced map[
 			}
 			if index, exists := pending[member.Name]; exists {
 				if *actions[index].Usage != member.Usage {
-					return nil, nil, nil, sqlError("42804", fmt.Sprintf(`inherited column "%s" has a type conflict`, member.Name))
+					return nil, nil, nil, sqlstate.New("42804", fmt.Sprintf(`inherited column "%s" has a type conflict`, member.Name))
 				}
 			} else {
 				usage := member.Usage

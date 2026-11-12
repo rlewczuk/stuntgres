@@ -38,7 +38,7 @@ func TestJSONCreateEvaluatesChildrenOnceInOrder(t *testing.T) {
 	}
 	one, _ := sqltype.Integer(types[sqltype.Int4], 1)
 	counts := [3]int{}
-	failure := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22012", Message: "division by zero"}
+	failure := sqlstate.New("22012", "division by zero")
 	args := []expr.Expr{
 		jsonCreateCountingExpression{Info: expr.Info{Usage: one.Type().Usage()}, value: one, count: &counts[0]},
 		jsonCreateCountingExpression{Info: expr.Info{Usage: one.Type().Usage()}, count: &counts[1], failure: failure},

@@ -132,7 +132,7 @@ func DomainUsesAt(view catalog.Read, target ids.ObjectAddress, path []ids.Object
 				d := view.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(found)})
 				name := catalog.TypeDiagnosticNameAt(view, nil, d, path)
 				if blocker == nil {
-					blocker = sqlError("0A000", fmt.Sprintf("cannot alter type %q because column %q uses it", name, relation.Name()+"."+column.Name))
+					blocker = sqlstate.New("0A000", fmt.Sprintf("cannot alter type %q because column %q uses it", name, relation.Name()+"."+column.Name))
 				}
 			}
 		}
@@ -171,7 +171,7 @@ func (f *DomainValidationFence) Current(view catalog.Read, relations map[ids.Obj
 }
 
 func DomainHistoricalViolation(view catalog.Read, relation *catalog.Relation, column int, validation DomainValidation) error {
-	diagnostic := sqlError("23514", fmt.Sprintf("column %q of table %q contains values that violate the new constraint", relation.Columns[column].Name, relation.Name())).(*sqlstate.Error)
+	diagnostic := sqlstate.New("23514", fmt.Sprintf("column %q of table %q contains values that violate the new constraint", relation.Columns[column].Name, relation.Name()))
 	if validation == DomainValidateNulls {
 		diagnostic.Code = "23502"
 		diagnostic.Message = fmt.Sprintf("column %q of table %q contains null values", relation.Columns[column].Name, relation.Name())

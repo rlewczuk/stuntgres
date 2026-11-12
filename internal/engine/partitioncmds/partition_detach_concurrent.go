@@ -30,7 +30,7 @@ func detachConcurrentLocked(e *core.Engine, s *core.StatementScope, op *session.
 	}
 	if raw.Mode == parser.DetachConcurrent {
 		if parent.Partition.DefaultChild != (ids.ObjectAddress{}) {
-			return fail(core.SQLError("55000", "cannot detach partitions concurrently when a default partition exists"))
+			return fail(sqlstate.New("55000", "cannot detach partitions concurrently when a default partition exists"))
 		}
 		if pending := partition.PendingChild(auth.Catalog, parent); pending != nil {
 			return fail(partition.ConcurrentPendingError(auth.Catalog, parent, pending))
@@ -160,7 +160,7 @@ func publishDetachPhase(e *core.Engine, s *core.StatementScope, raw *parser.Alte
 	}
 	if err == nil && pending {
 		if parent.Partition.DefaultChild != (ids.ObjectAddress{}) {
-			err = core.SQLError("55000", "cannot detach partitions concurrently when a default partition exists")
+			err = sqlstate.New("55000", "cannot detach partitions concurrently when a default partition exists")
 		} else if other := partition.PendingChild(auth.Catalog, parent); other != nil {
 			err = partition.ConcurrentPendingError(auth.Catalog, parent, other)
 		}

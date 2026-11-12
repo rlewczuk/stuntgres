@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/typedef"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // CaptureRestoredTypeOwner pairs a type a private Restore created with the
@@ -17,7 +19,7 @@ import (
 // on every subsequent statement; it is not general ALTER OWNER eligibility.
 func CaptureRestoredTypeOwner(e *core.Engine, op *session.Operation, created ids.ObjectRef, owner authorization.PrincipalRef, kind string) (typedef.RestoredTypeOwner, error) {
 	reject := func() (typedef.RestoredTypeOwner, error) {
-		return typedef.RestoredTypeOwner{}, core.SQLError("0A000", typedef.RestoreTypeOwnerBoundary(kind))
+		return typedef.RestoredTypeOwner{}, sqlstate.New("0A000", typedef.RestoreTypeOwnerBoundary(kind))
 	}
 	if op == nil {
 		return reject()
@@ -76,7 +78,7 @@ func RestoreTypeOwner(e *core.Engine, op *session.Operation, raw *parser.AlterOw
 	if raw != nil {
 		kind = raw.Kind
 	}
-	reject := func() error { return core.SQLError("0A000", typedef.RestoreTypeOwnerBoundary(kind)) }
+	reject := func() error { return sqlstate.New("0A000", typedef.RestoreTypeOwnerBoundary(kind)) }
 	if raw == nil || raw.Kind != pair.Kind || raw.IfExists || len(raw.Name.Parts) != 2 || raw.Target.Identity != "" || pair.Ref == (ids.ObjectRef{}) {
 		return reject()
 	}

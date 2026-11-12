@@ -5,6 +5,8 @@ import (
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ddl"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // BindDomainNotNull allocates one real domain-owned definition. Generated names
@@ -15,7 +17,7 @@ func BindDomainNotNull(h ddl.Host, auth ddl.Authority, d *catalog.Type, name str
 	used := catalog.ConstraintNames(h.AccessView(auth).Catalog, d.Namespace(), nil)
 	for _, check := range d.DomainChecks {
 		if name != "" && name == check.Name {
-			return sqlError("42710", fmt.Sprintf("constraint %q for domain %q already exists", name, d.Name()))
+			return sqlstate.New("42710", fmt.Sprintf("constraint %q for domain %q already exists", name, d.Name()))
 		}
 		used[check.Name] = true
 	}

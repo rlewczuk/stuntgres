@@ -43,7 +43,7 @@ func DropClosure(r DropReader, targets []ids.ObjectAddress) ([]table.DomainDepen
 		// A pinned target is rejected before inspecting extension ownership,
 		// including a seeded parser with a lawful mutable e-link.
 		if stored.DependPinned(base, r.DefinitionInput(), target) {
-			return nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "2BP01", Message: "cannot drop " + stored.DependencyObject(base, target, path) + " because it is required by the database system"}
+			return nil, sqlstate.New("2BP01", "cannot drop "+stored.DependencyObject(base, target, path)+" because it is required by the database system")
 		}
 		descriptor := r.RetirementDescriptor(target)
 		var owner ids.ObjectAddress
@@ -190,7 +190,7 @@ func DropClosure(r DropReader, targets []ids.ObjectAddress) ([]table.DomainDepen
 		// or CASCADE effects. Use the current definition input: a bootstrap
 		// object can acquire a genuine dependency on a user provider.
 		if stored.DependPinned(base, r.DefinitionInput(), target) {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "2BP01", Message: "cannot drop " + stored.DependencyObject(base, target, path) + " because it is required by the database system"}
+			return sqlstate.New("2BP01", "cannot drop "+stored.DependencyObject(base, target, path)+" because it is required by the database system")
 		}
 		// Incoming flags are merged by the caller before this expansion guard.
 		// Root/effect membership does not imply that outgoing edges were read.

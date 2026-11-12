@@ -17,9 +17,9 @@ import (
 
 func missingSQLPrepared(name string) error {
 	if name == "" {
-		return SQLError("26000", "unnamed prepared statement does not exist")
+		return sqlstate.New("26000", "unnamed prepared statement does not exist")
 	}
-	return SQLError("26000", fmt.Sprintf("prepared statement \"%s\" does not exist", name))
+	return sqlstate.New("26000", fmt.Sprintf("prepared statement \"%s\" does not exist", name))
 }
 
 func (s *StatementScope) executePrepareSQL(raw *parser.PrepareSQL, count int) (Result, error) {
@@ -52,7 +52,7 @@ func (s *StatementScope) executePrepareSQL(raw *parser.PrepareSQL, count int) (R
 	}
 	r := PayloadOf(s.Op.Session).PreparedSQL
 	if r.Lookup(raw.Name.Text) != nil {
-		return Result{}, SQLError("42P05", fmt.Sprintf("prepared statement \"%s\" already exists", raw.Name.Text))
+		return Result{}, sqlstate.New("42P05", fmt.Sprintf("prepared statement \"%s\" already exists", raw.Name.Text))
 	}
 	entry := &PreparedDefinition{Body: raw.Body, Source: raw.Source, Description: description}
 	if err := s.sessionPublicationPreflight(); err != nil {
@@ -91,7 +91,7 @@ func (s *StatementScope) executeDeallocateSQL(raw *parser.DeallocateSQL, count i
 func (s *StatementScope) sqlExecuteImporter(raw *parser.ExecuteSQL, utilityInput bool) FrameImporter {
 	return func(ctx context.Context, formal analyze.ParameterInfo, frame []sqltype.Value, input sqltype.InputEnvironment) error {
 		if len(raw.Arguments) != formal.Count {
-			d := SQLError("42601", fmt.Sprintf("wrong number of parameters for prepared statement \"%s\"", raw.Name.Text)).(*sqlstate.Error)
+			d := sqlstate.New("42601", fmt.Sprintf("wrong number of parameters for prepared statement \"%s\"", raw.Name.Text))
 			d.Detail = fmt.Sprintf("Expected %d parameters but got %d.", formal.Count, len(raw.Arguments))
 			return d
 		}

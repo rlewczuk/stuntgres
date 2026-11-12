@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // ACL item algorithms over raw aclitem bits, shared by the ACL SQL functions.
@@ -31,7 +33,7 @@ func aclPrivilegeNames(text string) (uint32, error) {
 			}
 		}
 		if !found {
-			return 0, sqlError("22023", `unrecognized privilege type: "`+part+`"`)
+			return 0, sqlstate.New("22023", `unrecognized privilege type: "`+part+`"`)
 		}
 	}
 	return mask, nil
@@ -84,7 +86,7 @@ func aclDefaultMasks(code string) (uint32, uint32, error) {
 	case "T":
 		return 256, 256, nil
 	}
-	return 0, 0, sqlError("XX000", "unrecognized object type abbreviation: "+code)
+	return 0, 0, sqlstate.New("XX000", "unrecognized object type abbreviation: "+code)
 }
 
 // Bound cancellation latency without adding a context dispatch per ACL item.
@@ -94,7 +96,7 @@ const aclScanCheckMask = 255
 // items, and every item of the statement's own ACL authority.
 func checkACLValue(ctx context.Context, source ACLAuthoritySource, array sqltype.Value) error {
 	if array.ArrayRank() != 1 {
-		return sqlError("22023", "ACL arrays must be one-dimensional")
+		return sqlstate.New("22023", "ACL arrays must be one-dimensional")
 	}
 	for i := range array.ArrayLen() {
 		if i&aclScanCheckMask == 0 {
@@ -104,7 +106,7 @@ func checkACLValue(ctx context.Context, source ACLAuthoritySource, array sqltype
 		}
 		v := array.ArrayElement(i)
 		if v.IsNull() {
-			return sqlError("22004", "ACL arrays must not contain null values")
+			return sqlstate.New("22004", "ACL arrays must not contain null values")
 		}
 	}
 	authority := source.ACLAuthority()

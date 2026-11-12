@@ -40,7 +40,7 @@ func (s *StatementScope) lockXMLMappingRelation(read catalog.Read, relation *cat
 	}
 	d, ok := current.Relation(ref.Address)
 	if !ok {
-		return current, nil, SQLError("XX000", fmt.Sprintf("could not open relation with OID %d", ref.Address.ObjectID))
+		return current, nil, sqlstate.New("XX000", fmt.Sprintf("could not open relation with OID %d", ref.Address.ObjectID))
 	}
 	return current, d, nil
 }
@@ -60,7 +60,7 @@ func xmlMappingTableEligibility(relation *catalog.Relation, text string, schema 
 	default:
 		return nil
 	}
-	d := SQLError("42809", fmt.Sprintf("cannot open relation \"%s\"", relation.Name())).(*sqlstate.Error)
+	d := sqlstate.New("42809", fmt.Sprintf("cannot open relation \"%s\"", relation.Name()))
 	d.Detail = "This operation is not supported for " + kind + "."
 	if !schema {
 		d.InternalPosition, d.InternalQuery = "15", text

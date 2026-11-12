@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/session"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Engine.Mu owns every transition. A stage owns provisional exclusion until
@@ -38,7 +40,7 @@ func (b *replicationOriginOccupancy) allocate(ctx context.Context) (ids.OID, err
 			return id, nil
 		}
 	}
-	return 0, SQLError("54000", "could not find free replication origin ID")
+	return 0, sqlstate.New("54000", "could not find free replication origin ID")
 }
 
 // Replacements disregard selected published definitions, but never pending

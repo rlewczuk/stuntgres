@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/engine/tablecmds"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // RestoreRetiredConstraint publishes a private Restore's pg_constraint repair
@@ -18,7 +20,7 @@ func RestoreRetiredConstraint(e *core.Engine, op *session.Operation, raw *parser
 	if err := op.Context().Err(); err != nil {
 		return err
 	}
-	reject := func() error { return core.SQLError("0A000", table.RestoreRetiredBoundary) }
+	reject := func() error { return sqlstate.New("0A000", table.RestoreRetiredBoundary) }
 	if !authority.Complete() {
 		return reject()
 	}

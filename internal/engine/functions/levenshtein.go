@@ -8,6 +8,8 @@ import (
 
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // LevenshteinSignature admits only the four installed PostgreSQL signatures.
@@ -194,7 +196,7 @@ func LevenshteinDistance(ctx context.Context, source, target string, insCost, de
 		return levenshteinResult(int64(m) * del)
 	}
 	if m > 255 || n > 255 {
-		return 0, sqlError("22023", "levenshtein argument exceeds maximum length of 255 characters")
+		return 0, sqlstate.New("22023", "levenshtein argument exceeds maximum length of 255 characters")
 	}
 	start, stop := 0, m+1
 	if bound >= 0 {
@@ -282,7 +284,7 @@ func LevenshteinDistance(ctx context.Context, source, target string, insCost, de
 // levenshteinResult is REL_18_6's int32 range check of a final distance.
 func levenshteinResult(distance int64) (int32, error) {
 	if distance < math.MinInt32 || distance > math.MaxInt32 {
-		return 0, sqlError("22003", "levenshtein distance out of range")
+		return 0, sqlstate.New("22003", "levenshtein distance out of range")
 	}
 	return int32(distance), nil
 }

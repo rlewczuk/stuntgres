@@ -29,7 +29,7 @@ type AlterTypePreparation struct {
 func AlterTypeColumn(original *catalog.Relation, name string) (int, error) {
 	slot, ok := original.Index[name]
 	if !ok {
-		return 0, sqlError("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, name, original.Name()))
+		return 0, sqlstate.New("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, name, original.Name()))
 	}
 	return slot, nil
 }
@@ -74,7 +74,7 @@ func AdmitAlterType(h AlterHost, auth ddl.Authority, original *catalog.Relation,
 			diagnostic.Detail = fmt.Sprintf(`Column "%s" is a generated column.`, a.Column.Text)
 			return fail(diagnostic)
 		}
-		return fail(sqlError("0A000", "altering type of a generated column is unsupported"))
+		return fail(sqlstate.New("0A000", "altering type of a generated column is unsupported"))
 	}
 	var usage sqltype.Usage
 	if suppliedUsage != nil {
@@ -101,7 +101,7 @@ func AdmitAlterType(h AlterHost, auth ddl.Authority, original *catalog.Relation,
 			if _, _, err := alterTypeUsing(h, auth, original, ref, a, usage); err != nil {
 				return fail(err)
 			}
-			return fail(sqlError("42809", fmt.Sprintf(`"%s" is not a table`, original.Name())))
+			return fail(sqlstate.New("42809", fmt.Sprintf(`"%s" is not a table`, original.Name())))
 		}
 		return prepared, nil
 	}
@@ -131,7 +131,7 @@ func CompleteAlterType(h AlterHost, auth ddl.Authority, original *catalog.Relati
 	coercionPlan, err := sqltype.PlanCoercion(input.ResultUsage(), info.Usage, sqltype.Assignment)
 	if err != nil {
 		if d, ok := err.(*sqlstate.Error); ok && d.Code == "42804" {
-			d = sqlError("42804", fmt.Sprintf(`column "%s" cannot be cast automatically to type %s`, a.Column.Text, usage.Type.DiagnosticName())).(*sqlstate.Error)
+			d = sqlstate.New("42804", fmt.Sprintf(`column "%s" cannot be cast automatically to type %s`, a.Column.Text, usage.Type.DiagnosticName()))
 			declaration, _ := usage.Declaration()
 			if usage.Type.ID() == sqltype.VarChar || usage.Type.ID() == sqltype.BPChar {
 				declaration = usage.Type.DiagnosticName() + strings.TrimPrefix(declaration, usage.Type.SQLName())
@@ -185,7 +185,7 @@ func AlterTypeCandidate(h AlterHost, auth ddl.Authority, original, next *catalog
 		}
 		for _, dependency := range definition.Dependencies {
 			if dependency.Address.ClassID == next.Address().ClassID && dependency.Address.ObjectID == next.Address().ObjectID && dependency.Address.SubID == next.Attributes[slot] {
-				diagnostic := sqlError("0A000", "cannot alter type of a column used by a generated column").(*sqlstate.Error)
+				diagnostic := sqlstate.New("0A000", "cannot alter type of a column used by a generated column")
 				diagnostic.Detail = fmt.Sprintf(`Column "%s" is used by generated column "%s".`, a.Column.Text, next.Columns[next.IndexForAttribute(attribute)].Name)
 				return fail(diagnostic)
 			}
@@ -195,7 +195,7 @@ func AlterTypeCandidate(h AlterHost, auth ddl.Authority, original, next *catalog
 	oldUsage := original.Columns[source].Usage
 	current := next.Columns[slot].Usage
 	if current.Type.ID() != oldUsage.Type.ID() || current.Typmod != oldUsage.Typmod {
-		return fail(sqlError("0A000", fmt.Sprintf(`cannot alter type of column "%s" twice`, a.Column.Text)))
+		return fail(sqlstate.New("0A000", fmt.Sprintf(`cannot alter type of column "%s" twice`, a.Column.Text)))
 	}
 	if ref.Epoch != h.LiveEpoch() {
 		return fail(ids.ErrCatalogReplaced)
@@ -252,7 +252,7 @@ func AlterTypeCandidate(h AlterHost, auth ddl.Authority, original, next *catalog
 		}
 		defaultPlan, err := sqltype.PlanCoercion(input.ResultUsage(), info.Usage, sqltype.Assignment)
 		if err != nil {
-			return fail(sqlError("42804", fmt.Sprintf(`default for column "%s" cannot be cast automatically to type %s`, a.Column.Text, usage.Type.DiagnosticName())))
+			return fail(sqlstate.New("42804", fmt.Sprintf(`default for column "%s" cannot be cast automatically to type %s`, a.Column.Text, usage.Type.DiagnosticName())))
 		}
 		info.Property = analyze.CoercionProperties(input, defaultPlan)
 		expression = analyze.RestoreDomainCastCollations(annotations, plan.CoercionExpr{Info: info, Child: input, Plan: defaultPlan, Mode: sqltype.Assignment})

@@ -90,7 +90,7 @@ func (d *ThesaurusDictionary) normalize(ctx context.Context, word, side string, 
 		return nil, dictionaryError("F0000", fmt.Sprintf(`thesaurus %s word "%s" isn't recognized by subdictionary (rule %d)`, side, word, rule))
 	}
 	if len(value.Lexemes) == 0 {
-		e := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "F0000", Message: fmt.Sprintf(`thesaurus %s word "%s" is a stop word (rule %d)`, side, word, rule)}
+		e := sqlstate.New("F0000", fmt.Sprintf(`thesaurus %s word "%s" is a stop word (rule %d)`, side, word, rule))
 		if side == "sample" {
 			e.Hint = `Use "?" to represent a stop word within a sample phrase.`
 		}

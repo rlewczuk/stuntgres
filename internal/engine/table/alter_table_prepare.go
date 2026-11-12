@@ -8,6 +8,8 @@ import (
 	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type AlterTablePreparation struct {
@@ -80,7 +82,7 @@ func PrepareAlterTableActions(h AlterHost, auth ddl.Authority, original *catalog
 				return fail(err)
 			}
 			if prepared.Destination.Address.ObjectID != 0 {
-				return fail(sqlError("42601", "cannot have multiple SET TABLESPACE subcommands"))
+				return fail(sqlstate.New("42601", "cannot have multiple SET TABLESPACE subcommands"))
 			}
 			prepared.Destination = destination
 		}

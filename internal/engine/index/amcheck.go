@@ -28,7 +28,7 @@ type AmcheckCapture struct {
 }
 
 func amcheckError(code, message string) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message}
+	return sqlstate.New(code, message)
 }
 func (c *AmcheckCapture) corrupt(kind string) error {
 	if c.Index.SQLIndex != nil && c.Index.SQLIndex.Method == catalog.GinMethod {
@@ -41,7 +41,7 @@ func (c *AmcheckCapture) missing(row storage.RowVersion, parent bool) error {
 	if err != nil {
 		return err
 	}
-	d := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "XX001", Message: fmt.Sprintf("heap tuple (%d,%d) from table \"%s\" lacks matching index tuple within index \"%s\"", block, offset, c.Parent.Name(), c.Index.Name())}
+	d := sqlstate.New("XX001", fmt.Sprintf("heap tuple (%d,%d) from table \"%s\" lacks matching index tuple within index \"%s\"", block, offset, c.Parent.Name(), c.Index.Name()))
 	if !parent {
 		d.Hint = "Retrying verification using the function bt_index_parent_check() might provide a more specific error."
 	}

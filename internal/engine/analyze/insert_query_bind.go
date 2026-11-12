@@ -32,7 +32,7 @@ func bindInsertSource(out *Binding, binder *Binder, auth Authority, s *parser.In
 	width := len(project.Expressions)
 	if len(s.Targets) == 0 {
 		if width > len(out.Relation.Columns) {
-			return insertError("42601", "INSERT has more expressions than target columns", project.Expressions[len(out.Relation.Columns)].SourcePosition())
+			return sqlstate.NewAt("42601", "INSERT has more expressions than target columns", project.Expressions[len(out.Relation.Columns)].SourcePosition().Character)
 		}
 		out.Targets = make([]int, width)
 		for i := range width {
@@ -40,10 +40,10 @@ func bindInsertSource(out *Binding, binder *Binder, auth Authority, s *parser.In
 		}
 	} else {
 		if width > len(out.Targets) {
-			return insertError("42601", "INSERT has more expressions than target columns", project.Expressions[len(out.Targets)].SourcePosition())
+			return sqlstate.NewAt("42601", "INSERT has more expressions than target columns", project.Expressions[len(out.Targets)].SourcePosition().Character)
 		}
 		if width < len(out.Targets) {
-			return insertError("42601", "INSERT has more target columns than expressions", s.Targets[width].Pos)
+			return sqlstate.NewAt("42601", "INSERT has more target columns than expressions", s.Targets[width].Pos.Character)
 		}
 	}
 	schemaDetached := false

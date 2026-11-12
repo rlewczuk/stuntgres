@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/statistics"
 	"stuntgres/internal/sqltype"
 	"time"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Ordinary routine admission owns EXECUTE. This runtime borrows the current
@@ -34,7 +36,7 @@ func (h *statementHost) StatsResetReplication(kind functions.StatsResetReplicati
 		}
 		slot := e.Cluster.logical.slots[name]
 		if slot == nil {
-			return sqltype.Value{}, SQLError("22023", fmt.Sprintf(`replication slot "%s" does not exist`, name))
+			return sqltype.Value{}, sqlstate.New("22023", fmt.Sprintf(`replication slot "%s" does not exist`, name))
 		}
 		slot.statsReset = at
 		return sqltype.VoidValue(result), nil
@@ -46,7 +48,7 @@ func (h *statementHost) StatsResetReplication(kind functions.StatsResetReplicati
 			return sqltype.Value{}, err
 		}
 		if oid == 0 {
-			return sqltype.Value{}, SQLError("22023", "invalid subscription OID 0")
+			return sqltype.Value{}, sqlstate.New("22023", "invalid subscription OID 0")
 		}
 	}
 	category := statistics.Subscription

@@ -10,6 +10,8 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/settings"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // WriteRuntime is what the write protocol needs from the statement:
@@ -46,7 +48,7 @@ func OperationSupported(wrapper catalog.ForeignDataWrapper, op catalog.ForeignMo
 		verb = "delete from"
 	}
 	if !ok {
-		return sqlError("0A000", fmt.Sprintf("cannot %s foreign table %q", verb, table))
+		return sqlstate.New("0A000", fmt.Sprintf("cannot %s foreign table %q", verb, table))
 	}
 	return nil
 }
@@ -63,7 +65,7 @@ func ModifyAdmission(view catalog.Read, relation *catalog.Relation, operation ca
 	}
 	if operation != catalog.ForeignInsert {
 		if _, ok := handler.Wrapper.(catalog.ForeignUpdateTargetProvider); !ok {
-			return sqlError("0A000", "foreign modification requires row identity support")
+			return sqlstate.New("0A000", "foreign modification requires row identity support")
 		}
 	}
 	return nil
@@ -270,7 +272,7 @@ func PlanModification(ctx context.Context, source *exec.ForeignQuerySource, oper
 	if operation != catalog.ForeignInsert {
 		provider, ok := source.Wrapper.(catalog.ForeignUpdateTargetProvider)
 		if !ok {
-			return nil, sqlError("0A000", "foreign modification requires row identity support")
+			return nil, sqlstate.New("0A000", "foreign modification requires row identity support")
 		}
 		targets, err := provider.AddForeignUpdateTargets(ctx, exec.CopyForeignRequest(source.Request), operation)
 		if err != nil {

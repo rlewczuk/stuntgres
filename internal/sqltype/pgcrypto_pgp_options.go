@@ -24,13 +24,13 @@ type pgpOptions struct {
 }
 
 func pgpError(message string) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "39000", Message: message}
+	return sqlstate.New("39000", message)
 }
 
 func pgpCorrupt() error  { return pgpError("Wrong key or corrupt data") }
 func pgpArgument() error { return pgpError("Illegal argument to function") }
 func pgpCapability() error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "requested OpenPGP operation is not supported"}
+	return sqlstate.New("0A000", "requested OpenPGP operation is not supported")
 }
 
 func pgpEqual(a, b string) bool {

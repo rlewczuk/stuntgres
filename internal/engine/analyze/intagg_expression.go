@@ -11,6 +11,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // resolveIntaggAggregate analyzes an int_array_aggregate call's operands, its
@@ -100,7 +102,7 @@ func (r installedExtensionRoutine) attachIntaggEnumeration(call functions.Intagg
 		return nil, expr.ErrorAt("0A000", "set-returning functions are not allowed in EXECUTE parameters", call.Pos)
 	}
 	if b.Consumer.PolicyConsumer && b.Query.Frame == 0 {
-		return nil, sqlError("0A000", "set-returning functions are not allowed in policy expressions")
+		return nil, sqlstate.New("0A000", "set-returning functions are not allowed in policy expressions")
 	}
 	if err := b.AdmitSetReturning(call.Pos); err != nil {
 		return nil, err

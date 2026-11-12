@@ -15,23 +15,23 @@ import (
 // the per-node ONLY commands used by inheritance staging.
 func CheckAlterConstraint(old *catalog.Relation, a parser.AlterTableAction, only bool) error {
 	if only && old.RelationKind == catalog.PartitionedRelation {
-		err := sqlError("42P16", "constraint must be altered in child tables too").(*sqlstate.Error)
+		err := sqlstate.New("42P16", "constraint must be altered in child tables too")
 		err.Hint = "Do not specify the ONLY keyword."
 		return err
 	}
 	name := a.Constraint.Text
 	if !catalog.RelationConstraintNameExists(old, name) {
-		return sqlError("42704", fmt.Sprintf(`constraint "%s" of relation "%s" does not exist`, name, old.Name()))
+		return sqlstate.New("42704", fmt.Sprintf(`constraint "%s" of relation "%s" does not exist`, name, old.Name()))
 	}
 	fk := slices.ContainsFunc(old.Constraints.ForeignKeys, func(c catalog.ForeignKeyConstraint) bool { return c.Name == name })
 	if (a.DeferrabilitySet || a.InitiallySet) && !fk {
-		return sqlError("42809", fmt.Sprintf(`constraint "%s" of relation "%s" is not a foreign key constraint`, name, old.Name()))
+		return sqlstate.New("42809", fmt.Sprintf(`constraint "%s" of relation "%s" is not a foreign key constraint`, name, old.Name()))
 	}
 	if a.EnforcementSet && !fk {
-		return sqlError("42809", fmt.Sprintf(`cannot alter enforceability of constraint "%s" of relation "%s"`, name, old.Name()))
+		return sqlstate.New("42809", fmt.Sprintf(`cannot alter enforceability of constraint "%s" of relation "%s"`, name, old.Name()))
 	}
 	if a.InheritabilitySet && !slices.ContainsFunc(old.Constraints.NotNull, func(c catalog.NotNullConstraint) bool { return c.Name == name }) {
-		return sqlError("42809", fmt.Sprintf(`constraint "%s" of relation "%s" is not a not-null constraint`, name, old.Name()))
+		return sqlstate.New("42809", fmt.Sprintf(`constraint "%s" of relation "%s" is not a not-null constraint`, name, old.Name()))
 	}
 	return nil
 }
@@ -42,21 +42,21 @@ func AlterConstraintInheritCandidate(old *catalog.Relation, name string, noinher
 	at := slices.IndexFunc(old.Constraints.NotNull, func(c catalog.NotNullConstraint) bool { return c.Name == name })
 	if at < 0 {
 		if catalog.RelationConstraintNameExists(old, name) {
-			return old, sqlError("42809", fmt.Sprintf(`constraint "%s" of relation "%s" is not a not-null constraint`, name, old.Name()))
+			return old, sqlstate.New("42809", fmt.Sprintf(`constraint "%s" of relation "%s" is not a not-null constraint`, name, old.Name()))
 		}
-		return old, sqlError("42704", fmt.Sprintf(`constraint "%s" of relation "%s" does not exist`, name, old.Name()))
+		return old, sqlstate.New("42704", fmt.Sprintf(`constraint "%s" of relation "%s" does not exist`, name, old.Name()))
 	}
 	fact := old.Constraints.NotNull[at]
 	if noinherit {
 		if old.RelationKind == catalog.PartitionedRelation {
-			return old, sqlError("0A000", fmt.Sprintf(`not-null constraint "%s" on partitioned table "%s" cannot be NO INHERIT`, name, old.Name()))
+			return old, sqlstate.New("0A000", fmt.Sprintf(`not-null constraint "%s" on partitioned table "%s" cannot be NO INHERIT`, name, old.Name()))
 		}
 		count := catalog.ConstraintOrigin(fact.PartitionOrigin).Count()
 		if old.Inheritance != nil {
 			count += old.Inheritance.NotNull[fact.Attribute].Count()
 		}
 		if count != 0 {
-			return old, sqlError("55000", fmt.Sprintf(`cannot alter inherited constraint "%s" on relation "%s"`, name, old.Name()))
+			return old, sqlstate.New("55000", fmt.Sprintf(`cannot alter inherited constraint "%s" on relation "%s"`, name, old.Name()))
 		}
 	}
 	if fact.NoInherit == noinherit {

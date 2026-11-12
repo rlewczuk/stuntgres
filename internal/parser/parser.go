@@ -116,7 +116,7 @@ func parseWithOptions(query string, options Options, readonlyRecipe bool) ([]Sta
 		if creation, ok := statement.(*CreateQueryTable); ok && creation.Form == CreateMaterializedView {
 			viewQuery = LeftmostSelect(creation.Query)
 			if viewQuery != nil && viewQuery.Into != nil {
-				return nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "materialized views must not contain SELECT INTO"}
+				return nil, sqlstate.New("0A000", "materialized views must not contain SELECT INTO")
 			}
 		}
 		if err := VisitQuerySources(statement, func(query *Select) error {

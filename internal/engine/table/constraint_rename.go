@@ -15,7 +15,7 @@ import (
 func RenameLocalConstraint(parent *catalog.Relation, old, destination string, kind byte) (*catalog.Relation, error) {
 	collision := func(name string) error {
 		if name == destination {
-			return sqlError("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, destination, parent.Name()))
+			return sqlstate.New("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, destination, parent.Name()))
 		}
 		return nil
 	}
@@ -154,7 +154,7 @@ func RenameConstraintKind(parent *catalog.Relation, name string) (byte, ids.Obje
 		}
 	}
 	if kind == 0 {
-		return 0, ids.ObjectAddress{}, ids.ObjectAddress{}, sqlError("42704", fmt.Sprintf(`constraint "%s" for table "%s" does not exist`, name, parent.Name()))
+		return 0, ids.ObjectAddress{}, ids.ObjectAddress{}, sqlstate.New("42704", fmt.Sprintf(`constraint "%s" for table "%s" does not exist`, name, parent.Name()))
 	}
 	return kind, backing, constraint, nil
 }
@@ -168,7 +168,7 @@ func StageRenameConstraint(stage index.DescriptorStage, view catalog.Read, paren
 			return ids.ErrCatalogReplaced
 		}
 		if _, exists := view.LookupName(ids.NameKey{ClassID: ids.RelationClassID, Namespace: parent.Namespace(), Name: raw.NewName.Text}); exists {
-			return sqlError("42P07", fmt.Sprintf(`relation "%s" already exists`, raw.NewName.Text))
+			return sqlstate.New("42P07", fmt.Sprintf(`relation "%s" already exists`, raw.NewName.Text))
 		}
 		if idx.Revision() == ids.DefinitionRevision(^uint64(0)) {
 			return fmt.Errorf("stuntgres: definition revision exhausted")

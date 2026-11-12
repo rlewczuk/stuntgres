@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/visibility"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func (s *StatementScope) plSubtransactionActive() bool {
@@ -31,10 +33,10 @@ func (h *plHost) Transaction(in proc.PLInstruction) error {
 		return s.plRuntimeError(err, h.read, h.d, parser.Position{}, parser.Position{}, in.Syntax.Pos, action, false)
 	}
 	if s.plAtomic {
-		return failure(SQLError("2D000", "invalid transaction termination"))
+		return failure(sqlstate.New("2D000", "invalid transaction termination"))
 	}
 	if s.plSubtransactionActive() {
-		return failure(SQLError("2D000", "cannot "+verb+" while a subtransaction is active"))
+		return failure(sqlstate.New("2D000", "cannot "+verb+" while a subtransaction is active"))
 	}
 	if err := s.promotePLLoops(); err != nil {
 		return failure(err)
@@ -52,7 +54,7 @@ func (s *StatementScope) promotePLLoops() error {
 	registry := PayloadOf(s.Op.Session).Cursors
 	for q := s.plLoops; q != nil; q = q.previous {
 		if !q.readOnly {
-			return SQLError("55000", "cannot perform transaction commands inside a cursor loop that is not read-only")
+			return sqlstate.New("55000", "cannot perform transaction commands inside a cursor loop that is not read-only")
 		}
 		if err := q.promote(); err != nil {
 			return err
@@ -61,7 +63,7 @@ func (s *StatementScope) promotePLLoops() error {
 	for _, c := range registry.Entries {
 		if c.pinned && !c.promoted && c.tx == ref {
 			if !c.plReadOnly {
-				return SQLError("55000", "cannot perform transaction commands inside a cursor loop that is not read-only")
+				return sqlstate.New("55000", "cannot perform transaction commands inside a cursor loop that is not read-only")
 			}
 			restore := s.ActivateSQLRoutine(nil, c.catalog)
 			err := s.materializeHeldCursor(c)

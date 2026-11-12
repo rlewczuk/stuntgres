@@ -162,7 +162,7 @@ func bindOrderedSet(b AggregateBinder, raw parser.AggregateExpr, name parser.Obj
 	if array {
 		result, ok := b.ArrayType(usage.Type)
 		if !ok || !result.Concrete() {
-			return nil, sqlError("42704", "could not find array type for data type "+b.DiagnosticTypeName(usage.Type))
+			return nil, sqlstate.New("42704", "could not find array type for data type "+b.DiagnosticTypeName(usage.Type))
 		}
 		usage.Type = result
 	}

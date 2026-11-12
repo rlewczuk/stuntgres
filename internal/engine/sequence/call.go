@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/storage"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // CallPrivileges is the privilege mask of which any one admits a sequence
@@ -27,7 +29,7 @@ func CallPrivileges(name string) authorization.Privileges {
 // session's own TEMP sequences.
 func ReadOnlyCallError(name string) error {
 	if name == "nextval" || name == "setval" {
-		return sqlError("25006", "cannot execute "+name+"() in a read-only transaction")
+		return sqlstate.New("25006", "cannot execute "+name+"() in a read-only transaction")
 	}
 	return nil
 }
@@ -48,7 +50,7 @@ func CallLocked(request functions.SequenceRequest, d *catalog.Relation, g *stora
 			if request.Name == "lastval" {
 				msg = "lastval is not yet defined in this session"
 			}
-			return 0, sqlError("55000", msg)
+			return 0, sqlstate.New("55000", msg)
 		}
 		result = value
 	case "nextval":
@@ -63,7 +65,7 @@ func CallLocked(request functions.SequenceRequest, d *catalog.Relation, g *stora
 			return 0, err
 		}
 		if result < d.Sequence.Min || result > d.Sequence.Max {
-			return 0, sqlError("22003", fmt.Sprintf(`setval: value %d is out of bounds for sequence "%s" (%d..%d)`, result, d.Name(), d.Sequence.Min, d.Sequence.Max))
+			return 0, sqlstate.New("22003", fmt.Sprintf(`setval: value %d is out of bounds for sequence "%s" (%d..%d)`, result, d.Name(), d.Sequence.Min, d.Sequence.Max))
 		}
 		called := true
 		if request.HasCalled {

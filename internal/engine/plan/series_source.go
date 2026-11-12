@@ -7,6 +7,8 @@ import (
 
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func (e SeriesExpr) SourceAdmission() (bool, bool) { return true, true }
@@ -93,7 +95,7 @@ func (e SeriesExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 		return cursor, nil
 	}
 	if cursor.Step == 0 {
-		return expr.SourceCursor{}, sqlError("22023", "step size cannot equal zero")
+		return expr.SourceCursor{}, sqlstate.New("22023", "step size cannot equal zero")
 	}
 	cursor.Exhausted = cursor.Step > 0 && cursor.Current > cursor.Stop || cursor.Step < 0 && cursor.Current < cursor.Stop
 	return cursor, nil

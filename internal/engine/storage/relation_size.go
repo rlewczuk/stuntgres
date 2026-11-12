@@ -32,7 +32,7 @@ type ForkSizes struct{ Main, FSM, VM, Init int64 }
 
 func AddSize(a, b int64) (int64, error) {
 	if a < 0 || b < 0 || a > math.MaxInt64-b {
-		return 0, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22003", Message: "bigint out of range"}
+		return 0, sqlstate.New("22003", "bigint out of range")
 	}
 	return a + b, nil
 }

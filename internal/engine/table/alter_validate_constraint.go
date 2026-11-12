@@ -43,7 +43,7 @@ func SelectAlterConstraintValidation(d *catalog.Relation, name string) (AlterCon
 	if catalog.RelationConstraintNameExists(d, name) {
 		return AlterConstraintValidation{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf(`cannot validate constraint "%s" of relation "%s"`, name, d.Name()), Detail: "This operation is not supported for this type of constraint."}
 	}
-	return AlterConstraintValidation{}, sqlError("42704", fmt.Sprintf(`constraint "%s" of relation "%s" does not exist`, name, d.Name()))
+	return AlterConstraintValidation{}, sqlstate.New("42704", fmt.Sprintf(`constraint "%s" of relation "%s" does not exist`, name, d.Name()))
 }
 
 func (v AlterConstraintValidation) Invalid() bool {
@@ -59,7 +59,7 @@ func (v AlterConstraintValidation) Recursive() bool {
 func ValidateConstraintCandidate(old *catalog.Relation, name string) (*catalog.Relation, AlterConstraintValidation, error) {
 	v, err := SelectAlterConstraintValidation(old, name)
 	if err == nil && (v.Check != nil && v.Check.NotEnforced || v.ForeignKey != nil && v.ForeignKey.NotEnforced) {
-		return old, v, sqlError("55000", "cannot validate NOT ENFORCED constraint")
+		return old, v, sqlstate.New("55000", "cannot validate NOT ENFORCED constraint")
 	}
 	if err != nil || !v.Invalid() {
 		return old, v, err
@@ -122,5 +122,5 @@ func ValidationChildAction(old *catalog.Relation, a parser.AlterTableAction) (pa
 			}
 		}
 	}
-	return a, sqlError("XX000", fmt.Sprintf(`cache lookup failed for not-null constraint on column "%s" of relation "%s"`, a.Column.Text, old.Name()))
+	return a, sqlstate.New("XX000", fmt.Sprintf(`cache lookup failed for not-null constraint on column "%s" of relation "%s"`, a.Column.Text, old.Name()))
 }

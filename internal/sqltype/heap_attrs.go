@@ -41,7 +41,7 @@ type HeapTupleLayout struct {
 }
 
 func heapAttrsError(code, message string) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message}
+	return sqlstate.New(code, message)
 }
 
 func ReadHeapTupleLayout(mask, mask2 uint16, bits *string) (HeapTupleLayout, error) {

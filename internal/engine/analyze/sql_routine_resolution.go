@@ -397,12 +397,12 @@ func (b *Binder) selectSQLCallable(raw parser.FunctionExpr, cast *parser.CastExp
 		return selection, true, diagnostic
 	}
 	if selection.Procedure.RoutineDefinition() != nil && selection.polymorphic && selection.Signature.Result.Type == nil {
-		return selection, true, sqlError("42804", "could not determine polymorphic type because input has type unknown")
+		return selection, true, sqlstate.New("42804", "could not determine polymorphic type because input has type unknown")
 	}
 	if selection.Procedure.RoutineDefinition() != nil && selection.polymorphic {
 		for _, input := range selection.Signature.Inputs {
 			if input.Type == nil {
-				return selection, true, sqlError("42804", "could not determine polymorphic type because input has type unknown")
+				return selection, true, sqlstate.New("42804", "could not determine polymorphic type because input has type unknown")
 			}
 		}
 	}
@@ -1270,10 +1270,10 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 			id := d.RoutineDefinition().Result.Type.ID()
 			typ := resultUsage.Type
 			if id == 3500 && !typ.BaseType().IsEnum() {
-				return nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42804", Message: "type matched to anyenum is not an enum type: " + typ.DiagnosticName()}
+				return nil, sqlstate.New("42804", "type matched to anyenum is not an enum type: "+typ.DiagnosticName())
 			}
 			if (id == 2776 || id == 5079) && typ.BaseType().IsArray() {
-				return nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42804", Message: "type matched to " + d.RoutineDefinition().Result.Type.Name() + " is an array type: " + typ.DiagnosticName()}
+				return nil, sqlstate.New("42804", "type matched to "+d.RoutineDefinition().Result.Type.Name()+" is an array type: "+typ.DiagnosticName())
 			}
 		}
 		// The catalog RECORD identity is declaration-only. Give this call its

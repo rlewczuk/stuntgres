@@ -158,14 +158,14 @@ func StageSepgsqlRelabel(auth AuthorizationView, stage *CatalogStage, address id
 	if remove {
 		target = policy.Unlabeled()
 	} else if !policy.Valid(text) {
-		return SQLError("42602", fmt.Sprintf(`SELinux: invalid security label: "%s"`, text))
+		return sqlstate.New("42602", fmt.Sprintf(`SELinux: invalid security label: "%s"`, text))
 	}
 	object := address
 	object.SubID = 0
 	d := auth.Catalog.Get(object)
 	class := catalog.SepgsqlClass(d, address.SubID)
 	if class == "" {
-		return SQLError("0A000", "SELinux: security labels are not supported for this type of object")
+		return sqlstate.New("0A000", "SELinux: security labels are not supported for this type of object")
 	}
 	key := catalog.SecurityLabelKey{Object: address, Provider: "selinux"}
 	stage.ObserveSecurityLabel(key)
@@ -213,7 +213,7 @@ func (s *StatementScope) invokeSepgsql(d *catalog.Procedure, frame *proc.Frame, 
 				return sqltype.Value{}, err
 			}
 			if !policy.Valid(target) {
-				return sqltype.Value{}, SQLError("42602", fmt.Sprintf(`SELinux: invalid security label: "%s"`, target))
+				return sqltype.Value{}, sqlstate.New("42602", fmt.Sprintf(`SELinux: invalid security label: "%s"`, target))
 			}
 		}
 		e.Mu.Lock()
@@ -250,11 +250,11 @@ func (s *StatementScope) invokeSepgsql(d *catalog.Procedure, frame *proc.Frame, 
 			actor, failure := auth.Roles.Descriptor(auth.State.CurrentUser)
 			err = failure
 			if err == nil && !actor.Superuser {
-				err = SQLError("42501", "SELinux: must be superuser to restore initial contexts")
+				err = sqlstate.New("42501", "SELinux: must be superuser to restore initial contexts")
 			}
 		}
 		if err == nil && !policy.HasSpec(profile) {
-			err = SQLError("XX000", "SELinux: failed to initialize labeling handle: No such file or directory")
+			err = sqlstate.New("XX000", "SELinux: failed to initialize labeling handle: No such file or directory")
 		}
 		var stage *CatalogStage
 		if err == nil {

@@ -39,7 +39,7 @@ func (e *Engine) PersistedSettingPermission(op *session.Operation, name string) 
 			return err
 		}
 		if !allowed {
-			return SQLError("42501", fmt.Sprintf(`permission denied to set parameter "%s"`, name))
+			return sqlstate.New("42501", fmt.Sprintf(`permission denied to set parameter "%s"`, name))
 		}
 		return nil
 	}

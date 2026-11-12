@@ -52,7 +52,7 @@ func pgsurgeryTarget[A Authority](auth A, target *catalog.Relation) error {
 		return err
 	}
 	if target.TableMethod != 0 && target.TableMethod != 2 {
-		return sqlError("0A000", "only heap AM is supported")
+		return sqlstate.New("0A000", "only heap AM is supported")
 	}
 	return auth.Check(access.Requirement{Object: auth.Access().Ref(target.Address()), OwnerOnly: true, OwnerNoun: "table"})
 }
@@ -73,11 +73,11 @@ func Pgsurgery[A Authority](h Host[A], n plan.InstalledPgsurgeryExpr, oid uint32
 	}
 	for i := range input.ArrayLen() {
 		if input.ArrayElement(i).IsNull() {
-			return sqlError("22004", "array must not contain nulls")
+			return sqlstate.New("22004", "array must not contain nulls")
 		}
 	}
 	if input.ArrayRank() > 1 {
-		return sqlError("22000", "argument must be empty or one-dimensional array")
+		return sqlstate.New("22000", "argument must be empty or one-dimensional array")
 	}
 	tids := make([]surgeryTID, input.ArrayLen())
 	for i := range tids {

@@ -5,6 +5,8 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/plan"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // QueryRootRowMode is the first row lock mode of a query root, or 0.
@@ -107,7 +109,7 @@ func QueryRowLockLegality(root plan.Node, mode lock.Mode) error {
 		suffix = "set-returning functions in the target list"
 	}
 	if suffix != "" {
-		return sqlError("0A000", RowLockClause(mode)+" is not allowed with "+suffix)
+		return sqlstate.New("0A000", RowLockClause(mode)+" is not allowed with "+suffix)
 	}
 	var from func(plan.Node) error
 	from = func(node plan.Node) error {

@@ -10,6 +10,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // The ALTER FOREIGN TABLE decisions. The engine keeps the action loop: its
@@ -31,7 +33,7 @@ func AlterTarget(h Host, auth ddl.Authority, s *parser.ForeignDDL, locked ids.Ob
 	}
 	old := h.AccessView(auth).Catalog.MustRelation(ref.Address)
 	if old.RelationKind != catalog.ForeignRelation {
-		return nil, ids.ObjectRef{}, sqlError("42809", fmt.Sprintf(`"%s" is not a foreign table`, old.Name()))
+		return nil, ids.ObjectRef{}, sqlstate.New("42809", fmt.Sprintf(`"%s" is not a foreign table`, old.Name()))
 	}
 	if ref != locked {
 		return nil, ids.ObjectRef{}, ids.ErrCatalogReplaced
@@ -74,7 +76,7 @@ func AlterCandidate(old *catalog.Relation) catalog.Relation {
 func AlterColumn(next *catalog.Relation, column string) (int, error) {
 	slot, ok := next.Index[column]
 	if !ok {
-		return 0, sqlError("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, column, next.Name()))
+		return 0, sqlstate.New("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, column, next.Name()))
 	}
 	return slot, nil
 }

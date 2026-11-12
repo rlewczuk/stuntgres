@@ -21,7 +21,7 @@ func ValidateQueryTableOutputType(typ *sqltype.Descriptor) error {
 		physical := typ.BaseType()
 		if !physical.IsArray() {
 			if physical.ID() == sqltype.PgNodeTree {
-				return sqlError("0A000", "query table output type pg_node_tree is unsupported")
+				return sqlstate.New("0A000", "query table output type pg_node_tree is unsupported")
 			}
 			return nil
 		}
@@ -40,10 +40,10 @@ func QueryTableColumns(view access.View, env access.Environment, s *parser.Creat
 	}
 	schema := projection.Schema()
 	if len(s.Columns) > len(schema) {
-		return nil, nil, nil, sqlError("42601", "too many column names were specified")
+		return nil, nil, nil, sqlstate.New("42601", "too many column names were specified")
 	}
 	if len(schema) > 1600 {
-		return nil, nil, nil, sqlError("54011", "tables can have at most 1600 columns")
+		return nil, nil, nil, sqlstate.New("54011", "tables can have at most 1600 columns")
 	}
 	columns = make([]catalog.Column, len(schema))
 	names = make(map[string]int, len(schema))
@@ -55,10 +55,10 @@ func QueryTableColumns(view access.View, env access.Environment, s *parser.Creat
 			column.Name = s.Columns[i].Text
 		}
 		if _, exists := names[column.Name]; exists {
-			return nil, nil, nil, sqlError("42701", fmt.Sprintf(`column "%s" specified more than once`, column.Name))
+			return nil, nil, nil, sqlstate.New("42701", fmt.Sprintf(`column "%s" specified more than once`, column.Name))
 		}
 		if catalog.IsSystemColumn(column.Name) {
-			return nil, nil, nil, sqlError("42701", fmt.Sprintf(`column name "%s" conflicts with a system column name`, column.Name))
+			return nil, nil, nil, sqlstate.New("42701", fmt.Sprintf(`column name "%s" conflicts with a system column name`, column.Name))
 		}
 		names[column.Name] = i
 		typ := column.Usage.Type
@@ -70,14 +70,14 @@ func QueryTableColumns(view access.View, env access.Environment, s *parser.Creat
 			if sqltype.OccurrenceRecordArray(typ) {
 				typeName = "record[]"
 			}
-			return nil, nil, nil, sqlError("42P16", fmt.Sprintf(`column "%s" has pseudo-type %s`, column.Name, typeName))
+			return nil, nil, nil, sqlstate.New("42P16", fmt.Sprintf(`column "%s" has pseudo-type %s`, column.Name, typeName))
 		}
 		if typ == nil || !typ.Concrete() || typ.ID() == sqltype.Void {
 			typeName := "unknown"
 			if typ != nil {
 				typeName = typ.Name()
 			}
-			return nil, nil, nil, sqlError("42P16", fmt.Sprintf(`column "%s" has pseudo-type %s`, column.Name, typeName))
+			return nil, nil, nil, sqlstate.New("42P16", fmt.Sprintf(`column "%s" has pseudo-type %s`, column.Name, typeName))
 		}
 		if err := ValidateQueryTableOutputType(typ); err != nil {
 			return nil, nil, nil, err

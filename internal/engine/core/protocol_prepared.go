@@ -8,6 +8,8 @@ import (
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type ProtocolStatement struct {
@@ -40,7 +42,7 @@ func (s *StatementScope) ParseProtocol(name, source string, hints []uint32) (Pro
 		return ProtocolStatement{}, err
 	}
 	if len(statements) > 1 {
-		return ProtocolStatement{}, SQLError("42601", "cannot insert multiple commands into a prepared statement")
+		return ProtocolStatement{}, sqlstate.New("42601", "cannot insert multiple commands into a prepared statement")
 	}
 	var body parser.Statement
 	if len(statements) != 0 {
@@ -75,7 +77,7 @@ func (s *StatementScope) ParseProtocol(name, source string, hints []uint32) (Pro
 			}
 			typ, ok := auth.Catalog.LookupType(sqltype.ID(oid))
 			if !ok {
-				err = SQLError("42704", fmt.Sprintf("type with OID %d does not exist", oid))
+				err = sqlstate.New("42704", fmt.Sprintf("type with OID %d does not exist", oid))
 				break
 			}
 			if typ.ID() == 2249 {
@@ -84,7 +86,7 @@ func (s *StatementScope) ParseProtocol(name, source string, hints []uint32) (Pro
 				typ = sqltype.DeferredRecord()
 			}
 			if !typ.Concrete() {
-				err = SQLError("0A000", fmt.Sprintf("type %s is not supported", typ.DiagnosticName()))
+				err = sqlstate.New("0A000", fmt.Sprintf("type %s is not supported", typ.DiagnosticName()))
 				break
 			}
 			types[i] = typ.Usage()
@@ -117,7 +119,7 @@ func (s *StatementScope) publishProtocolStatement(name string, entry *PreparedDe
 	}
 	r := PayloadOf(s.Op.Session).PreparedSQL
 	if name != "" && r.Lookup(name) != nil {
-		return SQLError("42P05", fmt.Sprintf("prepared statement \"%s\" already exists", name))
+		return sqlstate.New("42P05", fmt.Sprintf("prepared statement \"%s\" already exists", name))
 	}
 	entry.Created, entry.FromSQL = s.Op.StatementStart(), false
 	r.Install(name, entry)
@@ -182,7 +184,7 @@ func (s *StatementScope) describeProtocolBody(body parser.Statement) (Descriptio
 	}
 	for i, usage := range s.initialParameters {
 		if usage.Type == nil {
-			return Description{}, SQLError("42P18", fmt.Sprintf("could not determine data type of parameter $%d", i+1))
+			return Description{}, sqlstate.New("42P18", fmt.Sprintf("could not determine data type of parameter $%d", i+1))
 		}
 	}
 	description.Parameters = analyze.ParameterInfo{Count: len(s.initialParameters), Types: slices.Clone(s.initialParameters)}
@@ -217,5 +219,5 @@ func protocolPortalExists(session *session.Session, name string) bool {
 }
 
 func missingProtocolPortal(name string) error {
-	return SQLError("34000", fmt.Sprintf("portal \"%s\" does not exist", name))
+	return sqlstate.New("34000", fmt.Sprintf("portal \"%s\" does not exist", name))
 }

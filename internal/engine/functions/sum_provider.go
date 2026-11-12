@@ -6,6 +6,8 @@ import (
 	"math"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type IntegralSum struct {
@@ -200,7 +202,7 @@ func (p FloatSum) Advance(ctx context.Context, state any, values []sqltype.Value
 		sum = s.sum + n
 	}
 	if math.IsInf(sum, 0) && !math.IsInf(s.sum, 0) && !math.IsInf(n, 0) {
-		return sqlError("22003", "value out of range: overflow")
+		return sqlstate.New("22003", "value out of range: overflow")
 	}
 	s.sum = sum
 	return ctx.Err()

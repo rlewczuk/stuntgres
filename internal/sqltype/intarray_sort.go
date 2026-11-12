@@ -83,7 +83,7 @@ func (op IntarraySortOperation) Eval(ctx context.Context, arguments []Value, for
 		asc := len(direction) == 3 && direction[0]|32 == 'a' && direction[1]|32 == 's' && direction[2]|32 == 'c'
 		desc := len(direction) == 4 && direction[0]|32 == 'd' && direction[1]|32 == 'e' && direction[2]|32 == 's' && direction[3]|32 == 'c'
 		if !asc && !desc {
-			return Value{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: `second parameter must be "ASC" or "DESC"`}
+			return Value{}, sqlstate.New("22023", `second parameter must be "ASC" or "DESC"`)
 		}
 		descending = desc
 	}

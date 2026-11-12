@@ -5,6 +5,8 @@ import (
 
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // WALNameMetadata is immutable cluster startup arithmetic input, copied at bind
@@ -70,7 +72,7 @@ func (m WALNameMetadata) Split(name string) (uint64, int64, error) {
 		}
 	}
 	if !valid {
-		return 0, 0, sqlError("22023", "invalid WAL file name \""+name+"\"")
+		return 0, 0, sqlstate.New("22023", "invalid WAL file name \""+name+"\"")
 	}
 	return uint64(words[1])*((uint64(1)<<32)/uint64(m.SegmentSize)) + uint64(words[2]), int64(words[0]), nil
 }

@@ -43,7 +43,7 @@ func (e *Engine) PrepareDatabasePublicationLocked(next *catalog.State) (Database
 	}
 	for target, name := range p.Renames {
 		if p.Targets[name] != nil {
-			return DatabasePublication{}, SQLError("42P04", fmt.Sprintf(`database "%s" already exists`, name))
+			return DatabasePublication{}, sqlstate.New("42P04", fmt.Sprintf(`database "%s" already exists`, name))
 		}
 		p.Targets[name] = target
 	}

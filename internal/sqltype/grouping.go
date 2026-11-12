@@ -65,7 +65,7 @@ func BindGrouping(usage Usage) (Grouping, error) {
 	switch base.id {
 	case Bool, Bytea, Char, Name, Int2, Int4, Int8, Tid, Macaddr, Money, Text, Oid, BPChar, VarChar, Float4, Float8, Date, Time, Timestamp, Timestamptz, Timetz, Interval, Numeric, UUID, Regclass, Regtype, Regproc, Regprocedure, Regrole, Regoper, Regoperator, Regcollation, Regnamespace, Regconfig, Regdictionary, JSONB, Inet, Cidr, PgLSN:
 	default:
-		return Grouping{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42883", Message: "could not identify an equality operator for type " + usage.Type.DiagnosticName()}
+		return Grouping{}, sqlstate.New("42883", "could not identify an equality operator for type "+usage.Type.DiagnosticName())
 	}
 	comparison, err := BindComparison(usage.Type, usage.Type, usage.Collation, false)
 	if err != nil {

@@ -26,7 +26,7 @@ func StageExclusion(h Host, auth ddl.Authority, input sqltype.InputEnvironment, 
 		return fmt.Errorf("stuntgres: invalid exclusion declaration")
 	}
 	if len(s.Keys)+len(s.Include) > 32 {
-		return sqlError("54011", "cannot use more than 32 columns in an index")
+		return sqlstate.New("54011", "cannot use more than 32 columns in an index")
 	}
 	methodCheck := s
 	methodCheck.Predicate = nil // Constraint-local HASH predicate admission only.
@@ -43,7 +43,7 @@ func StageExclusion(h Host, auth ddl.Authority, input sqltype.InputEnvironment, 
 		return err
 	}
 	if exclude, known := MethodProperty(physical, "can_exclude"); !known || !exclude {
-		return sqlError("0A000", fmt.Sprintf(`access method "%s" does not support exclusion constraints`, method.Name()))
+		return sqlstate.New("0A000", fmt.Sprintf(`access method "%s" does not support exclusion constraints`, method.Name()))
 	}
 	view := h.AccessView(auth).Catalog
 	transformed, err := h.TransformIndexPredicate(auth, parent, s.Predicate, input)
@@ -118,43 +118,43 @@ func StageExclusion(h Host, auth ddl.Authority, input sqltype.InputEnvironment, 
 	} else {
 		if _, altering := h.StageBase().Find(parent.Address()); altering {
 			if view.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: parent.Namespace(), Name: name}) != (ids.ObjectAddress{}) {
-				return sqlError("42P07", fmt.Sprintf(`relation "%s" already exists`, name))
+				return sqlstate.New("42P07", fmt.Sprintf(`relation "%s" already exists`, name))
 			}
 		}
 		for _, c := range parent.Constraints.ForeignKeys {
 			if c.Name == name {
-				return sqlError("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, name, parent.Name()))
+				return sqlstate.New("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, name, parent.Name()))
 			}
 		}
 		for _, c := range parent.Constraints.Unique {
 			if c.Name == name {
-				return sqlError("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, name, parent.Name()))
+				return sqlstate.New("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, name, parent.Name()))
 			}
 		}
 		for _, c := range parent.Constraints.Exclusion {
 			if c.Name == name {
-				return sqlError("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, name, parent.Name()))
+				return sqlstate.New("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, name, parent.Name()))
 			}
 		}
 		for _, c := range parent.Constraints.Check {
 			if c.Name == name {
-				return sqlError("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, name, parent.Name()))
+				return sqlstate.New("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, name, parent.Name()))
 			}
 		}
 		for _, c := range parent.Constraints.NotNull {
 			if c.Name == name {
-				return sqlError("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, name, parent.Name()))
+				return sqlstate.New("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, name, parent.Name()))
 			}
 		}
 		if parent.Triggers != nil {
 			for i := range parent.Triggers.Len() {
 				if parent.Triggers.ConstraintOID(i) != 0 && parent.Triggers.ConstraintName(i) == name {
-					return sqlError("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, name, parent.Name()))
+					return sqlstate.New("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, name, parent.Name()))
 				}
 			}
 		}
 		if used[name] {
-			return sqlError("42P07", fmt.Sprintf(`relation "%s" already exists`, name))
+			return sqlstate.New("42P07", fmt.Sprintf(`relation "%s" already exists`, name))
 		}
 	}
 	constraintOID, err := h.AllocateOID()

@@ -61,7 +61,7 @@ func capturePGUser(in Input) ([][]sqltype.Value, error) {
 // rejection follows semantic analysis and does not depend on values or row demand.
 func VirtualViewWriteError(d *catalog.Relation, operation string, targets []int) error {
 	if d.Address().ObjectID == 12008 {
-		return sqlError("0A000", "catalog source mutation is unsupported")
+		return sqlstate.New("0A000", "catalog source mutation is unsupported")
 	}
 	if d.Address().ObjectID != 12014 && d.Address().ObjectID != ShadowOID {
 		return nonUpdatableViewError(d, operation)

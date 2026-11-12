@@ -240,7 +240,7 @@ func (s *StatementScope) AcquireCatalogNamespace(base catalog.Read, address ids.
 	defer e.Mu.Unlock()
 	auth, err := e.AuthorizationLocked(s.Op)
 	if err == nil && auth.Catalog.Get(address) == nil {
-		err = ddl.CreationError(SQLError("3F000", fmt.Sprintf(`schema "%s" does not exist`, base.Get(address).Name())), name)
+		err = ddl.CreationError(sqlstate.New("3F000", fmt.Sprintf(`schema "%s" does not exist`, base.Get(address).Name())), name)
 	}
 	return err
 }

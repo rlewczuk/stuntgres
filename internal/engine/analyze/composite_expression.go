@@ -308,7 +308,7 @@ func (b *Binder) ExpandComposite(raw parser.FieldExpr) (plan.CompositeExpansionB
 		return plan.CompositeExpansionBinding{}, err
 	}
 	if JSONBRecordUnresolved(base) {
-		return plan.CompositeExpansionBinding{}, sqlError("42809", "record type has not been registered")
+		return plan.CompositeExpansionBinding{}, sqlstate.New("42809", "record type has not been registered")
 	}
 	typ := base.ResultUsage().Type
 	if typ == nil || !typ.BaseType().IsComposite() {
@@ -316,7 +316,7 @@ func (b *Binder) ExpandComposite(raw parser.FieldExpr) (plan.CompositeExpansionB
 		if typ != nil {
 			name = b.DiagnosticTypeName(typ)
 		}
-		return plan.CompositeExpansionBinding{}, sqlError("42809", "type "+name+" is not composite")
+		return plan.CompositeExpansionBinding{}, sqlstate.New("42809", "type "+name+" is not composite")
 	}
 	shape := typ.BaseType()
 	key := fieldCompositeKey(raw)

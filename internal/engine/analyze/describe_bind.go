@@ -88,7 +88,7 @@ func describe(ctx context.Context, host Host, stmt parser.Statement, auth Author
 	materialized := false
 	if s, ok := stmt.(*parser.CreateView); ok {
 		if parser.LeftmostSelect(s.Query).Into != nil {
-			return b, sqlError("0A000", "views must not contain SELECT INTO")
+			return b, sqlstate.New("0A000", "views must not contain SELECT INTO")
 		}
 		view = s
 		stmt = s.Query
@@ -118,7 +118,7 @@ func describe(ctx context.Context, host Host, stmt parser.Statement, auth Author
 		}
 		if definition != nil {
 			if call, ok := node.(plan.SQLRoutineExpr); ok && len(call.Procedure.RoutineDefinition().OutputFormals) != 0 {
-				return b, sqlError("0A000", "calling procedures with output arguments is not supported in SQL functions")
+				return b, sqlstate.New("0A000", "calling procedures with output arguments is not supported in SQL functions")
 			}
 		}
 		if binder.Params.NoParameters || binder.Consumer.frozenDefinition {
@@ -149,13 +149,13 @@ func describe(ctx context.Context, host Host, stmt parser.Statement, auth Author
 		// PostgreSQL checks the analyzed query's own rowmarks before rewrite;
 		// rowmarks inside derived queries or stored views remain admissible.
 		if s.Hold && len(s.Query.Locking) != 0 {
-			err := sqlError("0A000", "DECLARE CURSOR WITH HOLD ... "+s.Query.Locking[0].Mode+" is not supported")
-			err.(*sqlstate.Error).Detail = "Holdable cursors must be READ ONLY."
+			err := sqlstate.New("0A000", "DECLARE CURSOR WITH HOLD ... "+s.Query.Locking[0].Mode+" is not supported")
+			err.Detail = "Holdable cursors must be READ ONLY."
 			return b, err
 		}
 		if s.Scroll == parser.CursorScrollEnabled && len(s.Query.Locking) != 0 {
-			err := sqlError("0A000", "DECLARE SCROLL CURSOR ... "+s.Query.Locking[0].Mode+" is not supported")
-			err.(*sqlstate.Error).Detail = "Scrollable cursors must be READ ONLY."
+			err := sqlstate.New("0A000", "DECLARE SCROLL CURSOR ... "+s.Query.Locking[0].Mode+" is not supported")
+			err.Detail = "Scrollable cursors must be READ ONLY."
 			return b, err
 		}
 		b.CommandQuery = true
@@ -174,7 +174,7 @@ func describe(ctx context.Context, host Host, stmt parser.Statement, auth Author
 			}
 		}
 	default:
-		return b, sqlError("0A000", "unsupported statement")
+		return b, sqlstate.New("0A000", "unsupported statement")
 	}
 	b.CTEs = binder.cte.statementCTEs
 	b.CTESelectBodies = binder.cte.selectBodies
@@ -185,7 +185,7 @@ func describe(ctx context.Context, host Host, stmt parser.Statement, auth Author
 		return b, err
 	}
 	if cteRestriction != "" {
-		return b, sqlError("0A000", cteRestriction)
+		return b, sqlstate.New("0A000", cteRestriction)
 	}
 	if binder.cte.scanOrdinal != 0 {
 		queries := binder.cte.executables
@@ -202,11 +202,11 @@ func describe(ctx context.Context, host Host, stmt parser.Statement, auth Author
 	}
 	if materialized {
 		if b.Parameters.Count != 0 {
-			return b, sqlError("0A000", "materialized views may not be defined using bound parameters")
+			return b, sqlstate.New("0A000", "materialized views may not be defined using bound parameters")
 		}
 		for _, source := range binder.Query.Sources {
 			if ns := auth.ReadCatalog().MustNamespace(source.Relation.Namespace()); ns.Temporary != (ids.SessionToken{}) {
-				return b, sqlError("0A000", "materialized views must not use temporary tables or views")
+				return b, sqlstate.New("0A000", "materialized views must not use temporary tables or views")
 			}
 		}
 	}

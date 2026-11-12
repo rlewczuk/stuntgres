@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // The JSON and JSONB operators are syntax-dispatched by the engine's builtin
@@ -124,7 +126,7 @@ func BindJSONExtraction(b Binder, raw parser.OperatorExpr) (expr.Expr, error) {
 	left, right := operands[0].Usage.Type, operands[1].Usage.Type
 	signature := func() error { return ArrayOperatorError(b, left, right, raw) }
 	if len(raw.Args) != 2 {
-		return nil, OperatorError(sqlError("42883", "operator does not exist"), left, right, raw)
+		return nil, OperatorError(sqlstate.New("42883", "operator does not exist"), left, right, raw)
 	}
 	visible, err := b.BuiltinOperatorVisible(raw.Name)
 	if err != nil {
@@ -152,7 +154,7 @@ func BindJSONExtraction(b Binder, raw parser.OperatorExpr) (expr.Expr, error) {
 		return nil, signature()
 	}
 	if left == nil {
-		return nil, ComparisonError(b, sqlError("42725", "operator is not unique"), left, right, raw)
+		return nil, ComparisonError(b, sqlstate.New("42725", "operator is not unique"), left, right, raw)
 	}
 	args, properties, err := coerceJSONOperands(b, operands, targets, name, expr.Properties{Volatility: expr.Immutable})
 	if err != nil {
@@ -187,14 +189,14 @@ func BindJSONBExistenceOperands(b Binder, raw parser.OperatorExpr, operands [2]A
 	// Unary spelling is parsed by the existing generic-operator grammar but
 	// has no selected executable signature.
 	if len(raw.Args) != 2 {
-		return nil, OperatorError(sqlError("42883", "operator does not exist"), left, right, raw)
+		return nil, OperatorError(sqlstate.New("42883", "operator does not exist"), left, right, raw)
 	}
 	if !visible {
 		return nil, signature()
 	}
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
 	if name == "?|" && left == nil && right == nil {
-		return nil, ComparisonError(b, sqlError("42725", "operator is not unique"), left, right, raw)
+		return nil, ComparisonError(b, sqlstate.New("42725", "operator is not unique"), left, right, raw)
 	}
 	targets := [2]sqltype.Usage{b.Type(sqltype.JSONB).Usage(), b.Type(sqltype.Text).Usage()}
 	if name != "?" {
@@ -225,7 +227,7 @@ func BindJSONBPathDelete(b Binder, raw parser.OperatorExpr) (expr.Expr, error) {
 		return nil, err
 	}
 	if len(raw.Args) != 2 {
-		return nil, OperatorError(sqlError("42883", "operator does not exist"), left, right, raw)
+		return nil, OperatorError(sqlstate.New("42883", "operator does not exist"), left, right, raw)
 	}
 	if !visible {
 		return nil, ArrayOperatorError(b, left, right, raw)
@@ -285,7 +287,7 @@ func SelectJSONBDelete(b Binder, raw parser.OperatorExpr, left, right Argument) 
 			rhs = sqltype.Int4
 		}
 		if _, err := sqltype.PlanCoercion(right.Usage, b.Type(rhs).Usage(), sqltype.Implicit); err != nil {
-			return nil, true, OperatorError(sqlError("42883", "operator does not exist"), lt, rt, raw)
+			return nil, true, OperatorError(sqlstate.New("42883", "operator does not exist"), lt, rt, raw)
 		}
 	}
 	node, err := jsonbOperatorNode(b, raw, [2]Argument{left, right}, rhs)

@@ -59,23 +59,23 @@ func DefaultClassError(name, method string) error {
 func ValidateIndexInclude(raw parser.IndexKey) error {
 	switch {
 	case raw.Collation != nil:
-		return sqlError("42P17", "including column does not support a collation")
+		return sqlstate.New("42P17", "including column does not support a collation")
 	case raw.Opclass != nil:
-		return sqlError("42P17", "including column does not support an operator class")
+		return sqlstate.New("42P17", "including column does not support an operator class")
 	case raw.DirectionExplicit:
-		return sqlError("42P17", "including column does not support ASC/DESC options")
+		return sqlstate.New("42P17", "including column does not support ASC/DESC options")
 	case raw.Nulls != parser.NullsDefault:
-		return sqlError("42P17", "including column does not support NULLS FIRST/LAST options")
+		return sqlstate.New("42P17", "including column does not support NULLS FIRST/LAST options")
 	}
 	return nil
 }
 
 func ValidateUnorderedKeyDirection(key parser.IndexKey, methodName string) error {
 	if key.DirectionExplicit {
-		return sqlError("0A000", fmt.Sprintf(`access method "%s" does not support ASC/DESC options`, methodName))
+		return sqlstate.New("0A000", fmt.Sprintf(`access method "%s" does not support ASC/DESC options`, methodName))
 	}
 	if key.Nulls != parser.NullsDefault {
-		return sqlError("0A000", fmt.Sprintf(`access method "%s" does not support NULLS FIRST/LAST options`, methodName))
+		return sqlstate.New("0A000", fmt.Sprintf(`access method "%s" does not support NULLS FIRST/LAST options`, methodName))
 	}
 	return nil
 }
@@ -89,7 +89,7 @@ func ResolveIndexMethod(view catalog.Read, s *parser.CreateIndex) (*catalog.Acce
 	}
 	_, ok := method.IndexImplementation()
 	if !ok {
-		return nil, sqlError("55000", fmt.Sprintf(`access method "%s" is not of type INDEX`, method.Name()))
+		return nil, sqlstate.New("55000", fmt.Sprintf(`access method "%s" is not of type INDEX`, method.Name()))
 	}
 	return method, nil
 }
@@ -99,50 +99,50 @@ func validateIndexMethod(s *parser.CreateIndex, physical catalog.IndexMethod, me
 		return nil
 	case catalog.HashMethod:
 		if s.Unique {
-			return sqlError("0A000", fmt.Sprintf(`access method "%s" does not support unique indexes`, methodName))
+			return sqlstate.New("0A000", fmt.Sprintf(`access method "%s" does not support unique indexes`, methodName))
 		}
 		if len(s.Include) > 0 {
-			return sqlError("0A000", fmt.Sprintf(`access method "%s" does not support included columns`, methodName))
+			return sqlstate.New("0A000", fmt.Sprintf(`access method "%s" does not support included columns`, methodName))
 		}
 		if len(s.Keys) > 1 {
-			return sqlError("0A000", fmt.Sprintf(`access method "%s" does not support multicolumn indexes`, methodName))
+			return sqlstate.New("0A000", fmt.Sprintf(`access method "%s" does not support multicolumn indexes`, methodName))
 		}
 		if s.Predicate != nil {
-			return sqlError("0A000", "partial indexes are unsupported")
+			return sqlstate.New("0A000", "partial indexes are unsupported")
 		}
 		return nil
 	case catalog.BrinMethod, catalog.BloomMethod, catalog.GinMethod:
 		if s.Unique {
-			return sqlError("0A000", fmt.Sprintf(`access method "%s" does not support unique indexes`, methodName))
+			return sqlstate.New("0A000", fmt.Sprintf(`access method "%s" does not support unique indexes`, methodName))
 		}
 		if len(s.Include) > 0 {
-			return sqlError("0A000", fmt.Sprintf(`access method "%s" does not support included columns`, methodName))
+			return sqlstate.New("0A000", fmt.Sprintf(`access method "%s" does not support included columns`, methodName))
 		}
 		return nil
 	case catalog.GistMethod, catalog.SpgistMethod:
 		if s.Unique {
-			return sqlError("0A000", fmt.Sprintf(`access method "%s" does not support unique indexes`, methodName))
+			return sqlstate.New("0A000", fmt.Sprintf(`access method "%s" does not support unique indexes`, methodName))
 		}
 		if physical == catalog.SpgistMethod && len(s.Keys) > 1 {
-			return sqlError("0A000", fmt.Sprintf(`access method "%s" does not support multicolumn indexes`, methodName))
+			return sqlstate.New("0A000", fmt.Sprintf(`access method "%s" does not support multicolumn indexes`, methodName))
 		}
 		for _, key := range s.Keys {
 			if key.DirectionExplicit {
-				return sqlError("0A000", fmt.Sprintf(`access method "%s" does not support ASC/DESC options`, methodName))
+				return sqlstate.New("0A000", fmt.Sprintf(`access method "%s" does not support ASC/DESC options`, methodName))
 			}
 			if key.Nulls != parser.NullsDefault {
-				return sqlError("0A000", fmt.Sprintf(`access method "%s" does not support NULLS FIRST/LAST options`, methodName))
+				return sqlstate.New("0A000", fmt.Sprintf(`access method "%s" does not support NULLS FIRST/LAST options`, methodName))
 			}
 		}
 		return nil
 	default:
-		return sqlError("42704", fmt.Sprintf(`access method "%s" does not exist`, methodName))
+		return sqlstate.New("42704", fmt.Sprintf(`access method "%s" does not exist`, methodName))
 	}
 }
 
 // Missing methods retain the released undefined-object diagnostic.
 func unresolvedIndexMethod(s *parser.CreateIndex) error {
-	return sqlError("42704", fmt.Sprintf(`access method "%s" does not exist`, s.Method))
+	return sqlstate.New("42704", fmt.Sprintf(`access method "%s" does not exist`, s.Method))
 }
 
 // RejectVirtualUses rejects an index that reads a virtual generated column
@@ -150,7 +150,7 @@ func unresolvedIndexMethod(s *parser.CreateIndex) error {
 func RejectVirtualUses(parent *catalog.Relation, slots []int) error {
 	for _, slot := range slots {
 		if definition, ok := parent.ColumnMeta.Generations[parent.Attributes[slot]]; ok && definition.Kind == catalog.GenerationVirtual {
-			return sqlError("0A000", "indexes on virtual generated columns are not supported")
+			return sqlstate.New("0A000", "indexes on virtual generated columns are not supported")
 		}
 	}
 	return nil

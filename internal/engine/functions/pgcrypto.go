@@ -117,7 +117,7 @@ func (e Pgcrypto) Eval(c expr.Context) (sqltype.Value, error) {
 			if canceled := ctx.Err(); canceled != nil {
 				return sqltype.Value{}, canceled
 			}
-			return sqltype.Value{}, sqlError("XX000", "could not generate a random number")
+			return sqltype.Value{}, sqlstate.New("XX000", "could not generate a random number")
 		}
 		if err := ctx.Err(); err != nil {
 			return sqltype.Value{}, err
@@ -169,7 +169,7 @@ func (e Pgcrypto) Eval(c expr.Context) (sqltype.Value, error) {
 			if canceled := ctx.Err(); canceled != nil {
 				return sqltype.Value{}, canceled
 			}
-			return sqltype.Value{}, sqlError("22023", "gen_salt: Failed to generate strong random bits")
+			return sqltype.Value{}, sqlstate.New("22023", "gen_salt: Failed to generate strong random bits")
 		}
 		if err := ctx.Err(); err != nil {
 			return sqltype.Value{}, err

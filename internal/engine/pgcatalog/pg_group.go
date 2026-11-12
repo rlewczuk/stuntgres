@@ -4,6 +4,8 @@ import (
 	"math"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Project only current NOLOGIN identities and their direct membership records
@@ -40,7 +42,7 @@ func capturePGGroup(in Input) ([][]sqltype.Value, error) {
 		}
 		// Lower bound one also needs a representable int32 upper bound.
 		if g.count == math.MaxInt32-1 {
-			return nil, sqlError("54000", "array size exceeds the maximum allowed")
+			return nil, sqlstate.New("54000", "array size exceeds the maximum allowed")
 		}
 		g.count++
 		groups[edge.Role] = g

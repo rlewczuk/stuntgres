@@ -10,6 +10,8 @@ import (
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type Validation struct {
@@ -62,7 +64,7 @@ func Find(read catalog.Read, class ids.OID, name string) (*catalog.ForeignObject
 	if d, ok := read.Foreign(a); ok {
 		return d, nil
 	}
-	return nil, sqlError("42704", fmt.Sprintf(`%s "%s" does not exist`, catalog.ForeignLabel(class), name))
+	return nil, sqlstate.New("42704", fmt.Sprintf(`%s "%s" does not exist`, catalog.ForeignLabel(class), name))
 }
 
 func ObjectRef(view access.View, d catalog.Descriptor) ids.ObjectRef {
@@ -84,7 +86,7 @@ func MappingAuthority(view access.View, env access.Environment, server *catalog.
 	if role == view.State.CurrentUser {
 		return view.Check(env, access.Requirement{Object: ObjectRef(view, server), Privileges: authorization.UsagePrivilege})
 	}
-	return sqlError("42501", "must be owner of foreign server "+server.Name())
+	return sqlstate.New("42501", "must be owner of foreign server "+server.Name())
 }
 
 // ValidatorJob builds the validation of options against wrapper's
@@ -96,7 +98,7 @@ func ValidatorJob(read catalog.Read, wrapper *catalog.ForeignObject, kind catalo
 	}
 	p, ok := read.Procedure(wrapper.Validator)
 	if !ok || p.SQL == nil && !extension.StockFileFDW.SupportsValidator(p) && !extension.StockPostgresFDW.SupportsValidator(p) && (p.Foreign == nil || p.Foreign.Validator == nil) {
-		return Validation{}, nil, sqlError("55000", fmt.Sprintf(`foreign-data wrapper "%s" has no registered validator`, wrapper.Name()))
+		return Validation{}, nil, sqlstate.New("55000", fmt.Sprintf(`foreign-data wrapper "%s" has no registered validator`, wrapper.Name()))
 	}
 	return Validation{procedure: p, kind: kind, options: append([]catalog.ForeignOption{}, options...)}, p, nil
 }

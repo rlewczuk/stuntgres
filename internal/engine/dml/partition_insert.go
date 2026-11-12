@@ -90,7 +90,7 @@ func validateSelectedPartition(h Host, b analyze.Binding, destination *catalog.R
 			return err
 		}
 		if !accepts {
-			err := sqlError("23514", fmt.Sprintf("new row for relation %q violates partition constraint", destination.Name())).(*sqlstate.Error)
+			err := sqlstate.New("23514", fmt.Sprintf("new row for relation %q violates partition constraint", destination.Name()))
 			err.Schema, err.Table = state.Catalog.Get(destination.Namespace()).Name(), destination.Name()
 			detailBinding := b
 			detail, failure := h.RowDetail(&detailBinding, row, DetailConstraint)
@@ -114,7 +114,7 @@ func validateTargetPartitionConstraint(h Host, b analyze.Binding, row []sqltype.
 			return err
 		}
 		if !accepts {
-			err := sqlError("23514", fmt.Sprintf(`new row for relation "%s" violates partition constraint`, state.Target.Name())).(*sqlstate.Error)
+			err := sqlstate.New("23514", fmt.Sprintf(`new row for relation "%s" violates partition constraint`, state.Target.Name()))
 			err.Schema, err.Table = state.Catalog.Get(state.Target.Namespace()).Name(), state.Target.Name()
 			// Copy the binding so only this failure path allocates it.
 			detailBinding := b

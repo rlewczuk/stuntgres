@@ -9,6 +9,8 @@ import (
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/visibility"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // routineCommandPolicy borrows the calling query's immutable visibility roots.
@@ -57,7 +59,7 @@ func (s *StatementScope) routineUtilityEligibility(statement parser.Statement) e
 	case *parser.Select, *parser.Insert, *parser.Update, *parser.Delete, *parser.Merge:
 		return nil
 	}
-	return SQLError("0A000", RoutineCommandTag(statement)+" is not allowed in a non-volatile function")
+	return sqlstate.New("0A000", RoutineCommandTag(statement)+" is not allowed in a non-volatile function")
 }
 
 func (s *StatementScope) routineReadOnlyEligibility(statement parser.Statement, read catalog.Read, sources []exec.Leaf, query *plan.Query) error {
@@ -70,7 +72,7 @@ func (s *StatementScope) routineReadOnlyEligibility(statement parser.Statement, 
 		return nil
 	}
 	if tag := routineReadOnlyViolation(statement, read, sources, query); tag != "" {
-		return SQLError("0A000", tag+" is not allowed in a non-volatile function")
+		return sqlstate.New("0A000", tag+" is not allowed in a non-volatile function")
 	}
 	return nil
 }

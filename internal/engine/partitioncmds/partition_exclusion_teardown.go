@@ -15,7 +15,7 @@ import (
 )
 
 func replayTeardownError() error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "restore accepts only generated empty partition replay teardown"}
+	return sqlstate.New("0A000", "restore accepts only generated empty partition replay teardown")
 }
 
 func wholeReplayMember(parent, child *catalog.Relation) bool {

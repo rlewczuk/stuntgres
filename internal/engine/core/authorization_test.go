@@ -558,7 +558,7 @@ func TestAuthorizationOwnerDiagnosticAndInvalidACLs(t *testing.T) {
 	if !errors.As(err, &diagnostic) {
 		t.Fatal(err)
 	}
-	want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: "must be owner of table secret"}
+	want := sqlstate.New("42501", "must be owner of table secret")
 	if !reflect.DeepEqual(diagnostic, want) {
 		t.Fatalf("owner diagnostic %#v want %#v", diagnostic, want)
 	}

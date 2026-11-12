@@ -8,6 +8,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/visibility"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func MaterializedRefreshAccess(view access.View, env access.Environment, ref ids.ObjectRef) error {
@@ -16,13 +18,13 @@ func MaterializedRefreshAccess(view access.View, env access.Environment, ref ids
 		return ids.ErrCatalogReplaced
 	}
 	if d.RelationKind != catalog.TableRelation && d.RelationKind != catalog.PartitionedRelation && d.RelationKind != catalog.MaterializedViewRelation {
-		return sqlError("42809", fmt.Sprintf(`"%s" is not a table or materialized view`, d.Name()))
+		return sqlstate.New("42809", fmt.Sprintf(`"%s" is not a table or materialized view`, d.Name()))
 	}
 	if err := view.Check(env, access.Requirement{Object: ref, Privileges: authorization.MaintainPrivilege}); err != nil {
 		return err
 	}
 	if d.RelationKind != catalog.MaterializedViewRelation {
-		return sqlError("0A000", fmt.Sprintf(`"%s" is not a materialized view`, d.Name()))
+		return sqlstate.New("0A000", fmt.Sprintf(`"%s" is not a materialized view`, d.Name()))
 	}
 	return nil
 }

@@ -3,13 +3,15 @@ package access
 import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // CheckPersistentCreationNamespace keeps the TEMP capability boundary of
 // non-table creation and namespace moves.
 func CheckPersistentCreationNamespace(view catalog.Read, namespace ids.ObjectAddress) error {
 	if view.MustNamespace(namespace).Temporary != (ids.SessionToken{}) {
-		return sqlError("0A000", "temporary schema creation is unsupported")
+		return sqlstate.New("0A000", "temporary schema creation is unsupported")
 	}
 	return nil
 }
@@ -29,7 +31,7 @@ func CheckTemporaryStorageAccess(view catalog.Read, relation *catalog.Relation, 
 		return ids.ErrCatalogReplaced
 	}
 	if namespace.Temporary != (ids.SessionToken{}) && namespace.Temporary != token {
-		return sqlError("0A000", "cannot access temporary tables of other sessions")
+		return sqlstate.New("0A000", "cannot access temporary tables of other sessions")
 	}
 	return nil
 }
@@ -58,19 +60,19 @@ func AdjustRelationCreationPersistence(v View, env Environment, ref ids.ObjectRe
 			return requested, nil
 		}
 		if temporary {
-			return "", sqlError("42P16", "cannot create relations in temporary schemas of other sessions")
+			return "", sqlstate.New("42P16", "cannot create relations in temporary schemas of other sessions")
 		}
-		return "", sqlError("42P16", "cannot create temporary relation in non-temporary schema")
+		return "", sqlstate.New("42P16", "cannot create temporary relation in non-temporary schema")
 	case "logged":
 		if own {
 			return "temporary", nil
 		}
 		if temporary {
-			return "", sqlError("42P16", "cannot create relations in temporary schemas of other sessions")
+			return "", sqlstate.New("42P16", "cannot create relations in temporary schemas of other sessions")
 		}
 	default:
 		if temporary {
-			return "", sqlError("42P16", "only temporary relations may be created in temporary schemas")
+			return "", sqlstate.New("42P16", "only temporary relations may be created in temporary schemas")
 		}
 	}
 	return requested, nil

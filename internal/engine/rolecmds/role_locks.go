@@ -25,10 +25,10 @@ func roleTupleUnchanged(s *core.StatementScope, captured authorization.RoleDescr
 func checkRoleTupleUnchanged(roles authorization.Read, captured authorization.RoleDescriptor) error {
 	actual, exists := roles.Find(captured.Ref)
 	if !exists {
-		return core.SQLError("XX000", "tuple concurrently deleted")
+		return sqlstate.New("XX000", "tuple concurrently deleted")
 	}
 	if actual.AuthIDVersion != captured.AuthIDVersion {
-		return core.SQLError("XX000", "tuple concurrently updated")
+		return sqlstate.New("XX000", "tuple concurrently updated")
 	}
 	return nil
 }

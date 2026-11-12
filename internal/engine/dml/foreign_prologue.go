@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/engine/view"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // ForeignCommandPrologue decides a foreign-table INSERT, UPDATE or DELETE
@@ -16,10 +18,10 @@ import (
 // view's owner, or current for a security_invoker view; otherwise current.
 func ForeignCommandPrologue(stmt parser.Statement, b *analyze.Binding, current authorization.PrincipalRef) (catalog.ForeignModifyOperation, authorization.PrincipalRef, error) {
 	if b.Insert.Conflict != nil {
-		return 0, authorization.PrincipalRef{}, sqlError("0A000", "ON CONFLICT on foreign tables is unsupported in embedded mode")
+		return 0, authorization.PrincipalRef{}, sqlstate.New("0A000", "ON CONFLICT on foreign tables is unsupported in embedded mode")
 	}
 	if b.CurrentOf != "" {
-		return 0, authorization.PrincipalRef{}, sqlError("0A000", "positioned foreign modification is unsupported in embedded mode")
+		return 0, authorization.PrincipalRef{}, sqlstate.New("0A000", "positioned foreign modification is unsupported in embedded mode")
 	}
 	op := catalog.ForeignInsert
 	switch stmt.(type) {

@@ -267,7 +267,7 @@ func TestAggregateCombineParallelEffects(t *testing.T) {
 					t.Fatal("removed SQL prepared statement published rows")
 				}
 				var diagnostic *sqlstate.Error
-				want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "26000", Message: "prepared statement \"ac_saved\" does not exist"}
+				want := sqlstate.New("26000", "prepared statement \"ac_saved\" does not exist")
 				if !errors.As(err, &diagnostic) || !reflect.DeepEqual(diagnostic, want) {
 					t.Fatalf("serial deallocation did not remove SQL prepared name: %#v want %#v", diagnostic, want)
 				}

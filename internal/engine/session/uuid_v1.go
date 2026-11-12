@@ -79,7 +79,7 @@ func uuidV1Entropy(ctx context.Context, entropy func([]byte) error, p []byte) er
 	return nil
 }
 func uuidV1Error(code, message string) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message}
+	return sqlstate.New(code, message)
 }
 func (a *uuidV1Allocator) generate(ctx context.Context, multicast bool, now func() time.Time, entropy func([]byte) error, wait func(context.Context) error) ([16]byte, error) {
 	var zero [16]byte

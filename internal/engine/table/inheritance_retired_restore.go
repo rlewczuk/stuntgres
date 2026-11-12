@@ -14,6 +14,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 const RestoreRetiredBoundary = "restore accepts only paired canonical retired constraint origins"
@@ -312,7 +314,7 @@ func (authority *RestoredHistoryAuthority) CommitRetiredRepair(c RetiredRepairCo
 // resolves each row's parent with auth, which must be one of ref's parents.
 func RetiredConstraintCandidate(r RestoreResolver, auth ddl.Authority, view catalog.Read, ref ids.ObjectRef, repair RetiredRepair, authority *RestoredHistoryAuthority) (*catalog.Relation, RetiredRepairCommit, error) {
 	reject := func() (*catalog.Relation, RetiredRepairCommit, error) {
-		return nil, RetiredRepairCommit{}, sqlError("0A000", RestoreRetiredBoundary)
+		return nil, RetiredRepairCommit{}, sqlstate.New("0A000", RestoreRetiredBoundary)
 	}
 	old, ok := view.Relation(ref.Address)
 	if !ok {

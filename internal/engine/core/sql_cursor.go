@@ -16,6 +16,8 @@ import (
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Admission, not a second mutex hierarchy, protects the one session registry.
@@ -236,7 +238,7 @@ func (r *cursorRegistry) EndSession(token ids.SessionToken, _ session.EndReason)
 	return disposeSQLCursors(context.Background(), r.clear(), nil)
 }
 func missingSQLCursor(name string) error {
-	return SQLError("34000", fmt.Sprintf("cursor \"%s\" does not exist", name))
+	return sqlstate.New("34000", fmt.Sprintf("cursor \"%s\" does not exist", name))
 }
 
 func (s *StatementScope) installSQLCursor(declaration *parser.DeclareCursor, root plan.Node, source *exec.Source, parameters []sqltype.Value) (Result, error) {
@@ -328,7 +330,7 @@ func (s *StatementScope) installCursor(declaration *parser.DeclareCursor, reques
 	} else {
 		name = *requestedName
 		if inUse(name) {
-			return nil, "", SQLError("42P03", fmt.Sprintf("cursor %q already exists", name))
+			return nil, "", sqlstate.New("42P03", fmt.Sprintf("cursor %q already exists", name))
 		}
 	}
 	c.ordinal = r.ordinal + 1
@@ -469,7 +471,7 @@ func (s *StatementScope) validateCursorPortal(c *sqlCursor, name string) error {
 		return err
 	}
 	if c.Place == exec.CursorFailed || c.running {
-		return SQLError("55000", fmt.Sprintf("portal \"%s\" cannot be run", name))
+		return sqlstate.New("55000", fmt.Sprintf("portal \"%s\" cannot be run", name))
 	}
 	return nil
 }
@@ -600,11 +602,11 @@ func (s *StatementScope) closeCursor(close *parser.CloseCursor) (Result, error) 
 	if close.All {
 		for name, cursor := range r.Entries {
 			if cursor.pinned {
-				return Result{}, SQLError("24000", fmt.Sprintf("cannot drop pinned portal %q", name))
+				return Result{}, sqlstate.New("24000", fmt.Sprintf("cannot drop pinned portal %q", name))
 			}
 		}
 	} else if c != nil && c.pinned {
-		return Result{}, SQLError("24000", fmt.Sprintf("cannot drop pinned portal %q", close.Name.Text))
+		return Result{}, sqlstate.New("24000", fmt.Sprintf("cannot drop pinned portal %q", close.Name.Text))
 	}
 	if err := s.sessionPublicationPreflight(); err != nil {
 		return Result{}, err

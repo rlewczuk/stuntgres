@@ -206,7 +206,7 @@ func (b *Binder) selectCatalogOperator(set operatorCandidateSet, raw parser.Oper
 	d := candidates[selected]
 	if d.Function == 0 && !routine.OperatorSeeded(d) {
 		message := routine.OperatorInputName(set.catalog, d.Left, d.Right, raw.Name)
-		diagnostic := sqlError("42883", "operator is only a shell: "+message).(*sqlstate.Error)
+		diagnostic := sqlstate.New("42883", "operator is only a shell: "+message)
 		if raw.Pos.Character > 0 {
 			diagnostic.Position = strconv.Itoa(raw.Pos.Character)
 		}
@@ -431,7 +431,7 @@ func (b *Binder) BindSelectedOperatorRoutine(d *catalog.Procedure, args []expr.E
 			break
 		}
 		if !found {
-			return nil, sqlError("0A000", "operator implementation has no registered provider")
+			return nil, sqlstate.New("0A000", "operator implementation has no registered provider")
 		}
 	} else {
 		namespace := b.BindingCatalog().Get(d.Namespace()).Name()
@@ -446,7 +446,7 @@ func (b *Binder) BindSelectedOperatorRoutine(d *catalog.Procedure, args []expr.E
 		return nil, err
 	}
 	if actual == nil || actual.Address() != d.Address() {
-		return nil, sqlError("0A000", "operator implementation has no registered provider")
+		return nil, sqlstate.New("0A000", "operator implementation has no registered provider")
 	}
 	return node, nil
 }

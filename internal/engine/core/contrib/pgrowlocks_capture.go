@@ -30,7 +30,7 @@ func Pgrowlocks[A Authority](h Host[A], text string, result *sqltype.Descriptor)
 	}
 	name, err := parser.ParseRegclassName(text)
 	if err != nil {
-		return nil, sqlError("42602", "invalid name syntax")
+		return nil, sqlstate.New("42602", "invalid name syntax")
 	}
 	name, err = regobj.ClassQualifiedName(name, text, h.Operation().Session.DatabaseName)
 	if err != nil {

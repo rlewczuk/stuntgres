@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/dml"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // The named cursor owns its retained execution. Mutations borrow its physical
@@ -20,7 +22,7 @@ func (s *StatementScope) positionedMutationRow(b analyze.Binding) (dml.MutationR
 		return dml.MutationRowIdentity{}, ids.ErrCatalogReplaced
 	}
 	if c.Place == exec.CursorFailed || c.Root == nil {
-		return dml.MutationRowIdentity{}, SQLError("24000", fmt.Sprintf("cursor \"%s\" is held from a previous transaction", b.CurrentOf))
+		return dml.MutationRowIdentity{}, sqlstate.New("24000", fmt.Sprintf("cursor \"%s\" is held from a previous transaction", b.CurrentOf))
 	}
 	occurrence := -1
 	marked := false
@@ -34,24 +36,24 @@ func (s *StatementScope) positionedMutationRow(b analyze.Binding) (dml.MutationR
 				continue
 			}
 			if occurrence != -1 {
-				return dml.MutationRowIdentity{}, SQLError("24000", fmt.Sprintf("cursor \"%s\" has multiple FOR UPDATE/SHARE references to table \"%s\"", b.CurrentOf, b.Relation.Name()))
+				return dml.MutationRowIdentity{}, sqlstate.New("24000", fmt.Sprintf("cursor \"%s\" has multiple FOR UPDATE/SHARE references to table \"%s\"", b.CurrentOf, b.Relation.Name()))
 			}
 			occurrence = i
 		}
 	}
 	if marked {
 		if occurrence == -1 {
-			return dml.MutationRowIdentity{}, SQLError("24000", fmt.Sprintf("cursor \"%s\" does not have a FOR UPDATE/SHARE reference to table \"%s\"", b.CurrentOf, b.Relation.Name()))
+			return dml.MutationRowIdentity{}, sqlstate.New("24000", fmt.Sprintf("cursor \"%s\" does not have a FOR UPDATE/SHARE reference to table \"%s\"", b.CurrentOf, b.Relation.Name()))
 		}
 	} else {
 		scan := exec.CursorSimpleScan(c.Root, c.Source)
 		if scan == nil || scan.Ref != b.Ref {
-			return dml.MutationRowIdentity{}, SQLError("24000", fmt.Sprintf("cursor \"%s\" is not a simply updatable scan of table \"%s\"", b.CurrentOf, b.Relation.Name()))
+			return dml.MutationRowIdentity{}, sqlstate.New("24000", fmt.Sprintf("cursor \"%s\" is not a simply updatable scan of table \"%s\"", b.CurrentOf, b.Relation.Name()))
 		}
 		occurrence = scan.Occurrence
 	}
 	if c.Place != exec.CursorOn {
-		return dml.MutationRowIdentity{}, SQLError("24000", fmt.Sprintf("cursor \"%s\" is not positioned on a row", b.CurrentOf))
+		return dml.MutationRowIdentity{}, sqlstate.New("24000", fmt.Sprintf("cursor \"%s\" is not positioned on a row", b.CurrentOf))
 	}
 	if c.locks == nil || occurrence < 0 || occurrence >= len(c.locks.Leaves) {
 		return dml.MutationRowIdentity{}, ids.ErrCatalogReplaced

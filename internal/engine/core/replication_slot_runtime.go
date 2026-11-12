@@ -53,7 +53,7 @@ func (h *statementHost) ReplicationSlot(kind functions.ReplicationSlotKind, arit
 		if err := replication.ValidateSlotName(name); err != nil {
 			return sqltype.Value{}, err
 		}
-		return sqltype.Value{}, SQLError("0A000", "pg_create_physical_replication_slot physical replication slots and WAL reservation are unsupported in embedded mode")
+		return sqltype.Value{}, sqlstate.New("0A000", "pg_create_physical_replication_slot physical replication slots and WAL reservation are unsupported in embedded mode")
 	case functions.SlotCreateLogical:
 		return h.createLogicalSlot(name, values, result)
 	case functions.SlotCopyLogical:
@@ -170,7 +170,7 @@ func (h *statementHost) copyPhysicalSlot(source string) error {
 	if e.Cluster.logical.slots[source] == nil {
 		return slotMissing(source)
 	}
-	return SQLError("0A000", fmt.Sprintf(`cannot copy logical replication slot "%s" as a physical replication slot`, source))
+	return sqlstate.New("0A000", fmt.Sprintf(`cannot copy logical replication slot "%s" as a physical replication slot`, source))
 }
 
 // newLogicalSlot follows ReplicationSlotCreate and CreateInitDecodingContext:
@@ -186,7 +186,7 @@ func (h *statementHost) newLogicalSlot(req slotRequest) (uint64, error) {
 		return 0, err
 	}
 	if req.temporary && req.failover {
-		return 0, SQLError("0A000", "cannot enable failover for a temporary replication slot")
+		return 0, sqlstate.New("0A000", "cannot enable failover for a temporary replication slot")
 	}
 	token := s.Op.Session.Token()
 	capacity := -1
@@ -265,13 +265,13 @@ func (h *statementHost) admitSlotLocked(slot *logicalSlot, capacity int) error {
 	e := s.Engine()
 	c := &e.Cluster.logical
 	if c.slots[slot.name] != nil {
-		return SQLError("42710", fmt.Sprintf(`replication slot "%s" already exists`, slot.name))
+		return sqlstate.New("42710", fmt.Sprintf(`replication slot "%s" already exists`, slot.name))
 	}
 	if capacity >= 0 && len(c.slots) >= capacity {
 		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "53400", Message: "all replication slots are in use", Hint: `Free one or increase "max_replication_slots".`}
 	}
 	if e.Visibility.Entries[s.TxRef].AssignedXID != 0 {
-		return SQLError("25001", "cannot create logical replication slot in transaction that has performed writes")
+		return sqlstate.New("25001", "cannot create logical replication slot in transaction that has performed writes")
 	}
 	return nil
 }
@@ -286,7 +286,7 @@ func (h *statementHost) startPlugin(slot *logicalSlot, options []logical.Option,
 	}
 	factory := s.Engine().Cluster.logical.plugins[slot.plugin]
 	if factory == nil {
-		return nil, logical.Options{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "58P01", Message: fmt.Sprintf(`could not access file "%s": No such file or directory`, slot.plugin)}
+		return nil, logical.Options{}, sqlstate.New("58P01", fmt.Sprintf(`could not access file "%s": No such file or directory`, slot.plugin))
 	}
 	plugin := factory()
 	opts, err := plugin.Startup(logical.Startup{Slot: slot.name, Options: options, Init: init, TwoPhase: slot.twoPhase, Output: s.Output})
@@ -336,7 +336,7 @@ func (h *statementHost) advanceSlot(name string, target sqltype.Value, result *s
 		return sqltype.Value{}, err
 	}
 	if moveto == 0 {
-		return sqltype.Value{}, SQLError("22023", "invalid target WAL LSN")
+		return sqltype.Value{}, sqlstate.New("22023", "invalid target WAL LSN")
 	}
 	s := h.scope()
 	e := s.Engine()
@@ -349,7 +349,7 @@ func (h *statementHost) advanceSlot(name string, target sqltype.Value, result *s
 	}
 	defer e.releaseSlotLocked(slot)
 	if moveto < slot.confirmed {
-		return sqltype.Value{}, SQLError("55000", fmt.Sprintf("cannot advance replication slot to %s, minimum is %s", logical.FormatLSN(moveto), logical.FormatLSN(slot.confirmed)))
+		return sqltype.Value{}, sqlstate.New("55000", fmt.Sprintf("cannot advance replication slot to %s, minimum is %s", logical.FormatLSN(moveto), logical.FormatLSN(slot.confirmed)))
 	}
 	e.confirmSlotLocked(slot, moveto)
 	return slotResult(result, slot.name, slot.confirmed)

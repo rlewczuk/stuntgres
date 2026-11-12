@@ -44,7 +44,7 @@ func VerifyNotNullPKCompatible(parent *catalog.Relation, attributes []int32) err
 			continue
 		}
 		column := parent.Columns[slices.Index(parent.Attributes, n.Attribute)].Name
-		d := sqlError("55000", fmt.Sprintf(`cannot create primary key on column "%s"`, column)).(*sqlstate.Error)
+		d := sqlstate.New("55000", fmt.Sprintf(`cannot create primary key on column "%s"`, column))
 		modifier := "NOT VALID"
 		d.Hint = "You might need to validate it using ALTER TABLE ... VALIDATE CONSTRAINT."
 		if n.NoInherit {
@@ -99,10 +99,10 @@ func PrepareAddedChecks(h AlterHost, plan *InheritanceAlterPlan, auth ddl.Author
 					continue
 				}
 				if plan.Descendant && c.NotEnforced && !a.NotEnforced || !plan.Descendant && !c.NotEnforced && a.NotEnforced {
-					return prepared, sqlError("42P17", fmt.Sprintf(`constraint "%s" conflicts with NOT ENFORCED constraint on relation "%s"`, c.Name, parent.Name()))
+					return prepared, sqlstate.New("42P17", fmt.Sprintf(`constraint "%s" conflicts with NOT ENFORCED constraint on relation "%s"`, c.Name, parent.Name()))
 				}
 				if c.NoInherit {
-					return prepared, sqlError("42P17", fmt.Sprintf(`constraint "%s" conflicts with non-inherited constraint on relation "%s"`, c.Name, parent.Name()))
+					return prepared, sqlstate.New("42P17", fmt.Sprintf(`constraint "%s" conflicts with non-inherited constraint on relation "%s"`, c.Name, parent.Name()))
 				}
 				if inherited == nil {
 					inherited = make(map[string]catalog.CheckConstraint)
@@ -155,7 +155,7 @@ func StageAddedUnique(h Host, auth ddl.Authority, op *session.Operation, parent 
 	if raw.Primary {
 		for _, c := range parent.Constraints.Unique {
 			if c.Primary {
-				return nil, sqlError("42P16", fmt.Sprintf(`multiple primary keys for table "%s" are not allowed`, parent.Name()))
+				return nil, sqlstate.New("42P16", fmt.Sprintf(`multiple primary keys for table "%s" are not allowed`, parent.Name()))
 			}
 		}
 	}

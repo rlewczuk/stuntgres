@@ -61,7 +61,7 @@ func (r *LineReader) LineValid() bool { return r.lineValid }
 
 // LineError is a 22P04 COPY data error with an optional hint.
 func LineError(message, hint string) error {
-	d := sqlError("22P04", message).(*sqlstate.Error)
+	d := sqlstate.New("22P04", message)
 	d.Hint = hint
 	return d
 }

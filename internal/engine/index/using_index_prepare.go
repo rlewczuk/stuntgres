@@ -22,7 +22,7 @@ func CaptureUsingIndexDefinition(view catalog.Read, reader catalog.DefinitionRea
 	}
 	index, ok := descriptor.(*catalog.Relation)
 	if !ok || index.SQLIndex == nil {
-		return UsingIndexAttachment{}, sqlError("42809", fmt.Sprintf(`"%s" is not an index`, raw.Index.Text))
+		return UsingIndexAttachment{}, sqlstate.New("42809", fmt.Sprintf(`"%s" is not an index`, raw.Index.Text))
 	}
 	attributes, err := UsingIndexEligibility(view, parent, index, raw)
 	if err != nil {
@@ -55,7 +55,7 @@ type UsingIndexPreparation struct {
 // IncompatibleNotValid reports a NOT VALID NOT NULL constraint that blocks a
 // primary key or a NOT NULL change.
 func IncompatibleNotValid(name, table string) error {
-	diagnostic := sqlError("55000", fmt.Sprintf(`incompatible NOT VALID constraint "%s" on relation "%s"`, name, table)).(*sqlstate.Error)
+	diagnostic := sqlstate.New("55000", fmt.Sprintf(`incompatible NOT VALID constraint "%s" on relation "%s"`, name, table))
 	diagnostic.Hint = "You might need to validate it using ALTER TABLE ... VALIDATE CONSTRAINT."
 	return diagnostic
 }
@@ -84,18 +84,18 @@ func PrepareUsingIndex(a ddl.Allocator, reader catalog.DefinitionReader, parent,
 	}
 	destination := reader.Lookup(ids.NameKey{ClassID: ids.RelationClassID, Namespace: parent.Namespace(), Name: name})
 	if destination != (ids.ObjectAddress{}) && destination != idx.Address() {
-		prepared.Err = sqlError("42P07", fmt.Sprintf(`relation "%s" already exists`, name))
+		prepared.Err = sqlstate.New("42P07", fmt.Sprintf(`relation "%s" already exists`, name))
 		return prepared, nil
 	}
 	if captured.Syntax.Primary {
 		for _, constraint := range parent.Constraints.Unique {
 			if constraint.Primary {
-				prepared.Err = sqlError("42P16", fmt.Sprintf(`multiple primary keys for table "%s" are not allowed`, parent.Name()))
+				prepared.Err = sqlstate.New("42P16", fmt.Sprintf(`multiple primary keys for table "%s" are not allowed`, parent.Name()))
 				return prepared, nil
 			}
 		}
 		if idx.SQLIndex.NullsNotDistinct {
-			prepared.Err = sqlError("42P16", "primary keys cannot use NULLS NOT DISTINCT indexes")
+			prepared.Err = sqlstate.New("42P16", "primary keys cannot use NULLS NOT DISTINCT indexes")
 			return prepared, nil
 		}
 		for _, constraint := range parent.Constraints.NotNull {

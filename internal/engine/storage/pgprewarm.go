@@ -93,7 +93,7 @@ func (r PrewarmRequest) Bounds(blocks int64) (int64, int64, error) {
 	return first, last, nil
 }
 func prewarmBoundError(which string, blocks int64) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: fmt.Sprintf("%s block number must be between 0 and %d", which, blocks-1)}
+	return sqlstate.New("22023", fmt.Sprintf("%s block number must be between 0 and %d", which, blocks-1))
 }
 func (f AuxiliaryForks) Fork(number int16) (int64, bool) {
 	switch number {

@@ -44,7 +44,7 @@ func StageTableUsing(h Host, auth ddl.Authority, s *parser.ForeignDDL, input sql
 			h.EmitNotice(session.LevelNotice, session.ExistingRelation(key.Name))
 			return nil, nil, nil
 		}
-		return nil, nil, sqlError("42P07", fmt.Sprintf(`relation "%s" already exists`, key.Name))
+		return nil, nil, sqlstate.New("42P07", fmt.Sprintf(`relation "%s" already exists`, key.Name))
 	}
 	server, err := Find(view.Catalog, ids.ForeignServerClassID, s.Server.Text)
 	if err != nil {
@@ -110,13 +110,13 @@ func stageTableDrop(h Host, auth ddl.Authority, s *parser.ForeignDDL) ([]Validat
 				continue
 			}
 			if table.RenameMissing(err) {
-				return nil, nil, sqlError("42704", fmt.Sprintf(`foreign table "%s" does not exist`, catalog.ObjectNameText(name)))
+				return nil, nil, sqlstate.New("42704", fmt.Sprintf(`foreign table "%s" does not exist`, catalog.ObjectNameText(name)))
 			}
 			return nil, nil, err
 		}
 		d := view.Catalog.MustRelation(ref.Address)
 		if d.RelationKind != catalog.ForeignRelation {
-			diagnostic := sqlError("42809", fmt.Sprintf(`"%s" is not a foreign table`, d.Name())).(*sqlstate.Error)
+			diagnostic := sqlstate.New("42809", fmt.Sprintf(`"%s" is not a foreign table`, d.Name()))
 			if d.RelationKind == catalog.TableRelation || d.RelationKind == catalog.PartitionedRelation {
 				diagnostic.Hint = "Use DROP TABLE to remove a table."
 			}

@@ -15,6 +15,8 @@ import (
 	"stuntgres/internal/engine/visibility"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // RuleActionScope is the rule-owner authority of the rule action command now
@@ -70,7 +72,7 @@ func (e *Engine) executeRuleProgramLocked(scope *StatementScope, stmt parser.Sta
 	program.Count = count
 	if tag := session.ModifyingTag(stmt); scope.Op.EffectiveReadOnly() && tag != "" && !TemporaryDataTarget(auth, &b, stmt) {
 		e.Mu.Unlock()
-		return Result{}, SQLError("25006", "cannot execute "+tag+" in a read-only transaction")
+		return Result{}, sqlstate.New("25006", "cannot execute "+tag+" in a read-only transaction")
 	}
 	for i := range program.Commands {
 		command := &program.Commands[i]

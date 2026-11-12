@@ -85,18 +85,18 @@ func BindChecks(h Host, auth ddl.Authority, d *catalog.Relation, raw []*parser.C
 			name = catalog.GeneratedConstraintName(d.Name(), column, "check", used)
 		}
 		if current[name] {
-			return sqlError("42710", `check constraint "`+name+`" already exists`)
+			return sqlstate.New("42710", `check constraint "`+name+`" already exists`)
 		}
 		if ancestor, ok := inherited[name]; ok {
 			equality := analyze.Binder{Consumer: analyze.ConsumerContext{CheckDefinitionEquality: true}}
 			if !equality.SameGroupExpression(node, ancestor.Expression) {
-				return sqlError("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, name, d.Name()))
+				return sqlstate.New("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, name, d.Name()))
 			}
 			if c.NoInherit {
-				return sqlError("42P17", fmt.Sprintf(`constraint "%s" conflicts with inherited constraint on relation "%s"`, name, d.Name()))
+				return sqlstate.New("42P17", fmt.Sprintf(`constraint "%s" conflicts with inherited constraint on relation "%s"`, name, d.Name()))
 			}
 			if !ancestor.NotEnforced && !c.NotEnforced && ancestor.NotValid && !c.NotValid {
-				return sqlError("42P17", fmt.Sprintf(`constraint "%s" conflicts with NOT VALID constraint on relation "%s"`, name, d.Name()))
+				return sqlstate.New("42P17", fmt.Sprintf(`constraint "%s" conflicts with NOT VALID constraint on relation "%s"`, name, d.Name()))
 			}
 			if ancestor.NotEnforced && !c.NotEnforced {
 				for i := range d.Constraints.Check {
@@ -114,13 +114,13 @@ func BindChecks(h Host, auth ddl.Authority, d *catalog.Relation, raw []*parser.C
 				if provenance, inherited := d.Inheritance.Checks[name]; inherited {
 					old := slices.IndexFunc(d.Constraints.Check, func(c catalog.CheckConstraint) bool { return c.Name == name })
 					if old < 0 || !analyze.SameGroupExpression(d.Constraints.Check[old].Expression, node) {
-						return sqlError("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, name, d.Name()))
+						return sqlstate.New("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, name, d.Name()))
 					}
 					if c.NoInherit {
-						return sqlError("42P17", fmt.Sprintf(`constraint "%s" conflicts with inherited constraint on relation "%s"`, name, d.Name()))
+						return sqlstate.New("42P17", fmt.Sprintf(`constraint "%s" conflicts with inherited constraint on relation "%s"`, name, d.Name()))
 					}
 					if !d.Constraints.Check[old].NotEnforced && c.NotEnforced {
-						return sqlError("42P17", fmt.Sprintf(`constraint "%s" conflicts with NOT ENFORCED constraint on relation "%s"`, name, d.Name()))
+						return sqlstate.New("42P17", fmt.Sprintf(`constraint "%s" conflicts with NOT ENFORCED constraint on relation "%s"`, name, d.Name()))
 					}
 					if !c.NotEnforced {
 						d.Constraints.Check[old].NotEnforced, d.Constraints.Check[old].NotValid = false, c.NotValid
@@ -132,10 +132,10 @@ func BindChecks(h Host, auth ddl.Authority, d *catalog.Relation, raw []*parser.C
 				}
 			}
 			if altering {
-				return sqlError("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, name, d.Name()))
+				return sqlstate.New("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, name, d.Name()))
 			}
 			const index = "pg_constraint_conrelid_contypid_conname_index"
-			diagnostic := sqlError("23505", `duplicate key value violates unique constraint "`+index+`"`).(*sqlstate.Error)
+			diagnostic := sqlstate.New("23505", `duplicate key value violates unique constraint "`+index+`"`)
 			diagnostic.Detail = fmt.Sprintf("Key (conrelid, contypid, conname)=(%d, 0, %s) already exists.", d.Address().ObjectID, name)
 			diagnostic.Schema, diagnostic.Table, diagnostic.Constraint = "pg_catalog", "pg_constraint", index
 			return diagnostic

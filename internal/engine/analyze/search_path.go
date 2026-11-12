@@ -227,7 +227,7 @@ func LookupNamespaces[E access.Environment](in PathInput[E], name parser.ObjectN
 	}
 	if foreignTemporary && kind != InstalledFunctionLookup {
 		if kind == RelationLookup {
-			return NamespaceSelection{}, sqlError("42501", fmt.Sprintf("permission denied for schema %s", ns.Name()))
+			return NamespaceSelection{}, sqlstate.New("42501", fmt.Sprintf("permission denied for schema %s", ns.Name()))
 		}
 		return NamespaceSelection{}, expr.ErrorAt("42501", fmt.Sprintf("permission denied for schema %s", ns.Name()), n.Pos)
 	}
@@ -263,7 +263,7 @@ func CreationNamespace[E access.Environment](in PathInput[E], name parser.Object
 			var ok bool
 			a, ok = in.View.Catalog.LookupName(ids.NameKey{ClassID: ids.NamespaceClassID, Name: n})
 			if !ok {
-				return ids.ObjectAddress{}, false, sqlError("3F000", fmt.Sprintf(`schema "%s" does not exist`, n))
+				return ids.ObjectAddress{}, false, sqlstate.New("3F000", fmt.Sprintf(`schema "%s" does not exist`, n))
 			}
 		}
 	} else {
@@ -275,12 +275,12 @@ func CreationNamespace[E access.Environment](in PathInput[E], name parser.Object
 			return ids.ObjectAddress{}, true, nil
 		}
 		if len(path) == 0 {
-			return ids.ObjectAddress{}, false, sqlError("3F000", "no schema has been selected to create in")
+			return ids.ObjectAddress{}, false, sqlstate.New("3F000", "no schema has been selected to create in")
 		}
 		a = path[0]
 	}
 	if !system && a.ObjectID == ids.PGCatalogNamespaceOID {
-		return ids.ObjectAddress{}, false, sqlError("0A000", "system schema creation is unsupported")
+		return ids.ObjectAddress{}, false, sqlstate.New("0A000", "system schema creation is unsupported")
 	}
 	return a, false, nil
 }

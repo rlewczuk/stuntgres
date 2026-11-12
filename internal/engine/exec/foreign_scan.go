@@ -392,7 +392,7 @@ func openForeignStage(ctx context.Context, state *State, source *Source, node *p
 			}
 			if request.Identity != nil {
 				if _, ok := scan.(catalog.ForeignIdentityScan); !ok {
-					return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "foreign row mark scan does not supply row identity"}
+					return sqlstate.New("0A000", "foreign row mark scan does not supply row identity")
 				}
 			}
 		} else {

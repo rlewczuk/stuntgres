@@ -15,6 +15,8 @@ import (
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/util"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type clusterTarget struct {
@@ -47,9 +49,9 @@ func clusterTargets(e *core.Engine, s *core.StatementScope, raw *parser.Cluster)
 		if err == nil {
 			d := auth.Catalog.MustRelation(ref.Address)
 			if d.RelationKind != catalog.TableRelation && d.RelationKind != catalog.MaterializedViewRelation {
-				err = core.SQLError("42809", fmt.Sprintf(`"%s" is not a table or materialized view`, d.Name()))
+				err = sqlstate.New("42809", fmt.Sprintf(`"%s" is not a table or materialized view`, d.Name()))
 			} else if !table.VacuumHeap(d) {
-				err = core.SQLError("0A000", "clustering partitioned relations is unsupported")
+				err = sqlstate.New("0A000", "clustering partitioned relations is unsupported")
 			} else {
 				err = clusterPermission(auth, ref)
 			}
@@ -98,7 +100,7 @@ func ExecuteCluster(e *core.Engine, s *core.StatementScope, raw *parser.Cluster,
 	}
 	bare := len(raw.Table.Parts) == 0
 	if bare && s.Owner.InBlock() {
-		return core.Result{}, core.SQLError("25001", "CLUSTER cannot run inside a transaction block")
+		return core.Result{}, sqlstate.New("25001", "CLUSTER cannot run inside a transaction block")
 	}
 	targets, err := clusterTargets(e, s, raw)
 	if err != nil {
@@ -168,7 +170,7 @@ func clusterRelation(e *core.Engine, s *core.StatementScope, raw *parser.Cluster
 		if !target.named {
 			return false, nil
 		}
-		return false, core.SQLError("0A000", "cannot cluster temporary tables of other sessions")
+		return false, sqlstate.New("0A000", "cannot cluster temporary tables of other sessions")
 	}
 	if err = s.ClusterInUse(auth.Catalog, parent); err != nil {
 		e.Mu.Unlock()
@@ -184,7 +186,7 @@ func clusterRelation(e *core.Engine, s *core.StatementScope, raw *parser.Cluster
 			return false, nil
 		}
 		if selected == nil {
-			err = core.SQLError("42704", fmt.Sprintf(`there is no previously clustered index for table "%s"`, parent.Name()))
+			err = sqlstate.New("42704", fmt.Sprintf(`there is no previously clustered index for table "%s"`, parent.Name()))
 		} else {
 			selected, err = table.ClusterIndex(auth.Catalog, parent, selected.Name())
 		}

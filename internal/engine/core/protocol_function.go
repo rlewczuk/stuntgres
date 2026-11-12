@@ -60,13 +60,13 @@ func (s *StatementScope) CallProtocolFunction(input session.ProtocolInput) (sess
 		identity, found := regobj.RoutineIdentityByOID(auth.Catalog, ids.OID(oid))
 		e.Mu.Unlock()
 		if found {
-			return session.ProtocolField{}, SQLError("0A000", fmt.Sprintf("function \"%s\" is not supported", identity.Name))
+			return session.ProtocolField{}, sqlstate.New("0A000", fmt.Sprintf("function \"%s\" is not supported", identity.Name))
 		}
-		return session.ProtocolField{}, SQLError("42883", fmt.Sprintf("function with OID %d does not exist", oid))
+		return session.ProtocolField{}, sqlstate.New("42883", fmt.Sprintf("function with OID %d does not exist", oid))
 	}
 	if d.RoutineKind != catalog.FunctionRoutine || procedureReturnsSet(d) {
 		e.Mu.Unlock()
-		return session.ProtocolField{}, SQLError("0A000", fmt.Sprintf("cannot call function \"%s\" via fastpath interface", d.Name()))
+		return session.ProtocolField{}, sqlstate.New("0A000", fmt.Sprintf("cannot call function \"%s\" via fastpath interface", d.Name()))
 	}
 	ns := auth.Catalog.Get(d.Namespace())
 	nsRef := auth.Catalog.Owner().Domain.Ref(auth.Catalog.Epoch(), d.Namespace())
@@ -89,7 +89,7 @@ func (s *StatementScope) CallProtocolFunction(input session.ProtocolInput) (sess
 			typ, found := auth.Catalog.LookupType(sqltype.ID(id))
 			if !found {
 				e.Mu.Unlock()
-				return session.ProtocolField{}, SQLError("0A000", "function argument type is unavailable")
+				return session.ProtocolField{}, sqlstate.New("0A000", "function argument type is unavailable")
 			}
 			usages = append(usages, typ.Usage())
 		}
@@ -115,7 +115,7 @@ func (s *StatementScope) CallProtocolFunction(input session.ProtocolInput) (sess
 	if err == nil {
 		selected := expr.InfoOf(node).RoutineReference
 		if selected == nil || selected.RoutineOID() != oid {
-			err = SQLError("0A000", fmt.Sprintf("function \"%s\" is not executable via fastpath interface", d.Name()))
+			err = sqlstate.New("0A000", fmt.Sprintf("function \"%s\" is not executable via fastpath interface", d.Name()))
 		}
 	}
 	if err != nil {
@@ -138,10 +138,10 @@ func (s *StatementScope) CallProtocolFunction(input session.ProtocolInput) (sess
 		return session.ProtocolField{}, err
 	}
 	if int(count) != formal.Count {
-		return session.ProtocolField{}, SQLError("08P01", fmt.Sprintf("function call message contains %d arguments but function requires %d", count, formal.Count))
+		return session.ProtocolField{}, sqlstate.New("08P01", fmt.Sprintf("function call message contains %d arguments but function requires %d", count, formal.Count))
 	}
 	if len(formats) > 1 && len(formats) != int(count) {
-		return session.ProtocolField{}, SQLError("08P01", fmt.Sprintf("function call message contains %d argument formats but %d arguments", len(formats), count))
+		return session.ProtocolField{}, sqlstate.New("08P01", fmt.Sprintf("function call message contains %d argument formats but %d arguments", len(formats), count))
 	}
 	var log session.ProtocolContext
 	if err = session.ImportProtocolParameters(evaluation.Context, s.Output, input, formats, formal.Count, formal.Types, evaluation.Parameters, evaluation.FunctionInput(), &log, session.ProtocolFunctionInput); err != nil {
@@ -172,7 +172,7 @@ func (s *StatementScope) CallProtocolFunction(input session.ProtocolInput) (sess
 		return session.ProtocolField{Null: true}, nil
 	}
 	if format != 0 && format != 1 {
-		return session.ProtocolField{}, SQLError("22023", fmt.Sprintf("unsupported format code: %d", int16(format)))
+		return session.ProtocolField{}, sqlstate.New("22023", fmt.Sprintf("unsupported format code: %d", int16(format)))
 	}
 	rows := exec.NewFinalRows(nil, 1)
 	rows.Values = []sqltype.Value{value}

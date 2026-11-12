@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func BindSimilar(b Binder, raw parser.OperatorExpr) (expr.Expr, error) {
@@ -21,7 +23,7 @@ func BindSimilar(b Binder, raw parser.OperatorExpr) (expr.Expr, error) {
 		return nil, err
 	}
 	if !PatternAllowed(true, left.Usage, right.Usage) {
-		return nil, OperatorError(sqlError("42883", "operator does not exist"), left.Usage.Type, right.Usage.Type, raw)
+		return nil, OperatorError(sqlstate.New("42883", "operator does not exist"), left.Usage.Type, right.Usage.Type, raw)
 	}
 	l, r, err := CoercePatternArguments(b, left, right, b.Type(sqltype.Text).Usage())
 	if err != nil {

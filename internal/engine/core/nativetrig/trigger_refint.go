@@ -25,7 +25,7 @@ func invokeRefint[A tsearch.Authority[A]](h Host[A], d *catalog.Procedure, relat
 	if err != nil {
 		return err
 	}
-	fail := func(message string) error { return sqlError("XX000", symbol+": "+message) }
+	fail := func(message string) error { return sqlstate.New("XX000", symbol+": "+message) }
 	if p.Level != stored.TriggerRow {
 		return fail("must be fired for row")
 	}
@@ -47,7 +47,7 @@ func invokeRefint[A tsearch.Authority[A]](h Host[A], d *catalog.Procedure, relat
 func refintLocal(relation *catalog.Relation, row []sqltype.Value, name string) (sqltype.Value, sqltype.Usage, error) {
 	slot, ok := relation.Index[name]
 	if !ok || slot < 0 || slot >= len(row) {
-		return sqltype.Value{}, sqltype.Usage{}, sqlError("42703", fmt.Sprintf("there is no attribute \"%s\" in relation \"%s\"", name, relation.Name()))
+		return sqltype.Value{}, sqltype.Usage{}, sqlstate.New("42703", fmt.Sprintf("there is no attribute \"%s\" in relation \"%s\"", name, relation.Name()))
 	}
 	return row[slot], relation.Columns[slot].Usage, nil
 }
@@ -62,7 +62,7 @@ func refintPredicate(b *strings.Builder, keys []string) {
 func refintPrimary[A tsearch.Authority[A]](h Host[A], relation *catalog.Relation, p stored.TriggerParts, next []sqltype.Value) error {
 	args := p.Arguments
 	if len(args)%2 != 1 {
-		return sqlError("XX000", "check_primary_key: odd number of arguments should be specified")
+		return sqlstate.New("XX000", "check_primary_key: odd number of arguments should be specified")
 	}
 	n := len(args) / 2
 	values := make([]sqltype.Value, n)
@@ -111,7 +111,7 @@ func refintForeign[A tsearch.Authority[A]](h Host[A], relation *catalog.Relation
 	ctx := h.Context()
 	_, output := h.Environments()
 	if total < 5 {
-		return sqlError("XX000", fmt.Sprintf("check_foreign_key: too short %d (< 5) list of arguments", total))
+		return sqlstate.New("XX000", fmt.Sprintf("check_foreign_key: too short %d (< 5) list of arguments", total))
 	}
 	typ, ok := refintCatalog(h).LookupType(sqltype.Int4)
 	if !ok {
@@ -126,7 +126,7 @@ func refintForeign[A tsearch.Authority[A]](h Host[A], relation *catalog.Relation
 		return err
 	}
 	if references < 1 {
-		return sqlError("XX000", fmt.Sprintf("check_foreign_key: %d (< 1) number of references specified", references))
+		return sqlstate.New("XX000", fmt.Sprintf("check_foreign_key: %d (< 1) number of references specified", references))
 	}
 	action := byte(0)
 	if len(args[1]) != 0 {
@@ -136,11 +136,11 @@ func refintForeign[A tsearch.Authority[A]](h Host[A], relation *catalog.Relation
 		}
 	}
 	if action != 'r' && action != 'c' && action != 's' {
-		return sqlError("XX000", "check_foreign_key: invalid action "+args[1])
+		return sqlstate.New("XX000", "check_foreign_key: invalid action "+args[1])
 	}
 	keys := (int64(total-2) - references) / (references + 1)
 	if keys <= 0 || int64(total-2) != references+keys*(references+1) {
-		return sqlError("XX000", fmt.Sprintf("check_foreign_key: invalid number of arguments %d for %d references", total, references))
+		return sqlstate.New("XX000", fmt.Sprintf("check_foreign_key: invalid number of arguments %d for %d references", total, references))
 	}
 	n, r := int(keys), int(references)
 	values := make([]sqltype.Value, n)
@@ -230,7 +230,7 @@ func refintForeign[A tsearch.Authority[A]](h Host[A], relation *catalog.Relation
 		}
 		if action == 'r' {
 			if count != 0 {
-				return sqlError("09000", fmt.Sprintf("\"%s\": tuple is referenced in \"%s\"", p.Name, remotes[ref]))
+				return sqlstate.New("09000", fmt.Sprintf("\"%s\": tuple is referenced in \"%s\"", p.Name, remotes[ref]))
 			}
 			continue
 		}

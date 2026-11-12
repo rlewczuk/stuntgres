@@ -26,7 +26,7 @@ func AlterChange(a ddl.Allocator, catalogView catalog.Read, old *catalog.Relatio
 	case "depends", "no_depends":
 		address, exists := catalogView.LookupName(ids.NameKey{ClassID: ids.ExtensionClassID, Name: s.Target.Text})
 		if !exists {
-			return nil, nil, sqlError("42704", fmt.Sprintf(`extension "%s" does not exist`, s.Target.Text))
+			return nil, nil, sqlstate.New("42704", fmt.Sprintf(`extension "%s" does not exist`, s.Target.Text))
 		}
 		extension, _ = catalogView.Extension(address)
 		if extension == nil {
@@ -54,7 +54,7 @@ func AlterChange(a ddl.Allocator, catalogView catalog.Read, old *catalog.Relatio
 		}
 		next.View = altered
 	default:
-		return nil, nil, sqlError("0A000", "ALTER VIEW action is unsupported")
+		return nil, nil, sqlstate.New("0A000", "ALTER VIEW action is unsupported")
 	}
 	if !changed {
 		return nil, extension, nil
@@ -89,7 +89,7 @@ func alterViewOptions(old *catalog.Relation, s *parser.AlterView) (*stored.View,
 	} else {
 		for _, option := range s.Options {
 			if option.HasValue {
-				return nil, sqlError("42601", "RESET must not include values for parameters")
+				return nil, sqlstate.New("42601", "RESET must not include values for parameters")
 			}
 			switch option.Name.Text {
 			case "security_barrier":

@@ -11,6 +11,8 @@ import (
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/visibility"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // VerifyHeapam pins exact regclass/storage authority, borrows a temporary
@@ -33,7 +35,7 @@ func VerifyHeapam[A Authority](h Host[A], args [6]sqltype.Value, result *sqltype
 		ref = h.CatalogDomain().Ref(auth.Access().Catalog.Epoch(), ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: options.Relation})
 		descriptor, _ = auth.Access().Catalog.Relation(ref.Address)
 		if descriptor == nil {
-			err = sqlError("XX000", fmt.Sprintf("could not open relation with OID %d", options.Relation))
+			err = sqlstate.New("XX000", fmt.Sprintf("could not open relation with OID %d", options.Relation))
 		} else {
 			stored = h.JournalStorageLocked(h.OwnerCatalog(), ref.Address)
 			if descriptor.RelationKind == catalog.SequenceRelation {

@@ -13,6 +13,8 @@ import (
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // transformIndexExpression performs only method-independent parse analysis.
@@ -42,7 +44,7 @@ func completeIndexExpression(h TableHost, auth core.AuthorizationView, parent *c
 		return nil, "", err
 	}
 	if exec.PlannedVolatility(execution) != expr.Immutable {
-		return nil, "", core.SQLError("42P17", "functions in index expression must be marked IMMUTABLE")
+		return nil, "", sqlstate.New("42P17", "functions in index expression must be marked IMMUTABLE")
 	}
 	key := &catalog.DerivedIndexKey{Definition: definition, Execution: execution, Attributes: parent.Attributes}
 	if _, err = (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{Owner: auth.Owner, Roles: auth.Roles}, Owner: parent, Dependencies: &key.Dependencies}).SQL(op.Context(), auth.Catalog, definition); err != nil {

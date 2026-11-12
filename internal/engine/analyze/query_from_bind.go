@@ -33,7 +33,7 @@ func combineQueryNamespace(left, right QueryNamespace) (QueryNamespace, error) {
 	for _, l := range left.Qualifiers {
 		for _, r := range right.Qualifiers {
 			if l.Name == r.Name && (l.Alias != "" || r.Alias != "" || l.Ref == r.Ref || l.Ref == (ids.ObjectRef{}) || r.Ref == (ids.ObjectRef{})) {
-				return QueryNamespace{}, sqlError("42712", fmt.Sprintf(`table name "%s" specified more than once`, l.Name))
+				return QueryNamespace{}, sqlstate.New("42712", fmt.Sprintf(`table name "%s" specified more than once`, l.Name))
 			}
 		}
 	}
@@ -446,7 +446,7 @@ func (b *Binder) bindFromWithDefinitions(item parser.FromItem, definitions []par
 				err.Detail = "This operation is not supported for indexes."
 				return nil, QueryNamespace{}, err
 			}
-			return nil, QueryNamespace{}, sqlError("42809", fmt.Sprintf(`cannot read from index "%s"`, relation.Name()))
+			return nil, QueryNamespace{}, sqlstate.New("42809", fmt.Sprintf(`cannot read from index "%s"`, relation.Name()))
 		}
 		if relation.RelationKind == catalog.ViewRelation {
 			if err := b.captureRetainedViewInput(relation); err != nil {
@@ -491,17 +491,17 @@ func (b *Binder) bindFromWithDefinitions(item parser.FromItem, definitions []par
 		}
 		if len(n.Columns) > aliasWidth {
 			if _, ok := n.Input.(*parser.JSONTable); ok {
-				return nil, QueryNamespace{}, sqlError("42P10", fmt.Sprintf("JSON_TABLE function has %d columns available but %d columns specified", aliasWidth, len(n.Columns)))
+				return nil, QueryNamespace{}, sqlstate.New("42P10", fmt.Sprintf("JSON_TABLE function has %d columns available but %d columns specified", aliasWidth, len(n.Columns)))
 			}
 			if _, ok := n.Input.(*parser.XMLTable); ok {
-				return nil, QueryNamespace{}, sqlError("42P10", fmt.Sprintf("XMLTABLE function has %d columns available but %d columns specified", aliasWidth, len(n.Columns)))
+				return nil, QueryNamespace{}, sqlstate.New("42P10", fmt.Sprintf("XMLTABLE function has %d columns available but %d columns specified", aliasWidth, len(n.Columns)))
 			}
 			kind := "join expression"
 			switch n.Input.(type) {
 			case *parser.TableReference, *parser.ValuesQuery, *parser.DerivedQuery, *parser.FunctionTable, *parser.FunctionFrom:
 				kind = "table"
 			}
-			return nil, QueryNamespace{}, sqlError("42P10", fmt.Sprintf(`%s "%s" has %d columns available but %d columns specified`, kind, n.Name.Text, aliasWidth, len(n.Columns)))
+			return nil, QueryNamespace{}, sqlstate.New("42P10", fmt.Sprintf(`%s "%s" has %d columns available but %d columns specified`, kind, n.Name.Text, aliasWidth, len(n.Columns)))
 		}
 		ns.Columns = append([]QueryColumn(nil), ns.Columns...)
 		for i, name := range n.Columns {
@@ -700,7 +700,7 @@ func (b *Binder) bindFromWithDefinitions(item parser.FromItem, definitions []par
 			for i, key := range keys {
 				for _, prior := range keys[:i] {
 					if prior.Text == key.Text {
-						return nil, QueryNamespace{}, sqlError("42701", fmt.Sprintf(`column name "%s" appears more than once in USING clause`, key.Text))
+						return nil, QueryNamespace{}, sqlstate.New("42701", fmt.Sprintf(`column name "%s" appears more than once in USING clause`, key.Text))
 					}
 				}
 				l, err := usingQueryColumn(lns.Columns, key.Text, "left")
@@ -780,7 +780,7 @@ func (b *Binder) bindFromWithDefinitions(item parser.FromItem, definitions []par
 				q := QueryQualifier{Name: n.UsingAlias.Text, Alias: n.UsingAlias.Text, Columns: append([]QueryColumn(nil), merged...), ExcludeColumnDiagnostics: true}
 				for _, prior := range ns.Qualifiers {
 					if prior.Name == q.Name {
-						return nil, QueryNamespace{}, sqlError("42712", fmt.Sprintf(`table name "%s" specified more than once`, q.Name))
+						return nil, QueryNamespace{}, sqlstate.New("42712", fmt.Sprintf(`table name "%s" specified more than once`, q.Name))
 					}
 				}
 				ns.Qualifiers = append(ns.Qualifiers, q)
@@ -857,10 +857,10 @@ func usingQueryColumn(columns []QueryColumn, name, side string) (QueryColumn, er
 		}
 	}
 	if count == 0 {
-		return result, sqlError("42703", fmt.Sprintf(`column "%s" specified in USING clause does not exist in %s table`, name, side))
+		return result, sqlstate.New("42703", fmt.Sprintf(`column "%s" specified in USING clause does not exist in %s table`, name, side))
 	}
 	if count > 1 {
-		return result, sqlError("42702", fmt.Sprintf(`common column name "%s" appears more than once in %s table`, name, side))
+		return result, sqlstate.New("42702", fmt.Sprintf(`common column name "%s" appears more than once in %s table`, name, side))
 	}
 	return result, nil
 }

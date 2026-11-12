@@ -13,6 +13,8 @@ import (
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Called under Engine.mu. Every return releases it, like the existing DDL path.
@@ -163,7 +165,7 @@ func CreateTableLocked(e *core.Engine, scope *core.StatementScope, op *session.O
 				return core.Result{}, nil
 			}
 		}
-		return core.Result{}, core.SQLError("42P07", fmt.Sprintf(`relation "%s" already exists`, key.Name))
+		return core.Result{}, sqlstate.New("42P07", fmt.Sprintf(`relation "%s" already exists`, key.Name))
 	}
 	if err != nil {
 		return core.Result{}, err
@@ -176,7 +178,7 @@ func CreateTableLocked(e *core.Engine, scope *core.StatementScope, op *session.O
 func SchemaTableLocked(e *core.Engine, op *session.Operation, auth core.AuthorizationView, stage *core.CatalogStage, s *parser.CreateTable, ns ids.ObjectAddress, owner authorization.PrincipalRef, input sqltype.InputEnvironment, foreignTargets []ids.ObjectRef) error {
 	if op != nil && op.Restricted != nil {
 		if namespace, ok := stage.Get(ns).(*catalog.Namespace); ok && namespace.Temporary != (ids.SessionToken{}) {
-			return core.SQLError("42501", "cannot create temporary table within security-restricted operation")
+			return sqlstate.New("42501", "cannot create temporary table within security-restricted operation")
 		}
 	}
 	return table.StageCreateTable(TableHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}, auth, s, ns, owner, input, foreignTargets, catalog.TableRelation)

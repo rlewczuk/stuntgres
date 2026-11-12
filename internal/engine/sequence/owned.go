@@ -25,17 +25,17 @@ func ParseOwnedBy(raw parser.ObjectName) (table parser.ObjectName, column string
 // table's lock grant, and returns the owning column's address.
 func CheckOwnedBy(table, d *catalog.Relation, column string) (ids.ObjectAddress, error) {
 	if table.RelationKind != catalog.TableRelation && table.RelationKind != catalog.PartitionedRelation && table.RelationKind != catalog.ForeignRelation {
-		return ids.ObjectAddress{}, sqlError("42809", fmt.Sprintf(`referenced relation "%s" is not a table`, table.Name()))
+		return ids.ObjectAddress{}, sqlstate.New("42809", fmt.Sprintf(`referenced relation "%s" is not a table`, table.Name()))
 	}
 	if table.Owner != d.Owner {
-		return ids.ObjectAddress{}, sqlError("55000", "sequence must have same owner as table it is linked to")
+		return ids.ObjectAddress{}, sqlstate.New("55000", "sequence must have same owner as table it is linked to")
 	}
 	if table.Namespace() != d.Namespace() {
-		return ids.ObjectAddress{}, sqlError("55000", "sequence must be in same schema as table it is linked to")
+		return ids.ObjectAddress{}, sqlstate.New("55000", "sequence must be in same schema as table it is linked to")
 	}
 	slot, ok := table.Index[column]
 	if !ok {
-		return ids.ObjectAddress{}, sqlError("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, column, table.Name()))
+		return ids.ObjectAddress{}, sqlstate.New("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, column, table.Name()))
 	}
 	a := table.Address()
 	a.SubID = table.Attributes[slot]

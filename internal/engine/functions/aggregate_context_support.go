@@ -5,6 +5,8 @@ import (
 	"fmt"
 
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // AggregateContextOrdering borrows the executor's existing tuple comparator and
@@ -102,7 +104,7 @@ func (p *AggregateContextSupport) Advance(ctx context.Context, state any, rows [
 		return err
 	}
 	if p == nil {
-		return sqlError("XX000", "ordered-set aggregate called in non-aggregate context")
+		return sqlstate.New("XX000", "ordered-set aggregate called in non-aggregate context")
 	}
 	s, err := p.state(state)
 	if err != nil {
@@ -156,14 +158,14 @@ func (p *AggregateContextSupport) Finalize(ctx context.Context, state any, direc
 			nargs += width
 		}
 		if nargs%2 != 0 {
-			return sqltype.Value{}, sqlError("XX000", "wrong number of arguments in hypothetical-set function")
+			return sqltype.Value{}, sqlstate.New("XX000", "wrong number of arguments in hypothetical-set function")
 		}
 		if !p.hypothetical || nargs/2 != width || len(direct) != width {
-			return sqltype.Value{}, sqlError("XX000", "type mismatch in hypothetical-set function")
+			return sqltype.Value{}, sqlstate.New("XX000", "type mismatch in hypothetical-set function")
 		}
 		for i := range p.rows {
 			if p.rows[i].Type.ID() != p.direct[i].Type.ID() {
-				return sqltype.Value{}, sqlError("XX000", "type mismatch in hypothetical-set function")
+				return sqltype.Value{}, sqlstate.New("XX000", "type mismatch in hypothetical-set function")
 			}
 		}
 		if order.Compare == nil || order.Sort == nil {

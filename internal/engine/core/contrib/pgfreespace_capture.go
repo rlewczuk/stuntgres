@@ -175,7 +175,7 @@ func capturePgFreespace[A Authority](h Host[A], n plan.InstalledPgFreespaceExpr,
 		err = PgFreespaceTargetCheckable(auth.Access().Catalog, target)
 	}
 	if err == nil && purpose == pgFreespaceScalarProbe && (block < 0 || block > 4294967294) {
-		err = sqlError("22023", "invalid block number")
+		err = sqlstate.New("22023", "invalid block number")
 	}
 	var view *visibility.View
 	local := false

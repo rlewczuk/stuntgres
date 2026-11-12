@@ -150,7 +150,7 @@ func TestGeneratedPartialColumnAuthorization(t *testing.T) {
 					return
 				}
 				var diagnostic *sqlstate.Error
-				want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: "permission denied for table g"}
+				want := sqlstate.New("42501", "permission denied for table g")
 				if !errors.As(err, &diagnostic) || !reflect.DeepEqual(diagnostic, want) {
 					t.Fatalf("denial=%#v (%v); want %#v", diagnostic, err, want)
 				}

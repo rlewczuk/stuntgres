@@ -94,7 +94,7 @@ func TestMergeSourceUpdatePending(t *testing.T) {
 				}
 				if lane == "insertFault" && commit {
 					count = 0
-					diagnostic = &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22012", Message: "division by zero"}
+					diagnostic = sqlstate.New("22012", "division by zero")
 				}
 				if lane == "deleteNotNull" && commit {
 					count = 0
@@ -229,7 +229,7 @@ func mergeUpdateRepeatableReadPending(t *testing.T, targetOnly bool) {
 					if deleted {
 						action = "delete"
 					}
-					mergeUpdatePendingOutcome(t, done, 0, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "40001", Message: "could not serialize access due to concurrent " + action})
+					mergeUpdatePendingOutcome(t, done, 0, sqlstate.New("40001", "could not serialize access due to concurrent "+action))
 					worker.Transactions.Mu.Lock()
 					correctOverlay := len(worker.Transactions.Writes) == 0 && len(worker.Transactions.Deletes) == 0
 					if targetOnly {

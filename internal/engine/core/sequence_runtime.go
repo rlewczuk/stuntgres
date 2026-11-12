@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/sequence"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func (h *statementHost) Sequence(request functions.SequenceRequest) (int64, error) {
@@ -21,7 +23,7 @@ func (h *statementHost) Sequence(request functions.SequenceRequest) (int64, erro
 		ref = e.Catalog.Domain.Ref(e.Catalog.State.Epoch(), PayloadOf(scope.Op.Session).Sequences.Last())
 		e.Mu.Unlock()
 		if ref.Address == (ids.ObjectAddress{}) {
-			return 0, SQLError("55000", "lastval is not yet defined in this session")
+			return 0, sqlstate.New("55000", "lastval is not yet defined in this session")
 		}
 	}
 	e.Mu.Lock()
@@ -40,9 +42,9 @@ func (h *statementHost) Sequence(request functions.SequenceRequest) (int64, erro
 		d, ok := before.Catalog.Relation(ref.Address)
 		if !ok {
 			if request.Name == "lastval" {
-				beforeErr = SQLError("55000", "lastval is not yet defined in this session")
+				beforeErr = sqlstate.New("55000", "lastval is not yet defined in this session")
 			} else {
-				beforeErr = SQLError("XX000", fmt.Sprintf("could not open relation with OID %d", ref.Address.ObjectID))
+				beforeErr = sqlstate.New("XX000", fmt.Sprintf("could not open relation with OID %d", ref.Address.ObjectID))
 			}
 		} else {
 			beforeErr = sequence.CheckKind(d)
@@ -68,9 +70,9 @@ func (h *statementHost) Sequence(request functions.SequenceRequest) (int64, erro
 	d, ok := auth.Catalog.Relation(ref.Address)
 	if !ok {
 		if request.Name == "lastval" {
-			return 0, SQLError("55000", "lastval is not yet defined in this session")
+			return 0, sqlstate.New("55000", "lastval is not yet defined in this session")
 		}
-		return 0, SQLError("XX000", fmt.Sprintf("could not open relation with OID %d", ref.Address.ObjectID))
+		return 0, sqlstate.New("XX000", fmt.Sprintf("could not open relation with OID %d", ref.Address.ObjectID))
 	}
 	if err = sequence.CheckKind(d); err != nil {
 		return 0, err

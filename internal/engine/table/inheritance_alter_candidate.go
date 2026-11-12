@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // InheritedAlterActions are the actions plan propagates to the inheritance
@@ -44,7 +46,7 @@ func InheritedAlterActions(plan *InheritanceAlterPlan, view, retired catalog.Rea
 					parent := state.DefinitionRelation(view, parentAddress)
 					if pslot, ok := parent.Index[name]; ok {
 						if err := analyze.InheritanceColumnConflict(view, old.Columns[slot], parent.Columns[pslot], true); err != nil {
-							return nil, nil, sqlError("42804", fmt.Sprintf(`child table "%s" has different type for column "%s"`, old.Name(), name))
+							return nil, nil, sqlstate.New("42804", fmt.Sprintf(`child table "%s" has different type for column "%s"`, old.Name(), name))
 						}
 					}
 				}
@@ -99,7 +101,7 @@ func InheritedAlterActions(plan *InheritanceAlterPlan, view, retired catalog.Rea
 			}
 			for _, origin := range graph.Columns[old.Attributes[slot]].Origins {
 				if !state.Selected[origin.Parent] {
-					return nil, nil, sqlError("42P16", fmt.Sprintf(`cannot alter inherited column "%s" of relation "%s"`, a.Column.Text, old.Name()))
+					return nil, nil, sqlstate.New("42P16", fmt.Sprintf(`cannot alter inherited column "%s" of relation "%s"`, a.Column.Text, old.Name()))
 				}
 			}
 			actions = append(actions, a)

@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	"stuntgres/internal/engine/expr"
-	"stuntgres/internal/sqlstate"
 )
 
 func evaluationContext(c expr.Context) (context.Context, error) {
@@ -15,9 +14,6 @@ func evaluationContext(c expr.Context) (context.Context, error) {
 		return nil, fmt.Errorf("stuntgres: missing expression context")
 	}
 	return ctx, ctx.Err()
-}
-func sqlError(code, message string) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message}
 }
 
 type Resolution uint8

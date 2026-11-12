@@ -17,7 +17,7 @@ import (
 func BindViewOutput(query *plan.Query, view *parser.CreateView) error {
 	columns := query.Root.Schema()
 	if len(view.Columns) > len(columns) {
-		return sqlError("42601", "CREATE VIEW specifies more column names than columns")
+		return sqlstate.New("42601", "CREATE VIEW specifies more column names than columns")
 	}
 	for i := range columns {
 		if i < len(view.Columns) {
@@ -46,11 +46,11 @@ func BindInsertTargets(relation *catalog.Relation, targets []parser.InsertTarget
 	for i, target := range targets {
 		slot, ok := relation.Index[target.Name]
 		if !ok {
-			return insertError("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, target.Name, relation.Name()), target.Pos)
+			return sqlstate.NewAt("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, target.Name, relation.Name()), target.Pos.Character)
 		}
 		for _, previous := range targets[:i] {
 			if previous.Name == target.Name && (len(previous.Steps) == 0 || len(target.Steps) == 0) {
-				return insertError("42701", fmt.Sprintf(`column "%s" specified more than once`, target.Name), target.Pos)
+				return sqlstate.NewAt("42701", fmt.Sprintf(`column "%s" specified more than once`, target.Name), target.Pos.Character)
 			}
 		}
 		if slots != nil {
@@ -118,13 +118,13 @@ func GenerationWriteError(column string, update bool) error {
 	if update {
 		message = fmt.Sprintf(`column "%s" can only be updated to DEFAULT`, column)
 	}
-	diagnostic := sqlError("428C9", message).(*sqlstate.Error)
+	diagnostic := sqlstate.New("428C9", message)
 	diagnostic.Detail = fmt.Sprintf(`Column "%s" is a generated column.`, column)
 	return diagnostic
 }
 
 func GenerationInheritanceError(column string, parent, child catalog.GenerationKind) error {
-	err := sqlError("42611", fmt.Sprintf(`column "%s" inherits from generated column of different kind`, column)).(*sqlstate.Error)
+	err := sqlstate.New("42611", fmt.Sprintf(`column "%s" inherits from generated column of different kind`, column))
 	err.Detail = fmt.Sprintf("Parent column is %s, child column is %s.", parent.SQL(), child.SQL())
 	return err
 }
@@ -144,12 +144,12 @@ func InheritanceColumnConflict(view catalog.Read, old, next catalog.Column, loca
 		prefix = "column"
 	}
 	if old.Usage.Type != next.Usage.Type || old.Usage.Typmod != next.Usage.Typmod {
-		d := sqlError("42804", fmt.Sprintf(`%s "%s" has a type conflict`, prefix, old.Name)).(*sqlstate.Error)
+		d := sqlstate.New("42804", fmt.Sprintf(`%s "%s" has a type conflict`, prefix, old.Name))
 		d.Detail = inheritanceTypeName(old.Usage) + " versus " + inheritanceTypeName(next.Usage)
 		return d
 	}
 	if old.Usage.Collation.ID != next.Usage.Collation.ID {
-		d := sqlError("42P21", fmt.Sprintf(`%s "%s" has a collation conflict`, prefix, old.Name)).(*sqlstate.Error)
+		d := sqlstate.New("42P21", fmt.Sprintf(`%s "%s" has a collation conflict`, prefix, old.Name))
 		d.Detail = fmt.Sprintf(`"%s" versus "%s"`, typedef.CollationName(view, old.Usage.Collation.ID), typedef.CollationName(view, next.Usage.Collation.ID))
 		return d
 	}
@@ -175,7 +175,7 @@ func TableKindError(d *catalog.Relation, operation string) error {
 		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf(`cannot %s relation "%s"`, operation, d.Name()), Detail: "This operation is not supported for composite types."}
 	}
 	if d.RelationKind == catalog.MaterializedViewRelation && operation == "change" {
-		return sqlError("42809", fmt.Sprintf(`cannot change materialized view "%s"`, d.Name()))
+		return sqlstate.New("42809", fmt.Sprintf(`cannot change materialized view "%s"`, d.Name()))
 	}
 	if columnPolicy || operation == "REPLICA IDENTITY" || operation == "ADD COLUMN" || operation == "ENABLE RULE" || operation == "DISABLE RULE" || operation == "ENABLE REPLICA RULE" || operation == "ENABLE ALWAYS RULE" || triggerMode {
 		kind := ""
@@ -206,10 +206,10 @@ func TableKindError(d *catalog.Relation, operation string) error {
 		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf(`cannot %s relation "%s"`, operation, d.Name()), Detail: "This operation is not supported for indexes."}
 	}
 	if d.RelationKind == catalog.ViewRelation {
-		return sqlError("0A000", "view mutation is unsupported")
+		return sqlstate.New("0A000", "view mutation is unsupported")
 	}
 	if d.RelationKind == catalog.CatalogRelation {
-		return sqlError("0A000", "catalog source mutation is unsupported")
+		return sqlstate.New("0A000", "catalog source mutation is unsupported")
 	}
 	message := fmt.Sprintf(`cannot change sequence "%s"`, d.Name())
 	detail := ""
@@ -251,7 +251,7 @@ func ValidateMergeReachability(s *parser.Merge) error {
 	var unconditional [3]bool
 	for _, arm := range s.Arms {
 		if unconditional[arm.Match] {
-			return sqlError("42601", "unreachable WHEN clause specified after unconditional WHEN clause")
+			return sqlstate.New("42601", "unreachable WHEN clause specified after unconditional WHEN clause")
 		}
 		if arm.Condition == nil {
 			unconditional[arm.Match] = true

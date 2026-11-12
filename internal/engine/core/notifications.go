@@ -8,6 +8,8 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // notificationSessionEnd is a session's listener seen as its Notifications
@@ -127,13 +129,13 @@ func (e *Engine) pollNotification(s *session.Session, check func() error) (sessi
 // queueNotification validates and appends one statement-local event.
 func (s *StatementScope) queueNotification(channel, payload string) error {
 	if channel == "" {
-		return SQLError("22023", "channel name cannot be empty")
+		return sqlstate.New("22023", "channel name cannot be empty")
 	}
 	if len(channel) >= 64 {
-		return SQLError("22023", "channel name too long")
+		return sqlstate.New("22023", "channel name too long")
 	}
 	if len(payload) >= 8000 {
-		return SQLError("22023", "payload string too long")
+		return sqlstate.New("22023", "payload string too long")
 	}
 	s.notificationEvents = append(s.notificationEvents, session.Notification{
 		PID: uint64(s.Op.Session.SessionToken.ID()), Channel: channel, Payload: payload})

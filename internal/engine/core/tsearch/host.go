@@ -11,7 +11,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/regobj"
 	"stuntgres/internal/engine/session"
-	"stuntgres/internal/sqlstate"
+
 	"stuntgres/internal/sqltype"
 )
 
@@ -62,10 +62,3 @@ type Authority[A any] interface {
 // DictionaryMemos holds one physical session's successful thesaurus
 // initializations, by dictionary.
 type DictionaryMemos map[ids.ObjectAddress]dictionaryMemo
-
-func sqlError(code, message string) error {
-	return &sqlstate.Error{
-		Severity: "ERROR", SeverityUnlocalized: "ERROR",
-		Code: code, Message: message,
-	}
-}

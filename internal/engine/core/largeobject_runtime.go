@@ -28,10 +28,10 @@ func (h *statementHost) LargeObject(r functions.LargeObjectRequest) (functions.L
 		return s.largeObjectDescriptorLocked(e, r)
 	}
 	if r.Name == "lo_get" && r.Fragment && r.Length < 0 {
-		return out, SQLError("22023", "requested length cannot be negative")
+		return out, sqlstate.New("22023", "requested length cannot be negative")
 	}
 	if r.Name != "lo_get" && s.Op.EffectiveReadOnly() {
-		return out, SQLError("25006", "cannot execute "+r.Name+"() in a read-only transaction")
+		return out, sqlstate.New("25006", "cannot execute "+r.Name+"() in a read-only transaction")
 	}
 	auth, err := s.callableAuthorizationLocked(e)
 	if err != nil {
@@ -140,5 +140,5 @@ func (h *statementHost) LargeObject(r functions.LargeObjectRequest) (functions.L
 }
 
 func LargeObjectMissingError(oid ids.OID) error {
-	return SQLError("42704", fmt.Sprintf("large object %d does not exist", oid))
+	return sqlstate.New("42704", fmt.Sprintf("large object %d does not exist", oid))
 }

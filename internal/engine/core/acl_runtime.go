@@ -14,6 +14,8 @@ import (
 	"stuntgres/internal/engine/role"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func (h *statementHost) ACLAuthority() *sqltype.ACLAuthority {
@@ -82,7 +84,7 @@ func (h *statementHost) RowSecurityActive(c *exec.Context, relation functions.Ac
 	} else {
 		name, err := parser.ParseRegclassName(relation.Name)
 		if err != nil {
-			return false, SQLError("42602", "invalid name syntax")
+			return false, sqlstate.New("42602", "invalid name syntax")
 		}
 		name, err = regobj.ClassQualifiedName(name, relation.Name, auth.Session.DatabaseName)
 		if err != nil {
@@ -197,7 +199,7 @@ func (h *statementHost) ObjectPrivilege(c *exec.Context, kind functions.AccessKi
 				return false, false, failure
 			}
 			if oid == 0 {
-				return false, false, SQLError("42704", fmt.Sprintf(`type "%s" does not exist`, object.Name))
+				return false, false, sqlstate.New("42704", fmt.Sprintf(`type "%s" does not exist`, object.Name))
 			}
 			address.ObjectID = ids.OID(oid)
 		} else if kind == functions.AccessFunction {
@@ -215,7 +217,7 @@ func (h *statementHost) ObjectPrivilege(c *exec.Context, kind functions.AccessKi
 				return false, false, failure
 			}
 			if oid == 0 {
-				return false, false, SQLError("42883", fmt.Sprintf(`function "%s" does not exist`, object.Name))
+				return false, false, sqlstate.New("42883", fmt.Sprintf(`function "%s" does not exist`, object.Name))
 			}
 			address.ObjectID = ids.OID(oid)
 		} else {
@@ -227,7 +229,7 @@ func (h *statementHost) ObjectPrivilege(c *exec.Context, kind functions.AccessKi
 				} else if kind == functions.AccessSchema {
 					state = "3F000"
 				}
-				return false, false, SQLError(state, fmt.Sprintf(`%s "%s" does not exist`, noun, object.Name))
+				return false, false, sqlstate.New(state, fmt.Sprintf(`%s "%s" does not exist`, noun, object.Name))
 			}
 		}
 	}
@@ -237,9 +239,9 @@ func (h *statementHost) ObjectPrivilege(c *exec.Context, kind functions.AccessKi
 	}
 	value, exists, err := auth.View.ObjectPrivilege(c.Context, auth, actorID, address, ordinary, options)
 	if err == nil && !exists && !object.ByOID && kind == functions.AccessFunction {
-		err = SQLError("XX000", fmt.Sprintf("cache lookup failed for function %d", address.ObjectID))
+		err = sqlstate.New("XX000", fmt.Sprintf("cache lookup failed for function %d", address.ObjectID))
 	} else if err == nil && !exists && !object.ByOID && kind == functions.AccessType {
-		err = SQLError("42704", fmt.Sprintf("type with OID %d does not exist", address.ObjectID))
+		err = sqlstate.New("42704", fmt.Sprintf("type with OID %d does not exist", address.ObjectID))
 	}
 	return value, exists, err
 }

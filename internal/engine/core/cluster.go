@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/session"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // ClusterInUse checks active descriptors, retained portals and pending events.
@@ -20,7 +22,7 @@ func (s *StatementScope) ClusterInUse(view catalog.Read, relation *catalog.Relat
 func (s *StatementScope) CompleteClusterTarget() error {
 	e, t := s.Engine(), s.Owner
 	if t.InBlock() || t.State != session.TxImplicit {
-		return SQLError("25001", "CLUSTER cannot run inside a transaction block")
+		return sqlstate.New("25001", "CLUSTER cannot run inside a transaction block")
 	}
 	if err := e.publishRows(s.Op, s.TxRef, s.Stage.Rows, s.Stage.Deletes, s.Catalog, s.CatalogAuthority, s); err != nil {
 		return err

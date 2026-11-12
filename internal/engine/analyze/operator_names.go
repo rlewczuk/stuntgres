@@ -15,7 +15,7 @@ func BindExtremaComparison(usage sqltype.Usage, indeterminate bool) (sqltype.Com
 	// Array SQL comparison does not expand the independently bounded extrema
 	// consumer. Preserve its previous analysis failure, including domains.
 	if usage.Type.BaseType().IsArray() {
-		return sqltype.Comparison{}, false, sqlError("42883", "incompatible comparison operands")
+		return sqltype.Comparison{}, false, sqlstate.New("42883", "incompatible comparison operands")
 	}
 	if usage.Type.BaseType().IsEnum() || sqltype.IsTransactionIdentifier(usage.Type.BaseType().ID()) {
 		comparison, err := sqltype.BindOrdering(usage)
@@ -35,7 +35,7 @@ func BindExtremaComparison(usage sqltype.Usage, indeterminate bool) (sqltype.Com
 // REGROLE Const nodes. Their ordinary expression children are checked by callers.
 func ValidateRegroleStoredLiteral(value sqltype.Value) error {
 	if value.Type().ID() == sqltype.Regrole && !value.IsNull() {
-		return sqlError("0A000", "constant of the type regrole cannot be used here")
+		return sqlstate.New("0A000", "constant of the type regrole cannot be used here")
 	}
 	return nil
 }

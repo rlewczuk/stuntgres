@@ -23,7 +23,6 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-
 func TestRegroleCapturedAuthority(t *testing.T) {
 	e := engine.New()
 	aclUnitRoles(e, "unit_role", "Mixed.Role", `a"b`, "select", "10")
@@ -141,7 +140,7 @@ func TestRegroleStoredLiteral(t *testing.T) {
 	d := aclUnitType(t, e, sqltype.Regrole)
 	arrayType := aclUnitType(t, e, 4097)
 	view := e.CatalogRead()
-	want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "constant of the type regrole cannot be used here"}
+	want := sqlstate.New("0A000", "constant of the type regrole cannot be used here")
 	for _, id := range []uint32{0, 10, 4294967295} {
 		value, _ := sqltype.RegroleValue(d, id)
 		if got := analyze.ValidateRegroleStoredLiteral(value); !reflect.DeepEqual(got, want) {

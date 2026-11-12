@@ -7,6 +7,8 @@ import (
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // CaptureInheritedOwner pairs an ordinary table a private Restore created
@@ -31,7 +33,7 @@ func CaptureInheritedOwner(e *core.Engine, op *session.Operation, created ids.Ob
 	_, capturedRole := e.ImportTargets[owner]
 	e.Mu.Unlock()
 	if !trusted || !capturedRole {
-		return table.RestoredInheritedOwner{}, core.SQLError("0A000", table.RestoreInheritedOwnerBoundary)
+		return table.RestoredInheritedOwner{}, sqlstate.New("0A000", table.RestoreInheritedOwnerBoundary)
 	}
 	return table.CaptureInheritedOwner(auth.View, created, owner)
 }
@@ -42,7 +44,7 @@ func RestoreInheritedOwner(e *core.Engine, op *session.Operation, raw *parser.Al
 	if err := op.Context().Err(); err != nil {
 		return err
 	}
-	reject := func() error { return core.SQLError("0A000", table.RestoreInheritedOwnerBoundary) }
+	reject := func() error { return sqlstate.New("0A000", table.RestoreInheritedOwnerBoundary) }
 	if !table.InheritedOwnerShape(raw, pair) {
 		return reject()
 	}

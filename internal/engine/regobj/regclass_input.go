@@ -34,11 +34,11 @@ func ClassNumeric(text string, typ *sqltype.Descriptor) (uint32, bool, error) {
 
 func ClassQualifiedName(name parser.ObjectName, text, database string) (parser.ObjectName, error) {
 	if len(name.Parts) > 3 {
-		return parser.ObjectName{}, sqlError("42601", "improper relation name (too many dotted names): "+text)
+		return parser.ObjectName{}, sqlstate.New("42601", "improper relation name (too many dotted names): "+text)
 	}
 	if len(name.Parts) == 3 {
 		if name.Parts[0].Text != database {
-			return parser.ObjectName{}, sqlError("0A000", fmt.Sprintf(`cross-database references are not implemented: "%s"`, catalog.ObjectNameText(name)))
+			return parser.ObjectName{}, sqlstate.New("0A000", fmt.Sprintf(`cross-database references are not implemented: "%s"`, catalog.ObjectNameText(name)))
 		}
 		name.Parts = name.Parts[1:]
 	}
@@ -86,7 +86,7 @@ func (r ClassInput) resolveRelationName(ctx context.Context, text string, requir
 	a := r.capture.Authority
 	name, err := parser.ParseRegclassName(text)
 	if err != nil {
-		return 0, sqlstate.SoftInputError(sqlError("42602", "invalid name syntax"))
+		return 0, sqlstate.SoftInputError(sqlstate.New("42602", "invalid name syntax"))
 	}
 	name, err = ClassQualifiedName(name, text, r.capture.Database)
 	if err != nil {
@@ -100,7 +100,7 @@ func (r ClassInput) resolveRelationName(ctx context.Context, text string, requir
 		}
 		if ns == (ids.ObjectAddress{}) {
 			if requireNamespace {
-				return 0, sqlstate.SoftInputError(sqlError("3F000", fmt.Sprintf(`schema "%s" does not exist`, name.Parts[0].Text)))
+				return 0, sqlstate.SoftInputError(sqlstate.New("3F000", fmt.Sprintf(`schema "%s" does not exist`, name.Parts[0].Text)))
 			}
 			path = nil
 		} else {
@@ -108,7 +108,7 @@ func (r ClassInput) resolveRelationName(ctx context.Context, text string, requir
 			if namespace.Temporary != (ids.SessionToken{}) && namespace.Temporary != r.capture.Token {
 				actor, exists := a.View.Roles.Find(a.View.State.CurrentUser)
 				if !exists || !actor.Superuser {
-					return 0, sqlError("42501", fmt.Sprintf("permission denied for schema %s", namespace.Name()))
+					return 0, sqlstate.New("42501", fmt.Sprintf("permission denied for schema %s", namespace.Name()))
 				}
 			}
 			if err := a.View.CanUse(a.Environment, a.View.Ref(ns)); err != nil {
@@ -126,5 +126,5 @@ func (r ClassInput) resolveRelationName(ctx context.Context, text string, requir
 			return uint32(address.ObjectID), nil
 		}
 	}
-	return 0, sqlstate.SoftInputError(sqlError("42P01", fmt.Sprintf(`relation "%s" does not exist`, catalog.ObjectNameText(name))))
+	return 0, sqlstate.SoftInputError(sqlstate.New("42P01", fmt.Sprintf(`relation "%s" does not exist`, catalog.ObjectNameText(name))))
 }

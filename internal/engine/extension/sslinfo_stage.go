@@ -39,7 +39,7 @@ func (p *SSLInfoProvider) Stage(stage Stage, ext *catalog.Extension, owner autho
 		proc := &catalog.Procedure{ObjectAddress: address, ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: member.Name, Signature: catalog.ProcedureSignature(member.Signature), Owner: owner, RoutineKind: catalog.FunctionRoutine, Result: ids.OID(member.Result), Volatility: expr.Volatile, Strict: true, Installed: declaration, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: member.Name}, Implementation: p}
 		proc.Display.Binary, proc.Display.HasBinary = "$libdir/sslinfo", true
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf("function %q already exists with same argument types", proc.Name())}
+			return sqlstate.New("42723", fmt.Sprintf("function %q already exists with same argument types", proc.Name()))
 		}
 		if err := stage.Create(proc); err != nil {
 			return err

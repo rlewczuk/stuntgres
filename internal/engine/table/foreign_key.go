@@ -45,7 +45,7 @@ func ForeignKeyAttributes(d *catalog.Relation, columns []parser.Identifier) ([]i
 	for i, column := range columns {
 		slot, ok := d.Index[column.Text]
 		if !ok {
-			return nil, sqlError("42703", fmt.Sprintf(`column "%s" referenced in foreign key constraint does not exist`, column.Text))
+			return nil, sqlstate.New("42703", fmt.Sprintf(`column "%s" referenced in foreign key constraint does not exist`, column.Text))
 		}
 		attributes[i] = d.Attributes[slot]
 	}
@@ -76,7 +76,7 @@ func ForeignKeyIndex(view catalog.Read, parent *catalog.Relation, attributes []i
 		if deferred != nil {
 			return nil, deferred
 		}
-		return nil, sqlError("42830", fmt.Sprintf(`there is no unique constraint matching given keys for referenced table "%s"`, parent.Name()))
+		return nil, sqlstate.New("42830", fmt.Sprintf(`there is no unique constraint matching given keys for referenced table "%s"`, parent.Name()))
 	}
 	return found, nil
 }
@@ -106,7 +106,7 @@ func ForeignKeyIndexEligible(parent, idx *catalog.Relation, attributes []int32) 
 	}
 	for _, constraint := range parent.Constraints.Unique {
 		if constraint.Index == idx.Address() && constraint.Deferrable {
-			return false, sqlError("55000", fmt.Sprintf(`cannot use a deferrable unique constraint for referenced table "%s"`, parent.Name()))
+			return false, sqlstate.New("55000", fmt.Sprintf(`cannot use a deferrable unique constraint for referenced table "%s"`, parent.Name()))
 		}
 	}
 	return true, nil
@@ -139,7 +139,7 @@ func BindForeignKeyComparison(view catalog.Read, child, parent, idx *catalog.Rel
 			return nil, fmt.Errorf("stuntgres: missing foreign-key comparison provider")
 		}
 		if err != nil {
-			d := sqlError("42804", fmt.Sprintf(`foreign key constraint "%s" cannot be implemented`, f.Name)).(*sqlstate.Error)
+			d := sqlstate.New("42804", fmt.Sprintf(`foreign key constraint "%s" cannot be implemented`, f.Name))
 			d.Detail = fmt.Sprintf(`Key columns "%s" of the referencing table and "%s" of the referenced table are of incompatible types: %s and %s.`, child.Columns[c].Name, parent.Columns[p].Name, cu.Type.DiagnosticName(), pu.Type.DiagnosticName())
 			return nil, d
 		}
@@ -165,7 +165,7 @@ func ForeignKeyReferencesAllowed(view access.View, env access.Environment, paren
 			return err
 		}
 		if rights&authorization.ReferencesPrivilege == 0 {
-			return sqlError("42501", "permission denied for table "+parent.Name())
+			return sqlstate.New("42501", "permission denied for table "+parent.Name())
 		}
 	}
 	return nil
@@ -255,7 +255,7 @@ func ForeignKeyNullState(comparisons []ForeignKeyComparison, row []sqltype.Value
 }
 
 func ForeignKeyDiagnostic(ctx context.Context, view access.View, env access.Environment, child, parent *catalog.Relation, f catalog.ForeignKeyConstraint, values []sqltype.Value, parentSide, partial bool, output sqltype.OutputEnvironment) error {
-	d := sqlError("23503", fmt.Sprintf(`insert or update on table "%s" violates foreign key constraint "%s"`, child.Name(), f.Name)).(*sqlstate.Error)
+	d := sqlstate.New("23503", fmt.Sprintf(`insert or update on table "%s" violates foreign key constraint "%s"`, child.Name(), f.Name))
 	d.Schema = view.Catalog.Get(child.Namespace()).Name()
 	d.Table, d.Constraint = child.Name(), f.Name
 	if partial {

@@ -12,7 +12,7 @@ import (
 
 func DetachMembership(parent, child *catalog.Relation) error {
 	if child.Membership == nil || child.Membership.Parent != parent.Address() || !slices.Contains(parent.Partition.Children, child.Address()) {
-		return sqlError("42P01", fmt.Sprintf(`relation "%s" is not a partition of relation "%s"`, child.Name(), parent.Name()))
+		return sqlstate.New("42P01", fmt.Sprintf(`relation "%s" is not a partition of relation "%s"`, child.Name(), parent.Name()))
 	}
 	return nil
 }

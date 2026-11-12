@@ -22,7 +22,7 @@ func collationVersionWarning(h StageHost, d *catalog.Collation, view catalog.Rea
 		return nil
 	}
 	if actual == nil {
-		return sqlError("XX000", fmt.Sprintf(`collation "%s" has no actual version, but a version was recorded`, d.Name()))
+		return sqlstate.New("XX000", fmt.Sprintf(`collation "%s" has no actual version, but a version was recorded`, d.Name()))
 	}
 	if *d.Version != *actual {
 		ns := view.Get(d.Namespace()).Name()
@@ -96,7 +96,7 @@ func prepareCreateCollationLocked(h StageHost, auth ddl.Authority, s *parser.Cre
 			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42601", Message: "conflicting or redundant options", Detail: "FROM cannot be specified together with any other options."}
 		}
 		if o.Numeric {
-			return sqlError("42601", "argument of from must be a name")
+			return sqlstate.New("42601", "argument of from must be a name")
 		}
 		from = o.Source
 		if from == nil {
@@ -109,7 +109,7 @@ func prepareCreateCollationLocked(h StageHost, auth ddl.Authority, s *parser.Cre
 			return err
 		}
 		if source.Provider == "d" {
-			return sqlError("42P17", `collation "default" cannot be copied`)
+			return sqlstate.New("42P17", `collation "default" cannot be copied`)
 		}
 		plan.source = source
 		d.Version, err = pgcatalog.CollationActualVersion(source)
@@ -128,14 +128,14 @@ func prepareCreateCollationLocked(h StageHost, auth ddl.Authority, s *parser.Cre
 			case "icu":
 				d.Provider = "i"
 			default:
-				return sqlError("42P17", "unrecognized collation provider: "+o.Value)
+				return sqlstate.New("42P17", "unrecognized collation provider: "+o.Value)
 			}
 		}
 		if o := options["deterministic"]; o != nil {
 			if o.Numeric {
 				number, numericErr := strconv.ParseInt(o.Value, 10, 32)
 				if numericErr != nil || number != 0 && number != 1 {
-					return sqlError("42601", "deterministic requires a Boolean value")
+					return sqlstate.New("42601", "deterministic requires a Boolean value")
 				}
 				d.Deterministic = number == 1
 			} else {
@@ -145,7 +145,7 @@ func prepareCreateCollationLocked(h StageHost, auth ddl.Authority, s *parser.Cre
 				case "false", "off":
 					d.Deterministic = false
 				default:
-					return sqlError("42601", "deterministic requires a Boolean value")
+					return sqlstate.New("42601", "deterministic requires a Boolean value")
 				}
 			}
 		}
@@ -165,14 +165,14 @@ func prepareCreateCollationLocked(h StageHost, auth ddl.Authority, s *parser.Cre
 				d.Collate, d.CType = locale, locale
 			}
 			if d.Collate == nil {
-				return sqlError("42P17", `parameter "lc_collate" must be specified`)
+				return sqlstate.New("42P17", `parameter "lc_collate" must be specified`)
 			}
 			if d.CType == nil {
-				return sqlError("42P17", `parameter "lc_ctype" must be specified`)
+				return sqlstate.New("42P17", `parameter "lc_ctype" must be specified`)
 			}
 		} else {
 			if locale == nil {
-				return sqlError("42P17", `parameter "locale" must be specified`)
+				return sqlstate.New("42P17", `parameter "locale" must be specified`)
 			}
 			d.Locale = locale
 			if d.Provider == "b" && *locale == "C.UTF8" {
@@ -190,10 +190,10 @@ func prepareCreateCollationLocked(h StageHost, auth ddl.Authority, s *parser.Cre
 		}
 	}
 	if !d.Deterministic && d.Provider != "i" {
-		return sqlError("0A000", "nondeterministic collations not supported with this provider")
+		return sqlstate.New("0A000", "nondeterministic collations not supported with this provider")
 	}
 	if d.Rules != nil && d.Provider != "i" {
-		return sqlError("42P17", "ICU rules cannot be specified unless locale provider is ICU")
+		return sqlstate.New("42P17", "ICU rules cannot be specified unless locale provider is ICU")
 	}
 	key := ids.NameKey{ClassID: ids.CollationClassID, Namespace: ns.Address, Name: name}
 	if old, ok := view.Catalog.Collation(h.Stage().LookupName(key)); ok && old.Encoding == d.Encoding {
@@ -214,7 +214,7 @@ func collationCreateDuplicate(h StageHost, name string, encoding int32, skip boo
 		ddl.Notice(h, "42710", message+", skipping")
 		return nil
 	}
-	return sqlError("42710", message)
+	return sqlstate.New("42710", message)
 }
 
 func StagePreparedCollationLocked(h StageHost, auth ddl.Authority, plan *CollationCreatePlan) error {
@@ -318,7 +318,7 @@ func StageAlterCollationLocked(h StageHost, auth ddl.Authority, s *parser.AlterC
 			return err
 		}
 		if (actual == nil) != (d.Version == nil) {
-			return sqlError("XX000", "invalid collation version change")
+			return sqlstate.New("XX000", "invalid collation version change")
 		}
 		if actual == nil || *actual == *d.Version {
 			ddl.Notice(h, "00000", "version has not changed")
@@ -349,7 +349,7 @@ func StageAlterCollationLocked(h StageHost, auth ddl.Authority, s *parser.AlterC
 			return nil
 		}
 		if sourceNamespace.Temporary != (ids.SessionToken{}) || targetNamespace.Temporary != (ids.SessionToken{}) {
-			return sqlError("0A000", "cannot move objects into or out of temporary schemas")
+			return sqlstate.New("0A000", "cannot move objects into or out of temporary schemas")
 		}
 		next.ObjectNamespace = dest.Address
 	case "owner":
@@ -360,7 +360,7 @@ func StageAlterCollationLocked(h StageHost, auth ddl.Authority, s *parser.AlterC
 	}
 	key := catalog.DescriptorNameKey(&next)
 	if a := h.Stage().LookupName(key); a != (ids.ObjectAddress{}) && a != d.Address() {
-		return sqlError("42710", fmt.Sprintf(`collation "%s" already exists in schema "%s"`, next.Name(), view.Catalog.Get(next.Namespace()).Name()))
+		return sqlstate.New("42710", fmt.Sprintf(`collation "%s" already exists in schema "%s"`, next.Name(), view.Catalog.Get(next.Namespace()).Name()))
 	}
 	next.ObjectRevision, err = h.Revision()
 	if err != nil {
@@ -383,7 +383,7 @@ func StageDropCollationLocked(h StageHost, auth ddl.Authority, s *parser.DropCol
 		ref := ddl.ObjectRef(h, auth, d.Address())
 		if err = ddl.Check(h, auth, access.Requirement{Object: ref, OwnerOnly: true}); err != nil {
 			if diagnostic, ok := err.(*sqlstate.Error); ok && diagnostic.Code == "42501" {
-				return sqlError("42501", "must be owner of collation "+catalog.ObjectNameText(name))
+				return sqlstate.New("42501", "must be owner of collation "+catalog.ObjectNameText(name))
 			}
 			return err
 		}
@@ -392,7 +392,7 @@ func StageDropCollationLocked(h StageHost, auth ddl.Authority, s *parser.DropCol
 			if pathErr != nil {
 				return pathErr
 			}
-			return sqlError("2BP01", "cannot drop "+object+" because it is required by the database system")
+			return sqlstate.New("2BP01", "cannot drop "+object+" because it is required by the database system")
 		}
 		if !seen[d.Address()] {
 			seen[d.Address()] = true

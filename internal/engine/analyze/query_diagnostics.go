@@ -168,7 +168,7 @@ func QueryColumnDiagnostic(entries []QueryQualifier, qualifier, name string, pos
 // SetOrderCollationError is the error for ordering a set operation by a
 // string column without a common collation.
 func SetOrderCollationError() error {
-	d := sqlError("42P22", "could not determine which collation to use for string comparison").(*sqlstate.Error)
+	d := sqlstate.New("42P22", "could not determine which collation to use for string comparison")
 	d.Hint = "Use the COLLATE clause to set the collation explicitly."
 	return d
 }

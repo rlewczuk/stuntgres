@@ -49,7 +49,7 @@ func changeNonRelationGrant(ctx context.Context, view access.View, d catalog.Des
 	}
 	if available == 0 && authorization.ACLRights(baseline, owner, principals, access.ClassPrivileges(d), false) == 0 {
 		// Routine target kinds all share the function ACL object class.
-		return nil, nil, sqlError("42501", "permission denied for "+noun+" "+d.Name())
+		return nil, nil, sqlstate.New("42501", "permission denied for "+noun+" "+d.Name())
 	}
 	var warning *sqlstate.Error
 	if notice, ok := authorization.GrantWarning(d.Name(), "", requested, available, all, s.Revoke); ok {

@@ -513,7 +513,7 @@ func TestPLpgSQLDiagnosticIdentity(t *testing.T) {
 			t.Fatalf("identity %q, want %q", got, tc.want)
 		}
 		d.SQL = &proc.Definition{Source: "BEGIN RETURN; END"}
-		err := core.ScopePLRuntimeError(scope, core.SQLError("22012", "division by zero"), read, d, parser.Position{}, parser.Position{}, parser.Position{}, "at assignment", false)
+		err := core.ScopePLRuntimeError(scope, sqlstate.New("22012", "division by zero"), read, d, parser.Position{}, parser.Position{}, parser.Position{}, "at assignment", false)
 		var diagnostic *sqlstate.Error
 		if !errors.As(err, &diagnostic) || diagnostic.Context != "PL/pgSQL function "+tc.want+" line 1 at assignment" {
 			t.Fatal("runtime context lost canonical identity", err)

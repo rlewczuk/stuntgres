@@ -11,6 +11,8 @@ import (
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 	"unicode/utf8"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func (s *StatementScope) executePLCursor(d *catalog.Procedure, run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction, read catalog.Read) (value sqltype.Value, flow proc.PLFlow, err error) {
@@ -59,7 +61,7 @@ func (s *StatementScope) openPLCursor(run *proc.PLRun, f *proc.PLFrame, in *proc
 			return nil, "", err
 		}
 		if name == "" || PayloadOf(s.Op.Session).Cursors.Entries[name] != nil || protocolPortalExists(s.Op.Session, name) {
-			return nil, name, SQLError("42P03", fmt.Sprintf("cursor %q already in use", name))
+			return nil, name, sqlstate.New("42P03", fmt.Sprintf("cursor %q already in use", name))
 		}
 	}
 	query, scroll := raw.Query, raw.Scroll
@@ -97,7 +99,7 @@ func (s *StatementScope) openPLCursor(run *proc.PLRun, f *proc.PLFrame, in *proc
 			return nil, name, e
 		}
 		if commandValue.IsNull() {
-			return nil, name, SQLError("22004", "query string argument of EXECUTE is null")
+			return nil, name, sqlstate.New("22004", "query string argument of EXECUTE is null")
 		}
 		command, e = s.plValueText(commandValue)
 		if e != nil {
@@ -120,7 +122,7 @@ func (s *StatementScope) openPLCursor(run *proc.PLRun, f *proc.PLFrame, in *proc
 			return nil, name, e
 		}
 		if len(statements) != 1 {
-			return nil, name, SQLError("42P11", "cannot open multi-query plan as cursor")
+			return nil, name, sqlstate.New("42P11", "cannot open multi-query plan as cursor")
 		}
 		var ok bool
 		query, ok = statements[0].(*parser.Select)
@@ -136,7 +138,7 @@ func (s *StatementScope) openPLCursor(run *proc.PLRun, f *proc.PLFrame, in *proc
 			case *parser.Merge:
 				kind = "MERGE"
 			}
-			return nil, name, SQLError("42P11", "cannot open "+kind+" query as cursor")
+			return nil, name, sqlstate.New("42P11", "cannot open "+kind+" query as cursor")
 		}
 	} else {
 		parameters = f.Values[:f.Program.FormalCount]
@@ -191,7 +193,7 @@ func (s *StatementScope) openPLCursor(run *proc.PLRun, f *proc.PLFrame, in *proc
 	if generated {
 		variable := &f.Program.Variables[in.Slot]
 		if variable.Constant {
-			return nil, name, SQLError("22005", fmt.Sprintf("variable %q is declared CONSTANT", variable.Name))
+			return nil, name, sqlstate.New("22005", fmt.Sprintf("variable %q is declared CONSTANT", variable.Name))
 		}
 		f.Values[in.Slot] = sqltype.String(variable.Usage.Type, name)
 	}
@@ -215,7 +217,7 @@ func (s *StatementScope) movePLCursor(run *proc.PLRun, f *proc.PLFrame, in *proc
 			return e
 		}
 		if value.IsNull() {
-			return SQLError("22004", "relative or absolute cursor position is null")
+			return sqlstate.New("22004", "relative or absolute cursor position is null")
 		}
 		integer, ok := read.LookupType(sqltype.Int4)
 		if !ok {

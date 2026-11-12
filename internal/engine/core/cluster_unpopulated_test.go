@@ -152,7 +152,7 @@ func TestClusterUnpopulatedIndexEligibility(t *testing.T) {
 	}
 	selected, err := table.ClusterIndex(stage.StageRead(), parent, hash.Name())
 	var diagnostic *sqlstate.Error
-	want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: `cannot cluster on index "hash_idx" because access method does not support clustering`}
+	want := sqlstate.New("0A000", `cannot cluster on index "hash_idx" because access method does not support clustering`)
 	if selected != nil || !errors.As(err, &diagnostic) || !reflect.DeepEqual(diagnostic, want) {
 		t.Fatal("method must precede predicate eligibility", selected, err)
 	}

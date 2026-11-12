@@ -23,7 +23,7 @@ func amcheckTargetIdentity(view catalog.Read, oid uint32) (*catalog.Relation, *c
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.OID(oid)}
 	d, ok := view.Relation(address)
 	if !ok {
-		return nil, nil, sqlError("XX000", fmt.Sprintf("could not open relation with OID %d", oid))
+		return nil, nil, sqlstate.New("XX000", fmt.Sprintf("could not open relation with OID %d", oid))
 	}
 	if d.RelationKind != catalog.IndexRelation || d.SQLIndex == nil {
 		return d, nil, nil
@@ -39,7 +39,7 @@ func amcheckTargetCheckable(view catalog.Read, d, parent *catalog.Relation, toke
 	// A non-index has no heap identity: PostgreSQL locks the target itself
 	// before index_open rejects its kind.
 	if d.RelationKind != catalog.IndexRelation || d.SQLIndex == nil {
-		return sqlError("42809", fmt.Sprintf("\"%s\" is not an index", d.Name()))
+		return sqlstate.New("42809", fmt.Sprintf("\"%s\" is not an index", d.Name()))
 	}
 	expected := catalog.BtreeMethod
 	expectedName := "btree"

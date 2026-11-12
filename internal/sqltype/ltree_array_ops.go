@@ -69,7 +69,7 @@ func validateLtreeArray(ctx context.Context, value Value) error {
 		return fmt.Errorf("missing ltree array payload")
 	}
 	if value.ArrayRank() > 1 {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "2202E", Message: "array must be one-dimensional"}
+		return sqlstate.New("2202E", "array must be one-dimensional")
 	}
 	for _, entry := range value.array.elements {
 		if err := ctx.Err(); err != nil {
@@ -79,7 +79,7 @@ func validateLtreeArray(ctx context.Context, value Value) error {
 			return fmt.Errorf("foreign ltree array element")
 		}
 		if entry.null {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22004", Message: "array must not contain nulls"}
+			return sqlstate.New("22004", "array must not contain nulls")
 		}
 		if entry.typ.IsLtree() && !entry.validLtree() || entry.typ.IsLquery() && !entry.validLquery() {
 			return fmt.Errorf("invalid ltree array element payload")

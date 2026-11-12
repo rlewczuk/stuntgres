@@ -6,6 +6,8 @@ import (
 
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // IdentityRecord is the completion state of one assigned full XID. Ticket,
@@ -95,7 +97,7 @@ func (reg *Registry) TransactionStatusLocked(xid uint64) (string, bool, error) {
 		return "committed", true, nil
 	}
 	if xid > reg.assignedXID {
-		return "", false, sqlError("22023", fmt.Sprintf("transaction ID %d is in the future", xid))
+		return "", false, sqlstate.New("22023", fmt.Sprintf("transaction ID %d is in the future", xid))
 	}
 	if xid < reg.transactionHorizon {
 		return "", false, nil
