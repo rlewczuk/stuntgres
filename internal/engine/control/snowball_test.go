@@ -5,7 +5,8 @@ import (
 	"strings"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/extension"
-	"stuntgres/internal/engine/functions"
+	"stuntgres/internal/engine/tsdict"
+
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqltype"
 	"testing"
@@ -21,119 +22,119 @@ func snowballUnitSource(t *testing.T) Source {
 	database := &catalog.Database{ObjectAddress: store.DatabaseAddress(), ObjectRevision: 1, ObjectName: "snowball_unit", Owner: source.Bootstrap, AllowConnections: true, ConnectionLimit: -1, DefaultTablespace: catalog.DefaultTablespaceOID}
 	source.State.SetDescriptor(database.Address(), database)
 	source.State.BindName(catalog.DescriptorNameKey(database), database.Address())
-	runtime, err := functions.DefaultSnowballDictionary()
+	runtime, err := tsdict.DefaultSnowballDictionary()
 	if err != nil {
 		t.Fatal(err)
 	}
-	arabicRuntime, err := functions.DefaultArabicSnowballDictionary()
+	arabicRuntime, err := tsdict.DefaultArabicSnowballDictionary()
 	if err != nil {
 		t.Fatal(err)
 	}
-	armenianRuntime, err := functions.DefaultArmenianSnowballDictionary()
+	armenianRuntime, err := tsdict.DefaultArmenianSnowballDictionary()
 	if err != nil {
 		t.Fatal(err)
 	}
-	basqueRuntime, err := functions.DefaultBasqueSnowballDictionary()
+	basqueRuntime, err := tsdict.DefaultBasqueSnowballDictionary()
 	if err != nil {
 		t.Fatal(err)
 	}
-	catalanRuntime, err := functions.DefaultCatalanSnowballDictionary()
+	catalanRuntime, err := tsdict.DefaultCatalanSnowballDictionary()
 	if err != nil {
 		t.Fatal(err)
 	}
-	danishRuntime, err := functions.DefaultDanishSnowballDictionary()
+	danishRuntime, err := tsdict.DefaultDanishSnowballDictionary()
 	if err != nil {
 		t.Fatal(err)
 	}
-	dutchRuntime, err := functions.DefaultDutchSnowballDictionary()
+	dutchRuntime, err := tsdict.DefaultDutchSnowballDictionary()
 	if err != nil {
 		t.Fatal(err)
 	}
-	estonianRuntime, err := functions.DefaultEstonianSnowballDictionary()
+	estonianRuntime, err := tsdict.DefaultEstonianSnowballDictionary()
 	if err != nil {
 		t.Fatal(err)
 	}
-	frenchRuntime, err := functions.DefaultFrenchSnowballDictionary()
+	frenchRuntime, err := tsdict.DefaultFrenchSnowballDictionary()
 	if err != nil {
 		t.Fatal(err)
 	}
-	finnishRuntime, err := functions.DefaultFinnishSnowballDictionary()
+	finnishRuntime, err := tsdict.DefaultFinnishSnowballDictionary()
 	if err != nil {
 		t.Fatal(err)
 	}
-	germanRuntime, err := functions.DefaultGermanSnowballDictionary()
+	germanRuntime, err := tsdict.DefaultGermanSnowballDictionary()
 	if err != nil {
 		t.Fatal(err)
 	}
-	greekRuntime, err := functions.DefaultGreekSnowballDictionary()
+	greekRuntime, err := tsdict.DefaultGreekSnowballDictionary()
 	if err != nil {
 		t.Fatal(err)
 	}
-	hindiRuntime, err := functions.DefaultHindiSnowballDictionary()
+	hindiRuntime, err := tsdict.DefaultHindiSnowballDictionary()
 	if err != nil {
 		t.Fatal(err)
 	}
-	hungarianRuntime, err := functions.DefaultHungarianSnowballDictionary()
+	hungarianRuntime, err := tsdict.DefaultHungarianSnowballDictionary()
 	if err != nil {
 		t.Fatal(err)
 	}
-	irishRuntime, err := functions.DefaultIrishSnowballDictionary()
+	irishRuntime, err := tsdict.DefaultIrishSnowballDictionary()
 	if err != nil {
 		t.Fatal(err)
 	}
-	italianRuntime, err := functions.DefaultItalianSnowballDictionary()
+	italianRuntime, err := tsdict.DefaultItalianSnowballDictionary()
 	if err != nil {
 		t.Fatal(err)
 	}
-	lithuanianRuntime, err := functions.DefaultLithuanianSnowballDictionary()
+	lithuanianRuntime, err := tsdict.DefaultLithuanianSnowballDictionary()
 	if err != nil {
 		t.Fatal(err)
 	}
-	norwegianRuntime, err := functions.DefaultNorwegianSnowballDictionary()
+	norwegianRuntime, err := tsdict.DefaultNorwegianSnowballDictionary()
 	if err != nil {
 		t.Fatal(err)
 	}
-	portugueseRuntime, err := functions.DefaultPortugueseSnowballDictionary()
+	portugueseRuntime, err := tsdict.DefaultPortugueseSnowballDictionary()
 	if err != nil {
 		t.Fatal(err)
 	}
-	russianRuntime, err := functions.DefaultRussianSnowballDictionary()
+	russianRuntime, err := tsdict.DefaultRussianSnowballDictionary()
 	if err != nil {
 		t.Fatal(err)
 	}
-	serbianRuntime, err := functions.DefaultSerbianSnowballDictionary()
+	serbianRuntime, err := tsdict.DefaultSerbianSnowballDictionary()
 	if err != nil {
 		t.Fatal(err)
 	}
-	turkishRuntime, err := functions.DefaultTurkishSnowballDictionary()
+	turkishRuntime, err := tsdict.DefaultTurkishSnowballDictionary()
 	if err != nil {
 		t.Fatal(err)
 	}
-	tamilRuntime, err := functions.DefaultTamilSnowballDictionary()
+	tamilRuntime, err := tsdict.DefaultTamilSnowballDictionary()
 	if err != nil {
 		t.Fatal(err)
 	}
-	swedishRuntime, err := functions.DefaultSwedishSnowballDictionary()
+	swedishRuntime, err := tsdict.DefaultSwedishSnowballDictionary()
 	if err != nil {
 		t.Fatal(err)
 	}
-	yiddishRuntime, err := functions.DefaultYiddishSnowballDictionary()
+	yiddishRuntime, err := tsdict.DefaultYiddishSnowballDictionary()
 	if err != nil {
 		t.Fatal(err)
 	}
-	indonesianRuntime, err := functions.DefaultIndonesianSnowballDictionary()
+	indonesianRuntime, err := tsdict.DefaultIndonesianSnowballDictionary()
 	if err != nil {
 		t.Fatal(err)
 	}
-	nepaliRuntime, err := functions.DefaultNepaliSnowballDictionary()
+	nepaliRuntime, err := tsdict.DefaultNepaliSnowballDictionary()
 	if err != nil {
 		t.Fatal(err)
 	}
-	romanianRuntime, err := functions.DefaultRomanianSnowballDictionary()
+	romanianRuntime, err := tsdict.DefaultRomanianSnowballDictionary()
 	if err != nil {
 		t.Fatal(err)
 	}
-	spanishRuntime, err := functions.DefaultSpanishSnowballDictionary()
+	spanishRuntime, err := tsdict.DefaultSpanishSnowballDictionary()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -557,7 +558,7 @@ func TestSnowballSeedReplay(t *testing.T) {
 	changed := *seed
 	changed.ObjectName = "simple"
 	changed.Options = []catalog.DictionaryOption{{Name: "language", Value: "english", Supplied: true}}
-	r, err := functions.CompileSnowballDictionary(t.Context(), "english", "")
+	r, err := tsdict.CompileSnowballDictionary(t.Context(), "english", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -675,7 +676,7 @@ func TestSnowballGreekSeedReplay(t *testing.T) {
 	changed := *seed
 	changed.ObjectName = "saved_greek"
 	changed.Options = []catalog.DictionaryOption{{Name: "stopwords", Value: "english", Supplied: true}, {Name: "language", Value: "GrEeK", Supplied: true}}
-	runtime, err := functions.CompileSnowballDictionary(t.Context(), "GrEeK", "english")
+	runtime, err := tsdict.CompileSnowballDictionary(t.Context(), "GrEeK", "english")
 	if err != nil {
 		t.Fatal(err)
 	}

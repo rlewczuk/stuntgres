@@ -4,11 +4,12 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"stuntgres/internal/engine/tsdict"
 	"testing"
 
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/functions"
+
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/fts"
@@ -226,7 +227,7 @@ func TestThesaurusDemandCurrentness(t *testing.T) {
 					source.ObjectRevision = source.Revision() + 1
 					// New genuine valid backing distinguishes currentness rejection
 					// from an initialization error; no fake dictionary is involved.
-					runtime, err := functions.CompileSimpleDictionary(context.Background(), true, "english")
+					runtime, err := tsdict.CompileSimpleDictionary(context.Background(), true, "english")
 					if err != nil {
 						t.Fatal(err)
 					}

@@ -3,12 +3,13 @@ package extension
 import (
 	"context"
 	"slices"
+	"stuntgres/internal/engine/tsdict"
 
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/expr"
-	"stuntgres/internal/engine/functions"
+
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -24,7 +25,7 @@ type DictionaryPreparation struct {
 	Runtime   catalog.DictionaryRuntime
 	View      catalog.Read
 	Thesaurus *thesaurusInput
-	Files     *functions.DictionaryFiles
+	Files     *tsdict.DictionaryFiles
 }
 
 func dictionaryCreateInputs(h DictionaryHost, auth ddl.Authority, s *parser.CreateDictionary) (*catalog.TSTemplate, []catalog.DictionaryOption, error) {

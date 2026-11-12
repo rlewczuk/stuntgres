@@ -4,13 +4,14 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"stuntgres/internal/engine/tsdict"
 	"testing"
 
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/extension"
-	"stuntgres/internal/engine/functions"
+
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/stored"
 )
@@ -32,7 +33,7 @@ func TestSynonymProvider(t *testing.T) {
 	}
 	for _, mutate := range []func(*catalog.TSDictionary){
 		func(d *catalog.TSDictionary) { d.Runtime = nil },
-		func(d *catalog.TSDictionary) { d.Runtime = functions.DefaultSimpleDictionary },
+		func(d *catalog.TSDictionary) { d.Runtime = tsdict.DefaultSimpleDictionary },
 		func(d *catalog.TSDictionary) { d.Owner = view.Owner().Principals.Principal(0) },
 		func(d *catalog.TSDictionary) {
 			d.Options = []catalog.DictionaryOption{{Name: "synonyms", Value: "different", Supplied: true}}
@@ -92,7 +93,7 @@ func TestSynonymProvider(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	compiled, ok := runtime.(*functions.SynonymDictionary)
+	compiled, ok := runtime.(*tsdict.SynonymDictionary)
 	if !ok || !compiled.Configured("synonym_sample", true) {
 		t.Fatal("ordered options lost", runtime)
 	}

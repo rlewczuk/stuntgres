@@ -2,10 +2,11 @@ package control
 
 import (
 	"slices"
+	"stuntgres/internal/engine/tsdict"
 	"testing"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/functions"
+
 	"stuntgres/internal/engine/ids"
 )
 
@@ -63,7 +64,7 @@ func TestDictionaryProviderReplayRelocatedNamespace(t *testing.T) {
 				}
 				dictionary.Owner = recipient.Ref
 				dictionary.Options = []catalog.DictionaryOption{{Name: "accept", Value: "false", Supplied: true}}
-				runtime, err := functions.CompileSimpleDictionary(t.Context(), false, "")
+				runtime, err := tsdict.CompileSimpleDictionary(t.Context(), false, "")
 				if err != nil {
 					t.Fatal(err)
 				}

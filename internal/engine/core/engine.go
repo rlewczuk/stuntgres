@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"stuntgres/internal/engine/tsdict"
 	"sync"
 	"time"
 
@@ -79,11 +80,11 @@ type Engine struct {
 	importTablespaceRepairs         TablespaceRepairs // Same pre-reader capture as roles and other shared predecessors.
 	restoreInitializationOrigin     *restoreInitializationOrigin
 	Foreign                         fdw.Registry
-	TextSearchFiles                 *functions.DictionaryFiles // Immutable Driver startup capability, never catalog state.
-	IdentFile                       *identfile.Source          // Immutable destination startup filesystem authority.
-	Sepgsql                         *sepgsql.Runtime           // Immutable Driver simulation, never a SQL bypass.
-	routineInitializationSequence   uint64                     // Mu; inert unique runtime frame identity, never a grant.
-	HBARules                        *hbarules.Source           // Stable destination holder; immutable snapshots published independently.
+	TextSearchFiles                 *tsdict.DictionaryFiles // Immutable Driver startup capability, never catalog state.
+	IdentFile                       *identfile.Source       // Immutable destination startup filesystem authority.
+	Sepgsql                         *sepgsql.Runtime        // Immutable Driver simulation, never a SQL bypass.
+	routineInitializationSequence   uint64                  // Mu; inert unique runtime frame identity, never a grant.
+	HBARules                        *hbarules.Source        // Stable destination holder; immutable snapshots published independently.
 	DatabaseFrozenXID               uint64
 	VacuumProgress                  map[ids.TxRef]VacuumProgress   // Engine.mu; only actual work.
 	ClusterProgress                 map[ids.TxRef]*ClusterProgress // Engine.Mu membership; entry-local facts.
@@ -319,125 +320,125 @@ func NewEngine(providers []catalog.Provider, definitions []settings.Definition, 
 	routine.SeedBackupControlACLs(procedures, bootstrap)
 	routine.SeedBackendMemoryACL(procedures, bootstrap, principals.LookupRef("pg_read_all_stats"))
 	catalog.InstallBuiltinProcedures(e.Catalog.State, typedef.BuiltinConversionProcedures(bootstrap), procedures, routine.NativeAccessMethodProcedures(bootstrap), routine.RestrictedStatsProcedures(bootstrap, principals.LookupRef("pg_read_all_stats")))
-	catalog.InstallBuiltinDictionaries(e.Catalog.State, bootstrap, functions.DefaultSimpleDictionary)
+	catalog.InstallBuiltinDictionaries(e.Catalog.State, bootstrap, tsdict.DefaultSimpleDictionary)
 	catalog.InstallBuiltinTSParsers(e.Catalog.State)
 	catalog.InstallBuiltinTSConfigurations(e.Catalog.State, bootstrap)
 	if err := e.Catalog.InstallBuiltinLanguagesLocked(bootstrap); err != nil {
 		return nil, err
 	}
-	snowball, err := functions.DefaultSnowballDictionary()
+	snowball, err := tsdict.DefaultSnowballDictionary()
 	if err != nil {
 		return nil, err
 	}
-	arabic, err := functions.DefaultArabicSnowballDictionary()
+	arabic, err := tsdict.DefaultArabicSnowballDictionary()
 	if err != nil {
 		return nil, err
 	}
-	armenian, err := functions.DefaultArmenianSnowballDictionary()
+	armenian, err := tsdict.DefaultArmenianSnowballDictionary()
 	if err != nil {
 		return nil, err
 	}
-	basque, err := functions.DefaultBasqueSnowballDictionary()
+	basque, err := tsdict.DefaultBasqueSnowballDictionary()
 	if err != nil {
 		return nil, err
 	}
-	catalan, err := functions.DefaultCatalanSnowballDictionary()
+	catalan, err := tsdict.DefaultCatalanSnowballDictionary()
 	if err != nil {
 		return nil, err
 	}
-	danish, err := functions.DefaultDanishSnowballDictionary()
+	danish, err := tsdict.DefaultDanishSnowballDictionary()
 	if err != nil {
 		return nil, err
 	}
-	dutch, err := functions.DefaultDutchSnowballDictionary()
+	dutch, err := tsdict.DefaultDutchSnowballDictionary()
 	if err != nil {
 		return nil, err
 	}
-	estonian, err := functions.DefaultEstonianSnowballDictionary()
+	estonian, err := tsdict.DefaultEstonianSnowballDictionary()
 	if err != nil {
 		return nil, err
 	}
-	finnish, err := functions.DefaultFinnishSnowballDictionary()
+	finnish, err := tsdict.DefaultFinnishSnowballDictionary()
 	if err != nil {
 		return nil, err
 	}
-	german, err := functions.DefaultGermanSnowballDictionary()
+	german, err := tsdict.DefaultGermanSnowballDictionary()
 	if err != nil {
 		return nil, err
 	}
-	greek, err := functions.DefaultGreekSnowballDictionary()
+	greek, err := tsdict.DefaultGreekSnowballDictionary()
 	if err != nil {
 		return nil, err
 	}
-	hindi, err := functions.DefaultHindiSnowballDictionary()
+	hindi, err := tsdict.DefaultHindiSnowballDictionary()
 	if err != nil {
 		return nil, err
 	}
-	hungarian, err := functions.DefaultHungarianSnowballDictionary()
+	hungarian, err := tsdict.DefaultHungarianSnowballDictionary()
 	if err != nil {
 		return nil, err
 	}
-	irish, err := functions.DefaultIrishSnowballDictionary()
+	irish, err := tsdict.DefaultIrishSnowballDictionary()
 	if err != nil {
 		return nil, err
 	}
-	italian, err := functions.DefaultItalianSnowballDictionary()
+	italian, err := tsdict.DefaultItalianSnowballDictionary()
 	if err != nil {
 		return nil, err
 	}
-	lithuanian, err := functions.DefaultLithuanianSnowballDictionary()
+	lithuanian, err := tsdict.DefaultLithuanianSnowballDictionary()
 	if err != nil {
 		return nil, err
 	}
-	norwegian, err := functions.DefaultNorwegianSnowballDictionary()
+	norwegian, err := tsdict.DefaultNorwegianSnowballDictionary()
 	if err != nil {
 		return nil, err
 	}
-	portuguese, err := functions.DefaultPortugueseSnowballDictionary()
+	portuguese, err := tsdict.DefaultPortugueseSnowballDictionary()
 	if err != nil {
 		return nil, err
 	}
-	russian, err := functions.DefaultRussianSnowballDictionary()
+	russian, err := tsdict.DefaultRussianSnowballDictionary()
 	if err != nil {
 		return nil, err
 	}
-	serbian, err := functions.DefaultSerbianSnowballDictionary()
+	serbian, err := tsdict.DefaultSerbianSnowballDictionary()
 	if err != nil {
 		return nil, err
 	}
-	turkish, err := functions.DefaultTurkishSnowballDictionary()
+	turkish, err := tsdict.DefaultTurkishSnowballDictionary()
 	if err != nil {
 		return nil, err
 	}
-	tamil, err := functions.DefaultTamilSnowballDictionary()
+	tamil, err := tsdict.DefaultTamilSnowballDictionary()
 	if err != nil {
 		return nil, err
 	}
-	yiddish, err := functions.DefaultYiddishSnowballDictionary()
+	yiddish, err := tsdict.DefaultYiddishSnowballDictionary()
 	if err != nil {
 		return nil, err
 	}
-	indonesian, err := functions.DefaultIndonesianSnowballDictionary()
+	indonesian, err := tsdict.DefaultIndonesianSnowballDictionary()
 	if err != nil {
 		return nil, err
 	}
-	nepali, err := functions.DefaultNepaliSnowballDictionary()
+	nepali, err := tsdict.DefaultNepaliSnowballDictionary()
 	if err != nil {
 		return nil, err
 	}
-	romanian, err := functions.DefaultRomanianSnowballDictionary()
+	romanian, err := tsdict.DefaultRomanianSnowballDictionary()
 	if err != nil {
 		return nil, err
 	}
-	spanish, err := functions.DefaultSpanishSnowballDictionary()
+	spanish, err := tsdict.DefaultSpanishSnowballDictionary()
 	if err != nil {
 		return nil, err
 	}
-	swedish, err := functions.DefaultSwedishSnowballDictionary()
+	swedish, err := tsdict.DefaultSwedishSnowballDictionary()
 	if err != nil {
 		return nil, err
 	}
-	french, err := functions.DefaultFrenchSnowballDictionary()
+	french, err := tsdict.DefaultFrenchSnowballDictionary()
 	if err != nil {
 		return nil, err
 	}

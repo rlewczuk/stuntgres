@@ -1,6 +1,7 @@
 package extension_test
 
 import (
+	"stuntgres/internal/engine/tsdict"
 	"testing"
 
 	"stuntgres/internal/engine/catalog"
@@ -72,7 +73,7 @@ func TestTemplateOriginMembershipAuthority(t *testing.T) {
 				t.Fatal("lost unaccent authority", mode)
 			}
 			if mode == "builtin_member" {
-				if _, ok := runtime.(*functions.SimpleDictionary); !ok {
+				if _, ok := runtime.(*tsdict.SimpleDictionary); !ok {
 					t.Fatal("lost intrinsic authority")
 				}
 			}

@@ -3,6 +3,7 @@ package functions_test
 import (
 	"context"
 	"errors"
+	"stuntgres/internal/engine/tsdict"
 	"testing"
 
 	"stuntgres/internal/engine"
@@ -11,7 +12,7 @@ import (
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/extension"
-	"stuntgres/internal/engine/functions"
+
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/schemacmds"
 	"stuntgres/internal/engine/session"
@@ -21,7 +22,7 @@ import (
 
 func ispellUnitEngine() *core.Engine {
 	e := engine.New()
-	e.TextSearchFiles = functions.NewDictionaryFiles(map[string]string{
+	e.TextSearchFiles = tsdict.NewDictionaryFiles(map[string]string{
 		"unit.dict":  "root/A\nrooting/B\n",
 		"unit.affix": "SFX A Y 1\nSFX A 0 ing .\n",
 		"unit.stop":  "root\n",
@@ -49,7 +50,7 @@ func TestIspellPublicationFences(t *testing.T) {
 			if p.Files != e.TextSearchFiles {
 				t.Fatal("detached compiler lost immutable capability")
 			}
-			if _, ok := p.Runtime.(*functions.IspellDictionary); !ok {
+			if _, ok := p.Runtime.(*tsdict.IspellDictionary); !ok {
 				t.Fatal("nongenuine runtime", p.Runtime)
 			}
 			switch fence {
@@ -231,7 +232,7 @@ func TestIspellProviderValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, change := range []func(*catalog.TSDictionary){
-		func(d *catalog.TSDictionary) { d.Runtime = functions.DefaultSimpleDictionary },
+		func(d *catalog.TSDictionary) { d.Runtime = tsdict.DefaultSimpleDictionary },
 		func(d *catalog.TSDictionary) {
 			d.Options = append([]catalog.DictionaryOption(nil), d.Options...)
 			d.Options[0].Value = "other"

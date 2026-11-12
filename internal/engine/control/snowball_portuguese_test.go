@@ -3,11 +3,12 @@ package control
 import (
 	"slices"
 	"strings"
+	"stuntgres/internal/engine/tsdict"
 	"testing"
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/extension"
-	"stuntgres/internal/engine/functions"
+
 	"stuntgres/internal/engine/ids"
 )
 
@@ -51,7 +52,7 @@ func TestSnowballPortugueseSeedReplay(t *testing.T) {
 	changed := *seed
 	changed.ObjectName = "saved_portuguese"
 	changed.Options = []catalog.DictionaryOption{{Name: "language", Value: "portuguese", Supplied: true}}
-	runtime, err := functions.CompileSnowballDictionary(t.Context(), "portuguese", "")
+	runtime, err := tsdict.CompileSnowballDictionary(t.Context(), "portuguese", "")
 	if err != nil {
 		t.Fatal(err)
 	}

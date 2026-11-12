@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"stuntgres/internal/engine/tsdict"
 	"testing"
 
 	"stuntgres/internal/engine"
@@ -11,7 +12,7 @@ import (
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/extension"
-	"stuntgres/internal/engine/functions"
+
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/schemacmds"
 	"stuntgres/internal/engine/session"
@@ -99,7 +100,7 @@ func TestThesaurusPreparationCurrentness(t *testing.T) {
 	}
 	sub := *p.Thesaurus.Normalizer
 	sub.ObjectRevision++
-	changed, err := functions.CompileSimpleDictionary(context.Background(), false, "english")
+	changed, err := tsdict.CompileSimpleDictionary(context.Background(), false, "english")
 	if err != nil {
 		t.Fatal(err)
 	}

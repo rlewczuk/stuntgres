@@ -3,9 +3,9 @@ package extension
 import (
 	"context"
 	"fmt"
+	"stuntgres/internal/engine/tsdict"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/functions"
 )
 
 // CREATE processes options in source order, including provider/resource errors.
@@ -27,7 +27,7 @@ func compileSnowballOptions(ctx context.Context, options []catalog.DictionaryOpt
 				return nil, dictionaryError("42601", "language requires a parameter")
 			}
 			language = option.Value
-			if err := functions.CheckSnowballLanguage(language); err != nil {
+			if err := tsdict.CheckSnowballLanguage(language); err != nil {
 				return nil, err
 			}
 		case "stopwords":
@@ -40,7 +40,7 @@ func compileSnowballOptions(ctx context.Context, options []catalog.DictionaryOpt
 			}
 			stopwords = option.Value
 			// Loading here preserves the first error before the final Language check.
-			if err := functions.CheckDictionaryStopwords(ctx, stopwords); err != nil {
+			if err := tsdict.CheckDictionaryStopwords(ctx, stopwords); err != nil {
 				return nil, err
 			}
 		default:
@@ -50,5 +50,5 @@ func compileSnowballOptions(ctx context.Context, options []catalog.DictionaryOpt
 	if !seenLanguage {
 		return nil, dictionaryError("22023", "missing Language parameter")
 	}
-	return functions.CompileSnowballDictionary(ctx, language, stopwords)
+	return tsdict.CompileSnowballDictionary(ctx, language, stopwords)
 }

@@ -4,12 +4,13 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"stuntgres/internal/engine/tsdict"
 	"testing"
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/extension"
-	"stuntgres/internal/engine/functions"
+
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqlstate"
 )
@@ -39,7 +40,7 @@ func TestDictIntOptions(t *testing.T) {
 		if err != nil || !slices.Equal(tc.options, original) {
 			t.Fatal("immutable ordered options", runtime, err)
 		}
-		d, ok := runtime.(*functions.IntDictionary)
+		d, ok := runtime.(*tsdict.IntDictionary)
 		if !ok || !d.Configured(tc.maxlen, tc.rejectlong, tc.absval) {
 			t.Fatal("effective option settings", tc, runtime)
 		}
@@ -80,7 +81,7 @@ func TestDictIntOptions(t *testing.T) {
 	copy := slices.Clone(old)
 	reset := extension.MergeDictionaryOptions(old, []catalog.DictionaryOption{{Name: "maxlen"}, {Name: "rejectlong"}, {Name: "absval"}})
 	runtime, err := extension.CompileDictionary(t.Context(), view, template, reset, e.TextSearchFiles)
-	if err != nil || !runtime.(*functions.IntDictionary).Configured(6, false, false) || len(reset) != 0 || !slices.Equal(old, copy) {
+	if err != nil || !runtime.(*tsdict.IntDictionary).Configured(6, false, false) || len(reset) != 0 || !slices.Equal(old, copy) {
 		t.Fatal("reset altered source settings or missed defaults", runtime, err)
 	}
 	if err := (extension.CatalogProvider{Class: ids.TSDictionaryClassID}).Validate(view, original); err != nil {

@@ -12,7 +12,8 @@ import (
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/fdw"
-	"stuntgres/internal/engine/functions"
+	"stuntgres/internal/engine/tsdict"
+
 	"stuntgres/internal/engine/hbarules"
 	"stuntgres/internal/engine/host"
 	"stuntgres/internal/engine/identfile"
@@ -51,7 +52,7 @@ type Driver struct {
 	postgresFDWProvider string
 	hostLanguages       []*host.Runtime
 	textSearchFiles     map[string]string
-	textSearchResources *functions.DictionaryFiles
+	textSearchResources *tsdict.DictionaryFiles
 	identFile           *identfile.Source
 	sepgsql             *sepgsql.Runtime
 	hbaRules            *hbarules.Source
@@ -104,7 +105,7 @@ func (d *Driver) OpenConnectorAs(name, authenticatedRole string) (driver.Connect
 			return nil, err
 		}
 		if d.textSearchResources == nil && len(d.textSearchFiles) != 0 {
-			d.textSearchResources = functions.NewDictionaryFiles(d.textSearchFiles)
+			d.textSearchResources = tsdict.NewDictionaryFiles(d.textSearchFiles)
 		}
 		e.TextSearchFiles = d.textSearchResources
 		e.IdentFile = d.identFile

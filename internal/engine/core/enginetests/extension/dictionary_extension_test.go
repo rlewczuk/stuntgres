@@ -3,13 +3,14 @@ package extension_test
 import (
 	"context"
 	"strings"
+	"stuntgres/internal/engine/tsdict"
 	"testing"
 
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/extension"
-	"stuntgres/internal/engine/functions"
+
 	"stuntgres/internal/engine/ids"
 )
 
@@ -50,7 +51,7 @@ func TestDictionaryExtensionProviderValidation(t *testing.T) {
 		},
 		func(d *catalog.TSDictionary) { d.Implementation = new(extension.UnaccentProvider) },
 		func(d *catalog.TSDictionary) { d.Extension.ObjectID++ },
-		func(d *catalog.TSDictionary) { d.Runtime = functions.DefaultSimpleDictionary },
+		func(d *catalog.TSDictionary) { d.Runtime = tsdict.DefaultSimpleDictionary },
 		func(d *catalog.TSDictionary) { d.Options = nil },
 		func(d *catalog.TSDictionary) {
 			d.Options = []catalog.DictionaryOption{{Name: "rules", Value: "forged", Supplied: true}}

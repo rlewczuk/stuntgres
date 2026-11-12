@@ -2,11 +2,12 @@ package extension
 
 import (
 	"fmt"
+	"stuntgres/internal/engine/tsdict"
 
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
-	"stuntgres/internal/engine/functions"
+
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqlstate"
 )
@@ -71,7 +72,7 @@ func (p *DictIntProvider) Stage(stage Stage, ext *catalog.Extension, owner autho
 	if err != nil {
 		return err
 	}
-	dictionary := &catalog.TSDictionary{ObjectAddress: ext.Members[3], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: rev, ObjectName: "intdict", Template: template.Address(), Owner: owner, Implementation: p, Runtime: functions.NewIntDictionary(6, false, false)}
+	dictionary := &catalog.TSDictionary{ObjectAddress: ext.Members[3], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: rev, ObjectName: "intdict", Template: template.Address(), Owner: owner, Implementation: p, Runtime: tsdict.NewIntDictionary(6, false, false)}
 	if stage.LookupName(catalog.DescriptorNameKey(dictionary)) != (ids.ObjectAddress{}) {
 		return memberConflict(dictionary, ext.TargetNamespace)
 	}

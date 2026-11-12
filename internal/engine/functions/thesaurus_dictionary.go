@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"stuntgres/internal/engine/tsdict"
 
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/fts"
@@ -87,7 +88,7 @@ func (d *ThesaurusDictionary) normalize(ctx context.Context, word, side string, 
 		return nil, err
 	}
 	if !value.Recognized {
-		return nil, dictionaryError("F0000", fmt.Sprintf(`thesaurus %s word "%s" isn't recognized by subdictionary (rule %d)`, side, word, rule))
+		return nil, tsdict.DictionaryError("F0000", fmt.Sprintf(`thesaurus %s word "%s" isn't recognized by subdictionary (rule %d)`, side, word, rule))
 	}
 	if len(value.Lexemes) == 0 {
 		e := sqlstate.New("F0000", fmt.Sprintf(`thesaurus %s word "%s" is a stop word (rule %d)`, side, word, rule))

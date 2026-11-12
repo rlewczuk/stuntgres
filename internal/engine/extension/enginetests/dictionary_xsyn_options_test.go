@@ -4,13 +4,14 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"stuntgres/internal/engine/tsdict"
 	"testing"
 
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/extension"
-	"stuntgres/internal/engine/functions"
+
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqlstate"
 )
@@ -41,7 +42,7 @@ func TestXsynDictionaryOptionOrder(t *testing.T) {
 	} {
 		before := slices.Clone(tc.options)
 		runtime, err := extension.CompileDictionary(t.Context(), view, template, tc.options, e.TextSearchFiles)
-		d, ok := runtime.(*functions.XsynDictionary)
+		d, ok := runtime.(*tsdict.XsynDictionary)
 		if err != nil || !ok || !d.Configured(tc.present, tc.name, tc.m, tc.s, tc.k, tc.y) || !slices.Equal(tc.options, before) {
 			t.Fatal("ordered immutable effective options", tc, runtime, err)
 		}
@@ -90,7 +91,7 @@ func TestXsynDictionaryOptionOrder(t *testing.T) {
 	copy := slices.Clone(old)
 	reset := extension.MergeDictionaryOptions(old, []catalog.DictionaryOption{{Name: "rules"}, {Name: "matchorig"}, {Name: "matchsynonyms"}, {Name: "keeporig"}, {Name: "keepsynonyms"}})
 	runtime, err := extension.CompileDictionary(t.Context(), view, template, reset, e.TextSearchFiles)
-	if err != nil || !runtime.(*functions.XsynDictionary).Configured(false, "", true, false, true, true) || len(reset) != 0 || !slices.Equal(copy, old) {
+	if err != nil || !runtime.(*tsdict.XsynDictionary).Configured(false, "", true, false, true, true) || len(reset) != 0 || !slices.Equal(copy, old) {
 		t.Fatal("bare ALTER removal changed source or missed defaults", runtime, err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())

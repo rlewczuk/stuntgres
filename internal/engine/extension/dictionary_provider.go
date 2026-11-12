@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"stuntgres/internal/engine/tsdict"
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/functions"
@@ -22,7 +23,7 @@ func SimpleTemplate(d *catalog.TSTemplate) bool {
 }
 
 // CompileDictionary compiles immutable execution state before catalog publication.
-func CompileDictionary(ctx context.Context, view catalog.Read, template *catalog.TSTemplate, options []catalog.DictionaryOption, files *functions.DictionaryFiles) (catalog.DictionaryRuntime, error) {
+func CompileDictionary(ctx context.Context, view catalog.Read, template *catalog.TSTemplate, options []catalog.DictionaryOption, files *tsdict.DictionaryFiles) (catalog.DictionaryRuntime, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -52,7 +53,7 @@ func CompileDictionary(ctx context.Context, view catalog.Read, template *catalog
 		if err != nil {
 			return nil, err
 		}
-		return functions.NewIntDictionary(maxlen, rejectlong, absval), nil
+		return tsdict.NewIntDictionary(maxlen, rejectlong, absval), nil
 	}
 	if capability == 3 {
 		return compileSnowballOptions(ctx, options)
@@ -62,7 +63,7 @@ func CompileDictionary(ctx context.Context, view catalog.Read, template *catalog
 		if err != nil {
 			return nil, err
 		}
-		return functions.CompileSynonymDictionary(ctx, resource, sensitive)
+		return tsdict.CompileSynonymDictionary(ctx, resource, sensitive)
 	}
 	if capability == 6 {
 		return compileIspell(ctx, files, options)
@@ -72,7 +73,7 @@ func CompileDictionary(ctx context.Context, view catalog.Read, template *catalog
 		if err != nil {
 			return nil, err
 		}
-		return functions.CompileSimpleDictionary(ctx, accept, stopwords)
+		return tsdict.CompileSimpleDictionary(ctx, accept, stopwords)
 	}
 	if capability == 2 {
 		rules := false
@@ -219,19 +220,19 @@ func validateDictionary(v catalog.Read, d *catalog.TSDictionary) error {
 	}
 	capability := dictionaryCapability(v, template)
 	if capability == 1 {
-		runtime, ok := d.Runtime.(*functions.SimpleDictionary)
+		runtime, ok := d.Runtime.(*tsdict.SimpleDictionary)
 		accept, stopwords, err := simpleOptions(d.Options)
 		if !ok || err != nil || !runtime.Configured(accept, stopwords) || d.Implementation != nil {
 			return InvalidProviderDescriptor()
 		}
 	} else if capability == 4 {
-		runtime, ok := d.Runtime.(*functions.SynonymDictionary)
+		runtime, ok := d.Runtime.(*tsdict.SynonymDictionary)
 		resource, sensitive, err := synonymOptions(d.Options)
 		if !ok || err != nil || !runtime.Configured(resource, sensitive) || d.Implementation != nil {
 			return InvalidProviderDescriptor()
 		}
 	} else if capability == 3 {
-		runtime, ok := d.Runtime.(*functions.SnowballDictionary)
+		runtime, ok := d.Runtime.(*tsdict.SnowballDictionary)
 		language, stopwords := "", ""
 		seenLanguage, seenStopwords := false, false
 		for _, option := range d.Options {
@@ -254,13 +255,13 @@ func validateDictionary(v catalog.Read, d *catalog.TSDictionary) error {
 			return InvalidProviderDescriptor()
 		}
 	} else if capability == 6 {
-		runtime, ok := d.Runtime.(*functions.IspellDictionary)
+		runtime, ok := d.Runtime.(*tsdict.IspellDictionary)
 		names, err := ispellOptions(d.Options, nil)
 		if !ok || err != nil || !runtime.Configured(names[0], names[1], names[2]) || d.Implementation != nil {
 			return InvalidProviderDescriptor()
 		}
 	} else if capability == 7 {
-		runtime, ok := d.Runtime.(*functions.IntDictionary)
+		runtime, ok := d.Runtime.(*tsdict.IntDictionary)
 		maxlen, rejectlong, absval, err := intDictionaryOptions(d.Options)
 		if !ok || err != nil || !runtime.Configured(maxlen, rejectlong, absval) {
 			return InvalidProviderDescriptor()
@@ -272,7 +273,7 @@ func validateDictionary(v catalog.Read, d *catalog.TSDictionary) error {
 			}
 		}
 	} else if capability == 8 {
-		runtime, ok := d.Runtime.(*functions.XsynDictionary)
+		runtime, ok := d.Runtime.(*tsdict.XsynDictionary)
 		settings, err := xsynDictionaryOptions(d.Options)
 		if !ok || err != nil || !settings.configured(runtime) {
 			return InvalidProviderDescriptor()

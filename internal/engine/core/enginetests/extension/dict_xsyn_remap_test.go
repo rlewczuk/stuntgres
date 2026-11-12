@@ -3,13 +3,14 @@ package extension_test
 import (
 	"slices"
 	"strconv"
+	"stuntgres/internal/engine/tsdict"
 	"testing"
 
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/extension"
-	"stuntgres/internal/engine/functions"
+
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 )
@@ -98,7 +99,7 @@ func TestDictXsynRemap(t *testing.T) {
 			}
 		}
 	}
-	if view.State() == mapped.State() || view.Owner() != mapped.Owner() || view.MustTSDictionary(member.Address()) != member || !slices.Equal(member.Options, oldMemberOptions) || !slices.Equal(ordinary.Options, oldOrdinaryOptions) || !member.Runtime.(*functions.XsynDictionary).Configured(true, "xsyn_sample", true, true, false, true) || member.Origin.Installation != ext.Installation {
+	if view.State() == mapped.State() || view.Owner() != mapped.Owner() || view.MustTSDictionary(member.Address()) != member || !slices.Equal(member.Options, oldMemberOptions) || !slices.Equal(ordinary.Options, oldOrdinaryOptions) || !member.Runtime.(*tsdict.XsynDictionary).Configured(true, "xsyn_sample", true, true, false, true) || member.Origin.Installation != ext.Installation {
 		t.Fatal("remapping mutated retained source authority or configuration")
 	}
 }

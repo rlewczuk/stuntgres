@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"stuntgres/internal/engine/tsdict"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/functions"
 )
 
 type xsynSettings struct {
@@ -64,10 +64,10 @@ func xsynDictionaryOptions(options []catalog.DictionaryOption) (xsynSettings, er
 	return s, nil
 }
 
-func (s xsynSettings) compile(ctx context.Context) (*functions.XsynDictionary, error) {
-	return functions.CompileXsynDictionary(ctx, s.rulesPresent, s.rules, s.matchorig, s.matchsynonyms, s.keeporig, s.keepsynonyms)
+func (s xsynSettings) compile(ctx context.Context) (*tsdict.XsynDictionary, error) {
+	return tsdict.CompileXsynDictionary(ctx, s.rulesPresent, s.rules, s.matchorig, s.matchsynonyms, s.keeporig, s.keepsynonyms)
 }
 
-func (s xsynSettings) configured(d *functions.XsynDictionary) bool {
+func (s xsynSettings) configured(d *tsdict.XsynDictionary) bool {
 	return d.Configured(s.rulesPresent, s.rules, s.matchorig, s.matchsynonyms, s.keeporig, s.keepsynonyms)
 }

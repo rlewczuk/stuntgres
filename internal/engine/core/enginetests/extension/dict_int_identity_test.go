@@ -1,6 +1,7 @@
 package extension_test
 
 import (
+	"stuntgres/internal/engine/tsdict"
 	"testing"
 
 	"stuntgres/internal/engine"
@@ -10,7 +11,7 @@ import (
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
-	"stuntgres/internal/engine/functions"
+
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/session"
 )
@@ -38,7 +39,7 @@ func TestDictIntProviderIdentity(t *testing.T) {
 		t.Fatal("released callback links", template)
 	}
 	dictionary := v.MustTSDictionary(ext.Members[3])
-	if dictionary.Template != template.Address() || len(dictionary.Options) != 0 || extension.DictIntDictionaryProviderOf(dictionary) != extension.StockDictInt || !dictionary.Runtime.(*functions.IntDictionary).Configured(6, false, false) {
+	if dictionary.Template != template.Address() || len(dictionary.Options) != 0 || extension.DictIntDictionaryProviderOf(dictionary) != extension.StockDictInt || !dictionary.Runtime.(*tsdict.IntDictionary).Configured(6, false, false) {
 		t.Fatal("released default dictionary", dictionary)
 	}
 	for slot, name := range []string{"dintdict_init", "dintdict_lexize"} {
@@ -84,8 +85,8 @@ func TestDictIntProviderIdentity(t *testing.T) {
 		}
 	}
 	for _, change := range []func(*catalog.TSDictionary){
-		func(d *catalog.TSDictionary) { d.Runtime = functions.NewIntDictionary(3, false, false) },
-		func(d *catalog.TSDictionary) { d.Runtime = functions.DefaultSimpleDictionary },
+		func(d *catalog.TSDictionary) { d.Runtime = tsdict.NewIntDictionary(3, false, false) },
+		func(d *catalog.TSDictionary) { d.Runtime = tsdict.DefaultSimpleDictionary },
 		func(d *catalog.TSDictionary) {
 			d.Options = []catalog.DictionaryOption{{Name: "maxlen", Value: "3", Numeric: true, Supplied: true}}
 		},
@@ -118,7 +119,7 @@ func TestDictIntProviderIdentity(t *testing.T) {
 	// immutable descriptors, option backing and runtime must remain untouched.
 	enginetest.RoleExecute(t, e, op, "ALTER TEXT SEARCH DICTIONARY intdict (maxlen=3,absval=true)")
 	next := e.CatalogRead().MustTSDictionary(dictionary.Address())
-	if next == dictionary || next.Revision() == dictionary.Revision() || next.Runtime == dictionary.Runtime || next.Origin != dictionary.Origin || dictionary.Options != nil || !dictionary.Runtime.(*functions.IntDictionary).Configured(6, false, false) || !next.Runtime.(*functions.IntDictionary).Configured(3, false, true) {
+	if next == dictionary || next.Revision() == dictionary.Revision() || next.Runtime == dictionary.Runtime || next.Origin != dictionary.Origin || dictionary.Options != nil || !dictionary.Runtime.(*tsdict.IntDictionary).Configured(6, false, false) || !next.Runtime.(*tsdict.IntDictionary).Configured(3, false, true) {
 		t.Fatal("option publication lost immutable provider generations", dictionary, next)
 	}
 	enginetest.RoleExecute(t, e, op, "ALTER EXTENSION dict_int DROP TEXT SEARCH DICTIONARY intdict")

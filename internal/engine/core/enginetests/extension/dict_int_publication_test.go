@@ -4,11 +4,12 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"stuntgres/internal/engine/tsdict"
 	"testing"
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/functions"
+
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/schemacmds"
 )
@@ -22,7 +23,7 @@ func TestDictIntPublication(t *testing.T) {
 			stage, preparation := dictionaryUnitPrepare(t, e, op, stmt)
 			defer e.DiscardCatalogStage(stage)
 			compiled := preparation.Runtime
-			if compiled == original.Runtime || !compiled.(*functions.IntDictionary).Configured(3, false, true) || !preparation.Current(e.CatalogRead()) {
+			if compiled == original.Runtime || !compiled.(*tsdict.IntDictionary).Configured(3, false, true) || !preparation.Current(e.CatalogRead()) {
 				t.Fatal("detached initializer did not own an independent immutable candidate")
 			}
 			switch fence {
@@ -77,7 +78,7 @@ func TestDictIntPublication(t *testing.T) {
 			} else if !errors.Is(err, ids.ErrCatalogReplaced) {
 				t.Fatal("ordinary captured-predecessor boundary", err)
 			}
-			if original.Revision() == 0 || original.Options != nil || !original.Runtime.(*functions.IntDictionary).Configured(6, false, false) {
+			if original.Revision() == 0 || original.Options != nil || !original.Runtime.(*tsdict.IntDictionary).Configured(6, false, false) {
 				t.Fatal("failed candidate mutated the retained source descriptor")
 			}
 		})
@@ -98,7 +99,7 @@ func TestDictIntPublication(t *testing.T) {
 		}
 		enginetest.State(t, err, "22023")
 		current := e.CatalogRead()
-		if current.State() != view.State() || current.MustTSDictionary(original.Address()) != original || !slices.Equal(original.Options, options) || !original.Runtime.(*functions.IntDictionary).Configured(3, false, true) || &current.MustTSDictionary(original.Address()).Options[0] != &original.Options[0] {
+		if current.State() != view.State() || current.MustTSDictionary(original.Address()) != original || !slices.Equal(original.Options, options) || !original.Runtime.(*tsdict.IntDictionary).Configured(3, false, true) || &current.MustTSDictionary(original.Address()).Options[0] != &original.Options[0] {
 			t.Fatal("failed compiler changed catalog generation, runtime or option backing")
 		}
 	}

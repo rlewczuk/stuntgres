@@ -3,9 +3,10 @@ package extension
 import (
 	"context"
 	"fmt"
+	"stuntgres/internal/engine/tsdict"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/functions"
+
 	"stuntgres/internal/engine/ids"
 )
 
@@ -52,8 +53,8 @@ func ispellOptions(options []catalog.DictionaryOption, load func(int, string) er
 	}
 	return names, nil
 }
-func compileIspell(ctx context.Context, files *functions.DictionaryFiles, options []catalog.DictionaryOption) (catalog.DictionaryRuntime, error) {
-	compiler := functions.NewIspellCompiler(files)
+func compileIspell(ctx context.Context, files *tsdict.DictionaryFiles, options []catalog.DictionaryOption) (catalog.DictionaryRuntime, error) {
+	compiler := tsdict.NewIspellCompiler(files)
 	_, err := ispellOptions(options, func(index int, name string) error {
 		switch index {
 		case 0:

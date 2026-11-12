@@ -1,6 +1,7 @@
 package extension_test
 
 import (
+	"stuntgres/internal/engine/tsdict"
 	"testing"
 
 	"stuntgres/internal/engine"
@@ -10,7 +11,7 @@ import (
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
-	"stuntgres/internal/engine/functions"
+
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/engine/session"
@@ -39,7 +40,7 @@ func TestDictXsynInstalledIdentity(t *testing.T) {
 		t.Fatal("released callback links", template)
 	}
 	dictionary := v.MustTSDictionary(ext.Members[3])
-	if dictionary.Template != template.Address() || dictionary.Comment != "eXtended synonym dictionary" || len(dictionary.Options) != 0 || extension.DictXsynDictionaryProviderOf(dictionary) != extension.StockDictXsyn || !dictionary.Runtime.(*functions.XsynDictionary).Configured(false, "", true, false, true, true) {
+	if dictionary.Template != template.Address() || dictionary.Comment != "eXtended synonym dictionary" || len(dictionary.Options) != 0 || extension.DictXsynDictionaryProviderOf(dictionary) != extension.StockDictXsyn || !dictionary.Runtime.(*tsdict.XsynDictionary).Configured(false, "", true, false, true, true) {
 		t.Fatal("released default dictionary", dictionary)
 	}
 	if pgcatalog.DescriptorComment(dictionary, 0) != "eXtended synonym dictionary" || pgcatalog.DescriptorComment(dictionary, 1) != "" || pgcatalog.DescriptorComment(nil, 0) != "" {
@@ -91,7 +92,7 @@ func TestDictXsynInstalledIdentity(t *testing.T) {
 		func(d *catalog.TSDictionary) {
 			d.Runtime = xsynUnitRuntime(t, true, "xsyn_sample", true, false, true, true)
 		},
-		func(d *catalog.TSDictionary) { d.Runtime = functions.DefaultSimpleDictionary },
+		func(d *catalog.TSDictionary) { d.Runtime = tsdict.DefaultSimpleDictionary },
 		func(d *catalog.TSDictionary) {
 			d.Options = []catalog.DictionaryOption{{Name: "rules", Value: "xsyn_sample", Supplied: true}}
 		},
@@ -138,7 +139,7 @@ func TestDictXsynInstalledIdentity(t *testing.T) {
 	// immutable descriptors, option backing and runtime must remain untouched.
 	enginetest.RoleExecute(t, e, op, "ALTER TEXT SEARCH DICTIONARY xsyn (rules=xsyn_sample,matchsynonyms=true,keeporig=false)")
 	next := e.CatalogRead().MustTSDictionary(dictionary.Address())
-	if next == dictionary || next.Revision() == dictionary.Revision() || next.Runtime == dictionary.Runtime || next.Origin != dictionary.Origin || dictionary.Options != nil || !dictionary.Runtime.(*functions.XsynDictionary).Configured(false, "", true, false, true, true) || !next.Runtime.(*functions.XsynDictionary).Configured(true, "xsyn_sample", true, true, false, true) {
+	if next == dictionary || next.Revision() == dictionary.Revision() || next.Runtime == dictionary.Runtime || next.Origin != dictionary.Origin || dictionary.Options != nil || !dictionary.Runtime.(*tsdict.XsynDictionary).Configured(false, "", true, false, true, true) || !next.Runtime.(*tsdict.XsynDictionary).Configured(true, "xsyn_sample", true, true, false, true) {
 		t.Fatal("option publication lost immutable provider generations", dictionary, next)
 	}
 	enginetest.RoleExecute(t, e, op, "ALTER EXTENSION dict_xsyn DROP TEXT SEARCH DICTIONARY xsyn")
@@ -168,7 +169,7 @@ func testDictXsynMixedCohort(t *testing.T) {
 		t.Fatal("ordinary authentic-callback template missing")
 	}
 	runtime, err := extension.CompileDictionary(t.Context(), v, template, nil, e.TextSearchFiles)
-	if err != nil || !runtime.(*functions.XsynDictionary).Configured(false, "", true, false, true, true) || template.Implementation != nil || template.Origin != nil {
+	if err != nil || !runtime.(*tsdict.XsynDictionary).Configured(false, "", true, false, true, true) || template.Implementation != nil || template.Origin != nil {
 		t.Fatal("ordinary genuine-pair template did not compile independently", runtime, err)
 	}
 	other, _, foreign := dictXsynUnitInstalled(t)
@@ -192,9 +193,9 @@ func testDictXsynMixedCohort(t *testing.T) {
 	}
 }
 
-func xsynUnitRuntime(t *testing.T, present bool, name string, m, s, k, y bool) *functions.XsynDictionary {
+func xsynUnitRuntime(t *testing.T, present bool, name string, m, s, k, y bool) *tsdict.XsynDictionary {
 	t.Helper()
-	d, err := functions.CompileXsynDictionary(t.Context(), present, name, m, s, k, y)
+	d, err := tsdict.CompileXsynDictionary(t.Context(), present, name, m, s, k, y)
 	if err != nil {
 		t.Fatal(err)
 	}

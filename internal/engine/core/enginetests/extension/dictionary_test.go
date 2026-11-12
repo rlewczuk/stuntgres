@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"stuntgres/internal/engine/tsdict"
 	"testing"
 
 	"stuntgres/internal/engine"
@@ -12,7 +13,7 @@ import (
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/extension"
-	"stuntgres/internal/engine/functions"
+
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/schemacmds"
 	"stuntgres/internal/engine/session"
@@ -191,7 +192,7 @@ func TestDictionaryRemap(t *testing.T) {
 	d.ObjectNamespace.ObjectID = 90002
 	d.Template.ObjectID = 90003
 	d.Options = []catalog.DictionaryOption{{Name: "stopwords", Value: "english", Supplied: true}}
-	runtime, err := functions.CompileSimpleDictionary(context.Background(), true, "english")
+	runtime, err := tsdict.CompileSimpleDictionary(context.Background(), true, "english")
 	if err != nil {
 		t.Fatal(err)
 	}

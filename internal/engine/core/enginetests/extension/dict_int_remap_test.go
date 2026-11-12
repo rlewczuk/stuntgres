@@ -2,12 +2,13 @@ package extension_test
 
 import (
 	"slices"
+	"stuntgres/internal/engine/tsdict"
 	"testing"
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/extension"
-	"stuntgres/internal/engine/functions"
+
 	"stuntgres/internal/engine/ids"
 )
 
@@ -89,7 +90,7 @@ func TestDictIntControlsRemap(t *testing.T) {
 			}
 		}
 	}
-	if view.State() == mapped.State() || view.Owner() != mapped.Owner() || view.MustTSDictionary(member.Address()) != member || !slices.Equal(member.Options, oldMemberOptions) || !slices.Equal(ordinary.Options, oldOrdinaryOptions) || !member.Runtime.(*functions.IntDictionary).Configured(3, false, true) || member.Origin.Installation != ext.Installation {
+	if view.State() == mapped.State() || view.Owner() != mapped.Owner() || view.MustTSDictionary(member.Address()) != member || !slices.Equal(member.Options, oldMemberOptions) || !slices.Equal(ordinary.Options, oldOrdinaryOptions) || !member.Runtime.(*tsdict.IntDictionary).Configured(3, false, true) || member.Origin.Installation != ext.Installation {
 		t.Fatal("remapping mutated retained source authority or configuration")
 	}
 }

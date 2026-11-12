@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"stuntgres/internal/engine/tsdict"
 	"testing"
 
 	"stuntgres/internal/engine/expr"
@@ -31,7 +32,7 @@ func thesaurusUnitCompile(t *testing.T, file string) *ThesaurusDictionary {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sub, err := CompileSimpleDictionary(ctx, true, "english")
+	sub, err := tsdict.CompileSimpleDictionary(ctx, true, "english")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +66,7 @@ func TestThesaurusCompiler(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		sub, err := CompileSimpleDictionary(ctx, true, "english")
+		sub, err := tsdict.CompileSimpleDictionary(ctx, true, "english")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -90,12 +91,12 @@ func TestThesaurusCompiler(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sub, err := CompileSimpleDictionary(ctx, true, "english")
+	sub, err := tsdict.CompileSimpleDictionary(ctx, true, "english")
 	if err != nil {
 		t.Fatal(err)
 	}
 	firstRule, firstWord := &rules.rules[0], &rules.rules[0].sample[0]
-	rejecting, err := CompileSimpleDictionary(ctx, false, "english")
+	rejecting, err := tsdict.CompileSimpleDictionary(ctx, false, "english")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,11 +3,12 @@ package extension
 import (
 	"context"
 	"fmt"
+	"stuntgres/internal/engine/tsdict"
 
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
-	"stuntgres/internal/engine/functions"
+
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqlstate"
 )
@@ -72,7 +73,7 @@ func (p *DictXsynProvider) Stage(stage Stage, ext *catalog.Extension, owner auth
 	if err != nil {
 		return err
 	}
-	runtime, err := functions.CompileXsynDictionary(context.Background(), false, "", true, false, true, true)
+	runtime, err := tsdict.CompileXsynDictionary(context.Background(), false, "", true, false, true, true)
 	if err != nil {
 		return err
 	}

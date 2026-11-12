@@ -16,11 +16,11 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
-	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
+	"stuntgres/internal/engine/tsdict"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
@@ -307,7 +307,7 @@ func TestUnaccentDictionaryExpressionIdentity(t *testing.T) {
 	// A genuine ispell dictionary has two distinct lexemes. The installed
 	// wrapper must acquire that exact callback and take its first, not run stock
 	// unaccent, concatenate outputs, or authorize only an unaccent template.
-	e.TextSearchFiles = functions.NewDictionaryFiles(map[string]string{"unit.dict": "root/A\nrooting/B\n", "unit.affix": "SFX A Y 1\nSFX A 0 ing .\n"})
+	e.TextSearchFiles = tsdict.NewDictionaryFiles(map[string]string{"unit.dict": "root/A\nrooting/B\n", "unit.affix": "SFX A Y 1\nSFX A 0 ing .\n"})
 	enginetest.RoleExecute(t, e, op, "CREATE TEXT SEARCH DICTIONARY binary_multi (TEMPLATE=pg_catalog.ispell,DictFile=unit,AffFile=unit)")
 	multi := unaccentDictionaryExpression(t, e, "binary_multi", "rooting")
 	multiContext, multiScope := unaccentDictionaryContext(t, e, op)

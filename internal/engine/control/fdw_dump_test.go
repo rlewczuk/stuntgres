@@ -7,13 +7,14 @@ import (
 	"io"
 	"reflect"
 	"strings"
+	"stuntgres/internal/engine/tsdict"
 	"testing"
 
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/dump"
 	"stuntgres/internal/engine/fdw"
-	"stuntgres/internal/engine/functions"
+
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/partition"
 	"stuntgres/internal/engine/proc"
@@ -87,7 +88,7 @@ func fdwUnitSource() (Source, *catalog.ForeignObject, *catalog.ForeignObject, *c
 		state.SetDescriptor(conversion.Address(), &conversion)
 		state.BindName(catalog.DescriptorNameKey(&conversion), conversion.Address())
 	}
-	catalog.InstallBuiltinDictionaries(state, owner, functions.DefaultSimpleDictionary)
+	catalog.InstallBuiltinDictionaries(state, owner, tsdict.DefaultSimpleDictionary)
 	// A partial SQL/MED fixture still needs the complete real template/helper
 	// closure inspected by full capture. Derive it from the installed seeds,
 	// rather than retaining a simple-only helper allowlist.
@@ -259,8 +260,10 @@ func TestFDWDumpDefinitions(t *testing.T) {
 	var integer, text *sqltype.Descriptor
 	for _, typ := range sqltype.Builtins() {
 		switch typ.ID() {
-		case sqltype.Int4: integer = typ
-		case sqltype.Text: text = typ
+		case sqltype.Int4:
+			integer = typ
+		case sqltype.Text:
+			text = typ
 		}
 	}
 	relation := &catalog.Relation{ObjectAddress: fdwUnitAddress(ids.RelationClassID, 93001), ObjectNamespace: ns.Address(), ObjectName: "t", ObjectRevision: 1, Owner: source.Bootstrap, RelationKind: catalog.ForeignRelation, Columns: []catalog.Column{{Name: "id", Usage: integer.Usage(), Nullable: true}, {Name: "note", Usage: integer.Usage(), Nullable: true}}, Attributes: []int32{1, 3}, Comment: "table's comment", Foreign: &catalog.ForeignTableDefinition{Server: server.Address(), Columns: map[int32][]catalog.ForeignOption{3: {{Name: "column_name", Value: "actual_note"}}}}}
@@ -271,11 +274,17 @@ func TestFDWDumpDefinitions(t *testing.T) {
 	source.State.BindName(catalog.DescriptorNameKey(relation), relation.Address())
 	capture := &Capture{CatalogView: source.CatalogView, OriginalCatalog: source.OriginalCatalog, DomainRoles: source.DomainRoles, Graph: make(dump.Graph)}
 	collection := &dumpCollection{Capture: capture, source: source}
-	if err := collectForeignRelationDump(context.Background(), collection, relation.Address(), relation, relationDumpContext{}); err != nil { t.Fatal(err) }
+	if err := collectForeignRelationDump(context.Background(), collection, relation.Address(), relation, relationDumpContext{}); err != nil {
+		t.Fatal(err)
+	}
 	script := &dumpScript{Capture: capture}
-	if err := script.prepareAttributeHistory(); err != nil { t.Fatal(err) }
+	if err := script.prepareAttributeHistory(); err != nil {
+		t.Fatal(err)
+	}
 	definition, err := script.foreignTableDeclaration(context.Background(), relation.Address().ObjectID)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	statement, err := fdw.DumpTable(context.Background(), source.CatalogView, source.DomainRoles, relation, definition)
 	if err != nil {
 		t.Fatal(err)
@@ -291,18 +300,30 @@ func TestFDWDumpDefinitions(t *testing.T) {
 	}
 	var policies bytes.Buffer
 	writer := &dumpWriter{ctx: context.Background(), dst: &policies}
-	if err := script.emitLocalAttributeRetirements(writer, relation); err != nil { t.Fatal(err) }
-	if !strings.Contains(policies.String(), " SET STORAGE EXTERNAL;") || !strings.Contains(policies.String(), " DROP COLUMN ") || strings.Contains(policies.String(), "COMPRESSION") { t.Fatal("foreign retired STORAGE lost or unsupported compression emitted", policies.String()) }
+	if err := script.emitLocalAttributeRetirements(writer, relation); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(policies.String(), " SET STORAGE EXTERNAL;") || !strings.Contains(policies.String(), " DROP COLUMN ") || strings.Contains(policies.String(), "COMPRESSION") {
+		t.Fatal("foreign retired STORAGE lost or unsupported compression emitted", policies.String())
+	}
 	policies.Reset()
 	script.deferredColumnStorage = map[ids.ObjectAddress]bool{relation.Address(): true}
-	if err := emitDumpDeferredColumnStorage(context.Background(), script, writer); err != nil { t.Fatal(err) }
-	if !strings.Contains(policies.String(), `"unit"."t" ALTER COLUMN "note" SET STORAGE PLAIN;`) || strings.Contains(policies.String(), "COMPRESSION") { t.Fatal("deferred foreign metadata omitted or gained compression", policies.String()) }
+	if err := emitDumpDeferredColumnStorage(context.Background(), script, writer); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(policies.String(), `"unit"."t" ALTER COLUMN "note" SET STORAGE PLAIN;`) || strings.Contains(policies.String(), "COMPRESSION") {
+		t.Fatal("deferred foreign metadata omitted or gained compression", policies.String())
+	}
 	ordinary := &catalog.Relation{ObjectAddress: fdwUnitAddress(ids.RelationClassID, 93002), ObjectNamespace: ns.Address(), ObjectName: "ordinary", ObjectRevision: 1, Owner: source.Bootstrap, RelationKind: catalog.TableRelation, Columns: []catalog.Column{{Name: "note", Usage: text.Usage(), Nullable: true}}, Attributes: []int32{1}, ColumnMeta: catalog.ColumnMetadata{HighWater: 1, Storage: map[int32]catalog.ColumnStorage{1: {Compression: "p"}}}}
 	script.attributeHistory.relations = append(script.attributeHistory.relations, ordinary)
 	script.deferredColumnStorage[ordinary.Address()] = true
 	policies.Reset()
-	if err := emitDumpDeferredColumnStorage(context.Background(), script, writer); err != nil { t.Fatal(err) }
-	if !strings.Contains(policies.String(), `"unit"."ordinary" ALTER COLUMN "note" SET COMPRESSION pglz;`) || strings.Contains(policies.String(), `"unit"."t" ALTER COLUMN "note" SET COMPRESSION`) { t.Fatal("ordinary compression changed or leaked into foreign metadata", policies.String()) }
+	if err := emitDumpDeferredColumnStorage(context.Background(), script, writer); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(policies.String(), `"unit"."ordinary" ALTER COLUMN "note" SET COMPRESSION pglz;`) || strings.Contains(policies.String(), `"unit"."t" ALTER COLUMN "note" SET COMPRESSION`) {
+		t.Fatal("ordinary compression changed or leaked into foreign metadata", policies.String())
+	}
 }
 
 func TestFDWDumpDependencies(t *testing.T) {

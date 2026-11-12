@@ -207,3 +207,14 @@ func TestFTSConvertLifecycle(t *testing.T) {
 		}
 	}
 }
+
+func dictionaryArrayType(t *testing.T) *sqltype.Descriptor {
+	t.Helper()
+	for _, d := range sqltype.Builtins() {
+		if d.ID() == 1009 {
+			return d
+		}
+	}
+	t.Fatal("TEXT[] missing")
+	return nil
+}

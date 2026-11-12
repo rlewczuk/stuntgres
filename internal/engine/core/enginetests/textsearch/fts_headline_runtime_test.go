@@ -312,7 +312,7 @@ func (c *headlineDetachedContext) Err() error {
 	frames := runtime.CallersFrames(callers[:n])
 	for {
 		frame, more := frames.Next()
-		if strings.Contains(frame.Function, "/functions.") && strings.HasSuffix(frame.Function, ".Lexize") {
+		if (strings.Contains(frame.Function, "/functions.") || strings.Contains(frame.Function, "/tsdict.")) && strings.HasSuffix(frame.Function, ".Lexize") {
 			c.lexicalCalls++
 			if !c.engine.Mu.TryLock() {
 				c.t.Fatal("dictionary callback retained Engine.Mu")

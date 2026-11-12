@@ -2,6 +2,7 @@ package extension_test
 
 import (
 	"context"
+	"stuntgres/internal/engine/tsdict"
 	"testing"
 
 	"stuntgres/internal/engine"
@@ -77,7 +78,7 @@ func TestTemplateCapabilityValidation(t *testing.T) {
 	if err != nil || runtime == nil {
 		t.Fatal("genuine pair on new template", runtime, err)
 	}
-	if _, ok := runtime.(*functions.SimpleDictionary); !ok {
+	if _, ok := runtime.(*tsdict.SimpleDictionary); !ok {
 		t.Fatal("wrong native compiler", runtime)
 	}
 	zero := standalone

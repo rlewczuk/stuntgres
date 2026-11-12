@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"stuntgres/internal/engine/tsdict"
 
 	"stuntgres/internal/sqlstate"
 )
@@ -28,13 +29,13 @@ type thesaurusSubstitute struct {
 // ReadThesaurusRules performs the complete resource read at the ordered DictFile
 // acquisition point. It runs detached and returns no partially parsed result.
 func ReadThesaurusRules(ctx context.Context, resource string) (*thesaurusRules, error) {
-	if err := checkDictionaryResourceName(ctx, resource); err != nil {
+	if err := tsdict.CheckDictionaryResourceName(ctx, resource); err != nil {
 		return nil, err
 	}
 	path := resource + ".ths"
-	data, err := dictionaryResources.ReadFile(path)
+	data, err := tsdict.DictionaryResources.ReadFile(path)
 	if err != nil {
-		return nil, dictionaryError("F0000", fmt.Sprintf(`could not open thesaurus file "%s": No such file or directory`, path))
+		return nil, tsdict.DictionaryError("F0000", fmt.Sprintf(`could not open thesaurus file "%s": No such file or directory`, path))
 	}
 	return parseThesaurusRules(ctx, resource, string(data))
 }
