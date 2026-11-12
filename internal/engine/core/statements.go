@@ -3,9 +3,9 @@ package core
 import "stuntgres/internal/parser"
 
 // Statements is the family statement dispatch that executeStatement hands
-// over to. The composition sets Engine.Statements; item 195 moves the
-// interface to core. Both methods report handled=false, having run nothing,
-// for a statement that is not theirs, and executeStatement continues.
+// over to. The composition sets Engine.Statements. Both methods report
+// handled=false, having run nothing, for a statement that is not theirs,
+// and executeStatement continues.
 type Statements interface {
 	// Execute runs a family statement with nothing held.
 	Execute(e *Engine, scope *StatementScope, stmt parser.Statement, count int) (result Result, handled bool, err error)

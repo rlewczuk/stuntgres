@@ -5,7 +5,7 @@ orchestration. `partition` and `table` own decisions; core owns runtime authorit
 
 ## Layering
 
-Imports core, tablecmds' shared hosts and permitted indexcmds orchestration,
+Imports core and tablecmds' shared hosts,
 never the root. Composition imports this package. Table creation/inheritance
 utilities remain in tablecmds; routing, pruning, physical lock admission and
 private-import trust checks remain in core.

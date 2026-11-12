@@ -37,11 +37,22 @@ ownership rather than importing sessions, handles or runtime monitoring history.
 
 ## Hosts
 
-`statementHost` implements execution, DML and focused runtime capabilities over
-`StatementScope`. `BindingHost` implements `analyze.Host`; `DDLHost` supplies the
-common locked DDL seam embedded by family hosts; `sessionHost` implements
-`session.Host`. `catalogRuntime` adapts the `catalogrt.Runtime` capture contract.
-Implementations carry compile-time assertions and use subpackage types directly.
+- `BindingHost`: `analyze.Host`.
+- `DDLHost`: `ddl.Host`, `ddl.ConfigurationHost`, `ddl.Allocator`,
+  `table.TypedResolver`, `index.KeyHost`, `extension.DictionaryCompiler`.
+- `plHost`: `proc.PLHost`.
+- `sessionHost`: `session.Host`.
+- `statementHost`: `exec.Host`, `exec.NestedSQL`, `dml.Host`, `dml.FinishHost`,
+  `index.WriteHost`, `partition.RecipeHost`, `table.CheckRecipeHost`,
+  `regobj.NoticeHost`, `fdw.WriteRuntime`, `explain.Host`, `inquiry.CatalogHost`,
+  `inquiry.SessionHost`, `contrib.Host[AuthorizationView]`,
+  `nativetrig.Host[AuthorizationView]`, `stats.Host[AuthorizationView]`,
+  `tsearch.Host[AuthorizationView]`.
+- `statisticsSnapshotHost`: `stats.SnapshotHost`.
+- `statisticsSnapshotBindingHost`: `analyze.Host`.
+
+`catalogRuntime` implements `catalogrt.Host` for a `catalogrt.Runtime` capture.
+Implementations use subpackage types directly.
 
 Family-owned statement/stage slots are opaque to core. Each owner recovers its
 slot with one checked helper; nil means absent, never a typed nil.

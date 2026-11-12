@@ -2,9 +2,9 @@
 
 The expression contract shared by the engine and `internal/engine/functions`:
 types and small pure helpers, including invocation-private cursor handles. It has
-no shared state and no mutex. Layer L2 of
-[ENGINE-SPLIT.md §3](../../../docs/ENGINE-SPLIT.md#3-target-architecture); it
-imports only `ids`, `parser`, `sqlstate`, `sqltype` and the standard library.
+no shared state and no mutex. It imports only `internal/engine/ids`,
+`internal/fts`, `internal/parser`, `internal/sqlstate`, `internal/sqltype`
+and the standard library.
 
 ## The contract
 

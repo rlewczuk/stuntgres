@@ -1,9 +1,8 @@
 # internal/engine/ids
 
 Identity values shared by every engine subsystem. The package has no behavior
-beyond one class predicate and imports only the standard library. It sits at layer L1 of
-[ENGINE-SPLIT.md §3](../../../docs/ENGINE-SPLIT.md#3-target-architecture), so
-any engine subpackage may import it.
+beyond one class predicate and imports only the standard library.
+Any engine subpackage may import it.
 
 ## What it holds
 

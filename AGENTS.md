@@ -9,9 +9,9 @@
 - **MANDATORY for any test work:** read and follow [docs/TESTING.md](docs/TESTING.md)
   before adding, changing or migrating a test.
 - [docs/DRIVER.md](docs/DRIVER.md) and [docs/FIXTURES.md](docs/FIXTURES.md): public Go API contracts.
-- Each package's `README.md`: its contract and `## Testing` instructions.
-- `docs/design/`: design notes; `docs/ENGINE-SPLIT*.md`: engine package layering
-  (§3 of `ENGINE-SPLIT.md`); `.cswd/`: catalog-part workflow.
+- Each package's `README.md`: its contract, layer, imports and `## Testing` instructions.
+- [docs/GLOSSARY.md](docs/GLOSSARY.md): the engine's vocabulary; use its terms.
+- `docs/design/`: design notes; `.cswd/`: catalog-part workflow.
 - [docs/GRIND.md](docs/GRIND.md): grind-testing external Go applications against
   stuntgres (safety review, `docker/grind-sandbox/`, modes, differences, repros).
 

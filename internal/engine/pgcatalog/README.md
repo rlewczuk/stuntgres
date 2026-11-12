@@ -4,6 +4,10 @@ Pure row producers and descriptor specifications for `pg_catalog` and
 producer-backed `information_schema` relations. Core owns source admission,
 capture and runtime state; this package projects explicit captured values.
 
+Direct in-module imports are
+`internal/engine/{authorization,catalog,expr,functions,hbarules,identfile,ids,largeobject,lock,plan,proc,settings,statistics,storage}`
+and `internal/{parser,sqlstate,sqltype}`.
+
 ## Producer contract
 
 `Producer(Input)` returns owned typed rows or an error. Input supplies context,
@@ -28,9 +32,10 @@ a previous execution's parameter/authority decision.
 ## Registry
 
 One ordered producer registry and `Specs` own source identity and schema
-registration. Lookup uses that registry, not a second core dispatcher. Definition
-and bootstrap metadata follow their canonical owners; same-spelled SQL objects
-do not impersonate registered sources.
+registration. Producers are registered in `pgcatalog`; core chooses, per source
+relation, which catalog, role and runtime inputs to capture before calling the
+producer. Definition and bootstrap metadata follow their canonical owners;
+same-spelled SQL objects do not impersonate registered sources.
 
 ## Runtime capability
 
