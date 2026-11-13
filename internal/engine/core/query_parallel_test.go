@@ -355,9 +355,9 @@ func TestQueryParallelEligibility(t *testing.T) {
 	for _, mutate := range []func(*exec.Source){
 		func(s *exec.Source) { s.Locks = &exec.LockContext{} }, func(s *exec.Source) { s.Lineage = &exec.QueryLockLineage{} }, func(s *exec.Source) { s.Inherited.Mode = 1 },
 		func(s *exec.Source) { s.Sources = []*exec.Source{s} }, func(s *exec.Source) { s.PartialMask = &storage.IndexRoot{} }, func(s *exec.Source) { s.HashIndexes = []exec.CapturedHashIndex{} },
-		func(s *exec.Source) { s.Inheritance = []exec.InheritanceQuerySegment{} }, func(s *exec.Source) { s.Anonymous = [][]sqltype.Value{} }, func(s *exec.Source) { s.Singleton = true },
-		func(s *exec.Source) { s.Materialized = true }, func(s *exec.Source) { s.Input = &exec.Source{} }, func(s *exec.Source) { s.NestedRoot = &plan.SingletonNode{} },
-		func(s *exec.Source) { s.Window = true }, func(s *exec.Source) { s.Scratch = []sqltype.Value{} }, func(s *exec.Source) { s.RlsDenied = true }, func(s *exec.Source) { s.StoredRef = s.Ref },
+		func(s *exec.Source) { s.Inheritance = []exec.InheritanceQuerySegment{} }, func(s *exec.Source) { s.Anonymous = [][]sqltype.Value{} }, func(s *exec.Source) { s.Kind = exec.SourceSingleton },
+		func(s *exec.Source) { s.Kind = exec.SourceMaterialized }, func(s *exec.Source) { s.Input = &exec.Source{} }, func(s *exec.Source) { s.NestedRoot = &plan.SingletonNode{} },
+		func(s *exec.Source) { s.Kind = exec.SourceWindow }, func(s *exec.Source) { s.Scratch = []sqltype.Value{} }, func(s *exec.Source) { s.RlsDenied = true }, func(s *exec.Source) { s.StoredRef = s.Ref },
 	} {
 		copy := *source
 		mutate(&copy)

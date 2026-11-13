@@ -45,7 +45,7 @@ func TestSystemTimeLifecycle(t *testing.T) {
 				}
 				return sqltype.Value{}, failure
 			})
-			bridge := &exec.Source{View: input.View, Ref: input.Ref, NestedRoot: project, NestedInputs: input, NestedStage: &inner, Materialized: true, FlatWidth: len(leaf.Schema())}
+			bridge := &exec.Source{View: input.View, Ref: input.Ref, NestedRoot: project, NestedInputs: input, NestedStage: &inner, Kind: exec.SourceMaterialized, FlatWidth: len(leaf.Schema())}
 			rows, count, err := exec.Finalize(ctx, project, bridge, nil)
 			cancel()
 			want := failure
@@ -168,7 +168,7 @@ func timeRewindOwnership(t *testing.T) {
 		Finish:     func() error { closes++; return nil },
 		Reset:      func(context.Context, *exec.Stage) (bool, error) { return changed, nil },
 	}
-	bridge := &exec.Source{View: input.View, Ref: input.Ref, NestedRoot: project, NestedInputs: input, NestedStage: &inner, Materialized: true, FlatWidth: len(leaf.Schema())}
+	bridge := &exec.Source{View: input.View, Ref: input.Ref, NestedRoot: project, NestedInputs: input, NestedStage: &inner, Kind: exec.SourceMaterialized, FlatWidth: len(leaf.Schema())}
 	stage, err := exec.OpenNode(context.Background(), &exec.State{Source: bridge}, &node)
 	if err != nil {
 		t.Fatal(err)
@@ -213,7 +213,7 @@ func timeCleanupFailure(t *testing.T) {
 		Evaluation: exec.Context{EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}},
 		Finish:     func() error { closes++; return cleanup },
 	}
-	bridge := &exec.Source{View: input.View, Ref: input.Ref, NestedRoot: project, NestedInputs: input, NestedStage: &inner, Materialized: true, FlatWidth: len(project.Schema())}
+	bridge := &exec.Source{View: input.View, Ref: input.Ref, NestedRoot: project, NestedInputs: input, NestedStage: &inner, Kind: exec.SourceMaterialized, FlatWidth: len(project.Schema())}
 	rows, count, err := exec.Finalize(context.Background(), project, bridge, nil)
 	if rows != nil || count != 0 || !errors.Is(err, cleanup) || closes != 1 || inner.Source != nil || bridge.NestedStage != nil {
 		t.Fatal("unopposed cleanup failure lost or leaked child", rows, count, err, closes)
@@ -359,7 +359,7 @@ func TestSepgsqlSimulationTimeFactoryRescan(t *testing.T) {
 	defer inner.Close()
 	changed := false
 	inner.Reset = func(context.Context, *exec.Stage) (bool, error) { return changed, nil }
-	bridge := &exec.Source{Ref: source.Ref, Authority: source.Authority, NestedRoot: project, NestedInputs: source, NestedStage: &inner, Materialized: true, FlatWidth: len(leaf.Schema())}
+	bridge := &exec.Source{Ref: source.Ref, Authority: source.Authority, NestedRoot: project, NestedInputs: source, NestedStage: &inner, Kind: exec.SourceMaterialized, FlatWidth: len(leaf.Schema())}
 	defer bridge.Close()
 	node, sample := *leaf, *leaf.Sample
 	node.Sample = &sample

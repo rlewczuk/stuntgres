@@ -182,7 +182,7 @@ func TestFDWAsyncProtocol(t *testing.T) {
 	t.Run("pending_does_not_finish_stage", func(t *testing.T) {
 		closes := 0
 		pending := true
-		stage := Stage{Source: &Source{FlatWidth: 0, Materialized: true}, Selection: []int{}, Finish: func() error { closes++; return nil }, Produce: func(ctx context.Context, out *Stage) (bool, error) {
+		stage := Stage{Source: &Source{FlatWidth: 0, Kind: SourceMaterialized}, Selection: []int{}, Finish: func() error { closes++; return nil }, Produce: func(ctx context.Context, out *Stage) (bool, error) {
 			if pending {
 				return false, errForeignPending
 			}

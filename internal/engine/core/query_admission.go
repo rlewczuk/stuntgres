@@ -286,7 +286,10 @@ func (e *Engine) capturePreparedQuerySourcesLocked(scope *StatementScope, prepar
 		}
 	}
 	if len(leaves) == 0 {
-		source := &exec.Source{Singleton: singleton, Locks: locks}
+		source := &exec.Source{Locks: locks}
+		if singleton {
+			source.Kind = exec.SourceSingleton
+		}
 		borrowQueryAuthority(source, scope)
 		return source, nil
 	}
@@ -314,7 +317,7 @@ func (e *Engine) capturePreparedQuerySourcesLocked(scope *StatementScope, prepar
 	}
 	for i, leaf := range leaves {
 		if leaf.AnalysisOnly {
-			source := &exec.Source{Ref: leaf.Ref, Materialized: true, FlatWidth: len(leaf.Relation.Columns)}
+			source := &exec.Source{Ref: leaf.Ref, Kind: exec.SourceMaterialized, FlatWidth: len(leaf.Relation.Columns)}
 			borrowQueryAuthority(source, scope)
 			if first == nil {
 				first = source
@@ -393,10 +396,10 @@ func (e *Engine) capturePreparedQuerySourcesLocked(scope *StatementScope, prepar
 				var inputs *exec.Source
 				inputs, err = e.captureStoredSourceLocked(scope, admitted, locks)
 				if err == nil {
-					source = &exec.Source{Ref: leaf.Ref, Authority: scope.authority, Locks: locks, NestedRoot: admitted.root, NestedInputs: inputs, Materialized: true, FlatWidth: len(admitted.root.Schema()), Inherited: mark}
+					source = &exec.Source{Ref: leaf.Ref, Authority: scope.authority, Locks: locks, NestedRoot: admitted.root, NestedInputs: inputs, Kind: exec.SourceMaterialized, FlatWidth: len(admitted.root.Schema()), Inherited: mark}
 					if locks != nil {
 						occurrences := exec.QueryTreeOccurrences(admitted.root, inputs, nil)
-						source.Lineage = &exec.QueryLockLineage{Root: admitted.root, Inputs: inputs, Stage: &exec.Source{Materialized: true, Occurrences: occurrences}}
+						source.Lineage = &exec.QueryLockLineage{Root: admitted.root, Inputs: inputs, Stage: &exec.Source{Kind: exec.SourceMaterialized, Occurrences: occurrences}}
 					}
 				}
 			default:

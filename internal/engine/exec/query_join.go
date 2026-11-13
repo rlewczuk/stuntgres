@@ -37,7 +37,7 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 	if err != nil {
 		return Stage{}, err
 	}
-	right := Stage{Source: &Source{FlatWidth: n.RightWidth, Materialized: true, Authority: state.Source.Authority, Host: state.Source.Host}, Columns: n.Right.Schema(), Selection: []int{}}
+	right := Stage{Source: &Source{FlatWidth: n.RightWidth, Kind: SourceMaterialized, Authority: state.Source.Authority, Host: state.Source.Host}, Columns: n.Right.Schema(), Selection: []int{}}
 	if n.CorrelatedRight {
 		establishDeferredPresence(right.Source, n.Right)
 	} else {
@@ -110,7 +110,7 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 	}
 	rightIdentity := false
 	frame := make([]sqltype.Value, width)
-	source := &Source{FlatWidth: width, Materialized: true, Authority: state.Source.Authority, Host: state.Source.Host}
+	source := &Source{FlatWidth: width, Kind: SourceMaterialized, Authority: state.Source.Authority, Host: state.Source.Host}
 	presenceMoves, presence := joinPresence(source, left.Source, right.Source, n.PresenceSlot)
 	locking := queryLocking(state)
 	identity := retainsQueryIdentity(state)

@@ -93,5 +93,5 @@ func backwardCursorSource(source *Source) bool {
 	if source.NestedRoot != nil {
 		return SupportsBackwardCursor(source.NestedRoot, source.NestedInputs)
 	}
-	return !source.Singleton
+	return source.Kind != SourceSingleton
 }

@@ -47,7 +47,7 @@ func (e *Engine) openRelationSourceLocked(scope *StatementScope, ref ids.ObjectR
 		// Scalar statistics getter ACLs were already admitted during preparation.
 		if !capture {
 			e.Mu.Unlock()
-			return &exec.Source{Ref: ref, Materialized: true, FlatWidth: len(d.Columns), Anonymous: [][]sqltype.Value{}}, nil
+			return &exec.Source{Ref: ref, Kind: exec.SourceMaterialized, FlatWidth: len(d.Columns), Anonymous: [][]sqltype.Value{}}, nil
 		}
 		return e.openCatalogSourceLocked(scope, ref, d, keep, outputUses, suppressScalarStatsRead, functionStats)
 	case catalog.SequenceRelation:
@@ -68,11 +68,11 @@ func (e *Engine) openRelationSourceLocked(scope *StatementScope, ref ids.ObjectR
 		if err != nil {
 			return nil, err
 		}
-		bridge := &exec.Source{Ref: ref, Authority: scope.authority, Locks: locks, NestedRoot: root, NestedInputs: source, Materialized: true, FlatWidth: len(root.Schema()), Inherited: mark}
+		bridge := &exec.Source{Ref: ref, Authority: scope.authority, Locks: locks, NestedRoot: root, NestedInputs: source, Kind: exec.SourceMaterialized, FlatWidth: len(root.Schema()), Inherited: mark}
 		borrowQueryAuthority(bridge, scope)
 		if locks != nil {
 			occurrences := exec.QueryTreeOccurrences(root, source, nil)
-			bridge.Lineage = &exec.QueryLockLineage{Root: root, Inputs: source, Stage: &exec.Source{Materialized: true, Occurrences: occurrences}}
+			bridge.Lineage = &exec.QueryLockLineage{Root: root, Inputs: source, Stage: &exec.Source{Kind: exec.SourceMaterialized, Occurrences: occurrences}}
 		}
 		return bridge, nil
 	case catalog.PartitionedRelation:

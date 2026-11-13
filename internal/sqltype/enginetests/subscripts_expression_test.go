@@ -307,7 +307,7 @@ func TestSubscriptsLowering(t *testing.T) {
 	e := subscriptsUnit(t, view, matrix, 1)
 	e.Args[1] = seriesUnit(t, d, 1, 2)
 	q := subscriptsUnitProject(t, eng, e)
-	r, count, err := exec.Finalize(context.Background(), q, &exec.Source{Materialized: true}, nil)
+	r, count, err := exec.Finalize(context.Background(), q, &exec.Source{Kind: exec.SourceMaterialized}, nil)
 	if err != nil || count != 5 {
 		t.Fatal(count, err)
 	}
@@ -335,7 +335,7 @@ func TestSubscriptsLowering(t *testing.T) {
 		arg := e.Args[0].(plan.LiteralExpr).Value
 		functionSetUnitArgument(t, q.Child.(*plan.SetProjectNode).Calls, 0, 0, queryProbe(arg.Type().Usage(), func(*exec.Context) (sqltype.Value, error) { opens++; return arg, nil }))
 		q.Child = &plan.LimitNode{QuerySchema: q.Child.Schema(), Child: q.Child, Count: seriesUnit(t, d, limit, limit).Args[0]}
-		r, count, err := exec.Finalize(context.Background(), q, &exec.Source{Materialized: true}, nil)
+		r, count, err := exec.Finalize(context.Background(), q, &exec.Source{Kind: exec.SourceMaterialized}, nil)
 		wantOpens := 1
 		if limit == 0 {
 			wantOpens = 0
@@ -396,7 +396,7 @@ func TestSubscriptsFinalization(t *testing.T) {
 			return value, nil
 		}))
 		q := &plan.ProjectNode{QuerySchema: plan.QuerySchema{{Usage: d.Usage()}}, Child: root, Expressions: outputs, Frame: 1, HasTargetSet: true}
-		r, count, err := exec.Finalize(context.Background(), q, &exec.Source{Materialized: true}, nil)
+		r, count, err := exec.Finalize(context.Background(), q, &exec.Source{Kind: exec.SourceMaterialized}, nil)
 		if r != nil || count != 0 || err != sentinel || calls != 2 {
 			t.Fatal("partial publication", r, count, err, calls)
 		}
@@ -419,7 +419,7 @@ func TestSubscriptsFinalization(t *testing.T) {
 				}
 				return sqltype.Integer(d, 1)
 			})}
-			r, count, err := exec.Finalize(ctx, q, &exec.Source{Materialized: true}, nil)
+			r, count, err := exec.Finalize(ctx, q, &exec.Source{Kind: exec.SourceMaterialized}, nil)
 			want := sentinel
 			if phase == "cancel" {
 				want = context.Canceled

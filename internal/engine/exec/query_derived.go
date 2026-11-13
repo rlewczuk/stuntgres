@@ -26,7 +26,7 @@ func OpenDerivedNode(ctx context.Context, state *State, n *plan.DerivedNode) (St
 	if err != nil {
 		return Stage{}, err
 	}
-	source := &Source{FlatWidth: len(n.Schema()), Materialized: true, Authority: state.Source.Authority, Host: state.Source.Host, Locks: state.Source.Locks}
+	source := &Source{FlatWidth: len(n.Schema()), Kind: SourceMaterialized, Authority: state.Source.Authority, Host: state.Source.Host, Locks: state.Source.Locks}
 	EstablishSourcePresence(source, n.PresenceSlot)
 	if state.Source.Locks != nil {
 		source.Lineage = &QueryLockLineage{Root: project, Inputs: state.Source, Stage: inner.Source, state: innerState}

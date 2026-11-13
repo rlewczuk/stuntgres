@@ -39,7 +39,7 @@ func TestSQLJSONArrayQueryReachedCancellationCleanup(t *testing.T) {
 	expr.Usage = jsonType.Usage()
 	expr.JSONArray = &plan.SQLJSONArrayQuery{Plan: jsonArrayAggregatePlan, Input: column}
 	newCapture := func() *exec.Source {
-		return &exec.Source{Ref: base.Ref, Authority: captured.Authority, NestedRoot: inner, NestedInputs: captured, FlatWidth: 1, Materialized: true}
+		return &exec.Source{Ref: base.Ref, Authority: captured.Authority, NestedRoot: inner, NestedInputs: captured, FlatWidth: 1, Kind: exec.SourceMaterialized}
 	}
 	bridge := newCapture()
 	ctx, cancel := context.WithCancel(context.Background())

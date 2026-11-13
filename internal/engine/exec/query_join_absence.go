@@ -19,7 +19,7 @@ func absentLockedSource(source *Source, locks *LockContext) bool {
 		}
 		return true
 	}
-	if source.Singleton || source.Materialized {
+	if source.Kind == SourceSingleton || source.Kind == SourceMaterialized {
 		return false
 	}
 	return locks.Leaves[source.Occurrence].Absent

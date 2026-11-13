@@ -228,7 +228,7 @@ func TestSystemTimeElapsedBudget(t *testing.T) {
 			}
 			cache := &inner.OrderValues[0]
 			occurrences := &inner.CacheOccurrences[0]
-			bridge := &exec.Source{View: raw.View, Ref: raw.Ref, NestedRoot: project, NestedInputs: raw, NestedStage: &inner, Materialized: true, FlatWidth: len(project.Schema())}
+			bridge := &exec.Source{View: raw.View, Ref: raw.Ref, NestedRoot: project, NestedInputs: raw, NestedStage: &inner, Kind: exec.SourceMaterialized, FlatWidth: len(project.Schema())}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			stage, err := exec.OpenNode(ctx, &exec.State{Source: bridge}, timeArgument(t, leaf, millis))
 			cancel()
@@ -428,7 +428,7 @@ func TestSystemTimeNestedAggregateDeadline(t *testing.T) {
 					return nil
 				}
 				*input = exec.Source{View: captured.View, Ref: captured.Ref, NestedRoot: &innerProject, NestedInputs: &capturedInput,
-					NestedStage: &capturedStage, Materialized: true, FlatWidth: len(leaf.Schema())}
+					NestedStage: &capturedStage, Kind: exec.SourceMaterialized, FlatWidth: len(leaf.Schema())}
 			}
 			inner, err := exec.OpenNode(ctx, &exec.State{Source: raw}, &innerProject)
 			if err != nil {
@@ -449,7 +449,7 @@ func TestSystemTimeNestedAggregateDeadline(t *testing.T) {
 			}
 			bridge := &exec.Source{
 				View: raw.View, Ref: raw.Ref, NestedRoot: &innerProject, NestedInputs: raw,
-				NestedStage: &inner, Materialized: true, FlatWidth: len(leaf.Schema()),
+				NestedStage: &inner, Kind: exec.SourceMaterialized, FlatWidth: len(leaf.Schema()),
 			}
 			defer bridge.Close()
 			sample := leaf
@@ -555,7 +555,7 @@ func timeNestedSampleOwners(t *testing.T) {
 		})
 		program := &exec.RLSProgram{Groups: []exec.RLSRuntimeGroup{{Permissive: []exec.RLSRuntimeClause{{Expression: policy}}}}}
 		raw.RLS = program
-		bridge := &exec.Source{View: raw.View, Ref: raw.Ref, NestedRoot: &innerProject, NestedInputs: raw, Materialized: true, FlatWidth: len(project.Schema())}
+		bridge := &exec.Source{View: raw.View, Ref: raw.Ref, NestedRoot: &innerProject, NestedInputs: raw, Kind: exec.SourceMaterialized, FlatWidth: len(project.Schema())}
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		stage, err := exec.OpenNode(ctx, &exec.State{Source: bridge}, timeArgument(t, leaf, outerMillis))
 		cancel()

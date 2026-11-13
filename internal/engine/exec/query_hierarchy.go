@@ -11,7 +11,7 @@ import (
 // Mixed hierarchies retain their admitted physical captures. Heap prefixes keep
 // their visibility pins; foreign prefixes open the real handler on demand.
 func openForeignHierarchy(ctx context.Context, state *State, source *Source, node *plan.SourceNode) (Stage, error) {
-	source.Materialized, source.FlatWidth = true, len(node.Schema())
+	source.Kind, source.FlatWidth = SourceMaterialized, len(node.Schema())
 	resetOutput := func(out *Stage) {
 		source.Flat, source.FlatCount = source.Flat[:0], 0
 		source.PhysicalRefs = source.PhysicalRefs[:0]

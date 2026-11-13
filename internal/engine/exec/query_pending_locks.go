@@ -46,7 +46,7 @@ func sourceHasPhysicalFrontier(source *Source, consuming bool) bool {
 	if source.NestedRoot != nil {
 		return queryHasPhysicalFrontier(source.NestedRoot, source.NestedInputs, consuming)
 	}
-	if !consuming || !source.Locks.RowMarked() || source.Singleton {
+	if !consuming || !source.Locks.RowMarked() || source.Kind == SourceSingleton {
 		return false
 	}
 	// Capture already merged the occurrence's local and inherited marks.
@@ -54,7 +54,7 @@ func sourceHasPhysicalFrontier(source *Source, consuming bool) bool {
 	if source.Inherited.Mode != 0 {
 		return true
 	}
-	if source.Materialized || source.Occurrences != nil {
+	if source.Kind == SourceMaterialized || source.Occurrences != nil {
 		for _, occurrence := range source.Occurrences {
 			if source.Locks.Leaves[occurrence].Mark.Mode != 0 {
 				return true

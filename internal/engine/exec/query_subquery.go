@@ -49,7 +49,7 @@ func (source *Source) PresenceRow(index int) []bool {
 	if index == AbsentQueryIndex || source.PresenceCount == 0 {
 		return nil
 	}
-	if source.Window {
+	if source.Kind == SourceWindow {
 		if source.WindowIndices != nil {
 			index = source.WindowIndices[index]
 		}

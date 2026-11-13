@@ -33,7 +33,7 @@ func cteUnitValue(t *testing.T, typ *sqltype.Descriptor, n int64) sqltype.Value 
 func cteUnitScan(expressions []expr.Expr, schema plan.QuerySchema, rows int) (*exec.CTEInvocation, *exec.State, *plan.DerivedNode) {
 	project := &plan.ProjectNode{QuerySchema: schema, Child: &plan.ValuesNode{Rows: make([][]expr.Expr, rows)}, Expressions: expressions, Frame: 2}
 	definition := &plan.CTEDefinition{Query: &plan.Query{Root: project}, Owner: 1, References: 2, Hint: parser.CTEMaterialized}
-	state := &exec.State{Source: &exec.Source{Materialized: true}}
+	state := &exec.State{Source: &exec.Source{Kind: exec.SourceMaterialized}}
 	owner := &exec.CTEInvocation{Frame: 1, State: *state}
 	state.Ctes = owner
 	return owner, state, &plan.DerivedNode{QuerySchema: schema, Query: definition.Query, CTE: definition}

@@ -59,7 +59,7 @@ func TestWorkAdmissionProjectedContextLifetime(t *testing.T) {
 	refusal := errors.New("later request refused")
 	first := workadmission.Activate(workadmission.With(context.Background(), func(context.Context, workadmission.Class) error { return nil }))
 	second := workadmission.Activate(workadmission.With(context.Background(), func(context.Context, workadmission.Class) error { return refusal }))
-	stage := Stage{Source: &Source{Flat: []sqltype.Value{value}, FlatWidth: 1, FlatCount: 1, Materialized: true}, Columns: []catalog.Column{{Usage: d.Usage()}}, Retain: true}
+	stage := Stage{Source: &Source{Flat: []sqltype.Value{value}, FlatWidth: 1, FlatCount: 1, Kind: SourceMaterialized}, Columns: []catalog.Column{{Usage: d.Usage()}}, Retain: true}
 	stage.Expressions = []expr.Expr{queryProbe(d.Usage(), func(c *Context) (sqltype.Value, error) {
 		if err := workadmission.Admit(c.Context, workadmission.WorkCalendarArithmetic); err != nil {
 			return sqltype.Value{}, err

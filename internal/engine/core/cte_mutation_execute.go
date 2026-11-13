@@ -276,7 +276,7 @@ targets:
 		if scope.authority == nil {
 			scope.authority = &exec.Authority{Host: HostOf(scope), RoutineCatalog: prepared.main.evaluation.Catalog}
 		}
-		source = &exec.Source{Materialized: true, FlatCount: 1, Authority: scope.authority, Locks: scope.QueryLockContext}
+		source = &exec.Source{Kind: exec.SourceMaterialized, FlatCount: 1, Authority: scope.authority, Locks: scope.QueryLockContext}
 	}
 	previousOwner := scope.cteInvocation
 	owner := previousOwner
@@ -355,7 +355,7 @@ targets:
 			if commandOwner.Producers == nil {
 				commandOwner.Producers = make(map[*plan.CTEDefinition]*exec.CTEProducer)
 			}
-			producer := &exec.CTEProducer{MutationPending: true, Source: &exec.Source{FlatWidth: len(command.definition.OutputSchema()), Materialized: true, Authority: source.Authority, Host: source.Host, Locks: source.Locks}}
+			producer := &exec.CTEProducer{MutationPending: true, Source: &exec.Source{FlatWidth: len(command.definition.OutputSchema()), Kind: exec.SourceMaterialized, Authority: source.Authority, Host: source.Host, Locks: source.Locks}}
 			commandOwner.Producers[command.definition] = producer
 			commandOwner.Order = append(commandOwner.Order, producer)
 			producer.StartMutation = func() error {

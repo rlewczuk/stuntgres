@@ -62,7 +62,7 @@ func ChooseBloomScan(current plan.ScanDecision, filter *plan.FilterNode, ref ids
 
 func bloomFilterCandidates(ctx context.Context, state *State, n *plan.FilterNode, source *Source) (*candidateSelection, error) {
 	state.CapturePlannerAdmission()
-	if state.Methods.NoIndexScan || state.HashFilter != n || source == nil || source.ScanDecision.Method != plan.BloomCandidates || source.RLS != nil || source.RlsDenied || source.Input != nil || source.Materialized || source.NestedRoot != nil || len(source.Own) != 0 || state.Source.Sources != nil {
+	if state.Methods.NoIndexScan || state.HashFilter != n || source == nil || source.ScanDecision.Method != plan.BloomCandidates || source.RLS != nil || source.RlsDenied || source.Input != nil || source.Kind == SourceMaterialized || source.NestedRoot != nil || len(source.Own) != 0 || state.Source.Sources != nil {
 		return nil, nil
 	}
 	if _, ok := n.Child.(*plan.SourceNode); !ok {

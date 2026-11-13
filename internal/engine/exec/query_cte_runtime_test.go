@@ -98,7 +98,7 @@ func TestQueryCTEMandatoryPhysicalFrontier(t *testing.T) {
 func cteUnitScan(expressions []expr.Expr, schema plan.QuerySchema, rows int) (*CTEInvocation, *State, *plan.DerivedNode) {
 	project := &plan.ProjectNode{QuerySchema: schema, Child: &plan.ValuesNode{Rows: make([][]expr.Expr, rows)}, Expressions: expressions, Frame: 2}
 	definition := &plan.CTEDefinition{Query: &plan.Query{Root: project}, Owner: 1, References: 2, Hint: parser.CTEMaterialized}
-	state := &State{Source: &Source{Materialized: true}}
+	state := &State{Source: &Source{Kind: SourceMaterialized}}
 	owner := &CTEInvocation{Frame: 1, State: *state}
 	state.Ctes = owner
 	return owner, state, &plan.DerivedNode{QuerySchema: schema, Query: definition.Query, CTE: definition}

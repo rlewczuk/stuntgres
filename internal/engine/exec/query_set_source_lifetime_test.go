@@ -48,7 +48,7 @@ func TestSetArmSourceOwnership(t *testing.T) {
 						return OpenSetNode(context.Background(), state, &node)
 					}
 					definition := &plan.CTEDefinition{Owner: 1, Recursive: true, UserWidth: len(columns)}
-					output := &Source{FlatWidth: len(columns), Materialized: true}
+					output := &Source{FlatWidth: len(columns), Kind: SourceMaterialized}
 					owner := &CTEInvocation{Frame: 1, Producers: map[*plan.CTEDefinition]*CTEProducer{definition: {Source: output}}}
 					state.Ctes = owner
 					return openRecursiveUnion(context.Background(), state, &plan.RecursiveUnionNode{SetNode: node, Definition: definition})

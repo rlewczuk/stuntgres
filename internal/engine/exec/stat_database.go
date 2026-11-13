@@ -111,7 +111,7 @@ func (s *Source) ReadSequentialVersion(index int) storage.RowVersion {
 		segment, ordinal := s.inheritanceSegment(index)
 		physical, index = segment.Prefix, ordinal
 	}
-	if physical.View == nil || physical.Anonymous != nil || physical.Materialized || physical.Foreign != nil || physical.Singleton {
+	if physical.View == nil || physical.Anonymous != nil || physical.Kind == SourceMaterialized || physical.Foreign != nil || physical.Kind == SourceSingleton {
 		return physical.VersionAt(physical.RawIndex(index))
 	}
 	s.prepareDatabaseStatistics()

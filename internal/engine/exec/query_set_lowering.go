@@ -182,7 +182,7 @@ func OpenFunctionFromNode(ctx context.Context, state *State, n *plan.FunctionFro
 	if err := ValidateFunctionFromLayout(n); err != nil {
 		return Stage{}, err
 	}
-	source := &Source{FlatWidth: len(n.Schema()), Materialized: true, Authority: state.Source.Authority, Host: state.Source.Host}
+	source := &Source{FlatWidth: len(n.Schema()), Kind: SourceMaterialized, Authority: state.Source.Authority, Host: state.Source.Host}
 	EstablishSourcePresence(source, n.PresenceSlot)
 	out := Stage{Source: source, Columns: n.Schema(), Selection: []int{}}
 	var invocation FunctionSetInvocation
@@ -338,7 +338,7 @@ func OpenSetProjectNode(ctx context.Context, state *State, n *plan.SetProjectNod
 			return Stage{}, err
 		}
 	}
-	source := &Source{FlatWidth: width, Materialized: true, Authority: child.Source.Authority, Host: child.Source.Host}
+	source := &Source{FlatWidth: width, Kind: SourceMaterialized, Authority: child.Source.Authority, Host: child.Source.Host}
 	if retainsQueryIdentity(state) {
 		source.Occurrences = AppendQueryOccurrences(nil, child.Source)
 	}

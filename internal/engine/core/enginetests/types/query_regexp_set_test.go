@@ -124,7 +124,7 @@ func TestRegexpSetProjection(t *testing.T) {
 	a := functions.RegexpSet{RegexpCall: regexpSetUnitCall(t, text, regexpSetUnitLiteral(text, "a b"), " ")}
 	b := functions.RegexpSet{RegexpCall: regexpSetUnitCall(t, text, regexpSetUnitLiteral(text, "x"), ",")}
 	n := regexpSetUnitLayout(&plan.SetProjectNode{QuerySchema: plan.QuerySchema{{Usage: text.Usage()}, {Usage: text.Usage()}}, Child: &plan.SingletonNode{}, Calls: []expr.Expr{a, b}, Frame: 1})
-	state := &exec.State{Source: &exec.Source{Materialized: true}, Frame: 1}
+	state := &exec.State{Source: &exec.Source{Kind: exec.SourceMaterialized}, Frame: 1}
 	stage, err := exec.OpenSetProjectNode(context.Background(), state, n)
 	if err != nil {
 		t.Fatal(err)
@@ -282,7 +282,7 @@ func TestRegexpSetNested(t *testing.T) {
 	if _, ok := top.Child.(*plan.SetProjectNode); !ok {
 		t.Fatalf("not layered: %T", top.Child)
 	}
-	state := &exec.State{Source: &exec.Source{Materialized: true}, Frame: 1}
+	state := &exec.State{Source: &exec.Source{Kind: exec.SourceMaterialized}, Frame: 1}
 	stage, err := exec.OpenNode(context.Background(), state, root)
 	if err != nil {
 		t.Fatal(err)
@@ -336,7 +336,7 @@ func TestRegexpSetCorrelation(t *testing.T) {
 	right := &plan.FunctionFromNode{QuerySchema: plan.QuerySchema{{Usage: text.Usage()}}, Calls: regexpSetUnitSources(call), Frame: 1, Correlated: true}
 	left := &plan.ValuesNode{QuerySchema: plan.QuerySchema{{Usage: text.Usage()}}, Rows: [][]expr.Expr{{regexpSetUnitLiteral(text, "a b")}, {plan.LiteralExpr{Info: expr.Info{Usage: text.Usage()}, Value: sqltype.Null(text)}}}}
 	n := &plan.JoinNode{QuerySchema: plan.QuerySchema{{Usage: text.Usage()}, {Usage: text.Usage()}}, Left: left, Right: right, LeftWidth: 1, RightWidth: 1, Kind: parser.JoinLeft, Frame: 1, CorrelatedRight: true}
-	state := &exec.State{Source: &exec.Source{Materialized: true}, Frame: 1}
+	state := &exec.State{Source: &exec.Source{Kind: exec.SourceMaterialized}, Frame: 1}
 	stage, err := exec.OpenJoinNode(context.Background(), state, n)
 	if err != nil {
 		t.Fatal(err)
@@ -366,7 +366,7 @@ func TestRegexpSetOwnership(t *testing.T) {
 	_, text := regexpSetUnitTypes(t)
 	call := regexpSetUnitCall(t, text, regexpSetUnitLiteral(text, "a b"), " ")
 	n := &plan.FunctionFromNode{QuerySchema: plan.QuerySchema{{Usage: text.Usage()}}, Calls: regexpSetUnitSources(call), Frame: 1}
-	state := &exec.State{Source: &exec.Source{Materialized: true}, Frame: 1}
+	state := &exec.State{Source: &exec.Source{Kind: exec.SourceMaterialized}, Frame: 1}
 	stage, err := exec.OpenFunctionFromNode(context.Background(), state, n)
 	if err != nil {
 		t.Fatal(err)
@@ -439,7 +439,7 @@ func TestRegexpSetWalks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stage, err := exec.OpenNode(context.Background(), &exec.State{Source: &exec.Source{Materialized: true}, Frame: 1}, rewritten)
+	stage, err := exec.OpenNode(context.Background(), &exec.State{Source: &exec.Source{Kind: exec.SourceMaterialized}, Frame: 1}, rewritten)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -469,7 +469,7 @@ func TestRegexpCorrelationFrameRebase(t *testing.T) {
 	run := func(t *testing.T, node plan.Node, frame uint32, values []sqltype.Value, outer *exec.Context) [][]string {
 		t.Helper()
 		evaluation := &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: frame, Row: values, Outer: outer}}
-		state := &exec.State{Source: &exec.Source{Materialized: true}, Frame: frame, Invocation: evaluation, Outer: outer}
+		state := &exec.State{Source: &exec.Source{Kind: exec.SourceMaterialized}, Frame: frame, Invocation: evaluation, Outer: outer}
 		stage, err := exec.OpenNode(context.Background(), state, node)
 		if err != nil {
 			t.Fatal(err)

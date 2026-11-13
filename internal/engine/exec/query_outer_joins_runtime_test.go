@@ -14,7 +14,7 @@ import (
 
 func TestQueryOuterJoinsAbsentVersionsAndLineage(t *testing.T) {
 	real := storage.RowVersion{Row: 7}
-	source := &Source{Materialized: true, Occurrences: []int{0, 1}, Provenance: []int{-1, 3}, Versions: []storage.RowVersion{{}, real}}
+	source := &Source{Kind: SourceMaterialized, Occurrences: []int{0, 1}, Provenance: []int{-1, 3}, Versions: []storage.RowVersion{{}, real}}
 	got := AppendQueryVersions(nil, source, 0, &LockContext{})
 	if !reflect.DeepEqual(got, []storage.RowVersion{{}, real}) {
 		t.Fatal("first absent version invalidated complete cache", got)
@@ -30,7 +30,7 @@ func TestQueryOuterJoinsAbsentVersionsAndLineage(t *testing.T) {
 	if len(AppendQueryVersions(nil, bridge, -1, &LockContext{})) != 2 {
 		t.Fatal("absent version width")
 	}
-	sparse := &Source{Materialized: true, Occurrences: []int{0, 1}, Versions: []storage.RowVersion{{}, {}}, VersionValid: []bool{false}, Lineage: &QueryLockLineage{Stage: source, Selection: []int{0}}}
+	sparse := &Source{Kind: SourceMaterialized, Occurrences: []int{0, 1}, Versions: []storage.RowVersion{{}, {}}, VersionValid: []bool{false}, Lineage: &QueryLockLineage{Stage: source, Selection: []int{0}}}
 	got = AppendQueryVersions(nil, sparse, 0, &LockContext{})
 	if !reflect.DeepEqual(got, []storage.RowVersion{{}, real}) {
 		t.Fatal("sparse uninitialized cache mistaken for absent physical versions", got)

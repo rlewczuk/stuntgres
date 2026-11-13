@@ -122,7 +122,7 @@ func invocationUnitDescendant(t *testing.T, f *invocationUnitFixture, shape stri
 		return &plan.ProjectNode{QuerySchema: f.columns, Frame: 5, Child: derived, Expressions: []expr.Expr{f.column(5)}}
 	case "view":
 		input := &Source{Sources: f.sources}
-		view := &Source{FlatWidth: 1, Materialized: true, NestedRoot: root, NestedInputs: input}
+		view := &Source{FlatWidth: 1, Kind: SourceMaterialized, NestedRoot: root, NestedInputs: input}
 		f.state.Source = &Source{Sources: []*Source{view}}
 		return &plan.ProjectNode{QuerySchema: f.columns, Frame: 5, Child: &plan.SourceNode{QuerySchema: f.columns}, Expressions: []expr.Expr{f.column(5)}}
 	case "rule_invocation":
@@ -135,7 +135,7 @@ func invocationUnitDescendant(t *testing.T, f *invocationUnitFixture, shape stri
 		return &plan.ProjectNode{QuerySchema: f.columns, Frame: 7, CTEOwner: true, Child: scan, Expressions: []expr.Expr{f.column(7)}}
 	case "recursive_seed":
 		definition := &plan.CTEDefinition{Owner: 6, Recursive: true, UserWidth: 1}
-		output := &Source{FlatWidth: 1, Materialized: true}
+		output := &Source{FlatWidth: 1, Kind: SourceMaterialized}
 		owner := &CTEInvocation{Frame: 6, Producers: map[*plan.CTEDefinition]*CTEProducer{definition: {Source: output}}}
 		f.state.Ctes = owner
 		empty := &plan.ProjectNode{QuerySchema: f.columns, Frame: 5, Child: &plan.ValuesNode{QuerySchema: f.columns}, Expressions: []expr.Expr{f.column(5)}}

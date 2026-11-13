@@ -86,10 +86,10 @@ func changedQueryLockSource(source *Source, locks *LockContext) bool {
 	if source.Lineage != nil {
 		return changedQueryLockSource(source.Lineage.Stage, locks)
 	}
-	if source.Singleton {
+	if source.Kind == SourceSingleton {
 		return false
 	}
-	if source.Materialized || source.Occurrences != nil {
+	if source.Kind == SourceMaterialized || source.Occurrences != nil {
 		for _, occurrence := range source.Occurrences {
 			if locks.Leaves[occurrence].Changed {
 				return true

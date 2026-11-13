@@ -344,7 +344,7 @@ func lateralInvocationFixture(t *testing.T) (*exec.Source, *exec.State, *lateral
 	probe := &lateralInvocationProducer{Expr: plan.ColumnExpr{Info: expr.Info{Usage: integer.Usage(), Property: expr.Properties{RowDependent: true}}, Scope: 1, Frame: 1, Slot: 0}}
 	project := &plan.ProjectNode{QuerySchema: schema, Child: &plan.SourceNode{QuerySchema: schema}, Expressions: []expr.Expr{probe}, Frame: 1}
 	inputs := &exec.Source{Anonymous: rows}
-	source := &exec.Source{Materialized: true, FlatWidth: 1, NestedRoot: project, NestedInputs: inputs, Lineage: &exec.QueryLockLineage{Root: project, Inputs: inputs, Stage: &exec.Source{Materialized: true}}}
+	source := &exec.Source{Kind: exec.SourceMaterialized, FlatWidth: 1, NestedRoot: project, NestedInputs: inputs, Lineage: &exec.QueryLockLineage{Root: project, Inputs: inputs, Stage: &exec.Source{Kind: exec.SourceMaterialized}}}
 	return source, &exec.State{Source: source, SourceMode: exec.SourceBorrowed}, probe
 }
 

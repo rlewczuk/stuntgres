@@ -141,7 +141,7 @@ func timeNewLoopFixture(t *testing.T, ctx context.Context, sql string) *timeLoop
 		return nil
 	}
 	f.input = &exec.Source{View: captured.View, Ref: captured.Ref, NestedRoot: &plainProject, NestedInputs: f.inputRaw,
-		NestedStage: &f.producer, Materialized: true, FlatWidth: len(f.leaf.Schema())}
+		NestedStage: &f.producer, Kind: exec.SourceMaterialized, FlatWidth: len(f.leaf.Schema())}
 	f.raw = &exec.Source{View: captured.View, Ref: captured.Ref, Anonymous: f.rows}
 	t.Cleanup(f.input.Close)
 	return f

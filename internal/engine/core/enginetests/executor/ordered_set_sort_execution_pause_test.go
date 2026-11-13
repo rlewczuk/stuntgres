@@ -167,7 +167,7 @@ func TestOrderedSetSortExecutionPauseOwnership(t *testing.T) {
 									return cleanupErr
 								},
 							}
-							bridge := &exec.Source{Ref: source.Ref, Materialized: true, FlatWidth: 1, NestedRoot: &plan.ProjectNode{QuerySchema: schema, Child: &plan.SingletonNode{}}, NestedStage: producer}
+							bridge := &exec.Source{Ref: source.Ref, Kind: exec.SourceMaterialized, FlatWidth: 1, NestedRoot: &plan.ProjectNode{QuerySchema: schema, Child: &plan.SingletonNode{}}, NestedStage: producer}
 							source.Sources = []*exec.Source{bridge}
 						}
 						root, provider := query.Root, call.Provider

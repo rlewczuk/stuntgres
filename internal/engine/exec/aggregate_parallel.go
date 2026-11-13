@@ -308,7 +308,7 @@ func FinalizeParallelAggregate(ctx context.Context, root plan.Node, aggregate *p
 	if err != nil {
 		return nil, 0, err
 	}
-	materialized := &Source{Anonymous: rows, Materialized: true, FlatCount: len(rows), Authority: source.Authority, Host: source.Host}
+	materialized := &Source{Anonymous: rows, Kind: SourceMaterialized, FlatCount: len(rows), Authority: source.Authority, Host: source.Host}
 	var aliases map[plan.Node]plan.Node
 	if HasObservation(ctx) {
 		aliases = make(map[plan.Node]plan.Node)

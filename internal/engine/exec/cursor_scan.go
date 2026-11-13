@@ -30,7 +30,7 @@ func CursorSimpleScan(node plan.Node, inputs *Source) *Source {
 		if source.NestedRoot != nil {
 			return CursorSimpleScan(source.NestedRoot, source.NestedInputs)
 		}
-		if source.View == nil || source.Materialized || source.Anonymous != nil || source.Singleton {
+		if source.View == nil || source.Kind == SourceMaterialized || source.Anonymous != nil || source.Kind == SourceSingleton {
 			return nil
 		}
 		return source
@@ -63,7 +63,7 @@ func CursorOccurrenceVersion(source *Source, index, occurrence int, locks *LockC
 		}
 		return CursorOccurrenceVersion(source.Lineage.Stage, index, occurrence, locks)
 	}
-	if source.Materialized {
+	if source.Kind == SourceMaterialized {
 		for j, id := range source.Occurrences {
 			if id != occurrence {
 				continue
@@ -80,7 +80,7 @@ func CursorOccurrenceVersion(source *Source, index, occurrence int, locks *LockC
 		}
 		return storage.RowVersion{}
 	}
-	if source.Singleton || source.Anonymous != nil || source.Occurrence != occurrence {
+	if source.Kind == SourceSingleton || source.Anonymous != nil || source.Occurrence != occurrence {
 		return storage.RowVersion{}
 	}
 	return source.VersionAt(source.RawIndex(index))
@@ -100,7 +100,7 @@ func CursorOccurrencePhysicalRow(source *Source, index, occurrence int, locks *L
 		return CursorOccurrencePhysicalRow(source.Lineage.Stage, index, occurrence, locks)
 	}
 	visible := index
-	if source.Materialized {
+	if source.Kind == SourceMaterialized {
 		visible = AbsentQueryIndex
 		for j, id := range source.Occurrences {
 			if id == occurrence {

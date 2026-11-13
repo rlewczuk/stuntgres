@@ -122,7 +122,7 @@ func TestQueryOuterJoinsCloseOnceAndPrimaryError(t *testing.T) {
 		primary := errors.New("predicate primary")
 		bridge := func(which int) *exec.Source {
 			inner := &exec.Stage{Source: &exec.Source{Anonymous: [][]sqltype.Value{{}}}, Evaluation: exec.Context{}, Finish: func() error { closed[which]++; return closeFailure }}
-			return &exec.Source{Materialized: true, NestedRoot: &plan.ProjectNode{Child: &plan.SingletonNode{}}, NestedStage: inner}
+			return &exec.Source{Kind: exec.SourceMaterialized, NestedRoot: &plan.ProjectNode{Child: &plan.SingletonNode{}}, NestedStage: inner}
 		}
 		inputs := &exec.Source{Sources: []*exec.Source{bridge(0), bridge(1)}}
 		join := &plan.JoinNode{Kind: kind, Left: &plan.SourceNode{Occurrence: 0}, Right: &plan.SourceNode{Occurrence: 1}, Predicate: queryProbe(boolean.Usage(), func(*exec.Context) (sqltype.Value, error) { return sqltype.Value{}, primary })}

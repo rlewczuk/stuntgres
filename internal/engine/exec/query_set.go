@@ -431,7 +431,7 @@ func OpenSetNode(ctx context.Context, state *State, n *plan.SetNode) (out Stage,
 	if len(n.Grouping) != len(n.Schema()) {
 		return out, fmt.Errorf("stuntgres: invalid set grouping schema")
 	}
-	source := &Source{FlatWidth: len(n.Schema()), Materialized: true, Authority: state.Source.Authority, Host: state.Source.Host}
+	source := &Source{FlatWidth: len(n.Schema()), Kind: SourceMaterialized, Authority: state.Source.Authority, Host: state.Source.Host}
 	evaluation := state.Evaluation(ctx)
 	buckets := make(map[uint64][]int)
 	var counts [][2]int
@@ -527,7 +527,7 @@ func openUnionAll(ctx context.Context, state *State, n *plan.SetNode) (Stage, er
 }
 
 func openSerialUnionAll(ctx context.Context, state *State, n *plan.SetNode) (Stage, error) {
-	out := Stage{Source: &Source{FlatWidth: len(n.Schema()), Materialized: true, Authority: state.Source.Authority, Host: state.Source.Host}, Columns: n.Schema(), Selection: []int{}}
+	out := Stage{Source: &Source{FlatWidth: len(n.Schema()), Kind: SourceMaterialized, Authority: state.Source.Authority, Host: state.Source.Host}, Columns: n.Schema(), Selection: []int{}}
 	var child SetArm
 	opened, side := false, 0
 	out.Finish = func() error {

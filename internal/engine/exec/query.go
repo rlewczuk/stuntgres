@@ -38,10 +38,24 @@ func QueryPredicateRejectsAll(c *Context, expr expr.Expr) (bool, error) {
 	return err == nil && truth != plan.True, err
 }
 
+// SourceKind says which payload of a Source holds its rows. It is set where
+// the source is built.
+type SourceKind uint8
+
+const (
+	// SourceHeap is the zero value: the rows of Committed, Own and Repaired,
+	// selected through Visible.
+	SourceHeap         SourceKind = iota
+	SourceSingleton               // One row without columns.
+	SourceMaterialized            // FlatCount rows in Flat, or in Anonymous when it is non-nil.
+	SourceWindow                  // The rows of Input extended by WindowValues.
+)
+
 // A leaf retains immutable relation-local prefixes; the first leaf also owns
 // the occurrence bundle. Joined stages instead own flat admitted frames.
 // A nil visible mapping preserves the allocation-free all-occurrences path.
 type Source struct {
+	Kind      SourceKind
 	View      *visibility.View
 	Ref       ids.ObjectRef
 	ReadLease SourceReadLease
@@ -55,7 +69,6 @@ type Source struct {
 	Repaired         []storage.RowVersion
 	RawXmax          map[ids.VersionID]uint32 // Immutable demand-only presentation capture.
 	PartialMask      *storage.IndexRoot
-	Singleton        bool
 	RlsDenied        bool
 	RLS              *RLSProgram // Borrowed statement-owned per-occurrence USING program.
 	NeedsBirthFilter bool        // Current TRUNCATE vector at a retained older frontier.
@@ -87,7 +100,6 @@ type Source struct {
 	BranchPruner         QueryBranchPruner
 	Flat                 []sqltype.Value
 	FlatWidth, FlatCount int
-	Materialized         bool
 	Input                *Source
 	Layout               []int
 	Scratch              []sqltype.Value
@@ -111,7 +123,6 @@ type Source struct {
 	JoinLeft, JoinRight      *Source
 	JoinPairs                []QueryPair
 	invocationLineage        []queryInvocationLineage
-	Window                   bool
 	WindowCount, windowWidth int
 	WindowValues             []sqltype.Value
 	WindowIndices            []int
@@ -125,10 +136,10 @@ type Source struct {
 }
 
 func (s *Source) Count() int {
-	if s.Window {
+	if s.Kind == SourceWindow {
 		return s.WindowCount
 	}
-	if s.Materialized {
+	if s.Kind == SourceMaterialized {
 		return s.FlatCount
 	}
 	if s.Input != nil {
@@ -137,7 +148,7 @@ func (s *Source) Count() int {
 	if s.Anonymous != nil {
 		return len(s.Anonymous)
 	}
-	if s.Singleton {
+	if s.Kind == SourceSingleton {
 		return 1
 	}
 	if s.Visible != nil {
@@ -156,13 +167,13 @@ func (s *Source) Row(i int) []sqltype.Value {
 	if i == AbsentQueryIndex {
 		return nil
 	}
-	if s.Window {
+	if s.Kind == SourceWindow {
 		row := s.Input.Row(s.InputIndex(i))
 		copy(s.Scratch, row)
 		copy(s.Scratch[len(s.Scratch)-s.windowWidth:], s.WindowValues[i*s.windowWidth:(i+1)*s.windowWidth])
 		return s.Scratch
 	}
-	if s.Materialized {
+	if s.Kind == SourceMaterialized {
 		if s.Anonymous != nil {
 			return s.Anonymous[i]
 		}
@@ -180,7 +191,7 @@ func (s *Source) Row(i int) []sqltype.Value {
 	if s.Anonymous != nil {
 		return s.Anonymous[i]
 	}
-	if s.Singleton {
+	if s.Kind == SourceSingleton {
 		return nil
 	}
 	if s.Inheritance != nil {
@@ -258,7 +269,7 @@ func (s *Source) Close() {
 	s.WindowValues, s.WindowIndices = nil, nil
 	s.PresenceSlots, s.PresenceConstant, s.presenceFlat = nil, nil, nil
 	s.PresenceCount = 0
-	s.WindowCount, s.windowWidth, s.Window = 0, 0, false
+	s.WindowCount, s.windowWidth = 0, 0
 	s.Occurrences = nil
 	s.Provenance = nil
 	s.Versions = nil
@@ -267,7 +278,10 @@ func (s *Source) Close() {
 	s.invocationLineage = nil
 	s.FlatCount = 0
 	s.FlatWidth = 0
-	s.Materialized = false
+	// A closed singleton source still counts one row.
+	if s.Kind != SourceSingleton {
+		s.Kind = SourceHeap
+	}
 	lineage := s.Lineage
 	s.Lineage = nil
 	if lineage != nil {
@@ -698,7 +712,7 @@ func openRetainedQueryNode(ctx context.Context, state *State, node plan.Node) (o
 		if state.Source == nil {
 			return Stage{}, fmt.Errorf("stuntgres: invalid VALUES query source")
 		}
-		source := &Source{FlatWidth: len(n.Schema()), Materialized: true, Authority: state.Source.Authority}
+		source := &Source{FlatWidth: len(n.Schema()), Kind: SourceMaterialized, Authority: state.Source.Authority}
 		EstablishSourcePresence(source, n.PresenceSlot)
 		out := Stage{Source: source, Columns: n.Schema(), Selection: []int{}}
 		evaluation := state.Evaluation(nil)
@@ -749,7 +763,7 @@ func openRetainedQueryNode(ctx context.Context, state *State, node plan.Node) (o
 		if state.Source == nil {
 			return Stage{}, fmt.Errorf("stuntgres: missing singleton statement source")
 		}
-		source := &Source{Singleton: true, Authority: state.Source.Authority, Host: state.Source.Host, Locks: state.Source.Locks}
+		source := &Source{Kind: SourceSingleton, Authority: state.Source.Authority, Host: state.Source.Host, Locks: state.Source.Locks}
 		return Stage{Source: source, Columns: n.Schema()}, nil
 	case *plan.SourceNode:
 		if n.Sample != nil {
@@ -779,7 +793,7 @@ func openRetainedQueryNode(ctx context.Context, state *State, node plan.Node) (o
 			// Only child-reachable consumed physical marks require the eager
 			// input frontier. Unrelated semantic context, identity-only manifests
 			// and unopened opaque CTE bodies do not demand this child.
-			source := &Source{FlatWidth: len(n.Schema()), Materialized: true, Authority: state.Source.Authority, Host: state.Source.Host, Locks: state.Source.Locks}
+			source := &Source{FlatWidth: len(n.Schema()), Kind: SourceMaterialized, Authority: state.Source.Authority, Host: state.Source.Host, Locks: state.Source.Locks}
 			return Stage{Source: source, Columns: n.Schema()}, nil
 		}
 		if join, ok := n.Child.(*plan.JoinNode); ok && !QueryHasMandatoryPhysicalFrontier(n.Child, state.Source) {
@@ -1578,7 +1592,7 @@ func initializeRelationSource(ctx context.Context, state *State, n *plan.SourceN
 		}
 		child.scan = &scan
 	}
-	child.physicalScan = source.View != nil && !source.Materialized && source.Anonymous == nil
+	child.physicalScan = source.View != nil && source.Kind != SourceMaterialized && source.Anonymous == nil
 	if source.RLS != nil {
 		child = openRowSecurityStage(ctx, state, child)
 		// The wrapper retains the same physical source. Hierarchy activation

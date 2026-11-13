@@ -35,7 +35,7 @@ func (h *statementHost) OpenNamedRelation(name string, schema plan.QuerySchema) 
 		if !slices.Equal(relation.shape.Schema, schema) {
 			return nil, ids.ErrCatalogReplaced
 		}
-		return &exec.Source{Anonymous: relation.rows, Materialized: true, FlatCount: len(relation.rows), FlatWidth: len(schema)}, nil
+		return &exec.Source{Anonymous: relation.rows, Kind: exec.SourceMaterialized, FlatCount: len(relation.rows), FlatWidth: len(schema)}, nil
 	}
 	return nil, fmt.Errorf("stuntgres: named relation %q is outside its invocation", name)
 }

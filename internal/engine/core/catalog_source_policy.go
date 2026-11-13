@@ -62,7 +62,7 @@ func (e *Engine) captureStatDatabaseLocked(c *catalogCapture) (src *exec.Source,
 		}
 		if !demand.ReadInput {
 			e.Mu.Unlock()
-			return &exec.Source{Ref: c.ref, Materialized: true, FlatWidth: len(c.source.Columns), Anonymous: [][]sqltype.Value{}}, true, nil
+			return &exec.Source{Ref: c.ref, Kind: exec.SourceMaterialized, FlatWidth: len(c.source.Columns), Anonymous: [][]sqltype.Value{}}, true, nil
 		}
 	}
 	if c.oid == pgcatalog.StatReplicationSlotsOID {

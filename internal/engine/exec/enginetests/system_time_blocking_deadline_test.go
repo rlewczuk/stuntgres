@@ -110,7 +110,7 @@ func TestSystemTimeNestedBlockingDeadline(t *testing.T) {
 				return nil
 			}
 			input := &exec.Source{View: captured.View, Ref: captured.Ref, NestedRoot: &plainProject, NestedInputs: inputRaw,
-				NestedStage: &producer, Materialized: true, FlatWidth: len(leaf.Schema())}
+				NestedStage: &producer, Kind: exec.SourceMaterialized, FlatWidth: len(leaf.Schema())}
 			defer input.Close()
 			policyCalls := 0
 			policy := enginetest.QueryProbe(subquery.ResultUsage(), func(c *exec.Context) (sqltype.Value, error) {

@@ -48,10 +48,10 @@ func queryIdentitySRF(t *testing.T, integer *sqltype.Descriptor) plan.UnnestExpr
 
 func queryIdentityView(root *plan.ProjectNode, inputs *Source, locks *LockContext) *Source {
 	return &Source{
-		FlatWidth: len(root.Schema()), Materialized: true, Locks: locks,
+		FlatWidth: len(root.Schema()), Kind: SourceMaterialized, Locks: locks,
 		NestedRoot: root, NestedInputs: inputs,
 		Lineage: &QueryLockLineage{Root: root, Inputs: inputs, Stage: &Source{
-			Materialized: true, Occurrences: QueryTreeOccurrences(root, inputs, nil),
+			Kind: SourceMaterialized, Occurrences: QueryTreeOccurrences(root, inputs, nil),
 		}},
 	}
 }
@@ -107,7 +107,7 @@ func TestQueryIdentityStoredFunctionLineage(t *testing.T) {
 			LeftWidth: 1, RightWidth: 1, Frame: 1, CorrelatedRight: true},
 		Expressions: []expr.Expr{column(0), column(1)}}
 	storedFunctionRoot := &plan.ProjectNode{QuerySchema: functionColumns, Frame: 1,
-		Child: &plan.DerivedNode{QuerySchema: functionColumns, Query: &plan.Query{Root: functionRoot}},
+		Child:       &plan.DerivedNode{QuerySchema: functionColumns, Query: &plan.Query{Root: functionRoot}},
 		Expressions: []expr.Expr{column(0), column(1)}}
 	view := queryIdentityView(storedFunctionRoot, functionInput, locks)
 	bundle := &Source{Locks: locks, Sources: []*Source{physical, scalar, view}}

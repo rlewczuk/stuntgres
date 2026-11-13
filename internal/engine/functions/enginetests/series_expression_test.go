@@ -304,7 +304,7 @@ func TestSeriesLowering(t *testing.T) {
 		functionSetUnitArgument(t, q.Child.(*plan.SetProjectNode).Calls, 0, 0,
 			queryProbe(wide.Usage(), func(*exec.Context) (sqltype.Value, error) { opens++; return sqltype.Integer(wide, 1) }))
 		q.Child = &plan.LimitNode{QuerySchema: q.Child.Schema(), Child: q.Child, Count: seriesUnit(t, wide, 3, 3).Args[0]}
-		r, count, err := exec.Finalize(context.Background(), q, &exec.Source{Materialized: true}, nil)
+		r, count, err := exec.Finalize(context.Background(), q, &exec.Source{Kind: exec.SourceMaterialized}, nil)
 		if err != nil || count != 3 || opens != 1 {
 			t.Fatal(count, opens, err)
 		}
@@ -326,7 +326,7 @@ func TestSeriesLowering(t *testing.T) {
 	outer.Pos = parser.Position{Character: 5, Offset: 4}
 	outer.Args[1] = inner
 	q := seriesUnitProject(t, eng, outer)
-	r, count, err := exec.Finalize(context.Background(), q, &exec.Source{Materialized: true}, nil)
+	r, count, err := exec.Finalize(context.Background(), q, &exec.Source{Kind: exec.SourceMaterialized}, nil)
 	if err != nil || count != 6 {
 		t.Fatal(count, err)
 	}
@@ -412,7 +412,7 @@ func TestSeriesFinalization(t *testing.T) {
 		}
 		functionSetUnitArgument(t, root.(*plan.SetProjectNode).Calls, 0, 0, probe)
 		q := &plan.ProjectNode{QuerySchema: plan.QuerySchema{{Usage: d.Usage()}}, Child: root, Expressions: outputs, Frame: 1, HasTargetSet: true}
-		r, count, err := exec.Finalize(context.Background(), q, &exec.Source{Materialized: true}, nil)
+		r, count, err := exec.Finalize(context.Background(), q, &exec.Source{Kind: exec.SourceMaterialized}, nil)
 		if r != nil || count != 0 || err != sentinel || calls != 2 {
 			t.Fatal(r, count, err, calls)
 		}
@@ -439,7 +439,7 @@ func TestSeriesFinalization(t *testing.T) {
 				}
 				return sqltype.Integer(d, 1)
 			})}
-			source := &exec.Source{Materialized: true}
+			source := &exec.Source{Kind: exec.SourceMaterialized}
 			r, count, err := exec.Finalize(ctx, q, source, nil)
 			want := sentinel
 			if phase == "cancel" {

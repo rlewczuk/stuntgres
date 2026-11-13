@@ -36,7 +36,7 @@ func CompleteCTEMutation(o *exec.CTEInvocation, definition *plan.CTEDefinition, 
 			return fmt.Errorf("stuntgres: CTE modifier lacks typed output")
 		}
 		if producer.Source == nil {
-			producer.Source = &exec.Source{Materialized: true, Authority: o.State.Source.Authority, Host: o.State.Source.Host, Locks: o.State.Source.Locks}
+			producer.Source = &exec.Source{Kind: exec.SourceMaterialized, Authority: o.State.Source.Authority, Host: o.State.Source.Host, Locks: o.State.Source.Locks}
 		}
 		producer.Source.Flat, producer.Source.FlatWidth, producer.Source.FlatCount = rows.Values, len(rows.Columns), rows.Count
 		rows.Values = nil // Transfer the typed buffer, never Scan/reimport/copy.

@@ -207,7 +207,7 @@ func TestJSONFunctionSetZipPaddingEmptyAndChildOnce(t *testing.T) {
 	input := a.Args[0].(plan.LiteralExpr).Value
 	a.Args = []expr.Expr{queryProbe(json.Usage(), func(*exec.Context) (sqltype.Value, error) { draws++; return input, nil })}
 	n := regexpSetUnitLayout(&plan.SetProjectNode{QuerySchema: plan.QuerySchema{{Usage: text.Usage()}, {Usage: text.Usage()}}, Child: &plan.SingletonNode{}, Calls: []expr.Expr{a, b}, Frame: 1})
-	stage, err := exec.OpenSetProjectNode(context.Background(), &exec.State{Source: &exec.Source{Materialized: true}, Frame: 1}, n)
+	stage, err := exec.OpenSetProjectNode(context.Background(), &exec.State{Source: &exec.Source{Kind: exec.SourceMaterialized}, Frame: 1}, n)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,7 +217,7 @@ func TestJSONFunctionSetZipPaddingEmptyAndChildOnce(t *testing.T) {
 	empty := jsonFunctionUnitMarker(t, json, text, `{}`, 30)
 	empty.Args = []expr.Expr{plan.LiteralExpr{Info: expr.Info{Usage: json.Usage()}, Value: sqltype.Null(json)}}
 	n = regexpSetUnitLayout(&plan.SetProjectNode{QuerySchema: plan.QuerySchema{{Usage: text.Usage()}}, Child: &plan.SingletonNode{}, Calls: []expr.Expr{empty}, Frame: 1})
-	stage, err = exec.OpenSetProjectNode(context.Background(), &exec.State{Source: &exec.Source{Materialized: true}, Frame: 1}, n)
+	stage, err = exec.OpenSetProjectNode(context.Background(), &exec.State{Source: &exec.Source{Kind: exec.SourceMaterialized}, Frame: 1}, n)
 	if err != nil {
 		t.Fatal(err)
 	}

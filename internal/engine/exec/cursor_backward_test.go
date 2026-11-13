@@ -40,10 +40,10 @@ func TestPLpgSQLCursorBackwardCapability(t *testing.T) {
 		{"append_scans", &plan.SetNode{Operation: "union", All: true, Left: &plan.ProjectNode{Child: scan}, Right: &plan.ProjectNode{Child: scan}}, &Source{}, true},
 		{"append_mixed", &plan.SetNode{Operation: "union", All: true, Left: &plan.ProjectNode{Child: scan}, Right: &plan.ProjectNode{Child: singleton}}, &Source{}, false},
 		{"union_distinct", &plan.SetNode{Operation: "union"}, nil, false},
-		{"view_scan", scan, &Source{Materialized: true, NestedRoot: scan, NestedInputs: &Source{}}, true},
-		{"view_aggregate", scan, &Source{Materialized: true, NestedRoot: &plan.AggregateNode{}, NestedInputs: &Source{}}, false},
+		{"view_scan", scan, &Source{Kind: SourceMaterialized, NestedRoot: scan, NestedInputs: &Source{}}, true},
+		{"view_aggregate", scan, &Source{Kind: SourceMaterialized, NestedRoot: &plan.AggregateNode{}, NestedInputs: &Source{}}, false},
 		{"input_bridge", scan, &Source{Input: &Source{NestedRoot: singleton}}, false},
-		{"foreign_cached", scan, &Source{Foreign: &ForeignQuerySource{}, Materialized: true}, false},
+		{"foreign_cached", scan, &Source{Foreign: &ForeignQuerySource{}, Kind: SourceMaterialized}, false},
 		{"unknown", plan.QuerySchema{}, nil, false},
 	}
 	for _, tc := range cases {

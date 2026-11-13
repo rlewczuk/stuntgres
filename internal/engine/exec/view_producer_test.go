@@ -56,7 +56,7 @@ func viewProducerFixture(t *testing.T, volatile bool) (*Source, *State, *viewPro
 	// Match production lineage ownership: Inputs is the same owned capture as
 	// NestedInputs, and Stage starts as a sentinel until producer publication.
 	inputs := &Source{Anonymous: rows}
-	source := &Source{Materialized: true, FlatWidth: 1, NestedRoot: root, NestedInputs: inputs, Lineage: &QueryLockLineage{Root: root, Inputs: inputs, Stage: &Source{Materialized: true}}}
+	source := &Source{Kind: SourceMaterialized, FlatWidth: 1, NestedRoot: root, NestedInputs: inputs, Lineage: &QueryLockLineage{Root: root, Inputs: inputs, Stage: &Source{Kind: SourceMaterialized}}}
 	return source, &State{Source: source, SourceMode: SourceBorrowed}, probe
 }
 func viewProducerPull(t *testing.T, stage *Stage, want int64) {
@@ -375,7 +375,7 @@ func TestViewProducerPendingPublication(t *testing.T) {
 				input.Anonymous[0][0] = sqltype.Null(schema[0].Usage.Type)
 				expressions = []expr.Expr{probe}
 			}
-			output := &Source{Materialized: true, FlatWidth: width}
+			output := &Source{Kind: SourceMaterialized, FlatWidth: width}
 			producer := CTEProducer{
 				Opened: true, Source: output, project: &plan.ProjectNode{QuerySchema: schema},
 				Inner: Stage{Source: input, Columns: schema, Expressions: expressions,
@@ -428,12 +428,12 @@ func TestViewProducerPendingFrame(t *testing.T) {
 	defer fixture.Close()
 	schema := fixture.NestedRoot.Schema()
 	input := fixture.NestedInputs
-	output := &Source{Materialized: true, FlatWidth: 1}
+	output := &Source{Kind: SourceMaterialized, FlatWidth: 1}
 	inner := Stage{
 		Source: input, Columns: schema, Expressions: []expr.Expr{probe},
 		Selection: []int{1, 0}, CacheWidth: 1, CacheOccurrences: []int{0, 1},
 		OrderValues: []sqltype.Value{input.Row(1)[0], input.Row(0)[0]},
-		Evaluation: Context{EvalFrame: EvalFrame{Scope: 1, Frame: 1}},
+		Evaluation:  Context{EvalFrame: EvalFrame{Scope: 1, Frame: 1}},
 	}
 	output.beginProjection(1) // Ordinal 1 is physical row 0, cache occurrence 1.
 	expired, stop := context.WithCancel(context.Background())
@@ -596,7 +596,7 @@ func TestViewProducerPendingChildExpiry(t *testing.T) {
 			schema := source.NestedRoot.Schema()
 			budget := &sampleBudget{start: time.Now(), millis: 0}
 			inner := Stage{
-				Source: &Source{Materialized: true}, Columns: schema, Expressions: []expr.Expr{probe},
+				Source: &Source{Kind: SourceMaterialized}, Columns: schema, Expressions: []expr.Expr{probe},
 				Produce: func(context.Context, *Stage) (bool, error) { return false, budget },
 			}
 			if cte {

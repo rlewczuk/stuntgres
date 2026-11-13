@@ -27,7 +27,7 @@ func srfFromUnitNode(t *testing.T, calls ...expr.Expr) *plan.FunctionFromNode {
 	return n
 }
 func srfFromUnitState() *exec.State {
-	return &exec.State{Source: &exec.Source{Materialized: true}, Frame: 1}
+	return &exec.State{Source: &exec.Source{Kind: exec.SourceMaterialized}, Frame: 1}
 }
 func srfFromUnitRows(t *testing.T, n plan.Node) [][]any {
 	t.Helper()

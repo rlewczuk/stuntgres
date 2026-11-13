@@ -8,9 +8,9 @@ import (
 	"testing"
 
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/plan"
-	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/statistics"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -453,7 +453,7 @@ func TestForeignRowMarkNeverUsesLocalAuthority(t *testing.T) {
 	if present, err := out.Produce(ctx, &out); err != nil || !present || p.refetches != 1 || p.seen.Transaction != tx {
 		t.Fatal("foreign arbitration did not retain provider authority", present, p.refetches, err)
 	}
-	absent := &Source{Anonymous: [][]sqltype.Value{{}}, Materialized: true, Occurrences: []int{0}, Provenance: []int{AbsentQueryIndex}, Host: source.Host}
+	absent := &Source{Anonymous: [][]sqltype.Value{{}}, Kind: SourceMaterialized, Occurrences: []int{0}, Provenance: []int{AbsentQueryIndex}, Host: source.Host}
 	child = Stage{Source: absent, Selection: []int{0}, Pending: []queryPendingMark{{Occurrences: []int{0}, Mark: mark}}}
 	out, err = ArbitrateViewQuery(ctx, state, &plan.SourceNode{}, child)
 	if err != nil {

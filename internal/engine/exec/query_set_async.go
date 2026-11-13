@@ -120,7 +120,7 @@ func (f *foreignAppendFrontier) wait(ctx context.Context) error {
 	return nil
 }
 func foreignAppendOutput(s *State, n *plan.SetNode) Stage {
-	return Stage{Source: &Source{FlatWidth: len(n.Schema()), Materialized: true, Authority: s.Source.Authority, Host: s.Source.Host}, Columns: n.Schema(), Selection: []int{}}
+	return Stage{Source: &Source{FlatWidth: len(n.Schema()), Kind: SourceMaterialized, Authority: s.Source.Authority, Host: s.Source.Host}, Columns: n.Schema(), Selection: []int{}}
 }
 
 // Discovery and priming start on first demand, never during DECLARE or opening

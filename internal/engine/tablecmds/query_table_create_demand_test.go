@@ -135,7 +135,7 @@ func TestQueryTableCreateCleanup(t *testing.T) {
 		if primary {
 			inner.Expressions = []expr.Expr{queryProbe(project.Schema()[0].Usage, func(*exec.Context) (sqltype.Value, error) { return sqltype.Value{}, failure })}
 		}
-		bridge := &exec.Source{NestedRoot: project, NestedInputs: input, NestedStage: &inner, Materialized: true, FlatWidth: 1}
+		bridge := &exec.Source{NestedRoot: project, NestedInputs: input, NestedStage: &inner, Kind: exec.SourceMaterialized, FlatWidth: 1}
 		outer := &plan.ProjectNode{QuerySchema: project.Schema(), Child: &plan.SourceNode{QuerySchema: project.Schema()}, Expressions: project.Expressions, Frame: 1}
 		result, count, err := exec.Finalize(context.Background(), outer, bridge, nil)
 		want := cleanup

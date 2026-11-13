@@ -475,7 +475,7 @@ func openAggregateNode(ctx context.Context, state *State, n *plan.AggregateNode)
 	}
 	// A nested aggregate borrows the captured input occurrence. Its grouped
 	// layout must not replace or close that shared source (or an outer frame).
-	source := &Source{Anonymous: rows, Materialized: true, FlatCount: len(rows), Authority: child.Source.Authority, Host: child.Source.Host, Locks: child.Source.Locks}
+	source := &Source{Anonymous: rows, Kind: SourceMaterialized, FlatCount: len(rows), Authority: child.Source.Authority, Host: child.Source.Host, Locks: child.Source.Locks}
 	if err := child.Close(); err != nil {
 		return Stage{}, err
 	}

@@ -34,7 +34,7 @@ func TestCTEDMLInvocationOwnership(t *testing.T) {
 			if definition.Folded() {
 				t.Fatal("modifier folded")
 			}
-			owner := &exec.CTEInvocation{Frame: 1, State: exec.State{Source: &exec.Source{Materialized: true}}}
+			owner := &exec.CTEInvocation{Frame: 1, State: exec.State{Source: &exec.Source{Kind: exec.SourceMaterialized}}}
 			var first *sqltype.Value
 			if width != 0 {
 				first = &rows.Values[0]

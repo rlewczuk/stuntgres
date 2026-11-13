@@ -36,7 +36,7 @@ func openDistinctNode(ctx context.Context, state *State, n *plan.DistinctNode) (
 	if width == 0 || len(n.Grouping) != width || len(n.Schema()) != width {
 		return Stage{}, fmt.Errorf("stuntgres: invalid DISTINCT schema")
 	}
-	source := &Source{FlatWidth: width, Materialized: true, Authority: state.Source.Authority, Host: state.Source.Host}
+	source := &Source{FlatWidth: width, Kind: SourceMaterialized, Authority: state.Source.Authority, Host: state.Source.Host}
 	scratch := make([]sqltype.Value, width)
 	var buckets map[uint64][]int
 	if !state.Methods.NoHashAgg {

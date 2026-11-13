@@ -48,10 +48,10 @@ func AppendQueryVersions(dst []storage.RowVersion, source *Source, index int, lo
 		}
 		return AppendQueryVersions(dst, source.Lineage.Stage, index, locks)
 	}
-	if source.Singleton {
+	if source.Kind == SourceSingleton {
 		return dst
 	}
-	if source.Materialized {
+	if source.Kind == SourceMaterialized {
 		width := len(source.Occurrences)
 		for j, occurrence := range source.Occurrences {
 			leaf := locks.Leaves[occurrence].Source

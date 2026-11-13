@@ -137,7 +137,7 @@ func TestQueryOuterJoinsAbsentRecheck(t *testing.T) {
 			calls++
 			return sqltype.Value{}, errors.New("absent lineage recipe evaluated")
 		})
-		stage := &exec.Source{Materialized: true}
+		stage := &exec.Source{Kind: exec.SourceMaterialized}
 		inner := &exec.Source{Lineage: &exec.QueryLockLineage{Stage: stage, CurrentIndex: 0, CurrentOrder: []sqltype.Value{sqltype.Boolean(boolType, true)}, Root: &plan.ProjectNode{Child: &plan.SingletonNode{}, Expressions: []expr.Expr{recipe}}}}
 		bridge := &exec.Source{Lineage: &exec.QueryLockLineage{Stage: inner, CurrentIndex: 0, CurrentOrder: []sqltype.Value{sqltype.Boolean(boolType, true)}}}
 		exec.SetQueryLineage(bridge, exec.AbsentQueryIndex)

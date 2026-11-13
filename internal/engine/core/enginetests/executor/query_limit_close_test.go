@@ -27,7 +27,7 @@ func TestQueryLimitRequiredClose(t *testing.T) {
 				if primary {
 					inner.Expressions = []expr.Expr{enginetest.QueryProbe(project.Schema()[0].Usage, func(*exec.Context) (sqltype.Value, error) { return sqltype.Value{}, failure })}
 				}
-				bridge := &exec.Source{Ref: input.Ref, NestedRoot: project, NestedInputs: input, NestedStage: &inner, Materialized: true, FlatWidth: 1}
+				bridge := &exec.Source{Ref: input.Ref, NestedRoot: project, NestedInputs: input, NestedStage: &inner, Kind: exec.SourceMaterialized, FlatWidth: 1}
 				var child plan.Node = &plan.SourceNode{QuerySchema: project.Schema(), Ref: input.Ref}
 				if mode != "all" {
 					limit := &plan.LimitNode{QuerySchema: project.Schema(), Child: child, Count: queryLimitBound(t, e, 1)}

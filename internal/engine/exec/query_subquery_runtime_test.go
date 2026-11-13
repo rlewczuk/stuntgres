@@ -18,7 +18,7 @@ func TestQuerySubqueryCleanup(t *testing.T) {
 			primary := errors.New("primary")
 			secondary := errors.New("close")
 			closes := 0
-			stage := Stage{Source: &Source{Singleton: true}, Finish: func() error { closes++; return secondary }}
+			stage := Stage{Source: &Source{Kind: SourceSingleton}, Finish: func() error { closes++; return secondary }}
 			switch phase {
 			case "producer":
 				stage.Selection = []int{}

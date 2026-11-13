@@ -65,7 +65,7 @@ func recursiveUnitFixture(t *testing.T, all bool, seeds []int64, terminal int64)
 	}
 	project := &plan.ProjectNode{QuerySchema: schema, Child: n, Expressions: []expr.Expr{column(4)}, Frame: 4}
 	d.Query = &plan.Query{Root: project}
-	state := &exec.State{Source: &exec.Source{Materialized: true}}
+	state := &exec.State{Source: &exec.Source{Kind: exec.SourceMaterialized}}
 	owner := &exec.CTEInvocation{Frame: 1, State: *state}
 	state.Ctes = owner
 	return owner, state, &plan.DerivedNode{QuerySchema: schema, Query: d.Query, CTE: d}

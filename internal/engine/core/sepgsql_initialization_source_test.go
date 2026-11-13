@@ -281,7 +281,7 @@ func TestSepgsqlSimulationInitializationSource(t *testing.T) {
 	if err := exec.AdmitExpression(evaluation, node, evaluation.Catalog); err != nil {
 		t.Fatal(err)
 	}
-	source := &exec.Source{Singleton: true, Authority: &exec.Authority{Host: core.HostOf(scope), RoutineInitialization: evaluation.RoutineInitialization, RoutineCatalog: evaluation.Catalog}}
+	source := &exec.Source{Kind: exec.SourceSingleton, Authority: &exec.Authority{Host: core.HostOf(scope), RoutineInitialization: evaluation.RoutineInitialization, RoutineCatalog: evaluation.Catalog}}
 	mark := scope.MarkSepgsqlObservations()
 	for range 3 {
 		state := exec.State{Source: source, Parameters: []sqltype.Value{value}}
@@ -303,7 +303,7 @@ func TestSepgsqlSimulationInitializationSource(t *testing.T) {
 	}
 	missing := *source.Authority
 	missing.RoutineCatalog = catalog.Read{}
-	state := exec.State{Source: &exec.Source{Singleton: true, Authority: &missing}, Parameters: []sqltype.Value{value}}
+	state := exec.State{Source: &exec.Source{Kind: exec.SourceSingleton, Authority: &missing}, Parameters: []sqltype.Value{value}}
 	frame := state.Evaluation(evaluation.Context)
 	if _, err = node.Eval(&frame); err == nil {
 		t.Fatal("missing no-View catalog recovered ambient live Host authority")
@@ -311,7 +311,7 @@ func TestSepgsqlSimulationInitializationSource(t *testing.T) {
 	foreignEngine := sepgsqlInitializationEngine(t)
 	foreign := *source.Authority
 	foreign.RoutineCatalog = foreignEngine.CatalogRead()
-	state = exec.State{Source: &exec.Source{Singleton: true, Authority: &foreign}, Parameters: []sqltype.Value{value}}
+	state = exec.State{Source: &exec.Source{Kind: exec.SourceSingleton, Authority: &foreign}, Parameters: []sqltype.Value{value}}
 	frame = state.Evaluation(evaluation.Context)
 	if _, err = node.Eval(&frame); err == nil {
 		t.Fatal("foreign no-View catalog adopted original source nonce")
@@ -323,7 +323,7 @@ func TestSepgsqlSimulationInitializationSource(t *testing.T) {
 	}
 	missing = *source.Authority
 	missing.RoutineInitialization = exec.RoutineInitialization{}
-	state = exec.State{Source: &exec.Source{Singleton: true, Authority: &missing}, Parameters: []sqltype.Value{value}}
+	state = exec.State{Source: &exec.Source{Kind: exec.SourceSingleton, Authority: &missing}, Parameters: []sqltype.Value{value}}
 	frame = state.Evaluation(evaluation.Context)
 	if _, err = node.Eval(&frame); err == nil {
 		t.Fatal("active no-View source minted missing owner on pull")
@@ -343,7 +343,7 @@ func TestSepgsqlSimulationInitializationSourceAttachments(t *testing.T) {
 		t.Fatal(err)
 	}
 	header := &exec.Authority{Host: core.HostOf(scope), RoutineInitialization: evaluation.RoutineInitialization, RoutineCatalog: evaluation.Catalog}
-	source := &exec.Source{Singleton: true, Authority: header}
+	source := &exec.Source{Kind: exec.SourceSingleton, Authority: header}
 	state := exec.State{Source: source, Parameters: evaluation.Parameters}
 	frame := state.Evaluation(evaluation.Context)
 	stage := exec.Stage{Source: source, Columns: project.Schema(), Expressions: project.Expressions, Evaluation: frame, Retain: true}

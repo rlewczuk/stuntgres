@@ -153,7 +153,7 @@ func TestPLpgSQLCursorInstallationNames(t *testing.T) {
 		restore := s.ActivateSQLRoutine(nil, read)
 		core.SetScopeAuthority(s, &exec.Authority{Host: core.HostOf(s)})
 		s.Inquiry.CommentCatalog = read
-		source := &exec.Source{Singleton: true, Locks: &exec.LockContext{}, NestedStage: &exec.Stage{Finish: func() error { (*closed)++; return nil }}}
+		source := &exec.Source{Kind: exec.SourceSingleton, Locks: &exec.LockContext{}, NestedStage: &exec.Stage{Finish: func() error { (*closed)++; return nil }}}
 		cursor, actual, err := core.ScopeInstallCursor(s, declaration, name, root, source, nil, true)
 		return cursor, actual, restore(err)
 	}
@@ -204,7 +204,7 @@ func TestPLpgSQLCursorFirstRowDemand(t *testing.T) {
 	if _, err := core.ValidateSQLRoutineResult(root.Schema(), integer.Usage()); err == nil {
 		t.Fatal("scalar result validator accepted a multi-column projection")
 	}
-	rows, count, err := core.FinalizeSQLRoutineQuery(context.Background(), root, &exec.Source{Singleton: true}, nil)
+	rows, count, err := core.FinalizeSQLRoutineQuery(context.Background(), root, &exec.Source{Kind: exec.SourceSingleton}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -69,7 +69,7 @@ func TestPLpgSQLCursorOwnership(t *testing.T) {
 		restore := s.ActivateSQLRoutine(nil, read)
 		core.SetScopeAuthority(s, &exec.Authority{Host: core.HostOf(s)})
 		s.Inquiry.CommentCatalog = read
-		source := &exec.Source{Singleton: true, Locks: &exec.LockContext{}}
+		source := &exec.Source{Kind: exec.SourceSingleton, Locks: &exec.LockContext{}}
 		declaration := &parser.DeclareCursor{Name: parser.Identifier{Text: "unit_owned"}}
 		cursor, _, err := core.ScopeInstallCursor(s, declaration, &declaration.Name.Text, root, source, nil, true)
 		err = restore(err)

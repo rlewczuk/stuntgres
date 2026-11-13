@@ -126,7 +126,7 @@ func catalogKeyCandidates(ctx context.Context, state *State, n *plan.FilterNode,
 	if source == nil || !source.CatalogKeys.covers(source.Anonymous) || child.Produce != nil || child.Selection != nil || child.Permutation != nil || child.scanRange {
 		return nil
 	}
-	if source.Visible != nil || source.RLS != nil || source.RlsDenied || source.PartialMask != nil || source.Window || source.Materialized || source.Input != nil || source.Inheritance != nil || source.Singleton {
+	if source.Visible != nil || source.RLS != nil || source.RlsDenied || source.PartialMask != nil || source.Kind == SourceWindow || source.Kind == SourceMaterialized || source.Input != nil || source.Inheritance != nil || source.Kind == SourceSingleton {
 		return nil
 	}
 	conjuncts, ok := catalogKeyConjuncts(nil, n.Predicate)

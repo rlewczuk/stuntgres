@@ -183,7 +183,7 @@ func OpenCTEScan(ctx context.Context, state *State, n *plan.DerivedNode) (Stage,
 		innerState.SourceMode = owner.State.subquerySourceMode()
 		innerState.Ctes = owner
 		innerState.derived = nil
-		producer = &CTEProducer{state: innerState, project: project, Source: &Source{FlatWidth: len(n.Schema()), Materialized: true, Authority: state.Source.Authority, Host: state.Source.Host, Locks: state.Source.Locks}}
+		producer = &CTEProducer{state: innerState, project: project, Source: &Source{FlatWidth: len(n.Schema()), Kind: SourceMaterialized, Authority: state.Source.Authority, Host: state.Source.Host, Locks: state.Source.Locks}}
 		owner.Producers[n.CTE] = producer
 		owner.Order = append(owner.Order, producer)
 	}
@@ -191,7 +191,7 @@ func OpenCTEScan(ctx context.Context, state *State, n *plan.DerivedNode) (Stage,
 	if n.PresenceSlot != 0 {
 		// Presence belongs to this reader occurrence, not the shared producer.
 		// Borrow immutable admitted tuples; no row values are copied.
-		source = &Source{Flat: producer.Source.Flat, FlatWidth: producer.Source.FlatWidth, FlatCount: producer.Source.FlatCount, Materialized: true, Authority: producer.Source.Authority, Host: producer.Source.Host, Locks: producer.Source.Locks}
+		source = &Source{Flat: producer.Source.Flat, FlatWidth: producer.Source.FlatWidth, FlatCount: producer.Source.FlatCount, Kind: SourceMaterialized, Authority: producer.Source.Authority, Host: producer.Source.Host, Locks: producer.Source.Locks}
 		EstablishSourcePresence(source, n.PresenceSlot)
 	}
 	out := Stage{Source: source, Columns: n.Schema(), Selection: []int{}, onFailure: producer.Fail}

@@ -664,7 +664,7 @@ func openWindowNode(ctx context.Context, state *State, n *plan.WindowNode) (out 
 		}
 	}
 	count, width := child.Count(), len(n.Calls)
-	source := &Source{Input: child.Source, Authority: state.Source.Authority, Host: state.Source.Host, Window: true, WindowCount: count, windowWidth: width, WindowValues: make([]sqltype.Value, count*width), Scratch: make([]sqltype.Value, len(n.Schema()))}
+	source := &Source{Input: child.Source, Authority: state.Source.Authority, Host: state.Source.Host, Kind: SourceWindow, WindowCount: count, windowWidth: width, WindowValues: make([]sqltype.Value, count*width), Scratch: make([]sqltype.Value, len(n.Schema()))}
 	source.PresenceSlots, source.PresenceCount = child.Source.PresenceSlots, child.Source.PresenceCount
 	if state.Source != child.Source {
 		source.Sources = []*Source{state.Source}

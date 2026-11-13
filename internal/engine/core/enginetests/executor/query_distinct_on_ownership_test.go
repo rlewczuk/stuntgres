@@ -28,7 +28,7 @@ func TestQueryDistinctOnRequiredCloseAndPrimaryError(t *testing.T) {
 		primary := errors.New("ON key or sort primary")
 		closed := 0
 		inner := &exec.Stage{Source: &exec.Source{Anonymous: [][]sqltype.Value{{one}}}, Columns: schema, Expressions: []expr.Expr{plan.LiteralExpr{Info: expr.Info{Usage: usage}, Value: one}}, Evaluation: exec.Context{}, Finish: func() error { closed++; return closeFailure }}
-		bridge := &exec.Source{Materialized: true, FlatWidth: 1, NestedRoot: &plan.ProjectNode{QuerySchema: schema, Child: &plan.SingletonNode{}}, NestedStage: inner}
+		bridge := &exec.Source{Kind: exec.SourceMaterialized, FlatWidth: 1, NestedRoot: &plan.ProjectNode{QuerySchema: schema, Child: &plan.SingletonNode{}}, NestedStage: inner}
 		source := &exec.Source{Sources: []*exec.Source{bridge}}
 		key := enginetest.QueryProbe(usage, func(c *exec.Context) (sqltype.Value, error) {
 			if phase == "key" {

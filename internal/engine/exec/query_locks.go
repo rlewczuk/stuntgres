@@ -365,10 +365,10 @@ func ArbitrateViewQuery(ctx context.Context, state *State, node plan.Node, child
 	scratch := make([]sqltype.Value, QueryLockRecheckWidth(node, state.Source))
 	evaluation := state.Evaluation(nil)
 	evaluation.Context = nil
-	joined := child.Source.Materialized
+	joined := child.Source.Kind == SourceMaterialized
 	source := child.Source
 	if !joined {
-		source = &Source{Anonymous: [][]sqltype.Value{}, Materialized: true, Occurrences: occurrences, Authority: state.Source.Authority, Host: state.Source.Host}
+		source = &Source{Anonymous: [][]sqltype.Value{}, Kind: SourceMaterialized, Occurrences: occurrences, Authority: state.Source.Authority, Host: state.Source.Host}
 		source.PresenceSlots, source.PresenceCount = child.Source.PresenceSlots, child.Source.PresenceCount
 		source.PresenceConstant = child.Source.PresenceConstant
 	}
@@ -594,10 +594,10 @@ func queryOccurrenceWidth(source *Source) int {
 	if source.Lineage != nil {
 		return queryOccurrenceWidth(source.Lineage.Stage)
 	}
-	if source.Singleton {
+	if source.Kind == SourceSingleton {
 		return 0
 	}
-	if source.Materialized || source.Occurrences != nil {
+	if source.Kind == SourceMaterialized || source.Occurrences != nil {
 		return len(source.Occurrences)
 	}
 	return 1
@@ -610,10 +610,10 @@ func AppendQueryOccurrences(dst []int, source *Source) []int {
 	if source.Lineage != nil {
 		return AppendQueryOccurrences(dst, source.Lineage.Stage)
 	}
-	if source.Singleton {
+	if source.Kind == SourceSingleton {
 		return dst
 	}
-	if source.Materialized || source.Occurrences != nil {
+	if source.Kind == SourceMaterialized || source.Occurrences != nil {
 		return append(dst, source.Occurrences...)
 	}
 	return append(dst, source.Occurrence)
@@ -645,10 +645,10 @@ func AppendQueryProvenance(dst []int, source *Source, index int) []int {
 		}
 		return AppendQueryProvenance(dst, source.Lineage.Stage, index)
 	}
-	if source.Singleton {
+	if source.Kind == SourceSingleton {
 		return dst
 	}
-	if source.Materialized {
+	if source.Kind == SourceMaterialized {
 		width := len(source.Occurrences)
 		return append(dst, source.Provenance[index*width:(index+1)*width]...)
 	}

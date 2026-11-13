@@ -68,7 +68,7 @@ func TestQuerySystemAttributePhysicalFrames(t *testing.T) {
 	// each frame keeps a detached immutable raw-header publication.
 	current := storage.RowVersion{Row: 7, Version: 131072, InsertFullXID: 45}
 	captured := &Source{Ref: child, Committed: []storage.RowVersion{versions[0]}, RawXmax: map[ids.VersionID]uint32{current.Version: 77}}
-	projection := &Source{Anonymous: [][]sqltype.Value{{}}, Materialized: true, FlatCount: 1, Occurrences: []int{0}, Provenance: []int{0}, Versions: []storage.RowVersion{current}}
+	projection := &Source{Anonymous: [][]sqltype.Value{{}}, Kind: SourceMaterialized, FlatCount: 1, Occurrences: []int{0}, Provenance: []int{0}, Versions: []storage.RowVersion{current}}
 	frame := Context{EvalStatement: EvalStatement{Context: context.Background()}, EvalFrame: EvalFrame{Scope: 1, Frame: 1, Query: &State{Source: captured, IdentityReads: true}}}
 	frame.BindQueryIdentity(projection, 0)
 	xid := asyncUnitType(t, sqltype.Xid)
