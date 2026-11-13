@@ -91,7 +91,7 @@ func TestStatementPhases(t *testing.T) {
 	if !SnapshotStatement(analyze) || !ReplacementRead(analyze) || SnapshotTargetAdmission(analyze) || DescribeBeforeSnapshot(analyze) != DescribeOperation || ModifyingTag(analyze) != "" {
 		t.Fatal("ANALYZE phase classification")
 	}
-	if tag, counted, insert, ok := ClassifyCommandTag(analyze, TxIdle); tag != "ANALYZE" || counted || insert || !ok {
+	if tag, counted, insert, ok := StatementTraits(analyze).Completion(TxIdle); tag != "ANALYZE" || counted || insert || !ok {
 		t.Fatal(tag, counted, insert, ok)
 	}
 	if err := ReadOnlyRefusal(analyze, true); err != nil {
@@ -100,7 +100,7 @@ func TestStatementPhases(t *testing.T) {
 	if !SnapshotStatement(call) || !ReplacementRead(call) || SnapshotTargetAdmission(call) || DescribeBeforeSnapshot(call) != DescribeAnalyzed || DescribeAfterSnapshot(call) || !PreparableBody(call) || !ProtocolPlannedStatement(call) || ProtocolPlainSelect(call) || ProtocolHasRows(call, nil) || !ReadOnlyExempt(call) || ModifyingTag(call) != "" {
 		t.Fatal("CALL phase classification")
 	}
-	if tag, counted, insert, ok := ClassifyCommandTag(call, TxIdle); tag != "CALL" || counted || insert || !ok {
+	if tag, counted, insert, ok := StatementTraits(call).Completion(TxIdle); tag != "CALL" || counted || insert || !ok {
 		t.Fatal(tag, counted, insert, ok)
 	}
 	if _, ddl := EventCommand(call); ddl || TransactionalSchemaUtility(&parser.CreateFunction{Procedure: true}) {

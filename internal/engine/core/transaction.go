@@ -494,7 +494,7 @@ func (s *StatementScope) execute(stmt parser.Statement, count int, importFrame F
 		preparedInvocation = true
 		execute = nextExecute
 	}
-	base, counted, insert, ok := session.ClassifyCommandTag(stmt, before)
+	base, counted, insert, ok := session.StatementTraits(stmt).Completion(before)
 	if !ok {
 		return Result{}, sqlstate.New("0A000", "statement command tag is not supported")
 	}

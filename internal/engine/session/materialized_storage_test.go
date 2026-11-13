@@ -19,7 +19,7 @@ func TestMaterializedStorageClassification(t *testing.T) {
 				t.Fatal(err)
 			}
 			s := statements[0]
-			base, counted, insert, ok := ClassifyCommandTag(s, TxIdle)
+			base, counted, insert, ok := StatementTraits(s).Completion(TxIdle)
 			if !ok || base != tc.tag || counted || insert {
 				t.Fatal(base, counted, insert, ok)
 			}
@@ -37,7 +37,7 @@ func TestMaterializedStorageClassification(t *testing.T) {
 			want = "ALTER MATERIALIZED VIEW"
 		}
 		for _, s := range []parser.Statement{&parser.AlterTable{Materialized: materialized}, &parser.AlterTableAllInTablespace{Materialized: materialized}} {
-			base, counted, insert, ok := ClassifyCommandTag(s, TxIdle)
+			base, counted, insert, ok := StatementTraits(s).Completion(TxIdle)
 			if !ok || base != want || counted || insert || ModifyingTag(s) != want {
 				t.Fatal("typed discriminator classification", s, base, counted, insert, ok)
 			}

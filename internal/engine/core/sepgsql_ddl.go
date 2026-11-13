@@ -221,7 +221,7 @@ func (s *CatalogStage) sepgsqlReplace(previous, next catalog.Descriptor) error {
 	if _, relation := previous.(*catalog.Relation); relation {
 		return nil
 	} // Actual semantic relation/column owners emit their source hooks.
-	tag, _, _, _ := session.ClassifyCommandTag(s.statement.Statement, 0)
+	tag, _, _, _ := session.StatementTraits(s.statement.Statement).Completion(0)
 	// DCL, COMMENT, shared projections and internal COW bookkeeping are not
 	// post-alter hooks. This is semantic utility admission, not descriptor churn.
 	if !strings.HasPrefix(tag, "ALTER ") && tag != "CREATE FUNCTION" && tag != "CREATE VIEW" {

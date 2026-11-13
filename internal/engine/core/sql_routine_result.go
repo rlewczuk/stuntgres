@@ -73,7 +73,7 @@ func RoutineCommandTag(statement parser.Statement) string {
 			return "ROLLBACK"
 		}
 	}
-	tag, _, _, _ := session.ClassifyCommandTag(statement, session.TxIdle)
+	tag, _, _, _ := session.StatementTraits(statement).Completion(session.TxIdle)
 	return tag
 }
 

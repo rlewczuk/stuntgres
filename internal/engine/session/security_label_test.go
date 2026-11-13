@@ -11,7 +11,7 @@ import (
 func TestSecurityLabelClassification(t *testing.T) {
 	for _, kind := range []parser.SecurityLabelKind{parser.SecurityLabelKindTable, parser.SecurityLabelKindColumn, parser.SecurityLabelKindAggregate, parser.SecurityLabelKindDomain, parser.SecurityLabelKindEventTrigger, parser.SecurityLabelKindForeignTable, parser.SecurityLabelKindFunction, parser.SecurityLabelKindLargeObject, parser.SecurityLabelKindMaterializedView, parser.SecurityLabelKindLanguage, parser.SecurityLabelKindProcedure, parser.SecurityLabelKindPublication, parser.SecurityLabelKindRoutine, parser.SecurityLabelKindSchema, parser.SecurityLabelKindSequence, parser.SecurityLabelKindType, parser.SecurityLabelKindView, parser.SecurityLabelKindIndex, parser.SecurityLabelKindCollation, parser.SecurityLabelKindConversion, parser.SecurityLabelKindStatistics, parser.SecurityLabelKindTextSearchParser, parser.SecurityLabelKindTextSearchDictionary, parser.SecurityLabelKindTextSearchTemplate, parser.SecurityLabelKindTextSearchConfiguration, parser.SecurityLabelKindAccessMethod, parser.SecurityLabelKindExtension, parser.SecurityLabelKindForeignDataWrapper, parser.SecurityLabelKindServer, parser.SecurityLabelKindDatabase, parser.SecurityLabelKindRole, parser.SecurityLabelKindTablespace, parser.SecurityLabelKindSubscription} {
 		s := &parser.SecurityLabel{Kind: kind}
-		if tag, counted, insert, ok := ClassifyCommandTag(s, TxIdle); tag != "SECURITY LABEL" || counted || insert || !ok {
+		if tag, counted, insert, ok := StatementTraits(s).Completion(TxIdle); tag != "SECURITY LABEL" || counted || insert || !ok {
 			t.Fatal(kind, tag, counted, insert, ok)
 		}
 		if ModifyingTag(s) != "SECURITY LABEL" || ExplicitUtility(s) || TransactionalSchemaUtility(s) {

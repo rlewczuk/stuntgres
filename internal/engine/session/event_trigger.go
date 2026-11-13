@@ -78,7 +78,7 @@ func EventCommand(stmt parser.Statement) (tag string, eligible bool) {
 		}
 		return "CREATE FUNCTION", true
 	case *parser.Publication:
-		tag, _, _, _ = ClassifyCommandTag(stmt, TxIdle)
+		tag, _, _, _ = StatementTraits(stmt).Completion(TxIdle)
 		return tag, true
 	case *parser.CreateTable, *parser.DropTable,
 		*parser.AlterTable, *parser.AlterTableDefault, *parser.AlterTableOf,
@@ -109,7 +109,7 @@ func EventCommand(stmt parser.Statement) (tag string, eligible bool) {
 		*parser.CreateConfiguration, *parser.AlterConfiguration, *parser.DropConfiguration,
 		*parser.CreateParser, *parser.AlterParser, *parser.DropParser,
 		*parser.AlterDefaultPrivileges, *parser.DropOwned, *parser.AlterIndex, *parser.DropIndex, *parser.Reindex:
-		tag, _, _, _ = ClassifyCommandTag(stmt, TxIdle)
+		tag, _, _, _ = StatementTraits(stmt).Completion(TxIdle)
 		return tag, true
 	case *parser.Subscription:
 		return "", false

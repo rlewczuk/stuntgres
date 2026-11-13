@@ -55,6 +55,7 @@ atomically.
 | **session** | One client connection's state: settings, temporary objects, prepared statements, transaction attachment. |
 | **operation** | One client command as the session sees it, with its effective settings and output environment. A command that contains several statements is still one operation. |
 | **statement scope** | The engine-side state of one executing statement (`StatementScope`): its transaction, authority, stage and results. Created at statement start and finished exactly once. |
+| **statement traits** | The facts the engine derives from one statement's syntax alone, before any name is resolved: its completion tag, the command a read-only transaction refuses, its event-trigger tag, and how Describe and the transaction gates treat it (`session.Traits`). `session.StatementTraits` declares them in one clause per parser statement type. |
 | **run** | The private state one multi-phase executor accumulates while it handles one statement or one Restore (`alterTableRun`, `restoreRun`). A run lives in one function call and is never shared or published. |
 | **transaction owner** | The record that holds one transaction's private rows, journal, snapshot roots and savepoints (`TransactionOwner`). |
 | **admission** | The checked decision to let something proceed: a statement entering its transaction, a connection entering a database, a restore statement being accepted. Admission is granted once and released explicitly. |

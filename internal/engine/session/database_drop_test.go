@@ -25,7 +25,7 @@ func TestDatabaseDropClassification(t *testing.T) {
 	if err := ReadOnlyRefusal(statement, true); err == nil || err.Error() != "stuntgres: cannot execute DROP DATABASE in a read-only transaction" {
 		t.Fatal("DROP lost read-only classification", err)
 	}
-	tag, _, _, _ := ClassifyCommandTag(statement, TxIdle)
+	tag, _, _, _ := StatementTraits(statement).Completion(TxIdle)
 	if tag != "DROP DATABASE" {
 		t.Fatal("DROP command tag", tag)
 	}

@@ -21,7 +21,7 @@ func TestClusterUtilityClassification(t *testing.T) {
 		if _, eligible := session.EventCommand(c); eligible {
 			t.Fatal("CLUSTER fabricated a DDL event")
 		}
-		if tag, counted, insert, ok := session.ClassifyCommandTag(c, session.TxIdle); tag != "CLUSTER" || counted || insert || !ok {
+		if tag, counted, insert, ok := session.StatementTraits(c).Completion(session.TxIdle); tag != "CLUSTER" || counted || insert || !ok {
 			t.Fatal(tag, counted, insert, ok)
 		}
 	}

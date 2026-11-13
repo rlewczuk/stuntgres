@@ -18,7 +18,7 @@ func TestAlterSystemEligibility(t *testing.T) {
 	if session.ModifyingTag(stmt) != "" || !session.ExplicitUtility(stmt) || session.SnapshotStatement(stmt) || session.TransactionalSchemaUtility(stmt) || session.DescribeBeforeSnapshot(stmt) != session.DescribeEmpty {
 		t.Fatal("external utility classification")
 	}
-	if tag, _, _, ok := session.ClassifyCommandTag(stmt, session.TxIdle); !ok || tag != "ALTER SYSTEM" {
+	if tag, _, _, ok := session.StatementTraits(stmt).Completion(session.TxIdle); !ok || tag != "ALTER SYSTEM" {
 		t.Fatal(tag, ok)
 	}
 	for _, tc := range []struct {
