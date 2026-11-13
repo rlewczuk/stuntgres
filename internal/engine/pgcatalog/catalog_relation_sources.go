@@ -8,6 +8,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
+const DBRoleSettingOID ids.OID = 2964
+
 func capturePGIndex(in Input) ([][]sqltype.Value, error) {
 	ctx, view := in.Context, in.Catalog
 	source := in.Source

@@ -7,6 +7,9 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
+const AvailableExtensionsOID ids.OID = 12081
+const AvailableExtensionVersionsOID ids.OID = 12085
+
 // The initialization-only registry supplies availability; the captured catalog
 // supplies installed state. Neither target-schema visibility nor provider calls
 // participate in this metadata projection.

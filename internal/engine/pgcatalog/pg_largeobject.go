@@ -8,6 +8,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
+const LargeObjectOID ids.OID = 2613
+
 func capturePGLargeObjectMetadata(in Input) ([][]sqltype.Value, error) {
 	rows := make([][]sqltype.Value, 0)
 	for _, descriptor := range in.Catalog.Descriptors() {

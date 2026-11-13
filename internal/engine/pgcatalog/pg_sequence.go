@@ -2,8 +2,11 @@ package pgcatalog
 
 import (
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqltype"
 )
+
+const SequenceOID ids.OID = 2224
 
 // capturePGSequence reads only immutable definitions. The retained committed
 // snapshot and current owner's overlay are distinct authorities: an override

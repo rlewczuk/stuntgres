@@ -6,6 +6,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
+const DescriptionOID ids.OID = 2609
+
 // Projection coverage is deliberately broader than legacy obj_description.
 // Inquiry dispatch and COMMENT target support remain their owning authorities.
 func Description(d catalog.Descriptor, sub int32) string {

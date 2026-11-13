@@ -3,10 +3,13 @@ package pgcatalog
 import (
 	"math"
 	"stuntgres/internal/engine/authorization"
+	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqltype"
 
 	"stuntgres/internal/sqlstate"
 )
+
+const GroupOID ids.OID = 12008
 
 // Project only current NOLOGIN identities and their direct membership records
 // from the statement's immutable role root. Options and credentials are not read.

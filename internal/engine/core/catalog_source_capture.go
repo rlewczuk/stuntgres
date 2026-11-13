@@ -23,12 +23,12 @@ func admitScalarStatsGetters(auth AuthorizationView, oid ids.OID, uses []int) er
 	var procedures []ids.OID
 	switch oid {
 	case pgcatalog.StatBGWriterOID:
-		procedures = []ids.OID{2772, 2773, 2859, 3075}
+		procedures = []ids.OID{procPgStatGetBgwriterBufWrittenClean, procPgStatGetBgwriterMaxwrittenClean, procPgStatGetBufAlloc, procPgStatGetBgwriterStatResetTime}
 	case pgcatalog.StatCheckpointerOID:
-		procedures = []ids.OID{2769, 2770, 6377, 6327, 6328, 6329, 3160, 3161, 2771, 6366, 6314}
+		procedures = []ids.OID{procPgStatGetCheckpointerNumTimed, procPgStatGetCheckpointerNumRequested, procPgStatGetCheckpointerNumPerformed, procPgStatGetCheckpointerRestartpointsTimed, procPgStatGetCheckpointerRestartpointsRequested, procPgStatGetCheckpointerRestartpointsPerformed, procPgStatGetCheckpointerWriteTime, procPgStatGetCheckpointerSyncTime, procPgStatGetCheckpointerBuffersWritten, procPgStatGetCheckpointerSlruWritten, procPgStatGetCheckpointerStatResetTime}
 	case pgcatalog.StatXactUserFunctionsOID:
 		// VOLATILE target expressions survive ordinary projection pruning.
-		procedures, uses = []ids.OID{3046, 3047, 3048}, nil
+		procedures, uses = []ids.OID{procPgStatGetXactFunctionCalls, procPgStatGetXactFunctionTotalTime, procPgStatGetXactFunctionSelfTime}, nil
 	default:
 		return fmt.Errorf("stuntgres: invalid scalar statistics source")
 	}
@@ -52,7 +52,7 @@ func admitScalarStatsGetters(auth AuthorizationView, oid ids.OID, uses []int) er
 }
 
 func admitFunctionStatsGetters(auth AuthorizationView, mask uint8) error {
-	for i, oid := range [...]ids.OID{2978, 2979, 2980} {
+	for i, oid := range [...]ids.OID{procPgStatGetFunctionCalls, procPgStatGetFunctionTotalTime, procPgStatGetFunctionSelfTime} {
 		if mask&(1<<i) == 0 {
 			continue
 		}
@@ -74,7 +74,7 @@ func (e *Engine) openCatalogSourceLocked(scope *StatementScope, ref ids.ObjectRe
 	if oid == pgcatalog.LocksOID {
 		return e.capturePGLocksLocked(scope.Op.Context(), ref, source)
 	}
-	if oid == 12048 {
+	if oid == pgcatalog.SequencesOID {
 		result, err := e.capturePGSequencesLocked(scope, ref, source)
 		e.Mu.Unlock()
 		return result, err
@@ -122,11 +122,11 @@ func (e *Engine) openCatalogSourceLocked(scope *StatementScope, ref ids.ObjectRe
 		}
 		// View/column SELECT was admitted by the common query manifest. Check
 		// current backing EXECUTE before even configuring the session Reader.
-		procedure := ids.OID(3195)
+		procedure := ids.OID(procPgStatGetArchiver)
 		if oid == pgcatalog.StatSLRUOID {
-			procedure = 2306
+			procedure = procPgStatGetSlru
 		} else if oid == pgcatalog.StatWALOID {
-			procedure = 1136
+			procedure = procPgStatGetWal
 		}
 		if err := auth.Check(access.Requirement{Object: auth.Ref(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: procedure}), Privileges: authorization.ExecutePrivilege}); err != nil {
 			e.Mu.Unlock()
@@ -150,9 +150,9 @@ func (e *Engine) openCatalogSourceLocked(scope *StatementScope, ref ids.ObjectRe
 			e.Mu.Unlock()
 			return nil, err
 		}
-		procedure := ids.OID(6014)
+		procedure := ids.OID(procPgShowReplicationOriginStatus)
 		if oid == pgcatalog.ReplicationSlotsOID {
-			procedure = 3781
+			procedure = procPgGetReplicationSlots
 		}
 		// The common manifest admits view/column SELECT independently.
 		if err := auth.Check(access.Requirement{Object: auth.Ref(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: procedure}), Privileges: authorization.ExecutePrivilege}); err != nil {
@@ -175,7 +175,7 @@ func (e *Engine) openCatalogSourceLocked(scope *StatementScope, ref ids.ObjectRe
 		}
 		// SELECT uses the common column manifest. The backing routine has
 		// independent current EXECUTE authority, including held statements.
-		if err := auth.Check(access.Requirement{Object: auth.Ref(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 6118}), Privileges: authorization.ExecutePrivilege}); err != nil {
+		if err := auth.Check(access.Requirement{Object: auth.Ref(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: procPgStatGetSubscription}), Privileges: authorization.ExecutePrivilege}); err != nil {
 			e.Mu.Unlock()
 			return nil, err
 		}
@@ -190,7 +190,7 @@ func (e *Engine) openCatalogSourceLocked(scope *StatementScope, ref ids.ObjectRe
 			e.Mu.Unlock()
 			return nil, err
 		}
-		if err := auth.Check(access.Requirement{Object: auth.Ref(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 6231}), Privileges: authorization.ExecutePrivilege}); err != nil {
+		if err := auth.Check(access.Requirement{Object: auth.Ref(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: procPgStatGetSubscriptionStats}), Privileges: authorization.ExecutePrivilege}); err != nil {
 			e.Mu.Unlock()
 			return nil, err
 		}
@@ -280,21 +280,21 @@ func (e *Engine) openCatalogSourceLocked(scope *StatementScope, ref ids.ObjectRe
 			e.Mu.Unlock()
 			return nil, err
 		}
-		procedure := ids.OID(5052)
+		procedure := ids.OID(procPgGetShmemAllocations)
 		if oid == pgcatalog.ShmemAllocationsNUMAOID {
-			procedure = 4100
+			procedure = procPgGetShmemAllocationsNuma
 		} else if oid == pgcatalog.AIOSOID {
-			procedure = 6399
+			procedure = procPgGetAios
 		} else if oid == pgcatalog.BackendMemoryContextsOID {
-			procedure = 2282
+			procedure = procPgGetBackendMemoryContexts
 		} else if oid == pgcatalog.ConfigOID {
-			procedure = 3400
+			procedure = procPgConfig
 		} else if oid == pgcatalog.FileSettingsOID {
-			procedure = 3329
+			procedure = procPgShowAllFileSettings
 		} else if oid == pgcatalog.IdentFileMappingsOID {
-			procedure = 6250
+			procedure = procPgIdentFileMappings
 		} else if oid == pgcatalog.HBAFileRulesOID {
-			procedure = 3401
+			procedure = procPgHbaFileRules
 		}
 		// The common query manifest has already admitted view SELECT. Its
 		// backing routine has independent current EXECUTE authority; no
@@ -393,13 +393,13 @@ func (e *Engine) openCatalogSourceLocked(scope *StatementScope, ref ids.ObjectRe
 	case pgcatalog.PreparedStatementsOID:
 		runtime.PreparedStatements = PayloadOf(scope.Op.Session).PreparedSQL
 		unlockBefore = true
-	case 12081, 12085:
+	case pgcatalog.AvailableExtensionsOID, pgcatalog.AvailableExtensionVersionsOID:
 		in.Catalog = scope.Inquiry.CommentCatalog
 		unlockBefore = true
-	case 12004, 12005:
+	case pgcatalog.TimezoneAbbrevsOID, pgcatalog.TimezoneNamesOID:
 		runtime.Input = scope.Input
 		unlockBefore = true
-	case ids.RoleClassID, pgcatalog.AuthMembersOID, 12014, 12007, 12008, pgcatalog.ShadowOID:
+	case ids.RoleClassID, pgcatalog.AuthMembersOID, pgcatalog.UserOID, pgcatalog.RolesOID, pgcatalog.GroupOID, pgcatalog.ShadowOID:
 		in.Catalog, in.Roles = scope.Inquiry.CommentCatalog, scope.Inquiry.commentRoles
 		in.RoleSettings = catalogRoleSettings{settings: scope.Inquiry.deparseAuth.RoleRecord.Settings}
 		unlockBefore = true
@@ -470,13 +470,13 @@ func (e *Engine) openCatalogSourceLocked(scope *StatementScope, ref ids.ObjectRe
 		}
 		runtime.Auth = auth
 		in.Catalog, in.Roles = auth.Catalog, auth.Roles
-	case 2964:
+	case pgcatalog.DBRoleSettingOID:
 		in.Catalog, in.Roles = scope.Inquiry.CommentCatalog, scope.Inquiry.commentRoles
 		in.RoleSettings = catalogRoleSettings{settings: scope.Inquiry.deparseAuth.RoleRecord.Settings}
 		unlockBefore = true
-	case 2396:
+	case pgcatalog.ShdescriptionOID:
 		in.Roles = scope.Inquiry.commentRoles
-	case 2224:
+	case pgcatalog.SequenceOID:
 		runtime.SequenceBase = e.Catalog.State
 		if scope.Owner.SequenceCatalog != nil {
 			runtime.SequenceBase = scope.Owner.SequenceCatalog
@@ -484,9 +484,9 @@ func (e *Engine) openCatalogSourceLocked(scope *StatementScope, ref ids.ObjectRe
 		runtime.SequenceOwn = scope.PendingCatalog()
 	default:
 		switch oid {
-		case 2609, 3079, ids.ParameterClassID:
+		case pgcatalog.DescriptionOID, pgcatalog.ExtensionOID, ids.ParameterClassID:
 			in.Catalog = scope.Inquiry.CommentCatalog
-		case 2613:
+		case pgcatalog.LargeObjectOID:
 			// Page reads share the active LO query frontier. A fresh VOLATILE
 			// body includes its argument effects; the outer inquiry stays frozen.
 			in.Catalog = scope.largeObjectRead
@@ -502,7 +502,7 @@ func (e *Engine) openCatalogSourceLocked(scope *StatementScope, ref ids.ObjectRe
 			sharedRoles = scope.Inquiry.deparseAuth.RoleRecord
 			in.Roles = e.RoleStore.Read(&e.Catalog.Owner, in.Catalog, sharedRoles)
 		}
-		if oid == 12002 {
+		if oid == pgcatalog.IndexesOID {
 			auth, err := e.AuthorizationLocked(scope.Op)
 			if err != nil {
 				e.Mu.Unlock()
@@ -512,7 +512,7 @@ func (e *Engine) openCatalogSourceLocked(scope *StatementScope, ref ids.ObjectRe
 			auth.Recapture(auth.Catalog)
 			runtime.Auth, in.Roles = auth, auth.Roles
 		}
-		if oid == 12006 || oid == 12000 || oid == pgcatalog.RulesOID {
+		if oid == pgcatalog.MatviewsOID || oid == pgcatalog.ViewsOID || oid == pgcatalog.RulesOID {
 			runtime.Presentation = stored.Presentation{Deparse: true, Path: scope.Inquiry.DeparsePath, Output: scope.Output, NonstandardStrings: scope.Op.NonstandardStrings}
 			runtime.Temporary = CatalogSourceTemporaryOwner(scope.Inquiry.deparseAuth)
 		}

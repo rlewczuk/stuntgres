@@ -7,6 +7,9 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
+const MatviewsOID ids.OID = 12006
+const ViewsOID ids.OID = 12000
+
 // Only the represented builtins are classified here. catalogRelation is a
 // virtual-source implementation kind, not a PostgreSQL table/view classifier.
 func SummaryTable(oid ids.OID) bool {

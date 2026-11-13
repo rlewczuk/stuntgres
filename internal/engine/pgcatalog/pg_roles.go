@@ -2,8 +2,11 @@ package pgcatalog
 
 import (
 	"math"
+	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqltype"
 )
+
+const RolesOID ids.OID = 12007
 
 // Project the statement's immutable role root. All role attributes are direct;
 // neither membership edges nor credential material participate in this view.

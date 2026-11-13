@@ -4,9 +4,13 @@ import (
 	"fmt"
 	"strings"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
+
+const TimezoneAbbrevsOID ids.OID = 12004
+const TimezoneNamesOID ids.OID = 12005
 
 // Called after releasing the engine mutex. The immutable descriptor and captured
 // input belong to this execution; provider loading never extends catalog locks.

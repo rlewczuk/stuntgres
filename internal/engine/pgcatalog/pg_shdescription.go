@@ -2,8 +2,11 @@ package pgcatalog
 
 import (
 	"math"
+	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqltype"
 )
+
+const ShdescriptionOID ids.OID = 2396
 
 // Shared comments follow principal identities, not database-local descriptors.
 // The caller supplies the statement's saved RoleRead, including nested views.

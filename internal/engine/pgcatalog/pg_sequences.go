@@ -8,6 +8,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
+const SequencesOID ids.OID = 12048
+
 // PGSequencesInput holds what the pg_sequences rows read. Err is the
 // statement's cancellation check, called before each definition. Visit walks
 // the sequence definitions (the retained base with the owner's overlay

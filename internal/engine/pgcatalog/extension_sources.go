@@ -11,6 +11,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
+const ExtensionOID ids.OID = 3079
+
 func captureExtensionCatalog(in Input) ([][]sqltype.Value, error) {
 	ctx := in.Context
 	view := in.Catalog
