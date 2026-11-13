@@ -14,7 +14,7 @@ import (
 )
 
 // familyStatements is the composition's Statements: the family cases of both
-// dispatch switches, in their historical order.
+// dispatch switches, with identical schema handlers grouped together.
 type familyStatements struct{}
 
 var _ core.Statements = familyStatements{}
@@ -26,26 +26,20 @@ func (familyStatements) Execute(e *core.Engine, scope *core.StatementScope, stmt
 		return dispatched(viewcmds.ExecuteTrigger(e, scope, stmt, count))
 	case *parser.CreateFunction, *parser.CreateAggregate:
 		return dispatched(schemacmds.ExecuteSQLRoutineDDL(e, scope, stmt, count))
-	case *parser.Subscription, *parser.Publication:
-		result, err := schemacmds.ExecuteSchema(e, scope, op, stmt, count, scope.Input)
-		if err == nil {
-			scope.CompleteUtility()
-		}
-		return result, true, err
-	case *parser.CreateTemplate, *parser.AlterTemplate, *parser.DropTemplate, *parser.CreateEventTrigger, *parser.AlterEventTrigger, *parser.DropEventTrigger, *parser.CreateDictionary, *parser.AlterDictionary, *parser.DropDictionary,
+	case *parser.Subscription, *parser.Publication,
+		*parser.CreateTemplate, *parser.AlterTemplate, *parser.DropTemplate, *parser.CreateEventTrigger, *parser.AlterEventTrigger, *parser.DropEventTrigger, *parser.CreateDictionary, *parser.AlterDictionary, *parser.DropDictionary,
 		*parser.CreateParser, *parser.AlterParser, *parser.DropParser,
-		*parser.CreateConfiguration, *parser.AlterConfiguration, *parser.DropConfiguration:
+		*parser.CreateConfiguration, *parser.AlterConfiguration, *parser.DropConfiguration,
+		*parser.CreateStatistics, *parser.DropStatistics, *parser.AlterStatisticsTarget, *parser.AlterStatisticsRename, *parser.AlterStatisticsSchema,
+		*parser.CreateSchema, *parser.CreateLanguage, *parser.AlterLanguage, *parser.DropLanguage, *parser.AlterSchema, *parser.DropSchema, *parser.CreateComposite, *parser.AlterType, *parser.DropType, *parser.CreateDomain, *parser.DropDomain, *parser.CreateCollation, *parser.AlterCollation, *parser.DropCollation, *parser.CreateConversion, *parser.AlterConversion, *parser.DropConversion,
+		*parser.CreateAccessMethod, *parser.DropAccessMethod,
+		*parser.CreateTransform, *parser.DropTransform,
+		*parser.CreateCast, *parser.DropCast, *parser.CreateOperator, *parser.AlterOperator, *parser.DropOperator, *parser.DropRoutine, *parser.AlterRoutine, *parser.CreateOperatorFamily, *parser.AlterOperatorFamily, *parser.DropOperatorFamily, *parser.CreateOperatorClass, *parser.AlterOperatorClass, *parser.DropOperatorClass:
 		result, err := schemacmds.ExecuteSchema(e, scope, op, stmt, count, scope.Input)
-		if err == nil {
-			scope.CompleteUtility()
-		}
-		return result, true, err
+		return completed(scope, result, err)
 	case *parser.ForeignDDL:
 		result, err := schemacmds.ExecuteForeignDDL(e, scope, stmt.(*parser.ForeignDDL), count)
-		if err == nil {
-			scope.CompleteUtility()
-		}
-		return result, true, err
+		return completed(scope, result, err)
 	case *parser.CreateDatabaseStmt:
 		return dispatched(rolecmds.ExecuteCreateDatabase(e, scope, stmt.(*parser.CreateDatabaseStmt), count))
 	case *parser.DropDatabaseStmt:
@@ -116,10 +110,7 @@ func (familyStatements) Execute(e *core.Engine, scope *core.StatementScope, stmt
 		} else {
 			result, err = typecmds.ExecuteAlterDomain(e, scope, domain, count)
 		}
-		if err == nil {
-			scope.CompleteUtility()
-		}
-		return result, true, err
+		return completed(scope, result, err)
 	case *parser.AlterComposite:
 		return dispatched(typecmds.ExecuteAlterComposite(e, scope, op, stmt.(*parser.AlterComposite), count))
 	case *parser.Comment:
@@ -127,64 +118,19 @@ func (familyStatements) Execute(e *core.Engine, scope *core.StatementScope, stmt
 			return dispatched(tablecmds.ExecuteSequenceComment(e, scope, c, count))
 		}
 		result, err := schemacmds.ExecuteComment(e, scope, stmt.(*parser.Comment), count)
-		if err == nil {
-			scope.CompleteUtility()
-		}
-		return result, true, err
-	case *parser.CreateStatistics, *parser.DropStatistics, *parser.AlterStatisticsTarget, *parser.AlterStatisticsRename, *parser.AlterStatisticsSchema:
-		result, err := schemacmds.ExecuteSchema(e, scope, op, stmt, count, scope.Input)
-		if err == nil {
-			scope.CompleteUtility()
-		}
-		return result, true, err
-	case *parser.CreateSchema, *parser.CreateLanguage, *parser.AlterLanguage, *parser.DropLanguage, *parser.AlterSchema, *parser.DropSchema, *parser.CreateComposite, *parser.AlterType, *parser.DropType, *parser.CreateDomain, *parser.DropDomain, *parser.CreateCollation, *parser.AlterCollation, *parser.DropCollation, *parser.CreateConversion, *parser.AlterConversion, *parser.DropConversion:
-		result, err := schemacmds.ExecuteSchema(e, scope, op, stmt, count, scope.Input)
-		if err == nil {
-			scope.CompleteUtility()
-		}
-		return result, true, err
-	case *parser.CreateAccessMethod, *parser.DropAccessMethod:
-		result, err := schemacmds.ExecuteSchema(e, scope, op, stmt, count, scope.Input)
-		if err == nil {
-			scope.CompleteUtility()
-		}
-		return result, true, err
-	case *parser.CreateTransform, *parser.DropTransform:
-		result, err := schemacmds.ExecuteSchema(e, scope, op, stmt, count, scope.Input)
-		if err == nil {
-			scope.CompleteUtility()
-		}
-		return result, true, err
-	case *parser.CreateCast, *parser.DropCast, *parser.CreateOperator, *parser.AlterOperator, *parser.DropOperator, *parser.DropRoutine, *parser.AlterRoutine, *parser.CreateOperatorFamily, *parser.AlterOperatorFamily, *parser.DropOperatorFamily, *parser.CreateOperatorClass, *parser.AlterOperatorClass, *parser.DropOperatorClass:
-		result, err := schemacmds.ExecuteSchema(e, scope, op, stmt, count, scope.Input)
-		if err == nil {
-			scope.CompleteUtility()
-		}
-		return result, true, err
+		return completed(scope, result, err)
 	case *parser.RenameRole:
 		result, err := rolecmds.ExecuteRoleRename(e, scope, stmt.(*parser.RenameRole), count)
-		if err == nil {
-			scope.CompleteUtility()
-		}
-		return result, true, err
+		return completed(scope, result, err)
 	case *parser.AlterRoleSettings:
 		result, err := rolecmds.ExecuteRoleSettings(e, scope, stmt.(*parser.AlterRoleSettings), count)
-		if err == nil {
-			scope.CompleteUtility()
-		}
-		return result, true, err
+		return completed(scope, result, err)
 	case *parser.AlterDatabaseSettings:
 		result, err := rolecmds.ExecuteDatabaseSettings(e, scope, stmt.(*parser.AlterDatabaseSettings), count)
-		if err == nil {
-			scope.CompleteUtility()
-		}
-		return result, true, err
+		return completed(scope, result, err)
 	case *parser.CreateRole, *parser.AlterRole:
 		result, err := rolecmds.ExecuteRoleAttributes(e, scope, stmt, count)
-		if err == nil {
-			scope.CompleteUtility()
-		}
-		return result, true, err
+		return completed(scope, result, err)
 	case *parser.ObjectGrant:
 		grant := stmt.(*parser.ObjectGrant)
 		if session.ForeignGrantKind(grant.Kind) {
@@ -203,10 +149,7 @@ func (familyStatements) Execute(e *core.Engine, scope *core.StatementScope, stmt
 			}
 		}
 		result, err := rolecmds.ExecuteRole(e, op, stmt, count, !scope.Owner.InBlock())
-		if err == nil {
-			scope.CompleteUtility()
-		}
-		return result, true, err
+		return completed(scope, result, err)
 	}
 	return core.Result{}, false, nil
 }
@@ -246,5 +189,13 @@ func (familyStatements) ExecuteLocked(e *core.Engine, scope *core.StatementScope
 
 // dispatched reports a statement as handled with its handler's outcome.
 func dispatched(result core.Result, err error) (core.Result, bool, error) {
+	return result, true, err
+}
+
+// completed marks a successful utility as complete and reports it handled.
+func completed(scope *core.StatementScope, result core.Result, err error) (core.Result, bool, error) {
+	if err == nil {
+		scope.CompleteUtility()
+	}
 	return result, true, err
 }
