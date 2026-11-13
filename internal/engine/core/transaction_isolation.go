@@ -138,11 +138,12 @@ func (s *StatementScope) snapshotExecutionAdmission(stmt parser.Statement) error
 }
 
 func (s *StatementScope) snapshotPhase(stmt parser.Statement) error {
-	if !session.SnapshotStatement(stmt) {
+	traits := session.StatementTraits(stmt)
+	if !traits.SnapshotStatement {
 		return nil
 	}
 	previous := s.snap.targetAdmission
-	s.snap.targetAdmission = session.SnapshotTargetAdmission(stmt)
+	s.snap.targetAdmission = traits.SnapshotTargetAdmission
 	defer func() { s.snap.targetAdmission = previous }()
 	return s.snapshotDataPhaseForUtility(stmt)
 }

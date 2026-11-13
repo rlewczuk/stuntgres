@@ -15,7 +15,7 @@ import (
 
 func TestAlterSystemEligibility(t *testing.T) {
 	stmt := &parser.AlterSystem{Action: parser.AlterSystemActionResetAll}
-	if session.StatementTraits(stmt).ModifyingTag() != "" || !session.StatementTraits(stmt).ExplicitUtility || session.SnapshotStatement(stmt) || session.StatementTraits(stmt).TransactionalSchemaUtility || session.DescribeBeforeSnapshot(stmt) != session.DescribeEmpty {
+	if session.StatementTraits(stmt).ModifyingTag() != "" || !session.StatementTraits(stmt).ExplicitUtility || session.StatementTraits(stmt).SnapshotStatement || session.StatementTraits(stmt).TransactionalSchemaUtility || session.DescribeBeforeSnapshot(stmt) != session.DescribeEmpty {
 		t.Fatal("external utility classification")
 	}
 	if tag, _, _, ok := session.StatementTraits(stmt).Completion(session.TxIdle); !ok || tag != "ALTER SYSTEM" {

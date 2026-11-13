@@ -88,7 +88,7 @@ func TestDatabaseAlterClassification(t *testing.T) {
 func TestStatementPhases(t *testing.T) {
 	call := &parser.Call{}
 	analyze := &parser.Analyze{}
-	if !SnapshotStatement(analyze) || !ReplacementRead(analyze) || SnapshotTargetAdmission(analyze) || DescribeBeforeSnapshot(analyze) != DescribeOperation || StatementTraits(analyze).ModifyingTag() != "" {
+	if !StatementTraits(analyze).SnapshotStatement || !StatementTraits(analyze).ReplacementRead || StatementTraits(analyze).SnapshotTargetAdmission || DescribeBeforeSnapshot(analyze) != DescribeOperation || StatementTraits(analyze).ModifyingTag() != "" {
 		t.Fatal("ANALYZE phase classification")
 	}
 	if tag, counted, insert, ok := StatementTraits(analyze).Completion(TxIdle); tag != "ANALYZE" || counted || insert || !ok {
@@ -97,7 +97,7 @@ func TestStatementPhases(t *testing.T) {
 	if err := ReadOnlyRefusal(analyze, true); err != nil {
 		t.Fatal("ANALYZE is permitted in read-only transactions", err)
 	}
-	if !SnapshotStatement(call) || !ReplacementRead(call) || SnapshotTargetAdmission(call) || DescribeBeforeSnapshot(call) != DescribeAnalyzed || DescribeAfterSnapshot(call) || !PreparableBody(call) || !ProtocolPlannedStatement(call) || ProtocolPlainSelect(call) || ProtocolHasRows(call, nil) || !StatementTraits(call).ReadOnlyExempt || StatementTraits(call).ModifyingTag() != "" {
+	if !StatementTraits(call).SnapshotStatement || !StatementTraits(call).ReplacementRead || StatementTraits(call).SnapshotTargetAdmission || DescribeBeforeSnapshot(call) != DescribeAnalyzed || DescribeAfterSnapshot(call) || !PreparableBody(call) || !ProtocolPlannedStatement(call) || ProtocolPlainSelect(call) || ProtocolHasRows(call, nil) || !StatementTraits(call).ReadOnlyExempt || StatementTraits(call).ModifyingTag() != "" {
 		t.Fatal("CALL phase classification")
 	}
 	if tag, counted, insert, ok := StatementTraits(call).Completion(TxIdle); tag != "CALL" || counted || insert || !ok {
@@ -111,13 +111,13 @@ func TestStatementPhases(t *testing.T) {
 			t.Fatalf("%T missing from the transactional definition journal", stmt)
 		}
 	}
-	if !SnapshotStatement(&parser.Select{}) || SnapshotStatement(&parser.CreateTable{}) {
+	if !StatementTraits(&parser.Select{}).SnapshotStatement || StatementTraits(&parser.CreateTable{}).SnapshotStatement {
 		t.Fatal("snapshot statements")
 	}
-	if !SnapshotTargetAdmission(&parser.Copy{From: true}) || SnapshotTargetAdmission(&parser.Copy{}) || !SnapshotTargetAdmission(&parser.Merge{}) || SnapshotTargetAdmission(&parser.Select{}) {
+	if !StatementTraits(&parser.Copy{From: true}).SnapshotTargetAdmission || StatementTraits(&parser.Copy{}).SnapshotTargetAdmission || !StatementTraits(&parser.Merge{}).SnapshotTargetAdmission || StatementTraits(&parser.Select{}).SnapshotTargetAdmission {
 		t.Fatal("snapshot target admission")
 	}
-	if !ReplacementRead(&parser.Truncate{}) || !ReplacementRead(&parser.Comment{Kind: parser.CommentColumn}) || !ReplacementRead(&parser.Comment{Kind: parser.CommentView}) || ReplacementRead(&parser.Comment{Kind: parser.CommentSequence}) || ReplacementRead(&parser.CreateTable{}) {
+	if !StatementTraits(&parser.Truncate{}).ReplacementRead || !StatementTraits(&parser.Comment{Kind: parser.CommentColumn}).ReplacementRead || !StatementTraits(&parser.Comment{Kind: parser.CommentView}).ReplacementRead || StatementTraits(&parser.Comment{Kind: parser.CommentSequence}).ReplacementRead || StatementTraits(&parser.CreateTable{}).ReplacementRead {
 		t.Fatal("replacement reads")
 	}
 	for stmt, want := range map[parser.Statement]DescribeClass{

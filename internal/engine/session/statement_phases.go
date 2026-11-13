@@ -2,37 +2,6 @@ package session
 
 import "stuntgres/internal/parser"
 
-// SnapshotStatement reports whether stmt takes a statement snapshot before
-// its data phase.
-func SnapshotStatement(stmt parser.Statement) bool {
-	switch stmt.(type) {
-	case *parser.Analyze, *parser.Call, *parser.Copy, *parser.Select, *parser.DeclareCursor, *parser.CreateQueryTable, *parser.RefreshMaterializedView, *parser.Insert, *parser.Update, *parser.Delete, *parser.Merge:
-		return true
-	}
-	return false
-}
-
-// SnapshotTargetAdmission reports whether stmt's snapshot also admits its
-// write targets: DML and COPY FROM.
-func SnapshotTargetAdmission(stmt parser.Statement) bool {
-	if copy, ok := stmt.(*parser.Copy); ok {
-		return copy.From
-	}
-	return parser.ModifyingStatement(stmt)
-}
-
-// ReplacementRead reports whether stmt, outside a transaction, holds the
-// catalog-replacement read fence for its whole run.
-func ReplacementRead(stmt parser.Statement) bool {
-	switch s := stmt.(type) {
-	case *parser.Analyze, *parser.Explain, *parser.Call, *parser.Copy, *parser.Insert, *parser.Update, *parser.Select, *parser.Delete, *parser.Merge, *parser.Discard, *parser.Truncate:
-		return true
-	case *parser.Comment:
-		return s.Kind == parser.CommentTable || s.Kind == parser.CommentView || s.Kind == parser.CommentForeignTable || s.Kind == parser.CommentColumn || s.Kind == parser.CommentIndex || s.Kind == parser.CommentTrigger
-	}
-	return false
-}
-
 // DescribeClass is how Describe answers a statement without binding it.
 type DescribeClass uint8
 

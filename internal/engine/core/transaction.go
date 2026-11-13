@@ -293,7 +293,7 @@ func (s *StatementScope) Gate(stmt parser.Statement) error {
 	t.Mu.Lock()
 	idle := t.State == session.TxIdle
 	t.Mu.Unlock()
-	if idle && session.ReplacementRead(stmt) {
+	if idle && session.StatementTraits(stmt).ReplacementRead {
 		e.ReplacementMu.RLock()
 		s.ReplacementRead = true
 	}

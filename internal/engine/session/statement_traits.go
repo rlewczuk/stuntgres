@@ -101,6 +101,15 @@ type Traits struct {
 	OutsideBlock  string
 	foreignAction string
 	foreignSuffix string
+	// SnapshotStatement: the statement takes a statement snapshot before its
+	// data phase.
+	SnapshotStatement bool
+	// SnapshotTargetAdmission: the statement's snapshot also admits its write
+	// targets (DML and COPY FROM).
+	SnapshotTargetAdmission bool
+	// ReplacementRead: outside a transaction the statement holds the
+	// catalog-replacement read fence for its whole run.
+	ReplacementRead bool
 }
 
 func (t Traits) tagText(tag string) string {
@@ -146,19 +155,19 @@ func (t Traits) EventCommand() (tag string, eligible bool) {
 func StatementTraits(stmt parser.Statement) (t Traits) {
 	switch s := stmt.(type) {
 	case *parser.Explain:
-		t = Traits{tag: "EXPLAIN"}
+		t = Traits{tag: "EXPLAIN", ReplacementRead: true}
 	case *parser.Call:
-		t = Traits{tag: "CALL", ReadOnlyExempt: true}
+		t = Traits{tag: "CALL", ReadOnlyExempt: true, SnapshotStatement: true, ReplacementRead: true}
 	case *parser.Insert:
-		t = Traits{tag: "INSERT", Counted: true, InsertTag: true, modifyingTag: "INSERT", ReadOnlyExempt: true}
+		t = Traits{tag: "INSERT", Counted: true, InsertTag: true, modifyingTag: "INSERT", ReadOnlyExempt: true, SnapshotStatement: true, SnapshotTargetAdmission: true, ReplacementRead: true}
 	case *parser.Update:
-		t = Traits{tag: "UPDATE", Counted: true, modifyingTag: "UPDATE", ReadOnlyExempt: true}
+		t = Traits{tag: "UPDATE", Counted: true, modifyingTag: "UPDATE", ReadOnlyExempt: true, SnapshotStatement: true, SnapshotTargetAdmission: true, ReplacementRead: true}
 	case *parser.Delete:
-		t = Traits{tag: "DELETE", Counted: true, modifyingTag: "DELETE", ReadOnlyExempt: true}
+		t = Traits{tag: "DELETE", Counted: true, modifyingTag: "DELETE", ReadOnlyExempt: true, SnapshotStatement: true, SnapshotTargetAdmission: true, ReplacementRead: true}
 	case *parser.Merge:
-		t = Traits{tag: "MERGE", Counted: true, modifyingTag: "MERGE", ReadOnlyExempt: true}
+		t = Traits{tag: "MERGE", Counted: true, modifyingTag: "MERGE", ReadOnlyExempt: true, SnapshotStatement: true, SnapshotTargetAdmission: true, ReplacementRead: true}
 	case *parser.Select:
-		t = Traits{tag: "SELECT", Counted: true, ReadOnlyExempt: true}
+		t = Traits{tag: "SELECT", Counted: true, ReadOnlyExempt: true, SnapshotStatement: true, ReplacementRead: true}
 		if s.Locking != nil {
 			t.modifyingTag, t.modifyingTagSuffix = selectLockTag(s.Locking[0].Mode)
 		} else if parser.HasModifyingCTE(stmt) {
@@ -168,12 +177,13 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 		t = Traits{tag: "SHOW"}
 	case *parser.Copy:
 		// Protocol stream execution shares this count; embedded Execute retains CopyBoundary.
-		t = Traits{tag: "COPY", Counted: true, ReadOnlyExempt: true}
+		t = Traits{tag: "COPY", Counted: true, ReadOnlyExempt: true, SnapshotStatement: true, ReplacementRead: true}
 		if s.From {
 			t.modifyingTag = "COPY FROM"
 		}
+		t.SnapshotTargetAdmission = s.From
 	case *parser.CreateQueryTable:
-		t = Traits{EventEligible: true, ExplicitUtility: true}
+		t = Traits{EventEligible: true, ExplicitUtility: true, SnapshotStatement: true}
 		switch s.Form {
 		case parser.CreateTableAs, parser.SelectInto:
 			if s.NoData {
@@ -330,7 +340,7 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 		t = Traits{tag: "CLUSTER", modifyingTag: "CLUSTER", ReadOnlyExempt: true}
 		t.TransactionalSchemaUtility = len(s.Table.Parts) != 0
 	case *parser.Analyze:
-		t = Traits{tag: "ANALYZE"}
+		t = Traits{tag: "ANALYZE", SnapshotStatement: true, ReplacementRead: true}
 	case *parser.CreateView:
 		t = Traits{tag: "CREATE VIEW", modifyingTag: "CREATE VIEW", eventTag: "CREATE VIEW", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.AlterView:
@@ -352,7 +362,7 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 		t.modifyingTag = t.tag
 		t.eventTag = t.tag
 	case *parser.RefreshMaterializedView:
-		t = Traits{tag: "REFRESH MATERIALIZED VIEW", modifyingTag: "REFRESH MATERIALIZED VIEW", eventTag: "REFRESH MATERIALIZED VIEW", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
+		t = Traits{tag: "REFRESH MATERIALIZED VIEW", modifyingTag: "REFRESH MATERIALIZED VIEW", eventTag: "REFRESH MATERIALIZED VIEW", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true, SnapshotStatement: true}
 	case *parser.CreateSequence:
 		t = Traits{tag: "CREATE SEQUENCE", modifyingTag: "CREATE SEQUENCE", eventTag: "CREATE SEQUENCE", EventEligible: true}
 	case *parser.AlterSequence:
@@ -684,7 +694,7 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 			t.tag = "DEALLOCATE"
 		}
 	case *parser.DeclareCursor:
-		t = Traits{tag: "DECLARE CURSOR", ReadOnlyExempt: true}
+		t = Traits{tag: "DECLARE CURSOR", ReadOnlyExempt: true, SnapshotStatement: true}
 	case *parser.FetchCursor:
 		t = Traits{ReadOnlyExempt: true}
 		t.tag, t.Counted = "FETCH", true
@@ -705,7 +715,7 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 	case *parser.Notify:
 		t = Traits{tag: "NOTIFY"}
 	case *parser.Discard:
-		t = Traits{}
+		t = Traits{ReplacementRead: true}
 		switch s.Category {
 		case parser.DiscardAll:
 			t.tag = "DISCARD ALL"
@@ -719,7 +729,7 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 			t.tag = ""
 		}
 	case *parser.Truncate:
-		t = Traits{tag: "TRUNCATE TABLE", modifyingTag: "TRUNCATE TABLE"}
+		t = Traits{tag: "TRUNCATE TABLE", modifyingTag: "TRUNCATE TABLE", ReplacementRead: true}
 	case *parser.LockTable:
 		t = Traits{tag: "LOCK TABLE"}
 	case *parser.Comment:
@@ -735,6 +745,7 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 			parser.CommentType, parser.CommentDomain, parser.CommentIndex, parser.CommentTrigger, parser.CommentFunction, parser.CommentProcedure, parser.CommentRoutine:
 			t.ExplicitUtility = false
 		}
+		t.ReplacementRead = s.Kind == parser.CommentTable || s.Kind == parser.CommentView || s.Kind == parser.CommentForeignTable || s.Kind == parser.CommentColumn || s.Kind == parser.CommentIndex || s.Kind == parser.CommentTrigger
 	}
 	return t
 }

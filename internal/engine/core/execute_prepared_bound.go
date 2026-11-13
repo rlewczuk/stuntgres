@@ -168,7 +168,7 @@ func (e *Engine) executePreparedCommandLocked(scope *StatementScope, stmt parser
 		// this actual command's targets even when ordinary mutation scratch
 		// has no Statement (unlike CTE/rule commands).
 		previous := scope.snap.targetAdmission
-		scope.snap.targetAdmission = session.SnapshotTargetAdmission(stmt)
+		scope.snap.targetAdmission = session.StatementTraits(stmt).SnapshotTargetAdmission
 		err := e.captureStatementSnapshotLocked(scope)
 		scope.snap.targetAdmission = previous
 		if err != nil {

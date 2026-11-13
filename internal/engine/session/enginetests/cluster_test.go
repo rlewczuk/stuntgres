@@ -9,7 +9,7 @@ import (
 
 func TestClusterUtilityClassification(t *testing.T) {
 	for _, c := range []*parser.Cluster{{}, {Table: parser.ObjectName{Parts: []parser.Identifier{{Text: "t"}}}}} {
-		if session.SnapshotStatement(c) || session.SnapshotTargetAdmission(c) || session.ReplacementRead(c) || session.DescribeBeforeSnapshot(c) != session.DescribeOperation || session.StatementTraits(c).ModifyingTag() != "CLUSTER" || !session.StatementTraits(c).ReadOnlyExempt {
+		if session.StatementTraits(c).SnapshotStatement || session.StatementTraits(c).SnapshotTargetAdmission || session.StatementTraits(c).ReplacementRead || session.DescribeBeforeSnapshot(c) != session.DescribeOperation || session.StatementTraits(c).ModifyingTag() != "CLUSTER" || !session.StatementTraits(c).ReadOnlyExempt {
 			t.Fatal("CLUSTER admission classification", c)
 		}
 		if err := session.ReadOnlyRefusal(c, true); err != nil {
