@@ -129,6 +129,12 @@ type Traits struct {
 	// DescribeAfterSnapshot: a definition utility that answers with its
 	// operation description after Describe's analysis snapshot.
 	DescribeAfterSnapshot bool
+	// PreparableBody: the statement may be the body of SQL PREPARE and is
+	// analyzed for prepared execution.
+	PreparableBody bool
+	// ProtocolPlanned: the extended protocol plans the statement: a
+	// preparable body, EXPLAIN, DECLARE CURSOR or query-derived creation.
+	ProtocolPlanned bool
 }
 
 func (t Traits) tagText(tag string) string {
@@ -174,19 +180,19 @@ func (t Traits) EventCommand() (tag string, eligible bool) {
 func StatementTraits(stmt parser.Statement) (t Traits) {
 	switch s := stmt.(type) {
 	case *parser.Explain:
-		t = Traits{tag: "EXPLAIN", ReplacementRead: true}
+		t = Traits{tag: "EXPLAIN", ReplacementRead: true, ProtocolPlanned: true}
 	case *parser.Call:
-		t = Traits{tag: "CALL", ReadOnlyExempt: true, SnapshotStatement: true, ReplacementRead: true}
+		t = Traits{tag: "CALL", ReadOnlyExempt: true, SnapshotStatement: true, ReplacementRead: true, PreparableBody: true, ProtocolPlanned: true}
 	case *parser.Insert:
-		t = Traits{tag: "INSERT", Counted: true, InsertTag: true, modifyingTag: "INSERT", ReadOnlyExempt: true, SnapshotStatement: true, SnapshotTargetAdmission: true, ReplacementRead: true}
+		t = Traits{tag: "INSERT", Counted: true, InsertTag: true, modifyingTag: "INSERT", ReadOnlyExempt: true, SnapshotStatement: true, SnapshotTargetAdmission: true, ReplacementRead: true, PreparableBody: true, ProtocolPlanned: true}
 	case *parser.Update:
-		t = Traits{tag: "UPDATE", Counted: true, modifyingTag: "UPDATE", ReadOnlyExempt: true, SnapshotStatement: true, SnapshotTargetAdmission: true, ReplacementRead: true}
+		t = Traits{tag: "UPDATE", Counted: true, modifyingTag: "UPDATE", ReadOnlyExempt: true, SnapshotStatement: true, SnapshotTargetAdmission: true, ReplacementRead: true, PreparableBody: true, ProtocolPlanned: true}
 	case *parser.Delete:
-		t = Traits{tag: "DELETE", Counted: true, modifyingTag: "DELETE", ReadOnlyExempt: true, SnapshotStatement: true, SnapshotTargetAdmission: true, ReplacementRead: true}
+		t = Traits{tag: "DELETE", Counted: true, modifyingTag: "DELETE", ReadOnlyExempt: true, SnapshotStatement: true, SnapshotTargetAdmission: true, ReplacementRead: true, PreparableBody: true, ProtocolPlanned: true}
 	case *parser.Merge:
-		t = Traits{tag: "MERGE", Counted: true, modifyingTag: "MERGE", ReadOnlyExempt: true, SnapshotStatement: true, SnapshotTargetAdmission: true, ReplacementRead: true}
+		t = Traits{tag: "MERGE", Counted: true, modifyingTag: "MERGE", ReadOnlyExempt: true, SnapshotStatement: true, SnapshotTargetAdmission: true, ReplacementRead: true, PreparableBody: true, ProtocolPlanned: true}
 	case *parser.Select:
-		t = Traits{tag: "SELECT", Counted: true, ReadOnlyExempt: true, SnapshotStatement: true, ReplacementRead: true}
+		t = Traits{tag: "SELECT", Counted: true, ReadOnlyExempt: true, SnapshotStatement: true, ReplacementRead: true, PreparableBody: true, ProtocolPlanned: true}
 		if s.Locking != nil {
 			t.modifyingTag, t.modifyingTagSuffix = selectLockTag(s.Locking[0].Mode)
 		} else if parser.HasModifyingCTE(stmt) {
@@ -202,7 +208,7 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 		}
 		t.SnapshotTargetAdmission = s.From
 	case *parser.CreateQueryTable:
-		t = Traits{EventEligible: true, ExplicitUtility: true, SnapshotStatement: true}
+		t = Traits{EventEligible: true, ExplicitUtility: true, SnapshotStatement: true, ProtocolPlanned: true}
 		switch s.Form {
 		case parser.CreateTableAs, parser.SelectInto:
 			if s.NoData {
@@ -716,7 +722,7 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 			t.tag = "DEALLOCATE"
 		}
 	case *parser.DeclareCursor:
-		t = Traits{tag: "DECLARE CURSOR", ReadOnlyExempt: true, SnapshotStatement: true}
+		t = Traits{tag: "DECLARE CURSOR", ReadOnlyExempt: true, SnapshotStatement: true, ProtocolPlanned: true}
 	case *parser.FetchCursor:
 		t = Traits{ReadOnlyExempt: true, Describe: DescribeOperation}
 		t.tag, t.Counted = "FETCH", true

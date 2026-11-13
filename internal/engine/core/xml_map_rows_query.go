@@ -136,7 +136,7 @@ func (s *StatementScope) xmlMappingStatement(statement parser.Statement, read ca
 // stmt_requires_parse_analysis. Preparing never runs a utility or inherits
 // runtime readonly rejection; cursor opening owns that later decision.
 func (s *StatementScope) xmlMappingPrepare(statement parser.Statement, read catalog.Read) (err error) {
-	if !session.ProtocolPlannedStatement(statement) {
+	if !session.StatementTraits(statement).ProtocolPlanned {
 		return nil
 	}
 	view, refs := s.View, s.rlsDataRefs

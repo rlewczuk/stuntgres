@@ -173,7 +173,7 @@ func (e *Engine) prepareFoldAttemptLocked(s *StatementScope, statement parser.St
 	// Only preparable bodies accept a fold group at Bind. Utility portals defer
 	// planning to Execute and must not claim an accepted group's fixed lifetime.
 	// Keep missing-group rejection for every command that Bind actually plans.
-	if p := s.protocolOrZero().execute; p != nil && description == &p.Entry.Description && session.PreparableBody(p.Entry.Body) {
+	if p := s.protocolOrZero().execute; p != nil && description == &p.Entry.Description && session.StatementTraits(p.Entry.Body).PreparableBody {
 		binding = &p.PreparedBinding
 	}
 	if binding == nil && description.Parameters.Count != 0 {

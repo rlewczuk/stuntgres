@@ -527,7 +527,7 @@ func (e *Engine) describeOperation(scope *StatementScope, stmt parser.Statement)
 		return Description{}, nil
 	case *parser.ExecuteSQL:
 		if entry := PayloadOf(op.Session).PreparedSQL.Lookup(s.Name.Text); entry != nil {
-			if !scope.RowSecurity && session.PreparableBody(entry.Body) {
+			if !scope.RowSecurity && session.StatementTraits(entry.Body).PreparableBody {
 				// Reuse the named statement's analyzed identities without changing
 				// its session definition or executing its argument expressions.
 				expected, parameters := scope.Expected, scope.initialParameters
@@ -707,7 +707,7 @@ func (e *Engine) describeBoundOperationLocked(scope *StatementScope, stmt parser
 		return Description{}, err
 	}
 	var prepared *Analysis
-	if session.PreparableBody(stmt) {
+	if session.StatementTraits(stmt).PreparableBody {
 		prepared, err = e.preparedAnalysisLocked(scope, auth, b)
 		if err != nil {
 			return Description{}, err

@@ -8,25 +8,6 @@ import (
 
 // Pure statement checks of the protocol and prepared paths.
 
-func PreparableBody(stmt parser.Statement) bool {
-	switch stmt.(type) {
-	case *parser.Call, *parser.Select, *parser.Insert, *parser.Update, *parser.Delete, *parser.Merge:
-		return true
-	}
-	return false
-}
-
-func ProtocolPlannedStatement(stmt parser.Statement) bool {
-	if PreparableBody(stmt) {
-		return true
-	}
-	switch stmt.(type) {
-	case *parser.Explain, *parser.DeclareCursor, *parser.CreateQueryTable:
-		return true
-	}
-	return false
-}
-
 func ProtocolPlainSelect(stmt parser.Statement) bool {
 	q, ok := stmt.(*parser.Select)
 	if !ok {

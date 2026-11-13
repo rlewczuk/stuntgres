@@ -97,7 +97,7 @@ func TestStatementPhases(t *testing.T) {
 	if err := ReadOnlyRefusal(analyze, true); err != nil {
 		t.Fatal("ANALYZE is permitted in read-only transactions", err)
 	}
-	if !StatementTraits(call).SnapshotStatement || !StatementTraits(call).ReplacementRead || StatementTraits(call).SnapshotTargetAdmission || StatementTraits(call).Describe != DescribeAnalyzed || StatementTraits(call).DescribeAfterSnapshot || !PreparableBody(call) || !ProtocolPlannedStatement(call) || ProtocolPlainSelect(call) || ProtocolHasRows(call, nil) || !StatementTraits(call).ReadOnlyExempt || StatementTraits(call).ModifyingTag() != "" {
+	if !StatementTraits(call).SnapshotStatement || !StatementTraits(call).ReplacementRead || StatementTraits(call).SnapshotTargetAdmission || StatementTraits(call).Describe != DescribeAnalyzed || StatementTraits(call).DescribeAfterSnapshot || !StatementTraits(call).PreparableBody || !StatementTraits(call).ProtocolPlanned || ProtocolPlainSelect(call) || ProtocolHasRows(call, nil) || !StatementTraits(call).ReadOnlyExempt || StatementTraits(call).ModifyingTag() != "" {
 		t.Fatal("CALL phase classification")
 	}
 	if tag, counted, insert, ok := StatementTraits(call).Completion(TxIdle); tag != "CALL" || counted || insert || !ok {

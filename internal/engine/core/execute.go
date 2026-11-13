@@ -386,17 +386,21 @@ func (e *Engine) executeDataStatement(scope *StatementScope, stmt parser.Stateme
 				return Result{}, er
 			}
 			var prepared *Analysis
-			if replan && session.PreparableBody(stmt) {
-				prepared, er = e.preparedAnalysisLocked(scope, auth, b)
-				if er != nil {
-					e.Mu.Unlock()
-					return Result{}, er
+			preparable := false
+			if replan {
+				preparable = session.StatementTraits(stmt).PreparableBody
+				if preparable {
+					prepared, er = e.preparedAnalysisLocked(scope, auth, b)
+					if er != nil {
+						e.Mu.Unlock()
+						return Result{}, er
+					}
 				}
 			}
 			var refreshed *Description
 			if replan {
 				next := Description{Temporals: b.Prepared.Temporals, Types: b.Prepared.Types, Analysis: scope.Expected.Analysis, PlanGeneration: op.Session.DiscardPlansGeneration}
-				if session.PreparableBody(stmt) {
+				if preparable {
 					next.Analysis = prepared
 				}
 				refreshed = &next

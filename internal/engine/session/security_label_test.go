@@ -26,7 +26,7 @@ func TestSecurityLabelClassification(t *testing.T) {
 		if StatementTraits(s).Describe != DescribeOperation || StatementTraits(s).DescribeAfterSnapshot || StatementTraits(s).SnapshotStatement || StatementTraits(s).SnapshotTargetAdmission || StatementTraits(s).ReplacementRead {
 			t.Fatal(kind, "syntax-only description/target admission")
 		}
-		if PreparableBody(s) || ProtocolPlannedStatement(s) || ProtocolHasRows(s, nil) {
+		if StatementTraits(s).PreparableBody || StatementTraits(s).ProtocolPlanned || ProtocolHasRows(s, nil) {
 			t.Fatal(kind, "SQL PREPARE/row admission")
 		}
 		want := kind != parser.SecurityLabelKindDatabase && kind != parser.SecurityLabelKindRole && kind != parser.SecurityLabelKindTablespace && kind != parser.SecurityLabelKindEventTrigger

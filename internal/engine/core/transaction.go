@@ -531,7 +531,7 @@ func (s *StatementScope) execute(stmt parser.Statement, count int, importFrame F
 			}
 		}
 	}
-	if !session.ProtocolPlannedStatement(stmt) {
+	if !session.StatementTraits(stmt).ProtocolPlanned {
 		if err := s.beginProtocolSimplePortal(); err != nil {
 			return Result{}, err
 		}

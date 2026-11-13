@@ -18,7 +18,7 @@ import (
 // Capture the resolution environment before any relation wait. A later path or
 // namespace change must not certify old resolution under a newer environment.
 func (s *StatementScope) selectPreparedAnalysis(stmt parser.Statement) error {
-	if !session.PreparableBody(stmt) {
+	if !session.StatementTraits(stmt).PreparableBody {
 		return nil
 	}
 	e := s.Engine()

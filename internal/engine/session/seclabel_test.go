@@ -20,7 +20,7 @@ func TestSecurityLabelPhases(t *testing.T) {
 	if err := ReadOnlyRefusal(stmt, false); err != nil {
 		t.Fatal(err)
 	}
-	if PreparableBody(stmt) || ProtocolPlannedStatement(stmt) || ProtocolHasRows(stmt, nil) || AbortedControlAllowed(stmt) {
+	if StatementTraits(stmt).PreparableBody || StatementTraits(stmt).ProtocolPlanned || ProtocolHasRows(stmt, nil) || AbortedControlAllowed(stmt) {
 		t.Fatal("utility is not SQL PREPARE body, planned query, row result or aborted-transaction control")
 	}
 	for _, state := range []TxState{TxIdle, TxActive, TxAborted} {
