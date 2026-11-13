@@ -11,11 +11,11 @@ import (
 // CopyReplicationOriginProgressLocked detaches logical slot values inside the
 // same capture window as the immutable live registrations. Presence includes 0.
 func (e *Engine) CopyReplicationOriginProgressLocked() map[ids.OID]uint64 {
-	if e.Cluster == nil || len(e.Cluster.replicationOriginProgress) == 0 {
+	if e.Cluster == nil || len(e.Cluster.origins.progress) == 0 {
 		return nil
 	}
-	values := make(map[ids.OID]uint64, len(e.Cluster.replicationOriginProgress))
-	for id, value := range e.Cluster.replicationOriginProgress {
+	values := make(map[ids.OID]uint64, len(e.Cluster.origins.progress))
+	for id, value := range e.Cluster.origins.progress {
 		values[id] = value
 	}
 	return values
@@ -38,7 +38,7 @@ func (e *Engine) captureReplacementOriginProgressLocked(read catalog.Read) map[r
 		if subscription, ok := read.Get(d.Subscription).(*catalog.Subscription); ok && subscription.Database != e.Catalog.DatabaseAddress() {
 			continue
 		}
-		if position, active := e.Cluster.replicationOriginProgress[d.Address().ObjectID]; active {
+		if position, active := e.Cluster.origins.progress[d.Address().ObjectID]; active {
 			if values == nil {
 				values = make(map[replicationOriginProgressKey]uint64)
 			}
@@ -65,25 +65,25 @@ func (e *Engine) prepareReplacementOriginProgressLocked(next *catalog.State, imp
 	for _, d := range read.ReplicationOrigins() {
 		position, active := imported[replicationOriginKey(read, d)]
 		if subscription, ok := read.Get(d.Subscription).(*catalog.Subscription); ok && subscription.Database != e.Catalog.DatabaseAddress() {
-			position, active = e.Cluster.replicationOriginProgress[d.Address().ObjectID]
+			position, active = e.Cluster.origins.progress[d.Address().ObjectID]
 		}
 		if active {
 			add(d.Address().ObjectID, position)
 		}
 	}
-	for id, reservation := range e.Cluster.replicationOrigins {
+	for id, reservation := range e.Cluster.origins.reservations {
 		if !e.retainedPeerOriginReservationLocked(reservation) {
 			continue
 		}
-		if position, active := e.Cluster.replicationOriginProgress[id]; active {
+		if position, active := e.Cluster.origins.progress[id]; active {
 			add(id, position)
 		}
 	}
-	for id, owner := range e.Cluster.replicationOriginOwners {
+	for id, owner := range e.Cluster.origins.owners {
 		if !e.retainedPeerOriginSessionLocked(owner) {
 			continue
 		}
-		position, present := e.Cluster.replicationOriginProgress[id]
+		position, present := e.Cluster.origins.progress[id]
 		if !present {
 			return nil, ids.ErrCatalogReplaced
 		}
@@ -119,21 +119,21 @@ func (e *Engine) originProgressPredecessorLocked() originProgressPredecessor {
 	if e.Cluster == nil {
 		return originProgressPredecessor{}
 	}
-	generation := e.Cluster.replicationOriginProgressGeneration
+	generation := e.Cluster.origins.progressGeneration
 	return originProgressPredecessor{Standalone: generation[ids.ObjectAddress{}], Selected: generation[e.Catalog.DatabaseAddress()]}
 }
 func (e *Engine) bumpOriginProgressScopeLocked(scope ids.ObjectAddress) {
 	if e.Cluster == nil {
 		return
 	}
-	if e.Cluster.replicationOriginProgressGeneration == nil {
-		e.Cluster.replicationOriginProgressGeneration = make(map[ids.ObjectAddress]uint64)
+	if e.Cluster.origins.progressGeneration == nil {
+		e.Cluster.origins.progressGeneration = make(map[ids.ObjectAddress]uint64)
 	}
-	e.Cluster.replicationOriginProgressGeneration[scope]++
+	e.Cluster.origins.progressGeneration[scope]++
 }
 func (e *Engine) bumpOriginProgressLocked(read catalog.Read, d *catalog.ReplicationOrigin) {
 	scope := ids.ObjectAddress{}
-	if reservation, ok := e.Cluster.replicationOrigins[d.Address().ObjectID]; ok {
+	if reservation, ok := e.Cluster.origins.reservations[d.Address().ObjectID]; ok {
 		scope = reservation.SubscriptionDatabase
 	} else if e.Catalog.Current().Get(d.Address()) == d {
 		if subscription, ok := read.Get(d.Subscription).(*catalog.Subscription); ok {

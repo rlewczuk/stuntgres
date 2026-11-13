@@ -20,7 +20,7 @@ type DatabaseSelector struct {
 }
 
 // DatabaseAdmission is a single-use physical connection reservation. Identity,
-// state and occupancy belong to the cluster's AdmissionMu; target and captured
+// state and occupancy belong to the cluster's Admission.Mu; target and captured
 // startup authority are immutable. Copying this value never copies authority.
 type DatabaseAdmission struct {
 	self           *DatabaseAdmission
@@ -36,7 +36,7 @@ type DatabaseAdmission struct {
 	owner          *session.Session   // Exact physical owner, once bound during construction.
 	state          uint8              // 0 reserved, 1 consumed, 2 released
 	revoked        bool               // FORCE, unlike an ordinary caller abandonment.
-	previous, next *DatabaseAdmission // AdmissionMu; no second identity registry.
+	previous, next *DatabaseAdmission // Admission.Mu; no second identity registry.
 }
 
 func (a *DatabaseAdmission) Target() *Engine {
@@ -47,17 +47,17 @@ func (a *DatabaseAdmission) Target() *Engine {
 }
 
 // unlinkLocked transfers no authority: the same owning token is removed once
-// under AdmissionMu, either by ownerless FORCE revocation or terminal release.
+// under Admission.Mu, either by ownerless FORCE revocation or terminal release.
 func (a *DatabaseAdmission) unlinkLocked() {
 	if a.previous != nil {
 		a.previous.next = a.next
 	} else {
-		a.cluster.admissionHead = a.next
+		a.cluster.Admission.head = a.next
 	}
 	if a.next != nil {
 		a.next.previous = a.previous
 	} else {
-		a.cluster.admissionTail = a.previous
+		a.cluster.Admission.tail = a.previous
 	}
 	a.previous, a.next = nil, nil
 }
@@ -123,12 +123,12 @@ func (e *Engine) AdmitDatabase(ctx context.Context, principal authorization.Prin
 			e.Mu.Unlock()
 			return nil, databaseAdmissionError("3D000", fmt.Sprintf(`database "%s" does not exist`, name))
 		}
-		cluster.AdmissionMu.Lock()
+		cluster.Admission.Mu.Lock()
 		var wait <-chan struct{}
 		if readers := cluster.templateCopies[target]; readers != nil {
 			wait = readers.done
 		}
-		cluster.AdmissionMu.Unlock()
+		cluster.Admission.Mu.Unlock()
 		e.Mu.Unlock()
 		if wait == nil {
 			if err := e.Locks.Acquire(ctx, ticket, resource, lock.RowExclusive); err != nil {
@@ -212,15 +212,15 @@ func (e *Engine) admitDatabase(ctx context.Context, principal authorization.Prin
 	if err := access.CheckDatabaseConnect(ctx, view, roles, principal); err != nil {
 		return nil, nil, err
 	}
-	cluster.AdmissionMu.Lock()
-	defer cluster.AdmissionMu.Unlock()
+	cluster.Admission.Mu.Lock()
+	defer cluster.Admission.Mu.Unlock()
 	if readers := cluster.templateCopies[target]; readers != nil {
 		return nil, readers.done, nil
 	}
-	if !descriptor.Superuser && database.ConnectionLimit >= 0 && cluster.admissions[target] >= int(database.ConnectionLimit) {
+	if !descriptor.Superuser && database.ConnectionLimit >= 0 && cluster.Admission.entries[target] >= int(database.ConnectionLimit) {
 		return nil, nil, databaseAdmissionError("53300", fmt.Sprintf(`too many connections for database "%s"`, database.Name()))
 	}
-	if !descriptor.Superuser && descriptor.ConnectionLimit >= 0 && cluster.principalAdmissions[principal] >= int(descriptor.ConnectionLimit) {
+	if !descriptor.Superuser && descriptor.ConnectionLimit >= 0 && cluster.Admission.principals[principal] >= int(descriptor.ConnectionLimit) {
 		return nil, nil, role.ConnectionLimitError(descriptor.Name)
 	}
 	if err := ctx.Err(); err != nil {
@@ -228,21 +228,21 @@ func (e *Engine) admitDatabase(ctx context.Context, principal authorization.Prin
 	}
 	a := &DatabaseAdmission{cluster: cluster, target: target, database: database.Address(), name: database.Name(), principal: principal, roles: roles, record: target.RoleStore.Published, token: token, ticket: ticket}
 	a.self = a
-	if cluster.admissions == nil {
-		cluster.admissions = make(map[*Engine]int)
+	if cluster.Admission.entries == nil {
+		cluster.Admission.entries = make(map[*Engine]int)
 	}
-	cluster.admissions[target]++
-	if cluster.principalAdmissions == nil {
-		cluster.principalAdmissions = make(map[authorization.PrincipalRef]int)
+	cluster.Admission.entries[target]++
+	if cluster.Admission.principals == nil {
+		cluster.Admission.principals = make(map[authorization.PrincipalRef]int)
 	}
-	cluster.principalAdmissions[principal]++
-	a.previous = cluster.admissionTail
-	if cluster.admissionTail != nil {
-		cluster.admissionTail.next = a
+	cluster.Admission.principals[principal]++
+	a.previous = cluster.Admission.tail
+	if cluster.Admission.tail != nil {
+		cluster.Admission.tail.next = a
 	} else {
-		cluster.admissionHead = a
+		cluster.Admission.head = a
 	}
-	cluster.admissionTail = a
+	cluster.Admission.tail = a
 	return a, nil, nil
 }
 
@@ -250,8 +250,8 @@ func (a *DatabaseAdmission) claim(e *Engine, id ids.SessionID) error {
 	if a == nil || a.self != a || a.cluster == nil || a.target != e || e.Cluster != a.cluster || e.Catalog.DatabaseAddress() != a.database || a.token != e.Catalog.Domain.Session(id) {
 		return errors.New("stuntgres: invalid database admission")
 	}
-	a.cluster.AdmissionMu.Lock()
-	defer a.cluster.AdmissionMu.Unlock()
+	a.cluster.Admission.Mu.Lock()
+	defer a.cluster.Admission.Mu.Unlock()
 	if a.revoked {
 		return databaseAdmissionError("3D000", fmt.Sprintf(`database "%s" does not exist`, a.name))
 	}
@@ -270,25 +270,25 @@ func (a *DatabaseAdmission) release(consumed bool) {
 	if a == nil || a.self != a || a.cluster == nil {
 		return
 	}
-	a.cluster.AdmissionMu.Lock()
+	a.cluster.Admission.Mu.Lock()
 	if a.state == 2 || (a.state == 1 && !consumed) || (a.state == 0 && consumed) {
-		a.cluster.AdmissionMu.Unlock()
+		a.cluster.Admission.Mu.Unlock()
 		return
 	}
 	a.state = 2
 	a.owner = nil
 	a.unlinkLocked()
-	a.cluster.admissions[a.target]--
-	if a.cluster.admissions[a.target] == 0 {
-		delete(a.cluster.admissions, a.target)
+	a.cluster.Admission.entries[a.target]--
+	if a.cluster.Admission.entries[a.target] == 0 {
+		delete(a.cluster.Admission.entries, a.target)
 	}
-	a.cluster.principalAdmissions[a.principal]--
-	if a.cluster.principalAdmissions[a.principal] == 0 {
-		delete(a.cluster.principalAdmissions, a.principal)
+	a.cluster.Admission.principals[a.principal]--
+	if a.cluster.Admission.principals[a.principal] == 0 {
+		delete(a.cluster.Admission.principals, a.principal)
 	}
 	ticket := a.ticket
 	a.ticket = nil
-	a.cluster.AdmissionMu.Unlock()
+	a.cluster.Admission.Mu.Unlock()
 	if ticket != nil {
 		a.target.Locks.End(ticket)
 	}

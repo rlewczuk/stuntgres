@@ -21,7 +21,7 @@ func ImportExtensionOwners(e *core.Engine, ctx context.Context, op *session.Oper
 	}
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	if e.ImportTargets == nil {
+	if e.Import.Targets == nil {
 		return fmt.Errorf("stuntgres: invalid extension owner import authority")
 	}
 	candidate := catalog.CloneState(e.Catalog.State)

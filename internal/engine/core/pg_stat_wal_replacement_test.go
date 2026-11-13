@@ -19,7 +19,7 @@ func TestPGStatWALReplacementAuthority(t *testing.T) {
 	s := enginetest.StartSession(t, e, nil)
 	statsFunctionExec(t, s, "CREATE TABLE wal_replace_marker(v integer)", "INSERT INTO wal_replace_marker VALUES(37)")
 	resetStatsExec(t, s, "SELECT pg_stat_reset_shared('wal')")
-	at := e.Cluster.WALResetAt
+	at := e.Cluster.Resets.WALResetAt
 	var writer statistics.Writer
 	key := statistics.Key{Object: enginetest.RoleTableRef(t, e, "wal_replace_marker"), Category: statistics.WAL}
 	seed := statistics.Fact{Operations: 23, TotalTime: 1250 * time.Microsecond}
@@ -46,7 +46,7 @@ func TestPGStatWALReplacementAuthority(t *testing.T) {
 	catalog := e.CatalogRead().State()
 	checkUnchanged := func() {
 		t.Helper()
-		if e.CatalogRead().State() != catalog || e.Statistics.Read(key) != keyBefore || e.Statistics.ReadShared(statistics.SharedWAL) != before || !e.Cluster.WALResetAt.Equal(at) {
+		if e.CatalogRead().State() != catalog || e.Statistics.Read(key) != keyBefore || e.Statistics.ReadShared(statistics.SharedWAL) != before || !e.Cluster.Resets.WALResetAt.Equal(at) {
 			t.Fatal("failed replacement changed catalog/fact/authority")
 		}
 	}
@@ -74,7 +74,7 @@ func TestPGStatWALReplacementAuthority(t *testing.T) {
 	if got := e.Statistics.ReadShared(statistics.SharedWAL); got != (statistics.SharedFact{ResetAt: at}) {
 		t.Fatal("replacement did not clear history/restore authority/fence old writer", got)
 	}
-	if !e.Cluster.WALResetAt.Equal(at) || e.CatalogRead().State() == catalog || e.Statistics.Read(key).Operations != 0 {
+	if !e.Cluster.Resets.WALResetAt.Equal(at) || e.CatalogRead().State() == catalog || e.Statistics.Read(key).Operations != 0 {
 		t.Fatal("replacement authority boundary")
 	}
 	walOwnerRow(t, old, before)

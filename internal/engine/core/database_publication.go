@@ -74,10 +74,10 @@ func (e *Engine) DatabaseTargetLocked(address ids.ObjectAddress) *Engine {
 
 // DatabaseBusyLocked counts canonical physical admissions, including reserved,
 // initializing and ending connections. Only an exact consumed issuer is exempt.
-// The caller holds cluster metadata; AdmissionMu never nests a Session mutex.
+// The caller holds cluster metadata; Admission.Mu never nests a Session mutex.
 func (e *Engine) DatabaseBusyLocked(issuer *session.Session, source bool) error {
-	e.Cluster.AdmissionMu.Lock()
-	count := e.Cluster.admissions[e]
+	e.Cluster.Admission.Mu.Lock()
+	count := e.Cluster.Admission.entries[e]
 	if issuer != nil {
 		if payload := PayloadOf(issuer); payload != nil {
 			a := payload.admission
@@ -86,7 +86,7 @@ func (e *Engine) DatabaseBusyLocked(issuer *session.Session, source bool) error 
 			}
 		}
 	}
-	e.Cluster.AdmissionMu.Unlock()
+	e.Cluster.Admission.Mu.Unlock()
 	prepared := e.prepared.Len()
 	if count == 0 && prepared == 0 {
 		return nil

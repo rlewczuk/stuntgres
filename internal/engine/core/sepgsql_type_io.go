@@ -42,7 +42,7 @@ func (h *statementHost) EnterTypeIOCallback(callback catalog.TypeIOCallback) (sq
 		return sqltype.RoutineBodyToken{}, err
 	}
 	e := s.Engine()
-	if e.Sepgsql == nil || e.ImportTargets != nil {
+	if e.Sepgsql == nil || e.Import.Targets != nil {
 		return sqltype.RoutineBodyToken{}, nil
 	}
 	mark := s.MarkSepgsqlObservations()

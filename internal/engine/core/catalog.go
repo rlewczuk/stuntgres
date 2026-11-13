@@ -1213,11 +1213,11 @@ func (e *Engine) replaceCatalogContents(ctx context.Context, source *Engine, rep
 	parameterPredecessor := e.Catalog.State
 	originPredecessor := e.originProgressPredecessorLocked()
 	e.Mu.Unlock()
-	if source.ImportParameterPredecessor != nil {
-		parameterPredecessor = source.ImportParameterPredecessor
+	if source.Import.ParameterPredecessor != nil {
+		parameterPredecessor = source.Import.ParameterPredecessor
 	}
-	if source.importOriginProgressPredecessor != nil {
-		originPredecessor = *source.importOriginProgressPredecessor
+	if source.Import.originProgressPredecessor != nil {
+		originPredecessor = *source.Import.originProgressPredecessor
 	}
 	var err error
 	if template {
@@ -1441,10 +1441,10 @@ func (e *Engine) replaceCatalogContents(ctx context.Context, source *Engine, rep
 	if err := e.Storage.ReplacementCapacityLocked(relations, e.Catalog.State.Epoch(), e.Visibility.CommitSeq()); err != nil {
 		return ChangeSet{}, err
 	}
-	replacement.State().SetACLItemImport(e.RoleStore.ACLItemImporter(source.RoleStore, &e.Catalog, sourceRoles, targetRoles, source.ImportTargets))
+	replacement.State().SetACLItemImport(e.RoleStore.ACLItemImporter(source.RoleStore, &e.Catalog, sourceRoles, targetRoles, source.Import.Targets))
 	defer func() { replacement.State().SetACLItemImport(nil) }()
 	var procedure catalog.ProcedureRemapper
-	next, procedure, err = e.remapPreparedCatalog(replacement, sourceRoles, targetRoles, source.ImportTargets)
+	next, procedure, err = e.remapPreparedCatalog(replacement, sourceRoles, targetRoles, source.Import.Targets)
 	if err != nil {
 		return ChangeSet{}, err
 	}
@@ -1456,7 +1456,7 @@ func (e *Engine) replaceCatalogContents(ctx context.Context, source *Engine, rep
 	if err = e.preserveTemporaryLocked(ctx, next, relations, sequences, restoreOp, indexes, procedure, &oids); err != nil {
 		return ChangeSet{}, err
 	}
-	if err := e.applyTablespaceRepairsLocked(next, sharedRepairs, sourceRoles, targetRoles, source.ImportTargets); err != nil {
+	if err := e.applyTablespaceRepairsLocked(next, sharedRepairs, sourceRoles, targetRoles, source.Import.Targets); err != nil {
 		return ChangeSet{}, err
 	}
 	nextRevision, err := e.replacementACLsLocked(next)
@@ -1584,7 +1584,7 @@ func (e *Engine) installReplacementLocked(next *catalog.State, relations map[ids
 	sharedRoots.InstallLocked()
 	e.retireReplacedReplicationOriginsLocked()
 	if e.Cluster != nil {
-		e.Cluster.replicationOriginProgress = progress
+		e.Cluster.origins.progress = progress
 		e.bumpOriginProgressScopeLocked(ids.ObjectAddress{})
 		e.bumpOriginProgressScopeLocked(e.Catalog.DatabaseAddress())
 	}

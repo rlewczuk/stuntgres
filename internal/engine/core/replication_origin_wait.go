@@ -10,7 +10,7 @@ import (
 // Suspend its replacement reservation and mutex, then readmit the exact live
 // operation/catalog/authorization before continuing. No peer journal is read.
 func (e *Engine) waitOriginReleaseLocked(op *session.Operation, id ids.OID) error {
-	if e.Cluster == nil || e.Cluster.replicationOriginOwners[id] == nil {
+	if e.Cluster == nil || e.Cluster.origins.owners[id] == nil {
 		return nil
 	}
 	before, err := e.AuthorizationLocked(op)
@@ -19,7 +19,7 @@ func (e *Engine) waitOriginReleaseLocked(op *session.Operation, id ids.OID) erro
 	}
 	scope := ActiveScopeOfLease(op.Lease)
 	store := op.EffectiveSettings()
-	for owner := e.Cluster.replicationOriginOwners[id]; owner != nil; owner = e.Cluster.replicationOriginOwners[id] {
+	for owner := e.Cluster.origins.owners[id]; owner != nil; owner = e.Cluster.origins.owners[id] {
 		if owner.released == nil {
 			owner.released = make(chan struct{})
 		}

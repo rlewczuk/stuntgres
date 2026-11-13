@@ -66,7 +66,7 @@ func (h DDLHost) InitializeIndexMethod(auth ddl.Authority, method *catalog.Acces
 	}
 	// The isolated import is already a genuine internal DDL owner, not a SQL
 	// client borrowing a missing scope or an initial simulated subject.
-	if h.E.Sepgsql == nil || h.E.ImportTargets != nil {
+	if h.E.Sepgsql == nil || h.E.Import.Targets != nil {
 		implementation, ok := method.IndexImplementation()
 		if !ok {
 			return 0, fmt.Errorf("stuntgres: unavailable index operation authority")

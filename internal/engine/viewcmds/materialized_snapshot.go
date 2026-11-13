@@ -36,7 +36,7 @@ func ImportMaterializedSnapshots(e *core.Engine, ctx context.Context, op *sessio
 	if err == nil {
 		var bootstrap authorization.RoleDescriptor
 		bootstrap, err = auth.Roles.Descriptor(auth.State.Authenticated)
-		if err == nil && (!bootstrap.Superuser || e.ImportTargets == nil) {
+		if err == nil && (!bootstrap.Superuser || e.Import.Targets == nil) {
 			err = fmt.Errorf("stuntgres: invalid materialized view import authority")
 		}
 		auth.State.CurrentUser = bootstrap.Ref

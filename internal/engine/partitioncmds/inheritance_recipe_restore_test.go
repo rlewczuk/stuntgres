@@ -62,12 +62,12 @@ func TestCastDefinitionRestoreCheckAdmission(t *testing.T) {
 	}
 	// Fresh leaf-local CHECKs use ordinary ALTER, not generation-repair
 	// authority. They still require the isolated importer.
-	importTargets := e.ImportTargets
-	e.ImportTargets = nil
+	importTargets := e.Import.Targets
+	e.Import.Targets = nil
 	if err := partitioncmds.RestoreCheck(e, op, raw, nil); err == nil {
 		t.Fatal("valid CHECK admitted outside the private importer")
 	}
-	e.ImportTargets = importTargets
+	e.Import.Targets = importTargets
 	inherited := enginetest.Statement(t, "ALTER TABLE public.c ADD CONSTRAINT positive CHECK(a>0)").(*parser.AlterTable)
 	if err := partitioncmds.RestoreCheck(e, op, inherited, nil); err != nil || e.Catalog.State != before {
 		t.Fatal("fresh leaf CHECK must need no generation repair", err)
@@ -353,12 +353,12 @@ func TestRestoreInheritedDefinitionChecks(t *testing.T) {
 		t.Fatal("forged generation origin accepted", err)
 	}
 	e.Catalog.PublishLocked(before)
-	targets := e.ImportTargets
-	e.ImportTargets = nil
+	targets := e.Import.Targets
+	e.Import.Targets = nil
 	if err := partitioncmds.RestoreCheck(e, op, check, []table.RestoredGenerationRecipe{repair}); err == nil {
 		t.Fatal("ordinary CHECK gained importer authority")
 	}
-	e.ImportTargets = targets
+	e.Import.Targets = targets
 	canceled, cancel := context.WithCancel(context.Background())
 	cancelOp, done, err := enginetest.Operation(e, canceled)
 	if err != nil {
@@ -420,12 +420,12 @@ func TestRestoreInheritedOwnerPair(t *testing.T) {
 			}
 		})
 	}
-	targets := e.ImportTargets
-	e.ImportTargets = nil
+	targets := e.Import.Targets
+	e.Import.Targets = nil
 	if err := partitioncmds.RestoreInheritedOwner(e, op, raw, pair); err == nil {
 		t.Fatal("ordinary OWNER gained importer authority")
 	}
-	e.ImportTargets = targets
+	e.Import.Targets = targets
 	before := e.CatalogRead().MustRelation(refs["c"].Address)
 	nn := before.Constraints.NotNull[0]
 	roleExecute(t, e, op, "ALTER TABLE public.c OWNER TO captured_owner")
@@ -476,12 +476,12 @@ func TestRestoreOrdinaryTableOwnerPair(t *testing.T) {
 	if err := partitioncmds.RestoreInheritedOwner(e, op, raw, pair); err != nil || e.Catalog.State != state {
 		t.Fatal("exact pair admission must not change ownership", err)
 	}
-	targets := e.ImportTargets
-	e.ImportTargets = nil
+	targets := e.Import.Targets
+	e.Import.Targets = nil
 	if err := partitioncmds.RestoreInheritedOwner(e, op, raw, pair); err == nil || e.Catalog.State != state {
 		t.Fatal("ordinary operation acquired private ownership authority", err)
 	}
-	e.ImportTargets = targets
+	e.Import.Targets = targets
 	roleExecute(t, e, op, "ALTER TABLE public.unrelated OWNER TO captured_owner")
 	after := e.CatalogRead().MustRelation(refs["unrelated"].Address)
 	if after.Owner != owner.Ref || before.Owner == owner.Ref || e.CatalogRead().MustRelation(refs["q"].Address) != neighbor || e.CatalogRead().MustNamespace(before.Namespace()) != namespace {

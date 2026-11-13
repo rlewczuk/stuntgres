@@ -25,8 +25,8 @@ func TestForeignKeyTrustedReplayNamespacePrincipal(t *testing.T) {
 	defer op.Done()
 	core.OperationReplay(op).InsertAuthority = true
 	e.Mu.Lock()
-	originalTargets := e.ImportTargets
-	e.ImportTargets = make(map[authorization.PrincipalRef]authorization.PrincipalRef)
+	originalTargets := e.Import.Targets
+	e.Import.Targets = make(map[authorization.PrincipalRef]authorization.PrincipalRef)
 	ordinary, ordinaryErr := e.AuthorizationLocked(op)
 	trusted, trustedErr := e.StatementAuthorizationLocked(op, enginetest.Statement(t, "INSERT INTO nowhere VALUES(1)"))
 	var path []ids.ObjectAddress
@@ -34,7 +34,7 @@ func TestForeignKeyTrustedReplayNamespacePrincipal(t *testing.T) {
 	if trustedErr == nil {
 		path, _, pathErr = core.ExplicitPath(trusted)
 	}
-	e.ImportTargets = originalTargets
+	e.Import.Targets = originalTargets
 	e.Mu.Unlock()
 	if ordinaryErr != nil || trustedErr != nil || pathErr != nil {
 		t.Fatal(ordinaryErr, trustedErr, pathErr)

@@ -46,7 +46,7 @@ func TestPGInitPrivsMembershipReplayGuard(t *testing.T) {
 				replay.ExtensionMembershipReplayAction = action
 				switch mismatch {
 				case "ordinary":
-					e.ImportTargets = nil
+					e.Import.Targets = nil
 				case "effects":
 					replay.StagingEffects = false
 				case "action":

@@ -56,16 +56,16 @@ func (h *statementHost) StatsResetShared(kind functions.StatsResetSharedKind, ar
 	} else {
 		if kind == functions.ResetShared && e.Cluster != nil {
 			if argument.IsNull() || target == statistics.Archiver {
-				e.Cluster.ArchiverResetAt = at
+				e.Cluster.Resets.ArchiverResetAt = at
 			}
 			if argument.IsNull() || target == statistics.BGWriter {
-				e.Cluster.BGWriterResetAt = at
+				e.Cluster.Resets.BGWriterResetAt = at
 			}
 			if argument.IsNull() || target == statistics.Checkpointer {
-				e.Cluster.CheckpointerResetAt = at
+				e.Cluster.Resets.CheckpointerResetAt = at
 			}
 			if argument.IsNull() || target == statistics.SharedWAL {
-				e.Cluster.WALResetAt = at
+				e.Cluster.Resets.WALResetAt = at
 			}
 		}
 		reset := func(p *statistics.Provider) {

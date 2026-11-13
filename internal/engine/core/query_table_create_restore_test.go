@@ -32,7 +32,7 @@ func TestQueryTableCreateRestoreColumnAuthority(t *testing.T) {
 			core.OperationReplay(op).TableDestination = true
 		}
 		if mode == "isolated" {
-			e.ImportTargets = make(map[authorization.PrincipalRef]authorization.PrincipalRef)
+			e.Import.Targets = make(map[authorization.PrincipalRef]authorization.PrincipalRef)
 		}
 		before := e.Catalog.State
 		for _, raw := range []parser.TypeName{{Name: "char", Quoted: true}, {Name: "regclass"}, {Name: "regclass", ArrayBounds: []int32{0}}, {Name: "xid"}, {Name: "xid", Schema: &parser.Identifier{Text: "pg_catalog"}}, {Name: "cid"}, {Name: "xid8"}} {

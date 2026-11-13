@@ -103,12 +103,12 @@ func (e *Engine) repairRemappedGenerationsLocked(ctx context.Context, next *cata
 	}
 	candidate := catalog.CloneState(next)
 	stage.Mu.Lock()
-	origin := stage.restoreInitializationOrigin
+	origin := stage.Import.initializationOrigin
 	var err error
 	if origin != nil {
 		if origin.engine != stage || origin.domain != stage.Catalog.Domain ||
 			origin.epoch != stage.Catalog.State.Epoch() || origin.policy == nil || origin.policy != stage.Sepgsql ||
-			stage.ImportTargets == nil ||
+			stage.Import.Targets == nil ||
 			(op == nil && origin.session != nil) ||
 			(op != nil && (origin.session != op.Session || !OperationReplayOrZero(op).StagingEffects)) {
 			err = fmt.Errorf("stuntgres: invalid trusted restore initialization session")
@@ -118,7 +118,7 @@ func (e *Engine) repairRemappedGenerationsLocked(ctx context.Context, next *cata
 			// destination epoch, and the original origin is never rewritten.
 			candidate.SetEpoch(origin.epoch)
 		}
-	} else if stage.Sepgsql != nil && stage.ImportTargets != nil {
+	} else if stage.Sepgsql != nil && stage.Import.Targets != nil {
 		err = fmt.Errorf("stuntgres: invalid trusted restore initialization session")
 	}
 	var procedure catalog.ProcedureRemapper

@@ -216,7 +216,7 @@ func (e *Engine) StatementAuthorizationLocked(op *session.Operation, stmt parser
 // rejection names.
 func (e *Engine) trustRestoreBootstrap(auth *AuthorizationView, name string) error {
 	bootstrap, err := auth.Roles.Descriptor(auth.State.Authenticated)
-	if err != nil || !bootstrap.Superuser || e.ImportTargets == nil {
+	if err != nil || !bootstrap.Superuser || e.Import.Targets == nil {
 		return fmt.Errorf("stuntgres: invalid trusted restore %s authority", name)
 	}
 	auth.namespaceUser = auth.State.CurrentUser
@@ -271,7 +271,7 @@ func (e *Engine) AuthorityView(v access.View) AuthorizationView {
 func (e *Engine) operationAuthority(op *session.Operation, v access.View) AuthorizationView {
 	s := op.Session
 	auth := e.AuthorityView(v)
-	if e.Sepgsql != nil && s.Sepgsql != nil && e.ImportTargets == nil {
+	if e.Sepgsql != nil && s.Sepgsql != nil && e.Import.Targets == nil {
 		subject, generation, frame, depth := s.Sepgsql.PhaseSnapshot()
 		auth.Sepgsql = access.SepgsqlAuthority{Policy: e.Sepgsql, Subject: subject, Generation: generation, Frame: frame, Depth: depth, Predecessor: e.Catalog.State, Debug: op.SepgsqlDebug, Audit: op}
 	}
@@ -340,10 +340,10 @@ func (e *Engine) AuthorizationLocked(op *session.Operation) (AuthorizationView, 
 	// An ambient INSERT marker is not definition authority outside the isolated
 	// import. Its row-literal lookup permission also stops at a routine invocation:
 	// lazy body analysis and dynamic source SQL retain the ordinary caller's ACLs.
-	insertLookup := replay.InsertAuthority && e.ImportTargets != nil &&
+	insertLookup := replay.InsertAuthority && e.Import.Targets != nil &&
 		(authorization.Statement == nil || authorization.Statement.activeSQLRoutineDepth == 0)
 	if replay.TableDestination || insertLookup {
-		if !bootstrap.Superuser || e.ImportTargets == nil {
+		if !bootstrap.Superuser || e.Import.Targets == nil {
 			return AuthorizationView{}, fmt.Errorf("stuntgres: invalid trusted restore definition lookup authority")
 		}
 		authorization.restoreDefinitionLookup = true

@@ -42,7 +42,7 @@ func TestTypeLifecycleRestoreLookupAuthority(t *testing.T) {
 		op.Session.Mu.Unlock()
 		core.OperationReplay(op).TableDestination = false
 		core.OperationReplay(op).InsertAuthority = false
-		e.ImportTargets = nil
+		e.Import.Targets = nil
 		e.Mu.Unlock()
 	}()
 	checkCode := func(err error, code string) {
@@ -72,7 +72,7 @@ func TestTypeLifecycleRestoreLookupAuthority(t *testing.T) {
 		t.Fatal("replay marker alone granted lookup authority")
 	}
 	e.Mu.Lock()
-	e.ImportTargets = make(map[authorization.PrincipalRef]authorization.PrincipalRef)
+	e.Import.Targets = make(map[authorization.PrincipalRef]authorization.PrincipalRef)
 	trusted, err := e.AuthorizationLocked(op)
 	e.Mu.Unlock()
 	if err != nil {
@@ -99,11 +99,11 @@ func TestTypeLifecycleRestoreLookupAuthority(t *testing.T) {
 	// but still cannot adopt an unprivileged authenticated principal.
 	core.OperationReplay(op).InsertAuthority = true
 	e.Mu.Lock()
-	e.ImportTargets = nil
+	e.Import.Targets = nil
 	e.Mu.Unlock()
 	checkCode(resolve(raw), "42501")
 	e.Mu.Lock()
-	e.ImportTargets = make(map[authorization.PrincipalRef]authorization.PrincipalRef)
+	e.Import.Targets = make(map[authorization.PrincipalRef]authorization.PrincipalRef)
 	e.Mu.Unlock()
 	if err := resolve(raw); err != nil {
 		t.Fatal("trusted inserted literal lookup denied", err)

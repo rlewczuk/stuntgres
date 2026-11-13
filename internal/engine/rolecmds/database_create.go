@@ -245,10 +245,10 @@ func publishDatabaseTargetLocked(e *core.Engine, ctx context.Context, name strin
 	target.Statistics.InheritBackendRegistrations(&e.Statistics)
 	// Read authority here, after template preparation and final admission:
 	// a shared reset may have occurred while the cluster mutex was released.
-	target.Statistics.ResetShared(statistics.Archiver, e.Cluster.ArchiverResetAt)
-	target.Statistics.ResetShared(statistics.BGWriter, e.Cluster.BGWriterResetAt)
-	target.Statistics.ResetShared(statistics.Checkpointer, e.Cluster.CheckpointerResetAt)
-	target.Statistics.ResetShared(statistics.SharedWAL, e.Cluster.WALResetAt)
+	target.Statistics.ResetShared(statistics.Archiver, e.Cluster.Resets.ArchiverResetAt)
+	target.Statistics.ResetShared(statistics.BGWriter, e.Cluster.Resets.BGWriterResetAt)
+	target.Statistics.ResetShared(statistics.Checkpointer, e.Cluster.Resets.CheckpointerResetAt)
+	target.Statistics.ResetShared(statistics.SharedWAL, e.Cluster.Resets.WALResetAt)
 	e.Cluster.Targets = targets
 	e.Cluster.NextOID = oid + 1
 	return core.Result{CommandTag: "CREATE DATABASE"}, nil

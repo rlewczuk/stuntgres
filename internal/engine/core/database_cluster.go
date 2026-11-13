@@ -15,54 +15,71 @@ import (
 	"stuntgres/internal/engine/statistics"
 )
 
-// DatabaseCluster is owned by the pointer-stable mutex shared by its runtimes.
-// targets is immutable after each publication; runtimes retain independent
-// storage, object domains, visibility and session registries.
-type DatabaseCluster struct {
+// replicationOriginState holds replication-origin coordination, guarded by
+// DatabaseCluster.Mu, the shared Engine.Mu.
+type replicationOriginState struct {
+	// Transient exclusion only; live registrations belong to the catalog.
+	reservations       map[ids.OID]replicationOriginReservation
+	progress           map[ids.OID]uint64
+	owners             map[ids.OID]*replicationOriginSession
+	progressGeneration map[ids.ObjectAddress]uint64
+}
+
+// clusterAdmission holds reservation states/counts, guarded by Mu. Metadata
+// admission takes DatabaseCluster.Mu first; terminal cleanup takes only this Mu,
+// without DatabaseCluster.Mu or sessionMu.
+type clusterAdmission struct {
+	Mu         sync.Mutex
+	entries    map[*Engine]int
+	head, tail *DatabaseAdmission // Intrusive owning cohort, in admission order.
+	// Both dimensions derive from the same single-use admission owner; neither
+	// session publication nor SET ROLE adds a second physical reservation.
+	principals map[authorization.PrincipalRef]int
+}
+
+// statsResetTimes holds immutable initialization events and cluster-Mu-guarded
+// reset authorities.
+type statsResetTimes struct {
 	// Real initialization events in PostgreSQL timestamp microseconds, immutable
 	// after construction and never replaced with catalogs.
 	StartedAt      int64
 	ConfigLoadedAt int64
-	// Cluster reset authorities, guarded by Mu. Database providers mirror these
+	// Cluster reset authorities, guarded by DatabaseCluster.Mu. Database providers mirror these
 	// instants; local catalog replacement is not a shared reset.
 	ArchiverResetAt     time.Time
 	BGWriterResetAt     time.Time
 	CheckpointerResetAt time.Time
 	WALResetAt          time.Time
-	Mu                  sync.Mutex
-	Roles               access.RoleStore
-	Locks               *lock.Manager
-	RoleDomain          ids.Domain
-	DefaultTarget       *Engine
-	Targets             map[string]*Engine
-	NextOID             ids.OID
+}
+
+// DatabaseCluster is owned by the pointer-stable mutex shared by its runtimes.
+// targets is immutable after each publication; runtimes retain independent
+// storage, object domains, visibility and session registries.
+type DatabaseCluster struct {
+	Resets        statsResetTimes
+	Mu            sync.Mutex
+	Roles         access.RoleStore
+	Locks         *lock.Manager
+	RoleDomain    ids.Domain
+	DefaultTarget *Engine
+	Targets       map[string]*Engine
+	NextOID       ids.OID
 	// StatementStatistics survives database catalog replacement and session end.
 	// Its private mutex is a leaf beneath every runtime/authority lock.
 	StatementStatistics *statistics.Statements
 	// Sparse logical read-cache state; lazily initialized under Mu. Its mutex
 	// is a leaf and it never retains engines, catalog roots or source owners.
-	buffercache *logicalBufferCache
-	Seed        *Engine
-	// AdmissionMu protects only reservation states/counts. Metadata admission
-	// takes Mu first; terminal cleanup takes AdmissionMu without Mu or sessionMu.
-	AdmissionMu                  sync.Mutex
-	admissions                   map[*Engine]int
-	admissionHead, admissionTail *DatabaseAdmission // Intrusive owning cohort, in admission order.
-	// Both dimensions derive from the same single-use admission owner; neither
-	// session publication nor SET ROLE adds a second physical reservation.
-	principalAdmissions map[authorization.PrincipalRef]int
-	templateCopies      map[*Engine]*databaseTemplateReaders
+	buffercache    *logicalBufferCache
+	Seed           *Engine
+	Admission      clusterAdmission
+	templateCopies map[*Engine]*databaseTemplateReaders
 	// Immutable queue head root; all runtimes use this cluster's mu.
 	notificationHead *session.NotificationQueuePosition
 	// Active commands across every target, guarded by the shared engine mutex.
 	copyProgress    map[ids.SessionID]*copyProgress
 	indexProgress   map[ids.SessionID]*indexProgress
 	analyzeProgress map[ids.SessionID]*AnalyzeProgress
-	// Transient exclusion only; live registrations belong to the catalog.
-	replicationOrigins                  map[ids.OID]replicationOriginReservation
-	replicationOriginProgress           map[ids.OID]uint64
-	replicationOriginOwners             map[ids.OID]*replicationOriginSession
-	replicationOriginProgressGeneration map[ids.ObjectAddress]uint64
+	origins         replicationOriginState
 	// Logical WAL capability, stream positions and the slot registry.
 	logical logicalCluster
 	// Exported cuts share this cluster mutex with all runtime publication.

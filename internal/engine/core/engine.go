@@ -48,6 +48,16 @@ import (
 // those callers add no allocation per publication. Engine.mu is held.
 var _ ddl.Allocator = (*catalog.Store)(nil)
 
+// importState holds restore/import state. Private-stage captures are initialized
+// before use; the mutable initialization-origin association is guarded by Engine.Mu.
+type importState struct {
+	Targets                   map[authorization.PrincipalRef]authorization.PrincipalRef
+	ParameterPredecessor      *catalog.State // Parameter authority captured before Restore input.
+	originProgressPredecessor *originProgressPredecessor
+	tablespaceRepairs         TablespaceRepairs // Same pre-reader capture as roles and other shared predecessors.
+	initializationOrigin      *restoreInitializationOrigin
+}
+
 type Engine struct {
 	Mu            *sync.Mutex
 	Locks         *lock.Manager
@@ -59,39 +69,35 @@ type Engine struct {
 	DatabaseName      string
 	DatabaseNameError error
 	// Mu owns the exact incarnation's transient DROP exclusion and tombstone.
-	dropAttempt                     *databaseDropAttempt
-	retired                         bool
-	Storage                         storage.Store
-	sessionMu                       sync.Mutex
-	sessions                        map[ids.SessionToken]*session.Session
-	privateStarts                   map[*session.Session]struct{} // sessionMu; transfers to sessions at publication.
-	Settings                        settings.Registry             // Immutable, initialized once before publication.
-	WALNames                        functions.WALNameMetadata     // Immutable destination startup input; copied before binding.
-	Authority                       AuthorityInputs               // Points at settings and storage; shared by engine-built views.
-	Visibility                      visibility.Registry
-	IndexWaits                      index.WaitRegistry
-	Exclusions                      index.ExclusionRegistry
-	prepared                        session.PreparedRegistry
-	RoleStore                       *access.RoleStore
-	Cluster                         *DatabaseCluster
-	ImportTargets                   map[authorization.PrincipalRef]authorization.PrincipalRef
-	ImportParameterPredecessor      *catalog.State // Parameter authority captured before Restore input.
-	importOriginProgressPredecessor *originProgressPredecessor
-	importTablespaceRepairs         TablespaceRepairs // Same pre-reader capture as roles and other shared predecessors.
-	restoreInitializationOrigin     *restoreInitializationOrigin
-	Foreign                         fdw.Registry
-	TextSearchFiles                 *tsdict.DictionaryFiles // Immutable Driver startup capability, never catalog state.
-	IdentFile                       *identfile.Source       // Immutable destination startup filesystem authority.
-	Sepgsql                         *sepgsql.Runtime        // Immutable Driver simulation, never a SQL bypass.
-	routineInitializationSequence   uint64                  // Mu; inert unique runtime frame identity, never a grant.
-	HBARules                        *hbarules.Source        // Stable destination holder; immutable snapshots published independently.
-	DatabaseFrozenXID               uint64
-	VacuumProgress                  map[ids.TxRef]VacuumProgress   // Engine.mu; only actual work.
-	ClusterProgress                 map[ids.TxRef]*ClusterProgress // Engine.Mu membership; entry-local facts.
-	Statistics                      statistics.Provider
-	catalogCaptures                 catalogrt.CaptureCache // Engine.mu; latest shared pg_type/pg_proc rows.
-	Statements                      Statements             // Family dispatch; set by the composition, shared by every target.
-	Factory                         EngineFactory          // Composed constructor; set by the composition, shared by every target.
+	dropAttempt                   *databaseDropAttempt
+	retired                       bool
+	Storage                       storage.Store
+	sessionMu                     sync.Mutex
+	sessions                      map[ids.SessionToken]*session.Session
+	privateStarts                 map[*session.Session]struct{} // sessionMu; transfers to sessions at publication.
+	Settings                      settings.Registry             // Immutable, initialized once before publication.
+	WALNames                      functions.WALNameMetadata     // Immutable destination startup input; copied before binding.
+	Authority                     AuthorityInputs               // Points at settings and storage; shared by engine-built views.
+	Visibility                    visibility.Registry
+	IndexWaits                    index.WaitRegistry
+	Exclusions                    index.ExclusionRegistry
+	prepared                      session.PreparedRegistry
+	RoleStore                     *access.RoleStore
+	Cluster                       *DatabaseCluster
+	Import                        importState
+	Foreign                       fdw.Registry
+	TextSearchFiles               *tsdict.DictionaryFiles // Immutable Driver startup capability, never catalog state.
+	IdentFile                     *identfile.Source       // Immutable destination startup filesystem authority.
+	Sepgsql                       *sepgsql.Runtime        // Immutable Driver simulation, never a SQL bypass.
+	routineInitializationSequence uint64                  // Mu; inert unique runtime frame identity, never a grant.
+	HBARules                      *hbarules.Source        // Stable destination holder; immutable snapshots published independently.
+	DatabaseFrozenXID             uint64
+	VacuumProgress                map[ids.TxRef]VacuumProgress   // Engine.mu; only actual work.
+	ClusterProgress               map[ids.TxRef]*ClusterProgress // Engine.Mu membership; entry-local facts.
+	Statistics                    statistics.Provider
+	catalogCaptures               catalogrt.CaptureCache // Engine.mu; latest shared pg_type/pg_proc rows.
+	Statements                    Statements             // Family dispatch; set by the composition, shared by every target.
+	Factory                       EngineFactory          // Composed constructor; set by the composition, shared by every target.
 	// Committed logical stream records of this database, guarded by Engine.Mu.
 	logicalHistory logical.History
 }
@@ -117,14 +123,14 @@ type Result struct {
 func NewEngine(providers []catalog.Provider, definitions []settings.Definition, database string, startup Startup) (*Engine, error) {
 	trackCommitTimestamp := startup.TrackCommitTimestamp
 	// Builtin descriptors use revision 1; allocations start beyond that frontier.
-	cluster := &DatabaseCluster{StartedAt: time.Now().UnixMicro() - activityEpochUnixMicros, StatementStatistics: statistics.NewStatements(5000, time.Now())}
+	cluster := &DatabaseCluster{Resets: statsResetTimes{StartedAt: time.Now().UnixMicro() - activityEpochUnixMicros}, StatementStatistics: statistics.NewStatements(5000, time.Now())}
 	if err := cluster.logical.configure(startup); err != nil {
 		return nil, err
 	}
-	cluster.ArchiverResetAt = time.UnixMicro(cluster.StartedAt + activityEpochUnixMicros).UTC()
-	cluster.BGWriterResetAt = cluster.ArchiverResetAt
-	cluster.CheckpointerResetAt = cluster.ArchiverResetAt
-	cluster.WALResetAt = cluster.ArchiverResetAt
+	cluster.Resets.ArchiverResetAt = time.UnixMicro(cluster.Resets.StartedAt + activityEpochUnixMicros).UTC()
+	cluster.Resets.BGWriterResetAt = cluster.Resets.ArchiverResetAt
+	cluster.Resets.CheckpointerResetAt = cluster.Resets.ArchiverResetAt
+	cluster.Resets.WALResetAt = cluster.Resets.ArchiverResetAt
 	e := &Engine{Mu: &cluster.Mu, RoleStore: &cluster.Roles, Cluster: cluster, Catalog: catalog.NewStore(catalog.Owner{Providers: map[ids.OID]catalog.Provider{}}, 16384, 2)}
 	e.Analysis = BindingHost{Engine: e}
 	e.Authority = AuthorityInputs{Domain: e.Catalog.Domain, Settings: &e.Settings, Storage: &e.Storage}
@@ -152,7 +158,7 @@ func NewEngine(providers []catalog.Provider, definitions []settings.Definition, 
 	if err := e.WALNames.Validate(); err != nil {
 		return nil, err
 	}
-	cluster.ConfigLoadedAt = time.Now().UnixMicro() - activityEpochUnixMicros
+	cluster.Resets.ConfigLoadedAt = time.Now().UnixMicro() - activityEpochUnixMicros
 	for _, p := range providers {
 		if err := e.RegisterCatalogProvider(p); err != nil {
 			return nil, err
@@ -473,10 +479,10 @@ func NewEngine(providers []catalog.Provider, definitions []settings.Definition, 
 	initializedAt := time.Now().UTC().Truncate(time.Microsecond)
 	e.Statistics.ResetShared(statistics.RecoveryPrefetch, initializedAt)
 	e.Statistics.ResetShared(statistics.SLRU, initializedAt)
-	e.Statistics.ResetShared(statistics.Archiver, cluster.ArchiverResetAt)
-	e.Statistics.ResetShared(statistics.BGWriter, cluster.BGWriterResetAt)
-	e.Statistics.ResetShared(statistics.Checkpointer, cluster.CheckpointerResetAt)
-	e.Statistics.ResetShared(statistics.SharedWAL, cluster.WALResetAt)
+	e.Statistics.ResetShared(statistics.Archiver, cluster.Resets.ArchiverResetAt)
+	e.Statistics.ResetShared(statistics.BGWriter, cluster.Resets.BGWriterResetAt)
+	e.Statistics.ResetShared(statistics.Checkpointer, cluster.Resets.CheckpointerResetAt)
+	e.Statistics.ResetShared(statistics.SharedWAL, cluster.Resets.WALResetAt)
 	cluster.DefaultTarget, cluster.Targets, cluster.NextOID = e, map[string]*Engine{e.DatabaseName: e}, 16384
 	return e, nil
 }

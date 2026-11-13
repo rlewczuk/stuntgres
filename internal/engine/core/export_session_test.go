@@ -40,15 +40,15 @@ func EngineValidateOperation(x *Engine, op *session.Operation) error {
 
 // EngineDatabaseAdmissionCount observes the transient physical reservation ledger.
 func EngineDatabaseAdmissionCount(e *Engine) int {
-	e.Cluster.AdmissionMu.Lock()
-	defer e.Cluster.AdmissionMu.Unlock()
-	return e.Cluster.admissions[e]
+	e.Cluster.Admission.Mu.Lock()
+	defer e.Cluster.Admission.Mu.Unlock()
+	return e.Cluster.Admission.entries[e]
 }
 
 // DatabaseAdmissionSession observes the physical owner before startup publishes it.
 func DatabaseAdmissionSession(a *DatabaseAdmission) *session.Session {
-	a.cluster.AdmissionMu.Lock()
-	defer a.cluster.AdmissionMu.Unlock()
+	a.cluster.Admission.Mu.Lock()
+	defer a.cluster.Admission.Mu.Unlock()
 	return a.owner
 }
 

@@ -40,7 +40,7 @@ func CreateTableLocked(e *core.Engine, scope *core.StatementScope, op *session.O
 	}
 	if core.OperationReplayOrZero(op).TableDestination {
 		bootstrap, er := auth.Roles.Descriptor(auth.State.Authenticated)
-		if er != nil || !bootstrap.Superuser || e.ImportTargets == nil {
+		if er != nil || !bootstrap.Superuser || e.Import.Targets == nil {
 			e.Mu.Unlock()
 			return core.Result{}, fmt.Errorf("stuntgres: invalid trusted restore destination authority")
 		}

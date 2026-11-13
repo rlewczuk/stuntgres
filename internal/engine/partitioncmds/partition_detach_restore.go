@@ -25,7 +25,7 @@ func CapturePartitionReplayTeardown(e *core.Engine, op *session.Operation, s *pa
 	if err != nil {
 		return partition.ReplayTeardown{}, err
 	}
-	if e.ImportTargets == nil {
+	if e.Import.Targets == nil {
 		return partition.ReplayTeardown{}, fmt.Errorf("stuntgres: invalid private partition replay")
 	}
 	parent, err := e.ResolveRelationReference(auth, s.Name, true)
@@ -71,7 +71,7 @@ func ValidatePartitionReplayTeardown(e *core.Engine, op *session.Operation, name
 		return err
 	}
 	record, ok := records[ref.Address]
-	if !ok || record.Target != ref || e.ImportTargets == nil || !record.Complete {
+	if !ok || record.Target != ref || e.Import.Targets == nil || !record.Complete {
 		return replayTeardownError()
 	}
 	target, ok := auth.Catalog.Relation(ref.Address)

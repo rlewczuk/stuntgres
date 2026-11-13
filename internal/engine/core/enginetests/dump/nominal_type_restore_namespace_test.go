@@ -103,9 +103,9 @@ func TestNominalTypeRestoreDestinationFence(t *testing.T) {
 			op, done := enginetest.RoleOperation(t, e, "nominal_untrusted")
 			defer done()
 			before := e.Catalog.State
-			e.ImportTargets = make(map[authorization.PrincipalRef]authorization.PrincipalRef)
+			e.Import.Targets = make(map[authorization.PrincipalRef]authorization.PrincipalRef)
 			core.OperationReplay(op).TableDestination = true
-			defer func() { core.OperationReplay(op).TableDestination = false; e.ImportTargets = nil }()
+			defer func() { core.OperationReplay(op).TableDestination = false; e.Import.Targets = nil }()
 			_, err := e.Execute(op, enginetest.Statement(t, tc.query), 0, nil)
 			if err == nil || e.Catalog.State != before {
 				t.Fatal("ordinary authenticator bypassed importer fence", err)

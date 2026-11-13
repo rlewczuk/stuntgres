@@ -134,7 +134,7 @@ type sepgsqlRepairOrigin struct {
 }
 
 func sepgsqlRepairOriginOf(e *core.Engine) sepgsqlRepairOrigin {
-	origin := reflect.ValueOf(e).Elem().FieldByName("restoreInitializationOrigin")
+	origin := reflect.ValueOf(e).Elem().FieldByName("Import").FieldByName("initializationOrigin")
 	if origin.IsNil() {
 		return sepgsqlRepairOrigin{}
 	}

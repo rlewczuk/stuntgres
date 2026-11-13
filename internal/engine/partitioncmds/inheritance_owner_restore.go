@@ -30,7 +30,7 @@ func CaptureInheritedOwner(e *core.Engine, op *session.Operation, created ids.Ob
 	}
 	e.Mu.Lock()
 	trusted := core.PartitionConstraintReplayImport(e, op, auth)
-	_, capturedRole := e.ImportTargets[owner]
+	_, capturedRole := e.Import.Targets[owner]
 	e.Mu.Unlock()
 	if !trusted || !capturedRole {
 		return table.RestoredInheritedOwner{}, sqlstate.New("0A000", table.RestoreInheritedOwnerBoundary)

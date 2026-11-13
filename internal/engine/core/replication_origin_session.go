@@ -38,7 +38,7 @@ func (e *Engine) originActiveErrorLocked(id ids.OID, drop bool) error {
 	if e.Cluster == nil {
 		return nil
 	}
-	if owner := e.Cluster.replicationOriginOwners[id]; owner != nil {
+	if owner := e.Cluster.origins.owners[id]; owner != nil {
 		if drop {
 			return sqlstate.New("55006", fmt.Sprintf("could not drop replication origin with ID %d, in use by PID %d", id, owner.token.ID()))
 		}
@@ -53,8 +53,8 @@ func (e *Engine) releaseOriginSessionLocked(s *session.Session, token ids.Sessio
 		return
 	}
 	c := &p.origin
-	if e.Cluster.replicationOriginOwners[c.id] == c {
-		delete(e.Cluster.replicationOriginOwners, c.id)
+	if e.Cluster.origins.owners[c.id] == c {
+		delete(e.Cluster.origins.owners, c.id)
 	}
 	c.clearLocked()
 }
@@ -68,33 +68,33 @@ func (e *Engine) setupOriginSessionLocked(s *session.Session, read catalog.Read,
 	if err := e.originActiveErrorLocked(id, false); err != nil {
 		return err
 	}
-	if _, present := e.Cluster.replicationOriginProgress[id]; !present && len(e.Cluster.replicationOriginProgress) >= capacity {
+	if _, present := e.Cluster.origins.progress[id]; !present && len(e.Cluster.origins.progress) >= capacity {
 		return originSlotFull(id)
 	}
-	if e.Cluster.replicationOriginProgress == nil {
-		e.Cluster.replicationOriginProgress = make(map[ids.OID]uint64)
+	if e.Cluster.origins.progress == nil {
+		e.Cluster.origins.progress = make(map[ids.OID]uint64)
 	}
-	if e.Cluster.replicationOriginOwners == nil {
-		e.Cluster.replicationOriginOwners = make(map[ids.OID]*replicationOriginSession)
+	if e.Cluster.origins.owners == nil {
+		e.Cluster.origins.owners = make(map[ids.OID]*replicationOriginSession)
 	}
 	scope := ids.ObjectAddress{}
-	if reservation, ok := e.Cluster.replicationOrigins[id]; ok {
+	if reservation, ok := e.Cluster.origins.reservations[id]; ok {
 		scope = reservation.SubscriptionDatabase
 	} else if sub, ok := read.Get(d.Subscription).(*catalog.Subscription); ok {
 		scope = sub.Database
 	}
-	if e.Cluster.replicationOriginProgressGeneration == nil {
-		e.Cluster.replicationOriginProgressGeneration = make(map[ids.ObjectAddress]uint64)
+	if e.Cluster.origins.progressGeneration == nil {
+		e.Cluster.origins.progressGeneration = make(map[ids.ObjectAddress]uint64)
 	}
-	if _, present := e.Cluster.replicationOriginProgressGeneration[scope]; !present {
-		e.Cluster.replicationOriginProgressGeneration[scope] = 0
+	if _, present := e.Cluster.origins.progressGeneration[scope]; !present {
+		e.Cluster.origins.progressGeneration[scope] = 0
 	}
 	// Acquiring selection does not reset the backend-global LSN/timestamp.
 	c.id, c.token, c.scope = id, s.Token(), scope
 	c.domain, c.epoch = e.Catalog.Domain, e.Catalog.State.Epoch()
-	e.Cluster.replicationOriginOwners[id] = c
-	if _, present := e.Cluster.replicationOriginProgress[id]; !present {
-		e.Cluster.replicationOriginProgress[id] = 0
+	e.Cluster.origins.owners[id] = c
+	if _, present := e.Cluster.origins.progress[id]; !present {
+		e.Cluster.origins.progress[id] = 0
 		e.bumpOriginProgressScopeLocked(scope)
 	}
 	return nil
@@ -146,7 +146,7 @@ func (h *statementHost) replicationOriginSessionCall(kind functions.ReplicationO
 		if flush {
 			return sqltype.Value{}, sqlstate.New("0A000", "pg_replication_origin_session_progress with flush=true requires durable WAL flushing, which is unsupported in embedded mode")
 		}
-		if position := e.Cluster.replicationOriginProgress[c.id]; position != 0 {
+		if position := e.Cluster.origins.progress[c.id]; position != 0 {
 			return sqltype.PGLSNValue(result, position)
 		}
 		return sqltype.Null(result), nil
@@ -166,11 +166,11 @@ func (e *Engine) advanceOriginSessionLocked(ref ids.TxRef, actor *session.Sessio
 		return nil
 	}
 	c := &p.origin
-	if c.id == 0 || c.token != actor.Token() || e.Cluster.replicationOriginOwners[c.id] != c {
+	if c.id == 0 || c.token != actor.Token() || e.Cluster.origins.owners[c.id] != c {
 		return nil
 	}
-	if old := e.Cluster.replicationOriginProgress[c.id]; c.position > old {
-		e.Cluster.replicationOriginProgress[c.id] = c.position
+	if old := e.Cluster.origins.progress[c.id]; c.position > old {
+		e.Cluster.origins.progress[c.id] = c.position
 	}
 	e.bumpOriginProgressScopeLocked(c.scope)
 	return c
@@ -213,9 +213,9 @@ func (e *Engine) invalidateReplacedOriginSessionsLocked() {
 	if e.Cluster == nil {
 		return
 	}
-	for id, c := range e.Cluster.replicationOriginOwners {
+	for id, c := range e.Cluster.origins.owners {
 		if !e.retainedPeerOriginSessionLocked(c) {
-			delete(e.Cluster.replicationOriginOwners, id)
+			delete(e.Cluster.origins.owners, id)
 			c.clearLocked()
 		}
 	}
@@ -224,7 +224,7 @@ func (e *Engine) invalidateReplacedOriginSessionsLocked() {
 // Replacement shares this exact classification for ID exclusion, slot union,
 // collision preflight and physical-context retention, including active orphans.
 func (e *Engine) retainedPeerOriginSessionLocked(c *replicationOriginSession) bool {
-	if c == nil || c.id == 0 || e.Cluster.replicationOriginOwners[c.id] != c || c.token.Domain() != c.domain || !session.TokenAttached(c.token) || c.scope == (ids.ObjectAddress{}) || c.scope == e.Catalog.DatabaseAddress() {
+	if c == nil || c.id == 0 || e.Cluster.origins.owners[c.id] != c || c.token.Domain() != c.domain || !session.TokenAttached(c.token) || c.scope == (ids.ObjectAddress{}) || c.scope == e.Catalog.DatabaseAddress() {
 		return false
 	}
 	for store := range e.Cluster.Catalogs {

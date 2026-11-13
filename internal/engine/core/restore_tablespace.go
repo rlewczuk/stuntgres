@@ -21,7 +21,7 @@ type TablespaceRepairs [2]struct {
 // RestoreTablespaceRepairs returns this isolated stage's pre-reader predecessors.
 // The enclosing RestoreStage capture owns their role and descriptor provenance.
 func (e *Engine) RestoreTablespaceRepairs() TablespaceRepairs {
-	return e.importTablespaceRepairs
+	return e.Import.tablespaceRepairs
 }
 
 func (e *Engine) captureTablespaceRepairsLocked() TablespaceRepairs {

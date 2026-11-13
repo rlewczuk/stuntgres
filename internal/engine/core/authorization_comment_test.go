@@ -25,8 +25,8 @@ func TestTrustedRestoreCommentAdmission(t *testing.T) {
 
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	e.ImportTargets = make(map[authorization.PrincipalRef]authorization.PrincipalRef)
-	defer func() { e.ImportTargets = nil }()
+	e.Import.Targets = make(map[authorization.PrincipalRef]authorization.PrincipalRef)
+	defer func() { e.Import.Targets = nil }()
 	ordinary, err := e.AuthorizationLocked(op)
 	if err != nil {
 		t.Fatal(err)
@@ -99,9 +99,9 @@ func TestTrustedRestoreCommentAuthority(t *testing.T) {
 			e.Mu.Lock()
 			defer e.Mu.Unlock()
 			if tc.targets {
-				e.ImportTargets = make(map[authorization.PrincipalRef]authorization.PrincipalRef)
+				e.Import.Targets = make(map[authorization.PrincipalRef]authorization.PrincipalRef)
 			}
-			defer func() { e.ImportTargets = nil }()
+			defer func() { e.Import.Targets = nil }()
 			_, err := e.StatementAuthorizationLocked(op, &parser.Comment{Kind: parser.CommentSequence})
 			if err == nil || err.Error() != "stuntgres: invalid trusted restore comment authority" {
 				t.Fatal("comment replay admitted invalid bootstrap authority", err)

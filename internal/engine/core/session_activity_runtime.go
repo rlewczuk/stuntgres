@@ -39,9 +39,9 @@ func (h *statementHost) SessionActivityValue(kind functions.SessionActivityKind,
 			break
 		}
 		cluster := scope.Engine().Cluster
-		stamp := cluster.StartedAt
+		stamp := cluster.Resets.StartedAt
 		if kind == functions.ActivityConfigLoad {
-			stamp = cluster.ConfigLoadedAt
+			stamp = cluster.Resets.ConfigLoadedAt
 		}
 		return sqltype.TimestampValue(result, stamp)
 	}

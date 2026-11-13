@@ -22,9 +22,9 @@ func EngineStartClaimedSession(e *Engine, ctx context.Context, a *DatabaseAdmiss
 
 // DatabaseAdmissionOwnership observes the canonical ledger, not a parallel owner.
 func DatabaseAdmissionOwnership(a *DatabaseAdmission) (uint8, bool, *session.Session, *lock.Ticket, int, int) {
-	a.cluster.AdmissionMu.Lock()
-	defer a.cluster.AdmissionMu.Unlock()
-	return a.state, a.revoked, a.owner, a.ticket, a.cluster.admissions[a.target], a.cluster.principalAdmissions[a.principal]
+	a.cluster.Admission.Mu.Lock()
+	defer a.cluster.Admission.Mu.Unlock()
+	return a.state, a.revoked, a.owner, a.ticket, a.cluster.Admission.entries[a.target], a.cluster.Admission.principals[a.principal]
 }
 
 // EngineStartPrivateSession uses the exact private initializer behind

@@ -54,11 +54,11 @@ func (e *Engine) replicationOriginOccupancyLocked(replacingSelected bool) replic
 		}
 	}
 	if e.Cluster != nil {
-		for id := range e.Cluster.replicationOrigins {
+		for id := range e.Cluster.origins.reservations {
 			occupied.add(id)
 		}
 		if replacingSelected {
-			for id, owner := range e.Cluster.replicationOriginOwners {
+			for id, owner := range e.Cluster.origins.owners {
 				if e.retainedPeerOriginSessionLocked(owner) {
 					occupied.add(id)
 				}
@@ -82,10 +82,10 @@ func (h DDLHost) AllocateReplicationOrigin() (ids.OID, error) {
 	if stage.statement != nil {
 		ref = stage.statement.TxRef
 	}
-	if h.E.Cluster.replicationOrigins == nil {
-		h.E.Cluster.replicationOrigins = make(map[ids.OID]replicationOriginReservation)
+	if h.E.Cluster.origins.reservations == nil {
+		h.E.Cluster.origins.reservations = make(map[ids.OID]replicationOriginReservation)
 	}
-	h.E.Cluster.replicationOrigins[id] = replicationOriginReservation{Ref: ref, Address: ids.ObjectAddress{ClassID: ids.ReplicationOriginClassID, ObjectID: id}, Stage: stage, SubscriptionDatabase: h.E.Catalog.DatabaseAddress()}
+	h.E.Cluster.origins.reservations[id] = replicationOriginReservation{Ref: ref, Address: ids.ObjectAddress{ClassID: ids.ReplicationOriginClassID, ObjectID: id}, Stage: stage, SubscriptionDatabase: h.E.Catalog.DatabaseAddress()}
 	stage.replicationOrigins = append(stage.replicationOrigins, id)
 	return id, nil
 }
@@ -96,8 +96,8 @@ func (h DDLHost) AbandonReplicationOrigin() {
 
 func (e *Engine) releaseStageReplicationOriginsLocked(stage *CatalogStage) {
 	for _, id := range stage.replicationOrigins {
-		if reservation, ok := e.Cluster.replicationOrigins[id]; ok && reservation.Stage == stage {
-			delete(e.Cluster.replicationOrigins, id)
+		if reservation, ok := e.Cluster.origins.reservations[id]; ok && reservation.Stage == stage {
+			delete(e.Cluster.origins.reservations, id)
 		}
 	}
 	stage.replicationOrigins = nil
@@ -105,9 +105,9 @@ func (e *Engine) releaseStageReplicationOriginsLocked(stage *CatalogStage) {
 
 func (e *Engine) transferReplicationOriginsLocked(stage *CatalogStage, ref ids.TxRef) {
 	for _, id := range stage.replicationOrigins {
-		if reservation, ok := e.Cluster.replicationOrigins[id]; ok && reservation.Stage == stage {
+		if reservation, ok := e.Cluster.origins.reservations[id]; ok && reservation.Stage == stage {
 			reservation.Stage, reservation.Ref = nil, ref
-			e.Cluster.replicationOrigins[id] = reservation
+			e.Cluster.origins.reservations[id] = reservation
 		}
 	}
 	stage.replicationOrigins = nil
@@ -127,7 +127,7 @@ func (e *Engine) reconcileReplicationOriginsLocked(t *session.TransactionOwner) 
 }
 
 func (e *Engine) reconcileStatementReplicationOriginsLocked(t *session.TransactionOwner, statement *session.Journal) {
-	for id, reservation := range e.Cluster.replicationOrigins {
+	for id, reservation := range e.Cluster.origins.reservations {
 		if reservation.Ref != t.Ref || reservation.Prepared || reservation.Stage != nil {
 			continue
 		}
@@ -136,15 +136,15 @@ func (e *Engine) reconcileStatementReplicationOriginsLocked(t *session.Transacti
 			retained = retained || journalOwnsReplicationOrigin(mark.Catalog, id, reservation.Address) || journalOwnsReplicationOrigin(mark.StatementCatalog, id, reservation.Address)
 		}
 		if !retained {
-			delete(e.Cluster.replicationOrigins, id)
+			delete(e.Cluster.origins.reservations, id)
 		}
 	}
 }
 
 func (e *Engine) releaseReplicationOriginsLocked(ref ids.TxRef) {
-	for id, reservation := range e.Cluster.replicationOrigins {
+	for id, reservation := range e.Cluster.origins.reservations {
 		if reservation.Ref == ref && !reservation.Prepared {
-			delete(e.Cluster.replicationOrigins, id)
+			delete(e.Cluster.origins.reservations, id)
 		}
 	}
 }
@@ -157,10 +157,10 @@ func releaseReplicationOrigins(t *session.TransactionOwner) {
 }
 
 func (e *Engine) prepareReplicationOriginsLocked(ref ids.TxRef, prepared bool) {
-	for id, reservation := range e.Cluster.replicationOrigins {
+	for id, reservation := range e.Cluster.origins.reservations {
 		if reservation.Ref == ref {
 			reservation.Prepared = prepared
-			e.Cluster.replicationOrigins[id] = reservation
+			e.Cluster.origins.reservations[id] = reservation
 		}
 	}
 }
@@ -171,9 +171,9 @@ func (e *Engine) retireReplacedReplicationOriginsLocked() {
 	if e.Cluster == nil {
 		return
 	}
-	for id, reservation := range e.Cluster.replicationOrigins {
+	for id, reservation := range e.Cluster.origins.reservations {
 		if reservation.Ref.Domain() == e.Catalog.Domain && reservation.Ref.Epoch() != e.Catalog.State.Epoch() {
-			delete(e.Cluster.replicationOrigins, id)
+			delete(e.Cluster.origins.reservations, id)
 		}
 	}
 }
@@ -189,10 +189,10 @@ func (e *Engine) validateReplacementReplicationOriginsLocked(next *catalog.State
 			continue
 		}
 		if e.Cluster != nil {
-			if _, exists := e.Cluster.replicationOrigins[d.Address().ObjectID]; exists {
+			if _, exists := e.Cluster.origins.reservations[d.Address().ObjectID]; exists {
 				return ids.ErrCatalogReplaced
 			}
-			if e.retainedPeerOriginSessionLocked(e.Cluster.replicationOriginOwners[d.Address().ObjectID]) {
+			if e.retainedPeerOriginSessionLocked(e.Cluster.origins.owners[d.Address().ObjectID]) {
 				return ids.ErrCatalogReplaced
 			}
 		}

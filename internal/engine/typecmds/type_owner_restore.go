@@ -36,7 +36,7 @@ func CaptureRestoredTypeOwner(e *core.Engine, op *session.Operation, created ids
 	if !core.PartitionConstraintReplayImport(e, op, auth) || created.Domain() != e.Catalog.Domain || created.Epoch != auth.Catalog.Epoch() || created.Address.ClassID != ids.TypeClassID || created.Address.SubID != 0 {
 		return reject()
 	}
-	if _, captured := e.ImportTargets[owner]; !captured {
+	if _, captured := e.Import.Targets[owner]; !captured {
 		return reject()
 	}
 	typ, ok := auth.Catalog.Type(created.Address)

@@ -32,7 +32,7 @@ func (e *Engine) StartRestoreSession(ctx context.Context, principal authorizatio
 		return nil, err
 	}
 	e.Mu.Lock()
-	origin := e.restoreInitializationOrigin
+	origin := e.Import.initializationOrigin
 	if origin != nil {
 		if origin.engine != e || origin.domain != e.Catalog.Domain || origin.epoch != e.Catalog.State.Epoch() || origin.policy != e.Sepgsql || origin.session != nil {
 			err = errors.New("stuntgres: invalid trusted restore initialization session")
@@ -106,14 +106,14 @@ func (e *Engine) startSessionCleanup(ctx context.Context, start session.SessionS
 	}
 	op := s.Operation(ctx, true)
 	// Publish every initializing owner before running any host default callback.
-	// Mu -> AdmissionMu; no session lock or callback is nested under AdmissionMu.
+	// Mu -> Admission.Mu; no session lock or callback is nested under Admission.Mu.
 	e.Mu.Lock()
 	var lifecycleErr error
 	if e.retired || e.dropAttempt != nil && !e.dropCleanupOwnerLocked(cleanup) {
 		lifecycleErr = errDatabaseRetired
 	}
 	if admission != nil {
-		admission.cluster.AdmissionMu.Lock()
+		admission.cluster.Admission.Mu.Lock()
 		if admission.state != 1 || admission.owner != nil {
 			lifecycleErr = errDatabaseRetired
 		}
@@ -125,7 +125,7 @@ func (e *Engine) startSessionCleanup(ctx context.Context, start session.SessionS
 			s.Advisory.Ticket, s.Advisory.Locks = admission.ticket, e.Locks
 			admission.ticket = nil
 		}
-		admission.cluster.AdmissionMu.Unlock()
+		admission.cluster.Admission.Mu.Unlock()
 	}
 	if lifecycleErr != nil {
 		e.Mu.Unlock()

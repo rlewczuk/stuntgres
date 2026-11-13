@@ -18,7 +18,7 @@ func testCheckpointerReplacement(t *testing.T) {
 	e := engine.New()
 	s := enginetest.StartSession(t, e, nil)
 	statsFunctionExec(t, s, "CREATE TABLE checkpointer_replace_marker(v integer)", "INSERT INTO checkpointer_replace_marker VALUES(37)")
-	at := e.Cluster.CheckpointerResetAt
+	at := e.Cluster.Resets.CheckpointerResetAt
 	var writer statistics.Writer
 	seed := statistics.SharedFact{Counters: [8]int64{11, 13, 17, 19, 23, 29, 31, 37}, WriteTime: 1250 * time.Microsecond, SyncTime: 2750 * time.Microsecond}
 	writer.Shared(&e.Statistics, statistics.Checkpointer, seed)
@@ -40,7 +40,7 @@ func testCheckpointerReplacement(t *testing.T) {
 	catalog := e.CatalogRead().State()
 	checkUnchanged := func() {
 		t.Helper()
-		if e.CatalogRead().State() != catalog || e.Statistics.ReadShared(statistics.Checkpointer) != before || !e.Cluster.CheckpointerResetAt.Equal(at) {
+		if e.CatalogRead().State() != catalog || e.Statistics.ReadShared(statistics.Checkpointer) != before || !e.Cluster.Resets.CheckpointerResetAt.Equal(at) {
 			t.Fatal("failed replacement changed catalog/fact/authority")
 		}
 	}
@@ -68,7 +68,7 @@ func testCheckpointerReplacement(t *testing.T) {
 	if got := e.Statistics.ReadShared(statistics.Checkpointer); got != (statistics.SharedFact{ResetAt: at}) {
 		t.Fatal("replacement did not clear history/restore authority/fence old writer", got)
 	}
-	if !e.Cluster.CheckpointerResetAt.Equal(at) || e.CatalogRead().State() == catalog {
+	if !e.Cluster.Resets.CheckpointerResetAt.Equal(at) || e.CatalogRead().State() == catalog {
 		t.Fatal("replacement authority boundary")
 	}
 	checkpointerOwnerRow(t, old, before)

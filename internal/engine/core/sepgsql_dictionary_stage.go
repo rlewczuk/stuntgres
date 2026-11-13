@@ -59,7 +59,7 @@ func (s *StatementScope) EnterStagedDictionaryInit(stage *CatalogStage, d *catal
 	e.Mu.Lock()
 	auth, _, err := s.stagedDictionaryInitLocked(stage, d, t, p)
 	target, transition := "", false
-	if err == nil && e.Sepgsql != nil && e.ImportTargets == nil {
+	if err == nil && e.Sepgsql != nil && e.Import.Targets == nil {
 		target, transition, err = s.sepgsqlBodyDecision(auth, p, false, nil)
 	}
 	e.Mu.Unlock()

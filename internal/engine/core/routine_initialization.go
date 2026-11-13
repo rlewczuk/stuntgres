@@ -27,14 +27,14 @@ type restoreInitializationOrigin struct {
 // Caller owns Engine.Mu and has recaptured this scope's real authorization.
 func (s *StatementScope) routineInitializationOriginLocked(auth AuthorizationView) (*restoreInitializationOrigin, error) {
 	e := s.Engine()
-	if e.restoreInitializationOrigin == nil && e.Sepgsql != nil && auth.Sepgsql.Policy == e.Sepgsql {
+	if e.Import.initializationOrigin == nil && e.Sepgsql != nil && auth.Sepgsql.Policy == e.Sepgsql {
 		return nil, nil
 	}
-	origin := e.restoreInitializationOrigin
+	origin := e.Import.initializationOrigin
 	op := s.Op
 	if origin == nil || origin.engine != e || origin.session != op.Session || origin.domain != e.Catalog.Domain ||
 		origin.epoch != e.Catalog.State.Epoch() || origin.policy == nil || origin.policy != e.Sepgsql ||
-		e.ImportTargets == nil || !OperationReplayOrZero(op).StagingEffects ||
+		e.Import.Targets == nil || !OperationReplayOrZero(op).StagingEffects ||
 		auth.Sepgsql != (access.SepgsqlAuthority{}) || auth.Statement != s || auth.Session != op.Session ||
 		auth.Owner != &e.Catalog.Owner || auth.Catalog.Owner() != &e.Catalog.Owner ||
 		auth.Catalog.Domain() != e.Catalog.Domain || auth.Catalog.Epoch() != origin.epoch ||
@@ -75,7 +75,7 @@ func (s *StatementScope) ownsRoutineInitialization(owner exec.RoutineInitializat
 		return false
 	}
 	origin, ok := s.routineInitializationOwners[owner]
-	return ok && origin == s.Engine().restoreInitializationOrigin
+	return ok && origin == s.Engine().Import.initializationOrigin
 }
 
 // Caller owns Mu. The sequence is metadata only; the Scope's ephemeral owner set
@@ -86,7 +86,7 @@ func (s *StatementScope) newRoutineInitializationLocked(auth AuthorizationView) 
 		return exec.RoutineInitialization{}, nil
 	}
 	var origin *restoreInitializationOrigin
-	if e.restoreInitializationOrigin != nil {
+	if e.Import.initializationOrigin != nil {
 		var err error
 		origin, err = s.routineInitializationOriginLocked(auth)
 		if err != nil {
@@ -326,7 +326,7 @@ func (h *statementHost) ValidateRoutineInitializationOwner(owner exec.RoutineIni
 	if err != nil {
 		return err
 	}
-	if e.restoreInitializationOrigin != nil {
+	if e.Import.initializationOrigin != nil {
 		if _, err = s.routineInitializationOriginLocked(auth); err != nil {
 			return err
 		}
@@ -355,7 +355,7 @@ func (h *statementHost) SealRoutineInitialization(owner exec.RoutineInitializati
 		return exec.ClosedRoutineInitialization{}, err
 	}
 	// Import completion is serial SQL work, never a sealed worker MAC proof.
-	if e.restoreInitializationOrigin != nil || read.Owner() != auth.Catalog.Owner() || read.Domain() != auth.Catalog.Domain() || read.Epoch() != auth.Catalog.Epoch() || e.Sepgsql == nil || e.Sepgsql.AnyTrustedTransitions() {
+	if e.Import.initializationOrigin != nil || read.Owner() != auth.Catalog.Owner() || read.Domain() != auth.Catalog.Domain() || read.Epoch() != auth.Catalog.Epoch() || e.Sepgsql == nil || e.Sepgsql.AnyTrustedTransitions() {
 		return exec.ClosedRoutineInitialization{}, ids.ErrCatalogReplaced
 	}
 	receipts := make([]exec.RoutineInitializationReceipt, 0, len(s.routineInitializations))
@@ -456,7 +456,7 @@ func (h *statementHost) InitializeDirectRoutine(owner exec.RoutineInitialization
 	if err != nil {
 		return err
 	}
-	if e.restoreInitializationOrigin != nil {
+	if e.Import.initializationOrigin != nil {
 		if _, err = s.routineInitializationOriginLocked(auth); err != nil {
 			return err
 		}
@@ -505,7 +505,7 @@ func (h *statementHost) ValidateDirectRoutineInitialization(owner exec.RoutineIn
 	if err != nil {
 		return err
 	}
-	if e.restoreInitializationOrigin != nil {
+	if e.Import.initializationOrigin != nil {
 		if _, err = s.routineInitializationOriginLocked(auth); err != nil {
 			return err
 		}

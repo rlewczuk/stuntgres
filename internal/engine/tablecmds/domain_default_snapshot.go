@@ -32,7 +32,7 @@ func (h TypeHost) BindRestoredDomainDefault(a ddl.Authority, d *catalog.Type, ra
 	if !core.PartitionConstraintReplayImport(h.E, h.Op, auth) || capture.Statement == nil {
 		return fail()
 	}
-	if _, ok := h.E.ImportTargets[auth.State.CurrentUser]; !ok {
+	if _, ok := h.E.Import.Targets[auth.State.CurrentUser]; !ok {
 		return fail()
 	}
 	r := capture.Record

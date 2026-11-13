@@ -40,7 +40,7 @@ func PreparePartitionReplayExtension(e *core.Engine, op *session.Operation, raw 
 		if !ok || raw.Only && ref != record.Target || !raw.Only && (peer.Membership == nil || peer.Membership.Parent != ref.Address) {
 			continue
 		}
-		if e.ImportTargets == nil || record.Extension != nil || !acceptedInvalidCaptureLocked(e, auth.Catalog, &record, ref) {
+		if e.Import.Targets == nil || record.Extension != nil || !acceptedInvalidCaptureLocked(e, auth.Catalog, &record, ref) {
 			return replayTeardownError()
 		}
 		record.Extension = &partition.ReplayTeardownExtension{Statement: raw, Before: auth.Catalog, Relation: ref}

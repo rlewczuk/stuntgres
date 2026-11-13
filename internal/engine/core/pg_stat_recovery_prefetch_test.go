@@ -24,7 +24,7 @@ func TestPGStatRecoveryPrefetchInitialization(t *testing.T) {
 	}
 	for kind := statistics.SharedKind(0); kind < statistics.SharedKindCount; kind++ {
 		if kind == statistics.Archiver || kind == statistics.BGWriter || kind == statistics.Checkpointer || kind == statistics.SharedWAL {
-			started := time.UnixMicro(e.Cluster.StartedAt + 946684800000000).UTC()
+			started := time.UnixMicro(e.Cluster.Resets.StartedAt + 946684800000000).UTC()
 			if got := e.Statistics.ReadShared(kind); got != (statistics.SharedFact{ResetAt: started}) {
 				t.Fatal("cluster family startup must contain only genuine reset metadata", kind, got, started)
 			}

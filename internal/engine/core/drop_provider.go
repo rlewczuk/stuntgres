@@ -371,8 +371,8 @@ func (p *DropProvider) RecordRemoval(ref ids.ObjectRef, namespace bool) error {
 	}
 	stage := p.Stage
 	if origin, ok := d.(*catalog.ReplicationOrigin); ok && p.Owner.Cluster != nil {
-		if _, active := p.Owner.Cluster.replicationOriginProgress[origin.Address().ObjectID]; active {
-			delete(p.Owner.Cluster.replicationOriginProgress, origin.Address().ObjectID)
+		if _, active := p.Owner.Cluster.origins.progress[origin.Address().ObjectID]; active {
+			delete(p.Owner.Cluster.origins.progress, origin.Address().ObjectID)
 			p.Owner.bumpOriginProgressLocked(p.Base, origin)
 		}
 	}

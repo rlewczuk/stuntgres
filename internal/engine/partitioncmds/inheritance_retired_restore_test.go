@@ -233,10 +233,10 @@ func TestRestoreConstraintHistoryAuthority(t *testing.T) {
 	} {
 		retiredReject(t, e, op, bad, a)
 	}
-	targets := e.ImportTargets
-	e.ImportTargets = nil
+	targets := e.Import.Targets
+	e.Import.Targets = nil
 	retiredReject(t, e, op, q, a)
-	e.ImportTargets = targets
+	e.Import.Targets = targets
 	foreign := engine.New()
 	other, done := roleOperation(t, foreign, "postgres")
 	defer done()

@@ -96,7 +96,7 @@ func stageExtensionAlterLocked(e *core.Engine, scope *core.StatementScope, s *pa
 	// not a new user ADD/DROP event. Only its exact statement-local identities
 	// may retain history while the normal authorization/membership edits run.
 	replay := core.OperationReplayOrZero(scope.Op)
-	preserveHistory := e.ImportTargets != nil && replay.StagingEffects &&
+	preserveHistory := e.Import.Targets != nil && replay.StagingEffects &&
 		replay.ExtensionMembershipReplayAction == string(s.Action) &&
 		replay.ExtensionMembershipReplayRoot == auth.Owner.Domain.Ref(auth.Catalog.Epoch(), root.Address()) &&
 		replay.ExtensionMembershipReplayExtension == auth.Owner.Domain.Ref(auth.Catalog.Epoch(), old.Address())

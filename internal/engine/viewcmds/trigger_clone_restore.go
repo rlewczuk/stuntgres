@@ -36,7 +36,7 @@ func CaptureRestoredTriggerClone(e *core.Engine, op *session.Operation, record s
 		return RestoredTriggerClone{}, err
 	}
 	bootstrap, err := auth.Roles.Descriptor(auth.State.Authenticated)
-	if err != nil || !bootstrap.Superuser || e.ImportTargets == nil {
+	if err != nil || !bootstrap.Superuser || e.Import.Targets == nil {
 		return RestoredTriggerClone{}, fmt.Errorf("stuntgres: invalid trigger clone import authority")
 	}
 	child, ok := cloneReplayRelation(auth.Catalog, record.ChildSchema, record.ChildTable)
@@ -89,7 +89,7 @@ func ImportTriggerCloneLinks(e *core.Engine, ctx context.Context, op *session.Op
 		return err
 	}
 	bootstrap, err := auth.Roles.Descriptor(auth.State.Authenticated)
-	if err != nil || !bootstrap.Superuser || e.ImportTargets == nil {
+	if err != nil || !bootstrap.Superuser || e.Import.Targets == nil {
 		e.Mu.Unlock()
 		return fmt.Errorf("stuntgres: invalid trigger clone import authority")
 	}
@@ -108,11 +108,11 @@ func ImportTriggerCloneLinks(e *core.Engine, ctx context.Context, op *session.Op
 			err = fmt.Errorf("stuntgres: invalid retained trigger clone membership")
 			break
 		}
-		if _, ok := e.ImportTargets[child.Owner]; !ok {
+		if _, ok := e.Import.Targets[child.Owner]; !ok {
 			err = fmt.Errorf("stuntgres: uncaptured trigger clone owner")
 			break
 		}
-		if _, ok := e.ImportTargets[parent.Owner]; !ok {
+		if _, ok := e.Import.Targets[parent.Owner]; !ok {
 			err = fmt.Errorf("stuntgres: uncaptured trigger parent owner")
 			break
 		}

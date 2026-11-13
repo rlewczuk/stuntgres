@@ -61,7 +61,7 @@ func TestPGStatWALProviderAuthority(t *testing.T) {
 			control := key
 			control.Category = statistics.IO
 			before := e.Statistics.ReadShared(statistics.SharedWAL)
-			if before.ResetAt.IsZero() || !before.ResetAt.Equal(e.Cluster.WALResetAt) {
+			if before.ResetAt.IsZero() || !before.ResetAt.Equal(e.Cluster.Resets.WALResetAt) {
 				t.Fatal("positive genuine cluster reset authority", before)
 			}
 			var writer statistics.Writer
@@ -96,7 +96,7 @@ func TestPGStatWALProviderAuthority(t *testing.T) {
 			}
 			resetStatsExec(t, s, "SELECT pg_stat_reset_shared('wal')")
 			after := e.Statistics.ReadShared(statistics.SharedWAL)
-			if !after.ResetAt.After(before.ResetAt) || after != (statistics.SharedFact{ResetAt: e.Cluster.WALResetAt}) || e.Statistics.Read(key).Operations != 0 || e.Statistics.Read(key).TotalTime != 0 || e.Statistics.Read(control) != controlBefore || e.Statistics.Generation() != generation {
+			if !after.ResetAt.After(before.ResetAt) || after != (statistics.SharedFact{ResetAt: e.Cluster.Resets.WALResetAt}) || e.Statistics.Read(key).Operations != 0 || e.Statistics.Read(key).TotalTime != 0 || e.Statistics.Read(control) != controlBefore || e.Statistics.Generation() != generation {
 				t.Fatal("selected reset must isolate keyed category and preserve generation", before, after)
 			}
 			walOwnerRow(t, old, before)

@@ -38,7 +38,7 @@ func originSessionUnitSelect(t *testing.T, e *Engine, s *session.Session, d *cat
 	if err := e.setupOriginSessionLocked(s, e.Catalog.Current(), d, 10); err != nil {
 		t.Fatal(err)
 	}
-	if e.Cluster.replicationOriginOwners[d.Address().ObjectID] != &PayloadOf(s).origin {
+	if e.Cluster.origins.owners[d.Address().ObjectID] != &PayloadOf(s).origin {
 		t.Fatal("index does not point into physical allocation")
 	}
 }
@@ -53,7 +53,7 @@ func TestReplicationOriginSessionOwnership(t *testing.T) {
 	e, s, d := originSessionUnitFixture(false)
 	originSessionUnitSelect(t, e, s, d)
 	c := &PayloadOf(s).origin
-	if v, present := e.Cluster.replicationOriginProgress[c.id]; !present || v != 0 {
+	if v, present := e.Cluster.origins.progress[c.id]; !present || v != 0 {
 		t.Fatal("selection did not reserve a genuine zero slot")
 	}
 	before := *c
@@ -63,7 +63,7 @@ func TestReplicationOriginSessionOwnership(t *testing.T) {
 	peer.Payload = &peerAllocation.payload
 	peer.SessionToken = e.Catalog.Domain.Session(2)
 	originSessionUnitCode(t, e.setupOriginSessionLocked(peer, e.Catalog.Current(), d, 10), "55006")
-	if *c != before || len(e.Cluster.replicationOriginOwners) != 1 {
+	if *c != before || len(e.Cluster.origins.owners) != 1 {
 		t.Fatal("failed setup changed owner")
 	}
 	e.releaseOriginSessionLocked(s, peer.Token())
@@ -72,7 +72,7 @@ func TestReplicationOriginSessionOwnership(t *testing.T) {
 	}
 	e.releaseOriginSessionLocked(s, s.Token())
 	e.releaseOriginSessionLocked(s, s.Token())
-	if *c != (replicationOriginSession{}) || len(e.Cluster.replicationOriginOwners) != 0 || len(e.Cluster.replicationOriginProgress) != 1 {
+	if *c != (replicationOriginSession{}) || len(e.Cluster.origins.owners) != 0 || len(e.Cluster.origins.progress) != 1 {
 		t.Fatal("release deleted slot or retained context")
 	}
 	// A retained zero slot can be reselected at exact capacity. A new one cannot.
@@ -82,7 +82,7 @@ func TestReplicationOriginSessionOwnership(t *testing.T) {
 	another := *d
 	another.ObjectAddress.ObjectID = 2
 	originSessionUnitCode(t, e.setupOriginSessionLocked(s, e.Catalog.Current(), &another, 1), "53400")
-	if PayloadOf(s).origin.id != 0 || len(e.Cluster.replicationOriginProgress) != 1 {
+	if PayloadOf(s).origin.id != 0 || len(e.Cluster.origins.progress) != 1 {
 		t.Fatal("capacity failure mutated context")
 	}
 }
@@ -96,7 +96,7 @@ func TestReplicationOriginSessionPublication(t *testing.T) {
 			c.position = 0x8000000000000010
 			ref := s.Transactions.Ref
 			e.recordOriginCommitLocked(ref, s)
-			if c.stamp != 0 || e.Cluster.replicationOriginProgress[c.id] != 0 || e.Visibility.LastCommittedXID() != 0 {
+			if c.stamp != 0 || e.Cluster.origins.progress[c.id] != 0 || e.Visibility.LastCommittedXID() != 0 {
 				t.Fatal("unassigned completion fabricated history/context")
 			}
 			if err := e.AssignTransactionXIDLocked(ref); err != nil {
@@ -105,7 +105,7 @@ func TestReplicationOriginSessionPublication(t *testing.T) {
 			xid := e.Visibility.Entries[ref].AssignedXID
 			e.recordOriginCommitLocked(ref, s)
 			fallback := c.stamp
-			if fallback == 0 || e.Cluster.replicationOriginProgress[c.id] != c.position || e.Visibility.Entries[ref].AssignedXID != 0 {
+			if fallback == 0 || e.Cluster.origins.progress[c.id] != c.position || e.Visibility.Entries[ref].AssignedXID != 0 {
 				t.Fatal("assigned completion did not publish once")
 			}
 			history := e.Visibility.LastCommitTimestamp()
@@ -131,7 +131,7 @@ func TestReplicationOriginSessionPublication(t *testing.T) {
 					t.Fatal(err)
 				}
 				e.recordOriginCommitLocked(next, s)
-				if c.stamp != stamp || e.Cluster.replicationOriginProgress[c.id] != 0x8000000000000010 {
+				if c.stamp != stamp || e.Cluster.origins.progress[c.id] != 0x8000000000000010 {
 					t.Fatal("completion regressed or replaced configured stamp")
 				}
 				if track && e.Visibility.LastCommitTimestamp().Stamp != stamp {
@@ -148,7 +148,7 @@ func TestReplicationOriginSessionAbort(t *testing.T) {
 	c.position = 0x20
 	ref := s.Transactions.Ref
 	e.endSerializable(ref, false)
-	if e.Cluster.replicationOriginProgress[c.id] != 0 {
+	if e.Cluster.origins.progress[c.id] != 0 {
 		t.Fatal("no-XID abort advanced")
 	}
 	if err := e.AssignTransactionXIDLocked(ref); err != nil {
@@ -156,12 +156,12 @@ func TestReplicationOriginSessionAbort(t *testing.T) {
 	}
 	xid := e.Visibility.Entries[ref].AssignedXID
 	e.endSerializable(ref, false)
-	if e.Cluster.replicationOriginProgress[c.id] != 0x20 || e.Visibility.LookupCommitTimestampLocked(xid).Present || e.Visibility.LastCommittedXID() != 0 || c.position != 0x20 || c.stamp != 0 {
+	if e.Cluster.origins.progress[c.id] != 0x20 || e.Visibility.LookupCommitTimestampLocked(xid).Present || e.Visibility.LastCommittedXID() != 0 || c.position != 0x20 || c.stamp != 0 {
 		t.Fatal("abort confused progress/history/context")
 	}
 	c.position = 0x30
 	e.endSerializable(ref, false)
-	if e.Cluster.replicationOriginProgress[c.id] != 0x20 {
+	if e.Cluster.origins.progress[c.id] != 0x20 {
 		t.Fatal("repeated disposal advanced twice")
 	}
 }
@@ -180,7 +180,7 @@ func TestReplicationOriginSessionSubabort(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.abortOriginSubtransactionLocked(owner, 2)
-	if e.Cluster.replicationOriginProgress[c.id] != 0 || owner.Savepoints[0].Assigned {
+	if e.Cluster.origins.progress[c.id] != 0 || owner.Savepoints[0].Assigned {
 		t.Fatal("top inquiry assigned a read-only child")
 	}
 	if err := e.AssignTransactionXIDLocked(ref); err != nil {
@@ -191,20 +191,20 @@ func TestReplicationOriginSessionSubabort(t *testing.T) {
 	}
 	owner.TruncateSavepoints(1) // subcommit never publishes, ancestor remains assigned
 	e.abortOriginSubtransactionLocked(owner, 1)
-	if e.Cluster.replicationOriginProgress[c.id] != 0x40 || owner.Savepoints[0].Assigned || e.Visibility.Entries[ref].AssignedXID == 0 {
+	if e.Cluster.origins.progress[c.id] != 0x40 || owner.Savepoints[0].Assigned || e.Visibility.Entries[ref].AssignedXID == 0 {
 		t.Fatal("subabort consumed top identity or retained child assignment")
 	}
 	c.position = 0x50
 	e.abortOriginSubtransactionLocked(owner, 1)
 	e.abortOriginSubtransactionLocked(owner, 99)
-	if e.Cluster.replicationOriginProgress[c.id] != 0x40 {
+	if e.Cluster.origins.progress[c.id] != 0x40 {
 		t.Fatal("repeated/atomic restoration fabricated child abort")
 	}
 	if err := e.AssignTransactionXIDLocked(ref); err != nil {
 		t.Fatal(err)
 	}
 	e.abortOriginSubtransactionLocked(owner, 1)
-	if e.Cluster.replicationOriginProgress[c.id] != 0x50 {
+	if e.Cluster.origins.progress[c.id] != 0x50 {
 		t.Fatal("restarted child did not reassign")
 	}
 }
@@ -224,7 +224,7 @@ func TestReplicationOriginSessionReplacement(t *testing.T) {
 	ps.SessionToken = peerStore.Domain.Session(2)
 	pending := *d
 	pending.ObjectAddress.ObjectID = 3
-	e.Cluster.replicationOrigins[3] = replicationOriginReservation{Ref: owner.Ref, Address: pending.Address(), SubscriptionDatabase: peerStore.DatabaseAddress()}
+	e.Cluster.origins.reservations[3] = replicationOriginReservation{Ref: owner.Ref, Address: pending.Address(), SubscriptionDatabase: peerStore.DatabaseAddress()}
 	if err := peer.setupOriginSessionLocked(ps, peerStore.Current(), &pending, 10); err != nil {
 		t.Fatal(err)
 	}
@@ -233,13 +233,13 @@ func TestReplicationOriginSessionReplacement(t *testing.T) {
 	pc.stamp = 123
 	old := *pc
 	e.invalidateReplacedOriginSessionsLocked()
-	if PayloadOf(s).origin != (replicationOriginSession{}) || e.Cluster.replicationOriginOwners[2] != nil || *pc != old || e.Cluster.replicationOriginOwners[3] != pc {
+	if PayloadOf(s).origin != (replicationOriginSession{}) || e.Cluster.origins.owners[2] != nil || *pc != old || e.Cluster.origins.owners[3] != pc {
 		t.Fatal("replacement did not eagerly separate selected and retained peer contexts")
 	}
 	// Ordinary rollback releases allocation claims, not the selected numeric
 	// physical slot. All replacement classifiers must agree for that active orphan.
 	e.releaseReplicationOriginsLocked(owner.Ref)
-	if _, reserved := e.Cluster.replicationOrigins[3]; reserved {
+	if _, reserved := e.Cluster.origins.reservations[3]; reserved {
 		t.Fatal("orphan still has a reservation")
 	}
 	ordinary := e.replicationOriginOccupancyLocked(false)
@@ -254,7 +254,7 @@ func TestReplicationOriginSessionReplacement(t *testing.T) {
 		t.Fatal("late imported ID collision crossed preflight", err)
 	}
 	for _, position := range []uint64{0, 0x8000000000000008} {
-		e.Cluster.replicationOriginProgress[3] = position
+		e.Cluster.origins.progress[3] = position
 		next := catalog.CloneState(e.Catalog.State)
 		imported := make(map[replicationOriginProgressKey]uint64)
 		for i := range 10 {
@@ -265,7 +265,7 @@ func TestReplicationOriginSessionReplacement(t *testing.T) {
 		}
 		_, err := e.prepareReplacementOriginProgressLocked(next, imported)
 		originSessionUnitCode(t, err, "53400")
-		if *pc != old || e.Cluster.replicationOriginProgress[3] != position || e.Cluster.replicationOriginOwners[3] != pc {
+		if *pc != old || e.Cluster.origins.progress[3] != position || e.Cluster.origins.owners[3] != pc {
 			t.Fatal("capacity failure changed active orphan")
 		}
 		last := ids.ObjectAddress{ClassID: ids.ReplicationOriginClassID, ObjectID: 19}
@@ -279,14 +279,14 @@ func TestReplicationOriginSessionReplacement(t *testing.T) {
 			t.Fatal("orphan slot lost or zero elided", got, present)
 		}
 	}
-	delete(e.Cluster.replicationOriginProgress, 3)
+	delete(e.Cluster.origins.progress, 3)
 	if _, err := e.prepareReplacementOriginProgressLocked(catalog.CloneState(e.Catalog.State), nil); !errors.Is(err, ids.ErrCatalogReplaced) {
 		t.Fatal("missing active slot was recreated", err)
 	}
 	// A peer epoch replacement makes that private context ineligible as well.
 	peerStore.State.SetEpoch(peerStore.State.Epoch() + 1)
 	e.invalidateReplacedOriginSessionsLocked()
-	if *pc != (replicationOriginSession{}) || len(e.Cluster.replicationOriginOwners) != 0 {
+	if *pc != (replicationOriginSession{}) || len(e.Cluster.origins.owners) != 0 {
 		t.Fatal("stale peer context survived")
 	}
 }

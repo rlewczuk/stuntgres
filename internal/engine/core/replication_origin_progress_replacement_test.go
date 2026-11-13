@@ -19,7 +19,7 @@ func originReplacementOwnerFixture() (*Engine, *catalog.Store, *session.Transact
 	peerEngine := &Engine{}
 	peerEngine.Catalog = catalog.NewStore(catalog.Owner{Database: ids.ObjectAddress{ClassID: ids.DatabaseClassID, ObjectID: 20001}}, 20002, 1)
 	peerEngine.Catalog.State = catalog.NewState(3)
-	e.Cluster = &DatabaseCluster{Targets: map[string]*Engine{"selected": e, "peer": peerEngine}, replicationOrigins: make(map[ids.OID]replicationOriginReservation), replicationOriginProgress: make(map[ids.OID]uint64)}
+	e.Cluster = &DatabaseCluster{Targets: map[string]*Engine{"selected": e, "peer": peerEngine}, origins: replicationOriginState{reservations: make(map[ids.OID]replicationOriginReservation), progress: make(map[ids.OID]uint64)}}
 	owner := &session.TransactionOwner{}
 	owner.Ref = peerEngine.Catalog.Domain.Tx(peerEngine.Catalog.Domain.Session(1), 1, peerEngine.Catalog.State.Epoch(), owner, 1)
 	return e, &peerEngine.Catalog, owner
@@ -31,8 +31,8 @@ func TestReplicationOriginStateReplacementPendingPeers(t *testing.T) {
 		address := ids.ObjectAddress{ClassID: ids.ReplicationOriginClassID, ObjectID: 1}
 		d := &catalog.ReplicationOrigin{ObjectAddress: address, ObjectRevision: 1, ObjectName: "pg_pending"}
 		stage := &CatalogStage{Owner: e, replicationOrigins: []ids.OID{1}}
-		e.Cluster.replicationOrigins[1] = replicationOriginReservation{Ref: owner.Ref, Address: address, Stage: stage, SubscriptionDatabase: peer.DatabaseAddress()}
-		e.Cluster.replicationOriginProgress[1] = position
+		e.Cluster.origins.reservations[1] = replicationOriginReservation{Ref: owner.Ref, Address: address, Stage: stage, SubscriptionDatabase: peer.DatabaseAddress()}
+		e.Cluster.origins.progress[1] = position
 		check := func(active bool) {
 			t.Helper()
 			values, err := e.prepareReplacementOriginProgressLocked(catalog.CloneState(e.Catalog.State), nil)
@@ -40,7 +40,7 @@ func TestReplicationOriginStateReplacementPendingPeers(t *testing.T) {
 			if err != nil || present != active || active && value != position {
 				t.Fatal(values, err, active)
 			}
-			if e.Cluster.replicationOrigins[1].SubscriptionDatabase != peer.DatabaseAddress() {
+			if e.Cluster.origins.reservations[1].SubscriptionDatabase != peer.DatabaseAddress() {
 				t.Fatal("scope lost")
 			}
 		}
@@ -53,7 +53,7 @@ func TestReplicationOriginStateReplacementPendingPeers(t *testing.T) {
 		check(true)
 		predecessor := e.originProgressPredecessorLocked()
 		e.bumpOriginProgressLocked(peer.Current(), d)
-		if e.originProgressPredecessorLocked() != predecessor || e.Cluster.replicationOriginProgressGeneration[peer.DatabaseAddress()] != 1 {
+		if e.originProgressPredecessorLocked() != predecessor || e.Cluster.origins.progressGeneration[peer.DatabaseAddress()] != 1 {
 			t.Fatal("pending peer classified standalone")
 		}
 		owner.Savepoints = []session.SavepointMark{{Catalog: journal}}
@@ -63,7 +63,7 @@ func TestReplicationOriginStateReplacementPendingPeers(t *testing.T) {
 		e.reconcileReplicationOriginsLocked(owner)
 		check(true)
 		// Immediate DROP clears even while the descriptor is revivable.
-		delete(e.Cluster.replicationOriginProgress, 1)
+		delete(e.Cluster.origins.progress, 1)
 		check(false)
 		owner.Catalog, owner.Savepoints = journal, nil
 		e.reconcileReplicationOriginsLocked(owner)
@@ -75,13 +75,13 @@ func TestReplicationOriginStateReplacementPendingPeers(t *testing.T) {
 		owner.Savepoints = nil
 		e.reconcileStatementReplicationOriginsLocked(owner, journal)
 		check(false)
-		e.Cluster.replicationOriginProgress[1] = position
+		e.Cluster.origins.progress[1] = position
 		e.prepareReplicationOriginsLocked(owner.Ref, true)
 		e.releaseReplicationOriginsLocked(owner.Ref)
 		check(true)
 		e.prepareReplicationOriginsLocked(owner.Ref, false)
 		e.releaseReplicationOriginsLocked(owner.Ref)
-		if len(e.Cluster.replicationOrigins) != 0 {
+		if len(e.Cluster.origins.reservations) != 0 {
 			t.Fatal("settlement leaked reservation")
 		}
 		// No claim means orphan writes are global again.
@@ -97,20 +97,20 @@ func TestReplicationOriginStateReplacementCapacity(t *testing.T) {
 		e, peer, owner := originReplacementOwnerFixture()
 		for i := range count {
 			id := ids.OID(i + 1)
-			e.Cluster.replicationOrigins[id] = replicationOriginReservation{Ref: owner.Ref, Address: ids.ObjectAddress{ClassID: ids.ReplicationOriginClassID, ObjectID: id}, SubscriptionDatabase: peer.DatabaseAddress()}
-			e.Cluster.replicationOriginProgress[id] = uint64(i)
+			e.Cluster.origins.reservations[id] = replicationOriginReservation{Ref: owner.Ref, Address: ids.ObjectAddress{ClassID: ids.ReplicationOriginClassID, ObjectID: id}, SubscriptionDatabase: peer.DatabaseAddress()}
+			e.Cluster.origins.progress[id] = uint64(i)
 		}
 		// Scoped but inactive reservations do not consume a slot. Standalone
 		// and selected claims, including stale ones, are not retained peers.
-		e.Cluster.replicationOrigins[50] = replicationOriginReservation{Ref: owner.Ref, SubscriptionDatabase: peer.DatabaseAddress()}
-		e.Cluster.replicationOrigins[51] = replicationOriginReservation{Ref: owner.Ref}
-		e.Cluster.replicationOriginProgress[51] = 99
+		e.Cluster.origins.reservations[50] = replicationOriginReservation{Ref: owner.Ref, SubscriptionDatabase: peer.DatabaseAddress()}
+		e.Cluster.origins.reservations[51] = replicationOriginReservation{Ref: owner.Ref}
+		e.Cluster.origins.progress[51] = 99
 		selected := e.Catalog.Domain.Tx(e.Catalog.Domain.Session(1), 1, 1, nil, 1)
-		e.Cluster.replicationOrigins[52] = replicationOriginReservation{Ref: selected, SubscriptionDatabase: e.Catalog.DatabaseAddress()}
-		e.Cluster.replicationOriginProgress[52] = 88
+		e.Cluster.origins.reservations[52] = replicationOriginReservation{Ref: selected, SubscriptionDatabase: e.Catalog.DatabaseAddress()}
+		e.Cluster.origins.progress[52] = 88
 		stale := peer.Domain.Tx(peer.Domain.Session(2), 2, 1, nil, 2)
-		e.Cluster.replicationOrigins[53] = replicationOriginReservation{Ref: stale, SubscriptionDatabase: peer.DatabaseAddress()}
-		e.Cluster.replicationOriginProgress[53] = 77
+		e.Cluster.origins.reservations[53] = replicationOriginReservation{Ref: stale, SubscriptionDatabase: peer.DatabaseAddress()}
+		e.Cluster.origins.progress[53] = 77
 		next := catalog.CloneState(e.Catalog.State)
 		// A published/pending overlap is one slot, not two.
 		sub := &catalog.Subscription{ObjectAddress: ids.ObjectAddress{ClassID: ids.SubscriptionClassID, ObjectID: 20003}, ObjectRevision: 1, ObjectName: "overlap", Database: peer.DatabaseAddress(), ReplicationOriginID: 1}
@@ -124,7 +124,7 @@ func TestReplicationOriginStateReplacementCapacity(t *testing.T) {
 			next.BindName(catalog.DescriptorNameKey(d), d.Address())
 		}
 		root, peerRoot, oid := e.Catalog.State, peer.State, e.Catalog.NextOID()
-		claims, progress, generations := maps.Clone(e.Cluster.replicationOrigins), maps.Clone(e.Cluster.replicationOriginProgress), maps.Clone(e.Cluster.replicationOriginProgressGeneration)
+		claims, progress, generations := maps.Clone(e.Cluster.origins.reservations), maps.Clone(e.Cluster.origins.progress), maps.Clone(e.Cluster.origins.progressGeneration)
 		values, err := e.prepareReplacementOriginProgressLocked(next, imported)
 		if count == 9 {
 			want := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "53400", Message: `could not replace replication origin progress: replacement requires 11 active replication state slots, but "max_active_replication_origins" is 10`, Hint: `Increase "max_active_replication_origins" and try again.`}
@@ -144,15 +144,15 @@ func TestReplicationOriginStateReplacementCapacity(t *testing.T) {
 				t.Fatal("inactive reservation allocated")
 			}
 		}
-		if root != e.Catalog.State || peerRoot != peer.State || oid != e.Catalog.NextOID() || !maps.Equal(claims, e.Cluster.replicationOrigins) || !maps.Equal(progress, e.Cluster.replicationOriginProgress) || !maps.Equal(generations, e.Cluster.replicationOriginProgressGeneration) {
+		if root != e.Catalog.State || peerRoot != peer.State || oid != e.Catalog.NextOID() || !maps.Equal(claims, e.Cluster.origins.reservations) || !maps.Equal(progress, e.Cluster.origins.progress) || !maps.Equal(generations, e.Cluster.origins.progressGeneration) {
 			t.Fatal("preparation mutated destination authority")
 		}
 		e.Catalog.State.SetEpoch(2)
 		e.retireReplacedReplicationOriginsLocked()
-		if _, exists := e.Cluster.replicationOrigins[52]; exists {
+		if _, exists := e.Cluster.origins.reservations[52]; exists {
 			t.Fatal("selected stale claim survived retirement")
 		}
-		if _, exists := e.Cluster.replicationOrigins[1]; !exists {
+		if _, exists := e.Cluster.origins.reservations[1]; !exists {
 			t.Fatal("peer claim retired")
 		}
 	}

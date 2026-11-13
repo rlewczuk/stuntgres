@@ -13,7 +13,7 @@ type databaseTemplateReaders struct {
 }
 
 // DatabaseTemplateLease excludes new physical source admissions, not other
-// copies. Identity and once-only release belong exclusively to AdmissionMu.
+// copies. Identity and once-only release belong exclusively to Admission.Mu.
 // The caller holds source replacement read protection for the lease lifetime.
 type DatabaseTemplateLease struct {
 	self     *DatabaseTemplateLease
@@ -25,15 +25,15 @@ type DatabaseTemplateLease struct {
 
 // AcquireDatabaseTemplateLocked requires the shared Mu. Physical reservations
 // include startup and terminal cleanup; only the actual consumed executor token
-// is excluded. No Session mutex is taken under AdmissionMu.
+// is excluded. No Session mutex is taken under Admission.Mu.
 func (e *Engine) AcquireDatabaseTemplateLocked(executor *session.Session) (*DatabaseTemplateLease, error) {
 	cluster := e.Cluster
 	if cluster == nil || e.Mu != &cluster.Mu || e.RoleStore != &cluster.Roles || cluster.Targets[e.DatabaseName] != e {
 		return nil, fmt.Errorf("stuntgres: unregistered template source")
 	}
-	cluster.AdmissionMu.Lock()
-	defer cluster.AdmissionMu.Unlock()
-	users := cluster.admissions[e]
+	cluster.Admission.Mu.Lock()
+	defer cluster.Admission.Mu.Unlock()
+	users := cluster.Admission.entries[e]
 	if executor != nil {
 		if payload := PayloadOf(executor); payload != nil {
 			a := payload.admission
@@ -83,8 +83,8 @@ func (l *DatabaseTemplateLease) Release() {
 	if l == nil || l.self != l || l.cluster == nil {
 		return
 	}
-	l.cluster.AdmissionMu.Lock()
-	defer l.cluster.AdmissionMu.Unlock()
+	l.cluster.Admission.Mu.Lock()
+	defer l.cluster.Admission.Mu.Unlock()
 	if l.released || l.cluster.templateCopies[l.source] != l.readers {
 		return
 	}

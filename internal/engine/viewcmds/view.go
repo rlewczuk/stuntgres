@@ -37,7 +37,7 @@ func ExecuteCreateView(e *core.Engine, scope *core.StatementScope, createView *p
 		err = auth.CheckCreate(ns)
 		if core.OperationReplayOrZero(op).TableDestination {
 			bootstrap, guardErr := auth.Roles.Descriptor(auth.State.Authenticated)
-			if guardErr != nil || !bootstrap.Superuser || e.ImportTargets == nil {
+			if guardErr != nil || !bootstrap.Superuser || e.Import.Targets == nil {
 				e.Mu.Unlock()
 				return core.Result{}, fmt.Errorf("stuntgres: invalid trusted restore destination authority")
 			}

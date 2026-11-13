@@ -19,9 +19,9 @@ func TestPGStatWALClusterAuthority(t *testing.T) {
 	e := engine.New()
 	s := enginetest.StartSession(t, e, nil)
 	ps := enginetest.StartSession(t, e, nil)
-	started := time.UnixMicro(e.Cluster.StartedAt + 946684800000000).UTC()
-	if !e.Cluster.WALResetAt.Equal(started) || !e.Statistics.ReadShared(statistics.SharedWAL).ResetAt.Equal(started) {
-		t.Fatal("cluster initialization must convert PostgreSQL epoch", started, e.Cluster.WALResetAt)
+	started := time.UnixMicro(e.Cluster.Resets.StartedAt + 946684800000000).UTC()
+	if !e.Cluster.Resets.WALResetAt.Equal(started) || !e.Statistics.ReadShared(statistics.SharedWAL).ResetAt.Equal(started) {
+		t.Fatal("cluster initialization must convert PostgreSQL epoch", started, e.Cluster.Resets.WALResetAt)
 	}
 	// Interpose only the real private seed factory. Reset while CREATE DATABASE
 	// is outside the cluster mutex, then let genuine preparation/publication run.
@@ -49,7 +49,7 @@ func TestPGStatWALClusterAuthority(t *testing.T) {
 		t.Fatal("CREATE never entered real seed preparation", ctx.Err())
 	}
 	resetStatsExec(t, ps, "SELECT pg_stat_reset_shared('wal')")
-	at := e.Cluster.WALResetAt
+	at := e.Cluster.Resets.WALResetAt
 	if !at.After(started) {
 		t.Fatal("reset must distinguish startup authority")
 	}
@@ -66,7 +66,7 @@ func TestPGStatWALClusterAuthority(t *testing.T) {
 	}
 	peerSession := enginetest.StartSession(t, peer, nil)
 	resetStatsExec(t, peerSession, "SELECT pg_stat_reset_shared('wal')")
-	at = e.Cluster.WALResetAt
+	at = e.Cluster.Resets.WALResetAt
 	for _, target := range []*core.Engine{e, peer} {
 		if !target.Statistics.ReadShared(statistics.SharedWAL).ResetAt.Equal(at) {
 			t.Fatal("registered provider mirror diverged")
@@ -74,7 +74,7 @@ func TestPGStatWALClusterAuthority(t *testing.T) {
 	}
 	for _, query := range []string{"SELECT pg_stat_reset_shared('bgwriter')", "SELECT pg_stat_reset_shared('archiver')", "SELECT pg_stat_reset_slru(NULL)"} {
 		resetStatsExec(t, ps, query)
-		if !e.Cluster.WALResetAt.Equal(at) {
+		if !e.Cluster.Resets.WALResetAt.Equal(at) {
 			t.Fatal("unrelated reset changed cluster authority", query)
 		}
 	}
@@ -109,7 +109,7 @@ func TestPGStatWALClusterAuthority(t *testing.T) {
 			t.Fatal("strict NULL backend reset extra row", present, err)
 		}
 	}()
-	if !e.Cluster.WALResetAt.Equal(at) {
+	if !e.Cluster.Resets.WALResetAt.Equal(at) {
 		t.Fatal("strict NULL backend reset changed cluster authority")
 	}
 	for i, target := range []*core.Engine{e, peer} {
@@ -117,7 +117,7 @@ func TestPGStatWALClusterAuthority(t *testing.T) {
 			t.Fatal("strict NULL backend reset changed wal provider mirror")
 		}
 	}
-	if err := resetStatsSQL(t, ps, "SELECT pg_stat_reset_shared('WAL')"); err == nil || !e.Cluster.WALResetAt.Equal(at) {
+	if err := resetStatsSQL(t, ps, "SELECT pg_stat_reset_shared('WAL')"); err == nil || !e.Cluster.Resets.WALResetAt.Equal(at) {
 		t.Fatal("invalid reset changed authority", err)
 	}
 	if err := engine.Reset(t.Context(), e); err != nil {
@@ -134,7 +134,7 @@ func TestPGStatWALClusterAuthority(t *testing.T) {
 		t.Fatal("distinct second publication lost current WAL authority", err)
 	}
 	resetStatsExec(t, ps, "CREATE ROLE wal_reset_denied", "SET ROLE wal_reset_denied")
-	if err := resetStatsSQL(t, ps, "SELECT pg_stat_reset_shared('wal')"); err == nil || !e.Cluster.WALResetAt.Equal(at) {
+	if err := resetStatsSQL(t, ps, "SELECT pg_stat_reset_shared('wal')"); err == nil || !e.Cluster.Resets.WALResetAt.Equal(at) {
 		t.Fatal("denied reset changed authority", err)
 	}
 	resetStatsExec(t, ps, "RESET ROLE")
@@ -147,7 +147,7 @@ func TestPGStatWALClusterAuthority(t *testing.T) {
 			session := enginetest.StartSession(t, target, nil)
 			resetStatsExec(t, session, "SELECT pg_stat_reset_shared('wal')")
 			before := target.Statistics.ReadShared(statistics.SharedWAL)
-			authority := target.Cluster.WALResetAt
+			authority := target.Cluster.Resets.WALResetAt
 			targets, nextOID := target.Cluster.Targets, target.Cluster.NextOID
 			prepare := target.Factory
 			defer func() { target.Factory = prepare }()
@@ -183,7 +183,7 @@ func TestPGStatWALClusterAuthority(t *testing.T) {
 			if !entered || !errors.Is(err, want) {
 				t.Fatal("real preparation boundary was not rejected", entered, err, want)
 			}
-			if len(target.Cluster.Targets) != len(targets) || target.Cluster.NextOID != nextOID || !target.Cluster.WALResetAt.Equal(authority) {
+			if len(target.Cluster.Targets) != len(targets) || target.Cluster.NextOID != nextOID || !target.Cluster.Resets.WALResetAt.Equal(authority) {
 				t.Fatal("rejected preparation changed registered authority or allocator")
 			}
 			for name, existing := range targets {

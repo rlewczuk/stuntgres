@@ -58,7 +58,7 @@ func TestRoleOwnershipDatabaseRestoreRoleGraph(t *testing.T) {
 		}
 	}
 	sourceRead, ok := stage.Roles().Lookup("source")
-	if !ok || stage.ImportTargets[sourceRead.Ref] != source.Ref {
+	if !ok || stage.Import.Targets[sourceRead.Ref] != source.Ref {
 		t.Fatal("strict captured owner mapping")
 	}
 	if allowed, err := stage.Roles().CanSetRole(stage.RoleStore.Domain.Principal(member.Ref.ID()), sourceRead.Ref); err != nil || !allowed {

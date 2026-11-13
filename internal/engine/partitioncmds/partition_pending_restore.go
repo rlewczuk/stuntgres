@@ -40,7 +40,7 @@ func ImportPendingDetaches(e *core.Engine, ctx context.Context, op *session.Oper
 		return err
 	}
 	bootstrap, err := auth.Roles.Descriptor(auth.State.Authenticated)
-	if err != nil || !bootstrap.Superuser || e.ImportTargets == nil {
+	if err != nil || !bootstrap.Superuser || e.Import.Targets == nil {
 		e.Mu.Unlock()
 		return fmt.Errorf("stuntgres: invalid pending detach import authority")
 	}
@@ -80,11 +80,11 @@ func ImportPendingDetaches(e *core.Engine, ctx context.Context, op *session.Oper
 			err = invalid()
 			break
 		}
-		if _, ok := e.ImportTargets[parent.Owner]; !ok {
+		if _, ok := e.Import.Targets[parent.Owner]; !ok {
 			err = fmt.Errorf("stuntgres: uncaptured pending detach parent owner")
 			break
 		}
-		if _, ok := e.ImportTargets[child.Owner]; !ok {
+		if _, ok := e.Import.Targets[child.Owner]; !ok {
 			err = fmt.Errorf("stuntgres: uncaptured pending detach child owner")
 			break
 		}

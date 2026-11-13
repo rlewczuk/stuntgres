@@ -198,13 +198,13 @@ func SetRoutineDemandNestedCursor(x *sqlRoutineDemand, v bool) { x.nestedCursor 
 // rejection tests. Positive cases obtain it exclusively from RestoreStage.
 func SubstituteRestoreInitializationOrigin(e, source *Engine, change string) func() {
 	e.Mu.Lock()
-	original := e.restoreInitializationOrigin
+	original := e.Import.initializationOrigin
 	state := e.Catalog.State
 	switch change {
 	case "missing":
-		e.restoreInitializationOrigin = nil
+		e.Import.initializationOrigin = nil
 	case "foreign":
-		e.restoreInitializationOrigin = source.restoreInitializationOrigin
+		e.Import.initializationOrigin = source.Import.initializationOrigin
 	case "stage_epoch":
 		next := catalog.CloneState(state)
 		next.SetEpoch(state.Epoch() + 1)
@@ -224,16 +224,16 @@ func SubstituteRestoreInitializationOrigin(e, source *Engine, change string) fun
 			replacement.engine = source
 		}
 		if change == "session" {
-			replacement.session = source.restoreInitializationOrigin.session
+			replacement.session = source.Import.initializationOrigin.session
 		}
-		e.restoreInitializationOrigin = &replacement
+		e.Import.initializationOrigin = &replacement
 	default:
 		panic("unknown restore initialization rejection")
 	}
 	e.Mu.Unlock()
 	return func() {
 		e.Mu.Lock()
-		e.restoreInitializationOrigin = original
+		e.Import.initializationOrigin = original
 		if change == "stage_epoch" {
 			e.Catalog.PublishLocked(state)
 		}

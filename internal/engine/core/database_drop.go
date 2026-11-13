@@ -115,7 +115,7 @@ func (e *Engine) authorizeDatabaseDropLocked(scope *StatementScope, target *Engi
 }
 
 // DropDatabase holds the ordinary AX utility grant, but no metadata, session or
-// replacement lock across terminal callbacks and completion joins. AdmissionMu
+// replacement lock across terminal callbacks and completion joins. Admission.Mu
 // indexes the real single-use reservations; it is never held with Session.Mu.
 func (e *Engine) DropDatabase(scope *StatementScope, statement *parser.DropDatabaseStmt) (Result, error) {
 	ctx := scope.Op.Context()
@@ -173,8 +173,8 @@ func (e *Engine) DropDatabase(scope *StatementScope, statement *parser.DropDatab
 	}
 	var owners []*session.Session
 	var abandoned []*DatabaseAdmission
-	e.Cluster.AdmissionMu.Lock()
-	for a := e.Cluster.admissionHead; a != nil; a = a.next {
+	e.Cluster.Admission.Mu.Lock()
+	for a := e.Cluster.Admission.head; a != nil; a = a.next {
 		if a.target != target {
 			continue
 		}
@@ -202,21 +202,21 @@ func (e *Engine) DropDatabase(scope *StatementScope, statement *parser.DropDatab
 			a.state = 2
 			a.revoked = true
 			a.unlinkLocked()
-			e.Cluster.admissions[target]--
-			e.Cluster.principalAdmissions[a.principal]--
-			if e.Cluster.principalAdmissions[a.principal] == 0 {
-				delete(e.Cluster.principalAdmissions, a.principal)
+			e.Cluster.Admission.entries[target]--
+			e.Cluster.Admission.principals[a.principal]--
+			if e.Cluster.Admission.principals[a.principal] == 0 {
+				delete(e.Cluster.Admission.principals, a.principal)
 			}
 			if a.ticket != nil {
 				tickets = append(tickets, a.ticket)
 				a.ticket = nil
 			}
 		}
-		if e.Cluster.admissions[target] == 0 {
-			delete(e.Cluster.admissions, target)
+		if e.Cluster.Admission.entries[target] == 0 {
+			delete(e.Cluster.Admission.entries, target)
 		}
 	}
-	e.Cluster.AdmissionMu.Unlock()
+	e.Cluster.Admission.Mu.Unlock()
 	if err != nil {
 		e.Mu.Unlock()
 		return Result{}, err
@@ -358,9 +358,9 @@ func (e *Engine) publishDatabaseDropLocked(target *Engine, attempt *databaseDrop
 	target.catalogCaptures = catalogrt.CaptureCache{}
 	target.VacuumProgress = nil
 	target.ClusterProgress = nil
-	for id, reservation := range e.Cluster.replicationOrigins {
+	for id, reservation := range e.Cluster.origins.reservations {
 		if reservation.SubscriptionDatabase == address {
-			delete(e.Cluster.replicationOrigins, id)
+			delete(e.Cluster.origins.reservations, id)
 		}
 	}
 	target.Foreign.AdoptNamespaces(fdw.Registry{})

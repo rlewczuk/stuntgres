@@ -48,7 +48,7 @@ func sepgsqlAssertImportInitialization(t *testing.T, stage *core.Engine, scope *
 	t.Helper()
 	fields := reflect.ValueOf(scope).Elem()
 	receipts := fields.FieldByName("routineInitializations")
-	origin := reflect.ValueOf(stage).Elem().FieldByName("restoreInitializationOrigin").Pointer()
+	origin := reflect.ValueOf(stage).Elem().FieldByName("Import").FieldByName("initializationOrigin").Pointer()
 	if receipts.Len() == 0 || origin == 0 {
 		t.Fatal("genuine importer omitted actual initialization completion")
 	}
@@ -217,9 +217,9 @@ func TestSepgsqlSimulationTrustedReplayInitialization(t *testing.T) {
 			case "staging":
 				core.OperationReplay(op).StagingEffects = false
 			case "targets":
-				targets := stage.ImportTargets
-				stage.ImportTargets = nil
-				defer func() { stage.ImportTargets = targets }()
+				targets := stage.Import.Targets
+				stage.Import.Targets = nil
+				defer func() { stage.Import.Targets = targets }()
 			case "cancel":
 				original := op.Ctx
 				defer func() { op.Ctx = original }()
@@ -333,9 +333,9 @@ func TestSepgsqlSimulationTrustedReplayInitialization(t *testing.T) {
 			case "staging":
 				core.OperationReplay(op).StagingEffects = false
 			case "targets":
-				targets := stage.ImportTargets
-				stage.ImportTargets = nil
-				defer func() { stage.ImportTargets = targets }()
+				targets := stage.Import.Targets
+				stage.Import.Targets = nil
+				defer func() { stage.Import.Targets = targets }()
 			case "runtime":
 				runtime := stage.Sepgsql
 				stage.Sepgsql = sepgsqlInitializationEngine(t).Sepgsql
@@ -394,8 +394,8 @@ func TestSepgsqlSimulationTrustedReplayInitialization(t *testing.T) {
 				op, done = enginetest.RoleOperation(t, e, "postgres")
 				t.Cleanup(done)
 			}
-			e.ImportTargets = make(map[authorization.PrincipalRef]authorization.PrincipalRef)
-			t.Cleanup(func() { e.ImportTargets = nil })
+			e.Import.Targets = make(map[authorization.PrincipalRef]authorization.PrincipalRef)
+			t.Cleanup(func() { e.Import.Targets = nil })
 			core.OperationReplay(op).StagingEffects = mode != "destination"
 			core.OperationReplay(op).TableDestination = mode == "destination"
 			_, scope, project, evaluation := sepgsqlInitializationBindOperation(t, e, op, "SELECT abs(9)")

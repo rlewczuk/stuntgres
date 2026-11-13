@@ -9,7 +9,7 @@ import (
 
 // Callers hold Engine.mu, as do the existing hierarchy admission guards.
 func PartitionConstraintReplayImport(e *Engine, op *session.Operation, auth AuthorizationView) bool {
-	if e == nil || op == nil || op.Self != op || op.Session == nil || EngineOf(op.Session) != e || e.ImportTargets == nil || auth.Owner != &e.Catalog.Owner || auth.Session != op.Session || auth.RoleRecord != e.RoleStore.Published || auth.Catalog.Owner() == nil || auth.Catalog.Owner().Domain != e.Catalog.Domain || auth.Catalog.State() != e.Catalog.State || auth.Catalog.Epoch() != e.Catalog.State.Epoch() {
+	if e == nil || op == nil || op.Self != op || op.Session == nil || EngineOf(op.Session) != e || e.Import.Targets == nil || auth.Owner != &e.Catalog.Owner || auth.Session != op.Session || auth.RoleRecord != e.RoleStore.Published || auth.Catalog.Owner() == nil || auth.Catalog.Owner().Domain != e.Catalog.Domain || auth.Catalog.State() != e.Catalog.State || auth.Catalog.Epoch() != e.Catalog.State.Epoch() {
 		return false
 	}
 	if err := e.validateOperation(op); err != nil {

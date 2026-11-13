@@ -146,10 +146,10 @@ func (e *Engine) RestoreStage() (*Engine, error) {
 	stage.TextSearchFiles = e.TextSearchFiles
 	stage.IdentFile = e.IdentFile
 	stage.HBARules = e.HBARules
-	stage.ImportTargets = stage.RoleStore.InstallCapture(sourceRoles)
-	stage.ImportParameterPredecessor = parameterPredecessor
-	stage.importOriginProgressPredecessor = &originPredecessor
-	stage.importTablespaceRepairs = tablespaceRepairs
+	stage.Import.Targets = stage.RoleStore.InstallCapture(sourceRoles)
+	stage.Import.ParameterPredecessor = parameterPredecessor
+	stage.Import.originProgressPredecessor = &originPredecessor
+	stage.Import.tablespaceRepairs = tablespaceRepairs
 	retainedDatabase := *database
 	// The private staging engine has its own principal authority, but retains
 	// the selected database address rather than silently reverting to default.
@@ -168,7 +168,7 @@ func (e *Engine) RestoreStage() (*Engine, error) {
 	stage.Catalog.State.SetDescriptor(database.Address(), &retainedDatabase)
 	stage.Catalog.State.BindName(catalog.DescriptorNameKey(&retainedDatabase), database.Address())
 	if stage.Sepgsql != nil {
-		stage.restoreInitializationOrigin = &restoreInitializationOrigin{engine: stage, domain: stage.Catalog.Domain, epoch: stage.Catalog.State.Epoch(), policy: stage.Sepgsql}
+		stage.Import.initializationOrigin = &restoreInitializationOrigin{engine: stage, domain: stage.Catalog.Domain, epoch: stage.Catalog.State.Epoch(), policy: stage.Sepgsql}
 	}
 	// The candidate starts from canonical seed names. Dump replay establishes
 	// aliases explicitly before its exact canonical OWNER/ACL repair statements.

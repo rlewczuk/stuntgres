@@ -68,7 +68,7 @@ expression work run outside metadata locks; see
 Multi-owner capture discovers pointers under `sessionMu`, releases it, acquires
 distinct owner mutexes in stable session order, then takes `Engine.Mu` and
 revalidates the cohort. It never acquires peer admission or waits for completion
-while holding those locks. Cluster `AdmissionMu` protects reservation/count state
+while holding those locks. Cluster `Admission.Mu` protects reservation/count state
 only and is released before startup, cleanup or other lock domains.
 
 Workload policies and cooperative-pause requests attach inertly to contexts.

@@ -103,10 +103,10 @@ func TestDatabaseTemplateSourceLease(t *testing.T) {
 		t.Fatal("waiting admission retained metadata mutex")
 	}
 	e.Mu.Unlock()
-	if !e.Cluster.AdmissionMu.TryLock() {
+	if !e.Cluster.Admission.Mu.TryLock() {
 		t.Fatal("waiting admission retained reservation mutex")
 	}
-	e.Cluster.AdmissionMu.Unlock()
+	e.Cluster.Admission.Mu.Unlock()
 	first.Release()
 	select {
 	case r := <-done:

@@ -33,7 +33,7 @@ func (h DDLHost) ClearReplicationOrigin(id ids.OID) error {
 	if d, ok := read.Get(ids.ObjectAddress{ClassID: ids.ReplicationOriginClassID, ObjectID: id}).(*catalog.ReplicationOrigin); ok {
 		h.E.bumpOriginProgressLocked(read, d)
 	}
-	delete(h.E.Cluster.replicationOriginProgress, id)
+	delete(h.E.Cluster.origins.progress, id)
 	return nil
 }
 
@@ -149,10 +149,10 @@ func (h *statementHost) ReplicationOrigin(kind functions.ReplicationOriginKind, 
 			changes = s.PendingCatalog().Clone()
 		}
 		e.CatalogChangeLocked(changes, d.Address(), d)
-		if e.Cluster.replicationOrigins == nil {
-			e.Cluster.replicationOrigins = make(map[ids.OID]replicationOriginReservation)
+		if e.Cluster.origins.reservations == nil {
+			e.Cluster.origins.reservations = make(map[ids.OID]replicationOriginReservation)
 		}
-		e.Cluster.replicationOrigins[id] = replicationOriginReservation{Ref: s.TxRef, Address: d.Address()}
+		e.Cluster.origins.reservations[id] = replicationOriginReservation{Ref: s.TxRef, Address: d.Address()}
 		s.Catalog = changes
 		return sqltype.OIDValue(result, uint32(id))
 	}
@@ -177,7 +177,7 @@ func (h *statementHost) ReplicationOrigin(kind functions.ReplicationOriginKind, 
 		if err := e.AssignTransactionXIDLocked(s.TxRef); err != nil {
 			return sqltype.Value{}, err
 		}
-		delete(e.Cluster.replicationOriginProgress, id)
+		delete(e.Cluster.origins.progress, id)
 		e.bumpOriginProgressLocked(view, d)
 		e.CatalogChangeLocked(changes, d.Address(), nil)
 		s.Catalog = changes
@@ -190,13 +190,13 @@ func (h *statementHost) ReplicationOrigin(kind functions.ReplicationOriginKind, 
 		if err != nil {
 			return sqltype.Value{}, err
 		}
-		if _, active := e.Cluster.replicationOriginProgress[id]; !active && len(e.Cluster.replicationOriginProgress) >= capacity {
+		if _, active := e.Cluster.origins.progress[id]; !active && len(e.Cluster.origins.progress) >= capacity {
 			return sqltype.Value{}, originSlotFull(id)
 		}
-		if e.Cluster.replicationOriginProgress == nil {
-			e.Cluster.replicationOriginProgress = make(map[ids.OID]uint64)
+		if e.Cluster.origins.progress == nil {
+			e.Cluster.origins.progress = make(map[ids.OID]uint64)
 		}
-		e.Cluster.replicationOriginProgress[id] = position
+		e.Cluster.origins.progress[id] = position
 		e.bumpOriginProgressLocked(view, d)
 		return sqltype.VoidValue(result), nil
 	case functions.ReplicationOriginProgress:
@@ -207,7 +207,7 @@ func (h *statementHost) ReplicationOrigin(kind functions.ReplicationOriginKind, 
 		if flush {
 			return sqltype.Value{}, sqlstate.New("0A000", "pg_replication_origin_progress with flush=true requires durable WAL flushing, which is unsupported in embedded mode")
 		}
-		position := e.Cluster.replicationOriginProgress[id]
+		position := e.Cluster.origins.progress[id]
 		if position == 0 {
 			return sqltype.Null(result), nil
 		}

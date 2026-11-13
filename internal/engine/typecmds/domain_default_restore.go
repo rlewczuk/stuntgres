@@ -72,7 +72,7 @@ func CaptureDomainReplay(e *core.Engine, scope *core.StatementScope, s *parser.I
 	if !exists || actual != relation {
 		return nil, fmt.Errorf("stuntgres: noncatalog native replay destination")
 	}
-	if _, ok := e.ImportTargets[relation.Owner]; !ok {
+	if _, ok := e.Import.Targets[relation.Owner]; !ok {
 		return nil, fmt.Errorf("stuntgres: uncaptured native domain replay owner")
 	}
 	slots := make([]int, len(s.Rows[0]))
