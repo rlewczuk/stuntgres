@@ -19,7 +19,7 @@ build:
 	go build ./...
 
 fmtcheck:
-	@out=$$(git ls-files '*.go' | grep -v -e '_test\.go$$' -e '^reference/' -e '^smoke/' | xargs gofmt -l); if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
+	@python3 scripts/fmtcheck
 
 # Full-project verification: uncached units, legacy smoke and quick reference tests.
 # Fixed quick mode; use check for development selections, not this target.
