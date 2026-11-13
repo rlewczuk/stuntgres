@@ -14,10 +14,10 @@ var foreignDDLTags = [3][4]string{
 	{"DROP FOREIGN DATA WRAPPER", "DROP SERVER", "DROP USER MAPPING", "DROP FOREIGN TABLE"},
 }
 
-// ForeignDDLTag is the command tag of a foreign-data DDL statement.
-func ForeignDDLTag(s *parser.ForeignDDL) string {
+// foreignDDLTagParts defers formatting unknown foreign-data DDL actions.
+func foreignDDLTagParts(s *parser.ForeignDDL) (tag, action, suffix string) {
 	if s.Action == "import" {
-		return "IMPORT FOREIGN SCHEMA"
+		return "IMPORT FOREIGN SCHEMA", "", ""
 	}
 	kind := 3
 	switch s.Kind {
@@ -30,14 +30,14 @@ func ForeignDDLTag(s *parser.ForeignDDL) string {
 	}
 	switch s.Action {
 	case "create":
-		return foreignDDLTags[0][kind]
+		return foreignDDLTags[0][kind], "", ""
 	case "alter":
-		return foreignDDLTags[1][kind]
+		return foreignDDLTags[1][kind], "", ""
 	case "drop":
-		return foreignDDLTags[2][kind]
+		return foreignDDLTags[2][kind], "", ""
 	}
 	// The grammar produces no other action; the tag stays defined for any.
-	return strings.ToUpper(s.Action) + foreignDDLTags[0][kind][len("CREATE"):]
+	return "", s.Action, foreignDDLTags[0][kind][len("CREATE"):]
 }
 
 // selectLockTag names SELECT with a locking clause in the read-only refusal.
@@ -61,14 +61,14 @@ func selectLockTag(mode parser.RowLockClauseMode) (tag, suffix string) {
 // statement's syntax alone, before any name is resolved. StatementTraits
 // declares them once per parser statement type.
 type Traits struct {
-	// Tag is the completion tag without its row count. It is empty for a
+	// tag is the completion tag without its row count. It is empty for a
 	// statement that Execute refuses as unsupported.
-	Tag string
+	tag string
 	// Counted: the completion tag ends with the row count.
 	Counted bool
 	// InsertTag: the completion tag has the form "INSERT 0 n".
 	InsertTag bool
-	// AbortedTag replaces Tag when the transaction was already aborted before
+	// AbortedTag replaces tag when the transaction was already aborted before
 	// the statement ran. It is empty when the tag does not depend on that.
 	AbortedTag string
 	// modifyingTag is the whole constant refusal tag unless a suffix is present.
@@ -78,29 +78,55 @@ type Traits struct {
 	// ReadOnlyExempt: a read-only transaction skips the utility refusal for
 	// the statement; data statements check their own targets.
 	ReadOnlyExempt bool
-	// EventTag is the command tag that event triggers see for the statement.
-	EventTag string
+	// eventTag is the command tag that event triggers see for the statement.
+	eventTag string
 	// EventEligible: the statement fires ddl_command_start and
 	// ddl_command_end event triggers.
 	EventEligible bool
+	// ExplicitUtility: the statement is a utility that the root dispatch
+	// gates in explicit transactions; the root keeps the exceptions and errors.
+	ExplicitUtility bool
+	// TransactionalSchemaUtility: the statement runs on the transaction
+	// journal. It is the bounded relation/schema/type/routine/ownership and
+	// collation/conversion/cast integration boundary, including ordinary and
+	// concurrent materialized refresh, not a relaxation of independent
+	// standalone utility policies. Describe uses the same boundary as Execute,
+	// but query-derived creation still analyzes its source.
+	TransactionalSchemaUtility bool
+	// EarlyStandaloneUtility: a syntax-only utility whose transaction refusal
+	// must precede relation waits; other admission precedence is unchanged.
+	EarlyStandaloneUtility bool
+	// OutsideBlock names the command in "<command> cannot run inside a
+	// transaction block". It is empty when the statement may run in a block.
+	OutsideBlock  string
+	foreignAction string
+	foreignSuffix string
+}
+
+func (t Traits) tagText(tag string) string {
+	if t.foreignSuffix == "" {
+		return tag
+	}
+	return strings.ToUpper(t.foreignAction) + t.foreignSuffix
 }
 
 // Completion returns the completion tag base of a statement that ran in a
 // transaction whose state was before, and how Execute formats the row count.
 // ok is false when the statement has no completion tag.
 func (t Traits) Completion(before TxState) (base string, counted bool, insert bool, ok bool) {
-	base = t.Tag
+	base = t.tagText(t.tag)
+	ok = base != ""
 	if before == TxAborted && t.AbortedTag != "" {
 		base = t.AbortedTag
 	}
-	return base, t.Counted, t.InsertTag, t.Tag != ""
+	return base, t.Counted, t.InsertTag, ok
 }
 
 // ModifyingTag names the command that a read-only transaction refuses.
 // It is empty when the statement does not modify anything.
 func (t Traits) ModifyingTag() string {
 	if t.modifyingTagSuffix == "" {
-		return t.modifyingTag
+		return t.tagText(t.modifyingTag)
 	}
 	return t.modifyingTag + t.modifyingTagSuffix
 }
@@ -109,7 +135,7 @@ func (t Traits) ModifyingTag() string {
 // statement and whether it fires command events. The tag is classified from
 // syntax, before any affected object is resolved.
 func (t Traits) EventCommand() (tag string, eligible bool) {
-	return t.EventTag, t.EventEligible
+	return t.tagText(t.eventTag), t.EventEligible
 }
 
 // StatementTraits returns the statement traits of stmt. It describes only
@@ -120,49 +146,49 @@ func (t Traits) EventCommand() (tag string, eligible bool) {
 func StatementTraits(stmt parser.Statement) (t Traits) {
 	switch s := stmt.(type) {
 	case *parser.Explain:
-		t = Traits{Tag: "EXPLAIN"}
+		t = Traits{tag: "EXPLAIN"}
 	case *parser.Call:
-		t = Traits{Tag: "CALL", ReadOnlyExempt: true}
+		t = Traits{tag: "CALL", ReadOnlyExempt: true}
 	case *parser.Insert:
-		t = Traits{Tag: "INSERT", Counted: true, InsertTag: true, modifyingTag: "INSERT", ReadOnlyExempt: true}
+		t = Traits{tag: "INSERT", Counted: true, InsertTag: true, modifyingTag: "INSERT", ReadOnlyExempt: true}
 	case *parser.Update:
-		t = Traits{Tag: "UPDATE", Counted: true, modifyingTag: "UPDATE", ReadOnlyExempt: true}
+		t = Traits{tag: "UPDATE", Counted: true, modifyingTag: "UPDATE", ReadOnlyExempt: true}
 	case *parser.Delete:
-		t = Traits{Tag: "DELETE", Counted: true, modifyingTag: "DELETE", ReadOnlyExempt: true}
+		t = Traits{tag: "DELETE", Counted: true, modifyingTag: "DELETE", ReadOnlyExempt: true}
 	case *parser.Merge:
-		t = Traits{Tag: "MERGE", Counted: true, modifyingTag: "MERGE", ReadOnlyExempt: true}
+		t = Traits{tag: "MERGE", Counted: true, modifyingTag: "MERGE", ReadOnlyExempt: true}
 	case *parser.Select:
-		t = Traits{Tag: "SELECT", Counted: true, ReadOnlyExempt: true}
+		t = Traits{tag: "SELECT", Counted: true, ReadOnlyExempt: true}
 		if s.Locking != nil {
 			t.modifyingTag, t.modifyingTagSuffix = selectLockTag(s.Locking[0].Mode)
 		} else if parser.HasModifyingCTE(stmt) {
 			t.modifyingTag = "SELECT"
 		}
 	case *parser.Show:
-		t = Traits{Tag: "SHOW"}
+		t = Traits{tag: "SHOW"}
 	case *parser.Copy:
 		// Protocol stream execution shares this count; embedded Execute retains CopyBoundary.
-		t = Traits{Tag: "COPY", Counted: true, ReadOnlyExempt: true}
+		t = Traits{tag: "COPY", Counted: true, ReadOnlyExempt: true}
 		if s.From {
 			t.modifyingTag = "COPY FROM"
 		}
 	case *parser.CreateQueryTable:
-		t = Traits{EventEligible: true}
+		t = Traits{EventEligible: true, ExplicitUtility: true}
 		switch s.Form {
 		case parser.CreateTableAs, parser.SelectInto:
 			if s.NoData {
-				t.Tag = QueryCreationUtilityTag(s.Form)
+				t.tag = QueryCreationUtilityTag(s.Form)
 			} else {
-				t.Tag, t.Counted = "SELECT", true
+				t.tag, t.Counted = "SELECT", true
 			}
 		case parser.CreateMaterializedView:
 			if s.NoData {
-				t.Tag = QueryCreationUtilityTag(s.Form)
+				t.tag = QueryCreationUtilityTag(s.Form)
 			} else {
-				t.Tag, t.Counted = "SELECT", true
+				t.tag, t.Counted = "SELECT", true
 			}
 		default:
-			t.Tag = ""
+			t.tag = ""
 		}
 		switch s.Form {
 		case parser.CreateMaterializedView:
@@ -173,31 +199,39 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 			t.modifyingTag = "CREATE TABLE AS"
 		}
 		if s.Form == parser.SelectInto {
-			t.EventTag = "SELECT INTO"
+			t.eventTag = "SELECT INTO"
 		} else {
-			t.EventTag = QueryCreationUtilityTag(s.Form)
+			t.eventTag = QueryCreationUtilityTag(s.Form)
 		}
+		t.TransactionalSchemaUtility = s.Form == parser.CreateTableAs || s.Form == parser.SelectInto || s.Form == parser.CreateMaterializedView
 	case *parser.ForeignDDL:
 		t = Traits{EventEligible: true}
-		t.Tag = ForeignDDLTag(s)
-		t.modifyingTag = t.Tag
-		t.EventTag = t.Tag
+		t.tag, t.foreignAction, t.foreignSuffix = foreignDDLTagParts(s)
+		t.modifyingTag = t.tag
+		t.eventTag = t.tag
 	case *parser.CreateDatabaseStmt:
-		t = Traits{Tag: "CREATE DATABASE", modifyingTag: "CREATE DATABASE"}
+		t = Traits{tag: "CREATE DATABASE", modifyingTag: "CREATE DATABASE", ExplicitUtility: true, OutsideBlock: "CREATE DATABASE"}
 	case *parser.DropDatabaseStmt:
-		t = Traits{Tag: "DROP DATABASE", modifyingTag: "DROP DATABASE"}
+		t = Traits{tag: "DROP DATABASE", modifyingTag: "DROP DATABASE", ExplicitUtility: true, OutsideBlock: "DROP DATABASE"}
 	case *parser.AlterDatabaseStmt:
-		t = Traits{Tag: "ALTER DATABASE", modifyingTag: "ALTER DATABASE"}
+		t = Traits{tag: "ALTER DATABASE", modifyingTag: "ALTER DATABASE", ExplicitUtility: true}
+		// The executor reaches the block refusal only after effect-free option
+		// validation: duplicate, unknown and mixed TABLESPACE errors precede it.
+		if s.SetsTablespace() {
+			t.OutsideBlock = "ALTER DATABASE SET TABLESPACE"
+		} else {
+			t.TransactionalSchemaUtility = true
+		}
 	case *parser.CreateTablespace:
-		t = Traits{Tag: "CREATE TABLESPACE", modifyingTag: "CREATE TABLESPACE"}
+		t = Traits{tag: "CREATE TABLESPACE", modifyingTag: "CREATE TABLESPACE", ExplicitUtility: true, OutsideBlock: "CREATE TABLESPACE"}
 	case *parser.AlterTablespaceRename:
-		t = Traits{Tag: "ALTER TABLESPACE", modifyingTag: "ALTER TABLESPACE"}
+		t = Traits{tag: "ALTER TABLESPACE", modifyingTag: "ALTER TABLESPACE", ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.DropTablespace:
-		t = Traits{Tag: "DROP TABLESPACE", modifyingTag: "DROP TABLESPACE"}
+		t = Traits{tag: "DROP TABLESPACE", modifyingTag: "DROP TABLESPACE", ExplicitUtility: true, OutsideBlock: "DROP TABLESPACE"}
 	case *parser.Load:
-		t = Traits{Tag: "LOAD"}
+		t = Traits{tag: "LOAD"}
 	case *parser.SecurityLabel:
-		t = Traits{Tag: "SECURITY LABEL", modifyingTag: "SECURITY LABEL", EventTag: "SECURITY LABEL"}
+		t = Traits{tag: "SECURITY LABEL", modifyingTag: "SECURITY LABEL", eventTag: "SECURITY LABEL"}
 		// REL_18_6 routes SecLabelStmt through ProcessUtilitySlow only
 		// for EventTriggerSupportsObjectType targets. Subscription is
 		// deliberately eligible despite using shared-object label storage.
@@ -210,310 +244,319 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 			t.EventEligible = true
 		}
 	case *parser.Checkpoint:
-		t = Traits{Tag: "CHECKPOINT"}
+		t = Traits{tag: "CHECKPOINT"}
 	case *parser.AlterSystem:
-		t = Traits{Tag: "ALTER SYSTEM"}
+		t = Traits{tag: "ALTER SYSTEM", ExplicitUtility: true, OutsideBlock: "ALTER SYSTEM"}
 	case *parser.CreateTable:
-		t = Traits{Tag: "CREATE TABLE", modifyingTag: "CREATE TABLE", EventTag: "CREATE TABLE", EventEligible: true}
+		t = Traits{tag: "CREATE TABLE", modifyingTag: "CREATE TABLE", eventTag: "CREATE TABLE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.DropTable:
-		t = Traits{Tag: "DROP TABLE", modifyingTag: "DROP TABLE", EventTag: "DROP TABLE", EventEligible: true}
+		t = Traits{tag: "DROP TABLE", modifyingTag: "DROP TABLE", eventTag: "DROP TABLE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.AlterTable:
-		t = Traits{EventEligible: true}
-		t.Tag = "ALTER TABLE"
+		t = Traits{EventEligible: true, TransactionalSchemaUtility: true}
+		t.tag = "ALTER TABLE"
 		if s.Materialized {
-			t.Tag = "ALTER MATERIALIZED VIEW"
+			t.tag = "ALTER MATERIALIZED VIEW"
 		}
-		t.modifyingTag = t.Tag
-		t.EventTag = t.Tag
+		t.modifyingTag = t.tag
+		t.eventTag = t.tag
 	case *parser.AlterTableAllInTablespace:
-		t = Traits{EventEligible: true}
-		t.Tag = "ALTER TABLE"
+		t = Traits{EventEligible: true, TransactionalSchemaUtility: true}
+		t.tag = "ALTER TABLE"
 		if s.Materialized {
-			t.Tag = "ALTER MATERIALIZED VIEW"
+			t.tag = "ALTER MATERIALIZED VIEW"
 		}
-		t.modifyingTag = t.Tag
-		t.EventTag = t.Tag
+		t.modifyingTag = t.tag
+		t.eventTag = t.tag
 	case *parser.AlterTableDefault:
-		t = Traits{Tag: "ALTER TABLE", modifyingTag: "ALTER TABLE", EventTag: "ALTER TABLE", EventEligible: true}
+		t = Traits{tag: "ALTER TABLE", modifyingTag: "ALTER TABLE", eventTag: "ALTER TABLE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.AlterTableOf:
-		t = Traits{Tag: "ALTER TABLE", modifyingTag: "ALTER TABLE", EventTag: "ALTER TABLE", EventEligible: true}
+		t = Traits{tag: "ALTER TABLE", modifyingTag: "ALTER TABLE", eventTag: "ALTER TABLE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.AlterTableAttachPartition:
-		t = Traits{Tag: "ALTER TABLE", modifyingTag: "ALTER TABLE", EventTag: "ALTER TABLE", EventEligible: true}
+		t = Traits{tag: "ALTER TABLE", modifyingTag: "ALTER TABLE", eventTag: "ALTER TABLE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.AlterTableDetachPartition:
-		t = Traits{Tag: "ALTER TABLE", modifyingTag: "ALTER TABLE", EventTag: "ALTER TABLE"}
+		t = Traits{tag: "ALTER TABLE", modifyingTag: "ALTER TABLE", eventTag: "ALTER TABLE", ExplicitUtility: true, TransactionalSchemaUtility: true}
 		// Concurrent detach, like concurrent index creation, owns independently
 		// committed phases rather than the lexical event utility's one journal.
 		t.EventEligible = s.Mode != parser.DetachConcurrent
+		t.EarlyStandaloneUtility = s.Mode == parser.DetachConcurrent
 	case *parser.AlterTableRenameColumn:
-		t = Traits{Tag: "ALTER TABLE", modifyingTag: "ALTER TABLE", EventTag: "ALTER TABLE", EventEligible: true}
+		t = Traits{tag: "ALTER TABLE", modifyingTag: "ALTER TABLE", eventTag: "ALTER TABLE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.AlterTableRenameTable:
-		t = Traits{Tag: "ALTER TABLE", modifyingTag: "ALTER TABLE", EventTag: "ALTER TABLE", EventEligible: true}
+		t = Traits{tag: "ALTER TABLE", modifyingTag: "ALTER TABLE", eventTag: "ALTER TABLE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.AlterTableSetSchema:
-		t = Traits{Tag: "ALTER TABLE", modifyingTag: "ALTER TABLE", EventTag: "ALTER TABLE", EventEligible: true}
+		t = Traits{tag: "ALTER TABLE", modifyingTag: "ALTER TABLE", eventTag: "ALTER TABLE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.AlterTableRenameConstraint:
-		t = Traits{Tag: "ALTER TABLE", modifyingTag: "ALTER TABLE", EventTag: "ALTER TABLE", EventEligible: true}
+		t = Traits{tag: "ALTER TABLE", modifyingTag: "ALTER TABLE", eventTag: "ALTER TABLE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.CreateRange:
-		t = Traits{Tag: "CREATE TYPE", modifyingTag: "CREATE TYPE", EventTag: "CREATE TYPE", EventEligible: true}
+		t = Traits{tag: "CREATE TYPE", modifyingTag: "CREATE TYPE", eventTag: "CREATE TYPE", EventEligible: true}
 	case *parser.CreateEnum:
-		t = Traits{Tag: "CREATE TYPE", modifyingTag: "CREATE TYPE", EventTag: "CREATE TYPE", EventEligible: true}
+		t = Traits{tag: "CREATE TYPE", modifyingTag: "CREATE TYPE", eventTag: "CREATE TYPE", EventEligible: true}
 	case *parser.CreateComposite:
-		t = Traits{Tag: "CREATE TYPE", modifyingTag: "CREATE TYPE", EventTag: "CREATE TYPE", EventEligible: true}
+		t = Traits{tag: "CREATE TYPE", modifyingTag: "CREATE TYPE", eventTag: "CREATE TYPE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.AlterEnum:
-		t = Traits{Tag: "ALTER TYPE", modifyingTag: "ALTER TYPE", EventTag: "ALTER TYPE", EventEligible: true}
+		t = Traits{tag: "ALTER TYPE", modifyingTag: "ALTER TYPE", eventTag: "ALTER TYPE", EventEligible: true}
 	case *parser.AlterComposite:
-		t = Traits{Tag: "ALTER TYPE", modifyingTag: "ALTER TYPE", EventTag: "ALTER TYPE", EventEligible: true}
+		t = Traits{tag: "ALTER TYPE", modifyingTag: "ALTER TYPE", eventTag: "ALTER TYPE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.AlterType:
-		t = Traits{Tag: "ALTER TYPE", modifyingTag: "ALTER TYPE", EventTag: "ALTER TYPE", EventEligible: true}
+		t = Traits{tag: "ALTER TYPE", modifyingTag: "ALTER TYPE", eventTag: "ALTER TYPE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.DropType:
-		t = Traits{Tag: "DROP TYPE", modifyingTag: "DROP TYPE", EventTag: "DROP TYPE", EventEligible: true}
+		t = Traits{tag: "DROP TYPE", modifyingTag: "DROP TYPE", eventTag: "DROP TYPE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.CreateDomain:
-		t = Traits{Tag: "CREATE DOMAIN", modifyingTag: "CREATE DOMAIN", EventTag: "CREATE DOMAIN", EventEligible: true}
+		t = Traits{tag: "CREATE DOMAIN", modifyingTag: "CREATE DOMAIN", eventTag: "CREATE DOMAIN", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.DropDomain:
-		t = Traits{Tag: "DROP DOMAIN", modifyingTag: "DROP DOMAIN", EventTag: "DROP DOMAIN", EventEligible: true}
+		t = Traits{tag: "DROP DOMAIN", modifyingTag: "DROP DOMAIN", eventTag: "DROP DOMAIN", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.AlterDomain:
-		t = Traits{Tag: "ALTER DOMAIN", modifyingTag: "ALTER DOMAIN", EventTag: "ALTER DOMAIN", EventEligible: true}
+		t = Traits{tag: "ALTER DOMAIN", modifyingTag: "ALTER DOMAIN", eventTag: "ALTER DOMAIN", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.CreateIndex:
-		t = Traits{Tag: "CREATE INDEX", modifyingTag: "CREATE INDEX", EventTag: "CREATE INDEX"}
+		t = Traits{tag: "CREATE INDEX", modifyingTag: "CREATE INDEX", eventTag: "CREATE INDEX", ExplicitUtility: true, EarlyStandaloneUtility: true}
 		// Incumbent CONCURRENTLY CREATE owns independent publication phases,
 		// not this transactional utility's one Finish boundary.
 		t.EventEligible = s.Concurrent.Character == 0
+		if s.Concurrent.Character != 0 {
+			t.OutsideBlock = "CREATE INDEX CONCURRENTLY"
+		}
 	case *parser.AlterIndex:
-		t = Traits{Tag: "ALTER INDEX", modifyingTag: "ALTER INDEX", EventTag: "ALTER INDEX", EventEligible: true}
+		t = Traits{tag: "ALTER INDEX", modifyingTag: "ALTER INDEX", eventTag: "ALTER INDEX", EventEligible: true, ExplicitUtility: true, EarlyStandaloneUtility: true}
 	case *parser.DropIndex:
-		t = Traits{Tag: "DROP INDEX", modifyingTag: "DROP INDEX", EventTag: "DROP INDEX", EventEligible: true}
+		t = Traits{tag: "DROP INDEX", modifyingTag: "DROP INDEX", eventTag: "DROP INDEX", EventEligible: true, ExplicitUtility: true, EarlyStandaloneUtility: true}
+		if s.Concurrent.Character != 0 {
+			t.OutsideBlock = "DROP INDEX CONCURRENTLY"
+		}
 	case *parser.Reindex:
-		t = Traits{Tag: "REINDEX", modifyingTag: "REINDEX", EventTag: "REINDEX", EventEligible: true}
+		t = Traits{tag: "REINDEX", modifyingTag: "REINDEX", eventTag: "REINDEX", EventEligible: true, ExplicitUtility: true, EarlyStandaloneUtility: true}
 	case *parser.Vacuum:
-		t = Traits{Tag: "VACUUM"}
+		t = Traits{tag: "VACUUM"}
 	case *parser.Cluster:
-		t = Traits{Tag: "CLUSTER", modifyingTag: "CLUSTER", ReadOnlyExempt: true}
+		t = Traits{tag: "CLUSTER", modifyingTag: "CLUSTER", ReadOnlyExempt: true}
+		t.TransactionalSchemaUtility = len(s.Table.Parts) != 0
 	case *parser.Analyze:
-		t = Traits{Tag: "ANALYZE"}
+		t = Traits{tag: "ANALYZE"}
 	case *parser.CreateView:
-		t = Traits{Tag: "CREATE VIEW", modifyingTag: "CREATE VIEW", EventTag: "CREATE VIEW", EventEligible: true}
+		t = Traits{tag: "CREATE VIEW", modifyingTag: "CREATE VIEW", eventTag: "CREATE VIEW", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.AlterView:
-		t = Traits{EventEligible: true}
+		t = Traits{EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 		if s.Materialized {
-			t.Tag = "ALTER MATERIALIZED VIEW"
+			t.tag = "ALTER MATERIALIZED VIEW"
 		} else {
-			t.Tag = "ALTER VIEW"
+			t.tag = "ALTER VIEW"
 		}
-		t.modifyingTag = t.Tag
-		t.EventTag = t.Tag
+		t.modifyingTag = t.tag
+		t.eventTag = t.tag
 	case *parser.DropView:
-		t = Traits{EventEligible: true}
+		t = Traits{EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 		if s.Materialized {
-			t.Tag = "DROP MATERIALIZED VIEW"
+			t.tag = "DROP MATERIALIZED VIEW"
 		} else {
-			t.Tag = "DROP VIEW"
+			t.tag = "DROP VIEW"
 		}
-		t.modifyingTag = t.Tag
-		t.EventTag = t.Tag
+		t.modifyingTag = t.tag
+		t.eventTag = t.tag
 	case *parser.RefreshMaterializedView:
-		t = Traits{Tag: "REFRESH MATERIALIZED VIEW", modifyingTag: "REFRESH MATERIALIZED VIEW", EventTag: "REFRESH MATERIALIZED VIEW", EventEligible: true}
+		t = Traits{tag: "REFRESH MATERIALIZED VIEW", modifyingTag: "REFRESH MATERIALIZED VIEW", eventTag: "REFRESH MATERIALIZED VIEW", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.CreateSequence:
-		t = Traits{Tag: "CREATE SEQUENCE", modifyingTag: "CREATE SEQUENCE", EventTag: "CREATE SEQUENCE", EventEligible: true}
+		t = Traits{tag: "CREATE SEQUENCE", modifyingTag: "CREATE SEQUENCE", eventTag: "CREATE SEQUENCE", EventEligible: true}
 	case *parser.AlterSequence:
-		t = Traits{Tag: "ALTER SEQUENCE", modifyingTag: "ALTER SEQUENCE", EventTag: "ALTER SEQUENCE", EventEligible: true}
+		t = Traits{tag: "ALTER SEQUENCE", modifyingTag: "ALTER SEQUENCE", eventTag: "ALTER SEQUENCE", EventEligible: true}
 	case *parser.DropSequence:
-		t = Traits{Tag: "DROP SEQUENCE", modifyingTag: "DROP SEQUENCE", EventTag: "DROP SEQUENCE", EventEligible: true}
+		t = Traits{tag: "DROP SEQUENCE", modifyingTag: "DROP SEQUENCE", eventTag: "DROP SEQUENCE", EventEligible: true}
 	case *parser.CreateSchema:
-		t = Traits{Tag: "CREATE SCHEMA", modifyingTag: "CREATE SCHEMA", EventTag: "CREATE SCHEMA", EventEligible: true}
+		t = Traits{tag: "CREATE SCHEMA", modifyingTag: "CREATE SCHEMA", eventTag: "CREATE SCHEMA", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.AlterSchema:
-		t = Traits{Tag: "ALTER SCHEMA", modifyingTag: "ALTER SCHEMA", EventTag: "ALTER SCHEMA", EventEligible: true}
+		t = Traits{tag: "ALTER SCHEMA", modifyingTag: "ALTER SCHEMA", eventTag: "ALTER SCHEMA", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.DropSchema:
-		t = Traits{Tag: "DROP SCHEMA", modifyingTag: "DROP SCHEMA", EventTag: "DROP SCHEMA", EventEligible: true}
+		t = Traits{tag: "DROP SCHEMA", modifyingTag: "DROP SCHEMA", eventTag: "DROP SCHEMA", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.CreateParser:
-		t = Traits{Tag: "CREATE TEXT SEARCH PARSER", modifyingTag: "CREATE TEXT SEARCH PARSER", EventTag: "CREATE TEXT SEARCH PARSER", EventEligible: true}
+		t = Traits{tag: "CREATE TEXT SEARCH PARSER", modifyingTag: "CREATE TEXT SEARCH PARSER", eventTag: "CREATE TEXT SEARCH PARSER", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.AlterParser:
-		t = Traits{Tag: "ALTER TEXT SEARCH PARSER", modifyingTag: "ALTER TEXT SEARCH PARSER", EventTag: "ALTER TEXT SEARCH PARSER", EventEligible: true}
+		t = Traits{tag: "ALTER TEXT SEARCH PARSER", modifyingTag: "ALTER TEXT SEARCH PARSER", eventTag: "ALTER TEXT SEARCH PARSER", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.DropParser:
-		t = Traits{Tag: "DROP TEXT SEARCH PARSER", modifyingTag: "DROP TEXT SEARCH PARSER", EventTag: "DROP TEXT SEARCH PARSER", EventEligible: true}
+		t = Traits{tag: "DROP TEXT SEARCH PARSER", modifyingTag: "DROP TEXT SEARCH PARSER", eventTag: "DROP TEXT SEARCH PARSER", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.CreateConfiguration:
-		t = Traits{Tag: "CREATE TEXT SEARCH CONFIGURATION", modifyingTag: "CREATE TEXT SEARCH CONFIGURATION", EventTag: "CREATE TEXT SEARCH CONFIGURATION", EventEligible: true}
+		t = Traits{tag: "CREATE TEXT SEARCH CONFIGURATION", modifyingTag: "CREATE TEXT SEARCH CONFIGURATION", eventTag: "CREATE TEXT SEARCH CONFIGURATION", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.AlterConfiguration:
-		t = Traits{Tag: "ALTER TEXT SEARCH CONFIGURATION", modifyingTag: "ALTER TEXT SEARCH CONFIGURATION", EventTag: "ALTER TEXT SEARCH CONFIGURATION", EventEligible: true}
+		t = Traits{tag: "ALTER TEXT SEARCH CONFIGURATION", modifyingTag: "ALTER TEXT SEARCH CONFIGURATION", eventTag: "ALTER TEXT SEARCH CONFIGURATION", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.DropConfiguration:
-		t = Traits{Tag: "DROP TEXT SEARCH CONFIGURATION", modifyingTag: "DROP TEXT SEARCH CONFIGURATION", EventTag: "DROP TEXT SEARCH CONFIGURATION", EventEligible: true}
+		t = Traits{tag: "DROP TEXT SEARCH CONFIGURATION", modifyingTag: "DROP TEXT SEARCH CONFIGURATION", eventTag: "DROP TEXT SEARCH CONFIGURATION", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.CreateDictionary:
-		t = Traits{Tag: "CREATE TEXT SEARCH DICTIONARY", modifyingTag: "CREATE TEXT SEARCH DICTIONARY", EventTag: "CREATE TEXT SEARCH DICTIONARY", EventEligible: true}
+		t = Traits{tag: "CREATE TEXT SEARCH DICTIONARY", modifyingTag: "CREATE TEXT SEARCH DICTIONARY", eventTag: "CREATE TEXT SEARCH DICTIONARY", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.AlterDictionary:
-		t = Traits{Tag: "ALTER TEXT SEARCH DICTIONARY", modifyingTag: "ALTER TEXT SEARCH DICTIONARY", EventTag: "ALTER TEXT SEARCH DICTIONARY", EventEligible: true}
+		t = Traits{tag: "ALTER TEXT SEARCH DICTIONARY", modifyingTag: "ALTER TEXT SEARCH DICTIONARY", eventTag: "ALTER TEXT SEARCH DICTIONARY", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.DropDictionary:
-		t = Traits{Tag: "DROP TEXT SEARCH DICTIONARY", modifyingTag: "DROP TEXT SEARCH DICTIONARY", EventTag: "DROP TEXT SEARCH DICTIONARY", EventEligible: true}
+		t = Traits{tag: "DROP TEXT SEARCH DICTIONARY", modifyingTag: "DROP TEXT SEARCH DICTIONARY", eventTag: "DROP TEXT SEARCH DICTIONARY", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.CreateTemplate:
-		t = Traits{Tag: "CREATE TEXT SEARCH TEMPLATE", modifyingTag: "CREATE TEXT SEARCH TEMPLATE", EventTag: "CREATE TEXT SEARCH TEMPLATE", EventEligible: true}
+		t = Traits{tag: "CREATE TEXT SEARCH TEMPLATE", modifyingTag: "CREATE TEXT SEARCH TEMPLATE", eventTag: "CREATE TEXT SEARCH TEMPLATE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.AlterTemplate:
-		t = Traits{Tag: "ALTER TEXT SEARCH TEMPLATE", modifyingTag: "ALTER TEXT SEARCH TEMPLATE", EventTag: "ALTER TEXT SEARCH TEMPLATE", EventEligible: true}
+		t = Traits{tag: "ALTER TEXT SEARCH TEMPLATE", modifyingTag: "ALTER TEXT SEARCH TEMPLATE", eventTag: "ALTER TEXT SEARCH TEMPLATE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.DropTemplate:
-		t = Traits{Tag: "DROP TEXT SEARCH TEMPLATE", modifyingTag: "DROP TEXT SEARCH TEMPLATE", EventTag: "DROP TEXT SEARCH TEMPLATE", EventEligible: true}
+		t = Traits{tag: "DROP TEXT SEARCH TEMPLATE", modifyingTag: "DROP TEXT SEARCH TEMPLATE", eventTag: "DROP TEXT SEARCH TEMPLATE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.CreateCollation:
-		t = Traits{Tag: "CREATE COLLATION", modifyingTag: "CREATE COLLATION", EventTag: "CREATE COLLATION", EventEligible: true}
+		t = Traits{tag: "CREATE COLLATION", modifyingTag: "CREATE COLLATION", eventTag: "CREATE COLLATION", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.AlterCollation:
-		t = Traits{Tag: "ALTER COLLATION", modifyingTag: "ALTER COLLATION", EventTag: "ALTER COLLATION", EventEligible: true}
+		t = Traits{tag: "ALTER COLLATION", modifyingTag: "ALTER COLLATION", eventTag: "ALTER COLLATION", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.DropCollation:
-		t = Traits{Tag: "DROP COLLATION", modifyingTag: "DROP COLLATION", EventTag: "DROP COLLATION", EventEligible: true}
+		t = Traits{tag: "DROP COLLATION", modifyingTag: "DROP COLLATION", eventTag: "DROP COLLATION", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.CreateStatistics:
-		t = Traits{Tag: "CREATE STATISTICS", modifyingTag: "CREATE STATISTICS", EventTag: "CREATE STATISTICS", EventEligible: true}
+		t = Traits{tag: "CREATE STATISTICS", modifyingTag: "CREATE STATISTICS", eventTag: "CREATE STATISTICS", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.DropStatistics:
-		t = Traits{Tag: "DROP STATISTICS", modifyingTag: "DROP STATISTICS", EventTag: "DROP STATISTICS", EventEligible: true}
+		t = Traits{tag: "DROP STATISTICS", modifyingTag: "DROP STATISTICS", eventTag: "DROP STATISTICS", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.AlterStatisticsTarget:
-		t = Traits{Tag: "ALTER STATISTICS", modifyingTag: "ALTER STATISTICS", EventTag: "ALTER STATISTICS", EventEligible: true}
+		t = Traits{tag: "ALTER STATISTICS", modifyingTag: "ALTER STATISTICS", eventTag: "ALTER STATISTICS", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.AlterStatisticsRename:
-		t = Traits{Tag: "ALTER STATISTICS", modifyingTag: "ALTER STATISTICS", EventTag: "ALTER STATISTICS", EventEligible: true}
+		t = Traits{tag: "ALTER STATISTICS", modifyingTag: "ALTER STATISTICS", eventTag: "ALTER STATISTICS", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.AlterStatisticsSchema:
-		t = Traits{Tag: "ALTER STATISTICS", modifyingTag: "ALTER STATISTICS", EventTag: "ALTER STATISTICS", EventEligible: true}
+		t = Traits{tag: "ALTER STATISTICS", modifyingTag: "ALTER STATISTICS", eventTag: "ALTER STATISTICS", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.CreateConversion:
-		t = Traits{Tag: "CREATE CONVERSION", modifyingTag: "CREATE CONVERSION", EventTag: "CREATE CONVERSION", EventEligible: true}
+		t = Traits{tag: "CREATE CONVERSION", modifyingTag: "CREATE CONVERSION", eventTag: "CREATE CONVERSION", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.AlterConversion:
-		t = Traits{Tag: "ALTER CONVERSION", modifyingTag: "ALTER CONVERSION", EventTag: "ALTER CONVERSION", EventEligible: true}
+		t = Traits{tag: "ALTER CONVERSION", modifyingTag: "ALTER CONVERSION", eventTag: "ALTER CONVERSION", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.DropConversion:
-		t = Traits{Tag: "DROP CONVERSION", modifyingTag: "DROP CONVERSION", EventTag: "DROP CONVERSION", EventEligible: true}
+		t = Traits{tag: "DROP CONVERSION", modifyingTag: "DROP CONVERSION", eventTag: "DROP CONVERSION", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.CreateAggregate:
-		t = Traits{Tag: "CREATE AGGREGATE", modifyingTag: "CREATE AGGREGATE", EventTag: "CREATE AGGREGATE", EventEligible: true}
+		t = Traits{tag: "CREATE AGGREGATE", modifyingTag: "CREATE AGGREGATE", eventTag: "CREATE AGGREGATE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.CreateTransform:
-		t = Traits{Tag: "CREATE TRANSFORM", modifyingTag: "CREATE TRANSFORM", EventTag: "CREATE TRANSFORM", EventEligible: true}
+		t = Traits{tag: "CREATE TRANSFORM", modifyingTag: "CREATE TRANSFORM", eventTag: "CREATE TRANSFORM", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.DropTransform:
-		t = Traits{Tag: "DROP TRANSFORM", modifyingTag: "DROP TRANSFORM", EventTag: "DROP TRANSFORM", EventEligible: true}
+		t = Traits{tag: "DROP TRANSFORM", modifyingTag: "DROP TRANSFORM", eventTag: "DROP TRANSFORM", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.CreateCast:
-		t = Traits{Tag: "CREATE CAST", modifyingTag: "CREATE CAST", EventTag: "CREATE CAST", EventEligible: true}
+		t = Traits{tag: "CREATE CAST", modifyingTag: "CREATE CAST", eventTag: "CREATE CAST", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.DropCast:
-		t = Traits{Tag: "DROP CAST", modifyingTag: "DROP CAST", EventTag: "DROP CAST", EventEligible: true}
+		t = Traits{tag: "DROP CAST", modifyingTag: "DROP CAST", eventTag: "DROP CAST", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.CreateFunction:
-		t = Traits{}
-		t.Tag = "CREATE FUNCTION"
+		t = Traits{ExplicitUtility: true}
+		t.tag = "CREATE FUNCTION"
 		if s.Procedure {
-			t.Tag = "CREATE PROCEDURE"
+			t.tag = "CREATE PROCEDURE"
 		}
-		t.modifyingTag = t.Tag
-		t.EventTag, t.EventEligible = t.Tag, !s.Procedure
+		t.modifyingTag = t.tag
+		t.eventTag, t.EventEligible = t.tag, !s.Procedure
+		t.TransactionalSchemaUtility = !s.Procedure
 	case *parser.CreateLanguage:
-		t = Traits{Tag: "CREATE LANGUAGE", modifyingTag: "CREATE LANGUAGE"}
+		t = Traits{tag: "CREATE LANGUAGE", modifyingTag: "CREATE LANGUAGE", ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.AlterLanguage:
-		t = Traits{Tag: "ALTER LANGUAGE", modifyingTag: "ALTER LANGUAGE"}
+		t = Traits{tag: "ALTER LANGUAGE", modifyingTag: "ALTER LANGUAGE", ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.DropLanguage:
-		t = Traits{Tag: "DROP LANGUAGE", modifyingTag: "DROP LANGUAGE"}
+		t = Traits{tag: "DROP LANGUAGE", modifyingTag: "DROP LANGUAGE", ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.Do:
-		t = Traits{Tag: "DO"}
+		t = Traits{tag: "DO"}
 	case *parser.AlterRoutine:
-		t = Traits{EventEligible: true}
-		t.Tag = routineAlterCommandTag(s.Kind)
-		t.modifyingTag = t.Tag
-		t.EventTag = t.Tag
+		t = Traits{EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
+		t.tag = routineAlterCommandTag(s.Kind)
+		t.modifyingTag = t.tag
+		t.eventTag = t.tag
 	case *parser.DropRoutine:
-		t = Traits{EventEligible: true}
-		t.Tag = routineDropCommandTag(s.Kind)
-		t.modifyingTag = t.Tag
-		t.EventTag = t.Tag
+		t = Traits{EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
+		t.tag = routineDropCommandTag(s.Kind)
+		t.modifyingTag = t.tag
+		t.eventTag = t.tag
 	case *parser.CreateOperator:
-		t = Traits{Tag: "CREATE OPERATOR", modifyingTag: "CREATE OPERATOR", EventTag: "CREATE OPERATOR", EventEligible: true}
+		t = Traits{tag: "CREATE OPERATOR", modifyingTag: "CREATE OPERATOR", eventTag: "CREATE OPERATOR", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.AlterOperator:
-		t = Traits{Tag: "ALTER OPERATOR", modifyingTag: "ALTER OPERATOR", EventTag: "ALTER OPERATOR", EventEligible: true}
+		t = Traits{tag: "ALTER OPERATOR", modifyingTag: "ALTER OPERATOR", eventTag: "ALTER OPERATOR", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.DropOperator:
-		t = Traits{Tag: "DROP OPERATOR", modifyingTag: "DROP OPERATOR", EventTag: "DROP OPERATOR", EventEligible: true}
+		t = Traits{tag: "DROP OPERATOR", modifyingTag: "DROP OPERATOR", eventTag: "DROP OPERATOR", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.CreateOperatorFamily:
-		t = Traits{Tag: "CREATE OPERATOR FAMILY", modifyingTag: "CREATE OPERATOR FAMILY", EventTag: "CREATE OPERATOR FAMILY", EventEligible: true}
+		t = Traits{tag: "CREATE OPERATOR FAMILY", modifyingTag: "CREATE OPERATOR FAMILY", eventTag: "CREATE OPERATOR FAMILY", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.AlterOperatorFamily:
-		t = Traits{Tag: "ALTER OPERATOR FAMILY", modifyingTag: "ALTER OPERATOR FAMILY", EventTag: "ALTER OPERATOR FAMILY", EventEligible: true}
+		t = Traits{tag: "ALTER OPERATOR FAMILY", modifyingTag: "ALTER OPERATOR FAMILY", eventTag: "ALTER OPERATOR FAMILY", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.DropOperatorFamily:
-		t = Traits{Tag: "DROP OPERATOR FAMILY", modifyingTag: "DROP OPERATOR FAMILY", EventTag: "DROP OPERATOR FAMILY", EventEligible: true}
+		t = Traits{tag: "DROP OPERATOR FAMILY", modifyingTag: "DROP OPERATOR FAMILY", eventTag: "DROP OPERATOR FAMILY", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.CreateAccessMethod:
-		t = Traits{Tag: "CREATE ACCESS METHOD", modifyingTag: "CREATE ACCESS METHOD", EventTag: "CREATE ACCESS METHOD", EventEligible: true}
+		t = Traits{tag: "CREATE ACCESS METHOD", modifyingTag: "CREATE ACCESS METHOD", eventTag: "CREATE ACCESS METHOD", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.DropAccessMethod:
-		t = Traits{Tag: "DROP ACCESS METHOD", modifyingTag: "DROP ACCESS METHOD", EventTag: "DROP ACCESS METHOD", EventEligible: true}
+		t = Traits{tag: "DROP ACCESS METHOD", modifyingTag: "DROP ACCESS METHOD", eventTag: "DROP ACCESS METHOD", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.CreateOperatorClass:
-		t = Traits{Tag: "CREATE OPERATOR CLASS", modifyingTag: "CREATE OPERATOR CLASS", EventTag: "CREATE OPERATOR CLASS", EventEligible: true}
+		t = Traits{tag: "CREATE OPERATOR CLASS", modifyingTag: "CREATE OPERATOR CLASS", eventTag: "CREATE OPERATOR CLASS", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.AlterOperatorClass:
-		t = Traits{Tag: "ALTER OPERATOR CLASS", modifyingTag: "ALTER OPERATOR CLASS", EventTag: "ALTER OPERATOR CLASS", EventEligible: true}
+		t = Traits{tag: "ALTER OPERATOR CLASS", modifyingTag: "ALTER OPERATOR CLASS", eventTag: "ALTER OPERATOR CLASS", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.DropOperatorClass:
-		t = Traits{Tag: "DROP OPERATOR CLASS", modifyingTag: "DROP OPERATOR CLASS", EventTag: "DROP OPERATOR CLASS", EventEligible: true}
+		t = Traits{tag: "DROP OPERATOR CLASS", modifyingTag: "DROP OPERATOR CLASS", eventTag: "DROP OPERATOR CLASS", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.CreateRole:
-		t = Traits{Tag: "CREATE ROLE", modifyingTag: "CREATE ROLE"}
+		t = Traits{tag: "CREATE ROLE", modifyingTag: "CREATE ROLE", ExplicitUtility: true}
 	case *parser.AlterRole:
-		t = Traits{Tag: "ALTER ROLE", modifyingTag: "ALTER ROLE"}
+		t = Traits{tag: "ALTER ROLE", modifyingTag: "ALTER ROLE", ExplicitUtility: true}
 	case *parser.RenameRole:
-		t = Traits{Tag: "ALTER ROLE", modifyingTag: "ALTER ROLE"}
+		t = Traits{tag: "ALTER ROLE", modifyingTag: "ALTER ROLE", ExplicitUtility: true}
 	case *parser.AlterRoleSettings:
-		t = Traits{Tag: "ALTER ROLE", modifyingTag: "ALTER ROLE"}
+		t = Traits{tag: "ALTER ROLE", modifyingTag: "ALTER ROLE", ExplicitUtility: true}
 	case *parser.AlterDatabaseSettings:
-		t = Traits{Tag: "ALTER DATABASE", modifyingTag: "ALTER DATABASE"}
+		t = Traits{tag: "ALTER DATABASE", modifyingTag: "ALTER DATABASE", ExplicitUtility: true}
 	case *parser.DropRole:
-		t = Traits{Tag: "DROP ROLE", modifyingTag: "DROP ROLE"}
+		t = Traits{tag: "DROP ROLE", modifyingTag: "DROP ROLE", ExplicitUtility: true}
 	case *parser.Subscription:
-		t = Traits{}
+		t = Traits{ExplicitUtility: true, TransactionalSchemaUtility: true}
 		switch s.Action {
 		case "create":
-			t.Tag = "CREATE SUBSCRIPTION"
+			t.tag = "CREATE SUBSCRIPTION"
 		case "drop":
-			t.Tag = "DROP SUBSCRIPTION"
+			t.tag = "DROP SUBSCRIPTION"
 		default:
-			t.Tag = "ALTER SUBSCRIPTION"
+			t.tag = "ALTER SUBSCRIPTION"
 		}
-		t.modifyingTag = t.Tag
+		t.modifyingTag = t.tag
 	case *parser.Publication:
-		t = Traits{EventEligible: true}
+		t = Traits{EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 		switch s.Action {
 		case parser.PublicationActionCreate:
-			t.Tag = "CREATE PUBLICATION"
+			t.tag = "CREATE PUBLICATION"
 		case parser.PublicationActionDrop:
-			t.Tag = "DROP PUBLICATION"
+			t.tag = "DROP PUBLICATION"
 		default:
-			t.Tag = "ALTER PUBLICATION"
+			t.tag = "ALTER PUBLICATION"
 		}
-		t.modifyingTag = t.Tag
-		t.EventTag = t.Tag
+		t.modifyingTag = t.tag
+		t.eventTag = t.tag
 	case *parser.CreateEventTrigger:
-		t = Traits{Tag: "CREATE EVENT TRIGGER", modifyingTag: "CREATE EVENT TRIGGER"}
+		t = Traits{tag: "CREATE EVENT TRIGGER", modifyingTag: "CREATE EVENT TRIGGER", ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.AlterEventTrigger:
-		t = Traits{Tag: "ALTER EVENT TRIGGER", modifyingTag: "ALTER EVENT TRIGGER"}
+		t = Traits{tag: "ALTER EVENT TRIGGER", modifyingTag: "ALTER EVENT TRIGGER", ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.DropEventTrigger:
-		t = Traits{Tag: "DROP EVENT TRIGGER", modifyingTag: "DROP EVENT TRIGGER"}
+		t = Traits{tag: "DROP EVENT TRIGGER", modifyingTag: "DROP EVENT TRIGGER", ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.CreateTrigger:
-		t = Traits{Tag: "CREATE TRIGGER", modifyingTag: "CREATE TRIGGER", EventTag: "CREATE TRIGGER", EventEligible: true}
+		t = Traits{tag: "CREATE TRIGGER", modifyingTag: "CREATE TRIGGER", eventTag: "CREATE TRIGGER", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.AlterTrigger:
-		t = Traits{Tag: "ALTER TRIGGER", modifyingTag: "ALTER TRIGGER", EventTag: "ALTER TRIGGER", EventEligible: true}
+		t = Traits{tag: "ALTER TRIGGER", modifyingTag: "ALTER TRIGGER", eventTag: "ALTER TRIGGER", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.DropTrigger:
-		t = Traits{Tag: "DROP TRIGGER", modifyingTag: "DROP TRIGGER", EventTag: "DROP TRIGGER", EventEligible: true}
+		t = Traits{tag: "DROP TRIGGER", modifyingTag: "DROP TRIGGER", eventTag: "DROP TRIGGER", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.CreateRule:
-		t = Traits{Tag: "CREATE RULE", modifyingTag: "CREATE RULE", EventTag: "CREATE RULE", EventEligible: true}
+		t = Traits{tag: "CREATE RULE", modifyingTag: "CREATE RULE", eventTag: "CREATE RULE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.AlterRule:
-		t = Traits{Tag: "ALTER RULE", modifyingTag: "ALTER RULE", EventTag: "ALTER RULE", EventEligible: true}
+		t = Traits{tag: "ALTER RULE", modifyingTag: "ALTER RULE", eventTag: "ALTER RULE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.DropRule:
-		t = Traits{Tag: "DROP RULE", modifyingTag: "DROP RULE", EventTag: "DROP RULE", EventEligible: true}
+		t = Traits{tag: "DROP RULE", modifyingTag: "DROP RULE", eventTag: "DROP RULE", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.CreatePolicy:
-		t = Traits{Tag: "CREATE POLICY", modifyingTag: "CREATE POLICY", EventTag: "CREATE POLICY", EventEligible: true}
+		t = Traits{tag: "CREATE POLICY", modifyingTag: "CREATE POLICY", eventTag: "CREATE POLICY", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.AlterPolicy:
-		t = Traits{Tag: "ALTER POLICY", modifyingTag: "ALTER POLICY", EventTag: "ALTER POLICY", EventEligible: true}
+		t = Traits{tag: "ALTER POLICY", modifyingTag: "ALTER POLICY", eventTag: "ALTER POLICY", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.DropPolicy:
-		t = Traits{Tag: "DROP POLICY", modifyingTag: "DROP POLICY", EventTag: "DROP POLICY", EventEligible: true}
+		t = Traits{tag: "DROP POLICY", modifyingTag: "DROP POLICY", eventTag: "DROP POLICY", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.CreateExtension:
-		t = Traits{Tag: "CREATE EXTENSION", modifyingTag: "CREATE EXTENSION", EventTag: "CREATE EXTENSION", EventEligible: true}
+		t = Traits{tag: "CREATE EXTENSION", modifyingTag: "CREATE EXTENSION", eventTag: "CREATE EXTENSION", EventEligible: true}
 	case *parser.DropExtension:
-		t = Traits{Tag: "DROP EXTENSION", modifyingTag: "DROP EXTENSION", EventTag: "DROP EXTENSION", EventEligible: true}
+		t = Traits{tag: "DROP EXTENSION", modifyingTag: "DROP EXTENSION", eventTag: "DROP EXTENSION", EventEligible: true}
 	case *parser.AlterExtensionUpdate:
-		t = Traits{Tag: "ALTER EXTENSION", modifyingTag: "ALTER EXTENSION", EventTag: "ALTER EXTENSION", EventEligible: true}
+		t = Traits{tag: "ALTER EXTENSION", modifyingTag: "ALTER EXTENSION", eventTag: "ALTER EXTENSION", EventEligible: true}
 	case *parser.AlterExtension:
-		t = Traits{Tag: "ALTER EXTENSION", modifyingTag: "ALTER EXTENSION", EventTag: "ALTER EXTENSION", EventEligible: true}
+		t = Traits{tag: "ALTER EXTENSION", modifyingTag: "ALTER EXTENSION", eventTag: "ALTER EXTENSION", EventEligible: true}
 	case *parser.AlterOwner:
 		// Keep the ownership family closed rather than uppercasing arbitrary AST text.
-		t = Traits{}
+		t = Traits{ExplicitUtility: true}
 		switch s.Kind {
 		case parser.AlterOwnerKindStatistics:
-			t.Tag = "ALTER STATISTICS"
+			t.tag = "ALTER STATISTICS"
 		case parser.AlterOwnerKindTable:
-			t.Tag = "ALTER TABLE"
+			t.tag = "ALTER TABLE"
 		case parser.AlterOwnerKindType:
-			t.Tag = "ALTER TYPE"
+			t.tag = "ALTER TYPE"
 		case parser.AlterOwnerKindDomain:
-			t.Tag = "ALTER DOMAIN"
+			t.tag = "ALTER DOMAIN"
 		case parser.AlterOwnerKindDatabase:
-			t.Tag = "ALTER DATABASE"
+			t.tag = "ALTER DATABASE"
 		case parser.AlterOwnerKindTablespace:
-			t.Tag = "ALTER TABLESPACE"
+			t.tag = "ALTER TABLESPACE"
 		case parser.AlterOwnerKindLargeObject:
-			t.Tag = "ALTER LARGE OBJECT"
+			t.tag = "ALTER LARGE OBJECT"
 		default:
-			t.Tag = ""
+			t.tag = ""
 		}
 		switch s.Kind {
 		case parser.AlterOwnerKindStatistics:
@@ -535,155 +578,162 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 		}
 		switch s.Kind {
 		case parser.AlterOwnerKindStatistics:
-			t.EventTag, t.EventEligible = "ALTER STATISTICS", true
+			t.eventTag, t.EventEligible = "ALTER STATISTICS", true
 		case parser.AlterOwnerKindTable:
-			t.EventTag, t.EventEligible = "ALTER TABLE", true
+			t.eventTag, t.EventEligible = "ALTER TABLE", true
 		case parser.AlterOwnerKindType:
-			t.EventTag, t.EventEligible = "ALTER TYPE", true
+			t.eventTag, t.EventEligible = "ALTER TYPE", true
 		case parser.AlterOwnerKindDomain:
-			t.EventTag, t.EventEligible = "ALTER DOMAIN", true
+			t.eventTag, t.EventEligible = "ALTER DOMAIN", true
 		case parser.AlterOwnerKindLargeObject:
-			t.EventTag, t.EventEligible = "ALTER LARGE OBJECT", true
+			t.eventTag, t.EventEligible = "ALTER LARGE OBJECT", true
 		case parser.AlterOwnerKindMaterializedView:
-			t.EventTag, t.EventEligible = "ALTER MATERIALIZED VIEW", true
+			t.eventTag, t.EventEligible = "ALTER MATERIALIZED VIEW", true
 		}
+		t.TransactionalSchemaUtility = s.Kind == parser.AlterOwnerKindStatistics || s.Kind == parser.AlterOwnerKindTable || s.Kind == parser.AlterOwnerKindType || s.Kind == parser.AlterOwnerKindDomain || s.Kind == parser.AlterOwnerKindDatabase || s.Kind == parser.AlterOwnerKindLargeObject || s.Kind == parser.AlterOwnerKindTablespace
 	case *parser.ReassignOwned:
-		t = Traits{Tag: "REASSIGN OWNED", modifyingTag: "REASSIGN OWNED"}
+		t = Traits{tag: "REASSIGN OWNED", modifyingTag: "REASSIGN OWNED", ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.DropOwned:
-		t = Traits{Tag: "DROP OWNED", modifyingTag: "DROP OWNED", EventTag: "DROP OWNED", EventEligible: true}
+		t = Traits{tag: "DROP OWNED", modifyingTag: "DROP OWNED", eventTag: "DROP OWNED", EventEligible: true, ExplicitUtility: true, TransactionalSchemaUtility: true}
 	case *parser.AlterDefaultPrivileges:
-		t = Traits{Tag: "ALTER DEFAULT PRIVILEGES", modifyingTag: "ALTER DEFAULT PRIVILEGES", EventTag: "ALTER DEFAULT PRIVILEGES", EventEligible: true}
+		t = Traits{tag: "ALTER DEFAULT PRIVILEGES", modifyingTag: "ALTER DEFAULT PRIVILEGES", eventTag: "ALTER DEFAULT PRIVILEGES", EventEligible: true}
 	case *parser.ObjectGrant:
 		t = Traits{}
 		if s.Revoke {
-			t.Tag = "REVOKE"
+			t.tag = "REVOKE"
 		} else {
-			t.Tag = "GRANT"
+			t.tag = "GRANT"
 		}
-		t.modifyingTag = t.Tag
-		t.EventTag = t.Tag
+		t.modifyingTag = t.tag
+		t.eventTag = t.tag
 		switch s.Kind {
 		case parser.ObjectGrantKindDefault, parser.ObjectGrantKindSequence, parser.ObjectGrantKindForeignServer, parser.ObjectGrantKindForeignDataWrapper, parser.ObjectGrantKindFunction, parser.ObjectGrantKindProcedure, parser.ObjectGrantKindRoutine, parser.ObjectGrantKindSchema, parser.ObjectGrantKindType, parser.ObjectGrantKindDomain, parser.ObjectGrantKindLanguage, parser.ObjectGrantKindLargeObject:
 			t.EventEligible = true
 		}
 	case *parser.RoleMembership:
-		t = Traits{}
+		t = Traits{ExplicitUtility: true}
 		if s.Alias {
-			t.Tag = "ALTER ROLE"
+			t.tag = "ALTER ROLE"
 		} else if s.Revoke {
-			t.Tag = "REVOKE ROLE"
+			t.tag = "REVOKE ROLE"
 		} else {
-			t.Tag = "GRANT ROLE"
+			t.tag = "GRANT ROLE"
 		}
-		t.modifyingTag = t.Tag
+		t.modifyingTag = t.tag
 	case *parser.RoleSelection:
 		t = Traits{}
-		t.Tag = "SET"
+		t.tag = "SET"
 		if s.ResetCommand {
-			t.Tag = "RESET"
+			t.tag = "RESET"
 		}
 	case *parser.SessionAuthorization:
-		t = Traits{}
-		t.Tag = "SET"
+		t = Traits{ExplicitUtility: true}
+		t.tag = "SET"
 		if s.ResetCommand {
-			t.Tag = "RESET"
+			t.tag = "RESET"
 		}
 	case *parser.SetConstraints:
-		t = Traits{Tag: "SET CONSTRAINTS"}
+		t = Traits{tag: "SET CONSTRAINTS"}
 	case *parser.Set:
-		t = Traits{Tag: "SET"}
+		t = Traits{tag: "SET"}
 	case *parser.TransactionCharacteristics:
-		t = Traits{Tag: "SET"}
+		t = Traits{tag: "SET"}
 	case *parser.Reset:
-		t = Traits{Tag: "RESET"}
+		t = Traits{tag: "RESET"}
 	case *parser.TransactionControl:
 		t = Traits{}
 		switch s.Kind {
 		case parser.KindStart:
-			t.Tag = "BEGIN"
+			t.tag = "BEGIN"
 		case parser.KindCommit:
-			t.Tag, t.AbortedTag = "COMMIT", "ROLLBACK"
+			t.tag, t.AbortedTag = "COMMIT", "ROLLBACK"
 		case parser.KindRollback:
-			t.Tag = "ROLLBACK"
+			t.tag = "ROLLBACK"
 		case parser.KindPrepareTransaction:
-			t.Tag = "PREPARE TRANSACTION"
+			t.tag = "PREPARE TRANSACTION"
 		case parser.KindCommitPrepared:
-			t.Tag = "COMMIT PREPARED"
+			t.tag = "COMMIT PREPARED"
 		case parser.KindRollbackPrepared:
-			t.Tag = "ROLLBACK PREPARED"
+			t.tag = "ROLLBACK PREPARED"
 		default:
-			t.Tag = ""
+			t.tag = ""
 		}
 	case *parser.SavepointControl:
 		t = Traits{}
 		switch s.Kind {
 		case parser.CreateSavepoint:
-			t.Tag = "SAVEPOINT"
+			t.tag = "SAVEPOINT"
 		case parser.RollbackSavepoint:
-			t.Tag = "ROLLBACK"
+			t.tag = "ROLLBACK"
 		case parser.ReleaseSavepoint:
-			t.Tag = "RELEASE"
+			t.tag = "RELEASE"
 		default:
-			t.Tag = ""
+			t.tag = ""
 		}
 	case *parser.PrepareSQL:
-		t = Traits{Tag: "PREPARE"}
+		t = Traits{tag: "PREPARE"}
 	case *parser.ExecuteSQL:
 		// Successful execution still classifies the resolved body's command.
 		// The outer utility needs its own tag for pre-lookup admission errors.
-		t = Traits{Tag: "EXECUTE"}
+		t = Traits{tag: "EXECUTE"}
 	case *parser.DeallocateSQL:
 		t = Traits{}
 		if s.All {
-			t.Tag = "DEALLOCATE ALL"
+			t.tag = "DEALLOCATE ALL"
 		} else {
-			t.Tag = "DEALLOCATE"
+			t.tag = "DEALLOCATE"
 		}
 	case *parser.DeclareCursor:
-		t = Traits{Tag: "DECLARE CURSOR", ReadOnlyExempt: true}
+		t = Traits{tag: "DECLARE CURSOR", ReadOnlyExempt: true}
 	case *parser.FetchCursor:
 		t = Traits{ReadOnlyExempt: true}
-		t.Tag, t.Counted = "FETCH", true
+		t.tag, t.Counted = "FETCH", true
 		if s.Move {
-			t.Tag, t.Counted = "MOVE", true
+			t.tag, t.Counted = "MOVE", true
 		}
 	case *parser.CloseCursor:
 		t = Traits{ReadOnlyExempt: true}
 		if s.All {
-			t.Tag = "CLOSE CURSOR ALL"
+			t.tag = "CLOSE CURSOR ALL"
 		} else {
-			t.Tag = "CLOSE CURSOR"
+			t.tag = "CLOSE CURSOR"
 		}
 	case *parser.Listen:
-		t = Traits{Tag: "LISTEN"}
+		t = Traits{tag: "LISTEN"}
 	case *parser.Unlisten:
-		t = Traits{Tag: "UNLISTEN"}
+		t = Traits{tag: "UNLISTEN"}
 	case *parser.Notify:
-		t = Traits{Tag: "NOTIFY"}
+		t = Traits{tag: "NOTIFY"}
 	case *parser.Discard:
 		t = Traits{}
 		switch s.Category {
 		case parser.DiscardAll:
-			t.Tag = "DISCARD ALL"
+			t.tag = "DISCARD ALL"
 		case parser.DiscardPlans:
-			t.Tag = "DISCARD PLANS"
+			t.tag = "DISCARD PLANS"
 		case parser.DiscardSequences:
-			t.Tag = "DISCARD SEQUENCES"
+			t.tag = "DISCARD SEQUENCES"
 		case parser.DiscardTemp:
-			t.Tag = "DISCARD TEMP"
+			t.tag = "DISCARD TEMP"
 		default:
-			t.Tag = ""
+			t.tag = ""
 		}
 	case *parser.Truncate:
-		t = Traits{Tag: "TRUNCATE TABLE", modifyingTag: "TRUNCATE TABLE"}
+		t = Traits{tag: "TRUNCATE TABLE", modifyingTag: "TRUNCATE TABLE"}
 	case *parser.LockTable:
-		t = Traits{Tag: "LOCK TABLE"}
+		t = Traits{tag: "LOCK TABLE"}
 	case *parser.Comment:
-		t = Traits{Tag: "COMMENT", modifyingTag: "COMMENT", EventTag: "COMMENT"}
+		t = Traits{tag: "COMMENT", modifyingTag: "COMMENT", eventTag: "COMMENT"}
 		switch s.Kind {
 		case parser.CommentTable, parser.CommentView, parser.CommentColumn, parser.CommentSchema, parser.CommentSequence, parser.CommentForeignTable, parser.CommentExtension, parser.CommentTextSearchDictionary,
 			parser.CommentType, parser.CommentDomain, parser.CommentIndex, parser.CommentTrigger, parser.CommentFunction, parser.CommentProcedure, parser.CommentRoutine:
 			t.EventEligible = true
+		}
+		t.ExplicitUtility = true
+		switch s.Kind {
+		case parser.CommentTable, parser.CommentView, parser.CommentColumn, parser.CommentForeignTable, parser.CommentSchema, parser.CommentRole, parser.CommentSequence, parser.CommentExtension, parser.CommentTextSearchDictionary,
+			parser.CommentType, parser.CommentDomain, parser.CommentIndex, parser.CommentTrigger, parser.CommentFunction, parser.CommentProcedure, parser.CommentRoutine:
+			t.ExplicitUtility = false
 		}
 	}
 	return t

@@ -21,14 +21,14 @@ func TestPartitionDetachConcurrentClassification(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			raw := &parser.AlterTableDetachPartition{Mode: tc.mode}
-			if got := session.EarlyStandaloneUtility(raw); got != tc.early {
+			if got := session.StatementTraits(raw).EarlyStandaloneUtility; got != tc.early {
 				t.Fatalf("early standalone admission=%v, want %v", got, tc.early)
 			}
 			tag, event := session.StatementTraits(raw).EventCommand()
 			if tag != "ALTER TABLE" || event != tc.event {
 				t.Fatalf("event classification=(%q,%v), want (ALTER TABLE,%v)", tag, event, tc.event)
 			}
-			if !session.TransactionalSchemaUtility(raw) {
+			if !session.StatementTraits(raw).TransactionalSchemaUtility {
 				t.Fatal("detach lost schema utility binding/description classification")
 			}
 		})

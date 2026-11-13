@@ -63,7 +63,7 @@ func TestDatabaseAlterClassification(t *testing.T) {
 		{Action: parser.AlterDatabaseStmtActionOptions, Options: []parser.DatabaseOption{{Name: "tablespace", Value: "pg_default"}}},
 		{Action: parser.AlterDatabaseStmtActionTablespace, Tablespace: "pg_default"},
 	} {
-		if !ExplicitUtility(stmt) || TransactionalSchemaUtility(stmt) == stmt.SetsTablespace() {
+		if !StatementTraits(stmt).ExplicitUtility || StatementTraits(stmt).TransactionalSchemaUtility == stmt.SetsTablespace() {
 			t.Fatal("database utility classification", stmt)
 		}
 		if got := sqlText(ReadOnlyRefusal(stmt, true)); got != "25006 cannot execute ALTER DATABASE in a read-only transaction" {
@@ -103,11 +103,11 @@ func TestStatementPhases(t *testing.T) {
 	if tag, counted, insert, ok := StatementTraits(call).Completion(TxIdle); tag != "CALL" || counted || insert || !ok {
 		t.Fatal(tag, counted, insert, ok)
 	}
-	if _, ddl := StatementTraits(call).EventCommand(); ddl || TransactionalSchemaUtility(&parser.CreateFunction{Procedure: true}) {
+	if _, ddl := StatementTraits(call).EventCommand(); ddl || StatementTraits(&parser.CreateFunction{Procedure: true}).TransactionalSchemaUtility {
 		t.Fatal("CALL expanded DDL admission")
 	}
 	for _, stmt := range []parser.Statement{&parser.CreateLanguage{}, &parser.AlterLanguage{}, &parser.DropLanguage{}} {
-		if !TransactionalSchemaUtility(stmt) {
+		if !StatementTraits(stmt).TransactionalSchemaUtility {
 			t.Fatalf("%T missing from the transactional definition journal", stmt)
 		}
 	}

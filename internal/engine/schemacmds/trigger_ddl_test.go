@@ -386,7 +386,7 @@ func TestTriggerDDLAdmission(t *testing.T) {
 		{&parser.DropTrigger{Table: name}, lock.AccessExclusive, true},
 	} {
 		target, ok, err := table.TargetAdmission(tc.stmt, true)
-		if err != nil || !ok || target.Mode != tc.mode || session.TransactionalSchemaUtility(tc.stmt) != tc.transaction {
+		if err != nil || !ok || target.Mode != tc.mode || session.StatementTraits(tc.stmt).TransactionalSchemaUtility != tc.transaction {
 			t.Fatal("lifecycle admission", target, err)
 		}
 	}

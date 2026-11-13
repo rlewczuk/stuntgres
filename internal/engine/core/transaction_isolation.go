@@ -342,7 +342,7 @@ func (s *StatementScope) executionEligibility(stmt parser.Statement) error {
 			return sqlstate.New("25001", "ALTER TABLE ... DETACH CONCURRENTLY cannot run inside a transaction block")
 		}
 	}
-	if !session.ExplicitUtility(stmt) || session.TransactionalSchemaUtility(stmt) || transactionalIndexMaintenance(stmt) || transactionalRoleUtility(stmt) || s.partitionIndexTransaction(stmt) {
+	if !session.StatementTraits(stmt).ExplicitUtility || session.StatementTraits(stmt).TransactionalSchemaUtility || transactionalIndexMaintenance(stmt) || transactionalRoleUtility(stmt) || s.partitionIndexTransaction(stmt) {
 		return nil
 	}
 	if index, ok := stmt.(*parser.CreateIndex); ok && index.Concurrent.Character == 0 {

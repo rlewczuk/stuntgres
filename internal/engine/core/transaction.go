@@ -386,7 +386,7 @@ func (s *StatementScope) Describe(stmt parser.Statement) (Description, error) {
 	case session.DescribeOperation:
 		return s.Engine().describeOperation(s, stmt)
 	}
-	if session.TransactionalSchemaUtility(stmt) {
+	if session.StatementTraits(stmt).TransactionalSchemaUtility {
 		if _, queryCreation := stmt.(*parser.CreateQueryTable); !queryCreation {
 			return s.Engine().describeOperation(s, stmt)
 		}
@@ -405,8 +405,8 @@ func (s *StatementScope) Describe(stmt parser.Statement) (Description, error) {
 		// precedence and persistent-DDL exclusions only when actually executing.
 		return s.Engine().describeOperation(s, stmt)
 	}
-	standalone := session.EarlyStandaloneUtility(stmt)
-	if !queryCreation && s.Owner.State == session.TxActive && session.ExplicitUtility(stmt) && !standalone {
+	standalone := session.StatementTraits(stmt).EarlyStandaloneUtility
+	if !queryCreation && s.Owner.State == session.TxActive && session.StatementTraits(stmt).ExplicitUtility && !standalone {
 		return Description{}, session.UnsupportedInBlockError()
 	}
 	if err := s.AcquireRelation(stmt, false); err != nil {
@@ -613,7 +613,7 @@ func (s *StatementScope) execute(stmt parser.Statement, count int, importFrame F
 		return s.Engine().executeStatement(s, stmt, count, importFrame)
 	}
 	_, queryCreation := stmt.(*parser.CreateQueryTable)
-	if queryCreation && !session.TransactionalSchemaUtility(stmt) {
+	if queryCreation && !session.StatementTraits(stmt).TransactionalSchemaUtility {
 		// Rejected creation utilities must not enter a deferrable safe-snapshot wait.
 		if err := s.readOnlyUtilityEligibility(stmt); err != nil {
 			return Result{}, err
@@ -653,7 +653,7 @@ func (s *StatementScope) execute(stmt parser.Statement, count int, importFrame F
 		}
 		return s.Engine().executeStatement(s, stmt, count, importFrame)
 	}
-	standalone := session.EarlyStandaloneUtility(stmt)
+	standalone := session.StatementTraits(stmt).EarlyStandaloneUtility
 	_, refreshing := stmt.(*parser.RefreshMaterializedView)
 	earlyEligibility := standalone || queryCreation || refreshing
 	if earlyEligibility && !queryCreation {

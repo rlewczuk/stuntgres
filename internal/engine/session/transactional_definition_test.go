@@ -20,10 +20,10 @@ func TestTransactionalDefinitionAdmission(t *testing.T) {
 		{&parser.DropOperatorClass{}, "DROP OPERATOR CLASS"},
 	} {
 		t.Run(tc.tag, func(t *testing.T) {
-			if !TransactionalSchemaUtility(tc.stmt) {
+			if !StatementTraits(tc.stmt).TransactionalSchemaUtility {
 				t.Error("definition missing from transactional admission")
 			}
-			if !ExplicitUtility(tc.stmt) {
+			if !StatementTraits(tc.stmt).ExplicitUtility {
 				t.Error("lost utility classification")
 			}
 			if got := DescribeBeforeSnapshot(tc.stmt); got != DescribeOperation {
@@ -41,7 +41,7 @@ func TestTransactionalDefinitionAdmission(t *testing.T) {
 		})
 	}
 	for _, stmt := range []parser.Statement{&parser.CreateRole{}, &parser.CreateFunction{Procedure: true}, &parser.CreateDatabaseStmt{}, &parser.CreateTablespace{}, &parser.CreateIndex{}, &parser.DropIndex{}} {
-		if TransactionalSchemaUtility(stmt) {
+		if StatementTraits(stmt).TransactionalSchemaUtility {
 			t.Errorf("widened unrelated admission: %T", stmt)
 		}
 	}

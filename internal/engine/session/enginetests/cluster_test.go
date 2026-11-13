@@ -15,7 +15,7 @@ func TestClusterUtilityClassification(t *testing.T) {
 		if err := session.ReadOnlyRefusal(c, true); err != nil {
 			t.Fatal(err)
 		}
-		if session.TransactionalSchemaUtility(c) != (len(c.Table.Parts) != 0) {
+		if session.StatementTraits(c).TransactionalSchemaUtility != (len(c.Table.Parts) != 0) {
 			t.Fatal("named versus bare journal ownership", c)
 		}
 		if _, eligible := session.StatementTraits(c).EventCommand(); eligible {
