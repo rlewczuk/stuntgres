@@ -2,7 +2,6 @@ package typedef
 
 import (
 	"bytes"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -11,6 +10,7 @@ import (
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/marker"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
@@ -99,11 +99,7 @@ func DomainReplayIdentity(view catalog.Read, d *sqltype.Descriptor) ([]string, e
 }
 
 func EncodeDomainReplay(record DomainReplayRecord) (string, error) {
-	raw, err := json.Marshal(record)
-	if err != nil {
-		return "", err
-	}
-	return "-- " + domainReplayMarker + " " + base64.StdEncoding.EncodeToString(raw) + "\n", nil
+	return marker.Line(domainReplayMarker, record)
 }
 
 // The token pass rejects duplicate keys at EVERY depth, JSON nulls and trailing
@@ -161,18 +157,16 @@ func validateDomainReplayJSON(decoder *json.Decoder) error {
 }
 
 func DecodeDomainReplay(comment string) (DomainReplayRecord, bool, error) {
-	text := strings.TrimSpace(comment)
-	if !strings.HasPrefix(text, "stuntgres-domain-null-") {
+	raw, matched, versionOK, err := marker.Payload(comment, "stuntgres-domain-null-", domainReplayMarker, true)
+	if !matched {
 		return DomainReplayRecord{}, false, nil
 	}
-	parts := strings.Fields(text)
 	fail := func(err error) (DomainReplayRecord, bool, error) {
 		return DomainReplayRecord{}, true, fmt.Errorf("stuntgres: invalid native domain replay: %w", err)
 	}
-	if len(parts) != 2 || parts[0] != domainReplayMarker {
+	if !versionOK {
 		return fail(fmt.Errorf("unsupported marker or payload"))
 	}
-	raw, err := base64.StdEncoding.Strict().DecodeString(parts[1])
 	if err != nil {
 		return fail(err)
 	}

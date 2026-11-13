@@ -2,13 +2,13 @@ package partition
 
 import (
 	"bytes"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
 	"slices"
 	"strings"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/marker"
 	"stuntgres/internal/parser"
 	"unicode/utf8"
 )
@@ -33,30 +33,21 @@ func (r PendingDetachReplay) Comment() (string, error) {
 	if err := r.Validate(); err != nil {
 		return "", err
 	}
-	raw, err := json.Marshal(r)
-	if err != nil {
-		return "", err
-	}
-	return "-- " + pendingReplayMarker + " " + base64.StdEncoding.EncodeToString(raw) + "\n", nil
+	return marker.Line(pendingReplayMarker, r)
 }
 
 // DecodePendingDetach is invoked only by the parser's real line-comment hook.
 // Reserved-prefix corruption is an ordinary error, never ignored SQL authority.
 func DecodePendingDetach(comment string) (PendingDetachReplay, bool, error) {
 	var r PendingDetachReplay
-	text := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(comment), "--"))
-	if !strings.HasPrefix(text, "stuntgres-partition-detach-pending-") {
+	raw, matched, versionOK, err := marker.Payload(strings.TrimPrefix(strings.TrimSpace(comment), "--"), "stuntgres-partition-detach-pending-", pendingReplayMarker, true)
+	if !matched {
 		return r, false, nil
 	}
 	invalid := func() (PendingDetachReplay, bool, error) {
 		return r, true, fmt.Errorf("stuntgres: malformed pending partition detach record")
 	}
-	fields := strings.Fields(text)
-	if len(fields) != 2 || fields[0] != pendingReplayMarker {
-		return invalid()
-	}
-	raw, err := base64.StdEncoding.Strict().DecodeString(fields[1])
-	if err != nil || !utf8.Valid(raw) {
+	if !versionOK || err != nil || !utf8.Valid(raw) {
 		return invalid()
 	}
 	decoder := json.NewDecoder(bytes.NewReader(raw))

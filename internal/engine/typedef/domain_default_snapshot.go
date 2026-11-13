@@ -2,7 +2,6 @@ package typedef
 
 import (
 	"bytes"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -11,6 +10,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/marker"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
@@ -76,11 +76,7 @@ func EncodeDomainDefault(r DomainDefaultSnapshot) (string, error) {
 	if err := r.Validate(); err != nil {
 		return "", err
 	}
-	raw, err := json.Marshal(r)
-	if err != nil {
-		return "", err
-	}
-	return "-- " + domainDefaultMarker + " " + base64.StdEncoding.EncodeToString(raw) + "\n", nil
+	return marker.Line(domainDefaultMarker, r)
 }
 
 func (r DomainDefaultSnapshot) Validate() error {
@@ -96,18 +92,16 @@ func (r DomainDefaultSnapshot) Validate() error {
 }
 
 func DecodeDomainDefault(comment string) (DomainDefaultSnapshot, bool, error) {
-	text := strings.TrimSpace(comment)
-	if !strings.HasPrefix(text, "stuntgres-domain-default-") {
+	raw, matched, versionOK, err := marker.Payload(comment, "stuntgres-domain-default-", domainDefaultMarker, true)
+	if !matched {
 		return DomainDefaultSnapshot{}, false, nil
 	}
 	fail := func(err error) (DomainDefaultSnapshot, bool, error) {
 		return DomainDefaultSnapshot{}, true, fmt.Errorf("stuntgres: invalid domain default snapshot: %w", err)
 	}
-	tokens := strings.Fields(text)
-	if len(tokens) != 2 || tokens[0] != domainDefaultMarker {
+	if !versionOK {
 		return fail(fmt.Errorf("unsupported marker or payload"))
 	}
-	raw, err := base64.StdEncoding.Strict().DecodeString(tokens[1])
 	if err != nil {
 		return fail(err)
 	}

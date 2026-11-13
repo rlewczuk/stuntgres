@@ -2,12 +2,12 @@ package stored
 
 import (
 	"bytes"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
 	"strings"
 
+	"stuntgres/internal/engine/marker"
 	"stuntgres/internal/parser"
 )
 
@@ -49,28 +49,19 @@ func (r TriggerCloneReplay) Comment() (string, error) {
 	if err := r.Validate(); err != nil {
 		return "", err
 	}
-	data, err := json.Marshal(r)
-	if err != nil {
-		return "", err
-	}
-	return "-- " + triggerCloneMarker + " " + base64.StdEncoding.EncodeToString(data) + "\n", nil
+	return marker.Line(triggerCloneMarker, r)
 }
 
 func DecodeTriggerClone(comment string) (TriggerCloneReplay, bool, error) {
 	var record TriggerCloneReplay
-	text := strings.TrimSpace(comment)
-	if !strings.HasPrefix(text, "stuntgres-trigger-clone-") {
+	data, matched, versionOK, err := marker.Payload(comment, "stuntgres-trigger-clone-", triggerCloneMarker, true)
+	if !matched {
 		return record, false, nil
 	}
 	bad := func() (TriggerCloneReplay, bool, error) {
 		return TriggerCloneReplay{}, true, fmt.Errorf("stuntgres: invalid retained trigger clone annotation")
 	}
-	fields := strings.Fields(text)
-	if len(fields) != 2 || fields[0] != triggerCloneMarker {
-		return bad()
-	}
-	data, err := base64.StdEncoding.Strict().DecodeString(fields[1])
-	if err != nil {
+	if !versionOK || err != nil {
 		return bad()
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))

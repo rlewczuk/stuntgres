@@ -3,13 +3,12 @@ package index
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
-	"strings"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/marker"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/visibility"
 	"stuntgres/internal/parser"
@@ -38,28 +37,20 @@ type PositionedGinRow struct {
 	End    int
 }
 
-func EncodeGinIndex(record GinDumpIndex) (string, error) { return encodeGinMetadata("index", record) }
-func EncodeGinRow(record GinDumpRow) (string, error)     { return encodeGinMetadata("row", record) }
-func encodeGinMetadata(kind string, record any) (string, error) {
-	data, err := json.Marshal(record)
-	if err != nil {
-		return "", err
-	}
-	return "-- stuntgres-gin-" + kind + "-v1 " + base64.StdEncoding.EncodeToString(data) + "\n", nil
+func EncodeGinIndex(record GinDumpIndex) (string, error) {
+	return marker.Line("stuntgres-gin-index-v1", record)
+}
+func EncodeGinRow(record GinDumpRow) (string, error) {
+	return marker.Line("stuntgres-gin-row-v1", record)
 }
 func decodeGinMetadata(comment, kind string, destination any) (bool, error) {
-	text := strings.TrimSpace(comment)
+	invalid := func() (bool, error) { return true, fmt.Errorf("stuntgres: invalid native GIN %s metadata", kind) }
 	prefix := "stuntgres-gin-" + kind + "-"
-	if !strings.HasPrefix(text, prefix) {
+	data, matched, versionOK, err := marker.Payload(comment, prefix, prefix+"v1", false)
+	if !matched {
 		return false, nil
 	}
-	invalid := func() (bool, error) { return true, fmt.Errorf("stuntgres: invalid native GIN %s metadata", kind) }
-	marker, payload, ok := strings.Cut(text, " ")
-	if !ok || marker != prefix+"v1" {
-		return invalid()
-	}
-	data, err := base64.StdEncoding.Strict().DecodeString(payload)
-	if err != nil || !utf8.Valid(data) {
+	if !versionOK || err != nil || !utf8.Valid(data) {
 		return invalid()
 	}
 	// Flat typed objects: reject duplicate/NULL keys rather than last-key-wins.

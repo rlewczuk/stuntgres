@@ -2,11 +2,10 @@ package storage
 
 import (
 	"bytes"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
-	"strings"
+	"stuntgres/internal/engine/marker"
 	"unicode/utf8"
 )
 
@@ -14,11 +13,7 @@ func EncodeExtendedStatisticsSnapshot(record ExtendedStatisticsSnapshot) (string
 	if err := record.Validate(); err != nil {
 		return "", err
 	}
-	data, err := json.Marshal(record)
-	if err != nil {
-		return "", err
-	}
-	return "-- " + NDistinctSnapshotMarker + " " + base64.StdEncoding.EncodeToString(data) + "\n", nil
+	return marker.Line(NDistinctSnapshotMarker, record)
 }
 
 // validateSnapshotJSON rejects duplicate keys and NULL at every nesting level,
@@ -69,19 +64,14 @@ func validateSnapshotJSON(d *json.Decoder) error {
 // The retained marker keeps existing column-only dump bytes unchanged.
 func DecodeExtendedStatisticsSnapshot(comment string) (ExtendedStatisticsSnapshot, bool, error) {
 	var record ExtendedStatisticsSnapshot
-	text := strings.TrimSpace(comment)
-	if !strings.HasPrefix(text, "stuntgres-ndistinct-") {
+	data, matched, versionOK, err := marker.Payload(comment, "stuntgres-ndistinct-", NDistinctSnapshotMarker, false)
+	if !matched {
 		return record, false, nil
 	}
 	invalid := func() (ExtendedStatisticsSnapshot, bool, error) {
 		return record, true, fmt.Errorf("stuntgres: invalid ndistinct snapshot")
 	}
-	marker, payload, ok := strings.Cut(text, " ")
-	if !ok || marker != NDistinctSnapshotMarker {
-		return invalid()
-	}
-	data, err := base64.StdEncoding.Strict().DecodeString(payload)
-	if err != nil || !utf8.Valid(data) {
+	if !versionOK || err != nil || !utf8.Valid(data) {
 		return invalid()
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))

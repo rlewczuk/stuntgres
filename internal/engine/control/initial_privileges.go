@@ -3,7 +3,6 @@ package control
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -16,6 +15,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/marker"
 )
 
 const InitialPrivilegesMarker = "stuntgres-initial-privileges-v1"
@@ -196,11 +196,7 @@ func CaptureInitialPrivileges(ctx context.Context, view catalog.Read, roles auth
 }
 
 func (m *InitialPrivilegesMetadata) Comment() (string, error) {
-	data, err := json.Marshal(m)
-	if err != nil {
-		return "", err
-	}
-	return "-- " + InitialPrivilegesMarker + " " + base64.StdEncoding.EncodeToString(data) + "\n", nil
+	return marker.Line(InitialPrivilegesMarker, m)
 }
 
 // Decode every object explicitly; encoding/json alone accepts duplicate keys,
@@ -236,17 +232,12 @@ func initialPrivilegeFields(data []byte, keys ...string) (map[string]json.RawMes
 }
 
 func DecodeInitialPrivileges(comment string) (*InitialPrivilegesMetadata, bool, error) {
-	text := strings.TrimSpace(comment)
-	if !strings.HasPrefix(text, "stuntgres-initial-privileges-") {
+	data, matched, versionOK, err := marker.Payload(comment, "stuntgres-initial-privileges-", InitialPrivilegesMarker, false)
+	if !matched {
 		return nil, false, nil
 	}
 	invalid := func() (*InitialPrivilegesMetadata, bool, error) { return nil, true, initialPrivilegesError() }
-	marker, payload, ok := strings.Cut(text, " ")
-	if !ok || marker != InitialPrivilegesMarker {
-		return invalid()
-	}
-	data, err := base64.StdEncoding.Strict().DecodeString(payload)
-	if err != nil || !utf8.Valid(data) {
+	if !versionOK || err != nil || !utf8.Valid(data) {
 		return invalid()
 	}
 	fields, err := initialPrivilegeFields(data, "complete", "records")

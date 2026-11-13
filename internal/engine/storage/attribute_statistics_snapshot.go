@@ -3,15 +3,14 @@ package storage
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"io"
 	"math"
 	"slices"
 	"strings"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/marker"
 	"stuntgres/internal/sqltype"
 )
 
@@ -406,38 +405,24 @@ func EncodeAttributeStatisticsSnapshot(r AttributeStatisticsSnapshot) (string, e
 	if err := r.Validate(); err != nil {
 		return "", err
 	}
-	data, err := json.Marshal(r)
-	if err != nil {
-		return "", err
-	}
-	return "-- " + AttributeStatisticsSnapshotMarker + " " + base64.StdEncoding.EncodeToString(data) + "\n", nil
+	return marker.Line(AttributeStatisticsSnapshotMarker, r)
 }
 func DecodeAttributeStatisticsSnapshot(comment string) (AttributeStatisticsSnapshot, bool, error) {
 	var r AttributeStatisticsSnapshot
-	text := strings.TrimSpace(comment)
-	if !strings.HasPrefix(text, "stuntgres-attribute-statistics-") {
+	data, matched, versionOK, err := marker.Payload(comment, "stuntgres-attribute-statistics-", AttributeStatisticsSnapshotMarker, false)
+	if !matched {
 		return r, false, nil
 	}
 	invalid := func() (AttributeStatisticsSnapshot, bool, error) {
 		return r, true, fmt.Errorf("stuntgres: invalid attribute statistics snapshot")
 	}
-	marker, payload, ok := strings.Cut(text, " ")
-	if !ok || marker != AttributeStatisticsSnapshotMarker {
-		return invalid()
-	}
-	data, err := base64.StdEncoding.Strict().DecodeString(payload)
-	if err != nil {
+	if !versionOK || err != nil {
 		return invalid()
 	}
 	if err = validateSnapshotJSON(json.NewDecoder(bytes.NewReader(data))); err != nil {
 		return invalid()
 	}
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err = decoder.Decode(&r); err != nil {
-		return invalid()
-	}
-	if err = decoder.Decode(new(any)); err != io.EOF {
+	if err = marker.DecodeStrict(data, &r); err != nil {
 		return invalid()
 	}
 	if err = r.Validate(); err != nil {

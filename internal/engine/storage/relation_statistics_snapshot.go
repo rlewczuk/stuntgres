@@ -3,15 +3,14 @@ package storage
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"io"
 	"math"
 	"slices"
 	"strings"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/marker"
 )
 
 const RelationStatisticsSnapshotMarker = "stuntgres-relation-statistics-v1"
@@ -132,38 +131,24 @@ func EncodeRelationStatisticsSnapshot(r RelationStatisticsSnapshot) (string, err
 	if err := r.Validate(); err != nil {
 		return "", err
 	}
-	data, err := json.Marshal(r)
-	if err != nil {
-		return "", err
-	}
-	return "-- " + RelationStatisticsSnapshotMarker + " " + base64.StdEncoding.EncodeToString(data) + "\n", nil
+	return marker.Line(RelationStatisticsSnapshotMarker, r)
 }
 func DecodeRelationStatisticsSnapshot(comment string) (RelationStatisticsSnapshot, bool, error) {
 	var r RelationStatisticsSnapshot
-	text := strings.TrimSpace(comment)
-	if !strings.HasPrefix(text, "stuntgres-relation-statistics-") {
+	data, matched, versionOK, err := marker.Payload(comment, "stuntgres-relation-statistics-", RelationStatisticsSnapshotMarker, false)
+	if !matched {
 		return r, false, nil
 	}
 	invalid := func() (RelationStatisticsSnapshot, bool, error) {
 		return r, true, fmt.Errorf("stuntgres: invalid relation statistics snapshot")
 	}
-	marker, payload, ok := strings.Cut(text, " ")
-	if !ok || marker != RelationStatisticsSnapshotMarker {
-		return invalid()
-	}
-	data, err := base64.StdEncoding.Strict().DecodeString(payload)
-	if err != nil {
+	if !versionOK || err != nil {
 		return invalid()
 	}
 	if err = validateSnapshotJSON(json.NewDecoder(bytes.NewReader(data))); err != nil {
 		return invalid()
 	}
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err = decoder.Decode(&r); err != nil {
-		return invalid()
-	}
-	if err = decoder.Decode(new(any)); err != io.EOF {
+	if err = marker.DecodeStrict(data, &r); err != nil {
 		return invalid()
 	}
 	if err = r.Validate(); err != nil {

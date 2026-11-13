@@ -2,7 +2,6 @@ package extension
 
 import (
 	"bytes"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -14,6 +13,7 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/marker"
 )
 
 const OwnersMarker = "stuntgres-extension-owners-v3"
@@ -126,11 +126,7 @@ func InstallationOwnerMetadata(view catalog.Read, roles authorization.Read, inst
 		record.Members = append(record.Members, member)
 	}
 	slices.SortFunc(record.Members, func(a, b MemberOwner) int { return strings.Compare(ownerIdentityKey(a), ownerIdentityKey(b)) })
-	data, err := json.Marshal(record)
-	if err != nil {
-		return "", err
-	}
-	return "-- " + OwnersMarker + " " + base64.StdEncoding.EncodeToString(data) + "\n", nil
+	return marker.Line(OwnersMarker, record)
 }
 
 // Decode JSON keys explicitly: encoding/json alone accepts duplicate keys and
@@ -180,19 +176,14 @@ func extensionOwnerOptionalFields(data []byte, optional []string, keys ...string
 }
 func DecodeOwners(comment string) (OwnerRecord, bool, error) {
 	var record OwnerRecord
-	text := strings.TrimSpace(comment)
-	if !strings.HasPrefix(text, "stuntgres-extension-owners-") {
+	data, matched, versionOK, err := marker.Payload(comment, "stuntgres-extension-owners-", OwnersMarker, false)
+	if !matched {
 		return record, false, nil
 	}
 	invalid := func() (OwnerRecord, bool, error) {
 		return record, true, fmt.Errorf("stuntgres: invalid extension owner metadata")
 	}
-	marker, payload, found := strings.Cut(text, " ")
-	if !found || marker != OwnersMarker || payload == "" {
-		return invalid()
-	}
-	data, err := base64.StdEncoding.Strict().DecodeString(payload)
-	if err != nil || !utf8.Valid(data) {
+	if !versionOK || err != nil || !utf8.Valid(data) {
 		return invalid()
 	}
 	fields, err := extensionOwnerFields(data, "name", "schema", "version", "owner", "present", "members")

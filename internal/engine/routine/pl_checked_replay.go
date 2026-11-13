@@ -3,12 +3,12 @@ package routine
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
 	"strings"
 
+	"stuntgres/internal/engine/marker"
 	"stuntgres/internal/parser"
 )
 
@@ -48,26 +48,17 @@ func (r PLCheckedReplay) Comment() (string, error) {
 	if _, err := r.declaration(); err != nil {
 		return "", err
 	}
-	data, err := json.Marshal(r)
-	if err != nil {
-		return "", err
-	}
-	return "-- " + plCheckedMarker + " " + base64.StdEncoding.EncodeToString(data) + "\n", nil
+	return marker.Line(plCheckedMarker, r)
 }
 
 func DecodePLChecked(comment string) (PLCheckedReplay, bool, error) {
 	var record PLCheckedReplay
-	text := strings.TrimSpace(comment)
-	if !strings.HasPrefix(text, "stuntgres-pl-checked-") {
+	data, matched, versionOK, err := marker.Payload(comment, "stuntgres-pl-checked-", plCheckedMarker, true)
+	if !matched {
 		return record, false, nil
 	}
 	bad := func() (PLCheckedReplay, bool, error) { return PLCheckedReplay{}, true, invalidPLChecked() }
-	fields := strings.Fields(text)
-	if len(fields) != 2 || fields[0] != plCheckedMarker {
-		return bad()
-	}
-	data, err := base64.StdEncoding.Strict().DecodeString(fields[1])
-	if err != nil {
+	if !versionOK || err != nil {
 		return bad()
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))

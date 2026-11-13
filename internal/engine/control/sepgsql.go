@@ -3,7 +3,6 @@ package control
 import (
 	"cmp"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -12,6 +11,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/dump"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/marker"
 	"stuntgres/internal/engine/sepgsql"
 	"unicode/utf8"
 )
@@ -35,26 +35,17 @@ type SepgsqlRetiredColumnLabel struct {
 }
 
 func (r SepgsqlRequirement) Comment() (string, error) {
-	data, err := json.Marshal(r)
-	if err != nil {
-		return "", err
-	}
-	return "-- " + SepgsqlRequirementMarker + " " + base64.StdEncoding.EncodeToString(data) + "\n", nil
+	return marker.Line(SepgsqlRequirementMarker, r)
 }
 func DecodeSepgsqlRequirement(comment string) (*SepgsqlRequirement, bool, error) {
-	text := strings.TrimSpace(comment)
-	if !strings.HasPrefix(text, "stuntgres-sepgsql-") {
+	data, matched, versionOK, err := marker.Payload(comment, "stuntgres-sepgsql-", SepgsqlRequirementMarker, false)
+	if !matched {
 		return nil, false, nil
 	}
 	invalid := func() (*SepgsqlRequirement, bool, error) {
 		return nil, true, fmt.Errorf("stuntgres: invalid sepgsql simulation requirement")
 	}
-	marker, payload, ok := strings.Cut(text, " ")
-	if !ok || marker != SepgsqlRequirementMarker {
-		return invalid()
-	}
-	data, err := base64.StdEncoding.Strict().DecodeString(payload)
-	if err != nil {
+	if !versionOK || err != nil {
 		return invalid()
 	}
 	fields, err := initialPrivilegeFields(data, "id", "version", "database")

@@ -3,14 +3,13 @@ package storage
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"io"
 	"slices"
 	"strings"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/marker"
 )
 
 const AuxiliaryForkSnapshotMarker = "stuntgres-auxiliary-forks-v1"
@@ -91,38 +90,24 @@ func EncodeAuxiliaryForkSnapshot(r AuxiliaryForkSnapshot) (string, error) {
 	if err := r.Validate(); err != nil {
 		return "", err
 	}
-	data, err := json.Marshal(r)
-	if err != nil {
-		return "", err
-	}
-	return "-- " + AuxiliaryForkSnapshotMarker + " " + base64.StdEncoding.EncodeToString(data) + "\n", nil
+	return marker.Line(AuxiliaryForkSnapshotMarker, r)
 }
 func DecodeAuxiliaryForkSnapshot(comment string) (AuxiliaryForkSnapshot, bool, error) {
 	var record AuxiliaryForkSnapshot
-	text := strings.TrimSpace(comment)
-	if !strings.HasPrefix(text, "stuntgres-auxiliary-forks-") {
+	data, matched, versionOK, err := marker.Payload(comment, "stuntgres-auxiliary-forks-", AuxiliaryForkSnapshotMarker, false)
+	if !matched {
 		return record, false, nil
 	}
 	invalid := func() (AuxiliaryForkSnapshot, bool, error) {
 		return record, true, fmt.Errorf("stuntgres: invalid auxiliary fork snapshot")
 	}
-	marker, payload, ok := strings.Cut(text, " ")
-	if !ok || marker != AuxiliaryForkSnapshotMarker {
-		return invalid()
-	}
-	data, err := base64.StdEncoding.Strict().DecodeString(payload)
-	if err != nil {
+	if !versionOK || err != nil {
 		return invalid()
 	}
 	if err := validateSnapshotJSON(json.NewDecoder(bytes.NewReader(data))); err != nil {
 		return invalid()
 	}
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&record); err != nil {
-		return invalid()
-	}
-	if err := decoder.Decode(new(any)); err != io.EOF {
+	if err := marker.DecodeStrict(data, &record); err != nil {
 		return invalid()
 	}
 	if err := record.Validate(); err != nil {

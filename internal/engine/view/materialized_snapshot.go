@@ -3,7 +3,6 @@ package view
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -12,6 +11,7 @@ import (
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/functions"
+	"stuntgres/internal/engine/marker"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/engine/typedef"
 	"stuntgres/internal/parser"
@@ -42,30 +42,25 @@ func EmitMaterializedSnapshot(ctx context.Context, t *table.DumpRelation, catalo
 	if !record.Populated && record.Rows != "" {
 		return fmt.Errorf("stuntgres: unpopulated materialized view has stored rows")
 	}
-	data, err := json.Marshal(record)
+	line, err := marker.Line(MaterializedSnapshotMarker, record)
 	if err != nil {
 		return err
 	}
-	return emit("-- " + MaterializedSnapshotMarker + " " + base64.StdEncoding.EncodeToString(data) + "\n")
+	return emit(line)
 }
 
 // Called only for genuine line comments by Restore's opt-in lexer callback.
 // Strict keys also reject duplicates/null fields, not merely unknown fields.
 func DecodeMaterializedSnapshot(comment string) (MaterializedSnapshot, bool, error) {
 	var record MaterializedSnapshot
-	text := strings.TrimSpace(comment)
-	if !strings.HasPrefix(text, "stuntgres-matview-") {
+	data, matched, versionOK, err := marker.Payload(comment, "stuntgres-matview-", MaterializedSnapshotMarker, false)
+	if !matched {
 		return record, false, nil
 	}
 	formatError := func() (MaterializedSnapshot, bool, error) {
 		return record, true, fmt.Errorf("stuntgres: invalid materialized view snapshot")
 	}
-	marker, payload, found := strings.Cut(text, " ")
-	if !found || marker != MaterializedSnapshotMarker || payload == "" {
-		return formatError()
-	}
-	data, err := base64.StdEncoding.Strict().DecodeString(payload)
-	if err != nil || !utf8.Valid(data) {
+	if !versionOK || err != nil || !utf8.Valid(data) {
 		return formatError()
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))

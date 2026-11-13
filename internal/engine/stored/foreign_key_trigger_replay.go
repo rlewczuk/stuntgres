@@ -3,7 +3,6 @@ package stored
 import (
 	"bytes"
 	"crypto/sha256"
-	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -11,6 +10,7 @@ import (
 	"strings"
 
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/marker"
 )
 
 const foreignKeyModeMarker = "stuntgres-fk-trigger-mode-v2"
@@ -47,28 +47,19 @@ func (r ForeignKeyModeReplay) Comment() (string, error) {
 	if err := r.Validate(); err != nil {
 		return "", err
 	}
-	data, err := json.Marshal(r)
-	if err != nil {
-		return "", err
-	}
-	return "-- " + foreignKeyModeMarker + " " + base64.StdEncoding.EncodeToString(data) + "\n", nil
+	return marker.Line(foreignKeyModeMarker, r)
 }
 
 func DecodeForeignKeyMode(comment string) (ForeignKeyModeReplay, bool, error) {
 	var r ForeignKeyModeReplay
-	text := strings.TrimSpace(comment)
-	if !strings.HasPrefix(text, "stuntgres-fk-trigger-mode-") {
+	data, matched, versionOK, err := marker.Payload(comment, "stuntgres-fk-trigger-mode-", foreignKeyModeMarker, true)
+	if !matched {
 		return r, false, nil
 	}
 	bad := func() (ForeignKeyModeReplay, bool, error) {
 		return ForeignKeyModeReplay{}, true, fmt.Errorf("stuntgres: invalid foreign-key trigger mode annotation")
 	}
-	fields := strings.Fields(text)
-	if len(fields) != 2 || fields[0] != foreignKeyModeMarker {
-		return bad()
-	}
-	data, err := base64.StdEncoding.Strict().DecodeString(fields[1])
-	if err != nil {
+	if !versionOK || err != nil {
 		return bad()
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
