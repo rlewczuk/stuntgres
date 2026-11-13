@@ -52,7 +52,7 @@ func TestSessionSignalLifecycle(t *testing.T) {
 	pid := int64(victim.Token().ID())
 	signal := func(timeout int64, want bool) {
 		t.Helper()
-		v, err := evaluation.SessionSignalValue(functions.SignalTerminate, pid, timeout, result)
+		v, err := evaluation.FunctionHost().(functions.SessionSignalRuntime).SessionSignalValue(evaluation, functions.SignalTerminate, pid, timeout, result)
 		if err != nil {
 			t.Fatal(err)
 		}

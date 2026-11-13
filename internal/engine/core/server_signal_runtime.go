@@ -9,7 +9,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (h *statementHost) ServerSignalValue(kind functions.ServerSignalKind, pid int64, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) ServerSignalValue(kind functions.ServerSignalKind, pid int64, result *sqltype.Descriptor) (sqltype.Value, error) {
 	scope := h.scope()
 	if scope == nil || scope.Op == nil || scope.Op.Session == nil || result == nil || result.ID() != sqltype.Bool {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid server signal authority")

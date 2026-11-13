@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 
 	"stuntgres/internal/engine/expr"
@@ -73,9 +74,12 @@ func (n TriggerDepth) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err := n.Validate(); err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, ok := ctx.(TriggerDepthRuntime)
+	if err := ctx.FunctionPrologue(); err != nil {
+		return sqltype.Value{}, err
+	}
+	runtime, ok := ctx.FunctionHost().(TriggerDepthRuntime)
 	if !ok {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: missing trigger depth runtime")
+		return sqltype.Value{}, errors.New("stuntgres: trigger depth lacks statement authority")
 	}
 	return runtime.TriggerDepthValue(n.Usage.Type)
 }

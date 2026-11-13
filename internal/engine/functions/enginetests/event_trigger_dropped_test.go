@@ -146,8 +146,14 @@ type droppedWrappingEvaluation struct {
 	returned bool
 }
 
+func (c *droppedWrappingEvaluation) FunctionHost() any { return c }
+
 func (c *droppedWrappingEvaluation) EventTriggerDroppedObjects() ([][]sqltype.Value, error) {
-	rows, err := c.Context.EventTriggerDroppedObjects()
+	runtime, ok := c.Context.FunctionHost().(functions.EventTriggerDroppedRuntime)
+	if !ok {
+		return nil, functions.EventTriggerDroppedContextError()
+	}
+	rows, err := runtime.EventTriggerDroppedObjects()
 	if err == nil {
 		c.returned = true
 		c.active.armed = true

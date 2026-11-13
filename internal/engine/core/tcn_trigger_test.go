@@ -2,6 +2,7 @@ package core_test
 
 import (
 	"errors"
+	"stuntgres/internal/engine/functions"
 	"testing"
 
 	"stuntgres/internal/engine"
@@ -40,7 +41,7 @@ func TestTcnTriggerAdmissionUnwind(t *testing.T) {
 	if !errors.As(err, &diagnostic) || diagnostic.Code != "39P01" || diagnostic.Message != "triggered_change_notification: must be called after the change" {
 		t.Fatal("native admission/dispatch", err)
 	}
-	depth, depthErr := s.WriteHost().TriggerDepthValue(integer)
+	depth, depthErr := s.WriteHost().FunctionHost().(functions.TriggerDepthRuntime).TriggerDepthValue(integer)
 	n, _ := depth.Integer()
 	if depthErr != nil || n != 0 || core.ScopeActiveSQLRoutineDepth(s) != 0 {
 		t.Fatal("body boundary leaked", n, depthErr)

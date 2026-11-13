@@ -7,7 +7,7 @@ import (
 )
 
 // EventTriggerDroppedObjects resolves lexical state at Execute, never at bind.
-func (h *statementHost) EventTriggerDroppedObjects() ([][]sqltype.Value, error) {
+func (h *functionHost) EventTriggerDroppedObjects() ([][]sqltype.Value, error) {
 	s := h.scope()
 	if s == nil || s.EventCommand == nil || s.EventCommand.Phase != "sql_drop" {
 		return nil, functions.EventTriggerDroppedContextError()

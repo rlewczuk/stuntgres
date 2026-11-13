@@ -4,14 +4,15 @@ import (
 	"fmt"
 
 	"stuntgres/internal/engine/authorization"
-	"stuntgres/internal/engine/exec"
+	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
 
-func (h *statementHost) SessionSignalValue(c *exec.Context, kind functions.SessionSignalKind, pid, timeout int64, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) SessionSignalValue(ctx expr.Context, kind functions.SessionSignalKind, pid, timeout int64, result *sqltype.Descriptor) (sqltype.Value, error) {
+	c := evaluation(ctx)
 	s := h.scope()
 	if s == nil || s.Op == nil || s.Op.Session == nil || result == nil || result.ID() != sqltype.Bool || kind.Name() == "" {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid session signal authority")

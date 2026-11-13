@@ -3,6 +3,7 @@ package core_test
 import (
 	"context"
 	"errors"
+	"stuntgres/internal/engine/functions"
 	"testing"
 
 	"stuntgres/internal/engine/catalog"
@@ -16,7 +17,11 @@ import (
 )
 
 func TestInsertUsernameInvocation(t *testing.T) {
-	for _, tc := range []struct { name, arg string; cancel, update, domain, noArgs, twoArgs, definer bool; code, message string }{
+	for _, tc := range []struct {
+		name, arg                                        string
+		cancel, update, domain, noArgs, twoArgs, definer bool
+		code, message                                    string
+	}{
 		{name: "insert", arg: "actor"},
 		{name: "update", arg: "actor", update: true},
 		{name: "missing", arg: "missing", code: "09000", message: `"trigger_unit_table" has no attribute "missing"`},
@@ -49,7 +54,9 @@ func TestInsertUsernameInvocation(t *testing.T) {
 				captureErr = s.CaptureIdentityLocked(caller)
 			}
 			e.Mu.Unlock()
-			if captureErr != nil { t.Fatal(captureErr) }
+			if captureErr != nil {
+				t.Fatal(captureErr)
+			}
 			previousActor := s.Op.EffectiveUser
 			previousPath, _ := s.Op.Setting("search_path")
 			done()
@@ -60,11 +67,15 @@ func TestInsertUsernameInvocation(t *testing.T) {
 			text, _ := read.LookupType(sqltype.Text)
 			if tc.domain {
 				domain, err := sqltype.Domain(9500020, "iu_domain", "public.iu_domain", text.Usage(), true)
-				if err != nil { t.Fatal(err) }
+				if err != nil {
+					t.Fatal(err)
+				}
 				text = domain
 			}
 			shape, err := sqltype.Composite(relation.RowType, relation.Name(), "public."+relation.Name(), 0, []sqltype.CompositeMember{{Attribute: 1, Name: "id", Usage: integer.Usage()}, {Attribute: 2, Name: "actor", Usage: text.Usage()}})
-			if err != nil { t.Fatal(err) }
+			if err != nil {
+				t.Fatal(err)
+			}
 			changed := *relation
 			changed.Columns = []catalog.Column{{Name: "id", Usage: integer.Usage(), Nullable: true}, {Name: "actor", Usage: text.Usage(), Nullable: true}}
 			changed.Index = map[string]int{"id": 0, "actor": 1}
@@ -81,39 +92,72 @@ func TestInsertUsernameInvocation(t *testing.T) {
 			e.Mu.Unlock()
 			parts := triggerUnitDefinition(t, read, &changed, d, "username", stored.TriggerInsert|stored.TriggerUpdate).Parts()
 			parts.Arguments = []string{tc.arg}
-			if tc.noArgs { parts.Arguments = nil }
-			if tc.twoArgs { parts.Arguments = []string{tc.arg, "actor"} }
+			if tc.noArgs {
+				parts.Arguments = nil
+			}
+			if tc.twoArgs {
+				parts.Arguments = []string{tc.arg, "actor"}
+			}
 			definition, err := stored.NewTrigger(parts)
-			if err != nil { t.Fatal(err) }
+			if err != nil {
+				t.Fatal(err)
+			}
 			relation = triggerUnitInstall(t, e, &changed, definition)
 			triggerUnitAdmit(t, s, relation)
 			oldActor := sqltype.Null(text)
-			if !tc.domain { oldActor = sqltype.String(text, "old") }
+			if !tc.domain {
+				oldActor = sqltype.String(text, "old")
+			}
 			old := []sqltype.Value{triggerUnitInt(t, integer, 1), oldActor}
 			next := []sqltype.Value{old[0], sqltype.Null(text)}
 			input := dml.BeforeRow{Relation: read.Owner().Domain.Ref(read.Epoch(), relation.Address()), Event: dml.BeforeInsert, New: next}
-			if tc.update { input.Event = dml.BeforeUpdate; input.Old = old }
-			if tc.cancel { cancel() }
+			if tc.update {
+				input.Event = dml.BeforeUpdate
+				input.Old = old
+			}
+			if tc.cancel {
+				cancel()
+			}
 			result, err := s.WriteHost().BeforeRow(input)
 			switch {
 			case tc.cancel:
-				if !errors.Is(err, context.Canceled) { t.Fatal("canceled admission", err) }
+				if !errors.Is(err, context.Canceled) {
+					t.Fatal("canceled admission", err)
+				}
 			case tc.code != "":
 				var diagnostic *sqlstate.Error
-				if !errors.As(err, &diagnostic) || diagnostic.Code != tc.code || diagnostic.Message != tc.message { t.Fatal("native diagnostic", err) }
+				if !errors.As(err, &diagnostic) || diagnostic.Code != tc.code || diagnostic.Message != tc.message {
+					t.Fatal("native diagnostic", err)
+				}
 			default:
-				if err != nil { t.Fatal(err) }
-				if !result.Proceed || len(result.Row) != 2 || &result.Row[0] != &next[0] || result.Row[1].IsNull() || result.Row[1].Type() != text || !result.Row[1].ValidResult(text.Usage()) { t.Fatal("replacement lost producer backing or text authority") }
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !result.Proceed || len(result.Row) != 2 || &result.Row[0] != &next[0] || result.Row[1].IsNull() || result.Row[1].Type() != text || !result.Row[1].ValidResult(text.Usage()) {
+					t.Fatal("replacement lost producer backing or text authority")
+				}
 				want := "postgres"
-				if tc.definer { want = "iu_native_owner" }
-				if result.Row[1] != sqltype.String(text, want) { t.Fatal("effective identity", result.Row[1]) }
+				if tc.definer {
+					want = "iu_native_owner"
+				}
+				if result.Row[1] != sqltype.String(text, want) {
+					t.Fatal("effective identity", result.Row[1])
+				}
 			}
-			if old[1] != oldActor || next[0] != old[0] { t.Fatal("unrelated/OLD values changed") }
-			if (tc.cancel || tc.code != "") && !next[1].IsNull() { t.Fatal("failed body changed producer row") }
-			depth, err := s.WriteHost().TriggerDepthValue(integer)
-			if n, _ := depth.Integer(); err != nil || n != 0 || core.ScopeActiveSQLRoutineDepth(s) != 0 { t.Fatal("invocation leaked depth", n, err) }
+			if old[1] != oldActor || next[0] != old[0] {
+				t.Fatal("unrelated/OLD values changed")
+			}
+			if (tc.cancel || tc.code != "") && !next[1].IsNull() {
+				t.Fatal("failed body changed producer row")
+			}
+			depth, err := s.WriteHost().FunctionHost().(functions.TriggerDepthRuntime).TriggerDepthValue(integer)
+			if n, _ := depth.Integer(); err != nil || n != 0 || core.ScopeActiveSQLRoutineDepth(s) != 0 {
+				t.Fatal("invocation leaked depth", n, err)
+			}
 			path, _ := s.Op.Setting("search_path")
-			if s.Op.EffectiveUser != previousActor || path != previousPath { t.Fatal("native body leaked actor/configuration", path, previousPath) }
+			if s.Op.EffectiveUser != previousActor || path != previousPath {
+				t.Fatal("native body leaked actor/configuration", path, previousPath)
+			}
 		})
 	}
 }

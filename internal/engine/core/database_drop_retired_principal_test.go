@@ -78,7 +78,7 @@ func TestDatabaseDropRetiredPrincipalOwner(t *testing.T) {
 		e.Mu.Unlock()
 		if err == nil {
 			evaluation := &exec.Context{EvalStatement: exec.EvalStatement{Context: op.Context(), Host: core.HostOf(scope)}}
-			_, err = evaluation.SessionSignalValue(kind, int64(victim.Token().ID()), 0, enginetest.Usage(e, sqltype.Bool).Type)
+			_, err = evaluation.FunctionHost().(functions.SessionSignalRuntime).SessionSignalValue(evaluation, kind, int64(victim.Token().ID()), 0, enginetest.Usage(e, sqltype.Bool).Type)
 		}
 		err = scope.Finish(err)
 		op.Done()

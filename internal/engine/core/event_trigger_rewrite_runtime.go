@@ -19,7 +19,7 @@ func (s *StatementScope) fireTableRewrite(target ids.OID, reason int32) error {
 	return s.fireEventTrigger("table_rewrite")
 }
 
-func (h *statementHost) EventTriggerRewriteValue(oid bool, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) EventTriggerRewriteValue(oid bool, result *sqltype.Descriptor) (sqltype.Value, error) {
 	s := h.scope()
 	if s == nil || s.EventCommand == nil || s.EventCommand.Phase != "table_rewrite" || s.EventCommand.RewriteOID == 0 || s.EventCommand.RewriteReason == 0 {
 		return sqltype.Value{}, functions.EventTriggerRewriteContextError(oid)

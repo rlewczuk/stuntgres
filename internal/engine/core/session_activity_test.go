@@ -111,7 +111,7 @@ func TestSessionActivityRuntimeIdentityBounds(t *testing.T) {
 			t.Fatal(err)
 		}
 		ctx := &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: core.HostOf(scope)}}
-		value, err := ctx.SessionActivityValue(functions.ActivityBackendPID, enginetest.Usage(e, sqltype.Int4).Type)
+		value, err := ctx.FunctionHost().(functions.SessionActivityRuntime).SessionActivityValue(functions.ActivityBackendPID, enginetest.Usage(e, sqltype.Int4).Type)
 		if id == math.MaxInt32 {
 			n, failure := value.Integer()
 			if err != nil || failure != nil || n != math.MaxInt32 {
@@ -130,11 +130,11 @@ func TestSessionActivityRuntimeIdentityBounds(t *testing.T) {
 		}
 	}
 	zero := &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: core.HostOf(&core.StatementScope{Op: &session.Operation{Session: &session.Session{}}})}}
-	if _, err := zero.SessionActivityValue(functions.ActivityBackendPID, enginetest.Usage(engine.New(), sqltype.Int4).Type); err == nil {
+	if _, err := zero.FunctionHost().(functions.SessionActivityRuntime).SessionActivityValue(functions.ActivityBackendPID, enginetest.Usage(engine.New(), sqltype.Int4).Type); err == nil {
 		t.Fatal("zero public identity accepted")
 	}
 	var detached exec.Context
-	if _, err := detached.SessionActivityValue(functions.ActivityQuery, nil); err == nil {
+	if err := detached.FunctionPrologue(); err == nil {
 		t.Fatal("missing authority accepted")
 	}
 }

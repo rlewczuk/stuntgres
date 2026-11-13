@@ -100,7 +100,10 @@ func (n EventTriggerRewrite) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err := n.Validate(); err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, ok := ctx.(EventTriggerRewriteRuntime)
+	if err := ctx.FunctionPrologue(); err != nil {
+		return sqltype.Value{}, err
+	}
+	runtime, ok := ctx.FunctionHost().(EventTriggerRewriteRuntime)
 	if !ok {
 		return sqltype.Value{}, EventTriggerRewriteContextError(n.OID)
 	}

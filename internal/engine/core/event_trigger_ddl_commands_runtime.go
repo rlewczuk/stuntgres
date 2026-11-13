@@ -9,7 +9,7 @@ import (
 
 // EventTriggerDDLCommands opens the live complete-query collector without
 // consuming it. Values are detached from lexical and catalog authority.
-func (h *statementHost) EventTriggerDDLCommands() ([][]sqltype.Value, error) {
+func (h *functionHost) EventTriggerDDLCommands() ([][]sqltype.Value, error) {
 	s := h.scope()
 	if s == nil || s.EventCommand == nil || !s.EventCommand.CollectDDL {
 		return nil, functions.EventTriggerDDLCommandsContextError()

@@ -92,7 +92,10 @@ func (n EventTriggerDroppedObjects) OpenSource(ctx expr.Context) (expr.SourceCur
 	if err := n.Validate(); err != nil {
 		return expr.SourceCursor{}, err
 	}
-	runtime, ok := ctx.(EventTriggerDroppedRuntime)
+	if err := ctx.FunctionPrologue(); err != nil {
+		return expr.SourceCursor{}, err
+	}
+	runtime, ok := ctx.FunctionHost().(EventTriggerDroppedRuntime)
 	if !ok {
 		return expr.SourceCursor{}, EventTriggerDroppedContextError()
 	}

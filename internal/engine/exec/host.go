@@ -106,23 +106,11 @@ type Host interface {
 	ReplicationOrigin(functions.ReplicationOriginKind, [2]sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
 	AttributeStatistics(clear, variadic bool, values []sqltype.Value) (bool, error)
 	RelationStatistics(clear, variadic bool, values []sqltype.Value) (bool, error)
-	// functions.EventTriggerDroppedRuntime
-	EventTriggerDroppedObjects() ([][]sqltype.Value, error)
-	EventTriggerDDLCommands() ([][]sqltype.Value, error)
-	EventTriggerRewriteValue(bool, *sqltype.Descriptor) (sqltype.Value, error)
-	// functions.SessionActivityRuntime
-	SessionActivityValue(functions.SessionActivityKind, *sqltype.Descriptor) (sqltype.Value, error)
-	// functions.ServerSignalRuntime
-	ServerSignalValue(functions.ServerSignalKind, int64, *sqltype.Descriptor) (sqltype.Value, error)
-	// functions.SessionSignalRuntime
-	SessionSignalValue(*Context, functions.SessionSignalKind, int64, int64, *sqltype.Descriptor) (sqltype.Value, error)
 	StatsSnapshotValue(bool, *sqltype.Descriptor) (sqltype.Value, error)
 	StatsXactBlocksValue(functions.StatsXactBlocksKind, uint32, *sqltype.Descriptor) (sqltype.Value, error)
 	StatsResetReplication(functions.StatsResetReplicationKind, sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
 	StatsResetShared(functions.StatsResetSharedKind, sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
 	StatsResetDatabase(functions.StatsResetDatabaseKind, sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
-	// functions.TriggerDepthRuntime
-	TriggerDepthValue(*sqltype.Descriptor) (sqltype.Value, error)
 	// Capability groups (host_capabilities.go). Each accessor converts the
 	// host to the group's own type: a pointer conversion, never an
 	// allocation.

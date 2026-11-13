@@ -11,7 +11,7 @@ import (
 // Timestamp scalars count microseconds since PostgreSQL's 2000-01-01 UTC epoch.
 const activityEpochUnixMicros = 946684800000000
 
-func (h *statementHost) SessionActivityValue(kind functions.SessionActivityKind, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) SessionActivityValue(kind functions.SessionActivityKind, result *sqltype.Descriptor) (sqltype.Value, error) {
 	scope := h.scope()
 	if scope == nil || scope.Op == nil || scope.Op.Session == nil || result == nil {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid session activity authority")

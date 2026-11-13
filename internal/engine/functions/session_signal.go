@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 
 	"stuntgres/internal/engine/expr"
@@ -156,9 +157,9 @@ func (n SessionSignal) Validate() error {
 	return nil
 }
 
-// sessionSignalRuntime borrows the executing statement, never prepared authority.
-type sessionSignalRuntime interface {
-	SessionSignalValue(SessionSignalKind, int64, int64, *sqltype.Descriptor) (sqltype.Value, error)
+// SessionSignalRuntime borrows the executing statement, never prepared authority.
+type SessionSignalRuntime interface {
+	SessionSignalValue(expr.Context, SessionSignalKind, int64, int64, *sqltype.Descriptor) (sqltype.Value, error)
 }
 
 func (n SessionSignal) Eval(ctx expr.Context) (sqltype.Value, error) {
@@ -187,11 +188,14 @@ func (n SessionSignal) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if null {
 		return sqltype.Null(n.Usage.Type), nil
 	}
-	runtime, ok := ctx.(sessionSignalRuntime)
-	if !ok {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: missing session signal runtime")
+	if err := ctx.FunctionPrologue(); err != nil {
+		return sqltype.Value{}, err
 	}
-	return runtime.SessionSignalValue(n.Kind, values[0], values[1], n.Usage.Type)
+	runtime, ok := ctx.FunctionHost().(SessionSignalRuntime)
+	if !ok {
+		return sqltype.Value{}, errors.New("stuntgres: session signal lacks statement authority")
+	}
+	return runtime.SessionSignalValue(ctx, n.Kind, values[0], values[1], n.Usage.Type)
 }
 
 func (n SessionSignal) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {

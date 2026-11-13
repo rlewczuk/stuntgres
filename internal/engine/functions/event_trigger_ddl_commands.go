@@ -90,7 +90,10 @@ func (n EventTriggerDDLCommands) OpenSource(ctx expr.Context) (expr.SourceCursor
 	if err := n.Validate(); err != nil {
 		return expr.SourceCursor{}, err
 	}
-	runtime, ok := ctx.(EventTriggerDDLCommandsRuntime)
+	if err := ctx.FunctionPrologue(); err != nil {
+		return expr.SourceCursor{}, err
+	}
+	runtime, ok := ctx.FunctionHost().(EventTriggerDDLCommandsRuntime)
 	if !ok {
 		return expr.SourceCursor{}, EventTriggerDDLCommandsContextError()
 	}

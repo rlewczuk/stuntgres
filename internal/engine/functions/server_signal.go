@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 
 	"stuntgres/internal/engine/expr"
@@ -160,9 +161,12 @@ func (n ServerSignal) Eval(ctx expr.Context) (sqltype.Value, error) {
 			return sqltype.Value{}, err
 		}
 	}
-	runtime, ok := ctx.(ServerSignalRuntime)
+	if err := ctx.FunctionPrologue(); err != nil {
+		return sqltype.Value{}, err
+	}
+	runtime, ok := ctx.FunctionHost().(ServerSignalRuntime)
 	if !ok {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: missing server signal runtime")
+		return sqltype.Value{}, errors.New("stuntgres: server signal lacks statement authority")
 	}
 	return runtime.ServerSignalValue(n.Kind, pid, n.Usage.Type)
 }

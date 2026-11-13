@@ -61,62 +61,12 @@ func (c *Context) StatsResetDatabase(kind functions.StatsResetDatabaseKind, argu
 	return host.StatsResetDatabase(kind, argument, result)
 }
 
-var _ functions.TriggerDepthRuntime = (*Context)(nil)
-
-func (c *Context) TriggerDepthValue(result *sqltype.Descriptor) (sqltype.Value, error) {
-	if err := EvaluationContext(c); err != nil {
-		return sqltype.Value{}, err
-	}
-	host := c.LiveHost()
-	if host == nil {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: trigger depth lacks statement authority")
-	}
-	return host.TriggerDepthValue(result)
-}
-
-var _ functions.EventTriggerRewriteRuntime = (*Context)(nil)
-
-func (c *Context) EventTriggerRewriteValue(oid bool, result *sqltype.Descriptor) (sqltype.Value, error) {
-	if err := EvaluationContext(c); err != nil {
-		return sqltype.Value{}, err
-	}
-	host := c.LiveHost()
-	if host == nil {
-		return sqltype.Value{}, functions.EventTriggerRewriteContextError(oid)
-	}
-	return host.EventTriggerRewriteValue(oid, result)
-}
-
 func (c *Context) LogicalDecoding(request functions.LogicalDecodingRequest) ([]functions.LogicalDecodingRow, error) {
 	host := c.LiveHost()
 	if host == nil {
 		return nil, fmt.Errorf("stuntgres: missing logical decoding host")
 	}
 	return host.LogicalDecoding(request)
-}
-
-var _ functions.EventTriggerDroppedRuntime = (*Context)(nil)
-
-func (c *Context) EventTriggerDroppedObjects() ([][]sqltype.Value, error) {
-	if err := EvaluationContext(c); err != nil {
-		return nil, err
-	}
-	host := c.LiveHost()
-	if host == nil {
-		return nil, functions.EventTriggerDroppedContextError()
-	}
-	return host.EventTriggerDroppedObjects()
-}
-
-func (c *Context) EventTriggerDDLCommands() ([][]sqltype.Value, error) {
-	if err := EvaluationContext(c); err != nil {
-		return nil, err
-	}
-	host := c.LiveHost()
-	if host == nil {
-		return nil, functions.EventTriggerDDLCommandsContextError()
-	}
-	return host.EventTriggerDDLCommands()
 }
 
 func (c *Context) ReplicationSlot(kind functions.ReplicationSlotKind, arity uint8, values [5]sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {

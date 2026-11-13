@@ -115,8 +115,14 @@ type ddlCommandsWrappingEvaluation struct {
 	active *droppedWrappingContext
 }
 
+func (c *ddlCommandsWrappingEvaluation) FunctionHost() any { return c }
+
 func (c *ddlCommandsWrappingEvaluation) EventTriggerDDLCommands() ([][]sqltype.Value, error) {
-	rows, err := c.Context.EventTriggerDDLCommands()
+	runtime, ok := c.Context.FunctionHost().(functions.EventTriggerDDLCommandsRuntime)
+	if !ok {
+		return nil, functions.EventTriggerDDLCommandsContextError()
+	}
+	rows, err := runtime.EventTriggerDDLCommands()
 	if err == nil {
 		c.active.armed = true
 	}

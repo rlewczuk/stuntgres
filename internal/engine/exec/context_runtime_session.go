@@ -3,47 +3,9 @@ package exec
 import (
 	"fmt"
 	"stuntgres/internal/engine/expr"
-	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/sqltype"
 	"time"
 )
-
-var _ functions.SessionActivityRuntime = (*Context)(nil)
-
-func (c *Context) SessionActivityValue(kind functions.SessionActivityKind, result *sqltype.Descriptor) (sqltype.Value, error) {
-	if err := EvaluationContext(c); err != nil {
-		return sqltype.Value{}, err
-	}
-	host := c.LiveHost()
-	if host == nil {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: session activity lacks statement authority")
-	}
-	return host.SessionActivityValue(kind, result)
-}
-
-var _ functions.ServerSignalRuntime = (*Context)(nil)
-
-func (c *Context) ServerSignalValue(kind functions.ServerSignalKind, pid int64, result *sqltype.Descriptor) (sqltype.Value, error) {
-	if err := EvaluationContext(c); err != nil {
-		return sqltype.Value{}, err
-	}
-	host := c.LiveHost()
-	if host == nil {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: server signal lacks statement authority")
-	}
-	return host.ServerSignalValue(kind, pid, result)
-}
-
-func (c *Context) SessionSignalValue(kind functions.SessionSignalKind, pid, timeout int64, result *sqltype.Descriptor) (sqltype.Value, error) {
-	if err := EvaluationContext(c); err != nil {
-		return sqltype.Value{}, err
-	}
-	host := c.LiveHost()
-	if host == nil {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: session signal lacks statement authority")
-	}
-	return host.SessionSignalValue(c, kind, pid, timeout, result)
-}
 
 func (c *Context) FunctionStatementTime() (time.Time, error) {
 	host := c.LiveHost()
