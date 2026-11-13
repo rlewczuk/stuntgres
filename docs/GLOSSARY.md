@@ -106,6 +106,10 @@ atomically.
 | **describe** | Bind a statement without running anything, to learn parameter and result types. |
 | **node** | One element of a bound expression or query tree. Nodes are immutable. |
 | **kernel** | The pure computation behind a function or operator, free of engine state. |
+| **lexical child** | An expression child that is evaluated in its parent's own query frame. A subquery's plan is not a lexical child. `plan.ExpressionChildren` enumerates the lexical children of any node. |
+| **call node** | A node that applies one selected provider to its lexical children and implements `expr.Composite`: every node in `functions` and the engine's routine nodes in `plan`. Walkers handle call nodes in one generic branch. |
+| **core node** | A `plan` node with engine semantics of its own (literal, column, comparison, CASE, cast, subquery). It does not implement `expr.Composite`; a walker names it only where its handling differs from visiting its lexical children. |
+| **installed wrapper** | A call node in `plan` that pairs a `functions` kernel node with the captured procedure of an installed routine and its ref (`plan.Installed…Expr`). |
 | **selected provider** | The specific implementation that analysis chose for an operator, function or aggregate call. Stored with the node so that later name changes cannot change behavior. |
 | **recipe** | The complete stored description of how to compute something: selected provider, conversions, operand order and dependencies. A recipe is stored and replayed; source text alone is not a recipe. |
 | **occurrence** | One syntactic appearance of a table, column or expression in a statement. Two references to the same table are two occurrences. |
