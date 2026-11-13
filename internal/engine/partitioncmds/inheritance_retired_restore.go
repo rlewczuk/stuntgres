@@ -48,7 +48,7 @@ func RestoreRetiredConstraint(e *core.Engine, op *session.Operation, raw *parser
 		e.Mu.Unlock()
 		return err
 	}
-	if err := tablecmds.PublishRestoreRepairLocked(e, op, auth, next, ref.Epoch); err != nil {
+	if err := tablecmds.PublishRestoreRepairAndUnlock(e, op, auth, next, ref.Epoch); err != nil {
 		return err
 	}
 	authority.CommitRetiredRepair(commit)

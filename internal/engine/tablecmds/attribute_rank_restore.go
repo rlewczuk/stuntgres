@@ -51,5 +51,5 @@ func RestoreAttributeRank(e *core.Engine, op *session.Operation, raw *parser.Upd
 		e.Mu.Unlock()
 		return err
 	}
-	return PublishRestoreRepairLocked(e, op, auth, next, ref.Epoch)
+	return PublishRestoreRepairAndUnlock(e, op, auth, next, ref.Epoch)
 }

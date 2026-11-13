@@ -18,7 +18,7 @@ import (
 )
 
 // Called under Engine.mu. Every return releases it, like the existing DDL path.
-func CreateTableLocked(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, s *parser.CreateTable, count int) (core.Result, error) {
+func CreateTableAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, s *parser.CreateTable, count int) (core.Result, error) {
 	if count != 0 {
 		e.Mu.Unlock()
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)

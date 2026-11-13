@@ -73,7 +73,7 @@ func TestAlterValidateConstraintForeignKeyOrdering(t *testing.T) {
 			// orchestration does, so the actual scheduled payload is observable
 			// before metadata or physical publication. No scan is substituted.
 			// The shared-stage caller, not the re-entered controller, owns this
-			// statement-private journal. Mirror alterInheritanceLocked's clone
+			// statement-private journal. Mirror alterInheritanceAndUnlock's clone
 			// before exposing its shared stage; do not borrow a nil TX predecessor.
 			e.Mu.Lock()
 			predecessor := scope.PendingCatalog()
@@ -87,7 +87,7 @@ func TestAlterValidateConstraintForeignKeyOrdering(t *testing.T) {
 			t.Cleanup(func() { scope.Inheritance.Alter = nil; e.DiscardCatalogStage(stage) })
 			var physical []tablecmds.AlterTablePhysical
 			e.Mu.Lock()
-			_, err = tablecmds.AlterTableLocked(e, scope, op, auth, raw, 0, &physical, nil)
+			_, err = tablecmds.AlterTableAndUnlock(e, scope, op, auth, raw, 0, &physical, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

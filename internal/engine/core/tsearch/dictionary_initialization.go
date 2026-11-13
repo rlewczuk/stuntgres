@@ -8,10 +8,10 @@ import (
 	"stuntgres/internal/engine/routine"
 )
 
-// acquireOrdinaryDictionaryLocked releases Mu on every path. Only a physical
+// acquireOrdinaryDictionaryAndUnlock releases Mu on every path. Only a physical
 // cold miss with a genuinely hookable Init compiles; warm receipts deliberately
 // do not depend on the current subject or mutable label association.
-func acquireOrdinaryDictionaryLocked[A Authority[A]](h Host[A], view catalog.Read, d *catalog.TSDictionary, capture *tsAcquisition[A]) (result dictionaryBinding, err error) {
+func acquireOrdinaryDictionaryAndUnlock[A Authority[A]](h Host[A], view catalog.Read, d *catalog.TSDictionary, capture *tsAcquisition[A]) (result dictionaryBinding, err error) {
 	binding, err := bindDictionary(view, d, d.Runtime, nil)
 	if err != nil {
 		h.ReleaseEngineLocked()

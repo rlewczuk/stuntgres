@@ -104,7 +104,7 @@ func acquireDictionaryFor[A Authority[A]](h Host[A], address ids.ObjectAddress, 
 		return dictionaryBinding{}, err
 	}
 	if !extension.IsThesaurus(view, d) {
-		return acquireOrdinaryDictionaryLocked(h, view, d, capture)
+		return acquireOrdinaryDictionaryAndUnlock(h, view, d, capture)
 	}
 	path, err := auth.ReferencePath()
 	if err != nil {

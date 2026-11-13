@@ -16,7 +16,7 @@ import (
 
 // Engine.mu and the owner-authorized AX grant are held on entry. Every
 // return releases Engine.mu; relabeling never copies or scans row storage.
-func RenameRelationLocked(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, name parser.ObjectName, column, destination string, ifExists, columnRename, allowIndexColumn, only bool, count int) (outcome core.Result, failure error) {
+func RenameRelationAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, name parser.ObjectName, column, destination string, ifExists, columnRename, allowIndexColumn, only bool, count int) (outcome core.Result, failure error) {
 	fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }
 	if count != 0 {
 		return fail(fmt.Errorf("stuntgres: got %d arguments, want 0", count))
@@ -26,7 +26,7 @@ func RenameRelationLocked(e *core.Engine, scope *core.StatementScope, op *sessio
 		return fail(ids.ErrCatalogReplaced)
 	}
 	if ifExists && table.RenameMissing(err) {
-		return SkipMissingRelationLocked(e, scope, op, name.Parts[len(name.Parts)-1].Text, false)
+		return SkipMissingRelationAndUnlock(e, scope, op, name.Parts[len(name.Parts)-1].Text, false)
 	}
 	if err != nil {
 		return fail(err)
@@ -67,13 +67,13 @@ func RenameRelationLocked(e *core.Engine, scope *core.StatementScope, op *sessio
 			return fail(sqlstate.New("42809", "cannot rename column of typed table"))
 		}
 		if catalog.HierarchyRelation(old) {
-			return renamePartitionColumnLocked(e, scope, op, auth, old, column, destination, only)
+			return renamePartitionColumnAndUnlock(e, scope, op, auth, old, column, destination, only)
 		}
 		if err := table.InheritanceColumnGuard(old, column, "rename", parser.Position{}); err != nil {
 			return fail(err)
 		}
 		if catalog.InheritanceParticipant(auth.Catalog, old) {
-			return renameInheritanceColumnLocked(e, scope, op, auth, old, column, destination, only)
+			return renameInheritanceColumnAndUnlock(e, scope, op, auth, old, column, destination, only)
 		}
 		if old.RelationKind == catalog.SequenceRelation {
 			return fail(&sqlstate.Error{

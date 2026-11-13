@@ -10,7 +10,7 @@ import (
 	"stuntgres/internal/parser"
 )
 
-func executePartitionExclusionAddLocked(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, raw *parser.AlterTable, table *catalog.Relation) (core.Result, error) {
+func executePartitionExclusionAddAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, raw *parser.AlterTable, table *catalog.Relation) (core.Result, error) {
 	ref := e.Catalog.Domain.Ref(auth.Catalog.Epoch(), table.Address())
 	e.Mu.Unlock()
 	if err := scope.AcquirePartitionDescendants(ref, lock.AccessExclusive); err != nil {

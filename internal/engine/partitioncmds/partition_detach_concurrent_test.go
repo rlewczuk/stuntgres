@@ -237,7 +237,7 @@ func TestPartitionDetachConcurrentPublication(t *testing.T) {
 				f.e.Mu.Lock()
 				auth, err := f.e.StatementAuthorizationLocked(op, raw)
 				if err == nil {
-					_, err = partitioncmds.DetachPartitionLocked(f.e, worker, op, auth, raw, 0)
+					_, err = partitioncmds.DetachPartitionAndUnlock(f.e, worker, op, auth, raw, 0)
 				} else {
 					f.e.Mu.Unlock()
 				}
@@ -331,7 +331,7 @@ func TestPartitionDetachConcurrentFinalizeSnapshot(t *testing.T) {
 	before := f.e.Visibility.Entries[worker.TxRef]
 	auth, err := f.e.StatementAuthorizationLocked(op, raw)
 	if err == nil {
-		_, err = partitioncmds.DetachPartitionLocked(f.e, worker, op, auth, raw, 0)
+		_, err = partitioncmds.DetachPartitionAndUnlock(f.e, worker, op, auth, raw, 0)
 	} else {
 		f.e.Mu.Unlock()
 	}

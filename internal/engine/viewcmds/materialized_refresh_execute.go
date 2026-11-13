@@ -18,11 +18,11 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// RefreshMaterializedLocked runs REFRESH MATERIALIZED VIEW, ordinary or
+// RefreshMaterializedAndUnlock runs REFRESH MATERIALIZED VIEW, ordinary or
 // CONCURRENTLY, WITH DATA or WITH NO DATA.
 //
 // Engine.mu is held on entry, and is consumed on every return.
-func RefreshMaterializedLocked(e *core.Engine, scope *core.StatementScope, caller core.AuthorizationView, stmt *parser.RefreshMaterializedView, count int) (core.Result, error) {
+func RefreshMaterializedAndUnlock(e *core.Engine, scope *core.StatementScope, caller core.AuthorizationView, stmt *parser.RefreshMaterializedView, count int) (core.Result, error) {
 	if count != 0 {
 		e.Mu.Unlock()
 		return core.Result{}, fmt.Errorf("stuntgres: REFRESH MATERIALIZED VIEW takes no arguments")
@@ -69,7 +69,7 @@ func RefreshMaterializedLocked(e *core.Engine, scope *core.StatementScope, calle
 		e.Mu.Unlock()
 	} else {
 		var err error
-		rows, err = materializedRefreshRowsLocked(e, scope, ref, d)
+		rows, err = materializedRefreshRowsAndUnlock(e, scope, ref, d)
 		if err != nil {
 			return core.Result{}, err
 		}
@@ -133,7 +133,7 @@ func RefreshMaterializedLocked(e *core.Engine, scope *core.StatementScope, calle
 
 // Population's effective principal and expression identity are restored before
 // any stage validation/publication. No session settings or session_user change.
-func materializedRefreshRowsLocked(e *core.Engine, scope *core.StatementScope, ref ids.ObjectRef, d *catalog.Relation) ([][]sqltype.Value, error) {
+func materializedRefreshRowsAndUnlock(e *core.Engine, scope *core.StatementScope, ref ids.ObjectRef, d *catalog.Relation) ([][]sqltype.Value, error) {
 	op := scope.Op
 	population, owner := core.OperationReplayOrZero(op).MaterializedPopulation, core.OperationReplayOrZero(op).MaterializedOwner
 	identity, schema := scope.Identity, scope.Inquiry.CurrentSchemaResult

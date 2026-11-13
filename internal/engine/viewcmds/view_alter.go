@@ -35,7 +35,7 @@ func ExecuteAlterView(e *core.Engine, scope *core.StatementScope, s *parser.Alte
 	}
 	ref, err := e.ResolveRelationReference(auth, s.Name, true)
 	if s.IfExists && table.RenameMissing(err) {
-		return tablecmds.SkipMissingRelationLocked(e, scope, scope.Op, s.Name.Parts[len(s.Name.Parts)-1].Text, false)
+		return tablecmds.SkipMissingRelationAndUnlock(e, scope, scope.Op, s.Name.Parts[len(s.Name.Parts)-1].Text, false)
 	}
 	if err != nil {
 		return fail(err)
@@ -53,9 +53,9 @@ func ExecuteAlterView(e *core.Engine, scope *core.StatementScope, s *parser.Alte
 	}
 	switch s.Action {
 	case parser.AlterViewActionRename, parser.AlterViewActionColumn:
-		return tablecmds.RenameRelationLocked(e, scope, scope.Op, auth, s.Name, s.Column.Text, s.Target.Text, s.IfExists, s.Action == parser.AlterViewActionColumn, s.Materialized && s.Action == parser.AlterViewActionColumn, false, count)
+		return tablecmds.RenameRelationAndUnlock(e, scope, scope.Op, auth, s.Name, s.Column.Text, s.Target.Text, s.IfExists, s.Action == parser.AlterViewActionColumn, s.Materialized && s.Action == parser.AlterViewActionColumn, false, count)
 	case parser.AlterViewActionSchema:
-		return tablecmds.AlterSchemaLocked(e, scope, scope.Op, auth, &parser.AlterTableSetSchema{Name: s.Name, Schema: s.Target, IfExists: s.IfExists, Pos: s.Pos}, count)
+		return tablecmds.AlterSchemaAndUnlock(e, scope, scope.Op, auth, &parser.AlterTableSetSchema{Name: s.Name, Schema: s.Target, IfExists: s.IfExists, Pos: s.Pos}, count)
 	}
 	next, extension, err := view.AlterChange(core.DDLHost{E: e, Op: scope.Op}, auth.Catalog, old, s)
 	if err != nil {

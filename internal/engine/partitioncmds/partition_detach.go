@@ -14,20 +14,20 @@ import (
 	"stuntgres/internal/parser"
 )
 
-// DetachPartitionLocked dispatches ordinary, concurrent and FINALIZE execution.
+// DetachPartitionAndUnlock dispatches ordinary, concurrent and FINALIZE execution.
 // Engine.Mu is consumed on every return. Admission owns parent AX for ordinary
 // detach and SUE for the phase-aware modes; all subsequent waits run unlocked.
-func DetachPartitionLocked(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, raw *parser.AlterTableDetachPartition, count int) (core.Result, error) {
+func DetachPartitionAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, raw *parser.AlterTableDetachPartition, count int) (core.Result, error) {
 	fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }
 	if count != 0 {
 		return fail(fmt.Errorf("stuntgres: got %d arguments, want 0", count))
 	}
 	if scope.LockedRef.Domain() == nil {
-		return tablecmds.SkipMissingRelationLocked(e, scope, op, raw.Name.Parts[len(raw.Name.Parts)-1].Text, true)
+		return tablecmds.SkipMissingRelationAndUnlock(e, scope, op, raw.Name.Parts[len(raw.Name.Parts)-1].Text, true)
 	}
 	parent := scope.LockedDescriptor.(*catalog.Relation)
 	if raw.Mode != parser.DetachOrdinary {
-		return detachConcurrentLocked(e, scope, op, auth, raw, parent)
+		return detachConcurrentAndUnlock(e, scope, op, auth, raw, parent)
 	}
 	if parent.Partition == nil {
 		return fail(partition.DetachKindError(auth.Catalog, parent, false))

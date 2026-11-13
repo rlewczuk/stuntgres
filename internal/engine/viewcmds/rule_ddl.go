@@ -242,17 +242,17 @@ func ExecuteRule(e *core.Engine, scope *core.StatementScope, stmt parser.Stateme
 			change.Sources = append(change.Sources, source.Relation)
 		}
 	}
-	return publishRelationChangeLocked(e, scope, auth, change)
+	return publishRelationChangeAndUnlock(e, scope, auth, change)
 }
 
-// publishRelationChangeLocked finishes a planned RULE, POLICY or TRIGGER change.
+// publishRelationChangeAndUnlock finishes a planned RULE, POLICY or TRIGGER change.
 // core.Engine.mu is held on entry and released on every return. A skip ends in its
 // fenced NOTICE; otherwise the change is staged with its query sources and,
 // after the unlock, replaced, validated and published against the epoch of
 // the relation reference.
-func publishRelationChangeLocked(e *core.Engine, scope *core.StatementScope, auth core.AuthorizationView, change view.RelationChange) (core.Result, error) {
+func publishRelationChangeAndUnlock(e *core.Engine, scope *core.StatementScope, auth core.AuthorizationView, change view.RelationChange) (core.Result, error) {
 	if change.Skip != "" {
-		return finishPolicyNoticeLocked(e, scope, change.Skip)
+		return finishPolicyNoticeAndUnlock(e, scope, change.Skip)
 	}
 	stage := e.BeginCatalogStage(auth.Catalog)
 	stage.AuthorizeLocked(auth, scope.Op.Session)

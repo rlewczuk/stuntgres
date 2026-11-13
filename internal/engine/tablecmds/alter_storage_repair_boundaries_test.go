@@ -225,7 +225,7 @@ func TestAlterStorageRepairStaleCapturedAuthority(t *testing.T) {
 	currentRevision := current.Revision()
 	state := e.Catalog.State
 	e.Mu.Lock()
-	err = tablecmds.PublishRestoreRepairLocked(e, op, auth, next, ref.Epoch)
+	err = tablecmds.PublishRestoreRepairAndUnlock(e, op, auth, next, ref.Epoch)
 	if err == nil || e.Catalog.State != state || e.Catalog.State.MustRelation(ref.Address) != current || current.Revision() != currentRevision || current.ColumnStorage(0) != (catalog.ColumnStorage{Storage: "m"}) || current.Index["a"] != 0 || auth.Catalog.MustRelation(ref.Address) != old || old.ColumnStorage(0) != (catalog.ColumnStorage{Storage: "x"}) || e.Storage.IndexRoots[ref.Address] != root {
 		t.Fatal("stale captured repair authority published or changed predecessor", err)
 	}

@@ -12,7 +12,7 @@ import (
 )
 
 // ExecutePolicy runs CREATE, ALTER and DROP POLICY: the preflight, then
-// view.PlanPolicy under Engine.mu, then publishRelationChangeLocked.
+// view.PlanPolicy under Engine.mu, then publishRelationChangeAndUnlock.
 func ExecutePolicy(e *core.Engine, scope *core.StatementScope, stmt parser.Statement, count int) (core.Result, error) {
 	op := scope.Op
 	e.Mu.Lock()
@@ -31,12 +31,12 @@ func ExecutePolicy(e *core.Engine, scope *core.StatementScope, stmt parser.State
 	if err != nil {
 		return fail(err)
 	}
-	return publishRelationChangeLocked(e, scope, auth, change)
+	return publishRelationChangeAndUnlock(e, scope, auth, change)
 }
 
 // Engine.mu is held on entry and released on every return. Even a missing-object
 // success observes final cancellation/session/epoch fences before its notice.
-func finishPolicyNoticeLocked(e *core.Engine, scope *core.StatementScope, message string) (core.Result, error) {
+func finishPolicyNoticeAndUnlock(e *core.Engine, scope *core.StatementScope, message string) (core.Result, error) {
 	op := scope.Op
 	op.Session.Mu.Lock()
 	err := core.PublishOperationLocked(e, op)

@@ -9,7 +9,7 @@ import (
 )
 
 // The caller owns Engine.mu; all exits release it before candidate validation.
-func executePartitionConstraintDropLocked(e *core.Engine, scope *core.StatementScope, auth core.AuthorizationView, tbl *catalog.Relation, syntax *parser.AlterTable) (core.Result, error) {
+func executePartitionConstraintDropAndUnlock(e *core.Engine, scope *core.StatementScope, auth core.AuthorizationView, tbl *catalog.Relation, syntax *parser.AlterTable) (core.Result, error) {
 	stage := e.BeginCatalogStage(auth.Catalog)
 	stage.AuthorizeLocked(auth, scope.Op.Session)
 	stage.Indexes().Output = scope.Output

@@ -158,31 +158,31 @@ func (familyStatements) ExecuteLocked(e *core.Engine, scope *core.StatementScope
 	op := scope.Op
 	switch s := stmt.(type) {
 	case *parser.AlterTable:
-		return dispatched(schemacmds.AlterTableColumnOptionsLocked(e, scope, auth, s, count))
+		return dispatched(schemacmds.AlterTableColumnOptionsAndUnlock(e, scope, auth, s, count))
 	case *parser.AlterTableDefault:
-		return dispatched(tablecmds.AlterDefaultLocked(e, scope, op, auth, s, count))
+		return dispatched(tablecmds.AlterDefaultAndUnlock(e, scope, op, auth, s, count))
 	case *parser.AlterTableAllInTablespace:
-		return dispatched(schemacmds.AlterAllTablespaceLocked(e, scope, auth, s, count))
+		return dispatched(schemacmds.AlterAllTablespaceAndUnlock(e, scope, auth, s, count))
 	case *parser.RefreshMaterializedView:
-		return dispatched(viewcmds.RefreshMaterializedLocked(e, scope, auth, s, count))
+		return dispatched(viewcmds.RefreshMaterializedAndUnlock(e, scope, auth, s, count))
 	case *parser.AlterTableOf:
-		return dispatched(typecmds.AlterTableOfLocked(e, scope, op, auth, s, count))
+		return dispatched(typecmds.AlterTableOfAndUnlock(e, scope, op, auth, s, count))
 	case *parser.AlterTableAttachPartition:
-		return dispatched(partitioncmds.AttachPartitionLocked(e, scope, op, auth, s, count))
+		return dispatched(partitioncmds.AttachPartitionAndUnlock(e, scope, op, auth, s, count))
 	case *parser.AlterTableDetachPartition:
-		return dispatched(partitioncmds.DetachPartitionLocked(e, scope, op, auth, s, count))
+		return dispatched(partitioncmds.DetachPartitionAndUnlock(e, scope, op, auth, s, count))
 	case *parser.AlterTableRenameConstraint:
-		return dispatched(tablecmds.RenameConstraintLocked(e, scope, op, auth, s, count))
+		return dispatched(tablecmds.RenameConstraintAndUnlock(e, scope, op, auth, s, count))
 	case *parser.AlterTableSetSchema:
-		return dispatched(tablecmds.AlterSchemaLocked(e, scope, op, auth, s, count))
+		return dispatched(tablecmds.AlterSchemaAndUnlock(e, scope, op, auth, s, count))
 	case *parser.AlterTableRenameColumn:
-		return dispatched(tablecmds.RenameRelationLocked(e, scope, op, auth, s.Name, s.Column.Text, s.NewName.Text, s.IfExists, true, false, s.Only, count))
+		return dispatched(tablecmds.RenameRelationAndUnlock(e, scope, op, auth, s.Name, s.Column.Text, s.NewName.Text, s.IfExists, true, false, s.Only, count))
 	case *parser.AlterTableRenameTable:
-		return dispatched(tablecmds.RenameRelationLocked(e, scope, op, auth, s.Name, "", s.NewName.Text, s.IfExists, false, false, false, count))
+		return dispatched(tablecmds.RenameRelationAndUnlock(e, scope, op, auth, s.Name, "", s.NewName.Text, s.IfExists, false, false, false, count))
 	case *parser.DropTable:
-		return dispatched(tablecmds.DropTableLocked(e, scope, op, auth, s, count))
+		return dispatched(tablecmds.DropTableAndUnlock(e, scope, op, auth, s, count))
 	case *parser.CreateTable:
-		return dispatched(tablecmds.CreateTableLocked(e, scope, op, auth, s, count))
+		return dispatched(tablecmds.CreateTableAndUnlock(e, scope, op, auth, s, count))
 	}
 	return core.Result{}, false, nil
 }

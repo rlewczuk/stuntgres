@@ -17,7 +17,7 @@ import (
 // The owner-authorized AX grant protects identity; publication changes only the
 // immutable descriptor and never evaluates a default or rewrites row storage.
 // Every return releases core.Engine.mu.
-func AlterDefaultLocked(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, s *parser.AlterTableDefault, count int) (outcome core.Result, failure error) {
+func AlterDefaultAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, s *parser.AlterTableDefault, count int) (outcome core.Result, failure error) {
 	fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }
 	if count != 0 {
 		return fail(fmt.Errorf("stuntgres: got %d arguments, want 0", count))
@@ -27,7 +27,7 @@ func AlterDefaultLocked(e *core.Engine, scope *core.StatementScope, op *session.
 	}
 	ref, err := e.ResolveReference(auth, s.Name)
 	if s.IfExists && table.RenameMissing(err) {
-		return SkipMissingRelationLocked(e, scope, op, s.Name.Parts[len(s.Name.Parts)-1].Text, false)
+		return SkipMissingRelationAndUnlock(e, scope, op, s.Name.Parts[len(s.Name.Parts)-1].Text, false)
 	}
 	if err == nil && ref != scope.LockedRef {
 		err = ids.ErrCatalogReplaced
@@ -56,7 +56,7 @@ func AlterDefaultLocked(e *core.Engine, scope *core.StatementScope, op *session.
 		}
 	}()
 	if catalog.InheritanceParticipant(auth.Catalog, old) {
-		return alterInheritanceDefaultLocked(e, scope, op, auth, s, old)
+		return alterInheritanceDefaultAndUnlock(e, scope, op, auth, s, old)
 	}
 	var definition catalog.ColumnDefault
 	if s.Action == parser.SetDefault {

@@ -14,7 +14,7 @@ identity utilities dispatched through schemacmds stay with that family.
 `ExecuteAlterDomain`, `ExecuteAlterComposite` and `ExecuteEnumDDL` enter with
 nothing held. Resolve under Engine.Mu, wait unlocked, recheck exact original
 type/table identities and authority, then stage/validate one candidate.
-`AlterTableOfLocked` is an admitted lock-domain continuation that releases
+`AlterTableOfAndUnlock` is an admitted lock-domain continuation that releases
 Engine.Mu on return.
 
 Actual existing-value validation, typed row conversion and index preparation run

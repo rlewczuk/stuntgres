@@ -4,7 +4,7 @@ package viewcmds
 // directory.
 
 var (
-	MaterializedRefreshRowsLocked = materializedRefreshRowsLocked
-	MaterializedStage             = materializedStage
-	StageMaterializedRows         = stageMaterializedRows
+	MaterializedRefreshRowsAndUnlock = materializedRefreshRowsAndUnlock
+	MaterializedStage                = materializedStage
+	StageMaterializedRows            = stageMaterializedRows
 )

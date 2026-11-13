@@ -14,7 +14,7 @@ import (
 )
 
 // Entered with Engine.Mu and the parent SUE admission; consumes Engine.Mu.
-func detachConcurrentLocked(e *core.Engine, s *core.StatementScope, op *session.Operation, auth core.AuthorizationView, raw *parser.AlterTableDetachPartition, parent *catalog.Relation) (core.Result, error) {
+func detachConcurrentAndUnlock(e *core.Engine, s *core.StatementScope, op *session.Operation, auth core.AuthorizationView, raw *parser.AlterTableDetachPartition, parent *catalog.Relation) (core.Result, error) {
 	fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }
 	if parent.Partition == nil {
 		err := partition.DetachKindError(auth.Catalog, parent, false)

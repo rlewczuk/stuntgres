@@ -14,7 +14,7 @@ import (
 
 // ExecuteIndexMaintenance runs ALTER INDEX, DROP INDEX and REINDEX over the
 // targets the statement scope admitted; ALTER INDEX RENAME goes to
-// tablecmds.RenameRelationLocked. It takes Engine.Mu itself.
+// tablecmds.RenameRelationAndUnlock. It takes Engine.Mu itself.
 func ExecuteIndexMaintenance(e *core.Engine, scope *core.StatementScope, stmt parser.Statement, count int) (core.Result, error) {
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
@@ -57,7 +57,7 @@ func ExecuteIndexMaintenance(e *core.Engine, scope *core.StatementScope, stmt pa
 		return core.Result{}, nil
 	}
 	if s, ok := stmt.(*parser.AlterIndex); ok && s.Action == parser.AlterIndexActionRename {
-		return tablecmds.RenameRelationLocked(e, scope, scope.Op, auth, s.Name, "", s.Target.Text, s.IfExists, false, false, false, count)
+		return tablecmds.RenameRelationAndUnlock(e, scope, scope.Op, auth, s.Name, "", s.Target.Text, s.IfExists, false, false, false, count)
 	}
 	stage := e.BeginCatalogStage(auth.Catalog)
 	stage.AuthorizeLocked(auth, scope.Op.Session)

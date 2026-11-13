@@ -15,17 +15,17 @@ import (
 	"stuntgres/internal/parser"
 )
 
-// AttachPartitionLocked runs ALTER TABLE ... ATTACH PARTITION.
+// AttachPartitionAndUnlock runs ALTER TABLE ... ATTACH PARTITION.
 //
 // Engine.mu is held on entry and consumed on every return. The parent SUE grant
 // is already admitted. All bound/provider work and manager waits run unlocked.
-func AttachPartitionLocked(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, raw *parser.AlterTableAttachPartition, count int) (core.Result, error) {
+func AttachPartitionAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, raw *parser.AlterTableAttachPartition, count int) (core.Result, error) {
 	fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }
 	if count != 0 {
 		return fail(fmt.Errorf("stuntgres: got %d arguments, want 0", count))
 	}
 	if scope.LockedRef.Domain() == nil {
-		return tablecmds.SkipMissingRelationLocked(e, scope, op, raw.Name.Parts[len(raw.Name.Parts)-1].Text, true)
+		return tablecmds.SkipMissingRelationAndUnlock(e, scope, op, raw.Name.Parts[len(raw.Name.Parts)-1].Text, true)
 	}
 	parent := scope.LockedDescriptor.(*catalog.Relation)
 	if err := partition.CheckAttachTarget(parent, core.OperationReplayOrZero(op).PartitionAttach); err != nil {

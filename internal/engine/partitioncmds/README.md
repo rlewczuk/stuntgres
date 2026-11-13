@@ -12,7 +12,7 @@ private-import trust checks remain in core.
 
 ## Entry points
 
-`AttachPartitionLocked` and `DetachPartitionLocked` enter with Engine.Mu held and
+`AttachPartitionAndUnlock` and `DetachPartitionAndUnlock` enter with Engine.Mu held and
 the parent admitted, and release it on every return. Waits run on the statement's
 real ticket outside locks; post-wait checks validate original identities, names,
 ownership and topology before one staged change. Bound binding is dormant;

@@ -85,7 +85,7 @@ func RestorePhysicalNotNull(e *core.Engine, op *session.Operation, raw *parser.D
 		e.Mu.Unlock()
 		return err
 	}
-	if err := PublishRestoreRepairLocked(e, op, auth, next, ref.Epoch); err != nil {
+	if err := PublishRestoreRepairAndUnlock(e, op, auth, next, ref.Epoch); err != nil {
 		return err
 	}
 	pair.Advance(next)

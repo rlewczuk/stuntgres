@@ -23,7 +23,7 @@ import (
 // The caller holds core.Engine.mu. Every return releases it before callbacks/scanning.
 // admittedAdds optionally collects successful ADD indexes in the caller's action
 // list. Callers must ignore the output on error; nil disables admission tracking.
-func AlterTableLocked(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, s *parser.AlterTable, count int, physicalWork *[]AlterTablePhysical, admittedAdds *[]int) (outcome core.Result, failure error) {
+func AlterTableAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, s *parser.AlterTable, count int, physicalWork *[]AlterTablePhysical, admittedAdds *[]int) (outcome core.Result, failure error) {
 	scope.RoutineAuth = auth
 	fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }
 	if count != 0 {
@@ -31,7 +31,7 @@ func AlterTableLocked(e *core.Engine, scope *core.StatementScope, op *session.Op
 	}
 	ref, err := e.ResolveRelationReference(auth, s.Name, true)
 	if s.IfExists && table.RenameMissing(err) {
-		return SkipMissingRelationLocked(e, scope, op, s.Name.Parts[len(s.Name.Parts)-1].Text, false)
+		return SkipMissingRelationAndUnlock(e, scope, op, s.Name.Parts[len(s.Name.Parts)-1].Text, false)
 	}
 	if err == nil && ref != scope.LockedRef {
 		err = ids.ErrCatalogReplaced
@@ -91,15 +91,15 @@ func AlterTableLocked(e *core.Engine, scope *core.StatementScope, op *session.Op
 	}
 	if core.PartitionUniqueReplayAllowed(op, auth, s, old) {
 		recordParent = true
-		return executePartitionUniqueReplayLocked(e, scope, op, auth, s, old)
+		return executePartitionUniqueReplayAndUnlock(e, scope, op, auth, s, old)
 	}
 	if catalog.HierarchyRelation(old) && partition.ExclusionAddActions(s) {
 		recordParent = true
-		return executePartitionExclusionAddLocked(e, scope, op, auth, s, old)
+		return executePartitionExclusionAddAndUnlock(e, scope, op, auth, s, old)
 	}
 	if catalog.HierarchyRelation(old) && index.PartitionConstraintDropActions(old, s.Actions) {
 		recordParent = true
-		return executePartitionConstraintDropLocked(e, scope, auth, old, s)
+		return executePartitionConstraintDropAndUnlock(e, scope, auth, old, s)
 	}
 	if len(s.Actions) == 0 {
 		return fail(fmt.Errorf("stuntgres: empty ALTER TABLE"))
@@ -215,7 +215,7 @@ func AlterTableLocked(e *core.Engine, scope *core.StatementScope, op *session.Op
 		}
 	}
 	if scope.Inheritance.Alter == nil && !table.ClusterActionsOnly(s.Actions) && !table.ReplicaIdentityOnly(s.Actions) && !access.RowSecurityActions(s.Actions) && !table.TriggerModesOnly(s.Actions) && !table.RuleModesOnly(s.Actions) && !table.RelationOptionsOnly(s.Actions) && (catalog.InheritanceParticipant(auth.Catalog, old) || table.HasRelationshipActions(s.Actions) || catalog.HierarchyRelation(old) && table.PartitionConstraintActions(old, s.Actions)) {
-		return alterInheritanceLocked(e, scope, op, auth, s, count, destination, prepared, preparation.AccessMethod, admittedAdds)
+		return alterInheritanceAndUnlock(e, scope, op, auth, s, count, destination, prepared, preparation.AccessMethod, admittedAdds)
 	}
 	if scope.Inheritance.Alter == nil || !scope.Inheritance.Alter.Descendant {
 		if err := table.InheritanceAlterActionsGuard(auth.Catalog, old, s.Actions); err != nil {
@@ -229,20 +229,20 @@ func AlterTableLocked(e *core.Engine, scope *core.StatementScope, op *session.Op
 		if err := table.ValidateAlterTablespaceMove(destination); err != nil {
 			return fail(err)
 		}
-		return stageRowSecurityFlagsLocked(e, scope, op, auth, old, access.RowSecurityFlags(old, s.Actions), s.Actions)
+		return stageRowSecurityFlagsAndUnlock(e, scope, op, auth, old, access.RowSecurityFlags(old, s.Actions), s.Actions)
 	}
 	if table.RelationOptionsOnly(s.Actions) {
 		next, err := table.RelationOptionsOnlyCandidate(old, s.Actions, destination)
 		if err != nil {
 			return fail(err)
 		}
-		return stageRowSecurityFlagsLocked(e, scope, op, auth, old, next, s.Actions)
+		return stageRowSecurityFlagsAndUnlock(e, scope, op, auth, old, next, s.Actions)
 	}
 	if table.TriggerModesOnly(s.Actions) {
 		if err := table.ValidateAlterTablespaceMove(destination); err != nil {
 			return fail(err)
 		}
-		return triggerModesLocked(e, scope, op, auth, old, s)
+		return triggerModesAndUnlock(e, scope, op, auth, old, s)
 	}
 	if table.RuleModesOnly(s.Actions) {
 		if err := table.ValidateAlterTablespaceMove(destination); err != nil {
@@ -258,7 +258,7 @@ func AlterTableLocked(e *core.Engine, scope *core.StatementScope, op *session.Op
 				return fail(err)
 			}
 		}
-		return stageRowSecurityFlagsLocked(e, scope, op, auth, old, next, s.Actions)
+		return stageRowSecurityFlagsAndUnlock(e, scope, op, auth, old, next, s.Actions)
 	}
 	r := &alterTableRun{e: e, scope: scope, op: op, auth: auth, ref: ref, old: old, preparation: preparation, destination: destination, prepared: prepared}
 	if err := r.captureLocked(s.Actions); err != nil {

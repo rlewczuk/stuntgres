@@ -116,7 +116,7 @@ func TestPgvisibilityCheckAlterPhysicalProducer(t *testing.T) {
 			defer func() { scope.Inheritance.Alter = nil; e.DiscardCatalogStage(stage) }()
 			var physical []tablecmds.AlterTablePhysical
 			e.Mu.Lock()
-			_, err = tablecmds.AlterTableLocked(e, scope, op, auth, raw, 0, &physical, nil)
+			_, err = tablecmds.AlterTableAndUnlock(e, scope, op, auth, raw, 0, &physical, nil)
 			if err != nil || len(physical) != 1 {
 				t.Fatal("actual physical collector", len(physical), err)
 			}

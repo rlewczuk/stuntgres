@@ -265,7 +265,7 @@ func TestReferenceAlterDefaultListPartitionBoundary(t *testing.T) {
 				// The default-only list above is rejected by partition.ConsumerBoundary
 				// at admission. This mixed list bypasses that boundary because SET
 				// ACCESS METHOD short-circuits it (partition/locks.go), so only the
-				// executor guard in AlterTableLocked produces the 0A000. "Nothing
+				// executor guard in AlterTableAndUnlock produces the 0A000. "Nothing
 				// applied" here is that guard's public witness.
 				mixed := fixture.ImplicitError("ALTER TABLE pp SET ACCESS METHOD heap, ALTER COLUMN b SET DEFAULT 7", fixture.Diagnostic{Code: "0A000", Message: "altering partition hierarchies is unsupported"})
 				mixed.ErrorStage = "execute"

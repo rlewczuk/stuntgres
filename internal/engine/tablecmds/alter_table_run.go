@@ -18,7 +18,7 @@ import (
 // alterTableRun is the state one ALTER TABLE action list accumulates after
 // admission: its inputs, the facts captured under Engine.Mu, the candidate
 // relation and stage, and what the passes collected for the physical phase.
-// It lives in one AlterTableLocked call.
+// It lives in one AlterTableAndUnlock call.
 type alterTableRun struct {
 	e                   *core.Engine
 	scope               *core.StatementScope

@@ -63,7 +63,7 @@ func stageTriggerMode(e *core.Engine, scope *core.StatementScope, auth core.Auth
 
 // Called with Engine.Mu held. Only metadata enters the statement journal;
 // Finish owns the one atomic publication and all descriptor fences.
-func triggerModesLocked(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, old *catalog.Relation, raw *parser.AlterTable) (core.Result, error) {
+func triggerModesAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, old *catalog.Relation, raw *parser.AlterTable) (core.Result, error) {
 	scope.CatalogAuthority = auth.CatalogAuthorityLocked(scope.LockedRef, e.Catalog.State.Get(old.Address()))
 	changes := scope.PendingCatalog().Clone()
 	stage := authorizedStage(e, nil, auth, op.Session)

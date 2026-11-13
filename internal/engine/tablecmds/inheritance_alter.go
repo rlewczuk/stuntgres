@@ -11,7 +11,7 @@ import (
 	"stuntgres/internal/parser"
 )
 
-func alterInheritanceLocked(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, raw *parser.AlterTable, count int, tablespace ids.ObjectRef, types []table.AlterTypePreparation, method table.AccessMethodPreparation, admittedAdds *[]int) (result core.Result, err error) {
+func alterInheritanceAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, raw *parser.AlterTable, count int, tablespace ids.ObjectRef, types []table.AlterTypePreparation, method table.AccessMethodPreparation, admittedAdds *[]int) (result core.Result, err error) {
 	root := scope.LockedDescriptor.(*catalog.Relation)
 	plan, preparatory, err := table.PlanInheritanceAlter(auth.Catalog, root, raw)
 	if err != nil {
@@ -143,7 +143,7 @@ func alterInheritanceLocked(e *core.Engine, scope *core.StatementScope, op *sess
 			}
 		}
 		e.Mu.Lock()
-		if _, err := AlterTableLocked(e, scope, op, childAuth, &command, count, &physicalWork, admittedSink); err != nil {
+		if _, err := AlterTableAndUnlock(e, scope, op, childAuth, &command, count, &physicalWork, admittedSink); err != nil {
 			return core.Result{}, err
 		}
 		if admittedSink != nil && len(planned) != len(raw.Actions) {

@@ -17,7 +17,7 @@ release it for waits/provider/executable work, then recheck original authority
 and targets before staging. Rule actions retain every consumed provider fence
 through interleaved binding and unlocked admission.
 
-`RefreshMaterializedLocked` enters with Engine.Mu held and the view admitted,
+`RefreshMaterializedAndUnlock` enters with Engine.Mu held and the view admitted,
 and releases it on return. Rows execute as the view owner, not the caller.
 Source capture, destination storage and index roots retain exact generation and
 incarnation fences. Concurrent reconciliation reuses genuine eligible keys and

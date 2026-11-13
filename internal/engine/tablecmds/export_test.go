@@ -8,34 +8,34 @@ import (
 // directory.
 
 var (
-	AdmitInheritanceRelationship      = admitInheritanceRelationship
-	AlterInheritanceDefaultLocked     = alterInheritanceDefaultLocked
-	AlterInheritanceLocked            = alterInheritanceLocked
-	BindCreateDefaults                = bindCreateDefaults
-	FinishAlterPhysical               = finishAlterPhysical
-	BindCreateGenerations             = bindCreateGenerations
-	TransformIndexExpression          = transformIndexExpression
-	CompleteIndexExpression           = completeIndexExpression
-	TransformIndexPredicate           = transformIndexPredicate
-	CompleteIndexPredicate            = completeIndexPredicate
-	DropDiscoveryInput                = dropDiscoveryInput
-	ForeignKeysOrZero                 = foreignKeysOrZero
-	HoldsColumnDropGrant              = holdsColumnDropGrant
-	IdentityCandidate                 = identityCandidate
-	InheritancePlan                   = inheritancePlan
-	InheritedAlterActions             = inheritedAlterActions
-	PrepareAlterTableActions          = prepareAlterTableActions
-	PrepareColumnDrop                 = prepareColumnDrop
-	PreparedDropOf                    = preparedDropOf
-	RenameInheritanceColumnLocked     = renameInheritanceColumnLocked
-	RenameInheritanceConstraintLocked = renameInheritanceConstraintLocked
-	RetiredBase                       = retiredBase
-	ScopeDropsOrZero                  = scopeDropsOrZero
-	StageAddedUnique                  = stageAddedUnique
-	StageAlterIdentityTypes           = stageAlterIdentityTypes
-	StageDroppedConstraintIndexes     = stageDroppedConstraintIndexes
-	StageRowSecurityFlagsLocked       = stageRowSecurityFlagsLocked
-	TableStage                        = tableStage
+	AdmitInheritanceRelationship         = admitInheritanceRelationship
+	AlterInheritanceDefaultAndUnlock     = alterInheritanceDefaultAndUnlock
+	AlterInheritanceAndUnlock            = alterInheritanceAndUnlock
+	BindCreateDefaults                   = bindCreateDefaults
+	FinishAlterPhysical                  = finishAlterPhysical
+	BindCreateGenerations                = bindCreateGenerations
+	TransformIndexExpression             = transformIndexExpression
+	CompleteIndexExpression              = completeIndexExpression
+	TransformIndexPredicate              = transformIndexPredicate
+	CompleteIndexPredicate               = completeIndexPredicate
+	DropDiscoveryInput                   = dropDiscoveryInput
+	ForeignKeysOrZero                    = foreignKeysOrZero
+	HoldsColumnDropGrant                 = holdsColumnDropGrant
+	IdentityCandidate                    = identityCandidate
+	InheritancePlan                      = inheritancePlan
+	InheritedAlterActions                = inheritedAlterActions
+	PrepareAlterTableActions             = prepareAlterTableActions
+	PrepareColumnDrop                    = prepareColumnDrop
+	PreparedDropOf                       = preparedDropOf
+	RenameInheritanceColumnAndUnlock     = renameInheritanceColumnAndUnlock
+	RenameInheritanceConstraintAndUnlock = renameInheritanceConstraintAndUnlock
+	RetiredBase                          = retiredBase
+	ScopeDropsOrZero                     = scopeDropsOrZero
+	StageAddedUnique                     = stageAddedUnique
+	StageAlterIdentityTypes              = stageAlterIdentityTypes
+	StageDroppedConstraintIndexes        = stageDroppedConstraintIndexes
+	StageRowSecurityFlagsAndUnlock       = stageRowSecurityFlagsAndUnlock
+	TableStage                           = tableStage
 )
 
 // NewPreparedIdentityDrop is a prepared identity DROP that projects drop.

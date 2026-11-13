@@ -86,11 +86,11 @@ func (command *inheritanceMetadataAdmissionCase) run() error {
 	var err error
 	switch raw := command.raw.(type) {
 	case *parser.AlterTableDefault:
-		_, err = tablecmds.AlterInheritanceDefaultLocked(command.e, command.scope, command.op, command.auth, raw, root)
+		_, err = tablecmds.AlterInheritanceDefaultAndUnlock(command.e, command.scope, command.op, command.auth, raw, root)
 	case *parser.AlterTableRenameColumn:
-		_, err = tablecmds.RenameInheritanceColumnLocked(command.e, command.scope, command.op, command.auth, root, raw.Column.Text, raw.NewName.Text, raw.Only)
+		_, err = tablecmds.RenameInheritanceColumnAndUnlock(command.e, command.scope, command.op, command.auth, root, raw.Column.Text, raw.NewName.Text, raw.Only)
 	case *parser.AlterTableRenameConstraint:
-		_, err = tablecmds.RenameInheritanceConstraintLocked(command.e, command.scope, command.op, command.auth, raw, root, 'n')
+		_, err = tablecmds.RenameInheritanceConstraintAndUnlock(command.e, command.scope, command.op, command.auth, raw, root, 'n')
 	default:
 		command.e.Mu.Unlock()
 		return errors.New("metadata admission fixture has no matching private provider")
