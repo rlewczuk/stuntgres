@@ -13,7 +13,7 @@ func TestAggregateLifecycleCommandTag(t *testing.T) {
 		{&parser.AlterRoutine{Kind: parser.AlterRoutineKindAggregate}, "ALTER AGGREGATE"},
 		{&parser.DropRoutine{Kind: parser.DropRoutineKindAggregate}, "DROP AGGREGATE"},
 	} {
-		if !StatementTraits(tc.stmt).TransactionalSchemaUtility || !StatementTraits(tc.stmt).ExplicitUtility || DescribeBeforeSnapshot(tc.stmt) != DescribeOperation || DescribeAfterSnapshot(tc.stmt) {
+		if !StatementTraits(tc.stmt).TransactionalSchemaUtility || !StatementTraits(tc.stmt).ExplicitUtility || StatementTraits(tc.stmt).Describe != DescribeOperation || StatementTraits(tc.stmt).DescribeAfterSnapshot {
 			t.Fatalf("lost utility classification %T", tc.stmt)
 		}
 		if got := sqlText(ReadOnlyRefusal(tc.stmt, true)); got != "25006 cannot execute "+tc.tag+" in a read-only transaction" {

@@ -8,7 +8,7 @@ import (
 
 func TestSecurityLabelPhases(t *testing.T) {
 	stmt := &parser.SecurityLabel{}
-	if DescribeBeforeSnapshot(stmt) != DescribeOperation || DescribeAfterSnapshot(stmt) || StatementTraits(stmt).SnapshotStatement || StatementTraits(stmt).SnapshotTargetAdmission || StatementTraits(stmt).ReplacementRead {
+	if StatementTraits(stmt).Describe != DescribeOperation || StatementTraits(stmt).DescribeAfterSnapshot || StatementTraits(stmt).SnapshotStatement || StatementTraits(stmt).SnapshotTargetAdmission || StatementTraits(stmt).ReplacementRead {
 		t.Fatal("provider resolution must execute without target snapshots or replacement fences")
 	}
 	if StatementTraits(stmt).ModifyingTag() != "SECURITY LABEL" || StatementTraits(stmt).ReadOnlyExempt || StatementTraits(stmt).ExplicitUtility || StatementTraits(stmt).TransactionalSchemaUtility || StatementTraits(stmt).EarlyStandaloneUtility {

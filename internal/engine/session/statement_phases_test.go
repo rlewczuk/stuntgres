@@ -69,7 +69,7 @@ func TestDatabaseAlterClassification(t *testing.T) {
 		if got := sqlText(ReadOnlyRefusal(stmt, true)); got != "25006 cannot execute ALTER DATABASE in a read-only transaction" {
 			t.Fatal("read-only priority", got)
 		}
-		if DescribeBeforeSnapshot(stmt) != DescribeOperation {
+		if StatementTraits(stmt).Describe != DescribeOperation {
 			t.Fatal("database Prepare must remain effect-free", stmt)
 		}
 		// Only the executor's validated TABLESPACE branch invokes block
@@ -88,7 +88,7 @@ func TestDatabaseAlterClassification(t *testing.T) {
 func TestStatementPhases(t *testing.T) {
 	call := &parser.Call{}
 	analyze := &parser.Analyze{}
-	if !StatementTraits(analyze).SnapshotStatement || !StatementTraits(analyze).ReplacementRead || StatementTraits(analyze).SnapshotTargetAdmission || DescribeBeforeSnapshot(analyze) != DescribeOperation || StatementTraits(analyze).ModifyingTag() != "" {
+	if !StatementTraits(analyze).SnapshotStatement || !StatementTraits(analyze).ReplacementRead || StatementTraits(analyze).SnapshotTargetAdmission || StatementTraits(analyze).Describe != DescribeOperation || StatementTraits(analyze).ModifyingTag() != "" {
 		t.Fatal("ANALYZE phase classification")
 	}
 	if tag, counted, insert, ok := StatementTraits(analyze).Completion(TxIdle); tag != "ANALYZE" || counted || insert || !ok {
@@ -97,7 +97,7 @@ func TestStatementPhases(t *testing.T) {
 	if err := ReadOnlyRefusal(analyze, true); err != nil {
 		t.Fatal("ANALYZE is permitted in read-only transactions", err)
 	}
-	if !StatementTraits(call).SnapshotStatement || !StatementTraits(call).ReplacementRead || StatementTraits(call).SnapshotTargetAdmission || DescribeBeforeSnapshot(call) != DescribeAnalyzed || DescribeAfterSnapshot(call) || !PreparableBody(call) || !ProtocolPlannedStatement(call) || ProtocolPlainSelect(call) || ProtocolHasRows(call, nil) || !StatementTraits(call).ReadOnlyExempt || StatementTraits(call).ModifyingTag() != "" {
+	if !StatementTraits(call).SnapshotStatement || !StatementTraits(call).ReplacementRead || StatementTraits(call).SnapshotTargetAdmission || StatementTraits(call).Describe != DescribeAnalyzed || StatementTraits(call).DescribeAfterSnapshot || !PreparableBody(call) || !ProtocolPlannedStatement(call) || ProtocolPlainSelect(call) || ProtocolHasRows(call, nil) || !StatementTraits(call).ReadOnlyExempt || StatementTraits(call).ModifyingTag() != "" {
 		t.Fatal("CALL phase classification")
 	}
 	if tag, counted, insert, ok := StatementTraits(call).Completion(TxIdle); tag != "CALL" || counted || insert || !ok {
@@ -130,11 +130,11 @@ func TestStatementPhases(t *testing.T) {
 		&parser.CreateTrigger{}:                               DescribeAnalyzed,
 		&parser.Select{}:                                      DescribeAnalyzed,
 	} {
-		if got := DescribeBeforeSnapshot(stmt); got != want {
+		if got := StatementTraits(stmt).Describe; got != want {
 			t.Fatalf("%T %+v: got %d", stmt, stmt, got)
 		}
 	}
-	if !DescribeAfterSnapshot(&parser.CreateTrigger{}) || DescribeAfterSnapshot(&parser.Select{}) {
+	if !StatementTraits(&parser.CreateTrigger{}).DescribeAfterSnapshot || StatementTraits(&parser.Select{}).DescribeAfterSnapshot {
 		t.Fatal("describe after snapshot")
 	}
 }

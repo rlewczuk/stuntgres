@@ -23,7 +23,7 @@ func TestSecurityLabelClassification(t *testing.T) {
 		if ReadOnlyRefusal(s, false) != nil || StatementTraits(s).ReadOnlyExempt || StatementTraits(s).EarlyStandaloneUtility {
 			t.Fatal(kind, "ordinary utility gates")
 		}
-		if DescribeBeforeSnapshot(s) != DescribeOperation || DescribeAfterSnapshot(s) || StatementTraits(s).SnapshotStatement || StatementTraits(s).SnapshotTargetAdmission || StatementTraits(s).ReplacementRead {
+		if StatementTraits(s).Describe != DescribeOperation || StatementTraits(s).DescribeAfterSnapshot || StatementTraits(s).SnapshotStatement || StatementTraits(s).SnapshotTargetAdmission || StatementTraits(s).ReplacementRead {
 			t.Fatal(kind, "syntax-only description/target admission")
 		}
 		if PreparableBody(s) || ProtocolPlannedStatement(s) || ProtocolHasRows(s, nil) {

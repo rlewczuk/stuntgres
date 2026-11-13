@@ -26,10 +26,10 @@ func TestTransactionalDefinitionAdmission(t *testing.T) {
 			if !StatementTraits(tc.stmt).ExplicitUtility {
 				t.Error("lost utility classification")
 			}
-			if got := DescribeBeforeSnapshot(tc.stmt); got != DescribeOperation {
+			if got := StatementTraits(tc.stmt).Describe; got != DescribeOperation {
 				t.Errorf("Describe class %v, want quiet operation", got)
 			}
-			if DescribeAfterSnapshot(tc.stmt) {
+			if StatementTraits(tc.stmt).DescribeAfterSnapshot {
 				t.Error("utility requires effectful post-snapshot analysis")
 			}
 			if got := sqlText(ReadOnlyRefusal(tc.stmt, true)); got != "25006 cannot execute "+tc.tag+" in a read-only transaction" {

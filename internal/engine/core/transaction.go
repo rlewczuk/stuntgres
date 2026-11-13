@@ -380,13 +380,14 @@ func (s *StatementScope) Describe(stmt parser.Statement) (Description, error) {
 		// Selected role utilities have no preparation-time authority effects.
 		return Description{}, nil
 	}
-	switch session.DescribeBeforeSnapshot(stmt) {
+	traits := session.StatementTraits(stmt)
+	switch traits.Describe {
 	case session.DescribeEmpty:
 		return Description{}, nil
 	case session.DescribeOperation:
 		return s.Engine().describeOperation(s, stmt)
 	}
-	if session.StatementTraits(stmt).TransactionalSchemaUtility {
+	if traits.TransactionalSchemaUtility {
 		if _, queryCreation := stmt.(*parser.CreateQueryTable); !queryCreation {
 			return s.Engine().describeOperation(s, stmt)
 		}
@@ -400,13 +401,13 @@ func (s *StatementScope) Describe(stmt parser.Statement) (Description, error) {
 	if err := s.snapshotAnalysisPhase(stmt); err != nil {
 		return Description{}, err
 	}
-	if session.DescribeAfterSnapshot(stmt) {
+	if traits.DescribeAfterSnapshot {
 		// Definition utilities have no result signature. Resolve ownership, read-only
 		// precedence and persistent-DDL exclusions only when actually executing.
 		return s.Engine().describeOperation(s, stmt)
 	}
-	standalone := session.StatementTraits(stmt).EarlyStandaloneUtility
-	if !queryCreation && s.Owner.State == session.TxActive && session.StatementTraits(stmt).ExplicitUtility && !standalone {
+	standalone := traits.EarlyStandaloneUtility
+	if !queryCreation && s.Owner.State == session.TxActive && traits.ExplicitUtility && !standalone {
 		return Description{}, session.UnsupportedInBlockError()
 	}
 	if err := s.AcquireRelation(stmt, false); err != nil {
