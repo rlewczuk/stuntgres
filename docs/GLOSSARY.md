@@ -62,7 +62,11 @@ atomically.
 | **lease** | A statement's identity token inside the session layer (`StatementLease`), compared by address. Session code uses it to tell whether the statement that reserved something is still the current one. |
 | **ticket** | A transaction's registration with the lock manager. Locks are granted to tickets. |
 | **lock window** | A stretch of code that runs with `Engine.Mu` held. Callbacks, waits, expression evaluation and I/O happen outside lock windows. |
-| **`…Locked` suffix** | The caller holds `Engine.Mu` on entry, and the function returns with it held. A function that releases the lock on any path does not carry this suffix. |
+| **`…Locked` suffix** | The caller holds `Engine.Mu` on entry, and the function returns with it held. It never releases the lock, directly or by calling a function whose name says it does. |
+| **lock contract** | What a function's name promises about `Engine.Mu`: `…Locked`, `…AndUnlock`, `…Relock`, `…AndLock`, or no suffix (not held on entry or return; every window it opens is closed on every path). The `lockcheck` test verifies it. |
+| **`…AndUnlock` suffix** | Consume: the caller holds `Engine.Mu` on entry and the function has released it on every return. |
+| **`…Relock` suffix** | The caller holds `Engine.Mu` on entry and on return, but the function releases and retakes it inside. Everything read before the call is stale after it. |
+| **lock bracket** | A host method through which a runtime leaf package opens or closes a lock window (`ReacquireEngine`, `ReleaseEngineLocked` and the owner and cohort pairs). The checker treats it like `Lock` and `Unlock`. |
 | **mark** | A position in a journal or lock-grant history that a rollback can return to. A SQL savepoint owns one mark; PL/pgSQL exception blocks use internal marks. |
 | **checkpoint** | The saved statement state that a PL/pgSQL exception block restores on error. Not related to the SQL `CHECKPOINT` command. |
 | **effect** | Work a statement queues for later in the same command or transaction: AFTER triggers, deferred constraints, notifications. |
