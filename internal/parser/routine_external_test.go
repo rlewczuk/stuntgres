@@ -100,7 +100,7 @@ func TestRoutineLanguageLifecycleSyntax(t *testing.T) {
 			t.Fatal(statements, err)
 		}
 		rename, ok := statements[0].(*AlterLanguage)
-		if !ok || rename.Name.Text != "Old Name" || rename.Target.Text != "New Name" || rename.Action != "rename" {
+		if !ok || rename.Name.Text != "Old Name" || rename.Target.Text != "New Name" || rename.Action != AlterLanguageActionRename {
 			t.Fatal("global rename lost decoded identity", statements)
 		}
 		statements, err = Parse("ALTER " + prefix + "LANGUAGE l OWNER TO CURRENT_USER")
@@ -108,7 +108,7 @@ func TestRoutineLanguageLifecycleSyntax(t *testing.T) {
 			t.Fatal(statements, err)
 		}
 		owner := statements[0].(*AlterLanguage)
-		if owner.Action != "owner" || !owner.OwnerIdentity || owner.Target.Text != "current_user" {
+		if owner.Action != AlterLanguageActionOwner || !owner.OwnerIdentity || owner.Target.Text != "current_user" {
 			t.Fatal("owner identity became a literal role name", owner)
 		}
 		statements, err = Parse(`DROP ` + prefix + `LANGUAGE IF EXISTS "Mixed Language",folded CASCADE`)

@@ -56,7 +56,7 @@ func ExecuteIndexMaintenance(e *core.Engine, scope *core.StatementScope, stmt pa
 		}
 		return core.Result{}, nil
 	}
-	if s, ok := stmt.(*parser.AlterIndex); ok && s.Action == "rename" {
+	if s, ok := stmt.(*parser.AlterIndex); ok && s.Action == parser.AlterIndexActionRename {
 		return tablecmds.RenameRelationLocked(e, scope, scope.Op, auth, s.Name, "", s.Target.Text, s.IfExists, false, false, false, count)
 	}
 	stage := e.BeginCatalogStage(auth.Catalog)

@@ -48,7 +48,7 @@ func planTriggerLifecycle(h Host, auth ddl.Authority, stmt parser.Statement, loc
 	}
 	// Generic attached-object lookup checks absence before ownership. Rename
 	// checks table ownership first, including when the trigger is missing.
-	rename := renaming && alter.Action == "rename"
+	rename := renaming && alter.Action == parser.AlterTriggerActionRename
 	if !rename && index < 0 {
 		if dropping && drop.IfExists {
 			return RelationChange{Skip: fmt.Sprintf(`trigger "%s" for relation "%s" does not exist, skipping`, name, catalog.ObjectNameText(target))}, nil
@@ -102,7 +102,7 @@ func planTriggerLifecycle(h Host, auth ddl.Authority, stmt parser.Statement, loc
 // holds the named extension.
 func alterTriggerParts(catalogAccess access.View, alter *parser.AlterTrigger, old *catalog.Relation, list []stored.Trigger, p stored.TriggerParts) (_ stored.TriggerParts, sources []catalog.Descriptor, changed bool, _ error) {
 	switch alter.Action {
-	case "rename":
+	case parser.AlterTriggerActionRename:
 		if p.Parent.ObjectID != 0 {
 			parent, _ := stored.TriggerParent(catalogAccess.Catalog, p.Parent)
 			if parent == nil {
@@ -117,7 +117,7 @@ func alterTriggerParts(catalogAccess access.View, alter *parser.AlterTrigger, ol
 			return p, nil, false, nil
 		}
 		p.Name = alter.Target.Text
-	case "depends", "no_depends":
+	case parser.AlterTriggerActionDepends, parser.AlterTriggerActionNoDepends:
 		address, exists := catalogAccess.Catalog.LookupName(ids.NameKey{ClassID: ids.ExtensionClassID, Name: alter.Target.Text})
 		if !exists {
 			return p, nil, false, sqlstate.New("42704", fmt.Sprintf(`extension "%s" does not exist`, alter.Target.Text))
@@ -128,10 +128,10 @@ func alterTriggerParts(catalogAccess access.View, alter *parser.AlterTrigger, ol
 		}
 		sources = append(sources, extension)
 		present := slices.Contains(p.AutoExtensions, address)
-		if present == (alter.Action == "depends") {
+		if present == (alter.Action == parser.AlterTriggerActionDepends) {
 			return p, sources, false, nil
 		}
-		if alter.Action == "depends" {
+		if alter.Action == parser.AlterTriggerActionDepends {
 			p.AutoExtensions = append(slices.Clone(p.AutoExtensions), address)
 		} else {
 			p.AutoExtensions = slices.DeleteFunc(slices.Clone(p.AutoExtensions), func(a ids.ObjectAddress) bool { return a == address })

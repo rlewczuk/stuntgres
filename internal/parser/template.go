@@ -7,9 +7,17 @@ type CreateTemplate struct {
 	Options []DictionaryOption
 	Pos     Position
 }
+
+type AlterTemplateAction string
+
+const (
+	AlterTemplateActionRename AlterTemplateAction = "rename"
+	AlterTemplateActionSchema AlterTemplateAction = "schema"
+)
+
 type AlterTemplate struct {
 	Name   ObjectName
-	Action string
+	Action AlterTemplateAction
 	Target Identifier
 	Pos    Position
 }

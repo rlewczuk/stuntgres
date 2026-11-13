@@ -84,7 +84,7 @@ func PrepareDictionary(h DictionaryHost, auth ddl.Authority, stmt parser.Stateme
 			return p, err
 		}
 		p.Namespace = h.StageRead().Get(p.Original.Namespace())
-		if s.Action != "options" {
+		if s.Action != parser.AlterDictionaryActionOptions {
 			return p, nil
 		}
 		template, ok := h.StageRead().TSTemplate(p.Original.Template)

@@ -6,9 +6,17 @@ type CreateParser struct {
 	Options []ConfigurationOption
 	Pos     Position
 }
+
+type AlterParserAction string
+
+const (
+	AlterParserActionRename AlterParserAction = "rename"
+	AlterParserActionSchema AlterParserAction = "schema"
+)
+
 type AlterParser struct {
 	Name   ObjectName
-	Action string
+	Action AlterParserAction
 	Target Identifier
 	Pos    Position
 }

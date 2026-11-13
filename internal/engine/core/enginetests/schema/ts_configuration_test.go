@@ -79,7 +79,7 @@ func TestTSConfigurationMappingActions(t *testing.T) {
 	before := e.CatalogRead()
 	address := before.NameAddress(ids.NameKey{ClassID: ids.TSConfigurationClassID, Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}, Name: "mapping_actions"})
 	original := before.MustTSConfiguration(address)
-	alter := &parser.AlterConfiguration{Name: enginetest.ConfigName("mapping_actions"), Action: "mapping", MappingAction: parser.ConfigurationAlterMapping, Tokens: []parser.Identifier{{Text: "asciiword"}, {Text: "asciiword"}}, Dictionaries: []parser.ObjectName{enginetest.ConfigName("simple"), enginetest.ConfigName("simple")}}
+	alter := &parser.AlterConfiguration{Name: enginetest.ConfigName("mapping_actions"), Action: parser.AlterConfigurationActionMapping, MappingAction: parser.ConfigurationAlterMapping, Tokens: []parser.Identifier{{Text: "asciiword"}, {Text: "asciiword"}}, Dictionaries: []parser.ObjectName{enginetest.ConfigName("simple"), enginetest.ConfigName("simple")}}
 	stage, err = configStage(t, e, op, alter)
 	if err != nil {
 		t.Fatal(err)

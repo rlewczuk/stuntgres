@@ -293,7 +293,7 @@ func StageAlterCollationLocked(h StageHost, auth ddl.Authority, s *parser.AlterC
 	h.AddDomainBase(d)
 	view := h.AccessView(auth)
 	var ownerTarget authorization.PrincipalRef
-	if s.Action == "owner" {
+	if s.Action == parser.AlterCollationActionOwner {
 		ownerTarget, err = access.SchemaOwner(view, s.Target.Text, s.OwnerIdentity)
 		if err != nil {
 			return err
@@ -307,12 +307,12 @@ func StageAlterCollationLocked(h StageHost, auth ddl.Authority, s *parser.AlterC
 	if err = ddl.Check(h, auth, access.Requirement{Object: ref, OwnerOnly: true}); err != nil {
 		return err
 	}
-	if d.Provider == "d" && s.Action == "refresh" {
+	if d.Provider == "d" && s.Action == parser.AlterCollationActionRefresh {
 		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "XX000", Message: "cannot refresh version of default collation", Hint: "Use ALTER DATABASE ... REFRESH COLLATION VERSION instead."}
 	}
 	next := *d
 	switch s.Action {
-	case "refresh":
+	case parser.AlterCollationActionRefresh:
 		actual, err := pgcatalog.CollationActualVersion(d)
 		if err != nil {
 			return err
@@ -327,12 +327,12 @@ func StageAlterCollationLocked(h StageHost, auth ddl.Authority, s *parser.AlterC
 		}
 		ddl.Notice(h, "00000", fmt.Sprintf("changing version from %s to %s", *d.Version, *actual))
 		next.Version = actual
-	case "rename":
+	case parser.AlterCollationActionRename:
 		if err = view.CheckCreate(auth, view.Owner.Domain.Ref(ref.Epoch, d.Namespace())); err != nil {
 			return err
 		}
 		next.ObjectName = s.Target.Text
-	case "schema":
+	case parser.AlterCollationActionSchema:
 		var dest ids.ObjectRef
 		dest, auth, err = h.CreationNamespace(auth, parser.ObjectName{Parts: []parser.Identifier{s.Target, {Text: d.Name()}}})
 		if err != nil {
@@ -352,7 +352,7 @@ func StageAlterCollationLocked(h StageHost, auth ddl.Authority, s *parser.AlterC
 			return sqlstate.New("0A000", "cannot move objects into or out of temporary schemas")
 		}
 		next.ObjectNamespace = dest.Address
-	case "owner":
+	case parser.AlterCollationActionOwner:
 		if err = access.OwnershipEligibility(view, auth, ownerTarget, d.Namespace()); err != nil {
 			return err
 		}

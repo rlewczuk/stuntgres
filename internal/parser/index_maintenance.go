@@ -18,10 +18,21 @@ type DropIndex struct {
 
 func (*DropIndex) statement() {}
 
+type AlterIndexAction string
+
+const (
+	AlterIndexActionRename     AlterIndexAction = "rename"
+	AlterIndexActionAttach     AlterIndexAction = "attach"
+	AlterIndexActionSet        AlterIndexAction = "set"
+	AlterIndexActionReset      AlterIndexAction = "reset"
+	AlterIndexActionTablespace AlterIndexAction = "tablespace"
+	AlterIndexActionStatistics AlterIndexAction = "statistics"
+)
+
 type AlterIndex struct {
 	Name      ObjectName
 	IfExists  bool
-	Action    string
+	Action    AlterIndexAction
 	Target    Identifier
 	Partition ObjectName
 	Options   []IndexOption

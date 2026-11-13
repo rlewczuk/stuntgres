@@ -191,7 +191,7 @@ func TestCollationOwnerMembershipRequiresDestinationCreate(t *testing.T) {
 	}
 	auth.State.CurrentUser = actor.Ref
 	stage = e.BeginCatalogStage(auth.Catalog)
-	change := &parser.AlterCollation{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "private"}, {Text: "owned"}}}, Action: "owner", Target: parser.Identifier{Text: "target"}}
+	change := &parser.AlterCollation{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "private"}, {Text: "owned"}}}, Action: parser.AlterCollationActionOwner, Target: parser.Identifier{Text: "target"}}
 	e.Mu.Lock()
 	err = typedef.StageAlterCollationLocked(tablecmds.TypeHost{TableHost: tablecmds.TableHost{DDLHost: core.DDLHost{E: e, Op: admin, CatalogStage: stage}}}, auth, change)
 	e.Mu.Unlock()

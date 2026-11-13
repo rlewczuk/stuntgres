@@ -186,7 +186,7 @@ func TestSnowballEstonianPublication(t *testing.T) {
 			defer done()
 			var stmt parser.Statement = estonianUnitCreate("estonian_pending")
 			if fence == "original" {
-				stmt = &parser.AlterDictionary{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "estonian_publication"}}}, Action: "options", Options: []parser.DictionaryOption{{CollationOption: parser.CollationOption{Name: parser.Identifier{Text: "stopwords"}}, Supplied: false}}}
+				stmt = &parser.AlterDictionary{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "estonian_publication"}}}, Action: parser.AlterDictionaryActionOptions, Options: []parser.DictionaryOption{{CollationOption: parser.CollationOption{Name: parser.Identifier{Text: "stopwords"}}, Supplied: false}}}
 			}
 			stage, p := dictionaryUnitPrepare(t, e, op, stmt)
 			defer e.DiscardCatalogStage(stage)

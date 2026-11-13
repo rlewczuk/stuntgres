@@ -57,7 +57,7 @@ func TargetAdmission(stmt parser.Statement, execute bool) (Target, bool, error) 
 		return Target{Name: v.Table, Mode: lock.ShareRowExclusive}, true, nil
 	case *parser.AlterTrigger:
 		mode := lock.AccessShare
-		if v.Action == "rename" {
+		if v.Action == parser.AlterTriggerActionRename {
 			mode = lock.AccessExclusive
 		}
 		return Target{Name: v.Table, Mode: mode, Rename: true}, true, nil

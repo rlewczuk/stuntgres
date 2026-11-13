@@ -22,10 +22,20 @@ type CreateOperatorFamily struct {
 
 func (*CreateOperatorFamily) statement() {}
 
+type AlterOperatorFamilyAction string
+
+const (
+	AlterOperatorFamilyActionAdd    AlterOperatorFamilyAction = "add"
+	AlterOperatorFamilyActionDrop   AlterOperatorFamilyAction = "drop"
+	AlterOperatorFamilyActionRename AlterOperatorFamilyAction = "rename"
+	AlterOperatorFamilyActionOwner  AlterOperatorFamilyAction = "owner"
+	AlterOperatorFamilyActionSchema AlterOperatorFamilyAction = "schema"
+)
+
 type AlterOperatorFamily struct {
 	Name          ObjectName
 	Method        Identifier
-	Action        string
+	Action        AlterOperatorFamilyAction
 	Items         []OperatorFamilyItem
 	Target        Identifier
 	OwnerIdentity bool

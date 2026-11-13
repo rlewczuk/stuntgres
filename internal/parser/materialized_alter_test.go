@@ -4,16 +4,18 @@ import "testing"
 
 func TestMaterializedAlterGrammar(t *testing.T) {
 	for _, tc := range []struct {
-		suffix, action, target, column string
-		ifExists                       bool
+		suffix         string
+		action         AlterViewAction
+		target, column string
+		ifExists       bool
 	}{
-		{"RENAME TO saved", "rename", "saved", "", false},
-		{"RENAME i TO key", "column", "key", "i", false},
-		{"RENAME COLUMN i TO key", "column", "key", "i", true},
-		{"OWNER TO CURRENT_USER", "owner", "current_user", "", true},
-		{"SET SCHEMA materialized", "schema", "materialized", "", true},
-		{"DEPENDS ON EXTENSION unaccent", "depends", "unaccent", "", false},
-		{"NO DEPENDS ON EXTENSION unaccent", "no_depends", "unaccent", "", false},
+		{"RENAME TO saved", AlterViewActionRename, "saved", "", false},
+		{"RENAME i TO key", AlterViewActionColumn, "key", "i", false},
+		{"RENAME COLUMN i TO key", AlterViewActionColumn, "key", "i", true},
+		{"OWNER TO CURRENT_USER", AlterViewActionOwner, "current_user", "", true},
+		{"SET SCHEMA materialized", AlterViewActionSchema, "materialized", "", true},
+		{"DEPENDS ON EXTENSION unaccent", AlterViewActionDepends, "unaccent", "", false},
+		{"NO DEPENDS ON EXTENSION unaccent", AlterViewActionNoDepends, "unaccent", "", false},
 	} {
 		prefix := `/*é*/ ALTER MATERIALIZED VIEW `
 		if tc.ifExists {

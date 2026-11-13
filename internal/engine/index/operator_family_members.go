@@ -226,7 +226,7 @@ func stageOperatorMembers(h FamilyDDLHost, auth ddl.Authority, family *catalog.O
 		}
 		var left, right ids.OID
 		var next catalog.Descriptor
-		if s.Action == "drop" {
+		if s.Action == parser.AlterOperatorFamilyActionDrop {
 			left, right, err = familyAssociation(h, auth, item.Association)
 			if err != nil {
 				return err
@@ -313,7 +313,7 @@ func stageOperatorMembers(h FamilyDDLHost, auth ddl.Authority, family *catalog.O
 		purpose  byte
 	}
 	var operatorMembers map[operatorIdentity]bool
-	if s.Action == "add" && len(operators) != 0 {
+	if s.Action == parser.AlterOperatorFamilyActionAdd && len(operators) != 0 {
 		operatorMembers = make(map[operatorIdentity]bool)
 		for _, descriptor := range view.Descriptors() {
 			if member, ok := descriptor.(*catalog.OperatorFamilyOperator); ok && member.Family == family.Address().ObjectID {
@@ -342,7 +342,7 @@ func stageOperatorMembers(h FamilyDDLHost, auth ddl.Authority, family *catalog.O
 					stored = member
 				}
 			}
-			if s.Action == "drop" {
+			if s.Action == parser.AlterOperatorFamilyActionDrop {
 				if stored == nil {
 					return familyError("42704", fmt.Sprintf(`%s %d(%s) does not exist in operator family "%s"`, kind, number, familyTypeNames(view, []ids.OID{left, right}, ","), catalog.ObjectNameText(s.Name)))
 				}
@@ -376,7 +376,7 @@ func stageOperatorMembers(h FamilyDDLHost, auth ddl.Authority, family *catalog.O
 	// the sole publication/rollback authority; no valid prefix is published.
 	for _, members := range [2][]catalog.Descriptor{operators, procedures} {
 		for _, d := range members {
-			if s.Action == "drop" {
+			if s.Action == parser.AlterOperatorFamilyActionDrop {
 				h.DropTarget(d.Address())
 				continue
 			}
@@ -403,7 +403,7 @@ func stageOperatorMembers(h FamilyDDLHost, auth ddl.Authority, family *catalog.O
 			}
 		}
 	}
-	if s.Action == "drop" && len(s.Items) != 0 {
+	if s.Action == parser.AlterOperatorFamilyActionDrop && len(s.Items) != 0 {
 		_ = h.RecordDependencyPath(auth)
 	}
 	return nil

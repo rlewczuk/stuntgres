@@ -100,7 +100,7 @@ func TestUserOperatorAlterSemanticCheckpoints(t *testing.T) {
 	// must accumulate on the same actual private peer rather than stale copies.
 	stage := e.BeginCatalogStage(auth.Catalog)
 	e.Mu.Lock()
-	err := routine.StageAlterOperator(schemacmds.RoutineHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: stage}}, auth, &parser.AlterOperator{Signature: signature, Action: "options", Options: operatorParsedOptions(t, "commutator=OPERATOR(public.#@#),negator=OPERATOR(public.#@#),hashes,merges")})
+	err := routine.StageAlterOperator(schemacmds.RoutineHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: stage}}, auth, &parser.AlterOperator{Signature: signature, Action: parser.AlterOperatorActionOptions, Options: operatorParsedOptions(t, "commutator=OPERATOR(public.#@#),negator=OPERATOR(public.#@#),hashes,merges")})
 	e.Mu.Unlock()
 	if err != nil {
 		t.Fatal(err)
@@ -141,7 +141,7 @@ func TestUserOperatorAlterSemanticCheckpoints(t *testing.T) {
 			before := e.CatalogRead().State()
 			stage := e.BeginCatalogStage(auth.Catalog)
 			e.Mu.Lock()
-			err := routine.StageAlterOperator(schemacmds.RoutineHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: stage}}, auth, &parser.AlterOperator{Signature: signature, Action: "options", Options: operatorParsedOptions(t, tc.options)})
+			err := routine.StageAlterOperator(schemacmds.RoutineHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: stage}}, auth, &parser.AlterOperator{Signature: signature, Action: parser.AlterOperatorActionOptions, Options: operatorParsedOptions(t, tc.options)})
 			e.Mu.Unlock()
 			operatorOptionDiagnostic(t, err, tc.code, tc.message, "")
 			if e.CatalogRead().State() != before || stage.DescriptorCount() != 0 {
@@ -163,7 +163,7 @@ func TestUserOperatorAlterSemanticCheckpoints(t *testing.T) {
 		t.Run(tc.options, func(t *testing.T) {
 			stage := e.BeginCatalogStage(auth.Catalog)
 			e.Mu.Lock()
-			err := routine.StageAlterOperator(schemacmds.RoutineHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: stage}}, auth, &parser.AlterOperator{Signature: signature, Action: "options", Options: operatorParsedOptions(t, tc.options)})
+			err := routine.StageAlterOperator(schemacmds.RoutineHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: stage}}, auth, &parser.AlterOperator{Signature: signature, Action: parser.AlterOperatorActionOptions, Options: operatorParsedOptions(t, tc.options)})
 			e.Mu.Unlock()
 			operatorOptionDiagnostic(t, err, tc.code, tc.message, "")
 			if e.CatalogRead().State() != auth.Catalog.State() || stage.DescriptorCount() != 0 {
@@ -244,7 +244,7 @@ func TestUserOperatorParameterCheckpoints(t *testing.T) {
 				e.Mu.Lock()
 				var err error
 				if alter {
-					err = routine.StageAlterOperator(schemacmds.RoutineHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: stage}}, auth, &parser.AlterOperator{Signature: signature, Action: "options", Options: operatorParsedOptions(t, tc.options)})
+					err = routine.StageAlterOperator(schemacmds.RoutineHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: stage}}, auth, &parser.AlterOperator{Signature: signature, Action: parser.AlterOperatorActionOptions, Options: operatorParsedOptions(t, tc.options)})
 				} else {
 					definition := &parser.CreateOperator{Name: operatorUnitName("public", "##?"), Options: operatorParsedOptions(t, "rightarg=int4,function=int4um,"+tc.options)}
 					err = routine.StageCreateOperator(schemacmds.RoutineHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: stage}}, auth, definition)

@@ -43,7 +43,7 @@ func TestDatabaseAlterPublication(t *testing.T) {
 			if route != "direct" {
 				apply(&parser.TransactionControl{Kind: parser.KindStart})
 			}
-			apply(&parser.AlterDatabaseStmt{Name: "source", Action: "rename", NewName: "first"})
+			apply(&parser.AlterDatabaseStmt{Name: "source", Action: parser.AlterDatabaseStmtActionRename, NewName: "first"})
 			if route != "direct" {
 				if e.Cluster.Targets["source"] != target || e.Cluster.Targets["first"] != nil {
 					t.Fatal("transaction-private rename escaped")
@@ -94,9 +94,9 @@ func TestDatabaseAlterPublication(t *testing.T) {
 				}
 				mark := parser.Identifier{Text: "rename_mark"}
 				apply(&parser.SavepointControl{Kind: parser.CreateSavepoint, Name: mark})
-				apply(&parser.AlterDatabaseStmt{Name: "first", Action: "rename", NewName: "discarded"})
+				apply(&parser.AlterDatabaseStmt{Name: "first", Action: parser.AlterDatabaseStmtActionRename, NewName: "discarded"})
 				apply(&parser.SavepointControl{Kind: parser.RollbackSavepoint, Name: mark})
-				apply(&parser.AlterDatabaseStmt{Name: "first", Action: "rename", NewName: "final"})
+				apply(&parser.AlterDatabaseStmt{Name: "first", Action: parser.AlterDatabaseStmtActionRename, NewName: "final"})
 				switch route {
 				case "commit":
 					apply(&parser.TransactionControl{Kind: parser.KindCommit})
@@ -153,7 +153,7 @@ func TestDatabaseAlterPublication(t *testing.T) {
 				t.Fatal("rename replaced identity/storage/frontier")
 			}
 			before := e.Cluster.Targets
-			apply(&parser.AlterDatabaseStmt{Name: expected, Action: "options", Options: []parser.DatabaseOption{{Name: "is_template", Value: "true"}}})
+			apply(&parser.AlterDatabaseStmt{Name: expected, Action: parser.AlterDatabaseStmtActionOptions, Options: []parser.DatabaseOption{{Name: "is_template", Value: "true"}}})
 			// An alias marker distinguishes map retention from equal copied entries.
 			e.Mu.Lock()
 			before["identity_probe"] = peer
@@ -248,7 +248,7 @@ func TestDatabaseAlterTemplateClone(t *testing.T) {
 	sourceDone()
 	op, done := enginetest.RoleOperation(t, e, "postgres")
 	defer done()
-	if _, err := e.Execute(op, &parser.AlterDatabaseStmt{Name: "source", Action: "options", Options: []parser.DatabaseOption{{Name: "is_template", Value: "true"}, {Name: "allow_connections", Value: "false"}, {Name: "connection_limit", Value: "3", Numeric: true}}}, 0, nil); err != nil {
+	if _, err := e.Execute(op, &parser.AlterDatabaseStmt{Name: "source", Action: parser.AlterDatabaseStmtActionOptions, Options: []parser.DatabaseOption{{Name: "is_template", Value: "true"}, {Name: "allow_connections", Value: "false"}, {Name: "connection_limit", Value: "3", Numeric: true}}}, 0, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.Execute(op, &parser.CreateDatabaseStmt{Name: "clone", Options: []parser.DatabaseOption{{Name: "template", Value: "source"}}}, 0, nil); err != nil {

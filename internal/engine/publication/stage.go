@@ -32,7 +32,7 @@ func Stage(h Host, auth ddl.Authority, s *parser.Publication, input sqltype.Inpu
 	}
 	var successor authorization.PrincipalRef
 	key := func(name string) ids.NameKey { return ids.NameKey{ClassID: ids.PublicationClassID, Name: name} }
-	if s.Action == "drop" {
+	if s.Action == parser.PublicationActionDrop {
 		var targets []*catalog.Publication
 		for _, name := range s.Names {
 			d, _ := h.StageRead().Get(h.StageRead().NameAddress(key(name.Text))).(*catalog.Publication)
@@ -58,7 +58,7 @@ func Stage(h Host, auth ddl.Authority, s *parser.Publication, input sqltype.Inpu
 	}
 	d, _ := h.StageRead().Get(h.StageRead().NameAddress(key(s.Name.Text))).(*catalog.Publication)
 	var next catalog.Publication
-	if s.Action == "create" {
+	if s.Action == parser.PublicationActionCreate {
 		if err = access.PublicationDatabaseCreate(v, auth); err != nil {
 			return err
 		}
@@ -81,7 +81,7 @@ func Stage(h Host, auth ddl.Authority, s *parser.Publication, input sqltype.Inpu
 		if d == nil {
 			return failure("42704", fmt.Sprintf(`publication "%s" does not exist`, s.Name.Text))
 		}
-		if s.Action == "owner" {
+		if s.Action == parser.PublicationActionOwner {
 			successor, err = access.SchemaOwner(v, s.Target.Text, s.OwnerIdentity)
 			if err != nil {
 				return err
@@ -97,11 +97,11 @@ func Stage(h Host, auth ddl.Authority, s *parser.Publication, input sqltype.Inpu
 		}
 		next = *d
 		switch s.Action {
-		case "options":
+		case parser.PublicationActionOptions:
 			if err = applyOptions(&next, s.Options); err != nil {
 				return err
 			}
-		case "rename":
+		case parser.PublicationActionRename:
 			if err = access.PublicationDatabaseCreate(v, auth); err != nil {
 				return err
 			}
@@ -109,9 +109,9 @@ func Stage(h Host, auth ddl.Authority, s *parser.Publication, input sqltype.Inpu
 				return failure("42710", fmt.Sprintf(`publication "%s" already exists`, s.Target.Text))
 			}
 			next.ObjectName = s.Target.Text
-		case "owner":
+		case parser.PublicationActionOwner:
 			next.Owner = successor
-		case "add", "set", "remove":
+		case parser.PublicationActionAdd, parser.PublicationActionSet, parser.PublicationActionRemove:
 			if d.AllTables {
 				e := failure("55000", fmt.Sprintf(`publication "%s" is defined as FOR ALL TABLES`, d.Name()))
 				e.Detail = "Tables cannot be added to or dropped from FOR ALL TABLES publications."
@@ -131,7 +131,7 @@ func Stage(h Host, auth ddl.Authority, s *parser.Publication, input sqltype.Inpu
 	if err != nil {
 		return err
 	}
-	if s.Action == "create" {
+	if s.Action == parser.PublicationActionCreate {
 		err = h.Stage().Create(&next)
 	} else {
 		err = h.Stage().Replace(&next)
@@ -139,12 +139,12 @@ func Stage(h Host, auth ddl.Authority, s *parser.Publication, input sqltype.Inpu
 	if err != nil {
 		return err
 	}
-	if s.Action == "set" {
+	if s.Action == parser.PublicationActionSet {
 		if err = dropMappings(h, next.Address()); err != nil {
 			return err
 		}
 	}
-	if s.Action == "create" || s.Action == "add" || s.Action == "set" || s.Action == "remove" {
+	if s.Action == parser.PublicationActionCreate || s.Action == parser.PublicationActionAdd || s.Action == parser.PublicationActionSet || s.Action == parser.PublicationActionRemove {
 		if err = stageMembers(h, auth, &next, s, input, actor.Superuser); err != nil {
 			return err
 		}
@@ -152,7 +152,7 @@ func Stage(h Host, auth ddl.Authority, s *parser.Publication, input sqltype.Inpu
 	if err = validateCandidate(h.StageRead(), &next, s); err != nil {
 		return err
 	}
-	if s.Action == "create" && h.PublicationWALLevel() != "logical" {
+	if s.Action == parser.PublicationActionCreate && h.PublicationWALLevel() != "logical" {
 		h.EmitNotice(session.LevelWarning, sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "55000", Message: `"wal_level" is insufficient to publish logical changes`, Hint: `Set "wal_level" to "logical" before creating subscriptions.`})
 	}
 	return nil
@@ -182,9 +182,9 @@ func stageMembers(h Host, auth ddl.Authority, p *catalog.Publication, s *parser.
 	schemas := make(map[ids.ObjectAddress]bool)
 	for _, m := range s.Members {
 		if m.Schema.Text != "" || m.CurrentSchema {
-			if s.Action != "remove" && !superuser {
+			if s.Action != parser.PublicationActionRemove && !superuser {
 				message := "must be superuser to add or set schemas"
-				if s.Action == "create" {
+				if s.Action == parser.PublicationActionCreate {
 					message = "must be superuser to create FOR TABLES IN SCHEMA publication"
 				}
 				return failure("42501", message)
@@ -205,7 +205,7 @@ func stageMembers(h Host, auth ddl.Authority, p *catalog.Publication, s *parser.
 					break
 				}
 			}
-			if s.Action == "remove" {
+			if s.Action == parser.PublicationActionRemove {
 				if existing == nil {
 					return failure("42704", fmt.Sprintf(`tables from schema "%s" are not part of the publication`, ns.Name()))
 				}
@@ -241,10 +241,10 @@ func stageMembers(h Host, auth ddl.Authority, p *catalog.Publication, s *parser.
 			}
 			continue
 		}
-		if s.Action == "remove" && m.Columns != nil {
+		if s.Action == parser.PublicationActionRemove && m.Columns != nil {
 			return failure("42601", "column list must not be specified in ALTER PUBLICATION ... DROP")
 		}
-		if s.Action == "remove" && m.Filter != nil {
+		if s.Action == parser.PublicationActionRemove && m.Filter != nil {
 			return failure("42601", "cannot use a WHERE clause when removing a table from a publication")
 		}
 		ref, err := h.ResolveRelation(auth, m.Table)
@@ -283,7 +283,7 @@ func stageMembers(h Host, auth ddl.Authority, p *catalog.Publication, s *parser.
 					break
 				}
 			}
-			if s.Action == "remove" {
+			if s.Action == parser.PublicationActionRemove {
 				if existing == nil {
 					return failure("42704", fmt.Sprintf(`relation "%s" is not part of the publication`, r.Name()))
 				}
@@ -368,7 +368,7 @@ func stageMembers(h Host, auth ddl.Authority, p *catalog.Publication, s *parser.
 func validateCandidate(v catalog.Read, p *catalog.Publication, s *parser.Publication) error {
 	action := s.Action
 	addingSchema := false
-	if action == "add" {
+	if action == parser.PublicationActionAdd {
 		for _, member := range s.Members {
 			addingSchema = addingSchema || member.Schema.Text != "" || member.CurrentSchema
 		}
@@ -396,7 +396,7 @@ func validateCandidate(v catalog.Read, p *catalog.Publication, s *parser.Publica
 		if r.Partition == nil || p.ViaRoot || m.Filter == nil && !m.ColumnsSpecified {
 			continue
 		}
-		if action == "options" {
+		if action == parser.PublicationActionOptions {
 			e := failure("22023", fmt.Sprintf(`cannot set parameter "publish_via_partition_root" to false for publication "%s"`, p.Name()))
 			kind := "a WHERE clause"
 			if m.Filter == nil {

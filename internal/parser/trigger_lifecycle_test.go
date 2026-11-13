@@ -7,10 +7,14 @@ import (
 )
 
 func TestParseTriggerLifecycle(t *testing.T) {
-	for _, tc := range []struct{ sql, action, target string }{
-		{`ALTER TRIGGER "名 ' old" ON "s 名"."t 名" RENAME TO "新名"`, "rename", "新名"},
-		{`ALTER TRIGGER "名 ' old" ON "s 名"."t 名" DEPENDS ON EXTENSION "ext 名"`, "depends", "ext 名"},
-		{`ALTER TRIGGER "名 ' old" ON "s 名"."t 名" NO DEPENDS ON EXTENSION "ext 名"`, "no_depends", "ext 名"},
+	for _, tc := range []struct {
+		sql    string
+		action AlterTriggerAction
+		target string
+	}{
+		{`ALTER TRIGGER "名 ' old" ON "s 名"."t 名" RENAME TO "新名"`, AlterTriggerActionRename, "新名"},
+		{`ALTER TRIGGER "名 ' old" ON "s 名"."t 名" DEPENDS ON EXTENSION "ext 名"`, AlterTriggerActionDepends, "ext 名"},
+		{`ALTER TRIGGER "名 ' old" ON "s 名"."t 名" NO DEPENDS ON EXTENSION "ext 名"`, AlterTriggerActionNoDepends, "ext 名"},
 	} {
 		statements, err := Parse(tc.sql)
 		if err != nil {

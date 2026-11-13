@@ -44,7 +44,7 @@ func restoreTableDestination(stmt parser.Statement) bool {
 	case *parser.AlterTable:
 		return (table.ColumnStorageOnly(s.Actions) || table.ColumnStatisticsOnly(s.Actions)) && len(s.Actions) == 1 && s.Only && !s.IfExists && len(s.Name.Parts) == 2
 	case *parser.AlterTrigger:
-		return s.Action == "depends"
+		return s.Action == parser.AlterTriggerActionDepends
 	case *parser.CreateQueryTable:
 		return s.Form == parser.CreateMaterializedView
 	}

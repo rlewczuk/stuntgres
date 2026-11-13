@@ -213,7 +213,7 @@ func ExecuteSchema(e *core.Engine, scope *core.StatementScope, op *session.Opera
 	case *parser.DropOperatorClass:
 		domainMode, cascade = s.Mode, s.Mode == parser.DropCascade
 	case *parser.AlterOperatorFamily:
-		if s.Action == "drop" {
+		if s.Action == parser.AlterOperatorFamilyActionDrop {
 			domainMode = parser.DropRestrict
 		}
 	case *parser.DropSchema:

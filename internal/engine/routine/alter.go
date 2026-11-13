@@ -26,7 +26,7 @@ func StageAlterRoutine(h DDLHost, auth ddl.Authority, s *parser.AlterRoutine) er
 	next := *d
 	var replacementSource catalog.Read
 	view := h.AccessView(auth)
-	if s.Action == "owner" {
+	if s.Action == parser.AlterRoutineActionOwner {
 		owner, err := access.SchemaOwner(view, s.Target.Text, s.OwnerIdentity)
 		if err != nil {
 			return err
@@ -37,7 +37,7 @@ func StageAlterRoutine(h DDLHost, auth ddl.Authority, s *parser.AlterRoutine) er
 		}
 		next.Owner = owner
 	}
-	if s.Action == "schema" {
+	if s.Action == parser.AlterRoutineActionSchema {
 		var ns ids.ObjectRef
 		ns, auth, err = h.CreationNamespace(auth, parser.ObjectName{Parts: []parser.Identifier{s.Target, {Text: d.Name()}}})
 		if err != nil {
@@ -56,17 +56,17 @@ func StageAlterRoutine(h DDLHost, auth ddl.Authority, s *parser.AlterRoutine) er
 		return err
 	}
 	switch s.Action {
-	case "rename":
+	case parser.AlterRoutineActionRename:
 		if err = h.CheckCreateIn(auth, ddl.ObjectRef(h, auth, d.Namespace())); err != nil {
 			return err
 		}
 		next.ObjectName = s.Target.Text
-	case "owner":
+	case parser.AlterRoutineActionOwner:
 		if err = access.OwnershipEligibility(view, auth, next.Owner, d.Namespace()); err != nil {
 			return err
 		}
 		next.ACL = authorization.SchemaACLOwner(d.ACL, d.Owner, next.Owner)
-	case "attributes":
+	case parser.AlterRoutineActionAttributes:
 		if d.HostConversion != nil {
 			if err = catalog.ValidateHostConversion(view.Catalog, d); err != nil {
 				return err
@@ -82,7 +82,7 @@ func StageAlterRoutine(h DDLHost, auth ddl.Authority, s *parser.AlterRoutine) er
 			replacementSource = h.StageRead()
 		}
 	}
-	if s.Action == "rename" || s.Action == "schema" {
+	if s.Action == parser.AlterRoutineActionRename || s.Action == parser.AlterRoutineActionSchema {
 		if address := h.Stage().LookupName(catalog.DescriptorNameKey(&next)); address != (ids.ObjectAddress{}) {
 			if !target.SignatureSpecified && d.Signature != "" {
 				canonical, err = utilityRoutineSignatureDiagnostic(h, auth, d.Signature)

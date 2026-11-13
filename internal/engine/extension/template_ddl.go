@@ -124,12 +124,12 @@ func StageAlterTemplate(h DictionaryHost, auth ddl.Authority, s *parser.AlterTem
 		return err
 	}
 	switch s.Action {
-	case "rename":
+	case parser.AlterTemplateActionRename:
 		if err = templateSuperuser(h, auth, "must be superuser to rename "+description); err != nil {
 			return err
 		}
 		next.ObjectName = s.Target.Text
-	case "schema":
+	case parser.AlterTemplateActionSchema:
 		dest, err := h.ExistingCreationNamespace(auth, parser.ObjectName{Parts: []parser.Identifier{s.Target, {Text: d.Name()}}})
 		if err != nil {
 			return err

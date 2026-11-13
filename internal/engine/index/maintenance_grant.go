@@ -50,13 +50,13 @@ func (g *MaintenanceGrant) Check(view access.View, env access.Environment, stmt 
 				return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "2BP01", Message: fmt.Sprintf("cannot drop index %s because constraint %s on table %s requires it", d.Name(), d.SQLIndex.Constraint.Name, view.Catalog.Get(d.SQLIndex.Parent).Name()), Hint: "You can drop constraint " + d.SQLIndex.Constraint.Name + " on table " + view.Catalog.Get(d.SQLIndex.Parent).Name() + " instead."}
 			}
 		case *parser.AlterIndex:
-			if s.Action != "rename" && d.RelationKind != catalog.IndexRelation {
+			if s.Action != parser.AlterIndexActionRename && d.RelationKind != catalog.IndexRelation {
 				return WrongKind(d, false)
 			}
 			if err := view.Check(env, access.Requirement{Object: ref, OwnerOnly: true}); err != nil {
 				return err
 			}
-			if s.Action == "rename" {
+			if s.Action == parser.AlterIndexActionRename {
 				if err := view.CheckCreate(env, ref.Domain().Ref(ref.Epoch, d.Namespace())); err != nil {
 					return err
 				}

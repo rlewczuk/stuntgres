@@ -127,7 +127,7 @@ func StageAlterConfiguration(h ConfigurationHost, auth Authority, s *parser.Alte
 		return err
 	}
 	d := raw.(*catalog.TSConfiguration)
-	if s.Action == "schema" {
+	if s.Action == parser.AlterConfigurationActionSchema {
 		dest, err := h.ExistingCreationNamespace(auth, parser.ObjectName{Parts: []parser.Identifier{s.Target, {Text: d.Name()}}})
 		if err != nil {
 			return err
@@ -137,7 +137,7 @@ func StageAlterConfiguration(h ConfigurationHost, auth Authority, s *parser.Alte
 		}
 	}
 	name := s.Name
-	if s.Action != "mapping" {
+	if s.Action != parser.AlterConfigurationActionMapping {
 		name = parser.ObjectName{Parts: []parser.Identifier{{Text: d.Name()}}}
 	}
 	if err = configurationOwner(h, auth, d, name); err != nil {
@@ -154,16 +154,16 @@ func StageAlterConfiguration(h ConfigurationHost, auth Authority, s *parser.Alte
 		}
 	}
 	switch s.Action {
-	case "mapping":
+	case parser.AlterConfigurationActionMapping:
 		if err = configurationMappings(h, auth, &next, s); err != nil {
 			return err
 		}
-	case "rename":
+	case parser.AlterConfigurationActionRename:
 		if err = h.CheckCreateIn(auth, ObjectRef(h, auth, d.Namespace())); err != nil {
 			return err
 		}
 		next.ObjectName = s.Target.Text
-	case "schema":
+	case parser.AlterConfigurationActionSchema:
 		dest, newAuth, err := h.CreationNamespace(auth, parser.ObjectName{Parts: []parser.Identifier{s.Target, {Text: d.Name()}}})
 		if err != nil {
 			return err
@@ -174,7 +174,7 @@ func StageAlterConfiguration(h ConfigurationHost, auth Authority, s *parser.Alte
 		}
 		next.ObjectNamespace = dest.Address
 		view = h.AccessView(auth)
-	case "owner":
+	case parser.AlterConfigurationActionOwner:
 		var owner authorization.PrincipalRef
 		owner, err = access.SchemaOwner(view, s.Target.Text, s.OwnerIdentity)
 		if err != nil {

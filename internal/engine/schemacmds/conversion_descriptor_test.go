@@ -189,8 +189,8 @@ func TestConversionDescriptorNoopAndPinBoundaries(t *testing.T) {
 	before := e.CatalogRead()
 	auth.State.CurrentUser = auth.Roles.LookupRef("pg_monitor")
 	for _, alteration := range []*parser.AlterConversion{
-		{Name: conversionUnitName("public", "unchanged"), Action: "schema", Target: parser.Identifier{Text: "public"}},
-		{Name: conversionUnitName("public", "unchanged"), Action: "owner", Target: parser.Identifier{Text: "postgres"}},
+		{Name: conversionUnitName("public", "unchanged"), Action: parser.AlterConversionActionSchema, Target: parser.Identifier{Text: "public"}},
+		{Name: conversionUnitName("public", "unchanged"), Action: parser.AlterConversionActionOwner, Target: parser.Identifier{Text: "postgres"}},
 	} {
 		stage = e.BeginCatalogStage(before)
 		e.Mu.Lock()
@@ -204,7 +204,7 @@ func TestConversionDescriptorNoopAndPinBoundaries(t *testing.T) {
 	auth.State.CurrentUser = e.RoleStore.Domain.Principal(10)
 	stage = e.BeginCatalogStage(before)
 	e.Mu.Lock()
-	err := typedef.StageAlterConversionLocked(tablecmds.TypeHost{TableHost: tablecmds.TableHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: stage}}}, auth, &parser.AlterConversion{Name: conversionUnitName("public", "unchanged"), Action: "rename", Target: parser.Identifier{Text: "unchanged"}})
+	err := typedef.StageAlterConversionLocked(tablecmds.TypeHost{TableHost: tablecmds.TableHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: stage}}}, auth, &parser.AlterConversion{Name: conversionUnitName("public", "unchanged"), Action: parser.AlterConversionActionRename, Target: parser.Identifier{Text: "unchanged"}})
 	e.Mu.Unlock()
 	var diagnostic *sqlstate.Error
 	if !errors.As(err, &diagnostic) || diagnostic.Code != "42710" || diagnostic.Message != `conversion "unchanged" already exists in schema "public"` {

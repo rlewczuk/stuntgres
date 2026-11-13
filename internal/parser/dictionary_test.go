@@ -12,11 +12,11 @@ func TestDictionaryGrammar(t *testing.T) {
 		t.Fatal("positioned dictionary options", create)
 	}
 	alter := statements[1].(*AlterDictionary)
-	if alter.Action != "options" || len(alter.Options) != 3 || alter.Options[1].Supplied || !alter.Options[2].Supplied || alter.Options[2].Value != "" {
+	if alter.Action != AlterDictionaryActionOptions || len(alter.Options) != 3 || alter.Options[1].Supplied || !alter.Options[2].Supplied || alter.Options[2].Value != "" {
 		t.Fatal("bare/empty option distinction", alter)
 	}
 	owner := statements[3].(*AlterDictionary)
-	if owner.Action != "owner" || !owner.OwnerIdentity {
+	if owner.Action != AlterDictionaryActionOwner || !owner.OwnerIdentity {
 		t.Fatal(owner)
 	}
 	drop := statements[5].(*DropDictionary)

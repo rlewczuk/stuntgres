@@ -113,7 +113,7 @@ func StageAlterOperatorFamily(h FamilyDDLHost, auth ddl.Authority, s *parser.Alt
 		return err
 	}
 	var physical catalog.IndexMethod
-	if s.Action == "add" || s.Action == "drop" {
+	if s.Action == parser.AlterOperatorFamilyActionAdd || s.Action == parser.AlterOperatorFamilyActionDrop {
 		fact, _ := before.AccessMethod(method)
 		physical, err = h.InitializeIndexMethod(auth, fact)
 		if err != nil {
@@ -124,7 +124,7 @@ func StageAlterOperatorFamily(h FamilyDDLHost, auth ddl.Authority, s *parser.Alt
 	if err != nil {
 		return err
 	}
-	if s.Action == "add" || s.Action == "drop" {
+	if s.Action == parser.AlterOperatorFamilyActionAdd || s.Action == parser.AlterOperatorFamilyActionDrop {
 		if err = familySuperuser(h, auth, "alter"); err != nil {
 			return err
 		}
@@ -139,9 +139,9 @@ func StageAlterOperatorFamily(h FamilyDDLHost, auth ddl.Authority, s *parser.Alt
 	}
 	next := *d
 	switch s.Action {
-	case "rename":
+	case parser.AlterOperatorFamilyActionRename:
 		next.ObjectName = s.Target.Text
-	case "owner":
+	case parser.AlterOperatorFamilyActionOwner:
 		v := h.AccessView(auth)
 		owner, err := access.SchemaOwner(v, s.Target.Text, s.OwnerIdentity)
 		if err != nil {
@@ -151,7 +151,7 @@ func StageAlterOperatorFamily(h FamilyDDLHost, auth ddl.Authority, s *parser.Alt
 			return err
 		}
 		next.Owner = owner
-	case "schema":
+	case parser.AlterOperatorFamilyActionSchema:
 		ns, a, err := h.CreationNamespace(auth, parser.ObjectName{Parts: []parser.Identifier{s.Target, {Text: d.Name()}}})
 		if err != nil {
 			return err

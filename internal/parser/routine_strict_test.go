@@ -104,7 +104,7 @@ func TestRoutineAttributeSyntax(t *testing.T) {
 	}
 	a := statements[0].(*AlterRoutine)
 	want := []string{"immutable", "strict", "security", "parallel", "cost", "rows", "set", "resetall", "set"}
-	if a.Action != "attributes" || len(a.Attributes) != len(want) {
+	if a.Action != AlterRoutineActionAttributes || len(a.Attributes) != len(want) {
 		t.Fatal(a)
 	}
 	for i, kind := range want {

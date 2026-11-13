@@ -17,10 +17,10 @@ func AlterViewAuthority(view access.View, env access.Environment, ref ids.Object
 	ownerChecked := false
 	if s.Materialized {
 		kind, label = catalog.MaterializedViewRelation, "materialized view"
-		if s.Action == "column" {
+		if s.Action == parser.AlterViewActionColumn {
 			return view.Check(env, access.Requirement{Object: ref, OwnerOnly: true})
 		}
-		if s.Action != "depends" && s.Action != "no_depends" {
+		if s.Action != parser.AlterViewActionDepends && s.Action != parser.AlterViewActionNoDepends {
 			if err := view.Check(env, access.Requirement{Object: ref, OwnerOnly: true}); err != nil {
 				return err
 			}

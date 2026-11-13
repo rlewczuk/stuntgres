@@ -91,19 +91,20 @@ func TestOperatorFamilyMemberPhases(t *testing.T) {
 	view := catalog.NewRead(nil, state)
 	pinned, _ := view.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: 1976})
 	cases := []struct {
-		name, action  string
+		name          string
+		action        parser.AlterOperatorFamilyAction
 		family        *catalog.OperatorFamily
 		items         []parser.OperatorFamilyItem
 		code, message string
 	}{
-		{"same list before stored", "add", family, []parser.OperatorFamilyItem{familyUnitFunction("1"), familyUnitFunction("1")}, "42P17", "function number 1 for (23,23) appears more than once"},
-		{"later invalid before stored", "add", family, []parser.OperatorFamilyItem{familyUnitFunction("1"), familyUnitFunction("7")}, "42P17", "invalid function number 7, must be between 1 and 6"},
-		{"later invalid before missing", "drop", family, []parser.OperatorFamilyItem{familyUnitDrop(true, "2"), familyUnitDrop(true, "7")}, "42P17", "invalid function number 7, must be between 1 and 6"},
-		{"later invalid before pin", "drop", pinned, []parser.OperatorFamilyItem{familyUnitDrop(true, "1"), familyUnitDrop(true, "7")}, "42P17", "invalid function number 7, must be between 1 and 6"},
-		{"list duplicate before pin", "drop", pinned, []parser.OperatorFamilyItem{familyUnitDrop(true, "1"), familyUnitDrop(true, "1")}, "42P17", "function number 1 for (23,23) appears more than once"},
-		{"pin before later missing", "drop", pinned, []parser.OperatorFamilyItem{familyUnitDrop(true, "1"), {Function: true, Number: "1", Association: familyUnitAssociation("macaddr")}}, "2BP01", "cannot drop pinned member because it is required by the database system"},
-		{"operators before procedures", "drop", family, []parser.OperatorFamilyItem{familyUnitDrop(true, "3"), familyUnitDrop(false, "2")}, "42704", `operator 2(23,23) does not exist in operator family "probe"`},
-		{"operator stored before function stored", "add", family, []parser.OperatorFamilyItem{familyUnitFunction("1"), {Number: "1", Signature: true, Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "<"}}}, Arguments: familyUnitAssociation("integer", "integer")}}, "42710", `operator 1(23,23) already exists in operator family "probe"`},
+		{"same list before stored", parser.AlterOperatorFamilyActionAdd, family, []parser.OperatorFamilyItem{familyUnitFunction("1"), familyUnitFunction("1")}, "42P17", "function number 1 for (23,23) appears more than once"},
+		{"later invalid before stored", parser.AlterOperatorFamilyActionAdd, family, []parser.OperatorFamilyItem{familyUnitFunction("1"), familyUnitFunction("7")}, "42P17", "invalid function number 7, must be between 1 and 6"},
+		{"later invalid before missing", parser.AlterOperatorFamilyActionDrop, family, []parser.OperatorFamilyItem{familyUnitDrop(true, "2"), familyUnitDrop(true, "7")}, "42P17", "invalid function number 7, must be between 1 and 6"},
+		{"later invalid before pin", parser.AlterOperatorFamilyActionDrop, pinned, []parser.OperatorFamilyItem{familyUnitDrop(true, "1"), familyUnitDrop(true, "7")}, "42P17", "invalid function number 7, must be between 1 and 6"},
+		{"list duplicate before pin", parser.AlterOperatorFamilyActionDrop, pinned, []parser.OperatorFamilyItem{familyUnitDrop(true, "1"), familyUnitDrop(true, "1")}, "42P17", "function number 1 for (23,23) appears more than once"},
+		{"pin before later missing", parser.AlterOperatorFamilyActionDrop, pinned, []parser.OperatorFamilyItem{familyUnitDrop(true, "1"), {Function: true, Number: "1", Association: familyUnitAssociation("macaddr")}}, "2BP01", "cannot drop pinned member because it is required by the database system"},
+		{"operators before procedures", parser.AlterOperatorFamilyActionDrop, family, []parser.OperatorFamilyItem{familyUnitDrop(true, "3"), familyUnitDrop(false, "2")}, "42704", `operator 2(23,23) does not exist in operator family "probe"`},
+		{"operator stored before function stored", parser.AlterOperatorFamilyActionAdd, family, []parser.OperatorFamilyItem{familyUnitFunction("1"), {Number: "1", Signature: true, Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "<"}}}, Arguments: familyUnitAssociation("integer", "integer")}}, "42710", `operator 1(23,23) already exists in operator family "probe"`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -46,7 +46,7 @@ func StageMaintenance(h Host, g *MaintenanceGrant, stmt parser.Statement) error 
 			}
 		}
 	}
-	if s, ok := stmt.(*parser.AlterIndex); ok && (s.Action == "set" || s.Action == "reset") {
+	if s, ok := stmt.(*parser.AlterIndex); ok && (s.Action == parser.AlterIndexActionSet || s.Action == parser.AlterIndexActionReset) {
 		original := g.Descriptors[g.Targets[0].Address]
 		options, err := TransformIndexOptions(original.StorageOptions, s, original.SQLIndex.Method)
 		if err != nil {
@@ -63,7 +63,7 @@ func StageMaintenance(h Host, g *MaintenanceGrant, stmt parser.Statement) error 
 		next.ObjectRevision++
 		return h.Stage().Replace(&next)
 	}
-	if s, ok := stmt.(*parser.AlterIndex); ok && s.Action == "attach" {
+	if s, ok := stmt.(*parser.AlterIndex); ok && s.Action == parser.AlterIndexActionAttach {
 		parent := g.Descriptors[g.Targets[0].Address]
 		child := g.Descriptors[g.Attach.Address]
 		return StagePartitionIndexAttach(h, parent, child)

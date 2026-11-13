@@ -114,10 +114,10 @@ func CheckRestoreIdentityConfiguration(relation *catalog.Relation, syntax *parse
 	if relation == nil || relation.Sequence == nil || !relation.Sequence.Identity {
 		return sqlstate.New("0A000", "restore accepts only generated sequence ownership or identity configuration")
 	}
-	if syntax.Action == "logged" || syntax.Action == "unlogged" {
+	if syntax.Action == parser.AlterSequenceActionLogged || syntax.Action == parser.AlterSequenceActionUnlogged {
 		return nil
 	}
-	if syntax.Action != "" || len(syntax.Options) == 0 {
+	if syntax.Action != parser.AlterSequenceActionEmpty || len(syntax.Options) == 0 {
 		return sqlstate.New("0A000", "restore accepts only generated identity configuration")
 	}
 	for _, option := range syntax.Options {

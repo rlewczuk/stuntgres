@@ -67,7 +67,7 @@ func ExecuteRelationOwnership(e *Engine, scope *StatementScope, name parser.Obje
 	}
 	old := auth.Catalog.MustRelation(ref.Address)
 	if kind == "materialized view" {
-		if err := view.AlterViewAuthority(auth.View, auth, ref, &parser.AlterView{Materialized: true, Action: "owner"}); err != nil {
+		if err := view.AlterViewAuthority(auth.View, auth, ref, &parser.AlterView{Materialized: true, Action: parser.AlterViewActionOwner}); err != nil {
 			return fail(err)
 		}
 	}

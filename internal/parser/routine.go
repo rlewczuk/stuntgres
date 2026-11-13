@@ -107,9 +107,16 @@ type CreateLanguage struct {
 
 func (*CreateLanguage) statement() {}
 
+type AlterLanguageAction string
+
+const (
+	AlterLanguageActionRename AlterLanguageAction = "rename"
+	AlterLanguageActionOwner  AlterLanguageAction = "owner"
+)
+
 type AlterLanguage struct {
 	Name          Identifier
-	Action        string
+	Action        AlterLanguageAction
 	Target        Identifier
 	OwnerIdentity bool
 	Pos           Position
@@ -194,12 +201,21 @@ type DropRoutine struct {
 
 func (*DropRoutine) statement() {}
 
+type AlterRoutineAction string
+
+const (
+	AlterRoutineActionRename     AlterRoutineAction = "rename"
+	AlterRoutineActionSchema     AlterRoutineAction = "schema"
+	AlterRoutineActionAttributes AlterRoutineAction = "attributes"
+	AlterRoutineActionOwner      AlterRoutineAction = "owner"
+)
+
 // AlterRoutine retains the requested command kind and exact utility identity.
 // OwnerIdentity distinguishes role keywords from identically spelled names.
 type AlterRoutine struct {
 	Kind          string
 	Routine       GrantRoutineTarget
-	Action        string
+	Action        AlterRoutineAction
 	Target        Identifier
 	OwnerIdentity bool
 	Attributes    []RoutineAttribute

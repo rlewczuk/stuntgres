@@ -490,7 +490,7 @@ func ForeignAttributeOptions(s *parser.ForeignDDL) *parser.ForeignTableAction {
 	}
 	var forceNull, forceNotNull bool
 	for _, option := range action.Options {
-		if option.Action != "" {
+		if option.Action != parser.ForeignOptionActionEmpty {
 			return nil
 		}
 		switch option.Name.Text {

@@ -38,7 +38,7 @@ func admitDefinitionMutation(s *core.StatementScope, stage *core.CatalogStage, s
 	case *parser.Subscription:
 		alter = stmt.(*parser.Subscription).Action != "create" && stmt.(*parser.Subscription).Action != "drop"
 	case *parser.Publication:
-		alter = stmt.(*parser.Publication).Action != "create" && stmt.(*parser.Publication).Action != "drop"
+		alter = stmt.(*parser.Publication).Action != parser.PublicationActionCreate && stmt.(*parser.Publication).Action != parser.PublicationActionDrop
 	case *parser.AlterLanguage, *parser.AlterParser, *parser.AlterTemplate, *parser.AlterStatisticsTarget, *parser.AlterStatisticsRename, *parser.AlterStatisticsSchema, *parser.AlterCollation, *parser.AlterConversion, *parser.AlterDictionary, *parser.AlterConfiguration, *parser.AlterEventTrigger:
 		alter = true
 	}

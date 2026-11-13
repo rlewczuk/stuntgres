@@ -52,9 +52,9 @@ func ExecuteAlterView(e *core.Engine, scope *core.StatementScope, s *parser.Alte
 		scope.ReplacementRead = false
 	}
 	switch s.Action {
-	case "rename", "column":
-		return tablecmds.RenameRelationLocked(e, scope, scope.Op, auth, s.Name, s.Column.Text, s.Target.Text, s.IfExists, s.Action == "column", s.Materialized && s.Action == "column", false, count)
-	case "schema":
+	case parser.AlterViewActionRename, parser.AlterViewActionColumn:
+		return tablecmds.RenameRelationLocked(e, scope, scope.Op, auth, s.Name, s.Column.Text, s.Target.Text, s.IfExists, s.Action == parser.AlterViewActionColumn, s.Materialized && s.Action == parser.AlterViewActionColumn, false, count)
+	case parser.AlterViewActionSchema:
 		return tablecmds.AlterSchemaLocked(e, scope, scope.Op, auth, &parser.AlterTableSetSchema{Name: s.Name, Schema: s.Target, IfExists: s.IfExists, Pos: s.Pos}, count)
 	}
 	next, extension, err := view.AlterChange(core.DDLHost{E: e, Op: scope.Op}, auth.Catalog, old, s)
@@ -74,7 +74,7 @@ func ExecuteAlterView(e *core.Engine, scope *core.StatementScope, s *parser.Alte
 	defer e.DiscardCatalogStage(stage)
 	if next != nil {
 		err = stage.Replace(next)
-		if err == nil && (s.Action == "set" || s.Action == "reset") && len(s.Options) != 0 {
+		if err == nil && (s.Action == parser.AlterViewActionSet || s.Action == parser.AlterViewActionReset) && len(s.Options) != 0 {
 			err = stage.SepgsqlPostAlter(next, next.Address(), false)
 		}
 	}

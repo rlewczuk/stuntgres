@@ -39,7 +39,7 @@ func stageExtensionAlterLocked(e *core.Engine, scope *core.StatementScope, s *pa
 	if err := scope.Op.Context().Err(); err != nil {
 		return nil, err
 	}
-	if s.Action != "schema" && s.Member.Kind == "invalid" {
+	if s.Action != parser.AlterExtensionActionSchema && s.Member.Kind == "invalid" {
 		return nil, extensionAlterError("42P17", "cannot add an object of this type to an extension")
 	}
 	auth, err := e.AuthorizationLocked(scope.Op)
@@ -53,7 +53,7 @@ func stageExtensionAlterLocked(e *core.Engine, scope *core.StatementScope, s *pa
 	h := &extensionHost{Engine: e, Op: scope.Op, Auth: auth}
 	h.BeginStage(old.TargetNamespace)
 	h.predecessor = old
-	if s.Action == "schema" {
+	if s.Action == parser.AlterExtensionActionSchema {
 		return h.Stage, stageExtensionSchemaLocked(h, old, s.Schema)
 	}
 	if err := auth.View.Check(auth, access.Requirement{Object: auth.Owner.Domain.Ref(auth.Catalog.Epoch(), old.Address()), OwnerOnly: true, OwnerNoun: "extension"}); err != nil {
@@ -67,7 +67,7 @@ func stageExtensionAlterLocked(e *core.Engine, scope *core.StatementScope, s *pa
 	if err := extensionMemberAuthority(host, auth, root, s.Member); err != nil {
 		return h.Stage, err
 	}
-	if s.Action == "add" && root.Address() == old.TargetNamespace {
+	if s.Action == parser.AlterExtensionActionAdd && root.Address() == old.TargetNamespace {
 		return h.Stage, extensionAlterError("55000", fmt.Sprintf("cannot add schema %q to extension %q because the schema contains the extension", root.Name(), old.Name()))
 	}
 	closure, err := catalog.ExtensionMemberClosure(auth.Catalog, root)
@@ -76,14 +76,14 @@ func stageExtensionAlterLocked(e *core.Engine, scope *core.StatementScope, s *pa
 	}
 	for _, d := range closure {
 		parent := catalog.ExtensionMembership(d)
-		if s.Action == "add" && parent == (ids.ObjectAddress{}) || s.Action == "drop" && parent == old.Address() {
+		if s.Action == parser.AlterExtensionActionAdd && parent == (ids.ObjectAddress{}) || s.Action == parser.AlterExtensionActionDrop && parent == old.Address() {
 			continue
 		}
 		description, err := host.DependencyObject(auth, d.Address())
 		if err != nil {
 			return h.Stage, err
 		}
-		if s.Action == "add" {
+		if s.Action == parser.AlterExtensionActionAdd {
 			incumbent, ok := auth.Catalog.Extension(parent)
 			if !ok {
 				return h.Stage, fmt.Errorf("stuntgres: missing incumbent extension")
@@ -97,13 +97,13 @@ func stageExtensionAlterLocked(e *core.Engine, scope *core.StatementScope, s *pa
 	// may retain history while the normal authorization/membership edits run.
 	replay := core.OperationReplayOrZero(scope.Op)
 	preserveHistory := e.ImportTargets != nil && replay.StagingEffects &&
-		replay.ExtensionMembershipReplayAction == s.Action &&
+		replay.ExtensionMembershipReplayAction == string(s.Action) &&
 		replay.ExtensionMembershipReplayRoot == auth.Owner.Domain.Ref(auth.Catalog.Epoch(), root.Address()) &&
 		replay.ExtensionMembershipReplayExtension == auth.Owner.Domain.Ref(auth.Catalog.Epoch(), old.Address())
 	next := *old
 	next.Members = slices.Clone(old.Members)
 	parent := old.Address()
-	if s.Action == "drop" {
+	if s.Action == parser.AlterExtensionActionDrop {
 		parent = ids.ObjectAddress{}
 	}
 	for _, d := range closure {
@@ -118,7 +118,7 @@ func stageExtensionAlterLocked(e *core.Engine, scope *core.StatementScope, s *pa
 		if err := h.Replace(replacement); err != nil {
 			return h.Stage, err
 		}
-		if s.Action == "add" {
+		if s.Action == parser.AlterExtensionActionAdd {
 			next.Members = append(next.Members, d.Address())
 			if !preserveHistory {
 				if err := recordExtensionMemberPrivileges(h.Stage, auth.Catalog, d); err != nil {

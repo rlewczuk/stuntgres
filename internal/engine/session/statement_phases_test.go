@@ -57,11 +57,11 @@ func TestExplicitUtilityRefusal(t *testing.T) {
 
 func TestDatabaseAlterClassification(t *testing.T) {
 	for _, stmt := range []*parser.AlterDatabaseStmt{
-		{Action: "rename"},
-		{Action: "refresh"},
-		{Action: "options", Options: []parser.DatabaseOption{{Name: "is_template", Value: "true"}}},
-		{Action: "options", Options: []parser.DatabaseOption{{Name: "tablespace", Value: "pg_default"}}},
-		{Action: "tablespace", Tablespace: "pg_default"},
+		{Action: parser.AlterDatabaseStmtActionRename},
+		{Action: parser.AlterDatabaseStmtActionRefresh},
+		{Action: parser.AlterDatabaseStmtActionOptions, Options: []parser.DatabaseOption{{Name: "is_template", Value: "true"}}},
+		{Action: parser.AlterDatabaseStmtActionOptions, Options: []parser.DatabaseOption{{Name: "tablespace", Value: "pg_default"}}},
+		{Action: parser.AlterDatabaseStmtActionTablespace, Tablespace: "pg_default"},
 	} {
 		if !ExplicitUtility(stmt) || TransactionalSchemaUtility(stmt) == stmt.SetsTablespace() {
 			t.Fatal("database utility classification", stmt)

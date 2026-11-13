@@ -7,7 +7,7 @@ import (
 
 func (s *StatementScope) partitionIndexTransaction(stmt parser.Statement) bool {
 	if v, ok := stmt.(*parser.AlterIndex); ok {
-		return v.Action == "attach"
+		return v.Action == parser.AlterIndexActionAttach
 	}
 	drop, ok := stmt.(*parser.DropIndex)
 	if !ok || drop.Concurrent.Character != 0 {

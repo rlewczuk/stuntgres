@@ -224,7 +224,7 @@ func ExecuteSequenceDDL(e *core.Engine, scope *core.StatementScope, stmt parser.
 			return core.Result{}, err
 		}
 		mode := lock.ShareRowExclusive
-		if s.Action == "rename" || s.Action == "schema" {
+		if s.Action == parser.AlterSequenceActionRename || s.Action == parser.AlterSequenceActionSchema {
 			mode = lock.AccessExclusive
 		}
 		if err = scope.AcquireSequence(ref, mode, true); err != nil {
@@ -245,7 +245,7 @@ func ExecuteSequenceDDL(e *core.Engine, scope *core.StatementScope, stmt parser.
 			return core.Result{}, err
 		}
 		var ownerTarget authorization.PrincipalRef
-		if s.Action == "owner" {
+		if s.Action == parser.AlterSequenceActionOwner {
 			ownerTarget, err = access.SchemaOwner(auth.View, s.Target.Text, s.OwnerIdentity)
 			if err != nil {
 				return core.Result{}, err
@@ -294,14 +294,14 @@ func ExecuteSequenceDDL(e *core.Engine, scope *core.StatementScope, stmt parser.
 			return core.Result{}, err
 		}
 		switch s.Action {
-		case "rename":
+		case parser.AlterSequenceActionRename:
 			d.ObjectName = s.Target.Text
-		case "logged", "unlogged":
+		case parser.AlterSequenceActionLogged, parser.AlterSequenceActionUnlogged:
 			if old.Sequence.Persistence == "temporary" {
 				return core.Result{}, sequence.TemporaryLoggedError(old, auth.Catalog.MustNamespace(old.Namespace()).Name())
 			}
-			options.Persistence = s.Action
-		case "owner":
+			options.Persistence = string(s.Action)
+		case parser.AlterSequenceActionOwner:
 			target := ownerTarget
 			if options.Owned != (ids.ObjectAddress{}) {
 				a := options.Owned
@@ -326,7 +326,7 @@ func ExecuteSequenceDDL(e *core.Engine, scope *core.StatementScope, stmt parser.
 			}
 			d.Owner = target
 			d.Security.ACL = authorization.SchemaACLOwner(d.Security.ACL, old.Owner, d.Owner)
-		case "schema":
+		case parser.AlterSequenceActionSchema:
 			if options.Owned != (ids.ObjectAddress{}) {
 				a := options.Owned
 				a.SubID = 0
@@ -355,7 +355,7 @@ func ExecuteSequenceDDL(e *core.Engine, scope *core.StatementScope, stmt parser.
 			}
 			d.ObjectNamespace = ns.Address
 		}
-		effects := sequence.AlterEffects(old, &d, s.Options, s.Action)
+		effects := sequence.AlterEffects(old, &d, s.Options, string(s.Action))
 		if effects.PlanStamp {
 			d.SequencePlanStamp = rev
 		}

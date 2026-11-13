@@ -7,15 +7,18 @@ import (
 )
 
 func TestPublicationGrammar(t *testing.T) {
-	for _, tc := range []struct{ query, action string }{
-		{`CREATE PUBLICATION "P雪" FOR TABLE ONLY s.t(b,a) WHERE (a>0), s.u *, TABLES IN SCHEMA s,CURRENT_SCHEMA WITH(publish='insert',publish_via_partition_root)`, "create"},
-		{`CREATE PUBLICATION p`, "create"}, {`CREATE PUBLICATION p FOR ALL TABLES WITH(publish_generated_columns=stored)`, "create"},
-		{`ALTER PUBLICATION p ADD TABLE t WHERE (CASE WHEN a IS NULL THEN false ELSE a>0 END), TABLES IN SCHEMA s`, "add"},
-		{`ALTER PUBLICATION p SET TABLE ONLY (t)(b,a)`, "set"}, {`ALTER PUBLICATION p DROP TABLE t`, "remove"},
-		{`ALTER PUBLICATION p DROP TABLES IN SCHEMA CURRENT_SCHEMA`, "remove"},
-		{`ALTER PUBLICATION p SET(publish='insert',publish='delete')`, "options"},
-		{`ALTER PUBLICATION p OWNER TO CURRENT_USER`, "owner"}, {`ALTER PUBLICATION p RENAME TO "P 2"`, "rename"},
-		{`DROP PUBLICATION IF EXISTS p,q CASCADE`, "drop"},
+	for _, tc := range []struct {
+		query  string
+		action PublicationAction
+	}{
+		{`CREATE PUBLICATION "P雪" FOR TABLE ONLY s.t(b,a) WHERE (a>0), s.u *, TABLES IN SCHEMA s,CURRENT_SCHEMA WITH(publish='insert',publish_via_partition_root)`, PublicationActionCreate},
+		{`CREATE PUBLICATION p`, PublicationActionCreate}, {`CREATE PUBLICATION p FOR ALL TABLES WITH(publish_generated_columns=stored)`, PublicationActionCreate},
+		{`ALTER PUBLICATION p ADD TABLE t WHERE (CASE WHEN a IS NULL THEN false ELSE a>0 END), TABLES IN SCHEMA s`, PublicationActionAdd},
+		{`ALTER PUBLICATION p SET TABLE ONLY (t)(b,a)`, PublicationActionSet}, {`ALTER PUBLICATION p DROP TABLE t`, PublicationActionRemove},
+		{`ALTER PUBLICATION p DROP TABLES IN SCHEMA CURRENT_SCHEMA`, PublicationActionRemove},
+		{`ALTER PUBLICATION p SET(publish='insert',publish='delete')`, PublicationActionOptions},
+		{`ALTER PUBLICATION p OWNER TO CURRENT_USER`, PublicationActionOwner}, {`ALTER PUBLICATION p RENAME TO "P 2"`, PublicationActionRename},
+		{`DROP PUBLICATION IF EXISTS p,q CASCADE`, PublicationActionDrop},
 	} {
 		nodes, err := Parse(tc.query)
 		if err != nil || len(nodes) != 1 {
@@ -35,13 +38,13 @@ func TestPublicationGrammar(t *testing.T) {
 				t.Fatal("position provenance", pos)
 			}
 		}
-		if s.Action == "owner" && (!s.OwnerIdentity || s.Target.Text != "current_user") {
+		if s.Action == PublicationActionOwner && (!s.OwnerIdentity || s.Target.Text != "current_user") {
 			t.Fatal(s)
 		}
-		if s.Action == "drop" && (!s.IfExists || len(s.Names) != 2 || s.Mode != DropCascade) {
+		if s.Action == PublicationActionDrop && (!s.IfExists || len(s.Names) != 2 || s.Mode != DropCascade) {
 			t.Fatal(s)
 		}
-		if s.Action == "options" && (len(s.Options) != 2 || s.Options[0].Name.Text != s.Options[1].Name.Text) {
+		if s.Action == PublicationActionOptions && (len(s.Options) != 2 || s.Options[0].Name.Text != s.Options[1].Name.Text) {
 			t.Fatal("duplicate option erased", s)
 		}
 	}

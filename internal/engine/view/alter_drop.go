@@ -23,7 +23,7 @@ func AlterChange(a ddl.Allocator, catalogView catalog.Read, old *catalog.Relatio
 	changed := true
 	var extension *catalog.Extension
 	switch s.Action {
-	case "depends", "no_depends":
+	case parser.AlterViewActionDepends, parser.AlterViewActionNoDepends:
 		address, exists := catalogView.LookupName(ids.NameKey{ClassID: ids.ExtensionClassID, Name: s.Target.Text})
 		if !exists {
 			return nil, nil, sqlstate.New("42704", fmt.Sprintf(`extension "%s" does not exist`, s.Target.Text))
@@ -34,7 +34,7 @@ func AlterChange(a ddl.Allocator, catalogView catalog.Read, old *catalog.Relatio
 		}
 		slot := sort.Search(len(old.AutoExtensions), func(i int) bool { return old.AutoExtensions[i].ObjectID >= address.ObjectID })
 		present := slot < len(old.AutoExtensions) && old.AutoExtensions[slot] == address
-		changed = present == (s.Action == "no_depends")
+		changed = present == (s.Action == parser.AlterViewActionNoDepends)
 		if changed {
 			if present {
 				next.AutoExtensions = make([]ids.ObjectAddress, len(old.AutoExtensions)-1)
@@ -47,7 +47,7 @@ func AlterChange(a ddl.Allocator, catalogView catalog.Read, old *catalog.Relatio
 				copy(next.AutoExtensions[slot+1:], old.AutoExtensions[slot:])
 			}
 		}
-	case "set", "reset":
+	case parser.AlterViewActionSet, parser.AlterViewActionReset:
 		altered, err := alterViewOptions(old, s)
 		if err != nil {
 			return nil, nil, err
@@ -71,7 +71,7 @@ func AlterChange(a ddl.Allocator, catalogView catalog.Read, old *catalog.Relatio
 // and checks a resulting check option.
 func alterViewOptions(old *catalog.Relation, s *parser.AlterView) (*stored.View, error) {
 	definition := stored.ViewOf(old).Parts()
-	if s.Action == "set" {
+	if s.Action == parser.AlterViewActionSet {
 		barrier, invoker, mode, err := stored.ViewOptions(s.Options)
 		if err != nil {
 			return nil, err
@@ -101,7 +101,7 @@ func alterViewOptions(old *catalog.Relation, s *parser.AlterView) (*stored.View,
 			}
 		}
 	}
-	definition.Options = TransformViewOptions(stored.ViewOf(old).Options(), s.Options, s.Action == "reset")
+	definition.Options = TransformViewOptions(stored.ViewOf(old).Options(), s.Options, s.Action == parser.AlterViewActionReset)
 	altered := stored.NewView(definition)
 	if altered.CheckOption() != stored.CheckNone {
 		if err := stored.ValidateViewCheckDeclaration(altered); err != nil {

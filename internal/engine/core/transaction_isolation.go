@@ -361,7 +361,7 @@ func transactionalIndexMaintenance(stmt parser.Statement) bool {
 	case *parser.DropIndex:
 		return s.Concurrent.Character == 0
 	case *parser.AlterIndex:
-		return s.Action == "rename" || s.Action == "set" || s.Action == "reset"
+		return s.Action == parser.AlterIndexActionRename || s.Action == parser.AlterIndexActionSet || s.Action == parser.AlterIndexActionReset
 	}
 	return false
 }

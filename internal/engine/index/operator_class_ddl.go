@@ -44,20 +44,20 @@ func StageAlterOperatorClass(h FamilyDDLHost, auth ddl.Authority, s *parser.Alte
 	if err != nil {
 		return err
 	}
-	if s.Action != "schema" {
+	if s.Action != parser.AlterOperatorClassActionSchema {
 		if err = classOwner(h, auth, d); err != nil {
 			return err
 		}
 	}
 	next := *d
 	switch s.Action {
-	case "rename":
+	case parser.AlterOperatorClassActionRename:
 		// Released rename requires CREATE in the current namespace as well as ownership.
 		if err = h.CheckCreateIn(auth, ddl.ObjectRef(h, auth, d.Namespace())); err != nil {
 			return err
 		}
 		next.ObjectName = s.Target.Text
-	case "owner":
+	case parser.AlterOperatorClassActionOwner:
 		v := h.AccessView(auth)
 		owner, e := access.SchemaOwner(v, s.Target.Text, s.OwnerIdentity)
 		if e != nil {
@@ -67,7 +67,7 @@ func StageAlterOperatorClass(h FamilyDDLHost, auth ddl.Authority, s *parser.Alte
 			return err
 		}
 		next.Owner = owner
-	case "schema":
+	case parser.AlterOperatorClassActionSchema:
 		ns, a, e := h.CreationNamespace(auth, parser.ObjectName{Parts: []parser.Identifier{s.Target, {Text: d.Name()}}})
 		if e != nil {
 			return e

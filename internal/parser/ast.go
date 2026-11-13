@@ -49,10 +49,20 @@ type DropDatabaseStmt struct {
 
 func (*DropDatabaseStmt) statement() {}
 
+type AlterDatabaseStmtAction string
+
+const (
+	AlterDatabaseStmtActionEmpty      AlterDatabaseStmtAction = ""
+	AlterDatabaseStmtActionRename     AlterDatabaseStmtAction = "rename"
+	AlterDatabaseStmtActionOptions    AlterDatabaseStmtAction = "options"
+	AlterDatabaseStmtActionTablespace AlterDatabaseStmtAction = "tablespace"
+	AlterDatabaseStmtActionRefresh    AlterDatabaseStmtAction = "refresh"
+)
+
 // AlterDatabaseStmt retains syntax only. OWNER uses AlterOwner instead.
 type AlterDatabaseStmt struct {
 	Name       string
-	Action     string // rename, options, tablespace, refresh
+	Action     AlterDatabaseStmtAction // rename, options, tablespace, refresh
 	NewName    string
 	Options    []DatabaseOption
 	Tablespace string
@@ -62,7 +72,7 @@ type AlterDatabaseStmt struct {
 func (*AlterDatabaseStmt) statement() {}
 
 func (s *AlterDatabaseStmt) SetsTablespace() bool {
-	if s.Action == "tablespace" {
+	if s.Action == AlterDatabaseStmtActionTablespace {
 		return true
 	}
 	for _, option := range s.Options {
@@ -118,10 +128,18 @@ type Checkpoint struct {
 
 func (*Checkpoint) statement() {}
 
+type AlterSystemAction string
+
+const (
+	AlterSystemActionSet      AlterSystemAction = "SET"
+	AlterSystemActionReset    AlterSystemAction = "RESET"
+	AlterSystemActionResetAll AlterSystemAction = "RESET ALL"
+)
+
 // AlterSystem is syntax-only external configuration, never a session setting.
 // Values are deliberately not retained or normalized.
 type AlterSystem struct {
-	Action  string // SET, RESET, or RESET ALL.
+	Action  AlterSystemAction // SET, RESET, or RESET ALL.
 	Name    Identifier
 	Default bool
 	Pos     Position
@@ -158,11 +176,19 @@ type DropTablespace struct {
 
 func (*DropTablespace) statement() {}
 
+type AlterTriggerAction string
+
+const (
+	AlterTriggerActionRename    AlterTriggerAction = "rename"
+	AlterTriggerActionDepends   AlterTriggerAction = "depends"
+	AlterTriggerActionNoDepends AlterTriggerAction = "no_depends"
+)
+
 // Trigger lifecycle identities are local names qualified by their owning relation.
 type AlterTrigger struct {
 	Name   Identifier
 	Table  ObjectName
-	Action string
+	Action AlterTriggerAction
 	Target Identifier
 	Pos    Position
 }
@@ -405,9 +431,17 @@ type ExtensionMemberTarget struct {
 	Method           Identifier
 }
 
+type AlterExtensionAction string
+
+const (
+	AlterExtensionActionSchema AlterExtensionAction = "schema"
+	AlterExtensionActionAdd    AlterExtensionAction = "add"
+	AlterExtensionActionDrop   AlterExtensionAction = "drop"
+)
+
 type AlterExtension struct {
 	Name   Identifier
-	Action string
+	Action AlterExtensionAction
 	Schema Identifier
 	Member ExtensionMemberTarget
 	Pos    Position
@@ -906,9 +940,22 @@ type CreateView struct {
 
 func (*CreateView) statement() {}
 
+type AlterViewAction string
+
+const (
+	AlterViewActionRename    AlterViewAction = "rename"
+	AlterViewActionColumn    AlterViewAction = "column"
+	AlterViewActionOwner     AlterViewAction = "owner"
+	AlterViewActionSchema    AlterViewAction = "schema"
+	AlterViewActionSet       AlterViewAction = "set"
+	AlterViewActionReset     AlterViewAction = "reset"
+	AlterViewActionDepends   AlterViewAction = "depends"
+	AlterViewActionNoDepends AlterViewAction = "no_depends"
+)
+
 type AlterView struct {
 	Name                    ObjectName
-	Action                  string
+	Action                  AlterViewAction
 	Column, Target          Identifier
 	Options                 []ViewOption
 	OwnerIdentity, IfExists bool
@@ -945,10 +992,21 @@ type CreateSequence struct {
 
 func (*CreateSequence) statement() {}
 
+type AlterSequenceAction string
+
+const (
+	AlterSequenceActionEmpty    AlterSequenceAction = ""
+	AlterSequenceActionRename   AlterSequenceAction = "rename"
+	AlterSequenceActionOwner    AlterSequenceAction = "owner"
+	AlterSequenceActionSchema   AlterSequenceAction = "schema"
+	AlterSequenceActionLogged   AlterSequenceAction = "logged"
+	AlterSequenceActionUnlogged AlterSequenceAction = "unlogged"
+)
+
 type AlterSequence struct {
 	Name          ObjectName
 	Options       []SequenceOption
-	Action        string
+	Action        AlterSequenceAction
 	Target        Identifier
 	OwnerIdentity bool
 	IfExists      bool

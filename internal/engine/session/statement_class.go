@@ -21,9 +21,9 @@ func ModifyingTag(stmt parser.Statement) string {
 		return "CLUSTER"
 	case *parser.Publication:
 		switch stmt.(*parser.Publication).Action {
-		case "create":
+		case parser.PublicationActionCreate:
 			return "CREATE PUBLICATION"
-		case "drop":
+		case parser.PublicationActionDrop:
 			return "DROP PUBLICATION"
 		default:
 			return "ALTER PUBLICATION"

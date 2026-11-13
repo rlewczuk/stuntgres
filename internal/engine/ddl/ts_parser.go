@@ -153,7 +153,7 @@ func StageAlterParser(h ParserHost, auth Authority, s *parser.AlterParser) error
 		return err
 	}
 	d := raw.(*catalog.TSParser)
-	if s.Action == "schema" {
+	if s.Action == parser.AlterParserActionSchema {
 		dest, err := h.ParserSchemaNamespace(auth, parser.ObjectName{Parts: []parser.Identifier{s.Target, {Text: d.Name()}}})
 		if err != nil {
 			return err
@@ -163,7 +163,7 @@ func StageAlterParser(h ParserHost, auth Authority, s *parser.AlterParser) error
 		}
 	}
 	verb := "rename"
-	if s.Action == "schema" {
+	if s.Action == parser.AlterParserActionSchema {
 		verb = "set schema of"
 	}
 	if err = parserSuperuser(h, auth, verb, d); err != nil {
@@ -172,9 +172,9 @@ func StageAlterParser(h ParserHost, auth Authority, s *parser.AlterParser) error
 	h.AddDomainBase(d)
 	next := *d
 	switch s.Action {
-	case "rename":
+	case parser.AlterParserActionRename:
 		next.ObjectName = s.Target.Text
-	case "schema":
+	case parser.AlterParserActionSchema:
 		dest, newAuth, err := h.CreationNamespace(auth, parser.ObjectName{Parts: []parser.Identifier{s.Target, {Text: d.Name()}}})
 		if err != nil {
 			return err

@@ -202,8 +202,8 @@ func TestTSParserStaging(t *testing.T) {
 	before := e.CatalogRead()
 	original := before.MustTSParser(d.Address())
 	for _, s := range []*parser.AlterParser{
-		{Name: enginetest.ConfigName("parser_unit"), Action: "rename", Target: parser.Identifier{Text: "parser_new"}},
-		{Name: enginetest.ConfigName("parser_new"), Action: "schema", Target: parser.Identifier{Text: "pg_catalog"}},
+		{Name: enginetest.ConfigName("parser_unit"), Action: parser.AlterParserActionRename, Target: parser.Identifier{Text: "parser_new"}},
+		{Name: enginetest.ConfigName("parser_new"), Action: parser.AlterParserActionSchema, Target: parser.Identifier{Text: "pg_catalog"}},
 	} {
 		stage, err = parserStage(t, e, op, s)
 		if err != nil {
@@ -246,7 +246,7 @@ func TestTSParserStaging(t *testing.T) {
 	if !errors.Is(err, context.Canceled) || e.CatalogRead().State() != incumbent.State() {
 		t.Fatal("canceled parser published", err)
 	}
-	seedStage, err := parserStage(t, e, op, &parser.AlterParser{Name: enginetest.ConfigName("default"), Action: "rename", Target: parser.Identifier{Text: "seed_current"}})
+	seedStage, err := parserStage(t, e, op, &parser.AlterParser{Name: enginetest.ConfigName("default"), Action: parser.AlterParserActionRename, Target: parser.Identifier{Text: "seed_current"}})
 	if err != nil {
 		t.Fatal(err)
 	}

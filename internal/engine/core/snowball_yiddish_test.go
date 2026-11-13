@@ -177,7 +177,7 @@ func TestSnowballYiddishPublication(t *testing.T) {
 			defer done()
 			var stmt parser.Statement = &parser.CreateDictionary{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "yiddish_pending"}}}, Options: []parser.DictionaryOption{{CollationOption: parser.CollationOption{Name: parser.Identifier{Text: "template"}, Value: "snowball"}, Supplied: true}, {CollationOption: parser.CollationOption{Name: parser.Identifier{Text: "language"}, Value: "yiddish"}, Supplied: true}}}
 			if fence == "original" {
-				stmt = &parser.AlterDictionary{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "yiddish_publication"}}}, Action: "options", Options: []parser.DictionaryOption{{CollationOption: parser.CollationOption{Name: parser.Identifier{Text: "stopwords"}}, Supplied: false}}}
+				stmt = &parser.AlterDictionary{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "yiddish_publication"}}}, Action: parser.AlterDictionaryActionOptions, Options: []parser.DictionaryOption{{CollationOption: parser.CollationOption{Name: parser.Identifier{Text: "stopwords"}}, Supplied: false}}}
 			}
 			stage, p := dictionaryUnitPrepare(t, e, op, stmt)
 			defer e.DiscardCatalogStage(stage)

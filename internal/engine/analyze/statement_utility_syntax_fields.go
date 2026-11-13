@@ -1646,7 +1646,7 @@ func (j *StatementJumble) utilitySyntaxFields(node any, anchor *int) bool {
 		j.text("ForeignOption")
 		j.utilitySyntax(&n.Name, anchor)
 		j.text(n.Value)
-		j.text(n.Action)
+		j.text(string(n.Action))
 	case parser.ForeignOption:
 		return j.utilitySyntaxFields(&n, anchor)
 	case *parser.ForeignSupportOption:

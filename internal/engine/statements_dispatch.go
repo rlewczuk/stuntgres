@@ -93,7 +93,7 @@ func (familyStatements) Execute(e *core.Engine, scope *core.StatementScope, stmt
 	case *parser.ReassignOwned, *parser.DropOwned:
 		return dispatched(rolecmds.ExecuteOwned(e, scope, stmt, count))
 	case *parser.AlterView:
-		if owner := stmt.(*parser.AlterView); owner.Action == "owner" {
+		if owner := stmt.(*parser.AlterView); owner.Action == parser.AlterViewActionOwner {
 			kind := "view"
 			if owner.Materialized {
 				kind = "materialized view"

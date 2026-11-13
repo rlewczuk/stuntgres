@@ -11,7 +11,7 @@ import (
 // by TestReferenceOperatorFamilySmoke and SecondaryUniqueness.
 // https://www.postgresql.org/docs/18/sql-alteropfamily.html
 func TestOperatorFamilyParser(t *testing.T) {
-	for _, action := range []string{"ADD", "DROP"} {
+	for i, action := range []string{"ADD", "DROP"} {
 		query := "/*é*/ ALTER OPERATOR FAMILY public.family_probe USING btree " + action + " "
 		if action == "ADD" {
 			query += "OPERATOR 1 pg_catalog.<(integer,integer), OPERATOR 2 pg_catalog.<=(integer,integer) FOR SEARCH, FUNCTION 1 pg_catalog.btint4cmp(integer,integer)"
@@ -23,7 +23,7 @@ func TestOperatorFamilyParser(t *testing.T) {
 			t.Fatal(action, statements, err)
 		}
 		node, ok := statements[0].(*AlterOperatorFamily)
-		if !ok || node.Action != strings.ToLower(action) || node.Method.Text != "btree" || len(node.Items) != 3 {
+		if !ok || node.Action != [2]AlterOperatorFamilyAction{AlterOperatorFamilyActionAdd, AlterOperatorFamilyActionDrop}[i] || node.Method.Text != "btree" || len(node.Items) != 3 {
 			t.Fatalf("%s AST: %#v", action, statements[0])
 		}
 		for i, spelling := range []string{"OPERATOR 1", "OPERATOR 2", "FUNCTION 1"} {

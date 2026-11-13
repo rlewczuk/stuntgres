@@ -19,7 +19,7 @@ func TestEventTriggerParser(t *testing.T) {
 	}
 	for i, want := range []byte{'D', 'O'} {
 		alter, ok := statements[i+1].(*AlterEventTrigger)
-		if !ok || alter.Name.Text != "Event Name" || alter.Action != "state" || alter.FiringMode != want || alter.Pos.Character <= 1 {
+		if !ok || alter.Name.Text != "Event Name" || alter.Action != AlterEventTriggerActionState || alter.FiringMode != want || alter.Pos.Character <= 1 {
 			t.Fatal("lost bounded state declaration", statements[i+1])
 		}
 	}
@@ -51,17 +51,19 @@ func TestEventTriggerParser(t *testing.T) {
 		}
 	}
 	for _, tc := range []struct {
-		sql, action, target string
-		mode                byte
-		identity            bool
+		sql      string
+		action   AlterEventTriggerAction
+		target   string
+		mode     byte
+		identity bool
 	}{
-		{`ALTER EVENT TRIGGER "Event Name" ENABLE ALWAYS`, "state", "", 'A', false},
-		{`ALTER EVENT TRIGGER "Event Name" ENABLE REPLICA`, "state", "", 'R', false},
-		{`ALTER EVENT TRIGGER "Event Name" RENAME TO "New Name"`, "rename", "New Name", 0, false},
-		{`ALTER EVENT TRIGGER "Event Name" OWNER TO CURRENT_ROLE`, "owner", "current_role", 0, true},
-		{`ALTER EVENT TRIGGER "Event Name" OWNER TO CURRENT_USER`, "owner", "current_user", 0, true},
-		{`ALTER EVENT TRIGGER "Event Name" OWNER TO SESSION_USER`, "owner", "session_user", 0, true},
-		{`ALTER EVENT TRIGGER "Event Name" OWNER TO "CURRENT_USER"`, "owner", "CURRENT_USER", 0, false},
+		{`ALTER EVENT TRIGGER "Event Name" ENABLE ALWAYS`, AlterEventTriggerActionState, "", 'A', false},
+		{`ALTER EVENT TRIGGER "Event Name" ENABLE REPLICA`, AlterEventTriggerActionState, "", 'R', false},
+		{`ALTER EVENT TRIGGER "Event Name" RENAME TO "New Name"`, AlterEventTriggerActionRename, "New Name", 0, false},
+		{`ALTER EVENT TRIGGER "Event Name" OWNER TO CURRENT_ROLE`, AlterEventTriggerActionOwner, "current_role", 0, true},
+		{`ALTER EVENT TRIGGER "Event Name" OWNER TO CURRENT_USER`, AlterEventTriggerActionOwner, "current_user", 0, true},
+		{`ALTER EVENT TRIGGER "Event Name" OWNER TO SESSION_USER`, AlterEventTriggerActionOwner, "session_user", 0, true},
+		{`ALTER EVENT TRIGGER "Event Name" OWNER TO "CURRENT_USER"`, AlterEventTriggerActionOwner, "CURRENT_USER", 0, false},
 	} {
 		nodes, err := Parse(tc.sql)
 		if err != nil || len(nodes) != 1 {

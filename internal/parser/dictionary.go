@@ -9,10 +9,20 @@ type CreateDictionary struct {
 	Options []DictionaryOption
 	Pos     Position
 }
+
+type AlterDictionaryAction string
+
+const (
+	AlterDictionaryActionOptions AlterDictionaryAction = "options"
+	AlterDictionaryActionRename  AlterDictionaryAction = "rename"
+	AlterDictionaryActionSchema  AlterDictionaryAction = "schema"
+	AlterDictionaryActionOwner   AlterDictionaryAction = "owner"
+)
+
 type AlterDictionary struct {
 	Name          ObjectName
 	Options       []DictionaryOption
-	Action        string
+	Action        AlterDictionaryAction
 	Target        Identifier
 	OwnerIdentity bool
 	Pos           Position

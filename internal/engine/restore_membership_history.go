@@ -28,7 +28,7 @@ func clearRestoreMembershipHistory(op *session.Operation) {
 func prepareRestoreMembershipHistory(r *restoreRun, op *session.Operation, stmt parser.Statement) error {
 	clearRestoreMembershipHistory(op)
 	s, ok := stmt.(*parser.AlterExtension)
-	if !ok || len(r.extensionOwners) == 0 || s.Action != "add" && s.Action != "drop" {
+	if !ok || len(r.extensionOwners) == 0 || s.Action != parser.AlterExtensionActionAdd && s.Action != parser.AlterExtensionActionDrop {
 		return nil
 	}
 	e := r.stage
@@ -44,10 +44,10 @@ func prepareRestoreMembershipHistory(r *restoreRun, op *session.Operation, stmt 
 	}
 	host := schemacmds.RoutineHost{DDLHost: core.DDLHost{E: e, Op: op}}
 	root, err := regobj.ResolveExtensionMember(host, auth, s.Member, op.Session.DatabaseName)
-	if err != nil || !control.NativeMembershipHistoryReplay(auth.Catalog, r.extensionOwners, root, ext, s.Action) {
+	if err != nil || !control.NativeMembershipHistoryReplay(auth.Catalog, r.extensionOwners, root, ext, string(s.Action)) {
 		return nil
 	}
-	key := restoreMembershipHistoryKey{root: auth.Ref(root.Address()), extension: auth.Ref(ext.Address()), action: s.Action}
+	key := restoreMembershipHistoryKey{root: auth.Ref(root.Address()), extension: auth.Ref(ext.Address()), action: string(s.Action)}
 	if r.membershipHistoryRepairs[key] {
 		return nil
 	}
@@ -58,6 +58,6 @@ func prepareRestoreMembershipHistory(r *restoreRun, op *session.Operation, stmt 
 	replay := core.OperationReplay(op)
 	replay.ExtensionMembershipReplayRoot = key.root
 	replay.ExtensionMembershipReplayExtension = key.extension
-	replay.ExtensionMembershipReplayAction = s.Action
+	replay.ExtensionMembershipReplayAction = string(s.Action)
 	return nil
 }

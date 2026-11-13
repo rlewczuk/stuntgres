@@ -106,7 +106,7 @@ func StageAlterConversionLocked(h StageHost, auth ddl.Authority, s *parser.Alter
 	h.AddDomainBase(d)
 	view := h.AccessView(auth)
 	var target authorization.PrincipalRef
-	if s.Action == "owner" {
+	if s.Action == parser.AlterConversionActionOwner {
 		target, err = access.SchemaOwner(view, s.Target.Text, s.OwnerIdentity)
 		if err != nil {
 			return err
@@ -117,7 +117,7 @@ func StageAlterConversionLocked(h StageHost, auth ddl.Authority, s *parser.Alter
 		}
 	}
 	var destination ids.ObjectRef
-	if s.Action == "schema" {
+	if s.Action == parser.AlterConversionActionSchema {
 		destination, auth, err = h.CreationNamespace(auth, parser.ObjectName{Parts: []parser.Identifier{s.Target, {Text: d.Name()}}})
 		if err != nil {
 			return err
@@ -139,17 +139,17 @@ func StageAlterConversionLocked(h StageHost, auth ddl.Authority, s *parser.Alter
 	}
 	next := *d
 	switch s.Action {
-	case "rename":
+	case parser.AlterConversionActionRename:
 		if err = h.CheckCreateIn(auth, view.Owner.Domain.Ref(ref.Epoch, d.Namespace())); err != nil {
 			return err
 		}
 		next.ObjectName = s.Target.Text
-	case "schema":
+	case parser.AlterConversionActionSchema:
 		if err = h.CheckCreateIn(auth, destination); err != nil {
 			return err
 		}
 		next.ObjectNamespace = destination.Address
-	case "owner":
+	case parser.AlterConversionActionOwner:
 		if err = access.OwnershipEligibility(view, auth, target, d.Namespace()); err != nil {
 			return err
 		}
@@ -157,7 +157,7 @@ func StageAlterConversionLocked(h StageHost, auth ddl.Authority, s *parser.Alter
 	default:
 		return fmt.Errorf("stuntgres: invalid conversion alteration")
 	}
-	if address := h.Stage().LookupName(catalog.DescriptorNameKey(&next)); address != (ids.ObjectAddress{}) && (address != d.Address() || s.Action == "rename") {
+	if address := h.Stage().LookupName(catalog.DescriptorNameKey(&next)); address != (ids.ObjectAddress{}) && (address != d.Address() || s.Action == parser.AlterConversionActionRename) {
 		return sqlstate.New("42710", fmt.Sprintf(`conversion "%s" already exists in schema "%s"`, next.Name(), view.Catalog.Get(next.Namespace()).Name()))
 	}
 	// CREATE alone checks default-pair uniqueness; legal schema moves may leave

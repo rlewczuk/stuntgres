@@ -208,7 +208,7 @@ func TestRoleOwnershipSequenceDatabaseFence(t *testing.T) {
 					}
 					before = indexMaintenanceCapture(e)
 				}
-				syntax := &parser.AlterSequence{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "ownership_fence_seq"}}}, Action: "owner", Target: parser.Identifier{Text: "ownership_target"}}
+				syntax := &parser.AlterSequence{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "ownership_fence_seq"}}}, Action: parser.AlterSequenceActionOwner, Target: parser.Identifier{Text: "ownership_target"}}
 				if _, err := message.scope.Execute(syntax, 0, nil); err != nil {
 					t.Fatal("actual OWNER handler failed before publication gate", err)
 				}

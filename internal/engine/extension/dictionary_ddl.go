@@ -68,7 +68,7 @@ func dictionaryOwner(h DictionaryHost, auth ddl.Authority, d *catalog.TSDictiona
 // report the catalog-local name. SET SCHEMA checks its destination's CREATE
 // privilege before checking source ownership.
 func dictionaryAlterAuthority(h DictionaryHost, auth ddl.Authority, d *catalog.TSDictionary, s *parser.AlterDictionary) error {
-	if s.Action == "schema" {
+	if s.Action == parser.AlterDictionaryActionSchema {
 		destination, err := h.ExistingCreationNamespace(auth, parser.ObjectName{Parts: []parser.Identifier{s.Target, {Text: d.Name()}}})
 		if err != nil {
 			return err
@@ -78,7 +78,7 @@ func dictionaryAlterAuthority(h DictionaryHost, auth ddl.Authority, d *catalog.T
 		}
 	}
 	name := s.Name
-	if s.Action != "options" {
+	if s.Action != parser.AlterDictionaryActionOptions {
 		name = parser.ObjectName{Parts: []parser.Identifier{{Text: d.Name()}}}
 	}
 	return dictionaryOwner(h, auth, d, name)
@@ -140,7 +140,7 @@ func StageAlterDictionary(h DictionaryHost, auth ddl.Authority, s *parser.AlterD
 	next := *d
 	view := h.AccessView(auth)
 	switch s.Action {
-	case "options":
+	case parser.AlterDictionaryActionOptions:
 		next.Options = MergeDictionaryOptions(d.Options, dictionaryOptions(s.Options))
 		tmpl, ok := view.Catalog.TSTemplate(d.Template)
 		if !ok {
@@ -154,9 +154,9 @@ func StageAlterDictionary(h DictionaryHost, auth ddl.Authority, s *parser.AlterD
 			next.NormalizerNamespace = prepared.preparation.Thesaurus.Normalizer.Namespace()
 		}
 		h.AddDomainBase(tmpl)
-	case "rename":
+	case parser.AlterDictionaryActionRename:
 		next.ObjectName = s.Target.Text
-	case "schema":
+	case parser.AlterDictionaryActionSchema:
 		var dest ids.ObjectRef
 		dest, auth, err = h.CreationNamespace(auth, parser.ObjectName{Parts: []parser.Identifier{s.Target, {Text: d.Name()}}})
 		if err != nil {
@@ -167,7 +167,7 @@ func StageAlterDictionary(h DictionaryHost, auth ddl.Authority, s *parser.AlterD
 		}
 		next.ObjectNamespace = dest.Address
 		view = h.AccessView(auth)
-	case "owner":
+	case parser.AlterDictionaryActionOwner:
 		var owner authorization.PrincipalRef
 		owner, err = access.SchemaOwner(view, s.Target.Text, s.OwnerIdentity)
 		if err != nil {

@@ -50,7 +50,7 @@ func TestRoleOwnershipMaterializedGrammar(t *testing.T) {
 				t.Fatal(prefix, operand, statements, err)
 			}
 			stmt, ok := statements[0].(*AlterView)
-			if !ok || !stmt.Materialized || stmt.Action != "owner" || stmt.IfExists != strings.Contains(prefix, "IF EXISTS") || len(stmt.Name.Parts) != 2 || stmt.Name.Parts[0].Text != "public" || stmt.Name.Parts[1].Text != "t" || stmt.Pos.Offset != 0 || stmt.Target.Pos.Offset != len(prefix) {
+			if !ok || !stmt.Materialized || stmt.Action != AlterViewActionOwner || stmt.IfExists != strings.Contains(prefix, "IF EXISTS") || len(stmt.Name.Parts) != 2 || stmt.Name.Parts[0].Text != "public" || stmt.Name.Parts[1].Text != "t" || stmt.Pos.Offset != 0 || stmt.Target.Pos.Offset != len(prefix) {
 				t.Fatal(prefix, operand, statements)
 			}
 			identity := operand[0] != '"'

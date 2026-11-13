@@ -90,7 +90,7 @@ func StageCreateOperatorClass(h FamilyDDLHost, auth ddl.Authority, s *parser.Cre
 		}
 		return ddl.CreateCommand(h.Stage(), "CREATE OPERATOR CLASS", class)
 	}
-	return stageOperatorMembers(h, auth, family, &parser.AlterOperatorFamily{Name: s.Name, Method: s.Method, Action: "add", Items: s.Items}, physical, class, beforeStore)
+	return stageOperatorMembers(h, auth, family, &parser.AlterOperatorFamily{Name: s.Name, Method: s.Method, Action: parser.AlterOperatorFamilyActionAdd, Items: s.Items}, physical, class, beforeStore)
 }
 
 func classMemberCollision(d catalog.Descriptor) error {

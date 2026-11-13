@@ -28,7 +28,7 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func materializedAlterUnit(t *testing.T, e *core.Engine, op *session.Operation, d *catalog.Relation, action, target string) error {
+func materializedAlterUnit(t *testing.T, e *core.Engine, op *session.Operation, d *catalog.Relation, action parser.AlterViewAction, target string) error {
 	t.Helper()
 	return extensionUnitExecute(t, e, op, &parser.AlterView{Materialized: true, Name: parser.ObjectName{Parts: []parser.Identifier{{Text: d.Name()}}}, Action: action, Target: parser.Identifier{Text: target}})
 }
@@ -45,7 +45,7 @@ func TestMaterializedAlterIdentity(t *testing.T) {
 	defer done()
 	store := e.Storage.Relations[d.Address()]
 	rule, rowType := stored.ViewOf(d).RuleOID(), d.RowType
-	if err := materializedAlterUnit(t, e, op, d, "rename", "saved"); err != nil {
+	if err := materializedAlterUnit(t, e, op, d, parser.AlterViewActionRename, "saved"); err != nil {
 		t.Fatal(err)
 	}
 	next := e.Catalog.State.MustRelation(d.Address())
@@ -71,7 +71,7 @@ func TestMaterializedAlterOwnerAttachments(t *testing.T) {
 	rowACL, arrayACL := oldRow.ACL, oldArray.ACL
 	rowACL.Entries = slices.Clone(rowACL.Entries)
 	arrayACL.Entries = slices.Clone(arrayACL.Entries)
-	stmt := &parser.AlterView{Materialized: true, Name: parser.ObjectName{Parts: []parser.Identifier{{Text: d.Name()}}}, Action: "owner", Target: parser.Identifier{Text: "mv_next"}}
+	stmt := &parser.AlterView{Materialized: true, Name: parser.ObjectName{Parts: []parser.Identifier{{Text: d.Name()}}}, Action: parser.AlterViewActionOwner, Target: parser.Identifier{Text: "mv_next"}}
 	if err := extensionUnitExecute(t, e, op, stmt); err != nil {
 		t.Fatal(err)
 	}
@@ -106,14 +106,14 @@ func TestMaterializedAlterOwnerAttachments(t *testing.T) {
 func TestMaterializedAlterExtensionAuthority(t *testing.T) {
 	e, op, ext := extensionUnitInstalled(t)
 	d := refreshUnitRelation(t, e)
-	if err := materializedAlterUnit(t, e, op, d, "depends", "unaccent"); err != nil {
+	if err := materializedAlterUnit(t, e, op, d, parser.AlterViewActionDepends, "unaccent"); err != nil {
 		t.Fatal(err)
 	}
 	next := e.Catalog.State.MustRelation(d.Address())
 	if len(d.AutoExtensions) != 0 || !reflect.DeepEqual(next.AutoExtensions, []ids.ObjectAddress{ext.Address()}) {
 		t.Fatal("authority not immutable whole genuine provider")
 	}
-	if err := materializedAlterUnit(t, e, op, next, "depends", "unaccent"); err != nil {
+	if err := materializedAlterUnit(t, e, op, next, parser.AlterViewActionDepends, "unaccent"); err != nil {
 		t.Fatal(err)
 	}
 	if e.Catalog.State.Get(d.Address()) != next {
@@ -139,15 +139,15 @@ func TestMaterializedAlterExtensionAuthority(t *testing.T) {
 	if x != 1 {
 		t.Fatal("wrong auto-extension projection", x)
 	}
-	extensionUnitError(t, materializedAlterUnit(t, e, op, next, "no_depends", "absent"), "42704")
-	if err := materializedAlterUnit(t, e, op, next, "no_depends", "unaccent"); err != nil {
+	extensionUnitError(t, materializedAlterUnit(t, e, op, next, parser.AlterViewActionNoDepends, "absent"), "42704")
+	if err := materializedAlterUnit(t, e, op, next, parser.AlterViewActionNoDepends, "unaccent"); err != nil {
 		t.Fatal(err)
 	}
 	detached := e.Catalog.State.MustRelation(d.Address())
 	if len(detached.AutoExtensions) != 0 || len(next.AutoExtensions) != 1 {
 		t.Fatal("detach mutated old authority")
 	}
-	if err := materializedAlterUnit(t, e, op, detached, "no_depends", "unaccent"); err != nil {
+	if err := materializedAlterUnit(t, e, op, detached, parser.AlterViewActionNoDepends, "unaccent"); err != nil {
 		t.Fatal(err)
 	}
 	if e.Catalog.State.Get(d.Address()) != detached {
@@ -162,7 +162,7 @@ func TestMaterializedAlterExtensionRetirement(t *testing.T) {
 			index := materializedAlterIndex(t, e, op, d)
 			old := e.Storage.Relations[d.Address()]
 			root := e.Storage.IndexRoots[index.Address()]
-			if err := materializedAlterUnit(t, e, op, d, "depends", "unaccent"); err != nil {
+			if err := materializedAlterUnit(t, e, op, d, parser.AlterViewActionDepends, "unaccent"); err != nil {
 				t.Fatal(err)
 			}
 			stage := e.BeginCatalogStage(e.CatalogRead())
@@ -208,7 +208,7 @@ func TestMaterializedAlterExtensionRetirement(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := materializedAlterUnit(t, e, op, d, "depends", "unaccent"); err != nil {
+		if err := materializedAlterUnit(t, e, op, d, parser.AlterViewActionDepends, "unaccent"); err != nil {
 			t.Fatal(err)
 		}
 		current := e.Catalog.State.Get(d.Address())
@@ -231,7 +231,7 @@ func TestMaterializedAlterExtensionRetirement(t *testing.T) {
 		d := refreshUnitRelation(t, e)
 		index := materializedAlterIndex(t, e, op, d)
 		store := e.Storage.Relations[d.Address()]
-		if err := materializedAlterUnit(t, e, op, d, "depends", "unaccent"); err != nil {
+		if err := materializedAlterUnit(t, e, op, d, parser.AlterViewActionDepends, "unaccent"); err != nil {
 			t.Fatal(err)
 		}
 		closeOwner()
@@ -244,7 +244,7 @@ func TestMaterializedAlterDependencyUnion(t *testing.T) {
 	e, op, ext := extensionUnitInstalled(t)
 	enginetest.RoleExecute(t, e, op, "CREATE MATERIALIZED VIEW union_mv AS SELECT unaccent('Hôtel'::text) AS s")
 	d := e.Catalog.State.MustRelation(e.Catalog.State.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: ext.TargetNamespace, Name: "union_mv"}))
-	if err := materializedAlterUnit(t, e, op, d, "depends", "unaccent"); err != nil {
+	if err := materializedAlterUnit(t, e, op, d, parser.AlterViewActionDepends, "unaccent"); err != nil {
 		t.Fatal(err)
 	}
 	enginetest.RoleExecute(t, e, op, "CREATE VIEW union_child AS SELECT s FROM union_mv")
@@ -402,7 +402,7 @@ func TestMaterializedAlterControlRemap(t *testing.T) {
 	d := refreshUnitRelation(t, e)
 	index := materializedAlterIndex(t, e, op, d)
 	sourceStore := e.Storage.Relations[d.Address()]
-	if err := materializedAlterUnit(t, e, op, d, "depends", "unaccent"); err != nil {
+	if err := materializedAlterUnit(t, e, op, d, parser.AlterViewActionDepends, "unaccent"); err != nil {
 		t.Fatal(err)
 	}
 	d = e.Catalog.State.MustRelation(d.Address())

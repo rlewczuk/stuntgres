@@ -11,6 +11,8 @@ import (
 	"stuntgres/internal/parser"
 )
 
+const alterTriggerActionDisable parser.AlterTriggerAction = "disable"
+
 func TestTriggerDeferredReplacementIdentities(t *testing.T) {
 	e := engine.New()
 	seed := e.CatalogRead()
@@ -97,15 +99,15 @@ func TestTriggerDeferredRestoreAdmission(t *testing.T) {
 	}
 	trigger := parser.AlterTrigger{
 		Table: target("public"), Name: parser.Identifier{Text: "temporary"},
-		Target: parser.Identifier{Text: "actual"}, Action: "rename",
+		Target: parser.Identifier{Text: "actual"}, Action: parser.AlterTriggerActionRename,
 	}
 	admitTrigger := control.AdmitStatement[struct{}](control.CheckAlterTrigger)
 	if answer, err := admitTrigger(struct{}{}, nil, &trigger); err != nil || answer != control.Admitted {
 		t.Fatal("trigger rename did not reach ordinary staged execution", answer, err)
 	}
 	for name, mutate := range map[string]func(*parser.AlterTrigger){
-		"negative dependency": func(s *parser.AlterTrigger) { s.Action = "no_depends" },
-		"unknown action":      func(s *parser.AlterTrigger) { s.Action = "disable" },
+		"negative dependency": func(s *parser.AlterTrigger) { s.Action = parser.AlterTriggerActionNoDepends },
+		"unknown action":      func(s *parser.AlterTrigger) { s.Action = alterTriggerActionDisable },
 		"unqualified":         func(s *parser.AlterTrigger) { s.Table.Parts = s.Table.Parts[1:] },
 		"temporary alias":     func(s *parser.AlterTrigger) { s.Table = target("pg_temp") },
 		"temporary physical":  func(s *parser.AlterTrigger) { s.Table = target("pg_temp_42") },
@@ -121,7 +123,7 @@ func TestTriggerDeferredRestoreAdmission(t *testing.T) {
 		})
 	}
 	dependency := trigger
-	dependency.Action = "depends"
+	dependency.Action = parser.AlterTriggerActionDepends
 	if answer, err := admitTrigger(struct{}{}, nil, &dependency); err != nil || answer != control.Admitted {
 		t.Fatal("positive extension metadata admission changed", answer, err)
 	}

@@ -22079,22 +22079,22 @@ sqldefault:
 	case 210:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterDatabaseStmt{Name: sqlDollar[3].tok.text, Action: "rename", NewName: sqlDollar[6].tok.text, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterDatabaseStmt{Name: sqlDollar[3].tok.text, Action: AlterDatabaseStmtActionRename, NewName: sqlDollar[6].tok.text, Pos: sqlDollar[1].tok.pos}
 		}
 	case 211:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterDatabaseStmt{Name: sqlDollar[3].tok.text, Action: "options", Options: sqlDollar[4].databaseOptions, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterDatabaseStmt{Name: sqlDollar[3].tok.text, Action: AlterDatabaseStmtActionOptions, Options: sqlDollar[4].databaseOptions, Pos: sqlDollar[1].tok.pos}
 		}
 	case 212:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterDatabaseStmt{Name: sqlDollar[3].tok.text, Action: "tablespace", Tablespace: sqlDollar[6].tok.text, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterDatabaseStmt{Name: sqlDollar[3].tok.text, Action: AlterDatabaseStmtActionTablespace, Tablespace: sqlDollar[6].tok.text, Pos: sqlDollar[1].tok.pos}
 		}
 	case 213:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterDatabaseStmt{Name: sqlDollar[3].tok.text, Action: "refresh", Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterDatabaseStmt{Name: sqlDollar[3].tok.text, Action: AlterDatabaseStmtActionRefresh, Pos: sqlDollar[1].tok.pos}
 		}
 	case 214:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
@@ -22503,17 +22503,17 @@ sqldefault:
 	case 290:
 		sqlDollar = sqlS[sqlpt-8 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterTrigger{Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Table: sqlDollar[5].objectName, Action: "rename", Target: Identifier{Text: sqlDollar[8].tok.text, Pos: sqlDollar[8].tok.pos}, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterTrigger{Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Table: sqlDollar[5].objectName, Action: AlterTriggerActionRename, Target: Identifier{Text: sqlDollar[8].tok.text, Pos: sqlDollar[8].tok.pos}, Pos: sqlDollar[1].tok.pos}
 		}
 	case 291:
 		sqlDollar = sqlS[sqlpt-9 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterTrigger{Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Table: sqlDollar[5].objectName, Action: "depends", Target: Identifier{Text: sqlDollar[9].tok.text, Pos: sqlDollar[9].tok.pos}, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterTrigger{Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Table: sqlDollar[5].objectName, Action: AlterTriggerActionDepends, Target: Identifier{Text: sqlDollar[9].tok.text, Pos: sqlDollar[9].tok.pos}, Pos: sqlDollar[1].tok.pos}
 		}
 	case 292:
 		sqlDollar = sqlS[sqlpt-10 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterTrigger{Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Table: sqlDollar[5].objectName, Action: "no_depends", Target: Identifier{Text: sqlDollar[10].tok.text, Pos: sqlDollar[10].tok.pos}, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterTrigger{Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Table: sqlDollar[5].objectName, Action: AlterTriggerActionNoDepends, Target: Identifier{Text: sqlDollar[10].tok.text, Pos: sqlDollar[10].tok.pos}, Pos: sqlDollar[1].tok.pos}
 		}
 	case 293:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
@@ -22576,7 +22576,7 @@ sqldefault:
 			if sqlDollar[5].tok.text == "disable" {
 				mode = 'D'
 			}
-			sqlVAL.stmt = &AlterEventTrigger{Name: Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}, Action: "state", FiringMode: mode, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterEventTrigger{Name: Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}, Action: AlterEventTriggerActionState, FiringMode: mode, Pos: sqlDollar[1].tok.pos}
 		}
 	case 304:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
@@ -22593,17 +22593,17 @@ sqldefault:
 			if sqlDollar[6].tok.text == "always" {
 				mode = 'A'
 			}
-			sqlVAL.stmt = &AlterEventTrigger{Name: Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}, Action: "state", FiringMode: mode, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterEventTrigger{Name: Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}, Action: AlterEventTriggerActionState, FiringMode: mode, Pos: sqlDollar[1].tok.pos}
 		}
 	case 305:
 		sqlDollar = sqlS[sqlpt-7 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterEventTrigger{Name: Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}, Action: "rename", Target: Identifier{Text: sqlDollar[7].tok.text, Pos: sqlDollar[7].tok.pos}, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterEventTrigger{Name: Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}, Action: AlterEventTriggerActionRename, Target: Identifier{Text: sqlDollar[7].tok.text, Pos: sqlDollar[7].tok.pos}, Pos: sqlDollar[1].tok.pos}
 		}
 	case 306:
 		sqlDollar = sqlS[sqlpt-7 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterEventTrigger{Name: Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}, Action: "owner", Target: Identifier{Text: sqlDollar[7].tok.text, Pos: sqlDollar[7].tok.pos}, OwnerIdentity: sqlDollar[7].tok.keyword != nil && sqlDollar[7].tok.keyword.category == Reserved, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterEventTrigger{Name: Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}, Action: AlterEventTriggerActionOwner, Target: Identifier{Text: sqlDollar[7].tok.text, Pos: sqlDollar[7].tok.pos}, OwnerIdentity: sqlDollar[7].tok.keyword != nil && sqlDollar[7].tok.keyword.category == Reserved, Pos: sqlDollar[1].tok.pos}
 		}
 	case 307:
 		sqlDollar = sqlS[sqlpt-5 : sqlpt+1]
@@ -22707,52 +22707,52 @@ sqldefault:
 	case 326:
 		sqlDollar = sqlS[sqlpt-5 : sqlpt+1]
 		{
-			sqlVAL.stmt = &Publication{Action: "create", Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Members: sqlDollar[4].publicationMembers, Options: sqlDollar[5].dictionaryOptions, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &Publication{Action: PublicationActionCreate, Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Members: sqlDollar[4].publicationMembers, Options: sqlDollar[5].dictionaryOptions, Pos: sqlDollar[1].tok.pos}
 		}
 	case 327:
 		sqlDollar = sqlS[sqlpt-7 : sqlpt+1]
 		{
-			sqlVAL.stmt = &Publication{Action: "create", Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, AllTables: true, Options: sqlDollar[7].dictionaryOptions, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &Publication{Action: PublicationActionCreate, Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, AllTables: true, Options: sqlDollar[7].dictionaryOptions, Pos: sqlDollar[1].tok.pos}
 		}
 	case 328:
 		sqlDollar = sqlS[sqlpt-7 : sqlpt+1]
 		{
-			sqlVAL.stmt = &Publication{Action: "options", Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Options: sqlDollar[6].dictionaryOptions, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &Publication{Action: PublicationActionOptions, Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Options: sqlDollar[6].dictionaryOptions, Pos: sqlDollar[1].tok.pos}
 		}
 	case 329:
 		sqlDollar = sqlS[sqlpt-5 : sqlpt+1]
 		{
-			sqlVAL.stmt = &Publication{Action: "add", Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Members: sqlDollar[5].publicationMembers, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &Publication{Action: PublicationActionAdd, Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Members: sqlDollar[5].publicationMembers, Pos: sqlDollar[1].tok.pos}
 		}
 	case 330:
 		sqlDollar = sqlS[sqlpt-5 : sqlpt+1]
 		{
-			sqlVAL.stmt = &Publication{Action: "set", Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Members: sqlDollar[5].publicationMembers, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &Publication{Action: PublicationActionSet, Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Members: sqlDollar[5].publicationMembers, Pos: sqlDollar[1].tok.pos}
 		}
 	case 331:
 		sqlDollar = sqlS[sqlpt-5 : sqlpt+1]
 		{
-			sqlVAL.stmt = &Publication{Action: "remove", Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Members: sqlDollar[5].publicationMembers, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &Publication{Action: PublicationActionRemove, Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Members: sqlDollar[5].publicationMembers, Pos: sqlDollar[1].tok.pos}
 		}
 	case 332:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.stmt = &Publication{Action: "rename", Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Target: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &Publication{Action: PublicationActionRename, Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Target: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, Pos: sqlDollar[1].tok.pos}
 		}
 	case 333:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.stmt = &Publication{Action: "owner", Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Target: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, OwnerIdentity: sqlDollar[6].tok.keyword != nil && sqlDollar[6].tok.keyword.category == Reserved, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &Publication{Action: PublicationActionOwner, Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Target: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, OwnerIdentity: sqlDollar[6].tok.keyword != nil && sqlDollar[6].tok.keyword.category == Reserved, Pos: sqlDollar[1].tok.pos}
 		}
 	case 334:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlVAL.stmt = &Publication{Action: "drop", Names: sqlDollar[3].identifiers, Mode: sqlDollar[4].dropMode, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &Publication{Action: PublicationActionDrop, Names: sqlDollar[3].identifiers, Mode: sqlDollar[4].dropMode, Pos: sqlDollar[1].tok.pos}
 		}
 	case 335:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.stmt = &Publication{Action: "drop", Names: sqlDollar[5].identifiers, IfExists: true, Mode: sqlDollar[6].dropMode, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &Publication{Action: PublicationActionDrop, Names: sqlDollar[5].identifiers, IfExists: true, Mode: sqlDollar[6].dropMode, Pos: sqlDollar[1].tok.pos}
 		}
 	case 336:
 		sqlDollar = sqlS[sqlpt-0 : sqlpt+1]
@@ -23632,14 +23632,14 @@ sqldefault:
 	case 526:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlDollar[1].alterSequence.Action = "rename"
+			sqlDollar[1].alterSequence.Action = AlterSequenceActionRename
 			sqlDollar[1].alterSequence.Target = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlVAL.stmt = sqlDollar[1].alterSequence
 		}
 	case 527:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlDollar[1].alterSequence.Action = "owner"
+			sqlDollar[1].alterSequence.Action = AlterSequenceActionOwner
 			sqlDollar[1].alterSequence.Target = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlDollar[1].alterSequence.OwnerIdentity = sqlDollar[4].tok.keyword != nil && sqlDollar[4].tok.keyword.category == Reserved
 			sqlVAL.stmt = sqlDollar[1].alterSequence
@@ -23647,20 +23647,20 @@ sqldefault:
 	case 528:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlDollar[1].alterSequence.Action = "schema"
+			sqlDollar[1].alterSequence.Action = AlterSequenceActionSchema
 			sqlDollar[1].alterSequence.Target = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlVAL.stmt = sqlDollar[1].alterSequence
 		}
 	case 529:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqlDollar[1].alterSequence.Action = "logged"
+			sqlDollar[1].alterSequence.Action = AlterSequenceActionLogged
 			sqlVAL.stmt = sqlDollar[1].alterSequence
 		}
 	case 530:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqlDollar[1].alterSequence.Action = "unlogged"
+			sqlDollar[1].alterSequence.Action = AlterSequenceActionUnlogged
 			sqlVAL.stmt = sqlDollar[1].alterSequence
 		}
 	case 531:
@@ -24854,22 +24854,22 @@ sqldefault:
 	case 782:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterSystem{Action: "SET", Name: sqlDollar[4].settingName.identifier(), Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterSystem{Action: AlterSystemActionSet, Name: sqlDollar[4].settingName.identifier(), Pos: sqlDollar[1].tok.pos}
 		}
 	case 783:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterSystem{Action: "SET", Name: sqlDollar[4].settingName.identifier(), Default: true, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterSystem{Action: AlterSystemActionSet, Name: sqlDollar[4].settingName.identifier(), Default: true, Pos: sqlDollar[1].tok.pos}
 		}
 	case 784:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterSystem{Action: "RESET", Name: sqlDollar[4].settingName.identifier(), Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterSystem{Action: AlterSystemActionReset, Name: sqlDollar[4].settingName.identifier(), Pos: sqlDollar[1].tok.pos}
 		}
 	case 785:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterSystem{Action: "RESET ALL", Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterSystem{Action: AlterSystemActionResetAll, Pos: sqlDollar[1].tok.pos}
 		}
 	case 796:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
@@ -25882,14 +25882,14 @@ sqldefault:
 	case 967:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlDollar[1].alterView.Action = "rename"
+			sqlDollar[1].alterView.Action = AlterViewActionRename
 			sqlDollar[1].alterView.Target = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlVAL.stmt = sqlDollar[1].alterView
 		}
 	case 968:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlDollar[1].alterView.Action = "column"
+			sqlDollar[1].alterView.Action = AlterViewActionColumn
 			sqlDollar[1].alterView.Column = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlDollar[1].alterView.Target = Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}
 			sqlVAL.stmt = sqlDollar[1].alterView
@@ -25897,7 +25897,7 @@ sqldefault:
 	case 969:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlDollar[1].alterView.Action = "owner"
+			sqlDollar[1].alterView.Action = AlterViewActionOwner
 			sqlDollar[1].alterView.Target = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlDollar[1].alterView.OwnerIdentity = sqlDollar[4].tok.keyword != nil && sqlDollar[4].tok.keyword.category == Reserved
 			sqlVAL.stmt = sqlDollar[1].alterView
@@ -25905,21 +25905,21 @@ sqldefault:
 	case 970:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlDollar[1].alterView.Action = "schema"
+			sqlDollar[1].alterView.Action = AlterViewActionSchema
 			sqlDollar[1].alterView.Target = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlVAL.stmt = sqlDollar[1].alterView
 		}
 	case 971:
 		sqlDollar = sqlS[sqlpt-5 : sqlpt+1]
 		{
-			sqlDollar[1].alterView.Action = "set"
+			sqlDollar[1].alterView.Action = AlterViewActionSet
 			sqlDollar[1].alterView.Options = sqlDollar[4].viewOptions
 			sqlVAL.stmt = sqlDollar[1].alterView
 		}
 	case 972:
 		sqlDollar = sqlS[sqlpt-5 : sqlpt+1]
 		{
-			sqlDollar[1].alterView.Action = "reset"
+			sqlDollar[1].alterView.Action = AlterViewActionReset
 			sqlDollar[1].alterView.Options = sqlDollar[4].viewOptions
 			sqlVAL.stmt = sqlDollar[1].alterView
 		}
@@ -25938,14 +25938,14 @@ sqldefault:
 	case 975:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlDollar[1].alterView.Action = "rename"
+			sqlDollar[1].alterView.Action = AlterViewActionRename
 			sqlDollar[1].alterView.Target = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlVAL.stmt = sqlDollar[1].alterView
 		}
 	case 976:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlDollar[1].alterView.Action = "column"
+			sqlDollar[1].alterView.Action = AlterViewActionColumn
 			sqlDollar[1].alterView.Column = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlDollar[1].alterView.Target = Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}
 			sqlVAL.stmt = sqlDollar[1].alterView
@@ -25953,7 +25953,7 @@ sqldefault:
 	case 977:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlDollar[1].alterView.Action = "owner"
+			sqlDollar[1].alterView.Action = AlterViewActionOwner
 			sqlDollar[1].alterView.Target = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlDollar[1].alterView.OwnerIdentity = sqlDollar[4].tok.keyword != nil && sqlDollar[4].tok.keyword.category == Reserved
 			sqlVAL.stmt = sqlDollar[1].alterView
@@ -25961,7 +25961,7 @@ sqldefault:
 	case 978:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlDollar[1].alterView.Action = "schema"
+			sqlDollar[1].alterView.Action = AlterViewActionSchema
 			sqlDollar[1].alterView.Target = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlVAL.stmt = sqlDollar[1].alterView
 		}
@@ -25972,7 +25972,7 @@ sqldefault:
 				sqllex.(*lexer).syntax(sqlDollar[2].tok)
 				return 1
 			}
-			sqlDollar[1].alterView.Action = "depends"
+			sqlDollar[1].alterView.Action = AlterViewActionDepends
 			sqlDollar[1].alterView.Target = Identifier{Text: sqlDollar[5].tok.text, Pos: sqlDollar[5].tok.pos}
 			sqlVAL.stmt = sqlDollar[1].alterView
 		}
@@ -25996,7 +25996,7 @@ sqldefault:
 				sqllex.(*lexer).syntax(sqlDollar[3].tok)
 				return 1
 			}
-			sqlDollar[1].alterView.Action = "no_depends"
+			sqlDollar[1].alterView.Action = AlterViewActionNoDepends
 			sqlDollar[1].alterView.Target = Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}
 			sqlVAL.stmt = sqlDollar[1].alterView
 		}
@@ -26656,21 +26656,21 @@ sqldefault:
 	case 1109:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlDollar[1].alterCollation.Action = "rename"
+			sqlDollar[1].alterCollation.Action = AlterCollationActionRename
 			sqlDollar[1].alterCollation.Target = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlVAL.stmt = sqlDollar[1].alterCollation
 		}
 	case 1110:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlDollar[1].alterCollation.Action = "schema"
+			sqlDollar[1].alterCollation.Action = AlterCollationActionSchema
 			sqlDollar[1].alterCollation.Target = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlVAL.stmt = sqlDollar[1].alterCollation
 		}
 	case 1111:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlDollar[1].alterCollation.Action = "owner"
+			sqlDollar[1].alterCollation.Action = AlterCollationActionOwner
 			sqlDollar[1].alterCollation.Target = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlDollar[1].alterCollation.OwnerIdentity = sqlDollar[4].tok.keyword != nil && sqlDollar[4].tok.keyword.category == Reserved
 			sqlVAL.stmt = sqlDollar[1].alterCollation
@@ -26678,7 +26678,7 @@ sqldefault:
 	case 1112:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqlDollar[1].alterCollation.Action = "refresh"
+			sqlDollar[1].alterCollation.Action = AlterCollationActionRefresh
 			sqlVAL.stmt = sqlDollar[1].alterCollation
 		}
 	case 1117:
@@ -26709,21 +26709,21 @@ sqldefault:
 	case 1122:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlDollar[1].alterConversion.Action = "rename"
+			sqlDollar[1].alterConversion.Action = AlterConversionActionRename
 			sqlDollar[1].alterConversion.Target = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlVAL.stmt = sqlDollar[1].alterConversion
 		}
 	case 1123:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlDollar[1].alterConversion.Action = "schema"
+			sqlDollar[1].alterConversion.Action = AlterConversionActionSchema
 			sqlDollar[1].alterConversion.Target = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlVAL.stmt = sqlDollar[1].alterConversion
 		}
 	case 1124:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlDollar[1].alterConversion.Action = "owner"
+			sqlDollar[1].alterConversion.Action = AlterConversionActionOwner
 			sqlDollar[1].alterConversion.Target = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlDollar[1].alterConversion.OwnerIdentity = sqlDollar[4].tok.keyword != nil && sqlDollar[4].tok.keyword.category == Reserved
 			sqlVAL.stmt = sqlDollar[1].alterConversion
@@ -26948,27 +26948,27 @@ sqldefault:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
 			sqlDollar[1].alterDictionary.Options = sqlDollar[3].dictionaryOptions
-			sqlDollar[1].alterDictionary.Action = "options"
+			sqlDollar[1].alterDictionary.Action = AlterDictionaryActionOptions
 			sqlVAL.stmt = sqlDollar[1].alterDictionary
 		}
 	case 1165:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlDollar[1].alterDictionary.Action = "rename"
+			sqlDollar[1].alterDictionary.Action = AlterDictionaryActionRename
 			sqlDollar[1].alterDictionary.Target = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlVAL.stmt = sqlDollar[1].alterDictionary
 		}
 	case 1166:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlDollar[1].alterDictionary.Action = "schema"
+			sqlDollar[1].alterDictionary.Action = AlterDictionaryActionSchema
 			sqlDollar[1].alterDictionary.Target = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlVAL.stmt = sqlDollar[1].alterDictionary
 		}
 	case 1167:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlDollar[1].alterDictionary.Action = "owner"
+			sqlDollar[1].alterDictionary.Action = AlterDictionaryActionOwner
 			sqlDollar[1].alterDictionary.Target = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlDollar[1].alterDictionary.OwnerIdentity = sqlDollar[4].tok.keyword != nil && sqlDollar[4].tok.keyword.category == Reserved
 			sqlVAL.stmt = sqlDollar[1].alterDictionary
@@ -26991,12 +26991,12 @@ sqldefault:
 	case 1171:
 		sqlDollar = sqlS[sqlpt-8 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterTemplate{Name: sqlDollar[5].objectName, Action: "rename", Target: Identifier{Text: sqlDollar[8].tok.text, Pos: sqlDollar[8].tok.pos}, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterTemplate{Name: sqlDollar[5].objectName, Action: AlterTemplateActionRename, Target: Identifier{Text: sqlDollar[8].tok.text, Pos: sqlDollar[8].tok.pos}, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1172:
 		sqlDollar = sqlS[sqlpt-8 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterTemplate{Name: sqlDollar[5].objectName, Action: "schema", Target: Identifier{Text: sqlDollar[8].tok.text, Pos: sqlDollar[8].tok.pos}, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterTemplate{Name: sqlDollar[5].objectName, Action: AlterTemplateActionSchema, Target: Identifier{Text: sqlDollar[8].tok.text, Pos: sqlDollar[8].tok.pos}, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1173:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
@@ -27046,21 +27046,21 @@ sqldefault:
 	case 1182:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlDollar[1].alterConfiguration.Action = "rename"
+			sqlDollar[1].alterConfiguration.Action = AlterConfigurationActionRename
 			sqlDollar[1].alterConfiguration.Target = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlVAL.stmt = sqlDollar[1].alterConfiguration
 		}
 	case 1183:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlDollar[1].alterConfiguration.Action = "schema"
+			sqlDollar[1].alterConfiguration.Action = AlterConfigurationActionSchema
 			sqlDollar[1].alterConfiguration.Target = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlVAL.stmt = sqlDollar[1].alterConfiguration
 		}
 	case 1184:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlDollar[1].alterConfiguration.Action = "owner"
+			sqlDollar[1].alterConfiguration.Action = AlterConfigurationActionOwner
 			sqlDollar[1].alterConfiguration.Target = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlDollar[1].alterConfiguration.OwnerIdentity = sqlDollar[4].tok.keyword != nil && sqlDollar[4].tok.keyword.category == Reserved
 			sqlVAL.stmt = sqlDollar[1].alterConfiguration
@@ -27068,7 +27068,7 @@ sqldefault:
 	case 1185:
 		sqlDollar = sqlS[sqlpt-7 : sqlpt+1]
 		{
-			sqlDollar[1].alterConfiguration.Action = "mapping"
+			sqlDollar[1].alterConfiguration.Action = AlterConfigurationActionMapping
 			sqlDollar[1].alterConfiguration.MappingAction = ConfigurationAddMapping
 			sqlDollar[1].alterConfiguration.Tokens = sqlDollar[5].identifiers
 			sqlDollar[1].alterConfiguration.Dictionaries = sqlDollar[7].objectNames
@@ -27077,7 +27077,7 @@ sqldefault:
 	case 1186:
 		sqlDollar = sqlS[sqlpt-7 : sqlpt+1]
 		{
-			sqlDollar[1].alterConfiguration.Action = "mapping"
+			sqlDollar[1].alterConfiguration.Action = AlterConfigurationActionMapping
 			sqlDollar[1].alterConfiguration.MappingAction = ConfigurationAlterMapping
 			sqlDollar[1].alterConfiguration.Tokens = sqlDollar[5].identifiers
 			sqlDollar[1].alterConfiguration.Dictionaries = sqlDollar[7].objectNames
@@ -27086,7 +27086,7 @@ sqldefault:
 	case 1187:
 		sqlDollar = sqlS[sqlpt-7 : sqlpt+1]
 		{
-			sqlDollar[1].alterConfiguration.Action = "mapping"
+			sqlDollar[1].alterConfiguration.Action = AlterConfigurationActionMapping
 			sqlDollar[1].alterConfiguration.MappingAction = ConfigurationReplaceMapping
 			sqlDollar[1].alterConfiguration.OldDictionary = sqlDollar[5].objectName
 			sqlDollar[1].alterConfiguration.Dictionaries = []ObjectName{sqlDollar[7].objectName}
@@ -27095,7 +27095,7 @@ sqldefault:
 	case 1188:
 		sqlDollar = sqlS[sqlpt-9 : sqlpt+1]
 		{
-			sqlDollar[1].alterConfiguration.Action = "mapping"
+			sqlDollar[1].alterConfiguration.Action = AlterConfigurationActionMapping
 			sqlDollar[1].alterConfiguration.MappingAction = ConfigurationReplaceMapping
 			sqlDollar[1].alterConfiguration.Tokens = sqlDollar[5].identifiers
 			sqlDollar[1].alterConfiguration.OldDictionary = sqlDollar[7].objectName
@@ -27105,7 +27105,7 @@ sqldefault:
 	case 1189:
 		sqlDollar = sqlS[sqlpt-5 : sqlpt+1]
 		{
-			sqlDollar[1].alterConfiguration.Action = "mapping"
+			sqlDollar[1].alterConfiguration.Action = AlterConfigurationActionMapping
 			sqlDollar[1].alterConfiguration.MappingAction = ConfigurationDropMapping
 			sqlDollar[1].alterConfiguration.Tokens = sqlDollar[5].identifiers
 			sqlVAL.stmt = sqlDollar[1].alterConfiguration
@@ -27113,7 +27113,7 @@ sqldefault:
 	case 1190:
 		sqlDollar = sqlS[sqlpt-7 : sqlpt+1]
 		{
-			sqlDollar[1].alterConfiguration.Action = "mapping"
+			sqlDollar[1].alterConfiguration.Action = AlterConfigurationActionMapping
 			sqlDollar[1].alterConfiguration.MappingAction = ConfigurationDropMapping
 			sqlDollar[1].alterConfiguration.Tokens = sqlDollar[7].identifiers
 			sqlDollar[1].alterConfiguration.IfExists = true
@@ -27137,12 +27137,12 @@ sqldefault:
 	case 1194:
 		sqlDollar = sqlS[sqlpt-8 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterParser{Name: sqlDollar[5].objectName, Action: "rename", Target: Identifier{Text: sqlDollar[8].tok.text, Pos: sqlDollar[8].tok.pos}, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterParser{Name: sqlDollar[5].objectName, Action: AlterParserActionRename, Target: Identifier{Text: sqlDollar[8].tok.text, Pos: sqlDollar[8].tok.pos}, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1195:
 		sqlDollar = sqlS[sqlpt-8 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterParser{Name: sqlDollar[5].objectName, Action: "schema", Target: Identifier{Text: sqlDollar[8].tok.text, Pos: sqlDollar[8].tok.pos}, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterParser{Name: sqlDollar[5].objectName, Action: AlterParserActionSchema, Target: Identifier{Text: sqlDollar[8].tok.text, Pos: sqlDollar[8].tok.pos}, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1196:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
@@ -27587,12 +27587,12 @@ sqldefault:
 	case 1268:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterLanguage{Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Action: "rename", Target: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterLanguage{Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Action: AlterLanguageActionRename, Target: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1269:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterLanguage{Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Action: "owner", Target: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, OwnerIdentity: sqlDollar[6].tok.keyword != nil && sqlDollar[6].tok.keyword.category == Reserved, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterLanguage{Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Action: AlterLanguageActionOwner, Target: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, OwnerIdentity: sqlDollar[6].tok.keyword != nil && sqlDollar[6].tok.keyword.category == Reserved, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1270:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
@@ -29195,7 +29195,7 @@ sqldefault:
 	case 1593:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlDollar[1].alterOperator.Action = "owner"
+			sqlDollar[1].alterOperator.Action = AlterOperatorActionOwner
 			sqlDollar[1].alterOperator.Target = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlDollar[1].alterOperator.OwnerIdentity = sqlDollar[4].tok.keyword != nil && sqlDollar[4].tok.keyword.category == Reserved
 			sqlVAL.stmt = sqlDollar[1].alterOperator
@@ -29203,14 +29203,14 @@ sqldefault:
 	case 1594:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlDollar[1].alterOperator.Action = "schema"
+			sqlDollar[1].alterOperator.Action = AlterOperatorActionSchema
 			sqlDollar[1].alterOperator.Target = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlVAL.stmt = sqlDollar[1].alterOperator
 		}
 	case 1595:
 		sqlDollar = sqlS[sqlpt-5 : sqlpt+1]
 		{
-			sqlDollar[1].alterOperator.Action = "options"
+			sqlDollar[1].alterOperator.Action = AlterOperatorActionOptions
 			sqlDollar[1].alterOperator.Options = sqlDollar[4].operatorOptions
 			sqlVAL.stmt = sqlDollar[1].alterOperator
 		}
@@ -29247,37 +29247,37 @@ sqldefault:
 	case 1602:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterRoutine{Kind: sqlDollar[2].tok.text, Routine: routineUtilityTarget(sqlDollar[3].grantRoutine), Action: "rename", Target: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterRoutine{Kind: sqlDollar[2].tok.text, Routine: routineUtilityTarget(sqlDollar[3].grantRoutine), Action: AlterRoutineActionRename, Target: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1603:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterRoutine{Kind: sqlDollar[2].tok.text, Routine: routineUtilityTarget(sqlDollar[3].grantRoutine), Action: "schema", Target: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterRoutine{Kind: sqlDollar[2].tok.text, Routine: routineUtilityTarget(sqlDollar[3].grantRoutine), Action: AlterRoutineActionSchema, Target: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1604:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterRoutine{Kind: sqlDollar[2].tok.text, Routine: routineUtilityTarget(sqlDollar[3].grantRoutine), Action: "attributes", Attributes: sqlDollar[4].routineAttributes, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterRoutine{Kind: sqlDollar[2].tok.text, Routine: routineUtilityTarget(sqlDollar[3].grantRoutine), Action: AlterRoutineActionAttributes, Attributes: sqlDollar[4].routineAttributes, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1605:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterRoutine{Kind: sqlDollar[2].tok.text, Routine: routineUtilityTarget(sqlDollar[3].grantRoutine), Action: "owner", Target: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, OwnerIdentity: sqlDollar[6].tok.keyword != nil && sqlDollar[6].tok.keyword.category == Reserved, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterRoutine{Kind: sqlDollar[2].tok.text, Routine: routineUtilityTarget(sqlDollar[3].grantRoutine), Action: AlterRoutineActionOwner, Target: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, OwnerIdentity: sqlDollar[6].tok.keyword != nil && sqlDollar[6].tok.keyword.category == Reserved, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1606:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterRoutine{Kind: "aggregate", Routine: routineUtilityTarget(sqlDollar[3].grantRoutine), Action: "rename", Target: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterRoutine{Kind: "aggregate", Routine: routineUtilityTarget(sqlDollar[3].grantRoutine), Action: AlterRoutineActionRename, Target: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1607:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterRoutine{Kind: "aggregate", Routine: routineUtilityTarget(sqlDollar[3].grantRoutine), Action: "schema", Target: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterRoutine{Kind: "aggregate", Routine: routineUtilityTarget(sqlDollar[3].grantRoutine), Action: AlterRoutineActionSchema, Target: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1608:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterRoutine{Kind: "aggregate", Routine: routineUtilityTarget(sqlDollar[3].grantRoutine), Action: "owner", Target: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, OwnerIdentity: sqlDollar[6].tok.keyword != nil && sqlDollar[6].tok.keyword.category == Reserved, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterRoutine{Kind: "aggregate", Routine: routineUtilityTarget(sqlDollar[3].grantRoutine), Action: AlterRoutineActionOwner, Target: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, OwnerIdentity: sqlDollar[6].tok.keyword != nil && sqlDollar[6].tok.keyword.category == Reserved, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1609:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
@@ -29386,28 +29386,28 @@ sqldefault:
 	case 1626:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqlDollar[1].alterFamily.Action = "add"
+			sqlDollar[1].alterFamily.Action = AlterOperatorFamilyActionAdd
 			sqlDollar[1].alterFamily.Items = sqlDollar[3].familyItems
 			sqlVAL.stmt = sqlDollar[1].alterFamily
 		}
 	case 1627:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqlDollar[1].alterFamily.Action = "drop"
+			sqlDollar[1].alterFamily.Action = AlterOperatorFamilyActionDrop
 			sqlDollar[1].alterFamily.Items = sqlDollar[3].familyItems
 			sqlVAL.stmt = sqlDollar[1].alterFamily
 		}
 	case 1628:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlDollar[1].alterFamily.Action = "rename"
+			sqlDollar[1].alterFamily.Action = AlterOperatorFamilyActionRename
 			sqlDollar[1].alterFamily.Target = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlVAL.stmt = sqlDollar[1].alterFamily
 		}
 	case 1629:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlDollar[1].alterFamily.Action = "owner"
+			sqlDollar[1].alterFamily.Action = AlterOperatorFamilyActionOwner
 			sqlDollar[1].alterFamily.Target = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlDollar[1].alterFamily.OwnerIdentity = sqlDollar[4].tok.keyword != nil && sqlDollar[4].tok.keyword.category == Reserved
 			sqlVAL.stmt = sqlDollar[1].alterFamily
@@ -29415,7 +29415,7 @@ sqldefault:
 	case 1630:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlDollar[1].alterFamily.Action = "schema"
+			sqlDollar[1].alterFamily.Action = AlterOperatorFamilyActionSchema
 			sqlDollar[1].alterFamily.Target = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlVAL.stmt = sqlDollar[1].alterFamily
 		}
@@ -29597,14 +29597,14 @@ sqldefault:
 	case 1663:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlDollar[1].alterClass.Action = "rename"
+			sqlDollar[1].alterClass.Action = AlterOperatorClassActionRename
 			sqlDollar[1].alterClass.Target = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlVAL.stmt = sqlDollar[1].alterClass
 		}
 	case 1664:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlDollar[1].alterClass.Action = "owner"
+			sqlDollar[1].alterClass.Action = AlterOperatorClassActionOwner
 			sqlDollar[1].alterClass.Target = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlDollar[1].alterClass.OwnerIdentity = sqlDollar[4].tok.keyword != nil && sqlDollar[4].tok.keyword.category == Reserved
 			sqlVAL.stmt = sqlDollar[1].alterClass
@@ -29612,7 +29612,7 @@ sqldefault:
 	case 1665:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlDollar[1].alterClass.Action = "schema"
+			sqlDollar[1].alterClass.Action = AlterOperatorClassActionSchema
 			sqlDollar[1].alterClass.Target = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlVAL.stmt = sqlDollar[1].alterClass
 		}
@@ -29654,7 +29654,7 @@ sqldefault:
 	case 1674:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlDollar[1].alterIndex.Action = "rename"
+			sqlDollar[1].alterIndex.Action = AlterIndexActionRename
 			sqlDollar[1].alterIndex.Target = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlDollar[1].alterIndex.ActionPos = sqlDollar[2].tok.pos
 			sqlVAL.stmt = sqlDollar[1].alterIndex
@@ -29666,7 +29666,7 @@ sqldefault:
 				sqllex.(*lexer).syntax(sqlDollar[2].tok)
 				return 1
 			}
-			sqlDollar[1].alterIndex.Action = "attach"
+			sqlDollar[1].alterIndex.Action = AlterIndexActionAttach
 			sqlDollar[1].alterIndex.Partition = sqlDollar[4].objectName
 			sqlDollar[1].alterIndex.ActionPos = sqlDollar[2].tok.pos
 			sqlVAL.stmt = sqlDollar[1].alterIndex
@@ -29674,7 +29674,7 @@ sqldefault:
 	case 1676:
 		sqlDollar = sqlS[sqlpt-5 : sqlpt+1]
 		{
-			sqlDollar[1].alterIndex.Action = "set"
+			sqlDollar[1].alterIndex.Action = AlterIndexActionSet
 			sqlDollar[1].alterIndex.Options = sqlDollar[4].indexOptions
 			sqlDollar[1].alterIndex.ActionPos = sqlDollar[2].tok.pos
 			sqlVAL.stmt = sqlDollar[1].alterIndex
@@ -29682,7 +29682,7 @@ sqldefault:
 	case 1677:
 		sqlDollar = sqlS[sqlpt-5 : sqlpt+1]
 		{
-			sqlDollar[1].alterIndex.Action = "reset"
+			sqlDollar[1].alterIndex.Action = AlterIndexActionReset
 			sqlDollar[1].alterIndex.Options = sqlDollar[4].indexOptions
 			sqlDollar[1].alterIndex.ActionPos = sqlDollar[2].tok.pos
 			sqlVAL.stmt = sqlDollar[1].alterIndex
@@ -29694,7 +29694,7 @@ sqldefault:
 				sqllex.(*lexer).syntax(sqlDollar[3].tok)
 				return 1
 			}
-			sqlDollar[1].alterIndex.Action = "tablespace"
+			sqlDollar[1].alterIndex.Action = AlterIndexActionTablespace
 			sqlDollar[1].alterIndex.Target = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlDollar[1].alterIndex.ActionPos = sqlDollar[3].tok.pos
 			sqlVAL.stmt = sqlDollar[1].alterIndex
@@ -29706,7 +29706,7 @@ sqldefault:
 				sqllex.(*lexer).syntax(sqlDollar[6].tok)
 				return 1
 			}
-			sqlDollar[1].alterIndex.Action = "statistics"
+			sqlDollar[1].alterIndex.Action = AlterIndexActionStatistics
 			sqlDollar[1].alterIndex.Target = Identifier{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}
 			sqlDollar[1].alterIndex.ActionPos = sqlDollar[6].tok.pos
 			sqlVAL.stmt = sqlDollar[1].alterIndex
@@ -39226,17 +39226,17 @@ sqldefault:
 	case 4129:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterExtension{Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Action: "schema", Schema: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterExtension{Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Action: AlterExtensionActionSchema, Schema: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, Pos: sqlDollar[1].tok.pos}
 		}
 	case 4130:
 		sqlDollar = sqlS[sqlpt-5 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterExtension{Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Action: "add", Member: sqlDollar[5].extensionMember, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterExtension{Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Action: AlterExtensionActionAdd, Member: sqlDollar[5].extensionMember, Pos: sqlDollar[1].tok.pos}
 		}
 	case 4131:
 		sqlDollar = sqlS[sqlpt-5 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterExtension{Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Action: "drop", Member: sqlDollar[5].extensionMember, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterExtension{Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Action: AlterExtensionActionDrop, Member: sqlDollar[5].extensionMember, Pos: sqlDollar[1].tok.pos}
 		}
 	case 4132:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
@@ -39581,18 +39581,18 @@ sqldefault:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
 			sqlVAL.foreignOption = sqlDollar[2].foreignOption
-			sqlVAL.foreignOption.Action = "add"
+			sqlVAL.foreignOption.Action = ForeignOptionActionAdd
 		}
 	case 4200:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
 			sqlVAL.foreignOption = sqlDollar[2].foreignOption
-			sqlVAL.foreignOption.Action = "set"
+			sqlVAL.foreignOption.Action = ForeignOptionActionSet
 		}
 	case 4201:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.foreignOption = ForeignOption{Name: Identifier{Text: sqlDollar[2].tok.text, Pos: sqlDollar[2].tok.pos}, Action: "drop"}
+			sqlVAL.foreignOption = ForeignOption{Name: Identifier{Text: sqlDollar[2].tok.text, Pos: sqlDollar[2].tok.pos}, Action: ForeignOptionActionDrop}
 		}
 	case 4202:
 		sqlDollar = sqlS[sqlpt-5 : sqlpt+1]

@@ -65,7 +65,7 @@ func TestTriggerDDLRenameIdentity(t *testing.T) {
 	if err := s.Finish(nil); err != nil {
 		t.Fatal(err)
 	}
-	stmt := &parser.AlterTrigger{Name: parser.Identifier{Text: "z"}, Table: parser.ObjectName{Parts: []parser.Identifier{{Text: relation.Name()}}}, Action: "rename", Target: parser.Identifier{Text: "0new"}}
+	stmt := &parser.AlterTrigger{Name: parser.Identifier{Text: "z"}, Table: parser.ObjectName{Parts: []parser.Identifier{{Text: relation.Name()}}}, Action: parser.AlterTriggerActionRename, Target: parser.Identifier{Text: "0new"}}
 	if err := extensionUnitExecute(t, e, s.Op, stmt); err != nil {
 		t.Fatal(err)
 	}
@@ -381,8 +381,8 @@ func TestTriggerDDLAdmission(t *testing.T) {
 		transaction bool
 	}{
 		{&parser.CreateTrigger{Table: name}, lock.ShareRowExclusive, true},
-		{&parser.AlterTrigger{Table: name, Action: "rename"}, lock.AccessExclusive, true},
-		{&parser.AlterTrigger{Table: name, Action: "depends"}, lock.AccessShare, true},
+		{&parser.AlterTrigger{Table: name, Action: parser.AlterTriggerActionRename}, lock.AccessExclusive, true},
+		{&parser.AlterTrigger{Table: name, Action: parser.AlterTriggerActionDepends}, lock.AccessShare, true},
 		{&parser.DropTrigger{Table: name}, lock.AccessExclusive, true},
 	} {
 		target, ok, err := table.TargetAdmission(tc.stmt, true)
@@ -390,7 +390,7 @@ func TestTriggerDDLAdmission(t *testing.T) {
 			t.Fatal("lifecycle admission", target, err)
 		}
 	}
-	for _, action := range []string{"rename", "no_depends"} {
+	for _, action := range []parser.AlterTriggerAction{parser.AlterTriggerActionRename, parser.AlterTriggerActionNoDepends} {
 		if err := control.CheckAlterTrigger(&parser.AlterTrigger{Table: parser.ObjectName{Parts: []parser.Identifier{{Text: "public"}, {Text: "t"}}}, Action: action}); err == nil {
 			t.Fatal("restore widened lifecycle allowlist")
 		}

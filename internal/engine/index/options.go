@@ -24,10 +24,10 @@ func Capability(message string, pos parser.Position) error {
 // permissive unknown/repeated-name contract.
 func ValidateIndexOptions(s *parser.AlterIndex, method catalog.IndexMethod) error {
 	for _, o := range s.Options {
-		if s.Action == "reset" && o.HasValue {
+		if s.Action == parser.AlterIndexActionReset && o.HasValue {
 			return sqlstate.New("42601", "RESET must not include values for parameters")
 		}
-		if s.Action == "reset" || o.Namespace == "toast" {
+		if s.Action == parser.AlterIndexActionReset || o.Namespace == "toast" {
 			continue
 		}
 		if strings.Contains(o.Name.Text, "=") {
@@ -37,7 +37,7 @@ func ValidateIndexOptions(s *parser.AlterIndex, method catalog.IndexMethod) erro
 			return sqlstate.New("22023", fmt.Sprintf(`unrecognized parameter namespace "%s"`, o.Namespace))
 		}
 	}
-	if s.Action == "reset" {
+	if s.Action == parser.AlterIndexActionReset {
 		return nil
 	}
 	return ValidateIndexReloptions(s.Options, method, true)
@@ -62,7 +62,7 @@ func TransformIndexOptions(old catalog.RelationOptions, s *parser.AlterIndex, me
 			next.Base = append(next.Base, option)
 		}
 	}
-	if s.Action == "set" {
+	if s.Action == parser.AlterIndexActionSet {
 		for _, request := range s.Options {
 			if request.Namespace != "" {
 				continue

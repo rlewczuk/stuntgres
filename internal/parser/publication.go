@@ -1,9 +1,22 @@
 package parser
 
+type PublicationAction string
+
+const (
+	PublicationActionCreate  PublicationAction = "create"
+	PublicationActionOptions PublicationAction = "options"
+	PublicationActionAdd     PublicationAction = "add"
+	PublicationActionSet     PublicationAction = "set"
+	PublicationActionRemove  PublicationAction = "remove"
+	PublicationActionRename  PublicationAction = "rename"
+	PublicationActionOwner   PublicationAction = "owner"
+	PublicationActionDrop    PublicationAction = "drop"
+)
+
 // Publication preserves ordered utility operands and expression positions.
 // Member groups retain their introducers; omitted lists and filters stay absent.
 type Publication struct {
-	Action        string
+	Action        PublicationAction
 	Name, Target  Identifier
 	Names         []Identifier
 	OwnerIdentity bool

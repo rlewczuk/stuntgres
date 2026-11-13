@@ -158,7 +158,7 @@ func PrepareCreate(h Host, auth ddl.Authority, parent *catalog.Relation, s *pars
 		if physical != catalog.BrinMethod && physical != catalog.GistMethod && physical != catalog.SpgistMethod && physical != catalog.BloomMethod && physical != catalog.GinMethod {
 			return CreatePlan{}, Capability("index storage parameters are unsupported", s.WithPos)
 		}
-		storageOptions, err = TransformIndexOptions(catalog.RelationOptions{}, &parser.AlterIndex{Action: "set", Options: s.Options}, physical)
+		storageOptions, err = TransformIndexOptions(catalog.RelationOptions{}, &parser.AlterIndex{Action: parser.AlterIndexActionSet, Options: s.Options}, physical)
 		if err != nil {
 			return CreatePlan{}, err
 		}

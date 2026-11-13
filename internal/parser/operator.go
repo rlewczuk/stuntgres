@@ -65,9 +65,17 @@ type CreateOperator struct {
 
 func (*CreateOperator) statement() {}
 
+type AlterOperatorAction string
+
+const (
+	AlterOperatorActionOwner   AlterOperatorAction = "owner"
+	AlterOperatorActionSchema  AlterOperatorAction = "schema"
+	AlterOperatorActionOptions AlterOperatorAction = "options"
+)
+
 type AlterOperator struct {
 	Signature     OperatorSignature
-	Action        string
+	Action        AlterOperatorAction
 	Target        Identifier
 	OwnerIdentity bool
 	Options       []OperatorOption

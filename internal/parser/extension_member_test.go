@@ -35,7 +35,7 @@ func TestExtensionSearchMemberTargets(t *testing.T) {
 				t.Fatal(query, statements, err)
 			}
 			stmt, ok := statements[0].(*AlterExtension)
-			if !ok || stmt.Action != map[string]string{"ADD": "add", "DROP": "drop"}[action] || stmt.Member.Kind != "text search "+kind || len(stmt.Member.Name.Parts) != 2 || stmt.Member.Name.Parts[0].Text != "source" || stmt.Member.Name.Parts[1].Text != "member" {
+			if !ok || stmt.Action != map[string]AlterExtensionAction{"ADD": AlterExtensionActionAdd, "DROP": AlterExtensionActionDrop}[action] || stmt.Member.Kind != "text search "+kind || len(stmt.Member.Name.Parts) != 2 || stmt.Member.Name.Parts[0].Text != "source" || stmt.Member.Name.Parts[1].Text != "member" {
 				t.Fatalf("text search member identity lost: %s: %#v", query, statements[0])
 			}
 			for _, malformed := range []string{query + " trailing", "ALTER EXTENSION target " + action + " TEXT SEARCH " + kind} {

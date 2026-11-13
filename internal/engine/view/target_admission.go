@@ -32,7 +32,7 @@ func TargetAdmission(stmt parser.Statement, execute bool) (table.Target, bool, e
 		}
 		return table.Target{Name: v.Name, Mode: lock.AccessExclusive, OwnerOnly: true, Rename: true, ViewReplacement: true}, true, nil
 	case *parser.AlterView:
-		return table.Target{Name: v.Name, Mode: lock.AccessExclusive, OwnerOnly: true, Rename: true, IfExists: v.IfExists, TableRename: v.Action == "rename"}, true, nil
+		return table.Target{Name: v.Name, Mode: lock.AccessExclusive, OwnerOnly: true, Rename: true, IfExists: v.IfExists, TableRename: v.Action == parser.AlterViewActionRename}, true, nil
 	}
 	return table.Target{}, false, nil
 }

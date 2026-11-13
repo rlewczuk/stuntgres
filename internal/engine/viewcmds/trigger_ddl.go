@@ -18,7 +18,7 @@ func ExecuteTrigger(e *core.Engine, scope *core.StatementScope, stmt parser.Stat
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
-	if s, ok := stmt.(*parser.AlterTrigger); ok && s.Action == "rename" {
+	if s, ok := stmt.(*parser.AlterTrigger); ok && s.Action == parser.AlterTriggerActionRename {
 		if err := scope.AcquirePartitionDescendants(scope.LockedRef, lock.AccessExclusive); err != nil {
 			return core.Result{}, err
 		}

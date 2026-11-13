@@ -42,7 +42,7 @@ func (g *MaintenanceGrant) CollectPartitionIndexes(view access.View, stmt parser
 		if !selected {
 			return nil
 		}
-	} else if alter, ok := stmt.(*parser.AlterIndex); !ok || alter.Action != "attach" {
+	} else if alter, ok := stmt.(*parser.AlterIndex); !ok || alter.Action != parser.AlterIndexActionAttach {
 		return nil
 	}
 	indexes := make([]*catalog.Relation, 0, len(g.Indexes))
@@ -78,7 +78,7 @@ func (g *MaintenanceGrant) CollectPartitionIndexes(view access.View, stmt parser
 				break
 			}
 		}
-	} else if v, ok := stmt.(*parser.AlterIndex); ok && v.Action == "attach" && len(g.Targets) > 0 {
+	} else if v, ok := stmt.(*parser.AlterIndex); ok && v.Action == parser.AlterIndexActionAttach && len(g.Targets) > 0 {
 		// Capture the parent tree's validity frontier and each sibling descriptor
 		// before taking any lock. No names are resolved after a wait.
 		root := g.Descriptors[g.Targets[0].Address]

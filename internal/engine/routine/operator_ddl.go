@@ -223,12 +223,12 @@ func StageAlterOperator(h DDLHost, auth ddl.Authority, s *parser.AlterOperator) 
 		return err
 	}
 	next := *d
-	if s.Action == "options" {
+	if s.Action == parser.AlterOperatorActionOptions {
 		if err = operatorOptionsSyntax(h, s.Options, true); err != nil {
 			return err
 		}
 	}
-	if s.Action == "schema" {
+	if s.Action == parser.AlterOperatorActionSchema {
 		var ns ids.ObjectRef
 		ns, auth, err = h.CreationNamespace(auth, parser.ObjectName{Parts: []parser.Identifier{s.Target, {Text: d.Name()}}})
 		if err != nil {
@@ -252,7 +252,7 @@ func StageAlterOperator(h DDLHost, auth ddl.Authority, s *parser.AlterOperator) 
 		return sqlstate.New("0A000", "altering built-in operators is unsupported")
 	}
 	switch s.Action {
-	case "owner":
+	case parser.AlterOperatorActionOwner:
 		view := h.AccessView(auth)
 		target, err := access.SchemaOwner(view, s.Target.Text, s.OwnerIdentity)
 		if err != nil {
@@ -266,11 +266,11 @@ func StageAlterOperator(h DDLHost, auth ddl.Authority, s *parser.AlterOperator) 
 			return err
 		}
 		next.Owner = target
-	case "schema":
+	case parser.AlterOperatorActionSchema:
 		if a := h.Stage().LookupName(catalog.DescriptorNameKey(&next)); a != (ids.ObjectAddress{}) && a != d.Address() {
 			return sqlstate.New("42723", "operator "+d.Name()+" already exists in schema \""+s.Target.Text+"\"")
 		}
-	case "options":
+	case parser.AlterOperatorActionOptions:
 		comm, neg, err := collectOperatorOptions(h, auth, &next, s.Options, true)
 		if err != nil {
 			return err

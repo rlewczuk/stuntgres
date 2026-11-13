@@ -15,7 +15,7 @@ func TestConversionParserContract(t *testing.T) {
 		t.Fatal("lost CREATE literal/identity", create)
 	}
 	owner := statements[1].(*AlterConversion)
-	if owner.Action != "owner" || !owner.OwnerIdentity || owner.Target.Text != "current_role" {
+	if owner.Action != AlterConversionActionOwner || !owner.OwnerIdentity || owner.Target.Text != "current_role" {
 		t.Fatal("lost role identity operand", owner)
 	}
 	drop := statements[4].(*DropConversion)

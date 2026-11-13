@@ -146,7 +146,7 @@ func PairPLChecked(script string, statements []parser.Statement, records []Posit
 		if create.Procedure {
 			kind = "procedure"
 		}
-		if !ok || owner.Action != "owner" || owner.Kind != kind || owner.OwnerIdentity || owner.Target.Text != entry.Record.Owner || len(owner.Routine.Name.Parts) != 2 || owner.Routine.Name.Parts[0].Text != create.Name.Parts[0].Text || owner.Routine.Name.Parts[1].Text != create.Name.Parts[1].Text {
+		if !ok || owner.Action != parser.AlterRoutineActionOwner || owner.Kind != kind || owner.OwnerIdentity || owner.Target.Text != entry.Record.Owner || len(owner.Routine.Name.Parts) != 2 || owner.Routine.Name.Parts[0].Text != create.Name.Parts[0].Text || owner.Routine.Name.Parts[1].Text != create.Name.Parts[1].Text {
 			return nil, invalidPLChecked()
 		}
 		inputIndex := 0

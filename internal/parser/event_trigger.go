@@ -16,9 +16,17 @@ type CreateEventTrigger struct {
 func (*CreateEventTrigger) statement()                 {}
 func (s *CreateEventTrigger) SourcePosition() Position { return s.Pos }
 
+type AlterEventTriggerAction string
+
+const (
+	AlterEventTriggerActionState  AlterEventTriggerAction = "state"
+	AlterEventTriggerActionRename AlterEventTriggerAction = "rename"
+	AlterEventTriggerActionOwner  AlterEventTriggerAction = "owner"
+)
+
 type AlterEventTrigger struct {
 	Name          Identifier
-	Action        string
+	Action        AlterEventTriggerAction
 	FiringMode    byte
 	Target        Identifier
 	OwnerIdentity bool

@@ -43,13 +43,13 @@ func ExecuteAlterDatabase(e *core.Engine, scope *core.StatementScope, statement 
 	}
 	options := ddl.AlterDatabaseOptions{}
 	var err error
-	if statement.Action == "options" {
+	if statement.Action == parser.AlterDatabaseStmtActionOptions {
 		options, err = ddl.ParseAlterDatabaseOptions(statement.Options)
 		if err != nil {
 			return core.Result{}, err
 		}
 	}
-	if statement.Action == "tablespace" || options.HasTablespace {
+	if statement.Action == parser.AlterDatabaseStmtActionTablespace || options.HasTablespace {
 		scope.Owner.Mu.Lock()
 		err = session.ExplicitUtilityRefusal(statement, scope.Owner.State, scope.Owner.InBlock())
 		scope.Owner.Mu.Unlock()
@@ -66,7 +66,7 @@ func ExecuteAlterDatabase(e *core.Engine, scope *core.StatementScope, statement 
 	if err := scope.AcquireDatabase(old.Address()); err != nil {
 		return core.Result{}, err
 	}
-	if statement.Action == "rename" {
+	if statement.Action == parser.AlterDatabaseStmtActionRename {
 		if err := scope.AcquireDatabaseName(statement.NewName); err != nil {
 			return core.Result{}, err
 		}
@@ -83,7 +83,7 @@ func ExecuteAlterDatabase(e *core.Engine, scope *core.StatementScope, statement 
 	next := *current
 	var notice *sqlstate.Error
 	switch statement.Action {
-	case "rename":
+	case parser.AlterDatabaseStmtActionRename:
 		actor, err := auth.Roles.Descriptor(auth.State.CurrentUser)
 		if err != nil {
 			return fail(err)
@@ -101,7 +101,7 @@ func ExecuteAlterDatabase(e *core.Engine, scope *core.StatementScope, statement 
 			return fail(err)
 		}
 		next.ObjectName = statement.NewName
-	case "options":
+	case parser.AlterDatabaseStmtActionOptions:
 		if !options.HasTablespace {
 			if options.HasAllow && !options.Allow && target == e {
 				return fail(sqlstate.New("22023", "cannot disallow connections for current database"))
@@ -118,7 +118,7 @@ func ExecuteAlterDatabase(e *core.Engine, scope *core.StatementScope, statement 
 			break
 		}
 		fallthrough
-	case "tablespace":
+	case parser.AlterDatabaseStmtActionTablespace:
 		if target == e {
 			return fail(sqlstate.New("55006", "cannot change the tablespace of the currently open database"))
 		}
@@ -139,7 +139,7 @@ func ExecuteAlterDatabase(e *core.Engine, scope *core.StatementScope, statement 
 		if ref.Address.ObjectID != current.DefaultTablespace {
 			return fail(sqlstate.New("42704", fmt.Sprintf(`tablespace "%s" does not exist`, name)))
 		}
-	case "refresh":
+	case parser.AlterDatabaseStmtActionRefresh:
 		actual, err := pgcatalog.DatabaseCollationActualVersion()
 		if err != nil {
 			return fail(err)

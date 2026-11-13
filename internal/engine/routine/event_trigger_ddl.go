@@ -98,7 +98,7 @@ func StageEventTrigger(h EventTriggerHost, auth ddl.Authority, statement parser.
 	switch s := statement.(type) {
 	case *parser.AlterEventTrigger:
 		name = s.Name.Text
-		if s.Action == "owner" {
+		if s.Action == parser.AlterEventTriggerActionOwner {
 			var err error
 			owner, err = access.SchemaOwner(v, s.Target.Text, s.OwnerIdentity)
 			if err != nil {
@@ -119,7 +119,7 @@ func StageEventTrigger(h EventTriggerHost, auth ddl.Authority, statement parser.
 		return nil
 	}
 	h.AddDomainBase(d)
-	if s, ok := statement.(*parser.AlterEventTrigger); ok && s.Action == "owner" {
+	if s, ok := statement.(*parser.AlterEventTrigger); ok && s.Action == parser.AlterEventTriggerActionOwner {
 		if d.Owner == owner {
 			return nil
 		}
@@ -132,11 +132,11 @@ func StageEventTrigger(h EventTriggerHost, auth ddl.Authority, statement parser.
 	if s, ok := statement.(*parser.AlterEventTrigger); ok {
 		next := *d
 		switch s.Action {
-		case "state":
+		case parser.AlterEventTriggerActionState:
 			next.FiringMode = catalog.TriggerMode(s.FiringMode)
-		case "owner":
+		case parser.AlterEventTriggerActionOwner:
 			next.Owner = owner
-		case "rename":
+		case parser.AlterEventTriggerActionRename:
 			if h.StageRead().NameAddress(ids.NameKey{ClassID: ids.EventTriggerClassID, Name: s.Target.Text}) != (ids.ObjectAddress{}) {
 				return sqlstate.New("42710", fmt.Sprintf(`event trigger "%s" already exists`, s.Target.Text))
 			}

@@ -33,7 +33,7 @@ func TestCollationUtilityGrammar(t *testing.T) {
 					t.Fatal(s)
 				}
 			case *AlterCollation:
-				if s.Action != tc.kind {
+				if string(s.Action) != tc.kind {
 					t.Fatal(s)
 				}
 			case *DropCollation:

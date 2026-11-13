@@ -13,10 +13,18 @@ type CreateOperatorClass struct {
 
 func (*CreateOperatorClass) statement() {}
 
+type AlterOperatorClassAction string
+
+const (
+	AlterOperatorClassActionRename AlterOperatorClassAction = "rename"
+	AlterOperatorClassActionOwner  AlterOperatorClassAction = "owner"
+	AlterOperatorClassActionSchema AlterOperatorClassAction = "schema"
+)
+
 type AlterOperatorClass struct {
 	Name          ObjectName
 	Method        Identifier
-	Action        string
+	Action        AlterOperatorClassAction
 	Target        Identifier
 	OwnerIdentity bool
 	Pos           Position

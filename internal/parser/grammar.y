@@ -1194,10 +1194,10 @@ drop_database_option: name {
 alter_database_settings: ALTER DATABASE name role_setting_action {
  s:=$4.(*AlterRoleSettings);$$=&AlterDatabaseSettings{Database:Identifier{Text:$3.text,Pos:$3.pos},Set:s.Set,Reset:s.Reset,FromCurrent:s.FromCurrent,Pos:$1.pos}
 } ;
-alter_database: ALTER DATABASE name RENAME TO name { $$=&AlterDatabaseStmt{Name:$3.text,Action:"rename",NewName:$6.text,Pos:$1.pos} }
- | ALTER DATABASE name database_options { $$=&AlterDatabaseStmt{Name:$3.text,Action:"options",Options:$4,Pos:$1.pos} }
- | ALTER DATABASE name SET TABLESPACE name { $$=&AlterDatabaseStmt{Name:$3.text,Action:"tablespace",Tablespace:$6.text,Pos:$1.pos} }
- | ALTER DATABASE name REFRESH COLLATION VERSION { $$=&AlterDatabaseStmt{Name:$3.text,Action:"refresh",Pos:$1.pos} } ;
+alter_database: ALTER DATABASE name RENAME TO name { $$=&AlterDatabaseStmt{Name:$3.text,Action:AlterDatabaseStmtActionRename,NewName:$6.text,Pos:$1.pos} }
+ | ALTER DATABASE name database_options { $$=&AlterDatabaseStmt{Name:$3.text,Action:AlterDatabaseStmtActionOptions,Options:$4,Pos:$1.pos} }
+ | ALTER DATABASE name SET TABLESPACE name { $$=&AlterDatabaseStmt{Name:$3.text,Action:AlterDatabaseStmtActionTablespace,Tablespace:$6.text,Pos:$1.pos} }
+ | ALTER DATABASE name REFRESH COLLATION VERSION { $$=&AlterDatabaseStmt{Name:$3.text,Action:AlterDatabaseStmtActionRefresh,Pos:$1.pos} } ;
 database_options: database_option_list {$$=$1}
  | WITH database_option_list {$$=$2} ;
 database_option_list: /* empty */ {$$=nil}
@@ -1292,11 +1292,11 @@ trigger_argument_list: trigger_argument {$$=[]string{$1.text}}
  | trigger_argument_list ',' trigger_argument {$$=append($1,$3.text)} ;
 trigger_argument: name | STRING | NUMBER | NULL ;
 alter_trigger: ALTER TRIGGER name ON relation_name RENAME TO name {
- $$=&AlterTrigger{Name:Identifier{Text:$3.text,Pos:$3.pos},Table:$5,Action:"rename",Target:Identifier{Text:$8.text,Pos:$8.pos},Pos:$1.pos}
+ $$=&AlterTrigger{Name:Identifier{Text:$3.text,Pos:$3.pos},Table:$5,Action:AlterTriggerActionRename,Target:Identifier{Text:$8.text,Pos:$8.pos},Pos:$1.pos}
 } | ALTER TRIGGER name ON relation_name depends_word ON EXTENSION name {
- $$=&AlterTrigger{Name:Identifier{Text:$3.text,Pos:$3.pos},Table:$5,Action:"depends",Target:Identifier{Text:$9.text,Pos:$9.pos},Pos:$1.pos}
+ $$=&AlterTrigger{Name:Identifier{Text:$3.text,Pos:$3.pos},Table:$5,Action:AlterTriggerActionDepends,Target:Identifier{Text:$9.text,Pos:$9.pos},Pos:$1.pos}
 } | ALTER TRIGGER name ON relation_name NO depends_word ON EXTENSION name {
- $$=&AlterTrigger{Name:Identifier{Text:$3.text,Pos:$3.pos},Table:$5,Action:"no_depends",Target:Identifier{Text:$10.text,Pos:$10.pos},Pos:$1.pos}
+ $$=&AlterTrigger{Name:Identifier{Text:$3.text,Pos:$3.pos},Table:$5,Action:AlterTriggerActionNoDepends,Target:Identifier{Text:$10.text,Pos:$10.pos},Pos:$1.pos}
 } ;
 drop_trigger: DROP TRIGGER name ON relation_name drop_mode {
  $$=&DropTrigger{Name:Identifier{Text:$3.text,Pos:$3.pos},Table:$5,Mode:$6,Pos:$1.pos}
@@ -1315,16 +1315,16 @@ event_tag_list: STRING {$$=[]string{$1.text}}
 alter_event_trigger: ALTER EVENT TRIGGER name name {
  if $5.keyword==nil || ($5.text!="enable" && $5.text!="disable") {sqllex.(*lexer).syntax($5);return 1}
  mode:=byte('O');if $5.text=="disable" {mode='D'}
- $$=&AlterEventTrigger{Name:Identifier{Text:$4.text,Pos:$4.pos},Action:"state",FiringMode:mode,Pos:$1.pos}
+ $$=&AlterEventTrigger{Name:Identifier{Text:$4.text,Pos:$4.pos},Action:AlterEventTriggerActionState,FiringMode:mode,Pos:$1.pos}
 } | ALTER EVENT TRIGGER name name name {
  if $5.keyword==nil || $5.text!="enable" {sqllex.(*lexer).syntax($6);return 1}
  if $6.keyword==nil || ($6.text!="replica" && $6.text!="always") {sqllex.(*lexer).syntax($6);return 1}
  mode:=byte('R');if $6.text=="always" {mode='A'}
- $$=&AlterEventTrigger{Name:Identifier{Text:$4.text,Pos:$4.pos},Action:"state",FiringMode:mode,Pos:$1.pos}
+ $$=&AlterEventTrigger{Name:Identifier{Text:$4.text,Pos:$4.pos},Action:AlterEventTriggerActionState,FiringMode:mode,Pos:$1.pos}
 } | ALTER EVENT TRIGGER name RENAME TO name {
- $$=&AlterEventTrigger{Name:Identifier{Text:$4.text,Pos:$4.pos},Action:"rename",Target:Identifier{Text:$7.text,Pos:$7.pos},Pos:$1.pos}
+ $$=&AlterEventTrigger{Name:Identifier{Text:$4.text,Pos:$4.pos},Action:AlterEventTriggerActionRename,Target:Identifier{Text:$7.text,Pos:$7.pos},Pos:$1.pos}
 } | ALTER EVENT TRIGGER name OWNER TO schema_owner {
- $$=&AlterEventTrigger{Name:Identifier{Text:$4.text,Pos:$4.pos},Action:"owner",Target:Identifier{Text:$7.text,Pos:$7.pos},OwnerIdentity:$7.keyword!=nil&&$7.keyword.category==Reserved,Pos:$1.pos}
+ $$=&AlterEventTrigger{Name:Identifier{Text:$4.text,Pos:$4.pos},Action:AlterEventTriggerActionOwner,Target:Identifier{Text:$7.text,Pos:$7.pos},OwnerIdentity:$7.keyword!=nil&&$7.keyword.category==Reserved,Pos:$1.pos}
 } ;
 drop_event_trigger: DROP EVENT TRIGGER name drop_mode {$$=&DropEventTrigger{Name:Identifier{Text:$4.text,Pos:$4.pos},Mode:$5,Pos:$1.pos}}
  | DROP EVENT TRIGGER IF EXISTS name drop_mode {$$=&DropEventTrigger{Name:Identifier{Text:$6.text,Pos:$6.pos},IfExists:true,Mode:$7,Pos:$1.pos}} ;
@@ -1345,16 +1345,16 @@ subscription: CREATE SUBSCRIPTION name ROLE_CONNECTION STRING PUBLICATION subscr
  | ALTER SUBSCRIPTION name OWNER TO schema_owner {$$=&Subscription{Action:"owner",Name:Identifier{Text:$3.text,Pos:$3.pos},Target:Identifier{Text:$6.text,Pos:$6.pos},OwnerIdentity:$6.keyword!=nil&&$6.keyword.category==Reserved,Pos:$1.pos}}
  | DROP SUBSCRIPTION name drop_mode {$$=&Subscription{Action:"drop",Name:Identifier{Text:$3.text,Pos:$3.pos},Mode:$4,Pos:$1.pos}}
  | DROP SUBSCRIPTION IF EXISTS name drop_mode {$$=&Subscription{Action:"drop",Name:Identifier{Text:$5.text,Pos:$5.pos},IfExists:true,Mode:$6,Pos:$1.pos}} ;
-publication: CREATE PUBLICATION name publication_for subscription_options {$$=&Publication{Action:"create",Name:Identifier{Text:$3.text,Pos:$3.pos},Members:$4,Options:$5,Pos:$1.pos}}
- | CREATE PUBLICATION name FOR ALL PUBLICATION_TABLES subscription_options {$$=&Publication{Action:"create",Name:Identifier{Text:$3.text,Pos:$3.pos},AllTables:true,Options:$7,Pos:$1.pos}}
- | ALTER PUBLICATION name SET '(' dictionary_options ')' {$$=&Publication{Action:"options",Name:Identifier{Text:$3.text,Pos:$3.pos},Options:$6,Pos:$1.pos}}
- | ALTER PUBLICATION name ADD publication_objects {$$=&Publication{Action:"add",Name:Identifier{Text:$3.text,Pos:$3.pos},Members:$5,Pos:$1.pos}}
- | ALTER PUBLICATION name SET publication_objects {$$=&Publication{Action:"set",Name:Identifier{Text:$3.text,Pos:$3.pos},Members:$5,Pos:$1.pos}}
- | ALTER PUBLICATION name DROP publication_objects {$$=&Publication{Action:"remove",Name:Identifier{Text:$3.text,Pos:$3.pos},Members:$5,Pos:$1.pos}}
- | ALTER PUBLICATION name RENAME TO name {$$=&Publication{Action:"rename",Name:Identifier{Text:$3.text,Pos:$3.pos},Target:Identifier{Text:$6.text,Pos:$6.pos},Pos:$1.pos}}
- | ALTER PUBLICATION name OWNER TO schema_owner {$$=&Publication{Action:"owner",Name:Identifier{Text:$3.text,Pos:$3.pos},Target:Identifier{Text:$6.text,Pos:$6.pos},OwnerIdentity:$6.keyword!=nil&&$6.keyword.category==Reserved,Pos:$1.pos}}
- | DROP PUBLICATION subscription_publications drop_mode {$$=&Publication{Action:"drop",Names:$3,Mode:$4,Pos:$1.pos}}
- | DROP PUBLICATION IF EXISTS subscription_publications drop_mode {$$=&Publication{Action:"drop",Names:$5,IfExists:true,Mode:$6,Pos:$1.pos}} ;
+publication: CREATE PUBLICATION name publication_for subscription_options {$$=&Publication{Action:PublicationActionCreate,Name:Identifier{Text:$3.text,Pos:$3.pos},Members:$4,Options:$5,Pos:$1.pos}}
+ | CREATE PUBLICATION name FOR ALL PUBLICATION_TABLES subscription_options {$$=&Publication{Action:PublicationActionCreate,Name:Identifier{Text:$3.text,Pos:$3.pos},AllTables:true,Options:$7,Pos:$1.pos}}
+ | ALTER PUBLICATION name SET '(' dictionary_options ')' {$$=&Publication{Action:PublicationActionOptions,Name:Identifier{Text:$3.text,Pos:$3.pos},Options:$6,Pos:$1.pos}}
+ | ALTER PUBLICATION name ADD publication_objects {$$=&Publication{Action:PublicationActionAdd,Name:Identifier{Text:$3.text,Pos:$3.pos},Members:$5,Pos:$1.pos}}
+ | ALTER PUBLICATION name SET publication_objects {$$=&Publication{Action:PublicationActionSet,Name:Identifier{Text:$3.text,Pos:$3.pos},Members:$5,Pos:$1.pos}}
+ | ALTER PUBLICATION name DROP publication_objects {$$=&Publication{Action:PublicationActionRemove,Name:Identifier{Text:$3.text,Pos:$3.pos},Members:$5,Pos:$1.pos}}
+ | ALTER PUBLICATION name RENAME TO name {$$=&Publication{Action:PublicationActionRename,Name:Identifier{Text:$3.text,Pos:$3.pos},Target:Identifier{Text:$6.text,Pos:$6.pos},Pos:$1.pos}}
+ | ALTER PUBLICATION name OWNER TO schema_owner {$$=&Publication{Action:PublicationActionOwner,Name:Identifier{Text:$3.text,Pos:$3.pos},Target:Identifier{Text:$6.text,Pos:$6.pos},OwnerIdentity:$6.keyword!=nil&&$6.keyword.category==Reserved,Pos:$1.pos}}
+ | DROP PUBLICATION subscription_publications drop_mode {$$=&Publication{Action:PublicationActionDrop,Names:$3,Mode:$4,Pos:$1.pos}}
+ | DROP PUBLICATION IF EXISTS subscription_publications drop_mode {$$=&Publication{Action:PublicationActionDrop,Names:$5,IfExists:true,Mode:$6,Pos:$1.pos}} ;
 publication_for: /* empty */ {$$=nil} | FOR publication_objects {$$=$2} ;
 publication_objects: TABLE publication_table {$2.Kind="table";$$=[]PublicationMember{$2}}
  | PUBLICATION_TABLES IN SCHEMA publication_schema {$4.Kind="schema";$$=[]PublicationMember{$4}}
@@ -1544,11 +1544,11 @@ create_sequence: sequence_create_head sequence_options { $1.Options=$2; $$=$1 } 
 sequence_alter_head: ALTER SEQUENCE relation_name { $$=&AlterSequence{Name:$3,Pos:$1.pos} }
  | ALTER SEQUENCE IF EXISTS relation_name { $$=&AlterSequence{Name:$5,IfExists:true,Pos:$1.pos} } ;
 alter_sequence: sequence_alter_head sequence_options { if len($2)==0{sqllex.(*lexer).failAt("42601","syntax error at end of input",len(sqllex.(*lexer).input));return 1};$1.Options=$2; $$=$1 }
- | sequence_alter_head RENAME TO name { $1.Action="rename"; $1.Target=Identifier{Text:$4.text,Pos:$4.pos}; $$=$1 }
- | sequence_alter_head OWNER TO schema_owner { $1.Action="owner"; $1.Target=Identifier{Text:$4.text,Pos:$4.pos}; $1.OwnerIdentity=$4.keyword!=nil&&$4.keyword.category==Reserved; $$=$1 }
- | sequence_alter_head SET SCHEMA name { $1.Action="schema"; $1.Target=Identifier{Text:$4.text,Pos:$4.pos}; $$=$1 }
- | sequence_alter_head SET LOGGED { $1.Action="logged"; $$=$1 }
- | sequence_alter_head SET UNLOGGED { $1.Action="unlogged"; $$=$1 } ;
+ | sequence_alter_head RENAME TO name { $1.Action=AlterSequenceActionRename; $1.Target=Identifier{Text:$4.text,Pos:$4.pos}; $$=$1 }
+ | sequence_alter_head OWNER TO schema_owner { $1.Action=AlterSequenceActionOwner; $1.Target=Identifier{Text:$4.text,Pos:$4.pos}; $1.OwnerIdentity=$4.keyword!=nil&&$4.keyword.category==Reserved; $$=$1 }
+ | sequence_alter_head SET SCHEMA name { $1.Action=AlterSequenceActionSchema; $1.Target=Identifier{Text:$4.text,Pos:$4.pos}; $$=$1 }
+ | sequence_alter_head SET LOGGED { $1.Action=AlterSequenceActionLogged; $$=$1 }
+ | sequence_alter_head SET UNLOGGED { $1.Action=AlterSequenceActionUnlogged; $$=$1 } ;
 drop_sequence: DROP SEQUENCE relation_names drop_mode { $$=&DropSequence{Names:$3,Mode:$4,Pos:$1.pos} }
  | DROP SEQUENCE IF EXISTS relation_names drop_mode { $$=&DropSequence{Names:$5,IfExists:true,Mode:$6,Pos:$1.pos} } ;
 sequence_options: /* empty */ { $$=nil } | sequence_options sequence_option { $$=append($1,*$2) } ;
@@ -1758,10 +1758,10 @@ set: SET set_name setting_assignment setting_values { $$=parsedSet($2.identifier
  | SET LOCAL TIME ZONE zone_setting { $$=$5; $5.Name=Identifier{Text:"timezone",Pos:$3.pos};$5.Pos=$1.pos;$5.Local=true;$5.JumbleArgs=true }
  | SET LOCAL SCHEMA STRING { s:=parsedSet(Identifier{Text:"search_path",Pos:$3.pos},settingList{values:[]string{$4.text},stringValues:[]bool{true},position:$4.pos},$1.pos);s.Local=true;$$=s } ;
 setting_assignment: TO | '=' ;
-alter_system: ALTER SYSTEM SET setting_name setting_assignment external_setting_values { $$=&AlterSystem{Action:"SET",Name:$4.identifier(),Pos:$1.pos} }
- | ALTER SYSTEM SET setting_name setting_assignment DEFAULT { $$=&AlterSystem{Action:"SET",Name:$4.identifier(),Default:true,Pos:$1.pos} }
- | ALTER SYSTEM RESET setting_name { $$=&AlterSystem{Action:"RESET",Name:$4.identifier(),Pos:$1.pos} }
- | ALTER SYSTEM RESET ALL { $$=&AlterSystem{Action:"RESET ALL",Pos:$1.pos} } ;
+alter_system: ALTER SYSTEM SET setting_name setting_assignment external_setting_values { $$=&AlterSystem{Action:AlterSystemActionSet,Name:$4.identifier(),Pos:$1.pos} }
+ | ALTER SYSTEM SET setting_name setting_assignment DEFAULT { $$=&AlterSystem{Action:AlterSystemActionSet,Name:$4.identifier(),Default:true,Pos:$1.pos} }
+ | ALTER SYSTEM RESET setting_name { $$=&AlterSystem{Action:AlterSystemActionReset,Name:$4.identifier(),Pos:$1.pos} }
+ | ALTER SYSTEM RESET ALL { $$=&AlterSystem{Action:AlterSystemActionResetAll,Pos:$1.pos} } ;
 /* External values consume the lexer's numeric syntax without session conversion
  * or allocation of a discarded list. Execution refuses before value validation. */
 external_setting_values: external_setting_value | external_setting_values ',' external_setting_value ;
@@ -1967,21 +1967,21 @@ view_check_option: /* empty */ {$$=nil}
 replace_word: name { if $1.text!="replace" || $1.keyword==nil {sqllex.(*lexer).syntax($1);return 1};$$=$1 } ;
 view_alter_head: ALTER VIEW relation_name {$$=&AlterView{Name:$3,Pos:$1.pos}}
  | ALTER VIEW IF EXISTS relation_name {$$=&AlterView{Name:$5,IfExists:true,Pos:$1.pos}} ;
-alter_view: view_alter_head RENAME TO name {$1.Action="rename";$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1}
- | view_alter_head RENAME optional_column name TO name {$1.Action="column";$1.Column=Identifier{Text:$4.text,Pos:$4.pos};$1.Target=Identifier{Text:$6.text,Pos:$6.pos};$$=$1}
- | view_alter_head OWNER TO schema_owner {$1.Action="owner";$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$1.OwnerIdentity=$4.keyword!=nil&&$4.keyword.category==Reserved;$$=$1}
- | view_alter_head SET SCHEMA name {$1.Action="schema";$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1}
- | view_alter_head SET '(' view_option_list ')' {$1.Action="set";$1.Options=$4;$$=$1}
- | view_alter_head RESET '(' view_option_list ')' {$1.Action="reset";$1.Options=$4;$$=$1}
+alter_view: view_alter_head RENAME TO name {$1.Action=AlterViewActionRename;$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1}
+ | view_alter_head RENAME optional_column name TO name {$1.Action=AlterViewActionColumn;$1.Column=Identifier{Text:$4.text,Pos:$4.pos};$1.Target=Identifier{Text:$6.text,Pos:$6.pos};$$=$1}
+ | view_alter_head OWNER TO schema_owner {$1.Action=AlterViewActionOwner;$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$1.OwnerIdentity=$4.keyword!=nil&&$4.keyword.category==Reserved;$$=$1}
+ | view_alter_head SET SCHEMA name {$1.Action=AlterViewActionSchema;$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1}
+ | view_alter_head SET '(' view_option_list ')' {$1.Action=AlterViewActionSet;$1.Options=$4;$$=$1}
+ | view_alter_head RESET '(' view_option_list ')' {$1.Action=AlterViewActionReset;$1.Options=$4;$$=$1}
  | view_alter_head ALTER optional_column name SET DEFAULT target_or {sqllex.(*lexer).failAt("0A000","ALTER VIEW column defaults are unsupported",$2.pos.Offset);return 1}
  | view_alter_head ALTER optional_column name DROP DEFAULT {sqllex.(*lexer).failAt("0A000","ALTER VIEW column defaults are unsupported",$2.pos.Offset);return 1}
- | materialized_alter_head RENAME TO name {$1.Action="rename";$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1}
- | materialized_alter_head RENAME optional_column name TO name {$1.Action="column";$1.Column=Identifier{Text:$4.text,Pos:$4.pos};$1.Target=Identifier{Text:$6.text,Pos:$6.pos};$$=$1}
- | materialized_alter_head OWNER TO schema_owner {$1.Action="owner";$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$1.OwnerIdentity=$4.keyword!=nil&&$4.keyword.category==Reserved;$$=$1}
- | materialized_alter_head SET SCHEMA name {$1.Action="schema";$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1}
- | materialized_alter_head KW_U ON EXTENSION name {if $2.text!="depends" || $2.keyword==nil || $1.IfExists {sqllex.(*lexer).syntax($2);return 1};$1.Action="depends";$1.Target=Identifier{Text:$5.text,Pos:$5.pos};$$=$1}
+ | materialized_alter_head RENAME TO name {$1.Action=AlterViewActionRename;$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1}
+ | materialized_alter_head RENAME optional_column name TO name {$1.Action=AlterViewActionColumn;$1.Column=Identifier{Text:$4.text,Pos:$4.pos};$1.Target=Identifier{Text:$6.text,Pos:$6.pos};$$=$1}
+ | materialized_alter_head OWNER TO schema_owner {$1.Action=AlterViewActionOwner;$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$1.OwnerIdentity=$4.keyword!=nil&&$4.keyword.category==Reserved;$$=$1}
+ | materialized_alter_head SET SCHEMA name {$1.Action=AlterViewActionSchema;$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1}
+ | materialized_alter_head KW_U ON EXTENSION name {if $2.text!="depends" || $2.keyword==nil || $1.IfExists {sqllex.(*lexer).syntax($2);return 1};$1.Action=AlterViewActionDepends;$1.Target=Identifier{Text:$5.text,Pos:$5.pos};$$=$1}
  | materialized_alter_head alter_actions {for _,a:=range $2 {switch a.Action {case SetColumnStatistics,SetColumnOptions,ResetColumnOptions,SetStorage,SetCompression,SetRelationOptions,ResetRelationOptions,ClusterOn,SetWithoutCluster,SetAccessMethod,SetTablespace: default: sqllex.(*lexer).failAt("0A000","ALTER MATERIALIZED VIEW action is unsupported",a.Pos.Offset);return 1}};$$=&AlterTable{Name:$1.Name,IfExists:$1.IfExists,Materialized:true,Actions:$2,Pos:$1.Pos}}
- | materialized_alter_head NO depends_word ON EXTENSION name {if $1.IfExists {sqllex.(*lexer).syntax($3);return 1};$1.Action="no_depends";$1.Target=Identifier{Text:$6.text,Pos:$6.pos};$$=$1} ;
+ | materialized_alter_head NO depends_word ON EXTENSION name {if $1.IfExists {sqllex.(*lexer).syntax($3);return 1};$1.Action=AlterViewActionNoDepends;$1.Target=Identifier{Text:$6.text,Pos:$6.pos};$$=$1} ;
 materialized_alter_head: ALTER MATERIALIZED VIEW relation_name {$$=&AlterView{Name:$4,Materialized:true,Pos:$1.pos}}
  | ALTER MATERIALIZED VIEW IF EXISTS relation_name {$$=&AlterView{Name:$6,Materialized:true,IfExists:true,Pos:$1.pos}} ;
 depends_word: KW_U {if $1.text!="depends" {sqllex.(*lexer).syntax($1);return 1};$$=$1} ;
@@ -2119,10 +2119,10 @@ collation_option: col_label '=' relation_name {value:=$3.Parts[0].Text;for _,p:=
  | col_label '=' NULL {$$=CollationOption{Name:Identifier{Text:$1.text,Pos:$1.pos},Value:$3.text}}
  | col_label '=' ON {$$=CollationOption{Name:Identifier{Text:$1.text,Pos:$1.pos},Value:$3.text}} ;
 collation_alter_head: ALTER COLLATION relation_name {$$=&AlterCollation{Name:$3,Pos:$1.pos}} ;
-alter_collation: collation_alter_head RENAME TO name {$1.Action="rename";$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1}
- | collation_alter_head SET SCHEMA name {$1.Action="schema";$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1}
- | collation_alter_head OWNER TO schema_owner {$1.Action="owner";$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$1.OwnerIdentity=$4.keyword!=nil&&$4.keyword.category==Reserved;$$=$1}
- | collation_alter_head REFRESH VERSION {$1.Action="refresh";$$=$1} ;
+alter_collation: collation_alter_head RENAME TO name {$1.Action=AlterCollationActionRename;$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1}
+ | collation_alter_head SET SCHEMA name {$1.Action=AlterCollationActionSchema;$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1}
+ | collation_alter_head OWNER TO schema_owner {$1.Action=AlterCollationActionOwner;$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$1.OwnerIdentity=$4.keyword!=nil&&$4.keyword.category==Reserved;$$=$1}
+ | collation_alter_head REFRESH VERSION {$1.Action=AlterCollationActionRefresh;$$=$1} ;
 /* Dedicated clause terminals avoid SET SCHEMA competing with two arbitrary
  * names. Their released unreserved identifier legality remains unchanged. */
 collation_name_word: REFRESH | VERSION | EXTENSION | DATABASE ;
@@ -2131,9 +2131,9 @@ drop_collation: DROP COLLATION relation_names drop_mode {$$=&DropCollation{Names
 create_conversion: CREATE CONVERSION relation_name FOR STRING TO STRING FROM relation_name {$$=&CreateConversion{Name:$3,Source:$5.text,Destination:$7.text,Function:$9,Pos:$1.pos}}
  | CREATE DEFAULT CONVERSION relation_name FOR STRING TO STRING FROM relation_name {$$=&CreateConversion{Name:$4,Source:$6.text,Destination:$8.text,Function:$10,Default:true,Pos:$1.pos}} ;
 conversion_alter_head: ALTER CONVERSION relation_name {$$=&AlterConversion{Name:$3,Pos:$1.pos}} ;
-alter_conversion: conversion_alter_head RENAME TO name {$1.Action="rename";$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1}
- | conversion_alter_head SET SCHEMA name {$1.Action="schema";$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1}
- | conversion_alter_head OWNER TO schema_owner {$1.Action="owner";$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$1.OwnerIdentity=$4.keyword!=nil&&$4.keyword.category==Reserved;$$=$1} ;
+alter_conversion: conversion_alter_head RENAME TO name {$1.Action=AlterConversionActionRename;$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1}
+ | conversion_alter_head SET SCHEMA name {$1.Action=AlterConversionActionSchema;$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1}
+ | conversion_alter_head OWNER TO schema_owner {$1.Action=AlterConversionActionOwner;$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$1.OwnerIdentity=$4.keyword!=nil&&$4.keyword.category==Reserved;$$=$1} ;
 drop_conversion: DROP CONVERSION relation_names drop_mode {$$=&DropConversion{Names:$3,Mode:$4,Pos:$1.pos}}
  | DROP CONVERSION IF EXISTS relation_names drop_mode {$$=&DropConversion{Names:$5,IfExists:true,Mode:$6,Pos:$1.pos}}
  | DROP DEFAULT {sqllex.(*lexer).syntax($2);return 1} ;
@@ -2172,15 +2172,15 @@ dictionary_option: collation_option {$$=DictionaryOption{CollationOption:$1,Supp
  | col_label {$$=DictionaryOption{CollationOption:CollationOption{Name:Identifier{Text:$1.text,Pos:$1.pos}}}} ;
 create_dictionary: CREATE TEXT SEARCH dictionary_word relation_name '(' dictionary_options ')' {$$=&CreateDictionary{Name:$5,Options:$7,Pos:$1.pos}} ;
 dictionary_alter_head: ALTER TEXT SEARCH dictionary_word relation_name {$$=&AlterDictionary{Name:$5,Pos:$1.pos}} ;
-alter_dictionary: dictionary_alter_head '(' dictionary_options ')' {$1.Options=$3;$1.Action="options";$$=$1}
- | dictionary_alter_head RENAME TO name {$1.Action="rename";$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1}
- | dictionary_alter_head SET SCHEMA name {$1.Action="schema";$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1}
- | dictionary_alter_head OWNER TO schema_owner {$1.Action="owner";$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$1.OwnerIdentity=$4.keyword!=nil&&$4.keyword.category==Reserved;$$=$1} ;
+alter_dictionary: dictionary_alter_head '(' dictionary_options ')' {$1.Options=$3;$1.Action=AlterDictionaryActionOptions;$$=$1}
+ | dictionary_alter_head RENAME TO name {$1.Action=AlterDictionaryActionRename;$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1}
+ | dictionary_alter_head SET SCHEMA name {$1.Action=AlterDictionaryActionSchema;$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1}
+ | dictionary_alter_head OWNER TO schema_owner {$1.Action=AlterDictionaryActionOwner;$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$1.OwnerIdentity=$4.keyword!=nil&&$4.keyword.category==Reserved;$$=$1} ;
 drop_dictionary: DROP TEXT SEARCH dictionary_word relation_names drop_mode {$$=&DropDictionary{Names:$5,Mode:$6,Pos:$1.pos}}
  | DROP TEXT SEARCH dictionary_word IF EXISTS relation_names drop_mode {$$=&DropDictionary{Names:$7,IfExists:true,Mode:$8,Pos:$1.pos}} ;
 create_template: CREATE TEXT SEARCH TS_TEMPLATE relation_name '(' dictionary_options ')' {$$=&CreateTemplate{Name:$5,Options:$7,Pos:$1.pos}} ;
-alter_template: ALTER TEXT SEARCH TS_TEMPLATE relation_name RENAME TO name {$$=&AlterTemplate{Name:$5,Action:"rename",Target:Identifier{Text:$8.text,Pos:$8.pos},Pos:$1.pos}}
- | ALTER TEXT SEARCH TS_TEMPLATE relation_name SET SCHEMA name {$$=&AlterTemplate{Name:$5,Action:"schema",Target:Identifier{Text:$8.text,Pos:$8.pos},Pos:$1.pos}} ;
+alter_template: ALTER TEXT SEARCH TS_TEMPLATE relation_name RENAME TO name {$$=&AlterTemplate{Name:$5,Action:AlterTemplateActionRename,Target:Identifier{Text:$8.text,Pos:$8.pos},Pos:$1.pos}}
+ | ALTER TEXT SEARCH TS_TEMPLATE relation_name SET SCHEMA name {$$=&AlterTemplate{Name:$5,Action:AlterTemplateActionSchema,Target:Identifier{Text:$8.text,Pos:$8.pos},Pos:$1.pos}} ;
 drop_template: DROP TEXT SEARCH TS_TEMPLATE relation_names drop_mode {$$=&DropTemplate{Names:$5,Mode:$6,Pos:$1.pos}}
  | DROP TEXT SEARCH TS_TEMPLATE IF EXISTS relation_names drop_mode {$$=&DropTemplate{Names:$7,IfExists:true,Mode:$8,Pos:$1.pos}} ;
 configuration_options: configuration_option {$$=[]ConfigurationOption{$1}}
@@ -2190,20 +2190,20 @@ create_configuration: CREATE TEXT SEARCH TS_CONFIGURATION relation_name '(' conf
 configuration_alter_head: ALTER TEXT SEARCH TS_CONFIGURATION relation_name {$$=&AlterConfiguration{Name:$5,Pos:$1.pos}} ;
 configuration_tokens: name {$$=[]Identifier{{Text:$1.text,Pos:$1.pos}}}
  | configuration_tokens ',' name {$$=append($1,Identifier{Text:$3.text,Pos:$3.pos})} ;
-alter_configuration: configuration_alter_head RENAME TO name {$1.Action="rename";$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1}
- | configuration_alter_head SET SCHEMA name {$1.Action="schema";$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1}
- | configuration_alter_head OWNER TO schema_owner {$1.Action="owner";$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$1.OwnerIdentity=$4.keyword!=nil&&$4.keyword.category==Reserved;$$=$1}
- | configuration_alter_head ADD FDW_MAPPING FOR configuration_tokens WITH relation_names {$1.Action="mapping";$1.MappingAction=ConfigurationAddMapping;$1.Tokens=$5;$1.Dictionaries=$7;$$=$1}
- | configuration_alter_head ALTER FDW_MAPPING FOR configuration_tokens WITH relation_names {$1.Action="mapping";$1.MappingAction=ConfigurationAlterMapping;$1.Tokens=$5;$1.Dictionaries=$7;$$=$1}
- | configuration_alter_head ALTER FDW_MAPPING replace_word relation_name WITH relation_name {$1.Action="mapping";$1.MappingAction=ConfigurationReplaceMapping;$1.OldDictionary=$5;$1.Dictionaries=[]ObjectName{$7};$$=$1}
- | configuration_alter_head ALTER FDW_MAPPING FOR configuration_tokens replace_word relation_name WITH relation_name {$1.Action="mapping";$1.MappingAction=ConfigurationReplaceMapping;$1.Tokens=$5;$1.OldDictionary=$7;$1.Dictionaries=[]ObjectName{$9};$$=$1}
- | configuration_alter_head DROP FDW_MAPPING FOR configuration_tokens {$1.Action="mapping";$1.MappingAction=ConfigurationDropMapping;$1.Tokens=$5;$$=$1}
- | configuration_alter_head DROP FDW_MAPPING IF EXISTS FOR configuration_tokens {$1.Action="mapping";$1.MappingAction=ConfigurationDropMapping;$1.Tokens=$7;$1.IfExists=true;$$=$1} ;
+alter_configuration: configuration_alter_head RENAME TO name {$1.Action=AlterConfigurationActionRename;$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1}
+ | configuration_alter_head SET SCHEMA name {$1.Action=AlterConfigurationActionSchema;$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1}
+ | configuration_alter_head OWNER TO schema_owner {$1.Action=AlterConfigurationActionOwner;$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$1.OwnerIdentity=$4.keyword!=nil&&$4.keyword.category==Reserved;$$=$1}
+ | configuration_alter_head ADD FDW_MAPPING FOR configuration_tokens WITH relation_names {$1.Action=AlterConfigurationActionMapping;$1.MappingAction=ConfigurationAddMapping;$1.Tokens=$5;$1.Dictionaries=$7;$$=$1}
+ | configuration_alter_head ALTER FDW_MAPPING FOR configuration_tokens WITH relation_names {$1.Action=AlterConfigurationActionMapping;$1.MappingAction=ConfigurationAlterMapping;$1.Tokens=$5;$1.Dictionaries=$7;$$=$1}
+ | configuration_alter_head ALTER FDW_MAPPING replace_word relation_name WITH relation_name {$1.Action=AlterConfigurationActionMapping;$1.MappingAction=ConfigurationReplaceMapping;$1.OldDictionary=$5;$1.Dictionaries=[]ObjectName{$7};$$=$1}
+ | configuration_alter_head ALTER FDW_MAPPING FOR configuration_tokens replace_word relation_name WITH relation_name {$1.Action=AlterConfigurationActionMapping;$1.MappingAction=ConfigurationReplaceMapping;$1.Tokens=$5;$1.OldDictionary=$7;$1.Dictionaries=[]ObjectName{$9};$$=$1}
+ | configuration_alter_head DROP FDW_MAPPING FOR configuration_tokens {$1.Action=AlterConfigurationActionMapping;$1.MappingAction=ConfigurationDropMapping;$1.Tokens=$5;$$=$1}
+ | configuration_alter_head DROP FDW_MAPPING IF EXISTS FOR configuration_tokens {$1.Action=AlterConfigurationActionMapping;$1.MappingAction=ConfigurationDropMapping;$1.Tokens=$7;$1.IfExists=true;$$=$1} ;
 drop_configuration: DROP TEXT SEARCH TS_CONFIGURATION relation_names drop_mode {$$=&DropConfiguration{Names:$5,Mode:$6,Pos:$1.pos}}
  | DROP TEXT SEARCH TS_CONFIGURATION IF EXISTS relation_names drop_mode {$$=&DropConfiguration{Names:$7,IfExists:true,Mode:$8,Pos:$1.pos}} ;
 create_parser: CREATE TEXT SEARCH TS_PARSER relation_name '(' configuration_options ')' {$$=&CreateParser{Name:$5,Options:$7,Pos:$1.pos}} ;
-alter_parser: ALTER TEXT SEARCH TS_PARSER relation_name RENAME TO name {$$=&AlterParser{Name:$5,Action:"rename",Target:Identifier{Text:$8.text,Pos:$8.pos},Pos:$1.pos}}
- | ALTER TEXT SEARCH TS_PARSER relation_name SET SCHEMA name {$$=&AlterParser{Name:$5,Action:"schema",Target:Identifier{Text:$8.text,Pos:$8.pos},Pos:$1.pos}} ;
+alter_parser: ALTER TEXT SEARCH TS_PARSER relation_name RENAME TO name {$$=&AlterParser{Name:$5,Action:AlterParserActionRename,Target:Identifier{Text:$8.text,Pos:$8.pos},Pos:$1.pos}}
+ | ALTER TEXT SEARCH TS_PARSER relation_name SET SCHEMA name {$$=&AlterParser{Name:$5,Action:AlterParserActionSchema,Target:Identifier{Text:$8.text,Pos:$8.pos},Pos:$1.pos}} ;
 drop_parser: DROP TEXT SEARCH TS_PARSER relation_names drop_mode {$$=&DropParser{Names:$5,Mode:$6,Pos:$1.pos}}
  | DROP TEXT SEARCH TS_PARSER IF EXISTS relation_names drop_mode {$$=&DropParser{Names:$7,IfExists:true,Mode:$8,Pos:$1.pos}} ;
 aggregate_arguments: '*' {$$=nil} | grant_routine_arguments {$$=$1} ;
@@ -2272,8 +2272,8 @@ create_language: language_head FDW_HANDLER relation_name language_inline languag
 language_inline: /* empty */ {$$=ObjectName{}} | LANGUAGE_INLINE relation_name {$$=$2} ;
 language_validator: /* empty */ {$$=ObjectName{}} | FDW_VALIDATOR relation_name {$$=$2} ;
 language_keyword: LANGUAGE | LANGUAGE_PROCEDURAL LANGUAGE ;
-alter_language: ALTER language_keyword name RENAME TO name {$$=&AlterLanguage{Name:Identifier{Text:$3.text,Pos:$3.pos},Action:"rename",Target:Identifier{Text:$6.text,Pos:$6.pos},Pos:$1.pos}}
- | ALTER language_keyword name OWNER TO schema_owner {$$=&AlterLanguage{Name:Identifier{Text:$3.text,Pos:$3.pos},Action:"owner",Target:Identifier{Text:$6.text,Pos:$6.pos},OwnerIdentity:$6.keyword!=nil&&$6.keyword.category==Reserved,Pos:$1.pos}} ;
+alter_language: ALTER language_keyword name RENAME TO name {$$=&AlterLanguage{Name:Identifier{Text:$3.text,Pos:$3.pos},Action:AlterLanguageActionRename,Target:Identifier{Text:$6.text,Pos:$6.pos},Pos:$1.pos}}
+ | ALTER language_keyword name OWNER TO schema_owner {$$=&AlterLanguage{Name:Identifier{Text:$3.text,Pos:$3.pos},Action:AlterLanguageActionOwner,Target:Identifier{Text:$6.text,Pos:$6.pos},OwnerIdentity:$6.keyword!=nil&&$6.keyword.category==Reserved,Pos:$1.pos}} ;
 drop_language: DROP language_keyword view_names drop_mode {$$=&DropLanguage{Names:$3,Mode:$4,Pos:$1.pos}}
  | DROP language_keyword IF EXISTS view_names drop_mode {$$=&DropLanguage{Names:$5,IfExists:true,Mode:$6,Pos:$1.pos}} ;
 create_transform: CREATE ROUTINE_TRANSFORM FOR declared_type LANGUAGE name '(' transform_directions ')' {
@@ -2534,22 +2534,22 @@ operator_option_schema_keyword: AT | BIGINT | BOOLEAN | INOUT_ARG | INTEGER | IN
 operator_signature: operator_name '(' type ',' type ')' {$$=&OperatorSignature{Name:$1,Left:$3,Right:$5,Pos:$1.Parts[0].Pos}} ;
 operator_signatures: operator_signature {$$=[]OperatorSignature{*$1}} | operator_signatures ',' operator_signature {$$=append($1,*$3)} ;
 operator_alter_head: ALTER OPERATOR operator_signature {$$=&AlterOperator{Signature:*$3,Pos:$1.pos}} ;
-alter_operator: operator_alter_head OWNER TO schema_owner {$1.Action="owner";$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$1.OwnerIdentity=$4.keyword!=nil&&$4.keyword.category==Reserved;$$=$1}
- | operator_alter_head SET SCHEMA name {$1.Action="schema";$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1}
- | operator_alter_head SET '(' operator_options ')' {$1.Action="options";$1.Options=$4;$$=$1} ;
+alter_operator: operator_alter_head OWNER TO schema_owner {$1.Action=AlterOperatorActionOwner;$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$1.OwnerIdentity=$4.keyword!=nil&&$4.keyword.category==Reserved;$$=$1}
+ | operator_alter_head SET SCHEMA name {$1.Action=AlterOperatorActionSchema;$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1}
+ | operator_alter_head SET '(' operator_options ')' {$1.Action=AlterOperatorActionOptions;$1.Options=$4;$$=$1} ;
 drop_operator: DROP OPERATOR operator_signatures drop_mode {$$=&DropOperator{Signatures:$3,Mode:$4,Pos:$1.pos}}
  | DROP OPERATOR IF EXISTS operator_signatures drop_mode {$$=&DropOperator{Signatures:$5,IfExists:true,Mode:$6,Pos:$1.pos}} ;
 drop_routine: DROP grant_routine_kind grant_routines drop_mode {$$=&DropRoutine{Kind:$2.text,Targets:dropRoutineTargets($3),Mode:$4,Pos:$1.pos}}
  | DROP grant_routine_kind IF EXISTS grant_routines drop_mode {$$=&DropRoutine{Kind:$2.text,Targets:dropRoutineTargets($5),IfExists:true,Mode:$6,Pos:$1.pos}}
  | DROP AGGREGATE aggregate_utility_targets drop_mode {$$=&DropRoutine{Kind:"aggregate",Targets:dropRoutineTargets($3),Mode:$4,Pos:$1.pos}}
  | DROP AGGREGATE IF EXISTS aggregate_utility_targets drop_mode {$$=&DropRoutine{Kind:"aggregate",Targets:dropRoutineTargets($5),IfExists:true,Mode:$6,Pos:$1.pos}} ;
-alter_routine: ALTER grant_routine_kind grant_routine RENAME TO name {$$=&AlterRoutine{Kind:$2.text,Routine:routineUtilityTarget($3),Action:"rename",Target:Identifier{Text:$6.text,Pos:$6.pos},Pos:$1.pos}}
- | ALTER grant_routine_kind grant_routine SET SCHEMA name {$$=&AlterRoutine{Kind:$2.text,Routine:routineUtilityTarget($3),Action:"schema",Target:Identifier{Text:$6.text,Pos:$6.pos},Pos:$1.pos}}
- | ALTER grant_routine_kind grant_routine alter_routine_attributes {$$=&AlterRoutine{Kind:$2.text,Routine:routineUtilityTarget($3),Action:"attributes",Attributes:$4,Pos:$1.pos}}
- | ALTER grant_routine_kind grant_routine OWNER TO schema_owner {$$=&AlterRoutine{Kind:$2.text,Routine:routineUtilityTarget($3),Action:"owner",Target:Identifier{Text:$6.text,Pos:$6.pos},OwnerIdentity:$6.keyword!=nil&&$6.keyword.category==Reserved,Pos:$1.pos}}
- | ALTER AGGREGATE aggregate_utility_target RENAME TO name {$$=&AlterRoutine{Kind:"aggregate",Routine:routineUtilityTarget($3),Action:"rename",Target:Identifier{Text:$6.text,Pos:$6.pos},Pos:$1.pos}}
- | ALTER AGGREGATE aggregate_utility_target SET SCHEMA name {$$=&AlterRoutine{Kind:"aggregate",Routine:routineUtilityTarget($3),Action:"schema",Target:Identifier{Text:$6.text,Pos:$6.pos},Pos:$1.pos}}
- | ALTER AGGREGATE aggregate_utility_target OWNER TO schema_owner {$$=&AlterRoutine{Kind:"aggregate",Routine:routineUtilityTarget($3),Action:"owner",Target:Identifier{Text:$6.text,Pos:$6.pos},OwnerIdentity:$6.keyword!=nil&&$6.keyword.category==Reserved,Pos:$1.pos}} ;
+alter_routine: ALTER grant_routine_kind grant_routine RENAME TO name {$$=&AlterRoutine{Kind:$2.text,Routine:routineUtilityTarget($3),Action:AlterRoutineActionRename,Target:Identifier{Text:$6.text,Pos:$6.pos},Pos:$1.pos}}
+ | ALTER grant_routine_kind grant_routine SET SCHEMA name {$$=&AlterRoutine{Kind:$2.text,Routine:routineUtilityTarget($3),Action:AlterRoutineActionSchema,Target:Identifier{Text:$6.text,Pos:$6.pos},Pos:$1.pos}}
+ | ALTER grant_routine_kind grant_routine alter_routine_attributes {$$=&AlterRoutine{Kind:$2.text,Routine:routineUtilityTarget($3),Action:AlterRoutineActionAttributes,Attributes:$4,Pos:$1.pos}}
+ | ALTER grant_routine_kind grant_routine OWNER TO schema_owner {$$=&AlterRoutine{Kind:$2.text,Routine:routineUtilityTarget($3),Action:AlterRoutineActionOwner,Target:Identifier{Text:$6.text,Pos:$6.pos},OwnerIdentity:$6.keyword!=nil&&$6.keyword.category==Reserved,Pos:$1.pos}}
+ | ALTER AGGREGATE aggregate_utility_target RENAME TO name {$$=&AlterRoutine{Kind:"aggregate",Routine:routineUtilityTarget($3),Action:AlterRoutineActionRename,Target:Identifier{Text:$6.text,Pos:$6.pos},Pos:$1.pos}}
+ | ALTER AGGREGATE aggregate_utility_target SET SCHEMA name {$$=&AlterRoutine{Kind:"aggregate",Routine:routineUtilityTarget($3),Action:AlterRoutineActionSchema,Target:Identifier{Text:$6.text,Pos:$6.pos},Pos:$1.pos}}
+ | ALTER AGGREGATE aggregate_utility_target OWNER TO schema_owner {$$=&AlterRoutine{Kind:"aggregate",Routine:routineUtilityTarget($3),Action:AlterRoutineActionOwner,Target:Identifier{Text:$6.text,Pos:$6.pos},OwnerIdentity:$6.keyword!=nil&&$6.keyword.category==Reserved,Pos:$1.pos}} ;
 method_word: KW_U {if $1.text!="method" {sqllex.(*lexer).syntax($1);return 1};$$=$1} ;
 access_method_kind: INDEX {$$=$1} | TABLE {$$=$1} ;
 create_access_method: CREATE ACCESS method_word name TYPE access_method_kind FDW_HANDLER relation_name {$$=&CreateAccessMethod{Name:Identifier{Text:$4.text,Pos:$4.pos},MethodKind:$6.text,Handler:$8,Pos:$1.pos}} ;
@@ -2575,11 +2575,11 @@ family_word: KW_U {if $1.text!="family" {sqllex.(*lexer).syntax($1);return 1};$$
 search_word: name {if $1.text!="search" || $1.keyword==nil {sqllex.(*lexer).syntax($1);return 1};$$=$1} ;
 create_operator_family: CREATE OPERATOR family_word relation_name USING name {$$=&CreateOperatorFamily{Name:$4,Method:Identifier{Text:$6.text,Pos:$6.pos},Pos:$1.pos}} ;
 operator_family_head: ALTER OPERATOR family_word relation_name USING name {$$=&AlterOperatorFamily{Name:$4,Method:Identifier{Text:$6.text,Pos:$6.pos},Pos:$1.pos}} ;
-alter_operator_family: operator_family_head ADD family_add_items {$1.Action="add";$1.Items=$3;$$=$1}
- | operator_family_head DROP family_drop_items {$1.Action="drop";$1.Items=$3;$$=$1}
- | operator_family_head RENAME TO name {$1.Action="rename";$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1}
- | operator_family_head OWNER TO schema_owner {$1.Action="owner";$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$1.OwnerIdentity=$4.keyword!=nil&&$4.keyword.category==Reserved;$$=$1}
- | operator_family_head SET SCHEMA name {$1.Action="schema";$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1} ;
+alter_operator_family: operator_family_head ADD family_add_items {$1.Action=AlterOperatorFamilyActionAdd;$1.Items=$3;$$=$1}
+ | operator_family_head DROP family_drop_items {$1.Action=AlterOperatorFamilyActionDrop;$1.Items=$3;$$=$1}
+ | operator_family_head RENAME TO name {$1.Action=AlterOperatorFamilyActionRename;$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1}
+ | operator_family_head OWNER TO schema_owner {$1.Action=AlterOperatorFamilyActionOwner;$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$1.OwnerIdentity=$4.keyword!=nil&&$4.keyword.category==Reserved;$$=$1}
+ | operator_family_head SET SCHEMA name {$1.Action=AlterOperatorFamilyActionSchema;$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1} ;
 drop_operator_family: DROP OPERATOR family_word relation_name USING name drop_mode {$$=&DropOperatorFamily{Name:$4,Method:Identifier{Text:$6.text,Pos:$6.pos},Mode:$7,Pos:$1.pos}}
  | DROP OPERATOR family_word IF EXISTS relation_name USING name drop_mode {$$=&DropOperatorFamily{Name:$6,Method:Identifier{Text:$8.text,Pos:$8.pos},IfExists:true,Mode:$9,Pos:$1.pos}} ;
 family_add_items: family_add_item {$$=[]OperatorFamilyItem{*$1}} | family_add_items ',' family_add_item {$$=append($1,*$3)} ;
@@ -2610,9 +2610,9 @@ class_items: class_item {$$=[]OperatorFamilyItem{*$1}} | class_items ',' class_i
 class_item: family_add_item {$$=$1}
  | storage_word type {t:=$2;$$=&OperatorFamilyItem{Storage:&t,Pos:$1.pos}} ;
 operator_class_alter_head: ALTER OPERATOR class_word relation_name USING name {$$=&AlterOperatorClass{Name:$4,Method:Identifier{Text:$6.text,Pos:$6.pos},Pos:$1.pos}} ;
-alter_operator_class: operator_class_alter_head RENAME TO name {$1.Action="rename";$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1}
- | operator_class_alter_head OWNER TO schema_owner {$1.Action="owner";$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$1.OwnerIdentity=$4.keyword!=nil&&$4.keyword.category==Reserved;$$=$1}
- | operator_class_alter_head SET SCHEMA name {$1.Action="schema";$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1} ;
+alter_operator_class: operator_class_alter_head RENAME TO name {$1.Action=AlterOperatorClassActionRename;$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1}
+ | operator_class_alter_head OWNER TO schema_owner {$1.Action=AlterOperatorClassActionOwner;$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$1.OwnerIdentity=$4.keyword!=nil&&$4.keyword.category==Reserved;$$=$1}
+ | operator_class_alter_head SET SCHEMA name {$1.Action=AlterOperatorClassActionSchema;$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$$=$1} ;
 drop_operator_class: DROP OPERATOR class_word relation_name USING name drop_mode {$$=&DropOperatorClass{Name:$4,Method:Identifier{Text:$6.text,Pos:$6.pos},Mode:$7,Pos:$1.pos}}
  | DROP OPERATOR class_word IF EXISTS relation_name USING name drop_mode {$$=&DropOperatorClass{Name:$6,Method:Identifier{Text:$8.text,Pos:$8.pos},IfExists:true,Mode:$9,Pos:$1.pos}} ;
 /* Index reloptions use '='; REINDEX controls use whitespace. Keep them separate
@@ -2624,12 +2624,12 @@ drop_index: DROP INDEX maintenance_concurrent relation_names drop_mode {$$=&Drop
  * action lookahead would steal IF EXISTS from the shared index target prefix. */
 alter_index_head: ALTER INDEX relation_name {$$=&AlterIndex{Name:$3,Pos:$1.pos}}
  | ALTER INDEX IF EXISTS relation_name {$$=&AlterIndex{Name:$5,IfExists:true,Pos:$1.pos}} ;
-alter_index: alter_index_head RENAME TO name {$1.Action="rename";$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$1.ActionPos=$2.pos;$$=$1}
- | alter_index_head KW_U PARTITION relation_name {if $2.text!="attach"{sqllex.(*lexer).syntax($2);return 1};$1.Action="attach";$1.Partition=$4;$1.ActionPos=$2.pos;$$=$1}
- | alter_index_head SET '(' maintenance_index_option_list ')' {$1.Action="set";$1.Options=$4;$1.ActionPos=$2.pos;$$=$1}
- | alter_index_head RESET '(' maintenance_index_option_list ')' {$1.Action="reset";$1.Options=$4;$1.ActionPos=$2.pos;$$=$1}
- | alter_index_head SET name name {if $3.text!="tablespace"{sqllex.(*lexer).syntax($3);return 1};$1.Action="tablespace";$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$1.ActionPos=$3.pos;$$=$1}
- | alter_index_head ALTER COLUMN NUMBER SET name maintenance_index_option_value {if $6.text!="statistics"{sqllex.(*lexer).syntax($6);return 1};$1.Action="statistics";$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$1.ActionPos=$6.pos;$$=$1} ;
+alter_index: alter_index_head RENAME TO name {$1.Action=AlterIndexActionRename;$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$1.ActionPos=$2.pos;$$=$1}
+ | alter_index_head KW_U PARTITION relation_name {if $2.text!="attach"{sqllex.(*lexer).syntax($2);return 1};$1.Action=AlterIndexActionAttach;$1.Partition=$4;$1.ActionPos=$2.pos;$$=$1}
+ | alter_index_head SET '(' maintenance_index_option_list ')' {$1.Action=AlterIndexActionSet;$1.Options=$4;$1.ActionPos=$2.pos;$$=$1}
+ | alter_index_head RESET '(' maintenance_index_option_list ')' {$1.Action=AlterIndexActionReset;$1.Options=$4;$1.ActionPos=$2.pos;$$=$1}
+ | alter_index_head SET name name {if $3.text!="tablespace"{sqllex.(*lexer).syntax($3);return 1};$1.Action=AlterIndexActionTablespace;$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$1.ActionPos=$3.pos;$$=$1}
+ | alter_index_head ALTER COLUMN NUMBER SET name maintenance_index_option_value {if $6.text!="statistics"{sqllex.(*lexer).syntax($6);return 1};$1.Action=AlterIndexActionStatistics;$1.Target=Identifier{Text:$4.text,Pos:$4.pos};$1.ActionPos=$6.pos;$$=$1} ;
 index_option_name: name | CONCURRENTLY ;
 maintenance_index_option_value: name {$$=Value{Kind:StringValue,Text:$1.text,Pos:$1.pos}}
  | STRING {$$=Value{Kind:StringValue,Text:$1.text,Pos:$1.pos}}
@@ -4487,9 +4487,9 @@ extension_option: SCHEMA name { $$=ExtensionOption{Name:"schema",Value:Identifie
  | CASCADE { $$=ExtensionOption{Name:"cascade",Pos:$1.pos} } ;
 extension_version: name | STRING ;
 alter_extension_update: ALTER EXTENSION name UPDATE extension_update_options { $$=&AlterExtensionUpdate{Name:Identifier{Text:$3.text,Pos:$3.pos},Options:$5,Pos:$1.pos} }
- | ALTER EXTENSION name SET SCHEMA name {$$=&AlterExtension{Name:Identifier{Text:$3.text,Pos:$3.pos},Action:"schema",Schema:Identifier{Text:$6.text,Pos:$6.pos},Pos:$1.pos}}
- | ALTER EXTENSION name ADD extension_member_target {$$=&AlterExtension{Name:Identifier{Text:$3.text,Pos:$3.pos},Action:"add",Member:$5,Pos:$1.pos}}
- | ALTER EXTENSION name DROP extension_member_target {$$=&AlterExtension{Name:Identifier{Text:$3.text,Pos:$3.pos},Action:"drop",Member:$5,Pos:$1.pos}} ;
+ | ALTER EXTENSION name SET SCHEMA name {$$=&AlterExtension{Name:Identifier{Text:$3.text,Pos:$3.pos},Action:AlterExtensionActionSchema,Schema:Identifier{Text:$6.text,Pos:$6.pos},Pos:$1.pos}}
+ | ALTER EXTENSION name ADD extension_member_target {$$=&AlterExtension{Name:Identifier{Text:$3.text,Pos:$3.pos},Action:AlterExtensionActionAdd,Member:$5,Pos:$1.pos}}
+ | ALTER EXTENSION name DROP extension_member_target {$$=&AlterExtension{Name:Identifier{Text:$3.text,Pos:$3.pos},Action:AlterExtensionActionDrop,Member:$5,Pos:$1.pos}} ;
 extension_member_target: grant_routine_kind grant_routine {$$=ExtensionMemberTarget{Kind:$1.text,Routine:$2}}
  | AGGREGATE aggregate_utility_target {$$=ExtensionMemberTarget{Kind:"aggregate",Routine:$2}}
  | TYPE declared_type {$$=ExtensionMemberTarget{Kind:"type",Type:standaloneType($2)}}
@@ -4556,9 +4556,9 @@ foreign_alter_options: options_word '(' foreign_alter_option_list ')' {$$=$3} ;
 foreign_alter_option_list: foreign_alter_option {$$=[]ForeignOption{$1}}
  | foreign_alter_option_list ',' foreign_alter_option {$$=append($1,$3)} ;
 foreign_alter_option: foreign_option {$$=$1}
- | ADD foreign_option {$$=$2;$$.Action="add"}
- | SET foreign_option {$$=$2;$$.Action="set"}
- | DROP col_label {$$=ForeignOption{Name:Identifier{Text:$2.text,Pos:$2.pos},Action:"drop"}} ;
+ | ADD foreign_option {$$=$2;$$.Action=ForeignOptionActionAdd}
+ | SET foreign_option {$$=$2;$$.Action=ForeignOptionActionSet}
+ | DROP col_label {$$=ForeignOption{Name:Identifier{Text:$2.text,Pos:$2.pos},Action:ForeignOptionActionDrop}} ;
 foreign_wrapper_head: CREATE FOREIGN data_word wrapper_word name {
  $$=&ForeignDDL{Action:"create",Kind:"wrapper",Name:ObjectName{Parts:[]Identifier{{Text:$5.text,Pos:$5.pos}}},Pos:$1.pos}
 } ;

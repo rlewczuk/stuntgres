@@ -315,7 +315,7 @@ func admitRestoreDropTable(r *restoreRun, op *session.Operation, s *parser.DropT
 // admitRestoreAlterSequence admits OWNED BY, or an identity configuration
 // the restored column matches.
 func admitRestoreAlterSequence(r *restoreRun, op *session.Operation, s *parser.AlterSequence) error {
-	if s.Action == "" && len(s.Options) == 1 && s.Options[0].Name == "owned" {
+	if s.Action == parser.AlterSequenceActionEmpty && len(s.Options) == 1 && s.Options[0].Name == "owned" {
 		return nil
 	}
 	return tablecmds.ValidateRestoreIdentityConfiguration(r.stage, op, s)

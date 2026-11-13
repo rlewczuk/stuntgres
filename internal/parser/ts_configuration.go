@@ -28,9 +28,18 @@ const (
 	ConfigurationDropMapping
 )
 
+type AlterConfigurationAction string
+
+const (
+	AlterConfigurationActionRename  AlterConfigurationAction = "rename"
+	AlterConfigurationActionSchema  AlterConfigurationAction = "schema"
+	AlterConfigurationActionOwner   AlterConfigurationAction = "owner"
+	AlterConfigurationActionMapping AlterConfigurationAction = "mapping"
+)
+
 type AlterConfiguration struct {
 	Name          ObjectName
-	Action        string
+	Action        AlterConfigurationAction
 	MappingAction ConfigurationMappingAction
 	Tokens        []Identifier
 	Dictionaries  []ObjectName

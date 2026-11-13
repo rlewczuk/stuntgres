@@ -81,10 +81,10 @@ func CheckAlterDomain(raw *parser.AlterDomain) error {
 // CheckAlterView admits materialized extension dependencies and qualified parent
 // identity operations used by associated-array replay.
 func CheckAlterView(s *parser.AlterView) error {
-	if (s.Action == "rename" || s.Action == "schema") && !s.IfExists && len(s.Name.Parts) == 2 && !stagesTemporary("", s.Name) {
+	if (s.Action == parser.AlterViewActionRename || s.Action == parser.AlterViewActionSchema) && !s.IfExists && len(s.Name.Parts) == 2 && !stagesTemporary("", s.Name) {
 		return nil
 	}
-	if !s.Materialized || (s.Action != "depends" && s.Action != "no_depends") || s.IfExists {
+	if !s.Materialized || (s.Action != parser.AlterViewActionDepends && s.Action != parser.AlterViewActionNoDepends) || s.IfExists {
 		return sqlstate.New("0A000", "restore accepts only materialized extension dependency ALTER")
 	}
 	return nil
@@ -93,8 +93,8 @@ func CheckAlterView(s *parser.AlterView) error {
 // CheckAlterTrigger admits qualified positive extension metadata and named
 // renames used by constraint-family replay. Ordinary execution owns validation.
 func CheckAlterTrigger(s *parser.AlterTrigger) error {
-	rename := s.Action == "rename" && s.Name.Text != "" && s.Target.Text != ""
-	if (!rename && s.Action != "depends") || len(s.Table.Parts) != 2 || stagesTemporary("", s.Table) {
+	rename := s.Action == parser.AlterTriggerActionRename && s.Name.Text != "" && s.Target.Text != ""
+	if (!rename && s.Action != parser.AlterTriggerActionDepends) || len(s.Table.Parts) != 2 || stagesTemporary("", s.Table) {
 		return sqlstate.New("0A000", "restore accepts only qualified trigger rename or extension dependency ALTER")
 	}
 	return nil
@@ -128,7 +128,7 @@ func CheckCreateQueryTable(s *parser.CreateQueryTable) error {
 // CheckAlterIndex admits the index definitions' final names, attachments and
 // qualified option replay, but no other ALTER capability.
 func CheckAlterIndex(s *parser.AlterIndex) error {
-	if s.Action != "rename" && s.Action != "attach" && !(s.Action == "set" && len(s.Name.Parts) == 2 && !s.IfExists && !stagesTemporary("", s.Name)) {
+	if s.Action != parser.AlterIndexActionRename && s.Action != parser.AlterIndexActionAttach && !(s.Action == parser.AlterIndexActionSet && len(s.Name.Parts) == 2 && !s.IfExists && !stagesTemporary("", s.Name)) {
 		return sqlstate.New("0A000", "restore accepts only index rename, partition attachment and qualified options")
 	}
 	return nil

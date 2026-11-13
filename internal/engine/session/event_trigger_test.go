@@ -13,6 +13,8 @@ import (
 	"stuntgres/internal/parser"
 )
 
+const publicationActionAlter parser.PublicationAction = "alter"
+
 func TestEventTriggerClassification(t *testing.T) {
 	seen := map[string]bool{}
 	check := func(stmt parser.Statement, want string, eligible bool) {
@@ -83,11 +85,11 @@ func TestEventTriggerClassification(t *testing.T) {
 		{"CREATE POLICY", []parser.Statement{&parser.CreatePolicy{}}},
 		{"ALTER POLICY", []parser.Statement{&parser.AlterPolicy{}}},
 		{"DROP POLICY", []parser.Statement{&parser.DropPolicy{}}},
-		{"CREATE PUBLICATION", []parser.Statement{&parser.Publication{Action: "create"}}},
-		{"ALTER PUBLICATION", []parser.Statement{&parser.Publication{Action: "alter"}}},
-		{"DROP PUBLICATION", []parser.Statement{&parser.Publication{Action: "drop"}}},
+		{"CREATE PUBLICATION", []parser.Statement{&parser.Publication{Action: parser.PublicationActionCreate}}},
+		{"ALTER PUBLICATION", []parser.Statement{&parser.Publication{Action: publicationActionAlter}}},
+		{"DROP PUBLICATION", []parser.Statement{&parser.Publication{Action: parser.PublicationActionDrop}}},
 		{"CREATE EXTENSION", []parser.Statement{&parser.CreateExtension{}}},
-		{"ALTER EXTENSION", []parser.Statement{&parser.AlterExtensionUpdate{}, &parser.AlterExtension{Action: "schema"}, &parser.AlterExtension{Action: "add"}, &parser.AlterExtension{Action: "drop"}}},
+		{"ALTER EXTENSION", []parser.Statement{&parser.AlterExtensionUpdate{}, &parser.AlterExtension{Action: parser.AlterExtensionActionSchema}, &parser.AlterExtension{Action: parser.AlterExtensionActionAdd}, &parser.AlterExtension{Action: parser.AlterExtensionActionDrop}}},
 		{"DROP EXTENSION", []parser.Statement{&parser.DropExtension{}}},
 		{"CREATE TEXT SEARCH DICTIONARY", []parser.Statement{&parser.CreateDictionary{}}},
 		{"ALTER TEXT SEARCH DICTIONARY", []parser.Statement{&parser.AlterDictionary{}}},

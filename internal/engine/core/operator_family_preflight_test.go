@@ -169,7 +169,7 @@ func TestOperatorFamilyPreflight(t *testing.T) {
 			defer done()
 			auth := core.EngineBootstrapAuthorization(e, family.Owner)
 			host := schemacmds.RoutineHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}
-			err = index.StageAlterOperatorFamily(host, auth, &parser.AlterOperatorFamily{Action: "drop", Name: parser.ObjectName{Parts: []parser.Identifier{{Text: family.Name()}}}, Method: parser.Identifier{Text: "btree"}, Items: []parser.OperatorFamilyItem{
+			err = index.StageAlterOperatorFamily(host, auth, &parser.AlterOperatorFamily{Action: parser.AlterOperatorFamilyActionDrop, Name: parser.ObjectName{Parts: []parser.Identifier{{Text: family.Name()}}}, Method: parser.Identifier{Text: "btree"}, Items: []parser.OperatorFamilyItem{
 				{Function: function, Number: "1", Association: []parser.TypeName{{Name: "integer"}}},
 				{Function: function, Number: "2", Association: []parser.TypeName{{Name: "integer"}}},
 			}})

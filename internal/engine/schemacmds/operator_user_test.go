@@ -556,7 +556,7 @@ func TestUserOperatorCatalogExactUtilityLifecycle(t *testing.T) {
 	}
 	stage = e.BeginCatalogStage(auth.Catalog)
 	e.Mu.Lock()
-	err = routine.StageAlterOperator(schemacmds.RoutineHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: stage}}, auth, &parser.AlterOperator{Signature: signature, Action: "options", Options: []parser.OperatorOption{{Name: "hashes", HasValue: true, Kind: parser.OperatorOptionStringArgument, Value: "true"}}})
+	err = routine.StageAlterOperator(schemacmds.RoutineHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: stage}}, auth, &parser.AlterOperator{Signature: signature, Action: parser.AlterOperatorActionOptions, Options: []parser.OperatorOption{{Name: "hashes", HasValue: true, Kind: parser.OperatorOptionStringArgument, Value: "true"}}})
 	e.Mu.Unlock()
 	if err != nil {
 		t.Fatal("exact ALTER lookup", err)

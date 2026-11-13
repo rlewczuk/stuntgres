@@ -7,10 +7,14 @@ import (
 
 func TestRoutineAlterParser(t *testing.T) {
 	for _, kind := range []string{"FUNCTION", "PROCEDURE", "ROUTINE"} {
-		for _, action := range []struct{ sql, kind, target string }{
-			{`RENAME TO "New Name"`, "rename", "New Name"},
-			{`SET SCHEMA "New Schema"`, "schema", "New Schema"},
-			{"OWNER TO CURRENT_ROLE", "owner", "current_role"},
+		for _, action := range []struct {
+			sql    string
+			kind   AlterRoutineAction
+			target string
+		}{
+			{`RENAME TO "New Name"`, AlterRoutineActionRename, "New Name"},
+			{`SET SCHEMA "New Schema"`, AlterRoutineActionSchema, "New Schema"},
+			{"OWNER TO CURRENT_ROLE", AlterRoutineActionOwner, "current_role"},
 		} {
 			source := `/*é*/ ALTER ` + kind + ` "Quoted Schema"."Old Name"(IN ignored int, OUT noise absent.t) ` + action.sql
 			statements, err := Parse(source)
@@ -18,7 +22,7 @@ func TestRoutineAlterParser(t *testing.T) {
 				t.Fatal(source, statements, err)
 			}
 			d, ok := statements[0].(*AlterRoutine)
-			if !ok || d.Pos.Offset != 7 || d.Kind != strings.ToLower(kind) || d.Action != action.kind || d.Target.Text != action.target || d.OwnerIdentity != (action.kind == "owner") {
+			if !ok || d.Pos.Offset != 7 || d.Kind != strings.ToLower(kind) || d.Action != action.kind || d.Target.Text != action.target || d.OwnerIdentity != (action.kind == AlterRoutineActionOwner) {
 				t.Fatalf("ALTER shape: %#v", d)
 			}
 			if len(d.Routine.Name.Parts) != 2 || d.Routine.Name.Parts[0].Text != "Quoted Schema" || d.Routine.Name.Parts[1].Text != "Old Name" || !d.Routine.SignatureSpecified || len(d.Routine.Arguments) != 2 || d.Routine.Arguments[0].Mode != "in" || d.Routine.Arguments[1].Mode != "out" {

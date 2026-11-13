@@ -86,7 +86,7 @@ func (g *MaintenanceGrant) CollectGroup(view access.View, env access.Environment
 		d := g.Descriptors[ref.Address]
 		switch v := stmt.(type) {
 		case *parser.AlterIndex:
-			if (v.Action == "set" || v.Action == "reset") && d.SQLIndex.Method == catalog.BloomMethod {
+			if (v.Action == parser.AlterIndexActionSet || v.Action == parser.AlterIndexActionReset) && d.SQLIndex.Method == catalog.BloomMethod {
 				parent := d.SQLIndex.Parent
 				g.Parents = append(g.Parents, ref.Domain().Ref(ref.Epoch, parent))
 				g.Descriptors[parent] = current.MustRelation(parent)
@@ -127,7 +127,7 @@ func (g *MaintenanceGrant) CollectGroup(view access.View, env access.Environment
 // target, whose partition the engine then resolves for AddAttach.
 func (g *MaintenanceGrant) NeedsAttach(stmt parser.Statement) (*parser.AlterIndex, bool) {
 	v, ok := stmt.(*parser.AlterIndex)
-	return v, ok && v.Action == "attach" && len(g.Targets) > 0
+	return v, ok && v.Action == parser.AlterIndexActionAttach && len(g.Targets) > 0
 }
 
 // AddAttach adds the resolved partition index ref of ATTACH PARTITION and
@@ -162,11 +162,11 @@ func (g *MaintenanceGrant) FinishPlan(view access.View, stmt parser.Statement) e
 		}
 	case *parser.AlterIndex:
 		switch v.Action {
-		case "set", "reset":
+		case parser.AlterIndexActionSet, parser.AlterIndexActionReset:
 			return ValidateIndexOptions(v, g.Descriptors[g.Targets[0].Address].SQLIndex.Method)
-		case "tablespace":
+		case parser.AlterIndexActionTablespace:
 			return Capability("index tablespaces are unsupported", v.ActionPos)
-		case "statistics":
+		case parser.AlterIndexActionStatistics:
 			return Capability("index statistics are unsupported", v.ActionPos)
 		}
 	case *parser.Reindex:

@@ -22,17 +22,17 @@ func TransformOptions(old []catalog.ForeignOption, changes []parser.ForeignOptio
 			}
 		}
 		switch change.Action {
-		case "", "add":
+		case parser.ForeignOptionActionEmpty, parser.ForeignOptionActionAdd:
 			if index >= 0 {
 				return nil, sqlstate.New("42710", fmt.Sprintf(`option "%s" provided more than once`, name))
 			}
 			options = append(options, catalog.ForeignOption{Name: name, Value: change.Value})
-		case "set":
+		case parser.ForeignOptionActionSet:
 			if index < 0 {
 				return nil, sqlstate.New("42704", fmt.Sprintf(`option "%s" not found`, name))
 			}
 			options[index].Value = change.Value
-		case "drop":
+		case parser.ForeignOptionActionDrop:
 			if index < 0 {
 				return nil, sqlstate.New("42704", fmt.Sprintf(`option "%s" not found`, name))
 			}

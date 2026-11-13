@@ -11,9 +11,17 @@ type CreateConversion struct {
 
 func (*CreateConversion) statement() {}
 
+type AlterConversionAction string
+
+const (
+	AlterConversionActionRename AlterConversionAction = "rename"
+	AlterConversionActionSchema AlterConversionAction = "schema"
+	AlterConversionActionOwner  AlterConversionAction = "owner"
+)
+
 type AlterConversion struct {
 	Name          ObjectName
-	Action        string
+	Action        AlterConversionAction
 	Target        Identifier
 	OwnerIdentity bool
 	Pos           Position

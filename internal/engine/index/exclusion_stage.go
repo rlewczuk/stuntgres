@@ -97,7 +97,7 @@ func StageExclusion(h Host, auth ddl.Authority, input sqltype.InputEnvironment, 
 		if definition.Method != catalog.GistMethod && definition.Method != catalog.SpgistMethod {
 			return Capability("index storage parameters are unsupported", s.WithPos)
 		}
-		options, err = TransformIndexOptions(catalog.RelationOptions{}, &parser.AlterIndex{Action: "set", Options: s.Options}, definition.Method)
+		options, err = TransformIndexOptions(catalog.RelationOptions{}, &parser.AlterIndex{Action: parser.AlterIndexActionSet, Options: s.Options}, definition.Method)
 		if err != nil {
 			return err
 		}

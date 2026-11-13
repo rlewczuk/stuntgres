@@ -13,7 +13,7 @@ func TestTSParserGrammar(t *testing.T) {
 	}
 	rename := statements[1].(*AlterParser)
 	move := statements[2].(*AlterParser)
-	if rename.Action != "rename" || rename.Target.Text != "next" || move.Action != "schema" || move.Target.Text != "public" {
+	if rename.Action != AlterParserActionRename || rename.Target.Text != "next" || move.Action != AlterParserActionSchema || move.Target.Text != "public" {
 		t.Fatal(rename, move)
 	}
 	drop := statements[3].(*DropParser)

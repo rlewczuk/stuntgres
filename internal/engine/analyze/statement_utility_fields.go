@@ -47,18 +47,18 @@ func (j *StatementJumble) utilityStatementFields(node any, anchor *int) bool {
 		}
 		j.utilityPosition(n.Pos, anchor)
 		switch n.Action {
-		case "rename":
+		case parser.AlterDatabaseStmtActionRename:
 			j.text("AlterDatabaseRename")
 			j.text(n.Name)
 			j.text(n.NewName)
-		case "refresh":
+		case parser.AlterDatabaseStmtActionRefresh:
 			j.text("AlterDatabaseRefreshCollStmt")
 			j.text(n.Name)
-		case "", "options":
+		case parser.AlterDatabaseStmtActionEmpty, parser.AlterDatabaseStmtActionOptions:
 			j.text("AlterDatabaseStmt")
 			j.text(n.Name)
 			utilitySlice(j, n.Options, anchor)
-		case "tablespace":
+		case parser.AlterDatabaseStmtActionTablespace:
 			// REL_18_6 gram.y builds the same one-DefElem list as the
 			// general option spelling. Project it without a temporary list.
 			j.text("AlterDatabaseStmt")
@@ -118,7 +118,7 @@ func (j *StatementJumble) utilityStatementFields(node any, anchor *int) bool {
 		}
 		j.text("AlterSystem")
 		j.utilityPosition(n.Pos, anchor)
-		j.text(n.Action)
+		j.text(string(n.Action))
 		j.utilitySyntax(&n.Name, anchor)
 		j.flag(n.Default)
 	case parser.AlterSystem:
@@ -167,7 +167,7 @@ func (j *StatementJumble) utilityStatementFields(node any, anchor *int) bool {
 		j.utilityPosition(n.Pos, anchor)
 		j.utilitySyntax(&n.Name, anchor)
 		j.utilitySyntax(&n.Table, anchor)
-		j.text(n.Action)
+		j.text(string(n.Action))
 		j.utilitySyntax(&n.Target, anchor)
 	case parser.AlterTrigger:
 		return j.utilityStatementFields(&n, anchor)
@@ -395,7 +395,7 @@ func (j *StatementJumble) utilityStatementFields(node any, anchor *int) bool {
 		j.text("AlterExtension")
 		j.utilityPosition(n.Pos, anchor)
 		j.utilitySyntax(&n.Name, anchor)
-		j.text(n.Action)
+		j.text(string(n.Action))
 		j.utilitySyntax(&n.Schema, anchor)
 		j.utilitySyntax(&n.Member, anchor)
 	case parser.AlterExtension:
@@ -658,7 +658,7 @@ func (j *StatementJumble) utilityStatementFields(node any, anchor *int) bool {
 		j.text("AlterView")
 		j.utilityPosition(n.Pos, anchor)
 		j.utilitySyntax(&n.Name, anchor)
-		j.text(n.Action)
+		j.text(string(n.Action))
 		j.utilitySyntax(&n.Column, anchor)
 		j.utilitySyntax(&n.Target, anchor)
 		utilitySlice(j, n.Options, anchor)
@@ -702,7 +702,7 @@ func (j *StatementJumble) utilityStatementFields(node any, anchor *int) bool {
 		j.utilityPosition(n.Pos, anchor)
 		j.utilitySyntax(&n.Name, anchor)
 		utilitySlice(j, n.Options, anchor)
-		j.text(n.Action)
+		j.text(string(n.Action))
 		j.utilitySyntax(&n.Target, anchor)
 		j.flag(n.OwnerIdentity)
 		j.flag(n.IfExists)
@@ -1191,7 +1191,7 @@ func (j *StatementJumble) utilityStatementFields(node any, anchor *int) bool {
 		j.text("AlterCollation")
 		j.utilityPosition(n.Pos, anchor)
 		j.utilitySyntax(&n.Name, anchor)
-		j.text(n.Action)
+		j.text(string(n.Action))
 		j.utilitySyntax(&n.Target, anchor)
 		j.flag(n.OwnerIdentity)
 	case parser.AlterCollation:
@@ -1230,7 +1230,7 @@ func (j *StatementJumble) utilityStatementFields(node any, anchor *int) bool {
 		j.text("AlterConversion")
 		j.utilityPosition(n.Pos, anchor)
 		j.utilitySyntax(&n.Name, anchor)
-		j.text(n.Action)
+		j.text(string(n.Action))
 		j.utilitySyntax(&n.Target, anchor)
 		j.flag(n.OwnerIdentity)
 	case parser.AlterConversion:
@@ -1283,7 +1283,7 @@ func (j *StatementJumble) utilityStatementFields(node any, anchor *int) bool {
 		j.utilityPosition(n.Pos, anchor)
 		j.utilitySyntax(&n.Name, anchor)
 		utilitySlice(j, n.Options, anchor)
-		j.text(n.Action)
+		j.text(string(n.Action))
 		j.utilitySyntax(&n.Target, anchor)
 		j.flag(n.OwnerIdentity)
 	case parser.AlterDictionary:
@@ -1321,7 +1321,7 @@ func (j *StatementJumble) utilityStatementFields(node any, anchor *int) bool {
 		j.text("AlterEventTrigger")
 		j.utilityPosition(n.Pos, anchor)
 		j.utilitySyntax(&n.Name, anchor)
-		j.text(n.Action)
+		j.text(string(n.Action))
 		j.number(uint64(n.FiringMode))
 		j.utilitySyntax(&n.Target, anchor)
 		j.flag(n.OwnerIdentity)
@@ -1432,7 +1432,7 @@ func (j *StatementJumble) utilityStatementFields(node any, anchor *int) bool {
 		j.utilityPosition(n.Pos, anchor)
 		j.utilitySyntax(&n.Name, anchor)
 		j.flag(n.IfExists)
-		j.text(n.Action)
+		j.text(string(n.Action))
 		j.utilitySyntax(&n.Target, anchor)
 		j.utilitySyntax(&n.Partition, anchor)
 		utilitySlice(j, n.Options, anchor)
@@ -1470,7 +1470,7 @@ func (j *StatementJumble) utilityStatementFields(node any, anchor *int) bool {
 		j.text("AlterOperator")
 		j.utilityPosition(n.Pos, anchor)
 		j.utilitySyntax(&n.Signature, anchor)
-		j.text(n.Action)
+		j.text(string(n.Action))
 		j.utilitySyntax(&n.Target, anchor)
 		j.flag(n.OwnerIdentity)
 		utilitySlice(j, n.Options, anchor)
@@ -1512,7 +1512,7 @@ func (j *StatementJumble) utilityStatementFields(node any, anchor *int) bool {
 		j.utilityPosition(n.Pos, anchor)
 		j.utilitySyntax(&n.Name, anchor)
 		j.utilitySyntax(&n.Method, anchor)
-		j.text(n.Action)
+		j.text(string(n.Action))
 		j.utilitySyntax(&n.Target, anchor)
 		j.flag(n.OwnerIdentity)
 	case parser.AlterOperatorClass:
@@ -1550,7 +1550,7 @@ func (j *StatementJumble) utilityStatementFields(node any, anchor *int) bool {
 		j.utilityPosition(n.Pos, anchor)
 		j.utilitySyntax(&n.Name, anchor)
 		j.utilitySyntax(&n.Method, anchor)
-		j.text(n.Action)
+		j.text(string(n.Action))
 		utilitySlice(j, n.Items, anchor)
 		j.utilitySyntax(&n.Target, anchor)
 		j.flag(n.OwnerIdentity)
@@ -1623,7 +1623,7 @@ func (j *StatementJumble) utilityStatementFields(node any, anchor *int) bool {
 		}
 		j.text("Publication")
 		j.utilityPosition(n.Pos, anchor)
-		j.text(n.Action)
+		j.text(string(n.Action))
 		j.utilitySyntax(&n.Name, anchor)
 		j.utilitySyntax(&n.Target, anchor)
 		utilitySlice(j, n.Names, anchor)
@@ -1727,7 +1727,7 @@ func (j *StatementJumble) utilityStatementFields(node any, anchor *int) bool {
 		j.text("AlterLanguage")
 		j.utilityPosition(n.Pos, anchor)
 		j.utilitySyntax(&n.Name, anchor)
-		j.text(n.Action)
+		j.text(string(n.Action))
 		j.utilitySyntax(&n.Target, anchor)
 		j.flag(n.OwnerIdentity)
 	case parser.AlterLanguage:
@@ -1807,7 +1807,7 @@ func (j *StatementJumble) utilityStatementFields(node any, anchor *int) bool {
 		j.utilityPosition(n.Pos, anchor)
 		j.text(n.Kind)
 		j.utilitySyntax(&n.Routine, anchor)
-		j.text(n.Action)
+		j.text(string(n.Action))
 		j.utilitySyntax(&n.Target, anchor)
 		j.flag(n.OwnerIdentity)
 		utilitySlice(j, n.Attributes, anchor)
@@ -1928,7 +1928,7 @@ func (j *StatementJumble) utilityStatementFields(node any, anchor *int) bool {
 		j.text("AlterTemplate")
 		j.utilityPosition(n.Pos, anchor)
 		j.utilitySyntax(&n.Name, anchor)
-		j.text(n.Action)
+		j.text(string(n.Action))
 		j.utilitySyntax(&n.Target, anchor)
 	case parser.AlterTemplate:
 		return j.utilityStatementFields(&n, anchor)
@@ -1986,7 +1986,7 @@ func (j *StatementJumble) utilityStatementFields(node any, anchor *int) bool {
 		j.text("AlterConfiguration")
 		j.utilityPosition(n.Pos, anchor)
 		j.utilitySyntax(&n.Name, anchor)
-		j.text(n.Action)
+		j.text(string(n.Action))
 		j.number(uint64(n.MappingAction))
 		utilitySlice(j, n.Tokens, anchor)
 		utilitySlice(j, n.Dictionaries, anchor)
@@ -2027,7 +2027,7 @@ func (j *StatementJumble) utilityStatementFields(node any, anchor *int) bool {
 		j.text("AlterParser")
 		j.utilityPosition(n.Pos, anchor)
 		j.utilitySyntax(&n.Name, anchor)
-		j.text(n.Action)
+		j.text(string(n.Action))
 		j.utilitySyntax(&n.Target, anchor)
 	case parser.AlterParser:
 		return j.utilityStatementFields(&n, anchor)

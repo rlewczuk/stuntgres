@@ -11,7 +11,7 @@ func TestSequenceOwnerOperands(t *testing.T) {
 					t.Fatalf("%s: statements=%v error=%v", prefix+operand, ss, err)
 				}
 				s, ok := ss[0].(*AlterSequence)
-				if !ok || s.Action != "owner" || s.Target.Text == "" {
+				if !ok || s.Action != AlterSequenceActionOwner || s.Target.Text == "" {
 					t.Fatalf("owner AST: %#v", ss[0])
 				}
 				if s.OwnerIdentity != (operand[0] != '"') {

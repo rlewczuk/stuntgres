@@ -25,7 +25,7 @@ func TestAggregateLifecycleSignature(t *testing.T) {
 			t.Fatal(tc.sig, err)
 		}
 		alter := statements[0].(*AlterRoutine)
-		if alter.Kind != "aggregate" || alter.Action != "rename" || alter.Target.Text != "b" || !alter.Routine.SignatureSpecified || len(alter.Routine.Arguments) != tc.count {
+		if alter.Kind != "aggregate" || alter.Action != AlterRoutineActionRename || alter.Target.Text != "b" || !alter.Routine.SignatureSpecified || len(alter.Routine.Arguments) != tc.count {
 			t.Fatalf("%s: %#v", tc.sig, alter)
 		}
 		statements, err = Parse("DROP AGGREGATE IF EXISTS public.a(" + tc.sig + "),b(*) CASCADE")

@@ -17,11 +17,11 @@ func TestIndexMaintenanceSyntax(t *testing.T) {
 		t.Fatal(drop)
 	}
 	rename := statements[1].(*AlterIndex)
-	if !rename.IfExists || rename.Name.Parts[0].Text != "S" || rename.Target.Text != "New" || rename.Action != "rename" || rename.ActionPos.Character == 0 {
+	if !rename.IfExists || rename.Name.Parts[0].Text != "S" || rename.Target.Text != "New" || rename.Action != AlterIndexActionRename || rename.ActionPos.Character == 0 {
 		t.Fatal(rename)
 	}
 	options := statements[2].(*AlterIndex)
-	if options.Action != "set" || len(options.Options) != 3 || options.Options[0].Value.Text != "80.0" || !options.Options[0].HasValue || options.Options[1].Value.Text != "yes" || options.Options[2].Namespace != "toast" || options.Options[2].Name.Text != "fillfactor" {
+	if options.Action != AlterIndexActionSet || len(options.Options) != 3 || options.Options[0].Value.Text != "80.0" || !options.Options[0].HasValue || options.Options[1].Value.Text != "yes" || options.Options[2].Namespace != "toast" || options.Options[2].Name.Text != "fillfactor" {
 		t.Fatal(options)
 	}
 	reindex := statements[3].(*Reindex)

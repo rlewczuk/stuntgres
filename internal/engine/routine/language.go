@@ -220,7 +220,7 @@ func StageAlterLanguage(h DDLHost, auth ddl.Authority, s *parser.AlterLanguage) 
 	}
 	next := *d
 	view := h.AccessView(auth)
-	if s.Action == "owner" {
+	if s.Action == parser.AlterLanguageActionOwner {
 		next.Owner, err = access.SchemaOwner(view, s.Target.Text, s.OwnerIdentity)
 		if err != nil {
 			return err
@@ -229,7 +229,7 @@ func StageAlterLanguage(h DDLHost, auth ddl.Authority, s *parser.AlterLanguage) 
 	if err = languageOwner(h, auth, d); err != nil {
 		return err
 	}
-	if s.Action == "owner" {
+	if s.Action == parser.AlterLanguageActionOwner {
 		if next.Owner == d.Owner {
 			return nil
 		}

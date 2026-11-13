@@ -1,11 +1,20 @@
 package parser
 
+type ForeignOptionAction string
+
+const (
+	ForeignOptionActionEmpty ForeignOptionAction = ""
+	ForeignOptionActionAdd   ForeignOptionAction = "add"
+	ForeignOptionActionSet   ForeignOptionAction = "set"
+	ForeignOptionActionDrop  ForeignOptionAction = "drop"
+)
+
 // ForeignOption preserves SQL option ordering and each ALTER operation.
 // An empty Action means ADD; DROP has no value.
 type ForeignOption struct {
 	Name   Identifier
 	Value  string
-	Action string
+	Action ForeignOptionAction
 }
 
 // ForeignSupportOption retains source order and the start of each support

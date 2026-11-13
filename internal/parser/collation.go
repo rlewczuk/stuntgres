@@ -19,9 +19,18 @@ type CreateCollation struct {
 
 func (*CreateCollation) statement() {}
 
+type AlterCollationAction string
+
+const (
+	AlterCollationActionRename  AlterCollationAction = "rename"
+	AlterCollationActionSchema  AlterCollationAction = "schema"
+	AlterCollationActionOwner   AlterCollationAction = "owner"
+	AlterCollationActionRefresh AlterCollationAction = "refresh"
+)
+
 type AlterCollation struct {
 	Name          ObjectName
-	Action        string
+	Action        AlterCollationAction
 	Target        Identifier
 	OwnerIdentity bool
 	Pos           Position
