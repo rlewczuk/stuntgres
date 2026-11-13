@@ -789,14 +789,9 @@ func (e *Engine) publishRowsPrepared(op *session.Operation, ref ids.TxRef, write
 				}
 			}
 			e.Storage.ReplaceSequencesLocked(nextSequences)
-			e.Storage.ReplaceRelationsLocked(nextStorage)
-			e.Storage.RelationMetadata = relationMetadata
-			e.Catalog.PublishLocked(nextCatalog)
-			if postgresFDWJournalChanged(e.Catalog.Read(current), e.Catalog.Read(nextCatalog), c) {
-				postgresCleanup = e.invalidatePostgresLocked(e.Catalog.Read(nextCatalog), false, sess)
+			if cleanup := e.installCatalogLocked(catalogInstall{next: nextCatalog, relations: nextStorage, metadata: relationMetadata, database: databasePublication, postgres: postgresFDWJournalChanged(e.Catalog.Read(current), e.Catalog.Read(nextCatalog), c), locked: sess}); cleanup != nil {
+				postgresCleanup = cleanup
 			}
-			e.reconcileLogicalBuffersLocked()
-			databasePublication.InstallLocked(e)
 			e.Catalog.InstallRevisionFrontierLocked(nextRevision)
 			if c.Roles != nil {
 				e.RoleStore.PublishLocked(rolePublication)

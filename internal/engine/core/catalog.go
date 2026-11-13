@@ -1045,22 +1045,17 @@ func (e *Engine) PublishPreparedCatalog(op *session.Operation, scope *StatementS
 			if s.InitialTx != (ids.TxRef{}) {
 				e.Visibility.SerializableCommittedLocked(s.InitialTx, e.Visibility.CommitSeq())
 			}
-			e.Catalog.PublishLocked(next)
 			var locked *session.Session
 			if op != nil {
 				locked = op.Session
 			}
-			if postgresFDWStageChanged(e.Catalog.Read(current), e.Catalog.Read(next), s) {
-				postgresCleanup = e.invalidatePostgresLocked(e.Catalog.Read(next), false, locked)
+			if cleanup := e.installCatalogLocked(catalogInstall{next: next, relations: relations, metadata: relationMetadata, database: databasePublication, postgres: postgresFDWStageChanged(e.Catalog.Read(current), e.Catalog.Read(next), s), locked: locked}); cleanup != nil {
+				postgresCleanup = cleanup
 			}
-			e.reconcileLogicalBuffersLocked()
 			if scope != nil {
 				scope.advanceSepgsqlPublish(current, next)
 			}
-			databasePublication.InstallLocked(e)
 			e.releaseStageReplicationOriginsLocked(s)
-			e.Storage.ReplaceRelationsLocked(relations)
-			e.Storage.RelationMetadata = relationMetadata
 			index.PreserveUnchangedIndexRoots(indexRoots, indexPredecessors, e.Storage.IndexRoots)
 			e.Storage.ReplaceIndexRootsLocked(indexRoots)
 			e.commitCatalogStageGrantsLocked(scope, s, e.Catalog.Read(next), nil)
@@ -1579,9 +1574,7 @@ func (e *Engine) installReplacementLocked(next *catalog.State, relations map[ids
 	e.Storage.ReplaceIndexRootsLocked(roots)
 	e.Visibility.AdvanceCommitSeqLocked()
 	next.SetEpoch(e.Catalog.State.Epoch() + 1)
-	e.Catalog.PublishLocked(next)
-	e.reconcileLogicalBuffersLocked()
-	sharedRoots.InstallLocked()
+	e.installCatalogLocked(catalogInstall{next: next, relations: relations, metadata: metadata, database: DatabasePublish{Roots: sharedRoots}})
 	e.retireReplacedReplicationOriginsLocked()
 	if e.Cluster != nil {
 		e.Cluster.origins.progress = progress
@@ -1592,8 +1585,6 @@ func (e *Engine) installReplacementLocked(next *catalog.State, relations map[ids
 	for store := range e.Cluster.Catalogs {
 		store.InstallOIDFrontierLocked(max(store.NextOID(), nextOID))
 	}
-	e.Storage.ReplaceRelationsLocked(relations)
-	e.Storage.RelationMetadata = metadata
 	e.DatabaseFrozenXID = 0
 	e.VacuumProgress = nil
 	e.ClusterProgress = nil
