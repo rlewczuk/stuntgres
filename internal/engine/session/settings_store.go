@@ -13,6 +13,17 @@ import (
 	"stuntgres/internal/engine/settings"
 )
 
+// moduleState is the load state of one LOAD-able library for a settings store.
+// loaded is physical recognition, sticky until terminal cleanup. owner holds
+// physical authority (nil means this store); parent is serial invoking ancestry.
+// promoted records that this logical image's module values were promoted.
+// A moduleState contains an atomic and must not be copied after first use.
+type moduleState struct {
+	loaded        atomic.Bool
+	promoted      bool
+	owner, parent *SettingsStore
+}
+
 type SettingsStore struct {
 	Mu               sync.Mutex
 	Session          *Session
@@ -22,11 +33,8 @@ type SettingsStore struct {
 	// typed contains only overrides; captured defaults never require reparsing.
 	Typed, DefaultTyped map[string]settings.Value
 	Placeholders        map[string]bool
-	isnLoaded           atomic.Bool
-	isnOwner            *SettingsStore
-	isnPromoted         bool
-	overexplainLoaded   atomic.Bool
-	overexplainOwner    *SettingsStore
+	isn                 moduleState
+	overexplain         moduleState
 	Ended               bool
 	ProviderDefaults    map[string]bool          // Captured present responses, even when equal to boot.
 	DefaultSources      map[string]DefaultSource // Captured non-registry reset provenance.
@@ -43,24 +51,18 @@ type SettingsStore struct {
 	temporaryBufferOwner *SettingsStore
 	clientEncoding       clientEncodingState
 	clientEncodingOwner  *SettingsStore
-	// Library recognition is physical and sticky; detached logical images
+	// Physical recognition is sticky until terminal cleanup; logical images
 	// reconcile their values under their own mutex before use.
-	pgTrgmLoaded        atomic.Bool
-	pgTrgmOwner         *SettingsStore
-	pgTrgmParent        *SettingsStore // Serial invocation ancestry, not retained by expressions.
-	pgTrgmPromoted      bool
-	autoExplainLoaded   atomic.Bool
-	autoExplainOwner    *SettingsStore
-	autoExplainParent   *SettingsStore
-	autoExplainPromoted bool
-	autoExplainReplay   autoExplainReplay
-	autoExplainSetters  map[string]autoExplainSetter
-	pgcrypto            pgcryptoModule
-	pgcryptoOwner       *SettingsStore
-	pgcryptoPromoted    bool
-	pgcryptoSetter      authorization.PrincipalRef
-	pgcryptoAssignment  uint64
-	TempTablespaces     *TempTablespaceAssignment // Immutable setting-specific check-hook identity.
+	pgTrgm             moduleState
+	autoExplainModule  moduleState
+	autoExplainReplay  autoExplainReplay
+	autoExplainSetters map[string]autoExplainSetter
+	pgcrypto           pgcryptoModule
+	pgcryptoOwner      *SettingsStore
+	pgcryptoPromoted   bool
+	pgcryptoSetter     authorization.PrincipalRef
+	pgcryptoAssignment uint64
+	TempTablespaces    *TempTablespaceAssignment // Immutable setting-specific check-hook identity.
 	// Read-only projections of the transaction owner, published owner-first
 	// under this mutex. These are never session overrides or journal actions.
 	CurrentIsolation  string
@@ -216,7 +218,7 @@ func (s *SettingsStore) Restore(name string, v settingOverride) {
 		}
 	}
 	if _, selected := autoExplainDefinition(name); selected {
-		if !v.Present || s.autoExplainPromoted {
+		if !v.Present || s.autoExplainModule.promoted {
 			delete(s.autoExplainSetters, name)
 		} else {
 			if s.autoExplainSetters == nil {
@@ -413,20 +415,20 @@ func (s *SettingsStore) EndSession(_ ids.SessionToken, _ EndReason) error {
 	s.Typed = nil
 	s.DefaultTyped = nil
 	s.defaultsShared = false
-	s.pgTrgmLoaded.Store(false)
-	s.pgTrgmOwner = nil
-	s.pgTrgmParent = nil
-	s.pgTrgmPromoted = false
-	s.autoExplainLoaded.Store(false)
-	s.autoExplainOwner = nil
-	s.autoExplainParent = nil
-	s.autoExplainPromoted = false
+	s.pgTrgm.loaded.Store(false)
+	s.pgTrgm.owner = nil
+	s.pgTrgm.parent = nil
+	s.pgTrgm.promoted = false
+	s.autoExplainModule.loaded.Store(false)
+	s.autoExplainModule.owner = nil
+	s.autoExplainModule.parent = nil
+	s.autoExplainModule.promoted = false
 	s.autoExplainSetters = nil
 	s.autoExplainReplay.mu.Lock()
 	s.autoExplainReplay.setters, s.autoExplainReplay.permissions = nil, nil
 	s.autoExplainReplay.mu.Unlock()
-	s.overexplainLoaded.Store(false)
-	s.overexplainOwner = nil
+	s.overexplain.loaded.Store(false)
+	s.overexplain.owner = nil
 	s.Placeholders = nil
 	s.ProviderDefaults = nil
 	s.DefaultSources = nil
@@ -444,8 +446,8 @@ func (s *SettingsStore) EndSession(_ ids.SessionToken, _ EndReason) error {
 	s.pgcryptoPromoted = false
 	s.RoleAction = roleSettingAction{}
 	s.NestLevel = 0
-	s.isnLoaded.Store(false)
-	s.isnPromoted = false
+	s.isn.loaded.Store(false)
+	s.isn.promoted = false
 	atomic.StoreInt64(&s.temporaryBuffers, 0)
 	s.clientEncoding.mu.Lock()
 	s.clientEncoding.cache = nil
@@ -474,7 +476,7 @@ func (s *SettingsStore) Value(name string) string {
 		}
 		return "off"
 	}
-	if name == "isn.weak" && s.IsnLoaded() && !s.isnPromoted {
+	if name == "isn.weak" && s.IsnLoaded() && !s.isn.promoted {
 		if text, ok := s.Values[name]; ok {
 			value, err := IsnDefinition().Parse(text)
 			if err == nil {
@@ -493,7 +495,7 @@ func (s *SettingsStore) Value(name string) string {
 }
 func (s *SettingsStore) TypedValue(name string) settings.Value {
 	s.syncPgcryptoLocked(nil)
-	if name == "isn.weak" && s.IsnLoaded() && !s.isnPromoted {
+	if name == "isn.weak" && s.IsnLoaded() && !s.isn.promoted {
 		return settings.Value{Boolean: s.Value(name) == "on"}
 	}
 	if v, ok := s.Typed[name]; ok {

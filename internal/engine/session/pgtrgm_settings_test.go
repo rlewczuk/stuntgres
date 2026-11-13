@@ -84,7 +84,7 @@ func TestPgTrgmSettingOwnership(t *testing.T) {
 				t.Fatal("typed read implicitly loaded")
 			}
 		}
-		if s.pgTrgmLoaded.Load() || !s.defaultsShared || len(s.EffectiveSettingNamesLocked(registry)) != len(registry.Order()) {
+		if s.pgTrgm.loaded.Load() || !s.defaultsShared || len(s.EffectiveSettingNamesLocked(registry)) != len(registry.Order()) {
 			t.Fatal("eager library state")
 		}
 		if notices := load(t, s); len(notices) != 0 {
@@ -396,12 +396,12 @@ func TestPgTrgmSettingOwnership(t *testing.T) {
 		value(t, child, name, 0.8)
 		value(t, parent, name, 0.4)
 		value(t, root, name, float64(float32(0.3)))
-		if child.pgTrgmAuthority() != root || parent.pgTrgmAuthority() != root || peer.pgTrgmLoaded.Load() {
+		if child.pgTrgmAuthority() != root || parent.pgTrgmAuthority() != root || peer.pgTrgm.loaded.Load() {
 			t.Fatal("physical owner escaped")
 		}
 		op.Restricted = outer
 		checkpoint.PrepareRestore()
-		if checkpoint.prepared == retained || !reflect.DeepEqual(retained.Values, retainedValues) || retained.pgTrgmPromoted {
+		if checkpoint.prepared == retained || !reflect.DeepEqual(retained.Values, retainedValues) || retained.pgTrgm.promoted {
 			t.Fatal("preflight mutated retained image")
 		}
 		if checkpoint.prepared.Typed[name].Number != 0.4 || checkpoint.prepared.Actions[name].original.Present {
@@ -417,7 +417,7 @@ func TestPgTrgmSettingOwnership(t *testing.T) {
 		if err := root.EndSession(ids.SessionToken{}, CleanClose); err != nil {
 			t.Fatal(err)
 		}
-		if root.pgTrgmLoaded.Load() || root.Defaults != nil || root.Typed != nil || root.Actions != nil || root.Placeholders != nil {
+		if root.pgTrgm.loaded.Load() || root.Defaults != nil || root.Typed != nil || root.Actions != nil || root.Placeholders != nil {
 			t.Fatal("close retained physical settings")
 		}
 		if _, err := root.ActivatePgTrgmLocked(registry); err == nil {
@@ -444,7 +444,7 @@ func TestPgTrgmSettingOwnership(t *testing.T) {
 		if !errors.As(err, &diagnostic) || diagnostic.Code != "XX000" || diagnostic.Message != `attempt to redefine parameter "pg_trgm.word_similarity_threshold"` || len(warnings) != 0 {
 			t.Fatal("redefinition diagnostic", err, warnings)
 		}
-		if s.pgTrgmLoaded.Load() || s.pgTrgmPromoted || !s.defaultsShared || !reflect.DeepEqual(s.Values, beforeValues) || !reflect.DeepEqual(s.Typed, beforeTyped) || !reflect.DeepEqual(s.Actions, beforeActions) || !reflect.DeepEqual(s.Defaults, beforeDefaults) {
+		if s.pgTrgm.loaded.Load() || s.pgTrgm.promoted || !s.defaultsShared || !reflect.DeepEqual(s.Values, beforeValues) || !reflect.DeepEqual(s.Typed, beforeTyped) || !reflect.DeepEqual(s.Actions, beforeActions) || !reflect.DeepEqual(s.Defaults, beforeDefaults) {
 			t.Fatal("failed preparation published partial state")
 		}
 		if _, exists := s.Defaults["pg_trgm.similarity_threshold"]; exists {

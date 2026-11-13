@@ -6,15 +6,15 @@ import (
 )
 
 func (s *SettingsStore) overexplainAuthority() *SettingsStore {
-	if s.overexplainOwner != nil {
-		return s.overexplainOwner
+	if s.overexplain.owner != nil {
+		return s.overexplain.owner
 	}
 	return s
 }
 
 // OverexplainLoaded reads original physical authority, not a journaled image.
 func (s *SettingsStore) OverexplainLoaded() bool {
-	return s.overexplainAuthority().overexplainLoaded.Load()
+	return s.overexplainAuthority().overexplain.loaded.Load()
 }
 
 // LoadOverexplain is entered only after fresh LOAD authorization. The physical
@@ -29,6 +29,6 @@ func (s *SettingsStore) LoadOverexplain(ctx context.Context) error {
 	if owner.Ended {
 		return errors.New("stuntgres: session has ended")
 	}
-	owner.overexplainLoaded.Store(true)
+	owner.overexplain.loaded.Store(true)
 	return nil
 }

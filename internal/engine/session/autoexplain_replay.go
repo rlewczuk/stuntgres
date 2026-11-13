@@ -80,7 +80,7 @@ func prepareAutoExplain(source *SettingsStore, emit autoExplainWarning) *Setting
 		DefaultSources: maps.Clone(source.DefaultSources), ProviderDefaults: maps.Clone(source.ProviderDefaults),
 		Values: maps.Clone(source.Values), Typed: maps.Clone(source.Typed), Actions: maps.Clone(source.Actions),
 		Placeholders: maps.Clone(source.Placeholders), autoExplainSetters: maps.Clone(source.autoExplainSetters),
-		NestLevel: source.NestLevel, autoExplainPromoted: true,
+		NestLevel: source.NestLevel, autoExplainModule: moduleState{promoted: true},
 	}
 	if out.Defaults == nil {
 		out.Defaults = make(map[string]string)

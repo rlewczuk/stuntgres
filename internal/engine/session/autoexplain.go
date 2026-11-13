@@ -12,13 +12,13 @@ import (
 )
 
 func (s *SettingsStore) autoExplainAuthority() *SettingsStore {
-	if s.autoExplainOwner != nil {
-		return s.autoExplainOwner
+	if s.autoExplainModule.owner != nil {
+		return s.autoExplainModule.owner
 	}
 	return s
 }
 func (s *SettingsStore) AutoExplainLoaded() bool {
-	return !s.Ended && s.autoExplainAuthority().autoExplainLoaded.Load()
+	return !s.Ended && s.autoExplainAuthority().autoExplainModule.loaded.Load()
 }
 func autoExplainDefinition(name string) (settings.Definition, bool) {
 	if !strings.HasPrefix(name, "auto_explain.") {
@@ -36,10 +36,10 @@ func (s *SettingsStore) installAutoExplain(candidate *SettingsStore) {
 	s.DefaultSources, s.ProviderDefaults = candidate.DefaultSources, candidate.ProviderDefaults
 	s.Values, s.Typed, s.Actions = candidate.Values, candidate.Typed, candidate.Actions
 	s.Placeholders, s.autoExplainSetters = candidate.Placeholders, candidate.autoExplainSetters
-	s.defaultsShared, s.autoExplainPromoted = false, true
+	s.defaultsShared, s.autoExplainModule.promoted = false, true
 }
 func (s *SettingsStore) reconcileAutoExplainLocked() {
-	if s.autoExplainPromoted || !s.AutoExplainLoaded() {
+	if s.autoExplainModule.promoted || !s.AutoExplainLoaded() {
 		return
 	}
 	s.installAutoExplain(prepareAutoExplain(s, nil))
@@ -54,7 +54,7 @@ func (s *SettingsStore) ActivateAutoExplainLocked(op *Operation, registry settin
 		return nil, errors.New("stuntgres: settings attachment ended")
 	}
 	owner := s.autoExplainAuthority()
-	if owner.autoExplainLoaded.Load() {
+	if owner.autoExplainModule.loaded.Load() {
 		s.reconcileAutoExplainLocked()
 		return nil, nil
 	}
@@ -82,7 +82,7 @@ func (s *SettingsStore) ActivateAutoExplainLocked(op *Operation, registry settin
 	// All remaining transformations are pure/infallible. Publishing immutable
 	// replay authority first permits ordinary lazy reconciliation of old marks.
 	m.permissions, m.setters = permissions, nil
-	owner.autoExplainLoaded.Store(true)
+	owner.autoExplainModule.loaded.Store(true)
 	type loadWarning struct {
 		name       string
 		diagnostic sqlstate.Error
@@ -106,7 +106,7 @@ func (s *SettingsStore) ActivateAutoExplainLocked(op *Operation, registry settin
 				next.image = cloneInvocationSettingsLocked(original.image)
 				// Clone's lazy promotion is silent; replay original once with
 				// shared assignment identities to preserve warning multiplicity.
-				if !original.image.autoExplainPromoted {
+				if !original.image.autoExplainModule.promoted {
 					next.image.installAutoExplain(prepareAutoExplain(original.image, emit))
 				}
 				marks[i].Invocation = &next
@@ -114,12 +114,12 @@ func (s *SettingsStore) ActivateAutoExplainLocked(op *Operation, registry settin
 		}
 		op.Session.Transactions.Savepoints = marks
 	}
-	for parent := s.autoExplainParent; parent != nil && parent != owner; parent = parent.autoExplainParent {
-		if !parent.autoExplainPromoted {
+	for parent := s.autoExplainModule.parent; parent != nil && parent != owner; parent = parent.autoExplainModule.parent {
+		if !parent.autoExplainModule.promoted {
 			parent.installAutoExplain(prepareAutoExplain(parent, emit))
 		}
 	}
-	if owner != s && !owner.autoExplainPromoted {
+	if owner != s && !owner.autoExplainModule.promoted {
 		owner.installAutoExplain(prepareAutoExplain(owner, emit))
 	}
 	s.installAutoExplain(prepareAutoExplain(s, emit))
@@ -146,10 +146,10 @@ func (s *SettingsStore) ActivateAutoExplainLocked(op *Operation, registry settin
 }
 
 func (m SettingsMark) promoteAutoExplain(emit autoExplainWarning) SettingsMark {
-	if m.autoExplainOwner == nil || m.autoExplainPromoted || !m.autoExplainOwner.autoExplainLoaded.Load() {
+	if m.autoExplainOwner == nil || m.autoExplainPromoted || !m.autoExplainOwner.autoExplainModule.loaded.Load() {
 		return m
 	}
-	candidate := prepareAutoExplain(&SettingsStore{Defaults: m.autoExplainDefaults, Values: m.Values, Typed: m.Typed, Actions: m.Actions, Placeholders: m.autoExplainPlaceholders, autoExplainSetters: m.autoExplainSetters, autoExplainOwner: m.autoExplainOwner, NestLevel: m.NestLevel}, emit)
+	candidate := prepareAutoExplain(&SettingsStore{Defaults: m.autoExplainDefaults, Values: m.Values, Typed: m.Typed, Actions: m.Actions, Placeholders: m.autoExplainPlaceholders, autoExplainSetters: m.autoExplainSetters, autoExplainModule: moduleState{owner: m.autoExplainOwner}, NestLevel: m.NestLevel}, emit)
 	m.Values, m.Typed, m.Actions = candidate.Values, candidate.Typed, candidate.Actions
 	m.autoExplainSetters = nil
 	m.autoExplainPromoted = true

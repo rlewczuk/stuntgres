@@ -36,7 +36,7 @@ func (s *SettingsStore) EffectiveDefinitionLocked(registry settings.Registry, na
 			return d, true
 		}
 	}
-	if s.pgTrgmAuthority().pgTrgmLoaded.Load() {
+	if s.pgTrgmAuthority().pgTrgm.loaded.Load() {
 		return pgTrgmDefinition(key)
 	}
 	return settings.Definition{}, false
@@ -56,7 +56,7 @@ func (s *SettingsStore) VisitDefinitionsLocked(registry settings.Registry, visit
 	if s.pgcryptoAuthority().loaded.Load() {
 		names = append(names, settings.PgcryptoBuiltinCrypto)
 	}
-	if s.pgTrgmAuthority().pgTrgmLoaded.Load() {
+	if s.pgTrgmAuthority().pgTrgm.loaded.Load() {
 		for _, d := range settings.PgTrgmDefinitions() {
 			names = append(names, d.Name)
 		}
@@ -126,7 +126,7 @@ func (s *SettingsStore) LookupDefinition(registry settings.Registry, name string
 			return settings.Definition{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42602", Message: fmt.Sprintf(`invalid configuration parameter name "%s"`, name), Detail: "Custom parameter names must be two or more simple identifiers separated by dots."}
 		}
 	}
-	if create && s.pgTrgmAuthority().pgTrgmLoaded.Load() && strings.HasPrefix(key, "pg_trgm.") {
+	if create && s.pgTrgmAuthority().pgTrgm.loaded.Load() && strings.HasPrefix(key, "pg_trgm.") {
 		return settings.Definition{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42602", Message: fmt.Sprintf(`invalid configuration parameter name "%s"`, name), Detail: `"pg_trgm" is a reserved prefix.`}
 	}
 	return settings.Definition{Name: key, Type: settings.String}, nil
@@ -136,7 +136,7 @@ func (s *SettingsStore) LookupDefinition(registry settings.Registry, name string
 // Registry and identity metadata take precedence over custom placeholders.
 func (s *SettingsStore) SettingFlagsLocked(registry settings.Registry, name string) (settings.Flags, bool) {
 	if d, ok := s.EffectiveDefinitionLocked(registry, name); ok {
-		if s.pgTrgmAuthority().pgTrgmLoaded.Load() {
+		if s.pgTrgmAuthority().pgTrgm.loaded.Load() {
 			if _, active := pgTrgmDefinition(settings.FoldName(name)); active {
 				return 0, true
 			}

@@ -11,8 +11,8 @@ import (
 )
 
 func (s *SettingsStore) pgTrgmAuthority() *SettingsStore {
-	if s.pgTrgmOwner != nil {
-		return s.pgTrgmOwner
+	if s.pgTrgm.owner != nil {
+		return s.pgTrgm.owner
 	}
 	return s
 }
@@ -31,7 +31,7 @@ func pgTrgmDefinition(name string) (settings.Definition, bool) {
 func (s *SettingsStore) EffectiveSettingNamesLocked(registry settings.Registry) []string {
 	s.reconcilePgTrgmLocked()
 	s.reconcileAutoExplainLocked()
-	isnLoaded, pgTrgmLoaded := s.IsnLoaded(), s.pgTrgmAuthority().pgTrgmLoaded.Load()
+	isnLoaded, pgTrgmLoaded := s.IsnLoaded(), s.pgTrgmAuthority().pgTrgm.loaded.Load()
 	pgcryptoLoaded := s.pgcryptoAuthority().loaded.Load()
 	if !isnLoaded && !pgTrgmLoaded && !pgcryptoLoaded && !s.AutoExplainLoaded() {
 		return registry.Order()
@@ -67,7 +67,7 @@ func (s *SettingsStore) ActivatePgTrgmLocked(registry settings.Registry) ([]*sql
 		return nil, errors.New("stuntgres: settings attachment ended")
 	}
 	owner := s.pgTrgmAuthority()
-	if owner.pgTrgmLoaded.Load() {
+	if owner.pgTrgm.loaded.Load() {
 		s.reconcilePgTrgmLocked()
 		return nil, nil
 	}
@@ -84,14 +84,14 @@ func (s *SettingsStore) ActivatePgTrgmLocked(registry settings.Registry) ([]*sql
 		store, candidate *SettingsStore
 	}
 	var parents []promotion
-	for parent := s.pgTrgmParent; parent != nil && parent != owner; parent = parent.pgTrgmParent {
-		if !parent.pgTrgmPromoted {
+	for parent := s.pgTrgm.parent; parent != nil && parent != owner; parent = parent.pgTrgm.parent {
+		if !parent.pgTrgm.promoted {
 			image, _ := preparePgTrgmSettings(parent, false)
 			parents = append(parents, promotion{parent, image})
 		}
 	}
 	var physical *SettingsStore
-	if owner != s && !owner.pgTrgmPromoted {
+	if owner != s && !owner.pgTrgm.promoted {
 		physical, _ = preparePgTrgmSettings(owner, false)
 	}
 	// All preparation is pure; publication below cannot fail.
@@ -102,7 +102,7 @@ func (s *SettingsStore) ActivatePgTrgmLocked(registry settings.Registry) ([]*sql
 	if physical != nil {
 		owner.installPgTrgm(physical)
 	}
-	owner.pgTrgmLoaded.Store(true)
+	owner.pgTrgm.loaded.Store(true)
 	return warnings, nil
 }
 
@@ -110,7 +110,7 @@ func (s *SettingsStore) ActivatePgTrgmLocked(registry settings.Registry) ([]*sql
 // never an implicit library load. Caller holds Settings.Mu and Session.Mu.
 func (s *SettingsStore) PgTrgmThresholdLocked(registry settings.Registry, name string) (float64, error) {
 	name = settings.FoldName(name)
-	if !s.pgTrgmAuthority().pgTrgmLoaded.Load() {
+	if !s.pgTrgmAuthority().pgTrgm.loaded.Load() {
 		return 0, errors.New("stuntgres: pg_trgm library is not active")
 	}
 	d, ok := s.EffectiveDefinitionLocked(registry, name)
@@ -124,7 +124,7 @@ func (s *SettingsStore) PgTrgmThresholdLocked(registry settings.Registry, name s
 }
 
 func (s *SettingsStore) reconcilePgTrgmLocked() {
-	if s.Ended || s.pgTrgmPromoted || !s.pgTrgmAuthority().pgTrgmLoaded.Load() {
+	if s.Ended || s.pgTrgm.promoted || !s.pgTrgmAuthority().pgTrgm.loaded.Load() {
 		return
 	}
 	candidate, _ := preparePgTrgmSettings(s, false)
@@ -136,7 +136,7 @@ func (s *SettingsStore) installPgTrgm(candidate *SettingsStore) {
 	s.DefaultSources, s.ProviderDefaults = candidate.DefaultSources, candidate.ProviderDefaults
 	s.Values, s.Typed, s.Actions = candidate.Values, candidate.Typed, candidate.Actions
 	s.Placeholders = candidate.Placeholders
-	s.defaultsShared, s.pgTrgmPromoted = false, true
+	s.defaultsShared, s.pgTrgm.promoted = false, true
 }
 
 // preparePgTrgmSettings is a pure image transformer. Every mutable map is

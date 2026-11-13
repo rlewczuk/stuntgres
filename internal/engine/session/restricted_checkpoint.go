@@ -17,8 +17,8 @@ func cloneInvocationSettings(source *SettingsStore) *SettingsStore {
 	defer source.Mu.Unlock()
 	source.syncPgcryptoLocked(nil)
 	image := cloneInvocationSettingsLocked(source)
-	image.pgTrgmParent = source
-	image.autoExplainParent = source
+	image.pgTrgm.parent = source
+	image.autoExplainModule.parent = source
 	return image
 }
 
@@ -30,15 +30,10 @@ func cloneInvocationSettingsLocked(source *SettingsStore) *SettingsStore {
 		Session: source.Session, Invocation: true,
 		temporaryBufferOwner: source.temporaryBufferAuthority(),
 		clientEncodingOwner:  source.clientEncodingAuthority(),
-		isnOwner:             source.isnAuthority(),
-		isnPromoted:          source.isnPromoted,
-		overexplainOwner:     source.overexplainAuthority(),
-		pgTrgmOwner:          source.pgTrgmAuthority(),
-		pgTrgmParent:         source.pgTrgmParent,
-		pgTrgmPromoted:       source.pgTrgmPromoted,
-		autoExplainOwner:     source.autoExplainAuthority(),
-		autoExplainParent:    source.autoExplainParent,
-		autoExplainPromoted:  source.autoExplainPromoted,
+		isn:                  moduleState{owner: source.isnAuthority(), promoted: source.isn.promoted},
+		overexplain:          moduleState{owner: source.overexplainAuthority()},
+		pgTrgm:               moduleState{owner: source.pgTrgmAuthority(), parent: source.pgTrgm.parent, promoted: source.pgTrgm.promoted},
+		autoExplainModule:    moduleState{owner: source.autoExplainAuthority(), parent: source.autoExplainModule.parent, promoted: source.autoExplainModule.promoted},
 		autoExplainSetters:   maps.Clone(source.autoExplainSetters),
 		pgcryptoOwner:        source.pgcryptoPhysicalOwner(),
 		pgcryptoPromoted:     source.pgcryptoPromoted,
@@ -49,7 +44,7 @@ func cloneInvocationSettingsLocked(source *SettingsStore) *SettingsStore {
 		RoleAction:           source.RoleAction, NestLevel: source.NestLevel,
 		CurrentIsolation: source.CurrentIsolation, CurrentReadOnly: source.CurrentReadOnly, CurrentDeferrable: source.CurrentDeferrable,
 	}
-	if !source.pgTrgmPromoted && source.pgTrgmAuthority().pgTrgmLoaded.Load() {
+	if !source.pgTrgm.promoted && source.pgTrgmAuthority().pgTrgm.loaded.Load() {
 		candidate, _ := preparePgTrgmSettings(source, false)
 		image.installPgTrgm(candidate)
 	} else {
@@ -67,8 +62,8 @@ func (op *Operation) CaptureInvocation() *InvocationMark {
 	}
 	source := op.EffectiveSettings()
 	image := cloneInvocationSettings(source)
-	image.pgTrgmParent = source.pgTrgmParent
-	image.autoExplainParent = source.autoExplainParent
+	image.pgTrgm.parent = source.pgTrgm.parent
+	image.autoExplainModule.parent = source.autoExplainModule.parent
 	return &InvocationMark{frame: op.Restricted, operation: op, image: image, safePath: op.Restricted.SafePath}
 }
 
@@ -76,8 +71,8 @@ func (op *Operation) CaptureInvocation() *InvocationMark {
 // typed candidate before the final callback-free publication window.
 func (m *InvocationMark) PrepareRestore() {
 	m.prepared = cloneInvocationSettings(m.image)
-	m.prepared.pgTrgmParent = m.image.pgTrgmParent
-	m.prepared.autoExplainParent = m.image.autoExplainParent
+	m.prepared.pgTrgm.parent = m.image.pgTrgm.parent
+	m.prepared.autoExplainModule.parent = m.image.autoExplainModule.parent
 }
 func (m *InvocationMark) Restore() {
 	// One unnamed exception checkpoint is consumed once. Its complete image is

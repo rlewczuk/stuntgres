@@ -70,7 +70,7 @@ type SettingsMark struct {
 }
 
 func (m SettingsMark) Clone() SettingsMark {
-	if m.pgTrgmOwner != nil && !m.pgTrgmPromoted && m.pgTrgmOwner.pgTrgmLoaded.Load() {
+	if m.pgTrgmOwner != nil && !m.pgTrgmPromoted && m.pgTrgmOwner.pgTrgm.loaded.Load() {
 		candidate, _ := preparePgTrgmSettings(&SettingsStore{
 			Defaults: m.pgTrgmDefaults,
 			Values:   m.Values, Typed: m.Typed, Actions: m.Actions,
@@ -98,8 +98,8 @@ func (s *SettingsStore) Savepoint() SettingsMark {
 	m.pgcryptoSetter, m.pgcryptoOwner, m.pgcryptoPromoted = s.pgcryptoSetter, s.pgcryptoPhysicalOwner(), s.pgcryptoPromoted
 	m.pgcryptoAssignment = s.pgcryptoAssignment
 	m.TempTablespaces = s.TempTablespaces
-	m.pgTrgmOwner, m.pgTrgmPromoted = s.pgTrgmAuthority(), s.pgTrgmPromoted
-	if !s.pgTrgmPromoted {
+	m.pgTrgmOwner, m.pgTrgmPromoted = s.pgTrgmAuthority(), s.pgTrgm.promoted
+	if !s.pgTrgm.promoted {
 		for _, d := range settings.PgTrgmDefinitions() {
 			if text, exists := s.Defaults[d.Name]; exists {
 				if m.pgTrgmDefaults == nil {
@@ -117,9 +117,9 @@ func (s *SettingsStore) Savepoint() SettingsMark {
 			}
 		}
 	}
-	m.autoExplainOwner, m.autoExplainPromoted = s.autoExplainAuthority(), s.autoExplainPromoted
+	m.autoExplainOwner, m.autoExplainPromoted = s.autoExplainAuthority(), s.autoExplainModule.promoted
 	m.autoExplainSetters = s.autoExplainSetters
-	if !s.autoExplainPromoted {
+	if !s.autoExplainModule.promoted {
 		for _, d := range settings.AutoExplainDefinitions() {
 			if text, ok := s.Defaults[d.Name]; ok {
 				if m.autoExplainDefaults == nil {
