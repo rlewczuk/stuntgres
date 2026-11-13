@@ -711,115 +711,13 @@ func AggregateOccurrence(bound expr.Expr) *plan.AggregateExpr {
 		}
 	}
 	switch e := bound.(type) {
-	case plan.RowExpr:
-		for _, field := range e.Fields {
-			walk(field)
-		}
-	case plan.FieldExpr:
-		walk(e.Base)
-	case plan.ArrayExpr:
-		for _, element := range e.Elements {
-			walk(element)
-		}
-	case plan.SubscriptExpr:
-		walk(e.Base)
-		for _, s := range e.Subscripts {
-			walk(s.Lower)
-			walk(s.Upper)
-		}
 	case plan.AggregateExpr:
 		return &e
-	case plan.CollationExpr:
-		walk(e.Child)
-	case plan.CoercionExpr:
-		walk(e.Child)
-	case plan.BitwiseExpr:
-		walk(e.Left)
-		walk(e.Right)
-	case functions.Timezone:
-		walk(e.Value)
-		if !e.Local {
-			walk(e.Zone)
-		}
-	case plan.SelectedOperatorExpr:
-		walk(e.Provider)
-	case plan.ArithmeticExpr:
-		walk(e.Left)
-		walk(e.Right)
-	case plan.LikeExpr:
-		walk(e.Left)
-		walk(e.Right)
-	case plan.RowComparisonExpr:
-		for _, pair := range e.Comparisons {
-			walk(pair.Left)
-			walk(pair.Right)
-		}
-	case plan.ScalarArrayComparisonExpr:
-		walk(e.Left)
-		if e.Array != nil {
-			walk(e.Array)
-		}
-		for _, item := range e.Items {
-			walk(item)
-		}
-	case plan.ComparisonExpr:
-		walk(e.Left)
-		walk(e.Right)
-	case plan.LogicalExpr:
-		walk(e.Left)
-		walk(e.Right)
-	case plan.NullTestExpr:
-		walk(e.Child)
-	case plan.TruthTestExpr:
-		walk(e.Child)
-	case plan.DistinctExpr:
-		walk(e.Left)
-		walk(e.Right)
-	case plan.CaseExpr:
-		walk(e.Test)
-		for _, arm := range e.Arms {
-			walk(arm.Test)
-			walk(arm.Condition)
-			walk(arm.Result)
-		}
-		walk(e.Otherwise)
-	case plan.ConditionalExpr:
-		for _, arg := range e.Args {
-			walk(arg)
-		}
-	case plan.ExtensionPathsExpr:
-		walk(e.Arg)
-	case plan.InstalledSoundexExpr:
-		for _, arg := range e.Args {
-			walk(arg)
-		}
-	case plan.InstalledMetaphoneExpr:
-		for _, arg := range e.Args {
-			walk(arg)
-		}
-	case plan.InstalledLevenshteinExpr:
-		for _, arg := range e.Args {
-			walk(arg)
-		}
-	case plan.InstalledUUIDOsspExpr:
-		for _, arg := range e.Args {
-			walk(arg)
-		}
-	case plan.InstalledCryptoExpr:
-		for _, arg := range e.Args {
-			walk(arg)
-		}
-	case plan.InstalledTextExpr:
-		if e.Dictionary != nil {
-			walk(e.Dictionary)
-		}
-		walk(e.Arg)
-	case expr.Composite:
-		// Function nodes list their children in evaluation order.
-		for _, child := range e.Children() {
-			walk(child)
-		}
+	case plan.SubqueryExpr, plan.AssignmentValueExpr, plan.ViewQualificationExpr, plan.GroupingExpr, plan.ReturningColumnExpr, plan.ReturningWholeRowExpr, plan.EarthCheckExpr:
+		// These nodes have lexical children but were never searched here.
+		return nil
 	}
+	plan.ExpressionChildren(bound, walk)
 	return found
 }
 func GroupOrdinal(raw parser.Expr, width int) (int, bool, error) {
