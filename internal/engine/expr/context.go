@@ -23,6 +23,13 @@ type Context interface {
 	// FunctionEnterRoutine is the actual native body boundary, after ordinary
 	// arguments. It takes immutable input facts, never evaluates a child.
 	FunctionEnterRoutine(RoutineReference, RoutineRecipeReference, RoutineBodyInputs) (sqltype.RoutineBodyToken, error)
+	// FunctionPrologue is the prologue of a call that reaches the statement:
+	// cancellation, the sampling budget and a pending routine-source error.
+	FunctionPrologue() error
+	// FunctionHost returns the statement's function host, the value a node
+	// asserts to the Runtime it declares. It is nil when the evaluation has
+	// no live statement; the node then reports its own detached error.
+	FunctionHost() any
 
 	// Presentation environments. Input and output follow the session; the
 	// JSON, string and format outputs add the live statement scope for

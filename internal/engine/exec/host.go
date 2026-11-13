@@ -111,9 +111,8 @@ type Host interface {
 	InitializePgTrgm() error
 	PgTrgmThreshold(string) (float64, error)
 	PgTrgmSetLimit(sqltype.Value) (float64, error)
-	// functions.AdvisoryRuntime and functions.BlockingRuntime
+	// functions.AdvisoryRuntime
 	Advisory(c *Context, action functions.AdvisoryAction, mode functions.AdvisoryMode, lifetime functions.AdvisoryLifetime, first, second int64, pair bool, result *sqltype.Descriptor) (sqltype.Value, error)
-	BlockingInquiry(kind functions.BlockingKind, pid int64, result *sqltype.Descriptor) (sqltype.Value, error)
 	// functions.InputValidityRuntime
 	CheckTypeInput(c *Context, value, typeName string) (*sqlstate.Error, error)
 	// Replication and statistics functions
@@ -143,6 +142,9 @@ type Host interface {
 	// Capability groups (host_capabilities.go). Each accessor converts the
 	// host to the group's own type: a pointer conversion, never an
 	// allocation.
+	// FunctionHost is the value function nodes assert to the Runtime they
+	// declare (expr.Context.FunctionHost): a pointer conversion, never nil.
+	FunctionHost() any
 	Contrib() ContribRuntime
 	TextSearch() TextSearchRuntime
 	CatalogInquiry() CatalogInquiryRuntime

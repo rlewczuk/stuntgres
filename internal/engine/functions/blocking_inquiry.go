@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
@@ -116,9 +117,9 @@ func (n BlockingInquiry) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, ok := ctx.(BlockingRuntime)
+	runtime, ok := ctx.FunctionHost().(BlockingRuntime)
 	if !ok {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: blocking inquiry lacks statement authority")
+		return sqltype.Value{}, errors.New("stuntgres: blocking inquiry lacks statement authority")
 	}
 	return runtime.BlockingInquiry(BlockingKind(n.Kind), pid, n.Usage.Type)
 }

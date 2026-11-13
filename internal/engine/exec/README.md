@@ -23,7 +23,11 @@ the publish step; this package never imports core or the root.
 
 `Host` is implemented by core's `statementHost`. Every method is called without
 `Engine.Mu` held; host bodies own lock windows and return values, not engine
-structs. Records store a host once, never per row. `NestedSQL` lends the caller's
+structs. Records store a host once, never per row. `FunctionHost` returns a
+pointer-converted function host without allocating; `Context.FunctionHost`
+resolves it through `LiveHost` and returns nil when detached. Migrated function
+nodes assert that value to their declared Runtime; other capabilities retain
+executor forwarding. `NestedSQL` lends the caller's
 admitted statement and balanced lexical scope to SQL-executing functions.
 
 Runtime contexts belong to current pulls/evaluations. Workload/pause activation

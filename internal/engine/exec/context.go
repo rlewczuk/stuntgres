@@ -406,6 +406,18 @@ func (c *Context) LiveHost() Host {
 	return c.Host
 }
 
+// FunctionPrologue implements expr.Context.
+func (c *Context) FunctionPrologue() error { return EvaluationContext(c) }
+
+// FunctionHost implements expr.Context. The host returns a pointer
+// conversion, so the interface value never allocates.
+func (c *Context) FunctionHost() any {
+	if host := c.LiveHost(); host != nil {
+		return host.FunctionHost()
+	}
+	return nil
+}
+
 func (s *Source) LiveHost() Host {
 	if s == nil {
 		return nil

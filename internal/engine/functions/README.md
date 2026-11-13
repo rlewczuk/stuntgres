@@ -44,9 +44,12 @@ already emitted immutable values. Engine scheduling owns query lifetime.
 
 ## Evaluation capabilities
 
-Subsystem-dependent nodes ask `expr.Context` for a narrow runtime interface.
-`exec.Context` forwards to the current statement host, which owns locking and
-returns owned values. Recipes retain typed operands, selected identities and
+Subsystem-dependent nodes recover a narrow Runtime from the evaluation context.
+Migrated capabilities assert `expr.Context.FunctionHost()` directly to their
+declared Runtime and report their own detached error; remaining capabilities
+retain `exec.Context` forwarding. The function host owns statement authority,
+locking and owned return values. Nodes preserve their capability's prologue and
+argument evaluation order. Recipes retain typed operands, selected identities and
 immutable metadata, never Engine, Session, StatementScope, manager, callback,
 resource or cached authorization. Missing runtime is an error, not a fake value.
 

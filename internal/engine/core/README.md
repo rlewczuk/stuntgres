@@ -48,6 +48,7 @@ ownership rather than importing sessions, handles or runtime monitoring history.
   `inquiry.SessionHost`, `contrib.Host[AuthorizationView]`,
   `nativetrig.Host[AuthorizationView]`, `stats.Host[AuthorizationView]`,
   `tsearch.Host[AuthorizationView]`.
+- `functionHost`: `functions.BlockingRuntime`.
 - `statisticsSnapshotHost`: `stats.SnapshotHost`.
 - `statisticsSnapshotBindingHost`: `analyze.Host`.
 
@@ -140,7 +141,11 @@ remain with their genuine retention owners.
 ## Function runtimes
 
 `functions` owns immutable recipes and argument demand; core runtime bodies own
-live authority, lexical environments, resources and the publish step. Nested SQL
+live authority, lexical environments, resources and the publish step. The
+pointer-converted `functionHost` implements migrated Runtime interfaces; its
+methods are entry points into leaf packages or statement code with the
+statement host. Function nodes obtain it through the current evaluation rather
+than retaining statement authority in recipes. Nested SQL
 borrows the admitted statement and restores query/parameter/snapshot scratch on
 all exits. Runtime leaves expose focused capabilities rather than engine state.
 

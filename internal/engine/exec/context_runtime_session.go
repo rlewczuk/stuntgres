@@ -80,16 +80,6 @@ func (c *Context) QueueNotification(channel, payload string) error {
 	return host.QueueNotification(channel, payload)
 }
 
-var _ functions.BlockingRuntime = (*Context)(nil)
-
-func (c *Context) BlockingInquiry(kind functions.BlockingKind, pid int64, result *sqltype.Descriptor) (sqltype.Value, error) {
-	host := c.LiveHost()
-	if host == nil {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: blocking inquiry lacks statement authority")
-	}
-	return host.BlockingInquiry(kind, pid, result)
-}
-
 func (c *Context) IdentityValue(kind functions.IdentityKind, result *sqltype.Descriptor) (sqltype.Value, error) {
 	host := c.LiveHost()
 	if host == nil {
