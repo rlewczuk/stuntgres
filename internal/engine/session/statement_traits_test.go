@@ -1,6 +1,13 @@
 package session
 
 import (
+	"go/ast"
+	goparser "go/parser"
+	"go/token"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
 
 	"stuntgres/internal/parser"
@@ -184,5 +191,110 @@ func TestStatementTraitsForeignDDLGateAllocations(t *testing.T) {
 				t.Fatalf("modifying tag %q, want %q", got, tc.want)
 			}
 		})
+	}
+}
+
+// parserStatementTypes lists the receiver types of the statement() marker
+// methods declared in internal/parser. It scans declarations, not SQL text.
+func parserStatementTypes(t *testing.T) map[string]bool {
+	t.Helper()
+	names := map[string]bool{}
+	files, err := os.ReadDir("../../parser")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		if !strings.HasSuffix(file.Name(), ".go") || strings.HasSuffix(file.Name(), "_test.go") {
+			continue
+		}
+		unit, err := goparser.ParseFile(token.NewFileSet(), filepath.Join("../../parser", file.Name()), nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, declaration := range unit.Decls {
+			method, ok := declaration.(*ast.FuncDecl)
+			if !ok || method.Name.Name != "statement" || method.Recv == nil {
+				continue
+			}
+			pointer, ok := method.Recv.List[0].Type.(*ast.StarExpr)
+			if !ok {
+				t.Fatal("unexpected statement receiver", file.Name())
+			}
+			names[pointer.X.(*ast.Ident).Name] = true
+		}
+	}
+	return names
+}
+
+// Every parser statement type must have a StatementTraits clause: a new
+// statement without one would have no completion tag and no classification.
+func TestStatementTraitsInventory(t *testing.T) {
+	// ALTER ... OWNER has a completion tag only for a known object kind.
+	instances := []parser.Statement{
+		&parser.AlterCollation{}, &parser.AlterComposite{}, &parser.AlterConfiguration{}, &parser.AlterConversion{}, &parser.AlterDatabaseSettings{}, &parser.AlterDatabaseStmt{},
+		&parser.AlterDefaultPrivileges{}, &parser.AlterDictionary{}, &parser.AlterDomain{}, &parser.AlterEnum{}, &parser.AlterEventTrigger{}, &parser.AlterExtension{},
+		&parser.AlterExtensionUpdate{}, &parser.AlterIndex{}, &parser.AlterLanguage{}, &parser.AlterOperator{}, &parser.AlterOperatorClass{}, &parser.AlterOperatorFamily{},
+		&parser.AlterOwner{Kind: parser.AlterOwnerKindTable}, &parser.AlterParser{}, &parser.AlterPolicy{}, &parser.AlterRole{}, &parser.AlterRoleSettings{}, &parser.AlterRoutine{},
+		&parser.AlterRule{}, &parser.AlterSchema{}, &parser.AlterSequence{}, &parser.AlterStatisticsRename{}, &parser.AlterStatisticsSchema{}, &parser.AlterStatisticsTarget{},
+		&parser.AlterSystem{}, &parser.AlterTable{}, &parser.AlterTableAllInTablespace{}, &parser.AlterTableAttachPartition{}, &parser.AlterTableDefault{}, &parser.AlterTableDetachPartition{},
+		&parser.AlterTableOf{}, &parser.AlterTableRenameColumn{}, &parser.AlterTableRenameConstraint{}, &parser.AlterTableRenameTable{}, &parser.AlterTableSetSchema{}, &parser.AlterTablespaceRename{},
+		&parser.AlterTemplate{}, &parser.AlterTrigger{}, &parser.AlterType{}, &parser.AlterView{}, &parser.Analyze{}, &parser.Call{},
+		&parser.Checkpoint{}, &parser.CloseCursor{}, &parser.Cluster{}, &parser.Comment{}, &parser.Copy{}, &parser.CreateAccessMethod{},
+		&parser.CreateAggregate{}, &parser.CreateCast{}, &parser.CreateCollation{}, &parser.CreateComposite{}, &parser.CreateConfiguration{}, &parser.CreateConversion{},
+		&parser.CreateDatabaseStmt{}, &parser.CreateDictionary{}, &parser.CreateDomain{}, &parser.CreateEnum{}, &parser.CreateEventTrigger{}, &parser.CreateExtension{},
+		&parser.CreateFunction{}, &parser.CreateIndex{}, &parser.CreateLanguage{}, &parser.CreateOperator{}, &parser.CreateOperatorClass{}, &parser.CreateOperatorFamily{},
+		&parser.CreateParser{}, &parser.CreatePolicy{}, &parser.CreateQueryTable{}, &parser.CreateRange{}, &parser.CreateRole{}, &parser.CreateRule{},
+		&parser.CreateSchema{}, &parser.CreateSequence{}, &parser.CreateStatistics{}, &parser.CreateTable{}, &parser.CreateTablespace{}, &parser.CreateTemplate{},
+		&parser.CreateTransform{}, &parser.CreateTrigger{}, &parser.CreateView{}, &parser.DeallocateSQL{}, &parser.DeclareCursor{}, &parser.Delete{},
+		&parser.Discard{}, &parser.Do{}, &parser.DropAccessMethod{}, &parser.DropCast{}, &parser.DropCollation{}, &parser.DropConfiguration{},
+		&parser.DropConversion{}, &parser.DropDatabaseStmt{}, &parser.DropDictionary{}, &parser.DropDomain{}, &parser.DropEventTrigger{}, &parser.DropExtension{},
+		&parser.DropIndex{}, &parser.DropLanguage{}, &parser.DropOperator{}, &parser.DropOperatorClass{}, &parser.DropOperatorFamily{}, &parser.DropOwned{},
+		&parser.DropParser{}, &parser.DropPolicy{}, &parser.DropRole{}, &parser.DropRoutine{}, &parser.DropRule{}, &parser.DropSchema{},
+		&parser.DropSequence{}, &parser.DropStatistics{}, &parser.DropTable{}, &parser.DropTablespace{}, &parser.DropTemplate{}, &parser.DropTransform{},
+		&parser.DropTrigger{}, &parser.DropType{}, &parser.DropView{}, &parser.ExecuteSQL{}, &parser.Explain{}, &parser.FetchCursor{},
+		&parser.ForeignDDL{}, &parser.Insert{}, &parser.Listen{}, &parser.Load{}, &parser.LockTable{}, &parser.Merge{},
+		&parser.Notify{}, &parser.ObjectGrant{}, &parser.PrepareSQL{}, &parser.Publication{}, &parser.ReassignOwned{}, &parser.RefreshMaterializedView{},
+		&parser.Reindex{}, &parser.RenameRole{}, &parser.Reset{}, &parser.RoleMembership{}, &parser.RoleSelection{}, &parser.SavepointControl{},
+		&parser.SecurityLabel{}, &parser.Select{}, &parser.SessionAuthorization{}, &parser.Set{}, &parser.SetConstraints{}, &parser.Show{},
+		&parser.Subscription{}, &parser.TransactionCharacteristics{}, &parser.TransactionControl{}, &parser.Truncate{}, &parser.Unlisten{}, &parser.Update{},
+		&parser.Vacuum{},
+	}
+	// The read-only refusal and the event tag name the statement by its
+	// completion tag, except for these statement types.
+	ownModifyingTag := map[string]bool{"AlterOwner": true, "CreateQueryTable": true, "Copy": true, "Select": true}
+	ownEventTag := map[string]bool{"AlterOwner": true, "CreateQueryTable": true}
+	declared := parserStatementTypes(t)
+	seen := map[string]bool{}
+	for _, stmt := range instances {
+		name := reflect.TypeOf(stmt).Elem().Name()
+		if seen[name] {
+			t.Errorf("%s is listed twice", name)
+		}
+		seen[name] = true
+		if !declared[name] {
+			t.Errorf("%s is not a parser statement type", name)
+		}
+		traits := StatementTraits(stmt)
+		base, _, _, ok := traits.Completion(TxIdle)
+		if !ok || base == "" {
+			t.Errorf("%s has no StatementTraits clause", name)
+			continue
+		}
+		modifyingTag := traits.ModifyingTag()
+		if modifyingTag != "" && modifyingTag != base && !ownModifyingTag[name] {
+			t.Errorf("%s: read-only refusal names %q, completion tag is %q", name, modifyingTag, base)
+		}
+		eventTag, eventEligible := traits.EventCommand()
+		if eventTag != "" && eventTag != base && !ownEventTag[name] {
+			t.Errorf("%s: event tag %q, completion tag is %q", name, eventTag, base)
+		}
+		if eventEligible && eventTag == "" {
+			t.Errorf("%s fires command events without an event tag", name)
+		}
+	}
+	for name := range declared {
+		if !seen[name] {
+			t.Errorf("parser statement type %s is missing from the StatementTraits inventory", name)
+		}
 	}
 }

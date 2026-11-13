@@ -1,7 +1,13 @@
 package enginetests
 
 import (
+	"go/ast"
+	goparser "go/parser"
+	"go/token"
+	"os"
+	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"stuntgres/internal/engine/analyze"
@@ -84,6 +90,39 @@ func TestPgStatStatementsFingerprintUtilityInventory(t *testing.T) {
 				t.Fatal("position entered utility identity", first.QueryID(), second.QueryID())
 			}
 		})
+	}
+	// The roots must stay closed over the parser: a statement type added
+	// without a root here would reach the fingerprint switches unchecked.
+	// This scans declarations, not SQL text.
+	listed := make(map[string]bool, len(roots))
+	for _, root := range roots {
+		listed[reflect.TypeOf(root).Elem().Name()] = true
+	}
+	files, err := os.ReadDir("../../../parser")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		if !strings.HasSuffix(file.Name(), ".go") || strings.HasSuffix(file.Name(), "_test.go") {
+			continue
+		}
+		unit, err := goparser.ParseFile(token.NewFileSet(), filepath.Join("../../../parser", file.Name()), nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, declaration := range unit.Decls {
+			method, ok := declaration.(*ast.FuncDecl)
+			if !ok || method.Name.Name != "statement" || method.Recv == nil {
+				continue
+			}
+			pointer, ok := method.Recv.List[0].Type.(*ast.StarExpr)
+			if !ok {
+				t.Fatal("unexpected statement receiver", file.Name())
+			}
+			if name := pointer.X.(*ast.Ident).Name; !listed[name] {
+				t.Errorf("parser statement type %s has no fingerprint inventory root", name)
+			}
+		}
 	}
 }
 
