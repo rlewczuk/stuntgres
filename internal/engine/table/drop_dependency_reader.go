@@ -17,20 +17,13 @@ import (
 // and the passes that stay with the pipeline. The engine's dropProvider
 // implements it.
 //
-// Callers hold nothing. Acquire, CaptureIdentitySequence,
-// ColumnDependencies and ExpressionDependencies may wait for locks; Remove and
-// ApplyViewDependents take Engine.Mu; the other methods do neither.
+// Callers hold nothing. CaptureIdentitySequence and ColumnDependencies may wait for locks;
+// Remove and ApplyViewDependents take Engine.Mu; the other methods do neither.
 type DropDependencyReader interface {
 	Context() context.Context
 	BaseRead() catalog.Read
-	InputDescriptors() iter.Seq2[ids.ObjectAddress, catalog.Descriptor]
-	// InputRelations may omit the non-relation descriptors of InputDescriptors.
+	// InputRelations enumerates the relations the drop reads.
 	InputRelations() iter.Seq2[ids.ObjectAddress, catalog.Descriptor]
-	// Descriptors enumerates the base and the pass's new descriptors.
-	Descriptors() iter.Seq2[ids.ObjectAddress, catalog.Descriptor]
-	// RemovalDescriptors enumerates what the drop already removed, with the
-	// removed descriptors.
-	RemovalDescriptors() iter.Seq2[ids.ObjectAddress, catalog.Descriptor]
 	Descriptor(ids.ObjectAddress) catalog.Descriptor
 	Replacement(ids.ObjectAddress) catalog.Descriptor
 	Removed(ids.ObjectAddress) bool
@@ -45,16 +38,11 @@ type DropDependencyReader interface {
 	// TypedFieldCheckOwner reports whether the admitted typed-table closure
 	// of an ALTER TYPE owns relation's inherited CHECKs.
 	TypedFieldCheckOwner(*catalog.Relation) bool
-	DependencyClosure(targets []ids.ObjectAddress) ([]DomainDependency, error)
-	Acquire(ref ids.ObjectRef, reserveReplacement bool) error
 	ApplyViewDependents(targets []ids.ObjectAddress, mode parser.DropMode, foreign ...DomainDependency) error
 	// Remove removes ref with this drop.
 	Remove(ref ids.ObjectRef) error
 	// RemoveInternal removes a generated implementation object without sql_drop.
 	RemoveInternal(ref ids.ObjectRef) error
-	// ExpressionDependencies drops or rejects what depends on roots on behalf
-	// of subject.
-	ExpressionDependencies(roots []ids.ObjectAddress, mode parser.DropMode, subject ids.ObjectAddress) error
 	// ConstraintDependencies captures primary and late inherited backing-index
 	// owners before primary removal, retaining the original physical order.
 	ConstraintDependencies(constraint, backing ids.ObjectAddress, mode parser.DropMode) error

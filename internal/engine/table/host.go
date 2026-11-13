@@ -114,9 +114,6 @@ type AlterHost interface {
 	// TypeChangeDependents rejects ALTER COLUMN TYPE on column, at target,
 	// when a policy, rule or view depends on it.
 	TypeChangeDependents(auth ddl.Authority, target ids.ObjectAddress, column string) error
-	// StageIdentitySequenceOptions stages the sequence options of an
-	// identity column; the caller holds the sequence's grant.
-	StageIdentitySequenceOptions(relation *catalog.Relation, attribute int32, sequence ids.ObjectAddress, raw []parser.SequenceOption) error
 }
 
 // RestoreResolver resolves the relation names of Restore repairs. Its method

@@ -107,7 +107,3 @@ func (h AlterHost) TypeChangeDependents(a ddl.Authority, target ids.ObjectAddres
 	}
 	return view.TypeChangeError(&core.DropProvider{Base: auth.Catalog, SearchPath: path, Stage: h.CatalogStage}, target, column)
 }
-
-func (h AlterHost) StageIdentitySequenceOptions(relation *catalog.Relation, attribute int32, sequence ids.ObjectAddress, raw []parser.SequenceOption) error {
-	return stageIdentitySequenceOptionsLocked(h.E, h.Scope, h.CatalogStage, relation, attribute, sequence, raw)
-}
