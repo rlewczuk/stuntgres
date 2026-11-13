@@ -6,12 +6,13 @@ import (
 	"stuntgres/internal/engine/functions"
 )
 
-// The exec.Host capability groups. Like statementHost, each is a defined type
-// over StatementScope, so an accessor is a free pointer conversion: the
-// one-word interface it returns never allocates. A group's methods leave
-// statementHost; code shared with other groups stays on the scope.
+// functionHost provides host-backed function Runtime entry points;
+// contribHost implements exec.ContribRuntime. Like statementHost, each is a
+// defined type over StatementScope, so an accessor is a free pointer conversion:
+// the one-word interface it returns never allocates. Shared state stays on
+// the scope.
 type (
-	// functionHost implements the Runtime interfaces of package functions.
+	// functionHost implements host-backed Runtime interfaces of package functions.
 	// Its methods are entry points only: each enters a leaf package or
 	// statement code with the statement host.
 	functionHost StatementScope

@@ -25,10 +25,16 @@ the publish step; this package never imports core or the root.
 `Engine.Mu` held; host bodies own lock windows and return values, not engine
 structs. Records store a host once, never per row. `FunctionHost` returns a
 pointer-converted function host without allocating; `Context.FunctionHost`
-resolves it through `LiveHost` and returns nil when detached. Migrated function
-nodes assert that value to their declared Runtime; other capabilities retain
-executor forwarding. `NestedSQL` lends the caller's
+resolves it through `LiveHost` and returns nil when detached. Host-backed function
+nodes assert that value to their declared Runtime and report their own detached
+error; executor-owned runtimes, including Sequence, and contrib retain executor
+forwarding. `Context.FunctionPrologue` performs statement-entry work separately;
+host lookup does not run it. `NestedSQL` lends the caller's
 admitted statement and balanced lexical scope to SQL-executing functions.
+
+A new builtin using this statement-state seam declares its Runtime in `functions`
+and implements it on core's `functionHost`; it adds no forwarding method to
+`Host` or `Context`.
 
 Runtime contexts belong to current pulls/evaluations. Workload/pause activation
 is granted by known-unlocked owners, not inherited from a retained definition.

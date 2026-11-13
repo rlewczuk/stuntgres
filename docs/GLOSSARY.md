@@ -93,7 +93,9 @@ atomically.
 | **leaf** | A package that implements one focused feature and imports no sibling feature. |
 | **Host** | An interface a lower package declares for the services it needs from the engine, implemented in a higher layer. A Host is declared by its consumer and lists only what that consumer calls. |
 | **family host** | The struct in a family package that implements the Hosts of the decisions that family runs, built per call over `core.DDLHost{E, Op, CatalogStage}` (`tablecmds.TableHost`, `viewcmds.ViewHost`, …). |
-| **Runtime** | A Host for expression evaluation: the capability a function node recovers from the evaluation context at run time. |
+| **Runtime** | A Host for expression evaluation, declared by package `functions` (or by the executor for its own nodes) and listing only the calls of one function family. Host-backed function nodes recover it by asserting the function host; executor-owned runtimes retain their evaluation-context entry points. |
+| **function host** | The value `expr.Context.FunctionHost()` returns: core's implementation of host-backed function Runtime interfaces for one statement. It is nil when an evaluation has no live statement; the node then reports its own detached error. |
+| **prologue** | Statement-entry work through `expr.Context.FunctionPrologue`, including cancellation, sampling-budget and pending routine-source error checks. |
 | **capability** | One narrow group of related Host methods, obtained as a unit. |
 | **host routine** | A SQL routine implemented by the embedding Go application. The word "host" alone never means this. |
 | **hook** | A fixed extension point filled once by composition (`Engine.Statements`, `Engine.Factory`) or an entry in the ordered Restore table. Hooks are never installed per statement. |

@@ -17,7 +17,9 @@ import (
 )
 
 // statementHost implements execution, DML and focused statement-runtime host
-// interfaces over StatementScope. It is a defined type, so
+// interfaces over StatementScope, including exec.Host and the leaf Host
+// interfaces; host-backed function runtimes live on functionHost.
+// It is a defined type, so
 // (*statementHost)(scope) is a free conversion and lock contracts stay with
 // the scope. Host methods do not widen the public StatementScope facade.
 type statementHost StatementScope

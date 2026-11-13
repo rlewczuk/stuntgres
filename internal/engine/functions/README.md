@@ -45,13 +45,29 @@ already emitted immutable values. Engine scheduling owns query lifetime.
 ## Evaluation capabilities
 
 Subsystem-dependent nodes recover a narrow Runtime from the evaluation context.
-Migrated capabilities assert `expr.Context.FunctionHost()` directly to their
-declared Runtime and report their own detached error; remaining capabilities
-retain `exec.Context` forwarding. The function host owns statement authority,
+Host-backed function nodes assert `expr.Context.FunctionHost()` directly to their
+declared Runtime and report their own detached error; executor-owned runtimes,
+including Sequence, and contrib retain `exec.Context` forwarding.
+The function host owns statement authority,
 locking and owned return values. Nodes preserve their capability's prologue and
 argument evaluation order. Recipes retain typed operands, selected identities and
 immutable metadata, never Engine, Session, StatementScope, manager, callback,
 resource or cached authorization. Missing runtime is an error, not a fake value.
+
+A new builtin using this statement-state seam declares its Runtime in `functions`
+and implements it on core's `functionHost`; it adds no forwarding method to
+`exec.Host` or `exec.Context`. Host lookup does not run `FunctionPrologue`; nodes
+keep family-specific argument demand, prologue placement and diagnostic order.
+For example, after evaluating arguments and handling strict NULLs, `Setting.Eval`
+asserts and invokes its runtime:
+
+```go
+runtime, ok := c.FunctionHost().(SettingRuntime)
+if !ok {
+    return sqltype.Value{}, errors.New("stuntgres: setting call lacks statement authority")
+}
+return runtime.InvokeSetting(n.Name, values[:len(n.Args)], n.Usage.Type)
+```
 
 ## Aggregate and window registries
 

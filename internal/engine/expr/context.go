@@ -10,8 +10,8 @@ import (
 
 // Context is the evaluation runtime visible to expression nodes outside the
 // engine's own node set. The executor's *exec.Context is the only
-// implementation; engine nodes recover its node runtime capability and keep
-// engine-private state behind it.
+// implementation; function nodes reach statement state through FunctionHost
+// and keep engine-private state behind the Runtime they assert it to.
 //
 // Every method is a per-evaluation capability of the current statement. None
 // may be backed by package-level state. Evaluation always receives a non-nil

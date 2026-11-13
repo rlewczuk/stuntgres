@@ -48,7 +48,8 @@ ownership rather than importing sessions, handles or runtime monitoring history.
   `inquiry.SessionHost`, `contrib.Host[AuthorizationView]`,
   `nativetrig.Host[AuthorizationView]`, `stats.Host[AuthorizationView]`,
   `tsearch.Host[AuthorizationView]`.
-- `functionHost`: `functions.BlockingRuntime`, `functions.TransactionInquiryRuntime`,
+- `functionHost`: host-backed function Runtime entry points, including
+  `functions.BlockingRuntime`, `functions.TransactionInquiryRuntime`,
   `functions.SessionInquiryRuntime`, `functions.BackendCurrentRuntime`,
   `functions.BackendIdentityRuntime`, `functions.BackendStateRuntime`,
   `functions.CatalogInquiryRuntime`, `functions.ACLRuntime`,
@@ -59,6 +60,7 @@ ownership rather than importing sessions, handles or runtime monitoring history.
   `functions.AdvisoryRuntime`, `functions.LargeObjectRuntime`,
   `functions.GinMaintenanceRuntime`, `functions.InputValidityRuntime`,
   `functions.XMLMappingRuntime`.
+- `contribHost`: `exec.ContribRuntime`.
 - `statisticsSnapshotHost`: `stats.SnapshotHost`.
 - `statisticsSnapshotBindingHost`: `analyze.Host`.
 
@@ -152,9 +154,9 @@ remain with their genuine retention owners.
 
 `functions` owns immutable recipes and argument demand; core runtime bodies own
 live authority, lexical environments, resources and the publish step. The
-pointer-converted `functionHost` implements migrated Runtime interfaces; its
-methods are entry points into leaf packages or statement code with the
-statement host. Function nodes obtain it through the current evaluation rather
+pointer-converted `functionHost` implements host-backed function Runtime
+interfaces; its methods are entry points into leaf packages or statement code
+with the statement host. Host-backed function nodes obtain it through the current evaluation rather
 than retaining statement authority in recipes. Nested SQL
 borrows the admitted statement and restores query/parameter/snapshot scratch on
 all exits. Runtime leaves expose focused capabilities rather than engine state.

@@ -12,10 +12,10 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// The capability groups Host returns from its accessors. Each group is one
-// runtime that a later package below core may own; the Context forwarders keep
-// the prologue and nil-host diagnostics. Like Host, every method is called
-// without Engine.mu held.
+// Host.Contrib returns ContribRuntime, the remaining capability group.
+// Executor forwarding resolves the live host and owns detached diagnostics
+// before calling this group. Like Host, every method is called without
+// Engine.mu held.
 
 // ContribRuntime is the contrib function runtime: amcheck, pageinspect,
 // pgrowlocks, pgstattuple, pg_visibility, pg_surgery, dblink, tablefunc and generic file functions.

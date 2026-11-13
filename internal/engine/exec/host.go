@@ -87,10 +87,11 @@ type Host interface {
 	// Engine.mu.
 	CompletePGSequence(ctx context.Context, ref ids.ObjectRef, row []sqltype.Value) error
 
-	// Capabilities: the bodies behind Context's function, expression and
-	// plan runtimes. They take Engine.mu, read session state or have side
-	// effects (advisory locks, XID assignment, sequence calls, notices). The
-	// Context forwarders keep the prologue and nil-host diagnostics.
+	// Host-backed function nodes assert FunctionHost() to their declared Runtime
+	// and report their own detached error. Executor-owned runtimes, including
+	// Sequence, and contrib retain executor entry points. Runtime bodies take
+	// Engine.mu, read session state or have side effects (advisory locks,
+	// XID assignment, sequence calls, notices).
 
 	// Authenticated installed ISN invocation/input lifecycle.
 	InitializeIsn() error
@@ -99,12 +100,12 @@ type Host interface {
 	InitializePgTrgm() error
 	PgTrgmThreshold(string) (float64, error)
 	PgTrgmSetLimit(sqltype.Value) (float64, error)
-	// Capability groups (host_capabilities.go). Each accessor converts the
-	// host to the group's own type: a pointer conversion, never an
-	// allocation.
-	// FunctionHost is the value function nodes assert to the Runtime they
-	// declare (expr.Context.FunctionHost): a pointer conversion, never nil.
+	// FunctionHost returns the value host-backed function nodes assert to
+	// their declared Runtime: a pointer conversion, never an allocation or
+	// nil. Detached expr.Context.FunctionHost lookup returns nil instead.
 	FunctionHost() any
+	// Contrib returns the remaining capability group (host_capabilities.go)
+	// by pointer conversion, without allocating; executor forwarding calls it.
 	Contrib() ContribRuntime
 	// functions.SequenceRuntime
 	Sequence(request functions.SequenceRequest) (int64, error)
