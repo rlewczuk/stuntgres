@@ -36,6 +36,17 @@ func evaluation(c expr.Context) *exec.Context {
 }
 
 var (
+	_ functions.StatsSnapshotRuntime           = (*functionHost)(nil)
+	_ functions.StatsXactBlocksRuntime         = (*functionHost)(nil)
+	_ functions.StatsResetDatabaseRuntime      = (*functionHost)(nil)
+	_ functions.StatsResetReplicationRuntime   = (*functionHost)(nil)
+	_ functions.StatsResetSharedRuntime        = (*functionHost)(nil)
+	_ functions.AttributeStatisticsRuntime     = (*functionHost)(nil)
+	_ functions.RelationStatisticsRuntime      = (*functionHost)(nil)
+	_ functions.LogicalDecodingRuntime         = (*functionHost)(nil)
+	_ functions.ReplicationSlotRuntime         = (*functionHost)(nil)
+	_ functions.SyncReplicationSlotsRuntime    = (*functionHost)(nil)
+	_ functions.ReplicationOriginRuntime       = (*functionHost)(nil)
 	_ functions.SessionActivityRuntime         = (*functionHost)(nil)
 	_ functions.ServerSignalRuntime            = (*functionHost)(nil)
 	_ functions.SessionSignalRuntime           = (*functionHost)(nil)

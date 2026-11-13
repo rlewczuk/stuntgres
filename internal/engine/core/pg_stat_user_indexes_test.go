@@ -3,6 +3,7 @@ package core_test
 import (
 	"context"
 	"reflect"
+	"stuntgres/internal/engine/functions"
 	"testing"
 	"time"
 
@@ -153,7 +154,7 @@ func TestPGStatUserIndexesSourceSelection(t *testing.T) {
 				}
 				w.IndexAccess(&e.Statistics, statistics.Key{Object: x}, statistics.Policy{Counts: true}, 1, 0, 0)
 				ctx := &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: core.HostOf(scope)}}
-				if _, err := ctx.StatsSnapshotValue(true, enginetest.Usage(e, sqltype.Void).Type); err != nil {
+				if _, err := ctx.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(true, enginetest.Usage(e, sqltype.Void).Type); err != nil {
 					t.Fatal(err)
 				}
 				in.Keep = all.Keep

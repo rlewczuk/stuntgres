@@ -75,7 +75,7 @@ func originStateUnitCall(t *testing.T, e *core.Engine, h exec.Host, kind functio
 		values[0], _ = sqltype.PGLSNValue(typ(3220), position)
 		values[1], _ = sqltype.TimestampValue(typ(1184), 1)
 	}
-	return h.ReplicationOrigin(kind, values, result)
+	return h.FunctionHost().(functions.ReplicationOriginRuntime).ReplicationOrigin(kind, values, result)
 }
 func TestReplicationOriginStateRegistration(t *testing.T) {
 	e := engine.New()

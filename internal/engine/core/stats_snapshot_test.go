@@ -6,6 +6,7 @@ import (
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/exec"
+	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/engine/session"
@@ -43,7 +44,7 @@ func TestStatsSnapshotLifecycleAuthority(t *testing.T) {
 	}
 	ctx := &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: core.HostOf(scope)}}
 	stampType, voidType := enginetest.Usage(e, sqltype.Timestamptz).Type, enginetest.Usage(e, sqltype.Void).Type
-	value, err := ctx.StatsSnapshotValue(false, stampType)
+	value, err := ctx.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(false, stampType)
 	if err != nil || !value.IsNull() {
 		t.Fatal("eager timestamp", value, err)
 	}
@@ -57,7 +58,7 @@ func TestStatsSnapshotLifecycleAuthority(t *testing.T) {
 	if runtime.TableStatistics(ref.Address).Inserts != 1 {
 		t.Fatal("initial published fact")
 	}
-	first, err := ctx.StatsSnapshotValue(false, stampType)
+	first, err := ctx.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(false, stampType)
 	if err != nil || first.IsNull() {
 		t.Fatal("missing lazy timestamp", err)
 	}
@@ -68,14 +69,14 @@ func TestStatsSnapshotLifecycleAuthority(t *testing.T) {
 	}
 	configureStats(s, "none")
 	configureStats(s, "snapshot")
-	value, err = ctx.StatsSnapshotValue(false, stampType)
+	value, err = ctx.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(false, stampType)
 	if err != nil || !value.IsNull() {
 		t.Fatal("roundtrip generation not invalidated")
 	}
 	if runtime.TableStatistics(ref.Address).Inserts != 3 {
 		t.Fatal("generation retained stale facts")
 	}
-	value, err = ctx.StatsSnapshotValue(true, voidType)
+	value, err = ctx.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(true, voidType)
 	if err != nil || value.IsNull() || value.Type() != voidType {
 		t.Fatal("clear VOID", err)
 	}
@@ -99,7 +100,7 @@ func TestStatsSnapshotLifecycleAuthority(t *testing.T) {
 			t.Fatal(err)
 		}
 		ctx := &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: core.HostOf(scope)}}
-		v, err := ctx.StatsSnapshotValue(false, stampType)
+		v, err := ctx.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(false, stampType)
 		if err != nil || !v.IsNull() {
 			t.Fatal("terminal/peer reader retained", err)
 		}
@@ -163,7 +164,7 @@ func TestStatsSnapshotSourceSelection(t *testing.T) {
 				t.Fatal("retained row mutated", n, err)
 			}
 			ctx := &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: core.HostOf(scope)}}
-			if _, err = ctx.StatsSnapshotValue(true, enginetest.Usage(e, sqltype.Void).Type); err != nil {
+			if _, err = ctx.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(true, enginetest.Usage(e, sqltype.Void).Type); err != nil {
 				t.Fatal(err)
 			}
 			rows, err = produce(input)

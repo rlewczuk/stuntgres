@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
@@ -36,7 +37,7 @@ type StatsResetShared struct {
 	Kind     StatsResetSharedKind
 	Argument expr.Expr
 }
-type statsResetSharedRuntime interface {
+type StatsResetSharedRuntime interface {
 	StatsResetShared(StatsResetSharedKind, sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
 }
 
@@ -138,9 +139,12 @@ func (n StatsResetShared) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if n.Kind == ResetBackendStats && value.IsNull() {
 		return sqltype.Null(n.Usage.Type), nil
 	}
-	runtime, ok := ctx.(statsResetSharedRuntime)
+	if err := ctx.FunctionPrologue(); err != nil {
+		return sqltype.Value{}, err
+	}
+	runtime, ok := ctx.FunctionHost().(StatsResetSharedRuntime)
 	if !ok {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: missing shared statistics reset runtime")
+		return sqltype.Value{}, errors.New("stuntgres: shared statistics reset lacks statement authority")
 	}
 	return runtime.StatsResetShared(n.Kind, value, n.Usage.Type)
 }

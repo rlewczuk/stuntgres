@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
@@ -164,7 +165,7 @@ func (n ReplicationOrigin) Validate() error {
 	return nil
 }
 
-type replicationOriginRuntime interface {
+type ReplicationOriginRuntime interface {
 	ReplicationOrigin(ReplicationOriginKind, [2]sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
 }
 
@@ -188,9 +189,9 @@ func (n ReplicationOrigin) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if null {
 		return sqltype.Null(n.Usage.Type), nil
 	}
-	runtime, ok := ctx.(replicationOriginRuntime)
+	runtime, ok := ctx.FunctionHost().(ReplicationOriginRuntime)
 	if !ok {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: missing replication origin runtime")
+		return sqltype.Value{}, errors.New("stuntgres: missing replication origin host")
 	}
 	return runtime.ReplicationOrigin(n.Kind, values, n.Usage.Type)
 }

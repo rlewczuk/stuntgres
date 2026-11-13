@@ -4,7 +4,7 @@ import "stuntgres/internal/sqlstate"
 
 // SyncReplicationSlots borrows the effective actor under Engine -> Session lock
 // ordering. No authority or provider state survives the call.
-func (h *statementHost) SyncReplicationSlots() error {
+func (h *functionHost) SyncReplicationSlots() error {
 	s := h.scope()
 	e := s.Engine()
 	e.Mu.Lock()

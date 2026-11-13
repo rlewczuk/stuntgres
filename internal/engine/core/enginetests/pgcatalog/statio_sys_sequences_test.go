@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"stuntgres/internal/engine/functions"
 	"testing"
 	"time"
 
@@ -251,7 +252,7 @@ func TestPGStatioSysSequencesSourceSelection(t *testing.T) {
 					t.Fatal("excluded row", rows)
 				}
 				ctx := &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: core.HostOf(scope)}}
-				stamp, err := ctx.StatsSnapshotValue(false, enginetest.Usage(e, sqltype.Timestamptz).Type)
+				stamp, err := ctx.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(false, enginetest.Usage(e, sqltype.Timestamptz).Type)
 				if err != nil || !stamp.IsNull() {
 					t.Fatal("excluded capture initialized reader snapshot", stamp, err)
 				}
@@ -283,7 +284,7 @@ func TestPGStatioSysSequencesSourceSelection(t *testing.T) {
 				if !reflect.DeepEqual(fresh, [][]sqltype.Value{statioSysUnitRow(t, input, d.Address().ObjectID, schema, d.Name(), 1, hit)}) || !reflect.DeepEqual(retained, want) {
 					t.Fatal("actual reader policy/immutable cells", fresh, retained)
 				}
-				if _, err := ctx.StatsSnapshotValue(true, enginetest.Usage(e, sqltype.Void).Type); err != nil {
+				if _, err := ctx.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(true, enginetest.Usage(e, sqltype.Void).Type); err != nil {
 					t.Fatal(err)
 				}
 				if rows := statioSysUnitRows(t, input); !reflect.DeepEqual(rows, [][]sqltype.Value{statioSysUnitRow(t, input, d.Address().ObjectID, schema, d.Name(), 1, 2)}) {

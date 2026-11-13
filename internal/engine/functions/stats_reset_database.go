@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
@@ -30,7 +31,7 @@ type StatsResetDatabase struct {
 	Argument expr.Expr
 }
 
-type statsResetDatabaseRuntime interface {
+type StatsResetDatabaseRuntime interface {
 	StatsResetDatabase(StatsResetDatabaseKind, sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
 }
 
@@ -144,9 +145,12 @@ func (n StatsResetDatabase) Eval(ctx expr.Context) (sqltype.Value, error) {
 			return sqltype.Null(n.Usage.Type), nil
 		}
 	}
-	runtime, ok := ctx.(statsResetDatabaseRuntime)
+	if err := ctx.FunctionPrologue(); err != nil {
+		return sqltype.Value{}, err
+	}
+	runtime, ok := ctx.FunctionHost().(StatsResetDatabaseRuntime)
 	if !ok {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: missing database statistics reset runtime")
+		return sqltype.Value{}, errors.New("stuntgres: database statistics reset lacks statement authority")
 	}
 	return runtime.StatsResetDatabase(n.Kind, value, n.Usage.Type)
 }

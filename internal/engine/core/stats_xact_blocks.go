@@ -8,7 +8,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (h *statementHost) StatsXactBlocksValue(kind functions.StatsXactBlocksKind, oid uint32, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) StatsXactBlocksValue(kind functions.StatsXactBlocksKind, oid uint32, result *sqltype.Descriptor) (sqltype.Value, error) {
 	s := h.scope()
 	if s == nil || s.Op == nil || s.Op.Session == nil || result == nil || result.ID() != sqltype.Int8 || kind.Name() == "" {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid transaction block inquiry authority")

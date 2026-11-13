@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/sqltype"
@@ -15,7 +16,7 @@ type relationStatistics struct {
 	Slots           [2]uint8
 	Labels          [2]string
 }
-type relationStatisticsRuntime interface {
+type RelationStatisticsRuntime interface {
 	RelationStatistics(clear, variadic bool, values []sqltype.Value) (bool, error)
 }
 
@@ -43,9 +44,9 @@ func (n relationStatistics) Eval(c expr.Context) (sqltype.Value, error) {
 		}
 		scratch[slot] = v
 	}
-	runtime, ok := c.(relationStatisticsRuntime)
+	runtime, ok := c.FunctionHost().(RelationStatisticsRuntime)
 	if !ok {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: missing relation statistics runtime")
+		return sqltype.Value{}, errors.New("stuntgres: missing relation statistics host")
 	}
 	restored, err := runtime.RelationStatistics(n.Clear, n.Variadic, scratch[:len(n.Args)])
 	if err != nil {

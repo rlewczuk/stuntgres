@@ -15,8 +15,8 @@ import (
 // slot, snapshot its database's history under Engine.Mu, run the plugin
 // without engine locks, then confirm (get only) and release under Engine.Mu.
 // Rows are materialized, so an early close still consumes, as in PostgreSQL.
-func (h *statementHost) LogicalDecoding(req functions.LogicalDecodingRequest) ([]functions.LogicalDecodingRow, error) {
-	if err := h.replicationRole(); err != nil {
+func (h *functionHost) LogicalDecoding(req functions.LogicalDecodingRequest) ([]functions.LogicalDecodingRow, error) {
+	if err := h.host().replicationRole(); err != nil {
 		return nil, err
 	}
 	s := h.scope()
@@ -63,7 +63,7 @@ func (h *statementHost) LogicalDecoding(req functions.LogicalDecodingRequest) ([
 		e.releaseSlotLocked(slot)
 		e.Mu.Unlock()
 	}()
-	plugin, opts, err := h.startPlugin(slot, options, false)
+	plugin, opts, err := h.host().startPlugin(slot, options, false)
 	if err != nil {
 		return nil, err
 	}
@@ -72,7 +72,7 @@ func (h *statementHost) LogicalDecoding(req functions.LogicalDecodingRequest) ([
 		return nil, sqlstate.New("0A000", fmt.Sprintf(`logical decoding output plugin "%s" produces binary output, but function "%s" expects textual data`, slot.plugin, req.Function))
 	}
 	decode.Plugin, decode.Options = plugin, opts
-	decode.StreamLimit, decode.StreamImmediate = h.streamingBoundary()
+	decode.StreamLimit, decode.StreamImmediate = h.host().streamingBoundary()
 	e.Mu.Lock()
 	decode.Records, decode.Restart, decode.Confirmed, decode.TwoPhase, decode.TwoPhaseAt = e.logicalHistory.Snapshot(), slot.restart, slot.confirmed, slot.twoPhase, slot.twoPhaseAt
 	decode.Frontier = e.Cluster.logical.lsn.End()

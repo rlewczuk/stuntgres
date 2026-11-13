@@ -99,18 +99,6 @@ type Host interface {
 	InitializePgTrgm() error
 	PgTrgmThreshold(string) (float64, error)
 	PgTrgmSetLimit(sqltype.Value) (float64, error)
-	// Replication and statistics functions
-	LogicalDecoding(functions.LogicalDecodingRequest) ([]functions.LogicalDecodingRow, error)
-	ReplicationSlot(functions.ReplicationSlotKind, uint8, [5]sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
-	SyncReplicationSlots() error
-	ReplicationOrigin(functions.ReplicationOriginKind, [2]sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
-	AttributeStatistics(clear, variadic bool, values []sqltype.Value) (bool, error)
-	RelationStatistics(clear, variadic bool, values []sqltype.Value) (bool, error)
-	StatsSnapshotValue(bool, *sqltype.Descriptor) (sqltype.Value, error)
-	StatsXactBlocksValue(functions.StatsXactBlocksKind, uint32, *sqltype.Descriptor) (sqltype.Value, error)
-	StatsResetReplication(functions.StatsResetReplicationKind, sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
-	StatsResetShared(functions.StatsResetSharedKind, sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
-	StatsResetDatabase(functions.StatsResetDatabaseKind, sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
 	// Capability groups (host_capabilities.go). Each accessor converts the
 	// host to the group's own type: a pointer conversion, never an
 	// allocation.

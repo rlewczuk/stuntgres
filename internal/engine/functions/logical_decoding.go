@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
@@ -237,9 +238,9 @@ type LogicalDecodingRow struct {
 	Data []byte
 }
 
-// logicalDecodingRuntime decodes from live slot state. Every demanded call
+// LogicalDecodingRuntime decodes from live slot state. Every demanded call
 // reaches it after evaluating operands; the rows are materialized.
-type logicalDecodingRuntime interface {
+type LogicalDecodingRuntime interface {
 	LogicalDecoding(LogicalDecodingRequest) ([]LogicalDecodingRow, error)
 }
 
@@ -283,9 +284,9 @@ func (n LogicalDecoding) OpenSource(ctx expr.Context) (expr.SourceCursor, error)
 		}
 	}
 	request.Options = options
-	runtime, ok := ctx.(logicalDecodingRuntime)
+	runtime, ok := ctx.FunctionHost().(LogicalDecodingRuntime)
 	if !ok {
-		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing logical decoding runtime")
+		return expr.SourceCursor{}, errors.New("stuntgres: missing logical decoding host")
 	}
 	rows, err := runtime.LogicalDecoding(request)
 	if err != nil {

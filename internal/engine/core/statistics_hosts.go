@@ -20,14 +20,14 @@ import (
 // EXPLAIN renderer, RoutineAuthorizationLocked with the contrib runtimes.
 var _ stats.Host[AuthorizationView] = (*statementHost)(nil)
 
-// AttributeStatistics and RelationStatistics are exec.Host's statistics
-// import functions.
-func (h *statementHost) AttributeStatistics(clear, variadic bool, values []sqltype.Value) (bool, error) {
-	return stats.ImportAttribute[AuthorizationView](h, clear, variadic, values)
+// AttributeStatistics and RelationStatistics implement the function statistics
+// import runtimes.
+func (h *functionHost) AttributeStatistics(clear, variadic bool, values []sqltype.Value) (bool, error) {
+	return stats.ImportAttribute[AuthorizationView](h.host(), clear, variadic, values)
 }
 
-func (h *statementHost) RelationStatistics(clear, variadic bool, values []sqltype.Value) (bool, error) {
-	return stats.ImportRelation[AuthorizationView](h, clear, variadic, values)
+func (h *functionHost) RelationStatistics(clear, variadic bool, values []sqltype.Value) (bool, error) {
+	return stats.ImportRelation[AuthorizationView](h.host(), clear, variadic, values)
 }
 
 // Statistics visitors share the catalog capture frontier and immutable facts.

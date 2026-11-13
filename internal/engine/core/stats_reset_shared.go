@@ -13,12 +13,12 @@ import (
 
 // Routine admission supplies current EXECUTE. Cluster publication is serialized
 // by Engine.Mu; provider mutexes remain leaves and peer writers are never used.
-func (h *statementHost) StatsResetShared(kind functions.StatsResetSharedKind, argument sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) StatsResetShared(kind functions.StatsResetSharedKind, argument sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
 	s := h.scope()
 	if s == nil || s.Op == nil || s.Op.Session == nil || result == nil || result.ID() != sqltype.Void || kind.Name() == "" || argument.Type() == nil || argument.Type().ID() != kind.ArgumentType() {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid shared statistics reset authority")
 	}
-	if err := h.Context().Err(); err != nil {
+	if err := h.host().Context().Err(); err != nil {
 		return sqltype.Value{}, err
 	}
 	e := s.Engine()

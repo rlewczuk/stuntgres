@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
@@ -174,7 +175,7 @@ func (n ReplicationMessages) Validate() error {
 	return nil
 }
 
-type syncReplicationSlotsRuntime interface{ SyncReplicationSlots() error }
+type SyncReplicationSlotsRuntime interface{ SyncReplicationSlots() error }
 
 func (n ReplicationMessages) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if _, err := evaluationContext(ctx); err != nil {
@@ -195,9 +196,9 @@ func (n ReplicationMessages) Eval(ctx expr.Context) (sqltype.Value, error) {
 		return sqltype.Null(n.Usage.Type), nil
 	}
 	if n.Kind == ReplicationSyncSlots {
-		runtime, ok := ctx.(syncReplicationSlotsRuntime)
+		runtime, ok := ctx.FunctionHost().(SyncReplicationSlotsRuntime)
 		if !ok {
-			return sqltype.Value{}, fmt.Errorf("stuntgres: missing replication synchronization runtime")
+			return sqltype.Value{}, errors.New("stuntgres: missing replication synchronization host")
 		}
 		return sqltype.Value{}, runtime.SyncReplicationSlots()
 	}

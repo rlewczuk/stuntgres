@@ -13,12 +13,12 @@ import (
 
 // Ordinary routine admission owns EXECUTE. This runtime borrows the current
 // operation and cluster under their shared mutex; provider locks remain leaves.
-func (h *statementHost) StatsResetReplication(kind functions.StatsResetReplicationKind, argument sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) StatsResetReplication(kind functions.StatsResetReplicationKind, argument sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
 	s := h.scope()
 	if s == nil || s.Op == nil || s.Op.Session == nil || result == nil || result.ID() != sqltype.Void || kind.Name() == "" || argument.Type() == nil || argument.Type().ID() != kind.ArgumentType() {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid replication statistics reset authority")
 	}
-	if err := h.Context().Err(); err != nil {
+	if err := h.host().Context().Err(); err != nil {
 		return sqltype.Value{}, err
 	}
 	e := s.Engine()

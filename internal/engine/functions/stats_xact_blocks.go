@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
@@ -32,7 +33,7 @@ type StatsXactBlocks struct {
 	Argument expr.Expr
 }
 
-type statsXactBlocksRuntime interface {
+type StatsXactBlocksRuntime interface {
 	StatsXactBlocksValue(StatsXactBlocksKind, uint32, *sqltype.Descriptor) (sqltype.Value, error)
 }
 
@@ -140,9 +141,12 @@ func (n StatsXactBlocks) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, ok := ctx.(statsXactBlocksRuntime)
+	if err := ctx.FunctionPrologue(); err != nil {
+		return sqltype.Value{}, err
+	}
+	runtime, ok := ctx.FunctionHost().(StatsXactBlocksRuntime)
 	if !ok {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: missing transaction block inquiry runtime")
+		return sqltype.Value{}, errors.New("stuntgres: transaction block inquiry lacks statement authority")
 	}
 	return runtime.StatsXactBlocksValue(n.Kind, oid, n.Usage.Type)
 }

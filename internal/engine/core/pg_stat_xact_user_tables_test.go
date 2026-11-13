@@ -4,6 +4,7 @@ import (
 	"context"
 	"reflect"
 	"strings"
+	"stuntgres/internal/engine/functions"
 	"testing"
 
 	"stuntgres/internal/engine"
@@ -192,7 +193,7 @@ func TestPGStatXactUserTablesSourceSelection(t *testing.T) {
 		}
 	}
 	ctx := &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: core.HostOf(scope)}}
-	stamp, err := ctx.StatsSnapshotValue(false, timestampType)
+	stamp, err := ctx.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(false, timestampType)
 	if err != nil || !stamp.IsNull() {
 		t.Fatal("USER initialized cumulative Reader", stamp, err)
 	}
@@ -200,14 +201,14 @@ func TestPGStatXactUserTablesSourceSelection(t *testing.T) {
 	e.Mu.Unlock()
 	runtime.TableStatistics(x.Address)
 	e.Mu.Lock()
-	cut, err := ctx.StatsSnapshotValue(false, timestampType)
+	cut, err := ctx.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(false, timestampType)
 	if err != nil || cut.IsNull() {
 		t.Fatal("missing established cumulative cut", cut, err)
 	}
 	if _, err := produce(in); err != nil {
 		t.Fatal(err)
 	}
-	still, err := ctx.StatsSnapshotValue(false, timestampType)
+	still, err := ctx.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(false, timestampType)
 	if err != nil || !reflect.DeepEqual(cut, still) {
 		t.Fatal("USER changed established cumulative cut", cut, still, err)
 	}
@@ -262,7 +263,7 @@ func TestPGStatXactUserTablesSourceSelection(t *testing.T) {
 	if rows, err := produce(in); err != context.Canceled || rows != nil || len(wrapped.seen) != 0 {
 		t.Fatal("pre-canceled USER capture made inquiries", rows, wrapped.seen, err)
 	}
-	unchangedCut, err := ctx.StatsSnapshotValue(false, timestampType)
+	unchangedCut, err := ctx.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(false, timestampType)
 	if err != nil || !reflect.DeepEqual(cut, unchangedCut) {
 		t.Fatal("canceled USER capture changed cumulative cut", cut, unchangedCut, err)
 	}

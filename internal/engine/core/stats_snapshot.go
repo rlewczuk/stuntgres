@@ -32,7 +32,7 @@ func (r *catalogRuntime) prepareStatsSnapshot(reader *statistics.Reader) {
 		r.engine.prepareStatsSnapshot(reader)
 	}
 }
-func (h *statementHost) StatsSnapshotValue(clear bool, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) StatsSnapshotValue(clear bool, result *sqltype.Descriptor) (sqltype.Value, error) {
 	s := h.scope()
 	if s == nil || s.Op == nil || s.Op.Session == nil || PayloadOf(s.Op.Session) == nil || s.Op.EffectiveSettings() == nil || result == nil {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid statistics snapshot authority")

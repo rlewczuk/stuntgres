@@ -40,8 +40,8 @@ func (h *statementHost) replicationRole() error {
 	return nil
 }
 
-func (h *statementHost) ReplicationSlot(kind functions.ReplicationSlotKind, arity uint8, values [5]sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
-	if err := h.replicationRole(); err != nil {
+func (h *functionHost) ReplicationSlot(kind functions.ReplicationSlotKind, arity uint8, values [5]sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
+	if err := h.host().replicationRole(); err != nil {
 		return sqltype.Value{}, err
 	}
 	name, err := values[0].Text()
@@ -55,15 +55,15 @@ func (h *statementHost) ReplicationSlot(kind functions.ReplicationSlotKind, arit
 		}
 		return sqltype.Value{}, sqlstate.New("0A000", "pg_create_physical_replication_slot physical replication slots and WAL reservation are unsupported in embedded mode")
 	case functions.SlotCreateLogical:
-		return h.createLogicalSlot(name, values, result)
+		return h.host().createLogicalSlot(name, values, result)
 	case functions.SlotCopyLogical:
-		return h.copyLogicalSlot(name, arity, values, result)
+		return h.host().copyLogicalSlot(name, arity, values, result)
 	case functions.SlotCopyPhysical:
-		return sqltype.Value{}, h.copyPhysicalSlot(name)
+		return sqltype.Value{}, h.host().copyPhysicalSlot(name)
 	case functions.SlotAdvance:
-		return h.advanceSlot(name, values[1], result)
+		return h.host().advanceSlot(name, values[1], result)
 	case functions.SlotDrop:
-		if err := h.dropSlot(name); err != nil {
+		if err := h.host().dropSlot(name); err != nil {
 			return sqltype.Value{}, err
 		}
 		return sqltype.VoidValue(result), nil

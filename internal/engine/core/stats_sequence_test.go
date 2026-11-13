@@ -3,6 +3,7 @@ package core_test
 import (
 	"bytes"
 	"context"
+	"stuntgres/internal/engine/functions"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -193,7 +194,7 @@ func TestStatsSequenceSourceSelection(t *testing.T) {
 				t.Fatal("rejected keys", len(rows), err)
 			}
 			ctx := &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: core.HostOf(scope)}}
-			stamp, err := ctx.StatsSnapshotValue(false, enginetest.Usage(e, sqltype.Timestamptz).Type)
+			stamp, err := ctx.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(false, enginetest.Usage(e, sqltype.Timestamptz).Type)
 			if err != nil || !stamp.IsNull() {
 				t.Fatal("rejected keys initialized statistics snapshot", stamp, err)
 			}
@@ -229,7 +230,7 @@ func TestStatsSequenceSourceSelection(t *testing.T) {
 			if n, _ := retainedHit.Integer(); n != 0 {
 				t.Fatal("retained hit changed", n)
 			}
-			if _, err := ctx.StatsSnapshotValue(true, enginetest.Usage(e, sqltype.Void).Type); err != nil {
+			if _, err := ctx.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(true, enginetest.Usage(e, sqltype.Void).Type); err != nil {
 				t.Fatal(err)
 			}
 			rows, err = producer(input)

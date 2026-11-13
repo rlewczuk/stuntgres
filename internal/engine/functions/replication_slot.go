@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
@@ -218,9 +219,9 @@ func (n ReplicationSlot) Validate() error {
 	return nil
 }
 
-// replicationSlotRuntime performs the operation on live slot state and returns
+// ReplicationSlotRuntime performs the operation on live slot state and returns
 // the result value of descriptor result.
-type replicationSlotRuntime interface {
+type ReplicationSlotRuntime interface {
 	ReplicationSlot(ReplicationSlotKind, uint8, [5]sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
 }
 
@@ -241,9 +242,9 @@ func (n ReplicationSlot) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if null {
 		return sqltype.Null(n.Usage.Type), nil
 	}
-	runtime, ok := ctx.(replicationSlotRuntime)
+	runtime, ok := ctx.FunctionHost().(ReplicationSlotRuntime)
 	if !ok {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: missing replication slot runtime")
+		return sqltype.Value{}, errors.New("stuntgres: missing replication slot host")
 	}
 	return runtime.ReplicationSlot(n.Kind, n.Arity, values, n.Usage.Type)
 }

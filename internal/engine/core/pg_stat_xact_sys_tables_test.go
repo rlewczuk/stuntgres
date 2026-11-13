@@ -4,6 +4,7 @@ import (
 	"context"
 	"reflect"
 	"strings"
+	"stuntgres/internal/engine/functions"
 	"testing"
 
 	"stuntgres/internal/engine"
@@ -173,7 +174,7 @@ func TestPGStatXactSysTablesSourceSelection(t *testing.T) {
 		t.Fatal("NULL lost INT8 carrier")
 	}
 	ctx := &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: core.HostOf(scope)}}
-	stamp, err := ctx.StatsSnapshotValue(false, timestampType)
+	stamp, err := ctx.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(false, timestampType)
 	if err != nil || !stamp.IsNull() {
 		t.Fatal("SYS initialized cumulative Reader", stamp, err)
 	}

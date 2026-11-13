@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/exec"
+	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/statistics"
@@ -34,7 +35,7 @@ func statsOwnerTimestamp(t *testing.T, e *core.Engine, s *session.Session, ref i
 		runtime.TableStatistics(ref.Address)
 	}
 	ctx := &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: core.HostOf(scope)}}
-	value, err := ctx.StatsSnapshotValue(false, enginetest.Usage(e, sqltype.Timestamptz).Type)
+	value, err := ctx.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(false, enginetest.Usage(e, sqltype.Timestamptz).Type)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -257,7 +257,7 @@ func TestBackendStateConcurrentCapture(t *testing.T) {
 			var count int64
 			var overflow bool
 			backendCurrentBorrow(t, e, observer, func(scope *core.StatementScope, r backendRuntime) {
-				if _, err := core.HostOf(scope).StatsSnapshotValue(true, enginetest.Usage(e, sqltype.Void).Type); err != nil {
+				if _, err := core.HostOf(scope).FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(true, enginetest.Usage(e, sqltype.Void).Type); err != nil {
 					t.Fatal(err)
 				}
 				var err error
@@ -286,7 +286,7 @@ func TestBackendStateConcurrentCapture(t *testing.T) {
 		go func() { <-start; peer.RequestEnd(session.CleanClose); done <- peer.WaitEnd(context.Background()) }()
 		close(start)
 		backendCurrentBorrow(t, e, observer, func(scope *core.StatementScope, r backendRuntime) {
-			if _, err := core.HostOf(scope).StatsSnapshotValue(true, enginetest.Usage(e, sqltype.Void).Type); err != nil {
+			if _, err := core.HostOf(scope).FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(true, enginetest.Usage(e, sqltype.Void).Type); err != nil {
 				t.Fatal(err)
 			}
 			v, err := r.BackendStateValue(functions.BackendStateSubxact, int64(birth.BackendID), shape)

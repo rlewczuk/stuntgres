@@ -62,7 +62,7 @@ func (s *StatementScope) preflightOriginDrop(key ids.NameKey) error {
 
 // ReplicationOrigin resolves every demand through the current private catalog.
 // The cluster mutex owns progress, which deliberately has no journal backing.
-func (h *statementHost) ReplicationOrigin(kind functions.ReplicationOriginKind, values [2]sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) ReplicationOrigin(kind functions.ReplicationOriginKind, values [2]sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
 	s := h.scope()
 	if err := s.Active(); err != nil {
 		return sqltype.Value{}, err
@@ -80,7 +80,7 @@ func (h *statementHost) ReplicationOrigin(kind functions.ReplicationOriginKind, 
 		}
 	}
 	if kind > functions.ReplicationOriginSessionSetup {
-		return h.replicationOriginSessionCall(kind, values, result)
+		return h.host().replicationOriginSessionCall(kind, values, result)
 	}
 	name, err := values[0].Text()
 	if err != nil {

@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
@@ -13,7 +14,7 @@ type StatsSnapshot struct {
 	expr.Info
 	Clear bool
 }
-type statsSnapshotRuntime interface {
+type StatsSnapshotRuntime interface {
 	StatsSnapshotValue(bool, *sqltype.Descriptor) (sqltype.Value, error)
 }
 
@@ -83,9 +84,12 @@ func (n StatsSnapshot) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err := n.Validate(); err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, ok := ctx.(statsSnapshotRuntime)
+	if err := ctx.FunctionPrologue(); err != nil {
+		return sqltype.Value{}, err
+	}
+	runtime, ok := ctx.FunctionHost().(StatsSnapshotRuntime)
 	if !ok {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: missing statistics snapshot runtime")
+		return sqltype.Value{}, errors.New("stuntgres: statistics snapshot lacks statement authority")
 	}
 	return runtime.StatsSnapshotValue(n.Clear, n.Usage.Type)
 }

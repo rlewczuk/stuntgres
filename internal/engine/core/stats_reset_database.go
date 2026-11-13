@@ -13,7 +13,7 @@ import (
 // Current routine admission precedes publication. Engine.Mu serializes actual
 // cluster/catalog authority; provider locks are leaves. No Writer or Reader is
 // borrowed, flushed, cleared or retained by a SQL reset.
-func (h *statementHost) StatsResetDatabase(kind functions.StatsResetDatabaseKind, argument sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) StatsResetDatabase(kind functions.StatsResetDatabaseKind, argument sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
 	s := h.scope()
 	if s == nil || s.Op == nil || s.Op.Session == nil || result == nil || result.ID() != sqltype.Void || kind.Name() == "" {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid database statistics reset authority")
@@ -21,7 +21,7 @@ func (h *statementHost) StatsResetDatabase(kind functions.StatsResetDatabaseKind
 	if kind != functions.ResetDatabase && (argument.Type() == nil || argument.Type().ID() != sqltype.Oid) {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid object statistics reset authority")
 	}
-	if err := h.Context().Err(); err != nil {
+	if err := h.host().Context().Err(); err != nil {
 		return sqltype.Value{}, err
 	}
 	e := s.Engine()

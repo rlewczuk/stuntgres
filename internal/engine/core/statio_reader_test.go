@@ -2,6 +2,7 @@ package core_test
 
 import (
 	"context"
+	"stuntgres/internal/engine/functions"
 	"testing"
 	"time"
 
@@ -58,7 +59,7 @@ func TestStatioAllIndexesReaderConsistency(t *testing.T) {
 				source := read.MustRelation(address)
 				ctx := &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: core.HostOf(scope)}}
 				stamp := func() sqltype.Value {
-					v, err := ctx.StatsSnapshotValue(false, enginetest.Usage(e, sqltype.Timestamptz).Type)
+					v, err := ctx.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(false, enginetest.Usage(e, sqltype.Timestamptz).Type)
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -126,7 +127,7 @@ func TestStatioAllIndexesReaderConsistency(t *testing.T) {
 				if n, _ := retained[1].Integer(); n != 0 {
 					t.Fatal("held hit mutated")
 				}
-				if _, err := ctx.StatsSnapshotValue(true, enginetest.Usage(e, sqltype.Void).Type); err != nil {
+				if _, err := ctx.FunctionHost().(functions.StatsSnapshotRuntime).StatsSnapshotValue(true, enginetest.Usage(e, sqltype.Void).Type); err != nil {
 					t.Fatal(err)
 				}
 				if !stamp().IsNull() {

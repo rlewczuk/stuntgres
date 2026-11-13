@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/sqltype"
@@ -15,7 +16,7 @@ type attributeStatistics struct {
 	Slots           [4]uint8
 	Labels          [4]string
 }
-type attributeStatisticsRuntime interface {
+type AttributeStatisticsRuntime interface {
 	AttributeStatistics(clear, variadic bool, values []sqltype.Value) (bool, error)
 }
 
@@ -41,9 +42,9 @@ func (n attributeStatistics) Eval(c expr.Context) (sqltype.Value, error) {
 		}
 		scratch[slot] = v
 	}
-	runtime, ok := c.(attributeStatisticsRuntime)
+	runtime, ok := c.FunctionHost().(AttributeStatisticsRuntime)
 	if !ok {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: missing attribute statistics runtime")
+		return sqltype.Value{}, errors.New("stuntgres: missing attribute statistics host")
 	}
 	restored, err := runtime.AttributeStatistics(n.Clear, n.Variadic, scratch[:len(n.Args)])
 	if err != nil {
