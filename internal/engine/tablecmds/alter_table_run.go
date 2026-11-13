@@ -67,4 +67,6 @@ type alterTableRun struct {
 	storedReplacements  []int32
 	changedValues       bool
 	previousCatalog     *session.Journal
+	typeIndex           int
+	attachmentIndex     int
 }

@@ -371,8 +371,7 @@ func AlterTableLocked(e *core.Engine, scope *core.StatementScope, op *session.Op
 	// Keep shape/generated/identity phases. Index metadata precedes other
 	// constraint bindings; historical row checks run only after index builds.
 	for pass := range 10 {
-		typeIndex := 0
-		attachmentIndex := 0
+		r.typeIndex, r.attachmentIndex = 0, 0
 		for actionIndex, action := range s.Actions {
 			selected := table.AlterActionPhase(action.Action) == pass
 			if selected && r.materializedOptions && table.RelationOptionsAction(action.Action) {
@@ -391,64 +390,8 @@ func AlterTableLocked(e *core.Engine, scope *core.StatementScope, op *session.Op
 			cachedNext, cachedAdded, cached, cachedErr := consumeInheritancePreparedAction(r.scope, r.stage, r.definition, actionIndex, r.next, r.ref, r.changes)
 			if cached {
 				r.next, added, err = cachedNext, cachedAdded, cachedErr
-			} else if action.Action == parser.SetWithoutOIDs {
-				// Accepted compatibility syntax; no physical OID column exists.
-			} else if table.RelationOptionsAction(action.Action) {
-				r.next, err = table.RelationOptionsCandidate(r.next, action)
-			} else if table.RelationshipAction(action.Action) {
-				r.next, err = inheritanceRelationshipCandidate(r.scope, r.stage, r.next, actionIndex, action)
-			} else if action.Action == parser.AddIdentity || action.Action == parser.DropIdentity || action.Action == parser.SetIdentity {
-				r.stage = authorizedStage(r.e, r.stage, r.auth, r.op.Session)
-				r.next, err = identityCandidate(r.e, r.scope, r.auth, r.stage, r.next, action)
-			} else if action.Action == parser.SetExpression || action.Action == parser.DropExpression {
-				var attribute int32
-				r.next, attribute, err = GenerationCandidate(r.e, r.scope, r.op, r.auth, r.next, action)
-				if err == nil && attribute != 0 && !slices.Contains(r.replacements, attribute) {
-					r.replacements = append(r.replacements, attribute)
-				}
-			} else if action.Action == parser.DropColumn {
-				if _, exists := r.next.Index[action.Column.Text]; exists {
-					r.stage = authorizedStage(r.e, r.stage, r.auth, r.op.Session)
-					r.stage.DependencyPath = r.columnDropPath
-				}
-				r.next, err = DropColumnCandidate(r.scope, r.stage, r.next, r.ref, action, r.changes)
-			} else if action.Action == parser.AddColumn {
-				r.next, added, err = AddColumnCandidate(r.e, r.scope, r.op, r.auth, r.next, action, nil)
-			} else if action.Action == parser.AlterColumnType {
-				var transformation index.ColumnTransformation
-				captured := r.prepared[typeIndex]
-				typeIndex++
-				r.next, transformation, err = AlterTypeCandidate(r.e, r.scope, r.op, r.auth, r.stage, r.old, r.next, r.ref, action, captured)
-				if err == nil {
-					r.transformations = append(r.transformations, transformation)
-				}
-			} else if action.Action == parser.AddUsingIndex {
-				r.next, err = stageUsingIndex(r.e, r.op, r.stage, r.next, r.attachments[attachmentIndex])
-				attachmentIndex++
-			} else if action.Action == parser.AddUnique {
-				if r.stage == nil {
-					r.stage = r.e.BeginCatalogStage(r.auth.Catalog)
-					r.stage.AuthorizeLocked(r.auth, r.op.Session)
-				}
-				r.next, err = stageAddedUnique(r.e, r.op, r.auth, r.stage, r.next, action.Unique)
-				if err == nil {
-					r.addedIndexes = append(r.addedIndexes, r.next.Constraints.Unique[len(r.next.Constraints.Unique)-1].Index)
-				}
-			} else if action.Action == parser.AddExclusion {
-				r.stage = authorizedStage(r.e, r.stage, r.auth, r.op.Session)
-				copy := *r.next
-				copy.Constraints.Exclusion = slices.Clone(r.next.Constraints.Exclusion)
-				r.next = &copy
-				r.e.Mu.Lock()
-				err = index.StageExclusion(TableHost{core.DDLHost{E: r.e, Op: r.op, CatalogStage: r.stage}}, r.auth, r.scope.Input, r.next, action.Exclusion, true)
-				r.e.Mu.Unlock()
-				if err == nil {
-					r.addedIndexes = append(r.addedIndexes, r.next.Constraints.Exclusion[len(r.next.Constraints.Exclusion)-1].Index)
-				}
-			} else if action.Action == parser.DropColumnDefault {
-				r.next, err = dropColumnDefaultCandidate(r.scope, r.next, action)
 			} else {
-				r.next, err = table.NotNullCandidate(r.op, r.auth.Catalog, r.next, action, inheritancePlan(r.scope).NotNullMode(action.Column.Text))
+				added, err = r.stageCandidateAction(actionIndex, action)
 			}
 			if err == nil && action.Action == parser.AddNotNull {
 				err = inheritancePlan(r.scope).OnlyCreatedConstraint(before, r.next)
