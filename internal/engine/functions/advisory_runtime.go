@@ -1,6 +1,9 @@
 package functions
 
-import "stuntgres/internal/sqltype"
+import (
+	"stuntgres/internal/engine/expr"
+	"stuntgres/internal/sqltype"
+)
 
 // AdvisoryAction, AdvisoryMode and AdvisoryLifetime describe an immutable call,
 // not a lock-manager request or a captured execution owner.
@@ -30,5 +33,5 @@ const (
 // AdvisoryRuntime leaves resource construction, admission, ownership, waits and
 // notices with the engine. The values have already been evaluated once.
 type AdvisoryRuntime interface {
-	Advisory(AdvisoryAction, AdvisoryMode, AdvisoryLifetime, int64, int64, bool, *sqltype.Descriptor) (sqltype.Value, error)
+	Advisory(expr.Context, AdvisoryAction, AdvisoryMode, AdvisoryLifetime, int64, int64, bool, *sqltype.Descriptor) (sqltype.Value, error)
 }

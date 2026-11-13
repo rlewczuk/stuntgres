@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
@@ -191,9 +192,12 @@ func (x LargeObjectCall) Eval(ctx expr.Context) (sqltype.Value, error) {
 			return sqltype.Value{}, err
 		}
 	}
-	runtime, ok := ctx.(LargeObjectRuntime)
+	if err := ctx.FunctionPrologue(); err != nil {
+		return sqltype.Value{}, err
+	}
+	runtime, ok := ctx.FunctionHost().(LargeObjectRuntime)
 	if !ok {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: large object call lacks statement authority")
+		return sqltype.Value{}, errors.New("stuntgres: large object call lacks statement authority")
 	}
 	out, err := runtime.LargeObject(r)
 	if err != nil {

@@ -131,7 +131,7 @@ func TestLargeObjectSeekCall(t *testing.T) {
 		}
 		// Real statement authority and descriptor state supply the result; binding
 		// and typed NULL evaluation above have allocated no descriptor slots.
-		if _, err := core.HostOf(scope).LargeObject(functions.LargeObjectRequest{Name: "lo_from_bytea", OID: 910293, Data: "abcdef"}); err != nil {
+		if _, err := core.HostOf(scope).FunctionHost().(functions.LargeObjectRuntime).LargeObject(functions.LargeObjectRequest{Name: "lo_from_bytea", OID: 910293, Data: "abcdef"}); err != nil {
 			t.Fatal(err)
 		}
 		open, _, ctx := strictNullUnitBind(t, e, op, scope, "lo_open(910293::oid,131072)")
@@ -174,7 +174,7 @@ func TestLargeObjectSeekCall(t *testing.T) {
 		}
 		original := scope.TxRef
 		scope.TxRef = original.Domain().Tx(original.Session(), original.ID(), original.Epoch()+1, original.Attachment(), original.Diagnostic())
-		_, err = core.HostOf(scope).LargeObject(functions.LargeObjectRequest{Name: "lo_tell64", Descriptor: 0})
+		_, err = core.HostOf(scope).FunctionHost().(functions.LargeObjectRuntime).LargeObject(functions.LargeObjectRequest{Name: "lo_tell64", Descriptor: 0})
 		scope.TxRef = original
 		if !errors.Is(err, ids.ErrCatalogReplaced) {
 			t.Fatal("runtime crossed epoch", err)
@@ -324,34 +324,34 @@ func seekRecipeOwnership(t *testing.T) {
 			command := func(fn func(*core.StatementScope) error) { enginetest.PreparedFoldProtocolCommand(t, e, s, cycle, fn) }
 			command(func(scope *core.StatementScope) error {
 				host := core.HostOf(scope)
-				open, err := host.LargeObject(functions.LargeObjectRequest{Name: "lo_open", OID: 910294, Mode: 131072})
+				open, err := host.FunctionHost().(functions.LargeObjectRuntime).LargeObject(functions.LargeObjectRequest{Name: "lo_open", OID: 910294, Mode: 131072})
 				if err != nil {
 					return err
 				}
 				if open.Integer != 0 {
 					t.Fatal("unexpected initial descriptor", open)
 				}
-				_, err = host.LargeObject(functions.LargeObjectRequest{Name: "lo_lseek64", Descriptor: 0, Offset: 3})
+				_, err = host.FunctionHost().(functions.LargeObjectRuntime).LargeObject(functions.LargeObjectRequest{Name: "lo_lseek64", Descriptor: 0, Offset: 3})
 				return err
 			})
 			assertQuiet := func() {
 				command(func(scope *core.StatementScope) error {
 					host := core.HostOf(scope)
-					out, err := host.LargeObject(functions.LargeObjectRequest{Name: "lo_tell64", Descriptor: 0})
+					out, err := host.FunctionHost().(functions.LargeObjectRuntime).LargeObject(functions.LargeObjectRequest{Name: "lo_tell64", Descriptor: 0})
 					if err != nil {
 						return err
 					}
 					if out.Position != 3 {
 						t.Fatal("planning changed actual cursor", out)
 					}
-					open, err := host.LargeObject(functions.LargeObjectRequest{Name: "lo_open", OID: 910294, Mode: 131072})
+					open, err := host.FunctionHost().(functions.LargeObjectRuntime).LargeObject(functions.LargeObjectRequest{Name: "lo_open", OID: 910294, Mode: 131072})
 					if err != nil {
 						return err
 					}
 					if open.Integer != 1 {
 						t.Fatal("planning allocated a descriptor", open)
 					}
-					_, err = host.LargeObject(functions.LargeObjectRequest{Name: "lo_close", Descriptor: open.Integer})
+					_, err = host.FunctionHost().(functions.LargeObjectRuntime).LargeObject(functions.LargeObjectRequest{Name: "lo_close", Descriptor: open.Integer})
 					return err
 				})
 			}

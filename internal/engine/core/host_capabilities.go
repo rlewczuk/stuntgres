@@ -36,6 +36,13 @@ func evaluation(c expr.Context) *exec.Context {
 }
 
 var (
+	_ functions.SettingRuntime            = (*functionHost)(nil)
+	_ functions.NotificationRuntime       = (*functionHost)(nil)
+	_ functions.AdvisoryRuntime           = (*functionHost)(nil)
+	_ functions.LargeObjectRuntime        = (*functionHost)(nil)
+	_ functions.GinMaintenanceRuntime     = (*functionHost)(nil)
+	_ functions.InputValidityRuntime      = (*functionHost)(nil)
+	_ functions.XMLMappingRuntime         = (*functionHost)(nil)
 	_ functions.ACLRuntime                = (*functionHost)(nil)
 	_ functions.FTSConversionRuntime      = (*functionHost)(nil)
 	_ functions.FTSHeadlineRuntime        = (*functionHost)(nil)
@@ -55,3 +62,12 @@ var (
 // host is the statement host behind a group, for the shared host methods
 // (environments, notices) a group body calls.
 func (h *contribHost) host() *statementHost { return (*statementHost)(h) }
+
+// QueueNotification and LargeObject are shared with nativetrig.Host.
+func (h *functionHost) QueueNotification(channel, payload string) error {
+	return h.scope().queueNotification(channel, payload)
+}
+
+func (h *functionHost) LargeObject(r functions.LargeObjectRequest) (functions.LargeObjectResult, error) {
+	return h.host().LargeObject(r)
+}

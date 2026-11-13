@@ -2,8 +2,8 @@ package core
 
 import (
 	"errors"
+	"stuntgres/internal/engine/expr"
 
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/session"
@@ -11,7 +11,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (h *statementHost) Advisory(c *exec.Context, action functions.AdvisoryAction, mode functions.AdvisoryMode, lifetime functions.AdvisoryLifetime, first, second int64, pair bool, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) Advisory(ctx expr.Context, action functions.AdvisoryAction, mode functions.AdvisoryMode, lifetime functions.AdvisoryLifetime, first, second int64, pair bool, result *sqltype.Descriptor) (sqltype.Value, error) {
+	c := evaluation(ctx)
 	s := h.scope()
 	if s.Op == nil || s.Op.Session == nil || s.Op.Session.Advisory.Ticket == nil {
 		return sqltype.Value{}, errors.New("stuntgres: missing advisory session scope")

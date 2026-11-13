@@ -95,7 +95,7 @@ func TestLargeObjectDescriptorCall(t *testing.T) {
 	}
 	// Runtime result carriers use the actual transaction table, not a synthetic
 	// capability. Bind/Describe above has opened no slots; the first is still 0.
-	_, err = core.HostOf(scope).LargeObject(functions.LargeObjectRequest{Name: "lo_from_bytea", OID: 910291, Data: "abcdef"})
+	_, err = core.HostOf(scope).FunctionHost().(functions.LargeObjectRuntime).LargeObject(functions.LargeObjectRequest{Name: "lo_from_bytea", OID: 910291, Data: "abcdef"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func TestLargeObjectDescriptorCall(t *testing.T) {
 	}
 	original := scope.TxRef
 	scope.TxRef = original.Domain().Tx(original.Session(), original.ID(), original.Epoch()+1, original.Attachment(), original.Diagnostic())
-	_, fenceErr := core.HostOf(scope).LargeObject(functions.LargeObjectRequest{Name: "loread", Descriptor: 0, Length: 1})
+	_, fenceErr := core.HostOf(scope).FunctionHost().(functions.LargeObjectRuntime).LargeObject(functions.LargeObjectRequest{Name: "loread", Descriptor: 0, Length: 1})
 	scope.TxRef = original
 	if !errors.Is(fenceErr, ids.ErrCatalogReplaced) {
 		t.Fatal("old descriptor crossed catalog epoch", fenceErr)
@@ -279,7 +279,7 @@ func TestLargeObjectTruncateCall(t *testing.T) {
 				t.Fatal("FD extracted as OID", err)
 			}
 		}
-		_, err := core.HostOf(scope).LargeObject(functions.LargeObjectRequest{Name: "lo_from_bytea", OID: 910292, Data: "abcdef"})
+		_, err := core.HostOf(scope).FunctionHost().(functions.LargeObjectRuntime).LargeObject(functions.LargeObjectRequest{Name: "lo_from_bytea", OID: 910292, Data: "abcdef"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -310,7 +310,7 @@ func TestLargeObjectTruncateCall(t *testing.T) {
 		}
 		original := scope.TxRef
 		scope.TxRef = original.Domain().Tx(original.Session(), original.ID(), original.Epoch()+1, original.Attachment(), original.Diagnostic())
-		_, fenceErr := core.HostOf(scope).LargeObject(functions.LargeObjectRequest{Name: "lo_truncate64", Descriptor: 0, Length: 1})
+		_, fenceErr := core.HostOf(scope).FunctionHost().(functions.LargeObjectRuntime).LargeObject(functions.LargeObjectRequest{Name: "lo_truncate64", Descriptor: 0, Length: 1})
 		scope.TxRef = original
 		if !errors.Is(fenceErr, ids.ErrCatalogReplaced) {
 			t.Fatal("old descriptor crossed epoch", fenceErr)

@@ -26,7 +26,9 @@ type ivUnitContext struct {
 }
 
 func (c *ivUnitContext) FunctionContext() context.Context { return c.ctx }
-func (c *ivUnitContext) CheckTypeInput(value, target string) (*sqlstate.Error, error) {
+func (c *ivUnitContext) FunctionHost() any                { return c }
+func (c *ivUnitContext) FunctionPrologue() error          { return nil }
+func (c *ivUnitContext) CheckTypeInput(_ expr.Context, value, target string) (*sqlstate.Error, error) {
 	c.calls++
 	c.value, c.target = value, target
 	return c.diagnostic, c.failure

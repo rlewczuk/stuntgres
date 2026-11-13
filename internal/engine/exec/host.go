@@ -14,7 +14,6 @@ import (
 	"stuntgres/internal/engine/proc"
 	"stuntgres/internal/engine/statistics"
 	"stuntgres/internal/engine/storage"
-	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
 
@@ -93,10 +92,6 @@ type Host interface {
 	// effects (advisory locks, XID assignment, sequence calls, notices). The
 	// Context forwarders keep the prologue and nil-host diagnostics.
 
-	// functions.SettingRuntime
-	InvokeSetting(string, []sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
-	// functions.NotificationRuntime
-	QueueNotification(channel, payload string) error
 	// Authenticated installed ISN invocation/input lifecycle.
 	InitializeIsn() error
 	InvokeIsnWeak(bool, bool, *sqltype.Descriptor) (sqltype.Value, error)
@@ -104,10 +99,6 @@ type Host interface {
 	InitializePgTrgm() error
 	PgTrgmThreshold(string) (float64, error)
 	PgTrgmSetLimit(sqltype.Value) (float64, error)
-	// functions.AdvisoryRuntime
-	Advisory(c *Context, action functions.AdvisoryAction, mode functions.AdvisoryMode, lifetime functions.AdvisoryLifetime, first, second int64, pair bool, result *sqltype.Descriptor) (sqltype.Value, error)
-	// functions.InputValidityRuntime
-	CheckTypeInput(c *Context, value, typeName string) (*sqlstate.Error, error)
 	// Replication and statistics functions
 	LogicalDecoding(functions.LogicalDecodingRequest) ([]functions.LogicalDecodingRow, error)
 	ReplicationSlot(functions.ReplicationSlotKind, uint8, [5]sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
@@ -141,9 +132,6 @@ type Host interface {
 	Contrib() ContribRuntime
 	// functions.SequenceRuntime
 	Sequence(request functions.SequenceRequest) (int64, error)
-	// functions.LargeObjectRuntime
-	LargeObject(functions.LargeObjectRequest) (functions.LargeObjectResult, error)
-	GinCleanPendingList(ids.OID) (int64, error)
 	// expr.Context: session generators, conversion procedure, regex cache
 	FunctionArrayRandomOwner() (expr.RandomOwner, error)
 	FunctionRandomOwner() (expr.RandomOwner, error)
@@ -156,7 +144,6 @@ type Host interface {
 	InvokeSQLRoutine(d *catalog.Procedure, frame *proc.Frame, resultUsage sqltype.Usage, inputCollation sqltype.CollationRef, assignmentPlanning, constantPlanning bool, accepted *AcceptedDefaultInvocation, initialized RoutineInitializationCall) (sqltype.Value, error)
 	InvokeSQLRoutineSet(d *catalog.Procedure, frame *proc.Frame, resultUsage sqltype.Usage, inputCollation sqltype.CollationRef, assignmentPlanning, constantPlanning bool, initialized RoutineInitializationCall) ([]sqltype.Value, error)
 	PrepareAcceptedDefault(*Context, *catalog.Relation, FoldOrigin, DefaultPreparationPolicy) (expr.Expr, *AcceptedDefault, bool, error)
-	MapXMLRows(*Context, functions.XMLMappingOperation, [5]sqltype.Value, *sqltype.Descriptor, sqltype.OutputEnvironment) (sqltype.Value, error)
 	OpenExtensionPaths(c *Context, n plan.ExtensionPathsExpr, name string) ([]sqltype.Value, error)
 
 	PresentationFormatters

@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
@@ -11,7 +12,7 @@ import (
 // InputValidityRuntime checks only the destination producer's recoverable errors.
 // Resolution, setup, and hard producer failures are returned as ordinary errors.
 type InputValidityRuntime interface {
-	CheckTypeInput(value, typeName string) (*sqlstate.Error, error)
+	CheckTypeInput(c expr.Context, value, typeName string) (*sqlstate.Error, error)
 }
 
 type InputValidity struct {
@@ -173,11 +174,14 @@ func (n InputValidity) Eval(c expr.Context) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, ok := c.(InputValidityRuntime)
-	if !ok {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: missing type-input authority")
+	if err := c.FunctionPrologue(); err != nil {
+		return sqltype.Value{}, err
 	}
-	diagnostic, err := runtime.CheckTypeInput(value, target)
+	runtime, ok := c.FunctionHost().(InputValidityRuntime)
+	if !ok {
+		return sqltype.Value{}, errors.New("stuntgres: missing type-input authority")
+	}
+	diagnostic, err := runtime.CheckTypeInput(c, value, target)
 	if err != nil {
 		return sqltype.Value{}, err
 	}

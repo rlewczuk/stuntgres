@@ -54,7 +54,11 @@ ownership rather than importing sessions, handles or runtime monitoring history.
   `functions.CatalogInquiryRuntime`, `functions.ACLRuntime`,
   `functions.FTSConversionRuntime`, `functions.FTSHeadlineRuntime`,
   `functions.FTSQueryRuntime`, `functions.DictionaryRuntime`,
-  `functions.FTSInspectionRuntime`, `functions.FTSParserRuntime`.
+  `functions.FTSInspectionRuntime`, `functions.FTSParserRuntime`,
+  `functions.SettingRuntime`, `functions.NotificationRuntime`,
+  `functions.AdvisoryRuntime`, `functions.LargeObjectRuntime`,
+  `functions.GinMaintenanceRuntime`, `functions.InputValidityRuntime`,
+  `functions.XMLMappingRuntime`.
 - `statisticsSnapshotHost`: `stats.SnapshotHost`.
 - `statisticsSnapshotBindingHost`: `analyze.Host`.
 

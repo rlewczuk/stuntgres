@@ -9,19 +9,6 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-var _ functions.InputValidityRuntime = (*Context)(nil)
-
-func (c *Context) CheckTypeInput(value, typeName string) (*sqlstate.Error, error) {
-	if err := EvaluationContext(c); err != nil {
-		return nil, err
-	}
-	host := c.LiveHost()
-	if host == nil {
-		return nil, fmt.Errorf("stuntgres: missing type-input authority")
-	}
-	return host.CheckTypeInput(c, value, typeName)
-}
-
 // Imported parameters remain Execute-owned. This predicate inspects structure
 // and availability only, never evaluates a child again or freezes its value.
 func OverlapsExecutionConstant(node expr.Expr, c *Context) bool {
@@ -85,14 +72,4 @@ func (c *Context) Sequence(request functions.SequenceRequest) (int64, error) {
 		return 0, fmt.Errorf("stuntgres: sequence call lacks statement authority")
 	}
 	return host.Sequence(request)
-}
-
-var _ functions.XMLMappingRuntime = (*Context)(nil)
-
-func (c *Context) MapXMLRows(op functions.XMLMappingOperation, args [5]sqltype.Value, result *sqltype.Descriptor, output sqltype.OutputEnvironment) (sqltype.Value, error) {
-	host := c.LiveHost()
-	if host == nil {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: XML row mapping lacks statement authority")
-	}
-	return host.MapXMLRows(c, op, args, result, output)
 }

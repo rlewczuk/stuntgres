@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"stuntgres/internal/engine/functions"
 	"testing"
 
 	"stuntgres/internal/engine"
@@ -375,7 +376,7 @@ func TestXML2RoutineConfiguration(t *testing.T) {
 				text, _ := e.CatalogRead().LookupType(sqltype.Text)
 				setting := func(name, want string) {
 					t.Helper()
-					value, err := host.InvokeSetting("current_setting", []sqltype.Value{sqltype.String(text, name)}, text)
+					value, err := host.FunctionHost().(functions.SettingRuntime).InvokeSetting("current_setting", []sqltype.Value{sqltype.String(text, name)}, text)
 					if err != nil {
 						t.Fatal(err)
 					}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
+	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqltype"
@@ -13,17 +14,18 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func (h *statementHost) MapXMLRows(c *exec.Context, op functions.XMLMappingOperation, args [5]sqltype.Value, result *sqltype.Descriptor, output sqltype.OutputEnvironment) (sqltype.Value, error) {
+func (h *functionHost) MapXMLRows(ctx expr.Context, op functions.XMLMappingOperation, args [5]sqltype.Value, result *sqltype.Descriptor, output sqltype.OutputEnvironment) (sqltype.Value, error) {
+	c := evaluation(ctx)
 	s := h.scope()
-	ctx := s.Op.Context()
-	if err := ctx.Err(); err != nil {
+	operationContext := s.Op.Context()
+	if err := operationContext.Err(); err != nil {
 		return sqltype.Value{}, err
 	}
 	if op.Name() == "" {
 		return sqltype.Value{}, fmt.Errorf("invalid XML mapping operation")
 	}
 	if op.Scope() {
-		return h.xmlScopeMapping(c, op, args, result, output)
+		return h.host().xmlScopeMapping(c, op, args, result, output)
 	}
 	start := 1
 	if op == functions.XMLCursorRows {
@@ -62,7 +64,7 @@ func (h *statementHost) MapXMLRows(c *exec.Context, op functions.XMLMappingOpera
 		} else if op.Schema() {
 			return sqltype.Value{}, sqlstate.New("XX000", fmt.Sprintf("could not open relation with OID %d", oid))
 		}
-		spelling, err := args[0].Type().OutputWithEnvironment(ctx, args[0], output)
+		spelling, err := args[0].Type().OutputWithEnvironment(operationContext, args[0], output)
 		if err != nil {
 			return sqltype.Value{}, err
 		}
@@ -84,23 +86,23 @@ func (h *statementHost) MapXMLRows(c *exec.Context, op functions.XMLMappingOpera
 				return sqltype.Value{}, err
 			}
 		}
-		return h.xmlCursorMapping(op, text, count, options, result, output, read)
+		return h.host().xmlCursorMapping(op, text, count, options, result, output, read)
 	}
 	var schemaResult *xml.MappingSchemaResult
 	if op.Schema() {
 		var schemaValue sqltype.Value
 		build := func(columns []catalog.Column) error {
-			schema, err := xmlMappingSchema(ctx, read, columns, options, relation, output.XMLBinaryHex)
+			schema, err := xmlMappingSchema(operationContext, read, columns, options, relation, output.XMLBinaryHex)
 			if err != nil {
 				return err
 			}
-			token, err := xml.ConstructMappingSchema(ctx, schema)
+			token, err := xml.ConstructMappingSchema(operationContext, schema)
 			if err != nil {
 				return err
 			}
 			schemaResult = &token
 			if !op.Combined() {
-				schemaValue, err = sqltype.XMLMappingSchema(ctx, result, token)
+				schemaValue, err = sqltype.XMLMappingSchema(operationContext, result, token)
 			}
 			return err
 		}

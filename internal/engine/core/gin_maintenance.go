@@ -51,7 +51,7 @@ func ginMaintenanceTarget(auth AuthorizationView, target *catalog.Relation, reco
 	return auth.Check(access.Requirement{Object: auth.Ref(target.Address()), OwnerOnly: true})
 }
 
-func (h *statementHost) GinCleanPendingList(oid ids.OID) (int64, error) {
+func (h *functionHost) GinCleanPendingList(oid ids.OID) (int64, error) {
 	s, e := h.scope(), h.scope().Engine()
 	if err := s.Active(); err != nil {
 		return 0, err
@@ -74,11 +74,11 @@ func (h *statementHost) GinCleanPendingList(oid ids.OID) (int64, error) {
 	}
 	var contribution lock.RelationContribution
 	defer e.Locks.ReleaseRelation(&contribution)
-	if err := h.AcquireRelationContribution(ref, lock.RowExclusive, &contribution); err != nil {
+	if err := h.host().AcquireRelationContribution(ref, lock.RowExclusive, &contribution); err != nil {
 		return 0, err
 	}
 	for {
-		owners, err := h.LockHeapStatisticsCohort()
+		owners, err := h.host().LockHeapStatisticsCohort()
 		if err != nil {
 			return 0, err
 		}
@@ -87,15 +87,15 @@ func (h *statementHost) GinCleanPendingList(oid ids.OID) (int64, error) {
 			err = ids.ErrCatalogReplaced
 		}
 		if err == nil {
-			h.MarkTemporaryTargetLocked(ref)
+			h.host().MarkTemporaryTargetLocked(ref)
 			err = ginMaintenanceTarget(auth, target, false, s.Op.Session.SessionToken)
 		}
 		if err != nil {
-			h.UnlockHeapStatisticsCohortLocked(owners)
+			h.host().UnlockHeapStatisticsCohortLocked(owners)
 			return 0, err
 		}
 		if !target.SQLIndex.Valid {
-			h.UnlockHeapStatisticsCohortLocked(owners)
+			h.host().UnlockHeapStatisticsCohortLocked(owners)
 			s.Op.EmitNotice(session.LevelDebug1, sqlstate.Error{Severity: "DEBUG", SeverityUnlocalized: "DEBUG", Code: "55000", Message: fmt.Sprintf("index \"%s\" is not valid", target.Name())})
 			return 0, nil
 		}
@@ -110,7 +110,7 @@ func (h *statementHost) GinCleanPendingList(oid ids.OID) (int64, error) {
 			root = index.JournalIndexesOrZero(s.PendingCatalog()).Candidates[address].Root
 		}
 		if store == nil || root == nil || root.Gin == nil {
-			h.UnlockHeapStatisticsCohortLocked(owners)
+			h.host().UnlockHeapStatisticsCohortLocked(owners)
 			return 0, ids.ErrCatalogReplaced
 		}
 		catalogState, frontier := e.Catalog.State, e.Visibility.CommitSeq()
@@ -186,7 +186,7 @@ func (h *statementHost) GinCleanPendingList(oid ids.OID) (int64, error) {
 				}
 			}
 		}
-		h.UnlockHeapStatisticsCohortLocked(owners)
+		h.host().UnlockHeapStatisticsCohortLocked(owners)
 		for _, authority := range authorities {
 			if err := preparation.Authorize(authority); err != nil {
 				return 0, err
@@ -330,7 +330,7 @@ func (h *statementHost) GinCleanPendingList(oid ids.OID) (int64, error) {
 		if err := util.ExecutionCheckpoint(s.ActivateRuntime(s.executionContext()), "gin.maintenance.prepared"); err != nil {
 			return 0, err
 		}
-		locked, err := h.LockHeapStatisticsCohort()
+		locked, err := h.host().LockHeapStatisticsCohort()
 		if err != nil {
 			return 0, err
 		}
@@ -383,11 +383,11 @@ func (h *statementHost) GinCleanPendingList(oid ids.OID) (int64, error) {
 			err = s.Op.Context().Err()
 		}
 		if err != nil {
-			h.UnlockHeapStatisticsCohortLocked(locked)
+			h.host().UnlockHeapStatisticsCohortLocked(locked)
 			return 0, err
 		}
 		if changed {
-			h.UnlockHeapStatisticsCohortLocked(locked)
+			h.host().UnlockHeapStatisticsCohortLocked(locked)
 			continue
 		}
 		// Publish an immutable map image, fenced against every unrelated root.
@@ -408,7 +408,7 @@ func (h *statementHost) GinCleanPendingList(oid ids.OID) (int64, error) {
 			}
 		}
 		s.Stage.Rows, s.OwnWrites, s.Catalog = nextStage, nextOwn, nextJournal
-		h.UnlockHeapStatisticsCohortLocked(locked)
+		h.host().UnlockHeapStatisticsCohortLocked(locked)
 		return storage.GinPageEstimate(incidences), nil
 	}
 }

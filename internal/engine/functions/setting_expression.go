@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 
 	"stuntgres/internal/engine/expr"
@@ -75,9 +76,9 @@ func (n Setting) Eval(c expr.Context) (sqltype.Value, error) {
 			}
 		}
 	}
-	runtime, ok := c.(SettingRuntime)
+	runtime, ok := c.FunctionHost().(SettingRuntime)
 	if !ok {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: setting call lacks statement authority")
+		return sqltype.Value{}, errors.New("stuntgres: setting call lacks statement authority")
 	}
 	return runtime.InvokeSetting(n.Name, values[:len(n.Args)], n.Usage.Type)
 }

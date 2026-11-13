@@ -2,6 +2,7 @@ package exec
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"stuntgres/internal/engine/access"
@@ -264,7 +265,12 @@ func (c *Context) freespaceSeriesStop(n plan.InstalledPgFreespaceExpr, relation 
 	if err != nil {
 		return 0, false, err
 	}
-	value, err := c.InvokeSetting("current_setting", settings[:], text)
+	setting, ok := c.FunctionHost().(functions.SettingRuntime)
+	if !ok {
+		token.Leave()
+		return 0, false, errors.New("stuntgres: setting call lacks statement authority")
+	}
+	value, err := setting.InvokeSetting("current_setting", settings[:], text)
 	token.Leave()
 	if err != nil {
 		return 0, false, err

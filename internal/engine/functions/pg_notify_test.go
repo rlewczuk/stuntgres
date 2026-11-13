@@ -28,6 +28,8 @@ type pgNotifyUnitContext struct {
 	*pgNotifyUnitRuntime
 }
 
+func (c *pgNotifyUnitContext) FunctionHost() any { return c.pgNotifyUnitRuntime }
+
 func pgNotifyText(types map[sqltype.ID]*sqltype.Descriptor) *sqltype.Descriptor {
 	return types[sqltype.Text]
 }

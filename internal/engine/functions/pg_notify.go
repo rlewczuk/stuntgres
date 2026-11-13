@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 
 	"stuntgres/internal/engine/expr"
@@ -119,9 +120,12 @@ func (n PgNotify) Eval(ctx expr.Context) (sqltype.Value, error) {
 		}
 		texts[i] = text
 	}
-	runtime, ok := ctx.(NotificationRuntime)
+	if err := ctx.FunctionPrologue(); err != nil {
+		return sqltype.Value{}, err
+	}
+	runtime, ok := ctx.FunctionHost().(NotificationRuntime)
 	if !ok {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: missing notification runtime")
+		return sqltype.Value{}, errors.New("stuntgres: missing notification statement authority")
 	}
 	if err := runtime.QueueNotification(texts[0], texts[1]); err != nil {
 		return sqltype.Value{}, err

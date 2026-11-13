@@ -109,11 +109,11 @@ func (x Advisory) Eval(ctx expr.Context) (sqltype.Value, error) {
 		}
 	}
 	mode := x.Mode
-	runtime, ok := ctx.(AdvisoryRuntime)
+	runtime, ok := ctx.FunctionHost().(AdvisoryRuntime)
 	if !ok {
 		return sqltype.Value{}, errors.New("stuntgres: missing advisory session scope")
 	}
-	return runtime.Advisory(AdvisoryAction(x.Action), mode, AdvisoryLifetime(x.Lifetime), first, second, len(x.Args) == 2, x.Usage.Type)
+	return runtime.Advisory(ctx, AdvisoryAction(x.Action), mode, AdvisoryLifetime(x.Lifetime), first, second, len(x.Args) == 2, x.Usage.Type)
 }
 
 func bindAdvisory(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {

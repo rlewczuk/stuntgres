@@ -7,6 +7,7 @@ import (
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/exec"
+	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 	"testing"
@@ -92,7 +93,7 @@ func TestInputValidityExecutionBoundary(t *testing.T) {
 		{"bogus", "aclitem", "22P02", `unrecognized key word: "bogus"`, "", `ACL key word must be "group" or "user".`},
 		{"{1,oops}", "integer[]", "22P02", `invalid input syntax for type integer: "oops"`, "", ""},
 	} {
-		diagnostic, err := c.CheckTypeInput(f.value, f.target)
+		diagnostic, err := c.FunctionHost().(functions.InputValidityRuntime).CheckTypeInput(c, f.value, f.target)
 		if err != nil {
 			t.Fatal(f, err)
 		}
@@ -110,7 +111,7 @@ func TestInputValidityExecutionBoundary(t *testing.T) {
 		}
 	}
 	for _, f := range []struct{ target, code string }{{"__iv_missing__", "42704"}, {"pg_ddl_command", "0A000"}, {"numeric(0)", "22023"}, {"int4(", "42601"}} {
-		diagnostic, err := c.CheckTypeInput("42", f.target)
+		diagnostic, err := c.FunctionHost().(functions.InputValidityRuntime).CheckTypeInput(c, "42", f.target)
 		var d *sqlstate.Error
 		if diagnostic != nil || !errors.As(err, &d) || d.Code != f.code {
 			t.Fatal("setup/hard error became recoverable", f, diagnostic, err)

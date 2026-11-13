@@ -4,11 +4,13 @@ import (
 	"errors"
 	"fmt"
 	"stuntgres/internal/engine/exec"
+	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
 
-func (h *statementHost) CheckTypeInput(c *exec.Context, value, typeName string) (*sqlstate.Error, error) {
+func (h *functionHost) CheckTypeInput(ctx expr.Context, value, typeName string) (*sqlstate.Error, error) {
+	c := evaluation(ctx)
 	if err := c.Context.Err(); err != nil {
 		return nil, err
 	}

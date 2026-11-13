@@ -92,7 +92,7 @@ func TestPGNotifyStatementQueue(t *testing.T) {
 		{"long-payload", "chan", strings.Repeat("a", 8000), "payload string too long"},
 	} {
 		core.SetScopeNotificationEvents(scope, nil)
-		err := host.QueueNotification(c.channel, c.payload)
+		err := host.FunctionHost().(functions.NotificationRuntime).QueueNotification(c.channel, c.payload)
 		diagnostic, ok := err.(*sqlstate.Error)
 		if !ok || diagnostic.Code != "22023" || diagnostic.Message != c.message || diagnostic.Severity != "ERROR" || diagnostic.SeverityUnlocalized != "ERROR" || len(core.ScopeNotificationEvents(scope)) != 0 {
 			t.Fatal(c.name, err, core.ScopeNotificationEvents(scope))
@@ -105,7 +105,7 @@ func TestPGNotifyStatementQueue(t *testing.T) {
 		{"empty-payload", "chan", ""},
 	} {
 		core.SetScopeNotificationEvents(scope, nil)
-		if err := host.QueueNotification(c.channel, c.payload); err != nil {
+		if err := host.FunctionHost().(functions.NotificationRuntime).QueueNotification(c.channel, c.payload); err != nil {
 			t.Fatal(c.name, err)
 		}
 		want := session.Notification{PID: pid, Channel: c.channel, Payload: c.payload}
@@ -116,7 +116,7 @@ func TestPGNotifyStatementQueue(t *testing.T) {
 
 	core.SetScopeNotificationEvents(scope, nil)
 	for range 2 {
-		if err := host.QueueNotification("dup", "same"); err != nil {
+		if err := host.FunctionHost().(functions.NotificationRuntime).QueueNotification("dup", "same"); err != nil {
 			t.Fatal(err)
 		}
 	}

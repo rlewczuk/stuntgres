@@ -1,7 +1,6 @@
 package exec
 
 import (
-	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
@@ -44,40 +43,6 @@ func (c *Context) SessionSignalValue(kind functions.SessionSignalKind, pid, time
 		return sqltype.Value{}, fmt.Errorf("stuntgres: session signal lacks statement authority")
 	}
 	return host.SessionSignalValue(c, kind, pid, timeout, result)
-}
-
-var _ functions.AdvisoryRuntime = (*Context)(nil)
-
-// Advisory resolves the current statement owner, never a prepared owner.
-func (c *Context) Advisory(action functions.AdvisoryAction, mode functions.AdvisoryMode, lifetime functions.AdvisoryLifetime, first, second int64, pair bool, result *sqltype.Descriptor) (sqltype.Value, error) {
-	host := c.LiveHost()
-	if host == nil {
-		return sqltype.Value{}, errors.New("stuntgres: missing advisory session scope")
-	}
-	return host.Advisory(c, action, mode, lifetime, first, second, pair, result)
-}
-
-var _ functions.SettingRuntime = (*Context)(nil)
-
-func (c *Context) InvokeSetting(name string, inputs []sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
-	host := c.LiveHost()
-	if host == nil {
-		return sqltype.Value{}, errors.New("stuntgres: setting call lacks statement authority")
-	}
-	return host.InvokeSetting(name, inputs, result)
-}
-
-var _ functions.NotificationRuntime = (*Context)(nil)
-
-func (c *Context) QueueNotification(channel, payload string) error {
-	if err := EvaluationContext(c); err != nil {
-		return err
-	}
-	host := c.LiveHost()
-	if host == nil {
-		return errors.New("stuntgres: missing notification statement authority")
-	}
-	return host.QueueNotification(channel, payload)
 }
 
 func (c *Context) FunctionStatementTime() (time.Time, error) {

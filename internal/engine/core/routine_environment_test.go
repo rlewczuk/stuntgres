@@ -5,6 +5,7 @@ import (
 	"errors"
 	"reflect"
 	"strings"
+	"stuntgres/internal/engine/functions"
 	"testing"
 	"time"
 
@@ -57,7 +58,7 @@ func TestRoutineEffectiveUserEnvironment(t *testing.T) {
 			boolType, _ := e.CatalogRead().LookupType(sqltype.Bool)
 			assertSuperuser := func(want string) {
 				t.Helper()
-				value, err := core.HostOf(scope).InvokeSetting("current_setting", []sqltype.Value{sqltype.String(textType, "is_superuser")}, textType)
+				value, err := core.HostOf(scope).FunctionHost().(functions.SettingRuntime).InvokeSetting("current_setting", []sqltype.Value{sqltype.String(textType, "is_superuser")}, textType)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -65,7 +66,7 @@ func TestRoutineEffectiveUserEnvironment(t *testing.T) {
 				if err != nil || got != want {
 					t.Fatalf("effective superuser = %q, %v; want %q", got, err, want)
 				}
-				roleValue, err := core.HostOf(scope).InvokeSetting("current_setting", []sqltype.Value{sqltype.String(textType, "role")}, textType)
+				roleValue, err := core.HostOf(scope).FunctionHost().(functions.SettingRuntime).InvokeSetting("current_setting", []sqltype.Value{sqltype.String(textType, "role")}, textType)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -90,7 +91,7 @@ func TestRoutineEffectiveUserEnvironment(t *testing.T) {
 						if reset {
 							value = sqltype.Null(textType)
 						}
-						_, err := core.HostOf(scope).InvokeSetting("set_config", []sqltype.Value{
+						_, err := core.HostOf(scope).FunctionHost().(functions.SettingRuntime).InvokeSetting("set_config", []sqltype.Value{
 							sqltype.String(textType, name), value, sqltype.Boolean(boolType, false),
 						}, textType)
 						var diagnostic *sqlstate.Error

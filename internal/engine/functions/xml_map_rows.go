@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/sqltype"
@@ -107,7 +108,7 @@ func (o XMLMappingOperation) labels() []string {
 }
 
 type XMLMappingRuntime interface {
-	MapXMLRows(XMLMappingOperation, [5]sqltype.Value, *sqltype.Descriptor, sqltype.OutputEnvironment) (sqltype.Value, error)
+	MapXMLRows(expr.Context, XMLMappingOperation, [5]sqltype.Value, *sqltype.Descriptor, sqltype.OutputEnvironment) (sqltype.Value, error)
 }
 
 type XMLMapping struct {
@@ -141,11 +142,11 @@ func (e XMLMapping) Eval(c expr.Context) (sqltype.Value, error) {
 			return sqltype.Null(e.Usage.Type), nil
 		}
 	}
-	runtime, ok := c.(XMLMappingRuntime)
+	runtime, ok := c.FunctionHost().(XMLMappingRuntime)
 	if !ok {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: XML row mapping lacks statement authority")
+		return sqltype.Value{}, errors.New("stuntgres: XML row mapping lacks statement authority")
 	}
-	return runtime.MapXMLRows(e.Operation, values, e.Usage.Type, c.FunctionXMLOutput())
+	return runtime.MapXMLRows(c, e.Operation, values, e.Usage.Type, c.FunctionXMLOutput())
 }
 func (e XMLMapping) Validate() error {
 	if e.Operation.Name() == "" || e.Usage.Type == nil || e.Usage.Type.ID() != sqltype.XML || !e.Usage.Type.Concrete() {
