@@ -31,7 +31,7 @@ func PublishOwnership(e *Engine, scope *StatementScope, stage *CatalogStage) (Re
 	}
 	prepared, err := e.ValidateCatalogStage(scope.Op.Context(), stage)
 	if err == nil {
-		_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, PublicationToken{Epoch: stage.Base.Epoch()})
+		_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, PublishToken{Epoch: stage.Base.Epoch()})
 	}
 	if err == nil {
 		scope.CompleteUtility()

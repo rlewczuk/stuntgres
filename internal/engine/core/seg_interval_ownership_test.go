@@ -180,7 +180,7 @@ func TestSegIntervalExpressionOwnership(t *testing.T) {
 				if core.FoldDependenciesValid(current, environment, accepted.Dependencies) {
 					t.Fatal("equivalent new seg pointer authorized old captured kernel")
 				}
-				if publication, err := core.BeginFoldPublication(&first.Entry.Description, first.Entry.Body, environment, current, first); !errors.Is(err, ids.ErrCatalogReplaced) || publication != nil {
+				if publication, err := core.BeginFoldPublish(&first.Entry.Description, first.Entry.Body, environment, current, first); !errors.Is(err, ids.ErrCatalogReplaced) || publication != nil {
 					t.Fatal("old binding admitted a different installed codec pointer", err)
 				}
 				boolean := auth.Catalog.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(sqltype.Bool)})
@@ -214,7 +214,7 @@ func TestSegIntervalExpressionOwnership(t *testing.T) {
 				if baseline.FoldsValid(current, environment) || core.FoldDependenciesValid(current, environment, accepted.Dependencies) {
 					t.Fatal("replacement demanded BOOL codec retained old executable authority")
 				}
-				if publication, err := core.BeginFoldPublication(&first.Entry.Description, first.Entry.Body, environment, current, first); !errors.Is(err, ids.ErrCatalogReplaced) || publication != nil {
+				if publication, err := core.BeginFoldPublish(&first.Entry.Description, first.Entry.Body, environment, current, first); !errors.Is(err, ids.ErrCatalogReplaced) || publication != nil {
 					t.Fatal("old accepted binding admitted replacement BOOL codec", err)
 				}
 				if baseline.FoldCallables[procedure.Address()] != procedure {
@@ -232,7 +232,7 @@ func TestSegIntervalExpressionOwnership(t *testing.T) {
 				if exec.SameRoutineDeclaration(&revised, procedure) || baseline.FoldsValid(current, environment) || core.FoldDependenciesValid(current, environment, accepted.Dependencies) {
 					t.Fatal("changed routine semantics retained accepted executable authority")
 				}
-				if publication, err := core.BeginFoldPublication(&first.Entry.Description, first.Entry.Body, environment, current, first); !errors.Is(err, ids.ErrCatalogReplaced) || publication != nil {
+				if publication, err := core.BeginFoldPublish(&first.Entry.Description, first.Entry.Body, environment, current, first); !errors.Is(err, ids.ErrCatalogReplaced) || publication != nil {
 					t.Fatal("old accepted binding admitted changed routine semantics", err)
 				}
 				if definition.Description.Analysis != baseline || owner.Current().Generation != accepted.Generation || &owner.Current().Entries[0] != &accepted.Entries[0] || !enginetest.SamePublishedFold(retained, accepted.Entries[index]) {
@@ -274,7 +274,7 @@ func TestSegIntervalExpressionOwnership(t *testing.T) {
 						scope.Finish(err)
 						t.Fatal(err)
 					}
-					publication, err := core.BeginFoldPublication(&local, definition.Body, environment, auth.Catalog, nil)
+					publication, err := core.BeginFoldPublish(&local, definition.Body, environment, auth.Catalog, nil)
 					if err != nil || publication == nil {
 						e.Mu.Unlock()
 						scope.Finish(err)

@@ -11,7 +11,7 @@ import "stuntgres/internal/engine/session"
 // check the context.
 func SkipMissingRelationLocked(e *core.Engine, scope *core.StatementScope, op *session.Operation, name string, partition bool) (core.Result, error) {
 	op.Session.Mu.Lock()
-	err := core.PublicationOperationLocked(e, op)
+	err := core.PublishOperationLocked(e, op)
 	op.Session.Mu.Unlock()
 	if partition {
 		e.Mu.Unlock()

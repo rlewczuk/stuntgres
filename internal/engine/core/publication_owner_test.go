@@ -240,7 +240,7 @@ func TestPublicationRejectedPublication(t *testing.T) {
 		t.Fatal(err)
 	}
 	cancel() // Actual validated candidate, before the final publication fence.
-	if _, err = enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: before.Epoch()}); !errors.Is(err, context.Canceled) {
+	if _, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: before.Epoch()}); !errors.Is(err, context.Canceled) {
 		t.Fatal("canceled admitted candidate", err)
 	}
 	if e.CatalogRead().State() != before.State() || before.Get(p.Address()) != p || !p.Insert {

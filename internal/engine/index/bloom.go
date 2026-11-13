@@ -163,7 +163,7 @@ func BuildBloomIndexRoot(evaluation *exec.Context, parent, index *catalog.Relati
 	return bloomRootBound(evaluation.Context, index, entries, store, store.Generation, len(store.Versions), store.Ends, nil, bindings)
 }
 
-func MergeBloomIndexRoot(evaluation *exec.Context, parent, index *catalog.Relation, old *storage.IndexRoot, p *RowPublication, reconstruct, materialize bool) (*storage.IndexRoot, error) {
+func MergeBloomIndexRoot(evaluation *exec.Context, parent, index *catalog.Relation, old *storage.IndexRoot, p *RowPublish, reconstruct, materialize bool) (*storage.IndexRoot, error) {
 	var entries []storage.IndexEntry
 	if old != nil {
 		entries = old.Entries

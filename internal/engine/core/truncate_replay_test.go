@@ -101,7 +101,7 @@ func truncateReplayPrivateCreate(t *testing.T, e *core.Engine, s *session.Sessio
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()})
+	_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
 	finished := scope.Finish(err)
 	op.Done()
 	return finished

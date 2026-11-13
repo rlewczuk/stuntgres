@@ -85,7 +85,7 @@ func TestRLSBaseFlagsAndPublication(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := publishCatalog(e, prepared, core.PublicationToken{Epoch: base.Epoch()}); err != nil {
+	if _, err := publishCatalog(e, prepared, core.PublishToken{Epoch: base.Epoch()}); err != nil {
 		t.Fatal(err)
 	}
 	imported := engine.New()
@@ -152,8 +152,8 @@ func TestRLSBaseCancellationAndLocks(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	core.SetPreparedCatalogPublicationCtx(prepared, ctx)
-	if _, err := publishCatalog(e, prepared, core.PublicationToken{Epoch: base.Epoch()}); err == nil {
+	core.SetPreparedCatalogPublishCtx(prepared, ctx)
+	if _, err := publishCatalog(e, prepared, core.PublishToken{Epoch: base.Epoch()}); err == nil {
 		t.Fatal("canceled flags published")
 	}
 	if e.CatalogRead().State() != base.State() || d.Security.RLSEnabled || d.Security.RLSForced {

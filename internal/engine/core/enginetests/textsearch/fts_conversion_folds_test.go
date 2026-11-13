@@ -63,7 +63,7 @@ func TestFTSConvertPreparedOwnership(t *testing.T) {
 			if len(runtime.Folds.Current().Entries) != 0 {
 				t.Fatal("parameter conversion folded")
 			}
-			enginetest.ConvertRejectPublication(t, e, s, ast, d, before.Accepted)
+			enginetest.ConvertRejectPublish(t, e, s, ast, d, before.Accepted)
 		})
 	}
 	t.Run("default_live_not_captured", func(t *testing.T) {

@@ -139,7 +139,7 @@ func TestIntarraySortBinding(t *testing.T) {
 						scope.Finish(err)
 						t.Fatal(err)
 					}
-					publication, err := core.BeginFoldPublication(&local, definition.Body, environment, auth.Catalog, nil)
+					publication, err := core.BeginFoldPublish(&local, definition.Body, environment, auth.Catalog, nil)
 					if err != nil || publication == nil {
 						e.Mu.Unlock()
 						scope.Finish(err)

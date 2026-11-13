@@ -36,7 +36,7 @@ func detachConcurrentUnitPublish(t *testing.T, e *core.Engine, stage *core.Catal
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := publishCatalog(e, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()}); err != nil {
+	if _, err := publishCatalog(e, prepared, core.PublishToken{Epoch: stage.Base.Epoch()}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -69,7 +69,7 @@ func TestPartitionDetachConcurrentPending(t *testing.T) {
 	if f.e.Storage.Relations[f.child.Address()] != store || len(f.parent.Partition.Children) != 1 {
 		t.Fatal("metadata phase changed storage/topology")
 	}
-	if !partition.PendingCompatible(f.child, pending) || pending.History.DetachPredecessor != f.child || pending.History.DetachPublication != pending.Revision() {
+	if !partition.PendingCompatible(f.child, pending) || pending.History.DetachPredecessor != f.child || pending.History.DetachPublish != pending.Revision() {
 		t.Fatal("missing exact publication ownership")
 	}
 	stage := f.e.BeginCatalogStage(f.e.CatalogRead())
@@ -79,7 +79,7 @@ func TestPartitionDetachConcurrentPending(t *testing.T) {
 	}
 	detachConcurrentUnitPublish(t, f.e, stage)
 	completed := f.e.Catalog.State.MustRelation(f.child.Address())
-	if completed.Membership != nil || completed.History.DetachPredecessor != nil || completed.History.DetachPublication != 0 || completed.History.DetachRoot != (ids.ObjectAddress{}) || f.e.Storage.Relations[f.child.Address()] != store {
+	if completed.Membership != nil || completed.History.DetachPredecessor != nil || completed.History.DetachPublish != 0 || completed.History.DetachRoot != (ids.ObjectAddress{}) || f.e.Storage.Relations[f.child.Address()] != store {
 		t.Fatal("final teardown retained admission proof or lost storage")
 	}
 	// Impossible pending DEFAULT and two pending immediate children reject stage
@@ -187,7 +187,7 @@ func TestPartitionDetachConcurrentFences(t *testing.T) {
 			case "import":
 				next.History.DetachPredecessor = nil
 			case "stamp":
-				next.History.DetachPublication = 0
+				next.History.DetachPublish = 0
 			case "finalize":
 				next.Membership = nil
 			}

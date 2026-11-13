@@ -36,7 +36,7 @@ func (e *Engine) InspectIndex(ctx context.Context, schema, name string) (bool, b
 		e.Mu.Unlock()
 		return false, false, false, false, false, fmt.Errorf("stuntgres: relation %s.%s is not an index", catalog.QuoteIdentifier(schema), catalog.QuoteIdentifier(name))
 	}
-	ready, valid, live := idx.SQLIndex.PublicationState()
+	ready, valid, live := idx.SQLIndex.PublishState()
 	wait, admitted := e.IndexWaits.LookupLocked(address)
 	admitted = admitted && wait.Owner.Domain() == e.Catalog.Domain && wait.Owner.Epoch() == e.Catalog.State.Epoch() && live && !valid
 	older := admitted && ready && wait.Kind == index.WaitOlderSnapshots

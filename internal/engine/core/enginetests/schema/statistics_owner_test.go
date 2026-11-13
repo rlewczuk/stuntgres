@@ -82,7 +82,7 @@ func TestStatisticsAlterPublication(t *testing.T) {
 				e.Mu.Unlock()
 			}
 			incumbent := e.CatalogRead()
-			_, err = e.PublishCatalogOperation(mutation, nil, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()})
+			_, err = e.PublishCatalogOperation(mutation, nil, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
 			if err == nil || e.CatalogRead().State() != incumbent.State() {
 				t.Fatal("rejected mutation published", mode, err)
 			}

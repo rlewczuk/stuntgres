@@ -124,7 +124,7 @@ func TestXML2XPathTablePreparedOwnership(t *testing.T) {
 				enginetest.SessionSQL(t, s, "ROLLBACK")
 				return
 			}
-			var publication *core.FoldPublication
+			var publication *core.FoldPublish
 			op, err := s.Acquire(t.Context())
 			if err != nil {
 				t.Fatal(err)
@@ -135,7 +135,7 @@ func TestXML2XPathTablePreparedOwnership(t *testing.T) {
 				var environment core.PreparedEnvironment
 				environment, err = e.PreparedEnvironmentLocked(auth, true)
 				if err == nil {
-					publication, err = core.BeginFoldPublication(&definition.Description, definition.Body, environment, auth.Catalog, nil)
+					publication, err = core.BeginFoldPublish(&definition.Description, definition.Body, environment, auth.Catalog, nil)
 				}
 			}
 			e.Mu.Unlock()

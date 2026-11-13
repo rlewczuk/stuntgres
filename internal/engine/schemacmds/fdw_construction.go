@@ -48,7 +48,7 @@ func finishForeignTableCreation(e *core.Engine, scope *core.StatementScope, stag
 		if err != nil {
 			return ids.ObjectRef{}, err
 		}
-		_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()})
+		_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
 		if err != nil || address == (ids.ObjectAddress{}) {
 			return ids.ObjectRef{}, err
 		}

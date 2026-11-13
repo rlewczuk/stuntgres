@@ -226,7 +226,7 @@ func TestNotNullSameStorageLengthFence(t *testing.T) {
 		t.Fatal(err)
 	}
 	enginetest.Run(t, e, "INSERT INTO t VALUES(NULL)")
-	changes, err := enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: ref.Epoch})
+	changes, err := enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: ref.Epoch})
 	var conflict catalog.Conflict
 	if !errors.As(err, &conflict) || len(changes.Definitions) != 0 || e.Catalog.State.Get(ref.Address) != old {
 		t.Fatal(changes, err)
@@ -298,7 +298,7 @@ func notNullProviderPublicationFences(t *testing.T, q string) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					if _, err = enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: ref.Epoch}); err != nil {
+					if _, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: ref.Epoch}); err != nil {
 						t.Fatal(err)
 					}
 				case "role":

@@ -471,7 +471,7 @@ func crosstabPreparedOwnership(t *testing.T, categories bool) {
 	}
 	children := append([]expr.Expr(nil), captured.Args...)
 	graph := binding.Resource.Root
-	var publication *core.FoldPublication
+	var publication *core.FoldPublish
 	if categories {
 		op, err := s.Acquire(t.Context())
 		if err != nil {
@@ -483,7 +483,7 @@ func crosstabPreparedOwnership(t *testing.T, categories bool) {
 			var environment core.PreparedEnvironment
 			environment, err = e.PreparedEnvironmentLocked(auth, true)
 			if err == nil {
-				publication, err = core.BeginFoldPublication(&definition.Description, definition.Body, environment, auth.Catalog, nil)
+				publication, err = core.BeginFoldPublish(&definition.Description, definition.Body, environment, auth.Catalog, nil)
 			}
 		}
 		e.Mu.Unlock()

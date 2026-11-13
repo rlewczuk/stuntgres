@@ -79,10 +79,10 @@ func ExecuteAlterView(e *core.Engine, scope *core.StatementScope, s *parser.Alte
 		}
 	}
 	if err == nil {
-		var prepared *core.PreparedCatalogPublication
+		var prepared *core.PreparedCatalogPublish
 		prepared, err = e.ValidateCatalogStage(scope.Op.Context(), stage)
 		if err == nil {
-			_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublicationToken{Epoch: ref.Epoch})
+			_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublishToken{Epoch: ref.Epoch})
 		}
 	}
 	if err == nil {
@@ -204,7 +204,7 @@ func ExecuteDropView(e *core.Engine, scope *core.StatementScope, s *parser.DropV
 	}
 	prepared, err := e.ValidateCatalogStage(scope.Op.Context(), stage)
 	if err == nil {
-		_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublicationToken{Epoch: epoch})
+		_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublishToken{Epoch: epoch})
 	}
 	if err != nil {
 		return core.Result{}, err

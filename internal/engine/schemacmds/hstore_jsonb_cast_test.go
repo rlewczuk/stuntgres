@@ -24,7 +24,7 @@ func TestHstoreJSONBCastMembership(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.PublishCatalogOperation(op, nil, publication, core.PublicationToken{Epoch: stage.Base.Epoch()}); err != nil {
+	if _, err := e.PublishCatalogOperation(op, nil, publication, core.PublishToken{Epoch: stage.Base.Epoch()}); err != nil {
 		t.Fatal(err)
 	}
 	view := e.CatalogRead()
@@ -103,7 +103,7 @@ func TestHstoreJSONBCastMembership(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := foreign.PublishCatalogOperation(foreignOp, nil, foreignPublication, core.PublicationToken{Epoch: foreignStage.Base.Epoch()}); err != nil {
+	if _, err := foreign.PublishCatalogOperation(foreignOp, nil, foreignPublication, core.PublishToken{Epoch: foreignStage.Base.Epoch()}); err != nil {
 		t.Fatal(err)
 	}
 	foreignCast, ok := foreign.CatalogRead().Cast(base.SQLType.ID(), sqltype.JSONB)

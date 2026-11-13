@@ -130,7 +130,7 @@ func TestNotNullAXGrantTimeDescriptorAndRetargetFence(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if _, err = enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: ref.Epoch}); err != nil {
+				if _, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: ref.Epoch}); err != nil {
 					t.Fatal(err)
 				}
 			case "shadow":
@@ -197,7 +197,7 @@ func TestNotNullCancellationDuringScanAndRevisionExhaustion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: ref.Epoch}); err != nil {
+	if _, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: ref.Epoch}); err != nil {
 		t.Fatal(err)
 	}
 	_, err = enginetest.Execute(e, context.Background(), enginetest.Statement(t, "ALTER TABLE t ALTER a SET NOT NULL"), nil)

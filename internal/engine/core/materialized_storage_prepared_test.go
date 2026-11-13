@@ -78,7 +78,7 @@ func TestMaterializedStoragePreparedOwnership(t *testing.T) {
 	if !found {
 		t.Fatal("analysis omitted actual materialized relation effective revision")
 	}
-	stale, err := core.BeginFoldPublication(&definition.Description, definition.Body, env, read, nil)
+	stale, err := core.BeginFoldPublish(&definition.Description, definition.Body, env, read, nil)
 	if err != nil || stale == nil {
 		t.Fatal(err)
 	}

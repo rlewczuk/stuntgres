@@ -100,7 +100,7 @@ func TestXMLSQLPreparedOwnership(t *testing.T) {
 			e.Mu.Unlock()
 			t.Fatal(err)
 		}
-		publication, err := core.BeginFoldPublication(&d, ast, env, auth.Catalog, nil)
+		publication, err := core.BeginFoldPublish(&d, ast, env, auth.Catalog, nil)
 		if err != nil {
 			e.Mu.Unlock()
 			t.Fatal(err)
@@ -113,7 +113,7 @@ func TestXMLSQLPreparedOwnership(t *testing.T) {
 			t.Fatal("rejected publication changed retained state", err)
 		}
 		e.Mu.Lock()
-		stale, err := core.BeginFoldPublication(&d, ast, env, auth.Catalog, nil)
+		stale, err := core.BeginFoldPublish(&d, ast, env, auth.Catalog, nil)
 		if err != nil {
 			e.Mu.Unlock()
 			t.Fatal(err)

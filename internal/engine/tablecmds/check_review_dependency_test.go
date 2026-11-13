@@ -82,7 +82,7 @@ func TestCheckReviewDependencyPrivateDeletionThenPublication(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, publicationErr := enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()})
+	_, publicationErr := enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
 	op, err := a.Acquire(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -136,7 +136,7 @@ func TestCheckReviewDependencyDeletionBetweenValidationAndPublication(t *testing
 	}
 	enginetest.SessionSQL(t, a, "DROP SEQUENCE s CASCADE")
 	before := e.CatalogRead().State()
-	if _, err = enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()}); err == nil {
+	if _, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: stage.Base.Epoch()}); err == nil {
 		t.Fatal("CREATE published a validated CHECK after its provider was removed")
 	}
 	if e.CatalogRead().State() != before {

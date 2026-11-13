@@ -72,7 +72,7 @@ func TestNumericSeriesCursor(t *testing.T) {
 					t.Fatal("mutated publication")
 				}
 			}
-			if len(cursor.current.Bits()) != 0 || len(cursor.stop.Bits()) != 0 || len(cursor.step.Bits()) != 0 || len(cursor.publication.coefficient.Bits()) != 0 {
+			if len(cursor.current.Bits()) != 0 || len(cursor.stop.Bits()) != 0 || len(cursor.step.Bits()) != 0 || len(cursor.publish.coefficient.Bits()) != 0 {
 				t.Fatal("retained scratch")
 			}
 		})

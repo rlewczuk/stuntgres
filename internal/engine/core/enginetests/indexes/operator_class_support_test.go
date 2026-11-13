@@ -97,7 +97,7 @@ func TestOperatorClassSupportExecution(t *testing.T) {
 				t.Fatal("custom built root", rows(root))
 			}
 			added := storage.RowVersion{Row: 5, Version: 5, Values: []sqltype.Value{value(0)}}
-			delta := &index.RowPublication{Store: store, Root: store.Versions, Next: append(append([]storage.RowVersion(nil), store.Versions...), added), Writes: []storage.RowVersion{added}, SingleSlot: -1}
+			delta := &index.RowPublish{Store: store, Root: store.Versions, Next: append(append([]storage.RowVersion(nil), store.Versions...), added), Writes: []storage.RowVersion{added}, SingleSlot: -1}
 			next, err := index.MergeIndexRoot(evaluation, parent, idx, root.Entries, delta, false, true, false, "", sqltype.OutputEnvironment{}, nil, nil)
 			if err != nil || !reflect.DeepEqual(rows(next), []ids.RowID{5, 2, 1, 4, 3}) {
 				t.Fatal("custom maintained root", next, err)

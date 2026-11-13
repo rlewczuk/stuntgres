@@ -142,7 +142,7 @@ func TestExtensionSchemaClosure(t *testing.T) {
 	before := e.CatalogRead()
 	prepared, err := e.ValidateCatalogStage(context.Background(), candidate)
 	if err == nil {
-		_, err = e.PublishCatalogOperation(op, nil, prepared, core.PublicationToken{Epoch: candidate.Base.Epoch()})
+		_, err = e.PublishCatalogOperation(op, nil, prepared, core.PublishToken{Epoch: candidate.Base.Epoch()})
 	}
 	var conflict catalog.Conflict
 	if !errors.As(err, &conflict) {

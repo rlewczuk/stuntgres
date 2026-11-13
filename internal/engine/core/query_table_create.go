@@ -236,7 +236,7 @@ func (e *Engine) publishQueryTable(scope *StatementScope, stage *CatalogStage) e
 			}
 			err = e.StageCatalogOverlay(scope, stage, scope.PendingCatalog().Clone())
 		} else {
-			_, err = e.PublishCatalogOperation(op, scope, prepared, PublicationToken{Epoch: stage.Base.Epoch()})
+			_, err = e.PublishCatalogOperation(op, scope, prepared, PublishToken{Epoch: stage.Base.Epoch()})
 		}
 	}
 	if err == nil && scope.cteInvocation == nil {

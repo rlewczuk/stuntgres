@@ -58,7 +58,7 @@ func renameInheritanceColumnLocked(e *core.Engine, scope *core.StatementScope, o
 	}
 	prepared, err := e.ValidateCatalogStage(op.Context(), stage)
 	if err == nil {
-		_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublicationToken{Epoch: auth.Catalog.Epoch()})
+		_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: auth.Catalog.Epoch()})
 	}
 	if err == nil {
 		scope.CompleteUtility()
@@ -97,7 +97,7 @@ func renameInheritanceConstraintLocked(e *core.Engine, scope *core.StatementScop
 	}
 	prepared, err := e.ValidateCatalogStage(op.Context(), stage)
 	if err == nil {
-		_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublicationToken{Epoch: auth.Catalog.Epoch()})
+		_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: auth.Catalog.Epoch()})
 	}
 	if err == nil {
 		scope.CompleteUtility()
@@ -130,7 +130,7 @@ func acquireInheritanceDefinitions(scope *core.StatementScope, root *catalog.Rel
 		}
 		for address, old := range captured {
 			current, _ := view.Relation(address)
-			if !table.InheritanceMarkerPublication(old, current) {
+			if !table.InheritanceMarkerPublish(old, current) {
 				return fail(ids.ErrCatalogReplaced)
 			}
 			if current != old {

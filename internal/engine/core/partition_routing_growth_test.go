@@ -102,7 +102,7 @@ func partitionRoutingCaptureTopologyGrowth(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()}); err != nil {
+			if _, err := enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: stage.Base.Epoch()}); err != nil {
 				t.Fatal(err)
 			}
 			current := e.Catalog.State.MustRelation(parent.Address())
@@ -204,7 +204,7 @@ func partitionRoutingGrowthFences(s *core.StatementScope, e *core.Engine, old *c
 		if err != nil {
 			return err
 		}
-		if _, err := enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()}); err != nil {
+		if _, err := enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: stage.Base.Epoch()}); err != nil {
 			return err
 		}
 	} else {

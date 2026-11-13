@@ -2,7 +2,7 @@
 
 The root is the composition layer: engine constructors, family statement dispatch,
 the engine factory, and `Reset`, `Dump` and `Restore`. Runtime state, admission,
-publication and transaction lifecycle belong to [`core`](core/README.md).
+the publish step and transaction lifecycle belong to [`core`](core/README.md).
 Statement families own their `*cmds` executors and hosts; lower packages own the
 decisions those executors orchestrate.
 
@@ -19,7 +19,7 @@ descriptors. The factory supplies template seeds and isolated Restore stages.
 
 `Reset(ctx, e)`, `Dump(ctx, e, dst)` and `Restore(ctx, e, src)` are composition
 functions over `*core.Engine`. Reset and Restore publish through core's catalog
-replacement API, not a separate publication path.
+replacement API, not a separate publish path.
 
 ## Hosts
 
@@ -32,7 +32,7 @@ the root keeps `restoreHost`, which implements `control.Host`.
 owns Dump's `Engine.Mu` capture window, the isolated restore stage and `restoreRun`.
 A hook's table position fixes its order within a phase. Replay repairs operate on
 the private stage and remain subject to ordinary identity, owner, dependency and
-publication fences. Names and metadata comments alone grant no replay authority.
+publish fences. Names and metadata comments alone grant no replay authority.
 
 Registered executable prerequisites select authentic destination tokens by logical
 registration identity and version; callbacks and physical session resources are

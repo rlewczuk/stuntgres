@@ -178,7 +178,7 @@ func TestFDWSQLValidatorJournalOwnership(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if _, err := e.PublishCatalogOperation(op, scope, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()}); err != nil {
+				if _, err := e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: stage.Base.Epoch()}); err != nil {
 					t.Fatal(err)
 				}
 				journal := scope.Catalog

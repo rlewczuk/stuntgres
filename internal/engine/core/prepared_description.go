@@ -24,7 +24,7 @@ type Description struct {
 	Regtypes         *regobj.Analysis
 	Analysis         *Analysis
 	Folds            *PreparedFolds
-	FoldPlanning     *FoldPublication // Candidate-only; never published.
+	FoldPlanning     *FoldPublish // Candidate-only; never published.
 	PlanOwner        ids.SessionToken
 	PlanGeneration   uint64
 	RefreshTemporals bool // Candidate-only request; never published in a description.

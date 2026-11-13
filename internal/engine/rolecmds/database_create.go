@@ -159,7 +159,7 @@ func createDatabaseTarget(e *core.Engine, ctx context.Context, scope *core.State
 	}
 	scope.Op.Session.Mu.Lock()
 	defer scope.Op.Session.Mu.Unlock()
-	if err := core.PublicationOperationLocked(e, scope.Op); err != nil {
+	if err := core.PublishOperationLocked(e, scope.Op); err != nil {
 		return core.Result{}, err
 	}
 	if scope.TxRef != (ids.TxRef{}) && scope.TxRef.Epoch() != e.Catalog.State.Epoch() {

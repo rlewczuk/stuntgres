@@ -32,7 +32,7 @@ func explainRejectFoldPublication(t *testing.T, e *core.Engine, s *session.Sessi
 		t.Fatal(err)
 	}
 	owner, accepted := description.Folds, description.Folds.Current()
-	publication, err := core.BeginFoldPublication(description, statement, environment, auth.Catalog, nil)
+	publication, err := core.BeginFoldPublish(description, statement, environment, auth.Catalog, nil)
 	if publication != nil || !errors.Is(err, ids.ErrCatalogReplaced) || description.Folds != owner || owner.Live() || owner.Current().Generation != accepted.Generation || len(owner.Current().Entries) != 0 {
 		t.Fatal("EXPLAIN admitted a real child fold publication", publication, err)
 	}

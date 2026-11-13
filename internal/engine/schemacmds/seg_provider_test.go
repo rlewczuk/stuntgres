@@ -40,7 +40,7 @@ func segProviderInstalled(t *testing.T) (*core.Engine, *session.Operation, *cata
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = e.PublishCatalogOperation(op, nil, publication, core.PublicationToken{Epoch: stage.Base.Epoch()}); err != nil {
+	if _, err = e.PublishCatalogOperation(op, nil, publication, core.PublishToken{Epoch: stage.Base.Epoch()}); err != nil {
 		t.Fatal(err)
 	}
 	v := e.CatalogRead()
@@ -216,7 +216,7 @@ func TestSegProviderRemap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = target.PublishCatalogOperation(op, nil, publication, core.PublicationToken{Epoch: stage.Base.Epoch()}); err != nil {
+	if _, err = target.PublishCatalogOperation(op, nil, publication, core.PublishToken{Epoch: stage.Base.Epoch()}); err != nil {
 		t.Fatal(err)
 	}
 	view := target.CatalogRead()

@@ -266,10 +266,10 @@ func publishRelationChangeLocked(e *core.Engine, scope *core.StatementScope, aut
 	}
 	err := stage.Replace(change.Next)
 	if err == nil {
-		var prepared *core.PreparedCatalogPublication
+		var prepared *core.PreparedCatalogPublish
 		prepared, err = e.ValidateCatalogStage(scope.Op.Context(), stage)
 		if err == nil {
-			_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublicationToken{Epoch: change.Ref.Epoch})
+			_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublishToken{Epoch: change.Ref.Epoch})
 		}
 	}
 	if err != nil {

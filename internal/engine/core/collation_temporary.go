@@ -208,7 +208,7 @@ func (e *Engine) removeTemporaryNamespaceCandidate(session *session.Session, bas
 	if err != nil {
 		return false, err
 	}
-	_, err = e.PublishCatalogOperation(op, scope, prepared, PublicationToken{Epoch: base.Epoch()})
+	_, err = e.PublishCatalogOperation(op, scope, prepared, PublishToken{Epoch: base.Epoch()})
 	if err == nil {
 		scope.CompleteUtility()
 	}

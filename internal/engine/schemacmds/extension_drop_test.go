@@ -198,7 +198,7 @@ func TestExtensionDropPublication(t *testing.T) {
 				owner := extensionDropUnitConsumer(t, e, peer, consumer, target)
 				before := e.CatalogRead()
 				unchanged := extensionDropUnitStorage(t, e)
-				_, err = e.PublishCatalogOperation(op, nil, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()})
+				_, err = e.PublishCatalogOperation(op, nil, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
 				extensionDropUnitRejected(t, e, before, ext, owner, err)
 				unchanged()
 			})
@@ -381,7 +381,7 @@ func TestExtensionDropPublicationCandidate(t *testing.T) {
 				extensionDropUnitCaptured(t, stage.Sequence.IdentityDependencyList(), target)
 				if control == "unrelated" {
 					domainUnitTable(t, e, op, "CREATE TABLE ext_drop_unrelated(v integer)")
-					if _, err := e.PublishCatalogOperation(op, nil, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()}); err != nil {
+					if _, err := e.PublishCatalogOperation(op, nil, prepared, core.PublishToken{Epoch: stage.Base.Epoch()}); err != nil {
 						t.Fatal("unrelated peer publication rejected", err)
 					}
 					return
@@ -455,7 +455,7 @@ func TestExtensionDropPublicationCandidate(t *testing.T) {
 					}
 					domainUnitPublish(t, e, changed)
 					before := e.CatalogRead()
-					_, err = enginetest.PublishCatalog(e, stalePrepared, core.PublicationToken{Epoch: stale.Base.Epoch()})
+					_, err = enginetest.PublishCatalog(e, stalePrepared, core.PublishToken{Epoch: stale.Base.Epoch()})
 					extensionDropUnitRejected(t, e, before, ext, before.Get(owner.Address()), err)
 					return
 				}

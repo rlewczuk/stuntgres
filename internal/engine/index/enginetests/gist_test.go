@@ -153,7 +153,7 @@ func TestGiSTLogicalMembership(t *testing.T) {
 				t.Fatal("canceled build changed predecessor", err)
 			}
 			idx := &catalog.Relation{SQLIndex: def}
-			publication := &index.RowPublication{Writes: []storage.RowVersion{{Row: 1, Version: 4, Base: 1, Born: 2, Values: []sqltype.Value{sqltype.Null(typ)}}, {Row: 4, Version: 5, Born: 2, Values: []sqltype.Value{value}}}, SingleSlot: -1}
+			publication := &index.RowPublish{Writes: []storage.RowVersion{{Row: 1, Version: 4, Base: 1, Born: 2, Values: []sqltype.Value{sqltype.Null(typ)}}, {Row: 4, Version: 5, Born: 2, Values: []sqltype.Value{value}}}, SingleSlot: -1}
 			next, err := index.MergeIndexRoot(eval, parent, idx, root.Entries, publication, true, true, false, "public", sqltype.OutputEnvironment{}, nil, nil)
 			if err != nil {
 				t.Fatal(err)

@@ -121,7 +121,7 @@ func TestStatisticsObjectPublicationCancellation(t *testing.T) {
 		t.Fatal(err)
 	}
 	cancel()
-	if _, err = e.PublishCatalogOperation(op, nil, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()}); !errors.Is(err, context.Canceled) || e.CatalogRead().State() != before.State() {
+	if _, err = e.PublishCatalogOperation(op, nil, prepared, core.PublishToken{Epoch: stage.Base.Epoch()}); !errors.Is(err, context.Canceled) || e.CatalogRead().State() != before.State() {
 		t.Fatal("canceled statistics published", err)
 	}
 }
@@ -152,7 +152,7 @@ func TestStatisticsObjectPublicationRevisionFence(t *testing.T) {
 	defer e.DiscardCatalogStage(winner)
 	enginetest.PublishOperationStage(t, e, op, winner)
 	incumbent := e.CatalogRead()
-	if _, err = e.PublishCatalogOperation(op, nil, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()}); err == nil {
+	if _, err = e.PublishCatalogOperation(op, nil, prepared, core.PublishToken{Epoch: stage.Base.Epoch()}); err == nil {
 		t.Fatal("stale input statistics published")
 	}
 	if e.CatalogRead().State() != incumbent.State() {
@@ -176,7 +176,7 @@ func TestStatisticsObjectPublicationConcurrentSource(t *testing.T) {
 	var admission sync.Once
 	e.Catalog.Providers[ids.StatisticExtClassID] = alterDropProvider{original, func() { admission.Do(func() { close(entered); <-release }) }}
 	type statisticsPublicationResult struct {
-		prepared *core.PreparedCatalogPublication
+		prepared *core.PreparedCatalogPublish
 		err      error
 	}
 	finished := make(chan statisticsPublicationResult, 1)
@@ -217,7 +217,7 @@ func TestStatisticsObjectPublicationConcurrentSource(t *testing.T) {
 	result := <-finished
 	joined = true
 	if result.err == nil {
-		_, result.err = e.PublishCatalogOperation(op, nil, result.prepared, core.PublicationToken{Epoch: stage.Base.Epoch()})
+		_, result.err = e.PublishCatalogOperation(op, nil, result.prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
 	}
 	if result.err == nil || e.CatalogRead().State() != incumbent.State() {
 		t.Fatal("concurrent source revision crossed statistics publication fence", result.err)

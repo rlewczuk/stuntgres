@@ -93,9 +93,9 @@ func ConvertOwnedExecute(t testing.TB, e *core.Engine, s *session.Session, ast p
 	}
 }
 
-// ConvertRejectPublication cancels a private fold publication of ast and requires the accepted
+// ConvertRejectPublish cancels a private fold publication of ast and requires the accepted
 // generation and backing to stay unchanged.
-func ConvertRejectPublication(t testing.TB, e *core.Engine, s *session.Session, ast parser.Statement, d core.Description, accepted exec.AcceptedFolds) {
+func ConvertRejectPublish(t testing.TB, e *core.Engine, s *session.Session, ast parser.Statement, d core.Description, accepted exec.AcceptedFolds) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -127,7 +127,7 @@ func ConvertRejectPublication(t testing.TB, e *core.Engine, s *session.Session, 
 		scope.Finish(err)
 		t.Fatal(err)
 	}
-	publication, err := core.BeginFoldPublication(&local, ast, environment, auth.Catalog, nil)
+	publication, err := core.BeginFoldPublish(&local, ast, environment, auth.Catalog, nil)
 	if err != nil {
 		e.Mu.Unlock()
 		scope.Finish(err)
@@ -320,7 +320,7 @@ func SnowballRejectedFold(t testing.TB, e *core.Engine, s *session.Session, ast 
 		scope.Finish(err)
 		t.Fatal(err)
 	}
-	publication, err := core.BeginFoldPublication(&local, ast, environment, auth.Catalog, nil)
+	publication, err := core.BeginFoldPublish(&local, ast, environment, auth.Catalog, nil)
 	if err != nil {
 		e.Mu.Unlock()
 		scope.Finish(err)

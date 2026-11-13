@@ -33,5 +33,5 @@ handles, grants and session state are never imported.
 
 External `typecmds_test` tests use composed engines, controls and `enginetest`.
 Schema-staged type fixtures live with schemacmds; core tests cover real generation
-and publication ownership. Public SQL belongs to `reference/types` and
+and publish ownership. Public SQL belongs to `reference/types` and
 `reference/domain_types` under [docs/TESTING.md](../../../docs/TESTING.md).

@@ -43,7 +43,7 @@ func currentInheritanceRelationshipLocked(s *core.StatementScope, e *core.Engine
 		return auth, nil, ids.ErrCatalogReplaced
 	}
 	actual, exists := auth.Catalog.Relation(capture.Ref.Address)
-	if lookupErr != nil || lexicalErr != nil || ref != capture.Ref || !exists || capture.Ref.Domain() != e.Catalog.Domain || capture.Ref.Epoch != auth.Catalog.Epoch() || !table.InheritanceMarkerPublication(capture.Relation, actual) {
+	if lookupErr != nil || lexicalErr != nil || ref != capture.Ref || !exists || capture.Ref.Domain() != e.Catalog.Domain || capture.Ref.Epoch != auth.Catalog.Epoch() || !table.InheritanceMarkerPublish(capture.Relation, actual) {
 		return auth, nil, ids.ErrCatalogReplaced
 	}
 	return auth, actual, nil
@@ -99,7 +99,7 @@ func inheritanceRelationshipCandidate(s *core.StatementScope, stage *core.Catalo
 		if !exists {
 			return nil, ids.ErrCatalogReplaced
 		}
-		if _, staged := stage.Find(capture.Ref.Address); !staged && parent != capture.Relation && table.InheritanceMarkerPublication(parent, capture.Relation) {
+		if _, staged := stage.Find(capture.Ref.Address); !staged && parent != capture.Relation && table.InheritanceMarkerPublish(parent, capture.Relation) {
 			// Consume the genuine intervening marker, rather than issuing a
 			// second first-child marker from the stage's older base snapshot.
 			if err := stage.ConsumeInheritanceMarkerReceipt(capture); err != nil {

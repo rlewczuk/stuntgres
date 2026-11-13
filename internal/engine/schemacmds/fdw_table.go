@@ -191,6 +191,6 @@ func executeForeignTableAlter(e *core.Engine, scope *core.StatementScope, s *par
 		return core.Result{}, err
 	}
 	stage.RecordDDLCommand("ALTER FOREIGN TABLE", ref.Address)
-	_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublicationToken{Epoch: ref.Epoch})
+	_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublishToken{Epoch: ref.Epoch})
 	return core.Result{}, err
 }

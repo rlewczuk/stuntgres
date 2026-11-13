@@ -252,7 +252,7 @@ func TestPGInitPrivsProviderDefaultPublication(t *testing.T) {
 			if before.State().DefaultACL(key) == record {
 				t.Fatal("race fixture did not advance the observed default")
 			}
-			_, err = e.PublishCatalogOperation(op, nil, pending, core.PublicationToken{Epoch: stage.Base.Epoch()})
+			_, err = e.PublishCatalogOperation(op, nil, pending, core.PublishToken{Epoch: stage.Base.Epoch()})
 			var conflict catalog.Conflict
 			if !errors.As(err, &conflict) {
 				t.Fatal("stale installation publication did not conflict", err)

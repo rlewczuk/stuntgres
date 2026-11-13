@@ -19,7 +19,7 @@ import (
 // The DDL owner supplies its immutable pre-mutation read and checked private
 // successor. Returned descriptors must join that same stage or all be discarded.
 // No executable value, row, physical index entry or retained source is changed.
-func RefreshStoredScalarRoutine(source, target catalog.Read, before, after *catalog.Procedure, revision func() (ids.DefinitionRevision, error)) (*ScalarRoutinePublication, error) {
+func RefreshStoredScalarRoutine(source, target catalog.Read, before, after *catalog.Procedure, revision func() (ids.DefinitionRevision, error)) (*ScalarRoutinePublish, error) {
 	if source.State() == nil || target.State() == nil || source.Owner() == nil || source.Owner() != target.Owner() ||
 		source.Owner().Domain == nil || source.Owner().Principals == nil || source.Epoch() != target.Epoch() ||
 		before == nil || after == nil || before == after || revision == nil {
@@ -93,10 +93,10 @@ func RefreshStoredScalarRoutine(source, target catalog.Read, before, after *cata
 			}
 		}
 	}
-	publication := &ScalarRoutinePublication{source: source, completed: completed, descriptors: changed, before: before, after: after}
+	publication := &ScalarRoutinePublish{source: source, completed: completed, descriptors: changed, before: before, after: after}
 	for _, descriptor := range changed {
 		relation := descriptor.(*catalog.Relation)
-		relation.ScalarPublication = publication
+		relation.ScalarPublish = publication
 	}
 	return publication, nil
 }

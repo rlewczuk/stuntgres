@@ -38,7 +38,7 @@ func (h *statementHost) ExportSnapshot() (string, error) {
 	defer e.Mu.Unlock()
 	s.Op.Session.Mu.Lock()
 	defer s.Op.Session.Mu.Unlock()
-	if err := PublicationOperationLocked(e, s.Op); err != nil {
+	if err := PublishOperationLocked(e, s.Op); err != nil {
 		return "", err
 	}
 	if t.Ref != s.TxRef || s.TxRef.Epoch() != e.Catalog.State.Epoch() {
@@ -108,7 +108,7 @@ func (s *StatementScope) importSnapshot(token string) error {
 	defer e.Mu.Unlock()
 	s.Op.Session.Mu.Lock()
 	defer s.Op.Session.Mu.Unlock()
-	if err := PublicationOperationLocked(e, s.Op); err != nil {
+	if err := PublishOperationLocked(e, s.Op); err != nil {
 		return err
 	}
 	if t.Ref != s.TxRef || t.Ref.Epoch() != e.Catalog.State.Epoch() {

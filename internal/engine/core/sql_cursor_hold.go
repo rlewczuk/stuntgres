@@ -273,7 +273,7 @@ func (s *StatementScope) materializeHeldCursor(c *sqlCursor) (err error) {
 	}
 	// Typed values/schema are already owned. Rendering maps belong to the
 	// eventual FETCH's current presentation, never to commit materialization.
-	if err = s.sessionPublicationPreflight(); err != nil {
+	if err = s.sessionPublishPreflight(); err != nil {
 		return err
 	}
 	if frame != nil {
@@ -356,7 +356,7 @@ func (s *StatementScope) fetchHeldCursor(c *sqlCursor, fetch *parser.FetchCursor
 			return Result{}, err
 		}
 	}
-	if err = s.sessionPublicationPreflight(); err != nil {
+	if err = s.sessionPublishPreflight(); err != nil {
 		return Result{}, err
 	}
 	result.Count = moved

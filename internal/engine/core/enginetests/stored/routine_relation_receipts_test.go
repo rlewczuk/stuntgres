@@ -25,7 +25,7 @@ func TestRoutineScalarRelationPublicationReceipts(t *testing.T) {
 	enginetest.SessionSQL(t, s, "CREATE OR REPLACE FUNCTION receipt_value() RETURNS integer RETURN 11")
 	view := e.CatalogRead()
 	current := transformStoredRelation(t, view, "receipt_rows")
-	if !stored.ScalarRelationSuccessor(view, original, current) || !stored.ScalarRelationSuccessor(view, first, current) || original.ScalarPublication != nil {
+	if !stored.ScalarRelationSuccessor(view, original, current) || !stored.ScalarRelationSuccessor(view, first, current) || original.ScalarPublish != nil {
 		t.Fatal("exact complete chain lost source ownership")
 	}
 	if stored.ScalarRelationSuccessor(firstView, current, first) || stored.ScalarRelationSuccessor(view, current, first) {
@@ -41,12 +41,12 @@ func TestRoutineScalarRelationPublicationReceipts(t *testing.T) {
 				next = &copy
 				state.SetDescriptor(copy.Address(), next)
 			case "copied-receipt":
-				receipt := *(current.ScalarPublication.(*stored.ScalarRoutinePublication))
-				copy.ScalarPublication = &receipt
+				receipt := *(current.ScalarPublish.(*stored.ScalarRoutinePublish))
+				copy.ScalarPublish = &receipt
 				next = &copy
 				state.SetDescriptor(copy.Address(), next)
 			case "missing-link":
-				copy.ScalarPublication = nil
+				copy.ScalarPublish = nil
 				next = &copy
 				state.SetDescriptor(copy.Address(), next)
 			case "unrelated-revision":
@@ -87,7 +87,7 @@ func TestRoutineScalarRelationPublicationReceipts(t *testing.T) {
 	enginetest.SessionSQL(t, s, "ROLLBACK TO receipt_mark")
 	enginetest.SessionSQL(t, s, "CREATE OR REPLACE FUNCTION receipt_value() RETURNS integer RETURN 17")
 	for _, binding := range coreReceiptPrivateRelations(t, e, s) {
-		if binding.Name() == "receipt_rows" && binding.ScalarPublication == private.ScalarPublication {
+		if binding.Name() == "receipt_rows" && binding.ScalarPublish == private.ScalarPublish {
 			t.Fatal("rollback branch reused receipt")
 		}
 	}
@@ -105,7 +105,7 @@ func TestRoutineScalarRelationPublicationReceipts(t *testing.T) {
 	}
 	enginetest.SessionSQL(t, s, "RELEASE receipt_release")
 	enginetest.SessionSQL(t, s, "COMMIT")
-	if e.CatalogRead().Get(released.Address()) != released || !stored.ScalarRelationSuccessor(e.CatalogRead(), original, released) || current.Revision() >= released.Revision() || original.ScalarPublication != nil {
+	if e.CatalogRead().Get(released.Address()) != released || !stored.ScalarRelationSuccessor(e.CatalogRead(), original, released) || current.Revision() >= released.Revision() || original.ScalarPublish != nil {
 		t.Fatal("release/commit copied target or mutated source lineage")
 	}
 	enginetest.SessionSQL(t, s, "ALTER TABLE receipt_rows ADD COLUMN w integer")

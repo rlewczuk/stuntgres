@@ -222,9 +222,9 @@ func ginDictionaryFixture(t *testing.T, tokens int) ginFixture {
 	return f
 }
 
-func ginAdmissionDelta(t *testing.T, f ginFixture) *index.RowPublication {
+func ginAdmissionDelta(t *testing.T, f ginFixture) *index.RowPublish {
 	t.Helper()
-	return &index.RowPublication{Store: f.store, Root: f.store.Versions, SingleSlot: -1, Writes: []storage.RowVersion{{Row: 20, Version: 20, Values: []sqltype.Value{
+	return &index.RowPublish{Store: f.store, Root: f.store.Versions, SingleSlot: -1, Writes: []storage.RowVersion{{Row: 20, Version: 20, Values: []sqltype.Value{
 		ginInput(t, f.parent.Columns[0].Usage.Type, "{100000,100001,100001}"),
 		ginInput(t, f.parent.Columns[1].Usage.Type, "zebra:1"),
 	}}}}
@@ -288,7 +288,7 @@ func TestGINNonmaterializingMerge(t *testing.T) {
 			t.Fatal("same valid delta did not produce a materializing control", err)
 		}
 		ginWantRows(t, ginLookup(t, materialized.Gin.Columns[1], sqltype.GinToken{Lexeme: "zebra"}), 20)
-		deletion := &index.RowPublication{Store: large.store, Root: large.store.Versions, SingleSlot: -1, Deletion: &visibility.PrivateDeletes{Rows: map[ids.RowID]visibility.DeleteCandidate{1: {Row: 1, Version: 1}}}}
+		deletion := &index.RowPublish{Store: large.store, Root: large.store.Versions, SingleSlot: -1, Deletion: &visibility.PrivateDeletes{Rows: map[ids.RowID]visibility.DeleteCandidate{1: {Row: 1, Version: 1}}}}
 		if candidate, err := index.MergeGinIndexRoot(large.evaluation, large.parent, large.descriptor, large.root, deletion, true, false); candidate != nil || err != nil {
 			t.Fatal("nonmaterializing delete-only admission", candidate, err)
 		}
@@ -301,7 +301,7 @@ func TestGINNonmaterializingMerge(t *testing.T) {
 		measure := func(f ginFixture, mode string) int64 {
 			delta := ginAdmissionDelta(t, f)
 			if mode != "append" {
-				delta = &index.RowPublication{Store: f.store, Root: f.store.Versions, SingleSlot: -1}
+				delta = &index.RowPublish{Store: f.store, Root: f.store.Versions, SingleSlot: -1}
 				if mode == "delete" {
 					delta.Deletion = &visibility.PrivateDeletes{Rows: map[ids.RowID]visibility.DeleteCandidate{1: {Row: 1, Version: 1}}}
 				}

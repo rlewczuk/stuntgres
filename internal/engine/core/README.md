@@ -27,12 +27,12 @@ A Driver DSN owns one pointer-stable `DatabaseCluster`: shared metadata mutex,
 role authority and database registry. Local engines share those cluster inputs
 but own independent catalog domains, storage, visibility, replacement gates and
 session resources. Equal local numbers never authorize cross-database use.
-Shared publication prepares every affected immutable root before installation.
+The shared publish step prepares every affected immutable root before installation.
 
 Physical startup reserves an exact database/principal admission before callbacks;
 private maintenance/Restore sessions have distinct ownership and are not public
 connections. Database retirement drains exact-incarnation resources before its
-terminal publication. Template copying and native replacement remint local
+terminal publish step. Template copying and native replacement remint local
 ownership rather than importing sessions, handles or runtime monitoring history.
 
 ## Hosts
@@ -86,7 +86,7 @@ storage, header and catalog authority. Stable attributes, RowID, VersionID and
 lock resources are separate identities. Position hints never grant authority.
 
 `WriteStage` and catalog journals carry accepted rows, descriptor changes and
-index roots together. Finish is the statement publication/abort owner; explicit
+index roots together. Finish is the statement publish/abort owner; explicit
 transactions, savepoints, procedural checkpoints and PREPARE retain/transfer the
 same immutable roots. Failure installs no partial state. Sequence effects and
 explicit nontransactional maintenance retain their separate owner semantics.
@@ -100,14 +100,14 @@ actual stage/effect checkpoint, not a parallel undo journal.
 ## Prepared statements
 
 `Description` owns fixed parameter/result signatures and immutable analysis.
-Reanalysis and signature validation precede parameter import; accepted analysis
-publication is independent of importer success. Ordinary dependency validity and
+Reanalysis and signature validation precede parameter import; the accepted analysis
+publish step is independent of importer success. Ordinary dependency validity and
 executable fold lifetime are separate checks.
 
 Definitions, accepted typed folds and portals have distinct owners. Reanalysis
 builds private candidates and publishes only after current identity, path,
 dependency, type and provenance checks succeed. Current data and ACLs remain
-fresh; no retained artifact caches a permission or live host. Failed publication
+fresh; no retained artifact caches a permission or live host. A failed publish step
 preserves accepted generations and backing, and old detached rows remain valid.
 Portals retain only their accepted execution artifacts and release producer/frame
 resources at their own terminal boundary.
@@ -140,7 +140,7 @@ remain with their genuine retention owners.
 ## Function runtimes
 
 `functions` owns immutable recipes and argument demand; core runtime bodies own
-live authority, lexical environments, resources and publication. Nested SQL
+live authority, lexical environments, resources and the publish step. Nested SQL
 borrows the admitted statement and restores query/parameter/snapshot scratch on
 all exits. Runtime leaves expose focused capabilities rather than engine state.
 
@@ -163,7 +163,7 @@ Tests are external except pure units and area-owned `export_<area>_test.go`
 accessors. Keep test-only accessors with their declaring owner; family tests
 assert through exported APIs rather than core-private accessors. Composed tests
 retain genuine accepted artifacts to check identity/backing and rejected
-publication independently of SQL result equality.
+publish steps independently of SQL result equality.
 
 Fixtures acquire actual statement `Gate` admission before relation waits or
 runtime capabilities. Never recursively enter `Engine.Execute` while holding

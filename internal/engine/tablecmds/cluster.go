@@ -237,7 +237,7 @@ func clusterRelation(e *core.Engine, s *core.StatementScope, raw *parser.Cluster
 		}
 		prepared, err := e.ValidateCatalogStage(s.Op.Context(), stage)
 		if err == nil {
-			_, err = e.PublishCatalogOperation(s.Op, s, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()})
+			_, err = e.PublishCatalogOperation(s.Op, s, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
 		}
 		return err
 	})

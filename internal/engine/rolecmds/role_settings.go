@@ -119,7 +119,7 @@ func executeSettings(e *core.Engine, scope *core.StatementScope, s settingsReque
 			return core.Result{}, nil
 		}
 		op.Session.Mu.Lock()
-		err = core.PublicationOperationLocked(e, op)
+		err = core.PublishOperationLocked(e, op)
 		if err == nil && fresh.Database != nil {
 			err = e.FenceRoleSettingDatabaseLocked(op, fresh.Key.Database, fresh.Database)
 		}

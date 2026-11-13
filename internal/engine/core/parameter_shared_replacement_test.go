@@ -134,7 +134,7 @@ func TestParameterACLSharedReplacementFences(t *testing.T) {
 		if err := scope.Finish(nil); !errors.Is(err, ids.ErrCatalogReplaced) {
 			t.Fatal("pending existing revoke crossed replacement", err)
 		}
-		if _, err := enginetest.PublishCatalog(b, prepared, core.PublicationToken{Epoch: base.Epoch()}); !errors.Is(err, ids.ErrCatalogReplaced) {
+		if _, err := enginetest.PublishCatalog(b, prepared, core.PublishToken{Epoch: base.Epoch()}); !errors.Is(err, ids.ErrCatalogReplaced) {
 			t.Fatal("accepted old stage crossed replacement", err)
 		}
 		if base.Get(old.Address()) != old || old.Name() != "shared_unit.existing" {

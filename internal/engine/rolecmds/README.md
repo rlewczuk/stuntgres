@@ -1,13 +1,13 @@
 # internal/engine/rolecmds
 
 Role, privilege, ownership and database statement orchestration. `role`, `access`
-and `authorization` own decisions/algorithms; core owns runtime publication.
+and `authorization` own decisions/algorithms; core owns the runtime publish step.
 
 ## Layering
 
 Imports core and decision packages, never the root or another family.
 Composition is its production caller. Core retains authority capture, role locks,
-RoleStore, transaction overlays and cross-family relation ownership publication.
+RoleStore, transaction overlays and the cross-family relation ownership publish step.
 
 ## Entry points
 
@@ -30,8 +30,8 @@ from copying. Complete fallible preparation precedes atomic target registration.
 
 The executor delegates to core's exact-incarnation drain/retirement owner.
 Read-only/transaction/role admission precedes destructive work. Callbacks and
-terminal joins run outside metadata and replacement locks; failed prepublication
-retirement cannot silently adopt a same-name successor.
+terminal joins run outside metadata and replacement locks; failed retirement before
+the publish step cannot silently adopt a same-name successor.
 
 ## Testing
 

@@ -242,7 +242,7 @@ func TestTSParserStaging(t *testing.T) {
 	}
 	incumbent := e.CatalogRead()
 	cancel()
-	_, err = e.PublishCatalogOperation(cancelOp, nil, prepared, core.PublicationToken{Epoch: candidate.Base.Epoch()})
+	_, err = e.PublishCatalogOperation(cancelOp, nil, prepared, core.PublishToken{Epoch: candidate.Base.Epoch()})
 	if !errors.Is(err, context.Canceled) || e.CatalogRead().State() != incumbent.State() {
 		t.Fatal("canceled parser published", err)
 	}

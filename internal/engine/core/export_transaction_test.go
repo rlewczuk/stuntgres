@@ -94,7 +94,7 @@ func EnginePublishRows(x *Engine, op *session.Operation, ref ids.TxRef, writes m
 }
 
 // EnginePublishRowsPrepared calls x.publishRowsPrepared.
-func EnginePublishRowsPrepared(x *Engine, op *session.Operation, ref ids.TxRef, writes map[ids.ObjectAddress][]storage.RowVersion, deletes map[ids.ObjectAddress]*visibility.PrivateDeletes, c *session.Journal, authority *session.CatalogAuthority, phase *session.PreparedPublication, scope *StatementScope) error {
+func EnginePublishRowsPrepared(x *Engine, op *session.Operation, ref ids.TxRef, writes map[ids.ObjectAddress][]storage.RowVersion, deletes map[ids.ObjectAddress]*visibility.PrivateDeletes, c *session.Journal, authority *session.CatalogAuthority, phase *session.PreparedPublish, scope *StatementScope) error {
 	return x.publishRowsPrepared(op, ref, writes, deletes, c, authority, phase, scope)
 }
 
@@ -170,8 +170,8 @@ func OwnerHasForeign(t *session.TransactionOwner) bool {
 }
 
 // PublicationNeedsXID calls publicationNeedsXID.
-func PublicationNeedsXID(writes map[ids.ObjectAddress][]storage.RowVersion, deletes map[ids.ObjectAddress]*visibility.PrivateDeletes, c *session.Journal, phase *session.PreparedPublication) bool {
-	return publicationNeedsXID(writes, deletes, c, phase)
+func PublicationNeedsXID(writes map[ids.ObjectAddress][]storage.RowVersion, deletes map[ids.ObjectAddress]*visibility.PrivateDeletes, c *session.Journal, phase *session.PreparedPublish) bool {
+	return publishNeedsXID(writes, deletes, c, phase)
 }
 
 // EngineBeginLocked calls x.beginLocked.

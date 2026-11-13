@@ -110,7 +110,7 @@ func ExecuteCreateView(e *core.Engine, scope *core.StatementScope, createView *p
 		}
 		return core.Result{}, nil
 	}
-	_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublicationToken{Epoch: base.Epoch()})
+	_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: base.Epoch()})
 	if err == nil {
 		scope.CompleteUtility()
 	}

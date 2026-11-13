@@ -71,12 +71,12 @@ func SetDatabaseClusterNotificationHead(x *DatabaseCluster, v *session.Notificat
 
 // EngineJournalRolePublicationLocked calls x.journalRolePublicationLocked.
 func EngineJournalRolePublicationLocked(x *Engine, c *session.Journal, materialize bool) (*access.RoleRecord, error) {
-	return x.journalRolePublicationLocked(c, materialize)
+	return x.journalRolePublishLocked(c, materialize)
 }
 
 // EnginePublicationRolesLocked calls x.publicationRolesLocked.
 func EnginePublicationRolesLocked(x *Engine, ctx context.Context, c *session.Journal) (*session.Journal, error) {
-	return x.publicationRolesLocked(ctx, c)
+	return x.publishRolesLocked(ctx, c)
 }
 
 // EngineRoleSessionCountLocked calls x.roleSessionCountLocked.

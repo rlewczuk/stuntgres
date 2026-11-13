@@ -223,7 +223,7 @@ func ownershipUnitPublish(t *testing.T, e *core.Engine, stage *core.CatalogStage
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = publishCatalog(e, p, core.PublicationToken{Epoch: stage.Base.Epoch()}); err != nil {
+	if _, err = publishCatalog(e, p, core.PublishToken{Epoch: stage.Base.Epoch()}); err != nil {
 		t.Fatal(err)
 	}
 }

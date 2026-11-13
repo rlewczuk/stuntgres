@@ -334,16 +334,16 @@ func pgLocksUnitAssignmentRoute(t *testing.T, route string) {
 		next := *d
 		next.ObjectRevision++
 		if err = stage.Replace(&next); err == nil {
-			var publication *core.PreparedCatalogPublication
+			var publication *core.PreparedCatalogPublish
 			publication, err = e.ValidateCatalogStage(context.Background(), stage)
 			if err == nil {
-				_, err = e.PublishCatalogOperation(op, scope, publication, core.PublicationToken{Epoch: ref.Epoch})
+				_, err = e.PublishCatalogOperation(op, scope, publication, core.PublishToken{Epoch: ref.Epoch})
 			}
 		}
 	case "prepare":
 		core.EnginePreparedRef(e).ReserveLocked()
 		entry := &session.PreparedTransaction{Ref: ticket.Ref(), Ticket: ticket, GID: "pg_locks_unit_prepare"}
-		err = core.EnginePublishRowsPrepared(e, op, ticket.Ref(), nil, nil, nil, nil, &session.PreparedPublication{Entry: entry, Preparing: true, Origin: scope.Owner}, scope)
+		err = core.EnginePublishRowsPrepared(e, op, ticket.Ref(), nil, nil, nil, nil, &session.PreparedPublish{Entry: entry, Preparing: true, Origin: scope.Owner}, scope)
 		if err == nil {
 			e.Locks.DetachPrepared(ticket)
 		}

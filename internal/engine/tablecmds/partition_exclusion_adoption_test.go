@@ -62,7 +62,7 @@ func TestPartitionExclusionAdoptionPublication(t *testing.T) {
 				cancel()
 			}
 			before := indexMaintenanceCapture(e)
-			_, err = publishCatalog(e, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()})
+			_, err = publishCatalog(e, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
 			if change == "cancel" {
 				if !errors.Is(err, context.Canceled) {
 					t.Fatal("cancellation published candidate", err)
@@ -90,7 +90,7 @@ func TestPartitionExclusionAdoptionPublication(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := publishCatalog(e, healthy, core.PublicationToken{Epoch: retry.Base.Epoch()}); err != nil {
+			if _, err := publishCatalog(e, healthy, core.PublishToken{Epoch: retry.Base.Epoch()}); err != nil {
 				t.Fatal("healthy retry", err)
 			}
 			if got := e.CatalogRead().MustRelation(roleTableRef(t, e, "leaf").Address).Constraints.Exclusion; len(got) != 1 || got[0].Index != child || got[0].IsLocal || !got[0].NoInherit {
@@ -141,7 +141,7 @@ func TestPartitionExclusionAdoptionReplay(t *testing.T) {
 	defer e.DiscardCatalogStage(stale)
 	prepared, err := e.ValidateCatalogStage(context.Background(), stale)
 	if err == nil {
-		_, err = publishCatalog(e, prepared, core.PublicationToken{Epoch: before.Epoch()})
+		_, err = publishCatalog(e, prepared, core.PublishToken{Epoch: before.Epoch()})
 	}
 	if err == nil {
 		t.Fatal("retired epoch accepted")
@@ -188,7 +188,9 @@ func partitionExclusionAdoptionIneligible(t *testing.T) {
 				}
 			}
 			auth, err := core.OperationAuthorization(op)
-			if err != nil { t.Fatal(err) }
+			if err != nil {
+				t.Fatal(err)
+			}
 			e.Mu.Lock()
 			fresh, err := index.StagePartitionIndexChild(tablecmds.TableHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}, auth, before.MustRelation(parent.SQLIndex.Parent), parent, table, true)
 			e.Mu.Unlock()

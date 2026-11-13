@@ -205,11 +205,11 @@ func TestGINJSONBMaintenance(t *testing.T) {
 	if !f.root.Gin.Columns[0].Binding.Same(f.root.Gin.Columns[0].Binding) {
 		t.Fatal("binding identity")
 	}
-	add := func(text string, pending bool) (*storage.IndexRoot, *index.RowPublication) {
+	add := func(text string, pending bool) (*storage.IndexRoot, *index.RowPublish) {
 		t.Helper()
 		value := ginInput(t, jsonb, text)
 		row := storage.RowVersion{Row: 100, Version: 100, Values: []sqltype.Value{value}, IndexOutputs: map[ids.ObjectAddress]storage.IndexOutput{f.descriptor.Address(): {Index: f.descriptor, Member: true, Keys: []sqltype.Value{value}, GinPending: pending}}}
-		publication := &index.RowPublication{Writes: []storage.RowVersion{row}, Root: f.store.Versions, Store: f.store, SingleSlot: -1}
+		publication := &index.RowPublish{Writes: []storage.RowVersion{row}, Root: f.store.Versions, Store: f.store, SingleSlot: -1}
 		root, err := index.MergeGinIndexRoot(f.evaluation, f.parent, f.descriptor, f.root, publication, false, true)
 		if err != nil {
 			t.Fatal(err)

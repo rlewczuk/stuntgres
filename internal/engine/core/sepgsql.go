@@ -291,7 +291,7 @@ func (s *StatementScope) invokeSepgsql(d *catalog.Procedure, frame *proc.Frame, 
 		if err != nil {
 			return sqltype.Value{}, err
 		}
-		_, err = e.PublishCatalogOperation(op, s, prepared, PublicationToken{Epoch: stage.Base.Epoch()})
+		_, err = e.PublishCatalogOperation(op, s, prepared, PublishToken{Epoch: stage.Base.Epoch()})
 		if err != nil {
 			return sqltype.Value{}, err
 		}

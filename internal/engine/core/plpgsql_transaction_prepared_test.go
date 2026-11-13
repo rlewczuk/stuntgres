@@ -96,7 +96,7 @@ func transactionPreparedOwnership(t *testing.T) {
 		op.Done()
 		t.Fatal(err)
 	}
-	publication, err := core.BeginFoldPublication(&definition.Description, definition.Body, environment, auth.Catalog, nil)
+	publication, err := core.BeginFoldPublish(&definition.Description, definition.Body, environment, auth.Catalog, nil)
 	e.Mu.Unlock()
 	op.Done()
 	if err != nil || publication == nil {

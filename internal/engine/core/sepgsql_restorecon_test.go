@@ -521,7 +521,7 @@ func TestSepgsqlSimulationRestoreconPublicationFences(t *testing.T) {
 			}
 			current := e.CatalogRead()
 			currentLabels := current.State().SecurityLabelRoot()
-			_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublicationToken{Epoch: before.Epoch()})
+			_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: before.Epoch()})
 			if change == "publish" {
 				if err != nil {
 					t.Fatal("genuine atomic relabel publication", err)

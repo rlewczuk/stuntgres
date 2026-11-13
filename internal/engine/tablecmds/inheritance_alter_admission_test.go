@@ -235,7 +235,7 @@ func TestInheritanceAlterAdmissionGrowth(t *testing.T) {
 	g := inheritanceAlterGrandchild(t, e, c)
 	grown := e.CatalogRead()
 	currentChild := grown.MustRelation(c.Address())
-	if currentChild == c || !currentChild.History.HasSubclasses || currentChild.History.SubclassPredecessor != c || currentChild.Revision() != currentChild.History.SubclassPublication || !table.InheritanceMarkerPublication(c, currentChild) {
+	if currentChild == c || !currentChild.History.HasSubclasses || currentChild.History.SubclassPredecessor != c || currentChild.Revision() != currentChild.History.SubclassPublish || !table.InheritanceMarkerPublish(c, currentChild) {
 		t.Fatal("first-grandchild publication was not the actual narrow marker copy")
 	}
 	if grown.Epoch() != beforeGrowth.Epoch() {
@@ -288,7 +288,7 @@ func TestInheritanceAlterAdmissionReplacement(t *testing.T) {
 	state := inheritanceAlterPending(t, command, c)
 	g := inheritanceAlterGrandchild(t, e, c)
 	marker := e.CatalogRead().MustRelation(c.Address())
-	if !table.InheritanceMarkerPublication(c, marker) {
+	if !table.InheritanceMarkerPublish(c, marker) {
 		t.Fatal("fixture failed to publish genuine first-child marker")
 	}
 	// A subsequent actual metadata publication keeps the marker's fields but is
@@ -303,7 +303,7 @@ func TestInheritanceAlterAdmissionReplacement(t *testing.T) {
 	queryCreatePublish(t, e, stage)
 	stable := e.CatalogRead()
 	stores := maps.Clone(e.Storage.Relations)
-	if table.InheritanceMarkerPublication(c, &later) {
+	if table.InheritanceMarkerPublish(c, &later) {
 		t.Fatal("subsequent mutation laundered the first-child marker")
 	}
 	holder.Finish(nil)

@@ -73,7 +73,7 @@ func executeForeignImport(e *core.Engine, scope *core.StatementScope, s *parser.
 	if err != nil {
 		return core.Result{}, err
 	}
-	_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()})
+	_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
 	return core.Result{}, err
 }
 

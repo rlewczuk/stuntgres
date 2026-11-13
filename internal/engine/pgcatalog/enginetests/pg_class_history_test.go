@@ -102,7 +102,7 @@ func TestPgClassSubclassReplacement(t *testing.T) {
 	view, parent := pgClassHistoryCatalog(e)
 	child := &catalog.Relation{ObjectAddress: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 200101}, Inheritance: &catalog.TableInheritance{Parents: inheritanceUnitParents(parent.Address())}}
 	view.State().SetDescriptor(child.Address(), child)
-	history := &catalog.Relation{ObjectAddress: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 200102}, History: catalog.PublicationHistory{HasSubclasses: true}, Owner: e.RoleStore.Domain.Principal(authorization.BootstrapPrincipalID)}
+	history := &catalog.Relation{ObjectAddress: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 200102}, History: catalog.PublishHistory{HasSubclasses: true}, Owner: e.RoleStore.Domain.Principal(authorization.BootstrapPrincipalID)}
 	view.State().SetDescriptor(history.Address(), history)
 	if err := catalog.NormalizeReplacementSubclassHistory(context.Background(), view); err != nil {
 		t.Fatal(err)

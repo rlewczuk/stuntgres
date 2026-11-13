@@ -172,7 +172,7 @@ func TestConversionDescriptorCancellationAndBatchAtomicity(t *testing.T) {
 		t.Fatal(err)
 	}
 	cancel()
-	if _, err = enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: before.Epoch()}); !errors.Is(err, context.Canceled) || e.CatalogRead().State() != before.State() {
+	if _, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: before.Epoch()}); !errors.Is(err, context.Canceled) || e.CatalogRead().State() != before.State() {
 		t.Fatal("final cancellation published conversion", err)
 	}
 }

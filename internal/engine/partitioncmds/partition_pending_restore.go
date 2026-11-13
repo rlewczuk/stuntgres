@@ -131,6 +131,6 @@ func ImportPendingDetaches(e *core.Engine, ctx context.Context, op *session.Oper
 	if err != nil {
 		return err
 	}
-	_, err = e.PublishCatalogOperation(op, nil, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()})
+	_, err = e.PublishCatalogOperation(op, nil, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
 	return err
 }

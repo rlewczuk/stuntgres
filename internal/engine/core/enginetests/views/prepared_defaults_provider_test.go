@@ -103,7 +103,7 @@ func TestPreparedAcceptedDefaultCurrentProvider(t *testing.T) {
 					switch kind {
 					case "missing-relation-link":
 						next := *auth.Catalog.MustRelation(ref.Address)
-						next.ScalarPublication = nil
+						next.ScalarPublish = nil
 						state.SetDescriptor(next.Address(), &next)
 					case "copied-relation":
 						next := *auth.Catalog.MustRelation(ref.Address)

@@ -134,7 +134,7 @@ func TestDictionaryPreparedFoldOwnership(t *testing.T) {
 			scope.Finish(err)
 			t.Fatal(err)
 		}
-		publication, err := core.BeginFoldPublication(&local, ast, environment, auth.Catalog, nil)
+		publication, err := core.BeginFoldPublish(&local, ast, environment, auth.Catalog, nil)
 		if err != nil {
 			e.Mu.Unlock()
 			scope.Finish(err)

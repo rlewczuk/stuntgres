@@ -28,7 +28,7 @@ func TestCommentInquiryLegacyCollision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = enginetest.PublishCatalog(e, p, core.PublicationToken{Epoch: base.Epoch()}); err != nil {
+	if _, err = enginetest.PublishCatalog(e, p, core.PublishToken{Epoch: base.Epoch()}); err != nil {
 		t.Fatal(err)
 	}
 	op, done := enginetest.RoleOperation(t, e, "postgres")

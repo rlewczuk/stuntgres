@@ -137,7 +137,7 @@ func TestPreparedFoldDefinitionStateMachine(t *testing.T) {
 		t.Fatal("retired definition minted publication rights", err)
 	}
 	fixed := accepted.Candidate()
-	if !fixed.Fixed || fixed.Publication != nil || &fixed.Entries[0] != backing || &fixed.Dependencies[0] != dependency {
+	if !fixed.Fixed || fixed.Publish != nil || &fixed.Entries[0] != backing || &fixed.Dependencies[0] != dependency {
 		t.Fatal("binding candidate lost accepted backing or gained publication")
 	}
 	fold(&fixed, false)

@@ -92,7 +92,7 @@ func (e *Engine) StageCatalogOverlay(scope *StatementScope, stage *CatalogStage,
 	}
 	e.Mu.Lock()
 	scope.Op.Session.Mu.Lock()
-	err = PublicationOperationLocked(e, scope.Op)
+	err = PublishOperationLocked(e, scope.Op)
 	if err == nil && scope.TxRef.Epoch() != e.Catalog.State.Epoch() {
 		err = ids.ErrCatalogReplaced
 	}

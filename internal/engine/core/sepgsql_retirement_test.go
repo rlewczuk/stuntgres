@@ -254,7 +254,7 @@ func TestSepgsqlSimulationRetirementPublication(t *testing.T) {
 						cancel()
 					}
 					current := e.CatalogRead()
-					_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublicationToken{Epoch: before.Epoch()})
+					_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublishToken{Epoch: before.Epoch()})
 					if change == "own_removal" {
 						if err != nil {
 							t.Fatal("publish genuine own-removal lineage:", err)

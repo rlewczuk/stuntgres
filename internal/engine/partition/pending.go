@@ -55,10 +55,10 @@ func StagePending(stage ddl.Stage, parent, child, predecessor *catalog.Relation,
 	next.Membership = &membership
 	next.ObjectRevision = revision
 	next.History.DetachPredecessor = predecessor
-	next.History.DetachPublication = 0
+	next.History.DetachPublish = 0
 	next.History.DetachRoot = ids.ObjectAddress{}
 	if predecessor != nil {
-		next.History.DetachPublication = revision
+		next.History.DetachPublish = revision
 		next.History.DetachRoot = child.Address()
 	}
 	return stage.Replace(&next)

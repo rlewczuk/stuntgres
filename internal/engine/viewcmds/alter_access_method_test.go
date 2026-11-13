@@ -42,7 +42,7 @@ func TestAlterAccessMethodMaterializedFence(t *testing.T) {
 				name := `ALTER TABLE "public"."` + old.Name() + `" SET ACCESS METHOD method_mv_heap`
 				enginetest.SessionSQL(t, s, name)
 				current := e.CatalogRead().MustRelation(old.Address())
-				if _, err = enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: base.Epoch()}); err == nil {
+				if _, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: base.Epoch()}); err == nil {
 					t.Fatal("old-method refresh overwrote genuine transition")
 				}
 				if e.CatalogRead().Get(old.Address()) != current || current.TableMethod != method.Address().ObjectID || old.TableMethod != 2 || e.Storage.Relations[old.Address()] != store {

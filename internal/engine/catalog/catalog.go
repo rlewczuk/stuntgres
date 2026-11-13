@@ -68,12 +68,12 @@ type Relation struct {
 	ColumnMeta  ColumnMetadata
 	Constraints RelationConstraints
 	Security    RelationSecurity
-	History     PublicationHistory
-	// ScalarPublication is an opaque stored-owner receipt, not definition
+	History     PublishHistory
+	// ScalarPublish is an opaque stored-owner receipt, not definition
 	// authority. A copied descriptor cannot consume its predecessor's receipt.
-	ScalarPublication any
-	StorageOptions    RelationOptions
-	ReplicaIdentity   parser.ReplicaIdentityMode
+	ScalarPublish   any
+	StorageOptions  RelationOptions
+	ReplicaIdentity parser.ReplicaIdentityMode
 
 	// Kind payloads.
 	SQLIndex          *IndexDefinition
@@ -134,18 +134,18 @@ type RelationSecurity struct {
 	RLSForced  bool
 }
 
-// PublicationHistory retains lazy catalog facts. Ordinary descriptor replacement
+// PublishHistory retains lazy catalog facts. Ordinary descriptor replacement
 // preserves them; applicable VACUUM alone may clear HasIndexes after the final
 // attached index is gone.
-type PublicationHistory struct {
+type PublishHistory struct {
 	HasIndexes          bool      // DROP retains it until applicable VACUUM.
 	HasSubclasses       bool      // Inheritance, table or index partition publication.
 	SubclassPredecessor *Relation // Exact first-subclass marker publication only.
-	SubclassPublication ids.DefinitionRevision
+	SubclassPublish     ids.DefinitionRevision
 	// Exact one-step pending-detach/CHECK publication proof. The revision stamp
 	// makes later ordinary clones fail even when they retain this history.
 	DetachPredecessor *Relation
-	DetachPublication ids.DefinitionRevision
+	DetachPublish     ids.DefinitionRevision
 	DetachRoot        ids.ObjectAddress
 }
 

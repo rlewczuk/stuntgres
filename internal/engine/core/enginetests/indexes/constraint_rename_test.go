@@ -44,7 +44,7 @@ func TestConstraintRenameImmutableGroup(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: e.Catalog.State.Epoch()}); err != nil {
+			if _, err := enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: e.Catalog.State.Epoch()}); err != nil {
 				t.Fatal(err)
 			}
 			idx = e.Catalog.State.MustRelation(indexAddress)

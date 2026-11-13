@@ -18,8 +18,8 @@ real ticket outside locks; post-wait checks validate original identities, names,
 ownership and topology before one staged change. Bound binding is dormant;
 actual bound/row evaluation uses the current unlocked invocation context.
 
-Concurrent detach owns an irreversible pending publication before waiting its
-frozen parent-holder cohort. Cancellation after that publication leaves pending
+Concurrent detach owns an irreversible pending publish step before waiting its
+frozen parent-holder cohort. Cancellation after that publish step leaves pending
 state, not background success. A later phase reopens exact saved references,
 never a replacement found under an old name. Finalization uses ordinary
 transactional teardown and canonical virtual-completion/snapshot waits. Readers

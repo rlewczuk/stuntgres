@@ -33,7 +33,7 @@ func PrepareOwnedCleanup(ctx context.Context, stage OwnedCleanupStage, roles aut
 	if err != nil {
 		return nil, err
 	}
-	plan := &OwnedCleanupPlan{stage: stage, source: stage.StageRead(), candidate: candidate, publication: publication, raw: raw, addsDeletionRoot: candidate != nil}
+	plan := &OwnedCleanupPlan{stage: stage, source: stage.StageRead(), candidate: candidate, publish: publication, raw: raw, addsDeletionRoot: candidate != nil}
 	roles = stage.ReadRoleCandidate(candidate, publication)
 	for key := range stage.BaseCatalog().State().DefaultACLs() {
 		if sources[key.Creator] {
@@ -67,14 +67,14 @@ func PrepareOwnedCleanup(ctx context.Context, stage OwnedCleanupStage, roles aut
 }
 
 type OwnedCleanupPlan struct {
-	stage                  OwnedCleanupStage
-	source                 catalog.Read
-	candidate, publication *access.RoleRecord
-	effects                []ownedCleanupEffect
-	raw                    *table.DropPreparation
-	consumed               bool
-	addsDeletionRoot       bool
-	deletionRoots          []ids.ObjectAddress
+	stage              OwnedCleanupStage
+	source             catalog.Read
+	candidate, publish *access.RoleRecord
+	effects            []ownedCleanupEffect
+	raw                *table.DropPreparation
+	consumed           bool
+	addsDeletionRoot   bool
+	deletionRoots      []ids.ObjectAddress
 }
 
 func (p *OwnedCleanupPlan) CollectsDDLCommands() bool {
@@ -135,7 +135,7 @@ func (p *OwnedCleanupPlan) Apply(ctx context.Context, stage OwnedCleanupStage) e
 		return err
 	}
 	p.consumed = true
-	stage.SetRoleCandidate(p.candidate, p.publication)
+	stage.SetRoleCandidate(p.candidate, p.publish)
 	current := stage.StageRead()
 	for _, effect := range p.effects {
 		if err := ctx.Err(); err != nil {

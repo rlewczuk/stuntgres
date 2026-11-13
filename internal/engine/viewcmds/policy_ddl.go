@@ -39,7 +39,7 @@ func ExecutePolicy(e *core.Engine, scope *core.StatementScope, stmt parser.State
 func finishPolicyNoticeLocked(e *core.Engine, scope *core.StatementScope, message string) (core.Result, error) {
 	op := scope.Op
 	op.Session.Mu.Lock()
-	err := core.PublicationOperationLocked(e, op)
+	err := core.PublishOperationLocked(e, op)
 	op.Session.Mu.Unlock()
 	if err == nil {
 		err = op.Context().Err()

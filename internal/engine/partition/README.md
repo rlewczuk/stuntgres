@@ -17,7 +17,7 @@ same dependency graph and identity owners as ordinary DDL.
 The package owns no engine state or mutex. Metadata Host methods enter with
 caller-owned Engine.Mu and never acquire/release it or wait. Recipe evaluation
 and detached pruning run unlocked on captured inputs; core owns admission,
-snapshot selection and publication fences.
+snapshot selection and publish fences.
 
 ## Query branch refutation
 
@@ -45,7 +45,7 @@ Pruning never relaxes query locks, source authority or tuple visibility.
 ## What stays in the engine
 
 Physical lock admission, pending-edge snapshot selection, data capture/routing
-orchestration, stage lifetime, repair trust and final publication. Readers derive
+orchestration, stage lifetime, repair trust and the final publish step. Readers derive
 effective pending topology without rewriting canonical catalog membership.
 
 ## Testing

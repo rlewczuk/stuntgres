@@ -98,7 +98,7 @@ func TestAttributeRankRestorePublication(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := publishCatalog(e, prepared, core.PublicationToken{Epoch: base.Epoch()}); err != nil {
+	if _, err := publishCatalog(e, prepared, core.PublishToken{Epoch: base.Epoch()}); err != nil {
 		t.Fatal(err)
 	}
 	op, done := roleOperation(t, e, "postgres")

@@ -3,7 +3,7 @@
 Frozen SQL definitions, recipes and presentation: immutable catalog payloads for
 views, rules, policies, triggers and routine programs; deparse, dependency walks,
 retagging and destination reownership. It sits above analysis/regobj and never
-imports core or owns a live session, mutex or publication.
+imports core or owns a live session, mutex or the publish step.
 
 ## What it owns
 
@@ -18,7 +18,7 @@ imports core or owns a live session, mutex or publication.
 - Retag/remap walkers copy changed structure and share unchanged immutable backing.
   Address mapping, full reference mapping, principal mapping and type-generation
   mapping are distinct contracts.
-- Explicit routine publication/transport helpers authenticate actual predecessor
+- Explicit routine publish/transport helpers authenticate actual predecessor
   and selected recipe provenance before producing candidates. Metadata changes
   do not silently rebuild physical produced keys or replay earlier row effects.
 - Catalog-edge visitors and full executable manifests are separate projections.
@@ -55,12 +55,12 @@ retention follows actual destination ownership, not imported source resources.
 ## What stays in the engine
 
 DDL/refresh execution, source capture, actual routine invocation and effective
-users/settings, stage lifetime, physical index transport, TEMP planning and atomic
-publication. `view` owns rule/write/RLS decisions over these frozen payloads.
+users/settings, stage lifetime, physical index transport, TEMP planning and the atomic
+publish step. `view` owns rule/write/RLS decisions over these frozen payloads.
 
 ## Testing
 
 Pure payload/recipe/renderer/retag/remap units live here. Composed core/family
-fixtures retain real accepted graphs, generations and backing through publication
+fixtures retain real accepted graphs, generations and backing through publish step
 failure and owner cleanup. SQL equality is not an ownership assertion; public
 SQL belongs to reference packages under [docs/TESTING.md](../../../docs/TESTING.md).

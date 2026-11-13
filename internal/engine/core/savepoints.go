@@ -102,7 +102,7 @@ func (s *StatementScope) executeSavepoint(control *parser.SavepointControl, coun
 	// Fence before inspecting marks or invoking foreign savepoint callbacks.
 	e.Mu.Lock()
 	s.Op.Session.Mu.Lock()
-	err := PublicationOperationLocked(e, s.Op)
+	err := PublishOperationLocked(e, s.Op)
 	if err == nil {
 		err = t.Validate(t.Ref)
 	}
@@ -161,7 +161,7 @@ func (s *StatementScope) executeSavepoint(control *parser.SavepointControl, coun
 		defer t.Session.Settings.Mu.Unlock()
 		s.Op.Session.Mu.Lock()
 		defer s.Op.Session.Mu.Unlock()
-		if err := PublicationOperationLocked(e, s.Op); err != nil {
+		if err := PublishOperationLocked(e, s.Op); err != nil {
 			return Result{}, err
 		}
 		if err := t.Validate(t.Ref); err != nil {

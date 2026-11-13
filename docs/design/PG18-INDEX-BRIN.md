@@ -40,7 +40,7 @@ One slot in the authoritative `storage.Relation.Versions` vector is one logical
 page. Range ordinal is `slot / EffectivePagesPerRange`. This is a deterministic
 logical mapping, not PostgreSQL heap-page density, ctid, disk layout or a global
 row-ID allocator. Dead slots do not renumber ranges. Additions and same-slot
-replacements use the ordinary `PublicationSlot` manifest.
+replacements use the ordinary `PublishSlot` manifest.
 
 `storage.IndexRoot.Brin` holds effective width, immutable typed key bindings,
 range summaries and the captured storage identity, generation, prefix length

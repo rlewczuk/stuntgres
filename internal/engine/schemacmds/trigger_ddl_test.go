@@ -204,7 +204,7 @@ func TestTriggerDDLStageAtomicity(t *testing.T) {
 			case "role":
 				e.RoleStore.Published.Revision++
 			}
-			token := core.PublicationToken{Epoch: stage.Base.Epoch()}
+			token := core.PublishToken{Epoch: stage.Base.Epoch()}
 			if reason == "epoch" {
 				token.Epoch++
 			}

@@ -121,7 +121,7 @@ func snapshotProgressScope(t *testing.T, e *core.Engine, builder *session.Sessio
 	}()
 	prepared, err := e.ValidateCatalogStage(ctx, stage)
 	if err == nil {
-		_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublicationToken{Epoch: e.CatalogRead().Epoch()})
+		_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: e.CatalogRead().Epoch()})
 	}
 	if err != nil {
 		t.Fatal(err)

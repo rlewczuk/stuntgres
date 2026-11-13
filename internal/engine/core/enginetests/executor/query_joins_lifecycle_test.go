@@ -185,7 +185,7 @@ func TestQueryJoinsSecondLeafGrantRebind(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					if _, err = enginetest.PublishCatalog(e, publication, core.PublicationToken{Epoch: ref.Epoch}); err != nil {
+					if _, err = enginetest.PublishCatalog(e, publication, core.PublishToken{Epoch: ref.Epoch}); err != nil {
 						t.Fatal(err)
 					}
 				case "shadow":

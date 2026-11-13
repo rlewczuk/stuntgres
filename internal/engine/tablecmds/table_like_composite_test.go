@@ -117,7 +117,7 @@ func TestTableLikeCompositeSourceACL(t *testing.T) {
 	if e.CatalogRead().Get(source.Address()) != source {
 		t.Fatal("type-only replacement changed backing source fixture")
 	}
-	_, err = publishCatalog(e, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()})
+	_, err = publishCatalog(e, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
 	var conflict catalog.Conflict
 	if !errors.As(err, &conflict) {
 		t.Fatal("changed reciprocal type authority was not fenced", err)

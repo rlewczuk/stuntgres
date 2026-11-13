@@ -16,18 +16,17 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-
 // These are ownership assertions on actual protocol definitions and accepted
 // bindings, not another SQL-result fixture. Public outcomes live in reference/.
 func TestLtreeComparisonPreparedOwnership(t *testing.T) {
 	for _, tc := range []struct {
-        name, expression, want string
-        member, operator int
-        result sqltype.ID
-    }{
-        {"equal", "'a.b'::ltree = 'a.b'::ltree", "t", extension.LtreeComparisonProcedureStart, extension.LtreeComparisonOperatorStart, sqltype.Bool},
-        {"boundary_order", "'a.b'::ltree < 'a-b'::ltree", "t", extension.LtreeComparisonProcedureStart+2, extension.LtreeComparisonOperatorStart+2, sqltype.Bool},
-    } {
+		name, expression, want string
+		member, operator       int
+		result                 sqltype.ID
+	}{
+		{"equal", "'a.b'::ltree = 'a.b'::ltree", "t", extension.LtreeComparisonProcedureStart, extension.LtreeComparisonOperatorStart, sqltype.Bool},
+		{"boundary_order", "'a.b'::ltree < 'a-b'::ltree", "t", extension.LtreeComparisonProcedureStart + 2, extension.LtreeComparisonOperatorStart + 2, sqltype.Bool},
+	} {
 		t.Run(tc.name, func(t *testing.T) {
 			e := engine.New()
 			s := enginetest.StartSession(t, e, nil)
@@ -44,38 +43,59 @@ func TestLtreeComparisonPreparedOwnership(t *testing.T) {
 			// graph. A demanded COALESCE below reaches the existing conditional
 			// fold boundary; do not change the configured prewalk to force it.
 			command(func(scope *core.StatementScope) error {
-				_,err:=scope.ParseProtocol("lt_plain","SELECT "+tc.expression+" AS v",nil);return err
+				_, err := scope.ParseProtocol("lt_plain", "SELECT "+tc.expression+" AS v", nil)
+				return err
 			})
 			command(func(scope *core.StatementScope) error {
-				_,err:=scope.BindProtocolPortal("lt_plain_portal","lt_plain",&enginetest.ProtocolReader{Data:[]byte{0,0,0,0,0,0}});return err
+				_, err := scope.BindProtocolPortal("lt_plain_portal", "lt_plain", &enginetest.ProtocolReader{Data: []byte{0, 0, 0, 0, 0, 0}})
+				return err
 			})
-			plain:=registry.Binding("lt_plain_portal")
-			if plain==nil||plain.Resource==nil||plain.Resource.Root==nil||len(plain.Resource.Root.Expressions)!=1{t.Fatal("missing actual plain comparison binding")}
-			plainRoot:=plain.Resource.Root
-			selected,ok:=plainRoot.Expressions[0].(plan.SelectedOperatorExpr)
-			if !ok||selected.Operator==nil||selected.Ref.Address!=installation.Members[tc.operator]||selected.Operator.Function!=procedure.Address().ObjectID{t.Fatal("missing selected operator authority")}
-			comparison,ok:=selected.Provider.(plan.ComparisonExpr)
-			procedureRef:=view.Owner().Domain.Ref(view.Epoch(),procedure.Address())
-			if !ok||comparison.RoutineReference!=procedure||comparison.RoutineRef!=procedureRef{t.Fatal("missing genuine shared comparison capture")}
-			operands:=func(node plan.ComparisonExpr)[2]sqltype.Value{
-				t.Helper();var values [2]sqltype.Value;count:=0
-				plan.WalkExpression(node,func(child expr.Expr){
-					if literal,ok:=child.(plan.LiteralExpr);ok&&literal.Value.Type()==view.MustType(installation.Members[3]).SQLType{
-						if count==len(values){t.Fatal("comparison gained an operand")}
-						values[count]=literal.Value;count++
+			plain := registry.Binding("lt_plain_portal")
+			if plain == nil || plain.Resource == nil || plain.Resource.Root == nil || len(plain.Resource.Root.Expressions) != 1 {
+				t.Fatal("missing actual plain comparison binding")
+			}
+			plainRoot := plain.Resource.Root
+			selected, ok := plainRoot.Expressions[0].(plan.SelectedOperatorExpr)
+			if !ok || selected.Operator == nil || selected.Ref.Address != installation.Members[tc.operator] || selected.Operator.Function != procedure.Address().ObjectID {
+				t.Fatal("missing selected operator authority")
+			}
+			comparison, ok := selected.Provider.(plan.ComparisonExpr)
+			procedureRef := view.Owner().Domain.Ref(view.Epoch(), procedure.Address())
+			if !ok || comparison.RoutineReference != procedure || comparison.RoutineRef != procedureRef {
+				t.Fatal("missing genuine shared comparison capture")
+			}
+			operands := func(node plan.ComparisonExpr) [2]sqltype.Value {
+				t.Helper()
+				var values [2]sqltype.Value
+				count := 0
+				plan.WalkExpression(node, func(child expr.Expr) {
+					if literal, ok := child.(plan.LiteralExpr); ok && literal.Value.Type() == view.MustType(installation.Members[3]).SQLType {
+						if count == len(values) {
+							t.Fatal("comparison gained an operand")
+						}
+						values[count] = literal.Value
+						count++
 					}
 				})
-				if count!=len(values){t.Fatal("comparison lost actual typed operand backing")}
+				if count != len(values) {
+					t.Fatal("comparison lost actual typed operand backing")
+				}
 				return values
 			}
-			originalOperands:=operands(comparison)
-			assertPlain:=func(){
+			originalOperands := operands(comparison)
+			assertPlain := func() {
 				t.Helper()
-				if plain.Resource==nil||plain.Resource.Root!=plainRoot||len(plainRoot.Expressions)!=1{t.Fatal("accepted plain graph replaced")}
-				current,ok:=plainRoot.Expressions[0].(plan.SelectedOperatorExpr)
-				if !ok||current.Operator!=selected.Operator||current.Ref!=selected.Ref{t.Fatal("accepted plain operator capture replaced")}
-				provider,ok:=current.Provider.(plan.ComparisonExpr)
-				if !ok||provider.RoutineReference!=procedure||provider.RoutineRef!=procedureRef||provider.Operator!=comparison.Operator||provider.Source!=comparison.Source||provider.Occurrence!=comparison.Occurrence||operands(provider)!=originalOperands{t.Fatal("accepted comparison generation/declaration/operand backing changed")}
+				if plain.Resource == nil || plain.Resource.Root != plainRoot || len(plainRoot.Expressions) != 1 {
+					t.Fatal("accepted plain graph replaced")
+				}
+				current, ok := plainRoot.Expressions[0].(plan.SelectedOperatorExpr)
+				if !ok || current.Operator != selected.Operator || current.Ref != selected.Ref {
+					t.Fatal("accepted plain operator capture replaced")
+				}
+				provider, ok := current.Provider.(plan.ComparisonExpr)
+				if !ok || provider.RoutineReference != procedure || provider.RoutineRef != procedureRef || provider.Operator != comparison.Operator || provider.Source != comparison.Source || provider.Occurrence != comparison.Occurrence || operands(provider) != originalOperands {
+					t.Fatal("accepted comparison generation/declaration/operand backing changed")
+				}
 			}
 			command(func(scope *core.StatementScope) error {
 				_, err := scope.ParseProtocol("lt_owned", query, nil)
@@ -117,15 +137,21 @@ func TestLtreeComparisonPreparedOwnership(t *testing.T) {
 			}
 			retained := accepted.Entries[index]
 			value := retained.Value
-			base:=view.MustType(installation.Members[3]).SQLType
-			if len(retained.Inputs)!=2{t.Fatal("comparison lost ordered operand captures")}
-			leftInput,rightInput:=retained.Inputs[0],retained.Inputs[1]
-			for _,input:=range []exec.FoldInput{leftInput,rightInput}{
-				if input.Usage.Type!=base||input.Value.Type()!=base||input.Value.IsNull(){t.Fatal("comparison lost genuine immutable operand generation")}
+			base := view.MustType(installation.Members[3]).SQLType
+			if len(retained.Inputs) != 2 {
+				t.Fatal("comparison lost ordered operand captures")
 			}
-			assertInputs:=func(entry exec.FoldConstant){
+			leftInput, rightInput := retained.Inputs[0], retained.Inputs[1]
+			for _, input := range []exec.FoldInput{leftInput, rightInput} {
+				if input.Usage.Type != base || input.Value.Type() != base || input.Value.IsNull() {
+					t.Fatal("comparison lost genuine immutable operand generation")
+				}
+			}
+			assertInputs := func(entry exec.FoldConstant) {
 				t.Helper()
-				if len(entry.Inputs)!=2||&entry.Inputs[0]!=&retained.Inputs[0]||entry.Inputs[0]!=leftInput||entry.Inputs[1]!=rightInput||entry.Callable!=procedure{t.Fatal("accepted operand backing or original declaration replaced")}
+				if len(entry.Inputs) != 2 || &entry.Inputs[0] != &retained.Inputs[0] || entry.Inputs[0] != leftInput || entry.Inputs[1] != rightInput || entry.Callable != procedure {
+					t.Fatal("accepted operand backing or original declaration replaced")
+				}
 			}
 			if value.Type() != retained.Result.Type || value.Type() != definition.Description.Results[0].Usage.Type {
 				t.Fatal("retained datum lost shape or exact descriptor ownership")
@@ -136,22 +162,35 @@ func TestLtreeComparisonPreparedOwnership(t *testing.T) {
 			}
 			assertGraph := func(binding *core.PreparedBinding) {
 				t.Helper()
-				if binding.Resource==nil||binding.Resource.Root==nil||len(binding.Resource.Root.Expressions)!=1{t.Fatal("accepted binding lost its private query graph")}
-				found:=false
-				plan.WalkExpression(binding.Resource.Root.Expressions[0],func(node expr.Expr){
-					wrapper,ok:=node.(plan.SelectedOperatorExpr);if !ok||wrapper.Ref!=selected.Ref{return}
-					if found||wrapper.Operator!=selected.Operator||wrapper.RoutineReference!=nil{t.Fatal("accepted graph lost exact selected wrapper")}
-					found=true
-					literal,ok:=wrapper.Provider.(plan.LiteralExpr)
-					if !ok||literal.Value!=value||literal.ResultUsage()!=retained.Result||literal.Source!=retained.Source||literal.Occurrence!=retained.Occurrence||literal.RoutineReference!=nil{t.Fatal("accepted graph lost immutable comparison fold/provenance")}
-				})
-				if !found{t.Fatal("accepted conditional graph lost selected comparison")}
-				operatorDependency,backingDependency:=false,false
-				for _,dependency:=range binding.Entry.Description.Analysis.Dependencies{
-					operatorDependency=operatorDependency||dependency.Ref==selected.Ref&&dependency.Revision==selected.Operator.Revision()
-					backingDependency=backingDependency||dependency.Ref==procedureRef&&dependency.Revision==procedure.Revision()
+				if binding.Resource == nil || binding.Resource.Root == nil || len(binding.Resource.Root.Expressions) != 1 {
+					t.Fatal("accepted binding lost its private query graph")
 				}
-				if !operatorDependency||!backingDependency{t.Fatal("analysis lost exact operator/backer dependencies")}
+				found := false
+				plan.WalkExpression(binding.Resource.Root.Expressions[0], func(node expr.Expr) {
+					wrapper, ok := node.(plan.SelectedOperatorExpr)
+					if !ok || wrapper.Ref != selected.Ref {
+						return
+					}
+					if found || wrapper.Operator != selected.Operator || wrapper.RoutineReference != nil {
+						t.Fatal("accepted graph lost exact selected wrapper")
+					}
+					found = true
+					literal, ok := wrapper.Provider.(plan.LiteralExpr)
+					if !ok || literal.Value != value || literal.ResultUsage() != retained.Result || literal.Source != retained.Source || literal.Occurrence != retained.Occurrence || literal.RoutineReference != nil {
+						t.Fatal("accepted graph lost immutable comparison fold/provenance")
+					}
+				})
+				if !found {
+					t.Fatal("accepted conditional graph lost selected comparison")
+				}
+				operatorDependency, backingDependency := false, false
+				for _, dependency := range binding.Entry.Description.Analysis.Dependencies {
+					operatorDependency = operatorDependency || dependency.Ref == selected.Ref && dependency.Revision == selected.Operator.Revision()
+					backingDependency = backingDependency || dependency.Ref == procedureRef && dependency.Revision == procedure.Revision()
+				}
+				if !operatorDependency || !backingDependency {
+					t.Fatal("analysis lost exact operator/backer dependencies")
+				}
 				assertPlain()
 			}
 			assertGraph(first)
@@ -201,7 +240,7 @@ func TestLtreeComparisonPreparedOwnership(t *testing.T) {
 						scope.Finish(err)
 						t.Fatal(err)
 					}
-					publication, err := core.BeginFoldPublication(&local, definition.Body, environment, auth.Catalog, nil)
+					publication, err := core.BeginFoldPublish(&local, definition.Body, environment, auth.Catalog, nil)
 					if err != nil || publication == nil {
 						e.Mu.Unlock()
 						scope.Finish(err)
@@ -252,8 +291,8 @@ func TestLtreeComparisonPreparedOwnership(t *testing.T) {
 				t.Fatal("portal retirement leaked ownership")
 			}
 			assertPlain()
-			command(func(scope *core.StatementScope)error{return scope.CloseProtocolStatement("lt_plain")})
-			command(func(scope *core.StatementScope)error{return scope.CloseProtocolPortal("lt_plain_portal")})
+			command(func(scope *core.StatementScope) error { return scope.CloseProtocolStatement("lt_plain") })
+			command(func(scope *core.StatementScope) error { return scope.CloseProtocolPortal("lt_plain_portal") })
 			op, _, err := s.AcquireCommand(context.Background())
 			if err != nil {
 				t.Fatal(err)

@@ -99,9 +99,9 @@ func TestBackupControlPreparedOwnership(t *testing.T) {
 	if err == nil {
 		environment, err = e.PreparedEnvironmentLocked(auth, true)
 	}
-	var publication *core.FoldPublication
+	var publication *core.FoldPublish
 	if err == nil {
-		publication, err = core.BeginFoldPublication(&constant.Description, constant.Body, environment, auth.Catalog, nil)
+		publication, err = core.BeginFoldPublish(&constant.Description, constant.Body, environment, auth.Catalog, nil)
 	}
 	if err == nil && publication != nil {
 		publication.Group.Entries = slices.Clone(publication.Group.Entries)

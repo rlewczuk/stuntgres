@@ -183,7 +183,7 @@ func TestPgTrgmExpressionOwnership(t *testing.T) {
 	}
 	clone := enginetest.CloneFoldDescription(t, description)
 	before := enginetest.SnapshotFoldDescription(clone)
-	publication, err := core.BeginFoldPublication(&clone, ast, clone.Folds.Environment, view, nil)
+	publication, err := core.BeginFoldPublish(&clone, ast, clone.Folds.Environment, view, nil)
 	if err != nil || publication == nil {
 		t.Fatal("missing actual fold publication candidate", err)
 	}
@@ -712,7 +712,7 @@ func pgTrgmThresholdPublicationOwnership(t *testing.T, e *core.Engine) {
 	if err != nil || threshold != float64(float32(.3)) {
 		t.Fatal("parse/bind mutated the live owner", threshold, err)
 	}
-	publication, err := core.BeginFoldPublication(&definition.Description, definition.Body, owner.Environment, e.CatalogRead(), nil)
+	publication, err := core.BeginFoldPublish(&definition.Description, definition.Body, owner.Environment, e.CatalogRead(), nil)
 	if err != nil || publication == nil {
 		t.Fatal("missing private publication for actual API-bearing definition", err)
 	}

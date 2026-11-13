@@ -53,7 +53,7 @@ func TestXMLXPathAcceptedFoldOwnership(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		publication, err := core.BeginFoldPublication(&d, ast, environment, auth.Catalog, nil)
+		publication, err := core.BeginFoldPublish(&d, ast, environment, auth.Catalog, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

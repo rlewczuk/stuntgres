@@ -214,7 +214,7 @@ func TestControlTransactionsReplacementCancellationBoundary(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if _, err = enginetest.PublishCatalog(target, prepared, core.PublicationToken{Epoch: before.Epoch()}); !errors.Is(err, ids.ErrCatalogReplaced) {
+				if _, err = enginetest.PublishCatalog(target, prepared, core.PublishToken{Epoch: before.Epoch()}); !errors.Is(err, ids.ErrCatalogReplaced) {
 					t.Fatal("old stage publishable", err)
 				}
 				op := enginetest.TransactionOperation(t, a)
@@ -250,7 +250,7 @@ func TestControlTransactionsReplacementCancellationBoundary(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if _, err = enginetest.PublishCatalog(target, prepared, core.PublicationToken{Epoch: before.Epoch()}); err != nil {
+				if _, err = enginetest.PublishCatalog(target, prepared, core.PublishToken{Epoch: before.Epoch()}); err != nil {
 					t.Fatal("eligible stage fenced", err)
 				}
 				controlsRequire(t, a, "COMMIT")

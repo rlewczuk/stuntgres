@@ -100,6 +100,6 @@ func (e *Engine) FinishAlterValidation(scope *StatementScope, phase AlterMetadat
 	if err != nil {
 		return err
 	}
-	_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, PublicationToken{Epoch: stage.Base.Epoch()})
+	_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, PublishToken{Epoch: stage.Base.Epoch()})
 	return err
 }

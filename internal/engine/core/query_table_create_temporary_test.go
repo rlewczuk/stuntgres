@@ -142,7 +142,7 @@ func TestQueryTableCreateTemporaryDescriptor(t *testing.T) {
 				}
 				prepared, err := e.ValidateCatalogStage(op.Context(), stage)
 				if err == nil {
-					_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()})
+					_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
 				}
 				if err != nil {
 					t.Fatal(err)

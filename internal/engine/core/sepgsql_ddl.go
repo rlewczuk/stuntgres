@@ -87,7 +87,7 @@ func (e *Engine) SepgsqlPostCreateSequenceLocked(scope *StatementScope, auth Aut
 		return err
 	}
 	auth.Session.Mu.Lock()
-	err := PublicationOperationLocked(e, scope.Op)
+	err := PublishOperationLocked(e, scope.Op)
 	if err == nil {
 		err = e.catalogAuthorityPreflightLocked(scope.CatalogAuthority, changes)
 	}

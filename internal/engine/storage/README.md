@@ -1,7 +1,7 @@
 # internal/engine/storage
 
 Physical data records below core: relation versions, end/header roots, indexes,
-generators, logical lineage, publication values and ANALYZE metadata. Core owns
+generators, logical lineage, publish values and ANALYZE metadata. Core owns
 admission, staging and installation; this package is not a transaction manager.
 
 ## What it owns
@@ -9,7 +9,7 @@ admission, staging and installation; this package is not a transaction manager.
 `Store` contains committed Relations, RelationMetadata, Sequences, IndexRoots and
 allocation frontiers. `Relation` owns immutable version/payload and physical
 header/end roots; index method records own typed immutable key backing.
-Publication/RowShape values describe checked candidate installation. Maintenance
+PublishCandidate/RowShape values describe checked candidate installation. Maintenance
 and statistics helpers compute from explicit captured roots without live engine
 lookup or callbacks.
 
@@ -35,7 +35,7 @@ visibility/private-overlay capture and authorization before unlocked computation
   same-row siblings never establish physical successor ancestry.
 - Actual rewrite, preserving codec transport, concurrent compatible lineage and
   destructive replacement carry separate provenance. A copy cannot infer or
-  refresh an earlier maintenance predecessor. Final publication fences genuine
+  refresh an earlier maintenance predecessor. The final publish step fences genuine
   observations against their original storage owner.
 - Sequence generators are nontransactional and distinct from catalog options and
   per-session sequence memories. Definition rollback is not counter undo.
@@ -52,6 +52,6 @@ installation. Storage values never publish committed roots themselves.
 ## Testing
 
 Pure root/COW/allocator/lineage/checked-model units live here. Composed core tests
-cover real storage ownership, publication and replacement; type-dependent recipe
+cover real storage ownership, the publish step and replacement; type-dependent recipe
 fixtures use `enginetests` to avoid dependency cycles. Public SQL belongs to
 reference packages under [docs/TESTING.md](../../../docs/TESTING.md).

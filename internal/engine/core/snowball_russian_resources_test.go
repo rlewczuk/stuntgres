@@ -98,7 +98,7 @@ func russianProtocolOwnership(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		publication, err := core.BeginFoldPublication(&definition.Description, definition.Body, environment, auth.Catalog, nil)
+		publication, err := core.BeginFoldPublish(&definition.Description, definition.Body, environment, auth.Catalog, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

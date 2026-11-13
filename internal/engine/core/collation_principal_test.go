@@ -57,7 +57,7 @@ func collationRenameBootstrapFixture(e *core.Engine, op *session.Operation, name
 
 	op.Session.Mu.Lock()
 	defer op.Session.Mu.Unlock()
-	if err = core.PublicationOperationLocked(e, op); err != nil {
+	if err = core.PublishOperationLocked(e, op); err != nil {
 		return err
 	}
 	e.RoleStore.PublishLocked(n)

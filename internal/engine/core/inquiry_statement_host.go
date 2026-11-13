@@ -434,7 +434,7 @@ func (h *statementHost) CurrentSnapshotLocked() (*sqltype.Snapshot, error) {
 	e := s.Engine()
 	s.Op.Session.Mu.Lock()
 	defer s.Op.Session.Mu.Unlock()
-	if err := PublicationOperationLocked(e, s.Op); err != nil {
+	if err := PublishOperationLocked(e, s.Op); err != nil {
 		return nil, err
 	}
 	if s.TxRef.Epoch() != e.Catalog.State.Epoch() {

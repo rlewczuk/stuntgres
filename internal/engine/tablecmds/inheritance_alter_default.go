@@ -87,7 +87,7 @@ func alterInheritanceDefaultLocked(e *core.Engine, scope *core.StatementScope, o
 	}
 	prepared, err := e.ValidateCatalogStage(op.Context(), stage)
 	if err == nil {
-		_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublicationToken{Epoch: auth.Catalog.Epoch()})
+		_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: auth.Catalog.Epoch()})
 	}
 	if err == nil {
 		scope.CompleteUtility()

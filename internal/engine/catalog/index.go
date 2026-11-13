@@ -53,6 +53,6 @@ type IndexDefinition struct {
 // MethodIdentity is the declared SQL method, independent of its implementation.
 func (d *IndexDefinition) MethodIdentity() ids.OID { return d.MethodOID }
 
-func (d *IndexDefinition) PublicationState() (ready, valid, live bool) {
+func (d *IndexDefinition) PublishState() (ready, valid, live bool) {
 	return d.Ready, d.Valid, d.Live
 }

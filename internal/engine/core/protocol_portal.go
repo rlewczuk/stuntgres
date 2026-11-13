@@ -186,7 +186,7 @@ func (s *StatementScope) BindProtocolPortal(name, statement string, input sessio
 	r.Bind(name, &p.PreparedBinding)
 	defer func() {
 		if err == nil {
-			err = s.sessionPublicationPreflight()
+			err = s.sessionPublishPreflight()
 		}
 		if err == nil {
 			s.Completed, s.sessionCompleted = true, true

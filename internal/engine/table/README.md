@@ -32,9 +32,9 @@ original source occurrence instead of recapturing them as fresh authority.
 
 - Preserve ALTER's ordered metadata/provider phases and per-node reentry so
   first error is deterministic. Prepare complete checked metadata before physical
-  callbacks, and retain original tuple layouts and publication fences.
+  callbacks, and retain original tuple layouts and publish fences.
 - Constraint definition/build/scan order is explicit. Typed row conversion and
-  row validation keep their specified order; no publication occurs until all
+  row validation keep their specified order; no publish step occurs until all
   required work validates. Failure preserves identities, rows and roots.
 - Stable physical attributes are not dense projection slots. Layout evolution
   retains surviving IDs and genuine storage/index generation provenance.
@@ -44,14 +44,14 @@ original source occurrence instead of recapturing them as fresh authority.
 - Canonical dump order never depends on maps. Restore shape parsers stay beside
   emitters and replay ordinary typed binding/ownership/validation, not blanket
   privileged SQL or promoted constraint validity.
-- No package-owned engine state or mutex; stage and publication lifetime belong
+- No package-owned engine state or mutex; stage and publish lifetime belong
   to orchestration. Metadata/presentation never evaluates a stored recipe.
 
 ## What stays in the engine
 
 `tablecmds` owns statement sequencing, lock windows and family hosts. Core owns
 private catalog/rows/index journals, waits, row runtime, trigger/constraint effects,
-transaction completion and atomic publication.
+transaction completion and the atomic publish step.
 
 ## Testing
 

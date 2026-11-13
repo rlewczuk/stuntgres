@@ -60,25 +60,25 @@ func TestPreparedRegistryPublicationPreflight(t *testing.T) {
 	var r PreparedRegistry
 	r.ReserveLocked()
 	entry := &PreparedTransaction{GID: "g"}
-	finishing := &PreparedPublication{Entry: entry}
-	if err := r.PublicationPreflightLocked(finishing); err == nil || preparedRegistryCode(err) != "" {
+	finishing := &PreparedPublish{Entry: entry}
+	if err := r.PublishPreflightLocked(finishing); err == nil || preparedRegistryCode(err) != "" {
 		t.Fatal("unregistered finishing entry is not stale", err)
 	}
 	r.InstallLocked(entry)
-	if err := r.PublicationPreflightLocked(finishing); err == nil {
+	if err := r.PublishPreflightLocked(finishing); err == nil {
 		t.Fatal("unclaimed finishing entry is not stale")
 	}
 	entry.Claimed = true
-	if err := r.PublicationPreflightLocked(finishing); err != nil {
+	if err := r.PublishPreflightLocked(finishing); err != nil {
 		t.Fatal("claimed finishing entry", err)
 	}
 	origin := &TransactionOwner{State: TxActive}
-	preparing := &PreparedPublication{Entry: &PreparedTransaction{GID: "g", Ref: origin.Ref}, Preparing: true, Origin: origin}
-	if err := r.PublicationPreflightLocked(preparing); preparedRegistryCode(err) != "42710" {
+	preparing := &PreparedPublish{Entry: &PreparedTransaction{GID: "g", Ref: origin.Ref}, Preparing: true, Origin: origin}
+	if err := r.PublishPreflightLocked(preparing); preparedRegistryCode(err) != "42710" {
 		t.Fatal("GID in use", err)
 	}
 	origin.State = TxIdle
-	if err := r.PublicationPreflightLocked(preparing); err == nil || preparedRegistryCode(err) != "" {
+	if err := r.PublishPreflightLocked(preparing); err == nil || preparedRegistryCode(err) != "" {
 		t.Fatal("ended origin is not stale", err)
 	}
 }

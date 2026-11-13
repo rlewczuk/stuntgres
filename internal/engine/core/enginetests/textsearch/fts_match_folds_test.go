@@ -33,7 +33,7 @@ func TestFTSMatchPreparedOwnership(t *testing.T) {
 			if after.Generation != before.Accepted.Generation || &after.Entries[0] != &before.Accepted.Entries[0] || !enginetest.SamePublishedFold(entry, enginetest.PreparedFoldEntry(t, d, sqltype.Bool, "t")) {
 				t.Fatal("accepted BOOL generation replaced")
 			}
-			enginetest.ConvertRejectPublication(t, e, s, ast, d, before.Accepted)
+			enginetest.ConvertRejectPublish(t, e, s, ast, d, before.Accepted)
 		}
 	})
 	t.Run("text_live_default", func(t *testing.T) {

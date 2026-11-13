@@ -302,7 +302,7 @@ func (s *StatementScope) installCursor(declaration *parser.DeclareCursor, reques
 	c.state.Output.RegTS = nil
 	c.deparseAuth.Session, c.deparseAuth.settings = nil, nil
 	regobj.DetachCursorInput(&c.state.Input, c.authority)
-	if err := s.sessionPublicationPreflight(); err != nil {
+	if err := s.sessionPublishPreflight(); err != nil {
 		return nil, "", err
 	}
 	// All user expression, planning and publication callbacks have completed.
@@ -415,7 +415,7 @@ func (c *sqlCursor) admit(s *StatementScope) {
 	c.state.Input.XMLMode = s.Input.XMLMode
 	s.foreignTables().cursor = c
 }
-func (s *StatementScope) sessionPublicationPreflight() error {
+func (s *StatementScope) sessionPublishPreflight() error {
 	e := s.Engine()
 	s.Owner.Mu.Lock()
 	defer s.Owner.Mu.Unlock()
@@ -423,7 +423,7 @@ func (s *StatementScope) sessionPublicationPreflight() error {
 	defer e.Mu.Unlock()
 	s.Op.Session.Mu.Lock()
 	defer s.Op.Session.Mu.Unlock()
-	if err := PublicationOperationLocked(e, s.Op); err != nil {
+	if err := PublishOperationLocked(e, s.Op); err != nil {
 		return err
 	}
 	if err := s.Owner.Validate(s.TxRef); err != nil {
@@ -569,7 +569,7 @@ func (s *StatementScope) fetchCursorPortal(c *sqlCursor, fetch *parser.FetchCurs
 			return Result{}, err
 		}
 	}
-	if err := s.sessionPublicationPreflight(); err != nil {
+	if err := s.sessionPublishPreflight(); err != nil {
 		return Result{}, err
 	}
 	result.Count = moved
@@ -605,7 +605,7 @@ func (s *StatementScope) closeCursor(close *parser.CloseCursor) (Result, error) 
 	} else if c != nil && c.pinned {
 		return Result{}, sqlstate.New("24000", fmt.Sprintf("cannot drop pinned portal %q", close.Name.Text))
 	}
-	if err := s.sessionPublicationPreflight(); err != nil {
+	if err := s.sessionPublishPreflight(); err != nil {
 		return Result{}, err
 	}
 	if s.ReplacementRead {

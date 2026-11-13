@@ -135,7 +135,7 @@ func compoundScalarMergeProof(t *testing.T, view catalog.Read, parent, idx *cata
 	before, entries := ginCopyPayload(root.Gin), gistCopyEntries(root)
 	evaluation := &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Catalog: view}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
 	row := storage.RowVersion{Row: 199, Version: 299, Values: slices.Clone(store.Versions[4].Values), IndexOutputs: map[ids.ObjectAddress]storage.IndexOutput{idx.Address(): {Index: idx, Member: true, Keys: root.Entries[4].Keys}}}
-	delta := &index.RowPublication{Store: store, Root: store.Versions, SingleSlot: -1, Writes: []storage.RowVersion{row}}
+	delta := &index.RowPublish{Store: store, Root: store.Versions, SingleSlot: -1, Writes: []storage.RowVersion{row}}
 	candidate, err := index.MergeGinIndexRoot(evaluation, parent, idx, root, delta, true, false)
 	if err != nil || candidate != nil {
 		t.Fatal("scalar nonmaterializing admission produced installable candidate", candidate, err)

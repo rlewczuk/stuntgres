@@ -66,7 +66,7 @@ func AlterDefaultLocked(e *core.Engine, scope *core.StatementScope, op *session.
 		}
 	} else if _, present := old.ColumnMeta.Defaults[attr]; !present {
 		op.Session.Mu.Lock()
-		err = core.PublicationOperationLocked(e, op)
+		err = core.PublishOperationLocked(e, op)
 		op.Session.Mu.Unlock()
 		if err == nil {
 			err = op.Context().Err()
@@ -110,7 +110,7 @@ func AlterDefaultLocked(e *core.Engine, scope *core.StatementScope, op *session.
 	if err != nil {
 		return core.Result{}, err
 	}
-	if _, err = e.PublishCatalogOperation(op, scope, prepared, core.PublicationToken{Epoch: ref.Epoch}); err != nil {
+	if _, err = e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: ref.Epoch}); err != nil {
 		return core.Result{}, err
 	}
 	if s.Action == parser.DropDefault {

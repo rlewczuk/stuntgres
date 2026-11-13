@@ -112,7 +112,7 @@ func TestAnalyzePublicationAuthority(t *testing.T) {
 				if err != nil {
 					t.Fatal("real authority replacement did not validate", err)
 				}
-				if _, err := publishCatalog(e, prepared, core.PublicationToken{Epoch: base.Epoch()}); err != nil {
+				if _, err := publishCatalog(e, prepared, core.PublishToken{Epoch: base.Epoch()}); err != nil {
 					t.Fatal("real authority replacement did not publish", err)
 				}
 				if mutation == "store" && e.Storage.Relations[ref.Address] == old {

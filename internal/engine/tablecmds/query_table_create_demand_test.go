@@ -180,7 +180,7 @@ func queryCreatePublish(t *testing.T, e *core.Engine, stage *core.CatalogStage) 
 	t.Helper()
 	prepared, err := e.ValidateCatalogStage(context.Background(), stage)
 	if err == nil {
-		_, err = enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()})
+		_, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
 	}
 	if err != nil {
 		t.Fatal(err)

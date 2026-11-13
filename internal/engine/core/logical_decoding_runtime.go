@@ -88,7 +88,7 @@ func (h *statementHost) LogicalDecoding(req functions.LogicalDecodingRequest) ([
 	if !req.Peek {
 		e.Mu.Lock()
 		s.Op.Session.Mu.Lock()
-		err = PublicationOperationLocked(e, s.Op)
+		err = PublishOperationLocked(e, s.Op)
 		if err == nil {
 			e.confirmSlotLocked(slot, result.End)
 		}

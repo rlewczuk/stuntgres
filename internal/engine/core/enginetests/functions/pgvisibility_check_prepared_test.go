@@ -21,7 +21,7 @@ func visibilityCopyJournal(t *testing.T, e *core.Engine, actor *session.Session,
 		t.Fatal(err)
 	}
 	scope, finish := visibilityScope(t, e, actor)
-	_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()})
+	_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
 	if err = finish(err); err != nil {
 		t.Fatal(err)
 	}

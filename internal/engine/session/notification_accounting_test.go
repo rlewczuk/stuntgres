@@ -52,7 +52,7 @@ func TestNotificationQueueAccountingCursors(t *testing.T) {
 			original := a.State
 			start := NotificationQueuePosition{Page: 7, Offset: 40}
 			events := []Notification{{Channel: "unmatched", Payload: "event"}}
-			p := &NotificationPublication{}
+			p := &NotificationPublish{}
 			r.CaptureLocked(p, a)
 			p.Prepare(nil, events, start, local)
 			if a.State != original || original.Unread {
@@ -65,14 +65,14 @@ func TestNotificationQueueAccountingCursors(t *testing.T) {
 			if !a.State.Unread || a.State.Position != start || !a.Used.Load() || (a.State.Pending != nil) != local {
 				t.Fatal("cursor-only/local ownership", a.State)
 			}
-			p = &NotificationPublication{}
+			p = &NotificationPublish{}
 			r.CaptureLocked(p, a)
 			p.Prepare([]NotificationAction{{Channel: "a"}}, events, NotificationQueuePosition{Page: 8}, local)
 			r.InstallLocked(p)
 			if !a.State.Unread || a.State.Position != start || len(a.State.Channels) != 1 {
 				t.Fatal("partial UNLISTEN lost oldest hold")
 			}
-			p = &NotificationPublication{}
+			p = &NotificationPublish{}
 			r.CaptureLocked(p, a)
 			p.Prepare([]NotificationAction{{All: true}}, nil, NotificationQueuePosition{Page: 9}, local)
 			r.InstallLocked(p)

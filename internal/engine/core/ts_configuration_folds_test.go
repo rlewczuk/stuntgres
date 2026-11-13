@@ -192,7 +192,7 @@ func TestTSConfigurationPreparedNamespacePublication(t *testing.T) {
 		t.Fatal(err)
 	}
 	cancel()
-	_, err = e.PublishCatalogOperation(op, nil, prepared, core.PublicationToken{Epoch: before.Epoch()})
+	_, err = e.PublishCatalogOperation(op, nil, prepared, core.PublishToken{Epoch: before.Epoch()})
 	if !errors.Is(err, context.Canceled) || e.CatalogRead().State() != before.State() || e.CatalogRead().State().NamespaceGeneration() != before.State().NamespaceGeneration() {
 		t.Fatal("canceled namespace publication changed capture environment", err)
 	}

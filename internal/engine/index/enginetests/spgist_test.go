@@ -171,7 +171,7 @@ func TestSPGiSTLogicalMembership(t *testing.T) {
 				t.Fatal("canceled build changed predecessor", err)
 			}
 			idx := &catalog.Relation{SQLIndex: def}
-			publication := &index.RowPublication{Writes: []storage.RowVersion{{Row: 1, Version: 4, Base: 1, Born: 2, Values: []sqltype.Value{sqltype.Null(typ)}}, {Row: 4, Version: 5, Born: 2, Values: []sqltype.Value{value}}}, SingleSlot: -1}
+			publication := &index.RowPublish{Writes: []storage.RowVersion{{Row: 1, Version: 4, Base: 1, Born: 2, Values: []sqltype.Value{sqltype.Null(typ)}}, {Row: 4, Version: 5, Born: 2, Values: []sqltype.Value{value}}}, SingleSlot: -1}
 			interrupted := &exec.Context{EvalStatement: exec.EvalStatement{Catalog: view, Context: &spgistInterruptContext{Context: ctx, remaining: 2}}}
 			if failed, err := index.MergeIndexRoot(interrupted, parent, idx, root.Entries, publication, true, true, false, "public", sqltype.OutputEnvironment{}, nil, nil); failed != nil || !errors.Is(err, context.Canceled) || !reflect.DeepEqual(root.Entries, want) {
 				t.Fatal("interrupted merge changed predecessor", failed, err)
@@ -184,11 +184,11 @@ func TestSPGiSTLogicalMembership(t *testing.T) {
 			if err != nil || empty == nil || len(empty.Entries) != 0 {
 				t.Fatal("empty membership", empty, err)
 			}
-			unchanged, err := index.MergeIndexRoot(eval, parent, idx, root.Entries, &index.RowPublication{SingleSlot: -1}, true, true, false, "public", sqltype.OutputEnvironment{}, nil, nil)
+			unchanged, err := index.MergeIndexRoot(eval, parent, idx, root.Entries, &index.RowPublish{SingleSlot: -1}, true, true, false, "public", sqltype.OutputEnvironment{}, nil, nil)
 			if err != nil || unchanged != nil || !reflect.DeepEqual(root.Entries, want) {
 				t.Fatal("no-op replaced predecessor", unchanged, err)
 			}
-			deleted, err := index.MergeIndexRoot(eval, parent, idx, root.Entries, &index.RowPublication{
+			deleted, err := index.MergeIndexRoot(eval, parent, idx, root.Entries, &index.RowPublish{
 				SingleSlot: -1,
 				Deletion:   &visibility.PrivateDeletes{Rows: map[ids.RowID]visibility.DeleteCandidate{1: {Row: 1, Version: 1}}},
 			}, true, true, false, "public", sqltype.OutputEnvironment{}, nil, nil)

@@ -35,7 +35,7 @@ package's `README.md` under `## Testing`.
   occurrence in source order; binder manifests project these stamps to operand
   purpose without discarding their exact identity or revision.
   Composed prepared tests use the real `core.Description`, definition registry,
-  accepted binding and `core.FoldPublication` operations. Save immutable
+  accepted binding and `core.FoldPublish` operations. Save immutable
   `exec.AcceptedFolds` values when comparing old backing and generations; copying
   a description does not snapshot its mutable definition owner. When a failed
   Execute releases a producer, distinguish terminal detachment of the live

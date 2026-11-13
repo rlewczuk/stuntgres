@@ -23,15 +23,15 @@ func TestPgsurgeryKillRowPublication(t *testing.T) {
 		}
 		headers := storage.KillHeapHeaders(nil, []storage.RowVersion{selected})
 		store := &storage.Relation{Versions: []storage.RowVersion{old}, Headers: headers}
-		p := index.RowPublication{Address: address, Store: store, Relation: &catalog.Relation{}, Root: store.Versions, Writes: []storage.RowVersion{pending}, Headers: headers, FullXID: 40}
+		p := index.RowPublish{Address: address, Store: store, Relation: &catalog.Relation{}, Root: store.Versions, Writes: []storage.RowVersion{pending}, Headers: headers, FullXID: 40}
 		// PREPARE validates the same exact ancestry without materializing heads.
-		if err := index.PrepareRowPublication(&p, domain, tx, false); err != nil {
+		if err := index.PrepareRowPublish(&p, domain, tx, false); err != nil {
 			t.Fatal(err)
 		}
 		if p.Next != nil || p.NextHeaders != nil {
 			t.Fatal("prepare materialized private resources")
 		}
-		if err := index.PrepareRowPublication(&p, domain, tx, true); err != nil {
+		if err := index.PrepareRowPublish(&p, domain, tx, true); err != nil {
 			t.Fatal(err)
 		}
 		final := storage.CommitHeapEnds(p.NextHeaders, p.Ended, 40, 2)
@@ -44,21 +44,21 @@ func TestPgsurgeryKillRowPublication(t *testing.T) {
 		bad := p
 		bad.Writes = append([]storage.RowVersion(nil), p.Writes...)
 		bad.Writes[0].Base = 999
-		if err := index.PrepareRowPublication(&bad, domain, tx, false); err == nil {
+		if err := index.PrepareRowPublish(&bad, domain, tx, false); err == nil {
 			t.Fatal("kill weakened structural predecessor admission")
 		}
 		// A normal ended predecessor remains a conflict even when also killed.
 		ended := p
 		ended.Ends = &storage.DeletionRoot{}
 		ended.Ends.Set(old.Row, storage.RowEnd{Row: old.Row, Version: old.Version, End: 1})
-		if err := index.PrepareRowPublication(&ended, domain, tx, false); err == nil {
+		if err := index.PrepareRowPublish(&ended, domain, tx, false); err == nil {
 			t.Fatal("kill hid ordinary committed predecessor conflict")
 		}
 		if !killedHead {
 			deletes := &visibility.PrivateDeletes{}
 			deletes.Set(visibility.DeleteCandidate{Ref: domain.Ref(1, address), Storage: store, Row: old.Row, Version: old.Version})
-			d := index.RowPublication{Address: address, Store: store, Relation: &catalog.Relation{}, Root: store.Versions, Headers: headers, Deletion: deletes, FullXID: 40}
-			if err := index.PrepareRowPublication(&d, domain, tx, true); err != nil || !d.NextHeaders.Apply(old).HeapKilled {
+			d := index.RowPublish{Address: address, Store: store, Relation: &catalog.Relation{}, Root: store.Versions, Headers: headers, Deletion: deletes, FullXID: 40}
+			if err := index.PrepareRowPublish(&d, domain, tx, true); err != nil || !d.NextHeaders.Apply(old).HeapKilled {
 				t.Fatal("admitted delete lost kill", err)
 			}
 		}

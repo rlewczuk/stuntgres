@@ -72,7 +72,7 @@ func TestRLSPolicyRegtypeCascadeRetirement(t *testing.T) {
 					if e.CatalogRead().State() != base.State() || len(old.Security.Policies) != 2 || e.Storage.Relations[old.Address()] != storage {
 						t.Fatal("private retirement mutated published roots/storage")
 					}
-					if _, err := enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: base.Epoch()}); err != nil {
+					if _, err := enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: base.Epoch()}); err != nil {
 						t.Fatal(err)
 					}
 					now := e.CatalogRead()

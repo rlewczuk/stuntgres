@@ -81,7 +81,7 @@ func indexProgressPublicationVeto(t *testing.T) {
 			t.Fatal(before)
 		}
 		b.op.Cancel(context.Canceled)
-		_, err = b.e.PublishCatalogOperation(b.op, b.scope, prepared, core.PublicationToken{Epoch: b.e.CatalogRead().Epoch()})
+		_, err = b.e.PublishCatalogOperation(b.op, b.scope, prepared, core.PublishToken{Epoch: b.e.CatalogRead().Epoch()})
 		if err == nil {
 			t.Fatal("cancelled publication installed candidate")
 		}

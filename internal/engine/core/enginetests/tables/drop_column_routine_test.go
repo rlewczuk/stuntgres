@@ -318,7 +318,7 @@ func TestDropColumnRoutineFences(t *testing.T) {
 						t.Fatal("supported ALTER did not revise the same routine identity")
 					}
 				}
-				changes, err := enginetest.PublishCatalog(e, publication, core.PublicationToken{Epoch: base.Epoch()})
+				changes, err := enginetest.PublishCatalog(e, publication, core.PublishToken{Epoch: base.Epoch()})
 				var conflict catalog.Conflict
 				switch change {
 				case "canceled":

@@ -196,7 +196,7 @@ func (b *indexProgressBuild) run() <-chan error {
 	go func() {
 		prepared, err := b.e.ValidateCatalogStage(b.op.Context(), b.stage)
 		if err == nil {
-			_, err = b.e.PublishCatalogOperation(b.op, b.scope, prepared, core.PublicationToken{Epoch: b.e.CatalogRead().Epoch()})
+			_, err = b.e.PublishCatalogOperation(b.op, b.scope, prepared, core.PublishToken{Epoch: b.e.CatalogRead().Epoch()})
 		}
 		if err == nil {
 			b.scope.CompleteUtility()

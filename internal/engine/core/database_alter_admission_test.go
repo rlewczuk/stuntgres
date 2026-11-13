@@ -251,7 +251,7 @@ func TestDatabaseAlterRenameAdmissionRace(t *testing.T) {
 	next.UnbindName(catalog.DescriptorNameKey(old))
 	next.SetDescriptor(renamed.Address(), &renamed)
 	next.BindName(catalog.DescriptorNameKey(&renamed), renamed.Address())
-	publication, err := e.PrepareDatabasePublicationLocked(next)
+	publication, err := e.PrepareDatabasePublishLocked(next)
 	if err == nil {
 		e.Catalog.PublishLocked(next)
 		publication.InstallLocked(e)
@@ -284,7 +284,7 @@ func TestDatabaseAlterRenameAdmissionRace(t *testing.T) {
 	rejected.UnbindName(catalog.DescriptorNameKey(current))
 	rejected.SetDescriptor(changed.Address(), &changed)
 	rejected.BindName(catalog.DescriptorNameKey(&changed), changed.Address())
-	_, err = e.PrepareDatabasePublicationLocked(rejected)
+	_, err = e.PrepareDatabasePublishLocked(rejected)
 	e.Mu.Unlock()
 	if state, ok := err.(interface{ SQLState() string }); !ok || state.SQLState() != "55006" {
 		t.Fatal("reserved initializer did not block rename", err)

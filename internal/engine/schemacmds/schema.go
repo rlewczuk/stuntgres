@@ -287,7 +287,7 @@ func ExecuteSchema(e *core.Engine, scope *core.StatementScope, op *session.Opera
 	if err != nil {
 		return core.Result{}, err
 	}
-	_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()})
+	_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
 	if creation, ok := stmt.(*parser.CreateSchema); ok && creation.IfNotExists && err != nil {
 		skipped, failure := skipConcurrentSchema(scope, stage, creation, err)
 		if skipped {

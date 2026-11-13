@@ -125,7 +125,7 @@ func TestUniqueCatalogStageExactNameReuse(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if _, err := enginetest.PublishCatalog(e, p, core.PublicationToken{Epoch: base.Epoch()}); err != nil {
+				if _, err := enginetest.PublishCatalog(e, p, core.PublishToken{Epoch: base.Epoch()}); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -133,7 +133,7 @@ func TestUniqueCatalogStageExactNameReuse(t *testing.T) {
 			if mode == "canceled" {
 				cancel()
 			}
-			_, err = enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: base.Epoch()})
+			_, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: base.Epoch()})
 			switch mode {
 			case "concurrent", "name_reassignment":
 				if err == nil || e.CatalogRead().State() != before.State() {

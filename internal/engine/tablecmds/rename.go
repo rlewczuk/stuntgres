@@ -138,10 +138,10 @@ func RenameRelationLocked(e *core.Engine, scope *core.StatementScope, op *sessio
 		if err != nil {
 			return core.Result{}, err
 		}
-		var prepared *core.PreparedCatalogPublication
+		var prepared *core.PreparedCatalogPublish
 		prepared, err = e.ValidateCatalogStage(op.Context(), stage)
 		if err == nil {
-			_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublicationToken{Epoch: ref.Epoch})
+			_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: ref.Epoch})
 		}
 	}
 	if _, conflict := err.(catalog.Conflict); conflict && !columnRename {

@@ -1,6 +1,6 @@
 # internal/engine/index
 
-Index records, immutable keys/roots, binding, enforcement, publication transport,
+Index records, immutable keys/roots, binding, enforcement, publish transport,
 DDL decisions and dump presentation below core. Statement orchestration belongs
 to `indexcmds`; core owns stages, waits, storage and final installation.
 
@@ -37,7 +37,7 @@ PREPARE transfers the same genuine roots/events rather than replaying them.
 
 - Roots and produced key backing are immutable. Predicate qualification precedes
   key evaluation, and row/index installation shares the Finish/commit frontier.
-  Failed batches, waits, builds or publication preserve predecessors.
+  Failed batches, waits, builds or the publish step preserve predecessors.
 - Class identity requires actual catalog method/family/member authority, not a
   physical method enum or structural equality. Installed support routines retain
   their genuine declaration and current validation.
@@ -58,11 +58,11 @@ PREPARE transfers the same genuine roots/events rather than replaying them.
 ## What stays in the engine
 
 Index statement phases, transaction/ticket lifetime, live admission and authority,
-row publication, provider callbacks and final catalog/storage fences. This
-package owns no engine mutex or alternate publication path.
+the row publish step, provider callbacks and final catalog/storage fences. This
+package owns no engine mutex or alternate publish path.
 
 ## Testing
 
 Pure binding/root/probe/transport units live here; engine fixtures in `enginetests`
-and core cover accepted roots and journal/publication lifetime. `indexcmds` tests
+and core cover accepted roots and journal/publish lifetime. `indexcmds` tests
 cover utility orchestration; public SQL belongs to reference index packages.

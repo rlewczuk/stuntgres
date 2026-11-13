@@ -2,7 +2,7 @@
 
 SQL type descriptors and immutable values, text/binary codecs, coercion,
 comparison, operator resolution and type-owned evaluation plans. Catalog
-namespaces, permissions and atomic publication belong to the engine; transport
+namespaces, permissions and the atomic publish step belong to the engine; transport
 framing belongs to `pgserver`, and FTS algebra to `internal/fts`.
 
 ## Layering
@@ -58,7 +58,7 @@ remain Unicode; byte-transport owners enable conversion explicitly. Binary
 container framing and opaque payloads are not character data. Conversion and
 append failure publish no partial output.
 
-Long scans, copies and kernels honor cancellation before publication. Selected
+Long scans, copies and kernels honor cancellation before the publish step. Selected
 kernels use [workadmission](../workadmission/README.md) and
 `util.ExecutionCheckpoint` only in explicitly activated, unlocked runtime
 contexts. Binding and metadata contexts stay inert. These policies are borrowed
@@ -76,7 +76,7 @@ engine/session mutex or invokes application work under one.
   provider. Captured catalog feasibility is used during resolution, not retained
   as an evaluation callback.
 - Binary coercion uses a checked representation mapping, not text/wire I/O as a
-  memory layout. Catalog cast permission and publication remain engine-owned.
+  memory layout. Catalog cast permission and the publish step remain engine-owned.
 - Input producers mark only their own recoverable failures. Destination consumers
   decide recovery through `InputSoftError` or their explicitly separate error
   policy; cancellation and unrelated callback failures retain identity.

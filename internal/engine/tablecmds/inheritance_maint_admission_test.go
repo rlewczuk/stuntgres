@@ -325,7 +325,7 @@ func TestInheritanceMaintReviewMarkerAdmission(t *testing.T) {
 	}
 	queryCreatePublish(t, e, siblingStage)
 	marker := e.CatalogRead().MustRelation(parent.Address())
-	if marker == parent || !table.InheritanceMarkerPublication(parent, marker) {
+	if marker == parent || !table.InheritanceMarkerPublish(parent, marker) {
 		t.Fatal("fixture did not publish the genuine first-child marker")
 	}
 	holder.Finish(nil)

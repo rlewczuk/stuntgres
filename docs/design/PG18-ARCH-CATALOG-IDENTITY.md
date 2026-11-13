@@ -265,17 +265,17 @@ alter the prepared/public metadata contract above.
 ## 7. Publication and native replacement
 
 ```go
-type PublicationToken struct { Epoch CatalogEpoch }
+type PublishToken struct { Epoch CatalogEpoch }
 type ChangeSet struct {
     Definitions []ObjectAddress
     Statistics []ObjectAddress
     Namespaces []ObjectAddress
     Replacement bool
 }
-// Engine-owned opaque CatalogStage / PreparedCatalogPublication:
+// Engine-owned opaque CatalogStage / PreparedCatalogPublish:
 BeginCatalogStage(base CatalogRead) *CatalogStage
-ValidateCatalogStage(ctx context.Context, stage *CatalogStage) (*PreparedCatalogPublication, error)
-PublishCatalog(prepared *PreparedCatalogPublication, token PublicationToken) (ChangeSet, error)
+ValidateCatalogStage(ctx context.Context, stage *CatalogStage) (*PreparedCatalogPublish, error)
+PublishCatalog(prepared *PreparedCatalogPublish, token PublishToken) (ChangeSet, error)
 DiscardCatalogStage(stage *CatalogStage)
 ReplaceCatalog(ctx context.Context, source *Engine, replacement CatalogRead) (ChangeSet, error)
 ```

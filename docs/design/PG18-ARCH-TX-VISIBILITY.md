@@ -158,7 +158,7 @@ Keep Snapshot.Len/Values/projection/filter/order and its nil-selection allocatio
 
 ## 6. Atomic row/catalog/provider publication
 
-Reuse CATALOG section 7 CatalogStage, PreparedCatalogPublication, PublicationToken, ChangeSet, ValidateCatalogStage, PublishCatalog, DiscardCatalogStage and ReplaceCatalog. CatalogStage is the private overlay of the same descriptor authority. TX selects its base view, savepoint attachment and end timing. There is one combined Engine publication boundary, not sequential row then descriptor installation.
+Reuse CATALOG section 7 CatalogStage, PreparedCatalogPublish, PublishToken, ChangeSet, ValidateCatalogStage, PublishCatalog, DiscardCatalogStage and ReplaceCatalog. CatalogStage is the private overlay of the same descriptor authority. TX selects its base view, savepoint attachment and end timing. There is one combined Engine publication boundary, not sequential row then descriptor installation.
 
 ```go
 func PrepareTransaction(ctx context.Context, tx TxRef) (*PreparedTransaction, error)

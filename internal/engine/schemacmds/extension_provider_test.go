@@ -69,7 +69,7 @@ func extensionUnitPublish(t *testing.T, e *core.Engine, op *session.Operation, s
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.PublishCatalogOperation(op, nil, p, core.PublicationToken{Epoch: stage.Base.Epoch()}); err != nil {
+	if _, err := e.PublishCatalogOperation(op, nil, p, core.PublishToken{Epoch: stage.Base.Epoch()}); err != nil {
 		t.Fatal(err)
 	}
 }

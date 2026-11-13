@@ -24,6 +24,6 @@ func PublishRestoreRepairLocked(e *core.Engine, op *session.Operation, auth core
 	if err != nil {
 		return err
 	}
-	_, err = e.PublishCatalogOperation(op, nil, prepared, core.PublicationToken{Epoch: epoch})
+	_, err = e.PublishCatalogOperation(op, nil, prepared, core.PublishToken{Epoch: epoch})
 	return err
 }

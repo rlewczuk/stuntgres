@@ -201,7 +201,7 @@ func BuildHashIndexRoot(evaluation *exec.Context, parent *catalog.Relation, d *c
 	return &storage.IndexRoot{Construction: newConstruction(d), Hash: root}, ctx.Err()
 }
 
-func PublicationSlot(p *RowPublication, i int) int {
+func PublishSlot(p *RowPublish, i int) int {
 	if p.SingleSlot >= 0 {
 		return p.SingleSlot
 	}
@@ -211,7 +211,7 @@ func PublicationSlot(p *RowPublication, i int) int {
 	return len(p.Root) + i
 }
 
-func MergeHashIndexRoot(evaluation *exec.Context, parent, index *catalog.Relation, old *storage.IndexRoot, p *RowPublication, reconstruct, materialize bool) (*storage.IndexRoot, error) {
+func MergeHashIndexRoot(evaluation *exec.Context, parent, index *catalog.Relation, old *storage.IndexRoot, p *RowPublish, reconstruct, materialize bool) (*storage.IndexRoot, error) {
 	ctx := evaluation.Context
 	d := index.SQLIndex
 	if d.Method != catalog.HashMethod || len(d.Keys) != 1 || len(d.Include) != 0 || d.Unique {
@@ -293,7 +293,7 @@ func MergeHashIndexRoot(evaluation *exec.Context, parent, index *catalog.Relatio
 		// The shared row owner validates predecessors in both phases. Ending
 		// an index version consumes stored index identity, never old-row SQL.
 		if row.Base != 0 && materialize {
-			position := PublicationSlot(p, i)
+			position := PublishSlot(p, i)
 			predecessor, _, found := storage.RowByVersion(p.Root, row.Row, row.Base, position)
 			var values []sqltype.Value
 			if found {
@@ -350,7 +350,7 @@ func MergeHashIndexRoot(evaluation *exec.Context, parent, index *catalog.Relatio
 			if added == nil {
 				added = make(map[uint64][]storage.HashEntry)
 			}
-			added[h] = append(added[h], storage.HashEntry{Key: key, Row: row.Row, Version: row.Version, Position: PublicationSlot(p, i)})
+			added[h] = append(added[h], storage.HashEntry{Key: key, Row: row.Row, Version: row.Version, Position: PublishSlot(p, i)})
 		}
 	}
 	if p.Deletion != nil && materialize {

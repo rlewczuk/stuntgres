@@ -29,7 +29,7 @@ func ExecuteComment(e *core.Engine, scope *core.StatementScope, s *parser.Commen
 	if err != nil {
 		return core.Result{}, err
 	}
-	_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()})
+	_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
 	return core.Result{}, err
 }
 
@@ -56,7 +56,7 @@ func stageCommentLocked(e *core.Engine, scope *core.StatementScope, s *parser.Co
 		}
 		op.Session.Mu.Lock()
 		defer op.Session.Mu.Unlock()
-		if err := core.PublicationOperationLocked(e, op); err != nil {
+		if err := core.PublishOperationLocked(e, op); err != nil {
 			return nil, err
 		}
 		return nil, core.InstallOperationRolesLocked(e, op, roles)

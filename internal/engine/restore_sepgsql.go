@@ -123,6 +123,6 @@ func restoreSepgsqlRetiredColumns(r *restoreRun, ctx context.Context, op *sessio
 	if err != nil {
 		return err
 	}
-	_, err = e.PublishCatalogOperation(op, nil, prepared, core.PublicationToken{Epoch: epoch})
+	_, err = e.PublishCatalogOperation(op, nil, prepared, core.PublishToken{Epoch: epoch})
 	return err
 }

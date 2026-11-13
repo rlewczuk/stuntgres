@@ -384,7 +384,7 @@ func TestGroupDependencyPreparedInvalidation(t *testing.T) {
 	if !parentCaptured {
 		t.Fatal("analysis did not capture the exact supporting parent stamp")
 	}
-	stale, err := core.BeginFoldPublication(&portal.Entry.Description, definition.Body, environment, read, nil)
+	stale, err := core.BeginFoldPublish(&portal.Entry.Description, definition.Body, environment, read, nil)
 	if err != nil || stale == nil {
 		t.Fatal("missing actual candidate fold publication", err)
 	}

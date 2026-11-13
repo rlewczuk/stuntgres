@@ -180,7 +180,7 @@ func TestAlterDropColumnRevisionFrontierFailures(t *testing.T) {
 	}
 	unchanged()
 	stop()
-	if _, err = enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: ref.Epoch}); !errors.Is(err, context.Canceled) {
+	if _, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: ref.Epoch}); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
 	unchanged()
@@ -201,7 +201,7 @@ func TestAlterDropColumnRevisionFrontierTerminal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: ref.Epoch}); err != nil {
+	if _, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: ref.Epoch}); err != nil {
 		t.Fatal(err)
 	}
 	enginetest.Run(t, e, "ALTER TABLE t DROP b")

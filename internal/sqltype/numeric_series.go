@@ -12,7 +12,7 @@ import (
 // past stop without ever being published as a numeric Value.
 type NumericSeriesCursor struct {
 	current, stop, step        big.Int
-	publication                expDecimal
+	publish                    expDecimal
 	typ                        *Descriptor
 	exponent, scale, nextScale int64
 	direction                  int
@@ -113,9 +113,9 @@ func (s *NumericSeriesCursor) Next(ctx context.Context) (Value, bool, error) {
 	}
 	// numericDecimalResult takes absolute value in place; keep its scratch
 	// separate from the signed successor state.
-	s.publication.coefficient.Set(&s.current)
-	s.publication.exponent = s.exponent
-	value, err := numericDecimalResult(ctx, s.typ, &s.publication, s.scale)
+	s.publish.coefficient.Set(&s.current)
+	s.publish.exponent = s.exponent
+	value, err := numericDecimalResult(ctx, s.typ, &s.publish, s.scale)
 	if err != nil {
 		s.Close()
 		return Value{}, false, err

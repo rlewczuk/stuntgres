@@ -171,7 +171,7 @@ func (s *StatementScope) snapshotDataPhaseForUtility(statement parser.Statement)
 	s.installUtilityEventExportDemandLocked(statement)
 	sess.Mu.Lock()
 	check := func() error {
-		if err := PublicationOperationLocked(e, s.Op); err != nil {
+		if err := PublishOperationLocked(e, s.Op); err != nil {
 			return err
 		}
 		if t.Ref != s.TxRef || t.Ref.Epoch() != e.Catalog.State.Epoch() {

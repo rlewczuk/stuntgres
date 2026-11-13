@@ -48,7 +48,7 @@ func (s *StatementScope) executeDiscard(raw *parser.Discard, count int) (Result,
 			return Result{}, nil
 		}
 	}
-	if err := s.sessionPublicationPreflight(); err != nil {
+	if err := s.sessionPublishPreflight(); err != nil {
 		return Result{}, err
 	}
 	if raw.Category == parser.DiscardAll {

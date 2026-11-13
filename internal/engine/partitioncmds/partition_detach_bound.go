@@ -49,7 +49,7 @@ func stageDetachBound(e *core.Engine, s *core.StatementScope, auth core.Authoriz
 			return nil, err
 		}
 		next.History.DetachPredecessor = old
-		next.History.DetachPublication = next.Revision()
+		next.History.DetachPublish = next.Revision()
 		next.History.DetachRoot = child.Address()
 		if err := stage.Replace(&next); err != nil {
 			return nil, err

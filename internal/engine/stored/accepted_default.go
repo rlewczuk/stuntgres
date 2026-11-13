@@ -173,7 +173,7 @@ func pairedDefaultRoutine(read catalog.Read, original, current *catalog.Relation
 	}
 	expected := live
 	for relation := current; relation != original; {
-		publication, ok := relation.ScalarPublication.(*ScalarRoutinePublication)
+		publication, ok := relation.ScalarPublish.(*ScalarRoutinePublish)
 		if !ok || publication == nil || publication.before == nil || publication.after == nil || publication.source.Owner() != read.Owner() || publication.source.Epoch() != read.Epoch() || publication.completed.Get(relation.Address()) != relation {
 			return nil, ids.ErrCatalogReplaced
 		}

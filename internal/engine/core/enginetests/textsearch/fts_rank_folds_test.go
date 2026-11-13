@@ -50,7 +50,7 @@ func TestFTSRankPreparedOwnership(t *testing.T) {
 			if after.Generation != before.Accepted.Generation || &after.Entries[0] != &before.Accepted.Entries[0] || !enginetest.SamePublishedFold(entry, enginetest.PreparedFoldEntry(t, d, sqltype.Float4, tc.want)) {
 				t.Fatal("rank accepted artifact replaced")
 			}
-			enginetest.ConvertRejectPublication(t, e, s, ast, d, before.Accepted)
+			enginetest.ConvertRejectPublish(t, e, s, ast, d, before.Accepted)
 			ftsRankHeadlineRejectStale(t, e, s, ast, d, before.Accepted)
 		}
 	})
@@ -345,7 +345,7 @@ func ftsRankHeadlineRejectStale(t *testing.T, e *core.Engine, s *session.Session
 	if err != nil {
 		t.Fatal(err)
 	}
-	publication, err := core.BeginFoldPublication(&local, ast, environment, auth.Catalog, nil)
+	publication, err := core.BeginFoldPublish(&local, ast, environment, auth.Catalog, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

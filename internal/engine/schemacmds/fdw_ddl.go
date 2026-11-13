@@ -89,7 +89,7 @@ func ExecuteForeignDDL(e *core.Engine, scope *core.StatementScope, s *parser.For
 	if err != nil {
 		return core.Result{}, err
 	}
-	_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()})
+	_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
 	return core.Result{}, err
 }
 

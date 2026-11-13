@@ -30,7 +30,7 @@ order before Engine and revalidates the cohort. It never waits for peer admissio
 or completion while retaining the cohort.
 
 Ticket atomics expose assigned XID/completion state without manager locking;
-their engine-side updates still follow the owning publication protocol.
+their engine-side updates still follow the owning publish protocol.
 
 ## Cancellation and teardown
 
@@ -58,5 +58,5 @@ it does not validate catalog authority or execute SQL.
 Pure fixtures mint tickets/resources from an `ids.Domain` without an engine.
 Tests observe the exact queued request and use deterministic deadline/virtual-time
 controls rather than sleeps. Join every worker and assert on the test goroutine.
-Core tests cover real scope/admission/publication integration; public SQL remains
+Core tests cover real scope/admission/publish integration; public SQL remains
 in reference locking/session packages.

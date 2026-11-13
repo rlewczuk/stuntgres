@@ -66,7 +66,7 @@ func ExecuteRoleRename(e *core.Engine, scope *core.StatementScope, stmt *parser.
 	}
 	op.Session.Mu.Lock()
 	defer op.Session.Mu.Unlock()
-	if err := core.PublicationOperationLocked(e, op); err != nil {
+	if err := core.PublishOperationLocked(e, op); err != nil {
 		return core.Result{}, err
 	}
 	if err := core.InstallOperationRolesLocked(e, op, v.RoleRecord.WithRoot(next)); err != nil {

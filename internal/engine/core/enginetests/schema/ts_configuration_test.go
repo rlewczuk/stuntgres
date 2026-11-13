@@ -119,7 +119,7 @@ func TestTSConfigurationPublicationFences(t *testing.T) {
 		t.Fatal(err)
 	}
 	cancel()
-	_, err = e.PublishCatalogOperation(op, nil, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()})
+	_, err = e.PublishCatalogOperation(op, nil, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
 	if !errors.Is(err, context.Canceled) || e.CatalogRead().State() != before.State() {
 		t.Fatal("canceled configuration candidate crossed final publication fence", err)
 	}
@@ -151,7 +151,7 @@ func TestTSConfigurationPublicationFences(t *testing.T) {
 		defer e.DiscardCatalogStage(winner)
 		enginetest.PublishOperationStage(t, e, op, winner)
 		incumbent := e.CatalogRead()
-		if _, err = e.PublishCatalogOperation(op, nil, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()}); err == nil {
+		if _, err = e.PublishCatalogOperation(op, nil, prepared, core.PublishToken{Epoch: stage.Base.Epoch()}); err == nil {
 			t.Fatal("stale COPY source published")
 		}
 		if e.CatalogRead().State() != incumbent.State() {

@@ -176,7 +176,7 @@ func TestQueryTableCreateTypeGenerationFence(t *testing.T) {
 		t.Fatal(err)
 	}
 	queryCreatePublish(t, e, peer)
-	_, err = enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()})
+	_, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
 	var conflict catalog.Conflict
 	if !errors.As(err, &conflict) {
 		t.Fatal(err)

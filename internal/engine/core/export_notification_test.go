@@ -6,7 +6,7 @@ import (
 )
 
 // NotificationEffects calls notificationEffects.
-func NotificationEffects(op *session.Operation, ref ids.TxRef, phase *session.PreparedPublication, scope *StatementScope) ([]session.NotificationAction, []session.Notification, error) {
+func NotificationEffects(op *session.Operation, ref ids.TxRef, phase *session.PreparedPublish, scope *StatementScope) ([]session.NotificationAction, []session.Notification, error) {
 	return notificationEffects(op, ref, phase, scope)
 }
 
@@ -14,13 +14,13 @@ func NotificationEffects(op *session.Operation, ref ids.TxRef, phase *session.Pr
 type NotificationSessionEnd = notificationSessionEnd
 
 // EngineNotificationPublicationUnchangedLocked calls x.notificationPublicationUnchangedLocked.
-func EngineNotificationPublicationUnchangedLocked(x *Engine, p *notificationPublication) bool {
-	return x.notificationPublicationUnchangedLocked(p)
+func EngineNotificationPublicationUnchangedLocked(x *Engine, p *notificationPublish) bool {
+	return x.notificationPublishUnchangedLocked(p)
 }
 
 // EnginePrepareNotificationPublication calls x.prepareNotificationPublication.
-func EnginePrepareNotificationPublication(x *Engine, sender *session.Session, actions []session.NotificationAction, events []session.Notification) *notificationPublication {
-	return x.prepareNotificationPublication(sender, actions, events)
+func EnginePrepareNotificationPublication(x *Engine, sender *session.Session, actions []session.NotificationAction, events []session.Notification) *notificationPublish {
+	return x.prepareNotificationPublish(sender, actions, events)
 }
 
 // FinishNotificationBoundary calls finishNotificationBoundary.
@@ -29,13 +29,13 @@ func FinishNotificationBoundary(t *session.TransactionOwner) {
 }
 
 // NotificationPublicationError calls notificationPublicationError.
-func NotificationPublicationError(p *notificationPublication) error {
-	return notificationPublicationError(p)
+func NotificationPublicationError(p *notificationPublish) error {
+	return notificationPublishError(p)
 }
 
 // EngineInstallNotificationPublicationLocked calls x.installNotificationPublicationLocked.
-func EngineInstallNotificationPublicationLocked(x *Engine, p *notificationPublication) {
-	x.installNotificationPublicationLocked(p)
+func EngineInstallNotificationPublicationLocked(x *Engine, p *notificationPublish) {
+	x.installNotificationPublishLocked(p)
 }
 
 // EngineNotificationQueueUsageLocked calls x.notificationQueueUsageLocked.

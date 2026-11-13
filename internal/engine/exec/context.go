@@ -31,7 +31,7 @@ type Context struct {
 	nativeBody             nativeBodyLineage
 	nativeAggregate        nativeAggregateSource
 	nativeAggregateEntered bool                 // Completion only for this local invoke; never captured authority.
-	indexPublication       catalog.Read         // Explicit guarded host-internal publication origin only.
+	indexPublish           catalog.Read         // Explicit guarded host-internal publication origin only.
 	routineSourceError     error                // Invalid explicit source transfer; never repaired from a live host.
 	routineSource          routineSourceBinding // Explicit live source attachment, never a closed proof.
 }
@@ -168,7 +168,7 @@ func (c *Context) FunctionInput() sqltype.InputEnvironment {
 	input := c.Input
 	if owner := c.Catalog.Owner(); owner != nil && owner.Sepgsql != nil {
 		input.TypeIO, input.Conversion = c, c
-		if c.internalIndexPublication() {
+		if c.internalIndexPublish() {
 			input.IndexSupport = nil
 		} else {
 			input.IndexSupport = c

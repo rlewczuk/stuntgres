@@ -128,7 +128,7 @@ func TestAlterClusterPreparedOwnership(t *testing.T) {
 		if !found {
 			t.Fatal("analysis omitted exact parent stamp")
 		}
-		stale, err := core.BeginFoldPublication(&definition.Description, definition.Body, env, read, nil)
+		stale, err := core.BeginFoldPublish(&definition.Description, definition.Body, env, read, nil)
 		if err != nil || stale == nil {
 			t.Fatal(err)
 		}
@@ -270,10 +270,10 @@ func clusterExactProviderFence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = enginetest.PublishCatalog(e, peerCandidate, core.PublicationToken{Epoch: read.Epoch()}); err != nil {
+	if _, err = enginetest.PublishCatalog(e, peerCandidate, core.PublishToken{Epoch: read.Epoch()}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = enginetest.PublishCatalog(e, candidate, core.PublicationToken{Epoch: read.Epoch()}); err == nil {
+	if _, err = enginetest.PublishCatalog(e, candidate, core.PublishToken{Epoch: read.Epoch()}); err == nil {
 		t.Fatal("stale index provider admitted")
 	}
 	current := e.CatalogRead()

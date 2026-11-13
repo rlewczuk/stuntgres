@@ -370,7 +370,7 @@ func TestConcurrentIndexU1U6DetachedCandidateSourceAndFinalVeto(t *testing.T) {
 			} else {
 				enginetest.SessionSQL(t, s, "INSERT INTO t VALUES(3)")
 			}
-			_, err = enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: base.Epoch()})
+			_, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: base.Epoch()})
 			if mode == "cancel" {
 				if !errors.Is(err, context.Canceled) {
 					t.Fatal(err)

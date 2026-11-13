@@ -127,7 +127,7 @@ func TestTablespaceLifecycleOwnershipStageAndNoOp(t *testing.T) {
 		t.Fatal(err)
 	}
 	cancel() // Real validated ownership candidate, before publication.
-	if _, err := enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: cancelled.Base.Epoch()}); !errors.Is(err, context.Canceled) {
+	if _, err := enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: cancelled.Base.Epoch()}); !errors.Is(err, context.Canceled) {
 		t.Fatal("canceled ownership publication", err)
 	}
 	e.DiscardCatalogStage(cancelled)

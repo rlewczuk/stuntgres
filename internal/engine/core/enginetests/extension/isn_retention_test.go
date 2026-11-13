@@ -18,7 +18,7 @@ import (
 // These witnesses retain actual protocol definitions, accepted fold objects and
 // private portal graphs. SQL outcomes belong to the shared reference scenarios.
 type isnRetentionCase struct {
-	name, body string
+	name, body   string
 	slot, inputs int
 }
 
@@ -158,7 +158,7 @@ func isnExpressionRetention(t *testing.T, cases []isnRetentionCase) {
 						scope.Finish(err)
 						t.Fatal(err)
 					}
-					publication, err := core.BeginFoldPublication(&local, definition.Body, environment, auth.Catalog, nil)
+					publication, err := core.BeginFoldPublish(&local, definition.Body, environment, auth.Catalog, nil)
 					if err != nil || publication == nil {
 						e.Mu.Unlock()
 						scope.Finish(err)

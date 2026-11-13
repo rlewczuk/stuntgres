@@ -57,7 +57,7 @@ func generatedAuthorizationFixture(t *testing.T) (*core.Engine, *session.Operati
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := publishCatalog(e, publication, core.PublicationToken{Epoch: view.Epoch()}); err != nil {
+	if _, err := publishCatalog(e, publication, core.PublishToken{Epoch: view.Epoch()}); err != nil {
 		t.Fatal(err)
 	}
 	ref := e.Catalog.Domain.Ref(e.CatalogRead().Epoch(), d.Address())

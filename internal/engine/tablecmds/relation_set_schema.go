@@ -56,7 +56,7 @@ func AlterSchemaLocked(e *core.Engine, scope *core.StatementScope, op *session.O
 			return fail(err)
 		}
 		op.Session.Mu.Lock()
-		err = core.PublicationOperationLocked(e, op)
+		err = core.PublishOperationLocked(e, op)
 		op.Session.Mu.Unlock()
 		if err == nil {
 			err = op.Context().Err()
@@ -142,7 +142,7 @@ func AlterSchemaLocked(e *core.Engine, scope *core.StatementScope, op *session.O
 	}
 	prepared, err := e.ValidateCatalogStage(op.Context(), stage)
 	if err == nil {
-		_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublicationToken{Epoch: ref.Epoch})
+		_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: ref.Epoch})
 	}
 	if _, conflict := err.(catalog.Conflict); conflict {
 		e.Mu.Lock()

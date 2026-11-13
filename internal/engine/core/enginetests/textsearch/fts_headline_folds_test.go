@@ -24,7 +24,7 @@ func TestFTSHeadlinePreparedOwnership(t *testing.T) {
 		if after.Generation != before.Accepted.Generation || &after.Entries[0] != &before.Accepted.Entries[0] || !enginetest.SamePublishedFold(entry, enginetest.PreparedFoldEntry(t, d, sqltype.Text, "<b>Rats</b>")) {
 			t.Fatal("headline accepted artifact replaced")
 		}
-		enginetest.ConvertRejectPublication(t, e, s, ast, d, before.Accepted)
+		enginetest.ConvertRejectPublish(t, e, s, ast, d, before.Accepted)
 		ftsRankHeadlineRejectStale(t, e, s, ast, d, before.Accepted)
 	})
 	t.Run("collated_definition_metadata", func(t *testing.T) {

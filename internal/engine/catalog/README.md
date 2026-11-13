@@ -22,15 +22,15 @@ registered tokens, not catalog authority.
   validation. Metadata presence, names and numeric identifiers do not confer
   executable provider authority.
 - **`Store`** owns committed state and allocation frontiers. Seed construction and
-  bulk load build private roots before publication.
+  bulk load build private roots before the publish step.
 - **`Candidate`** records a pure copy-on-write overlay and exact touched
-  predecessors. Publication helpers validate dependencies, bindings and identity
+  predecessors. Publish helpers validate dependencies, bindings and identity
   without installing a prefix.
 - **Definition readers and name claims** retain coherent definition and namespace
   observations for later validation. Diagnostic-name helpers are shared with
   admission and DDL packages.
 - **Shared projections** prepare affected database roots before installation;
-  core owns the final atomic publication.
+  core owns the final atomic publish step.
 - **Callback request records** describe immutable typed metadata using standard Go
   values. Optional capability absence means decline, not SQL rejection. Runtime
   handles, callbacks, samples and private plans are not persistent catalog state.
@@ -48,7 +48,7 @@ separate from current executable admission.
 
 ## Invariants
 
-- Published `State` is immutable. Writers build private states; publication swaps
+- Published `State` is immutable. Writers build private states; the publish step swaps
   complete roots. Clones share backing and copy only touched maps/indexes.
 - The package has no mutex. `Engine.Mu` guards all Store fields and unpublished
   states shared by goroutines. Revision frontiers reserve nothing speculatively
@@ -70,12 +70,12 @@ separate from current executable admission.
 ## What stays in the engine
 
 DDL commands, catalog stages, lock windows, allocator installation, storage/index
-fences, validators and atomic publication belong to core and statement families.
+fences, validators and the atomic publish step belong to core and statement families.
 Replacement reowns identities and principals through that same validation path.
 
 ## Testing
 
 Package units exercise reads, private writes, COW candidates, indexes, providers,
-identity remapping and seeds without an engine. Core tests cover publication and
+identity remapping and seeds without an engine. Core tests cover the publish step and
 replacement; public SQL belongs to reference packages under
 [docs/TESTING.md](../../../docs/TESTING.md).

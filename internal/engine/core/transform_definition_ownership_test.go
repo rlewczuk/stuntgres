@@ -108,7 +108,7 @@ func TestTransformReplacementOwnership(t *testing.T) {
 		return auth.Catalog, env
 	}
 	current, environment := capture()
-	stale, err := core.BeginFoldPublication(&definition.Description, definition.Body, environment, current, nil)
+	stale, err := core.BeginFoldPublish(&definition.Description, definition.Body, environment, current, nil)
 	if err != nil || stale == nil {
 		t.Fatal("missing candidate publication", err)
 	}

@@ -63,7 +63,7 @@ func TestAggregateLifecycleDescriptor(t *testing.T) {
 		t.Fatal(err)
 	}
 	cancel()
-	if _, err = enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: after.Epoch()}); !errors.Is(err, context.Canceled) {
+	if _, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: after.Epoch()}); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
 	if e.CatalogRead().State() != after.State() || e.CatalogRead().MustProcedure(original.Address()) != current {

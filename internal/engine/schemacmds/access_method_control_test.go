@@ -243,7 +243,7 @@ func TestAccessMethodCaptureReplacement(t *testing.T) {
 		t.Fatal("foreign rebuilt root", root, err)
 	}
 	inserted := storage.RowVersion{Row: 5, Version: 5, Values: []sqltype.Value{dv(0)}}
-	delta := &index.RowPublication{Store: store, Root: store.Versions, Next: append(append([]storage.RowVersion(nil), store.Versions...), inserted), Writes: []storage.RowVersion{inserted}, SingleSlot: -1}
+	delta := &index.RowPublish{Store: store, Root: store.Versions, Next: append(append([]storage.RowVersion(nil), store.Versions...), inserted), Writes: []storage.RowVersion{inserted}, SingleSlot: -1}
 	maintained, err := index.MergeIndexRoot(evaluation, destinationParent, destinationIndex, root.Entries, delta, false, true, false, "", sqltype.OutputEnvironment{}, nil, nil)
 	if err != nil || len(maintained.Entries) != 5 || maintained.Entries[0].Row != 5 || maintained.Entries[0].Version != 5 || len(root.Entries) != 4 || root.Entries[0].Row != 2 {
 		t.Fatal("foreign maintained/retained root", maintained, err)
@@ -300,7 +300,7 @@ func accessMethodPublish(t *testing.T, e *core.Engine, definitions ...catalog.De
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: base.Epoch()}); err != nil {
+	if _, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: base.Epoch()}); err != nil {
 		t.Fatal(err)
 	}
 	return e.CatalogRead()

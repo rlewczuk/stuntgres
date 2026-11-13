@@ -12,7 +12,7 @@ import (
 // Only pending writes already participating in this publication are visited.
 // Replacement with no row publication visits no rows. A physical rebuild owns
 // fresh evaluation and cannot present transported old output as fresh truth.
-func preserveRoutineOutputs(publications []RowPublication, candidates map[ids.ObjectAddress]RootCandidate, rebuildParents map[ids.ObjectAddress]bool, rebuildIndexes map[ids.ObjectAddress]*catalog.Relation) ([]RowPublication, error) {
+func preserveRoutineOutputs(publications []RowPublish, candidates map[ids.ObjectAddress]RootCandidate, rebuildParents map[ids.ObjectAddress]bool, rebuildIndexes map[ids.ObjectAddress]*catalog.Relation) ([]RowPublish, error) {
 	if len(publications) == 0 || len(candidates) == 0 {
 		return publications, nil
 	}
@@ -26,7 +26,7 @@ func preserveRoutineOutputs(publications []RowPublication, candidates map[ids.Ob
 	if !needed {
 		return publications, nil
 	}
-	var result []RowPublication
+	var result []RowPublish
 	for i, publication := range publications {
 		var writes []storage.RowVersion
 		for j, row := range publication.Writes {

@@ -53,7 +53,7 @@ func TestNotNullFailedRestorePreservesCatalogEligibility(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: ref.Epoch}); err != nil {
+	if _, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: ref.Epoch}); err != nil {
 		t.Fatal(err)
 	}
 	enginetest.Run(t, e, "ALTER TABLE sentinel DROP CONSTRAINT nn")

@@ -54,21 +54,21 @@ func (c *Context) EnterIndexSupport(support sqltype.IndexSupport, slot uint16) (
 	return host.EnterIndexSupportCallback(callback)
 }
 
-// InternalIndexPublicationEvaluation is the existing no-SQL-principal
+// InternalIndexPublishEvaluation is the existing no-SQL-principal
 // publication lane, not permission obtained from a missing host. Only the
 // explicit trusted publication owner calls it after selecting its immutable root.
-func InternalIndexPublicationEvaluation(c *Context, view catalog.Read) (Context, error) {
+func InternalIndexPublishEvaluation(c *Context, view catalog.Read) (Context, error) {
 	if c == nil || view.State() == nil || view.Owner() == nil || c.Host != nil || c.Query != nil || c.ClosedEvaluation != nil || c.RoutineInitialization.Active() || c.routineSourceError != nil || c.clientRoutineAuthority() {
 		return Context{}, fmt.Errorf("stuntgres: client borrowed internal index publication")
 	}
 	local := *c
 	local.Catalog = view
-	local.indexPublication = view
+	local.indexPublish = view
 	return local, nil
 }
 
-func (c *Context) internalIndexPublication() bool {
-	return c.indexPublication.State() != nil && c.indexPublication == c.Catalog && c.Host == nil && c.Query == nil && c.ClosedEvaluation == nil && !c.RoutineInitialization.Active() && c.routineSourceError == nil && !c.clientRoutineAuthority()
+func (c *Context) internalIndexPublish() bool {
+	return c.indexPublish.State() != nil && c.indexPublish == c.Catalog && c.Host == nil && c.Query == nil && c.ClosedEvaluation == nil && !c.RoutineInitialization.Active() && c.routineSourceError == nil && !c.clientRoutineAuthority()
 }
 
 func (c *Context) clientRoutineAuthority() bool {

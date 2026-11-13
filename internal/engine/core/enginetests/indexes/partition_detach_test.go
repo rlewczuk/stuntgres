@@ -201,7 +201,7 @@ func TestPartitionDetachPublication(t *testing.T) {
 			if veto == "cancel" {
 				cancel()
 			}
-			_, err = enginetest.PublishCatalog(f.e, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()})
+			_, err = enginetest.PublishCatalog(f.e, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
 			if veto == "complete_then_cancel" {
 				if err != nil {
 					t.Fatal(err)
@@ -279,7 +279,7 @@ func partitionAttachUnitInstall(t *testing.T, e *core.Engine, relations ...*cata
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()}); err != nil {
+	if _, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: stage.Base.Epoch()}); err != nil {
 		t.Fatal(err)
 	}
 }

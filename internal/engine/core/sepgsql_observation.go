@@ -95,7 +95,7 @@ func (s *StatementScope) validateSepgsqlObservations(current *catalog.State) err
 
 // Own successful publication advances only the predecessor fence. Historical
 // subject/actual-record evidence is retained unchanged; no permission is replayed.
-func (s *StatementScope) advanceSepgsqlPublication(before, next *catalog.State) {
+func (s *StatementScope) advanceSepgsqlPublish(before, next *catalog.State) {
 	if s == nil {
 		return
 	}

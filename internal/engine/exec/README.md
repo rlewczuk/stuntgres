@@ -3,7 +3,7 @@
 Query executor runtime and concrete evaluation context. It opens immutable bound
 [`plan`](../plan/README.md) trees over captured sources, produces rows, handles
 row-lock rechecks and evaluates expressions. Core owns admission, capture and
-publication; this package never imports core or the root.
+the publish step; this package never imports core or the root.
 
 ## What it owns
 
@@ -37,7 +37,7 @@ readmits the current request through the live host.
 It is installed explicitly; absence is an error, not a default live authority.
 `AcceptedDefaultSet` belongs to an accepted binding and authenticates the
 canonical source-bound recipe before invocation. Planning and executable
-admission remain separate from publication of accepted immutable folds.
+admission remain separate from the publish step for accepted immutable folds.
 
 ## Expression preflight
 
@@ -55,7 +55,7 @@ planning from evaluating runtime-only work.
   retains roots/frontier; RC captures execution roots after relation admission.
   Cursors retain the producer's pair when borrowing a fresh operation host.
 - Finite public results finalize before completion. Projection, sort, close,
-  cancellation or publication failure exposes no successful prefix. Result reads
+  cancellation or publish step failure exposes no successful prefix. Result reads
   do not resume SQL, acquire grants or publish writes. Nested streaming SQL owns
   an active lexical scope and closes stages, CTEs and pins before restoration.
 - Rowmarks follow admitted physical contributors after waits, without discovering
@@ -64,7 +64,7 @@ planning from evaluating runtime-only work.
   terminal releases sources, imported state, memberships and pins.
 - Retained admission slots borrow immutable values, never cache permissions.
 - Parallel workers own private state/counters; the leader joins all work before
-  shared cleanup or publication. Async requests are bounded and canceled/joined
+  shared cleanup or the publish step. Async requests are bounded and canceled/joined
   before scans end; pending control is never an expression error or EOF.
 - Optimized candidate/index paths still evaluate the full semantic predicate and
   preserve ordinary order/errors. Unsupported proofs fall back to ordinary work.
@@ -74,18 +74,18 @@ planning from evaluating runtime-only work.
 
 `RLSProgram` owns conjoined command groups. `EvaluateRowSecurity` is the shared
 true-only evaluator; selection metadata and action capability gates are separate.
-Statement Finish disposes programs outside `Engine.Mu`; cursor/portal publication
+Statement Finish disposes programs outside `Engine.Mu`; the cursor/portal publish step
 transfers them to the real producer owner.
 
 ## What stays in the engine
 
 Statement dispatch, live authority, source/visibility capture, relation admission,
-write staging, runtime callbacks, transaction completion and final publication.
+write staging, runtime callbacks, transaction completion and the final publish step.
 
 ## Testing
 
 Pure preparation, source, cursor, preflight and aggregate ownership units live
-here. Core tests cover real admission, transfer and publication. Worker tests
+here. Core tests cover real admission, transfer and the publish step. Worker tests
 use joined deterministic controls and assert actual state rather than timing;
 public SQL remains in reference packages under
 [docs/TESTING.md](../../../docs/TESTING.md).

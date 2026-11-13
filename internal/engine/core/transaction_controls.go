@@ -79,7 +79,7 @@ func (e *Engine) endPreflight(op *session.Operation) error {
 	defer e.Mu.Unlock()
 	op.Session.Mu.Lock()
 	defer op.Session.Mu.Unlock()
-	return PublicationOperationLocked(e, op)
+	return PublishOperationLocked(e, op)
 }
 
 func (e *Engine) endAdmitted(op *session.Operation, t *session.TransactionOwner, ref ids.TxRef, commit bool, restart transactionRestart, sqlEnd bool, nextStart time.Time, scope *StatementScope) (EndResult, error) {
@@ -147,7 +147,7 @@ func (e *Engine) endAdmitted(op *session.Operation, t *session.TransactionOwner,
 		}
 		e.Mu.Lock()
 		op.Session.Mu.Lock()
-		err := PublicationOperationLocked(e, op)
+		err := PublishOperationLocked(e, op)
 		var diagnostic uint32
 		if err == nil {
 			diagnostic, err = e.Visibility.NextDiagnosticTxLocked()

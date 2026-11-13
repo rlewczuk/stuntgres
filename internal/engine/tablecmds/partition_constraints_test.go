@@ -721,7 +721,7 @@ func TestPartitionConstraintsPublicationFences(t *testing.T) {
 				}
 			}
 			before := indexMaintenanceCapture(e)
-			_, err = publishCatalog(e, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()})
+			_, err = publishCatalog(e, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
 			switch change {
 			case "epoch":
 				if !errors.Is(err, ids.ErrCatalogReplaced) {
@@ -757,7 +757,7 @@ func TestPartitionConstraintsPreservesNewestPhysicalRoot(t *testing.T) {
 	if latest == original {
 		t.Fatal("fixture did not publish a newer key root")
 	}
-	if _, err := publishCatalog(e, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()}); err != nil {
+	if _, err := publishCatalog(e, prepared, core.PublishToken{Epoch: stage.Base.Epoch()}); err != nil {
 		t.Fatal(err)
 	}
 	if e.Storage.IndexRoots[child.Address] != latest || e.Storage.IndexRoots[roleTableRef(t, e, "parent_idx").Address] != nil {
@@ -778,7 +778,7 @@ func TestPartitionConstraintsFinalPublicationCancellation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := publishCatalog(first, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()}); err != nil {
+	if _, err := publishCatalog(first, prepared, core.PublishToken{Epoch: stage.Base.Epoch()}); err != nil {
 		t.Fatal(err)
 	}
 	polls := counting.checks.Load()
@@ -797,7 +797,7 @@ func TestPartitionConstraintsFinalPublicationCancellation(t *testing.T) {
 		t.Fatal("canceled before final publication boundary", err)
 	}
 	before := indexMaintenanceCapture(second)
-	_, err = publishCatalog(second, prepared, core.PublicationToken{Epoch: candidate.Base.Epoch()})
+	_, err = publishCatalog(second, prepared, core.PublishToken{Epoch: candidate.Base.Epoch()})
 	if !errors.Is(err, context.Canceled) || final.checks.Load() != polls {
 		t.Fatal("final cancellation not fenced", polls, final.checks.Load(), err)
 	}
@@ -1056,7 +1056,7 @@ func TestPartitionConstraintsDropFinalPublicationCancellation(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err = publishCatalog(first, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()}); err != nil {
+			if _, err = publishCatalog(first, prepared, core.PublishToken{Epoch: stage.Base.Epoch()}); err != nil {
 				t.Fatal(err)
 			}
 			polls := counting.checks.Load()
@@ -1072,7 +1072,7 @@ func TestPartitionConstraintsDropFinalPublicationCancellation(t *testing.T) {
 				t.Fatal("drop canceled before final boundary", err)
 			}
 			before := indexMaintenanceCapture(second)
-			_, err = publishCatalog(second, prepared, core.PublicationToken{Epoch: candidate.Base.Epoch()})
+			_, err = publishCatalog(second, prepared, core.PublishToken{Epoch: candidate.Base.Epoch()})
 			if !errors.Is(err, context.Canceled) {
 				t.Fatal("late drop cancellation not fenced", err)
 			}

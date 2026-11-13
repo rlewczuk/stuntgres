@@ -190,6 +190,6 @@ func BindRestoredForeignKeys(e *core.Engine, ctx context.Context, op *session.Op
 	if err != nil {
 		return err
 	}
-	_, err = e.PublishCatalogOperation(op, nil, prepared, core.PublicationToken{Epoch: base.Epoch()})
+	_, err = e.PublishCatalogOperation(op, nil, prepared, core.PublishToken{Epoch: base.Epoch()})
 	return err
 }

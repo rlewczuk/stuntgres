@@ -50,7 +50,7 @@ func lqueryProviderInstalled(t *testing.T, displace bool) (*core.Engine, *sessio
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.PublishCatalogOperation(op, nil, publication, core.PublicationToken{Epoch: stage.Base.Epoch()}); err != nil {
+	if _, err := e.PublishCatalogOperation(op, nil, publication, core.PublishToken{Epoch: stage.Base.Epoch()}); err != nil {
 		t.Fatal(err)
 	}
 	view := e.CatalogRead()

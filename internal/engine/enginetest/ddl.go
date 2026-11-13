@@ -39,7 +39,7 @@ func AccessMethodPublish(t testing.TB, e *core.Engine, definitions ...catalog.De
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = PublishCatalog(e, prepared, core.PublicationToken{Epoch: base.Epoch()}); err != nil {
+	if _, err = PublishCatalog(e, prepared, core.PublishToken{Epoch: base.Epoch()}); err != nil {
 		t.Fatal(err)
 	}
 	return e.CatalogRead()

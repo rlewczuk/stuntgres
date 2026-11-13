@@ -8,11 +8,11 @@ import (
 	"time"
 )
 
-func (e *Engine) preparedPublicationPreflightLocked(op *session.Operation, p *session.PreparedPublication) error {
+func (e *Engine) preparedPublishPreflightLocked(op *session.Operation, p *session.PreparedPublish) error {
 	if p == nil {
 		return nil
 	}
-	if err := e.prepared.PublicationPreflightLocked(p); err != nil || p.Preparing {
+	if err := e.prepared.PublishPreflightLocked(p); err != nil || p.Preparing {
 		return err
 	}
 	return e.preparedActorLocked(op, p.Entry)
@@ -25,7 +25,7 @@ func (e *Engine) preparedActorLocked(op *session.Operation, entry *session.Prepa
 }
 
 // Called at the canonical publisher's callback-free final boundary.
-func (e *Engine) installPreparedLocked(p *session.PreparedPublication) {
+func (e *Engine) installPreparedLocked(p *session.PreparedPublish) {
 	e.releaseLogicalChildrenLocked(p.Origin, 0)
 	prepare := logicalCommitIdentity{xid: e.Visibility.AssignedXIDLocked(p.Entry.Ref), stamp: time.Now().UnixMicro() - postgresEpochUnixMicros}
 	if c := e.advanceOriginSessionLocked(p.Entry.Ref, p.Origin.Session); c != nil {
@@ -42,7 +42,7 @@ func (e *Engine) installPreparedLocked(p *session.PreparedPublication) {
 	p.Origin.Session.RetireTransactionTimeoutLocked()
 }
 
-func (e *Engine) finishPreparedLocked(p *session.PreparedPublication) {
+func (e *Engine) finishPreparedLocked(p *session.PreparedPublish) {
 	if p == nil {
 		return
 	}
@@ -102,7 +102,7 @@ func (s *StatementScope) executePrepared(control *parser.TransactionControl, ste
 				entry.GinRevision = t.GinRevision
 				entry.Roots, entry.Frontier = t.Roots, t.Frontier
 				t.Mu.Unlock()
-				err = e.publishRowsPrepared(s.Op, ref, entry.Writes, entry.Deletes, entry.Catalog, s.CatalogAuthority, &session.PreparedPublication{Entry: entry, Preparing: true, Origin: t}, s)
+				err = e.publishRowsPrepared(s.Op, ref, entry.Writes, entry.Deletes, entry.Catalog, s.CatalogAuthority, &session.PreparedPublish{Entry: entry, Preparing: true, Origin: t}, s)
 			}
 			t.Mu.Lock()
 		}
@@ -145,13 +145,13 @@ func (e *Engine) completePrepared(op *session.Operation, gid string, commit bool
 		return err
 	}
 	if commit {
-		err = e.publishRowsPrepared(op, captured.Ref, captured.Writes, captured.Deletes, captured.Catalog, nil, &session.PreparedPublication{Entry: entry}, nil)
+		err = e.publishRowsPrepared(op, captured.Ref, captured.Writes, captured.Deletes, captured.Catalog, nil, &session.PreparedPublish{Entry: entry}, nil)
 	} else {
 		e.Mu.Lock()
 		op.Session.Mu.Lock()
-		err = PublicationOperationLocked(e, op)
+		err = PublishOperationLocked(e, op)
 		if err == nil {
-			err = e.preparedPublicationPreflightLocked(op, &session.PreparedPublication{Entry: entry})
+			err = e.preparedPublishPreflightLocked(op, &session.PreparedPublish{Entry: entry})
 		}
 		if err == nil {
 			rollback := logicalCommitIdentity{stamp: time.Now().UnixMicro() - postgresEpochUnixMicros}

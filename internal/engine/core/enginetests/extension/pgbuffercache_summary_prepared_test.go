@@ -63,7 +63,7 @@ func summaryPreparedOwner(t *testing.T, e *core.Engine, kind functions.PgBufferc
 		op.Done()
 		t.Fatal(err)
 	}
-	publication, err := core.BeginFoldPublication(&local, ast, environment, auth.Catalog, nil)
+	publication, err := core.BeginFoldPublish(&local, ast, environment, auth.Catalog, nil)
 	if err != nil {
 		e.Mu.Unlock()
 		scope.Finish(err)
@@ -134,8 +134,12 @@ func summaryProtocolOwner(t *testing.T, e *core.Engine, kind functions.PgBufferc
 		visit = func(node expr.Expr) {
 			if call, ok := node.(plan.InstalledPgBuffercacheAggregateExpr); ok {
 				seen := false
-				for _, previous := range calls { seen = seen || call.SameSourceOccurrence(previous) }
-				if !seen { calls = append(calls, call) }
+				for _, previous := range calls {
+					seen = seen || call.SameSourceOccurrence(previous)
+				}
+				if !seen {
+					calls = append(calls, call)
+				}
 				if call.Kind != kind || call.CallRoutineReference() != call.Procedure || call.Ref.Address != call.Procedure.Address() || call.Properties().Volatility != expr.Volatile || !call.Properties().StageDependent || call.ResultUsage().Type.CompositeLen() != summaryPreparedFields(kind) {
 					t.Fatal("accepted graph lost symbolic operation authority")
 				}
@@ -196,18 +200,23 @@ func summaryProtocolOwner(t *testing.T, e *core.Engine, kind functions.PgBufferc
 	enginetest.SessionSQL(t, s, "ROLLBACK")
 }
 func summaryPreparedQuery(kind functions.PgBuffercacheAggregateKind) string {
- name := "pg_buffercache_summary"
- if kind.Set() { name = "pg_buffercache_usage_counts" }
- return "SELECT "+name+"() AS observation,COALESCE(-(7::integer),0) AS marker"
+	name := "pg_buffercache_summary"
+	if kind.Set() {
+		name = "pg_buffercache_usage_counts"
+	}
+	return "SELECT " + name + "() AS observation,COALESCE(-(7::integer),0) AS marker"
 }
 func summaryPreparedFields(kind functions.PgBuffercacheAggregateKind) int {
- if kind.Set() { return 4 }; return 5
+	if kind.Set() {
+		return 4
+	}
+	return 5
 }
 func TestPgBuffercacheSummaryPreparedOwnership(t *testing.T) {
- for _, kind := range []functions.PgBuffercacheAggregateKind{functions.BuffercacheSummary, functions.BuffercacheUsageCounts} {
-  e := engine.New()
-  buffercacheInstalled(t,e)
-  summaryPreparedOwner(t,e,kind)
-  summaryProtocolOwner(t,e,kind)
- }
+	for _, kind := range []functions.PgBuffercacheAggregateKind{functions.BuffercacheSummary, functions.BuffercacheUsageCounts} {
+		e := engine.New()
+		buffercacheInstalled(t, e)
+		summaryPreparedOwner(t, e, kind)
+		summaryProtocolOwner(t, e, kind)
+	}
 }

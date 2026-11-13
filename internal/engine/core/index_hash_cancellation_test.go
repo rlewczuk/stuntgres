@@ -190,8 +190,8 @@ func TestHashIndexMergeCancellation(t *testing.T) {
 	// Dry preparation uses the same real private batch and slot/end owner as
 	// publication. Its final pre-return poll follows touched-bucket copying;
 	// cancel at the immediately preceding bucket-entry poll in the real owner.
-	p := index.RowPublication{Address: parent.Address(), Store: store, Original: store, OriginalRelation: parent, Relation: parent, Root: store.Versions, Writes: writes[parent.Address()], Ends: store.Ends, Deletion: deletes[parent.Address()], Generation: store.Generation, SingleSlot: -1}
-	if err := index.PrepareRowPublication(&p, e.Catalog.Domain, ref, true); err != nil {
+	p := index.RowPublish{Address: parent.Address(), Store: store, Original: store, OriginalRelation: parent, Relation: parent, Root: store.Versions, Writes: writes[parent.Address()], Ends: store.Ends, Deletion: deletes[parent.Address()], Generation: store.Generation, SingleSlot: -1}
+	if err := index.PrepareRowPublish(&p, e.Catalog.Domain, ref, true); err != nil {
 		t.Fatal(err)
 	}
 	calibration, stop := context.WithCancel(context.Background())

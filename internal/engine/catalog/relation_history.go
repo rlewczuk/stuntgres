@@ -41,10 +41,10 @@ func NormalizeReplacementSubclassHistory(ctx context.Context, view Read) error {
 		if !ok {
 			continue
 		}
-		if child.History.DetachPredecessor != nil || child.History.DetachPublication != 0 || child.History.DetachRoot != (ids.ObjectAddress{}) {
+		if child.History.DetachPredecessor != nil || child.History.DetachPublish != 0 || child.History.DetachRoot != (ids.ObjectAddress{}) {
 			next := *child
 			next.History.DetachPredecessor = nil
-			next.History.DetachPublication = 0
+			next.History.DetachPublish = 0
 			next.History.DetachRoot = ids.ObjectAddress{}
 			child = &next
 			view.State().SetDescriptor(child.Address(), child)
@@ -127,7 +127,7 @@ func (c *Candidate) MarkSubclassHistoryLocked(revision func() (ids.DefinitionRev
 				return err
 			}
 			next.ObjectRevision = stamp
-			next.History.SubclassPredecessor, next.History.SubclassPublication = parent, stamp
+			next.History.SubclassPredecessor, next.History.SubclassPublish = parent, stamp
 			return replace(&next)
 		}); err != nil {
 			return err

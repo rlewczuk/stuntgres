@@ -158,7 +158,7 @@ func sqlExecutionPreparedGenerations(t *testing.T, e *core.Engine, owner *sessio
 	if presentation.Revision() == integer.Revision() || description.Analysis.Valid(presented, environment) || !description.Analysis.FoldsValid(presented, environment) {
 		t.Fatal("presentation revision did not distinguish analysis from executable validity")
 	}
-	publication, err := core.BeginFoldPublication(description, definition.Body, environment, presented, nil)
+	publication, err := core.BeginFoldPublish(description, definition.Body, environment, presented, nil)
 	if err != nil || publication == nil {
 		t.Fatal("presentation publication", err)
 	}
@@ -178,10 +178,10 @@ func sqlExecutionPreparedGenerations(t *testing.T, e *core.Engine, owner *sessio
 	if description.Analysis.FoldsValid(replaced, environment) || core.FoldDependenciesValid(replaced, environment, bindingFolds.Dependencies) {
 		t.Fatal("effective codec replacement left the PL accepted artifact valid")
 	}
-	if portal, err := core.BeginFoldPublication(&accepted.Entry.Description, accepted.Entry.Body, environment, replaced, accepted); !errors.Is(err, ids.ErrCatalogReplaced) || portal != nil {
+	if portal, err := core.BeginFoldPublish(&accepted.Entry.Description, accepted.Entry.Body, environment, replaced, accepted); !errors.Is(err, ids.ErrCatalogReplaced) || portal != nil {
 		t.Fatal("codec replacement admitted old portal", err)
 	}
-	publication, err = core.BeginFoldPublication(description, definition.Body, environment, replaced, nil)
+	publication, err = core.BeginFoldPublish(description, definition.Body, environment, replaced, nil)
 	if err != nil || publication == nil {
 		t.Fatal("codec invalidation publication", err)
 	}

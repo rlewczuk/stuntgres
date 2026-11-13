@@ -95,7 +95,7 @@ func (e *Engine) mergedJournalRolesLocked(ctx context.Context, c *session.Journa
 		return nil, catalog.Conflict{}
 	}
 	if c.Roles.SameAuthority(c.RolesBase) {
-		return e.journalRolePublicationLocked(c, true)
+		return e.journalRolePublishLocked(c, true)
 	}
 	root, err := authorization.MergeRoots(ctx, &c.RolesBase.Root, &c.Roles.Root, &e.RoleStore.Published.Root)
 	if err != nil {
@@ -129,7 +129,7 @@ func (e *Engine) refreshOperationRolesLocked(op *session.Operation) error {
 		// Graph-unchanged work still has an independent settings delta. Refresh
 		// both roots while retaining the checked logical revision delta,
 		// without reserving the allocator frontier during a read.
-		if _, err := e.journalRolePublicationLocked(current, false); err != nil {
+		if _, err := e.journalRolePublishLocked(current, false); err != nil {
 			return err
 		}
 		settings, err := access.MergeRoleSettings(op.Context(), current.RolesBase.Settings, current.Roles.Settings, e.RoleStore.Published.Settings)
@@ -155,7 +155,7 @@ func (e *Engine) refreshOperationRolesLocked(op *session.Operation) error {
 	return nil
 }
 
-func (e *Engine) publicationRolesLocked(ctx context.Context, c *session.Journal) (*session.Journal, error) {
+func (e *Engine) publishRolesLocked(ctx context.Context, c *session.Journal) (*session.Journal, error) {
 	if c == nil || c.Roles == nil {
 		return c, nil
 	}
@@ -163,7 +163,7 @@ func (e *Engine) publicationRolesLocked(ctx context.Context, c *session.Journal)
 		// Only final installation mints the allocator-consistent ACL stamp.
 		// Rebasing here would also let the actual-role merge frontier overwrite
 		// the logical delta later in combined publication.
-		if _, err := e.journalRolePublicationLocked(c, false); err != nil {
+		if _, err := e.journalRolePublishLocked(c, false); err != nil {
 			return nil, err
 		}
 		return c, nil
@@ -185,7 +185,7 @@ func (e *Engine) publicationRolesLocked(ctx context.Context, c *session.Journal)
 // the zero principal delta, never complete-record equality or a publication
 // fence. Actual-role journals retain the explicit graph-and-settings merge.
 // materialize is false during validation, avoiding a new publication record.
-func (e *Engine) journalRolePublicationLocked(c *session.Journal, materialize bool) (*access.RoleRecord, error) {
+func (e *Engine) journalRolePublishLocked(c *session.Journal, materialize bool) (*access.RoleRecord, error) {
 	if c == nil {
 		return nil, nil
 	}

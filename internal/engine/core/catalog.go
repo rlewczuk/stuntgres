@@ -48,7 +48,7 @@ var RelationProvider = table.RelationProvider{Validators: table.RelationValidato
 	Definition: view.ValidateViewDefinition,
 }}
 
-type PublicationToken struct{ Epoch ids.CatalogEpoch }
+type PublishToken struct{ Epoch ids.CatalogEpoch }
 type ChangeSet struct {
 	Definitions []ids.ObjectAddress
 	Statistics  []ids.ObjectAddress
@@ -193,7 +193,7 @@ func (s *CatalogStage) cascadeMetadataRevision(revision ids.DefinitionRevision) 
 	return revision + 1, nil
 }
 
-type PreparedCatalogPublication struct {
+type PreparedCatalogPublish struct {
 	stage *CatalogStage
 	epoch ids.CatalogEpoch
 	ctx   context.Context
@@ -562,7 +562,7 @@ func (e *Engine) validateCatalogDescriptor(s *CatalogStage, read catalog.Read, d
 	return err
 }
 
-func (e *Engine) ValidateCatalogStage(ctx context.Context, s *CatalogStage) (*PreparedCatalogPublication, error) {
+func (e *Engine) ValidateCatalogStage(ctx context.Context, s *CatalogStage) (*PreparedCatalogPublish, error) {
 	if err := e.normalizeCatalogStage(ctx, s); err != nil {
 		return nil, err
 	}
@@ -600,7 +600,7 @@ func (e *Engine) ValidateCatalogStage(ctx context.Context, s *CatalogStage) (*Pr
 		return nil, err
 	}
 	s.Lifecycle = catalogValidated
-	return &PreparedCatalogPublication{stage: s, epoch: s.Base.Epoch(), ctx: ctx}, nil
+	return &PreparedCatalogPublish{stage: s, epoch: s.Base.Epoch(), ctx: ctx}, nil
 }
 
 func (s *StatementScope) acquireCatalogStageInputs(stage *CatalogStage) error {
@@ -645,7 +645,7 @@ func (s *StatementScope) UsesCatalogOverlay() bool {
 	return s != nil && (s.Owner.State == session.TxActive || s.EventCommand != nil && s.EventCommand.holdsEffects || s.Catalog != nil || s.activeSQLRoutineDepth != 0)
 }
 
-func (e *Engine) PublishCatalogOperation(op *session.Operation, scope *StatementScope, p *PreparedCatalogPublication, token PublicationToken) (ChangeSet, error) {
+func (e *Engine) PublishCatalogOperation(op *session.Operation, scope *StatementScope, p *PreparedCatalogPublish, token PublishToken) (ChangeSet, error) {
 	if p == nil || p.stage == nil || p.stage.Owner != e || p.stage.Lifecycle != catalogValidated {
 		return ChangeSet{}, fmt.Errorf("stuntgres: invalid catalog publication")
 	}
@@ -686,7 +686,7 @@ func (e *Engine) PublishCatalogOperation(op *session.Operation, scope *Statement
 	}
 	return changes, err
 }
-func (e *Engine) PublishPreparedCatalog(op *session.Operation, scope *StatementScope, p *PreparedCatalogPublication, token PublicationToken) (ChangeSet, error) {
+func (e *Engine) PublishPreparedCatalog(op *session.Operation, scope *StatementScope, p *PreparedCatalogPublish, token PublishToken) (ChangeSet, error) {
 	if p == nil || p.stage == nil || p.stage.Owner != e || p.stage.Lifecycle != catalogValidated {
 		return ChangeSet{}, fmt.Errorf("stuntgres: invalid catalog publication")
 	}
@@ -815,12 +815,12 @@ func (e *Engine) PublishPreparedCatalog(op *session.Operation, scope *StatementS
 		}
 		e.Mu.Unlock()
 		next := s.ApplyTo(current)
-		published := s.storagePublication()
+		published := s.storagePublish()
 		relations := published.CandidateRelations(currentStorage, &s.Candidate)
 		if err := catalogDependencyPreflight(e.Catalog.Read(current), e.Catalog.Read(next), s.Sequence.IdentityDependencyList(), s.Sequence.IdentityOriginalMap()); err != nil {
 			return ChangeSet{}, err
 		}
-		build := index.PublicationBuildStores(indexStores, published, &s.Candidate, current, relations, indexPredecessors, stageIndexes.Candidates)
+		build := index.PublishBuildStores(indexStores, published, &s.Candidate, current, relations, indexPredecessors, stageIndexes.Candidates)
 		var runtimeOwners map[ids.ObjectAddress]authorization.PrincipalRef
 		if r := s.MaterializedOrZero().Replacement; r != nil && r.Concurrent {
 			runtimeOwners = map[ids.ObjectAddress]authorization.PrincipalRef{r.Original.Address(): r.Original.Owner}
@@ -919,7 +919,7 @@ func (e *Engine) PublishPreparedCatalog(op *session.Operation, scope *StatementS
 			err = s.validateRoleCandidate(e.RoleStore.Published)
 		}
 		if err == nil && op != nil {
-			err = PublicationOperationLocked(e, op)
+			err = PublishOperationLocked(e, op)
 		}
 		if err == nil {
 			err = catalog.ValidateDefaultACLs(s.roleRead(e.RoleStore.Published, e.Catalog.Read(next)), e.Catalog.Read(next))
@@ -991,9 +991,9 @@ func (e *Engine) PublishPreparedCatalog(op *session.Operation, scope *StatementS
 				return s.RowShapes[address].Rewritten || published.Refresh != nil && published.Refreshed == address
 			})
 		}
-		var databasePublication DatabasePublication
+		var databasePublication DatabasePublish
 		if err == nil {
-			databasePublication, err = e.PrepareDatabasePublicationLocked(next)
+			databasePublication, err = e.PrepareDatabasePublishLocked(next)
 		}
 		if err == nil {
 			err = e.validateCatalogStageGrantsLocked(scope, s, e.Catalog.Read(current), e.Catalog.Read(next))
@@ -1055,7 +1055,7 @@ func (e *Engine) PublishPreparedCatalog(op *session.Operation, scope *StatementS
 			}
 			e.reconcileLogicalBuffersLocked()
 			if scope != nil {
-				scope.advanceSepgsqlPublication(current, next)
+				scope.advanceSepgsqlPublish(current, next)
 			}
 			databasePublication.InstallLocked(e)
 			e.releaseStageReplicationOriginsLocked(s)

@@ -87,7 +87,7 @@ func TestLogicalStreamPreparedOwnership(t *testing.T) {
 		return auth.Catalog, env
 	}
 	current, env := capture()
-	candidate, err := core.BeginFoldPublication(&definition.Description, definition.Body, env, current, nil)
+	candidate, err := core.BeginFoldPublish(&definition.Description, definition.Body, env, current, nil)
 	if err != nil || candidate == nil {
 		t.Fatal("real candidate absent", err)
 	}

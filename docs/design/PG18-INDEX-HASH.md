@@ -90,7 +90,7 @@ provenance is separate from the frozen generation/prefix/end tuple: a root
 must prove the published storage identity rather than the detached copy's
 identity before the real query route may retain it.
 Batch merge derives exact predecessor endings and additions from the existing
-index.RowPublication. It copies the top-level map once when a bucket changes, shares
+index.RowPublish. It copies the top-level map once when a bucket changes, shares
 untouched immutable slices and copies each touched bucket once. NULL-only
 membership changes can share the entire immutable map. Replacement positions
 match the actual row publication's single-slot/slot-vector/append layout.

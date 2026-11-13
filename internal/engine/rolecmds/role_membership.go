@@ -43,7 +43,7 @@ func membershipLocked(e *core.Engine, op *session.Operation, v core.Authorizatio
 		}
 		op.Session.Mu.Lock()
 		defer op.Session.Mu.Unlock()
-		if err := core.PublicationOperationLocked(e, op); err != nil {
+		if err := core.PublishOperationLocked(e, op); err != nil {
 			return core.Result{}, err
 		}
 		return core.Result{}, core.InstallOperationRolesLocked(e, op, v.RoleRecord.WithRoot(n))

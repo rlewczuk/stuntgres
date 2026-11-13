@@ -2,7 +2,7 @@
 
 EXPLAIN presentation below core: typed command trees, logical estimates, selected
 provider details and TEXT/XML/JSON/YAML output. Core owns command execution and
-publication; this leaf never imports core.
+the publish step; this leaf never imports core.
 
 ## Contract
 
@@ -20,7 +20,7 @@ physical costs/pages/WAL. Rendering neither evaluates PL values nor reconstructs
 live SQL context from text.
 
 All formats consume the same typed tree/actuals. Output is finalized through one
-owner; failed rendering or final publication exposes no successful partial plan.
+owner; failed rendering or the final publish step exposes no successful partial plan.
 
 ## Host and authority
 
@@ -38,5 +38,5 @@ replacement read lock. Reacquisition rechecks context, catalog and authority.
 ## Testing
 
 Pure tree/encoder units live here. Core tests cover real description, execution,
-provider and publication ownership; public plans and diagnostics belong in
+provider and publish ownership; public plans and diagnostics belong in
 `reference/query_order`.

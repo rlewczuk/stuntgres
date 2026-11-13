@@ -55,7 +55,7 @@ func AlterTableOfLocked(e *core.Engine, scope *core.StatementScope, op *session.
 	}
 	prepared, err := e.ValidateCatalogStage(op.Context(), stage)
 	if err == nil {
-		_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()})
+		_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
 	}
 	if err == nil {
 		scope.RecordDDLCommand("ALTER TABLE", next.Address())

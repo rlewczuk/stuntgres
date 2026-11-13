@@ -160,6 +160,6 @@ func ExecuteAlterDomain(e *core.Engine, scope *core.StatementScope, raw *parser.
 		return core.Result{}, err
 	}
 	stage.RecordDDLCommand("ALTER DOMAIN", ref.Address)
-	_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublicationToken{Epoch: ref.Epoch})
+	_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: ref.Epoch})
 	return core.Result{}, err
 }

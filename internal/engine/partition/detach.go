@@ -62,7 +62,7 @@ func StageDetach(stage ddl.Stage, base catalog.Read, parent, child *catalog.Rela
 	nextChild.Membership = nil
 	nextChild.ObjectRevision++
 	nextChild.History.DetachPredecessor = nil
-	nextChild.History.DetachPublication = 0
+	nextChild.History.DetachPublish = 0
 	nextChild.History.DetachRoot = ids.ObjectAddress{}
 	if len(child.Constraints.NotNull) != 0 {
 		nextChild.Constraints.NotNull = slices.Clone(child.Constraints.NotNull)
@@ -100,7 +100,7 @@ func StageDetach(stage ddl.Stage, base catalog.Read, parent, child *catalog.Rela
 		if ok && index.Address() != child.Address() && index.History.DetachRoot == child.Address() {
 			next := *index
 			next.History.DetachPredecessor = nil
-			next.History.DetachPublication = 0
+			next.History.DetachPublish = 0
 			next.History.DetachRoot = ids.ObjectAddress{}
 			if err := stage.Replace(&next); err != nil {
 				return err

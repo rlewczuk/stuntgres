@@ -16,7 +16,7 @@ engine orchestration is reached only through `Host`.
 - Protocol codecs/cycles, timeout and notification records are session-owned;
   classification helpers are pure over syntax and owner values.
 - `Journal` records private catalog/storage/index/role and typed metadata deltas,
-  exact predecessors, removals and publication fences. Data-view/capture helpers
+  exact predecessors, removals and publish fences. Data-view/capture helpers
   expose immutable roots, not a parallel committed store.
 - Opaque slots keep feature-owned state below core without importing upper-layer
   implementations. Engine Host adapters own cross-subsystem transitions.
@@ -36,11 +36,11 @@ engine orchestration is reached only through `Host`.
   a typed nil. In-place slot writers deep-copy on Clone or replace before writing.
 - Physical rewrite intent, preserving-copy/maintenance provenance and actual
   storage pointers are separate. Metadata transport cannot manufacture lineage
-  or erase observations needed at final publication.
+  or erase observations needed at the final publish step.
 - Internal procedural marks share chronological checkpoint ownership but are not
   SQL-named savepoints. Statement stage/effect restoration remains core's job.
-- Fences validate by kind at fixed publication boundaries, preserving recording
-  order and deterministic first failure. Captures are not publication grants.
+- Fences validate by kind at fixed publish boundaries, preserving recording
+  order and deterministic first failure. Captures are not publish grants.
 - Session/operation extensions install before sharing and remain pointer-stable.
   Physical resources and RNG/clock ownership are not rewound by logical rollback
   or imported from native controls.
@@ -48,13 +48,13 @@ engine orchestration is reached only through `Host`.
 ## What stays in the engine
 
 Statement dispatch, authority capture, catalog/storage/visibility orchestration,
-lock windows, combined publication, replacement, checkpoint restoration and
+lock windows, the combined publish step, replacement, checkpoint restoration and
 physical-session cleanup. Session records never drive an alternative transaction
 or commit protocol themselves.
 
 ## Testing
 
 Pure journal/settings/protocol/lifecycle helpers are tested here. Core tests cover
-real admitted owner transitions, callbacks and publication. Use genuine immutable
+real admitted owner transitions, callbacks and the publish step. Use genuine immutable
 roots and deterministic joined lifecycle controls; public SQL belongs to reference
 packages under [docs/TESTING.md](../../../docs/TESTING.md).

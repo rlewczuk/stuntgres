@@ -321,7 +321,7 @@ func TestPGDBRoleSettingAuthorization(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := enginetest.PublishCatalog(e, publication, core.PublicationToken{Epoch: base.Epoch()}); err != nil {
+		if _, err := enginetest.PublishCatalog(e, publication, core.PublishToken{Epoch: base.Epoch()}); err != nil {
 			t.Fatal(err)
 		}
 	}

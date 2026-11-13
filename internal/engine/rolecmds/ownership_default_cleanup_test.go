@@ -71,6 +71,6 @@ func defaultUnitPublish(t *testing.T, e *core.Engine, stage *core.CatalogStage) 
 	if err != nil {
 		return err
 	}
-	_, err = enginetest.PublishCatalog(e, p, core.PublicationToken{Epoch: stage.Base.Epoch()})
+	_, err = enginetest.PublishCatalog(e, p, core.PublishToken{Epoch: stage.Base.Epoch()})
 	return err
 }

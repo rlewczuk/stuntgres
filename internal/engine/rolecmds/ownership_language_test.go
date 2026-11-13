@@ -186,7 +186,7 @@ func TestRoleOwnershipLanguagePublicationFences(t *testing.T) {
 				ownershipUnitPublish(t, e, peer)
 			}
 			root, roles := e.Catalog.State, e.RoleStore.Published
-			_, err = enginetest.PublishCatalog(e, publication, core.PublicationToken{Epoch: base.Epoch()})
+			_, err = enginetest.PublishCatalog(e, publication, core.PublishToken{Epoch: base.Epoch()})
 			if err == nil {
 				t.Fatal("rejected publication installed ownership")
 			}

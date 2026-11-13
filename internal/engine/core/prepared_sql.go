@@ -55,7 +55,7 @@ func (s *StatementScope) executePrepareSQL(raw *parser.PrepareSQL, count int) (R
 		return Result{}, sqlstate.New("42P05", fmt.Sprintf("prepared statement \"%s\" already exists", raw.Name.Text))
 	}
 	entry := &PreparedDefinition{Body: raw.Body, Source: raw.Source, Description: description}
-	if err := s.sessionPublicationPreflight(); err != nil {
+	if err := s.sessionPublishPreflight(); err != nil {
 		return Result{}, err
 	}
 	entry.Created, entry.FromSQL = s.Op.StatementStart(), true
@@ -73,7 +73,7 @@ func (s *StatementScope) executeDeallocateSQL(raw *parser.DeallocateSQL, count i
 	if !raw.All && r.Lookup(raw.Name.Text) == nil {
 		return Result{}, missingSQLPrepared(raw.Name.Text)
 	}
-	if err := s.sessionPublicationPreflight(); err != nil {
+	if err := s.sessionPublishPreflight(); err != nil {
 		return Result{}, err
 	}
 	if raw.All {

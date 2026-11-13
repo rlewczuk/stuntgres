@@ -685,7 +685,7 @@ func TestPreparedValidationOmitsInstallationRoots(t *testing.T) {
 	before := preparedBoundaryCapture(e, entry)
 	original := e.Storage.Relations[parent]
 	store := e.PrivateStorageLocked(entry.Catalog, parent)
-	publication := index.RowPublication{
+	publication := index.RowPublish{
 		Address: parent, Store: store, Original: original,
 		OriginalRelation: e.Catalog.State.MustRelation(parent),
 		Relation:         entry.Catalog.Cached.MustRelation(parent),
@@ -697,7 +697,7 @@ func TestPreparedValidationOmitsInstallationRoots(t *testing.T) {
 	if !found || predecessor.Version != update.Base || !visibility.LiveVersion(predecessor, entry.Frontier, publication.Ends, nil) {
 		t.Fatal("structural fixture omitted a live genuine UPDATE predecessor")
 	}
-	if err := index.PrepareRowPublication(&publication, e.Catalog.Domain, entry.Ref, false); err != nil {
+	if err := index.PrepareRowPublish(&publication, e.Catalog.Domain, entry.Ref, false); err != nil {
 		t.Fatal(err)
 	}
 	if publication.Next != nil || publication.NextEnds != nil || publication.Slots != nil || publication.SingleSlot != -1 {
@@ -708,27 +708,27 @@ func TestPreparedValidationOmitsInstallationRoots(t *testing.T) {
 	for address, change := range entry.Catalog.Storage {
 		stores[address], rebuild[address] = change.Replacement, true
 	}
-	roots, err := core.EnginePrepareIndexRoots(e, &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}, e.Catalog.State, entry.Catalog.Cached.State(), stores, e.Storage.IndexRoots, rebuild, nil, []index.RowPublication{publication}, false, sqltype.OutputEnvironment{}, nil, nil, nil)
+	roots, err := core.EnginePrepareIndexRoots(e, &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}, e.Catalog.State, entry.Catalog.Cached.State(), stores, e.Storage.IndexRoots, rebuild, nil, []index.RowPublish{publication}, false, sqltype.OutputEnvironment{}, nil, nil, nil)
 	if err != nil || roots != nil {
 		t.Fatal("validation-only PREPARE materialized installable index map/root", roots, err)
 	}
 	preparedBoundaryUnchanged(t, e, entry, before)
 	materialized := publication
-	if err := index.PrepareRowPublication(&materialized, e.Catalog.Domain, entry.Ref, true); err != nil {
+	if err := index.PrepareRowPublish(&materialized, e.Catalog.Domain, entry.Ref, true); err != nil {
 		t.Fatal(err)
 	}
 	if materialized.Next == nil || materialized.NextEnds == nil || len(materialized.Slots) != len(publication.Writes) || materialized.Slots[updatePosition] != predecessorSlot || &materialized.Next[0] == &publication.Root[0] {
 		t.Fatal("completion omitted separate UPDATE replacement heads/deletion/slot installation roots")
 	}
-	roots, err = core.EnginePrepareIndexRoots(e, &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}, e.Catalog.State, entry.Catalog.Cached.State(), stores, e.Storage.IndexRoots, rebuild, nil, []index.RowPublication{materialized}, true, sqltype.OutputEnvironment{}, nil, nil, nil)
+	roots, err = core.EnginePrepareIndexRoots(e, &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}, e.Catalog.State, entry.Catalog.Cached.State(), stores, e.Storage.IndexRoots, rebuild, nil, []index.RowPublish{materialized}, true, sqltype.OutputEnvironment{}, nil, nil, nil)
 	if err != nil || len(roots) == 0 {
 		t.Fatal("completion omitted substantive index installation roots", err)
 	}
 	invalid := publication
 	invalid.Writes = slices.Clone(publication.Writes)
 	invalid.Writes[0].Born = 1
-	validationError := index.PrepareRowPublication(&invalid, e.Catalog.Domain, entry.Ref, false)
-	installationError := index.PrepareRowPublication(&invalid, e.Catalog.Domain, entry.Ref, true)
+	validationError := index.PrepareRowPublish(&invalid, e.Catalog.Domain, entry.Ref, false)
+	installationError := index.PrepareRowPublish(&invalid, e.Catalog.Domain, entry.Ref, true)
 	if validationError == nil || validationError.Error() != "stuntgres: invalid private row version" || installationError == nil || installationError.Error() != "stuntgres: invalid private row version" {
 		t.Fatal("phase switch weakened canonical predecessor validation", validationError, installationError)
 	}
@@ -741,7 +741,7 @@ func TestPreparedValidationOmitsInstallationRoots(t *testing.T) {
 			} else {
 				stale.Ends = &storage.DeletionRoot{Rows: map[ids.RowID]storage.RowEnd{update.Row: {Version: update.Base, End: entry.Frontier}}}
 			}
-			err := index.PrepareRowPublication(&stale, e.Catalog.Domain, entry.Ref, materialize)
+			err := index.PrepareRowPublish(&stale, e.Catalog.Domain, entry.Ref, materialize)
 			if err == nil || err.Error() != "stuntgres: stale update predecessor" {
 				t.Fatal("phase switch failed to reject stale UPDATE predecessor", staleKind, materialize, err)
 			}

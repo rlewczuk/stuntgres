@@ -51,7 +51,7 @@ func TestStatisticsMCVItemsOwnership(t *testing.T) {
 	if err != nil || declaration == nil || declaration.Address().ObjectID != 3427 || auth.Catalog.Get(declaration.Address()) != declaration || info.Occurrence == 0 || info.Source == (expr.FoldSourceOccurrence{}) {
 		t.Fatal("source lacks actual definition/provenance authority", declaration, info, err)
 	}
-	publication, err := core.BeginFoldPublication(&description, statement, environment, auth.Catalog, nil)
+	publication, err := core.BeginFoldPublish(&description, statement, environment, auth.Catalog, nil)
 	if err != nil || publication == nil {
 		t.Fatal(publication, err)
 	}
@@ -76,7 +76,7 @@ func TestStatisticsMCVItemsOwnership(t *testing.T) {
 			t.Fatal("stable set source entered persistent scalar-fold backing")
 		}
 	}
-	candidate, err := core.BeginFoldPublication(&description, statement, environment, auth.Catalog, nil)
+	candidate, err := core.BeginFoldPublish(&description, statement, environment, auth.Catalog, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

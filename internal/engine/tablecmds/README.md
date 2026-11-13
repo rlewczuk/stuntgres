@@ -7,7 +7,7 @@ Table, sequence and maintenance statement orchestration. `table`, `index`,
 
 Imports core and lower decision packages, never the root or another family.
 Other permitted families reuse its hosts and shared continuations. Core keeps
-relation admission, dependency controllers, TEMP, row/index publication and
+relation admission, dependency controllers, TEMP, the row/index publish step and
 transaction/effect lifecycle.
 
 ## Entry points
@@ -16,7 +16,7 @@ Locked table continuations enter with Engine.Mu held and the target admitted,
 and release it on every return. Ordinary utility entries begin with nothing held.
 Capture/metadata binding is dormant under short lock windows; waits, scans,
 rewrites, provider initialization and physical index builds run unlocked on the
-current statement child. Post-wait and final-publication fences retain original
+current statement child. Post-wait and final-publish fences retain original
 identity, storage, namespace and role authority.
 
 ALTER processes ordered metadata phases and then detached physical demand over
@@ -38,7 +38,7 @@ maintenance and transactional rewrite paths retain their separate core owners.
 Collection consumes real native/foreign/inherited inputs through admitted current
 capabilities. Metadata negotiation and actual sample acquisition are distinct.
 Collected typed facts and nontransactional maintenance reports have separate
-completion boundaries; core journals, visibility and publication define lifetime.
+completion boundaries; core journals, visibility and the publish step define lifetime.
 Partition roots own metadata, not invented physical heaps.
 
 ## Hosts

@@ -555,11 +555,11 @@ func TestSepgsqlSimulationSupport(t *testing.T) {
 		}
 		rebuild := map[ids.ObjectAddress]bool{parent.Address(): true}
 		trusted := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Catalog: read}}
-		internal, err := exec.InternalIndexPublicationEvaluation(&trusted, read)
+		internal, err := exec.InternalIndexPublishEvaluation(&trusted, read)
 		if err != nil || internal.FunctionInput().IndexSupport != nil {
 			t.Fatal("genuine internal publication retained a client support callback", err)
 		}
-		roots, err := index.PrepareIndexPublication(&trusted, read.State(), read.State(), read, e.Storage.Relations, e.Storage.IndexRoots, rebuild, nil, nil, true, sqltype.OutputEnvironment{}, access.View{Catalog: read}, nil, nil, nil, index.ProgressBinding{})
+		roots, err := index.PrepareIndexPublish(&trusted, read.State(), read.State(), read, e.Storage.Relations, e.Storage.IndexRoots, rebuild, nil, nil, true, sqltype.OutputEnvironment{}, access.View{Catalog: read}, nil, nil, nil, index.ProgressBinding{})
 		if err != nil {
 			t.Fatal("explicit genuine no-principal publication invoked client callback", err)
 		}
@@ -591,7 +591,7 @@ func TestSepgsqlSimulationSupport(t *testing.T) {
 			t.Fatal("internal publication failed to rebuild real Btree/hash/GIN roots", count)
 		}
 		client, _ := sepgsqlSupportEvaluation(t, e)
-		if _, err := index.PrepareIndexPublication(client, read.State(), read.State(), read, e.Storage.Relations, e.Storage.IndexRoots, rebuild, nil, nil, true, sqltype.OutputEnvironment{}, access.View{Catalog: read}, nil, nil, nil, index.ProgressBinding{}); err == nil {
+		if _, err := index.PrepareIndexPublish(client, read.State(), read.State(), read, e.Storage.Relations, e.Storage.IndexRoots, rebuild, nil, nil, true, sqltype.OutputEnvironment{}, access.View{Catalog: read}, nil, nil, nil, index.ProgressBinding{}); err == nil {
 			t.Fatal("live SQL client borrowed explicit internal publication")
 		}
 	})
@@ -620,7 +620,7 @@ func TestSepgsqlSimulationSupport(t *testing.T) {
 			t.Fatal("missing genuine executable index recipe")
 		}
 		trusted := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Catalog: read}}
-		internal, err := exec.InternalIndexPublicationEvaluation(&trusted, read)
+		internal, err := exec.InternalIndexPublishEvaluation(&trusted, read)
 		if err != nil {
 			t.Fatal(err)
 		}

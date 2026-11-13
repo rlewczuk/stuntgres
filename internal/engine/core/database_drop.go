@@ -281,7 +281,7 @@ func (e *Engine) DropDatabase(scope *StatementScope, statement *parser.DropDatab
 	}
 	scope.Op.Session.Mu.Lock()
 	defer scope.Op.Session.Mu.Unlock()
-	if err := PublicationOperationLocked(e, scope.Op); err != nil {
+	if err := PublishOperationLocked(e, scope.Op); err != nil {
 		return Result{}, err
 	}
 	if err := ctx.Err(); err != nil {

@@ -13,10 +13,10 @@ func (s *CatalogStage) MaterializedOrZero() view.MaterializedStage {
 	return *s.MaterializedSlot
 }
 
-// storagePublication names the stage's private stores for storage and index
+// storagePublish names the stage's private stores for storage and index
 // publication: initial tables, heap replacements and the refreshed store.
-func (s *CatalogStage) storagePublication() storage.Publication {
-	p := storage.Publication{Initial: s.initialTables, Shapes: s.RowShapes}
+func (s *CatalogStage) storagePublish() storage.PublishCandidate {
+	p := storage.PublishCandidate{Initial: s.initialTables, Shapes: s.RowShapes}
 	if r := s.MaterializedOrZero().Replacement; r != nil {
 		p.Refreshed, p.Refresh = r.Original.Address(), r.Storage
 	}

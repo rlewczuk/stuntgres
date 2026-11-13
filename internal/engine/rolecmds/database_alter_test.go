@@ -218,7 +218,7 @@ func TestDatabaseAlterPublication(t *testing.T) {
 				databaseCreateUnitInstall(t, e, seed, "renamed")
 			}
 			unchanged := databaseCreateUnitUnchanged(t, e)
-			_, err = enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()})
+			_, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
 			if err == nil {
 				t.Fatal("publication ignored fence", fence)
 			}

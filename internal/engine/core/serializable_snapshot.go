@@ -16,7 +16,7 @@ func (s *StatementScope) AcquireSerializableSnapshot() error {
 	for {
 		e.Mu.Lock()
 		s.Op.Session.Mu.Lock()
-		err := PublicationOperationLocked(e, s.Op)
+		err := PublishOperationLocked(e, s.Op)
 		if err == nil && (t.Ref != s.TxRef || t.Ref.Epoch() != e.Catalog.State.Epoch()) {
 			err = ids.ErrCatalogReplaced
 		}
@@ -52,7 +52,7 @@ func (s *StatementScope) AcquireSerializableSnapshot() error {
 		}
 		e.Mu.Lock()
 		s.Op.Session.Mu.Lock()
-		err = PublicationOperationLocked(e, s.Op)
+		err = PublishOperationLocked(e, s.Op)
 		live, safe := node.SafeSnapshotOutcome()
 		if err == nil && (t.Ref != s.TxRef || t.Ref.Epoch() != e.Catalog.State.Epoch() || !live) {
 			err = ids.ErrCatalogReplaced

@@ -132,7 +132,7 @@ func TestAlterAddColumnNativeImportPreservesCeilingAndSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := publishCatalog(source, prepared, core.PublicationToken{Epoch: auth.Catalog.Epoch()}); err != nil {
+	if _, err := publishCatalog(source, prepared, core.PublishToken{Epoch: auth.Catalog.Epoch()}); err != nil {
 		t.Fatal(err)
 	}
 	before := source.CatalogRead()
@@ -168,6 +168,6 @@ func TestAlterAddColumnNativeImportPreservesCeilingAndSource(t *testing.T) {
 }
 
 // publishCatalog publishes p outside any operation or statement.
-func publishCatalog(e *core.Engine, p *core.PreparedCatalogPublication, token core.PublicationToken) (core.ChangeSet, error) {
+func publishCatalog(e *core.Engine, p *core.PreparedCatalogPublish, token core.PublishToken) (core.ChangeSet, error) {
 	return e.PublishPreparedCatalog(nil, nil, p, token)
 }

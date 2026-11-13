@@ -70,7 +70,7 @@ func TestFTSJSONPreparedOwnership(t *testing.T) {
 		if len(runtime.Folds.Current().Entries) != 0 {
 			t.Fatal("parameter conversion folded")
 		}
-		enginetest.ConvertRejectPublication(t, e, s, ast, d, before.Accepted)
+		enginetest.ConvertRejectPublish(t, e, s, ast, d, before.Accepted)
 	}
 	for _, call := range []string{`to_tsvector('"The Rats"'::json)`, `jsonb_to_tsvector('"The Rats"'::jsonb,'"string"'::jsonb)`} {
 		e := engine.New()

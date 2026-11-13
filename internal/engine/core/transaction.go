@@ -128,7 +128,7 @@ func (e *Engine) beginLocked(op *session.Operation, t *session.TransactionOwner,
 	defer settings.Mu.Unlock()
 	sess.Mu.Lock()
 	defer sess.Mu.Unlock()
-	if err := PublicationOperationLocked(e, op); err != nil {
+	if err := PublishOperationLocked(e, op); err != nil {
 		return err
 	}
 	diagnostic, err := e.Visibility.NextDiagnosticTxLocked()

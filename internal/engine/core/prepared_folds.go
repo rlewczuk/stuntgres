@@ -23,10 +23,10 @@ func NewPreparedFolds() *PreparedFolds {
 	return &PreparedFolds{FoldDefinition: *exec.NewFoldDefinition()}
 }
 
-// FoldPublication is one actual planning operation, never a retained definition.
+// FoldPublish is one actual planning operation, never a retained definition.
 // Its exact description and accepted admission environment cannot be replaced by
 // an ambient nested command's description or authorization.
-type FoldPublication struct {
+type FoldPublish struct {
 	Statement   parser.Statement
 	Description *Description
 	Environment PreparedEnvironment
@@ -66,7 +66,7 @@ func FoldDependenciesValid(read catalog.Read, env PreparedEnvironment, dependenc
 	return true
 }
 
-func BeginFoldPublication(description *Description, statement parser.Statement, env PreparedEnvironment, read catalog.Read, binding *PreparedBinding) (*FoldPublication, error) {
+func BeginFoldPublish(description *Description, statement parser.Statement, env PreparedEnvironment, read catalog.Read, binding *PreparedBinding) (*FoldPublish, error) {
 	if description == nil || binding == nil && description.Parameters.Count != 0 {
 		return nil, nil
 	}
@@ -90,7 +90,7 @@ func BeginFoldPublication(description *Description, statement parser.Statement, 
 			owner.Invalidate(all)
 		}
 	}
-	publication := &FoldPublication{Statement: statement, Description: description, Environment: env, owner: owner, Portal: binding != nil}
+	publication := &FoldPublish{Statement: statement, Description: description, Environment: env, owner: owner, Portal: binding != nil}
 	if binding != nil {
 		publication.fixed = binding.Folds.Candidate()
 		publication.Group = &publication.fixed
@@ -100,14 +100,14 @@ func BeginFoldPublication(description *Description, statement parser.Statement, 
 		stored.PruneFoldCaptures(publication.Group, read)
 		exec.PruneFoldDependencies(publication.Group)
 	}
-	publication.Group.Publication = publication
+	publication.Group.Publish = publication
 	return publication, nil
 }
 
 // Accept follows final current binder/ACL and authorization capture under
 // Engine.Mu, before executor startup. It owns retained-state validation and
 // the exact-attempt transition, not statement effects.
-func (p *FoldPublication) Accept(ctx context.Context, read catalog.Read, current PreparedEnvironment, nativeEpoch ids.CatalogEpoch) error {
+func (p *FoldPublish) Accept(ctx context.Context, read catalog.Read, current PreparedEnvironment, nativeEpoch ids.CatalogEpoch) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -165,7 +165,7 @@ func (d *Description) Retire() {
 	}
 }
 
-func (e *Engine) prepareFoldAttemptLocked(s *StatementScope, statement parser.Statement, auth AuthorizationView, description *Description) (*FoldPublication, error) {
+func (e *Engine) prepareFoldAttemptLocked(s *StatementScope, statement parser.Statement, auth AuthorizationView, description *Description) (*FoldPublish, error) {
 	if description == nil {
 		return nil, nil
 	}
@@ -183,7 +183,7 @@ func (e *Engine) prepareFoldAttemptLocked(s *StatementScope, statement parser.St
 	if err != nil {
 		return nil, err
 	}
-	return BeginFoldPublication(description, statement, env, auth.Catalog, binding)
+	return BeginFoldPublish(description, statement, env, auth.Catalog, binding)
 }
 
 // Final current authorization and exact-attempt publication share Engine.Mu.
@@ -194,7 +194,7 @@ func (e *Engine) publishFoldAttemptLocked(s *StatementScope, auth AuthorizationV
 	if group == nil {
 		return nil
 	}
-	publication, _ := group.Publication.(*FoldPublication)
+	publication, _ := group.Publish.(*FoldPublish)
 	if publication == nil {
 		group.Sealed = true
 		return nil

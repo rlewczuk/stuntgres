@@ -402,8 +402,11 @@ func TestPreparedFoldPublication(t *testing.T) {
 					t.Fatal(err)
 				}
 				environment, err := e.PreparedEnvironmentLocked(auth, true)
-				if err != nil { e.Mu.Unlock(); t.Fatal(err) }
-				attempt, err := core.BeginFoldPublication(&d, ast, environment, auth.Catalog, nil)
+				if err != nil {
+					e.Mu.Unlock()
+					t.Fatal(err)
+				}
+				attempt, err := core.BeginFoldPublish(&d, ast, environment, auth.Catalog, nil)
 				if err != nil {
 					e.Mu.Unlock()
 					t.Fatal(err)
@@ -559,8 +562,12 @@ func TestPreparedFoldPublication(t *testing.T) {
 				t.Fatal(err)
 			}
 			environment, err := e.PreparedEnvironmentLocked(auth, true)
-			if err != nil { e.Mu.Unlock(); scope.Finish(err); t.Fatal(err) }
-			attempt, err := core.BeginFoldPublication(&local, ast, environment, auth.Catalog, nil)
+			if err != nil {
+				e.Mu.Unlock()
+				scope.Finish(err)
+				t.Fatal(err)
+			}
+			attempt, err := core.BeginFoldPublish(&local, ast, environment, auth.Catalog, nil)
 			if err != nil {
 				e.Mu.Unlock()
 				scope.Finish(err)

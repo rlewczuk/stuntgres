@@ -19,20 +19,42 @@ func buffercacheRejectPublication(t *testing.T, e *core.Engine, s *session.Sessi
 	t.Helper()
 	owner := d.Folds
 	snapshot := slices.Clone(accepted.Entries)
-	for i := range snapshot { snapshot[i].Inputs = slices.Clone(snapshot[i].Inputs) }
+	for i := range snapshot {
+		snapshot[i].Inputs = slices.Clone(snapshot[i].Inputs)
+	}
 	op, err := s.Acquire(t.Context())
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	scope, err := e.StartStatement(op)
-	if err != nil { op.Done(); t.Fatal(err) }
+	if err != nil {
+		op.Done()
+		t.Fatal(err)
+	}
 	local := enginetest.CloneFoldDescription(t, d)
 	scope.Expected = &local
 	e.Mu.Lock()
 	auth, err := e.AuthorizationLocked(op)
-	if err != nil { e.Mu.Unlock(); scope.Finish(err); op.Done(); t.Fatal(err) }
+	if err != nil {
+		e.Mu.Unlock()
+		scope.Finish(err)
+		op.Done()
+		t.Fatal(err)
+	}
 	environment, err := e.PreparedEnvironmentLocked(auth, true)
-	if err != nil { e.Mu.Unlock(); scope.Finish(err); op.Done(); t.Fatal(err) }
-	publication, err := core.BeginFoldPublication(&local, ast, environment, auth.Catalog, nil)
-	if err != nil { e.Mu.Unlock(); scope.Finish(err); op.Done(); t.Fatal(err) }
+	if err != nil {
+		e.Mu.Unlock()
+		scope.Finish(err)
+		op.Done()
+		t.Fatal(err)
+	}
+	publication, err := core.BeginFoldPublish(&local, ast, environment, auth.Catalog, nil)
+	if err != nil {
+		e.Mu.Unlock()
+		scope.Finish(err)
+		op.Done()
+		t.Fatal(err)
+	}
 	publication.Group.Entries = slices.Clone(publication.Group.Entries)
 	publication.Group.Private = true
 	publication.Group.Entries[0].Value = sqltype.Null(publication.Group.Entries[0].Result.Type)
@@ -46,7 +68,9 @@ func buffercacheRejectPublication(t *testing.T, e *core.Engine, s *session.Sessi
 		t.Fatal("rejected publication changed real accepted owner/generation/backing", err)
 	}
 	for i, want := range snapshot {
-		if !enginetest.SamePublishedFold(owner.Current().Entries[i], want) { t.Fatal("rejected publication mutated accepted artifact", i) }
+		if !enginetest.SamePublishedFold(owner.Current().Entries[i], want) {
+			t.Fatal("rejected publication mutated accepted artifact", i)
+		}
 	}
 }
 
@@ -57,10 +81,17 @@ func buffercacheNUMADynamicDependency(t *testing.T, e *core.Engine) {
 	enginetest.Run(t, e, "CREATE VIEW numa_summary_wrapper AS SELECT (pg_buffercache_summary()).buffers_used AS n")
 	enginetest.Run(t, e, "CREATE VIEW numa_usage_wrapper AS SELECT usage_count FROM pg_buffercache_usage_counts()")
 	read := e.CatalogRead()
-	for _, tc := range []struct { name string; dynamic bool }{{"numa_observation_wrapper", false}, {"numa_summary_wrapper", false}, {"numa_usage_wrapper", false}, {"numa_mutation_wrapper", true}} {
+	for _, tc := range []struct {
+		name    string
+		dynamic bool
+	}{{"numa_observation_wrapper", false}, {"numa_summary_wrapper", false}, {"numa_usage_wrapper", false}, {"numa_mutation_wrapper", true}} {
 		relation := read.MustRelation(enginetest.CatalogRef(t, e, read, tc.name).Address)
-		if stored.ViewOf(relation) == nil { t.Fatal("missing actual analyzed stored wrapper", tc.name) }
+		if stored.ViewOf(relation) == nil {
+			t.Fatal("missing actual analyzed stored wrapper", tc.name)
+		}
 		found, err := stored.HasDynamicSourceDependency(read, nil, []exec.Leaf{{Relation: relation}})
-		if err != nil || found != tc.dynamic { t.Fatal("sealed observation/mutation dependency classification", tc.name, found, err) }
+		if err != nil || found != tc.dynamic {
+			t.Fatal("sealed observation/mutation dependency classification", tc.name, found, err)
+		}
 	}
 }

@@ -10,7 +10,7 @@ import (
 // this is receipt consumption, never adoption of the current catalog.
 func (stage *CatalogStage) ConsumeInheritanceMarkerReceipt(receipt *InheritanceRelationshipAdmission) error {
 	previous, ok := stage.Base.Relation(receipt.Ref.Address)
-	if !receipt.Admitted || !ok || !table.InheritanceMarkerPublication(previous, receipt.Relation) {
+	if !receipt.Admitted || !ok || !table.InheritanceMarkerPublish(previous, receipt.Relation) {
 		return catalog.Conflict{}
 	}
 	base := catalog.CloneState(stage.Base.State())

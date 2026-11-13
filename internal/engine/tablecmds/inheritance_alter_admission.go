@@ -65,7 +65,7 @@ func (r *Engine) admitInheritanceAlter(scope *core.StatementScope, op *session.O
 			e.Mu.Lock()
 			actualCatalog := e.PrivateCatalogLocked(scope.PendingCatalog())
 			actual, _ := actualCatalog.Relation(observed.Address())
-			if actualCatalog.Epoch() != auth.Catalog.Epoch() || !table.InheritanceMarkerPublication(observed, actual) {
+			if actualCatalog.Epoch() != auth.Catalog.Epoch() || !table.InheritanceMarkerPublish(observed, actual) {
 				e.Mu.Unlock()
 				return ids.ErrCatalogReplaced
 			}

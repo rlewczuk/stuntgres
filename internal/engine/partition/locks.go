@@ -184,7 +184,7 @@ func AppendCompatible(old, current *catalog.Relation) bool {
 // final removal, imported graphs and unrelated same-shape replacements fail.
 func PendingCompatible(old, current *catalog.Relation) bool {
 	if old == nil || current == nil || current.History.DetachPredecessor != old ||
-		current.Revision() != current.History.DetachPublication ||
+		current.Revision() != current.History.DetachPublish ||
 		!catalog.RelationDefiningAuthorityCompatible(old, current) ||
 		old.RelationKind != current.RelationKind || old.Partition != current.Partition ||
 		old.Inheritance != current.Inheritance || old.Membership == nil || current.Membership == nil {

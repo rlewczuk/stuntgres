@@ -114,7 +114,7 @@ func (s *StatementScope) ParseProtocol(name, source string, hints []uint32) (Pro
 }
 
 func (s *StatementScope) publishProtocolStatement(name string, entry *PreparedDefinition) error {
-	if err := s.sessionPublicationPreflight(); err != nil {
+	if err := s.sessionPublishPreflight(); err != nil {
 		return err
 	}
 	r := PayloadOf(s.Op.Session).PreparedSQL

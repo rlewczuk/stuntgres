@@ -1,7 +1,7 @@
 # internal/engine/schemacmds
 
 Schema-object and extension statement orchestration over lower DDL/feature
-owners. Core owns runtime authority and publication; this family owns utility
+owners. Core owns runtime authority and the publish step; this family owns utility
 stages and lock/callback windows, not a separate transaction path.
 
 ## Layering

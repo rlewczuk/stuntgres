@@ -112,7 +112,7 @@ func ginPostingID(t *testing.T, e *core.Engine, idx *catalog.Relation, postings 
 
 func TestGINPublication(t *testing.T) {
 	f := newGinFixture(t)
-	unchanged, err := index.MergeGinIndexRoot(f.evaluation, f.parent, f.descriptor, f.root, &index.RowPublication{SingleSlot: -1}, true, true)
+	unchanged, err := index.MergeGinIndexRoot(f.evaluation, f.parent, f.descriptor, f.root, &index.RowPublish{SingleSlot: -1}, true, true)
 	if err != nil || unchanged != nil {
 		t.Fatal("no-change returned a candidate", unchanged, err)
 	}

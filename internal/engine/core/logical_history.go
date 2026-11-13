@@ -16,7 +16,7 @@ import (
 // logicalEffects returns the changes a publication commits: the owner's merged
 // statements followed by the publishing statement's own. Prepared finishes
 // carry their changes in the prepared entry instead.
-func logicalEffects(op *session.Operation, phase *session.PreparedPublication, scope *StatementScope) []logical.Change {
+func logicalEffects(op *session.Operation, phase *session.PreparedPublish, scope *StatementScope) []logical.Change {
 	if phase != nil || op == nil || op.Session == nil || op.Session.Transactions == nil {
 		return nil
 	}
@@ -45,7 +45,7 @@ type logicalCommitIdentity struct {
 
 // recordLogicalCommitLocked records an ordinary commit, or the COMMIT PREPARED
 // of phase. PREPARE itself is recorded at installPreparedLocked.
-func (e *Engine) recordLogicalCommitLocked(commit logicalCommitIdentity, phase *session.PreparedPublication, changes []logical.Change, c *session.Journal) {
+func (e *Engine) recordLogicalCommitLocked(commit logicalCommitIdentity, phase *session.PreparedPublish, changes []logical.Change, c *session.Journal) {
 	if phase != nil {
 		if !phase.Preparing {
 			e.appendLogicalFinishLocked(phase.Entry, true, commit)

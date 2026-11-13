@@ -104,7 +104,7 @@ func ginRoot(ctx context.Context, view catalog.Read, parent *catalog.Relation, d
 	return root, nil
 }
 
-func MergeGinIndexRoot(evaluation *exec.Context, parent, index *catalog.Relation, old *storage.IndexRoot, p *RowPublication, reconstruct, materialize bool) (*storage.IndexRoot, error) {
+func MergeGinIndexRoot(evaluation *exec.Context, parent, index *catalog.Relation, old *storage.IndexRoot, p *RowPublish, reconstruct, materialize bool) (*storage.IndexRoot, error) {
 	if old == nil || old.Gin == nil {
 		return nil, fmt.Errorf("stuntgres: missing GIN root")
 	}

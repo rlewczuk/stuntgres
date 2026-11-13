@@ -48,7 +48,7 @@ func RoleTableRef(t testing.TB, e *core.Engine, name string) ids.ObjectRef {
 }
 
 // PublishCatalog publishes p outside any operation or statement.
-func PublishCatalog(e *core.Engine, p *core.PreparedCatalogPublication, token core.PublicationToken) (core.ChangeSet, error) {
+func PublishCatalog(e *core.Engine, p *core.PreparedCatalogPublish, token core.PublishToken) (core.ChangeSet, error) {
 	return e.PublishPreparedCatalog(nil, nil, p, token)
 }
 

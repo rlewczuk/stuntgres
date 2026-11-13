@@ -48,7 +48,7 @@ func (s *StatementScope) StageForeignConstruction(stage *CatalogStage, address i
 		s.foreignConstructions = make(map[ids.ObjectAddress]*ForeignConstruction)
 	}
 	s.foreignConstructions[address] = token
-	if _, err := e.PublishCatalogOperation(s.Op, s, prepared, PublicationToken{Epoch: stage.Base.Epoch()}); err != nil {
+	if _, err := e.PublishCatalogOperation(s.Op, s, prepared, PublishToken{Epoch: stage.Base.Epoch()}); err != nil {
 		return nil, err
 	}
 	// Publication is forced private by s.Catalog. Its return and this journal
@@ -123,7 +123,7 @@ func (t *ForeignConstruction) Advance(attribute int32, options []catalog.Foreign
 	if err != nil {
 		return err
 	}
-	if _, err := e.PublishCatalogOperation(s.Op, s, prepared, PublicationToken{Epoch: stage.Base.Epoch()}); err != nil {
+	if _, err := e.PublishCatalogOperation(s.Op, s, prepared, PublishToken{Epoch: stage.Base.Epoch()}); err != nil {
 		return err
 	}
 	t.expected = stage.Get(next.Address()).(*catalog.Relation)

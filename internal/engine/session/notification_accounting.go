@@ -35,7 +35,7 @@ func (p NotificationQueuePosition) Advance(events []Notification) NotificationQu
 
 // OldestPrepared includes unchanged states: action-only publications must not
 // release another busy listener's hold. No client-ready queue participates.
-func (p *NotificationPublication) OldestPrepared(tail NotificationQueuePosition) NotificationQueuePosition {
+func (p *NotificationPublish) OldestPrepared(tail NotificationQueuePosition) NotificationQueuePosition {
 	for _, c := range p.captured {
 		state := c.next
 		if state == nil {

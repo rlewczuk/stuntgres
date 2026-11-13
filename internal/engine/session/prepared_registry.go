@@ -40,11 +40,11 @@ type PreparedTransaction struct {
 	LogicalTxn     *logical.Transaction
 }
 
-// PreparedPublication is the 2PC phase of one publication: PREPARE installs
+// PreparedPublish is the 2PC phase of one publication: PREPARE installs
 // Entry for Origin (Preparing), COMMIT PREPARED finishes a claimed Entry.
 // Origin is only the preparing transaction owner: physical replication-origin
 // context is neither copied nor transferred. Completion uses the live finisher.
-type PreparedPublication struct {
+type PreparedPublish struct {
 	Entry     *PreparedTransaction
 	Preparing bool
 	Origin    *TransactionOwner
@@ -106,11 +106,11 @@ func (r *PreparedRegistry) ClaimLocked(gid string, roles authorization.Read, cur
 // ReleaseLocked returns a claimed entry after a failed completion.
 func (r *PreparedRegistry) ReleaseLocked(entry *PreparedTransaction) { entry.Claimed = false }
 
-// PublicationPreflightLocked checks that p still matches the registry: a
+// PublishPreflightLocked checks that p still matches the registry: a
 // preparing origin still owns its block and its GID is free; a finishing
 // entry is still registered and claimed. The finishing actor check follows
 // separately (CheckActor), because it needs the published roles.
-func (r *PreparedRegistry) PublicationPreflightLocked(p *PreparedPublication) error {
+func (r *PreparedRegistry) PublishPreflightLocked(p *PreparedPublish) error {
 	if p.Preparing {
 		if p.Origin.Ref != p.Entry.Ref || !p.Origin.InBlock() {
 			return errors.New("stuntgres: stale preparing transaction")

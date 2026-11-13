@@ -128,10 +128,10 @@ func publishConcurrentIndexRoot(e *core.Engine, scope *core.StatementScope, synt
 		stage.Indexes().Candidates = map[ids.ObjectAddress]index.RootCandidate{address: {Root: root, Index: &next, Storage: store, Generation: snapshot.Generation, Ends: snapshot.Ends, Length: len(snapshot.Versions)}}
 		err = stage.Replace(&next)
 		if err == nil {
-			var prepared *core.PreparedCatalogPublication
+			var prepared *core.PreparedCatalogPublish
 			prepared, err = e.ValidateCatalogStage(scope.Op.Context(), stage)
 			if err == nil {
-				_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublicationToken{Epoch: auth.Catalog.Epoch()})
+				_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublishToken{Epoch: auth.Catalog.Epoch()})
 			}
 		}
 		e.DiscardCatalogStage(stage)
@@ -183,10 +183,10 @@ func publishConcurrentIndexValid(e *core.Engine, scope *core.StatementScope, syn
 		e.Mu.Unlock()
 		err = stage.Replace(&next)
 		if err == nil {
-			var prepared *core.PreparedCatalogPublication
+			var prepared *core.PreparedCatalogPublish
 			prepared, err = e.ValidateCatalogStage(scope.Op.Context(), stage)
 			if err == nil {
-				_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublicationToken{Epoch: auth.Catalog.Epoch()})
+				_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublishToken{Epoch: auth.Catalog.Epoch()})
 			}
 		}
 		e.DiscardCatalogStage(stage)

@@ -439,7 +439,7 @@ func (s *StatementScope) mergeSegmentLocked(catalog *session.Journal) error {
 		err = s.validateInheritanceRelationshipsLocked(e)
 		session.Mu.Lock()
 		if err == nil {
-			err = PublicationOperationLocked(e, s.Op)
+			err = PublishOperationLocked(e, s.Op)
 		}
 		if err == nil && t.Ref.Epoch() != e.Catalog.State.Epoch() {
 			err = ids.ErrCatalogReplaced

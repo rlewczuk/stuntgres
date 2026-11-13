@@ -75,7 +75,7 @@ func TestOperatorClassCatalogAtomicity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: base.Epoch()}); err != nil {
+	if _, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: base.Epoch()}); err != nil {
 		t.Fatal(err)
 	}
 	current := e.CatalogRead()
@@ -109,7 +109,7 @@ func TestOperatorClassCatalogAtomicity(t *testing.T) {
 		t.Fatal(err)
 	}
 	cancel()
-	if _, err = enginetest.PublishCatalog(e, pending, core.PublicationToken{Epoch: current.Epoch()}); !errors.Is(err, context.Canceled) {
+	if _, err = enginetest.PublishCatalog(e, pending, core.PublishToken{Epoch: current.Epoch()}); !errors.Is(err, context.Canceled) {
 		t.Fatal("missing publication cancellation", err)
 	}
 	unchanged()
@@ -141,7 +141,7 @@ func TestOperatorClassCatalogAtomicity(t *testing.T) {
 		t.Fatal(err)
 	}
 	cancelDuplicate()
-	if _, err = enginetest.PublishCatalog(e, duplicateReady, core.PublicationToken{Epoch: current.Epoch()}); !errors.Is(err, context.Canceled) {
+	if _, err = enginetest.PublishCatalog(e, duplicateReady, core.PublishToken{Epoch: current.Epoch()}); !errors.Is(err, context.Canceled) {
 		t.Fatal("duplicate-default publication cancellation", err)
 	}
 	unchanged()
@@ -168,7 +168,7 @@ func TestOperatorClassCatalogAtomicity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = enginetest.PublishCatalog(e, removed, core.PublicationToken{Epoch: current.Epoch()}); err != nil {
+	if _, err = enginetest.PublishCatalog(e, removed, core.PublishToken{Epoch: current.Epoch()}); err != nil {
 		t.Fatal(err)
 	}
 	after := e.CatalogRead()

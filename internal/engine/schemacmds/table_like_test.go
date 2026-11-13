@@ -154,7 +154,7 @@ func TestTableLikeDefinitionIdentities(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: before.Epoch()}); err != nil {
+	if _, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: before.Epoch()}); err != nil {
 		t.Fatal(err)
 	}
 	if len(e.Storage.Relations[destination.Address()].Versions) != 0 {
@@ -224,7 +224,7 @@ func TestTableLikePublicationFence(t *testing.T) {
 	}
 	queryCreatePublish(t, e, update)
 	incumbent := e.CatalogRead()
-	if _, err := enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: incumbent.Epoch()}); !errors.Is(err, ids.ErrCatalogReplaced) {
+	if _, err := enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: incumbent.Epoch()}); !errors.Is(err, ids.ErrCatalogReplaced) {
 		t.Fatal("stale source silently retargeted", err)
 	}
 	if e.Catalog.State != incumbent.State() {
@@ -262,7 +262,7 @@ func queryCreatePublish(t *testing.T, e *core.Engine, stage *core.CatalogStage) 
 	t.Helper()
 	prepared, err := e.ValidateCatalogStage(context.Background(), stage)
 	if err == nil {
-		_, err = enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()})
+		_, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
 	}
 	if err != nil {
 		t.Fatal(err)

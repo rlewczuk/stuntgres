@@ -41,7 +41,7 @@ func ExecuteIndexMaintenance(e *core.Engine, scope *core.StatementScope, stmt pa
 	_, reindex := stmt.(*parser.Reindex)
 	if len(g.Targets) == 0 || reindex && len(g.Indexes) == 0 {
 		scope.Op.Session.Mu.Lock()
-		err := core.PublicationOperationLocked(e, scope.Op)
+		err := core.PublishOperationLocked(e, scope.Op)
 		scope.Op.Session.Mu.Unlock()
 		e.Mu.Unlock()
 		if err != nil {
@@ -120,7 +120,7 @@ func ExecuteIndexMaintenance(e *core.Engine, scope *core.StatementScope, stmt pa
 	if err != nil {
 		return core.Result{}, err
 	}
-	_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublicationToken{Epoch: auth.Catalog.Epoch()})
+	_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublishToken{Epoch: auth.Catalog.Epoch()})
 	if err != nil {
 		return core.Result{}, err
 	}

@@ -173,6 +173,6 @@ func ImportTriggerCloneLinks(e *core.Engine, ctx context.Context, op *session.Op
 	if err != nil {
 		return err
 	}
-	_, err = e.PublishCatalogOperation(op, nil, prepared, core.PublicationToken{Epoch: auth.Catalog.Epoch()})
+	_, err = e.PublishCatalogOperation(op, nil, prepared, core.PublishToken{Epoch: auth.Catalog.Epoch()})
 	return err
 }

@@ -16,7 +16,7 @@ func PublishStage(t testing.TB, e *core.Engine, stage *core.CatalogStage) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = PublishCatalog(e, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()}); err != nil {
+	if _, err = PublishCatalog(e, prepared, core.PublishToken{Epoch: stage.Base.Epoch()}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -33,7 +33,7 @@ func PublishOperationStage(t testing.TB, e *core.Engine, op *session.Operation, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.PublishCatalogOperation(op, nil, p, core.PublicationToken{Epoch: stage.Base.Epoch()}); err != nil {
+	if _, err := e.PublishCatalogOperation(op, nil, p, core.PublishToken{Epoch: stage.Base.Epoch()}); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -85,7 +85,7 @@ func TestLogicalGiSTDeltaImmutable(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := append([]storage.IndexEntry(nil), root.Entries...)
-	publication := &index.RowPublication{Writes: []storage.RowVersion{row(3, "10.0.0.1", "[3,7)")}, SingleSlot: -1}
+	publication := &index.RowPublish{Writes: []storage.RowVersion{row(3, "10.0.0.1", "[3,7)")}, SingleSlot: -1}
 	_, err = index.MergeIndexRoot(evaluation, parent, idx, root.Entries, publication, true, true, false, "public", sqltype.OutputEnvironment{}, nil, nil)
 	var diagnostic *sqlstate.Error
 	if !errors.As(err, &diagnostic) || diagnostic.Code != "23P01" {
@@ -206,7 +206,7 @@ func TestLogicalGiSTUnchangedPublicationNonadjacentOverlap(t *testing.T) {
 			storeBefore := uniquePublicationStore(store)
 			// There are deliberately no writes or deletions: exercise the
 			// unchanged-membership validation entrance, not the GiST delta path.
-			publication := &index.RowPublication{SingleSlot: -1}
+			publication := &index.RowPublish{SingleSlot: -1}
 			next, err := index.MergeIndexRoot(evaluation, parent, idx, root.Entries, publication, false, materialize, false, "public", sqltype.OutputEnvironment{}, nil, nil)
 			if !reflect.DeepEqual(*root, rootBefore) || !reflect.DeepEqual(root.Entries, entriesBefore) ||
 				!reflect.DeepEqual(*store, storeBefore) {

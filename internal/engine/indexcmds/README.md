@@ -6,7 +6,7 @@ partitioncmds may reuse it through the declared family layering.
 
 ## Layering
 
-Core keeps maintenance admission, unique/exclusion runtime, root publication and
+Core keeps maintenance admission, unique/exclusion runtime, the root publish step and
 wait registries. Index owns typed binding/build/maintenance decisions. This
 package owns utility phases, short lock windows and stage lifetime.
 
@@ -14,8 +14,8 @@ package owns utility phases, short lock windows and stage lifetime.
 
 `ExecuteCreateIndex` and `ExecuteIndexMaintenance` enter with nothing held.
 Resolve/stage under Engine.Mu, release it for waits/provider/expression work,
-then recheck original identity and authority before continuing. Final stage
-publication retains independent descriptor, storage and cancellation fences.
+then recheck original identity and authority before continuing. The final stage
+publish step retains independent descriptor, storage and cancellation fences.
 Explicit targets and expanded dependency closure retain distinct provenance.
 
 ## CONCURRENTLY

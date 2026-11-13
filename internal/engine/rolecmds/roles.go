@@ -76,7 +76,7 @@ func switchSessionRoleLocked(e *core.Engine, op *session.Operation, target autho
 	if err := session.RoleRevisionHeadroom(a, uint64(len(sess.Transactions.Savepoints))+3); err != nil {
 		return err
 	}
-	if err := core.PublicationOperationLocked(e, op); err != nil {
+	if err := core.PublishOperationLocked(e, op); err != nil {
 		return err
 	}
 	touchOperationIdentityLocked(op)
@@ -91,7 +91,7 @@ func switchSessionRoleLocked(e *core.Engine, op *session.Operation, target autho
 func publishDroppedRolesLocked(e *core.Engine, op *session.Operation, plan role.DropRolesPlan) (core.Result, error) {
 	op.Session.Mu.Lock()
 	defer op.Session.Mu.Unlock()
-	if err := core.PublicationOperationLocked(e, op); err != nil {
+	if err := core.PublishOperationLocked(e, op); err != nil {
 		return core.Result{}, err
 	}
 	if err := core.InstallOperationRolesLocked(e, op, plan.Roles); err != nil {

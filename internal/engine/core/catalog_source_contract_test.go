@@ -458,7 +458,7 @@ func TestCatalogSourceRuntimeCapture(t *testing.T) {
 			enginetest.PutFixtureRole(next, owner)
 			admin.Session.Mu.Lock()
 			defer admin.Session.Mu.Unlock()
-			if err := core.PublicationOperationLocked(e, admin); err != nil {
+			if err := core.PublishOperationLocked(e, admin); err != nil {
 				return err
 			}
 			core.InstallOperationRolesLocked(e, admin, next)

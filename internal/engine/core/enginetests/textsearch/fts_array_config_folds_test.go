@@ -36,7 +36,7 @@ func TestFTSArrayConfigPreparedOwnership(t *testing.T) {
 	}
 	// The shared cancellation witness mutates only the actual private candidate,
 	// then proves the accepted generation and original backing remain untouched.
-	enginetest.ConvertRejectPublication(t, e, s, ast, d, before.Accepted)
+	enginetest.ConvertRejectPublish(t, e, s, ast, d, before.Accepted)
 	// A genuine stale-epoch acceptance failure must also publish no fragment.
 	func() {
 		op, err := s.Acquire(t.Context())
@@ -63,7 +63,7 @@ func TestFTSArrayConfigPreparedOwnership(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		publication, err := core.BeginFoldPublication(&local, ast, environment, auth.Catalog, nil)
+		publication, err := core.BeginFoldPublish(&local, ast, environment, auth.Catalog, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

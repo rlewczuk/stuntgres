@@ -96,7 +96,7 @@ func TestCommitTimeAssignment(t *testing.T) {
 	if core.PublicationNeedsXID(map[ids.ObjectAddress][]storage.RowVersion{address: nil}, map[ids.ObjectAddress]*visibility.PrivateDeletes{address: {}}, session.NewJournal(), nil) {
 		t.Fatal("empty reserved publication containers fabricated assignment")
 	}
-	if !core.PublicationNeedsXID(nil, nil, nil, &session.PreparedPublication{Preparing: true}) {
+	if !core.PublicationNeedsXID(nil, nil, nil, &session.PreparedPublish{Preparing: true}) {
 		t.Fatal("empty PREPARE lost explicit assignment")
 	}
 	disabled := engine.New()
@@ -155,7 +155,7 @@ func commitTimePublicationWindows(t *testing.T, originAware bool) {
 				}
 				xid := e.Visibility.Entries[ref].AssignedXID
 				old := e.Catalog.State
-				var prepared *core.PreparedCatalogPublication
+				var prepared *core.PreparedCatalogPublish
 				var writes map[ids.ObjectAddress][]storage.RowVersion
 				var rowStore *storage.Relation
 				if route != "empty" {
@@ -173,7 +173,7 @@ func commitTimePublicationWindows(t *testing.T, originAware bool) {
 						t.Fatal(err)
 					}
 					if route == "rows" {
-						if _, err := enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: old.Epoch()}); err != nil {
+						if _, err := enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: old.Epoch()}); err != nil {
 							t.Fatal(err)
 						}
 						old = e.Catalog.State
@@ -192,7 +192,7 @@ func commitTimePublicationWindows(t *testing.T, originAware bool) {
 				barrier := &transactionBarrierContext{Context: ctx, entered: make(chan struct{}), release: make(chan struct{})}
 				if route == "catalog" {
 					// Two existing final p.ctx checks surround authority validation.
-					core.SetPreparedCatalogPublicationCtx(prepared, barrier)
+					core.SetPreparedCatalogPublishCtx(prepared, barrier)
 					barrier.checks.Store(1)
 				} else {
 					// With no indexes, both row paths have one final operation preflight.
@@ -222,7 +222,7 @@ func commitTimePublicationWindows(t *testing.T, originAware bool) {
 				before := time.Now().UTC().Truncate(time.Microsecond)
 				go func() {
 					if route == "catalog" {
-						_, failure := e.PublishCatalogOperation(op, nil, prepared, core.PublicationToken{Epoch: old.Epoch()})
+						_, failure := e.PublishCatalogOperation(op, nil, prepared, core.PublishToken{Epoch: old.Epoch()})
 						done <- failure
 					} else {
 						done <- core.EnginePublishRowsPrepared(e, op, ref, writes, nil, nil, nil, nil, nil)

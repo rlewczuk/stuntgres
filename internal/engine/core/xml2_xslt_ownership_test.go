@@ -123,7 +123,7 @@ func TestXML2XSLTOwnership(t *testing.T) {
 		operation.Done()
 		t.Fatal(err)
 	}
-	publication, err := core.BeginFoldPublication(&local, definition.Body, environment, auth.Catalog, nil)
+	publication, err := core.BeginFoldPublish(&local, definition.Body, environment, auth.Catalog, nil)
 	if err != nil || publication == nil {
 		e.Mu.Unlock()
 		_ = scope.Finish(err)

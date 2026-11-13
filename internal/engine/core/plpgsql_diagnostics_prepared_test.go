@@ -117,7 +117,7 @@ func TestPLpgSQLDiagnosticsPreparedOwnership(t *testing.T) {
 		if presentation.Revision() == integer.Revision() || definition.Description.Analysis.Valid(presented, environment) || !definition.Description.Analysis.FoldsValid(presented, environment) {
 			t.Fatal("effective presentation revision failed independent analysis/fold fences")
 		}
-		publication, err := core.BeginFoldPublication(&definition.Description, definition.Body, environment, presented, nil)
+		publication, err := core.BeginFoldPublish(&definition.Description, definition.Body, environment, presented, nil)
 		if err != nil || publication == nil {
 			t.Fatal("presentation publication", err)
 		}
@@ -135,10 +135,10 @@ func TestPLpgSQLDiagnosticsPreparedOwnership(t *testing.T) {
 		if definition.Description.Analysis.FoldsValid(replaced, environment) || core.FoldDependenciesValid(replaced, environment, bindingFolds.Dependencies) {
 			t.Fatal("effective codec generation retained accepted executable authority")
 		}
-		if p, err := core.BeginFoldPublication(&accepted.Entry.Description, accepted.Entry.Body, environment, replaced, accepted); !errors.Is(err, ids.ErrCatalogReplaced) || p != nil {
+		if p, err := core.BeginFoldPublish(&accepted.Entry.Description, accepted.Entry.Body, environment, replaced, accepted); !errors.Is(err, ids.ErrCatalogReplaced) || p != nil {
 			t.Fatal("old binding survived codec replacement", err)
 		}
-		publication, err = core.BeginFoldPublication(&definition.Description, definition.Body, environment, replaced, nil)
+		publication, err = core.BeginFoldPublish(&definition.Description, definition.Body, environment, replaced, nil)
 		if err != nil || publication == nil {
 			t.Fatal(err)
 		}

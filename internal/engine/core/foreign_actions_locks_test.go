@@ -314,7 +314,7 @@ func TestForeignActionsDiagnosticsOwner(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err = enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: view.Epoch()}); err != nil {
+			if _, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: view.Epoch()}); err != nil {
 				t.Fatal(err)
 			}
 			if force {

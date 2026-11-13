@@ -278,7 +278,7 @@ func TestDefaultPrivilegesCreationFence(t *testing.T) {
 			var once sync.Once
 			f.e.Catalog.Providers[ids.RelationClassID] = alterDropProvider{Provider: provider, callback: func() { once.Do(func() { close(entered); <-release }) }}
 			type result struct {
-				p   *core.PreparedCatalogPublication
+				p   *core.PreparedCatalogPublish
 				err error
 			}
 			resultCh := make(chan result, 1)
@@ -294,7 +294,7 @@ func TestDefaultPrivilegesCreationFence(t *testing.T) {
 			if r.err != nil {
 				t.Fatal(r.err)
 			}
-			_, err := enginetest.PublishCatalog(f.e, r.p, core.PublicationToken{Epoch: stage.Base.Epoch()})
+			_, err := enginetest.PublishCatalog(f.e, r.p, core.PublishToken{Epoch: stage.Base.Epoch()})
 			if err != (catalog.Conflict{}) || f.e.Catalog.State.Get(table.Address()) != nil {
 				t.Fatal("stale creation default published", err)
 			}
@@ -340,7 +340,9 @@ func newDefaultUnitFixture(t *testing.T) defaultUnitFixture {
 	// Install a fully identified graph before transactions branch from this
 	// fixture. Candidate-only helpers intentionally leave new edge IDs at zero.
 	root, frontier, err := roles.Root.AssignMembershipOIDs(authorization.FirstMembershipOID)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	roles.Root = root
 	e.RoleStore.InstallMembershipFrontierLocked(frontier)
 	e.RoleStore.PublishLocked(roles)
@@ -386,7 +388,7 @@ func defaultUnitPublish(t *testing.T, e *core.Engine, stage *core.CatalogStage) 
 	if err != nil {
 		return err
 	}
-	_, err = enginetest.PublishCatalog(e, p, core.PublicationToken{Epoch: stage.Base.Epoch()})
+	_, err = enginetest.PublishCatalog(e, p, core.PublishToken{Epoch: stage.Base.Epoch()})
 	return err
 }
 

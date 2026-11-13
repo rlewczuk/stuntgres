@@ -501,7 +501,7 @@ func TestUserOperatorCatalogPublicationFences(t *testing.T) {
 	}
 	before := e.CatalogRead()
 	cancel()
-	changes, err := enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: before.Epoch()})
+	changes, err := enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: before.Epoch()})
 	if !errors.Is(err, context.Canceled) || len(changes.Definitions) != 0 || e.CatalogRead().State() != before.State() {
 		t.Fatal("canceled publication changed operator authority", changes, err)
 	}

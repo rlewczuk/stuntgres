@@ -36,7 +36,9 @@ func TestPgcryptoPolicyFoldOwnership(t *testing.T) {
 	}
 	bind("pgcrypto_policy_original")
 	portal := registry.Binding("pgcrypto_policy_original")
-	if portal.Resource == nil || portal.Resource.Root == nil || portal.Folds == nil { t.Fatal("missing actual accepted portal graph/fold owner") }
+	if portal.Resource == nil || portal.Resource.Root == nil || portal.Folds == nil {
+		t.Fatal("missing actual accepted portal graph/fold owner")
+	}
 	graph, boundFolds := portal.Resource.Root, *portal.Folds
 	accepted := enginetest.SnapshotFoldDescription(definition.Description)
 	original := enginetest.PreparedFoldEntry(t, definition.Description, sqltype.Text, "NB53EGGqrrb5E")
@@ -59,29 +61,43 @@ func TestPgcryptoPolicyFoldOwnership(t *testing.T) {
 		}
 		command(func(scope *core.StatementScope) error { return scope.CloseProtocolPortal(name) })
 	}
-	enginetest.ConvertRejectPublication(t, e, s, definition.Body, definition.Description, accepted.Accepted)
+	enginetest.ConvertRejectPublish(t, e, s, definition.Body, definition.Description, accepted.Accepted)
 	enginetest.PreparedFoldEntry(t, accepted, sqltype.Text, "NB53EGGqrrb5E")
-	if portal.Resource.Root != graph || &portal.Folds.Entries[0] != &boundFolds.Entries[0] { t.Fatal("rejected publication mutated original portal") }
+	if portal.Resource.Root != graph || &portal.Folds.Entries[0] != &boundFolds.Entries[0] {
+		t.Fatal("rejected publication mutated original portal")
+	}
 	t.Run("InstalledRebuildRetainsOriginalGraphAuthority", func(t *testing.T) {
 		op, err := s.Acquire(t.Context())
-		if err != nil { t.Fatal(err) }
+		if err != nil {
+			t.Fatal(err)
+		}
 		defer op.Done()
 		query := enginetest.BindSelect(t, e, op, "SELECT crypt('foox','NB') AS value")
 		project, ok := query.Root.(*plan.ProjectNode)
-		if !ok || len(project.Expressions) != 1 { t.Fatal("original installed graph", query.Root) }
+		if !ok || len(project.Expressions) != 1 {
+			t.Fatal("original installed graph", query.Root)
+		}
 		original, ok := project.Expressions[0].(plan.InstalledCryptoExpr)
-		if !ok || original.Procedure == nil || original.Ref.Address.ObjectID == 0 { t.Fatal("installed graph authority", project.Expressions[0]) }
+		if !ok || original.Procedure == nil || original.Ref.Address.ObjectID == 0 {
+			t.Fatal("installed graph authority", project.Expressions[0])
+		}
 		children := append([]expr.Expr(nil), original.Args...)
 		rebuilt, err := original.Rebuild(original.Info, children)
-		if err != nil { t.Fatal(err) }
+		if err != nil {
+			t.Fatal(err)
+		}
 		next, ok := rebuilt.(plan.InstalledCryptoExpr)
 		if !ok || next.Procedure != original.Procedure || next.Ref != original.Ref || next.Plan != original.Plan || next.Properties() != original.Properties() || len(next.Args) != len(original.Args) {
 			t.Fatal("rebuild replaced captured provider/procedure", rebuilt)
 		}
 		for i := range children {
-			if next.Args[i] != original.Args[i] || original.Args[i] != children[i] { t.Fatal("original graph operand changed", i) }
+			if next.Args[i] != original.Args[i] || original.Args[i] != children[i] {
+				t.Fatal("original graph operand changed", i)
+			}
 		}
-		if next.Procedure != procedure { t.Fatal("fold and graph selected different installed procedure") }
+		if next.Procedure != procedure {
+			t.Fatal("fold and graph selected different installed procedure")
+		}
 	})
 	command(func(scope *core.StatementScope) error { return scope.CloseProtocolPortal("pgcrypto_policy_original") })
 	command(func(scope *core.StatementScope) error { return scope.CloseProtocolStatement("pgcrypto_policy_fold") })

@@ -37,7 +37,7 @@ func TestTransactionalDefinitionDependencyFences(t *testing.T) {
 		}
 		prepared, err := e.ValidateCatalogStage(context.Background(), stage)
 		if err == nil {
-			_, err = enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: committed.Epoch()})
+			_, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: committed.Epoch()})
 		}
 		if err != nil {
 			t.Fatal(err)

@@ -215,7 +215,7 @@ func TestBrinIndexConsistency(t *testing.T) {
 
 func (f brinFixture) merge(t *testing.T, old *storage.IndexRoot, writes []storage.RowVersion, nextLength int) *storage.IndexRoot {
 	t.Helper()
-	p := &index.RowPublication{Store: f.store, Root: f.store.Versions, Next: make([]storage.RowVersion, nextLength), Writes: writes, Generation: f.store.Generation, SingleSlot: -1}
+	p := &index.RowPublish{Store: f.store, Root: f.store.Versions, Next: make([]storage.RowVersion, nextLength), Writes: writes, Generation: f.store.Generation, SingleSlot: -1}
 	r, err := index.MergeBrinIndexRoot(f.evaluation, f.parent, f.descriptor, old, p, false, true)
 	if err != nil {
 		t.Fatal(err)
@@ -240,7 +240,7 @@ func TestBrinIndexSummaryMaintenance(t *testing.T) {
 				t.Fatal(next)
 			}
 		}
-		p := &index.RowPublication{Store: f.store, Root: f.store.Versions, Next: make([]storage.RowVersion, 2), Writes: []storage.RowVersion{{Row: 1, Version: 6, Base: 1, Values: []sqltype.Value{brinInteger(t, f.typ, -5), brinInteger(t, f.typ, 100)}}}, SingleSlot: 0, Generation: 1}
+		p := &index.RowPublish{Store: f.store, Root: f.store.Versions, Next: make([]storage.RowVersion, 2), Writes: []storage.RowVersion{{Row: 1, Version: 6, Base: 1, Values: []sqltype.Value{brinInteger(t, f.typ, -5), brinInteger(t, f.typ, 100)}}}, SingleSlot: 0, Generation: 1}
 		updated, err := index.MergeBrinIndexRoot(f.evaluation, f.parent, f.descriptor, old, p, false, true)
 		if err != nil {
 			t.Fatal(err)
@@ -254,7 +254,7 @@ func TestBrinIndexSummaryMaintenance(t *testing.T) {
 			t.Fatal("mutated captured root", old)
 		}
 		ends := &storage.DeletionRoot{Rows: map[ids.RowID]storage.RowEnd{2: {Version: 2, End: 2}}}
-		deleted, err := index.MergeBrinIndexRoot(f.evaluation, f.parent, f.descriptor, old, &index.RowPublication{Store: f.store, Root: f.store.Versions, Next: make([]storage.RowVersion, 2), NextEnds: ends, Generation: 1, SingleSlot: -1}, false, true)
+		deleted, err := index.MergeBrinIndexRoot(f.evaluation, f.parent, f.descriptor, old, &index.RowPublish{Store: f.store, Root: f.store.Versions, Next: make([]storage.RowVersion, 2), NextEnds: ends, Generation: 1, SingleSlot: -1}, false, true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -290,7 +290,7 @@ func TestBrinIndexPublication(t *testing.T) {
 	for range 8 {
 		wg.Go(func() {
 			local := *f.evaluation
-			p := &index.RowPublication{Store: f.store, Root: f.store.Versions, Next: make([]storage.RowVersion, 6), Writes: []storage.RowVersion{{Row: 2, Version: 6, Values: []sqltype.Value{brinInteger(t, f.typ, 99), brinInteger(t, f.typ, 0)}}}, Generation: 1, SingleSlot: -1}
+			p := &index.RowPublish{Store: f.store, Root: f.store.Versions, Next: make([]storage.RowVersion, 6), Writes: []storage.RowVersion{{Row: 2, Version: 6, Values: []sqltype.Value{brinInteger(t, f.typ, 99), brinInteger(t, f.typ, 0)}}}, Generation: 1, SingleSlot: -1}
 			next, err := index.MergeBrinIndexRoot(&local, f.parent, f.descriptor, old, p, false, true)
 			if err != nil {
 				t.Error(err)

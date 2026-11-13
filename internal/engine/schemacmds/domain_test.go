@@ -66,7 +66,7 @@ func domainUnitPublish(t *testing.T, e *core.Engine, stage *core.CatalogStage) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()}); err != nil {
+	if _, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: stage.Base.Epoch()}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -155,7 +155,7 @@ func TestDomainPublicationFencesBaseAndConcurrentColumns(t *testing.T) {
 	}
 	domainUnitPublish(t, e, change)
 	before := e.CatalogRead().State()
-	if _, err = enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: chain.Base.Epoch()}); err == nil || e.CatalogRead().State() != before {
+	if _, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: chain.Base.Epoch()}); err == nil || e.CatalogRead().State() != before {
 		t.Fatal("base authorization generation lost", err)
 	}
 	drop := e.BeginCatalogStage(e.CatalogRead())
@@ -180,7 +180,7 @@ func TestDomainPublicationFencesBaseAndConcurrentColumns(t *testing.T) {
 	}
 	domainUnitPublish(t, e, table)
 	before = e.CatalogRead().State()
-	if _, err = enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: drop.Base.Epoch()}); err == nil || e.CatalogRead().State() != before {
+	if _, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: drop.Base.Epoch()}); err == nil || e.CatalogRead().State() != before {
 		t.Fatal("DROP lost new dependent column", err)
 	}
 	canceled := domainUnitStage(t, e, op, "CREATE DOMAIN public.canceled AS integer")
@@ -190,7 +190,7 @@ func TestDomainPublicationFencesBaseAndConcurrentColumns(t *testing.T) {
 		t.Fatal(err)
 	}
 	cancel()
-	if _, err = enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: canceled.Base.Epoch()}); !errors.Is(err, context.Canceled) || e.CatalogRead().State() != before {
+	if _, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: canceled.Base.Epoch()}); !errors.Is(err, context.Canceled) || e.CatalogRead().State() != before {
 		t.Fatal("canceled domain published", err)
 	}
 }

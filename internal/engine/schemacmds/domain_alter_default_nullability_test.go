@@ -261,7 +261,7 @@ func TestDomainAlterDefaultNullabilityPublication(t *testing.T) {
 				case "cancel":
 					ctx, cancel := context.WithCancel(context.Background())
 					cancel()
-					core.SetPreparedCatalogPublicationCtx(prepared, ctx)
+					core.SetPreparedCatalogPublishCtx(prepared, ctx)
 				case "root", "length", "generation", "ends":
 					copy := *e.Storage.Relations[table.Address()]
 					switch kind {
@@ -279,7 +279,7 @@ func TestDomainAlterDefaultNullabilityPublication(t *testing.T) {
 				before := e.Catalog.State
 				stores := maps.Clone(e.Storage.Relations)
 				roots := maps.Clone(e.Storage.IndexRoots)
-				_, err = enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: s.Base.Epoch()})
+				_, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: s.Base.Epoch()})
 				if kind == "success" || kind == "unrelated" {
 					if err != nil || domainUnitType(t, e.CatalogRead(), "d") == old {
 						t.Fatal("action not published", err)

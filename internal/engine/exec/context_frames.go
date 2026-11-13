@@ -415,12 +415,12 @@ type FoldDependency struct {
 type FoldCaptureCandidate struct {
 	Dependencies        []FoldDependency
 	DependenciesPrivate bool
-	// Publication is an opaque engine-owned, operation-local validation token.
-	Publication any
-	Entries     []FoldConstant
-	Private     bool
-	Sealed      bool
-	Fixed       bool // Accepted portal planning may borrow, never recompute a different generation.
+	// Publish is an opaque engine-owned, operation-local validation token.
+	Publish any
+	Entries []FoldConstant
+	Private bool
+	Sealed  bool
+	Fixed   bool // Accepted portal planning may borrow, never recompute a different generation.
 }
 
 func (c *Context) EvalUpdateOutput(e plan.UpdateOutputExpr) (sqltype.Value, error) {

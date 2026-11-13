@@ -83,7 +83,7 @@ func TestInsertConflictIndexPositionHints(t *testing.T) {
 			// independently stated physical positions below cannot be sorted ordinals.
 			publish := func(writes []storage.RowVersion, deleted ids.RowID) {
 				t.Helper()
-				p := index.RowPublication{Address: f.parent.Address(), Relation: f.parent, Store: f.store, Root: f.store.Versions, Ends: f.store.Ends, Writes: writes, SingleSlot: -1}
+				p := index.RowPublish{Address: f.parent.Address(), Relation: f.parent, Store: f.store, Root: f.store.Versions, Ends: f.store.Ends, Writes: writes, SingleSlot: -1}
 				if deleted != 0 {
 					old, position, ok := storage.RowByID(p.Root, deleted, -1)
 					if !ok {
@@ -91,7 +91,7 @@ func TestInsertConflictIndexPositionHints(t *testing.T) {
 					}
 					p.Deletion = &visibility.PrivateDeletes{Rows: map[ids.RowID]visibility.DeleteCandidate{deleted: {Ref: ref, Storage: f.store, Row: deleted, Version: old.Version, Ordinal: position}}}
 				}
-				if err := index.PrepareRowPublication(&p, f.e.Catalog.Domain, scope.TxRef, true); err != nil {
+				if err := index.PrepareRowPublish(&p, f.e.Catalog.Domain, scope.TxRef, true); err != nil {
 					t.Fatal(err)
 				}
 				next, err := index.MergeIndexRoot(&exec.Context{EvalStatement: exec.EvalStatement{Catalog: operatorFamilyTestRead(), Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}, f.parent, f.index, root.Entries, &p, false, true, false, "public", scope.Output, nil, nil)
@@ -104,7 +104,7 @@ func TestInsertConflictIndexPositionHints(t *testing.T) {
 				for i, row := range writes {
 					row.Born = 2
 					row.Base = 0
-					p.Next[index.PublicationSlot(&p, i)] = row
+					p.Next[index.PublishSlot(&p, i)] = row
 					f.e.Storage.SetFrontierLocked(max(f.e.Storage.RowFrontier(), uint64(row.Row)), max(f.e.Storage.VersionFrontier(), uint64(row.Version)))
 				}
 				f.e.Visibility.SetCommitSeqLocked(2)

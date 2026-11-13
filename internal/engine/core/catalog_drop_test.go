@@ -44,7 +44,7 @@ func TestCatalogDropPublicationAndRetainedReads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	changes, err := enginetest.PublishCatalog(e, p, core.PublicationToken{Epoch: base.Epoch()})
+	changes, err := enginetest.PublishCatalog(e, p, core.PublishToken{Epoch: base.Epoch()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestCatalogDropPublicationAndRetainedReads(t *testing.T) {
 		t.Fatal("retained generation lost")
 	}
 	retained.Rows.Close()
-	if _, err = enginetest.PublishCatalog(e, p, core.PublicationToken{Epoch: now.Epoch()}); err == nil {
+	if _, err = enginetest.PublishCatalog(e, p, core.PublishToken{Epoch: now.Epoch()}); err == nil {
 		t.Fatal("publication replay accepted")
 	}
 	enginetest.Run(t, e, "CREATE TABLE a(other TEXT)")
@@ -117,7 +117,7 @@ func TestCatalogDropReferenceAndConflictFences(t *testing.T) {
 	}
 	enginetest.Run(t, e, "DROP TABLE a")
 	enginetest.Run(t, e, "CREATE TABLE a(id INT)")
-	changes, err := enginetest.PublishCatalog(e, p, core.PublicationToken{Epoch: base.Epoch()})
+	changes, err := enginetest.PublishCatalog(e, p, core.PublishToken{Epoch: base.Epoch()})
 	var conflict catalog.Conflict
 	if !errors.As(err, &conflict) || len(changes.Definitions) != 0 {
 		t.Fatal(changes, err)
@@ -134,7 +134,7 @@ func TestCatalogDropReferenceAndConflictFences(t *testing.T) {
 		t.Fatal(err)
 	}
 	cancel()
-	changes, err = enginetest.PublishCatalog(e, p, core.PublicationToken{Epoch: current.Epoch()})
+	changes, err = enginetest.PublishCatalog(e, p, core.PublishToken{Epoch: current.Epoch()})
 	if !errors.Is(err, context.Canceled) || len(changes.Definitions) != 0 || enginetest.RoleTableRef(t, e, "a") != fresh {
 		t.Fatal(changes, err)
 	}
@@ -153,7 +153,7 @@ func TestCatalogDropReferenceAndConflictFences(t *testing.T) {
 	if err = engine.Restore(context.Background(), e, strings.NewReader("CREATE TABLE bad(id no_such_type)")); err == nil {
 		t.Fatal("invalid restore accepted")
 	}
-	if _, err = enginetest.PublishCatalog(e, p, core.PublicationToken{Epoch: current.Epoch()}); err != nil {
+	if _, err = enginetest.PublishCatalog(e, p, core.PublishToken{Epoch: current.Epoch()}); err != nil {
 		t.Fatal("failed restore invalidated stage", err)
 	}
 	enginetest.Run(t, e, "CREATE TABLE a(id INT)")
@@ -170,7 +170,7 @@ func TestCatalogDropReferenceAndConflictFences(t *testing.T) {
 	if err = engine.Reset(context.Background(), e); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = enginetest.PublishCatalog(e, p, core.PublicationToken{Epoch: current.Epoch()}); !errors.Is(err, ids.ErrCatalogReplaced) {
+	if _, err = enginetest.PublishCatalog(e, p, core.PublishToken{Epoch: current.Epoch()}); !errors.Is(err, ids.ErrCatalogReplaced) {
 		t.Fatal(err)
 	}
 }
@@ -196,10 +196,10 @@ func TestCatalogDropChangedDescriptorAndUnrelatedRemoval(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = enginetest.PublishCatalog(e, pa, core.PublicationToken{Epoch: base.Epoch()}); err != nil {
+	if _, err = enginetest.PublishCatalog(e, pa, core.PublishToken{Epoch: base.Epoch()}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = enginetest.PublishCatalog(e, pb, core.PublicationToken{Epoch: base.Epoch()}); err != nil {
+	if _, err = enginetest.PublishCatalog(e, pb, core.PublishToken{Epoch: base.Epoch()}); err != nil {
 		t.Fatal("unrelated removal conflicted", err)
 	}
 	enginetest.Run(t, e, "CREATE TABLE a(id INT)")
@@ -216,7 +216,7 @@ func TestCatalogDropChangedDescriptorAndUnrelatedRemoval(t *testing.T) {
 	if err = enginetest.SetObjectACL(e, context.Background(), a, authorization.ACLValue{Explicit: true}); err != nil {
 		t.Fatal(err)
 	}
-	changes, err := enginetest.PublishCatalog(e, p, core.PublicationToken{Epoch: base.Epoch()})
+	changes, err := enginetest.PublishCatalog(e, p, core.PublishToken{Epoch: base.Epoch()})
 	var conflict catalog.Conflict
 	if !errors.As(err, &conflict) || len(changes.Definitions) != 0 {
 		t.Fatal("changed ACL target lost", changes, err)
@@ -247,7 +247,7 @@ func TestCatalogDropCanceledGroupAndRestoreEpochFence(t *testing.T) {
 		t.Fatal(err)
 	}
 	cancel()
-	changes, err := enginetest.PublishCatalog(e, p, core.PublicationToken{Epoch: base.Epoch()})
+	changes, err := enginetest.PublishCatalog(e, p, core.PublishToken{Epoch: base.Epoch()})
 	if !errors.Is(err, context.Canceled) || !reflect.DeepEqual(changes, core.ChangeSet{}) || e.CatalogRead().State() != base.State() {
 		t.Fatal(changes, err)
 	}
@@ -268,7 +268,7 @@ func TestCatalogDropCanceledGroupAndRestoreEpochFence(t *testing.T) {
 	if err = engine.Restore(context.Background(), e, strings.NewReader("CREATE TABLE replacement(id INT); INSERT INTO replacement VALUES(99)")); err != nil {
 		t.Fatal(err)
 	}
-	changes, err = enginetest.PublishCatalog(e, p, core.PublicationToken{Epoch: base.Epoch()})
+	changes, err = enginetest.PublishCatalog(e, p, core.PublishToken{Epoch: base.Epoch()})
 	if !errors.Is(err, ids.ErrCatalogReplaced) || !reflect.DeepEqual(changes, core.ChangeSet{}) {
 		t.Fatal(changes, err)
 	}
@@ -293,7 +293,7 @@ func TestCatalogDropRejectsBuiltinAndCustomProvider(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = enginetest.PublishCatalog(e, p, core.PublicationToken{Epoch: base.Epoch()}); err != nil {
+	if _, err = enginetest.PublishCatalog(e, p, core.PublishToken{Epoch: base.Epoch()}); err != nil {
 		t.Fatal(err)
 	}
 	base = e.CatalogRead()

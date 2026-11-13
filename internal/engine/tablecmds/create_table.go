@@ -120,7 +120,7 @@ func CreateTableLocked(e *core.Engine, scope *core.StatementScope, op *session.O
 		}
 		return core.Result{Created: created}, nil
 	}
-	_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublicationToken{Epoch: base.Epoch()})
+	_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: base.Epoch()})
 	if err == nil {
 		scope.CompleteUtility()
 	}

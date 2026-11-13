@@ -120,7 +120,7 @@ func TestPgcryptoArmorConditionalAcceptedOwner(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		publication, err := core.BeginFoldPublication(&definition.Description, definition.Body, environment, auth.Catalog, nil)
+		publication, err := core.BeginFoldPublish(&definition.Description, definition.Body, environment, auth.Catalog, nil)
 		if err != nil || publication == nil {
 			t.Fatal("missing actual armor publication", err)
 		}
@@ -361,7 +361,7 @@ func TestPgcryptoArmorAcceptedOwner(t *testing.T) {
 		}
 	}
 	assertRetained()
-	publication := func() *core.FoldPublication {
+	publication := func() *core.FoldPublish {
 		t.Helper()
 		op, err := s.Acquire(context.Background())
 		if err != nil {
@@ -378,13 +378,13 @@ func TestPgcryptoArmorAcceptedOwner(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		p, err := core.BeginFoldPublication(&definition.Description, definition.Body, environment, auth.Catalog, nil)
+		p, err := core.BeginFoldPublish(&definition.Description, definition.Body, environment, auth.Catalog, nil)
 		if err != nil || p == nil {
 			t.Fatal("missing real scalar publication attempt", err)
 		}
 		return p
 	}
-	reject := func(p *core.FoldPublication, ctx context.Context, want error) {
+	reject := func(p *core.FoldPublish, ctx context.Context, want error) {
 		t.Helper()
 		op, err := s.Acquire(context.Background())
 		if err != nil {

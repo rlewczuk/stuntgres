@@ -92,7 +92,7 @@ func projectIndexFacts(ctx context.Context, view catalog.Read, ref ids.ObjectRef
 		}
 	}
 	n := len(definition.Keys)
-	ready, valid, live := definition.PublicationState()
+	ready, valid, live := definition.PublishState()
 	m = Metadata{IndexRelID: index.Address().ObjectID, IndRelID: parent.Address().ObjectID, IndNatts: int16(n + len(definition.Include)), IndNKeyAtts: int16(n), IndImmediate: true, IndIsValid: valid, IndIsReady: ready, IndIsLive: live, IndKey: make([]int16, n+len(definition.Include)), IndClass: make([]ids.OID, n), IndCollation: make([]ids.OID, n), IndOption: make([]int16, n)}
 	m.IndIsUnique = definition.Unique
 	m.IndNullsNotDistinct = definition.NullsNotDistinct

@@ -163,7 +163,7 @@ func TestDeleteCoreConsumers(t *testing.T) {
 			t.Fatal(err)
 		}
 		enginetest.Run(t, e, "DELETE FROM t WHERE a=1")
-		_, err = enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: e.CatalogRead().Epoch()})
+		_, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: e.CatalogRead().Epoch()})
 		var conflict catalog.Conflict
 		if !errors.As(err, &conflict) {
 			t.Fatal("delete did not fence captured shape", err)

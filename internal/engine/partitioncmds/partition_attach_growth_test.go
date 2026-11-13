@@ -144,7 +144,7 @@ func TestPartitionAttachGrowth(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err = publishCatalog(e, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()}); err != nil {
+			if _, err = publishCatalog(e, prepared, core.PublishToken{Epoch: stage.Base.Epoch()}); err != nil {
 				t.Fatal(err)
 			}
 			current := e.Catalog.State.MustRelation(parent.Address())
@@ -320,6 +320,6 @@ func sessionStart(t *testing.T, e *core.Engine, p settings.SessionDefaultProvide
 }
 
 // publishCatalog publishes p outside any operation or statement.
-func publishCatalog(e *core.Engine, p *core.PreparedCatalogPublication, token core.PublicationToken) (core.ChangeSet, error) {
+func publishCatalog(e *core.Engine, p *core.PreparedCatalogPublish, token core.PublishToken) (core.ChangeSet, error) {
 	return e.PublishPreparedCatalog(nil, nil, p, token)
 }

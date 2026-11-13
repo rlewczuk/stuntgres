@@ -21,7 +21,6 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-
 func publicationRelProducer(t *testing.T) pgcatalog.Producer {
 	t.Helper()
 	produce, ok := pgcatalog.ProducerFor(6106)
@@ -122,9 +121,13 @@ func TestPGPublicationRelRegistrationFacts(t *testing.T) {
 		foreign, _ := other.CatalogRead().LookupType(types[i])
 		fact := d.ColumnMeta.CatalogAttributes[i]
 		collation := uint32(0)
-		if i == 3 { collation = 950 }
+		if i == 3 {
+			collation = 950
+		}
 		dimensions := int16(0)
-		if i == 4 { dimensions = 1 }
+		if i == 4 {
+			dimensions = 1
+		}
 		if !ok || typ == foreign || c.Name != names[i] || c.Usage.Type != typ || c.Usage.Typmod != -1 || c.Usage.Collation.ID != collation || c.Nullable != (i >= 3) || !c.NullabilityKnown || c.OriginTable != 6106 || c.OriginAttribute != int16(i+1) || d.Attributes[i] != int32(i+1) || d.Index[c.Name] != i || fact.NotNull != (i < 3) || fact.Collation != collation || fact.Dimensions != dimensions {
 			t.Fatal("owned attribute", i, c, fact)
 		}
@@ -141,16 +144,22 @@ func TestPGPublicationRelRegistrationFacts(t *testing.T) {
 		}
 		switch entry.Grantee {
 		case authorization.ACLGrantee{Role: d.Owner}:
-			if owner || entry.Privileges != all { t.Fatal("owner ACL", entry) }
+			if owner || entry.Privileges != all {
+				t.Fatal("owner ACL", entry)
+			}
 			owner = true
 		case authorization.ACLGrantee{Public: true}:
-			if public || entry.Privileges != authorization.SelectPrivilege { t.Fatal("PUBLIC ACL", entry) }
+			if public || entry.Privileges != authorization.SelectPrivilege {
+				t.Fatal("PUBLIC ACL", entry)
+			}
 			public = true
 		default:
 			t.Fatal("unexpected grant", entry)
 		}
 	}
-	if !owner || !public { t.Fatal("missing grant") }
+	if !owner || !public {
+		t.Fatal("missing grant")
+	}
 	rowAddress := ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(d.RowType)}
 	row := v.MustType(rowAddress)
 	arrayAddress := ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(row.Array)}
@@ -162,16 +171,22 @@ func TestPGPublicationRelRegistrationFacts(t *testing.T) {
 	if row == foreignRow || array == foreignArray || row.SQLType == foreignRow.SQLType || array.SQLType == foreignArray.SQLType {
 		t.Fatal("shared type generations")
 	}
-	if err := core.RelationProvider.Validate(v, d); err != nil { t.Fatal(err) }
+	if err := core.RelationProvider.Validate(v, d); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestPGPublicationRelCaptureOwnership(t *testing.T) {
 	produce := publicationRelProducer(t)
 	publicationRelInput(t, engine.New(), func(in pgcatalog.Input, _ core.AuthorizationView) {
 		rows, err := produce(in)
-		if err != nil || rows == nil || len(rows) != 0 { t.Fatal("empty producer", rows, err) }
+		if err != nil || rows == nil || len(rows) != 0 {
+			t.Fatal("empty producer", rows, err)
+		}
 		source, err := catalogrt.CaptureRows(in, produce)
-		if err != nil || source == nil || source.Anonymous == nil || len(source.Anonymous) != 0 || source.Ref != in.Ref { t.Fatal("anonymous empty wrapper", source, err) }
+		if err != nil || source == nil || source.Anonymous == nil || len(source.Anonymous) != 0 || source.Ref != in.Ref {
+			t.Fatal("anonymous empty wrapper", source, err)
+		}
 	})
 	e, _, m := publicationRelPopulated(t)
 	foreign := engine.New()
@@ -183,20 +198,33 @@ func TestPGPublicationRelCaptureOwnership(t *testing.T) {
 		descriptors, names, roles := maps.Collect(in.Catalog.State().Descriptors()), maps.Collect(in.Catalog.State().Names()), e.RoleStore.Published
 		assertRoots := func(t *testing.T) {
 			t.Helper()
-			if !maps.Equal(descriptors, maps.Collect(e.Catalog.Current().State().Descriptors())) || !maps.Equal(names, maps.Collect(e.Catalog.Current().State().Names())) || roles != e.RoleStore.Published { t.Fatal("capture mutated accepted roots") }
+			if !maps.Equal(descriptors, maps.Collect(e.Catalog.Current().State().Descriptors())) || !maps.Equal(names, maps.Collect(e.Catalog.Current().State().Names())) || roles != e.RoleStore.Published {
+				t.Fatal("capture mutated accepted roots")
+			}
 		}
 		rows, err := produce(in)
-		if err != nil || len(rows) != 1 || len(rows[0]) != 5 { t.Fatal("populated producer", rows, err) }
+		if err != nil || len(rows) != 1 || len(rows[0]) != 5 {
+			t.Fatal("populated producer", rows, err)
+		}
 		for i, cell := range rows[0] {
-			if cell.Type() != in.Source.Columns[i].Usage.Type || cell.IsNull() { t.Fatal("owned populated cell", i, cell) }
+			if cell.Type() != in.Source.Columns[i].Usage.Type || cell.IsNull() {
+				t.Fatal("owned populated cell", i, cell)
+			}
 		}
 		for i, oid := range []ids.OID{m.Address().ObjectID, m.Publication.ObjectID, m.Relation.ObjectID} {
 			want, err := sqltype.OIDValue(in.Source.Columns[i].Usage.Type, uint32(oid))
-			if err != nil || !reflect.DeepEqual(rows[0][i], want) { t.Fatal("actual edge identity", i, rows[0][i], err) }
+			if err != nil || !reflect.DeepEqual(rows[0][i], want) {
+				t.Fatal("actual edge identity", i, rows[0][i], err)
+			}
 		}
 		source, err := catalogrt.CaptureRows(in, produce)
-		if err != nil || source == nil || source.Ref != in.Ref || !reflect.DeepEqual(source.Anonymous, rows) { t.Fatal("populated shared wrapper", source, err) }
-		cases := []struct { name string; mutate func(*pgcatalog.Input) }{
+		if err != nil || source == nil || source.Ref != in.Ref || !reflect.DeepEqual(source.Anonymous, rows) {
+			t.Fatal("populated shared wrapper", source, err)
+		}
+		cases := []struct {
+			name   string
+			mutate func(*pgcatalog.Input)
+		}{
 			{"nil context", func(b *pgcatalog.Input) { b.Context = nil }},
 			{"nil owner", func(b *pgcatalog.Input) { b.Owner = nil }},
 			{"foreign owner", func(b *pgcatalog.Input) { b.Owner = other.Owner }},
@@ -211,7 +239,9 @@ func TestPGPublicationRelCaptureOwnership(t *testing.T) {
 			{"nil runtime", func(b *pgcatalog.Input) { b.Runtime = nil }},
 			{"foreign runtime", func(b *pgcatalog.Input) { b.Runtime = other.Runtime }},
 			{"nil engine", func(b *pgcatalog.Input) { b.Runtime = core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth}) }},
-			{"foreign engine", func(b *pgcatalog.Input) { b.Runtime = core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: foreign, Auth: auth}) }},
+			{"foreign engine", func(b *pgcatalog.Input) {
+				b.Runtime = core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: foreign, Auth: auth})
+			}},
 			{"unpaired root", func(b *pgcatalog.Input) { b.Catalog = in.Catalog.WithState(catalog.CloneState(in.Catalog.State())) }},
 			{"nil source", func(b *pgcatalog.Input) { b.Source = nil }},
 			{"source substitution", func(b *pgcatalog.Input) { n := *in.Source; b.Source = &n }},
@@ -227,15 +257,26 @@ func TestPGPublicationRelCaptureOwnership(t *testing.T) {
 				assertRoots(t)
 			})
 		}
-		mutations := []struct { name string; change func(*catalog.Relation) }{
+		mutations := []struct {
+			name   string
+			change func(*catalog.Relation)
+		}{
 			{"short width", func(d *catalog.Relation) { d.Columns = append([]catalog.Column(nil), d.Columns[:4]...) }},
-			{"long width", func(d *catalog.Relation) { d.Columns = append(append([]catalog.Column(nil), d.Columns...), d.Columns[0]) }},
-			{"column name", func(d *catalog.Relation) { d.Columns = append([]catalog.Column(nil), d.Columns...); d.Columns[0].Name = "impostor" }},
+			{"long width", func(d *catalog.Relation) {
+				d.Columns = append(append([]catalog.Column(nil), d.Columns...), d.Columns[0])
+			}},
+			{"column name", func(d *catalog.Relation) {
+				d.Columns = append([]catalog.Column(nil), d.Columns...)
+				d.Columns[0].Name = "impostor"
+			}},
 			{"relation name", func(d *catalog.Relation) { d.ObjectName = "impostor" }},
 			{"stable attribute", func(d *catalog.Relation) { d.Attributes = append([]int32(nil), d.Attributes...); d.Attributes[0]++ }},
 		}
 		for i := range in.Source.Columns {
-			mutations = append(mutations, struct { name string; change func(*catalog.Relation) }{"foreign type " + in.Source.Columns[i].Name, func(d *catalog.Relation) {
+			mutations = append(mutations, struct {
+				name   string
+				change func(*catalog.Relation)
+			}{"foreign type " + in.Source.Columns[i].Name, func(d *catalog.Relation) {
 				d.Columns = append([]catalog.Column(nil), d.Columns...)
 				d.Columns[i].Usage.Type, _ = other.Catalog.LookupType(d.Columns[i].Usage.Type.ID())
 			}})
@@ -251,7 +292,9 @@ func TestPGPublicationRelCaptureOwnership(t *testing.T) {
 				paired := auth
 				paired.Catalog = bad.Catalog
 				bad.Runtime = core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: paired})
-				if bad.Catalog.Get(next.Address()) != bad.Source { t.Fatal("not current malformed source") }
+				if bad.Catalog.Get(next.Address()) != bad.Source {
+					t.Fatal("not current malformed source")
+				}
 				raw, err := produce(bad)
 				subscriptionInvariant(t, raw == nil, err)
 				wrapped, err := catalogrt.CaptureRows(bad, produce)
@@ -288,7 +331,10 @@ func TestPGPublicationRelMalformedMapping(t *testing.T) {
 	produce := publicationRelProducer(t)
 	publicationRelInput(t, e, func(in pgcatalog.Input, auth core.AuthorizationView) {
 		descriptors, names, roles := maps.Collect(in.Catalog.State().Descriptors()), maps.Collect(in.Catalog.State().Names()), e.RoleStore.Published
-		cases := []struct { name string; mutate func(*catalog.PublicationRelation) }{
+		cases := []struct {
+			name   string
+			mutate func(*catalog.PublicationRelation)
+		}{
 			{"missing publication", func(n *catalog.PublicationRelation) { n.Publication.ObjectID++ }},
 			{"missing relation", func(n *catalog.PublicationRelation) { n.Relation.ObjectID++ }},
 			{"unsorted attributes", func(n *catalog.PublicationRelation) { n.SetColumns([]int32{2, 1}) }},
@@ -298,7 +344,10 @@ func TestPGPublicationRelMalformedMapping(t *testing.T) {
 			{"specified empty list", func(n *catalog.PublicationRelation) { n.SetColumns(nil) }},
 			{"foreign filter", func(n *catalog.PublicationRelation) { n.Filter = foreignFilter }},
 			{"detached filter owner", func(n *catalog.PublicationRelation) { n.Filter = detachedFilter }},
-			{"detached dependencies", func(n *catalog.PublicationRelation) { n.Filter = nil; n.SetFilterDependencies([]ids.ObjectAddress{{ClassID: ids.RelationClassID, ObjectID: m.Relation.ObjectID, SubID: 1}}) }},
+			{"detached dependencies", func(n *catalog.PublicationRelation) {
+				n.Filter = nil
+				n.SetFilterDependencies([]ids.ObjectAddress{{ClassID: ids.RelationClassID, ObjectID: m.Relation.ObjectID, SubID: 1}})
+			}},
 		}
 		for _, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {
@@ -316,13 +365,19 @@ func TestPGPublicationRelMalformedMapping(t *testing.T) {
 				paired := auth
 				paired.Catalog = bad.Catalog
 				bad.Runtime = core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: paired})
-				if bad.Catalog.Get(in.Source.Address()) != in.Source { t.Fatal("source substituted") }
-				if err := (catalog.PublicationRelationProvider{}).Validate(bad.Catalog, m); err != nil { t.Fatal("valid prefix witness invalidated", err) }
+				if bad.Catalog.Get(in.Source.Address()) != in.Source {
+					t.Fatal("source substituted")
+				}
+				if err := (catalog.PublicationRelationProvider{}).Validate(bad.Catalog, m); err != nil {
+					t.Fatal("valid prefix witness invalidated", err)
+				}
 				raw, err := produce(bad)
 				subscriptionInvariant(t, raw == nil, err)
 				wrapped, err := catalogrt.CaptureRows(bad, produce)
 				subscriptionInvariant(t, wrapped == nil, err)
-				if !maps.Equal(descriptors, maps.Collect(e.Catalog.Current().State().Descriptors())) || !maps.Equal(names, maps.Collect(e.Catalog.Current().State().Names())) || roles != e.RoleStore.Published { t.Fatal("malformed capture changed accepted roots") }
+				if !maps.Equal(descriptors, maps.Collect(e.Catalog.Current().State().Descriptors())) || !maps.Equal(names, maps.Collect(e.Catalog.Current().State().Names())) || roles != e.RoleStore.Published {
+					t.Fatal("malformed capture changed accepted roots")
+				}
 			})
 		}
 	})
@@ -340,34 +395,52 @@ func TestPGPublicationRelCaptureLifetime(t *testing.T) {
 	var structural string
 	publicationRelInput(t, e, func(in pgcatalog.Input, _ core.AuthorizationView) {
 		rows, err := produce(in)
-		if err != nil || len(rows) != 1 { t.Fatal(rows, err) }
+		if err != nil || len(rows) != 1 {
+			t.Fatal(rows, err)
+		}
 		saved = rows[0]
 		tree, err := saved[3].Tree()
 		var ok bool
 		carrier, ok = tree.(stored.PolicyCarrier)
 		policy := stored.PolicyOf(m.Filter)
-		if err != nil || !ok || carrier.Policy != policy || carrier.Policy.Expression() != policy.Expression() || carrier.Policy.Presentation() != policy.Presentation() { t.Fatal("not actual retained policy", tree, err) }
+		if err != nil || !ok || carrier.Policy != policy || carrier.Policy.Expression() != policy.Expression() || carrier.Policy.Presentation() != policy.Presentation() {
+			t.Fatal("not actual retained policy", tree, err)
+		}
 		structural, err = carrier.StructuralOutput(context.Background())
-		if err != nil || structural == "" { t.Fatal("structural output", structural, err) }
-		if saved[4].IsNull() || saved[4].ArrayLen() != 2 { t.Fatal("explicit vector", saved[4]) }
+		if err != nil || structural == "" {
+			t.Fatal("structural output", structural, err)
+		}
+		if saved[4].IsNull() || saved[4].ArrayLen() != 2 {
+			t.Fatal("explicit vector", saved[4])
+		}
 		for i, sub := range []int64{1, 2} {
 			want, err := sqltype.Integer(saved[4].Type().Element(), sub)
-			if err != nil || !reflect.DeepEqual(saved[4].ArrayElement(i), want) { t.Fatal("stable vector element", i, err) }
+			if err != nil || !reflect.DeepEqual(saved[4].ArrayElement(i), want) {
+				t.Fatal("stable vector element", i, err)
+			}
 		}
 		next := catalog.CloneState(in.Catalog.State())
 		next.SetDescriptor(successor.Address(), &successor)
-		if err := (catalog.PublicationRelationProvider{}).Validate(in.Catalog.WithState(next), &successor); err != nil { t.Fatal(err) }
+		if err := (catalog.PublicationRelationProvider{}).Validate(in.Catalog.WithState(next), &successor); err != nil {
+			t.Fatal(err)
+		}
 		e.Catalog.State = next
 		retained, err := produce(in)
-		if err != nil || len(retained) != 1 || !reflect.DeepEqual(retained[0], saved) { t.Fatal("old capture rebound", retained, err) }
+		if err != nil || len(retained) != 1 || !reflect.DeepEqual(retained[0], saved) {
+			t.Fatal("old capture rebound", retained, err)
+		}
 	})
 	publicationRelInput(t, e, func(in pgcatalog.Input, _ core.AuthorizationView) {
 		rows, err := produce(in)
-		if err != nil || len(rows) != 1 { t.Fatal(rows, err) }
+		if err != nil || len(rows) != 1 {
+			t.Fatal(rows, err)
+		}
 		tree, err := rows[0][3].Tree()
 		current, ok := tree.(stored.PolicyCarrier)
 		want, vectorErr := sqltype.Integer(rows[0][4].Type().Element(), 2)
-		if err != nil || !ok || current.Policy != stored.PolicyOf(successor.Filter) || current.Policy == carrier.Policy || rows[0][4].ArrayLen() != 1 || vectorErr != nil || !reflect.DeepEqual(rows[0][4].ArrayElement(0), want) { t.Fatal("fresh capture did not observe successor", rows, err) }
+		if err != nil || !ok || current.Policy != stored.PolicyOf(successor.Filter) || current.Policy == carrier.Policy || rows[0][4].ArrayLen() != 1 || vectorErr != nil || !reflect.DeepEqual(rows[0][4].ArrayElement(0), want) {
+			t.Fatal("fresh capture did not observe successor", rows, err)
+		}
 		next := catalog.CloneState(in.Catalog.State())
 		next.UnbindName(catalog.DescriptorNameKey(&successor))
 		next.RemoveDescriptor(successor.Address())
@@ -375,14 +448,22 @@ func TestPGPublicationRelCaptureLifetime(t *testing.T) {
 	})
 	publicationRelInput(t, e, func(in pgcatalog.Input, _ core.AuthorizationView) {
 		rows, err := produce(in)
-		if err != nil || rows == nil || len(rows) != 0 { t.Fatal("fresh capture after removal", rows, err) }
-		if saved[3].Type() != in.Source.Columns[3].Usage.Type || saved[4].Type() != in.Source.Columns[4].Usage.Type { t.Fatal("retained type generation changed") }
+		if err != nil || rows == nil || len(rows) != 0 {
+			t.Fatal("fresh capture after removal", rows, err)
+		}
+		if saved[3].Type() != in.Source.Columns[3].Usage.Type || saved[4].Type() != in.Source.Columns[4].Usage.Type {
+			t.Fatal("retained type generation changed")
+		}
 	})
 	after, err := carrier.StructuralOutput(context.Background())
-	if err != nil || after != structural || carrier.Policy != stored.PolicyOf(m.Filter) || saved[4].ArrayLen() != 2 { t.Fatal("retained predecessor lost after removal", after, err) }
+	if err != nil || after != structural || carrier.Policy != stored.PolicyOf(m.Filter) || saved[4].ArrayLen() != 2 {
+		t.Fatal("retained predecessor lost after removal", after, err)
+	}
 	for i, sub := range []int64{1, 2} {
 		want, err := sqltype.Integer(saved[4].Type().Element(), sub)
-		if err != nil || !reflect.DeepEqual(saved[4].ArrayElement(i), want) { t.Fatal("retained vector mutated", i, err) }
+		if err != nil || !reflect.DeepEqual(saved[4].ArrayElement(i), want) {
+			t.Fatal("retained vector mutated", i, err)
+		}
 	}
 }
 
@@ -399,21 +480,33 @@ func TestPGPublicationRelRejectedPublication(t *testing.T) {
 	publicationRelInput(t, e, func(in pgcatalog.Input, _ core.AuthorizationView) {
 		var err error
 		predecessor, err = produce(in)
-		if err != nil || len(predecessor) != 1 { t.Fatal(predecessor, err) }
+		if err != nil || len(predecessor) != 1 {
+			t.Fatal(predecessor, err)
+		}
 	})
 	stage := e.BeginCatalogStage(before)
 	defer e.DiscardCatalogStage(stage)
-	if err := stage.Replace(&n); err != nil { t.Fatal(err) }
+	if err := stage.Replace(&n); err != nil {
+		t.Fatal(err)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	prepared, err := e.ValidateCatalogStage(ctx, stage)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	cancel() // A real validated candidate exists before the final publish fence.
-	if _, err = enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: before.Epoch()}); !errors.Is(err, context.Canceled) { t.Fatal("canceled candidate admitted", err) }
-	if e.CatalogRead().State() != before.State() || e.CatalogRead().Get(m.Address()) != m || !maps.Equal(descriptors, maps.Collect(e.CatalogRead().State().Descriptors())) || !maps.Equal(names, maps.Collect(e.CatalogRead().State().Names())) || roles != e.RoleStore.Published { t.Fatal("rejected candidate changed roots") }
+	if _, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: before.Epoch()}); !errors.Is(err, context.Canceled) {
+		t.Fatal("canceled candidate admitted", err)
+	}
+	if e.CatalogRead().State() != before.State() || e.CatalogRead().Get(m.Address()) != m || !maps.Equal(descriptors, maps.Collect(e.CatalogRead().State().Descriptors())) || !maps.Equal(names, maps.Collect(e.CatalogRead().State().Names())) || roles != e.RoleStore.Published {
+		t.Fatal("rejected candidate changed roots")
+	}
 	publicationRelInput(t, e, func(in pgcatalog.Input, _ core.AuthorizationView) {
 		rows, err := produce(in)
-		if err != nil || !reflect.DeepEqual(rows, predecessor) { t.Fatal("rejected candidate changed payload", rows, err) }
+		if err != nil || !reflect.DeepEqual(rows, predecessor) {
+			t.Fatal("rejected candidate changed payload", rows, err)
+		}
 	})
 }
 
@@ -423,18 +516,25 @@ func TestPGPublicationRelCaptureCancellation(t *testing.T) {
 	publicationRelInput(t, e, func(in pgcatalog.Input, _ core.AuthorizationView) {
 		descriptors, names, roles := maps.Collect(in.Catalog.State().Descriptors()), maps.Collect(in.Catalog.State().Names()), e.RoleStore.Published
 		rows, err := produce(in)
-		if err != nil || len(rows) != 1 { t.Fatal("populated cancellation witness", rows, err) }
+		if err != nil || len(rows) != 1 {
+			t.Fatal("populated cancellation witness", rows, err)
+		}
 		ctx, cancel := context.WithCancel(in.Context)
 		cancel()
 		in.Context = ctx
 		raw, err := produce(in)
-		if raw != nil || !errors.Is(err, context.Canceled) { t.Fatal("canceled populated producer", raw, err) }
+		if raw != nil || !errors.Is(err, context.Canceled) {
+			t.Fatal("canceled populated producer", raw, err)
+		}
 		wrapped, err := catalogrt.CaptureRows(in, produce)
-		if wrapped != nil || !errors.Is(err, context.Canceled) { t.Fatal("canceled populated wrapper", wrapped, err) }
-		if !maps.Equal(descriptors, maps.Collect(e.Catalog.Current().State().Descriptors())) || !maps.Equal(names, maps.Collect(e.Catalog.Current().State().Names())) || roles != e.RoleStore.Published { t.Fatal("cancellation changed roots") }
+		if wrapped != nil || !errors.Is(err, context.Canceled) {
+			t.Fatal("canceled populated wrapper", wrapped, err)
+		}
+		if !maps.Equal(descriptors, maps.Collect(e.Catalog.Current().State().Descriptors())) || !maps.Equal(names, maps.Collect(e.Catalog.Current().State().Names())) || roles != e.RoleStore.Published {
+			t.Fatal("cancellation changed roots")
+		}
 	})
 }
-
 
 func subscriptionInvariant(t *testing.T, nilRows bool, err error) {
 	t.Helper()

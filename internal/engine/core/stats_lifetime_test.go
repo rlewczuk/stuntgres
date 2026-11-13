@@ -211,7 +211,7 @@ func TestStatsSnapshotObjectLifetime(t *testing.T) {
 				}
 				statsLifetimeFact(t, e, tableKey, 0, 2)
 				statsLifetimeFact(t, e, functionKey, 1, 0)
-				if _, err = enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: base.Epoch()}); err != nil {
+				if _, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: base.Epoch()}); err != nil {
 					t.Fatal(err)
 				}
 			} else {

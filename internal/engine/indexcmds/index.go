@@ -105,7 +105,7 @@ func ExecuteCreateIndex(e *core.Engine, scope *core.StatementScope, s *parser.Cr
 			e.DiscardCatalogStage(stage)
 			return core.Result{}, err
 		}
-		_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublicationToken{Epoch: base.Epoch()})
+		_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublishToken{Epoch: base.Epoch()})
 		e.DiscardCatalogStage(stage)
 		_, conflict := err.(catalog.Conflict)
 		if err != nil && !conflict && (s.Name.Text == "" || s.IfNotExists) {

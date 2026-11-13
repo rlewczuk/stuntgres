@@ -9,7 +9,7 @@ import (
 func vacuumDatabasePreflightLocked(e *core.Engine, s *core.StatementScope) error {
 	s.Op.Session.Mu.Lock()
 	defer s.Op.Session.Mu.Unlock()
-	if err := core.PublicationOperationLocked(e, s.Op); err != nil {
+	if err := core.PublishOperationLocked(e, s.Op); err != nil {
 		return err
 	}
 	if s.TxRef.Epoch() != e.Catalog.State.Epoch() || s.LockTicket == nil || s.LockTicket.OwnershipEnded() {

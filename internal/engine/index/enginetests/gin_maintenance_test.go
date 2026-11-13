@@ -18,10 +18,10 @@ import (
 	"testing"
 )
 
-func ginMaintenanceDelta(t *testing.T, f ginFixture, pending bool) (*storage.IndexRoot, *index.RowPublication) {
+func ginMaintenanceDelta(t *testing.T, f ginFixture, pending bool) (*storage.IndexRoot, *index.RowPublish) {
 	t.Helper()
 	row := storage.RowVersion{Row: 20, Version: 20, Values: f.store.Versions[0].Values, IndexOutputs: map[ids.ObjectAddress]storage.IndexOutput{f.descriptor.Address(): {Index: f.descriptor, Member: true, Keys: f.root.Entries[0].Keys, GinPending: pending}}}
-	publication := &index.RowPublication{Writes: []storage.RowVersion{row}, Root: f.store.Versions, Store: f.store, SingleSlot: -1}
+	publication := &index.RowPublish{Writes: []storage.RowVersion{row}, Root: f.store.Versions, Store: f.store, SingleSlot: -1}
 	root, err := index.MergeGinIndexRoot(f.evaluation, f.parent, f.descriptor, f.root, publication, false, true)
 	if err != nil {
 		t.Fatal(err)

@@ -119,7 +119,7 @@ func (e *Engine) CatalogPreflightLocked(c *session.Journal) error {
 		return ids.ErrCatalogReplaced
 	}
 	if c.Roles != nil && c.RolesBase != nil && c.Roles.SameAuthority(c.RolesBase) {
-		if _, err := e.journalRolePublicationLocked(c, false); err != nil {
+		if _, err := e.journalRolePublishLocked(c, false); err != nil {
 			return err
 		}
 	}

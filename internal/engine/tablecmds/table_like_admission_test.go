@@ -200,7 +200,7 @@ func tableLikeAdmission(t *testing.T, provider string) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if _, err := enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: before.Epoch()}); err != nil {
+				if _, err := enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: before.Epoch()}); err != nil {
 					t.Fatal(err)
 				}
 				assertHeld()

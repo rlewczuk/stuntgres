@@ -93,7 +93,7 @@ func TestAccessMethodIndexRouting(t *testing.T) {
 	}
 	writes := []storage.RowVersion{{Row: 5, Version: 5, Values: []sqltype.Value{val(0)}}, {Row: 6, Version: 6, Values: []sqltype.Value{val(2)}}, {Row: 7, Version: 7, Values: []sqltype.Value{sqltype.Null(typ)}}}
 	nextVersions := append(append([]storage.RowVersion(nil), store.Versions...), writes...)
-	delta := &index.RowPublication{Store: store, Root: store.Versions, Next: nextVersions, Writes: writes, SingleSlot: -1}
+	delta := &index.RowPublish{Store: store, Root: store.Versions, Next: nextVersions, Writes: writes, SingleSlot: -1}
 	next, err := index.MergeIndexRoot(eval, parent, idx, root.Entries, delta, false, true, false, "", sqltype.OutputEnvironment{}, nil, nil)
 	if err != nil {
 		t.Fatal(err)

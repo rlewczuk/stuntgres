@@ -116,7 +116,7 @@ func RefreshMaterializedLocked(e *core.Engine, scope *core.StatementScope, calle
 	}
 	prepared, err := e.ValidateCatalogStage(scope.Op.Context(), stage)
 	if err == nil {
-		_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()})
+		_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
 	}
 	if err == nil {
 		scope.CompleteStatsPopulation()

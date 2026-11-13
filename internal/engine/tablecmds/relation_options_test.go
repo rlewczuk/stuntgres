@@ -37,7 +37,7 @@ func TestRelationOptionsMetadataPublication(t *testing.T) {
 		t.Fatal(err)
 	}
 	cancel()
-	if _, err := enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: base.Epoch()}); !errors.Is(err, context.Canceled) {
+	if _, err := enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: base.Epoch()}); !errors.Is(err, context.Canceled) {
 		t.Fatal("final cancellation fence", err)
 	}
 	if e.CatalogRead().State() != base.State() || e.Storage.Relations[old.Address()] != store {
@@ -52,7 +52,7 @@ func TestRelationOptionsMetadataPublication(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := enginetest.PublishCatalog(e, stale, core.PublicationToken{Epoch: base.Epoch() + 1}); err == nil {
+	if _, err := enginetest.PublishCatalog(e, stale, core.PublishToken{Epoch: base.Epoch() + 1}); err == nil {
 		t.Fatal("replacement epoch fence accepted")
 	}
 	if e.CatalogRead().State() != base.State() || e.Storage.Relations[old.Address()] != store {
@@ -67,7 +67,7 @@ func TestRelationOptionsMetadataPublication(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: base.Epoch()}); err != nil {
+	if _, err := enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: base.Epoch()}); err != nil {
 		t.Fatal(err)
 	}
 	current := e.CatalogRead().MustRelation(old.Address())
@@ -83,7 +83,7 @@ func TestRelationOptionsMetadataPublication(t *testing.T) {
 	// The earlier candidate still names the old descriptor at the same epoch.
 	// This proves a current-identity fence independently of transactional RENAME.
 	published := e.CatalogRead()
-	_, err = enginetest.PublishCatalog(e, stale, core.PublicationToken{Epoch: base.Epoch()})
+	_, err = enginetest.PublishCatalog(e, stale, core.PublishToken{Epoch: base.Epoch()})
 	var conflict catalog.Conflict
 	if !errors.As(err, &conflict) {
 		t.Fatal("stale relation identity accepted", err)

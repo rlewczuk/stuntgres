@@ -63,7 +63,7 @@ func renamePartitionColumnLocked(e *core.Engine, scope *core.StatementScope, op 
 	}
 	prepared, err := e.ValidateCatalogStage(op.Context(), stage)
 	if err == nil {
-		_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublicationToken{Epoch: auth.Catalog.Epoch()})
+		_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: auth.Catalog.Epoch()})
 	}
 	if err == nil {
 		scope.CompleteUtility()
@@ -108,7 +108,7 @@ func acquirePartitionRenameDefinitions(scope *core.StatementScope, auth core.Aut
 		}
 		for j, old := range targets {
 			current, _ := auth.Catalog.Relation(old.Address())
-			if !table.InheritanceMarkerPublication(old, current) {
+			if !table.InheritanceMarkerPublish(old, current) {
 				return fail(ids.ErrCatalogReplaced)
 			}
 			targets[j] = current

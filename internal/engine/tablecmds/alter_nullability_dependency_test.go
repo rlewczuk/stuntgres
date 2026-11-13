@@ -60,7 +60,7 @@ func TestAlterNullabilityGrowingDependencyClosure(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: table.Epoch}); err != nil {
+		if _, err := enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: table.Epoch}); err != nil {
 			t.Fatal(err)
 		}
 		added = next.Address()

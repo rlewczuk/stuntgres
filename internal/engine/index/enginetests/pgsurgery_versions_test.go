@@ -118,7 +118,7 @@ func TestPgsurgeryFreezeIndexVersionsDelta(t *testing.T) {
 				t.Fatal("repair recreated index entries")
 			}
 			writes := []storage.RowVersion{{Row: 7, Version: 13, Base: 11, Values: []sqltype.Value{value(3)}}, {Row: 7, Version: 14, Base: 12, Values: []sqltype.Value{value(4)}}}
-			publication := &index.RowPublication{Store: store, Root: store.Versions, Writes: writes, Next: writes, Slots: []int{0, 1}}
+			publication := &index.RowPublish{Store: store, Root: store.Versions, Writes: writes, Next: writes, Slots: []int{0, 1}}
 			var merged *storage.IndexRoot
 			if method == catalog.HashMethod {
 				merged, err = index.MergeHashIndexRoot(eval, parent, idx, old, publication, true, true)
@@ -182,7 +182,7 @@ func TestPgsurgeryFreezeIndexVersionsDelta(t *testing.T) {
 				for _, version := range targets {
 					deletes.Set(visibility.DeleteCandidate{Row: 7, Version: version})
 				}
-				p := &index.RowPublication{Store: store, Root: writes, Next: writes, Deletion: deletes}
+				p := &index.RowPublish{Store: store, Root: writes, Next: writes, Deletion: deletes}
 				var retired *storage.IndexRoot
 				if method == catalog.HashMethod {
 					retired, err = index.MergeHashIndexRoot(eval, parent, idx, merged, p, false, true)
@@ -341,7 +341,7 @@ func TestPgsurgeryFreezeIndexVersionsGIN(t *testing.T) {
 					for version, row := range tc.targets {
 						deletes.Set(visibility.DeleteCandidate{Row: row, Version: version})
 					}
-					publication := &index.RowPublication{Store: store, Root: store.Versions, Deletion: deletes}
+					publication := &index.RowPublish{Store: store, Root: store.Versions, Deletion: deletes}
 					if candidate, err := index.MergeGinIndexRoot(f.evaluation, f.parent, &descriptor, &source, publication, false, false); err != nil || candidate != nil {
 						t.Fatal("nonmaterializing owning retirement", candidate, err)
 					}
@@ -390,7 +390,7 @@ func TestPgsurgeryFreezeIndexVersionsGIN(t *testing.T) {
 				})
 			}
 			for _, materialize := range []bool{false, true} {
-				invalid := &index.RowPublication{Store: store, Root: store.Versions, SingleSlot: -1, Writes: []storage.RowVersion{{
+				invalid := &index.RowPublish{Store: store, Root: store.Versions, SingleSlot: -1, Writes: []storage.RowVersion{{
 					Row: 7, Version: 14, Base: 11, Values: entries[0].Keys,
 					IndexOutputs: map[ids.ObjectAddress]storage.IndexOutput{descriptor.Address(): {Index: &descriptor, Member: true, Keys: entries[0].Keys[:1], GinPending: split}},
 				}}}

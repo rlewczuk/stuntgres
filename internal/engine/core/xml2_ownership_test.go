@@ -208,7 +208,7 @@ func TestXML2PreparedOwnership(t *testing.T) {
 				scope.Finish(err)
 				t.Fatal(err)
 			}
-			publication, err := core.BeginFoldPublication(&local, definition.Body, environment, auth.Catalog, nil)
+			publication, err := core.BeginFoldPublish(&local, definition.Body, environment, auth.Catalog, nil)
 			if err != nil || publication == nil {
 				e.Mu.Unlock()
 				scope.Finish(err)
@@ -281,7 +281,7 @@ func TestXML2PreparedOwnership(t *testing.T) {
 // Public fixtures separately invoke the kernel and observe notice suppression.
 func TestXML2RoutineConfiguration(t *testing.T) {
 	for _, wrapper := range []struct {
-		slot int
+		slot      int
 		signature string
 	}{
 		{6, "xpath_nodeset(text,text,text)"},
@@ -445,7 +445,7 @@ func TestXML2RoutineConfiguration(t *testing.T) {
 
 func TestXML2AggregateOwnership(t *testing.T) {
 	for _, wrapper := range []struct {
-		slot, combine int
+		slot, combine                      int
 		name, signature, inputs, arguments string
 	}{
 		{7, 7, "xpath_nodeset", "xpath_nodeset(text,text)", "text", "'''<r><a>A</a></r>'''::text"},
@@ -552,7 +552,7 @@ func TestXML2AggregateOwnership(t *testing.T) {
 func TestXML2ConfigurationPublication(t *testing.T) {
 	t.Run("MixedIndexes", func(t *testing.T) { xml2MixedIndexPublication(t) })
 	for _, wrapper := range []struct {
-		slot, kernel int
+		slot, kernel          int
 		name, signature, tail string
 	}{
 		{6, 5, "xpath_nodeset", "xpath_nodeset(text,text,text)", ",'i'"},
@@ -580,12 +580,12 @@ func TestXML2ConfigurationPublication(t *testing.T) {
 				aggregateArgs += ",'i'::text"
 			}
 			for _, q := range []string{
-				"CREATE TABLE xml2_config_owned(id integer,doc text,path text,n text DEFAULT "+defaultCall+",CONSTRAINT xml2_config_check CHECK("+rowCall+" <> ''))",
+				"CREATE TABLE xml2_config_owned(id integer,doc text,path text,n text DEFAULT " + defaultCall + ",CONSTRAINT xml2_config_check CHECK(" + rowCall + " <> ''))",
 				"INSERT INTO xml2_config_owned(id,doc,path) VALUES(1,'<r><a>A</a></r>','/r/a')",
-				"CREATE INDEX xml2_config_index ON xml2_config_owned(("+rowCall+"))",
-				"CREATE VIEW xml2_config_view AS SELECT "+rowCall+" AS n FROM xml2_config_owned",
-				"CREATE AGGREGATE xml2_config_aggregate("+aggregateInputs+") (SFUNC="+wrapper.name+",STYPE=text,COMBINEFUNC="+wrapper.name+",INITCOND='<r/>')",
-				"CREATE VIEW xml2_config_aggregate_view AS SELECT xml2_config_aggregate("+aggregateArgs+") AS n FROM xml2_config_owned",
+				"CREATE INDEX xml2_config_index ON xml2_config_owned((" + rowCall + "))",
+				"CREATE VIEW xml2_config_view AS SELECT " + rowCall + " AS n FROM xml2_config_owned",
+				"CREATE AGGREGATE xml2_config_aggregate(" + aggregateInputs + ") (SFUNC=" + wrapper.name + ",STYPE=text,COMBINEFUNC=" + wrapper.name + ",INITCOND='<r/>')",
+				"CREATE VIEW xml2_config_aggregate_view AS SELECT xml2_config_aggregate(" + aggregateArgs + ") AS n FROM xml2_config_owned",
 			} {
 				enginetest.Run(t, e, q)
 			}
@@ -879,9 +879,9 @@ func TestXML2ConfigurationPublication(t *testing.T) {
 					case "foreign-target":
 						successor = foreign
 					case "source-epoch":
-						origin = source.WithState(catalog.NewState(source.Epoch()+1))
+						origin = source.WithState(catalog.NewState(source.Epoch() + 1))
 					case "target-epoch":
-						successor = destination.WithState(catalog.NewState(destination.Epoch()+1))
+						successor = destination.WithState(catalog.NewState(destination.Epoch() + 1))
 					case "forged-before":
 						copy := *before
 						predecessor = &copy

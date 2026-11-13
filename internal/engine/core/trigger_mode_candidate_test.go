@@ -155,11 +155,11 @@ func TestTriggerModeForeignKeyOwnership(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := enginetest.PublishCatalog(e, otherPrepared, core.PublicationToken{Epoch: base.Epoch()}); err != nil {
+		if _, err := enginetest.PublishCatalog(e, otherPrepared, core.PublishToken{Epoch: base.Epoch()}); err != nil {
 			t.Fatal(err)
 		}
 		acceptedChild := e.CatalogRead().MustRelation(child.Address())
-		changes, err := enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: base.Epoch()})
+		changes, err := enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: base.Epoch()})
 		if err == nil || len(changes.Definitions) != 0 {
 			t.Fatal("stale FK owner published", changes, err)
 		}
@@ -193,18 +193,27 @@ func TestTriggerModeBulkCandidate(t *testing.T) {
 		childKeys := append([]catalog.ForeignKeyConstraint(nil), child.Constraints.ForeignKeys...)
 		action := parser.AlterTableAction{Action: parser.DisableTrigger, TriggerSelector: parser.TriggerAll}
 		candidates, err := table.TriggerModeCandidate(context.Background(), read, parent, action, true, true)
-		if err != nil || len(candidates) != 2 { t.Fatal("bulk owner selection", candidates, err) }
+		if err != nil || len(candidates) != 2 {
+			t.Fatal("bulk owner selection", candidates, err)
+		}
 		var nextParent, nextChild *catalog.Relation
 		for _, next := range candidates {
 			switch next.Address() {
-			case parent.Address(): nextParent = next
-			case child.Address(): nextChild = next
-			default: t.Fatal("unrelated owner selected", next)
+			case parent.Address():
+				nextParent = next
+			case child.Address():
+				nextChild = next
+			default:
+				t.Fatal("unrelated owner selected", next)
 			}
 		}
-		if nextParent == nil || nextChild == nil || nextParent == parent || nextChild == child { t.Fatal("missing private owner envelope") }
+		if nextParent == nil || nextChild == nil || nextParent == parent || nextChild == child {
+			t.Fatal("missing private owner envelope")
+		}
 		users := stored.TriggersOf(nextParent)
-		if len(users) != 3 || &users[0] == &originalUsers[0] { t.Fatal("bulk user payload was not detached") }
+		if len(users) != 3 || &users[0] == &originalUsers[0] {
+			t.Fatal("bulk user payload was not detached")
+		}
 		for i, trigger := range users {
 			before, after := originalUsers[i].Parts(), trigger.Parts()
 			after.Mode = before.Mode
@@ -216,35 +225,59 @@ func TestTriggerModeBulkCandidate(t *testing.T) {
 				t.Fatal("bulk user edit rebuilt executable backing", i)
 			}
 		}
-		if &stored.TriggersOf(nextChild)[0] != &stored.TriggersOf(child)[0] { t.Fatal("FK-only owner copied its user payload") }
+		if &stored.TriggersOf(nextChild)[0] != &stored.TriggersOf(child)[0] {
+			t.Fatal("FK-only owner copied its user payload")
+		}
 		for _, pair := range []struct{ before, after *catalog.Relation }{{parent, nextParent}, {child, nextChild}} {
-			if &pair.before.Constraints.ForeignKeys[0] == &pair.after.Constraints.ForeignKeys[0] { t.Fatal("bulk FK payload was borrowed") }
+			if &pair.before.Constraints.ForeignKeys[0] == &pair.after.Constraints.ForeignKeys[0] {
+				t.Fatal("bulk FK payload was borrowed")
+			}
 			for i, key := range pair.after.Constraints.ForeignKeys {
 				before := pair.before.Constraints.ForeignKeys[i]
 				for slot := range key.TriggerOIDs {
 					want := catalog.TriggerOrigin
-					if key.Name != "mode_unrelated_fk" && (pair.before == parent || slot < 2) { want = catalog.TriggerDisabled }
-					if key.TriggerMode(slot) != want || before.TriggerMode(slot) != catalog.TriggerOrigin { t.Fatal("bulk FK slot ownership", key.Name, slot, key.TriggerMode(slot), want) }
+					if key.Name != "mode_unrelated_fk" && (pair.before == parent || slot < 2) {
+						want = catalog.TriggerDisabled
+					}
+					if key.TriggerMode(slot) != want || before.TriggerMode(slot) != catalog.TriggerOrigin {
+						t.Fatal("bulk FK slot ownership", key.Name, slot, key.TriggerMode(slot), want)
+					}
 				}
-				if &key.Attributes[0] != &before.Attributes[0] || &key.Referenced[0] != &before.Referenced[0] { t.Fatal("bulk FK edit rebuilt column backing") }
+				if &key.Attributes[0] != &before.Attributes[0] || &key.Referenced[0] != &before.Referenced[0] {
+					t.Fatal("bulk FK edit rebuilt column backing")
+				}
 				key.TriggerModes = before.TriggerModes
-				if !reflect.DeepEqual(key, before) { t.Fatal("bulk FK edit damaged identity/provider", key.Name) }
+				if !reflect.DeepEqual(key, before) {
+					t.Fatal("bulk FK edit damaged identity/provider", key.Name)
+				}
 			}
 		}
-		if !reflect.DeepEqual(parent.Constraints.ForeignKeys, parentKeys) || !reflect.DeepEqual(child.Constraints.ForeignKeys, childKeys) { t.Fatal("bulk candidate mutated borrowed FK arrays") }
+		if !reflect.DeepEqual(parent.Constraints.ForeignKeys, parentKeys) || !reflect.DeepEqual(child.Constraints.ForeignKeys, childKeys) {
+			t.Fatal("bulk candidate mutated borrowed FK arrays")
+		}
 		onlyUser, err := table.TriggerModeCandidate(context.Background(), read, parent, parser.AlterTableAction{Action: parser.DisableTrigger, TriggerSelector: parser.TriggerUser}, false, false)
-		if err != nil || len(onlyUser) != 1 || &onlyUser[0].Constraints.ForeignKeys[0] != &parent.Constraints.ForeignKeys[0] { t.Fatal("user-only edit copied FK payload", onlyUser, err) }
+		if err != nil || len(onlyUser) != 1 || &onlyUser[0].Constraints.ForeignKeys[0] != &parent.Constraints.ForeignKeys[0] {
+			t.Fatal("user-only edit copied FK payload", onlyUser, err)
+		}
 		stage := e.BeginCatalogStage(read)
 		defer e.DiscardCatalogStage(stage)
 		for _, next := range candidates {
-			if err := table.BumpAlterRevision(read.MustRelation(next.Address()), next); err != nil { t.Fatal(err) }
-			if err := stage.ReplaceDescriptor(next, false, false); err != nil { t.Fatal(err) }
+			if err := table.BumpAlterRevision(read.MustRelation(next.Address()), next); err != nil {
+				t.Fatal(err)
+			}
+			if err := stage.ReplaceDescriptor(next, false, false); err != nil {
+				t.Fatal(err)
+			}
 		}
 		current := e.StageRead(stage)
 		stagedParent := current.MustRelation(parent.Address())
 		unchanged, err := table.TriggerModeCandidate(context.Background(), current, stagedParent, action, true, true)
-		if err != nil || len(unchanged) != 0 || e.StageRead(stage).MustRelation(parent.Address()) != stagedParent { t.Fatal("bulk no-op replaced staged owner", unchanged, err) }
-		if _, err := table.TriggerModeCandidate(context.Background(), current, stagedParent, action, true, false); err == nil { t.Fatal("bulk system no-op bypassed authorization") }
+		if err != nil || len(unchanged) != 0 || e.StageRead(stage).MustRelation(parent.Address()) != stagedParent {
+			t.Fatal("bulk no-op replaced staged owner", unchanged, err)
+		}
+		if _, err := table.TriggerModeCandidate(context.Background(), current, stagedParent, action, true, false); err == nil {
+			t.Fatal("bulk system no-op bypassed authorization")
+		}
 	})
 	t.Run("multiple-clone-lineages", func(t *testing.T) {
 		e, s := triggerModeUnitSetup(t)
@@ -261,14 +294,20 @@ func TestTriggerModeBulkCandidate(t *testing.T) {
 		read := e.CatalogRead()
 		root := read.MustRelation(enginetest.RoleTableRef(t, e, "mode_bulk_tree").Address)
 		candidates, err := table.TriggerModeCandidate(context.Background(), read, root, parser.AlterTableAction{Action: parser.DisableTrigger, TriggerSelector: parser.TriggerAll}, true, true)
-		if err != nil || len(candidates) != 3 { t.Fatal("bulk clone selection", candidates, err) }
+		if err != nil || len(candidates) != 3 {
+			t.Fatal("bulk clone selection", candidates, err)
+		}
 		for _, next := range candidates {
 			before := read.MustRelation(next.Address())
 			prior, users := stored.TriggersOf(before), stored.TriggersOf(next)
-			if &prior[0] == &users[0] { t.Fatal("bulk clone payload was borrowed") }
+			if &prior[0] == &users[0] {
+				t.Fatal("bulk clone payload was borrowed")
+			}
 			for i, trigger := range users {
 				want := catalog.TriggerDisabled
-				if trigger.Name() == "local" { want = catalog.TriggerOrigin }
+				if trigger.Name() == "local" {
+					want = catalog.TriggerOrigin
+				}
 				if trigger.Mode() != want || prior[i].Mode() != catalog.TriggerOrigin || !trigger.SameExecutable(prior[i]) ||
 					trigger.Parts().Parent != prior[i].Parts().Parent || &trigger.Parts().Arguments[0] != &prior[i].Parts().Arguments[0] {
 					t.Fatal("bulk clone lineage or executable changed", next.Name(), trigger.Name())
@@ -285,15 +324,25 @@ func TestTriggerModeComposition(t *testing.T) {
 		"CREATE TRIGGER z BEFORE INSERT OR UPDATE OF v ON mode_parent FOR EACH ROW WHEN(NEW.v>0) EXECUTE FUNCTION mode_fn('z')",
 		"ALTER TABLE mode_parent ADD CONSTRAINT mode_self_a FOREIGN KEY(id) REFERENCES mode_parent(id)",
 		"ALTER TABLE mode_parent ADD CONSTRAINT mode_self_b FOREIGN KEY(id) REFERENCES mode_parent(id)",
-	} { enginetest.SessionSQL(t, s, q) }
+	} {
+		enginetest.SessionSQL(t, s, q)
+	}
 	read := e.CatalogRead()
 	original := read.MustRelation(enginetest.RoleTableRef(t, e, "mode_parent").Address)
 	candidates, err := table.TriggerModeCandidate(context.Background(), read, original,
 		parser.AlterTableAction{Action: parser.DisableTrigger, TriggerSelector: parser.TriggerAll}, false, true)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	var source *catalog.Relation
-	for _, next := range candidates { if next.Address() == original.Address() { source = next } }
-	if source == nil { t.Fatal("missing staged source") }
+	for _, next := range candidates {
+		if next.Address() == original.Address() {
+			source = next
+		}
+	}
+	if source == nil {
+		t.Fatal("missing staged source")
+	}
 	// A structural successor has dropped the first user definition and FK.
 	// Survivors retain identity but no longer have their source slice indices.
 	ordinary := *original
@@ -301,22 +350,38 @@ func TestTriggerModeComposition(t *testing.T) {
 	ordinary.Constraints.ForeignKeys = original.Constraints.ForeignKeys[1:]
 	composed := table.PreserveTriggerModes(source, &ordinary)
 	if composed == &ordinary || composed == source || &composed.Constraints.ForeignKeys[0] == &ordinary.Constraints.ForeignKeys[0] ||
-		&stored.TriggersOf(composed)[0] == &stored.TriggersOf(&ordinary)[0] { t.Fatal("composition borrowed changed backing") }
+		&stored.TriggersOf(composed)[0] == &stored.TriggersOf(&ordinary)[0] {
+		t.Fatal("composition borrowed changed backing")
+	}
 	for i, trigger := range stored.TriggersOf(composed) {
 		prior := stored.TriggersOf(&ordinary)[i]
 		if trigger.Mode() != catalog.TriggerDisabled || prior.Mode() != catalog.TriggerOrigin || !trigger.SameExecutable(prior) ||
 			trigger.Parts().When != prior.Parts().When || trigger.Parts().Binding != prior.Parts().Binding ||
-			&trigger.Parts().Arguments[0] != &prior.Parts().Arguments[0] { t.Fatal("composition lost surviving user identity") }
+			&trigger.Parts().Arguments[0] != &prior.Parts().Arguments[0] {
+			t.Fatal("composition lost surviving user identity")
+		}
 	}
 	for i, key := range composed.Constraints.ForeignKeys {
 		prior := ordinary.Constraints.ForeignKeys[i]
 		for slot := range key.TriggerOIDs {
-			if key.TriggerMode(slot) != catalog.TriggerDisabled || prior.TriggerMode(slot) != catalog.TriggerOrigin { t.Fatal("composition lost surviving FK mode") }
+			if key.TriggerMode(slot) != catalog.TriggerDisabled || prior.TriggerMode(slot) != catalog.TriggerOrigin {
+				t.Fatal("composition lost surviving FK mode")
+			}
 		}
 		key.TriggerModes = prior.TriggerModes
-		if !reflect.DeepEqual(key, prior) || &key.Attributes[0] != &prior.Attributes[0] { t.Fatal("composition changed provider identity/backing") }
+		if !reflect.DeepEqual(key, prior) || &key.Attributes[0] != &prior.Attributes[0] {
+			t.Fatal("composition changed provider identity/backing")
+		}
 	}
-	if table.PreserveTriggerModes(source, composed) != composed { t.Fatal("unchanged composition replaced its owner") }
-	for _, trigger := range stored.TriggersOf(source) { if trigger.Mode() != catalog.TriggerDisabled { t.Fatal("composition mutated staged source") } }
-	if read.MustRelation(original.Address()) != original { t.Fatal("composition replaced borrowed catalog owner") }
+	if table.PreserveTriggerModes(source, composed) != composed {
+		t.Fatal("unchanged composition replaced its owner")
+	}
+	for _, trigger := range stored.TriggersOf(source) {
+		if trigger.Mode() != catalog.TriggerDisabled {
+			t.Fatal("composition mutated staged source")
+		}
+	}
+	if read.MustRelation(original.Address()) != original {
+		t.Fatal("composition replaced borrowed catalog owner")
+	}
 }

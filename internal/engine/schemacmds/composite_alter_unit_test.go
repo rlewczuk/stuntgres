@@ -73,7 +73,7 @@ func TestCompositeAlterCancellationAndReplacement(t *testing.T) {
 			}}
 			prepared, err := e.ValidateCatalogStage(ctx, stage)
 			if err == nil {
-				_, err = enginetest.PublishCatalog(e, prepared, core.PublicationToken{Epoch: before.Epoch()})
+				_, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: before.Epoch()})
 			}
 			if calls == 0 || err == nil {
 				t.Fatal("provider phase did not reject publication", calls, err)

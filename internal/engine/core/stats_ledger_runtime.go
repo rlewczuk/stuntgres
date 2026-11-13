@@ -38,7 +38,7 @@ func abortStatsFrames(e *Engine, sess *session.Session, ledger statistics.Ledger
 
 // Called only at successful publication, after PREPARE's ownership transfer.
 // Combine same-level segments before resolving truncate/pre-truncate state.
-func publishTransactionStats(e *Engine, sess *session.Session, ref ids.TxRef, phase *session.PreparedPublication, scope *StatementScope) {
+func publishTransactionStats(e *Engine, sess *session.Session, ref ids.TxRef, phase *session.PreparedPublish, scope *StatementScope) {
 	if phase != nil {
 		settleStatsLedger(e, sess, &phase.Entry.Stats, true)
 		retireStatsObjects(e, sess, phase.Entry.Ref.Epoch(), true, phase.Entry.Catalog)

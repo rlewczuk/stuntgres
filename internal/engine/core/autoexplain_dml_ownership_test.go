@@ -249,7 +249,7 @@ func autoExplainParameterizedFoldOwnership(t *testing.T, e *core.Engine, s *sess
 			if err != nil {
 				return err
 			}
-			publication, err := core.BeginFoldPublication(&binding.Entry.Description, binding.Entry.Body, environment, auth.Catalog, binding)
+			publication, err := core.BeginFoldPublish(&binding.Entry.Description, binding.Entry.Body, environment, auth.Catalog, binding)
 			if err != nil || publication == nil {
 				t.Fatal("missing actual accepted-binding publication", err)
 			}

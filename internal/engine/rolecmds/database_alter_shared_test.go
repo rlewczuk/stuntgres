@@ -131,7 +131,7 @@ func databaseAlterSharedPublication(t *testing.T) {
 		enginetest.SessionSQL(t, writer, "GRANT CREATE ON TABLESPACE pg_default TO PUBLIC")
 		committed := e.Catalog.State.Get(address)
 		unchanged := databaseCreateUnitUnchanged(t, e)
-		if _, err := enginetest.PublishCatalog(peer, prepared, core.PublicationToken{Epoch: stage.Base.Epoch()}); err == nil {
+		if _, err := enginetest.PublishCatalog(peer, prepared, core.PublishToken{Epoch: stage.Base.Epoch()}); err == nil {
 			t.Fatal("stale peer ACL overwrote shared authority")
 		}
 		unchanged()
