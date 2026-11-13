@@ -154,7 +154,7 @@ func TestOrderedSetSortExecutionPauseOwnership(t *testing.T) {
 							}
 							schema := node.Child.Schema()
 							producer = &exec.Stage{
-								Source:  &exec.Source{Anonymous: rows},
+								Source:  &exec.Source{Kind: exec.SourceAnonymous, Anonymous: rows},
 								Columns: schema,
 								Expressions: []expr.Expr{enginetest.QueryProbe(schema[0].Usage, func(c *exec.Context) (sqltype.Value, error) {
 									if action == "input_and_close_error" {

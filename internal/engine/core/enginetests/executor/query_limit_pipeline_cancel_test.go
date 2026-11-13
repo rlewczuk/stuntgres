@@ -22,7 +22,7 @@ func TestQueryLimitPipelineCancellation(t *testing.T) {
 		calls := 0
 		join := &plan.JoinNode{QuerySchema: project.Child.Schema(), Left: project.Child, Right: &plan.SourceNode{Occurrence: 1}, LeftWidth: len(project.Child.Schema()), Predicate: enginetest.QueryProbe(bt.Usage(), func(*exec.Context) (sqltype.Value, error) { calls++; cancel(); return sqltype.Boolean(bt, false), nil })}
 		project.Child = &plan.LimitNode{QuerySchema: join.Schema(), Child: join, Count: queryLimitBound(t, e, 1)}
-		inputs := &exec.Source{Sources: []*exec.Source{source, {Anonymous: [][]sqltype.Value{{}}}}}
+		inputs := &exec.Source{Sources: []*exec.Source{source, {Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{{}}}}}
 		rows, n, err := exec.Finalize(ctx, project, inputs, nil)
 		if rows != nil || n != 0 || err != context.Canceled || calls != 1 || source.View != nil {
 			t.Fatal(rows, n, err, calls, source.View)

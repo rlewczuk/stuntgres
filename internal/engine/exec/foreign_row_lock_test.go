@@ -252,7 +252,7 @@ func testForeignRowMarkScanOwnership(t *testing.T, selected catalog.ForeignRowMa
 		return sqltype.Integer(usage.Type, v.(int64))
 	}}
 	tx := &rowMarkTransactionProbe{}
-	source := &Source{Foreign: f, Anonymous: [][]sqltype.Value{}, Host: &rowMarkHostProbe{tx: tx}}
+	source := &Source{Kind: SourceAnonymous, Foreign: f, Anonymous: [][]sqltype.Value{}, Host: &rowMarkHostProbe{tx: tx}}
 	source.Locks = &LockContext{Leaves: []QueryLockLeaf{{Source: source, Mark: plan.RowMark{Mode: lock.ForUpdate}}}}
 	owner := &ForeignScanOwner{}
 	owner.Add(f)
@@ -367,7 +367,7 @@ func TestForeignRowMarkRefetchResults(t *testing.T) {
 	primary := errors.New("provider primary")
 	p := &rowMarkProbe{}
 	f := &ForeignQuerySource{Wrapper: p, captured: []foreignCapturedRow{{identity: catalog.ForeignRowIdentity{[]byte("original")}, request: &catalog.ForeignRowMarkRequest{ForeignRequest: catalog.ForeignRequest{RowMark: &catalog.ForeignRowMarkPlan{Type: catalog.ForeignRowMarkUpdate}}}}}}
-	source := &Source{Foreign: f, Anonymous: [][]sqltype.Value{{}}, Host: &rowMarkHostProbe{}}
+	source := &Source{Kind: SourceAnonymous, Foreign: f, Anonymous: [][]sqltype.Value{{}}, Host: &rowMarkHostProbe{}}
 	mark := plan.RowMark{Mode: lock.ForUpdate}
 	p.result, p.failure = catalog.ForeignRefetchResult{Present: true, Updated: true}, primary
 	if row, present, _, err := f.refetchRow(ctx, source, 0, mark, false); !errors.Is(err, primary) || present || row != nil {
@@ -396,7 +396,7 @@ func TestForeignRowMarkCopyReferenceRecheck(t *testing.T) {
 	ctx := context.Background()
 	p := &rowMarkProbe{result: catalog.ForeignRefetchResult{Row: catalog.ForeignRow{}, Present: true, Updated: true}}
 	f := &ForeignQuerySource{Wrapper: p, captured: []foreignCapturedRow{{request: &catalog.ForeignRowMarkRequest{ForeignRequest: catalog.ForeignRequest{RowMark: &catalog.ForeignRowMarkPlan{Type: catalog.ForeignRowMarkCopy}}}}}}
-	source := &Source{Foreign: f, Anonymous: [][]sqltype.Value{{}}, Host: &rowMarkHostProbe{}}
+	source := &Source{Kind: SourceAnonymous, Foreign: f, Anonymous: [][]sqltype.Value{{}}, Host: &rowMarkHostProbe{}}
 	if _, present, changed, err := f.refetchRow(ctx, source, 0, plan.RowMark{Mode: lock.ForUpdate}, false); err != nil || !present || changed || p.refetches != 0 {
 		t.Fatal("COPY claimed a lock/refetch", err)
 	}
@@ -441,7 +441,7 @@ func TestForeignRowMarkNeverUsesLocalAuthority(t *testing.T) {
 	f := &ForeignQuerySource{Wrapper: p, captured: []foreignCapturedRow{{identity: catalog.ForeignRowIdentity{int64(1)}, request: &catalog.ForeignRowMarkRequest{ForeignRequest: catalog.ForeignRequest{Transaction: tx, RowMark: &catalog.ForeignRowMarkPlan{Type: catalog.ForeignRowMarkUpdate}}}}}}
 	// The host's local AcquireQueryRow and LatestQueryRow methods deliberately
 	// have no implementation. Foreign arbitration must never invoke either.
-	source := &Source{Foreign: f, Anonymous: [][]sqltype.Value{{}}, Host: &rowMarkHostProbe{tx: tx}}
+	source := &Source{Kind: SourceAnonymous, Foreign: f, Anonymous: [][]sqltype.Value{{}}, Host: &rowMarkHostProbe{tx: tx}}
 	mark := plan.RowMark{Mode: lock.ForUpdate}
 	source.Locks = &LockContext{Leaves: []QueryLockLeaf{{Source: source, Mark: mark}}}
 	child := Stage{Source: source, Selection: []int{0}, Pending: []queryPendingMark{{Occurrences: []int{0}, Mark: mark}}}
@@ -467,9 +467,9 @@ func TestForeignRowMarkNeverUsesLocalAuthority(t *testing.T) {
 func TestForeignRowMarkStoredFrontierSelection(t *testing.T) {
 	locks := &LockContext{Leaves: []QueryLockLeaf{
 		{Source: &Source{}},
-		{Source: &Source{Foreign: &ForeignQuerySource{}}},
+		{Source: &Source{Kind: SourceAnonymous, Foreign: &ForeignQuerySource{}}},
 		{Source: &Source{}},
-		{Source: &Source{Foreign: &ForeignQuerySource{}}},
+		{Source: &Source{Kind: SourceAnonymous, Foreign: &ForeignQuerySource{}}},
 	}}
 	update := plan.RowMark{Mode: lock.ForUpdate, Wait: parser.RowLockNowait}
 	share := plan.RowMark{Mode: lock.ForShare, Wait: parser.RowLockSkip}
@@ -513,7 +513,7 @@ func TestForeignRowMarkPresentNullTuple(t *testing.T) {
 		}
 		return sqltype.Null(usage.Type), nil
 	}, captured: []foreignCapturedRow{{request: &catalog.ForeignRowMarkRequest{ForeignRequest: catalog.ForeignRequest{RowMark: &catalog.ForeignRowMarkPlan{Type: catalog.ForeignRowMarkUpdate}}}}}}
-	source := &Source{Foreign: f, Anonymous: [][]sqltype.Value{{sqltype.Null(integer)}}, Host: &rowMarkHostProbe{}}
+	source := &Source{Kind: SourceAnonymous, Foreign: f, Anonymous: [][]sqltype.Value{{sqltype.Null(integer)}}, Host: &rowMarkHostProbe{}}
 	row, present, changed, err := f.refetchRow(context.Background(), source, 0, plan.RowMark{Mode: lock.ForUpdate}, false)
 	if err != nil || !present || !changed || len(row) != 1 || !row[0].IsNull() {
 		t.Fatal("all-NULL row confused with missing row", row, present, changed, err)

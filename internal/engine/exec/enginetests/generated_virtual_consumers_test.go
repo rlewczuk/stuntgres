@@ -63,9 +63,9 @@ func TestGeneratedVirtualWindowInputIdentityAdapter(t *testing.T) {
 	typ := d.Columns[0].Usage.Type
 	one, _ := sqltype.Integer(typ, 1)
 	two, _ := sqltype.Integer(typ, 2)
-	leaf := &exec.Source{Anonymous: [][]sqltype.Value{{one}, {two}}, Occurrence: 7}
+	leaf := &exec.Source{Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{{one}, {two}}, Occurrence: 7}
 	lineage := &exec.QueryLockLineage{Stage: leaf, Selection: []int{0, 1}}
-	input := &exec.Source{Anonymous: [][]sqltype.Value{{one}, {two}}, Lineage: lineage}
+	input := &exec.Source{Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{{one}, {two}}, Lineage: lineage}
 	window := &exec.Source{Input: input, Kind: exec.SourceWindow, WindowCount: 2, WindowIndices: []int{1, 0}, Scratch: make([]sqltype.Value, 1)}
 	if value, _ := window.Row(0)[0].Integer(); value != 2 {
 		t.Fatal("row adapter did not translate", value)

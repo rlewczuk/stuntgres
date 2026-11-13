@@ -335,7 +335,7 @@ func TestFDWScanState(t *testing.T) {
 	endFailure := errors.New("end outcome")
 	scan := &fdwUnitScan{endErr: endFailure}
 	w := &fdwUnitWrapper{paths: []catalog.ForeignPath{{}}, scan: scan}
-	source := &exec.Source{Anonymous: [][]sqltype.Value{}, Foreign: &exec.ForeignQuerySource{Wrapper: w}}
+	source := &exec.Source{Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{}, Foreign: &exec.ForeignQuerySource{Wrapper: w}}
 	owner := &exec.ForeignScanOwner{}
 	owner.Add(source.Foreign)
 	state := &exec.State{Source: source}

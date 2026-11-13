@@ -35,7 +35,7 @@ func queryLoopUnitRows(t *testing.T, schema []catalog.Column, values [][]sqltype
 	if values == nil {
 		values = [][]sqltype.Value{}
 	}
-	source := &exec.Source{Anonymous: values}
+	source := &exec.Source{Kind: exec.SourceAnonymous, Anonymous: values}
 	rows, err := exec.OpenNestedQueryRows(context.Background(), root, source, nil)
 	if err != nil {
 		t.Fatal(err)

@@ -21,7 +21,7 @@ func CaptureInheritanceQueryPrefix(catalogView catalog.Read, view *visibility.Vi
 	if pin == nil {
 		return nil, errors.New("stuntgres: visibility view is released")
 	}
-	source := &exec.Source{Ref: leaf.Ref, View: pin, Inheritance: make([]exec.InheritanceQuerySegment, 0)}
+	source := &exec.Source{Kind: exec.SourceInheritance, Ref: leaf.Ref, View: pin, Inheritance: make([]exec.InheritanceQuerySegment, 0)}
 	err := InheritanceQueryClosure(catalogView, leaf.Relation, token, func(physical *catalog.Relation) error {
 		child := leaf
 		child.Ref.Address, child.Relation = physical.Address(), physical

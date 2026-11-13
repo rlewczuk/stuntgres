@@ -215,7 +215,7 @@ func TestRLSCursorSourceAuthority(t *testing.T) {
 	stageSource := &exec.Source{Authority: &exec.Authority{Host: opening}}
 	prefix := &exec.Source{Host: opening}
 	joined := &exec.Source{Host: opening}
-	root := &exec.Source{Host: opening, Input: fallback, NestedInputs: nested}
+	root := &exec.Source{Kind: exec.SourceLayout, Host: opening, Input: fallback, NestedInputs: nested}
 	root.Sources = []*exec.Source{root, joined}
 	root.Inheritance = []exec.InheritanceQuerySegment{{Prefix: prefix}}
 	root.JoinLeft, root.JoinRight = joined, fallback

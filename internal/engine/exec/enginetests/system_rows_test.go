@@ -91,7 +91,7 @@ func TestSystemRowsVisibleSelection(t *testing.T) {
 	if captured.Count() != 4 {
 		t.Fatal("private sampling changed committed source")
 	}
-	empty := &exec.Source{View: captured.View, Ref: captured.Ref, Anonymous: [][]sqltype.Value{}}
+	empty := &exec.Source{Kind: exec.SourceAnonymous, View: captured.View, Ref: captured.Ref, Anonymous: [][]sqltype.Value{}}
 	check(empty, map[int64]bool{}, math.MaxInt64)
 	if _, _, eligible := exec.ParallelQueryPlan(query.Root, captured); eligible {
 		t.Fatal("sampling split independently across workers")

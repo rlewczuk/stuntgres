@@ -274,7 +274,7 @@ func testInvocationInsideSafeFrontier(t *testing.T) {
 		template := f.sources[0].Foreign
 		foreign := &ForeignQuerySource{Wrapper: provider, Columns: f.columns, Request: template.Request, ExportValue: template.ExportValue, ImportValue: template.ImportValue}
 		f.owner.Add(foreign)
-		outerSources = append(outerSources, &Source{Foreign: foreign})
+		outerSources = append(outerSources, &Source{Kind: SourceAnonymous, Foreign: foreign})
 	}
 	f.state.Source = &Source{Sources: outerSources}
 	root := f.union(2, 3)

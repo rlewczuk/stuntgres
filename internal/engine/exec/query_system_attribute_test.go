@@ -18,7 +18,7 @@ func TestQuerySystemAttributePhysicalFrames(t *testing.T) {
 	// Equal logical RowID does not make these two genuine versions interchangeable.
 	versions := []storage.RowVersion{{Row: 7, Version: 9, InsertFullXID: 41}, {Row: 7, Version: 65536, InsertFullXID: 1<<32 | 42, DeleteFullXID: 2<<32 | 43}}
 	prefix := &Source{Ref: child, Committed: versions, Visible: []int{1}}
-	source := &Source{Ref: parent, Occurrence: 7, Inheritance: []InheritanceQuerySegment{{Leaf: Leaf{Ref: child}, Prefix: prefix}}, InheritanceEnds: []int{1}}
+	source := &Source{Kind: SourceInheritance, Ref: parent, Occurrence: 7, Inheritance: []InheritanceQuerySegment{{Leaf: Leaf{Ref: child}, Prefix: prefix}}, InheritanceEnds: []int{1}}
 	outer := Context{EvalStatement: EvalStatement{Context: context.Background()}, EvalFrame: EvalFrame{Scope: 1, Frame: 4, Query: &State{Source: source, IdentityReads: true}, QueryOccurrences: []int{7}, QueryProvenance: []int{0}}}
 	inner := Context{EvalStatement: EvalStatement{Context: context.Background()}, EvalFrame: EvalFrame{Scope: 1, Frame: 8, Outer: &outer}}
 	for _, name := range []string{"ctid", "xmin", "xmax", "tableoid"} {

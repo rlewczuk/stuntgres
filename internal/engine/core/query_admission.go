@@ -359,7 +359,7 @@ func (e *Engine) capturePreparedQuerySourcesLocked(scope *StatementScope, prepar
 					if pin == nil {
 						err = fmt.Errorf("stuntgres: visibility view is released")
 					} else {
-						source = &exec.Source{Ref: leaf.Ref, View: pin, Inheritance: []exec.InheritanceQuerySegment{}}
+						source = &exec.Source{Kind: exec.SourceInheritance, Ref: leaf.Ref, View: pin, Inheritance: []exec.InheritanceQuerySegment{}}
 					}
 				} else {
 					source, err = partition.CaptureQueryPrefix(partition.CaptureCatalog(scope.Inquiry.CommentCatalog, scope.PartitionRelations, scope.PendingDetachSnapshot()), catalogView, leaf.Ref, leaf.Relation, captureForeign)
@@ -545,7 +545,7 @@ func (e *Engine) captureSequenceSourceLocked(scope *StatementScope, ref ids.Obje
 	last, _ := sqltype.Integer(i, g.Last)
 	log, _ := sqltype.Integer(i, 0)
 	scope.recordSequencePageAccess(ref)
-	return &exec.Source{Ref: ref, Anonymous: [][]sqltype.Value{{last, log, sqltype.Boolean(relation.Columns[2].Usage.Type, g.Called)}}}, nil
+	return &exec.Source{Kind: exec.SourceAnonymous, Ref: ref, Anonymous: [][]sqltype.Value{{last, log, sqltype.Boolean(relation.Columns[2].Usage.Type, g.Called)}}}, nil
 }
 
 // captureSharedDependencyRootsLocked shares the inquiry's acquisition frontier.

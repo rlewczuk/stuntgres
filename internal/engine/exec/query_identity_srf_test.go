@@ -169,7 +169,7 @@ func TestQueryIdentitySetProjectAdapters(t *testing.T) {
 			schema := f.node.QuerySchema
 			switch kind {
 			case "input":
-				input = &Source{Input: input, Locks: locks, Layout: []int{1, 0}, Scratch: make([]sqltype.Value, 2)}
+				input = &Source{Kind: SourceLayout, Input: input, Locks: locks, Layout: []int{1, 0}, Scratch: make([]sqltype.Value, 2)}
 			case "lineage":
 				root := &plan.ProjectNode{QuerySchema: schema, Frame: 1, Child: &plan.SourceNode{Ref: input.Ref, QuerySchema: schema}, Expressions: []expr.Expr{
 					plan.ColumnExpr{Info: expr.Info{Usage: f.integer.Usage()}, Scope: 1, Frame: 1, Slot: 0},

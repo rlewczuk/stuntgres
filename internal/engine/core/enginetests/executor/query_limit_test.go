@@ -61,7 +61,7 @@ func TestQueryLimitDemand(t *testing.T) {
 		project := query.Root.(*plan.ProjectNode)
 		left := project.Child
 		right := &plan.SourceNode{Occurrence: 1}
-		inputs := &exec.Source{Sources: []*exec.Source{source, {Anonymous: [][]sqltype.Value{{}}}}}
+		inputs := &exec.Source{Sources: []*exec.Source{source, {Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{{}}}}}
 		boolType, _ := e.CatalogRead().LookupType(sqltype.Bool)
 		calls := 0
 		join := &plan.JoinNode{QuerySchema: left.Schema(), Left: left, Right: right, LeftWidth: len(left.Schema()), Predicate: enginetest.QueryProbe(boolType.Usage(), func(*exec.Context) (sqltype.Value, error) {

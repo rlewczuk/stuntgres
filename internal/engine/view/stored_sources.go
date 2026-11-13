@@ -47,7 +47,7 @@ func FreezeStoredSources(source *exec.Source, definition *stored.View, leaves []
 					}
 				}
 			}
-			child = &exec.Source{Ref: leaves[i].Ref, Input: child, Layout: layout, Scratch: make([]sqltype.Value, len(layout)), Authority: auth, Locks: child.Locks, Occurrence: child.Occurrence}
+			child = &exec.Source{Kind: exec.SourceLayout, Ref: leaves[i].Ref, Input: child, Layout: layout, Scratch: make([]sqltype.Value, len(layout)), Authority: auth, Locks: child.Locks, Occurrence: child.Occurrence}
 			borrowAuthority(child, auth, host)
 		}
 		if leaf.Ref != leaves[i].Ref {

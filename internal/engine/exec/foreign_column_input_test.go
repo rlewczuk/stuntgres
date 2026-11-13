@@ -22,7 +22,7 @@ func TestForeignColumnInputDiagnostics(t *testing.T) {
 	node := &plan.SourceNode{RangeName: "f", ColumnAliases: []string{"retired", "retained_id", "retained_tail", "picked"}}
 	// Retained aliases include an absent layout slot. The input slot is dense 2,
 	// projected ordinal 0, stable attribute 7 and retained alias slot 3.
-	source := &Source{Input: &Source{}, Layout: []int{-1, 0, 1, 2}}
+	source := &Source{Kind: SourceLayout, Input: &Source{}, Layout: []int{-1, 0, 1, 2}}
 	cause := errors.New("original local input cause")
 	diagnostic := sqlstate.Error{
 		Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023",

@@ -55,7 +55,7 @@ func viewProducerFixture(t *testing.T, volatile bool) (*Source, *State, *viewPro
 	root := &plan.ProjectNode{QuerySchema: columns, Child: &plan.SourceNode{QuerySchema: columns}, Expressions: []expr.Expr{probe}, Frame: 1}
 	// Match production lineage ownership: Inputs is the same owned capture as
 	// NestedInputs, and Stage starts as a sentinel until producer publication.
-	inputs := &Source{Anonymous: rows}
+	inputs := &Source{Kind: SourceAnonymous, Anonymous: rows}
 	source := &Source{Kind: SourceMaterialized, FlatWidth: 1, NestedRoot: root, NestedInputs: inputs, Lineage: &QueryLockLineage{Root: root, Inputs: inputs, Stage: &Source{Kind: SourceMaterialized}}}
 	return source, &State{Source: source, SourceMode: SourceBorrowed}, probe
 }
@@ -335,7 +335,7 @@ func TestViewProducerScalarOnlyOwnerClose(t *testing.T) {
 	}
 	// The owner reads a different ordinary occurrence. Its scalar invocation
 	// alone reached the helper; child.Close cannot discover that producer.
-	parent := &Source{Anonymous: source.NestedInputs.Anonymous}
+	parent := &Source{Kind: SourceAnonymous, Anonymous: source.NestedInputs.Anonymous}
 	parent.Sources = []*Source{parent, source}
 	defer parent.Close()
 	owner := State{Source: parent, SourceMode: SourceReusable}
@@ -370,7 +370,7 @@ func TestViewProducerPendingPublication(t *testing.T) {
 			input := fixture.NestedInputs
 			var expressions []expr.Expr
 			if width == 0 {
-				input = &Source{Anonymous: [][]sqltype.Value{{}, {}}}
+				input = &Source{Kind: SourceAnonymous, Anonymous: [][]sqltype.Value{{}, {}}}
 			} else {
 				input.Anonymous[0][0] = sqltype.Null(schema[0].Usage.Type)
 				expressions = []expr.Expr{probe}

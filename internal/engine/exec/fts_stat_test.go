@@ -30,7 +30,7 @@ func TestFTSStatCursorOwnership(t *testing.T) {
 	for i := range data {
 		data[i] = []sqltype.Value{vector}
 	}
-	rows, err := OpenNestedQueryRows(ctx, root, &Source{Anonymous: data}, nil)
+	rows, err := OpenNestedQueryRows(ctx, root, &Source{Kind: SourceAnonymous, Anonymous: data}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestFTSStatCursorOwnership(t *testing.T) {
 	if _, err := rows.Next(ctx, scratch[:]); err == nil {
 		t.Fatal("consumer retained live cursor")
 	}
-	rows, err = OpenNestedQueryRows(ctx, root, &Source{Anonymous: data}, nil)
+	rows, err = OpenNestedQueryRows(ctx, root, &Source{Kind: SourceAnonymous, Anonymous: data}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

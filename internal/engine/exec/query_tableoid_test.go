@@ -14,7 +14,7 @@ func TestQueryTableOIDIdentity(t *testing.T) {
 	domain := new(ids.Domain)
 	parent := domain.Ref(1, ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 20000})
 	child := domain.Ref(1, ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 20001})
-	source := &Source{Ref: parent, Occurrence: 7, Inheritance: []InheritanceQuerySegment{{Leaf: Leaf{Ref: child}, Prefix: &Source{Anonymous: [][]sqltype.Value{{sqltype.Null(oid)}}}}}, InheritanceEnds: []int{1}}
+	source := &Source{Kind: SourceInheritance, Ref: parent, Occurrence: 7, Inheritance: []InheritanceQuerySegment{{Leaf: Leaf{Ref: child}, Prefix: &Source{Kind: SourceAnonymous, Anonymous: [][]sqltype.Value{{sqltype.Null(oid)}}}}}, InheritanceEnds: []int{1}}
 	n := plan.SystemAttributeExpr{SubID: -6, Info: expr.Info{Usage: oid.Usage(), Property: expr.Properties{RowDependent: true}}, Owner: parent, Scope: 1, Frame: 4, QueryOccurrence: 1}
 	outer := Context{EvalStatement: EvalStatement{Context: context.Background()}, EvalFrame: EvalFrame{Scope: 1, Frame: 4, Query: &State{Source: source, IdentityReads: true}, QueryOccurrences: []int{7}, QueryProvenance: []int{0}}}
 	inner := Context{EvalStatement: EvalStatement{Context: context.Background()}, EvalFrame: EvalFrame{Scope: 1, Frame: 8, Outer: &outer}}
@@ -80,8 +80,8 @@ func TestQueryTableOIDFunctionCorrelation(t *testing.T) {
 	domain := new(ids.Domain)
 	ancestorRef := domain.Ref(1, ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 23000})
 	localRef := domain.Ref(1, ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 23001})
-	ancestor := &Source{Ref: ancestorRef, Occurrence: 7, Anonymous: [][]sqltype.Value{{}}}
-	local := &Source{Ref: localRef, Occurrence: 8, Anonymous: [][]sqltype.Value{{}}}
+	ancestor := &Source{Kind: SourceAnonymous, Ref: ancestorRef, Occurrence: 7, Anonymous: [][]sqltype.Value{{}}}
+	local := &Source{Kind: SourceAnonymous, Ref: localRef, Occurrence: 8, Anonymous: [][]sqltype.Value{{}}}
 	bundle := &Source{Sources: []*Source{ancestor, local}}
 	state := State{Source: bundle, Frame: 1, IdentityReads: true}
 	state.Invocation = &Context{EvalStatement: EvalStatement{Context: context.Background()}, EvalFrame: EvalFrame{Scope: 1, Frame: 1, Query: &state, QueryOccurrences: []int{7}, QueryProvenance: []int{0}}}

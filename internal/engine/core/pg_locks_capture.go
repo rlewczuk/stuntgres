@@ -57,5 +57,5 @@ func (e *Engine) capturePGLocksLocked(ctx context.Context, ref ids.ObjectRef, d 
 	if err != nil {
 		return nil, err
 	}
-	return &exec.Source{Ref: ref, Anonymous: rows}, nil
+	return &exec.Source{Kind: exec.SourceAnonymous, Ref: ref, Anonymous: rows}, nil
 }

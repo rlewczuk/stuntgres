@@ -67,7 +67,7 @@ func (c *CaptureCache) CaptureLocked(in pgcatalog.Input, produce pgcatalog.Produ
 		if err := in.Context.Err(); err != nil {
 			return nil, err
 		}
-		return &exec.Source{Ref: in.Ref, Anonymous: slot.rows, CatalogKeys: slot.keys}, nil
+		return &exec.Source{Kind: exec.SourceAnonymous, Ref: in.Ref, Anonymous: slot.rows, CatalogKeys: slot.keys}, nil
 	}
 	if in.Keep.Test != nil {
 		return CaptureRows(in, produce)
@@ -92,5 +92,5 @@ func CaptureRows(in pgcatalog.Input, produce pgcatalog.Producer) (*exec.Source, 
 	if rows == nil {
 		rows = [][]sqltype.Value{}
 	}
-	return &exec.Source{Ref: in.Ref, Anonymous: rows}, nil
+	return &exec.Source{Kind: exec.SourceAnonymous, Ref: in.Ref, Anonymous: rows}, nil
 }

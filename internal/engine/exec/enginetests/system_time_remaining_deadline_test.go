@@ -124,7 +124,7 @@ func timeNewLoopFixture(t *testing.T, ctx context.Context, sql string) *timeLoop
 	plainLeaf.Sample = nil
 	plainProject.Child, plainProject.QuerySchema = &plainLeaf, f.leaf.Schema()
 	plainProject.Expressions = f.project.Expressions[:3]
-	f.inputRaw = &exec.Source{View: captured.View, Ref: captured.Ref, Anonymous: f.rows}
+	f.inputRaw = &exec.Source{Kind: exec.SourceAnonymous, View: captured.View, Ref: captured.Ref, Anonymous: f.rows}
 	var err error
 	state := &exec.State{Source: f.inputRaw}
 	f.producer, err = exec.OpenNode(ctx, state, &plainProject)
@@ -142,7 +142,7 @@ func timeNewLoopFixture(t *testing.T, ctx context.Context, sql string) *timeLoop
 	}
 	f.input = &exec.Source{View: captured.View, Ref: captured.Ref, NestedRoot: &plainProject, NestedInputs: f.inputRaw,
 		NestedStage: &f.producer, Kind: exec.SourceMaterialized, FlatWidth: len(f.leaf.Schema())}
-	f.raw = &exec.Source{View: captured.View, Ref: captured.Ref, Anonymous: f.rows}
+	f.raw = &exec.Source{Kind: exec.SourceAnonymous, View: captured.View, Ref: captured.Ref, Anonymous: f.rows}
 	t.Cleanup(f.input.Close)
 	return f
 }

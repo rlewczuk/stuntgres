@@ -124,7 +124,7 @@ func TestInheritanceQueryLocator(t *testing.T) {
 	ps, cs := &storage.Relation{}, &storage.Relation{}
 	parent := exec.Leaf{Ref: ref(p), Relation: p, Storage: ps}
 	child := exec.Leaf{Ref: ref(c), Relation: c, Storage: cs}
-	source := &exec.Source{Ref: parent.Ref, Inheritance: []exec.InheritanceQuerySegment{
+	source := &exec.Source{Kind: exec.SourceInheritance, Ref: parent.Ref, Inheritance: []exec.InheritanceQuerySegment{
 		{Leaf: parent, Prefix: &exec.Source{Committed: []storage.RowVersion{one}}},
 		{Leaf: child, Prefix: &exec.Source{Committed: []storage.RowVersion{{}, two}, Visible: []int{1}}, Layout: []int{1}, Scratch: make([]sqltype.Value, 1)},
 	}, InheritanceEnds: []int{1, 2}}

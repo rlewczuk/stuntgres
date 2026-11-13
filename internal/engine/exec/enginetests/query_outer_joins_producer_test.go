@@ -20,7 +20,7 @@ func TestQueryOuterJoinsZeroWidthOccurrences(t *testing.T) {
 	for _, kind := range []parser.JoinKind{parser.JoinLeft, parser.JoinRight, parser.JoinFull} {
 		for _, truth := range []bool{false, true} {
 			join := &plan.JoinNode{Kind: kind, Left: &plan.SourceNode{Occurrence: 0}, Right: &plan.SourceNode{Occurrence: 1}, Predicate: plan.LiteralExpr{Info: expr.Info{Usage: boolean.Usage()}, Value: sqltype.Boolean(boolean, truth)}}
-			source := &exec.Source{Sources: []*exec.Source{{Anonymous: [][]sqltype.Value{{}, {}}}, {Anonymous: [][]sqltype.Value{{}, {}, {}}}}}
+			source := &exec.Source{Sources: []*exec.Source{{Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{{}, {}}}, {Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{{}, {}, {}}}}}
 			stage, err := exec.OpenJoinNode(context.Background(), &exec.State{Source: source}, join)
 			if err != nil {
 				t.Fatal(err)
@@ -63,7 +63,7 @@ func TestQueryOuterJoinsMissingChildDoesNotEvaluateRecipe(t *testing.T) {
 		return sqltype.Value{}, errors.New("missing recipe evaluated")
 	})}}
 	join := &plan.JoinNode{QuerySchema: append(append(plan.QuerySchema(nil), schema...), schema...), Kind: parser.JoinLeft, Left: &plan.SourceNode{QuerySchema: schema, Occurrence: 0}, Right: missing, LeftWidth: 1, RightWidth: 1, Predicate: plan.LiteralExpr{Info: expr.Info{Usage: boolean.Usage()}, Value: sqltype.Boolean(boolean, true)}}
-	source := &exec.Source{Sources: []*exec.Source{{Anonymous: [][]sqltype.Value{{value}}}, {Anonymous: [][]sqltype.Value{}}, {Anonymous: [][]sqltype.Value{}}}}
+	source := &exec.Source{Sources: []*exec.Source{{Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{{value}}}, {Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{}}, {Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{}}}}
 	stage, err := exec.OpenJoinNode(context.Background(), &exec.State{Source: source}, join)
 	if err != nil {
 		t.Fatal(err)
@@ -88,7 +88,7 @@ func TestQueryOuterJoinsRejectedProductAllocation(t *testing.T) {
 		for i := range inputs {
 			inputs[i] = []sqltype.Value{}
 		}
-		source := &exec.Source{Sources: []*exec.Source{{Anonymous: inputs}, {Anonymous: inputs}}}
+		source := &exec.Source{Sources: []*exec.Source{{Kind: exec.SourceAnonymous, Anonymous: inputs}, {Kind: exec.SourceAnonymous, Anonymous: inputs}}}
 		join := &plan.JoinNode{Kind: parser.JoinFull, Left: &plan.SourceNode{Occurrence: 0}, Right: &plan.SourceNode{Occurrence: 1}, Predicate: plan.LiteralExpr{Info: expr.Info{Usage: boolean.Usage()}, Value: sqltype.Boolean(boolean, false)}}
 		runtime.GC()
 		var before, after runtime.MemStats
@@ -121,7 +121,7 @@ func TestQueryOuterJoinsCloseOnceAndPrimaryError(t *testing.T) {
 		closeFailure := errors.New("child close")
 		primary := errors.New("predicate primary")
 		bridge := func(which int) *exec.Source {
-			inner := &exec.Stage{Source: &exec.Source{Anonymous: [][]sqltype.Value{{}}}, Evaluation: exec.Context{}, Finish: func() error { closed[which]++; return closeFailure }}
+			inner := &exec.Stage{Source: &exec.Source{Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{{}}}, Evaluation: exec.Context{}, Finish: func() error { closed[which]++; return closeFailure }}
 			return &exec.Source{Kind: exec.SourceMaterialized, NestedRoot: &plan.ProjectNode{Child: &plan.SingletonNode{}}, NestedStage: inner}
 		}
 		inputs := &exec.Source{Sources: []*exec.Source{bridge(0), bridge(1)}}
@@ -138,8 +138,8 @@ func TestQueryOuterJoinsNullRowsAreNotAbsentOccurrences(t *testing.T) {
 	integer, _ := e.CatalogRead().LookupType(sqltype.Int4)
 	boolean, _ := e.CatalogRead().LookupType(sqltype.Bool)
 	schema := plan.QuerySchema{{Usage: integer.Usage()}}
-	left := &exec.Source{Anonymous: [][]sqltype.Value{{sqltype.Null(integer)}}, Occurrence: 0}
-	right := &exec.Source{Anonymous: [][]sqltype.Value{{sqltype.Null(integer)}}, Occurrence: 1}
+	left := &exec.Source{Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{{sqltype.Null(integer)}}, Occurrence: 0}
+	right := &exec.Source{Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{{sqltype.Null(integer)}}, Occurrence: 1}
 	locks := &exec.LockContext{Leaves: []exec.QueryLockLeaf{{Source: left}, {Source: right}}}
 	inputs := &exec.Source{Sources: []*exec.Source{left, right}, Locks: locks}
 	join := &plan.JoinNode{QuerySchema: append(append(plan.QuerySchema(nil), schema...), schema...), Kind: parser.JoinFull, Left: &plan.SourceNode{QuerySchema: schema, Occurrence: 0}, Right: &plan.SourceNode{QuerySchema: schema, Occurrence: 1}, LeftWidth: 1, RightWidth: 1, Predicate: plan.LiteralExpr{Info: expr.Info{Usage: boolean.Usage()}, Value: sqltype.Boolean(boolean, false)}}

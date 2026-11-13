@@ -39,15 +39,18 @@ func QueryPredicateRejectsAll(c *Context, expr expr.Expr) (bool, error) {
 }
 
 // SourceKind says which payload of a Source holds its rows. It is set where
-// the source is built.
+// the source is built, and Count and Row switch on it.
 type SourceKind uint8
 
 const (
 	// SourceHeap is the zero value: the rows of Committed, Own and Repaired,
 	// selected through Visible.
 	SourceHeap         SourceKind = iota
+	SourceInheritance             // The rows of the Inheritance segments, in order.
 	SourceSingleton               // One row without columns.
+	SourceAnonymous               // The rows of Anonymous.
 	SourceMaterialized            // FlatCount rows in Flat, or in Anonymous when it is non-nil.
+	SourceLayout                  // The rows of Input, mapped through Layout into Scratch.
 	SourceWindow                  // The rows of Input extended by WindowValues.
 )
 
@@ -136,29 +139,25 @@ type Source struct {
 }
 
 func (s *Source) Count() int {
-	if s.Kind == SourceWindow {
+	switch s.Kind {
+	case SourceWindow:
 		return s.WindowCount
-	}
-	if s.Kind == SourceMaterialized {
+	case SourceMaterialized:
 		return s.FlatCount
-	}
-	if s.Input != nil {
+	case SourceLayout:
 		return s.Input.Count()
-	}
-	if s.Anonymous != nil {
+	case SourceAnonymous:
 		return len(s.Anonymous)
-	}
-	if s.Kind == SourceSingleton {
+	case SourceSingleton:
 		return 1
-	}
-	if s.Visible != nil {
-		return len(s.Visible)
-	}
-	if s.Inheritance != nil {
+	case SourceInheritance:
 		if len(s.InheritanceEnds) == 0 {
 			return 0
 		}
 		return s.InheritanceEnds[len(s.InheritanceEnds)-1]
+	}
+	if s.Visible != nil {
+		return len(s.Visible)
 	}
 	return len(s.Committed) + len(s.Own) + len(s.Repaired)
 }
@@ -167,19 +166,18 @@ func (s *Source) Row(i int) []sqltype.Value {
 	if i == AbsentQueryIndex {
 		return nil
 	}
-	if s.Kind == SourceWindow {
+	switch s.Kind {
+	case SourceWindow:
 		row := s.Input.Row(s.InputIndex(i))
 		copy(s.Scratch, row)
 		copy(s.Scratch[len(s.Scratch)-s.windowWidth:], s.WindowValues[i*s.windowWidth:(i+1)*s.windowWidth])
 		return s.Scratch
-	}
-	if s.Kind == SourceMaterialized {
+	case SourceMaterialized:
 		if s.Anonymous != nil {
 			return s.Anonymous[i]
 		}
 		return s.Flat[i*s.FlatWidth : (i+1)*s.FlatWidth]
-	}
-	if s.Input != nil {
+	case SourceLayout:
 		row := s.Input.Row(s.InputIndex(i))
 		for j, slot := range s.Layout {
 			if slot >= 0 {
@@ -187,14 +185,11 @@ func (s *Source) Row(i int) []sqltype.Value {
 			}
 		}
 		return s.Scratch
-	}
-	if s.Anonymous != nil {
+	case SourceAnonymous:
 		return s.Anonymous[i]
-	}
-	if s.Kind == SourceSingleton {
+	case SourceSingleton:
 		return nil
-	}
-	if s.Inheritance != nil {
+	case SourceInheritance:
 		segment, index := s.inheritanceSegment(i)
 		return segment.MapValues(segment.Prefix.Row(index))
 	}

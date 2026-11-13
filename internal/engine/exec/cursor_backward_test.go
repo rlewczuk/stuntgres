@@ -42,7 +42,7 @@ func TestPLpgSQLCursorBackwardCapability(t *testing.T) {
 		{"union_distinct", &plan.SetNode{Operation: "union"}, nil, false},
 		{"view_scan", scan, &Source{Kind: SourceMaterialized, NestedRoot: scan, NestedInputs: &Source{}}, true},
 		{"view_aggregate", scan, &Source{Kind: SourceMaterialized, NestedRoot: &plan.AggregateNode{}, NestedInputs: &Source{}}, false},
-		{"input_bridge", scan, &Source{Input: &Source{NestedRoot: singleton}}, false},
+		{"input_bridge", scan, &Source{Kind: SourceLayout, Input: &Source{NestedRoot: singleton}}, false},
 		{"foreign_cached", scan, &Source{Foreign: &ForeignQuerySource{}, Kind: SourceMaterialized}, false},
 		{"unknown", plan.QuerySchema{}, nil, false},
 	}

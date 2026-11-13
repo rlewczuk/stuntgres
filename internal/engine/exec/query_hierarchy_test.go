@@ -185,8 +185,8 @@ func newHierarchyFixture(t *testing.T, locks *LockContext) *hierarchyFixture {
 	}, ExportValue: func(_ context.Context, v sqltype.Value, _ sqltype.OutputEnvironment) (driver.Value, error) {
 		return v.Integer()
 	}}
-	f.foreign = &Source{Ref: foreign, Foreign: remote, Anonymous: [][]sqltype.Value{}}
-	f.source = &Source{Ref: parent, View: view, Host: f.host, Locks: locks, Inheritance: []InheritanceQuerySegment{
+	f.foreign = &Source{Kind: SourceAnonymous, Ref: foreign, Foreign: remote, Anonymous: [][]sqltype.Value{}}
+	f.source = &Source{Kind: SourceInheritance, Ref: parent, View: view, Host: f.host, Locks: locks, Inheritance: []InheritanceQuerySegment{
 		{Leaf: Leaf{Ref: local, Relation: &catalog.Relation{ObjectAddress: local.Address, ObjectName: "local", RelationKind: catalog.TableRelation, Columns: physical}, Storage: &storage.Relation{Versions: rows}}, Prefix: f.local, Layout: []int{1, 0}, Scratch: make([]sqltype.Value, 2)},
 		{Leaf: Leaf{Ref: foreign, Relation: &catalog.Relation{ObjectAddress: foreign.Address, ObjectName: "remote", RelationKind: catalog.ForeignRelation, Columns: physical}}, Prefix: f.foreign, Layout: []int{1, 0}, Scratch: make([]sqltype.Value, 2)},
 	}}

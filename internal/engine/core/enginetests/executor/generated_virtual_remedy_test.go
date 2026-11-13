@@ -42,7 +42,7 @@ func TestGeneratedVirtualOccurrenceAliasesAndOuterFrame(t *testing.T) {
 	column := plan.ColumnExpr{Info: expr.Info{Usage: typ.Usage()}, Scope: 1, Frame: 4, Slot: 1, Virtual: probe, RowWidth: 2, QueryOccurrence: 1}
 	// Local aliases 0/1 map to global physical ordinals 3/7 under locks.
 	physical := &exec.Source{Occurrence: 3}
-	state := &exec.State{Source: &exec.Source{Sources: []*exec.Source{{Input: physical}, {Occurrence: 7}}}, IdentityReads: true}
+	state := &exec.State{Source: &exec.Source{Sources: []*exec.Source{{Kind: exec.SourceLayout, Input: physical}, {Occurrence: 7}}}, IdentityReads: true}
 	outer := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 4, Row: []sqltype.Value{sqltype.Null(typ), sqltype.Null(typ)}, Query: state, QueryOccurrences: []int{3, 7}, QueryProvenance: []int{exec.AbsentQueryIndex, 0}}}
 	inner := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 8, Outer: &outer, QueryOccurrences: []int{3, 7}, QueryProvenance: []int{0, exec.AbsentQueryIndex}}}
 	value, err := column.Eval(&inner)
@@ -221,8 +221,8 @@ func TestGeneratedVirtualJoinIdentityBeforeMerge(t *testing.T) {
 		calls := 0
 		probe := generatedOccurrenceProbe{Info: expr.Info{Usage: typ.Usage()}, calls: &calls, value: one}
 		column := plan.ColumnExpr{Info: expr.Info{Usage: typ.Usage()}, Scope: 1, Frame: 1, Slot: 2, Virtual: probe, RowStart: 1, RowWidth: 2, QueryOccurrence: 2}
-		left := &exec.Source{Anonymous: [][]sqltype.Value{{one}}, Occurrence: 0}
-		right := &exec.Source{Anonymous: [][]sqltype.Value{}, Occurrence: 1}
+		left := &exec.Source{Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{{one}}, Occurrence: 0}
+		right := &exec.Source{Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{}, Occurrence: 1}
 		if present {
 			right.Anonymous = [][]sqltype.Value{{sqltype.Null(typ), sqltype.Null(typ)}}
 		}

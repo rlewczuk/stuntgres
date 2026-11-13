@@ -167,70 +167,93 @@ func TestPartitionPruningProof(t *testing.T) {
 }
 
 func TestPlannerSettingsPruningSelection(t *testing.T) {
-	for _, kind := range []string{"range","list","default","hash"} {
-		t.Run(kind,func(t *testing.T) {
-			p,column,boolean:=pruningProofFixture(t)
-			parent:=*p.named
-			state:=catalog.NewState(1)
-			for address,d:=range p.view.Descriptors() { state.SetDescriptor(address,d) }
-			for key,address:=range p.view.Names() { state.BindName(key,address) }
-			physical:=parent
+	for _, kind := range []string{"range", "list", "default", "hash"} {
+		t.Run(kind, func(t *testing.T) {
+			p, column, boolean := pruningProofFixture(t)
+			parent := *p.named
+			state := catalog.NewState(1)
+			for address, d := range p.view.Descriptors() {
+				state.SetDescriptor(address, d)
+			}
+			for key, address := range p.view.Names() {
+				state.BindName(key, address)
+			}
+			physical := parent
 			physical.ObjectAddress.ObjectID++
-			physical.ObjectName="p_child"
-			one,_:=sqltype.Integer(column.Usage.Type,1)
-			ten,_:=sqltype.Integer(column.Usage.Type,10)
-			twenty,_:=sqltype.Integer(column.Usage.Type,20)
+			physical.ObjectName = "p_child"
+			one, _ := sqltype.Integer(column.Usage.Type, 1)
+			ten, _ := sqltype.Integer(column.Usage.Type, 10)
+			twenty, _ := sqltype.Integer(column.Usage.Type, 20)
 			// The fixture must capture the same real support declarations as
 			// partition binding, including ordering for RANGE/LIST membership.
-			class,ok:=p.view.UniqueDefaultIndexClass(403,column.Usage.Type); if !ok { t.Fatal("missing ordering class") }
-			ordering,err:=routine.BindIndexOrdering(p.view,column.Usage,class); if err!=nil { t.Fatal(err) }
-			key:=catalog.PartitionKeyEntry{Attribute:1,Usage:column.Usage,Class:class,Comparison:ordering}
-			if kind=="hash" {
-				class,ok=p.view.UniqueDefaultIndexClass(405,column.Usage.Type); if !ok { t.Fatal("missing hash class") }
-				hash,err:=routine.BindPartitionHash(p.view,column.Usage,class); if err!=nil { t.Fatal(err) }
-				key.Class,key.Hash=class,hash
+			class, ok := p.view.UniqueDefaultIndexClass(403, column.Usage.Type)
+			if !ok {
+				t.Fatal("missing ordering class")
 			}
-			parent.Partition=&catalog.PartitionDefinition{Keys:[]catalog.PartitionKeyEntry{key},Children:[]ids.ObjectAddress{physical.Address()}}
-			physical.Membership=&catalog.PartitionMembership{Parent:parent.Address()}
+			ordering, err := routine.BindIndexOrdering(p.view, column.Usage, class)
+			if err != nil {
+				t.Fatal(err)
+			}
+			key := catalog.PartitionKeyEntry{Attribute: 1, Usage: column.Usage, Class: class, Comparison: ordering}
+			if kind == "hash" {
+				class, ok = p.view.UniqueDefaultIndexClass(405, column.Usage.Type)
+				if !ok {
+					t.Fatal("missing hash class")
+				}
+				hash, err := routine.BindPartitionHash(p.view, column.Usage, class)
+				if err != nil {
+					t.Fatal(err)
+				}
+				key.Class, key.Hash = class, hash
+			}
+			parent.Partition = &catalog.PartitionDefinition{Keys: []catalog.PartitionKeyEntry{key}, Children: []ids.ObjectAddress{physical.Address()}}
+			physical.Membership = &catalog.PartitionMembership{Parent: parent.Address()}
 			switch kind {
 			case "range":
-				parent.Partition.Strategy=parser.PartitionRange
-				physical.Membership.Lower=[]catalog.PartitionDatum{{Value:ten}}
-				physical.Membership.Upper=[]catalog.PartitionDatum{{Value:twenty}}
+				parent.Partition.Strategy = parser.PartitionRange
+				physical.Membership.Lower = []catalog.PartitionDatum{{Value: ten}}
+				physical.Membership.Upper = []catalog.PartitionDatum{{Value: twenty}}
 			case "list":
-				parent.Partition.Strategy=parser.PartitionList
-				physical.Membership.Values=[]catalog.PartitionDatum{{Value:ten}}
+				parent.Partition.Strategy = parser.PartitionList
+				physical.Membership.Values = []catalog.PartitionDatum{{Value: ten}}
 			case "default":
-				parent.Partition.Strategy=parser.PartitionList
-				physical.Membership.DefaultBound=true
-				sibling:=physical; sibling.ObjectAddress.ObjectID++; sibling.ObjectName="p_sibling"
-				sibling.Membership=&catalog.PartitionMembership{Parent:parent.Address(),Strategy:parser.PartitionList,Values:[]catalog.PartitionDatum{{Value:one}}}
-				parent.Partition.Children=append(parent.Partition.Children,sibling.Address())
-				state.SetDescriptor(sibling.Address(),&sibling)
+				parent.Partition.Strategy = parser.PartitionList
+				physical.Membership.DefaultBound = true
+				sibling := physical
+				sibling.ObjectAddress.ObjectID++
+				sibling.ObjectName = "p_sibling"
+				sibling.Membership = &catalog.PartitionMembership{Parent: parent.Address(), Strategy: parser.PartitionList, Values: []catalog.PartitionDatum{{Value: one}}}
+				parent.Partition.Children = append(parent.Partition.Children, sibling.Address())
+				state.SetDescriptor(sibling.Address(), &sibling)
 			case "hash":
-				parent.Partition.Strategy=parser.PartitionHash
-				physical.Membership.Modulus=2
-				physical.Membership.Remainder=1
+				parent.Partition.Strategy = parser.PartitionHash
+				physical.Membership.Modulus = 2
+				physical.Membership.Remainder = 1
 			}
-			physical.Membership.Strategy=parent.Partition.Strategy
-			state.SetDescriptor(parent.Address(),&parent)
-			state.SetDescriptor(physical.Address(),&physical)
-			view:=catalog.NewRead(nil,state)
-			source:=&exec.Source{Ref:p.ref,Anonymous:[][]sqltype.Value{{one}},Inheritance:[]exec.InheritanceQuerySegment{{Leaf:exec.Leaf{Relation:&physical}}},InheritanceEnds:[]int{1}}
-			pruner:=CapturedPruner{view:view,named:&parent,source:source,mode:"on"}
-			query:=pruningComparison(t,column,boolean,"=",1)
-			for _, mode:=range []string{"on","partition","off"} {
-				pruner.mode=mode
-				for _, membership:=range []bool{true,false} {
-					selected,err:=pruner.Select(context.Background(),p.evaluation,query,membership)
+			physical.Membership.Strategy = parent.Partition.Strategy
+			state.SetDescriptor(parent.Address(), &parent)
+			state.SetDescriptor(physical.Address(), &physical)
+			view := catalog.NewRead(nil, state)
+			source := &exec.Source{Kind: exec.SourceAnonymous, Ref: p.ref, Anonymous: [][]sqltype.Value{{one}}, Inheritance: []exec.InheritanceQuerySegment{{Leaf: exec.Leaf{Relation: &physical}}}, InheritanceEnds: []int{1}}
+			pruner := CapturedPruner{view: view, named: &parent, source: source, mode: "on"}
+			query := pruningComparison(t, column, boolean, "=", 1)
+			for _, mode := range []string{"on", "partition", "off"} {
+				pruner.mode = mode
+				for _, membership := range []bool{true, false} {
+					selected, err := pruner.Select(context.Background(), p.evaluation, query, membership)
 					want := exec.QueryBranchSelection{Applied: membership}
-					if err!=nil || !reflect.DeepEqual(selected,want) { t.Fatalf("mode=%s membership=%t selected=%+v want=%+v err=%v",mode,membership,selected,want,err) }
+					if err != nil || !reflect.DeepEqual(selected, want) {
+						t.Fatalf("mode=%s membership=%t selected=%+v want=%+v err=%v", mode, membership, selected, want, err)
+					}
 				}
 			}
 			// Constraint-only coverage below deliberately has no membership:
 			// a bound must not hide an independently forbidden CHECK proof.
-			ctx,cancel:=context.WithCancel(context.Background()); cancel()
-			if _,err:=pruner.Select(ctx,p.evaluation,query,false); !errors.Is(err,context.Canceled) { t.Fatal(err) }
+			ctx, cancel := context.WithCancel(context.Background())
+			cancel()
+			if _, err := pruner.Select(ctx, p.evaluation, query, false); !errors.Is(err, context.Canceled) {
+				t.Fatal(err)
+			}
 		})
 	}
 	for _, topology := range []string{"ordinary", "only-child", "inherited"} {
@@ -267,7 +290,7 @@ func TestPlannerSettingsPruningSelection(t *testing.T) {
 					if fact == "false" {
 						query = plan.LiteralExpr{Info: expr.Info{Usage: boolean.Usage()}, Value: sqltype.Boolean(boolean, false)}
 					}
-					source := &exec.Source{Ref: p.ref, Anonymous: make([][]sqltype.Value, 3)}
+					source := &exec.Source{Kind: exec.SourceAnonymous, Ref: p.ref, Anonymous: make([][]sqltype.Value, 3)}
 					if topology == "inherited" {
 						// Exact nonadjacent retained intervals prove the parent's
 						// occurrence and the unconstrained trailing sibling survive.
@@ -308,37 +331,39 @@ func TestPlannerSettingsPruningSelection(t *testing.T) {
 }
 
 func TestPartitionPruningEmptySegments(t *testing.T) {
-	for _,tc:=range []struct{
-		name,mode string
-		excluded []int
-		want exec.QueryBranchSelection
+	for _, tc := range []struct {
+		name, mode string
+		excluded   []int
+		want       exec.QueryBranchSelection
 	}{
-		{"before_and_after_first_exclusion","on",[]int{3,5},exec.QueryBranchSelection{Applied:true,Intervals:[]exec.QueryBranchInterval{{Start:0,End:2},{Start:4,End:6}},EmptySegments:[]int{0,2,4,7}}},
-		{"unpruned_zero_value","on",nil,exec.QueryBranchSelection{}},
-		{"off_zero_value","off",[]int{3,5},exec.QueryBranchSelection{}},
-		{"first_exclusion_empty","on",[]int{0},exec.QueryBranchSelection{Applied:true,Intervals:[]exec.QueryBranchInterval{{Start:0,End:6}},EmptySegments:[]int{2,4,5,7}}},
-		{"only_selected_empty","on",[]int{1,3,6},exec.QueryBranchSelection{Applied:true,EmptySegments:[]int{0,2,4,5,7}}},
+		{"before_and_after_first_exclusion", "on", []int{3, 5}, exec.QueryBranchSelection{Applied: true, Intervals: []exec.QueryBranchInterval{{Start: 0, End: 2}, {Start: 4, End: 6}}, EmptySegments: []int{0, 2, 4, 7}}},
+		{"unpruned_zero_value", "on", nil, exec.QueryBranchSelection{}},
+		{"off_zero_value", "off", []int{3, 5}, exec.QueryBranchSelection{}},
+		{"first_exclusion_empty", "on", []int{0}, exec.QueryBranchSelection{Applied: true, Intervals: []exec.QueryBranchInterval{{Start: 0, End: 6}}, EmptySegments: []int{2, 4, 5, 7}}},
+		{"only_selected_empty", "on", []int{1, 3, 6}, exec.QueryBranchSelection{Applied: true, EmptySegments: []int{0, 2, 4, 5, 7}}},
 	} {
-		t.Run(tc.name,func(t *testing.T) {
-			p,column,boolean:=pruningProofFixture(t)
-			source:=&exec.Source{Ref:p.ref,Anonymous:make([][]sqltype.Value,6),InheritanceEnds:[]int{0,2,2,4,4,4,6,6}}
-			for i:=range source.InheritanceEnds {
-				physical:=*p.named
-				physical.ObjectAddress.ObjectID+=ids.OID(i+1)
-				physical.Inheritance=&catalog.TableInheritance{Parents:[]catalog.InheritanceParent{{Relation:p.named.Address(),Seqno:1}}}
-				for _,excluded:=range tc.excluded {
-					if i==excluded {
-						checkColumn:=column
-						checkColumn.Origin.Address=physical.Address()
-						checkColumn.Origin.Address.SubID=1
-						physical.Constraints.Check=[]catalog.CheckConstraint{{Expression:pruningComparison(t,checkColumn,boolean,">=",10)}}
+		t.Run(tc.name, func(t *testing.T) {
+			p, column, boolean := pruningProofFixture(t)
+			source := &exec.Source{Kind: exec.SourceAnonymous, Ref: p.ref, Anonymous: make([][]sqltype.Value, 6), InheritanceEnds: []int{0, 2, 2, 4, 4, 4, 6, 6}}
+			for i := range source.InheritanceEnds {
+				physical := *p.named
+				physical.ObjectAddress.ObjectID += ids.OID(i + 1)
+				physical.Inheritance = &catalog.TableInheritance{Parents: []catalog.InheritanceParent{{Relation: p.named.Address(), Seqno: 1}}}
+				for _, excluded := range tc.excluded {
+					if i == excluded {
+						checkColumn := column
+						checkColumn.Origin.Address = physical.Address()
+						checkColumn.Origin.Address.SubID = 1
+						physical.Constraints.Check = []catalog.CheckConstraint{{Expression: pruningComparison(t, checkColumn, boolean, ">=", 10)}}
 					}
 				}
-				source.Inheritance=append(source.Inheritance,exec.InheritanceQuerySegment{Leaf:exec.Leaf{Relation:&physical}})
+				source.Inheritance = append(source.Inheritance, exec.InheritanceQuerySegment{Leaf: exec.Leaf{Relation: &physical}})
 			}
-			pruner:=CapturedPruner{view:p.view,named:p.named,source:source,mode:tc.mode}
-			got,err:=pruner.Select(context.Background(),p.evaluation,pruningComparison(t,column,boolean,"=",1),false)
-			if err!=nil||!reflect.DeepEqual(got,tc.want) {t.Fatalf("selected physical empties %+v want %+v: %v",got,tc.want,err)}
+			pruner := CapturedPruner{view: p.view, named: p.named, source: source, mode: tc.mode}
+			got, err := pruner.Select(context.Background(), p.evaluation, pruningComparison(t, column, boolean, "=", 1), false)
+			if err != nil || !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("selected physical empties %+v want %+v: %v", got, tc.want, err)
+			}
 		})
 	}
 }

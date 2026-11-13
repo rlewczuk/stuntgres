@@ -306,7 +306,7 @@ func TestOrderedSetAggregateGroupFrameAndPublication(t *testing.T) {
 				boolean, _ := engine.New().CatalogRead().LookupType(sqltype.Bool)
 				root.Child = &plan.FilterNode{QuerySchema: aggregate.QuerySchema, Child: aggregate, Predicate: plan.LiteralExpr{Info: expr.Info{Usage: boolean.Usage()}, Value: sqltype.Boolean(boolean, false)}}
 			}
-			owned := &exec.Source{Anonymous: [][]sqltype.Value{{sqltype.Null(p.InputType())}}, Flat: []sqltype.Value{sqltype.Null(p.InputType())}}
+			owned := &exec.Source{Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{{sqltype.Null(p.InputType())}}, Flat: []sqltype.Value{sqltype.Null(p.InputType())}}
 			source := &exec.Source{Sources: []*exec.Source{owned}}
 			rows, count, err := exec.Finalize(execution, root, source, nil)
 			if phase == "having" {

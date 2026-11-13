@@ -159,7 +159,7 @@ func newInvocationUnitFixture(t *testing.T, parameterAware bool) *invocationUnit
 			},
 		}
 		f.owner.Add(foreign)
-		f.sources = append(f.sources, &Source{Foreign: foreign})
+		f.sources = append(f.sources, &Source{Kind: SourceAnonymous, Foreign: foreign})
 		f.providers = append(f.providers, provider)
 	}
 	f.state = State{Source: &Source{Sources: f.sources}, SourceMode: SourceBorrowed, AsyncAppend: true, asyncCaptured: true}

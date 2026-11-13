@@ -54,7 +54,7 @@ func timeBoundSource(t *testing.T) (*plan.ProjectNode, *exec.Source) {
 	for i := range rows {
 		rows[i] = captured.Row(i % captured.Count())
 	}
-	return query.Root.(*plan.ProjectNode), &exec.Source{View: captured.View, Ref: captured.Ref, Anonymous: rows}
+	return query.Root.(*plan.ProjectNode), &exec.Source{Kind: exec.SourceAnonymous, View: captured.View, Ref: captured.Ref, Anonymous: rows}
 }
 
 func timeArgument(t *testing.T, leaf *plan.SourceNode, millis float64) *plan.SourceNode {
@@ -338,14 +338,14 @@ func TestSystemTimeNestedAggregateDeadline(t *testing.T) {
 			for i := range rows {
 				rows[i] = captured.Row(i % captured.Count())
 			}
-			raw := &exec.Source{View: captured.View, Ref: captured.Ref, Anonymous: rows}
+			raw := &exec.Source{Kind: exec.SourceAnonymous, View: captured.View, Ref: captured.Ref, Anonymous: rows}
 			// The policy's captured relation is distinct from the RLS occurrence,
 			// so demanding the genuine subquery cannot recurse into its own policy.
 			inputRows := rows
 			if mode == "borrowed_producer" {
 				inputRows = rows[:64]
 			}
-			input := &exec.Source{View: captured.View, Ref: captured.Ref, Anonymous: inputRows}
+			input := &exec.Source{Kind: exec.SourceAnonymous, View: captured.View, Ref: captured.Ref, Anonymous: inputRows}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			primary := errors.New("genuine nested aggregate argument failure")
@@ -608,7 +608,7 @@ func timePhysicalDeadline(t *testing.T) {
 		source.RLS = &exec.RLSProgram{Groups: []exec.RLSRuntimeGroup{{Permissive: []exec.RLSRuntimeClause{{Expression: policy}}}}}
 		input := source
 		if nested {
-			input = &exec.Source{View: source.View, Ref: source.Ref, Input: source, Layout: []int{0, 1, 2}, Scratch: make([]sqltype.Value, 3)}
+			input = &exec.Source{Kind: exec.SourceLayout, View: source.View, Ref: source.Ref, Input: source, Layout: []int{0, 1, 2}, Scratch: make([]sqltype.Value, 3)}
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		leaf := query.Root.(*plan.ProjectNode).Child.(*plan.SourceNode)

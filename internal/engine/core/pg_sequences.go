@@ -47,7 +47,7 @@ func (e *Engine) capturePGSequencesLocked(scope *StatementScope, ref ids.ObjectR
 	for _, address := range addresses {
 		provider.Refs = append(provider.Refs, e.Catalog.Domain.Ref(base.Epoch(), address))
 	}
-	return &exec.Source{Ref: ref, Anonymous: rows, PGSequences: provider}, nil
+	return &exec.Source{Kind: exec.SourceAnonymous, Ref: ref, Anonymous: rows, PGSequences: provider}, nil
 }
 
 // CompletePGSequence fills a pg_sequences row's last_value: it acquires the

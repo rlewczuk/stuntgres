@@ -49,6 +49,7 @@ planning from evaluating runtime-only work.
 
 ## Invariants
 
+- A `Source` has one `Kind`, set where its payload is set. Only `Close` and a producer that materializes its own output change it. `Count` and `Row` switch on it and do not inspect payload fields to choose a case.
 - No package-owned mutex. Host bodies and the lock manager own locks/waits;
   manager mutexes never nest under `Engine.Mu`.
 - Captured snapshots/catalogs and published trees are immutable. Stable isolation

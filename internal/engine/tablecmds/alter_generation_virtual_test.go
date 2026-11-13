@@ -76,7 +76,7 @@ func TestAlterGeneratedExpressionCapturedVirtual(t *testing.T) {
 	defer current.Close()
 	// The persisted view exposes its original two slots even though the current
 	// recipe needs the third physical input. Its captured raw source owns that input.
-	bridge := &exec.Source{Input: current, Layout: []int{0, 1}, Scratch: make([]sqltype.Value, 2), Occurrence: 0}
+	bridge := &exec.Source{Kind: exec.SourceLayout, Input: current, Layout: []int{0, 1}, Scratch: make([]sqltype.Value, 2), Occurrence: 0}
 	evaluate := func(source *exec.Source, want int64, latest [][]sqltype.Value) {
 		t.Helper()
 		state := &exec.State{Source: source, IdentityReads: true}

@@ -22,7 +22,7 @@ func CaptureQueryPrefix(catalogView catalog.Read, view *visibility.View, ref ids
 	if pin == nil {
 		return nil, errors.New("stuntgres: visibility view is released")
 	}
-	source := &exec.Source{Ref: ref, View: pin, Inheritance: make([]exec.InheritanceQuerySegment, 0)}
+	source := &exec.Source{Kind: exec.SourceInheritance, Ref: ref, View: pin, Inheritance: make([]exec.InheritanceQuerySegment, 0)}
 	err := PhysicalDescendants(catalogView, parent, func(leaf *catalog.Relation) error {
 		childRef := ref.Domain().Ref(ref.Epoch, leaf.Address())
 		physical := exec.Leaf{Ref: childRef, Relation: leaf, Storage: view.Data().GenerationAt(leaf.Address())}

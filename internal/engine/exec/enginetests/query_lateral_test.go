@@ -181,8 +181,8 @@ func lateralInvocationIdentity(t *testing.T) {
 	domain := new(ids.Domain)
 	ancestorRef := domain.Ref(1, ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 23000})
 	localRef := domain.Ref(1, ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 23001})
-	ancestor := &exec.Source{Ref: ancestorRef, Occurrence: 7, Anonymous: [][]sqltype.Value{{}}}
-	local := &exec.Source{Ref: localRef, Occurrence: 8, Anonymous: [][]sqltype.Value{{}}}
+	ancestor := &exec.Source{Kind: exec.SourceAnonymous, Ref: ancestorRef, Occurrence: 7, Anonymous: [][]sqltype.Value{{}}}
+	local := &exec.Source{Kind: exec.SourceAnonymous, Ref: localRef, Occurrence: 8, Anonymous: [][]sqltype.Value{{}}}
 	state := exec.State{Source: &exec.Source{Sources: []*exec.Source{ancestor, local}}, Frame: 1, IdentityReads: true}
 	state.Invocation = &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1, Query: &state, QueryOccurrences: []int{7}, QueryProvenance: []int{0}}}
 	first := plan.SystemAttributeExpr{SubID: -6, Info: expr.Info{Usage: oid.Usage(), Property: expr.Properties{RowDependent: true}}, Owner: ancestorRef, Scope: 1, Frame: 1, QueryOccurrence: 1}
@@ -343,7 +343,7 @@ func lateralInvocationFixture(t *testing.T) (*exec.Source, *exec.State, *lateral
 	}
 	probe := &lateralInvocationProducer{Expr: plan.ColumnExpr{Info: expr.Info{Usage: integer.Usage(), Property: expr.Properties{RowDependent: true}}, Scope: 1, Frame: 1, Slot: 0}}
 	project := &plan.ProjectNode{QuerySchema: schema, Child: &plan.SourceNode{QuerySchema: schema}, Expressions: []expr.Expr{probe}, Frame: 1}
-	inputs := &exec.Source{Anonymous: rows}
+	inputs := &exec.Source{Kind: exec.SourceAnonymous, Anonymous: rows}
 	source := &exec.Source{Kind: exec.SourceMaterialized, FlatWidth: 1, NestedRoot: project, NestedInputs: inputs, Lineage: &exec.QueryLockLineage{Root: project, Inputs: inputs, Stage: &exec.Source{Kind: exec.SourceMaterialized}}}
 	return source, &exec.State{Source: source, SourceMode: exec.SourceBorrowed}, probe
 }
@@ -432,7 +432,7 @@ func lateralInvocationPresence(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, present := range []bool{false, true} {
-		local := &exec.Source{Anonymous: [][]sqltype.Value{{}, {}}}
+		local := &exec.Source{Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{{}, {}}}
 		inputs := &exec.Source{Sources: []*exec.Source{local}}
 		state := &exec.State{Source: inputs, SourceMode: exec.SourceBorrowed, Frame: 7}
 		prefix := &exec.Context{EvalFrame: exec.EvalFrame{Scope: 1, Frame: 7, PresenceSlots: []int{1}, Presence: []bool{present}}}

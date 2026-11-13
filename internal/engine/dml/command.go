@@ -114,7 +114,7 @@ func (c *Command) CaptureSource(ctx context.Context, dataView *visibility.View, 
 	if pin == nil {
 		return nil, errors.New("stuntgres: visibility view is released")
 	}
-	source := &exec.Source{Ref: b.Ref, View: pin, Inheritance: make([]exec.InheritanceQuerySegment, 0, len(c.InheritedTargets)+1)}
+	source := &exec.Source{Kind: exec.SourceInheritance, Ref: b.Ref, View: pin, Inheritance: make([]exec.InheritanceQuerySegment, 0, len(c.InheritedTargets)+1)}
 	root := exec.Leaf{Ref: b.Ref, Relation: b.Relation, Storage: b.Storage, Only: true}
 	for i := 0; i <= len(c.InheritedTargets); i++ {
 		target := root

@@ -51,7 +51,7 @@ func TestQueryCTEMandatoryPhysicalFrontier(t *testing.T) {
 	}
 	storedInputs := &Source{Sources: []*Source{unmarked, marked}}
 	stored := &Source{NestedRoot: &plan.ProjectNode{Child: &plan.AggregateNode{Child: &plan.SourceNode{Occurrence: 1}}}, NestedInputs: storedInputs}
-	adapter := &Source{Input: stored}
+	adapter := &Source{Kind: SourceLayout, Input: stored}
 	if !QueryHasMandatoryPhysicalFrontier(&plan.SourceNode{}, adapter) {
 		t.Fatal("stored adapter lost nestedInputs occurrence mapping")
 	}

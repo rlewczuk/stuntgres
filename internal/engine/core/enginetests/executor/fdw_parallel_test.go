@@ -35,7 +35,7 @@ func TestFDWParallelConcurrentExecution(t *testing.T) {
 	}}
 	owner := &exec.ForeignScanOwner{}
 	owner.Add(f)
-	source := &exec.Source{Ref: captured.Ref, Anonymous: [][]sqltype.Value{}, Foreign: f}
+	source := &exec.Source{Kind: exec.SourceAnonymous, Ref: captured.Ref, Anonymous: [][]sqltype.Value{}, Foreign: f}
 	ctx, _, join := parallelTestStart(t, func(ctx context.Context) parallelTestOutcome {
 		r, n, e := exec.FinalizeSelect(ctx, query.Root, source, nil, 2)
 		return parallelTestOutcome{r, n, e}

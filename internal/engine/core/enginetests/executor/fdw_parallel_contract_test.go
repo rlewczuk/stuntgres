@@ -93,7 +93,7 @@ func fdwContractFixture(t *testing.T, q string) (*plan.Query, *exec.Source, *fdw
 	}}
 	owner := &exec.ForeignScanOwner{}
 	owner.Add(f)
-	return query, &exec.Source{Ref: captured.Ref, Anonymous: [][]sqltype.Value{}, Foreign: f}, w
+	return query, &exec.Source{Kind: exec.SourceAnonymous, Ref: captured.Ref, Anonymous: [][]sqltype.Value{}, Foreign: f}, w
 }
 func fdwContractBalanced(t *testing.T, w *fdwContractWrapper) {
 	t.Helper()

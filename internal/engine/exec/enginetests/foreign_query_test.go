@@ -110,7 +110,7 @@ func queryUnitTree(t *testing.T, p *queryUnitProvider, zero bool) (*exec.State, 
 			f.Request.RequiredAttributes = []int32{1}
 		}
 		owner.Add(f)
-		root.Sources[i] = &exec.Source{Ref: ref, Foreign: f, Anonymous: [][]sqltype.Value{}}
+		root.Sources[i] = &exec.Source{Kind: exec.SourceAnonymous, Ref: ref, Foreign: f, Anonymous: [][]sqltype.Value{}}
 		nodes[i] = &plan.SourceNode{QuerySchema: columns, Ref: ref, Occurrence: i, PresenceSlot: i + 1}
 	}
 	joined := append(append([]catalog.Column{}, columns...), columns...)
@@ -245,7 +245,9 @@ func TestFDWQueryAdmissionBarriers(t *testing.T) {
 		{"handler", func(s *exec.State, _ *plan.JoinNode) { s.Source.Sources[1].Foreign.Request.HandlerOID++ }},
 		{"role", func(s *exec.State, _ *plan.JoinNode) { s.Source.Sources[1].Foreign.Request.RoleOID++ }},
 		{"rls_denied", func(s *exec.State, _ *plan.JoinNode) { s.Source.Sources[0].RlsDenied = true }},
-		{"stored_boundary", func(s *exec.State, _ *plan.JoinNode) { s.Source.Sources[0].Input = &exec.Source{} }},
+		{"stored_boundary", func(s *exec.State, _ *plan.JoinNode) {
+			s.Source.Sources[0].Input, s.Source.Sources[0].Kind = &exec.Source{}, exec.SourceLayout
+		}},
 		{"identity", func(s *exec.State, _ *plan.JoinNode) { s.IdentityReads = true }},
 		{"correlated", func(_ *exec.State, n *plan.JoinNode) { n.CorrelatedRight = true }},
 	} {

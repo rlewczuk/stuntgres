@@ -188,6 +188,6 @@ func queryCreateBoundSource(t *testing.T, e *core.Engine, width int) (*plan.Proj
 			rows[j][i], _ = sqltype.Integer(usage.Type, int64(j+1))
 		}
 	}
-	source := &exec.Source{Anonymous: rows}
+	source := &exec.Source{Kind: exec.SourceAnonymous, Anonymous: rows}
 	return &plan.ProjectNode{QuerySchema: schema, Child: &plan.SourceNode{QuerySchema: schema}, Expressions: expressions, Frame: 1}, source
 }

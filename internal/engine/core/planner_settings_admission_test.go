@@ -308,6 +308,7 @@ func TestPlannerSettingsRoutineAdmission(t *testing.T) {
 			one, _ := sqltype.Integer(integer, 1)
 			two, _ := sqltype.Integer(integer, 2)
 			parent.Source.Anonymous = [][]sqltype.Value{{one}, {one}, {two}, {sqltype.Null(integer)}}
+			parent.Source.Kind = exec.SourceAnonymous
 			grouping, bindErr := sqltype.BindGrouping(integer.Usage())
 			if bindErr != nil {
 				t.Fatal(bindErr)

@@ -137,7 +137,7 @@ func TestQueryTiesBorrowedBoundaryAndComparisonFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	source := &exec.Source{Input: &exec.Source{Anonymous: [][]sqltype.Value{{one}, {two}, {one}}}, Layout: []int{0}, Scratch: make([]sqltype.Value, 1)}
+	source := &exec.Source{Kind: exec.SourceLayout, Input: &exec.Source{Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{{one}, {two}, {one}}}, Layout: []int{0}, Scratch: make([]sqltype.Value, 1)}
 	child := exec.Stage{Source: source, Selection: []int{0, 1, 2}}
 	keys := []plan.SortKey{{Slot: 0, Cache: -1, Comparison: comparison}}
 	boundary := make([]sqltype.Value, 1)

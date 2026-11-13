@@ -168,7 +168,7 @@ func TestRLSSourceGuard(t *testing.T) {
 	visible := []sqltype.Value{sqltype.Null(d.Columns[0].Usage.Type), value}
 	hidden := []sqltype.Value{sqltype.Null(d.Columns[0].Usage.Type), sqltype.Null(d.Columns[1].Usage.Type)}
 	p := &exec.RLSProgram{Groups: []exec.RLSRuntimeGroup{{Permissive: []exec.RLSRuntimeClause{{Expression: allowed.Expression()}}}}}
-	source := &exec.Source{Anonymous: [][]sqltype.Value{visible, hidden}, RLS: p}
+	source := &exec.Source{Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{visible, hidden}, RLS: p}
 	defer source.Close()
 	stage, err := exec.OpenNode(context.Background(), &exec.State{Source: source}, &plan.SourceNode{QuerySchema: d.Columns})
 	if err != nil {

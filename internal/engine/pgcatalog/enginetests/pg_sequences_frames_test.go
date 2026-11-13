@@ -64,7 +64,7 @@ func TestPGSequencesAdmissionFrames(t *testing.T) {
 					source := &exec.Source{NestedRoot: project, NestedInputs: leaf}
 					exec.AdmitPGSequencesSource(source, predicate, 1)
 				case "stored_input":
-					source := &exec.Source{Input: leaf, Layout: []int{1}}
+					source := &exec.Source{Kind: exec.SourceLayout, Input: leaf, Layout: []int{1}}
 					exec.AdmitPGSequencesSource(source, predicate, 1)
 				}
 				if len(provider.Predicates) != 0 {
@@ -99,7 +99,7 @@ func TestPGSequencesAdmissionLocalFrames(t *testing.T) {
 				source := &exec.Source{NestedRoot: project, NestedInputs: leaf}
 				exec.AdmitPGSequencesSource(source, plan.NullTestExpr{Child: column}, 1)
 			case "stored_input":
-				source := &exec.Source{Input: leaf, Layout: []int{1, 0}}
+				source := &exec.Source{Kind: exec.SourceLayout, Input: leaf, Layout: []int{1, 0}}
 				exec.AdmitPGSequencesSource(source, plan.NullTestExpr{Child: column}, 1)
 			}
 			if len(provider.Predicates) != 1 {

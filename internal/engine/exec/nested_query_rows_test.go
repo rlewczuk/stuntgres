@@ -37,7 +37,7 @@ func queryLoopCTELifetime(t *testing.T) {
 	column := plan.ColumnExpr{Info: expr.Info{Usage: integer.Usage(), Property: expr.Properties{RowDependent: true}}, Scope: 1, Frame: 1, Slot: 0}
 	inner := &plan.ProjectNode{QuerySchema: schema, Child: &plan.SourceNode{QuerySchema: schema}, Expressions: []expr.Expr{column}, Frame: 1}
 	definition := &plan.CTEDefinition{Owner: 1, Query: &plan.Query{Root: inner}, References: 2}
-	source := &Source{Anonymous: [][]sqltype.Value{{one}, {two}}}
+	source := &Source{Kind: SourceAnonymous, Anonymous: [][]sqltype.Value{{one}, {two}}}
 	parent := &CTEInvocation{Frame: 9}
 	owner := &CTEInvocation{Frame: 1, Parent: parent, State: State{Source: source, SourceMode: SourceReusable}}
 	owner.State.Ctes = owner
@@ -83,7 +83,7 @@ func queryLoopCloseFailure(t *testing.T) {
 	schema := []catalog.Column{{Name: "i", Usage: integer.Usage()}}
 	value, _ := sqltype.Integer(integer, 1)
 	root := &plan.ProjectNode{QuerySchema: schema, Child: &plan.SourceNode{QuerySchema: schema}, Frame: 1, Expressions: []expr.Expr{plan.ColumnExpr{Info: expr.Info{Usage: integer.Usage()}, Scope: 1, Frame: 1, Slot: 0}}}
-	source := &Source{Anonymous: [][]sqltype.Value{{value}}}
+	source := &Source{Kind: SourceAnonymous, Anonymous: [][]sqltype.Value{{value}}}
 	opened, err := OpenNestedQueryRows(context.Background(), root, source, nil)
 	if err != nil {
 		t.Fatal(err)
