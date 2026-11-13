@@ -4,10 +4,10 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
-	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/hostroutine"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/role"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/visibility"
 )
@@ -15,7 +15,7 @@ import (
 // newDatabaseRuntime allocates only database-local execution state. Immutable
 // host provider configuration is retained; ReplaceCatalog remints the real seed
 // catalog and storage before this runtime can be registered.
-func newDatabaseRuntime(e *core.Engine, seed *core.Engine, name string, owner authorization.PrincipalRef, options ddl.CreateDatabaseOptions) *core.Engine {
+func newDatabaseRuntime(e *core.Engine, seed *core.Engine, name string, owner authorization.PrincipalRef, options schemadef.CreateDatabaseOptions) *core.Engine {
 	target := &core.Engine{Mu: e.Mu, RoleStore: e.RoleStore, Settings: e.Settings, Foreign: seed.Foreign, DatabaseName: name, DatabaseFrozenXID: 3, Statements: e.Statements, Factory: e.Factory}
 	target.WALNames = e.WALNames
 	target.TextSearchFiles = seed.TextSearchFiles

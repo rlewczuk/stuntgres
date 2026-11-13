@@ -18,7 +18,7 @@ and never owns an Engine, statement scope, mutex or publication.
   family capabilities, not another authority protocol.
 - Shared helpers pair checks with the authority's own environment, retain actual
   object references, and attach command annotations without granting publication
-  authority. Schema-level pure decisions and stagers use the same private stage.
+  authority.
 
 ## Lock rule
 

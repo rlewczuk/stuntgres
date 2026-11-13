@@ -1,9 +1,10 @@
-package ddl
+package schemadef
 
 import (
 	"fmt"
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
 
@@ -13,9 +14,9 @@ import (
 // LookupStatistics uses the ordinary statistics search policy, including explicit
 // namespace admission and exclusion of implicit temporary namespaces.
 func LookupStatistics(h interface {
-	SearchNamespaces(Authority, parser.ObjectName, ids.OID) ([]ids.ObjectAddress, error)
-	AccessView(Authority) access.View
-}, auth Authority, name parser.ObjectName) (*catalog.Statistics, error) {
+	SearchNamespaces(ddl.Authority, parser.ObjectName, ids.OID) ([]ids.ObjectAddress, error)
+	AccessView(ddl.Authority) access.View
+}, auth ddl.Authority, name parser.ObjectName) (*catalog.Statistics, error) {
 	// Namespace lookup errors in these utilities are semantic, not parser-positioned.
 	if len(name.Parts) == 2 {
 		parts := [2]parser.Identifier{name.Parts[0], name.Parts[1]}
@@ -36,15 +37,15 @@ func LookupStatistics(h interface {
 	return nil, sqlstate.New("42704", fmt.Sprintf(`statistics object "%s" does not exist`, catalog.ObjectNameText(name)))
 }
 
-func StageRenameStatistics(h StatisticsHost, auth Authority, s *parser.AlterStatisticsRename) error {
+func StageRenameStatistics(h StatisticsHost, auth ddl.Authority, s *parser.AlterStatisticsRename) error {
 	d, err := LookupStatistics(h, auth, s.Name)
 	if err != nil {
 		return err
 	}
-	if err = Check(h, auth, access.Requirement{Object: ObjectRef(h, auth, d.Address()), OwnerOnly: true, OwnerNoun: "statistics object"}); err != nil {
+	if err = ddl.Check(h, auth, access.Requirement{Object: ddl.ObjectRef(h, auth, d.Address()), OwnerOnly: true, OwnerNoun: "statistics object"}); err != nil {
 		return err
 	}
-	if err = h.CheckCreateIn(auth, ObjectRef(h, auth, d.Namespace())); err != nil {
+	if err = h.CheckCreateIn(auth, ddl.ObjectRef(h, auth, d.Namespace())); err != nil {
 		return err
 	}
 	next := *d
@@ -60,10 +61,10 @@ func StageRenameStatistics(h StatisticsHost, auth Authority, s *parser.AlterStat
 	if err = h.RecordDependencyPath(auth); err != nil {
 		return err
 	}
-	return ReplaceCommand(h.Stage(), "ALTER STATISTICS", &next)
+	return ddl.ReplaceCommand(h.Stage(), "ALTER STATISTICS", &next)
 }
 
-func StageStatisticsNamespace(h StatisticsHost, auth Authority, s *parser.AlterStatisticsSchema) error {
+func StageStatisticsNamespace(h StatisticsHost, auth ddl.Authority, s *parser.AlterStatisticsSchema) error {
 	d, err := LookupStatistics(h, auth, s.Name)
 	if err != nil {
 		return err
@@ -81,6 +82,6 @@ func StageStatisticsNamespace(h StatisticsHost, auth Authority, s *parser.AlterS
 	if _, err = StageObjectNamespace(h, auth, d, dest.Address); err != nil {
 		return err
 	}
-	RecordCommand(h.Stage(), "ALTER STATISTICS", d.Address())
+	ddl.RecordCommand(h.Stage(), "ALTER STATISTICS", d.Address())
 	return nil
 }

@@ -7,9 +7,9 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
-	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/engine/sepgsql"
 	"stuntgres/internal/engine/statistics"
 	"stuntgres/internal/parser"
@@ -29,7 +29,7 @@ func databaseCreateOwnerLocked(e *core.Engine, scope *core.StatementScope, name 
 	if err != nil {
 		return authorization.PrincipalRef{}, authorization.PrincipalRef{}, err
 	}
-	owner, err := ddl.CreateDatabaseOwner(auth.Roles, auth.State.CurrentUser, name)
+	owner, err := schemadef.CreateDatabaseOwner(auth.Roles, auth.State.CurrentUser, name)
 	return owner, auth.State.CurrentUser, err
 }
 
@@ -40,7 +40,7 @@ func ExecuteCreateDatabase(e *core.Engine, scope *core.StatementScope, statement
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
 	ctx := scope.Op.Context()
-	options, err := ddl.ParseCreateDatabaseOptions(statement.Options)
+	options, err := schemadef.ParseCreateDatabaseOptions(statement.Options)
 	if err != nil {
 		return core.Result{}, err
 	}
@@ -55,7 +55,7 @@ func ExecuteCreateDatabase(e *core.Engine, scope *core.StatementScope, statement
 		err = databaseTemplatePermissionLocked(e, scope, sourceDatabase)
 	}
 	if err == nil {
-		err = ddl.CheckCreateDatabase(statement.Name, options, func(name string) bool { return e.Cluster.Targets[name] != nil })
+		err = schemadef.CheckCreateDatabase(statement.Name, options, func(name string) bool { return e.Cluster.Targets[name] != nil })
 	}
 	if err == nil {
 		err = ctx.Err()
@@ -83,7 +83,7 @@ func ExecuteCreateDatabase(e *core.Engine, scope *core.StatementScope, statement
 		e.Mu.Lock()
 		err = databaseTemplateCurrentLocked(e, scope, source, sourceDatabase, sourceEpoch)
 		if err == nil {
-			err = ddl.CheckCreateDatabase(statement.Name, options, func(name string) bool { return e.Cluster.Targets[name] != nil })
+			err = schemadef.CheckCreateDatabase(statement.Name, options, func(name string) bool { return e.Cluster.Targets[name] != nil })
 		}
 		var lease *core.DatabaseTemplateLease
 		if err == nil {
@@ -101,7 +101,7 @@ func ExecuteCreateDatabase(e *core.Engine, scope *core.StatementScope, statement
 
 // createDatabaseTarget constructs storage privately. Only the final no-failure
 // installation below can expose a name, descriptor, target or allocator advance.
-func createDatabaseTarget(e *core.Engine, ctx context.Context, scope *core.StatementScope, name string, options ddl.CreateDatabaseOptions, admitted databaseCreateAdmission) (core.Result, error) {
+func createDatabaseTarget(e *core.Engine, ctx context.Context, scope *core.StatementScope, name string, options schemadef.CreateDatabaseOptions, admitted databaseCreateAdmission) (core.Result, error) {
 	owner, source := admitted.owner, admitted.source
 	if source == nil {
 		e.Cluster.SeedOnce.Do(func() {

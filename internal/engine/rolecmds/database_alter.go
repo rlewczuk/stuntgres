@@ -7,9 +7,9 @@ import (
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
-	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
@@ -41,10 +41,10 @@ func ExecuteAlterDatabase(e *core.Engine, scope *core.StatementScope, statement 
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
-	options := ddl.AlterDatabaseOptions{}
+	options := schemadef.AlterDatabaseOptions{}
 	var err error
 	if statement.Action == parser.AlterDatabaseStmtActionOptions {
-		options, err = ddl.ParseAlterDatabaseOptions(statement.Options)
+		options, err = schemadef.ParseAlterDatabaseOptions(statement.Options)
 		if err != nil {
 			return core.Result{}, err
 		}
@@ -126,7 +126,7 @@ func ExecuteAlterDatabase(e *core.Engine, scope *core.StatementScope, statement 
 		if options.HasTablespace {
 			name = options.Tablespace
 		}
-		ref, err := ddl.TablespaceRef(auth.View, name)
+		ref, err := schemadef.TablespaceRef(auth.View, name)
 		if err != nil {
 			return fail(err)
 		}
@@ -144,7 +144,7 @@ func ExecuteAlterDatabase(e *core.Engine, scope *core.StatementScope, statement 
 		if err != nil {
 			return fail(err)
 		}
-		version, changed, err := ddl.DatabaseCollationVersion(current.CollationVersion, actual)
+		version, changed, err := schemadef.DatabaseCollationVersion(current.CollationVersion, actual)
 		if err != nil {
 			return fail(err)
 		}

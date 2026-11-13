@@ -6,19 +6,20 @@ import (
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/engine/tablecmds"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
 
 // SchemaHost is the family host of CREATE SCHEMA and DROP SCHEMA: it
-// implements ddl.SchemaHost over the shared DDLHost, which also supplies
+// implements schemadef.SchemaHost over the shared DDLHost, which also supplies
 // RemoveObject and RelationDiagnostic.
 type SchemaHost struct {
 	core.DDLHost
 }
 
-var _ ddl.SchemaHost = SchemaHost{}
+var _ schemadef.SchemaHost = SchemaHost{}
 
 // StageSchemaTable analyzes the element as the schema owner with the new
 // namespace first in the explicit path, as PostgreSQL does. Both changes are

@@ -7,7 +7,6 @@ import (
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
-	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
@@ -15,6 +14,7 @@ import (
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/publication"
 	"stuntgres/internal/engine/routine"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/subscription"
 	"stuntgres/internal/engine/tablecmds"
@@ -52,7 +52,7 @@ func ExecuteSchema(e *core.Engine, scope *core.StatementScope, op *session.Opera
 	} else if _, alter := stmt.(*parser.AlterDictionary); alter {
 		stage, err = StageDictionaryDetached(e, op, stmt)
 	} else if drop, ok := stmt.(*parser.DropSchema); ok {
-		var manifest ddl.SchemaDropManifest
+		var manifest schemadef.SchemaDropManifest
 		manifest, err = acquireSchemaDrop(scope, drop)
 		if err != nil {
 			return core.Result{}, err
@@ -376,14 +376,14 @@ func schemaAuthorizationLocked(e *core.Engine, op *session.Operation) (core.Auth
 
 // stageSchemaDropLocked recaptures authority, validates the whole admitted
 // manifest and constructs its exact target stage without an unlocked handoff.
-func stageSchemaDropLocked(e *core.Engine, op *session.Operation, stmt *parser.DropSchema, manifest ddl.SchemaDropManifest) (*core.CatalogStage, error) {
+func stageSchemaDropLocked(e *core.Engine, op *session.Operation, stmt *parser.DropSchema, manifest schemadef.SchemaDropManifest) (*core.CatalogStage, error) {
 	auth, err := schemaAuthorizationLocked(e, op)
 	if err != nil {
 		return nil, err
 	}
 	stage := e.BeginCatalogStage(auth.Catalog)
 	stage.AuthorizeLocked(auth, op.Session)
-	if staged, err := ddl.StageDropSchema(SchemaHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}, auth, stmt, manifest); err != nil || !staged {
+	if staged, err := schemadef.StageDropSchema(SchemaHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}, auth, stmt, manifest); err != nil || !staged {
 		return nil, err
 	}
 	return stage, nil
@@ -403,47 +403,47 @@ func stageSchemaLocked(e *core.Engine, op *session.Operation, stmt parser.Statem
 	typeHost, routineHost, schemaHost := tablecmds.TypeHost{tablecmds.TableHost{host}}, RoutineHost{host}, SchemaHost{host}
 	switch s := stmt.(type) {
 	case *parser.AlterStatisticsRename:
-		if err = ddl.StageRenameStatistics(schemaHost, auth, s); err != nil {
+		if err = schemadef.StageRenameStatistics(schemaHost, auth, s); err != nil {
 			return nil, err
 		}
 	case *parser.AlterStatisticsSchema:
-		if err = ddl.StageStatisticsNamespace(schemaHost, auth, s); err != nil {
+		if err = schemadef.StageStatisticsNamespace(schemaHost, auth, s); err != nil {
 			return nil, err
 		}
 	case *parser.AlterStatisticsTarget:
-		if err = ddl.StageAlterStatisticsTarget(schemaHost, auth, s); err != nil {
+		if err = schemadef.StageAlterStatisticsTarget(schemaHost, auth, s); err != nil {
 			return nil, err
 		}
 	case *parser.CreateStatistics:
-		if err = ddl.StageCreateStatistics(schemaHost, auth, s, input); err != nil {
+		if err = schemadef.StageCreateStatistics(schemaHost, auth, s, input); err != nil {
 			return nil, err
 		}
 	case *parser.DropStatistics:
-		if err = ddl.StageDropStatistics(schemaHost, auth, s); err != nil {
+		if err = schemadef.StageDropStatistics(schemaHost, auth, s); err != nil {
 			return nil, err
 		}
 	case *parser.CreateParser:
-		if err = ddl.StageCreateParser(schemaHost, auth, s); err != nil {
+		if err = schemadef.StageCreateParser(schemaHost, auth, s); err != nil {
 			return nil, err
 		}
 	case *parser.AlterParser:
-		if err = ddl.StageAlterParser(schemaHost, auth, s); err != nil {
+		if err = schemadef.StageAlterParser(schemaHost, auth, s); err != nil {
 			return nil, err
 		}
 	case *parser.DropParser:
-		if err = ddl.StageDropParser(schemaHost, auth, s); err != nil {
+		if err = schemadef.StageDropParser(schemaHost, auth, s); err != nil {
 			return nil, err
 		}
 	case *parser.CreateConfiguration:
-		if err = ddl.StageCreateConfiguration(schemaHost, auth, s); err != nil {
+		if err = schemadef.StageCreateConfiguration(schemaHost, auth, s); err != nil {
 			return nil, err
 		}
 	case *parser.AlterConfiguration:
-		if err = ddl.StageAlterConfiguration(schemaHost, auth, s); err != nil {
+		if err = schemadef.StageAlterConfiguration(schemaHost, auth, s); err != nil {
 			return nil, err
 		}
 	case *parser.DropConfiguration:
-		if err = ddl.StageDropConfiguration(schemaHost, auth, s); err != nil {
+		if err = schemadef.StageDropConfiguration(schemaHost, auth, s); err != nil {
 			return nil, err
 		}
 	case *parser.Subscription:
@@ -624,19 +624,19 @@ func stageSchemaLocked(e *core.Engine, op *session.Operation, stmt parser.Statem
 			return nil, err
 		}
 	case *parser.CreateSchema:
-		if staged, err := ddl.StageCreateSchema(schemaHost, auth, s, input); err != nil || !staged {
+		if staged, err := schemadef.StageCreateSchema(schemaHost, auth, s, input); err != nil || !staged {
 			return nil, err
 		}
 	case *parser.AlterSchema:
-		if staged, err := ddl.StageAlterSchema(host, auth, s); err != nil || !staged {
+		if staged, err := schemadef.StageAlterSchema(host, auth, s); err != nil || !staged {
 			return nil, err
 		}
 	case *parser.DropSchema:
-		manifest, err := ddl.CaptureSchemaDrop(host, auth, s)
+		manifest, err := schemadef.CaptureSchemaDrop(host, auth, s)
 		if err != nil {
 			return nil, err
 		}
-		if staged, err := ddl.StageDropSchema(schemaHost, auth, s, manifest); err != nil || !staged {
+		if staged, err := schemadef.StageDropSchema(schemaHost, auth, s, manifest); err != nil || !staged {
 			return nil, err
 		}
 	default:

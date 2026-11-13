@@ -7,8 +7,8 @@ import (
 
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/settings"
 	"stuntgres/internal/parser"
@@ -50,12 +50,12 @@ func checkClientSettingAuthority(auth AuthorizationView, d settings.Definition, 
 		}
 	case "default_tablespace":
 		if v.Text != "" {
-			if _, err := ddl.TablespaceRef(auth.View, v.Text); err != nil {
+			if _, err := schemadef.TablespaceRef(auth.View, v.Text); err != nil {
 				return invalid(fmt.Sprintf(`Tablespace "%s" does not exist.`, v.Text))
 			}
 		}
 	case "temp_tablespaces":
-		return ddl.ValidateTempTablespaces(auth.View, auth, v.Text)
+		return schemadef.ValidateTempTablespaces(auth.View, auth, v.Text)
 	case "default_text_search_config":
 		name, err := parser.ParseRegclassName(v.Text)
 		if err != nil {

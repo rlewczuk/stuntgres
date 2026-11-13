@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	"stuntgres/internal/engine/core"
-	"stuntgres/internal/engine/ddl"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 )
@@ -22,20 +22,20 @@ func ExecuteLoad(e *core.Engine, op *session.Operation, stmt *parser.Load, count
 	if err != nil {
 		return core.Result{}, err
 	}
-	module, err := ddl.Load(op.Context(), auth.View, stmt)
+	module, err := schemadef.Load(op.Context(), auth.View, stmt)
 	if err != nil {
 		return core.Result{}, err
 	}
 	switch module {
-	case ddl.LoadOverexplain:
+	case schemadef.LoadOverexplain:
 		return core.Result{}, op.EffectiveSettings().LoadOverexplain(op.Context())
-	case ddl.LoadAutoExplain:
+	case schemadef.LoadAutoExplain:
 		warnings, err := e.ActivateAutoExplainLocked(op)
 		for _, warning := range warnings {
 			op.EmitNotice(session.LevelWarning, *warning)
 		}
 		return core.Result{}, err
-	case ddl.LoadSepgsql:
+	case schemadef.LoadSepgsql:
 		// Registration already owns provider activation. Keep physical terminal
 		// admission without activating another module or changing settings.
 		physical := op.Session.Settings

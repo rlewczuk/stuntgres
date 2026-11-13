@@ -1,9 +1,10 @@
-package ddl
+package schemadef
 
 import (
 	"fmt"
 	"sort"
 	"strings"
+	"stuntgres/internal/engine/ddl"
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
@@ -28,7 +29,7 @@ type SchemaDropManifest struct {
 
 // CaptureSchemaDrop resolves targets and initial ownership without staging or
 // emitting notices. The caller retains the entire ordered manifest across waits.
-func CaptureSchemaDrop(h Host, auth Authority, s *parser.DropSchema) (SchemaDropManifest, error) {
+func CaptureSchemaDrop(h ddl.Host, auth ddl.Authority, s *parser.DropSchema) (SchemaDropManifest, error) {
 	view := h.AccessView(auth)
 	manifest := SchemaDropManifest{Domain: view.Catalog.Domain(), Epoch: view.Catalog.Epoch(), Targets: make([]SchemaDropTarget, 0, len(s.Names))}
 	for _, name := range s.Names {
@@ -42,7 +43,7 @@ func CaptureSchemaDrop(h Host, auth Authority, s *parser.DropSchema) (SchemaDrop
 			if err := checkSchemaOwner(h, auth, d); err != nil {
 				return SchemaDropManifest{}, err
 			}
-			target.Ref = ObjectRef(h, auth, d.Address())
+			target.Ref = ddl.ObjectRef(h, auth, d.Address())
 		}
 		manifest.Targets = append(manifest.Targets, target)
 	}
@@ -52,7 +53,7 @@ func CaptureSchemaDrop(h Host, auth Authority, s *parser.DropSchema) (SchemaDrop
 // StageDropSchema validates the complete captured binding set before notices or
 // removals, then constructs the dependency closure from exact captured refs.
 // The caller holds the same catalog/authorization critical section throughout.
-func StageDropSchema(h SchemaHost, auth Authority, s *parser.DropSchema, manifest SchemaDropManifest) (bool, error) {
+func StageDropSchema(h SchemaHost, auth ddl.Authority, s *parser.DropSchema, manifest SchemaDropManifest) (bool, error) {
 	view := h.AccessView(auth)
 	if manifest.Domain != view.Catalog.Domain() || manifest.Epoch != view.Catalog.Epoch() {
 		return false, ids.ErrCatalogReplaced
@@ -82,7 +83,7 @@ func StageDropSchema(h SchemaHost, auth Authority, s *parser.DropSchema, manifes
 	}
 	for _, target := range manifest.Targets {
 		if target.Ref == (ids.ObjectRef{}) {
-			Notice(h, "00000", fmt.Sprintf(`schema "%s" does not exist, skipping`, target.Name))
+			ddl.Notice(h, "00000", fmt.Sprintf(`schema "%s" does not exist, skipping`, target.Name))
 		}
 	}
 	children, err := catalog.NamespaceChildren(view.Catalog, seen)
@@ -129,12 +130,12 @@ func StageDropSchema(h SchemaHost, auth Authority, s *parser.DropSchema, manifes
 		}
 	}
 	for _, r := range dependent {
-		if err = h.SelectDropRoot(ObjectRef(h, auth, r.Address()), false); err != nil {
+		if err = h.SelectDropRoot(ddl.ObjectRef(h, auth, r.Address()), false); err != nil {
 			return false, err
 		}
 	}
 	for _, d := range schemas {
-		if err = h.SelectDropRoot(ObjectRef(h, auth, d.Address()), true); err != nil {
+		if err = h.SelectDropRoot(ddl.ObjectRef(h, auth, d.Address()), true); err != nil {
 			return false, err
 		}
 	}

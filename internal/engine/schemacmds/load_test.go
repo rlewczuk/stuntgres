@@ -8,9 +8,9 @@ import (
 	"testing"
 
 	"stuntgres/internal/engine"
-	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/schemacmds"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/engine/sepgsql"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
@@ -40,25 +40,25 @@ func TestLoadValidation(t *testing.T) {
 		ordinary      bool
 		code, message string
 	}{
-		{"", false, "0A000", ddl.LoadUnsupported},
-		{"$libdir", false, "0A000", ddl.LoadUnsupported},
-		{"$unknown", false, "0A000", ddl.LoadUnsupported},
-		{"/an/absolute/name", false, "0A000", ddl.LoadUnsupported},
-		{"relative/name", false, "0A000", ddl.LoadUnsupported},
-		{"$libdir/sepgsql", false, "0A000", ddl.LoadUnsupported},
+		{"", false, "0A000", schemadef.LoadUnsupported},
+		{"$libdir", false, "0A000", schemadef.LoadUnsupported},
+		{"$unknown", false, "0A000", schemadef.LoadUnsupported},
+		{"/an/absolute/name", false, "0A000", schemadef.LoadUnsupported},
+		{"relative/name", false, "0A000", schemadef.LoadUnsupported},
+		{"$libdir/sepgsql", false, "0A000", schemadef.LoadUnsupported},
 		{"$bad/name", false, "42602", "invalid macro name in path: $bad/name"},
 		{"$LIBDIR/name", false, "42602", "invalid macro name in path: $LIBDIR/name"},
-		{"$libdir/plugins/", true, "0A000", ddl.LoadUnsupported},
-		{"$libdir/plugins/..", true, "0A000", ddl.LoadUnsupported},
-		{"$libdir/plugins/\\name", true, "0A000", ddl.LoadUnsupported},
-		{"$libdir/plugins/name", true, "0A000", ddl.LoadUnsupported},
+		{"$libdir/plugins/", true, "0A000", schemadef.LoadUnsupported},
+		{"$libdir/plugins/..", true, "0A000", schemadef.LoadUnsupported},
+		{"$libdir/plugins/\\name", true, "0A000", schemadef.LoadUnsupported},
+		{"$libdir/plugins/name", true, "0A000", schemadef.LoadUnsupported},
 		{"$bad/name", true, "42501", "access to library \"$bad/name\" is not allowed"},
 		{"$libdir/plugins/../name", true, "42501", "access to library \"$libdir/plugins/../name\" is not allowed"},
 		{"$libdir/plugins//name", true, "42501", "access to library \"$libdir/plugins//name\" is not allowed"},
 		{"$LIBDIR/plugins/name", true, "42501", "access to library \"$LIBDIR/plugins/name\" is not allowed"},
 		{"quo\"te\nname", true, "42501", "access to library \"quo\"te\nname\" is not allowed"},
 	} {
-		var module ddl.LoadModule
+		var module schemadef.LoadModule
 		op := admin
 		if tc.ordinary {
 			op = reader
@@ -66,7 +66,7 @@ func TestLoadValidation(t *testing.T) {
 		e.Mu.Lock()
 		auth, err := e.AuthorizationLocked(op)
 		if err == nil {
-			module, err = ddl.Load(op.Context(), auth.View, &parser.Load{Filename: tc.filename})
+			module, err = schemadef.Load(op.Context(), auth.View, &parser.Load{Filename: tc.filename})
 		}
 		e.Mu.Unlock()
 		if module != 0 {
@@ -77,12 +77,12 @@ func TestLoadValidation(t *testing.T) {
 	for _, filename := range []string{"pg_overexplain", "pg_overexplain.so", "$libdir/pg_overexplain", "$libdir/pg_overexplain.so"} {
 		e.Mu.Lock()
 		auth, err := e.AuthorizationLocked(admin)
-		var module ddl.LoadModule
+		var module schemadef.LoadModule
 		if err == nil {
-			module, err = ddl.Load(admin.Context(), auth.View, &parser.Load{Filename: filename})
+			module, err = schemadef.Load(admin.Context(), auth.View, &parser.Load{Filename: filename})
 		}
 		e.Mu.Unlock()
-		if err != nil || module != ddl.LoadOverexplain || admin.Session.Settings.OverexplainLoaded() {
+		if err != nil || module != schemadef.LoadOverexplain || admin.Session.Settings.OverexplainLoaded() {
 			t.Fatal("ordinary LOAD selection activated a module or lacked a concrete selection", filename, module, err)
 		}
 	}
@@ -116,7 +116,7 @@ func TestLoadExecutorNoPublication(t *testing.T) {
 			}
 			unchanged()
 			result, err := e.Execute(op, stmt, 0, nil)
-			code, message := "0A000", ddl.LoadUnsupported
+			code, message := "0A000", schemadef.LoadUnsupported
 			if ordinary && filename != "$libdir/plugins/name" {
 				code, message = "42501", "access to library \""+filename+"\" is not allowed"
 			} else if filename == "$bad/name" {
@@ -259,7 +259,7 @@ func TestSepgsqlSimulationLoadDispatch(t *testing.T) {
 			}
 			execute(&parser.Load{Filename: "$bad/name"}, "42602", "invalid macro name in path: $bad/name", false)
 			for _, filename := range []string{"missing", "$libdir/plugins/missing", "sepgsql", "$libdir/sepgsql.so"} {
-				execute(&parser.Load{Filename: filename}, "0A000", ddl.LoadUnsupported, false)
+				execute(&parser.Load{Filename: filename}, "0A000", schemadef.LoadUnsupported, false)
 			}
 			state, roles := e.Catalog.State, e.RoleStore.Published
 			oid, revision, principal := e.Catalog.NextOID(), e.Catalog.NextRevision(), e.RoleStore.NextPrincipal()

@@ -7,8 +7,8 @@ import (
 
 	"strings"
 	"stuntgres/internal/engine/authorization"
-	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/exec"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/settings"
 	"stuntgres/internal/parser"
@@ -89,7 +89,7 @@ func (e *Engine) applySetting(ctx context.Context, op *session.Operation, owner 
 		if err != nil {
 			return "", err
 		}
-		spaces, err := ddl.PrepareTempTablespaces(auth.View, auth, value.Text, true)
+		spaces, err := schemadef.PrepareTempTablespaces(auth.View, auth, value.Text, true)
 		if err != nil {
 			return "", err
 		}

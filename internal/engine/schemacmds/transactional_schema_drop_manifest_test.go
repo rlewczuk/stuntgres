@@ -8,25 +8,25 @@ import (
 
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/core"
-	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/schemacmds"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 )
 
-func captureSchemaDropUnit(t *testing.T, e *core.Engine, op *session.Operation, stmt *parser.DropSchema) ddl.SchemaDropManifest {
+func captureSchemaDropUnit(t *testing.T, e *core.Engine, op *session.Operation, stmt *parser.DropSchema) schemadef.SchemaDropManifest {
 	t.Helper()
-	manifest, err := func() (ddl.SchemaDropManifest, error) {
+	manifest, err := func() (schemadef.SchemaDropManifest, error) {
 		e.Mu.Lock()
 		defer e.Mu.Unlock()
 		auth, err := e.AuthorizationLocked(op)
 		if err != nil {
-			return ddl.SchemaDropManifest{}, err
+			return schemadef.SchemaDropManifest{}, err
 		}
-		return ddl.CaptureSchemaDrop(core.DDLHost{E: e, Op: op}, auth, stmt)
+		return schemadef.CaptureSchemaDrop(core.DDLHost{E: e, Op: op}, auth, stmt)
 	}()
 	if err != nil {
 		t.Fatal(err)
@@ -34,7 +34,7 @@ func captureSchemaDropUnit(t *testing.T, e *core.Engine, op *session.Operation, 
 	return manifest
 }
 
-func constructSchemaDropUnit(e *core.Engine, op *session.Operation, stmt *parser.DropSchema, manifest ddl.SchemaDropManifest) (*core.CatalogStage, error) {
+func constructSchemaDropUnit(e *core.Engine, op *session.Operation, stmt *parser.DropSchema, manifest schemadef.SchemaDropManifest) (*core.CatalogStage, error) {
 	stage, err := func() (*core.CatalogStage, error) {
 		e.Mu.Lock()
 		defer e.Mu.Unlock()
@@ -81,7 +81,7 @@ func TestTransactionalSchemaDropManifest(t *testing.T) {
 				t.Fatal("capture emitted conditional notices", got)
 			}
 			if change != "epoch" && change != "foreign_domain" && change != "all_absent" {
-				want := []ddl.SchemaDropTarget{{Name: "manifest_held", Ref: held}, {Name: "manifest_absent"}, {Name: "manifest_held", Ref: held}}
+				want := []schemadef.SchemaDropTarget{{Name: "manifest_held", Ref: held}, {Name: "manifest_absent"}, {Name: "manifest_held", Ref: held}}
 				if !reflect.DeepEqual(manifest.Targets, want) {
 					t.Fatalf("captured target identities/absences: %#v want %#v", manifest.Targets, want)
 				}

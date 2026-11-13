@@ -11,6 +11,7 @@ import (
 	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/regobj"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/engine/table"
@@ -42,10 +43,10 @@ type DDLHost struct {
 }
 
 var (
-	_ ddl.Host              = DDLHost{}
-	_ ddl.ConfigurationHost = DDLHost{}
-	_ ddl.Allocator         = DDLHost{}
-	_ table.TypedResolver   = DDLHost{}
+	_ ddl.Host                    = DDLHost{}
+	_ schemadef.ConfigurationHost = DDLHost{}
+	_ ddl.Allocator               = DDLHost{}
+	_ table.TypedResolver         = DDLHost{}
 )
 
 // DDLAuthority marks AuthorizationView as a ddl.Authority.

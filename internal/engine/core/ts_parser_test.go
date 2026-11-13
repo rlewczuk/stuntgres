@@ -12,11 +12,11 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
-	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/schemacmds"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/fts"
@@ -46,11 +46,11 @@ func parserStage(t *testing.T, e *core.Engine, op *session.Operation, statement 
 	host := schemacmds.SchemaHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: stage}}
 	switch s := statement.(type) {
 	case *parser.CreateParser:
-		err = ddl.StageCreateParser(host, auth, s)
+		err = schemadef.StageCreateParser(host, auth, s)
 	case *parser.AlterParser:
-		err = ddl.StageAlterParser(host, auth, s)
+		err = schemadef.StageAlterParser(host, auth, s)
 	case *parser.DropParser:
-		err = ddl.StageDropParser(host, auth, s)
+		err = schemadef.StageDropParser(host, auth, s)
 	}
 	return stage, err
 }

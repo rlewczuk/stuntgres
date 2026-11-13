@@ -1,16 +1,17 @@
-package ddl
+package schemadef
 
 import (
 	"errors"
 	"fmt"
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 )
 
-func StageAlterStatisticsTarget(h StatisticsHost, auth Authority, s *parser.AlterStatisticsTarget) error {
+func StageAlterStatisticsTarget(h StatisticsHost, auth ddl.Authority, s *parser.AlterStatisticsTarget) error {
 	target := s.Target
 	if target < -1 {
 		return sqlstate.New("22023", fmt.Sprintf("statistics target %d is too low", target))
@@ -23,12 +24,12 @@ func StageAlterStatisticsTarget(h StatisticsHost, auth Authority, s *parser.Alte
 	if err != nil {
 		var diagnostic *sqlstate.Error
 		if s.IfExists && errors.As(err, &diagnostic) && diagnostic.Code == "42704" {
-			Notice(h, "00000", diagnostic.Message+", skipping")
+			ddl.Notice(h, "00000", diagnostic.Message+", skipping")
 			return nil
 		}
 		return err
 	}
-	if err := Check(h, auth, access.Requirement{Object: ObjectRef(h, auth, d.Address()), OwnerOnly: true}); err != nil {
+	if err := ddl.Check(h, auth, access.Requirement{Object: ddl.ObjectRef(h, auth, d.Address()), OwnerOnly: true}); err != nil {
 		var diagnostic *sqlstate.Error
 		if errors.As(err, &diagnostic) && diagnostic.Code == "42501" {
 			return sqlstate.New("42501", "must be owner of statistics object "+catalog.ObjectNameText(s.Name))
@@ -47,5 +48,5 @@ func StageAlterStatisticsTarget(h StatisticsHost, auth Authority, s *parser.Alte
 		return err
 	}
 	_ = h.RecordDependencyPath(auth)
-	return ReplaceCommand(h.Stage(), "ALTER STATISTICS", &next)
+	return ddl.ReplaceCommand(h.Stage(), "ALTER STATISTICS", &next)
 }

@@ -1,4 +1,4 @@
-package ddl
+package schemadef
 
 import (
 	"fmt"
@@ -6,23 +6,24 @@ import (
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 )
 
 type ConfigurationHost interface {
-	Host
+	ddl.Host
 	// SearchConfigurationNamespaces resolves every existing configuration DDL
 	// operand with current caller authority and semantic utility diagnostics.
-	SearchConfigurationNamespaces(Authority, parser.ObjectName, ids.OID) ([]ids.ObjectAddress, error)
+	SearchConfigurationNamespaces(ddl.Authority, parser.ObjectName, ids.OID) ([]ids.ObjectAddress, error)
 	AddDomainBase(catalog.Descriptor)
 }
 
 func configurationError(code, message string) error {
 	return sqlstate.New(code, message)
 }
-func configurationLookup(h ConfigurationHost, auth Authority, name parser.ObjectName, class ids.OID) (catalog.Descriptor, error) {
+func configurationLookup(h ConfigurationHost, auth ddl.Authority, name parser.ObjectName, class ids.OID) (catalog.Descriptor, error) {
 	path, err := h.SearchConfigurationNamespaces(auth, name, class)
 	if err != nil {
 		return nil, err
@@ -41,8 +42,8 @@ func configurationLookup(h ConfigurationHost, auth Authority, name parser.Object
 	}
 	return nil, configurationError("42704", fmt.Sprintf(`text search %s "%s" does not exist`, what, catalog.ObjectNameText(name)))
 }
-func configurationOwner(h ConfigurationHost, auth Authority, d *catalog.TSConfiguration, name parser.ObjectName) error {
-	if err := Check(h, auth, access.Requirement{Object: ObjectRef(h, auth, d.Address()), OwnerOnly: true}); err != nil {
+func configurationOwner(h ConfigurationHost, auth ddl.Authority, d *catalog.TSConfiguration, name parser.ObjectName) error {
+	if err := ddl.Check(h, auth, access.Requirement{Object: ddl.ObjectRef(h, auth, d.Address()), OwnerOnly: true}); err != nil {
 		if e, ok := err.(*sqlstate.Error); ok && e.Code == "42501" {
 			return configurationError("42501", "must be owner of text search configuration "+catalog.ObjectNameText(name))
 		}
@@ -50,7 +51,7 @@ func configurationOwner(h ConfigurationHost, auth Authority, d *catalog.TSConfig
 	}
 	return nil
 }
-func StageCreateConfiguration(h ConfigurationHost, auth Authority, s *parser.CreateConfiguration) error {
+func StageCreateConfiguration(h ConfigurationHost, auth ddl.Authority, s *parser.CreateConfiguration) error {
 	ns, auth, err := h.CreationNamespace(auth, s.Name)
 	if err != nil {
 		return err
@@ -119,9 +120,9 @@ func StageCreateConfiguration(h ConfigurationHost, auth Authority, s *parser.Cre
 	if err = h.Context().Err(); err != nil {
 		return err
 	}
-	return CreateCommand(h.Stage(), "CREATE TEXT SEARCH CONFIGURATION", d)
+	return ddl.CreateCommand(h.Stage(), "CREATE TEXT SEARCH CONFIGURATION", d)
 }
-func StageAlterConfiguration(h ConfigurationHost, auth Authority, s *parser.AlterConfiguration) error {
+func StageAlterConfiguration(h ConfigurationHost, auth ddl.Authority, s *parser.AlterConfiguration) error {
 	raw, err := configurationLookup(h, auth, s.Name, ids.TSConfigurationClassID)
 	if err != nil {
 		return err
@@ -159,7 +160,7 @@ func StageAlterConfiguration(h ConfigurationHost, auth Authority, s *parser.Alte
 			return err
 		}
 	case parser.AlterConfigurationActionRename:
-		if err = h.CheckCreateIn(auth, ObjectRef(h, auth, d.Namespace())); err != nil {
+		if err = h.CheckCreateIn(auth, ddl.ObjectRef(h, auth, d.Namespace())); err != nil {
 			return err
 		}
 		next.ObjectName = s.Target.Text
@@ -197,9 +198,9 @@ func StageAlterConfiguration(h ConfigurationHost, auth Authority, s *parser.Alte
 	if err = h.Context().Err(); err != nil {
 		return err
 	}
-	return ReplaceCommand(h.Stage(), "ALTER TEXT SEARCH CONFIGURATION", &next)
+	return ddl.ReplaceCommand(h.Stage(), "ALTER TEXT SEARCH CONFIGURATION", &next)
 }
-func configurationMappings(h ConfigurationHost, auth Authority, d *catalog.TSConfiguration, s *parser.AlterConfiguration) error {
+func configurationMappings(h ConfigurationHost, auth ddl.Authority, d *catalog.TSConfiguration, s *parser.AlterConfiguration) error {
 	p := h.AccessView(auth).Catalog.MustTSParser(d.Parser)
 	runtime, err := catalog.ResolveParserRuntime(h.AccessView(auth).Catalog, p)
 	if err != nil {
@@ -291,7 +292,7 @@ func configurationMappings(h ConfigurationHost, auth Authority, d *catalog.TSCon
 				if !s.IfExists {
 					return configurationError("42704", message)
 				}
-				Notice(h, "00000", message+", skipping")
+				ddl.Notice(h, "00000", message+", skipping")
 			} else {
 				d.Mappings = slices.Delete(d.Mappings, index, index+1)
 			}
@@ -299,13 +300,13 @@ func configurationMappings(h ConfigurationHost, auth Authority, d *catalog.TSCon
 	}
 	return nil
 }
-func StageDropConfiguration(h ConfigurationHost, auth Authority, s *parser.DropConfiguration) error {
+func StageDropConfiguration(h ConfigurationHost, auth ddl.Authority, s *parser.DropConfiguration) error {
 	seen := make(map[ids.ObjectAddress]bool, len(s.Names))
 	for _, name := range s.Names {
 		raw, err := configurationLookup(h, auth, name, ids.TSConfigurationClassID)
 		if err != nil {
 			if e, ok := err.(*sqlstate.Error); s.IfExists && ok && (e.Code == "42704" || e.Code == "3F000") {
-				Notice(h, "00000", fmt.Sprintf(`text search configuration "%s" does not exist, skipping`, catalog.ObjectNameText(name)))
+				ddl.Notice(h, "00000", fmt.Sprintf(`text search configuration "%s" does not exist, skipping`, catalog.ObjectNameText(name)))
 				continue
 			}
 			return err

@@ -1,9 +1,10 @@
-package ddl
+package schemadef
 
 import (
 	"fmt"
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
 
 	"stuntgres/internal/sqlstate"
@@ -11,7 +12,7 @@ import (
 
 // StageObjectNamespace implements the generic lower catalog utility. Types,
 // routines and relations retain their specialized mechanical owners.
-func StageObjectNamespace(h Host, auth Authority, d catalog.Descriptor, destination ids.ObjectAddress) (ids.ObjectAddress, error) {
+func StageObjectNamespace(h ddl.Host, auth ddl.Authority, d catalog.Descriptor, destination ids.ObjectAddress) (ids.ObjectAddress, error) {
 	previous := d.Namespace()
 	if previous == destination {
 		return previous, nil
@@ -61,11 +62,11 @@ func StageObjectNamespace(h Host, auth Authority, d catalog.Descriptor, destinat
 			return ids.ObjectAddress{}, sqlstate.New("42501", "must be superuser to set schema of "+description)
 		}
 	} else {
-		if err := view.Check(auth, access.Requirement{Object: ObjectRef(h, auth, d.Address()), OwnerOnly: true, OwnerNoun: kind}); err != nil {
+		if err := view.Check(auth, access.Requirement{Object: ddl.ObjectRef(h, auth, d.Address()), OwnerOnly: true, OwnerNoun: kind}); err != nil {
 			return ids.ObjectAddress{}, err
 		}
 	}
-	if err := h.CheckCreateIn(auth, ObjectRef(h, auth, destination)); err != nil {
+	if err := h.CheckCreateIn(auth, ddl.ObjectRef(h, auth, destination)); err != nil {
 		return ids.ObjectAddress{}, err
 	}
 	revision, err := h.Revision()

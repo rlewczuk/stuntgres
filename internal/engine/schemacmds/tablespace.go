@@ -7,14 +7,14 @@ import (
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
-	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 )
 
-// ExecuteCreateTablespace runs CREATE TABLESPACE; ddl.CreateTablespace
+// ExecuteCreateTablespace runs CREATE TABLESPACE; schemadef.CreateTablespace
 // decides under Engine.Mu.
 func ExecuteCreateTablespace(e *core.Engine, op *session.Operation, stmt *parser.CreateTablespace, count int) (core.Result, error) {
 	if count != 0 {
@@ -26,7 +26,7 @@ func ExecuteCreateTablespace(e *core.Engine, op *session.Operation, stmt *parser
 	if err != nil {
 		return core.Result{}, err
 	}
-	return core.Result{}, ddl.CreateTablespace(op.Context(), auth.View, stmt)
+	return core.Result{}, schemadef.CreateTablespace(op.Context(), auth.View, stmt)
 }
 
 // ExecuteRenameTablespace publishes an immutable shared descriptor replacement.
@@ -40,7 +40,7 @@ func ExecuteRenameTablespace(e *core.Engine, scope *core.StatementScope, stmt *p
 	if err != nil {
 		return fail(err)
 	}
-	ref, err := ddl.TablespaceRef(auth.View, stmt.Name.Text)
+	ref, err := schemadef.TablespaceRef(auth.View, stmt.Name.Text)
 	if err != nil {
 		return fail(err)
 	}
@@ -87,7 +87,7 @@ func ExecuteDropTablespace(e *core.Engine, scope *core.StatementScope, stmt *par
 	if err != nil {
 		return fail(err)
 	}
-	ref, err := ddl.TablespaceRef(auth.View, stmt.Name.Text)
+	ref, err := schemadef.TablespaceRef(auth.View, stmt.Name.Text)
 	if err != nil {
 		var diagnostic *sqlstate.Error
 		if stmt.IfExists && errors.As(err, &diagnostic) && diagnostic.Code == "42704" {

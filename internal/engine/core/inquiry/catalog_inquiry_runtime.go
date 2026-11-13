@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strconv"
 
-	"stuntgres/internal/engine/ddl"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/engine/session"
 
 	"stuntgres/internal/sqltype"
@@ -31,7 +31,7 @@ func TablespaceLocation(h CatalogHost, oid uint32, result *sqltype.Descriptor) (
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	return ddl.TablespaceLocation(view, oid, result)
+	return schemadef.TablespaceLocation(view, oid, result)
 }
 
 func TablespaceDatabase(h CatalogHost, oid uint32, result *sqltype.Descriptor) (sqltype.Value, bool, error) {
@@ -39,7 +39,7 @@ func TablespaceDatabase(h CatalogHost, oid uint32, result *sqltype.Descriptor) (
 	if err != nil {
 		return sqltype.Value{}, false, err
 	}
-	value, present, warning, err := ddl.TablespaceDatabase(view, oid, result)
+	value, present, warning, err := schemadef.TablespaceDatabase(view, oid, result)
 	if warning != nil {
 		h.Operation().EmitNotice(session.LevelWarning, *warning)
 	}

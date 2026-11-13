@@ -1,8 +1,9 @@
-package ddl
+package schemadef
 
 import (
 	"fmt"
 	"strings"
+	"stuntgres/internal/engine/ddl"
 
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/catalog"
@@ -13,13 +14,13 @@ import (
 
 type ParserHost interface {
 	ConfigurationHost
-	LookupParserRoutine(Authority, parser.ObjectName, catalog.ProcedureSignature) (catalog.RoutineIdentity, bool, error)
+	LookupParserRoutine(ddl.Authority, parser.ObjectName, catalog.ProcedureSignature) (catalog.RoutineIdentity, bool, error)
 	// ParserSchemaNamespace resolves an existing ALTER destination, including
 	// system namespaces. The caller still checks CREATE and superuser authority.
-	ParserSchemaNamespace(Authority, parser.ObjectName) (ids.ObjectRef, error)
+	ParserSchemaNamespace(ddl.Authority, parser.ObjectName) (ids.ObjectRef, error)
 }
 
-func parserSuperuser(h ConfigurationHost, auth Authority, action string, object catalog.Descriptor) error {
+func parserSuperuser(h ConfigurationHost, auth ddl.Authority, action string, object catalog.Descriptor) error {
 	view := h.AccessView(auth)
 	actor, err := view.Roles.Descriptor(view.State.CurrentUser)
 	if err != nil {
@@ -57,7 +58,7 @@ func parserSignatureText(name parser.ObjectName, signature catalog.ProcedureSign
 	return catalog.ObjectNameText(name) + "(" + strings.Join(names, ", ") + ")"
 }
 
-func StageCreateParser(h ParserHost, auth Authority, s *parser.CreateParser) error {
+func StageCreateParser(h ParserHost, auth ddl.Authority, s *parser.CreateParser) error {
 	if err := parserSuperuser(h, auth, "create text search parsers", nil); err != nil {
 		return err
 	}
@@ -144,10 +145,10 @@ func StageCreateParser(h ParserHost, auth Authority, s *parser.CreateParser) err
 	if err = h.Context().Err(); err != nil {
 		return err
 	}
-	return CreateCommand(h.Stage(), "CREATE TEXT SEARCH PARSER", d)
+	return ddl.CreateCommand(h.Stage(), "CREATE TEXT SEARCH PARSER", d)
 }
 
-func StageAlterParser(h ParserHost, auth Authority, s *parser.AlterParser) error {
+func StageAlterParser(h ParserHost, auth ddl.Authority, s *parser.AlterParser) error {
 	raw, err := configurationLookup(h, auth, s.Name, ids.TSParserClassID)
 	if err != nil {
 		return err
@@ -197,16 +198,16 @@ func StageAlterParser(h ParserHost, auth Authority, s *parser.AlterParser) error
 	if err = h.Context().Err(); err != nil {
 		return err
 	}
-	return ReplaceCommand(h.Stage(), "ALTER TEXT SEARCH PARSER", &next)
+	return ddl.ReplaceCommand(h.Stage(), "ALTER TEXT SEARCH PARSER", &next)
 }
 
-func StageDropParser(h ConfigurationHost, auth Authority, s *parser.DropParser) error {
+func StageDropParser(h ConfigurationHost, auth ddl.Authority, s *parser.DropParser) error {
 	seen := make(map[ids.ObjectAddress]bool, len(s.Names))
 	for _, name := range s.Names {
 		raw, err := configurationLookup(h, auth, name, ids.TSParserClassID)
 		if err != nil {
 			if e, ok := err.(*sqlstate.Error); s.IfExists && ok && (e.Code == "42704" || e.Code == "3F000") {
-				Notice(h, "00000", fmt.Sprintf(`text search parser "%s" does not exist, skipping`, catalog.ObjectNameText(name)))
+				ddl.Notice(h, "00000", fmt.Sprintf(`text search parser "%s" does not exist, skipping`, catalog.ObjectNameText(name)))
 				continue
 			}
 			return err
@@ -214,7 +215,7 @@ func StageDropParser(h ConfigurationHost, auth Authority, s *parser.DropParser) 
 		d := raw.(*catalog.TSParser)
 		// DROP's containing-schema ownership bypass is distinct from CREATE
 		// and ALTER: parsers themselves have neither ownership nor ACLs.
-		if err = Check(h, auth, access.Requirement{Object: ObjectRef(h, auth, d.Namespace()), OwnerOnly: true}); err != nil {
+		if err = ddl.Check(h, auth, access.Requirement{Object: ddl.ObjectRef(h, auth, d.Namespace()), OwnerOnly: true}); err != nil {
 			if err = parserSuperuser(h, auth, "", nil); err != nil {
 				return err
 			}

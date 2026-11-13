@@ -1,8 +1,9 @@
-package ddl
+package schemadef
 
 import (
 	"fmt"
 	"strings"
+	"stuntgres/internal/engine/ddl"
 
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/catalog"
@@ -13,16 +14,16 @@ import (
 )
 
 type StatisticsHost interface {
-	Host
-	StatisticsCreationNamespace(Authority, parser.ObjectName) (ids.ObjectRef, Authority, error)
-	StatisticsSchemaNamespace(Authority, parser.ObjectName) (ids.ObjectRef, Authority, error)
-	ResolveRelation(Authority, parser.ObjectName) (ids.ObjectRef, error)
+	ddl.Host
+	StatisticsCreationNamespace(ddl.Authority, parser.ObjectName) (ids.ObjectRef, ddl.Authority, error)
+	StatisticsSchemaNamespace(ddl.Authority, parser.ObjectName) (ids.ObjectRef, ddl.Authority, error)
+	ResolveRelation(ddl.Authority, parser.ObjectName) (ids.ObjectRef, error)
 	AddDomainBase(catalog.Descriptor)
-	BindStatisticsExpression(Authority, *catalog.Relation, parser.Expr, sqltype.InputEnvironment) (catalog.StatisticsExpression, error)
+	BindStatisticsExpression(ddl.Authority, *catalog.Relation, parser.Expr, sqltype.InputEnvironment) (catalog.StatisticsExpression, error)
 	SameStatisticsExpression(catalog.StatisticsExpression, catalog.StatisticsExpression) bool
 }
 
-func StageCreateStatistics(h StatisticsHost, auth Authority, s *parser.CreateStatistics, input sqltype.InputEnvironment) error {
+func StageCreateStatistics(h StatisticsHost, auth ddl.Authority, s *parser.CreateStatistics, input sqltype.InputEnvironment) error {
 	ref, err := h.ResolveRelation(auth, s.Relation)
 	if err != nil {
 		return err
@@ -39,7 +40,7 @@ func StageCreateStatistics(h StatisticsHost, auth Authority, s *parser.CreateSta
 		}
 		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf(`cannot define statistics for relation "%s"`, rel.Name()), Detail: "This operation is not supported for " + kind + "."}
 	}
-	if err = Check(h, auth, access.Requirement{Object: ref, OwnerOnly: true}); err != nil {
+	if err = ddl.Check(h, auth, access.Requirement{Object: ref, OwnerOnly: true}); err != nil {
 		return err
 	}
 	var ns ids.ObjectRef
@@ -75,7 +76,7 @@ func StageCreateStatistics(h StatisticsHost, auth Authority, s *parser.CreateSta
 	if object != "" && h.Stage().LookupName(key) != (ids.ObjectAddress{}) {
 		message := fmt.Sprintf(`statistics object "%s" already exists`, object)
 		if s.IfNotExists {
-			Notice(h, "42710", message+", skipping")
+			ddl.Notice(h, "42710", message+", skipping")
 			return nil
 		}
 		return sqlstate.New("42710", message)
@@ -163,7 +164,7 @@ func StageCreateStatistics(h StatisticsHost, auth Authority, s *parser.CreateSta
 		return err
 	}
 	if object == "" {
-		object = GeneratedRelationName(rel.Name(), strings.Join(names, "_"), "stat", func(name string) bool { key.Name = name; return h.Stage().LookupName(key) != (ids.ObjectAddress{}) })
+		object = ddl.GeneratedRelationName(rel.Name(), strings.Join(names, "_"), "stat", func(name string) bool { key.Name = name; return h.Stage().LookupName(key) != (ids.ObjectAddress{}) })
 	}
 	oid, err := h.AllocateOID()
 	if err != nil {
@@ -174,10 +175,10 @@ func StageCreateStatistics(h StatisticsHost, auth Authority, s *parser.CreateSta
 		return err
 	}
 	h.AddDomainBase(rel)
-	return CreateCommand(h.Stage(), "CREATE STATISTICS", &catalog.Statistics{ObjectAddress: ids.ObjectAddress{ClassID: ids.StatisticExtClassID, ObjectID: oid}, ObjectNamespace: ns.Address, ObjectName: object, ObjectRevision: revision, Owner: h.AccessView(auth).State.CurrentUser, Relation: ref, Selection: selection, Expressions: catalog.NewStatisticsExpressions(expressions)})
+	return ddl.CreateCommand(h.Stage(), "CREATE STATISTICS", &catalog.Statistics{ObjectAddress: ids.ObjectAddress{ClassID: ids.StatisticExtClassID, ObjectID: oid}, ObjectNamespace: ns.Address, ObjectName: object, ObjectRevision: revision, Owner: h.AccessView(auth).State.CurrentUser, Relation: ref, Selection: selection, Expressions: catalog.NewStatisticsExpressions(expressions)})
 }
 
-func StageDropStatistics(h StatisticsHost, auth Authority, s *parser.DropStatistics) error {
+func StageDropStatistics(h StatisticsHost, auth ddl.Authority, s *parser.DropStatistics) error {
 	for _, name := range s.Names {
 		semantic := name
 		var parts [2]parser.Identifier
@@ -189,7 +190,7 @@ func StageDropStatistics(h StatisticsHost, auth Authority, s *parser.DropStatist
 		path, err := h.SearchNamespaces(auth, semantic, ids.StatisticExtClassID)
 		if err != nil {
 			if e, ok := err.(*sqlstate.Error); s.IfExists && ok && e.Code == "3F000" {
-				Notice(h, "00000", e.Message+", skipping")
+				ddl.Notice(h, "00000", e.Message+", skipping")
 				continue
 			}
 			return err
@@ -206,14 +207,14 @@ func StageDropStatistics(h StatisticsHost, auth Authority, s *parser.DropStatist
 		if d == nil {
 			message := fmt.Sprintf(`statistics object "%s" does not exist`, catalog.ObjectNameText(name))
 			if s.IfExists {
-				Notice(h, "00000", message+", skipping")
+				ddl.Notice(h, "00000", message+", skipping")
 				continue
 			}
 			return sqlstate.New("42704", message)
 		}
-		err = Check(h, auth, access.Requirement{Object: ObjectRef(h, auth, d.Address()), OwnerOnly: true})
+		err = ddl.Check(h, auth, access.Requirement{Object: ddl.ObjectRef(h, auth, d.Address()), OwnerOnly: true})
 		if err != nil {
-			if schemaErr := Check(h, auth, access.Requirement{Object: ObjectRef(h, auth, d.Namespace()), OwnerOnly: true}); schemaErr != nil {
+			if schemaErr := ddl.Check(h, auth, access.Requirement{Object: ddl.ObjectRef(h, auth, d.Namespace()), OwnerOnly: true}); schemaErr != nil {
 				return err
 			}
 		}

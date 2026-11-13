@@ -14,13 +14,13 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/core/catalogrt"
-	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/engine/rolecmds"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/engine/sequence"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
@@ -30,7 +30,7 @@ import (
 // independently constructed ASTs. No parser or public SQL adapter is involved.
 func databaseCreateUnitTarget(t *testing.T, e, seed *core.Engine, name string) *core.Engine {
 	t.Helper()
-	target := rolecmds.NewDatabaseRuntime(e, seed, name, e.Roles().LookupRef("postgres"), ddl.CreateDatabaseOptions{AllowConnections: true, ConnectionLimit: -1})
+	target := rolecmds.NewDatabaseRuntime(e, seed, name, e.Roles().LookupRef("postgres"), schemadef.CreateDatabaseOptions{AllowConnections: true, ConnectionLimit: -1})
 	if err := e.Locks.AdmitDomain(target.Catalog.Domain); err != nil {
 		t.Fatal(err)
 	}
@@ -529,7 +529,7 @@ func primaryKeyUnitRelation(t *testing.T, e *core.Engine, name string) *catalog.
 }
 
 func TestDatabaseCreateAdmissionPolicy(t *testing.T) {
-	for _, policy := range []ddl.CreateDatabaseOptions{
+	for _, policy := range []schemadef.CreateDatabaseOptions{
 		{AllowConnections: false, ConnectionLimit: -1},
 		{AllowConnections: true, ConnectionLimit: 0},
 		{AllowConnections: true, ConnectionLimit: 1},

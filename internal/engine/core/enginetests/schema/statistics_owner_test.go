@@ -7,8 +7,8 @@ import (
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
-	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/enginetest"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/parser"
 )
 
@@ -40,7 +40,7 @@ func TestStatisticsAlterPublication(t *testing.T) {
 			}
 			stage := e.BeginCatalogStage(auth.Catalog)
 			stage.AuthorizeLocked(auth, mutation.Session)
-			err = ddl.StageRenameStatistics(core.DDLHost{E: e, Op: mutation, CatalogStage: stage}, auth, &parser.AlterStatisticsRename{Name: enginetest.ConfigName(old.Name()), NewName: parser.Identifier{Text: "statistics_new"}})
+			err = schemadef.StageRenameStatistics(core.DDLHost{E: e, Op: mutation, CatalogStage: stage}, auth, &parser.AlterStatisticsRename{Name: enginetest.ConfigName(old.Name()), NewName: parser.Identifier{Text: "statistics_new"}})
 			e.Mu.Unlock()
 			if err != nil {
 				t.Fatal(err)

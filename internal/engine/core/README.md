@@ -38,7 +38,7 @@ ownership rather than importing sessions, handles or runtime monitoring history.
 ## Hosts
 
 - `BindingHost`: `analyze.Host`.
-- `DDLHost`: `ddl.Host`, `ddl.ConfigurationHost`, `ddl.Allocator`,
+- `DDLHost`: `ddl.Host`, `schemadef.ConfigurationHost`, `ddl.Allocator`,
   `table.TypedResolver`, `index.KeyHost`, `extension.DictionaryCompiler`.
 - `plHost`: `proc.PLHost`.
 - `sessionHost`: `session.Host`.

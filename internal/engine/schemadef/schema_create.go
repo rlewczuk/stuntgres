@@ -1,7 +1,8 @@
-package ddl
+package schemadef
 
 import (
 	"fmt"
+	"stuntgres/internal/engine/ddl"
 
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/authorization"
@@ -16,7 +17,7 @@ import (
 // StageCreateSchema stages CREATE SCHEMA and its table elements. It returns
 // false without error when there is nothing to publish (IF NOT EXISTS on an
 // existing schema).
-func StageCreateSchema(h SchemaHost, auth Authority, s *parser.CreateSchema, input sqltype.InputEnvironment) (bool, error) {
+func StageCreateSchema(h SchemaHost, auth ddl.Authority, s *parser.CreateSchema, input sqltype.InputEnvironment) (bool, error) {
 	owner, name, err := ResolveSchemaCreation(h, auth, s)
 	if err != nil {
 		return false, err
@@ -24,7 +25,7 @@ func StageCreateSchema(h SchemaHost, auth Authority, s *parser.CreateSchema, inp
 	view := h.AccessView(auth)
 	if _, ok := view.Catalog.LookupName(ids.NameKey{ClassID: ids.NamespaceClassID, Name: name}); ok {
 		if s.IfNotExists {
-			Notice(h, "42P06", fmt.Sprintf(`schema "%s" already exists, skipping`, name))
+			ddl.Notice(h, "42P06", fmt.Sprintf(`schema "%s" already exists, skipping`, name))
 			return false, nil
 		}
 		return false, sqlstate.New("42P06", fmt.Sprintf(`schema "%s" already exists`, name))
@@ -39,7 +40,7 @@ func StageCreateSchema(h SchemaHost, auth Authority, s *parser.CreateSchema, inp
 	}
 	ns := &catalog.Namespace{ObjectAddress: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: oid}, ObjectName: name, ObjectRevision: rev, Owner: owner}
 	ns.ACL = h.CreationACL(owner, ids.ObjectAddress{}, authorization.DefaultSchemas)
-	if err = CreateCommand(h.Stage(), "CREATE SCHEMA", ns); err != nil {
+	if err = ddl.CreateCommand(h.Stage(), "CREATE SCHEMA", ns); err != nil {
 		return false, err
 	}
 	for _, table := range s.Tables {
@@ -61,7 +62,7 @@ func StageCreateSchema(h SchemaHost, auth Authority, s *parser.CreateSchema, inp
 
 // ResolveSchemaCreation is the effect-free owner/database authority shared by
 // initial creation and conditional-name readmission after a real lock wait.
-func ResolveSchemaCreation(h Host, auth Authority, s *parser.CreateSchema) (authorization.PrincipalRef, string, error) {
+func ResolveSchemaCreation(h ddl.Host, auth ddl.Authority, s *parser.CreateSchema) (authorization.PrincipalRef, string, error) {
 	view := h.AccessView(auth)
 	actor, err := view.Roles.Descriptor(view.State.CurrentUser)
 	if err != nil {

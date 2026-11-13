@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"stuntgres/internal/engine"
-	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/enginetest"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 )
@@ -37,7 +37,7 @@ func TestTablespaceExecutorNoPublication(t *testing.T) {
 		stmt          parser.CreateTablespace
 		code, message string
 	}{
-		{parser.CreateTablespace{Name: parser.Identifier{Text: "ordinary"}, Location: "/valid"}, "0A000", ddl.TablespacePhysicalUnsupported},
+		{parser.CreateTablespace{Name: parser.Identifier{Text: "ordinary"}, Location: "/valid"}, "0A000", schemadef.TablespacePhysicalUnsupported},
 		{parser.CreateTablespace{Name: parser.Identifier{Text: "ordinary"}, Location: "relative"}, "42P17", "tablespace location must be an absolute path"},
 		{parser.CreateTablespace{Name: parser.Identifier{Text: "ordinary"}, Owner: &parser.RoleSpec{Name: "missing"}, Location: "relative"}, "42704", "role \"missing\" does not exist"},
 	} {

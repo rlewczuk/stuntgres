@@ -16,7 +16,6 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
-	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
@@ -25,6 +24,7 @@ import (
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/proc"
 	"stuntgres/internal/engine/schemacmds"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
@@ -686,9 +686,9 @@ func ownershipParserMembershipAuthority(t *testing.T) {
 	stage := e.BeginCatalogStage(auth.Catalog)
 	stage.AuthorizeLocked(auth, actorOp.Session)
 	host := schemacmds.SchemaHost{DDLHost: core.DDLHost{E: e, Op: actorOp, CatalogStage: stage}}
-	_, sameErr := ddl.StageObjectNamespace(host, auth, d, d.Namespace())
+	_, sameErr := schemadef.StageObjectNamespace(host, auth, d, d.Namespace())
 	destination := auth.Catalog.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: "eo_parser_destination"})
-	_, moveErr := ddl.StageObjectNamespace(host, auth, d, destination)
+	_, moveErr := schemadef.StageObjectNamespace(host, auth, d, destination)
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)
 	if sameErr != nil {
@@ -1526,11 +1526,11 @@ func parserStage(t *testing.T, e *core.Engine, op *session.Operation, statement 
 	host := schemacmds.SchemaHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: stage}}
 	switch s := statement.(type) {
 	case *parser.CreateParser:
-		err = ddl.StageCreateParser(host, auth, s)
+		err = schemadef.StageCreateParser(host, auth, s)
 	case *parser.AlterParser:
-		err = ddl.StageAlterParser(host, auth, s)
+		err = schemadef.StageAlterParser(host, auth, s)
 	case *parser.DropParser:
-		err = ddl.StageDropParser(host, auth, s)
+		err = schemadef.StageDropParser(host, auth, s)
 	}
 	return stage, err
 }

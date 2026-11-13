@@ -8,12 +8,12 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/control"
 	"stuntgres/internal/engine/core"
-	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/rolecmds"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/engine/sequence"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
@@ -35,7 +35,7 @@ func templateTemporaryCopy(t *testing.T, e, source *core.Engine, executor *sessi
 		e.Mu.Unlock()
 		t.Fatal(err)
 	}
-	target := rolecmds.NewDatabaseRuntime(e, source, name, owner, ddl.CreateDatabaseOptions{AllowConnections: true, ConnectionLimit: -1})
+	target := rolecmds.NewDatabaseRuntime(e, source, name, owner, schemadef.CreateDatabaseOptions{AllowConnections: true, ConnectionLimit: -1})
 	e.Mu.Unlock()
 	defer lease.Release()
 	if err := e.Locks.AdmitDomain(target.Catalog.Domain); err != nil {

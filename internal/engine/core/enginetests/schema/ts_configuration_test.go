@@ -9,10 +9,10 @@ import (
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
-	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/schemacmds"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 )
@@ -34,9 +34,9 @@ func configStage(t *testing.T, e *core.Engine, op *session.Operation, stmt parse
 	host := schemacmds.SchemaHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: stage}}
 	switch s := stmt.(type) {
 	case *parser.CreateConfiguration:
-		err = ddl.StageCreateConfiguration(host, auth, s)
+		err = schemadef.StageCreateConfiguration(host, auth, s)
 	case *parser.AlterConfiguration:
-		err = ddl.StageAlterConfiguration(host, auth, s)
+		err = schemadef.StageAlterConfiguration(host, auth, s)
 	}
 	return stage, err
 }

@@ -5,10 +5,10 @@ import (
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
-	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/role"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -100,17 +100,17 @@ func TestStatisticsAlterDescriptorPreservation(t *testing.T) {
 				host := core.DDLHost{E: e, Op: op, CatalogStage: next}
 				switch action {
 				case "rename":
-					err = ddl.StageRenameStatistics(host, auth, &parser.AlterStatisticsRename{Name: name, NewName: parser.Identifier{Text: "statistics_renamed"}})
+					err = schemadef.StageRenameStatistics(host, auth, &parser.AlterStatisticsRename{Name: name, NewName: parser.Identifier{Text: "statistics_renamed"}})
 					name = enginetest.ConfigName("statistics_renamed")
 				case "schema":
-					err = ddl.StageStatisticsNamespace(host, auth, &parser.AlterStatisticsSchema{Name: name, Schema: parser.Identifier{Text: ns.Name()}})
+					err = schemadef.StageStatisticsNamespace(host, auth, &parser.AlterStatisticsSchema{Name: name, Schema: parser.Identifier{Text: ns.Name()}})
 					name = parser.ObjectName{Parts: []parser.Identifier{{Text: ns.Name()}, {Text: "statistics_renamed"}}}
 				case "owner":
 					err = role.StageOwnership(next, previous, recipient)
 				case "target":
-					err = ddl.StageAlterStatisticsTarget(host, auth, &parser.AlterStatisticsTarget{Name: name, Target: 10000})
+					err = schemadef.StageAlterStatisticsTarget(host, auth, &parser.AlterStatisticsTarget{Name: name, Target: 10000})
 				case "default":
-					err = ddl.StageAlterStatisticsTarget(host, auth, &parser.AlterStatisticsTarget{Name: name, Target: -1})
+					err = schemadef.StageAlterStatisticsTarget(host, auth, &parser.AlterStatisticsTarget{Name: name, Target: -1})
 				}
 				e.Mu.Unlock()
 				if err != nil {
@@ -167,7 +167,7 @@ func TestStatisticsAlterDescriptorPreservation(t *testing.T) {
 			noop := e.BeginCatalogStage(auth.Catalog)
 			noop.AuthorizeLocked(auth, op.Session)
 			current, _ := auth.Catalog.Statistics(old.Address())
-			err = ddl.StageStatisticsNamespace(core.DDLHost{E: e, Op: op, CatalogStage: noop}, auth, &parser.AlterStatisticsSchema{Name: name, Schema: parser.Identifier{Text: ns.Name()}})
+			err = schemadef.StageStatisticsNamespace(core.DDLHost{E: e, Op: op, CatalogStage: noop}, auth, &parser.AlterStatisticsSchema{Name: name, Schema: parser.Identifier{Text: ns.Name()}})
 			if err == nil {
 				err = role.StageOwnership(noop, current, current.Owner)
 			}

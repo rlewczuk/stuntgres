@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ddl"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/engine/tsdict"
 
 	"stuntgres/internal/engine/ids"
@@ -16,7 +17,7 @@ import (
 )
 
 type DictionaryHost interface {
-	ddl.ConfigurationHost
+	schemadef.ConfigurationHost
 	DictionaryFiles() *tsdict.DictionaryFiles
 }
 

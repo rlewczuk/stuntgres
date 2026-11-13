@@ -1,8 +1,9 @@
-package ddl
+package schemadef
 
 import (
 	"fmt"
 	"strings"
+	"stuntgres/internal/engine/ddl"
 
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/authorization"
@@ -33,13 +34,13 @@ func lookupSchema(read catalog.Read, name string) (*catalog.Namespace, error) {
 }
 
 // checkSchemaOwner requires auth to own the schema d.
-func checkSchemaOwner(h Host, auth Authority, d *catalog.Namespace) error {
-	return Check(h, auth, access.Requirement{Object: ObjectRef(h, auth, d.Address()), OwnerOnly: true})
+func checkSchemaOwner(h ddl.Host, auth ddl.Authority, d *catalog.Namespace) error {
+	return ddl.Check(h, auth, access.Requirement{Object: ddl.ObjectRef(h, auth, d.Address()), OwnerOnly: true})
 }
 
 // checkDatabaseCreate requires CREATE on the current database, as creating
 // or renaming a schema does.
-func checkDatabaseCreate(view access.View, auth Authority) error {
+func checkDatabaseCreate(view access.View, auth ddl.Authority) error {
 	ref := view.Owner.Domain.Ref(view.Catalog.Epoch(), view.Owner.DatabaseAddress())
 	rights, err := view.Effective(auth, ref, false)
 	if err != nil {

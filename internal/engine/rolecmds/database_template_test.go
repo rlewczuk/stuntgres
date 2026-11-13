@@ -10,10 +10,10 @@ import (
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
-	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/rolecmds"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/parser"
 )
 
@@ -228,7 +228,7 @@ func TestDatabaseAuthorityTemplatePolicy(t *testing.T) {
 	if !catalog.DatabaseAuthorityCompatible(old, &changed) {
 		t.Fatal("maintenance horizon changed authority")
 	}
-	options := ddl.CreateDatabaseOptions{IsTemplate: true, AllowConnections: false, ConnectionLimit: 2}
+	options := schemadef.CreateDatabaseOptions{IsTemplate: true, AllowConnections: false, ConnectionLimit: 2}
 	private := rolecmds.NewDatabaseRuntime(e, e, "template_policy", e.Roles().LookupRef("postgres"), options)
 	policy := private.CatalogRead().MustDatabase(private.Catalog.DatabaseAddress())
 	if !policy.IsTemplate || policy.AllowConnections || policy.ConnectionLimit != 2 {

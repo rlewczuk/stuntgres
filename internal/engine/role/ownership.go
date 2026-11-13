@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/engine/sequence"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -256,7 +257,7 @@ func PlanTablespaceOwnership(view access.View, env access.Environment, s *parser
 	if err != nil {
 		return OwnerChange{}, err
 	}
-	ref, err := ddl.TablespaceRef(view, s.Name.Parts[0].Text)
+	ref, err := schemadef.TablespaceRef(view, s.Name.Parts[0].Text)
 	if err != nil {
 		return OwnerChange{}, err
 	}

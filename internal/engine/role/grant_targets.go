@@ -14,6 +14,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/regobj"
 	"stuntgres/internal/engine/routine"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 )
@@ -137,7 +138,7 @@ func grantObject(h Host, auth ddl.Authority, name parser.ObjectName, kind string
 		return h.ResolveRelation(auth, name)
 	}
 	if kind == "tablespace" {
-		return ddl.TablespaceRef(view, catalog.ObjectNameText(name))
+		return schemadef.TablespaceRef(view, catalog.ObjectNameText(name))
 	}
 	var address ids.ObjectAddress
 	if kind == "schema" {

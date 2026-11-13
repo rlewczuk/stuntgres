@@ -3,6 +3,7 @@ package role
 import (
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/ddl"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/parser"
 )
 
@@ -14,7 +15,7 @@ func PlanStatisticsOwnership(h Host, auth ddl.Authority, s *parser.AlterOwner, n
 	if err != nil {
 		return OwnerChange{}, err
 	}
-	old, err := ddl.LookupStatistics(h, auth, s.Name)
+	old, err := schemadef.LookupStatistics(h, auth, s.Name)
 	if err != nil {
 		return OwnerChange{}, err
 	}

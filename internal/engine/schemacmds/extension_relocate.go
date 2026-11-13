@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/routine"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/engine/tablecmds"
 	"stuntgres/internal/engine/typedef"
@@ -85,7 +86,7 @@ func stageExtensionSchemaLocked(h *extensionHost, old *catalog.Extension, target
 			}
 		default:
 			if d.Namespace() != (ids.ObjectAddress{}) && !moved[a] {
-				previous, err = ddl.StageObjectNamespace(base, auth, d, destination.Address)
+				previous, err = schemadef.StageObjectNamespace(base, auth, d, destination.Address)
 			}
 		}
 		if err != nil {

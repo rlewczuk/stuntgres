@@ -6,9 +6,9 @@ import (
 
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/role"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/parser"
 )
 
@@ -18,7 +18,7 @@ func TestDatabaseAlterMetadata(t *testing.T) {
 			raw  string
 			want bool
 		}{{"0x1", true}, {"0b1", true}, {"0o1", true}, {"00_1", true}, {"+01", true}, {"-0", false}} {
-			got, err := ddl.ParseAlterDatabaseOptions([]parser.DatabaseOption{{Name: "is_template", Value: tc.raw, Numeric: true}})
+			got, err := schemadef.ParseAlterDatabaseOptions([]parser.DatabaseOption{{Name: "is_template", Value: tc.raw, Numeric: true}})
 			if err != nil || !got.HasTemplate || got.Template != tc.want {
 				t.Fatal("integer Boolean token", tc.raw, got, err)
 			}
@@ -27,13 +27,13 @@ func TestDatabaseAlterMetadata(t *testing.T) {
 			raw  string
 			want int32
 		}{{"1_000", 1000}, {"0x7fff_ffff", 2147483647}, {"0b0", 0}, {"-0o1", -1}} {
-			got, err := ddl.ParseAlterDatabaseOptions([]parser.DatabaseOption{{Name: "connection_limit", Value: tc.raw, Numeric: true}})
+			got, err := schemadef.ParseAlterDatabaseOptions([]parser.DatabaseOption{{Name: "connection_limit", Value: tc.raw, Numeric: true}})
 			if err != nil || !got.HasLimit || got.Limit != tc.want {
 				t.Fatal("int32 option token", tc.raw, got, err)
 			}
 		}
 		for _, raw := range []string{"1.0", "1e0", "0x80000000", "-0x80000001"} {
-			_, err := ddl.ParseAlterDatabaseOptions([]parser.DatabaseOption{{Name: "connection_limit", Value: raw, Numeric: true}})
+			_, err := schemadef.ParseAlterDatabaseOptions([]parser.DatabaseOption{{Name: "connection_limit", Value: raw, Numeric: true}})
 			if state, ok := err.(interface{ SQLState() string }); !ok || state.SQLState() != "42601" {
 				t.Fatal("non-int32 token", raw, err)
 			}
@@ -149,7 +149,7 @@ func TestDatabaseAlterMetadata(t *testing.T) {
 		recorded, actual *string
 		changed, invalid bool
 	}{{nil, nil, false, false}, {&old, &old, false, false}, {&old, &newer, true, false}, {nil, &old, false, true}, {&old, nil, false, true}} {
-		version, changed, err := ddl.DatabaseCollationVersion(tc.recorded, tc.actual)
+		version, changed, err := schemadef.DatabaseCollationVersion(tc.recorded, tc.actual)
 		if tc.invalid {
 			if state, ok := err.(interface{ SQLState() string }); !ok || state.SQLState() != "XX000" {
 				t.Fatal("invalid transition", err)

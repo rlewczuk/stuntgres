@@ -23,7 +23,7 @@
   `make generate`; never hand-edit `grammar_gen.go`.
 - `internal/engine`: the composition; `core` is the runtime (transactions, settings,
   publication). Its subpackages (`ids`, `expr`, `functions`, `tsdict`, `catalog`, `storage`,
-  `lock`, `visibility`, `plan`, `exec`, `analyze`, `session`, `dml`, `ddl`, `table`,
+  `lock`, `visibility`, `plan`, `exec`, `analyze`, `session`, `dml`, `ddl`, `schemadef`, `table`,
   `index`, `view`, ...) are layered; each README states its contract. Put new code
   in the lowest package that can own it (new builtins: the `functions` registry).
   Subpackages never import the root engine.

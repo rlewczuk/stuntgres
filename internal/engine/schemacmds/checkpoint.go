@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	"stuntgres/internal/engine/core"
-	"stuntgres/internal/engine/ddl"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 )
@@ -21,5 +21,5 @@ func ExecuteCheckpoint(e *core.Engine, op *session.Operation, stmt *parser.Check
 	if err != nil {
 		return core.Result{}, err
 	}
-	return core.Result{}, ddl.Checkpoint(op.Context(), auth.View, stmt)
+	return core.Result{}, schemadef.Checkpoint(op.Context(), auth.View, stmt)
 }

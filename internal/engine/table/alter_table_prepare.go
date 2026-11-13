@@ -7,6 +7,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/parser"
 
 	"stuntgres/internal/sqlstate"
@@ -74,11 +75,11 @@ func PrepareAlterTableActions(h AlterHost, auth ddl.Authority, original *catalog
 			}
 			prepared.Types[len(prepared.Types)-1] = captured
 		case parser.SetTablespace:
-			destination, err := ddl.TablespaceRef(view, action.Tablespace.Text)
+			destination, err := schemadef.TablespaceRef(view, action.Tablespace.Text)
 			if err != nil {
 				return fail(err)
 			}
-			if err := ddl.CheckAlterTablespaceCreate(view, auth, destination); err != nil {
+			if err := schemadef.CheckAlterTablespaceCreate(view, auth, destination); err != nil {
 				return fail(err)
 			}
 			if prepared.Destination.Address.ObjectID != 0 {
@@ -208,7 +209,7 @@ func AlterTableActionKind(original *catalog.Relation, action parser.AlterTableAc
 			return persistenceCompositeError(original)
 		}
 	case parser.SetTablespace:
-		return ddl.AlterTablespaceKind(original)
+		return schemadef.AlterTablespaceKind(original)
 	case parser.SetRelationOptions, parser.ResetRelationOptions:
 		if original.RelationKind == catalog.MaterializedViewRelation {
 			return nil

@@ -3,6 +3,7 @@ package core
 import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ddl"
+	"stuntgres/internal/engine/schemadef"
 )
 
 // CheckCreationTablespace consumes admitted execution policy while Engine.Mu
@@ -10,7 +11,7 @@ import (
 func (h DDLHost) CheckCreationTablespace(a ddl.Authority, persistence string, partitioned bool) error {
 	auth := DDLAuthorityOf(a)
 	if persistence != "temporary" || h.Op == nil {
-		return ddl.CheckDefaultTablespaceCreation(auth.View, auth, h.DefaultTablespace(), persistence, partitioned)
+		return schemadef.CheckDefaultTablespaceCreation(auth.View, auth, h.DefaultTablespace(), persistence, partitioned)
 	}
 	return h.checkTempTablespaceCreation(auth)
 }
@@ -23,14 +24,14 @@ func (h DDLHost) checkTempTablespaceCreation(auth AuthorizationView) error {
 		spaces, accepted := op.AcceptedTempTablespaces(t.Ref)
 		if !accepted {
 			var err error
-			spaces, err = ddl.PrepareTempTablespaces(auth.View, auth, op.TempTablespaces, false)
+			spaces, err = schemadef.PrepareTempTablespaces(auth.View, auth, op.TempTablespaces, false)
 			if err != nil {
 				return err
 			}
 		}
 		selector.Install(t.Ref, op.TempTablespaceAssignment, spaces)
 	}
-	return ddl.CheckTempTablespaceCreation(auth.View, auth, selector.Next())
+	return schemadef.CheckTempTablespaceCreation(auth.View, auth, selector.Next())
 }
 
 // CheckClonedIndexTablespaceCreation keeps PostgreSQL's check_rights=false
@@ -38,7 +39,7 @@ func (h DDLHost) checkTempTablespaceCreation(auth AuthorizationView) error {
 // The caller supplies both coherent authority and its stage catalog read.
 func (h DDLHost) CheckClonedIndexTablespaceCreation(a ddl.Authority, read catalog.Read, persistence string, partitioned bool) error {
 	if persistence != "temporary" || h.Op == nil {
-		return ddl.CheckClonedIndexTablespaceCreation(read, h.DefaultTablespace(), persistence, partitioned)
+		return schemadef.CheckClonedIndexTablespaceCreation(read, h.DefaultTablespace(), persistence, partitioned)
 	}
 	auth := DDLAuthorityOf(a)
 	auth.Recapture(read)

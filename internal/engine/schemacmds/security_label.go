@@ -6,11 +6,11 @@ import (
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
-	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/role"
 	"stuntgres/internal/engine/routine"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
@@ -32,7 +32,7 @@ func ExecuteSecurityLabel(e *core.Engine, op *session.Operation, stmt *parser.Se
 	e.Mu.Lock()
 	auth, err := e.AuthorizationLocked(op)
 	if err == nil && (e.Sepgsql == nil || stmt.ProviderSpecified && stmt.Provider.Text != "selinux") {
-		err = ddl.SecurityLabel(op.Context(), auth.View, stmt)
+		err = schemadef.SecurityLabel(op.Context(), auth.View, stmt)
 	}
 	if err == nil {
 		err = op.Context().Err()
