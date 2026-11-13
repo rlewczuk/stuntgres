@@ -55,6 +55,7 @@ atomically.
 | **session** | One client connection's state: settings, temporary objects, prepared statements, transaction attachment. |
 | **operation** | One client command as the session sees it, with its effective settings and output environment. A command that contains several statements is still one operation. |
 | **statement scope** | The engine-side state of one executing statement (`StatementScope`): its transaction, authority, stage and results. Created at statement start and finished exactly once. |
+| **run** | The private state one multi-phase executor accumulates while it handles one statement or one Restore (`alterTableRun`, `restoreRun`). A run lives in one function call and is never shared or published. |
 | **transaction owner** | The record that holds one transaction's private rows, journal, snapshot roots and savepoints (`TransactionOwner`). |
 | **admission** | The checked decision to let something proceed: a statement entering its transaction, a connection entering a database, a restore statement being accepted. Admission is granted once and released explicitly. |
 | **lease** | A statement's identity token inside the session layer (`StatementLease`), compared by address. Session code uses it to tell whether the statement that reserved something is still the current one. |
@@ -90,6 +91,7 @@ atomically.
 | **family** | One group of related statements and its executor package (`tablecmds`, `viewcmds`, …). |
 | **leaf** | A package that implements one focused feature and imports no sibling feature. |
 | **Host** | An interface a lower package declares for the services it needs from the engine, implemented in a higher layer. A Host is declared by its consumer and lists only what that consumer calls. |
+| **family host** | The struct in a family package that implements the Hosts of the decisions that family runs, built per call over `core.DDLHost{E, Op, CatalogStage}` (`tablecmds.TableHost`, `viewcmds.ViewHost`, …). |
 | **Runtime** | A Host for expression evaluation: the capability a function node recovers from the evaluation context at run time. |
 | **capability** | One narrow group of related Host methods, obtained as a unit. |
 | **host routine** | A SQL routine implemented by the embedding Go application. The word "host" alone never means this. |

@@ -32,6 +32,19 @@ Routine, type, extension, index, table and schema feature hosts reuse this seam.
 Core supplies `DDLHost`; families build their adapters over `{E, Op, CatalogStage}`.
 Adding a feature host extends only the capability it genuinely needs.
 
+## Host rules
+
+- A method that nothing calls through an interface is not declared in it; its
+  implementation is deleted when it has no other caller.
+- Each interface method has one production implementation. When a second family
+  needs it, both use the lowest family host they can import (`tablecmds.TableHost`
+  for anything a table, index, partition, FDW, type or view decision needs).
+- An interface does not restate a method of an interface it embeds.
+- A Host embeds another package's Host only when its package passes the host to
+  that package. `ddl.Host` is the shared base and may always be embedded.
+- Lower packages see no concrete core type: a catalog stage is a `ddl.Stage` (or a
+  narrower stage interface), an authority is a `ddl.Authority`.
+
 ## What stays in the engine
 
 Core owns authority capture, stage begin/discard, lock windows and publication;
