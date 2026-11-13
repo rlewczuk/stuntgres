@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
@@ -160,9 +161,9 @@ func (e CommentInquiry) Eval(ctx expr.Context) (sqltype.Value, error) {
 		return sqltype.Value{}, err
 	}
 	defer body.Leave()
-	runtime, err := catalogInquiryRuntime(c)
-	if err != nil {
-		return sqltype.Value{}, err
+	runtime, ok := c.FunctionHost().(CatalogInquiryRuntime)
+	if !ok {
+		return sqltype.Value{}, errors.New("stuntgres: missing comment snapshot")
 	}
-	return runtime.CommentInquiry(e.Kind, values, e.Info, e.Usage.Type)
+	return runtime.CommentInquiry(c, e.Kind, values, e.Info, e.Usage.Type)
 }

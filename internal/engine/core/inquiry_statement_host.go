@@ -443,85 +443,85 @@ func (h *statementHost) CurrentSnapshotLocked() (*sqltype.Snapshot, error) {
 	return s.snap.current, nil
 }
 
-// The exec capability groups enter core/inquiry with the statement host.
+// The function host enters core/inquiry with the statement host.
 
-func (h *catalogInquiryHost) FormatType(oid uint32, typmod int32, specified bool, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) FormatType(oid uint32, typmod int32, specified bool, result *sqltype.Descriptor) (sqltype.Value, error) {
 	return inquiry.FormatType(h.host(), oid, typmod, specified, result)
 }
 
-func (h *catalogInquiryHost) BaseType(oid uint32, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) BaseType(oid uint32, result *sqltype.Descriptor) (sqltype.Value, error) {
 	return inquiry.BaseType(h.host(), oid, result)
 }
 
-func (h *catalogInquiryHost) CatalogUserName(oid uint32, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) CatalogUserName(oid uint32, result *sqltype.Descriptor) (sqltype.Value, error) {
 	return inquiry.CatalogUserName(h.host(), oid, result)
 }
 
-func (h *catalogInquiryHost) TablespaceLocation(oid uint32, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) TablespaceLocation(oid uint32, result *sqltype.Descriptor) (sqltype.Value, error) {
 	return inquiry.TablespaceLocation(h.host(), oid, result)
 }
 
-func (h *catalogInquiryHost) TablespaceDatabase(oid uint32, result *sqltype.Descriptor) (sqltype.Value, bool, error) {
+func (h *functionHost) TablespaceDatabase(oid uint32, result *sqltype.Descriptor) (sqltype.Value, bool, error) {
 	return inquiry.TablespaceDatabase(h.host(), oid, result)
 }
 
-func (h *catalogInquiryHost) SizeInquiry(kind functions.SizeKind, arg sqltype.Value, fork string, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) SizeInquiry(kind functions.SizeKind, arg sqltype.Value, fork string, result *sqltype.Descriptor) (sqltype.Value, error) {
 	return inquiry.SizeInquiry(h.host(), kind, arg, fork, result)
 }
 
-func (h *catalogInquiryHost) DatabaseFilesInquiry(kind functions.DatabaseFilesKind, arg, second sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) DatabaseFilesInquiry(kind functions.DatabaseFilesKind, arg, second sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
 	return inquiry.DatabaseFilesInquiry(h.host(), kind, arg, second, result)
 }
 
-func (h *catalogInquiryHost) PartitionTree(oid uint32, result *sqltype.Descriptor) (expr.SourceCursor, error) {
+func (h *functionHost) PartitionTree(oid uint32, result *sqltype.Descriptor) (expr.SourceCursor, error) {
 	return inquiry.PartitionTree(h.host(), oid, result)
 }
 
-func (h *catalogInquiryHost) PartitionAncestors(oid uint32, result *sqltype.Descriptor) (expr.SourceCursor, error) {
+func (h *functionHost) PartitionAncestors(oid uint32, result *sqltype.Descriptor) (expr.SourceCursor, error) {
 	return inquiry.PartitionAncestors(h.host(), oid, result)
 }
 
-func (h *catalogInquiryHost) PartitionRoot(oid uint32, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) PartitionRoot(oid uint32, result *sqltype.Descriptor) (sqltype.Value, error) {
 	return inquiry.PartitionRoot(h.host(), oid, result)
 }
 
-func (h *catalogInquiryHost) RelationIsPublishable(oid uint32, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) RelationIsPublishable(oid uint32, result *sqltype.Descriptor) (sqltype.Value, error) {
 	return inquiry.RelationIsPublishable(h.host(), oid, result)
 }
 
-func (h *catalogInquiryHost) PublicationTables(names sqltype.Value, result *sqltype.Descriptor) (expr.SourceCursor, error) {
+func (h *functionHost) PublicationTables(names sqltype.Value, result *sqltype.Descriptor) (expr.SourceCursor, error) {
 	return inquiry.PublicationTables(h.host(), names, result)
 }
 
-func (h *catalogInquiryHost) CommentInquiry(c *exec.Context, kind functions.CommentInquiryKind, values [2]sqltype.Value, provenance expr.Info, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return inquiry.CommentInquiry(h.host(), c, kind, values, provenance, result)
+func (h *functionHost) CommentInquiry(ctx expr.Context, kind functions.CommentInquiryKind, values [2]sqltype.Value, provenance expr.Info, result *sqltype.Descriptor) (sqltype.Value, error) {
+	return inquiry.CommentInquiry(h.host(), evaluation(ctx), kind, values, provenance, result)
 }
 
-func (h *catalogInquiryHost) DeparseInquiry(c *exec.Context, signature functions.DeparseSignature, values [3]sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return inquiry.DeparseInquiry(h.host(), c, signature, values, result)
+func (h *functionHost) DeparseInquiry(ctx expr.Context, signature functions.DeparseSignature, values [3]sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
+	return inquiry.DeparseInquiry(h.host(), evaluation(ctx), signature, values, result)
 }
 
-func (h *catalogInquiryHost) DescribeObject(c *exec.Context, values [3]sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return inquiry.DescribeObject(h.host(), c, values, result)
+func (h *functionHost) DescribeObject(ctx expr.Context, values [3]sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
+	return inquiry.DescribeObject(h.host(), evaluation(ctx), values, result)
 }
 
-func (h *catalogInquiryHost) IdentifyObject(c *exec.Context, values [3]sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return inquiry.IdentifyObject(h.host(), c, values, result)
+func (h *functionHost) IdentifyObject(ctx expr.Context, values [3]sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
+	return inquiry.IdentifyObject(h.host(), evaluation(ctx), values, result)
 }
 
-func (h *catalogInquiryHost) IdentifyObjectAddress(c *exec.Context, values [3]sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return inquiry.IdentifyObjectAddress(h.host(), c, values, result)
+func (h *functionHost) IdentifyObjectAddress(ctx expr.Context, values [3]sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
+	return inquiry.IdentifyObjectAddress(h.host(), evaluation(ctx), values, result)
 }
 
-func (h *catalogInquiryHost) IndexProperty(kind functions.IndexPropertyKind, oid uint32, ordinalValue sqltype.Value, property string) (value, known bool, err error) {
+func (h *functionHost) IndexProperty(kind functions.IndexPropertyKind, oid uint32, ordinalValue sqltype.Value, property string) (value, known bool, err error) {
 	return inquiry.IndexProperty(h.host(), kind, oid, ordinalValue, property)
 }
 
-func (h *catalogInquiryHost) LookupObjectAddress(c *exec.Context, values [3]sqltype.Value) (ids.ObjectAddress, error) {
-	return inquiry.LookupObjectAddress(h.host(), c, values)
+func (h *functionHost) LookupObjectAddress(ctx expr.Context, values [3]sqltype.Value) (ids.ObjectAddress, error) {
+	return inquiry.LookupObjectAddress(h.host(), evaluation(ctx), values)
 }
 
-func (h *catalogInquiryHost) VisibilityInquiry(kind functions.VisibilityInquiryKind, value sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) VisibilityInquiry(kind functions.VisibilityInquiryKind, value sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
 	return inquiry.VisibilityInquiry(h.host(), kind, value, result)
 }
 

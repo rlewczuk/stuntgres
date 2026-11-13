@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"stuntgres/internal/engine/expr"
@@ -264,13 +265,13 @@ func (e indexProperty) Eval(ctx expr.Context) (sqltype.Value, error) {
 	}
 	// ASCII names only; Unicode case folding must not invent builtin aliases.
 	property = indexPropertyName(property)
-	runtime, failure := catalogInquiryRuntime(c)
-	if failure != nil {
-		return sqltype.Value{}, failure
-	}
+	runtime, _ := c.FunctionHost().(CatalogInquiryRuntime)
 	var ordinal sqltype.Value
 	if e.Kind == indexColumnProperty {
 		ordinal = values[1]
+	}
+	if runtime == nil {
+		return sqltype.Value{}, errors.New("stuntgres: missing index property catalog snapshot")
 	}
 	result, known, err := runtime.IndexProperty(e.Kind, oid, ordinal, property)
 	if err != nil {

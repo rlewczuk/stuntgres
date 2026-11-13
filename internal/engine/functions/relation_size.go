@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 
 	"stuntgres/internal/engine/expr"
@@ -179,9 +180,9 @@ func (n SizeInquiry) Eval(ctx expr.Context) (sqltype.Value, error) {
 		}
 		defer body.Leave()
 	}
-	runtime, err := catalogInquiryRuntime(ctx)
-	if err != nil {
-		return sqltype.Value{}, err
+	runtime, ok := ctx.FunctionHost().(CatalogInquiryRuntime)
+	if !ok {
+		return sqltype.Value{}, errors.New("stuntgres: missing size inquiry snapshot")
 	}
 	return runtime.SizeInquiry(n.Kind, arg, fork, n.Usage.Type)
 }

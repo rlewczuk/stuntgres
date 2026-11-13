@@ -1,7 +1,6 @@
 package functions
 
 import (
-	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqltype"
@@ -22,20 +21,12 @@ type CatalogInquiryRuntime interface {
 	PartitionRoot(uint32, *sqltype.Descriptor) (sqltype.Value, error)
 	RelationIsPublishable(uint32, *sqltype.Descriptor) (sqltype.Value, error)
 	PublicationTables(sqltype.Value, *sqltype.Descriptor) (expr.SourceCursor, error)
-	DeparseInquiry(DeparseSignature, [3]sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
-	CommentInquiry(CommentInquiryKind, [2]sqltype.Value, expr.Info, *sqltype.Descriptor) (sqltype.Value, error)
+	DeparseInquiry(expr.Context, DeparseSignature, [3]sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
+	CommentInquiry(expr.Context, CommentInquiryKind, [2]sqltype.Value, expr.Info, *sqltype.Descriptor) (sqltype.Value, error)
 	VisibilityInquiry(VisibilityInquiryKind, sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
 	IndexProperty(IndexPropertyKind, uint32, sqltype.Value, string) (bool, bool, error)
-	IdentifyObject([3]sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
-	IdentifyObjectAddress([3]sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
-	LookupObjectAddress([3]sqltype.Value) (ids.ObjectAddress, error)
-	DescribeObject([3]sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
-}
-
-func catalogInquiryRuntime(c expr.Context) (CatalogInquiryRuntime, error) {
-	runtime, ok := c.(CatalogInquiryRuntime)
-	if !ok {
-		return nil, fmt.Errorf("stuntgres: missing catalog inquiry runtime")
-	}
-	return runtime, nil
+	IdentifyObject(expr.Context, [3]sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
+	IdentifyObjectAddress(expr.Context, [3]sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
+	LookupObjectAddress(expr.Context, [3]sqltype.Value) (ids.ObjectAddress, error)
+	DescribeObject(expr.Context, [3]sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
 }

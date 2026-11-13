@@ -50,7 +50,8 @@ ownership rather than importing sessions, handles or runtime monitoring history.
   `tsearch.Host[AuthorizationView]`.
 - `functionHost`: `functions.BlockingRuntime`, `functions.TransactionInquiryRuntime`,
   `functions.SessionInquiryRuntime`, `functions.BackendCurrentRuntime`,
-  `functions.BackendIdentityRuntime`, `functions.BackendStateRuntime`.
+  `functions.BackendIdentityRuntime`, `functions.BackendStateRuntime`,
+  `functions.CatalogInquiryRuntime`.
 - `statisticsSnapshotHost`: `stats.SnapshotHost`.
 - `statisticsSnapshotBindingHost`: `analyze.Host`.
 

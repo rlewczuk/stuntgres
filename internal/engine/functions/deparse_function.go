@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
@@ -271,11 +272,11 @@ func (e Deparse) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if null {
 		return sqltype.Null(e.Usage.Type), nil
 	}
-	runtime, err := catalogInquiryRuntime(c)
-	if err != nil {
-		return sqltype.Value{}, err
+	runtime, ok := c.FunctionHost().(CatalogInquiryRuntime)
+	if !ok {
+		return sqltype.Value{}, errors.New("stuntgres: missing deparse catalog snapshot")
 	}
-	return runtime.DeparseInquiry(e.Signature, values, e.Usage.Type)
+	return runtime.DeparseInquiry(c, e.Signature, values, e.Usage.Type)
 }
 func (e Deparse) Validate() error {
 	if int(e.Signature) >= len(deparseSignatures) || e.Usage.Type == nil || e.Usage.Type.ID() != sqltype.Text {

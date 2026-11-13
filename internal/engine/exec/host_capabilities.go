@@ -78,29 +78,3 @@ type TextSearchRuntime interface {
 	StatTextSearch(context.Context, string, string, *sqltype.Descriptor) ([]sqltype.Value, error)
 	functions.FTSParserRuntime
 }
-
-// CatalogInquiryRuntime holds the bodies of functions.CatalogInquiryRuntime:
-// type, size, tablespace, partition, publication, comment, deparse, object
-// address, index property and visibility inquiry.
-type CatalogInquiryRuntime interface {
-	FormatType(uint32, int32, bool, *sqltype.Descriptor) (sqltype.Value, error)
-	BaseType(uint32, *sqltype.Descriptor) (sqltype.Value, error)
-	CatalogUserName(oid uint32, result *sqltype.Descriptor) (sqltype.Value, error)
-	TablespaceLocation(oid uint32, result *sqltype.Descriptor) (sqltype.Value, error)
-	TablespaceDatabase(oid uint32, result *sqltype.Descriptor) (sqltype.Value, bool, error)
-	SizeInquiry(functions.SizeKind, sqltype.Value, string, *sqltype.Descriptor) (sqltype.Value, error)
-	DatabaseFilesInquiry(functions.DatabaseFilesKind, sqltype.Value, sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
-	PartitionTree(uint32, *sqltype.Descriptor) (expr.SourceCursor, error)
-	PartitionAncestors(uint32, *sqltype.Descriptor) (expr.SourceCursor, error)
-	PartitionRoot(uint32, *sqltype.Descriptor) (sqltype.Value, error)
-	RelationIsPublishable(uint32, *sqltype.Descriptor) (sqltype.Value, error)
-	PublicationTables(sqltype.Value, *sqltype.Descriptor) (expr.SourceCursor, error)
-	CommentInquiry(c *Context, kind functions.CommentInquiryKind, values [2]sqltype.Value, provenance expr.Info, result *sqltype.Descriptor) (sqltype.Value, error)
-	DeparseInquiry(c *Context, signature functions.DeparseSignature, values [3]sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error)
-	DescribeObject(c *Context, values [3]sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error)
-	IdentifyObject(c *Context, values [3]sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error)
-	IdentifyObjectAddress(c *Context, values [3]sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error)
-	IndexProperty(kind functions.IndexPropertyKind, oid uint32, ordinalValue sqltype.Value, property string) (value, known bool, err error)
-	LookupObjectAddress(c *Context, values [3]sqltype.Value) (ids.ObjectAddress, error)
-	VisibilityInquiry(kind functions.VisibilityInquiryKind, value sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error)
-}

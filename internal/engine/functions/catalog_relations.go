@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
@@ -151,9 +152,9 @@ func (n CatalogUserName) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, err := catalogInquiryRuntime(c)
-	if err != nil {
-		return sqltype.Value{}, err
+	runtime, ok := c.FunctionHost().(CatalogInquiryRuntime)
+	if !ok {
+		return sqltype.Value{}, errors.New("stuntgres: missing catalog role-name snapshot")
 	}
 	return runtime.CatalogUserName(oid, n.Usage.Type)
 }

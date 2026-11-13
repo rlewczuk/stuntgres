@@ -147,7 +147,6 @@ type Host interface {
 	FunctionHost() any
 	Contrib() ContribRuntime
 	TextSearch() TextSearchRuntime
-	CatalogInquiry() CatalogInquiryRuntime
 	// functions.SequenceRuntime
 	Sequence(request functions.SequenceRequest) (int64, error)
 	// functions.LargeObjectRuntime

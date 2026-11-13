@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 
 	"stuntgres/internal/engine/expr"
@@ -61,14 +62,14 @@ func (n TypeInquiry) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if values[0].IsNull() {
 		return sqltype.Null(n.Usage.Type), nil
 	}
-	runtime, err := catalogInquiryRuntime(ctx)
-	if err != nil {
-		return sqltype.Value{}, err
-	}
+	runtime, _ := ctx.FunctionHost().(CatalogInquiryRuntime)
 	if n.Kind == baseTypeInquiry {
 		id, err := values[0].TypeOID()
 		if err != nil {
 			return sqltype.Value{}, err
+		}
+		if runtime == nil {
+			return sqltype.Value{}, errors.New("stuntgres: missing type inquiry snapshot")
 		}
 		return runtime.BaseType(id, n.Usage.Type)
 	}
@@ -83,6 +84,9 @@ func (n TypeInquiry) Eval(ctx expr.Context) (sqltype.Value, error) {
 		if err != nil {
 			return sqltype.Value{}, err
 		}
+	}
+	if runtime == nil {
+		return sqltype.Value{}, errors.New("stuntgres: missing type inquiry snapshot")
 	}
 	return runtime.FormatType(id, int32(modifier), specified, n.Usage.Type)
 }

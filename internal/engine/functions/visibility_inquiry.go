@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
@@ -265,9 +266,9 @@ func (e VisibilityInquiry) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if value.IsNull() {
 		return sqltype.Null(e.Usage.Type), nil
 	}
-	runtime, err := catalogInquiryRuntime(c)
-	if err != nil {
-		return sqltype.Value{}, err
+	runtime, ok := c.FunctionHost().(CatalogInquiryRuntime)
+	if !ok {
+		return sqltype.Value{}, errors.New("stuntgres: missing statement authority")
 	}
 	return runtime.VisibilityInquiry(e.Kind, value, e.Usage.Type)
 }

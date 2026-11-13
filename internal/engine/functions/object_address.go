@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
@@ -228,12 +229,12 @@ func (n ObjectAddress) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if null {
 		return sqltype.Null(n.Usage.Type), nil
 	}
-	runtime, err := catalogInquiryRuntime(c)
-	if err != nil {
-		return sqltype.Value{}, err
-	}
+	runtime, _ := c.FunctionHost().(CatalogInquiryRuntime)
 	if n.op == getObjectAddress {
-		address, err := runtime.LookupObjectAddress(values)
+		if runtime == nil {
+			return sqltype.Value{}, errors.New("stuntgres: missing object address snapshot")
+		}
+		address, err := runtime.LookupObjectAddress(c, values)
 		if err != nil {
 			return sqltype.Value{}, err
 		}
@@ -254,11 +255,20 @@ func (n ObjectAddress) Eval(ctx expr.Context) (sqltype.Value, error) {
 	}
 	switch n.op {
 	case IdentifyObject:
-		return runtime.IdentifyObject(values, n.Usage.Type)
+		if runtime == nil {
+			return sqltype.Value{}, errors.New("stuntgres: missing object address snapshot")
+		}
+		return runtime.IdentifyObject(c, values, n.Usage.Type)
 	case IdentifyObjectAddress:
-		return runtime.IdentifyObjectAddress(values, n.Usage.Type)
+		if runtime == nil {
+			return sqltype.Value{}, errors.New("stuntgres: missing object address snapshot")
+		}
+		return runtime.IdentifyObjectAddress(c, values, n.Usage.Type)
 	case DescribeObject:
-		return runtime.DescribeObject(values, n.Usage.Type)
+		if runtime == nil {
+			return sqltype.Value{}, errors.New("stuntgres: missing object address snapshot")
+		}
+		return runtime.DescribeObject(c, values, n.Usage.Type)
 	}
 	return sqltype.Value{}, fmt.Errorf("stuntgres: invalid object address operation")
 }

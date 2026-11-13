@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
@@ -128,9 +129,9 @@ func (n TablespaceLocation) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, err := catalogInquiryRuntime(ctx)
-	if err != nil {
-		return sqltype.Value{}, err
+	runtime, ok := ctx.FunctionHost().(CatalogInquiryRuntime)
+	if !ok {
+		return sqltype.Value{}, errors.New("stuntgres: missing tablespace inquiry snapshot")
 	}
 	return runtime.TablespaceLocation(oid, n.Usage.Type)
 }
@@ -154,9 +155,9 @@ func (n TablespaceDatabases) OpenSource(ctx expr.Context) (expr.SourceCursor, er
 	if err != nil {
 		return expr.SourceCursor{}, err
 	}
-	runtime, err := catalogInquiryRuntime(ctx)
-	if err != nil {
-		return expr.SourceCursor{}, err
+	runtime, ok := ctx.FunctionHost().(CatalogInquiryRuntime)
+	if !ok {
+		return expr.SourceCursor{}, errors.New("stuntgres: missing tablespace inquiry snapshot")
 	}
 	value, present, err := runtime.TablespaceDatabase(oid, n.Usage.Type)
 	if err != nil {

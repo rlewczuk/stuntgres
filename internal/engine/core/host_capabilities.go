@@ -14,23 +14,18 @@ type (
 	// functionHost implements the Runtime interfaces of package functions.
 	// Its methods are entry points only: each enters a leaf package or
 	// statement code with the statement host.
-	functionHost       StatementScope
-	contribHost        StatementScope
-	textSearchHost     StatementScope
-	catalogInquiryHost StatementScope
+	functionHost   StatementScope
+	contribHost    StatementScope
+	textSearchHost StatementScope
 )
 
 var (
-	_ exec.ContribRuntime        = (*contribHost)(nil)
-	_ exec.TextSearchRuntime     = (*textSearchHost)(nil)
-	_ exec.CatalogInquiryRuntime = (*catalogInquiryHost)(nil)
+	_ exec.ContribRuntime    = (*contribHost)(nil)
+	_ exec.TextSearchRuntime = (*textSearchHost)(nil)
 )
 
 func (h *statementHost) Contrib() exec.ContribRuntime       { return (*contribHost)(h) }
 func (h *statementHost) TextSearch() exec.TextSearchRuntime { return (*textSearchHost)(h) }
-func (h *statementHost) CatalogInquiry() exec.CatalogInquiryRuntime {
-	return (*catalogInquiryHost)(h)
-}
 
 func (h *statementHost) FunctionHost() any     { return (*functionHost)(h) }
 func (h *functionHost) host() *statementHost   { return (*statementHost)(h) }
@@ -44,6 +39,7 @@ func evaluation(c expr.Context) *exec.Context {
 }
 
 var (
+	_ functions.CatalogInquiryRuntime     = (*functionHost)(nil)
 	_ functions.BlockingRuntime           = (*functionHost)(nil)
 	_ functions.TransactionInquiryRuntime = (*functionHost)(nil)
 	_ functions.SessionInquiryRuntime     = (*functionHost)(nil)
@@ -54,6 +50,5 @@ var (
 
 // host is the statement host behind a group, for the shared host methods
 // (environments, notices) a group body calls.
-func (h *contribHost) host() *statementHost        { return (*statementHost)(h) }
-func (h *textSearchHost) host() *statementHost     { return (*statementHost)(h) }
-func (h *catalogInquiryHost) host() *statementHost { return (*statementHost)(h) }
+func (h *contribHost) host() *statementHost    { return (*statementHost)(h) }
+func (h *textSearchHost) host() *statementHost { return (*statementHost)(h) }

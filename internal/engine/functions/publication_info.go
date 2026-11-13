@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 
 	"stuntgres/internal/engine/expr"
@@ -180,9 +181,9 @@ func (n publicationInfo) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, err := catalogInquiryRuntime(ctx)
-	if err != nil {
-		return sqltype.Value{}, err
+	runtime, ok := ctx.FunctionHost().(CatalogInquiryRuntime)
+	if !ok {
+		return sqltype.Value{}, errors.New("stuntgres: missing publication inquiry snapshot")
 	}
 	return runtime.RelationIsPublishable(oid, n.Usage.Type)
 }
@@ -201,9 +202,9 @@ func (n publicationInfo) OpenSource(ctx expr.Context) (expr.SourceCursor, error)
 	if value.IsNull() {
 		return expr.NewSourceCursor(expr.SourceCursor{Type: n.Usage.Type, Exhausted: true}), nil
 	}
-	runtime, err := catalogInquiryRuntime(ctx)
-	if err != nil {
-		return expr.SourceCursor{}, err
+	runtime, ok := ctx.FunctionHost().(CatalogInquiryRuntime)
+	if !ok {
+		return expr.SourceCursor{}, errors.New("stuntgres: missing publication inquiry snapshot")
 	}
 	return runtime.PublicationTables(value, n.Usage.Type)
 }
