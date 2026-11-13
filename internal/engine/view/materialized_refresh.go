@@ -2,6 +2,7 @@ package view
 
 import (
 	"fmt"
+	"slices"
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
@@ -58,4 +59,14 @@ type MaterializedRefreshScope struct {
 	ExportRoots bool
 	Sources     []catalog.Descriptor
 	SourceView  *visibility.Data
+}
+
+// Clone returns an independent copy for a PL/pgSQL exception checkpoint.
+func (s *MaterializedRefreshScope) Clone() *MaterializedRefreshScope {
+	if s == nil {
+		return nil
+	}
+	owned := *s
+	owned.Sources = slices.Clone(owned.Sources)
+	return &owned
 }

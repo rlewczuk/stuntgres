@@ -2,6 +2,7 @@ package dml
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
@@ -78,6 +79,17 @@ type TruncateScope struct {
 	Names          []TruncateName
 	Selected       map[ids.ObjectAddress]int
 	ForeignCascade bool
+}
+
+// Clone returns an independent copy for a PL/pgSQL exception checkpoint.
+func (s *TruncateScope) Clone() *TruncateScope {
+	if s == nil {
+		return nil
+	}
+	owned := *s
+	owned.Relations, owned.Sequences, owned.Names = slices.Clone(owned.Relations), slices.Clone(owned.Sequences), slices.Clone(owned.Names)
+	owned.Selected = maps.Clone(owned.Selected)
+	return &owned
 }
 
 // Counters remain mutable and nontransactional within one generator binding.

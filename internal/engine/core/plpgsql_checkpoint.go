@@ -151,45 +151,15 @@ func (s *StatementScope) BeginPLException() (*plExceptionCheckpoint, error) {
 	c.alterNames = maps.Clone(s.alterNames)
 	c.foreignConstructions = s.checkpointForeignConstructions()
 	c.EventCommand = s.EventCommand
-	if s.EventCommand != nil {
-		c.eventState = *s.EventCommand
-		c.eventState.Records = slices.Clone(s.EventCommand.Records)
-		c.eventState.Commands = slices.Clone(s.EventCommand.Commands)
-		c.eventState.positions = maps.Clone(s.EventCommand.positions)
-	}
-	if s.CatalogAuthority != nil {
-		owned := *s.CatalogAuthority
-		owned.Observations = slices.Clone(owned.Observations)
-		c.catalogAuthority = &owned
-	}
-	if s.truncateSlot != nil {
-		owned := *s.truncateSlot
-		owned.Relations, owned.Sequences, owned.Names = slices.Clone(owned.Relations), slices.Clone(owned.Sequences), slices.Clone(owned.Names)
-		owned.Selected = maps.Clone(owned.Selected)
-		c.truncate = &owned
-	}
+	c.eventState = s.EventCommand.cloneState()
+	c.catalogAuthority = s.CatalogAuthority.Clone()
+	c.truncate = s.truncateSlot.Clone()
 	if s.DropsSlot != nil {
 		c.drops = s.DropsSlot.CloneSlot()
 	}
-	if s.ForeignKeysSlot != nil {
-		owned := *s.ForeignKeysSlot
-		owned.KeyTargets, owned.AlterKeys = slices.Clone(owned.KeyTargets), table.CloneAlterForeignKeyAdditions(owned.AlterKeys)
-		owned.ValidationKeys = slices.Clone(owned.ValidationKeys)
-		c.foreignKeys = &owned
-	}
-	if s.viewCreationSlot != nil {
-		owned := *s.viewCreationSlot
-		owned.Active = slices.Clone(owned.Active)
-		if owned.Changes != nil {
-			owned.Changes = owned.Changes.Clone()
-		}
-		c.viewCreation = &owned
-	}
-	if s.MaterializedSlot != nil {
-		owned := *s.MaterializedSlot
-		owned.Sources = slices.Clone(owned.Sources)
-		c.materialized = &owned
-	}
+	c.foreignKeys = s.ForeignKeysSlot.Clone()
+	c.viewCreation = s.viewCreationSlot.Clone()
+	c.materialized = s.MaterializedSlot.Clone()
 	// A journal is COW at command boundaries. Fence an already-live statement
 	// journal as well, so a nested utility cannot mutate its retained predecessor.
 	if s.Catalog != nil {

@@ -2,6 +2,7 @@ package core
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"stuntgres/internal/engine/catalog"
@@ -28,6 +29,18 @@ type EventCommand struct {
 	CollectDDL    bool
 	Commands      []sqltype.DDLCommand
 	holdsEffects  bool
+}
+
+// cloneState returns an independent value copy for a PL/pgSQL exception checkpoint.
+func (s *EventCommand) cloneState() EventCommand {
+	if s == nil {
+		return EventCommand{}
+	}
+	owned := *s
+	owned.Records = slices.Clone(owned.Records)
+	owned.Commands = slices.Clone(owned.Commands)
+	owned.positions = maps.Clone(owned.positions)
+	return owned
 }
 
 // BeginEventCommand enters a lexical utility boundary, retaining its journal

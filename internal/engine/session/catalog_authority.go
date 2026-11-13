@@ -1,6 +1,7 @@
 package session
 
 import (
+	"slices"
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
@@ -23,6 +24,16 @@ type CatalogAuthority struct {
 	DatabaseAuthority, DatabasePredecessor catalog.Descriptor
 	// Immutable consulted providers captured by the statement's catalog stage.
 	Observations []catalog.Descriptor
+}
+
+// Clone returns an independent copy for a PL/pgSQL exception checkpoint.
+func (s *CatalogAuthority) Clone() *CatalogAuthority {
+	if s == nil {
+		return nil
+	}
+	owned := *s
+	owned.Observations = slices.Clone(owned.Observations)
+	return &owned
 }
 
 // PreflightLocked fences the authority against the committed catalog, the

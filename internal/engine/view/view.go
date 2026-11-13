@@ -2,6 +2,7 @@ package view
 
 import (
 	"fmt"
+	"slices"
 
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
@@ -84,6 +85,19 @@ type CreationScope struct {
 	Binding     analyze.Binding
 	Changes     *session.Journal
 	Active      []ids.ObjectAddress
+}
+
+// Clone returns an independent copy for a PL/pgSQL exception checkpoint.
+func (s *CreationScope) Clone() *CreationScope {
+	if s == nil {
+		return nil
+	}
+	owned := *s
+	owned.Active = slices.Clone(owned.Active)
+	if owned.Changes != nil {
+		owned.Changes = owned.Changes.Clone()
+	}
+	return &owned
 }
 
 // EndStatement clears the view-creation state when the statement finishes.

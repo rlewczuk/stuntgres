@@ -1,6 +1,7 @@
 package table
 
 import (
+	"slices"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/storage"
@@ -34,4 +35,15 @@ type ForeignKeyCreation struct {
 	KeyTargets     []ids.ObjectRef
 	AlterKeys      []AlterForeignKeyAddition
 	ValidationKeys []AlterForeignKeyAdmission
+}
+
+// Clone returns an independent copy for a PL/pgSQL exception checkpoint.
+func (s *ForeignKeyCreation) Clone() *ForeignKeyCreation {
+	if s == nil {
+		return nil
+	}
+	owned := *s
+	owned.KeyTargets, owned.AlterKeys = slices.Clone(owned.KeyTargets), CloneAlterForeignKeyAdditions(owned.AlterKeys)
+	owned.ValidationKeys = slices.Clone(owned.ValidationKeys)
+	return &owned
 }
