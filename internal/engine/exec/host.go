@@ -148,7 +148,6 @@ type Host interface {
 	Contrib() ContribRuntime
 	TextSearch() TextSearchRuntime
 	CatalogInquiry() CatalogInquiryRuntime
-	SessionInquiry() SessionInquiryRuntime
 	// functions.SequenceRuntime
 	Sequence(request functions.SequenceRequest) (int64, error)
 	// functions.LargeObjectRuntime

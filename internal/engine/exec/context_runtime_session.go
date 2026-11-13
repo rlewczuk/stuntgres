@@ -80,64 +80,6 @@ func (c *Context) QueueNotification(channel, payload string) error {
 	return host.QueueNotification(channel, payload)
 }
 
-func (c *Context) IdentityValue(kind functions.IdentityKind, result *sqltype.Descriptor) (sqltype.Value, error) {
-	host := c.LiveHost()
-	if host == nil {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: identity lacks statement authority")
-	}
-	return host.SessionInquiry().IdentityValue(c, kind, result)
-}
-
-var _ functions.SessionInquiryRuntime = (*Context)(nil)
-
-func (c *Context) CurrentSchemas(implicit bool, result *sqltype.Descriptor) (sqltype.Value, error) {
-	host := c.LiveHost()
-	if host == nil {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: current_schemas lacks statement authority")
-	}
-	return host.SessionInquiry().CurrentSchemas(implicit, result)
-}
-
-func (c *Context) MyTempNamespace() (uint32, error) {
-	host := c.LiveHost()
-	if host == nil {
-		return 0, fmt.Errorf("stuntgres: namespace inquiry lacks statement authority")
-	}
-	return host.SessionInquiry().MyTempNamespace()
-}
-
-func (c *Context) OtherTempNamespace(oid uint32) (bool, error) {
-	host := c.LiveHost()
-	if host == nil {
-		return false, fmt.Errorf("stuntgres: namespace inquiry lacks statement authority")
-	}
-	return host.SessionInquiry().OtherTempNamespace(oid)
-}
-
-func (c *Context) ListeningChannels(result *sqltype.Descriptor) ([]sqltype.Value, error) {
-	host := c.LiveHost()
-	if host == nil {
-		return nil, fmt.Errorf("stuntgres: notification inquiry lacks statement authority")
-	}
-	return host.SessionInquiry().ListeningChannels(result)
-}
-
-func (c *Context) BackendMemoryContexts(result *sqltype.Descriptor) ([]sqltype.Value, error) {
-	host := c.LiveHost()
-	if host == nil {
-		return nil, fmt.Errorf("stuntgres: backend memory inquiry lacks statement authority")
-	}
-	return host.SessionInquiry().BackendMemoryContexts(result)
-}
-
-func (c *Context) NotificationQueueUsage() (float64, error) {
-	host := c.LiveHost()
-	if host == nil {
-		return 0, fmt.Errorf("stuntgres: notification inquiry lacks statement authority")
-	}
-	return host.SessionInquiry().NotificationQueueUsage()
-}
-
 func (c *Context) FunctionStatementTime() (time.Time, error) {
 	host := c.LiveHost()
 	if host == nil {

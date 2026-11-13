@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 
 	"stuntgres/internal/engine/expr"
@@ -99,9 +100,9 @@ func (n ListeningChannels) OpenSource(ctx expr.Context) (expr.SourceCursor, erro
 	if err := n.Validate(); err != nil {
 		return expr.SourceCursor{}, err
 	}
-	runtime, err := sessionInquiryRuntime(ctx)
-	if err != nil {
-		return expr.SourceCursor{}, err
+	runtime, ok := ctx.FunctionHost().(SessionInquiryRuntime)
+	if !ok {
+		return expr.SourceCursor{}, errors.New("stuntgres: notification inquiry lacks statement authority")
 	}
 	values, err := runtime.ListeningChannels(n.Usage.Type)
 	if err != nil {
@@ -117,9 +118,9 @@ func (n NotificationQueueUsage) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err := n.Validate(); err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, err := sessionInquiryRuntime(ctx)
-	if err != nil {
-		return sqltype.Value{}, err
+	runtime, ok := ctx.FunctionHost().(SessionInquiryRuntime)
+	if !ok {
+		return sqltype.Value{}, errors.New("stuntgres: notification inquiry lacks statement authority")
 	}
 	usage, err := runtime.NotificationQueueUsage()
 	if err != nil {

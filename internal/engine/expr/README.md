@@ -202,9 +202,10 @@ noncapturing named provider callbacks:
 
 Binding; the evaluation context ([`exec`](../exec/README.md)); the concrete
 nodes and plan IR ([`plan`](../plan/README.md)), which recover `plan.Runtime`
-from the `Context` and never `*exec.Context`. Catalog/session function nodes in
-`functions` recover its `CatalogInquiryRuntime`/`SessionInquiryRuntime` from the
-`Context`, keeping engine authority out of the leaf. Nodes embed `expr.Info`,
+from the `Context` and never `*exec.Context`. Catalog function nodes in
+`functions` recover its `CatalogInquiryRuntime` from the `Context`; session
+function nodes recover `SessionInquiryRuntime` and backend runtimes from
+`Context.FunctionHost()`, keeping engine authority out of the leaf. Nodes embed `expr.Info`,
 use `expr` names directly (no aliases) and evaluate without type parameters.
 
 ## Testing

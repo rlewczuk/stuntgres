@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
@@ -179,9 +180,12 @@ func (n BackendState) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, ok := ctx.(BackendStateRuntime)
+	if err := ctx.FunctionPrologue(); err != nil {
+		return sqltype.Value{}, err
+	}
+	runtime, ok := ctx.FunctionHost().(BackendStateRuntime)
 	if !ok {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: missing backend state runtime")
+		return sqltype.Value{}, errors.New("stuntgres: backend state lacks statement authority")
 	}
 	return runtime.BackendStateValue(n.Kind, id, n.Usage.Type)
 }

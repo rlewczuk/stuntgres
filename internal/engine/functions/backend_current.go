@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
@@ -175,13 +176,16 @@ func (n BackendCurrent) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if value.IsNull() {
 		return sqltype.Null(n.Usage.Type), nil
 	}
-	runtime, ok := ctx.(BackendCurrentRuntime)
-	if !ok {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: missing backend inquiry runtime")
-	}
+	runtime, _ := ctx.FunctionHost().(BackendCurrentRuntime)
 	pid, err := value.Integer()
 	if err != nil {
 		return sqltype.Value{}, err
+	}
+	if err := ctx.FunctionPrologue(); err != nil {
+		return sqltype.Value{}, err
+	}
+	if runtime == nil {
+		return sqltype.Value{}, errors.New("stuntgres: backend WAL lacks statement authority")
 	}
 	return runtime.BackendWAL(pid, n.Usage.Type)
 }
@@ -206,17 +210,26 @@ func (n BackendCurrent) OpenSource(ctx expr.Context) (expr.SourceCursor, error) 
 	if n.Kind == backendIO && value.IsNull() {
 		return expr.OwnedSource(n.Usage.Type, nil), nil
 	}
-	runtime, ok := ctx.(BackendCurrentRuntime)
-	if !ok {
-		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing backend inquiry runtime")
-	}
+	runtime, _ := ctx.FunctionHost().(BackendCurrentRuntime)
 	var values []sqltype.Value
 	if n.Kind == backendActivity {
+		if err := ctx.FunctionPrologue(); err != nil {
+			return expr.SourceCursor{}, err
+		}
+		if runtime == nil {
+			return expr.SourceCursor{}, errors.New("stuntgres: backend activity lacks statement authority")
+		}
 		values, err = runtime.BackendActivity(value, n.Usage.Type)
 	} else {
 		pid, failure := value.Integer()
 		if failure != nil {
 			return expr.SourceCursor{}, failure
+		}
+		if err := ctx.FunctionPrologue(); err != nil {
+			return expr.SourceCursor{}, err
+		}
+		if runtime == nil {
+			return expr.SourceCursor{}, errors.New("stuntgres: backend IO lacks statement authority")
 		}
 		values, err = runtime.BackendIO(pid, n.Usage.Type)
 	}

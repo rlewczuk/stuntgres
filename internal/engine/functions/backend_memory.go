@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 
 	"stuntgres/internal/engine/expr"
@@ -97,9 +98,9 @@ func (n BackendMemoryContexts) OpenSource(ctx expr.Context) (expr.SourceCursor, 
 	if err := n.Validate(); err != nil {
 		return expr.SourceCursor{}, err
 	}
-	runtime, err := sessionInquiryRuntime(ctx)
-	if err != nil {
-		return expr.SourceCursor{}, err
+	runtime, ok := ctx.FunctionHost().(SessionInquiryRuntime)
+	if !ok {
+		return expr.SourceCursor{}, errors.New("stuntgres: backend memory inquiry lacks statement authority")
 	}
 	values, err := runtime.BackendMemoryContexts(n.Usage.Type)
 	if err != nil {

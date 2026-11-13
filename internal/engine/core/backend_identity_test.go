@@ -26,7 +26,7 @@ func TestBackendIdentityRuntimeLifetime(t *testing.T) {
 				intType := enginetest.Usage(e, sqltype.Int4).Type
 				startType := enginetest.Usage(e, sqltype.Timestamptz).Type
 				var old sqltype.Value
-				backendCurrentBorrow(t, e, s, func(_ *core.StatementScope, runtime exec.SessionInquiryRuntime) {
+				backendCurrentBorrow(t, e, s, func(_ *core.StatementScope, runtime backendRuntime) {
 					if activityFirst {
 						if _, err := runtime.BackendActivity(sqltype.Null(intType), backendCurrentShape(t, e, 2022)); err != nil {
 							t.Fatal(err)
@@ -57,7 +57,7 @@ func TestBackendIdentityRuntimeLifetime(t *testing.T) {
 				}
 				peer.Statistics.Reset(time.Now())
 				peer.Statistics.Replace(time.Now(), nil)
-				backendCurrentBorrow(t, e, s, func(_ *core.StatementScope, runtime exec.SessionInquiryRuntime) {
+				backendCurrentBorrow(t, e, s, func(_ *core.StatementScope, runtime backendRuntime) {
 					v, err := runtime.BackendIdentityValue(functions.BackendPID, int64(birth.BackendID), intType)
 					if n, failure := v.Integer(); err != nil || failure != nil || n != int64(oldToken.ID()) {
 						t.Fatal("retained slot joined through live registry", n, err, failure)
@@ -68,7 +68,7 @@ func TestBackendIdentityRuntimeLifetime(t *testing.T) {
 					}
 				})
 				statsFunctionExec(t, s, "SELECT pg_stat_clear_snapshot() IS NULL")
-				backendCurrentBorrow(t, e, s, func(_ *core.StatementScope, runtime exec.SessionInquiryRuntime) {
+				backendCurrentBorrow(t, e, s, func(_ *core.StatementScope, runtime backendRuntime) {
 					v, err := runtime.BackendIdentityValue(functions.BackendPID, int64(birth.BackendID), intType)
 					if n, failure := v.Integer(); err != nil || failure != nil || n != int64(replacement.Token().ID()) {
 						t.Fatal("clear did not adopt genuine replacement", n, err, failure)
@@ -232,7 +232,7 @@ func TestBackendIdentityConcurrentCapture(t *testing.T) {
 		case <-ctx.Done():
 			t.Fatal(ctx.Err())
 		}
-		backendCurrentBorrow(t, e, observer, func(scope *core.StatementScope, runtime exec.SessionInquiryRuntime) {
+		backendCurrentBorrow(t, e, observer, func(scope *core.StatementScope, runtime backendRuntime) {
 			if _, err := core.HostOf(scope).StatsSnapshotValue(true, enginetest.Usage(e, sqltype.Void).Type); err != nil {
 				t.Fatal(err)
 			}
@@ -260,7 +260,7 @@ func TestBackendIdentityConcurrentCapture(t *testing.T) {
 	}
 	cancel()
 	<-done
-	backendCurrentBorrow(t, e, observer, func(scope *core.StatementScope, runtime exec.SessionInquiryRuntime) {
+	backendCurrentBorrow(t, e, observer, func(scope *core.StatementScope, runtime backendRuntime) {
 		if _, err := core.HostOf(scope).StatsSnapshotValue(true, enginetest.Usage(e, sqltype.Void).Type); err != nil {
 			t.Fatal(err)
 		}

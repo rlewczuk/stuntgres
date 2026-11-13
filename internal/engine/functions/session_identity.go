@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"stuntgres/internal/engine/expr"
@@ -43,11 +44,11 @@ func (n Identity) Eval(c expr.Context) (sqltype.Value, error) {
 	if _, err := evaluationContext(c); err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, err := sessionInquiryRuntime(c)
-	if err != nil {
-		return sqltype.Value{}, err
+	runtime, ok := c.FunctionHost().(SessionInquiryRuntime)
+	if !ok {
+		return sqltype.Value{}, errors.New("stuntgres: identity lacks statement authority")
 	}
-	return runtime.IdentityValue(n.Kind, n.Usage.Type)
+	return runtime.IdentityValue(c, n.Kind, n.Usage.Type)
 }
 func BindIdentity(b Binder, name string, pos parser.Position) (expr.Expr, error) {
 	var kind IdentityKind

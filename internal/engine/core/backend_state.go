@@ -6,7 +6,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (h *sessionInquiryHost) BackendStateValue(kind functions.BackendStateKind, id int64, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) BackendStateValue(kind functions.BackendStateKind, id int64, result *sqltype.Descriptor) (sqltype.Value, error) {
 	if err := h.host().Context().Err(); err != nil {
 		return sqltype.Value{}, err
 	}

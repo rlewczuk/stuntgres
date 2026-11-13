@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
@@ -121,11 +122,11 @@ func (n NamespaceInquiry) Eval(ctx expr.Context) (sqltype.Value, error) {
 			return sqltype.Value{}, err
 		}
 	}
-	runtime, err := sessionInquiryRuntime(c)
-	if err != nil {
-		return sqltype.Value{}, err
-	}
+	runtime, _ := c.FunctionHost().(SessionInquiryRuntime)
 	if n.Kind == MyTempNamespace {
+		if runtime == nil {
+			return sqltype.Value{}, errors.New("stuntgres: namespace inquiry lacks statement authority")
+		}
 		value, err := runtime.MyTempNamespace()
 		if err != nil {
 			return sqltype.Value{}, err
@@ -134,6 +135,9 @@ func (n NamespaceInquiry) Eval(ctx expr.Context) (sqltype.Value, error) {
 	}
 	if n.Kind != OtherTempNamespace {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid namespace inquiry")
+	}
+	if runtime == nil {
+		return sqltype.Value{}, errors.New("stuntgres: namespace inquiry lacks statement authority")
 	}
 	value, err := runtime.OtherTempNamespace(oid)
 	if err != nil {

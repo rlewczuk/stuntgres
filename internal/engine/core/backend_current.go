@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-func (h *sessionInquiryHost) BackendActivity(argument sqltype.Value, shape *sqltype.Descriptor) ([]sqltype.Value, error) {
+func (h *functionHost) BackendActivity(argument sqltype.Value, shape *sqltype.Descriptor) ([]sqltype.Value, error) {
 	if err := h.host().Context().Err(); err != nil {
 		return nil, err
 	}
@@ -38,7 +38,7 @@ func (h *sessionInquiryHost) BackendActivity(argument sqltype.Value, shape *sqlt
 // Engine.Mu pins cluster membership. Registry locks are released before taking
 // lifecycle ownership. The candidate's full physical token must also belong to
 // the retained raw activity cut before any cumulative cache is consulted.
-func (h *sessionInquiryHost) backendFact(pid int64) (statistics.BackendFact, string, bool, error) {
+func (h *functionHost) backendFact(pid int64) (statistics.BackendFact, string, bool, error) {
 	if err := h.host().Context().Err(); err != nil {
 		return statistics.BackendFact{}, "", false, err
 	}
@@ -97,7 +97,7 @@ func (h *sessionInquiryHost) backendFact(pid int64) (statistics.BackendFact, str
 	fact, present := reader.ReadBackend(&owner.Statistics, statistics.BackendIdentity{Token: token, Incarnation: current.Incarnation}, time.Now().UTC().Truncate(time.Microsecond))
 	return fact, a.BackendType, present, nil
 }
-func (h *sessionInquiryHost) BackendIO(pid int64, shape *sqltype.Descriptor) ([]sqltype.Value, error) {
+func (h *functionHost) BackendIO(pid int64, shape *sqltype.Descriptor) ([]sqltype.Value, error) {
 	fact, kind, present, err := h.backendFact(pid)
 	if err != nil || !present {
 		return nil, err
@@ -119,7 +119,7 @@ func (h *sessionInquiryHost) BackendIO(pid int64, shape *sqltype.Descriptor) ([]
 	}
 	return values, nil
 }
-func (h *sessionInquiryHost) BackendWAL(pid int64, shape *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) BackendWAL(pid int64, shape *sqltype.Descriptor) (sqltype.Value, error) {
 	fact, _, present, err := h.backendFact(pid)
 	if err != nil {
 		return sqltype.Value{}, err

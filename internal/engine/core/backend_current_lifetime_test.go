@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
+	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/statistics"
@@ -13,6 +13,13 @@ import (
 	"testing"
 	"time"
 )
+
+// backendRuntime is the part of the function host the backend inquiry tests call.
+type backendRuntime interface {
+	functions.BackendCurrentRuntime
+	functions.BackendIdentityRuntime
+	functions.BackendStateRuntime
+}
 
 func backendCurrentShape(t *testing.T, e *core.Engine, oid ids.OID) *sqltype.Descriptor {
 	t.Helper()
@@ -29,7 +36,7 @@ func backendCurrentShape(t *testing.T, e *core.Engine, oid ids.OID) *sqltype.Des
 	}
 	return shape
 }
-func backendCurrentBorrow(t *testing.T, e *core.Engine, s *session.Session, fn func(*core.StatementScope, exec.SessionInquiryRuntime)) {
+func backendCurrentBorrow(t *testing.T, e *core.Engine, s *session.Session, fn func(*core.StatementScope, backendRuntime)) {
 	t.Helper()
 	op, err := s.Acquire(t.Context())
 	if err != nil {
@@ -41,7 +48,7 @@ func backendCurrentBorrow(t *testing.T, e *core.Engine, s *session.Session, fn f
 		t.Fatal(err)
 	}
 	defer scope.Finish(nil)
-	fn(scope, core.HostOf(scope).SessionInquiry())
+	fn(scope, core.HostOf(scope).FunctionHost().(backendRuntime))
 }
 
 func TestBackendCurrentConcurrentLifetime(t *testing.T) {
@@ -60,7 +67,7 @@ func TestBackendCurrentConcurrentLifetime(t *testing.T) {
 				walShape := backendCurrentShape(t, e, 6313)
 				activityShape := backendCurrentShape(t, e, 2022)
 				var old sqltype.Value
-				backendCurrentBorrow(t, e, s, func(scope *core.StatementScope, runtime exec.SessionInquiryRuntime) {
+				backendCurrentBorrow(t, e, s, func(scope *core.StatementScope, runtime backendRuntime) {
 					if first == "activity" {
 						argType, _ := e.CatalogRead().LookupType(sqltype.Int4)
 						if _, err := runtime.BackendActivity(sqltype.Null(argType), activityShape); err != nil {
@@ -102,7 +109,7 @@ func TestBackendCurrentConcurrentLifetime(t *testing.T) {
 				if fact, _ := peer.Statistics.ReadBackend(token); fact != (statistics.BackendFact{}) {
 					t.Fatal("retired pending adopted replacement", fact)
 				}
-				backendCurrentBorrow(t, e, s, func(_ *core.StatementScope, runtime exec.SessionInquiryRuntime) {
+				backendCurrentBorrow(t, e, s, func(_ *core.StatementScope, runtime backendRuntime) {
 					value, err := runtime.BackendWAL(int64(token.ID()), walShape)
 					absent := first == "activity" || mode == "snapshot"
 					if err != nil || value.IsNull() != absent {
@@ -116,7 +123,7 @@ func TestBackendCurrentConcurrentLifetime(t *testing.T) {
 					}
 				})
 				statsFunctionExec(t, s, "SELECT pg_stat_clear_snapshot() IS NULL")
-				backendCurrentBorrow(t, e, s, func(_ *core.StatementScope, runtime exec.SessionInquiryRuntime) {
+				backendCurrentBorrow(t, e, s, func(_ *core.StatementScope, runtime backendRuntime) {
 					value, err := runtime.BackendWAL(int64(token.ID()), walShape)
 					if err != nil || value.IsNull() || !value.CompositeField(4).IsNull() {
 						t.Fatal("clear failed to admit new logical zero", value, err)
@@ -156,7 +163,7 @@ func TestBackendCurrentConcurrentLifetime(t *testing.T) {
 		e, s, peer, ps, _, _ := sharedStatsFixture(t)
 		sharedStatsBackend(peer, ps, 53, 59)
 		walShape, ioShape := backendCurrentShape(t, e, 6313), backendCurrentShape(t, e, 6386)
-		backendCurrentBorrow(t, e, s, func(_ *core.StatementScope, runtime exec.SessionInquiryRuntime) {
+		backendCurrentBorrow(t, e, s, func(_ *core.StatementScope, runtime backendRuntime) {
 			value, err := runtime.BackendWAL(int64(ps.Token().ID()), walShape)
 			if err != nil || value.IsNull() {
 				t.Fatal(value, err)

@@ -525,31 +525,31 @@ func (h *catalogInquiryHost) VisibilityInquiry(kind functions.VisibilityInquiryK
 	return inquiry.VisibilityInquiry(h.host(), kind, value, result)
 }
 
-func (h *sessionInquiryHost) CurrentSchemas(implicit bool, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) CurrentSchemas(implicit bool, result *sqltype.Descriptor) (sqltype.Value, error) {
 	return inquiry.CurrentSchemas(h.host(), implicit, result)
 }
 
-func (h *sessionInquiryHost) IdentityValue(c *exec.Context, kind functions.IdentityKind, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return inquiry.IdentityValue(h.host(), c, kind, result)
+func (h *functionHost) IdentityValue(ctx expr.Context, kind functions.IdentityKind, result *sqltype.Descriptor) (sqltype.Value, error) {
+	return inquiry.IdentityValue(h.host(), evaluation(ctx), kind, result)
 }
 
-func (h *sessionInquiryHost) MyTempNamespace() (uint32, error) {
+func (h *functionHost) MyTempNamespace() (uint32, error) {
 	return inquiry.MyTempNamespace(h.host())
 }
 
-func (h *sessionInquiryHost) OtherTempNamespace(oid uint32) (bool, error) {
+func (h *functionHost) OtherTempNamespace(oid uint32) (bool, error) {
 	return inquiry.OtherTempNamespace(h.host(), oid)
 }
 
-func (h *sessionInquiryHost) ListeningChannels(result *sqltype.Descriptor) ([]sqltype.Value, error) {
+func (h *functionHost) ListeningChannels(result *sqltype.Descriptor) ([]sqltype.Value, error) {
 	return inquiry.ListeningChannels(h.host(), result)
 }
 
-func (h *sessionInquiryHost) NotificationQueueUsage() (float64, error) {
+func (h *functionHost) NotificationQueueUsage() (float64, error) {
 	return inquiry.NotificationQueueUsage(h.host())
 }
 
-func (h *sessionInquiryHost) BackendMemoryContexts(result *sqltype.Descriptor) ([]sqltype.Value, error) {
+func (h *functionHost) BackendMemoryContexts(result *sqltype.Descriptor) ([]sqltype.Value, error) {
 	s := h.host().scope()
 	if err := session.ValidateOperation(DomainOf(s.Engine()), s.Op); err != nil {
 		return nil, err

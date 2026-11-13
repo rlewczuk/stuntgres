@@ -52,7 +52,7 @@ func TestBackendStateRuntimeLifetime(t *testing.T) {
 				textType := enginetest.Usage(e, sqltype.Text).Type
 				intType := enginetest.Usage(e, sqltype.Int4).Type
 				var old sqltype.Value
-				backendCurrentBorrow(t, e, observer, func(_ *core.StatementScope, r exec.SessionInquiryRuntime) {
+				backendCurrentBorrow(t, e, observer, func(_ *core.StatementScope, r backendRuntime) {
 					if first == "activity" {
 						if _, err := r.BackendActivity(sqltype.Null(intType), backendCurrentShape(t, e, 2022)); err != nil {
 							t.Fatal(err)
@@ -99,7 +99,7 @@ func TestBackendStateRuntimeLifetime(t *testing.T) {
 					t.Fatal("released canonical subtree survived abort", aborted)
 				}
 				activityOwnerRun(t, e, observer, "SET ROLE bs_other")
-				backendCurrentBorrow(t, e, observer, func(_ *core.StatementScope, r exec.SessionInquiryRuntime) {
+				backendCurrentBorrow(t, e, observer, func(_ *core.StatementScope, r backendRuntime) {
 					v, err := r.BackendStateValue(functions.BackendStateSubxact, int64(birth.BackendID), shape)
 					if err != nil {
 						t.Fatal(err)
@@ -112,7 +112,7 @@ func TestBackendStateRuntimeLifetime(t *testing.T) {
 					}
 				})
 				activityOwnerRun(t, e, observer, "RESET ROLE", "SELECT pg_stat_clear_snapshot()")
-				backendCurrentBorrow(t, e, observer, func(_ *core.StatementScope, r exec.SessionInquiryRuntime) {
+				backendCurrentBorrow(t, e, observer, func(_ *core.StatementScope, r backendRuntime) {
 					v, err := r.BackendStateValue(functions.BackendStateSubxact, int64(birth.BackendID), shape)
 					if err != nil {
 						t.Fatal(err)
@@ -162,7 +162,7 @@ func backendStateBirthWait(t *testing.T) {
 	activityOwnerRun(t, e, observer, "BEGIN")
 	birth, _ := e.Statistics.LiveActivity(peer.Token())
 	typ := enginetest.Usage(e, sqltype.Text).Type
-	backendCurrentBorrow(t, e, observer, func(_ *core.StatementScope, r exec.SessionInquiryRuntime) {
+	backendCurrentBorrow(t, e, observer, func(_ *core.StatementScope, r backendRuntime) {
 		if _, err := r.BackendStateValue(functions.BackendStateActivity, int64(birth.BackendID), typ); err != nil {
 			t.Fatal(err)
 		}
@@ -203,7 +203,7 @@ func backendStateBirthWait(t *testing.T) {
 		}
 		runtime.Gosched()
 	}
-	backendCurrentBorrow(t, e, observer, func(_ *core.StatementScope, r exec.SessionInquiryRuntime) {
+	backendCurrentBorrow(t, e, observer, func(_ *core.StatementScope, r backendRuntime) {
 		for _, kind := range []functions.BackendStateKind{functions.BackendStateWaitEvent, functions.BackendStateWaitEventType} {
 			v, err := r.BackendStateValue(kind, int64(birth.BackendID), typ)
 			if err != nil || !v.IsNull() {
@@ -212,7 +212,7 @@ func backendStateBirthWait(t *testing.T) {
 		}
 	})
 	activityOwnerRun(t, e, observer, "SELECT pg_stat_clear_snapshot()")
-	backendCurrentBorrow(t, e, observer, func(_ *core.StatementScope, r exec.SessionInquiryRuntime) {
+	backendCurrentBorrow(t, e, observer, func(_ *core.StatementScope, r backendRuntime) {
 		v, err := r.BackendStateValue(functions.BackendStateWaitEvent, int64(birth.BackendID), typ)
 		got, _ := v.Text()
 		if err != nil || got != "PgSleep" {
@@ -256,7 +256,7 @@ func TestBackendStateConcurrentCapture(t *testing.T) {
 			var retained sqltype.Value
 			var count int64
 			var overflow bool
-			backendCurrentBorrow(t, e, observer, func(scope *core.StatementScope, r exec.SessionInquiryRuntime) {
+			backendCurrentBorrow(t, e, observer, func(scope *core.StatementScope, r backendRuntime) {
 				if _, err := core.HostOf(scope).StatsSnapshotValue(true, enginetest.Usage(e, sqltype.Void).Type); err != nil {
 					t.Fatal(err)
 				}
@@ -285,7 +285,7 @@ func TestBackendStateConcurrentCapture(t *testing.T) {
 		start, done := make(chan struct{}), make(chan error, 1)
 		go func() { <-start; peer.RequestEnd(session.CleanClose); done <- peer.WaitEnd(context.Background()) }()
 		close(start)
-		backendCurrentBorrow(t, e, observer, func(scope *core.StatementScope, r exec.SessionInquiryRuntime) {
+		backendCurrentBorrow(t, e, observer, func(scope *core.StatementScope, r backendRuntime) {
 			if _, err := core.HostOf(scope).StatsSnapshotValue(true, enginetest.Usage(e, sqltype.Void).Type); err != nil {
 				t.Fatal(err)
 			}

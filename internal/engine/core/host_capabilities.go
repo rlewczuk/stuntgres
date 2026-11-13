@@ -18,23 +18,18 @@ type (
 	contribHost        StatementScope
 	textSearchHost     StatementScope
 	catalogInquiryHost StatementScope
-	sessionInquiryHost StatementScope
 )
 
 var (
 	_ exec.ContribRuntime        = (*contribHost)(nil)
 	_ exec.TextSearchRuntime     = (*textSearchHost)(nil)
 	_ exec.CatalogInquiryRuntime = (*catalogInquiryHost)(nil)
-	_ exec.SessionInquiryRuntime = (*sessionInquiryHost)(nil)
 )
 
 func (h *statementHost) Contrib() exec.ContribRuntime       { return (*contribHost)(h) }
 func (h *statementHost) TextSearch() exec.TextSearchRuntime { return (*textSearchHost)(h) }
 func (h *statementHost) CatalogInquiry() exec.CatalogInquiryRuntime {
 	return (*catalogInquiryHost)(h)
-}
-func (h *statementHost) SessionInquiry() exec.SessionInquiryRuntime {
-	return (*sessionInquiryHost)(h)
 }
 
 func (h *statementHost) FunctionHost() any     { return (*functionHost)(h) }
@@ -51,6 +46,10 @@ func evaluation(c expr.Context) *exec.Context {
 var (
 	_ functions.BlockingRuntime           = (*functionHost)(nil)
 	_ functions.TransactionInquiryRuntime = (*functionHost)(nil)
+	_ functions.SessionInquiryRuntime     = (*functionHost)(nil)
+	_ functions.BackendCurrentRuntime     = (*functionHost)(nil)
+	_ functions.BackendIdentityRuntime    = (*functionHost)(nil)
+	_ functions.BackendStateRuntime       = (*functionHost)(nil)
 )
 
 // host is the statement host behind a group, for the shared host methods
@@ -58,4 +57,3 @@ var (
 func (h *contribHost) host() *statementHost        { return (*statementHost)(h) }
 func (h *textSearchHost) host() *statementHost     { return (*statementHost)(h) }
 func (h *catalogInquiryHost) host() *statementHost { return (*statementHost)(h) }
-func (h *sessionInquiryHost) host() *statementHost { return (*statementHost)(h) }

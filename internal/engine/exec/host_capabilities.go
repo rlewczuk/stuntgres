@@ -104,17 +104,3 @@ type CatalogInquiryRuntime interface {
 	LookupObjectAddress(c *Context, values [3]sqltype.Value) (ids.ObjectAddress, error)
 	VisibilityInquiry(kind functions.VisibilityInquiryKind, value sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error)
 }
-
-// SessionInquiryRuntime holds the bodies of functions.SessionInquiryRuntime.
-type SessionInquiryRuntime interface {
-	CurrentSchemas(implicit bool, result *sqltype.Descriptor) (sqltype.Value, error)
-	IdentityValue(c *Context, kind functions.IdentityKind, result *sqltype.Descriptor) (sqltype.Value, error)
-	MyTempNamespace() (uint32, error)
-	OtherTempNamespace(oid uint32) (bool, error)
-	ListeningChannels(result *sqltype.Descriptor) ([]sqltype.Value, error)
-	NotificationQueueUsage() (float64, error)
-	BackendMemoryContexts(result *sqltype.Descriptor) ([]sqltype.Value, error)
-	functions.BackendCurrentRuntime
-	functions.BackendIdentityRuntime
-	functions.BackendStateRuntime
-}

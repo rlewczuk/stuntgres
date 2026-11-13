@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
@@ -28,9 +29,9 @@ func (n currentSchemas) Eval(c expr.Context) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, err := sessionInquiryRuntime(c)
-	if err != nil {
-		return sqltype.Value{}, err
+	runtime, ok := c.FunctionHost().(SessionInquiryRuntime)
+	if !ok {
+		return sqltype.Value{}, errors.New("stuntgres: current_schemas lacks statement authority")
 	}
 	return runtime.CurrentSchemas(implicit, n.Usage.Type)
 }

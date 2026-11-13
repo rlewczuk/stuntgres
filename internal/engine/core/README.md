@@ -48,7 +48,9 @@ ownership rather than importing sessions, handles or runtime monitoring history.
   `inquiry.SessionHost`, `contrib.Host[AuthorizationView]`,
   `nativetrig.Host[AuthorizationView]`, `stats.Host[AuthorizationView]`,
   `tsearch.Host[AuthorizationView]`.
-- `functionHost`: `functions.BlockingRuntime`, `functions.TransactionInquiryRuntime`.
+- `functionHost`: `functions.BlockingRuntime`, `functions.TransactionInquiryRuntime`,
+  `functions.SessionInquiryRuntime`, `functions.BackendCurrentRuntime`,
+  `functions.BackendIdentityRuntime`, `functions.BackendStateRuntime`.
 - `statisticsSnapshotHost`: `stats.SnapshotHost`.
 - `statisticsSnapshotBindingHost`: `analyze.Host`.
 
