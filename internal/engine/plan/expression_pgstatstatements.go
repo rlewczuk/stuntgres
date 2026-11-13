@@ -15,6 +15,8 @@ type InstalledPgStatStatementsExpr struct {
 	Ref       ids.ObjectRef
 }
 
+func (n InstalledPgStatStatementsExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (n InstalledPgStatStatementsExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if info.RoutineReference != n.Procedure {
 		return nil, fmt.Errorf("stuntgres: statement statistics lost installed identity")

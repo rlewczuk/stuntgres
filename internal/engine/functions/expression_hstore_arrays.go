@@ -18,6 +18,8 @@ type HstoreArray struct {
 	Namespace, Name string
 }
 
+func (n HstoreArray) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (e HstoreArray) Validate() error {
 	if e.Arg == nil || !e.Formal.IsHstore() || e.Arg.ResultUsage().Type != e.Formal || e.Usage.Type == nil || e.Usage.Type.ID() != 1009 || !e.Usage.Type.IsArray() || e.Usage.Type.Element().ID() != sqltype.Text || e.RoutineReference == nil || e.Ref.Address.ClassID != ids.ProcedureClassID || e.Ref.Address.ObjectID == 0 || e.Ref.Address.SubID != 0 || e.Namespace == "" || e.Name == "" || e.Member != 3 && e.Member != 4 || e.Matrix != (e.Member == 4) {
 		return fmt.Errorf("stuntgres: invalid installed hstore array call")

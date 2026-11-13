@@ -18,6 +18,8 @@ type InstalledAmcheckExpr struct {
 	Ref       ids.ObjectRef
 }
 
+func (n InstalledAmcheckExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (n InstalledAmcheckExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	runtime, ok := ctx.(interface {
 		EvalAmcheck(InstalledAmcheckExpr) (sqltype.Value, error)

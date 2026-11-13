@@ -16,6 +16,8 @@ type InstalledPageinspectExpr struct {
 	Ref       ids.ObjectRef
 }
 
+func (n InstalledPageinspectExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (n InstalledPageinspectExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	runtime, ok := ctx.(interface {
 		EvalPageinspect(InstalledPageinspectExpr) (sqltype.Value, error)

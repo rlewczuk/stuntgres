@@ -3,6 +3,7 @@ package expr
 import (
 	"context"
 
+	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqltype"
 )
 
@@ -107,6 +108,13 @@ type StrictFolding interface {
 // children, and rejects protocol nodes without the hook.
 type StoredProvider interface {
 	ValidateStoredProvider() error
+}
+
+// Referencing nodes hold one catalog object reference besides their metadata
+// and children: the installed routine, operator or sequence they were bound
+// to. Stored-definition walks record it as a dependency.
+type Referencing interface {
+	ObjectReference() ids.ObjectRef
 }
 
 // Retag is the engine's environment for rebinding a stored tree to retained

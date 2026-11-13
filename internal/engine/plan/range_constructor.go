@@ -18,6 +18,8 @@ type RangeConstructorExpr struct {
 	Variadic  bool // Explicit VARIADIC retains the declared range[] argument.
 }
 
+func (n RangeConstructorExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (n RangeConstructorExpr) Children() []expr.Expr { return n.Args }
 func (n RangeConstructorExpr) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	if kind != expr.CaptureFunction {

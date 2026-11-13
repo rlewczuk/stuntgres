@@ -19,6 +19,8 @@ type LtreePath struct {
 	Namespace, Name string
 }
 
+func (n LtreePath) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (e LtreePath) Validate() error {
 	if e.Count == 0 || e.Count != e.Operation.Arity() || e.RoutineReference == nil || e.Ref.Address.ClassID != ids.ProcedureClassID || e.Ref.Address.ObjectID == 0 || e.Ref.Address.SubID != 0 || e.Namespace == "" || e.Name == "" || int(e.Member) != ltreeHierarchyMemberStart+2*int(sqltype.LtreeHierarchyOperationCount)+int(e.Operation) {
 		return fmt.Errorf("stuntgres: invalid installed ltree path call")

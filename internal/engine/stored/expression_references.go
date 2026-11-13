@@ -60,21 +60,21 @@ func (r *DependRefs) Add(address ids.ObjectAddress) {
 	r.Addresses[address] = struct{}{}
 }
 
-func (r *DependRefs) Expression(expr expr.Expr) {
-	if expr == nil || r.Err != nil {
+func (r *DependRefs) Expression(node expr.Expr) {
+	if node == nil || r.Err != nil {
 		return
 	}
 	if r.Err = r.Context.Err(); r.Err != nil {
 		return
 	}
-	if selected, ok := expr.(plan.SelectedOperatorExpr); ok {
+	if selected, ok := node.(plan.SelectedOperatorExpr); ok {
 		r.Add(selected.Ref.Address)
 		// The provider is implementation authority, not another written call.
 		// Its operands can still contain genuine selected routine calls.
 		plan.ExpressionChildren(selected.Provider, r.Expression)
 		return
 	}
-	procedure, err := exec.ExpressionRoutineDescriptor(expr)
+	procedure, err := exec.ExpressionRoutineDescriptor(node)
 	if err != nil {
 		r.Err = err
 		return
@@ -82,9 +82,7 @@ func (r *DependRefs) Expression(expr expr.Expr) {
 	if procedure != nil {
 		r.Add(procedure.Address())
 	}
-	switch n := expr.(type) {
-	case plan.InsertUsernameExpr:
-		r.Add(n.Ref.Address)
+	switch n := node.(type) {
 	case functions.String:
 		if n.Citext != nil {
 			r.Add(n.Citext.Ref.Address)
@@ -97,48 +95,6 @@ func (r *DependRefs) Expression(expr expr.Expr) {
 		if n.Citext != nil {
 			r.Add(n.Citext.Ref.Address)
 		}
-	case functions.PgTrgm:
-		r.Add(n.Ref.Address)
-	case functions.HstoreArray:
-		r.Add(n.Ref.Address)
-	case functions.HstoreJSON:
-		r.Add(n.Ref.Address)
-	case functions.HstoreConstruct:
-		r.Add(n.Ref.Address)
-	case functions.HstoreRecord:
-		r.Add(n.Ref.Address)
-	case functions.HstoreRows:
-		r.Add(n.Ref.Address)
-	case functions.IntarraySort:
-		r.Add(n.Ref.Address)
-	case functions.IntarraySlice:
-		r.Add(n.Ref.Address)
-	case functions.IntarraySet:
-		r.Add(n.Ref.Address)
-	case functions.LtreeArray:
-		r.Add(n.Ref.Address)
-	case functions.LtreeHierarchy:
-		r.Add(n.Ref.Address)
-	case functions.LtreePath:
-		r.Add(n.Ref.Address)
-	case functions.LtreeLquery:
-		r.Add(n.Ref.Address)
-	case functions.LtreeLtxtquery:
-		r.Add(n.Ref.Address)
-	case plan.RangeConstructorExpr:
-		r.Add(n.Ref.Address)
-	case plan.SQLRoutineExpr:
-		r.Add(n.Ref.Address)
-	case plan.CitextComparisonExpr:
-		r.Add(n.Ref.Address)
-	case plan.CitextPatternExpr:
-		r.Add(n.Ref.Address)
-	case plan.HstoreComparisonExpr:
-		r.Add(n.Ref.Address)
-	case plan.CubeComparisonExpr:
-		r.Add(n.Ref.Address)
-	case plan.GinEnumCompareExpr:
-		r.Add(n.Ref.Address)
 	case functions.IsnValidation:
 		r.Add(n.RoutineRef.Address)
 	case plan.ComparisonExpr:
@@ -162,90 +118,16 @@ func (r *DependRefs) Expression(expr expr.Expr) {
 		if n.Procedure != nil {
 			r.Add(n.Ref.Address)
 		}
-	case plan.InstalledAutoincExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledPgPrewarmExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledPgFreespaceExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledPgBuffercacheEvictionExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledPgBuffercacheAggregateExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledPgvisibilityExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledPgsurgeryExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledDblinkConnectionExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledDblinkBuildSQLDeleteExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledDblinkBuildSQLInsertExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledDblinkBuildSQLUpdateExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledPgstattupleExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledPgstattupleStatsExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledPageinspectExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledAmcheckExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledEarthExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledCubeExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledSoundexExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledMetaphoneExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledLevenshteinExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledXML2Expr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledSSLInfoExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledUUIDOsspExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledCryptoExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledEarthPointExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledCubeSpatialExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledSegIntervalExpr:
-		r.Add(n.Ref.Address)
 	case plan.InstalledTextExpr:
 		if r.Err = ValidateInstalledText(n, r.Catalog); r.Err != nil {
 			return
 		}
-		r.Add(n.Ref.Address)
-	case plan.InstalledConnectbyExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledTablefuncNormalExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledPgrowlocksExpr:
 		r.Add(n.Ref.Address)
 	case plan.InstalledDblinkGetPkeyExpr:
 		r.Add(n.Ref.Address)
 		if n.Usage.Type != nil {
 			r.Add(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(n.Usage.Type.ID())})
 		}
-	case plan.InstalledPgStatStatementsExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledPgStatStatementsResetExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledPgpArmorHeadersExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledTablefuncCrosstabExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledXML2XPathTableExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledPgBuffercacheExpr:
-		r.Add(n.Ref.Address)
-	case plan.InstalledVerifyHeapamExpr:
-		r.Add(n.Ref.Address)
 	case plan.LiteralExpr:
 		if source := n.UnknownInput; source != nil {
 			if err := source.Validate(n.Usage, n.Value); err != nil {
@@ -349,18 +231,19 @@ func (r *DependRefs) Expression(expr expr.Expr) {
 		address := n.Owner.Address
 		address.SubID = n.SubID
 		r.Add(address)
-	case functions.SequenceCall:
-		r.Add(n.Ref.Address)
 	case plan.SubqueryExpr:
 		for _, pair := range n.Comparisons {
 			r.Add(pair.RoutineRef.Address)
 		}
 		r.Query(n.QueryPlan.Root)
+	case expr.Referencing:
+		// Call nodes bound to one catalog object; the cases above keep precedence.
+		r.Add(n.ObjectReference().Address)
 	}
 	// Fixed builtin providers are pinned. Selected calls record their actual
 	// procedure regardless of the concrete carrier; selected operators above
 	// retain a separate SQL edge. Visit every analyzed arm, not only demanded ones.
-	plan.ExpressionChildren(expr, r.Expression)
+	plan.ExpressionChildren(node, r.Expression)
 }
 
 func (r *DependRefs) Query(node plan.Node) {

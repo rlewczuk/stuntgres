@@ -18,6 +18,8 @@ type InstalledAutoincExpr struct {
 	Ref       ids.ObjectRef
 }
 
+func (n InstalledAutoincExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (n InstalledAutoincExpr) ValidateStoredProvider() error {
 	if err := n.TriggerBuiltin.Validate(); err != nil {
 		return err

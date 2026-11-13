@@ -16,6 +16,8 @@ type InstalledPgBuffercacheExpr struct {
 	Ref       ids.ObjectRef
 }
 
+func (n InstalledPgBuffercacheExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (n InstalledPgBuffercacheExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if info.RoutineReference != n.Procedure {
 		return nil, fmt.Errorf("stuntgres: pg_buffercache lost installed identity")

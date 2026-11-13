@@ -17,6 +17,8 @@ type InstalledPgFreespaceExpr struct {
 	Ref       ids.ObjectRef
 }
 
+func (n InstalledPgFreespaceExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (n InstalledPgFreespaceExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	runtime, ok := ctx.(interface {
 		EvalPgFreespace(InstalledPgFreespaceExpr) (sqltype.Value, error)

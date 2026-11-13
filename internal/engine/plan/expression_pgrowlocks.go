@@ -17,6 +17,8 @@ type InstalledPgrowlocksExpr struct {
 	Ref       ids.ObjectRef
 }
 
+func (n InstalledPgrowlocksExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (n InstalledPgrowlocksExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if info.RoutineReference != n.Procedure {
 		return nil, fmt.Errorf("stuntgres: pgrowlocks lost installed identity")

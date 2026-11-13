@@ -15,6 +15,8 @@ type InstalledDblinkConnectionExpr struct {
 	Ref       ids.ObjectRef
 }
 
+func (n InstalledDblinkConnectionExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (n InstalledDblinkConnectionExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	runtime, ok := ctx.(interface {
 		EvalDblinkConnection(InstalledDblinkConnectionExpr) (sqltype.Value, error)

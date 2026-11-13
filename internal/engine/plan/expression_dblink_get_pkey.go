@@ -18,6 +18,8 @@ type InstalledDblinkGetPkeyExpr struct {
 	Ref       ids.ObjectRef
 }
 
+func (n InstalledDblinkGetPkeyExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (InstalledDblinkGetPkeyExpr) SourceResultDeclaration() bool { return true }
 
 func (n InstalledDblinkGetPkeyExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {

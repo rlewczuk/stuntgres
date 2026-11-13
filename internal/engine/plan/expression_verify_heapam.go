@@ -15,6 +15,8 @@ type InstalledVerifyHeapamExpr struct {
 	Ref       ids.ObjectRef
 }
 
+func (n InstalledVerifyHeapamExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (n InstalledVerifyHeapamExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if info.RoutineReference != n.Procedure {
 		return nil, fmt.Errorf("stuntgres: verify_heapam lost installed identity")

@@ -20,6 +20,8 @@ type HstoreComparisonExpr struct {
 	Namespace  string
 }
 
+func (n HstoreComparisonExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (e HstoreComparisonExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	var values [2]sqltype.Value
 	null := false

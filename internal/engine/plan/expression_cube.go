@@ -23,6 +23,8 @@ type CubeComparisonExpr struct {
 	Namespace  string
 }
 
+func (n CubeComparisonExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (e CubeComparisonExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	a, err := e.Args[0].Eval(ctx)
 	if err != nil {
@@ -132,6 +134,8 @@ type InstalledCubeExpr struct {
 	Procedure *catalog.Procedure
 	Ref       ids.ObjectRef
 }
+
+func (n InstalledCubeExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
 func (e InstalledCubeExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	node, err := e.Cube.Rebuild(info, children)

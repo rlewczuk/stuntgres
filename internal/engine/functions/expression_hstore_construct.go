@@ -19,6 +19,8 @@ type HstoreConstruct struct {
 	Namespace, Name string
 }
 
+func (n HstoreConstruct) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (e HstoreConstruct) Arity() int {
 	if e.Member == 33 || e.Member == 44 || e.Member == 45 {
 		return 1

@@ -16,6 +16,8 @@ type InstalledEarthPointExpr struct {
 	Ref       ids.ObjectRef
 }
 
+func (n InstalledEarthPointExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (e InstalledEarthPointExpr) Eval(c expr.Context) (sqltype.Value, error) {
 	runtime, err := nodeRuntimeOf(c)
 	if err != nil {

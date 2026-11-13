@@ -15,6 +15,8 @@ type InstalledPgPrewarmExpr struct {
 	Ref       ids.ObjectRef
 }
 
+func (n InstalledPgPrewarmExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (n InstalledPgPrewarmExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	runtime, ok := ctx.(interface {
 		EvalPgPrewarm(InstalledPgPrewarmExpr) (sqltype.Value, error)

@@ -16,6 +16,8 @@ type InstalledTablefuncNormalExpr struct {
 	Ref       ids.ObjectRef
 }
 
+func (n InstalledTablefuncNormalExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (n InstalledTablefuncNormalExpr) ScalarSourceOutName() string { return n.Procedure.Name() }
 func (n InstalledTablefuncNormalExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if info.RoutineReference != n.Procedure {

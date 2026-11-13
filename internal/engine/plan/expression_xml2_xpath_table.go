@@ -16,6 +16,8 @@ type InstalledXML2XPathTableExpr struct {
 	Ref       ids.ObjectRef
 }
 
+func (n InstalledXML2XPathTableExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (n InstalledXML2XPathTableExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if n.Procedure == nil || info.RoutineReference != n.Procedure {
 		return nil, fmt.Errorf("xpath_table lost installed identity")

@@ -16,6 +16,8 @@ type InstalledDblinkBuildSQLDeleteExpr struct {
 	Ref       ids.ObjectRef
 }
 
+func (n InstalledDblinkBuildSQLDeleteExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (n InstalledDblinkBuildSQLDeleteExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	runtime, ok := ctx.(interface {
 		EvalDblinkBuildSQLDelete(InstalledDblinkBuildSQLDeleteExpr) (sqltype.Value, error)

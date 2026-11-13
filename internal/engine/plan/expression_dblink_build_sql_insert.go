@@ -16,6 +16,8 @@ type InstalledDblinkBuildSQLInsertExpr struct {
 	Ref       ids.ObjectRef
 }
 
+func (n InstalledDblinkBuildSQLInsertExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (n InstalledDblinkBuildSQLInsertExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	runtime, ok := ctx.(interface {
 		EvalDblinkBuildSQLInsert(InstalledDblinkBuildSQLInsertExpr) (sqltype.Value, error)

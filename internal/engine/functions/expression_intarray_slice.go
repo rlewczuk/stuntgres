@@ -20,6 +20,8 @@ type IntarraySlice struct {
 	Namespace, Name string
 }
 
+func (n IntarraySlice) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (e IntarraySlice) Validate() error {
 	n := e.Operation.Arity()
 	if n == 0 || e.RoutineReference == nil || e.Ref.Address.ClassID != ids.ProcedureClassID || e.Ref.Address.ObjectID == 0 || e.Ref.Address.SubID != 0 || e.Namespace == "" || e.Name == "" || int(e.Member) != 32+int(e.Operation) {

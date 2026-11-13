@@ -16,6 +16,8 @@ type InstalledDblinkBuildSQLUpdateExpr struct {
 	Ref       ids.ObjectRef
 }
 
+func (n InstalledDblinkBuildSQLUpdateExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (n InstalledDblinkBuildSQLUpdateExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	runtime, ok := ctx.(interface {
 		EvalDblinkBuildSQLUpdate(InstalledDblinkBuildSQLUpdateExpr) (sqltype.Value, error)

@@ -16,6 +16,8 @@ type InstalledSegIntervalExpr struct {
 	Ref       ids.ObjectRef
 }
 
+func (n InstalledSegIntervalExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (e InstalledSegIntervalExpr) Eval(c expr.Context) (sqltype.Value, error) {
 	runtime, err := nodeRuntimeOf(c)
 	if err != nil {

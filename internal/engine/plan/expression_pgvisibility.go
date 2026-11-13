@@ -17,6 +17,8 @@ type InstalledPgvisibilityExpr struct {
 	Ref       ids.ObjectRef
 }
 
+func (n InstalledPgvisibilityExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (n InstalledPgvisibilityExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	runtime, ok := ctx.(interface {
 		EvalPgvisibility(InstalledPgvisibilityExpr) (sqltype.Value, error)

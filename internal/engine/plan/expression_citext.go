@@ -22,6 +22,8 @@ type CitextComparisonExpr struct {
 	Indeterminate bool
 }
 
+func (n CitextComparisonExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (e CitextComparisonExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	a, err := e.Args[0].Eval(ctx)
 	if err != nil {

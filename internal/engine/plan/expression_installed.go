@@ -60,6 +60,8 @@ type InstalledCryptoExpr struct {
 	Ref       ids.ObjectRef
 }
 
+func (n InstalledCryptoExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 // Eval initializes only this authenticated installed provider occurrence. A
 // pruned literal-NULL/CASE node never reaches this runtime path.
 func (e InstalledCryptoExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
@@ -93,6 +95,8 @@ type InstalledUUIDOsspExpr struct {
 	Procedure *catalog.Procedure
 	Ref       ids.ObjectRef
 }
+
+func (n InstalledUUIDOsspExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
 // Rebuild keeps the installed-routine identity; the promoted Rebuild would
 // return the bare functions node.
@@ -136,6 +140,8 @@ type InstalledMetaphoneExpr struct {
 	Ref       ids.ObjectRef
 }
 
+func (n InstalledMetaphoneExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 // Rebuild keeps the installed-routine identity; the promoted Rebuild would
 // return the bare functions node.
 func (e InstalledMetaphoneExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
@@ -154,6 +160,8 @@ type InstalledLevenshteinExpr struct {
 	Ref       ids.ObjectRef
 }
 
+func (n InstalledLevenshteinExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 // Rebuild keeps the installed-routine identity; the promoted Rebuild would
 // return the bare functions node.
 func (e InstalledLevenshteinExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
@@ -171,6 +179,8 @@ type InstalledSoundexExpr struct {
 	Procedure *catalog.Procedure
 	Ref       ids.ObjectRef
 }
+
+func (n InstalledSoundexExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
 // Rebuild keeps the installed-routine identity; the promoted Rebuild would
 // return the bare functions node.

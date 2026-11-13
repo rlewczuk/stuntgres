@@ -15,6 +15,8 @@ type InstalledConnectbyExpr struct {
 	Ref       ids.ObjectRef
 }
 
+func (n InstalledConnectbyExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (n InstalledConnectbyExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if info.RoutineReference != n.Procedure {
 		return nil, fmt.Errorf("stuntgres: connectby lost installed identity")

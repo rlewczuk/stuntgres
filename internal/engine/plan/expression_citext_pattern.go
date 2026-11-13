@@ -23,6 +23,8 @@ type CitextPatternExpr struct {
 	Indeterminate bool
 }
 
+func (n CitextPatternExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (e CitextPatternExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	a, err := e.Args[0].Eval(ctx)
 	if err != nil {

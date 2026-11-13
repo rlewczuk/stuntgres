@@ -14,6 +14,8 @@ type InstalledEarthExpr struct {
 	Ref       ids.ObjectRef
 }
 
+func (n InstalledEarthExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (e InstalledEarthExpr) ValidateStoredProvider() error {
 	if err := e.Validate(); err != nil {
 		return err

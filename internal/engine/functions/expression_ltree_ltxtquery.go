@@ -18,6 +18,8 @@ type LtreeLtxtquery struct {
 	Namespace, Name string
 }
 
+func (n LtreeLtxtquery) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (e LtreeLtxtquery) Validate() error {
 	if e.Args[0] == nil || e.Args[1] == nil || e.Args[0].ResultUsage().Type != e.Formals[0] || e.Args[1].ResultUsage().Type != e.Formals[1] || e.RoutineReference == nil || e.Ref.Address.ClassID != ids.ProcedureClassID || e.Ref.Address.ObjectID == 0 || e.Ref.Address.SubID != 0 || e.Namespace == "" || e.Name == "" || int(e.Member) != ltreeLtxtqueryMemberStart+int(e.Operation) {
 		return fmt.Errorf("stuntgres: invalid installed ltree ltxtquery call")

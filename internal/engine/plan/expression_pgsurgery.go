@@ -17,6 +17,8 @@ type InstalledPgsurgeryExpr struct {
 	Ref       ids.ObjectRef
 }
 
+func (n InstalledPgsurgeryExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (n InstalledPgsurgeryExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	runtime, ok := ctx.(interface {
 		EvalPgsurgery(InstalledPgsurgeryExpr) (sqltype.Value, error)

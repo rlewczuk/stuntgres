@@ -122,6 +122,7 @@ switch's generic behavior.
   the call with a typed NULL.
 - **`StoredProvider`** (`ValidateStoredProvider`): stored generation plans
   reject protocol nodes without it.
+- **`Referencing`** (`ObjectReference`): the one catalog object reference a call node holds besides its children; stored dependency collection records it.
 - **`Retaggable`** (`Retag`): catalog retag for nodes with derived inputs over
   the engine's `Retag` environment; returns whether anything changed.
   **`Annotated`**: an opaque engine value (such as a retained-fold origin) that

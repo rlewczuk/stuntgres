@@ -19,6 +19,8 @@ type HstoreRecord struct {
 	Namespace, Name string
 }
 
+func (n HstoreRecord) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (e HstoreRecord) Arity() int {
 	if e.Member == 51 {
 		return 1

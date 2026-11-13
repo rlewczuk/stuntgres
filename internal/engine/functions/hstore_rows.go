@@ -20,6 +20,8 @@ type HstoreRows struct {
 	Namespace, Name string
 }
 
+func (n HstoreRows) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (e HstoreRows) Validate() error {
 	if e.Arg == nil || e.Formal == nil || !e.Formal.IsHstore() || e.Arg.ResultUsage().Type != e.Formal || e.RoutineReference == nil || e.Ref.Address.ClassID != ids.ProcedureClassID || e.Ref.Address.ObjectID == 0 || e.Ref.Address.SubID != 0 || e.Namespace == "" || e.Name == "" || e.Plan.ResultUsage() != e.Usage {
 		return fmt.Errorf("stuntgres: invalid installed hstore rows call")

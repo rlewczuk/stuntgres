@@ -15,6 +15,8 @@ type InstalledSSLInfoExpr struct {
 	Ref       ids.ObjectRef
 }
 
+func (n InstalledSSLInfoExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (n InstalledSSLInfoExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	inner, err := n.SSLInfo.Rebuild(info, children)
 	if err != nil {

@@ -15,6 +15,8 @@ type InstalledTablefuncCrosstabExpr struct {
 	Ref       ids.ObjectRef
 }
 
+func (n InstalledTablefuncCrosstabExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (n InstalledTablefuncCrosstabExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if n.Procedure == nil || info.RoutineReference != n.Procedure || n.Categories != (n.Procedure.Signature == "25,25") {
 		return nil, fmt.Errorf("stuntgres: crosstab lost installed identity or mode")

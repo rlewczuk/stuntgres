@@ -17,6 +17,8 @@ type InstalledPgBuffercacheAggregateExpr struct {
 	Ref       ids.ObjectRef
 }
 
+func (n InstalledPgBuffercacheAggregateExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (n InstalledPgBuffercacheAggregateExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	runtime, ok := ctx.(interface {
 		EvalPgBuffercacheAggregate(InstalledPgBuffercacheAggregateExpr) (sqltype.Value, error)

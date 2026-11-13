@@ -16,6 +16,8 @@ type InstalledCubeSpatialExpr struct {
 	Ref       ids.ObjectRef
 }
 
+func (n InstalledCubeSpatialExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (e InstalledCubeSpatialExpr) Eval(c expr.Context) (sqltype.Value, error) {
 	runtime, err := nodeRuntimeOf(c)
 	if err != nil {

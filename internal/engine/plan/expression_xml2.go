@@ -22,6 +22,8 @@ type InstalledXML2Expr struct {
 	Inline bool
 }
 
+func (n InstalledXML2Expr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (n InstalledXML2Expr) Eval(c expr.Context) (sqltype.Value, error) {
 	member, ok := functions.XML2Lookup(n.Name, len(n.Args))
 	if !ok || member.Kernel < 0 {

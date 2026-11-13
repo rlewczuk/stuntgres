@@ -20,6 +20,8 @@ type IntarraySort struct {
 	Namespace, Name string
 }
 
+func (n IntarraySort) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (e IntarraySort) Validate() error {
 	n := e.Operation.Arity()
 	if n == 0 || e.RoutineReference == nil || e.Ref.Address.ClassID != ids.ProcedureClassID || e.Ref.Address.ObjectID == 0 || e.Ref.Address.SubID != 0 || e.Namespace == "" || e.Name == "" || int(e.Member) != 39+int(e.Operation) {

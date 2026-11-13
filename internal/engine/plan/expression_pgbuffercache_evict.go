@@ -17,6 +17,8 @@ type InstalledPgBuffercacheEvictionExpr struct {
 	Ref       ids.ObjectRef
 }
 
+func (n InstalledPgBuffercacheEvictionExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (n InstalledPgBuffercacheEvictionExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	runtime, ok := ctx.(interface {
 		EvalPgBuffercacheEviction(InstalledPgBuffercacheEvictionExpr) (sqltype.Value, error)

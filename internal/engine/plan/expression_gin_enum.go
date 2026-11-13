@@ -19,6 +19,8 @@ type GinEnumCompareExpr struct {
 	Namespace  string
 }
 
+func (n GinEnumCompareExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (e GinEnumCompareExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	a, err := e.Args[0].Eval(ctx)
 	if err != nil {

@@ -24,6 +24,8 @@ type SequenceCall struct {
 	Identity  bool
 }
 
+func (n SequenceCall) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (x SequenceCall) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if ctx == nil {
 		return sqltype.Value{}, errors.New("stuntgres: missing expression context")

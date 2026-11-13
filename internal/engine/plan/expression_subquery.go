@@ -70,6 +70,8 @@ type SQLRoutineExpr struct {
 	Signature      proc.InvocationSignature
 }
 
+func (n SQLRoutineExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (n SQLRoutineExpr) Children() []expr.Expr { return n.Args }
 
 func (n SQLRoutineExpr) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {

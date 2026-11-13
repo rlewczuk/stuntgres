@@ -15,6 +15,8 @@ type InstalledPgstattupleExpr struct {
 	Ref       ids.ObjectRef
 }
 
+func (n InstalledPgstattupleExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
 func (n InstalledPgstattupleExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	runtime, ok := ctx.(interface {
 		EvalPgstattuple(InstalledPgstattupleExpr) (sqltype.Value, error)
