@@ -14,18 +14,15 @@ type (
 	// functionHost implements the Runtime interfaces of package functions.
 	// Its methods are entry points only: each enters a leaf package or
 	// statement code with the statement host.
-	functionHost   StatementScope
-	contribHost    StatementScope
-	textSearchHost StatementScope
+	functionHost StatementScope
+	contribHost  StatementScope
 )
 
 var (
-	_ exec.ContribRuntime    = (*contribHost)(nil)
-	_ exec.TextSearchRuntime = (*textSearchHost)(nil)
+	_ exec.ContribRuntime = (*contribHost)(nil)
 )
 
-func (h *statementHost) Contrib() exec.ContribRuntime       { return (*contribHost)(h) }
-func (h *statementHost) TextSearch() exec.TextSearchRuntime { return (*textSearchHost)(h) }
+func (h *statementHost) Contrib() exec.ContribRuntime { return (*contribHost)(h) }
 
 func (h *statementHost) FunctionHost() any     { return (*functionHost)(h) }
 func (h *functionHost) host() *statementHost   { return (*statementHost)(h) }
@@ -39,6 +36,12 @@ func evaluation(c expr.Context) *exec.Context {
 }
 
 var (
+	_ functions.FTSConversionRuntime      = (*functionHost)(nil)
+	_ functions.FTSHeadlineRuntime        = (*functionHost)(nil)
+	_ functions.FTSQueryRuntime           = (*functionHost)(nil)
+	_ functions.DictionaryRuntime         = (*functionHost)(nil)
+	_ functions.FTSInspectionRuntime      = (*functionHost)(nil)
+	_ functions.FTSParserRuntime          = (*functionHost)(nil)
 	_ functions.CatalogInquiryRuntime     = (*functionHost)(nil)
 	_ functions.BlockingRuntime           = (*functionHost)(nil)
 	_ functions.TransactionInquiryRuntime = (*functionHost)(nil)
@@ -50,5 +53,4 @@ var (
 
 // host is the statement host behind a group, for the shared host methods
 // (environments, notices) a group body calls.
-func (h *contribHost) host() *statementHost    { return (*statementHost)(h) }
-func (h *textSearchHost) host() *statementHost { return (*statementHost)(h) }
+func (h *contribHost) host() *statementHost { return (*statementHost)(h) }

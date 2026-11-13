@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"runtime"
 	"strings"
+	"stuntgres/internal/engine/functions"
 	"testing"
 
 	"stuntgres/internal/engine"
@@ -250,7 +251,7 @@ func TestFTSHeadlineAcquisition(t *testing.T) {
 				if mode == "options_failure" {
 					options = "Bad=1"
 				}
-				value, err := core.HostOf(scope).TextSearch().HeadlineTextSearch(t.Context(), true, configuration, sqltype.String(typeOf(sqltype.Text), "ONE TWO THREE"), query, sqltype.String(typeOf(sqltype.Text), options), typeOf(sqltype.Text))
+				value, err := core.HostOf(scope).FunctionHost().(functions.FTSHeadlineRuntime).HeadlineTextSearch(t.Context(), true, configuration, sqltype.String(typeOf(sqltype.Text), "ONE TWO THREE"), query, sqltype.String(typeOf(sqltype.Text), options), typeOf(sqltype.Text))
 				if mode == "options_failure" {
 					if err == nil || len(*h.DictionaryMemos()) != 0 {
 						t.Fatal("failed headline published receipts", err)

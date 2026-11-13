@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 
 	"stuntgres/internal/engine/expr"
@@ -71,11 +72,11 @@ func (n FTSCurrentConfig) Eval(c expr.Context) (sqltype.Value, error) {
 		return sqltype.Value{}, err
 	}
 	defer body.Leave()
-	runtime, ok := c.(FTSConversionRuntime)
+	runtime, ok := c.FunctionHost().(FTSConversionRuntime)
 	if !ok {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: current text search configuration lacks statement authority")
+		return sqltype.Value{}, errors.New("stuntgres: current text search configuration lacks statement authority")
 	}
-	value, err := runtime.CurrentTextSearchConfig(n.Usage.Type)
+	value, err := runtime.CurrentTextSearchConfig(c.FunctionContext(), n.Usage.Type)
 	if err != nil {
 		return sqltype.Value{}, err
 	}

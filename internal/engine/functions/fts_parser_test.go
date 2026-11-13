@@ -17,6 +17,8 @@ type parserUnitContext struct {
 	failure error
 }
 
+func (c *parserUnitContext) FunctionHost() any { return c }
+
 func (c *parserUnitContext) ResolveFTSParser(sqltype.Value) (fts.ParserRuntime, error) {
 	c.lookups++
 	if c.failure != nil {

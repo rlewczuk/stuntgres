@@ -3,10 +3,8 @@ package exec
 import (
 	"fmt"
 	"stuntgres/internal/engine/extension"
-	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
-	"stuntgres/internal/fts"
 	"stuntgres/internal/sqltype"
 )
 
@@ -53,7 +51,9 @@ func (c *Context) EvalInstalledText(n plan.InstalledTextExpr) (sqltype.Value, er
 		if err != nil {
 			return sqltype.Value{}, err
 		}
-		return c.LiveHost().TextSearch().UnaccentText(reference, dictionary, input, n.Usage.Type)
+		return c.FunctionHost().(interface {
+			UnaccentText(ids.ObjectRef, sqltype.Value, string, *sqltype.Descriptor) (sqltype.Value, error)
+		}).UnaccentText(reference, dictionary, input, n.Usage.Type)
 	}
 	return n.InstalledText.Eval(c)
 }
@@ -87,60 +87,4 @@ func (c *Context) validateUnaccent(n plan.InstalledTextExpr) (ids.ObjectRef, err
 	// The kernel consumes a current reference only after the original stored
 	// manifest has proved its contextual lifetime. Never rewrite the carrier.
 	return view.Domain().Ref(view.Epoch(), current.Address()), nil
-}
-
-var _ functions.FTSQueryRuntime = (*Context)(nil)
-
-func (c *Context) RewriteQuerySQL(query sqltype.Value, text string, result *sqltype.Descriptor) (sqltype.Value, error) {
-	host := c.LiveHost()
-	if host == nil {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: ts_rewrite lacks statement authority")
-	}
-	return host.TextSearch().RewriteQuerySQL(query, text, result)
-}
-
-var _ functions.DictionaryRuntime = (*Context)(nil)
-
-func (c *Context) LexizeDictionary(dictionary sqltype.Value, text string, result *sqltype.Descriptor) (sqltype.Value, error) {
-	host := c.LiveHost()
-	if host == nil {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: ts_lexize lacks statement authority")
-	}
-	return host.TextSearch().LexizeDictionary(dictionary, text, result)
-}
-
-var _ functions.FTSConversionRuntime = (*Context)(nil)
-
-func (c *Context) ConvertTextSearch(kind fts.ConversionKind, explicit bool, configuration sqltype.Value, text string, result *sqltype.Descriptor) (sqltype.Value, error) {
-	host := c.LiveHost()
-	if host == nil {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: text search conversion lacks statement authority")
-	}
-	return host.TextSearch().ConvertTextSearch(c.Context, kind, explicit, configuration, text, result)
-}
-
-func (c *Context) ConvertJSONTextSearch(explicit bool, configuration, document, filter sqltype.Value, filtered bool, result *sqltype.Descriptor) (sqltype.Value, error) {
-	host := c.LiveHost()
-	if host == nil {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: JSON text search conversion lacks statement authority")
-	}
-	return host.TextSearch().ConvertJSONTextSearch(c.Context, explicit, configuration, document, filter, filtered, result)
-}
-
-func (c *Context) CurrentTextSearchConfig(result *sqltype.Descriptor) (sqltype.Value, error) {
-	host := c.LiveHost()
-	if host == nil {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: current text search configuration lacks statement authority")
-	}
-	return host.TextSearch().CurrentTextSearchConfig(c.Context, result)
-}
-
-var _ functions.FTSHeadlineRuntime = (*Context)(nil)
-
-func (c *Context) HeadlineTextSearch(explicit bool, configuration, document, query, options sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
-	host := c.LiveHost()
-	if host == nil {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: headline lacks statement authority")
-	}
-	return host.TextSearch().HeadlineTextSearch(c.Context, explicit, configuration, document, query, options, result)
 }

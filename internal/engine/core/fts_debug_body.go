@@ -14,7 +14,8 @@ import (
 // DebugTextSearch receives the exact selected occurrence and borrowed evaluator.
 // Neither the text-search host nor its materialized result remembers a callee or
 // subject. The outer kernel has already evaluated arguments and entered it.
-func (h *textSearchHost) DebugTextSearch(ctx context.Context, evaluator *exec.Context, info expr.Info, explicit bool, value sqltype.Value, text string, result *sqltype.Descriptor) (rows []sqltype.Value, err error) {
+func (h *functionHost) DebugTextSearch(ctx context.Context, c expr.Context, info expr.Info, explicit bool, value sqltype.Value, text string, result *sqltype.Descriptor) (rows []sqltype.Value, err error) {
+	evaluator := evaluation(c)
 	if err = ctx.Err(); err != nil {
 		return nil, err
 	}

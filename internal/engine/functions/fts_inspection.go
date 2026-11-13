@@ -2,6 +2,7 @@ package functions
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/sqltype"
@@ -16,8 +17,8 @@ type FTSInspection struct {
 	Stat  bool
 }
 
-type ftsInspectionRuntime interface {
-	DebugTextSearch(context.Context, expr.Info, bool, sqltype.Value, string, *sqltype.Descriptor) ([]sqltype.Value, error)
+type FTSInspectionRuntime interface {
+	DebugTextSearch(context.Context, expr.Context, expr.Info, bool, sqltype.Value, string, *sqltype.Descriptor) ([]sqltype.Value, error)
 	StatTextSearch(context.Context, string, string, *sqltype.Descriptor) ([]sqltype.Value, error)
 }
 
@@ -126,10 +127,7 @@ func (e FTSInspection) OpenSource(c expr.Context) (expr.SourceCursor, error) {
 		return expr.SourceCursor{}, err
 	}
 	defer body.Leave()
-	runtime, ok := c.(ftsInspectionRuntime)
-	if !ok {
-		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing inspection authority")
-	}
+	runtime, _ := c.FunctionHost().(FTSInspectionRuntime)
 	var rows []sqltype.Value
 	if e.Stat {
 		query, textErr := values[0].Text()
@@ -143,13 +141,19 @@ func (e FTSInspection) OpenSource(c expr.Context) (expr.SourceCursor, error) {
 				return expr.SourceCursor{}, err
 			}
 		}
+		if runtime == nil {
+			return expr.SourceCursor{}, errors.New("stuntgres: missing inspection statement authority")
+		}
 		rows, err = runtime.StatTextSearch(ctx, query, weights, e.Usage.Type)
 	} else {
 		text, errText := values[e.Count-1].Text()
 		if errText != nil {
 			return expr.SourceCursor{}, errText
 		}
-		rows, err = runtime.DebugTextSearch(ctx, e.Info, e.Count == 2, values[0], text, e.Usage.Type)
+		if runtime == nil {
+			return expr.SourceCursor{}, errors.New("stuntgres: missing inspection statement authority")
+		}
+		rows, err = runtime.DebugTextSearch(ctx, c, e.Info, e.Count == 2, values[0], text, e.Usage.Type)
 	}
 	if err != nil {
 		return expr.SourceCursor{}, err

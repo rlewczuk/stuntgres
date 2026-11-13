@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 
 	"stuntgres/internal/engine/expr"
@@ -74,9 +75,9 @@ func (e ftsQuery) Eval(c expr.Context) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, ok := c.(FTSQueryRuntime)
+	runtime, ok := c.FunctionHost().(FTSQueryRuntime)
 	if !ok {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: ts_rewrite lacks statement authority")
+		return sqltype.Value{}, errors.New("stuntgres: ts_rewrite lacks statement authority")
 	}
 	return runtime.RewriteQuerySQL(values[0], text, e.Usage.Type)
 }

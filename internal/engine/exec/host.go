@@ -146,7 +146,6 @@ type Host interface {
 	// declare (expr.Context.FunctionHost): a pointer conversion, never nil.
 	FunctionHost() any
 	Contrib() ContribRuntime
-	TextSearch() TextSearchRuntime
 	// functions.SequenceRuntime
 	Sequence(request functions.SequenceRequest) (int64, error)
 	// functions.LargeObjectRuntime

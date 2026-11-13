@@ -3,6 +3,7 @@ package textsearch_test
 import (
 	"context"
 	"errors"
+	"stuntgres/internal/engine/functions"
 	"testing"
 
 	"stuntgres/internal/engine"
@@ -44,7 +45,7 @@ func TestFTSArrayConfigRestrictedSettings(t *testing.T) {
 	if !ok {
 		t.Fatal("missing real REGCONFIG descriptor")
 	}
-	runtime := core.HostOf(scope).TextSearch()
+	runtime := core.HostOf(scope).FunctionHost().(functions.FTSConversionRuntime)
 	check := func(want uint32) {
 		t.Helper()
 		v, err := runtime.CurrentTextSearchConfig(t.Context(), result)

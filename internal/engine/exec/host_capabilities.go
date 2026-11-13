@@ -1,8 +1,6 @@
 package exec
 
 import (
-	"context"
-
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
@@ -10,7 +8,6 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/storage"
-	"stuntgres/internal/fts"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
@@ -62,19 +59,4 @@ type ContribRuntime interface {
 	Pageinspect(n plan.InstalledPageinspectExpr, index uint32) ([]sqltype.BrinStoredColumn, error)
 	PageinspectHeap(n plan.InstalledPageinspectExpr, relation uint32) ([]sqltype.HeapStoredColumn, error)
 	PageinspectNotice(notice sqlstate.Error)
-}
-
-// TextSearchRuntime is the text-search runtime: conversion, dictionaries,
-// unaccent, ts_rewrite, ts_debug, ts_stat and parser resolution.
-type TextSearchRuntime interface {
-	RewriteQuerySQL(query sqltype.Value, text string, result *sqltype.Descriptor) (sqltype.Value, error)
-	LexizeDictionary(dictionary sqltype.Value, text string, result *sqltype.Descriptor) (sqltype.Value, error)
-	ConvertTextSearch(ctx context.Context, kind fts.ConversionKind, explicit bool, configuration sqltype.Value, text string, result *sqltype.Descriptor) (sqltype.Value, error)
-	ConvertJSONTextSearch(ctx context.Context, explicit bool, configuration, document, filter sqltype.Value, filtered bool, result *sqltype.Descriptor) (sqltype.Value, error)
-	CurrentTextSearchConfig(ctx context.Context, result *sqltype.Descriptor) (sqltype.Value, error)
-	HeadlineTextSearch(ctx context.Context, explicit bool, configuration, document, query, options sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error)
-	UnaccentText(procedure ids.ObjectRef, dictionary sqltype.Value, input string, result *sqltype.Descriptor) (sqltype.Value, error)
-	DebugTextSearch(context.Context, *Context, expr.Info, bool, sqltype.Value, string, *sqltype.Descriptor) ([]sqltype.Value, error)
-	StatTextSearch(context.Context, string, string, *sqltype.Descriptor) ([]sqltype.Value, error)
-	functions.FTSParserRuntime
 }

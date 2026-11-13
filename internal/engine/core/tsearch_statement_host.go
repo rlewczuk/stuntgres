@@ -59,42 +59,42 @@ func (v AuthorizationView) Recaptured(view catalog.Read) AuthorizationView {
 	return v
 }
 
-// textSearchHost serves exec.TextSearchRuntime over the statement host. Text
+// functionHost serves the functions text-search runtime interfaces. Text
 // search keeps no state of its own, so each method enters the runtime with
-// the host.
+// the statement host.
 
-func (h *textSearchHost) ConvertTextSearch(ctx context.Context, kind fts.ConversionKind, explicit bool, value sqltype.Value, text string, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) ConvertTextSearch(ctx context.Context, kind fts.ConversionKind, explicit bool, value sqltype.Value, text string, result *sqltype.Descriptor) (sqltype.Value, error) {
 	return tsearch.Convert[AuthorizationView](h.host(), ctx, kind, explicit, value, text, result)
 }
 
-func (h *textSearchHost) ConvertJSONTextSearch(ctx context.Context, explicit bool, config, document, filter sqltype.Value, filtered bool, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) ConvertJSONTextSearch(ctx context.Context, explicit bool, config, document, filter sqltype.Value, filtered bool, result *sqltype.Descriptor) (sqltype.Value, error) {
 	return tsearch.ConvertJSON[AuthorizationView](h.host(), ctx, explicit, config, document, filter, filtered, result)
 }
 
-func (h *textSearchHost) CurrentTextSearchConfig(ctx context.Context, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) CurrentTextSearchConfig(ctx context.Context, result *sqltype.Descriptor) (sqltype.Value, error) {
 	return tsearch.CurrentConfig[AuthorizationView](h.host(), ctx, result)
 }
 
-func (h *textSearchHost) HeadlineTextSearch(ctx context.Context, explicit bool, config, document, query, options sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) HeadlineTextSearch(ctx context.Context, explicit bool, config, document, query, options sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
 	return tsearch.Headline[AuthorizationView](h.host(), ctx, explicit, config, document, query, options, result)
 }
 
-func (h *textSearchHost) StatTextSearch(ctx context.Context, text, weights string, result *sqltype.Descriptor) ([]sqltype.Value, error) {
+func (h *functionHost) StatTextSearch(ctx context.Context, text, weights string, result *sqltype.Descriptor) ([]sqltype.Value, error) {
 	return tsearch.Stat[AuthorizationView](h.host(), ctx, text, weights, result)
 }
 
-func (h *textSearchHost) RewriteQuerySQL(query sqltype.Value, text string, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) RewriteQuerySQL(query sqltype.Value, text string, result *sqltype.Descriptor) (sqltype.Value, error) {
 	return tsearch.Rewrite[AuthorizationView](h.host(), query, text, result)
 }
 
-func (h *textSearchHost) LexizeDictionary(value sqltype.Value, text string, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) LexizeDictionary(value sqltype.Value, text string, result *sqltype.Descriptor) (sqltype.Value, error) {
 	return tsearch.Lexize[AuthorizationView](h.host(), value, text, result)
 }
 
-func (h *textSearchHost) UnaccentText(procedure ids.ObjectRef, dictionary sqltype.Value, input string, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) UnaccentText(procedure ids.ObjectRef, dictionary sqltype.Value, input string, result *sqltype.Descriptor) (sqltype.Value, error) {
 	return tsearch.Unaccent[AuthorizationView](h.host(), procedure, dictionary, input, result)
 }
 
-func (h *textSearchHost) ResolveFTSParser(value sqltype.Value) (fts.ParserRuntime, error) {
+func (h *functionHost) ResolveFTSParser(value sqltype.Value) (fts.ParserRuntime, error) {
 	return tsearch.ResolveParser[AuthorizationView](h.host(), value)
 }

@@ -1,13 +1,15 @@
 package functions
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/sqltype"
 )
 
 type FTSHeadlineRuntime interface {
-	HeadlineTextSearch(bool, sqltype.Value, sqltype.Value, sqltype.Value, sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
+	HeadlineTextSearch(context.Context, bool, sqltype.Value, sqltype.Value, sqltype.Value, sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
 }
 type FTSHeadline struct {
 	expr.Info
@@ -57,10 +59,7 @@ func (e FTSHeadline) Eval(c expr.Context) (sqltype.Value, error) {
 			return sqltype.Null(e.Usage.Type), ctx.Err()
 		}
 	}
-	runtime, ok := c.(FTSHeadlineRuntime)
-	if !ok {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: headline lacks statement authority")
-	}
+	runtime, _ := c.FunctionHost().(FTSHeadlineRuntime)
 	index := 0
 	var config sqltype.Value
 	if e.Plan.Operation().Explicit {
@@ -71,7 +70,10 @@ func (e FTSHeadline) Eval(c expr.Context) (sqltype.Value, error) {
 	if e.Plan.Operation().Options {
 		options = values[index+2]
 	}
-	return runtime.HeadlineTextSearch(e.Plan.Operation().Explicit, config, values[index], values[index+1], options, e.Usage.Type)
+	if runtime == nil {
+		return sqltype.Value{}, errors.New("stuntgres: headline lacks statement authority")
+	}
+	return runtime.HeadlineTextSearch(c.FunctionContext(), e.Plan.Operation().Explicit, config, values[index], values[index+1], options, e.Usage.Type)
 }
 func (e FTSHeadline) Children() []expr.Expr { return e.Args[:e.Plan.Operation().Arity()] }
 func (e FTSHeadline) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {

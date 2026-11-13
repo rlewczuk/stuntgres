@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
@@ -118,9 +119,9 @@ func (e dictionaryLexize) Eval(c expr.Context) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, ok := c.(DictionaryRuntime)
+	runtime, ok := c.FunctionHost().(DictionaryRuntime)
 	if !ok {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: ts_lexize lacks statement authority")
+		return sqltype.Value{}, errors.New("stuntgres: ts_lexize lacks statement authority")
 	}
 	return runtime.LexizeDictionary(values[0], text, e.Usage.Type)
 }

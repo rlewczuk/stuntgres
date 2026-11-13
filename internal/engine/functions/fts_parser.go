@@ -2,6 +2,7 @@ package functions
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"stuntgres/internal/engine/expr"
@@ -129,9 +130,9 @@ func (e FTSParser) OpenSource(c expr.Context) (expr.SourceCursor, error) {
 			return expr.OwnedSource(e.Usage.Type, nil), nil
 		}
 	}
-	runtime, ok := c.(FTSParserRuntime)
+	runtime, ok := c.FunctionHost().(FTSParserRuntime)
 	if !ok {
-		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing text parser authority")
+		return expr.SourceCursor{}, errors.New("stuntgres: missing text parser statement authority")
 	}
 	parser, err := runtime.ResolveFTSParser(values[0])
 	if err != nil {

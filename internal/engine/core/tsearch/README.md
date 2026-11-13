@@ -8,7 +8,11 @@ belongs to `fts`, and core supplies statement/session adapters.
 
 - `Convert` (to_tsvector, to_tsquery and its plain, phrase and websearch
   forms), `ConvertJSON`, `Headline`, `CurrentConfig`, `Debug`, `Stat`, `Rewrite`,
-  `Lexize`, `Unaccent` and `ResolveParser` are the bodies of `exec.TextSearchRuntime`.
+  `Lexize` and `ResolveParser` are the bodies of the functions consumer runtime
+  interfaces implemented by core's function host: `functions.FTSConversionRuntime`,
+  `functions.FTSHeadlineRuntime`, `functions.FTSQueryRuntime`,
+  `functions.DictionaryRuntime`, `functions.FTSInspectionRuntime` and
+  `functions.FTSParserRuntime`. `Unaccent` is the executor-owned `UnaccentText` entry.
 - `CaptureConfiguration` captures one configuration and its parser from an
   immutable catalog read; `Capture.Walk` tokenizes and lexizes a text,
   acquiring each consulted dictionary on demand; `Capture.Accept` is the final

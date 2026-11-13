@@ -1,6 +1,8 @@
 package functions
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/fts"
@@ -9,9 +11,9 @@ import (
 )
 
 type FTSConversionRuntime interface {
-	ConvertTextSearch(fts.ConversionKind, bool, sqltype.Value, string, *sqltype.Descriptor) (sqltype.Value, error)
-	ConvertJSONTextSearch(bool, sqltype.Value, sqltype.Value, sqltype.Value, bool, *sqltype.Descriptor) (sqltype.Value, error)
-	CurrentTextSearchConfig(*sqltype.Descriptor) (sqltype.Value, error)
+	ConvertTextSearch(context.Context, fts.ConversionKind, bool, sqltype.Value, string, *sqltype.Descriptor) (sqltype.Value, error)
+	ConvertJSONTextSearch(context.Context, bool, sqltype.Value, sqltype.Value, sqltype.Value, bool, *sqltype.Descriptor) (sqltype.Value, error)
+	CurrentTextSearchConfig(context.Context, *sqltype.Descriptor) (sqltype.Value, error)
 }
 
 // ftsConversion owns checked SQL operands, never configuration or dictionary state.
@@ -202,10 +204,7 @@ func (e ftsConversion) Eval(c expr.Context) (sqltype.Value, error) {
 			return sqltype.Null(e.Usage.Type), nil
 		}
 	}
-	runtime, ok := c.(FTSConversionRuntime)
-	if !ok {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: text search conversion lacks statement authority")
-	}
+	runtime, _ := c.FunctionHost().(FTSConversionRuntime)
 	var config sqltype.Value
 	if e.Explicit {
 		config = values[0]
@@ -219,13 +218,19 @@ func (e ftsConversion) Eval(c expr.Context) (sqltype.Value, error) {
 		if e.Filtered {
 			filter = values[e.arity()-1]
 		}
-		return runtime.ConvertJSONTextSearch(e.Explicit, config, values[documentIndex], filter, e.Filtered, e.Usage.Type)
+		if runtime == nil {
+			return sqltype.Value{}, errors.New("stuntgres: JSON text search conversion lacks statement authority")
+		}
+		return runtime.ConvertJSONTextSearch(c.FunctionContext(), e.Explicit, config, values[documentIndex], filter, e.Filtered, e.Usage.Type)
 	}
 	text, err := values[e.arity()-1].Text()
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	return runtime.ConvertTextSearch(e.Kind, e.Explicit, config, text, e.Usage.Type)
+	if runtime == nil {
+		return sqltype.Value{}, errors.New("stuntgres: text search conversion lacks statement authority")
+	}
+	return runtime.ConvertTextSearch(c.FunctionContext(), e.Kind, e.Explicit, config, text, e.Usage.Type)
 }
 func (e ftsConversion) Children() []expr.Expr { return e.Args[:e.arity()] }
 func (e ftsConversion) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {

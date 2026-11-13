@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/fts"
@@ -59,10 +60,7 @@ func (e FTS) Eval(c expr.Context) (sqltype.Value, error) {
 		if null {
 			return sqltype.Null(e.Usage.Type), nil
 		}
-		runtime, ok := c.(FTSConversionRuntime)
-		if !ok {
-			return sqltype.Value{}, fmt.Errorf("stuntgres: text search conversion lacks statement authority")
-		}
+		runtime, _ := c.FunctionHost().(FTSConversionRuntime)
 		target, err := e.Plan.MatchConversionTarget(0)
 		if err != nil {
 			return sqltype.Value{}, err
@@ -71,7 +69,10 @@ func (e FTS) Eval(c expr.Context) (sqltype.Value, error) {
 		if err != nil {
 			return sqltype.Value{}, err
 		}
-		vector, err := runtime.ConvertTextSearch(fts.VectorConversion, false, sqltype.Value{}, document, target)
+		if runtime == nil {
+			return sqltype.Value{}, errors.New("stuntgres: text search conversion lacks statement authority")
+		}
+		vector, err := runtime.ConvertTextSearch(c.FunctionContext(), fts.VectorConversion, false, sqltype.Value{}, document, target)
 		if err != nil {
 			return sqltype.Value{}, err
 		}
@@ -85,7 +86,10 @@ func (e FTS) Eval(c expr.Context) (sqltype.Value, error) {
 			if err != nil {
 				return sqltype.Value{}, err
 			}
-			query, err = runtime.ConvertTextSearch(fts.PlainConversion, false, sqltype.Value{}, text, target)
+			if runtime == nil {
+				return sqltype.Value{}, errors.New("stuntgres: text search conversion lacks statement authority")
+			}
+			query, err = runtime.ConvertTextSearch(c.FunctionContext(), fts.PlainConversion, false, sqltype.Value{}, text, target)
 			if err != nil {
 				return sqltype.Value{}, err
 			}
