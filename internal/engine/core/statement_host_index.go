@@ -9,7 +9,6 @@ import (
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/storage"
-	"stuntgres/internal/engine/visibility"
 	"stuntgres/internal/sqltype"
 )
 
@@ -276,14 +275,4 @@ func (h *statementHost) AdmitExclusion(idx ids.ObjectAddress, version ids.Versio
 	projected := e.Exclusions.ProjectionLocked(s.LockTicket)
 	projected.Admit(idx, version)
 	s.InstallExclusionProjectionLocked(e, projected)
-}
-
-// EndExclusionRow takes Engine.mu for the projection edit of
-// projectExclusionDeletionLocked.
-func (h *statementHost) EndExclusionRow(ref ids.ObjectRef, row ids.RowID, version ids.VersionID) {
-	s := h.scope()
-	e := s.Engine()
-	e.Mu.Lock()
-	defer e.Mu.Unlock()
-	s.projectExclusionDeletionLocked(e, visibility.DeleteCandidate{Ref: ref, Row: row, Version: version})
 }

@@ -26,10 +26,6 @@ import (
 // TABLE and the write stage use them too.
 var _ dml.FinishHost = (*statementHost)(nil)
 
-func (h *statementHost) Staged() (map[ids.ObjectAddress][]storage.RowVersion, map[ids.ObjectAddress]*visibility.PrivateDeletes) {
-	return h.Stage.Rows, h.Stage.Deletes
-}
-
 func (h *statementHost) ForeignKeyJobs() ([]dml.ForeignKeyJob, map[ids.ObjectRef]lock.Mode, dml.Authority, error) {
 	s := h.scope()
 	e := s.Engine()

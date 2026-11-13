@@ -85,9 +85,6 @@ type foreignKeys interface {
 	// These paired operations borrow the root invocation owner and never lock.
 	EnterForeignKeyTrigger()
 	LeaveForeignKeyTrigger()
-	// Staged is the statement's staged rows and deletions by relation. Never
-	// locks; valid until the next host call that stages.
-	Staged() (map[ids.ObjectAddress][]storage.RowVersion, map[ids.ObjectAddress]*visibility.PrivateDeletes)
 	// ForeignKeyJobs captures the write authority over the statement's
 	// private catalog and the FK jobs and relation lock modes that the staged
 	// rows reach (ForeignKeyReach). Locks once, never waits.

@@ -63,10 +63,6 @@ type WriteHost interface {
 	// AdmitExclusion marks version's entries on idx admitted. Locks, never
 	// waits; like today it checks no epoch.
 	AdmitExclusion(idx ids.ObjectAddress, version ids.VersionID)
-	// EndExclusionRow projects the end of version of row on ref's exclusion
-	// constraints, for a deletion staged outside the write stage. Locks,
-	// never waits.
-	EndExclusionRow(ref ids.ObjectRef, row ids.RowID, version ids.VersionID)
 }
 
 // UniqueProbe is one coherent capture of a unique index for a probe. Stale
