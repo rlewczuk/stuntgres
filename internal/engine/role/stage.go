@@ -1,8 +1,6 @@
 package role
 
 import (
-	"iter"
-
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
@@ -31,17 +29,12 @@ type OwnedCleanupStage interface {
 	// BaseRef names address in the catalog domain at the base epoch.
 	BaseRef(ids.ObjectAddress) ids.ObjectRef
 	Remove(ids.ObjectRef) error
-	Descriptors() iter.Seq2[ids.ObjectAddress, catalog.Descriptor]
 	Removal(ids.ObjectAddress) (catalog.Removal, bool)
-	Removals() iter.Seq2[ids.ObjectAddress, catalog.Removal]
 	DefaultACLChange(catalog.DefaultACLKey) (*catalog.DefaultACLRecord, bool)
 	ObserveDefault(catalog.DefaultACLKey)
 	SetDefaultACL(catalog.DefaultACLKey, *catalog.DefaultACLRecord)
 	StageRead() catalog.Read
 	RecordInitialPrivilege(ids.ObjectAddress, byte, authorization.ACLValue)
-	// RoleCandidate is the membership deletion that joins this stage's
-	// publication, or nil.
-	RoleCandidate() *access.RoleRecord
 	// SetRoleCandidate joins candidate to this stage's publication and returns
 	// the roles as the staged catalog reads them: candidate's, or
 	// publication's when candidate is nil.
