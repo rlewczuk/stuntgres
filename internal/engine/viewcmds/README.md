@@ -28,7 +28,7 @@ destination identities are captured from production, not inferred from allocator
 order or equal values. Final repair validates current owners, definitions and
 membership before one checked publication; ordinary SQL gets no replay authority.
 
-`ViewHost{tablecmds.TableHost}` implements view Host/StageHost. Only this family
+`ViewHost{tablecmds.TableHost}` implements view Host/CreateHost. Only this family
 builds it; decisions before a stage exists use a host without a stage.
 
 ## Triggers

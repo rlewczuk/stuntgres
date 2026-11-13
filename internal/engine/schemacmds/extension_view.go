@@ -4,24 +4,12 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
-	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/tablecmds"
 	"stuntgres/internal/engine/view"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
-
-type scriptViewHost struct{ tablecmds.TableHost }
-
-func (h scriptViewHost) TemporaryOwner(auth ddl.Authority) ids.SessionToken {
-	return core.CatalogSourceTemporaryOwner(core.DDLAuthorityOf(auth))
-}
-func (h scriptViewHost) ReownDisplacedTypes() error {
-	return h.E.ReownStagedTypeGenerationsLocked(h.CatalogStage)
-}
-
-var _ view.CreateHost = scriptViewHost{}
 
 // ScriptView holds Engine.Mu and uses the installer's existing unpublished
 // candidate. It neither executes SQL recursively nor publishes an interim view.
@@ -54,9 +42,16 @@ func (h *extensionHost) ScriptView(owner authorization.PrincipalRef, namespace i
 	if err != nil {
 		return nil, err
 	}
-	host := scriptViewHost{tablecmds.TableHost{DDLHost: core.DDLHost{E: e, Op: h.Op, CatalogStage: h.Stage}}}
+	host := tablecmds.TableHost{DDLHost: core.DDLHost{E: e, Op: h.Op, CatalogStage: h.Stage}}
 	if err := view.StageCreate(host, auth, declaration, old, ns, b, options, false); err != nil {
 		return nil, err
+	}
+	// The installer reowns after every new script view. TableHost has done so
+	// when the stage vacated a name; this is the remaining case.
+	if old == nil && h.Stage.OldNameCount() == 0 {
+		if err := e.ReownStagedTypeGenerationsLocked(h.Stage); err != nil {
+			return nil, err
+		}
 	}
 	address := h.Stage.LookupName(ids.NameKey{ClassID: ids.RelationClassID, Namespace: namespace, Name: declaration.Name.Parts[len(declaration.Name.Parts)-1].Text})
 	return e.StageRead(h.Stage).MustRelation(address), nil

@@ -13,6 +13,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/sequence"
 	"stuntgres/internal/engine/table"
+	"stuntgres/internal/engine/view"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
@@ -22,7 +23,7 @@ import (
 // partition.Host in partition_host.go and fdw.Host (fdw_host.go), for CREATE
 // TABLE and the staging it shares with PARTITION OF children, ADD IDENTITY,
 // FOREIGN KEY and index staging. It also holds the type staging that
-// table.Host shares with typedef.StageHost and view.StageHost, which is why
+// table.Host shares with typedef.StageHost and view.CreateHost, which is why
 // TypeHost and ViewHost embed it. Methods enter and return under Engine.Mu;
 // index-definition preflight and generation-definition simplification borrow the
 // actual statement and suspend Mu and its replacement reservation for initialized
@@ -32,6 +33,7 @@ type TableHost struct {
 }
 
 var _ table.Host = TableHost{}
+var _ view.CreateHost = TableHost{}
 
 func (h TableHost) TableStage() *table.Stage { return tableStage(h.CatalogStage) }
 
@@ -139,4 +141,17 @@ func (h TableHost) AssociatedArrayName(namespace ids.ObjectAddress, name string)
 
 func (h TableHost) StageRowType(relation *catalog.Relation) error {
 	return h.E.StageRowTypeLocked(h.CatalogStage, relation)
+}
+
+func (h TableHost) TemporaryOwner(a ddl.Authority) ids.SessionToken {
+	return core.CatalogSourceTemporaryOwner(core.DDLAuthorityOf(a))
+}
+
+// ReownDisplacedTypes reowns the type generations a displacement renamed;
+// it does nothing when the stage vacated no name.
+func (h TableHost) ReownDisplacedTypes() error {
+	if h.CatalogStage.OldNameCount() == 0 {
+		return nil
+	}
+	return h.E.ReownStagedTypeGenerationsLocked(h.CatalogStage)
 }

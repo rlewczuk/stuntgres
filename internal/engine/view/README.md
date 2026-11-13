@@ -7,7 +7,7 @@ belong to `stored`; runtime execution and publication belong to core.
 
 ## What it owns
 
-Focused CreateHost/Host/StageHost contracts; immutable definition decisions;
+Focused CreateHost/Host contracts; immutable definition decisions;
 rule/CTE rewrite programs and recursion checks; target/source write mappings;
 semantic privilege/row-security walkers; structural updatability; trigger clone
 synchronization; dependency/drop readers; refresh/snapshot import decisions.

@@ -16,23 +16,20 @@ import (
 )
 
 // ViewHost is the family host of the view, rule, policy and trigger
-// decisions: it implements view.Host and view.StageHost, with
+// decisions: it implements view.Host and view.CreateHost, with
 // BindPolicyExpression in policy_expression.go. The decisions made before a
 // stage exists get a host with no stage: none of the view.Host methods reads
-// it. StageRowType and DisplaceAssociatedArray come from TableHost;
+// it. StageRowType, DisplaceAssociatedArray, TemporaryOwner and
+// ReownDisplacedTypes come from TableHost;
 // ResolveRelation and SelectFunction from DDLHost.
 type ViewHost struct {
 	tablecmds.TableHost
 }
 
 var (
-	_ view.Host      = ViewHost{}
-	_ view.StageHost = ViewHost{}
+	_ view.Host       = ViewHost{}
+	_ view.CreateHost = ViewHost{}
 )
-
-func (h ViewHost) TemporaryOwner(a ddl.Authority) ids.SessionToken {
-	return core.CatalogSourceTemporaryOwner(core.DDLAuthorityOf(a))
-}
 
 func (h ViewHost) DescribeRule(a ddl.Authority, stmt parser.Statement, target ids.ObjectRef, input sqltype.InputEnvironment, ns *analyze.RuleNamespace) (analyze.Binding, error) {
 	return core.DescribeWithRule(h.Op.Context(), h.E.AnalysisHost(h.Op), stmt, core.DDLAuthorityOf(a), target, input, nil, nil, ns)
@@ -74,11 +71,4 @@ func (h ViewHost) bindPseudoRowCondition(a ddl.Authority, ns *analyze.RuleNamesp
 		b.QuerySources[i].FrozenAttributes = slices.Clone(b.QuerySources[i].Relation.Attributes)
 	}
 	return condition, query, b, nil
-}
-
-func (h ViewHost) ReownDisplacedTypes() error {
-	if h.CatalogStage.OldNameCount() == 0 {
-		return nil
-	}
-	return h.E.ReownStagedTypeGenerationsLocked(h.CatalogStage)
 }
