@@ -123,7 +123,7 @@ func (s *StatementScope) captureSepgsqlObservations() error {
 			return err
 		}
 	}
-	if err := s.AcquireJournalRoleDependenciesLocked(journal); err != nil {
+	if err := s.AcquireJournalRoleDependenciesRelock(journal); err != nil {
 		return err
 	}
 	if err := s.validateSepgsqlObservations(e.Catalog.State); err != nil {

@@ -423,8 +423,8 @@ func (w *world) resolve1(info *types.Info, root *fn, call *ast.CallExpr) target 
 // that engine. Its operations are not part of the function's contract.
 var otherEngine = map[string]string{
 	"core.Engine.replaceCatalogContents":          "source",
-	"core.Engine.repairRemappedGenerationsLocked": "stage",
-	"core.Engine.preserveTemporaryLocked":         "installedStage",
+	"core.Engine.repairRemappedGenerationsRelock": "stage",
+	"core.Engine.preserveTemporaryRelock":         "installedStage",
 }
 
 // noReturn lists functions and methods that end the goroutine or process.

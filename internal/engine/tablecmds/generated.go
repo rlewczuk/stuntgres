@@ -78,7 +78,7 @@ func BindGeneration(h core.DDLHost, auth core.AuthorizationView, d *catalog.Rela
 		}
 	}
 	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: op.Context(), Input: b.Input, Catalog: auth.Catalog}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}, EvalAdmission: exec.EvalAdmission{RoutineAuthority: &auth, RoutineRecipe: true, RoutineChecks: b.Dependencies}}
-	node, err = h.SimplifyGenerationDefinitionLocked(auth, &evaluation, node)
+	node, err = h.SimplifyGenerationDefinitionRelock(auth, &evaluation, node)
 	if err != nil {
 		return catalog.ColumnGeneration{}, err
 	}

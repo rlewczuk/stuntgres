@@ -190,7 +190,7 @@ func TestExprCollationHashExecutionOwner(t *testing.T) {
 		}
 		bound, scope := exprCollationStoredBinding(t, e, owner, `SELECT l.id+r.id AS total FROM expr_hash_source_v l JOIN expr_hash_source_v r ON l.id<>r.id WHERE l.hit AND r.hit`)
 		e.Mu.Lock()
-		source, err := e.CaptureQuerySourcesLocked(scope, bound.QuerySources, false)
+		source, err := e.CaptureQuerySourcesRelock(scope, bound.QuerySources, false)
 		e.Mu.Unlock()
 		if err != nil {
 			t.Fatal(err)
@@ -317,7 +317,7 @@ func queryJoinsAdmittedFixture(t *testing.T, q string, explicit bool) (*core.Eng
 	}
 	if err == nil {
 		// Standalone stages supply contexts, but still need live admission authority.
-		source, err = e.CaptureQuerySourcesForInvokerLocked(scope, b.QuerySources, false, authorization.PrincipalRef{}, plan.RowMark{}, scope.QueryLockContext)
+		source, err = e.CaptureQuerySourcesForInvokerRelock(scope, b.QuerySources, false, authorization.PrincipalRef{}, plan.RowMark{}, scope.QueryLockContext)
 	}
 	e.Mu.Unlock()
 	if err == nil {

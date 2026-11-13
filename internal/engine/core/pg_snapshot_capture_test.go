@@ -77,7 +77,7 @@ func TestSnapshotAuthoritativeCapture(t *testing.T) {
 			}
 			// The admitted source tree, including a no-FROM singleton, chooses
 			// the same pair before constructing any physical source.
-			source, err := e.CaptureQuerySourcesLocked(scope, leaves, singleton)
+			source, err := e.CaptureQuerySourcesRelock(scope, leaves, singleton)
 			e.Mu.Unlock()
 			if err != nil {
 				t.Fatal(err)

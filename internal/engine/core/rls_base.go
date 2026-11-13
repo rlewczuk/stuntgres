@@ -8,17 +8,17 @@ import (
 	"stuntgres/internal/parser"
 )
 
-// configureRowSecurityLocked writes the command's row-level security
+// configureRowSecurityRelock writes the command's row-level security
 // (scope.rls) under the statement authority, as the rule action's user when
 // a rule action runs, over the statement's private catalog. Like the
 // selection, it keeps the fields written before an error.
-func (e *Engine) configureRowSecurityLocked(scope *StatementScope, b analyze.Binding, stmt parser.Statement) (err error) {
+func (e *Engine) configureRowSecurityRelock(scope *StatementScope, b analyze.Binding, stmt parser.Statement) (err error) {
 	scope.rlsAdmissionDepth++
 	defer func() {
 		if err == nil {
-			err = e.prepareCommandSourcesLocked(scope, b.Ref)
+			err = e.prepareCommandSourcesRelock(scope, b.Ref)
 		}
-		err = e.endRowSecurityAdmissionLocked(scope, err)
+		err = e.endRowSecurityAdmissionRelock(scope, err)
 	}()
 	rls, command, applies := view.RowSecurityTarget(scope.RLS, b, stmt)
 	scope.RLS = rls
@@ -44,7 +44,7 @@ func (e *Engine) configureRowSecurityLocked(scope *StatementScope, b analyze.Bin
 		reads = reads || len(view.ViewWriteOf(b.ViewWrite).Logical.UsedColumns) != 0 || view.ViewWriteOf(b.ViewWrite).Logical.SystemAttributeRead || view.ViewWriteOf(b.ViewWrite).Logical.WholeRowRead
 	}
 	if command != catalog.PolicyInsert {
-		scope.RLS.Old, err = e.captureRowSecurityLocked(scope, b.Relation, principal, command, false, reads)
+		scope.RLS.Old, err = e.captureRowSecurityRelock(scope, b.Relation, principal, command, false, reads)
 		if err != nil {
 			return err
 		}
@@ -55,7 +55,7 @@ func (e *Engine) configureRowSecurityLocked(scope *StatementScope, b analyze.Bin
 		if command == catalog.PolicyInsert {
 			proposedRead = b.Returning != nil
 		}
-		scope.RLS.New, err = e.captureRowSecurityLocked(scope, b.Relation, principal, command, true, proposedRead)
+		scope.RLS.New, err = e.captureRowSecurityRelock(scope, b.Relation, principal, command, true, proposedRead)
 	}
 	return err
 }

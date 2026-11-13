@@ -32,7 +32,7 @@ func ExecuteRole(e *core.Engine, op *session.Operation, stmt parser.Statement, c
 	}
 	switch s := stmt.(type) {
 	case *parser.RoleMembership:
-		return membershipLocked(e, op, v, s)
+		return membershipRelock(e, op, v, s)
 	case *parser.RoleSelection:
 		target, err := role.SetRoleTarget(v.View, s)
 		if scope := core.ActiveScopeOfLease(op.Lease); scope != nil {

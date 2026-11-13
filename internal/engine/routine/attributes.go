@@ -84,7 +84,7 @@ func normalizeRoutineAttributes(h DDLHost, auth ddl.Authority, d *catalog.Proced
 				entries = nil
 				continue
 			}
-			name, value, remove, err := h.ValidateRoutineSetting(auth, attribute.Setting)
+			name, value, remove, err := h.ValidateRoutineSettingRelock(auth, attribute.Setting)
 			if err != nil {
 				return err
 			}

@@ -249,7 +249,7 @@ func (e *Engine) publishQueryTable(scope *StatementScope, stage *CatalogStage) e
 // Engine.mu is held on entry; every outcome releases it. The caller owns discard.
 func (e *Engine) executeQueryTableAndUnlock(scope *StatementScope, s *parser.CreateQueryTable, b analyze.Binding, root plan.Node, parameters []sqltype.Value, stage *CatalogStage, d *catalog.Relation) (Result, error) {
 	ctx := scope.Op.Context()
-	source, err := e.CaptureQuerySourcesLocked(scope, b.QuerySources, s.Query.From == nil && s.Query.Values == nil)
+	source, err := e.CaptureQuerySourcesRelock(scope, b.QuerySources, s.Query.From == nil && s.Query.Values == nil)
 	e.Mu.Unlock()
 	if err != nil {
 		return Result{}, err

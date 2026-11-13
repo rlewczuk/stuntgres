@@ -14,11 +14,11 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-// ValidateRoutineSetting enters and returns with Engine.Mu held. Declaration
+// ValidateRoutineSettingRelock enters and returns with Engine.Mu held. Declaration
 // admission and FROM CURRENT capture precede normalization; an external
 // normalizer runs with all publication locks released. The suspended command
 // resumes only against its exact live authority, never by replaying the callback.
-func (h DDLHost) ValidateRoutineSetting(actor ddl.Authority, clause *parser.Set) (name string, value string, remove bool, err error) {
+func (h DDLHost) ValidateRoutineSettingRelock(actor ddl.Authority, clause *parser.Set) (name string, value string, remove bool, err error) {
 	auth := DDLAuthorityOf(actor)
 	store := h.Op.EffectiveSettings()
 	store.Mu.Lock()

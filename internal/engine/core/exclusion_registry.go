@@ -32,7 +32,7 @@ func (e *Engine) checkTransactionConstraints(s *StatementScope) error {
 	}
 	if s.Catalog != nil {
 		e.Mu.Lock()
-		err := s.AcquireJournalRoleDependenciesLocked(s.Catalog)
+		err := s.AcquireJournalRoleDependenciesRelock(s.Catalog)
 		e.Mu.Unlock()
 		if err != nil {
 			return err

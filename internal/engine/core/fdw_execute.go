@@ -28,7 +28,7 @@ func (e *Engine) executeForeignCommandAndUnlock(s *StatementScope, stmt parser.S
 		e.Mu.Unlock()
 		return Result{}, err
 	}
-	inputs, err := e.CaptureQuerySourcesLocked(s, b.QuerySources, len(b.QuerySources) == 0)
+	inputs, err := e.CaptureQuerySourcesRelock(s, b.QuerySources, len(b.QuerySources) == 0)
 	if err == nil && b.Returning != nil {
 		err = e.CaptureCommentSnapshotLocked(s)
 	}

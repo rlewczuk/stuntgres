@@ -173,13 +173,13 @@ func (e *Engine) openCatalogSourceAndUnlock(scope *StatementScope, ref ids.Objec
 	return result, err
 }
 
-// captureSelectSourcesLocked is CaptureQuerySourcesLocked for a SELECT whose
+// captureSelectSourcesRelock is CaptureQuerySourcesRelock for a SELECT whose
 // root reads the leaves. While it runs, a pg_settings, pg_attribute, pg_class,
 // pg_proc or information_schema routines/parameters leaf filtered by one of its
 // key columns builds only the rows the filter can accept.
-func (e *Engine) captureSelectSourcesLocked(scope *StatementScope, root plan.Node, leaves []exec.Leaf, parameters []sqltype.Value, singleton bool) (*exec.Source, error) {
+func (e *Engine) captureSelectSourcesRelock(scope *StatementScope, root plan.Node, leaves []exec.Leaf, parameters []sqltype.Value, singleton bool) (*exec.Source, error) {
 	previous := scope.catalogKeep
 	scope.catalogKeep = &catalogrt.KeepQuery{Root: root, Leaves: leaves, Parameters: parameters}
 	defer func() { scope.catalogKeep = previous }()
-	return e.CaptureQuerySourcesLocked(scope, leaves, singleton)
+	return e.CaptureQuerySourcesRelock(scope, leaves, singleton)
 }

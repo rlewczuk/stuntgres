@@ -8,12 +8,12 @@ import (
 	"stuntgres/internal/engine/ids"
 )
 
-// SimplifyGenerationDefinitionLocked retains the generation binder's conditional
+// SimplifyGenerationDefinitionRelock retains the generation binder's conditional
 // prewalk, borrowing its actual statement for active routine initialization.
 // CREATE has a real stage but a prospective relation; ALTER may have no stage.
 // Entry and return hold Mu, including errors and panic unwinding. Constant work
 // runs without Mu or the statement's catalog replacement reservation.
-func (h DDLHost) SimplifyGenerationDefinitionLocked(auth AuthorizationView, evaluation *exec.Context, definition expr.Expr) (expr.Expr, error) {
+func (h DDLHost) SimplifyGenerationDefinitionRelock(auth AuthorizationView, evaluation *exec.Context, definition expr.Expr) (expr.Expr, error) {
 	simplify := func() (expr.Expr, error) {
 		node, _, err := exec.SimplifyConditional(evaluation, definition, true)
 		return node, err

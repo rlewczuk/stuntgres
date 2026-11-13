@@ -599,7 +599,7 @@ func TestPgFreespaceWrapperParameterDemand(t *testing.T) {
 				}
 				h := visibilityHost(scope)
 				h.ReacquireOwnerEngine()
-				source, err := e.CaptureQuerySourcesLocked(scope, nil, true)
+				source, err := e.CaptureQuerySourcesRelock(scope, nil, true)
 				genuine := source != nil && source.Authority != nil && source.Authority.Host == core.HostOf(scope)
 				h.ReleaseOwnerEngineLocked()
 				if source != nil {
@@ -636,7 +636,7 @@ func TestPgFreespaceWrapperParameterDemand(t *testing.T) {
 				}
 				var source *exec.Source
 				if err == nil {
-					source, err = e.CaptureQuerySourcesLocked(scope, nil, true)
+					source, err = e.CaptureQuerySourcesRelock(scope, nil, true)
 				}
 				h.ReleaseOwnerEngineLocked()
 				if source != nil {

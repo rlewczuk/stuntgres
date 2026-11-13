@@ -26,7 +26,7 @@ import (
 // A nonnil installedStage identifies the owner of the supplied map containers
 // after repair; later container writes must use that store's locked methods.
 // When no repair is needed, it returns nil and leaves the containers detached.
-func (e *Engine) repairRemappedGenerationsLocked(ctx context.Context, next *catalog.State, relations map[ids.ObjectAddress]*storage.Relation, sequences map[ids.ObjectAddress]*storage.SequenceGenerator, mapping map[ids.ObjectAddress]ids.ObjectAddress, op *session.Operation, indexes *index.Snapshot) (installedStage *Engine, result error) {
+func (e *Engine) repairRemappedGenerationsRelock(ctx context.Context, next *catalog.State, relations map[ids.ObjectAddress]*storage.Relation, sequences map[ids.ObjectAddress]*storage.SequenceGenerator, mapping map[ids.ObjectAddress]ids.ObjectAddress, op *session.Operation, indexes *index.Snapshot) (installedStage *Engine, result error) {
 	rangeValidation := len(mapping) != 0 && stored.HasAliasRangeTypes(next)
 	needed := rangeValidation || indexes.NeedsOwnerRepair() || partition.HasHashPartition(next)
 	for source, target := range mapping {

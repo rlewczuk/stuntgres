@@ -32,7 +32,7 @@ func (r *Renderer) foreignProperties(tree *Tree, properties []catalog.ForeignExp
 
 // Entered with Mu; callbacks run with neither engine nor replacement locks.
 // Every occurrence captures its own principal and actual provider plan.
-func (r *Renderer) foreignScan(tree *Tree, node *plan.SourceNode, relation *catalog.Relation) (float64, error) {
+func (r *Renderer) foreignScanRelock(tree *Tree, node *plan.SourceNode, relation *catalog.Relation) (float64, error) {
 	if err := r.host.CheckRestoreEffect(); err != nil {
 		return 0, err
 	}
@@ -124,7 +124,7 @@ func (r *Renderer) ForeignFence(captured *catalog.State) error {
 	return nil
 }
 
-func (r *Renderer) foreignModify(tree *Tree, relation *catalog.Relation, operation catalog.ForeignModifyOperation) error {
+func (r *Renderer) foreignModifyRelock(tree *Tree, relation *catalog.Relation, operation catalog.ForeignModifyOperation) error {
 	if err := r.host.CheckRestoreEffect(); err != nil {
 		return err
 	}

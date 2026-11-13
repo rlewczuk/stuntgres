@@ -28,12 +28,12 @@ type rowSecurityProgram struct {
 // All three admission entry points share this depth: target OLD/NEW, program
 // expansion and whole source bundles. Only a completed outer scope may fence
 // the entire graph; partial imports never become executable.
-func (e *Engine) endRowSecurityAdmissionLocked(s *StatementScope, err error) error {
+func (e *Engine) endRowSecurityAdmissionRelock(s *StatementScope, err error) error {
 	s.rlsAdmissionDepth--
 	if err != nil || s.rlsAdmissionDepth != 0 {
 		return err
 	}
-	return e.fenceRowSecurityProgramsLocked(s)
+	return e.fenceRowSecurityProgramsRelock(s)
 }
 
 // refreshPolicyAuthorityLocked checks the admitted immutable source identities
@@ -65,7 +65,7 @@ func (e *Engine) validatePolicySourceLocked(s *StatementScope, read catalog.Read
 // Fence every selected dependency, not just the last parent: a later NEW or
 // sibling import can wait after an earlier helper/bypass was admitted. One fresh
 // authority snapshot compares all actual groups before provider admission.
-func (e *Engine) fenceRowSecurityProgramsLocked(s *StatementScope) error {
+func (e *Engine) fenceRowSecurityProgramsRelock(s *StatementScope) error {
 	if len(s.rlsPrograms) == 0 {
 		return nil
 	}

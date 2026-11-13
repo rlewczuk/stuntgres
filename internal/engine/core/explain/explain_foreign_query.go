@@ -12,9 +12,9 @@ import (
 	"stuntgres/internal/engine/plan"
 )
 
-// foreignQuery captures occurrence authority under Mu, then shares execution's
+// foreignQueryRelock captures occurrence authority under Mu, then shares execution's
 // translator and path selection without constructing live sources or owners.
-func (r *Renderer) foreignQuery(root plan.Node) (*Tree, bool, error) {
+func (r *Renderer) foreignQueryRelock(root plan.Node) (*Tree, bool, error) {
 	switch root.(type) {
 	case *plan.JoinNode, *plan.AggregateNode, *plan.SortNode, *plan.LimitNode, *plan.EvaluationNode:
 	default:

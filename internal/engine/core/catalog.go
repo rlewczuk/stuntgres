@@ -1333,7 +1333,7 @@ func (e *Engine) replaceCatalogContents(ctx context.Context, source *Engine, rep
 		if sequenceErr != nil {
 			return ChangeSet{}, sequenceErr
 		}
-		if err := e.preserveTemporaryLocked(ctx, next, relations, sequences, restoreOp, indexes, nil, &oids); err != nil {
+		if err := e.preserveTemporaryRelock(ctx, next, relations, sequences, restoreOp, indexes, nil, &oids); err != nil {
 			return ChangeSet{}, err
 		}
 		nextRevision, err := e.replacementACLsLocked(next)
@@ -1448,7 +1448,7 @@ func (e *Engine) replaceCatalogContents(ctx context.Context, source *Engine, rep
 			return ChangeSet{}, err
 		}
 	}
-	if err = e.preserveTemporaryLocked(ctx, next, relations, sequences, restoreOp, indexes, procedure, &oids); err != nil {
+	if err = e.preserveTemporaryRelock(ctx, next, relations, sequences, restoreOp, indexes, procedure, &oids); err != nil {
 		return ChangeSet{}, err
 	}
 	if err := e.applyTablespaceRepairsLocked(next, sharedRepairs, sourceRoles, targetRoles, source.Import.Targets); err != nil {

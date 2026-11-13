@@ -135,7 +135,7 @@ func TestExprCollationNestedPayloadDemand(t *testing.T) {
 			}
 			bound, scope := exprCollationStoredBinding(t, e, owner, tc.q)
 			e.Mu.Lock()
-			source, err := e.CaptureQuerySourcesLocked(scope, bound.QuerySources, false)
+			source, err := e.CaptureQuerySourcesRelock(scope, bound.QuerySources, false)
 			e.Mu.Unlock()
 			if err != nil {
 				t.Fatal(err)

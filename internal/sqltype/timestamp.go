@@ -66,7 +66,7 @@ type InputEnvironment struct {
 }
 
 type DomainInputBoundary interface {
-	DecodeLockedDomainInput(context.Context, *Descriptor, string, int32, InputEnvironment) (Value, error)
+	DecodeDomainInputRelock(context.Context, *Descriptor, string, int32, InputEnvironment) (Value, error)
 }
 
 type RegclassResolver interface {

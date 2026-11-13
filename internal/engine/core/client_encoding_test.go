@@ -240,7 +240,7 @@ func TestClientEncodingAdmissionJournal(t *testing.T) {
 	var routineName, routineText string
 	var remove bool
 	if routineErr == nil {
-		routineName, routineText, remove, routineErr = (core.DDLHost{E: e, Op: routineOp}).ValidateRoutineSetting(auth, clause)
+		routineName, routineText, remove, routineErr = (core.DDLHost{E: e, Op: routineOp}).ValidateRoutineSettingRelock(auth, clause)
 	}
 	e.Mu.Unlock()
 	routineOp.Done()

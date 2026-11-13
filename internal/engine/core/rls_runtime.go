@@ -19,10 +19,10 @@ import (
 // Called with Engine.mu held and returns with it held. Only immutable metadata
 // selection runs under the mutex. Lock waits, provider admission and source
 // selection run outside it. The statement owns every partially built program.
-func (e *Engine) captureRowSecurityLocked(s *StatementScope, d *catalog.Relation, principal authorization.PrincipalRef, command catalog.PolicyCommand, proposed, selectRead bool) (result *exec.RLSProgram, err error) {
+func (e *Engine) captureRowSecurityRelock(s *StatementScope, d *catalog.Relation, principal authorization.PrincipalRef, command catalog.PolicyCommand, proposed, selectRead bool) (result *exec.RLSProgram, err error) {
 	s.rlsAdmissionDepth++
 	defer func() {
-		err = e.endRowSecurityAdmissionLocked(s, err)
+		err = e.endRowSecurityAdmissionRelock(s, err)
 		if err != nil {
 			result = nil
 		}
@@ -76,13 +76,13 @@ func (e *Engine) captureRowSecurityLocked(s *StatementScope, d *catalog.Relation
 		group.Permissive = make([]exec.RLSRuntimeClause, len(selected.Permissive))
 		group.Restrictive = make([]exec.RLSRuntimeClause, len(selected.Restrictive))
 		for j, clause := range selected.Permissive {
-			if err := e.importPolicyClauseLocked(s, d, auth, clause, &group.Permissive[j], admission); err != nil {
+			if err := e.importPolicyClauseRelock(s, d, auth, clause, &group.Permissive[j], admission); err != nil {
 				return nil, err
 			}
 			p.Volatile = p.Volatile || group.Permissive[j].Expression.Properties().Volatility == expr.Volatile
 		}
 		for j, clause := range selected.Restrictive {
-			if err := e.importPolicyClauseLocked(s, d, auth, clause, &group.Restrictive[j], admission); err != nil {
+			if err := e.importPolicyClauseRelock(s, d, auth, clause, &group.Restrictive[j], admission); err != nil {
 				return nil, err
 			}
 			p.Volatile = p.Volatile || group.Restrictive[j].Expression.Properties().Volatility == expr.Volatile
@@ -92,7 +92,7 @@ func (e *Engine) captureRowSecurityLocked(s *StatementScope, d *catalog.Relation
 	return p, nil
 }
 
-func (e *Engine) importPolicyClauseLocked(s *StatementScope, consumer *catalog.Relation, auth AuthorizationView, clause access.RLSClause, out *exec.RLSRuntimeClause, admission *rowSecurityProgram) error {
+func (e *Engine) importPolicyClauseRelock(s *StatementScope, consumer *catalog.Relation, auth AuthorizationView, clause access.RLSClause, out *exec.RLSRuntimeClause, admission *rowSecurityProgram) error {
 	if err := s.Op.Context().Err(); err != nil {
 		return err
 	}
@@ -202,7 +202,7 @@ func (e *Engine) importPolicyClauseLocked(s *StatementScope, consumer *catalog.R
 			return sqlstate.New("25006", "cannot execute SELECT "+analyze.RowLockClause(mode)+" in a read-only transaction")
 		}
 	}
-	prepared, err := e.prepareQuerySourcesLocked(s, binding.QuerySources, true, auth.State.CurrentUser, plan.RowMark{})
+	prepared, err := e.prepareQuerySourcesRelock(s, binding.QuerySources, true, auth.State.CurrentUser, plan.RowMark{})
 	if err != nil {
 		return err
 	}

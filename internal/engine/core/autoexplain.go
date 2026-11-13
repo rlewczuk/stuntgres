@@ -124,7 +124,7 @@ func (s *StatementScope) beginAutoExplainLocked(statement parser.Statement) (*au
 
 // Text output can consult current presentation readers. Never perform it while
 // holding Engine/settings/Session locks, and re-fence before executor startup.
-func (e *Engine) captureAutoExplainParametersLocked(s *StatementScope, f *autoExplainFrame, values []sqltype.Value) error {
+func (e *Engine) captureAutoExplainParametersRelock(s *StatementScope, f *autoExplainFrame, values []sqltype.Value) error {
 	if f == nil || f.parameterCaptured {
 		return nil
 	}

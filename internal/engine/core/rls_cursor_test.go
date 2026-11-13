@@ -113,7 +113,7 @@ func TestRLSCursorPublication(t *testing.T) {
 	core.SetScopeAuthority(scope, &exec.Authority{Host: core.HostOf(scope)})
 	e.Mu.Lock()
 	descriptor := e.PrivateCatalogLocked(scope.Owner.Catalog).MustRelation(target.Address)
-	program, err := core.EngineCaptureRowSecurityLocked(e, scope, descriptor, authorization.PrincipalRef{}, catalog.PolicySelect, false, false)
+	program, err := core.EngineCaptureRowSecurityRelock(e, scope, descriptor, authorization.PrincipalRef{}, catalog.PolicySelect, false, false)
 	if err == nil {
 		err = core.EngineMaterializePolicySourcesLocked(e, scope)
 	}

@@ -490,7 +490,7 @@ func sepgsqlGenerationRejectBorrow(t *testing.T, invalid string) {
 	beforeAuth, beforeDependencies := scope.RoutineAuth, scope.RoutineDependencies
 	assertUnchanged := sepgsqlGenerationNoEffects(e)
 	e.Mu.Lock()
-	_, err := h.SimplifyGenerationDefinitionLocked(auth, evaluation, project.Expressions[0])
+	_, err := h.SimplifyGenerationDefinitionRelock(auth, evaluation, project.Expressions[0])
 	e.Mu.Unlock()
 	if err == nil {
 		t.Fatal("foreign/missing generation borrower admitted", invalid)
@@ -582,7 +582,7 @@ func sepgsqlGenerationRestoredBorrow(t *testing.T, fail bool) {
 	func() {
 		e.Mu.Lock()
 		defer e.Mu.Unlock()
-		node, err = (core.DDLHost{E: e, Op: op}).SimplifyGenerationDefinitionLocked(beforeAuth, evaluation, project.Expressions[0])
+		node, err = (core.DDLHost{E: e, Op: op}).SimplifyGenerationDefinitionRelock(beforeAuth, evaluation, project.Expressions[0])
 	}()
 	if calls == 0 || (fail && (err != barrier || calls != 1)) || (!fail && err != nil) {
 		t.Fatal("generation callback or primary error changed", calls, err)

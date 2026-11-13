@@ -436,7 +436,7 @@ func TestQueryJoinsSelectedPrivateRoots(t *testing.T) {
 			}
 			var source *exec.Source
 			if err == nil {
-				source, err = e.CaptureQuerySourcesLocked(scope, bound.QuerySources, false)
+				source, err = e.CaptureQuerySourcesRelock(scope, bound.QuerySources, false)
 			}
 			e.Mu.Unlock()
 			if err == nil {

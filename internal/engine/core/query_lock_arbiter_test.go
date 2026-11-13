@@ -65,7 +65,7 @@ func TestQueryLockArbiterSkipRetainsAcquiredContributor(t *testing.T) {
 	err = core.EngineInitializeQueryLocksLocked(e, scope, root, leaves)
 	var inputs *exec.Source
 	if err == nil {
-		inputs, err = e.CaptureQuerySourcesLocked(scope, leaves, false)
+		inputs, err = e.CaptureQuerySourcesRelock(scope, leaves, false)
 	}
 	e.Mu.Unlock()
 	if err != nil {

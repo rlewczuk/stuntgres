@@ -152,7 +152,7 @@ func queryJoinsAdmittedFixture(t *testing.T, q string, explicit bool) (*core.Eng
 	}
 	if err == nil {
 		// Standalone stages supply contexts, but still need live admission authority.
-		source, err = e.CaptureQuerySourcesForInvokerLocked(scope, b.QuerySources, false, authorization.PrincipalRef{}, plan.RowMark{}, scope.QueryLockContext)
+		source, err = e.CaptureQuerySourcesForInvokerRelock(scope, b.QuerySources, false, authorization.PrincipalRef{}, plan.RowMark{}, scope.QueryLockContext)
 	}
 	e.Mu.Unlock()
 	if err == nil {

@@ -56,7 +56,7 @@ func bufferUnitCapture(t *testing.T, e *core.Engine, s *session.Session, query s
 		binding, err = core.Describe(op.Ctx, e.AnalysisHost(op), ast, auth, scope.LockedRef, scope.Input, nil, &scope.QueryLockAdmission)
 	}
 	if err == nil {
-		capture.source, err = e.CaptureQuerySourcesLocked(scope, binding.QuerySources, len(binding.QuerySources) == 0)
+		capture.source, err = e.CaptureQuerySourcesRelock(scope, binding.QuerySources, len(binding.QuerySources) == 0)
 	}
 	e.Mu.Unlock()
 	if err != nil {

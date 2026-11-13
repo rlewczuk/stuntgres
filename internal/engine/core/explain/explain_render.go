@@ -216,7 +216,7 @@ func (r *Renderer) node(root plan.Node, synthetic ...plan.Node) (*Tree, error) {
 		defer func() { r.frame, r.foreign = saved, foreign }()
 	}
 	if r.Observation == nil {
-		if tree, selected, err := r.foreignQuery(root); selected || err != nil {
+		if tree, selected, err := r.foreignQueryRelock(root); selected || err != nil {
 			if err == nil && tree != nil && r.options.Debug && !slices.Contains(synthetic, root) {
 				err = r.captureDebug(tree, root)
 			}
@@ -330,7 +330,7 @@ func (r *Renderer) node(root plan.Node, synthetic ...plan.Node) (*Tree, error) {
 			}
 			if r.Observation == nil {
 				var providerRows float64
-				providerRows, err = r.foreignScan(tree, n, relation)
+				providerRows, err = r.foreignScanRelock(tree, n, relation)
 				if err != nil {
 					return nil, err
 				}
@@ -668,7 +668,7 @@ func (r *Renderer) node(root plan.Node, synthetic ...plan.Node) (*Tree, error) {
 		return nil, err
 	}
 	if filter, ok := root.(*plan.FilterNode); ok && len(estimates) != 0 {
-		estimate, err = r.filterEstimate(filter.Child, filter.Predicate, estimate, estimates[0].Rows)
+		estimate, err = r.filterEstimateRelock(filter.Child, filter.Predicate, estimate, estimates[0].Rows)
 		if err != nil {
 			return nil, err
 		}
@@ -679,7 +679,7 @@ func (r *Renderer) node(root plan.Node, synthetic ...plan.Node) (*Tree, error) {
 		if err != nil {
 			return nil, err
 		}
-		estimate, err = r.filterEstimate(root, tree.restriction, estimate, inputRows)
+		estimate, err = r.filterEstimateRelock(root, tree.restriction, estimate, inputRows)
 		if err != nil {
 			return nil, err
 		}

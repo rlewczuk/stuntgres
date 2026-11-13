@@ -14,7 +14,7 @@ import (
 // A binder borrows this capability only from its mutex-owning statement caller.
 // The input resolver, type graph and CHECK evaluator are already captured; the
 // unlocked phase never resolves a new name or retries a side-effecting CHECK.
-func (s *StatementScope) DecodeLockedDomainInput(ctx context.Context, typ *sqltype.Descriptor, text string, typmod int32, input sqltype.InputEnvironment) (sqltype.Value, error) {
+func (s *StatementScope) DecodeDomainInputRelock(ctx context.Context, typ *sqltype.Descriptor, text string, typmod int32, input sqltype.InputEnvironment) (sqltype.Value, error) {
 	eval, ok := input.DomainChecks.(*exec.Context)
 	if !ok || ScopeOf(eval.Host) != s || eval.Catalog.State() == nil {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing captured domain input authority")

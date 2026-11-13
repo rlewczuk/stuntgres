@@ -579,13 +579,13 @@ func (e *Engine) describeOperation(scope *StatementScope, stmt parser.Statement)
 	if err != nil {
 		return Description{}, err
 	}
-	return e.describeBoundOperationLocked(scope, stmt, auth, nil)
+	return e.describeBoundOperationRelock(scope, stmt, auth, nil)
 }
 
 // The same description-only binding and rewrite admission serves Prepare and
 // EXPLAIN. Its capture marks an EXPLAIN activation: the graph is borrowed only
 // here, and its description has no child fold-publication rights.
-func (e *Engine) describeBoundOperationLocked(scope *StatementScope, stmt parser.Statement, auth AuthorizationView, capture *explain.Bound) (Description, error) {
+func (e *Engine) describeBoundOperationRelock(scope *StatementScope, stmt parser.Statement, auth AuthorizationView, capture *explain.Bound) (Description, error) {
 	op := scope.Op
 	b, err := e.describeScoped(scope, stmt, auth, nil)
 	if err != nil {
@@ -599,7 +599,7 @@ func (e *Engine) describeBoundOperationLocked(scope *StatementScope, stmt parser
 			return Description{}, err
 		}
 	}
-	if err := e.attachCTEViewTargetsLocked(scope, &b, false); err != nil {
+	if err := e.attachCTEViewTargetsRelock(scope, &b, false); err != nil {
 		return Description{}, err
 	}
 	if err := scope.ValidateQuerySources(b.QuerySources); err != nil {

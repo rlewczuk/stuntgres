@@ -46,7 +46,7 @@ type policySourcePreparation struct {
 	sources *querySourcePreparation
 }
 
-func (e *Engine) prepareQuerySourcesLocked(s *StatementScope, leaves []exec.Leaf, singleton bool, invoker authorization.PrincipalRef, inherited plan.RowMark) (*querySourcePreparation, error) {
+func (e *Engine) prepareQuerySourcesRelock(s *StatementScope, leaves []exec.Leaf, singleton bool, invoker authorization.PrincipalRef, inherited plan.RowMark) (*querySourcePreparation, error) {
 	if err := s.executionContext().Err(); err != nil {
 		return nil, err
 	}
@@ -84,7 +84,7 @@ func (e *Engine) prepareQuerySourcesLocked(s *StatementScope, leaves []exec.Leaf
 		if mark.Mode != 0 {
 			command = catalog.PolicyUpdate
 		}
-		p.occurrences[i].program, err = e.captureRowSecurityLocked(s, leaf.Relation, leaf.Principal, command, false, mark.Mode != 0)
+		p.occurrences[i].program, err = e.captureRowSecurityRelock(s, leaf.Relation, leaf.Principal, command, false, mark.Mode != 0)
 		if err != nil {
 			return nil, err
 		}
@@ -167,7 +167,7 @@ func (e *Engine) prepareQuerySourcesLocked(s *StatementScope, leaves []exec.Leaf
 		if s.ruleAction.Auth != nil && leaf.Principal != (authorization.PrincipalRef{}) {
 			sourceInvoker = leaf.Principal
 		}
-		p.occurrences[i].view, err = e.prepareStoredSourceLocked(s, leaf.Ref, stored.ViewOf(leaf.Relation), sourceInvoker, mark, uses)
+		p.occurrences[i].view, err = e.prepareStoredSourceRelock(s, leaf.Ref, stored.ViewOf(leaf.Relation), sourceInvoker, mark, uses)
 		active.Active = active.Active[:len(active.Active)-1]
 		if err != nil {
 			return nil, err
@@ -191,7 +191,7 @@ func (p *querySourcePreparation) volatile() bool {
 
 // configure already owns the command's admission depth, so OLD/NEW and SQL
 // source closure share one final metadata fence and one physical ref union.
-func (e *Engine) prepareCommandSourcesLocked(s *StatementScope, bRef ids.ObjectRef) error {
+func (e *Engine) prepareCommandSourcesRelock(s *StatementScope, bRef ids.ObjectRef) error {
 	command := s.rlsCommand
 	if command == nil {
 		return nil
@@ -221,7 +221,7 @@ func (e *Engine) prepareCommandSourcesLocked(s *StatementScope, bRef ids.ObjectR
 		for i := range uses {
 			uses[i] = i
 		}
-		command.viewTarget, err = e.prepareStoredSourceLocked(s, binding.Ref, stored.ViewOf(binding.Relation), auth.State.CurrentUser, plan.RowMark{}, uses)
+		command.viewTarget, err = e.prepareStoredSourceRelock(s, binding.Ref, stored.ViewOf(binding.Relation), auth.State.CurrentUser, plan.RowMark{}, uses)
 		if err != nil {
 			return err
 		}
@@ -229,14 +229,14 @@ func (e *Engine) prepareCommandSourcesLocked(s *StatementScope, bRef ids.ObjectR
 	if len(binding.QuerySources) == 0 && !binding.SubqueryDemand && binding.Query == nil {
 		return nil
 	}
-	command.sources, err = e.prepareQuerySourcesLocked(s, binding.QuerySources, false, auth.State.CurrentUser, plan.RowMark{})
+	command.sources, err = e.prepareQuerySourcesRelock(s, binding.QuerySources, false, auth.State.CurrentUser, plan.RowMark{})
 	return err
 }
 
 // Called only after the complete selected closure has been admitted. Ordinary
 // captureDataViews keeps its strict outside-view guard; no roots are rebased.
 func (e *Engine) materializePolicySourcesLocked(s *StatementScope) error {
-	if err := e.fenceRowSecurityProgramsLocked(s); err != nil {
+	if err := e.fenceRowSecurityProgramsRelock(s); err != nil {
 		return err
 	}
 	if len(s.rlsDataRefs) != 0 && s.View == nil {
@@ -250,7 +250,7 @@ func (e *Engine) materializePolicySourcesLocked(s *StatementScope) error {
 			if pending.sources == nil {
 				continue
 			}
-			inputs, err := e.capturePreparedQuerySourcesLocked(s, pending.sources, s.QueryLockContext)
+			inputs, err := e.capturePreparedQuerySourcesRelock(s, pending.sources, s.QueryLockContext)
 			if err != nil {
 				return err
 			}
@@ -269,5 +269,5 @@ func (e *Engine) materializePolicySourcesLocked(s *StatementScope) error {
 		}
 		program.sources = nil
 	}
-	return e.fenceRowSecurityProgramsLocked(s)
+	return e.fenceRowSecurityProgramsRelock(s)
 }

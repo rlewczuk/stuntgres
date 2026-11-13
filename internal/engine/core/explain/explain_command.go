@@ -394,7 +394,7 @@ func (r *Renderer) binding(statement parser.Statement, binding analyze.Binding) 
 			supported = false
 		}
 		if supported {
-			if err := r.foreignModify(modificationTree, binding.Relation, operation); err != nil {
+			if err := r.foreignModifyRelock(modificationTree, binding.Relation, operation); err != nil {
 				return nil, err
 			}
 		}

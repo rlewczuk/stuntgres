@@ -51,8 +51,8 @@ func TestRLSPolicySourcePreparation(t *testing.T) {
 	unrelated := roleTableRef(t, e, "unrelated")
 	e.Mu.Lock()
 	*core.ScopeRLSAdmissionDepthRef(scope)++
-	prepared, err := core.EnginePrepareQuerySourcesLocked(e, scope, scope.QuerySources, false, authorization.PrincipalRef{}, plan.RowMark{})
-	err = core.EngineEndRowSecurityAdmissionLocked(e, scope, err)
+	prepared, err := core.EnginePrepareQuerySourcesRelock(e, scope, scope.QuerySources, false, authorization.PrincipalRef{}, plan.RowMark{})
+	err = core.EngineEndRowSecurityAdmissionRelock(e, scope, err)
 	earlySnapshot := scope.View != nil
 	earlyInputs := false
 	for _, p := range core.ScopeRLSPrograms(scope) {
@@ -66,12 +66,12 @@ func TestRLSPolicySourcePreparation(t *testing.T) {
 	}
 	var source *exec.Source
 	if err == nil {
-		source, err = core.EngineCapturePreparedQuerySourcesLocked(e, scope, prepared, scope.QueryLockContext)
+		source, err = core.EngineCapturePreparedQuerySourcesRelock(e, scope, prepared, scope.QueryLockContext)
 	}
 	first := scope.View
 	secondErr := error(nil)
 	if err == nil {
-		_, secondErr = core.EngineCapturePreparedQuerySourcesLocked(e, scope, prepared, scope.QueryLockContext)
+		_, secondErr = core.EngineCapturePreparedQuerySourcesRelock(e, scope, prepared, scope.QueryLockContext)
 	}
 	e.Mu.Unlock()
 	if source != nil {

@@ -44,7 +44,7 @@ func completeIndexPredicate(h TableHost, auth core.AuthorizationView, parent *ca
 	}
 	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: op.Context(), Input: transformed.Input, Catalog: auth.Catalog}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
 	evaluation.RoutineAuthority, evaluation.RoutineChecks = &auth, transformed.Dependencies
-	execution, err := h.PreflightIndexDefinitionLocked(auth, parent, &evaluation, definition, false)
+	execution, err := h.PreflightIndexDefinitionRelock(auth, parent, &evaluation, definition, false)
 	if err != nil {
 		return nil, err
 	}

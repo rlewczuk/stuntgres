@@ -297,7 +297,7 @@ func (e *Engine) executeDataStatement(scope *StatementScope, stmt parser.Stateme
 			return Result{}, err
 		}
 	}
-	if err := e.attachCTEViewTargetsLocked(scope, &b, true); err != nil {
+	if err := e.attachCTEViewTargetsRelock(scope, &b, true); err != nil {
 		e.Mu.Unlock()
 		return Result{}, err
 	}

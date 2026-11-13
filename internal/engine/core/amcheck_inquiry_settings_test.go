@@ -48,7 +48,7 @@ func TestAmcheckInquiryEffectiveSettings(t *testing.T) {
 				beforeValues, beforeTyped := maps.Clone(s.Settings.Values), maps.Clone(s.Settings.Typed)
 				beforeActions := maps.Clone(s.Settings.Actions)
 				e.Mu.Lock()
-				source, err := e.CaptureQuerySourcesLocked(scope, nil, true)
+				source, err := e.CaptureQuerySourcesRelock(scope, nil, true)
 				e.Mu.Unlock()
 				if err != nil {
 					t.Fatal(err)

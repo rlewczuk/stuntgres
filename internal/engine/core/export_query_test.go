@@ -39,9 +39,9 @@ func InquiryVisibilityRelationPath(x *inquirySnapshot) []ids.ObjectAddress {
 // SetInquiryCommentRoles sets x.commentRoles.
 func SetInquiryCommentRoles(x *inquirySnapshot, v authorization.Read) { x.commentRoles = v }
 
-// EngineCapturePreparedQuerySourcesLocked calls x.capturePreparedQuerySourcesLocked.
-func EngineCapturePreparedQuerySourcesLocked(x *Engine, scope *StatementScope, prepared *querySourcePreparation, locks *exec.LockContext) (*exec.Source, error) {
-	return x.capturePreparedQuerySourcesLocked(scope, prepared, locks)
+// EngineCapturePreparedQuerySourcesRelock calls x.capturePreparedQuerySourcesRelock.
+func EngineCapturePreparedQuerySourcesRelock(x *Engine, scope *StatementScope, prepared *querySourcePreparation, locks *exec.LockContext) (*exec.Source, error) {
+	return x.capturePreparedQuerySourcesRelock(scope, prepared, locks)
 }
 
 // EngineMaterializePolicySourcesLocked calls x.materializePolicySourcesLocked.
@@ -49,9 +49,9 @@ func EngineMaterializePolicySourcesLocked(x *Engine, s *StatementScope) error {
 	return x.materializePolicySourcesLocked(s)
 }
 
-// EnginePrepareQuerySourcesLocked calls x.prepareQuerySourcesLocked.
-func EnginePrepareQuerySourcesLocked(x *Engine, s *StatementScope, leaves []exec.Leaf, singleton bool, invoker authorization.PrincipalRef, inherited plan.RowMark) (*querySourcePreparation, error) {
-	return x.prepareQuerySourcesLocked(s, leaves, singleton, invoker, inherited)
+// EnginePrepareQuerySourcesRelock calls x.prepareQuerySourcesRelock.
+func EnginePrepareQuerySourcesRelock(x *Engine, s *StatementScope, leaves []exec.Leaf, singleton bool, invoker authorization.PrincipalRef, inherited plan.RowMark) (*querySourcePreparation, error) {
+	return x.prepareQuerySourcesRelock(s, leaves, singleton, invoker, inherited)
 }
 
 // InquiryDeparseAuthRef returns &x.deparseAuth.

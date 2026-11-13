@@ -90,7 +90,7 @@ func HashCaptureQuery(t testing.TB, e *core.Engine, op *session.Operation, q str
 		scope.RoutineAuth, scope.RoutineDependencies = auth, bound.Dependencies
 		// Logical-stage fixtures supply cancellation contexts directly, but keep
 		// the actual admission alive until every retained stage is closed.
-		source, err = e.CaptureQuerySourcesForInvokerLocked(scope, bound.QuerySources, false, authorization.PrincipalRef{}, plan.RowMark{}, scope.QueryLockContext)
+		source, err = e.CaptureQuerySourcesForInvokerRelock(scope, bound.QuerySources, false, authorization.PrincipalRef{}, plan.RowMark{}, scope.QueryLockContext)
 	}
 	e.Mu.Unlock()
 	if err == nil {

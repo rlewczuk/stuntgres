@@ -114,7 +114,7 @@ func (s *StatementScope) ValidateQuerySources(leaves []exec.Leaf) error {
 }
 
 // Called once with e.mu held: all table roots share this statement frontier.
-func (e *Engine) CaptureQuerySourcesLocked(scope *StatementScope, leaves []exec.Leaf, singleton bool) (*exec.Source, error) {
+func (e *Engine) CaptureQuerySourcesRelock(scope *StatementScope, leaves []exec.Leaf, singleton bool) (*exec.Source, error) {
 	if scope.authority == nil {
 		scope.authority = &exec.Authority{Host: HostOf(scope), RoutineCatalog: scope.RoutineAuth.Catalog}
 	}
@@ -133,12 +133,12 @@ func (e *Engine) CaptureQuerySourcesLocked(scope *StatementScope, leaves []exec.
 		if err := e.materializePolicySourcesLocked(scope); err != nil {
 			return nil, err
 		}
-		source, err := e.capturePreparedQuerySourcesLocked(scope, prepared, scope.QueryLockContext)
+		source, err := e.capturePreparedQuerySourcesRelock(scope, prepared, scope.QueryLockContext)
 		if err == nil {
-			err = e.fenceRowSecurityProgramsLocked(scope)
+			err = e.fenceRowSecurityProgramsRelock(scope)
 		}
 		if err != nil && source != nil {
-			e.closeQuerySourceSetLocked(scope.Op.Context(), source, nil)
+			e.closeQuerySourceSetRelock(scope.Op.Context(), source, nil)
 			source = nil
 		}
 		return source, err
@@ -154,7 +154,7 @@ func (e *Engine) CaptureQuerySourcesLocked(scope *StatementScope, leaves []exec.
 			break
 		}
 	}
-	return e.CaptureQuerySourcesForInvokerLocked(scope, leaves, singleton, invoker, plan.RowMark{}, scope.QueryLockContext)
+	return e.CaptureQuerySourcesForInvokerRelock(scope, leaves, singleton, invoker, plan.RowMark{}, scope.QueryLockContext)
 }
 
 // CaptureCommentSnapshotLocked shares one immutable catalog/role pair across
@@ -240,22 +240,22 @@ func (e *Engine) CaptureCheckVisibilitySnapshotLocked(scope *StatementScope, rel
 	return nil
 }
 
-func (e *Engine) CaptureQuerySourcesForInvokerLocked(scope *StatementScope, leaves []exec.Leaf, singleton bool, invoker authorization.PrincipalRef, inherited plan.RowMark, locks *exec.LockContext) (result *exec.Source, err error) {
+func (e *Engine) CaptureQuerySourcesForInvokerRelock(scope *StatementScope, leaves []exec.Leaf, singleton bool, invoker authorization.PrincipalRef, inherited plan.RowMark, locks *exec.LockContext) (result *exec.Source, err error) {
 	scope.rlsAdmissionDepth++
-	prepared, err := e.prepareQuerySourcesLocked(scope, leaves, singleton, invoker, inherited)
-	err = e.endRowSecurityAdmissionLocked(scope, err)
+	prepared, err := e.prepareQuerySourcesRelock(scope, leaves, singleton, invoker, inherited)
+	err = e.endRowSecurityAdmissionRelock(scope, err)
 	if err != nil {
 		return nil, err
 	}
 	if err = e.materializePolicySourcesLocked(scope); err != nil {
 		return nil, err
 	}
-	result, err = e.capturePreparedQuerySourcesLocked(scope, prepared, locks)
+	result, err = e.capturePreparedQuerySourcesRelock(scope, prepared, locks)
 	if err == nil {
-		err = e.fenceRowSecurityProgramsLocked(scope)
+		err = e.fenceRowSecurityProgramsRelock(scope)
 	}
 	if err != nil && result != nil {
-		e.closeQuerySourceSetLocked(scope.Op.Context(), result, nil)
+		e.closeQuerySourceSetRelock(scope.Op.Context(), result, nil)
 		result = nil
 	}
 	return result, err
@@ -263,7 +263,7 @@ func (e *Engine) CaptureQuerySourcesForInvokerLocked(scope *StatementScope, leav
 
 // Metadata, stored roots and occurrence programs are already admitted. This
 // phase only pins the one complete visibility union and builds physical sources.
-func (e *Engine) capturePreparedQuerySourcesLocked(scope *StatementScope, prepared *querySourcePreparation, locks *exec.LockContext) (*exec.Source, error) {
+func (e *Engine) capturePreparedQuerySourcesRelock(scope *StatementScope, prepared *querySourcePreparation, locks *exec.LockContext) (*exec.Source, error) {
 	if prepared.consumed {
 		return nil, ids.ErrCatalogReplaced
 	}
@@ -394,7 +394,7 @@ func (e *Engine) capturePreparedQuerySourcesLocked(scope *StatementScope, prepar
 					break
 				}
 				var inputs *exec.Source
-				inputs, err = e.captureStoredSourceLocked(scope, admitted, locks)
+				inputs, err = e.captureStoredSourceRelock(scope, admitted, locks)
 				if err == nil {
 					source = &exec.Source{Ref: leaf.Ref, Authority: scope.authority, Locks: locks, NestedRoot: admitted.root, NestedInputs: inputs, Kind: exec.SourceMaterialized, FlatWidth: len(admitted.root.Schema()), Inherited: mark}
 					if locks != nil {
@@ -433,7 +433,7 @@ func (e *Engine) capturePreparedQuerySourcesLocked(scope *StatementScope, prepar
 			}
 		}
 		if err != nil {
-			e.closeQuerySourceSetLocked(scope.Op.Context(), first, sources)
+			e.closeQuerySourceSetRelock(scope.Op.Context(), first, sources)
 			return nil, err
 		}
 		if !denied && (leaf.Relation.RelationKind == catalog.TableRelation || leaf.Relation.RelationKind == catalog.PartitionedRelation) {
@@ -474,7 +474,7 @@ func (e *Engine) capturePreparedQuerySourcesLocked(scope *StatementScope, prepar
 
 // Source teardown can enter foreign provider code. Detach the captured set
 // while locked, then release all provider resources outside Engine.mu.
-func (e *Engine) closeQuerySourceSetLocked(ctx context.Context, first *exec.Source, sources []*exec.Source) {
+func (e *Engine) closeQuerySourceSetRelock(ctx context.Context, first *exec.Source, sources []*exec.Source) {
 	e.Mu.Unlock()
 	if first != nil {
 		_ = exec.FinishForeignSources(ctx, first)

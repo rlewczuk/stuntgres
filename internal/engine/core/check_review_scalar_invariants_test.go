@@ -158,7 +158,7 @@ func TestCheckReviewScalarInquiryStatementSnapshot(t *testing.T) {
 	enginetest.SessionSQL(t, peer, "COMMENT ON TABLE anchor IS 'new'")
 	e.Mu.Lock()
 	// A later query-source opening shares, rather than replaces, this pair.
-	source, captureErr := e.CaptureQuerySourcesLocked(scope, nil, true)
+	source, captureErr := e.CaptureQuerySourcesRelock(scope, nil, true)
 	e.Mu.Unlock()
 	if captureErr != nil {
 		t.Fatal(captureErr)

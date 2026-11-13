@@ -21,7 +21,7 @@ import (
 
 // Caller holds Engine.mu. Drop it for manager admission and restore it on every
 // return; the dependency lock belongs to the statement's transaction ticket.
-func ownedSequenceLocked(e *core.Engine, scope *core.StatementScope, auth *core.AuthorizationView, changes *session.Journal, d *catalog.Relation, raw parser.ObjectName) (ids.ObjectAddress, error) {
+func ownedSequenceRelock(e *core.Engine, scope *core.StatementScope, auth *core.AuthorizationView, changes *session.Journal, d *catalog.Relation, raw parser.ObjectName) (ids.ObjectAddress, error) {
 	table, column, none, err := sequence.ParseOwnedBy(raw)
 	if err != nil || none {
 		return ids.ObjectAddress{}, err
@@ -183,7 +183,7 @@ func ExecuteSequenceDDL(e *core.Engine, scope *core.StatementScope, stmt parser.
 		}
 		for _, option := range s.Options {
 			if option.Name == "owned" {
-				d.Sequence.Owned, err = ownedSequenceLocked(e, scope, &auth, changes, d, option.Owned)
+				d.Sequence.Owned, err = ownedSequenceRelock(e, scope, &auth, changes, d, option.Owned)
 				if err != nil {
 					e.Mu.Unlock()
 					return core.Result{}, err
@@ -284,7 +284,7 @@ func ExecuteSequenceDDL(e *core.Engine, scope *core.StatementScope, stmt parser.
 					a.SubID = 0
 					return core.Result{}, sequence.IdentityOwnershipError(old, auth.Catalog.MustRelation(a))
 				}
-				options.Owned, err = ownedSequenceLocked(e, scope, &auth, changes, &d, option.Owned)
+				options.Owned, err = ownedSequenceRelock(e, scope, &auth, changes, &d, option.Owned)
 				if err != nil {
 					return core.Result{}, err
 				}

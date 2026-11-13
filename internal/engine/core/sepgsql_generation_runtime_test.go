@@ -455,7 +455,7 @@ func sepgsqlGenerationPhysicalSource(t *testing.T, e *core.Engine, op *session.O
 		}
 		if err == nil {
 			assertHeader()
-			captured, err = e.CaptureQuerySourcesLocked(scope, scope.QuerySources, false)
+			captured, err = e.CaptureQuerySourcesRelock(scope, scope.QuerySources, false)
 		}
 	}()
 	if err != nil {

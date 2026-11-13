@@ -64,7 +64,7 @@ func TestQueryTableCreateSerializationFrontier(t *testing.T) {
 				t.Fatal("missing actual implicit serializable consumer")
 			}
 			e.Mu.Lock()
-			source, err := e.CaptureQuerySourcesLocked(scope, []exec.Leaf{{Ref: sourceRef, Relation: sourceDescriptor, Storage: e.Storage.Relations[sourceRef.Address]}}, false)
+			source, err := e.CaptureQuerySourcesRelock(scope, []exec.Leaf{{Ref: sourceRef, Relation: sourceDescriptor, Storage: e.Storage.Relations[sourceRef.Address]}}, false)
 			e.Mu.Unlock()
 			if err != nil {
 				outcome = err

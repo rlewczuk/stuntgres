@@ -12,14 +12,14 @@ import (
 // RowSecurityProgram names rowSecurityProgram.
 type RowSecurityProgram = rowSecurityProgram
 
-// EngineCaptureRowSecurityLocked calls x.captureRowSecurityLocked.
-func EngineCaptureRowSecurityLocked(x *Engine, s *StatementScope, d *catalog.Relation, principal authorization.PrincipalRef, command catalog.PolicyCommand, proposed bool, selectRead bool) (*exec.RLSProgram, error) {
-	return x.captureRowSecurityLocked(s, d, principal, command, proposed, selectRead)
+// EngineCaptureRowSecurityRelock calls x.captureRowSecurityRelock.
+func EngineCaptureRowSecurityRelock(x *Engine, s *StatementScope, d *catalog.Relation, principal authorization.PrincipalRef, command catalog.PolicyCommand, proposed bool, selectRead bool) (*exec.RLSProgram, error) {
+	return x.captureRowSecurityRelock(s, d, principal, command, proposed, selectRead)
 }
 
-// EngineEndRowSecurityAdmissionLocked calls x.endRowSecurityAdmissionLocked.
-func EngineEndRowSecurityAdmissionLocked(x *Engine, s *StatementScope, err error) error {
-	return x.endRowSecurityAdmissionLocked(s, err)
+// EngineEndRowSecurityAdmissionRelock calls x.endRowSecurityAdmissionRelock.
+func EngineEndRowSecurityAdmissionRelock(x *Engine, s *StatementScope, err error) error {
+	return x.endRowSecurityAdmissionRelock(s, err)
 }
 
 // ScopeAcquireBoundViewRelationModes calls x.acquireBoundViewRelationModes.

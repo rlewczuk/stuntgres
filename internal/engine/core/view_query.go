@@ -14,8 +14,8 @@ import (
 // and refresh callers use the same complete preparation/materialization split.
 func (e *Engine) PrepareStoredQueryAndUnlock(scope *StatementScope, ref ids.ObjectRef, definition *stored.View, invoker authorization.PrincipalRef, mark plan.RowMark, locks *exec.LockContext, outputUses []int) (plan.Node, *exec.Source, error) {
 	scope.rlsAdmissionDepth++
-	prepared, err := e.prepareStoredSourceLocked(scope, ref, definition, invoker, mark, outputUses)
-	err = e.endRowSecurityAdmissionLocked(scope, err)
+	prepared, err := e.prepareStoredSourceRelock(scope, ref, definition, invoker, mark, outputUses)
+	err = e.endRowSecurityAdmissionRelock(scope, err)
 	if err == nil {
 		err = e.materializePolicySourcesLocked(scope)
 	}
@@ -26,12 +26,12 @@ func (e *Engine) PrepareStoredQueryAndUnlock(scope *StatementScope, ref ids.Obje
 	if locks == nil {
 		locks = scope.QueryLockContext
 	}
-	source, err := e.captureStoredSourceLocked(scope, prepared, locks)
+	source, err := e.captureStoredSourceRelock(scope, prepared, locks)
 	if err == nil {
-		err = e.fenceRowSecurityProgramsLocked(scope)
+		err = e.fenceRowSecurityProgramsRelock(scope)
 	}
 	if err != nil && source != nil {
-		e.closeQuerySourceSetLocked(scope.Op.Context(), source, nil)
+		e.closeQuerySourceSetRelock(scope.Op.Context(), source, nil)
 		source = nil
 	}
 	e.Mu.Unlock()
@@ -40,7 +40,7 @@ func (e *Engine) PrepareStoredQueryAndUnlock(scope *StatementScope, ref ids.Obje
 
 // Metadata only: provider preflight and the complete selected source closure
 // finish before any tuple prefix is pinned. Returns with Engine.mu held.
-func (e *Engine) prepareStoredSourceLocked(scope *StatementScope, ref ids.ObjectRef, definition *stored.View, invoker authorization.PrincipalRef, mark plan.RowMark, outputUses []int) (*storedSourcePreparation, error) {
+func (e *Engine) prepareStoredSourceRelock(scope *StatementScope, ref ids.ObjectRef, definition *stored.View, invoker authorization.PrincipalRef, mark plan.RowMark, outputUses []int) (*storedSourcePreparation, error) {
 	ctx := scope.Op.Context()
 	if scope.authority == nil {
 		scope.authority = &exec.Authority{Host: HostOf(scope)}
@@ -106,17 +106,17 @@ func (e *Engine) prepareStoredSourceLocked(scope *StatementScope, ref ids.Object
 		scope.Inquiry.visibilityDemand = scope.Inquiry.visibilityDemand || definition.Query().VisibilitySnapshot
 		scope.snap.exportRootDemand = scope.snap.exportRootDemand || definition.Query().ExportRoots
 	}
-	sources, err := e.prepareQuerySourcesLocked(scope, leaves, len(leaves) == 0, invoker, plan.RowMark{})
+	sources, err := e.prepareQuerySourcesRelock(scope, leaves, len(leaves) == 0, invoker, plan.RowMark{})
 	if err != nil {
 		return nil, err
 	}
 	return &storedSourcePreparation{root: root, definition: definition, consumer: consumer, sources: sources}, nil
 }
 
-func (e *Engine) captureStoredSourceLocked(scope *StatementScope, prepared *storedSourcePreparation, locks *exec.LockContext) (*exec.Source, error) {
+func (e *Engine) captureStoredSourceRelock(scope *StatementScope, prepared *storedSourcePreparation, locks *exec.LockContext) (*exec.Source, error) {
 	ctx := scope.Op.Context()
 	definition, consumer, leaves := prepared.definition, prepared.consumer, prepared.sources.leaves
-	source, err := e.capturePreparedQuerySourcesLocked(scope, prepared.sources, locks)
+	source, err := e.capturePreparedQuerySourcesRelock(scope, prepared.sources, locks)
 	e.Mu.Unlock()
 	defer e.Mu.Lock()
 	if err != nil {

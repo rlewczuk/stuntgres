@@ -96,7 +96,7 @@ func TestRLSPolicyFreshness(t *testing.T) {
 			}()
 			go func() {
 				e.Mu.Lock()
-				p, err := core.EngineCaptureRowSecurityLocked(e, scope, descriptor, actor, catalog.PolicySelect, false, false)
+				p, err := core.EngineCaptureRowSecurityRelock(e, scope, descriptor, actor, catalog.PolicySelect, false, false)
 				e.Mu.Unlock()
 				results <- outcome{p, err}
 			}()
@@ -244,7 +244,7 @@ func TestRLSPolicyDependencyFreshness(t *testing.T) {
 			}()
 			go func() {
 				e.Mu.Lock()
-				source, err := e.CaptureQuerySourcesLocked(scope, scope.QuerySources, false)
+				source, err := e.CaptureQuerySourcesRelock(scope, scope.QuerySources, false)
 				e.Mu.Unlock()
 				results <- outcome{source, err}
 			}()

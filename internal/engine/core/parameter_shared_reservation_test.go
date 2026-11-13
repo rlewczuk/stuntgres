@@ -41,7 +41,7 @@ func parameterSharedReservationPublication(t *testing.T) {
 			}
 			relations := map[ids.ObjectAddress]*storage.Relation{}
 			sequences := map[ids.ObjectAddress]*storage.SequenceGenerator{}
-			if err := core.EnginePreserveTemporaryLocked(a, context.Background(), next, relations, sequences, nil, indexes, procedures, &oids); err != nil {
+			if err := core.EnginePreserveTemporaryRelock(a, context.Background(), next, relations, sequences, nil, indexes, procedures, &oids); err != nil {
 				t.Fatal(err)
 			}
 			reserved := next.Get(next.NameAddress(catalog.DescriptorNameKey(original))).(*catalog.Parameter)

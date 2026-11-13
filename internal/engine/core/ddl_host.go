@@ -30,7 +30,7 @@ import (
 // and SchemaHost (schema_host.go). Family code builds its own host.
 // Staging enters and returns under Engine.Mu and holds the engine, operation
 // and catalog stage, but no authorization view: handlers pass their authority
-// in. ValidateRoutineSetting suspends staging for external Normalize; index
+// in. ValidateRoutineSettingRelock suspends staging for external Normalize; index
 // preflight and generation-definition simplification suspend it for initialized
 // constant work. These bounded owners release Engine.Mu and the active statement's
 // replacement reservation before exact live readmission. Like extensionHost it

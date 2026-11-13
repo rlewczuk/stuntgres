@@ -244,7 +244,7 @@ targets:
 	}
 	var source *exec.Source
 	if b.CTESelectBodies {
-		source, err = e.CaptureQuerySourcesLocked(scope, b.QuerySources, true)
+		source, err = e.CaptureQuerySourcesRelock(scope, b.QuerySources, true)
 		if err != nil {
 			e.Mu.Unlock()
 			return Result{}, err

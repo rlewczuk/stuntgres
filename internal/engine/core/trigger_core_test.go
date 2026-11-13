@@ -406,7 +406,7 @@ func TestTriggerCoreAtomicStage(t *testing.T) {
 			veto := errors.New("trigger statement Finish veto")
 			if phase == "close_veto" {
 				e.Mu.Lock()
-				source, err := e.CaptureQuerySourcesLocked(s, nil, true)
+				source, err := e.CaptureQuerySourcesRelock(s, nil, true)
 				e.Mu.Unlock()
 				if err != nil {
 					t.Fatal(err)

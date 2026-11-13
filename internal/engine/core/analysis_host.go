@@ -314,7 +314,7 @@ func (h *BindingHost) DecodeDomainLiteral(ctx context.Context, auth analyze.Auth
 	if owner.Engine().Sepgsql != nil {
 		input.TypeIO = &eval
 	}
-	return owner.DecodeLockedDomainInput(ctx, typ, text, typmod, input)
+	return owner.DecodeDomainInputRelock(ctx, typ, text, typmod, input)
 }
 
 // IndexExpressionBinder builds a nested binder over an index's parent

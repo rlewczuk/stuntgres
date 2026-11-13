@@ -215,7 +215,7 @@ func TestRoutineConfigurationDeclarationCheckHooks(t *testing.T) {
 				e.Mu.Unlock()
 				t.Fatal(err)
 			}
-			name, value, remove, err := (core.DDLHost{E: e, Op: scope.Op}).ValidateRoutineSetting(auth, raw)
+			name, value, remove, err := (core.DDLHost{E: e, Op: scope.Op}).ValidateRoutineSettingRelock(auth, raw)
 			e.Mu.Unlock()
 			if tc.message == "" {
 				if err != nil || name != tc.name || value != tc.value || remove {

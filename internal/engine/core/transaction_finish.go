@@ -149,7 +149,7 @@ func (s *StatementScope) Finish(err error) (result error) {
 	if err == nil && s.worked && s.Catalog != nil {
 		t.Mu.Unlock()
 		e.Mu.Lock()
-		err = s.AcquireJournalRoleDependenciesLocked(s.Catalog)
+		err = s.AcquireJournalRoleDependenciesRelock(s.Catalog)
 		e.Mu.Unlock()
 		t.Mu.Lock()
 	}

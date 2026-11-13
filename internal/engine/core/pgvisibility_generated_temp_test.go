@@ -21,7 +21,7 @@ import (
 
 func TestPgvisibilityCheckGeneratedTempGraft(t *testing.T) {
 	// Reuse the genuine tableoid generation/CHECK random-provider repair fixture,
-	// but enter through preserveTemporaryLocked: f.run bypasses the live graft.
+	// but enter through preserveTemporaryRelock: f.run bypasses the live graft.
 	f := newGeneratedRepairFixture(t)
 	e := f.target
 	// The legacy repair-only helper owns an unbound phantom TEMP descriptor.
@@ -123,7 +123,7 @@ func TestPgvisibilityCheckGeneratedTempGraft(t *testing.T) {
 		e.Mu.Lock()
 		defer e.Mu.Unlock()
 		oids := e.Catalog.OIDReservationLocked()
-		err := core.EnginePreserveTemporaryLocked(e, ctx, next, relations, sequences, f.op, indexes, policy, &oids)
+		err := core.EnginePreserveTemporaryRelock(e, ctx, next, relations, sequences, f.op, indexes, policy, &oids)
 		if err == nil {
 			var prepared index.RemintedIndexStorage
 			prepared, err = core.EnginePrepareForeignIndexStorage(e, ctx, next, relations, indexes)

@@ -28,7 +28,7 @@ func (e *Engine) executePreparedCommandAndUnlock(scope *StatementScope, stmt par
 	if !plSimple {
 		auto, err = scope.beginAutoExplainLocked(stmt)
 		if err == nil {
-			err = e.captureAutoExplainParametersLocked(scope, auto, canonical)
+			err = e.captureAutoExplainParametersRelock(scope, auto, canonical)
 		}
 	}
 	if err != nil {
@@ -254,7 +254,7 @@ func (e *Engine) executePreparedCommandAndUnlock(scope *StatementScope, stmt par
 		}
 		e.initializeTemporarySourceLocked(scope, target)
 		e.captureReadSourcesLocked(scope, target)
-		inputs, err := e.CaptureQuerySourcesLocked(scope, b.QuerySources, false)
+		inputs, err := e.CaptureQuerySourcesRelock(scope, b.QuerySources, false)
 		if err != nil {
 			target.Close()
 			e.Mu.Unlock()
@@ -310,7 +310,7 @@ func (e *Engine) executePreparedCommandAndUnlock(scope *StatementScope, stmt par
 		e.captureReadSourcesLocked(scope, source)
 		var from *exec.Source
 		if b.Update.From != nil || b.SubqueryDemand {
-			from, err = e.CaptureQuerySourcesLocked(scope, b.QuerySources, false)
+			from, err = e.CaptureQuerySourcesRelock(scope, b.QuerySources, false)
 			if err != nil {
 				source.Close()
 				e.Mu.Unlock()
@@ -340,7 +340,7 @@ func (e *Engine) executePreparedCommandAndUnlock(scope *StatementScope, stmt par
 		}
 		var inputs *exec.Source
 		if viewErr == nil && (b.Delete.Using != nil || b.SubqueryDemand) {
-			inputs, viewErr = e.CaptureQuerySourcesLocked(scope, b.QuerySources, false)
+			inputs, viewErr = e.CaptureQuerySourcesRelock(scope, b.QuerySources, false)
 		} else if viewErr == nil && b.Returning != nil {
 			viewErr = e.CaptureCommentSnapshotLocked(scope)
 		}
@@ -358,7 +358,7 @@ func (e *Engine) executePreparedCommandAndUnlock(scope *StatementScope, stmt par
 		if scope.QueryLockContext == nil {
 			scope.QueryLockContext = &exec.LockContext{IdentityOnly: true}
 		}
-		source, sourceErr := e.captureSelectSourcesLocked(scope, queryRoot, b.QuerySources, canonical, s.Query.From == nil && s.Query.Values == nil)
+		source, sourceErr := e.captureSelectSourcesRelock(scope, queryRoot, b.QuerySources, canonical, s.Query.From == nil && s.Query.Values == nil)
 		e.Mu.Unlock()
 		ctx = scope.ActivateRuntime(ctx)
 		if sourceErr != nil {
@@ -373,7 +373,7 @@ func (e *Engine) executePreparedCommandAndUnlock(scope *StatementScope, stmt par
 		if scope.sqlRoutine.cursor != nil && scope.QueryLockContext == nil {
 			scope.QueryLockContext = &exec.LockContext{IdentityOnly: true}
 		}
-		source, sourceErr := e.captureSelectSourcesLocked(scope, queryRoot, b.QuerySources, canonical, s.From == nil && s.Values == nil)
+		source, sourceErr := e.captureSelectSourcesRelock(scope, queryRoot, b.QuerySources, canonical, s.From == nil && s.Values == nil)
 		e.Mu.Unlock()
 		ctx = scope.ActivateRuntime(ctx)
 		if sourceErr != nil {

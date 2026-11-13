@@ -127,7 +127,7 @@ func TestQueryLockContextsAndReferenceKinds(t *testing.T) {
 			err = core.EngineInitializeQueryLocksLocked(e, scope, query.Root, binder.Query.Sources)
 		}
 		if err == nil {
-			source, err = e.CaptureQuerySourcesLocked(scope, binder.Query.Sources, false)
+			source, err = e.CaptureQuerySourcesRelock(scope, binder.Query.Sources, false)
 		}
 		e.Mu.Unlock()
 		if err != nil {

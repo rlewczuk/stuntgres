@@ -26,7 +26,7 @@ func (s *StatementScope) prepareViewCreation(createView *parser.CreateView) erro
 	if err != nil {
 		return err
 	}
-	if err := e.attachCTEViewTargetsLocked(s, &b, false); err != nil {
+	if err := e.attachCTEViewTargetsRelock(s, &b, false); err != nil {
 		return err
 	}
 	if err := s.ValidateQuerySources(b.QuerySources); err != nil {

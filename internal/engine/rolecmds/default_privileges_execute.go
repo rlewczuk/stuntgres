@@ -62,7 +62,7 @@ func ExecuteDefaultPrivileges(e *core.Engine, scope *core.StatementScope, statem
 			return core.Result{}, catalog.Conflict{}
 		}
 	}
-	result, err := stageDefaultPrivilegesLocked(e, scope, fresh, updates, publishedRoles)
+	result, err := stageDefaultPrivilegesRelock(e, scope, fresh, updates, publishedRoles)
 	if err == nil && scope.CatalogAuthority != nil {
 		scope.CatalogAuthority.DatabasePredecessor = auth.DatabasePredecessor
 		scope.CatalogAuthority.DatabaseAuthority = auth.Catalog.Get(auth.Owner.DatabaseAddress())
@@ -70,7 +70,7 @@ func ExecuteDefaultPrivileges(e *core.Engine, scope *core.StatementScope, statem
 	return result, err
 }
 
-func stageDefaultPrivilegesLocked(e *core.Engine, scope *core.StatementScope, auth core.AuthorizationView, updates map[catalog.DefaultACLKey]*catalog.DefaultACLRecord, publishedRoles *access.RoleRecord) (core.Result, error) {
+func stageDefaultPrivilegesRelock(e *core.Engine, scope *core.StatementScope, auth core.AuthorizationView, updates map[catalog.DefaultACLKey]*catalog.DefaultACLRecord, publishedRoles *access.RoleRecord) (core.Result, error) {
 	// Reserve identities only after logical actions and ACL writer admissions.
 	// Existing private/default records keep their actual row identity.
 	for key, record := range updates {
@@ -108,7 +108,7 @@ func stageDefaultPrivilegesLocked(e *core.Engine, scope *core.StatementScope, au
 		changes.RolesBase = e.RoleStore.Published
 	}
 	changes.Roles = auth.RoleRecord.Advance()
-	if err := scope.AcquireJournalRoleDependenciesLocked(changes); err != nil {
+	if err := scope.AcquireJournalRoleDependenciesRelock(changes); err != nil {
 		return core.Result{}, err
 	}
 	fresh, err := e.AuthorizationLocked(scope.Op)

@@ -33,13 +33,13 @@ func (e *Engine) executeViewTriggerAndUnlock(s *StatementScope, stmt parser.Stat
 			return Result{}, ids.ErrCatalogReplaced
 		}
 		root = prepared.root
-		target, err = e.captureStoredSourceLocked(s, prepared, s.QueryLockContext)
+		target, err = e.captureStoredSourceRelock(s, prepared, s.QueryLockContext)
 	}
 	if err != nil {
 		e.Mu.Unlock()
 		return Result{}, err
 	}
-	inputs, err := e.CaptureQuerySourcesLocked(s, b.QuerySources, len(b.QuerySources) == 0)
+	inputs, err := e.CaptureQuerySourcesRelock(s, b.QuerySources, len(b.QuerySources) == 0)
 	if err == nil && b.Returning != nil {
 		err = e.CaptureCommentSnapshotLocked(s)
 	}

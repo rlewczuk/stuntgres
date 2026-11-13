@@ -123,7 +123,7 @@ func TestVisibilityInquiryCapturedFrontier(t *testing.T) {
 	catalog := core.InquiryVisibilityCatalog(&scope.Inquiry)
 	enginetest.SessionSQL(t, peer, "DROP TABLE anchor")
 	e.Mu.Lock()
-	source, err := e.CaptureQuerySourcesLocked(scope, nil, true)
+	source, err := e.CaptureQuerySourcesRelock(scope, nil, true)
 	e.Mu.Unlock()
 	if err != nil {
 		t.Fatal(err)

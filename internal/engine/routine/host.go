@@ -26,10 +26,10 @@ type DDLHost interface {
 	ResolveRegtype(ddl.Authority, parser.TypeName) (ids.OID, error)
 	SelectAggregateSupport(ddl.Authority, parser.ObjectName, []sqltype.Usage) (*catalog.Procedure, []sqltype.Usage, sqltype.Usage, error)
 	ValidateAggregateInitial(ddl.Authority, sqltype.Usage, string, sqltype.InputEnvironment) error
-	// ValidateRoutineSetting validates/captures a declaration without installing
+	// ValidateRoutineSettingRelock validates/captures a declaration without installing
 	// it. It may suspend the ordered command, release all publication locks for
 	// Normalize, then reacquire Engine.Mu and readmit its exact live authority.
-	ValidateRoutineSetting(auth ddl.Authority, clause *parser.Set) (name string, value string, remove bool, err error)
+	ValidateRoutineSettingRelock(auth ddl.Authority, clause *parser.Set) (name string, value string, remove bool, err error)
 	// ValidateRoutineConfiguration preflights validator SAVE actions using the
 	// entry setting, then returns the derived body policy without installing
 	// configuration. ALTER does not invoke a language validator.

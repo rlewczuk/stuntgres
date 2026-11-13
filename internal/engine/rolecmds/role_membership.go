@@ -8,7 +8,7 @@ import (
 	"stuntgres/internal/parser"
 )
 
-func membershipLocked(e *core.Engine, op *session.Operation, v core.AuthorizationView, s *parser.RoleMembership) (core.Result, error) {
+func membershipRelock(e *core.Engine, op *session.Operation, v core.AuthorizationView, s *parser.RoleMembership) (core.Result, error) {
 	for {
 		n, changed, notices, err := authorization.MembershipCandidate(op.Context(), v.Roles, v.State, s, op.Notices, op.NoticeThreshold <= session.LevelNotice, op.NoticeThreshold <= session.LevelWarning)
 		if err != nil {

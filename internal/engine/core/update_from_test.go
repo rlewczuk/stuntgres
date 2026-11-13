@@ -86,7 +86,7 @@ func updateFromBoundSources(t *testing.T, e *core.Engine, session *session.Sessi
 		source, err = exec.CaptureSource(op.Ctx, view, b.Ref)
 	}
 	if err == nil {
-		from, err = e.CaptureQuerySourcesLocked(scope, b.QuerySources, false)
+		from, err = e.CaptureQuerySourcesRelock(scope, b.QuerySources, false)
 	}
 	e.Mu.Unlock()
 	if err != nil {

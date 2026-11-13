@@ -62,7 +62,7 @@ func TestAmcheckCallableAuthorityPrecedence(t *testing.T) {
 					// Admit a genuine singleton query before entering the
 					// restricted recipe, just as an installed scalar call does.
 					e.Mu.Lock()
-					source, err := e.CaptureQuerySourcesLocked(scope, nil, true)
+					source, err := e.CaptureQuerySourcesRelock(scope, nil, true)
 					e.Mu.Unlock()
 					if err != nil {
 						t.Fatal(err)

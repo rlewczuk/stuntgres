@@ -39,9 +39,9 @@ func EnginePrepareTemporarySessionIndexes(x *Engine, stage *CatalogStage) (*temp
 	return x.prepareTemporarySessionIndexes(stage)
 }
 
-// EnginePreserveTemporaryLocked calls x.preserveTemporaryLocked.
-func EnginePreserveTemporaryLocked(x *Engine, ctx context.Context, next *catalog.State, relations map[ids.ObjectAddress]*storage.Relation, sequences map[ids.ObjectAddress]*storage.SequenceGenerator, restoreOp *session.Operation, indexes *index.Snapshot, principal catalog.ProcedureRemapper, oids *catalog.OIDReservation) error {
-	return x.preserveTemporaryLocked(ctx, next, relations, sequences, restoreOp, indexes, principal, oids)
+// EnginePreserveTemporaryRelock calls x.preserveTemporaryRelock.
+func EnginePreserveTemporaryRelock(x *Engine, ctx context.Context, next *catalog.State, relations map[ids.ObjectAddress]*storage.Relation, sequences map[ids.ObjectAddress]*storage.SequenceGenerator, restoreOp *session.Operation, indexes *index.Snapshot, principal catalog.ProcedureRemapper, oids *catalog.OIDReservation) error {
+	return x.preserveTemporaryRelock(ctx, next, relations, sequences, restoreOp, indexes, principal, oids)
 }
 
 // TemporarySessionIndexesPrevious returns x.previous.

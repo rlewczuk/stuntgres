@@ -41,7 +41,7 @@ func TestQueryJoinsStatementFrontierAndNoWidening(t *testing.T) {
 	}
 	var source *exec.Source
 	if err == nil {
-		source, err = e.CaptureQuerySourcesLocked(scope, binding.QuerySources, false)
+		source, err = e.CaptureQuerySourcesRelock(scope, binding.QuerySources, false)
 	}
 	frontier := e.Visibility.CommitSeq()
 	if err == nil {

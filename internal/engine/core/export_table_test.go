@@ -63,9 +63,9 @@ func EnginePublishQueryTable(x *Engine, scope *StatementScope, stage *CatalogSta
 	return x.publishQueryTable(scope, stage)
 }
 
-// EngineRepairRemappedGenerationsLocked calls x.repairRemappedGenerationsLocked.
-func EngineRepairRemappedGenerationsLocked(x *Engine, ctx context.Context, next *catalog.State, relations map[ids.ObjectAddress]*storage.Relation, sequences map[ids.ObjectAddress]*storage.SequenceGenerator, mapping map[ids.ObjectAddress]ids.ObjectAddress, op *session.Operation, indexes *index.Snapshot) (*Engine, error) {
-	return x.repairRemappedGenerationsLocked(ctx, next, relations, sequences, mapping, op, indexes)
+// EngineRepairRemappedGenerationsRelock calls x.repairRemappedGenerationsRelock.
+func EngineRepairRemappedGenerationsRelock(x *Engine, ctx context.Context, next *catalog.State, relations map[ids.ObjectAddress]*storage.Relation, sequences map[ids.ObjectAddress]*storage.SequenceGenerator, mapping map[ids.ObjectAddress]ids.ObjectAddress, op *session.Operation, indexes *index.Snapshot) (*Engine, error) {
+	return x.repairRemappedGenerationsRelock(ctx, next, relations, sequences, mapping, op, indexes)
 }
 
 // ScopeAdmitForeignAction calls x.admitForeignAction.

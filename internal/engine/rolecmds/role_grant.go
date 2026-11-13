@@ -77,7 +77,7 @@ func ExecuteObjectGrant(e *core.Engine, scope *core.StatementScope, statement *p
 			return core.Result{}, catalog.Conflict{}
 		}
 	}
-	result, err := stageObjectGrantLocked(e, scope, fresh, statement, request, publishedRoles)
+	result, err := stageObjectGrantRelock(e, scope, fresh, statement, request, publishedRoles)
 	if err == nil && scope.CatalogAuthority != nil {
 		scope.CatalogAuthority.DatabasePredecessor = auth.DatabasePredecessor
 		scope.CatalogAuthority.DatabaseAuthority = auth.Catalog.Get(auth.Owner.DatabaseAddress())
@@ -85,7 +85,7 @@ func ExecuteObjectGrant(e *core.Engine, scope *core.StatementScope, statement *p
 	return result, err
 }
 
-func stageObjectGrantLocked(e *core.Engine, scope *core.StatementScope, auth core.AuthorizationView, statement *parser.ObjectGrant, request role.GrantRequest, publishedRoles *access.RoleRecord) (core.Result, error) {
+func stageObjectGrantRelock(e *core.Engine, scope *core.StatementScope, auth core.AuthorizationView, statement *parser.ObjectGrant, request role.GrantRequest, publishedRoles *access.RoleRecord) (core.Result, error) {
 	plan, warnings, err := role.ObjectGrantPlan(scope.Op.Context(), auth.View, statement, request, e.Catalog.RevisionLocked)
 	for _, warning := range warnings {
 		scope.Op.EmitNotice(session.LevelWarning, warning)
@@ -117,7 +117,7 @@ func stageObjectGrantLocked(e *core.Engine, scope *core.StatementScope, auth cor
 		changes.RolesBase = e.RoleStore.Published
 	}
 	changes.Roles = auth.RoleRecord.Advance()
-	if err := scope.AcquireJournalRoleDependenciesLocked(changes); err != nil {
+	if err := scope.AcquireJournalRoleDependenciesRelock(changes); err != nil {
 		return core.Result{}, err
 	}
 	fresh, err := e.AuthorizationLocked(scope.Op)

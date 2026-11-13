@@ -304,7 +304,7 @@ func TestViewWriteDemand(t *testing.T) {
 		scope, op := f.scope(t)
 		leaves := []exec.Leaf{{Ref: f.baseRef, Relation: f.base, Storage: store, FrozenAttributes: []int32{11, 7}}}
 		f.e.Mu.Lock()
-		source, err := f.e.CaptureQuerySourcesLocked(scope, leaves, false)
+		source, err := f.e.CaptureQuerySourcesRelock(scope, leaves, false)
 		f.e.Mu.Unlock()
 		if err != nil {
 			t.Fatal(err)

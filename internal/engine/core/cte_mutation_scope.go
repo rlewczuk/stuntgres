@@ -125,7 +125,7 @@ func (s *StatementScope) acquireCTEMutations(statement parser.Statement, execute
 
 // Retain the same view rewrite/grant path for auxiliary commands. Enter/return
 // with Engine.mu held; a real target wait releases it, never changes the owner.
-func (e *Engine) attachCTEViewTargetsLocked(scope *StatementScope, b *analyze.Binding, execute bool) error {
+func (e *Engine) attachCTEViewTargetsRelock(scope *StatementScope, b *analyze.Binding, execute bool) error {
 	if len(scope.mutations) == 0 {
 		return nil
 	}

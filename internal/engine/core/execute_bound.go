@@ -541,7 +541,7 @@ func (e *Engine) executeBoundCommandAndUnlock(scope *StatementScope, stmt parser
 	// already-preflighted occurrence proof here, not only at materialization.
 	previousKeep := scope.catalogKeep
 	scope.catalogKeep = &catalogrt.KeepQuery{Root: queryRoot, Leaves: b.QuerySources, Parameters: canonical}
-	err = e.configureRowSecurityLocked(scope, b, stmt)
+	err = e.configureRowSecurityRelock(scope, b, stmt)
 	scope.catalogKeep = previousKeep
 	if err != nil {
 		e.Mu.Unlock()

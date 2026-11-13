@@ -119,7 +119,7 @@ func (s *StatementScope) acquireStageRoleDependencies(stage *CatalogStage) error
 
 // Caller holds Engine.mu; restore that ownership on every exit. Manual catalog
 // lanes join the same statement ticket before retaining their candidate journal.
-func (s *StatementScope) AcquireJournalRoleDependenciesLocked(changes *session.Journal) error {
+func (s *StatementScope) AcquireJournalRoleDependenciesRelock(changes *session.Journal) error {
 	e := s.Engine()
 	base := e.PrivateCatalogLocked(s.PendingCatalog())
 	references := roleDependencyReferences(base, func(yield func(ids.ObjectAddress, catalog.Descriptor) bool) {

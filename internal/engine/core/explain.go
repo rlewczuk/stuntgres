@@ -67,7 +67,7 @@ func (e *Engine) describeExplain(scope *StatementScope, statement *parser.Explai
 		return Description{}, err
 	}
 	var bound explain.Bound
-	description, err := e.describeBoundOperationLocked(scope, child, auth, &bound)
+	description, err := e.describeBoundOperationRelock(scope, child, auth, &bound)
 	if err != nil {
 		return Description{}, err
 	}
@@ -108,7 +108,7 @@ func (e *Engine) executeExplain(scope *StatementScope, statement *parser.Explain
 		return Result{}, err
 	}
 	var bound explain.Bound
-	description, err := e.describeBoundOperationLocked(scope, child, auth, &bound)
+	description, err := e.describeBoundOperationRelock(scope, child, auth, &bound)
 	if err != nil {
 		e.Mu.Unlock()
 		return Result{}, err
@@ -176,7 +176,7 @@ func (e *Engine) executeExplain(scope *StatementScope, statement *parser.Explain
 		err = authorityErr
 		if err == nil {
 			var finalBound explain.Bound
-			_, err = e.describeBoundOperationLocked(scope, child, current, &finalBound)
+			_, err = e.describeBoundOperationRelock(scope, child, current, &finalBound)
 		}
 	}
 	if err != nil {

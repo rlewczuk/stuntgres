@@ -78,7 +78,7 @@ func (e *Engine) openRelationSourceAndUnlock(scope *StatementScope, ref ids.Obje
 	case catalog.PartitionedRelation:
 		var leaves [1]exec.Leaf
 		leaves[0] = exec.Leaf{Ref: ref, Relation: d}
-		source, err := e.CaptureQuerySourcesForInvokerLocked(scope, leaves[:], false, invoker, mark, locks)
+		source, err := e.CaptureQuerySourcesForInvokerRelock(scope, leaves[:], false, invoker, mark, locks)
 		e.Mu.Unlock()
 		if err != nil {
 			return nil, err

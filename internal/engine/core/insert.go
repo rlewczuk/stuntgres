@@ -35,7 +35,7 @@ func (e *Engine) executeInsertAndUnlock(scope *StatementScope, execution *prepar
 	}
 	in := dml.InsertInput{Context: ctx, Catalog: auth.Catalog, DefaultOccurrence: evaluation.DefaultOccurrence}
 	if b.CommandQuery {
-		source, sourceErr := e.CaptureQuerySourcesLocked(scope, b.QuerySources, len(b.QuerySources) == 0)
+		source, sourceErr := e.CaptureQuerySourcesRelock(scope, b.QuerySources, len(b.QuerySources) == 0)
 		if sourceErr != nil {
 			e.Mu.Unlock()
 			return Result{}, sourceErr
@@ -52,7 +52,7 @@ func (e *Engine) executeInsertAndUnlock(scope *StatementScope, execution *prepar
 		in.Query, in.Parameters, in.Schema = source, canonical, schema
 	} else {
 		if b.SubqueryDemand {
-			inputs, sourceErr := e.CaptureQuerySourcesLocked(scope, b.QuerySources, false)
+			inputs, sourceErr := e.CaptureQuerySourcesRelock(scope, b.QuerySources, false)
 			if sourceErr != nil {
 				e.Mu.Unlock()
 				return Result{}, sourceErr

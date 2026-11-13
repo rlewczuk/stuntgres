@@ -24,7 +24,7 @@ func (s *StatementScope) startAutoExplainPortal(p *protocolPortal) error {
 	if err != nil || f == nil {
 		return err
 	}
-	if err := e.captureAutoExplainParametersLocked(s, f, p.producer.state.Parameters); err != nil {
+	if err := e.captureAutoExplainParametersRelock(s, f, p.producer.state.Parameters); err != nil {
 		return err
 	}
 	var observation *exec.Observation

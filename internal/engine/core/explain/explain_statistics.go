@@ -81,7 +81,7 @@ func (r *Renderer) sourceStatistics(tree *Tree, source *plan.SourceNode, relatio
 		tree.details = append(tree.details, "Planned Sources: "+strings.Join(names, ", "))
 		r.property(tree, "Planned Sources", identities)
 	}
-	if err := r.sourcePruning(tree, source, relation, read, physicals, !only && (len(physicals) > 1 || relation.Partition != nil)); err != nil {
+	if err := r.sourcePruningRelock(tree, source, relation, read, physicals, !only && (len(physicals) > 1 || relation.Partition != nil)); err != nil {
 		return 0, false, err
 	}
 	if !only && (relation.Partition != nil || catalog.InheritanceHasChildren(read, relation.Address())) {
@@ -93,9 +93,9 @@ func (r *Renderer) sourceStatistics(tree *Tree, source *plan.SourceNode, relatio
 	return rows, false, nil
 }
 
-// filterEstimate captures only immutable column metadata. Comparisons are
+// filterEstimateRelock captures only immutable column metadata. Comparisons are
 // detached from Engine.Mu just like collection; no expression is executed.
-func (r *Renderer) filterEstimate(context plan.Node, predicate expr.Expr, estimate plan.ExplainEstimate, inputRows float64) (plan.ExplainEstimate, error) {
+func (r *Renderer) filterEstimateRelock(context plan.Node, predicate expr.Expr, estimate plan.ExplainEstimate, inputRows float64) (plan.ExplainEstimate, error) {
 	var inputs []plan.ColumnStatisticInput
 	imported := false
 	plan.WalkExpression(predicate, func(expression expr.Expr) {

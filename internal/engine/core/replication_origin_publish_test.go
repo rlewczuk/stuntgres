@@ -189,7 +189,7 @@ func originPublicationLatestPending(t *testing.T) {
 	}
 	relations := map[ids.ObjectAddress]*storage.Relation{}
 	sequences := map[ids.ObjectAddress]*storage.SequenceGenerator{}
-	err = core.EnginePreserveTemporaryLocked(target, t.Context(), next, relations, sequences, nil, indexes, procedures, &oids)
+	err = core.EnginePreserveTemporaryRelock(target, t.Context(), next, relations, sequences, nil, indexes, procedures, &oids)
 	if err != nil {
 		target.Mu.Unlock()
 		t.Fatal(err)
