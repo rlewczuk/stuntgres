@@ -112,7 +112,7 @@ func TestPGStatSubscriptionStatsRoutineAuthority(t *testing.T) {
 					source := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.StatSubscriptionStatsOID})
 					ref := view.Owner().Domain.Ref(view.Epoch(), source.Address())
 					e.Mu.Lock()
-					rows, err := core.EngineOpenCatalogSourceLocked(e, scope, ref, source, nil)
+					rows, err := core.EngineOpenCatalogSourceAndUnlock(e, scope, ref, source, nil)
 					if denied {
 						if rows != nil {
 							rows.Close()

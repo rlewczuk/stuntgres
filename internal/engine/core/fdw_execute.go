@@ -12,7 +12,7 @@ import (
 
 // Called at the common physical-target dispatch, after binding/ACL/read-only
 // admission but before any physical data view or row-version acquisition.
-func (e *Engine) executeForeignCommandLocked(s *StatementScope, stmt parser.Statement, execution *preparedCommandExecution, parameters []sqltype.Value) (Result, error) {
+func (e *Engine) executeForeignCommandAndUnlock(s *StatementScope, stmt parser.Statement, execution *preparedCommandExecution, parameters []sqltype.Value) (Result, error) {
 	b := view.PhysicalBinding(execution.binding)
 	op, invoker, err := dml.ForeignCommandPrologue(stmt, &b, execution.auth.State.CurrentUser)
 	if err != nil {

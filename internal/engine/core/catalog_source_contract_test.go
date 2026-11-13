@@ -94,7 +94,7 @@ func TestCatalogSourceProducerCoverage(t *testing.T) {
 		}
 		ref := view.Owner().Domain.Ref(view.Epoch(), d.Address())
 		e.Mu.Lock()
-		source, err := core.EngineOpenRelationSourceLocked(e, scope, ref, d.Owner, plan.RowMark{}, nil, nil)
+		source, err := core.EngineOpenRelationSourceAndUnlock(e, scope, ref, d.Owner, plan.RowMark{}, nil, nil)
 		if err != nil || source == nil {
 			t.Fatal(d.Name(), err)
 		}
@@ -234,7 +234,7 @@ func TestCatalogSourceProducerCoverage(t *testing.T) {
 		e.Mu.Lock()
 		e.Catalog.State.SetDescriptor(unknown.Address(), &unknown)
 		ref := e.Catalog.Domain.Ref(e.Catalog.State.Epoch(), unknown.Address())
-		source, err := core.EngineOpenRelationSourceLocked(e, scope, ref, unknown.Owner, plan.RowMark{}, nil, nil)
+		source, err := core.EngineOpenRelationSourceAndUnlock(e, scope, ref, unknown.Owner, plan.RowMark{}, nil, nil)
 		want := "stuntgres: unknown catalog source"
 		if virtual {
 			want = "stuntgres: unknown virtual catalog view"
@@ -360,7 +360,7 @@ func TestCatalogSourceRuntimeCapture(t *testing.T) {
 		view := scope.Inquiry.CommentCatalog
 		d := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.InfoUserMappingsOID})
 		f.e.Mu.Lock()
-		source, err := core.EngineOpenRelationSourceLocked(f.e, scope, view.Owner().Domain.Ref(view.Epoch(), d.Address()), d.Owner, plan.RowMark{}, nil, nil)
+		source, err := core.EngineOpenRelationSourceAndUnlock(f.e, scope, view.Owner().Domain.Ref(view.Epoch(), d.Address()), d.Owner, plan.RowMark{}, nil, nil)
 		if err != nil || source == nil {
 			t.Fatal("coherent mapping source", err)
 		}
@@ -395,7 +395,7 @@ func TestCatalogSourceRuntimeCapture(t *testing.T) {
 		for _, oid := range []ids.OID{pgcatalog.CursorsOID, pgcatalog.SettingsOID} {
 			d := e.CatalogRead().MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid})
 			e.Mu.Lock()
-			source, err := core.EngineOpenRelationSourceLocked(e, scope, e.Catalog.Domain.Ref(e.Catalog.State.Epoch(), d.Address()), d.Owner, plan.RowMark{}, nil, nil)
+			source, err := core.EngineOpenRelationSourceAndUnlock(e, scope, e.Catalog.Domain.Ref(e.Catalog.State.Epoch(), d.Address()), d.Owner, plan.RowMark{}, nil, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -635,7 +635,7 @@ func policyAdmittedRuntimeCapture(t *testing.T) {
 			d := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.PolicyClassID})
 			ref := view.Owner().Domain.Ref(view.Epoch(), d.Address())
 			e.Mu.Lock()
-			source, err := core.EngineOpenRelationSourceLocked(e, scope, ref, d.Owner, plan.RowMark{}, nil, nil)
+			source, err := core.EngineOpenRelationSourceAndUnlock(e, scope, ref, d.Owner, plan.RowMark{}, nil, nil)
 			if err != nil || source == nil {
 				t.Fatal("admitted policy capture", err)
 			}
@@ -660,7 +660,7 @@ func policyAdmittedRuntimeCapture(t *testing.T) {
 			stale := ref
 			stale.Epoch++
 			e.Mu.Lock()
-			rejected, err := core.EngineOpenCatalogSourceLocked(e, scope, stale, d, nil)
+			rejected, err := core.EngineOpenCatalogSourceAndUnlock(e, scope, stale, d, nil)
 			if rejected != nil || err == nil {
 				t.Fatal("runtime capture accepted stale authority", rejected, err)
 			}
@@ -777,7 +777,7 @@ func TestPGPolicyDisplayAuthority(t *testing.T) {
 }
 
 // captureCatalogSourceLocked runs source's registered producer over view and
-// roles, without the per-source policy of openCatalogSourceLocked.
+// roles, without the per-source policy of openCatalogSourceAndUnlock.
 func captureCatalogSourceLocked(e *core.Engine, ctx context.Context, view catalog.Read, roles authorization.Read, ref ids.ObjectRef, source *catalog.Relation) (*exec.Source, error) {
 	produce, ok := pgcatalog.ProducerFor(source.Address().ObjectID)
 	if !ok {
@@ -787,6 +787,6 @@ func captureCatalogSourceLocked(e *core.Engine, ctx context.Context, view catalo
 	return catalogrt.CaptureRows(in, produce)
 }
 
-// explicitCatalogSource reports the sources openCatalogSourceLocked captures
+// explicitCatalogSource reports the sources openCatalogSourceAndUnlock captures
 // without a registered producer: pg_locks and pg_sequences.
 func explicitCatalogSource(oid ids.OID) bool { return oid == pgcatalog.LocksOID || oid == 12048 }

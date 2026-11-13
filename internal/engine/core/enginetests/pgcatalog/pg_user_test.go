@@ -200,7 +200,7 @@ func TestPGUserStatementAndNestedSnapshot(t *testing.T) {
 	open := func(r ids.ObjectRef) *exec.Source {
 		t.Helper()
 		e.Mu.Lock()
-		source, err := core.EngineOpenRelationSourceLocked(e, scope, r, e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres"), plan.RowMark{}, nil, nil)
+		source, err := core.EngineOpenRelationSourceAndUnlock(e, scope, r, e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres"), plan.RowMark{}, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -251,7 +251,7 @@ func TestPGUserStatementAndNestedSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.Mu.Lock()
-	current, err := core.EngineOpenRelationSourceLocked(e, fresh, ref, e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres"), plan.RowMark{}, nil, nil)
+	current, err := core.EngineOpenRelationSourceAndUnlock(e, fresh, ref, e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres"), plan.RowMark{}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -295,7 +295,7 @@ func TestPGUserCancellationAndUnknownProvider(t *testing.T) {
 	defer done()
 	scope := &core.StatementScope{Op: op, Owner: op.Session.Transactions}
 	e.Mu.Lock()
-	source, err := core.EngineOpenRelationSourceLocked(e, scope, e.Catalog.Domain.Ref(e.Catalog.State.Epoch(), unknown.Address()), e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres"), plan.RowMark{}, nil, nil)
+	source, err := core.EngineOpenRelationSourceAndUnlock(e, scope, e.Catalog.Domain.Ref(e.Catalog.State.Epoch(), unknown.Address()), e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres"), plan.RowMark{}, nil, nil)
 	if err == nil || source != nil {
 		t.Fatal("unknown view routed to timezone")
 	}

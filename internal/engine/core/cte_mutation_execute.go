@@ -38,15 +38,15 @@ type PreparedCTEProgram struct {
 // This dispatch never binds, imports parameters, creates a scope or publishes.
 // The existing executors own their command semantics; one Finish owns the stage.
 // Engine.mu is held on entry and released on every return.
-func (e *Engine) executeCTECommandsLocked(scope *StatementScope, statement parser.Statement, b analyze.Binding, auth AuthorizationView, parameters []sqltype.Value, evaluation exec.Context, creationStage *CatalogStage, creationDescriptor *catalog.Relation) (result Result, failure error) {
+func (e *Engine) executeCTECommandsAndUnlock(scope *StatementScope, statement parser.Statement, b analyze.Binding, auth AuthorizationView, parameters []sqltype.Value, evaluation exec.Context, creationStage *CatalogStage, creationDescriptor *catalog.Relation) (result Result, failure error) {
 	scope.statementStatsPlanStart()
 	bind := scope.protocolOrZero().bind
 	planningBind := bind != nil && !session.ProtocolPlainSelect(statement)
 	if len(b.CTEs) == 0 && !planningBind {
-		return e.executeBoundCommandLocked(scope, statement, b, auth, parameters, evaluation, creationStage, creationDescriptor, nil)
+		return e.executeBoundCommandAndUnlock(scope, statement, b, auth, parameters, evaluation, creationStage, creationDescriptor, nil)
 	}
 	var prepared PreparedCTEProgram
-	if _, err := e.PrepareCTECommandsLocked(scope, statement, b, auth, parameters, evaluation, creationStage, creationDescriptor, &prepared); err != nil {
+	if _, err := e.PrepareCTECommandsAndUnlock(scope, statement, b, auth, parameters, evaluation, creationStage, creationDescriptor, &prepared); err != nil {
 		return Result{}, err
 	}
 	scope.statementStatsPlanBuilt()
@@ -72,12 +72,12 @@ func (e *Engine) executeCTECommandsLocked(scope *StatementScope, statement parse
 
 // Prepare the complete auxiliary/primary tree without executing any command.
 // Enter held; all outcomes release Engine.mu.
-func (e *Engine) PrepareCTECommandsLocked(scope *StatementScope, statement parser.Statement, b analyze.Binding, auth AuthorizationView, parameters []sqltype.Value, evaluation exec.Context, creationStage *CatalogStage, creationDescriptor *catalog.Relation, prepared *PreparedCTEProgram) (Result, error) {
+func (e *Engine) PrepareCTECommandsAndUnlock(scope *StatementScope, statement parser.Statement, b analyze.Binding, auth AuthorizationView, parameters []sqltype.Value, evaluation exec.Context, creationStage *CatalogStage, creationDescriptor *catalog.Relation, prepared *PreparedCTEProgram) (Result, error) {
 	if scope.ruleAction.Auth == nil {
 		scope.RoutineAuth = auth
 	}
 	if len(b.CTEs) == 0 {
-		if _, err := e.executeBoundCommandLocked(scope, statement, b, auth, parameters, evaluation, creationStage, creationDescriptor, &prepared.main); err != nil {
+		if _, err := e.executeBoundCommandAndUnlock(scope, statement, b, auth, parameters, evaluation, creationStage, creationDescriptor, &prepared.main); err != nil {
 			return Result{}, err
 		}
 		prepared.binding, prepared.auth = b, auth
@@ -150,7 +150,7 @@ func (e *Engine) PrepareCTECommandsLocked(scope *StatementScope, statement parse
 		}
 		scope.activateMutation(index)
 		command := cteCommandExecution{definition: definition, statement: syntax, ruleOwner: rewrite != nil, mutation: index, execution: preparedCommandExecution{primaryTag: primaryTag}}
-		if _, err := e.executeBoundCommandLocked(scope, syntax, commandBinding, commandAuth, parameters, evaluation, nil, nil, &command.execution); err != nil {
+		if _, err := e.executeBoundCommandAndUnlock(scope, syntax, commandBinding, commandAuth, parameters, evaluation, nil, nil, &command.execution); err != nil {
 			return Result{}, err
 		}
 		command.scratch = scope.ruleScratch()
@@ -160,7 +160,7 @@ func (e *Engine) PrepareCTECommandsLocked(scope *StatementScope, statement parse
 	scope.activateMutation(main)
 	scope.ruleAction = originalRuleAction
 	preparedMain := preparedCommandExecution{primaryTag: primaryTag}
-	if _, err := e.executeBoundCommandLocked(scope, statement, b, auth, parameters, evaluation, creationStage, creationDescriptor, &preparedMain); err != nil {
+	if _, err := e.executeBoundCommandAndUnlock(scope, statement, b, auth, parameters, evaluation, creationStage, creationDescriptor, &preparedMain); err != nil {
 		return Result{}, err
 	}
 	prepared.binding, prepared.auth, prepared.commands = b, auth, commands
@@ -181,7 +181,7 @@ func (e *Engine) ExecutePreparedCTECommandsLocked(scope *StatementScope, stateme
 		scope.authority = prepared.main.authority
 	}
 	if len(b.CTEs) == 0 {
-		return e.executePreparedCommandLocked(scope, statement, &prepared.main, parameters, creationStage, creationDescriptor, nil, nil)
+		return e.executePreparedCommandAndUnlock(scope, statement, &prepared.main, parameters, creationStage, creationDescriptor, nil, nil)
 	}
 	originalRuleAction := scope.ruleAction
 	main := prepared.MainMutation
@@ -383,7 +383,7 @@ targets:
 					start = len(scope.afterTriggers.frames[scope.effectCommand].producers)
 				}
 				e.Mu.Lock()
-				output, err := e.executePreparedCommandLocked(scope, command.statement, &command.execution, parameters, nil, nil, commandOwner, command.definition)
+				output, err := e.executePreparedCommandAndUnlock(scope, command.statement, &command.execution, parameters, nil, nil, commandOwner, command.definition)
 				if err != nil {
 					return err
 				}
@@ -428,7 +428,7 @@ targets:
 				e.Mu.Unlock()
 				return Result{}, fmt.Errorf("stuntgres: missing admitted CTE owner")
 			}
-			output, err := e.executePreparedCommandLocked(scope, command.statement, &command.execution, parameters, nil, nil, commandOwner, command.definition)
+			output, err := e.executePreparedCommandAndUnlock(scope, command.statement, &command.execution, parameters, nil, nil, commandOwner, command.definition)
 			if err != nil {
 				return Result{}, err
 			}
@@ -450,7 +450,7 @@ targets:
 	scope.installRuleScratch(prepared.MainScratch)
 	scope.ruleAction = originalRuleAction
 	scope.deferAfterProducers = false
-	result, failure = e.executePreparedCommandLocked(scope, statement, &prepared.main, parameters, creationStage, creationDescriptor, nil, nil)
+	result, failure = e.executePreparedCommandAndUnlock(scope, statement, &prepared.main, parameters, creationStage, creationDescriptor, nil, nil)
 	var finishModifiers func() error
 	if consumerEffects {
 		finishModifiers = func() error {

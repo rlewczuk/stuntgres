@@ -122,7 +122,9 @@ func attrUnitRows(t *testing.T, in pgcatalog.Input, count int) [][]sqltype.Value
 			}
 		}
 	}
-	sort.Slice(rows, func(i, j int) bool { return infoUserMappingsUnitText(t, rows[i][3]) < infoUserMappingsUnitText(t, rows[j][3]) })
+	sort.Slice(rows, func(i, j int) bool {
+		return infoUserMappingsUnitText(t, rows[i][3]) < infoUserMappingsUnitText(t, rows[j][3])
+	})
 	return rows
 }
 
@@ -264,7 +266,7 @@ func attrUnitPairedCapture(t *testing.T) {
 	f.actor(f.reader)
 	f.op.Session.DatabaseName = "new db"
 	f.e.Mu.Lock()
-	captured, err := core.EngineOpenRelationSourceLocked(f.e, scope, view.Owner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
+	captured, err := core.EngineOpenRelationSourceAndUnlock(f.e, scope, view.Owner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -306,7 +308,7 @@ func attrUnitPairedCapture(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.e.Mu.Lock()
-	current, err := core.EngineOpenRelationSourceLocked(f.e, fresh, view.Owner().Domain.Ref(view.Epoch(), newSource.Address()), newSource.Owner, plan.RowMark{}, nil, nil)
+	current, err := core.EngineOpenRelationSourceAndUnlock(f.e, fresh, view.Owner().Domain.Ref(view.Epoch(), newSource.Address()), newSource.Owner, plan.RowMark{}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

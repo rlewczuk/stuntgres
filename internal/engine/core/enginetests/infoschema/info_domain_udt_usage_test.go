@@ -343,7 +343,7 @@ func duUnitPairedCapture(t *testing.T) {
 	f.f.actor(f.f.reader)
 	f.f.op.Session.DatabaseName = "later_database"
 	f.f.e.Mu.Lock()
-	captured, err := core.EngineOpenRelationSourceLocked(f.f.e, scope, view.Owner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
+	captured, err := core.EngineOpenRelationSourceAndUnlock(f.f.e, scope, view.Owner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -382,7 +382,7 @@ func duUnitPairedCapture(t *testing.T) {
 		t.Fatal("missing fresh source")
 	}
 	f.f.e.Mu.Lock()
-	freshRows, err := core.EngineOpenRelationSourceLocked(f.f.e, fresh, freshView.Owner().Domain.Ref(freshView.Epoch(), freshSource.Address()), freshSource.Owner, plan.RowMark{}, nil, nil)
+	freshRows, err := core.EngineOpenRelationSourceAndUnlock(f.f.e, fresh, freshView.Owner().Domain.Ref(freshView.Epoch(), freshSource.Address()), freshSource.Owner, plan.RowMark{}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

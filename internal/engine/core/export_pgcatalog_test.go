@@ -13,7 +13,7 @@ func EngineCapturePGPredicateLocksLocked(x *Engine) ([]lock.Record, error) {
 	return x.capturePGPredicateLocksLocked()
 }
 
-// EngineOpenCatalogSourceLocked calls x.openCatalogSourceLocked.
-func EngineOpenCatalogSourceLocked(x *Engine, scope *StatementScope, ref ids.ObjectRef, source *catalog.Relation, outputUses []int) (*exec.Source, error) {
-	return x.openCatalogSourceLocked(scope, ref, source, pgcatalog.Keep{}, outputUses, false, nil)
+// EngineOpenCatalogSourceAndUnlock calls x.openCatalogSourceAndUnlock.
+func EngineOpenCatalogSourceAndUnlock(x *Engine, scope *StatementScope, ref ids.ObjectRef, source *catalog.Relation, outputUses []int) (*exec.Source, error) {
+	return x.openCatalogSourceAndUnlock(scope, ref, source, pgcatalog.Keep{}, outputUses, false, nil)
 }

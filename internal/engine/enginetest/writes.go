@@ -85,7 +85,7 @@ func HashCaptureQuery(t testing.TB, e *core.Engine, op *session.Operation, q str
 	}
 	var source *exec.Source
 	if err == nil {
-		// Match executeBoundCommandLocked: retained sources borrow the real
+		// Match executeBoundCommandAndUnlock: retained sources borrow the real
 		// bound routine authority, not a statement scope with an empty view.
 		scope.RoutineAuth, scope.RoutineDependencies = auth, bound.Dependencies
 		// Logical-stage fixtures supply cancellation contexts directly, but keep

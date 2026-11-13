@@ -61,7 +61,7 @@ func (s *StatementScope) installRuleScratch(c ruleCommandScratch) {
 	s.rlsCommand = c.rlsCommand
 }
 
-func (e *Engine) executeRuleProgramLocked(scope *StatementScope, stmt parser.Statement, b analyze.Binding, auth AuthorizationView, parameters []sqltype.Value, candidate Description) (Result, error) {
+func (e *Engine) executeRuleProgramAndUnlock(scope *StatementScope, stmt parser.Statement, b analyze.Binding, auth AuthorizationView, parameters []sqltype.Value, candidate Description) (Result, error) {
 	scope.statementStatsPlanStart()
 	program := view.RuleProgram{Count: -1, Returning: -1}
 	count, err := view.RuleRewriter{Owner: &e.Catalog.Owner}.ExpandLocked(auth, stmt, b, nil, &program)
@@ -159,7 +159,7 @@ func (e *Engine) executeRuleProgramLocked(scope *StatementScope, stmt parser.Sta
 		}
 		evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: scope.Op.Context(), Parameters: parameters, Host: HostOf(scope), Catalog: commandAuth.Catalog, Input: scope.Input, Output: scope.Output, FoldCaptures: captures, PlanStaticOperators: true, SpecializeRuleParameters: true}}
 		e.Mu.Lock()
-		if _, err := e.PrepareCTECommandsLocked(scope, command.Syntax, command.Binding, commandAuth, parameters, evaluation, nil, nil, &prepared[i]); err != nil {
+		if _, err := e.PrepareCTECommandsAndUnlock(scope, command.Syntax, command.Binding, commandAuth, parameters, evaluation, nil, nil, &prepared[i]); err != nil {
 			return Result{}, err
 		}
 	}

@@ -510,14 +510,14 @@ func (e *Engine) executeDataStatement(scope *StatementScope, stmt parser.Stateme
 		}
 	}
 	if relation := view.BindingRuleRelation(b); relation != nil && len(stored.RulesOf(relation)) != 0 {
-		return e.executeRuleProgramLocked(scope, stmt, b, auth, canonical, candidate)
+		return e.executeRuleProgramAndUnlock(scope, stmt, b, auth, canonical, candidate)
 	}
-	return e.executeBoundLocked(scope, stmt, b, auth, canonical, candidate)
+	return e.executeBoundAndUnlock(scope, stmt, b, auth, canonical, candidate)
 }
 
 // The caller owns Engine.mu. Every return releases it. Rule programs reuse this
 // executor without importing parameters again or opening another statement.
-func (e *Engine) executeBoundLocked(scope *StatementScope, stmt parser.Statement, b analyze.Binding, auth AuthorizationView, canonical []sqltype.Value, candidate Description) (Result, error) {
+func (e *Engine) executeBoundAndUnlock(scope *StatementScope, stmt parser.Statement, b analyze.Binding, auth AuthorizationView, canonical []sqltype.Value, candidate Description) (Result, error) {
 	op := scope.Op
 	ctx := scope.executionContext()
 	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx, Parameters: canonical, Host: HostOf(scope), Catalog: auth.Catalog, Input: scope.Input, Output: scope.Output}}
@@ -619,5 +619,5 @@ func (e *Engine) executeBoundLocked(scope *StatementScope, stmt parser.Statement
 	// Planning-owned physical conversions and CHECK recipe initialization
 	// precede executor ACLs, without Engine.mu or a data view. Checked
 	// domain truth remains runtime consumer demand, not a folded value.
-	return e.executeCTECommandsLocked(scope, stmt, b, auth, canonical, evaluation, creationStage, creationDescriptor)
+	return e.executeCTECommandsAndUnlock(scope, stmt, b, auth, canonical, evaluation, creationStage, creationDescriptor)
 }

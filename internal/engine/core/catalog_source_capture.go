@@ -61,14 +61,14 @@ func admitFunctionStatsGetters(auth AuthorizationView, mask uint8) error {
 
 // Consumes Engine.mu. These cases select capture policy, never producers: all
 // eligible OIDs use the same immutable registry and common row wrapper.
-func (e *Engine) openCatalogSourceLocked(scope *StatementScope, ref ids.ObjectRef, source *catalog.Relation, keep pgcatalog.Keep, outputUses []int, suppressScalarStatsRead bool, functionStats *catalogrt.FunctionStatsDemand) (*exec.Source, error) {
+func (e *Engine) openCatalogSourceAndUnlock(scope *StatementScope, ref ids.ObjectRef, source *catalog.Relation, keep pgcatalog.Keep, outputUses []int, suppressScalarStatsRead bool, functionStats *catalogrt.FunctionStatsDemand) (*exec.Source, error) {
 	oid := source.Address().ObjectID
 	if oid == pgcatalog.StatActivityOID || oid == pgcatalog.StatSSLOID {
-		return e.captureActivityViewsLocked(scope, ref, source, keep)
+		return e.captureActivityViewsAndUnlock(scope, ref, source, keep)
 	}
 	// These two sources own multi-stage capture/completion, not row producers.
 	if oid == pgcatalog.LocksOID {
-		return e.capturePGLocksLocked(scope.Op.Context(), ref, source)
+		return e.capturePGLocksAndUnlock(scope.Op.Context(), ref, source)
 	}
 	if oid == pgcatalog.SequencesOID {
 		result, err := e.capturePGSequencesLocked(scope, ref, source)

@@ -39,7 +39,7 @@ type preparedCommandExecution struct {
 
 // Enter with Engine.mu held; every outcome releases it. Binding, signature and
 // parameter import are statement-wide and have already completed exactly once.
-func (e *Engine) executeBoundCommandLocked(scope *StatementScope, stmt parser.Statement, b analyze.Binding, auth AuthorizationView, canonical []sqltype.Value, evaluation exec.Context, creationStage *CatalogStage, creationDescriptor *catalog.Relation, prepared *preparedCommandExecution) (Result, error) {
+func (e *Engine) executeBoundCommandAndUnlock(scope *StatementScope, stmt parser.Statement, b analyze.Binding, auth AuthorizationView, canonical []sqltype.Value, evaluation exec.Context, creationStage *CatalogStage, creationDescriptor *catalog.Relation, prepared *preparedCommandExecution) (Result, error) {
 	op := scope.Op
 	ctx := scope.executionContext()
 	var err error
@@ -566,5 +566,5 @@ func (e *Engine) executeBoundCommandLocked(scope *StatementScope, stmt parser.St
 		e.Mu.Unlock()
 		return Result{}, nil
 	}
-	return e.executePreparedCommandLocked(scope, stmt, &execution, canonical, creationStage, creationDescriptor, nil, nil)
+	return e.executePreparedCommandAndUnlock(scope, stmt, &execution, canonical, creationStage, creationDescriptor, nil, nil)
 }

@@ -16,7 +16,7 @@ import (
 )
 
 // Capture through the actual statement/source owner, not a substitute value
-// registry. EngineOpenRelationSourceLocked consumes the engine lock.
+// registry. EngineOpenRelationSourceAndUnlock consumes the engine lock.
 func statisticsViewsCaptured(t *testing.T, e *core.Engine, oid ids.OID) *exec.Source {
 	t.Helper()
 	op, done, err := enginetest.Operation(e, context.Background())
@@ -42,7 +42,7 @@ func statisticsViewsCaptured(t *testing.T, e *core.Engine, oid ids.OID) *exec.So
 	read := e.CatalogRead()
 	source := read.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid})
 	e.Mu.Lock()
-	captured, err := core.EngineOpenRelationSourceLocked(e, scope, read.Owner().Domain.Ref(read.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
+	captured, err := core.EngineOpenRelationSourceAndUnlock(e, scope, read.Owner().Domain.Ref(read.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

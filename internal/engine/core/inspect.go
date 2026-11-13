@@ -183,9 +183,9 @@ func ScopeExecuteSavepoint(x *StatementScope, control *parser.SavepointControl, 
 	return x.executeSavepoint(control, count)
 }
 
-// EngineOpenRelationSourceLocked calls x.openRelationSourceLocked.
-func EngineOpenRelationSourceLocked(x *Engine, scope *StatementScope, ref ids.ObjectRef, invoker authorization.PrincipalRef, mark plan.RowMark, locks *exec.LockContext, outputUses []int) (*exec.Source, error) {
-	return x.openRelationSourceLocked(scope, ref, invoker, mark, locks, outputUses, pgcatalog.Keep{}, true, false, nil)
+// EngineOpenRelationSourceAndUnlock calls x.openRelationSourceAndUnlock.
+func EngineOpenRelationSourceAndUnlock(x *Engine, scope *StatementScope, ref ids.ObjectRef, invoker authorization.PrincipalRef, mark plan.RowMark, locks *exec.LockContext, outputUses []int) (*exec.Source, error) {
+	return x.openRelationSourceAndUnlock(scope, ref, invoker, mark, locks, outputUses, pgcatalog.Keep{}, true, false, nil)
 }
 
 // ScopeAcquireMaterializedRefresh calls x.acquireMaterializedRefresh.

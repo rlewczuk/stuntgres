@@ -18,9 +18,9 @@ import (
 // A real output formatter can reacquire the engine mutex during rendering. It
 // delegates the datum's spelling to the captured ordinary relation formatter.
 type policiesUnlockedClassOutput struct {
-	t *testing.T
-	e *core.Engine
-	base sqltype.RegclassFormatter
+	t        *testing.T
+	e        *core.Engine
+	base     sqltype.RegclassFormatter
 	observed *bool
 }
 
@@ -88,7 +88,7 @@ func TestCatalogSourcePGPoliciesCapture(t *testing.T) {
 			observed := false
 			scope.Output.Regclass = policiesUnlockedClassOutput{t: t, e: e, base: regobj.ClassOutput{View: view, Path: scope.Inquiry.DeparsePath}, observed: &observed}
 			e.Mu.Lock()
-			source, err := core.EngineOpenRelationSourceLocked(e, scope, ref, d.Owner, plan.RowMark{}, nil, nil)
+			source, err := core.EngineOpenRelationSourceAndUnlock(e, scope, ref, d.Owner, plan.RowMark{}, nil, nil)
 			if err != nil || source == nil {
 				t.Fatal("actual policies source capture", source, err)
 			}
@@ -121,7 +121,7 @@ func TestCatalogSourcePGPoliciesCapture(t *testing.T) {
 			// wrapper may be published on mismatched catalog/principal authority.
 			core.InquiryDeparseAuthRef(&scope.Inquiry).Roles = authorization.Read{}
 			e.Mu.Lock()
-			rejected, err := core.EngineOpenCatalogSourceLocked(e, scope, ref, d, nil)
+			rejected, err := core.EngineOpenCatalogSourceAndUnlock(e, scope, ref, d, nil)
 			if rejected != nil || err == nil {
 				t.Fatal("failed authority published rows", rejected, err)
 			}
@@ -159,7 +159,7 @@ func TestCatalogSourcePGPoliciesPresentation(t *testing.T) {
 	d := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.PoliciesOID})
 	ref := view.Owner().Domain.Ref(view.Epoch(), d.Address())
 	e.Mu.Lock()
-	source, err := core.EngineOpenRelationSourceLocked(e, scope, ref, d.Owner, plan.RowMark{}, nil, nil)
+	source, err := core.EngineOpenRelationSourceAndUnlock(e, scope, ref, d.Owner, plan.RowMark{}, nil, nil)
 	if err != nil || source == nil {
 		t.Fatal(source, err)
 	}
@@ -170,7 +170,7 @@ func TestCatalogSourcePGPoliciesPresentation(t *testing.T) {
 	stale := ref
 	stale.Epoch++
 	e.Mu.Lock()
-	rejected, err := core.EngineOpenCatalogSourceLocked(e, scope, stale, d, nil)
+	rejected, err := core.EngineOpenCatalogSourceAndUnlock(e, scope, stale, d, nil)
 	if rejected != nil || err == nil {
 		t.Fatal("stale capture published rows", rejected, err)
 	}

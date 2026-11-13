@@ -44,7 +44,7 @@ func gssapiUnitCapture(t *testing.T, e *core.Engine, s *session.Session, oid ids
 	ref := e.Catalog.Domain.Ref(view.Epoch(), address)
 	e.Mu.Lock()
 	// Existing test seam consumes Engine.mu, just like the real source walker.
-	source, err := core.EngineOpenCatalogSourceLocked(e, scope, ref, view.MustRelation(address), nil)
+	source, err := core.EngineOpenCatalogSourceAndUnlock(e, scope, ref, view.MustRelation(address), nil)
 	if err != nil {
 		_ = scope.Finish(err)
 		t.Fatal(err)

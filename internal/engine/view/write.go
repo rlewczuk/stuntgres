@@ -359,7 +359,7 @@ func lowerViewWrite(owner *catalog.Owner, view catalog.Read, b *analyze.Binding,
 				b.SubqueryDemand = true
 			case plan.ExtensionPathsExpr:
 				// This binding flag owns nonquery catalog/role capture in
-				// executeBoundCommandLocked; Binder.Consumer.CatalogSnapshot is
+				// executeBoundCommandAndUnlock; Binder.Consumer.CatalogSnapshot is
 				// analysis-only and is not a field of binding.
 				b.Prepared.RegclassConcat = true
 			case functions.Binary:

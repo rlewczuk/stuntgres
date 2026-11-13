@@ -8,11 +8,11 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// executeInsertLocked runs INSERT VALUES and INSERT ... SELECT. It is entered
+// executeInsertAndUnlock runs INSERT VALUES and INSERT ... SELECT. It is entered
 // with Engine.mu held: it captures the snapshots, partition routing and query
 // sources, releases Engine.mu, selects and freezes the sources, and then the
 // dml executor evaluates and stages the rows.
-func (e *Engine) executeInsertLocked(scope *StatementScope, execution *preparedCommandExecution, canonical []sqltype.Value) (Result, error) {
+func (e *Engine) executeInsertAndUnlock(scope *StatementScope, execution *preparedCommandExecution, canonical []sqltype.Value) (Result, error) {
 	ctx := scope.executionContext()
 	b, auth, evaluation := view.PhysicalBinding(execution.binding), execution.auth, execution.evaluation
 	if err := e.CaptureCheckCommentSnapshotLocked(scope, b.Relation); err != nil {

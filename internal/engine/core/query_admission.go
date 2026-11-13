@@ -428,7 +428,7 @@ func (e *Engine) capturePreparedQuerySourcesLocked(scope *StatementScope, prepar
 					functionStats = &prepared.occurrences[i].functionStats
 					capture = functionStats.ReadInput
 				}
-				source, err = e.openRelationSourceLocked(scope, leaf.Ref, sourceInvoker, mark, locks, uses, scope.catalogKeep.Keep(scope.Op.Context(), scope.Input, scope.Output, leaves, i, mark, locks), capture, scope.catalogKeep.ScalarStatsReadSuppressed(leaves, i, mark), functionStats)
+				source, err = e.openRelationSourceAndUnlock(scope, leaf.Ref, sourceInvoker, mark, locks, uses, scope.catalogKeep.Keep(scope.Op.Context(), scope.Input, scope.Output, leaves, i, mark, locks), capture, scope.catalogKeep.ScalarStatsReadSuppressed(leaves, i, mark), functionStats)
 				e.Mu.Lock()
 			}
 		}

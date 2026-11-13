@@ -187,7 +187,7 @@ func TestCTEDMLLateFailureIdentity(t *testing.T) {
 			folds := exec.FoldCaptureCandidate{}
 			evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx, Host: core.HostOf(scope), Catalog: auth.Catalog, Input: scope.Input, Output: scope.Output, FoldCaptures: &folds}}
 			e.Mu.Lock()
-			result, err := core.EngineExecuteCTECommandsLocked(e, scope, ast, bound, auth, nil, evaluation, nil, nil)
+			result, err := core.EngineExecuteCTECommandsAndUnlock(e, scope, ast, bound, auth, nil, evaluation, nil, nil)
 			want := primary
 			if phase == "output_cancel" {
 				want = context.Canceled

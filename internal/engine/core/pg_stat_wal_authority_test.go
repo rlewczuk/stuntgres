@@ -46,7 +46,7 @@ func testWALReaderAuthority(t *testing.T) {
 					d := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.StatWALOID})
 					ref := view.Owner().Domain.Ref(view.Epoch(), d.Address())
 					e.Mu.Lock()
-					source, err := core.EngineOpenCatalogSourceLocked(e, scope, ref, d, nil)
+					source, err := core.EngineOpenCatalogSourceAndUnlock(e, scope, ref, d, nil)
 					if denied {
 						if source != nil {
 							source.Close()

@@ -31,19 +31,27 @@ func TestStatioSysTablesLiveCapture(t *testing.T) {
 		in.Keep = pgcatalog.Keep{Column: 0, Test: func(v sqltype.Value) bool { n, _ := v.OID(); return n == 1259 }}
 		produce, _ := pgcatalog.ProducerFor(pgcatalog.StatioSysTablesOID)
 		rows, err := produce(in)
-		if err != nil || len(rows) != 1 { t.Fatal(rows, err) }
+		if err != nil || len(rows) != 1 {
+			t.Fatal(rows, err)
+		}
 		for i, want := range []int64{2, 5} {
 			got, err := rows[0][i+3].Integer()
-			if err != nil || got != want { t.Fatal("independent nonzero heap formula", i, got, want, err) }
+			if err != nil || got != want {
+				t.Fatal("independent nonzero heap formula", i, got, want, err)
+			}
 		}
 		e.Mu.Lock()
-		captured, err := core.EngineOpenCatalogSourceLocked(e, scope, in.Ref, in.Source, nil)
-		if err != nil { t.Fatal(err) }
+		captured, err := core.EngineOpenCatalogSourceAndUnlock(e, scope, in.Ref, in.Source, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
 		defer captured.Close()
 		for _, row := range captured.Anonymous {
 			n, _ := row[0].OID()
 			if n == 1259 {
-				if !reflect.DeepEqual(row, rows[0]) { t.Fatal("live capture lost shared Reader/auth", row, rows[0]) }
+				if !reflect.DeepEqual(row, rows[0]) {
+					t.Fatal("live capture lost shared Reader/auth", row, rows[0])
+				}
 				return
 			}
 		}

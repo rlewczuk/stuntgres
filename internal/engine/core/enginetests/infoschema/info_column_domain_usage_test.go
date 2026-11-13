@@ -408,7 +408,7 @@ func cduUnitPairedCapture(t *testing.T) {
 	checkSource := func(t *testing.T) {
 		t.Helper()
 		f.f.e.Mu.Lock()
-		captured, err := core.EngineOpenRelationSourceLocked(f.f.e, scope, view.Owner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
+		captured, err := core.EngineOpenRelationSourceAndUnlock(f.f.e, scope, view.Owner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

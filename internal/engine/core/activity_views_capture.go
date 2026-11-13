@@ -11,7 +11,7 @@ import (
 
 // Consumes Engine.Mu. The cluster mutex precedes only the provider's leaf lock;
 // manager metadata is entered after it is released. No peer admission is taken.
-func (e *Engine) captureActivityViewsLocked(scope *StatementScope, ref ids.ObjectRef, source *catalog.Relation, keep pgcatalog.Keep) (*exec.Source, error) {
+func (e *Engine) captureActivityViewsAndUnlock(scope *StatementScope, ref ids.ObjectRef, source *catalog.Relation, keep pgcatalog.Keep) (*exec.Source, error) {
 	auth, err := e.AuthorizationLocked(scope.Op)
 	if err != nil {
 		e.Mu.Unlock()

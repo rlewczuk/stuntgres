@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-func (e *Engine) executePreparedCommandLocked(scope *StatementScope, stmt parser.Statement, execution *preparedCommandExecution, canonical []sqltype.Value, creationStage *CatalogStage, creationDescriptor *catalog.Relation, cteOwner *exec.CTEInvocation, cteDefinition *plan.CTEDefinition) (result Result, failure error) {
+func (e *Engine) executePreparedCommandAndUnlock(scope *StatementScope, stmt parser.Statement, execution *preparedCommandExecution, canonical []sqltype.Value, creationStage *CatalogStage, creationDescriptor *catalog.Relation, cteOwner *exec.CTEInvocation, cteDefinition *plan.CTEDefinition) (result Result, failure error) {
 	if execution.authority != nil {
 		scope.authority = execution.authority
 		scope.authority.Host = HostOf(scope)
@@ -189,12 +189,12 @@ func (e *Engine) executePreparedCommandLocked(scope *StatementScope, stmt parser
 		return Result{}, err
 	}
 	if b.ViewWrite != nil && view.ViewWriteOf(b.ViewWrite).Instead {
-		return e.executeViewTriggerLocked(scope, stmt, execution, canonical)
+		return e.executeViewTriggerAndUnlock(scope, stmt, execution, canonical)
 	}
 	if b.Relation != nil && b.Relation.RelationKind == catalog.ForeignRelation {
 		switch stmt.(type) {
 		case *parser.Insert, *parser.Update, *parser.Delete:
-			return e.executeForeignCommandLocked(scope, stmt, execution, canonical)
+			return e.executeForeignCommandAndUnlock(scope, stmt, execution, canonical)
 		}
 	}
 	switch s := stmt.(type) {
@@ -322,7 +322,7 @@ func (e *Engine) executePreparedCommandLocked(scope *StatementScope, stmt parser
 		ctx = scope.ActivateRuntime(ctx)
 		return executeUpdate(ctx, scope, b, source, from, canonical, schema, execution.evaluation.DefaultOccurrence)
 	case *parser.Insert:
-		return e.executeInsertLocked(scope, execution, canonical)
+		return e.executeInsertAndUnlock(scope, execution, canonical)
 	case *parser.Delete:
 		var view *visibility.View
 		var viewErr error
@@ -351,7 +351,7 @@ func (e *Engine) executePreparedCommandLocked(scope *StatementScope, stmt parser
 		}
 		return executeDelete(scope, b, view, inputs, canonical)
 	case *parser.CreateQueryTable:
-		return e.executeQueryTableLocked(scope, s, b, queryRoot, canonical, creationStage, creationDescriptor)
+		return e.executeQueryTableAndUnlock(scope, s, b, queryRoot, canonical, creationStage, creationDescriptor)
 	case *parser.DeclareCursor:
 		// Even an unlocked cursor retains physical lineage through derived/view
 		// projections. Zero-mode entries capture identity, never row grants.

@@ -16,12 +16,12 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-// openRelationSourceLocked consumes e.mu on every return. Definition relation
+// openRelationSourceAndUnlock consumes e.mu on every return. Definition relation
 // principals affect ACL and row-security checks; expressions keep the invoker.
 // keep is the catalog producer row test (see catalogSourceKeep), or zero.
 // capture is false only for this SELECT's proven undemanded catalog input.
 // Scalar statistics suppression preserves separately admitted getter ACLs.
-func (e *Engine) openRelationSourceLocked(scope *StatementScope, ref ids.ObjectRef, invoker authorization.PrincipalRef, mark plan.RowMark, locks *exec.LockContext, outputUses []int, keep pgcatalog.Keep, capture, suppressScalarStatsRead bool, functionStats *catalogrt.FunctionStatsDemand) (*exec.Source, error) {
+func (e *Engine) openRelationSourceAndUnlock(scope *StatementScope, ref ids.ObjectRef, invoker authorization.PrincipalRef, mark plan.RowMark, locks *exec.LockContext, outputUses []int, keep pgcatalog.Keep, capture, suppressScalarStatsRead bool, functionStats *catalogrt.FunctionStatsDemand) (*exec.Source, error) {
 	ctx := scope.Op.Context()
 	if err := ctx.Err(); err != nil {
 		e.Mu.Unlock()
@@ -49,7 +49,7 @@ func (e *Engine) openRelationSourceLocked(scope *StatementScope, ref ids.ObjectR
 			e.Mu.Unlock()
 			return &exec.Source{Ref: ref, Kind: exec.SourceMaterialized, FlatWidth: len(d.Columns), Anonymous: [][]sqltype.Value{}}, nil
 		}
-		return e.openCatalogSourceLocked(scope, ref, d, keep, outputUses, suppressScalarStatsRead, functionStats)
+		return e.openCatalogSourceAndUnlock(scope, ref, d, keep, outputUses, suppressScalarStatsRead, functionStats)
 	case catalog.SequenceRelation:
 		source, err := e.captureSequenceSourceLocked(scope, ref, d)
 		e.Mu.Unlock()
@@ -64,7 +64,7 @@ func (e *Engine) openRelationSourceLocked(scope *StatementScope, ref ids.ObjectR
 		views := scope.viewCreation()
 		views.Active = append(views.Active, d.Address())
 		defer func() { views.Active = views.Active[:len(views.Active)-1] }()
-		root, source, err := e.PrepareStoredQueryLocked(scope, ref, stored.ViewOf(d), invoker, mark, locks, outputUses)
+		root, source, err := e.PrepareStoredQueryAndUnlock(scope, ref, stored.ViewOf(d), invoker, mark, locks, outputUses)
 		if err != nil {
 			return nil, err
 		}

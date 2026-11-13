@@ -217,7 +217,7 @@ func TestInfoInformationSchemaCatalogNameCapture(t *testing.T) {
 			f.f.actor(f.f.reader)
 			f.f.op.Session.DatabaseName = "later_database"
 			f.f.e.Mu.Lock()
-			captured, err := core.EngineOpenRelationSourceLocked(f.f.e, scope, old.Ref, old.Source.Owner, plan.RowMark{}, nil, nil)
+			captured, err := core.EngineOpenRelationSourceAndUnlock(f.f.e, scope, old.Ref, old.Source.Owner, plan.RowMark{}, nil, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -252,7 +252,7 @@ func TestInfoInformationSchemaCatalogNameCapture(t *testing.T) {
 				t.Fatal("fresh inquiry did not replace source/domain/role authority")
 			}
 			f.f.e.Mu.Lock()
-			freshRows, err := core.EngineOpenRelationSourceLocked(f.f.e, fresh, freshInput.Ref, freshInput.Source.Owner, plan.RowMark{}, nil, nil)
+			freshRows, err := core.EngineOpenRelationSourceAndUnlock(f.f.e, fresh, freshInput.Ref, freshInput.Source.Owner, plan.RowMark{}, nil, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

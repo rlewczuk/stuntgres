@@ -284,7 +284,7 @@ func TestPGIndexesSourceInvokerAndFreshAuthorization(t *testing.T) {
 		e.Mu.Lock()
 		_, ref := pgIndexesUnitSource(t, e.PrivateCatalogLocked(scope.Owner.Catalog))
 		// A surrounding definition principal must not replace the operation actor.
-		s, err := core.EngineOpenRelationSourceLocked(e, scope, ref, e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres"), plan.RowMark{}, nil, nil)
+		s, err := core.EngineOpenRelationSourceAndUnlock(e, scope, ref, e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres"), plan.RowMark{}, nil, nil)
 		err = scope.Finish(err)
 		if err != nil {
 			t.Fatal(err)

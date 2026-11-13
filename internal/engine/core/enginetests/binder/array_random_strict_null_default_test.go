@@ -26,7 +26,6 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-
 // Use the genuine DEFAULT consumer policy and target namespace. Projection
 // binding alone would miss the earlier volatile-default admission boundary.
 func arrayStrictNullBindDefault(t *testing.T, e *core.Engine, op *session.Operation, scope *core.StatementScope, text string, usage sqltype.Usage) (expr.Expr, *analyze.Binder, exec.Context, error) {
@@ -141,7 +140,7 @@ func TestArrayRandomStrictNullStoredDefaultClosure(t *testing.T) {
 				}
 				for _, planner := range arrayStrictNullPlanners {
 					for _, original := range []struct {
-						node expr.Expr
+						node    expr.Expr
 						context exec.Context
 					}{{node, evaluation}, {rebound, reboundContext}, {retagged, evaluation}} {
 						local := original.context
@@ -231,7 +230,7 @@ func TestArrayRandomStrictNullStoredDefaultClosure(t *testing.T) {
 		node, binder, _ := strictNullUnitBind(t, e, op, scope, "array_sample(NULL::integer[],nextval('strict_null_steps')::integer)")
 		call := node.(functions.ArrayRandom)
 		for _, tc := range []struct {
-			name string
+			name   string
 			mutate func(*functions.ArrayRandom)
 		}{
 			{"kind", func(n *functions.ArrayRandom) { n.Kind = functions.ArrayRandomKind(255) }},
@@ -333,7 +332,6 @@ func TestArrayRandomStrictNullStoredDefaultClosure(t *testing.T) {
 		arrayStrictNullUncalled(t, e)
 	})
 }
-
 
 func strictNullUnitBind(t *testing.T, e *core.Engine, op *session.Operation, scope *core.StatementScope, text string) (expr.Expr, *analyze.Binder, exec.Context) {
 	t.Helper()
@@ -446,7 +444,7 @@ func arrayStrictNullStoredView(t *testing.T) {
 	}
 	evaluation := exec.Context{
 		EvalStatement: exec.EvalStatement{Context: context.Background(), Host: core.HostOf(readerScope), Catalog: auth.Catalog, Input: readerScope.Input, Output: readerScope.Output},
-		EvalFrame: exec.EvalFrame{Scope: 1, Frame: originalProject.Frame},
+		EvalFrame:     exec.EvalFrame{Scope: 1, Frame: originalProject.Frame},
 		EvalAdmission: exec.EvalAdmission{RoutineAuthority: auth, RoutineRecipe: true, RoutineChecks: definition.Dependencies(), RoutineConsumer: consumer},
 	}
 	known, err := exec.ExecutionKnownNullArgument(&evaluation, call.Args[0])
@@ -476,7 +474,7 @@ func arrayStrictNullStoredView(t *testing.T) {
 	// context/authority and captures sources after metadata preflight/admission.
 	principal := e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("array_strict_reader")
 	e.Mu.Lock()
-	prepared, source, err := e.PrepareStoredQueryLocked(readerScope, literalRef, definition, principal, plan.RowMark{}, nil, []int{0})
+	prepared, source, err := e.PrepareStoredQueryAndUnlock(readerScope, literalRef, definition, principal, plan.RowMark{}, nil, []int{0})
 	if source != nil {
 		source.Close()
 	}
@@ -532,7 +530,7 @@ func arrayStrictNullStoredView(t *testing.T) {
 			t.Fatal("ancillary preflight erased a surviving nextval control", name)
 		}
 		e.Mu.Lock()
-		_, source, err = e.PrepareStoredQueryLocked(readerScope, controlRef, control, principal, plan.RowMark{}, nil, []int{0})
+		_, source, err = e.PrepareStoredQueryAndUnlock(readerScope, controlRef, control, principal, plan.RowMark{}, nil, []int{0})
 		if source != nil {
 			source.Close()
 		}

@@ -287,7 +287,7 @@ func TestPGParameterACLSnapshot(t *testing.T) {
 		t.Fatal("distinguishing live publication missing")
 	}
 	e.Mu.Lock()
-	captured, err := core.EngineOpenRelationSourceLocked(e, scope, ref, op.RoleState().CurrentUser, plan.RowMark{}, nil, nil)
+	captured, err := core.EngineOpenRelationSourceAndUnlock(e, scope, ref, op.RoleState().CurrentUser, plan.RowMark{}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

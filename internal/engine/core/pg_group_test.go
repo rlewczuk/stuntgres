@@ -229,7 +229,7 @@ func TestPGGroupRoleRoot(t *testing.T) {
 	open := func(s *core.StatementScope, r ids.ObjectRef) *exec.Source {
 		t.Helper()
 		e.Mu.Lock()
-		source, err := core.EngineOpenRelationSourceLocked(e, s, r, e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres"), plan.RowMark{}, nil, nil)
+		source, err := core.EngineOpenRelationSourceAndUnlock(e, s, r, e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres"), plan.RowMark{}, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

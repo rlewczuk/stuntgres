@@ -29,9 +29,9 @@ func OutcomeResult(outcome dml.Outcome) Result {
 	return outcomeResult(outcome)
 }
 
-// EngineExecuteCTECommandsLocked calls x.executeCTECommandsLocked.
-func EngineExecuteCTECommandsLocked(x *Engine, scope *StatementScope, statement parser.Statement, b analyze.Binding, auth AuthorizationView, parameters []sqltype.Value, evaluation exec.Context, creationStage *CatalogStage, creationDescriptor *catalog.Relation) (Result, error) {
-	return x.executeCTECommandsLocked(scope, statement, b, auth, parameters, evaluation, creationStage, creationDescriptor)
+// EngineExecuteCTECommandsAndUnlock calls x.executeCTECommandsAndUnlock.
+func EngineExecuteCTECommandsAndUnlock(x *Engine, scope *StatementScope, statement parser.Statement, b analyze.Binding, auth AuthorizationView, parameters []sqltype.Value, evaluation exec.Context, creationStage *CatalogStage, creationDescriptor *catalog.Relation) (Result, error) {
+	return x.executeCTECommandsAndUnlock(scope, statement, b, auth, parameters, evaluation, creationStage, creationDescriptor)
 }
 
 // MutationTargetLockedIdentityOnly returns x.lockedIdentityOnly.

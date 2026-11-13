@@ -119,7 +119,7 @@ func TestPGIndexCatalogCapture(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.Mu.Lock()
-	source, err := core.EngineOpenRelationSourceLocked(e, scope, in.Ref, in.Source.Owner, plan.RowMark{}, nil, nil)
+	source, err := core.EngineOpenRelationSourceAndUnlock(e, scope, in.Ref, in.Source.Owner, plan.RowMark{}, nil, nil)
 	if err != nil || source == nil {
 		t.Fatal("admitted composed capture", err)
 	}

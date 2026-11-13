@@ -152,7 +152,7 @@ func TestStatioAllTablesReader(t *testing.T) {
 					}
 					// The core capture switch must carry the same admitted reader.
 					e.Mu.Lock()
-					captured, err := core.EngineOpenCatalogSourceLocked(e, scope, in.Ref, in.Source, nil)
+					captured, err := core.EngineOpenCatalogSourceAndUnlock(e, scope, in.Ref, in.Source, nil)
 					if err != nil {
 						t.Fatal(err)
 					}

@@ -100,7 +100,7 @@ func TestTimezoneSourceScopeRetainsClockAndSettings(t *testing.T) {
 			d := e.Catalog.State.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: tc.oid})
 			ref := e.Catalog.Domain.Ref(e.Catalog.State.Epoch(), d.Address())
 			e.Mu.Lock()
-			rows, err := core.EngineOpenRelationSourceLocked(e, scope, ref, d.Owner, plan.RowMark{}, nil, nil)
+			rows, err := core.EngineOpenRelationSourceAndUnlock(e, scope, ref, d.Owner, plan.RowMark{}, nil, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
