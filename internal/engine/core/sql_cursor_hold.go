@@ -171,8 +171,8 @@ func (c *sqlCursor) openProducer(s *StatementScope) error {
 	c.authority.Expression = &exec.CursorExpressionData{Identity: s.Identity, StatementStart: s.statementStart}
 	c.state.Retain = c.scroll
 	execution := s.ActivateRuntime(s.executionContext())
-	if c.autoExplain != nil {
-		execution = c.autoExplain.observation.Context(execution)
+	if c.autoExp.frame != nil {
+		execution = c.autoExp.frame.observation.Context(execution)
 	}
 	stage, err := exec.OpenQueryProjectStage(execution, &c.state, c.Root)
 	if err != nil {
@@ -186,13 +186,13 @@ func (s *StatementScope) materializeHeldCursor(c *sqlCursor) (err error) {
 	if c.epoch != s.TxRef.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
-	auto := c.autoExplain
+	auto := c.autoExp.frame
 	auto.resume()
-	previousAuto, previousContext := s.autoExplain, s.invocationContext
-	previousFamily := s.autoExplainFamily
-	s.autoExplainFamily = c.autoExplainFamily
+	previousAuto, previousContext := s.autoExp.frame, s.invocationContext
+	previousFamily := s.autoExp.family
+	s.autoExp.family = c.autoExp.family
 	if auto != nil {
-		s.autoExplain = auto
+		s.autoExp.frame = auto
 		s.invocationContext = auto.observation.Context(s.executionContext())
 	}
 	defer func() {
@@ -200,10 +200,10 @@ func (s *StatementScope) materializeHeldCursor(c *sqlCursor) (err error) {
 		if auto != nil {
 			auto.failed = auto.failed || err != nil
 		}
-		s.autoExplain, s.invocationContext = previousAuto, previousContext
-		s.autoExplainFamily = previousFamily
+		s.autoExp.frame, s.invocationContext = previousAuto, previousContext
+		s.autoExp.family = previousFamily
 	}()
-	frame := c.statementStats
+	frame := c.stmtStats.frame
 	previousCounters := s.activateStatementCounters(frame)
 	defer s.restoreStatementCounters(frame, previousCounters)
 	var statsStart time.Time
@@ -283,7 +283,7 @@ func (s *StatementScope) materializeHeldCursor(c *sqlCursor) (err error) {
 	s.captureStatementStatsTerminal(frame)
 	if auto != nil {
 		c.deferAutoExplain = true
-		s.autoExplainCompletions = append(s.autoExplainCompletions, auto)
+		s.autoExp.completions = append(s.autoExp.completions, auto)
 	}
 	if err = c.releaseProducer(s.Op.Context()); err != nil {
 		return err

@@ -64,7 +64,7 @@ func TestAutoExplainFrameRelease(t *testing.T) {
 	scope := &StatementScope{}
 	scope.finishAutoExplain(false)
 	scope.finishAutoExplain(true)
-	if scope.autoExplain != nil || scope.autoExplainNoticeContexts != nil {
+	if scope.autoExp.frame != nil || scope.autoExplainNoticeContexts != nil {
 		t.Fatal("absent hook manufactured terminal ownership")
 	}
 	for _, success := range []bool{false, true} {

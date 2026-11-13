@@ -13,7 +13,7 @@ var StatementMutationCounters = statementMutationCounters
 var StatementWALBytes = statementWALBytes
 
 func PortalStatementCounters(p *protocolPortal) statistics.StatementCounters {
-	return p.statementStats.execCounters
+	return p.stmtStats.frame.execCounters
 }
 
 func SourceReadRef(lease exec.SourceReadLease) *ids.ObjectRef {
@@ -33,12 +33,12 @@ func SourceReadGeneration(lease exec.SourceReadLease) uint64 {
 }
 
 func PortalStatementDetached(p *protocolPortal) bool {
-	return p.statementStats == nil || p.statementStats.parent == nil
+	return p.stmtStats.frame == nil || p.stmtStats.frame.parent == nil
 }
 
 func ScopeStatementCounters(s *StatementScope) statistics.StatementCounters {
-	if s.statementStats == nil {
+	if s.stmtStats.frame == nil {
 		return statistics.StatementCounters{}
 	}
-	return s.statementStats.execCounters
+	return s.stmtStats.frame.execCounters
 }

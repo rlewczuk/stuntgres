@@ -37,9 +37,9 @@ func (s *StatementScope) prepareCopyQueryRows(query *parser.Select) (exec.RowRes
 	rows := &protocolCopyQueryRows{scope: s, producer: capture.producer, schema: capture.producer.schema}
 	// The capture is not a registered portal. Keep its genuine executor frame
 	// with COPY's lexical child until actual output and producer close complete.
-	s.statementStats, capture.statementStats = capture.statementStats, nil
-	if s.statementStats != nil {
-		s.statementStats.parent = s.statementStatsParent
+	s.stmtStats.frame, capture.stmtStats.frame = capture.stmtStats.frame, nil
+	if s.stmtStats.frame != nil {
+		s.stmtStats.frame.parent = s.stmtStats.parent
 	}
 	rows.output = exec.NewFinalRows(rows.schema, 0)
 	rows.output.Output = s.Output
@@ -54,9 +54,9 @@ func (s *StatementScope) prepareCopyQueryRows(query *parser.Select) (exec.RowRes
 		if err := s.startAutoExplainPortal(&capture); err != nil {
 			return err
 		}
-		s.autoExplain, capture.autoExplain = capture.autoExplain, nil
-		rows.producer.autoExplain, rows.producer.deferAutoExplain = s.autoExplain, true
-		rows.producer.autoExplainFamily = s.autoExplainFamily
+		s.autoExp.frame, capture.autoExp.frame = capture.autoExp.frame, nil
+		rows.producer.autoExp.frame, rows.producer.deferAutoExplain = s.autoExp.frame, true
+		rows.producer.autoExp.family = s.autoExp.family
 		return nil
 	}()
 	if err != nil {

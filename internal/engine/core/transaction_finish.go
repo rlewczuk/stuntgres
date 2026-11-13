@@ -37,10 +37,10 @@ func (s *StatementScope) Finish(err error) (result error) {
 		s.finishAutoExplain(s.Finished && result == nil)
 		s.autoExplainNoticeContexts = nil
 	}()
-	if f := s.autoExplain; f != nil {
+	if f := s.autoExp.frame; f != nil {
 		f.resume()
 	}
-	if f := s.statementStats; f != nil {
+	if f := s.stmtStats.frame; f != nil {
 		f.finishStart = time.Now()
 	}
 	// COPY includes queued AFTER work and terminal foreign modification hooks.
@@ -99,7 +99,7 @@ func (s *StatementScope) Finish(err error) (result error) {
 			s.authority.RoutineInitialization = exec.RoutineInitialization{}
 		}
 	}()
-	defer func() { s.captureStatementStatsTerminal(s.statementStats) }()
+	defer func() { s.captureStatementStatsTerminal(s.stmtStats.frame) }()
 	// ERROR recovery stops the budget before rollback/root cleanup. Restoring
 	// a positive setting below is not an explicit assignment and cannot rearm it.
 	if err != nil {
@@ -256,7 +256,7 @@ func (s *StatementScope) Finish(err error) (result error) {
 	}
 	var endedTicket *lock.Ticket
 	if t.State == session.TxImplicit && (!t.RetainsTransaction() || err != nil) {
-		s.captureStatementStatsTerminal(s.statementStats)
+		s.captureStatementStatsTerminal(s.stmtStats.frame)
 		captureOwnerStatementStats(t, s)
 		t.Session.Settings.FinishTransaction(err == nil)
 		e.endSerializable(t.Ref, err == nil)

@@ -74,7 +74,7 @@ func (e *Engine) executePreparedCommandLocked(scope *StatementScope, stmt parser
 			evaluationContext = scope.executionContext()
 		}
 		execution.evaluation.Context = observation.Context(evaluationContext)
-	} else if scope.statementStatsDepth != 0 && exec.HasObservation(scope.executionContext()) {
+	} else if scope.stmtStats.depth != 0 && exec.HasObservation(scope.executionContext()) {
 		previous, evaluation := scope.invocationContext, execution.evaluation.Context
 		scope.invocationContext = exec.WithoutObservation(scope.executionContext())
 		execution.evaluation.Context = scope.executionContext()
@@ -404,7 +404,7 @@ func (e *Engine) executePreparedCommandLocked(scope *StatementScope, stmt parser
 			bind := scope.protocolOrZero().bind
 			bind.autoExplainBinding = execution.binding
 			bind.autoExplainBinding.Expressions = execution.expressions
-			bind.autoExplainStatement = stmt
+			bind.autoExp.statement = stmt
 			return scope.installProtocolProducer(queryRoot, source, canonical)
 		}
 		if scope.sqlRoutine.plCapture || scope.sqlRoutine.nestedCursor || scope.sqlRoutine.rows && !parser.HasModifyingCTE(stmt) {

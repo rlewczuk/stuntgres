@@ -179,7 +179,7 @@ func (s *StatementScope) statsCommand() {
 		return
 	}
 	provider := s.Engine().activityProvider()
-	if s.statementStatsDepth == 0 {
+	if s.stmtStats.depth == 0 {
 		s.activityCommand = ids.CommandIdentity{Transaction: s.TxRef, Command: s.CommandID}
 	} else if s.TxRef == (ids.TxRef{}) || s.activityCommand.Transaction == s.TxRef {
 		return

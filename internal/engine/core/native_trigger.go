@@ -32,7 +32,7 @@ func (s *StatementScope) invokeNativeTrigger(d *catalog.Procedure, relation *cat
 	defer leavePolicy()
 	stats := s.beginStatsFunction(p.Procedure, statsFunctionLanguage(d), false)
 	defer func() { s.endStatsFunction(stats, err == nil) }()
-	auto := s.autoExplain
+	auto := s.autoExp.frame
 	ownsInterval := auto != nil && auto.started.IsZero()
 	if ownsInterval {
 		auto.resume()

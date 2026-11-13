@@ -47,7 +47,7 @@ func (s *StatementScope) invokePLTrigger(d *catalog.Procedure, f *proc.PLFrame, 
 	defer func() { s.sqlRoutine.plDiagnostic = previousIdentity }()
 	stats := s.beginStatsFunction(read.Owner().Domain.Ref(read.Epoch(), d.Address()), statsFunctionLanguage(d), false)
 	defer func() { s.endStatsFunction(stats, err == nil) }()
-	auto := s.autoExplain
+	auto := s.autoExp.frame
 	ownsInterval := auto != nil && auto.started.IsZero()
 	if ownsInterval {
 		auto.resume()

@@ -179,10 +179,10 @@ func (e *Engine) executeRuleProgramLocked(scope *StatementScope, stmt parser.Sta
 		return Result{}, nil
 	}
 	scope.statementStatsPlanAccepted()
-	if len(program.Commands) == 0 && scope.statementStats != nil {
+	if len(program.Commands) == 0 && scope.stmtStats.frame != nil {
 		// Rewrite suppression constructed a valid empty program, but no
 		// executor ran. Its empty Result is not an execution completion.
-		scope.statementStats.reported = true
+		scope.stmtStats.frame.reported = true
 	}
 	for i, command := range program.Commands {
 		if err := scope.Op.Context().Err(); err != nil {

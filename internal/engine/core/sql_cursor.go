@@ -53,11 +53,10 @@ type sqlCursor struct {
 	rlsPrograms                                 []*rowSecurityProgram // Admitted clause state and nested source pins.
 	scroll                                      bool
 	cleanupError                                error
-	statementStats                              *statementStatsFrame
+	stmtStats                                   statementStatsState
 	deferStatementStats                         bool
-	autoExplain                                 *autoExplainFrame
+	autoExp                                     autoExplainState
 	deferAutoExplain                            bool
-	autoExplainFamily                           *bool
 	leaves                                      []exec.Leaf
 	locks                                       *exec.LockContext
 	catalog                                     catalog.Read
@@ -78,8 +77,8 @@ type sqlCursor struct {
 // Producer teardown is distinct from disposing an exported result. Typed values
 // and schema own their codecs; no declaration catalog or execution survives.
 func (c *sqlCursor) releaseProducer(ctx context.Context) error {
-	frame := c.statementStats
-	auto := c.autoExplain
+	frame := c.stmtStats.frame
+	auto := c.autoExp.frame
 	auto.resume()
 	var statsStart time.Time
 	if frame != nil {
@@ -141,7 +140,7 @@ func (c *sqlCursor) releaseProducer(ctx context.Context) error {
 		if !c.deferStatementStats {
 			frame.finish(!frame.failed)
 		}
-		c.statementStats = nil
+		c.stmtStats.frame = nil
 	}
 	if auto != nil {
 		auto.pause()
@@ -150,7 +149,7 @@ func (c *sqlCursor) releaseProducer(ctx context.Context) error {
 		if !c.deferAutoExplain {
 			auto.finish(nil, false)
 		}
-		c.autoExplain = nil
+		c.autoExp.frame = nil
 	}
 	return c.cleanupError
 }
@@ -203,11 +202,11 @@ func (r *cursorRegistry) rollback(mark uint64) []*sqlCursor {
 		if c.ordinal <= mark {
 			return false
 		}
-		if c.autoExplain != nil {
-			c.autoExplain.failed = true
+		if c.autoExp.frame != nil {
+			c.autoExp.frame.failed = true
 		}
-		if c.statementStats != nil {
-			c.statementStats.failed = true
+		if c.stmtStats.frame != nil {
+			c.stmtStats.frame.failed = true
 		}
 		return true
 	})
@@ -216,10 +215,10 @@ func disposeSQLCursors(ctx context.Context, cursors []*sqlCursor, scope *Stateme
 	var failure error
 	for _, cursor := range cursors {
 		if scope != nil {
-			scope.captureStatementStatsTerminal(cursor.statementStats)
+			scope.captureStatementStatsTerminal(cursor.stmtStats.frame)
 			cursor.deferAutoExplain = true
-			if cursor.autoExplain != nil {
-				scope.autoExplainCompletions = append(scope.autoExplainCompletions, cursor.autoExplain)
+			if cursor.autoExp.frame != nil {
+				scope.autoExp.completions = append(scope.autoExp.completions, cursor.autoExp.frame)
 			}
 		}
 		alreadyFailed := cursor.Place == exec.CursorFailed
@@ -336,24 +335,24 @@ func (s *StatementScope) installCursor(declaration *parser.DeclareCursor, reques
 	s.takeRowSecurityPrograms(c)
 	r.Entries[name] = c
 	r.ordinal = c.ordinal
-	if s.statementStats != nil && !s.statementStats.utility {
-		c.statementStats, s.statementStats = s.statementStats, nil
-		c.statementStats.parent = nil
-		if !c.statementStats.execStart.IsZero() {
-			c.statementStats.elapsed += time.Since(c.statementStats.execStart)
+	if s.stmtStats.frame != nil && !s.stmtStats.frame.utility {
+		c.stmtStats.frame, s.stmtStats.frame = s.stmtStats.frame, nil
+		c.stmtStats.frame.parent = nil
+		if !c.stmtStats.frame.execStart.IsZero() {
+			c.stmtStats.frame.elapsed += time.Since(c.stmtStats.frame.execStart)
 		}
-		c.statementStats.execStart = time.Time{}
+		c.stmtStats.frame.execStart = time.Time{}
 	}
-	c.autoExplain, s.autoExplain = s.autoExplain, nil
-	c.autoExplainFamily = s.autoExplainFamily
-	if c.autoExplain != nil {
-		for _, renderer := range c.autoExplain.renderers {
+	c.autoExp.frame, s.autoExp.frame = s.autoExp.frame, nil
+	c.autoExp.family = s.autoExp.family
+	if c.autoExp.frame != nil {
+		for _, renderer := range c.autoExp.frame.renderers {
 			if tree := renderer.CommandTree(); tree != nil {
 				tree.Actual = nil
 			}
 		}
 	}
-	c.autoExplain.pause()
+	c.autoExp.frame.pause()
 	keep = true
 	return c, name, nil
 }
@@ -385,11 +384,11 @@ func (c *sqlCursor) motionInput(s *StatementScope) exec.CursorInput {
 	in := exec.CursorInput{Stage: c.stage, Store: c.values, Count: c.count, Offset: c.storeOffset, Width: len(c.schema), Scroll: c.scroll}
 	if !c.promoted {
 		in.Producer = sqlCursorProducer{cursor: c, scope: s, ctx: s.ActivateRuntime(s.executionContext())}
-		if c.autoExplain != nil {
-			in.Producer = sqlCursorProducer{cursor: c, scope: s, ctx: c.autoExplain.observation.Context(s.ActivateRuntime(s.executionContext()))}
+		if c.autoExp.frame != nil {
+			in.Producer = sqlCursorProducer{cursor: c, scope: s, ctx: c.autoExp.frame.observation.Context(s.ActivateRuntime(s.executionContext()))}
 		}
-		if c.statementStats != nil {
-			in.Processed = &c.statementStats.rows
+		if c.stmtStats.frame != nil {
+			in.Processed = &c.stmtStats.frame.rows
 		}
 	}
 	return in
@@ -504,13 +503,13 @@ func (s *StatementScope) fetchCursorPortal(c *sqlCursor, fetch *parser.FetchCurs
 	if c.promoted {
 		return s.fetchHeldCursor(c, fetch)
 	}
-	auto := c.autoExplain
+	auto := c.autoExp.frame
 	auto.resume()
-	previousAuto, previousContext := s.autoExplain, s.invocationContext
-	previousFamily := s.autoExplainFamily
-	s.autoExplainFamily = c.autoExplainFamily
+	previousAuto, previousContext := s.autoExp.frame, s.invocationContext
+	previousFamily := s.autoExp.family
+	s.autoExp.family = c.autoExp.family
 	if auto != nil {
-		s.autoExplain = auto
+		s.autoExp.frame = auto
 		s.invocationContext = auto.observation.Context(s.executionContext())
 	}
 	defer func() {
@@ -518,10 +517,10 @@ func (s *StatementScope) fetchCursorPortal(c *sqlCursor, fetch *parser.FetchCurs
 		if auto != nil {
 			auto.failed = auto.failed || err != nil
 		}
-		s.autoExplain, s.invocationContext = previousAuto, previousContext
-		s.autoExplainFamily = previousFamily
+		s.autoExp.frame, s.invocationContext = previousAuto, previousContext
+		s.autoExp.family = previousFamily
 	}()
-	frame := c.statementStats
+	frame := c.stmtStats.frame
 	previousCounters := s.activateStatementCounters(frame)
 	defer s.restoreStatementCounters(frame, previousCounters)
 	var statsStart time.Time

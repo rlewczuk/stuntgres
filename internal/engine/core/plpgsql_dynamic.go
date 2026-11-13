@@ -147,7 +147,7 @@ func (h *plHost) dynamicCommand(run *proc.PLRun, statement parser.Statement, com
 	defer func() { s.plAtomic = previousAtomic }()
 	identity := s.sqlRoutine.plDiagnostic
 	restore := s.ActivateSQLRoutine(inputs, h.read)
-	s.statementStatsSource = command
+	s.stmtStats.source = command
 	s.sqlRoutine.scalar, s.sqlRoutine.rows, s.sqlRoutine.plPlanning = false, true, true
 	s.sqlRoutine.closedParameters = true
 	s.sqlRoutine.plDiagnostic = identity

@@ -179,7 +179,7 @@ func (e *Engine) executeExplainAnalyze(scope *StatementScope, statement *parser.
 	defer func() { scope.explain, scope.invocationContext = previous, invocation }()
 	defer func() { owner.renderers = nil }()
 	result, err := e.executeDataStatement(scope, statement.Statement, count, importFrame)
-	if frame := scope.statementStats; frame != nil && !frame.utility {
+	if frame := scope.stmtStats.frame; frame != nil && !frame.utility {
 		scope.statementStatsReturned(&result, err)
 	}
 	if err != nil {
@@ -193,10 +193,10 @@ func (e *Engine) executeExplainAnalyze(scope *StatementScope, statement *parser.
 			return Result{}, err
 		}
 	}
-	if frame := scope.statementStats; frame != nil && !frame.utility {
+	if frame := scope.stmtStats.frame; frame != nil && !frame.utility {
 		scope.captureStatementStatsTerminal(frame)
 		frame.finish(true)
-		scope.statementStats = nil
+		scope.stmtStats.frame = nil
 	}
 	var execution time.Duration
 	if options.Summary && !owner.executing.IsZero() {

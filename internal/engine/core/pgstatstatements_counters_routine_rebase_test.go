@@ -44,7 +44,7 @@ func TestPgStatStatementsCountersRoutineRebase(t *testing.T) {
 			// Retain the actual admitted utility owner before root Finish. Read
 			// its lexical scratch through the existing test bridge; do not create
 			// a frame, replace a sink, or add an inspection API for this regression.
-			frame := reflect.ValueOf(core.ScopeSQLRoutineScratch(scope)).FieldByName("statementStats")
+			frame := reflect.ValueOf(core.ScopeSQLRoutineScratch(scope)).FieldByName("stmtStats").FieldByName("frame")
 			if frame.IsNil() || !frame.Elem().FieldByName("admitted").Bool() || frame.Elem().FieldByName("finished").Bool() {
 				t.Fatal("missing live admitted enclosing utility owner")
 			}
@@ -52,7 +52,7 @@ func TestPgStatStatementsCountersRoutineRebase(t *testing.T) {
 			assertBorrowed := func(where string) {
 				t.Helper()
 				scratch := reflect.ValueOf(core.ScopeSQLRoutineScratch(scope))
-				if !scratch.FieldByName("statementStats").IsNil() || scratch.FieldByName("statementStatsParent").Pointer() != parent {
+				if !scratch.FieldByName("stmtStats").FieldByName("frame").IsNil() || scratch.FieldByName("stmtStats").FieldByName("parent").Pointer() != parent {
 					t.Error(where, "lost nil-current-frame/non-nil-borrowed-parent ownership")
 				}
 			}
@@ -85,7 +85,7 @@ func TestPgStatStatementsCountersRoutineRebase(t *testing.T) {
 				t.Fatal(err)
 			}
 			scratch := reflect.ValueOf(core.ScopeSQLRoutineScratch(scope))
-			if scratch.FieldByName("statementStats").Pointer() != parent || !scratch.FieldByName("statementStatsParent").IsNil() {
+			if scratch.FieldByName("stmtStats").FieldByName("frame").Pointer() != parent || !scratch.FieldByName("stmtStats").FieldByName("parent").IsNil() {
 				t.Error("restoration replaced the enclosing frame or invented an ancestor")
 			}
 			want := statistics.StatementCounters{SharedDirtied: 2, WALRecords: 2, WALBytes: 144}

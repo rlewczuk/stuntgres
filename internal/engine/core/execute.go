@@ -30,19 +30,19 @@ func (e *Engine) executeStatement(scope *StatementScope, stmt parser.Statement, 
 	}
 	defer func() { scope.statementStatsReturned(&result, failure) }()
 	defer func() { scope.autoExplainReturned(&result, failure) }()
-	previousAutoStatement := scope.autoExplainStatement
-	scope.autoExplainStatement = stmt
-	defer func() { scope.autoExplainStatement = previousAutoStatement }()
+	previousAutoStatement := scope.autoExp.statement
+	scope.autoExp.statement = stmt
+	defer func() { scope.autoExp.statement = previousAutoStatement }()
 	if statementStatsUtilityStatement(stmt) {
-		previous := scope.statementStatsUtilityBody
-		scope.statementStatsUtilityBody = true
+		previous := scope.stmtStats.utilityBody
+		scope.stmtStats.utilityBody = true
 		defer func() {
 			// A directly contained executor terminates inside this utility;
 			// a retained cursor has transferred its frame and ends elsewhere.
-			if frame := scope.statementStats; frame != nil && !frame.utility {
+			if frame := scope.stmtStats.frame; frame != nil && !frame.utility {
 				scope.captureStatementStatsTerminal(frame)
 			}
-			scope.statementStatsUtilityBody = previous
+			scope.stmtStats.utilityBody = previous
 		}()
 	}
 	if _, ok := stmt.(*parser.AlterSystem); ok {

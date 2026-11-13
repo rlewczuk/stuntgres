@@ -43,72 +43,54 @@ func (s *StatementScope) leaveSQLRoutine() {
 // and restore the suspended caller's manifest, never append to an earlier one.
 // It is balanced on every nested success/error/cancellation, never concurrent.
 type sqlRoutineScratch struct {
-	txRef                     ids.TxRef
-	statementStats            *statementStatsFrame
-	statementStatsParent      *statementStatsFrame
-	statementStatsDepth       int
-	statementStatsUtilityBody bool
-	statementStatsSource      string
-	statementStatsOffset      int
-	statementStatsSpans       []statementStatsSpan
-	statementStatsCompletions []*statementStatsFrame
-	statementStatsMove        statementStatsMove
-	autoExplain               *autoExplainFrame
-	autoExplainFamily         *bool
-	autoExplainCompletions    []*autoExplainFrame
-	autoExplainStatement      parser.Statement
-	snap                      snapshotState
-	command                   ruleCommandScratch
-	mutations                 []StatementMutation
-	activeMutation            int
-	cteInvocation             *exec.CTEInvocation
-	activeViews               []ids.ObjectAddress
-	inheritance               inheritanceScope
-	materialized              *view.MaterializedRefreshScope
-	truncate                  *dml.TruncateScope
-	largeObjectRead           catalog.Read
-	largeObjectOpening        catalog.Read
-	authority                 *exec.Authority
-	routineAuth               AuthorizationView
-	routineDependencies       []catalog.ExpressionDependency
-	expected                  *Description
-	prepared                  preparedRebind
-	admissionWaited           bool
-	sqlRoutine                sqlRoutineDemand
-	inquiry                   inquirySnapshot
-	initialParameters         []sqltype.Usage
-	protocol                  *protocolScope // Swapped as a unit: a nested body starts with no protocol slot.
-	input                     sqltype.InputEnvironment
-	output                    sqltype.OutputEnvironment
-	methods                   plan.PlannerMethods
-	view, partitionView       *visibility.View
-	rlsDataRefs               []ids.ObjectRef // Same lexical snapshot owner as view; not a global source cache.
-	ownWrites                 map[ids.ObjectAddress][]storage.RowVersion
-	ownDeletes                map[ids.ObjectAddress]*visibility.PrivateDeletes
-	domainEvaluation          *exec.Context
-	domainInputCatalog        catalog.Read
-	foreignOwner              *exec.ForeignScanOwner
-	foreignCursor             *sqlCursor
-	presentation              *presentationCaches // Swapped as a unit: a nested body starts with empty caches.
-	identity                  exec.IdentitySnapshot
-	completed                 bool // Nested utility outcome, not root row publication.
-	sessionCompleted          bool
+	txRef               ids.TxRef
+	stmtStats           statementStatsState
+	autoExp             autoExplainState
+	snap                snapshotState
+	command             ruleCommandScratch
+	mutations           []StatementMutation
+	activeMutation      int
+	cteInvocation       *exec.CTEInvocation
+	activeViews         []ids.ObjectAddress
+	inheritance         inheritanceScope
+	materialized        *view.MaterializedRefreshScope
+	truncate            *dml.TruncateScope
+	largeObjectRead     catalog.Read
+	largeObjectOpening  catalog.Read
+	authority           *exec.Authority
+	routineAuth         AuthorizationView
+	routineDependencies []catalog.ExpressionDependency
+	expected            *Description
+	prepared            preparedRebind
+	admissionWaited     bool
+	sqlRoutine          sqlRoutineDemand
+	inquiry             inquirySnapshot
+	initialParameters   []sqltype.Usage
+	protocol            *protocolScope // Swapped as a unit: a nested body starts with no protocol slot.
+	input               sqltype.InputEnvironment
+	output              sqltype.OutputEnvironment
+	methods             plan.PlannerMethods
+	view, partitionView *visibility.View
+	rlsDataRefs         []ids.ObjectRef // Same lexical snapshot owner as view; not a global source cache.
+	ownWrites           map[ids.ObjectAddress][]storage.RowVersion
+	ownDeletes          map[ids.ObjectAddress]*visibility.PrivateDeletes
+	domainEvaluation    *exec.Context
+	domainInputCatalog  catalog.Read
+	foreignOwner        *exec.ForeignScanOwner
+	foreignCursor       *sqlCursor
+	presentation        *presentationCaches // Swapped as a unit: a nested body starts with empty caches.
+	identity            exec.IdentitySnapshot
+	completed           bool // Nested utility outcome, not root row publication.
+	sessionCompleted    bool
 }
 
 func (s *StatementScope) sqlRoutineScratch() sqlRoutineScratch {
 	return sqlRoutineScratch{
-		txRef:          s.TxRef,
-		statementStats: s.statementStats, statementStatsDepth: s.statementStatsDepth, statementStatsSource: s.statementStatsSource,
-		statementStatsParent:      s.statementStatsParent,
-		statementStatsUtilityBody: s.statementStatsUtilityBody,
-		statementStatsOffset:      s.statementStatsOffset,
-		statementStatsSpans:       s.statementStatsSpans,
-		statementStatsCompletions: s.statementStatsCompletions,
-		statementStatsMove:        s.statementStatsMove,
-		autoExplain:               s.autoExplain, autoExplainFamily: s.autoExplainFamily, autoExplainCompletions: s.autoExplainCompletions,
-		autoExplainStatement: s.autoExplainStatement,
-		snap:                 s.snap,
-		command:              s.ruleScratch(), mutations: s.mutations, activeMutation: s.ActiveMutation, cteInvocation: s.cteInvocation,
+		txRef:     s.TxRef,
+		stmtStats: s.stmtStats,
+		autoExp:   s.autoExp,
+		snap:      s.snap,
+		command:   s.ruleScratch(), mutations: s.mutations, activeMutation: s.ActiveMutation, cteInvocation: s.cteInvocation,
 		activeViews: s.ViewCreationOrZero().Active, inheritance: s.Inheritance,
 		materialized: s.MaterializedSlot,
 		truncate:     s.truncateSlot,
@@ -130,15 +112,8 @@ func (s *StatementScope) sqlRoutineScratch() sqlRoutineScratch {
 }
 func (s *StatementScope) installSQLRoutineScratch(c sqlRoutineScratch) {
 	s.installRuleScratch(c.command)
-	s.statementStats, s.statementStatsDepth, s.statementStatsSource = c.statementStats, c.statementStatsDepth, c.statementStatsSource
-	s.statementStatsParent = c.statementStatsParent
-	s.statementStatsUtilityBody = c.statementStatsUtilityBody
-	s.statementStatsOffset = c.statementStatsOffset
-	s.statementStatsSpans = c.statementStatsSpans
-	s.statementStatsCompletions = c.statementStatsCompletions
-	s.statementStatsMove = c.statementStatsMove
-	s.autoExplain, s.autoExplainFamily, s.autoExplainCompletions = c.autoExplain, c.autoExplainFamily, c.autoExplainCompletions
-	s.autoExplainStatement = c.autoExplainStatement
+	s.stmtStats = c.stmtStats
+	s.autoExp = c.autoExp
 	s.snap = c.snap
 	s.mutations, s.ActiveMutation, s.cteInvocation = c.mutations, c.activeMutation, c.cteInvocation
 	s.setActiveViews(c.activeViews)
@@ -221,12 +196,12 @@ func (s *StatementScope) ActivateSQLRoutine(inputs []sqltype.Usage, largeObjectR
 		child.snap.target, child.snap.targets, child.snap.targetAdmission = saved.snap.target, saved.snap.targets, saved.snap.targetAdmission
 	}
 	s.installSQLRoutineScratch(child)
-	s.statementStatsDepth = saved.statementStatsDepth + 1
-	s.statementStatsParent = saved.statementStats
-	if s.statementStatsParent == nil {
-		s.statementStatsParent = saved.statementStatsParent
+	s.stmtStats.depth = saved.stmtStats.depth + 1
+	s.stmtStats.parent = saved.stmtStats.frame
+	if s.stmtStats.parent == nil {
+		s.stmtStats.parent = saved.stmtStats.parent
 	}
-	s.autoExplainFamily = saved.autoExplainFamily
+	s.autoExp.family = saved.autoExp.family
 	s.Input.LockedDomainInput, s.Input.DomainChecks = s, s
 	return func(primary error) error {
 		if s.foreignTablesOrZero().owner != nil {
@@ -256,11 +231,11 @@ func (s *StatementScope) ActivateSQLRoutine(inputs []sqltype.Usage, largeObjectR
 				saved.snap.exportCapture = s.snap.exportCapture
 			}
 		}
-		s.captureStatementStatsTerminal(s.statementStats)
-		childStatistics := s.statementStats
-		childCompletions := s.statementStatsCompletions
+		s.captureStatementStatsTerminal(s.stmtStats.frame)
+		childStatistics := s.stmtStats.frame
+		childCompletions := s.stmtStats.completions
 		s.finishAutoExplain(primary == nil)
-		s.statementStats = nil
+		s.stmtStats.frame = nil
 		s.installSQLRoutineScratch(saved)
 		// Scratch-only activation has no live operation/publication authority.
 		// Restore its immutable frontiers normally without entering a runtime.
@@ -339,14 +314,18 @@ func (s *StatementScope) rebaseRoutineScratch(c sqlRoutineScratch) sqlRoutineScr
 	demand := c.sqlRoutine
 	demand.policy.base, demand.policy.writes, demand.policy.deletes = nil, nil, nil
 	return sqlRoutineScratch{txRef: s.TxRef, input: input, output: output,
-		statementStats: c.statementStats, statementStatsDepth: c.statementStatsDepth, statementStatsSource: c.statementStatsSource, statementStatsOffset: c.statementStatsOffset,
-		statementStatsParent:      c.statementStatsParent,
-		statementStatsUtilityBody: c.statementStatsUtilityBody,
-		statementStatsCompletions: c.statementStatsCompletions,
-		autoExplain:               c.autoExplain, autoExplainFamily: c.autoExplainFamily, autoExplainCompletions: c.autoExplainCompletions,
-		autoExplainStatement: c.autoExplainStatement,
-		statementStatsSpans:  c.statementStatsSpans,
-		snap:                 s.snap,
-		initialParameters:    c.initialParameters, sqlRoutine: demand, expected: c.expected,
+		stmtStats: statementStatsState{
+			frame:       c.stmtStats.frame,
+			parent:      c.stmtStats.parent,
+			depth:       c.stmtStats.depth,
+			utilityBody: c.stmtStats.utilityBody,
+			source:      c.stmtStats.source,
+			offset:      c.stmtStats.offset,
+			spans:       c.stmtStats.spans,
+			completions: c.stmtStats.completions,
+		},
+		autoExp:           c.autoExp,
+		snap:              s.snap,
+		initialParameters: c.initialParameters, sqlRoutine: demand, expected: c.expected,
 		protocol: c.protocol, ownWrites: s.Owner.Writes, ownDeletes: s.Owner.Deletes}
 }

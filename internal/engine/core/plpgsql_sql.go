@@ -49,10 +49,10 @@ func (h *plHost) Command(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 	if checked.Kind == parser.PLPerformSQL {
 		text = "SELECT" + text[len("perform"):]
 	}
-	s.statementStatsSource, s.statementStatsOffset = text, raw.Start.Offset
+	s.stmtStats.source, s.stmtStats.offset = text, raw.Start.Offset
 	diagnostic := proc.PLDiagnosticQuery{Text: text, Offset: raw.Start.Character - 1, Callback: proc.PLSQLCallback}
 	if checked.Kind == parser.PLPerformSQL {
-		s.statementStatsOffset++
+		s.stmtStats.offset++
 		diagnostic.Offset++
 	}
 	failure := func(cause error) error {

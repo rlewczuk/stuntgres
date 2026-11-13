@@ -61,8 +61,8 @@ func (f *autoExplainFrame) pause() {
 // Called under Engine.Mu only after current binding/import/preflight. Sampling
 // is family-local and inherits even a sampled-out parent's decision.
 func (s *StatementScope) beginAutoExplainLocked(statement parser.Statement) (*autoExplainFrame, error) {
-	if s.autoExplain != nil {
-		return s.autoExplain, nil
+	if s.autoExp.frame != nil {
+		return s.autoExp.frame, nil
 	}
 	if exec.InParallelOperation(s.executionContext()) {
 		return nil, nil
@@ -85,14 +85,14 @@ func (s *StatementScope) beginAutoExplainLocked(statement parser.Statement) (*au
 	// Resolving one definition reconciles a detached pre-load image first.
 	_, _ = store.EffectiveDefinitionLocked(s.Engine().Settings, "auto_explain.log_min_duration")
 	minimum := store.TypedValue("auto_explain.log_min_duration").Number
-	if s.autoExplainFamily == nil {
+	if s.autoExp.family == nil {
 		selected := minimum >= 0 && autoExplainSample(store.TypedValue("auto_explain.sample_rate").Number, rand.Float64)
-		s.autoExplainFamily = &autoExplainDecisions[0]
+		s.autoExp.family = &autoExplainDecisions[0]
 		if selected {
-			s.autoExplainFamily = &autoExplainDecisions[1]
+			s.autoExp.family = &autoExplainDecisions[1]
 		}
 	}
-	if minimum < 0 || !*s.autoExplainFamily || s.statementStatsDepth != 0 && !store.TypedValue("auto_explain.log_nested_statements").Boolean {
+	if minimum < 0 || !*s.autoExp.family || s.stmtStats.depth != 0 && !store.TypedValue("auto_explain.log_nested_statements").Boolean {
 		return nil, nil
 	}
 	f := &autoExplainFrame{minimum: time.Duration(minimum) * time.Millisecond, parameterLimit: int(store.TypedValue("auto_explain.log_parameter_max_length").Number)}
@@ -108,14 +108,14 @@ func (s *StatementScope) beginAutoExplainLocked(statement parser.Statement) (*au
 		f.severity = "DEBUG"
 	}
 	f.source = s.Op.OriginalSQL
-	if s.statementStatsSource != "" {
-		f.source = s.statementStatsSource
+	if s.stmtStats.source != "" {
+		f.source = s.stmtStats.source
 	} else if s.sqlRoutine.definition != nil {
 		f.source = s.sqlRoutine.definition.Source
 	}
 	f.context = s.currentPLContext()
-	s.autoExplain = f
-	f.primary = s.autoExplainStatement
+	s.autoExp.frame = f
+	f.primary = s.autoExp.statement
 	if f.primary == nil {
 		f.primary = statement
 	}
@@ -185,7 +185,7 @@ func autoExplainParameters(ctx context.Context, values []sqltype.Value, limit in
 }
 
 func (s *StatementScope) autoExplainReturned(result *Result, err error) {
-	f := s.autoExplain
+	f := s.autoExp.frame
 	if f == nil || f.returned {
 		return
 	}
@@ -230,12 +230,12 @@ func (f *autoExplainFrame) finish(op *session.Operation, success bool) {
 	op.EmitNotice(f.level, sqlstate.Error{Severity: f.severity, SeverityUnlocalized: f.severity, Code: code, Message: message, Context: f.context})
 }
 func (s *StatementScope) finishAutoExplain(success bool) {
-	for _, f := range s.autoExplainCompletions {
+	for _, f := range s.autoExp.completions {
 		s.finishAutoExplainFrame(f, success)
 	}
-	s.autoExplainCompletions = nil
-	s.finishAutoExplainFrame(s.autoExplain, success)
-	s.autoExplain, s.autoExplainFamily = nil, nil
+	s.autoExp.completions = nil
+	s.finishAutoExplainFrame(s.autoExp.frame, success)
+	s.autoExp.frame, s.autoExp.family = nil, nil
 }
 
 // Automatic diagnostics already own their complete live traceback. Mark the
@@ -285,10 +285,10 @@ func (r *autoExplainRows) Close() error {
 }
 
 func (s *StatementScope) autoExplainObservation() *exec.Observation {
-	if s.autoExplain == nil {
+	if s.autoExp.frame == nil {
 		return nil
 	}
-	return s.autoExplain.observation
+	return s.autoExp.frame.observation
 }
 func (s *StatementScope) recordAutoExplainWrite(count int64) {
 	s.autoExplainObservation().RecordWrite(count)

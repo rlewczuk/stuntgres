@@ -6,7 +6,7 @@ import "stuntgres/internal/engine/exec"
 // This test-only seam neither reserves records nor constructs another binding.
 func AutoExplainDMLRecordsForTest(scope *StatementScope) (automatic, explicit []*exec.DMLObservation, rootsShared bool) {
 	rootsShared = true
-	if frame := scope.autoExplain; frame != nil {
+	if frame := scope.autoExp.frame; frame != nil {
 		for _, renderer := range frame.renderers {
 			if renderer.DML != nil {
 				automatic = append(automatic, renderer.DML)

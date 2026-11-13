@@ -485,7 +485,7 @@ func (s *StatementScope) execute(stmt parser.Statement, count int, importFrame F
 			return Result{}, missingSQLPrepared(execute.Name.Text)
 		}
 		stmt = entry.Body
-		s.statementStatsSource = entry.Source
+		s.stmtStats.source = entry.Source
 		s.Expected = &entry.Description
 		count = entry.Description.Parameters.Count
 		_, copyBody := stmt.(*parser.Copy)

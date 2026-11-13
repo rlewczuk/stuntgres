@@ -151,9 +151,9 @@ func (s *StatementScope) openPLCursor(run *proc.PLRun, f *proc.PLFrame, in *proc
 	}
 	restore := s.ActivateSQLRoutine(inputs, read)
 	defer func() { err = restore(err) }()
-	s.statementStatsSource = command
+	s.stmtStats.source = command
 	if !dynamic {
-		s.statementStatsOffset = queryStart.Offset
+		s.stmtStats.offset = queryStart.Offset
 	}
 	if !dynamic {
 		s.sqlRoutine.lexical = f
@@ -336,11 +336,11 @@ func (s *StatementScope) forPLCursor(d *catalog.Procedure, run *proc.PLRun, f *p
 		r := PayloadOf(s.Op.Session).Cursors
 		if r.Entries[name] == cursor {
 			delete(r.Entries, name)
-			if err != nil && cursor.statementStats != nil {
-				cursor.statementStats.failed = true
+			if err != nil && cursor.stmtStats.frame != nil {
+				cursor.stmtStats.frame.failed = true
 			}
-			s.captureStatementStatsTerminal(cursor.statementStats)
-			auto := cursor.autoExplain
+			s.captureStatementStatsTerminal(cursor.stmtStats.frame)
+			auto := cursor.autoExp.frame
 			cursor.deferAutoExplain = true
 			cleanupErr := cursor.dispose(context.WithoutCancel(s.executionContext()))
 			s.finishAutoExplainFrame(auto, err == nil && cleanupErr == nil)
@@ -441,8 +441,8 @@ func (s *StatementScope) evaluatePLArgumentRow(f *proc.PLFrame, in *proc.PLCurso
 	defer func() { err = restore(err) }()
 	s.sqlRoutine.lexical, s.sqlRoutine.plArgumentRow = f, true
 	if enabled, _ := s.statementStatsPolicy(false); enabled {
-		source := plCursorArgumentDiagnostic(f.Program, in, raw, &s.statementStatsSpans)
-		s.statementStatsSource = source.Text
+		source := plCursorArgumentDiagnostic(f.Program, in, raw, &s.stmtStats.spans)
+		s.stmtStats.source = source.Text
 	}
 	result, err := s.executePLExpressionQuery(f, in.ArgumentQuery, nil)
 	if err != nil {

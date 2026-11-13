@@ -8,19 +8,19 @@ import (
 // A Bind owns the live accepted SELECT graph, but neither samples nor creates
 // an observer. First Execute captures current settings against that same graph.
 func (s *StatementScope) startAutoExplainPortal(p *protocolPortal) error {
-	if p.autoExplainStatement == nil {
+	if p.autoExp.statement == nil {
 		return nil
 	}
 	e := s.Engine()
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	previousSource := s.statementStatsSource
+	previousSource := s.stmtStats.source
 	if p.Entry.Source != "" {
-		s.statementStatsSource = p.Entry.Source
+		s.stmtStats.source = p.Entry.Source
 	}
-	defer func() { s.statementStatsSource = previousSource }()
-	f, err := s.beginAutoExplainLocked(p.autoExplainStatement)
-	p.autoExplainFamily = s.autoExplainFamily
+	defer func() { s.stmtStats.source = previousSource }()
+	f, err := s.beginAutoExplainLocked(p.autoExp.statement)
+	p.autoExp.family = s.autoExp.family
 	if err != nil || f == nil {
 		return err
 	}
@@ -37,9 +37,9 @@ func (s *StatementScope) startAutoExplainPortal(p *protocolPortal) error {
 	observation.SetForeignOptions(catalog.ForeignExplainOptions{Costs: true, Verbose: f.options.Verbose}, f.options.Structured())
 	f.observation = observation
 	execution := preparedCommandExecution{binding: p.autoExplainBinding, queryRoot: p.producer.Root, expressions: p.autoExplainBinding.Expressions, auth: p.producer.routineAuth}
-	renderer, tree, err := e.captureExecutedPlanLocked(s, p.autoExplainStatement, &execution, observation, f.options, nil, nil)
+	renderer, tree, err := e.captureExecutedPlanLocked(s, p.autoExp.statement, &execution, observation, f.options, nil, nil)
 	if err != nil {
-		s.autoExplain = nil
+		s.autoExp.frame = nil
 		f.finish(nil, false)
 		return err
 	}
@@ -49,6 +49,6 @@ func (s *StatementScope) startAutoExplainPortal(p *protocolPortal) error {
 		tree.Actual = nil
 	}
 	f.renderers = append(f.renderers, renderer)
-	p.autoExplain, s.autoExplain = f, nil
+	p.autoExp.frame, s.autoExp.frame = f, nil
 	return nil
 }

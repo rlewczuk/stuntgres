@@ -46,15 +46,15 @@ type statementStatsSpan struct {
 }
 
 func (s *StatementScope) statementStatsLocation(position int) int {
-	if len(s.statementStatsSpans) != 0 {
-		for _, span := range s.statementStatsSpans {
+	if len(s.stmtStats.spans) != 0 {
+		for _, span := range s.stmtStats.spans {
 			if position >= span.start && position < span.end {
 				return span.output + position - span.start
 			}
 		}
 		return -1
 	}
-	return position - s.statementStatsOffset
+	return position - s.stmtStats.offset
 }
 
 func optimizableStatement(statement parser.Statement) bool {
@@ -76,7 +76,7 @@ func statementStatsUtilityStatement(statement parser.Statement) bool {
 }
 
 func (s *StatementScope) statementStatsPolicy(utility bool) (enabled, planning bool) {
-	return s.statementStatsPolicyAt(utility, s.statementStatsDepth == 0)
+	return s.statementStatsPolicyAt(utility, s.stmtStats.depth == 0)
 }
 
 func (s *StatementScope) statementStatsPolicyAt(utility, topLevel bool) (enabled, planning bool) {
@@ -110,7 +110,7 @@ func statementStatsUtilityRequiresBinding(statement parser.Statement) bool {
 	return statementStatsUtilityChild(statement) != nil
 }
 func (s *StatementScope) beginStatementStatsLocked(statement parser.Statement, b *analyze.Binding, userID uint32) {
-	frame := s.statementStats
+	frame := s.stmtStats.frame
 	if frame != nil && frame.admitted {
 		return
 	}
@@ -126,8 +126,8 @@ func (s *StatementScope) beginStatementStatsLocked(statement parser.Statement, b
 			// Utility suppression never promotes its actual executor to a
 			// top-level query. track=all may still admit that nested child.
 			statement, utility = child, false
-			s.statementStatsDepth++
-			defer func() { s.statementStatsDepth-- }()
+			s.stmtStats.depth++
+			defer func() { s.stmtStats.depth-- }()
 		}
 	}
 	if frame == nil {
@@ -136,12 +136,12 @@ func (s *StatementScope) beginStatementStatsLocked(statement parser.Statement, b
 			return
 		}
 		frame = &statementStatsFrame{store: s.Engine().Cluster.StatementStatistics, session: s.Op.Session, planning: planning, utility: utility,
-			key: statistics.StatementKey{UserID: userID, DatabaseID: uint32(s.Engine().Catalog.DatabaseAddress().ObjectID), TopLevel: s.statementStatsDepth == 0}}
-		frame.parent = s.statementStatsParent
+			key: statistics.StatementKey{UserID: userID, DatabaseID: uint32(s.Engine().Catalog.DatabaseAddress().ObjectID), TopLevel: s.stmtStats.depth == 0}}
+		frame.parent = s.stmtStats.parent
 		if utility {
 			frame.execStart = time.Now()
 		}
-		s.statementStats = frame
+		s.stmtStats.frame = frame
 	}
 	if utility && statementStatsUtilityRequiresBinding(statement) && b == nil {
 		// The utility hook precedes analysis. Retain its real start/policy,
@@ -184,16 +184,16 @@ func (s *StatementScope) beginStatementStatsLocked(statement parser.Statement, b
 		}
 	}
 	source := s.Op.OriginalSQL
-	if s.statementStatsSource != "" {
-		source = s.statementStatsSource
+	if s.stmtStats.source != "" {
+		source = s.stmtStats.source
 	} else if s.sqlRoutine.definition != nil {
 		source = s.sqlRoutine.definition.Source
 	}
-	if s.statementStatsOffset != 0 || len(s.statementStatsSpans) != 0 {
-		if len(s.statementStatsSpans) != 0 {
+	if s.stmtStats.offset != 0 || len(s.stmtStats.spans) != 0 {
+		if len(s.stmtStats.spans) != 0 {
 			anchor = 0
 		} else {
-			anchor -= s.statementStatsOffset
+			anchor -= s.stmtStats.offset
 		}
 		for i := range jumble.Locations {
 			jumble.Locations[i] = s.statementStatsLocation(jumble.Locations[i])
@@ -210,7 +210,7 @@ func (s *StatementScope) beginStatementStatsLocked(statement parser.Statement, b
 	now := time.Now()
 	key := frame.key
 	key.QueryID = jumble.QueryID()
-	if s.statementStatsDepth == 0 && s.Op.CommandAdmission {
+	if s.stmtStats.depth == 0 && s.Op.CommandAdmission {
 		s.Engine().activityProvider().ActivityQueryID(s.Op.Session.SessionToken, s.activityCommandIdentity(), key.QueryID)
 	}
 	prospective := key
@@ -242,14 +242,14 @@ func (s *StatementScope) beginUtilityStatementStats(statement parser.Statement) 
 	return nil
 }
 func (s *StatementScope) statementStatsPlanStart() {
-	f := s.statementStats
+	f := s.stmtStats.frame
 	if f != nil && !f.utility && f.planning && f.planStart.IsZero() && !f.planBuilt {
 		f.planStart = time.Now()
 	}
 }
 
 func (s *StatementScope) statementStatsPlanBuilt() {
-	f := s.statementStats
+	f := s.stmtStats.frame
 	if f == nil || f.utility || f.planBuilt {
 		return
 	}
@@ -261,7 +261,7 @@ func (s *StatementScope) statementStatsPlanBuilt() {
 }
 
 func (s *StatementScope) statementStatsPlanAccepted() {
-	f := s.statementStats
+	f := s.stmtStats.frame
 	if f == nil || f.utility || !f.planBuilt || f.planAccepted {
 		return
 	}
@@ -277,16 +277,16 @@ func (s *StatementScope) statementStatsPlanAccepted() {
 // A later Execute constructs its own executable program under current admission.
 func (s *StatementScope) transferStatementStatsPlanningBind(bind *protocolPortal) {
 	s.statementStatsPlanAccepted()
-	bind.statementStats, s.statementStats = s.statementStats, nil
-	if bind.statementStats != nil {
-		bind.statementStats.parent = nil
+	bind.stmtStats.frame, s.stmtStats.frame = s.stmtStats.frame, nil
+	if bind.stmtStats.frame != nil {
+		bind.stmtStats.frame.parent = nil
 	}
-	if frame := bind.statementStats; frame != nil {
+	if frame := bind.stmtStats.frame; frame != nil {
 		frame.execStart = time.Time{}
 	}
 }
 func (s *StatementScope) statementStatsReturned(result *Result, err error) {
-	f := s.statementStats
+	f := s.stmtStats.frame
 	if f == nil {
 		return
 	}
@@ -327,25 +327,25 @@ func (s *StatementScope) statementStatsReturned(result *Result, err error) {
 	}
 }
 func (s *StatementScope) finishStatementStats(success bool) {
-	for _, completed := range s.statementStatsCompletions {
+	for _, completed := range s.stmtStats.completions {
 		completed.finish(success)
 	}
-	s.statementStatsCompletions = nil
-	if f := s.statementStats; f != nil && !f.finishStart.IsZero() {
+	s.stmtStats.completions = nil
+	if f := s.stmtStats.frame; f != nil && !f.finishStart.IsZero() {
 		f.elapsed += time.Since(f.finishStart)
 		f.finishStart = time.Time{}
 	}
-	s.captureStatementStatsTerminal(s.statementStats)
-	s.statementStats.finish(success)
-	s.statementStats = nil
+	s.captureStatementStatsTerminal(s.stmtStats.frame)
+	s.stmtStats.frame.finish(success)
+	s.stmtStats.frame = nil
 }
 
 func discardStatementStatsPortals(t *session.TransactionOwner) {
 	payload := PayloadOf(t.Session)
 	if payload != nil && payload.Cursors != nil {
 		for _, cursor := range payload.Cursors.Entries {
-			if cursor.tx == t.Ref && cursor.statementStats != nil {
-				cursor.statementStats.failed = true
+			if cursor.tx == t.Ref && cursor.stmtStats.frame != nil {
+				cursor.stmtStats.frame.failed = true
 			}
 		}
 	}
@@ -353,8 +353,8 @@ func discardStatementStatsPortals(t *session.TransactionOwner) {
 		return
 	}
 	for _, binding := range payload.PreparedSQL.Bindings() {
-		if p := protocolPortalOf(binding); p != nil && p.Transaction == t.Ref && p.statementStats != nil {
-			p.statementStats.failed = true
+		if p := protocolPortalOf(binding); p != nil && p.Transaction == t.Ref && p.stmtStats.frame != nil {
+			p.stmtStats.frame.failed = true
 		}
 	}
 }

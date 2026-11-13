@@ -172,9 +172,9 @@ func (e *Engine) PrepareCTECommandsLocked(scope *StatementScope, statement parse
 // Enter held; execute only already prepared commands with the original stage.
 func (e *Engine) ExecutePreparedCTECommandsLocked(scope *StatementScope, statement parser.Statement, prepared *PreparedCTEProgram, parameters []sqltype.Value, creationStage *CatalogStage, creationDescriptor *catalog.Relation) (result Result, failure error) {
 	b, auth, commands := prepared.binding, prepared.auth, prepared.commands
-	previousAutoStatement := scope.autoExplainStatement
-	scope.autoExplainStatement = statement
-	defer func() { scope.autoExplainStatement = previousAutoStatement }()
+	previousAutoStatement := scope.autoExp.statement
+	scope.autoExp.statement = statement
+	defer func() { scope.autoExp.statement = previousAutoStatement }()
 	scope.ActiveMutation = prepared.MainMutation
 	scope.installRuleScratch(prepared.MainScratch)
 	if prepared.main.authority != nil {

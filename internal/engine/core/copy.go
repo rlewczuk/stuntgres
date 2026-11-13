@@ -45,9 +45,9 @@ func (s *StatementScope) copyProtocol(syntax *parser.Copy, source io.Reader, des
 		result := Result{Count: count, UtilityRows: count}
 		s.statementStatsReturned(&result, err)
 	}()
-	previousUtility := s.statementStatsUtilityBody
-	s.statementStatsUtilityBody = true
-	defer func() { s.statementStatsUtilityBody = previousUtility }()
+	previousUtility := s.stmtStats.utilityBody
+	s.stmtStats.utilityBody = true
+	defer func() { s.stmtStats.utilityBody = previousUtility }()
 	if err = s.beginProtocolSimplePortal(); err != nil {
 		return 0, err
 	}
@@ -71,18 +71,18 @@ func (s *StatementScope) copyProtocol(syntax *parser.Copy, source io.Reader, des
 		// COPY analyzes and executes a genuine nested SELECT. Only statistics
 		// ownership changes here: protocol, source, snapshot and execution
 		// scratch retain their existing stream lifetime.
-		parent, depth, utilityBody := s.statementStats, s.statementStatsDepth, s.statementStatsUtilityBody
-		ancestor := s.statementStatsParent
+		parent, depth, utilityBody := s.stmtStats.frame, s.stmtStats.depth, s.stmtStats.utilityBody
+		ancestor := s.stmtStats.parent
 		if parent != nil {
-			s.statementStatsParent = parent
+			s.stmtStats.parent = parent
 		}
-		s.statementStats, s.statementStatsDepth, s.statementStatsUtilityBody = nil, depth+1, false
+		s.stmtStats.frame, s.stmtStats.depth, s.stmtStats.utilityBody = nil, depth+1, false
 		var rows exec.RowResult
 		completed := false
 		defer func() {
 			defer func() {
-				s.statementStats, s.statementStatsDepth, s.statementStatsUtilityBody = parent, depth, utilityBody
-				s.statementStatsParent = ancestor
+				s.stmtStats.frame, s.stmtStats.depth, s.stmtStats.utilityBody = parent, depth, utilityBody
+				s.stmtStats.parent = ancestor
 			}()
 			if rows != nil {
 				closeErr := rows.Close()
@@ -90,8 +90,8 @@ func (s *StatementScope) copyProtocol(syntax *parser.Copy, source io.Reader, des
 					err = closeErr
 				}
 			}
-			s.captureStatementStatsTerminal(s.statementStats)
-			s.statementStats.finish(completed && err == nil)
+			s.captureStatementStatsTerminal(s.stmtStats.frame)
+			s.stmtStats.frame.finish(completed && err == nil)
 		}()
 		rows, err = s.prepareCopyQueryRows(syntax.Query)
 		if err != nil {

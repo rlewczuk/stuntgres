@@ -15,9 +15,9 @@ import (
 // Events are delivered once at their actual owner, inclusively to active
 // lexical ancestors. Child completion never merges a vector a second time.
 func (s *StatementScope) recordStatementCounters(v statistics.StatementCounters) {
-	f := s.statementStats
+	f := s.stmtStats.frame
 	if f == nil {
-		f = s.statementStatsParent
+		f = s.stmtStats.parent
 	}
 	for ; f != nil; f = f.parent {
 		if f.finished {
@@ -34,13 +34,13 @@ func (s *StatementScope) recordStatementCounters(v statistics.StatementCounters)
 // Retained executors borrow only the currently active enclosing sink. Never
 // retain lexical ancestry across suspension or producer transfer.
 func (s *StatementScope) activateStatementCounters(f *statementStatsFrame) *statementStatsFrame {
-	previous := s.statementStats
+	previous := s.stmtStats.frame
 	if f != nil && f != previous {
 		f.parent = previous
 		if f.parent == nil {
-			f.parent = s.statementStatsParent
+			f.parent = s.stmtStats.parent
 		}
-		s.statementStats = f
+		s.stmtStats.frame = f
 	}
 	return previous
 }
@@ -48,7 +48,7 @@ func (s *StatementScope) activateStatementCounters(f *statementStatsFrame) *stat
 func (s *StatementScope) restoreStatementCounters(f, previous *statementStatsFrame) {
 	if f != nil && f != previous {
 		f.parent = nil
-		s.statementStats = previous
+		s.stmtStats.frame = previous
 	}
 }
 
@@ -93,20 +93,20 @@ type statementStatsMove struct {
 }
 
 func (h *statementHost) BeginUpdateMove(destination ids.ObjectRef) {
-	h.scope().statementStatsMove = statementStatsMove{destination: destination}
+	h.scope().stmtStats.move = statementStatsMove{destination: destination}
 }
 
 func (h *statementHost) EndUpdateMove() {
 	s := h.scope()
-	s.recordStatementCounters(s.statementStatsMove.deletion)
-	s.statementStatsMove = statementStatsMove{}
+	s.recordStatementCounters(s.stmtStats.move.deletion)
+	s.stmtStats.move = statementStatsMove{}
 }
 
 func (s *StatementScope) acceptedStatementDeletion(ref ids.ObjectRef, old storage.RowVersion, moved bool) error {
-	if !moved || s.statementStatsMove.destination == (ids.ObjectRef{}) {
+	if !moved || s.stmtStats.move.destination == (ids.ObjectRef{}) {
 		return s.acceptedStatementMutation(ref, &old, nil)
 	}
-	if s.statementStats == nil && s.statementStatsParent == nil {
+	if s.stmtStats.frame == nil && s.stmtStats.parent == nil {
 		return nil
 	}
 	image, err := statementMutationImage(s.Op.Context(), &old, nil)
@@ -115,23 +115,23 @@ func (s *StatementScope) acceptedStatementDeletion(ref ids.ObjectRef, old storag
 	}
 	read := s.Engine().PrivateCatalogLocked(s.PendingCatalog())
 	relation, _ := read.Relation(ref.Address)
-	s.statementStatsMove.oldImage = image
-	s.statementStatsMove.deletion = statementMutationCounters(read, relation, image)
+	s.stmtStats.move.oldImage = image
+	s.stmtStats.move.deletion = statementMutationCounters(read, relation, image)
 	return nil
 }
 
 func (s *StatementScope) recordStatementInsert(ref ids.ObjectRef, counters statistics.StatementCounters) {
 	s.recordStatementCounters(counters)
-	if s.statementStatsMove.destination == ref {
-		s.statementStatsMove.oldImage = 0
-		s.statementStatsMove.deletion = statistics.StatementCounters{}
+	if s.stmtStats.move.destination == ref {
+		s.stmtStats.move.oldImage = 0
+		s.stmtStats.move.deletion = statistics.StatementCounters{}
 	}
 }
 
 // Caller holds the canonical accepted mutation window, never a candidate or
 // command-result count. RowAllocation reads immutable type/NULL shape only.
 func (s *StatementScope) acceptedStatementMutation(ref ids.ObjectRef, old, next *storage.RowVersion) error {
-	if s.statementStats == nil && s.statementStatsParent == nil {
+	if s.stmtStats.frame == nil && s.stmtStats.parent == nil {
 		return nil
 	}
 	image, err := statementMutationImage(s.Op.Context(), old, next)
@@ -148,7 +148,7 @@ func (s *StatementScope) acceptedStatementMutation(ref ids.ObjectRef, old, next 
 // rounding is retained even though the scalar vector is merged only once.
 func (s *StatementScope) statementMutationBatch(ref ids.ObjectRef, old, next []storage.RowVersion) (statistics.StatementCounters, error) {
 	var total statistics.StatementCounters
-	if s.statementStats == nil && s.statementStatsParent == nil {
+	if s.stmtStats.frame == nil && s.stmtStats.parent == nil {
 		return total, nil
 	}
 	read := s.Engine().PrivateCatalogLocked(s.PendingCatalog())
@@ -162,8 +162,8 @@ func (s *StatementScope) statementMutationBatch(ref ids.ObjectRef, old, next []s
 		if err != nil {
 			return statistics.StatementCounters{}, err
 		}
-		if old == nil && len(next) == 1 && s.statementStatsMove.destination == ref {
-			image += s.statementStatsMove.oldImage
+		if old == nil && len(next) == 1 && s.stmtStats.move.destination == ref {
+			image += s.stmtStats.move.oldImage
 		}
 		total.Add(statementMutationCounters(read, relation, image))
 	}

@@ -115,8 +115,8 @@ func (s *StatementScope) evaluatePLExpression(f *proc.PLFrame, statement *parser
 		defer func() { s.expressionLive = node.parent; *node = plExpressionLive{} }()
 	}
 	s.sqlRoutine.lexical = f
-	s.statementStatsSource = parser.PLExpressionSource(f.Program.Source, span.Start, span.End)
-	s.statementStatsOffset = span.Start.Offset
+	s.stmtStats.source = parser.PLExpressionSource(f.Program.Source, span.Start, span.End)
+	s.stmtStats.offset = span.Start.Offset
 	result, err := s.executePLExpressionQuery(f, statement, assignment)
 	if err != nil {
 		return value, usage, false, err

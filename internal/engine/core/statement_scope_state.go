@@ -39,6 +39,25 @@ type snapshotState struct {
 	targetAdmission  bool // Actual snapshotPhase command, not CTE bookkeeping.
 }
 
+type statementStatsState struct {
+	frame       *statementStatsFrame
+	parent      *statementStatsFrame // Borrowed only during active lexical nesting.
+	depth       int
+	utilityBody bool // Current typed utility execution, excluding command-end transaction cleanup.
+	source      string
+	offset      int
+	spans       []statementStatsSpan
+	completions []*statementStatsFrame
+	move        statementStatsMove
+}
+
+type autoExplainState struct {
+	frame       *autoExplainFrame
+	family      *bool
+	completions []*autoExplainFrame
+	statement   parser.Statement
+}
+
 // StatementScope serializes one session's statement, from parsing through Finish.
 // Binding uses current resolution metadata; data consumers explicitly acquire a
 // policy-selected committed view. Writes stage effects here, never in storage.
@@ -57,19 +76,8 @@ type StatementScope struct {
 	cteInvocation             *exec.CTEInvocation
 	self                      *StatementScope
 	statsFunction             *statsFunctionFrame
-	statementStats            *statementStatsFrame
-	statementStatsParent      *statementStatsFrame // Borrowed only during active lexical nesting.
-	statementStatsDepth       int
-	statementStatsUtilityBody bool // Current typed utility execution, excluding command-end transaction cleanup.
-	statementStatsSource      string
-	statementStatsOffset      int
-	statementStatsSpans       []statementStatsSpan
-	statementStatsCompletions []*statementStatsFrame
-	statementStatsMove        statementStatsMove
-	autoExplain               *autoExplainFrame
-	autoExplainFamily         *bool
-	autoExplainCompletions    []*autoExplainFrame
-	autoExplainStatement      parser.Statement
+	stmtStats                 statementStatsState
+	autoExp                   autoExplainState
 	autoExplainNoticeContexts map[int]sqlstate.Error
 	statsPopulation           statistics.Ledger
 	Owner                     *session.TransactionOwner

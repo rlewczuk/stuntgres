@@ -342,7 +342,7 @@ func (s *StatementScope) executeControl(control *parser.TransactionControl, coun
 	}
 	// PostgreSQL's utility hook returns before command-end role/GUC cleanup.
 	// Retain that genuine acceptance-phase actor while native performs teardown.
-	s.captureStatementStatsTerminal(s.statementStats)
+	s.captureStatementStatsTerminal(s.stmtStats.frame)
 	e := s.Engine()
 	if !s.Op.CommandAdmission {
 		s.Op.SnapshotNoticeThreshold()

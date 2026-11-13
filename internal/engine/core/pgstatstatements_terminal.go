@@ -14,7 +14,7 @@ import (
 // settings callback runs below the collector lock. A failed decision passes the
 // current principal, preserving normalization admission without a successful phase.
 func (s *StatementScope) AdmitUtilityStatementStatsLocked(statement parser.Statement, target authorization.PrincipalRef) {
-	frame := s.statementStats
+	frame := s.stmtStats.frame
 	if frame == nil || frame.admitted {
 		return
 	}
@@ -39,8 +39,8 @@ func (s *StatementScope) captureStatementStatsTerminal(frame *statementStatsFram
 	if s.Op.Restricted == nil && s.ForeignActionAuth != nil {
 		user = s.ForeignActionAuth.State.CurrentUser
 	}
-	topLevel := s.statementStatsDepth == 0
-	if !frame.utility && s.statementStatsUtilityBody {
+	topLevel := s.stmtStats.depth == 0
+	if !frame.utility && s.stmtStats.utilityBody {
 		topLevel = false
 	}
 	enabled := true
@@ -92,14 +92,14 @@ func captureOwnerStatementStats(t *session.TransactionOwner, scope *StatementSco
 	if payload.Cursors != nil {
 		for _, cursor := range payload.Cursors.Entries {
 			if cursor.tx == t.Ref {
-				capture(cursor.statementStats)
+				capture(cursor.stmtStats.frame)
 			}
 		}
 	}
 	if payload.PreparedSQL != nil {
 		for _, binding := range payload.PreparedSQL.Bindings() {
 			if portal := protocolPortalOf(binding); portal != nil && portal.Transaction == t.Ref {
-				capture(portal.statementStats)
+				capture(portal.stmtStats.frame)
 			}
 		}
 	}
