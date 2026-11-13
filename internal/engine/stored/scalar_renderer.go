@@ -181,66 +181,6 @@ func (r ScalarRenderer) SQL(ctx context.Context, view catalog.Read, node expr.Ex
 		}
 		r.record(n.Origin)
 		return catalog.QuoteIdentifier(r.Owner.Columns[n.Slot].Name), nil
-	case plan.InstalledAutoincExpr:
-		return r.ScalarFunctionSQL(ctx, view, node)
-	case plan.InstalledPgstattupleStatsExpr:
-		return r.ScalarFunctionSQL(ctx, view, node)
-	case plan.InstalledPgPrewarmExpr:
-		return r.ScalarFunctionSQL(ctx, view, node)
-	case plan.InstalledPgFreespaceExpr:
-		return r.ScalarFunctionSQL(ctx, view, node)
-	case plan.InstalledPgBuffercacheEvictionExpr:
-		return r.ScalarFunctionSQL(ctx, view, node)
-	case plan.InstalledPgBuffercacheAggregateExpr:
-		return r.ScalarFunctionSQL(ctx, view, node)
-	case plan.InstalledPgvisibilityExpr:
-		return r.ScalarFunctionSQL(ctx, view, node)
-	case plan.InstalledPgsurgeryExpr:
-		return r.ScalarFunctionSQL(ctx, view, node)
-	case plan.InstalledDblinkConnectionExpr:
-		return r.ScalarFunctionSQL(ctx, view, node)
-	case plan.InstalledDblinkBuildSQLDeleteExpr:
-		return r.ScalarFunctionSQL(ctx, view, node)
-	case plan.InstalledDblinkBuildSQLInsertExpr:
-		return r.ScalarFunctionSQL(ctx, view, node)
-	case plan.InstalledDblinkBuildSQLUpdateExpr:
-		return r.ScalarFunctionSQL(ctx, view, node)
-	case plan.InstalledPgstattupleExpr:
-		return r.ScalarFunctionSQL(ctx, view, node)
-	case plan.InstalledPageinspectExpr:
-		return r.ScalarFunctionSQL(ctx, view, node)
-	case plan.InstalledAmcheckExpr:
-		return r.ScalarFunctionSQL(ctx, view, node)
-	case plan.InsertUsernameExpr:
-		return r.ScalarFunctionSQL(ctx, view, node)
-	case plan.InstalledXML2Expr:
-		return r.ScalarFunctionSQL(ctx, view, node)
-	case plan.InstalledSSLInfoExpr:
-		return r.ScalarFunctionSQL(ctx, view, node)
-	case plan.RangeConstructorExpr, plan.SQLRoutineExpr, plan.ExtensionPathsExpr, plan.InstalledTextExpr, plan.InstalledUUIDOsspExpr, plan.InstalledCryptoExpr, plan.InstalledSoundexExpr, plan.InstalledMetaphoneExpr, plan.InstalledLevenshteinExpr, plan.InstalledCubeExpr:
-		return r.ScalarFunctionSQL(ctx, view, node)
-	case plan.InstalledCubeSpatialExpr, plan.InstalledSegIntervalExpr, plan.InstalledEarthExpr, plan.InstalledEarthPointExpr:
-		return r.ScalarFunctionSQL(ctx, view, node)
-	case plan.InstalledConnectbyExpr:
-		return r.ScalarFunctionSQL(ctx, view, node)
-	case plan.InstalledTablefuncNormalExpr:
-		return r.ScalarFunctionSQL(ctx, view, node)
-	case plan.InstalledPgrowlocksExpr:
-		return r.ScalarFunctionSQL(ctx, view, node)
-	case plan.InstalledDblinkGetPkeyExpr:
-		return r.ScalarFunctionSQL(ctx, view, node)
-	case plan.InstalledPgStatStatementsExpr:
-		return r.ScalarFunctionSQL(ctx, view, node)
-	case plan.InstalledPgStatStatementsResetExpr:
-		return r.ScalarFunctionSQL(ctx, view, node)
-	case plan.InstalledPgpArmorHeadersExpr:
-		return r.ScalarFunctionSQL(ctx, view, node)
-	case plan.InstalledTablefuncCrosstabExpr, plan.InstalledXML2XPathTableExpr:
-		return r.ScalarFunctionSQL(ctx, view, node)
-	case plan.InstalledPgBuffercacheExpr:
-		return r.ScalarFunctionSQL(ctx, view, node)
-	case plan.InstalledVerifyHeapamExpr:
-		return r.ScalarFunctionSQL(ctx, view, node)
 	case functions.ObjectACL:
 		if r.Owner == nil {
 			return "", fmt.Errorf("stuntgres: object ACL inquiries are unsupported in stored defaults")
@@ -834,12 +774,10 @@ func (r ScalarRenderer) SQL(ctx context.Context, view catalog.Read, node expr.Ex
 			return "", fmt.Errorf("stuntgres: invalid default logical operator")
 		}
 		return "(" + left + " " + operator + " " + right + ")", nil
-	case expr.Renderable:
-		// Function nodes describe their stored form; engine wrappers that embed
-		// one keep their explicit cases above.
-		return r.ScalarFunctionSQL(ctx, view, node)
 	default:
-		return "", fmt.Errorf("stuntgres: unsupported stored default node")
+		// Call nodes, installed wrappers included, render through their stored
+		// form; ScalarFunctionSQL rejects every other node.
+		return r.ScalarFunctionSQL(ctx, view, node)
 	}
 }
 
