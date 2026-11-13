@@ -53,7 +53,7 @@ func TestDblinkInsertCarrierReconstruction(t *testing.T) {
 			t.Fatal("reordered source operands", i)
 		}
 	}
-	for _, reconstruct := range []func(expr.Info, []expr.Expr) (expr.Expr, error){n.Rebuild, n.Substitute} {
+	for _, reconstruct := range []func(expr.Info, []expr.Expr) (expr.Expr, error){n.Rebuild, func(i expr.Info, c []expr.Expr) (expr.Expr, error) { return expr.Substitute(n, i, c) }} {
 		copy, err := reconstruct(expr.InfoOf(n), children)
 		if err != nil {
 			t.Fatal(err)
@@ -73,7 +73,7 @@ func TestDblinkInsertCarrierReconstruction(t *testing.T) {
 	if _, err := n.Rebuild(badInfo, children); err == nil {
 		t.Fatal("rebuild lost hidden provider")
 	}
-	if _, err := n.Substitute(expr.InfoOf(n), children[:4]); err == nil {
+	if _, err := expr.Substitute(n, expr.InfoOf(n), children[:4]); err == nil {
 		t.Fatal("substitute accepted missing operand")
 	}
 	for _, tc := range []struct {

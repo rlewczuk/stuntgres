@@ -74,9 +74,6 @@ func (n StockFDWExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, 
 	n.Info, n.Args = info, children
 	return n, n.ValidateStoredProvider()
 }
-func (n StockFDWExpr) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (n StockFDWExpr) Render() (expr.Rendering, error) {
 	if err := n.ValidateStoredProvider(); err != nil {
 		return expr.Rendering{}, err

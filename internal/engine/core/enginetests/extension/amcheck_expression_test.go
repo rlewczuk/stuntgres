@@ -78,7 +78,7 @@ func testAmcheckExpressionIdentity(t *testing.T, gin bool) {
 	if err := stored.ValidateInstalledAmcheck(copy, e.CatalogRead()); err != nil {
 		t.Fatal(err)
 	}
-	substituted, err := n.Substitute(expr.InfoOf(n), n.Children())
+	substituted, err := expr.Substitute(n, expr.InfoOf(n), n.Children())
 	if err != nil || substituted.(plan.InstalledAmcheckExpr).Kind != n.Kind {
 		t.Fatal("substitution lost checker kind", substituted, err)
 	}

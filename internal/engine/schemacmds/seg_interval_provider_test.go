@@ -152,7 +152,7 @@ func TestSegIntervalProviderIdentity(t *testing.T) {
 		if call.Procedure != proc || call.Ref.Address != proc.Address() || call.CallRoutineReference() != proc {
 			t.Fatal("captured identity")
 		}
-		for _, rewrite := range []func() (expr.Expr, error){func() (expr.Expr, error) { return call.Rebuild(expr.InfoOf(call), call.Children()) }, func() (expr.Expr, error) { return call.Substitute(expr.InfoOf(call), call.Children()) }} {
+		for _, rewrite := range []func() (expr.Expr, error){func() (expr.Expr, error) { return call.Rebuild(expr.InfoOf(call), call.Children()) }, func() (expr.Expr, error) { return expr.Substitute(call, expr.InfoOf(call), call.Children()) }} {
 			node, err := rewrite()
 			retained, ok := node.(plan.InstalledSegIntervalExpr)
 			if err != nil || !ok || retained.Ref != call.Ref || retained.Procedure != proc || retained.Plan != call.Plan || retained.Args != call.Args || expr.InfoOf(retained) != expr.InfoOf(call) {

@@ -236,9 +236,6 @@ func (e ftsConversion) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr,
 	copy(next.Args[:], children)
 	return next, next.Validate()
 }
-func (e ftsConversion) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
 func (e ftsConversion) ValidateStoredProvider() error { return e.Validate() }
 func (e ftsConversion) IntrinsicVolatility() expr.Volatility {
 	if e.Explicit {

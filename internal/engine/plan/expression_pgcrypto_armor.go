@@ -28,9 +28,6 @@ func (n InstalledPgpArmorHeadersExpr) Rebuild(info expr.Info, children []expr.Ex
 	n.PgpArmorHeaders = next.(functions.PgpArmorHeaders)
 	return n, nil
 }
-func (n InstalledPgpArmorHeadersExpr) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 
 func (n InstalledPgpArmorHeadersExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	runtime, ok := ctx.(interface {

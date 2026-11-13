@@ -122,9 +122,6 @@ func (n VerifyHeapam) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, 
 	n.Info = info
 	return n, nil
 }
-func (n VerifyHeapam) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (VerifyHeapam) SourceAdmission() (bool, bool) { return true, true }
 
 type verifyHeapamRuntime interface {

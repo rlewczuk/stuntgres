@@ -106,7 +106,7 @@ func surgeryExpressionOwnership(t *testing.T, e *core.Engine, ext *catalog.Exten
 	if n.Operation != operation || n.Properties().Volatility != expr.Volatile || !n.Properties().StageDependent || n.CallRoutineReference() != n.Procedure || exec.PlannedVolatility(n) != expr.Volatile || plan.GenerationImmutable(n) {
 		t.Fatal("lost volatile installed authority")
 	}
-	for _, rewrite := range []func(expr.Info, []expr.Expr) (expr.Expr, error){n.Rebuild, n.Substitute} {
+	for _, rewrite := range []func(expr.Info, []expr.Expr) (expr.Expr, error){n.Rebuild, func(i expr.Info, c []expr.Expr) (expr.Expr, error) { return expr.Substitute(n, i, c) }} {
 		value, err := rewrite(expr.InfoOf(n), n.Children())
 		if err != nil {
 			t.Fatal(err)

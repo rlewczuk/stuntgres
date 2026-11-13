@@ -42,9 +42,6 @@ func (n InstalledPgstattupleExpr) Rebuild(info expr.Info, children []expr.Expr) 
 	n.Pgstattuple = call.(functions.Pgstattuple)
 	return n, nil
 }
-func (n InstalledPgstattupleExpr) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (n InstalledPgstattupleExpr) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(InstalledPgstattupleExpr)
 	return ok && n.Ref == o.Ref && n.Procedure == o.Procedure && n.Kind == o.Kind && sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage())

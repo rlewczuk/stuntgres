@@ -153,7 +153,7 @@ func TestSegIntervalStatementJumble(t *testing.T) {
 					if preparedCall.Procedure != call.Procedure || preparedCall.Ref != call.Ref || !reflect.DeepEqual(before, analyze.JumbleStatement(ast, &prepared)) {
 						t.Fatal("prepared reanalysis changed captured authority or statement identity")
 					}
-					for _, reconstruct := range []func(expr.Info, []expr.Expr) (expr.Expr, error){call.Rebuild, call.Substitute} {
+					for _, reconstruct := range []func(expr.Info, []expr.Expr) (expr.Expr, error){call.Rebuild, func(i expr.Info, c []expr.Expr) (expr.Expr, error) { return expr.Substitute(call, i, c) }} {
 						rebuilt, err := reconstruct(expr.InfoOf(call), call.Children())
 						if err != nil {
 							t.Fatal(err)

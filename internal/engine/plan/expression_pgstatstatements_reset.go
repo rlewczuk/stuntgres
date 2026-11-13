@@ -29,9 +29,6 @@ func (n InstalledPgStatStatementsResetExpr) Rebuild(info expr.Info, children []e
 	n.PgStatStatementsReset = next.(functions.PgStatStatementsReset)
 	return n, nil
 }
-func (n InstalledPgStatStatementsResetExpr) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (n InstalledPgStatStatementsResetExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	runtime, ok := ctx.(interface {
 		EvalPgStatStatementsReset(InstalledPgStatStatementsResetExpr) (sqltype.Value, error)

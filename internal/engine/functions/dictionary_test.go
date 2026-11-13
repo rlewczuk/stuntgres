@@ -49,7 +49,7 @@ func TestDictionaryLexizeLifecycle(t *testing.T) {
 	if err != nil || rebuilt.(dictionaryLexize).Validate() != nil {
 		t.Fatal("rebuilt lexize", err)
 	}
-	substituted, err := node.Substitute(node.Info, node.Children())
+	substituted, err := expr.Substitute(node, node.Info, node.Children())
 	if err != nil || substituted.(dictionaryLexize).Validate() != nil {
 		t.Fatal("substituted lexize", err)
 	}

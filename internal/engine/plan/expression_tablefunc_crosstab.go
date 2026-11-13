@@ -26,9 +26,6 @@ func (n InstalledTablefuncCrosstabExpr) Rebuild(info expr.Info, children []expr.
 	n.TablefuncCrosstab = next.(functions.TablefuncCrosstab)
 	return n, nil
 }
-func (n InstalledTablefuncCrosstabExpr) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (n InstalledTablefuncCrosstabExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	runtime, ok := ctx.(interface {
 		OpenTablefuncCrosstab(InstalledTablefuncCrosstabExpr) (expr.SourceCursor, error)

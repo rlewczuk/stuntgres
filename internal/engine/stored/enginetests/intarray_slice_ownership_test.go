@@ -74,7 +74,7 @@ func intarraySliceOwnershipSetup(t *testing.T, e *core.Engine) *session.Session 
 	return s
 }
 func TestIntarraySliceBinding(t *testing.T) {
-	t.Run("exact_dependencies",intarraySliceDependencyOwnership)
+	t.Run("exact_dependencies", intarraySliceDependencyOwnership)
 	e := engine.New()
 	s := intarraySliceOwnershipSetup(t, e)
 	view := e.CatalogRead()
@@ -87,7 +87,7 @@ func TestIntarraySliceBinding(t *testing.T) {
 				t.Fatal("selected occurrence/role lost")
 			}
 
-			for _, rebuild := range []func(expr.Info, []expr.Expr) (expr.Expr, error){call.Rebuild, call.Substitute} {
+			for _, rebuild := range []func(expr.Info, []expr.Expr) (expr.Expr, error){call.Rebuild, func(i expr.Info, c []expr.Expr) (expr.Expr, error) { return expr.Substitute(call, i, c) }} {
 				next, err := rebuild(call.Info, call.Children())
 				if err != nil || !reflect.DeepEqual(next, call) {
 					t.Fatal("rebuild changed immutable occurrence", err)
@@ -156,7 +156,7 @@ func TestIntarraySliceBinding(t *testing.T) {
 	}
 }
 func TestIntarraySliceStoredRemap(t *testing.T) {
-	t.Run("detached_originals",intarraySliceDetachedStoredRemap)
+	t.Run("detached_originals", intarraySliceDetachedStoredRemap)
 	source, target := engine.New(), engine.New()
 	target.Mu.Lock()
 	_, err := target.Catalog.AllocateOIDLocked()
@@ -240,7 +240,7 @@ func TestIntarraySliceStoredRemap(t *testing.T) {
 		}
 		for j := range old.Operation.Arity() {
 			if next.Formals[j] != types(old.Formals[j]) || next.Args[j].ResultUsage().Type != types(old.Args[j].ResultUsage().Type) || expr.InfoOf(next.Args[j]).Source != expr.InfoOf(old.Args[j]).Source || expr.InfoOf(next.Args[j]).Occurrence != expr.InfoOf(old.Args[j]).Occurrence {
-				t.Fatal("active operand/formal ownership lost",i,j)
+				t.Fatal("active operand/formal ownership lost", i, j)
 			}
 		}
 		captured, err := exec.ExpressionRoutineDescriptor(next)
@@ -350,38 +350,48 @@ func TestIntarraySliceStoredRemap(t *testing.T) {
 
 func intarraySliceDetachedStoredRemap(t *testing.T) {
 	e := engine.New()
-	s := intarraySliceOwnershipSetup(t,e)
-	project := intarraySliceOwnershipBinding(t,e,s,true)
-	enginetest.SessionSQL(t,s,"CREATE SCHEMA detached_slice")
-	for _,signature := range []string{"NONE,integer[]","integer[],integer"} {
-		enginetest.SessionSQL(t,s,"ALTER EXTENSION intarray DROP OPERATOR public.# ("+signature+")")
-		enginetest.SessionSQL(t,s,"ALTER OPERATOR public.# ("+signature+") SET SCHEMA detached_slice")
+	s := intarraySliceOwnershipSetup(t, e)
+	project := intarraySliceOwnershipBinding(t, e, s, true)
+	enginetest.SessionSQL(t, s, "CREATE SCHEMA detached_slice")
+	for _, signature := range []string{"NONE,integer[]", "integer[],integer"} {
+		enginetest.SessionSQL(t, s, "ALTER EXTENSION intarray DROP OPERATOR public.# ("+signature+")")
+		enginetest.SessionSQL(t, s, "ALTER OPERATOR public.# ("+signature+") SET SCHEMA detached_slice")
 	}
-	for _,signature := range []string{"icount(integer[])","idx(integer[],integer)","subarray(integer[],integer)","subarray(integer[],integer,integer)","intset(integer)"} {
-		name := strings.SplitN(signature,"(",2)[0]
+	for _, signature := range []string{"icount(integer[])", "idx(integer[],integer)", "subarray(integer[],integer)", "subarray(integer[],integer,integer)", "intset(integer)"} {
+		name := strings.SplitN(signature, "(", 2)[0]
 		args := signature[len(name):]
-		enginetest.SessionSQL(t,s,"ALTER EXTENSION intarray DROP FUNCTION public."+signature)
-		enginetest.SessionSQL(t,s,"ALTER FUNCTION public."+signature+" RENAME TO original_"+name)
-		enginetest.SessionSQL(t,s,"ALTER FUNCTION public.original_"+name+args+" SET SCHEMA detached_slice")
+		enginetest.SessionSQL(t, s, "ALTER EXTENSION intarray DROP FUNCTION public."+signature)
+		enginetest.SessionSQL(t, s, "ALTER FUNCTION public."+signature+" RENAME TO original_"+name)
+		enginetest.SessionSQL(t, s, "ALTER FUNCTION public.original_"+name+args+" SET SCHEMA detached_slice")
 	}
-	enginetest.SessionSQL(t,s,"DROP EXTENSION intarray CASCADE")
-	enginetest.SessionSQL(t,s,"CREATE EXTENSION intarray")
+	enginetest.SessionSQL(t, s, "DROP EXTENSION intarray CASCADE")
+	enginetest.SessionSQL(t, s, "CREATE EXTENSION intarray")
 	view := e.CatalogRead()
-	installation := view.MustExtension(view.NameAddress(ids.NameKey{ClassID:ids.ExtensionClassID,Name:"intarray"})).Installation
-	identity := func(d *sqltype.Descriptor)*sqltype.Descriptor{return d}
-	for _,node := range project.Expressions {
-		before := intarraySliceOwnershipCall(t,node)
-		next,_,err := stored.RetagTypes(view,node,identity)
-		if err != nil {t.Fatal("detached original rejected after new installation",err)}
-		after := intarraySliceOwnershipCall(t,next)
-		if after.Ref != before.Ref || after.Ref.Address == installation.Members[after.Member] {t.Fatal("same-name installation replaced original")}
-		children := make([]expr.Expr,after.Operation.Arity())
-		for i := range children {children[i]=plan.LiteralExpr{Info:expr.Info{Usage:after.Formals[i].Usage()},Value:sqltype.Null(after.Formals[i])}}
+	installation := view.MustExtension(view.NameAddress(ids.NameKey{ClassID: ids.ExtensionClassID, Name: "intarray"})).Installation
+	identity := func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }
+	for _, node := range project.Expressions {
+		before := intarraySliceOwnershipCall(t, node)
+		next, _, err := stored.RetagTypes(view, node, identity)
+		if err != nil {
+			t.Fatal("detached original rejected after new installation", err)
+		}
+		after := intarraySliceOwnershipCall(t, next)
+		if after.Ref != before.Ref || after.Ref.Address == installation.Members[after.Member] {
+			t.Fatal("same-name installation replaced original")
+		}
+		children := make([]expr.Expr, after.Operation.Arity())
+		for i := range children {
+			children[i] = plan.LiteralExpr{Info: expr.Info{Usage: after.Formals[i].Usage()}, Value: sqltype.Null(after.Formals[i])}
+		}
 		info := after.Info
-		info.Property = expr.Properties{Volatility:expr.Immutable}
-		literal,err := after.Rebuild(info,children)
-		if err != nil {t.Fatal(err)}
-		sql,err := (stored.ScalarRenderer{}).SQL(t.Context(),view,literal)
-		if err != nil || !strings.Contains(sql,"detached_slice") || !strings.Contains(sql,"original_"+extension.IntarraySliceProcedureSymbol(after.Operation)) {t.Fatal("rendering lost current original spelling",sql,err)}
+		info.Property = expr.Properties{Volatility: expr.Immutable}
+		literal, err := after.Rebuild(info, children)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sql, err := (stored.ScalarRenderer{}).SQL(t.Context(), view, literal)
+		if err != nil || !strings.Contains(sql, "detached_slice") || !strings.Contains(sql, "original_"+extension.IntarraySliceProcedureSymbol(after.Operation)) {
+			t.Fatal("rendering lost current original spelling", sql, err)
+		}
 	}
 }

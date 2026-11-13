@@ -42,9 +42,6 @@ func (n InstalledDblinkConnectionExpr) Rebuild(info expr.Info, children []expr.E
 	n.DblinkConnection = call.(functions.DblinkConnection)
 	return n, nil
 }
-func (n InstalledDblinkConnectionExpr) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (n InstalledDblinkConnectionExpr) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(InstalledDblinkConnectionExpr)
 	return ok && n.Ref == o.Ref && n.Procedure == o.Procedure && n.Operation == o.Operation && n.Count == o.Count && n.ResultUsage() == o.ResultUsage()

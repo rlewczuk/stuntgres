@@ -86,9 +86,6 @@ func (n XML2XPathTable) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr
 	n.Info, n.Args = info, append([]expr.Expr(nil), children...)
 	return n, n.Validate()
 }
-func (n XML2XPathTable) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (XML2XPathTable) SourceAdmission() (bool, bool) { return true, true }
 
 type xml2XPathTableRuntime interface {

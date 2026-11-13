@@ -51,7 +51,7 @@ func TestXML2XSLTExpression(t *testing.T) {
 		}
 		for _, reconstruct := range []func() (expr.Expr, error){
 			func() (expr.Expr, error) { return n.Rebuild(n.Info, n.Args) },
-			func() (expr.Expr, error) { return n.Substitute(n.Info, n.Args) },
+			func() (expr.Expr, error) { return expr.Substitute(n, n.Info, n.Args) },
 			func() (expr.Expr, error) {
 				x, _, err := n.Retag(n.Info, n.Args, true, expr.Retag{})
 				return x, err

@@ -43,9 +43,6 @@ func (n InstalledDblinkBuildSQLDeleteExpr) Rebuild(info expr.Info, children []ex
 	n.DblinkBuildSQLDelete = call.(functions.DblinkBuildSQLDelete)
 	return n, nil
 }
-func (n InstalledDblinkBuildSQLDeleteExpr) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (n InstalledDblinkBuildSQLDeleteExpr) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(InstalledDblinkBuildSQLDeleteExpr)
 	return ok && n.Ref == o.Ref && n.Procedure == o.Procedure && n.ResultUsage() == o.ResultUsage()

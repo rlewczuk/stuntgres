@@ -103,9 +103,6 @@ func (e statisticsIO) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, 
 	}
 	return e, e.ValidateStoredProvider()
 }
-func (e statisticsIO) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
 func (e statisticsIO) Eval(c expr.Context) (sqltype.Value, error) {
 	ctx, err := evaluationContext(c)
 	if err != nil {

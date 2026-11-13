@@ -43,9 +43,6 @@ func (e LtreePath) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, err
 	copy(e.Args[:e.Count], children)
 	return e, e.Validate()
 }
-func (e LtreePath) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
 func (e LtreePath) Retag(info expr.Info, children []expr.Expr, changed bool, env expr.Retag) (expr.Expr, bool, error) {
 	for i, old := range e.Formals[:e.Count] {
 		e.Formals[i] = env.Type(old)

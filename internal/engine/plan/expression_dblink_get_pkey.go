@@ -31,9 +31,6 @@ func (n InstalledDblinkGetPkeyExpr) Rebuild(info expr.Info, children []expr.Expr
 	n.DblinkGetPkey = next.(functions.DblinkGetPkey)
 	return n, nil
 }
-func (n InstalledDblinkGetPkeyExpr) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (n InstalledDblinkGetPkeyExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	runtime, ok := ctx.(interface {
 		OpenDblinkGetPkey(InstalledDblinkGetPkeyExpr) (expr.SourceCursor, error)

@@ -187,9 +187,6 @@ func (n PgStatStatementsReset) Rebuild(info expr.Info, children []expr.Expr) (ex
 	n.Info = info
 	return n, nil
 }
-func (n PgStatStatementsReset) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (PgStatStatementsReset) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (PgStatStatementsReset) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (PgStatStatementsReset) PreflightFold() expr.Preflight        { return expr.PreflightChildren }

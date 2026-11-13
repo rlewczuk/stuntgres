@@ -58,9 +58,6 @@ func (n InsertUsernameExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.
 	n.Info = info
 	return n, n.ValidateStoredProvider()
 }
-func (n InsertUsernameExpr) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (n InsertUsernameExpr) Render() (expr.Rendering, error) {
 	if err := n.ValidateStoredProvider(); err != nil {
 		return expr.Rendering{}, err

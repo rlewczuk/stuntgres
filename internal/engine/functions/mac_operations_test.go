@@ -95,7 +95,7 @@ func TestMACOperationsProviderLifecycle(t *testing.T) {
 			if n.IntrinsicVolatility() != expr.Immutable || n.ValidateStoredProvider() != nil || !n.LooksLikeFunction() {
 				t.Fatal("function protocol")
 			}
-			for _, rebuild := range []func(expr.Info, []expr.Expr) (expr.Expr, error){n.Rebuild, n.Substitute} {
+			for _, rebuild := range []func(expr.Info, []expr.Expr) (expr.Expr, error){n.Rebuild, func(i expr.Info, c []expr.Expr) (expr.Expr, error) { return expr.Substitute(n, i, c) }} {
 				next, err := rebuild(info, n.Children())
 				if err != nil {
 					t.Fatal(err)

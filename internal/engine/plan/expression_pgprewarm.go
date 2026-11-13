@@ -42,9 +42,6 @@ func (n InstalledPgPrewarmExpr) Rebuild(info expr.Info, children []expr.Expr) (e
 	n.PgPrewarm = call.(functions.PgPrewarm)
 	return n, nil
 }
-func (n InstalledPgPrewarmExpr) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (n InstalledPgPrewarmExpr) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(InstalledPgPrewarmExpr)
 	return ok && n.Ref == o.Ref && n.Procedure == o.Procedure && n.Slots == o.Slots && n.ResultUsage() == o.ResultUsage()

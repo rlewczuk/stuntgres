@@ -44,9 +44,6 @@ func (e HstoreRows) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, er
 	e.Plan = plan
 	return e, e.Validate()
 }
-func (e HstoreRows) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
 func (e HstoreRows) Retag(info expr.Info, children []expr.Expr, changed bool, env expr.Retag) (expr.Expr, bool, error) {
 	formal := env.Type(e.Formal)
 	changed = changed || formal != e.Formal

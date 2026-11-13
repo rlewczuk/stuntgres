@@ -26,9 +26,6 @@ func (n InstalledConnectbyExpr) Rebuild(info expr.Info, children []expr.Expr) (e
 	n.Connectby = next.(functions.Connectby)
 	return n, nil
 }
-func (n InstalledConnectbyExpr) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (n InstalledConnectbyExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	runtime, ok := ctx.(interface {
 		OpenConnectby(InstalledConnectbyExpr) (expr.SourceCursor, error)

@@ -6,10 +6,10 @@ import (
 
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
+	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -85,7 +85,7 @@ func TestXML2ExpressionIdentity(t *testing.T) {
 		info.Pos.Offset++
 		for _, rebuild := range []func() (expr.Expr, error){
 			func() (expr.Expr, error) { return n.Rebuild(info, n.Args) },
-			func() (expr.Expr, error) { return n.Substitute(info, n.Args) },
+			func() (expr.Expr, error) { return expr.Substitute(n, info, n.Args) },
 			func() (expr.Expr, error) { next, _, err := n.Retag(info, n.Args, true, expr.Retag{}); return next, err },
 		} {
 			next, err := rebuild()

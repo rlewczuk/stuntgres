@@ -97,9 +97,6 @@ func (n TablefuncCrosstab) Rebuild(info expr.Info, children []expr.Expr) (expr.E
 	n.Info, n.Args = info, append([]expr.Expr(nil), children...)
 	return n, nil
 }
-func (n TablefuncCrosstab) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (TablefuncCrosstab) SourceAdmission() (bool, bool) { return true, true }
 
 type tablefuncCrosstabRuntime interface {

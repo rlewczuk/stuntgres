@@ -68,9 +68,6 @@ func (e int4Larger) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, er
 	copy(e.Args[:], children)
 	return e, e.ValidateStoredProvider()
 }
-func (e int4Larger) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
 func (e int4Larger) Eval(c expr.Context) (sqltype.Value, error) {
 	ctx, err := evaluationContext(c)
 	if err != nil {

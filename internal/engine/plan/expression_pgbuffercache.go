@@ -27,9 +27,6 @@ func (n InstalledPgBuffercacheExpr) Rebuild(info expr.Info, children []expr.Expr
 	n.PgBuffercache = call.(functions.PgBuffercache)
 	return n, nil
 }
-func (n InstalledPgBuffercacheExpr) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (n InstalledPgBuffercacheExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	runtime, ok := ctx.(interface {
 		OpenPgBuffercache(InstalledPgBuffercacheExpr) (expr.SourceCursor, error)

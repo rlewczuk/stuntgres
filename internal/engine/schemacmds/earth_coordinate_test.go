@@ -210,7 +210,7 @@ func earthExpressionOperations(t *testing.T, operations []sqltype.EarthOperation
 		if err := stored.ValidateInstalledEarth(node, before); err != nil {
 			t.Fatal(err)
 		}
-		for _, rewrite := range []func() (expr.Expr, error){func() (expr.Expr, error) { return node.Rebuild(info, args) }, func() (expr.Expr, error) { return node.Substitute(info, args) }} {
+		for _, rewrite := range []func() (expr.Expr, error){func() (expr.Expr, error) { return node.Rebuild(info, args) }, func() (expr.Expr, error) { return expr.Substitute(node, info, args) }} {
 			next, err := rewrite()
 			n, ok := next.(plan.InstalledEarthExpr)
 			if err != nil || !ok || n.Ref != node.Ref || n.Procedure != proc || !analyze.SameGroupExpression(node, n) {

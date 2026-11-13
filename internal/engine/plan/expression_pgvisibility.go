@@ -66,9 +66,6 @@ func (n InstalledPgvisibilityExpr) Rebuild(info expr.Info, children []expr.Expr)
 	n.Pgvisibility = call.(functions.Pgvisibility)
 	return n, nil
 }
-func (n InstalledPgvisibilityExpr) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (n InstalledPgvisibilityExpr) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(InstalledPgvisibilityExpr)
 	if !ok || n.Ref != o.Ref || n.Procedure != o.Procedure || n.Kind != o.Kind || n.Slots != o.Slots {

@@ -178,9 +178,6 @@ func (e sqlJSONDocument) Rebuild(info expr.Info, children []expr.Expr) (expr.Exp
 	next.Table = e.Table
 	return next, err
 }
-func (e sqlJSONDocument) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
 func (e sqlJSONDocument) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (e sqlJSONDocument) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (e sqlJSONDocument) ValidateStoredProvider() error        { return nil }
@@ -211,9 +208,6 @@ func (e sqljsonQuery) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, 
 		node.Plan = node.Plan.TableColumn(e.Column, info.Usage)
 	}
 	return node, err
-}
-func (e sqljsonQuery) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
 }
 func (e sqljsonQuery) IntrinsicVolatility() expr.Volatility { return e.Property.Volatility }
 func (e sqljsonQuery) ValidateStoredProvider() error        { return nil }

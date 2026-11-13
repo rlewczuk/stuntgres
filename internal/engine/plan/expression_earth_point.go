@@ -31,9 +31,6 @@ func (e InstalledEarthPointExpr) Rebuild(info expr.Info, children []expr.Expr) (
 	e.EarthPoint = n.(functions.EarthPoint)
 	return e, nil
 }
-func (e InstalledEarthPointExpr) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
 func (e InstalledEarthPointExpr) SameGroup(other expr.Expr, same func(a, b expr.Expr) bool, definition bool) bool {
 	o, ok := other.(InstalledEarthPointExpr)
 	return ok && e.Procedure == o.Procedure && e.Ref == o.Ref && e.EarthPoint.SameGroup(o.EarthPoint, same, definition)

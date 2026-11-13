@@ -66,9 +66,6 @@ func (e SegInterval) SameGroup(other expr.Expr, same func(a, b expr.Expr) bool, 
 	o, ok := other.(SegInterval)
 	return ok && e.Plan == o.Plan && same(e.Args[0], o.Args[0]) && same(e.Args[1], o.Args[1])
 }
-func (e SegInterval) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
 func (e SegInterval) ClosureTransparent() {}
 func (e SegInterval) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	if kind != expr.CaptureFunction {

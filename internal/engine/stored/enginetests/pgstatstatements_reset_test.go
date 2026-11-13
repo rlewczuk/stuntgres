@@ -60,7 +60,7 @@ func TestPgStatStatementsResetStored(t *testing.T) {
 	}
 	saved := call
 	identity := func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }
-	for _, rebuild := range []func(expr.Info, []expr.Expr) (expr.Expr, error){call.Rebuild, call.Substitute} {
+	for _, rebuild := range []func(expr.Info, []expr.Expr) (expr.Expr, error){call.Rebuild, func(i expr.Info, c []expr.Expr) (expr.Expr, error) { return expr.Substitute(call, i, c) }} {
 		children := append([]expr.Expr(nil), call.Children()...)
 		next, err := rebuild(call.Info, children)
 		if err != nil || !reflect.DeepEqual(next, saved) {

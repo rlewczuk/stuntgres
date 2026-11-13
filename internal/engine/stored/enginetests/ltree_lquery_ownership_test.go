@@ -84,7 +84,7 @@ func TestLtreeLqueryStoredOwnership(t *testing.T) {
 			if call.Operation != sqltype.LtreeLqueryOperation(i) || call.Member != uint8(extension.LtreeLqueryProcedureStart+i) || call.Info.Occurrence == 0 || call.Ref.Domain() != view.Owner().Domain {
 				t.Fatal("selected occurrence/role lost")
 			}
-			for _, rebuild := range []func(expr.Info, []expr.Expr) (expr.Expr, error){call.Rebuild, call.Substitute} {
+			for _, rebuild := range []func(expr.Info, []expr.Expr) (expr.Expr, error){call.Rebuild, func(i expr.Info, c []expr.Expr) (expr.Expr, error) { return expr.Substitute(call, i, c) }} {
 				next, err := rebuild(call.Info, call.Children())
 				if err != nil || !reflect.DeepEqual(next, call) {
 					t.Fatal("rebuild changed immutable occurrence", err)

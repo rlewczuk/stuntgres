@@ -186,7 +186,7 @@ func TestTablefuncNormalExpression(t *testing.T) {
 	if _, err := n.Rebuild(n.Info, n.Children()[:2]); err == nil {
 		t.Fatal("invalid rebuild")
 	}
-	if _, err := n.Substitute(n.Info, n.Children()); err != nil {
+	if _, err := expr.Substitute(n, n.Info, n.Children()); err != nil {
 		t.Fatal(err)
 	}
 }

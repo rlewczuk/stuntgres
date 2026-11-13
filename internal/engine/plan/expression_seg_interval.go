@@ -31,9 +31,6 @@ func (e InstalledSegIntervalExpr) Rebuild(info expr.Info, children []expr.Expr) 
 	e.SegInterval = n.(functions.SegInterval)
 	return e, nil
 }
-func (e InstalledSegIntervalExpr) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
 func (e InstalledSegIntervalExpr) SameGroup(other expr.Expr, same func(a, b expr.Expr) bool, definition bool) bool {
 	o, ok := other.(InstalledSegIntervalExpr)
 	return ok && e.Procedure == o.Procedure && e.Ref == o.Ref && e.SegInterval.SameGroup(o.SegInterval, same, definition)

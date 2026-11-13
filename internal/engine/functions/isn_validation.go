@@ -124,9 +124,6 @@ func (n IsnValidation) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr,
 	}
 	return NewIsnValidation(info, n.Operation, n.Name, n.Namespace, n.RoutineRef, children)
 }
-func (n IsnValidation) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (n IsnValidation) IntrinsicVolatility() expr.Volatility {
 	switch n.Operation {
 	case sqltype.ISNWeakGet:

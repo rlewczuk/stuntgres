@@ -262,9 +262,6 @@ func (n Pageinspect) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, e
 	n.Args = append([]expr.Expr(nil), children...)
 	return n, nil
 }
-func (n Pageinspect) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (Pageinspect) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (Pageinspect) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (Pageinspect) PreflightFold() expr.Preflight        { return expr.PreflightChildren }

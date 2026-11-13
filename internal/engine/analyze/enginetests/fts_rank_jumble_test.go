@@ -132,7 +132,7 @@ func ftsRankHeadlineJumbleForm(t *testing.T, e *core.Engine, name string, oid ui
 		for i, child := range children {
 			childInfo[i] = expr.InfoOf(child)
 		}
-		for _, reconstruct := range []func(expr.Info, []expr.Expr) (expr.Expr, error){composite.Rebuild, node.(expr.Substitutable).Substitute} {
+		for _, reconstruct := range []func(expr.Info, []expr.Expr) (expr.Expr, error){composite.Rebuild, func(i expr.Info, c []expr.Expr) (expr.Expr, error) { return expr.Substitute(composite, i, c) }} {
 			rebuilt, err := reconstruct(info, children)
 			if err != nil {
 				t.Fatal(err)

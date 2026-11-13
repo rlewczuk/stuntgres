@@ -106,7 +106,7 @@ func TestCubeCoordinateProviderIdentity(t *testing.T) {
 		}
 		for _, rewrite := range []func() (expr.Expr, error){
 			func() (expr.Expr, error) { return call.Rebuild(expr.InfoOf(call), call.Args) },
-			func() (expr.Expr, error) { return call.Substitute(expr.InfoOf(call), call.Args) },
+			func() (expr.Expr, error) { return expr.Substitute(call, expr.InfoOf(call), call.Args) },
 		} {
 			next, err := rewrite()
 			retained, ok := next.(plan.InstalledCubeExpr)

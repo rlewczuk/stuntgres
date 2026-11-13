@@ -168,9 +168,6 @@ func (n DblinkConnection) Rebuild(info expr.Info, children []expr.Expr) (expr.Ex
 	copy(n.Args[:], children)
 	return n, nil
 }
-func (n DblinkConnection) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (DblinkConnection) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (DblinkConnection) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (DblinkConnection) SourceAdmission() (bool, bool)        { return true, false }

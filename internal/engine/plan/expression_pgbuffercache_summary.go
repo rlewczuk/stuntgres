@@ -59,9 +59,6 @@ func (n InstalledPgBuffercacheAggregateExpr) Rebuild(info expr.Info, children []
 	n.PgBuffercacheAggregate = call.(functions.PgBuffercacheAggregate)
 	return n, nil
 }
-func (n InstalledPgBuffercacheAggregateExpr) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (n InstalledPgBuffercacheAggregateExpr) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(InstalledPgBuffercacheAggregateExpr)
 	if !ok || n.Ref != o.Ref || n.Procedure != o.Procedure || n.Kind != o.Kind || n.Source != o.Source || n.Occurrence != o.Occurrence || !sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage()) {

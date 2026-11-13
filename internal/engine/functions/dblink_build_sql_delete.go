@@ -95,9 +95,6 @@ func (n DblinkBuildSQLDelete) Rebuild(info expr.Info, children []expr.Expr) (exp
 	copy(n.Args[:], children)
 	return n, nil
 }
-func (n DblinkBuildSQLDelete) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (DblinkBuildSQLDelete) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (DblinkBuildSQLDelete) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (DblinkBuildSQLDelete) SourceAdmission() (bool, bool)        { return true, false }

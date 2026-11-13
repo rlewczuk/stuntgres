@@ -67,7 +67,7 @@ func TestFTSHeadlineProviderLifecycle(t *testing.T) {
 			if _, err := node.CaptureOperand(op.Arity()); err == nil {
 				t.Fatal("capture overflow")
 			}
-			for _, change := range []func(expr.Info, []expr.Expr) (expr.Expr, error){node.Rebuild, node.Substitute} {
+			for _, change := range []func(expr.Info, []expr.Expr) (expr.Expr, error){node.Rebuild, func(i expr.Info, c []expr.Expr) (expr.Expr, error) { return expr.Substitute(node, i, c) }} {
 				changed, err := change(node.Info, node.Children())
 				if err != nil || changed.(FTSHeadline).Validate() != nil {
 					t.Fatal("headline rebuild", err)

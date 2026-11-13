@@ -70,9 +70,6 @@ func (n PgBuffercache) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr,
 	n.Info = info
 	return n, nil
 }
-func (n PgBuffercache) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (PgBuffercache) SourceAdmission() (bool, bool)        { return true, true }
 func (PgBuffercache) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (PgBuffercache) PlanningFold() expr.Fold              { return expr.FoldNever }

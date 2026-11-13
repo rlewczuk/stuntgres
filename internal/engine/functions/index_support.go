@@ -28,9 +28,6 @@ func (e integerIndexSupport) Rebuild(info expr.Info, children []expr.Expr) (expr
 	copy(e.Args[:], children)
 	return e, e.ValidateStoredProvider()
 }
-func (e integerIndexSupport) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
 func (e integerIndexSupport) Eval(c expr.Context) (sqltype.Value, error) {
 	ctx, err := evaluationContext(c)
 	if err != nil {

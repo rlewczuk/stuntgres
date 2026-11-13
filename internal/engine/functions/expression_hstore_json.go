@@ -50,9 +50,6 @@ func (e HstoreJSON) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, er
 	e.Info, e.Arg = info, children[0]
 	return e, e.Validate()
 }
-func (e HstoreJSON) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
 func (e HstoreJSON) Retag(info expr.Info, children []expr.Expr, changed bool, env expr.Retag) (expr.Expr, bool, error) {
 	formal := env.Type(e.Formal)
 	changed = changed || formal != e.Formal

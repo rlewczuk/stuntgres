@@ -82,7 +82,7 @@ func TestCubeSpatialProviderIdentity(t *testing.T) {
 		}
 		for _, rewrite := range []func() (expr.Expr, error){
 			func() (expr.Expr, error) { return call.Rebuild(expr.InfoOf(call), call.Children()) },
-			func() (expr.Expr, error) { return call.Substitute(expr.InfoOf(call), call.Children()) },
+			func() (expr.Expr, error) { return expr.Substitute(call, expr.InfoOf(call), call.Children()) },
 		} {
 			node, err := rewrite()
 			retained, ok := node.(plan.InstalledCubeSpatialExpr)

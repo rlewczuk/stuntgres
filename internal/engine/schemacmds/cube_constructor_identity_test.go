@@ -133,7 +133,7 @@ func cubeCallableIdentity(t *testing.T, first, last sqltype.CubeOperation) {
 		}
 		for _, rewrite := range []func() (expr.Expr, error){
 			func() (expr.Expr, error) { return node.Rebuild(info, args) },
-			func() (expr.Expr, error) { return node.Substitute(info, args) },
+			func() (expr.Expr, error) { return expr.Substitute(node, info, args) },
 			func() (expr.Expr, error) {
 				n, _, e := node.Retag(info, args, false, expr.Retag{Type: func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }})
 				return n, e
@@ -150,7 +150,7 @@ func cubeCallableIdentity(t *testing.T, first, last sqltype.CubeOperation) {
 		}
 		for _, rewrite := range []func() (expr.Expr, error){
 			func() (expr.Expr, error) { return kernel.Rebuild(info, args) },
-			func() (expr.Expr, error) { return kernel.Substitute(info, args) },
+			func() (expr.Expr, error) { return expr.Substitute(kernel, info, args) },
 			func() (expr.Expr, error) {
 				n, _, e := kernel.Retag(info, args, false, expr.Retag{Type: func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }})
 				return n, e

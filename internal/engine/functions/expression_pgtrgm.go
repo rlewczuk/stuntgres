@@ -113,9 +113,6 @@ func (e PgTrgm) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error)
 	e.Info, e.Args = info, children
 	return e, e.Validate()
 }
-func (e PgTrgm) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
 func (e PgTrgm) Retag(info expr.Info, children []expr.Expr, changed bool, env expr.Retag) (expr.Expr, bool, error) {
 	if e.Formal != nil {
 		formal := env.Type(e.Formal)

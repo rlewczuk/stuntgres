@@ -73,7 +73,7 @@ func TestIntarraySortBinding(t *testing.T) {
 		if !ok || !frozen.StoredProviderRoutine || frozen.StoredProviderSymbol != procedure.Display.Source {
 			t.Fatal("stored provenance missing")
 		}
-		for _, rebuild := range []func(expr.Info, []expr.Expr) (expr.Expr, error){node.Rebuild, node.Substitute} {
+		for _, rebuild := range []func(expr.Info, []expr.Expr) (expr.Expr, error){node.Rebuild, func(i expr.Info, c []expr.Expr) (expr.Expr, error) { return expr.Substitute(node, i, c) }} {
 			next, err := rebuild(node.Info, node.Children())
 			if err != nil || !reflect.DeepEqual(next, node) {
 				t.Fatal("immutable rebuild", err)

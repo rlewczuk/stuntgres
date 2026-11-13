@@ -206,9 +206,6 @@ func (e JSONTable) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, err
 	info.Usage = shape.Usage()
 	return newJSONTable(info, e.Raw, children, e.Level)
 }
-func (e JSONTable) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
 func (e JSONTable) IntrinsicVolatility() expr.Volatility           { return e.Property.Volatility }
 func (e JSONTable) PlanningFold() expr.Fold                        { return expr.FoldNever }
 func (e JSONTable) PreflightFold() expr.Preflight                  { return expr.PreflightChildren }

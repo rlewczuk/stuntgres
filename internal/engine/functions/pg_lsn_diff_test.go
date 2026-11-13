@@ -69,7 +69,7 @@ func TestPGLSNDiffProviderLifecycle(t *testing.T) {
 	if err != nil || wantProvider == n.Provider {
 		t.Fatal("independent descriptor generations", err)
 	}
-	for _, reconstruct := range []func(expr.Info, []expr.Expr) (expr.Expr, error){n.Rebuild, n.Substitute} {
+	for _, reconstruct := range []func(expr.Info, []expr.Expr) (expr.Expr, error){n.Rebuild, func(i expr.Info, c []expr.Expr) (expr.Expr, error) { return expr.Substitute(n, i, c) }} {
 		next, err := reconstruct(nextInfo, nextArgs[:])
 		if err != nil {
 			t.Fatal(err)

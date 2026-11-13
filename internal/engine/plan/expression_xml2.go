@@ -51,9 +51,6 @@ func (n InstalledXML2Expr) Rebuild(info expr.Info, children []expr.Expr) (expr.E
 	n.XML2 = inner.(functions.XML2)
 	return n, nil
 }
-func (n InstalledXML2Expr) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (n InstalledXML2Expr) Retag(info expr.Info, children []expr.Expr, changed bool, _ expr.Retag) (expr.Expr, bool, error) {
 	next, err := n.Rebuild(info, children)
 	return next, changed, err

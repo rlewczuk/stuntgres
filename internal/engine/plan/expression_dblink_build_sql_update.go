@@ -43,9 +43,6 @@ func (n InstalledDblinkBuildSQLUpdateExpr) Rebuild(info expr.Info, children []ex
 	n.DblinkBuildSQLUpdate = call.(functions.DblinkBuildSQLUpdate)
 	return n, nil
 }
-func (n InstalledDblinkBuildSQLUpdateExpr) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (n InstalledDblinkBuildSQLUpdateExpr) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(InstalledDblinkBuildSQLUpdateExpr)
 	return ok && n.Ref == o.Ref && n.Procedure == o.Procedure && n.ResultUsage() == o.ResultUsage()

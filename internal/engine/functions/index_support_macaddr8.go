@@ -65,9 +65,6 @@ func (e macaddr8Compare) Rebuild(info expr.Info, children []expr.Expr) (expr.Exp
 	copy(args[:], children)
 	return rebuilt(newMacaddr8Compare(info, args))
 }
-func (e macaddr8Compare) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
 func (e macaddr8Compare) ValidateStoredProvider() error {
 	current, err := newMacaddr8Compare(e.Info, e.Args)
 	if err != nil || !current.comparison.Equal(e.comparison) {

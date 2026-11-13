@@ -32,9 +32,6 @@ func (e HstoreArray) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, e
 	e.Info, e.Arg = info, children[0]
 	return e, e.Validate()
 }
-func (e HstoreArray) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
 func (e HstoreArray) Retag(info expr.Info, children []expr.Expr, changed bool, env expr.Retag) (expr.Expr, bool, error) {
 	formal := env.Type(e.Formal)
 	changed = changed || formal != e.Formal

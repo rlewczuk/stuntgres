@@ -27,9 +27,6 @@ func (n InstalledXML2XPathTableExpr) Rebuild(info expr.Info, children []expr.Exp
 	n.XML2XPathTable = next.(functions.XML2XPathTable)
 	return n, nil
 }
-func (n InstalledXML2XPathTableExpr) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (n InstalledXML2XPathTableExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	runtime, ok := ctx.(interface {
 		OpenXML2XPathTable(InstalledXML2XPathTableExpr) (expr.SourceCursor, error)

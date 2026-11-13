@@ -279,7 +279,7 @@ func TestEarthPointExpression(t *testing.T) {
 		if call.Ref.Address != proc.Address() || call.CallRoutineReference() != proc {
 			t.Fatal("callable capture")
 		}
-		for _, rewrite := range []func() (expr.Expr, error){func() (expr.Expr, error) { return call.Rebuild(expr.InfoOf(call), call.Children()) }, func() (expr.Expr, error) { return call.Substitute(expr.InfoOf(call), call.Children()) }} {
+		for _, rewrite := range []func() (expr.Expr, error){func() (expr.Expr, error) { return call.Rebuild(expr.InfoOf(call), call.Children()) }, func() (expr.Expr, error) { return expr.Substitute(call, expr.InfoOf(call), call.Children()) }} {
 			n, err := rewrite()
 			retained, ok := n.(plan.InstalledEarthPointExpr)
 			if err != nil || !ok || retained.Ref != call.Ref || retained.Procedure != proc || !analyze.SameGroupExpression(call, retained) {

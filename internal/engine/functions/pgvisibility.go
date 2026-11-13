@@ -168,9 +168,6 @@ func (n Pgvisibility) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, 
 	n.Info, n.Args = info, append([]expr.Expr(nil), children...)
 	return n, nil
 }
-func (n Pgvisibility) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (Pgvisibility) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (Pgvisibility) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (Pgvisibility) PreflightFold() expr.Preflight        { return expr.PreflightChildren }

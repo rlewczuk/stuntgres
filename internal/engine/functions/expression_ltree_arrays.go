@@ -32,9 +32,6 @@ func (e LtreeArray) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, er
 	e.Info, e.Args = info, [2]expr.Expr{children[0], children[1]}
 	return e, e.Validate()
 }
-func (e LtreeArray) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
 func (e LtreeArray) Retag(info expr.Info, children []expr.Expr, changed bool, env expr.Retag) (expr.Expr, bool, error) {
 	for i, old := range e.Formals {
 		e.Formals[i] = env.Type(old)

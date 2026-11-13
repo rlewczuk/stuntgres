@@ -43,9 +43,6 @@ func (e IntbigIO) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, erro
 	}
 	return e, e.Validate()
 }
-func (e IntbigIO) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
 func (e IntbigIO) Retag(info expr.Info, children []expr.Expr, changed bool, env expr.Retag) (expr.Expr, bool, error) {
 	formal, datum := env.Type(e.Formal), env.Type(e.Datum)
 	changed = changed || formal != e.Formal || datum != e.Datum

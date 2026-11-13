@@ -58,9 +58,6 @@ func (n InstalledPageinspectExpr) Rebuild(info expr.Info, children []expr.Expr) 
 	n.Pageinspect = call.(functions.Pageinspect)
 	return n, nil
 }
-func (n InstalledPageinspectExpr) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (n InstalledPageinspectExpr) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(InstalledPageinspectExpr)
 	return ok && n.Ref == o.Ref && n.Procedure == o.Procedure && sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage())

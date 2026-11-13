@@ -71,9 +71,6 @@ func (n DblinkGetPkey) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr,
 	n.Info, n.Arg = info, children[0]
 	return n, nil
 }
-func (n DblinkGetPkey) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (DblinkGetPkey) SourceAdmission() (bool, bool)        { return true, true }
 func (DblinkGetPkey) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (DblinkGetPkey) PlanningFold() expr.Fold              { return expr.FoldNever }

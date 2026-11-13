@@ -39,7 +39,9 @@ func TestFTSJSONLifecycle(t *testing.T) {
 				if err != nil || !value.IsNull() || value.Type() != types[sqltype.TSVector] || len(order) != node.arity() {
 					t.Fatal(value, order, err)
 				}
-				for _, rebuild := range []func(expr.Info, []expr.Expr) (expr.Expr, error){node.Rebuild, node.Substitute} {
+				for _, rebuild := range []func(expr.Info, []expr.Expr) (expr.Expr, error){node.Rebuild, func(i expr.Info, c []expr.Expr) (expr.Expr, error) {
+					return expr.Substitute(node, i, c)
+				}} {
 					rebuilt, err := rebuild(node.Info, node.Children())
 					if err != nil || !node.SameGroup(rebuilt, func(a, b expr.Expr) bool { return reflect.DeepEqual(a, b) }, true) {
 						t.Fatal(rebuilt, err)

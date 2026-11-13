@@ -26,9 +26,6 @@ func (n InstalledPgStatStatementsExpr) Rebuild(info expr.Info, children []expr.E
 	n.PgStatStatements = next.(functions.PgStatStatements)
 	return n, nil
 }
-func (n InstalledPgStatStatementsExpr) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (n InstalledPgStatStatementsExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	runtime, ok := ctx.(interface {
 		OpenPgStatStatements(InstalledPgStatStatementsExpr) (expr.SourceCursor, error)

@@ -145,7 +145,7 @@ func TestPgFreespaceExpressionIdentity(t *testing.T) {
 		if n.Properties().Volatility != expr.Volatile || !n.Properties().StageDependent || n.CallRoutineReference() != n.Procedure {
 			t.Fatal("invocation properties", n)
 		}
-		for _, rewrite := range []func(expr.Info, []expr.Expr) (expr.Expr, error){n.Rebuild, n.Substitute} {
+		for _, rewrite := range []func(expr.Info, []expr.Expr) (expr.Expr, error){n.Rebuild, func(i expr.Info, c []expr.Expr) (expr.Expr, error) { return expr.Substitute(n, i, c) }} {
 			value, err := rewrite(expr.InfoOf(n), n.Children())
 			if err != nil {
 				t.Fatal(err)

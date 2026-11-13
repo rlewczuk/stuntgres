@@ -31,9 +31,6 @@ func (e InstalledEarthExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.
 	e.EarthCoordinate = n.(functions.EarthCoordinate)
 	return e, nil
 }
-func (e InstalledEarthExpr) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
 func (e InstalledEarthExpr) Retag(info expr.Info, children []expr.Expr, changed bool, env expr.Retag) (expr.Expr, bool, error) {
 	n, did, err := e.EarthCoordinate.Retag(info, children, changed, env)
 	if err != nil {

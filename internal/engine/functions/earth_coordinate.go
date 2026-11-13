@@ -186,9 +186,6 @@ func (e EarthCoordinate) Children() []expr.Expr                { return e.Args }
 func (e EarthCoordinate) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	return rebuilt(NewEarthCoordinate(info, e.Plan.Operation(), e.Plan.Earth(), children))
 }
-func (e EarthCoordinate) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
 func (e EarthCoordinate) Retag(info expr.Info, children []expr.Expr, changed bool, env expr.Retag) (expr.Expr, bool, error) {
 	earth := e.Plan.Earth()
 	if earth != nil {

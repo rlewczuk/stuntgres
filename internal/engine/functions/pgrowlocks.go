@@ -85,9 +85,6 @@ func (n Pgrowlocks) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, er
 	n.Info, n.Arg = info, children[0]
 	return n, nil
 }
-func (n Pgrowlocks) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (Pgrowlocks) SourceAdmission() (bool, bool) { return true, true }
 
 // pgrowlocksRuntime is implemented by the existing statement evaluation host.

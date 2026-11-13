@@ -138,9 +138,6 @@ func (n Pgsurgery) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, err
 	n.Info, n.Args = info, append([]expr.Expr(nil), children...)
 	return n, nil
 }
-func (n Pgsurgery) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (Pgsurgery) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (Pgsurgery) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (Pgsurgery) PreflightFold() expr.Preflight        { return expr.PreflightSimplify }

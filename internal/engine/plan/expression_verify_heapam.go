@@ -26,9 +26,6 @@ func (n InstalledVerifyHeapamExpr) Rebuild(info expr.Info, children []expr.Expr)
 	n.VerifyHeapam = next.(functions.VerifyHeapam)
 	return n, nil
 }
-func (n InstalledVerifyHeapamExpr) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (n InstalledVerifyHeapamExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	runtime, ok := ctx.(interface {
 		OpenVerifyHeapam(InstalledVerifyHeapamExpr) (expr.SourceCursor, error)

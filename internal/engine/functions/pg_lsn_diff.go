@@ -125,10 +125,7 @@ func (e pglsnDiff) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bo
 	return ok && e.Provider == o.Provider && same(e.Args[0], o.Args[0]) && same(e.Args[1], o.Args[1])
 }
 func (e pglsnDiff) LooksLikeFunction() bool { return true }
-func (e pglsnDiff) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
-func (e pglsnDiff) ClosureTransparent() {}
+func (e pglsnDiff) ClosureTransparent()     {}
 func (e pglsnDiff) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	if kind != expr.CaptureFunction {
 		return expr.CaptureOperands{}, false, nil

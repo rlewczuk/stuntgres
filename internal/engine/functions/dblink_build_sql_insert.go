@@ -95,9 +95,6 @@ func (n DblinkBuildSQLInsert) Rebuild(info expr.Info, children []expr.Expr) (exp
 	copy(n.Args[:], children)
 	return n, nil
 }
-func (n DblinkBuildSQLInsert) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (DblinkBuildSQLInsert) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (DblinkBuildSQLInsert) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (DblinkBuildSQLInsert) SourceAdmission() (bool, bool)        { return true, false }

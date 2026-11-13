@@ -28,9 +28,6 @@ func (n InstalledTablefuncNormalExpr) Rebuild(info expr.Info, children []expr.Ex
 	n.TablefuncNormal = next.(functions.TablefuncNormal)
 	return n, nil
 }
-func (n InstalledTablefuncNormalExpr) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (n InstalledTablefuncNormalExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	runtime, ok := ctx.(interface {
 		OpenTablefuncNormal(InstalledTablefuncNormalExpr) (expr.SourceCursor, error)

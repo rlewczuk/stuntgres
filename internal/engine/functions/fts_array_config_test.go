@@ -61,7 +61,7 @@ func TestFTSArrayConfigProviderLifecycle(t *testing.T) {
 	if current.ValidateStoredProvider() != nil || current.IntrinsicVolatility() != expr.Stable || current.PlanningFold() != expr.FoldNever || current.PreflightFold() != expr.PreflightChildren {
 		t.Fatal("stable current configuration folded")
 	}
-	for _, rebuild := range []func(expr.Info, []expr.Expr) (expr.Expr, error){current.Rebuild, current.Substitute} {
+	for _, rebuild := range []func(expr.Info, []expr.Expr) (expr.Expr, error){current.Rebuild, func(i expr.Info, c []expr.Expr) (expr.Expr, error) { return expr.Substitute(current, i, c) }} {
 		next, err := rebuild(current.Info, nil)
 		if err != nil || !current.SameGroup(next, nil, false) {
 			t.Fatal("zero-child reconstruction", err)

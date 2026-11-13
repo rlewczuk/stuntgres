@@ -62,9 +62,6 @@ func (e HstoreRecord) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, 
 	copy(e.Args[:], children)
 	return e, e.Validate()
 }
-func (e HstoreRecord) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
 func (e HstoreRecord) Retag(info expr.Info, children []expr.Expr, changed bool, env expr.Retag) (expr.Expr, bool, error) {
 	next := env.Type(e.Hstore)
 	changed = changed || next != e.Hstore

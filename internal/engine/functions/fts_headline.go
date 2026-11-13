@@ -82,9 +82,6 @@ func (e FTSHeadline) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, e
 	copy(args[:], children)
 	return rebuilt(newFTSHeadline(info, e.Plan.Operation(), args))
 }
-func (e FTSHeadline) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
 func (e FTSHeadline) Validate() error {
 	next, err := newFTSHeadline(e.Info, e.Plan.Operation(), e.Args)
 	if err != nil || next.Plan != e.Plan {

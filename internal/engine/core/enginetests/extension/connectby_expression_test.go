@@ -77,7 +77,7 @@ func TestConnectbyCompletionRebuildAndRemap(t *testing.T) {
 		if !n.Defined || n.Usage.Type.CompositeLen() != len(defs) || n.Usage.Type.CompositeMember(0).Name != "Node Name" {
 			t.Fatal("lost caller shape")
 		}
-		for _, rebuild := range []func(expr.Info, []expr.Expr) (expr.Expr, error){n.Rebuild, n.Substitute} {
+		for _, rebuild := range []func(expr.Info, []expr.Expr) (expr.Expr, error){n.Rebuild, func(i expr.Info, c []expr.Expr) (expr.Expr, error) { return expr.Substitute(n, i, c) }} {
 			other, err := rebuild(n.Info, n.Children())
 			if err != nil || !n.SameSourceOccurrence(other) {
 				t.Fatal("reconstruction lost identity", err)

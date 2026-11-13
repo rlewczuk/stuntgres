@@ -117,9 +117,6 @@ func (e HstoreConstruct) Rebuild(info expr.Info, children []expr.Expr) (expr.Exp
 	copy(e.Args[:], children)
 	return e, e.Validate()
 }
-func (e HstoreConstruct) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
 func (e HstoreConstruct) Retag(info expr.Info, children []expr.Expr, changed bool, env expr.Retag) (expr.Expr, bool, error) {
 	hstore := env.Type(e.Hstore)
 	changed = changed || hstore != e.Hstore

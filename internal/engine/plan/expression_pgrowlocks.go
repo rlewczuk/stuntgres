@@ -28,9 +28,6 @@ func (n InstalledPgrowlocksExpr) Rebuild(info expr.Info, children []expr.Expr) (
 	n.Pgrowlocks = next.(functions.Pgrowlocks)
 	return n, nil
 }
-func (n InstalledPgrowlocksExpr) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 
 func (n InstalledPgrowlocksExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	runtime, ok := ctx.(interface {

@@ -139,10 +139,7 @@ func (e MACUnary) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) boo
 	return ok && e.Name == o.Name && e.Provider == o.Provider && same(e.Arg, o.Arg)
 }
 func (e MACUnary) LooksLikeFunction() bool { return true }
-func (e MACUnary) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
-func (e MACUnary) ClosureTransparent() {}
+func (e MACUnary) ClosureTransparent()     {}
 func (e MACUnary) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	if kind != expr.CaptureFunction {
 		return expr.CaptureOperands{}, false, nil

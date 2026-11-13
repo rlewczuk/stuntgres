@@ -156,9 +156,6 @@ func (n Amcheck) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error
 	n.Info, n.Args = info, children
 	return n, nil
 }
-func (n Amcheck) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (Amcheck) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (Amcheck) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (Amcheck) PreflightFold() expr.Preflight        { return expr.PreflightChildren }

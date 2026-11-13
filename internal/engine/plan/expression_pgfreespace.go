@@ -59,9 +59,6 @@ func (n InstalledPgFreespaceExpr) Rebuild(info expr.Info, children []expr.Expr) 
 	n.PgFreespace = call.(functions.PgFreespace)
 	return n, nil
 }
-func (n InstalledPgFreespaceExpr) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (n InstalledPgFreespaceExpr) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(InstalledPgFreespaceExpr)
 	return ok && n.Ref == o.Ref && n.Procedure == o.Procedure && n.Kind == o.Kind && n.Slots == o.Slots && (n.ResultUsage() == o.ResultUsage() || n.Kind.Set() && sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage()))

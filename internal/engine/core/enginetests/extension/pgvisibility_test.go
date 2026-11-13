@@ -153,7 +153,7 @@ func TestPgvisibilityExpressionOwnership(t *testing.T) {
 		if got := expr.SourceOutName(n); got != wantOut {
 			t.Fatal("single nominal source OUT label", spec.name, got, wantOut)
 		}
-		for _, rewrite := range []func(expr.Info, []expr.Expr) (expr.Expr, error){n.Rebuild, n.Substitute} {
+		for _, rewrite := range []func(expr.Info, []expr.Expr) (expr.Expr, error){n.Rebuild, func(i expr.Info, c []expr.Expr) (expr.Expr, error) { return expr.Substitute(n, i, c) }} {
 			value, err := rewrite(expr.InfoOf(n), n.Children())
 			if err != nil {
 				t.Fatal(err)

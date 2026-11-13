@@ -145,9 +145,6 @@ func (n XML2) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	n.Info, n.Args = info, children
 	return n, n.Validate()
 }
-func (n XML2) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (n XML2) Retag(info expr.Info, children []expr.Expr, changed bool, _ expr.Retag) (expr.Expr, bool, error) {
 	next, err := n.Rebuild(info, children)
 	return next, changed, err

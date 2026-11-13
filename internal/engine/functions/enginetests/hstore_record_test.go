@@ -55,7 +55,7 @@ func TestHstoreRecordExpressionProtocols(t *testing.T) {
 		if call.StrictNull() != expr.StrictNone || call.PreflightFold() != expr.PreflightEvaluate || call.PlanningFold() != expr.FoldConstant {
 			t.Fatal("nonstrict immutable protocols")
 		}
-		for _, f := range []func(expr.Info, []expr.Expr) (expr.Expr, error){call.Rebuild, call.Substitute} {
+		for _, f := range []func(expr.Info, []expr.Expr) (expr.Expr, error){call.Rebuild, func(i expr.Info, c []expr.Expr) (expr.Expr, error) { return expr.Substitute(call, i, c) }} {
 			next, err := f(call.Info, call.Children())
 			if err != nil || !reflect.DeepEqual(next, call) || !call.SameGroup(next, func(a, b expr.Expr) bool { return reflect.DeepEqual(a, b) }, false) {
 				t.Fatal("reconstruction changed provenance", err)

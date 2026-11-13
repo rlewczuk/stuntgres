@@ -101,9 +101,6 @@ func (n StatisticsMCVItems) Rebuild(info expr.Info, children []expr.Expr) (expr.
 	n.Info, n.Arg = info, children[0]
 	return n, n.ValidateStoredProvider()
 }
-func (n StatisticsMCVItems) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (StatisticsMCVItems) Eval(expr.Context) (sqltype.Value, error) {
 	return sqltype.Value{}, fmt.Errorf("stuntgres: MCV item set used as scalar")
 }

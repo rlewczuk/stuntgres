@@ -174,10 +174,6 @@ func (e Cube) Retag(info expr.Info, children []expr.Expr, changed bool, env expr
 	return next, changed, err
 }
 
-func (e Cube) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
-
 func (e Cube) Eval(c expr.Context) (sqltype.Value, error) {
 	ctx, err := evaluationContext(c)
 	if err != nil {

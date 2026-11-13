@@ -120,9 +120,6 @@ func (n Connectby) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, err
 	n.Info, n.Args = info, children
 	return n, nil
 }
-func (n Connectby) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (Connectby) SourceAdmission() (bool, bool)        { return true, true }
 func (Connectby) IntrinsicVolatility() expr.Volatility { return expr.Stable }
 func (Connectby) PlanningFold() expr.Fold              { return expr.FoldNever }

@@ -88,7 +88,7 @@ func TestLtreeArrayExpression(t *testing.T) {
 			if call.Operation >= sqltype.LtreeArrayFirstAncestor && call.Usage.Type != call.Formals[0].Element() {
 				t.Fatal("extractor result is not exact array element")
 			}
-			for _, rebuild := range []func(expr.Info, []expr.Expr) (expr.Expr, error){call.Rebuild, call.Substitute} {
+			for _, rebuild := range []func(expr.Info, []expr.Expr) (expr.Expr, error){call.Rebuild, func(i expr.Info, c []expr.Expr) (expr.Expr, error) { return expr.Substitute(call, i, c) }} {
 				next, err := rebuild(call.Info, call.Children())
 				if err != nil || !reflect.DeepEqual(next, call) {
 					t.Fatal("rebuild changed immutable occurrence", err)

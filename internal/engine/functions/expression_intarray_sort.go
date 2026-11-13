@@ -51,9 +51,6 @@ func (e IntarraySort) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, 
 	copy(e.Args[:], children)
 	return e, e.Validate()
 }
-func (e IntarraySort) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
 func (e IntarraySort) Retag(info expr.Info, children []expr.Expr, changed bool, env expr.Retag) (expr.Expr, bool, error) {
 	for i := range e.Operation.Arity() {
 		old := e.Formals[i]

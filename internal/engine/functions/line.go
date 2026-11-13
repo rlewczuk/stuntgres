@@ -109,10 +109,7 @@ func (e lineEquality) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr)
 	return ok && e.Predicate == o.Predicate && same(e.Args[0], o.Args[0]) && same(e.Args[1], o.Args[1])
 }
 func (e lineEquality) LooksLikeFunction() bool { return true }
-func (e lineEquality) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
-func (e lineEquality) ClosureTransparent() {}
+func (e lineEquality) ClosureTransparent()     {}
 func (e lineEquality) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	if kind != expr.CaptureFunction {
 		return expr.CaptureOperands{}, false, nil

@@ -115,9 +115,6 @@ func (n Pgstattuple) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, e
 	n.Args = append([]expr.Expr(nil), children...)
 	return n, nil
 }
-func (n Pgstattuple) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (Pgstattuple) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (Pgstattuple) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (Pgstattuple) PreflightFold() expr.Preflight        { return expr.PreflightChildren }

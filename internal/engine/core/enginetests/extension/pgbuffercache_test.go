@@ -173,7 +173,7 @@ func buffercacheExpressionIdentity(t *testing.T, kind functions.PgBuffercacheKin
 		if kind == functions.PgBuffercacheNUMA && extension.ValidatePgBuffercacheEvictionCall(view, n.Procedure, functions.PgBuffercacheEviction{Info: n.Info, Kind: functions.EvictAll}) == nil {
 			t.Fatal("NUMA slot adopted eviction authority")
 		}
-		for _, rebuild := range []func(expr.Info, []expr.Expr) (expr.Expr, error){n.Rebuild, n.Substitute} {
+		for _, rebuild := range []func(expr.Info, []expr.Expr) (expr.Expr, error){n.Rebuild, func(i expr.Info, c []expr.Expr) (expr.Expr, error) { return expr.Substitute(n, i, c) }} {
 			copy, err := rebuild(n.Info, n.Children())
 			if err != nil || !reflect.DeepEqual(copy, n) || !n.SameSourceOccurrence(copy) {
 				t.Fatal("reconstruction lost immutable declaration", copy, err)
@@ -224,7 +224,9 @@ func buffercacheExpressionIdentity(t *testing.T, kind functions.PgBuffercacheKin
 				members[i] = n.Usage.Type.CompositeMember(i)
 			}
 			ordinal := 5
-			if kind == functions.PgBuffercacheNUMA { ordinal = 1 }
+			if kind == functions.PgBuffercacheNUMA {
+				ordinal = 1
+			}
 			forged := *members[ordinal].Usage.Type
 			// INT8 occurs once: the anonymous shape remains internally coherent,
 			// but its field is not the catalog's resident type generation.
@@ -287,7 +289,9 @@ func buffercacheExpressionIdentity(t *testing.T, kind functions.PgBuffercacheKin
 	// statement scenarios; the volatile provider itself is never a fold entry.
 	s := enginetest.StartSession(t, e, nil)
 	viewName := "pg_buffercache"
-	if kind == functions.PgBuffercacheNUMA { viewName = "pg_buffercache_numa" }
+	if kind == functions.PgBuffercacheNUMA {
+		viewName = "pg_buffercache_numa"
+	}
 	ast, description := enginetest.PreparedDescription(t, e, s, "SELECT bufferid,COALESCE(-(7::integer),0) AS marker FROM "+viewName+" LIMIT 1")
 	enginetest.PreparedFoldExecute(t, e, s, ast, &description)
 	owner := description.Folds

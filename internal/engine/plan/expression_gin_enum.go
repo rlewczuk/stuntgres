@@ -60,9 +60,6 @@ func (e GinEnumCompareExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.
 	e.Comparison = comparison
 	return e, err
 }
-func (e GinEnumCompareExpr) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
 func (e GinEnumCompareExpr) ValidateStoredProvider() error {
 	p, ok := e.RoutineReference.(*catalog.Procedure)
 	if !ok || p == nil || e.Args[0] == nil || e.Args[1] == nil || !p.Strict || p.RoutineKind != catalog.FunctionRoutine || p.Volatility != expr.Immutable || p.Implementation == nil || p.Builtin != nil || p.Signature != "3500,3500" || p.Result != 23 || !p.Origin.Valid(p.Address()) || p.Origin.Installation.Provider != "btree_gin" || p.Origin.Declaration != 1 || e.Ref.Domain() == nil || e.Ref.Epoch == 0 || e.Ref.Address != p.Address() || e.Ref.Address.SubID != 0 || p.Revision() == 0 {

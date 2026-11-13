@@ -451,7 +451,7 @@ func TestPageinspectFSMProviderIdentity(t *testing.T) {
 		}); allocations != 0 {
 			t.Fatal("validation allocated", allocations)
 		}
-		for _, rebuild := range []func(expr.Info, []expr.Expr) (expr.Expr, error){n.Rebuild, n.Substitute} {
+		for _, rebuild := range []func(expr.Info, []expr.Expr) (expr.Expr, error){n.Rebuild, func(i expr.Info, c []expr.Expr) (expr.Expr, error) { return expr.Substitute(n, i, c) }} {
 			children := append([]expr.Expr(nil), n.Args...)
 			rebuilt, err := rebuild(n.Info, children)
 			if err != nil {

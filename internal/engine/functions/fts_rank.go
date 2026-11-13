@@ -57,9 +57,6 @@ func (e FTSRank) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error
 	copy(args[:], children)
 	return rebuilt(newFTSRank(info, e.Plan.Operation(), args))
 }
-func (e FTSRank) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
 func (e FTSRank) Validate() error {
 	next, err := newFTSRank(e.Info, e.Plan.Operation(), e.Args)
 	if err != nil || next.Plan != e.Plan {

@@ -83,9 +83,6 @@ func (e XMLTable) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, erro
 	}
 	return NewXMLTable(info, e.Raw, children, fields)
 }
-func (e XMLTable) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
 func (e XMLTable) IntrinsicVolatility() expr.Volatility           { return e.Property.Volatility }
 func (e XMLTable) PlanningFold() expr.Fold                        { return expr.FoldNever }
 func (e XMLTable) PreflightFold() expr.Preflight                  { return expr.PreflightChildren }

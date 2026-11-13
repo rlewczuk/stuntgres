@@ -160,9 +160,6 @@ func (n PgFreespace) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, e
 	n.Info, n.Args = info, append([]expr.Expr(nil), children...)
 	return n, nil
 }
-func (n PgFreespace) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (PgFreespace) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (PgFreespace) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (PgFreespace) PreflightFold() expr.Preflight        { return expr.PreflightChildren }

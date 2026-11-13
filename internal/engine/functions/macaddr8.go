@@ -143,10 +143,7 @@ func (e macaddr8Comparison) SameGroup(other expr.Expr, same func(expr.Expr, expr
 	return ok && e.Name == o.Name && e.Predicate == o.Predicate && same(e.Args[0], o.Args[0]) && same(e.Args[1], o.Args[1])
 }
 func (e macaddr8Comparison) LooksLikeFunction() bool { return true }
-func (e macaddr8Comparison) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
-func (e macaddr8Comparison) ClosureTransparent() {}
+func (e macaddr8Comparison) ClosureTransparent()     {}
 func (e macaddr8Comparison) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	if kind != expr.CaptureFunction {
 		return expr.CaptureOperands{}, false, nil

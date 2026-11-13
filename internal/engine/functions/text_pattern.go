@@ -159,10 +159,7 @@ func (e TextPatternComparison) SameGroup(other expr.Expr, same func(expr.Expr, e
 	return ok && e.Name == o.Name && e.Predicate == o.Predicate && same(e.Args[0], o.Args[0]) && same(e.Args[1], o.Args[1])
 }
 func (e TextPatternComparison) LooksLikeFunction() bool { return true }
-func (e TextPatternComparison) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
-func (e TextPatternComparison) ClosureTransparent() {}
+func (e TextPatternComparison) ClosureTransparent()     {}
 func (e TextPatternComparison) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	if kind != expr.CaptureFunction {
 		return expr.CaptureOperands{}, false, nil

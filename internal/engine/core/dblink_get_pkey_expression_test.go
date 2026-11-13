@@ -48,7 +48,7 @@ func TestDblinkGetPkeyExpression(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, rebuild := range []func(expr.Info, []expr.Expr) (expr.Expr, error){n.Rebuild, n.Substitute} {
+	for _, rebuild := range []func(expr.Info, []expr.Expr) (expr.Expr, error){n.Rebuild, func(i expr.Info, c []expr.Expr) (expr.Expr, error) { return expr.Substitute(n, i, c) }} {
 		next, err := rebuild(n.Info, n.Children())
 		if err != nil || !reflect.DeepEqual(next, n) {
 			t.Fatal("immutable reconstruction changed identity", next, err)

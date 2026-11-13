@@ -133,9 +133,6 @@ func (e dictionaryLexize) Rebuild(info expr.Info, children []expr.Expr) (expr.Ex
 	copy(args[:], children)
 	return rebuilt(newDictionaryLexize(info, args))
 }
-func (e dictionaryLexize) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
 func (e dictionaryLexize) ValidateStoredProvider() error      { return e.Validate() }
 func (dictionaryLexize) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (dictionaryLexize) PreflightFold() expr.Preflight        { return expr.PreflightNullOrEvaluate }

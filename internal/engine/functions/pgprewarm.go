@@ -128,9 +128,6 @@ func (n PgPrewarm) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, err
 	n.Info, n.Args = info, append([]expr.Expr(nil), children...)
 	return n, nil
 }
-func (n PgPrewarm) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (PgPrewarm) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (PgPrewarm) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (PgPrewarm) PreflightFold() expr.Preflight        { return expr.PreflightChildren }

@@ -45,6 +45,3 @@ func (n InstalledAmcheckExpr) Rebuild(info expr.Info, children []expr.Expr) (exp
 	n.Amcheck = call.(functions.Amcheck)
 	return n, nil
 }
-func (n InstalledAmcheckExpr) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}

@@ -186,9 +186,6 @@ func (e XMLMapping) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, er
 	copy(e.Args[:], children)
 	return e, e.Validate()
 }
-func (e XMLMapping) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
 func (e XMLMapping) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, _ bool) bool {
 	o, ok := other.(XMLMapping)
 	if !ok || e.Operation != o.Operation || e.Order != o.Order {

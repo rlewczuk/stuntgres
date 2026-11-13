@@ -59,9 +59,6 @@ func (n InstalledPgBuffercacheEvictionExpr) Rebuild(info expr.Info, children []e
 	n.PgBuffercacheEviction = call.(functions.PgBuffercacheEviction)
 	return n, nil
 }
-func (n InstalledPgBuffercacheEvictionExpr) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (n InstalledPgBuffercacheEvictionExpr) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(InstalledPgBuffercacheEvictionExpr)
 	if !ok || n.Ref != o.Ref || n.Procedure != o.Procedure || n.Kind != o.Kind || n.Source != o.Source || n.Occurrence != o.Occurrence || len(n.Args) != len(o.Args) || !sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage()) {

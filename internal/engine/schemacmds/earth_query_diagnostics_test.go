@@ -145,7 +145,7 @@ func TestEarthQueryDiagnosticPresentation(t *testing.T) {
 		}
 		for _, rewrite := range []func() (expr.Expr, error){
 			func() (expr.Expr, error) { return wrapper.Rebuild(wrapper.Info, nullArgs) },
-			func() (expr.Expr, error) { return wrapper.Substitute(wrapper.Info, nullArgs) },
+			func() (expr.Expr, error) { return expr.Substitute(wrapper, wrapper.Info, nullArgs) },
 			func() (expr.Expr, error) {
 				next, _, err := wrapper.Retag(wrapper.Info, nullArgs, false, expr.Retag{Type: func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }})
 				return next, err

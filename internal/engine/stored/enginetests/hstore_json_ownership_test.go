@@ -79,7 +79,7 @@ func TestHstoreJSONStoredReconstruction(t *testing.T) {
 				t.Fatal(err)
 			}
 			children := call.Children()
-			for _, reconstruct := range []func(expr.Info, []expr.Expr) (expr.Expr, error){call.Rebuild, call.Substitute} {
+			for _, reconstruct := range []func(expr.Info, []expr.Expr) (expr.Expr, error){call.Rebuild, func(i expr.Info, c []expr.Expr) (expr.Expr, error) { return expr.Substitute(call, i, c) }} {
 				rebuilt, err := reconstruct(call.Info, children)
 				if err != nil {
 					t.Fatal(err)

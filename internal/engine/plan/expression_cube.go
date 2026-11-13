@@ -150,10 +150,6 @@ func (e InstalledCubeExpr) Retag(info expr.Info, children []expr.Expr, changed b
 	return next, changed, err
 }
 
-func (e InstalledCubeExpr) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
-
 func (e InstalledCubeExpr) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(InstalledCubeExpr)
 	if !ok || e.Procedure != o.Procedure || e.Ref != o.Ref || e.Operation != o.Operation || e.CubeType != o.CubeType || len(e.Args) != len(o.Args) {

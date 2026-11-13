@@ -72,7 +72,7 @@ func TestHstoreRowsStoredReconstruction(t *testing.T) {
 		if call.Occurrence == 0 || call.Ref.Domain() != view.Owner().Domain || call.Ref.Epoch != view.Epoch() {
 			t.Fatal("lost declaration provenance")
 		}
-		for _, rebuild := range []func(expr.Info, []expr.Expr) (expr.Expr, error){call.Rebuild, call.Substitute} {
+		for _, rebuild := range []func(expr.Info, []expr.Expr) (expr.Expr, error){call.Rebuild, func(i expr.Info, c []expr.Expr) (expr.Expr, error) { return expr.Substitute(call, i, c) }} {
 			next, err := rebuild(call.Info, call.Children())
 			if err != nil || !reflect.DeepEqual(next, call) || !call.SameSourceOccurrence(next) {
 				t.Fatal("reconstruction changed source ownership", err)

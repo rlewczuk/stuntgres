@@ -46,7 +46,7 @@ func legacySnapshotProtocols(t *testing.T, node expr.Expr, name string, oid uint
 	}
 	info := expr.InfoOf(node)
 	info.Occurrence++
-	for _, rebuild := range []func(expr.Info, []expr.Expr) (expr.Expr, error){composite.Rebuild, node.(expr.Substitutable).Substitute} {
+	for _, rebuild := range []func(expr.Info, []expr.Expr) (expr.Expr, error){composite.Rebuild, func(i expr.Info, c []expr.Expr) (expr.Expr, error) { return expr.Substitute(composite, i, c) }} {
 		next, err := rebuild(info, children)
 		if err != nil || expr.InfoOf(next) != info || next.ResultUsage().Type != node.ResultUsage().Type {
 			t.Fatal("reconstruction ownership", next, err)

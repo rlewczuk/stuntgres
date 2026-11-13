@@ -130,9 +130,6 @@ func (n PgBuffercacheEviction) Rebuild(info expr.Info, children []expr.Expr) (ex
 	n.Info, n.Args = info, append([]expr.Expr(nil), children...)
 	return n, nil
 }
-func (n PgBuffercacheEviction) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return n.Rebuild(info, children)
-}
 func (PgBuffercacheEviction) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (PgBuffercacheEviction) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (PgBuffercacheEviction) PreflightFold() expr.Preflight        { return expr.PreflightChildren }

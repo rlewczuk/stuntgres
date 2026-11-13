@@ -31,9 +31,6 @@ func (e InstalledCubeSpatialExpr) Rebuild(info expr.Info, children []expr.Expr) 
 	e.CubeSpatial = n.(functions.CubeSpatial)
 	return e, nil
 }
-func (e InstalledCubeSpatialExpr) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	return e.Rebuild(info, children)
-}
 func (e InstalledCubeSpatialExpr) SameGroup(other expr.Expr, same func(a, b expr.Expr) bool, definition bool) bool {
 	o, ok := other.(InstalledCubeSpatialExpr)
 	return ok && e.Procedure == o.Procedure && e.Ref == o.Ref && e.CubeSpatial.SameGroup(o.CubeSpatial, same, definition)

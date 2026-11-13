@@ -133,7 +133,7 @@ func TestFTSConvertLifecycle(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := node.Substitute(node.Info, node.Children()); err != nil {
+			if _, err := expr.Substitute(node, node.Info, node.Children()); err != nil {
 				t.Fatal(err)
 			}
 			if !node.SameGroup(rebuilt, func(a, b expr.Expr) bool { return reflect.DeepEqual(a, b) }, true) {
