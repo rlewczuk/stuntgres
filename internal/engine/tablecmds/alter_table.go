@@ -13,11 +13,9 @@ import (
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/partition"
 	"stuntgres/internal/engine/session"
-	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/engine/typedef"
 	"stuntgres/internal/engine/view"
-	"stuntgres/internal/engine/visibility"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
@@ -264,130 +262,111 @@ func AlterTableLocked(e *core.Engine, scope *core.StatementScope, op *session.Op
 		}
 		return stageRowSecurityFlagsLocked(e, scope, op, auth, old, next, s.Actions)
 	}
-	validityOnly := table.ValidationOnly(s.Actions) || table.ColumnStorageOnly(s.Actions) || table.ColumnStatisticsOnly(s.Actions) || table.ReplicaIdentityOnly(s.Actions)
-	changes := scope.PendingCatalog()
-	if scope.Inheritance.Alter == nil {
-		changes = changes.Clone()
+	r := &alterTableRun{e: e, scope: scope, op: op, auth: auth, ref: ref, old: old, preparation: preparation, destination: destination, prepared: prepared}
+	r.validityOnly = table.ValidationOnly(s.Actions) || table.ColumnStorageOnly(s.Actions) || table.ColumnStatisticsOnly(s.Actions) || table.ReplicaIdentityOnly(s.Actions)
+	r.changes = r.scope.PendingCatalog()
+	if r.scope.Inheritance.Alter == nil {
+		r.changes = r.changes.Clone()
 	}
-	for _, capture := range foreignKeysOrZero(scope).ValidationKeys {
-		if e.PrivateStorageLocked(changes, capture.Target.Address) != capture.Storage {
+	for _, capture := range foreignKeysOrZero(r.scope).ValidationKeys {
+		if r.e.PrivateStorageLocked(r.changes, capture.Target.Address) != capture.Storage {
 			return fail(ids.ErrCatalogReplaced)
 		}
-		if validityOnly {
-			changes.AddFence(session.NewStorageIdentityFence(capture.Target.Address, e.Storage.Relations[capture.Target.Address]))
+		if r.validityOnly {
+			r.changes.AddFence(session.NewStorageIdentityFence(capture.Target.Address, r.e.Storage.Relations[capture.Target.Address]))
 		} else {
-			changes.AddFence(session.NewStorageReadFence(capture.Target.Address, e.Storage.Relations[capture.Target.Address]))
+			r.changes.AddFence(session.NewStorageReadFence(capture.Target.Address, r.e.Storage.Relations[capture.Target.Address]))
 		}
 		for _, source := range []*catalog.Relation{capture.Parent, capture.Provider} {
-			if source == nil || auth.Catalog.Get(source.Address()) != source {
+			if source == nil || r.auth.Catalog.Get(source.Address()) != source {
 				return fail(ids.ErrCatalogReplaced)
 			}
-			if _, recorded := changes.Originals[source.Address()]; !recorded {
-				changes.Originals[source.Address()] = e.Catalog.State.Get(source.Address())
+			if _, recorded := r.changes.Originals[source.Address()]; !recorded {
+				r.changes.Originals[source.Address()] = r.e.Catalog.State.Get(source.Address())
 			}
 		}
 	}
-	relationshipOnly := table.RelationshipOnly(s.Actions)
+	r.relationshipOnly = table.RelationshipOnly(s.Actions)
 	// Virtual partition nodes share the candidate/provider/publication pipeline,
 	// but have no heap. The inheritance plan visits physical descendants with
 	// their own storage, validators and journal fences.
-	physicalRows := old.RelationKind.Stored() && !table.MetadataOnlyActions(s.Actions)
-	var original, store *storage.Relation
-	var shape session.StorageChange
-	var frontier ids.CommitSeq
-	var snapshot visibility.Root
-	var snapshotExists bool
-	grantCatalog := e.Catalog.State
-	if !relationshipOnly && physicalRows {
-		original = e.Storage.Relations[ref.Address]
-		store = e.PrivateStorageLocked(changes, ref.Address)
-		if store == nil {
+	r.physicalRows = r.old.RelationKind.Stored() && !table.MetadataOnlyActions(s.Actions)
+	r.grantCatalog = r.e.Catalog.State
+	if !r.relationshipOnly && r.physicalRows {
+		r.original = r.e.Storage.Relations[r.ref.Address]
+		r.store = r.e.PrivateStorageLocked(r.changes, r.ref.Address)
+		if r.store == nil {
 			return fail(fmt.Errorf("stuntgres: relation storage is missing"))
 		}
 		exists := false
-		if changes != nil {
-			shape, exists = changes.Storage[ref.Address]
+		if r.changes != nil {
+			r.shape, exists = r.changes.Storage[r.ref.Address]
 		}
 		if !exists {
-			shape = session.StorageChange{Original: original, Root: original.Versions, Ends: original.Ends, ObservedVisibility: original.Visibility, ObservedAuxiliary: original.Auxiliary, Generation: original.Generation, Replacement: store, Relation: old}
+			r.shape = session.StorageChange{Original: r.original, Root: r.original.Versions, Ends: r.original.Ends, ObservedVisibility: r.original.Visibility, ObservedAuxiliary: r.original.Auxiliary, Generation: r.original.Generation, Replacement: r.store, Relation: r.old}
 		}
-		if validityOnly {
-			changes.AddFence(session.NewStorageIdentityFence(ref.Address, original))
+		if r.validityOnly {
+			r.changes.AddFence(session.NewStorageIdentityFence(r.ref.Address, r.original))
 		} else {
-			changes.AddFence(session.NewStorageReadFence(ref.Address, original))
+			r.changes.AddFence(session.NewStorageReadFence(r.ref.Address, r.original))
 		}
-		frontier = e.Visibility.CommitSeq()
-		snapshot, snapshotExists = scope.Owner.Roots[ref.Address]
+		r.frontier = r.e.Visibility.CommitSeq()
+		r.snapshot, r.snapshotExists = r.scope.Owner.Roots[r.ref.Address]
 	}
-	var columnDropPath []ids.ObjectAddress
 	for _, action := range s.Actions {
 		if action.Action == parser.DropColumn {
-			columnDropPath, err = core.ReferencePath(auth)
+			r.columnDropPath, err = core.ReferencePath(r.auth)
 			if err != nil {
 				return fail(err)
 			}
 			break
 		}
 	}
-	var stage *core.CatalogStage
-	if scope.Inheritance.Alter == nil || !scope.Inheritance.Alter.Descendant {
-		scope.CatalogAuthority = auth.CatalogAuthorityLocked(ref, e.Catalog.State.Get(ref.Address))
+	if r.scope.Inheritance.Alter == nil || !r.scope.Inheritance.Alter.Descendant {
+		r.scope.CatalogAuthority = r.auth.CatalogAuthorityLocked(r.ref, r.e.Catalog.State.Get(r.ref.Address))
 	}
-	e.Mu.Unlock()
+	r.e.Mu.Unlock()
 	defer func() {
-		if scope.Inheritance.Alter == nil {
-			e.DiscardCatalogStage(stage)
+		if r.scope.Inheritance.Alter == nil {
+			r.e.DiscardCatalogStage(r.stage)
 		}
 	}()
-	originalDefinition := op.Definition
-	if scope.Inheritance.Alter != nil {
-		op.Definition = core.StageDefinitions(scope.Inheritance.Alter.Stage)
-		auth.Definition = op.Definition
+	originalDefinition := r.op.Definition
+	if r.scope.Inheritance.Alter != nil {
+		r.op.Definition = core.StageDefinitions(r.scope.Inheritance.Alter.Stage)
+		r.auth.Definition = r.op.Definition
 	}
-	defer func() { op.Definition = originalDefinition }()
-	preparedStage, err := stageAlterIdentityTypes(e, scope, op, auth, old, s.Actions, prepared)
-	stage = preparedStage
-	if stage == nil && scope.Inheritance.Alter != nil {
-		stage = scope.Inheritance.Alter.Stage
+	defer func() { r.op.Definition = originalDefinition }()
+	preparedStage, err := stageAlterIdentityTypes(r.e, r.scope, r.op, r.auth, r.old, s.Actions, r.prepared)
+	r.stage = preparedStage
+	if r.stage == nil && r.scope.Inheritance.Alter != nil {
+		r.stage = r.scope.Inheritance.Alter.Stage
 	}
 	if err != nil {
 		return core.Result{}, err
 	}
-	next := old
-	var stagedModes *catalog.Relation
-	if state := scope.Inheritance.Alter; state != nil && state.Descendant {
-		stagedModes, _ = state.Stage.Get(old.Address()).(*catalog.Relation)
+	r.next = r.old
+	if state := r.scope.Inheritance.Alter; state != nil && state.Descendant {
+		r.stagedModes, _ = state.Stage.Get(r.old.Address()).(*catalog.Relation)
 	}
-	definition := inheritancePreparedNode(scope)
-	var transformations []index.ColumnTransformation
-	var pendingChecks []table.AlterTypeCheck
-	var pendingIndexes []table.AlterTypeIndex
-	var typeChecks []catalog.CheckConstraint
-	var addedChecks []catalog.CheckConstraint
-	var addedIndexes []ids.ObjectAddress
-	var foreignKeyHistory []table.AlterForeignKeyScan
-	var validatedChecks []catalog.CheckConstraint
-	var validatedNotNull []catalog.NotNullConstraint
-	var additions []table.AddedColumn
-	var replacements []int32
-	var attachments []index.UsingIndexAttachment
-	hasAttachments := false
-	hasForeignKeys := len(foreignKeysOrZero(scope).AlterKeys) != 0
-	hasValidations := slices.ContainsFunc(s.Actions, func(a parser.AlterTableAction) bool {
+	r.definition = inheritancePreparedNode(r.scope)
+	r.hasAttachments = false
+	r.hasForeignKeys = len(foreignKeysOrZero(r.scope).AlterKeys) != 0
+	r.hasValidations = slices.ContainsFunc(s.Actions, func(a parser.AlterTableAction) bool {
 		return a.Action == parser.ValidateConstraint || parser.IsAlterConstraint(a.Action)
 	})
-	hasRuleModes := slices.ContainsFunc(s.Actions, func(a parser.AlterTableAction) bool { return table.RuleModeAction(a.Action) })
-	hasTriggerModes := slices.ContainsFunc(s.Actions, func(a parser.AlterTableAction) bool { return table.TriggerModeAction(a.Action) })
-	hasCluster := slices.ContainsFunc(s.Actions, func(a parser.AlterTableAction) bool {
+	r.hasRuleModes = slices.ContainsFunc(s.Actions, func(a parser.AlterTableAction) bool { return table.RuleModeAction(a.Action) })
+	r.hasTriggerModes = slices.ContainsFunc(s.Actions, func(a parser.AlterTableAction) bool { return table.TriggerModeAction(a.Action) })
+	r.hasCluster = slices.ContainsFunc(s.Actions, func(a parser.AlterTableAction) bool {
 		return a.Action == parser.ClusterOn || a.Action == parser.SetWithoutCluster
 	})
-	hasColumnStorage := slices.ContainsFunc(s.Actions, func(a parser.AlterTableAction) bool { return table.ColumnStorageAction(a.Action) })
-	hasColumnStatistics := slices.ContainsFunc(s.Actions, func(a parser.AlterTableAction) bool { return table.ColumnStatisticsAction(a.Action) })
-	hasReplicaIdentity := slices.ContainsFunc(s.Actions, func(a parser.AlterTableAction) bool { return a.Action == parser.SetReplicaIdentity })
-	materializedOptions := false
+	r.hasColumnStorage = slices.ContainsFunc(s.Actions, func(a parser.AlterTableAction) bool { return table.ColumnStorageAction(a.Action) })
+	r.hasColumnStatistics = slices.ContainsFunc(s.Actions, func(a parser.AlterTableAction) bool { return table.ColumnStatisticsAction(a.Action) })
+	r.hasReplicaIdentity = slices.ContainsFunc(s.Actions, func(a parser.AlterTableAction) bool { return a.Action == parser.SetReplicaIdentity })
+	r.materializedOptions = false
 	for _, action := range s.Actions {
-		hasAttachments = hasAttachments || action.Action == parser.AddUsingIndex
-		materializedOptions = materializedOptions || old.RelationKind == catalog.MaterializedViewRelation && table.RelationOptionsAction(action.Action)
+		r.hasAttachments = r.hasAttachments || action.Action == parser.AddUsingIndex
+		r.materializedOptions = r.materializedOptions || r.old.RelationKind == catalog.MaterializedViewRelation && table.RelationOptionsAction(action.Action)
 	}
 	// Keep shape/generated/identity phases. Index metadata precedes other
 	// constraint bindings; historical row checks run only after index builds.
@@ -396,7 +375,7 @@ func AlterTableLocked(e *core.Engine, scope *core.StatementScope, op *session.Op
 		attachmentIndex := 0
 		for actionIndex, action := range s.Actions {
 			selected := table.AlterActionPhase(action.Action) == pass
-			if selected && materializedOptions && table.RelationOptionsAction(action.Action) {
+			if selected && r.materializedOptions && table.RelationOptionsAction(action.Action) {
 				// MV storage properties share source-ordered misc validation,
 				// regardless of which ALTER spelling addressed the relation.
 				selected = false
@@ -404,216 +383,216 @@ func AlterTableLocked(e *core.Engine, scope *core.StatementScope, op *session.Op
 			if !selected {
 				continue
 			}
-			if err := op.Context().Err(); err != nil {
+			if err := r.op.Context().Err(); err != nil {
 				return core.Result{}, err
 			}
-			before := next
+			before := r.next
 			var added table.AddedColumn
-			cachedNext, cachedAdded, cached, cachedErr := consumeInheritancePreparedAction(scope, stage, definition, actionIndex, next, ref, changes)
+			cachedNext, cachedAdded, cached, cachedErr := consumeInheritancePreparedAction(r.scope, r.stage, r.definition, actionIndex, r.next, r.ref, r.changes)
 			if cached {
-				next, added, err = cachedNext, cachedAdded, cachedErr
+				r.next, added, err = cachedNext, cachedAdded, cachedErr
 			} else if action.Action == parser.SetWithoutOIDs {
 				// Accepted compatibility syntax; no physical OID column exists.
 			} else if table.RelationOptionsAction(action.Action) {
-				next, err = table.RelationOptionsCandidate(next, action)
+				r.next, err = table.RelationOptionsCandidate(r.next, action)
 			} else if table.RelationshipAction(action.Action) {
-				next, err = inheritanceRelationshipCandidate(scope, stage, next, actionIndex, action)
+				r.next, err = inheritanceRelationshipCandidate(r.scope, r.stage, r.next, actionIndex, action)
 			} else if action.Action == parser.AddIdentity || action.Action == parser.DropIdentity || action.Action == parser.SetIdentity {
-				stage = authorizedStage(e, stage, auth, op.Session)
-				next, err = identityCandidate(e, scope, auth, stage, next, action)
+				r.stage = authorizedStage(r.e, r.stage, r.auth, r.op.Session)
+				r.next, err = identityCandidate(r.e, r.scope, r.auth, r.stage, r.next, action)
 			} else if action.Action == parser.SetExpression || action.Action == parser.DropExpression {
 				var attribute int32
-				next, attribute, err = GenerationCandidate(e, scope, op, auth, next, action)
-				if err == nil && attribute != 0 && !slices.Contains(replacements, attribute) {
-					replacements = append(replacements, attribute)
+				r.next, attribute, err = GenerationCandidate(r.e, r.scope, r.op, r.auth, r.next, action)
+				if err == nil && attribute != 0 && !slices.Contains(r.replacements, attribute) {
+					r.replacements = append(r.replacements, attribute)
 				}
 			} else if action.Action == parser.DropColumn {
-				if _, exists := next.Index[action.Column.Text]; exists {
-					stage = authorizedStage(e, stage, auth, op.Session)
-					stage.DependencyPath = columnDropPath
+				if _, exists := r.next.Index[action.Column.Text]; exists {
+					r.stage = authorizedStage(r.e, r.stage, r.auth, r.op.Session)
+					r.stage.DependencyPath = r.columnDropPath
 				}
-				next, err = DropColumnCandidate(scope, stage, next, ref, action, changes)
+				r.next, err = DropColumnCandidate(r.scope, r.stage, r.next, r.ref, action, r.changes)
 			} else if action.Action == parser.AddColumn {
-				next, added, err = AddColumnCandidate(e, scope, op, auth, next, action, nil)
+				r.next, added, err = AddColumnCandidate(r.e, r.scope, r.op, r.auth, r.next, action, nil)
 			} else if action.Action == parser.AlterColumnType {
 				var transformation index.ColumnTransformation
-				captured := prepared[typeIndex]
+				captured := r.prepared[typeIndex]
 				typeIndex++
-				next, transformation, err = AlterTypeCandidate(e, scope, op, auth, stage, old, next, ref, action, captured)
+				r.next, transformation, err = AlterTypeCandidate(r.e, r.scope, r.op, r.auth, r.stage, r.old, r.next, r.ref, action, captured)
 				if err == nil {
-					transformations = append(transformations, transformation)
+					r.transformations = append(r.transformations, transformation)
 				}
 			} else if action.Action == parser.AddUsingIndex {
-				next, err = stageUsingIndex(e, op, stage, next, attachments[attachmentIndex])
+				r.next, err = stageUsingIndex(r.e, r.op, r.stage, r.next, r.attachments[attachmentIndex])
 				attachmentIndex++
 			} else if action.Action == parser.AddUnique {
-				if stage == nil {
-					stage = e.BeginCatalogStage(auth.Catalog)
-					stage.AuthorizeLocked(auth, op.Session)
+				if r.stage == nil {
+					r.stage = r.e.BeginCatalogStage(r.auth.Catalog)
+					r.stage.AuthorizeLocked(r.auth, r.op.Session)
 				}
-				next, err = stageAddedUnique(e, op, auth, stage, next, action.Unique)
+				r.next, err = stageAddedUnique(r.e, r.op, r.auth, r.stage, r.next, action.Unique)
 				if err == nil {
-					addedIndexes = append(addedIndexes, next.Constraints.Unique[len(next.Constraints.Unique)-1].Index)
+					r.addedIndexes = append(r.addedIndexes, r.next.Constraints.Unique[len(r.next.Constraints.Unique)-1].Index)
 				}
 			} else if action.Action == parser.AddExclusion {
-				stage = authorizedStage(e, stage, auth, op.Session)
-				copy := *next
-				copy.Constraints.Exclusion = slices.Clone(next.Constraints.Exclusion)
-				next = &copy
-				e.Mu.Lock()
-				err = index.StageExclusion(TableHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}, auth, scope.Input, next, action.Exclusion, true)
-				e.Mu.Unlock()
+				r.stage = authorizedStage(r.e, r.stage, r.auth, r.op.Session)
+				copy := *r.next
+				copy.Constraints.Exclusion = slices.Clone(r.next.Constraints.Exclusion)
+				r.next = &copy
+				r.e.Mu.Lock()
+				err = index.StageExclusion(TableHost{core.DDLHost{E: r.e, Op: r.op, CatalogStage: r.stage}}, r.auth, r.scope.Input, r.next, action.Exclusion, true)
+				r.e.Mu.Unlock()
 				if err == nil {
-					addedIndexes = append(addedIndexes, next.Constraints.Exclusion[len(next.Constraints.Exclusion)-1].Index)
+					r.addedIndexes = append(r.addedIndexes, r.next.Constraints.Exclusion[len(r.next.Constraints.Exclusion)-1].Index)
 				}
 			} else if action.Action == parser.DropColumnDefault {
-				next, err = dropColumnDefaultCandidate(scope, next, action)
+				r.next, err = dropColumnDefaultCandidate(r.scope, r.next, action)
 			} else {
-				next, err = table.NotNullCandidate(op, auth.Catalog, next, action, inheritancePlan(scope).NotNullMode(action.Column.Text))
+				r.next, err = table.NotNullCandidate(r.op, r.auth.Catalog, r.next, action, inheritancePlan(r.scope).NotNullMode(action.Column.Text))
 			}
 			if err == nil && action.Action == parser.AddNotNull {
-				err = inheritancePlan(scope).OnlyCreatedConstraint(before, next)
+				err = inheritancePlan(r.scope).OnlyCreatedConstraint(before, r.next)
 			}
 			if err != nil {
 				return core.Result{}, err
 			}
-			if e.Sepgsql != nil && action.Action == parser.AddColumn && added.Column != nil {
-				stage = authorizedStage(e, stage, auth, op.Session)
-				if err = stage.SepgsqlPostCreateColumn(next, added.Attribute); err != nil {
+			if r.e.Sepgsql != nil && action.Action == parser.AddColumn && added.Column != nil {
+				r.stage = authorizedStage(r.e, r.stage, r.auth, r.op.Session)
+				if err = r.stage.SepgsqlPostCreateColumn(r.next, added.Attribute); err != nil {
 					return core.Result{}, err
 				}
 			}
-			if e.Sepgsql != nil && (action.Action == parser.SetNotNull || action.Action == parser.DropNotNull) {
+			if r.e.Sepgsql != nil && (action.Action == parser.SetNotNull || action.Action == parser.DropNotNull) {
 				if slot, exists := before.Index[action.Column.Text]; exists {
 					attribute := before.Attributes[slot]
 					had := slices.ContainsFunc(before.Constraints.NotNull, func(n catalog.NotNullConstraint) bool { return n.Attribute == attribute })
-					has := slices.ContainsFunc(next.Constraints.NotNull, func(n catalog.NotNullConstraint) bool { return n.Attribute == attribute })
+					has := slices.ContainsFunc(r.next.Constraints.NotNull, func(n catalog.NotNullConstraint) bool { return n.Attribute == attribute })
 					if action.Action == parser.SetNotNull && !had && has || action.Action == parser.DropNotNull && had && !has {
-						stage = authorizedStage(e, stage, auth, op.Session)
-						address := next.Address()
+						r.stage = authorizedStage(r.e, r.stage, r.auth, r.op.Session)
+						address := r.next.Address()
 						address.SubID = attribute
-						if err = stage.SepgsqlPostAlter(next, address, false); err != nil {
+						if err = r.stage.SepgsqlPostAlter(r.next, address, false); err != nil {
 							return core.Result{}, err
 						}
 					}
 				}
 			}
-			if e.Sepgsql != nil && action.Action == parser.AlterColumnType {
-				stage = authorizedStage(e, stage, auth, op.Session)
-				address := next.Address()
-				address.SubID = next.Attributes[next.Index[action.Column.Text]]
-				if err = stage.SepgsqlPostAlter(next, address, false); err != nil {
+			if r.e.Sepgsql != nil && action.Action == parser.AlterColumnType {
+				r.stage = authorizedStage(r.e, r.stage, r.auth, r.op.Session)
+				address := r.next.Address()
+				address.SubID = r.next.Attributes[r.next.Index[action.Column.Text]]
+				if err = r.stage.SepgsqlPostAlter(r.next, address, false); err != nil {
 					return core.Result{}, err
 				}
 			}
-			if e.Sepgsql != nil && table.RelationOptionsAction(action.Action) && len(action.Options) != 0 {
-				stage = authorizedStage(e, stage, auth, op.Session)
-				if err = stage.SepgsqlPostAlter(next, next.Address(), false); err != nil {
+			if r.e.Sepgsql != nil && table.RelationOptionsAction(action.Action) && len(action.Options) != 0 {
+				r.stage = authorizedStage(r.e, r.stage, r.auth, r.op.Session)
+				if err = r.stage.SepgsqlPostAlter(r.next, r.next.Address(), false); err != nil {
 					return core.Result{}, err
 				}
 			}
 			if added.Column != nil {
-				additions = append(additions, added)
-				if added.Declaration.Generation != nil && !slices.Contains(replacements, added.Attribute) {
-					replacements = append(replacements, added.Attribute)
+				r.additions = append(r.additions, added)
+				if added.Declaration.Generation != nil && !slices.Contains(r.replacements, added.Attribute) {
+					r.replacements = append(r.replacements, added.Attribute)
 				}
 				if admittedAdds != nil {
 					*admittedAdds = append(*admittedAdds, actionIndex)
 				}
 			}
-			scope.RecordAlterDeletion(auth, before, next, action)
-			inheritancePlan(scope).RecordAction(before, next, action)
+			r.scope.RecordAlterDeletion(r.auth, before, r.next, action)
+			inheritancePlan(r.scope).RecordAction(before, r.next, action)
 		}
 		if pass == 0 {
-			if definition != nil {
-				if definition.AfterDropOld != next {
+			if r.definition != nil {
+				if r.definition.AfterDropOld != r.next {
 					return core.Result{}, ids.ErrCatalogReplaced
 				}
-				if definition.AfterDropError != nil {
-					err = definition.AfterDropError
-				} else if definition.AfterDrop != nil {
-					next, err = consumePreparedDrop(scope, stage, preparedDropOf(definition.AfterDrop), next, ref, changes)
+				if r.definition.AfterDropError != nil {
+					err = r.definition.AfterDropError
+				} else if r.definition.AfterDrop != nil {
+					r.next, err = consumePreparedDrop(r.scope, r.stage, preparedDropOf(r.definition.AfterDrop), r.next, r.ref, r.changes)
 				}
 			} else {
-				next, stage, err = stageDroppedConstraintIndexes(e, scope, auth, stage, old, next, s.Actions, changes)
+				r.next, r.stage, err = stageDroppedConstraintIndexes(r.e, r.scope, r.auth, r.stage, r.old, r.next, s.Actions, r.changes)
 			}
 			if err == nil {
-				cleanupView := auth.Catalog
-				if stage != nil {
-					cleanupView = e.StageRead(stage)
+				cleanupView := r.auth.Catalog
+				if r.stage != nil {
+					cleanupView = r.e.StageRead(r.stage)
 				}
-				next = table.ReleaseRetiredTypeConstraints(cleanupView, next, s.Actions)
-				next = table.ReleaseInheritedTypeConstraints(cleanupView, inheritancePlan(scope), next, s.Actions)
+				r.next = table.ReleaseRetiredTypeConstraints(cleanupView, r.next, s.Actions)
+				r.next = table.ReleaseInheritedTypeConstraints(cleanupView, inheritancePlan(r.scope), r.next, s.Actions)
 			}
 			if err == nil {
-				pendingChecks, err = table.CaptureAlterTypeChecks(op, auth.Catalog, old, next, s.Actions)
+				r.pendingChecks, err = table.CaptureAlterTypeChecks(r.op, r.auth.Catalog, r.old, r.next, s.Actions)
 			}
 			if err == nil {
-				pendingIndexes, err = CaptureAlterTypeIndexes(scope, auth.Catalog, old, next, s.Actions)
+				r.pendingIndexes, err = CaptureAlterTypeIndexes(r.scope, r.auth.Catalog, r.old, r.next, s.Actions)
 			}
 		} else if pass == 1 {
-			next, typeChecks, err = RebindAlterTypeChecks(e, scope, op, auth, ref, next, pendingChecks)
-			if err == nil && len(pendingIndexes) > 0 {
-				stage = authorizedStage(e, stage, auth, op.Session)
-				err = RebindAlterTypeIndexes(e, scope, auth, next, stage, pendingIndexes)
+			r.next, r.typeChecks, err = RebindAlterTypeChecks(r.e, r.scope, r.op, r.auth, r.ref, r.next, r.pendingChecks)
+			if err == nil && len(r.pendingIndexes) > 0 {
+				r.stage = authorizedStage(r.e, r.stage, r.auth, r.op.Session)
+				err = RebindAlterTypeIndexes(r.e, r.scope, r.auth, r.next, r.stage, r.pendingIndexes)
 			}
 		}
-		if err == nil && pass == 1 && hasAttachments {
-			if stage == nil {
-				stage = e.BeginCatalogStage(auth.Catalog)
+		if err == nil && pass == 1 && r.hasAttachments {
+			if r.stage == nil {
+				r.stage = r.e.BeginCatalogStage(r.auth.Catalog)
 			}
-			err = stage.Replace(next)
-			if definition != nil && !definition.PhaseZeroOnly {
-				if definition.UsingCaptureOld != next {
+			err = r.stage.Replace(r.next)
+			if r.definition != nil && !r.definition.PhaseZeroOnly {
+				if r.definition.UsingCaptureOld != r.next {
 					return core.Result{}, ids.ErrCatalogReplaced
 				}
-				if definition.UsingCaptureError != nil {
-					err = definition.UsingCaptureError
+				if r.definition.UsingCaptureError != nil {
+					err = r.definition.UsingCaptureError
 				} else {
-					attachments = definition.UsingIndexes
+					r.attachments = r.definition.UsingIndexes
 				}
 			} else {
 				if err == nil {
-					e.Mu.Lock()
-					err = e.EvolveStageIndexesLocked(stage, ref.Address, transformations)
+					r.e.Mu.Lock()
+					err = r.e.EvolveStageIndexesLocked(r.stage, r.ref.Address, r.transformations)
 					if err == nil {
-						attachments, err = index.CaptureUsingIndexes(TableHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}, next, s.Actions, transformations)
+						r.attachments, err = index.CaptureUsingIndexes(TableHost{core.DDLHost{E: r.e, Op: r.op, CatalogStage: r.stage}}, r.next, s.Actions, r.transformations)
 					}
-					e.Mu.Unlock()
+					r.e.Mu.Unlock()
 				}
 			}
 		}
 		if err == nil && pass == 4 {
-			next, err = table.AlterNotNullPass(op, auth.Catalog, core.StageDefinitions(stage), inheritancePlan(scope), definition, next, additions, attachments)
+			r.next, err = table.AlterNotNullPass(r.op, r.auth.Catalog, core.StageDefinitions(r.stage), inheritancePlan(r.scope), r.definition, r.next, r.additions, r.attachments)
 			if err == nil {
-				for _, raw := range table.AddedUniqueSyntax(additions) {
-					stage = authorizedStage(e, stage, auth, op.Session)
-					next, err = stageAddedUnique(e, op, auth, stage, next, &raw)
+				for _, raw := range table.AddedUniqueSyntax(r.additions) {
+					r.stage = authorizedStage(r.e, r.stage, r.auth, r.op.Session)
+					r.next, err = stageAddedUnique(r.e, r.op, r.auth, r.stage, r.next, &raw)
 					if err != nil {
 						break
 					}
-					addedIndexes = append(addedIndexes, next.Constraints.Unique[len(next.Constraints.Unique)-1].Index)
+					r.addedIndexes = append(r.addedIndexes, r.next.Constraints.Unique[len(r.next.Constraints.Unique)-1].Index)
 				}
 			}
 		}
 		if err == nil && pass == 6 {
-			raw := table.AddedCheckSyntax(s.Actions, additions)
-			if len(raw) != 0 && stage == nil {
-				stage = e.BeginCatalogStage(auth.Catalog)
-				stage.AuthorizeLocked(auth, op.Session)
+			raw := table.AddedCheckSyntax(s.Actions, r.additions)
+			if len(raw) != 0 && r.stage == nil {
+				r.stage = r.e.BeginCatalogStage(r.auth.Catalog)
+				r.stage.AuthorizeLocked(r.auth, r.op.Session)
 			}
-			next, err = stageAddedChecks(e, scope, op, auth, stage, next, raw, &addedChecks)
+			r.next, err = stageAddedChecks(r.e, r.scope, r.op, r.auth, r.stage, r.next, raw, &r.addedChecks)
 		}
 		if err != nil {
-			return core.Result{}, index.DefaultClassDiagnostic(core.DDLHost{E: e, Op: op, CatalogStage: stage}, auth, err)
+			return core.Result{}, index.DefaultClassDiagnostic(core.DDLHost{E: r.e, Op: r.op, CatalogStage: r.stage}, r.auth, err)
 		}
 	}
 	// ADD COLUMN serials stage their owned sequences after the ADD pass so the
 	// SET DEFAULT pass below still observes the completed ADD definitions.
-	if slices.ContainsFunc(additions, func(added table.AddedColumn) bool { return added.Declaration.Serial }) {
-		stage = authorizedStage(e, stage, auth, op.Session)
-		if err := stageAddedSerials(e, scope, op, auth, stage, old, next, additions); err != nil {
-			return core.Result{}, index.DefaultClassDiagnostic(core.DDLHost{E: e, Op: op, CatalogStage: stage}, auth, err)
+	if slices.ContainsFunc(r.additions, func(added table.AddedColumn) bool { return added.Declaration.Serial }) {
+		r.stage = authorizedStage(r.e, r.stage, r.auth, r.op.Session)
+		if err := stageAddedSerials(r.e, r.scope, r.op, r.auth, r.stage, r.old, r.next, r.additions); err != nil {
+			return core.Result{}, index.DefaultClassDiagnostic(core.DDLHost{E: r.e, Op: r.op, CatalogStage: r.stage}, r.auth, err)
 		}
 	}
 	// SET DEFAULT is PostgreSQL's AT_PASS_ADD_OTHERCONSTR pass: it observes the
@@ -623,257 +602,257 @@ func AlterTableLocked(e *core.Engine, scope *core.StatementScope, op *session.Op
 		if action.Action != parser.SetColumnDefault {
 			continue
 		}
-		if err := op.Context().Err(); err != nil {
+		if err := r.op.Context().Err(); err != nil {
 			return core.Result{}, err
 		}
-		before := next
-		e.Mu.Lock()
-		next, err = setColumnDefaultCandidate(e, scope, op, auth, next, action)
-		e.Mu.Unlock()
+		before := r.next
+		r.e.Mu.Lock()
+		r.next, err = setColumnDefaultCandidate(r.e, r.scope, r.op, r.auth, r.next, action)
+		r.e.Mu.Unlock()
 		if err != nil {
-			return core.Result{}, index.DefaultClassDiagnostic(core.DDLHost{E: e, Op: op, CatalogStage: stage}, auth, err)
+			return core.Result{}, index.DefaultClassDiagnostic(core.DDLHost{E: r.e, Op: r.op, CatalogStage: r.stage}, r.auth, err)
 		}
-		scope.RecordAlterDeletion(auth, before, next, action)
-		inheritancePlan(scope).RecordAction(before, next, action)
+		r.scope.RecordAlterDeletion(r.auth, before, r.next, action)
+		inheritancePlan(r.scope).RecordAction(before, r.next, action)
 	}
-	next = table.PreserveTriggerModes(stagedModes, next)
-	op.Definition = originalDefinition
-	auth.Definition = nil
-	finish, err := table.FinishAlterCandidate(table.AlterFinishInput{
-		Old: old, Next: next, Actions: s.Actions, Prepared: definition != nil,
-		Transformations: transformations, Replacements: replacements,
+	r.next = table.PreserveTriggerModes(r.stagedModes, r.next)
+	r.op.Definition = originalDefinition
+	r.auth.Definition = nil
+	r.finish, err = table.FinishAlterCandidate(table.AlterFinishInput{
+		Old: r.old, Next: r.next, Actions: s.Actions, Prepared: r.definition != nil,
+		Transformations: r.transformations, Replacements: r.replacements,
 		FinishInheritance: func(o, n *catalog.Relation) (*catalog.Relation, error) {
 			return finishInheritanceAlterCandidate(scope, o, n)
 		},
-		RelationshipOnly: relationshipOnly, ForeignKeys: hasForeignKeys, ValidateConstraints: hasValidations || hasRuleModes || hasTriggerModes || hasColumnStorage || hasColumnStatistics || hasReplicaIdentity,
-		StageEmpty:  stage == nil || stage.DescriptorCount() == 0 && stage.RemovalCount() == 0 && len(stage.Sequence.StagedGenerators()) == 0,
-		Destination: destination,
+		RelationshipOnly: r.relationshipOnly, ForeignKeys: r.hasForeignKeys, ValidateConstraints: r.hasValidations || r.hasRuleModes || r.hasTriggerModes || r.hasColumnStorage || r.hasColumnStatistics || r.hasReplicaIdentity,
+		StageEmpty:  r.stage == nil || r.stage.DescriptorCount() == 0 && r.stage.RemovalCount() == 0 && len(r.stage.Sequence.StagedGenerators()) == 0,
+		Destination: r.destination,
 	})
 	if err != nil {
 		return core.Result{}, err
 	}
-	next, storedReplacements, changedValues := finish.Next, finish.StoredReplacements, finish.ChangedValues
-	if relationshipOnly {
-		stage.UpdateDescriptor(next)
+	r.next, r.storedReplacements, r.changedValues = r.finish.Next, r.finish.StoredReplacements, r.finish.ChangedValues
+	if r.relationshipOnly {
+		r.stage.UpdateDescriptor(r.next)
 		return core.Result{}, nil
 	}
-	if finish.NoOp && !preparation.Persistence.Changed && !preparation.AccessMethod.Changed && !hasCluster && !materializedOptions {
+	if r.finish.NoOp && !r.preparation.Persistence.Changed && !r.preparation.AccessMethod.Changed && !r.hasCluster && !r.materializedOptions {
 		return core.Result{}, nil
 	}
 	// The actual identity-AS validation/cache prephase has already run. Keep
 	// its exact staged metadata/generators for the ordinary validated transfer
 	// before rewrite callbacks and volatile DEFAULT/USING execution.
-	e.Mu.Lock()
-	if ref.Epoch != e.Catalog.State.Epoch() {
-		e.Mu.Unlock()
+	r.e.Mu.Lock()
+	if r.ref.Epoch != r.e.Catalog.State.Epoch() {
+		r.e.Mu.Unlock()
 		return core.Result{}, ids.ErrCatalogReplaced
 	}
-	if stage != nil {
-		if err := validateAlterSequenceOriginalsLocked(e, stage, grantCatalog); err != nil {
-			e.Mu.Unlock()
+	if r.stage != nil {
+		if err := validateAlterSequenceOriginalsLocked(r.e, r.stage, r.grantCatalog); err != nil {
+			r.e.Mu.Unlock()
 			return core.Result{}, err
 		}
 	}
-	previousCatalog := scope.Catalog
-	scope.Catalog = changes
-	e.Mu.Unlock()
-	if next != old {
-		next.ColumnMeta.Defaults = maps.Clone(next.ColumnMeta.Defaults)
-		next.Constraints.Check = slices.Clone(next.Constraints.Check)
-		next.Constraints.NotNull = slices.Clone(next.Constraints.NotNull)
-		e.Mu.Lock()
-		err = table.AssignDefinitionOIDs(core.DDLHost{E: e}, next)
-		e.Mu.Unlock()
+	r.previousCatalog = r.scope.Catalog
+	r.scope.Catalog = r.changes
+	r.e.Mu.Unlock()
+	if r.next != r.old {
+		r.next.ColumnMeta.Defaults = maps.Clone(r.next.ColumnMeta.Defaults)
+		r.next.Constraints.Check = slices.Clone(r.next.Constraints.Check)
+		r.next.Constraints.NotNull = slices.Clone(r.next.Constraints.NotNull)
+		r.e.Mu.Lock()
+		err = table.AssignDefinitionOIDs(core.DDLHost{E: r.e}, r.next)
+		r.e.Mu.Unlock()
 		if err != nil {
 			return core.Result{}, err
 		}
-		inheritancePlan(scope).RecordAssignedConstraintModes(next)
-		if len(transformations) != 0 {
-			if err := table.RetireRebuiltCheckHistory(old, next); err != nil {
+		inheritancePlan(r.scope).RecordAssignedConstraintModes(r.next)
+		if len(r.transformations) != 0 {
+			if err := table.RetireRebuiltCheckHistory(r.old, r.next); err != nil {
 				return core.Result{}, err
 			}
 		}
 	}
-	stage = authorizedStage(e, stage, auth, op.Session)
-	if preparation.AccessMethod.Changed && old.TableMethod != 0 {
-		method, ok := auth.Catalog.AccessMethod(old.TableMethod)
+	r.stage = authorizedStage(r.e, r.stage, r.auth, r.op.Session)
+	if r.preparation.AccessMethod.Changed && r.old.TableMethod != 0 {
+		method, ok := r.auth.Catalog.AccessMethod(r.old.TableMethod)
 		if !ok {
 			return core.Result{}, ids.ErrCatalogReplaced
 		}
-		handler, ok := auth.Catalog.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: method.Handler})
+		handler, ok := r.auth.Catalog.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: method.Handler})
 		if !ok {
 			return core.Result{}, ids.ErrCatalogReplaced
 		}
 		// The source provider is defining authority too, even when the final
 		// candidate selects a different genuine method.
-		stage.DomainBases = append(stage.DomainBases, method, handler)
+		r.stage.DomainBases = append(r.stage.DomainBases, method, handler)
 	}
-	if err := stage.Replace(next); err != nil {
+	if err := r.stage.Replace(r.next); err != nil {
 		return core.Result{}, err
 	}
 	// Complete TYPE provider rebinding before adding queued FK definitions.
 	// Their selected supporting keys now have the final private key shape.
-	e.Mu.Lock()
-	if ref.Epoch != e.Catalog.State.Epoch() {
-		e.Mu.Unlock()
+	r.e.Mu.Lock()
+	if r.ref.Epoch != r.e.Catalog.State.Epoch() {
+		r.e.Mu.Unlock()
 		return core.Result{}, ids.ErrCatalogReplaced
 	}
-	h := TableHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}
-	next, err = index.RebuildAlterUniques(h, next, transformations)
+	h := TableHost{core.DDLHost{E: r.e, Op: r.op, CatalogStage: r.stage}}
+	r.next, err = index.RebuildAlterUniques(h, r.next, r.transformations)
 	if err == nil {
-		next, err = table.RebuildAlterNotNulls(core.DDLHost{E: e, CatalogStage: stage}, next, transformations)
+		r.next, err = table.RebuildAlterNotNulls(core.DDLHost{E: r.e, CatalogStage: r.stage}, r.next, r.transformations)
 	}
 	if err == nil {
-		next, err = index.RebuildAlterExclusions(h, next, transformations)
+		r.next, err = index.RebuildAlterExclusions(h, r.next, r.transformations)
 	}
 	if err == nil {
-		err = e.EvolveStageIndexesLocked(stage, ref.Address, transformations)
+		err = r.e.EvolveStageIndexesLocked(r.stage, r.ref.Address, r.transformations)
 	}
 	if err == nil {
-		next, err = table.RebuildAlterForeignKeys(core.DDLHost{E: e, CatalogStage: stage}, next, transformations)
+		r.next, err = table.RebuildAlterForeignKeys(core.DDLHost{E: r.e, CatalogStage: r.stage}, r.next, r.transformations)
 	}
 	if err == nil {
-		next, err = table.RebindPhysicalNotNullType(stage, next, transformations)
+		r.next, err = table.RebindPhysicalNotNullType(r.stage, r.next, r.transformations)
 	}
-	e.Mu.Unlock()
+	r.e.Mu.Unlock()
 	if err != nil {
-		return core.Result{}, index.DefaultClassDiagnostic(h, auth, err)
+		return core.Result{}, index.DefaultClassDiagnostic(h, r.auth, err)
 	}
-	keys := foreignKeysOrZero(scope).AlterKeys
-	if err := table.CheckAlterForeignKeyAdditions(s.Actions, additions, keys); err != nil {
+	keys := foreignKeysOrZero(r.scope).AlterKeys
+	if err := table.CheckAlterForeignKeyAdditions(s.Actions, r.additions, keys); err != nil {
 		return core.Result{}, err
 	}
 	for i := range keys {
 		capture := &keys[i]
-		next, err = stageAddedForeignKey(e, scope, auth, stage, next, &capture.Definition, capture.Target.Address, capture.Index, capture.Name)
+		r.next, err = stageAddedForeignKey(r.e, r.scope, r.auth, r.stage, r.next, &capture.Definition, capture.Target.Address, capture.Index, capture.Name)
 		if err != nil {
 			return core.Result{}, err
 		}
-		added := next.Constraints.ForeignKeys[len(next.Constraints.ForeignKeys)-1]
+		added := r.next.Constraints.ForeignKeys[len(r.next.Constraints.ForeignKeys)-1]
 		// Capture ADD-pass eligibility before MISC can promote NOT VALID.
 		if !added.NotValid {
-			foreignKeyHistory = append(foreignKeyHistory, table.AlterForeignKeyScan{ForeignKeyConstraint: added})
+			r.foreignKeyHistory = append(r.foreignKeyHistory, table.AlterForeignKeyScan{ForeignKeyConstraint: added})
 		}
 	}
 	// Misc resolves only after every ADD definition, including deferred FKs.
 	for _, action := range s.Actions {
-		if err := op.Context().Err(); err != nil {
+		if err := r.op.Context().Err(); err != nil {
 			return core.Result{}, err
 		}
-		if materializedOptions && table.RelationOptionsAction(action.Action) {
-			before := next
-			next, err = table.RelationOptionsCandidate(next, action)
+		if r.materializedOptions && table.RelationOptionsAction(action.Action) {
+			before := r.next
+			r.next, err = table.RelationOptionsCandidate(r.next, action)
 			if err != nil {
 				return core.Result{}, err
 			}
 			if len(action.Options) != 0 {
-				if err = stage.SepgsqlPostAlter(next, next.Address(), false); err != nil {
+				if err = r.stage.SepgsqlPostAlter(r.next, r.next.Address(), false); err != nil {
 					return core.Result{}, err
 				}
 			}
-			inheritancePlan(scope).RecordAction(before, next, action)
+			inheritancePlan(r.scope).RecordAction(before, r.next, action)
 			continue
 		}
 		if action.Action == parser.ClusterOn || action.Action == parser.SetWithoutCluster {
-			next, err = table.ClusterCandidate(core.DDLHost{E: e, CatalogStage: stage}, old, next, action)
+			r.next, err = table.ClusterCandidate(core.DDLHost{E: r.e, CatalogStage: r.stage}, r.old, r.next, action)
 			if err != nil {
 				return core.Result{}, err
 			}
 			continue
 		}
 		if action.Action == parser.SetReplicaIdentity {
-			if err := stage.ReplaceDescriptor(next, false, false); err != nil {
+			if err := r.stage.ReplaceDescriptor(r.next, false, false); err != nil {
 				return core.Result{}, err
 			}
-			next, err = stageReplicaIdentity(e, stage, next, action)
+			r.next, err = stageReplicaIdentity(r.e, r.stage, r.next, action)
 			if err != nil {
 				return core.Result{}, err
 			}
 			continue
 		}
 		if table.TriggerModeAction(action.Action) {
-			if err := stage.ReplaceDescriptor(next, false, false); err != nil {
+			if err := r.stage.ReplaceDescriptor(r.next, false, false); err != nil {
 				return core.Result{}, err
 			}
 			only := s.Only
-			if state := inheritancePlan(scope); state != nil && !state.Descendant {
+			if state := inheritancePlan(r.scope); state != nil && !state.Descendant {
 				only = state.Only
 			}
-			next, err = stageTriggerMode(e, scope, auth, stage, next, action, only)
+			r.next, err = stageTriggerMode(r.e, r.scope, r.auth, r.stage, r.next, action, only)
 			if err != nil {
 				return core.Result{}, err
 			}
 			continue
 		}
 		if table.ColumnStatisticsAction(action.Action) {
-			before := next
-			next, err = table.ColumnStatisticsCandidate(next, action)
+			before := r.next
+			r.next, err = table.ColumnStatisticsCandidate(r.next, action)
 			if err != nil {
 				return core.Result{}, err
 			}
 			if action.Action == parser.SetColumnStatistics && action.StatisticsTarget > 10000 {
-				op.EmitNotice(session.LevelWarning, sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "22023", Message: "lowering statistics target to 10000"})
+				r.op.EmitNotice(session.LevelWarning, sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "22023", Message: "lowering statistics target to 10000"})
 			}
-			address := next.Address()
-			address.SubID = next.Attributes[next.Index[action.Column.Text]]
-			if err = stage.SepgsqlPostAlter(next, address, false); err != nil {
+			address := r.next.Address()
+			address.SubID = r.next.Attributes[r.next.Index[action.Column.Text]]
+			if err = r.stage.SepgsqlPostAlter(r.next, address, false); err != nil {
 				return core.Result{}, err
 			}
-			inheritancePlan(scope).RecordAction(before, next, action)
+			inheritancePlan(r.scope).RecordAction(before, r.next, action)
 			continue
 		}
 		if table.ColumnStorageAction(action.Action) {
-			before := next
+			before := r.next
 			var slot int
-			e.Mu.Lock()
-			next, slot, err = table.ColumnStorageCandidate(stage.StageRead(), auth, next, action)
-			e.Mu.Unlock()
+			r.e.Mu.Lock()
+			r.next, slot, err = table.ColumnStorageCandidate(r.stage.StageRead(), r.auth, r.next, action)
+			r.e.Mu.Unlock()
 			if err == nil {
-				err = stageColumnStorageIndexes(stage, next, slot, action.Action)
+				err = stageColumnStorageIndexes(r.stage, r.next, slot, action.Action)
 			}
 			if err != nil {
 				return core.Result{}, err
 			}
-			address := next.Address()
-			address.SubID = next.Attributes[slot]
-			if err = stage.SepgsqlPostAlter(next, address, false); err != nil {
+			address := r.next.Address()
+			address.SubID = r.next.Attributes[slot]
+			if err = r.stage.SepgsqlPostAlter(r.next, address, false); err != nil {
 				return core.Result{}, err
 			}
-			inheritancePlan(scope).RecordAction(before, next, action)
+			inheritancePlan(r.scope).RecordAction(before, r.next, action)
 			continue
 		}
 		if table.RuleModeAction(action.Action) {
-			next, err = table.RuleModeCandidate(next, action)
+			r.next, err = table.RuleModeCandidate(r.next, action)
 			if err != nil {
 				return core.Result{}, err
 			}
-			if err = stage.SepgsqlPostAlter(next, next.Address(), false); err != nil {
+			if err = r.stage.SepgsqlPostAlter(r.next, r.next.Address(), false); err != nil {
 				return core.Result{}, err
 			}
 			continue
 		}
 		if parser.IsAlterConstraint(action.Action) {
 			only := s.Only
-			if plan := inheritancePlan(scope); plan != nil {
+			if plan := inheritancePlan(r.scope); plan != nil {
 				only = plan.Only && !plan.Descendant
 			}
-			if err := table.CheckAlterConstraint(next, action, only); err != nil {
+			if err := table.CheckAlterConstraint(r.next, action, only); err != nil {
 				return core.Result{}, err
 			}
 			if action.InheritabilitySet {
-				before := next
-				next, err = table.AlterConstraintInheritCandidate(next, action.Constraint.Text, action.NoInherit)
+				before := r.next
+				r.next, err = table.AlterConstraintInheritCandidate(r.next, action.Constraint.Text, action.NoInherit)
 				if err != nil {
 					return core.Result{}, err
 				}
-				inheritancePlan(scope).RecordAction(before, next, action)
+				inheritancePlan(r.scope).RecordAction(before, r.next, action)
 			}
 			if action.Action == parser.AlterConstraint || action.InheritabilitySet && !action.EnforcementSet && !action.DeferrabilitySet && !action.InitiallySet {
 				continue
 			}
 		}
 		if parser.IsAlterConstraint(action.Action) && (action.DeferrabilitySet || action.InitiallySet) && !action.EnforcementSet {
-			next, err = table.AlterConstraintTimingCandidate(next, action.Constraint.Text, action.Deferrable, action.InitiallyDeferred)
+			r.next, err = table.AlterConstraintTimingCandidate(r.next, action.Constraint.Text, action.Deferrable, action.InitiallyDeferred)
 			if err != nil {
 				return core.Result{}, err
 			}
@@ -881,31 +860,31 @@ func AlterTableLocked(e *core.Engine, scope *core.StatementScope, op *session.Op
 		}
 		if parser.IsAlterConstraint(action.Action) && action.EnforcementSet {
 			var scan *catalog.ForeignKeyConstraint
-			before := next
-			e.Mu.Lock()
-			next, scan, err = table.EnforceConstraintCandidate(core.DDLHost{E: e, CatalogStage: stage}, next, action.Constraint.Text, action.NotEnforced)
-			e.Mu.Unlock()
+			before := r.next
+			r.e.Mu.Lock()
+			r.next, scan, err = table.EnforceConstraintCandidate(core.DDLHost{E: r.e, CatalogStage: r.stage}, r.next, action.Constraint.Text, action.NotEnforced)
+			r.e.Mu.Unlock()
 			if err != nil {
 				return core.Result{}, err
 			}
 			if scan != nil {
-				foreignKeyHistory = append(foreignKeyHistory, table.AlterForeignKeyScan{ForeignKeyConstraint: *scan})
+				r.foreignKeyHistory = append(r.foreignKeyHistory, table.AlterForeignKeyScan{ForeignKeyConstraint: *scan})
 			}
-			if next != before && action.NotEnforced {
-				for _, key := range next.Constraints.ForeignKeys {
+			if r.next != before && action.NotEnforced {
+				for _, key := range r.next.Constraints.ForeignKeys {
 					if key.Name != action.Constraint.Text {
 						continue
 					}
-					for i := range foreignKeyHistory {
-						if foreignKeyHistory[i].OID == key.OID {
-							foreignKeyHistory[i].Disabled = true
+					for i := range r.foreignKeyHistory {
+						if r.foreignKeyHistory[i].OID == key.OID {
+							r.foreignKeyHistory[i].Disabled = true
 						}
 					}
 					break
 				}
 			}
 			if action.DeferrabilitySet || action.InitiallySet {
-				next, err = table.AlterConstraintTimingCandidate(next, action.Constraint.Text, action.Deferrable, action.InitiallyDeferred)
+				r.next, err = table.AlterConstraintTimingCandidate(r.next, action.Constraint.Text, action.Deferrable, action.InitiallyDeferred)
 				if err != nil {
 					return core.Result{}, err
 				}
@@ -915,207 +894,208 @@ func AlterTableLocked(e *core.Engine, scope *core.StatementScope, op *session.Op
 		if action.Action != parser.ValidateConstraint {
 			continue
 		}
-		if plan := inheritancePlan(scope); plan != nil && plan.Descendant {
-			mapped, mapErr := table.ValidationChildAction(next, action)
+		if plan := inheritancePlan(r.scope); plan != nil && plan.Descendant {
+			mapped, mapErr := table.ValidationChildAction(r.next, action)
 			if mapErr != nil {
 				return core.Result{}, mapErr
 			}
 			action = mapped
 		}
-		before := next
-		promoted, selected, selectErr := table.ValidateConstraintCandidate(next, action.Constraint.Text)
+		before := r.next
+		promoted, selected, selectErr := table.ValidateConstraintCandidate(r.next, action.Constraint.Text)
 		if selectErr != nil {
 			return core.Result{}, selectErr
 		}
-		plan := inheritancePlan(scope)
+		plan := inheritancePlan(r.scope)
 		if plan != nil && !plan.Descendant && plan.Only && len(plan.Targets) > 1 && selected.Recursive() {
 			return core.Result{}, sqlstate.New("42P16", "constraint must be validated on child tables too")
 		}
-		next = promoted
-		plan.RecordAction(before, next, action)
-		if before == next {
+		r.next = promoted
+		plan.RecordAction(before, r.next, action)
+		if before == r.next {
 			continue
 		}
 		switch {
 		case selected.Check != nil:
-			validatedChecks = append(validatedChecks, *selected.Check)
+			r.validatedChecks = append(r.validatedChecks, *selected.Check)
 		case selected.NotNull != nil:
-			validatedNotNull = append(validatedNotNull, *selected.NotNull)
+			r.validatedNotNull = append(r.validatedNotNull, *selected.NotNull)
 		case selected.ForeignKey != nil:
 			admitted := *selected.ForeignKey
 			admitted.NotValid = false
-			foreignKeyHistory = append(foreignKeyHistory, table.AlterForeignKeyScan{ForeignKeyConstraint: admitted})
+			r.foreignKeyHistory = append(r.foreignKeyHistory, table.AlterForeignKeyScan{ForeignKeyConstraint: admitted})
 		}
 	}
-	if table.ConstraintModesOnly(s.Actions) && next == old && stage.DescriptorCount() == 0 && stage.RemovalCount() == 0 {
-		scope.Catalog = previousCatalog
+	if table.ConstraintModesOnly(s.Actions) && r.next == r.old && r.stage.DescriptorCount() == 0 && r.stage.RemovalCount() == 0 {
+		r.scope.Catalog = r.previousCatalog
 		return core.Result{}, nil
 	}
-	if (hasCluster || materializedOptions) && finish.NoOp && next == old && !preparation.Persistence.Changed && !preparation.AccessMethod.Changed {
+	if (r.hasCluster || r.materializedOptions) && r.finish.NoOp && r.next == r.old && !r.preparation.Persistence.Changed && !r.preparation.AccessMethod.Changed {
 		// Deferred metadata validated without changing the candidate.
 		// Keep the private analysis environment's exact journal identity too.
-		scope.Catalog = previousCatalog
+		r.scope.Catalog = r.previousCatalog
 		return core.Result{}, nil
 	}
-	if (hasValidations || hasRuleModes || hasTriggerModes || hasColumnStorage || hasColumnStatistics || hasReplicaIdentity || materializedOptions) && next != old {
-		if err := stage.Replace(next); err != nil {
+	if (r.hasValidations || r.hasRuleModes || r.hasTriggerModes || r.hasColumnStorage || r.hasColumnStatistics || r.hasReplicaIdentity || r.materializedOptions) && r.next != r.old {
+		if err := r.stage.Replace(r.next); err != nil {
 			return core.Result{}, err
 		}
-		if next.Revision() == old.Revision() {
-			if err := table.BumpAlterRevision(old, next); err != nil {
+		if r.next.Revision() == r.old.Revision() {
+			if err := table.BumpAlterRevision(r.old, r.next); err != nil {
 				return core.Result{}, err
 			}
 		}
 	}
-	if hasForeignKeys && next.Revision() == old.Revision() {
-		if err := table.BumpAlterRevision(old, next); err != nil {
+	if r.hasForeignKeys && r.next.Revision() == r.old.Revision() {
+		if err := table.BumpAlterRevision(r.old, r.next); err != nil {
 			return core.Result{}, err
 		}
 	}
-	if preparation.Persistence.Changed {
-		next, err = stageTablePersistence(e, scope, stage, next, preparation.Persistence.Destination)
+	if r.preparation.Persistence.Changed {
+		r.next, err = stageTablePersistence(r.e, r.scope, r.stage, r.next, r.preparation.Persistence.Destination)
 		if err != nil {
 			return core.Result{}, err
 		}
-		if next.Revision() == old.Revision() {
-			if err := table.BumpAlterRevision(old, next); err != nil {
+		if r.next.Revision() == r.old.Revision() {
+			if err := table.BumpAlterRevision(r.old, r.next); err != nil {
 				return core.Result{}, err
 			}
 		}
 	}
-	if preparation.AccessMethod.Changed {
-		changed := *next
-		changed.TableMethod = preparation.AccessMethod.Method
-		if err := table.BumpAlterRevision(old, &changed); err != nil {
+	if r.preparation.AccessMethod.Changed {
+		changed := *r.next
+		changed.TableMethod = r.preparation.AccessMethod.Method
+		if err := table.BumpAlterRevision(r.old, &changed); err != nil {
 			return core.Result{}, err
 		}
-		next = &changed
-		if err := stage.Replace(next); err != nil {
+		r.next = &changed
+		if err := r.stage.Replace(r.next); err != nil {
 			return core.Result{}, err
 		}
-		if next.RelationKind == catalog.PartitionedRelation {
-			if err = stage.SepgsqlPostAlter(next, next.Address(), false); err != nil {
+		if r.next.RelationKind == catalog.PartitionedRelation {
+			if err = r.stage.SepgsqlPostAlter(r.next, r.next.Address(), false); err != nil {
 				return core.Result{}, err
 			}
 		}
 	}
-	if err := scope.AcquireDefinitionProviders(stage); err != nil {
+	if err := r.scope.AcquireDefinitionProviders(r.stage); err != nil {
 		return core.Result{}, err
 	}
-	if changedValues {
-		if err := acquireForeignKeyTypeProviders(scope, auth.Catalog, old.Address()); err != nil {
+	if r.changedValues {
+		if err := acquireForeignKeyTypeProviders(r.scope, r.auth.Catalog, r.old.Address()); err != nil {
 			return core.Result{}, err
 		}
 	}
-	if len(replacements) != 0 {
-		if err := CaptureCheckSnapshots(e, scope, next); err != nil {
+	if len(r.replacements) != 0 {
+		if err := CaptureCheckSnapshots(r.e, r.scope, r.next); err != nil {
 			return core.Result{}, err
 		}
 	}
-	for _, added := range additions {
-		if next.ColumnMeta.Defaults[added.Attribute].CatalogSnapshot || next.ColumnMeta.Generations[added.Attribute].CatalogSnapshot {
-			e.Mu.Lock()
-			err = e.CaptureCommentSnapshotLocked(scope)
-			e.Mu.Unlock()
+	for _, added := range r.additions {
+		if r.next.ColumnMeta.Defaults[added.Attribute].CatalogSnapshot || r.next.ColumnMeta.Generations[added.Attribute].CatalogSnapshot {
+			r.e.Mu.Lock()
+			err = r.e.CaptureCommentSnapshotLocked(r.scope)
+			r.e.Mu.Unlock()
 			if err != nil {
 				return core.Result{}, err
 			}
 			break
 		}
 	}
-	snapshotWrites, _ := scope.ColumnProjectionRoots(ref.Address)
-	rowExpressions := physicalRows && store != nil && (len(store.Versions) != 0 || len(snapshotWrites) != 0)
+	snapshotWrites, _ := r.scope.ColumnProjectionRoots(r.ref.Address)
+	rowExpressions := r.physicalRows && r.store != nil && (len(r.store.Versions) != 0 || len(snapshotWrites) != 0)
 	defaultPreflight := false
-	for _, added := range additions {
+	for _, added := range r.additions {
 		defaultPreflight = defaultPreflight || added.Expression != nil
 	}
-	if err := prepareAlterExpressionSnapshot(scope, e.StageRead(stage), next, additions, transformations, storedReplacements, addedIndexes, rowExpressions, defaultPreflight, typeChecks, addedChecks, validatedChecks); err != nil {
+	if err := prepareAlterExpressionSnapshot(r.scope, r.e.StageRead(r.stage), r.next, r.additions, r.transformations, r.storedReplacements, r.addedIndexes, rowExpressions, defaultPreflight, r.typeChecks, r.addedChecks, r.validatedChecks); err != nil {
 		return core.Result{}, err
 	}
 	var fills map[int32]sqltype.Value
 	var perRowAdd bool
-	if old.RelationKind != catalog.ForeignRelation {
-		fills, perRowAdd, err = table.PlanAddedColumns(AlterRowEvaluation(scope, scope.Op, scope.RoutineAuth.Catalog), additions)
+	if r.old.RelationKind != catalog.ForeignRelation {
+		fills, perRowAdd, err = table.PlanAddedColumns(AlterRowEvaluation(r.scope, r.scope.Op, r.scope.RoutineAuth.Catalog), r.additions)
 		if err != nil {
 			return core.Result{}, err
 		}
 	}
-	rewrite, rowRewrite := table.AlterRewrites(transformations, storedReplacements, changedValues, perRowAdd, fills)
-	if old.RelationKind == catalog.ForeignRelation {
+	rewrite, rowRewrite := table.AlterRewrites(r.transformations, r.storedReplacements, r.changedValues, perRowAdd, fills)
+	if r.old.RelationKind == catalog.ForeignRelation {
 		rewrite, rowRewrite = false, false
 	}
 	if rowRewrite {
-		if err := typedef.RowRewriteError(auth.Catalog, old); err != nil {
+		if err := typedef.RowRewriteError(r.auth.Catalog, r.old); err != nil {
 			return core.Result{}, err
 		}
 	}
 	if rewrite {
-		scope.Owner.Mu.Lock()
-		err = scope.AcquireSerializableSnapshot()
+		r.scope.Owner.Mu.Lock()
+		err = r.scope.AcquireSerializableSnapshot()
 		if err == nil {
-			e.Mu.Lock()
-			err = e.SerializableReadLocked(scope, ref)
-			e.Mu.Unlock()
+			r.e.Mu.Lock()
+			err = r.e.SerializableReadLocked(r.scope, r.ref)
+			r.e.Mu.Unlock()
 		}
-		scope.Owner.Mu.Unlock()
+		r.scope.Owner.Mu.Unlock()
 		if err != nil {
 			return core.Result{}, err
 		}
 	}
-	for _, captured := range stage.IndexesOrZero().ConstraintDrops {
-		if err := captured.Apply(stage); err != nil {
+	for _, captured := range r.stage.IndexesOrZero().ConstraintDrops {
+		if err := captured.Apply(r.stage); err != nil {
 			return core.Result{}, err
 		}
 	}
-	changes = scope.PendingCatalog()
-	dependencyTargets := table.DependencyTargets(ref.Address, old, next, transformations, replacements)
-	for a := range stage.Removals() {
+	r.changes = r.scope.PendingCatalog()
+	dependencyTargets := table.DependencyTargets(r.ref.Address, r.old, r.next, r.transformations, r.replacements)
+	stage := r.stage
+	for a := range r.stage.Removals() {
 		if _, identity := stage.Sequence.IdentityOriginal(a); !identity {
 			dependencyTargets = append(dependencyTargets, a)
 		}
 	}
 	if len(dependencyTargets) != 0 {
-		changes.Dependencies = append(changes.Dependencies, session.DependencyObservation{grantCatalog, dependencyTargets})
+		r.changes.Dependencies = append(r.changes.Dependencies, session.DependencyObservation{r.grantCatalog, dependencyTargets})
 	}
-	storageOwner := old
-	if accumulated, exists := changes.Storage[ref.Address]; physicalRows && exists {
-		shape, store, storageOwner = accumulated, accumulated.Replacement, accumulated.Relation
+	storageOwner := r.old
+	if accumulated, exists := r.changes.Storage[r.ref.Address]; r.physicalRows && exists {
+		r.shape, r.store, storageOwner = accumulated, accumulated.Replacement, accumulated.Relation
 	}
 	var rewriteReason int32
-	if old.RelationKind.Stored() {
-		rewriteReason = table.AlterEventRewriteReason(transformations, storedReplacements, perRowAdd)
-		if preparation.Persistence.Changed {
+	if r.old.RelationKind.Stored() {
+		rewriteReason = table.AlterEventRewriteReason(r.transformations, r.storedReplacements, perRowAdd)
+		if r.preparation.Persistence.Changed {
 			rewriteReason |= 1
 		}
-		if preparation.AccessMethod.Changed {
+		if r.preparation.AccessMethod.Changed {
 			rewriteReason |= 8
 		}
 	}
 	physical := AlterTablePhysical{
-		mutation: scope.StatementMutation, ref: ref, old: old, storageOwner: storageOwner, store: store, shape: shape,
-		frontier: frontier, snapshot: snapshot, snapshotExists: snapshotExists,
-		transformations: transformations, additions: additions, storedReplacements: storedReplacements, replacements: replacements,
-		typeChecks: typeChecks, addedChecks: addedChecks, addedIndexes: addedIndexes,
-		validatedChecks: validatedChecks, validatedNotNull: validatedNotNull, foreignKeyHistory: foreignKeyHistory,
+		mutation: r.scope.StatementMutation, ref: r.ref, old: r.old, storageOwner: storageOwner, store: r.store, shape: r.shape,
+		frontier: r.frontier, snapshot: r.snapshot, snapshotExists: r.snapshotExists,
+		transformations: r.transformations, additions: r.additions, storedReplacements: r.storedReplacements, replacements: r.replacements,
+		typeChecks: r.typeChecks, addedChecks: r.addedChecks, addedIndexes: r.addedIndexes,
+		validatedChecks: r.validatedChecks, validatedNotNull: r.validatedNotNull, foreignKeyHistory: r.foreignKeyHistory,
 		fills: fills, rewrite: rewrite, rewriteReason: rewriteReason,
-		physicalRows: physicalRows, hasAttachments: hasAttachments, changedValues: changedValues, destination: destination,
-		validityOnly: validityOnly,
+		physicalRows: r.physicalRows, hasAttachments: r.hasAttachments, changedValues: r.changedValues, destination: r.destination,
+		validityOnly: r.validityOnly,
 	}
 	if physicalWork != nil {
 		*physicalWork = append(*physicalWork, physical)
 		return core.Result{}, nil
 	}
-	layouts := stage.IndexesOrZero().Layouts
-	phase, err := e.PublishAlterMetadata(scope, stage, map[ids.ObjectAddress]bool{ref.Address: true}, map[ids.ObjectAddress]bool{ref.Address: validityOnly})
+	layouts := r.stage.IndexesOrZero().Layouts
+	phase, err := r.e.PublishAlterMetadata(r.scope, r.stage, map[ids.ObjectAddress]bool{r.ref.Address: true}, map[ids.ObjectAddress]bool{r.ref.Address: r.validityOnly})
 	if err != nil {
 		return core.Result{}, err
 	}
-	result, err := finishAlterPhysical(e, scope, phase, &physical, layouts)
+	result, err := finishAlterPhysical(r.e, r.scope, phase, &physical, layouts)
 	if err == nil {
-		err = e.FinishAlterValidation(scope, phase)
+		err = r.e.FinishAlterValidation(r.scope, phase)
 	}
 	if err == nil {
-		view.EmitCascade(op, stage.DropCascadeNames)
+		view.EmitCascade(r.op, r.stage.DropCascadeNames)
 	}
 	return result, err
 }
