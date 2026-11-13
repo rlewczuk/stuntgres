@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 
 	"stuntgres/internal/engine/expr"
@@ -96,10 +97,8 @@ func (n AccessInquiry) Eval(c expr.Context) (sqltype.Value, error) {
 	if null {
 		return sqltype.Null(n.Usage.Type), nil
 	}
-	runtime, err := aclRuntime(c)
-	if err != nil {
-		return sqltype.Value{}, err
-	}
+	runtime, _ := c.FunctionHost().(ACLRuntime)
+	var err error
 	var result bool
 	if n.Kind == AccessRowSecurity {
 		relation := AccessRelation{ByOID: n.Args[0].ResultUsage().Type.ID() == sqltype.Oid}
@@ -111,7 +110,10 @@ func (n AccessInquiry) Eval(c expr.Context) (sqltype.Value, error) {
 		if err != nil {
 			return sqltype.Value{}, err
 		}
-		result, err = runtime.RowSecurityActive(relation)
+		if runtime == nil {
+			return sqltype.Value{}, errors.New("stuntgres: access inquiry lacks statement authority")
+		}
+		result, err = runtime.RowSecurityActive(c, relation)
 	} else {
 		var actor *AccessRole
 		targetIndex := 0
@@ -131,7 +133,10 @@ func (n AccessInquiry) Eval(c expr.Context) (sqltype.Value, error) {
 			return sqltype.Value{}, failure
 		}
 		if n.Kind == accessMembership {
-			result, err = runtime.RoleMembership(actor, target, privilege)
+			if runtime == nil {
+				return sqltype.Value{}, errors.New("stuntgres: access inquiry lacks statement authority")
+			}
+			result, err = runtime.RoleMembership(c, actor, target, privilege)
 		} else {
 			var exists bool
 			if n.relationInquiry() {
@@ -153,9 +158,15 @@ func (n AccessInquiry) Eval(c expr.Context) (sqltype.Value, error) {
 						}
 					}
 				}
-				result, exists, err = runtime.RelationPrivilege(n.Kind, actor, relation, column, privilege)
+				if runtime == nil {
+					return sqltype.Value{}, errors.New("stuntgres: access inquiry lacks statement authority")
+				}
+				result, exists, err = runtime.RelationPrivilege(c, n.Kind, actor, relation, column, privilege)
 			} else {
-				result, exists, err = runtime.ObjectPrivilege(n.Kind, actor, target, privilege)
+				if runtime == nil {
+					return sqltype.Value{}, errors.New("stuntgres: access inquiry lacks statement authority")
+				}
+				result, exists, err = runtime.ObjectPrivilege(c, n.Kind, actor, target, privilege)
 			}
 			if err == nil && !exists {
 				return sqltype.Null(n.Usage.Type), nil

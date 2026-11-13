@@ -5,7 +5,7 @@ import (
 
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
+	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/regobj"
@@ -16,7 +16,8 @@ import (
 
 // RelationPrivilege borrows coherent private catalog/role authority under Mu.
 // No descriptor, principal or decision escapes the call.
-func (h *statementHost) RelationPrivilege(c *exec.Context, kind functions.AccessKind, actor *functions.AccessRole, relation functions.AccessRelation, column functions.AccessColumn, privilege string) (bool, bool, error) {
+func (h *functionHost) RelationPrivilege(ctx expr.Context, kind functions.AccessKind, actor *functions.AccessRole, relation functions.AccessRelation, column functions.AccessColumn, privilege string) (bool, bool, error) {
+	c := evaluation(ctx)
 	scope := h.scope()
 	e := scope.Engine()
 	e.Mu.Lock()

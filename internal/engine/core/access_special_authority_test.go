@@ -126,7 +126,7 @@ func TestAccessSpecialSnapshotAuthority(t *testing.T) {
 				if core.ScopeLargeObjectRead(scope).State() != nil || scope.RoutineAuth.Catalog != old || old.Get(address) != nil || current.Get(address) == nil {
 					t.Fatal("argument activation must restore unset outer frontier and retain candidate")
 				}
-				parameter, present, err := host.ObjectPrivilege(&evaluation, functions.AccessParameter, nil, functions.AccessRole{Name: "lc_messages"}, "SET")
+				parameter, present, err := host.FunctionHost().(functions.ACLRuntime).ObjectPrivilege(&evaluation, functions.AccessParameter, nil, functions.AccessRole{Name: "lc_messages"}, "SET")
 				if err != nil || !present || !parameter {
 					t.Fatal("intervening parameter inquiry", parameter, present, err)
 				}
@@ -136,7 +136,7 @@ func TestAccessSpecialSnapshotAuthority(t *testing.T) {
 				if core.ScopeLargeObjectRead(scope) != old {
 					t.Fatal("current-authority consumer must preserve query frontier before first LO inquiry")
 				}
-				value, exists, err := host.ObjectPrivilege(&evaluation, functions.AccessLargeObject, nil, functions.AccessRole{ByOID: true, OID: uint32(result.OID)}, tc.priv)
+				value, exists, err := host.FunctionHost().(functions.ACLRuntime).ObjectPrivilege(&evaluation, functions.AccessLargeObject, nil, functions.AccessRole{ByOID: true, OID: uint32(result.OID)}, tc.priv)
 				if err != nil || exists != tc.exists || value != tc.exists {
 					t.Fatal(tc.priv, value, exists, err)
 				}
@@ -163,7 +163,7 @@ func TestAccessSpecialSnapshotAuthority(t *testing.T) {
 		priv   string
 		exists bool
 	}{{"SELECT", false}, {"UPDATE", true}, {"UPDATE WITH GRANT OPTION", false}, {"SELECT,UPDATE", true}, {"SELECT,UPDATE WITH GRANT OPTION", false}} {
-		value, exists, err := host.ObjectPrivilege(&evaluation, functions.AccessLargeObject, nil, functions.AccessRole{ByOID: true, OID: 910291}, tc.priv)
+		value, exists, err := host.FunctionHost().(functions.ACLRuntime).ObjectPrivilege(&evaluation, functions.AccessLargeObject, nil, functions.AccessRole{ByOID: true, OID: 910291}, tc.priv)
 		if err != nil || exists != tc.exists || value != tc.exists {
 			t.Fatal(tc.priv, value, exists, err)
 		}

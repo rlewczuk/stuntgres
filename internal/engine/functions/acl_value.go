@@ -69,15 +69,6 @@ func (n ACLValue) baseProperties() expr.Properties {
 	return p
 }
 
-// aclRuntime recovers the ACL capability from the evaluation context.
-func aclRuntime(c expr.Context) (ACLRuntime, error) {
-	runtime, ok := c.(ACLRuntime)
-	if !ok {
-		return nil, fmt.Errorf("stuntgres: ACL evaluation lacks the ACL runtime")
-	}
-	return runtime, nil
-}
-
 func (n ACLValue) values(c expr.Context) ([4]sqltype.Value, bool, error) {
 	var values [4]sqltype.Value
 	if _, err := evaluationContext(c); err != nil {
@@ -103,10 +94,7 @@ func (n ACLValue) Eval(c expr.Context) (sqltype.Value, error) {
 	if null {
 		return sqltype.Null(n.Usage.Type), nil
 	}
-	runtime, err := aclRuntime(c)
-	if err != nil {
-		return sqltype.Value{}, err
-	}
+	runtime := aclSource(c)
 	if n.Kind == ACLContains {
 		ok, err := aclContains(c.FunctionContext(), runtime, values[0], values[1])
 		if err != nil {
@@ -203,10 +191,7 @@ func (n ACLValue) OpenExplode(c expr.Context) (aclExplodeCursor, error) {
 	if null {
 		return aclExplodeCursor{closed: true}, nil
 	}
-	runtime, err := aclRuntime(c)
-	if err != nil {
-		return aclExplodeCursor{}, err
-	}
+	runtime := aclSource(c)
 	if err := checkACLValue(c.FunctionContext(), runtime, values[0]); err != nil {
 		return aclExplodeCursor{}, err
 	}

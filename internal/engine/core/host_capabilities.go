@@ -36,6 +36,7 @@ func evaluation(c expr.Context) *exec.Context {
 }
 
 var (
+	_ functions.ACLRuntime                = (*functionHost)(nil)
 	_ functions.FTSConversionRuntime      = (*functionHost)(nil)
 	_ functions.FTSHeadlineRuntime        = (*functionHost)(nil)
 	_ functions.FTSQueryRuntime           = (*functionHost)(nil)

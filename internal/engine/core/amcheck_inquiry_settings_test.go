@@ -91,7 +91,7 @@ func TestAmcheckInquiryEffectiveSettings(t *testing.T) {
 					}
 					for _, oid := range []uint32{920291, 920299} {
 						for _, privilege := range []string{"SELECT", "UPDATE"} {
-							got, exists, err := host.ObjectPrivilege(c, functions.AccessLargeObject, actor, functions.AccessRole{ByOID: true, OID: oid}, privilege)
+							got, exists, err := host.FunctionHost().(functions.ACLRuntime).ObjectPrivilege(c, functions.AccessLargeObject, actor, functions.AccessRole{ByOID: true, OID: oid}, privilege)
 							present := oid == 920291
 							if err != nil || exists != present || got != (present && value == "on") {
 								t.Fatalf("%s on %d: value=%v exists=%v error=%v", privilege, oid, got, exists, err)
@@ -145,7 +145,7 @@ func TestAmcheckInquiryEffectiveSettings(t *testing.T) {
 						privilege string
 						present   bool
 					}{{"SELECT", false}, {"UPDATE WITH GRANT OPTION", false}, {"UPDATE", true}, {"SELECT,UPDATE", true}} {
-						got, exists, err := host.ObjectPrivilege(c, functions.AccessLargeObject, actor, functions.AccessRole{ByOID: true, OID: 920292}, tc.privilege)
+						got, exists, err := host.FunctionHost().(functions.ACLRuntime).ObjectPrivilege(c, functions.AccessLargeObject, actor, functions.AccessRole{ByOID: true, OID: 920292}, tc.privilege)
 						if err != nil || exists != tc.present || got != (tc.present && local == "on") {
 							t.Fatal("active/current frontier selection", tc, got, exists, err)
 						}

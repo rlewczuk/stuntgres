@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
@@ -27,29 +28,31 @@ func newACLTestRuntime() *aclTestRuntime {
 	return &aclTestRuntime{temporalTestContext: temporalTestContext{Context: context.Background()}, authority: &sqltype.ACLAuthority{}}
 }
 
+func (r *aclTestRuntime) FunctionHost() any { return r }
+
 func (r *aclTestRuntime) ACLAuthority() *sqltype.ACLAuthority { return r.authority }
-func (r *aclTestRuntime) ObjectACL(address ids.ObjectAddress, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (r *aclTestRuntime) ObjectACL(_ expr.Context, address ids.ObjectAddress, result *sqltype.Descriptor) (sqltype.Value, error) {
 	r.calls++
 	r.address = address
 	return sqltype.Null(result), nil
 }
-func (r *aclTestRuntime) RoleMembership(actor *AccessRole, target AccessRole, privilege string) (bool, error) {
+func (r *aclTestRuntime) RoleMembership(_ expr.Context, actor *AccessRole, target AccessRole, privilege string) (bool, error) {
 	r.calls++
 	r.actor, r.target, r.privilege = actor, target, privilege
 	return true, nil
 }
-func (r *aclTestRuntime) RowSecurityActive(relation AccessRelation) (bool, error) {
+func (r *aclTestRuntime) RowSecurityActive(_ expr.Context, relation AccessRelation) (bool, error) {
 	r.calls++
 	r.relation = relation
 	return true, nil
 }
-func (r *aclTestRuntime) ObjectPrivilege(kind AccessKind, actor *AccessRole, target AccessRole, privilege string) (bool, bool, error) {
+func (r *aclTestRuntime) ObjectPrivilege(_ expr.Context, kind AccessKind, actor *AccessRole, target AccessRole, privilege string) (bool, bool, error) {
 	r.calls++
 	r.actor, r.target, r.privilege = actor, target, privilege
 	return true, true, nil
 }
 
-func (r *aclTestRuntime) RelationPrivilege(kind AccessKind, actor *AccessRole, relation AccessRelation, column AccessColumn, privilege string) (bool, bool, error) {
+func (r *aclTestRuntime) RelationPrivilege(_ expr.Context, kind AccessKind, actor *AccessRole, relation AccessRelation, column AccessColumn, privilege string) (bool, bool, error) {
 	switch kind {
 	case AccessTable, AccessSequence, AccessColumnPrivilege, AccessAnyColumn:
 		r.calls++

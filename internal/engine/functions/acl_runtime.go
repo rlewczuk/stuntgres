@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqltype"
 )
@@ -12,24 +13,38 @@ type aclAuthoritySource interface {
 	ACLAuthority() *sqltype.ACLAuthority
 }
 
+// detachedACL is the ACL authority source of an evaluation without a
+// statement: its nil authority makes every caller report the missing scope.
+type detachedACL struct{}
+
+func (detachedACL) ACLAuthority() *sqltype.ACLAuthority { return nil }
+
+// aclSource returns the statement's ACL authority source.
+func aclSource(c expr.Context) aclAuthoritySource {
+	if source, ok := c.FunctionHost().(aclAuthoritySource); ok {
+		return source
+	}
+	return detachedACL{}
+}
+
 // ACLRuntime is the evaluation capability of the ACL SQL functions. The
-// engine's evaluation context implements it; nodes recover it from
-// expr.Context by assertion, so expr.Context does not name ACL state. Each
+// statement's function host implements it; nodes recover it from
+// expr.Context.FunctionHost. Each
 // inquiry borrows the executing statement's authority, catalog and role
 // snapshot for one call and retains nothing.
 type ACLRuntime interface {
 	aclAuthoritySource
 	// ObjectACL is pg_get_acl: the raw ACL of the object at address, as a
 	// result-typed aclitem[] value, or SQL NULL when it has none.
-	ObjectACL(address ids.ObjectAddress, result *sqltype.Descriptor) (sqltype.Value, error)
+	ObjectACL(c expr.Context, address ids.ObjectAddress, result *sqltype.Descriptor) (sqltype.Value, error)
 	// RoleMembership is pg_has_role. A nil actor is the expression's current
 	// user. privilege is the unparsed privilege list.
-	RoleMembership(actor *AccessRole, target AccessRole, privilege string) (bool, error)
+	RoleMembership(c expr.Context, actor *AccessRole, target AccessRole, privilege string) (bool, error)
 	// RowSecurityActive is row_security_active for one relation.
-	RowSecurityActive(relation AccessRelation) (bool, error)
+	RowSecurityActive(c expr.Context, relation AccessRelation) (bool, error)
 	// ObjectPrivilege returns exists=false for an absent object OID.
-	ObjectPrivilege(kind AccessKind, actor *AccessRole, object AccessRole, privilege string) (value, exists bool, err error)
-	RelationPrivilege(kind AccessKind, actor *AccessRole, relation AccessRelation, column AccessColumn, privilege string) (value, exists bool, err error)
+	ObjectPrivilege(c expr.Context, kind AccessKind, actor *AccessRole, object AccessRole, privilege string) (value, exists bool, err error)
+	RelationPrivilege(c expr.Context, kind AccessKind, actor *AccessRole, relation AccessRelation, column AccessColumn, privilege string) (value, exists bool, err error)
 }
 
 // AccessRole is a role argument of pg_has_role: an OID, or a name the

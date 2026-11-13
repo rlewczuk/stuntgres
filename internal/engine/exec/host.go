@@ -93,13 +93,6 @@ type Host interface {
 	// effects (advisory locks, XID assignment, sequence calls, notices). The
 	// Context forwarders keep the prologue and nil-host diagnostics.
 
-	// functions.ACLRuntime
-	ACLAuthority() *sqltype.ACLAuthority
-	ObjectACL(c *Context, address ids.ObjectAddress, result *sqltype.Descriptor) (sqltype.Value, error)
-	RoleMembership(c *Context, actor *functions.AccessRole, target functions.AccessRole, privilege string) (bool, error)
-	RowSecurityActive(c *Context, relation functions.AccessRelation) (bool, error)
-	ObjectPrivilege(c *Context, kind functions.AccessKind, actor *functions.AccessRole, object functions.AccessRole, privilege string) (bool, bool, error)
-	RelationPrivilege(c *Context, kind functions.AccessKind, actor *functions.AccessRole, relation functions.AccessRelation, column functions.AccessColumn, privilege string) (bool, bool, error)
 	// functions.SettingRuntime
 	InvokeSetting(string, []sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
 	// functions.NotificationRuntime

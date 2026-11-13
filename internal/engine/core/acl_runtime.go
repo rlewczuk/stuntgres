@@ -7,6 +7,7 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
+	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
@@ -18,12 +19,13 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func (h *statementHost) ACLAuthority() *sqltype.ACLAuthority {
+func (h *functionHost) ACLAuthority() *sqltype.ACLAuthority {
 	scope := h.scope()
 	return &scope.Engine().RoleStore.ACLAuthority
 }
 
-func (h *statementHost) ObjectACL(c *exec.Context, address ids.ObjectAddress, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) ObjectACL(ctx expr.Context, address ids.ObjectAddress, result *sqltype.Descriptor) (sqltype.Value, error) {
+	c := evaluation(ctx)
 	scope := h.scope()
 	e := scope.Engine()
 	e.Mu.Lock()
@@ -39,7 +41,8 @@ func (h *statementHost) ObjectACL(c *exec.Context, address ids.ObjectAddress, re
 	return pgcatalog.ClassACL(&e.Catalog.Owner, auth.Roles, result, acl)
 }
 
-func (h *statementHost) RoleMembership(c *exec.Context, actor *functions.AccessRole, target functions.AccessRole, privilege string) (bool, error) {
+func (h *functionHost) RoleMembership(ctx expr.Context, actor *functions.AccessRole, target functions.AccessRole, privilege string) (bool, error) {
+	c := evaluation(ctx)
 	scope := h.scope()
 	e := scope.Engine()
 	e.Mu.Lock()
@@ -65,7 +68,8 @@ func (h *statementHost) RoleMembership(c *exec.Context, actor *functions.AccessR
 	return authorization.HasRole(c.Context, auth.Roles, &e.RoleStore.Domain, actorID, targetID, mask)
 }
 
-func (h *statementHost) RowSecurityActive(c *exec.Context, relation functions.AccessRelation) (bool, error) {
+func (h *functionHost) RowSecurityActive(ctx expr.Context, relation functions.AccessRelation) (bool, error) {
+	c := evaluation(ctx)
 	scope := h.scope()
 	e := scope.Engine()
 	e.Mu.Lock()
@@ -102,7 +106,8 @@ func (h *statementHost) RowSecurityActive(c *exec.Context, relation functions.Ac
 	return access.RowSecurityApplies(auth.Roles, d, principal)
 }
 
-func (h *statementHost) ObjectPrivilege(c *exec.Context, kind functions.AccessKind, actor *functions.AccessRole, object functions.AccessRole, privilege string) (bool, bool, error) {
+func (h *functionHost) ObjectPrivilege(ctx expr.Context, kind functions.AccessKind, actor *functions.AccessRole, object functions.AccessRole, privilege string) (bool, bool, error) {
+	c := evaluation(ctx)
 	scope := h.scope()
 	e := scope.Engine()
 	e.Mu.Lock()

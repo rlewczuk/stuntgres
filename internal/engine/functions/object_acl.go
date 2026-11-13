@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 
 	"stuntgres/internal/engine/expr"
@@ -55,11 +56,11 @@ func (n ObjectACL) Eval(c expr.Context) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, err := aclRuntime(c)
-	if err != nil {
-		return sqltype.Value{}, err
+	runtime, ok := c.FunctionHost().(ACLRuntime)
+	if !ok {
+		return sqltype.Value{}, errors.New("stuntgres: object ACL inquiry lacks statement authority")
 	}
-	return runtime.ObjectACL(ids.ObjectAddress{ClassID: ids.OID(class), ObjectID: ids.OID(object), SubID: int32(subid)}, n.Usage.Type)
+	return runtime.ObjectACL(c, ids.ObjectAddress{ClassID: ids.OID(class), ObjectID: ids.OID(object), SubID: int32(subid)}, n.Usage.Type)
 }
 
 // Validate checks the stored recipe: slots, labels, argument order and result.
