@@ -126,6 +126,30 @@ type Codec interface {
 	SQLLiteral(context.Context, Value) (string, error)
 }
 
+// extensionType names the extension-provided type a descriptor represents, if any.
+type extensionType uint8
+
+const (
+	extNone extensionType = iota
+	extQueryInt
+	extIntbigGkey
+	extSeg
+	extLquery
+	extLtree
+	extLtxtquery
+	extHstore
+	extCube
+	extCitext
+	extEAN13
+	extISBN
+	extISBN13
+	extISMN
+	extISMN13
+	extISSN
+	extISSN13
+	extUPC
+)
+
 // Descriptor has no mutable or execution-local state. Catalogs own generations.
 type Descriptor struct {
 	id                                  ID
@@ -137,23 +161,7 @@ type Descriptor struct {
 	associatedArray                     ID
 	delimiter                           byte
 	enum                                *enumDefinition
-	queryInt                            bool
-	intbigGkey                          bool
-	seg                                 bool
-	lquery                              bool
-	ltree                               bool
-	ltxtquery                           bool
-	hstore                              bool
-	cube                                bool
-	citext                              bool
-	ean13                               bool
-	isbn                                bool
-	isbn13                              bool
-	ismn                                bool
-	ismn13                              bool
-	issn                                bool
-	issn13                              bool
-	upc                                 bool
+	ext                                 extensionType
 	composite                           *compositeDefinition
 	rangeSubtype                        *Descriptor
 	customRange                         *RangeDefinition

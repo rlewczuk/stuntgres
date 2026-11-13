@@ -15,10 +15,10 @@ func Hstore(id ID, name, declaration string) (*Descriptor, error) {
 	if id == 0 || id == Unknown || name == "" || declaration == "" {
 		return nil, fmt.Errorf("invalid hstore descriptor")
 	}
-	return &Descriptor{id: id, name: name, sql: declaration, database: "HSTORE", hstore: true}, nil
+	return &Descriptor{id: id, name: name, sql: declaration, database: "HSTORE", ext: extHstore}, nil
 }
 
-func (d *Descriptor) IsHstore() bool { return d != nil && d.hstore }
+func (d *Descriptor) IsHstore() bool { return d != nil && d.ext == extHstore }
 
 type hstorePair struct {
 	key, value string

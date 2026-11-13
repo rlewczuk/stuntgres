@@ -7,10 +7,10 @@ func Isbn13(id ID, name, declaration string) (*Descriptor, error) {
 	if id == 0 || id == Unknown || name == "" || declaration == "" {
 		return nil, fmt.Errorf("invalid isbn13 descriptor")
 	}
-	return &Descriptor{id: id, name: name, sql: declaration, database: "ISBN13", isbn13: true}, nil
+	return &Descriptor{id: id, name: name, sql: declaration, database: "ISBN13", ext: extISBN13}, nil
 }
 
-func (d *Descriptor) IsIsbn13() bool { return d != nil && d.isbn13 }
+func (d *Descriptor) IsIsbn13() bool { return d != nil && d.ext == extISBN13 }
 
 func (v Value) validIsbn13() bool {
 	return v.typ != nil && v.typ.BaseType().IsIsbn13() && validIsbnNumber(v.integer)

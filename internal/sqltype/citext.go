@@ -8,10 +8,10 @@ func Citext(id ID, name, declaration string) (*Descriptor, error) {
 	if id == 0 || id == Unknown || name == "" || declaration == "" {
 		return nil, fmt.Errorf("invalid citext descriptor")
 	}
-	return &Descriptor{id: id, name: name, sql: declaration, database: "CITEXT", citext: true}, nil
+	return &Descriptor{id: id, name: name, sql: declaration, database: "CITEXT", ext: extCitext}, nil
 }
 
-func (d *Descriptor) IsCitext() bool { return d != nil && d.citext }
+func (d *Descriptor) IsCitext() bool { return d != nil && d.ext == extCitext }
 
 // RemapCitext is used only by source-pointer-authorized catalog imports. Ordinary
 // Retag and coercion cannot cross citext generations, even with equal OIDs.

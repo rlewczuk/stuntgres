@@ -12,9 +12,9 @@ func Cube(id ID, name, declaration string) (*Descriptor, error) {
 	if id == 0 || id == Unknown || name == "" || declaration == "" {
 		return nil, fmt.Errorf("invalid cube descriptor")
 	}
-	return &Descriptor{id: id, name: name, sql: declaration, database: "CUBE", cube: true}, nil
+	return &Descriptor{id: id, name: name, sql: declaration, database: "CUBE", ext: extCube}, nil
 }
-func (d *Descriptor) IsCube() bool { return d != nil && d.cube }
+func (d *Descriptor) IsCube() bool { return d != nil && d.ext == extCube }
 
 type cubePayload struct {
 	dimension   int

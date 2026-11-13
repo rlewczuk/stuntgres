@@ -14,10 +14,10 @@ func Lquery(id ID, name, declaration string) (*Descriptor, error) {
 	if id == 0 || id == Unknown || name == "" || declaration == "" {
 		return nil, fmt.Errorf("invalid lquery descriptor")
 	}
-	return &Descriptor{id: id, name: name, sql: declaration, database: "LQUERY", lquery: true}, nil
+	return &Descriptor{id: id, name: name, sql: declaration, database: "LQUERY", ext: extLquery}, nil
 }
 
-func (d *Descriptor) IsLquery() bool { return d != nil && d.lquery }
+func (d *Descriptor) IsLquery() bool { return d != nil && d.ext == extLquery }
 
 type lqueryPayload struct {
 	text         string
