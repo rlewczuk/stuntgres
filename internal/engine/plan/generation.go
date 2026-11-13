@@ -120,91 +120,16 @@ func GenerationImmutable(node expr.Expr) bool {
 
 // GenerationHasTableOID reports whether node reads the owner's tableoid.
 func GenerationHasTableOID(node expr.Expr) bool {
-	if node == nil {
-		return false
-	}
-	one := GenerationHasTableOID
-	both := func(a, b expr.Expr) bool { return one(a) || one(b) }
-	args := func(nodes []expr.Expr) bool {
-		for _, child := range nodes {
-			if one(child) {
-				return true
-			}
-		}
-		return false
-	}
 	switch n := node.(type) {
-	case RowExpr:
-		return args(n.Fields)
-	case FieldExpr:
-		return one(n.Base)
-	case ArrayExpr:
-		return args(n.Elements)
-	case SubscriptExpr:
-		var storage [13]expr.Expr
-		return args(SubscriptChildren(n, &storage))
 	case SystemAttributeExpr:
 		return n.SubID == -6
-	case CollationExpr:
-		return one(n.Child)
-	case CoercionExpr:
-		return one(n.Child)
-	case SelectedOperatorExpr:
-		return one(n.Provider)
-	case ArithmeticExpr:
-		return both(n.Left, n.Right)
-	case BitwiseExpr:
-		return both(n.Left, n.Right)
-	case RowComparisonExpr:
-		for _, pair := range n.Comparisons {
-			if both(pair.Left, pair.Right) {
-				return true
-			}
-		}
-		return false
-	case ScalarArrayComparisonExpr:
-		return one(n.Left) || n.Array != nil && one(n.Array) || args(n.Items)
-	case ComparisonExpr:
-		return both(n.Left, n.Right)
-	case LogicalExpr:
-		return both(n.Left, n.Right)
-	case DistinctExpr:
-		return both(n.Left, n.Right)
-	case NullTestExpr:
-		return one(n.Child)
-	case TruthTestExpr:
-		return one(n.Child)
-	case LikeExpr:
-		return both(n.Left, n.Right)
-	case ConditionalExpr:
-		return args(n.Args)
-	case CaseExpr:
-		if both(n.Test, n.Otherwise) {
-			return true
-		}
-		for _, arm := range n.Arms {
-			if both(arm.Condition, arm.Result) || one(arm.Test) {
-				return true
-			}
-		}
-		return false
-	case ExtensionPathsExpr:
-		return GenerationHasTableOID(n.Arg)
-	case InstalledSoundexExpr:
-		return args(n.Args)
-	case InstalledMetaphoneExpr:
-		return args(n.Args)
-	case InstalledLevenshteinExpr:
-		return args(n.Args)
-	case InstalledUUIDOsspExpr:
-		return args(n.Args)
-	case InstalledCryptoExpr:
-		return args(n.Args)
-	case InstalledTextExpr:
-		return GenerationHasTableOID(n.Dictionary) || GenerationHasTableOID(n.Arg)
-	case expr.Composite:
-		return args(n.Children())
-	default:
+	case SubqueryExpr, AssignmentValueExpr, ViewQualificationExpr, GroupingExpr, ReturningColumnExpr, ReturningWholeRowExpr, EarthCheckExpr:
+		// These nodes have lexical children but were never searched here.
 		return false
 	}
+	found := false
+	ExpressionChildren(node, func(child expr.Expr) {
+		found = found || GenerationHasTableOID(child)
+	})
+	return found
 }

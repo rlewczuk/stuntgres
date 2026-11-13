@@ -202,18 +202,6 @@ func JoinExpressionSides(node expr.Expr, leftWidth, rightWidth int) (uint8, erro
 		children = e.Args
 	case ExtensionPathsExpr:
 		return JoinExpressionSides(e.Arg, leftWidth, rightWidth)
-	case InstalledSoundexExpr:
-		children = e.Args
-	case InstalledMetaphoneExpr:
-		children = e.Args
-	case InstalledLevenshteinExpr:
-		children = e.Args
-	case InstalledXML2Expr:
-		children = e.Args
-	case InstalledUUIDOsspExpr:
-		children = e.Args
-	case InstalledCryptoExpr:
-		children = e.Args
 	case InstalledTextExpr:
 		if err := child(e.Dictionary); err != nil {
 			return 0, err
