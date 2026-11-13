@@ -142,11 +142,11 @@ func TestPGParameterACLShapeAndOwnership(t *testing.T) {
 
 func TestPGParameterACLCapture(t *testing.T) {
 	e, op, reader := pgParameterACLUnitFixture(t)
-	request := parameterSpaceRequest("parameter", "lc_messages", "PACL_UNIT.Custom")
+	request := parameterSpaceRequest(parser.ObjectGrantKindParameter, "lc_messages", "PACL_UNIT.Custom")
 	if err := applyObjectGrantUnit(e, op, request); err != nil {
 		t.Fatal(err)
 	}
-	public := parameterSpaceRequest("parameter", "lc_messages")
+	public := parameterSpaceRequest(parser.ObjectGrantKindParameter, "lc_messages")
 	public.GrantOption = false
 	public.Privileges = []parser.GrantPrivilege{{Name: "set"}}
 	public.Grantees = []parser.GrantGrantee{{Public: true}}
@@ -200,7 +200,7 @@ func TestPGParameterACLCapture(t *testing.T) {
 		t.Fatal("foreign grantor accepted", err)
 	}
 	// Real owner operations, not synthetic parameter rows, produce explicit {}.
-	seed := parameterSpaceRequest("parameter", "pacl_unit.empty")
+	seed := parameterSpaceRequest(parser.ObjectGrantKindParameter, "pacl_unit.empty")
 	seed.GrantOption = false
 	seed.Privileges = []parser.GrantPrivilege{{Name: "set"}}
 	seed.Grantees = []parser.GrantGrantee{{Public: true}}
@@ -249,7 +249,7 @@ func TestPGParameterACLCapture(t *testing.T) {
 
 func TestPGParameterACLSnapshot(t *testing.T) {
 	e, op, reader := pgParameterACLUnitFixture(t)
-	request := parameterSpaceRequest("parameter", "pacl_unit.snapshot")
+	request := parameterSpaceRequest(parser.ObjectGrantKindParameter, "pacl_unit.snapshot")
 	request.GrantOption = false
 	request.Privileges = []parser.GrantPrivilege{{Name: "set"}}
 	if err := applyObjectGrantUnit(e, op, request); err != nil {
@@ -354,7 +354,7 @@ func (c *aclValuesScanContext) Err() error {
 
 func TestPGParameterACLCancellation(t *testing.T) {
 	e, op, _ := pgParameterACLUnitFixture(t)
-	if err := applyObjectGrantUnit(e, op, parameterSpaceRequest("parameter", "pacl_unit.cancel")); err != nil {
+	if err := applyObjectGrantUnit(e, op, parameterSpaceRequest(parser.ObjectGrantKindParameter, "pacl_unit.cancel")); err != nil {
 		t.Fatal(err)
 	}
 	catalog, roles := e.CatalogRead(), e.Roles()
@@ -395,7 +395,7 @@ func pgParameterACLUnitQuery(columns ...string) *parser.Select {
 func TestPGParameterACLAuthorization(t *testing.T) {
 	e, ownerOp, _ := pgParameterACLUnitFixture(t)
 	observer := roleAttributeCreate(t, e, ownerOp, "pacl_observer", true, parser.RoleOptions{}).Ref
-	if err := applyObjectGrantUnit(e, ownerOp, parameterSpaceRequest("parameter", "pacl_unit.visible")); err != nil {
+	if err := applyObjectGrantUnit(e, ownerOp, parameterSpaceRequest(parser.ObjectGrantKindParameter, "pacl_unit.visible")); err != nil {
 		t.Fatal(err)
 	}
 	op, done := enginetest.RoleOperation(t, e, "pacl_observer")
@@ -502,7 +502,7 @@ func TestPGParameterACLAuthorization(t *testing.T) {
 	execute(oid, &oidHeld, false, 1)
 	publish(true, false)
 	execute(star, &held, false, 1)
-	request := parameterSpaceRequest("parameter", "pacl_unit.visible")
+	request := parameterSpaceRequest(parser.ObjectGrantKindParameter, "pacl_unit.visible")
 	request.Revoke, request.GrantOption = true, false
 	if err := applyObjectGrantUnit(e, ownerOp, request); err != nil {
 		t.Fatal(err)

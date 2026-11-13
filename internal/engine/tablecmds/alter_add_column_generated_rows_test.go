@@ -21,7 +21,7 @@ func TestAlterAddColumnGeneratedCompletedRows(t *testing.T) {
 	t.Run("final-recipe", func(t *testing.T) {
 		e, op, ref := addGeneratedUnitFixture(t)
 		store := e.Storage.Relations[ref.Address]
-		add := addGeneratedUnitAction("b", "stored", alterGenerationOperator("/", alterGenerationColumn("a"), alterGenerationLiteral(0)))
+		add := addGeneratedUnitAction("b", parser.GenerationDefinitionKindStored, alterGenerationOperator("/", alterGenerationColumn("a"), alterGenerationLiteral(0)))
 		set := parser.AlterTableAction{Action: parser.SetExpression, Column: parser.Identifier{Text: "b"}, Generation: &parser.GenerationDefinition{Expression: alterGenerationOperator("+", alterGenerationColumn("a"), alterGenerationLiteral(2))}}
 		statement := alterGenerationStatement(add)
 		statement.Actions = append(statement.Actions, set)

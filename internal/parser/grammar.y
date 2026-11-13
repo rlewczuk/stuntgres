@@ -1356,11 +1356,11 @@ publication: CREATE PUBLICATION name publication_for subscription_options {$$=&P
  | DROP PUBLICATION subscription_publications drop_mode {$$=&Publication{Action:PublicationActionDrop,Names:$3,Mode:$4,Pos:$1.pos}}
  | DROP PUBLICATION IF EXISTS subscription_publications drop_mode {$$=&Publication{Action:PublicationActionDrop,Names:$5,IfExists:true,Mode:$6,Pos:$1.pos}} ;
 publication_for: /* empty */ {$$=nil} | FOR publication_objects {$$=$2} ;
-publication_objects: TABLE publication_table {$2.Kind="table";$$=[]PublicationMember{$2}}
- | PUBLICATION_TABLES IN SCHEMA publication_schema {$4.Kind="schema";$$=[]PublicationMember{$4}}
+publication_objects: TABLE publication_table {$2.Kind=PublicationMemberKindTable;$$=[]PublicationMember{$2}}
+ | PUBLICATION_TABLES IN SCHEMA publication_schema {$4.Kind=PublicationMemberKindSchema;$$=[]PublicationMember{$4}}
  | publication_objects ',' publication_object {members,ok:=appendPublicationMember(sqllex,$1,$3);if !ok{return 1};$$=members} ;
-publication_object: TABLE publication_table {$2.Kind="table";$$=$2}
- | PUBLICATION_TABLES IN SCHEMA publication_schema {$4.Kind="schema";$$=$4}
+publication_object: TABLE publication_table {$2.Kind=PublicationMemberKindTable;$$=$2}
+ | PUBLICATION_TABLES IN SCHEMA publication_schema {$4.Kind=PublicationMemberKindSchema;$$=$4}
  | publication_table {$$=$1}
  | CURRENT_SCHEMA {$$=PublicationMember{CurrentSchema:true,Schema:Identifier{Text:$1.text,Pos:$1.pos}}} ;
 publication_table: relation_name publication_star publication_columns publication_filter {$$=PublicationMember{Table:$1,Star:$2,Columns:$3,Filter:$4}}
@@ -1403,7 +1403,7 @@ drop_rule: DROP RULE name ON relation_name drop_mode {
  $$=&DropRule{Name:Identifier{Text:$5.text,Pos:$5.pos},Table:$7,IfExists:true,Mode:$8,Pos:$1.pos}
 } ;
 create_policy: CREATE POLICY name ON relation_name policy_permissive policy_command policy_roles policy_using policy_check {
- $$=&CreatePolicy{Name:Identifier{Text:$3.text,Pos:$3.pos},Table:$5,Permissive:$6,Command:$7.text,Roles:$8,Using:$9,Check:$10,Pos:$1.pos}
+ $$=&CreatePolicy{Name:Identifier{Text:$3.text,Pos:$3.pos},Table:$5,Permissive:$6,Command:CreatePolicyCommand($7.text),Roles:$8,Using:$9,Check:$10,Pos:$1.pos}
 } ;
 policy_option: name ;
 policy_permissive: /* empty */ {$$=true}
@@ -1538,8 +1538,8 @@ close_cursor: CLOSE name { $$=&CloseCursor{Name:Identifier{Text:$2.text,Pos:$2.p
  | CLOSE ALL { $$=&CloseCursor{All:true,Pos:$1.pos} } ;
 cursor_word: DECLARE | CURSOR | CLOSE | SCROLL | HOLD | FORWARD | BACKWARD | ABSOLUTE | RELATIVE | MOVE ;
 sequence_persistence: /* empty */ { $$="logged" } | TEMP { $$="temporary" } | UNLOGGED { $$="unlogged" } ;
-sequence_create_head: CREATE sequence_persistence SEQUENCE relation_name { $$=&CreateSequence{Name:$4,Persistence:$2,Pos:$1.pos} }
- | CREATE sequence_persistence SEQUENCE IF NOT EXISTS relation_name { $$=&CreateSequence{Name:$7,Persistence:$2,IfNotExists:true,Pos:$1.pos} } ;
+sequence_create_head: CREATE sequence_persistence SEQUENCE relation_name { $$=&CreateSequence{Name:$4,Persistence:Persistence($2),Pos:$1.pos} }
+ | CREATE sequence_persistence SEQUENCE IF NOT EXISTS relation_name { $$=&CreateSequence{Name:$7,Persistence:Persistence($2),IfNotExists:true,Pos:$1.pos} } ;
 create_sequence: sequence_create_head sequence_options { $1.Options=$2; $$=$1 } ;
 sequence_alter_head: ALTER SEQUENCE relation_name { $$=&AlterSequence{Name:$3,Pos:$1.pos} }
  | ALTER SEQUENCE IF EXISTS relation_name { $$=&AlterSequence{Name:$5,IfExists:true,Pos:$1.pos} } ;
@@ -1573,7 +1573,7 @@ sequence_option: AS type { $$=&SequenceOption{Name:"as",Type:$2,Pos:$1.pos} }
  | OWNED BY comment_column_name { $$=&SequenceOption{Name:"owned",Owned:$3,Pos:$1.pos} } ;
 identity_mode: ALWAYS { $$=IdentityAlways } | BY DEFAULT { $$=IdentityByDefault } ;
 identity_definition: GENERATED identity_mode AS IDENTITY identity_options { $$=&IdentityDefinition{Mode:$2,Options:$5,Pos:$1.pos} } ;
-generation_definition: GENERATED identity_mode AS '(' scalar_projection ')' generation_kind { if $2!=IdentityAlways {l:=sqllex.(*lexer);l.failAt("42601","for a generated column, GENERATED ALWAYS must be specified",l.generationModePos.Offset);return 1};expression:=$5;if restriction:=sqllex.(*lexer).generationCompletedRestriction;restriction!=nil {expression=ForbiddenGenerationExpr{*restriction}};$$=&GenerationDefinition{Expression:expression,Mode:$2,Kind:$7.text,Pos:$1.pos,ModePos:sqllex.(*lexer).generationModePos} } ;
+generation_definition: GENERATED identity_mode AS '(' scalar_projection ')' generation_kind { if $2!=IdentityAlways {l:=sqllex.(*lexer);l.failAt("42601","for a generated column, GENERATED ALWAYS must be specified",l.generationModePos.Offset);return 1};expression:=$5;if restriction:=sqllex.(*lexer).generationCompletedRestriction;restriction!=nil {expression=ForbiddenGenerationExpr{*restriction}};$$=&GenerationDefinition{Expression:expression,Mode:$2,Kind:GenerationDefinitionKind($7.text),Pos:$1.pos,ModePos:sqllex.(*lexer).generationModePos} } ;
 generation_kind: /* empty */ { $$=lexeme{} } | KW_U { if $1.text!="stored" && $1.text!="virtual" {sqllex.(*lexer).syntax($1);return 1};$$=$1 } ;
 generation_expression_word: KW_U { if $1.text!="expression" {sqllex.(*lexer).syntax($1);return 1};$$=$1 } ;
 identity_options: /* empty */ { $$=nil } | '(' identity_option_list ')' { $$=$2 } ;
@@ -1625,20 +1625,20 @@ security_label_opt_provider: /* empty */ {$$=lexeme{}}
  | FOR security_label_provider {$$=$2} ;
 security_label_provider: col_label {if $1.keyword!=nil && $1.keyword.category==Reserved {sqllex.(*lexer).syntax($1);return 1};$$=$1}
  | STRING {$$=$1} ;
-security_label_target: security_label_relation_kind security_label_name {$$=&SecurityLabel{Kind:$1.text,Name:$2}}
- | security_label_single_kind name {$$=&SecurityLabel{Kind:$1.text,Name:ObjectName{Parts:[]Identifier{{Text:$2.text,Pos:$2.pos}}}}}
- | COLUMN security_label_name {$$=&SecurityLabel{Kind:"column",Name:$2}}
- | FOREIGN TABLE security_label_name {$$=&SecurityLabel{Kind:"foreign table",Name:$3}}
- | MATERIALIZED VIEW security_label_name {$$=&SecurityLabel{Kind:"materialized view",Name:$3}}
- | EVENT TRIGGER name {$$=&SecurityLabel{Kind:"event trigger",Name:ObjectName{Parts:[]Identifier{{Text:$3.text,Pos:$3.pos}}}}}
- | LANGUAGE_PROCEDURAL LANGUAGE name {$$=&SecurityLabel{Kind:"language",Name:ObjectName{Parts:[]Identifier{{Text:$3.text,Pos:$3.pos}}}}}
- | FOREIGN data_word wrapper_word name {$$=&SecurityLabel{Kind:"foreign-data wrapper",Name:ObjectName{Parts:[]Identifier{{Text:$4.text,Pos:$4.pos}}}}}
- | ACCESS method_word name {$$=&SecurityLabel{Kind:"access method",Name:ObjectName{Parts:[]Identifier{{Text:$3.text,Pos:$3.pos}}}}}
- | TEXT SEARCH security_label_search_kind security_label_name {$$=&SecurityLabel{Kind:"text search "+$3.text,Name:$4}}
- | security_label_type_head security_label_type {$$=&SecurityLabel{Kind:$1.text,Type:standaloneType($2)}}
- | grant_routine_kind security_label_routine {$$=&SecurityLabel{Kind:$1.text,Routine:$2}}
- | AGGREGATE security_label_aggregate {$$=&SecurityLabel{Kind:"aggregate",Routine:$2}}
- | LARGE OBJECT grant_object_number {$$=&SecurityLabel{Kind:"large object",Number:Identifier{Text:$3.text,Pos:$3.pos}}} ;
+security_label_target: security_label_relation_kind security_label_name {$$=&SecurityLabel{Kind:SecurityLabelKind($1.text),Name:$2}}
+ | security_label_single_kind name {$$=&SecurityLabel{Kind:SecurityLabelKind($1.text),Name:ObjectName{Parts:[]Identifier{{Text:$2.text,Pos:$2.pos}}}}}
+ | COLUMN security_label_name {$$=&SecurityLabel{Kind:SecurityLabelKindColumn,Name:$2}}
+ | FOREIGN TABLE security_label_name {$$=&SecurityLabel{Kind:SecurityLabelKindForeignTable,Name:$3}}
+ | MATERIALIZED VIEW security_label_name {$$=&SecurityLabel{Kind:SecurityLabelKindMaterializedView,Name:$3}}
+ | EVENT TRIGGER name {$$=&SecurityLabel{Kind:SecurityLabelKindEventTrigger,Name:ObjectName{Parts:[]Identifier{{Text:$3.text,Pos:$3.pos}}}}}
+ | LANGUAGE_PROCEDURAL LANGUAGE name {$$=&SecurityLabel{Kind:SecurityLabelKindLanguage,Name:ObjectName{Parts:[]Identifier{{Text:$3.text,Pos:$3.pos}}}}}
+ | FOREIGN data_word wrapper_word name {$$=&SecurityLabel{Kind:SecurityLabelKindForeignDataWrapper,Name:ObjectName{Parts:[]Identifier{{Text:$4.text,Pos:$4.pos}}}}}
+ | ACCESS method_word name {$$=&SecurityLabel{Kind:SecurityLabelKindAccessMethod,Name:ObjectName{Parts:[]Identifier{{Text:$3.text,Pos:$3.pos}}}}}
+ | TEXT SEARCH security_label_search_kind security_label_name {$$=&SecurityLabel{Kind:SecurityLabelKind("text search "+$3.text),Name:$4}}
+ | security_label_type_head security_label_type {$$=&SecurityLabel{Kind:SecurityLabelKind($1.text),Type:standaloneType($2)}}
+ | grant_routine_kind security_label_routine {$$=&SecurityLabel{Kind:SecurityLabelKind($1.text),Routine:$2}}
+ | AGGREGATE security_label_aggregate {$$=&SecurityLabel{Kind:SecurityLabelKindAggregate,Routine:$2}}
+ | LARGE OBJECT grant_object_number {$$=&SecurityLabel{Kind:SecurityLabelKindLargeObject,Number:Identifier{Text:$3.text,Pos:$3.pos}}} ;
 security_label_relation_kind: TABLE | SEQUENCE | VIEW | INDEX | COLLATION | CONVERSION | STATISTICS ;
 security_label_single_kind: DATABASE | LANGUAGE | PUBLICATION | ROLE | SCHEMA | SUBSCRIPTION | TABLESPACE | EXTENSION | FDW_SERVER ;
 security_label_search_kind: dictionary_word | TS_CONFIGURATION | TS_PARSER | TS_TEMPLATE ;
@@ -1663,9 +1663,9 @@ security_label_routine_type: security_label_type {$$=$1}
  | security_label_type '%' TYPE {if len($1.Parts)<2 || len($1.Modifiers)!=0 || len($1.ArrayBounds)!=0 {sqllex.(*lexer).syntax($2);return 1};$$=$1;$$.PctType=true} ;
 security_label_argument: security_label_routine_type {$$=&GrantRoutineArgument{Type:$1,Pos:$1.Pos}}
  | grant_parameter_name security_label_routine_type {$$=&GrantRoutineArgument{Name:Identifier{Text:$1.text,Pos:$1.pos},Type:$2,Pos:$1.pos}}
- | grant_routine_mode security_label_routine_type {$$=&GrantRoutineArgument{Mode:$1.text,Type:$2,Pos:$1.pos}}
- | grant_routine_mode grant_parameter_name security_label_routine_type {$$=&GrantRoutineArgument{Mode:$1.text,Name:Identifier{Text:$2.text,Pos:$2.pos},Type:$3,Pos:$1.pos}}
- | grant_parameter_name grant_routine_mode security_label_routine_type {$$=&GrantRoutineArgument{Mode:$2.text,Name:Identifier{Text:$1.text,Pos:$1.pos},Type:$3,Pos:$1.pos}} ;
+ | grant_routine_mode security_label_routine_type {$$=&GrantRoutineArgument{Mode:GrantRoutineArgumentMode($1.text),Type:$2,Pos:$1.pos}}
+ | grant_routine_mode grant_parameter_name security_label_routine_type {$$=&GrantRoutineArgument{Mode:GrantRoutineArgumentMode($1.text),Name:Identifier{Text:$2.text,Pos:$2.pos},Type:$3,Pos:$1.pos}}
+ | grant_parameter_name grant_routine_mode security_label_routine_type {$$=&GrantRoutineArgument{Mode:GrantRoutineArgumentMode($2.text),Name:Identifier{Text:$1.text,Pos:$1.pos},Type:$3,Pos:$1.pos}} ;
 security_label_aggregate_args: '*' {$$=nil}
  | security_label_argument_list {var ok bool;$$,ok=sqllex.(*lexer).aggregateUtilityArguments($1,nil);if !ok{return 1}}
  | ORDER BY security_label_argument_list {var ok bool;$$,ok=sqllex.(*lexer).aggregateUtilityArguments(nil,$3);if !ok{return 1}}
@@ -1805,24 +1805,24 @@ set_name: setting_word { $$=&settingName{first:$1} }
  * parameter names, and ROLE stays name-eligible everywhere else. */
 local_setting_name: set_name { $$=$1 }
  | LOCAL { $$=&settingName{first:$1} } ;
-create_table: CREATE TABLE relation_name '(' optional_elements ')' table_parents partition_by table_on_commit { $$ = &CreateTable{Name:$3, Elements:$5, Parents:$7, Pos:$1.pos,Persistence:"logged",PartitionBy:$8,OnCommit:$9.action,OnCommitPos:$9.pos} }
- | CREATE TABLE IF NOT EXISTS relation_name '(' optional_elements ')' table_parents partition_by table_on_commit { $$ = &CreateTable{Name:$6, Elements:$8, Parents:$10, Pos:$1.pos,IfNotExists:true,Persistence:"logged",PartitionBy:$11,OnCommit:$12.action,OnCommitPos:$12.pos} }
- | CREATE UNLOGGED TABLE relation_name '(' optional_elements ')' table_parents partition_by table_on_commit { $$ = &CreateTable{Name:$4, Elements:$6, Parents:$8, Pos:$1.pos,Persistence:"unlogged",PartitionBy:$9,OnCommit:$10.action,OnCommitPos:$10.pos} }
- | CREATE UNLOGGED TABLE IF NOT EXISTS relation_name '(' optional_elements ')' table_parents partition_by table_on_commit { $$ = &CreateTable{Name:$7, Elements:$9, Parents:$11, Pos:$1.pos,IfNotExists:true,Persistence:"unlogged",PartitionBy:$12,OnCommit:$13.action,OnCommitPos:$13.pos} }
- | CREATE UNLOGGED TABLE relation_name PARTITION OF relation_name partition_options partition_bound partition_by table_on_commit { $$=&CreateTable{Name:$4,Elements:$8,Pos:$1.pos,Persistence:"unlogged",PartitionOf:&PartitionParent{Name:$7,Bound:*$9,Pos:$5.pos},PartitionBy:$10,OnCommit:$11.action,OnCommitPos:$11.pos} }
- | CREATE UNLOGGED TABLE IF NOT EXISTS relation_name PARTITION OF relation_name partition_options partition_bound partition_by table_on_commit { $$=&CreateTable{Name:$7,Elements:$11,Pos:$1.pos,IfNotExists:true,Persistence:"unlogged",PartitionOf:&PartitionParent{Name:$10,Bound:*$12,Pos:$8.pos},PartitionBy:$13,OnCommit:$14.action,OnCommitPos:$14.pos} }
- | CREATE UNLOGGED TABLE relation_name OF relation_name typed_options table_on_commit {source:=$6;$$=&CreateTable{Name:$4,OfType:&source,Elements:$7,Pos:$1.pos,Persistence:"unlogged",OnCommit:$8.action,OnCommitPos:$8.pos}}
- | CREATE UNLOGGED TABLE IF NOT EXISTS relation_name OF relation_name typed_options table_on_commit {source:=$9;$$=&CreateTable{Name:$7,OfType:&source,Elements:$10,Pos:$1.pos,IfNotExists:true,Persistence:"unlogged",OnCommit:$11.action,OnCommitPos:$11.pos}}
- | CREATE TEMP TABLE relation_name '(' optional_elements ')' table_parents partition_by table_on_commit { $$ = &CreateTable{Name:$4, Elements:$6, Parents:$8, Pos:$1.pos,Persistence:"temporary",PartitionBy:$9,OnCommit:$10.action,OnCommitPos:$10.pos} }
- | CREATE TEMP TABLE IF NOT EXISTS relation_name '(' optional_elements ')' table_parents partition_by table_on_commit { $$ = &CreateTable{Name:$7, Elements:$9, Parents:$11, Pos:$1.pos,IfNotExists:true,Persistence:"temporary",PartitionBy:$12,OnCommit:$13.action,OnCommitPos:$13.pos} }
- | CREATE TABLE relation_name PARTITION OF relation_name partition_options partition_bound partition_by table_on_commit { $$=&CreateTable{Name:$3,Elements:$7,Pos:$1.pos,Persistence:"logged",PartitionOf:&PartitionParent{Name:$6,Bound:*$8,Pos:$4.pos},PartitionBy:$9,OnCommit:$10.action,OnCommitPos:$10.pos} }
- | CREATE TABLE IF NOT EXISTS relation_name PARTITION OF relation_name partition_options partition_bound partition_by table_on_commit { $$=&CreateTable{Name:$6,Elements:$10,Pos:$1.pos,IfNotExists:true,Persistence:"logged",PartitionOf:&PartitionParent{Name:$9,Bound:*$11,Pos:$7.pos},PartitionBy:$12,OnCommit:$13.action,OnCommitPos:$13.pos} }
- | CREATE TEMP TABLE relation_name PARTITION OF relation_name partition_options partition_bound partition_by table_on_commit { $$=&CreateTable{Name:$4,Elements:$8,Pos:$1.pos,Persistence:"temporary",PartitionOf:&PartitionParent{Name:$7,Bound:*$9,Pos:$5.pos},PartitionBy:$10,OnCommit:$11.action,OnCommitPos:$11.pos} }
- | CREATE TABLE relation_name OF relation_name typed_options table_on_commit {source:=$5;$$=&CreateTable{Name:$3,OfType:&source,Elements:$6,Pos:$1.pos,Persistence:"logged",OnCommit:$7.action,OnCommitPos:$7.pos}}
- | CREATE TABLE IF NOT EXISTS relation_name OF relation_name typed_options table_on_commit {source:=$8;$$=&CreateTable{Name:$6,OfType:&source,Elements:$9,Pos:$1.pos,IfNotExists:true,Persistence:"logged",OnCommit:$10.action,OnCommitPos:$10.pos}}
- | CREATE TEMP TABLE relation_name OF relation_name typed_options table_on_commit {source:=$6;$$=&CreateTable{Name:$4,OfType:&source,Elements:$7,Pos:$1.pos,Persistence:"temporary",OnCommit:$8.action,OnCommitPos:$8.pos}}
- | CREATE TEMP TABLE IF NOT EXISTS relation_name OF relation_name typed_options table_on_commit {source:=$9;$$=&CreateTable{Name:$7,OfType:&source,Elements:$10,Pos:$1.pos,IfNotExists:true,Persistence:"temporary",OnCommit:$11.action,OnCommitPos:$11.pos}}
- | CREATE TEMP TABLE IF NOT EXISTS relation_name PARTITION OF relation_name partition_options partition_bound partition_by table_on_commit { $$=&CreateTable{Name:$7,Elements:$11,Pos:$1.pos,IfNotExists:true,Persistence:"temporary",PartitionOf:&PartitionParent{Name:$10,Bound:*$12,Pos:$8.pos},PartitionBy:$13,OnCommit:$14.action,OnCommitPos:$14.pos} } ;
+create_table: CREATE TABLE relation_name '(' optional_elements ')' table_parents partition_by table_on_commit { $$ = &CreateTable{Name:$3, Elements:$5, Parents:$7, Pos:$1.pos,Persistence:PersistencePermanent,PartitionBy:$8,OnCommit:$9.action,OnCommitPos:$9.pos} }
+ | CREATE TABLE IF NOT EXISTS relation_name '(' optional_elements ')' table_parents partition_by table_on_commit { $$ = &CreateTable{Name:$6, Elements:$8, Parents:$10, Pos:$1.pos,IfNotExists:true,Persistence:PersistencePermanent,PartitionBy:$11,OnCommit:$12.action,OnCommitPos:$12.pos} }
+ | CREATE UNLOGGED TABLE relation_name '(' optional_elements ')' table_parents partition_by table_on_commit { $$ = &CreateTable{Name:$4, Elements:$6, Parents:$8, Pos:$1.pos,Persistence:PersistenceUnlogged,PartitionBy:$9,OnCommit:$10.action,OnCommitPos:$10.pos} }
+ | CREATE UNLOGGED TABLE IF NOT EXISTS relation_name '(' optional_elements ')' table_parents partition_by table_on_commit { $$ = &CreateTable{Name:$7, Elements:$9, Parents:$11, Pos:$1.pos,IfNotExists:true,Persistence:PersistenceUnlogged,PartitionBy:$12,OnCommit:$13.action,OnCommitPos:$13.pos} }
+ | CREATE UNLOGGED TABLE relation_name PARTITION OF relation_name partition_options partition_bound partition_by table_on_commit { $$=&CreateTable{Name:$4,Elements:$8,Pos:$1.pos,Persistence:PersistenceUnlogged,PartitionOf:&PartitionParent{Name:$7,Bound:*$9,Pos:$5.pos},PartitionBy:$10,OnCommit:$11.action,OnCommitPos:$11.pos} }
+ | CREATE UNLOGGED TABLE IF NOT EXISTS relation_name PARTITION OF relation_name partition_options partition_bound partition_by table_on_commit { $$=&CreateTable{Name:$7,Elements:$11,Pos:$1.pos,IfNotExists:true,Persistence:PersistenceUnlogged,PartitionOf:&PartitionParent{Name:$10,Bound:*$12,Pos:$8.pos},PartitionBy:$13,OnCommit:$14.action,OnCommitPos:$14.pos} }
+ | CREATE UNLOGGED TABLE relation_name OF relation_name typed_options table_on_commit {source:=$6;$$=&CreateTable{Name:$4,OfType:&source,Elements:$7,Pos:$1.pos,Persistence:PersistenceUnlogged,OnCommit:$8.action,OnCommitPos:$8.pos}}
+ | CREATE UNLOGGED TABLE IF NOT EXISTS relation_name OF relation_name typed_options table_on_commit {source:=$9;$$=&CreateTable{Name:$7,OfType:&source,Elements:$10,Pos:$1.pos,IfNotExists:true,Persistence:PersistenceUnlogged,OnCommit:$11.action,OnCommitPos:$11.pos}}
+ | CREATE TEMP TABLE relation_name '(' optional_elements ')' table_parents partition_by table_on_commit { $$ = &CreateTable{Name:$4, Elements:$6, Parents:$8, Pos:$1.pos,Persistence:PersistenceTemporary,PartitionBy:$9,OnCommit:$10.action,OnCommitPos:$10.pos} }
+ | CREATE TEMP TABLE IF NOT EXISTS relation_name '(' optional_elements ')' table_parents partition_by table_on_commit { $$ = &CreateTable{Name:$7, Elements:$9, Parents:$11, Pos:$1.pos,IfNotExists:true,Persistence:PersistenceTemporary,PartitionBy:$12,OnCommit:$13.action,OnCommitPos:$13.pos} }
+ | CREATE TABLE relation_name PARTITION OF relation_name partition_options partition_bound partition_by table_on_commit { $$=&CreateTable{Name:$3,Elements:$7,Pos:$1.pos,Persistence:PersistencePermanent,PartitionOf:&PartitionParent{Name:$6,Bound:*$8,Pos:$4.pos},PartitionBy:$9,OnCommit:$10.action,OnCommitPos:$10.pos} }
+ | CREATE TABLE IF NOT EXISTS relation_name PARTITION OF relation_name partition_options partition_bound partition_by table_on_commit { $$=&CreateTable{Name:$6,Elements:$10,Pos:$1.pos,IfNotExists:true,Persistence:PersistencePermanent,PartitionOf:&PartitionParent{Name:$9,Bound:*$11,Pos:$7.pos},PartitionBy:$12,OnCommit:$13.action,OnCommitPos:$13.pos} }
+ | CREATE TEMP TABLE relation_name PARTITION OF relation_name partition_options partition_bound partition_by table_on_commit { $$=&CreateTable{Name:$4,Elements:$8,Pos:$1.pos,Persistence:PersistenceTemporary,PartitionOf:&PartitionParent{Name:$7,Bound:*$9,Pos:$5.pos},PartitionBy:$10,OnCommit:$11.action,OnCommitPos:$11.pos} }
+ | CREATE TABLE relation_name OF relation_name typed_options table_on_commit {source:=$5;$$=&CreateTable{Name:$3,OfType:&source,Elements:$6,Pos:$1.pos,Persistence:PersistencePermanent,OnCommit:$7.action,OnCommitPos:$7.pos}}
+ | CREATE TABLE IF NOT EXISTS relation_name OF relation_name typed_options table_on_commit {source:=$8;$$=&CreateTable{Name:$6,OfType:&source,Elements:$9,Pos:$1.pos,IfNotExists:true,Persistence:PersistencePermanent,OnCommit:$10.action,OnCommitPos:$10.pos}}
+ | CREATE TEMP TABLE relation_name OF relation_name typed_options table_on_commit {source:=$6;$$=&CreateTable{Name:$4,OfType:&source,Elements:$7,Pos:$1.pos,Persistence:PersistenceTemporary,OnCommit:$8.action,OnCommitPos:$8.pos}}
+ | CREATE TEMP TABLE IF NOT EXISTS relation_name OF relation_name typed_options table_on_commit {source:=$9;$$=&CreateTable{Name:$7,OfType:&source,Elements:$10,Pos:$1.pos,IfNotExists:true,Persistence:PersistenceTemporary,OnCommit:$11.action,OnCommitPos:$11.pos}}
+ | CREATE TEMP TABLE IF NOT EXISTS relation_name PARTITION OF relation_name partition_options partition_bound partition_by table_on_commit { $$=&CreateTable{Name:$7,Elements:$11,Pos:$1.pos,IfNotExists:true,Persistence:PersistenceTemporary,PartitionOf:&PartitionParent{Name:$10,Bound:*$12,Pos:$8.pos},PartitionBy:$13,OnCommit:$14.action,OnCommitPos:$14.pos} } ;
 table_parents: /* empty */ { $$=nil } | INHERITS '(' relation_names ')' { $$=$3 } ;
 table_on_commit: /* empty */ { $$=onCommitClause{} }
  | ON COMMIT DROP { $$=onCommitClause{action:OnCommitDrop,pos:$1.pos} }
@@ -1918,18 +1918,18 @@ typed_element: name {c:=Column{Name:$1.text,Pos:$1.pos};$$=&TableElement{Column:
  | typed_element DEFERRABLE {if !sqllex.(*lexer).elementTiming($1,$2,true,true){return 1};$$=$1}
  | typed_element INITIALLY name {if $3.keyword==nil || ($3.text!="deferred" && $3.text!="immediate"){sqllex.(*lexer).syntax($3);return 1};if !sqllex.(*lexer).elementTiming($1,$2,false,$3.text=="deferred"){return 1};$$=$1} ;
 options_word: FDW_OPTIONS {$$=$1} ;
-query_table_target: CREATE TABLE relation_name {$$=&CreateQueryTable{Name:$3,Pos:$1.pos,Persistence:"logged"}}
- | CREATE TABLE relation_name '(' view_names ')' {$$=&CreateQueryTable{Name:$3,Columns:$5,Pos:$1.pos,Persistence:"logged"}}
- | CREATE TABLE IF NOT EXISTS relation_name {$$=&CreateQueryTable{Name:$6,Pos:$1.pos,IfNotExists:true,Persistence:"logged"}}
- | CREATE TABLE IF NOT EXISTS relation_name '(' view_names ')' {$$=&CreateQueryTable{Name:$6,Columns:$8,Pos:$1.pos,IfNotExists:true,Persistence:"logged"}}
- | CREATE UNLOGGED TABLE relation_name {$$=&CreateQueryTable{Name:$4,Pos:$1.pos,Persistence:"unlogged"}}
- | CREATE UNLOGGED TABLE relation_name '(' view_names ')' {$$=&CreateQueryTable{Name:$4,Columns:$6,Pos:$1.pos,Persistence:"unlogged"}}
- | CREATE UNLOGGED TABLE IF NOT EXISTS relation_name {$$=&CreateQueryTable{Name:$7,Pos:$1.pos,IfNotExists:true,Persistence:"unlogged"}}
- | CREATE UNLOGGED TABLE IF NOT EXISTS relation_name '(' view_names ')' {$$=&CreateQueryTable{Name:$7,Columns:$9,Pos:$1.pos,IfNotExists:true,Persistence:"unlogged"}}
- | CREATE TEMP TABLE relation_name {$$=&CreateQueryTable{Name:$4,Pos:$1.pos,Persistence:"temporary"}}
- | CREATE TEMP TABLE relation_name '(' view_names ')' {$$=&CreateQueryTable{Name:$4,Columns:$6,Pos:$1.pos,Persistence:"temporary"}}
- | CREATE TEMP TABLE IF NOT EXISTS relation_name {$$=&CreateQueryTable{Name:$7,Pos:$1.pos,IfNotExists:true,Persistence:"temporary"}}
- | CREATE TEMP TABLE IF NOT EXISTS relation_name '(' view_names ')' {$$=&CreateQueryTable{Name:$7,Columns:$9,Pos:$1.pos,IfNotExists:true,Persistence:"temporary"}} ;
+query_table_target: CREATE TABLE relation_name {$$=&CreateQueryTable{Name:$3,Pos:$1.pos,Persistence:PersistencePermanent}}
+ | CREATE TABLE relation_name '(' view_names ')' {$$=&CreateQueryTable{Name:$3,Columns:$5,Pos:$1.pos,Persistence:PersistencePermanent}}
+ | CREATE TABLE IF NOT EXISTS relation_name {$$=&CreateQueryTable{Name:$6,Pos:$1.pos,IfNotExists:true,Persistence:PersistencePermanent}}
+ | CREATE TABLE IF NOT EXISTS relation_name '(' view_names ')' {$$=&CreateQueryTable{Name:$6,Columns:$8,Pos:$1.pos,IfNotExists:true,Persistence:PersistencePermanent}}
+ | CREATE UNLOGGED TABLE relation_name {$$=&CreateQueryTable{Name:$4,Pos:$1.pos,Persistence:PersistenceUnlogged}}
+ | CREATE UNLOGGED TABLE relation_name '(' view_names ')' {$$=&CreateQueryTable{Name:$4,Columns:$6,Pos:$1.pos,Persistence:PersistenceUnlogged}}
+ | CREATE UNLOGGED TABLE IF NOT EXISTS relation_name {$$=&CreateQueryTable{Name:$7,Pos:$1.pos,IfNotExists:true,Persistence:PersistenceUnlogged}}
+ | CREATE UNLOGGED TABLE IF NOT EXISTS relation_name '(' view_names ')' {$$=&CreateQueryTable{Name:$7,Columns:$9,Pos:$1.pos,IfNotExists:true,Persistence:PersistenceUnlogged}}
+ | CREATE TEMP TABLE relation_name {$$=&CreateQueryTable{Name:$4,Pos:$1.pos,Persistence:PersistenceTemporary}}
+ | CREATE TEMP TABLE relation_name '(' view_names ')' {$$=&CreateQueryTable{Name:$4,Columns:$6,Pos:$1.pos,Persistence:PersistenceTemporary}}
+ | CREATE TEMP TABLE IF NOT EXISTS relation_name {$$=&CreateQueryTable{Name:$7,Pos:$1.pos,IfNotExists:true,Persistence:PersistenceTemporary}}
+ | CREATE TEMP TABLE IF NOT EXISTS relation_name '(' view_names ')' {$$=&CreateQueryTable{Name:$7,Columns:$9,Pos:$1.pos,IfNotExists:true,Persistence:PersistenceTemporary}} ;
 materialized_query_table_target: CREATE MATERIALIZED VIEW relation_name {$$=&CreateQueryTable{Name:$4,Pos:$1.pos,Form:CreateMaterializedView}}
  | CREATE MATERIALIZED VIEW relation_name '(' view_names ')' {$$=&CreateQueryTable{Name:$4,Columns:$6,Pos:$1.pos,Form:CreateMaterializedView}}
  | CREATE MATERIALIZED VIEW IF NOT EXISTS relation_name {$$=&CreateQueryTable{Name:$7,Pos:$1.pos,IfNotExists:true,Form:CreateMaterializedView}}
@@ -1955,12 +1955,12 @@ query_table_tablespace: /* empty */
 view_as: AS {sqllex.(*lexer).viewQuery=true} ;
 create_view: CREATE VIEW relation_name view_columns view_options view_as select view_check_option { query,ok:=$7.(*Select); if !ok {sqllex.(*lexer).failAt("0A000","view body requires an ordinary SELECT",$1.pos.Offset);return 1};$$=&CreateView{Name:$3,Columns:$4,Options:append($5,$8...),Query:query,Pos:$1.pos} }
  | CREATE OR replace_word VIEW relation_name view_columns view_options view_as select view_check_option { query,ok:=$9.(*Select); if !ok {sqllex.(*lexer).failAt("0A000","view body requires an ordinary SELECT",$1.pos.Offset);return 1};$$=&CreateView{Name:$5,Columns:$6,Options:append($7,$10...),Query:query,Replace:true,Pos:$1.pos} }
- | CREATE TEMP VIEW relation_name view_columns view_options view_as select view_check_option { query,ok:=$8.(*Select); if !ok {sqllex.(*lexer).failAt("0A000","view body requires an ordinary SELECT",$1.pos.Offset);return 1};$$=&CreateView{Name:$4,Columns:$5,Options:append($6,$9...),Query:query,Persistence:"temporary",Pos:$1.pos} }
- | CREATE OR replace_word TEMP VIEW relation_name view_columns view_options view_as select view_check_option { query,ok:=$10.(*Select); if !ok {sqllex.(*lexer).failAt("0A000","view body requires an ordinary SELECT",$1.pos.Offset);return 1};$$=&CreateView{Name:$6,Columns:$7,Options:append($8,$11...),Query:query,Replace:true,Persistence:"temporary",Pos:$1.pos} }
+ | CREATE TEMP VIEW relation_name view_columns view_options view_as select view_check_option { query,ok:=$8.(*Select); if !ok {sqllex.(*lexer).failAt("0A000","view body requires an ordinary SELECT",$1.pos.Offset);return 1};$$=&CreateView{Name:$4,Columns:$5,Options:append($6,$9...),Query:query,Persistence:PersistenceTemporary,Pos:$1.pos} }
+ | CREATE OR replace_word TEMP VIEW relation_name view_columns view_options view_as select view_check_option { query,ok:=$10.(*Select); if !ok {sqllex.(*lexer).failAt("0A000","view body requires an ordinary SELECT",$1.pos.Offset);return 1};$$=&CreateView{Name:$6,Columns:$7,Options:append($8,$11...),Query:query,Replace:true,Persistence:PersistenceTemporary,Pos:$1.pos} }
  | CREATE RECURSIVE VIEW relation_name '(' view_names ')' view_options view_as select view_check_option { query,ok:=sqllex.(*lexer).recursiveViewQuery($4,$6,$10,$11,$1.pos);if !ok {return 1};$$=&CreateView{Name:$4,Columns:$6,Options:$8,Query:query,Pos:$1.pos} }
  | CREATE OR replace_word RECURSIVE VIEW relation_name '(' view_names ')' view_options view_as select view_check_option { query,ok:=sqllex.(*lexer).recursiveViewQuery($6,$8,$12,$13,$1.pos);if !ok {return 1};$$=&CreateView{Name:$6,Columns:$8,Options:$10,Query:query,Replace:true,Pos:$1.pos} }
- | CREATE TEMP RECURSIVE VIEW relation_name '(' view_names ')' view_options view_as select view_check_option { query,ok:=sqllex.(*lexer).recursiveViewQuery($5,$7,$11,$12,$1.pos);if !ok {return 1};$$=&CreateView{Name:$5,Columns:$7,Options:$9,Query:query,Persistence:"temporary",Pos:$1.pos} }
- | CREATE OR replace_word TEMP RECURSIVE VIEW relation_name '(' view_names ')' view_options view_as select view_check_option { query,ok:=sqllex.(*lexer).recursiveViewQuery($7,$9,$13,$14,$1.pos);if !ok {return 1};$$=&CreateView{Name:$7,Columns:$9,Options:$11,Query:query,Replace:true,Persistence:"temporary",Pos:$1.pos} } ;
+ | CREATE TEMP RECURSIVE VIEW relation_name '(' view_names ')' view_options view_as select view_check_option { query,ok:=sqllex.(*lexer).recursiveViewQuery($5,$7,$11,$12,$1.pos);if !ok {return 1};$$=&CreateView{Name:$5,Columns:$7,Options:$9,Query:query,Persistence:PersistenceTemporary,Pos:$1.pos} }
+ | CREATE OR replace_word TEMP RECURSIVE VIEW relation_name '(' view_names ')' view_options view_as select view_check_option { query,ok:=sqllex.(*lexer).recursiveViewQuery($7,$9,$13,$14,$1.pos);if !ok {return 1};$$=&CreateView{Name:$7,Columns:$9,Options:$11,Query:query,Replace:true,Persistence:PersistenceTemporary,Pos:$1.pos} } ;
 view_check_option: /* empty */ {$$=nil}
  | VIEW_CHECK_WITH CHECK OPTION {$$=[]ViewOption{{Name:Identifier{Text:"check_option",Pos:$1.pos},Value:"cascaded",HasValue:true}}}
  | VIEW_CHECK_WITH name CHECK OPTION {if $2.keyword==nil || ($2.text!="local" && $2.text!="cascaded") {sqllex.(*lexer).syntax($2);return 1};$$=[]ViewOption{{Name:Identifier{Text:"check_option",Pos:$1.pos},Value:$2.text,HasValue:true}}} ;
@@ -2225,9 +2225,9 @@ procedure_attributes: /* empty */ {$$=nil}
  | procedure_attributes procedure_attribute {$$=append($1,$2)} ;
 procedure_attribute: function_attribute {$$=$1}
  | routine_transform {$$=$1}
- | WINDOW {$$=RoutineAttribute{Kind:"window",Pos:$1.pos}}
- | NOT procedure_leakproof_word {$$=RoutineAttribute{Kind:"leakproof",Value:"false",Pos:$1.pos}}
- | ROUTINE_SUPPORT relation_name {$$=RoutineAttribute{Kind:"support",Pos:$1.pos}} ;
+ | WINDOW {$$=RoutineAttribute{Kind:RoutineAttributeKindWindow,Pos:$1.pos}}
+ | NOT procedure_leakproof_word {$$=RoutineAttribute{Kind:RoutineAttributeKindLeakproof,Value:"false",Pos:$1.pos}}
+ | ROUTINE_SUPPORT relation_name {$$=RoutineAttribute{Kind:RoutineAttributeKindSupport,Pos:$1.pos}} ;
 procedure_rows_word: FRAME_UNIT {if $1.text!="rows" {sqllex.(*lexer).syntax($1);return 1};$$=$1} ;
 procedure_input_word: KW_U {if $1.keyword==nil || $1.text!="input" {sqllex.(*lexer).syntax($1);return 1};$$=$1} ;
 procedure_leakproof_word: KW_U {if $1.keyword==nil || $1.text!="leakproof" {sqllex.(*lexer).syntax($1);return 1};$$=$1} ;
@@ -2237,29 +2237,29 @@ function_attributes: /* empty */ {$$=nil}
  | function_attributes function_attribute {$$=append($1,$2)}
  | function_attributes routine_transform {$$=append($1,$2)} ;
 function_attribute_word: KW_U {if $1.keyword==nil||($1.text!="strict"&&$1.text!="volatile"&&$1.text!="stable"&&$1.text!="immutable"&&$1.text!="leakproof") {sqllex.(*lexer).syntax($1);return 1};$$=$1} ;
-routine_transform: ROUTINE_TRANSFORM routine_transform_types {$$=RoutineAttribute{Kind:"transform",Transform:&RoutineTransformClause{Types:$2},Pos:$1.pos}} ;
+routine_transform: ROUTINE_TRANSFORM routine_transform_types {$$=RoutineAttribute{Kind:RoutineAttributeKindTransform,Transform:&RoutineTransformClause{Types:$2},Pos:$1.pos}} ;
 routine_transform_types: FOR TYPE declared_type {$$=[]TypeName{$3}}
  | routine_transform_types ',' FOR TYPE declared_type {$$=append($1,$5)} ;
-function_attribute: function_attribute_word {$$=RoutineAttribute{Kind:$1.text,Pos:$1.pos}}
- | ROUTINE_CALLED ON NULL procedure_input_word {$$=RoutineAttribute{Kind:"strict",Value:"false",Pos:$1.pos}}
- | RETURNS_CLAUSE NULL ON NULL procedure_input_word {$$=RoutineAttribute{Kind:"strict",Value:"true",Pos:$1.pos}}
- | ROUTINE_COST grant_object_number {$$=RoutineAttribute{Kind:"cost",Value:$2.text,Pos:$1.pos}}
- | procedure_rows_word grant_object_number {$$=RoutineAttribute{Kind:"rows",Value:$2.text,Pos:$1.pos}}
- | ROUTINE_PARALLEL name {$$=RoutineAttribute{Kind:"parallel",Value:$2.text,Pos:$1.pos}}
- | ROUTINE_SECURITY routine_security_word {$$=RoutineAttribute{Kind:"security",Value:$2.text,Pos:$1.pos}}
- | ROUTINE_EXTERNAL ROUTINE_SECURITY routine_security_word {$$=RoutineAttribute{Kind:"security",Value:$3.text,Pos:$1.pos}}
+function_attribute: function_attribute_word {$$=RoutineAttribute{Kind:RoutineAttributeKind($1.text),Pos:$1.pos}}
+ | ROUTINE_CALLED ON NULL procedure_input_word {$$=RoutineAttribute{Kind:RoutineAttributeKindStrict,Value:"false",Pos:$1.pos}}
+ | RETURNS_CLAUSE NULL ON NULL procedure_input_word {$$=RoutineAttribute{Kind:RoutineAttributeKindStrict,Value:"true",Pos:$1.pos}}
+ | ROUTINE_COST grant_object_number {$$=RoutineAttribute{Kind:RoutineAttributeKindCost,Value:$2.text,Pos:$1.pos}}
+ | procedure_rows_word grant_object_number {$$=RoutineAttribute{Kind:RoutineAttributeKindRows,Value:$2.text,Pos:$1.pos}}
+ | ROUTINE_PARALLEL name {$$=RoutineAttribute{Kind:RoutineAttributeKindParallel,Value:$2.text,Pos:$1.pos}}
+ | ROUTINE_SECURITY routine_security_word {$$=RoutineAttribute{Kind:RoutineAttributeKindSecurity,Value:$2.text,Pos:$1.pos}}
+ | ROUTINE_EXTERNAL ROUTINE_SECURITY routine_security_word {$$=RoutineAttribute{Kind:RoutineAttributeKindSecurity,Value:$3.text,Pos:$1.pos}}
  | routine_setting {$$=$1} ;
-routine_setting: SET setting_name setting_assignment setting_values {$$=RoutineAttribute{Kind:"set",Setting:parsedSet($2.identifier(),$4,$1.pos),Pos:$1.pos}}
- | SET setting_name setting_assignment DEFAULT {$$=RoutineAttribute{Kind:"set",Setting:&Set{Name:$2.identifier(),Default:true,Pos:$1.pos},Pos:$1.pos}}
- | SET setting_name FROM routine_current_word {$$=RoutineAttribute{Kind:"set",Setting:&Set{Name:$2.identifier(),FromCurrent:true,Pos:$1.pos},Pos:$1.pos}} ;
+routine_setting: SET setting_name setting_assignment setting_values {$$=RoutineAttribute{Kind:RoutineAttributeKindSet,Setting:parsedSet($2.identifier(),$4,$1.pos),Pos:$1.pos}}
+ | SET setting_name setting_assignment DEFAULT {$$=RoutineAttribute{Kind:RoutineAttributeKindSet,Setting:&Set{Name:$2.identifier(),Default:true,Pos:$1.pos},Pos:$1.pos}}
+ | SET setting_name FROM routine_current_word {$$=RoutineAttribute{Kind:RoutineAttributeKindSet,Setting:&Set{Name:$2.identifier(),FromCurrent:true,Pos:$1.pos},Pos:$1.pos}} ;
 routine_current_word: KW_U {if $1.keyword==nil||$1.text!="current" {sqllex.(*lexer).syntax($1);return 1};$$=$1} ;
 routine_security_word: KW_U {if $1.keyword==nil||($1.text!="definer"&&$1.text!="invoker") {sqllex.(*lexer).syntax($1);return 1};$$=$1} ;
 alter_routine_attributes: function_attribute {$$=[]RoutineAttribute{$1}}
- | RESET setting_name {$$=[]RoutineAttribute{{Kind:"set",Setting:&Set{Name:$2.identifier(),Default:true,Pos:$1.pos},Pos:$1.pos}}}
- | RESET ALL {$$=[]RoutineAttribute{{Kind:"resetall",Pos:$1.pos}}}
+ | RESET setting_name {$$=[]RoutineAttribute{{Kind:RoutineAttributeKindSet,Setting:&Set{Name:$2.identifier(),Default:true,Pos:$1.pos},Pos:$1.pos}}}
+ | RESET ALL {$$=[]RoutineAttribute{{Kind:RoutineAttributeKindResetAll,Pos:$1.pos}}}
  | alter_routine_attributes function_attribute {$$=append($1,$2)}
- | alter_routine_attributes RESET setting_name {$$=append($1,RoutineAttribute{Kind:"set",Setting:&Set{Name:$3.identifier(),Default:true,Pos:$2.pos},Pos:$2.pos})}
- | alter_routine_attributes RESET ALL {$$=append($1,RoutineAttribute{Kind:"resetall",Pos:$2.pos})} ;
+ | alter_routine_attributes RESET setting_name {$$=append($1,RoutineAttribute{Kind:RoutineAttributeKindSet,Setting:&Set{Name:$3.identifier(),Default:true,Pos:$2.pos},Pos:$2.pos})}
+ | alter_routine_attributes RESET ALL {$$=append($1,RoutineAttribute{Kind:RoutineAttributeKindResetAll,Pos:$2.pos})} ;
 language_flags: LANGUAGE_TRUSTED {$$=&CreateLanguage{Trusted:true}}
  | LANGUAGE_PROCEDURAL {$$=&CreateLanguage{Procedural:true}}
  | LANGUAGE_TRUSTED LANGUAGE_PROCEDURAL {$$=&CreateLanguage{Trusted:true,Procedural:true}} ;
@@ -2506,7 +2506,7 @@ function_result: /* empty */ {$$=&routineResult{}}
  | returns_word TABLE '(' table_function_columns ')' {$$=&routineResult{Type:TypeName{Name:"record",Setof:true,Pos:$2.pos},Specified:true,Table:$4}} ;
 table_function_columns: table_function_column {$$=[]RoutineParameter{*$1}}
  | table_function_columns ',' table_function_column {$$=append($1,*$3)} ;
-table_function_column: grant_parameter_name declared_type {$$=&RoutineParameter{GrantRoutineArgument:GrantRoutineArgument{Mode:"table",Name:Identifier{Text:$1.text,Pos:$1.pos},Type:$2,Pos:$1.pos}}} ;
+table_function_column: grant_parameter_name declared_type {$$=&RoutineParameter{GrantRoutineArgument:GrantRoutineArgument{Mode:GrantRoutineArgumentModeTable,Name:Identifier{Text:$1.text,Pos:$1.pos},Type:$2,Pos:$1.pos}}} ;
 returns_word: RETURNS_CLAUSE {sqllex.(*lexer).routineResultType=true;$$=$1} ;
 create_operator: CREATE OPERATOR operator_name '(' operator_options ')' {$$=&CreateOperator{Name:$3,Options:$5,Pos:$1.pos}} ;
 operator_name: operator_symbol {$$=ObjectName{Parts:[]Identifier{{Text:$1.text,Pos:$1.pos}}}}
@@ -2539,17 +2539,17 @@ alter_operator: operator_alter_head OWNER TO schema_owner {$1.Action=AlterOperat
  | operator_alter_head SET '(' operator_options ')' {$1.Action=AlterOperatorActionOptions;$1.Options=$4;$$=$1} ;
 drop_operator: DROP OPERATOR operator_signatures drop_mode {$$=&DropOperator{Signatures:$3,Mode:$4,Pos:$1.pos}}
  | DROP OPERATOR IF EXISTS operator_signatures drop_mode {$$=&DropOperator{Signatures:$5,IfExists:true,Mode:$6,Pos:$1.pos}} ;
-drop_routine: DROP grant_routine_kind grant_routines drop_mode {$$=&DropRoutine{Kind:$2.text,Targets:dropRoutineTargets($3),Mode:$4,Pos:$1.pos}}
- | DROP grant_routine_kind IF EXISTS grant_routines drop_mode {$$=&DropRoutine{Kind:$2.text,Targets:dropRoutineTargets($5),IfExists:true,Mode:$6,Pos:$1.pos}}
- | DROP AGGREGATE aggregate_utility_targets drop_mode {$$=&DropRoutine{Kind:"aggregate",Targets:dropRoutineTargets($3),Mode:$4,Pos:$1.pos}}
- | DROP AGGREGATE IF EXISTS aggregate_utility_targets drop_mode {$$=&DropRoutine{Kind:"aggregate",Targets:dropRoutineTargets($5),IfExists:true,Mode:$6,Pos:$1.pos}} ;
-alter_routine: ALTER grant_routine_kind grant_routine RENAME TO name {$$=&AlterRoutine{Kind:$2.text,Routine:routineUtilityTarget($3),Action:AlterRoutineActionRename,Target:Identifier{Text:$6.text,Pos:$6.pos},Pos:$1.pos}}
- | ALTER grant_routine_kind grant_routine SET SCHEMA name {$$=&AlterRoutine{Kind:$2.text,Routine:routineUtilityTarget($3),Action:AlterRoutineActionSchema,Target:Identifier{Text:$6.text,Pos:$6.pos},Pos:$1.pos}}
- | ALTER grant_routine_kind grant_routine alter_routine_attributes {$$=&AlterRoutine{Kind:$2.text,Routine:routineUtilityTarget($3),Action:AlterRoutineActionAttributes,Attributes:$4,Pos:$1.pos}}
- | ALTER grant_routine_kind grant_routine OWNER TO schema_owner {$$=&AlterRoutine{Kind:$2.text,Routine:routineUtilityTarget($3),Action:AlterRoutineActionOwner,Target:Identifier{Text:$6.text,Pos:$6.pos},OwnerIdentity:$6.keyword!=nil&&$6.keyword.category==Reserved,Pos:$1.pos}}
- | ALTER AGGREGATE aggregate_utility_target RENAME TO name {$$=&AlterRoutine{Kind:"aggregate",Routine:routineUtilityTarget($3),Action:AlterRoutineActionRename,Target:Identifier{Text:$6.text,Pos:$6.pos},Pos:$1.pos}}
- | ALTER AGGREGATE aggregate_utility_target SET SCHEMA name {$$=&AlterRoutine{Kind:"aggregate",Routine:routineUtilityTarget($3),Action:AlterRoutineActionSchema,Target:Identifier{Text:$6.text,Pos:$6.pos},Pos:$1.pos}}
- | ALTER AGGREGATE aggregate_utility_target OWNER TO schema_owner {$$=&AlterRoutine{Kind:"aggregate",Routine:routineUtilityTarget($3),Action:AlterRoutineActionOwner,Target:Identifier{Text:$6.text,Pos:$6.pos},OwnerIdentity:$6.keyword!=nil&&$6.keyword.category==Reserved,Pos:$1.pos}} ;
+drop_routine: DROP grant_routine_kind grant_routines drop_mode {$$=&DropRoutine{Kind:DropRoutineKind($2.text),Targets:dropRoutineTargets($3),Mode:$4,Pos:$1.pos}}
+ | DROP grant_routine_kind IF EXISTS grant_routines drop_mode {$$=&DropRoutine{Kind:DropRoutineKind($2.text),Targets:dropRoutineTargets($5),IfExists:true,Mode:$6,Pos:$1.pos}}
+ | DROP AGGREGATE aggregate_utility_targets drop_mode {$$=&DropRoutine{Kind:DropRoutineKindAggregate,Targets:dropRoutineTargets($3),Mode:$4,Pos:$1.pos}}
+ | DROP AGGREGATE IF EXISTS aggregate_utility_targets drop_mode {$$=&DropRoutine{Kind:DropRoutineKindAggregate,Targets:dropRoutineTargets($5),IfExists:true,Mode:$6,Pos:$1.pos}} ;
+alter_routine: ALTER grant_routine_kind grant_routine RENAME TO name {$$=&AlterRoutine{Kind:AlterRoutineKind($2.text),Routine:routineUtilityTarget($3),Action:AlterRoutineActionRename,Target:Identifier{Text:$6.text,Pos:$6.pos},Pos:$1.pos}}
+ | ALTER grant_routine_kind grant_routine SET SCHEMA name {$$=&AlterRoutine{Kind:AlterRoutineKind($2.text),Routine:routineUtilityTarget($3),Action:AlterRoutineActionSchema,Target:Identifier{Text:$6.text,Pos:$6.pos},Pos:$1.pos}}
+ | ALTER grant_routine_kind grant_routine alter_routine_attributes {$$=&AlterRoutine{Kind:AlterRoutineKind($2.text),Routine:routineUtilityTarget($3),Action:AlterRoutineActionAttributes,Attributes:$4,Pos:$1.pos}}
+ | ALTER grant_routine_kind grant_routine OWNER TO schema_owner {$$=&AlterRoutine{Kind:AlterRoutineKind($2.text),Routine:routineUtilityTarget($3),Action:AlterRoutineActionOwner,Target:Identifier{Text:$6.text,Pos:$6.pos},OwnerIdentity:$6.keyword!=nil&&$6.keyword.category==Reserved,Pos:$1.pos}}
+ | ALTER AGGREGATE aggregate_utility_target RENAME TO name {$$=&AlterRoutine{Kind:AlterRoutineKindAggregate,Routine:routineUtilityTarget($3),Action:AlterRoutineActionRename,Target:Identifier{Text:$6.text,Pos:$6.pos},Pos:$1.pos}}
+ | ALTER AGGREGATE aggregate_utility_target SET SCHEMA name {$$=&AlterRoutine{Kind:AlterRoutineKindAggregate,Routine:routineUtilityTarget($3),Action:AlterRoutineActionSchema,Target:Identifier{Text:$6.text,Pos:$6.pos},Pos:$1.pos}}
+ | ALTER AGGREGATE aggregate_utility_target OWNER TO schema_owner {$$=&AlterRoutine{Kind:AlterRoutineKindAggregate,Routine:routineUtilityTarget($3),Action:AlterRoutineActionOwner,Target:Identifier{Text:$6.text,Pos:$6.pos},OwnerIdentity:$6.keyword!=nil&&$6.keyword.category==Reserved,Pos:$1.pos}} ;
 method_word: KW_U {if $1.text!="method" {sqllex.(*lexer).syntax($1);return 1};$$=$1} ;
 access_method_kind: INDEX {$$=$1} | TABLE {$$=$1} ;
 create_access_method: CREATE ACCESS method_word name TYPE access_method_kind FDW_HANDLER relation_name {$$=&CreateAccessMethod{Name:Identifier{Text:$4.text,Pos:$4.pos},MethodKind:$6.text,Handler:$8,Pos:$1.pos}} ;
@@ -2856,7 +2856,7 @@ alter_drop_column: ALTER TABLE rename_target alter_actions {
  | ALTER TABLE ALL IN TABLESPACE name tablespace_owners SET TABLESPACE name optional_lock_nowait { $$=&AlterTableAllInTablespace{Source:Identifier{Text:$6.text,Pos:$6.pos},Destination:Identifier{Text:$10.text,Pos:$10.pos},Owners:$7,Nowait:$11,Pos:$1.pos} }
  | ALTER MATERIALIZED VIEW ALL IN TABLESPACE name tablespace_owners SET TABLESPACE name optional_lock_nowait { $$=&AlterTableAllInTablespace{Source:Identifier{Text:$7.text,Pos:$7.pos},Destination:Identifier{Text:$11.text,Pos:$11.pos},Owners:$8,Nowait:$12,Materialized:true,Pos:$1.pos} }
  | alter_rename_single { $$=$1 }
- | ALTER TABLE rename_target OWNER TO membership_role_spec { $$=&AlterOwner{Kind:"table",Name:$3.Name,IfExists:$3.IfExists,Target:$6,Pos:$1.pos} }
+ | ALTER TABLE rename_target OWNER TO membership_role_spec { $$=&AlterOwner{Kind:AlterOwnerKindTable,Name:$3.Name,IfExists:$3.IfExists,Target:$6,Pos:$1.pos} }
  | alter_schema_single { $$=$1 }
  | ALTER TABLE rename_target KW_U PARTITION relation_name partition_bound {
      if $4.text!="attach" {sqllex.(*lexer).failAt("0A000","ALTER TABLE action is unsupported",$4.pos.Offset);return 1}
@@ -3545,8 +3545,8 @@ target: target_comparison { $$=$1 }
  | target IS NOT NULL %prec IS { $$=PredicateExpr{Kind:IsNotNull,Left:$1,Pos:$2.pos} }
  | target IS XML_DOCUMENT %prec IS { $$=XMLDocumentPredicateExpr{Child:$1,Pos:$2.pos} }
  | target IS NOT XML_DOCUMENT %prec IS { $$=XMLDocumentPredicateExpr{Child:$1,Negated:true,Pos:$2.pos} }
- | target IS JSON_PREDICATE json_predicate_kind json_unique %prec IS { $$=JSONPredicateExpr{Child:$1,Kind:$4.text,Unique:$5,Pos:$2.pos} }
- | target IS NOT JSON_PREDICATE json_predicate_kind json_unique %prec IS { $$=JSONPredicateExpr{Child:$1,Kind:$5.text,Unique:$6,Not:true,Pos:$2.pos} }
+ | target IS JSON_PREDICATE json_predicate_kind json_unique %prec IS { $$=JSONPredicateExpr{Child:$1,Kind:JSONPredicateExprKind($4.text),Unique:$5,Pos:$2.pos} }
+ | target IS NOT JSON_PREDICATE json_predicate_kind json_unique %prec IS { $$=JSONPredicateExpr{Child:$1,Kind:JSONPredicateExprKind($5.text),Unique:$6,Not:true,Pos:$2.pos} }
  | target ISNULL { $$=PredicateExpr{Kind:IsNull,Left:$1,Pos:$2.pos} }
  | target NOTNULL { $$=PredicateExpr{Kind:IsNotNull,Left:$1,Pos:$2.pos} }
  | target IS truth_kind %prec IS { $$=PredicateExpr{Kind:$3,Left:$1,Pos:$2.pos} }
@@ -3772,10 +3772,10 @@ direction: /* empty */ { $$ = false } | ASC { $$ = false } | DESC { $$ = true } 
 locking: /* empty */ { $$=nil } | locking_list { $$=$1 } ;
 locking_list: locking_clause { $$=[]RowLockClause{$1} } | locking_list locking_clause { $$=append($1,$2) } ;
 locking_clause: lock_strength lock_of lock_wait { $1.Targets=$2;$1.Wait=$3;$$=$1 } ;
-lock_strength: FOR UPDATE { $$=RowLockClause{Mode:"FOR UPDATE",Pos:$1.pos} }
- | FOR lock_share { $$=RowLockClause{Mode:"FOR SHARE",Pos:$1.pos} }
- | FOR KW_U lock_share { if $2.text!="key" {sqllex.(*lexer).syntax($2);return 1}; $$=RowLockClause{Mode:"FOR KEY SHARE",Pos:$1.pos} }
- | FOR NO KW_U UPDATE { if $3.text!="key" {sqllex.(*lexer).syntax($3);return 1}; $$=RowLockClause{Mode:"FOR NO KEY UPDATE",Pos:$1.pos} } ;
+lock_strength: FOR UPDATE { $$=RowLockClause{Mode:RowLockClauseModeUpdate,Pos:$1.pos} }
+ | FOR lock_share { $$=RowLockClause{Mode:RowLockClauseModeShare,Pos:$1.pos} }
+ | FOR KW_U lock_share { if $2.text!="key" {sqllex.(*lexer).syntax($2);return 1}; $$=RowLockClause{Mode:RowLockClauseModeKeyShare,Pos:$1.pos} }
+ | FOR NO KW_U UPDATE { if $3.text!="key" {sqllex.(*lexer).syntax($3);return 1}; $$=RowLockClause{Mode:RowLockClauseModeNoKeyUpdate,Pos:$1.pos} } ;
 lock_of: /* empty */ { $$=nil } | OF row_lock_names { $$=$2 } ;
 row_lock_names: row_lock_target { $$=[]ObjectName{$1} } | row_lock_names ',' row_lock_target { $$=append($1,$3) } ;
 row_lock_target: name { $$=ObjectName{Parts:[]Identifier{{Text:$1.text,Pos:$1.pos}}} }
@@ -3910,19 +3910,19 @@ sqljson_parse_head: SQLJSON_PARSE '(' { l:=sqllex.(*lexer);l.jsonAggregateDepths
 sqljson_scalar_head: SQLJSON_SCALAR '(' { l:=sqllex.(*lexer);l.jsonAggregateDepths=append(l.jsonAggregateDepths,l.jsonParenDepth);$$=$1 } ;
 sqljson_serialize_head: SQLJSON_SERIALIZE '(' { l:=sqllex.(*lexer);l.jsonAggregateDepths=append(l.jsonAggregateDepths,l.jsonParenDepth);$$=$1 } ;
 sqljson_constructor: sqljson_array_head sqljson_optional_values json_null_policy json_returning ')' {
- n:=*$2;n.Kind=$1.text;n.Pos=$1.pos;n.Absent=$3.Absent;n.NullPos=$3.NullPos;n.Returning=$4.Returning;n.Output=$4.Output;$$=n
+ n:=*$2;n.Kind=SQLJSONExprKind($1.text);n.Pos=$1.pos;n.Absent=$3.Absent;n.NullPos=$3.NullPos;n.Returning=$4.Returning;n.Output=$4.Output;$$=n
  }
  | sqljson_object_head sqljson_members json_object_null_policy json_unique json_returning ')' {
- n:=*$2;n.Kind=$1.text;n.Pos=$1.pos;n.Absent=$3.Absent;n.NullPos=$3.NullPos;n.Unique=$4;n.Returning=$5.Returning;n.Output=$5.Output;$$=n
+ n:=*$2;n.Kind=SQLJSONExprKind($1.text);n.Pos=$1.pos;n.Absent=$3.Absent;n.NullPos=$3.NullPos;n.Unique=$4;n.Returning=$5.Returning;n.Output=$5.Output;$$=n
  }
- | sqljson_object_head json_returning ')' { $$=SQLJSONExpr{Kind:$1.text,Pos:$1.pos,Returning:$2.Returning,Output:$2.Output} }
+ | sqljson_object_head json_returning ')' { $$=SQLJSONExpr{Kind:SQLJSONExprKind($1.text),Pos:$1.pos,Returning:$2.Returning,Output:$2.Output} }
  | sqljson_object_head sqljson_legacy_values ')' { $$=FunctionExpr{Name:ObjectName{Parts:[]Identifier{{Text:"pg_catalog",Pos:$1.pos},{Text:"json_object",Pos:$1.pos}}},Args:$2,Pos:$1.pos} }
  | sqljson_object_head VARIADIC target_or ')' { $$=FunctionExpr{Name:ObjectName{Parts:[]Identifier{{Text:"pg_catalog",Pos:$1.pos},{Text:"json_object",Pos:$1.pos}}},Args:[]Expr{$3},Variadic:true,Pos:$1.pos} }
  | sqljson_object_head sqljson_legacy_values ',' VARIADIC target_or ')' { $$=FunctionExpr{Name:ObjectName{Parts:[]Identifier{{Text:"pg_catalog",Pos:$1.pos},{Text:"json_object",Pos:$1.pos}}},Args:append($2,$5),Variadic:true,Pos:$1.pos} }
- | sqljson_array_head query_select json_format json_returning ')' { $$=SQLJSONExpr{Kind:$1.text,Query:$2,Formats:[]*JSONFormat{$3},Returning:$4.Returning,Output:$4.Output,Absent:true,Pos:$1.pos} }
- | sqljson_parse_head sqljson_value json_unique ')' { n:=*$2;n.Kind=$1.text;n.Pos=$1.pos;n.Unique=$3;$$=n }
- | sqljson_scalar_head target_or ')' { $$=SQLJSONExpr{Kind:$1.text,Args:[]Expr{$2},Pos:$1.pos} }
- | sqljson_serialize_head sqljson_value json_returning ')' { n:=*$2;n.Kind=$1.text;n.Pos=$1.pos;n.Returning=$3.Returning;n.Output=$3.Output;$$=n } ;
+ | sqljson_array_head query_select json_format json_returning ')' { $$=SQLJSONExpr{Kind:SQLJSONExprKind($1.text),Query:$2,Formats:[]*JSONFormat{$3},Returning:$4.Returning,Output:$4.Output,Absent:true,Pos:$1.pos} }
+ | sqljson_parse_head sqljson_value json_unique ')' { n:=*$2;n.Kind=SQLJSONExprKind($1.text);n.Pos=$1.pos;n.Unique=$3;$$=n }
+ | sqljson_scalar_head target_or ')' { $$=SQLJSONExpr{Kind:SQLJSONExprKind($1.text),Args:[]Expr{$2},Pos:$1.pos} }
+ | sqljson_serialize_head sqljson_value json_returning ')' { n:=*$2;n.Kind=SQLJSONExprKind($1.text);n.Pos=$1.pos;n.Returning=$3.Returning;n.Output=$3.Output;$$=n } ;
 sqljson_legacy_values: target_or { $$=[]Expr{$1} }
  | sqljson_legacy_values ',' target_or { $$=append($1,$3) } ;
 sqljson_optional_values: /* empty */ { $$=&SQLJSONExpr{} } | sqljson_values { $$=$1 } ;
@@ -3948,8 +3948,8 @@ sqljson_query: sqljson_query_head target_or json_format ',' target_or sqljson_pa
  if $1.text=="json_exists" && $7.Returning!=nil {l.syntax(lexeme{raw:"RETURNING",pos:$7.ReturningPos});return 1}
  if $1.text!="json_query" && $8.text!="" {l.syntax($8);return 1}
  if $1.text!="json_query" && $9.text!="" {l.syntax($9);return 1}
- if $1.text=="json_exists" && $10.Empty.Kind!="" {l.syntax(lexeme{raw:"EMPTY",pos:$10.Empty.BranchPos});return 1}
- $$=SQLJSONQueryExpr{Kind:$1.text,Document:$2,Input:$3,Path:$5,Passing:$6,Returning:$7.Returning,Output:$7.Output,Wrapper:$8.text,Quotes:$9.text,Empty:$10.Empty,Error:$10.Error,Pos:$1.pos}
+ if $1.text=="json_exists" && $10.Empty.Kind!=SQLJSONBehaviorKindDefault {l.syntax(lexeme{raw:"EMPTY",pos:$10.Empty.BranchPos});return 1}
+ $$=SQLJSONQueryExpr{Kind:SQLJSONQueryExprKind($1.text),Document:$2,Input:$3,Path:$5,Passing:$6,Returning:$7.Returning,Output:$7.Output,Wrapper:$8.text,Quotes:$9.text,Empty:$10.Empty,Error:$10.Error,Pos:$1.pos}
  } ;
 sqljson_passing: /* empty */ { $$=nil }
  | JSON_PASSING sqljson_bindings { $$=$2 } ;
@@ -3974,16 +3974,16 @@ sqljson_behaviors: /* empty */ { $$=&SQLJSONQueryExpr{} }
  | sqljson_behavior ON JSON_EMPTY sqljson_behavior ON JSON_ERROR { b:=$1;b.BranchPos=$3.pos;$$=&SQLJSONQueryExpr{Empty:b,Error:$4} } ;
 /* Keep literals as ordinary tokens: ON lookahead must not reclassify the last
  * literal of a DEFAULT expression as a standalone behavior. */
-sqljson_behavior: JSON_BEHAVIOR { $$=SQLJSONBehavior{Kind:$1.text,Pos:$1.pos} }
- | TRUE { $$=SQLJSONBehavior{Kind:$1.text,Pos:$1.pos} }
- | FALSE { $$=SQLJSONBehavior{Kind:$1.text,Pos:$1.pos} }
- | UNKNOWN { $$=SQLJSONBehavior{Kind:$1.text,Pos:$1.pos} }
- | NULL { $$=SQLJSONBehavior{Kind:"null",Pos:$1.pos} }
- | JSON_EMPTY { $$=SQLJSONBehavior{Kind:"empty array",Pos:$1.pos} }
- | JSON_EMPTY ARRAY { $$=SQLJSONBehavior{Kind:"empty array",Pos:$1.pos} }
- | JSON_EMPTY JSON_BEHAVIOR { $$=SQLJSONBehavior{Kind:"empty "+$2.text,Pos:$1.pos} }
- | JSON_ERROR { $$=SQLJSONBehavior{Kind:"error",Pos:$1.pos} }
- | DEFAULT target_or { $$=SQLJSONBehavior{Kind:"default",Default:$2,Pos:$1.pos} } ;
+sqljson_behavior: JSON_BEHAVIOR { $$=SQLJSONBehavior{Kind:SQLJSONBehaviorKind($1.text),Pos:$1.pos} }
+ | TRUE { $$=SQLJSONBehavior{Kind:SQLJSONBehaviorKind($1.text),Pos:$1.pos} }
+ | FALSE { $$=SQLJSONBehavior{Kind:SQLJSONBehaviorKind($1.text),Pos:$1.pos} }
+ | UNKNOWN { $$=SQLJSONBehavior{Kind:SQLJSONBehaviorKind($1.text),Pos:$1.pos} }
+ | NULL { $$=SQLJSONBehavior{Kind:SQLJSONBehaviorKindNull,Pos:$1.pos} }
+ | JSON_EMPTY { $$=SQLJSONBehavior{Kind:SQLJSONBehaviorKindEmptyArray,Pos:$1.pos} }
+ | JSON_EMPTY ARRAY { $$=SQLJSONBehavior{Kind:SQLJSONBehaviorKindEmptyArray,Pos:$1.pos} }
+ | JSON_EMPTY JSON_BEHAVIOR { $$=SQLJSONBehavior{Kind:SQLJSONBehaviorKind("empty "+$2.text),Pos:$1.pos} }
+ | JSON_ERROR { $$=SQLJSONBehavior{Kind:SQLJSONBehaviorKindError,Pos:$1.pos} }
+ | DEFAULT target_or { $$=SQLJSONBehavior{Kind:SQLJSONBehaviorKindDefaultExpression,Default:$2,Pos:$1.pos} } ;
 xml_table_head: XML_TABLE '(' {l:=sqllex.(*lexer);l.xmlDepths=append(l.xmlDepths,xmlLexical{Depth:l.jsonParenDepth,Table:true});$$=$1} ;
 xml_table: xml_table_head xml_namespaces c_expression XML_PASSING xml_passing c_expression xml_passing XML_COLUMNS xml_table_columns ')' {
  $$=&XMLTable{Namespaces:$2,Row:$3,Document:$6,Columns:$9,Pos:$1.pos}
@@ -4005,7 +4005,7 @@ xml_table_option: XML_PATH default_target {$$=XMLTableOption{Kind:"path",Value:$
  | NOT NULL {$$=XMLTableOption{Kind:"not null",Pos:$1.pos}} ;
 json_table_head: JSON_TABLE_FUNC '(' {l:=sqllex.(*lexer);l.jsonTableDepths=append(l.jsonTableDepths,l.jsonParenDepth);l.jsonAggregateDepths=append(l.jsonAggregateDepths,l.jsonParenDepth);l.jsonFunctionDepths=append(l.jsonFunctionDepths,l.jsonParenDepth);$$=$1} ;
 json_table: json_table_head target_or json_format ',' target_or json_path_name sqljson_passing json_table_columns sqljson_behaviors ')' {
- if $9.Empty.Kind!="" {sqllex.(*lexer).syntax(lexeme{raw:"EMPTY",pos:$9.Empty.BranchPos});return 1}
+ if $9.Empty.Kind!=SQLJSONBehaviorKindDefault {sqllex.(*lexer).syntax(lexeme{raw:"EMPTY",pos:$9.Empty.BranchPos});return 1}
  $$=&JSONTable{Document:$2,Input:$3,Path:$5,PathPos:sqllex.(*lexer).jsonTablePathPosition($4.pos),PathName:$6,Passing:$7,Columns:$8,Error:$9.Error,Pos:$1.pos}
 } ;
 json_path_name: /* empty */ {$$=nil} | AS name {$$=&Identifier{Text:$2.text,Pos:$2.pos}} ;
@@ -4023,7 +4023,7 @@ json_table_column: name FOR name {
  $$=&JSONTableColumn{Name:Identifier{Text:$1.text,Pos:$1.pos},Type:$2,Format:$3,Path:$4,Wrapper:$5.text,Quotes:$6.text,Empty:$7.Empty,Error:$7.Error,Pos:$1.pos}
 }
  | name declared_type EXISTS json_column_path sqljson_behaviors {
- if $5.Empty.Kind!="" {sqllex.(*lexer).syntax(lexeme{raw:"EMPTY",pos:$5.Empty.BranchPos});return 1}
+ if $5.Empty.Kind!=SQLJSONBehaviorKindDefault {sqllex.(*lexer).syntax(lexeme{raw:"EMPTY",pos:$5.Empty.BranchPos});return 1}
  $$=&JSONTableColumn{Name:Identifier{Text:$1.text,Pos:$1.pos},Type:$2,Exists:true,Path:$4,Error:$5.Error,Pos:$1.pos}
 }
  | JSON_NESTED json_column_path json_path_name json_table_columns {
@@ -4327,19 +4327,19 @@ grant_large_objects: grant_object_number { $$=[]ObjectName{{Parts:[]Identifier{{
  | grant_large_objects ',' grant_object_number { $$=append($1,ObjectName{Parts:[]Identifier{{$3.text,$3.pos}}}) } ;
 grant_targets: grant_relations { $$=&ObjectGrant{Relations:$1} }
  | TABLE grant_relations { $$=&ObjectGrant{Relations:$2} }
- | SEQUENCE grant_relations { $$=&ObjectGrant{Kind:"sequence",Relations:$2} }
- | DATABASE grant_simple_names { $$=&ObjectGrant{Kind:"database",Relations:$2} }
- | FOREIGN FDW_SERVER grant_relations { $$=&ObjectGrant{Kind:"foreign server",Relations:$3} }
- | FOREIGN data_word wrapper_word grant_relations { $$=&ObjectGrant{Kind:"foreign-data wrapper",Relations:$4} }
- | grant_routine_kind grant_routines { $$=&ObjectGrant{Kind:$1.text,Routines:$2} }
- | SCHEMA grant_relations { $$=&ObjectGrant{Kind:"schema",Relations:$2} }
- | TYPE grant_relations { $$=&ObjectGrant{Kind:"type",Relations:$2} }
- | DOMAIN grant_relations { $$=&ObjectGrant{Kind:"domain",Relations:$2} }
- | TABLESPACE grant_simple_names {$$=&ObjectGrant{Kind:"tablespace",Relations:$2}}
- | PARAMETER grant_parameter_names {$$=&ObjectGrant{Kind:"parameter",Relations:$2}}
- | LANGUAGE grant_simple_names { $$=&ObjectGrant{Kind:"language",Relations:$2} }
- | LARGE OBJECT grant_large_objects { $$=&ObjectGrant{Kind:"large object",Relations:$3} }
- | ALL name IN SCHEMA grant_schema_list { if $2.keyword==nil {sqllex.(*lexer).syntax($2);return 1};kind:="";switch $2.text {case "tables":case "sequences":kind="sequence";case "functions":kind="function";case "procedures":kind="procedure";case "routines":kind="routine";default:sqllex.(*lexer).syntax($2);return 1};$$=&ObjectGrant{Kind:kind,Schemas:$5} } ;
+ | SEQUENCE grant_relations { $$=&ObjectGrant{Kind:ObjectGrantKindSequence,Relations:$2} }
+ | DATABASE grant_simple_names { $$=&ObjectGrant{Kind:ObjectGrantKindDatabase,Relations:$2} }
+ | FOREIGN FDW_SERVER grant_relations { $$=&ObjectGrant{Kind:ObjectGrantKindForeignServer,Relations:$3} }
+ | FOREIGN data_word wrapper_word grant_relations { $$=&ObjectGrant{Kind:ObjectGrantKindForeignDataWrapper,Relations:$4} }
+ | grant_routine_kind grant_routines { $$=&ObjectGrant{Kind:ObjectGrantKind($1.text),Routines:$2} }
+ | SCHEMA grant_relations { $$=&ObjectGrant{Kind:ObjectGrantKindSchema,Relations:$2} }
+ | TYPE grant_relations { $$=&ObjectGrant{Kind:ObjectGrantKindType,Relations:$2} }
+ | DOMAIN grant_relations { $$=&ObjectGrant{Kind:ObjectGrantKindDomain,Relations:$2} }
+ | TABLESPACE grant_simple_names {$$=&ObjectGrant{Kind:ObjectGrantKindTablespace,Relations:$2}}
+ | PARAMETER grant_parameter_names {$$=&ObjectGrant{Kind:ObjectGrantKindParameter,Relations:$2}}
+ | LANGUAGE grant_simple_names { $$=&ObjectGrant{Kind:ObjectGrantKindLanguage,Relations:$2} }
+ | LARGE OBJECT grant_large_objects { $$=&ObjectGrant{Kind:ObjectGrantKindLargeObject,Relations:$3} }
+ | ALL name IN SCHEMA grant_schema_list { if $2.keyword==nil {sqllex.(*lexer).syntax($2);return 1};kind:=ObjectGrantKindDefault;switch $2.text {case "tables":case "sequences":kind=ObjectGrantKindSequence;case "functions":kind=ObjectGrantKindFunction;case "procedures":kind=ObjectGrantKindProcedure;case "routines":kind=ObjectGrantKindRoutine;default:sqllex.(*lexer).syntax($2);return 1};$$=&ObjectGrant{Kind:kind,Schemas:$5} } ;
 grant_routine_kind: FUNCTION | PROCEDURE | ROUTINE ;
 routine_name_word: CALL | FUNCTION | PROCEDURE | ROUTINE | AGGREGATE | PARAMETER | RETURN_BODY | ATOMIC_BODY | RETURNS_CLAUSE
  | ROUTINE_CALLED | ROUTINE_COST | ROUTINE_SUPPORT | ROUTINE_PARALLEL | ROUTINE_SECURITY | ROUTINE_EXTERNAL | ROUTINE_TRANSFORM ;
@@ -4365,9 +4365,9 @@ routine_argument_type: declared_type {$$=$1}
  | SETOF_TYPE declared_type {$$=$2;$$.Setof=true} ;
 grant_routine_argument: routine_argument_type { $$=&GrantRoutineArgument{Type:$1,Pos:$1.Pos} }
  | grant_parameter_name routine_argument_type { $$=&GrantRoutineArgument{Name:Identifier{Text:$1.text,Pos:$1.pos},Type:$2,Pos:$1.pos} }
- | grant_routine_mode routine_argument_type { $$=&GrantRoutineArgument{Mode:$1.text,Type:$2,Pos:$1.pos} }
- | grant_routine_mode grant_parameter_name routine_argument_type { $$=&GrantRoutineArgument{Mode:$1.text,Name:Identifier{Text:$2.text,Pos:$2.pos},Type:$3,Pos:$1.pos} }
- | grant_parameter_name grant_routine_mode routine_argument_type { $$=&GrantRoutineArgument{Mode:$2.text,Name:Identifier{Text:$1.text,Pos:$1.pos},Type:$3,Pos:$1.pos} } ;
+ | grant_routine_mode routine_argument_type { $$=&GrantRoutineArgument{Mode:GrantRoutineArgumentMode($1.text),Type:$2,Pos:$1.pos} }
+ | grant_routine_mode grant_parameter_name routine_argument_type { $$=&GrantRoutineArgument{Mode:GrantRoutineArgumentMode($1.text),Name:Identifier{Text:$2.text,Pos:$2.pos},Type:$3,Pos:$1.pos} }
+ | grant_parameter_name grant_routine_mode routine_argument_type { $$=&GrantRoutineArgument{Mode:GrantRoutineArgumentMode($2.text),Name:Identifier{Text:$1.text,Pos:$1.pos},Type:$3,Pos:$1.pos} } ;
 grant_schema_list: name { $$=[]Identifier{{Text:$1.text,Pos:$1.pos}} }
  | grant_schema_list ',' name { $$=append($1,Identifier{Text:$3.text,Pos:$3.pos}) } ;
 grant_grantee: grant_role_spec { $$=$1 } | GROUP grant_role_spec { $$=$2 } ;
@@ -4389,11 +4389,11 @@ role_options: /* empty */ { $$=&RoleOptions{} }
     if unsupportedRoleOptions[$2.text] { l.failAt("0A000","unsupported role option",$2.pos.Offset) } else if $2.keyword!=nil && !$2.keyword.columnName() { l.syntax($2) } else { l.failAt("42601","unrecognized role option \""+$2.text+"\"",$2.pos.Offset) }; return 1
    }
  }
- | role_options IN ROLE membership_role_names { $$=cell($1.members("in",$2,$4) )}
- | role_options IN GROUP membership_role_names { $$=cell($1.members("in",$2,$4) )}
- | role_options ROLE membership_role_names { $$=cell($1.members("role",$2,$3) )}
- | role_options USER membership_role_names { $$=cell($1.members("role",$2,$3) )}
- | role_options ADMIN membership_role_names { $$=cell($1.members("admin",$2,$3) )}
+ | role_options IN ROLE membership_role_names { $$=cell($1.members(InitialRoleMembershipKindIn,$2,$4) )}
+ | role_options IN GROUP membership_role_names { $$=cell($1.members(InitialRoleMembershipKindIn,$2,$4) )}
+ | role_options ROLE membership_role_names { $$=cell($1.members(InitialRoleMembershipKindRole,$2,$3) )}
+ | role_options USER membership_role_names { $$=cell($1.members(InitialRoleMembershipKindRole,$2,$3) )}
+ | role_options ADMIN membership_role_names { $$=cell($1.members(InitialRoleMembershipKindAdmin,$2,$3) )}
  | role_options ROLE_PASSWORD STRING { $$=cell($1.add(RolePassword,$2.pos)); $$.Password=$3.text; $$.PasswordNull=false }
  | role_options ROLE_PASSWORD NULL { $$=cell($1.add(RolePassword,$2.pos)); $$.Password=""; $$.PasswordNull=true }
  | role_options ROLE_ENCRYPTED ROLE_PASSWORD STRING { $$=cell($1.add(RolePassword,$2.pos)); $$.Password=$4.text; $$.PasswordNull=false }
@@ -4415,7 +4415,7 @@ role_name: name {
  | SESSION_USER { sqllex.(*lexer).failAt("42939","SESSION_USER cannot be used as a role name here",$1.pos.Offset); return 1 }
  | CURRENT_ROLE { sqllex.(*lexer).failAt("42939","CURRENT_ROLE cannot be used as a role name here",$1.pos.Offset); return 1 } ;
 create_role: CREATE role_kind role_name optional_with role_options {
- $$=&CreateRole{Name:Identifier{Text:$3.text,Pos:$3.pos},Kind:$2.text,DefaultLogin:$2.text=="user",Options:*$5}
+ $$=&CreateRole{Name:Identifier{Text:$3.text,Pos:$3.pos},Kind:CreateRoleKind($2.text),DefaultLogin:$2.text=="user",Options:*$5}
  } ;
 alter_role_target: name | CURRENT_ROLE | CURRENT_USER | SESSION_USER ;
 alter_role: ALTER role_alias alter_role_target optional_with role_options {
@@ -4490,35 +4490,35 @@ alter_extension_update: ALTER EXTENSION name UPDATE extension_update_options { $
  | ALTER EXTENSION name SET SCHEMA name {$$=&AlterExtension{Name:Identifier{Text:$3.text,Pos:$3.pos},Action:AlterExtensionActionSchema,Schema:Identifier{Text:$6.text,Pos:$6.pos},Pos:$1.pos}}
  | ALTER EXTENSION name ADD extension_member_target {$$=&AlterExtension{Name:Identifier{Text:$3.text,Pos:$3.pos},Action:AlterExtensionActionAdd,Member:$5,Pos:$1.pos}}
  | ALTER EXTENSION name DROP extension_member_target {$$=&AlterExtension{Name:Identifier{Text:$3.text,Pos:$3.pos},Action:AlterExtensionActionDrop,Member:$5,Pos:$1.pos}} ;
-extension_member_target: grant_routine_kind grant_routine {$$=ExtensionMemberTarget{Kind:$1.text,Routine:$2}}
- | AGGREGATE aggregate_utility_target {$$=ExtensionMemberTarget{Kind:"aggregate",Routine:$2}}
- | TYPE declared_type {$$=ExtensionMemberTarget{Kind:"type",Type:standaloneType($2)}}
- | DOMAIN declared_type {$$=ExtensionMemberTarget{Kind:"domain",Type:standaloneType($2)}}
- | TABLE relation_name {$$=ExtensionMemberTarget{Kind:"table",Name:$2}}
- | FOREIGN TABLE relation_name {$$=ExtensionMemberTarget{Kind:"foreign table",Name:$3}}
- | VIEW relation_name {$$=ExtensionMemberTarget{Kind:"view",Name:$2}}
- | MATERIALIZED VIEW relation_name {$$=ExtensionMemberTarget{Kind:"materialized view",Name:$3}}
- | SEQUENCE relation_name {$$=ExtensionMemberTarget{Kind:"sequence",Name:$2}}
- | OPERATOR operator_signature {$$=ExtensionMemberTarget{Kind:"operator",Operator:*$2}}
- | OPERATOR class_word relation_name USING name {$$=ExtensionMemberTarget{Kind:"operator class",Name:$3,Method:Identifier{Text:$5.text,Pos:$5.pos}}}
- | OPERATOR family_word relation_name USING name {$$=ExtensionMemberTarget{Kind:"operator family",Name:$3,Method:Identifier{Text:$5.text,Pos:$5.pos}}}
- | TEXT SEARCH extension_search_kind relation_name {$$=ExtensionMemberTarget{Kind:"text search "+$3.text,Name:$4}}
- | COLLATION relation_name {$$=ExtensionMemberTarget{Kind:"collation",Name:$2}}
- | CONVERSION relation_name {$$=ExtensionMemberTarget{Kind:"conversion",Name:$2}}
- | SCHEMA name {$$=ExtensionMemberTarget{Kind:"schema",Name:ObjectName{Parts:[]Identifier{{Text:$2.text,Pos:$2.pos}}}}}
- | LANGUAGE name {$$=ExtensionMemberTarget{Kind:"language",Name:ObjectName{Parts:[]Identifier{{Text:$2.text,Pos:$2.pos}}}}}
- | LANGUAGE_PROCEDURAL LANGUAGE name {$$=ExtensionMemberTarget{Kind:"language",Name:ObjectName{Parts:[]Identifier{{Text:$3.text,Pos:$3.pos}}}}}
- | ACCESS method_word name {$$=ExtensionMemberTarget{Kind:"access method",Name:ObjectName{Parts:[]Identifier{{Text:$3.text,Pos:$3.pos}}}}}
- | EVENT TRIGGER name {$$=ExtensionMemberTarget{Kind:"event trigger",Name:ObjectName{Parts:[]Identifier{{Text:$3.text,Pos:$3.pos}}}}}
- | FOREIGN data_word wrapper_word name {$$=ExtensionMemberTarget{Kind:"foreign-data wrapper",Name:ObjectName{Parts:[]Identifier{{Text:$4.text,Pos:$4.pos}}}}}
- | FDW_SERVER name {$$=ExtensionMemberTarget{Kind:"server",Name:ObjectName{Parts:[]Identifier{{Text:$2.text,Pos:$2.pos}}}}}
- | CAST '(' declared_type AS declared_type ')' {$$=ExtensionMemberTarget{Kind:"cast",Type:standaloneType($3),TargetType:standaloneType($5)}}
- | DATABASE name {$$=ExtensionMemberTarget{Kind:"invalid"}}
- | EXTENSION name {$$=ExtensionMemberTarget{Kind:"invalid"}}
- | INDEX relation_name {$$=ExtensionMemberTarget{Kind:"invalid"}}
- | ROLE name {$$=ExtensionMemberTarget{Kind:"invalid"}}
- | TABLESPACE name {$$=ExtensionMemberTarget{Kind:"invalid"}}
- | extension_invalid_kind relation_name {$$=ExtensionMemberTarget{Kind:"invalid"}} ;
+extension_member_target: grant_routine_kind grant_routine {$$=ExtensionMemberTarget{Kind:ExtensionMemberTargetKind($1.text),Routine:$2}}
+ | AGGREGATE aggregate_utility_target {$$=ExtensionMemberTarget{Kind:ExtensionMemberTargetKindAggregate,Routine:$2}}
+ | TYPE declared_type {$$=ExtensionMemberTarget{Kind:ExtensionMemberTargetKindType,Type:standaloneType($2)}}
+ | DOMAIN declared_type {$$=ExtensionMemberTarget{Kind:ExtensionMemberTargetKindDomain,Type:standaloneType($2)}}
+ | TABLE relation_name {$$=ExtensionMemberTarget{Kind:ExtensionMemberTargetKindTable,Name:$2}}
+ | FOREIGN TABLE relation_name {$$=ExtensionMemberTarget{Kind:ExtensionMemberTargetKindForeignTable,Name:$3}}
+ | VIEW relation_name {$$=ExtensionMemberTarget{Kind:ExtensionMemberTargetKindView,Name:$2}}
+ | MATERIALIZED VIEW relation_name {$$=ExtensionMemberTarget{Kind:ExtensionMemberTargetKindMaterializedView,Name:$3}}
+ | SEQUENCE relation_name {$$=ExtensionMemberTarget{Kind:ExtensionMemberTargetKindSequence,Name:$2}}
+ | OPERATOR operator_signature {$$=ExtensionMemberTarget{Kind:ExtensionMemberTargetKindOperator,Operator:*$2}}
+ | OPERATOR class_word relation_name USING name {$$=ExtensionMemberTarget{Kind:ExtensionMemberTargetKindOperatorClass,Name:$3,Method:Identifier{Text:$5.text,Pos:$5.pos}}}
+ | OPERATOR family_word relation_name USING name {$$=ExtensionMemberTarget{Kind:ExtensionMemberTargetKindOperatorFamily,Name:$3,Method:Identifier{Text:$5.text,Pos:$5.pos}}}
+ | TEXT SEARCH extension_search_kind relation_name {$$=ExtensionMemberTarget{Kind:ExtensionMemberTargetKind("text search "+$3.text),Name:$4}}
+ | COLLATION relation_name {$$=ExtensionMemberTarget{Kind:ExtensionMemberTargetKindCollation,Name:$2}}
+ | CONVERSION relation_name {$$=ExtensionMemberTarget{Kind:ExtensionMemberTargetKindConversion,Name:$2}}
+ | SCHEMA name {$$=ExtensionMemberTarget{Kind:ExtensionMemberTargetKindSchema,Name:ObjectName{Parts:[]Identifier{{Text:$2.text,Pos:$2.pos}}}}}
+ | LANGUAGE name {$$=ExtensionMemberTarget{Kind:ExtensionMemberTargetKindLanguage,Name:ObjectName{Parts:[]Identifier{{Text:$2.text,Pos:$2.pos}}}}}
+ | LANGUAGE_PROCEDURAL LANGUAGE name {$$=ExtensionMemberTarget{Kind:ExtensionMemberTargetKindLanguage,Name:ObjectName{Parts:[]Identifier{{Text:$3.text,Pos:$3.pos}}}}}
+ | ACCESS method_word name {$$=ExtensionMemberTarget{Kind:ExtensionMemberTargetKindAccessMethod,Name:ObjectName{Parts:[]Identifier{{Text:$3.text,Pos:$3.pos}}}}}
+ | EVENT TRIGGER name {$$=ExtensionMemberTarget{Kind:ExtensionMemberTargetKindEventTrigger,Name:ObjectName{Parts:[]Identifier{{Text:$3.text,Pos:$3.pos}}}}}
+ | FOREIGN data_word wrapper_word name {$$=ExtensionMemberTarget{Kind:ExtensionMemberTargetKindForeignDataWrapper,Name:ObjectName{Parts:[]Identifier{{Text:$4.text,Pos:$4.pos}}}}}
+ | FDW_SERVER name {$$=ExtensionMemberTarget{Kind:ExtensionMemberTargetKindServer,Name:ObjectName{Parts:[]Identifier{{Text:$2.text,Pos:$2.pos}}}}}
+ | CAST '(' declared_type AS declared_type ')' {$$=ExtensionMemberTarget{Kind:ExtensionMemberTargetKindCast,Type:standaloneType($3),TargetType:standaloneType($5)}}
+ | DATABASE name {$$=ExtensionMemberTarget{Kind:ExtensionMemberTargetKindInvalid}}
+ | EXTENSION name {$$=ExtensionMemberTarget{Kind:ExtensionMemberTargetKindInvalid}}
+ | INDEX relation_name {$$=ExtensionMemberTarget{Kind:ExtensionMemberTargetKindInvalid}}
+ | ROLE name {$$=ExtensionMemberTarget{Kind:ExtensionMemberTargetKindInvalid}}
+ | TABLESPACE name {$$=ExtensionMemberTarget{Kind:ExtensionMemberTargetKindInvalid}}
+ | extension_invalid_kind relation_name {$$=ExtensionMemberTarget{Kind:ExtensionMemberTargetKindInvalid}} ;
 extension_search_kind: KW_U {if $1.text!="dictionary"{sqllex.(*lexer).failAt("0A000","statement is unsupported",$1.pos.Offset);return 1};$$=$1}
  | TS_CONFIGURATION {$$=$1}
  | TS_PARSER {$$=$1}
@@ -4528,12 +4528,12 @@ extension_invalid_kind: STATISTICS {$$=$1}
  | SUBSCRIPTION {$$=$1} ;
 extension_update_options: /* empty */ { $$=nil } | extension_update_options extension_update_option { $$=append($1,$2) } ;
 extension_update_option: TO extension_version { $$=ExtensionOption{Name:"version",Value:Identifier{Text:$2.text,Pos:$2.pos},Pos:$1.pos} } ;
-alter_owner: ALTER TYPE relation_name OWNER TO membership_role_spec { $$=&AlterOwner{Kind:"type",Name:$3,Target:$6,Pos:$1.pos} }
- | ALTER DOMAIN relation_name OWNER TO membership_role_spec { $$=&AlterOwner{Kind:"domain",Name:$3,Target:$6,Pos:$1.pos} }
- | statistics_alter_head relation_name OWNER TO membership_role_spec {$$=&AlterOwner{Kind:"statistics",Name:$2,Target:$5,Pos:$1.pos}}
- | ALTER DATABASE name OWNER TO membership_role_spec { $$=&AlterOwner{Kind:"database",Name:ObjectName{Parts:[]Identifier{{Text:$3.text,Pos:$3.pos}}},Target:$6,Pos:$1.pos} }
- | ALTER TABLESPACE name OWNER TO membership_role_spec { $$=&AlterOwner{Kind:"tablespace",Name:ObjectName{Parts:[]Identifier{{Text:$3.text,Pos:$3.pos}}},Target:$6,Pos:$1.pos} }
- | ALTER LARGE OBJECT grant_object_number OWNER TO membership_role_spec { $$=&AlterOwner{Kind:"large object",Number:ownershipNumber($4),Target:$7,Pos:$1.pos} } ;
+alter_owner: ALTER TYPE relation_name OWNER TO membership_role_spec { $$=&AlterOwner{Kind:AlterOwnerKindType,Name:$3,Target:$6,Pos:$1.pos} }
+ | ALTER DOMAIN relation_name OWNER TO membership_role_spec { $$=&AlterOwner{Kind:AlterOwnerKindDomain,Name:$3,Target:$6,Pos:$1.pos} }
+ | statistics_alter_head relation_name OWNER TO membership_role_spec {$$=&AlterOwner{Kind:AlterOwnerKindStatistics,Name:$2,Target:$5,Pos:$1.pos}}
+ | ALTER DATABASE name OWNER TO membership_role_spec { $$=&AlterOwner{Kind:AlterOwnerKindDatabase,Name:ObjectName{Parts:[]Identifier{{Text:$3.text,Pos:$3.pos}}},Target:$6,Pos:$1.pos} }
+ | ALTER TABLESPACE name OWNER TO membership_role_spec { $$=&AlterOwner{Kind:AlterOwnerKindTablespace,Name:ObjectName{Parts:[]Identifier{{Text:$3.text,Pos:$3.pos}}},Target:$6,Pos:$1.pos} }
+ | ALTER LARGE OBJECT grant_object_number OWNER TO membership_role_spec { $$=&AlterOwner{Kind:AlterOwnerKindLargeObject,Number:ownershipNumber($4),Target:$7,Pos:$1.pos} } ;
 reassign_owned: REASSIGN OWNED BY membership_role_specs TO membership_role_spec { $$=&ReassignOwned{Sources:$4,Target:$6,Pos:$1.pos} } ;
 drop_owned: DROP OWNED BY membership_role_specs drop_mode { $$=&DropOwned{Sources:$4,Mode:$5,Pos:$1.pos} } ;
 
@@ -4563,10 +4563,10 @@ foreign_wrapper_head: CREATE FOREIGN data_word wrapper_word name {
  $$=&ForeignDDL{Action:"create",Kind:"wrapper",Name:ObjectName{Parts:[]Identifier{{Text:$5.text,Pos:$5.pos}}},Pos:$1.pos}
 } ;
 foreign_wrapper_definition: foreign_wrapper_head {$$=$1}
- | foreign_wrapper_definition FDW_HANDLER relation_name {$$=$1;n:=$3;$$.Support=append($$.Support,ForeignSupportOption{Kind:"handler",Function:&n,Pos:$2.pos})}
- | foreign_wrapper_definition NO FDW_HANDLER {$$=$1;$$.Support=append($$.Support,ForeignSupportOption{Kind:"handler",Pos:$2.pos})}
- | foreign_wrapper_definition FDW_VALIDATOR relation_name {$$=$1;n:=$3;$$.Support=append($$.Support,ForeignSupportOption{Kind:"validator",Function:&n,Pos:$2.pos})}
- | foreign_wrapper_definition NO FDW_VALIDATOR {$$=$1;$$.Support=append($$.Support,ForeignSupportOption{Kind:"validator",Pos:$2.pos})} ;
+ | foreign_wrapper_definition FDW_HANDLER relation_name {$$=$1;n:=$3;$$.Support=append($$.Support,ForeignSupportOption{Kind:ForeignSupportOptionKindHandler,Function:&n,Pos:$2.pos})}
+ | foreign_wrapper_definition NO FDW_HANDLER {$$=$1;$$.Support=append($$.Support,ForeignSupportOption{Kind:ForeignSupportOptionKindHandler,Pos:$2.pos})}
+ | foreign_wrapper_definition FDW_VALIDATOR relation_name {$$=$1;n:=$3;$$.Support=append($$.Support,ForeignSupportOption{Kind:ForeignSupportOptionKindValidator,Function:&n,Pos:$2.pos})}
+ | foreign_wrapper_definition NO FDW_VALIDATOR {$$=$1;$$.Support=append($$.Support,ForeignSupportOption{Kind:ForeignSupportOptionKindValidator,Pos:$2.pos})} ;
 foreign_server_head: CREATE FDW_SERVER name {$$=&ForeignDDL{Action:"create",Kind:"server",Name:ObjectName{Parts:[]Identifier{{Text:$3.text,Pos:$3.pos}}},Pos:$1.pos}}
  | CREATE FDW_SERVER IF NOT EXISTS name {$$=&ForeignDDL{Action:"create",Kind:"server",Name:ObjectName{Parts:[]Identifier{{Text:$6.text,Pos:$6.pos}}},IfNotExists:true,Pos:$1.pos}} ;
 foreign_server_definition: foreign_server_head {$$=$1}
@@ -4579,13 +4579,13 @@ foreign_mapping_head: CREATE USER FDW_MAPPING FOR foreign_role FDW_SERVER name {
  $$=&ForeignDDL{Action:"create",Kind:"mapping",Role:$8,Server:Identifier{Text:$10.text,Pos:$10.pos},IfNotExists:true,Pos:$1.pos}
 } ;
 foreign_table_head: CREATE FOREIGN TABLE relation_name '(' foreign_optional_elements ')' table_parents FDW_SERVER name {
- $$=&ForeignDDL{Action:"create",Kind:"table",Name:$4,Table:&CreateTable{Name:$4,Elements:$6.elements,Parents:$8,Pos:$1.pos,Persistence:"logged"},ColumnOptions:$6.options,Server:Identifier{Text:$10.text,Pos:$10.pos},Pos:$1.pos}
+ $$=&ForeignDDL{Action:"create",Kind:"table",Name:$4,Table:&CreateTable{Name:$4,Elements:$6.elements,Parents:$8,Pos:$1.pos,Persistence:PersistencePermanent},ColumnOptions:$6.options,Server:Identifier{Text:$10.text,Pos:$10.pos},Pos:$1.pos}
 } | CREATE FOREIGN TABLE IF NOT EXISTS relation_name '(' foreign_optional_elements ')' table_parents FDW_SERVER name {
- $$=&ForeignDDL{Action:"create",Kind:"table",Name:$7,Table:&CreateTable{Name:$7,Elements:$9.elements,Parents:$11,Pos:$1.pos,Persistence:"logged",IfNotExists:true},ColumnOptions:$9.options,Server:Identifier{Text:$13.text,Pos:$13.pos},IfNotExists:true,Pos:$1.pos}
+ $$=&ForeignDDL{Action:"create",Kind:"table",Name:$7,Table:&CreateTable{Name:$7,Elements:$9.elements,Parents:$11,Pos:$1.pos,Persistence:PersistencePermanent,IfNotExists:true},ColumnOptions:$9.options,Server:Identifier{Text:$13.text,Pos:$13.pos},IfNotExists:true,Pos:$1.pos}
 } | CREATE FOREIGN TABLE relation_name PARTITION OF relation_name partition_options partition_bound FDW_SERVER name {
- $$=&ForeignDDL{Action:"create",Kind:"table",Name:$4,Table:&CreateTable{Name:$4,Elements:$8,PartitionOf:&PartitionParent{Name:$7,Bound:*$9,Pos:$5.pos},Pos:$1.pos,Persistence:"logged"},Server:Identifier{Text:$11.text,Pos:$11.pos},Pos:$1.pos}
+ $$=&ForeignDDL{Action:"create",Kind:"table",Name:$4,Table:&CreateTable{Name:$4,Elements:$8,PartitionOf:&PartitionParent{Name:$7,Bound:*$9,Pos:$5.pos},Pos:$1.pos,Persistence:PersistencePermanent},Server:Identifier{Text:$11.text,Pos:$11.pos},Pos:$1.pos}
 } | CREATE FOREIGN TABLE IF NOT EXISTS relation_name PARTITION OF relation_name partition_options partition_bound FDW_SERVER name {
- $$=&ForeignDDL{Action:"create",Kind:"table",Name:$7,Table:&CreateTable{Name:$7,Elements:$11,PartitionOf:&PartitionParent{Name:$10,Bound:*$12,Pos:$8.pos},Pos:$1.pos,Persistence:"logged",IfNotExists:true},Server:Identifier{Text:$14.text,Pos:$14.pos},IfNotExists:true,Pos:$1.pos}
+ $$=&ForeignDDL{Action:"create",Kind:"table",Name:$7,Table:&CreateTable{Name:$7,Elements:$11,PartitionOf:&PartitionParent{Name:$10,Bound:*$12,Pos:$8.pos},Pos:$1.pos,Persistence:PersistencePermanent,IfNotExists:true},Server:Identifier{Text:$14.text,Pos:$14.pos},IfNotExists:true,Pos:$1.pos}
 } ;
 foreign_optional_elements: /* empty */ {$$=foreignElements{}} | foreign_elements {$$=$1} ;
 foreign_elements: foreign_element {$$=$1} | foreign_elements ',' foreign_element {$$=appendForeignElements($1,$3)} ;
@@ -4601,10 +4601,10 @@ foreign_alter_wrapper_head: ALTER FOREIGN data_word wrapper_word name {
  $$=&ForeignDDL{Action:"alter",Kind:"wrapper",Name:ObjectName{Parts:[]Identifier{{Text:$5.text,Pos:$5.pos}}},Pos:$1.pos}
 } ;
 foreign_alter_wrapper_prefix: foreign_alter_wrapper_head {$$=$1} | foreign_alter_wrapper {$$=$1} ;
-foreign_alter_wrapper: foreign_alter_wrapper_prefix FDW_HANDLER relation_name {$$=$1;n:=$3;$$.Support=append($$.Support,ForeignSupportOption{Kind:"handler",Function:&n,Pos:$2.pos})}
- | foreign_alter_wrapper_prefix NO FDW_HANDLER {$$=$1;$$.Support=append($$.Support,ForeignSupportOption{Kind:"handler",Pos:$2.pos})}
- | foreign_alter_wrapper_prefix FDW_VALIDATOR relation_name {$$=$1;n:=$3;$$.Support=append($$.Support,ForeignSupportOption{Kind:"validator",Function:&n,Pos:$2.pos})}
- | foreign_alter_wrapper_prefix NO FDW_VALIDATOR {$$=$1;$$.Support=append($$.Support,ForeignSupportOption{Kind:"validator",Pos:$2.pos})} ;
+foreign_alter_wrapper: foreign_alter_wrapper_prefix FDW_HANDLER relation_name {$$=$1;n:=$3;$$.Support=append($$.Support,ForeignSupportOption{Kind:ForeignSupportOptionKindHandler,Function:&n,Pos:$2.pos})}
+ | foreign_alter_wrapper_prefix NO FDW_HANDLER {$$=$1;$$.Support=append($$.Support,ForeignSupportOption{Kind:ForeignSupportOptionKindHandler,Pos:$2.pos})}
+ | foreign_alter_wrapper_prefix FDW_VALIDATOR relation_name {$$=$1;n:=$3;$$.Support=append($$.Support,ForeignSupportOption{Kind:ForeignSupportOptionKindValidator,Function:&n,Pos:$2.pos})}
+ | foreign_alter_wrapper_prefix NO FDW_VALIDATOR {$$=$1;$$.Support=append($$.Support,ForeignSupportOption{Kind:ForeignSupportOptionKindValidator,Pos:$2.pos})} ;
 foreign_version: STRING {v:=$1.text;$$=&v} | NULL {$$=nil} ;
 foreign_table_actions: foreign_table_action {$$=[]ForeignTableAction{*$1}}
  | foreign_table_actions ',' foreign_table_action {$$=append($1,*$3)} ;

@@ -9,7 +9,7 @@ import (
 )
 
 func (b *Binder) bindSQLJSONArrayQuery(raw parser.SQLJSONExpr) (expr.Expr, error) {
-	if raw.Kind != "json_array" {
+	if raw.Kind != parser.SQLJSONExprKindJSONArray {
 		return nil, expr.ErrorAt("42601", "syntax error at or near \"SELECT\"", raw.Pos)
 	}
 	bound, err := b.bindSubquery(parser.SubqueryExpr{Kind: parser.SubqueryScalar, Query: raw.Query, Pos: raw.Pos})

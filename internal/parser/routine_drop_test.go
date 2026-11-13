@@ -17,7 +17,7 @@ func TestRoutineDropParser(t *testing.T) {
 		if !ok || d.Pos.Offset != 7 || !d.IfExists || d.Mode != DropCascade || len(d.Targets) != 2 || !d.Targets[0].SignatureSpecified || d.Targets[1].SignatureSpecified {
 			t.Fatalf("drop AST: %#v", d)
 		}
-		if d.Targets[0].Arguments[0].Mode != "in" || d.Targets[0].Arguments[1].Mode != "out" {
+		if d.Targets[0].Arguments[0].Mode != GrantRoutineArgumentModeIn || d.Targets[0].Arguments[1].Mode != GrantRoutineArgumentModeOut {
 			t.Fatal(d.Targets[0].Arguments)
 		}
 	}

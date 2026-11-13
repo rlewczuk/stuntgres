@@ -336,7 +336,7 @@ func validateViewLeaves(catalog catalog.Read, definition *View, modifier func(*p
 			}
 		case *plan.RowLockNode:
 			project := definition.frames[frame]
-			if marked[frame] || project == nil || len(project.Syntax.Locking) == 0 || analyze.RowLockClause(n.FirstMode) != project.Syntax.Locking[0].Mode || len(n.Marks) > len(definition.sources) {
+			if marked[frame] || project == nil || len(project.Syntax.Locking) == 0 || analyze.RowLockClause(n.FirstMode) != string(project.Syntax.Locking[0].Mode) || len(n.Marks) > len(definition.sources) {
 				return fmt.Errorf("stuntgres: invalid stored view rowmark")
 			}
 			for _, mark := range n.Marks {

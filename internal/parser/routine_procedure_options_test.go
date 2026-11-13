@@ -42,7 +42,7 @@ func TestRoutineProcedureOptionShapes(t *testing.T) {
 				t.Fatal(source, statements, err)
 			}
 			d, ok := statements[0].(*CreateFunction)
-			if !ok || !d.Procedure || !d.Replace || d.ResultSpecified || len(d.Arguments) != 1 || d.Arguments[0].Mode != "out" || d.Arguments[0].Name.Text != "answer" || d.Language.Text != "sql" {
+			if !ok || !d.Procedure || !d.Replace || d.ResultSpecified || len(d.Arguments) != 1 || d.Arguments[0].Mode != GrantRoutineArgumentModeOut || d.Arguments[0].Name.Text != "answer" || d.Language.Text != "sql" {
 				t.Fatal("procedure declaration lost", source, d)
 			}
 			if len(d.Attributes) != 1 || d.Attributes[0].Pos != position(source, option) {
@@ -111,7 +111,7 @@ func TestRoutineProcedureOptionShapes(t *testing.T) {
 			t.Fatal(source, statements, err)
 		}
 		d := statements[0].(*CreateFunction)
-		if !hasRoutineAttribute(d, "strict") || !hasRoutineAttribute(d, "volatile") || d.Procedure {
+		if !hasRoutineAttribute(d, RoutineAttributeKindStrict) || !hasRoutineAttribute(d, RoutineAttributeKindVolatile) || d.Procedure {
 			t.Fatal("function attributes changed", d)
 		}
 	}
@@ -166,7 +166,7 @@ func TestRoutineSecuritySyntax(t *testing.T) {
 					t.Fatalf("unexpected routine node %T", node)
 				}
 				want := RoutineAttribute{
-					Kind: "security", Value: strings.ToLower(mode),
+					Kind: RoutineAttributeKindSecurity, Value: strings.ToLower(mode),
 					Pos: Position{Offset: len(base), Character: utf8.RuneCountInString(base) + 1},
 				}
 				if len(attributes) != 1 || attributes[0] != want {

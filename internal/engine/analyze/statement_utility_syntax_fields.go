@@ -130,7 +130,7 @@ func (j *StatementJumble) utilitySyntaxFields(node any, anchor *int) bool {
 			return true
 		}
 		j.text("ExtensionMemberTarget")
-		j.text(n.Kind)
+		j.text(string(n.Kind))
 		j.utilitySyntax(&n.Name, anchor)
 		j.utilitySyntax(&n.Routine, anchor)
 		j.utilitySyntax(&n.Type, anchor)
@@ -210,7 +210,7 @@ func (j *StatementJumble) utilitySyntaxFields(node any, anchor *int) bool {
 		j.utilityPosition(n.Pos, anchor)
 		j.utilitySyntax(n.Expression, anchor)
 		j.number(uint64(n.Mode))
-		j.text(n.Kind)
+		j.text(string(n.Kind))
 	case parser.GenerationDefinition:
 		return j.utilitySyntaxFields(&n, anchor)
 	case *parser.ColumnConstraint:
@@ -679,7 +679,7 @@ func (j *StatementJumble) utilitySyntaxFields(node any, anchor *int) bool {
 		}
 		j.text("RowLockClause")
 		j.utilityPosition(n.Pos, anchor)
-		j.text(n.Mode)
+		j.text(string(n.Mode))
 		utilitySlice(j, n.Targets, anchor)
 		j.number(uint64(n.Wait))
 	case parser.RowLockClause:
@@ -1295,7 +1295,7 @@ func (j *StatementJumble) utilitySyntaxFields(node any, anchor *int) bool {
 		}
 		j.text("SQLJSONExpr")
 		j.utilityPosition(n.Pos, anchor)
-		j.text(n.Kind)
+		j.text(string(n.Kind))
 		utilitySlice(j, n.Args, anchor)
 		utilitySlice(j, n.Formats, anchor)
 		j.utilitySyntax(n.Query, anchor)
@@ -1312,7 +1312,7 @@ func (j *StatementJumble) utilitySyntaxFields(node any, anchor *int) bool {
 		}
 		j.text("SQLJSONQueryExpr")
 		j.utilityPosition(n.Pos, anchor)
-		j.text(n.Kind)
+		j.text(string(n.Kind))
 		j.utilitySyntax(n.Document, anchor)
 		j.utilitySyntax(n.Path, anchor)
 		j.utilitySyntax(n.Input, anchor)
@@ -1342,7 +1342,7 @@ func (j *StatementJumble) utilitySyntaxFields(node any, anchor *int) bool {
 		}
 		j.text("SQLJSONBehavior")
 		j.utilityPosition(n.Pos, anchor)
-		j.text(n.Kind)
+		j.text(string(n.Kind))
 		j.utilitySyntax(n.Default, anchor)
 	case parser.SQLJSONBehavior:
 		return j.utilitySyntaxFields(&n, anchor)
@@ -1354,7 +1354,7 @@ func (j *StatementJumble) utilitySyntaxFields(node any, anchor *int) bool {
 		j.text("JSONPredicateExpr")
 		j.utilityPosition(n.Pos, anchor)
 		j.utilitySyntax(n.Child, anchor)
-		j.text(n.Kind)
+		j.text(string(n.Kind))
 		j.flag(n.Unique)
 		j.flag(n.Not)
 	case parser.JSONPredicateExpr:
@@ -1539,7 +1539,7 @@ func (j *StatementJumble) utilitySyntaxFields(node any, anchor *int) bool {
 		}
 		j.text("InitialRoleMembership")
 		j.utilityPosition(n.Pos, anchor)
-		j.text(n.Kind)
+		j.text(string(n.Kind))
 		utilitySlice(j, n.Members, anchor)
 	case parser.InitialRoleMembership:
 		return j.utilitySyntaxFields(&n, anchor)
@@ -1584,7 +1584,7 @@ func (j *StatementJumble) utilitySyntaxFields(node any, anchor *int) bool {
 		}
 		j.text("GrantRoutineArgument")
 		j.utilityPosition(n.Pos, anchor)
-		j.text(n.Mode)
+		j.text(string(n.Mode))
 		j.utilitySyntax(&n.Name, anchor)
 		j.utilitySyntax(&n.Type, anchor)
 	case parser.GrantRoutineArgument:
@@ -1656,7 +1656,7 @@ func (j *StatementJumble) utilitySyntaxFields(node any, anchor *int) bool {
 		}
 		j.text("ForeignSupportOption")
 		j.utilityPosition(n.Pos, anchor)
-		j.text(n.Kind)
+		j.text(string(n.Kind))
 		j.utilitySyntax(n.Function, anchor)
 	case parser.ForeignSupportOption:
 		return j.utilitySyntaxFields(&n, anchor)
@@ -1768,7 +1768,7 @@ func (j *StatementJumble) utilitySyntaxFields(node any, anchor *int) bool {
 			return true
 		}
 		j.text("PublicationMember")
-		j.text(n.Kind)
+		j.text(string(n.Kind))
 		j.utilitySyntax(&n.Table, anchor)
 		j.utilitySyntax(&n.Schema, anchor)
 		j.flag(n.CurrentSchema)

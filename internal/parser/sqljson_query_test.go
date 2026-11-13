@@ -8,7 +8,7 @@ func TestSQLJSONQueryParser(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw, ok := statements[0].(*Select).Targets[0].(SQLJSONQueryExpr)
-	if !ok || raw.Kind != "json_query" || raw.Wrapper != "conditional" || raw.Quotes != "keep" || raw.Returning == nil || len(raw.Passing) != 2 || raw.Passing[0].Name.Text != "X" || len(raw.Children()) != 6 || raw.Pos.Character != 15 {
+	if !ok || raw.Kind != SQLJSONQueryExprKindJSONQuery || raw.Wrapper != "conditional" || raw.Quotes != "keep" || raw.Returning == nil || len(raw.Passing) != 2 || raw.Passing[0].Name.Text != "X" || len(raw.Children()) != 6 || raw.Pos.Character != 15 {
 		t.Fatalf("query AST: %#v", raw)
 	}
 	if _, ok := raw.Document.(SQLJSONQueryExpr); !ok {
@@ -62,7 +62,7 @@ func TestSQLJSONQueryParser(t *testing.T) {
 		}
 		query := statements[0].(*Select).Targets[0].(SQLJSONQueryExpr)
 		for _, behavior := range []SQLJSONBehavior{query.Empty, query.Error} {
-			if _, ok := behavior.Default.(LiteralExpr); behavior.Kind != "default" || !ok {
+			if _, ok := behavior.Default.(LiteralExpr); behavior.Kind != SQLJSONBehaviorKindDefaultExpression || !ok {
 				t.Fatalf("%s DEFAULT lost literal child: %#v", literal, behavior)
 			}
 		}

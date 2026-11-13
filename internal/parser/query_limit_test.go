@@ -65,7 +65,7 @@ func TestQueryLimitGrammar(t *testing.T) {
 }
 
 func TestQueryLimitLockingTail(t *testing.T) {
-	for _, clause := range []string{"FOR KEY SHARE", "FOR SHARE", "FOR NO KEY UPDATE", "FOR UPDATE"} {
+	for _, clause := range []RowLockClauseMode{RowLockClauseModeKeyShare, RowLockClauseModeShare, RowLockClauseModeNoKeyUpdate, RowLockClauseModeUpdate} {
 		for _, prefix := range []string{"SELECT id FROM t ORDER BY id ", "INSERT INTO out SELECT id FROM t ", "INSERT INTO out SELECT FROM t "} {
 			for _, tail := range []struct{ before, after string }{
 				{"", ""},
@@ -75,7 +75,7 @@ func TestQueryLimitLockingTail(t *testing.T) {
 				{"", " LIMIT 1 OFFSET 1"},
 				{"", " OFFSET 1 FETCH NEXT ROW ONLY"},
 			} {
-				query := prefix + tail.before + clause + tail.after + ";"
+				query := prefix + tail.before + string(clause) + tail.after + ";"
 				statements, err := Parse(query)
 				if err != nil || len(statements) != 1 {
 					t.Fatal(query, statements, err)
@@ -89,7 +89,7 @@ func TestQueryLimitLockingTail(t *testing.T) {
 				default:
 					t.Fatalf("unexpected statement %T", s)
 				}
-				if len(selected.Locking) != 1 || selected.Locking[0].Mode != clause || selected.Locking[0].Pos.Offset != strings.Index(query, clause) {
+				if len(selected.Locking) != 1 || selected.Locking[0].Mode != clause || selected.Locking[0].Pos.Offset != strings.Index(query, string(clause)) {
 					t.Fatal(query, selected.Locking)
 				}
 				if (selected.Bounds != nil) != (tail.before != "" || tail.after != "") {

@@ -155,7 +155,7 @@ func StageCreateTable(h Host, auth ddl.Authority, s *parser.CreateTable, ns ids.
 	}
 	input.EnumMemberSafe = b.Resolvers.EnumMemberSafe
 	view := h.AccessView(auth)
-	if err := h.CheckCreationTablespace(auth, s.Persistence, kind == catalog.PartitionedRelation); err != nil {
+	if err := h.CheckCreationTablespace(auth, string(s.Persistence), kind == catalog.PartitionedRelation); err != nil {
 		return err
 	}
 	for _, column := range b.Create.Columns {
@@ -173,7 +173,7 @@ func StageCreateTable(h Host, auth ddl.Authority, s *parser.CreateTable, ns ids.
 	}
 	d.RelationKind = kind
 	materializeCreateColumnStorage(d, b)
-	d.Persistence = s.Persistence
+	d.Persistence = string(s.Persistence)
 	if kind == catalog.TableRelation {
 		d.TableMethod, err = ResolveTableMethod(view.Catalog, h.DefaultTableAccessMethod())
 		if err != nil {

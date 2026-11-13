@@ -227,7 +227,7 @@ func TestRoleOwnershipManualUtilityDatabaseFence(t *testing.T) {
 					newName := ownershipManualName("ownership_fence_creation", "new_sequence")
 					switch utility {
 					case "create-sequence":
-						syntax = &parser.CreateSequence{Name: newName, Persistence: "logged", Options: []parser.SequenceOption{{Name: "start", Value: 51}, {Name: "increment", Value: 2}, {Name: "cache", Value: 4}}}
+						syntax = &parser.CreateSequence{Name: newName, Persistence: parser.PersistencePermanent, Options: []parser.SequenceOption{{Name: "start", Value: 51}, {Name: "increment", Value: 2}, {Name: "cache", Value: 4}}}
 					case "drop-sequence":
 						syntax = &parser.DropSequence{Names: []parser.ObjectName{ownershipManualName("ownership_fence_seq")}, Mode: parser.DropRestrict}
 					case "comment-sequence":
@@ -400,7 +400,7 @@ func TestRoleOwnershipSequenceOwnedCreationDatabaseFence(t *testing.T) {
 				defer cancel()
 				checkpoint := &rangePartitionPhaseContext{Context: ctx, target: "(*StatementScope).AcquireSequence"}
 				message.op.Ctx = checkpoint
-				syntax := &parser.CreateSequence{Name: ownershipManualName("ownership_fence_creation", "new_owned_sequence"), Persistence: "logged", Options: []parser.SequenceOption{
+				syntax := &parser.CreateSequence{Name: ownershipManualName("ownership_fence_creation", "new_owned_sequence"), Persistence: parser.PersistencePermanent, Options: []parser.SequenceOption{
 					{Name: "start", Value: 71}, {Name: "owned", Owned: ownershipManualName("ownership_fence_creation", "owned_table", "v")},
 				}}
 				done := make(chan error, 1)

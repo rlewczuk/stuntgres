@@ -63,9 +63,9 @@ func completeIndexExpression(h TableHost, auth core.AuthorizationView, parent *c
 	case parser.ColumnExpr:
 		label = r.Name.Parts[len(r.Name.Parts)-1].Text
 	case parser.SQLJSONQueryExpr:
-		label = r.Kind
+		label = string(r.Kind)
 	case parser.SQLJSONExpr:
-		label = r.Kind
+		label = string(r.Kind)
 	case parser.FunctionExpr:
 		label = r.Name.Parts[len(r.Name.Parts)-1].Text
 	case parser.CallExpr:

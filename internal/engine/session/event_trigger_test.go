@@ -58,13 +58,13 @@ func TestEventTriggerClassification(t *testing.T) {
 		{"DROP CONVERSION", []parser.Statement{&parser.DropConversion{}}},
 		{"CREATE STATISTICS", []parser.Statement{&parser.CreateStatistics{}}},
 		{"DROP STATISTICS", []parser.Statement{&parser.DropStatistics{}}},
-		{"ALTER STATISTICS", []parser.Statement{&parser.AlterStatisticsTarget{}, &parser.AlterStatisticsRename{}, &parser.AlterStatisticsSchema{}, &parser.AlterOwner{Kind: "statistics"}}},
+		{"ALTER STATISTICS", []parser.Statement{&parser.AlterStatisticsTarget{}, &parser.AlterStatisticsRename{}, &parser.AlterStatisticsSchema{}, &parser.AlterOwner{Kind: parser.AlterOwnerKindStatistics}}},
 		{"CREATE CAST", []parser.Statement{&parser.CreateCast{}}},
 		{"DROP CAST", []parser.Statement{&parser.DropCast{}}},
 		{"CREATE FUNCTION", []parser.Statement{&parser.CreateFunction{}}},
 		{"CREATE AGGREGATE", []parser.Statement{&parser.CreateAggregate{}}},
-		{"ALTER FUNCTION", []parser.Statement{&parser.AlterRoutine{Kind: "function"}}},
-		{"DROP FUNCTION", []parser.Statement{&parser.DropRoutine{Kind: "function"}}},
+		{"ALTER FUNCTION", []parser.Statement{&parser.AlterRoutine{Kind: parser.AlterRoutineKindFunction}}},
+		{"DROP FUNCTION", []parser.Statement{&parser.DropRoutine{Kind: parser.DropRoutineKindFunction}}},
 		{"CREATE OPERATOR", []parser.Statement{&parser.CreateOperator{}}},
 		{"ALTER OPERATOR", []parser.Statement{&parser.AlterOperator{}}},
 		{"DROP OPERATOR", []parser.Statement{&parser.DropOperator{}}},
@@ -111,9 +111,9 @@ func TestEventTriggerClassification(t *testing.T) {
 		{"CREATE TRANSFORM", []parser.Statement{&parser.CreateTransform{}}},
 		{"DROP TRANSFORM", []parser.Statement{&parser.DropTransform{}}},
 		{"DROP OWNED", []parser.Statement{&parser.DropOwned{}}},
-		{"ALTER TABLE", []parser.Statement{&parser.AlterOwner{Kind: "table"}}},
+		{"ALTER TABLE", []parser.Statement{&parser.AlterOwner{Kind: parser.AlterOwnerKindTable}}},
 		{"COMMENT", []parser.Statement{&parser.Comment{Kind: parser.CommentTable}}},
-		{"SECURITY LABEL", []parser.Statement{&parser.SecurityLabel{Kind: "table"}}},
+		{"SECURITY LABEL", []parser.Statement{&parser.SecurityLabel{Kind: parser.SecurityLabelKindTable}}},
 		{"GRANT", []parser.Statement{&parser.ObjectGrant{}}},
 		{"CREATE FOREIGN TABLE", []parser.Statement{&parser.ForeignDDL{Action: "create", Kind: "table"}}},
 	} {
@@ -138,16 +138,14 @@ func TestEventTriggerClassification(t *testing.T) {
 	} {
 		check(stmt, "", false)
 	}
-	for _, kind := range []string{
-		"table", "column", "sequence", "view", "materialized view", "index", "foreign table",
-		"collation", "conversion", "statistics", "text search parser", "text search dictionary",
-		"text search template", "text search configuration", "access method", "extension",
-		"foreign-data wrapper", "language", "publication", "schema", "server", "subscription",
-		"type", "domain", "aggregate", "function", "procedure", "routine", "large object",
-	} {
+	for _, kind := range []parser.SecurityLabelKind{parser.SecurityLabelKindTable, parser.SecurityLabelKindColumn, parser.SecurityLabelKindSequence, parser.SecurityLabelKindView, parser.SecurityLabelKindMaterializedView, parser.SecurityLabelKindIndex, parser.SecurityLabelKindForeignTable, parser.SecurityLabelKindCollation, parser.SecurityLabelKindConversion, parser.SecurityLabelKindStatistics, parser.SecurityLabelKindTextSearchParser, parser.SecurityLabelKindTextSearchDictionary, parser.SecurityLabelKindTextSearchTemplate, parser.SecurityLabelKindTextSearchConfiguration, parser.SecurityLabelKindAccessMethod, parser.SecurityLabelKindExtension, parser.SecurityLabelKindForeignDataWrapper, parser.SecurityLabelKindLanguage, parser.SecurityLabelKindPublication, parser.SecurityLabelKindSchema, parser.SecurityLabelKindServer, parser.SecurityLabelKindSubscription, parser.SecurityLabelKindType, parser.SecurityLabelKindDomain, parser.SecurityLabelKindAggregate, parser.SecurityLabelKindFunction, parser.SecurityLabelKindProcedure, parser.SecurityLabelKindRoutine, parser.SecurityLabelKindLargeObject} {
 		check(&parser.SecurityLabel{Kind: kind}, "SECURITY LABEL", true)
 	}
-	for _, kind := range []string{"database", "tablespace", "role", "event trigger", "", "unknown"} {
+	const (
+		emptySecurityLabelKind   parser.SecurityLabelKind = ""
+		unknownSecurityLabelKind parser.SecurityLabelKind = "unknown"
+	)
+	for _, kind := range []parser.SecurityLabelKind{parser.SecurityLabelKindDatabase, parser.SecurityLabelKindTablespace, parser.SecurityLabelKindRole, parser.SecurityLabelKindEventTrigger, emptySecurityLabelKind, unknownSecurityLabelKind} {
 		check(&parser.SecurityLabel{Kind: kind}, "SECURITY LABEL", false)
 	}
 	// Subscription definition commands remain excluded from event triggers.
@@ -168,23 +166,23 @@ func TestEventTriggerClassification(t *testing.T) {
 		check(&parser.Comment{Kind: kind}, "COMMENT", true)
 	}
 	check(&parser.Comment{Kind: parser.CommentRole}, "", false)
-	for _, kind := range []string{"database", "role", "tablespace", "event trigger"} {
+	for _, kind := range []parser.SecurityLabelKind{parser.SecurityLabelKindDatabase, parser.SecurityLabelKindRole, parser.SecurityLabelKindTablespace, parser.SecurityLabelKindEventTrigger} {
 		check(&parser.SecurityLabel{Kind: kind}, "", false)
 	}
-	for _, kind := range []string{"database", "tablespace", "parameter"} {
+	for _, kind := range []parser.ObjectGrantKind{parser.ObjectGrantKindDatabase, parser.ObjectGrantKindTablespace, parser.ObjectGrantKindParameter} {
 		check(&parser.ObjectGrant{Kind: kind}, "", false)
 		check(&parser.ObjectGrant{Kind: kind, Revoke: true}, "", false)
 	}
-	for _, kind := range []string{"", "sequence", "foreign server", "foreign-data wrapper", "function", "procedure", "routine", "schema", "type", "domain", "language", "large object"} {
+	for _, kind := range []parser.ObjectGrantKind{parser.ObjectGrantKindDefault, parser.ObjectGrantKindSequence, parser.ObjectGrantKindForeignServer, parser.ObjectGrantKindForeignDataWrapper, parser.ObjectGrantKindFunction, parser.ObjectGrantKindProcedure, parser.ObjectGrantKindRoutine, parser.ObjectGrantKindSchema, parser.ObjectGrantKindType, parser.ObjectGrantKindDomain, parser.ObjectGrantKindLanguage, parser.ObjectGrantKindLargeObject} {
 		check(&parser.ObjectGrant{Kind: kind}, "GRANT", true)
 		check(&parser.ObjectGrant{Kind: kind, Revoke: true}, "REVOKE", true)
 	}
-	check(&parser.AlterOwner{Kind: "database"}, "", false)
-	check(&parser.AlterOwner{Kind: "tablespace"}, "", false)
+	check(&parser.AlterOwner{Kind: parser.AlterOwnerKindDatabase}, "", false)
+	check(&parser.AlterOwner{Kind: parser.AlterOwnerKindTablespace}, "", false)
 	check(&parser.AlterDatabaseStmt{}, "", false)
-	check(&parser.AlterOwner{Kind: "type"}, "ALTER TYPE", true)
-	check(&parser.AlterOwner{Kind: "domain"}, "ALTER DOMAIN", true)
-	check(&parser.AlterOwner{Kind: "large object"}, "ALTER LARGE OBJECT", true)
+	check(&parser.AlterOwner{Kind: parser.AlterOwnerKindType}, "ALTER TYPE", true)
+	check(&parser.AlterOwner{Kind: parser.AlterOwnerKindDomain}, "ALTER DOMAIN", true)
+	check(&parser.AlterOwner{Kind: parser.AlterOwnerKindLargeObject}, "ALTER LARGE OBJECT", true)
 	for _, kind := range []string{"wrapper", "server", "mapping", "table"} {
 		for _, action := range []string{"create", "alter", "drop"} {
 			object := map[string]string{"wrapper": "FOREIGN DATA WRAPPER", "server": "SERVER", "mapping": "USER MAPPING", "table": "FOREIGN TABLE"}[kind]

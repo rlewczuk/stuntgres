@@ -7,7 +7,7 @@ import (
 )
 
 func TestStatisticsNDistinctCommandTag(t *testing.T) {
-	for _, statement := range []parser.Statement{&parser.AlterStatisticsTarget{}, &parser.AlterStatisticsTarget{IfExists: true}, &parser.AlterStatisticsRename{}, &parser.AlterStatisticsSchema{}, &parser.AlterOwner{Kind: "statistics"}} {
+	for _, statement := range []parser.Statement{&parser.AlterStatisticsTarget{}, &parser.AlterStatisticsTarget{IfExists: true}, &parser.AlterStatisticsRename{}, &parser.AlterStatisticsSchema{}, &parser.AlterOwner{Kind: parser.AlterOwnerKindStatistics}} {
 		tag, counted, insert, ok := ClassifyCommandTag(statement, 0)
 		if !ok || tag != "ALTER STATISTICS" || counted || insert {
 			t.Fatalf("target command tag: %q counted=%v insert=%v admitted=%v", tag, counted, insert, ok)

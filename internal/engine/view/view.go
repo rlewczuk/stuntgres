@@ -37,7 +37,7 @@ func CheckViewOutputNames(columns []catalog.Column, old *catalog.Relation) error
 // Relation occurrences, including unused/join/subquery leaves, determine PG18
 // inference. Expression-only regclass/sequence dependencies deliberately do not.
 func RequestedViewPersistence(catalog catalog.Read, view *parser.CreateView, sources []exec.Leaf) string {
-	if view.Persistence == "temporary" {
+	if view.Persistence == parser.PersistenceTemporary {
 		return "temporary"
 	}
 	for _, source := range sources {

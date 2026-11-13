@@ -45,14 +45,22 @@ func TestPgStatStatementsTransactionSyntax(t *testing.T) {
 }
 
 func TestPgStatStatementsRoleSyntax(t *testing.T) {
-	for _, kind := range []string{"ROLE", "USER", "GROUP"} {
+	for _, tc := range []struct {
+		word string
+		kind CreateRoleKind
+	}{
+		{"ROLE", CreateRoleKindRole},
+		{"USER", CreateRoleKindUser},
+		{"GROUP", CreateRoleKindGroup},
+	} {
+		kind := tc.word
 		t.Run(kind, func(t *testing.T) {
 			statements, err := Parse("CREATE " + kind + " role_kind_owner")
 			if err != nil || len(statements) != 1 {
 				t.Fatal(statements, err)
 			}
 			role, ok := statements[0].(*CreateRole)
-			if !ok || role.Kind != strings.ToLower(kind) || role.DefaultLogin != (kind == "USER") {
+			if !ok || role.Kind != tc.kind || role.DefaultLogin != (kind == "USER") {
 				t.Fatal("lost introducer or changed runtime default", statements[0])
 			}
 		})

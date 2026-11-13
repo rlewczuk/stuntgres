@@ -149,12 +149,12 @@ func describe(ctx context.Context, host Host, stmt parser.Statement, auth Author
 		// PostgreSQL checks the analyzed query's own rowmarks before rewrite;
 		// rowmarks inside derived queries or stored views remain admissible.
 		if s.Hold && len(s.Query.Locking) != 0 {
-			err := sqlstate.New("0A000", "DECLARE CURSOR WITH HOLD ... "+s.Query.Locking[0].Mode+" is not supported")
+			err := sqlstate.New("0A000", "DECLARE CURSOR WITH HOLD ... "+string(s.Query.Locking[0].Mode)+" is not supported")
 			err.Detail = "Holdable cursors must be READ ONLY."
 			return b, err
 		}
 		if s.Scroll == parser.CursorScrollEnabled && len(s.Query.Locking) != 0 {
-			err := sqlstate.New("0A000", "DECLARE SCROLL CURSOR ... "+s.Query.Locking[0].Mode+" is not supported")
+			err := sqlstate.New("0A000", "DECLARE SCROLL CURSOR ... "+string(s.Query.Locking[0].Mode)+" is not supported")
 			err.Detail = "Scrollable cursors must be READ ONLY."
 			return b, err
 		}

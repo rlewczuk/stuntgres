@@ -62,26 +62,26 @@ func (j *StatementJumble) utilityRoutineAttribute(n *parser.RoutineAttribute, an
 	j.utilityPosition(n.Pos, anchor)
 	j.text("DefElem")
 	switch n.Kind {
-	case "strict", "leakproof":
-		j.text(n.Kind)
+	case parser.RoutineAttributeKindStrict, parser.RoutineAttributeKindLeakproof:
+		j.text(string(n.Kind))
 		j.flag(n.Value != "false")
-	case "volatile", "stable", "immutable":
+	case parser.RoutineAttributeKindVolatile, parser.RoutineAttributeKindStable, parser.RoutineAttributeKindImmutable:
 		j.text("volatility")
-		j.text(n.Kind)
-	case "security":
+		j.text(string(n.Kind))
+	case parser.RoutineAttributeKindSecurity:
 		j.text("security")
 		j.flag(n.Value == "definer")
-	case "window":
+	case parser.RoutineAttributeKindWindow:
 		j.text("window")
 		j.flag(true)
-	case "set":
+	case parser.RoutineAttributeKindSet:
 		j.text("set")
 		j.utilitySyntax(n.Setting, anchor)
-	case "transform":
+	case parser.RoutineAttributeKindTransform:
 		j.text("transform")
 		j.utilitySyntax(n.Transform, anchor)
 	default:
-		j.text(n.Kind)
+		j.text(string(n.Kind))
 		j.text(n.Value)
 	}
 }

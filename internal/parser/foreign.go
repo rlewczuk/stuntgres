@@ -17,10 +17,17 @@ type ForeignOption struct {
 	Action ForeignOptionAction
 }
 
+type ForeignSupportOptionKind string
+
+const (
+	ForeignSupportOptionKindHandler   ForeignSupportOptionKind = "handler"
+	ForeignSupportOptionKindValidator ForeignSupportOptionKind = "validator"
+)
+
 // ForeignSupportOption retains source order and the start of each support
 // clause. A nil Function denotes NO HANDLER or NO VALIDATOR.
 type ForeignSupportOption struct {
-	Kind     string
+	Kind     ForeignSupportOptionKind
 	Function *ObjectName
 	Pos      Position
 }

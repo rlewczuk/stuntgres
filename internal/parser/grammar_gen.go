@@ -22767,13 +22767,13 @@ sqldefault:
 	case 338:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlDollar[2].publicationMember.Kind = "table"
+			sqlDollar[2].publicationMember.Kind = PublicationMemberKindTable
 			sqlVAL.publicationMembers = []PublicationMember{sqlDollar[2].publicationMember}
 		}
 	case 339:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlDollar[4].publicationMember.Kind = "schema"
+			sqlDollar[4].publicationMember.Kind = PublicationMemberKindSchema
 			sqlVAL.publicationMembers = []PublicationMember{sqlDollar[4].publicationMember}
 		}
 	case 340:
@@ -22788,13 +22788,13 @@ sqldefault:
 	case 341:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlDollar[2].publicationMember.Kind = "table"
+			sqlDollar[2].publicationMember.Kind = PublicationMemberKindTable
 			sqlVAL.publicationMember = sqlDollar[2].publicationMember
 		}
 	case 342:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlDollar[4].publicationMember.Kind = "schema"
+			sqlDollar[4].publicationMember.Kind = PublicationMemberKindSchema
 			sqlVAL.publicationMember = sqlDollar[4].publicationMember
 		}
 	case 343:
@@ -22981,7 +22981,7 @@ sqldefault:
 	case 388:
 		sqlDollar = sqlS[sqlpt-10 : sqlpt+1]
 		{
-			sqlVAL.stmt = &CreatePolicy{Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Table: sqlDollar[5].objectName, Permissive: sqlDollar[6].desc, Command: sqlDollar[7].tok.text, Roles: sqlDollar[8].grantGrantees, Using: sqlDollar[9].expr, Check: sqlDollar[10].expr, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &CreatePolicy{Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Table: sqlDollar[5].objectName, Permissive: sqlDollar[6].desc, Command: CreatePolicyCommand(sqlDollar[7].tok.text), Roles: sqlDollar[8].grantGrantees, Using: sqlDollar[9].expr, Check: sqlDollar[10].expr, Pos: sqlDollar[1].tok.pos}
 		}
 	case 390:
 		sqlDollar = sqlS[sqlpt-0 : sqlpt+1]
@@ -23596,12 +23596,12 @@ sqldefault:
 	case 520:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlVAL.sequence = &CreateSequence{Name: sqlDollar[4].objectName, Persistence: sqlDollar[2].persistence, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.sequence = &CreateSequence{Name: sqlDollar[4].objectName, Persistence: Persistence(sqlDollar[2].persistence), Pos: sqlDollar[1].tok.pos}
 		}
 	case 521:
 		sqlDollar = sqlS[sqlpt-7 : sqlpt+1]
 		{
-			sqlVAL.sequence = &CreateSequence{Name: sqlDollar[7].objectName, Persistence: sqlDollar[2].persistence, IfNotExists: true, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.sequence = &CreateSequence{Name: sqlDollar[7].objectName, Persistence: Persistence(sqlDollar[2].persistence), IfNotExists: true, Pos: sqlDollar[1].tok.pos}
 		}
 	case 522:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
@@ -23817,7 +23817,7 @@ sqldefault:
 			if restriction := sqllex.(*lexer).generationCompletedRestriction; restriction != nil {
 				expression = ForbiddenGenerationExpr{*restriction}
 			}
-			sqlVAL.generation = &GenerationDefinition{Expression: expression, Mode: sqlDollar[2].identityMode, Kind: sqlDollar[7].tok.text, Pos: sqlDollar[1].tok.pos, ModePos: sqllex.(*lexer).generationModePos}
+			sqlVAL.generation = &GenerationDefinition{Expression: expression, Mode: sqlDollar[2].identityMode, Kind: GenerationDefinitionKind(sqlDollar[7].tok.text), Pos: sqlDollar[1].tok.pos, ModePos: sqllex.(*lexer).generationModePos}
 		}
 	case 558:
 		sqlDollar = sqlS[sqlpt-0 : sqlpt+1]
@@ -24139,72 +24139,72 @@ sqldefault:
 	case 617:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.securityLabel = &SecurityLabel{Kind: sqlDollar[1].tok.text, Name: sqlDollar[2].objectName}
+			sqlVAL.securityLabel = &SecurityLabel{Kind: SecurityLabelKind(sqlDollar[1].tok.text), Name: sqlDollar[2].objectName}
 		}
 	case 618:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.securityLabel = &SecurityLabel{Kind: sqlDollar[1].tok.text, Name: ObjectName{Parts: []Identifier{{Text: sqlDollar[2].tok.text, Pos: sqlDollar[2].tok.pos}}}}
+			sqlVAL.securityLabel = &SecurityLabel{Kind: SecurityLabelKind(sqlDollar[1].tok.text), Name: ObjectName{Parts: []Identifier{{Text: sqlDollar[2].tok.text, Pos: sqlDollar[2].tok.pos}}}}
 		}
 	case 619:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.securityLabel = &SecurityLabel{Kind: "column", Name: sqlDollar[2].objectName}
+			sqlVAL.securityLabel = &SecurityLabel{Kind: SecurityLabelKindColumn, Name: sqlDollar[2].objectName}
 		}
 	case 620:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqlVAL.securityLabel = &SecurityLabel{Kind: "foreign table", Name: sqlDollar[3].objectName}
+			sqlVAL.securityLabel = &SecurityLabel{Kind: SecurityLabelKindForeignTable, Name: sqlDollar[3].objectName}
 		}
 	case 621:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqlVAL.securityLabel = &SecurityLabel{Kind: "materialized view", Name: sqlDollar[3].objectName}
+			sqlVAL.securityLabel = &SecurityLabel{Kind: SecurityLabelKindMaterializedView, Name: sqlDollar[3].objectName}
 		}
 	case 622:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqlVAL.securityLabel = &SecurityLabel{Kind: "event trigger", Name: ObjectName{Parts: []Identifier{{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}}}}
+			sqlVAL.securityLabel = &SecurityLabel{Kind: SecurityLabelKindEventTrigger, Name: ObjectName{Parts: []Identifier{{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}}}}
 		}
 	case 623:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqlVAL.securityLabel = &SecurityLabel{Kind: "language", Name: ObjectName{Parts: []Identifier{{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}}}}
+			sqlVAL.securityLabel = &SecurityLabel{Kind: SecurityLabelKindLanguage, Name: ObjectName{Parts: []Identifier{{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}}}}
 		}
 	case 624:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlVAL.securityLabel = &SecurityLabel{Kind: "foreign-data wrapper", Name: ObjectName{Parts: []Identifier{{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}}}}
+			sqlVAL.securityLabel = &SecurityLabel{Kind: SecurityLabelKindForeignDataWrapper, Name: ObjectName{Parts: []Identifier{{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}}}}
 		}
 	case 625:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqlVAL.securityLabel = &SecurityLabel{Kind: "access method", Name: ObjectName{Parts: []Identifier{{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}}}}
+			sqlVAL.securityLabel = &SecurityLabel{Kind: SecurityLabelKindAccessMethod, Name: ObjectName{Parts: []Identifier{{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}}}}
 		}
 	case 626:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlVAL.securityLabel = &SecurityLabel{Kind: "text search " + sqlDollar[3].tok.text, Name: sqlDollar[4].objectName}
+			sqlVAL.securityLabel = &SecurityLabel{Kind: SecurityLabelKind("text search " + sqlDollar[3].tok.text), Name: sqlDollar[4].objectName}
 		}
 	case 627:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.securityLabel = &SecurityLabel{Kind: sqlDollar[1].tok.text, Type: standaloneType(sqlDollar[2].typ)}
+			sqlVAL.securityLabel = &SecurityLabel{Kind: SecurityLabelKind(sqlDollar[1].tok.text), Type: standaloneType(sqlDollar[2].typ)}
 		}
 	case 628:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.securityLabel = &SecurityLabel{Kind: sqlDollar[1].tok.text, Routine: sqlDollar[2].grantRoutine}
+			sqlVAL.securityLabel = &SecurityLabel{Kind: SecurityLabelKind(sqlDollar[1].tok.text), Routine: sqlDollar[2].grantRoutine}
 		}
 	case 629:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.securityLabel = &SecurityLabel{Kind: "aggregate", Routine: sqlDollar[2].grantRoutine}
+			sqlVAL.securityLabel = &SecurityLabel{Kind: SecurityLabelKindAggregate, Routine: sqlDollar[2].grantRoutine}
 		}
 	case 630:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqlVAL.securityLabel = &SecurityLabel{Kind: "large object", Number: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}}
+			sqlVAL.securityLabel = &SecurityLabel{Kind: SecurityLabelKindLargeObject, Number: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}}
 		}
 	case 651:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
@@ -24332,17 +24332,17 @@ sqldefault:
 	case 681:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.grantRoutineArgument = &GrantRoutineArgument{Mode: sqlDollar[1].tok.text, Type: sqlDollar[2].typ, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.grantRoutineArgument = &GrantRoutineArgument{Mode: GrantRoutineArgumentMode(sqlDollar[1].tok.text), Type: sqlDollar[2].typ, Pos: sqlDollar[1].tok.pos}
 		}
 	case 682:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqlVAL.grantRoutineArgument = &GrantRoutineArgument{Mode: sqlDollar[1].tok.text, Name: Identifier{Text: sqlDollar[2].tok.text, Pos: sqlDollar[2].tok.pos}, Type: sqlDollar[3].typ, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.grantRoutineArgument = &GrantRoutineArgument{Mode: GrantRoutineArgumentMode(sqlDollar[1].tok.text), Name: Identifier{Text: sqlDollar[2].tok.text, Pos: sqlDollar[2].tok.pos}, Type: sqlDollar[3].typ, Pos: sqlDollar[1].tok.pos}
 		}
 	case 683:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqlVAL.grantRoutineArgument = &GrantRoutineArgument{Mode: sqlDollar[2].tok.text, Name: Identifier{Text: sqlDollar[1].tok.text, Pos: sqlDollar[1].tok.pos}, Type: sqlDollar[3].typ, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.grantRoutineArgument = &GrantRoutineArgument{Mode: GrantRoutineArgumentMode(sqlDollar[2].tok.text), Name: Identifier{Text: sqlDollar[1].tok.text, Pos: sqlDollar[1].tok.pos}, Type: sqlDollar[3].typ, Pos: sqlDollar[1].tok.pos}
 		}
 	case 684:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
@@ -25101,98 +25101,98 @@ sqldefault:
 	case 840:
 		sqlDollar = sqlS[sqlpt-9 : sqlpt+1]
 		{
-			sqlVAL.stmt = &CreateTable{Name: sqlDollar[3].objectName, Elements: sqlDollar[5].elements, Parents: sqlDollar[7].objectNames, Pos: sqlDollar[1].tok.pos, Persistence: "logged", PartitionBy: sqlDollar[8].partitionKey, OnCommit: sqlDollar[9].onCommit.action, OnCommitPos: sqlDollar[9].onCommit.pos}
+			sqlVAL.stmt = &CreateTable{Name: sqlDollar[3].objectName, Elements: sqlDollar[5].elements, Parents: sqlDollar[7].objectNames, Pos: sqlDollar[1].tok.pos, Persistence: PersistencePermanent, PartitionBy: sqlDollar[8].partitionKey, OnCommit: sqlDollar[9].onCommit.action, OnCommitPos: sqlDollar[9].onCommit.pos}
 		}
 	case 841:
 		sqlDollar = sqlS[sqlpt-12 : sqlpt+1]
 		{
-			sqlVAL.stmt = &CreateTable{Name: sqlDollar[6].objectName, Elements: sqlDollar[8].elements, Parents: sqlDollar[10].objectNames, Pos: sqlDollar[1].tok.pos, IfNotExists: true, Persistence: "logged", PartitionBy: sqlDollar[11].partitionKey, OnCommit: sqlDollar[12].onCommit.action, OnCommitPos: sqlDollar[12].onCommit.pos}
+			sqlVAL.stmt = &CreateTable{Name: sqlDollar[6].objectName, Elements: sqlDollar[8].elements, Parents: sqlDollar[10].objectNames, Pos: sqlDollar[1].tok.pos, IfNotExists: true, Persistence: PersistencePermanent, PartitionBy: sqlDollar[11].partitionKey, OnCommit: sqlDollar[12].onCommit.action, OnCommitPos: sqlDollar[12].onCommit.pos}
 		}
 	case 842:
 		sqlDollar = sqlS[sqlpt-10 : sqlpt+1]
 		{
-			sqlVAL.stmt = &CreateTable{Name: sqlDollar[4].objectName, Elements: sqlDollar[6].elements, Parents: sqlDollar[8].objectNames, Pos: sqlDollar[1].tok.pos, Persistence: "unlogged", PartitionBy: sqlDollar[9].partitionKey, OnCommit: sqlDollar[10].onCommit.action, OnCommitPos: sqlDollar[10].onCommit.pos}
+			sqlVAL.stmt = &CreateTable{Name: sqlDollar[4].objectName, Elements: sqlDollar[6].elements, Parents: sqlDollar[8].objectNames, Pos: sqlDollar[1].tok.pos, Persistence: PersistenceUnlogged, PartitionBy: sqlDollar[9].partitionKey, OnCommit: sqlDollar[10].onCommit.action, OnCommitPos: sqlDollar[10].onCommit.pos}
 		}
 	case 843:
 		sqlDollar = sqlS[sqlpt-13 : sqlpt+1]
 		{
-			sqlVAL.stmt = &CreateTable{Name: sqlDollar[7].objectName, Elements: sqlDollar[9].elements, Parents: sqlDollar[11].objectNames, Pos: sqlDollar[1].tok.pos, IfNotExists: true, Persistence: "unlogged", PartitionBy: sqlDollar[12].partitionKey, OnCommit: sqlDollar[13].onCommit.action, OnCommitPos: sqlDollar[13].onCommit.pos}
+			sqlVAL.stmt = &CreateTable{Name: sqlDollar[7].objectName, Elements: sqlDollar[9].elements, Parents: sqlDollar[11].objectNames, Pos: sqlDollar[1].tok.pos, IfNotExists: true, Persistence: PersistenceUnlogged, PartitionBy: sqlDollar[12].partitionKey, OnCommit: sqlDollar[13].onCommit.action, OnCommitPos: sqlDollar[13].onCommit.pos}
 		}
 	case 844:
 		sqlDollar = sqlS[sqlpt-11 : sqlpt+1]
 		{
-			sqlVAL.stmt = &CreateTable{Name: sqlDollar[4].objectName, Elements: sqlDollar[8].elements, Pos: sqlDollar[1].tok.pos, Persistence: "unlogged", PartitionOf: &PartitionParent{Name: sqlDollar[7].objectName, Bound: *sqlDollar[9].partitionBound, Pos: sqlDollar[5].tok.pos}, PartitionBy: sqlDollar[10].partitionKey, OnCommit: sqlDollar[11].onCommit.action, OnCommitPos: sqlDollar[11].onCommit.pos}
+			sqlVAL.stmt = &CreateTable{Name: sqlDollar[4].objectName, Elements: sqlDollar[8].elements, Pos: sqlDollar[1].tok.pos, Persistence: PersistenceUnlogged, PartitionOf: &PartitionParent{Name: sqlDollar[7].objectName, Bound: *sqlDollar[9].partitionBound, Pos: sqlDollar[5].tok.pos}, PartitionBy: sqlDollar[10].partitionKey, OnCommit: sqlDollar[11].onCommit.action, OnCommitPos: sqlDollar[11].onCommit.pos}
 		}
 	case 845:
 		sqlDollar = sqlS[sqlpt-14 : sqlpt+1]
 		{
-			sqlVAL.stmt = &CreateTable{Name: sqlDollar[7].objectName, Elements: sqlDollar[11].elements, Pos: sqlDollar[1].tok.pos, IfNotExists: true, Persistence: "unlogged", PartitionOf: &PartitionParent{Name: sqlDollar[10].objectName, Bound: *sqlDollar[12].partitionBound, Pos: sqlDollar[8].tok.pos}, PartitionBy: sqlDollar[13].partitionKey, OnCommit: sqlDollar[14].onCommit.action, OnCommitPos: sqlDollar[14].onCommit.pos}
+			sqlVAL.stmt = &CreateTable{Name: sqlDollar[7].objectName, Elements: sqlDollar[11].elements, Pos: sqlDollar[1].tok.pos, IfNotExists: true, Persistence: PersistenceUnlogged, PartitionOf: &PartitionParent{Name: sqlDollar[10].objectName, Bound: *sqlDollar[12].partitionBound, Pos: sqlDollar[8].tok.pos}, PartitionBy: sqlDollar[13].partitionKey, OnCommit: sqlDollar[14].onCommit.action, OnCommitPos: sqlDollar[14].onCommit.pos}
 		}
 	case 846:
 		sqlDollar = sqlS[sqlpt-8 : sqlpt+1]
 		{
 			source := sqlDollar[6].objectName
-			sqlVAL.stmt = &CreateTable{Name: sqlDollar[4].objectName, OfType: &source, Elements: sqlDollar[7].elements, Pos: sqlDollar[1].tok.pos, Persistence: "unlogged", OnCommit: sqlDollar[8].onCommit.action, OnCommitPos: sqlDollar[8].onCommit.pos}
+			sqlVAL.stmt = &CreateTable{Name: sqlDollar[4].objectName, OfType: &source, Elements: sqlDollar[7].elements, Pos: sqlDollar[1].tok.pos, Persistence: PersistenceUnlogged, OnCommit: sqlDollar[8].onCommit.action, OnCommitPos: sqlDollar[8].onCommit.pos}
 		}
 	case 847:
 		sqlDollar = sqlS[sqlpt-11 : sqlpt+1]
 		{
 			source := sqlDollar[9].objectName
-			sqlVAL.stmt = &CreateTable{Name: sqlDollar[7].objectName, OfType: &source, Elements: sqlDollar[10].elements, Pos: sqlDollar[1].tok.pos, IfNotExists: true, Persistence: "unlogged", OnCommit: sqlDollar[11].onCommit.action, OnCommitPos: sqlDollar[11].onCommit.pos}
+			sqlVAL.stmt = &CreateTable{Name: sqlDollar[7].objectName, OfType: &source, Elements: sqlDollar[10].elements, Pos: sqlDollar[1].tok.pos, IfNotExists: true, Persistence: PersistenceUnlogged, OnCommit: sqlDollar[11].onCommit.action, OnCommitPos: sqlDollar[11].onCommit.pos}
 		}
 	case 848:
 		sqlDollar = sqlS[sqlpt-10 : sqlpt+1]
 		{
-			sqlVAL.stmt = &CreateTable{Name: sqlDollar[4].objectName, Elements: sqlDollar[6].elements, Parents: sqlDollar[8].objectNames, Pos: sqlDollar[1].tok.pos, Persistence: "temporary", PartitionBy: sqlDollar[9].partitionKey, OnCommit: sqlDollar[10].onCommit.action, OnCommitPos: sqlDollar[10].onCommit.pos}
+			sqlVAL.stmt = &CreateTable{Name: sqlDollar[4].objectName, Elements: sqlDollar[6].elements, Parents: sqlDollar[8].objectNames, Pos: sqlDollar[1].tok.pos, Persistence: PersistenceTemporary, PartitionBy: sqlDollar[9].partitionKey, OnCommit: sqlDollar[10].onCommit.action, OnCommitPos: sqlDollar[10].onCommit.pos}
 		}
 	case 849:
 		sqlDollar = sqlS[sqlpt-13 : sqlpt+1]
 		{
-			sqlVAL.stmt = &CreateTable{Name: sqlDollar[7].objectName, Elements: sqlDollar[9].elements, Parents: sqlDollar[11].objectNames, Pos: sqlDollar[1].tok.pos, IfNotExists: true, Persistence: "temporary", PartitionBy: sqlDollar[12].partitionKey, OnCommit: sqlDollar[13].onCommit.action, OnCommitPos: sqlDollar[13].onCommit.pos}
+			sqlVAL.stmt = &CreateTable{Name: sqlDollar[7].objectName, Elements: sqlDollar[9].elements, Parents: sqlDollar[11].objectNames, Pos: sqlDollar[1].tok.pos, IfNotExists: true, Persistence: PersistenceTemporary, PartitionBy: sqlDollar[12].partitionKey, OnCommit: sqlDollar[13].onCommit.action, OnCommitPos: sqlDollar[13].onCommit.pos}
 		}
 	case 850:
 		sqlDollar = sqlS[sqlpt-10 : sqlpt+1]
 		{
-			sqlVAL.stmt = &CreateTable{Name: sqlDollar[3].objectName, Elements: sqlDollar[7].elements, Pos: sqlDollar[1].tok.pos, Persistence: "logged", PartitionOf: &PartitionParent{Name: sqlDollar[6].objectName, Bound: *sqlDollar[8].partitionBound, Pos: sqlDollar[4].tok.pos}, PartitionBy: sqlDollar[9].partitionKey, OnCommit: sqlDollar[10].onCommit.action, OnCommitPos: sqlDollar[10].onCommit.pos}
+			sqlVAL.stmt = &CreateTable{Name: sqlDollar[3].objectName, Elements: sqlDollar[7].elements, Pos: sqlDollar[1].tok.pos, Persistence: PersistencePermanent, PartitionOf: &PartitionParent{Name: sqlDollar[6].objectName, Bound: *sqlDollar[8].partitionBound, Pos: sqlDollar[4].tok.pos}, PartitionBy: sqlDollar[9].partitionKey, OnCommit: sqlDollar[10].onCommit.action, OnCommitPos: sqlDollar[10].onCommit.pos}
 		}
 	case 851:
 		sqlDollar = sqlS[sqlpt-13 : sqlpt+1]
 		{
-			sqlVAL.stmt = &CreateTable{Name: sqlDollar[6].objectName, Elements: sqlDollar[10].elements, Pos: sqlDollar[1].tok.pos, IfNotExists: true, Persistence: "logged", PartitionOf: &PartitionParent{Name: sqlDollar[9].objectName, Bound: *sqlDollar[11].partitionBound, Pos: sqlDollar[7].tok.pos}, PartitionBy: sqlDollar[12].partitionKey, OnCommit: sqlDollar[13].onCommit.action, OnCommitPos: sqlDollar[13].onCommit.pos}
+			sqlVAL.stmt = &CreateTable{Name: sqlDollar[6].objectName, Elements: sqlDollar[10].elements, Pos: sqlDollar[1].tok.pos, IfNotExists: true, Persistence: PersistencePermanent, PartitionOf: &PartitionParent{Name: sqlDollar[9].objectName, Bound: *sqlDollar[11].partitionBound, Pos: sqlDollar[7].tok.pos}, PartitionBy: sqlDollar[12].partitionKey, OnCommit: sqlDollar[13].onCommit.action, OnCommitPos: sqlDollar[13].onCommit.pos}
 		}
 	case 852:
 		sqlDollar = sqlS[sqlpt-11 : sqlpt+1]
 		{
-			sqlVAL.stmt = &CreateTable{Name: sqlDollar[4].objectName, Elements: sqlDollar[8].elements, Pos: sqlDollar[1].tok.pos, Persistence: "temporary", PartitionOf: &PartitionParent{Name: sqlDollar[7].objectName, Bound: *sqlDollar[9].partitionBound, Pos: sqlDollar[5].tok.pos}, PartitionBy: sqlDollar[10].partitionKey, OnCommit: sqlDollar[11].onCommit.action, OnCommitPos: sqlDollar[11].onCommit.pos}
+			sqlVAL.stmt = &CreateTable{Name: sqlDollar[4].objectName, Elements: sqlDollar[8].elements, Pos: sqlDollar[1].tok.pos, Persistence: PersistenceTemporary, PartitionOf: &PartitionParent{Name: sqlDollar[7].objectName, Bound: *sqlDollar[9].partitionBound, Pos: sqlDollar[5].tok.pos}, PartitionBy: sqlDollar[10].partitionKey, OnCommit: sqlDollar[11].onCommit.action, OnCommitPos: sqlDollar[11].onCommit.pos}
 		}
 	case 853:
 		sqlDollar = sqlS[sqlpt-7 : sqlpt+1]
 		{
 			source := sqlDollar[5].objectName
-			sqlVAL.stmt = &CreateTable{Name: sqlDollar[3].objectName, OfType: &source, Elements: sqlDollar[6].elements, Pos: sqlDollar[1].tok.pos, Persistence: "logged", OnCommit: sqlDollar[7].onCommit.action, OnCommitPos: sqlDollar[7].onCommit.pos}
+			sqlVAL.stmt = &CreateTable{Name: sqlDollar[3].objectName, OfType: &source, Elements: sqlDollar[6].elements, Pos: sqlDollar[1].tok.pos, Persistence: PersistencePermanent, OnCommit: sqlDollar[7].onCommit.action, OnCommitPos: sqlDollar[7].onCommit.pos}
 		}
 	case 854:
 		sqlDollar = sqlS[sqlpt-10 : sqlpt+1]
 		{
 			source := sqlDollar[8].objectName
-			sqlVAL.stmt = &CreateTable{Name: sqlDollar[6].objectName, OfType: &source, Elements: sqlDollar[9].elements, Pos: sqlDollar[1].tok.pos, IfNotExists: true, Persistence: "logged", OnCommit: sqlDollar[10].onCommit.action, OnCommitPos: sqlDollar[10].onCommit.pos}
+			sqlVAL.stmt = &CreateTable{Name: sqlDollar[6].objectName, OfType: &source, Elements: sqlDollar[9].elements, Pos: sqlDollar[1].tok.pos, IfNotExists: true, Persistence: PersistencePermanent, OnCommit: sqlDollar[10].onCommit.action, OnCommitPos: sqlDollar[10].onCommit.pos}
 		}
 	case 855:
 		sqlDollar = sqlS[sqlpt-8 : sqlpt+1]
 		{
 			source := sqlDollar[6].objectName
-			sqlVAL.stmt = &CreateTable{Name: sqlDollar[4].objectName, OfType: &source, Elements: sqlDollar[7].elements, Pos: sqlDollar[1].tok.pos, Persistence: "temporary", OnCommit: sqlDollar[8].onCommit.action, OnCommitPos: sqlDollar[8].onCommit.pos}
+			sqlVAL.stmt = &CreateTable{Name: sqlDollar[4].objectName, OfType: &source, Elements: sqlDollar[7].elements, Pos: sqlDollar[1].tok.pos, Persistence: PersistenceTemporary, OnCommit: sqlDollar[8].onCommit.action, OnCommitPos: sqlDollar[8].onCommit.pos}
 		}
 	case 856:
 		sqlDollar = sqlS[sqlpt-11 : sqlpt+1]
 		{
 			source := sqlDollar[9].objectName
-			sqlVAL.stmt = &CreateTable{Name: sqlDollar[7].objectName, OfType: &source, Elements: sqlDollar[10].elements, Pos: sqlDollar[1].tok.pos, IfNotExists: true, Persistence: "temporary", OnCommit: sqlDollar[11].onCommit.action, OnCommitPos: sqlDollar[11].onCommit.pos}
+			sqlVAL.stmt = &CreateTable{Name: sqlDollar[7].objectName, OfType: &source, Elements: sqlDollar[10].elements, Pos: sqlDollar[1].tok.pos, IfNotExists: true, Persistence: PersistenceTemporary, OnCommit: sqlDollar[11].onCommit.action, OnCommitPos: sqlDollar[11].onCommit.pos}
 		}
 	case 857:
 		sqlDollar = sqlS[sqlpt-14 : sqlpt+1]
 		{
-			sqlVAL.stmt = &CreateTable{Name: sqlDollar[7].objectName, Elements: sqlDollar[11].elements, Pos: sqlDollar[1].tok.pos, IfNotExists: true, Persistence: "temporary", PartitionOf: &PartitionParent{Name: sqlDollar[10].objectName, Bound: *sqlDollar[12].partitionBound, Pos: sqlDollar[8].tok.pos}, PartitionBy: sqlDollar[13].partitionKey, OnCommit: sqlDollar[14].onCommit.action, OnCommitPos: sqlDollar[14].onCommit.pos}
+			sqlVAL.stmt = &CreateTable{Name: sqlDollar[7].objectName, Elements: sqlDollar[11].elements, Pos: sqlDollar[1].tok.pos, IfNotExists: true, Persistence: PersistenceTemporary, PartitionOf: &PartitionParent{Name: sqlDollar[10].objectName, Bound: *sqlDollar[12].partitionBound, Pos: sqlDollar[8].tok.pos}, PartitionBy: sqlDollar[13].partitionKey, OnCommit: sqlDollar[14].onCommit.action, OnCommitPos: sqlDollar[14].onCommit.pos}
 		}
 	case 858:
 		sqlDollar = sqlS[sqlpt-0 : sqlpt+1]
@@ -25599,62 +25599,62 @@ sqldefault:
 	case 918:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqlVAL.queryTable = &CreateQueryTable{Name: sqlDollar[3].objectName, Pos: sqlDollar[1].tok.pos, Persistence: "logged"}
+			sqlVAL.queryTable = &CreateQueryTable{Name: sqlDollar[3].objectName, Pos: sqlDollar[1].tok.pos, Persistence: PersistencePermanent}
 		}
 	case 919:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.queryTable = &CreateQueryTable{Name: sqlDollar[3].objectName, Columns: sqlDollar[5].identifiers, Pos: sqlDollar[1].tok.pos, Persistence: "logged"}
+			sqlVAL.queryTable = &CreateQueryTable{Name: sqlDollar[3].objectName, Columns: sqlDollar[5].identifiers, Pos: sqlDollar[1].tok.pos, Persistence: PersistencePermanent}
 		}
 	case 920:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.queryTable = &CreateQueryTable{Name: sqlDollar[6].objectName, Pos: sqlDollar[1].tok.pos, IfNotExists: true, Persistence: "logged"}
+			sqlVAL.queryTable = &CreateQueryTable{Name: sqlDollar[6].objectName, Pos: sqlDollar[1].tok.pos, IfNotExists: true, Persistence: PersistencePermanent}
 		}
 	case 921:
 		sqlDollar = sqlS[sqlpt-9 : sqlpt+1]
 		{
-			sqlVAL.queryTable = &CreateQueryTable{Name: sqlDollar[6].objectName, Columns: sqlDollar[8].identifiers, Pos: sqlDollar[1].tok.pos, IfNotExists: true, Persistence: "logged"}
+			sqlVAL.queryTable = &CreateQueryTable{Name: sqlDollar[6].objectName, Columns: sqlDollar[8].identifiers, Pos: sqlDollar[1].tok.pos, IfNotExists: true, Persistence: PersistencePermanent}
 		}
 	case 922:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlVAL.queryTable = &CreateQueryTable{Name: sqlDollar[4].objectName, Pos: sqlDollar[1].tok.pos, Persistence: "unlogged"}
+			sqlVAL.queryTable = &CreateQueryTable{Name: sqlDollar[4].objectName, Pos: sqlDollar[1].tok.pos, Persistence: PersistenceUnlogged}
 		}
 	case 923:
 		sqlDollar = sqlS[sqlpt-7 : sqlpt+1]
 		{
-			sqlVAL.queryTable = &CreateQueryTable{Name: sqlDollar[4].objectName, Columns: sqlDollar[6].identifiers, Pos: sqlDollar[1].tok.pos, Persistence: "unlogged"}
+			sqlVAL.queryTable = &CreateQueryTable{Name: sqlDollar[4].objectName, Columns: sqlDollar[6].identifiers, Pos: sqlDollar[1].tok.pos, Persistence: PersistenceUnlogged}
 		}
 	case 924:
 		sqlDollar = sqlS[sqlpt-7 : sqlpt+1]
 		{
-			sqlVAL.queryTable = &CreateQueryTable{Name: sqlDollar[7].objectName, Pos: sqlDollar[1].tok.pos, IfNotExists: true, Persistence: "unlogged"}
+			sqlVAL.queryTable = &CreateQueryTable{Name: sqlDollar[7].objectName, Pos: sqlDollar[1].tok.pos, IfNotExists: true, Persistence: PersistenceUnlogged}
 		}
 	case 925:
 		sqlDollar = sqlS[sqlpt-10 : sqlpt+1]
 		{
-			sqlVAL.queryTable = &CreateQueryTable{Name: sqlDollar[7].objectName, Columns: sqlDollar[9].identifiers, Pos: sqlDollar[1].tok.pos, IfNotExists: true, Persistence: "unlogged"}
+			sqlVAL.queryTable = &CreateQueryTable{Name: sqlDollar[7].objectName, Columns: sqlDollar[9].identifiers, Pos: sqlDollar[1].tok.pos, IfNotExists: true, Persistence: PersistenceUnlogged}
 		}
 	case 926:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlVAL.queryTable = &CreateQueryTable{Name: sqlDollar[4].objectName, Pos: sqlDollar[1].tok.pos, Persistence: "temporary"}
+			sqlVAL.queryTable = &CreateQueryTable{Name: sqlDollar[4].objectName, Pos: sqlDollar[1].tok.pos, Persistence: PersistenceTemporary}
 		}
 	case 927:
 		sqlDollar = sqlS[sqlpt-7 : sqlpt+1]
 		{
-			sqlVAL.queryTable = &CreateQueryTable{Name: sqlDollar[4].objectName, Columns: sqlDollar[6].identifiers, Pos: sqlDollar[1].tok.pos, Persistence: "temporary"}
+			sqlVAL.queryTable = &CreateQueryTable{Name: sqlDollar[4].objectName, Columns: sqlDollar[6].identifiers, Pos: sqlDollar[1].tok.pos, Persistence: PersistenceTemporary}
 		}
 	case 928:
 		sqlDollar = sqlS[sqlpt-7 : sqlpt+1]
 		{
-			sqlVAL.queryTable = &CreateQueryTable{Name: sqlDollar[7].objectName, Pos: sqlDollar[1].tok.pos, IfNotExists: true, Persistence: "temporary"}
+			sqlVAL.queryTable = &CreateQueryTable{Name: sqlDollar[7].objectName, Pos: sqlDollar[1].tok.pos, IfNotExists: true, Persistence: PersistenceTemporary}
 		}
 	case 929:
 		sqlDollar = sqlS[sqlpt-10 : sqlpt+1]
 		{
-			sqlVAL.queryTable = &CreateQueryTable{Name: sqlDollar[7].objectName, Columns: sqlDollar[9].identifiers, Pos: sqlDollar[1].tok.pos, IfNotExists: true, Persistence: "temporary"}
+			sqlVAL.queryTable = &CreateQueryTable{Name: sqlDollar[7].objectName, Columns: sqlDollar[9].identifiers, Pos: sqlDollar[1].tok.pos, IfNotExists: true, Persistence: PersistenceTemporary}
 		}
 	case 930:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
@@ -25793,7 +25793,7 @@ sqldefault:
 				sqllex.(*lexer).failAt("0A000", "view body requires an ordinary SELECT", sqlDollar[1].tok.pos.Offset)
 				return 1
 			}
-			sqlVAL.stmt = &CreateView{Name: sqlDollar[4].objectName, Columns: sqlDollar[5].identifiers, Options: append(sqlDollar[6].viewOptions, sqlDollar[9].viewOptions...), Query: query, Persistence: "temporary", Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &CreateView{Name: sqlDollar[4].objectName, Columns: sqlDollar[5].identifiers, Options: append(sqlDollar[6].viewOptions, sqlDollar[9].viewOptions...), Query: query, Persistence: PersistenceTemporary, Pos: sqlDollar[1].tok.pos}
 		}
 	case 956:
 		sqlDollar = sqlS[sqlpt-11 : sqlpt+1]
@@ -25803,7 +25803,7 @@ sqldefault:
 				sqllex.(*lexer).failAt("0A000", "view body requires an ordinary SELECT", sqlDollar[1].tok.pos.Offset)
 				return 1
 			}
-			sqlVAL.stmt = &CreateView{Name: sqlDollar[6].objectName, Columns: sqlDollar[7].identifiers, Options: append(sqlDollar[8].viewOptions, sqlDollar[11].viewOptions...), Query: query, Replace: true, Persistence: "temporary", Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &CreateView{Name: sqlDollar[6].objectName, Columns: sqlDollar[7].identifiers, Options: append(sqlDollar[8].viewOptions, sqlDollar[11].viewOptions...), Query: query, Replace: true, Persistence: PersistenceTemporary, Pos: sqlDollar[1].tok.pos}
 		}
 	case 957:
 		sqlDollar = sqlS[sqlpt-11 : sqlpt+1]
@@ -25830,7 +25830,7 @@ sqldefault:
 			if !ok {
 				return 1
 			}
-			sqlVAL.stmt = &CreateView{Name: sqlDollar[5].objectName, Columns: sqlDollar[7].identifiers, Options: sqlDollar[9].viewOptions, Query: query, Persistence: "temporary", Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &CreateView{Name: sqlDollar[5].objectName, Columns: sqlDollar[7].identifiers, Options: sqlDollar[9].viewOptions, Query: query, Persistence: PersistenceTemporary, Pos: sqlDollar[1].tok.pos}
 		}
 	case 960:
 		sqlDollar = sqlS[sqlpt-14 : sqlpt+1]
@@ -25839,7 +25839,7 @@ sqldefault:
 			if !ok {
 				return 1
 			}
-			sqlVAL.stmt = &CreateView{Name: sqlDollar[7].objectName, Columns: sqlDollar[9].identifiers, Options: sqlDollar[11].viewOptions, Query: query, Replace: true, Persistence: "temporary", Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &CreateView{Name: sqlDollar[7].objectName, Columns: sqlDollar[9].identifiers, Options: sqlDollar[11].viewOptions, Query: query, Replace: true, Persistence: PersistenceTemporary, Pos: sqlDollar[1].tok.pos}
 		}
 	case 961:
 		sqlDollar = sqlS[sqlpt-0 : sqlpt+1]
@@ -27315,17 +27315,17 @@ sqldefault:
 	case 1218:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
-			sqlVAL.routineAttribute = RoutineAttribute{Kind: "window", Pos: sqlDollar[1].tok.pos}
+			sqlVAL.routineAttribute = RoutineAttribute{Kind: RoutineAttributeKindWindow, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1219:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.routineAttribute = RoutineAttribute{Kind: "leakproof", Value: "false", Pos: sqlDollar[1].tok.pos}
+			sqlVAL.routineAttribute = RoutineAttribute{Kind: RoutineAttributeKindLeakproof, Value: "false", Pos: sqlDollar[1].tok.pos}
 		}
 	case 1220:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.routineAttribute = RoutineAttribute{Kind: "support", Pos: sqlDollar[1].tok.pos}
+			sqlVAL.routineAttribute = RoutineAttribute{Kind: RoutineAttributeKindSupport, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1221:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
@@ -27391,7 +27391,7 @@ sqldefault:
 	case 1230:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.routineAttribute = RoutineAttribute{Kind: "transform", Transform: &RoutineTransformClause{Types: sqlDollar[2].types}, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.routineAttribute = RoutineAttribute{Kind: RoutineAttributeKindTransform, Transform: &RoutineTransformClause{Types: sqlDollar[2].types}, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1231:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
@@ -27406,42 +27406,42 @@ sqldefault:
 	case 1233:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
-			sqlVAL.routineAttribute = RoutineAttribute{Kind: sqlDollar[1].tok.text, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.routineAttribute = RoutineAttribute{Kind: RoutineAttributeKind(sqlDollar[1].tok.text), Pos: sqlDollar[1].tok.pos}
 		}
 	case 1234:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlVAL.routineAttribute = RoutineAttribute{Kind: "strict", Value: "false", Pos: sqlDollar[1].tok.pos}
+			sqlVAL.routineAttribute = RoutineAttribute{Kind: RoutineAttributeKindStrict, Value: "false", Pos: sqlDollar[1].tok.pos}
 		}
 	case 1235:
 		sqlDollar = sqlS[sqlpt-5 : sqlpt+1]
 		{
-			sqlVAL.routineAttribute = RoutineAttribute{Kind: "strict", Value: "true", Pos: sqlDollar[1].tok.pos}
+			sqlVAL.routineAttribute = RoutineAttribute{Kind: RoutineAttributeKindStrict, Value: "true", Pos: sqlDollar[1].tok.pos}
 		}
 	case 1236:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.routineAttribute = RoutineAttribute{Kind: "cost", Value: sqlDollar[2].tok.text, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.routineAttribute = RoutineAttribute{Kind: RoutineAttributeKindCost, Value: sqlDollar[2].tok.text, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1237:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.routineAttribute = RoutineAttribute{Kind: "rows", Value: sqlDollar[2].tok.text, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.routineAttribute = RoutineAttribute{Kind: RoutineAttributeKindRows, Value: sqlDollar[2].tok.text, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1238:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.routineAttribute = RoutineAttribute{Kind: "parallel", Value: sqlDollar[2].tok.text, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.routineAttribute = RoutineAttribute{Kind: RoutineAttributeKindParallel, Value: sqlDollar[2].tok.text, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1239:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.routineAttribute = RoutineAttribute{Kind: "security", Value: sqlDollar[2].tok.text, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.routineAttribute = RoutineAttribute{Kind: RoutineAttributeKindSecurity, Value: sqlDollar[2].tok.text, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1240:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqlVAL.routineAttribute = RoutineAttribute{Kind: "security", Value: sqlDollar[3].tok.text, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.routineAttribute = RoutineAttribute{Kind: RoutineAttributeKindSecurity, Value: sqlDollar[3].tok.text, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1241:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
@@ -27451,17 +27451,17 @@ sqldefault:
 	case 1242:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlVAL.routineAttribute = RoutineAttribute{Kind: "set", Setting: parsedSet(sqlDollar[2].settingName.identifier(), sqlDollar[4].settingValues, sqlDollar[1].tok.pos), Pos: sqlDollar[1].tok.pos}
+			sqlVAL.routineAttribute = RoutineAttribute{Kind: RoutineAttributeKindSet, Setting: parsedSet(sqlDollar[2].settingName.identifier(), sqlDollar[4].settingValues, sqlDollar[1].tok.pos), Pos: sqlDollar[1].tok.pos}
 		}
 	case 1243:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlVAL.routineAttribute = RoutineAttribute{Kind: "set", Setting: &Set{Name: sqlDollar[2].settingName.identifier(), Default: true, Pos: sqlDollar[1].tok.pos}, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.routineAttribute = RoutineAttribute{Kind: RoutineAttributeKindSet, Setting: &Set{Name: sqlDollar[2].settingName.identifier(), Default: true, Pos: sqlDollar[1].tok.pos}, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1244:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlVAL.routineAttribute = RoutineAttribute{Kind: "set", Setting: &Set{Name: sqlDollar[2].settingName.identifier(), FromCurrent: true, Pos: sqlDollar[1].tok.pos}, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.routineAttribute = RoutineAttribute{Kind: RoutineAttributeKindSet, Setting: &Set{Name: sqlDollar[2].settingName.identifier(), FromCurrent: true, Pos: sqlDollar[1].tok.pos}, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1245:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
@@ -27489,12 +27489,12 @@ sqldefault:
 	case 1248:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.routineAttributes = []RoutineAttribute{{Kind: "set", Setting: &Set{Name: sqlDollar[2].settingName.identifier(), Default: true, Pos: sqlDollar[1].tok.pos}, Pos: sqlDollar[1].tok.pos}}
+			sqlVAL.routineAttributes = []RoutineAttribute{{Kind: RoutineAttributeKindSet, Setting: &Set{Name: sqlDollar[2].settingName.identifier(), Default: true, Pos: sqlDollar[1].tok.pos}, Pos: sqlDollar[1].tok.pos}}
 		}
 	case 1249:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.routineAttributes = []RoutineAttribute{{Kind: "resetall", Pos: sqlDollar[1].tok.pos}}
+			sqlVAL.routineAttributes = []RoutineAttribute{{Kind: RoutineAttributeKindResetAll, Pos: sqlDollar[1].tok.pos}}
 		}
 	case 1250:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
@@ -27504,12 +27504,12 @@ sqldefault:
 	case 1251:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqlVAL.routineAttributes = append(sqlDollar[1].routineAttributes, RoutineAttribute{Kind: "set", Setting: &Set{Name: sqlDollar[3].settingName.identifier(), Default: true, Pos: sqlDollar[2].tok.pos}, Pos: sqlDollar[2].tok.pos})
+			sqlVAL.routineAttributes = append(sqlDollar[1].routineAttributes, RoutineAttribute{Kind: RoutineAttributeKindSet, Setting: &Set{Name: sqlDollar[3].settingName.identifier(), Default: true, Pos: sqlDollar[2].tok.pos}, Pos: sqlDollar[2].tok.pos})
 		}
 	case 1252:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqlVAL.routineAttributes = append(sqlDollar[1].routineAttributes, RoutineAttribute{Kind: "resetall", Pos: sqlDollar[2].tok.pos})
+			sqlVAL.routineAttributes = append(sqlDollar[1].routineAttributes, RoutineAttribute{Kind: RoutineAttributeKindResetAll, Pos: sqlDollar[2].tok.pos})
 		}
 	case 1253:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
@@ -29076,7 +29076,7 @@ sqldefault:
 	case 1548:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.routineParameter = &RoutineParameter{GrantRoutineArgument: GrantRoutineArgument{Mode: "table", Name: Identifier{Text: sqlDollar[1].tok.text, Pos: sqlDollar[1].tok.pos}, Type: sqlDollar[2].typ, Pos: sqlDollar[1].tok.pos}}
+			sqlVAL.routineParameter = &RoutineParameter{GrantRoutineArgument: GrantRoutineArgument{Mode: GrantRoutineArgumentModeTable, Name: Identifier{Text: sqlDollar[1].tok.text, Pos: sqlDollar[1].tok.pos}, Type: sqlDollar[2].typ, Pos: sqlDollar[1].tok.pos}}
 		}
 	case 1549:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
@@ -29227,57 +29227,57 @@ sqldefault:
 	case 1598:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlVAL.stmt = &DropRoutine{Kind: sqlDollar[2].tok.text, Targets: dropRoutineTargets(sqlDollar[3].grantRoutines), Mode: sqlDollar[4].dropMode, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &DropRoutine{Kind: DropRoutineKind(sqlDollar[2].tok.text), Targets: dropRoutineTargets(sqlDollar[3].grantRoutines), Mode: sqlDollar[4].dropMode, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1599:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.stmt = &DropRoutine{Kind: sqlDollar[2].tok.text, Targets: dropRoutineTargets(sqlDollar[5].grantRoutines), IfExists: true, Mode: sqlDollar[6].dropMode, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &DropRoutine{Kind: DropRoutineKind(sqlDollar[2].tok.text), Targets: dropRoutineTargets(sqlDollar[5].grantRoutines), IfExists: true, Mode: sqlDollar[6].dropMode, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1600:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlVAL.stmt = &DropRoutine{Kind: "aggregate", Targets: dropRoutineTargets(sqlDollar[3].grantRoutines), Mode: sqlDollar[4].dropMode, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &DropRoutine{Kind: DropRoutineKindAggregate, Targets: dropRoutineTargets(sqlDollar[3].grantRoutines), Mode: sqlDollar[4].dropMode, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1601:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.stmt = &DropRoutine{Kind: "aggregate", Targets: dropRoutineTargets(sqlDollar[5].grantRoutines), IfExists: true, Mode: sqlDollar[6].dropMode, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &DropRoutine{Kind: DropRoutineKindAggregate, Targets: dropRoutineTargets(sqlDollar[5].grantRoutines), IfExists: true, Mode: sqlDollar[6].dropMode, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1602:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterRoutine{Kind: sqlDollar[2].tok.text, Routine: routineUtilityTarget(sqlDollar[3].grantRoutine), Action: AlterRoutineActionRename, Target: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterRoutine{Kind: AlterRoutineKind(sqlDollar[2].tok.text), Routine: routineUtilityTarget(sqlDollar[3].grantRoutine), Action: AlterRoutineActionRename, Target: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1603:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterRoutine{Kind: sqlDollar[2].tok.text, Routine: routineUtilityTarget(sqlDollar[3].grantRoutine), Action: AlterRoutineActionSchema, Target: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterRoutine{Kind: AlterRoutineKind(sqlDollar[2].tok.text), Routine: routineUtilityTarget(sqlDollar[3].grantRoutine), Action: AlterRoutineActionSchema, Target: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1604:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterRoutine{Kind: sqlDollar[2].tok.text, Routine: routineUtilityTarget(sqlDollar[3].grantRoutine), Action: AlterRoutineActionAttributes, Attributes: sqlDollar[4].routineAttributes, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterRoutine{Kind: AlterRoutineKind(sqlDollar[2].tok.text), Routine: routineUtilityTarget(sqlDollar[3].grantRoutine), Action: AlterRoutineActionAttributes, Attributes: sqlDollar[4].routineAttributes, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1605:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterRoutine{Kind: sqlDollar[2].tok.text, Routine: routineUtilityTarget(sqlDollar[3].grantRoutine), Action: AlterRoutineActionOwner, Target: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, OwnerIdentity: sqlDollar[6].tok.keyword != nil && sqlDollar[6].tok.keyword.category == Reserved, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterRoutine{Kind: AlterRoutineKind(sqlDollar[2].tok.text), Routine: routineUtilityTarget(sqlDollar[3].grantRoutine), Action: AlterRoutineActionOwner, Target: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, OwnerIdentity: sqlDollar[6].tok.keyword != nil && sqlDollar[6].tok.keyword.category == Reserved, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1606:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterRoutine{Kind: "aggregate", Routine: routineUtilityTarget(sqlDollar[3].grantRoutine), Action: AlterRoutineActionRename, Target: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterRoutine{Kind: AlterRoutineKindAggregate, Routine: routineUtilityTarget(sqlDollar[3].grantRoutine), Action: AlterRoutineActionRename, Target: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1607:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterRoutine{Kind: "aggregate", Routine: routineUtilityTarget(sqlDollar[3].grantRoutine), Action: AlterRoutineActionSchema, Target: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterRoutine{Kind: AlterRoutineKindAggregate, Routine: routineUtilityTarget(sqlDollar[3].grantRoutine), Action: AlterRoutineActionSchema, Target: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1608:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterRoutine{Kind: "aggregate", Routine: routineUtilityTarget(sqlDollar[3].grantRoutine), Action: AlterRoutineActionOwner, Target: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, OwnerIdentity: sqlDollar[6].tok.keyword != nil && sqlDollar[6].tok.keyword.category == Reserved, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterRoutine{Kind: AlterRoutineKindAggregate, Routine: routineUtilityTarget(sqlDollar[3].grantRoutine), Action: AlterRoutineActionOwner, Target: Identifier{Text: sqlDollar[6].tok.text, Pos: sqlDollar[6].tok.pos}, OwnerIdentity: sqlDollar[6].tok.keyword != nil && sqlDollar[6].tok.keyword.category == Reserved, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1609:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
@@ -31043,7 +31043,7 @@ sqldefault:
 	case 1918:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterOwner{Kind: "table", Name: sqlDollar[3].alterTarget.Name, IfExists: sqlDollar[3].alterTarget.IfExists, Target: sqlDollar[6].roleSpec, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterOwner{Kind: AlterOwnerKindTable, Name: sqlDollar[3].alterTarget.Name, IfExists: sqlDollar[3].alterTarget.IfExists, Target: sqlDollar[6].roleSpec, Pos: sqlDollar[1].tok.pos}
 		}
 	case 1919:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
@@ -35154,12 +35154,12 @@ sqldefault:
 	case 2640:
 		sqlDollar = sqlS[sqlpt-5 : sqlpt+1]
 		{
-			sqlVAL.expr = JSONPredicateExpr{Child: sqlDollar[1].expr, Kind: sqlDollar[4].tok.text, Unique: sqlDollar[5].desc, Pos: sqlDollar[2].tok.pos}
+			sqlVAL.expr = JSONPredicateExpr{Child: sqlDollar[1].expr, Kind: JSONPredicateExprKind(sqlDollar[4].tok.text), Unique: sqlDollar[5].desc, Pos: sqlDollar[2].tok.pos}
 		}
 	case 2641:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.expr = JSONPredicateExpr{Child: sqlDollar[1].expr, Kind: sqlDollar[5].tok.text, Unique: sqlDollar[6].desc, Not: true, Pos: sqlDollar[2].tok.pos}
+			sqlVAL.expr = JSONPredicateExpr{Child: sqlDollar[1].expr, Kind: JSONPredicateExprKind(sqlDollar[5].tok.text), Unique: sqlDollar[6].desc, Not: true, Pos: sqlDollar[2].tok.pos}
 		}
 	case 2642:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
@@ -36285,12 +36285,12 @@ sqldefault:
 	case 2838:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.locking = RowLockClause{Mode: "FOR UPDATE", Pos: sqlDollar[1].tok.pos}
+			sqlVAL.locking = RowLockClause{Mode: RowLockClauseModeUpdate, Pos: sqlDollar[1].tok.pos}
 		}
 	case 2839:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.locking = RowLockClause{Mode: "FOR SHARE", Pos: sqlDollar[1].tok.pos}
+			sqlVAL.locking = RowLockClause{Mode: RowLockClauseModeShare, Pos: sqlDollar[1].tok.pos}
 		}
 	case 2840:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
@@ -36299,7 +36299,7 @@ sqldefault:
 				sqllex.(*lexer).syntax(sqlDollar[2].tok)
 				return 1
 			}
-			sqlVAL.locking = RowLockClause{Mode: "FOR KEY SHARE", Pos: sqlDollar[1].tok.pos}
+			sqlVAL.locking = RowLockClause{Mode: RowLockClauseModeKeyShare, Pos: sqlDollar[1].tok.pos}
 		}
 	case 2841:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
@@ -36308,7 +36308,7 @@ sqldefault:
 				sqllex.(*lexer).syntax(sqlDollar[3].tok)
 				return 1
 			}
-			sqlVAL.locking = RowLockClause{Mode: "FOR NO KEY UPDATE", Pos: sqlDollar[1].tok.pos}
+			sqlVAL.locking = RowLockClause{Mode: RowLockClauseModeNoKeyUpdate, Pos: sqlDollar[1].tok.pos}
 		}
 	case 2842:
 		sqlDollar = sqlS[sqlpt-0 : sqlpt+1]
@@ -37172,7 +37172,7 @@ sqldefault:
 		sqlDollar = sqlS[sqlpt-5 : sqlpt+1]
 		{
 			n := *sqlDollar[2].sqljson
-			n.Kind = sqlDollar[1].tok.text
+			n.Kind = SQLJSONExprKind(sqlDollar[1].tok.text)
 			n.Pos = sqlDollar[1].tok.pos
 			n.Absent = sqlDollar[3].jsonOptions.Absent
 			n.NullPos = sqlDollar[3].jsonOptions.NullPos
@@ -37184,7 +37184,7 @@ sqldefault:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
 			n := *sqlDollar[2].sqljson
-			n.Kind = sqlDollar[1].tok.text
+			n.Kind = SQLJSONExprKind(sqlDollar[1].tok.text)
 			n.Pos = sqlDollar[1].tok.pos
 			n.Absent = sqlDollar[3].jsonOptions.Absent
 			n.NullPos = sqlDollar[3].jsonOptions.NullPos
@@ -37196,7 +37196,7 @@ sqldefault:
 	case 2989:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqlVAL.expr = SQLJSONExpr{Kind: sqlDollar[1].tok.text, Pos: sqlDollar[1].tok.pos, Returning: sqlDollar[2].jsonOptions.Returning, Output: sqlDollar[2].jsonOptions.Output}
+			sqlVAL.expr = SQLJSONExpr{Kind: SQLJSONExprKind(sqlDollar[1].tok.text), Pos: sqlDollar[1].tok.pos, Returning: sqlDollar[2].jsonOptions.Returning, Output: sqlDollar[2].jsonOptions.Output}
 		}
 	case 2990:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
@@ -37216,13 +37216,13 @@ sqldefault:
 	case 2993:
 		sqlDollar = sqlS[sqlpt-5 : sqlpt+1]
 		{
-			sqlVAL.expr = SQLJSONExpr{Kind: sqlDollar[1].tok.text, Query: sqlDollar[2].selectStmt, Formats: []*JSONFormat{sqlDollar[3].jsonFormat}, Returning: sqlDollar[4].jsonOptions.Returning, Output: sqlDollar[4].jsonOptions.Output, Absent: true, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.expr = SQLJSONExpr{Kind: SQLJSONExprKind(sqlDollar[1].tok.text), Query: sqlDollar[2].selectStmt, Formats: []*JSONFormat{sqlDollar[3].jsonFormat}, Returning: sqlDollar[4].jsonOptions.Returning, Output: sqlDollar[4].jsonOptions.Output, Absent: true, Pos: sqlDollar[1].tok.pos}
 		}
 	case 2994:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
 			n := *sqlDollar[2].sqljson
-			n.Kind = sqlDollar[1].tok.text
+			n.Kind = SQLJSONExprKind(sqlDollar[1].tok.text)
 			n.Pos = sqlDollar[1].tok.pos
 			n.Unique = sqlDollar[3].desc
 			sqlVAL.expr = n
@@ -37230,13 +37230,13 @@ sqldefault:
 	case 2995:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqlVAL.expr = SQLJSONExpr{Kind: sqlDollar[1].tok.text, Args: []Expr{sqlDollar[2].expr}, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.expr = SQLJSONExpr{Kind: SQLJSONExprKind(sqlDollar[1].tok.text), Args: []Expr{sqlDollar[2].expr}, Pos: sqlDollar[1].tok.pos}
 		}
 	case 2996:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
 			n := *sqlDollar[2].sqljson
-			n.Kind = sqlDollar[1].tok.text
+			n.Kind = SQLJSONExprKind(sqlDollar[1].tok.text)
 			n.Pos = sqlDollar[1].tok.pos
 			n.Returning = sqlDollar[3].jsonOptions.Returning
 			n.Output = sqlDollar[3].jsonOptions.Output
@@ -37370,11 +37370,11 @@ sqldefault:
 				l.syntax(sqlDollar[9].tok)
 				return 1
 			}
-			if sqlDollar[1].tok.text == "json_exists" && sqlDollar[10].sqljsonQuery.Empty.Kind != "" {
+			if sqlDollar[1].tok.text == "json_exists" && sqlDollar[10].sqljsonQuery.Empty.Kind != SQLJSONBehaviorKindDefault {
 				l.syntax(lexeme{raw: "EMPTY", pos: sqlDollar[10].sqljsonQuery.Empty.BranchPos})
 				return 1
 			}
-			sqlVAL.expr = SQLJSONQueryExpr{Kind: sqlDollar[1].tok.text, Document: sqlDollar[2].expr, Input: sqlDollar[3].jsonFormat, Path: sqlDollar[5].expr, Passing: sqlDollar[6].sqljsonPassing, Returning: sqlDollar[7].jsonOptions.Returning, Output: sqlDollar[7].jsonOptions.Output, Wrapper: sqlDollar[8].tok.text, Quotes: sqlDollar[9].tok.text, Empty: sqlDollar[10].sqljsonQuery.Empty, Error: sqlDollar[10].sqljsonQuery.Error, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.expr = SQLJSONQueryExpr{Kind: SQLJSONQueryExprKind(sqlDollar[1].tok.text), Document: sqlDollar[2].expr, Input: sqlDollar[3].jsonFormat, Path: sqlDollar[5].expr, Passing: sqlDollar[6].sqljsonPassing, Returning: sqlDollar[7].jsonOptions.Returning, Output: sqlDollar[7].jsonOptions.Output, Wrapper: sqlDollar[8].tok.text, Quotes: sqlDollar[9].tok.text, Empty: sqlDollar[10].sqljsonQuery.Empty, Error: sqlDollar[10].sqljsonQuery.Error, Pos: sqlDollar[1].tok.pos}
 		}
 	case 3019:
 		sqlDollar = sqlS[sqlpt-0 : sqlpt+1]
@@ -37496,52 +37496,52 @@ sqldefault:
 	case 3040:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
-			sqlVAL.sqljsonBehavior = SQLJSONBehavior{Kind: sqlDollar[1].tok.text, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.sqljsonBehavior = SQLJSONBehavior{Kind: SQLJSONBehaviorKind(sqlDollar[1].tok.text), Pos: sqlDollar[1].tok.pos}
 		}
 	case 3041:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
-			sqlVAL.sqljsonBehavior = SQLJSONBehavior{Kind: sqlDollar[1].tok.text, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.sqljsonBehavior = SQLJSONBehavior{Kind: SQLJSONBehaviorKind(sqlDollar[1].tok.text), Pos: sqlDollar[1].tok.pos}
 		}
 	case 3042:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
-			sqlVAL.sqljsonBehavior = SQLJSONBehavior{Kind: sqlDollar[1].tok.text, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.sqljsonBehavior = SQLJSONBehavior{Kind: SQLJSONBehaviorKind(sqlDollar[1].tok.text), Pos: sqlDollar[1].tok.pos}
 		}
 	case 3043:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
-			sqlVAL.sqljsonBehavior = SQLJSONBehavior{Kind: sqlDollar[1].tok.text, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.sqljsonBehavior = SQLJSONBehavior{Kind: SQLJSONBehaviorKind(sqlDollar[1].tok.text), Pos: sqlDollar[1].tok.pos}
 		}
 	case 3044:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
-			sqlVAL.sqljsonBehavior = SQLJSONBehavior{Kind: "null", Pos: sqlDollar[1].tok.pos}
+			sqlVAL.sqljsonBehavior = SQLJSONBehavior{Kind: SQLJSONBehaviorKindNull, Pos: sqlDollar[1].tok.pos}
 		}
 	case 3045:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
-			sqlVAL.sqljsonBehavior = SQLJSONBehavior{Kind: "empty array", Pos: sqlDollar[1].tok.pos}
+			sqlVAL.sqljsonBehavior = SQLJSONBehavior{Kind: SQLJSONBehaviorKindEmptyArray, Pos: sqlDollar[1].tok.pos}
 		}
 	case 3046:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.sqljsonBehavior = SQLJSONBehavior{Kind: "empty array", Pos: sqlDollar[1].tok.pos}
+			sqlVAL.sqljsonBehavior = SQLJSONBehavior{Kind: SQLJSONBehaviorKindEmptyArray, Pos: sqlDollar[1].tok.pos}
 		}
 	case 3047:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.sqljsonBehavior = SQLJSONBehavior{Kind: "empty " + sqlDollar[2].tok.text, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.sqljsonBehavior = SQLJSONBehavior{Kind: SQLJSONBehaviorKind("empty " + sqlDollar[2].tok.text), Pos: sqlDollar[1].tok.pos}
 		}
 	case 3048:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
-			sqlVAL.sqljsonBehavior = SQLJSONBehavior{Kind: "error", Pos: sqlDollar[1].tok.pos}
+			sqlVAL.sqljsonBehavior = SQLJSONBehavior{Kind: SQLJSONBehaviorKindError, Pos: sqlDollar[1].tok.pos}
 		}
 	case 3049:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.sqljsonBehavior = SQLJSONBehavior{Kind: "default", Default: sqlDollar[2].expr, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.sqljsonBehavior = SQLJSONBehavior{Kind: SQLJSONBehaviorKindDefaultExpression, Default: sqlDollar[2].expr, Pos: sqlDollar[1].tok.pos}
 		}
 	case 3050:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
@@ -37662,7 +37662,7 @@ sqldefault:
 	case 3071:
 		sqlDollar = sqlS[sqlpt-10 : sqlpt+1]
 		{
-			if sqlDollar[9].sqljsonQuery.Empty.Kind != "" {
+			if sqlDollar[9].sqljsonQuery.Empty.Kind != SQLJSONBehaviorKindDefault {
 				sqllex.(*lexer).syntax(lexeme{raw: "EMPTY", pos: sqlDollar[9].sqljsonQuery.Empty.BranchPos})
 				return 1
 			}
@@ -37729,7 +37729,7 @@ sqldefault:
 	case 3082:
 		sqlDollar = sqlS[sqlpt-5 : sqlpt+1]
 		{
-			if sqlDollar[5].sqljsonQuery.Empty.Kind != "" {
+			if sqlDollar[5].sqljsonQuery.Empty.Kind != SQLJSONBehaviorKindDefault {
 				sqllex.(*lexer).syntax(lexeme{raw: "EMPTY", pos: sqlDollar[5].sqljsonQuery.Empty.BranchPos})
 				return 1
 			}
@@ -38439,62 +38439,62 @@ sqldefault:
 	case 3942:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.objectGrant = &ObjectGrant{Kind: "sequence", Relations: sqlDollar[2].objectNames}
+			sqlVAL.objectGrant = &ObjectGrant{Kind: ObjectGrantKindSequence, Relations: sqlDollar[2].objectNames}
 		}
 	case 3943:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.objectGrant = &ObjectGrant{Kind: "database", Relations: sqlDollar[2].objectNames}
+			sqlVAL.objectGrant = &ObjectGrant{Kind: ObjectGrantKindDatabase, Relations: sqlDollar[2].objectNames}
 		}
 	case 3944:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqlVAL.objectGrant = &ObjectGrant{Kind: "foreign server", Relations: sqlDollar[3].objectNames}
+			sqlVAL.objectGrant = &ObjectGrant{Kind: ObjectGrantKindForeignServer, Relations: sqlDollar[3].objectNames}
 		}
 	case 3945:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlVAL.objectGrant = &ObjectGrant{Kind: "foreign-data wrapper", Relations: sqlDollar[4].objectNames}
+			sqlVAL.objectGrant = &ObjectGrant{Kind: ObjectGrantKindForeignDataWrapper, Relations: sqlDollar[4].objectNames}
 		}
 	case 3946:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.objectGrant = &ObjectGrant{Kind: sqlDollar[1].tok.text, Routines: sqlDollar[2].grantRoutines}
+			sqlVAL.objectGrant = &ObjectGrant{Kind: ObjectGrantKind(sqlDollar[1].tok.text), Routines: sqlDollar[2].grantRoutines}
 		}
 	case 3947:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.objectGrant = &ObjectGrant{Kind: "schema", Relations: sqlDollar[2].objectNames}
+			sqlVAL.objectGrant = &ObjectGrant{Kind: ObjectGrantKindSchema, Relations: sqlDollar[2].objectNames}
 		}
 	case 3948:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.objectGrant = &ObjectGrant{Kind: "type", Relations: sqlDollar[2].objectNames}
+			sqlVAL.objectGrant = &ObjectGrant{Kind: ObjectGrantKindType, Relations: sqlDollar[2].objectNames}
 		}
 	case 3949:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.objectGrant = &ObjectGrant{Kind: "domain", Relations: sqlDollar[2].objectNames}
+			sqlVAL.objectGrant = &ObjectGrant{Kind: ObjectGrantKindDomain, Relations: sqlDollar[2].objectNames}
 		}
 	case 3950:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.objectGrant = &ObjectGrant{Kind: "tablespace", Relations: sqlDollar[2].objectNames}
+			sqlVAL.objectGrant = &ObjectGrant{Kind: ObjectGrantKindTablespace, Relations: sqlDollar[2].objectNames}
 		}
 	case 3951:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.objectGrant = &ObjectGrant{Kind: "parameter", Relations: sqlDollar[2].objectNames}
+			sqlVAL.objectGrant = &ObjectGrant{Kind: ObjectGrantKindParameter, Relations: sqlDollar[2].objectNames}
 		}
 	case 3952:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.objectGrant = &ObjectGrant{Kind: "language", Relations: sqlDollar[2].objectNames}
+			sqlVAL.objectGrant = &ObjectGrant{Kind: ObjectGrantKindLanguage, Relations: sqlDollar[2].objectNames}
 		}
 	case 3953:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqlVAL.objectGrant = &ObjectGrant{Kind: "large object", Relations: sqlDollar[3].objectNames}
+			sqlVAL.objectGrant = &ObjectGrant{Kind: ObjectGrantKindLargeObject, Relations: sqlDollar[3].objectNames}
 		}
 	case 3954:
 		sqlDollar = sqlS[sqlpt-5 : sqlpt+1]
@@ -38503,17 +38503,17 @@ sqldefault:
 				sqllex.(*lexer).syntax(sqlDollar[2].tok)
 				return 1
 			}
-			kind := ""
+			kind := ObjectGrantKindDefault
 			switch sqlDollar[2].tok.text {
 			case "tables":
 			case "sequences":
-				kind = "sequence"
+				kind = ObjectGrantKindSequence
 			case "functions":
-				kind = "function"
+				kind = ObjectGrantKindFunction
 			case "procedures":
-				kind = "procedure"
+				kind = ObjectGrantKindProcedure
 			case "routines":
-				kind = "routine"
+				kind = ObjectGrantKindRoutine
 			default:
 				sqllex.(*lexer).syntax(sqlDollar[2].tok)
 				return 1
@@ -38645,17 +38645,17 @@ sqldefault:
 	case 4004:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.grantRoutineArgument = &GrantRoutineArgument{Mode: sqlDollar[1].tok.text, Type: sqlDollar[2].typ, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.grantRoutineArgument = &GrantRoutineArgument{Mode: GrantRoutineArgumentMode(sqlDollar[1].tok.text), Type: sqlDollar[2].typ, Pos: sqlDollar[1].tok.pos}
 		}
 	case 4005:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqlVAL.grantRoutineArgument = &GrantRoutineArgument{Mode: sqlDollar[1].tok.text, Name: Identifier{Text: sqlDollar[2].tok.text, Pos: sqlDollar[2].tok.pos}, Type: sqlDollar[3].typ, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.grantRoutineArgument = &GrantRoutineArgument{Mode: GrantRoutineArgumentMode(sqlDollar[1].tok.text), Name: Identifier{Text: sqlDollar[2].tok.text, Pos: sqlDollar[2].tok.pos}, Type: sqlDollar[3].typ, Pos: sqlDollar[1].tok.pos}
 		}
 	case 4006:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqlVAL.grantRoutineArgument = &GrantRoutineArgument{Mode: sqlDollar[2].tok.text, Name: Identifier{Text: sqlDollar[1].tok.text, Pos: sqlDollar[1].tok.pos}, Type: sqlDollar[3].typ, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.grantRoutineArgument = &GrantRoutineArgument{Mode: GrantRoutineArgumentMode(sqlDollar[2].tok.text), Name: Identifier{Text: sqlDollar[1].tok.text, Pos: sqlDollar[1].tok.pos}, Type: sqlDollar[3].typ, Pos: sqlDollar[1].tok.pos}
 		}
 	case 4007:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
@@ -38757,27 +38757,27 @@ sqldefault:
 	case 4026:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlVAL.roleOptions = cell(sqlDollar[1].roleOptions.members("in", sqlDollar[2].tok, sqlDollar[4].roleSpecs))
+			sqlVAL.roleOptions = cell(sqlDollar[1].roleOptions.members(InitialRoleMembershipKindIn, sqlDollar[2].tok, sqlDollar[4].roleSpecs))
 		}
 	case 4027:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlVAL.roleOptions = cell(sqlDollar[1].roleOptions.members("in", sqlDollar[2].tok, sqlDollar[4].roleSpecs))
+			sqlVAL.roleOptions = cell(sqlDollar[1].roleOptions.members(InitialRoleMembershipKindIn, sqlDollar[2].tok, sqlDollar[4].roleSpecs))
 		}
 	case 4028:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqlVAL.roleOptions = cell(sqlDollar[1].roleOptions.members("role", sqlDollar[2].tok, sqlDollar[3].roleSpecs))
+			sqlVAL.roleOptions = cell(sqlDollar[1].roleOptions.members(InitialRoleMembershipKindRole, sqlDollar[2].tok, sqlDollar[3].roleSpecs))
 		}
 	case 4029:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqlVAL.roleOptions = cell(sqlDollar[1].roleOptions.members("role", sqlDollar[2].tok, sqlDollar[3].roleSpecs))
+			sqlVAL.roleOptions = cell(sqlDollar[1].roleOptions.members(InitialRoleMembershipKindRole, sqlDollar[2].tok, sqlDollar[3].roleSpecs))
 		}
 	case 4030:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqlVAL.roleOptions = cell(sqlDollar[1].roleOptions.members("admin", sqlDollar[2].tok, sqlDollar[3].roleSpecs))
+			sqlVAL.roleOptions = cell(sqlDollar[1].roleOptions.members(InitialRoleMembershipKindAdmin, sqlDollar[2].tok, sqlDollar[3].roleSpecs))
 		}
 	case 4031:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
@@ -38879,7 +38879,7 @@ sqldefault:
 	case 4052:
 		sqlDollar = sqlS[sqlpt-5 : sqlpt+1]
 		{
-			sqlVAL.stmt = &CreateRole{Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Kind: sqlDollar[2].tok.text, DefaultLogin: sqlDollar[2].tok.text == "user", Options: *sqlDollar[5].roleOptions}
+			sqlVAL.stmt = &CreateRole{Name: Identifier{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}, Kind: CreateRoleKind(sqlDollar[2].tok.text), DefaultLogin: sqlDollar[2].tok.text == "user", Options: *sqlDollar[5].roleOptions}
 		}
 	case 4057:
 		sqlDollar = sqlS[sqlpt-5 : sqlpt+1]
@@ -39241,147 +39241,147 @@ sqldefault:
 	case 4132:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: sqlDollar[1].tok.text, Routine: sqlDollar[2].grantRoutine}
+			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: ExtensionMemberTargetKind(sqlDollar[1].tok.text), Routine: sqlDollar[2].grantRoutine}
 		}
 	case 4133:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: "aggregate", Routine: sqlDollar[2].grantRoutine}
+			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: ExtensionMemberTargetKindAggregate, Routine: sqlDollar[2].grantRoutine}
 		}
 	case 4134:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: "type", Type: standaloneType(sqlDollar[2].typ)}
+			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: ExtensionMemberTargetKindType, Type: standaloneType(sqlDollar[2].typ)}
 		}
 	case 4135:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: "domain", Type: standaloneType(sqlDollar[2].typ)}
+			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: ExtensionMemberTargetKindDomain, Type: standaloneType(sqlDollar[2].typ)}
 		}
 	case 4136:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: "table", Name: sqlDollar[2].objectName}
+			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: ExtensionMemberTargetKindTable, Name: sqlDollar[2].objectName}
 		}
 	case 4137:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: "foreign table", Name: sqlDollar[3].objectName}
+			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: ExtensionMemberTargetKindForeignTable, Name: sqlDollar[3].objectName}
 		}
 	case 4138:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: "view", Name: sqlDollar[2].objectName}
+			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: ExtensionMemberTargetKindView, Name: sqlDollar[2].objectName}
 		}
 	case 4139:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: "materialized view", Name: sqlDollar[3].objectName}
+			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: ExtensionMemberTargetKindMaterializedView, Name: sqlDollar[3].objectName}
 		}
 	case 4140:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: "sequence", Name: sqlDollar[2].objectName}
+			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: ExtensionMemberTargetKindSequence, Name: sqlDollar[2].objectName}
 		}
 	case 4141:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: "operator", Operator: *sqlDollar[2].operatorSignature}
+			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: ExtensionMemberTargetKindOperator, Operator: *sqlDollar[2].operatorSignature}
 		}
 	case 4142:
 		sqlDollar = sqlS[sqlpt-5 : sqlpt+1]
 		{
-			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: "operator class", Name: sqlDollar[3].objectName, Method: Identifier{Text: sqlDollar[5].tok.text, Pos: sqlDollar[5].tok.pos}}
+			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: ExtensionMemberTargetKindOperatorClass, Name: sqlDollar[3].objectName, Method: Identifier{Text: sqlDollar[5].tok.text, Pos: sqlDollar[5].tok.pos}}
 		}
 	case 4143:
 		sqlDollar = sqlS[sqlpt-5 : sqlpt+1]
 		{
-			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: "operator family", Name: sqlDollar[3].objectName, Method: Identifier{Text: sqlDollar[5].tok.text, Pos: sqlDollar[5].tok.pos}}
+			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: ExtensionMemberTargetKindOperatorFamily, Name: sqlDollar[3].objectName, Method: Identifier{Text: sqlDollar[5].tok.text, Pos: sqlDollar[5].tok.pos}}
 		}
 	case 4144:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: "text search " + sqlDollar[3].tok.text, Name: sqlDollar[4].objectName}
+			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: ExtensionMemberTargetKind("text search " + sqlDollar[3].tok.text), Name: sqlDollar[4].objectName}
 		}
 	case 4145:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: "collation", Name: sqlDollar[2].objectName}
+			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: ExtensionMemberTargetKindCollation, Name: sqlDollar[2].objectName}
 		}
 	case 4146:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: "conversion", Name: sqlDollar[2].objectName}
+			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: ExtensionMemberTargetKindConversion, Name: sqlDollar[2].objectName}
 		}
 	case 4147:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: "schema", Name: ObjectName{Parts: []Identifier{{Text: sqlDollar[2].tok.text, Pos: sqlDollar[2].tok.pos}}}}
+			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: ExtensionMemberTargetKindSchema, Name: ObjectName{Parts: []Identifier{{Text: sqlDollar[2].tok.text, Pos: sqlDollar[2].tok.pos}}}}
 		}
 	case 4148:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: "language", Name: ObjectName{Parts: []Identifier{{Text: sqlDollar[2].tok.text, Pos: sqlDollar[2].tok.pos}}}}
+			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: ExtensionMemberTargetKindLanguage, Name: ObjectName{Parts: []Identifier{{Text: sqlDollar[2].tok.text, Pos: sqlDollar[2].tok.pos}}}}
 		}
 	case 4149:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: "language", Name: ObjectName{Parts: []Identifier{{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}}}}
+			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: ExtensionMemberTargetKindLanguage, Name: ObjectName{Parts: []Identifier{{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}}}}
 		}
 	case 4150:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: "access method", Name: ObjectName{Parts: []Identifier{{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}}}}
+			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: ExtensionMemberTargetKindAccessMethod, Name: ObjectName{Parts: []Identifier{{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}}}}
 		}
 	case 4151:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: "event trigger", Name: ObjectName{Parts: []Identifier{{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}}}}
+			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: ExtensionMemberTargetKindEventTrigger, Name: ObjectName{Parts: []Identifier{{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}}}}
 		}
 	case 4152:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: "foreign-data wrapper", Name: ObjectName{Parts: []Identifier{{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}}}}
+			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: ExtensionMemberTargetKindForeignDataWrapper, Name: ObjectName{Parts: []Identifier{{Text: sqlDollar[4].tok.text, Pos: sqlDollar[4].tok.pos}}}}
 		}
 	case 4153:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: "server", Name: ObjectName{Parts: []Identifier{{Text: sqlDollar[2].tok.text, Pos: sqlDollar[2].tok.pos}}}}
+			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: ExtensionMemberTargetKindServer, Name: ObjectName{Parts: []Identifier{{Text: sqlDollar[2].tok.text, Pos: sqlDollar[2].tok.pos}}}}
 		}
 	case 4154:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: "cast", Type: standaloneType(sqlDollar[3].typ), TargetType: standaloneType(sqlDollar[5].typ)}
+			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: ExtensionMemberTargetKindCast, Type: standaloneType(sqlDollar[3].typ), TargetType: standaloneType(sqlDollar[5].typ)}
 		}
 	case 4155:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: "invalid"}
+			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: ExtensionMemberTargetKindInvalid}
 		}
 	case 4156:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: "invalid"}
+			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: ExtensionMemberTargetKindInvalid}
 		}
 	case 4157:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: "invalid"}
+			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: ExtensionMemberTargetKindInvalid}
 		}
 	case 4158:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: "invalid"}
+			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: ExtensionMemberTargetKindInvalid}
 		}
 	case 4159:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: "invalid"}
+			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: ExtensionMemberTargetKindInvalid}
 		}
 	case 4160:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
-			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: "invalid"}
+			sqlVAL.extensionMember = ExtensionMemberTarget{Kind: ExtensionMemberTargetKindInvalid}
 		}
 	case 4161:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
@@ -39440,32 +39440,32 @@ sqldefault:
 	case 4171:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterOwner{Kind: "type", Name: sqlDollar[3].objectName, Target: sqlDollar[6].roleSpec, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterOwner{Kind: AlterOwnerKindType, Name: sqlDollar[3].objectName, Target: sqlDollar[6].roleSpec, Pos: sqlDollar[1].tok.pos}
 		}
 	case 4172:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterOwner{Kind: "domain", Name: sqlDollar[3].objectName, Target: sqlDollar[6].roleSpec, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterOwner{Kind: AlterOwnerKindDomain, Name: sqlDollar[3].objectName, Target: sqlDollar[6].roleSpec, Pos: sqlDollar[1].tok.pos}
 		}
 	case 4173:
 		sqlDollar = sqlS[sqlpt-5 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterOwner{Kind: "statistics", Name: sqlDollar[2].objectName, Target: sqlDollar[5].roleSpec, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterOwner{Kind: AlterOwnerKindStatistics, Name: sqlDollar[2].objectName, Target: sqlDollar[5].roleSpec, Pos: sqlDollar[1].tok.pos}
 		}
 	case 4174:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterOwner{Kind: "database", Name: ObjectName{Parts: []Identifier{{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}}}, Target: sqlDollar[6].roleSpec, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterOwner{Kind: AlterOwnerKindDatabase, Name: ObjectName{Parts: []Identifier{{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}}}, Target: sqlDollar[6].roleSpec, Pos: sqlDollar[1].tok.pos}
 		}
 	case 4175:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterOwner{Kind: "tablespace", Name: ObjectName{Parts: []Identifier{{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}}}, Target: sqlDollar[6].roleSpec, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterOwner{Kind: AlterOwnerKindTablespace, Name: ObjectName{Parts: []Identifier{{Text: sqlDollar[3].tok.text, Pos: sqlDollar[3].tok.pos}}}, Target: sqlDollar[6].roleSpec, Pos: sqlDollar[1].tok.pos}
 		}
 	case 4176:
 		sqlDollar = sqlS[sqlpt-7 : sqlpt+1]
 		{
-			sqlVAL.stmt = &AlterOwner{Kind: "large object", Number: ownershipNumber(sqlDollar[4].tok), Target: sqlDollar[7].roleSpec, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.stmt = &AlterOwner{Kind: AlterOwnerKindLargeObject, Number: ownershipNumber(sqlDollar[4].tok), Target: sqlDollar[7].roleSpec, Pos: sqlDollar[1].tok.pos}
 		}
 	case 4177:
 		sqlDollar = sqlS[sqlpt-6 : sqlpt+1]
@@ -39609,26 +39609,26 @@ sqldefault:
 		{
 			sqlVAL.foreignDDL = sqlDollar[1].foreignDDL
 			n := sqlDollar[3].objectName
-			sqlVAL.foreignDDL.Support = append(sqlVAL.foreignDDL.Support, ForeignSupportOption{Kind: "handler", Function: &n, Pos: sqlDollar[2].tok.pos})
+			sqlVAL.foreignDDL.Support = append(sqlVAL.foreignDDL.Support, ForeignSupportOption{Kind: ForeignSupportOptionKindHandler, Function: &n, Pos: sqlDollar[2].tok.pos})
 		}
 	case 4205:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
 			sqlVAL.foreignDDL = sqlDollar[1].foreignDDL
-			sqlVAL.foreignDDL.Support = append(sqlVAL.foreignDDL.Support, ForeignSupportOption{Kind: "handler", Pos: sqlDollar[2].tok.pos})
+			sqlVAL.foreignDDL.Support = append(sqlVAL.foreignDDL.Support, ForeignSupportOption{Kind: ForeignSupportOptionKindHandler, Pos: sqlDollar[2].tok.pos})
 		}
 	case 4206:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
 			sqlVAL.foreignDDL = sqlDollar[1].foreignDDL
 			n := sqlDollar[3].objectName
-			sqlVAL.foreignDDL.Support = append(sqlVAL.foreignDDL.Support, ForeignSupportOption{Kind: "validator", Function: &n, Pos: sqlDollar[2].tok.pos})
+			sqlVAL.foreignDDL.Support = append(sqlVAL.foreignDDL.Support, ForeignSupportOption{Kind: ForeignSupportOptionKindValidator, Function: &n, Pos: sqlDollar[2].tok.pos})
 		}
 	case 4207:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
 			sqlVAL.foreignDDL = sqlDollar[1].foreignDDL
-			sqlVAL.foreignDDL.Support = append(sqlVAL.foreignDDL.Support, ForeignSupportOption{Kind: "validator", Pos: sqlDollar[2].tok.pos})
+			sqlVAL.foreignDDL.Support = append(sqlVAL.foreignDDL.Support, ForeignSupportOption{Kind: ForeignSupportOptionKindValidator, Pos: sqlDollar[2].tok.pos})
 		}
 	case 4208:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
@@ -39681,22 +39681,22 @@ sqldefault:
 	case 4216:
 		sqlDollar = sqlS[sqlpt-10 : sqlpt+1]
 		{
-			sqlVAL.foreignDDL = &ForeignDDL{Action: "create", Kind: "table", Name: sqlDollar[4].objectName, Table: &CreateTable{Name: sqlDollar[4].objectName, Elements: sqlDollar[6].foreignElements.elements, Parents: sqlDollar[8].objectNames, Pos: sqlDollar[1].tok.pos, Persistence: "logged"}, ColumnOptions: sqlDollar[6].foreignElements.options, Server: Identifier{Text: sqlDollar[10].tok.text, Pos: sqlDollar[10].tok.pos}, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.foreignDDL = &ForeignDDL{Action: "create", Kind: "table", Name: sqlDollar[4].objectName, Table: &CreateTable{Name: sqlDollar[4].objectName, Elements: sqlDollar[6].foreignElements.elements, Parents: sqlDollar[8].objectNames, Pos: sqlDollar[1].tok.pos, Persistence: PersistencePermanent}, ColumnOptions: sqlDollar[6].foreignElements.options, Server: Identifier{Text: sqlDollar[10].tok.text, Pos: sqlDollar[10].tok.pos}, Pos: sqlDollar[1].tok.pos}
 		}
 	case 4217:
 		sqlDollar = sqlS[sqlpt-13 : sqlpt+1]
 		{
-			sqlVAL.foreignDDL = &ForeignDDL{Action: "create", Kind: "table", Name: sqlDollar[7].objectName, Table: &CreateTable{Name: sqlDollar[7].objectName, Elements: sqlDollar[9].foreignElements.elements, Parents: sqlDollar[11].objectNames, Pos: sqlDollar[1].tok.pos, Persistence: "logged", IfNotExists: true}, ColumnOptions: sqlDollar[9].foreignElements.options, Server: Identifier{Text: sqlDollar[13].tok.text, Pos: sqlDollar[13].tok.pos}, IfNotExists: true, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.foreignDDL = &ForeignDDL{Action: "create", Kind: "table", Name: sqlDollar[7].objectName, Table: &CreateTable{Name: sqlDollar[7].objectName, Elements: sqlDollar[9].foreignElements.elements, Parents: sqlDollar[11].objectNames, Pos: sqlDollar[1].tok.pos, Persistence: PersistencePermanent, IfNotExists: true}, ColumnOptions: sqlDollar[9].foreignElements.options, Server: Identifier{Text: sqlDollar[13].tok.text, Pos: sqlDollar[13].tok.pos}, IfNotExists: true, Pos: sqlDollar[1].tok.pos}
 		}
 	case 4218:
 		sqlDollar = sqlS[sqlpt-11 : sqlpt+1]
 		{
-			sqlVAL.foreignDDL = &ForeignDDL{Action: "create", Kind: "table", Name: sqlDollar[4].objectName, Table: &CreateTable{Name: sqlDollar[4].objectName, Elements: sqlDollar[8].elements, PartitionOf: &PartitionParent{Name: sqlDollar[7].objectName, Bound: *sqlDollar[9].partitionBound, Pos: sqlDollar[5].tok.pos}, Pos: sqlDollar[1].tok.pos, Persistence: "logged"}, Server: Identifier{Text: sqlDollar[11].tok.text, Pos: sqlDollar[11].tok.pos}, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.foreignDDL = &ForeignDDL{Action: "create", Kind: "table", Name: sqlDollar[4].objectName, Table: &CreateTable{Name: sqlDollar[4].objectName, Elements: sqlDollar[8].elements, PartitionOf: &PartitionParent{Name: sqlDollar[7].objectName, Bound: *sqlDollar[9].partitionBound, Pos: sqlDollar[5].tok.pos}, Pos: sqlDollar[1].tok.pos, Persistence: PersistencePermanent}, Server: Identifier{Text: sqlDollar[11].tok.text, Pos: sqlDollar[11].tok.pos}, Pos: sqlDollar[1].tok.pos}
 		}
 	case 4219:
 		sqlDollar = sqlS[sqlpt-14 : sqlpt+1]
 		{
-			sqlVAL.foreignDDL = &ForeignDDL{Action: "create", Kind: "table", Name: sqlDollar[7].objectName, Table: &CreateTable{Name: sqlDollar[7].objectName, Elements: sqlDollar[11].elements, PartitionOf: &PartitionParent{Name: sqlDollar[10].objectName, Bound: *sqlDollar[12].partitionBound, Pos: sqlDollar[8].tok.pos}, Pos: sqlDollar[1].tok.pos, Persistence: "logged", IfNotExists: true}, Server: Identifier{Text: sqlDollar[14].tok.text, Pos: sqlDollar[14].tok.pos}, IfNotExists: true, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.foreignDDL = &ForeignDDL{Action: "create", Kind: "table", Name: sqlDollar[7].objectName, Table: &CreateTable{Name: sqlDollar[7].objectName, Elements: sqlDollar[11].elements, PartitionOf: &PartitionParent{Name: sqlDollar[10].objectName, Bound: *sqlDollar[12].partitionBound, Pos: sqlDollar[8].tok.pos}, Pos: sqlDollar[1].tok.pos, Persistence: PersistencePermanent, IfNotExists: true}, Server: Identifier{Text: sqlDollar[14].tok.text, Pos: sqlDollar[14].tok.pos}, IfNotExists: true, Pos: sqlDollar[1].tok.pos}
 		}
 	case 4220:
 		sqlDollar = sqlS[sqlpt-0 : sqlpt+1]
@@ -39778,26 +39778,26 @@ sqldefault:
 		{
 			sqlVAL.foreignDDL = sqlDollar[1].foreignDDL
 			n := sqlDollar[3].objectName
-			sqlVAL.foreignDDL.Support = append(sqlVAL.foreignDDL.Support, ForeignSupportOption{Kind: "handler", Function: &n, Pos: sqlDollar[2].tok.pos})
+			sqlVAL.foreignDDL.Support = append(sqlVAL.foreignDDL.Support, ForeignSupportOption{Kind: ForeignSupportOptionKindHandler, Function: &n, Pos: sqlDollar[2].tok.pos})
 		}
 	case 4236:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
 			sqlVAL.foreignDDL = sqlDollar[1].foreignDDL
-			sqlVAL.foreignDDL.Support = append(sqlVAL.foreignDDL.Support, ForeignSupportOption{Kind: "handler", Pos: sqlDollar[2].tok.pos})
+			sqlVAL.foreignDDL.Support = append(sqlVAL.foreignDDL.Support, ForeignSupportOption{Kind: ForeignSupportOptionKindHandler, Pos: sqlDollar[2].tok.pos})
 		}
 	case 4237:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
 			sqlVAL.foreignDDL = sqlDollar[1].foreignDDL
 			n := sqlDollar[3].objectName
-			sqlVAL.foreignDDL.Support = append(sqlVAL.foreignDDL.Support, ForeignSupportOption{Kind: "validator", Function: &n, Pos: sqlDollar[2].tok.pos})
+			sqlVAL.foreignDDL.Support = append(sqlVAL.foreignDDL.Support, ForeignSupportOption{Kind: ForeignSupportOptionKindValidator, Function: &n, Pos: sqlDollar[2].tok.pos})
 		}
 	case 4238:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
 			sqlVAL.foreignDDL = sqlDollar[1].foreignDDL
-			sqlVAL.foreignDDL.Support = append(sqlVAL.foreignDDL.Support, ForeignSupportOption{Kind: "validator", Pos: sqlDollar[2].tok.pos})
+			sqlVAL.foreignDDL.Support = append(sqlVAL.foreignDDL.Support, ForeignSupportOption{Kind: ForeignSupportOptionKindValidator, Pos: sqlDollar[2].tok.pos})
 		}
 	case 4239:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]

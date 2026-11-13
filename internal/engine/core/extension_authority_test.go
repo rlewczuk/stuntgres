@@ -18,7 +18,7 @@ import (
 )
 
 func extensionUnitGrant(name string, role string) *parser.ObjectGrant {
-	return &parser.ObjectGrant{Kind: "database", Privileges: []parser.GrantPrivilege{{Name: "create"}}, Relations: []parser.ObjectName{{Parts: []parser.Identifier{{Text: name}}}}, Grantees: []parser.GrantGrantee{{Role: parser.RoleSpec{Name: role}}}}
+	return &parser.ObjectGrant{Kind: parser.ObjectGrantKindDatabase, Privileges: []parser.GrantPrivilege{{Name: "create"}}, Relations: []parser.ObjectName{{Parts: []parser.Identifier{{Text: name}}}}, Grantees: []parser.GrantGrantee{{Role: parser.RoleSpec{Name: role}}}}
 }
 
 func TestExtensionSchemaACL(t *testing.T) {

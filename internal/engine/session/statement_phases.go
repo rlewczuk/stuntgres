@@ -77,7 +77,7 @@ func DescribeBeforeSnapshot(stmt parser.Statement) DescribeClass {
 	case *parser.CreateCollation, *parser.AlterCollation, *parser.DropCollation:
 		return DescribeOperation
 	case *parser.AlterOwner:
-		if s.Kind == "domain" || s.Kind == "statistics" || s.Kind == "tablespace" {
+		if s.Kind == parser.AlterOwnerKindDomain || s.Kind == parser.AlterOwnerKindStatistics || s.Kind == parser.AlterOwnerKindTablespace {
 			return DescribeOperation
 		}
 	case *parser.CreateTransform, *parser.DropTransform:

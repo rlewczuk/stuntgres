@@ -307,7 +307,7 @@ func TestInheritanceGenerationDeclarationProvenance(t *testing.T) {
 		child := inheritanceUnitRelation(e, "c", 22001, "g")
 		b := analyze.Binding{Create: analyze.CreateTableBinding{Inheritance: []analyze.InheritanceInput{{Source: parent}}, LocalColumns: map[string]bool{"g": true}, Declarations: make([]analyze.ColumnDeclaration, 1)}}
 		if explicit {
-			b.Create.Declarations[0].Generation = &parser.GenerationDefinition{Kind: "stored"}
+			b.Create.Declarations[0].Generation = &parser.GenerationDefinition{Kind: parser.GenerationDefinitionKindStored}
 		}
 		if err := table.StageInheritance(tablecmds.TableHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: e.BeginCatalogStage(view)}}, auth, child, b); err != nil {
 			t.Fatal(err)

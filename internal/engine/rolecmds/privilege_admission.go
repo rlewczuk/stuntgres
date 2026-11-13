@@ -85,7 +85,7 @@ func admitObjectGrant(s *core.StatementScope, req role.GrantRequest, statement *
 				Schema:  "pg_catalog", Table: "pg_parameter_acl", Constraint: "pg_parameter_acl_parname_index"}
 		}
 	}
-	if statement.Kind == "" || statement.Kind == "sequence" {
+	if statement.Kind == parser.ObjectGrantKindDefault || statement.Kind == parser.ObjectGrantKindSequence {
 		for i, name := range statement.Relations {
 			descriptor, err := admitGrantRelation(s, name, targets[i])
 			if err != nil {

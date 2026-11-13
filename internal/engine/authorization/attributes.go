@@ -186,18 +186,18 @@ func AttributeCandidate(ctx context.Context, r Read, state RoleState, actor, d R
 	}
 	candidate := Read{r.owner, &n, r.databaseOwner}
 	ownedEdges := !actor.Superuser
-	for _, kind := range [...]string{"in", "role", "admin"} {
+	for _, kind := range [...]parser.InitialRoleMembershipKind{parser.InitialRoleMembershipKindIn, parser.InitialRoleMembershipKindRole, parser.InitialRoleMembershipKindAdmin} {
 		for _, option := range create.Options.InitialMemberships {
 			if option.Kind != kind {
 				continue
 			}
 			newSpec := parser.RoleSpec{Name: d.Name, Pos: create.Name.Pos}
 			mutation := &parser.RoleMembership{Targets: []parser.RoleSpec{newSpec}, Members: option.Members}
-			if kind == "in" {
+			if kind == parser.InitialRoleMembershipKindIn {
 				mutation.Targets = option.Members
 				mutation.Members = []parser.RoleSpec{newSpec}
 			}
-			if kind == "admin" {
+			if kind == parser.InitialRoleMembershipKindAdmin {
 				mutation.Options = []parser.MembershipOption{{Name: "admin", Value: true}}
 			}
 			edges, updated, err := planMembership(ctx, candidate, state, mutation, ownedEdges, notices, noticeEligible, warningEligible)

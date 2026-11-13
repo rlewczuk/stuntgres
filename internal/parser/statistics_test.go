@@ -19,7 +19,7 @@ func TestStatisticsAlterParser(t *testing.T) {
 				t.Fatal(statements, err)
 			}
 			raw, ok := statements[0].(*AlterOwner)
-			if !ok || raw.Kind != "statistics" || len(raw.Name.Parts) != 2 || raw.Name.Parts[0].Text != "schema" || raw.Name.Parts[1].Text != "statistics" || raw.Pos.Character != utf8.RuneCountInString(prefix)+1 {
+			if !ok || raw.Kind != AlterOwnerKindStatistics || len(raw.Name.Parts) != 2 || raw.Name.Parts[0].Text != "schema" || raw.Name.Parts[1].Text != "statistics" || raw.Pos.Character != utf8.RuneCountInString(prefix)+1 {
 				t.Fatal("ordinary AST lost identity/position", raw)
 			}
 			if operand == `"recipient"` && raw.Target.Name != "recipient" {

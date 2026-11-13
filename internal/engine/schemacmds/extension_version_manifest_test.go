@@ -36,7 +36,7 @@ func extensionVersionUnitInstalled(t *testing.T, version string) (*core.Engine, 
 }
 func extensionVersionUnitRevoke(t *testing.T, e *core.Engine, op *session.Operation) {
 	t.Helper()
-	s := &parser.ObjectGrant{Kind: "function", Revoke: true, Privileges: []parser.GrantPrivilege{{Name: "execute"}}, Grantees: []parser.GrantGrantee{{Public: true}}, Routines: []parser.GrantRoutineTarget{{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "public"}, {Text: "levenshtein"}}}, SignatureSpecified: true, Arguments: []parser.GrantRoutineArgument{{Type: parser.TypeName{Name: "text"}}, {Type: parser.TypeName{Name: "text"}}}}}}
+	s := &parser.ObjectGrant{Kind: parser.ObjectGrantKindFunction, Revoke: true, Privileges: []parser.GrantPrivilege{{Name: "execute"}}, Grantees: []parser.GrantGrantee{{Public: true}}, Routines: []parser.GrantRoutineTarget{{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "public"}, {Text: "levenshtein"}}}, SignatureSpecified: true, Arguments: []parser.GrantRoutineArgument{{Type: parser.TypeName{Name: "text"}}, {Type: parser.TypeName{Name: "text"}}}}}}
 	if err := extensionUnitExecute(t, e, op, s); err != nil {
 		t.Fatal(err)
 	}

@@ -29,21 +29,22 @@ func TestObjectGrantGrammar(t *testing.T) {
 
 func TestObjectGrantRoutineSignatureGrammar(t *testing.T) {
 	for _, test := range []struct {
-		input, mode, name, typ string
-		bounds                 []int32
-		quoted                 bool
+		input, name, typ string
+		mode             GrantRoutineArgumentMode
+		bounds           []int32
+		quoted           bool
 	}{
 		{input: "INTEGER", typ: "integer"},
 		{input: "DOUBLE PRECISION", typ: "double precision"},
 		{input: "CHARACTER VARYING(5)", typ: "character varying"},
 		{input: "CHAR VARYING(5)", typ: "character varying"},
 		{input: "BIT VARYING(5)", typ: "bit varying"},
-		{input: "IN value INTEGER", mode: "in", name: "value", typ: "integer"},
-		{input: "value IN DOUBLE PRECISION", mode: "in", name: "value", typ: "double precision"},
-		{input: "OUT value TEXT", mode: "out", name: "value", typ: "text"},
-		{input: "INOUT value INTEGER[]", mode: "inout", name: "value", typ: "integer", bounds: []int32{0}},
-		{input: "IN OUT value INTEGER ARRAY[4][]", mode: "inout", name: "value", typ: "integer", bounds: []int32{4, 0}},
-		{input: `VARIADIC "out" INTEGER[]`, mode: "variadic", name: "out", typ: "integer", bounds: []int32{0}},
+		{input: "IN value INTEGER", mode: GrantRoutineArgumentModeIn, name: "value", typ: "integer"},
+		{input: "value IN DOUBLE PRECISION", mode: GrantRoutineArgumentModeIn, name: "value", typ: "double precision"},
+		{input: "OUT value TEXT", mode: GrantRoutineArgumentModeOut, name: "value", typ: "text"},
+		{input: "INOUT value INTEGER[]", mode: GrantRoutineArgumentModeInOut, name: "value", typ: "integer", bounds: []int32{0}},
+		{input: "IN OUT value INTEGER ARRAY[4][]", mode: GrantRoutineArgumentModeInOut, name: "value", typ: "integer", bounds: []int32{4, 0}},
+		{input: `VARIADIC "out" INTEGER[]`, mode: GrantRoutineArgumentModeVariadic, name: "out", typ: "integer", bounds: []int32{0}},
 		{input: `"Arg" "Mixed"[]`, name: "Arg", typ: "Mixed", bounds: []int32{0}, quoted: true},
 	} {
 		t.Run(test.input, func(t *testing.T) {
@@ -155,7 +156,7 @@ func TestObjectRevokeGrammar(t *testing.T) {
 		t.Fatal(statements, err)
 	}
 	revoke := statements[0].(*ObjectGrant)
-	if !revoke.Revoke || !revoke.OptionOnly || !revoke.Cascade || revoke.GrantOption || revoke.Kind != "" || len(revoke.Privileges) != 3 || len(revoke.Relations) != 2 || len(revoke.Grantees) != 3 || !revoke.Grantees[0].Public || revoke.Grantees[1].Role.Name != "reader" || revoke.Grantees[2].Role.Identity != "current" || revoke.Grantor == nil || revoke.Grantor.Identity != "current" {
+	if !revoke.Revoke || !revoke.OptionOnly || !revoke.Cascade || revoke.GrantOption || revoke.Kind != ObjectGrantKindDefault || len(revoke.Privileges) != 3 || len(revoke.Relations) != 2 || len(revoke.Grantees) != 3 || !revoke.Grantees[0].Public || revoke.Grantees[1].Role.Name != "reader" || revoke.Grantees[2].Role.Identity != "current" || revoke.Grantor == nil || revoke.Grantor.Identity != "current" {
 		t.Fatal("option/cascade/operand flags", revoke)
 	}
 	if revoke.Privileges[0].Name != "update" || revoke.Privileges[1].Name != "select" || revoke.Privileges[2].Name != "references" || len(revoke.Privileges[0].Columns) != 2 || revoke.Privileges[0].Columns[0].Text != "b" || revoke.Privileges[0].Columns[1].Text != "a" || len(revoke.Privileges[1].Columns) != 0 || revoke.Relations[0].Parts[0].Text != "s" || revoke.Relations[0].Parts[1].Text != "t" || revoke.Relations[1].Parts[0].Text != "u" {

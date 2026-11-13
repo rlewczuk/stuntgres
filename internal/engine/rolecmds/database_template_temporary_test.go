@@ -52,12 +52,12 @@ func TestDatabaseTemplateTemporaryMetadata(t *testing.T) {
 	op, done := enginetest.RoleOperation(t, source, "postgres")
 	defer done()
 	table := primaryKeyUnitCreate("temp_graph", "temp_graph_pk")
-	table.Persistence = "temporary"
+	table.Persistence = parser.PersistenceTemporary
 	table.Parents = []parser.ObjectName{{Parts: []parser.Identifier{{Text: "public"}, {Text: "t"}}}}
 	table.Elements[0].Column.Constraints = []parser.ColumnConstraint{{Default: parser.FunctionExpr{Name: templateTemporaryName("graph_function")}}}
 	table.Elements = append(table.Elements, parser.TableElement{Column: &parser.Column{Name: "n", TypeName: parser.TypeName{Name: "integer"}, Constraints: []parser.ColumnConstraint{{Default: sequence.SerialDefault("pg_temp", "graph_sequence")}}}})
 	statements := []parser.Statement{
-		&parser.CreateSequence{Name: templateTemporaryName("graph_sequence"), Persistence: "temporary", Options: []parser.SequenceOption{{Name: "start", Value: 41}}},
+		&parser.CreateSequence{Name: templateTemporaryName("graph_sequence"), Persistence: parser.PersistenceTemporary, Options: []parser.SequenceOption{{Name: "start", Value: 41}}},
 		&parser.CreateFunction{Name: templateTemporaryName("graph_function"), Result: parser.TypeName{Name: "integer"}, ResultSpecified: true, Language: parser.Identifier{Text: "sql"}, Body: "SELECT 7"},
 		table,
 	}
@@ -237,7 +237,7 @@ func TestDatabaseTemplateTemporaryMetadata(t *testing.T) {
 		t.Fatal("rejected replacement changed the live source graph")
 	}
 	liveTable := primaryKeyUnitCreate("live_guard", "live_guard_pk")
-	liveTable.Persistence = "temporary"
+	liveTable.Persistence = parser.PersistenceTemporary
 	liveInsert := primaryKeyUnitInsert(2)
 	liveInsert.Name = templateTemporaryName("live_guard")
 	liveOp, err := physical.Acquire(t.Context())

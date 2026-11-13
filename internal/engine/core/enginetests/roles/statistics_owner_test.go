@@ -46,7 +46,7 @@ func TestStatisticsAlterOwnershipAdmission(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			statement := &parser.AlterOwner{Kind: "statistics", Name: enginetest.ConfigName(old.Name()), Target: parser.RoleSpec{Name: "statistics_recipient"}}
+			statement := &parser.AlterOwner{Kind: parser.AlterOwnerKindStatistics, Name: enginetest.ConfigName(old.Name()), Target: parser.RoleSpec{Name: "statistics_recipient"}}
 			if mode == "same_owner" || mode == "same_owner_recreated" {
 				statement.Target = parser.RoleSpec{Identity: "current"}
 			}

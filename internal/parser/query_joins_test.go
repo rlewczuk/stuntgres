@@ -174,15 +174,16 @@ func TestQuerySubqueryAST(t *testing.T) {
 }
 
 func TestQuerySubquerySourceWalk(t *testing.T) {
+	const noRowLockClauseMode RowLockClauseMode = ""
 	statements, err := Parse("SELECT (SELECT 1 FROM target_source) FROM outer_source,(SELECT 1 FROM derived_source) d WHERE EXISTS(SELECT 1 FROM predicate_source FOR UPDATE)")
 	if err != nil {
 		t.Fatal(err)
 	}
 	var names []string
-	var modes []string
+	var modes []RowLockClauseMode
 	err = VisitQuerySources(statements[0], nil, func(table *TableReference, query *Select) error {
 		names = append(names, table.Name.Parts[0].Text)
-		mode := ""
+		mode := noRowLockClauseMode
 		if len(query.Locking) != 0 {
 			mode = query.Locking[0].Mode
 		}
@@ -196,7 +197,7 @@ func TestQuerySubquerySourceWalk(t *testing.T) {
 		if names[i] != want {
 			t.Fatal(names)
 		}
-		if (i == 3) != (modes[i] == "FOR UPDATE") {
+		if (i == 3) != (modes[i] == RowLockClauseModeUpdate) {
 			t.Fatal("cross-query row mark leakage", modes)
 		}
 	}

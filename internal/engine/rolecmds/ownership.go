@@ -18,14 +18,14 @@ import (
 // and hands the relation kinds to core.ExecuteRelationOwnership.
 func ExecuteOwnership(e *core.Engine, scope *core.StatementScope, s *parser.AlterOwner, count int) (core.Result, error) {
 	name, identity := access.OwnershipRoleOperand(s.Target)
-	if s.Kind == "statistics" {
+	if s.Kind == parser.AlterOwnerKindStatistics {
 		return executeStatisticsOwnership(e, scope, s, name, identity, count)
 	}
-	if s.Kind == "database" || s.Kind == "large object" || s.Kind == "tablespace" {
+	if s.Kind == parser.AlterOwnerKindDatabase || s.Kind == parser.AlterOwnerKindLargeObject || s.Kind == parser.AlterOwnerKindTablespace {
 		return executeUnqualifiedOwnership(e, scope, s, name, identity, count)
 	}
-	if s.Kind != "type" && s.Kind != "domain" {
-		return core.ExecuteRelationOwnership(e, scope, s.Name, name, identity, s.Kind, s.IfExists, count)
+	if s.Kind != parser.AlterOwnerKindType && s.Kind != parser.AlterOwnerKindDomain {
+		return core.ExecuteRelationOwnership(e, scope, s.Name, name, identity, string(s.Kind), s.IfExists, count)
 	}
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
@@ -41,7 +41,7 @@ func ExecuteOwnership(e *core.Engine, scope *core.StatementScope, s *parser.Alte
 		return fail(err)
 	}
 	if change.Object == nil {
-		scope.RecordDDLCommand("ALTER "+strings.ToUpper(s.Kind), change.Address)
+		scope.RecordDDLCommand("ALTER "+strings.ToUpper(string(s.Kind)), change.Address)
 		e.Mu.Unlock()
 		scope.CompleteUtility()
 		return core.Result{}, scope.Op.Context().Err()
@@ -64,7 +64,7 @@ func ExecuteOwnership(e *core.Engine, scope *core.StatementScope, s *parser.Alte
 		e.DiscardCatalogStage(stage)
 		return core.Result{}, err
 	}
-	stage.RecordDDLCommand("ALTER "+strings.ToUpper(s.Kind), change.Object.Address())
+	stage.RecordDDLCommand("ALTER "+strings.ToUpper(string(s.Kind)), change.Object.Address())
 	return core.PublishOwnership(e, scope, stage)
 }
 
@@ -80,9 +80,9 @@ func executeUnqualifiedOwnership(e *core.Engine, scope *core.StatementScope, s *
 		return fail(err)
 	}
 	var change role.OwnerChange
-	if s.Kind == "large object" {
+	if s.Kind == parser.AlterOwnerKindLargeObject {
 		change, err = role.PlanLargeObjectOwnership(RoleHost{core.DDLHost{E: e, Op: scope.Op}}, auth, s, name, identity)
-	} else if s.Kind == "tablespace" {
+	} else if s.Kind == parser.AlterOwnerKindTablespace {
 		change, err = role.PlanTablespaceOwnership(auth.View, auth, s, name, identity)
 	} else {
 		change, err = role.PlanDatabaseOwnership(auth.View, auth, s, name, identity)
@@ -90,7 +90,7 @@ func executeUnqualifiedOwnership(e *core.Engine, scope *core.StatementScope, s *
 	if err != nil {
 		return fail(err)
 	}
-	if s.Kind == "database" && change.Object != nil {
+	if s.Kind == parser.AlterOwnerKindDatabase && change.Object != nil {
 		address := change.Object.Address()
 		e.Mu.Unlock()
 		if err := scope.AcquireDatabase(address); err != nil {
@@ -110,8 +110,8 @@ func executeUnqualifiedOwnership(e *core.Engine, scope *core.StatementScope, s *
 		}
 	}
 	if change.Object == nil {
-		if s.Kind != "database" {
-			scope.RecordDDLCommand("ALTER "+strings.ToUpper(s.Kind), change.Address)
+		if s.Kind != parser.AlterOwnerKindDatabase {
+			scope.RecordDDLCommand("ALTER "+strings.ToUpper(string(s.Kind)), change.Address)
 		}
 		e.Mu.Unlock()
 		scope.CompleteUtility()
@@ -128,8 +128,8 @@ func executeUnqualifiedOwnership(e *core.Engine, scope *core.StatementScope, s *
 		e.ReplacementMu.RUnlock()
 		scope.ReplacementRead = false
 	}
-	if s.Kind != "database" {
-		stage.RecordDDLCommand("ALTER "+strings.ToUpper(s.Kind), change.Object.Address())
+	if s.Kind != parser.AlterOwnerKindDatabase {
+		stage.RecordDDLCommand("ALTER "+strings.ToUpper(string(s.Kind)), change.Object.Address())
 	}
 	return core.PublishOwnership(e, scope, stage)
 }

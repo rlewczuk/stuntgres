@@ -2,15 +2,16 @@ package routine
 
 import (
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/parser"
 )
 
-func GrantRoutineKindMatches(target string, kind catalog.RoutineKind) bool {
+func GrantRoutineKindMatches(target parser.ObjectGrantKind, kind catalog.RoutineKind) bool {
 	switch target {
-	case "function":
+	case parser.ObjectGrantKindFunction:
 		return kind == catalog.FunctionRoutine || kind == catalog.AggregateRoutine || kind == catalog.WindowRoutine
-	case "procedure":
+	case parser.ObjectGrantKindProcedure:
 		return kind == catalog.ProcedureRoutine
-	case "routine":
+	case parser.ObjectGrantKindRoutine:
 		return kind == catalog.FunctionRoutine || kind == catalog.AggregateRoutine || kind == catalog.WindowRoutine || kind == catalog.ProcedureRoutine
 	}
 	return false

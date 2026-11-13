@@ -58,7 +58,7 @@ func describeInheritance(host Host, auth Authority, syntax *parser.CreateTable, 
 			return nil, nil, nil, err
 		}
 		parentNS := auth.ReadCatalog().MustNamespace(source.Namespace())
-		if parentNS.Temporary != (ids.SessionToken{}) && syntax.Persistence != "temporary" && host.StagedTemporary(auth) == (ids.ObjectAddress{}) {
+		if parentNS.Temporary != (ids.SessionToken{}) && syntax.Persistence != parser.PersistenceTemporary && host.StagedTemporary(auth) == (ids.ObjectAddress{}) {
 			return nil, nil, nil, sqlstate.New("42809", fmt.Sprintf(`cannot inherit from temporary relation "%s"`, source.Name()))
 		}
 		if seen[ref.Address] {
@@ -134,7 +134,7 @@ func describeInheritance(host Host, auth Authority, syntax *parser.CreateTable, 
 		}
 		if ok && generated[c.Name] && declarations[i].Generation != nil {
 			kind := catalog.GenerationVirtual
-			if declarations[i].Generation.Kind == "stored" {
+			if declarations[i].Generation.Kind == parser.GenerationDefinitionKindStored {
 				kind = catalog.GenerationStored
 			}
 			if kinds[c.Name] != kind {

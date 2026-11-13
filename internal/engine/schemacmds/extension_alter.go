@@ -39,7 +39,7 @@ func stageExtensionAlterLocked(e *core.Engine, scope *core.StatementScope, s *pa
 	if err := scope.Op.Context().Err(); err != nil {
 		return nil, err
 	}
-	if s.Action != parser.AlterExtensionActionSchema && s.Member.Kind == "invalid" {
+	if s.Action != parser.AlterExtensionActionSchema && s.Member.Kind == parser.ExtensionMemberTargetKindInvalid {
 		return nil, extensionAlterError("42P17", "cannot add an object of this type to an extension")
 	}
 	auth, err := e.AuthorizationLocked(scope.Op)
@@ -171,7 +171,7 @@ func extensionMemberAuthority(host RoutineHost, auth core.AuthorizationView, d c
 		}
 		return extensionAlterError("42501", "must be owner of either source or target type")
 	}
-	err = auth.View.Check(auth, access.Requirement{Object: auth.Owner.Domain.Ref(auth.Catalog.Epoch(), d.Address()), OwnerOnly: true, OwnerNoun: target.Kind})
+	err = auth.View.Check(auth, access.Requirement{Object: auth.Owner.Domain.Ref(auth.Catalog.Epoch(), d.Address()), OwnerOnly: true, OwnerNoun: string(target.Kind)})
 	if diagnostic, ok := err.(*sqlstate.Error); ok && diagnostic.Code == "42501" {
 		if _, routine := d.(*catalog.Procedure); routine {
 			return extensionAlterError("42501", "must be owner of function "+catalog.ObjectNameText(target.Routine.Name))

@@ -25,7 +25,7 @@ func TestAggregateLifecycleSignature(t *testing.T) {
 			t.Fatal(tc.sig, err)
 		}
 		alter := statements[0].(*AlterRoutine)
-		if alter.Kind != "aggregate" || alter.Action != AlterRoutineActionRename || alter.Target.Text != "b" || !alter.Routine.SignatureSpecified || len(alter.Routine.Arguments) != tc.count {
+		if alter.Kind != AlterRoutineKindAggregate || alter.Action != AlterRoutineActionRename || alter.Target.Text != "b" || !alter.Routine.SignatureSpecified || len(alter.Routine.Arguments) != tc.count {
 			t.Fatalf("%s: %#v", tc.sig, alter)
 		}
 		statements, err = Parse("DROP AGGREGATE IF EXISTS public.a(" + tc.sig + "),b(*) CASCADE")
@@ -33,7 +33,7 @@ func TestAggregateLifecycleSignature(t *testing.T) {
 			t.Fatal(tc.sig, err)
 		}
 		drop := statements[0].(*DropRoutine)
-		if drop.Kind != "aggregate" || !drop.IfExists || len(drop.Targets) != 2 || !drop.Targets[0].SignatureSpecified || len(drop.Targets[0].Arguments) != tc.count {
+		if drop.Kind != DropRoutineKindAggregate || !drop.IfExists || len(drop.Targets) != 2 || !drop.Targets[0].SignatureSpecified || len(drop.Targets[0].Arguments) != tc.count {
 			t.Fatalf("%s: %#v", tc.sig, drop)
 		}
 	}

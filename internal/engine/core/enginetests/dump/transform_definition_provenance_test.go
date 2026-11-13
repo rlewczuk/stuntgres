@@ -85,10 +85,10 @@ func transformReplayWindow(t *testing.T, sql string) {
 				continue
 			}
 			for _, attribute := range statement.Attributes {
-				if attribute.Kind == "stable" {
+				if attribute.Kind == parser.RoutineAttributeKindStable {
 					stable[name] = index
 				}
-				if attribute.Kind == "volatile" {
+				if attribute.Kind == parser.RoutineAttributeKindVolatile {
 					volatile[name] = index
 				}
 			}
@@ -124,7 +124,7 @@ func transformReplayWindow(t *testing.T, sql string) {
 			if name != "owner_host_from" && name != "owner_host_to" {
 				t.Fatal("unrelated callback mutation inside bounded replay window")
 			}
-			if len(statement.Attributes) != 1 || statement.Attributes[0].Kind != "stable" && statement.Attributes[0].Kind != "volatile" {
+			if len(statement.Attributes) != 1 || statement.Attributes[0].Kind != parser.RoutineAttributeKindStable && statement.Attributes[0].Kind != parser.RoutineAttributeKindVolatile {
 				t.Fatal("non-volatility operation inside bounded replay window")
 			}
 		case *parser.CreateTransform:

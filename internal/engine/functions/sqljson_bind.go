@@ -177,5 +177,5 @@ func BindJSONPredicate(b Binder, raw parser.JSONPredicateExpr) (expr.Expr, error
 	if typ.ID() != sqltype.JSON && typ.ID() != sqltype.JSONB && typ.ID() != sqltype.Bytea && !sqltype.StringCategory(typ.ID()) {
 		return nil, sqlstate.New("42804", "cannot use type "+b.DiagnosticTypeName(typ)+" in IS JSON predicate")
 	}
-	return JSONPredicate{Info: b.Info(b.Type(sqltype.Bool).Usage(), raw.Pos, child.Properties()), Child: child, Kind: raw.Kind, Unique: raw.Unique, Not: raw.Not}, nil
+	return JSONPredicate{Info: b.Info(b.Type(sqltype.Bool).Usage(), raw.Pos, child.Properties()), Child: child, Kind: string(raw.Kind), Unique: raw.Unique, Not: raw.Not}, nil
 }

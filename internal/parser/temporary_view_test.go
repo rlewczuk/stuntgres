@@ -15,7 +15,7 @@ func TestCreateTemporaryViewSyntax(t *testing.T) {
 				t.Fatal(statements, err)
 			}
 			view, ok := statements[0].(*CreateView)
-			if !ok || view.Query == nil || len(view.Name.Parts) == 0 || view.Persistence != "temporary" {
+			if !ok || view.Query == nil || len(view.Name.Parts) == 0 || view.Persistence != PersistenceTemporary {
 				t.Fatal(statements)
 			}
 		})

@@ -6,11 +6,14 @@ import (
 )
 
 func TestRoleOwnershipGrammar(t *testing.T) {
-	for _, family := range []struct{ prefix, kind string }{
-		{"ALTER TABLE public.t OWNER TO ", "table"},
-		{"ALTER TABLE IF EXISTS ONLY(public.t) OWNER TO ", "table"},
-		{"ALTER TYPE public.t OWNER TO ", "type"},
-		{"ALTER DOMAIN public.t OWNER TO ", "domain"},
+	for _, family := range []struct {
+		prefix string
+		kind   AlterOwnerKind
+	}{
+		{"ALTER TABLE public.t OWNER TO ", AlterOwnerKindTable},
+		{"ALTER TABLE IF EXISTS ONLY(public.t) OWNER TO ", AlterOwnerKindTable},
+		{"ALTER TYPE public.t OWNER TO ", AlterOwnerKindType},
+		{"ALTER DOMAIN public.t OWNER TO ", AlterOwnerKindDomain},
 	} {
 		for _, operand := range []string{"CURRENT_USER", "CURRENT_ROLE", "SESSION_USER", `"current_user"`, `"session_user"`, `"Odd Role"`} {
 			q := family.prefix + operand
@@ -123,7 +126,7 @@ func TestRoleOwnershipDatabaseGrammar(t *testing.T) {
 			t.Fatal(operand, statements, err)
 		}
 		stmt, ok := statements[0].(*AlterOwner)
-		if !ok || stmt.Kind != "database" || stmt.IfExists || len(stmt.Name.Parts) != 1 || stmt.Name.Parts[0].Text != "Odd DB" || stmt.Name.Parts[0].Pos.Offset != len("ALTER DATABASE ") || stmt.Pos.Offset != 0 || stmt.Target.Pos.Offset != len(prefix) {
+		if !ok || stmt.Kind != AlterOwnerKindDatabase || stmt.IfExists || len(stmt.Name.Parts) != 1 || stmt.Name.Parts[0].Text != "Odd DB" || stmt.Name.Parts[0].Pos.Offset != len("ALTER DATABASE ") || stmt.Pos.Offset != 0 || stmt.Target.Pos.Offset != len(prefix) {
 			t.Fatal(operand, statements)
 		}
 		identity := "current"

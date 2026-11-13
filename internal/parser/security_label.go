@@ -1,9 +1,47 @@
 package parser
 
+type SecurityLabelKind string
+
+const (
+	SecurityLabelKindTable                   SecurityLabelKind = "table"
+	SecurityLabelKindSequence                SecurityLabelKind = "sequence"
+	SecurityLabelKindView                    SecurityLabelKind = "view"
+	SecurityLabelKindIndex                   SecurityLabelKind = "index"
+	SecurityLabelKindCollation               SecurityLabelKind = "collation"
+	SecurityLabelKindConversion              SecurityLabelKind = "conversion"
+	SecurityLabelKindStatistics              SecurityLabelKind = "statistics"
+	SecurityLabelKindDatabase                SecurityLabelKind = "database"
+	SecurityLabelKindLanguage                SecurityLabelKind = "language"
+	SecurityLabelKindPublication             SecurityLabelKind = "publication"
+	SecurityLabelKindRole                    SecurityLabelKind = "role"
+	SecurityLabelKindSchema                  SecurityLabelKind = "schema"
+	SecurityLabelKindSubscription            SecurityLabelKind = "subscription"
+	SecurityLabelKindTablespace              SecurityLabelKind = "tablespace"
+	SecurityLabelKindExtension               SecurityLabelKind = "extension"
+	SecurityLabelKindServer                  SecurityLabelKind = "server"
+	SecurityLabelKindColumn                  SecurityLabelKind = "column"
+	SecurityLabelKindForeignTable            SecurityLabelKind = "foreign table"
+	SecurityLabelKindMaterializedView        SecurityLabelKind = "materialized view"
+	SecurityLabelKindEventTrigger            SecurityLabelKind = "event trigger"
+	SecurityLabelKindForeignDataWrapper      SecurityLabelKind = "foreign-data wrapper"
+	SecurityLabelKindAccessMethod            SecurityLabelKind = "access method"
+	SecurityLabelKindTextSearchDictionary    SecurityLabelKind = "text search dictionary"
+	SecurityLabelKindTextSearchConfiguration SecurityLabelKind = "text search configuration"
+	SecurityLabelKindTextSearchParser        SecurityLabelKind = "text search parser"
+	SecurityLabelKindTextSearchTemplate      SecurityLabelKind = "text search template"
+	SecurityLabelKindType                    SecurityLabelKind = "type"
+	SecurityLabelKindDomain                  SecurityLabelKind = "domain"
+	SecurityLabelKindFunction                SecurityLabelKind = "function"
+	SecurityLabelKindProcedure               SecurityLabelKind = "procedure"
+	SecurityLabelKindRoutine                 SecurityLabelKind = "routine"
+	SecurityLabelKindAggregate               SecurityLabelKind = "aggregate"
+	SecurityLabelKindLargeObject             SecurityLabelKind = "large object"
+)
+
 // SecurityLabel carries syntax only. Provider authority and object resolution
 // belong to execution, never protocol preparation.
 type SecurityLabel struct {
-	Kind              string
+	Kind              SecurityLabelKind
 	Name              ObjectName
 	Type              TypeName
 	Routine           GrantRoutineTarget

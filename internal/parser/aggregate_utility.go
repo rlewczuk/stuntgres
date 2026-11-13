@@ -6,15 +6,15 @@ import "reflect"
 func (l *lexer) aggregateUtilityArguments(direct, ordered []GrantRoutineArgument) ([]GrantRoutineArgument, bool) {
 	for _, arguments := range [][]GrantRoutineArgument{direct, ordered} {
 		for _, argument := range arguments {
-			if argument.Mode == "out" || argument.Mode == "inout" {
+			if argument.Mode == GrantRoutineArgumentModeOut || argument.Mode == GrantRoutineArgumentModeInOut {
 				l.failAt("0A000", "aggregates cannot have output arguments", argument.Pos.Offset)
 				return nil, false
 			}
 		}
 	}
-	if len(direct) != 0 && len(ordered) != 0 && direct[len(direct)-1].Mode == "variadic" {
+	if len(direct) != 0 && len(ordered) != 0 && direct[len(direct)-1].Mode == GrantRoutineArgumentModeVariadic {
 		last, first := direct[len(direct)-1], ordered[0]
-		if len(ordered) != 1 || first.Mode != "variadic" || !aggregateUtilitySameType(last.Type, first.Type) {
+		if len(ordered) != 1 || first.Mode != GrantRoutineArgumentModeVariadic || !aggregateUtilitySameType(last.Type, first.Type) {
 			l.failAt("0A000", "an ordered-set aggregate with a VARIADIC direct argument must have one VARIADIC aggregated argument of the same data type", first.Pos.Offset)
 			return nil, false
 		}

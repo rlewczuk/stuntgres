@@ -111,10 +111,10 @@ func (v *QueryRenderer) renderJSONTableSQL(ctx context.Context, view catalog.Rea
 				out.WriteString(" " + strings.ToUpper(c.Quotes) + " QUOTES")
 			}
 			for j, b := range []parser.SQLJSONBehavior{c.Empty, c.Error} {
-				if b.Kind == "" {
+				if b.Kind == parser.SQLJSONBehaviorKindDefault {
 					continue
 				}
-				out.WriteString(" " + strings.ToUpper(b.Kind))
+				out.WriteString(" " + strings.ToUpper(string(b.Kind)))
 				if b.Default != nil {
 					out.WriteString(" ")
 					out.WriteString(parts[next])
@@ -133,8 +133,8 @@ func (v *QueryRenderer) renderJSONTableSQL(ctx context.Context, view catalog.Rea
 	if err := columns(raw.Columns, table.Level); err != nil {
 		return viewRenderFrom{}, err
 	}
-	if raw.Error.Kind != "" {
-		out.WriteString(" " + strings.ToUpper(raw.Error.Kind) + " ON ERROR")
+	if raw.Error.Kind != parser.SQLJSONBehaviorKindDefault {
+		out.WriteString(" " + strings.ToUpper(string(raw.Error.Kind)) + " ON ERROR")
 	}
 	out.WriteString(")")
 	text := out.String()

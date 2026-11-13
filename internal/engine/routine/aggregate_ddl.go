@@ -196,20 +196,20 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 		}
 	}
 	for i, arg := range s.Arguments {
-		if arg.Mode != "" && arg.Mode != "in" && arg.Mode != "variadic" {
+		if arg.Mode != parser.GrantRoutineArgumentModeDefault && arg.Mode != parser.GrantRoutineArgumentModeIn && arg.Mode != parser.GrantRoutineArgumentModeVariadic {
 			return expr.ErrorAt("0A000", "aggregates cannot have output arguments", arg.Pos)
 		}
 		if variadic {
 			return expr.ErrorAt("42P13", "VARIADIC parameter must be the last input parameter", arg.Pos)
 		}
-		if !s.Ordered && arg.Mode == "variadic" {
+		if !s.Ordered && arg.Mode == parser.GrantRoutineArgumentModeVariadic {
 			return expr.ErrorAt("0A000", "aggregate arguments must be ordinary inputs", arg.Pos)
 		}
 		declarations[i], err = resolve(arg.Type)
 		if err != nil {
 			return err
 		}
-		if arg.Mode == "variadic" {
+		if arg.Mode == parser.GrantRoutineArgumentModeVariadic {
 			variadic = true
 			if declarations[i].Type.ID() != 2276 && !declarations[i].Type.IsArray() {
 				return expr.ErrorAt("42P13", "VARIADIC parameter must be an array", arg.Pos)

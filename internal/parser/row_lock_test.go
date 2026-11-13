@@ -6,9 +6,9 @@ import (
 )
 
 func TestRowLockGrammar(t *testing.T) {
-	for _, clause := range []string{"FOR KEY SHARE", "FOR SHARE", "FOR NO KEY UPDATE", "FOR UPDATE"} {
+	for _, clause := range []RowLockClauseMode{RowLockClauseModeKeyShare, RowLockClauseModeShare, RowLockClauseModeNoKeyUpdate, RowLockClauseModeUpdate} {
 		for _, prefix := range []string{`SELECT "T".id FROM public."T" AS "T" WHERE "T".id=$1 ORDER BY id `, "INSERT INTO out SELECT id FROM t WHERE id=$1 ", "INSERT INTO out SELECT FROM t "} {
-			q := prefix + "/* lock */ " + clause + ";"
+			q := prefix + "/* lock */ " + string(clause) + ";"
 			statements, err := Parse(q)
 			if err != nil || len(statements) != 1 {
 				t.Fatal(q, statements, err)
@@ -22,7 +22,7 @@ func TestRowLockGrammar(t *testing.T) {
 			default:
 				t.Fatal(s)
 			}
-			if len(selectStmt.Locking) != 1 || selectStmt.Locking[0].Mode != clause || selectStmt.Locking[0].Pos.Offset != strings.Index(q, clause) || selectStmt.From == nil {
+			if len(selectStmt.Locking) != 1 || selectStmt.Locking[0].Mode != clause || selectStmt.Locking[0].Pos.Offset != strings.Index(q, string(clause)) || selectStmt.From == nil {
 				t.Fatal(q, selectStmt.Locking)
 			}
 		}
@@ -50,7 +50,7 @@ func TestRowLockRepeatedTargetsAndWaits(t *testing.T) {
 				t.Fatal(q, statements, err)
 			}
 			s := statements[0].(*Select)
-			if len(s.Locking) != 2 || len(s.Locking[0].Targets) != 2 || s.Locking[0].Targets[0].Parts[0].Text != "é" || s.Locking[0].Targets[1].Parts[0].Text != "nowait" || s.Locking[0].Wait != RowLockSkip || s.Locking[1].Wait != RowLockNowait || s.Locking[1].Mode != "FOR KEY SHARE" {
+			if len(s.Locking) != 2 || len(s.Locking[0].Targets) != 2 || s.Locking[0].Targets[0].Parts[0].Text != "é" || s.Locking[0].Targets[1].Parts[0].Text != "nowait" || s.Locking[0].Wait != RowLockSkip || s.Locking[1].Wait != RowLockNowait || s.Locking[1].Mode != RowLockClauseModeKeyShare {
 				t.Fatal(q, s.Locking)
 			}
 			if s.Locking[0].Pos.Offset != strings.Index(q, "FOR UPDATE") || s.Locking[1].Targets[0].Parts[0].Pos.Offset != strings.LastIndex(q, "a NOWAIT") {
@@ -122,20 +122,20 @@ func TestRowLockSubqueryClauses(t *testing.T) {
 	predicate := outer.Where.(SubqueryExpr).Query
 	for _, tc := range []struct {
 		query  *Select
-		mode   string
+		mode   RowLockClauseMode
 		target string
 		wait   RowLockWait
 	}{
-		{outer, "FOR NO KEY UPDATE", "outer_source", RowLockBlock},
-		{scalar, "FOR SHARE", "scalar_source", RowLockNowait},
-		{derived, "FOR KEY SHARE", "derived_source", RowLockSkip},
-		{predicate, "FOR UPDATE", "predicate_source", RowLockBlock},
+		{outer, RowLockClauseModeNoKeyUpdate, "outer_source", RowLockBlock},
+		{scalar, RowLockClauseModeShare, "scalar_source", RowLockNowait},
+		{derived, RowLockClauseModeKeyShare, "derived_source", RowLockSkip},
+		{predicate, RowLockClauseModeUpdate, "predicate_source", RowLockBlock},
 	} {
 		if len(tc.query.Locking) != 1 {
 			t.Fatal(tc.query.Locking)
 		}
 		clause := tc.query.Locking[0]
-		if clause.Mode != tc.mode || clause.Wait != tc.wait || len(clause.Targets) != 1 || clause.Targets[0].Parts[0].Text != tc.target || clause.Pos.Offset != strings.Index(q, tc.mode+" OF "+tc.target) {
+		if clause.Mode != tc.mode || clause.Wait != tc.wait || len(clause.Targets) != 1 || clause.Targets[0].Parts[0].Text != tc.target || clause.Pos.Offset != strings.Index(q, string(tc.mode)+" OF "+tc.target) {
 			t.Fatal(tc, clause)
 		}
 	}
@@ -157,7 +157,7 @@ func TestRowLockSubqueryClauses(t *testing.T) {
 func TestRowLockSourceManifestQueryEntries(t *testing.T) {
 	table := &TableReference{Name: ObjectName{Parts: []Identifier{{Text: "t"}}}}
 	leaf := &Select{From: table}
-	child := &Select{From: &AliasReference{Input: &DerivedQuery{Query: leaf}, Name: Identifier{Text: "d"}}, Locking: []RowLockClause{{Mode: "FOR UPDATE", Targets: []ObjectName{{Parts: []Identifier{{Text: "d"}}}}}}}
+	child := &Select{From: &AliasReference{Input: &DerivedQuery{Query: leaf}, Name: Identifier{Text: "d"}}, Locking: []RowLockClause{{Mode: RowLockClauseModeUpdate, Targets: []ObjectName{{Parts: []Identifier{{Text: "d"}}}}}}}
 	empty := &Select{}
 	outer := &Select{Targets: []Expr{SubqueryExpr{Query: child}, SubqueryExpr{Query: empty}}}
 	want := []*Select{outer, child, leaf, empty}
@@ -195,18 +195,18 @@ func TestRowLockParenthesizedQueryCategories(t *testing.T) {
 	for _, tc := range []struct {
 		query  *Select
 		source string
-		mode   string
+		mode   RowLockClauseMode
 		wait   RowLockWait
 	}{
-		{scalar.Query, "t", "FOR UPDATE", RowLockNowait},
-		{derived.Query, "u", "FOR SHARE", RowLockSkip},
+		{scalar.Query, "t", RowLockClauseModeUpdate, RowLockNowait},
+		{derived.Query, "u", RowLockClauseModeShare, RowLockSkip},
 	} {
 		table, ok := tc.query.From.(*TableReference)
 		if !ok || table.Name.Parts[0].Text != tc.source || tc.query.Parenthesized || len(tc.query.Locking) != 1 {
 			t.Fatal("query category or local source lost", tc.query)
 		}
 		clause := tc.query.Locking[0]
-		if clause.Mode != tc.mode || clause.Wait != tc.wait || len(clause.Targets) != 1 || clause.Targets[0].Parts[0].Text != tc.source || clause.Pos.Offset != strings.Index(q, tc.mode) {
+		if clause.Mode != tc.mode || clause.Wait != tc.wait || len(clause.Targets) != 1 || clause.Targets[0].Parts[0].Text != tc.source || clause.Pos.Offset != strings.Index(q, string(tc.mode)) {
 			t.Fatal("parenthesized rowmark lost", clause)
 		}
 	}

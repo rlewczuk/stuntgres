@@ -184,7 +184,7 @@ CREATE TABLE copied AS SELECT count(*) OVER -- nested parse while the outer stac
 	check := func() {
 		t.Helper()
 		table := statements[0].(*CreateTable)
-		if table.Name.Parts[0].Text != "owned" || table.Persistence != "temporary" || table.OnCommit != OnCommitDelete || table.OnCommitPos.Character != strings.Index(query, "ON COMMIT")+1 || len(table.Elements) != 2 {
+		if table.Name.Parts[0].Text != "owned" || table.Persistence != PersistenceTemporary || table.OnCommit != OnCommitDelete || table.OnCommitPos.Character != strings.Index(query, "ON COMMIT")+1 || len(table.Elements) != 2 {
 			t.Fatal("retained table changed", table)
 		}
 		a, b := table.Elements[0].Column, table.Elements[1].Column

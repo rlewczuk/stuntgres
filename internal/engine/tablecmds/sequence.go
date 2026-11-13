@@ -78,7 +78,7 @@ func ExecuteSequenceDDL(e *core.Engine, scope *core.StatementScope, stmt parser.
 			}
 		}
 		changes := scope.PendingCatalog().Clone()
-		ns, err := e.RelationCreationNamespaceLocked(auth, s.Name, s.Persistence, changes)
+		ns, err := e.RelationCreationNamespaceLocked(auth, s.Name, string(s.Persistence), changes)
 		if err != nil {
 			e.Mu.Unlock()
 			return core.Result{}, err
@@ -92,7 +92,7 @@ func ExecuteSequenceDDL(e *core.Engine, scope *core.StatementScope, stmt parser.
 			e.Mu.Unlock()
 			return core.Result{}, err
 		}
-		persistence, err := access.AdjustRelationCreationPersistence(auth.View, auth, ns, s.Persistence)
+		persistence, err := access.AdjustRelationCreationPersistence(auth.View, auth, ns, string(s.Persistence))
 		if err != nil {
 			e.Mu.Unlock()
 			return core.Result{}, err
@@ -332,8 +332,8 @@ func ExecuteSequenceDDL(e *core.Engine, scope *core.StatementScope, stmt parser.
 				a.SubID = 0
 				return core.Result{}, sequence.LinkedError(&d, auth.Catalog.MustRelation(a), true)
 			}
-			destination := &parser.CreateSequence{Name: parser.ObjectName{Parts: []parser.Identifier{s.Target, {Text: d.Name()}}}, Persistence: "logged"}
-			ns, err := e.RelationCreationNamespaceLocked(auth, destination.Name, destination.Persistence, changes)
+			destination := &parser.CreateSequence{Name: parser.ObjectName{Parts: []parser.Identifier{s.Target, {Text: d.Name()}}}, Persistence: parser.PersistencePermanent}
+			ns, err := e.RelationCreationNamespaceLocked(auth, destination.Name, string(destination.Persistence), changes)
 			if err != nil {
 				return core.Result{}, err
 			}
@@ -347,7 +347,7 @@ func ExecuteSequenceDDL(e *core.Engine, scope *core.StatementScope, stmt parser.
 			if err = auth.CheckCreate(ns); err != nil {
 				return core.Result{}, err
 			}
-			if _, err = access.AdjustRelationCreationPersistence(auth.View, auth, ns, destination.Persistence); err != nil {
+			if _, err = access.AdjustRelationCreationPersistence(auth.View, auth, ns, string(destination.Persistence)); err != nil {
 				return core.Result{}, err
 			}
 			if err = sequence.CheckSchemaMove(auth.Catalog.MustNamespace(d.Namespace()), auth.Catalog.MustNamespace(ns.Address)); err != nil {

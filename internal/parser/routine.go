@@ -40,10 +40,29 @@ type routineStandardBody struct {
 	Return     bool
 }
 
+type RoutineAttributeKind string
+
+const (
+	RoutineAttributeKindWindow    RoutineAttributeKind = "window"
+	RoutineAttributeKindLeakproof RoutineAttributeKind = "leakproof"
+	RoutineAttributeKindSupport   RoutineAttributeKind = "support"
+	RoutineAttributeKindTransform RoutineAttributeKind = "transform"
+	RoutineAttributeKindStrict    RoutineAttributeKind = "strict"
+	RoutineAttributeKindVolatile  RoutineAttributeKind = "volatile"
+	RoutineAttributeKindStable    RoutineAttributeKind = "stable"
+	RoutineAttributeKindImmutable RoutineAttributeKind = "immutable"
+	RoutineAttributeKindCost      RoutineAttributeKind = "cost"
+	RoutineAttributeKindRows      RoutineAttributeKind = "rows"
+	RoutineAttributeKindParallel  RoutineAttributeKind = "parallel"
+	RoutineAttributeKindSecurity  RoutineAttributeKind = "security"
+	RoutineAttributeKindSet       RoutineAttributeKind = "set"
+	RoutineAttributeKindResetAll  RoutineAttributeKind = "resetall"
+)
+
 // RoutineAttribute retains utility-validation input in source order.
 // Security values are normalized unquoted "definer" or "invoker" keywords.
 type RoutineAttribute struct {
-	Kind      string
+	Kind      RoutineAttributeKind
 	Value     string
 	Setting   *Set
 	Transform *RoutineTransformClause // CREATE-only ordered list.
@@ -61,7 +80,7 @@ func (d *CreateFunction) setProcedureAttributes(groups ...[]RoutineAttribute) {
 func (l *lexer) functionAttributes(declaration *CreateFunction, groups ...[]RoutineAttribute) bool {
 	if declaration.TableResult != nil {
 		for _, argument := range declaration.Arguments {
-			if argument.Mode == "out" || argument.Mode == "inout" {
+			if argument.Mode == GrantRoutineArgumentModeOut || argument.Mode == GrantRoutineArgumentModeInOut {
 				l.failAt("42601", "OUT and INOUT arguments aren't allowed in TABLE functions", argument.Pos.Offset)
 				return false
 			}
@@ -190,9 +209,18 @@ type CreateAggregate struct {
 
 func (*CreateAggregate) statement() {}
 
+type DropRoutineKind string
+
+const (
+	DropRoutineKindFunction  DropRoutineKind = "function"
+	DropRoutineKindProcedure DropRoutineKind = "procedure"
+	DropRoutineKindRoutine   DropRoutineKind = "routine"
+	DropRoutineKindAggregate DropRoutineKind = "aggregate"
+)
+
 // DropRoutine identifies catalog signatures, never call-site overload coercions.
 type DropRoutine struct {
-	Kind     string
+	Kind     DropRoutineKind
 	Targets  []GrantRoutineTarget
 	IfExists bool
 	Mode     DropMode
@@ -210,10 +238,19 @@ const (
 	AlterRoutineActionOwner      AlterRoutineAction = "owner"
 )
 
+type AlterRoutineKind string
+
+const (
+	AlterRoutineKindFunction  AlterRoutineKind = "function"
+	AlterRoutineKindProcedure AlterRoutineKind = "procedure"
+	AlterRoutineKindRoutine   AlterRoutineKind = "routine"
+	AlterRoutineKindAggregate AlterRoutineKind = "aggregate"
+)
+
 // AlterRoutine retains the requested command kind and exact utility identity.
 // OwnerIdentity distinguishes role keywords from identically spelled names.
 type AlterRoutine struct {
-	Kind          string
+	Kind          AlterRoutineKind
 	Routine       GrantRoutineTarget
 	Action        AlterRoutineAction
 	Target        Identifier

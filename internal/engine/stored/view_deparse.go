@@ -548,7 +548,7 @@ func (renderer *QueryRenderer) selectQueryTailSQL(ctx context.Context, catalog c
 		}
 	}
 	for _, mark := range s.Locking {
-		text += clause + mark.Mode
+		text += clause + string(mark.Mode)
 		if len(mark.Targets) != 0 {
 			targets := make([]string, len(mark.Targets))
 			for i, target := range mark.Targets {
@@ -1431,7 +1431,7 @@ func (v *QueryRenderer) ExpressionSQLAt(ctx context.Context, catalogView catalog
 		if err != nil {
 			return "", err
 		}
-		return jsonPredicateRecipe(text, e.Kind, e.Unique, e.Not), nil
+		return jsonPredicateRecipe(text, string(e.Kind), e.Unique, e.Not), nil
 	case parser.SQLJSONQueryExpr:
 		children := e.Children()
 		parts := make([]string, len(children))

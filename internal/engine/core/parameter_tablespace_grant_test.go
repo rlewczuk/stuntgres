@@ -22,7 +22,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func parameterSpaceRequest(kind string, names ...string) *parser.ObjectGrant {
+func parameterSpaceRequest(kind parser.ObjectGrantKind, names ...string) *parser.ObjectGrant {
 	r := &parser.ObjectGrant{Kind: kind, Privileges: []parser.GrantPrivilege{{All: true}}, Grantees: []parser.GrantGrantee{{Role: parser.RoleSpec{Name: "grant_reader"}}}, GrantOption: true}
 	for _, name := range names {
 		r.Relations = append(r.Relations, parser.ObjectName{Parts: []parser.Identifier{{Text: name}}})
@@ -35,7 +35,7 @@ func TestObjectGrantParameterPublication(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			e, op, reader, _ := objectGrantUnitFixture(t)
 			before, roles := e.Catalog.State, e.RoleStore.Published
-			request := parameterSpaceRequest("parameter", name)
+			request := parameterSpaceRequest(parser.ObjectGrantKindParameter, name)
 			if err := applyObjectGrantUnit(e, op, request); err != nil {
 				t.Fatal(err)
 			}
@@ -66,7 +66,7 @@ func TestObjectGrantParameterPublication(t *testing.T) {
 			if err := applyObjectGrantUnit(e, op, request); err != nil || e.Catalog.State != stable || e.RoleStore.Published != stableRoles {
 				t.Fatal("repeated parameter grant was not a no-op", err)
 			}
-			late := parameterSpaceRequest("parameter", name, "missing_resource_setting")
+			late := parameterSpaceRequest(parser.ObjectGrantKindParameter, name, "missing_resource_setting")
 			if err := applyObjectGrantUnit(e, op, late); err == nil || e.Catalog.State != stable || e.RoleStore.Published != stableRoles {
 				t.Fatal("late unsupported parameter published prefix", err)
 			}
@@ -111,7 +111,7 @@ func TestObjectGrantTablespacePublication(t *testing.T) {
 			if !ok || original == nil || original.ACL.Explicit || original.Name() != builtin.Name || original.Owner != e.RoleStore.Domain.Principal(authorization.BootstrapPrincipalID) {
 				t.Fatal("missing real builtin tablespace baseline")
 			}
-			request := parameterSpaceRequest("tablespace", builtin.Name)
+			request := parameterSpaceRequest(parser.ObjectGrantKindTablespace, builtin.Name)
 			if err := applyObjectGrantUnit(e, op, request); err != nil {
 				t.Fatal(err)
 			}
@@ -131,7 +131,7 @@ func TestObjectGrantTablespacePublication(t *testing.T) {
 				t.Fatal("tablespace zero owner accepted")
 			}
 			stable, roles := e.Catalog.State, e.RoleStore.Published
-			if err := applyObjectGrantUnit(e, op, parameterSpaceRequest("tablespace", builtin.Name, "missing")); err == nil || e.Catalog.State != stable || e.RoleStore.Published != roles {
+			if err := applyObjectGrantUnit(e, op, parameterSpaceRequest(parser.ObjectGrantKindTablespace, builtin.Name, "missing")); err == nil || e.Catalog.State != stable || e.RoleStore.Published != roles {
 				t.Fatal("late missing tablespace published prefix", err)
 			}
 			request.Revoke, request.GrantOption = true, false
@@ -174,7 +174,7 @@ func TestObjectGrantTablespaceCapturedACL(t *testing.T) {
 	if len(old.Anonymous) != 2 || len(old.Anonymous[0]) != 5 || !old.Anonymous[0][3].IsNull() || !old.Anonymous[1][3].IsNull() || !old.Anonymous[0][4].IsNull() || !old.Anonymous[1][4].IsNull() {
 		t.Fatal("tablespace absent ACL baseline not NULL")
 	}
-	if err := applyObjectGrantUnit(e, op, parameterSpaceRequest("tablespace", "pg_default")); err != nil {
+	if err := applyObjectGrantUnit(e, op, parameterSpaceRequest(parser.ObjectGrantKindTablespace, "pg_default")); err != nil {
 		t.Fatal(err)
 	}
 	current := capture(e.Catalog.Current())
@@ -191,7 +191,7 @@ func TestObjectGrantParameterSettingAccess(t *testing.T) {
 	if err := core.SettingAccess(d, readerOp); err == nil {
 		t.Fatal("unprivileged lc_messages setter admitted")
 	}
-	request := parameterSpaceRequest("parameter", "lc_messages")
+	request := parameterSpaceRequest(parser.ObjectGrantKindParameter, "lc_messages")
 	request.Privileges = []parser.GrantPrivilege{{Name: "alter system"}}
 	if err := applyObjectGrantUnit(e, ownerOp, request); err != nil {
 		t.Fatal(err)

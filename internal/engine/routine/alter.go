@@ -19,7 +19,7 @@ import (
 // provider payloads remain immutable; the shared stage owns publication/fences.
 func StageAlterRoutine(h DDLHost, auth ddl.Authority, s *parser.AlterRoutine) error {
 	target := s.Routine
-	d, canonical, err := ResolveUtilityRoutine(h, auth, s.Kind, target)
+	d, canonical, err := ResolveUtilityRoutine(h, auth, string(s.Kind), target)
 	if err != nil {
 		return err
 	}
@@ -32,7 +32,7 @@ func StageAlterRoutine(h DDLHost, auth ddl.Authority, s *parser.AlterRoutine) er
 			return err
 		}
 		if owner == d.Owner {
-			ddl.RecordCommand(h.Stage(), "ALTER "+strings.ToUpper(s.Kind), d.Address())
+			ddl.RecordCommand(h.Stage(), "ALTER "+strings.ToUpper(string(s.Kind)), d.Address())
 			return nil
 		}
 		next.Owner = owner
@@ -49,7 +49,7 @@ func StageAlterRoutine(h DDLHost, auth ddl.Authority, s *parser.AlterRoutine) er
 		if _, err = StageRoutineNamespace(h, auth, d, ns.Address); err != nil {
 			return err
 		}
-		ddl.RecordCommand(h.Stage(), "ALTER "+strings.ToUpper(s.Kind), d.Address())
+		ddl.RecordCommand(h.Stage(), "ALTER "+strings.ToUpper(string(s.Kind)), d.Address())
 		return nil
 	}
 	if err = checkRoutineOwner(h, auth, d); err != nil {
@@ -105,6 +105,6 @@ func StageAlterRoutine(h DDLHost, auth ddl.Authority, s *parser.AlterRoutine) er
 			return err
 		}
 	}
-	ddl.RecordCommand(h.Stage(), "ALTER "+strings.ToUpper(s.Kind), d.Address())
+	ddl.RecordCommand(h.Stage(), "ALTER "+strings.ToUpper(string(s.Kind)), d.Address())
 	return h.RecordDependencyPath(auth)
 }

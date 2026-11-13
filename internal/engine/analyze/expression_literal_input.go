@@ -83,9 +83,9 @@ func ExpressionName(raw parser.Expr, usage sqltype.Usage, bound expr.Expr) (stri
 	case parser.MergeActionExpr:
 		return "merge_action", true
 	case parser.SQLJSONQueryExpr:
-		return r.Kind, true
+		return string(r.Kind), true
 	case parser.SQLJSONExpr:
-		return r.Kind, true
+		return string(r.Kind), true
 	case parser.JSONPredicateExpr:
 		return "?column?", false
 	case parser.FunctionExpr:

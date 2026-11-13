@@ -51,7 +51,7 @@ func ConsumerBoundary(read catalog.Read, statement parser.Statement, d *catalog.
 				return PendingDetachError(d, false)
 			}
 		case *parser.AlterOwner:
-			if s.Kind == "table" {
+			if s.Kind == parser.AlterOwnerKindTable {
 				return PendingDetachError(d, false)
 			}
 		case *parser.AlterTableRenameColumn, *parser.AlterTableRenameTable, *parser.AlterTableSetSchema:

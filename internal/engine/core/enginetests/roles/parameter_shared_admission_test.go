@@ -36,7 +36,7 @@ func TestParameterACLSharedAllocationAdmission(t *testing.T) {
 					t.Fatal(err)
 				}
 				finished := make(chan error, 1)
-				request := parameterSpaceRequest("parameter", name)
+				request := parameterSpaceRequest(parser.ObjectGrantKindParameter, name)
 				go func() { _, err := b.Execute(op, request, 0, nil); op.Done(); finished <- err }()
 				joined := false
 				defer func() {
@@ -245,7 +245,7 @@ func parameterSharedRetainedAddress(t *testing.T) {
 	}()
 	// StartStatement owns admission, but Gate creates the genuine transaction
 	// ticket/epoch before any executor may claim catalog resources.
-	if err := scope.Gate(parameterSpaceRequest("parameter", "shared_unit.address")); err != nil {
+	if err := scope.Gate(parameterSpaceRequest(parser.ObjectGrantKindParameter, "shared_unit.address")); err != nil {
 		t.Fatal(err)
 	}
 	local := lock.Resource{Kind: lock.CatalogACLResource, ObjectRef: b.Catalog.Domain.Ref(b.Catalog.State.Epoch(), parameter.Address())}
@@ -264,7 +264,7 @@ func parameterSharedRetainedAddress(t *testing.T) {
 	}
 }
 
-func parameterSpaceRequest(kind string, names ...string) *parser.ObjectGrant {
+func parameterSpaceRequest(kind parser.ObjectGrantKind, names ...string) *parser.ObjectGrant {
 	r := &parser.ObjectGrant{Kind: kind, Privileges: []parser.GrantPrivilege{{All: true}}, Grantees: []parser.GrantGrantee{{Role: parser.RoleSpec{Name: "grant_reader"}}}, GrantOption: true}
 	for _, name := range names {
 		r.Relations = append(r.Relations, parser.ObjectName{Parts: []parser.Identifier{{Text: name}}})

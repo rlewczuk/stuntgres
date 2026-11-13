@@ -7,8 +7,8 @@ import (
 )
 
 // ForeignGrantKind reports whether a GRANT object kind is a wrapper or server.
-func ForeignGrantKind(kind string) bool {
-	return kind == "foreign server" || kind == "foreign-data wrapper"
+func ForeignGrantKind(kind parser.ObjectGrantKind) bool {
+	return kind == parser.ObjectGrantKindForeignServer || kind == parser.ObjectGrantKindForeignDataWrapper
 }
 
 // ModifyingTag names the command that a read-only transaction refuses; it
@@ -56,19 +56,19 @@ func ModifyingTag(stmt parser.Statement) string {
 	case *parser.AlterOwner:
 		s := stmt.(*parser.AlterOwner)
 		switch s.Kind {
-		case "statistics":
+		case parser.AlterOwnerKindStatistics:
 			return "ALTER STATISTICS"
-		case "database":
+		case parser.AlterOwnerKindDatabase:
 			return "ALTER DATABASE"
-		case "tablespace":
+		case parser.AlterOwnerKindTablespace:
 			return "ALTER TABLESPACE"
-		case "large object":
+		case parser.AlterOwnerKindLargeObject:
 			return "ALTER LARGE OBJECT"
-		case "type":
+		case parser.AlterOwnerKindType:
 			return "ALTER TYPE"
-		case "domain":
+		case parser.AlterOwnerKindDomain:
 			return "ALTER DOMAIN"
-		case "materialized view":
+		case parser.AlterOwnerKindMaterializedView:
 			return "ALTER MATERIALIZED VIEW"
 		default:
 			return "ALTER TABLE"
@@ -129,7 +129,7 @@ func ModifyingTag(stmt parser.Statement) string {
 		return "DROP VIEW"
 	case *parser.Select:
 		if sel := stmt.(*parser.Select); sel.Locking != nil {
-			return "SELECT " + sel.Locking[0].Mode
+			return "SELECT " + string(sel.Locking[0].Mode)
 		}
 		if parser.HasModifyingCTE(stmt) {
 			return "SELECT"
@@ -415,7 +415,7 @@ func TransactionalSchemaUtility(stmt parser.Statement) bool {
 	case *parser.AlterDatabaseStmt:
 		return !s.SetsTablespace()
 	case *parser.AlterOwner:
-		return s.Kind == "statistics" || s.Kind == "table" || s.Kind == "type" || s.Kind == "domain" || s.Kind == "database" || s.Kind == "large object" || s.Kind == "tablespace"
+		return s.Kind == parser.AlterOwnerKindStatistics || s.Kind == parser.AlterOwnerKindTable || s.Kind == parser.AlterOwnerKindType || s.Kind == parser.AlterOwnerKindDomain || s.Kind == parser.AlterOwnerKindDatabase || s.Kind == parser.AlterOwnerKindLargeObject || s.Kind == parser.AlterOwnerKindTablespace
 	case *parser.ReassignOwned, *parser.DropOwned:
 		return true
 	case *parser.CreateQueryTable:

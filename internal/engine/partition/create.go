@@ -172,7 +172,7 @@ func stageChild(h Host, auth ddl.Authority, parent *catalog.Relation, syntax *pa
 		return nil, d
 	}
 	view := h.AccessView(auth)
-	if err := h.CheckCreationTablespace(auth, syntax.Persistence, syntax.PartitionBy != nil); err != nil {
+	if err := h.CheckCreationTablespace(auth, string(syntax.Persistence), syntax.PartitionBy != nil); err != nil {
 		return nil, err
 	}
 	for _, column := range parent.Columns {
@@ -189,7 +189,7 @@ func stageChild(h Host, auth ddl.Authority, parent *catalog.Relation, syntax *pa
 	if err != nil {
 		return nil, err
 	}
-	d.Persistence = syntax.Persistence
+	d.Persistence = string(syntax.Persistence)
 	d.RelationKind = kind
 	if kind != catalog.ForeignRelation {
 		d.TableMethod = parent.TableMethod

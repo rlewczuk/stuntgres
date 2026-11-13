@@ -192,7 +192,7 @@ func TestRoleOwnershipEffectFreeDescription(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer done()
-	for _, stmt := range []parser.Statement{&parser.AlterOwner{Kind: "table", Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "absent"}}}, Target: parser.RoleSpec{Name: "absent"}}, &parser.ReassignOwned{Sources: []parser.RoleSpec{{Name: "absent"}}, Target: parser.RoleSpec{Name: "absent"}}, &parser.DropOwned{Sources: []parser.RoleSpec{{Name: "absent"}}}} {
+	for _, stmt := range []parser.Statement{&parser.AlterOwner{Kind: parser.AlterOwnerKindTable, Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "absent"}}}, Target: parser.RoleSpec{Name: "absent"}}, &parser.ReassignOwned{Sources: []parser.RoleSpec{{Name: "absent"}}, Target: parser.RoleSpec{Name: "absent"}}, &parser.DropOwned{Sources: []parser.RoleSpec{{Name: "absent"}}}} {
 		before, roles := e.Catalog.State, e.RoleStore.Published
 		description, err := e.Describe(op, stmt)
 		if err != nil || description.Parameters.Count != 0 || len(description.Parameters.Types) != 0 || len(description.Results) != 0 || e.Catalog.State != before || e.RoleStore.Published != roles {

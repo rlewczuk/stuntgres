@@ -11,11 +11,11 @@ func TestSQLJSONPositionedAST(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw, ok := statements[0].(*Select).Targets[0].(SQLJSONExpr)
-	if !ok || raw.Kind != "json_object" || !raw.Absent || !raw.Unique || len(raw.Args) != 2 || raw.Returning == nil || raw.Output == nil || raw.Pos.Character != 15 {
+	if !ok || raw.Kind != SQLJSONExprKindJSONObject || !raw.Absent || !raw.Unique || len(raw.Args) != 2 || raw.Returning == nil || raw.Output == nil || raw.Pos.Character != 15 {
 		t.Fatalf("constructor=%#v", raw)
 	}
 	array, ok := raw.Args[1].(SQLJSONExpr)
-	if !ok || array.Kind != "json_array" || array.Absent || len(array.Formats) != 1 || array.Formats[0] == nil {
+	if !ok || array.Kind != SQLJSONExprKindJSONArray || array.Absent || len(array.Formats) != 1 || array.Formats[0] == nil {
 		t.Fatalf("nested array=%#v", raw.Args[1])
 	}
 	seen := 0
@@ -39,7 +39,7 @@ func TestSQLJSONQueryAndPredicateTraversal(t *testing.T) {
 		t.Fatal(array)
 	}
 	predicate, ok := query.Targets[1].(JSONPredicateExpr)
-	if !ok || predicate.Kind != "object" || !predicate.Not || !predicate.Unique {
+	if !ok || predicate.Kind != JSONPredicateExprKindObject || !predicate.Not || !predicate.Unique {
 		t.Fatal(predicate)
 	}
 	seen := map[int]bool{}

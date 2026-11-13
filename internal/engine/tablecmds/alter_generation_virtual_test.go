@@ -27,7 +27,7 @@ func TestAlterGeneratedExpressionCapturedVirtual(t *testing.T) {
 	defer cleanup()
 	table := &parser.CreateTable{Name: alterGenerationName("g"), Elements: []parser.TableElement{
 		{Column: &parser.Column{Name: "a", TypeName: parser.TypeName{Name: "int4"}}},
-		{Column: &parser.Column{Name: "b", TypeName: parser.TypeName{Name: "int4"}, Constraints: []parser.ColumnConstraint{{Generation: &parser.GenerationDefinition{Mode: parser.IdentityAlways, Kind: "virtual", Expression: alterGenerationOperator("+", alterGenerationColumn("a"), alterGenerationLiteral(1))}}}}},
+		{Column: &parser.Column{Name: "b", TypeName: parser.TypeName{Name: "int4"}, Constraints: []parser.ColumnConstraint{{Generation: &parser.GenerationDefinition{Mode: parser.IdentityAlways, Kind: parser.GenerationDefinitionKindVirtual, Expression: alterGenerationOperator("+", alterGenerationColumn("a"), alterGenerationLiteral(1))}}}}},
 	}}
 	if _, err := e.Execute(admin, table, 0, nil); err != nil {
 		t.Fatal(err)

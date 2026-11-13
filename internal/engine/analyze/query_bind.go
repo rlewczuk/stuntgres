@@ -83,10 +83,10 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 		return b.bindSet(s)
 	}
 	if len(s.Locking) != 0 {
-		b.Query.rowDiagnosticMode = RowLockMode(s.Locking[0].Mode)
+		b.Query.rowDiagnosticMode = RowLockMode(string(s.Locking[0].Mode))
 	}
 	if disallowParent {
-		selected, _ := RowLockTargets(s.From, []parser.RowLockClause{{Mode: "FOR KEY SHARE"}}, b.Query.lockAdmission.VirtualCTE, b.Query.lockAdmission.NamedRelations)
+		selected, _ := RowLockTargets(s.From, []parser.RowLockClause{{Mode: parser.RowLockClauseModeKeyShare}}, b.Query.lockAdmission.VirtualCTE, b.Query.lockAdmission.NamedRelations)
 		index := 0
 		_ = parser.VisitQuerySources(&parser.Select{From: s.From}, nil, func(table *parser.TableReference, _ *parser.Select) error {
 			if index < len(selected) && selected[index].Mode != 0 {
@@ -104,7 +104,7 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 		// VALUES cell analysis precedes row-lock legality; retain the wrapper
 		// through INSERT and derived conversion so this owner sees every clause.
 		if len(s.Locking) != 0 {
-			return nil, sqlstate.New("0A000", s.Locking[0].Mode+" cannot be applied to VALUES")
+			return nil, sqlstate.New("0A000", string(s.Locking[0].Mode)+" cannot be applied to VALUES")
 		}
 		project := query.Root.(*plan.ProjectNode)
 		project.Frame, project.Syntax = b.FrameID(), s
@@ -463,7 +463,7 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 		if suffix != "" {
 			mode := RowLockClause(b.Query.rowDiagnosticMode)
 			if len(s.Locking) != 0 {
-				mode = s.Locking[0].Mode
+				mode = string(s.Locking[0].Mode)
 			}
 			return nil, sqlstate.New("0A000", mode+" is not allowed with "+suffix)
 		}
@@ -627,7 +627,7 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 				marks[i] = local[index]
 			}
 		}
-		root = &plan.RowLockNode{QuerySchema: root.Schema(), Child: root, Marks: marks, FirstMode: RowLockMode(s.Locking[0].Mode)}
+		root = &plan.RowLockNode{QuerySchema: root.Schema(), Child: root, Marks: marks, FirstMode: RowLockMode(string(s.Locking[0].Mode))}
 	}
 	if bounds != nil {
 		bounds.QuerySchema, bounds.Child = root.Schema(), root

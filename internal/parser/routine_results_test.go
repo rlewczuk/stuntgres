@@ -33,7 +33,7 @@ func TestRoutineResultDeclarations(t *testing.T) {
 				t.Fatal("result declaration form lost", d)
 			}
 			for _, output := range d.TableResult {
-				if output.Mode != "table" || output.Name.Text == "" || output.Pos.Character <= 0 || output.Type.Pos.Character <= 0 {
+				if output.Mode != GrantRoutineArgumentModeTable || output.Name.Text == "" || output.Pos.Character <= 0 || output.Type.Pos.Character <= 0 {
 					t.Fatal("TABLE output syntax lost", output)
 				}
 			}
@@ -59,29 +59,31 @@ func TestRoutineResultDeclarations(t *testing.T) {
 			t.Fatal(body, err)
 		}
 		declaration := statements[0].(*CreateFunction)
-		if !declaration.Procedure || declaration.ResultSpecified || declaration.Arguments[0].Mode != "out" {
+		if !declaration.Procedure || declaration.ResultSpecified || declaration.Arguments[0].Mode != GrantRoutineArgumentModeOut {
 			t.Fatal("procedure synthesized RETURNS", declaration)
 		}
 	}
 	t.Run("set_arguments", func(t *testing.T) {
 		for _, kind := range []string{"FUNCTION", "PROCEDURE"} {
 			for _, tc := range []struct {
-				formal, mode, name string
-				array              bool
+				formal string
+				mode   GrantRoutineArgumentMode
+				name   string
+				array  bool
 			}{
-				{"SETOF integer", "", "", false},
-				{"a SETOF integer", "", "a", false},
-				{"IN SETOF integer", "in", "", false},
-				{"IN a SETOF integer", "in", "a", false},
-				{"a IN SETOF integer", "in", "a", false},
-				{"OUT SETOF integer", "out", "", false},
-				{"OUT a SETOF integer", "out", "a", false},
-				{"INOUT SETOF integer", "inout", "", false},
-				{"INOUT a SETOF integer", "inout", "a", false},
-				{"IN OUT a SETOF integer", "inout", "a", false},
-				{"a IN OUT SETOF integer", "inout", "a", false},
-				{"VARIADIC SETOF integer[]", "variadic", "", true},
-				{"VARIADIC a SETOF integer[]", "variadic", "a", true},
+				{"SETOF integer", GrantRoutineArgumentModeDefault, "", false},
+				{"a SETOF integer", GrantRoutineArgumentModeDefault, "a", false},
+				{"IN SETOF integer", GrantRoutineArgumentModeIn, "", false},
+				{"IN a SETOF integer", GrantRoutineArgumentModeIn, "a", false},
+				{"a IN SETOF integer", GrantRoutineArgumentModeIn, "a", false},
+				{"OUT SETOF integer", GrantRoutineArgumentModeOut, "", false},
+				{"OUT a SETOF integer", GrantRoutineArgumentModeOut, "a", false},
+				{"INOUT SETOF integer", GrantRoutineArgumentModeInOut, "", false},
+				{"INOUT a SETOF integer", GrantRoutineArgumentModeInOut, "a", false},
+				{"IN OUT a SETOF integer", GrantRoutineArgumentModeInOut, "a", false},
+				{"a IN OUT SETOF integer", GrantRoutineArgumentModeInOut, "a", false},
+				{"VARIADIC SETOF integer[]", GrantRoutineArgumentModeVariadic, "", true},
+				{"VARIADIC a SETOF integer[]", GrantRoutineArgumentModeVariadic, "a", true},
 			} {
 				formal := tc.formal
 				source := "CREATE " + kind + " p(" + formal + ") LANGUAGE SQL AS 'SELECT 1'"
@@ -96,7 +98,7 @@ func TestRoutineResultDeclarations(t *testing.T) {
 				arg := d.Arguments[0]
 				typeOffset := strings.Index(source, "integer")
 				argOffset := strings.Index(source, "(") + 1
-				if tc.mode == "" && tc.name == "" {
+				if tc.mode == GrantRoutineArgumentModeDefault && tc.name == "" {
 					argOffset = typeOffset
 				}
 				if arg.Mode != tc.mode || arg.Name.Text != tc.name || arg.Default != nil ||
@@ -176,7 +178,7 @@ func TestRoutineProcedureCall(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := statements[0].(*CreateFunction)
-	if !d.Procedure || !d.Replace || d.ResultSpecified || len(d.Arguments) != 2 || d.Arguments[0].Mode != "out" || d.Arguments[1].Default == nil {
+	if !d.Procedure || !d.Replace || d.ResultSpecified || len(d.Arguments) != 2 || d.Arguments[0].Mode != GrantRoutineArgumentModeOut || d.Arguments[1].Default == nil {
 		t.Fatal("procedure declaration lost", d)
 	}
 	for _, source := range []string{"SELECT call", "SELECT 1 AS call", "CALL p($1)", "CALL p(a=>NULL)"} {

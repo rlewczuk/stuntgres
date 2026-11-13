@@ -155,7 +155,7 @@ func AddColumnCandidate(h AlterHost, auth ddl.Authority, old *catalog.Relation, 
 	if declaration.Generation != nil {
 		next.ColumnMeta.Generations = maps.Clone(old.ColumnMeta.Generations)
 		kind := catalog.GenerationVirtual
-		if declaration.Generation.Kind == "stored" {
+		if declaration.Generation.Kind == parser.GenerationDefinitionKindStored {
 			kind = catalog.GenerationStored
 		}
 		if next.ColumnMeta.Generations == nil {

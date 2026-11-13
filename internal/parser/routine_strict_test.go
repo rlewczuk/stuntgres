@@ -6,7 +6,7 @@ import (
 	"unicode/utf8"
 )
 
-func hasRoutineAttribute(d *CreateFunction, kind string) bool {
+func hasRoutineAttribute(d *CreateFunction, kind RoutineAttributeKind) bool {
 	for _, attribute := range d.Attributes {
 		if attribute.Kind == kind {
 			return true
@@ -27,7 +27,7 @@ func TestAggregateOrderedStrictSupportDeclaration(t *testing.T) {
 			t.Fatal(suffix, err)
 		}
 		d := statements[0].(*CreateFunction)
-		if !hasRoutineAttribute(d, "strict") || d.Language.Text != "sql" || d.Body != "SELECT $1" && d.Standard == nil {
+		if !hasRoutineAttribute(d, RoutineAttributeKindStrict) || d.Language.Text != "sql" || d.Body != "SELECT $1" && d.Standard == nil {
 			t.Fatal("strict support body/mode", suffix, d)
 		}
 	}
@@ -52,7 +52,7 @@ func TestAggregateOrderedVolatileSupportDeclaration(t *testing.T) {
 			t.Fatal(suffix, err)
 		}
 		d := statements[0].(*CreateFunction)
-		if !hasRoutineAttribute(d, "volatile") || hasRoutineAttribute(d, "strict") != strings.Contains(suffix, "STRICT") || d.Language.Text != "sql" {
+		if !hasRoutineAttribute(d, RoutineAttributeKindVolatile) || hasRoutineAttribute(d, RoutineAttributeKindStrict) != strings.Contains(suffix, "STRICT") || d.Language.Text != "sql" {
 			t.Fatal("independent attributes", d)
 		}
 	}
@@ -70,7 +70,7 @@ func TestFunctionReplacementAttributes(t *testing.T) {
 			t.Fatal(suffix, err)
 		}
 		d := statements[0].(*CreateFunction)
-		if !d.Replace || !hasRoutineAttribute(d, "strict") || !hasRoutineAttribute(d, "volatile") || d.Language.Text != "sql" || d.Body != "SELECT $1" && d.Standard == nil {
+		if !d.Replace || !hasRoutineAttribute(d, RoutineAttributeKindStrict) || !hasRoutineAttribute(d, RoutineAttributeKindVolatile) || d.Language.Text != "sql" || d.Body != "SELECT $1" && d.Standard == nil {
 			t.Fatal("replacement/body", suffix, d)
 		}
 	}
@@ -79,21 +79,25 @@ func TestFunctionReplacementAttributes(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := statements[0].(*CreateFunction)
-	if !d.Replace || !hasRoutineAttribute(d, "strict") || !hasRoutineAttribute(d, "volatile") || d.Language.Text != "plpgsql" || d.Body != "BEGIN RETURN; END" {
+	if !d.Replace || !hasRoutineAttribute(d, RoutineAttributeKindStrict) || !hasRoutineAttribute(d, RoutineAttributeKindVolatile) || d.Language.Text != "plpgsql" || d.Body != "BEGIN RETURN; END" {
 		t.Fatal("event replacement", d)
 	}
 }
 
 func TestRoutineAttributeSyntax(t *testing.T) {
-	for _, kind := range []string{"STRICT", "VOLATILE"} {
-		query := "/*é*/ CREATE OR REPLACE FUNCTION step(integer) RETURNS integer " + kind + " LANGUAGE SQL AS $$SELECT $1$$ " + kind
+	for _, tc := range []struct {
+		sql  string
+		kind RoutineAttributeKind
+	}{{"STRICT", RoutineAttributeKindStrict}, {"VOLATILE", RoutineAttributeKindVolatile}} {
+		kind := tc.sql
+		query := "/*é*/ CREATE OR REPLACE FUNCTION step(integer) RETURNS integer " + string(kind) + " LANGUAGE SQL AS $$SELECT $1$$ " + kind
 		statements, err := Parse(query)
 		if err != nil {
 			t.Fatal("semantic duplicate rejected during parse", err)
 		}
 		attributes := statements[0].(*CreateFunction).Attributes
-		at := strings.LastIndex(query, kind)
-		if len(attributes) != 2 || attributes[1].Kind != strings.ToLower(kind) || attributes[1].Pos != (Position{Offset: at, Character: utf8.RuneCountInString(query[:at]) + 1}) {
+		at := strings.LastIndex(query, string(kind))
+		if len(attributes) != 2 || attributes[1].Kind != tc.kind || attributes[1].Pos != (Position{Offset: at, Character: utf8.RuneCountInString(query[:at]) + 1}) {
 			t.Fatal("duplicate ordered positions", attributes)
 		}
 	}
@@ -103,7 +107,7 @@ func TestRoutineAttributeSyntax(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := statements[0].(*AlterRoutine)
-	want := []string{"immutable", "strict", "security", "parallel", "cost", "rows", "set", "resetall", "set"}
+	want := []RoutineAttributeKind{RoutineAttributeKindImmutable, RoutineAttributeKindStrict, RoutineAttributeKindSecurity, RoutineAttributeKindParallel, RoutineAttributeKindCost, RoutineAttributeKindRows, RoutineAttributeKindSet, RoutineAttributeKindResetAll, RoutineAttributeKindSet}
 	if a.Action != AlterRoutineActionAttributes || len(a.Attributes) != len(want) {
 		t.Fatal(a)
 	}

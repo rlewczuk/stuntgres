@@ -17,11 +17,11 @@ func EventCommand(stmt parser.Statement) (tag string, eligible bool) {
 		// for EventTriggerSupportsObjectType targets. Subscription is
 		// deliberately eligible despite using shared-object label storage.
 		switch s.Kind {
-		case "table", "column", "sequence", "view", "materialized view", "index", "foreign table",
-			"collation", "conversion", "statistics", "text search parser", "text search dictionary",
-			"text search template", "text search configuration", "access method", "extension",
-			"foreign-data wrapper", "language", "publication", "schema", "server", "subscription",
-			"type", "domain", "aggregate", "function", "procedure", "routine", "large object":
+		case parser.SecurityLabelKindTable, parser.SecurityLabelKindColumn, parser.SecurityLabelKindSequence, parser.SecurityLabelKindView, parser.SecurityLabelKindMaterializedView, parser.SecurityLabelKindIndex, parser.SecurityLabelKindForeignTable,
+			parser.SecurityLabelKindCollation, parser.SecurityLabelKindConversion, parser.SecurityLabelKindStatistics, parser.SecurityLabelKindTextSearchParser, parser.SecurityLabelKindTextSearchDictionary,
+			parser.SecurityLabelKindTextSearchTemplate, parser.SecurityLabelKindTextSearchConfiguration, parser.SecurityLabelKindAccessMethod, parser.SecurityLabelKindExtension,
+			parser.SecurityLabelKindForeignDataWrapper, parser.SecurityLabelKindLanguage, parser.SecurityLabelKindPublication, parser.SecurityLabelKindSchema, parser.SecurityLabelKindServer, parser.SecurityLabelKindSubscription,
+			parser.SecurityLabelKindType, parser.SecurityLabelKindDomain, parser.SecurityLabelKindAggregate, parser.SecurityLabelKindFunction, parser.SecurityLabelKindProcedure, parser.SecurityLabelKindRoutine, parser.SecurityLabelKindLargeObject:
 			return "SECURITY LABEL", true
 		default:
 			return "SECURITY LABEL", false
@@ -40,24 +40,24 @@ func EventCommand(stmt parser.Statement) (tag string, eligible bool) {
 			tag = "REVOKE"
 		}
 		switch s.Kind {
-		case "", "sequence", "foreign server", "foreign-data wrapper", "function", "procedure", "routine", "schema", "type", "domain", "language", "large object":
+		case parser.ObjectGrantKindDefault, parser.ObjectGrantKindSequence, parser.ObjectGrantKindForeignServer, parser.ObjectGrantKindForeignDataWrapper, parser.ObjectGrantKindFunction, parser.ObjectGrantKindProcedure, parser.ObjectGrantKindRoutine, parser.ObjectGrantKindSchema, parser.ObjectGrantKindType, parser.ObjectGrantKindDomain, parser.ObjectGrantKindLanguage, parser.ObjectGrantKindLargeObject:
 			return tag, true
 		default:
 			return tag, false
 		}
 	case *parser.AlterOwner:
 		switch s.Kind {
-		case "statistics":
+		case parser.AlterOwnerKindStatistics:
 			return "ALTER STATISTICS", true
-		case "table":
+		case parser.AlterOwnerKindTable:
 			return "ALTER TABLE", true
-		case "type":
+		case parser.AlterOwnerKindType:
 			return "ALTER TYPE", true
-		case "domain":
+		case parser.AlterOwnerKindDomain:
 			return "ALTER DOMAIN", true
-		case "large object":
+		case parser.AlterOwnerKindLargeObject:
 			return "ALTER LARGE OBJECT", true
-		case "materialized view":
+		case parser.AlterOwnerKindMaterializedView:
 			return "ALTER MATERIALIZED VIEW", true
 		default:
 			return "", false

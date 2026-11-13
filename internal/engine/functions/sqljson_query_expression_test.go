@@ -37,7 +37,7 @@ func TestSQLJSONQueryExpression(t *testing.T) {
 	child := func(label string, value sqltype.Value) sqlJSONQueryUnitChild {
 		return sqlJSONQueryUnitChild{temporalTestArgument: temporalTestLiteral(value), label: label, events: &events}
 	}
-	raw := parser.SQLJSONQueryExpr{Kind: "json_value", Passing: []parser.SQLJSONPassing{{Name: parser.Identifier{Text: "x"}}}, Empty: parser.SQLJSONBehavior{Kind: "default", Default: parser.LiteralExpr{}}, Error: parser.SQLJSONBehavior{Kind: "default", Default: parser.LiteralExpr{}}}
+	raw := parser.SQLJSONQueryExpr{Kind: parser.SQLJSONQueryExprKindJSONValue, Passing: []parser.SQLJSONPassing{{Name: parser.Identifier{Text: "x"}}}, Empty: parser.SQLJSONBehavior{Kind: parser.SQLJSONBehaviorKindDefaultExpression, Default: parser.LiteralExpr{}}, Error: parser.SQLJSONBehavior{Kind: parser.SQLJSONBehaviorKindDefaultExpression, Default: parser.LiteralExpr{}}}
 	args := []expr.Expr{child("document", input(sqltype.JSONB, `{}`)), child("path", input(sqltype.JSONPath, `$x`)), child("passing", input(sqltype.Int4, "7")), child("empty", input(sqltype.Int4, "8")), child("error", input(sqltype.Int4, "9"))}
 	info := expr.Info{Usage: types[sqltype.Int4].Usage()}
 	node, err := newSQLJSONQuery(info, raw, args, types[sqltype.JSONB].Usage())

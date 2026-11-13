@@ -7,14 +7,15 @@ import (
 
 func TestTemporaryTableAST(t *testing.T) {
 	for _, c := range []struct {
-		q, persistence string
-		action         OnCommitAction
+		q           string
+		persistence Persistence
+		action      OnCommitAction
 	}{
-		{"CREATE TABLE t(v INT)", "logged", OnCommitUnspecified},
-		{"CREATE TEMP TABLE t(v INT)", "temporary", OnCommitUnspecified},
-		{"CREATE TEMPORARY TABLE IF NOT EXISTS pg_temp.t(v INT) ON COMMIT PRESERVE ROWS", "temporary", OnCommitPreserve},
-		{"CREATE TABLE pg_temp.t(v INT) ON COMMIT DELETE ROWS", "logged", OnCommitDelete},
-		{"CREATE TEMP TABLE t() ON COMMIT DROP", "temporary", OnCommitDrop},
+		{"CREATE TABLE t(v INT)", PersistencePermanent, OnCommitUnspecified},
+		{"CREATE TEMP TABLE t(v INT)", PersistenceTemporary, OnCommitUnspecified},
+		{"CREATE TEMPORARY TABLE IF NOT EXISTS pg_temp.t(v INT) ON COMMIT PRESERVE ROWS", PersistenceTemporary, OnCommitPreserve},
+		{"CREATE TABLE pg_temp.t(v INT) ON COMMIT DELETE ROWS", PersistencePermanent, OnCommitDelete},
+		{"CREATE TEMP TABLE t() ON COMMIT DROP", PersistenceTemporary, OnCommitDrop},
 	} {
 		stmts, err := Parse(c.q)
 		if err != nil || len(stmts) != 1 {

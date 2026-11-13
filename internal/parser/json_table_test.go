@@ -45,7 +45,7 @@ func TestJSONTableParser(t *testing.T) {
 			t.Fatalf("EXISTS after %s: %v", typ, err)
 		}
 		column := statements[0].(*Select).From.(*JSONTable).Columns[0]
-		if !column.Exists || column.Path == nil || column.Error.Kind != "false" {
+		if !column.Exists || column.Path == nil || column.Error.Kind != SQLJSONBehaviorKindFalse {
 			t.Fatalf("EXISTS clause after %s: %#v", typ, column)
 		}
 	}

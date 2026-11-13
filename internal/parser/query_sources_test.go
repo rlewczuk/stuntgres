@@ -7,6 +7,7 @@ import (
 )
 
 func TestQueryAggregateOrderSourceWalk(t *testing.T) {
+	const noRowLockClauseMode RowLockClauseMode = ""
 	const aggregate = "SELECT string_agg((SELECT v FROM argument_source),(SELECT v FROM separator_source) ORDER BY (SELECT v FROM order_source FOR UPDATE),(SELECT v FROM order_source)) FROM aggregate_source"
 	for _, sql := range []string{
 		aggregate,
@@ -19,15 +20,16 @@ func TestQueryAggregateOrderSourceWalk(t *testing.T) {
 				t.Fatal(statements, err)
 			}
 			want := []string{"aggregate_source", "argument_source", "separator_source", "order_source", "order_source"}
-			wantModes := []string{"", "", "", "FOR UPDATE", ""}
+			wantModes := []RowLockClauseMode{noRowLockClauseMode, noRowLockClauseMode, noRowLockClauseMode, RowLockClauseModeUpdate, noRowLockClauseMode}
 			if _, ok := statements[0].(*Select); ok && sql != aggregate {
 				want = append([]string{"wrapper_source"}, want...)
-				wantModes = append([]string{""}, wantModes...)
+				wantModes = append([]RowLockClauseMode{noRowLockClauseMode}, wantModes...)
 			}
-			var names, modes []string
+			var names []string
+			var modes []RowLockClauseMode
 			err = VisitQuerySources(statements[0], nil, func(table *TableReference, query *Select) error {
 				names = append(names, table.Name.Parts[0].Text)
-				mode := ""
+				mode := noRowLockClauseMode
 				if len(query.Locking) != 0 {
 					mode = query.Locking[0].Mode
 				}

@@ -22,12 +22,12 @@ func ExecuteObjectGrant(e *core.Engine, scope *core.StatementScope, statement *p
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
 	defer func() {
-		if failure == nil && statement.Kind != "parameter" && statement.Kind != "tablespace" {
+		if failure == nil && statement.Kind != parser.ObjectGrantKindParameter && statement.Kind != parser.ObjectGrantKindTablespace {
 			tag := "GRANT"
 			if statement.Revoke {
 				tag = "REVOKE"
 			}
-			scope.RecordDDLPrivileges(tag, statement.Kind)
+			scope.RecordDDLPrivileges(tag, string(statement.Kind))
 		}
 	}()
 	var parameterScratch [8]privilegeClaim
@@ -96,7 +96,7 @@ func stageObjectGrantLocked(e *core.Engine, scope *core.StatementScope, auth cor
 	if plan.Candidate == nil {
 		return core.Result{}, scope.Op.Context().Err()
 	}
-	if statement.Kind == "schema" {
+	if statement.Kind == parser.ObjectGrantKindSchema {
 		// Preserve the early overflow diagnostic. The combined publisher owns
 		// the actual namespace invalidation event, including peer-root rebasing.
 		if err := plan.Candidate.AdvanceNamespaceGeneration(); err != nil {

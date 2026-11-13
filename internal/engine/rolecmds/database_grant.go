@@ -18,7 +18,7 @@ func ExecuteDatabaseGrant(e *core.Engine, scope *core.StatementScope, s *parser.
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
-	if s.Kind != "database" || len(s.Relations) == 0 || len(s.Schemas) != 0 {
+	if s.Kind != parser.ObjectGrantKindDatabase || len(s.Relations) == 0 || len(s.Schemas) != 0 {
 		return core.Result{}, sqlstate.New("0A000", "statement is not supported")
 	}
 	e.Mu.Lock()

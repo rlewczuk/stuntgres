@@ -92,7 +92,7 @@ func (n SQLJSON) JumbleFields(s expr.StatementFields) { n.JumbleReturning(s, n.U
 // resolved usage without retaining another descriptor across rebuild/remap.
 func (n SQLJSON) JumbleReturning(s expr.StatementFields, returning sqltype.Usage) {
 	s.JumbleText("functions.SQLJSON")
-	s.JumbleText(n.Raw.Kind)
+	s.JumbleText(string(n.Raw.Kind))
 	s.JumbleBool(n.Raw.Absent)
 	s.JumbleBool(n.Raw.Unique)
 	s.JumbleUint64(uint64(returning.Type.ID()))
@@ -105,7 +105,7 @@ func (n SQLJSON) JumbleReturning(s expr.StatementFields, returning sqltype.Usage
 }
 func (n sqljsonQuery) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.SQLJSONQuery")
-	s.JumbleText(n.Raw.Kind)
+	s.JumbleText(string(n.Raw.Kind))
 	s.JumbleText(n.Raw.TableColumn)
 	s.JumbleUint64(uint64(n.Usage.Type.ID()))
 	s.JumbleUint64(uint64(n.Usage.Typmod))
@@ -119,7 +119,7 @@ func (n sqljsonQuery) JumbleFields(s expr.StatementFields) {
 		}
 	}
 	// JSON_VALUE overrides even an explicit RETURNING's output format.
-	if n.Raw.Kind == "json_value" {
+	if n.Raw.Kind == parser.SQLJSONQueryExprKindJSONValue {
 		jumbleJSONFormat(s, nil, "default")
 	} else {
 		jumbleJSONFormat(s, n.Raw.Output, format)
@@ -129,28 +129,28 @@ func (n sqljsonQuery) JumbleFields(s expr.StatementFields) {
 	}
 	// JSW_UNSPEC and explicit JSW_NONE are distinct selected fields.
 	s.JumbleText(n.Raw.Wrapper)
-	s.JumbleBool(n.Raw.Kind == "json_value" || n.Raw.Quotes == "omit")
+	s.JumbleBool(n.Raw.Kind == parser.SQLJSONQueryExprKindJSONValue || n.Raw.Quotes == "omit")
 	empty, onError := n.Raw.Empty.Kind, n.Raw.Error.Kind
-	if n.Raw.Kind == "json_exists" {
-		empty = ""
-	} else if empty == "" {
-		empty = "null"
+	if n.Raw.Kind == parser.SQLJSONQueryExprKindJSONExists {
+		empty = parser.SQLJSONBehaviorKindDefault
+	} else if empty == parser.SQLJSONBehaviorKindDefault {
+		empty = parser.SQLJSONBehaviorKindNull
 	}
-	if onError == "" {
-		onError = "null"
-		if n.Raw.Kind == "json_exists" {
-			onError = "false"
+	if onError == parser.SQLJSONBehaviorKindDefault {
+		onError = parser.SQLJSONBehaviorKindNull
+		if n.Raw.Kind == parser.SQLJSONQueryExprKindJSONExists {
+			onError = parser.SQLJSONBehaviorKindFalse
 		}
 	}
-	s.JumbleText(empty)
-	s.JumbleText(onError)
+	s.JumbleText(string(empty))
+	s.JumbleText(string(onError))
 	useJSON, useIO := false, false
 	switch n.Raw.Kind {
-	case "json_exists":
+	case parser.SQLJSONQueryExprKindJSONExists:
 		useJSON = n.Usage.Type.ID() != sqltype.Bool
-	case "json_query":
+	case parser.SQLJSONQueryExprKindJSONQuery:
 		useJSON = n.Usage.Type.ID() != sqltype.JSONB || n.Raw.Quotes == "omit"
-	case "json_value":
+	case parser.SQLJSONQueryExprKindJSONValue:
 		if n.Usage.Type.ID() != sqltype.Text {
 			useJSON = n.Usage.Type.IsDomain() && n.Usage.Type.HasDomainConstraints()
 			useIO = !useJSON

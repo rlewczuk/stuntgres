@@ -81,27 +81,27 @@ func TestSQLJSONRendererBoundaries(t *testing.T) {
 	view := e.CatalogRead()
 	domain = aclUnitType(t, e, domain.ID())
 
-	scalar := constructor(parser.SQLJSONExpr{Kind: "json_scalar"}, one)
+	scalar := constructor(parser.SQLJSONExpr{Kind: parser.SQLJSONExprKindJSONScalar}, one)
 	formatted := convert(document, usage(sqltype.JSON), sqltype.Explicit, "input")
-	parsed := constructor(parser.SQLJSONExpr{Kind: "json"}, formatted)
-	object := constructor(parser.SQLJSONExpr{Kind: "json_object"}, key, one)
+	parsed := constructor(parser.SQLJSONExpr{Kind: parser.SQLJSONExprKindJSON}, formatted)
+	object := constructor(parser.SQLJSONExpr{Kind: parser.SQLJSONExprKindJSONObject}, key, one)
 	textObject := convert(object, usage(sqltype.Text), sqltype.Assignment, "returning")
-	empty := constructor(parser.SQLJSONExpr{Kind: "json_object"})
-	emptyOutput := constructor(parser.SQLJSONExpr{Kind: "json_object", Output: &parser.JSONFormat{Encoding: "UTF8"}})
-	nullObject := constructor(parser.SQLJSONExpr{Kind: "json_object", Absent: true}, null, null)
+	empty := constructor(parser.SQLJSONExpr{Kind: parser.SQLJSONExprKindJSONObject})
+	emptyOutput := constructor(parser.SQLJSONExpr{Kind: parser.SQLJSONExprKindJSONObject, Output: &parser.JSONFormat{Encoding: "UTF8"}})
+	nullObject := constructor(parser.SQLJSONExpr{Kind: parser.SQLJSONExprKindJSONObject, Absent: true}, null, null)
 	varchar := usage(sqltype.VarChar)
 	varchar.Typmod = 24 // PostgreSQL's VARHDRSZ + declared length 20.
 	explicitJSON := convert(document, usage(sqltype.JSON), sqltype.Explicit, "")
-	formattedArray := constructor(parser.SQLJSONExpr{Kind: "json_array", Absent: true, Formats: []*parser.JSONFormat{{}}}, explicitJSON)
+	formattedArray := constructor(parser.SQLJSONExpr{Kind: parser.SQLJSONExprKindJSONArray, Absent: true, Formats: []*parser.JSONFormat{{}}}, explicitJSON)
 	byteValue, err := sqltype.Binary(usage(sqltype.Bytea).Type, "{}")
 	if err != nil {
 		t.Fatal(err)
 	}
 	bytes := literal(byteValue)
-	byteArray := constructor(parser.SQLJSONExpr{Kind: "json_array", Absent: true, Formats: []*parser.JSONFormat{{Encoding: "UTF8"}}}, convert(bytes, usage(sqltype.JSON), sqltype.Explicit, "input"))
-	serialize := constructor(parser.SQLJSONExpr{Kind: "json_serialize"}, formatted)
-	unique := constructor(parser.SQLJSONExpr{Kind: "json", Unique: true}, formatted)
-	nested := constructor(parser.SQLJSONExpr{Kind: "json_array", Absent: true}, scalar)
+	byteArray := constructor(parser.SQLJSONExpr{Kind: parser.SQLJSONExprKindJSONArray, Absent: true, Formats: []*parser.JSONFormat{{Encoding: "UTF8"}}}, convert(bytes, usage(sqltype.JSON), sqltype.Explicit, "input"))
+	serialize := constructor(parser.SQLJSONExpr{Kind: parser.SQLJSONExprKindJSONSerialize}, formatted)
+	unique := constructor(parser.SQLJSONExpr{Kind: parser.SQLJSONExprKindJSON, Unique: true}, formatted)
+	nested := constructor(parser.SQLJSONExpr{Kind: parser.SQLJSONExprKindJSONArray, Absent: true}, scalar)
 	ordinary, err := functions.NewBinary(expr.Info{Usage: usage(sqltype.JSON)}, "json_object", []expr.Expr{literal(sqltype.Null(usage(1009).Type)), literal(sqltype.Null(usage(1009).Type))}, parser.OrdinaryFunctionSyntax)
 	if err != nil {
 		t.Fatal(err)
@@ -110,7 +110,7 @@ func TestSQLJSONRendererBoundaries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	implicitArray := constructor(parser.SQLJSONExpr{Kind: "json_array", Absent: true}, convert(length, usage(sqltype.Int8), sqltype.Implicit, ""))
+	implicitArray := constructor(parser.SQLJSONExpr{Kind: parser.SQLJSONExprKindJSONArray, Absent: true}, convert(length, usage(sqltype.Int8), sqltype.Implicit, ""))
 
 	cases := []struct {
 		name                    string
@@ -124,7 +124,7 @@ func TestSQLJSONRendererBoundaries(t *testing.T) {
 		{"member returning", textObject, "JSON_OBJECT(('a'::text) VALUE 1 NULL ON NULL RETURNING text)", "JSON_OBJECT(('a'::text) VALUE 1 NULL ON NULL RETURNING text)", "JSON_OBJECT(('a') VALUE 1 NULL ON NULL RETURNING TEXT)"},
 		{"empty object", empty, "JSON_OBJECT()", "JSON_OBJECT()", "JSON_OBJECT()"},
 		{"empty output encoding", convert(emptyOutput, usage(sqltype.Bytea), sqltype.Assignment, "returning"), "JSON_OBJECT(RETURNING bytea FORMAT JSON ENCODING UTF8)", "JSON_OBJECT(RETURNING bytea FORMAT JSON ENCODING UTF8)", "JSON_OBJECT(RETURNING BYTEA FORMAT JSON ENCODING UTF8)"},
-		{"empty array", constructor(parser.SQLJSONExpr{Kind: "json_array", Absent: true}), "JSON_ARRAY( ABSENT ON NULL)", "JSON_ARRAY( ABSENT ON NULL)", "JSON_ARRAY( ABSENT ON NULL)"},
+		{"empty array", constructor(parser.SQLJSONExpr{Kind: parser.SQLJSONExprKindJSONArray, Absent: true}), "JSON_ARRAY( ABSENT ON NULL)", "JSON_ARRAY( ABSENT ON NULL)", "JSON_ARRAY( ABSENT ON NULL)"},
 		{"absent assignment", convert(nullObject, usage(sqltype.JSONB), sqltype.Assignment, ""), "(JSON_OBJECT((NULL::text) VALUE NULL::text ABSENT ON NULL))::jsonb", "(JSON_OBJECT((NULL::text) VALUE NULL::text ABSENT ON NULL))::jsonb", "CAST(JSON_OBJECT((NULL) VALUE NULL ABSENT ON NULL) AS JSONB)"},
 		{"text then explicit jsonb", convert(textObject, usage(sqltype.JSONB), sqltype.Explicit, ""), "(JSON_OBJECT(('a'::text) VALUE 1 NULL ON NULL RETURNING text))::jsonb", "(JSON_OBJECT(('a'::text) VALUE 1 NULL ON NULL RETURNING text))::jsonb", "CAST(CAST(JSON_OBJECT(('a') VALUE 1 NULL ON NULL RETURNING TEXT) AS TEXT) AS JSONB)"},
 		{"typmod returning", convert(empty, varchar, sqltype.Assignment, "returning"), "JSON_OBJECT(RETURNING character varying(20))", "JSON_OBJECT(RETURNING character varying(20))", "JSON_OBJECT(RETURNING VARCHAR(20))"},
@@ -160,7 +160,7 @@ func TestSQLJSONRendererBoundaries(t *testing.T) {
 	// owner to Eval. Both real renderers must work without either, repeatedly,
 	// and leave the bound children, conversion provenance and tree untouched.
 	random := functions.Random{Info: expr.Info{Usage: usage(sqltype.Float8), Property: expr.Properties{Volatility: expr.Volatile}}, Name: "random"}
-	effect := constructor(parser.SQLJSONExpr{Kind: "json_array", Absent: true}, random, formatted)
+	effect := constructor(parser.SQLJSONExpr{Kind: parser.SQLJSONExprKindJSONArray, Absent: true}, random, formatted)
 	before := effect
 	before.Args = append([]expr.Expr(nil), effect.Args...)
 	tree, err := effect.Render()

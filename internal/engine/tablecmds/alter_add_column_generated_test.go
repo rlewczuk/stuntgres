@@ -21,7 +21,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func addGeneratedUnitAction(name, kind string, expression parser.Expr) parser.AlterTableAction {
+func addGeneratedUnitAction(name string, kind parser.GenerationDefinitionKind, expression parser.Expr) parser.AlterTableAction {
 	return parser.AlterTableAction{Action: parser.AddColumn, Definition: &parser.Column{Name: name, TypeName: parser.TypeName{Name: "int4"}, Constraints: []parser.ColumnConstraint{{Generation: &parser.GenerationDefinition{Mode: parser.IdentityAlways, Kind: kind, Expression: expression}}}}}
 }
 func addGeneratedUnitFixture(t *testing.T) (*core.Engine, *session.Operation, ids.ObjectRef) {
@@ -39,14 +39,14 @@ func addGeneratedUnitFixture(t *testing.T) (*core.Engine, *session.Operation, id
 
 func TestAlterAddColumnGeneratedCandidate(t *testing.T) {
 	e, scope, auth, old := alterAddUnitScope(t)
-	for _, kind := range []string{"stored", "virtual", ""} {
+	for _, kind := range []parser.GenerationDefinitionKind{parser.GenerationDefinitionKindStored, parser.GenerationDefinitionKindVirtual, parser.GenerationDefinitionKindDefault} {
 		action := addGeneratedUnitAction("b", kind, alterGenerationOperator("+", alterGenerationColumn("a"), alterGenerationLiteral(1)))
 		next, added, err := tablecmds.AddColumnCandidate(e, scope, scope.Op, auth, old, action, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		want := catalog.GenerationVirtual
-		if kind == "stored" {
+		if kind == parser.GenerationDefinitionKindStored {
 			want = catalog.GenerationStored
 		}
 		generation, exists := next.ColumnMeta.Generations[4]
@@ -74,8 +74,8 @@ func TestAlterAddColumnGeneratedCandidate(t *testing.T) {
 }
 
 func TestAlterAddColumnGeneratedVirtualNoRewrite(t *testing.T) {
-	for _, kind := range []string{"virtual", ""} {
-		t.Run(kind, func(t *testing.T) {
+	for _, kind := range []parser.GenerationDefinitionKind{parser.GenerationDefinitionKindVirtual, parser.GenerationDefinitionKindDefault} {
+		t.Run(string(kind), func(t *testing.T) {
 			e, op, ref := addGeneratedUnitFixture(t)
 			old := e.Catalog.State.MustRelation(ref.Address)
 			store := e.Storage.Relations[ref.Address]
@@ -286,7 +286,7 @@ func TestAlterAddColumnGeneratedStoredRewrite(t *testing.T) {
 		}
 		func() {
 			defer scope.Finish(errors.New("unfinished stored witness"))
-			action := addGeneratedUnitAction("b", "stored", expression)
+			action := addGeneratedUnitAction("b", parser.GenerationDefinitionKindStored, expression)
 			if _, err := scope.Execute(alterGenerationStatement(action), 0, nil); err != nil {
 				t.Fatal(err)
 			}

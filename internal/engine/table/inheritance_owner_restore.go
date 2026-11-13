@@ -49,7 +49,7 @@ func CaptureInheritedOwner(view access.View, created ids.ObjectRef, owner author
 // InheritedOwnerShape reports whether raw is the plain ALTER TABLE
 // schema.table OWNER TO role that pair expects.
 func InheritedOwnerShape(raw *parser.AlterOwner, pair RestoredInheritedOwner) bool {
-	return raw.Kind == "table" && !raw.IfExists && len(raw.Name.Parts) == 2 && raw.Target.Identity == "" && pair.Ref != (ids.ObjectRef{})
+	return raw.Kind == parser.AlterOwnerKindTable && !raw.IfExists && len(raw.Name.Parts) == 2 && raw.Target.Identity == "" && pair.Ref != (ids.ObjectRef{})
 }
 
 // InheritedOwnerDirective checks that pair's creator, a superuser, is the

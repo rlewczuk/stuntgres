@@ -68,7 +68,7 @@ func ExecuteSecurityLabel(e *core.Engine, op *session.Operation, stmt *parser.Se
 	if err == nil {
 		err = checkSecurityLabelOwnership(op, current, target)
 	}
-	if err == nil && stmt.Kind == "column" {
+	if err == nil && stmt.Kind == parser.SecurityLabelKindColumn {
 		err = checkSecurityLabelColumn(current.Catalog, current.Catalog.MustRelation(object))
 	}
 	if err == nil && catalog.SepgsqlClass(current.Catalog.Get(object), target.SubID) == "" {
@@ -97,7 +97,7 @@ func ExecuteSecurityLabel(e *core.Engine, op *session.Operation, stmt *parser.Se
 func resolveSecurityLabel(e *core.Engine, op *session.Operation, auth core.AuthorizationView, s *parser.SecurityLabel) (ids.ObjectAddress, error) {
 	generic := false
 	switch s.Kind {
-	case "aggregate", "column", "database", "domain", "event trigger", "foreign table", "function", "language", "large object", "materialized view", "procedure", "publication", "role", "routine", "schema", "sequence", "subscription", "table", "tablespace", "type", "view":
+	case parser.SecurityLabelKindAggregate, parser.SecurityLabelKindColumn, parser.SecurityLabelKindDatabase, parser.SecurityLabelKindDomain, parser.SecurityLabelKindEventTrigger, parser.SecurityLabelKindForeignTable, parser.SecurityLabelKindFunction, parser.SecurityLabelKindLanguage, parser.SecurityLabelKindLargeObject, parser.SecurityLabelKindMaterializedView, parser.SecurityLabelKindProcedure, parser.SecurityLabelKindPublication, parser.SecurityLabelKindRole, parser.SecurityLabelKindRoutine, parser.SecurityLabelKindSchema, parser.SecurityLabelKindSequence, parser.SecurityLabelKindSubscription, parser.SecurityLabelKindTable, parser.SecurityLabelKindTablespace, parser.SecurityLabelKindType, parser.SecurityLabelKindView:
 		generic = true
 	}
 	if !generic {
@@ -106,9 +106,9 @@ func resolveSecurityLabel(e *core.Engine, op *session.Operation, auth core.Autho
 	host := core.DDLHost{E: e, Op: op}
 	var target ids.ObjectAddress
 	switch s.Kind {
-	case "table", "sequence", "view", "materialized view", "foreign table", "column":
+	case parser.SecurityLabelKindTable, parser.SecurityLabelKindSequence, parser.SecurityLabelKindView, parser.SecurityLabelKindMaterializedView, parser.SecurityLabelKindForeignTable, parser.SecurityLabelKindColumn:
 		name := s.Name
-		if s.Kind == "column" {
+		if s.Kind == parser.SecurityLabelKindColumn {
 			name.Parts = name.Parts[:len(name.Parts)-1]
 		}
 		ref, err := host.ResolveRelation(auth, name)
@@ -119,19 +119,19 @@ func resolveSecurityLabel(e *core.Engine, op *session.Operation, auth core.Autho
 		relation := auth.Catalog.MustRelation(target)
 		expected := catalog.RelationKind(0)
 		switch s.Kind {
-		case "sequence":
+		case parser.SecurityLabelKindSequence:
 			expected = catalog.SequenceRelation
-		case "view":
+		case parser.SecurityLabelKindView:
 			expected = catalog.ViewRelation
-		case "materialized view":
+		case parser.SecurityLabelKindMaterializedView:
 			expected = catalog.MaterializedViewRelation
-		case "foreign table":
+		case parser.SecurityLabelKindForeignTable:
 			expected = catalog.ForeignRelation
 		}
 		if expected != 0 && relation.RelationKind != expected && !(expected == catalog.ViewRelation && relation.RelationKind == catalog.CatalogRelation && relation.CatalogView) {
 			return target, utilityError("42809", fmt.Sprintf(`"%s" is not a %s`, relation.Name(), s.Kind))
 		}
-		if s.Kind == "column" {
+		if s.Kind == parser.SecurityLabelKindColumn {
 			column := s.Name.Parts[len(s.Name.Parts)-1].Text
 			if index, ok := relation.Index[column]; ok {
 				target.SubID = relation.Attributes[index]
@@ -147,46 +147,46 @@ func resolveSecurityLabel(e *core.Engine, op *session.Operation, auth core.Autho
 				}
 			}
 		}
-	case "function", "procedure", "routine", "aggregate":
-		proc, _, err := routine.ResolveUtilityRoutine(RoutineHost{host}, auth, s.Kind, s.Routine)
+	case parser.SecurityLabelKindFunction, parser.SecurityLabelKindProcedure, parser.SecurityLabelKindRoutine, parser.SecurityLabelKindAggregate:
+		proc, _, err := routine.ResolveUtilityRoutine(RoutineHost{host}, auth, string(s.Kind), s.Routine)
 		if err != nil {
 			return target, err
 		}
 		target = proc.Address()
-	case "schema", "database", "language", "tablespace":
+	case parser.SecurityLabelKindSchema, parser.SecurityLabelKindDatabase, parser.SecurityLabelKindLanguage, parser.SecurityLabelKindTablespace:
 		class := ids.NamespaceClassID
 		switch s.Kind {
-		case "database":
+		case parser.SecurityLabelKindDatabase:
 			class = ids.DatabaseClassID
-		case "language":
+		case parser.SecurityLabelKindLanguage:
 			class = ids.LanguageClassID
-		case "tablespace":
+		case parser.SecurityLabelKindTablespace:
 			class = ids.TablespaceClassID
 		}
 		target = auth.Catalog.NameAddress(ids.NameKey{ClassID: class, Name: s.Name.Parts[0].Text})
 		if target.ObjectID == 0 {
 			code := "42704"
-			if s.Kind == "schema" {
+			if s.Kind == parser.SecurityLabelKindSchema {
 				code = "3F000"
 			}
 			return target, utilityError(code, fmt.Sprintf(`%s "%s" does not exist`, s.Kind, s.Name.Parts[0].Text))
 		}
-	case "publication", "event trigger", "subscription":
+	case parser.SecurityLabelKindPublication, parser.SecurityLabelKindEventTrigger, parser.SecurityLabelKindSubscription:
 		class := ids.PublicationClassID
-		if s.Kind == "event trigger" {
+		if s.Kind == parser.SecurityLabelKindEventTrigger {
 			class = ids.EventTriggerClassID
-		} else if s.Kind == "subscription" {
+		} else if s.Kind == parser.SecurityLabelKindSubscription {
 			class = ids.SubscriptionClassID
 		}
 		key := ids.NameKey{ClassID: class, Name: s.Name.Parts[0].Text}
-		if s.Kind == "subscription" {
+		if s.Kind == parser.SecurityLabelKindSubscription {
 			key = catalog.SubscriptionNameKey(auth.Catalog.Owner().DatabaseAddress(), s.Name.Parts[0].Text)
 		}
 		target = auth.Catalog.NameAddress(key)
 		if target.ObjectID == 0 {
 			return target, utilityError("42704", fmt.Sprintf(`%s "%s" does not exist`, s.Kind, s.Name.Parts[0].Text))
 		}
-	case "large object":
+	case parser.SecurityLabelKindLargeObject:
 		oidType, _ := auth.Catalog.LookupType(sqltype.Oid)
 		value, err := oidType.Input(op.Context(), s.Number.Text, -1)
 		if err != nil {
@@ -200,7 +200,7 @@ func resolveSecurityLabel(e *core.Engine, op *session.Operation, auth core.Autho
 		if auth.Catalog.Get(target) == nil {
 			return target, core.LargeObjectMissingError(ids.OID(oid))
 		}
-	case "role":
+	case parser.SecurityLabelKindRole:
 		principal, ok := auth.Roles.Lookup(s.Name.Parts[0].Text)
 		if !ok {
 			return target, utilityError("42704", fmt.Sprintf(`role "%s" does not exist`, s.Name.Parts[0].Text))
@@ -225,14 +225,14 @@ func resolveSecurityLabel(e *core.Engine, op *session.Operation, auth core.Autho
 			}
 		}
 		return target, utilityError("0A000", "SELinux: security labels are not supported for this type of object")
-	case "type", "domain":
+	case parser.SecurityLabelKindType, parser.SecurityLabelKindDomain:
 		id, err := (RoutineHost{host}).ResolveRegtype(auth, s.Type)
 		if err != nil {
 			return target, err
 		}
 		target = ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: id}
 		typ := auth.Catalog.MustType(target)
-		if s.Kind == "domain" && !typ.SQLType.IsDomain() {
+		if s.Kind == parser.SecurityLabelKindDomain && !typ.SQLType.IsDomain() {
 			return target, utilityError("42809", fmt.Sprintf(`"%s" is not a domain`, utilityTypeName(s.Type)))
 		}
 	default:

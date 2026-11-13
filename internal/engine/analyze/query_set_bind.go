@@ -257,11 +257,11 @@ func (b *Binder) inheritedDerivedSetMode(query *parser.Select) string {
 		}
 		for _, clause := range parent.Locking {
 			if len(clause.Targets) == 0 {
-				return clause.Mode
+				return string(clause.Mode)
 			}
 			for _, target := range clause.Targets {
 				if len(target.Parts) == 1 && target.Parts[0].Text == alias {
-					return clause.Mode
+					return string(clause.Mode)
 				}
 			}
 		}

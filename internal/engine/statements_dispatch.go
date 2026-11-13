@@ -190,7 +190,7 @@ func (familyStatements) Execute(e *core.Engine, scope *core.StatementScope, stmt
 		if session.ForeignGrantKind(grant.Kind) {
 			return dispatched(schemacmds.ExecuteForeignGrant(e, scope, grant, count))
 		}
-		if grant.Kind == "database" {
+		if grant.Kind == parser.ObjectGrantKindDatabase {
 			return dispatched(rolecmds.ExecuteDatabaseGrant(e, scope, grant, count))
 		}
 		return dispatched(rolecmds.ExecuteObjectGrant(e, scope, grant, count))

@@ -60,7 +60,7 @@ func TestAlterGeneratedExpressionConstraintRoots(t *testing.T) {
 				execute(&parser.CreateTable{Name: alterGenerationName("p"), Elements: []parser.TableElement{column("b"), {Unique: unique("p_u")}}})
 				execute(insert("p", "b", 2, 3))
 			}
-			constraints := []parser.ColumnConstraint{{Generation: &parser.GenerationDefinition{Mode: parser.IdentityAlways, Kind: "stored", Expression: alterGenerationOperator("+", alterGenerationColumn("a"), alterGenerationLiteral(1))}}}
+			constraints := []parser.ColumnConstraint{{Generation: &parser.GenerationDefinition{Mode: parser.IdentityAlways, Kind: parser.GenerationDefinitionKindStored, Expression: alterGenerationOperator("+", alterGenerationColumn("a"), alterGenerationLiteral(1))}}}
 			if kind == "not-null" {
 				constraints = append(constraints, parser.ColumnConstraint{NotNull: true})
 			}

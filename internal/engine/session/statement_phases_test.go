@@ -121,14 +121,14 @@ func TestStatementPhases(t *testing.T) {
 		t.Fatal("replacement reads")
 	}
 	for stmt, want := range map[parser.Statement]DescribeClass{
-		&parser.Notify{}:                   DescribeEmpty,
-		&parser.SetConstraints{}:           DescribeEmpty,
-		&parser.Vacuum{}:                   DescribeOperation,
-		&parser.Analyze{}:                  DescribeOperation,
-		&parser.AlterOwner{Kind: "domain"}: DescribeOperation,
-		&parser.AlterOwner{Kind: "table"}:  DescribeAnalyzed,
-		&parser.CreateTrigger{}:            DescribeAnalyzed,
-		&parser.Select{}:                   DescribeAnalyzed,
+		&parser.Notify{}:         DescribeEmpty,
+		&parser.SetConstraints{}: DescribeEmpty,
+		&parser.Vacuum{}:         DescribeOperation,
+		&parser.Analyze{}:        DescribeOperation,
+		&parser.AlterOwner{Kind: parser.AlterOwnerKindDomain}: DescribeOperation,
+		&parser.AlterOwner{Kind: parser.AlterOwnerKindTable}:  DescribeAnalyzed,
+		&parser.CreateTrigger{}:                               DescribeAnalyzed,
+		&parser.Select{}:                                      DescribeAnalyzed,
 	} {
 		if got := DescribeBeforeSnapshot(stmt); got != want {
 			t.Fatalf("%T %+v: got %d", stmt, stmt, got)

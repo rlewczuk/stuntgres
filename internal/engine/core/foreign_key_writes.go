@@ -101,7 +101,7 @@ func (s *StatementScope) acquireForeignKeyCreation(raw *parser.CreateTable) erro
 	e.Mu.Lock()
 	auth.Catalog = e.PrivateCatalogLocked(s.PendingCatalog())
 	auth.Recapture(auth.Catalog)
-	temporary := raw.Persistence == "temporary" || len(raw.Name.Parts) == 2 && raw.Name.Parts[0].Text == "pg_temp"
+	temporary := raw.Persistence == parser.PersistenceTemporary || len(raw.Name.Parts) == 2 && raw.Name.Parts[0].Text == "pg_temp"
 	var destination ids.ObjectAddress
 	if temporary {
 		destination = temporaryNamespace(auth)

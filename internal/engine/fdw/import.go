@@ -165,7 +165,7 @@ func ImportedTable(ctx context.Context, definition TableDefinition, s *parser.Fo
 		return nil, err
 	}
 	qualified := parser.ObjectName{Parts: []parser.Identifier{{Text: name.Schema}, {Text: name.Name}}}
-	table := &parser.CreateTable{Name: qualified, Persistence: "logged"}
+	table := &parser.CreateTable{Name: qualified, Persistence: parser.PersistencePermanent}
 	result := &parser.ForeignDDL{Action: "create", Kind: "table", Name: qualified, Table: table, Server: s.Server, Options: ImportedOptions(definition.Options), ColumnOptions: make(map[string][]parser.ForeignOption)}
 	for _, column := range definition.Columns {
 		if _, err := FunctionName(catalog.ForeignFunctionName{Name: column.Name}); err != nil {

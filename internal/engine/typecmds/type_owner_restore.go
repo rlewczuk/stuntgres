@@ -76,10 +76,10 @@ func CaptureRestoredTypeOwner(e *core.Engine, op *session.Operation, created ids
 func RestoreTypeOwner(e *core.Engine, op *session.Operation, raw *parser.AlterOwner, pair typedef.RestoredTypeOwner) error {
 	kind := pair.Kind
 	if raw != nil {
-		kind = raw.Kind
+		kind = string(raw.Kind)
 	}
 	reject := func() error { return sqlstate.New("0A000", typedef.RestoreTypeOwnerBoundary(kind)) }
-	if raw == nil || raw.Kind != pair.Kind || raw.IfExists || len(raw.Name.Parts) != 2 || raw.Target.Identity != "" || pair.Ref == (ids.ObjectRef{}) {
+	if raw == nil || string(raw.Kind) != pair.Kind || raw.IfExists || len(raw.Name.Parts) != 2 || raw.Target.Identity != "" || pair.Ref == (ids.ObjectRef{}) {
 		return reject()
 	}
 	current, err := CaptureRestoredTypeOwner(e, op, pair.Ref, pair.Owner, pair.Kind)

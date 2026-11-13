@@ -124,7 +124,7 @@ func TestCommentObjectKindGrammar(t *testing.T) {
 			}
 		}},
 		{`COMMENT ON PROCEDURE p(IN a int, OUT b text) IS 'x'`, func(t *testing.T, c *Comment) {
-			if c.Kind != CommentProcedure || len(c.Routine.Arguments) != 2 || c.Routine.Arguments[0].Mode != "in" || c.Routine.Arguments[0].Name.Text != "a" || c.Routine.Arguments[0].Type.Name != "integer" || c.Routine.Arguments[1].Mode != "out" || c.Routine.Arguments[1].Name.Text != "b" || c.Routine.Arguments[1].Type.Name != "text" {
+			if c.Kind != CommentProcedure || len(c.Routine.Arguments) != 2 || c.Routine.Arguments[0].Mode != GrantRoutineArgumentModeIn || c.Routine.Arguments[0].Name.Text != "a" || c.Routine.Arguments[0].Type.Name != "integer" || c.Routine.Arguments[1].Mode != GrantRoutineArgumentModeOut || c.Routine.Arguments[1].Name.Text != "b" || c.Routine.Arguments[1].Type.Name != "text" {
 				t.Fatal("procedure signature", c.Kind, c.Routine)
 			}
 		}},

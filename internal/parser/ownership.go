@@ -1,9 +1,22 @@
 package parser
 
+type AlterOwnerKind string
+
+const (
+	AlterOwnerKindTable            AlterOwnerKind = "table"
+	AlterOwnerKindType             AlterOwnerKind = "type"
+	AlterOwnerKindDomain           AlterOwnerKind = "domain"
+	AlterOwnerKindStatistics       AlterOwnerKind = "statistics"
+	AlterOwnerKindDatabase         AlterOwnerKind = "database"
+	AlterOwnerKindTablespace       AlterOwnerKind = "tablespace"
+	AlterOwnerKindLargeObject      AlterOwnerKind = "large object"
+	AlterOwnerKindMaterializedView AlterOwnerKind = "materialized view"
+)
+
 // AlterOwner retains the object family and role operand without resolving either
 // during preparation. Existing sequence/view/schema/collation ASTs stay unchanged.
 type AlterOwner struct {
-	Kind string
+	Kind AlterOwnerKind
 	Name ObjectName
 	// Number retains the NumericOnly node for large objects, without OID input
 	// or catalog resolution during Prepare. Other ownership families use Name.

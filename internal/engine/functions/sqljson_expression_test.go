@@ -17,7 +17,7 @@ func TestSQLJSONProtocol(t *testing.T) {
 	d := temporalTestTypes()
 	first := temporalTestLiteral(sqltype.String(d[sqltype.Text], "a"))
 	second := temporalTestLiteral(sqltype.String(d[sqltype.Text], "b"))
-	raw := parser.SQLJSONExpr{Kind: "json_array", Absent: true}
+	raw := parser.SQLJSONExpr{Kind: parser.SQLJSONExprKindJSONArray, Absent: true}
 	info := expr.Info{Usage: d[sqltype.JSON].Usage(), Property: expr.Properties{Volatility: expr.Stable}}
 	node, err := NewSQLJSON(info, raw, []expr.Expr{first, second})
 	if err != nil {

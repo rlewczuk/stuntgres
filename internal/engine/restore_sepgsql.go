@@ -41,7 +41,7 @@ func prepareRestoreSepgsqlLabel(r *restoreRun, _ *session.Operation, stmt parser
 	if r.sepgsqlRequirement == nil || !label.ProviderSpecified || label.Provider.Text != "selinux" {
 		return fmt.Errorf("stuntgres: security label replay requires compatible simulation metadata")
 	}
-	if label.Kind == "database" && len(label.Name.Parts) == 1 && label.Name.Parts[0].Text == r.sepgsqlRequirement.Database {
+	if label.Kind == parser.SecurityLabelKindDatabase && len(label.Name.Parts) == 1 && label.Name.Parts[0].Text == r.sepgsqlRequirement.Database {
 		label.Name.Parts = []parser.Identifier{{Text: r.stage.DatabaseName}}
 	}
 	return nil

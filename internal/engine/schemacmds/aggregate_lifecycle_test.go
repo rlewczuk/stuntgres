@@ -25,7 +25,7 @@ func TestAggregateLifecycleDescriptor(t *testing.T) {
 	key := ids.NameKey{ClassID: ids.ProcedureClassID, Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}, Name: "aggregate_lifecycle_unit", Signature: "23"}
 	original := before.MustProcedure(before.NameAddress(key))
 	snapshot := *original
-	command := &parser.AlterRoutine{Kind: "aggregate", Action: parser.AlterRoutineActionRename, Target: parser.Identifier{Text: "aggregate_lifecycle_changed"}, Routine: parser.GrantRoutineTarget{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: key.Name}}}, SignatureSpecified: true, Arguments: []parser.GrantRoutineArgument{{Type: parser.TypeName{Name: "int4", System: true}}}}}
+	command := &parser.AlterRoutine{Kind: parser.AlterRoutineKindAggregate, Action: parser.AlterRoutineActionRename, Target: parser.Identifier{Text: "aggregate_lifecycle_changed"}, Routine: parser.GrantRoutineTarget{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: key.Name}}}, SignatureSpecified: true, Arguments: []parser.GrantRoutineArgument{{Type: parser.TypeName{Name: "int4", System: true}}}}}
 	if _, err := enginetest.Execute(e, context.Background(), command, nil); err != nil {
 		t.Fatal(err)
 	}

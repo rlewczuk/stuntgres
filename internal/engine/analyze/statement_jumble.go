@@ -418,7 +418,7 @@ func (j *StatementJumble) jsonConstructor(n functions.SQLJSON, returning sqltype
 	n.JumbleReturning(j, returning)
 	// Only actual formatted input conversions acquire JsonValueExpr in
 	// PostgreSQL. FORMAT JSON on an already JSON-valued input is discarded.
-	if n.Raw.Kind != "json" || !n.Raw.Unique {
+	if n.Raw.Kind != parser.SQLJSONExprKindJSON || !n.Raw.Unique {
 		for i, arg := range n.Args {
 			if conversion, ok := arg.(plan.CoercionExpr); ok && conversion.Plan.IsJSONFormattedInput() {
 				format, encoding := "default", ""

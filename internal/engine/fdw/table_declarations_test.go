@@ -70,7 +70,9 @@ func TestFDWTableOptionAdmission(t *testing.T) {
 	parse := func(source string) *parser.ForeignDDL {
 		t.Helper()
 		statements, err := parser.Parse(source)
-		if err != nil || len(statements) != 1 { t.Fatal(source, err) }
+		if err != nil || len(statements) != 1 {
+			t.Fatal(source, err)
+		}
 		return statements[0].(*parser.ForeignDDL)
 	}
 	leaf := &catalog.Relation{ObjectName: "f", RelationKind: catalog.ForeignRelation, Membership: &catalog.PartitionMembership{}}
@@ -84,20 +86,28 @@ func TestFDWTableOptionAdmission(t *testing.T) {
 			raw := parse(source)
 			before := parse(source)
 			admitted := AlterAdmission(raw)
-			if admitted != raw { t.Fatal("metadata admission lost the original command") }
+			if admitted != raw {
+				t.Fatal("metadata admission lost the original command")
+			}
 			target, ok, err := table.AdmitTarget([]table.TargetEntry{table.TargetAdmission, TargetAdmission}, admitted, true)
 			if err != nil || !ok || !reflect.DeepEqual(target.Name, raw.Name) || target.Mode != lock.AccessExclusive || !target.OwnerOnly || !target.Rename || target.IfExists != raw.IfExists {
 				t.Fatal("foreign options lost ordinary target admission", target, ok, err)
 			}
-			if _, ok, err := TargetAdmission(admitted, false); ok || err != nil { t.Fatal("prepare acquired a metadata target", ok, err) }
-			if err := partition.ConsumerBoundary(catalog.Read{}, admitted, leaf, replay); err != nil { t.Fatal("metadata options rejected as hierarchy alteration", err) }
+			if _, ok, err := TargetAdmission(admitted, false); ok || err != nil {
+				t.Fatal("prepare acquired a metadata target", ok, err)
+			}
+			if err := partition.ConsumerBoundary(catalog.Read{}, admitted, leaf, replay); err != nil {
+				t.Fatal("metadata options rejected as hierarchy alteration", err)
+			}
 			pending := *leaf
 			pending.Membership = &catalog.PartitionMembership{DetachPending: true}
 			var diagnostic *sqlstate.Error
 			if err := partition.ConsumerBoundary(catalog.Read{}, admitted, &pending, replay); !errors.As(err, &diagnostic) || diagnostic.Code != "55000" || diagnostic.Message != `cannot alter partition "f" with an incomplete detach` || diagnostic.Hint != partition.DetachFinalizeHint {
 				t.Fatal("metadata options bypassed pending detach", err)
 			}
-			if !reflect.DeepEqual(raw, before) { t.Fatal("admission mutated the retained command") }
+			if !reflect.DeepEqual(raw, before) {
+				t.Fatal("admission mutated the retained command")
+			}
 		})
 	}
 	for _, source := range []string{
@@ -110,9 +120,13 @@ func TestFDWTableOptionAdmission(t *testing.T) {
 	} {
 		t.Run(source, func(t *testing.T) {
 			raw := parse(source)
-			if _, ok, err := TargetAdmission(raw, true); ok || err != nil { t.Fatal("non-option command acquired metadata admission", ok, err) }
+			if _, ok, err := TargetAdmission(raw, true); ok || err != nil {
+				t.Fatal("non-option command acquired metadata admission", ok, err)
+			}
 			admitted := AlterAdmission(raw)
-			if admitted == raw { t.Fatal("structural/default command escaped its ordinary projection") }
+			if admitted == raw {
+				t.Fatal("structural/default command escaped its ordinary projection")
+			}
 			var diagnostic *sqlstate.Error
 			if err := partition.ConsumerBoundary(catalog.Read{}, admitted, leaf, replay); !errors.As(err, &diagnostic) || diagnostic.Code != "0A000" || diagnostic.Message != "altering partition hierarchies is unsupported" {
 				t.Fatal("ordinary hierarchy boundary changed", err)
@@ -120,7 +134,7 @@ func TestFDWTableOptionAdmission(t *testing.T) {
 		})
 	}
 	for _, tc := range []struct {
-		name string
+		name   string
 		change func(*parser.ForeignDDL)
 	}{
 		{"empty", func(s *parser.ForeignDDL) { s.TableActions = nil }},
@@ -129,7 +143,9 @@ func TestFDWTableOptionAdmission(t *testing.T) {
 		{"constructor", func(s *parser.ForeignDDL) { s.Table = &parser.CreateTable{} }},
 		{"if_not_exists", func(s *parser.ForeignDDL) { s.IfNotExists = true }},
 		{"owner", func(s *parser.ForeignDDL) { s.Owner = &parser.RoleSpec{Name: "other"} }},
-		{"support", func(s *parser.ForeignDDL) { s.Support = []parser.ForeignSupportOption{{Kind: "handler"}} }},
+		{"support", func(s *parser.ForeignDDL) {
+			s.Support = []parser.ForeignSupportOption{{Kind: parser.ForeignSupportOptionKindHandler}}
+		}},
 		{"outer_options", func(s *parser.ForeignDDL) { s.Options = s.TableActions[0].Options }},
 		{"add_column_options", func(s *parser.ForeignDDL) { s.TableActions[0].ColumnOptions = s.TableActions[0].Options }},
 		{"role", func(s *parser.ForeignDDL) { s.Role.Public = true }},
@@ -139,14 +155,24 @@ func TestFDWTableOptionAdmission(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			raw := parse("ALTER FOREIGN TABLE public.f ALTER COLUMN txt OPTIONS(force_null 'true')")
 			tc.change(raw)
-			if _, ok, err := TargetAdmission(raw, true); ok || err != nil { t.Fatal("noisy command acquired metadata admission", ok, err) }
+			if _, ok, err := TargetAdmission(raw, true); ok || err != nil {
+				t.Fatal("noisy command acquired metadata admission", ok, err)
+			}
 			admitted := AlterAdmission(raw)
-			if admitted == raw { t.Fatal("noisy command retained metadata admission") }
-			if _, ok, err := TargetAdmission(admitted, true); ok || err != nil { t.Fatal("projection acquired metadata admission", ok, err) }
+			if admitted == raw {
+				t.Fatal("noisy command retained metadata admission")
+			}
+			if _, ok, err := TargetAdmission(admitted, true); ok || err != nil {
+				t.Fatal("projection acquired metadata admission", ok, err)
+			}
 		})
 	}
 	empty := &parser.AlterTable{}
-	if _, ok, err := TargetAdmission(empty, true); ok || err != nil { t.Fatal("empty ordinary ALTER became foreign metadata", ok, err) }
+	if _, ok, err := TargetAdmission(empty, true); ok || err != nil {
+		t.Fatal("empty ordinary ALTER became foreign metadata", ok, err)
+	}
 	var diagnostic *sqlstate.Error
-	if err := partition.ConsumerBoundary(catalog.Read{}, empty, leaf, replay); !errors.As(err, &diagnostic) || diagnostic.Code != "0A000" { t.Fatal("empty ordinary hierarchy ALTER was admitted", err) }
+	if err := partition.ConsumerBoundary(catalog.Read{}, empty, leaf, replay); !errors.As(err, &diagnostic) || diagnostic.Code != "0A000" {
+		t.Fatal("empty ordinary hierarchy ALTER was admitted", err)
+	}
 }

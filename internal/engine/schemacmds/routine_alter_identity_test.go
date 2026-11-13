@@ -135,7 +135,7 @@ func TestRoutineAlterRevisionAtomicity(t *testing.T) {
 	e.Catalog.InstallRevisionFrontierLocked(ids.DefinitionRevision(^uint64(0)))
 	oid := e.Catalog.NextOID()
 	command := &parser.AlterRoutine{
-		Kind: "function", Action: parser.AlterRoutineActionRename, Target: parser.Identifier{Text: "routine_overflow_abs"},
+		Kind: parser.AlterRoutineKindFunction, Action: parser.AlterRoutineActionRename, Target: parser.Identifier{Text: "routine_overflow_abs"},
 		Routine: parser.GrantRoutineTarget{
 			Name:               parser.ObjectName{Parts: []parser.Identifier{{Text: "pg_catalog"}, {Text: "abs"}}},
 			SignatureSpecified: true,

@@ -44,7 +44,7 @@ func TestFTSQueryFunctionsDiagnosticPhases(t *testing.T) {
 		violation string
 	}{
 		{&parser.Select{}, true, ""},
-		{&parser.Select{Locking: []parser.RowLockClause{{Mode: "FOR UPDATE"}}}, true, "SELECT FOR UPDATE"},
+		{&parser.Select{Locking: []parser.RowLockClause{{Mode: parser.RowLockClauseModeUpdate}}}, true, "SELECT FOR UPDATE"},
 		{&parser.Insert{}, false, "INSERT"},
 		{&parser.Insert{Returning: &parser.Returning{}}, true, "INSERT"},
 		{&parser.Select{With: []parser.CommonTableExpression{{Query: &parser.Insert{}}}}, true, "SELECT"},

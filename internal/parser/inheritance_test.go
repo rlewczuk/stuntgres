@@ -38,7 +38,7 @@ func TestInheritanceParentsAST(t *testing.T) {
 					}
 				}
 			}
-			if strings.Contains(head, "TEMP") && (table.Persistence != "temporary" || table.OnCommit != OnCommitDrop || table.OnCommitPos.Character != utf8.RuneCountInString(q[:strings.Index(q, "ON COMMIT")])+1) {
+			if strings.Contains(head, "TEMP") && (table.Persistence != PersistenceTemporary || table.OnCommit != OnCommitDrop || table.OnCommitPos.Character != utf8.RuneCountInString(q[:strings.Index(q, "ON COMMIT")])+1) {
 				t.Fatal(table)
 			}
 		}

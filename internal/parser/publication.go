@@ -30,8 +30,16 @@ type Publication struct {
 
 func (*Publication) statement() {}
 
+type PublicationMemberKind string
+
+const (
+	PublicationMemberKindDefault PublicationMemberKind = ""
+	PublicationMemberKindTable   PublicationMemberKind = "table"
+	PublicationMemberKindSchema  PublicationMemberKind = "schema"
+)
+
 type PublicationMember struct {
-	Kind          string // Effective introducer, including comma continuations.
+	Kind          PublicationMemberKind // Effective introducer, including comma continuations.
 	Table         ObjectName
 	Schema        Identifier
 	CurrentSchema bool
@@ -43,16 +51,16 @@ type PublicationMember struct {
 // A comma has one grammar owner. Continuations inherit their preceding
 // introducer, avoiding ambiguous nested table/schema lists.
 func appendPublicationMember(l sqlLexer, members []PublicationMember, next PublicationMember) ([]PublicationMember, bool) {
-	if next.Kind == "" {
+	if next.Kind == PublicationMemberKindDefault {
 		next.Kind = members[len(members)-1].Kind
-		if next.Kind == "schema" && !next.CurrentSchema {
+		if next.Kind == PublicationMemberKindSchema && !next.CurrentSchema {
 			if len(next.Table.Parts) != 1 || next.Only || next.Star || next.Columns != nil || next.Filter != nil {
 				l.(*lexer).syntax(lexeme{text: next.Table.Parts[0].Text, pos: next.Table.Parts[0].Pos})
 				return nil, false
 			}
 			next.Schema = next.Table.Parts[0]
 			next.Table = ObjectName{}
-		} else if next.Kind == "table" && next.CurrentSchema {
+		} else if next.Kind == PublicationMemberKindTable && next.CurrentSchema {
 			l.(*lexer).syntax(lexeme{text: next.Schema.Text, pos: next.Schema.Pos})
 			return nil, false
 		}

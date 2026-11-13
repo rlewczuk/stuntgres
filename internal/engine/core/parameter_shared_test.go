@@ -10,6 +10,7 @@ import (
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/session"
+	"stuntgres/internal/parser"
 )
 
 func parameterSharedUnitFixture(t *testing.T) (*core.Engine, *core.Engine) {
@@ -29,7 +30,7 @@ func parameterSharedUnitGrant(t *testing.T, e *core.Engine, name string, revoke 
 	t.Helper()
 	op, done := enginetest.RoleOperation(t, e, "postgres")
 	defer done()
-	request := parameterSpaceRequest("parameter", name)
+	request := parameterSpaceRequest(parser.ObjectGrantKindParameter, name)
 	request.Revoke = revoke
 	if err := applyObjectGrantUnit(e, op, request); err != nil {
 		t.Fatal(err)
@@ -66,7 +67,7 @@ func parameterSharedUnitPending(t *testing.T, e *core.Engine, name string) (*cor
 		done()
 		t.Fatal(err)
 	}
-	_, err = scope.Execute(parameterSpaceRequest("parameter", name), 0, nil)
+	_, err = scope.Execute(parameterSpaceRequest(parser.ObjectGrantKindParameter, name), 0, nil)
 	if err != nil {
 		scope.Finish(err)
 		done()

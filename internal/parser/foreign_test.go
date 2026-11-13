@@ -73,7 +73,7 @@ func TestFDWParser(t *testing.T) {
 		if len(support) != 4 {
 			t.Fatalf("lost support occurrences: %#v", support)
 		}
-		kinds := []string{"validator", "handler", "validator", "handler"}
+		kinds := []ForeignSupportOptionKind{ForeignSupportOptionKindValidator, ForeignSupportOptionKindHandler, ForeignSupportOptionKindValidator, ForeignSupportOptionKindHandler}
 		tokens := []string{"NO VALIDATOR", "HANDLER public.h", "VALIDATOR public.v", "NO HANDLER"}
 		for i, option := range support {
 			want := len([]rune(q[:strings.Index(q, tokens[i])])) + 1

@@ -36,7 +36,7 @@ func (s *StatementScope) prepareViewCreation(createView *parser.CreateView) erro
 		return sqlstate.New("0A000", "views must not contain data-modifying statements in WITH")
 	}
 	persistence := view.RequestedViewPersistence(auth.Catalog, createView, b.QuerySources)
-	if persistence == "temporary" && createView.Persistence != "temporary" {
+	if persistence == "temporary" && createView.Persistence != parser.PersistenceTemporary {
 		s.Op.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf(`view "%s" will be a temporary view`, createView.Name.Parts[len(createView.Name.Parts)-1].Text)})
 	}
 	if err := view.CheckColumnCollations(b.Query.Root); err != nil {

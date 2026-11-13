@@ -51,7 +51,7 @@ func TestCreateroleSelfGrantCandidateOwnership(t *testing.T) {
 		t.Fatal("superuser got creator membership", next.edges, err)
 	}
 	// A later initial clause failure discards descriptor and BOTH grant origins.
-	create.Options.InitialMemberships = []parser.InitialRoleMembership{{Kind: "role", Members: []parser.RoleSpec{{Name: "absent"}}}}
+	create.Options.InitialMemberships = []parser.InitialRoleMembership{{Kind: parser.InitialRoleMembershipKindRole, Members: []parser.RoleSpec{{Name: "absent"}}}}
 	if _, _, err := AttributeCandidate(t.Context(), read, state, actor, d, create, CreatorSelfGrant{Set: true}, nil, false, false); err == nil {
 		t.Fatal("missing initial member accepted")
 	}

@@ -63,7 +63,7 @@ func restrictedStatement(op *session.Operation, statement parser.Statement) erro
 			return restrictedParameter(op, s.Name.Text)
 		}
 	case *parser.CreateTable:
-		if s.Persistence == "temporary" {
+		if s.Persistence == parser.PersistenceTemporary {
 			return sqlstate.New("42501", "cannot create temporary table within security-restricted operation")
 		}
 	case *parser.DeclareCursor:

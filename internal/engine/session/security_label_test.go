@@ -9,7 +9,7 @@ import (
 )
 
 func TestSecurityLabelClassification(t *testing.T) {
-	for _, kind := range []string{"table", "column", "aggregate", "domain", "event trigger", "foreign table", "function", "large object", "materialized view", "language", "procedure", "publication", "routine", "schema", "sequence", "type", "view", "index", "collation", "conversion", "statistics", "text search parser", "text search dictionary", "text search template", "text search configuration", "access method", "extension", "foreign-data wrapper", "server", "database", "role", "tablespace", "subscription"} {
+	for _, kind := range []parser.SecurityLabelKind{parser.SecurityLabelKindTable, parser.SecurityLabelKindColumn, parser.SecurityLabelKindAggregate, parser.SecurityLabelKindDomain, parser.SecurityLabelKindEventTrigger, parser.SecurityLabelKindForeignTable, parser.SecurityLabelKindFunction, parser.SecurityLabelKindLargeObject, parser.SecurityLabelKindMaterializedView, parser.SecurityLabelKindLanguage, parser.SecurityLabelKindProcedure, parser.SecurityLabelKindPublication, parser.SecurityLabelKindRoutine, parser.SecurityLabelKindSchema, parser.SecurityLabelKindSequence, parser.SecurityLabelKindType, parser.SecurityLabelKindView, parser.SecurityLabelKindIndex, parser.SecurityLabelKindCollation, parser.SecurityLabelKindConversion, parser.SecurityLabelKindStatistics, parser.SecurityLabelKindTextSearchParser, parser.SecurityLabelKindTextSearchDictionary, parser.SecurityLabelKindTextSearchTemplate, parser.SecurityLabelKindTextSearchConfiguration, parser.SecurityLabelKindAccessMethod, parser.SecurityLabelKindExtension, parser.SecurityLabelKindForeignDataWrapper, parser.SecurityLabelKindServer, parser.SecurityLabelKindDatabase, parser.SecurityLabelKindRole, parser.SecurityLabelKindTablespace, parser.SecurityLabelKindSubscription} {
 		s := &parser.SecurityLabel{Kind: kind}
 		if tag, counted, insert, ok := ClassifyCommandTag(s, TxIdle); tag != "SECURITY LABEL" || counted || insert || !ok {
 			t.Fatal(kind, tag, counted, insert, ok)
@@ -29,7 +29,7 @@ func TestSecurityLabelClassification(t *testing.T) {
 		if PreparableBody(s) || ProtocolPlannedStatement(s) || ProtocolHasRows(s, nil) {
 			t.Fatal(kind, "SQL PREPARE/row admission")
 		}
-		want := kind != "database" && kind != "role" && kind != "tablespace" && kind != "event trigger"
+		want := kind != parser.SecurityLabelKindDatabase && kind != parser.SecurityLabelKindRole && kind != parser.SecurityLabelKindTablespace && kind != parser.SecurityLabelKindEventTrigger
 		if tag, eligible := EventCommand(s); tag != "SECURITY LABEL" || eligible != want {
 			t.Fatal(kind, tag, eligible)
 		}

@@ -75,7 +75,7 @@ func utilityRoutineArguments(h DDLHost, auth ddl.Authority, target parser.GrantR
 	var signature, canonical, written strings.Builder
 	count := 0
 	for _, argument := range target.Arguments {
-		if argument.Mode == "out" {
+		if argument.Mode == parser.GrantRoutineArgumentModeOut {
 			continue
 		}
 		count++

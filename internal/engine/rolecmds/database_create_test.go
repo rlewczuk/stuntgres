@@ -205,7 +205,7 @@ func TestDatabaseCreateTemplateCopy(t *testing.T) {
 	defer done()
 	for _, statement := range []parser.Statement{
 		primaryKeyUnitCreate("t", "template_pk"), primaryKeyUnitInsert(1),
-		&parser.CreateSequence{Name: primaryKeyUnitName("template_seq"), Persistence: "logged", Options: []parser.SequenceOption{{Name: "start", Value: 41}}},
+		&parser.CreateSequence{Name: primaryKeyUnitName("template_seq"), Persistence: parser.PersistencePermanent, Options: []parser.SequenceOption{{Name: "start", Value: 41}}},
 	} {
 		if _, err := seed.Execute(op, statement, 0, nil); err != nil {
 			t.Fatal(err)

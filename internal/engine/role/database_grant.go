@@ -16,7 +16,7 @@ import (
 // the new descriptor, or nil when nothing changes, and warnings even when an
 // error follows them. revision allocates the new descriptor revision.
 func PlanDatabaseGrant(ctx context.Context, view access.View, s *parser.ObjectGrant, revision func() (ids.DefinitionRevision, error)) (*catalog.Database, []sqlstate.Error, error) {
-	if s.Kind != "database" || len(s.Relations) != 1 || len(s.Schemas) != 0 {
+	if s.Kind != parser.ObjectGrantKindDatabase || len(s.Relations) != 1 || len(s.Schemas) != 0 {
 		return nil, nil, sqlstate.New("0A000", "statement is not supported")
 	}
 	var requested authorization.Privileges

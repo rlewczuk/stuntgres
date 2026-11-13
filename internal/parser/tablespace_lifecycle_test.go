@@ -27,7 +27,7 @@ func TestTablespaceLifecycleAST(t *testing.T) {
 			t.Fatal(tc, statements, err)
 		}
 		owner, ok := statements[0].(*AlterOwner)
-		if !ok || owner.Kind != "tablespace" || len(owner.Name.Parts) != 1 || owner.Name.Parts[0].Text != "pg_default" || owner.Target.Name != tc.name || owner.Target.Identity != tc.identity {
+		if !ok || owner.Kind != AlterOwnerKindTablespace || len(owner.Name.Parts) != 1 || owner.Name.Parts[0].Text != "pg_default" || owner.Target.Name != tc.name || owner.Target.Identity != tc.identity {
 			t.Fatal("owner route lost typed recipient", tc, statements[0])
 		}
 	}

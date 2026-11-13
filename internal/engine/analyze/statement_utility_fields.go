@@ -267,7 +267,7 @@ func (j *StatementJumble) utilityStatementFields(node any, anchor *int) bool {
 		j.utilitySyntax(&n.Name, anchor)
 		j.utilitySyntax(&n.Table, anchor)
 		j.flag(n.Permissive)
-		j.text(n.Command)
+		j.text(string(n.Command))
 		utilitySlice(j, n.Roles, anchor)
 		j.utilitySyntax(n.Using, anchor)
 		j.utilitySyntax(n.Check, anchor)
@@ -553,7 +553,7 @@ func (j *StatementJumble) utilityStatementFields(node any, anchor *int) bool {
 		j.utilitySyntax(n.OfType, anchor)
 		utilitySlice(j, n.Parents, anchor)
 		j.flag(n.IfNotExists)
-		j.text(n.Persistence)
+		j.text(string(n.Persistence))
 		j.number(uint64(n.OnCommit))
 		j.utilitySyntax(n.PartitionBy, anchor)
 		j.utilitySyntax(n.PartitionOf, anchor)
@@ -647,7 +647,7 @@ func (j *StatementJumble) utilityStatementFields(node any, anchor *int) bool {
 		utilitySlice(j, n.Options, anchor)
 		j.utilitySyntax(n.Query, anchor)
 		j.flag(n.Replace)
-		j.text(n.Persistence)
+		j.text(string(n.Persistence))
 	case parser.CreateView:
 		return j.utilityStatementFields(&n, anchor)
 	case *parser.AlterView:
@@ -689,7 +689,7 @@ func (j *StatementJumble) utilityStatementFields(node any, anchor *int) bool {
 		j.utilityPosition(n.Pos, anchor)
 		j.utilitySyntax(&n.Name, anchor)
 		utilitySlice(j, n.Options, anchor)
-		j.text(n.Persistence)
+		j.text(string(n.Persistence))
 		j.flag(n.IfNotExists)
 	case parser.CreateSequence:
 		return j.utilityStatementFields(&n, anchor)
@@ -1010,7 +1010,7 @@ func (j *StatementJumble) utilityStatementFields(node any, anchor *int) bool {
 		}
 		j.text("CreateRole")
 		j.utilitySyntax(&n.Name, anchor)
-		j.text(n.Kind)
+		j.text(string(n.Kind))
 		j.utilitySyntax(&n.Options, anchor)
 	case parser.CreateRole:
 		return j.utilityStatementFields(&n, anchor)
@@ -1039,7 +1039,7 @@ func (j *StatementJumble) utilityStatementFields(node any, anchor *int) bool {
 		utilitySlice(j, n.Relations, anchor)
 		utilitySlice(j, n.Routines, anchor)
 		utilitySlice(j, n.Schemas, anchor)
-		j.text(n.Kind)
+		j.text(string(n.Kind))
 		utilitySlice(j, n.Grantees, anchor)
 		j.utilitySyntax(n.Grantor, anchor)
 		j.flag(n.GrantOption)
@@ -1576,7 +1576,7 @@ func (j *StatementJumble) utilityStatementFields(node any, anchor *int) bool {
 		}
 		j.text("AlterOwner")
 		j.utilityPosition(n.Pos, anchor)
-		j.text(n.Kind)
+		j.text(string(n.Kind))
 		j.utilitySyntax(&n.Name, anchor)
 		j.utilitySyntax(&n.Number, anchor)
 		j.utilitySyntax(&n.Target, anchor)
@@ -1792,7 +1792,7 @@ func (j *StatementJumble) utilityStatementFields(node any, anchor *int) bool {
 		}
 		j.text("DropRoutine")
 		j.utilityPosition(n.Pos, anchor)
-		j.text(n.Kind)
+		j.text(string(n.Kind))
 		utilitySlice(j, n.Targets, anchor)
 		j.flag(n.IfExists)
 		j.number(uint64(n.Mode))
@@ -1805,7 +1805,7 @@ func (j *StatementJumble) utilityStatementFields(node any, anchor *int) bool {
 		}
 		j.text("AlterRoutine")
 		j.utilityPosition(n.Pos, anchor)
-		j.text(n.Kind)
+		j.text(string(n.Kind))
 		j.utilitySyntax(&n.Routine, anchor)
 		j.text(string(n.Action))
 		j.utilitySyntax(&n.Target, anchor)
@@ -1820,7 +1820,7 @@ func (j *StatementJumble) utilityStatementFields(node any, anchor *int) bool {
 		}
 		j.text("SecurityLabel")
 		j.utilityPosition(n.Pos, anchor)
-		j.text(n.Kind)
+		j.text(string(n.Kind))
 		j.utilitySyntax(&n.Name, anchor)
 		j.utilitySyntax(&n.Type, anchor)
 		j.utilitySyntax(&n.Routine, anchor)

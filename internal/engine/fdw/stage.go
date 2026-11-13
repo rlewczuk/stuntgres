@@ -149,7 +149,7 @@ func stageDefinition(h Host, auth ddl.Authority, s *parser.ForeignDDL, target st
 	case ids.ForeignWrapperClassID:
 		for _, option := range s.Support {
 			seen, address, signature := &handlerSet, &next.Handler, catalog.ForeignHandlerSignature
-			if option.Kind == "validator" {
+			if option.Kind == parser.ForeignSupportOptionKindValidator {
 				seen, address, signature = &validatorSet, &next.Validator, catalog.ForeignValidatorSignature
 			}
 			if *seen {

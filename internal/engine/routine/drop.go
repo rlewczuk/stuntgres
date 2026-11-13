@@ -37,18 +37,18 @@ func StageDropRoutine(h DDLHost, auth ddl.Authority, s *parser.DropRoutine) erro
 			exact = &signature
 		}
 		name := target.Name.Parts[len(target.Name.Parts)-1].Text
-		d, count := selectUtilityRoutine(h.AccessView(auth).Catalog, namespaces, name, s.Kind, exact)
+		d, count := selectUtilityRoutine(h.AccessView(auth).Catalog, namespaces, name, string(s.Kind), exact)
 		display := catalog.ObjectNameText(target.Name)
-		noun := utilityRoutineNoun(s.Kind)
+		noun := utilityRoutineNoun(string(s.Kind))
 		if count == 0 {
 			if s.IfExists {
-				h.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: s.Kind + " " + display + "(" + written + ") does not exist, skipping"})
+				h.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: string(s.Kind) + " " + display + "(" + written + ") does not exist, skipping"})
 				continue
 			}
 			if !target.SignatureSpecified {
 				return sqlstate.New("42883", fmt.Sprintf(`could not find a %s named "%s"`, noun, display))
 			}
-			if s.Kind == "aggregate" && canonical == "" {
+			if s.Kind == parser.DropRoutineKindAggregate && canonical == "" {
 				canonical = "*"
 			}
 			return sqlstate.New("42883", noun+" "+display+"("+canonical+") does not exist")
@@ -56,17 +56,17 @@ func StageDropRoutine(h DDLHost, auth ddl.Authority, s *parser.DropRoutine) erro
 		if count > 1 {
 			diagnostic := sqlstate.New("42725", fmt.Sprintf(`%s name "%s" is not unique`, s.Kind, display))
 			if !target.SignatureSpecified {
-				diagnostic.Hint = "Specify the argument list to select the " + s.Kind + " unambiguously."
+				diagnostic.Hint = "Specify the argument list to select the " + string(s.Kind) + " unambiguously."
 			}
 			return diagnostic
 		}
-		if s.Kind == "procedure" && d.RoutineKind != catalog.ProcedureRoutine || s.Kind == "function" && d.RoutineKind == catalog.ProcedureRoutine {
+		if s.Kind == parser.DropRoutineKindProcedure && d.RoutineKind != catalog.ProcedureRoutine || s.Kind == parser.DropRoutineKindFunction && d.RoutineKind == catalog.ProcedureRoutine {
 			return sqlstate.New("42809", display+"("+canonical+") is not a "+noun)
 		}
-		if s.Kind == "aggregate" && d.RoutineKind != catalog.AggregateRoutine {
+		if s.Kind == parser.DropRoutineKindAggregate && d.RoutineKind != catalog.AggregateRoutine {
 			return sqlstate.New("42809", "function "+display+"("+canonical+") is not an aggregate")
 		}
-		if s.Kind == "function" && d.RoutineKind == catalog.AggregateRoutine {
+		if s.Kind == parser.DropRoutineKindFunction && d.RoutineKind == catalog.AggregateRoutine {
 			diagnostic := sqlstate.New("42809", fmt.Sprintf(`"%s" is an aggregate function`, display))
 			diagnostic.Hint = "Use DROP AGGREGATE to drop aggregate functions."
 			return diagnostic

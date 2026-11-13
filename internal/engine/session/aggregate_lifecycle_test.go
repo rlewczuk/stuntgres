@@ -10,8 +10,8 @@ func TestAggregateLifecycleCommandTag(t *testing.T) {
 		stmt parser.Statement
 		tag  string
 	}{
-		{&parser.AlterRoutine{Kind: "aggregate"}, "ALTER AGGREGATE"},
-		{&parser.DropRoutine{Kind: "aggregate"}, "DROP AGGREGATE"},
+		{&parser.AlterRoutine{Kind: parser.AlterRoutineKindAggregate}, "ALTER AGGREGATE"},
+		{&parser.DropRoutine{Kind: parser.DropRoutineKindAggregate}, "DROP AGGREGATE"},
 	} {
 		if !TransactionalSchemaUtility(tc.stmt) || !ExplicitUtility(tc.stmt) || DescribeBeforeSnapshot(tc.stmt) != DescribeOperation || DescribeAfterSnapshot(tc.stmt) {
 			t.Fatalf("lost utility classification %T", tc.stmt)

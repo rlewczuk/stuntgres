@@ -64,11 +64,11 @@ func ObjectGrantRequest(h Host, auth ddl.Authority, s *parser.ObjectGrant) (Gran
 	}
 	unavailable := ""
 	switch s.Kind {
-	case "foreign data wrapper":
+	case parser.ObjectGrantKindForeignDataWrapperWords:
 		unavailable = "FOREIGN DATA WRAPPER privileges are unsupported in embedded mode"
-	case "foreign server":
+	case parser.ObjectGrantKindForeignServer:
 		unavailable = "FOREIGN SERVER privileges are unsupported in embedded mode"
-	case "", "language", "sequence", "schema", "type", "domain", "function", "procedure", "routine", "parameter", "tablespace", "large object":
+	case parser.ObjectGrantKindDefault, parser.ObjectGrantKindLanguage, parser.ObjectGrantKindSequence, parser.ObjectGrantKindSchema, parser.ObjectGrantKindType, parser.ObjectGrantKindDomain, parser.ObjectGrantKindFunction, parser.ObjectGrantKindProcedure, parser.ObjectGrantKindRoutine, parser.ObjectGrantKindParameter, parser.ObjectGrantKindTablespace, parser.ObjectGrantKindLargeObject:
 	default:
 		return GrantRequest{}, sqlstate.New("0A000", "statement is not supported")
 	}
@@ -80,7 +80,7 @@ func ObjectGrantRequest(h Host, auth ddl.Authority, s *parser.ObjectGrant) (Gran
 			return GrantRequest{}, err
 		}
 	}
-	if s.Kind == "language" {
+	if s.Kind == parser.ObjectGrantKindLanguage {
 		for _, target := range req.targets {
 			if language, ok := target.(*catalog.Language); ok && !language.Trusted {
 				return GrantRequest{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf("language %q is not trusted", language.Name()), Detail: "GRANT and REVOKE are not allowed on untrusted languages, because only superusers can use untrusted languages."}
@@ -101,7 +101,7 @@ func ObjectGrantRequest(h Host, auth ddl.Authority, s *parser.ObjectGrant) (Gran
 	}
 	req.masks = make([]authorization.Privileges, len(s.Privileges))
 	for i, item := range s.Privileges {
-		kind := s.Kind
+		kind := string(s.Kind)
 		if kind == "" {
 			kind = "relation"
 		}
@@ -233,7 +233,7 @@ func ObjectGrantPlan(ctx context.Context, view access.View, s *parser.ObjectGran
 // the change an earlier target of the statement made to the same relation.
 // It returns false when neither ACL changes.
 func relationGrantChange(ctx context.Context, view access.View, s *parser.ObjectGrant, req GrantRequest, relation *catalog.Relation, prior ObjectGrantChange, warn func(sqlstate.Error)) (ObjectGrantChange, bool, error) {
-	if s.Kind == "sequence" && relation.RelationKind != catalog.SequenceRelation {
+	if s.Kind == parser.ObjectGrantKindSequence && relation.RelationKind != catalog.SequenceRelation {
 		return ObjectGrantChange{}, false, sqlstate.New("42809", fmt.Sprintf(`"%s" is not a sequence`, relation.Name()))
 	}
 	switch relation.RelationKind {
@@ -251,7 +251,7 @@ func relationGrantChange(ctx context.Context, view access.View, s *parser.Object
 	targetMask := req.tableMask
 	if req.tableAll {
 		targetMask = classMask
-	} else if relation.RelationKind == catalog.SequenceRelation && s.Kind == "" {
+	} else if relation.RelationKind == catalog.SequenceRelation && s.Kind == parser.ObjectGrantKindDefault {
 		if targetMask & ^classMask != 0 {
 			warn(sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "0LP01", Message: fmt.Sprintf(`sequence "%s" only supports USAGE, SELECT, and UPDATE privileges`, relation.Name())})
 		}

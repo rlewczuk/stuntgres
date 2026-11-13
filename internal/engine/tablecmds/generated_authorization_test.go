@@ -30,7 +30,7 @@ func generatedAuthorizationFixture(t *testing.T) (*core.Engine, *session.Operati
 		t.Fatal(err)
 	}
 	d.Owner = admin.RoleState().CurrentUser
-	generation := &parser.GenerationDefinition{Mode: parser.IdentityAlways, Kind: "stored", Expression: parser.OperatorExpr{
+	generation := &parser.GenerationDefinition{Mode: parser.IdentityAlways, Kind: parser.GenerationDefinitionKindStored, Expression: parser.OperatorExpr{
 		Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "+"}}},
 		Args: []parser.Expr{
 			parser.ColumnExpr{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "a"}}}},

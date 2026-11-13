@@ -22,7 +22,7 @@ func templateUnitSource(t *testing.T) (*core.Engine, *core.Engine) {
 	e, seed := engine.New(), engine.New()
 	source := databaseCreateUnitInstall(t, e, seed, "unit_template")
 	op, done := enginetest.RoleOperation(t, source, "postgres")
-	for _, stmt := range []parser.Statement{primaryKeyUnitCreate("t", "template_pk"), primaryKeyUnitInsert(1), &parser.CreateSequence{Name: primaryKeyUnitName("template_seq"), Persistence: "logged", Options: []parser.SequenceOption{{Name: "start", Value: 41}}}} {
+	for _, stmt := range []parser.Statement{primaryKeyUnitCreate("t", "template_pk"), primaryKeyUnitInsert(1), &parser.CreateSequence{Name: primaryKeyUnitName("template_seq"), Persistence: parser.PersistencePermanent, Options: []parser.SequenceOption{{Name: "start", Value: 41}}}} {
 		if _, err := source.Execute(op, stmt, 0, nil); err != nil {
 			done()
 			t.Fatal(err)

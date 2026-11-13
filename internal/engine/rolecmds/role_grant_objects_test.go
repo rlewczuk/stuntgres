@@ -15,13 +15,13 @@ import (
 )
 
 func TestObjectGrantSchemaTypePublication(t *testing.T) {
-	for _, kind := range []string{"schema", "type"} {
-		t.Run(kind, func(t *testing.T) {
+	for _, kind := range []parser.ObjectGrantKind{parser.ObjectGrantKindSchema, parser.ObjectGrantKindType} {
+		t.Run(string(kind), func(t *testing.T) {
 			e, op, reader, _ := objectGrantUnitFixture(t)
 			name := "public"
 			address := ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}
 			want := authorization.UsagePrivilege | authorization.CreatePrivilege
-			if kind == "type" {
+			if kind == parser.ObjectGrantKindType {
 				name = "int4"
 				address = ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(sqltype.Int4)}
 				want = authorization.UsagePrivilege
@@ -40,7 +40,7 @@ func TestObjectGrantSchemaTypePublication(t *testing.T) {
 			if !slices.Contains(descriptorReferences(next), reader) {
 				t.Fatal("ACL recipient missing from role dependencies")
 			}
-			if kind == "schema" && e.Catalog.State.NamespaceGeneration() != before.NamespaceGeneration()+1 {
+			if kind == parser.ObjectGrantKindSchema && e.Catalog.State.NamespaceGeneration() != before.NamespaceGeneration()+1 {
 				t.Fatal("schema ACL did not invalidate namespace authority")
 			}
 			stable, stableRoles := e.Catalog.State, e.RoleStore.Published
@@ -59,7 +59,7 @@ func TestObjectGrantBuiltinTypeAuthority(t *testing.T) {
 	if original.Owner != e.RoleStore.Domain.Principal(authorization.BootstrapPrincipalID) || original.ACL.Explicit {
 		t.Fatal("builtin type has no genuine bootstrap/default authority")
 	}
-	request := &parser.ObjectGrant{Kind: "type", Relations: []parser.ObjectName{{Parts: []parser.Identifier{{Text: "int4"}}}}, Privileges: []parser.GrantPrivilege{{Name: "usage"}}, Grantees: []parser.GrantGrantee{{Public: true}}, Revoke: true}
+	request := &parser.ObjectGrant{Kind: parser.ObjectGrantKindType, Relations: []parser.ObjectName{{Parts: []parser.Identifier{{Text: "int4"}}}}, Privileges: []parser.GrantPrivilege{{Name: "usage"}}, Grantees: []parser.GrantGrantee{{Public: true}}, Revoke: true}
 	if err := applyObjectGrantUnit(e, op, request); err != nil {
 		t.Fatal(err)
 	}

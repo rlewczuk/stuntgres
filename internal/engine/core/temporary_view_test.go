@@ -141,7 +141,7 @@ func TestTemporaryViewCancellationAtomicity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw := &parser.CreateView{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: view.Name()}}}, Persistence: "temporary"}
+	raw := &parser.CreateView{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: view.Name()}}}, Persistence: parser.PersistenceTemporary}
 	if err := scope.Gate(raw); err != nil {
 		scope.Finish(err)
 		t.Fatal(err)
@@ -257,10 +257,10 @@ func TestTemporaryViewDescribeNoEffects(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := e.Catalog.State
-	raw := &parser.CreateView{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "unpublished"}}}, Persistence: "temporary", Query: stored.ViewOf(view).Syntax()}
+	raw := &parser.CreateView{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "unpublished"}}}, Persistence: parser.PersistenceTemporary, Query: stored.ViewOf(view).Syntax()}
 	description, err := core.EngineDescribeOperation(e, scope, raw)
 	scope.Finish(err)
-	if err != nil || description.Parameters.Count != 0 || len(description.Results) != 0 || e.Catalog.State != before || op.Session.TemporaryNamespace != (ids.ObjectAddress{}) || raw.Persistence != "temporary" || stage.Base.Get(view.Address()) != nil {
+	if err != nil || description.Parameters.Count != 0 || len(description.Results) != 0 || e.Catalog.State != before || op.Session.TemporaryNamespace != (ids.ObjectAddress{}) || raw.Persistence != parser.PersistenceTemporary || stage.Base.Get(view.Address()) != nil {
 		t.Fatal("utility Describe analyzed/published TEMP", description, err)
 	}
 }

@@ -1508,7 +1508,7 @@ func roleAttributeCreate(t *testing.T, e *core.Engine, op *session.Operation, na
 }
 
 func extensionUnitGrant(name string, role string) *parser.ObjectGrant {
-	return &parser.ObjectGrant{Kind: "database", Privileges: []parser.GrantPrivilege{{Name: "create"}}, Relations: []parser.ObjectName{{Parts: []parser.Identifier{{Text: name}}}}, Grantees: []parser.GrantGrantee{{Role: parser.RoleSpec{Name: role}}}}
+	return &parser.ObjectGrant{Kind: parser.ObjectGrantKindDatabase, Privileges: []parser.GrantPrivilege{{Name: "create"}}, Relations: []parser.ObjectName{{Parts: []parser.Identifier{{Text: name}}}}, Grantees: []parser.GrantGrantee{{Role: parser.RoleSpec{Name: role}}}}
 }
 
 var parserSeedAddress = ids.ObjectAddress{ClassID: ids.TSParserClassID, ObjectID: 3722}

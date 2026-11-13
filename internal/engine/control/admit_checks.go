@@ -24,7 +24,7 @@ func stagesTemporary(persistence string, name parser.ObjectName) bool {
 // CheckCreateTable rejects a temporary table, then checks its stored
 // expressions. The caller has already captured and stripped its foreign keys.
 func CheckCreateTable(s *parser.CreateTable) error {
-	if stagesTemporary(s.Persistence, s.Name) {
+	if stagesTemporary(string(s.Persistence), s.Name) {
 		return sqlstate.New("0A000", "restore cannot stage non-retractable effects")
 	}
 	for _, element := range s.Elements {
@@ -102,7 +102,7 @@ func CheckAlterTrigger(s *parser.AlterTrigger) error {
 
 // CheckCreateView rejects a temporary view.
 func CheckCreateView(s *parser.CreateView) error {
-	if stagesTemporary(s.Persistence, s.Name) {
+	if stagesTemporary(string(s.Persistence), s.Name) {
 		return sqlstate.New("0A000", "restore cannot stage non-retractable effects")
 	}
 	return nil
@@ -162,7 +162,7 @@ func CheckAttachPartition(s *parser.AlterTableAttachPartition) error {
 
 // CheckCreateSequence rejects a temporary sequence.
 func CheckCreateSequence(s *parser.CreateSequence) error {
-	if s.Persistence == "temporary" {
+	if s.Persistence == parser.PersistenceTemporary {
 		return sqlstate.New("0A000", "restore cannot stage non-retractable effects")
 	}
 	return nil

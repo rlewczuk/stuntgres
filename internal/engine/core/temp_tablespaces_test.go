@@ -122,7 +122,7 @@ func TestTempTablespacesCreationConsumers(t *testing.T) {
 			globalSpace := before.Get(ids.ObjectAddress{ClassID: ids.TablespaceClassID, ObjectID: 1664})
 			sequences, indexes := len(e.Storage.Sequences), len(e.Storage.IndexRoots)
 			column := &parser.Column{Name: "v", TypeName: parser.TypeName{Name: "int4"}}
-			syntax := &parser.CreateTable{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "tt_unit"}}}, Persistence: "temporary", Elements: []parser.TableElement{{Column: column}}}
+			syntax := &parser.CreateTable{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "tt_unit"}}}, Persistence: parser.PersistenceTemporary, Elements: []parser.TableElement{{Column: column}}}
 			spaces := []ids.OID{1664}
 			switch kind {
 			case "two-unique":

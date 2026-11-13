@@ -716,7 +716,7 @@ func (s *StatementScope) validateActiveMutationLocked(e *Engine) error {
 // trusted importer provenance. Destination rights belong to the named child
 // principal, never the parent's private restore authorization.
 func (s *StatementScope) checkPartitionCreationNamespaceLocked(auth AuthorizationView, creation *parser.CreateTable) error {
-	if creation.Persistence == "temporary" {
+	if creation.Persistence == parser.PersistenceTemporary {
 		return nil
 	}
 	ns, deferredTemp, err := s.Engine().creationNamespaceDestination(auth, creation.Name, false)

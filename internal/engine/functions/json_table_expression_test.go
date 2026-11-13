@@ -26,7 +26,7 @@ func TestJSONTableExpression(t *testing.T) {
 	}
 	query := func(name string) sqljsonQuery {
 		t.Helper()
-		raw := parser.SQLJSONQueryExpr{Kind: "json_value", TableColumn: name, Error: parser.SQLJSONBehavior{Kind: "error"}}
+		raw := parser.SQLJSONQueryExpr{Kind: parser.SQLJSONQueryExprKindJSONValue, TableColumn: name, Error: parser.SQLJSONBehavior{Kind: parser.SQLJSONBehaviorKindError}}
 		args := []expr.Expr{child("synthetic document", sqltype.Null(types[sqltype.JSONB])), child(name+" path", input(sqltype.JSONPath, `$`))}
 		node, err := newSQLJSONQuery(expr.Info{Usage: types[sqltype.Int4].Usage()}, raw, args, types[sqltype.JSONB].Usage())
 		if err != nil {
@@ -92,7 +92,7 @@ func TestJSONTableExpression(t *testing.T) {
 	t.Run("sibling reset error precedes columns", func(t *testing.T) {
 		bad := append([]expr.Expr(nil), args...)
 		bad[5] = child("b path", input(sqltype.JSONPath, `strict $.missing`))
-		raw := &parser.JSONTable{Error: parser.SQLJSONBehavior{Kind: "error"}}
+		raw := &parser.JSONTable{Error: parser.SQLJSONBehavior{Kind: parser.SQLJSONBehaviorKindError}}
 		broken, err := newJSONTable(expr.Info{Usage: shape.Usage()}, raw, bad, level)
 		if err != nil {
 			t.Fatal(err)

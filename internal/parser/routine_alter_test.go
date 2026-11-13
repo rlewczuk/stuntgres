@@ -1,12 +1,15 @@
 package parser
 
 import (
-	"strings"
 	"testing"
 )
 
 func TestRoutineAlterParser(t *testing.T) {
-	for _, kind := range []string{"FUNCTION", "PROCEDURE", "ROUTINE"} {
+	for _, tc := range []struct {
+		sql  string
+		kind AlterRoutineKind
+	}{{"FUNCTION", AlterRoutineKindFunction}, {"PROCEDURE", AlterRoutineKindProcedure}, {"ROUTINE", AlterRoutineKindRoutine}} {
+		kind := tc.sql
 		for _, action := range []struct {
 			sql    string
 			kind   AlterRoutineAction
@@ -22,10 +25,10 @@ func TestRoutineAlterParser(t *testing.T) {
 				t.Fatal(source, statements, err)
 			}
 			d, ok := statements[0].(*AlterRoutine)
-			if !ok || d.Pos.Offset != 7 || d.Kind != strings.ToLower(kind) || d.Action != action.kind || d.Target.Text != action.target || d.OwnerIdentity != (action.kind == AlterRoutineActionOwner) {
+			if !ok || d.Pos.Offset != 7 || d.Kind != tc.kind || d.Action != action.kind || d.Target.Text != action.target || d.OwnerIdentity != (action.kind == AlterRoutineActionOwner) {
 				t.Fatalf("ALTER shape: %#v", d)
 			}
-			if len(d.Routine.Name.Parts) != 2 || d.Routine.Name.Parts[0].Text != "Quoted Schema" || d.Routine.Name.Parts[1].Text != "Old Name" || !d.Routine.SignatureSpecified || len(d.Routine.Arguments) != 2 || d.Routine.Arguments[0].Mode != "in" || d.Routine.Arguments[1].Mode != "out" {
+			if len(d.Routine.Name.Parts) != 2 || d.Routine.Name.Parts[0].Text != "Quoted Schema" || d.Routine.Name.Parts[1].Text != "Old Name" || !d.Routine.SignatureSpecified || len(d.Routine.Arguments) != 2 || d.Routine.Arguments[0].Mode != GrantRoutineArgumentModeIn || d.Routine.Arguments[1].Mode != GrantRoutineArgumentModeOut {
 				t.Fatal("lost exact identity syntax", d.Routine)
 			}
 			if !d.Routine.Arguments[0].Type.System || d.Routine.Arguments[0].Type.Name != "int4" {

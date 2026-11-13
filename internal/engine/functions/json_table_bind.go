@@ -25,7 +25,7 @@ func BindJSONTable(b Binder, raw *parser.JSONTable) (expr.Expr, error) {
 	if !ok || literal.Value.Kind != parser.StringValue {
 		return nil, expr.ErrorAt("0A000", "only string constants are supported in JSON_TABLE path specification", raw.PathPos)
 	}
-	if raw.Error.Kind != "" && raw.Error.Kind != "error" && raw.Error.Kind != "empty array" {
+	if raw.Error.Kind != parser.SQLJSONBehaviorKindDefault && raw.Error.Kind != parser.SQLJSONBehaviorKindError && raw.Error.Kind != parser.SQLJSONBehaviorKindEmptyArray {
 		err := expr.ErrorAt("42601", "invalid ON ERROR behavior", raw.Error.Pos).(*sqlstate.Error)
 		err.Detail = "Only EMPTY [ ARRAY ] or ERROR is allowed in the top-level ON ERROR clause."
 		return nil, err
@@ -130,13 +130,13 @@ func BindJSONTable(b Binder, raw *parser.JSONTable) (expr.Expr, error) {
 				if err != nil {
 					return level, err
 				}
-				kind := "json_value"
+				kind := parser.SQLJSONQueryExprKindJSONValue
 				base := usage.Type.BaseType()
 				if c.Format != nil || c.Wrapper != "" || c.Quotes != "" || base.ID() == sqltype.JSON || base.ID() == sqltype.JSONB || base.IsArray() || base.IsComposite() {
-					kind = "json_query"
+					kind = parser.SQLJSONQueryExprKindJSONQuery
 				}
 				if c.Exists {
-					kind = "json_exists"
+					kind = parser.SQLJSONQueryExprKindJSONExists
 				}
 				path := c.Path
 				if path == nil {

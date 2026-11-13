@@ -36,7 +36,7 @@ func PlanGrant(ctx context.Context, view access.View, s *parser.ObjectGrant, pen
 		}
 	}
 	for _, privilege := range s.Privileges {
-		if _, err := authorization.ForeignPrivilege(privilege, s.Kind); err != nil {
+		if _, err := authorization.ForeignPrivilege(privilege, string(s.Kind)); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -64,7 +64,7 @@ func PlanGrant(ctx context.Context, view access.View, s *parser.ObjectGrant, pen
 		return nil, nil, err
 	}
 	class := ids.ForeignServerClassID
-	if s.Kind == "foreign-data wrapper" {
+	if s.Kind == parser.ObjectGrantKindForeignDataWrapper {
 		class = ids.ForeignWrapperClassID
 	}
 	var changes []GrantChange
@@ -88,7 +88,7 @@ func PlanGrant(ctx context.Context, view access.View, s *parser.ObjectGrant, pen
 			return nil, warnings, er
 		}
 		if available == 0 && authorization.ACLRights(d.ACL, d.Owner, principals, authorization.UsagePrivilege, false) == 0 {
-			return nil, warnings, sqlstate.New("42501", "permission denied for "+s.Kind+" "+d.Name())
+			return nil, warnings, sqlstate.New("42501", "permission denied for "+string(s.Kind)+" "+d.Name())
 		}
 		if warning, ok := authorization.GrantWarning(d.Name(), "", authorization.UsagePrivilege, available, false, s.Revoke); ok {
 			warnings = append(warnings, warning)

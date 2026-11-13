@@ -10,10 +10,10 @@ import (
 
 func BindSQLJSONQuery(b Binder, raw parser.SQLJSONQueryExpr) (expr.Expr, error) {
 	result := b.Type(sqltype.Text).Usage()
-	if raw.Kind == "json_exists" {
+	if raw.Kind == parser.SQLJSONQueryExprKindJSONExists {
 		result = b.Type(sqltype.Bool).Usage()
 	}
-	if raw.Kind == "json_query" {
+	if raw.Kind == parser.SQLJSONQueryExprKindJSONQuery {
 		result = b.Type(sqltype.JSONB).Usage()
 	}
 	if raw.Returning != nil {
@@ -23,7 +23,7 @@ func BindSQLJSONQuery(b Binder, raw parser.SQLJSONQueryExpr) (expr.Expr, error) 
 			return nil, err
 		}
 	}
-	if raw.Kind == "json_value" && raw.Output != nil {
+	if raw.Kind == parser.SQLJSONQueryExprKindJSONValue && raw.Output != nil {
 		return nil, expr.ErrorAt("42601", "cannot specify FORMAT JSON in RETURNING clause of JSON_VALUE()", raw.Output.Pos)
 	}
 	if err := ValidateJSONOutputFormat(result, raw.Output); err != nil {
@@ -33,18 +33,18 @@ func BindSQLJSONQuery(b Binder, raw parser.SQLJSONQueryExpr) (expr.Expr, error) 
 		return nil, expr.ErrorAt("42601", "SQL/JSON QUOTES behavior must not be specified when WITH WRAPPER is used", raw.Pos)
 	}
 	for i, behavior := range []parser.SQLJSONBehavior{raw.Empty, raw.Error} {
-		if behavior.Kind == "" {
+		if behavior.Kind == parser.SQLJSONBehaviorKindDefault {
 			continue
 		}
 		allowed := "ERROR, NULL, EMPTY ARRAY, EMPTY OBJECT, or DEFAULT expression"
-		valid := behavior.Kind == "error" || behavior.Kind == "null" || behavior.Kind == "default" || behavior.Kind == "empty array" || behavior.Kind == "empty object"
-		if raw.Kind == "json_exists" {
+		valid := behavior.Kind == parser.SQLJSONBehaviorKindError || behavior.Kind == parser.SQLJSONBehaviorKindNull || behavior.Kind == parser.SQLJSONBehaviorKindDefaultExpression || behavior.Kind == parser.SQLJSONBehaviorKindEmptyArray || behavior.Kind == parser.SQLJSONBehaviorKindEmptyObject
+		if raw.Kind == parser.SQLJSONQueryExprKindJSONExists {
 			allowed = "ERROR, TRUE, FALSE, or UNKNOWN"
-			valid = behavior.Kind == "error" || behavior.Kind == "true" || behavior.Kind == "false" || behavior.Kind == "unknown"
+			valid = behavior.Kind == parser.SQLJSONBehaviorKindError || behavior.Kind == parser.SQLJSONBehaviorKindTrue || behavior.Kind == parser.SQLJSONBehaviorKindFalse || behavior.Kind == parser.SQLJSONBehaviorKindUnknown
 		}
-		if raw.Kind == "json_value" {
+		if raw.Kind == parser.SQLJSONQueryExprKindJSONValue {
 			allowed = "ERROR, NULL, or DEFAULT expression"
-			valid = behavior.Kind == "error" || behavior.Kind == "null" || behavior.Kind == "default"
+			valid = behavior.Kind == parser.SQLJSONBehaviorKindError || behavior.Kind == parser.SQLJSONBehaviorKindNull || behavior.Kind == parser.SQLJSONBehaviorKindDefaultExpression
 		}
 		if !valid {
 			branch := "ERROR"
@@ -52,13 +52,13 @@ func BindSQLJSONQuery(b Binder, raw parser.SQLJSONQueryExpr) (expr.Expr, error) 
 				branch = "EMPTY"
 			}
 			diagnostic := expr.ErrorAt("42601", "invalid ON "+branch+" behavior", behavior.Pos).(*sqlstate.Error)
-			diagnostic.Detail = "Only " + allowed + " is allowed in ON " + branch + " for " + strings.ToUpper(raw.Kind) + "()."
+			diagnostic.Detail = "Only " + allowed + " is allowed in ON " + branch + " for " + strings.ToUpper(string(raw.Kind)) + "()."
 			if raw.TableColumn != "" {
 				family := "formatted"
-				if raw.Kind == "json_value" {
+				if raw.Kind == parser.SQLJSONQueryExprKindJSONValue {
 					family = "scalar"
 				}
-				if raw.Kind == "json_exists" {
+				if raw.Kind == parser.SQLJSONQueryExprKindJSONExists {
 					family = "EXISTS"
 				}
 				diagnostic.Message = "invalid ON " + branch + " behavior for column \"" + raw.TableColumn + "\""

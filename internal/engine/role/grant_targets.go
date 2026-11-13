@@ -29,7 +29,7 @@ func objectGrantTargets(h Host, auth ddl.Authority, s *parser.ObjectGrant) ([]ca
 		if err := h.Context().Err(); err != nil {
 			return nil, err
 		}
-		if s.Kind == "parameter" {
+		if s.Kind == parser.ObjectGrantKindParameter {
 			key, err := h.CanonicalParameter(catalog.ObjectNameText(name))
 			if err != nil {
 				return nil, err
@@ -94,8 +94,8 @@ func objectGrantTargets(h Host, auth ddl.Authority, s *parser.ObjectGrant) ([]ca
 				continue
 			}
 			relation, ok := descriptor.(*catalog.Relation)
-			matches := ok && (s.Kind == "" || s.Kind == "sequence") && relation.Namespace() == addr && !relation.VirtualView
-			if matches && s.Kind == "sequence" {
+			matches := ok && (s.Kind == parser.ObjectGrantKindDefault || s.Kind == parser.ObjectGrantKindSequence) && relation.Namespace() == addr && !relation.VirtualView
+			if matches && s.Kind == parser.ObjectGrantKindSequence {
 				matches = relation.RelationKind == catalog.SequenceRelation
 			} else if matches {
 				matches = relation.RelationKind == catalog.TableRelation || relation.RelationKind == catalog.PartitionedRelation || relation.RelationKind == catalog.ViewRelation || relation.RelationKind == catalog.MaterializedViewRelation || relation.RelationKind == catalog.ForeignRelation
@@ -112,9 +112,9 @@ func objectGrantTargets(h Host, auth ddl.Authority, s *parser.ObjectGrant) ([]ca
 
 // grantObject resolves a named GRANT target of kind: a relation, tablespace,
 // schema, type or domain.
-func grantObject(h Host, auth ddl.Authority, name parser.ObjectName, kind string) (ids.ObjectRef, error) {
+func grantObject(h Host, auth ddl.Authority, name parser.ObjectName, kind parser.ObjectGrantKind) (ids.ObjectRef, error) {
 	view := h.AccessView(auth)
-	if kind == "language" {
+	if kind == parser.ObjectGrantKindLanguage {
 		text := catalog.ObjectNameText(name)
 		address := view.Catalog.NameAddress(ids.NameKey{ClassID: ids.LanguageClassID, Name: text})
 		if address == (ids.ObjectAddress{}) {
@@ -122,7 +122,7 @@ func grantObject(h Host, auth ddl.Authority, name parser.ObjectName, kind string
 		}
 		return view.Ref(address), nil
 	}
-	if kind == "large object" {
+	if kind == parser.ObjectGrantKindLargeObject {
 		text := catalog.ObjectNameText(name)
 		n, err := strconv.ParseInt(text, 10, 64)
 		if err != nil || n < -2147483648 || n > 4294967295 {
@@ -134,14 +134,14 @@ func grantObject(h Host, auth ddl.Authority, name parser.ObjectName, kind string
 		}
 		return view.Ref(a), nil
 	}
-	if kind == "" || kind == "sequence" {
+	if kind == parser.ObjectGrantKindDefault || kind == parser.ObjectGrantKindSequence {
 		return h.ResolveRelation(auth, name)
 	}
-	if kind == "tablespace" {
+	if kind == parser.ObjectGrantKindTablespace {
 		return schemadef.TablespaceRef(view, catalog.ObjectNameText(name))
 	}
 	var address ids.ObjectAddress
-	if kind == "schema" {
+	if kind == parser.ObjectGrantKindSchema {
 		if len(name.Parts) == 1 {
 			address = view.Catalog.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: name.Parts[0].Text})
 			if name.Parts[0].Text == "pg_temp" {
@@ -167,7 +167,7 @@ func grantObject(h Host, auth ddl.Authority, name parser.ObjectName, kind string
 			return ids.ObjectRef{}, sqlstate.New("42704", fmt.Sprintf(`type "%s" does not exist`, catalog.ObjectNameText(name)))
 		}
 		t := view.Catalog.MustType(address)
-		if kind == "domain" && !t.SQLType.IsDomain() {
+		if kind == parser.ObjectGrantKindDomain && !t.SQLType.IsDomain() {
 			return ids.ObjectRef{}, sqlstate.New("42809", fmt.Sprintf(`"%s" is not a domain`, catalog.ObjectNameText(name)))
 		}
 		if t.SQLType.IsArray() {
@@ -186,7 +186,7 @@ func grantObject(h Host, auth ddl.Authority, name parser.ObjectName, kind string
 
 // grantRoutine resolves a GRANT routine target of kind (function, procedure
 // or routine) on the function path.
-func grantRoutine(h Host, auth ddl.Authority, target parser.GrantRoutineTarget, kind string) (ids.ObjectRef, error) {
+func grantRoutine(h Host, auth ddl.Authority, target parser.GrantRoutineTarget, kind parser.ObjectGrantKind) (ids.ObjectRef, error) {
 	view := h.AccessView(auth)
 	namespaces, err := h.SearchNamespaces(auth, target.Name, ids.ProcedureClassID)
 	if err != nil {
@@ -204,7 +204,7 @@ func grantRoutine(h Host, auth ddl.Authority, target parser.GrantRoutineTarget, 
 		}
 		var encoded strings.Builder
 		for _, argument := range target.Arguments {
-			if argument.Mode == "out" {
+			if argument.Mode == parser.GrantRoutineArgumentModeOut {
 				continue
 			}
 			if err := h.Context().Err(); err != nil {
@@ -213,7 +213,7 @@ func grantRoutine(h Host, auth ddl.Authority, target parser.GrantRoutineTarget, 
 			inputCount++
 			if inputCount > len(inputTypes) {
 				noun := "functions"
-				if kind == "procedure" {
+				if kind == parser.ObjectGrantKindProcedure {
 					noun = "procedures"
 				}
 				return ids.ObjectRef{}, sqlstate.New("54023", noun+" cannot have more than 100 arguments")
@@ -235,7 +235,7 @@ func grantRoutine(h Host, auth ddl.Authority, target parser.GrantRoutineTarget, 
 	name := target.Name.Parts[len(target.Name.Parts)-1].Text
 	var selected catalog.RoutineIdentity
 	var count int
-	if !target.SignatureSpecified && kind == "procedure" {
+	if !target.SignatureSpecified && kind == parser.ObjectGrantKindProcedure {
 		// With no argument list PostgreSQL filters by SQL kind before deciding
 		// uniqueness. Native currently has no user-procedure creator/runtime.
 		for _, namespace := range namespaces {
@@ -251,7 +251,7 @@ func grantRoutine(h Host, auth ddl.Authority, target parser.GrantRoutineTarget, 
 		selected, count = regobj.SelectRoutine(view.Catalog, path, name, exact)
 	}
 	noun := "function"
-	if kind == "procedure" {
+	if kind == parser.ObjectGrantKindProcedure {
 		noun = "procedure"
 	}
 	display := catalog.ObjectNameText(target.Name)
@@ -265,7 +265,7 @@ func grantRoutine(h Host, auth ddl.Authority, target parser.GrantRoutineTarget, 
 	if count > 1 {
 		diagnostic := sqlstate.New("42725", fmt.Sprintf(`%s name "%s" is not unique`, kind, display))
 		if !target.SignatureSpecified {
-			diagnostic.Hint = "Specify the argument list to select the " + kind + " unambiguously."
+			diagnostic.Hint = "Specify the argument list to select the " + string(kind) + " unambiguously."
 		}
 		return ids.ObjectRef{}, diagnostic
 	}

@@ -209,7 +209,7 @@ func nestedReadOnlyViolation(statement parser.Statement) string {
 		return "SELECT"
 	}
 	if s, ok := statement.(*parser.Select); ok && len(s.Locking) != 0 {
-		return "SELECT " + s.Locking[0].Mode
+		return "SELECT " + string(s.Locking[0].Mode)
 	}
 	return ""
 }

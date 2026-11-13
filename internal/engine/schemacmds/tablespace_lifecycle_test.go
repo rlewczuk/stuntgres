@@ -81,7 +81,7 @@ func TestTablespaceLifecycleOwnershipStageAndNoOp(t *testing.T) {
 		e.Mu.Unlock()
 		t.Fatal(err)
 	}
-	stmt := &parser.AlterOwner{Kind: "tablespace", Name: parser.ObjectName{Parts: []parser.Identifier{{Text: old.Name()}}}, Target: parser.RoleSpec{Name: "pg_monitor"}}
+	stmt := &parser.AlterOwner{Kind: parser.AlterOwnerKindTablespace, Name: parser.ObjectName{Parts: []parser.Identifier{{Text: old.Name()}}}, Target: parser.RoleSpec{Name: "pg_monitor"}}
 	change, err := role.PlanTablespaceOwnership(auth.View, auth, stmt, "pg_monitor", false)
 	if err != nil {
 		e.Mu.Unlock()

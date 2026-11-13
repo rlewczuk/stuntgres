@@ -43,7 +43,7 @@ func TestAlterGeneratedExpressionCandidate(t *testing.T) {
 		if name == "c" {
 			expr = alterGenerationLiteral(17)
 		}
-		elements = append(elements, parser.TableElement{Column: &parser.Column{Name: name, TypeName: parser.TypeName{Name: "int4"}, Constraints: []parser.ColumnConstraint{{Generation: &parser.GenerationDefinition{Mode: parser.IdentityAlways, Kind: "stored", Expression: expr}}}}})
+		elements = append(elements, parser.TableElement{Column: &parser.Column{Name: name, TypeName: parser.TypeName{Name: "int4"}, Constraints: []parser.ColumnConstraint{{Generation: &parser.GenerationDefinition{Mode: parser.IdentityAlways, Kind: parser.GenerationDefinitionKindStored, Expression: expr}}}}})
 	}
 	if _, err := e.Execute(admin, &parser.CreateTable{Name: alterGenerationName("g2"), Elements: elements}, 0, nil); err != nil {
 		t.Fatal(err)

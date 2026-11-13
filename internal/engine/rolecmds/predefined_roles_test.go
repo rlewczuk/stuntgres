@@ -207,7 +207,7 @@ func TestPredefinedMembershipRestrictions(t *testing.T) {
 	alias := predefinedMembership("pg_database_owner", "member")
 	alias.Alias = true
 	predefinedUtilityError(t, e, op, alias, "42939", `role name "pg_database_owner" is reserved`, "Cannot alter reserved roles.")
-	initial := &parser.CreateRole{Name: parser.Identifier{Text: "failed_initial"}, Options: parser.RoleOptions{InitialMemberships: []parser.InitialRoleMembership{{Kind: "in", Members: []parser.RoleSpec{{Name: "pg_database_owner"}}}}}}
+	initial := &parser.CreateRole{Name: parser.Identifier{Text: "failed_initial"}, Options: parser.RoleOptions{InitialMemberships: []parser.InitialRoleMembership{{Kind: parser.InitialRoleMembershipKindIn, Members: []parser.RoleSpec{{Name: "pg_database_owner"}}}}}}
 	predefinedUtilityError(t, e, op, initial, "0A000", `role "pg_database_owner" cannot have explicit members`, "")
 	if _, exists := e.Roles().Lookup("failed_initial"); exists {
 		t.Fatal("initial member leaked")

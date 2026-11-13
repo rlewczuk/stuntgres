@@ -28,7 +28,7 @@ func TestAlterAddColumnGeneratedAtomicity(t *testing.T) {
 	}
 	defer scope.Finish(errors.New("unfinished ADD atomicity"))
 	expression := alterGenerationOperator("/", alterGenerationLiteral(10), alterGenerationOperator("-", alterGenerationColumn("a"), alterGenerationLiteral(2)))
-	_, err = scope.Execute(alterGenerationStatement(addGeneratedUnitAction("b", "stored", expression)), 0, nil)
+	_, err = scope.Execute(alterGenerationStatement(addGeneratedUnitAction("b", parser.GenerationDefinitionKindStored, expression)), 0, nil)
 	enginetest.State(t, err, "22012")
 	if finish := scope.Finish(err); finish == nil {
 		t.Fatal("failed rewrite accepted")
@@ -55,7 +55,7 @@ func TestAlterAddColumnGeneratedCancellation(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer scope.Finish(errors.New("unfinished cancellation"))
-	if _, err := scope.Execute(alterGenerationStatement(addGeneratedUnitAction("b", "stored", alterGenerationOperator("+", alterGenerationColumn("a"), alterGenerationLiteral(1)))), 0, nil); err != nil {
+	if _, err := scope.Execute(alterGenerationStatement(addGeneratedUnitAction("b", parser.GenerationDefinitionKindStored, alterGenerationOperator("+", alterGenerationColumn("a"), alterGenerationLiteral(1)))), 0, nil); err != nil {
 		t.Fatal(err)
 	}
 	shape := scope.Catalog.Storage[ref.Address]
@@ -102,7 +102,7 @@ func TestAlterAddColumnGeneratedProviderFences(t *testing.T) {
 		}
 		cancel()
 	}}
-	_, err = e.Execute(op, alterGenerationStatement(addGeneratedUnitAction("b", "stored", alterGenerationOperator("+", alterGenerationColumn("a"), alterGenerationLiteral(1)))), 0, nil)
+	_, err = e.Execute(op, alterGenerationStatement(addGeneratedUnitAction("b", parser.GenerationDefinitionKindStored, alterGenerationOperator("+", alterGenerationColumn("a"), alterGenerationLiteral(1)))), 0, nil)
 	if !entered || !errors.Is(err, context.Canceled) {
 		t.Fatal("ADD did not fence actual provider publication", err)
 	}
@@ -376,7 +376,7 @@ func TestAlterAddColumnGeneratedPreparedInheritance(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer scope.Finish(errors.New("unfinished recursive ADD"))
-	add := addGeneratedUnitAction("b", "stored", alterGenerationOperator("+", alterGenerationColumn("a"), alterGenerationLiteral(1)))
+	add := addGeneratedUnitAction("b", parser.GenerationDefinitionKindStored, alterGenerationOperator("+", alterGenerationColumn("a"), alterGenerationLiteral(1)))
 	if _, err := scope.Execute(alterGenerationStatement(add), 0, nil); err != nil {
 		t.Fatal(err)
 	}

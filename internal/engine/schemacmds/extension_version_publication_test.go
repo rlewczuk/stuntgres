@@ -133,7 +133,7 @@ func TestExtensionVersionPublication(t *testing.T) {
 					t.Fatal("genuine peer update", err)
 				}
 			case "member_acl":
-				grant := &parser.ObjectGrant{Kind: "function", Privileges: []parser.GrantPrivilege{{Name: "execute"}}, Grantees: []parser.GrantGrantee{{Public: true}}, Routines: []parser.GrantRoutineTarget{{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "public"}, {Text: "levenshtein"}}}, SignatureSpecified: true, Arguments: []parser.GrantRoutineArgument{{Type: parser.TypeName{Name: "text"}}, {Type: parser.TypeName{Name: "text"}}}}}}
+				grant := &parser.ObjectGrant{Kind: parser.ObjectGrantKindFunction, Privileges: []parser.GrantPrivilege{{Name: "execute"}}, Grantees: []parser.GrantGrantee{{Public: true}}, Routines: []parser.GrantRoutineTarget{{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "public"}, {Text: "levenshtein"}}}, SignatureSpecified: true, Arguments: []parser.GrantRoutineArgument{{Type: parser.TypeName{Name: "text"}}, {Type: parser.TypeName{Name: "text"}}}}}}
 				if err := extensionUnitExecute(t, e, admin, grant); err != nil {
 					t.Fatal(err)
 				}
@@ -144,7 +144,7 @@ func TestExtensionVersionPublication(t *testing.T) {
 					t.Fatal(err)
 				}
 			case "namespace_acl":
-				grant := &parser.ObjectGrant{Kind: "schema", Revoke: true, Privileges: []parser.GrantPrivilege{{Name: "usage"}}, Relations: []parser.ObjectName{{Parts: []parser.Identifier{{Text: "public"}}}}, Grantees: []parser.GrantGrantee{{Public: true}}}
+				grant := &parser.ObjectGrant{Kind: parser.ObjectGrantKindSchema, Revoke: true, Privileges: []parser.GrantPrivilege{{Name: "usage"}}, Relations: []parser.ObjectName{{Parts: []parser.Identifier{{Text: "public"}}}}, Grantees: []parser.GrantGrantee{{Public: true}}}
 				if err := extensionUnitExecute(t, e, admin, grant); err != nil {
 					t.Fatal(err)
 				}

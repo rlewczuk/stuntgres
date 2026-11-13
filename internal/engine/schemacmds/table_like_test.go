@@ -34,7 +34,7 @@ func tableLikeBuild(t *testing.T, e *core.Engine, op *session.Operation, query s
 	}
 	stage := e.BeginCatalogStage(auth.Catalog)
 	namespace := ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}
-	if syntax.Persistence == "temporary" {
+	if syntax.Persistence == parser.PersistenceTemporary {
 		namespace = op.Session.TemporaryNamespace
 	}
 	err = tablecmds.SchemaTableLocked(e, op, auth, stage, syntax, namespace, auth.State.CurrentUser, sqltype.InputEnvironment{}, nil)

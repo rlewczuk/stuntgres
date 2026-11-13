@@ -18,7 +18,7 @@ func TestAlterGeneratedExpressionParser(t *testing.T) {
 			t.Fatal(statements)
 		}
 		a := statements[0].(*AlterTable)
-		if len(a.Actions) != 2 || a.Actions[0].Action != SetExpression || a.Actions[0].Generation == nil || a.Actions[0].Generation.Kind != "" || a.Actions[0].Column.Text != "b" || a.Actions[1].Action != DropExpression || !a.Actions[1].IfExists || a.Actions[1].Generation != nil {
+		if len(a.Actions) != 2 || a.Actions[0].Action != SetExpression || a.Actions[0].Generation == nil || a.Actions[0].Generation.Kind != GenerationDefinitionKindDefault || a.Actions[0].Column.Text != "b" || a.Actions[1].Action != DropExpression || !a.Actions[1].IfExists || a.Actions[1].Generation != nil {
 			t.Fatal(a)
 		}
 		if a.Actions[0].Generation.Pos.Character != utf8.RuneCountInString(prefix+" ALTER COLUMN b SET ")+1 || a.Actions[0].Column.Pos.Character != utf8.RuneCountInString(prefix+" ALTER COLUMN ")+1 {

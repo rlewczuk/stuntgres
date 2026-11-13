@@ -44,7 +44,7 @@ func StageCreateSchema(h SchemaHost, auth ddl.Authority, s *parser.CreateSchema,
 		return false, err
 	}
 	for _, table := range s.Tables {
-		if table.Persistence == "temporary" {
+		if table.Persistence == parser.PersistenceTemporary {
 			return false, sqlstate.New("0A000", "temporary tables in CREATE SCHEMA are unsupported")
 		}
 		if table.OnCommit != parser.OnCommitUnspecified {

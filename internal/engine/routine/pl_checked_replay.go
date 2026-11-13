@@ -142,9 +142,9 @@ func PairPLChecked(script string, statements []parser.Statement, records []Posit
 			return nil, invalidPLChecked()
 		}
 		owner, ok := statements[index+1].(*parser.AlterRoutine)
-		kind := "function"
+		kind := parser.AlterRoutineKindFunction
 		if create.Procedure {
-			kind = "procedure"
+			kind = parser.AlterRoutineKindProcedure
 		}
 		if !ok || owner.Action != parser.AlterRoutineActionOwner || owner.Kind != kind || owner.OwnerIdentity || owner.Target.Text != entry.Record.Owner || len(owner.Routine.Name.Parts) != 2 || owner.Routine.Name.Parts[0].Text != create.Name.Parts[0].Text || owner.Routine.Name.Parts[1].Text != create.Name.Parts[1].Text {
 			return nil, invalidPLChecked()
@@ -152,7 +152,7 @@ func PairPLChecked(script string, statements []parser.Statement, records []Posit
 		inputIndex := 0
 		for i := range create.Arguments {
 			argument := &create.Arguments[i]
-			if argument.Mode == "out" || argument.Mode == "table" {
+			if argument.Mode == parser.GrantRoutineArgumentModeOut || argument.Mode == parser.GrantRoutineArgumentModeTable {
 				continue
 			}
 			if inputIndex >= len(owner.Routine.Arguments) {

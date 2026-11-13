@@ -104,7 +104,7 @@ func TestPreparedTemporarySemanticDescriptionIsSticky(t *testing.T) {
 	e := engine.New()
 	s := enginetest.StartSession(t, e, nil)
 	name := parser.ObjectName{Parts: []parser.Identifier{{Text: "semantic_temp"}}}
-	enginetest.PreparedUnitStatement(t, e, s, &parser.CreateSequence{Name: name, Persistence: "temporary"})
+	enginetest.PreparedUnitStatement(t, e, s, &parser.CreateSequence{Name: name, Persistence: parser.PersistenceTemporary})
 	op := enginetest.TransactionOperation(t, s)
 	_, err := e.Begin(op, session.TxOptions{})
 	op.Done()

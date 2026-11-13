@@ -23,7 +23,7 @@ func bindCreateGenerations(h core.DDLHost, auth core.AuthorizationView, d *catal
 				d.ColumnMeta.Generations = make(map[int32]catalog.ColumnGeneration)
 			}
 			kind := catalog.GenerationVirtual
-			if declaration.Generation.Kind == "stored" {
+			if declaration.Generation.Kind == parser.GenerationDefinitionKindStored {
 				kind = catalog.GenerationStored
 			}
 			d.ColumnMeta.Generations[d.Attributes[slot]] = catalog.ColumnGeneration{Kind: kind}

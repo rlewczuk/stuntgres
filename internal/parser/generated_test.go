@@ -12,7 +12,7 @@ func TestGeneratedStoredGrammar(t *testing.T) {
 	}
 	table := statements[0].(*CreateTable)
 	definition := table.Elements[1].Column.Constraints[0].Generation
-	if definition == nil || definition.Kind != "stored" || definition.Mode != IdentityAlways || definition.Expression == nil {
+	if definition == nil || definition.Kind != GenerationDefinitionKindStored || definition.Mode != IdentityAlways || definition.Expression == nil {
 		t.Fatal(definition)
 	}
 	if table.Elements[1].Column.Constraints[0].Default != nil || table.Elements[1].Column.Constraints[0].Identity != nil {

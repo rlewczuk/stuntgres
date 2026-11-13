@@ -11,7 +11,7 @@ func TestExtensionInvalidMemberTargets(t *testing.T) {
 				t.Fatal(q, statements, err)
 			}
 			stmt, ok := statements[0].(*AlterExtension)
-			if !ok || stmt.Member.Kind != "invalid" || stmt.Name.Text != "missing_ext" {
+			if !ok || stmt.Member.Kind != ExtensionMemberTargetKindInvalid || stmt.Name.Text != "missing_ext" {
 				t.Fatalf("invalid member syntax lost typed utility target: %s: %#v", q, statements[0])
 			}
 			for _, malformed := range []string{
@@ -28,14 +28,18 @@ func TestExtensionInvalidMemberTargets(t *testing.T) {
 
 func TestExtensionSearchMemberTargets(t *testing.T) {
 	for _, action := range []string{"ADD", "DROP"} {
-		for _, kind := range []string{"dictionary", "template", "configuration", "parser"} {
+		for _, tc := range []struct {
+			text string
+			kind ExtensionMemberTargetKind
+		}{{"dictionary", ExtensionMemberTargetKindTextSearchDictionary}, {"template", ExtensionMemberTargetKindTextSearchTemplate}, {"configuration", ExtensionMemberTargetKindTextSearchConfiguration}, {"parser", ExtensionMemberTargetKindTextSearchParser}} {
+			kind := tc.text
 			query := "ALTER EXTENSION target " + action + " TEXT SEARCH " + kind + " source.member"
 			statements, err := Parse(query)
 			if err != nil || len(statements) != 1 {
 				t.Fatal(query, statements, err)
 			}
 			stmt, ok := statements[0].(*AlterExtension)
-			if !ok || stmt.Action != map[string]AlterExtensionAction{"ADD": AlterExtensionActionAdd, "DROP": AlterExtensionActionDrop}[action] || stmt.Member.Kind != "text search "+kind || len(stmt.Member.Name.Parts) != 2 || stmt.Member.Name.Parts[0].Text != "source" || stmt.Member.Name.Parts[1].Text != "member" {
+			if !ok || stmt.Action != map[string]AlterExtensionAction{"ADD": AlterExtensionActionAdd, "DROP": AlterExtensionActionDrop}[action] || stmt.Member.Kind != tc.kind || len(stmt.Member.Name.Parts) != 2 || stmt.Member.Name.Parts[0].Text != "source" || stmt.Member.Name.Parts[1].Text != "member" {
 				t.Fatalf("text search member identity lost: %s: %#v", query, statements[0])
 			}
 			for _, malformed := range []string{query + " trailing", "ALTER EXTENSION target " + action + " TEXT SEARCH " + kind} {

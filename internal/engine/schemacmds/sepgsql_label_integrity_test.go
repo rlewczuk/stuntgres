@@ -49,9 +49,9 @@ func sepgsqlIntegrityReject(t *testing.T, e *core.Engine, op *session.Operation,
 	label := stmt.(*parser.SecurityLabel)
 	var searches []access.SepgsqlObservation
 	switch label.Kind {
-	case "role":
+	case parser.SecurityLabelKindRole:
 		// Role lookup never searches a namespace or enters the label provider.
-	case "type", "domain", "column":
+	case parser.SecurityLabelKindType, parser.SecurityLabelKindDomain, parser.SecurityLabelKindColumn:
 		// The real type/relation resolvers consult the default explicit public
 		// path, then implicit pg_catalog. Qualified type lookup captures that
 		// same path first; its explicit namespace check deduplicates the record.
@@ -101,7 +101,7 @@ func sepgsqlIntegrityReject(t *testing.T, e *core.Engine, op *session.Operation,
 			}
 		}
 	}
-	if label.Kind == "role" || label.Kind == "domain" && code == "42809" {
+	if label.Kind == parser.SecurityLabelKindRole || label.Kind == parser.SecurityLabelKindDomain && code == "42809" {
 		records, err := e.Locks.PGLocks(e.Catalog.Domain, before.Epoch())
 		if err != nil {
 			t.Fatal(err)

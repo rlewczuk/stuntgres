@@ -17,15 +17,15 @@ func normalizeRoutineAttributes(h DDLHost, auth ddl.Authority, d *catalog.Proced
 	seen := make(map[string]bool)
 	for _, attribute := range attributes {
 		kind := attribute.Kind
-		group := kind
+		group := string(kind)
 		switch kind {
-		case "immutable", "stable", "volatile":
+		case parser.RoutineAttributeKindImmutable, parser.RoutineAttributeKindStable, parser.RoutineAttributeKindVolatile:
 			group = "volatility"
 		}
-		if d.RoutineKind == catalog.ProcedureRoutine && kind != "security" && kind != "set" && kind != "resetall" && kind != "transform" {
+		if d.RoutineKind == catalog.ProcedureRoutine && kind != parser.RoutineAttributeKindSecurity && kind != parser.RoutineAttributeKindSet && kind != parser.RoutineAttributeKindResetAll && kind != parser.RoutineAttributeKindTransform {
 			return expr.ErrorAt("42P13", "invalid attribute in procedure definition", attribute.Pos)
 		}
-		if kind != "set" && kind != "resetall" {
+		if kind != parser.RoutineAttributeKindSet && kind != parser.RoutineAttributeKindResetAll {
 			if seen[group] {
 				return expr.ErrorAt("42601", "conflicting or redundant options", attribute.Pos)
 			}
@@ -37,19 +37,19 @@ func normalizeRoutineAttributes(h DDLHost, auth ddl.Authority, d *catalog.Proced
 	for _, attribute := range attributes {
 		kind := attribute.Kind
 		switch kind {
-		case "transform":
+		case parser.RoutineAttributeKindTransform:
 			// Admitted before formal/result types, not an ALTER attribute.
-		case "strict":
+		case parser.RoutineAttributeKindStrict:
 			d.Strict = attribute.Value != "false"
-		case "immutable":
+		case parser.RoutineAttributeKindImmutable:
 			d.Volatility = expr.Immutable
-		case "stable":
+		case parser.RoutineAttributeKindStable:
 			d.Volatility = expr.Stable
-		case "volatile":
+		case parser.RoutineAttributeKindVolatile:
 			d.Volatility = expr.Volatile
-		case "security":
+		case parser.RoutineAttributeKindSecurity:
 			d.SecurityDefiner = attribute.Value == "definer"
-		case "parallel":
+		case parser.RoutineAttributeKindParallel:
 			switch attribute.Value {
 			case "safe":
 				d.Parallel = 's'
@@ -60,12 +60,12 @@ func normalizeRoutineAttributes(h DDLHost, auth ddl.Authority, d *catalog.Proced
 			default:
 				return sqlstate.New("42601", `parameter "parallel" must be SAFE, RESTRICTED, or UNSAFE`)
 			}
-		case "cost", "rows":
+		case parser.RoutineAttributeKindCost, parser.RoutineAttributeKindRows:
 			value, err := strconv.ParseFloat(attribute.Value, 32)
 			if err != nil || !(value > 0) {
-				return sqlstate.New("22023", strings.ToUpper(kind)+" must be positive")
+				return sqlstate.New("22023", strings.ToUpper(string(kind))+" must be positive")
 			}
-			if kind == "cost" {
+			if kind == parser.RoutineAttributeKindCost {
 				d.Cost = float32(value)
 			} else {
 				if !returnsSet {
@@ -73,14 +73,14 @@ func normalizeRoutineAttributes(h DDLHost, auth ddl.Authority, d *catalog.Proced
 				}
 				d.Rows = float32(value)
 			}
-		case "set", "resetall":
+		case parser.RoutineAttributeKindSet, parser.RoutineAttributeKindResetAll:
 			if !configurationChanged {
 				for i := range d.Configuration.Len() {
 					entries = append(entries, d.Configuration.At(i))
 				}
 				configurationChanged = true
 			}
-			if kind == "resetall" {
+			if kind == parser.RoutineAttributeKindResetAll {
 				entries = nil
 				continue
 			}

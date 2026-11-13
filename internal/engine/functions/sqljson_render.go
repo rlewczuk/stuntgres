@@ -12,16 +12,16 @@ import (
 // capture and execution remain in the engine. RETURNING is a named slot whose
 // type declaration comes only from the owning engine conversion or raw capture.
 func SQLJSONPieces(raw parser.SQLJSONExpr, count int) []expr.Piece {
-	pieces := []expr.Piece{expr.TextPiece(strings.ToUpper(raw.Kind) + "(")}
+	pieces := []expr.Piece{expr.TextPiece(strings.ToUpper(string(raw.Kind)) + "(")}
 	for i := range count {
 		if i > 0 {
-			if raw.Kind == "json_object" && raw.Query == nil && i%2 == 1 {
+			if raw.Kind == parser.SQLJSONExprKindJSONObject && raw.Query == nil && i%2 == 1 {
 				pieces = append(pieces, expr.TextPiece(") VALUE "))
 			} else {
 				pieces = append(pieces, expr.TextPiece(", "))
 			}
 		}
-		if raw.Kind == "json_object" && raw.Query == nil && i%2 == 0 {
+		if raw.Kind == parser.SQLJSONExprKindJSONObject && raw.Query == nil && i%2 == 0 {
 			pieces = append(pieces, expr.TextPiece("("))
 		}
 		pieces = append(pieces, expr.ArgPiece(i))
@@ -31,9 +31,9 @@ func SQLJSONPieces(raw parser.SQLJSONExpr, count int) []expr.Piece {
 			}
 		}
 	}
-	objectMembers := raw.Kind == "json_object" && count != 0
+	objectMembers := raw.Kind == parser.SQLJSONExprKindJSONObject && count != 0
 	hasBody := count != 0
-	if raw.Query == nil && (raw.Kind == "json_array" || objectMembers) {
+	if raw.Query == nil && (raw.Kind == parser.SQLJSONExprKindJSONArray || objectMembers) {
 		clause := " NULL ON NULL"
 		if raw.Absent {
 			clause = " ABSENT ON NULL"
@@ -41,11 +41,11 @@ func SQLJSONPieces(raw parser.SQLJSONExpr, count int) []expr.Piece {
 		pieces = append(pieces, expr.TextPiece(clause))
 		hasBody = true
 	}
-	if raw.Unique && (raw.Kind != "json_object" || objectMembers) {
+	if raw.Unique && (raw.Kind != parser.SQLJSONExprKindJSONObject || objectMembers) {
 		pieces = append(pieces, expr.TextPiece(" WITH UNIQUE KEYS"))
 		hasBody = true
 	}
-	if raw.Kind == "json_array" || raw.Kind == "json_object" || raw.Kind == "json_serialize" {
+	if raw.Kind == parser.SQLJSONExprKindJSONArray || raw.Kind == parser.SQLJSONExprKindJSONObject || raw.Kind == parser.SQLJSONExprKindJSONSerialize {
 		prefix := "RETURNING "
 		if hasBody {
 			prefix = " " + prefix

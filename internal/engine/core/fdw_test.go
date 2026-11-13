@@ -263,7 +263,7 @@ func TestFDWProcedureACLCOW(t *testing.T) {
 				t.Fatal("initial authority unavailable", rights, err)
 			}
 			request := &parser.ObjectGrant{
-				Kind:       "routine",
+				Kind:       parser.ObjectGrantKindRoutine,
 				Privileges: []parser.GrantPrivilege{{Name: "execute"}},
 				Routines:   []parser.GrantRoutineTarget{{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: name}}}}},
 				Grantees:   []parser.GrantGrantee{{Role: parser.RoleSpec{Name: "postgres"}}},

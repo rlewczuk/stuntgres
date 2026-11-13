@@ -137,7 +137,7 @@ func RowLockTargets(from parser.FromItem, clauses []parser.RowLockClause, virtua
 			targets = append(targets, target{name: alias, function: true})
 		case *parser.DerivedQuery:
 			var selected []int
-			childTargets, _ := RowLockTargets(n.Query.From, []parser.RowLockClause{{Mode: "FOR KEY SHARE"}}, virtual...)
+			childTargets, _ := RowLockTargets(n.Query.From, []parser.RowLockClause{{Mode: parser.RowLockClauseModeKeyShare}}, virtual...)
 			childIndex := 0
 			_ = parser.VisitQuerySources(&parser.Select{From: n.Query.From}, nil, func(table *parser.TableReference, _ *parser.Select) error {
 				if childIndex < len(childTargets) && childTargets[childIndex].Mode != 0 {
@@ -166,7 +166,7 @@ func RowLockTargets(from parser.FromItem, clauses []parser.RowLockClause, virtua
 	visit(from, "")
 	order := 0
 	for _, clause := range clauses {
-		mode := RowLockMode(clause.Mode)
+		mode := RowLockMode(string(clause.Mode))
 		mark := plan.RowMark{Mode: mode, Wait: clause.Wait, DiagnosticMode: mode}
 		if len(clause.Targets) == 0 {
 			for _, target := range targets {
@@ -182,7 +182,7 @@ func RowLockTargets(from parser.FromItem, clauses []parser.RowLockClause, virtua
 		}
 		for _, name := range clause.Targets {
 			if len(name.Parts) != 1 {
-				return marks, expr.ErrorAt("42601", clause.Mode+" must specify unqualified relation names", name.Parts[0].Pos)
+				return marks, expr.ErrorAt("42601", string(clause.Mode)+" must specify unqualified relation names", name.Parts[0].Pos)
 			}
 			found := false
 			for _, target := range targets {
@@ -191,19 +191,19 @@ func RowLockTargets(from parser.FromItem, clauses []parser.RowLockClause, virtua
 				}
 				found = true
 				if target.named {
-					return marks, expr.ErrorAt("0A000", clause.Mode+" cannot be applied to a named tuplestore", name.Parts[0].Pos)
+					return marks, expr.ErrorAt("0A000", string(clause.Mode)+" cannot be applied to a named tuplestore", name.Parts[0].Pos)
 				}
 				if target.function {
-					return marks, expr.ErrorAt("0A000", clause.Mode+" cannot be applied to a function", name.Parts[0].Pos)
+					return marks, expr.ErrorAt("0A000", string(clause.Mode)+" cannot be applied to a function", name.Parts[0].Pos)
 				}
 				if target.cte {
-					return marks, expr.ErrorAt("0A000", clause.Mode+" cannot be applied to a WITH query", name.Parts[0].Pos)
+					return marks, expr.ErrorAt("0A000", string(clause.Mode)+" cannot be applied to a WITH query", name.Parts[0].Pos)
 				}
 				if target.join {
-					return marks, expr.ErrorAt("0A000", clause.Mode+" cannot be applied to a join", name.Parts[0].Pos)
+					return marks, expr.ErrorAt("0A000", string(clause.Mode)+" cannot be applied to a join", name.Parts[0].Pos)
 				}
 				if target.function {
-					return marks, expr.ErrorAt("0A000", clause.Mode+" cannot be applied to a function", name.Parts[0].Pos)
+					return marks, expr.ErrorAt("0A000", string(clause.Mode)+" cannot be applied to a function", name.Parts[0].Pos)
 				}
 				for _, occurrence := range target.occurrences {
 					if marks[occurrence].Mode == 0 {
@@ -225,7 +225,7 @@ func RowLockTargets(from parser.FromItem, clauses []parser.RowLockClause, virtua
 // FirstSetRowClause returns the first locking clause in a set operation tree.
 func FirstSetRowClause(sel *parser.Select) string {
 	if len(sel.Locking) != 0 {
-		return sel.Locking[0].Mode
+		return string(sel.Locking[0].Mode)
 	}
 	if sel.Set != nil {
 		if mode := FirstSetRowClause(sel.Set.Left); mode != "" {

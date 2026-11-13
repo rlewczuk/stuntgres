@@ -166,7 +166,7 @@ func TestTemporaryTableCanceledPublication(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw := &parser.CreateTable{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: table.Name()}}}, Persistence: "temporary", OnCommit: parser.OnCommitDrop}
+	raw := &parser.CreateTable{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: table.Name()}}}, Persistence: parser.PersistenceTemporary, OnCommit: parser.OnCommitDrop}
 	if err := scope.Gate(raw); err != nil {
 		scope.Finish(err)
 		t.Fatal(err)

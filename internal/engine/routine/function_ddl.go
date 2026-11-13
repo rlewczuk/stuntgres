@@ -77,13 +77,13 @@ func StageCreateFunction(h DDLHost, auth ddl.Authority, s *parser.CreateFunction
 		}
 		mode := "i"
 		switch arg.Mode {
-		case "out":
+		case parser.GrantRoutineArgumentModeOut:
 			mode = "o"
-		case "inout":
+		case parser.GrantRoutineArgumentModeInOut:
 			mode = "b"
-		case "variadic":
+		case parser.GrantRoutineArgumentModeVariadic:
 			mode = "v"
-		case "table":
+		case parser.GrantRoutineArgumentModeTable:
 			mode = "t"
 		}
 		usage, failure := resolve(arg.Type, false)

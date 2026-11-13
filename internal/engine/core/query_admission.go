@@ -41,7 +41,7 @@ func (s *StatementScope) acquireAdmittedQueryRelations(admission analyze.LockAdm
 		mark := admission.TableMark(table)
 		selection := &parser.Select{From: table}
 		if mark.Mode != 0 {
-			selection.Locking = []parser.RowLockClause{{Mode: analyze.RowLockClause(mark.Mode), Wait: mark.Wait}}
+			selection.Locking = []parser.RowLockClause{{Mode: parser.RowLockClauseMode(analyze.RowLockClause(mark.Mode)), Wait: mark.Wait}}
 		}
 		if s.prepared.reuse != nil {
 			prior, ok := s.prepared.reuse.Sources[table]

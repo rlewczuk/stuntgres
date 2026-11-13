@@ -28,7 +28,7 @@ import (
 // Engine.mu is held. A skipped destination never enters executor admission.
 func (e *Engine) prepareQueryTableLocked(scope *StatementScope, auth AuthorizationView, s *parser.CreateQueryTable, b analyze.Binding) (*CatalogStage, *catalog.Relation, bool, error) {
 	op := scope.Op
-	persistence := s.Persistence
+	persistence := string(s.Persistence)
 	if persistence == "" {
 		persistence = "logged"
 	}

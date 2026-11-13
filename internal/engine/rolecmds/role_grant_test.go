@@ -163,7 +163,7 @@ func TestObjectGrantSequencePublication(t *testing.T) {
 	e.Storage.InstallSequenceLocked(address, generator)
 	e.Mu.Unlock()
 	request := objectGrantUnitRequest()
-	request.Kind = "sequence"
+	request.Kind = parser.ObjectGrantKindSequence
 	request.Privileges = []parser.GrantPrivilege{{All: true}}
 	if err := applyObjectGrantUnit(e, op, request); err != nil {
 		t.Fatal(err)
@@ -515,7 +515,7 @@ func TestObjectGrantPlanWarningsBeforeError(t *testing.T) {
 
 func TestTransactionalPrivilegesNamespace(t *testing.T) {
 	e, op, _, _ := objectGrantUnitFixture(t)
-	request := &parser.ObjectGrant{Kind: "schema", Relations: []parser.ObjectName{{Parts: []parser.Identifier{{Text: "public"}}}}, Privileges: []parser.GrantPrivilege{{Name: "usage"}}, Grantees: objectGrantUnitRequest().Grantees}
+	request := &parser.ObjectGrant{Kind: parser.ObjectGrantKindSchema, Relations: []parser.ObjectName{{Parts: []parser.Identifier{{Text: "public"}}}}, Privileges: []parser.GrantPrivilege{{Name: "usage"}}, Grantees: objectGrantUnitRequest().Grantees}
 	before, roles := e.Catalog.State, e.RoleStore.Published
 	if err := applyObjectGrantUnit(e, op, request); err != nil {
 		t.Fatal(err)

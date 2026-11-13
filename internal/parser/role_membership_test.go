@@ -33,7 +33,7 @@ func TestMembershipSymbolicGrammar(t *testing.T) {
 	create := statements[0].(*CreateRole)
 	var kinds []string
 	for _, option := range create.Options.InitialMemberships {
-		kinds = append(kinds, option.Kind)
+		kinds = append(kinds, string(option.Kind))
 	}
 	if !create.Options.Login || !create.Options.CreateDB || create.Options.Inherit || create.Options.ConnectionLimit != 2 || !create.Options.PasswordNull || create.Options.ValidUntil != "infinity" || create.Options.Present != RoleLogin|RoleCreateDB|RoleInherit|RoleConnectionLimit|RolePassword|RoleValidUntil || !reflect.DeepEqual(kinds, []string{"in", "role", "admin"}) {
 		t.Fatal(create)

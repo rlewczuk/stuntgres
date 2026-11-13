@@ -294,7 +294,7 @@ func PlanTypeOwnership(h Host, auth ddl.Authority, s *parser.AlterOwner, name st
 	}
 	diagnosticPath, _ := auth.ReferencePath()
 	display := catalog.TypeDiagnosticNameAt(view.Catalog, nil, old, diagnosticPath)
-	if s.Kind == "domain" && !old.SQLType.IsDomain() {
+	if s.Kind == parser.AlterOwnerKindDomain && !old.SQLType.IsDomain() {
 		return OwnerChange{}, sqlstate.New("42809", display+" is not a domain")
 	}
 	if err := catalog.TypeAlterProtection(view.Catalog, old, diagnosticPath); err != nil {

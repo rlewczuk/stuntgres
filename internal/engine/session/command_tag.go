@@ -291,19 +291,19 @@ func ClassifyCommandTag(stmt parser.Statement, before TxState) (base string, cou
 	case *parser.AlterOwner:
 		// Keep the ownership family closed rather than uppercasing arbitrary AST text.
 		switch s.Kind {
-		case "statistics":
+		case parser.AlterOwnerKindStatistics:
 			base = "ALTER STATISTICS"
-		case "table":
+		case parser.AlterOwnerKindTable:
 			base = "ALTER TABLE"
-		case "type":
+		case parser.AlterOwnerKindType:
 			base = "ALTER TYPE"
-		case "domain":
+		case parser.AlterOwnerKindDomain:
 			base = "ALTER DOMAIN"
-		case "database":
+		case parser.AlterOwnerKindDatabase:
 			base = "ALTER DATABASE"
-		case "tablespace":
+		case parser.AlterOwnerKindTablespace:
 			base = "ALTER TABLESPACE"
-		case "large object":
+		case parser.AlterOwnerKindLargeObject:
 			base = "ALTER LARGE OBJECT"
 		default:
 			return "", false, false, false
@@ -441,26 +441,26 @@ func QueryCreationUtilityTag(form parser.QueryTableForm) string {
 	return "CREATE TABLE AS"
 }
 
-func routineDropCommandTag(kind string) string {
+func routineDropCommandTag(kind parser.DropRoutineKind) string {
 	switch kind {
-	case "aggregate":
+	case parser.DropRoutineKindAggregate:
 		return "DROP AGGREGATE"
-	case "function":
+	case parser.DropRoutineKindFunction:
 		return "DROP FUNCTION"
-	case "procedure":
+	case parser.DropRoutineKindProcedure:
 		return "DROP PROCEDURE"
 	default:
 		return "DROP ROUTINE"
 	}
 }
 
-func routineAlterCommandTag(kind string) string {
+func routineAlterCommandTag(kind parser.AlterRoutineKind) string {
 	switch kind {
-	case "aggregate":
+	case parser.AlterRoutineKindAggregate:
 		return "ALTER AGGREGATE"
-	case "procedure":
+	case parser.AlterRoutineKindProcedure:
 		return "ALTER PROCEDURE"
-	case "routine":
+	case parser.AlterRoutineKindRoutine:
 		return "ALTER ROUTINE"
 	default:
 		return "ALTER FUNCTION"

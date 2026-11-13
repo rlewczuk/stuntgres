@@ -35,7 +35,7 @@ func newSQLJSONQuery(info expr.Info, raw parser.SQLJSONQueryExpr, args []expr.Ex
 	if raw.TableColumn != "" {
 		bind = sqltype.BindSQLJSONTableColumn
 	}
-	plan, err := bind(raw.Kind, raw.Wrapper, raw.Quotes == "omit", info.Usage, args[0].ResultUsage(), args[1].ResultUsage(), jsonb, usages, names)
+	plan, err := bind(string(raw.Kind), raw.Wrapper, raw.Quotes == "omit", info.Usage, args[0].ResultUsage(), args[1].ResultUsage(), jsonb, usages, names)
 	if err != nil {
 		return sqljsonQuery{}, err
 	}
@@ -107,13 +107,13 @@ func (e sqljsonQuery) evalDocument(ctx context.Context, c expr.Context, document
 		behavior, branch, index = e.Raw.Empty, "EMPTY", 0
 	}
 	kind := behavior.Kind
-	if kind == "" {
-		kind = "null"
-		if e.Raw.Kind == "json_exists" {
-			kind = "false"
+	if kind == parser.SQLJSONBehaviorKindDefault {
+		kind = parser.SQLJSONBehaviorKindNull
+		if e.Raw.Kind == parser.SQLJSONQueryExprKindJSONExists {
+			kind = parser.SQLJSONBehaviorKindFalse
 		}
 	}
-	if kind == "error" {
+	if kind == parser.SQLJSONBehaviorKindError {
 		if outcome.Error != nil {
 			return sqltype.Value{}, outcome.Error
 		}
@@ -138,7 +138,7 @@ func (e sqljsonQuery) evalDocument(ctx context.Context, c expr.Context, document
 		}
 		return value, nil
 	}
-	return e.Plan.Behavior(ctx, kind, branch, c.FunctionInput(), c.FunctionOutput())
+	return e.Plan.Behavior(ctx, string(kind), branch, c.FunctionInput(), c.FunctionOutput())
 }
 
 // ResultNullability publishes the query expression's nullable output even for
@@ -241,7 +241,7 @@ func (e sqljsonQuery) Render() (expr.Rendering, error) {
 	for i, arg := range e.Args {
 		args[i] = expr.RenderArg{Expr: arg, HideImplicit: true, Listed: true}
 	}
-	return expr.Rendering{Tree: "SQLJSONQuery " + e.Raw.Kind, Inputs: e.Args, Form: expr.FormTemplate, Args: args, Pieces: SQLJSONQueryPieces(e.Raw), JSONConstructor: true, OwnedReturning: e.Usage}, nil
+	return expr.Rendering{Tree: "SQLJSONQuery " + string(e.Raw.Kind), Inputs: e.Args, Form: expr.FormTemplate, Args: args, Pieces: SQLJSONQueryPieces(e.Raw), JSONConstructor: true, OwnedReturning: e.Usage}, nil
 }
 func (e sqljsonQuery) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(sqljsonQuery)

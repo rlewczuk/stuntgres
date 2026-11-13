@@ -156,13 +156,13 @@ func restoreForeignDefault(s *parser.ForeignDDL) *parser.AlterTableDefault {
 // admitRestoreAlterOwner admits captured installed-type ownership or pairs an
 // ALTER OWNER with the exact fresh type or ordinary table its directive created.
 func admitRestoreAlterOwner(r *restoreRun, op *session.Operation, s *parser.AlterOwner) error {
-	if s.Kind == "statistics" || s.Kind == "tablespace" {
+	if s.Kind == parser.AlterOwnerKindStatistics || s.Kind == parser.AlterOwnerKindTablespace {
 		return nil // Ordinary execution, under the real replay actor.
 	}
-	if (s.Kind == "domain" || s.Kind == "type") && r.cur.typeOwnerPair.Kind == s.Kind {
+	if (s.Kind == parser.AlterOwnerKindDomain || s.Kind == parser.AlterOwnerKindType) && r.cur.typeOwnerPair.Kind == string(s.Kind) {
 		return typecmds.RestoreTypeOwner(r.stage, op, s, r.cur.typeOwnerPair)
 	}
-	if s.Kind == "type" || s.Kind == "domain" {
+	if s.Kind == parser.AlterOwnerKindType || s.Kind == parser.AlterOwnerKindDomain {
 		return admitRestoreInstalledTypeOwner(r, op, s)
 	}
 	return partitioncmds.RestoreInheritedOwner(r.stage, op, s, r.cur.ownerPair)
@@ -170,8 +170,8 @@ func admitRestoreAlterOwner(r *restoreRun, op *session.Operation, s *parser.Alte
 
 func admitRestoreInstalledTypeOwner(r *restoreRun, op *session.Operation, s *parser.AlterOwner) error {
 	reject := func() error {
-		if s.Kind == "domain" {
-			return sqlstate.New("0A000", typedef.RestoreTypeOwnerBoundary(s.Kind))
+		if s.Kind == parser.AlterOwnerKindDomain {
+			return sqlstate.New("0A000", typedef.RestoreTypeOwnerBoundary(string(s.Kind)))
 		}
 		return sqlstate.New("0A000", table.RestoreInheritedOwnerBoundary)
 	}
@@ -185,7 +185,7 @@ func admitRestoreInstalledTypeOwner(r *restoreRun, op *session.Operation, s *par
 	namespace := auth.Catalog.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: s.Name.Parts[0].Text})
 	address := auth.Catalog.NameAddress(ids.NameKey{ClassID: ids.TypeClassID, Namespace: namespace, Name: s.Name.Parts[1].Text})
 	typ, ok := auth.Catalog.Type(address)
-	if !ok || typ.SQLType.IsArray() || s.Kind == "domain" && !typ.SQLType.IsDomain() {
+	if !ok || typ.SQLType.IsArray() || s.Kind == parser.AlterOwnerKindDomain && !typ.SQLType.IsDomain() {
 		return reject()
 	}
 	origin := catalog.DescriptorOrigin(typ)

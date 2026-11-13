@@ -54,21 +54,23 @@ func TestQueryTableCreateAST(t *testing.T) {
 }
 
 func TestQueryTableCreateSourceWalk(t *testing.T) {
+	const noRowLockClauseMode RowLockClauseMode = ""
 	statements, err := Parse("CREATE TABLE copy AS SELECT (SELECT x FROM nested_src),(SELECT x FROM mark_src FOR UPDATE),(SELECT x FROM mark_src) FROM outer_src,(SELECT x FROM derived_src) d")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var names, modes []string
+	var names []string
+	var modes []RowLockClauseMode
 	err = VisitQuerySources(statements[0], nil, func(table *TableReference, query *Select) error {
 		names = append(names, table.Name.Parts[0].Text)
-		mode := ""
+		mode := noRowLockClauseMode
 		if len(query.Locking) != 0 {
 			mode = query.Locking[0].Mode
 		}
 		modes = append(modes, mode)
 		return nil
 	})
-	if err != nil || !reflect.DeepEqual(names, []string{"outer_src", "derived_src", "nested_src", "mark_src", "mark_src"}) || !reflect.DeepEqual(modes, []string{"", "", "", "FOR UPDATE", ""}) {
+	if err != nil || !reflect.DeepEqual(names, []string{"outer_src", "derived_src", "nested_src", "mark_src", "mark_src"}) || !reflect.DeepEqual(modes, []RowLockClauseMode{noRowLockClauseMode, noRowLockClauseMode, noRowLockClauseMode, RowLockClauseModeUpdate, noRowLockClauseMode}) {
 		t.Fatal(names, modes, err)
 	}
 	stop := errors.New("stop acquired occurrence")
@@ -107,7 +109,10 @@ func TestQueryTableCreateNestedInto(t *testing.T) {
 }
 
 func TestQueryTableCreateDeferredOptions(t *testing.T) {
-	for _, persistence := range []struct{ sql, value string }{{"", "logged"}, {"TEMP ", "temporary"}, {"TEMPORARY ", "temporary"}, {"UNLOGGED ", "unlogged"}} {
+	for _, persistence := range []struct {
+		sql   string
+		value Persistence
+	}{{"", PersistencePermanent}, {"TEMP ", PersistenceTemporary}, {"TEMPORARY ", PersistenceTemporary}, {"UNLOGGED ", PersistenceUnlogged}} {
 		for _, option := range []struct {
 			sql    string
 			action OnCommitAction

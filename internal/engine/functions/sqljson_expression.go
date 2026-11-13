@@ -22,17 +22,17 @@ type SQLJSON struct {
 
 // SQLJSONKind maps a constructor's folded name to its plan kind; 0 is not a
 // constructor.
-func SQLJSONKind(name string) sqltype.SQLJSONKind {
+func SQLJSONKind(name parser.SQLJSONExprKind) sqltype.SQLJSONKind {
 	switch name {
-	case "json_array":
+	case parser.SQLJSONExprKindJSONArray:
 		return sqltype.SQLJSONArray
-	case "json_object":
+	case parser.SQLJSONExprKindJSONObject:
 		return sqltype.SQLJSONObject
-	case "json":
+	case parser.SQLJSONExprKindJSON:
 		return sqltype.SQLJSONParse
-	case "json_scalar":
+	case parser.SQLJSONExprKindJSONScalar:
 		return sqltype.SQLJSONScalar
-	case "json_serialize":
+	case parser.SQLJSONExprKindJSONSerialize:
 		return sqltype.SQLJSONSerialize
 	}
 	return 0
@@ -48,7 +48,7 @@ func NewSQLJSON(info expr.Info, raw parser.SQLJSONExpr, args []expr.Expr) (SQLJS
 	for i, arg := range args {
 		usages[i] = arg.ResultUsage()
 	}
-	plan, err := sqltype.BindSQLJSON(SQLJSONKind(raw.Kind), info.Usage, usages, raw.Absent, raw.Unique && raw.Kind != "json")
+	plan, err := sqltype.BindSQLJSON(SQLJSONKind(raw.Kind), info.Usage, usages, raw.Absent, raw.Unique && raw.Kind != parser.SQLJSONExprKindJSON)
 	if err != nil {
 		return SQLJSON{}, err
 	}
@@ -103,7 +103,7 @@ func (e SQLJSON) Render() (expr.Rendering, error) {
 		Args:            args,
 		Pieces:          SQLJSONPieces(e.Raw, len(args)),
 		JSONConstructor: true,
-		JSONReturning:   e.Raw.Kind == "json_array" || e.Raw.Kind == "json_object" || e.Raw.Kind == "json_serialize",
+		JSONReturning:   e.Raw.Kind == parser.SQLJSONExprKindJSONArray || e.Raw.Kind == parser.SQLJSONExprKindJSONObject || e.Raw.Kind == parser.SQLJSONExprKindJSONSerialize,
 	}, nil
 }
 

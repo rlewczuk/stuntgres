@@ -75,7 +75,7 @@ func testIsnRestoreOwnerReplay(t *testing.T, family string, slot int) {
 		t.Run(tc.name, func(t *testing.T) {
 			captured := record
 			captured.Members = append([]extension.MemberOwner(nil), record.Members...)
-			raw := &parser.AlterOwner{Kind: "type", Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "ean_owner_dst"}, {Text: "moved"}}}, Target: parser.RoleSpec{Name: "postgres"}}
+			raw := &parser.AlterOwner{Kind: parser.AlterOwnerKindType, Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "ean_owner_dst"}, {Text: "moved"}}}, Target: parser.RoleSpec{Name: "postgres"}}
 			if tc.change != nil {
 				tc.change(raw, &captured)
 			}
@@ -89,7 +89,7 @@ func testIsnRestoreOwnerReplay(t *testing.T, family string, slot int) {
 			}
 		})
 	}
-	raw := &parser.AlterOwner{Kind: "type", Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "ean_owner_dst"}, {Text: "moved"}}}, Target: parser.RoleSpec{Name: "postgres"}}
+	raw := &parser.AlterOwner{Kind: parser.AlterOwnerKindType, Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "ean_owner_dst"}, {Text: "moved"}}}, Target: parser.RoleSpec{Name: "postgres"}}
 	if err := admitRestoreAlterOwner(&restoreRun{stage: e}, op, raw); err == nil {
 		t.Fatal("missing owner record admitted")
 	}

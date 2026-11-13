@@ -261,12 +261,22 @@ type Unlisten struct {
 
 func (*Unlisten) statement() {}
 
+type CreatePolicyCommand string
+
+const (
+	CreatePolicyCommandAll    CreatePolicyCommand = "all"
+	CreatePolicyCommandSelect CreatePolicyCommand = "select"
+	CreatePolicyCommandInsert CreatePolicyCommand = "insert"
+	CreatePolicyCommandUpdate CreatePolicyCommand = "update"
+	CreatePolicyCommandDelete CreatePolicyCommand = "delete"
+)
+
 // Policy conditions are optional definitions, not enforcement-time fallbacks.
 type CreatePolicy struct {
 	Name         Identifier
 	Table        ObjectName
 	Permissive   bool
-	Command      string
+	Command      CreatePolicyCommand
 	Roles        []GrantGrantee
 	Using, Check Expr
 	Pos          Position
@@ -420,10 +430,43 @@ type AlterExtensionUpdate struct {
 
 func (*AlterExtensionUpdate) statement() {}
 
+type ExtensionMemberTargetKind string
+
+const (
+	ExtensionMemberTargetKindFunction                ExtensionMemberTargetKind = "function"
+	ExtensionMemberTargetKindProcedure               ExtensionMemberTargetKind = "procedure"
+	ExtensionMemberTargetKindRoutine                 ExtensionMemberTargetKind = "routine"
+	ExtensionMemberTargetKindAggregate               ExtensionMemberTargetKind = "aggregate"
+	ExtensionMemberTargetKindType                    ExtensionMemberTargetKind = "type"
+	ExtensionMemberTargetKindDomain                  ExtensionMemberTargetKind = "domain"
+	ExtensionMemberTargetKindTable                   ExtensionMemberTargetKind = "table"
+	ExtensionMemberTargetKindForeignTable            ExtensionMemberTargetKind = "foreign table"
+	ExtensionMemberTargetKindView                    ExtensionMemberTargetKind = "view"
+	ExtensionMemberTargetKindMaterializedView        ExtensionMemberTargetKind = "materialized view"
+	ExtensionMemberTargetKindSequence                ExtensionMemberTargetKind = "sequence"
+	ExtensionMemberTargetKindOperator                ExtensionMemberTargetKind = "operator"
+	ExtensionMemberTargetKindOperatorClass           ExtensionMemberTargetKind = "operator class"
+	ExtensionMemberTargetKindOperatorFamily          ExtensionMemberTargetKind = "operator family"
+	ExtensionMemberTargetKindTextSearchDictionary    ExtensionMemberTargetKind = "text search dictionary"
+	ExtensionMemberTargetKindTextSearchConfiguration ExtensionMemberTargetKind = "text search configuration"
+	ExtensionMemberTargetKindTextSearchParser        ExtensionMemberTargetKind = "text search parser"
+	ExtensionMemberTargetKindTextSearchTemplate      ExtensionMemberTargetKind = "text search template"
+	ExtensionMemberTargetKindCollation               ExtensionMemberTargetKind = "collation"
+	ExtensionMemberTargetKindConversion              ExtensionMemberTargetKind = "conversion"
+	ExtensionMemberTargetKindSchema                  ExtensionMemberTargetKind = "schema"
+	ExtensionMemberTargetKindLanguage                ExtensionMemberTargetKind = "language"
+	ExtensionMemberTargetKindAccessMethod            ExtensionMemberTargetKind = "access method"
+	ExtensionMemberTargetKindEventTrigger            ExtensionMemberTargetKind = "event trigger"
+	ExtensionMemberTargetKindForeignDataWrapper      ExtensionMemberTargetKind = "foreign-data wrapper"
+	ExtensionMemberTargetKindServer                  ExtensionMemberTargetKind = "server"
+	ExtensionMemberTargetKindCast                    ExtensionMemberTargetKind = "cast"
+	ExtensionMemberTargetKindInvalid                 ExtensionMemberTargetKind = "invalid"
+)
+
 // ExtensionMemberTarget retains utility syntax until its real identity owner
 // resolves it. Routine argument modes and type/operator identities are typed.
 type ExtensionMemberTarget struct {
-	Kind             string
+	Kind             ExtensionMemberTargetKind
 	Name             ObjectName
 	Routine          GrantRoutineTarget
 	Type, TargetType TypeName
@@ -636,10 +679,18 @@ type IdentityDefinition struct {
 	ConflictingModes bool
 }
 
+type GenerationDefinitionKind string
+
+const (
+	GenerationDefinitionKindDefault GenerationDefinitionKind = ""
+	GenerationDefinitionKindStored  GenerationDefinitionKind = "stored"
+	GenerationDefinitionKindVirtual GenerationDefinitionKind = "virtual"
+)
+
 type GenerationDefinition struct {
 	Expression   Expr
 	Mode         IdentityMode
-	Kind         string
+	Kind         GenerationDefinitionKind
 	Pos, ModePos Position
 }
 
@@ -773,6 +824,15 @@ type onCommitClause struct {
 	pos    Position
 }
 
+type Persistence string
+
+const (
+	PersistenceDefault   Persistence = ""
+	PersistencePermanent Persistence = "logged"
+	PersistenceTemporary Persistence = "temporary"
+	PersistenceUnlogged  Persistence = "unlogged"
+)
+
 type CreateTable struct {
 	Name        ObjectName
 	Elements    []TableElement
@@ -780,7 +840,7 @@ type CreateTable struct {
 	Parents     []ObjectName
 	Pos         Position
 	IfNotExists bool
-	Persistence string
+	Persistence Persistence
 	OnCommit    OnCommitAction
 	OnCommitPos Position
 	PartitionBy *PartitionKey
@@ -869,7 +929,7 @@ type CreateQueryTable struct {
 	Form        QueryTableForm
 	IfNotExists bool
 	NoData      bool
-	Persistence string
+	Persistence Persistence
 	OnCommit    OnCommitAction
 	OnCommitPos Position
 }
@@ -935,7 +995,7 @@ type CreateView struct {
 	Query       *Select
 	Pos         Position
 	Replace     bool
-	Persistence string
+	Persistence Persistence
 }
 
 func (*CreateView) statement() {}
@@ -985,7 +1045,7 @@ type SequenceOption struct {
 type CreateSequence struct {
 	Name        ObjectName
 	Options     []SequenceOption
-	Persistence string
+	Persistence Persistence
 	IfNotExists bool
 	Pos         Position
 }
@@ -1776,9 +1836,18 @@ type groupedPrimary struct {
 	Pos  Position
 }
 
+type RowLockClauseMode string
+
+const (
+	RowLockClauseModeUpdate      RowLockClauseMode = "FOR UPDATE"
+	RowLockClauseModeShare       RowLockClauseMode = "FOR SHARE"
+	RowLockClauseModeKeyShare    RowLockClauseMode = "FOR KEY SHARE"
+	RowLockClauseModeNoKeyUpdate RowLockClauseMode = "FOR NO KEY UPDATE"
+)
+
 // RowLockClause is one positioned trailing locking clause.
 type RowLockClause struct {
-	Mode    string
+	Mode    RowLockClauseMode
 	Targets []ObjectName
 	Wait    RowLockWait
 	Pos     Position
@@ -2424,9 +2493,19 @@ type JSONAggregateOptions struct {
 	ReturningPos Position
 }
 
+type SQLJSONExprKind string
+
+const (
+	SQLJSONExprKindJSONArray     SQLJSONExprKind = "json_array"
+	SQLJSONExprKindJSONObject    SQLJSONExprKind = "json_object"
+	SQLJSONExprKindJSON          SQLJSONExprKind = "json"
+	SQLJSONExprKindJSONScalar    SQLJSONExprKind = "json_scalar"
+	SQLJSONExprKindJSONSerialize SQLJSONExprKind = "json_serialize"
+)
+
 // SQLJSONExpr retains written SQL/JSON clauses without ordinary function lookup.
 type SQLJSONExpr struct {
-	Kind           string
+	Kind           SQLJSONExprKind
 	Args           []Expr
 	Formats        []*JSONFormat
 	Query          *Select
@@ -2441,10 +2520,18 @@ type SQLJSONExpr struct {
 func (SQLJSONExpr) expression()                {}
 func (e SQLJSONExpr) SourcePosition() Position { return e.Pos }
 
+type SQLJSONQueryExprKind string
+
+const (
+	SQLJSONQueryExprKindJSONExists SQLJSONQueryExprKind = "json_exists"
+	SQLJSONQueryExprKindJSONQuery  SQLJSONQueryExprKind = "json_query"
+	SQLJSONQueryExprKindJSONValue  SQLJSONQueryExprKind = "json_value"
+)
+
 // SQLJSONQueryExpr keeps query-function clauses separate from constructors.
 // Children are in execution order; DEFAULT children follow all PASSING children.
 type SQLJSONQueryExpr struct {
-	Kind            string
+	Kind            SQLJSONQueryExprKind
 	Document, Path  Expr
 	Input, Output   *JSONFormat
 	Passing         []SQLJSONPassing
@@ -2460,8 +2547,23 @@ type SQLJSONPassing struct {
 	Name  Identifier
 }
 
+type SQLJSONBehaviorKind string
+
+const (
+	SQLJSONBehaviorKindDefault           SQLJSONBehaviorKind = ""
+	SQLJSONBehaviorKindTrue              SQLJSONBehaviorKind = "true"
+	SQLJSONBehaviorKindFalse             SQLJSONBehaviorKind = "false"
+	SQLJSONBehaviorKindUnknown           SQLJSONBehaviorKind = "unknown"
+	SQLJSONBehaviorKindNull              SQLJSONBehaviorKind = "null"
+	SQLJSONBehaviorKindEmptyArray        SQLJSONBehaviorKind = "empty array"
+	SQLJSONBehaviorKindEmptyObject       SQLJSONBehaviorKind = "empty object"
+	SQLJSONBehaviorKindError             SQLJSONBehaviorKind = "error"
+	SQLJSONBehaviorKindDefaultExpression SQLJSONBehaviorKind = "default"
+	SQLJSONBehaviorKindObject            SQLJSONBehaviorKind = "object"
+)
+
 type SQLJSONBehavior struct {
-	Kind      string
+	Kind      SQLJSONBehaviorKind
 	Default   Expr
 	Pos       Position
 	BranchPos Position
@@ -2504,9 +2606,19 @@ func (e SQLJSONQueryExpr) WithChildren(children []Expr) SQLJSONQueryExpr {
 	return e
 }
 
+type JSONPredicateExprKind string
+
+const (
+	JSONPredicateExprKindDefault JSONPredicateExprKind = ""
+	JSONPredicateExprKindArray   JSONPredicateExprKind = "array"
+	JSONPredicateExprKindObject  JSONPredicateExprKind = "object"
+	JSONPredicateExprKindScalar  JSONPredicateExprKind = "scalar"
+	JSONPredicateExprKindValue   JSONPredicateExprKind = "value"
+)
+
 type JSONPredicateExpr struct {
 	Child       Expr
-	Kind        string
+	Kind        JSONPredicateExprKind
 	Unique, Not bool
 	Pos         Position
 }
@@ -2652,15 +2764,31 @@ type Show struct {
 
 func (*Show) statement() {}
 
+type CreateRoleKind string
+
+const (
+	CreateRoleKindRole  CreateRoleKind = "role"
+	CreateRoleKindUser  CreateRoleKind = "user"
+	CreateRoleKindGroup CreateRoleKind = "group"
+)
+
 type CreateRole struct {
 	Name         Identifier
-	Kind         string // Original ROLE/USER/GROUP; independent of the runtime login default.
+	Kind         CreateRoleKind // Original ROLE/USER/GROUP; independent of the runtime login default.
 	DefaultLogin bool
 	Options      RoleOptions
 }
 
+type InitialRoleMembershipKind string
+
+const (
+	InitialRoleMembershipKindIn    InitialRoleMembershipKind = "in"
+	InitialRoleMembershipKindRole  InitialRoleMembershipKind = "role"
+	InitialRoleMembershipKindAdmin InitialRoleMembershipKind = "admin"
+)
+
 type InitialRoleMembership struct {
-	Kind    string
+	Kind    InitialRoleMembershipKind
 	Pos     Position
 	Members []RoleSpec
 	raw     string
@@ -2703,8 +2831,19 @@ type GrantGrantee struct {
 	Role   RoleSpec
 	Public bool
 }
+type GrantRoutineArgumentMode string
+
+const (
+	GrantRoutineArgumentModeDefault  GrantRoutineArgumentMode = ""
+	GrantRoutineArgumentModeIn       GrantRoutineArgumentMode = "in"
+	GrantRoutineArgumentModeOut      GrantRoutineArgumentMode = "out"
+	GrantRoutineArgumentModeInOut    GrantRoutineArgumentMode = "inout"
+	GrantRoutineArgumentModeVariadic GrantRoutineArgumentMode = "variadic"
+	GrantRoutineArgumentModeTable    GrantRoutineArgumentMode = "table"
+)
+
 type GrantRoutineArgument struct {
-	Mode string
+	Mode GrantRoutineArgumentMode
 	Name Identifier
 	Type TypeName
 	Pos  Position
@@ -2715,12 +2854,33 @@ type GrantRoutineTarget struct {
 	SignatureSpecified bool
 }
 
+type ObjectGrantKind string
+
+const (
+	ObjectGrantKindDefault                 ObjectGrantKind = ""
+	ObjectGrantKindSequence                ObjectGrantKind = "sequence"
+	ObjectGrantKindDatabase                ObjectGrantKind = "database"
+	ObjectGrantKindForeignServer           ObjectGrantKind = "foreign server"
+	ObjectGrantKindForeignDataWrapper      ObjectGrantKind = "foreign-data wrapper"
+	ObjectGrantKindFunction                ObjectGrantKind = "function"
+	ObjectGrantKindProcedure               ObjectGrantKind = "procedure"
+	ObjectGrantKindRoutine                 ObjectGrantKind = "routine"
+	ObjectGrantKindSchema                  ObjectGrantKind = "schema"
+	ObjectGrantKindType                    ObjectGrantKind = "type"
+	ObjectGrantKindDomain                  ObjectGrantKind = "domain"
+	ObjectGrantKindTablespace              ObjectGrantKind = "tablespace"
+	ObjectGrantKindParameter               ObjectGrantKind = "parameter"
+	ObjectGrantKindLanguage                ObjectGrantKind = "language"
+	ObjectGrantKindLargeObject             ObjectGrantKind = "large object"
+	ObjectGrantKindForeignDataWrapperWords ObjectGrantKind = "foreign data wrapper"
+)
+
 type ObjectGrant struct {
 	Privileges  []GrantPrivilege
 	Relations   []ObjectName
 	Routines    []GrantRoutineTarget
 	Schemas     []Identifier
-	Kind        string
+	Kind        ObjectGrantKind
 	Grantees    []GrantGrantee
 	Grantor     *RoleSpec
 	GrantOption bool
@@ -2814,7 +2974,7 @@ func (s RoleOptions) add(field RoleField, pos Position) RoleOptions {
 	return s
 }
 
-func (s RoleOptions) members(kind string, tok lexeme, members []RoleSpec) RoleOptions {
+func (s RoleOptions) members(kind InitialRoleMembershipKind, tok lexeme, members []RoleSpec) RoleOptions {
 	for _, option := range s.InitialMemberships {
 		if option.Kind == kind && s.Duplicate == (Position{}) {
 			s.Duplicate = tok.pos

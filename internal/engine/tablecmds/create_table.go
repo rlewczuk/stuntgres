@@ -24,7 +24,7 @@ func CreateTableLocked(e *core.Engine, scope *core.StatementScope, op *session.O
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
 	changes := scope.PendingCatalog().Clone()
-	persistence := s.Persistence
+	persistence := string(s.Persistence)
 	if persistence == "" {
 		persistence = "logged"
 	}
@@ -55,7 +55,7 @@ func CreateTableLocked(e *core.Engine, scope *core.StatementScope, op *session.O
 		return core.Result{}, ddl.CreationError(err, s.Name)
 	}
 	command := *s
-	command.Persistence = persistence
+	command.Persistence = parser.Persistence(persistence)
 	s = &command
 	temporary := persistence == "temporary"
 	key := ids.NameKey{ClassID: ids.RelationClassID, Namespace: ns.Address, Name: s.Name.Parts[len(s.Name.Parts)-1].Text}

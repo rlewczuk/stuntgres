@@ -234,7 +234,7 @@ func TestDatabaseAlterTemplateClone(t *testing.T) {
 	e, seed := engine.New(), engine.New()
 	source := databaseCreateUnitInstall(t, e, seed, "source")
 	sourceOp, sourceDone := enginetest.RoleOperation(t, source, "postgres")
-	for _, statement := range []parser.Statement{primaryKeyUnitCreate("t", "copied_unique"), primaryKeyUnitInsert(1), &parser.CreateSequence{Name: primaryKeyUnitName("copied_sequence"), Persistence: "logged", Options: []parser.SequenceOption{{Name: "start", Value: 41}}}} {
+	for _, statement := range []parser.Statement{primaryKeyUnitCreate("t", "copied_unique"), primaryKeyUnitInsert(1), &parser.CreateSequence{Name: primaryKeyUnitName("copied_sequence"), Persistence: parser.PersistencePermanent, Options: []parser.SequenceOption{{Name: "start", Value: 41}}}} {
 		if _, err := source.Execute(sourceOp, statement, 0, nil); err != nil {
 			t.Fatal(err)
 		}

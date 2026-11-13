@@ -17,17 +17,17 @@ import (
 // descriptor identities, without its SQL-array input or a SQL-text round trip.
 func ResolveExtensionMember(h routine.DDLHost, auth ddl.Authority, target parser.ExtensionMemberTarget, database string) (catalog.Descriptor, error) {
 	view := h.AccessView(auth)
-	if target.Kind == "function" || target.Kind == "procedure" || target.Kind == "routine" || target.Kind == "aggregate" {
-		p, _, err := routine.ResolveUtilityRoutine(h, auth, target.Kind, target.Routine)
+	if target.Kind == parser.ExtensionMemberTargetKindFunction || target.Kind == parser.ExtensionMemberTargetKindProcedure || target.Kind == parser.ExtensionMemberTargetKindRoutine || target.Kind == parser.ExtensionMemberTargetKindAggregate {
+		p, _, err := routine.ResolveUtilityRoutine(h, auth, string(target.Kind), target.Routine)
 		return p, err
 	}
-	if target.Kind == "type" || target.Kind == "domain" {
+	if target.Kind == parser.ExtensionMemberTargetKindType || target.Kind == parser.ExtensionMemberTargetKindDomain {
 		oid, err := h.ResolveRegtype(auth, target.Type)
 		if err != nil {
 			return nil, err
 		}
 		t := view.Catalog.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: oid})
-		if target.Kind == "domain" && !t.SQLType.IsDomain() {
+		if target.Kind == parser.ExtensionMemberTargetKindDomain && !t.SQLType.IsDomain() {
 			path, _ := auth.ReferencePath()
 			return nil, sqlstate.New("42809", catalog.TypeDiagnosticNameAt(view.Catalog, nil, t, path)+" is not a domain")
 		}
@@ -41,7 +41,7 @@ func ResolveExtensionMember(h routine.DDLHost, auth ddl.Authority, target parser
 		ns, err := h.SearchNamespaces(auth, name, ids.ProcedureClassID)
 		return analyze.NamespaceSelection{Path: ns}, err
 	}}
-	if target.Kind == "cast" {
+	if target.Kind == parser.ExtensionMemberTargetKindCast {
 		source, err := h.ResolveRegtype(auth, target.Type)
 		if err != nil {
 			return nil, err
@@ -56,7 +56,7 @@ func ResolveExtensionMember(h routine.DDLHost, auth ddl.Authority, target parser
 		return nil, sqlstate.New("42704", fmt.Sprintf("cast from type %s to type %s does not exist", TypeSpelling(view.Catalog, path, source), TypeSpelling(view.Catalog, path, destination)))
 	}
 	name := target.Name
-	if target.Kind == "operator" {
+	if target.Kind == parser.ExtensionMemberTargetKindOperator {
 		name = target.Operator.Name
 	}
 	var parts [3]string
@@ -67,42 +67,42 @@ func ResolveExtensionMember(h routine.DDLHost, auth ddl.Authority, target parser
 	var class ids.OID
 	global := false
 	switch target.Kind {
-	case "table", "foreign table", "view", "materialized view", "sequence":
+	case parser.ExtensionMemberTargetKindTable, parser.ExtensionMemberTargetKindForeignTable, parser.ExtensionMemberTargetKindView, parser.ExtensionMemberTargetKindMaterializedView, parser.ExtensionMemberTargetKindSequence:
 		class = ids.RelationClassID
-	case "operator":
+	case parser.ExtensionMemberTargetKindOperator:
 		class = ids.OperatorClassID
-	case "operator class":
+	case parser.ExtensionMemberTargetKindOperatorClass:
 		class = ids.OperatorClassCatalogID
-	case "operator family":
+	case parser.ExtensionMemberTargetKindOperatorFamily:
 		class = ids.OperatorFamilyClassID
-	case "text search parser":
+	case parser.ExtensionMemberTargetKindTextSearchParser:
 		class = ids.TSParserClassID
-	case "text search template":
+	case parser.ExtensionMemberTargetKindTextSearchTemplate:
 		class = ids.TSTemplateClassID
-	case "text search dictionary":
+	case parser.ExtensionMemberTargetKindTextSearchDictionary:
 		class = ids.TSDictionaryClassID
-	case "text search configuration":
+	case parser.ExtensionMemberTargetKindTextSearchConfiguration:
 		class = ids.TSConfigurationClassID
-	case "collation":
+	case parser.ExtensionMemberTargetKindCollation:
 		class = ids.CollationClassID
-	case "conversion":
+	case parser.ExtensionMemberTargetKindConversion:
 		class = ids.ConversionClassID
-	case "schema":
+	case parser.ExtensionMemberTargetKindSchema:
 		class = ids.NamespaceClassID
 		global = true
-	case "language":
+	case parser.ExtensionMemberTargetKindLanguage:
 		class = ids.LanguageClassID
 		global = true
-	case "access method":
+	case parser.ExtensionMemberTargetKindAccessMethod:
 		class = ids.AccessMethodClassID
 		global = true
-	case "event trigger":
+	case parser.ExtensionMemberTargetKindEventTrigger:
 		class = ids.EventTriggerClassID
 		global = true
-	case "foreign-data wrapper":
+	case parser.ExtensionMemberTargetKindForeignDataWrapper:
 		class = ids.ForeignWrapperClassID
 		global = true
-	case "server":
+	case parser.ExtensionMemberTargetKindServer:
 		class = ids.ForeignServerClassID
 		global = true
 	default:
@@ -111,7 +111,7 @@ func ResolveExtensionMember(h routine.DDLHost, auth ddl.Authority, target parser
 	var d catalog.Descriptor
 	if global {
 		d = view.Catalog.Get(view.Catalog.NameAddress(ids.NameKey{ClassID: class, Name: names[0]}))
-	} else if target.Kind == "operator" {
+	} else if target.Kind == parser.ExtensionMemberTargetKindOperator {
 		var operands [2]ids.OID
 		for i, raw := range [2]parser.TypeName{target.Operator.Left, target.Operator.Right} {
 			if raw.Name == "none" && !raw.Quoted && raw.Schema == nil {
@@ -135,7 +135,7 @@ func ResolveExtensionMember(h routine.DDLHost, auth ddl.Authority, target parser
 		if d == nil {
 			return nil, sqlstate.New("42883", fmt.Sprintf("operator %s(%s, %s) does not exist", catalog.ObjectNameText(name), TypeSpelling(view.Catalog, path, operands[0]), TypeSpelling(view.Catalog, path, operands[1])))
 		}
-	} else if target.Kind == "operator class" || target.Kind == "operator family" {
+	} else if target.Kind == parser.ExtensionMemberTargetKindOperatorClass || target.Kind == parser.ExtensionMemberTargetKindOperatorFamily {
 		method, ok := view.Catalog.LookupAccessMethod(target.Method.Text)
 		if !ok || method.MethodKind() != "i" {
 			return nil, sqlstate.New("42704", fmt.Sprintf("access method %q does not exist", target.Method.Text))
@@ -145,7 +145,7 @@ func ResolveExtensionMember(h routine.DDLHost, auth ddl.Authority, target parser
 			return nil, err
 		}
 		for i := range ns.Count() {
-			if target.Kind == "operator family" {
+			if target.Kind == parser.ExtensionMemberTargetKindOperatorFamily {
 				d = view.Catalog.Get(view.Catalog.NameAddress(catalog.FamilyNameKey(ns.At(i), method.Address().ObjectID, names[len(names)-1])))
 			} else if c, ok := view.Catalog.LookupOperatorClass(ns.At(i), method.Address().ObjectID, names[len(names)-1]); ok {
 				d = c
@@ -165,7 +165,7 @@ func ResolveExtensionMember(h routine.DDLHost, auth ddl.Authority, target parser
 	}
 	if d == nil {
 		code := "42704"
-		noun := target.Kind
+		noun := string(target.Kind)
 		if class == ids.RelationClassID {
 			code = "42P01"
 			noun = "relation"
@@ -176,7 +176,7 @@ func ResolveExtensionMember(h routine.DDLHost, auth ddl.Authority, target parser
 		return nil, sqlstate.New(code, fmt.Sprintf("%s %q does not exist", noun, catalog.ObjectNameText(name)))
 	}
 	if r, ok := d.(*catalog.Relation); ok {
-		matches := target.Kind == "table" && (r.RelationKind == catalog.TableRelation || r.RelationKind == catalog.PartitionedRelation || r.RelationKind == catalog.CatalogRelation) || target.Kind == "foreign table" && r.RelationKind == catalog.ForeignRelation || target.Kind == "view" && r.RelationKind == catalog.ViewRelation || target.Kind == "materialized view" && r.RelationKind == catalog.MaterializedViewRelation || target.Kind == "sequence" && r.RelationKind == catalog.SequenceRelation
+		matches := target.Kind == parser.ExtensionMemberTargetKindTable && (r.RelationKind == catalog.TableRelation || r.RelationKind == catalog.PartitionedRelation || r.RelationKind == catalog.CatalogRelation) || target.Kind == parser.ExtensionMemberTargetKindForeignTable && r.RelationKind == catalog.ForeignRelation || target.Kind == parser.ExtensionMemberTargetKindView && r.RelationKind == catalog.ViewRelation || target.Kind == parser.ExtensionMemberTargetKindMaterializedView && r.RelationKind == catalog.MaterializedViewRelation || target.Kind == parser.ExtensionMemberTargetKindSequence && r.RelationKind == catalog.SequenceRelation
 		if !matches {
 			return nil, sqlstate.New("42809", fmt.Sprintf("%q is not a %s", catalog.ObjectNameText(name), target.Kind))
 		}

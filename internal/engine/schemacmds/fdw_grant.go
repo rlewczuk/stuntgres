@@ -43,6 +43,6 @@ func ExecuteForeignGrant(e *core.Engine, scope *core.StatementScope, s *parser.O
 	if s.Revoke {
 		tag = "REVOKE"
 	}
-	scope.RecordDDLPrivileges(tag, s.Kind)
+	scope.RecordDDLPrivileges(tag, string(s.Kind))
 	return core.Result{}, nil
 }

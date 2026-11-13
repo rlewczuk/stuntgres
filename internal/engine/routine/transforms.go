@@ -17,7 +17,7 @@ import (
 func admitRoutineTransforms(h DDLHost, auth ddl.Authority, s *parser.CreateFunction, language *catalog.Language) (*catalog.RoutineTransforms, *catalog.RoutineTransformTypes, error) {
 	var clause *parser.RoutineTransformClause
 	for _, attribute := range s.Attributes {
-		if attribute.Kind != "transform" {
+		if attribute.Kind != parser.RoutineAttributeKindTransform {
 			continue
 		}
 		if clause != nil {

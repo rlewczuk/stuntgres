@@ -148,7 +148,7 @@ func TestIsnValidationBinding(t *testing.T) {
 		if setter {
 			routine.Arguments = []parser.GrantRoutineArgument{{Type: parser.TypeName{Name: "boolean"}}}
 		}
-		stmt := &parser.AlterExtension{Name: parser.Identifier{Text: "isn"}, Action: parser.AlterExtensionActionDrop, Member: parser.ExtensionMemberTarget{Kind: "function", Routine: routine}}
+		stmt := &parser.AlterExtension{Name: parser.Identifier{Text: "isn"}, Action: parser.AlterExtensionActionDrop, Member: parser.ExtensionMemberTarget{Kind: parser.ExtensionMemberTargetKindFunction, Routine: routine}}
 		if _, err := e.Execute(op, stmt, 0, nil); err != nil {
 			t.Fatal(err)
 		}
