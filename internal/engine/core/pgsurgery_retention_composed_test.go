@@ -320,7 +320,7 @@ func freezeRetentionJournalSavepoint(t *testing.T, prepare bool) {
 		if err := preparedUnitControl(t, e, sess, parser.KindPrepareTransaction, "freeze_journal"); err != nil {
 			t.Fatal(err)
 		}
-		entry := core.EnginePreparedRef(e).Lookup("freeze_journal")
+		entry := core.EngineTwoPhaseRef(e).Lookup("freeze_journal")
 		if entry == nil || entry.Catalog.DiscardedHeaps[0].Versions != batch.Versions || private.Discarded != nil || original.Generation != before.Generation {
 			t.Fatal("PREPARE did not transfer immutable deferred batch without abort/publication")
 		}

@@ -53,7 +53,7 @@ func TestDriverBatchRoleRetirementPublicationGuard(t *testing.T) {
 						}
 					}
 				}
-				var prepared *session.PreparedTransaction
+				var prepared *session.TwoPhaseTransaction
 				if carrier == "prepared" {
 					if _, err := m.step(enginetest.Statement(t, "PREPARE TRANSACTION 'retirement_guard'")); err != nil {
 						t.Fatal(err)
@@ -64,7 +64,7 @@ func TestDriverBatchRoleRetirementPublicationGuard(t *testing.T) {
 						t.Fatal(err)
 					}
 					if carrier == "prepared" {
-						prepared = core.EnginePreparedRef(e).Lookup("retirement_guard")
+						prepared = core.EngineTwoPhaseRef(e).Lookup("retirement_guard")
 						if prepared == nil || prepared.Catalog == nil || prepared.Catalog.Roles == nil {
 							t.Fatal("detach lost the private role candidate")
 						}
@@ -129,7 +129,7 @@ func TestDriverBatchRoleRetirementPublicationGuard(t *testing.T) {
 					t.Fatal("rejected retirement orphaned the canonical peer principal")
 				}
 				if carrier == "prepared" {
-					if core.EnginePreparedRef(e).Lookup("retirement_guard") != prepared || prepared.Claimed {
+					if core.EngineTwoPhaseRef(e).Lookup("retirement_guard") != prepared || prepared.Claimed {
 						t.Fatal("failed final completion consumed or claimed detached authority")
 					}
 					enginetest.SessionSQL(t, a, "ROLLBACK PREPARED 'retirement_guard'")

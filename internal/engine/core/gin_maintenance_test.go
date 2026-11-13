@@ -167,11 +167,11 @@ func TestGINMaintenancePublication(t *testing.T) {
 			enginetest.SessionSQL(t, a, "INSERT INTO gin_cohort VALUES(1,'{2}')")
 			command := "COMMIT"
 			worker := a
-			var detached *session.PreparedTransaction
+			var detached *session.TwoPhaseTransaction
 			if prepared {
 				enginetest.SessionSQL(t, a, "PREPARE TRANSACTION 'gin_detached'")
 				e.Mu.Lock()
-				detached = core.EnginePreparedRef(e).Lookup("gin_detached")
+				detached = core.EngineTwoPhaseRef(e).Lookup("gin_detached")
 				e.Mu.Unlock()
 				worker = enginetest.StartSession(t, e, nil)
 				command = "COMMIT PREPARED 'gin_detached'"
@@ -248,7 +248,7 @@ func ginMaintenanceCohortCancellation(t *testing.T) {
 	enginetest.SessionSQL(t, c, "INSERT INTO gin_cohort VALUES(2,'{3}')")
 	enginetest.SessionSQL(t, c, "PREPARE TRANSACTION 'gin_cancel'")
 	e.Mu.Lock()
-	prepared := core.EnginePreparedRef(e).Lookup("gin_cancel")
+	prepared := core.EngineTwoPhaseRef(e).Lookup("gin_cancel")
 	preparedWrites := prepared.Writes[target.SQLIndex.Parent]
 	roots := maps.Clone(e.Storage.IndexRoots)
 	e.Mu.Unlock()

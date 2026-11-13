@@ -354,7 +354,7 @@ func (s *StatementScope) executeControl(control *parser.TransactionControl, coun
 	step := session.ClassifyControl(control.Kind, control.Chain, state)
 	var err error
 	if control.Kind == parser.KindPrepareTransaction || control.Kind == parser.KindCommitPrepared || control.Kind == parser.KindRollbackPrepared {
-		err = s.executePrepared(control, step, state, ref)
+		err = s.executeTwoPhase(control, step, state, ref)
 		if err == nil {
 			s.controlOutcome = controlExecuted
 		}

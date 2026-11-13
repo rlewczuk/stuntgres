@@ -269,12 +269,12 @@ func TestAnalyzeTruncateJournalOrdering(t *testing.T) {
 				}
 				if prepared {
 					enginetest.SessionSQL(t, s, "PREPARE TRANSACTION 'analyze_truncate'")
-					entry := core.EnginePreparedRef(e).Lookup("analyze_truncate")
+					entry := core.EngineTwoPhaseRef(e).Lookup("analyze_truncate")
 					if entry == nil || entry.Catalog == nil || entry.Catalog.Storage[ref.Address].Replacement != shape.Replacement || !entry.Catalog.Storage[ref.Address].TruncateScanReset || entry.Catalog.Statistics[ref.Address].Columns[key] != journal.Statistics[ref.Address].Columns[key] {
 						t.Fatal("PREPARE lost actual composed journal ownership")
 					}
 					enginetest.SessionSQL(t, finisher, "COMMIT PREPARED 'analyze_truncate'")
-					if core.EnginePreparedRef(e).Lookup("analyze_truncate") != nil {
+					if core.EngineTwoPhaseRef(e).Lookup("analyze_truncate") != nil {
 						t.Fatal("prepared TRUNCATE/statistics owner survived completion")
 					}
 				} else {
@@ -443,12 +443,12 @@ func analyzePostTruncateRewrite(t *testing.T, sequence string, prepared bool) {
 	}
 	if prepared {
 		enginetest.SessionSQL(t, s, "PREPARE TRANSACTION 'analyze_successor'")
-		entry := core.EnginePreparedRef(e).Lookup("analyze_successor")
+		entry := core.EngineTwoPhaseRef(e).Lookup("analyze_successor")
 		if entry == nil || entry.Catalog == nil || entry.Catalog.Storage[ref.Address].Replacement != successor.Replacement || !entry.Catalog.Storage[ref.Address].TruncateScanReset || entry.Catalog.Storage[ref.Address].Truncated || scanned && entry.Catalog.Statistics[ref.Address].Columns[key] != wantFact {
 			t.Fatal("PREPARE lost later rewrite successor or selected backing ownership")
 		}
 		enginetest.SessionSQL(t, finisher, "COMMIT PREPARED 'analyze_successor'")
-		if core.EnginePreparedRef(e).Lookup("analyze_successor") != nil {
+		if core.EngineTwoPhaseRef(e).Lookup("analyze_successor") != nil {
 			t.Fatal("completed prepared successor still registered")
 		}
 	} else {

@@ -8,24 +8,24 @@ import (
 	"time"
 )
 
-func (e *Engine) preparedPublishPreflightLocked(op *session.Operation, p *session.PreparedPublish) error {
+func (e *Engine) twoPhasePublishPreflightLocked(op *session.Operation, p *session.TwoPhasePublish) error {
 	if p == nil {
 		return nil
 	}
-	if err := e.prepared.PublishPreflightLocked(p); err != nil || p.Preparing {
+	if err := e.twoPhase.PublishPreflightLocked(p); err != nil || p.Preparing {
 		return err
 	}
-	return e.preparedActorLocked(op, p.Entry)
+	return e.twoPhaseActorLocked(op, p.Entry)
 }
 
 // Engine.mu and the finishing Session.mu are held at final installation.
-func (e *Engine) preparedActorLocked(op *session.Operation, entry *session.PreparedTransaction) error {
+func (e *Engine) twoPhaseActorLocked(op *session.Operation, entry *session.TwoPhaseTransaction) error {
 	roles := e.RoleStore.PublishedRead(&e.Catalog.Owner, e.Catalog.Current())
 	return entry.CheckActor(roles, op.Session.Authorization.State.CurrentUser)
 }
 
 // Called at the canonical publisher's callback-free final boundary.
-func (e *Engine) installPreparedLocked(p *session.PreparedPublish) {
+func (e *Engine) installTwoPhaseLocked(p *session.TwoPhasePublish) {
 	e.releaseLogicalChildrenLocked(p.Origin, 0)
 	prepare := logicalCommitIdentity{xid: e.Visibility.AssignedXIDLocked(p.Entry.Ref), stamp: time.Now().UnixMicro() - postgresEpochUnixMicros}
 	if c := e.advanceOriginSessionLocked(p.Entry.Ref, p.Origin.Session); c != nil {
@@ -34,7 +34,7 @@ func (e *Engine) installPreparedLocked(p *session.PreparedPublish) {
 	e.appendLogicalPrepareLocked(p.Entry, prepare)
 	e.Visibility.SerializablePreparedLocked(p.Entry.Ref)
 	e.Visibility.DropSnapshotLocked(p.Entry.Ref)
-	e.prepared.InstallLocked(p.Entry)
+	e.twoPhase.InstallLocked(p.Entry)
 	p.Origin.Ticket = nil
 	e.prepareReplicationOriginsLocked(p.Entry.Ref, true)
 	statsTransactionStopped(p.Origin)
@@ -42,26 +42,26 @@ func (e *Engine) installPreparedLocked(p *session.PreparedPublish) {
 	p.Origin.Session.RetireTransactionTimeoutLocked()
 }
 
-func (e *Engine) finishPreparedLocked(p *session.PreparedPublish) {
+func (e *Engine) finishTwoPhaseLocked(p *session.TwoPhasePublish) {
 	if p == nil {
 		return
 	}
 	if p.Entry.Catalog != nil {
 		e.settleHeapDiscardsLocked(p.Entry.Ref, p.Entry.Catalog.DiscardedHeaps, nil, nil)
 	}
-	e.prepared.RemoveLocked(p.Entry.GID)
+	e.twoPhase.RemoveLocked(p.Entry.GID)
 	e.prepareReplicationOriginsLocked(p.Entry.Ref, false)
 	e.releaseReplicationOriginsLocked(p.Entry.Ref)
 	e.endSerializableLocked(p.Entry.Ref, true)
 }
 
-func (s *StatementScope) executePrepared(control *parser.TransactionControl, step session.ControlStep, state session.TxState, ref ids.TxRef) error {
+func (s *StatementScope) executeTwoPhase(control *parser.TransactionControl, step session.ControlStep, state session.TxState, ref ids.TxRef) error {
 	e, t := s.Engine(), s.Owner
 	switch step.Action {
 	case session.ControlRefuse:
 		return step.Err
 	case session.ControlComplete:
-		err := e.completePrepared(s.Op, control.GID, control.Kind == parser.KindCommitPrepared)
+		err := e.completeTwoPhase(s.Op, control.GID, control.Kind == parser.KindCommitPrepared)
 		s.statsControlOutcome(err == nil)
 		return err
 	}
@@ -80,14 +80,14 @@ func (s *StatementScope) executePrepared(control *parser.TransactionControl, ste
 	}
 	t.Mu.Lock()
 	err := t.PrepareRefusal(control.GID, PayloadOf(t.Session).Cursors.hasCurrentHold(ref), ownerHasForeign(t))
-	var entry *session.PreparedTransaction
+	var entry *session.TwoPhaseTransaction
 	if err == nil {
 		auth, authErr := OperationAuthorization(s.Op)
 		err = authErr
 		if err == nil {
-			entry = t.PreparedEntry(control.GID, ref, auth.State.CurrentUser, s.Op.Session.DatabaseName, time.Now().UTC().Truncate(time.Microsecond))
+			entry = t.TwoPhaseEntry(control.GID, ref, auth.State.CurrentUser, s.Op.Session.DatabaseName, time.Now().UTC().Truncate(time.Microsecond))
 			e.Mu.Lock()
-			e.prepared.ReserveLocked()
+			e.twoPhase.ReserveLocked()
 			e.Mu.Unlock()
 			s.attachTransactionLocked()
 			t.Mu.Unlock()
@@ -102,7 +102,7 @@ func (s *StatementScope) executePrepared(control *parser.TransactionControl, ste
 				entry.GinRevision = t.GinRevision
 				entry.Roots, entry.Frontier = t.Roots, t.Frontier
 				t.Mu.Unlock()
-				err = e.publishRowsPrepared(s.Op, ref, entry.Writes, entry.Deletes, entry.Catalog, s.CatalogAuthority, &session.PreparedPublish{Entry: entry, Preparing: true, Origin: t}, s)
+				err = e.publishRowsPrepared(s.Op, ref, entry.Writes, entry.Deletes, entry.Catalog, s.CatalogAuthority, &session.TwoPhasePublish{Entry: entry, Preparing: true, Origin: t}, s)
 			}
 			t.Mu.Lock()
 		}
@@ -129,13 +129,13 @@ func (s *StatementScope) executePrepared(control *parser.TransactionControl, ste
 	return nil
 }
 
-func (e *Engine) completePrepared(op *session.Operation, gid string, commit bool) error {
+func (e *Engine) completeTwoPhase(op *session.Operation, gid string, commit bool) error {
 	e.Mu.Lock()
 	auth, err := e.AuthorizationLocked(op)
-	var entry *session.PreparedTransaction
-	var captured session.PreparedTransaction
+	var entry *session.TwoPhaseTransaction
+	var captured session.TwoPhaseTransaction
 	if err == nil {
-		entry, err = e.prepared.ClaimLocked(gid, auth.Roles, auth.State.CurrentUser)
+		entry, err = e.twoPhase.ClaimLocked(gid, auth.Roles, auth.State.CurrentUser)
 		if err == nil {
 			captured = *entry
 		}
@@ -145,13 +145,13 @@ func (e *Engine) completePrepared(op *session.Operation, gid string, commit bool
 		return err
 	}
 	if commit {
-		err = e.publishRowsPrepared(op, captured.Ref, captured.Writes, captured.Deletes, captured.Catalog, nil, &session.PreparedPublish{Entry: entry}, nil)
+		err = e.publishRowsPrepared(op, captured.Ref, captured.Writes, captured.Deletes, captured.Catalog, nil, &session.TwoPhasePublish{Entry: entry}, nil)
 	} else {
 		e.Mu.Lock()
 		op.Session.Mu.Lock()
 		err = PublishOperationLocked(e, op)
 		if err == nil {
-			err = e.preparedPublishPreflightLocked(op, &session.PreparedPublish{Entry: entry})
+			err = e.twoPhasePublishPreflightLocked(op, &session.TwoPhasePublish{Entry: entry})
 		}
 		if err == nil {
 			rollback := logicalCommitIdentity{stamp: time.Now().UnixMicro() - postgresEpochUnixMicros}
@@ -162,7 +162,7 @@ func (e *Engine) completePrepared(op *session.Operation, gid string, commit bool
 			e.discardWritesLocked(entry.Ref, entry.Catalog, entry.Writes, nil, nil, nil)
 			settleStatsLedger(e, op.Session, &entry.Stats, false)
 			retireStatsObjects(e, op.Session, entry.Ref.Epoch(), false, entry.Catalog)
-			e.prepared.RemoveLocked(gid)
+			e.twoPhase.RemoveLocked(gid)
 			e.prepareReplicationOriginsLocked(entry.Ref, false)
 			e.releaseReplicationOriginsLocked(entry.Ref)
 			e.endSerializableLocked(entry.Ref, false)
@@ -172,7 +172,7 @@ func (e *Engine) completePrepared(op *session.Operation, gid string, commit bool
 	}
 	if err != nil {
 		e.Mu.Lock()
-		e.prepared.ReleaseLocked(entry)
+		e.twoPhase.ReleaseLocked(entry)
 		e.Mu.Unlock()
 		return err
 	}

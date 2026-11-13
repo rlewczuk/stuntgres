@@ -135,10 +135,10 @@ func (t *TransactionOwner) PrepareRefusal(gid string, withHold, foreign bool) er
 	return nil
 }
 
-// PreparedEntry is the registry entry PREPARE TRANSACTION gid would install
+// TwoPhaseEntry is the registry entry PREPARE TRANSACTION gid would install
 // for the statement's incarnation ref, sharing the block's roots, journal and
 // ticket. The publication preflight rejects it if ref is no longer t.Ref.
-func (t *TransactionOwner) PreparedEntry(gid string, ref ids.TxRef, owner authorization.PrincipalRef, database string, at time.Time) *PreparedTransaction {
+func (t *TransactionOwner) TwoPhaseEntry(gid string, ref ids.TxRef, owner authorization.PrincipalRef, database string, at time.Time) *TwoPhaseTransaction {
 	t.Stats.Release(0)
-	return &PreparedTransaction{GID: gid, Owner: owner, Ref: ref, Prepared: at, Database: database, Ticket: t.Ticket, Writes: t.Writes, GinRevision: t.GinRevision, Deletes: t.Deletes, Stats: t.Stats, Catalog: t.Catalog, LogicalChanges: t.LogicalChanges, Roots: t.Roots, Frontier: t.Frontier, Options: TxOptions{Isolation: t.Isolation, ReadOnly: t.ReadOnly, Deferrable: t.Deferrable}}
+	return &TwoPhaseTransaction{GID: gid, Owner: owner, Ref: ref, TwoPhase: at, Database: database, Ticket: t.Ticket, Writes: t.Writes, GinRevision: t.GinRevision, Deletes: t.Deletes, Stats: t.Stats, Catalog: t.Catalog, LogicalChanges: t.LogicalChanges, Roots: t.Roots, Frontier: t.Frontier, Options: TxOptions{Isolation: t.Isolation, ReadOnly: t.ReadOnly, Deferrable: t.Deferrable}}
 }

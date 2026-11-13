@@ -55,7 +55,7 @@ type Host interface {
 	VisitPreparedStatements(context.Context, func(pgcatalog.PreparedStatementFact) error) error
 	SessionSettings(context.Context) ([]pgcatalog.SettingsFact, error)
 	PreparedCount() int
-	VisitPreparedTransactions(context.Context, func(pgcatalog.PreparedFact) error) error
+	VisitTwoPhaseTransactions(context.Context, func(pgcatalog.PreparedFact) error) error
 	ValidateParameter(catalog.Read, *catalog.Parameter) error
 	Maintenance(ids.ObjectAddress) (pgcatalog.MaintenanceFact, bool)
 	TableStatistics(ids.ObjectAddress) pgcatalog.MaintenanceFact

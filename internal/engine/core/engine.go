@@ -81,7 +81,7 @@ type Engine struct {
 	Visibility                    visibility.Registry
 	IndexWaits                    index.WaitRegistry
 	Exclusions                    index.ExclusionRegistry
-	prepared                      session.PreparedRegistry
+	twoPhase                      session.TwoPhaseRegistry
 	RoleStore                     *access.RoleStore
 	Cluster                       *DatabaseCluster
 	Import                        importState

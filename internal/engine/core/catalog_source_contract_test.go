@@ -473,7 +473,7 @@ func TestCatalogSourceRuntimeCapture(t *testing.T) {
 		d := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 12001})
 		in := pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: retained, Owner: &e.Catalog.Owner, Source: d, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e})}
 		e.Mu.Lock()
-		expectedXID := e.Visibility.AssignedXIDLocked(core.EnginePreparedRef(e).Lookup("producer_runtime_gid").Ref)
+		expectedXID := e.Visibility.AssignedXIDLocked(core.EngineTwoPhaseRef(e).Lookup("producer_runtime_gid").Ref)
 		rows, err := capturePreparedSource(in)
 		e.Mu.Unlock()
 		if err != nil || len(rows) != 1 {

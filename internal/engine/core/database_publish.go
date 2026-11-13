@@ -87,7 +87,7 @@ func (e *Engine) DatabaseBusyLocked(issuer *session.Session, source bool) error 
 		}
 	}
 	e.Cluster.Admission.Mu.Unlock()
-	prepared := e.prepared.Len()
+	prepared := e.twoPhase.Len()
 	if count == 0 && prepared == 0 {
 		return nil
 	}

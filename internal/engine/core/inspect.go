@@ -85,8 +85,8 @@ func ScopeAcquireRow(x *StatementScope, candidate visibility.DeleteCandidate) er
 	return x.acquireRow(candidate)
 }
 
-// EnginePreparedRef returns &x.prepared.
-func EnginePreparedRef(x *Engine) *session.PreparedRegistry { return &x.prepared }
+// EngineTwoPhaseRef returns &x.twoPhase.
+func EngineTwoPhaseRef(x *Engine) *session.TwoPhaseRegistry { return &x.twoPhase }
 
 // PartitionReplayAllowed calls partitionReplayAllowed.
 func PartitionReplayAllowed(op *session.Operation, auth AuthorizationView) func(parser.Statement, *catalog.Relation) bool {

@@ -74,7 +74,7 @@ func (e *Engine) repairRemappedGenerationsLocked(ctx context.Context, next *cata
 			e.Catalog.NextOID() != oidFrontier || e.Catalog.NextRevision() != revision ||
 			e.Storage.RowFrontier() != rowFrontier || e.Storage.VersionFrontier() != versionFrontier ||
 			e.RoleStore.NextRevision() != roleRevision || e.RoleStore.NextPrincipal() != principal || e.RoleStore.NextMembershipOID() != membership ||
-			e.prepared.Len() != 0 || len(e.Storage.Relations) != len(shapes) || !maps.Equal(roots, e.Storage.IndexRoots) ||
+			e.twoPhase.Len() != 0 || len(e.Storage.Relations) != len(shapes) || !maps.Equal(roots, e.Storage.IndexRoots) ||
 			!e.repairTemporaryOwnersCurrentLocked(temporary) {
 			result = ids.ErrCatalogReplaced
 			return

@@ -64,7 +64,9 @@ func TestStatsResetDatabaseCacheLifetime(t *testing.T) {
 					}
 					if mode == "snapshot" {
 						entry := cache.MapIndex(reflect.ValueOf(x.sharedDB))
-						if !entry.FieldByName("exists").Bool() { t.Fatal("shared database fact lost captured presence") }
+						if !entry.FieldByName("exists").Bool() {
+							t.Fatal("shared database fact lost captured presence")
+						}
 						shared := entry.FieldByName("fact").FieldByName("Database")
 						if shared.FieldByName("Inserts").Int() != 13 || !shared.FieldByName("ResetAt").Equal(reflect.ValueOf(time.Unix(100, 0))) {
 							t.Fatal("shared timestamp not in original first-access cut")
@@ -132,7 +134,7 @@ func TestStatsResetDatabasePendingLifetime(t *testing.T) {
 				switch finish {
 				case "prepared_commit", "prepared_rollback":
 					t.Cleanup(func() {
-						if core.EnginePreparedRef(x.e).Lookup("database_reset_pending") != nil {
+						if core.EngineTwoPhaseRef(x.e).Lookup("database_reset_pending") != nil {
 							statsFunctionExec(t, resetter, "ROLLBACK PREPARED 'database_reset_pending'")
 						}
 					})

@@ -58,9 +58,9 @@ func EngineCaptureVisibilitySnapshotLocked(x *Engine, scope *StatementScope) err
 	return x.captureVisibilitySnapshotLocked(scope)
 }
 
-// EngineCompletePrepared calls x.completePrepared.
-func EngineCompletePrepared(x *Engine, op *session.Operation, gid string, commit bool) error {
-	return x.completePrepared(op, gid, commit)
+// EngineCompleteTwoPhase calls x.completeTwoPhase.
+func EngineCompleteTwoPhase(x *Engine, op *session.Operation, gid string, commit bool) error {
+	return x.completeTwoPhase(op, gid, commit)
 }
 
 // EngineEndAdmitted calls x.endAdmitted.
@@ -94,7 +94,7 @@ func EnginePublishRows(x *Engine, op *session.Operation, ref ids.TxRef, writes m
 }
 
 // EnginePublishRowsPrepared calls x.publishRowsPrepared.
-func EnginePublishRowsPrepared(x *Engine, op *session.Operation, ref ids.TxRef, writes map[ids.ObjectAddress][]storage.RowVersion, deletes map[ids.ObjectAddress]*visibility.PrivateDeletes, c *session.Journal, authority *session.CatalogAuthority, phase *session.PreparedPublish, scope *StatementScope) error {
+func EnginePublishRowsPrepared(x *Engine, op *session.Operation, ref ids.TxRef, writes map[ids.ObjectAddress][]storage.RowVersion, deletes map[ids.ObjectAddress]*visibility.PrivateDeletes, c *session.Journal, authority *session.CatalogAuthority, phase *session.TwoPhasePublish, scope *StatementScope) error {
 	return x.publishRowsPrepared(op, ref, writes, deletes, c, authority, phase, scope)
 }
 
@@ -170,7 +170,7 @@ func OwnerHasForeign(t *session.TransactionOwner) bool {
 }
 
 // PublicationNeedsXID calls publicationNeedsXID.
-func PublicationNeedsXID(writes map[ids.ObjectAddress][]storage.RowVersion, deletes map[ids.ObjectAddress]*visibility.PrivateDeletes, c *session.Journal, phase *session.PreparedPublish) bool {
+func PublicationNeedsXID(writes map[ids.ObjectAddress][]storage.RowVersion, deletes map[ids.ObjectAddress]*visibility.PrivateDeletes, c *session.Journal, phase *session.TwoPhasePublish) bool {
 	return publishNeedsXID(writes, deletes, c, phase)
 }
 

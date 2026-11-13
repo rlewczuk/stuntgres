@@ -102,7 +102,7 @@ func TestStatsSnapshotLedgerOwnership(t *testing.T) {
 			if s.Transactions.Catalog != nil || s.Transactions.Stats != nil {
 				t.Fatal("PREPARE retained transaction ledger on physical session")
 			}
-			entry := core.EnginePreparedRef(e).Lookup("stats_pending")
+			entry := core.EngineTwoPhaseRef(e).Lookup("stats_pending")
 			if entry == nil || entry.Stats[key].Live != 2 {
 				t.Fatal("PREPARE lost ledger ownership")
 			}

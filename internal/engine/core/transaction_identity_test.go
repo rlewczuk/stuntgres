@@ -185,20 +185,20 @@ func TestTransactionIdentityCompletion(t *testing.T) {
 	finisher := enginetest.StartSession(t, e, nil)
 	op := enginetest.TransactionOperation(t, finisher)
 	defer op.Done()
-	entry := &session.PreparedTransaction{GID: "identity_claimed", Ref: owner.Ref(), Ticket: owner, Owner: finisher.Authorization.State.CurrentUser, Claimed: true}
+	entry := &session.TwoPhaseTransaction{GID: "identity_claimed", Ref: owner.Ref(), Ticket: owner, Owner: finisher.Authorization.State.CurrentUser, Claimed: true}
 	e.Mu.Lock()
-	core.EnginePreparedRef(e).ReserveLocked()
-	core.EnginePreparedRef(e).InstallLocked(entry)
+	core.EngineTwoPhaseRef(e).ReserveLocked()
+	core.EngineTwoPhaseRef(e).InstallLocked(entry)
 	before := e.Visibility.Entries[owner.Ref()]
 	e.Mu.Unlock()
-	err := core.EngineCompletePrepared(e, op, entry.GID, true)
+	err := core.EngineCompleteTwoPhase(e, op, entry.GID, true)
 	var state *sqlstate.Error
 	if !errors.As(err, &state) || state.Code != "55000" || state.Message != `prepared transaction with identifier "identity_claimed" is busy` {
 		t.Fatal("busy claim", err)
 	}
 	e.Mu.Lock()
-	same := core.EnginePreparedRef(e).Lookup(entry.GID) == entry && entry.Claimed && e.Visibility.Entries[owner.Ref()] == before
-	core.EnginePreparedRef(e).RemoveLocked(entry.GID)
+	same := core.EngineTwoPhaseRef(e).Lookup(entry.GID) == entry && entry.Claimed && e.Visibility.Entries[owner.Ref()] == before
+	core.EngineTwoPhaseRef(e).RemoveLocked(entry.GID)
 	e.Mu.Unlock()
 	if !same {
 		t.Fatal("busy completion changed actual owner")

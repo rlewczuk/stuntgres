@@ -48,7 +48,7 @@ func TestLogicalStreamRollbackOnlyPreparedRetention(t *testing.T) {
 				f.must(writer, "PREPARE TRANSACTION 'rollback_only_owner'")
 				prepared = true
 				f.e.Mu.Lock()
-				entry := core.EnginePreparedRef(f.e).Lookup("rollback_only_owner")
+				entry := core.EngineTwoPhaseRef(f.e).Lookup("rollback_only_owner")
 				f.e.Mu.Unlock()
 				if entry == nil || len(entry.LogicalChanges) != 0 || entry.LogicalTxn == nil {
 					t.Fatal("projection-empty PREPARE lost real journal descriptor", entry)
@@ -81,7 +81,7 @@ func TestLogicalStreamRollbackOnlyPreparedRetention(t *testing.T) {
 					t.Fatal("finished anchor pinned subsequent history", advanced)
 				}
 				f.e.Mu.Lock()
-				remaining := core.EnginePreparedRef(f.e).Lookup("rollback_only_owner")
+				remaining := core.EngineTwoPhaseRef(f.e).Lookup("rollback_only_owner")
 				f.e.Mu.Unlock()
 				if remaining != nil {
 					t.Fatal("finished descriptor still registered", remaining)

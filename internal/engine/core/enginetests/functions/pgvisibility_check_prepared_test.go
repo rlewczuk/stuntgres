@@ -65,7 +65,7 @@ func TestPgvisibilityCheckPreparedPublication(t *testing.T) {
 			// no physical heap/map is installed at this ownership boundary.
 			enginetest.SessionSQL(t, actor, "PREPARE TRANSACTION 'visibility_codec_prepared'")
 			e.Mu.Lock()
-			entry := core.EnginePreparedRef(e).Lookup("visibility_codec_prepared")
+			entry := core.EngineTwoPhaseRef(e).Lookup("visibility_codec_prepared")
 			e.Mu.Unlock()
 			if entry == nil || entry.Catalog == nil || actor.TransactionState() != session.TxIdle || actor.Transactions.Catalog != nil {
 				t.Fatal("PREPARE did not transfer ownership")
@@ -79,7 +79,7 @@ func TestPgvisibilityCheckPreparedPublication(t *testing.T) {
 			}
 			defer func() {
 				e.Mu.Lock()
-				pending := core.EnginePreparedRef(e).Lookup("visibility_codec_prepared") != nil
+				pending := core.EngineTwoPhaseRef(e).Lookup("visibility_codec_prepared") != nil
 				e.Mu.Unlock()
 				if pending {
 					enginetest.SessionSQL(t, finisher, "ROLLBACK PREPARED 'visibility_codec_prepared'")
@@ -91,7 +91,7 @@ func TestPgvisibilityCheckPreparedPublication(t *testing.T) {
 			}
 			err := visibilitySessionFailure(t, e, finisher, "COMMIT PREPARED 'visibility_codec_prepared'")
 			e.Mu.Lock()
-			remaining := core.EnginePreparedRef(e).Lookup("visibility_codec_prepared")
+			remaining := core.EngineTwoPhaseRef(e).Lookup("visibility_codec_prepared")
 			e.Mu.Unlock()
 			if stale {
 				var conflict catalog.Conflict

@@ -341,9 +341,9 @@ func pgLocksUnitAssignmentRoute(t *testing.T, route string) {
 			}
 		}
 	case "prepare":
-		core.EnginePreparedRef(e).ReserveLocked()
-		entry := &session.PreparedTransaction{Ref: ticket.Ref(), Ticket: ticket, GID: "pg_locks_unit_prepare"}
-		err = core.EnginePublishRowsPrepared(e, op, ticket.Ref(), nil, nil, nil, nil, &session.PreparedPublish{Entry: entry, Preparing: true, Origin: scope.Owner}, scope)
+		core.EngineTwoPhaseRef(e).ReserveLocked()
+		entry := &session.TwoPhaseTransaction{Ref: ticket.Ref(), Ticket: ticket, GID: "pg_locks_unit_prepare"}
+		err = core.EnginePublishRowsPrepared(e, op, ticket.Ref(), nil, nil, nil, nil, &session.TwoPhasePublish{Entry: entry, Preparing: true, Origin: scope.Owner}, scope)
 		if err == nil {
 			e.Locks.DetachPrepared(ticket)
 		}
@@ -358,7 +358,7 @@ func pgLocksUnitAssignmentRoute(t *testing.T, route string) {
 		t.Fatal("actual assignment lacks completion ownership", route)
 	}
 	if route == "prepare" {
-		core.EnginePreparedRef(e).RemoveLocked("pg_locks_unit_prepare")
+		core.EngineTwoPhaseRef(e).RemoveLocked("pg_locks_unit_prepare")
 		e.EndLockOwner(ticket)
 	}
 }

@@ -24,7 +24,7 @@ func (e *Engine) ReplaceDatabaseTemplate(ctx context.Context, source *Engine, re
 	}
 	e.ReplacementMu.Lock()
 	e.Mu.Lock()
-	if e.Cluster != nil || len(e.Storage.Relations) != 0 || len(e.Storage.Sequences) != 0 || e.prepared.Len() != 0 {
+	if e.Cluster != nil || len(e.Storage.Relations) != 0 || len(e.Storage.Sequences) != 0 || e.twoPhase.Len() != 0 {
 		e.Mu.Unlock()
 		e.ReplacementMu.Unlock()
 		return ChangeSet{}, fmt.Errorf("stuntgres: database template destination is not fresh and private")

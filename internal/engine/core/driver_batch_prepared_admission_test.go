@@ -45,7 +45,7 @@ func TestDriverBatchPreparedControlSegmentAdmission(t *testing.T) {
 				if tx.State != session.TxImplicit || !tx.InBlock() || tx.Ref == (ids.TxRef{}) || tx.Ref == preceding || tx.Ref != m.scope.TxRef || tx.Ticket == nil || tx.Ticket != m.scope.LockTicket || tx.Ref.Epoch() != e.Catalog.State.Epoch() || !core.ScopeImplicit(m.scope) {
 					t.Fatal("reached prepared control bypassed ordinary segment authority")
 				}
-				if core.EnginePreparedRef(e).Len() != 0 || e.Visibility.CommitSeq() != 0 {
+				if core.EngineTwoPhaseRef(e).Len() != 0 || e.Visibility.CommitSeq() != 0 {
 					t.Fatal("admission touched prepared registry or committed data")
 				}
 			})

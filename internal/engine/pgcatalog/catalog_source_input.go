@@ -224,7 +224,7 @@ type Runtime interface {
 	VisitPreparedStatements(context.Context, func(PreparedStatementFact) error) error
 	SessionSettings(context.Context) ([]SettingsFact, error)
 	PreparedCount() int
-	VisitPreparedTransactions(context.Context, func(PreparedFact) error) error
+	VisitTwoPhaseTransactions(context.Context, func(PreparedFact) error) error
 	Maintenance(ids.ObjectAddress) (MaintenanceFact, bool)
 	TableStatistics(ids.ObjectAddress) MaintenanceFact
 	XactRelationStatistics(ids.ObjectAddress) XactRelationFact

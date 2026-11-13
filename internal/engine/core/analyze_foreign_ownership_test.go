@@ -121,7 +121,7 @@ func TestAnalyzeForeignJournalOwnership(t *testing.T) {
 			maintenance := *e.Storage.RelationMetadata[ref.Address]
 			if strings.Contains(completion, "PREPARED") {
 				enginetest.SessionSQL(t, s, "PREPARE TRANSACTION 'foreign_analyze_owner'")
-				entry := core.EnginePreparedRef(e).Lookup("foreign_analyze_owner")
+				entry := core.EngineTwoPhaseRef(e).Lookup("foreign_analyze_owner")
 				if entry == nil || entry.Catalog.Statistics[ref.Address].Columns[a] != selected.Columns[a] || s.Transactions.Catalog != nil {
 					t.Fatal("prepared owner lost selected backing")
 				}

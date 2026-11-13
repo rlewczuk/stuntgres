@@ -9,7 +9,7 @@ import (
 func capturePreparedSource(in Input) ([][]sqltype.Value, error) {
 	source := in.Source
 	rows := make([][]sqltype.Value, 0, in.Runtime.PreparedCount())
-	err := in.Runtime.VisitPreparedTransactions(in.Context, func(fact PreparedFact) error {
+	err := in.Runtime.VisitTwoPhaseTransactions(in.Context, func(fact PreparedFact) error {
 		xid, err := sqltype.XIDValue(source.Columns[0].Usage.Type, fact.XID)
 		if err != nil {
 			return err

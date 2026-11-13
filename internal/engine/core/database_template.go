@@ -42,7 +42,7 @@ func (e *Engine) AcquireDatabaseTemplateLocked(executor *session.Session) (*Data
 			}
 		}
 	}
-	prepared := e.prepared.Len()
+	prepared := e.twoPhase.Len()
 	if users != 0 || prepared != 0 {
 		var detail string
 		switch {

@@ -6,7 +6,7 @@ import (
 )
 
 // NotificationEffects calls notificationEffects.
-func NotificationEffects(op *session.Operation, ref ids.TxRef, phase *session.PreparedPublish, scope *StatementScope) ([]session.NotificationAction, []session.Notification, error) {
+func NotificationEffects(op *session.Operation, ref ids.TxRef, phase *session.TwoPhasePublish, scope *StatementScope) ([]session.NotificationAction, []session.Notification, error) {
 	return notificationEffects(op, ref, phase, scope)
 }
 

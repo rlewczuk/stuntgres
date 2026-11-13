@@ -19,7 +19,6 @@ import (
 	"stuntgres/internal/util"
 )
 
-
 // These fixtures enter the complete replacement owner, including real TEMP
 // collision allocation, captured index roots and the admitted repair statement.
 // No handcrafted remap, evaluator or checkpoint stands in for that composition.
@@ -117,7 +116,7 @@ func awaitPausedReplacement(t *testing.T, done <-chan error) error {
 	select {
 	case err := <-done:
 		return err
-	case <-time.After(5*time.Second):
+	case <-time.After(5 * time.Second):
 		t.Fatal("remapped repair did not join without Resume")
 		return nil
 	}
@@ -353,11 +352,11 @@ func TestExecutionPauseRemappedRepairAuthority(t *testing.T) {
 				}
 				joined = true
 				if change == "prepared" {
-					if f.target.CatalogRead().State() != catalogBeforeChange || core.EnginePreparedRef(f.target).Lookup("repair_detached") == nil {
+					if f.target.CatalogRead().State() != catalogBeforeChange || core.EngineTwoPhaseRef(f.target).Lookup("repair_detached") == nil {
 						t.Fatal("prepared witness did not isolate unchanged catalog plus live prepared admission")
 					}
 					t.Cleanup(func() {
-						if core.EnginePreparedRef(f.target).Lookup("repair_detached") != nil {
+						if core.EngineTwoPhaseRef(f.target).Lookup("repair_detached") != nil {
 							enginetest.SessionSQL(t, peer, "ROLLBACK PREPARED 'repair_detached'")
 						}
 					})
@@ -440,7 +439,6 @@ func TestCatalogReplacementOperationOwner(t *testing.T) {
 		})
 	}
 }
-
 
 func analyzeTemporaryRelation(t *testing.T, e *core.Engine, s *session.Session, name string) *catalog.Relation {
 	t.Helper()

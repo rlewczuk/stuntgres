@@ -52,7 +52,7 @@ func TestVacuumFullRetention(t *testing.T) {
 			captureFullHistory(private, privateOwned)
 			if prepared {
 				sessionSQL(t, owner, "PREPARE TRANSACTION 'full_history'")
-				entry := core.EnginePreparedRef(e).Lookup("full_history")
+				entry := core.EngineTwoPhaseRef(e).Lookup("full_history")
 				if entry == nil || entry.Writes[original.ref.Address][0].PrivateHistory != private {
 					t.Fatal("PREPARE did not transfer exact private history")
 				}
@@ -66,7 +66,7 @@ func TestVacuumFullRetention(t *testing.T) {
 				cancel()
 				_, err = e.Execute(op, enginetest.Statement(t, "COMMIT PREPARED 'full_history'"), 0, nil)
 				op.Done()
-				if !errors.Is(err, context.Canceled) || core.EnginePreparedRef(e).Lookup("full_history") != entry || entry.Writes[original.ref.Address][0].PrivateHistory != private {
+				if !errors.Is(err, context.Canceled) || core.EngineTwoPhaseRef(e).Lookup("full_history") != entry || entry.Writes[original.ref.Address][0].PrivateHistory != private {
 					t.Fatal("canceled prepared completion lost actual private owner", err)
 				}
 				committed.rejected(t, e)

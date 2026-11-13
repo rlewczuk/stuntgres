@@ -108,7 +108,7 @@ func TestDeferredCompletionFailureOwnership(t *testing.T) {
 	if !errors.As(err, &diagnostic) || diagnostic.Code != "23503" {
 		t.Fatal(err)
 	}
-	if s.Transactions.Ref == ref || len(core.OwnerExtensionConstraintModes(core.OwnerExtensionOrZero(s.Transactions)).Events) != 0 || e.Exclusions.CountLocked() != 0 || core.EnginePreparedRef(e).Len() != 0 {
+	if s.Transactions.Ref == ref || len(core.OwnerExtensionConstraintModes(core.OwnerExtensionOrZero(s.Transactions)).Events) != 0 || e.Exclusions.CountLocked() != 0 || core.EngineTwoPhaseRef(e).Len() != 0 {
 		t.Fatal("failed prepublication completion retained old incarnation")
 	}
 	enginetest.LockEmpty(t, e)

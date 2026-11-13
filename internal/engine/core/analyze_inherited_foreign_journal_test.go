@@ -72,7 +72,7 @@ func TestAnalyzeInheritedForeignJournalOwnership(t *testing.T) {
 				rows, versions := f.e.Storage.RowFrontier(), f.e.Storage.VersionFrontier()
 				if strings.Contains(completion, "PREPARED") {
 					enginetest.SessionSQL(t, f.s, "PREPARE TRANSACTION 'mixed_journal'")
-					entry := core.EnginePreparedRef(f.e).Lookup("mixed_journal")
+					entry := core.EngineTwoPhaseRef(f.e).Lookup("mixed_journal")
 					if entry == nil || entry.Catalog.Statistics[f.parent.Address].Columns[a] != selected.Columns[a] || f.s.Transactions.Catalog != nil {
 						t.Fatal("prepared owner detached wrong mixed backing")
 					}
@@ -165,7 +165,7 @@ func TestAnalyzeInheritedForeignPrivateOwnership(t *testing.T) {
 				}
 				if strings.Contains(completion, "PREPARED") {
 					enginetest.SessionSQL(t, f.s, "PREPARE TRANSACTION 'mixed_private'")
-					entry := core.EnginePreparedRef(f.e).Lookup("mixed_private")
+					entry := core.EngineTwoPhaseRef(f.e).Lookup("mixed_private")
 					if entry == nil || entry.Catalog.Statistics[address].PrivateMetadata != delta.PrivateMetadata || f.e.Storage.RelationMetadata[address] != nil {
 						t.Fatal("prepared private object leaked or lost metadata")
 					}

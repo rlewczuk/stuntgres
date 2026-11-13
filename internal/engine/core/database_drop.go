@@ -75,8 +75,8 @@ func (e *Engine) dropRestrictionsLocked(force bool) error {
 		}
 		return dropDatabaseError(fmt.Sprintf(`database "%s" is being used by logical replication subscription`, e.DatabaseName), detail)
 	}
-	if force && e.prepared.Len() != 0 {
-		n := e.prepared.Len()
+	if force && e.twoPhase.Len() != 0 {
+		n := e.twoPhase.Len()
 		detail := "There is 1 prepared transaction using the database."
 		if n != 1 {
 			detail = fmt.Sprintf("There are %d prepared transactions using the database.", n)

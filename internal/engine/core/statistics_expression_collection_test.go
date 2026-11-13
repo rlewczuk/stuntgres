@@ -67,7 +67,7 @@ func TestStatisticsExpressionPublicationJournal(t *testing.T) {
 			}
 			if strings.Contains(completion, "PREPARED") {
 				enginetest.SessionSQL(t, s, "PREPARE TRANSACTION 'expr_journal'")
-				if core.EnginePreparedRef(e).Lookup("expr_journal").Catalog.Statistics[ref.Address].Extended[a] != selected {
+				if core.EngineTwoPhaseRef(e).Lookup("expr_journal").Catalog.Statistics[ref.Address].Extended[a] != selected {
 					t.Fatal("prepared delta lost fact identity")
 				}
 				enginetest.SessionSQL(t, peer, completion)

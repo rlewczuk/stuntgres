@@ -96,7 +96,7 @@ func TestCommitTimeAssignment(t *testing.T) {
 	if core.PublicationNeedsXID(map[ids.ObjectAddress][]storage.RowVersion{address: nil}, map[ids.ObjectAddress]*visibility.PrivateDeletes{address: {}}, session.NewJournal(), nil) {
 		t.Fatal("empty reserved publication containers fabricated assignment")
 	}
-	if !core.PublicationNeedsXID(nil, nil, nil, &session.PreparedPublish{Preparing: true}) {
+	if !core.PublicationNeedsXID(nil, nil, nil, &session.TwoPhasePublish{Preparing: true}) {
 		t.Fatal("empty PREPARE lost explicit assignment")
 	}
 	disabled := engine.New()

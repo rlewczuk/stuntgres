@@ -19,7 +19,7 @@ import (
 
 type ginOwnerCapture struct {
 	owner                *session.TransactionOwner
-	prepared             *session.PreparedTransaction
+	twoPhase             *session.TwoPhaseTransaction
 	ref                  ids.TxRef
 	revision             uint64
 	writes, nextWrites   map[ids.ObjectAddress][]storage.RowVersion
@@ -131,7 +131,7 @@ func (h *statementHost) GinCleanPendingList(oid ids.OID) (int64, error) {
 		for i, owner := range owners {
 			ownerCatalogs[i] = owner.Catalog
 		}
-		preparedCount := e.prepared.Len()
+		preparedCount := e.twoPhase.Len()
 		seen := make(map[ids.TxRef]bool, len(owners))
 		eligible := func(ref ids.TxRef, journal *session.Journal) bool {
 			return ref.Domain() == s.TxRef.Domain() && ref.Epoch() == s.TxRef.Epoch() && e.PrivateStorageLocked(journal, parentAddress) == store
@@ -146,9 +146,9 @@ func (h *statementHost) GinCleanPendingList(oid ids.OID) (int64, error) {
 				}
 			}
 		}
-		for _, prepared := range e.prepared.All() {
+		for _, prepared := range e.twoPhase.All() {
 			if prepared.Database == e.DatabaseName && !seen[prepared.Ref] && eligible(prepared.Ref, prepared.Catalog) {
-				captures = append(captures, ginOwnerCapture{prepared: prepared, ref: prepared.Ref, revision: prepared.GinRevision, writes: prepared.Writes, journal: prepared.Catalog, deletes: prepared.Deletes, claimed: prepared.Claimed})
+				captures = append(captures, ginOwnerCapture{twoPhase: prepared, ref: prepared.Ref, revision: prepared.GinRevision, writes: prepared.Writes, journal: prepared.Catalog, deletes: prepared.Deletes, claimed: prepared.Claimed})
 			}
 		}
 		stage, own, journal := s.Stage.Rows, s.OwnWrites, s.Catalog
@@ -337,7 +337,7 @@ func (h *statementHost) GinCleanPendingList(oid ids.OID) (int64, error) {
 		auth, err = s.callableAuthorizationLocked(e)
 		changed := e.Catalog.State != catalogState || e.Visibility.CommitSeq() != frontier || e.Storage.IndexRoots[address] != committedRoot || store.Generation != generation || store.Ends != ends || !storage.SameVersionRoot(store.Versions, rows) || !slices.Equal(owners, locked)
 		changed = changed || e.PrivateStorageLocked(s.PendingCatalog(), parentAddress) != store
-		changed = changed || e.prepared.Len() != preparedCount
+		changed = changed || e.twoPhase.Len() != preparedCount
 		if nextRoots != nil {
 			changed = changed || len(nextRoots) != len(e.Storage.IndexRoots)
 			for key, expected := range nextRoots {
@@ -369,8 +369,8 @@ func (h *statementHost) GinCleanPendingList(oid ids.OID) (int64, error) {
 					}
 				}
 			} else {
-				p := c.prepared
-				changed = changed || e.prepared.Lookup(p.GID) != p || p.Claimed != c.claimed || p.GinRevision != c.revision || p.Catalog != c.journal || !sameGinWriteMaps(p.Writes, c.writes) || !maps.Equal(p.Deletes, c.deletes)
+				p := c.twoPhase
+				changed = changed || e.twoPhase.Lookup(p.GID) != p || p.Claimed != c.claimed || p.GinRevision != c.revision || p.Catalog != c.journal || !sameGinWriteMaps(p.Writes, c.writes) || !maps.Equal(p.Deletes, c.deletes)
 			}
 		}
 		for _, authority := range authorities {
@@ -403,8 +403,8 @@ func (h *statementHost) GinCleanPendingList(oid ids.OID) (int64, error) {
 				c.owner.Writes, c.owner.Catalog, c.owner.Savepoints = c.nextWrites, c.nextJournal, c.nextSaves
 				c.owner.GinRevision++
 			} else {
-				c.prepared.Writes, c.prepared.Catalog = c.nextWrites, c.nextJournal
-				c.prepared.GinRevision++
+				c.twoPhase.Writes, c.twoPhase.Catalog = c.nextWrites, c.nextJournal
+				c.twoPhase.GinRevision++
 			}
 		}
 		s.Stage.Rows, s.OwnWrites, s.Catalog = nextStage, nextOwn, nextJournal

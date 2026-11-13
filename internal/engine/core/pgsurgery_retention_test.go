@@ -238,7 +238,7 @@ func TestPgsurgeryFreezeRetention(t *testing.T) {
 		if err := preparedUnitControl(t, e, sess, parser.KindPrepareTransaction, "freeze_retention"); err != nil {
 			t.Fatal(err)
 		}
-		entry := core.EnginePreparedRef(e).Lookup("freeze_retention")
+		entry := core.EngineTwoPhaseRef(e).Lookup("freeze_retention")
 		if entry == nil || entry.Writes[ref.Address][0].Version != row.Version || entry.Writes[ref.Address][0].PrivateHistory != row.PrivateHistory || store.Discarded != before.Discarded || store.Generation != before.Generation {
 			t.Fatal("PREPARE aborted or copied the transferred tuple")
 		}
@@ -250,16 +250,16 @@ func TestPgsurgeryFreezeRetention(t *testing.T) {
 			t.Fatal(err)
 		}
 		cancel()
-		err = core.EngineCompletePrepared(e, op, "freeze_retention", false)
+		err = core.EngineCompleteTwoPhase(e, op, "freeze_retention", false)
 		op.Done()
-		if !errors.Is(err, context.Canceled) || entry.Claimed || core.EnginePreparedRef(e).Lookup("freeze_retention") != entry || store.Discarded != before.Discarded || store.Generation != before.Generation {
+		if !errors.Is(err, context.Canceled) || entry.Claimed || core.EngineTwoPhaseRef(e).Lookup("freeze_retention") != entry || store.Discarded != before.Discarded || store.Generation != before.Generation {
 			t.Fatal("rejected prepared abort published tuple retention", err)
 		}
 		if err := preparedUnitControl(t, e, peer, parser.KindRollbackPrepared, "freeze_retention"); err != nil {
 			t.Fatal(err)
 		}
 		freezeRetentionAssert(t, store, row)
-		if core.EnginePreparedRef(e).Lookup("freeze_retention") != nil || row.PrivateHistory == nil || before.Discarded != nil {
+		if core.EngineTwoPhaseRef(e).Lookup("freeze_retention") != nil || row.PrivateHistory == nil || before.Discarded != nil {
 			t.Fatal("prepared abort kept ownership or mutated transferred history")
 		}
 	})

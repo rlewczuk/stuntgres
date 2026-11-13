@@ -71,12 +71,12 @@ func TestAnalyzeJournalOwnership(t *testing.T) {
 			analyzeMaintenance := *e.Storage.RelationMetadata[ref.Address]
 			if strings.Contains(completion, "PREPARED") {
 				enginetest.SessionSQL(t, s, "PREPARE TRANSACTION 'analyze_owner'")
-				entry := core.EnginePreparedRef(e).Lookup("analyze_owner")
+				entry := core.EngineTwoPhaseRef(e).Lookup("analyze_owner")
 				if entry == nil || entry.Catalog == nil || entry.Catalog.Statistics[ref.Address].Columns[a] != selected.Columns[a] || s.Transactions.Catalog != nil {
 					t.Fatal("PREPARE failed to detach real statistics journal ownership")
 				}
 				enginetest.SessionSQL(t, peer, completion)
-				if core.EnginePreparedRef(e).Lookup("analyze_owner") != nil {
+				if core.EngineTwoPhaseRef(e).Lookup("analyze_owner") != nil {
 					t.Fatal("prepared statistics owner retained after completion")
 				}
 			} else {
@@ -209,7 +209,7 @@ func TestAnalyzePreparedAuthorityRejection(t *testing.T) {
 		enginetest.SessionSQL(t, s, q)
 	}
 	ref, old := enginetest.VacuumStore(t, e, "analyze_rejected")
-	entry := core.EnginePreparedRef(e).Lookup("analyze_rejected")
+	entry := core.EngineTwoPhaseRef(e).Lookup("analyze_rejected")
 	if entry == nil || entry.Catalog == nil || len(entry.Catalog.Statistics) != 1 {
 		t.Fatal("actual prepared statistics-only owner was discarded")
 	}
@@ -238,7 +238,7 @@ func TestAnalyzePreparedAuthorityRejection(t *testing.T) {
 	if err == nil {
 		t.Fatal("prepared statistics installed into a reminted store")
 	}
-	if core.EnginePreparedRef(e).Lookup("analyze_rejected") != entry || e.Storage.RelationMetadata[ref.Address] != metadata || old.Maintenance != maintenance {
+	if core.EngineTwoPhaseRef(e).Lookup("analyze_rejected") != entry || e.Storage.RelationMetadata[ref.Address] != metadata || old.Maintenance != maintenance {
 		t.Fatal("rejected prepared completion consumed ownership or changed facts")
 	}
 	enginetest.SessionSQL(t, peer, "ROLLBACK PREPARED 'analyze_rejected'")

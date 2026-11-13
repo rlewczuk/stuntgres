@@ -15,14 +15,14 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-// PreparedTransaction is a transaction detached by PREPARE TRANSACTION. The
+// TwoPhaseTransaction is a transaction detached by PREPARE TRANSACTION. The
 // registry owns these roots and the original lock/SSI identity after detach;
 // no session attachment is consulted to authorize completion.
-type PreparedTransaction struct {
+type TwoPhaseTransaction struct {
 	GID         string
 	Owner       authorization.PrincipalRef
 	Ref         ids.TxRef
-	Prepared    time.Time
+	TwoPhase    time.Time
 	Database    string
 	Ticket      *lock.Ticket
 	Writes      map[ids.ObjectAddress][]storage.RowVersion
@@ -40,31 +40,31 @@ type PreparedTransaction struct {
 	LogicalTxn     *logical.Transaction
 }
 
-// PreparedPublish is the 2PC phase of one publication: PREPARE installs
+// TwoPhasePublish is the 2PC phase of one publication: PREPARE installs
 // Entry for Origin (Preparing), COMMIT PREPARED finishes a claimed Entry.
 // Origin is only the preparing transaction owner: physical replication-origin
 // context is neither copied nor transferred. Completion uses the live finisher.
-type PreparedPublish struct {
-	Entry     *PreparedTransaction
+type TwoPhasePublish struct {
+	Entry     *TwoPhaseTransaction
 	Preparing bool
 	Origin    *TransactionOwner
 }
 
-// PreparedRegistry maps global transaction identifiers to prepared
+// TwoPhaseRegistry maps global transaction identifiers to prepared
 // transactions. Its zero value is empty. Every method runs under the
 // cluster-shared Engine.mu and takes no lock.
-type PreparedRegistry struct {
-	entries map[string]*PreparedTransaction
+type TwoPhaseRegistry struct {
+	entries map[string]*TwoPhaseTransaction
 }
 
 // Lookup returns the entry for gid, or nil.
-func (r *PreparedRegistry) Lookup(gid string) *PreparedTransaction { return r.entries[gid] }
+func (r *TwoPhaseRegistry) Lookup(gid string) *TwoPhaseTransaction { return r.entries[gid] }
 
-func (r *PreparedRegistry) Len() int { return len(r.entries) }
+func (r *TwoPhaseRegistry) Len() int { return len(r.entries) }
 
 // All yields every entry in map order.
-func (r *PreparedRegistry) All() iter.Seq2[string, *PreparedTransaction] {
-	return func(yield func(string, *PreparedTransaction) bool) {
+func (r *TwoPhaseRegistry) All() iter.Seq2[string, *TwoPhaseTransaction] {
+	return func(yield func(string, *TwoPhaseTransaction) bool) {
 		for gid, entry := range r.entries {
 			if !yield(gid, entry) {
 				return
@@ -75,20 +75,20 @@ func (r *PreparedRegistry) All() iter.Seq2[string, *PreparedTransaction] {
 
 // ReserveLocked allocates the map before PREPARE reaches its callback-free
 // final installation.
-func (r *PreparedRegistry) ReserveLocked() {
+func (r *TwoPhaseRegistry) ReserveLocked() {
 	if r.entries == nil {
-		r.entries = make(map[string]*PreparedTransaction)
+		r.entries = make(map[string]*TwoPhaseTransaction)
 	}
 }
 
 // InstallLocked registers entry; ReserveLocked ran first.
-func (r *PreparedRegistry) InstallLocked(entry *PreparedTransaction) { r.entries[entry.GID] = entry }
+func (r *TwoPhaseRegistry) InstallLocked(entry *TwoPhaseTransaction) { r.entries[entry.GID] = entry }
 
-func (r *PreparedRegistry) RemoveLocked(gid string) { delete(r.entries, gid) }
+func (r *TwoPhaseRegistry) RemoveLocked(gid string) { delete(r.entries, gid) }
 
 // ClaimLocked reserves gid for COMMIT or ROLLBACK PREPARED by current. The
 // errors come in PostgreSQL's order: missing, permission, busy.
-func (r *PreparedRegistry) ClaimLocked(gid string, roles authorization.Read, current authorization.PrincipalRef) (*PreparedTransaction, error) {
+func (r *TwoPhaseRegistry) ClaimLocked(gid string, roles authorization.Read, current authorization.PrincipalRef) (*TwoPhaseTransaction, error) {
 	entry := r.entries[gid]
 	if entry == nil {
 		return nil, sqlstate.New("42704", `prepared transaction with identifier "`+gid+`" does not exist`)
@@ -104,13 +104,13 @@ func (r *PreparedRegistry) ClaimLocked(gid string, roles authorization.Read, cur
 }
 
 // ReleaseLocked returns a claimed entry after a failed completion.
-func (r *PreparedRegistry) ReleaseLocked(entry *PreparedTransaction) { entry.Claimed = false }
+func (r *TwoPhaseRegistry) ReleaseLocked(entry *TwoPhaseTransaction) { entry.Claimed = false }
 
 // PublishPreflightLocked checks that p still matches the registry: a
 // preparing origin still owns its block and its GID is free; a finishing
 // entry is still registered and claimed. The finishing actor check follows
 // separately (CheckActor), because it needs the published roles.
-func (r *PreparedRegistry) PublishPreflightLocked(p *PreparedPublish) error {
+func (r *TwoPhaseRegistry) PublishPreflightLocked(p *TwoPhasePublish) error {
 	if p.Preparing {
 		if p.Origin.Ref != p.Entry.Ref || !p.Origin.InBlock() {
 			return errors.New("stuntgres: stale preparing transaction")
@@ -127,7 +127,7 @@ func (r *PreparedRegistry) PublishPreflightLocked(p *PreparedPublish) error {
 }
 
 // CheckActor validates current in roles and checks that it may finish p.
-func (p *PreparedTransaction) CheckActor(roles authorization.Read, current authorization.PrincipalRef) error {
+func (p *TwoPhaseTransaction) CheckActor(roles authorization.Read, current authorization.PrincipalRef) error {
 	if err := roles.ValidatePrincipal(current); err != nil {
 		return err
 	}
@@ -135,7 +135,7 @@ func (p *PreparedTransaction) CheckActor(roles authorization.Read, current autho
 }
 
 // checkFinisher admits the preparing role and superusers.
-func (p *PreparedTransaction) checkFinisher(roles authorization.Read, current authorization.PrincipalRef) error {
+func (p *TwoPhaseTransaction) checkFinisher(roles authorization.Read, current authorization.PrincipalRef) error {
 	actor, exists := roles.Find(current)
 	if current != p.Owner && (!exists || !actor.Superuser) {
 		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: "permission denied to finish prepared transaction", Hint: "Must be superuser or the user that prepared the transaction."}

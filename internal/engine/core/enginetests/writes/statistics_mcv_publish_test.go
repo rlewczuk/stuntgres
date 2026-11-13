@@ -196,7 +196,7 @@ func TestStatisticsMCVJournalOwnership(t *testing.T) {
 			newB := analyzeFacts(e, ref.Address).Extended[b]
 			if strings.Contains(completion, "PREPARED") {
 				enginetest.SessionSQL(t, s, "PREPARE TRANSACTION 'mcv_owner'")
-				entry := core.EnginePreparedRef(e).Lookup("mcv_owner")
+				entry := core.EngineTwoPhaseRef(e).Lookup("mcv_owner")
 				if entry == nil || entry.Catalog.Statistics[ref.Address].Extended[a] != selected {
 					t.Fatal("prepared owner lost fact")
 				}

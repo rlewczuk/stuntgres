@@ -67,7 +67,7 @@ func TestStatsSnapshotTransactionAccounting(t *testing.T) {
 			for _, q := range []string{"BEGIN", "INSERT INTO stats_account VALUES(1),(2)", "SAVEPOINT child", "INSERT INTO stats_account VALUES(4),(5),(6)", "TRUNCATE stats_account", "INSERT INTO stats_account VALUES(7)", "PREPARE TRANSACTION 'stats_account'"} {
 				enginetest.SessionSQL(t, writer, q)
 			}
-			entry := core.EnginePreparedRef(e).Lookup("stats_account")
+			entry := core.EngineTwoPhaseRef(e).Lookup("stats_account")
 			if entry == nil || entry.Stats[key].Level != 0 || entry.Stats[key].BeforeTruncate.Inserts != 2 || entry.Stats[key].Inserts != 1 {
 				t.Fatal("PREPARE lost resolved-child/private truncate ownership", entry)
 			}

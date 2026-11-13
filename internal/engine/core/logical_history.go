@@ -16,7 +16,7 @@ import (
 // logicalEffects returns the changes a publication commits: the owner's merged
 // statements followed by the publishing statement's own. Prepared finishes
 // carry their changes in the prepared entry instead.
-func logicalEffects(op *session.Operation, phase *session.PreparedPublish, scope *StatementScope) []logical.Change {
+func logicalEffects(op *session.Operation, phase *session.TwoPhasePublish, scope *StatementScope) []logical.Change {
 	if phase != nil || op == nil || op.Session == nil || op.Session.Transactions == nil {
 		return nil
 	}
@@ -45,7 +45,7 @@ type logicalCommitIdentity struct {
 
 // recordLogicalCommitLocked records an ordinary commit, or the COMMIT PREPARED
 // of phase. PREPARE itself is recorded at installPreparedLocked.
-func (e *Engine) recordLogicalCommitLocked(commit logicalCommitIdentity, phase *session.PreparedPublish, changes []logical.Change, c *session.Journal) {
+func (e *Engine) recordLogicalCommitLocked(commit logicalCommitIdentity, phase *session.TwoPhasePublish, changes []logical.Change, c *session.Journal) {
 	if phase != nil {
 		if !phase.Preparing {
 			e.appendLogicalFinishLocked(phase.Entry, true, commit)
@@ -68,7 +68,7 @@ func (e *Engine) appendLogicalCommitLocked(commit logicalCommitIdentity, changes
 // appendLogicalPrepareLocked records PREPARE TRANSACTION and keeps the immutable
 // descriptor on the entry for its later COMMIT or ROLLBACK PREPARED. A genuine
 // journal anchor still needs both boundaries when rollback removed every effect.
-func (e *Engine) appendLogicalPrepareLocked(entry *session.PreparedTransaction, prepare logicalCommitIdentity) {
+func (e *Engine) appendLogicalPrepareLocked(entry *session.TwoPhaseTransaction, prepare logicalCommitIdentity) {
 	if !e.logicalCaptureLocked() || prepare.xid == 0 || len(entry.LogicalChanges) == 0 && !journalChangesCatalog(entry.Catalog) && e.logicalHistory.Active(prepare.xid) == nil {
 		return
 	}
@@ -81,7 +81,7 @@ func (e *Engine) appendLogicalPrepareLocked(entry *session.PreparedTransaction, 
 
 // appendLogicalFinishLocked records COMMIT PREPARED or ROLLBACK PREPARED of a
 // prepared transaction whose PREPARE was recorded.
-func (e *Engine) appendLogicalFinishLocked(entry *session.PreparedTransaction, commit bool, finish logicalCommitIdentity) {
+func (e *Engine) appendLogicalFinishLocked(entry *session.TwoPhaseTransaction, commit bool, finish logicalCommitIdentity) {
 	if !e.logicalCaptureLocked() || entry == nil || entry.LogicalTxn == nil {
 		return
 	}

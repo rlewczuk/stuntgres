@@ -43,7 +43,7 @@ func preparedBoundaryReceive[T any](t *testing.T, channel <-chan T, description 
 	}
 }
 
-func preparedBoundaryUpdate(t *testing.T, entry *session.PreparedTransaction, parent ids.ObjectAddress) (int, storage.RowVersion) {
+func preparedBoundaryUpdate(t *testing.T, entry *session.TwoPhaseTransaction, parent ids.ObjectAddress) (int, storage.RowVersion) {
 	t.Helper()
 	position := -1
 	var update storage.RowVersion
@@ -64,7 +64,7 @@ func preparedBoundaryUpdate(t *testing.T, entry *session.PreparedTransaction, pa
 
 // All roots in these tests come from admitted statements, not fabricated registry
 // entries. The existing expression executor supplies an outside-metadata barrier.
-func preparedBoundaryFixture(t *testing.T) (*core.Engine, *session.Session, *session.PreparedTransaction, ids.ObjectAddress) {
+func preparedBoundaryFixture(t *testing.T) (*core.Engine, *session.Session, *session.TwoPhaseTransaction, ids.ObjectAddress) {
 	t.Helper()
 	e := engine.New()
 	origin := enginetest.StartSession(t, e, nil)
@@ -112,7 +112,7 @@ func preparedBoundaryFixture(t *testing.T) (*core.Engine, *session.Session, *ses
 	if err := preparedUnitControl(t, e, origin, parser.KindPrepareTransaction, "boundary"); err != nil {
 		t.Fatal(err)
 	}
-	entry := core.EnginePreparedRef(e).Lookup("boundary")
+	entry := core.EngineTwoPhaseRef(e).Lookup("boundary")
 	if entry == nil || len(entry.Writes) == 0 || len(entry.Deletes) == 0 || entry.Catalog == nil || len(entry.Catalog.Storage) == 0 || len(entry.Catalog.Generators) == 0 || e.Visibility.Serializable.Nodes[entry.Ref] == nil || len(e.Locks.Inspect(entry.Ticket).Journals[entry.Ticket]) == 0 {
 		t.Fatal("fixture did not retain populated row/delete/catalog/generator/SSI/lock roots")
 	}
@@ -151,8 +151,8 @@ type preparedBoundarySnapshot struct {
 	generatorValues map[ids.ObjectAddress]storage.SequenceGenerator
 	indexes         map[ids.ObjectAddress]*storage.IndexRoot
 	indexValues     map[ids.ObjectAddress][]storage.IndexEntry
-	registry        map[string]*session.PreparedTransaction
-	entries         map[string]session.PreparedTransaction
+	registry        map[string]*session.TwoPhaseTransaction
+	entries         map[string]session.TwoPhaseTransaction
 	ssi             map[ids.TxRef]visibility.SerializableTx
 	creators        map[ids.VersionID]ids.TxRef
 	owners          map[ids.TxRef]*lock.Ticket
@@ -160,7 +160,7 @@ type preparedBoundarySnapshot struct {
 	locks           map[lock.Resource]lock.ResourceState
 }
 
-func preparedBoundaryCapture(e *core.Engine, entry *session.PreparedTransaction) preparedBoundarySnapshot {
+func preparedBoundaryCapture(e *core.Engine, entry *session.TwoPhaseTransaction) preparedBoundarySnapshot {
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
 	lockState := e.Locks.Inspect(entry.Ticket)
@@ -170,7 +170,7 @@ func preparedBoundaryCapture(e *core.Engine, entry *session.PreparedTransaction)
 		storagePointers: maps.Clone(e.Storage.Relations), storage: map[ids.ObjectAddress]storage.Relation{},
 		generators: maps.Clone(e.Storage.Sequences), generatorValues: map[ids.ObjectAddress]storage.SequenceGenerator{},
 		indexes: maps.Clone(e.Storage.IndexRoots), indexValues: map[ids.ObjectAddress][]storage.IndexEntry{},
-		registry: maps.Collect(core.EnginePreparedRef(e).All()), entries: map[string]session.PreparedTransaction{},
+		registry: maps.Collect(core.EngineTwoPhaseRef(e).All()), entries: map[string]session.TwoPhaseTransaction{},
 		ssi: map[ids.TxRef]visibility.SerializableTx{}, creators: maps.Clone(e.Visibility.Serializable.Creators),
 		owners: lockState.Owners, resources: lockState.Journals[entry.Ticket], locks: map[lock.Resource]lock.ResourceState{},
 	}
@@ -192,7 +192,7 @@ func preparedBoundaryCapture(e *core.Engine, entry *session.PreparedTransaction)
 		}
 		s.indexValues[address] = values
 	}
-	for gid, prepared := range core.EnginePreparedRef(e).All() {
+	for gid, prepared := range core.EngineTwoPhaseRef(e).All() {
 		value := *prepared
 		value.Writes = maps.Clone(prepared.Writes)
 		for address, writes := range value.Writes {
@@ -237,7 +237,7 @@ func preparedBoundaryCapture(e *core.Engine, entry *session.PreparedTransaction)
 	}
 	return s
 }
-func preparedBoundaryUnchanged(t *testing.T, e *core.Engine, entry *session.PreparedTransaction, before preparedBoundarySnapshot) {
+func preparedBoundaryUnchanged(t *testing.T, e *core.Engine, entry *session.TwoPhaseTransaction, before preparedBoundarySnapshot) {
 	t.Helper()
 	after := preparedBoundaryCapture(e, entry)
 	if before.catalog != after.catalog || !reflect.DeepEqual(before, after) {
@@ -290,7 +290,7 @@ func (expression *preparedBoundaryExpression) Eval(ctx expr.Context) (sqltype.Va
 	return value, err
 }
 
-func preparedBoundaryBarrier(t *testing.T, e *core.Engine, origin, finisher *session.Session, entry *session.PreparedTransaction) (<-chan struct{}, chan<- struct{}) {
+func preparedBoundaryBarrier(t *testing.T, e *core.Engine, origin, finisher *session.Session, entry *session.TwoPhaseTransaction) (<-chan struct{}, chan<- struct{}) {
 	t.Helper()
 	arrived, release := make(chan struct{}), make(chan struct{})
 	for _, descriptor := range entry.Catalog.Cached.Descriptors() {
@@ -361,7 +361,7 @@ func TestPreparedPopulatedCompetingCompletionAndRetry(t *testing.T) {
 					}
 				}
 			})
-			go func() { outcome := core.EngineCompletePrepared(e, op, "boundary", true); op.Done(); result <- outcome }()
+			go func() { outcome := core.EngineCompleteTwoPhase(e, op, "boundary", true); op.Done(); result <- outcome }()
 			preparedBoundaryReceive(t, arrived, "outside-metadata completion barrier")
 			busy := preparedUnitControl(t, e, competitor, parser.KindRollbackPrepared, "boundary")
 			var diagnostic *sqlstate.Error
@@ -400,12 +400,12 @@ func TestPreparedPopulatedCompetingCompletionAndRetry(t *testing.T) {
 	}
 }
 
-func preparedBoundaryPublished(t *testing.T, e *core.Engine, entry *session.PreparedTransaction, parent ids.ObjectAddress) {
+func preparedBoundaryPublished(t *testing.T, e *core.Engine, entry *session.TwoPhaseTransaction, parent ids.ObjectAddress) {
 	t.Helper()
 	heap := accessMethodHeapOperationsUnit(t, e.CatalogRead())
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	if core.EnginePreparedRef(e).Lookup(entry.GID) != nil || e.Visibility.CommitSeq() != entry.Frontier+1 {
+	if core.EngineTwoPhaseRef(e).Lookup(entry.GID) != nil || e.Visibility.CommitSeq() != entry.Frontier+1 {
 		t.Fatal("completion did not publish exactly once")
 	}
 	relation := e.Catalog.State.MustRelation(parent)
@@ -543,8 +543,8 @@ func TestPreparedCompetingGIDDisposesWholeLoser(t *testing.T) {
 	if winner.err != nil || !errors.As(loser.err, &diagnostic) || diagnostic.Code != "42710" {
 		t.Fatal("genuine competing PREPARE outcomes", first.err, second.err)
 	}
-	entry := core.EnginePreparedRef(e).Lookup("race")
-	if core.EnginePreparedRef(e).Len() != 1 || entry.Ref != refs[winner.owner] || entry.Ticket != tickets[winner.owner] || len(entry.Writes) == 0 || entry.Catalog == nil {
+	entry := core.EngineTwoPhaseRef(e).Lookup("race")
+	if core.EngineTwoPhaseRef(e).Len() != 1 || entry.Ref != refs[winner.owner] || entry.Ticket != tickets[winner.owner] || len(entry.Writes) == 0 || entry.Catalog == nil {
 		t.Fatal("wrong registry winner")
 	}
 	for i, owner := range owners {
@@ -667,7 +667,7 @@ func TestPreparedLateCancellationAndWaiterObservePublication(t *testing.T) {
 		t.Fatal(err)
 	}
 	completionLaunched = true
-	go func() { outcome := core.EngineCompletePrepared(e, op, "boundary", true); op.Done(); result <- outcome }()
+	go func() { outcome := core.EngineCompleteTwoPhase(e, op, "boundary", true); op.Done(); result <- outcome }()
 	outcome := preparedBoundaryReceive(t, result, "late-cancellation completion outcome")
 	completionJoined = true
 	preparedBoundaryReceive(t, observed, "published-state resource observer")

@@ -42,7 +42,7 @@ func TestAdvisoryXactPreparedOwnership(t *testing.T) {
 			t.Fatal(err)
 		}
 		lockState := e.Locks.Inspect(old)
-		if core.EnginePreparedRef(e).Lookup("advisory_xact_unit").Ticket != old || !lockState.Detached[old] || lockState.Participant(old) == lockState.Participant(a.Advisory.Ticket) {
+		if core.EngineTwoPhaseRef(e).Lookup("advisory_xact_unit").Ticket != old || !lockState.Detached[old] || lockState.Participant(old) == lockState.Participant(a.Advisory.Ticket) {
 			t.Fatal("prepared owner did not detach")
 		}
 		enginetest.TransactionBegin(t, a)

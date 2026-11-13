@@ -91,10 +91,10 @@ func TestTriggerDeferredTerminalAtomicity(t *testing.T) {
 				if e.Catalog.State != published || len(e.Storage.Relations[relation.Address()].Versions) != 0 || !core.OwnerExtensionConstraintModes(core.OwnerExtensionOrZero(s.Owner)).Zero() {
 					t.Fatal("PREPARE published or retained executable obligations")
 				}
-				if core.EnginePreparedRef(e).Len() != 1 {
+				if core.EngineTwoPhaseRef(e).Len() != 1 {
 					t.Fatal("missing prepared owner")
 				}
-				if err := core.EngineCompletePrepared(e, s.Op, "deferred_owner", true); err != nil {
+				if err := core.EngineCompleteTwoPhase(e, s.Op, "deferred_owner", true); err != nil {
 					t.Fatal(err)
 				}
 			case "native_commit", "native_finished_lease":

@@ -63,12 +63,12 @@ func TestAnalyzeForeignExtendedJournalOwnership(t *testing.T) {
 			rows, versions := f.e.Storage.RowFrontier(), f.e.Storage.VersionFrontier()
 			if strings.Contains(completion, "PREPARED") {
 				enginetest.SessionSQL(t, f.s, "PREPARE TRANSACTION 'direct_extended'")
-				entry := core.EnginePreparedRef(f.e).Lookup("direct_extended")
+				entry := core.EngineTwoPhaseRef(f.e).Lookup("direct_extended")
 				if entry == nil || entry.Catalog.Statistics[f.foreign.Address].Extended[expressionKey] != selected || entry.Catalog.Statistics[f.foreign.Address].Columns[a] != delta.Columns[a] || f.s.Transactions.Catalog != nil {
 					t.Fatal("PREPARE lost genuine selected owner")
 				}
 				enginetest.SessionSQL(t, peer.s, completion)
-				if core.EnginePreparedRef(f.e).Lookup("direct_extended") != nil {
+				if core.EngineTwoPhaseRef(f.e).Lookup("direct_extended") != nil {
 					t.Fatal("completed prepared statistics retained ownership")
 				}
 			} else {
@@ -130,7 +130,7 @@ func TestAnalyzeForeignExtendedPrivateOwnership(t *testing.T) {
 			}
 			if strings.Contains(completion, "PREPARED") {
 				enginetest.SessionSQL(t, f.s, "PREPARE TRANSACTION 'direct_private'")
-				entry := core.EnginePreparedRef(f.e).Lookup("direct_private")
+				entry := core.EngineTwoPhaseRef(f.e).Lookup("direct_private")
 				if entry == nil || entry.Catalog.Statistics[address].PrivateMetadata != delta.PrivateMetadata || f.e.Storage.RelationMetadata[address] != nil {
 					t.Fatal("prepared private direct relation leaked metadata")
 				}

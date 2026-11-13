@@ -45,7 +45,7 @@ func (e *Engine) publishRows(op *session.Operation, ref ids.TxRef, writes map[id
 
 // A reserved empty container is not a write. PREPARE is the explicit exception:
 // even an otherwise empty prepared transaction needs a retained public identity.
-func publishNeedsXID(writes map[ids.ObjectAddress][]storage.RowVersion, deletes map[ids.ObjectAddress]*visibility.PrivateDeletes, c *session.Journal, phase *session.PreparedPublish) bool {
+func publishNeedsXID(writes map[ids.ObjectAddress][]storage.RowVersion, deletes map[ids.ObjectAddress]*visibility.PrivateDeletes, c *session.Journal, phase *session.TwoPhasePublish) bool {
 	if phase != nil && phase.Preparing {
 		return true
 	}
@@ -67,7 +67,7 @@ func publishNeedsXID(writes map[ids.ObjectAddress][]storage.RowVersion, deletes 
 	return false
 }
 
-func (e *Engine) publishRowsPrepared(op *session.Operation, ref ids.TxRef, writes map[ids.ObjectAddress][]storage.RowVersion, deletes map[ids.ObjectAddress]*visibility.PrivateDeletes, c *session.Journal, authority *session.CatalogAuthority, phase *session.PreparedPublish, scope *StatementScope) error {
+func (e *Engine) publishRowsPrepared(op *session.Operation, ref ids.TxRef, writes map[ids.ObjectAddress][]storage.RowVersion, deletes map[ids.ObjectAddress]*visibility.PrivateDeletes, c *session.Journal, authority *session.CatalogAuthority, phase *session.TwoPhasePublish, scope *StatementScope) error {
 	materialize := phase == nil || !phase.Preparing
 	actions, events, err := notificationEffects(op, ref, phase, scope)
 	if err != nil {
@@ -117,7 +117,7 @@ func (e *Engine) publishRowsPrepared(op *session.Operation, ref ids.TxRef, write
 				err = e.catalogAuthorityPreflightLocked(authority, nil)
 			}
 			if err == nil {
-				err = e.preparedPublishPreflightLocked(op, phase)
+				err = e.twoPhasePublishPreflightLocked(op, phase)
 			}
 			if err == nil && op.DiscardRoleResetPending() {
 				err = session.ValidateRoleResetLocked(op.Session.Authorization, op.DiscardRoleReset, e.RoleStore.PublishedRead(&e.Catalog.Owner, e.Catalog.Current()))
@@ -159,14 +159,14 @@ func (e *Engine) publishRowsPrepared(op *session.Operation, ref ids.TxRef, write
 			}
 			// Every replacement and veto precedes this first installation.
 			if phase != nil && phase.Preparing {
-				e.installPreparedLocked(phase)
+				e.installTwoPhaseLocked(phase)
 			} else {
 				e.installNotificationPublishLocked(notifications)
 				e.Visibility.SerializableCommittedLocked(ref, e.Visibility.CommitSeq())
 				commit, _ := e.recordOriginCommitLocked(ref, op.Session)
 				e.recordLogicalCommitLocked(commit, phase, changes, c)
 				publishTransactionStats(e, op.Session, ref, phase, scope)
-				e.finishPreparedLocked(phase)
+				e.finishTwoPhaseLocked(phase)
 				op.FinishDiscardRoleResetLocked()
 			}
 			op.Session.Mu.Unlock()
@@ -556,7 +556,7 @@ func (e *Engine) publishRowsPrepared(op *session.Operation, ref ids.TxRef, write
 			err = e.catalogAuthorityPreflightLocked(authority, c)
 		}
 		if err == nil {
-			err = e.preparedPublishPreflightLocked(op, phase)
+			err = e.twoPhasePublishPreflightLocked(op, phase)
 		}
 		if err == nil && op.DiscardRoleResetPending() {
 			err = session.ValidateRoleResetLocked(op.Session.Authorization, op.DiscardRoleReset, e.RoleStore.PublishedRead(&e.Catalog.Owner, e.Catalog.Current()))
@@ -594,7 +594,7 @@ func (e *Engine) publishRowsPrepared(op *session.Operation, ref ids.TxRef, write
 		if phase != nil && phase.Preparing {
 			phase.Entry.Writes, phase.Entry.Deletes, phase.Entry.Catalog = writes, deletes, sourceCatalog
 			phase.Entry.GinRevision = ginRevision
-			e.installPreparedLocked(phase)
+			e.installTwoPhaseLocked(phase)
 			sess.Mu.Unlock()
 			e.Mu.Unlock()
 			return nil
@@ -815,7 +815,7 @@ func (e *Engine) publishRowsPrepared(op *session.Operation, ref ids.TxRef, write
 		commit, _ := e.recordOriginCommitLocked(ref, op.Session)
 		e.recordLogicalCommitLocked(commit, phase, changes, c)
 		e.Visibility.SerializableCommittedLocked(ref, e.Visibility.CommitSeq())
-		e.finishPreparedLocked(phase)
+		e.finishTwoPhaseLocked(phase)
 		op.FinishDiscardRoleResetLocked()
 		sess.Mu.Unlock()
 		e.Mu.Unlock()
@@ -832,7 +832,7 @@ func PublishOperationLocked(e *Engine, op *session.Operation) error {
 }
 
 // Called with Engine.Mu, including for a detached claimed finisher.
-func publishGinRevision(ref ids.TxRef, phase *session.PreparedPublish) uint64 {
+func publishGinRevision(ref ids.TxRef, phase *session.TwoPhasePublish) uint64 {
 	if phase != nil && !phase.Preparing {
 		return phase.Entry.GinRevision
 	}

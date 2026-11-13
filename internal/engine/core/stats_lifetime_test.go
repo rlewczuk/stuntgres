@@ -72,7 +72,7 @@ func statsLifetimeFinishPrepared(t *testing.T, e *core.Engine, actor *session.Se
 	beforeFinish()
 	finisher := enginetest.StartSession(t, e, nil)
 	t.Cleanup(func() {
-		if core.EnginePreparedRef(e).Lookup("stats_lifetime_owner") != nil {
+		if core.EngineTwoPhaseRef(e).Lookup("stats_lifetime_owner") != nil {
 			statsFunctionExec(t, finisher, "ROLLBACK PREPARED 'stats_lifetime_owner'")
 		}
 	})

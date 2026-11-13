@@ -175,7 +175,7 @@ func (e *Engine) heapStatisticsFactsLocked(s *StatementScope, owners []*session.
 			capture(owner.Ref, owner.Catalog, owner.Writes[address], owner.Deletes[address])
 		}
 	}
-	for _, prepared := range e.prepared.All() {
+	for _, prepared := range e.twoPhase.All() {
 		if !seen[prepared.Ref] && prepared.Database == e.DatabaseName {
 			capture(prepared.Ref, prepared.Catalog, prepared.Writes[address], prepared.Deletes[address])
 		}
@@ -202,7 +202,7 @@ func (e *Engine) heapStatisticsPrivateWritesLocked(s *StatementScope, owners []*
 			capture(owner.Ref, owner.Catalog, owner.Writes[address])
 		}
 	}
-	for _, prepared := range e.prepared.All() {
+	for _, prepared := range e.twoPhase.All() {
 		if prepared.Database == e.DatabaseName {
 			capture(prepared.Ref, prepared.Catalog, prepared.Writes[address])
 		}

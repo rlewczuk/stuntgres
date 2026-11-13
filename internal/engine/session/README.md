@@ -10,7 +10,7 @@ engine orchestration is reached only through `Host`.
   `Operation` owns one admitted command and its effective context/presentation.
 - `TransactionOwner` serializes admission and owns private rows, catalog journal,
   snapshot roots, effect slots and chronological savepoint/internal marks.
-  Prepared ownership transfers those same immutable roots to the 2PC registry.
+  Two-phase ownership transfers those same immutable roots to the 2PC registry.
 - Settings stores/actions and balanced local-userid/routine environments separate
   physical values, transaction overlays, effective activation and reset/defaults.
 - Protocol codecs/cycles, timeout and notification records are session-owned;

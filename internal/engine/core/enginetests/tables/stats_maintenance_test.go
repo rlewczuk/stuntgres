@@ -208,7 +208,7 @@ func TestStatsSnapshotMaintenanceReportingAuthority(t *testing.T) {
 					end = "COMMIT PREPARED 'stats_new_owner'"
 				}
 				t.Cleanup(func() {
-					if core.EnginePreparedRef(e).Lookup("stats_new_owner") != nil {
+					if core.EngineTwoPhaseRef(e).Lookup("stats_new_owner") != nil {
 						enginetest.SessionSQL(t, finisher, "ROLLBACK PREPARED 'stats_new_owner'")
 					}
 				})
@@ -339,7 +339,7 @@ func statsMaintenanceDroppedCreations(t *testing.T) {
 				enginetest.SessionSQL(t, actor, "PREPARE TRANSACTION 'stats_dropped_owner'")
 				finisher := enginetest.StartSession(t, e, nil)
 				t.Cleanup(func() {
-					if core.EnginePreparedRef(e).Lookup("stats_dropped_owner") != nil {
+					if core.EngineTwoPhaseRef(e).Lookup("stats_dropped_owner") != nil {
 						enginetest.SessionSQL(t, finisher, "ROLLBACK PREPARED 'stats_dropped_owner'")
 					}
 				})

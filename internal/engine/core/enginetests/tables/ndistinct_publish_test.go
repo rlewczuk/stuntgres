@@ -69,7 +69,7 @@ func TestStatisticsNDistinctJournal(t *testing.T) {
 			newB := enginetest.AnalyzeFacts(e, ref.Address).Extended[b]
 			if strings.Contains(completion, "PREPARED") {
 				enginetest.SessionSQL(t, s, "PREPARE TRANSACTION 'nd_owner'")
-				entry := core.EnginePreparedRef(e).Lookup("nd_owner")
+				entry := core.EngineTwoPhaseRef(e).Lookup("nd_owner")
 				if entry == nil || entry.Catalog.Statistics[ref.Address].Extended[a] != selected {
 					t.Fatal("prepared owner lost typed delta")
 				}

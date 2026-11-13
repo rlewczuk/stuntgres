@@ -139,7 +139,7 @@ func TestExclusionPendingLifecycle(t *testing.T) {
 		t.Fatal("savepoint did not restore projection and constraint modes")
 	}
 	enginetest.SessionSQL(t, a, "PREPARE TRANSACTION 'exclusion_unit'")
-	prepared := core.EnginePreparedRef(e).Lookup("exclusion_unit")
+	prepared := core.EngineTwoPhaseRef(e).Lookup("exclusion_unit")
 	if prepared == nil || prepared.Ticket != at || a.Transactions.Ticket != nil || e.Exclusions.OwnLocked(at) != before {
 		t.Fatal("PREPARE did not retain the detached dirty owner")
 	}
@@ -150,7 +150,7 @@ func TestExclusionPendingLifecycle(t *testing.T) {
 	exclusionCompletionQueued(t, e, at, bt, done)
 	enginetest.SessionSQL(t, a, "ROLLBACK PREPARED 'exclusion_unit'")
 	exclusionCommitAwait(t, done)
-	if e.Exclusions.CountLocked() != 0 || core.EnginePreparedRef(e).Len() != 0 {
+	if e.Exclusions.CountLocked() != 0 || core.EngineTwoPhaseRef(e).Len() != 0 {
 		t.Fatal("prepared completion retained exclusion ownership")
 	}
 	enginetest.UniqueClaimsEmpty(t, e)

@@ -19,14 +19,14 @@ func preparedRegistryCode(err error) string {
 func TestPreparedRegistryClaimOrder(t *testing.T) {
 	domain := &authorization.Domain{}
 	owner, other := domain.Principal(1), domain.Principal(2)
-	var r PreparedRegistry
+	var r TwoPhaseRegistry
 	if r.Len() != 0 || r.Lookup("g") != nil {
 		t.Fatal("zero registry is not empty")
 	}
 	if _, err := r.ClaimLocked("g", authorization.Read{}, owner); preparedRegistryCode(err) != "42704" {
 		t.Fatal("missing entry", err)
 	}
-	entry := &PreparedTransaction{GID: "g", Owner: owner}
+	entry := &TwoPhaseTransaction{GID: "g", Owner: owner}
 	r.ReserveLocked()
 	r.InstallLocked(entry)
 	if r.Len() != 1 || r.Lookup("g") != entry {
@@ -57,10 +57,10 @@ func TestPreparedRegistryClaimOrder(t *testing.T) {
 }
 
 func TestPreparedRegistryPublicationPreflight(t *testing.T) {
-	var r PreparedRegistry
+	var r TwoPhaseRegistry
 	r.ReserveLocked()
-	entry := &PreparedTransaction{GID: "g"}
-	finishing := &PreparedPublish{Entry: entry}
+	entry := &TwoPhaseTransaction{GID: "g"}
+	finishing := &TwoPhasePublish{Entry: entry}
 	if err := r.PublishPreflightLocked(finishing); err == nil || preparedRegistryCode(err) != "" {
 		t.Fatal("unregistered finishing entry is not stale", err)
 	}
@@ -73,7 +73,7 @@ func TestPreparedRegistryPublicationPreflight(t *testing.T) {
 		t.Fatal("claimed finishing entry", err)
 	}
 	origin := &TransactionOwner{State: TxActive}
-	preparing := &PreparedPublish{Entry: &PreparedTransaction{GID: "g", Ref: origin.Ref}, Preparing: true, Origin: origin}
+	preparing := &TwoPhasePublish{Entry: &TwoPhaseTransaction{GID: "g", Ref: origin.Ref}, Preparing: true, Origin: origin}
 	if err := r.PublishPreflightLocked(preparing); preparedRegistryCode(err) != "42710" {
 		t.Fatal("GID in use", err)
 	}

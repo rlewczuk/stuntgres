@@ -1316,7 +1316,7 @@ func (e *Engine) replaceCatalogContents(ctx context.Context, source *Engine, rep
 			return ChangeSet{}, err
 		}
 		oids := e.Catalog.OIDReservationLocked()
-		if e.prepared.Len() != 0 {
+		if e.twoPhase.Len() != 0 {
 			return ChangeSet{}, fmt.Errorf("stuntgres: cannot replace catalog while prepared transactions exist")
 		}
 		if err := ctx.Err(); err != nil {
@@ -1429,7 +1429,7 @@ func (e *Engine) replaceCatalogContents(ctx context.Context, source *Engine, rep
 		return ChangeSet{}, err
 	}
 	oids := e.Catalog.OIDReservationLocked()
-	if e.prepared.Len() != 0 {
+	if e.twoPhase.Len() != 0 {
 		return ChangeSet{}, fmt.Errorf("stuntgres: cannot replace catalog while prepared transactions exist")
 	}
 	if err := ctx.Err(); err != nil {

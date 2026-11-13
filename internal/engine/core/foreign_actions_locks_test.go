@@ -238,7 +238,7 @@ func TestForeignActionsLocksTwoPhase(t *testing.T) {
 			foreignKeyHeldMode(t, e, ref, 0, ticket, lock.RowExclusive)
 			foreignKeyHeldMode(t, e, ref, row, ticket, lock.ForUpdate)
 			enginetest.SessionSQL(t, a, "PREPARE TRANSACTION 'action_unit'")
-			prepared := core.EnginePreparedRef(e).Lookup("action_unit")
+			prepared := core.EngineTwoPhaseRef(e).Lookup("action_unit")
 			if prepared == nil || prepared.Ref != origin || prepared.Ticket != ticket || a.Transactions.Ticket != nil || prepared.Deletes[ref.Address] == nil {
 				t.Fatal("action deletion/grants did not transfer to prepared owner")
 			}
@@ -271,7 +271,7 @@ func TestForeignActionsLocksTwoPhase(t *testing.T) {
 			joined = true
 			enginetest.TransactionEnd(t, b, waiter, true)
 			waiterEnded = true
-			if core.EnginePreparedRef(e).Len() != 0 {
+			if core.EngineTwoPhaseRef(e).Len() != 0 {
 				t.Fatal("completed action prepared owner retained")
 			}
 			storage := e.Storage.Relations[ref.Address]
