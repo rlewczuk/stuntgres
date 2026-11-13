@@ -6,21 +6,54 @@ import (
 	"stuntgres/internal/parser"
 )
 
+// foreignDDLTags holds the command tags of foreign-data DDL by action (CREATE,
+// ALTER, DROP) and object kind (wrapper, server, mapping, table).
+var foreignDDLTags = [3][4]string{
+	{"CREATE FOREIGN DATA WRAPPER", "CREATE SERVER", "CREATE USER MAPPING", "CREATE FOREIGN TABLE"},
+	{"ALTER FOREIGN DATA WRAPPER", "ALTER SERVER", "ALTER USER MAPPING", "ALTER FOREIGN TABLE"},
+	{"DROP FOREIGN DATA WRAPPER", "DROP SERVER", "DROP USER MAPPING", "DROP FOREIGN TABLE"},
+}
+
 // ForeignDDLTag is the command tag of a foreign-data DDL statement.
 func ForeignDDLTag(s *parser.ForeignDDL) string {
 	if s.Action == "import" {
 		return "IMPORT FOREIGN SCHEMA"
 	}
-	kind := "FOREIGN TABLE"
+	kind := 3
 	switch s.Kind {
 	case "wrapper":
-		kind = "FOREIGN DATA WRAPPER"
+		kind = 0
 	case "server":
-		kind = "SERVER"
+		kind = 1
 	case "mapping":
-		kind = "USER MAPPING"
+		kind = 2
 	}
-	return strings.ToUpper(s.Action) + " " + kind
+	switch s.Action {
+	case "create":
+		return foreignDDLTags[0][kind]
+	case "alter":
+		return foreignDDLTags[1][kind]
+	case "drop":
+		return foreignDDLTags[2][kind]
+	}
+	// The grammar produces no other action; the tag stays defined for any.
+	return strings.ToUpper(s.Action) + foreignDDLTags[0][kind][len("CREATE"):]
+}
+
+// selectLockTag names SELECT with a locking clause in the read-only refusal.
+func selectLockTag(mode parser.RowLockClauseMode) string {
+	switch mode {
+	case parser.RowLockClauseModeUpdate:
+		return "SELECT FOR UPDATE"
+	case parser.RowLockClauseModeNoKeyUpdate:
+		return "SELECT FOR NO KEY UPDATE"
+	case parser.RowLockClauseModeShare:
+		return "SELECT FOR SHARE"
+	case parser.RowLockClauseModeKeyShare:
+		return "SELECT FOR KEY SHARE"
+	}
+	// The grammar produces no other mode; the name stays defined for any.
+	return "SELECT " + string(mode)
 }
 
 // ClassifyCommandTag describes only admitted AST kinds, never SQL source text.

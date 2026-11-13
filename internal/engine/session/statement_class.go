@@ -129,7 +129,7 @@ func ModifyingTag(stmt parser.Statement) string {
 		return "DROP VIEW"
 	case *parser.Select:
 		if sel := stmt.(*parser.Select); sel.Locking != nil {
-			return "SELECT " + string(sel.Locking[0].Mode)
+			return selectLockTag(sel.Locking[0].Mode)
 		}
 		if parser.HasModifyingCTE(stmt) {
 			return "SELECT"
