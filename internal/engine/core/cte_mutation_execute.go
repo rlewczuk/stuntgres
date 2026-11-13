@@ -114,7 +114,7 @@ func (e *Engine) PrepareCTECommandsLocked(scope *StatementScope, statement parse
 		}
 		count++
 		if scope.Op.EffectiveReadOnly() && !TemporaryDataTarget(auth, mutation, definition.Statement) {
-			primaryTag = session.ModifyingTag(statement)
+			primaryTag = session.StatementTraits(statement).ModifyingTag
 			if primaryTag == "" {
 				primaryTag = "SELECT"
 			}

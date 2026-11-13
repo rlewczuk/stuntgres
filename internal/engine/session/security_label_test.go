@@ -14,13 +14,13 @@ func TestSecurityLabelClassification(t *testing.T) {
 		if tag, counted, insert, ok := StatementTraits(s).Completion(TxIdle); tag != "SECURITY LABEL" || counted || insert || !ok {
 			t.Fatal(kind, tag, counted, insert, ok)
 		}
-		if ModifyingTag(s) != "SECURITY LABEL" || ExplicitUtility(s) || TransactionalSchemaUtility(s) {
+		if StatementTraits(s).ModifyingTag != "SECURITY LABEL" || ExplicitUtility(s) || TransactionalSchemaUtility(s) {
 			t.Fatal(kind, "transaction admission")
 		}
 		if got := sqlText(ReadOnlyRefusal(s, true)); got != "25006 cannot execute SECURITY LABEL in a read-only transaction" {
 			t.Fatal(kind, got)
 		}
-		if ReadOnlyRefusal(s, false) != nil || ReadOnlyExempt(s) || EarlyStandaloneUtility(s) {
+		if ReadOnlyRefusal(s, false) != nil || StatementTraits(s).ReadOnlyExempt || EarlyStandaloneUtility(s) {
 			t.Fatal(kind, "ordinary utility gates")
 		}
 		if DescribeBeforeSnapshot(s) != DescribeOperation || DescribeAfterSnapshot(s) || SnapshotStatement(s) || SnapshotTargetAdmission(s) || ReplacementRead(s) {

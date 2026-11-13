@@ -7,7 +7,7 @@ import (
 
 func TestDatabaseDropClassification(t *testing.T) {
 	statement := &parser.DropDatabaseStmt{}
-	if ModifyingTag(statement) != "DROP DATABASE" || !ExplicitUtility(statement) || TransactionalSchemaUtility(statement) || DescribeBeforeSnapshot(statement) != DescribeOperation {
+	if StatementTraits(statement).ModifyingTag != "DROP DATABASE" || !ExplicitUtility(statement) || TransactionalSchemaUtility(statement) || DescribeBeforeSnapshot(statement) != DescribeOperation {
 		t.Fatal("DROP lost closed utility classification")
 	}
 	if tag, enabled := EventCommand(statement); tag != "" || enabled {

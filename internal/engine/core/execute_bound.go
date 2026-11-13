@@ -423,14 +423,14 @@ func (e *Engine) executeBoundCommandLocked(scope *StatementScope, stmt parser.St
 		e.Mu.Unlock()
 		return Result{}, err
 	}
-	tag := session.ModifyingTag(stmt)
+	tag := session.StatementTraits(stmt).ModifyingTag
 	if prepared != nil && prepared.primaryTag != "" {
 		tag = prepared.primaryTag
 	}
 	selection, selecting := stmt.(*parser.Select)
 	if declaration, ok := stmt.(*parser.DeclareCursor); ok {
 		selection, selecting = declaration.Query, true
-		tag = session.ModifyingTag(selection)
+		tag = session.StatementTraits(selection).ModifyingTag
 	}
 	// PostgreSQL reports the rewritten SELECT command for a marked view,
 	// including constant views without physical lock leaves. Physical table

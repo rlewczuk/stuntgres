@@ -11,7 +11,7 @@ func TestSecurityLabelPhases(t *testing.T) {
 	if DescribeBeforeSnapshot(stmt) != DescribeOperation || DescribeAfterSnapshot(stmt) || SnapshotStatement(stmt) || SnapshotTargetAdmission(stmt) || ReplacementRead(stmt) {
 		t.Fatal("provider resolution must execute without target snapshots or replacement fences")
 	}
-	if ModifyingTag(stmt) != "SECURITY LABEL" || ReadOnlyExempt(stmt) || ExplicitUtility(stmt) || TransactionalSchemaUtility(stmt) || EarlyStandaloneUtility(stmt) {
+	if StatementTraits(stmt).ModifyingTag != "SECURITY LABEL" || StatementTraits(stmt).ReadOnlyExempt || ExplicitUtility(stmt) || TransactionalSchemaUtility(stmt) || EarlyStandaloneUtility(stmt) {
 		t.Fatal("modifying utility must reach provider resolution in a read-write transaction without staged changes")
 	}
 	if got := sqlText(ReadOnlyRefusal(stmt, true)); got != "25006 cannot execute SECURITY LABEL in a read-only transaction" {

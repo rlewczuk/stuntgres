@@ -143,7 +143,7 @@ func (e *Engine) prepareQueryTableLocked(scope *StatementScope, auth Authorizati
 		}
 		d = stage.Get(d.Address()).(*catalog.Relation)
 	}
-	stage.RecordDDLCommand(session.ModifyingTag(s), d.Address())
+	stage.RecordDDLCommand(session.StatementTraits(s).ModifyingTag, d.Address())
 	if s.Form == parser.CreateTableAs && persistence == "temporary" {
 		// Even an existing TEMP namespace must follow the statement journal:
 		// CompleteUtility cannot bypass its rows or outer-commit actions.
