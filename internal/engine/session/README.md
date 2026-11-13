@@ -26,6 +26,9 @@ engine orchestration is reached only through `Host`.
 - Session/owner/admission/settings mutexes follow
   [`lock`](../lock/README.md#mutex-ownership-and-lock-order). Code here never takes
   Engine.Mu. External work, callbacks and terminal joins remain outside locks.
+- Traits classifies immutable syntax facts once. Accessors materialize only
+  requested presentation text: reading unrelated facts does not eagerly format
+  refusal names or retain runtime state.
 - Statement admission serializes writers; core validates/publishes under Engine.Mu.
   Shared journals originate from `NewJournal`; clone/capture serializes mutable
   projection-cache fields while source maps/slots retain stable-owner protection.

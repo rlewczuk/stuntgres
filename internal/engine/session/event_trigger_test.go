@@ -21,7 +21,7 @@ func TestEventTriggerClassification(t *testing.T) {
 		t.Helper()
 		name := reflect.TypeOf(stmt).Elem().Name()
 		seen[name] = true
-		tag, got := EventCommand(stmt)
+		tag, got := StatementTraits(stmt).EventCommand()
 		if got != eligible || eligible && tag != want {
 			t.Fatalf("%s: got %q,%v want %q,%v", name, tag, got, want, eligible)
 		}

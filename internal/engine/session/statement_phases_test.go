@@ -88,7 +88,7 @@ func TestDatabaseAlterClassification(t *testing.T) {
 func TestStatementPhases(t *testing.T) {
 	call := &parser.Call{}
 	analyze := &parser.Analyze{}
-	if !SnapshotStatement(analyze) || !ReplacementRead(analyze) || SnapshotTargetAdmission(analyze) || DescribeBeforeSnapshot(analyze) != DescribeOperation || StatementTraits(analyze).ModifyingTag != "" {
+	if !SnapshotStatement(analyze) || !ReplacementRead(analyze) || SnapshotTargetAdmission(analyze) || DescribeBeforeSnapshot(analyze) != DescribeOperation || StatementTraits(analyze).ModifyingTag() != "" {
 		t.Fatal("ANALYZE phase classification")
 	}
 	if tag, counted, insert, ok := StatementTraits(analyze).Completion(TxIdle); tag != "ANALYZE" || counted || insert || !ok {
@@ -97,13 +97,13 @@ func TestStatementPhases(t *testing.T) {
 	if err := ReadOnlyRefusal(analyze, true); err != nil {
 		t.Fatal("ANALYZE is permitted in read-only transactions", err)
 	}
-	if !SnapshotStatement(call) || !ReplacementRead(call) || SnapshotTargetAdmission(call) || DescribeBeforeSnapshot(call) != DescribeAnalyzed || DescribeAfterSnapshot(call) || !PreparableBody(call) || !ProtocolPlannedStatement(call) || ProtocolPlainSelect(call) || ProtocolHasRows(call, nil) || !StatementTraits(call).ReadOnlyExempt || StatementTraits(call).ModifyingTag != "" {
+	if !SnapshotStatement(call) || !ReplacementRead(call) || SnapshotTargetAdmission(call) || DescribeBeforeSnapshot(call) != DescribeAnalyzed || DescribeAfterSnapshot(call) || !PreparableBody(call) || !ProtocolPlannedStatement(call) || ProtocolPlainSelect(call) || ProtocolHasRows(call, nil) || !StatementTraits(call).ReadOnlyExempt || StatementTraits(call).ModifyingTag() != "" {
 		t.Fatal("CALL phase classification")
 	}
 	if tag, counted, insert, ok := StatementTraits(call).Completion(TxIdle); tag != "CALL" || counted || insert || !ok {
 		t.Fatal(tag, counted, insert, ok)
 	}
-	if _, ddl := EventCommand(call); ddl || TransactionalSchemaUtility(&parser.CreateFunction{Procedure: true}) {
+	if _, ddl := StatementTraits(call).EventCommand(); ddl || TransactionalSchemaUtility(&parser.CreateFunction{Procedure: true}) {
 		t.Fatal("CALL expanded DDL admission")
 	}
 	for _, stmt := range []parser.Statement{&parser.CreateLanguage{}, &parser.AlterLanguage{}, &parser.DropLanguage{}} {

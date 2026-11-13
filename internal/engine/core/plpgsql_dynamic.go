@@ -173,7 +173,7 @@ func (h *plHost) dynamicCommand(run *proc.PLRun, statement parser.Statement, com
 	if err = s.routineUtilityEligibility(statement); err != nil {
 		return out, err
 	}
-	if tag, eligible := session.EventCommand(statement); eligible {
+	if tag, eligible := session.StatementTraits(statement).EventCommand(); eligible {
 		if err = s.readOnlyUtilityEligibility(statement); err != nil {
 			return out, err
 		}

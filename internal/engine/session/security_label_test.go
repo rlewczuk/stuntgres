@@ -14,7 +14,7 @@ func TestSecurityLabelClassification(t *testing.T) {
 		if tag, counted, insert, ok := StatementTraits(s).Completion(TxIdle); tag != "SECURITY LABEL" || counted || insert || !ok {
 			t.Fatal(kind, tag, counted, insert, ok)
 		}
-		if StatementTraits(s).ModifyingTag != "SECURITY LABEL" || ExplicitUtility(s) || TransactionalSchemaUtility(s) {
+		if StatementTraits(s).ModifyingTag() != "SECURITY LABEL" || ExplicitUtility(s) || TransactionalSchemaUtility(s) {
 			t.Fatal(kind, "transaction admission")
 		}
 		if got := sqlText(ReadOnlyRefusal(s, true)); got != "25006 cannot execute SECURITY LABEL in a read-only transaction" {
@@ -30,7 +30,7 @@ func TestSecurityLabelClassification(t *testing.T) {
 			t.Fatal(kind, "SQL PREPARE/row admission")
 		}
 		want := kind != parser.SecurityLabelKindDatabase && kind != parser.SecurityLabelKindRole && kind != parser.SecurityLabelKindTablespace && kind != parser.SecurityLabelKindEventTrigger
-		if tag, eligible := EventCommand(s); tag != "SECURITY LABEL" || eligible != want {
+		if tag, eligible := StatementTraits(s).EventCommand(); tag != "SECURITY LABEL" || eligible != want {
 			t.Fatal(kind, tag, eligible)
 		}
 	}

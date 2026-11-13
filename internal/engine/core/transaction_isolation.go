@@ -293,7 +293,7 @@ func (s *StatementScope) parallelExecutionEligibility(stmt parser.Statement) err
 	if !exec.InParallelOperation(s.executionContext()) {
 		return nil
 	}
-	tag := session.StatementTraits(stmt).ModifyingTag
+	tag := session.StatementTraits(stmt).ModifyingTag()
 	switch command := stmt.(type) {
 	case *parser.Set, *parser.Reset, *parser.TransactionCharacteristics, *parser.RoleSelection, *parser.SessionAuthorization,
 		*parser.PrepareSQL, *parser.ExecuteSQL, *parser.DeallocateSQL, *parser.Discard,

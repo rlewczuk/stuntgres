@@ -360,7 +360,7 @@ func (s *StatementScope) executeSQLRoutineCommand(d *catalog.Procedure, activati
 	if _, savepoint := statement.(*parser.SavepointControl); savepoint {
 		return value, sqlstate.New("0A000", RoutineCommandTag(statement)+" is not allowed in an SQL function")
 	}
-	if tag, eligible := session.EventCommand(statement); eligible {
+	if tag, eligible := session.StatementTraits(statement).EventCommand(); eligible {
 		if err := s.readOnlyUtilityEligibility(statement); err != nil {
 			return value, err
 		}

@@ -70,7 +70,7 @@ func (e *Engine) executeRuleProgramLocked(scope *StatementScope, stmt parser.Sta
 		return Result{}, err
 	}
 	program.Count = count
-	if tag := session.StatementTraits(stmt).ModifyingTag; scope.Op.EffectiveReadOnly() && tag != "" && !TemporaryDataTarget(auth, &b, stmt) {
+	if tag := session.StatementTraits(stmt).ModifyingTag(); scope.Op.EffectiveReadOnly() && tag != "" && !TemporaryDataTarget(auth, &b, stmt) {
 		e.Mu.Unlock()
 		return Result{}, sqlstate.New("25006", "cannot execute "+tag+" in a read-only transaction")
 	}

@@ -23,10 +23,10 @@ func TestMaterializedStorageClassification(t *testing.T) {
 			if !ok || base != tc.tag || counted || insert {
 				t.Fatal(base, counted, insert, ok)
 			}
-			if tag := StatementTraits(s).ModifyingTag; tag != tc.tag {
+			if tag := StatementTraits(s).ModifyingTag(); tag != tc.tag {
 				t.Fatalf("modifying tag %q want %q", tag, tc.tag)
 			}
-			if tag, eligible := EventCommand(s); !eligible || tag != tc.tag {
+			if tag, eligible := StatementTraits(s).EventCommand(); !eligible || tag != tc.tag {
 				t.Fatal("event classification", tag, eligible)
 			}
 		})
@@ -38,10 +38,10 @@ func TestMaterializedStorageClassification(t *testing.T) {
 		}
 		for _, s := range []parser.Statement{&parser.AlterTable{Materialized: materialized}, &parser.AlterTableAllInTablespace{Materialized: materialized}} {
 			base, counted, insert, ok := StatementTraits(s).Completion(TxIdle)
-			if !ok || base != want || counted || insert || StatementTraits(s).ModifyingTag != want {
+			if !ok || base != want || counted || insert || StatementTraits(s).ModifyingTag() != want {
 				t.Fatal("typed discriminator classification", s, base, counted, insert, ok)
 			}
-			if tag, eligible := EventCommand(s); !eligible || tag != want {
+			if tag, eligible := StatementTraits(s).EventCommand(); !eligible || tag != want {
 				t.Fatal("typed event discriminator", tag, eligible)
 			}
 			if err := ReadOnlyRefusal(s, true); err == nil || sqlText(err) != "25006 cannot execute "+want+" in a read-only transaction" {

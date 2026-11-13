@@ -145,10 +145,14 @@ func ReadOnlyRefusal(stmt parser.Statement, readOnly bool) error {
 		return nil
 	}
 	traits := StatementTraits(stmt)
-	if traits.ReadOnlyExempt || traits.ModifyingTag == "" {
+	if traits.ReadOnlyExempt {
 		return nil
 	}
-	return sqlstate.New("25006", "cannot execute "+traits.ModifyingTag+" in a read-only transaction")
+	tag := traits.ModifyingTag()
+	if tag == "" {
+		return nil
+	}
+	return sqlstate.New("25006", "cannot execute "+tag+" in a read-only transaction")
 }
 
 // ExplicitUtilityRefusal refuses an ExplicitUtility that the root did not

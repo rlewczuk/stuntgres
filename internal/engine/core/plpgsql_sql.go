@@ -99,7 +99,7 @@ func (h *plHost) Command(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 			err = finishEvent(err)
 		}
 	}()
-	if tag, eligible := session.EventCommand(statement); eligible {
+	if tag, eligible := session.StatementTraits(statement).EventCommand(); eligible {
 		if err = s.readOnlyUtilityEligibility(statement); err != nil {
 			return failure(err)
 		}

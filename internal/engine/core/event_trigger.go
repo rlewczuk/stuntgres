@@ -295,7 +295,7 @@ func (s *StatementScope) installUtilityEventExportDemandLocked(statement parser.
 	default:
 		return
 	}
-	tag, eligible := session.EventCommand(statement)
+	tag, eligible := session.StatementTraits(statement).EventCommand()
 	if !eligible {
 		return
 	}

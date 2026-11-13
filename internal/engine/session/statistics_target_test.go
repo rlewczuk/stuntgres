@@ -12,7 +12,7 @@ func TestStatisticsNDistinctCommandTag(t *testing.T) {
 		if !ok || tag != "ALTER STATISTICS" || counted || insert {
 			t.Fatalf("target command tag: %q counted=%v insert=%v admitted=%v", tag, counted, insert, ok)
 		}
-		if tag, eligible := EventCommand(statement); !eligible || tag != "ALTER STATISTICS" {
+		if tag, eligible := StatementTraits(statement).EventCommand(); !eligible || tag != "ALTER STATISTICS" {
 			t.Fatalf("target event classification: %q eligible=%v", tag, eligible)
 		}
 	}

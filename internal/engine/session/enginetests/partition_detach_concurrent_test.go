@@ -24,7 +24,7 @@ func TestPartitionDetachConcurrentClassification(t *testing.T) {
 			if got := session.EarlyStandaloneUtility(raw); got != tc.early {
 				t.Fatalf("early standalone admission=%v, want %v", got, tc.early)
 			}
-			tag, event := session.EventCommand(raw)
+			tag, event := session.StatementTraits(raw).EventCommand()
 			if tag != "ALTER TABLE" || event != tc.event {
 				t.Fatalf("event classification=(%q,%v), want (ALTER TABLE,%v)", tag, event, tc.event)
 			}

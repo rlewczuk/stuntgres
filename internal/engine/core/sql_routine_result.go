@@ -61,7 +61,7 @@ func RoutineCommandTag(statement parser.Statement) string {
 	// Query-table creation completes with SELECT, but SPI diagnostics use
 	// its semantic command identity (including normalized SELECT INTO).
 	if _, ok := statement.(*parser.CreateQueryTable); ok {
-		return session.StatementTraits(statement).ModifyingTag
+		return session.StatementTraits(statement).ModifyingTag()
 	}
 	if transaction, ok := statement.(*parser.TransactionControl); ok {
 		switch transaction.Kind {

@@ -673,7 +673,7 @@ func (s *StatementScope) execute(stmt parser.Statement, count int, importFrame F
 			return Result{}, err
 		}
 	}
-	if tag, eligible := session.EventCommand(stmt); eligible {
+	if tag, eligible := session.StatementTraits(stmt).EventCommand(); eligible {
 		if !earlyEligibility {
 			if err := s.executionEligibility(stmt); err != nil {
 				return Result{}, err
@@ -711,7 +711,7 @@ func (s *StatementScope) execute(stmt parser.Statement, count int, importFrame F
 			return Result{}, err
 		}
 	}
-	if !queryCreation && session.StatementTraits(stmt).ModifyingTag != "" {
+	if !queryCreation && session.StatementTraits(stmt).ModifyingTag() != "" {
 		index, concurrent := stmt.(*parser.CreateIndex)
 		if !concurrent || index.Concurrent.Character == 0 {
 			e := s.Engine()

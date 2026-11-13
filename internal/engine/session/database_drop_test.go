@@ -7,10 +7,10 @@ import (
 
 func TestDatabaseDropClassification(t *testing.T) {
 	statement := &parser.DropDatabaseStmt{}
-	if StatementTraits(statement).ModifyingTag != "DROP DATABASE" || !ExplicitUtility(statement) || TransactionalSchemaUtility(statement) || DescribeBeforeSnapshot(statement) != DescribeOperation {
+	if StatementTraits(statement).ModifyingTag() != "DROP DATABASE" || !ExplicitUtility(statement) || TransactionalSchemaUtility(statement) || DescribeBeforeSnapshot(statement) != DescribeOperation {
 		t.Fatal("DROP lost closed utility classification")
 	}
-	if tag, enabled := EventCommand(statement); tag != "" || enabled {
+	if tag, enabled := StatementTraits(statement).EventCommand(); tag != "" || enabled {
 		t.Fatal("cluster database DROP entered local event triggers")
 	}
 	for _, state := range []TxState{TxActive, TxImplicit} {
