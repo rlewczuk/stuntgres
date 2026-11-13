@@ -128,6 +128,6 @@ func restoreCatalogContents(ctx context.Context, e *core.Engine, src io.Reader, 
 	if err != nil {
 		return err
 	}
-	run := &restoreRun{stage: stage, tablespaceRepairs: stage.RestoreTablespaceRepairs(), hostContext: ctx, controlOrigin: origin, sepgsqlAuthority: authority}
+	run := &restoreRun{stage: stage, tablespaceRepairs: stage.RestoreTablespaceRepairs(), prerequisites: restorePrerequisites{hostContext: ctx}, controlOrigin: origin, sepgsql: restoreSepgsql{authority: authority}}
 	return control.Restore(ctx, &restoreHost{target: e, run: run}, restoreHooks, run, src)
 }

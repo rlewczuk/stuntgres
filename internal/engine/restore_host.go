@@ -14,23 +14,23 @@ func decodeRestoreHostRequirement(r *restoreRun, comment string, _ parser.Positi
 	if err != nil || !recognized {
 		return recognized, err
 	}
-	if r.hostRequirements[requirement.Provider] {
+	if r.prerequisites.hostRequirements[requirement.Provider] {
 		return true, fmt.Errorf("stuntgres: duplicate host runtime prerequisite")
 	}
 	if err = hostroutine.ValidateRequirement(requirement, r.stage.Catalog.HostRuntimes); err != nil {
 		return true, err
 	}
-	if r.hostRequirements == nil {
-		r.hostRequirements = make(map[string]bool)
+	if r.prerequisites.hostRequirements == nil {
+		r.prerequisites.hostRequirements = make(map[string]bool)
 	}
-	r.hostRequirements[requirement.Provider] = true
+	r.prerequisites.hostRequirements[requirement.Provider] = true
 	return true, nil
 }
 func finishRestoreHostRequirements(r *restoreRun, ctx context.Context, _ *session.Operation) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if len(r.hostRequirements) != 0 && (r.hostAbsences == nil || !r.hostAbsences.applied) {
+	if len(r.prerequisites.hostRequirements) != 0 && (r.prerequisites.hostAbsences == nil || !r.prerequisites.hostAbsences.applied) {
 		return fmt.Errorf("stuntgres: unconsumed host pair absence boundary")
 	}
 	for _, descriptor := range r.stage.Catalog.State.Descriptors() {
@@ -49,7 +49,7 @@ func finishRestoreHostRequirements(r *restoreRun, ctx context.Context, _ *sessio
 				runtime = d.HostConversion.Token.Runtime()
 			}
 		}
-		if procedure, ok := descriptor.(*catalog.Procedure); ok && procedure.Host != nil && runtime != nil && !r.hostRequirements[runtime.Provider()] {
+		if procedure, ok := descriptor.(*catalog.Procedure); ok && procedure.Host != nil && runtime != nil && !r.prerequisites.hostRequirements[runtime.Provider()] {
 			return fmt.Errorf("stuntgres: missing host runtime prerequisite")
 		}
 	}

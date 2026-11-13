@@ -14,7 +14,7 @@ func decodeRestoreExtendedStatistics(r *restoreRun, comment string, _ parser.Pos
 		return recognized, err
 	}
 	if recognized {
-		r.relationStatistics = append(r.relationStatistics, relation)
+		r.statistics.relations = append(r.statistics.relations, relation)
 		return true, nil
 	}
 	attribute, recognized, err := storage.DecodeAttributeStatisticsSnapshot(comment)
@@ -22,14 +22,14 @@ func decodeRestoreExtendedStatistics(r *restoreRun, comment string, _ parser.Pos
 		return recognized, err
 	}
 	if recognized {
-		r.attributeStatistics = append(r.attributeStatistics, attribute)
+		r.statistics.attributes = append(r.statistics.attributes, attribute)
 		return true, nil
 	}
 	record, recognized, err := storage.DecodeExtendedStatisticsSnapshot(comment)
 	if err != nil || !recognized {
 		return recognized, err
 	}
-	r.extendedStatistics = append(r.extendedStatistics, record)
+	r.statistics.extended = append(r.statistics.extended, record)
 	return true, nil
 }
 
@@ -43,11 +43,11 @@ func finishRestoreExtendedStatistics(r *restoreRun, ctx context.Context, op *ses
 		return err
 	}
 	read := r.stage.Catalog.Current()
-	metadata, err := storage.RestoreExtendedStatisticsSnapshots(ctx, read, r.extendedStatistics, core.StatisticsSnapshotCodec(ctx, r.stage, read))
+	metadata, err := storage.RestoreExtendedStatisticsSnapshots(ctx, read, r.statistics.extended, core.StatisticsSnapshotCodec(ctx, r.stage, read))
 	if err != nil {
 		return err
 	}
-	attributes, err := storage.RestoreAttributeStatisticsSnapshots(ctx, read, r.attributeStatistics, core.StatisticsSnapshotCodec(ctx, r.stage, read))
+	attributes, err := storage.RestoreAttributeStatisticsSnapshots(ctx, read, r.statistics.attributes, core.StatisticsSnapshotCodec(ctx, r.stage, read))
 	if err != nil {
 		return err
 	}
@@ -61,7 +61,7 @@ func finishRestoreExtendedStatistics(r *restoreRun, ctx context.Context, op *ses
 			metadata[address] = entry
 		}
 	}
-	relations, err := storage.RestoreRelationStatisticsSnapshots(ctx, read, r.relationStatistics)
+	relations, err := storage.RestoreRelationStatisticsSnapshots(ctx, read, r.statistics.relations)
 	if err != nil {
 		return err
 	}

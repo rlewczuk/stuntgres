@@ -23,13 +23,13 @@ func beforeRestoreInheritedForeignKey(r *restoreRun, op *session.Operation, stmt
 	if !ok || r.cur.physicalConstructor != nil {
 		return false, nil
 	}
-	declaration, admitted, err := partitioncmds.CaptureInheritedForeignKey(r.stage, op, alteration, r.historicalRefs)
+	declaration, admitted, err := partitioncmds.CaptureInheritedForeignKey(r.stage, op, alteration, r.history.refs)
 	if err != nil || !admitted {
 		return false, err
 	}
-	delete(r.attributePairs.Constraints, alteration)
-	r.pendingForeignKeys = append(r.pendingForeignKeys, declaration)
-	r.physicalForeignProvider = nil
+	delete(r.attributes.pairs.Constraints, alteration)
+	r.physical.pendingForeignKeys = append(r.physical.pendingForeignKeys, declaration)
+	r.physical.foreignKeyProvider = nil
 	return true, nil
 }
 
@@ -37,11 +37,11 @@ func beforeRestoreInheritedForeignKey(r *restoreRun, op *session.Operation, stmt
 // complete.
 func prepareRestoreRecipeData(r *restoreRun, op *session.Operation, stmt parser.Statement) error {
 	insertion, ok := stmt.(*parser.Insert)
-	if !ok || len(r.generationRepairs) == 0 {
+	if !ok || len(r.history.generationRepairs) == 0 {
 		return nil
 	}
 	var err error
-	r.generationRepairs, err = partitioncmds.CloseRestoredRecipesForData(r.stage, op, insertion, r.generationRepairs)
+	r.history.generationRepairs, err = partitioncmds.CloseRestoredRecipesForData(r.stage, op, insertion, r.history.generationRepairs)
 	return err
 }
 
@@ -49,7 +49,7 @@ func prepareRestoreRecipeData(r *restoreRun, op *session.Operation, stmt parser.
 // placeholder.
 func prepareRestoreGenerationPair(r *restoreRun, op *session.Operation, stmt parser.Statement) error {
 	if alteration, ok := restoreSetExpression(stmt); ok {
-		return partitioncmds.PairRestoredGeneration(r.stage, op, alteration, r.placeholderOrigins)
+		return partitioncmds.PairRestoredGeneration(r.stage, op, alteration, r.history.placeholderOrigins)
 	}
 	return nil
 }
@@ -58,8 +58,8 @@ func prepareRestoreGenerationPair(r *restoreRun, op *session.Operation, stmt par
 // constraint facts.
 func afterRestoreHistoricalRelation(r *restoreRun, _ *session.Operation, stmt parser.Statement, outcome control.Outcome) error {
 	if _, ok := stmt.(*parser.CreateTable); ok && outcome.Created != (ids.ObjectRef{}) {
-		r.historicalRefs[outcome.Created.Address] = outcome.Created
-		table.CaptureHistoricalRelation(r.stage.CatalogRead(), outcome.Created, r.historicalAuthority.Facts)
+		r.history.refs[outcome.Created.Address] = outcome.Created
+		table.CaptureHistoricalRelation(r.stage.CatalogRead(), outcome.Created, r.history.authority.Facts)
 	}
 	return nil
 }
@@ -68,7 +68,7 @@ func afterRestoreHistoricalRelation(r *restoreRun, _ *session.Operation, stmt pa
 // placeholders.
 func afterRestoreGenerationPlaceholders(r *restoreRun, _ *session.Operation, stmt parser.Statement, outcome control.Outcome) error {
 	if creation, ok := stmt.(*parser.CreateTable); ok && outcome.Created != (ids.ObjectRef{}) {
-		table.CaptureRestoredPlaceholders(r.stage.CatalogRead(), outcome.Created, creation, r.placeholderOrigins)
+		table.CaptureRestoredPlaceholders(r.stage.CatalogRead(), outcome.Created, creation, r.history.placeholderOrigins)
 	}
 	return nil
 }
@@ -81,7 +81,7 @@ func afterRestoreInheritedOwner(r *restoreRun, op *session.Operation, stmt parse
 		return nil
 	}
 	var err error
-	r.pairedOwner, err = partitioncmds.CaptureInheritedOwner(r.stage, op, outcome.Created, r.cur.ownerForCreate)
+	r.owners.paired, err = partitioncmds.CaptureInheritedOwner(r.stage, op, outcome.Created, r.cur.ownerForCreate)
 	return err
 }
 
@@ -91,7 +91,7 @@ func afterRestoreHistoricalFacts(r *restoreRun, _ *session.Operation, stmt parse
 	if alteration, altered := stmt.(*parser.AlterTable); altered && slices.ContainsFunc(alteration.Actions, func(a parser.AlterTableAction) bool {
 		return a.Action == parser.AddCheck || a.Action == parser.AddNotNull || a.Action == parser.SetNotNull || parser.IsAlterConstraint(a.Action) && a.InheritabilitySet
 	}) {
-		table.CaptureHistoricalFacts(r.stage.CatalogRead(), r.historicalRefs, r.historicalAuthority.Facts)
+		table.CaptureHistoricalFacts(r.stage.CatalogRead(), r.history.refs, r.history.authority.Facts)
 	}
 	return nil
 }
@@ -107,8 +107,8 @@ func afterRestoreGeneration(r *restoreRun, op *session.Operation, stmt parser.St
 	if err != nil {
 		return err
 	}
-	r.generationRepairs = append(r.generationRepairs, record)
-	delete(r.placeholderOrigins, table.RestoredGenerationKey{Relation: record.Ref.Address, Attribute: record.Attribute})
+	r.history.generationRepairs = append(r.history.generationRepairs, record)
+	delete(r.history.placeholderOrigins, table.RestoredGenerationKey{Relation: record.Ref.Address, Attribute: record.Attribute})
 	return nil
 }
 

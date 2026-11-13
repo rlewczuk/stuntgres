@@ -18,7 +18,7 @@ import (
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/engine/typecmds"
 	"stuntgres/internal/engine/typedef"
-	"stuntgres/internal/engine/view"
+
 	"stuntgres/internal/engine/viewcmds"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -32,75 +32,100 @@ import (
 // running that call touches it. Every step runs against stage, the private
 // restore engine, never against the target engine.
 type restoreRun struct {
-	stage                *core.Engine
-	tablespaceRepairs    core.TablespaceRepairs
-	source               string
-	statements           []parser.Statement
+	stage             *core.Engine
+	tablespaceRepairs core.TablespaceRepairs
+	source            string
+	statements        []parser.Statement
+	prerequisites     restorePrerequisites
+
+	domains restoreDomains
+
+	triggers restoreTriggers
+
+	plChecked restorePLChecked
+
+	extensions restoreExtensions
+	matviews   restoreMatviews
+	statistics restoreStatistics
+
+	initialPrivileges *control.InitialPrivilegesMetadata
+	gin               restoreGin
+
+	sepgsql restoreSepgsql
+
+	controlOrigin controlOrigin
+
+	comparison control.ComparisonRestore
+	attributes restoreAttributes
+
+	physical restorePhysical
+
+	history restoreHistory
+
+	partitions restorePartitions
+
+	owners restoreOwners
+
+	cur restoreStatement
+}
+type restorePrerequisites struct {
 	hostRequirements     map[string]bool
 	externalRequirements map[externalRequirementKey]bool
 	hostContext          context.Context
 	hostAbsences         *hostAbsenceState
-
-	// Records decoded from the script's line comments.
-	domainReplays            []typedef.PositionedDomainReplay
-	domainReplayPairs        map[*parser.Insert]typedef.DomainReplayRecord
-	domainDefaults           []typedef.PositionedDomainDefault
-	domainDefaultPairs       map[*parser.CreateDomain]typedef.DomainDefaultSnapshot
-	triggerClones            []stored.PositionedTriggerClone
-	triggerClonePairs        map[*parser.CreateTrigger]stored.TriggerCloneReplay
-	plChecked                []routine.PositionedPLChecked
-	plCheckedPairs           map[*parser.CreateFunction]routine.PLCheckedReplay
-	triggerCloneCaptures     []viewcmds.RestoredTriggerClone
-	foreignKeyModes          []stored.PositionedForeignKeyMode
-	foreignKeySnapshotValid  bool
-	extensionOwners          []extension.OwnerRecord
-	snapshots                []view.MaterializedSnapshot
-	extendedStatistics       []storage.ExtendedStatisticsSnapshot
-	attributeStatistics      []storage.AttributeStatisticsSnapshot
-	relationStatistics       []storage.RelationStatisticsSnapshot
-	auxiliaryForks           []storage.AuxiliaryForkSnapshot
-	initialPrivileges        *control.InitialPrivilegesMetadata
-	ginIndexes               []index.GinDumpIndex
-	ginRows                  []index.PositionedGinRow
-	ginRowPairs              map[*parser.Insert]index.GinDumpRow
-	ginIdentities            map[[2]string]map[int]index.RowIdentity
-	sepgsqlRequirement       *control.SepgsqlRequirement
-	sepgsqlAuthority         *core.ControlSepgsqlAuthority
-	controlOrigin            controlOrigin
+}
+type restoreTriggers struct {
+	clones                  []stored.PositionedTriggerClone
+	clonePairs              map[*parser.CreateTrigger]stored.TriggerCloneReplay
+	cloneCaptures           []viewcmds.RestoredTriggerClone
+	foreignKeyModes         []stored.PositionedForeignKeyMode
+	foreignKeySnapshotValid bool
+}
+type restoreExtensions struct {
+	owners                   []extension.OwnerRecord
 	membershipHistoryRepairs map[restoreMembershipHistoryKey]bool
-	comparison               control.ComparisonRestore
-	attributePairs           control.AttributeConstructorPairs
-	attributeConstructors    map[control.AttributeDropTarget]ids.ObjectRef
-
 	// Installed declaration metadata is checked once at its first generated
 	// OWNER use. Finish still validates the complete final symbolic state.
-	extensionOwnerReplayValidated bool
-
+	ownerReplayValidated bool
+}
+type restoreStatistics struct {
+	extended       []storage.ExtendedStatisticsSnapshot
+	attributes     []storage.AttributeStatisticsSnapshot
+	relations      []storage.RelationStatisticsSnapshot
+	auxiliaryForks []storage.AuxiliaryForkSnapshot
+}
+type restoreAttributes struct {
+	pairs        control.AttributeConstructorPairs
+	constructors map[control.AttributeDropTarget]ids.ObjectRef
+}
+type restorePhysical struct {
 	// Table, NOT NULL and foreign key captures.
-	pendingForeignKeys      []table.RestoredForeignKeys
-	pairedPhysical          *table.RestoredPhysicalNotNull
-	deferredPhysical        *table.RestoredPhysicalNotNull
-	physicalIndexes         map[ids.ObjectAddress]*catalog.Relation
-	physicalForeignProvider *table.RestoredPhysicalForeignKeyProvider
-
+	pendingForeignKeys []table.RestoredForeignKeys
+	paired             *table.RestoredPhysicalNotNull
+	deferred           *table.RestoredPhysicalNotNull
+	indexes            map[ids.ObjectAddress]*catalog.Relation
+	foreignKeyProvider *table.RestoredPhysicalForeignKeyProvider
+}
+type restoreHistory struct {
 	// Inheritance captures.
-	placeholderOrigins  map[table.RestoredGenerationKey]table.RestoredGenerationRecipe
-	generationRepairs   []table.RestoredGenerationRecipe
-	historicalRefs      map[ids.ObjectAddress]ids.ObjectRef
-	historicalAuthority *table.RestoredHistoryAuthority
-
+	placeholderOrigins map[table.RestoredGenerationKey]table.RestoredGenerationRecipe
+	generationRepairs  []table.RestoredGenerationRecipe
+	refs               map[ids.ObjectAddress]ids.ObjectRef
+	authority          *table.RestoredHistoryAuthority
+}
+type restorePartitions struct {
 	// Partition captures.
-	partitionTeardowns map[ids.ObjectAddress]partition.ReplayTeardown
-	pendingDetaches    []partition.PendingDetachReplay
-
+	teardowns       map[ids.ObjectAddress]partition.ReplayTeardown
+	pendingDetaches []partition.PendingDetachReplay
+}
+type restoreOwners struct {
 	// Owner directives: the last owner directive's principal, the owner a
 	// following CREATE inherits, and the owner pairs a following ALTER OWNER
 	// consumes.
-	lastAuthorization, createOwner authorization.PrincipalRef
-	pairedOwner                    table.RestoredInheritedOwner
-	pairedTypeOwner                typedef.RestoredTypeOwner
-
-	cur restoreStatement
+	lastAuthorization authorization.PrincipalRef
+	createOwner       authorization.PrincipalRef
+	paired            table.RestoredInheritedOwner
+	pairedType        typedef.RestoredTypeOwner
 }
 
 // restoreStatement is the state of the statement being replayed. Restore
@@ -124,12 +149,12 @@ type restoreStatement struct {
 // running. archiveHighWater is the highest retired-history archive number
 // already in the target catalog.
 func (r *restoreRun) startCaptures(archiveHighWater uint64) {
-	r.attributeConstructors = make(map[control.AttributeDropTarget]ids.ObjectRef)
-	r.partitionTeardowns = make(map[ids.ObjectAddress]partition.ReplayTeardown)
-	r.physicalIndexes = make(map[ids.ObjectAddress]*catalog.Relation)
-	r.placeholderOrigins = make(map[table.RestoredGenerationKey]table.RestoredGenerationRecipe)
-	r.historicalRefs = make(map[ids.ObjectAddress]ids.ObjectRef)
-	r.historicalAuthority = &table.RestoredHistoryAuthority{Facts: make(map[ids.OID]table.RestoredHistoricalFact), Archives: make(map[uint64]uint64), Sources: make(map[table.RetiredSourceIdentity]table.RetiredSourceDescription), NextArchive: archiveHighWater}
+	r.attributes.constructors = make(map[control.AttributeDropTarget]ids.ObjectRef)
+	r.partitions.teardowns = make(map[ids.ObjectAddress]partition.ReplayTeardown)
+	r.physical.indexes = make(map[ids.ObjectAddress]*catalog.Relation)
+	r.history.placeholderOrigins = make(map[table.RestoredGenerationKey]table.RestoredGenerationRecipe)
+	r.history.refs = make(map[ids.ObjectAddress]ids.ObjectRef)
+	r.history.authority = &table.RestoredHistoryAuthority{Facts: make(map[ids.OID]table.RestoredHistoricalFact), Archives: make(map[uint64]uint64), Sources: make(map[table.RetiredSourceIdentity]table.RetiredSourceDescription), NextArchive: archiveHighWater}
 }
 
 // restoreHost is the root's side of one Restore. Only Start and Publish touch
@@ -148,31 +173,31 @@ func (h *restoreHost) Begin(source string, statements []parser.Statement) error 
 		return err
 	}
 	var err error
-	r.attributePairs, err = control.PairAttributeConstructors(r.statements)
+	r.attributes.pairs, err = control.PairAttributeConstructors(r.statements)
 	if err != nil {
 		return err
 	}
-	r.domainReplayPairs, err = typedef.PairDomainReplay(r.source, r.statements, r.domainReplays)
+	r.domains.replayPairs, err = typedef.PairDomainReplay(r.source, r.statements, r.domains.replays)
 	if err != nil {
 		return err
 	}
-	r.domainDefaultPairs, err = typedef.PairDomainDefaults(r.source, r.statements, r.domainDefaults)
+	r.domains.defaultPairs, err = typedef.PairDomainDefaults(r.source, r.statements, r.domains.defaults)
 	if err != nil {
 		return err
 	}
-	r.triggerClonePairs, err = stored.PairTriggerClones(r.source, r.statements, r.triggerClones)
+	r.triggers.clonePairs, err = stored.PairTriggerClones(r.source, r.statements, r.triggers.clones)
 	if err != nil {
 		return err
 	}
-	r.plCheckedPairs, err = routine.PairPLChecked(r.source, r.statements, r.plChecked)
+	r.plChecked.pairs, err = routine.PairPLChecked(r.source, r.statements, r.plChecked.records)
 	if err != nil {
 		return err
 	}
-	r.foreignKeySnapshotValid, err = stored.ValidateForeignKeyModeFooter(r.source, r.foreignKeyModes)
+	r.triggers.foreignKeySnapshotValid, err = stored.ValidateForeignKeyModeFooter(r.source, r.triggers.foreignKeyModes)
 	if err != nil {
 		return err
 	}
-	r.ginRowPairs, err = index.PairGinRows(r.source, r.statements, r.ginRows)
+	r.gin.rowPairs, err = index.PairGinRows(r.source, r.statements, r.gin.rows)
 	if err != nil {
 		return err
 	}
@@ -199,7 +224,7 @@ func (h *restoreHost) Start(ctx context.Context) (*session.Operation, func(), er
 	core.OperationReplay(op).TablespaceRepairs = &h.run.tablespaceRepairs
 	end := func() {
 		clearRestoreMembershipHistory(op)
-		clear(h.run.partitionTeardowns)
+		clear(h.run.partitions.teardowns)
 		core.OperationReplay(op).StagingEffects = false
 		core.OperationReplay(op).TablespaceRepairs = nil
 		core.OperationReplay(op).SQLBodies = false
@@ -230,11 +255,11 @@ func (h *restoreHost) Execute(op *session.Operation, stmt parser.Statement) (con
 
 // Publish installs the stage catalog into the target atomically.
 func (h *restoreHost) Publish(ctx context.Context, op *session.Operation) error {
-	if err := h.run.controlOrigin.validate(h.target, h.run.sepgsqlAuthority); err != nil {
+	if err := h.run.controlOrigin.validate(h.target, h.run.sepgsql.authority); err != nil {
 		return err
 	}
 	if h.run.controlOrigin == detachedPublicControl {
-		_, err := h.target.ReplaceCatalogWithControl(ctx, h.run.stage, h.run.stage.CatalogRead(), op, h.run.sepgsqlAuthority)
+		_, err := h.target.ReplaceCatalogWithControl(ctx, h.run.stage, h.run.stage.CatalogRead(), op, h.run.sepgsql.authority)
 		return err
 	}
 	_, err := h.target.ReplaceCatalogInOperation(ctx, h.run.stage, h.run.stage.CatalogRead(), op)
@@ -255,13 +280,13 @@ func (r *restoreRun) execute(op *session.Operation, stmt parser.Statement) (cont
 	}()
 	var result core.Result
 	if domain, ok := stmt.(*parser.CreateDomain); ok {
-		if record, paired := r.domainDefaultPairs[domain]; paired {
+		if record, paired := r.domains.defaultPairs[domain]; paired {
 			core.OperationReplay(op).DomainDefault = &core.DomainDefaultReplayCapture{Statement: domain, Record: record}
 			defer func() { core.OperationReplay(op).DomainDefault = nil }()
 		}
 	}
 	if insertion, ok := stmt.(*parser.Insert); ok {
-		if record, paired := r.domainReplayPairs[insertion]; paired {
+		if record, paired := r.domains.replayPairs[insertion]; paired {
 			result, err = typecmds.ExecuteDomainReplayInsert(r.stage, op, insertion, record)
 		} else {
 			result, err = r.stage.Execute(op, stmt, 0, nil)
@@ -302,10 +327,10 @@ func (r *restoreRun) execute(op *session.Operation, stmt parser.Statement) (cont
 	core.OperationReplay(op).CommentAuthority = false
 	op.DetachNotices()
 	if err != nil {
-		for address, record := range r.partitionTeardowns {
+		for address, record := range r.partitions.teardowns {
 			if record.Extension != nil && record.Extension.Statement == stmt {
 				record.Extension = nil
-				r.partitionTeardowns[address] = record
+				r.partitions.teardowns[address] = record
 			}
 		}
 	}

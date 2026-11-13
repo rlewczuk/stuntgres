@@ -112,7 +112,7 @@ func TestRestoreAdmitsSepgsqlLabels(t *testing.T) {
 			}
 			r := new(restoreRun)
 			if tc.requirement {
-				r.sepgsqlRequirement = &control.SepgsqlRequirement{ID: "policy", Version: "1", Database: "source"}
+				r.sepgsql.requirement = &control.SepgsqlRequirement{ID: "policy", Version: "1", Database: "source"}
 			}
 			got, err := admitRestoreSepgsqlLabel(r, nil, statements[0])
 			want := control.NotHandled

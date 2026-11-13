@@ -11,23 +11,28 @@ import (
 	"stuntgres/internal/parser"
 )
 
+type restoreSepgsql struct {
+	requirement *control.SepgsqlRequirement
+	authority   *core.ControlSepgsqlAuthority
+}
+
 func decodeRestoreSepgsqlRequirement(r *restoreRun, comment string, _ parser.Position) (bool, error) {
 	requirement, recognized, err := control.DecodeSepgsqlRequirement(comment)
 	if err != nil || !recognized {
 		return recognized, err
 	}
-	if r.sepgsqlRequirement != nil {
+	if r.sepgsql.requirement != nil {
 		return true, fmt.Errorf("stuntgres: duplicate sepgsql simulation requirement")
 	}
 	if err = control.ValidateSepgsqlRequirement(requirement, r.stage.Sepgsql); err != nil {
 		return true, err
 	}
-	r.sepgsqlRequirement = requirement
+	r.sepgsql.requirement = requirement
 	return true, nil
 }
 func admitRestoreSepgsqlLabel(r *restoreRun, _ *session.Operation, stmt parser.Statement) (control.Admission, error) {
 	label, ok := stmt.(*parser.SecurityLabel)
-	if !ok || r.sepgsqlRequirement == nil || !label.ProviderSpecified || label.Provider.Text != "selinux" {
+	if !ok || r.sepgsql.requirement == nil || !label.ProviderSpecified || label.Provider.Text != "selinux" {
 		return control.NotHandled, nil
 	}
 	return control.Admitted, nil
@@ -38,10 +43,10 @@ func prepareRestoreSepgsqlLabel(r *restoreRun, _ *session.Operation, stmt parser
 	if !ok {
 		return nil
 	}
-	if r.sepgsqlRequirement == nil || !label.ProviderSpecified || label.Provider.Text != "selinux" {
+	if r.sepgsql.requirement == nil || !label.ProviderSpecified || label.Provider.Text != "selinux" {
 		return fmt.Errorf("stuntgres: security label replay requires compatible simulation metadata")
 	}
-	if label.Kind == parser.SecurityLabelKindDatabase && len(label.Name.Parts) == 1 && label.Name.Parts[0].Text == r.sepgsqlRequirement.Database {
+	if label.Kind == parser.SecurityLabelKindDatabase && len(label.Name.Parts) == 1 && label.Name.Parts[0].Text == r.sepgsql.requirement.Database {
 		label.Name.Parts = []parser.Identifier{{Text: r.stage.DatabaseName}}
 	}
 	return nil
@@ -56,14 +61,14 @@ func finishRestoreSepgsql(r *restoreRun, ctx context.Context, op *session.Operat
 			used = true
 		}
 	}
-	if used && r.sepgsqlRequirement == nil {
+	if used && r.sepgsql.requirement == nil {
 		return fmt.Errorf("stuntgres: missing sepgsql simulation requirement")
 	}
-	if r.sepgsqlRequirement != nil {
-		if err := control.ValidateSepgsqlRequirement(r.sepgsqlRequirement, r.stage.Sepgsql); err != nil {
+	if r.sepgsql.requirement != nil {
+		if err := control.ValidateSepgsqlRequirement(r.sepgsql.requirement, r.stage.Sepgsql); err != nil {
 			return err
 		}
-		if len(r.sepgsqlRequirement.RetiredColumns) != 0 {
+		if len(r.sepgsql.requirement.RetiredColumns) != 0 {
 			if err := restoreSepgsqlRetiredColumns(r, ctx, op); err != nil {
 				return err
 			}
@@ -86,7 +91,7 @@ func restoreSepgsqlRetiredColumns(r *restoreRun, ctx context.Context, op *sessio
 	stage := e.BeginCatalogStage(auth.Catalog)
 	stage.AuthorizeLocked(auth, op.Session)
 	epoch := auth.Catalog.Epoch()
-	for _, record := range r.sepgsqlRequirement.RetiredColumns {
+	for _, record := range r.sepgsql.requirement.RetiredColumns {
 		if err = ctx.Err(); err != nil {
 			break
 		}

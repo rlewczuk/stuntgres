@@ -33,7 +33,7 @@ func (r *restoreRun) inertAttributeHelperLocked(auth core.AuthorizationView, tar
 }
 
 func (r *restoreRun) admitAttributeHelperDetach(op *session.Operation, s *parser.AlterTable) error {
-	pair, ok := r.attributePairs.Detaches[s]
+	pair, ok := r.attributes.pairs.Detaches[s]
 	if !ok {
 		return attributeRestoreBoundary()
 	}
@@ -55,12 +55,12 @@ func (r *restoreRun) admitAttributeHelperDetach(op *session.Operation, s *parser
 	if child.Inheritance == nil || !child.Inheritance.HasParent(helper.Address()) {
 		return attributeRestoreBoundary()
 	}
-	delete(r.attributePairs.Detaches, s)
+	delete(r.attributes.pairs.Detaches, s)
 	return nil
 }
 
 func (r *restoreRun) admitAttributeHelperTeardown(op *session.Operation, s *parser.DropTable) error {
-	target, ok := r.attributePairs.Teardowns[s]
+	target, ok := r.attributes.pairs.Teardowns[s]
 	if !ok {
 		return attributeRestoreBoundary()
 	}
@@ -78,7 +78,7 @@ func (r *restoreRun) admitAttributeHelperTeardown(op *session.Operation, s *pars
 	if len(catalog.InheritanceChildren(auth.Catalog, helper.Address())) != 0 {
 		return attributeRestoreBoundary()
 	}
-	delete(r.attributePairs.Teardowns, s)
-	delete(r.attributeConstructors, target)
+	delete(r.attributes.pairs.Teardowns, s)
+	delete(r.attributes.constructors, target)
 	return nil
 }

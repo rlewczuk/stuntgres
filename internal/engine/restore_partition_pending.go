@@ -13,10 +13,10 @@ func decodeRestorePendingDetach(r *restoreRun, comment string, _ parser.Position
 	if err != nil || !recognized {
 		return recognized, err
 	}
-	r.pendingDetaches = append(r.pendingDetaches, record)
+	r.partitions.pendingDetaches = append(r.partitions.pendingDetaches, record)
 	return true, nil
 }
 
 func finishRestorePendingDetaches(r *restoreRun, ctx context.Context, op *session.Operation) error {
-	return partitioncmds.ImportPendingDetaches(r.stage, ctx, op, r.pendingDetaches)
+	return partitioncmds.ImportPendingDetaches(r.stage, ctx, op, r.partitions.pendingDetaches)
 }

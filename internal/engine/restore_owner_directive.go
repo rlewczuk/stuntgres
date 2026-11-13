@@ -18,11 +18,11 @@ import (
 // beforeRestoreOwnerSnapshot moves the owner directive state into the
 // current statement and clears it, so it reaches only the next statement.
 func beforeRestoreOwnerSnapshot(r *restoreRun, _ *session.Operation, _ parser.Statement) (bool, error) {
-	r.cur.priorAuthorization, r.cur.ownerForCreate, r.cur.ownerPair = r.lastAuthorization, r.createOwner, r.pairedOwner
-	r.cur.typeOwnerPair = r.pairedTypeOwner
-	r.pairedTypeOwner = typedef.RestoredTypeOwner{}
-	r.lastAuthorization, r.createOwner = authorization.PrincipalRef{}, authorization.PrincipalRef{}
-	r.pairedOwner = table.RestoredInheritedOwner{}
+	r.cur.priorAuthorization, r.cur.ownerForCreate, r.cur.ownerPair = r.owners.lastAuthorization, r.owners.createOwner, r.owners.paired
+	r.cur.typeOwnerPair = r.owners.pairedType
+	r.owners.pairedType = typedef.RestoredTypeOwner{}
+	r.owners.lastAuthorization, r.owners.createOwner = authorization.PrincipalRef{}, authorization.PrincipalRef{}
+	r.owners.paired = table.RestoredInheritedOwner{}
 	return false, nil
 }
 
@@ -42,8 +42,8 @@ func afterRestoreOwnerDirective(r *restoreRun, op *session.Operation, stmt parse
 		return err
 	}
 	if actor.Superuser && r.cur.priorAuthorization != (authorization.PrincipalRef{}) && r.cur.priorAuthorization != actor.Ref {
-		r.createOwner = r.cur.priorAuthorization
+		r.owners.createOwner = r.cur.priorAuthorization
 	}
-	r.lastAuthorization = actor.Ref
+	r.owners.lastAuthorization = actor.Ref
 	return nil
 }

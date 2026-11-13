@@ -22,7 +22,7 @@ import (
 // beforeRestorePhysicalBoundary rejects a statement that interrupts a
 // physical NOT NULL repair sequence.
 func beforeRestorePhysicalBoundary(r *restoreRun, _ *session.Operation, stmt parser.Statement) (bool, error) {
-	if r.pairedPhysical != nil && !r.pairedPhysical.Admits(stmt) {
+	if r.physical.paired != nil && !r.physical.paired.Admits(stmt) {
 		return false, sqlstate.New("0A000", table.RestorePhysicalNotNullBoundary)
 	}
 	return false, nil
@@ -37,21 +37,21 @@ func beforeRestorePhysicalConstructor(r *restoreRun, op *session.Operation, stmt
 		return false, nil
 	}
 	var err error
-	r.cur.physicalConstructor, err = tablecmds.PreparePhysicalNotNullConstructor(r.stage, op, alteration, table.PhysicalNotNullFollowing(r.statements, r.cur.index), r.historicalRefs)
+	r.cur.physicalConstructor, err = tablecmds.PreparePhysicalNotNullConstructor(r.stage, op, alteration, table.PhysicalNotNullFollowing(r.statements, r.cur.index), r.history.refs)
 	if err != nil || r.cur.physicalConstructor != nil {
 		return false, err
 	}
-	r.cur.physicalConstructor, err = tablecmds.PrepareDeferredPhysicalPrimary(r.stage, op, alteration, r.deferredPhysical, r.historicalRefs)
+	r.cur.physicalConstructor, err = tablecmds.PrepareDeferredPhysicalPrimary(r.stage, op, alteration, r.physical.deferred, r.history.refs)
 	return false, err
 }
 
 // beforeRestoreDeferredPhysicalOwner keeps a deferred physical primary key
 // across one owner directive and drops it at any other statement.
 func beforeRestoreDeferredPhysicalOwner(r *restoreRun, _ *session.Operation, stmt parser.Statement) (bool, error) {
-	if directive, ok := stmt.(*parser.SessionAuthorization); ok && directive.OwnerDirective && !directive.Default && r.deferredPhysical != nil && !r.deferredPhysical.OwnerDirective {
-		r.deferredPhysical.OwnerDirective = true
+	if directive, ok := stmt.(*parser.SessionAuthorization); ok && directive.OwnerDirective && !directive.Default && r.physical.deferred != nil && !r.physical.deferred.OwnerDirective {
+		r.physical.deferred.OwnerDirective = true
 	} else {
-		r.deferredPhysical = nil
+		r.physical.deferred = nil
 	}
 	return false, nil
 }
@@ -70,33 +70,33 @@ func beforeRestorePhysicalIndexBase(r *restoreRun, _ *session.Operation, stmt pa
 // self-referencing foreign key (consuming the statement), or prepares a
 // competing unique constraint. Any other statement drops the provider.
 func beforeRestorePhysicalSelfForeignKey(r *restoreRun, op *session.Operation, stmt parser.Statement) (bool, error) {
-	if r.physicalForeignProvider == nil {
+	if r.physical.foreignKeyProvider == nil {
 		return false, nil
 	}
-	if directive, ok := stmt.(*parser.SessionAuthorization); ok && directive.OwnerDirective && !directive.Default && !r.physicalForeignProvider.OwnerDirective {
-		r.physicalForeignProvider.OwnerDirective = true
+	if directive, ok := stmt.(*parser.SessionAuthorization); ok && directive.OwnerDirective && !directive.Default && !r.physical.foreignKeyProvider.OwnerDirective {
+		r.physical.foreignKeyProvider.OwnerDirective = true
 		return false, nil
 	}
 	alteration, ok := stmt.(*parser.AlterTable)
 	if !ok {
-		r.physicalForeignProvider = nil
+		r.physical.foreignKeyProvider = nil
 		return false, nil
 	}
-	declaration, admitted, err := tablecmds.CapturePhysicalSelfForeignKey(r.stage, op, alteration, r.physicalForeignProvider, r.historicalRefs)
+	declaration, admitted, err := tablecmds.CapturePhysicalSelfForeignKey(r.stage, op, alteration, r.physical.foreignKeyProvider, r.history.refs)
 	if err != nil {
 		return false, err
 	}
 	if admitted {
-		delete(r.attributePairs.Constraints, alteration)
-		r.pendingForeignKeys = append(r.pendingForeignKeys, declaration)
+		delete(r.attributes.pairs.Constraints, alteration)
+		r.physical.pendingForeignKeys = append(r.physical.pendingForeignKeys, declaration)
 		return true, nil
 	}
-	r.cur.physicalConstructor, err = tablecmds.PreparePhysicalCompetingUnique(r.stage, op, alteration, r.physicalForeignProvider, r.historicalRefs)
+	r.cur.physicalConstructor, err = tablecmds.PreparePhysicalCompetingUnique(r.stage, op, alteration, r.physical.foreignKeyProvider, r.history.refs)
 	if err != nil {
 		return false, err
 	}
 	if r.cur.physicalConstructor == nil {
-		r.physicalForeignProvider = nil
+		r.physical.foreignKeyProvider = nil
 	}
 	return false, nil
 }
@@ -108,7 +108,7 @@ func afterRestorePhysicalConstructor(r *restoreRun, op *session.Operation, _ par
 		return nil
 	}
 	var err error
-	r.pairedPhysical, err = tablecmds.CapturePhysicalNotNullConstructor(r.stage, op, r.cur.physicalConstructor, r.physicalIndexes)
+	r.physical.paired, err = tablecmds.CapturePhysicalNotNullConstructor(r.stage, op, r.cur.physicalConstructor, r.physical.indexes)
 	return err
 }
 
@@ -116,16 +116,16 @@ func afterRestorePhysicalConstructor(r *restoreRun, op *session.Operation, _ par
 // following physical self-referencing foreign key may use.
 func afterRestorePhysicalForeignKeyProvider(r *restoreRun, op *session.Operation, stmt parser.Statement, _ control.Outcome) error {
 	alteration, ok := stmt.(*parser.AlterTable)
-	if !ok || len(alteration.Actions) != 1 || r.pairedPhysical != nil || (alteration.Actions[0].Action != parser.AddUnique && alteration.Actions[0].Action != parser.AddUsingIndex) {
+	if !ok || len(alteration.Actions) != 1 || r.physical.paired != nil || (alteration.Actions[0].Action != parser.AddUnique && alteration.Actions[0].Action != parser.AddUsingIndex) {
 		return nil
 	}
 	var err error
-	r.physicalForeignProvider, err = tablecmds.CapturePhysicalForeignKeyProvider(r.stage, op, alteration.Name, r.historicalRefs)
+	r.physical.foreignKeyProvider, err = tablecmds.CapturePhysicalForeignKeyProvider(r.stage, op, alteration.Name, r.history.refs)
 	if err != nil {
 		return err
 	}
-	if r.physicalForeignProvider != nil && r.cur.physicalConstructor != nil && r.cur.physicalConstructor.Competing {
-		r.physicalForeignProvider.Permuted = true
+	if r.physical.foreignKeyProvider != nil && r.cur.physicalConstructor != nil && r.cur.physicalConstructor.Competing {
+		r.physical.foreignKeyProvider.Permuted = true
 	}
 	return nil
 }
@@ -136,8 +136,8 @@ func afterRestorePhysicalImportIndex(r *restoreRun, _ *session.Operation, stmt p
 	if !ok {
 		return nil
 	}
-	if index := table.CapturePhysicalImportIndex(r.cur.physicalIndexBase, r.stage.CatalogRead(), r.stage.Catalog.Domain, creation, r.historicalRefs); index != nil {
-		r.physicalIndexes[index.Address()] = index
+	if index := table.CapturePhysicalImportIndex(r.cur.physicalIndexBase, r.stage.CatalogRead(), r.stage.Catalog.Domain, creation, r.history.refs); index != nil {
+		r.physical.indexes[index.Address()] = index
 	}
 	return nil
 }
@@ -152,7 +152,7 @@ func afterRestoreForeignKeys(r *restoreRun, _ *session.Operation, _ parser.State
 	if err := tablecmds.ResolveRestoredForeignKeyTargets(r.stage, &r.cur.pending); err != nil {
 		return err
 	}
-	r.pendingForeignKeys = append(r.pendingForeignKeys, r.cur.pending)
+	r.physical.pendingForeignKeys = append(r.physical.pendingForeignKeys, r.cur.pending)
 	return nil
 }
 
@@ -174,7 +174,7 @@ func afterRestoreDefault(r *restoreRun, op *session.Operation, stmt parser.State
 // finishRestorePhysicalBoundary rejects a script that ends inside a
 // physical NOT NULL repair sequence.
 func finishRestorePhysicalBoundary(r *restoreRun, _ context.Context, _ *session.Operation) error {
-	if r.pairedPhysical != nil {
+	if r.physical.paired != nil {
 		return sqlstate.New("0A000", table.RestorePhysicalNotNullBoundary)
 	}
 	return nil
@@ -182,9 +182,9 @@ func finishRestorePhysicalBoundary(r *restoreRun, _ context.Context, _ *session.
 
 // finishRestoreForeignKeys binds every captured foreign key.
 func finishRestoreForeignKeys(r *restoreRun, ctx context.Context, op *session.Operation) error {
-	modes := make([]stored.ForeignKeyModeReplay, 0, len(r.foreignKeyModes))
-	for _, entry := range r.foreignKeyModes {
+	modes := make([]stored.ForeignKeyModeReplay, 0, len(r.triggers.foreignKeyModes))
+	for _, entry := range r.triggers.foreignKeyModes {
 		modes = append(modes, entry.Record)
 	}
-	return tablecmds.BindRestoredForeignKeys(r.stage, ctx, op, r.pendingForeignKeys, modes, r.foreignKeySnapshotValid)
+	return tablecmds.BindRestoredForeignKeys(r.stage, ctx, op, r.physical.pendingForeignKeys, modes, r.triggers.foreignKeySnapshotValid)
 }

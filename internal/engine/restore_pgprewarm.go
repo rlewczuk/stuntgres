@@ -13,14 +13,14 @@ func decodeRestoreAuxiliaryForks(r *restoreRun, comment string, _ parser.Positio
 	if err != nil || !recognized {
 		return recognized, err
 	}
-	r.auxiliaryForks = append(r.auxiliaryForks, record)
+	r.statistics.auxiliaryForks = append(r.statistics.auxiliaryForks, record)
 	return true, nil
 }
 func finishRestoreAuxiliaryForks(r *restoreRun, ctx context.Context, op *session.Operation) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if len(r.auxiliaryForks) == 0 {
+	if len(r.statistics.auxiliaryForks) == 0 {
 		return nil
 	}
 	r.stage.Mu.Lock()
@@ -28,7 +28,7 @@ func finishRestoreAuxiliaryForks(r *restoreRun, ctx context.Context, op *session
 	if _, err := r.stage.AuthorizationLocked(op); err != nil {
 		return err
 	}
-	records, err := storage.RestoreAuxiliaryForkSnapshots(ctx, r.stage.Catalog.Current(), r.auxiliaryForks)
+	records, err := storage.RestoreAuxiliaryForkSnapshots(ctx, r.stage.Catalog.Current(), r.statistics.auxiliaryForks)
 	if err != nil {
 		return err
 	}

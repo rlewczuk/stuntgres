@@ -11,12 +11,17 @@ import (
 	"stuntgres/internal/parser"
 )
 
+type restorePLChecked struct {
+	records []routine.PositionedPLChecked
+	pairs   map[*parser.CreateFunction]routine.PLCheckedReplay
+}
+
 func decodeRestorePLChecked(r *restoreRun, comment string, position parser.Position) (bool, error) {
 	record, recognized, err := routine.DecodePLChecked(comment)
 	if err != nil || !recognized {
 		return recognized, err
 	}
-	r.plChecked = append(r.plChecked, routine.PositionedPLChecked{Record: record, End: position.Offset + len(comment)})
+	r.plChecked.records = append(r.plChecked.records, routine.PositionedPLChecked{Record: record, End: position.Offset + len(comment)})
 	return true, nil
 }
 
@@ -25,7 +30,7 @@ func prepareRestorePLChecked(r *restoreRun, op *session.Operation, statement par
 	if !ok {
 		return nil
 	}
-	record, paired := r.plCheckedPairs[create]
+	record, paired := r.plChecked.pairs[create]
 	if !paired {
 		return nil
 	}
@@ -54,18 +59,18 @@ func afterRestorePLChecked(r *restoreRun, _ *session.Operation, statement parser
 	if !ok {
 		return nil
 	}
-	if _, paired := r.plCheckedPairs[create]; !paired {
+	if _, paired := r.plChecked.pairs[create]; !paired {
 		return nil
 	}
 	if r.cur.plChecked == nil || !r.cur.plChecked.Consumed {
 		return fmt.Errorf("stuntgres: unconsumed checked PL replay metadata")
 	}
-	delete(r.plCheckedPairs, create)
+	delete(r.plChecked.pairs, create)
 	return nil
 }
 
 func finishRestorePLChecked(r *restoreRun, _ context.Context, _ *session.Operation) error {
-	if len(r.plCheckedPairs) != 0 {
+	if len(r.plChecked.pairs) != 0 {
 		return fmt.Errorf("stuntgres: unconsumed checked PL replay metadata")
 	}
 	return nil

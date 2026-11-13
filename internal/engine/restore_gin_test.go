@@ -50,7 +50,7 @@ func ginRestoreIdentityFixture(t *testing.T, incumbents int, routed bool) (*rest
 	}
 	core.OperationReplay(op).InsertAuthority = true
 	insertion := statement(t, "INSERT INTO public."+replayTable+" VALUES(1,'{2}')").(*parser.Insert)
-	r.ginRowPairs = map[*parser.Insert]index.GinDumpRow{insertion: {Schema: "public", Table: "gin_restore_rows", Ordinal: 1, ReplaySchema: "public", ReplayTable: replayTable}}
+	r.gin.rowPairs = map[*parser.Insert]index.GinDumpRow{insertion: {Schema: "public", Table: "gin_restore_rows", Ordinal: 1, ReplaySchema: "public", ReplayTable: replayTable}}
 	return r, op, insertion
 }
 
@@ -85,13 +85,13 @@ func TestGINMaintenanceRestoreIdentityCapture(t *testing.T) {
 			r, op, insertion := ginRestoreIdentityFixture(t, 0, routed)
 			seen := make(map[index.RowIdentity]bool)
 			for ordinal := 1; ordinal <= 3; ordinal++ {
-				record := r.ginRowPairs[insertion]
+				record := r.gin.rowPairs[insertion]
 				record.Ordinal = ordinal
-				r.ginRowPairs[insertion] = record
+				r.gin.rowPairs[insertion] = record
 				capture := ginRestoreIdentityExecute(t, r, op, insertion)
 				row, version, _ := capture.Identity()
 				identity := index.RowIdentity{Row: row, Version: version}
-				if seen[identity] || r.ginIdentities[[2]string{"public", "gin_restore_rows"}][ordinal] != identity {
+				if seen[identity] || r.gin.identities[[2]string{"public", "gin_restore_rows"}][ordinal] != identity {
 					t.Fatal("equal SQL rows lost distinct produced occurrence identities")
 				}
 				seen[identity] = true
@@ -171,7 +171,7 @@ func TestGINMaintenanceRestoreIdentityCapture(t *testing.T) {
 			key := [2]string{"public", "gin_restore_rows"}
 			var hookError error
 			allocations := testing.AllocsPerRun(100, func() {
-				delete(r.ginIdentities[key], 1)
+				delete(r.gin.identities[key], 1)
 				if err := prepareRestoreGinRow(r, op, insertion); err != nil {
 					hookError = err
 					return
@@ -279,9 +279,9 @@ func TestGINMaintenanceRestoreIdentityAtomic(t *testing.T) {
 				if err := afterRestoreGinRow(r, op, insertion, outcome); err != nil {
 					t.Fatal(err)
 				}
-				record := r.ginRowPairs[insertion]
+				record := r.gin.rowPairs[insertion]
 				record.Ordinal++
-				r.ginRowPairs[insertion] = record
+				r.gin.rowPairs[insertion] = record
 			}
 			if failure == "wrong-statement" {
 				r.cur.ginInsert.Statement = statement(t, "INSERT INTO public.gin_restore_rows VALUES(1,'{2}')").(*parser.Insert)

@@ -79,7 +79,7 @@ func testIsnRestoreOwnerReplay(t *testing.T, family string, slot int) {
 			if tc.change != nil {
 				tc.change(raw, &captured)
 			}
-			run := &restoreRun{stage: e, extensionOwners: []extension.OwnerRecord{captured}}
+			run := &restoreRun{stage: e, extensions: restoreExtensions{owners: []extension.OwnerRecord{captured}}}
 			err := admitRestoreAlterOwner(run, op, raw)
 			if (err == nil) != tc.valid {
 				t.Fatalf("admission error = %v, want valid %v", err, tc.valid)

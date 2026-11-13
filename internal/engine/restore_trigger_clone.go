@@ -15,7 +15,7 @@ func decodeRestoreTriggerClone(r *restoreRun, comment string, position parser.Po
 	if err != nil || !recognized {
 		return recognized, err
 	}
-	r.triggerClones = append(r.triggerClones, stored.PositionedTriggerClone{Record: record, End: position.Offset + len(comment)})
+	r.triggers.clones = append(r.triggers.clones, stored.PositionedTriggerClone{Record: record, End: position.Offset + len(comment)})
 	return true, nil
 }
 
@@ -24,10 +24,10 @@ func afterRestoreTriggerClone(r *restoreRun, op *session.Operation, stmt parser.
 	if !ok {
 		return nil
 	}
-	if err := viewcmds.CheckRestoredTriggerCloneCreate(r.stage, op, trigger, r.triggerCloneCaptures); err != nil {
+	if err := viewcmds.CheckRestoredTriggerCloneCreate(r.stage, op, trigger, r.triggers.cloneCaptures); err != nil {
 		return err
 	}
-	record, paired := r.triggerClonePairs[trigger]
+	record, paired := r.triggers.clonePairs[trigger]
 	if !paired {
 		return nil
 	}
@@ -35,10 +35,10 @@ func afterRestoreTriggerClone(r *restoreRun, op *session.Operation, stmt parser.
 	if err != nil {
 		return err
 	}
-	r.triggerCloneCaptures = append(r.triggerCloneCaptures, capture)
+	r.triggers.cloneCaptures = append(r.triggers.cloneCaptures, capture)
 	return nil
 }
 
 func finishRestoreTriggerClones(r *restoreRun, ctx context.Context, op *session.Operation) error {
-	return viewcmds.ImportTriggerCloneLinks(r.stage, ctx, op, r.triggerCloneCaptures)
+	return viewcmds.ImportTriggerCloneLinks(r.stage, ctx, op, r.triggers.cloneCaptures)
 }

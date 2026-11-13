@@ -67,9 +67,9 @@ func TestRestoreSepgsqlRetiredColumns(t *testing.T) {
 				t.Fatal("fixture did not produce a genuine unlabeled tombstone")
 			}
 			record := control.SepgsqlRetiredColumnLabel{Schema: "public", Relation: tc.relation, Attribute: tc.attribute, Label: tc.label}
-			r.sepgsqlRequirement = &control.SepgsqlRequirement{ID: policy.ID(), Version: policy.Version(), Database: e.DatabaseName, RetiredColumns: []control.SepgsqlRetiredColumnLabel{record}}
+			r.sepgsql.requirement = &control.SepgsqlRequirement{ID: policy.ID(), Version: policy.Version(), Database: e.DatabaseName, RetiredColumns: []control.SepgsqlRetiredColumnLabel{record}}
 			if tc.duplicate {
-				r.sepgsqlRequirement.RetiredColumns = append(r.sepgsqlRequirement.RetiredColumns, record)
+				r.sepgsql.requirement.RetiredColumns = append(r.sepgsql.requirement.RetiredColumns, record)
 			}
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()

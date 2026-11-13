@@ -25,7 +25,7 @@ func attributeRestoreBoundary() error {
 // The caller holds stage.Mu. Literal names supplement, never replace, the fresh
 // constructor's destination-owned reference and current catalog lifetime.
 func (r *restoreRun) attributeRelationLocked(auth core.AuthorizationView, target control.AttributeDropTarget) (*catalog.Relation, error) {
-	ref, ok := r.attributeConstructors[target]
+	ref, ok := r.attributes.constructors[target]
 	if !ok || ref.Domain() != r.stage.Catalog.Domain || ref.Epoch != auth.Catalog.Epoch() {
 		return nil, attributeRestoreBoundary()
 	}
@@ -46,7 +46,7 @@ func attributeMemberMatches(d *catalog.Relation, m control.AttributeMember, name
 }
 
 func (r *restoreRun) admitAttributeRetirement(op *session.Operation, s *parser.AlterTable) error {
-	pair, ok := r.attributePairs.Drops[s]
+	pair, ok := r.attributes.pairs.Drops[s]
 	if !ok || len(s.Actions) != 1 || s.Actions[0].Column.Text != pair.Column || s.Only == pair.Recursive {
 		return attributeRestoreBoundary()
 	}
@@ -128,13 +128,13 @@ func (r *restoreRun) admitAttributeRetirement(op *session.Operation, s *parser.A
 	// The exact fresh constructor and inert retirement closure above grant
 	// destination lookup only; ordinary ALTER still enforces ownership.
 	r.cur.attributeConstruction = true
-	delete(r.attributePairs.Drops, s)
+	delete(r.attributes.pairs.Drops, s)
 	return nil // Ordinary isolated DDL owns all dependency checks and publication.
 }
 
 func (r *restoreRun) admitAttributeDefinition(op *session.Operation, s *parser.AlterTable) error {
-	add, adding := r.attributePairs.Adds[s]
-	target, constraint := r.attributePairs.Constraints[s]
+	add, adding := r.attributes.pairs.Adds[s]
+	target, constraint := r.attributes.pairs.Constraints[s]
 	if adding {
 		target = add.Target
 	}
@@ -168,9 +168,9 @@ func (r *restoreRun) admitAttributeDefinition(op *session.Operation, s *parser.A
 	r.cur.attributeConstruction = true
 	if adding {
 		r.cur.attributeAdd = &add
-		delete(r.attributePairs.Adds, s)
+		delete(r.attributes.pairs.Adds, s)
 	} else {
-		delete(r.attributePairs.Constraints, s)
+		delete(r.attributes.pairs.Constraints, s)
 	}
 	return nil
 }
@@ -182,11 +182,11 @@ func beforeRestoreAttributeForeignKey(r *restoreRun, op *session.Operation, stmt
 	if !ok || len(s.Actions) != 1 || s.Actions[0].Action != parser.AddForeignKey {
 		return false, nil
 	}
-	target, paired := r.attributePairs.Constraints[s]
+	target, paired := r.attributes.pairs.Constraints[s]
 	if !paired {
 		return false, nil
 	}
-	if r.physicalForeignProvider != nil || r.cur.physicalConstructor != nil {
+	if r.physical.foreignKeyProvider != nil || r.cur.physicalConstructor != nil {
 		return false, nil
 	}
 	if err := control.CheckAttributeDefinition(s); err != nil {
@@ -216,8 +216,8 @@ func beforeRestoreAttributeForeignKey(r *restoreRun, op *session.Operation, stmt
 	if err := tablecmds.ResolveRestoredForeignKeyTargets(e, &pending); err != nil {
 		return false, err
 	}
-	r.pendingForeignKeys = append(r.pendingForeignKeys, pending)
-	delete(r.attributePairs.Constraints, s)
+	r.physical.pendingForeignKeys = append(r.physical.pendingForeignKeys, pending)
+	delete(r.attributes.pairs.Constraints, s)
 	return true, nil
 }
 
@@ -229,15 +229,15 @@ func afterRestoreAttributeConstructor(r *restoreRun, _ *session.Operation, stmt 
 	if !ok {
 		return nil
 	}
-	target, paired := r.attributePairs.Creates[creation]
+	target, paired := r.attributes.pairs.Creates[creation]
 	if !paired {
 		return nil
 	}
 	if outcome.Created == (ids.ObjectRef{}) {
 		return attributeRestoreBoundary()
 	}
-	r.attributeConstructors[target] = outcome.Created
-	delete(r.attributePairs.Creates, creation)
+	r.attributes.constructors[target] = outcome.Created
+	delete(r.attributes.pairs.Creates, creation)
 	return nil
 }
 
@@ -245,7 +245,7 @@ func (r *restoreRun) admitForeignAttributeOptions(op *session.Operation, s *pars
 	boundary := func() error {
 		return sqlstate.New("0A000", "restore accepts only paired generated foreign column options")
 	}
-	pair, paired := r.attributePairs.ForeignOptions[s]
+	pair, paired := r.attributes.pairs.ForeignOptions[s]
 	action := control.ForeignAttributeOptions(s)
 	if !paired || action == nil || action.Column.Text != pair.Column ||
 		s.Name.Parts[0].Text != pair.Target.Schema || s.Name.Parts[1].Text != pair.Target.Table {
@@ -272,7 +272,7 @@ func (r *restoreRun) admitForeignAttributeOptions(op *session.Operation, s *pars
 	if slot < 0 || d.Columns[slot].Name != pair.Column || len(d.Foreign.Columns[pair.Number]) != 0 {
 		return boundary()
 	}
-	delete(r.attributePairs.ForeignOptions, s)
+	delete(r.attributes.pairs.ForeignOptions, s)
 	// This grants admission only. The original statement still runs ordinary
 	// foreign target/owner admission and the actual current provider validator.
 	return nil
@@ -287,7 +287,7 @@ func afterRestoreAttributeDefinition(r *restoreRun, _ *session.Operation, stmt p
 	column := s.Actions[0].Definition
 	view := r.stage.CatalogRead()
 	for i, member := range pair.Participants {
-		ref, ok := r.attributeConstructors[member.Target]
+		ref, ok := r.attributes.constructors[member.Target]
 		if !ok {
 			return attributeRestoreBoundary()
 		}
@@ -299,14 +299,14 @@ func afterRestoreAttributeDefinition(r *restoreRun, _ *session.Operation, stmt p
 		if i == 0 {
 			creation.Elements = []parser.TableElement{{Column: column}}
 		}
-		table.CaptureRestoredPlaceholders(view, ref, creation, r.placeholderOrigins)
-		table.CaptureHistoricalRelation(view, ref, r.historicalAuthority.Facts)
+		table.CaptureRestoredPlaceholders(view, ref, creation, r.history.placeholderOrigins)
+		table.CaptureHistoricalRelation(view, ref, r.history.authority.Facts)
 	}
 	return nil
 }
 
 func finishRestoreAttributeRetirements(r *restoreRun, _ context.Context, _ *session.Operation) error {
-	if len(r.attributePairs.Drops)+len(r.attributePairs.Adds)+len(r.attributePairs.Constraints)+len(r.attributePairs.Creates)+len(r.attributePairs.Detaches)+len(r.attributePairs.Teardowns)+len(r.attributePairs.ForeignOptions) != 0 {
+	if len(r.attributes.pairs.Drops)+len(r.attributes.pairs.Adds)+len(r.attributes.pairs.Constraints)+len(r.attributes.pairs.Creates)+len(r.attributes.pairs.Detaches)+len(r.attributes.pairs.Teardowns)+len(r.attributes.pairs.ForeignOptions) != 0 {
 		return sqlstate.New("0A000", "restore has unconsumed generated attribute constructors")
 	}
 	return nil

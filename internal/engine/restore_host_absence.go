@@ -26,15 +26,15 @@ func decodeRestoreHostAbsences(r *restoreRun, comment string, position parser.Po
 	if err != nil || !recognized {
 		return recognized, err
 	}
-	if r.hostAbsences != nil {
+	if r.prerequisites.hostAbsences != nil {
 		return true, fmt.Errorf("stuntgres: duplicate host pair absence boundary")
 	}
-	r.hostAbsences = &hostAbsenceState{record: record, end: position.Offset + len(comment)}
+	r.prerequisites.hostAbsences = &hostAbsenceState{record: record, end: position.Offset + len(comment)}
 	return true, nil
 }
 func pairRestoreHostAbsences(r *restoreRun) error {
-	record := r.hostAbsences
-	if len(r.hostRequirements) == 0 {
+	record := r.prerequisites.hostAbsences
+	if len(r.prerequisites.hostRequirements) == 0 {
 		if record != nil {
 			return fmt.Errorf("stuntgres: orphan host pair absence boundary")
 		}
@@ -46,7 +46,7 @@ func pairRestoreHostAbsences(r *restoreRun) error {
 	// SessionAuthorization has no source position. Reuse the ordinary parser on
 	// this complete prefix to pair the one native comment to its exact next AST;
 	// no alternate SQL scanner, binder or authority is introduced.
-	prefix, err := parser.ParseWithOptions(r.source[:record.end], parser.Options{Context: r.hostContext, StandardConformingStrings: true})
+	prefix, err := parser.ParseWithOptions(r.source[:record.end], parser.Options{Context: r.prerequisites.hostContext, StandardConformingStrings: true})
 	if err != nil {
 		return err
 	}
@@ -60,7 +60,7 @@ func pairRestoreHostAbsences(r *restoreRun) error {
 	}
 	record.boundary = directive
 	for _, absence := range record.record.Pairs {
-		if !r.hostRequirements[absence.Provider] {
+		if !r.prerequisites.hostRequirements[absence.Provider] {
 			return fmt.Errorf("stuntgres: host pair absence lacks provider prerequisite")
 		}
 		found := false
@@ -78,7 +78,7 @@ func pairRestoreHostAbsences(r *restoreRun) error {
 	return nil
 }
 func afterRestoreHostAbsences(r *restoreRun, op *session.Operation, statement parser.Statement, _ control.Outcome) error {
-	record := r.hostAbsences
+	record := r.prerequisites.hostAbsences
 	if record == nil || record.boundary != statement {
 		return nil
 	}
@@ -168,6 +168,6 @@ func afterRestoreHostAbsences(r *restoreRun, op *session.Operation, statement pa
 	record.applied = true
 	// This is an administrative native metadata boundary, not an ordinary
 	// owner-constructor pair for the following user declaration.
-	r.createOwner = authorization.PrincipalRef{}
+	r.owners.createOwner = authorization.PrincipalRef{}
 	return nil
 }

@@ -19,18 +19,25 @@ import (
 	"stuntgres/internal/util"
 )
 
+type restoreGin struct {
+	indexes    []index.GinDumpIndex
+	rows       []index.PositionedGinRow
+	rowPairs   map[*parser.Insert]index.GinDumpRow
+	identities map[[2]string]map[int]index.RowIdentity
+}
+
 func decodeRestoreGin(r *restoreRun, comment string, pos parser.Position) (bool, error) {
 	record, found, err := index.DecodeGinIndex(comment)
 	if found {
 		if err == nil {
-			r.ginIndexes = append(r.ginIndexes, record)
+			r.gin.indexes = append(r.gin.indexes, record)
 		}
 		return true, err
 	}
 	row, found, err := index.DecodeGinRow(comment)
 	if found {
 		if err == nil {
-			r.ginRows = append(r.ginRows, index.PositionedGinRow{Record: row, End: pos.Offset + len(comment)})
+			r.gin.rows = append(r.gin.rows, index.PositionedGinRow{Record: row, End: pos.Offset + len(comment)})
 		}
 		return true, err
 	}
@@ -56,7 +63,7 @@ func prepareRestoreGinRow(r *restoreRun, op *session.Operation, statement parser
 	if !ok {
 		return nil
 	}
-	record, ok := r.ginRowPairs[insertion]
+	record, ok := r.gin.rowPairs[insertion]
 	if !ok {
 		return nil
 	}
@@ -84,7 +91,7 @@ func afterRestoreGinRow(r *restoreRun, op *session.Operation, statement parser.S
 	if !ok {
 		return nil
 	}
-	record, ok := r.ginRowPairs[insertion]
+	record, ok := r.gin.rowPairs[insertion]
 	if !ok {
 		return nil
 	}
@@ -105,14 +112,14 @@ func afterRestoreGinRow(r *restoreRun, op *session.Operation, statement parser.S
 		return fmt.Errorf("stuntgres: native GIN row did not produce one destination identity")
 	}
 	identity := index.RowIdentity{Row: row, Version: version}
-	if r.ginIdentities == nil {
-		r.ginIdentities = make(map[[2]string]map[int]index.RowIdentity)
+	if r.gin.identities == nil {
+		r.gin.identities = make(map[[2]string]map[int]index.RowIdentity)
 	}
 	key := [2]string{record.Schema, record.Table}
-	rows := r.ginIdentities[key]
+	rows := r.gin.identities[key]
 	if rows == nil {
 		rows = make(map[int]index.RowIdentity)
-		r.ginIdentities[key] = rows
+		r.gin.identities[key] = rows
 	}
 	if _, exists := rows[record.Ordinal]; exists {
 		return fmt.Errorf("stuntgres: duplicate native GIN row ordinal")
@@ -121,7 +128,7 @@ func afterRestoreGinRow(r *restoreRun, op *session.Operation, statement parser.S
 	return op.Context().Err()
 }
 func finishRestoreGin(r *restoreRun, ctx context.Context, op *session.Operation) error {
-	if len(r.ginIndexes) == 0 && len(r.ginRows) == 0 {
+	if len(r.gin.indexes) == 0 && len(r.gin.rows) == 0 {
 		return ctx.Err()
 	}
 	if err := ctx.Err(); err != nil {
@@ -132,10 +139,10 @@ func finishRestoreGin(r *restoreRun, ctx context.Context, op *session.Operation)
 	roots, stores, frontier := r.stage.Storage.IndexRoots, r.stage.Storage.Relations, r.stage.Visibility.CommitSeq()
 	r.stage.Mu.Unlock()
 	next := maps.Clone(roots)
-	seen := make(map[ids.ObjectAddress]bool, len(r.ginIndexes))
+	seen := make(map[ids.ObjectAddress]bool, len(r.gin.indexes))
 	parents := make(map[[2]string]bool)
 	var rebuiltParents map[ids.ObjectAddress]bool
-	for _, record := range r.ginIndexes {
+	for _, record := range r.gin.indexes {
 		target := ginRestoreRelation(view, record.Schema, record.Name)
 		parent := ginRestoreRelation(view, record.ParentSchema, record.Parent)
 		if target == nil || parent == nil || target.SQLIndex == nil || target.SQLIndex.Method != catalog.GinMethod || target.SQLIndex.Parent != parent.Address() || seen[target.Address()] {
@@ -144,7 +151,7 @@ func finishRestoreGin(r *restoreRun, ctx context.Context, op *session.Operation)
 		seen[target.Address()] = true
 		key := [2]string{record.ParentSchema, record.Parent}
 		parents[key] = true
-		rows := r.ginIdentities[key]
+		rows := r.gin.identities[key]
 		store := stores[parent.Address()]
 		if store == nil {
 			return fmt.Errorf("stuntgres: missing native GIN parent storage")
@@ -206,7 +213,7 @@ func finishRestoreGin(r *restoreRun, ctx context.Context, op *session.Operation)
 			return fmt.Errorf("stuntgres: missing native GIN split record")
 		}
 	}
-	for parent := range r.ginIdentities {
+	for parent := range r.gin.identities {
 		if !parents[parent] {
 			return fmt.Errorf("stuntgres: native GIN row inventory without index")
 		}

@@ -22,16 +22,16 @@ func decodeRestoreExternalRequirement(r *restoreRun, comment string, _ parser.Po
 		return recognized, err
 	}
 	key := externalRequirementKey{required.Kind, required.Handler}
-	if r.externalRequirements[key] {
+	if r.prerequisites.externalRequirements[key] {
 		return true, errors.New("stuntgres: duplicate external SQL prerequisite")
 	}
 	if err := r.stage.Foreign.ValidateExternalRequirement(required); err != nil {
 		return true, err
 	}
-	if r.externalRequirements == nil {
-		r.externalRequirements = make(map[externalRequirementKey]bool)
+	if r.prerequisites.externalRequirements == nil {
+		r.prerequisites.externalRequirements = make(map[externalRequirementKey]bool)
 	}
-	r.externalRequirements[key] = true
+	r.prerequisites.externalRequirements[key] = true
 	return true, nil
 }
 
@@ -42,7 +42,7 @@ func finishRestoreExternalRequirements(r *restoreRun, ctx context.Context, _ *se
 	for _, d := range r.stage.Catalog.State.Descriptors() {
 		if installation, installed := catalog.OriginInstallation(d); installed &&
 			(installation.Provider == "dblink" || installation.Provider == "postgres_fdw") &&
-			!r.externalRequirements[externalRequirementKey{kind: installation.Provider}] {
+			!r.prerequisites.externalRequirements[externalRequirementKey{kind: installation.Provider}] {
 			return errors.New("stuntgres: missing " + installation.Provider + " external SQL prerequisite")
 		}
 		wrapper, ok := d.(*catalog.ForeignObject)
@@ -50,7 +50,7 @@ func finishRestoreExternalRequirements(r *restoreRun, ctx context.Context, _ *se
 			continue
 		}
 		p := r.stage.Catalog.State.MustProcedure(wrapper.Handler)
-		if p.Foreign != nil && p.Foreign.ExternalProvider != nil && !r.externalRequirements[externalRequirementKey{kind: "handler", handler: p.Foreign.Name}] {
+		if p.Foreign != nil && p.Foreign.ExternalProvider != nil && !r.prerequisites.externalRequirements[externalRequirementKey{kind: "handler", handler: p.Foreign.Name}] {
 			return errors.New("stuntgres: missing external SQL prerequisite")
 		}
 	}

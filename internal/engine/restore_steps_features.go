@@ -24,6 +24,18 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
+type restoreMatviews struct {
+	snapshots []view.MaterializedSnapshot
+}
+
+type restoreDomains struct {
+	// Records decoded from the script's line comments.
+	replays      []typedef.PositionedDomainReplay
+	replayPairs  map[*parser.Insert]typedef.DomainReplayRecord
+	defaults     []typedef.PositionedDomainDefault
+	defaultPairs map[*parser.CreateDomain]typedef.DomainDefaultSnapshot
+}
+
 // Restore hook entries owned by the type, extension, view, partition and
 // routine features. Each calls the feature's existing method.
 
@@ -34,7 +46,7 @@ func decodeRestoreDomainReplay(r *restoreRun, comment string, position parser.Po
 	if err != nil || !recognized {
 		return false, err
 	}
-	r.domainReplays = append(r.domainReplays, typedef.PositionedDomainReplay{Record: record, End: position.Offset + len(comment)})
+	r.domains.replays = append(r.domains.replays, typedef.PositionedDomainReplay{Record: record, End: position.Offset + len(comment)})
 	return true, nil
 }
 
@@ -43,7 +55,7 @@ func decodeRestoreDomainDefault(r *restoreRun, comment string, position parser.P
 	if err != nil || !recognized {
 		return false, err
 	}
-	r.domainDefaults = append(r.domainDefaults, typedef.PositionedDomainDefault{Record: record, End: position.Offset + len(comment)})
+	r.domains.defaults = append(r.domains.defaults, typedef.PositionedDomainDefault{Record: record, End: position.Offset + len(comment)})
 	return true, nil
 }
 
@@ -53,7 +65,7 @@ func decodeRestoreExtensionOwners(r *restoreRun, comment string, _ parser.Positi
 	if err != nil || !recognized {
 		return false, err
 	}
-	r.extensionOwners = append(r.extensionOwners, record)
+	r.extensions.owners = append(r.extensions.owners, record)
 	return true, nil
 }
 
@@ -63,7 +75,7 @@ func decodeRestoreMaterializedSnapshot(r *restoreRun, comment string, _ parser.P
 	if err != nil || !recognized {
 		return false, err
 	}
-	r.snapshots = append(r.snapshots, record)
+	r.matviews.snapshots = append(r.matviews.snapshots, record)
 	return true, nil
 }
 
@@ -104,13 +116,13 @@ func prepareRestorePartitionUnique(r *restoreRun, op *session.Operation, stmt pa
 
 func prepareRestorePartitionTeardown(r *restoreRun, op *session.Operation, stmt parser.Statement) error {
 	if alteration, ok := stmt.(*parser.AlterTable); ok {
-		return partitioncmds.PreparePartitionReplayExtension(r.stage, op, alteration, r.partitionTeardowns)
+		return partitioncmds.PreparePartitionReplayExtension(r.stage, op, alteration, r.partitions.teardowns)
 	}
 	return nil
 }
 
 func afterRestorePartitionTeardown(r *restoreRun, op *session.Operation, stmt parser.Statement, _ control.Outcome) error {
-	return partitioncmds.CapturePartitionReplayAfter(r.stage, op, stmt, r.partitionTeardowns)
+	return partitioncmds.CapturePartitionReplayAfter(r.stage, op, stmt, r.partitions.teardowns)
 }
 
 // afterRestoreTypeOwner pairs a domain or genuine range created under an owner
@@ -129,46 +141,46 @@ func afterRestoreTypeOwner(r *restoreRun, op *session.Operation, stmt parser.Sta
 		return nil
 	}
 	var err error
-	r.pairedTypeOwner, err = typecmds.CaptureRestoredTypeOwner(r.stage, op, outcome.Created, r.cur.ownerForCreate, kind)
+	r.owners.pairedType, err = typecmds.CaptureRestoredTypeOwner(r.stage, op, outcome.Created, r.cur.ownerForCreate, kind)
 	return err
 }
 
 // finishRestoreExtensionOwners imports the decoded extension owners.
 func finishRestoreExtensionOwners(r *restoreRun, ctx context.Context, op *session.Operation) error {
-	return schemacmds.ImportExtensionOwners(r.stage, ctx, op, r.extensionOwners)
+	return schemacmds.ImportExtensionOwners(r.stage, ctx, op, r.extensions.owners)
 }
 
 // finishRestoreMaterializedSnapshots populates materialized views from the
 // decoded snapshots.
 func finishRestoreMaterializedSnapshots(r *restoreRun, ctx context.Context, op *session.Operation) error {
-	produced, err := viewcmds.ImportMaterializedSnapshots(r.stage, ctx, op, r.snapshots)
+	produced, err := viewcmds.ImportMaterializedSnapshots(r.stage, ctx, op, r.matviews.snapshots)
 	if err != nil {
 		return err
 	}
-	if len(r.ginIndexes) == 0 {
+	if len(r.gin.indexes) == 0 {
 		return nil
 	}
-	for _, record := range r.ginIndexes {
+	for _, record := range r.gin.indexes {
 		parent := ginRestoreRelation(r.stage.Catalog.Current(), record.ParentSchema, record.Parent)
 		if parent == nil || parent.RelationKind != catalog.MaterializedViewRelation {
 			continue
 		}
 		key := [2]string{record.ParentSchema, record.Parent}
-		if _, seen := r.ginIdentities[key]; seen {
+		if _, seen := r.gin.identities[key]; seen {
 			continue
 		}
 		rows, ok := produced[parent.Address()]
 		if !ok {
 			return fmt.Errorf("stuntgres: missing native GIN materialized row transport")
 		}
-		if r.ginIdentities == nil {
-			r.ginIdentities = make(map[[2]string]map[int]index.RowIdentity)
+		if r.gin.identities == nil {
+			r.gin.identities = make(map[[2]string]map[int]index.RowIdentity)
 		}
 		ordinals := make(map[int]index.RowIdentity, len(rows))
 		for i, row := range rows {
 			ordinals[i+1] = row
 		}
-		r.ginIdentities[key] = ordinals
+		r.gin.identities[key] = ordinals
 	}
 	return nil
 }

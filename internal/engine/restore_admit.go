@@ -192,13 +192,13 @@ func admitRestoreInstalledTypeOwner(r *restoreRun, op *session.Operation, s *par
 	if origin == nil || !origin.Valid(typ.Address()) {
 		return reject()
 	}
-	if !r.extensionOwnerReplayValidated {
-		if err := extension.ValidateOwnerReplay(op.Context(), auth.Catalog, auth.Roles, r.extensionOwners); err != nil {
+	if !r.extensions.ownerReplayValidated {
+		if err := extension.ValidateOwnerReplay(op.Context(), auth.Catalog, auth.Roles, r.extensions.owners); err != nil {
 			return err
 		}
-		r.extensionOwnerReplayValidated = true
+		r.extensions.ownerReplayValidated = true
 	}
-	for _, record := range r.extensionOwners {
+	for _, record := range r.extensions.owners {
 		if record.Name != origin.Installation.Provider {
 			continue
 		}
@@ -263,24 +263,24 @@ func admitRestoreAlterTable(r *restoreRun, op *session.Operation, s *parser.Alte
 	if len(s.Actions) == 1 && s.Actions[0].Action == parser.DropColumn {
 		return r.admitAttributeRetirement(op, s)
 	}
-	if _, paired := r.attributePairs.Detaches[s]; paired {
+	if _, paired := r.attributes.pairs.Detaches[s]; paired {
 		return r.admitAttributeHelperDetach(op, s)
 	}
 	if r.cur.physicalConstructor != nil || access.RowSecurityActions(s.Actions) {
-		delete(r.attributePairs.Constraints, s)
+		delete(r.attributes.pairs.Constraints, s)
 		return nil
 	}
-	if _, paired := r.attributePairs.Adds[s]; paired {
+	if _, paired := r.attributes.pairs.Adds[s]; paired {
 		return r.admitAttributeDefinition(op, s)
 	}
-	if _, paired := r.attributePairs.Constraints[s]; paired {
+	if _, paired := r.attributes.pairs.Constraints[s]; paired {
 		return r.admitAttributeDefinition(op, s)
 	}
 	if len(s.Actions) == 1 && s.Actions[0].Action == parser.SetRelationOptions && !s.IfExists && !s.Only && len(s.Name.Parts) == 2 {
 		return nil // Execution uses the ordinary bounded validator and private stage.
 	}
 	if len(s.Actions) == 1 && s.Actions[0].Action == parser.AddCheck && s.Actions[0].Check != nil && !s.Actions[0].Check.NotValid {
-		return partitioncmds.RestoreCheck(r.stage, op, s, r.generationRepairs)
+		return partitioncmds.RestoreCheck(r.stage, op, s, r.history.generationRepairs)
 	}
 	return table.RestoreAlterConstraints(s)
 }
@@ -296,20 +296,20 @@ func admitRestoreDetachPartition(r *restoreRun, op *session.Operation, s *parser
 		return err
 	}
 	if record.Target.Domain() != nil {
-		r.partitionTeardowns[record.Target.Address] = record
+		r.partitions.teardowns[record.Target.Address] = record
 	}
 	return nil
 }
 
 // admitRestoreDropTable admits only a generated partition replay teardown.
 func admitRestoreDropTable(r *restoreRun, op *session.Operation, s *parser.DropTable) error {
-	if _, paired := r.attributePairs.Teardowns[s]; paired {
+	if _, paired := r.attributes.pairs.Teardowns[s]; paired {
 		return r.admitAttributeHelperTeardown(op, s)
 	}
 	if s.IfExists || s.Mode != parser.DropRestrict || len(s.Names) != 1 || len(s.Names[0].Parts) != 2 || !strings.HasPrefix(s.Names[0].Parts[1].Text, partition.ReplayStem) {
 		return sqlstate.New("0A000", "restore accepts only generated empty partition replay teardown")
 	}
-	return partitioncmds.ValidatePartitionReplayTeardown(r.stage, op, s.Names[0], r.partitionTeardowns)
+	return partitioncmds.ValidatePartitionReplayTeardown(r.stage, op, s.Names[0], r.partitions.teardowns)
 }
 
 // admitRestoreAlterSequence admits OWNED BY, or an identity configuration
@@ -332,7 +332,7 @@ func admitRestoreSessionAuthorization(r *restoreRun, _ *session.Operation, s *pa
 			_, pairedCreation = r.statements[next].(*parser.CreateTable)
 		}
 		if !pairedCreation {
-			r.generationRepairs = nil
+			r.history.generationRepairs = nil
 		}
 	}
 	if !s.OwnerDirective && !s.Default {
@@ -371,7 +371,7 @@ func replayRestoreCatalogUpdate(r *restoreRun, op *session.Operation, s *parser.
 		return restoreObjectACL(r.stage, op, s)
 	}
 	if table.RestoreCatalogName(s.Name, "pg_constraint") {
-		err = partitioncmds.RestoreRetiredConstraint(r.stage, op, s, r.historicalAuthority)
+		err = partitioncmds.RestoreRetiredConstraint(r.stage, op, s, r.history.authority)
 	} else {
 		err = tablecmds.RestoreAttributeRank(r.stage, op, s)
 	}
@@ -382,20 +382,20 @@ func replayRestoreCatalogUpdate(r *restoreRun, op *session.Operation, s *parser.
 // last one hands its relation to a foreign key provider and may defer a
 // primary key.
 func replayRestorePhysicalNotNull(r *restoreRun, op *session.Operation, s *parser.Delete) error {
-	if err := tablecmds.RestorePhysicalNotNull(r.stage, op, s, r.pairedPhysical); err != nil {
+	if err := tablecmds.RestorePhysicalNotNull(r.stage, op, s, r.physical.paired); err != nil {
 		return err
 	}
-	if r.pairedPhysical.Position == len(r.pairedPhysical.Repairs) {
+	if r.physical.paired.Position == len(r.physical.paired.Repairs) {
 		var err error
-		r.physicalForeignProvider, err = tablecmds.CapturePhysicalForeignKeyProvider(r.stage, op, r.pairedPhysical.Repairs[0].Relation, r.historicalRefs)
+		r.physical.foreignKeyProvider, err = tablecmds.CapturePhysicalForeignKeyProvider(r.stage, op, r.physical.paired.Repairs[0].Relation, r.history.refs)
 		if err != nil {
 			return err
 		}
-		if r.pairedPhysical.Primary == nil {
-			r.deferredPhysical = r.pairedPhysical
-			r.deferredPhysical.OwnerDirective = false
+		if r.physical.paired.Primary == nil {
+			r.physical.deferred = r.physical.paired
+			r.physical.deferred.OwnerDirective = false
 		}
-		r.pairedPhysical = nil
+		r.physical.paired = nil
 	}
 	return nil
 }

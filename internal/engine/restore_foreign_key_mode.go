@@ -10,7 +10,7 @@ func decodeRestoreForeignKeyMode(r *restoreRun, comment string, position parser.
 	if err != nil || !recognized {
 		return recognized, err
 	}
-	r.foreignKeyModes = append(r.foreignKeyModes, stored.PositionedForeignKeyMode{
+	r.triggers.foreignKeyModes = append(r.triggers.foreignKeyModes, stored.PositionedForeignKeyMode{
 		Record: record, Start: position.Offset - 2, End: position.Offset + len(comment),
 	})
 	return true, nil
