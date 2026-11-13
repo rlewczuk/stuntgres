@@ -3,6 +3,7 @@ package extension
 import (
 	"fmt"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 )
@@ -54,4 +55,18 @@ func ValidateXML2XPathTableIdentity(v catalog.Read, proc *catalog.Procedure, ref
 		return fmt.Errorf("invalid installed xpath_table selector")
 	}
 	return nil
+}
+
+func xml2ProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
+	id.count = len(functions.XML2Members)
+	if in.slot >= id.count || in.ext.Version != "1.2" {
+		return id, false
+	}
+	m := functions.XML2Members[in.slot]
+	id.name, id.signature, id.result, id.volatility = m.Name, catalog.ProcedureSignature(m.Signature), ids.OID(m.Result), m.Volatility
+	if in.p.Installed != xml2Declaration(in.slot) || in.p.Display != xml2Display(in.slot) || in.p.DeclarationBody != xml2Bodies[in.slot] {
+		return id, false
+	}
+	return id, true
 }

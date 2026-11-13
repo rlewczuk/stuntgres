@@ -72,3 +72,16 @@ func (p *refintProvider) Stage(s Stage, e *catalog.Extension, owner authorizatio
 	}
 	return nil
 }
+
+func refintProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
+	id.count = len(refintSymbols)
+	if in.slot >= id.count {
+		return id, false
+	}
+	id.name, id.result, id.volatility, id.strict = refintSymbols[in.slot], 2279, expr.Volatile, false
+	if in.p.Installed != (catalog.InstalledRoutineDeclaration{Parallel: 'u'}) || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/refint", HasBinary: true}) {
+		return id, false
+	}
+	return id, true
+}

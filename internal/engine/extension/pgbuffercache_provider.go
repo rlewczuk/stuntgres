@@ -116,3 +116,26 @@ func (*PgBuffercacheProvider) ConsumerViews(version string) ([]consumerView, err
 		pgBuffercacheNUMAView(all),
 	}, nil
 }
+
+func pgBuffercacheProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
+	id.count = 7
+	if in.ext.Provider != "pg_buffercache" || in.ext.Version != "1.6" || in.slot >= id.count {
+		return id, false
+	}
+	declaration := pgBuffercacheDeclaration
+	id.name, id.signature, id.result, id.volatility, id.strict = "pg_buffercache_pages", "", 2249, expr.Volatile, false
+	if in.slot == 6 {
+		id.name = "pg_buffercache_numa_pages"
+	} else if in.slot >= 1 && in.slot <= 3 {
+		member := PgBuffercacheEvictionMembers[in.slot-1]
+		id.name, id.signature, id.strict, declaration = member.Name, member.Signature, member.Strict, member.Declaration
+	} else if in.slot >= PgBuffercacheAggregateStart && int(in.slot) < PgBuffercacheAggregateStart+len(PgBuffercacheAggregateMembers) {
+		member := PgBuffercacheAggregateMembers[in.slot-PgBuffercacheAggregateStart]
+		id.name, declaration = member.Name, member.Declaration
+	}
+	if in.p.Installed != declaration || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/pg_buffercache", HasBinary: true}) || in.p.Language != (ids.ObjectAddress{}) || in.p.SQLBody != nil || in.p.SQLDefaults != nil || in.p.LiteralDefaults != nil || in.p.InputNames != nil || in.p.DeclarationBody != nil || len(in.p.Body) != 0 {
+		return id, false
+	}
+	return id, true
+}

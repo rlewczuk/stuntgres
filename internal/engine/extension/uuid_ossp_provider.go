@@ -2,6 +2,7 @@ package extension
 
 import (
 	"fmt"
+	"stuntgres/internal/engine/expr"
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/functions"
@@ -39,4 +40,20 @@ func (p *uuidOsspProvider) validateRecipe(v catalog.Read, ext *catalog.Extension
 
 func (p *uuidOsspProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, proc, p)
+}
+
+func uuidOsspProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
+	id.count = len(functions.UUIDOsspMembers)
+	if in.slot >= id.count {
+		return id, false
+	}
+	m := functions.UUIDOsspMembers[in.slot]
+	id.name, id.signature, id.result, id.volatility = m.Name, catalog.ProcedureSignature(m.Signature), 2950, m.Volatility
+	declaration := catalog.InstalledRoutineDeclaration{Parallel: 's'}
+	copy(declaration.ArgumentNames[:], m.ArgumentNames[:])
+	if in.p.Installed != declaration {
+		return id, false
+	}
+	return id, true
 }

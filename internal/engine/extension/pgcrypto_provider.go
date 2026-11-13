@@ -3,6 +3,7 @@ package extension
 import (
 	"fmt"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 )
@@ -54,4 +55,21 @@ func ValidatePgpArmorHeadersIdentity(v catalog.Read, proc *catalog.Procedure, re
 		return fmt.Errorf("stuntgres: invalid pgp_armor_headers declaration")
 	}
 	return StockPgcrypto.ValidateProcedure(v, proc)
+}
+
+func pgcryptoProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
+	id.count = len(functions.PgcryptoMembers)
+	if in.slot >= id.count {
+		return id, false
+	}
+	m := functions.PgcryptoMembers[in.slot]
+	id.name, id.signature, id.result, id.volatility, id.strict = m.Name, catalog.ProcedureSignature(m.Signature), m.Result, m.Volatility, m.Strict
+	if in.ext.Version != "1.4" || in.p.Host != nil || in.p.HostHandler != nil || in.p.HostConversion != nil || in.p.Installed != pgcryptoDeclaration(in.slot) || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: pgcryptoSources[in.slot], Binary: "$libdir/pgcrypto", HasBinary: true}) {
+		return id, false
+	}
+	if in.slot >= 14 {
+		id.sqlName, id.name = id.name, pgcryptoSources[in.slot]
+	}
+	return id, true
 }

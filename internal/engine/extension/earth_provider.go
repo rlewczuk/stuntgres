@@ -3,6 +3,7 @@ package extension
 import (
 	"fmt"
 	"strings"
+	"stuntgres/internal/engine/expr"
 
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
@@ -192,4 +193,87 @@ func validateEarthDomainChecks(d *catalog.Type, base sqltype.Usage) error {
 		}
 	}
 	return nil
+}
+
+func earthdistanceProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
+	id.count = EarthMemberCount
+	if in.ext.Version != "1.2" || in.slot < 2 || in.slot >= EarthMemberCount || in.slot == EarthPointOperatorSlot {
+		return id, false
+	}
+	if in.slot == EarthPointProcedureSlot {
+		id.name, id.signature, id.result = "geo_distance", "600,600", ids.OID(sqltype.Float8)
+	} else {
+		op, selected := EarthSlotOperation(in.slot)
+		if !selected {
+			return id, false
+		}
+		if in.p.DeclarationBody == nil {
+			return id, false
+		}
+		earthID := sqltype.ID(in.ext.Members[0].ObjectID)
+		var cubeID sqltype.ID
+		if op >= sqltype.EarthLL {
+			base, ok := in.v.Type(in.ext.Members[0])
+			if !ok || base.SQLType == nil || !base.SQLType.IsDomain() || !base.SQLType.DomainBase().Type.IsCube() || !catalog.SameInstallation(base, in.ext) {
+				return id, false
+			}
+			if err := ValidateProviderHeader(in.v, base, ids.TypeClassID); err != nil {
+				return id, false
+			}
+			cubeID = base.SQLType.DomainBase().Type.ID()
+		}
+		dependencies := 0
+		valid := StockEarthdistance.VisitProcedureDependencies(in.v, in.p, func(dependency ids.ObjectAddress) bool {
+			helper, ok := in.v.Procedure(dependency)
+			if !ok {
+				return false
+			}
+			symbol, err := ProcedureSymbol(in.v, helper)
+			if err != nil {
+				return false
+			}
+			if catalog.SameInstallation(helper, in.ext) {
+				want := sqltype.EarthRadiusOperation
+				if op == sqltype.EarthDistance {
+					want = sqltype.EarthSecToGC
+				} else if op == sqltype.EarthBox {
+					want = sqltype.EarthGCToSec
+				}
+				role, _ := EarthOperationSlot(want)
+				if dependency != in.ext.Members[role] || symbol != want.Name() {
+					return false
+				}
+			} else {
+				want := "cube_ll_coord"
+				switch op {
+				case sqltype.EarthLL:
+					want = "cube"
+				case sqltype.EarthDistance:
+					want = "cube_distance"
+				case sqltype.EarthBox:
+					want = "cube_enlarge"
+				}
+				if helper.Implementation != StockCube || symbol != want {
+					return false
+				}
+			}
+			dependencies++
+			return true
+		})
+		expected := 0
+		switch op {
+		case sqltype.EarthSecToGC, sqltype.EarthGCToSec, sqltype.EarthLongitude:
+			expected = 1
+		case sqltype.EarthLatitude, sqltype.EarthDistance, sqltype.EarthBox:
+			expected = 2
+		case sqltype.EarthLL:
+			expected = 3
+		}
+		if !valid || dependencies != expected {
+			return id, false
+		}
+		id.name, id.signature, id.result, id.strict = op.Name(), earthRoutineSignature(op, earthID), earthRoutineResult(op, earthID, cubeID), op != sqltype.EarthRadiusOperation
+	}
+	return id, true
 }

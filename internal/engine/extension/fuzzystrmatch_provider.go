@@ -3,6 +3,7 @@ package extension
 import (
 	"fmt"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 )
 
@@ -61,4 +62,20 @@ func (p *FuzzystrmatchProvider) validateRecipe(v catalog.Read, ext *catalog.Exte
 
 func (p *FuzzystrmatchProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, proc, p)
+}
+
+func fuzzystrmatchProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
+	id.count = len(FuzzystrmatchMembers)
+	index := in.slot
+	if in.ext.Version == "1.1" {
+		id.count--
+		index++
+	}
+	if in.slot >= id.count {
+		return id, false
+	}
+	m := FuzzystrmatchMembers[index]
+	id.name, id.signature, id.result = m.Name, m.Signature, m.Result
+	return id, true
 }

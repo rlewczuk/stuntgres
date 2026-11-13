@@ -2,6 +2,8 @@ package extension
 
 import (
 	"fmt"
+	"stuntgres/internal/engine/expr"
+	"stuntgres/internal/engine/ids"
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/functions"
@@ -39,4 +41,18 @@ func (p *SSLInfoProvider) validateRecipe(v catalog.Read, ext *catalog.Extension)
 
 func (p *SSLInfoProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, proc, p)
+}
+
+func sslInfoProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
+	id.count = len(functions.SSLInfoMembers)
+	if in.slot >= id.count {
+		return id, false
+	}
+	m := functions.SSLInfoMembers[in.slot]
+	id.name, id.signature, id.result, id.volatility = m.Name, catalog.ProcedureSignature(m.Signature), ids.OID(m.Result), expr.Volatile
+	if in.ext.Version != "1.2" || in.p.Installed != sslInfoDeclaration(m) || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/sslinfo", HasBinary: true}) {
+		return id, false
+	}
+	return id, true
 }

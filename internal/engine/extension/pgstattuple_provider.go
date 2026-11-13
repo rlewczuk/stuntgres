@@ -188,3 +188,17 @@ func ValidatePgstattupleCall(v catalog.Read, p *catalog.Procedure, call function
 	}
 	return nil
 }
+
+func pgstattupleProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
+	id.count = len(PgstattupleMembers)
+	if in.slot >= id.count {
+		return id, false
+	}
+	m := PgstattupleMembers[in.slot]
+	id.name, id.signature, id.result, id.volatility = m.Name, m.Signature, m.Result, expr.Volatile
+	if in.p.Installed != m.Declaration || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: m.Source, Binary: "$libdir/pgstattuple", HasBinary: true}) || in.p.Language != (ids.ObjectAddress{}) || in.p.SQLBody != nil || in.p.SQLDefaults != nil || in.p.LiteralDefaults != nil || in.p.InputNames != nil || len(in.p.Body) != 0 {
+		return id, false
+	}
+	return id, true
+}

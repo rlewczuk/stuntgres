@@ -65,3 +65,13 @@ func (p *TcnProvider) Stage(stage Stage, e *catalog.Extension, owner authorizati
 	e.Members = []ids.ObjectAddress{d.Address()}
 	return nil
 }
+
+func tcnProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
+	id.count = 1
+	id.name, id.result, id.volatility, id.strict = "triggered_change_notification", 2279, expr.Volatile, false
+	if in.ext.Version != "1.0" || in.p.Installed != (catalog.InstalledRoutineDeclaration{Parallel: 'u'}) || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/tcn", HasBinary: true}) {
+		return id, false
+	}
+	return id, true
+}

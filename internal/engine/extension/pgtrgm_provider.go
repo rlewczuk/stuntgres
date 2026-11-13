@@ -2,6 +2,7 @@ package extension
 
 import (
 	"fmt"
+	"stuntgres/internal/engine/expr"
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/functions"
@@ -81,4 +82,18 @@ func (p *pgTrgmProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) 
 		}
 	}
 	return nil
+}
+
+func pgTrgmProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
+	id.count = PgTrgmMemberCount
+	if in.ext.Version != "1.6" || in.slot >= len(functions.PgTrgmMembers) {
+		return id, false
+	}
+	member := functions.PgTrgmMembers[in.slot]
+	id.name, id.signature, id.result, id.volatility = member.Name, catalog.ProcedureSignature(member.Signature), member.Result, member.Volatility
+	if in.p.Installed != (catalog.InstalledRoutineDeclaration{Parallel: member.Parallel}) || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/pg_trgm", HasBinary: true}) {
+		return id, false
+	}
+	return id, true
 }

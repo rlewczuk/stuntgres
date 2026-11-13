@@ -3,6 +3,7 @@ package extension
 import (
 	"fmt"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 )
@@ -68,4 +69,28 @@ func pgStatStatementsDeclaration(slot int) catalog.InstalledRoutineDeclaration {
 		return catalog.InstalledRoutineDeclaration{Parallel: 's', Defaults: 4, ArgumentNames: [4]string{"userid", "dbid", "queryid", "minmax_only"}}
 	}
 	return catalog.InstalledRoutineDeclaration{Parallel: 's', Outputs: pgStatStatementsInfoOutputs}
+}
+
+func pgStatStatementsProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
+	id.count = 3
+	if in.ext.Version != "1.12" || in.slot >= id.count {
+		return id, false
+	}
+	id.name, id.signature, id.result, id.volatility = "pg_stat_statements_1_12", "16", 2249, expr.Volatile
+	id.sqlName = "pg_stat_statements"
+	if in.slot == 1 {
+		id.name, id.sqlName, id.signature = "pg_stat_statements_info", "pg_stat_statements_info", ""
+	}
+	if in.slot == 2 {
+		id.name, id.sqlName, id.signature, id.result = "pg_stat_statements_reset_1_11", "pg_stat_statements_reset", "26,26,20,16", 1184
+	}
+	defaults := (*catalog.RoutineLiteralDefaults)(nil)
+	if in.slot == 2 {
+		defaults = pgStatStatementsResetDefaults
+	}
+	if in.p.LiteralDefaults != defaults || in.p.Installed != pgStatStatementsDeclaration(in.slot) || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/pg_stat_statements", HasBinary: true}) {
+		return id, false
+	}
+	return id, true
 }

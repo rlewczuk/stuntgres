@@ -3,6 +3,7 @@ package extension
 import (
 	"fmt"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 )
 
@@ -62,3 +63,26 @@ func (p *UnaccentProvider) validateRecipe(v catalog.Read, d *catalog.Extension) 
 }
 
 const UnaccentTemplateContext = "SQL statement \"CREATE TEXT SEARCH TEMPLATE unaccent (\n\tINIT = unaccent_init,\n\tLEXIZE = unaccent_lexize\n)\"\nextension script file \"unaccent--1.1.sql\", near line 26"
+
+func unaccentProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
+	id.count = 6
+	if len(in.ext.Members) != id.count || in.slot > 3 {
+		return id, false
+	}
+	id.name = "unaccent"
+	id.signature = []catalog.ProcedureSignature{catalog.UnaccentDictionarySignature, catalog.UnaccentTextSignature, catalog.UnaccentInitSignature, catalog.UnaccentLexizeSignature}[in.slot]
+	id.result, id.volatility = 25, expr.Stable
+	if in.slot >= 2 {
+		id.result, id.volatility, id.strict = 2281, expr.Volatile, false
+		if in.slot == 2 {
+			id.name = "unaccent_init"
+		} else {
+			id.name = "unaccent_lexize"
+		}
+	}
+	if in.slot < 2 && in.p.Dictionary != in.ext.Members[5] {
+		return id, false
+	}
+	return id, true
+}

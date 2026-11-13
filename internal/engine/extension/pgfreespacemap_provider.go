@@ -174,3 +174,23 @@ func (p *PgFreespaceProvider) VisitProcedureDependencies(_ catalog.Read, r *cata
 	}
 	return yield(r.Origin.Installation.Members[0])
 }
+
+func pgFreespaceProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
+	id.count = 2
+	if in.ext.Provider != "pg_freespacemap" || in.ext.Version != "1.3" || in.slot >= id.count {
+		return id, false
+	}
+	m := PgFreespaceMembers[in.slot]
+	id.name, id.signature, id.result, id.volatility, id.strict = "pg_freespace", m.Signature, m.Result, expr.Volatile, in.slot == 0
+	display := catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/pg_freespacemap", HasBinary: true}
+	var body sqltype.StructuralTree
+	if in.slot == 1 {
+		display = catalog.RoutineDisplay{Language: catalog.SQLRoutineLanguage}
+		body = pgFreespaceBody
+	}
+	if in.p.Installed != m.Declaration || in.p.Display != display || in.p.DeclarationBody != body || in.p.Language != (ids.ObjectAddress{}) || in.p.SQLBody != nil || in.p.SQLDefaults != nil || in.p.LiteralDefaults != nil || in.p.InputNames != nil || len(in.p.Body) != 0 {
+		return id, false
+	}
+	return id, true
+}

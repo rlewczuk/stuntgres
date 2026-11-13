@@ -199,3 +199,29 @@ func (p *AmcheckProvider) Stage(stage Stage, ext *catalog.Extension, owner autho
 	}
 	return nil
 }
+
+func amcheckProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
+	id.count = 1 + len(amcheckMembers)
+	if in.slot >= id.count {
+		return id, false
+	}
+	declaration := verifyHeapamDeclaration()
+	id.name, id.signature, id.result, id.volatility, id.strict = "verify_heapam", VerifyHeapamSignature, 2249, expr.Volatile, false
+	if in.slot > 0 {
+		m := amcheckMembers[in.slot-1]
+		id.name, id.signature, id.result, id.strict = m.Name, m.Signature, 2278, true
+		declaration = m.Declaration
+	}
+	expectedDefaults := (*catalog.RoutineLiteralDefaults)(nil)
+	if in.slot == 0 {
+		expectedDefaults = verifyHeapamDefaults
+	}
+	if in.p.LiteralDefaults != expectedDefaults {
+		return id, false
+	}
+	if in.p.Installed != declaration || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/amcheck", HasBinary: true}) || in.p.Language != (ids.ObjectAddress{}) || in.p.SQLBody != nil || in.p.SQLDefaults != nil || len(in.p.Body) != 0 {
+		return id, false
+	}
+	return id, true
+}

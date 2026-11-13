@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"stuntgres/internal/engine/expr"
 
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
@@ -223,4 +224,30 @@ func validateCubeClassBindings(v catalog.Read, class *catalog.OperatorClass, mem
 
 func (p *cubeProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, proc, p)
+}
+
+func cubeProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
+	id.count = CubeMemberCount
+	if in.ext.Version != StockCube.control.Version || in.slot < 1 || in.slot >= cubeSpatialOperatorStart {
+		return id, false
+	}
+	base, ok := in.v.Type(in.ext.Members[0])
+	if !ok || base.SQLType == nil || !base.SQLType.IsCube() || base.Address() != in.ext.Members[0] || !catalog.SameInstallation(base, in.ext) || base.Namespace() == (ids.ObjectAddress{}) || base.Revision() == 0 {
+		return id, false
+	}
+	if err := ValidateProviderHeader(in.v, base, ids.TypeClassID); err != nil {
+		return id, false
+	}
+	if in.slot >= cubeSpatialProcedureStart {
+		member := cubeSpatialMembers[in.slot-cubeSpatialProcedureStart]
+		id.name, id.signature, id.result = member.operation.Routine(), CubeBinarySignature(base.SQLType.ID()), ids.OID(member.operation.ResultID())
+	} else {
+		spec, ok := cubeRoutineForMember(in.slot)
+		if !ok {
+			return id, false
+		}
+		id.name, id.signature, id.result = spec.name, spec.signature(base.SQLType.ID()), spec.resultOID(base.SQLType.ID())
+	}
+	return id, true
 }

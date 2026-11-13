@@ -106,3 +106,16 @@ func (p *PgsurgeryProvider) Stage(stage Stage, ext *catalog.Extension, owner aut
 	}
 	return nil
 }
+
+func pgsurgeryProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
+	id.count = len(pgsurgeryMembers)
+	if in.slot >= id.count {
+		return id, false
+	}
+	id.name, id.signature, id.result, id.volatility = pgsurgeryMembers[in.slot], "2205,1010", 2278, expr.Volatile
+	if in.ext.Provider != "pg_surgery" || in.ext.Version != "1.0" || in.p.Installed != pgsurgeryDeclaration || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/pg_surgery", HasBinary: true}) || in.p.Host != nil || in.p.HostHandler != nil || in.p.HostConversion != nil || in.p.DeclarationBody != nil || in.p.Language != (ids.ObjectAddress{}) || in.p.SQLBody != nil || in.p.SQLDefaults != nil || in.p.LiteralDefaults != nil || in.p.InputNames != nil || len(in.p.Body) != 0 {
+		return id, false
+	}
+	return id, true
+}

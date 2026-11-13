@@ -3,6 +3,7 @@ package extension
 import (
 	"fmt"
 	"strconv"
+	"stuntgres/internal/engine/expr"
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
@@ -108,4 +109,83 @@ func (p *ltreeProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) e
 
 func (p *ltreeProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, proc, p)
+}
+
+func ltreeProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
+	id.count = LtreeMemberCount
+	if len(in.ext.Members) != id.count || in.slot < 0 || in.slot >= id.count || ltreeMemberClass(in.slot) != ids.ProcedureClassID {
+		return id, false
+	}
+	if in.slot >= LtreePathProcedureStart && in.slot < LtreePathOperatorStart {
+		var err error
+		id.signature, id.result, err = ltreePathSignature(in.v, in.ext, in.slot-LtreePathProcedureStart)
+		if err != nil {
+			return id, false
+		}
+		id.name = ltreePathRecipes[in.slot-LtreePathProcedureStart].symbol
+		id.sqlName = ltreePathRecipes[in.slot-LtreePathProcedureStart].name
+	} else if in.slot >= LtreeLqueryProcedureStart && in.slot < LtreeLqueryOperatorStart {
+		index := in.slot - LtreeLqueryProcedureStart
+		left, right, err := ltreeLqueryTypes(in.v, in.ext, index)
+		if err != nil {
+			return id, false
+		}
+		id.name = LtreeLqueryProcedureSymbol(sqltype.LtreeLqueryOperation(index))
+		id.signature = catalog.ProcedureSignature(fmt.Sprintf("%d,%d", left.ID(), right.ID()))
+		id.result = 16
+	} else if in.slot >= LtreeLtxtqueryProcedureStart && in.slot < LtreeLtxtqueryOperatorStart {
+		index := in.slot - LtreeLtxtqueryProcedureStart
+		left, right, err := ltreeLtxtqueryTypes(in.v, in.ext, index)
+		if err != nil {
+			return id, false
+		}
+		id.name = LtreeLtxtqueryProcedureSymbol(sqltype.LtreeLtxtqueryOperation(index))
+		id.signature, id.result = catalog.ProcedureSignature(fmt.Sprintf("%d,%d", left.ID(), right.ID())), 16
+	} else if in.slot >= LtreeHierarchyProcedureStart && in.slot < LtreeHierarchyOperatorStart {
+		base, ok := in.v.Type(in.ext.Members[3])
+		if !ok || base.SQLType == nil || !base.SQLType.IsLtree() || !catalog.SameInstallation(base, in.ext) {
+			return id, false
+		}
+		if err := ValidateProviderHeader(in.v, base, ids.TypeClassID); err != nil {
+			return id, false
+		}
+		id.name = LtreeHierarchyProcedureSymbol(sqltype.LtreeHierarchyOperation(in.slot - LtreeHierarchyProcedureStart))
+		id.signature = catalog.ProcedureSignature(fmt.Sprintf("%d,%d", base.SQLType.ID(), base.SQLType.ID()))
+		id.result = 16
+	} else if in.slot >= LtreeComparisonProcedureStart && in.slot < LtreeComparisonOperatorStart {
+		base, ok := in.v.Type(in.ext.Members[3])
+		if !ok || base.SQLType == nil || !base.SQLType.IsLtree() || !catalog.SameInstallation(base, in.ext) {
+			return id, false
+		}
+		if err := ValidateProviderHeader(in.v, base, ids.TypeClassID); err != nil {
+			return id, false
+		}
+		id.name, id.signature, id.result = LtreeComparisonDeclaration(in.slot-LtreeComparisonProcedureStart, base.SQLType.ID())
+	} else if in.slot >= LtreeArrayProcedureStart {
+		index := in.slot - LtreeArrayProcedureStart
+		var err error
+		id.signature, id.result, err = ltreeArraySignature(in.v, in.ext, index)
+		if err != nil {
+			return id, false
+		}
+		id.name = ltreeArrayRecipes[index].name
+	} else {
+		recipe := ltreeRecipes[in.slot/3]
+		base, ok := in.v.Type(in.ext.Members[recipe.slot])
+		if !ok || !recipe.accept(base.SQLType) || !catalog.SameInstallation(base, in.ext) || base.Namespace() == (ids.ObjectAddress{}) || base.Revision() == 0 {
+			return id, false
+		}
+		if err := ValidateProviderHeader(in.v, base, ids.TypeClassID); err != nil {
+			return id, false
+		}
+		id.name, id.signature, id.result = recipe.input, "2275", ids.OID(base.SQLType.ID())
+		if in.slot%3 == 2 {
+			id.name, id.signature, id.result = recipe.output, LquerySignature(base.SQLType.ID()), 2275
+		}
+	}
+	if in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/ltree", HasBinary: true}) || in.p.Installed != (catalog.InstalledRoutineDeclaration{}) || in.p.Language != (ids.ObjectAddress{}) || in.p.SQLBody != nil || in.p.SQLDefaults != nil || len(in.p.Body) != 0 {
+		return id, false
+	}
+	return id, true
 }

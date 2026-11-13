@@ -73,3 +73,13 @@ func (p *InsertUsernameProvider) Stage(stage Stage, ext *catalog.Extension, owne
 	ext.Members = []ids.ObjectAddress{address}
 	return nil
 }
+
+func insertUsernameProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
+	id.count = 1
+	id.name, id.result, id.volatility, id.strict = "insert_username", 2279, expr.Volatile, false
+	if in.ext.Version != "1.0" || !in.p.Configuration.Valid() || in.p.Installed != (catalog.InstalledRoutineDeclaration{Parallel: 'u'}) || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/insert_username", HasBinary: true}) || in.p.Language != (ids.ObjectAddress{}) {
+		return id, false
+	}
+	return id, true
+}

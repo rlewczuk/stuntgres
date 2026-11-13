@@ -212,3 +212,30 @@ func ValidateDblinkBuildSQLUpdateCall(v catalog.Read, p *catalog.Procedure, call
 	}
 	return nil
 }
+
+func dblinkProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
+	id.count = dblinkMemberCount
+	declaration := catalog.InstalledRoutineDeclaration{Parallel: 'r'}
+	if in.slot < len(dblinkMembers) {
+		member := dblinkMembers[in.slot]
+		id.name, id.signature, id.result = member.name, member.signature, 25
+	} else if in.slot == dblinkPkeyProcedureSlot && len(in.ext.Members) == dblinkMemberCount {
+		id.name, id.signature, id.result = functions.DblinkGetPkeyName, "25", in.ext.Members[dblinkPkeyTypeSlot].ObjectID
+		typ, exists := in.v.Type(in.ext.Members[dblinkPkeyTypeSlot])
+		if !exists || ValidateTypeOrigin(in.v, typ) != nil {
+			return id, false
+		}
+		declaration = dblinkPkeyDeclaration()
+	} else if in.slot >= dblinkConnectionFirstSlot && in.slot < dblinkMemberCount {
+		member := dblinkConnections[in.slot-dblinkConnectionFirstSlot]
+		id.name, id.sqlName, id.signature, id.result, id.strict = member.symbol, member.name, member.signature, ids.OID(member.result), member.strict
+	} else {
+		return id, false
+	}
+	id.volatility = expr.Volatile
+	if in.ext.Provider != "dblink" || in.ext.Version != "1.2" || in.p.Host != nil || in.p.HostHandler != nil || in.p.HostConversion != nil || in.p.Installed != declaration || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/dblink", HasBinary: true}) {
+		return id, false
+	}
+	return id, true
+}

@@ -56,3 +56,25 @@ func (p *intaggProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) 
 func (p *intaggProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, proc, p)
 }
+
+func intaggProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
+	id.count = len(IntaggMembers)
+	if in.slot >= id.count {
+		return id, false
+	}
+	m := IntaggMembers[in.slot]
+	id.name, id.signature, id.result, id.strict, id.kind = m.Name, m.Signature, m.Result, m.Strict, m.Kind
+	id.volatility = m.Volatility
+	if in.p.Display != (catalog.RoutineDisplay{Language: catalog.InternalRoutineLanguage, Source: m.Source}) {
+		return id, false
+	}
+	if in.p.Installed != intaggDeclaration(in.slot) {
+		return id, false
+	}
+	if err := validateOwnedAggregate(in.v, in.p); err != nil {
+		id.err = err
+		return id, true
+	}
+	return id, true
+}

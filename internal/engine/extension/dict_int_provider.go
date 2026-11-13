@@ -2,6 +2,7 @@ package extension
 
 import (
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 )
 
@@ -54,4 +55,19 @@ func (p *DictIntProvider) validateRecipe(v catalog.Read, e *catalog.Extension) e
 		return InvalidProviderDescriptor()
 	}
 	return (CatalogProvider{Class: ids.TSDictionaryClassID}).Validate(v, dictionary)
+}
+
+func dictIntProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
+	id.count = 4
+	if in.ext.Provider != "dict_int" || in.ext.Version != "1.0" || in.slot > 1 {
+		return id, false
+	}
+	id.name = [2]string{"dintdict_init", "dintdict_lexize"}[in.slot]
+	id.signature = [2]catalog.ProcedureSignature{catalog.UnaccentInitSignature, catalog.UnaccentLexizeSignature}[in.slot]
+	id.result, id.volatility = 2281, expr.Volatile
+	if in.p.Installed != (catalog.InstalledRoutineDeclaration{Parallel: 'u'}) || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/dict_int", HasBinary: true}) || in.p.Host != nil || in.p.HostHandler != nil || in.p.HostConversion != nil || in.p.PLHandler != catalog.NoPLHandler || in.p.Language != (ids.ObjectAddress{}) || in.p.SQLBody != nil || in.p.SQLDefaults != nil || in.p.LiteralDefaults != nil || in.p.InputNames != nil {
+		return id, false
+	}
+	return id, true
 }

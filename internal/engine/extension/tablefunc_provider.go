@@ -169,3 +169,41 @@ func validateTablefuncTypeOrigin(v catalog.Read, t *catalog.Type) error {
 	}
 	return nil
 }
+
+func tablefuncProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
+	id.count = tablefuncMemberCount
+	if len(in.ext.Members) != id.count || in.slot < 0 || in.slot >= id.count {
+		return id, false
+	}
+	declaration, source := tablefuncDeclaration(), "crosstab"
+	if in.slot < tablefuncCrosstabStart {
+		member := tablefuncMembers[in.slot]
+		id.name, id.signature, id.result, id.volatility = member.name, member.signature, member.result, member.volatility
+		declaration, source = tablefuncNormalDeclaration(), member.source
+	} else {
+		recipe := catalog.Extension{Members: in.ext.Members}
+		id.name, id.signature, id.result = tablefuncProcedure(in.slot, &recipe)
+		if id.name == "" {
+			return id, false
+		}
+		id.volatility = expr.Stable
+		if in.slot >= tablefuncCrosstabStart+7 && in.slot <= tablefuncCrosstabStart+9 {
+			typ, ok := in.v.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: id.result})
+			if !ok || !catalog.SameInstallation(typ, in.ext) {
+				return id, false
+			}
+			if err := ValidateTypeOrigin(in.v, typ); err != nil {
+				id.err = err
+				return id, true
+			}
+		}
+	}
+	if in.slot == tablefuncCrosstabStart+11 {
+		source = "crosstab_hash"
+	}
+	if in.p.Installed != declaration || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: source, Binary: "$libdir/tablefunc", HasBinary: true}) || in.p.Language != (ids.ObjectAddress{}) || in.p.SQLBody != nil || in.p.SQLDefaults != nil || in.p.LiteralDefaults != nil || in.p.InputNames != nil || len(in.p.Body) != 0 {
+		return id, false
+	}
+	return id, true
+}

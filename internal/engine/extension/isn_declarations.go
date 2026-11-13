@@ -255,3 +255,23 @@ func IsnValidationOperation(v catalog.Read, p *catalog.Procedure) (sqltype.ISNOp
 		return 0, false
 	}
 }
+
+func isnProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
+	id.count = IsnMemberCount
+	var display catalog.RoutineDisplay
+	var err error
+	id.sqlName, id.name, id.signature, id.result, display, err = isnRoutineDeclaration(in.v, in.ext.Members, in.slot)
+	if err != nil || in.p.Display != display {
+		return id, false
+	}
+	var parallel byte
+	id.volatility, parallel = IsnRoutineProperties(in.slot)
+	if in.slot >= IsnComparisonStart && in.p.Installed != (catalog.InstalledRoutineDeclaration{Parallel: parallel}) {
+		return id, false
+	}
+	if err := validateIsnRoutineTypes(in.v, in.p); err != nil {
+		return id, false
+	}
+	return id, true
+}

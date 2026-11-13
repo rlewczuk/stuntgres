@@ -3,6 +3,7 @@ package extension
 import (
 	"fmt"
 	"strconv"
+	"stuntgres/internal/engine/expr"
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
@@ -111,4 +112,33 @@ func (p *intarrayProvider) validateRecipe(v catalog.Read, ext *catalog.Extension
 
 func (p *intarrayProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, proc, p)
+}
+
+func intarrayProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
+	id.count = IntarrayMemberCount
+	if len(in.ext.Members) != id.count || in.slot < 0 || in.slot >= id.count || in.slot >= IntarraySliceOperatorStart && in.slot < IntarraySortProcedureStart || in.slot >= intarraySetOperatorStart && in.slot < IntarraySliceProcedureStart || in.slot == 0 || in.slot == 3 || in.ext.Provider != "intarray" || in.ext.Version != "1.5" {
+		return id, false
+	}
+	if in.slot >= IntarraySetProcedureStart {
+		id.name, id.signature, id.result, id.volatility = intarrayProcedureDeclaration(in.slot)
+	} else {
+		baseSlot := in.slot / 3 * 3
+		base, ok := in.v.Type(in.ext.Members[baseSlot])
+		if !ok || base.SQLType == nil || !catalog.SameInstallation(base, in.ext) || baseSlot == 0 && !base.SQLType.IsQueryInt() || baseSlot == 3 && !base.SQLType.IsIntbigGkey() {
+			return id, false
+		}
+		if err := ValidateProviderHeader(in.v, base, ids.TypeClassID); err != nil {
+			return id, false
+		}
+		id.name = intarrayIONames[in.slot/3*2+in.slot%3-1]
+		id.signature, id.result = "2275", ids.OID(base.SQLType.ID())
+		if in.slot%3 == 2 {
+			id.signature, id.result = QueryIntSignature(base.SQLType.ID()), 2275
+		}
+	}
+	if in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/_int", HasBinary: true}) || in.p.Installed != (catalog.InstalledRoutineDeclaration{}) || in.p.Language != (ids.ObjectAddress{}) || in.p.SQLBody != nil || in.p.SQLDefaults != nil || len(in.p.Body) != 0 {
+		return id, false
+	}
+	return id, true
 }

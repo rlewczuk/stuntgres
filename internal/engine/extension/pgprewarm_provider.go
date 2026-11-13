@@ -102,3 +102,13 @@ func ValidatePgPrewarmCall(v catalog.Read, p *catalog.Procedure, call functions.
 	}
 	return nil
 }
+
+func pgPrewarmProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
+	id.count = 1
+	id.name, id.signature, id.result, id.volatility, id.strict = "pg_prewarm", PgPrewarmSignature, 20, expr.Volatile, false
+	if in.ext.Provider != "pg_prewarm" || in.ext.Version != "1.2" || in.slot != 0 || in.p.Installed != pgPrewarmDeclaration || in.p.InputNames != pgPrewarmInputNames || in.p.LiteralDefaults != pgPrewarmDefaults || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/pg_prewarm", HasBinary: true}) || in.p.DeclarationBody != nil || in.p.Language != (ids.ObjectAddress{}) || in.p.SQLBody != nil || in.p.SQLDefaults != nil || len(in.p.Body) != 0 {
+		return id, false
+	}
+	return id, true
+}

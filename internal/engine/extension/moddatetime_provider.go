@@ -2,6 +2,7 @@ package extension
 
 import (
 	"fmt"
+	"stuntgres/internal/engine/expr"
 
 	"stuntgres/internal/engine/catalog"
 )
@@ -53,4 +54,14 @@ func (p *moddatetimeProvider) SupportsDMLTrigger(proc *catalog.Procedure) bool {
 	}
 	declaration, ok := origin.Declarations[0].(*catalog.Procedure)
 	return ok && proc.RoutineKind == catalog.FunctionRoutine && proc.Signature == "" && proc.Result == 2279 && !proc.Strict && proc.Volatility == declaration.Volatility && proc.Display == declaration.Display && proc.Installed == declaration.Installed && proc.SQL == nil && proc.Builtin == nil && proc.Foreign == nil
+}
+
+func moddatetimeProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
+	id.count = 1
+	id.name, id.signature, id.result, id.volatility, id.strict = "moddatetime", "", 2279, expr.Volatile, false
+	if in.p.Installed != (catalog.InstalledRoutineDeclaration{Parallel: 'u'}) || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: "moddatetime", Binary: "$libdir/moddatetime", HasBinary: true}) {
+		return id, false
+	}
+	return id, true
 }

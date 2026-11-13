@@ -152,3 +152,13 @@ func (p *loProvider) SupportsDMLTrigger(procedure *catalog.Procedure) bool {
 	declaration, ok := installation.Declarations[2].(*catalog.Procedure)
 	return ok && procedure.RoutineKind == catalog.FunctionRoutine && procedure.Signature == "" && procedure.Result == 2279 && !procedure.Strict && !procedure.SecurityDefiner && procedure.Volatility == expr.Volatile && procedure.Display == declaration.Display && procedure.Installed == declaration.Installed && procedure.SQL == nil && procedure.Builtin == nil && procedure.Foreign == nil
 }
+
+func loProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
+	id.count = 3
+	id.name, id.signature, id.result, id.volatility, id.strict = "lo_manage", "", 2279, expr.Volatile, false
+	if in.ext.Version != "1.2" || in.slot != 2 || in.p.Installed != (catalog.InstalledRoutineDeclaration{Parallel: 'u'}) || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/lo", HasBinary: true}) {
+		return id, false
+	}
+	return id, true
+}

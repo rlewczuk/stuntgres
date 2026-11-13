@@ -163,3 +163,24 @@ func ValidatePageinspectCall(v catalog.Read, p *catalog.Procedure, call function
 	}
 	return nil
 }
+
+func pageinspectProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
+	id.count = len(PageinspectMembers)
+	if in.slot >= id.count {
+		return id, false
+	}
+	m := PageinspectMembers[in.slot]
+	id.name, id.signature, id.result, id.volatility = m.Name, m.Signature, m.Result, expr.Volatile
+	id.strict = in.slot < 17
+	display := catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: m.Source, Binary: "$libdir/pageinspect", HasBinary: true}
+	var body sqltype.StructuralTree
+	if in.slot >= 19 {
+		display = catalog.RoutineDisplay{Language: catalog.SQLRoutineLanguage}
+		body = pageinspectAttrsBodies[in.slot-19]
+	}
+	if in.p.Installed != m.Declaration || in.p.Display != display || in.p.DeclarationBody != body || in.p.Language != (ids.ObjectAddress{}) || in.p.SQLBody != nil || in.p.SQLDefaults != nil || in.p.LiteralDefaults != nil || in.p.InputNames != pageinspectSplitNames(in.slot) || len(in.p.Body) != 0 {
+		return id, false
+	}
+	return id, true
+}

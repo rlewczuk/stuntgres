@@ -2,6 +2,7 @@ package extension
 
 import (
 	"fmt"
+	"stuntgres/internal/engine/expr"
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
@@ -272,4 +273,18 @@ func BtreeGinClassBindings(v catalog.Read, c *catalog.OperatorClass) (btreeGinBi
 		}
 	}
 	return btreeGinBindings{Support: routines, Search: spec.operators, SearchType: spec.search}, nil
+}
+
+func btreeGinProcedureIdentity(in identityInput) (procedureIdentity, bool) {
+	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
+	id.count = btreeGinMemberCount
+	if in.slot < 0 || in.slot >= len(btreeGinRoutines) || in.ext.Provider != "btree_gin" || in.ext.Version != "1.3" {
+		return id, false
+	}
+	member := btreeGinRoutines[in.slot]
+	id.name, id.signature, id.result = member.name, member.signature, member.result
+	if in.p.Host != nil || in.p.HostHandler != nil || in.p.HostConversion != nil || in.p.AccessMethod != catalog.NoAccessMethod || in.p.BrinSupport != 0 || in.p.PLHandler != catalog.NoPLHandler || in.p.Language != (ids.ObjectAddress{}) || in.p.DeclarationBody != nil || in.p.LiteralDefaults != nil || in.p.InputNames != nil || in.p.Installed != (catalog.InstalledRoutineDeclaration{Parallel: 'u'}) || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/btree_gin", HasBinary: true}) {
+		return id, false
+	}
+	return id, true
 }
