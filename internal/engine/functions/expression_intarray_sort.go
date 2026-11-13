@@ -22,6 +22,22 @@ type IntarraySort struct {
 
 func (n IntarraySort) ObjectReference() ids.ObjectRef { return n.Ref }
 
+func (n IntarraySort) ReferenceOperands() expr.ReferenceOperands {
+	operands := expr.ReferenceOperands{Count: n.Operation.Arity()}
+	for i := range operands.Count {
+		operands.Inline[i] = n.Args[i]
+	}
+	return operands
+}
+
+func (n IntarraySort) Rereference(operands expr.ReferenceOperands, reference ids.ObjectRef, err error) (expr.Expr, error) {
+	for i := range operands.Count {
+		n.Args[i] = operands.Inline[i]
+	}
+	n.Ref = reference
+	return n, err
+}
+
 func (e IntarraySort) Validate() error {
 	n := e.Operation.Arity()
 	if n == 0 || e.RoutineReference == nil || e.Ref.Address.ClassID != ids.ProcedureClassID || e.Ref.Address.ObjectID == 0 || e.Ref.Address.SubID != 0 || e.Namespace == "" || e.Name == "" || int(e.Member) != 39+int(e.Operation) {

@@ -62,6 +62,19 @@ type InstalledCryptoExpr struct {
 
 func (n InstalledCryptoExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
+func (n InstalledCryptoExpr) ReferenceOperands() expr.ReferenceOperands {
+	return expr.ReferenceOperands{Args: n.Args, Count: len(n.Args), Variadic: true}
+}
+
+func (n InstalledCryptoExpr) Rereference(operands expr.ReferenceOperands, reference ids.ObjectRef, err error) (expr.Expr, error) {
+	n.Args = operands.Args
+	n.Ref = reference
+	if err == nil {
+		n.Pgcrypto, err = n.Reconstruct(n.Info, n.Args)
+	}
+	return n, err
+}
+
 // Eval initializes only this authenticated installed provider occurrence. A
 // pruned literal-NULL/CASE node never reaches this runtime path.
 func (e InstalledCryptoExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
@@ -97,6 +110,19 @@ type InstalledUUIDOsspExpr struct {
 }
 
 func (n InstalledUUIDOsspExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
+func (n InstalledUUIDOsspExpr) ReferenceOperands() expr.ReferenceOperands {
+	return expr.ReferenceOperands{Args: n.Args, Count: len(n.Args), Variadic: true}
+}
+
+func (n InstalledUUIDOsspExpr) Rereference(operands expr.ReferenceOperands, reference ids.ObjectRef, err error) (expr.Expr, error) {
+	n.Args = operands.Args
+	n.Ref = reference
+	if err == nil {
+		n.UUIDGeneration, err = n.Reconstruct(n.Info, n.Args, nil)
+	}
+	return n, err
+}
 
 // Rebuild keeps the installed-routine identity; the promoted Rebuild would
 // return the bare functions node.
@@ -142,6 +168,19 @@ type InstalledMetaphoneExpr struct {
 
 func (n InstalledMetaphoneExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
+func (n InstalledMetaphoneExpr) ReferenceOperands() expr.ReferenceOperands {
+	return expr.ReferenceOperands{Args: n.Args, Count: len(n.Args), Variadic: true}
+}
+
+func (n InstalledMetaphoneExpr) Rereference(operands expr.ReferenceOperands, reference ids.ObjectRef, err error) (expr.Expr, error) {
+	n.Args = operands.Args
+	n.Ref = reference
+	if err == nil {
+		n.Metaphone, err = n.Reconstruct(n.Info, n.Args)
+	}
+	return n, err
+}
+
 // Rebuild keeps the installed-routine identity; the promoted Rebuild would
 // return the bare functions node.
 func (e InstalledMetaphoneExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
@@ -162,6 +201,19 @@ type InstalledLevenshteinExpr struct {
 
 func (n InstalledLevenshteinExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
+func (n InstalledLevenshteinExpr) ReferenceOperands() expr.ReferenceOperands {
+	return expr.ReferenceOperands{Args: n.Args, Count: len(n.Args), Variadic: true}
+}
+
+func (n InstalledLevenshteinExpr) Rereference(operands expr.ReferenceOperands, reference ids.ObjectRef, err error) (expr.Expr, error) {
+	n.Args = operands.Args
+	n.Ref = reference
+	if err == nil {
+		n.Levenshtein, err = n.Reconstruct(n.Info, n.Args)
+	}
+	return n, err
+}
+
 // Rebuild keeps the installed-routine identity; the promoted Rebuild would
 // return the bare functions node.
 func (e InstalledLevenshteinExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
@@ -181,6 +233,19 @@ type InstalledSoundexExpr struct {
 }
 
 func (n InstalledSoundexExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
+func (n InstalledSoundexExpr) ReferenceOperands() expr.ReferenceOperands {
+	return expr.ReferenceOperands{Args: n.Args, Count: len(n.Args), Variadic: true}
+}
+
+func (n InstalledSoundexExpr) Rereference(operands expr.ReferenceOperands, reference ids.ObjectRef, err error) (expr.Expr, error) {
+	n.Args = operands.Args
+	n.Ref = reference
+	if err == nil {
+		n.Soundex, err = n.Reconstruct(n.Info, n.Args)
+	}
+	return n, err
+}
 
 // Rebuild keeps the installed-routine identity; the promoted Rebuild would
 // return the bare functions node.

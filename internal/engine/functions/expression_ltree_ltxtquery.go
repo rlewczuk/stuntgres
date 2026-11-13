@@ -20,6 +20,16 @@ type LtreeLtxtquery struct {
 
 func (n LtreeLtxtquery) ObjectReference() ids.ObjectRef { return n.Ref }
 
+func (n LtreeLtxtquery) ReferenceOperands() expr.ReferenceOperands {
+	return expr.ReferenceOperands{Count: 2, Inline: [8]expr.Expr{n.Args[0], n.Args[1]}}
+}
+
+func (n LtreeLtxtquery) Rereference(operands expr.ReferenceOperands, reference ids.ObjectRef, err error) (expr.Expr, error) {
+	n.Args = [2]expr.Expr{operands.Inline[0], operands.Inline[1]}
+	n.Ref = reference
+	return n, err
+}
+
 func (e LtreeLtxtquery) Validate() error {
 	if e.Args[0] == nil || e.Args[1] == nil || e.Args[0].ResultUsage().Type != e.Formals[0] || e.Args[1].ResultUsage().Type != e.Formals[1] || e.RoutineReference == nil || e.Ref.Address.ClassID != ids.ProcedureClassID || e.Ref.Address.ObjectID == 0 || e.Ref.Address.SubID != 0 || e.Namespace == "" || e.Name == "" || int(e.Member) != ltreeLtxtqueryMemberStart+int(e.Operation) {
 		return fmt.Errorf("stuntgres: invalid installed ltree ltxtquery call")

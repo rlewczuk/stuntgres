@@ -17,6 +17,16 @@ type InstalledPgstattupleExpr struct {
 
 func (n InstalledPgstattupleExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
+func (n InstalledPgstattupleExpr) ReferenceOperands() expr.ReferenceOperands {
+	return expr.ReferenceOperands{Args: n.Args, Count: len(n.Args), Variadic: true}
+}
+
+func (n InstalledPgstattupleExpr) Rereference(operands expr.ReferenceOperands, reference ids.ObjectRef, err error) (expr.Expr, error) {
+	n.Args = operands.Args
+	n.Ref = reference
+	return n, err
+}
+
 func (n InstalledPgstattupleExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	runtime, ok := ctx.(interface {
 		EvalPgstattuple(InstalledPgstattupleExpr) (sqltype.Value, error)

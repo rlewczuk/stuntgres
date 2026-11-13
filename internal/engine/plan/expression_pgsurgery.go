@@ -19,6 +19,16 @@ type InstalledPgsurgeryExpr struct {
 
 func (n InstalledPgsurgeryExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
+func (n InstalledPgsurgeryExpr) ReferenceOperands() expr.ReferenceOperands {
+	return expr.ReferenceOperands{Args: n.Args, Count: len(n.Args), Variadic: true}
+}
+
+func (n InstalledPgsurgeryExpr) Rereference(operands expr.ReferenceOperands, reference ids.ObjectRef, err error) (expr.Expr, error) {
+	n.Args = operands.Args
+	n.Ref = reference
+	return n, err
+}
+
 func (n InstalledPgsurgeryExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	runtime, ok := ctx.(interface {
 		EvalPgsurgery(InstalledPgsurgeryExpr) (sqltype.Value, error)

@@ -22,6 +22,16 @@ type HstoreRows struct {
 
 func (n HstoreRows) ObjectReference() ids.ObjectRef { return n.Ref }
 
+func (n HstoreRows) ReferenceOperands() expr.ReferenceOperands {
+	return expr.ReferenceOperands{Count: 1, Inline: [8]expr.Expr{n.Arg}}
+}
+
+func (n HstoreRows) Rereference(operands expr.ReferenceOperands, reference ids.ObjectRef, err error) (expr.Expr, error) {
+	n.Arg = operands.Inline[0]
+	n.Ref = reference
+	return n, err
+}
+
 func (e HstoreRows) Validate() error {
 	if e.Arg == nil || e.Formal == nil || !e.Formal.IsHstore() || e.Arg.ResultUsage().Type != e.Formal || e.RoutineReference == nil || e.Ref.Address.ClassID != ids.ProcedureClassID || e.Ref.Address.ObjectID == 0 || e.Ref.Address.SubID != 0 || e.Namespace == "" || e.Name == "" || e.Plan.ResultUsage() != e.Usage {
 		return fmt.Errorf("stuntgres: invalid installed hstore rows call")

@@ -36,6 +36,16 @@ func Map(node Composite, child func(Expr) (Expr, bool, error)) (Expr, bool, erro
 	return mapChildren(node, nil, child, node.Rebuild)
 }
 
+// MapEach returns a new slice holding child(c) for every element of
+// children, nil elements included.
+func MapEach(children []Expr, child func(Expr) Expr) []Expr {
+	next := make([]Expr, len(children))
+	for i, c := range children {
+		next[i] = child(c)
+	}
+	return next
+}
+
 // MapSubstituted is Map for passes that replace children by equivalent ones
 // without rebinding the node's provider (statement preflight). It visits the
 // children in evaluation order (EvaluationOrdered) and substitutes them

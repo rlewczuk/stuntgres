@@ -21,6 +21,22 @@ type LtreePath struct {
 
 func (n LtreePath) ObjectReference() ids.ObjectRef { return n.Ref }
 
+func (n LtreePath) ReferenceOperands() expr.ReferenceOperands {
+	operands := expr.ReferenceOperands{Count: n.Count}
+	for i, arg := range n.Args[:n.Count] {
+		operands.Inline[i] = arg
+	}
+	return operands
+}
+
+func (n LtreePath) Rereference(operands expr.ReferenceOperands, reference ids.ObjectRef, err error) (expr.Expr, error) {
+	for i := range operands.Count {
+		n.Args[i] = operands.Inline[i]
+	}
+	n.Ref = reference
+	return n, err
+}
+
 func (e LtreePath) Validate() error {
 	if e.Count == 0 || e.Count != e.Operation.Arity() || e.RoutineReference == nil || e.Ref.Address.ClassID != ids.ProcedureClassID || e.Ref.Address.ObjectID == 0 || e.Ref.Address.SubID != 0 || e.Namespace == "" || e.Name == "" || int(e.Member) != ltreeHierarchyMemberStart+2*int(sqltype.LtreeHierarchyOperationCount)+int(e.Operation) {
 		return fmt.Errorf("stuntgres: invalid installed ltree path call")

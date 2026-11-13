@@ -26,6 +26,16 @@ type SequenceCall struct {
 
 func (n SequenceCall) ObjectReference() ids.ObjectRef { return n.Ref }
 
+func (n SequenceCall) ReferenceOperands() expr.ReferenceOperands {
+	return expr.ReferenceOperands{Args: n.Args, Count: len(n.Args), Variadic: true, ReferenceFirst: true}
+}
+
+func (n SequenceCall) Rereference(operands expr.ReferenceOperands, reference ids.ObjectRef, err error) (expr.Expr, error) {
+	n.Args = operands.Args
+	n.Ref = reference
+	return n, err
+}
+
 func (x SequenceCall) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if ctx == nil {
 		return sqltype.Value{}, errors.New("stuntgres: missing expression context")

@@ -17,6 +17,23 @@ type InstalledDblinkConnectionExpr struct {
 
 func (n InstalledDblinkConnectionExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
+func (n InstalledDblinkConnectionExpr) ReferenceOperands() expr.ReferenceOperands {
+	var operands expr.ReferenceOperands
+	for i, arg := range n.Children() {
+		operands.Inline[i] = arg
+		operands.Count++
+	}
+	return operands
+}
+
+func (n InstalledDblinkConnectionExpr) Rereference(operands expr.ReferenceOperands, reference ids.ObjectRef, err error) (expr.Expr, error) {
+	for i := range operands.Count {
+		n.Args[i] = operands.Inline[i]
+	}
+	n.Ref = reference
+	return n, err
+}
+
 func (n InstalledDblinkConnectionExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	runtime, ok := ctx.(interface {
 		EvalDblinkConnection(InstalledDblinkConnectionExpr) (sqltype.Value, error)

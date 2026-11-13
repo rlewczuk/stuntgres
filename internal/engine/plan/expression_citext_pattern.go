@@ -25,6 +25,16 @@ type CitextPatternExpr struct {
 
 func (n CitextPatternExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
+func (n CitextPatternExpr) ReferenceOperands() expr.ReferenceOperands {
+	return expr.ReferenceOperands{Count: 2, Inline: [8]expr.Expr{n.Args[0], n.Args[1]}}
+}
+
+func (n CitextPatternExpr) Rereference(operands expr.ReferenceOperands, reference ids.ObjectRef, err error) (expr.Expr, error) {
+	n.Args = [2]expr.Expr{operands.Inline[0], operands.Inline[1]}
+	n.Ref = reference
+	return n, err
+}
+
 func (e CitextPatternExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	a, err := e.Args[0].Eval(ctx)
 	if err != nil {

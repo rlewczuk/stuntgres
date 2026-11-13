@@ -18,6 +18,22 @@ type InstalledDblinkBuildSQLUpdateExpr struct {
 
 func (n InstalledDblinkBuildSQLUpdateExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
+func (n InstalledDblinkBuildSQLUpdateExpr) ReferenceOperands() expr.ReferenceOperands {
+	operands := expr.ReferenceOperands{Count: len(n.Args)}
+	for i, arg := range n.Args {
+		operands.Inline[i] = arg
+	}
+	return operands
+}
+
+func (n InstalledDblinkBuildSQLUpdateExpr) Rereference(operands expr.ReferenceOperands, reference ids.ObjectRef, err error) (expr.Expr, error) {
+	for i := range operands.Count {
+		n.Args[i] = operands.Inline[i]
+	}
+	n.Ref = reference
+	return n, err
+}
+
 func (n InstalledDblinkBuildSQLUpdateExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	runtime, ok := ctx.(interface {
 		EvalDblinkBuildSQLUpdate(InstalledDblinkBuildSQLUpdateExpr) (sqltype.Value, error)

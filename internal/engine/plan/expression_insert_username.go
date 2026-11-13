@@ -20,6 +20,15 @@ type InsertUsernameExpr struct {
 
 func (n InsertUsernameExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
+func (n InsertUsernameExpr) ReferenceOperands() expr.ReferenceOperands {
+	return expr.ReferenceOperands{}
+}
+
+func (n InsertUsernameExpr) Rereference(operands expr.ReferenceOperands, reference ids.ObjectRef, err error) (expr.Expr, error) {
+	n.Ref = reference
+	return n, err
+}
+
 func (n InsertUsernameExpr) ValidateStoredProvider() error {
 	p, ok := n.RoutineReference.(*catalog.Procedure)
 	if !ok || p == nil || p.Builtin != nil || !catalog.NativeDMLTrigger(p) || !p.Origin.Valid(p.Address()) || n.Ref == (ids.ObjectRef{}) || n.Ref.Address != p.Address() || n.Usage.Type == nil || n.Usage.Type.ID() != 2279 || n.Properties().Volatility != expr.Volatile || n.Namespace == "" {

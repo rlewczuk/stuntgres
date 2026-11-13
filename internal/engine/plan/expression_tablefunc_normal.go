@@ -18,6 +18,22 @@ type InstalledTablefuncNormalExpr struct {
 
 func (n InstalledTablefuncNormalExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
+func (n InstalledTablefuncNormalExpr) ReferenceOperands() expr.ReferenceOperands {
+	operands := expr.ReferenceOperands{Count: len(n.Args)}
+	for i, arg := range n.Args {
+		operands.Inline[i] = arg
+	}
+	return operands
+}
+
+func (n InstalledTablefuncNormalExpr) Rereference(operands expr.ReferenceOperands, reference ids.ObjectRef, err error) (expr.Expr, error) {
+	for i := range operands.Count {
+		n.Args[i] = operands.Inline[i]
+	}
+	n.Ref = reference
+	return n, err
+}
+
 func (n InstalledTablefuncNormalExpr) ScalarSourceOutName() string { return n.Procedure.Name() }
 func (n InstalledTablefuncNormalExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if info.RoutineReference != n.Procedure {

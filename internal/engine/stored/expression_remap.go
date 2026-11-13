@@ -64,100 +64,6 @@ func remapScalar(node expr.Expr, ref, rowRef func(ids.ObjectRef) ids.ObjectRef, 
 		}
 		// Retagging belongs to the routine recipe's existing type mapper.
 		next = n
-	case functions.HstoreJSON:
-		n.Arg = child(n.Arg)
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case functions.HstoreRecord:
-		for i := range n.Arity() {
-			n.Args[i] = child(n.Args[i])
-		}
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case functions.HstoreConstruct:
-		for i := range n.Arity() {
-			n.Args[i] = child(n.Args[i])
-		}
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case functions.HstoreRows:
-		n.Arg = child(n.Arg)
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case functions.PgTrgm:
-		n.Args = args(n.Args)
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case functions.HstoreArray:
-		n.Arg = child(n.Arg)
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case functions.IntarraySort:
-		for i := range n.Operation.Arity() {
-			n.Args[i] = child(n.Args[i])
-		}
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case functions.IntarraySlice:
-		for i := range n.Operation.Arity() {
-			n.Args[i] = child(n.Args[i])
-		}
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case functions.IntarraySet:
-		n.Args = [2]expr.Expr{child(n.Args[0]), child(n.Args[1])}
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case functions.LtreeArray:
-		n.Args = [2]expr.Expr{child(n.Args[0]), child(n.Args[1])}
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case functions.LtreeLtxtquery:
-		n.Args = [2]expr.Expr{child(n.Args[0]), child(n.Args[1])}
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case functions.LtreeHierarchy:
-		n.Args = [2]expr.Expr{child(n.Args[0]), child(n.Args[1])}
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case functions.LtreePath:
-		for i, arg := range n.Args[:n.Count] {
-			n.Args[i] = child(arg)
-		}
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case functions.LtreeLquery:
-		n.Args = [2]expr.Expr{child(n.Args[0]), child(n.Args[1])}
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
 	case functions.String:
 		n.Args = args(n.Args)
 		if n.Citext != nil && ref != nil {
@@ -176,57 +82,6 @@ func remapScalar(node expr.Expr, ref, rowRef func(ids.ObjectRef) ids.ObjectRef, 
 	case functions.RegexpSet:
 		n.Args = args(n.Args)
 		n.RegexpCall = remapCitextRegexpReference(n.RegexpCall, ref)
-		next = n
-	case plan.RangeConstructorExpr:
-		n.Args = args(n.Args)
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.SQLRoutineExpr:
-		n.Args = args(n.Args)
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.InsertUsernameExpr:
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.CitextComparisonExpr:
-		n.Args = [2]expr.Expr{child(n.Args[0]), child(n.Args[1])}
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.CitextPatternExpr:
-		n.Args = [2]expr.Expr{child(n.Args[0]), child(n.Args[1])}
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.HstoreComparisonExpr:
-		args := make([]expr.Expr, len(n.Args))
-		for i, a := range n.Args {
-			args[i] = child(a)
-		}
-		n.Args = args
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.CubeComparisonExpr:
-		n.Args = [2]expr.Expr{child(n.Args[0]), child(n.Args[1])}
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.GinEnumCompareExpr:
-		n.Args = [2]expr.Expr{child(n.Args[0]), child(n.Args[1])}
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
 		next = n
 	case plan.AssignmentValueExpr:
 		n.Base, n.Value = child(n.Base), child(n.Value)
@@ -311,8 +166,9 @@ func remapScalar(node expr.Expr, ref, rowRef func(ids.ObjectRef) ids.ObjectRef, 
 			n = rebuilt
 		}
 		next = n
-	case plan.UpdateOutputExpr:
-		next = n
+	case plan.UpdateOutputExpr, plan.DomainValueExpr, plan.MergeActionExpr, plan.GroupExpr, plan.AggregateExpr, plan.CachedOrderExpr:
+		// Leaves without references. A cache slot belongs to this immutable query plan.
+		next = node
 	case plan.EarthCheckExpr:
 		if !n.Valid() {
 			return nil, fmt.Errorf("stuntgres: invalid remapped earth CHECK")
@@ -337,8 +193,6 @@ func remapScalar(node expr.Expr, ref, rowRef func(ids.ObjectRef) ids.ObjectRef, 
 			}
 			n.Origin = origin
 		}
-		next = n
-	case plan.DomainValueExpr:
 		next = n
 	case plan.LiteralExpr:
 		if ref == nil {
@@ -412,8 +266,6 @@ func remapScalar(node expr.Expr, ref, rowRef func(ids.ObjectRef) ids.ObjectRef, 
 	case plan.ReturningWholeRowExpr:
 		n.Members = args(n.Members)
 		next = n
-	case plan.MergeActionExpr:
-		next = n
 	case plan.ColumnExpr:
 		n.Origin = rowRef(n.Origin)
 		if ref == nil && slots != nil {
@@ -436,18 +288,12 @@ func remapScalar(node expr.Expr, ref, rowRef func(ids.ObjectRef) ids.ObjectRef, 
 			}
 		}
 		next = n
-	case plan.GroupExpr:
-		next = n
-	case plan.AggregateExpr:
-		next = n
 	case plan.GroupingExpr:
 		n.Args = args(n.Args)
 		next = n
 	case *plan.WindowExpr:
 		copy := *n
 		next = &copy
-	case plan.CachedOrderExpr:
-		next = n // The cache slot belongs to this immutable query plan.
 	case plan.CollationExpr:
 		n.Child = child(n.Child)
 		next = n
@@ -554,200 +400,6 @@ func remapScalar(node expr.Expr, ref, rowRef func(ids.ObjectRef) ids.ObjectRef, 
 	case plan.ExtensionPathsExpr:
 		n.Arg = child(n.Arg)
 		next = n
-	case plan.InstalledPgPrewarmExpr:
-		n.Args = args(n.Args)
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.InstalledPgFreespaceExpr:
-		n.Args = args(n.Args)
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.InstalledPgBuffercacheEvictionExpr:
-		n.Args = args(n.Args)
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.InstalledPgBuffercacheAggregateExpr:
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.InstalledPgvisibilityExpr:
-		n.Args = args(n.Args)
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.InstalledPgsurgeryExpr:
-		n.Args = args(n.Args)
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.InstalledDblinkConnectionExpr:
-		for i, arg := range n.Children() {
-			n.Args[i] = child(arg)
-		}
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.InstalledDblinkBuildSQLDeleteExpr:
-		for i, arg := range n.Args {
-			n.Args[i] = child(arg)
-		}
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.InstalledDblinkBuildSQLInsertExpr:
-		for i, arg := range n.Args {
-			n.Args[i] = child(arg)
-		}
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.InstalledDblinkBuildSQLUpdateExpr:
-		for i, arg := range n.Args {
-			n.Args[i] = child(arg)
-		}
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.InstalledPgstattupleExpr:
-		n.Args = args(n.Args)
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.InstalledPgstattupleStatsExpr:
-		n.Args = args(n.Args)
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.InstalledPageinspectExpr:
-		n.Args = args(n.Args)
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.InstalledAmcheckExpr:
-		n.Args = args(n.Args)
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.InstalledEarthExpr:
-		n.Args = args(n.Args)
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.InstalledCubeExpr:
-		n.Args = args(n.Args)
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.InstalledSoundexExpr:
-		n.Args = args(n.Args)
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		if err == nil {
-			n.Soundex, err = n.Reconstruct(n.Info, n.Args)
-		}
-		next = n
-	case plan.InstalledMetaphoneExpr:
-		n.Args = args(n.Args)
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		if err == nil {
-			n.Metaphone, err = n.Reconstruct(n.Info, n.Args)
-		}
-		next = n
-	case plan.InstalledLevenshteinExpr:
-		n.Args = args(n.Args)
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		if err == nil {
-			n.Levenshtein, err = n.Reconstruct(n.Info, n.Args)
-		}
-		next = n
-	case plan.InstalledAutoincExpr:
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.InstalledXML2Expr:
-		n.Args = args(n.Args)
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.InstalledSSLInfoExpr:
-		if n.Arg != nil {
-			n.Arg = child(n.Arg)
-		}
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.InstalledUUIDOsspExpr:
-		n.Args = args(n.Args)
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		if err == nil {
-			n.UUIDGeneration, err = n.Reconstruct(n.Info, n.Args, nil)
-		}
-		next = n
-	case plan.InstalledCryptoExpr:
-		n.Args = args(n.Args)
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		if err == nil {
-			n.Pgcrypto, err = n.Reconstruct(n.Info, n.Args)
-		}
-		next = n
-	case plan.InstalledEarthPointExpr:
-		n.Args = [2]expr.Expr{child(n.Args[0]), child(n.Args[1])}
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		if err == nil {
-			n.EarthPoint, err = functions.NewEarthPoint(n.Info, n.Args)
-		}
-		next = n
-	case plan.InstalledCubeSpatialExpr:
-		n.Args = [2]expr.Expr{child(n.Args[0]), child(n.Args[1])}
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		if err == nil {
-			n.CubeSpatial, err = functions.NewCubeSpatial(n.Info, n.Plan.Operation(), n.Args)
-		}
-		next = n
-	case plan.InstalledSegIntervalExpr:
-		n.Args = [2]expr.Expr{child(n.Args[0]), child(n.Args[1])}
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		if err == nil {
-			n.SegInterval, err = functions.NewSegInterval(n.Info, n.Plan.Operation(), n.Args)
-		}
-		next = n
 	case plan.InstalledTextExpr:
 		if n.Dictionary != nil {
 			n.Dictionary = child(n.Dictionary)
@@ -756,89 +408,6 @@ func remapScalar(node expr.Expr, ref, rowRef func(ids.ObjectRef) ids.ObjectRef, 
 		if ref != nil {
 			n.Ref = ref(n.Ref)
 		}
-		next = n
-	case plan.InstalledConnectbyExpr:
-		args := make([]expr.Expr, len(n.Args))
-		for i, arg := range n.Args {
-			args[i] = child(arg)
-		}
-		n.Args = args
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.InstalledTablefuncNormalExpr:
-		for i, arg := range n.Args {
-			n.Args[i] = child(arg)
-		}
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.InstalledPgrowlocksExpr:
-		n.Arg = child(n.Arg)
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.InstalledDblinkGetPkeyExpr:
-		n.Arg = child(n.Arg)
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.InstalledPgStatStatementsExpr:
-		if n.ShowText != nil {
-			n.ShowText = child(n.ShowText)
-		}
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.InstalledPgStatStatementsResetExpr:
-		for i, arg := range n.Args {
-			n.Args[i] = child(arg)
-		}
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.InstalledPgpArmorHeadersExpr:
-		n.Arg = child(n.Arg)
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.InstalledTablefuncCrosstabExpr:
-		n.Args = args(n.Args)
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.InstalledXML2XPathTableExpr:
-		n.Args = args(n.Args)
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.InstalledPgBuffercacheExpr:
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case plan.InstalledVerifyHeapamExpr:
-		for i, arg := range n.Args {
-			n.Args[i] = child(arg)
-		}
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		next = n
-	case functions.SequenceCall:
-		if ref != nil {
-			n.Ref = ref(n.Ref)
-		}
-		n.Args = args(n.Args)
 		next = n
 	case plan.CaseExpr:
 		n.Test, n.Otherwise = child(n.Test), child(n.Otherwise)
@@ -851,6 +420,29 @@ func remapScalar(node expr.Expr, ref, rowRef func(ids.ObjectRef) ids.ObjectRef, 
 			}
 		}
 		next = n
+	case expr.Referencing:
+		operands := n.ReferenceOperands()
+		var reference ids.ObjectRef
+		if operands.ReferenceFirst {
+			reference = n.ObjectReference()
+			if ref != nil {
+				reference = ref(reference)
+			}
+		}
+		if operands.Variadic {
+			operands.Args = expr.MapEach(operands.Args, child)
+		} else {
+			for i := range operands.Count {
+				operands.Inline[i] = child(operands.Inline[i])
+			}
+		}
+		if !operands.ReferenceFirst {
+			reference = n.ObjectReference()
+			if ref != nil {
+				reference = ref(reference)
+			}
+		}
+		next, err = n.Rereference(operands, reference, err)
 	case expr.Composite:
 		// Last, so the explicit engine wrappers above keep precedence. Remap
 		// copies the whole tree, so every child counts as replaced.

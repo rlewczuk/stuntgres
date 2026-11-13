@@ -17,6 +17,21 @@ type InstalledPgStatStatementsExpr struct {
 
 func (n InstalledPgStatStatementsExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
+func (n InstalledPgStatStatementsExpr) ReferenceOperands() expr.ReferenceOperands {
+	if n.ShowText != nil {
+		return expr.ReferenceOperands{Count: 1, Inline: [8]expr.Expr{n.ShowText}}
+	}
+	return expr.ReferenceOperands{}
+}
+
+func (n InstalledPgStatStatementsExpr) Rereference(operands expr.ReferenceOperands, reference ids.ObjectRef, err error) (expr.Expr, error) {
+	if operands.Count != 0 {
+		n.ShowText = operands.Inline[0]
+	}
+	n.Ref = reference
+	return n, err
+}
+
 func (n InstalledPgStatStatementsExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if info.RoutineReference != n.Procedure {
 		return nil, fmt.Errorf("stuntgres: statement statistics lost installed identity")

@@ -81,6 +81,16 @@ type PgTrgm struct {
 
 func (n PgTrgm) ObjectReference() ids.ObjectRef { return n.Ref }
 
+func (n PgTrgm) ReferenceOperands() expr.ReferenceOperands {
+	return expr.ReferenceOperands{Args: n.Args, Count: len(n.Args), Variadic: true}
+}
+
+func (n PgTrgm) Rereference(operands expr.ReferenceOperands, reference ids.ObjectRef, err error) (expr.Expr, error) {
+	n.Args = operands.Args
+	n.Ref = reference
+	return n, err
+}
+
 func (e PgTrgm) Validate() error {
 	if int(e.Member) >= len(PgTrgmMembers) || e.Usage.Type == nil || e.RoutineReference == nil || e.Ref.Address.ClassID != ids.ProcedureClassID || e.Ref.Address.ObjectID == 0 || e.Ref.Address.SubID != 0 || e.Namespace == "" || e.Name == "" {
 		return fmt.Errorf("stuntgres: invalid installed pg_trgm call")

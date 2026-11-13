@@ -16,6 +16,16 @@ type InstalledEarthExpr struct {
 
 func (n InstalledEarthExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
+func (n InstalledEarthExpr) ReferenceOperands() expr.ReferenceOperands {
+	return expr.ReferenceOperands{Args: n.Args, Count: len(n.Args), Variadic: true}
+}
+
+func (n InstalledEarthExpr) Rereference(operands expr.ReferenceOperands, reference ids.ObjectRef, err error) (expr.Expr, error) {
+	n.Args = operands.Args
+	n.Ref = reference
+	return n, err
+}
+
 func (e InstalledEarthExpr) ValidateStoredProvider() error {
 	if err := e.Validate(); err != nil {
 		return err

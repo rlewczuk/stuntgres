@@ -18,6 +18,16 @@ type InstalledPageinspectExpr struct {
 
 func (n InstalledPageinspectExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
+func (n InstalledPageinspectExpr) ReferenceOperands() expr.ReferenceOperands {
+	return expr.ReferenceOperands{Args: n.Args, Count: len(n.Args), Variadic: true}
+}
+
+func (n InstalledPageinspectExpr) Rereference(operands expr.ReferenceOperands, reference ids.ObjectRef, err error) (expr.Expr, error) {
+	n.Args = operands.Args
+	n.Ref = reference
+	return n, err
+}
+
 func (n InstalledPageinspectExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	runtime, ok := ctx.(interface {
 		EvalPageinspect(InstalledPageinspectExpr) (sqltype.Value, error)

@@ -18,6 +18,19 @@ type InstalledSegIntervalExpr struct {
 
 func (n InstalledSegIntervalExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
+func (n InstalledSegIntervalExpr) ReferenceOperands() expr.ReferenceOperands {
+	return expr.ReferenceOperands{Count: 2, Inline: [8]expr.Expr{n.Args[0], n.Args[1]}}
+}
+
+func (n InstalledSegIntervalExpr) Rereference(operands expr.ReferenceOperands, reference ids.ObjectRef, err error) (expr.Expr, error) {
+	n.Args = [2]expr.Expr{operands.Inline[0], operands.Inline[1]}
+	n.Ref = reference
+	if err == nil {
+		n.SegInterval, err = functions.NewSegInterval(n.Info, n.Plan.Operation(), n.Args)
+	}
+	return n, err
+}
+
 func (e InstalledSegIntervalExpr) Eval(c expr.Context) (sqltype.Value, error) {
 	runtime, err := nodeRuntimeOf(c)
 	if err != nil {

@@ -115,6 +115,22 @@ type StoredProvider interface {
 // to. Stored-definition walks record it as a dependency.
 type Referencing interface {
 	ObjectReference() ids.ObjectRef
+	ReferenceOperands() ReferenceOperands
+	// Rereference applies mapped children and reference while keeping the
+	// selected provider and inputs derived at binding.
+	Rereference(operands ReferenceOperands, reference ids.ObjectRef, err error) (Expr, error)
+}
+
+// ReferenceOperands describes lexical children without transporting mapping
+// callbacks. Fixed operands occupy Inline through Count; variadic Args borrows
+// source storage read-only until the remapper replaces it with a fresh slice.
+// ReferenceFirst preserves the sequence reference's ordering before children.
+type ReferenceOperands struct {
+	Args           []Expr
+	Count          int
+	Inline         [8]Expr
+	Variadic       bool
+	ReferenceFirst bool
 }
 
 // Retag is the engine's environment for rebinding a stored tree to retained

@@ -70,6 +70,7 @@ clocks, the regex cache and conversion handlers.
   subquery's plan is a separate frame). **`Map`** maps non-nil children with a
   changed-bit callback and rebuilds, on a fresh slice with `InfoOf(node)`, only
   when one changed.
+  **`MapEach`** maps a child list into a new slice.
 - Each central engine switch adopts the protocol with one final
   `case expr.Composite:`; explicit cases before it keep precedence (engine
   wrappers around protocol nodes such as installed extension routines, whose
@@ -122,7 +123,15 @@ switch's generic behavior.
   the call with a typed NULL.
 - **`StoredProvider`** (`ValidateStoredProvider`): stored generation plans
   reject protocol nodes without it.
-- **`Referencing`** (`ObjectReference`): the one catalog object reference a call node holds besides its children; stored dependency collection records it.
+- **`Referencing`** (`ObjectReference`): the one catalog object reference a call
+  node holds besides its children; stored dependency collection records it.
+  The owned `ReferenceOperands` accessor supplies by-value fixed storage or
+  read-only borrowed variadic children, their active extent and reference order.
+  Remap maps these children and the reference locally. `Rereference` applies
+  the supplied mapped children and reference, keeping the selected provider
+  (unlike `Rebuild`), and reconstructs only without a child error. The first
+  error prevents subsequent recursion, but not reference mapping. Neither hook
+  transports callbacks or a mapping environment.
 - **`Retaggable`** (`Retag`): catalog retag for nodes with derived inputs over
   the engine's `Retag` environment; returns whether anything changed.
   **`Annotated`**: an opaque engine value (such as a retained-fold origin) that

@@ -20,6 +20,15 @@ type InstalledAutoincExpr struct {
 
 func (n InstalledAutoincExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
+func (n InstalledAutoincExpr) ReferenceOperands() expr.ReferenceOperands {
+	return expr.ReferenceOperands{}
+}
+
+func (n InstalledAutoincExpr) Rereference(operands expr.ReferenceOperands, reference ids.ObjectRef, err error) (expr.Expr, error) {
+	n.Ref = reference
+	return n, err
+}
+
 func (n InstalledAutoincExpr) ValidateStoredProvider() error {
 	if err := n.TriggerBuiltin.Validate(); err != nil {
 		return err

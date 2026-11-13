@@ -17,6 +17,21 @@ type InstalledSSLInfoExpr struct {
 
 func (n InstalledSSLInfoExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
+func (n InstalledSSLInfoExpr) ReferenceOperands() expr.ReferenceOperands {
+	if n.Arg != nil {
+		return expr.ReferenceOperands{Count: 1, Inline: [8]expr.Expr{n.Arg}}
+	}
+	return expr.ReferenceOperands{}
+}
+
+func (n InstalledSSLInfoExpr) Rereference(operands expr.ReferenceOperands, reference ids.ObjectRef, err error) (expr.Expr, error) {
+	if operands.Count != 0 {
+		n.Arg = operands.Inline[0]
+	}
+	n.Ref = reference
+	return n, err
+}
+
 func (n InstalledSSLInfoExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	inner, err := n.SSLInfo.Rebuild(info, children)
 	if err != nil {

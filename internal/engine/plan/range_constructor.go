@@ -20,6 +20,16 @@ type RangeConstructorExpr struct {
 
 func (n RangeConstructorExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
+func (n RangeConstructorExpr) ReferenceOperands() expr.ReferenceOperands {
+	return expr.ReferenceOperands{Args: n.Args, Count: len(n.Args), Variadic: true}
+}
+
+func (n RangeConstructorExpr) Rereference(operands expr.ReferenceOperands, reference ids.ObjectRef, err error) (expr.Expr, error) {
+	n.Args = operands.Args
+	n.Ref = reference
+	return n, err
+}
+
 func (n RangeConstructorExpr) Children() []expr.Expr { return n.Args }
 func (n RangeConstructorExpr) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	if kind != expr.CaptureFunction {

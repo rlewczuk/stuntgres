@@ -20,6 +20,16 @@ type InstalledDblinkGetPkeyExpr struct {
 
 func (n InstalledDblinkGetPkeyExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
+func (n InstalledDblinkGetPkeyExpr) ReferenceOperands() expr.ReferenceOperands {
+	return expr.ReferenceOperands{Count: 1, Inline: [8]expr.Expr{n.Arg}}
+}
+
+func (n InstalledDblinkGetPkeyExpr) Rereference(operands expr.ReferenceOperands, reference ids.ObjectRef, err error) (expr.Expr, error) {
+	n.Arg = operands.Inline[0]
+	n.Ref = reference
+	return n, err
+}
+
 func (InstalledDblinkGetPkeyExpr) SourceResultDeclaration() bool { return true }
 
 func (n InstalledDblinkGetPkeyExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {

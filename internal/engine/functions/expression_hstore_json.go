@@ -20,6 +20,16 @@ type HstoreJSON struct {
 
 func (n HstoreJSON) ObjectReference() ids.ObjectRef { return n.Ref }
 
+func (n HstoreJSON) ReferenceOperands() expr.ReferenceOperands {
+	return expr.ReferenceOperands{Count: 1, Inline: [8]expr.Expr{n.Arg}}
+}
+
+func (n HstoreJSON) Rereference(operands expr.ReferenceOperands, reference ids.ObjectRef, err error) (expr.Expr, error) {
+	n.Arg = operands.Inline[0]
+	n.Ref = reference
+	return n, err
+}
+
 // HstoreJSONDeclaration admits only the four installed conversion roles. The
 // owning extension preserves these slots across presentation and restoration.
 func HstoreJSONDeclaration(member uint8) (symbol string, result sqltype.ID, loose, ok bool) {

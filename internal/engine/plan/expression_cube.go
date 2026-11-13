@@ -25,6 +25,16 @@ type CubeComparisonExpr struct {
 
 func (n CubeComparisonExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
+func (n CubeComparisonExpr) ReferenceOperands() expr.ReferenceOperands {
+	return expr.ReferenceOperands{Count: 2, Inline: [8]expr.Expr{n.Args[0], n.Args[1]}}
+}
+
+func (n CubeComparisonExpr) Rereference(operands expr.ReferenceOperands, reference ids.ObjectRef, err error) (expr.Expr, error) {
+	n.Args = [2]expr.Expr{operands.Inline[0], operands.Inline[1]}
+	n.Ref = reference
+	return n, err
+}
+
 func (e CubeComparisonExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	a, err := e.Args[0].Eval(ctx)
 	if err != nil {
@@ -136,6 +146,16 @@ type InstalledCubeExpr struct {
 }
 
 func (n InstalledCubeExpr) ObjectReference() ids.ObjectRef { return n.Ref }
+
+func (n InstalledCubeExpr) ReferenceOperands() expr.ReferenceOperands {
+	return expr.ReferenceOperands{Args: n.Args, Count: len(n.Args), Variadic: true}
+}
+
+func (n InstalledCubeExpr) Rereference(operands expr.ReferenceOperands, reference ids.ObjectRef, err error) (expr.Expr, error) {
+	n.Args = operands.Args
+	n.Ref = reference
+	return n, err
+}
 
 func (e InstalledCubeExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	node, err := e.Cube.Rebuild(info, children)

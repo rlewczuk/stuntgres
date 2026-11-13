@@ -21,6 +21,22 @@ type HstoreConstruct struct {
 
 func (n HstoreConstruct) ObjectReference() ids.ObjectRef { return n.Ref }
 
+func (n HstoreConstruct) ReferenceOperands() expr.ReferenceOperands {
+	operands := expr.ReferenceOperands{Count: n.Arity()}
+	for i := range operands.Count {
+		operands.Inline[i] = n.Args[i]
+	}
+	return operands
+}
+
+func (n HstoreConstruct) Rereference(operands expr.ReferenceOperands, reference ids.ObjectRef, err error) (expr.Expr, error) {
+	for i := range operands.Count {
+		n.Args[i] = operands.Inline[i]
+	}
+	n.Ref = reference
+	return n, err
+}
+
 func (e HstoreConstruct) Arity() int {
 	if e.Member == 33 || e.Member == 44 || e.Member == 45 {
 		return 1

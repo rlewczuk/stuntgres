@@ -19,6 +19,16 @@ type InstalledPgpArmorHeadersExpr struct {
 
 func (n InstalledPgpArmorHeadersExpr) ObjectReference() ids.ObjectRef { return n.Ref }
 
+func (n InstalledPgpArmorHeadersExpr) ReferenceOperands() expr.ReferenceOperands {
+	return expr.ReferenceOperands{Count: 1, Inline: [8]expr.Expr{n.Arg}}
+}
+
+func (n InstalledPgpArmorHeadersExpr) Rereference(operands expr.ReferenceOperands, reference ids.ObjectRef, err error) (expr.Expr, error) {
+	n.Arg = operands.Inline[0]
+	n.Ref = reference
+	return n, err
+}
+
 func (n InstalledPgpArmorHeadersExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if info.RoutineReference != n.Procedure {
 		return nil, fmt.Errorf("stuntgres: pgp_armor_headers lost installed identity")

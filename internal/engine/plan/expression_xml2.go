@@ -24,6 +24,16 @@ type InstalledXML2Expr struct {
 
 func (n InstalledXML2Expr) ObjectReference() ids.ObjectRef { return n.Ref }
 
+func (n InstalledXML2Expr) ReferenceOperands() expr.ReferenceOperands {
+	return expr.ReferenceOperands{Args: n.Args, Count: len(n.Args), Variadic: true}
+}
+
+func (n InstalledXML2Expr) Rereference(operands expr.ReferenceOperands, reference ids.ObjectRef, err error) (expr.Expr, error) {
+	n.Args = operands.Args
+	n.Ref = reference
+	return n, err
+}
+
 func (n InstalledXML2Expr) Eval(c expr.Context) (sqltype.Value, error) {
 	member, ok := functions.XML2Lookup(n.Name, len(n.Args))
 	if !ok || member.Kernel < 0 {
