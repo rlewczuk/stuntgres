@@ -506,25 +506,12 @@ func (e *Engine) describeOperation(scope *StatementScope, stmt parser.Statement)
 	if err := e.validateOperation(op); err != nil {
 		return Description{}, err
 	}
-	switch s := stmt.(type) {
-	case *parser.AlterSystem, *parser.SetConstraints:
+	if session.StatementTraits(stmt).EmptyDescription {
 		return Description{}, nil
+	}
+	switch s := stmt.(type) {
 	case *parser.Explain:
 		return e.describeExplain(scope, s)
-	case *parser.CreateTransform, *parser.DropTransform:
-		return Description{}, nil
-	case *parser.Do, *parser.CreateFunction, *parser.CreateLanguage, *parser.AlterLanguage, *parser.DropLanguage, *parser.CreateAggregate, *parser.DropRoutine, *parser.AlterRoutine, *parser.CreateCast, *parser.DropCast:
-		return Description{}, nil
-	case *parser.ForeignDDL:
-		return Description{}, nil
-	case *parser.CreateDatabaseStmt, *parser.DropDatabaseStmt, *parser.AlterDatabaseStmt, *parser.CreateTablespace, *parser.AlterTablespaceRename, *parser.DropTablespace, *parser.Load, *parser.SecurityLabel, *parser.Checkpoint, *parser.Vacuum, *parser.Cluster, *parser.Analyze:
-		return Description{}, nil
-	case *parser.Truncate:
-		return Description{}, nil
-	case *parser.RefreshMaterializedView:
-		return Description{}, nil
-	case *parser.PrepareSQL, *parser.DeallocateSQL, *parser.Discard:
-		return Description{}, nil
 	case *parser.ExecuteSQL:
 		if entry := PayloadOf(op.Session).PreparedSQL.Lookup(s.Name.Text); entry != nil {
 			if !scope.RowSecurity && session.StatementTraits(entry.Body).PreparableBody {
@@ -550,42 +537,6 @@ func (e *Engine) describeOperation(scope *StatementScope, stmt parser.Statement)
 		if cursor := PayloadOf(op.Session).Cursors.Entries[s.Name.Text]; cursor != nil {
 			return Description{Results: cursor.schema}, nil
 		}
-		return Description{}, nil
-	case *parser.CloseCursor:
-		return Description{}, nil
-	case *parser.AlterOwner, *parser.ReassignOwned, *parser.DropOwned:
-		return Description{}, nil
-	case *parser.CreateTrigger, *parser.AlterTrigger, *parser.DropTrigger, *parser.CreateRule, *parser.AlterRule, *parser.DropRule:
-		return Description{}, nil
-	case *parser.Subscription, *parser.Publication:
-		return Description{}, nil
-	case *parser.CreateEventTrigger, *parser.AlterEventTrigger, *parser.DropEventTrigger:
-		return Description{}, nil
-	case *parser.CreateIndex, *parser.DropIndex, *parser.AlterIndex, *parser.Reindex, *parser.CreateView, *parser.AlterView, *parser.DropView, *parser.CreatePolicy, *parser.AlterPolicy, *parser.DropPolicy:
-		return Description{}, nil
-	case *parser.CreateComposite, *parser.AlterComposite, *parser.AlterType, *parser.DropType, *parser.AlterTableOf, *parser.AlterTableAttachPartition, *parser.AlterTableDetachPartition, *parser.CreateRange, *parser.CreateEnum, *parser.AlterEnum, *parser.CreateDomain, *parser.DropDomain, *parser.AlterDomain, *parser.CreateCollation, *parser.AlterCollation, *parser.DropCollation, *parser.CreateConversion, *parser.AlterConversion, *parser.DropConversion:
-		return Description{}, nil
-	case *parser.CreateStatistics, *parser.DropStatistics, *parser.AlterStatisticsTarget, *parser.AlterStatisticsRename, *parser.AlterStatisticsSchema:
-		return Description{}, nil
-	case *parser.CreateParser, *parser.AlterParser, *parser.DropParser:
-		return Description{}, nil
-	case *parser.CreateTemplate, *parser.AlterTemplate, *parser.DropTemplate, *parser.CreateDictionary, *parser.AlterDictionary, *parser.DropDictionary, *parser.CreateConfiguration, *parser.AlterConfiguration, *parser.DropConfiguration:
-		return Description{}, nil
-	case *parser.CreateOperator, *parser.AlterOperator, *parser.DropOperator, *parser.CreateOperatorFamily, *parser.AlterOperatorFamily, *parser.DropOperatorFamily, *parser.CreateOperatorClass, *parser.AlterOperatorClass, *parser.DropOperatorClass:
-		return Description{}, nil
-	case *parser.CreateAccessMethod, *parser.DropAccessMethod:
-		return Description{}, nil
-	case *parser.CreateExtension, *parser.DropExtension, *parser.AlterExtensionUpdate, *parser.AlterExtension:
-		return Description{}, nil
-	case *parser.RoleMembership, *parser.ObjectGrant, *parser.AlterDefaultPrivileges:
-		return Description{}, nil
-	case *parser.RenameRole, *parser.AlterRoleSettings, *parser.AlterDatabaseSettings:
-		return Description{}, nil
-	case *parser.AlterTableAllInTablespace, *parser.Comment, *parser.AlterTableSetSchema, *parser.AlterTableRenameColumn, *parser.AlterTableRenameTable, *parser.AlterTableDefault, *parser.AlterTable, *parser.LockTable, *parser.CreateSchema, *parser.AlterSchema, *parser.DropSchema, *parser.CreateTable, *parser.DropTable, *parser.CreateRole, *parser.AlterRole, *parser.DropRole, *parser.SessionAuthorization, *parser.Set, *parser.Reset, *parser.TransactionCharacteristics:
-		return Description{}, nil
-	case *parser.RoleSelection:
-		return Description{}, nil
-	case *parser.CreateSequence, *parser.AlterSequence, *parser.DropSequence:
 		return Description{}, nil
 	case *parser.Show:
 		e.Mu.Lock()
