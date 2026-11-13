@@ -53,7 +53,7 @@ func foreignPlanningInput(state *State) ForeignPlanningInput {
 			return ForeignPlanningOccurrence{}
 		}
 		return ForeignPlanningOccurrence{Source: s.Foreign, Owner: s.Foreign.lifetimeOwner,
-			Eligible: s.RLS == nil && !s.RlsDenied && s.Input == nil && s.Final == nil && s.NestedRoot == nil && s.Inheritance == nil && s.StoredRef.Address.ObjectID == 0 && s.Foreign.Request.Identity == nil && s.Foreign.lifetimeOwner != nil}
+			Eligible: s.RLS == nil && !s.RlsDenied && s.Input == nil && s.NestedRoot == nil && s.Inheritance == nil && s.StoredRef.Address.ObjectID == 0 && s.Foreign.Request.Identity == nil && s.Foreign.lifetimeOwner != nil}
 	}
 	return input
 }

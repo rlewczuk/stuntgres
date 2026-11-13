@@ -39,7 +39,7 @@ func (s *RelationScan) start(source *Source, p *relationScanProgress) {
 		return
 	}
 	p.started = true
-	if source == nil || source.Anonymous != nil || source.Foreign != nil || source.Materialized || source.Final != nil || source.Input != nil || source.Singleton || source.NestedRoot != nil || source.RlsDenied {
+	if source == nil || source.Anonymous != nil || source.Foreign != nil || source.Materialized || source.Input != nil || source.Singleton || source.NestedRoot != nil || source.RlsDenied {
 		return
 	}
 	if s.readSource {

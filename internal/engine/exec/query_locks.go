@@ -543,7 +543,7 @@ func ArbitrateViewQuery(ctx context.Context, state *State, node plan.Node, child
 					segment, _ := child.Source.inheritanceSegment(index)
 					mapped = segment.Layout != nil
 				}
-				if changed || mapped || child.Source.Input != nil || child.Source.Final != nil && child.Source.Final.Source != nil {
+				if changed || mapped || child.Source.Input != nil {
 					row = append([]sqltype.Value(nil), row...)
 				}
 				out.Selection = append(out.Selection, len(source.Anonymous))

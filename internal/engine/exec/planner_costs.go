@@ -42,7 +42,7 @@ func AdmitScan(root plan.Node, source *Source) {
 	}
 	indexes := source.HashIndexes
 	bloom := source.BloomIndexes
-	if source.RLS != nil || source.RlsDenied || source.Input != nil || source.Final != nil || source.Materialized || source.NestedRoot != nil || len(source.Own) != 0 || source.Sources != nil {
+	if source.RLS != nil || source.RlsDenied || source.Input != nil || source.Materialized || source.NestedRoot != nil || len(source.Own) != 0 || source.Sources != nil {
 		indexes = nil
 		bloom = nil
 	}

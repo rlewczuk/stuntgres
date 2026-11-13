@@ -115,9 +115,6 @@ func detachRowSecuritySourceAuthority(source *Source, authority *Authority, deta
 			detachRowSecuritySourceAuthority(lineage.Inputs, authority, detach)
 		}
 	}
-	if source.Final != nil && source.Final.Source != source {
-		detachRowSecuritySourceAuthority(source.Final.Source, authority, detach)
-	}
 	for _, segment := range source.Inheritance {
 		if segment.Prefix != source {
 			detachRowSecuritySourceAuthority(segment.Prefix, authority, detach)

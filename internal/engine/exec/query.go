@@ -88,7 +88,6 @@ type Source struct {
 	Flat                 []sqltype.Value
 	FlatWidth, FlatCount int
 	Materialized         bool
-	Final                *FinalRows
 	Input                *Source
 	Layout               []int
 	Scratch              []sqltype.Value
@@ -131,9 +130,6 @@ func (s *Source) Count() int {
 	}
 	if s.Materialized {
 		return s.FlatCount
-	}
-	if s.Final != nil {
-		return s.Final.Count
 	}
 	if s.Input != nil {
 		return s.Input.Count()
@@ -180,25 +176,6 @@ func (s *Source) Row(i int) []sqltype.Value {
 			}
 		}
 		return s.Scratch
-	}
-	if s.Final != nil {
-		r := s.Final
-		if r.Source != nil {
-			index := i
-			if r.Selection != nil {
-				index = r.Selection[i]
-			}
-			row := r.Source.Row(index)
-			for j, slot := range r.Slots {
-				s.Scratch[j] = row[slot]
-			}
-			return s.Scratch
-		}
-		if r.Anonymous != nil {
-			return r.Anonymous[i]
-		}
-		width := len(r.Columns)
-		return r.Values[i*width : (i+1)*width]
 	}
 	if s.Anonymous != nil {
 		return s.Anonymous[i]
@@ -293,15 +270,8 @@ func (s *Source) Close() {
 	s.Materialized = false
 	lineage := s.Lineage
 	s.Lineage = nil
-	stageClosed := lineage != nil && s.Final != nil && s.Final.Source == lineage.Stage
-	if s.Final != nil {
-		s.Final.Close()
-		s.Final = nil
-	}
 	if lineage != nil {
-		if !stageClosed {
-			lineage.Stage.Close()
-		}
+		lineage.Stage.Close()
 		if lineage.Inputs != lineage.Stage {
 			lineage.Inputs.Close()
 		}
@@ -1586,7 +1556,7 @@ func initializeRelationSource(ctx context.Context, state *State, n *plan.SourceN
 	if source.PGSequences != nil {
 		return openPGSequencesStage(state, source, n.Schema()), nil
 	}
-	if source.Final != nil || source.Input != nil || source.NestedRoot != nil {
+	if source.Input != nil || source.NestedRoot != nil {
 		return openSourceStage(ctx, state, source, n.Schema(), n)
 	}
 	if source.Anonymous == nil {
