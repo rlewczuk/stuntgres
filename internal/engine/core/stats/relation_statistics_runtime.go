@@ -31,7 +31,7 @@ func ImportRelation[A Authority](h Host[A], clear, variadic bool, values []sqlty
 	}
 	schema, _ := args[0].Text()
 	name, _ := args[1].Text()
-	h.ReacquireEngine()
+	h.LockEngine()
 	auth, err := h.RoutineAuthorizationLocked()
 	var ref, parent ids.ObjectRef
 	if err == nil {
@@ -47,7 +47,7 @@ func ImportRelation[A Authority](h Host[A], clear, variadic bool, values []sqlty
 		}
 		err = attributeStatsAuthority(h, auth, target)
 	}
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	if err != nil {
 		return false, err
 	}
@@ -59,16 +59,16 @@ func ImportRelation[A Authority](h Host[A], clear, variadic bool, values []sqlty
 	if err = h.AcquireObjectLock(ref, lock.ShareUpdateExclusive); err != nil {
 		return false, err
 	}
-	h.ReacquireEngine()
+	h.LockEngine()
 	auth, err = h.RoutineAuthorizationLocked()
 	if err != nil {
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		return false, err
 	}
 	read := auth.Access().Catalog
 	relation, ok := read.Relation(ref.Address)
 	if !ok {
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		return false, ids.ErrCatalogReplaced
 	}
 	target := relation
@@ -76,14 +76,14 @@ func ImportRelation[A Authority](h Host[A], clear, variadic bool, values []sqlty
 		target = read.MustRelation(relation.SQLIndex.Parent)
 	}
 	if err = attributeStatsAuthority(h, auth, target); err != nil {
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		return false, err
 	}
 	if parent.Domain() != nil && (relation.SQLIndex == nil || relation.SQLIndex.Parent != parent.Address) {
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		return false, ids.ErrCatalogReplaced
 	}
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	var delta storage.ImportedRelationStatistics
 	if clear {
 		delta = storage.ImportedRelationStatistics{Mask: storage.RelationStatisticsAll, Tuples: -1}
@@ -121,8 +121,8 @@ func ImportRelation[A Authority](h Host[A], clear, variadic bool, values []sqlty
 			delta.Mask |= bit
 		}
 	}
-	h.ReacquireEngine()
-	defer h.ReleaseEngineLocked()
+	h.LockEngine()
+	defer h.UnlockEngine()
 	current, err := h.RoutineAuthorizationLocked()
 	if err != nil {
 		return false, err

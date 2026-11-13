@@ -15,8 +15,8 @@ func DatabaseFilesInquiry(h CatalogHost, kind functions.DatabaseFilesKind, arg, 
 	if err := h.Operation().Context().Err(); err != nil {
 		return sqltype.Value{}, err
 	}
-	h.ReacquireEngine()
-	defer h.ReleaseEngineLocked()
+	h.LockEngine()
+	defer h.UnlockEngine()
 	retained, err := h.InquiryCatalog()
 	if err != nil {
 		return sqltype.Value{}, err

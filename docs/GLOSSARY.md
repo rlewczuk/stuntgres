@@ -66,7 +66,7 @@ atomically.
 | **lock contract** | What a function's name promises about `Engine.Mu`: `…Locked`, `…AndUnlock`, `…Relock`, `…AndLock`, or no suffix (not held on entry or return; every window it opens is closed on every path). The `lockcheck` test verifies it. |
 | **`…AndUnlock` suffix** | Consume: the caller holds `Engine.Mu` on entry and the function has released it on every return. |
 | **`…Relock` suffix** | The caller holds `Engine.Mu` on entry and on return, but the function releases and retakes it inside. Everything read before the call is stale after it. |
-| **lock bracket** | A host method through which a runtime leaf package opens or closes a lock window (`ReacquireEngine`, `ReleaseEngineLocked` and the owner and cohort pairs). The checker treats it like `Lock` and `Unlock`. |
+| **lock bracket** | A host method through which a runtime leaf package opens or closes a lock window (`LockEngine`, `UnlockEngine` and the owner and cohort pairs). The checker treats it like `Lock` and `Unlock`. |
 | **mark** | A position in a journal or lock-grant history that a rollback can return to. A SQL savepoint owns one mark; PL/pgSQL exception blocks use internal marks. |
 | **checkpoint** | The saved statement state that a PL/pgSQL exception block restores on error. Not related to the SQL `CHECKPOINT` command. |
 | **effect** | Work a statement queues for later in the same command or transaction: AFTER triggers, deferred constraints, notifications. |

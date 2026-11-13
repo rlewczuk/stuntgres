@@ -57,7 +57,7 @@ func (h *contribHost) PgBuffercacheEviction(n plan.InstalledPgBuffercacheEvictio
 		return
 	}
 	e := host.scope().Engine()
-	host.ReacquireEngine()
+	host.LockEngine()
 	auth, err := host.RoutineAuthorizationLocked()
 	if err == nil {
 		err = pgBuffercacheEvictionAuthority(auth, n)
@@ -73,7 +73,7 @@ func (h *contribHost) PgBuffercacheEviction(n plan.InstalledPgBuffercacheEvictio
 			targetRef = auth.Access().Ref(target.Address())
 		}
 	}
-	host.ReleaseEngineLocked()
+	host.UnlockEngine()
 	if err != nil {
 		return
 	}
@@ -84,8 +84,8 @@ func (h *contribHost) PgBuffercacheEviction(n plan.InstalledPgBuffercacheEvictio
 			return
 		}
 	}
-	host.ReacquireEngine()
-	defer host.ReleaseEngineLocked()
+	host.LockEngine()
+	defer host.UnlockEngine()
 	auth, err = host.RoutineAuthorizationLocked()
 	if err == nil {
 		err = pgBuffercacheEvictionAuthority(auth, n)

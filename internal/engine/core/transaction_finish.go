@@ -206,7 +206,7 @@ func (s *StatementScope) Finish(err error) (result error) {
 				e.Mu.Unlock()
 				t.Mu.Lock()
 			}
-			err = s.mergeSegmentLocked(catalog)
+			err = s.mergeSegmentOwnerHeld(catalog)
 		}
 		if err == nil {
 			e.Mu.Lock()
@@ -265,7 +265,7 @@ func (s *StatementScope) Finish(err error) (result error) {
 		clearTransaction(t, err == nil)
 		t.Session.RetireTransactionTimeout()
 	} else if err != nil && admittedFailure && (t.State == session.TxActive || t.State == session.TxAborted) {
-		endedTicket = e.failExplicitTransactionLocked(s.Op, t, err)
+		endedTicket = e.failExplicitTransactionOwnerHeld(s.Op, t, err)
 	}
 	if err != nil {
 		retireStatsObjects(e, t.Session, s.TxRef.Epoch(), false, s.Catalog, t.Catalog)
@@ -331,10 +331,10 @@ func (s *StatementScope) Finish(err error) (result error) {
 	return err
 }
 
-// failExplicitTransactionLocked is the canonical explicit failed-statement
+// failExplicitTransactionOwnerHeld is the canonical explicit failed-statement
 // disposal. Admission and t.Mu are held; foreign savepoint work temporarily drops
 // t.Mu exactly as ordinary Finish does. The failed block retains its incarnation.
-func (e *Engine) failExplicitTransactionLocked(op *session.Operation, t *session.TransactionOwner, err error) *lock.Ticket {
+func (e *Engine) failExplicitTransactionOwnerHeld(op *session.Operation, t *session.TransactionOwner, err error) *lock.Ticket {
 	if len(t.Savepoints) == 0 || errors.Is(err, ids.ErrCatalogReplaced) {
 		discardStatementStatsPortals(t)
 	}
@@ -385,9 +385,9 @@ func (e *Engine) failExplicitTransactionLocked(op *session.Operation, t *session
 	return endedTicket
 }
 
-// mergeSegmentLocked transfers the checked stage into the transaction owner.
+// mergeSegmentOwnerHeld transfers the checked stage into the transaction owner.
 // Admission and t.Mu are held; callbacks temporarily release t.Mu.
-func (s *StatementScope) mergeSegmentLocked(catalog *session.Journal) error {
+func (s *StatementScope) mergeSegmentOwnerHeld(catalog *session.Journal) error {
 	t, e := s.Owner, s.Engine()
 	var err error
 	var deletes map[ids.ObjectAddress]*visibility.PrivateDeletes

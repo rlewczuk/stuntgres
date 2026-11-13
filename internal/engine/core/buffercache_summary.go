@@ -36,8 +36,8 @@ func (h *contribHost) PgBuffercacheAggregate(n plan.InstalledPgBuffercacheAggreg
 	if err = host.Active(); err != nil {
 		return
 	}
-	host.ReacquireEngine()
-	defer host.ReleaseEngineLocked()
+	host.LockEngine()
+	defer host.UnlockEngine()
 	auth, err := host.RoutineAuthorizationLocked()
 	if err != nil {
 		return

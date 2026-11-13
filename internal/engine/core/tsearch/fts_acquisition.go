@@ -25,9 +25,9 @@ func newTSAcquisition[A Authority[A]](ctx context.Context, view catalog.Read, co
 }
 
 func captureDictionaryInvocation[A Authority[A]](h Host[A]) *tsAcquisition[A] {
-	h.ReacquireEngine()
+	h.LockEngine()
 	view := h.PrivateCatalogLocked(h.PendingCatalog())
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	return newTSAcquisition[A](h.Operation().Context(), view, nil)
 }
 
@@ -100,8 +100,8 @@ func (a *tsAcquisition[A]) dictionary(h Host[A], address ids.ObjectAddress) (dic
 // accept publishes no partial receipt set. The result has already been built,
 // but is not returned to the caller until this currentness/cancellation fence.
 func (a *tsAcquisition[A]) accept(ctx context.Context, h Host[A]) error {
-	h.ReacquireEngine()
-	defer h.ReleaseEngineLocked()
+	h.LockEngine()
+	defer h.UnlockEngine()
 	if err := ctx.Err(); err != nil {
 		return err
 	}

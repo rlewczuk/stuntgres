@@ -14,17 +14,17 @@ import (
 func acquireOrdinaryDictionaryAndUnlock[A Authority[A]](h Host[A], view catalog.Read, d *catalog.TSDictionary, capture *tsAcquisition[A]) (result dictionaryBinding, err error) {
 	binding, err := bindDictionary(view, d, d.Runtime, nil)
 	if err != nil {
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		return dictionaryBinding{}, err
 	}
 	policy := view.Owner().Sepgsql
 	if policy == nil || !policy.AnyTrustedTransitions() || binding.init == nil || routine.FmgrBuiltin(binding.init) {
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		return binding, nil
 	}
 	payload := h.DictionaryMemos()
 	if payload == nil {
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		return dictionaryBinding{}, ids.ErrCatalogReplaced
 	}
 	ctx := capture.ctx
@@ -38,7 +38,7 @@ func acquireOrdinaryDictionaryAndUnlock[A Authority[A]](h Host[A], view catalog.
 			capture.memos = make(map[ids.ObjectAddress]dictionaryMemo)
 		}
 		capture.memos[d.Address()] = memo
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		if err = ctx.Err(); err != nil {
 			return dictionaryBinding{}, err
 		}
@@ -46,7 +46,7 @@ func acquireOrdinaryDictionaryAndUnlock[A Authority[A]](h Host[A], view catalog.
 	}
 	files := h.DictionaryHost().DictionaryFiles()
 	key := dictionaryMemo{dictionary: d, thesTemplate: binding.template, thesInit: binding.init, thesLexize: binding.lexize, domain: view.Domain(), epoch: view.Epoch()}
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	mark := h.MarkDictionaryInitialization()
 	defer func() {
 		if err != nil {
@@ -65,8 +65,8 @@ func acquireOrdinaryDictionaryAndUnlock[A Authority[A]](h Host[A], view catalog.
 	if err = ctx.Err(); err != nil {
 		return dictionaryBinding{}, err
 	}
-	h.ReacquireEngine()
-	defer h.ReleaseEngineLocked()
+	h.LockEngine()
+	defer h.UnlockEngine()
 	current := h.PrivateCatalogLocked(h.PendingCatalog())
 	auth, err := h.AuthorizationLocked()
 	if err != nil {

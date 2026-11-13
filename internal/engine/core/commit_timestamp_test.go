@@ -144,7 +144,7 @@ func commitTimePublicationWindows(t *testing.T, originAware bool) {
 				defer op.Done()
 				tx := sess.Transactions
 				tx.Mu.Lock()
-				err = core.EngineBeginLocked(e, op, tx, session.TxImplicit, time.Now())
+				err = core.EngineBeginOwnerHeld(e, op, tx, session.TxImplicit, time.Now())
 				tx.Mu.Unlock()
 				if err != nil {
 					t.Fatal(err)

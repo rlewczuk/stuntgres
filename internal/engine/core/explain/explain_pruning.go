@@ -54,7 +54,7 @@ func (r *Renderer) sourcePruningRelock(tree *Tree, source *plan.SourceNode, rela
 	in, _ := r.host.Environments()
 	evaluation := exec.Context{EvalFrame: exec.EvalFrame{Scope: 1, Frame: frame}, EvalStatement: exec.EvalStatement{Context: r.host.Context(), Input: in}}
 	mode := r.host.Operation().ConstraintExclusion
-	r.host.ReleaseEngineLocked()
+	r.host.UnlockEngine()
 	proof, err := partition.NewBranchProof(r.host.Context(), &evaluation, read, relation, source.Ref, filter.Predicate, mode, inherited)
 	var excluded []*catalog.Relation
 	if err == nil {
@@ -69,7 +69,7 @@ func (r *Renderer) sourcePruningRelock(tree *Tree, source *plan.SourceNode, rela
 			}
 		}
 	}
-	r.host.ReacquireEngine()
+	r.host.LockEngine()
 	if err != nil {
 		return err
 	}

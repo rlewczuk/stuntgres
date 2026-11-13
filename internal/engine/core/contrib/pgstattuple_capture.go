@@ -109,7 +109,7 @@ func Pgstattuple[A Authority](h Host[A], n plan.InstalledPgstattupleExpr, input 
 	if err := h.Active(); err != nil {
 		return storage.HeapStatistics{}, err
 	}
-	h.ReacquireEngine()
+	h.LockEngine()
 	auth, err := h.RoutineAuthorizationLocked()
 	if err == nil {
 		err = pgstattupleAuthority(auth, n)
@@ -118,7 +118,7 @@ func Pgstattuple[A Authority](h Host[A], n plan.InstalledPgstattupleExpr, input 
 	if err == nil && n.Input == sqltype.Text {
 		path, err = auth.ReferencePath()
 	}
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	if err != nil {
 		return storage.HeapStatistics{}, err
 	}
@@ -136,7 +136,7 @@ func Pgstattuple[A Authority](h Host[A], n plan.InstalledPgstattupleExpr, input 
 		return storage.HeapStatistics{}, err
 	}
 	epoch := auth.Access().Catalog.Epoch()
-	h.ReacquireEngine()
+	h.LockEngine()
 	auth, err = h.RoutineAuthorizationLocked()
 	if err == nil && auth.Access().Catalog.Epoch() != epoch {
 		err = ids.ErrCatalogReplaced
@@ -156,7 +156,7 @@ func Pgstattuple[A Authority](h Host[A], n plan.InstalledPgstattupleExpr, input 
 		}
 		store = h.PrivateStorageLocked(address)
 	}
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	if err != nil {
 		return storage.HeapStatistics{}, err
 	}
@@ -218,7 +218,7 @@ func Pgstattuple[A Authority](h Host[A], n plan.InstalledPgstattupleExpr, input 
 			facts = h.HeapStatisticsFactsLocked(owners, store, address, writes, deletes)
 		}
 	}
-	h.UnlockHeapStatisticsCohortLocked(owners)
+	h.UnlockHeapStatisticsCohort(owners)
 	if err != nil {
 		return storage.HeapStatistics{}, err
 	}
@@ -236,13 +236,13 @@ func Pgstattuple[A Authority](h Host[A], n plan.InstalledPgstattupleExpr, input 
 	if err != nil {
 		return stats, err
 	}
-	h.ReacquireEngine()
+	h.LockEngine()
 	auth, err = h.RoutineAuthorizationLocked()
 	if err == nil {
 		err = pgstattupleAuthority(auth, n)
 	}
 	valid := err == nil && h.CatalogEpochLocked() == epoch && auth.Access().Catalog.Get(target.Address()) == target && (parent == nil || auth.Access().Catalog.Get(parent.Address()) == parent) && h.PrivateStorageLocked(address) == store
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	if err != nil {
 		return storage.HeapStatistics{}, err
 	}

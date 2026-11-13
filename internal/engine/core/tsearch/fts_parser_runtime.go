@@ -30,14 +30,14 @@ func ResolveParser[A Authority[A]](h Host[A], value sqltype.Value) (fts.ParserRu
 	if err != nil {
 		return fts.ParserRuntime{}, err
 	}
-	h.ReacquireEngine()
+	h.LockEngine()
 	read := h.PrivateCatalogLocked(h.PendingCatalog())
 	d, ok := read.TSParser(ids.ObjectAddress{ClassID: ids.TSParserClassID, ObjectID: ids.OID(oid)})
 	var runtime fts.ParserRuntime
 	if ok {
 		runtime, err = catalog.ResolveParserRuntime(read, d)
 	}
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	if !ok {
 		return fts.ParserRuntime{}, sqlstate.New("XX000", fmt.Sprintf("cache lookup failed for text search parser %d", oid))
 	}

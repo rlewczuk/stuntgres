@@ -116,7 +116,7 @@ func tupleGrantMode(mode lock.MultiMode) lock.Mode {
 // Returns with Owner.Mu then Engine.Mu held. The final exact key comparison
 // and the caller's publication are one acceptance critical section. A changed
 // key is readmitted outside both mutexes, without discarding any old grant.
-func (s *StatementScope) lockTupleStage(ref ids.ObjectRef, rows []storage.RowVersion, modes []lock.MultiMode, action lock.MultiMode) error {
+func (s *StatementScope) tupleStageAndLock(ref ids.ObjectRef, rows []storage.RowVersion, modes []lock.MultiMode, action lock.MultiMode) error {
 	e := s.Engine()
 	for {
 		for i, row := range rows {
@@ -178,7 +178,7 @@ func (s *StatementScope) checkTupleProposalLocked(ref ids.ObjectRef, expected st
 
 // Original candidate authority and the producer-checked physical tuple are
 // distinct. A late successor requires EPQ, not unchecked canonical retargeting.
-func (s *StatementScope) lockDeletionStage(candidate visibility.DeleteCandidate, expected storage.RowVersion) (storage.RowVersion, int, error) {
+func (s *StatementScope) deletionStageAndLock(candidate visibility.DeleteCandidate, expected storage.RowVersion) (storage.RowVersion, int, error) {
 	e := s.Engine()
 	if candidate.Storage == nil {
 		return storage.RowVersion{}, -1, ids.ErrCatalogReplaced
@@ -186,7 +186,7 @@ func (s *StatementScope) lockDeletionStage(candidate visibility.DeleteCandidate,
 	if expected.Row != candidate.Row || expected.Version == 0 {
 		return storage.RowVersion{}, -1, errors.New("stuntgres: invalid checked deletion identity")
 	}
-	if err := s.lockTupleStage(candidate.Ref, []storage.RowVersion{expected}, nil, lock.MultiUpdateAction); err != nil {
+	if err := s.tupleStageAndLock(candidate.Ref, []storage.RowVersion{expected}, nil, lock.MultiUpdateAction); err != nil {
 		return storage.RowVersion{}, -1, err
 	}
 	unlock := func() { e.Mu.Unlock(); s.Owner.Mu.Unlock() }

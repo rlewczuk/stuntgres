@@ -26,7 +26,7 @@ boxing and does not transfer engine ownership.
 
 ## Locks
 
-Calls enter with nothing held. `ReacquireEngine`/`ReleaseEngineLocked` delimit
+Calls enter with nothing held. `LockEngine`/`UnlockEngine` delimit
 metadata windows; owner/engine capture takes the transaction owner first.
 Inside a locked window use the already-locked projection, never an API that
 recursively takes `Engine.Mu`.

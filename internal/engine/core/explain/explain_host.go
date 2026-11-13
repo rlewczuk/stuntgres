@@ -22,7 +22,7 @@ import (
 // statement host; every call reads the live statement, never a copy.
 //
 // The renderer is entered with Engine.Mu held. Methods named …Locked need it;
-// ReleaseEngineLocked and ReacquireEngine bracket the provider-callback and
+// UnlockEngine and LockEngine bracket the provider-callback and
 // detached-comparison windows, which run with no engine lock held.
 type Host interface {
 	// Context is the statement's current execution context (cancellation).
@@ -50,8 +50,8 @@ type Host interface {
 	// AuthorizeViewSourceLocked authorizes a stored view source for invoker and
 	// returns its authority running as current.
 	AuthorizeViewSourceLocked(ref ids.ObjectRef, definition *stored.View, invoker authorization.PrincipalRef, mark plan.RowMark, current authorization.PrincipalRef) (Authority, error)
-	ReleaseEngineLocked()
-	ReacquireEngine()
+	UnlockEngine()
+	LockEngine()
 	ReleaseReplacementRead()
 }
 

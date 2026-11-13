@@ -45,8 +45,8 @@ imports core. Collected facts are distinct from cumulative monitoring.
 
 ## Locks
 
-- Imports are entered with no engine lock held. `Host.ReacquireEngine` takes
-  `Engine.Mu` and `Host.ReleaseEngineLocked` releases it; the host methods
+- Imports are entered with no engine lock held. `Host.LockEngine` takes
+  `Engine.Mu` and `Host.UnlockEngine` releases it; the host methods
   named …Locked run inside those windows. Argument decoding, value parsing,
   notices and the relation lock (`AcquireObjectLock`) run with nothing held,
   and every window re-fences the catalog generation and authorization.

@@ -95,7 +95,7 @@ func capturePgvisibility[A Authority](h Host[A], n plan.InstalledPgvisibilityExp
 	if err := h.Active(); err != nil {
 		return storage.VisibilityMap{}, nil, err
 	}
-	h.ReacquireEngine()
+	h.LockEngine()
 	auth, err := h.RoutineAuthorizationLocked()
 	if err == nil {
 		err = pgvisibilityAuthority(auth, n)
@@ -109,7 +109,7 @@ func capturePgvisibility[A Authority](h Host[A], n plan.InstalledPgvisibilityExp
 		store = h.PrivateStorageLocked(target.Address())
 	}
 	epoch := h.CatalogEpochLocked()
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	if err != nil {
 		return storage.VisibilityMap{}, nil, err
 	}
@@ -161,7 +161,7 @@ func capturePgvisibility[A Authority](h Host[A], n plan.InstalledPgvisibilityExp
 			err = ids.ErrCatalogReplaced
 		}
 	}
-	h.UnlockHeapStatisticsCohortLocked(owners)
+	h.UnlockHeapStatisticsCohort(owners)
 	if err != nil {
 		return storage.VisibilityMap{}, nil, err
 	}
@@ -296,7 +296,7 @@ func capturePgvisibility[A Authority](h Host[A], n plan.InstalledPgvisibilityExp
 	if err == nil && publish != nil {
 		h.SetPgvisibilityMapLocked(target, store, publish)
 	}
-	h.UnlockHeapStatisticsCohortLocked(owners)
+	h.UnlockHeapStatisticsCohort(owners)
 	if err != nil {
 		return storage.VisibilityMap{}, nil, err
 	}

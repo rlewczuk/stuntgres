@@ -61,7 +61,7 @@ func TestPrivateSessionLifecycleCohort(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	hosts[0].UnlockHeapStatisticsCohortLocked(owners)
+	hosts[0].UnlockHeapStatisticsCohort(owners)
 	if len(owners) != len(private)+1 || owners[len(private)] != public.Transactions {
 		t.Fatal("cohort lost genuine private owners or public numeric order")
 	}
@@ -88,7 +88,7 @@ func TestPrivateSessionLifecycleCohort(t *testing.T) {
 					return
 				}
 				equal := slices.Equal(captured, owners)
-				host.UnlockHeapStatisticsCohortLocked(captured)
+				host.UnlockHeapStatisticsCohort(captured)
 				if !equal {
 					results <- fmt.Errorf("opposing private capture changed owner order or membership")
 					return

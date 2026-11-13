@@ -17,9 +17,9 @@ func ValidateTablefuncCrosstab[A Authority](h Host[A], n plan.InstalledTablefunc
 	if err := h.Active(); err != nil {
 		return err
 	}
-	h.ReacquireEngine()
+	h.LockEngine()
 	auth, err := h.WriteAuthorizationLocked()
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	if err != nil {
 		return err
 	}
@@ -134,12 +134,12 @@ func (c *crosstabCommand[A]) NestedRows(_ parser.Statement, rows exec.RowResult)
 		var namingErr error
 		display := func(id sqltype.ID) string {
 			if name == nil && namingErr == nil {
-				h.ReacquireEngine()
+				h.LockEngine()
 				auth, captureErr := h.RoutineAuthorizationLocked()
 				if captureErr == nil {
 					name, captureErr = h.TypeDiagnosticName(auth)
 				}
-				h.ReleaseEngineLocked()
+				h.UnlockEngine()
 				namingErr = captureErr
 			}
 			if name != nil {

@@ -47,7 +47,7 @@ func (e *Engine) finishStatementAdmissionError(op *session.Operation, err error,
 	}
 	lease := session.StatementLease{TimeoutRef: origin}
 	op.Session.FinishScopeTimeout(&lease, op, false, origin, true)
-	endedTicket := e.failExplicitTransactionLocked(op, t, err)
+	endedTicket := e.failExplicitTransactionOwnerHeld(op, t, err)
 	e.endStatementVisibility(origin, t.State != session.TxIdle && t.Isolation.Stable())
 	finishNotificationBoundary(t)
 	t.Mu.Unlock()

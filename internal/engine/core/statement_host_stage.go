@@ -120,7 +120,7 @@ func (h *statementHost) StageReplacement(ref ids.ObjectRef, old []storage.RowVer
 			s.multiEvents = nil
 		}
 	}()
-	if err := s.lockTupleStage(ref, old, modes, batch.ActionMode); err != nil {
+	if err := s.tupleStageAndLock(ref, old, modes, batch.ActionMode); err != nil {
 		return result, err
 	}
 	e := s.Engine()

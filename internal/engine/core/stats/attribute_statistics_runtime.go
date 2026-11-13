@@ -37,7 +37,7 @@ func ImportAttribute[A Authority](h Host[A], clear, variadic bool, values []sqlt
 	}
 	schema, _ := args[0].Text()
 	name, _ := args[1].Text()
-	h.ReacquireEngine()
+	h.LockEngine()
 	auth, err := h.RoutineAuthorizationLocked()
 	var ref, parent ids.ObjectRef
 	if err == nil {
@@ -53,7 +53,7 @@ func ImportAttribute[A Authority](h Host[A], clear, variadic bool, values []sqlt
 		}
 		err = attributeStatsAuthority(h, auth, target)
 	}
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	if err != nil {
 		return false, err
 	}
@@ -65,16 +65,16 @@ func ImportAttribute[A Authority](h Host[A], clear, variadic bool, values []sqlt
 	if err = h.AcquireObjectLock(ref, lock.ShareUpdateExclusive); err != nil {
 		return false, err
 	}
-	h.ReacquireEngine()
+	h.LockEngine()
 	auth, err = h.RoutineAuthorizationLocked()
 	if err != nil {
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		return false, err
 	}
 	read := auth.Access().Catalog
 	relation, ok := read.Relation(ref.Address)
 	if !ok {
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		return false, ids.ErrCatalogReplaced
 	}
 	target := relation
@@ -82,16 +82,16 @@ func ImportAttribute[A Authority](h Host[A], clear, variadic bool, values []sqlt
 		target = read.MustRelation(relation.SQLIndex.Parent)
 	}
 	if err = attributeStatsAuthority(h, auth, target); err != nil {
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		return false, err
 	}
 	slot, err := attributeStatsColumn(relation, args, clear)
 	if err != nil {
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		return false, err
 	}
 	if err = args.required(4); err != nil {
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		return false, err
 	}
 	inherited, _ := args[4].Boolean()
@@ -102,7 +102,7 @@ func ImportAttribute[A Authority](h Host[A], clear, variadic bool, values []sqlt
 	if facts != nil {
 		old = facts.Columns[key]
 	}
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	var replacement *storage.ColumnStatistics
 	if !clear {
 		replacement = storage.AttributeStatisticsCopy(old, relation.Columns[slot].Usage)
@@ -115,8 +115,8 @@ func ImportAttribute[A Authority](h Host[A], clear, variadic bool, values []sqlt
 		}
 		result = result && valid
 	}
-	h.ReacquireEngine()
-	defer h.ReleaseEngineLocked()
+	h.LockEngine()
+	defer h.UnlockEngine()
 	current, err := h.RoutineAuthorizationLocked()
 	if err != nil {
 		return false, err

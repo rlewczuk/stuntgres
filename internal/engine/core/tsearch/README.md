@@ -41,8 +41,8 @@ belongs to `fts`, and core supplies statement/session adapters.
 
 ## Locks
 
-- Calls are entered with no engine lock held. `Host.ReacquireEngine` takes
-  `Engine.Mu` and `Host.ReleaseEngineLocked` releases it; the host methods
+- Calls are entered with no engine lock held. `Host.LockEngine` takes
+  `Engine.Mu` and `Host.UnlockEngine` releases it; the host methods
   named …Locked, `tsAcquisition.currentLocked` and the thesaurus checks run
   inside those windows. `DictionaryMemos` belongs to `Engine.Mu`.
 - Parser, dictionary and resource compilation, lexization, notices and nested

@@ -16,8 +16,8 @@ import (
 // its statement host; every call reads the live statement, never a copy.
 //
 // Bodies are entered with no engine lock held, inside the routine environment
-// core entered for the invocation. ReacquireEngine takes Engine.Mu and
-// ReleaseEngineLocked releases it; the methods named …Locked need it. Text
+// core entered for the invocation. LockEngine takes Engine.Mu and
+// UnlockEngine releases it; the methods named …Locked need it. Text
 // search, sequence, large-object, identity and nested SQL calls run with
 // nothing held.
 type Host[A tsearch.Authority[A]] interface {

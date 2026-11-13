@@ -17,9 +17,9 @@ func ValidateXML2XPathTable[A Authority](h Host[A], n plan.InstalledXML2XPathTab
 	if err := h.Active(); err != nil {
 		return err
 	}
-	h.ReacquireEngine()
+	h.LockEngine()
 	auth, err := h.WriteAuthorizationLocked()
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	if err != nil {
 		return err
 	}

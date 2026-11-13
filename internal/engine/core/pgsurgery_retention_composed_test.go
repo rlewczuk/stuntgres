@@ -142,7 +142,7 @@ func freezeRetentionRepairOutcome(t *testing.T, commit bool) {
 		t.Fatal(err)
 	}
 	facts := host.HeapStatisticsFactsLocked(owners, store, ref.Address, nil, nil)
-	host.UnlockHeapStatisticsCohortLocked(owners)
+	host.UnlockHeapStatisticsCohort(owners)
 	count := 0
 	for _, fact := range facts {
 		if fact.Version.Version == row.Version {

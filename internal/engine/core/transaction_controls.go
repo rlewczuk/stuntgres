@@ -56,7 +56,7 @@ func (e *Engine) beginAdmitted(op *session.Operation, t *session.TransactionOwne
 	if t.State != session.TxIdle {
 		return ids.TxRef{}, errors.New("stuntgres: transaction already active")
 	}
-	if err := e.beginLocked(op, t, session.TxActive, start); err != nil {
+	if err := e.beginOwnerHeld(op, t, session.TxActive, start); err != nil {
 		return ids.TxRef{}, err
 	}
 	ref := t.Ref

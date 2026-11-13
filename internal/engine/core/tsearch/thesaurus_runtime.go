@@ -74,17 +74,17 @@ func acquireDictionaryFor[A Authority[A]](h Host[A], address ids.ObjectAddress, 
 	if err := ctx.Err(); err != nil {
 		return dictionaryBinding{}, err
 	}
-	h.ReacquireEngine()
+	h.LockEngine()
 	auth, err := h.AuthorizationLocked()
 	if err != nil {
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		return dictionaryBinding{}, err
 	}
 	changes := h.PendingCatalog()
 	view := h.PrivateCatalogLocked(changes)
 	auth = auth.Recaptured(view)
 	if !capture.currentLocked(view, auth) || view.Get(address) != capture.view.Get(address) {
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		return dictionaryBinding{}, ids.ErrCatalogReplaced
 	}
 	if capture.roles == nil {
@@ -92,15 +92,15 @@ func acquireDictionaryFor[A Authority[A]](h Host[A], address ids.ObjectAddress, 
 	}
 	d, ok := view.TSDictionary(address)
 	if !ok {
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		return dictionaryBinding{}, sqlstate.New("XX000", fmt.Sprintf("cache lookup failed for text search dictionary %d", address.ObjectID))
 	}
 	if selected != nil && selected != d {
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		return dictionaryBinding{}, ids.ErrCatalogReplaced
 	}
 	if err = (extension.CatalogProvider{Class: ids.TSDictionaryClassID}).Validate(view, d); err != nil {
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		return dictionaryBinding{}, err
 	}
 	if !extension.IsThesaurus(view, d) {
@@ -108,7 +108,7 @@ func acquireDictionaryFor[A Authority[A]](h Host[A], address ids.ObjectAddress, 
 	}
 	path, err := auth.ReferencePath()
 	if err != nil {
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		return dictionaryBinding{}, err
 	}
 	for a, memo := range *payload {
@@ -118,14 +118,14 @@ func acquireDictionaryFor[A Authority[A]](h Host[A], address ids.ObjectAddress, 
 	}
 	if memo := (*payload)[address]; memo.current(view, d, auth.Access().State.CurrentUser, path) {
 		if !memo.current(capture.view, d, auth.Access().State.CurrentUser, path) {
-			h.ReleaseEngineLocked()
+			h.UnlockEngine()
 			return dictionaryBinding{}, ids.ErrCatalogReplaced
 		}
 		if capture.memos == nil {
 			capture.memos = make(map[ids.ObjectAddress]dictionaryMemo)
 		}
 		capture.memos[address] = memo
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		if err := ctx.Err(); err != nil {
 			return dictionaryBinding{}, err
 		}
@@ -134,7 +134,7 @@ func acquireDictionaryFor[A Authority[A]](h Host[A], address ids.ObjectAddress, 
 	template, _ := view.TSTemplate(d.Template)
 	input, err := extension.CaptureThesaurusInput(h.DictionaryHost(), auth, template, d.Options)
 	if err != nil {
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		return dictionaryBinding{}, err
 	}
 	key := dictionaryMemo{dictionary: d, normalizer: input.Normalizer, template: input.Template, thesTemplate: template, thesInit: view.Get(template.Init), thesLexize: view.Get(template.Lexize), role: auth.Access().State.CurrentUser, path: slices.Clone(path), domain: view.Domain(), epoch: view.Epoch()}
@@ -156,18 +156,18 @@ func acquireDictionaryFor[A Authority[A]](h Host[A], address ids.ObjectAddress, 
 	}
 	key.runtime = nil
 	if !valid {
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		return dictionaryBinding{}, ids.ErrCatalogReplaced
 	}
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	runtime, err := input.Compile(ctx, &normalizerCall[A]{host: h, selected: input.Normalizer, capture: capture})
 	if err != nil {
 		if ctx.Err() == nil {
-			h.ReacquireEngine()
+			h.LockEngine()
 			currentView := h.PrivateCatalogLocked(changes)
 			currentAuth, authErr := h.AuthorizationLocked()
 			if authErr != nil {
-				h.ReleaseEngineLocked()
+				h.UnlockEngine()
 				return dictionaryBinding{}, authErr
 			}
 			currentAuth = currentAuth.Recaptured(currentView)
@@ -178,56 +178,56 @@ func acquireDictionaryFor[A Authority[A]](h Host[A], address ids.ObjectAddress, 
 			if input.Template != nil {
 				valid = valid && currentView.Get(input.Template.Address()) == input.Template && currentView.Get(input.Template.Init) == key.init && currentView.Get(input.Template.Lexize) == key.lexize
 			}
-			h.ReleaseEngineLocked()
+			h.UnlockEngine()
 			if !valid {
 				return dictionaryBinding{}, ids.ErrCatalogReplaced
 			}
 		}
 		return dictionaryBinding{}, err
 	}
-	h.ReacquireEngine()
+	h.LockEngine()
 	currentAuth, err := h.AuthorizationLocked()
 	if err != nil {
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		return dictionaryBinding{}, err
 	}
 	currentView := h.PrivateCatalogLocked(changes)
 	currentAuth = currentAuth.Recaptured(currentView)
 	key.runtime = runtime
 	if !capture.currentLocked(currentView, currentAuth) || currentView.Get(address) != d || !key.current(currentView, d, currentAuth.Access().State.CurrentUser, path) {
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		return dictionaryBinding{}, ids.ErrCatalogReplaced
 	}
 	current, err := extension.CaptureThesaurusInput(h.DictionaryHost(), currentAuth, template, d.Options)
 	if err != nil {
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		return dictionaryBinding{}, err
 	}
 	if current == nil {
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		return dictionaryBinding{}, ids.ErrCatalogReplaced
 	}
 	if current.SourceError != nil {
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		return dictionaryBinding{}, current.SourceError
 	}
 	currentPath, err := currentAuth.ReferencePath()
 	if err != nil {
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		return dictionaryBinding{}, err
 	}
 	if err = ctx.Err(); err != nil {
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		return dictionaryBinding{}, err
 	}
 	if current.Normalizer != input.Normalizer || !input.Current(currentView) || !key.current(currentView, d, currentAuth.Access().State.CurrentUser, currentPath) || currentView.Get(address) != d {
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		return dictionaryBinding{}, ids.ErrCatalogReplaced
 	}
 	if capture.memos == nil {
 		capture.memos = make(map[ids.ObjectAddress]dictionaryMemo)
 	}
 	capture.memos[address] = key
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	return bindDictionary(currentView, d, runtime, input.Normalizer)
 }

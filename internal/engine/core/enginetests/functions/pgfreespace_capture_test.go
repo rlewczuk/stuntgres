@@ -117,9 +117,9 @@ func TestPgFreespaceCapture(t *testing.T) {
 		}
 		scope, finish := visibilityScope(t, e, reader)
 		h := visibilityHost(scope)
-		h.ReacquireOwnerEngine()
+		h.LockOwnerEngine()
 		view, local, err := h.RelationDataViewLocked(ref)
-		h.ReleaseOwnerEngineLocked()
+		h.UnlockOwnerEngine()
 		if err != nil {
 			finish(err)
 			t.Fatal(err)
@@ -187,7 +187,7 @@ func TestPgFreespaceCapture(t *testing.T) {
 		h := visibilityHost(scope)
 		// Already holding Owner -> Engine: use the locked catalog projection,
 		// never Engine.CatalogRead, which would recursively acquire Engine.Mu.
-		h.ReacquireOwnerEngine()
+		h.LockOwnerEngine()
 		view := e.Catalog.Current()
 		allocation := h.RelationAllocationLocked(view, view.MustRelation(indexRef.Address))
 		generator := h.SequenceGeneratorLocked(sequenceRef.Address)
@@ -196,7 +196,7 @@ func TestPgFreespaceCapture(t *testing.T) {
 		if generator != nil {
 			before = *generator
 		}
-		h.ReleaseOwnerEngineLocked()
+		h.UnlockOwnerEngine()
 		if !genuine {
 			t.Fatal("capture manufactured index/generator identity")
 		}
@@ -205,9 +205,9 @@ func TestPgFreespaceCapture(t *testing.T) {
 			t.Fatal("index within-page slack was exposed", result, err)
 		}
 		result, err = contrib.PgFreespace(h, n, uint32(sequenceRef.Address.ObjectID), 0)
-		h.ReacquireOwnerEngine()
+		h.LockOwnerEngine()
 		unchanged := h.SequenceGeneratorLocked(sequenceRef.Address) == generator && reflect.DeepEqual(before, *generator)
-		h.ReleaseOwnerEngineLocked()
+		h.UnlockOwnerEngine()
 		if err != nil || result.Blocks != 1 || result.LastAvail != 8096 || !unchanged {
 			t.Fatal("sequence inquiry changed generator", result, err)
 		}
@@ -598,10 +598,10 @@ func TestPgFreespaceWrapperParameterDemand(t *testing.T) {
 					return err
 				}
 				h := visibilityHost(scope)
-				h.ReacquireOwnerEngine()
+				h.LockOwnerEngine()
 				source, err := e.CaptureQuerySourcesRelock(scope, nil, true)
 				genuine := source != nil && source.Authority != nil && source.Authority.Host == core.HostOf(scope)
-				h.ReleaseOwnerEngineLocked()
+				h.UnlockOwnerEngine()
 				if source != nil {
 					defer source.Close()
 				}
@@ -621,7 +621,7 @@ func TestPgFreespaceWrapperParameterDemand(t *testing.T) {
 				scope, finish := visibilityScope(t, e, s)
 				defer func() { failure = finish(failure) }()
 				h := visibilityHost(scope)
-				h.ReacquireOwnerEngine()
+				h.LockOwnerEngine()
 				auth, err := scope.RoutineAuthorizationLocked()
 				// Like TestPgFreespaceAdmittedIdentity, this private fixture
 				// supplies the original binding manifest and current principal
@@ -638,7 +638,7 @@ func TestPgFreespaceWrapperParameterDemand(t *testing.T) {
 				if err == nil {
 					source, err = e.CaptureQuerySourcesRelock(scope, nil, true)
 				}
-				h.ReleaseOwnerEngineLocked()
+				h.UnlockOwnerEngine()
 				if source != nil {
 					defer source.Close()
 				}

@@ -87,9 +87,9 @@ func TestPgPrewarmCache(t *testing.T) {
 	}
 	ref := e.Catalog.Domain.Ref(e.Catalog.State.Epoch(), address)
 	admit := func(block int64) error {
-		h.ReacquireOwnerEngine()
+		h.LockOwnerEngine()
 		err := h.PrewarmBlockLocked(ref, 0, block)
-		h.ReleaseOwnerEngineLocked()
+		h.UnlockOwnerEngine()
 		return err
 	}
 	for block := int64(0); block < 4; block++ {

@@ -15,9 +15,9 @@ func ValidateVerifyHeapam[A Authority](h Host[A], n plan.InstalledVerifyHeapamEx
 	if err := h.Active(); err != nil {
 		return err
 	}
-	h.ReacquireEngine()
+	h.LockEngine()
 	auth, err := h.WriteAuthorizationLocked()
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	if err != nil {
 		return err
 	}

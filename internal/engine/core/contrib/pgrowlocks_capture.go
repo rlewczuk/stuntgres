@@ -36,7 +36,7 @@ func Pgrowlocks[A Authority](h Host[A], text string, result *sqltype.Descriptor)
 	if err != nil {
 		return nil, err
 	}
-	h.ReacquireEngine()
+	h.LockEngine()
 	auth, err := h.CallableAuthorizationLocked()
 	var ref ids.ObjectRef
 	var descriptor *catalog.Relation
@@ -48,7 +48,7 @@ func Pgrowlocks[A Authority](h Host[A], text string, result *sqltype.Descriptor)
 		descriptor, _ = auth.Access().Catalog.Relation(ref.Address)
 		stored = h.PrivateStorageLocked(ref.Address)
 	}
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	if err != nil {
 		return nil, err
 	}
@@ -59,7 +59,7 @@ func Pgrowlocks[A Authority](h Host[A], text string, result *sqltype.Descriptor)
 		return nil, err
 	}
 
-	h.ReacquireOwnerEngine()
+	h.LockOwnerEngine()
 	auth, err = h.CallableAuthorizationLocked()
 	if err == nil {
 		err = h.PgrowlocksReadmitLocked(auth, name, ref, descriptor, stored)
@@ -76,7 +76,7 @@ func Pgrowlocks[A Authority](h Host[A], text string, result *sqltype.Descriptor)
 	if err == nil {
 		headers = stored.Headers
 	}
-	h.ReleaseOwnerEngineLocked()
+	h.UnlockOwnerEngine()
 	if err != nil {
 		return nil, err
 	}
@@ -91,11 +91,11 @@ func Pgrowlocks[A Authority](h Host[A], text string, result *sqltype.Descriptor)
 	if err != nil {
 		return nil, err
 	}
-	h.ReacquireEngine()
+	h.LockEngine()
 	valid := h.CatalogEpochLocked() == ref.Epoch &&
 		h.PrivateCatalogLocked(h.PendingCatalog()).Get(ref.Address) == descriptor &&
 		h.PrivateStorageLocked(ref.Address) == stored && stored.Headers == headers
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	if !valid {
 		return nil, ids.ErrCatalogReplaced
 	}

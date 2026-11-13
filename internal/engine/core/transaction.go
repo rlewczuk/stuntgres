@@ -116,7 +116,7 @@ func endTransactionSession(t *session.TransactionOwner, token ids.SessionToken) 
 	return cleanupErr
 }
 
-func (e *Engine) beginLocked(op *session.Operation, t *session.TransactionOwner, state session.TxState, start time.Time) error {
+func (e *Engine) beginOwnerHeld(op *session.Operation, t *session.TransactionOwner, state session.TxState, start time.Time) error {
 	if t.Next == ids.TxID(^uint64(0)) {
 		return errors.New("stuntgres: transaction identity exhausted")
 	}

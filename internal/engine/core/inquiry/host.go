@@ -25,13 +25,13 @@ import (
 // deparse, object address, index property and visibility inquiry. Core
 // implements it on its statement host; every call reads the live statement.
 //
-// Inquiry functions are entered with no lock held. ReacquireEngine takes
-// Engine.Mu and ReleaseEngineLocked releases it; the methods named …Locked
+// Inquiry functions are entered with no lock held. LockEngine takes
+// Engine.Mu and UnlockEngine releases it; the methods named …Locked
 // need Engine.Mu.
 type CatalogHost interface {
 	Operation() *session.Operation
-	ReacquireEngine()
-	ReleaseEngineLocked()
+	LockEngine()
+	UnlockEngine()
 
 	// CommentSnapshot is the statement's retained inquiry catalog and its
 	// role snapshot, captured once at query-source admission; the catalog has
@@ -80,8 +80,8 @@ type CatalogHost interface {
 // timestamps. The lock rules are CatalogHost's; CurrentSnapshotLocked also
 // takes the session mutex, inside Engine.Mu.
 type SessionHost interface {
-	ReacquireEngine()
-	ReleaseEngineLocked()
+	LockEngine()
+	UnlockEngine()
 
 	// ExpressionIdentity is the identity snapshot c's expressions report: the
 	// statement's, the admitted query expression's, or the acting

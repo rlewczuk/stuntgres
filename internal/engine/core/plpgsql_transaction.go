@@ -106,7 +106,7 @@ func (s *StatementScope) rotatePLTransaction(commit, chain bool) error {
 		if s.Catalog != nil {
 			catalog = s.Catalog
 		}
-		err := s.mergeSegmentLocked(catalog)
+		err := s.mergeSegmentOwnerHeld(catalog)
 		t.Mu.Unlock()
 		if err != nil {
 			return err

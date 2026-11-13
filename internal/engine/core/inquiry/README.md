@@ -28,8 +28,8 @@ The leaf depends only on lower packages and `core/catalogrt`, never core.
 
 ## Locks
 
-- Inquiries are entered with no lock held. `ReacquireEngine` takes `Engine.Mu`
-  and `ReleaseEngineLocked` releases it; the host methods named …Locked run
+- Inquiries are entered with no lock held. `LockEngine` takes `Engine.Mu`
+  and `UnlockEngine` releases it; the host methods named …Locked run
   inside those windows.
   `CurrentSnapshotLocked` also takes `Session.Mu`, inside `Engine.Mu`.
 - Multixact ages and members read the lock manager outside `Engine.Mu`;

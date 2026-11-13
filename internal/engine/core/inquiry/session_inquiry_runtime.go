@@ -19,8 +19,8 @@ func IdentityValue(h SessionHost, c *exec.Context, kind functions.IdentityKind, 
 	if h.InquiryCacheable() && cache.Type() != nil {
 		return *cache, nil
 	}
-	h.ReacquireEngine()
-	defer h.ReleaseEngineLocked()
+	h.LockEngine()
+	defer h.UnlockEngine()
 	read, path, err := h.CurrentSchemaPathLocked()
 	if err != nil {
 		return sqltype.Value{}, err
@@ -39,8 +39,8 @@ func CurrentSchemas(h SessionHost, implicit bool, result *sqltype.Descriptor) (s
 	cache := h.SearchPathResults()
 	results := *cache
 	if results[0].Type() == nil || !h.InquiryCacheable() {
-		h.ReacquireEngine()
-		defer h.ReleaseEngineLocked()
+		h.LockEngine()
+		defer h.UnlockEngine()
 		read, paths, err := h.SearchPathsLocked()
 		if err != nil {
 			return sqltype.Value{}, err
@@ -66,8 +66,8 @@ func CurrentSchemas(h SessionHost, implicit bool, result *sqltype.Descriptor) (s
 }
 
 func MyTempNamespace(h SessionHost) (uint32, error) {
-	h.ReacquireEngine()
-	defer h.ReleaseEngineLocked()
+	h.LockEngine()
+	defer h.UnlockEngine()
 	namespace, err := h.TemporaryNamespaceLocked()
 	if err != nil {
 		return 0, err
@@ -76,8 +76,8 @@ func MyTempNamespace(h SessionHost) (uint32, error) {
 }
 
 func OtherTempNamespace(h SessionHost, oid uint32) (bool, error) {
-	h.ReacquireEngine()
-	defer h.ReleaseEngineLocked()
+	h.LockEngine()
+	defer h.UnlockEngine()
 	read, owner, err := h.NamespaceSessionLocked()
 	if err != nil {
 		return false, err
@@ -87,9 +87,9 @@ func OtherTempNamespace(h SessionHost, oid uint32) (bool, error) {
 }
 
 func ListeningChannels(h SessionHost, result *sqltype.Descriptor) ([]sqltype.Value, error) {
-	h.ReacquireEngine()
+	h.LockEngine()
 	channels, err := h.ListeningChannelsLocked()
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	if err != nil {
 		return nil, err
 	}
@@ -106,7 +106,7 @@ func ListeningChannels(h SessionHost, result *sqltype.Descriptor) ([]sqltype.Val
 }
 
 func NotificationQueueUsage(h SessionHost) (float64, error) {
-	h.ReacquireEngine()
-	defer h.ReleaseEngineLocked()
+	h.LockEngine()
+	defer h.UnlockEngine()
 	return h.NotificationQueueUsageLocked()
 }

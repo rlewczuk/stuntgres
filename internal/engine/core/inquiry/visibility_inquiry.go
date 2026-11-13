@@ -20,8 +20,8 @@ func VisibilityInquiry(h CatalogHost, kind functions.VisibilityInquiryKind, valu
 		return sqltype.Value{}, err
 	}
 	if kind == functions.ImportSystemCollationsInquiry {
-		h.ReacquireEngine()
-		defer h.ReleaseEngineLocked()
+		h.LockEngine()
+		defer h.UnlockEngine()
 		return sqltype.Value{}, h.ImportSystemCollationsLocked(oid)
 	}
 	read, relations, others := h.VisibilitySnapshot()

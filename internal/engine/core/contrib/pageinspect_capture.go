@@ -32,7 +32,7 @@ func capturePageinspect[A Authority](h Host[A], n plan.InstalledPageinspectExpr,
 	if err := h.Active(); err != nil {
 		return nil, err
 	}
-	h.ReacquireEngine()
+	h.LockEngine()
 	auth, err := h.RoutineAuthorizationLocked()
 	if err == nil {
 		err = pageinspectAuthority(auth.Access(), n)
@@ -46,7 +46,7 @@ func capturePageinspect[A Authority](h Host[A], n plan.InstalledPageinspectExpr,
 			err = sqlstate.New("XX000", fmt.Sprintf("could not open relation with OID %d", oid))
 		}
 	}
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	if err != nil {
 		return nil, err
 	}
@@ -58,8 +58,8 @@ func capturePageinspect[A Authority](h Host[A], n plan.InstalledPageinspectExpr,
 	if err := h.AcquireRelationContribution(ref, lock.AccessShare, &contribution); err != nil {
 		return nil, err
 	}
-	h.ReacquireOwnerEngine()
-	defer h.ReleaseOwnerEngineLocked()
+	h.LockOwnerEngine()
+	defer h.UnlockOwnerEngine()
 	auth, err = h.RoutineAuthorizationLocked()
 	if err != nil {
 		return nil, err

@@ -59,7 +59,7 @@ func PgPrewarm[A Authority](h Host[A], n plan.InstalledPgPrewarmExpr, oid uint32
 	if err := h.Active(); err != nil {
 		return 0, err
 	}
-	h.ReacquireEngine()
+	h.LockEngine()
 	auth, err := h.RoutineAuthorizationLocked()
 	if err == nil {
 		err = pgPrewarmAuthority(auth, n)
@@ -69,7 +69,7 @@ func PgPrewarm[A Authority](h Host[A], n plan.InstalledPgPrewarmExpr, oid uint32
 		target, parent, err = amcheckTargetIdentity(auth.Access().Catalog, oid)
 	}
 	epoch := h.CatalogEpochLocked()
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	if err != nil {
 		return 0, err
 	}
@@ -85,7 +85,7 @@ func PgPrewarm[A Authority](h Host[A], n plan.InstalledPgPrewarmExpr, oid uint32
 	if err := h.AcquireRelationContribution(ref, lock.AccessShare, &targetLock); err != nil {
 		return 0, err
 	}
-	h.ReacquireOwnerEngine()
+	h.LockOwnerEngine()
 	auth, err = h.RoutineAuthorizationLocked()
 	if err == nil {
 		err = pgPrewarmAuthority(auth, n)
@@ -138,7 +138,7 @@ func PgPrewarm[A Authority](h Host[A], n plan.InstalledPgPrewarmExpr, oid uint32
 			}
 		}
 	}
-	h.ReleaseOwnerEngineLocked()
+	h.UnlockOwnerEngine()
 	if local && view != nil {
 		defer view.Release()
 	}
@@ -244,7 +244,7 @@ func PgPrewarm[A Authority](h Host[A], n plan.InstalledPgPrewarmExpr, oid uint32
 		if err := ctx.Err(); err != nil {
 			return 0, err
 		}
-		h.ReacquireOwnerEngine()
+		h.LockOwnerEngine()
 		auth, err = h.RoutineAuthorizationLocked()
 		if err == nil {
 			err = pgPrewarmAuthority(auth, n)
@@ -269,7 +269,7 @@ func PgPrewarm[A Authority](h Host[A], n plan.InstalledPgPrewarmExpr, oid uint32
 		if err == nil && block <= last {
 			err = h.PrewarmBlockLocked(ref, request.Fork, block)
 		}
-		h.ReleaseOwnerEngineLocked()
+		h.UnlockOwnerEngine()
 		if err != nil {
 			return 0, err
 		}

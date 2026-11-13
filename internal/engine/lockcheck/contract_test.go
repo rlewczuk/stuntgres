@@ -45,12 +45,12 @@ func (c contract) String() string {
 // and closes a lock window. They are the only functions besides Lock and
 // Unlock themselves that may change the lock without a suffix saying so.
 var brackets = map[string]contract{
-	"ReacquireEngine":                  cAcquire,
-	"ReleaseEngineLocked":              cRelease,
-	"ReacquireOwnerEngine":             cAcquire,
-	"ReleaseOwnerEngineLocked":         cRelease,
-	"LockHeapStatisticsCohort":         cAcquireOnSuccess,
-	"UnlockHeapStatisticsCohortLocked": cRelease,
+	"LockEngine":                 cAcquire,
+	"UnlockEngine":               cRelease,
+	"LockOwnerEngine":            cAcquire,
+	"UnlockOwnerEngine":          cRelease,
+	"LockHeapStatisticsCohort":   cAcquireOnSuccess,
+	"UnlockHeapStatisticsCohort": cRelease,
 }
 
 // nameContract is the contract a name declares.

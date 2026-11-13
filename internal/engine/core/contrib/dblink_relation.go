@@ -51,7 +51,7 @@ func dblinkRelation[A Authority](h Host[A], procedure *catalog.Procedure, routin
 	if err := h.Active(); err != nil {
 		return nil, "", false, nil, err
 	}
-	h.ReacquireOwnerEngine()
+	h.LockOwnerEngine()
 	auth, err := h.RoutineAuthorizationLocked()
 	if err == nil {
 		err = dblinkRoutineAuthority(auth, procedure, routine)
@@ -60,7 +60,7 @@ func dblinkRelation[A Authority](h Host[A], procedure *catalog.Procedure, routin
 	if err == nil {
 		path, err = auth.ReferencePath()
 	}
-	h.ReleaseOwnerEngineLocked()
+	h.UnlockOwnerEngine()
 	if err != nil {
 		return nil, "", false, nil, err
 	}
@@ -89,7 +89,7 @@ func dblinkRelation[A Authority](h Host[A], procedure *catalog.Procedure, routin
 
 	// A lock wait can cross catalog or ACL publication. Re-admit the exact
 	// incarnation and current routine/table authority before using any metadata.
-	h.ReacquireOwnerEngine()
+	h.LockOwnerEngine()
 	auth, err = h.RoutineAuthorizationLocked()
 	if err == nil && (auth.Access().Catalog.Epoch() != epoch || auth.Access().Catalog.Get(address) != target) {
 		err = ids.ErrCatalogReplaced
@@ -143,7 +143,7 @@ func dblinkRelation[A Authority](h Host[A], procedure *catalog.Procedure, routin
 	if err == nil {
 		h.MarkTemporaryTargetLocked(ref)
 	}
-	h.ReleaseOwnerEngineLocked()
+	h.UnlockOwnerEngine()
 	if err != nil {
 		return nil, "", false, nil, err
 	}

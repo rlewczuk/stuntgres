@@ -16,9 +16,9 @@ func SizeInquiry(h CatalogHost, kind functions.SizeKind, arg sqltype.Value, fork
 	if err := ctx.Err(); err != nil {
 		return sqltype.Value{}, err
 	}
-	h.ReacquireEngine()
+	h.LockEngine()
 	captures, present, err := captureSizeLocked(h, ctx, kind, arg, fork)
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	if err != nil {
 		return sqltype.Value{}, err
 	}

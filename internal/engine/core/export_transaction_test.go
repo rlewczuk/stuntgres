@@ -174,9 +174,9 @@ func PublicationNeedsXID(writes map[ids.ObjectAddress][]storage.RowVersion, dele
 	return publishNeedsXID(writes, deletes, c, phase)
 }
 
-// EngineBeginLocked calls x.beginLocked.
-func EngineBeginLocked(x *Engine, op *session.Operation, t *session.TransactionOwner, state session.TxState, start time.Time) error {
-	return x.beginLocked(op, t, state, start)
+// EngineBeginOwnerHeld calls x.beginOwnerHeld.
+func EngineBeginOwnerHeld(x *Engine, op *session.Operation, t *session.TransactionOwner, state session.TxState, start time.Time) error {
+	return x.beginOwnerHeld(op, t, state, start)
 }
 
 // EnginePinUniqueKey calls x.pinUniqueKey.

@@ -25,7 +25,7 @@ func VerifyHeapam[A Authority](h Host[A], args [6]sqltype.Value, result *sqltype
 	if err != nil {
 		return nil, err
 	}
-	h.ReacquireEngine()
+	h.LockEngine()
 	auth, err := h.WriteAuthorizationLocked()
 	var ref ids.ObjectRef
 	var descriptor *catalog.Relation
@@ -43,7 +43,7 @@ func VerifyHeapam[A Authority](h Host[A], args [6]sqltype.Value, result *sqltype
 			}
 		}
 	}
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	if err != nil {
 		return nil, err
 	}
@@ -52,7 +52,7 @@ func VerifyHeapam[A Authority](h Host[A], args [6]sqltype.Value, result *sqltype
 	if err := h.AcquireRelationContribution(ref, lock.AccessShare, &contribution); err != nil {
 		return nil, err
 	}
-	h.ReacquireOwnerEngine()
+	h.LockOwnerEngine()
 	auth, err = h.WriteAuthorizationLocked()
 	if err == nil {
 		err = h.VerifyHeapamReadmitLocked(auth, ref, descriptor, stored, sequence)
@@ -75,7 +75,7 @@ func VerifyHeapam[A Authority](h Host[A], args [6]sqltype.Value, result *sqltype
 	} else if err == nil && sequence == nil {
 		err = fmt.Errorf("stuntgres: sequence state missing")
 	}
-	h.ReleaseOwnerEngineLocked()
+	h.UnlockOwnerEngine()
 	if local && view != nil {
 		defer view.Release()
 	}
@@ -96,12 +96,12 @@ func VerifyHeapam[A Authority](h Host[A], args [6]sqltype.Value, result *sqltype
 	if err := h.Operation().Context().Err(); err != nil {
 		return nil, err
 	}
-	h.ReacquireEngine()
+	h.LockEngine()
 	valid := h.CatalogEpochLocked() == ref.Epoch && h.PrivateCatalogLocked(h.OwnerCatalog()).Get(ref.Address) == descriptor && h.JournalStorageLocked(h.OwnerCatalog(), ref.Address) == stored
 	if descriptor.RelationKind == catalog.SequenceRelation {
 		valid = valid && h.SequenceGeneratorLocked(ref.Address) == sequence
 	}
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	if !valid {
 		return nil, ids.ErrCatalogReplaced
 	}

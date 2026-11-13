@@ -88,7 +88,7 @@ func visibilityFactsAt(t *testing.T, scope *core.StatementScope, ref ids.ObjectR
 	store := h.PrivateStorageLocked(ref.Address)
 	facts := h.HeapStatisticsFactsLocked(owners, store, ref.Address, writes, deletes)
 	horizon := h.PgvisibilityHorizonLocked(owners)
-	h.UnlockHeapStatisticsCohortLocked(owners)
+	h.UnlockHeapStatisticsCohort(owners)
 	return facts, horizon
 }
 func visibilityCapture(ctx context.Context, e *core.Engine, s *session.Session, n plan.InstalledPgvisibilityExpr, ref ids.ObjectRef) (storage.VisibilityMap, error) {

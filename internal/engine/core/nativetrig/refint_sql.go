@@ -34,8 +34,8 @@ func prepareRefint[A tsearch.Authority[A]](h Host[A], text string, inputs []sqlt
 	return query, err
 }
 func refintCatalog[A tsearch.Authority[A]](h Host[A]) catalog.Read {
-	h.ReacquireEngine()
-	defer h.ReleaseEngineLocked()
+	h.LockEngine()
+	defer h.UnlockEngine()
 	return h.PrivateCatalogLocked(h.PendingCatalog())
 }
 

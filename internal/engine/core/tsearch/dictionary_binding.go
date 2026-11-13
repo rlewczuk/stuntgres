@@ -103,9 +103,9 @@ func (n *normalizerCall[A]) Lexize(ctx context.Context, text string) (fts.Lexica
 // BorrowDictionaryNormalizer creates only an invocation-local bridge. Its
 // selected descriptor and host are never installed in a persistent runtime.
 func BorrowDictionaryNormalizer[A Authority[A]](h Host[A], selected *catalog.TSDictionary, ctx context.Context) expr.DictionaryLexizer {
-	h.ReacquireEngine()
+	h.LockEngine()
 	view := h.PrivateCatalogLocked(h.PendingCatalog())
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	// Detached DDL compilation never publishes these query-session memos.
 	// Its compiler owns observation rollback if any later stage fails.
 	return &normalizerCall[A]{host: h, selected: selected, capture: newTSAcquisition[A](ctx, view, nil)}

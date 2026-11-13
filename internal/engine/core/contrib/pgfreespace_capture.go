@@ -106,7 +106,7 @@ func capturePgFreespace[A Authority](h Host[A], n plan.InstalledPgFreespaceExpr,
 	if err := h.Active(); err != nil {
 		return storage.FreespaceLayout{}, false, err
 	}
-	h.ReacquireEngine()
+	h.LockEngine()
 	auth, err := h.RoutineAuthorizationLocked()
 	if err == nil {
 		err = pgFreespaceAuthority(auth, n, purpose)
@@ -120,13 +120,13 @@ func capturePgFreespace[A Authority](h Host[A], n plan.InstalledPgFreespaceExpr,
 			var found bool
 			target, found = view.Relation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.OID(oid)})
 			if !found {
-				h.ReleaseEngineLocked()
+				h.UnlockEngine()
 				return storage.FreespaceLayout{}, false, h.Operation().Context().Err()
 			}
 			var kind string
 			kind, err = pgFreespaceStorageKind(view, target)
 			if err == nil && kind != "" {
-				h.ReleaseEngineLocked()
+				h.UnlockEngine()
 				return storage.FreespaceLayout{}, true, h.Operation().Context().Err()
 			}
 			if err == nil && target.SQLIndex != nil {
@@ -151,7 +151,7 @@ func capturePgFreespace[A Authority](h Host[A], n plan.InstalledPgFreespaceExpr,
 		}
 	}
 	epoch := h.CatalogEpochLocked()
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	if err != nil {
 		return storage.FreespaceLayout{}, false, err
 	}
@@ -161,7 +161,7 @@ func capturePgFreespace[A Authority](h Host[A], n plan.InstalledPgFreespaceExpr,
 	if err := h.AcquireRelationContribution(ref, lock.AccessShare, &contribution); err != nil {
 		return storage.FreespaceLayout{}, false, err
 	}
-	h.ReacquireOwnerEngine()
+	h.LockOwnerEngine()
 	auth, err = h.RoutineAuthorizationLocked()
 	if err == nil {
 		err = pgFreespaceAuthority(auth, n, purpose)
@@ -201,7 +201,7 @@ func capturePgFreespace[A Authority](h Host[A], n plan.InstalledPgFreespaceExpr,
 			}
 		}
 	}
-	h.ReleaseOwnerEngineLocked()
+	h.UnlockOwnerEngine()
 	if local && view != nil {
 		defer view.Release()
 	}
@@ -260,7 +260,7 @@ func capturePgFreespace[A Authority](h Host[A], n plan.InstalledPgFreespaceExpr,
 	if err != nil {
 		return storage.FreespaceLayout{}, false, err
 	}
-	h.ReacquireEngine()
+	h.LockEngine()
 	auth, err = h.RoutineAuthorizationLocked()
 	if err == nil {
 		err = pgFreespaceAuthority(auth, n, purpose)
@@ -269,7 +269,7 @@ func capturePgFreespace[A Authority](h Host[A], n plan.InstalledPgFreespaceExpr,
 	if target.Sequence != nil {
 		valid = valid && h.SequenceGeneratorLocked(target.Address()) == generator
 	}
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	if err != nil {
 		return storage.FreespaceLayout{}, false, err
 	}

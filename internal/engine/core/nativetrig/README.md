@@ -21,7 +21,7 @@ transfers ownership of the enclosing statement.
 
 ## Locks
 
-Bodies enter with nothing held. Explicit ReacquireEngine/ReleaseEngineLocked
+Bodies enter with nothing held. Explicit LockEngine/UnlockEngine
 windows protect metadata capture; Locked host methods run only inside those
 windows. Parsing, lexical work, nested SQL, notices and actual runtime calls run
 unlocked. Current authority/readmission and the atomic invocation barrier remain

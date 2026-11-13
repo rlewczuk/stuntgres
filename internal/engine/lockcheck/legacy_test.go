@@ -34,11 +34,4 @@ var legacy = map[string]contract{
 	"core.StatementScope.admitSQLRoutineCTETargetsLocked": cReleaseOnError,
 	"tablecmds.acquireInheritanceDefinitions":             cReleaseOnError,
 	"tablecmds.acquirePartitionRenameDefinitions":         cReleaseOnError,
-	// Not held on entry; held on return unless an error is returned.
-	"core.StatementScope.lockDeletionStage": cAcquireOnSuccess,
-	"core.StatementScope.lockTupleStage":    cAcquireOnSuccess,
-	// Named …Locked for another mutex; they take Engine.Mu themselves.
-	"core.Engine.beginLocked":                   cFree,
-	"core.Engine.failExplicitTransactionLocked": cFree,
-	"core.StatementScope.mergeSegmentLocked":    cFree,
 }

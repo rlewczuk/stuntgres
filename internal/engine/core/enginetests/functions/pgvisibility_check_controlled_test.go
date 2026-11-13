@@ -71,7 +71,7 @@ func visibilityCheckMark(t *testing.T, e *core.Engine, scope *core.StatementScop
 	snapshot := *store
 	facts := h.HeapStatisticsFactsLocked(owners, store, ref.Address, writes, deletes)
 	horizon := h.PgvisibilityHorizonLocked(owners)
-	h.UnlockHeapStatisticsCohortLocked(owners)
+	h.UnlockHeapStatisticsCohort(owners)
 	prepared := storage.PrepareVisibilityFacts(facts, snapshot.Headers)
 	facts = prepared
 	count := 0

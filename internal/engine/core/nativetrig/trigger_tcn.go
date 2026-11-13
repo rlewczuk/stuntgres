@@ -44,7 +44,7 @@ func notifyTriggerChange[A tsearch.Authority[A]](h Host[A], relation *catalog.Re
 	if len(p.Arguments) > 1 {
 		return protocol("must not be called with more than one parameter")
 	}
-	h.ReacquireEngine()
+	h.LockEngine()
 	auth, err := h.NamespaceAuthorizationLocked()
 	var keys []catalog.IndexKey
 	if err == nil {
@@ -60,7 +60,7 @@ func notifyTriggerChange[A tsearch.Authority[A]](h Host[A], relation *catalog.Re
 			}
 		}
 	}
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	if err != nil {
 		return err
 	}

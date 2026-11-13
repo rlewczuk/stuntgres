@@ -91,9 +91,9 @@ func builtinTriggerProtocol(suppress bool, p stored.TriggerParts, event stored.T
 
 func updateTriggerVector[A tsearch.Authority[A]](h Host[A], byColumn bool, relation *catalog.Relation, args []string, event stored.TriggerEvent, next []sqltype.Value, targets []int32) error {
 	ctx := h.Context()
-	h.ReacquireEngine()
+	h.LockEngine()
 	auth, err := h.NamespaceAuthorizationLocked()
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	if err != nil {
 		return err
 	}
@@ -148,9 +148,9 @@ func updateTriggerVector[A tsearch.Authority[A]](h Host[A], byColumn bool, relat
 		if err != nil {
 			return err
 		}
-		h.ReacquireEngine()
+		h.LockEngine()
 		captured, err = tsearch.CaptureConfiguration[A](ctx, read, oid)
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		if err != nil {
 			return err
 		}
@@ -191,9 +191,9 @@ func updateTriggerVector[A tsearch.Authority[A]](h Host[A], byColumn bool, relat
 			return err
 		}
 		if !captured.Captured() {
-			h.ReacquireEngine()
+			h.LockEngine()
 			captured, err = tsearch.CaptureConfiguration[A](ctx, read, oid)
-			h.ReleaseEngineLocked()
+			h.UnlockEngine()
 			if err != nil {
 				return err
 			}

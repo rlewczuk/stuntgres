@@ -86,7 +86,7 @@ func (r *Renderer) foreignQueryRelock(root plan.Node) (*Tree, bool, error) {
 		return nil, false, err
 	}
 	captured := r.auth.Catalog.State()
-	r.host.ReleaseEngineLocked()
+	r.host.UnlockEngine()
 	r.host.ReleaseReplacementRead()
 	selected, ok, err := exec.PlanForeignQuery(r.host.Context(), input, root)
 	var properties []catalog.ForeignExplainProperty
@@ -99,7 +99,7 @@ func (r *Renderer) foreignQueryRelock(root plan.Node) (*Tree, bool, error) {
 		}
 	}
 	properties = slices.Clone(properties)
-	r.host.ReacquireEngine()
+	r.host.LockEngine()
 	if err != nil {
 		return nil, false, err
 	}

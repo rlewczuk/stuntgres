@@ -96,7 +96,7 @@ func Pgsurgery[A Authority](h Host[A], n plan.InstalledPgsurgeryExpr, oid uint32
 		}
 		return int(a.offset) - int(b.offset)
 	})
-	h.ReacquireEngine()
+	h.LockEngine()
 	auth, err := h.RoutineAuthorizationLocked()
 	if err == nil {
 		err = pgsurgeryAuthority(auth, n)
@@ -110,7 +110,7 @@ func Pgsurgery[A Authority](h Host[A], n plan.InstalledPgsurgeryExpr, oid uint32
 		store = h.PrivateStorageLocked(target.Address())
 	}
 	epoch := h.CatalogEpochLocked()
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	if err != nil {
 		return err
 	}
@@ -250,7 +250,7 @@ func Pgsurgery[A Authority](h Host[A], n plan.InstalledPgsurgeryExpr, oid uint32
 				}
 			}
 		}
-		h.UnlockHeapStatisticsCohortLocked(owners)
+		h.UnlockHeapStatisticsCohort(owners)
 		if err != nil {
 			return err
 		}

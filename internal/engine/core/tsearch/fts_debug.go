@@ -30,8 +30,8 @@ func resolveTextSearchInput[A Authority[A]](h Host[A], ctx context.Context, expl
 			return textSearchInput{}, err
 		}
 	}
-	h.ReacquireEngine()
-	defer h.ReleaseEngineLocked()
+	h.LockEngine()
+	defer h.UnlockEngine()
 	read := h.PrivateCatalogLocked(h.PendingCatalog())
 	if !explicit {
 		_, input, failure := h.TextSearchInputLocked()

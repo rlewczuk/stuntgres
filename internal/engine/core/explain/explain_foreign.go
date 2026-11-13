@@ -66,10 +66,10 @@ func (r *Renderer) foreignScanRelock(tree *Tree, node *plan.SourceNode, relation
 	}
 	source := &exec.ForeignQuerySource{Wrapper: handler.Wrapper, Handler: handler, Selection: exec.SelectForeignHandler(r.auth.Catalog, ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(request.HandlerOID)}), Request: request}
 	captured := r.auth.Catalog.State()
-	r.host.ReleaseEngineLocked()
+	r.host.UnlockEngine()
 	r.host.ReleaseReplacementRead()
 	if err := source.InitializeHandler(r.host); err != nil {
-		r.host.ReacquireEngine()
+		r.host.LockEngine()
 		return 0, err
 	}
 	var execution exec.ForeignExecution
@@ -91,7 +91,7 @@ func (r *Renderer) foreignScanRelock(tree *Tree, node *plan.SourceNode, relation
 	}
 	// Copy properties before returning to mutable engine ownership.
 	properties = slices.Clone(properties)
-	r.host.ReacquireEngine()
+	r.host.LockEngine()
 	if err != nil {
 		return 0, err
 	}
@@ -135,10 +135,10 @@ func (r *Renderer) foreignModifyRelock(tree *Tree, relation *catalog.Relation, o
 	request.Parameters = r.parameters
 	source := &exec.ForeignQuerySource{Wrapper: handler.Wrapper, Handler: handler, Selection: exec.SelectForeignHandler(r.auth.Catalog, ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(request.HandlerOID)}), Request: request}
 	captured := r.auth.Catalog.State()
-	r.host.ReleaseEngineLocked()
+	r.host.UnlockEngine()
 	r.host.ReleaseReplacementRead()
 	if err := source.InitializeHandler(r.host); err != nil {
-		r.host.ReacquireEngine()
+		r.host.LockEngine()
 		return err
 	}
 	modification, err := fdw.PlanModification(r.host.Context(), source, operation, false)
@@ -150,7 +150,7 @@ func (r *Renderer) foreignModifyRelock(tree *Tree, relation *catalog.Relation, o
 		}
 	}
 	properties = slices.Clone(properties)
-	r.host.ReacquireEngine()
+	r.host.LockEngine()
 	if err != nil {
 		return err
 	}

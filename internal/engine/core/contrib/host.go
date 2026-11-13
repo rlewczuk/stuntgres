@@ -21,9 +21,9 @@ import (
 // Host is the statement a contrib function runs in. Core implements it on its
 // statement host; every call reads the live statement, never a copy.
 //
-// Contrib functions are entered with no lock held. ReacquireEngine takes
-// Engine.Mu and ReleaseEngineLocked releases it; ReacquireOwnerEngine takes
-// the transaction owner's mutex, then Engine.Mu, and ReleaseOwnerEngineLocked
+// Contrib functions are entered with no lock held. LockEngine takes
+// Engine.Mu and UnlockEngine releases it; LockOwnerEngine takes
+// the transaction owner's mutex, then Engine.Mu, and UnlockOwnerEngine
 // releases both. The methods named …Locked need Engine.Mu. Lock waits, nested
 // SQL and the maintenance-owner check run with nothing held.
 type Host[A Authority] interface {
@@ -39,10 +39,10 @@ type Host[A Authority] interface {
 	// Active fails once the statement is finished or its operation is no
 	// longer valid.
 	Active() error
-	ReacquireEngine()
-	ReleaseEngineLocked()
-	ReacquireOwnerEngine()
-	ReleaseOwnerEngineLocked()
+	LockEngine()
+	UnlockEngine()
+	LockOwnerEngine()
+	UnlockOwnerEngine()
 
 	// RoutineAuthorizationLocked is the executing routine's authorization;
 	// WriteAuthorizationLocked the statement's admitted query authority;
@@ -100,9 +100,9 @@ type Host[A Authority] interface {
 
 	// LockHeapStatisticsCohort locks every live transaction owner in session
 	// token order, then Engine.Mu, retrying until the cohort is current;
-	// UnlockHeapStatisticsCohortLocked releases them in reverse.
+	// UnlockHeapStatisticsCohort releases them in reverse.
 	LockHeapStatisticsCohort() ([]*session.TransactionOwner, error)
-	UnlockHeapStatisticsCohortLocked(owners []*session.TransactionOwner)
+	UnlockHeapStatisticsCohort(owners []*session.TransactionOwner)
 	// HeapStatisticsFactsLocked and HeapStatisticsPrivateWritesLocked capture
 	// the cohort's and prepared transactions' versions of store.
 	HeapStatisticsFactsLocked(owners []*session.TransactionOwner, store *storage.Relation, address ids.ObjectAddress, writes []storage.RowVersion, deletes *visibility.PrivateDeletes) []storage.HeapTupleFact

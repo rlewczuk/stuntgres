@@ -53,8 +53,8 @@ func (h *statementHost) AuthorizeViewSourceLocked(ref ids.ObjectRef, definition 
 	return auth, nil
 }
 
-// ReleaseEngineLocked and ReacquireEngine bracket the renderer's
+// UnlockEngine and LockEngine bracket the renderer's
 // provider-callback and detached-comparison windows: Engine.Mu is released
 // for the callback and held again before presentation continues.
-func (h *statementHost) ReleaseEngineLocked() { h.scope().Engine().Mu.Unlock() }
-func (h *statementHost) ReacquireEngine()     { h.scope().Engine().Mu.Lock() }
+func (h *statementHost) UnlockEngine() { h.scope().Engine().Mu.Unlock() }
+func (h *statementHost) LockEngine()   { h.scope().Engine().Mu.Lock() }

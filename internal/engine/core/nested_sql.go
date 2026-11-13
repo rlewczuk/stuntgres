@@ -32,7 +32,7 @@ func (h *statementHost) ActivateXML2XPathTableCommand(procedure *catalog.Procedu
 	if err := h.Active(); err != nil {
 		return nil, err
 	}
-	h.ReacquireEngine()
+	h.LockEngine()
 	auth, err := h.RoutineAuthorizationLocked()
 	if err == nil {
 		var current *catalog.Procedure
@@ -49,7 +49,7 @@ func (h *statementHost) ActivateXML2XPathTableCommand(procedure *catalog.Procedu
 			}
 		}
 	}
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	if err != nil {
 		return nil, err
 	}

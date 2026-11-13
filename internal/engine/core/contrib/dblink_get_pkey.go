@@ -14,8 +14,8 @@ func ValidateDblinkGetPkey[A Authority](h Host[A], n plan.InstalledDblinkGetPkey
 	if err := h.Active(); err != nil {
 		return err
 	}
-	h.ReacquireOwnerEngine()
-	defer h.ReleaseOwnerEngineLocked()
+	h.LockOwnerEngine()
+	defer h.UnlockOwnerEngine()
 	auth, err := h.RoutineAuthorizationLocked()
 	if err != nil {
 		return err

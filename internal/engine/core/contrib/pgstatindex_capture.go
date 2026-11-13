@@ -25,7 +25,7 @@ func PgstattupleStats[A Authority](h Host[A], n plan.InstalledPgstattupleStatsEx
 	if err = h.Active(); err != nil {
 		return
 	}
-	h.ReacquireEngine()
+	h.LockEngine()
 	auth, failure := h.RoutineAuthorizationLocked()
 	err = failure
 	if err == nil {
@@ -35,7 +35,7 @@ func PgstattupleStats[A Authority](h Host[A], n plan.InstalledPgstattupleStatsEx
 	if err == nil && n.Input == sqltype.Text {
 		path, err = auth.ReferencePath()
 	}
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	if err != nil {
 		return
 	}
@@ -53,7 +53,7 @@ func PgstattupleStats[A Authority](h Host[A], n plan.InstalledPgstattupleStatsEx
 		return
 	}
 	resolvedEpoch := auth.Access().Catalog.Epoch()
-	h.ReacquireEngine()
+	h.LockEngine()
 	auth, err = h.RoutineAuthorizationLocked()
 	if err == nil && auth.Access().Catalog.Epoch() != resolvedEpoch {
 		err = ids.ErrCatalogReplaced
@@ -69,7 +69,7 @@ func PgstattupleStats[A Authority](h Host[A], n plan.InstalledPgstattupleStatsEx
 	if err == nil && parent != nil {
 		store = h.PrivateStorageLocked(parent.Address())
 	}
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	if err != nil {
 		return
 	}
@@ -79,7 +79,7 @@ func PgstattupleStats[A Authority](h Host[A], n plan.InstalledPgstattupleStatsEx
 	if err = h.AcquireRelationContribution(ref, lock.AccessShare, &contribution); err != nil {
 		return
 	}
-	h.ReacquireOwnerEngine()
+	h.LockOwnerEngine()
 	auth, err = h.RoutineAuthorizationLocked()
 	if err == nil && auth.Access().Catalog.Epoch() != resolvedEpoch {
 		err = ids.ErrCatalogReplaced
@@ -115,7 +115,7 @@ func PgstattupleStats[A Authority](h Host[A], n plan.InstalledPgstattupleStatsEx
 			capture.Store.IndexSource = store.IndexIdentity()
 		}
 	}
-	h.ReleaseOwnerEngineLocked()
+	h.UnlockOwnerEngine()
 	if err != nil {
 		return
 	}
@@ -124,9 +124,9 @@ func PgstattupleStats[A Authority](h Host[A], n plan.InstalledPgstattupleStatsEx
 	if err != nil {
 		return
 	}
-	h.ReacquireEngine()
+	h.LockEngine()
 	valid := h.CatalogEpochLocked() == ref.Epoch && h.PrivateCatalogLocked(h.PendingCatalog()).Get(target.Address()) == target && h.PrivateCatalogLocked(h.PendingCatalog()).Get(parent.Address()) == parent && h.PrivateStorageLocked(parent.Address()) == store
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	if !valid {
 		err = ids.ErrCatalogReplaced
 		return

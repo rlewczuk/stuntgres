@@ -54,11 +54,11 @@ func Unaccent[A Authority[A]](h Host[A], procedure ids.ObjectRef, dictionary sql
 // Capture immutable runtime authority under the ordinary current statement view;
 // normalization/resource execution happens only after releasing Engine.mu.
 func defaultUnaccentDictionary[A Authority[A]](h Host[A], reference ids.ObjectRef, capture *tsAcquisition[A]) (dictionaryBinding, error) {
-	h.ReacquireEngine()
+	h.LockEngine()
 	locked := true
 	defer func() {
 		if locked {
-			h.ReleaseEngineLocked()
+			h.UnlockEngine()
 		}
 	}()
 	view, resolver, err := h.TextSearchInputLocked()
@@ -90,7 +90,7 @@ func defaultUnaccentDictionary[A Authority[A]](h Host[A], reference ids.ObjectRe
 	if err := (extension.CatalogProvider{Class: ids.TSDictionaryClassID}).Validate(view, dictionary); err != nil {
 		return dictionaryBinding{}, err
 	}
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	locked = false
 	binding, err := acquireDictionaryFor(h, dictionary.Address(), capture, dictionary)
 	if err == nil {

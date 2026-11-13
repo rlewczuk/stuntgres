@@ -7,8 +7,8 @@ import (
 )
 
 func TransactionAge(h SessionHost, xid uint32) (int32, error) {
-	h.ReacquireEngine()
-	defer h.ReleaseEngineLocked()
+	h.LockEngine()
+	defer h.UnlockEngine()
 	if h.TransactionRef().Epoch() != h.CatalogEpochLocked() {
 		return 0, ids.ErrCatalogReplaced
 	}
@@ -20,8 +20,8 @@ func MultiTransactionAge(h SessionHost, xid uint32) (int32, error) {
 }
 
 func CurrentTransactionID(h SessionHost, assign bool) (uint64, error) {
-	h.ReacquireEngine()
-	defer h.ReleaseEngineLocked()
+	h.LockEngine()
+	defer h.UnlockEngine()
 	if h.TransactionRef().Epoch() != h.CatalogEpochLocked() {
 		return 0, ids.ErrCatalogReplaced
 	}
@@ -34,8 +34,8 @@ func CurrentTransactionID(h SessionHost, assign bool) (uint64, error) {
 }
 
 func CurrentSnapshot(h SessionHost) (*sqltype.Snapshot, error) {
-	h.ReacquireEngine()
-	defer h.ReleaseEngineLocked()
+	h.LockEngine()
+	defer h.UnlockEngine()
 	snapshot, err := h.CurrentSnapshotLocked()
 	if err != nil {
 		return nil, err
@@ -47,8 +47,8 @@ func CurrentSnapshot(h SessionHost) (*sqltype.Snapshot, error) {
 }
 
 func TransactionStatus(h SessionHost, full uint64) (string, bool, error) {
-	h.ReacquireEngine()
-	defer h.ReleaseEngineLocked()
+	h.LockEngine()
+	defer h.UnlockEngine()
 	if h.TransactionRef().Epoch() != h.CatalogEpochLocked() {
 		return "", false, ids.ErrCatalogReplaced
 	}
@@ -81,25 +81,25 @@ func commitTimestampDisabled() error {
 }
 
 func CommitTimestamp(h SessionHost, xid uint32) (int64, uint32, bool, error) {
-	h.ReacquireEngine()
+	h.LockEngine()
 	registry := h.VisibilityLocked()
 	if !registry.TracksCommitTimestamps() {
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		return 0, 0, false, commitTimestampDisabled()
 	}
 	entry := registry.LookupCommitTimestampLocked(xid)
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	return entry.Stamp, entry.Origin, entry.Present, nil
 }
 
 func LastCommittedTransaction(h SessionHost) (uint32, int64, uint32, bool, error) {
-	h.ReacquireEngine()
+	h.LockEngine()
 	registry := h.VisibilityLocked()
 	if !registry.TracksCommitTimestamps() {
-		h.ReleaseEngineLocked()
+		h.UnlockEngine()
 		return 0, 0, 0, false, commitTimestampDisabled()
 	}
 	xid, entry := registry.LastCommittedXID(), registry.LastCommitTimestamp()
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	return xid, entry.Stamp, entry.Origin, entry.Present, nil
 }

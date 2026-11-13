@@ -145,9 +145,9 @@ func (r *Renderer) filterEstimateRelock(context plan.Node, predicate expr.Expr, 
 	if len(inputs) == 0 {
 		return estimate, nil
 	}
-	r.host.ReleaseEngineLocked()
+	r.host.UnlockEngine()
 	rows, known, err := plan.EstimateSelectivityRows(r.host.Context(), predicate, inputs, inputRows)
-	r.host.ReacquireEngine()
+	r.host.LockEngine()
 	if err == nil && known {
 		estimate.Rows = min(plan.ExplainEstimateLimit, max(0, rows))
 		// Imported planner facts use PostgreSQL's minimum row estimate for

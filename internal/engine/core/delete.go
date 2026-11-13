@@ -48,7 +48,7 @@ func (w *WriteStage) Delete(candidate visibility.DeleteCandidate, expected stora
 	if err := s.Active(); err != nil {
 		return false, err
 	}
-	original, hint, err := s.lockDeletionStage(candidate, expected)
+	original, hint, err := s.deletionStageAndLock(candidate, expected)
 	if err != nil {
 		return false, err
 	}

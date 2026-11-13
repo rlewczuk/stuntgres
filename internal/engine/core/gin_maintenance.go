@@ -91,11 +91,11 @@ func (h *functionHost) GinCleanPendingList(oid ids.OID) (int64, error) {
 			err = ginMaintenanceTarget(auth, target, false, s.Op.Session.SessionToken)
 		}
 		if err != nil {
-			h.host().UnlockHeapStatisticsCohortLocked(owners)
+			h.host().UnlockHeapStatisticsCohort(owners)
 			return 0, err
 		}
 		if !target.SQLIndex.Valid {
-			h.host().UnlockHeapStatisticsCohortLocked(owners)
+			h.host().UnlockHeapStatisticsCohort(owners)
 			s.Op.EmitNotice(session.LevelDebug1, sqlstate.Error{Severity: "DEBUG", SeverityUnlocalized: "DEBUG", Code: "55000", Message: fmt.Sprintf("index \"%s\" is not valid", target.Name())})
 			return 0, nil
 		}
@@ -110,7 +110,7 @@ func (h *functionHost) GinCleanPendingList(oid ids.OID) (int64, error) {
 			root = index.JournalIndexesOrZero(s.PendingCatalog()).Candidates[address].Root
 		}
 		if store == nil || root == nil || root.Gin == nil {
-			h.host().UnlockHeapStatisticsCohortLocked(owners)
+			h.host().UnlockHeapStatisticsCohort(owners)
 			return 0, ids.ErrCatalogReplaced
 		}
 		catalogState, frontier := e.Catalog.State, e.Visibility.CommitSeq()
@@ -186,7 +186,7 @@ func (h *functionHost) GinCleanPendingList(oid ids.OID) (int64, error) {
 				}
 			}
 		}
-		h.host().UnlockHeapStatisticsCohortLocked(owners)
+		h.host().UnlockHeapStatisticsCohort(owners)
 		for _, authority := range authorities {
 			if err := preparation.Authorize(authority); err != nil {
 				return 0, err
@@ -383,11 +383,11 @@ func (h *functionHost) GinCleanPendingList(oid ids.OID) (int64, error) {
 			err = s.Op.Context().Err()
 		}
 		if err != nil {
-			h.host().UnlockHeapStatisticsCohortLocked(locked)
+			h.host().UnlockHeapStatisticsCohort(locked)
 			return 0, err
 		}
 		if changed {
-			h.host().UnlockHeapStatisticsCohortLocked(locked)
+			h.host().UnlockHeapStatisticsCohort(locked)
 			continue
 		}
 		// Publish an immutable map image, fenced against every unrelated root.
@@ -408,7 +408,7 @@ func (h *functionHost) GinCleanPendingList(oid ids.OID) (int64, error) {
 			}
 		}
 		s.Stage.Rows, s.OwnWrites, s.Catalog = nextStage, nextOwn, nextJournal
-		h.host().UnlockHeapStatisticsCohortLocked(locked)
+		h.host().UnlockHeapStatisticsCohort(locked)
 		return storage.GinPageEstimate(incidences), nil
 	}
 }

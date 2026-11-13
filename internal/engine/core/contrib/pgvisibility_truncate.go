@@ -21,7 +21,7 @@ func PgvisibilityTruncate[A Authority](h Host[A], n plan.InstalledPgvisibilityEx
 	if err := h.Active(); err != nil {
 		return err
 	}
-	h.ReacquireEngine()
+	h.LockEngine()
 	auth, err := h.RoutineAuthorizationLocked()
 	if err == nil {
 		err = pgvisibilityAuthority(auth, n)
@@ -35,7 +35,7 @@ func PgvisibilityTruncate[A Authority](h Host[A], n plan.InstalledPgvisibilityEx
 		store = h.PrivateStorageLocked(target.Address())
 	}
 	epoch := h.CatalogEpochLocked()
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	if err != nil {
 		return err
 	}
@@ -45,7 +45,7 @@ func PgvisibilityTruncate[A Authority](h Host[A], n plan.InstalledPgvisibilityEx
 	if err := h.AcquireRelationContribution(ref, lock.AccessExclusive, &contribution); err != nil {
 		return err
 	}
-	h.ReacquireEngine()
+	h.LockEngine()
 	auth, err = h.RoutineAuthorizationLocked()
 	if err == nil {
 		err = pgvisibilityAuthority(auth, n)
@@ -69,6 +69,6 @@ func PgvisibilityTruncate[A Authority](h Host[A], n plan.InstalledPgvisibilityEx
 			h.SetPgvisibilityMapLocked(target, store, storage.EmptyVisibilityRoot())
 		}
 	}
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	return err
 }

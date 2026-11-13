@@ -22,7 +22,7 @@ func (e *Engine) newStatementScope(op *session.Operation, t *session.Transaction
 func (s *StatementScope) admitTransactionLocked(e *Engine) error {
 	t := s.Owner
 	if t.State == session.TxIdle {
-		if err := e.beginLocked(s.Op, t, session.TxImplicit, s.transactionStart); err != nil {
+		if err := e.beginOwnerHeld(s.Op, t, session.TxImplicit, s.transactionStart); err != nil {
 			return err
 		}
 	}

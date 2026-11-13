@@ -55,15 +55,15 @@ func (h *statementHost) TypeDiagnosticName(auth AuthorizationView) (func(sqltype
 	return CaptureTypeDiagnosticName(auth)
 }
 
-// ReacquireOwnerEngine takes Owner.Mu, then Engine.Mu;
-// ReleaseOwnerEngineLocked releases Engine.Mu, then Owner.Mu.
-func (h *statementHost) ReacquireOwnerEngine() {
+// LockOwnerEngine takes Owner.Mu, then Engine.Mu;
+// UnlockOwnerEngine releases Engine.Mu, then Owner.Mu.
+func (h *statementHost) LockOwnerEngine() {
 	s := h.scope()
 	s.Owner.Mu.Lock()
 	s.Engine().Mu.Lock()
 }
 
-func (h *statementHost) ReleaseOwnerEngineLocked() {
+func (h *statementHost) UnlockOwnerEngine() {
 	s := h.scope()
 	s.Engine().Mu.Unlock()
 	s.Owner.Mu.Unlock()
@@ -174,7 +174,7 @@ func (h *statementHost) LockHeapStatisticsCohort() ([]*session.TransactionOwner,
 	}
 }
 
-func (h *statementHost) UnlockHeapStatisticsCohortLocked(owners []*session.TransactionOwner) {
+func (h *statementHost) UnlockHeapStatisticsCohort(owners []*session.TransactionOwner) {
 	h.scope().Engine().Mu.Unlock()
 	for i := len(owners) - 1; i >= 0; i-- {
 		owners[i].Mu.Unlock()

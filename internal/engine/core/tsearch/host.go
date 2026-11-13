@@ -18,8 +18,8 @@ import (
 // Host is the statement a text-search call runs in. Core implements it on its
 // statement host; every call reads the live statement, never a copy.
 //
-// Text search is entered with no engine lock held. ReacquireEngine takes
-// Engine.Mu and ReleaseEngineLocked releases it; the methods named …Locked
+// Text search is entered with no engine lock held. LockEngine takes
+// Engine.Mu and UnlockEngine releases it; the methods named …Locked
 // need it. Parser, dictionary and notice callbacks run with nothing held.
 type Host[A Authority[A]] interface {
 	// NestedSQL runs ts_rewrite's and ts_stat's SQL arguments.
@@ -29,8 +29,8 @@ type Host[A Authority[A]] interface {
 	// ActivateRuntime arms the statement's work admission for detached
 	// lexical work.
 	ActivateRuntime(ctx context.Context) context.Context
-	ReacquireEngine()
-	ReleaseEngineLocked()
+	LockEngine()
+	UnlockEngine()
 	// PendingCatalog is the statement's private catalog journal.
 	PendingCatalog() *session.Journal
 	// PrivateCatalogLocked is the current catalog with changes applied.

@@ -69,7 +69,7 @@ func Amcheck[A Authority](h Host[A], n plan.InstalledAmcheckExpr, oid uint32, fl
 	if err := h.Active(); err != nil {
 		return err
 	}
-	h.ReacquireEngine()
+	h.LockEngine()
 	auth, err := h.RoutineAuthorizationLocked()
 	if err == nil {
 		err = amcheckProcedure(auth, n)
@@ -82,7 +82,7 @@ func Amcheck[A Authority](h Host[A], n plan.InstalledAmcheckExpr, oid uint32, fl
 	if err == nil && parent != nil {
 		stored = h.PrivateStorageLocked(parent.Address())
 	}
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	if err != nil {
 		return err
 	}
@@ -106,7 +106,7 @@ func Amcheck[A Authority](h Host[A], n plan.InstalledAmcheckExpr, oid uint32, fl
 		// authority, but precedes kind/method/TEMP checkability. Record the
 		// sticky transaction footprint here, not physical buffer initialization:
 		// a later target wait or rejection cannot undo an opened TEMP heap.
-		h.ReacquireOwnerEngine()
+		h.LockOwnerEngine()
 		err := amcheckReadmitLocked(h, n, indexRef, target, parent, stored, false)
 		if err == nil {
 			err = h.Operation().Context().Err()
@@ -114,7 +114,7 @@ func Amcheck[A Authority](h Host[A], n plan.InstalledAmcheckExpr, oid uint32, fl
 		if err == nil {
 			h.MarkTemporaryTargetLocked(ref)
 		}
-		h.ReleaseOwnerEngineLocked()
+		h.UnlockOwnerEngine()
 		return err
 	}
 	var heapContribution, indexContribution lock.RelationContribution
@@ -128,7 +128,7 @@ func Amcheck[A Authority](h Host[A], n plan.InstalledAmcheckExpr, oid uint32, fl
 	if err := acquire(indexRef, &indexContribution); err != nil {
 		return err
 	}
-	h.ReacquireOwnerEngine()
+	h.LockOwnerEngine()
 	err = amcheckReadmitLocked(h, n, indexRef, target, parent, stored, true)
 	var capture index.AmcheckCapture
 	if err == nil {
@@ -142,7 +142,7 @@ func Amcheck[A Authority](h Host[A], n plan.InstalledAmcheckExpr, oid uint32, fl
 		capture = index.AmcheckCapture{Index: target, Parent: parent, IndexRef: indexRef, ParentRef: heapRef, Root: root, Store: *stored, Frontier: h.CommitSequenceLocked(), Writes: writes, Deletes: deletes}
 		capture.Store.IndexSource = stored.IndexIdentity()
 	}
-	h.ReleaseOwnerEngineLocked()
+	h.UnlockOwnerEngine()
 	if err != nil {
 		return err
 	}
@@ -160,9 +160,9 @@ func Amcheck[A Authority](h Host[A], n plan.InstalledAmcheckExpr, oid uint32, fl
 	if err != nil {
 		return err
 	}
-	h.ReacquireEngine()
+	h.LockEngine()
 	valid := h.CatalogEpochLocked() == indexRef.Epoch && h.PrivateCatalogLocked(h.PendingCatalog()).Get(target.Address()) == target && h.PrivateCatalogLocked(h.PendingCatalog()).Get(parent.Address()) == parent && h.PrivateStorageLocked(parent.Address()) == stored
-	h.ReleaseEngineLocked()
+	h.UnlockEngine()
 	if !valid {
 		return ids.ErrCatalogReplaced
 	}

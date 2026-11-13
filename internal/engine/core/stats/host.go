@@ -19,8 +19,8 @@ import (
 // in. Core implements it on its statement host; every call reads the live
 // statement, never a copy.
 //
-// An import is entered with no engine lock held. ReacquireEngine takes
-// Engine.Mu and ReleaseEngineLocked releases it; the methods named …Locked
+// An import is entered with no engine lock held. LockEngine takes
+// Engine.Mu and UnlockEngine releases it; the methods named …Locked
 // need it. AcquireObjectLock, value parsing and notices run with nothing held.
 type Host[A Authority] interface {
 	// Operation receives the import's WARNING notices.
@@ -28,8 +28,8 @@ type Host[A Authority] interface {
 	Context() context.Context
 	// Environments' input parses statistic arrays.
 	Environments() (sqltype.InputEnvironment, sqltype.OutputEnvironment)
-	ReacquireEngine()
-	ReleaseEngineLocked()
+	LockEngine()
+	UnlockEngine()
 	// PendingCatalog is the statement's pending catalog journal.
 	PendingCatalog() *session.Journal
 	EngineStorageLocked() *storage.Store
