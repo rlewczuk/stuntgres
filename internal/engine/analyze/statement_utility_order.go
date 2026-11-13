@@ -108,7 +108,7 @@ func (j *StatementJumble) utilityRoleOptions(n *parser.RoleOptions, anchor *int)
 	scalar, membership := 0, 0
 	for scalar < count || membership < len(n.InitialMemberships) {
 		if membership < len(n.InitialMemberships) && (scalar == count || n.InitialMemberships[membership].Pos.Offset < n.Positions[order[scalar]].Offset) {
-			j.utilitySyntax(n.InitialMemberships[membership], anchor)
+			j.utilitySyntax(&n.InitialMemberships[membership], anchor)
 			membership++
 			continue
 		}

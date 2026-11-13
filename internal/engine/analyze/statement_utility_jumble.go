@@ -265,18 +265,12 @@ func (j *StatementJumble) utilitySyntax(node any, anchor *int) {
 	switch n := node.(type) {
 	case nil:
 		j.number(0)
-	case parser.Position:
-		j.utilityPosition(n, anchor)
-	case parser.TypeName:
-		j.utilityTypeName(n, anchor)
 	case *parser.TypeName:
 		if n == nil {
 			j.number(0)
 		} else {
 			j.utilityTypeName(*n, anchor)
 		}
-	case parser.Value:
-		j.utilityValue(&n, anchor)
 	case *parser.Value:
 		if n == nil {
 			j.number(0)
