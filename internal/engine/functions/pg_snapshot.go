@@ -2,6 +2,7 @@ package functions
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
@@ -149,9 +150,12 @@ func bindSnapshot(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 }
 func (n snapshotExpression) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if n.kind == snapshotExport {
-		runtime, ok := ctx.(interface{ ExportSnapshot() (string, error) })
+		if err := ctx.FunctionPrologue(); err != nil {
+			return sqltype.Value{}, err
+		}
+		runtime, ok := ctx.FunctionHost().(interface{ ExportSnapshot() (string, error) })
 		if !ok {
-			return sqltype.Value{}, fmt.Errorf("stuntgres: missing snapshot export runtime")
+			return sqltype.Value{}, errors.New("stuntgres: snapshot export lacks statement scope")
 		}
 		token, err := runtime.ExportSnapshot()
 		if err != nil {
@@ -160,12 +164,12 @@ func (n snapshotExpression) Eval(ctx expr.Context) (sqltype.Value, error) {
 		return sqltype.String(n.Usage.Type, token), nil
 	}
 	if n.kind == snapshotCurrent {
-		runtime, err := transactionInquiryRuntime(ctx)
-		if err != nil {
+		if err := ctx.FunctionPrologue(); err != nil {
 			return sqltype.Value{}, err
 		}
-		if err = runtime.CheckTransactionInquiryContext(); err != nil {
-			return sqltype.Value{}, err
+		runtime, ok := ctx.FunctionHost().(TransactionInquiryRuntime)
+		if !ok {
+			return sqltype.Value{}, errors.New("stuntgres: snapshot inquiry lacks statement scope")
 		}
 		snapshot, err := runtime.CurrentSnapshot()
 		if err != nil {

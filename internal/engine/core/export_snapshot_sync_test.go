@@ -16,7 +16,7 @@ func ScopeInstallExportDemandFor(s *StatementScope, b *analyze.Binding, statemen
 	s.installExportDemandFor(b, statement)
 }
 func ScopeExportSnapshot(s *StatementScope) (string, error) {
-	return (*statementHost)(s).ExportSnapshot()
+	return (*functionHost)(s).ExportSnapshot()
 }
 func ScopeImportSnapshot(s *StatementScope, token string) error {
 	s.Owner.Mu.Lock()

@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/sqltype"
@@ -92,10 +93,11 @@ func (n commitTimestampExpression) Eval(ctx expr.Context) (sqltype.Value, error)
 	var origin uint32
 	var present bool
 	if n.kind == commitTimestampLast || xid >= 3 {
-		runtime, err := transactionInquiryRuntime(ctx)
-		if err != nil {
-			return sqltype.Value{}, err
+		runtime, ok := ctx.FunctionHost().(TransactionInquiryRuntime)
+		if !ok {
+			return sqltype.Value{}, errors.New("stuntgres: missing commit timestamp scope")
 		}
+		var err error
 		if n.kind == commitTimestampLast {
 			xid, stamp, origin, present, err = runtime.LastCommittedTransaction()
 		} else {

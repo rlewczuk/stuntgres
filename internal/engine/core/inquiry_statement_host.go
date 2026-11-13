@@ -587,34 +587,34 @@ func (h *sessionInquiryHost) BackendMemoryContexts(result *sqltype.Descriptor) (
 	return values, nil
 }
 
-func (h *transactionInquiryHost) TransactionAge(xid uint32) (int32, error) {
+func (h *functionHost) TransactionAge(xid uint32) (int32, error) {
 	return inquiry.TransactionAge(h.host(), xid)
 }
 
-func (h *transactionInquiryHost) MultiTransactionAge(xid uint32) (int32, error) {
+func (h *functionHost) MultiTransactionAge(xid uint32) (int32, error) {
 	return inquiry.MultiTransactionAge(h.host(), xid)
 }
 
-func (h *transactionInquiryHost) CurrentTransactionID(assign bool) (uint64, error) {
+func (h *functionHost) CurrentTransactionID(assign bool) (uint64, error) {
 	return inquiry.CurrentTransactionID(h.host(), assign)
 }
 
-func (h *transactionInquiryHost) CurrentSnapshot() (*sqltype.Snapshot, error) {
+func (h *functionHost) CurrentSnapshot() (*sqltype.Snapshot, error) {
 	return inquiry.CurrentSnapshot(h.host())
 }
 
-func (h *transactionInquiryHost) TransactionStatus(full uint64) (string, bool, error) {
+func (h *functionHost) TransactionStatus(full uint64) (string, bool, error) {
 	return inquiry.TransactionStatus(h.host(), full)
 }
 
-func (h *transactionInquiryHost) TransactionMembers(xid uint32, result *sqltype.Descriptor) ([]sqltype.Value, error) {
+func (h *functionHost) TransactionMembers(xid uint32, result *sqltype.Descriptor) ([]sqltype.Value, error) {
 	return inquiry.TransactionMembers(h.host(), xid, result)
 }
 
-func (h *transactionInquiryHost) CommitTimestamp(xid uint32) (int64, uint32, bool, error) {
+func (h *functionHost) CommitTimestamp(xid uint32) (int64, uint32, bool, error) {
 	return inquiry.CommitTimestamp(h.host(), xid)
 }
 
-func (h *transactionInquiryHost) LastCommittedTransaction() (uint32, int64, uint32, bool, error) {
+func (h *functionHost) LastCommittedTransaction() (uint32, int64, uint32, bool, error) {
 	return inquiry.LastCommittedTransaction(h.host())
 }

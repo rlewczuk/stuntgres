@@ -149,9 +149,6 @@ type Host interface {
 	TextSearch() TextSearchRuntime
 	CatalogInquiry() CatalogInquiryRuntime
 	SessionInquiry() SessionInquiryRuntime
-	TransactionInquiry() TransactionInquiryRuntime
-	// Snapshot export publishes transaction-owned retained roots.
-	ExportSnapshot() (string, error)
 	// functions.SequenceRuntime
 	Sequence(request functions.SequenceRequest) (int64, error)
 	// functions.LargeObjectRuntime

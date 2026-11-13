@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/sqltype"
@@ -91,13 +92,11 @@ func (n transactionIdentityExpression) validate() error {
 	return nil
 }
 func (n transactionIdentityExpression) Eval(ctx expr.Context) (sqltype.Value, error) {
-	runtime, err := transactionInquiryRuntime(ctx)
-	if err != nil {
+	if err := ctx.FunctionPrologue(); err != nil {
 		return sqltype.Value{}, err
 	}
-	if err := runtime.CheckTransactionInquiryContext(); err != nil {
-		return sqltype.Value{}, err
-	}
+	runtime, _ := ctx.FunctionHost().(TransactionInquiryRuntime)
+	var err error
 	var xid uint32
 	var full uint64
 	if n.arg != nil {
@@ -119,6 +118,9 @@ func (n transactionIdentityExpression) Eval(ctx expr.Context) (sqltype.Value, er
 	}
 	switch n.kind {
 	case identityAge, identityMultiAge:
+		if runtime == nil {
+			return sqltype.Value{}, errors.New("stuntgres: transaction identity lacks statement scope")
+		}
 		var age int32
 		if n.kind == identityAge {
 			age, err = runtime.TransactionAge(xid)
@@ -130,6 +132,9 @@ func (n transactionIdentityExpression) Eval(ctx expr.Context) (sqltype.Value, er
 		}
 		return sqltype.Integer(n.Usage.Type, int64(age))
 	case identityCurrent, identityAssigned:
+		if runtime == nil {
+			return sqltype.Value{}, errors.New("stuntgres: transaction identity lacks statement scope")
+		}
 		full, err = runtime.CurrentTransactionID(n.kind == identityCurrent)
 		if err != nil {
 			return sqltype.Value{}, err
@@ -139,6 +144,9 @@ func (n transactionIdentityExpression) Eval(ctx expr.Context) (sqltype.Value, er
 		}
 		return snapshotIDValue(n.Usage.Type, full)
 	case identityStatus:
+		if runtime == nil {
+			return sqltype.Value{}, errors.New("stuntgres: transaction identity lacks statement scope")
+		}
 		status, present, err := runtime.TransactionStatus(full)
 		if err != nil {
 			return sqltype.Value{}, err
@@ -149,22 +157,18 @@ func (n transactionIdentityExpression) Eval(ctx expr.Context) (sqltype.Value, er
 		return sqltype.String(n.Usage.Type, status), nil
 	case identityMembers:
 		// Scalar misuse still checks statement scope before reporting invocation.
-		err := runtime.RequireTransactionIdentityScope()
-		if err != nil {
-			return sqltype.Value{}, err
+		if runtime == nil {
+			return sqltype.Value{}, errors.New("stuntgres: transaction identity lacks statement scope")
 		}
 		return sqltype.Value{}, fmt.Errorf("stuntgres: MultiXact set call requires an invocation")
 	}
 	return sqltype.Value{}, fmt.Errorf("stuntgres: invalid transaction identity operation")
 }
 func (n transactionIdentityExpression) openMembers(ctx expr.Context) ([]sqltype.Value, error) {
-	runtime, err := transactionInquiryRuntime(ctx)
-	if err != nil {
+	if err := ctx.FunctionPrologue(); err != nil {
 		return nil, err
 	}
-	if err := runtime.CheckTransactionInquiryContext(); err != nil {
-		return nil, err
-	}
+	runtime, _ := ctx.FunctionHost().(TransactionInquiryRuntime)
 	value, err := n.arg.Eval(ctx)
 	if err != nil || value.IsNull() {
 		return nil, err
@@ -172,6 +176,9 @@ func (n transactionIdentityExpression) openMembers(ctx expr.Context) ([]sqltype.
 	xid, err := value.XID()
 	if err != nil {
 		return nil, err
+	}
+	if runtime == nil {
+		return nil, errors.New("stuntgres: MultiXact lacks statement scope")
 	}
 	return runtime.TransactionMembers(xid, n.Usage.Type)
 }

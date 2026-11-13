@@ -57,14 +57,14 @@ func TestTransactionInquiryTimestampDemand(t *testing.T) {
 					t.Fatal("origin special is a present all-NULL record", got)
 				}
 			case 3:
-				if err == nil || !strings.Contains(err.Error(), "missing transaction inquiry runtime") {
+				if err == nil || !strings.Contains(err.Error(), "missing commit timestamp scope") {
 					t.Fatal("normal xid demands authority", err)
 				}
 			}
 		}
 	}
 	n := commitTimestampExpression{kind: commitTimestampLast}
-	if _, err := n.Eval(plain); err == nil || !strings.Contains(err.Error(), "missing transaction inquiry runtime") {
+	if _, err := n.Eval(plain); err == nil || !strings.Contains(err.Error(), "missing commit timestamp scope") {
 		t.Fatal("last demands authority", err)
 	}
 }

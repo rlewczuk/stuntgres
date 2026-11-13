@@ -17,8 +17,13 @@ type inquiryDemandContext struct {
 	scopeErr   error
 }
 
-func (c *inquiryDemandContext) CheckTransactionInquiryContext() error  { return c.contextErr }
-func (c *inquiryDemandContext) RequireTransactionIdentityScope() error { return c.scopeErr }
+func (c *inquiryDemandContext) FunctionPrologue() error { return c.contextErr }
+func (c *inquiryDemandContext) FunctionHost() any {
+	if c.scopeErr != nil {
+		return nil
+	}
+	return c
+}
 
 func TestTransactionInquiryIdentityDemand(t *testing.T) {
 	d := temporalTestTypes()
@@ -59,7 +64,7 @@ func TestTransactionInquiryIdentityDemand(t *testing.T) {
 	}
 	n.kind, n.arg = identityMembers, temporalTestLiteral(xid)
 	runtime.scopeErr = errors.New("stuntgres: transaction identity lacks statement scope")
-	if _, err := n.Eval(runtime); !errors.Is(err, runtime.scopeErr) {
+	if _, err := n.Eval(runtime); err == nil || err.Error() != runtime.scopeErr.Error() {
 		t.Fatal("member scalar scope precedes invocation", err)
 	}
 	runtime.scopeErr = nil

@@ -29,7 +29,7 @@ type exportedSnapshot struct {
 	pid       ids.SessionID
 }
 
-func (h *statementHost) ExportSnapshot() (string, error) {
+func (h *functionHost) ExportSnapshot() (string, error) {
 	s := h.scope()
 	t, e := s.Owner, s.Engine()
 	t.Mu.Lock()

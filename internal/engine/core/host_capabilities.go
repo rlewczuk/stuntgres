@@ -14,20 +14,18 @@ type (
 	// functionHost implements the Runtime interfaces of package functions.
 	// Its methods are entry points only: each enters a leaf package or
 	// statement code with the statement host.
-	functionHost           StatementScope
-	contribHost            StatementScope
-	textSearchHost         StatementScope
-	catalogInquiryHost     StatementScope
-	sessionInquiryHost     StatementScope
-	transactionInquiryHost StatementScope
+	functionHost       StatementScope
+	contribHost        StatementScope
+	textSearchHost     StatementScope
+	catalogInquiryHost StatementScope
+	sessionInquiryHost StatementScope
 )
 
 var (
-	_ exec.ContribRuntime            = (*contribHost)(nil)
-	_ exec.TextSearchRuntime         = (*textSearchHost)(nil)
-	_ exec.CatalogInquiryRuntime     = (*catalogInquiryHost)(nil)
-	_ exec.SessionInquiryRuntime     = (*sessionInquiryHost)(nil)
-	_ exec.TransactionInquiryRuntime = (*transactionInquiryHost)(nil)
+	_ exec.ContribRuntime        = (*contribHost)(nil)
+	_ exec.TextSearchRuntime     = (*textSearchHost)(nil)
+	_ exec.CatalogInquiryRuntime = (*catalogInquiryHost)(nil)
+	_ exec.SessionInquiryRuntime = (*sessionInquiryHost)(nil)
 )
 
 func (h *statementHost) Contrib() exec.ContribRuntime       { return (*contribHost)(h) }
@@ -37,9 +35,6 @@ func (h *statementHost) CatalogInquiry() exec.CatalogInquiryRuntime {
 }
 func (h *statementHost) SessionInquiry() exec.SessionInquiryRuntime {
 	return (*sessionInquiryHost)(h)
-}
-func (h *statementHost) TransactionInquiry() exec.TransactionInquiryRuntime {
-	return (*transactionInquiryHost)(h)
 }
 
 func (h *statementHost) FunctionHost() any     { return (*functionHost)(h) }
@@ -54,13 +49,13 @@ func evaluation(c expr.Context) *exec.Context {
 }
 
 var (
-	_ functions.BlockingRuntime = (*functionHost)(nil)
+	_ functions.BlockingRuntime           = (*functionHost)(nil)
+	_ functions.TransactionInquiryRuntime = (*functionHost)(nil)
 )
 
 // host is the statement host behind a group, for the shared host methods
 // (environments, notices) a group body calls.
-func (h *contribHost) host() *statementHost            { return (*statementHost)(h) }
-func (h *textSearchHost) host() *statementHost         { return (*statementHost)(h) }
-func (h *catalogInquiryHost) host() *statementHost     { return (*statementHost)(h) }
-func (h *sessionInquiryHost) host() *statementHost     { return (*statementHost)(h) }
-func (h *transactionInquiryHost) host() *statementHost { return (*statementHost)(h) }
+func (h *contribHost) host() *statementHost        { return (*statementHost)(h) }
+func (h *textSearchHost) host() *statementHost     { return (*statementHost)(h) }
+func (h *catalogInquiryHost) host() *statementHost { return (*statementHost)(h) }
+func (h *sessionInquiryHost) host() *statementHost { return (*statementHost)(h) }
