@@ -125,21 +125,8 @@ type Session struct {
 	Payload                PayloadSlot // Root payload; set before publication, never changed. See payloadOf.
 }
 
-// Operation is pointer-owned; copying it is invalid. Done releases its lease once.
-type Operation struct {
-	Self                     *Operation
-	Session                  *Session
-	Ctx                      context.Context
-	CopyInput                protocolCopyInputContext
-	CommandContext           context.Context // Session-cancelable parent of per-statement budgets.
-	Cancel                   context.CancelCauseFunc
-	Released                 bool
-	private                  bool
-	Notices                  []sqlstate.Error
-	sepgsqlAudit             []sepgsqlAuditDelivery // Command-owned until the winning Done detaches it under Session.Mu.
-	SepgsqlDebug             bool                   // Captured before authorization takes Session.Mu.
-	NoticeThreshold          NoticeLevel
-	TimerCancel              context.CancelFunc
+// CommandSettings is the snapshot of settings taken when a command is admitted. It is immutable for the command.
+type CommandSettings struct {
 	LockTimeout              time.Duration
 	ParallelWorkers          int               // Immutable prior-setting snapshot at command admission.
 	PlannerCosts             plan.PlannerCosts // Immutable command admission; retained sources copy it.
@@ -153,9 +140,27 @@ type Operation struct {
 	RecursiveWorktableFactor float64
 	AsyncAppend              bool                // Immutable prior-setting snapshot at command admission.
 	PlannerMethods           plan.PlannerMethods // Immutable effective command admission.
-	StatementDeadline        time.Time
-	CommandStart             time.Time
-	SourceContext            context.Context
+}
+
+// Operation is pointer-owned; copying it is invalid. Done releases its lease once.
+type Operation struct {
+	Self            *Operation
+	Session         *Session
+	Ctx             context.Context
+	CopyInput       protocolCopyInputContext
+	CommandContext  context.Context // Session-cancelable parent of per-statement budgets.
+	Cancel          context.CancelCauseFunc
+	Released        bool
+	private         bool
+	Notices         []sqlstate.Error
+	sepgsqlAudit    []sepgsqlAuditDelivery // Command-owned until the winning Done detaches it under Session.Mu.
+	SepgsqlDebug    bool                   // Captured before authorization takes Session.Mu.
+	NoticeThreshold NoticeLevel
+	TimerCancel     context.CancelFunc
+	CommandSettings
+	StatementDeadline time.Time
+	CommandStart      time.Time
+	SourceContext     context.Context
 	// OriginalSQL is command-owned frontend text, shared unchanged by a batch.
 	// Internal operations leave SQLAvailable false; an available empty source is text.
 	OriginalSQL        string
@@ -201,7 +206,7 @@ func (s *Session) newOperation() *Operation {
 		op.StatisticsTarget, op.ConstraintExclusion, op.CursorTupleFraction, op.RecursiveWorktableFactor = 100, "partition", .1, 10
 		return op
 	}
-	op := &Operation{Session: s, PlannerCosts: plan.DefaultPlannerCosts(), StatisticsTarget: 100, ConstraintExclusion: "partition", CursorTupleFraction: .1, RecursiveWorktableFactor: 10}
+	op := &Operation{Session: s, CommandSettings: CommandSettings{PlannerCosts: plan.DefaultPlannerCosts(), StatisticsTarget: 100, ConstraintExclusion: "partition", CursorTupleFraction: .1, RecursiveWorktableFactor: 10}}
 	op.Self = op
 	return op
 }

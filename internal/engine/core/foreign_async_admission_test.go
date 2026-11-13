@@ -16,9 +16,9 @@ func TestFDWAsyncAdmissionOwnership(t *testing.T) {
 	}{
 		{name: "detached"},
 		{name: "internal_scope", host: core.NewStatementHost(core.StatementHostFields{})},
-		{name: "unadmitted_operation", host: core.NewStatementHost(core.StatementHostFields{Op: &session.Operation{AsyncAppend: true}})},
+		{name: "unadmitted_operation", host: core.NewStatementHost(core.StatementHostFields{Op: &session.Operation{CommandSettings: session.CommandSettings{AsyncAppend: true}}})},
 		{name: "admitted_disabled", host: core.NewStatementHost(core.StatementHostFields{Op: &session.Operation{CommandAdmission: true}})},
-		{name: "admitted_enabled", host: core.NewStatementHost(core.StatementHostFields{Op: &session.Operation{CommandAdmission: true, AsyncAppend: true}}), want: true},
+		{name: "admitted_enabled", host: core.NewStatementHost(core.StatementHostFields{Op: &session.Operation{CommandAdmission: true, CommandSettings: session.CommandSettings{AsyncAppend: true}}}), want: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			state := exec.State{Source: &exec.Source{Host: tc.host}}

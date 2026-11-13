@@ -16,11 +16,15 @@ func TestTempTablespacesCursor(t *testing.T) {
 	var cursor session.TempTablespaceSelector
 	cursor.Install(ids.TxRef{}, nil, nil)
 	for range 3 {
-		if cursor.Next() != 0 { t.Fatal("empty list did not select database default") }
+		if cursor.Next() != 0 {
+			t.Fatal("empty list did not select database default")
+		}
 	}
 	cursor.Install(ids.TxRef{}, nil, []ids.OID{1664})
 	for range 3 {
-		if cursor.Next() != 1664 { t.Fatal("singleton changed selection") }
+		if cursor.Next() != 1664 {
+			t.Fatal("singleton changed selection")
+		}
 	}
 	// The initial phase is unspecified. Every subsequent destination has an
 	// exact independent expectation for each of the three possible phases.
@@ -29,15 +33,21 @@ func TestTempTablespacesCursor(t *testing.T) {
 	want := map[ids.OID][]ids.OID{
 		1663: {1664, 0, 1663, 1664, 0, 1663, 1664, 0},
 		1664: {0, 1663, 1664, 0, 1663, 1664, 0, 1663},
-		0: {1663, 1664, 0, 1663, 1664, 0, 1663, 1664},
+		0:    {1663, 1664, 0, 1663, 1664, 0, 1663, 1664},
 	}[first]
-	if want == nil { t.Fatal("nonmember initial choice", first) }
+	if want == nil {
+		t.Fatal("nonmember initial choice", first)
+	}
 	for _, expected := range want {
-		if got := cursor.Next(); got != expected { t.Fatalf("phase %d: got %d want %d", first, got, expected) }
+		if got := cursor.Next(); got != expected {
+			t.Fatalf("phase %d: got %d want %d", first, got, expected)
+		}
 	}
 	cursor.Install(ids.TxRef{}, nil, []ids.OID{0, 0, 1664})
 	got := make([]ids.OID, 6)
-	for i := range got { got[i] = cursor.Next() }
+	for i := range got {
+		got[i] = cursor.Next()
+	}
 	if !slices.Equal(got, []ids.OID{0, 0, 1664, 0, 0, 1664}) &&
 		!slices.Equal(got, []ids.OID{0, 1664, 0, 0, 1664, 0}) &&
 		!slices.Equal(got, []ids.OID{1664, 0, 0, 1664, 0, 0}) {
@@ -67,7 +77,9 @@ func TestTempTablespacesOwnership(t *testing.T) {
 	}
 	first := assign("pg_default, pg_global", []ids.OID{0, 1664}, session.SettingSet)
 	retained, ok := op.AcceptedTempTablespaces(owner.Ref)
-	if !ok || len(retained) != 2 { t.Fatal("accepted list missing") }
+	if !ok || len(retained) != 2 {
+		t.Fatal("accepted list missing")
+	}
 	backing := &retained[0]
 	mark := store.Savepoint()
 	chosen := owner.TempTablespaces.Next()
@@ -76,27 +88,43 @@ func TestTempTablespacesOwnership(t *testing.T) {
 		t.Fatal("unchanged rollback rewound failed-consumption cursor")
 	}
 	second := assign("pg_global", []ids.OID{1664}, session.SettingLocal)
-	if second == first || !owner.TempTablespaces.Current(owner.Ref, second) { t.Fatal("assignment identity not installed") }
+	if second == first || !owner.TempTablespaces.Current(owner.Ref, second) {
+		t.Fatal("assignment identity not installed")
+	}
 	store.RestoreSavepointLocked(mark.Clone(), authorization.RoleState{})
 	op.RefreshInvocationSettingsLocked(store)
-	if store.TempTablespaces != first || owner.TempTablespaces.Current(owner.Ref, first) { t.Fatal("changed restoration reused stale cursor") }
+	if store.TempTablespaces != first || owner.TempTablespaces.Current(owner.Ref, first) {
+		t.Fatal("changed restoration reused stale cursor")
+	}
 	restored, ok := op.AcceptedTempTablespaces(owner.Ref)
-	if !ok || &restored[0] != backing || !slices.Equal(retained, []ids.OID{0, 1664}) { t.Fatal("restoration lost immutable assignment backing") }
+	if !ok || &restored[0] != backing || !slices.Equal(retained, []ids.OID{0, 1664}) {
+		t.Fatal("restoration lost immutable assignment backing")
+	}
 	// Same-string assignment still has a distinct check-hook identity and
 	// installs a fresh selector; this is not raw-text cache invalidation.
 	reassigned := assign("pg_default, pg_global", []ids.OID{0, 1664}, session.SettingSet)
-	if reassigned == first || !owner.TempTablespaces.Current(owner.Ref, reassigned) { t.Fatal("same-value assignment was ignored") }
+	if reassigned == first || !owner.TempTablespaces.Current(owner.Ref, reassigned) {
+		t.Fatal("same-value assignment was ignored")
+	}
 	op.Restricted = &session.RestrictedInvocation{}
 	image := op.EffectiveSettings()
-	if image == store || image.TempTablespaces == store.TempTablespaces { t.Fatal("detached owner reused assignment identity") }
+	if image == store || image.TempTablespaces == store.TempTablespaces {
+		t.Fatal("detached owner reused assignment identity")
+	}
 	op.RefreshInvocationSettingsLocked(image)
-	if owner.TempTablespaces.Current(owner.Ref, op.TempTablespaceAssignment) { t.Fatal("effective-store switch reused physical policy") }
+	if owner.TempTablespaces.Current(owner.Ref, op.TempTablespaceAssignment) {
+		t.Fatal("effective-store switch reused physical policy")
+	}
 	// The clone can share immutable OID backing, never the mutable cursor.
 	cloned, ok := op.AcceptedTempTablespaces(owner.Ref)
-	if !ok || len(cloned) != 2 || !slices.Equal(cloned, []ids.OID{0, 1664}) { t.Fatal("detached assignment lost accepted list") }
+	if !ok || len(cloned) != 2 || !slices.Equal(cloned, []ids.OID{0, 1664}) {
+		t.Fatal("detached assignment lost accepted list")
+	}
 	op.Restricted = nil
 	store.ResetAllLocked(settings.NewRegistry(nil, false))
-	if store.TempTablespaces != nil || owner.TempTablespaces.Current(owner.Ref, reassigned) { t.Fatal("RESET ALL retained selector identity") }
+	if store.TempTablespaces != nil || owner.TempTablespaces.Current(owner.Ref, reassigned) {
+		t.Fatal("RESET ALL retained selector identity")
+	}
 	store.FinishTransaction(true)
 	baseline := assign("pg_default", []ids.OID{0}, session.SettingSet)
 	store.FinishTransaction(true)
@@ -120,19 +148,29 @@ func TestTempTablespacesLifecycle(t *testing.T) {
 	old := domain.Tx(token, 1, 1, owner, 1)
 	next := domain.Tx(token, 2, 1, owner, 2)
 	a := session.NewTempTablespaceAssignment(old, []ids.OID{1664})
-	op := &session.Operation{TempTablespaceAssignment: a}
+	op := &session.Operation{CommandSettings: session.CommandSettings{TempTablespaceAssignment: a}}
 	owner.Ref = old
 	owner.TempTablespaces.Install(old, a, []ids.OID{1664})
-	if !owner.TempTablespaces.Current(old, a) || owner.TempTablespaces.Current(next, a) { t.Fatal("transaction identity ignored") }
-	if _, ok := op.AcceptedTempTablespaces(next); ok { t.Fatal("next transaction reused accepted authority") }
+	if !owner.TempTablespaces.Current(old, a) || owner.TempTablespaces.Current(next, a) {
+		t.Fatal("transaction identity ignored")
+	}
+	if _, ok := op.AcceptedTempTablespaces(next); ok {
+		t.Fatal("next transaction reused accepted authority")
+	}
 	owner.Clear()
-	if owner.TempTablespaces.Current(old, a) { t.Fatal("Clear retained cursor") }
+	if owner.TempTablespaces.Current(old, a) {
+		t.Fatal("Clear retained cursor")
+	}
 	owner.InstallChain(next, session.TxOptions{}, time.Time{}, nil)
 	owner.TempTablespaces.Install(next, a, []ids.OID{0})
 	owner.Abort()
-	if owner.TempTablespaces.Current(next, a) { t.Fatal("Abort retained cursor") }
+	if owner.TempTablespaces.Current(next, a) {
+		t.Fatal("Abort retained cursor")
+	}
 	foreign := domain.Tx(token, 3, 2, owner, 3)
-	if _, ok := op.AcceptedTempTablespaces(foreign); ok { t.Fatal("replacement epoch reused accepted authority") }
+	if _, ok := op.AcceptedTempTablespaces(foreign); ok {
+		t.Fatal("replacement epoch reused accepted authority")
+	}
 }
 
 func TestTempTablespacesInvocationImage(t *testing.T) {
