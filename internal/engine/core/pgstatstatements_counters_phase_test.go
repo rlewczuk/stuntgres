@@ -17,7 +17,7 @@ func TestPgStatStatementsCountersPhase(t *testing.T) {
 	parent, child := frame(1), frame(2)
 	parent.planStart = now
 	child.planAccepted, child.executed, child.parent = true, true, parent
-	s := &StatementScope{stmtStats: statementStatsState{frame: child}}
+	s := &StatementScope{lexicalState: lexicalState{stmtStats: statementStatsState{frame: child}}}
 	work := statistics.StatementCounters{SharedRead: 1, WALRecords: 1, WALBytes: 72}
 	s.recordStatementCounters(work)
 	if child.execCounters != work || parent.planCounters != work || parent.execCounters != (statistics.StatementCounters{}) {
@@ -66,7 +66,7 @@ func TestPgStatStatementsCountersPhase(t *testing.T) {
 func TestPgStatStatementsCountersPortalAncestry(t *testing.T) {
 	parent := &statementStatsFrame{utility: true}
 	retained := &statementStatsFrame{planAccepted: true, parent: parent}
-	s := &StatementScope{stmtStats: statementStatsState{frame: retained}}
+	s := &StatementScope{lexicalState: lexicalState{stmtStats: statementStatsState{frame: retained}}}
 	portal := &protocolPortal{}
 	s.transferStatementStatsPlanningBind(portal)
 	if portal.stmtStats.frame != retained || retained.parent != nil || s.stmtStats.frame != nil {

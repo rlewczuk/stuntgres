@@ -144,10 +144,9 @@ func TestEventTriggerProjectionRoots(t *testing.T) {
 		t.Run(map[bool]string{false: "shape", true: "drop"}[drop], func(t *testing.T) {
 			target := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 41000}
 			audit := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 41001}
-			scope := core.StatementScope{
-				OwnWrites:  map[ids.ObjectAddress][]storage.RowVersion{target: {{Row: 1, Version: 1}}},
-				OwnDeletes: map[ids.ObjectAddress]*visibility.PrivateDeletes{target: {Rows: map[ids.RowID]visibility.DeleteCandidate{1: {Row: 1, Version: 1}}}},
-			}
+			scope := core.StatementScope{}
+			scope.OwnWrites = map[ids.ObjectAddress][]storage.RowVersion{target: {{Row: 1, Version: 1}}}
+			scope.OwnDeletes = map[ids.ObjectAddress]*visibility.PrivateDeletes{target: {Rows: map[ids.RowID]visibility.DeleteCandidate{1: {Row: 1, Version: 1}}}}
 			scope.Stage.Rows = map[ids.ObjectAddress][]storage.RowVersion{target: {{Row: 2, Version: 2}}, audit: {{Row: 3, Version: 3}}}
 			scope.Stage.Deletes = map[ids.ObjectAddress]*visibility.PrivateDeletes{target: {Rows: map[ids.RowID]visibility.DeleteCandidate{2: {Row: 2, Version: 2}}}}
 			if drop {

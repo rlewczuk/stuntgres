@@ -80,7 +80,8 @@ func TestConditionalRuntimeDemand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	scope := &core.StatementScope{RoutineAuth: auth}
+	scope := &core.StatementScope{}
+	scope.RoutineAuth = auth
 	scope.RoutineDependencies = binder.Dependencies
 	ctx.Host, ctx.Catalog = core.HostOf(scope), auth.Catalog
 	got, err = simple.Eval(ctx)

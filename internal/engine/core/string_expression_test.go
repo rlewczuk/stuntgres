@@ -30,7 +30,8 @@ func TestStringCoreRegclassSnapshotManifest(t *testing.T) {
 	}
 	sourceRef := enginetest.CatalogRef(t, eng, view, "regclass_source")
 	source := view.MustRelation(sourceRef.Address)
-	scope := &core.StatementScope{Inquiry: core.NewInquiry(core.InquiryFields{CommentCatalog: view, DeparsePath: []ids.ObjectAddress{source.Namespace()}})}
+	scope := &core.StatementScope{}
+	scope.Inquiry = core.NewInquiry(core.InquiryFields{CommentCatalog: view, DeparsePath: []ids.ObjectAddress{source.Namespace()}})
 	got, err := scope.FormatRegclass(uint32(sourceRef.Address.ObjectID))
 	if err != nil || got != "regclass_source" {
 		t.Fatal(got, err)

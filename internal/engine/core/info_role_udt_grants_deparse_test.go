@@ -18,7 +18,8 @@ import (
 func TestInfoRoleUdtGrantsDefaultDeparse(t *testing.T) {
 	e := engine.New()
 	read := e.CatalogRead()
-	scope := &core.StatementScope{Inquiry: core.NewInquiry(core.InquiryFields{CommentCatalog: read, DeparseAuth: catalogAuthorization(e, read), DeparsePath: []ids.ObjectAddress{{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}, {ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}}})}
+	scope := &core.StatementScope{}
+	scope.Inquiry = core.NewInquiry(core.InquiryFields{CommentCatalog: read, DeparseAuth: catalogAuthorization(e, read), DeparsePath: []ids.ObjectAddress{{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}, {ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}}})
 	text, ok := read.LookupType(sqltype.Text)
 	if !ok {
 		t.Fatal("missing text")

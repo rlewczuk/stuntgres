@@ -72,7 +72,8 @@ func TestPartitionRoutineOriginalAuthority(t *testing.T) {
 	row := []sqltype.Value{text("abc")}
 	sentinel := []sqltype.Value{text("outer")}
 	newEvaluation := func(auth core.AuthorizationView) exec.Context {
-		scope := &core.StatementScope{RoutineAuth: auth}
+		scope := &core.StatementScope{}
+		scope.RoutineAuth = auth
 		return exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: core.HostOf(scope), Catalog: auth.Catalog}, EvalFrame: exec.EvalFrame{Row: sentinel, Scope: 7, Frame: 9}, EvalAdmission: exec.EvalAdmission{RoutineAuthority: &auth}}
 	}
 	for _, descriptor := range auth.Catalog.Descriptors() {

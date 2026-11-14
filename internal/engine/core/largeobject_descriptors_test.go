@@ -174,7 +174,7 @@ func TestLargeObjectDescriptorSnapshots(t *testing.T) {
 		t.Fatal("outer frontier not restored")
 	}
 	owner.Isolation = session.ReadCommitted
-	rc := &StatementScope{Owner: owner, largeObjectRead: catalog.NewRead(&e.Catalog.Owner, latest)}
+	rc := &StatementScope{Owner: owner, lexicalState: lexicalState{largeObjectRead: catalog.NewRead(&e.Catalog.Owner, latest)}}
 	rc.captureLargeObjectOpeningLocked(e)
 	if rc.largeObjectOpening.Get(a) != &peer {
 		t.Fatal("RC ignored admitted query frontier")
@@ -189,7 +189,7 @@ func TestLargeObjectDescriptorSnapshots(t *testing.T) {
 			owner := &session.TransactionOwner{Isolation: isolation, Catalog: journal}
 			ownerExtensionOf(owner).largeObjectBase = base
 			outer := catalog.NewRead(&e.Catalog.Owner, base)
-			scope := &StatementScope{Owner: owner, largeObjectRead: outer}
+			scope := &StatementScope{Owner: owner, lexicalState: lexicalState{largeObjectRead: outer}}
 			scope.captureLargeObjectOpeningLocked(e)
 			opening := scope.largeObjectOpening
 			// Argument mutation occurs after root admission. Both body policies

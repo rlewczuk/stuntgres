@@ -162,7 +162,9 @@ func TestRoleSettingsPopulatedCatalogCapture(t *testing.T) {
 		if auth.RoleRecord != e.RoleStore.Published || !auth.RoleRecord.SameAuthority(record) || auth.Roles.LookupRef("postgres") != login {
 			t.Fatal("capture lacks actual paired role authority")
 		}
-		return &core.StatementScope{Op: op, Inquiry: core.NewInquiry(core.InquiryFields{CommentCatalog: view, CommentRoles: auth.Roles, DeparseAuth: auth})}
+		capturedScope := &core.StatementScope{Op: op}
+		capturedScope.Inquiry = core.NewInquiry(core.InquiryFields{CommentCatalog: view, CommentRoles: auth.Roles, DeparseAuth: auth})
+		return capturedScope
 	}
 	capture := func(scope *core.StatementScope) *exec.Source {
 		e.Mu.Lock()

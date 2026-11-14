@@ -45,12 +45,14 @@ func TestConversionDefaultLookupSnapshotOrder(t *testing.T) {
 	}
 	collationUnitPublish(t, e, stage)
 	view = e.CatalogRead()
-	scope := &core.StatementScope{Inquiry: core.NewInquiry(core.InquiryFields{VisibilityCatalog: view, VisibilityOtherPath: []ids.ObjectAddress{earlier.Address(), low.Namespace()}})}
+	scope := &core.StatementScope{}
+	scope.Inquiry = core.NewInquiry(core.InquiryFields{VisibilityCatalog: view, VisibilityOtherPath: []ids.ObjectAddress{earlier.Address(), low.Namespace()}})
 	procedure, err := core.ScopeConversionProcedure(scope, 6, 8)
 	if err != nil || procedure == nil || procedure.Address() != low.Handler || core.ConversionDefaultConversion(core.PresentationCachesConversionDefaults(core.ScopePresentationOrZero(scope))[[2]int{6, 8}]) != first {
 		t.Fatal("namespace priority", procedure, err)
 	}
-	reversed := &core.StatementScope{Inquiry: core.NewInquiry(core.InquiryFields{VisibilityCatalog: view, VisibilityOtherPath: []ids.ObjectAddress{low.Namespace(), earlier.Address()}})}
+	reversed := &core.StatementScope{}
+	reversed.Inquiry = core.NewInquiry(core.InquiryFields{VisibilityCatalog: view, VisibilityOtherPath: []ids.ObjectAddress{low.Namespace(), earlier.Address()}})
 	if _, err = core.ScopeConversionProcedure(reversed, 6, 8); err != nil || core.ConversionDefaultConversion(core.PresentationCachesConversionDefaults(core.ScopePresentationOrZero(reversed))[[2]int{6, 8}]) != low {
 		t.Fatal("default index OID order, not name order", err)
 	}
@@ -61,7 +63,8 @@ func TestConversionDefaultLookupSnapshotOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	collationUnitPublish(t, e, stage)
-	fresh := &core.StatementScope{Inquiry: core.NewInquiry(core.InquiryFields{VisibilityCatalog: e.CatalogRead(), VisibilityOtherPath: core.InquiryVisibilityOtherPath(&scope.Inquiry)})}
+	fresh := &core.StatementScope{}
+	fresh.Inquiry = core.NewInquiry(core.InquiryFields{VisibilityCatalog: e.CatalogRead(), VisibilityOtherPath: core.InquiryVisibilityOtherPath(&scope.Inquiry)})
 	if _, err = core.ScopeConversionProcedure(fresh, 6, 8); err != nil || core.ConversionDefaultConversion(core.PresentationCachesConversionDefaults(core.ScopePresentationOrZero(fresh))[[2]int{6, 8}]) != low {
 		t.Fatal("nondefault repaired lookup", err)
 	}
@@ -87,7 +90,8 @@ func TestConversionDefaultLookupSnapshotOrder(t *testing.T) {
 	if err != nil || raw != "\xe9" {
 		t.Fatal("actual selected handler output", raw, err)
 	}
-	missing := &core.StatementScope{Inquiry: core.NewInquiry(core.InquiryFields{VisibilityCatalog: view, VisibilityOtherPath: []ids.ObjectAddress{}})}
+	missing := &core.StatementScope{}
+	missing.Inquiry = core.NewInquiry(core.InquiryFields{VisibilityCatalog: view, VisibilityOtherPath: []ids.ObjectAddress{}})
 	if _, err = node.Eval(&exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: core.HostOf(missing)}}); err == nil {
 		t.Fatal("hardwired provider fallback repaired missing default")
 	}

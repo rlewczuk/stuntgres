@@ -48,7 +48,8 @@ func TestLanguageInquirySnapshotOwnership(t *testing.T) {
 	inquiry := func(read catalog.Read, d *catalog.Procedure) string {
 		t.Helper()
 		path := []ids.ObjectAddress{{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}, public}
-		scope := &core.StatementScope{Inquiry: core.NewInquiry(core.InquiryFields{CommentCatalog: read, DeparseAuth: catalogAuthorization(e, read), DeparsePath: path})}
+		scope := &core.StatementScope{}
+		scope.Inquiry = core.NewInquiry(core.InquiryFields{CommentCatalog: read, DeparseAuth: catalogAuthorization(e, read), DeparsePath: path})
 		ctx := &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: core.HostOf(scope)}}
 		oidType, _ := read.LookupType(sqltype.Oid)
 		textType, _ := read.LookupType(sqltype.Text)

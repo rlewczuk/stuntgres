@@ -122,9 +122,13 @@ func (s *StatementScope) acceptedStatementDeletion(ref ids.ObjectRef, old storag
 
 func (s *StatementScope) recordStatementInsert(ref ids.ObjectRef, counters statistics.StatementCounters) {
 	s.recordStatementCounters(counters)
-	if s.stmtStats.move.destination == ref {
-		s.stmtStats.move.oldImage = 0
-		s.stmtStats.move.deletion = statistics.StatementCounters{}
+	s.stmtStats.move.recordInsert(ref)
+}
+
+func (m *statementStatsMove) recordInsert(ref ids.ObjectRef) {
+	if m.destination == ref {
+		m.oldImage = 0
+		m.deletion = statistics.StatementCounters{}
 	}
 }
 

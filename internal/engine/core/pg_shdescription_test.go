@@ -143,7 +143,9 @@ func pgShDescriptionUnitInquiry(t *testing.T, e *core.Engine, roles authorizatio
 		plan.LiteralExpr{Info: expr.Info{Usage: oidUsage}, Value: oid},
 		plan.LiteralExpr{Info: expr.Info{Usage: nameUsage}, Value: sqltype.String(nameUsage.Type, "pg_authid")},
 	}}
-	value, err := expr.Eval(&exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: core.HostOf(&core.StatementScope{Inquiry: core.NewInquiry(core.InquiryFields{CommentRoles: roles, CommentCatalog: catalog})})}})
+	scope := &core.StatementScope{}
+	scope.Inquiry = core.NewInquiry(core.InquiryFields{CommentRoles: roles, CommentCatalog: catalog})
+	value, err := expr.Eval(&exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: core.HostOf(scope)}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -185,10 +185,12 @@ func TestSepgsqlSimulationInitialization(t *testing.T) {
 		if _, err := node.Eval(&lost); err == nil {
 			t.Fatal("copied context silently adopted missing catalog authority")
 		}
+		inactiveScope := &core.StatementScope{}
+		inactiveScope.RoutineAuth = scope.RoutineAuth
 		for name, host := range map[string]exec.Host{
 			"missing_host":        nil,
 			"foreign_host":        core.HostOf(foreignScope),
-			"inactive_style_host": core.HostOf(&core.StatementScope{RoutineAuth: scope.RoutineAuth}),
+			"inactive_style_host": core.HostOf(inactiveScope),
 		} {
 			local := *evaluation
 			local.Host = host

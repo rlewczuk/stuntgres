@@ -125,7 +125,8 @@ func TestRegroleCapturedAuthority(t *testing.T) {
 	if _, err := (stored.ScalarRenderer{CommentSnapshot: &snapshot}).SQL(context.Background(), e.CatalogRead(), runtime); err != nil || !snapshot {
 		t.Fatal("stored runtime input omitted statement snapshot demand", snapshot, err)
 	}
-	scope := &core.StatementScope{Input: sqltype.InputEnvironment{Regrole: fresh}}
+	scope := &core.StatementScope{}
+	scope.Input = sqltype.InputEnvironment{Regrole: fresh}
 	resolved, err := runtime.Eval(&exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: core.HostOf(scope)}})
 	if err != nil {
 		t.Fatal("stored runtime input propagation", err)

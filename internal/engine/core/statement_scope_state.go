@@ -81,43 +81,77 @@ func newCommandState(m StatementMutation, ref ids.ObjectRef, descriptor catalog.
 	return commandState{StatementMutation: m, QuerySources: sources}
 }
 
+// lexicalState is the lexical state of the statement scope: everything a nested
+// SQL routine activation replaces for the body it runs and restores afterwards
+// (ActivateSQLRoutine). Data only: it declares no methods.
+type lexicalState struct {
+	commandState
+	snap           snapshotState
+	mutations      []StatementMutation
+	ActiveMutation int
+	cteInvocation  *exec.CTEInvocation
+	stmtStats      statementStatsState
+	autoExp        autoExplainState
+	PlannerMethods plan.PlannerMethods // Immutable effective statement admission.
+	rlsDataRefs    []ids.ObjectRef     // Complete prepared physical union before the first snapshot.
+	authority      *exec.Authority
+	// Borrowed only during this statement's admission/execution. Admission
+	// refreshes this coherent snapshot serially before publishing parallel reads;
+	// it is neither prepared-plan state nor a cached permission decision.
+	RoutineAuth        AuthorizationView
+	View               *visibility.View
+	Completed          bool
+	sessionCompleted   bool // Successful session utilities have no private stage to merge.
+	OwnWrites          map[ids.ObjectAddress][]storage.RowVersion
+	OwnDeletes         map[ids.ObjectAddress]*visibility.PrivateDeletes
+	Expected           *Description
+	admissionWaited    bool
+	Input              sqltype.InputEnvironment
+	Output             sqltype.OutputEnvironment
+	initialParameters  []sqltype.Usage
+	largeObjectRead    catalog.Read // Immutable active-query READ view, saved/restored by SQL body activation.
+	largeObjectOpening catalog.Read // Descriptor-only active frontier, including stable isolation base.
+	Identity           exec.IdentitySnapshot
+	// Feature state lives in slots. Groups that every statement writes are
+	// values. A pointer slot xSlot stays nil until its first write through
+	// x(); reads use xOrZero(), which never allocates, so nil means all zero.
+	// Only the SQL routine scratch swaps slot pointers (protocol,
+	// presentation); nothing else resets a slot to nil. A slot that one
+	// family owns is an opaque StatementSlot (DropsSlot).
+	Inquiry          inquirySnapshot
+	prepared         preparedRebind
+	sqlRoutine       sqlRoutineDemand
+	Inheritance      inheritanceScope
+	protocolSlot     *protocolScope
+	presentationSlot *presentationCaches
+	truncateSlot     *dml.TruncateScope
+	MaterializedSlot *view.MaterializedRefreshScope // Lexical admission; routine activation restores exact identity.
+}
+
 // StatementScope serializes one session's statement, from parsing through Finish.
 // Binding uses current resolution metadata; data consumers explicitly acquire a
 // policy-selected committed view. Writes stage effects here, never in storage.
 type StatementScope struct {
-	commandState
-	explain                   *explainExecution
-	explainAdmission          *explainAdmission
-	aggregateGateOnce         sync.Once
-	aggregateGate             chan struct{}
-	invocationContext         context.Context // Scoped under aggregateGate; inherited by nested commands.
-	copyInputRaw              context.Context // Only actual session-owned standard effective children.
-	copyInputActive           context.Context // Invocation-private projection, retired at Finish.
-	snap                      snapshotState
-	mutations                 []StatementMutation
-	ActiveMutation            int
-	cteInvocation             *exec.CTEInvocation
-	self                      *StatementScope
-	statsFunction             *statsFunctionFrame
-	stmtStats                 statementStatsState
-	autoExp                   autoExplainState
-	autoExplainNoticeContexts map[int]sqlstate.Error
-	statsPopulation           statistics.Ledger
-	Owner                     *session.TransactionOwner
-	Op                        *session.Operation
-	RowSecurity               bool                  // Immutable effective setting for this admitted statement.
-	PlannerMethods            plan.PlannerMethods   // Immutable effective statement admission.
-	rlsActive                 []ids.ObjectAddress   // Active policy expansion path, not an occurrence cache.
-	rlsPrograms               []*rowSecurityProgram // Owns runtime plus original selected admission identities.
-	rlsAdmissionDepth         int                   // Whole target/source admission, including recursive policies.
-	catalogKeep               *catalogrt.KeepQuery  // Current occurrence-owned root during metadata admission or SELECT capture.
-	rlsImportWaits            uint64                // Scope-monotonic actual policy-source waits, never row work.
-	rlsDataRefs               []ids.ObjectRef       // Complete prepared physical union before the first snapshot.
-	authority                 *exec.Authority
-	// Borrowed only during this statement's admission/execution. Admission
-	// refreshes this coherent snapshot serially before publishing parallel reads;
-	// it is neither prepared-plan state nor a cached permission decision.
-	RoutineAuth                     AuthorizationView
+	lexicalState
+	explain                         *explainExecution
+	explainAdmission                *explainAdmission
+	aggregateGateOnce               sync.Once
+	aggregateGate                   chan struct{}
+	invocationContext               context.Context // Scoped under aggregateGate; inherited by nested commands.
+	copyInputRaw                    context.Context // Only actual session-owned standard effective children.
+	copyInputActive                 context.Context // Invocation-private projection, retired at Finish.
+	self                            *StatementScope
+	statsFunction                   *statsFunctionFrame
+	autoExplainNoticeContexts       map[int]sqlstate.Error
+	statsPopulation                 statistics.Ledger
+	Owner                           *session.TransactionOwner
+	Op                              *session.Operation
+	RowSecurity                     bool                  // Immutable effective setting for this admitted statement.
+	rlsActive                       []ids.ObjectAddress   // Active policy expansion path, not an occurrence cache.
+	rlsPrograms                     []*rowSecurityProgram // Owns runtime plus original selected admission identities.
+	rlsAdmissionDepth               int                   // Whole target/source admission, including recursive policies.
+	catalogKeep                     *catalogrt.KeepQuery  // Current occurrence-owned root during metadata admission or SELECT capture.
+	rlsImportWaits                  uint64                // Scope-monotonic actual policy-source waits, never row work.
 	Stage                           WriteStage
 	alterNames                      map[ids.NameKey]ids.ObjectRef // Phased ALTER claims acquired only at Finish.
 	notificationActions             []session.NotificationAction
@@ -125,7 +159,6 @@ type StatementScope struct {
 	logicalChanges                  []logical.Change // Captured in write order; follows notificationEvents.
 	logicalRelations                logicalRelationCache
 	topLevel                        bool // Admitted client statement: its error is PostgreSQL's top-level ERROR.
-	View                            *visibility.View
 	Finished                        bool
 	copyProgress                    *copyProgress // Finish-owned COPY lifetime, before transaction publication.
 	indexProgress                   *indexProgress
@@ -135,8 +168,6 @@ type StatementScope struct {
 	messageResult                   error
 	result                          error
 	worked                          bool
-	Completed                       bool
-	sessionCompleted                bool // Successful session utilities have no private stage to merge.
 	controlOutcome                  controlOutcome
 	statsIdleCommand                bool // Command admitted before any transaction owner.
 	statsCommandOutcome             bool // Once-only control/pre-owner completion authority.
@@ -147,12 +178,7 @@ type StatementScope struct {
 	TxRef                           ids.TxRef
 	CommandID                       ids.CommandID
 	activityCommand                 ids.CommandIdentity // Top-level publication, never nested lexical scratch.
-	OwnWrites                       map[ids.ObjectAddress][]storage.RowVersion
-	OwnDeletes                      map[ids.ObjectAddress]*visibility.PrivateDeletes
-	Expected                        *Description
-	admissionWaited                 bool
 	implicit                        bool
-	Input                           sqltype.InputEnvironment
 	routinePrograms                 []commandRoutineProgram                        // Consumed command graphs; same admission lease as exec.Authority.
 	sepgsqlObservations             []access.SepgsqlObservation                    // Actual command phases only; never persistent program grants.
 	sepgsqlRetirements              map[ids.ObjectAddress]sepgsqlRetirementReceipt // Completed command-owned semantic DROP decisions only.
@@ -167,15 +193,13 @@ type StatementScope struct {
 	statementStart                  time.Time
 	transactionStart                time.Time
 	lease                           session.StatementLease // identity for session-layer state; never copied on purpose
-	Output                          sqltype.OutputEnvironment
-	initialParameters               []sqltype.Usage
-	activeSQLRoutineDepth           int                 // Root invocation owner; never saved/reset as lexical scratch.
-	activeTriggerDepth              int                 // Actual user/RI invocations, independent of routine safety depth.
-	activeConstraintTriggers        []ids.ObjectAddress // Call-owned LIFO ancestry; never checkpointed as transaction state.
-	plAtomic                        bool                // Captured command context, then defer-scoped active invocation barriers.
-	plNoticeStream                  bool                // Top-level DO body: RAISE publishes its final notices at once.
-	plLoops                         *plQueryRows        // Borrowed active adapters; not a named portal registry.
-	plExecutingPortal               *protocolPortal     // Current CALL/DO portal survives its own internal boundaries.
+	activeSQLRoutineDepth           int                    // Root invocation owner; never saved/reset as lexical scratch.
+	activeTriggerDepth              int                    // Actual user/RI invocations, independent of routine safety depth.
+	activeConstraintTriggers        []ids.ObjectAddress    // Call-owned LIFO ancestry; never checkpointed as transaction state.
+	plAtomic                        bool                   // Captured command context, then defer-scoped active invocation barriers.
+	plNoticeStream                  bool                   // Top-level DO body: RAISE publishes its final notices at once.
+	plLoops                         *plQueryRows           // Borrowed active adapters; not a named portal registry.
+	plExecutingPortal               *protocolPortal        // Current CALL/DO portal survives its own internal boundaries.
 	routineLive                     *routineLive
 	expressionLive                  *plExpressionLive
 	effectCommand, effectSerial     uint64 // admission-private command event ownership; never rewound
@@ -186,34 +210,17 @@ type StatementScope struct {
 	Catalog                         *session.Journal
 	foreignConstructions            map[ids.ObjectAddress]*ForeignConstruction // Statement-owned, never lexical routine scratch.
 	EventCommand                    *EventCommand                              // Borrowed lexical boundary; never publication authority.
-	largeObjectRead                 catalog.Read                               // Immutable active-query READ view, saved/restored by SQL body activation.
-	largeObjectOpening              catalog.Read                               // Descriptor-only active frontier, including stable isolation base.
 	CatalogAuthority                *session.CatalogAuthority
 	ProjectedRoots                  bool // Stage owns complete private roots, not append-only suffixes.
 	ForeignActionAuth               *AuthorizationView
-	Identity                        exec.IdentitySnapshot
-	// Feature state lives in slots. Groups that every statement writes are
-	// values. A pointer slot xSlot stays nil until its first write through
-	// x(); reads use xOrZero(), which never allocates, so nil means all zero.
-	// Only the SQL routine scratch swaps slot pointers (protocol,
-	// presentation); nothing else resets a slot to nil. A slot that one
-	// family owns is an opaque StatementSlot (DropsSlot).
-	Inquiry            inquirySnapshot
-	prepared           preparedRebind
-	sqlRoutine         sqlRoutineDemand
-	Inheritance        inheritanceScope
-	Domains            domainScope
-	protocolSlot       *protocolScope
-	presentationSlot   *presentationCaches
-	truncateSlot       *dml.TruncateScope
-	DropsSlot          StatementSlot
-	foreignActionsSlot *dml.ForeignActionScope
-	ForeignKeysSlot    *table.ForeignKeyCreation
-	viewCreationSlot   *view.CreationScope
-	MaterializedSlot   *view.MaterializedRefreshScope // Lexical admission; routine activation restores exact identity.
-	indexesSlot        *index.Scope
-	partitionsSlot     *partition.Scope
-	foreignTablesSlot  *foreignTableScope
+	Domains                         domainScope
+	DropsSlot                       StatementSlot
+	foreignActionsSlot              *dml.ForeignActionScope
+	ForeignKeysSlot                 *table.ForeignKeyCreation
+	viewCreationSlot                *view.CreationScope
+	indexesSlot                     *index.Scope
+	partitionsSlot                  *partition.Scope
+	foreignTablesSlot               *foreignTableScope
 }
 
 // StatementSlot is a statement slot that one family owns: StatementScope

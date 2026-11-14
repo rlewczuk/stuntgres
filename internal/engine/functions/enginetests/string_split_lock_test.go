@@ -39,7 +39,8 @@ func TestStringSplitCopiedFunction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	scope := &core.StatementScope{RoutineAuth: auth}
+	scope := &core.StatementScope{}
+	scope.RoutineAuth = auth
 	scope.QueryLockContext = &exec.LockContext{}
 	scope.RoutineDependencies = b.Dependencies
 	inputs := &exec.Source{Host: core.HostOf(scope)}

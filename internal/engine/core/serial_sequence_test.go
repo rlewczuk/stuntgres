@@ -65,7 +65,8 @@ func serialSequenceUnitFixture(t *testing.T) serialSequenceUnit {
 		Info:      expr.Info{Usage: text.Usage(), Property: expr.Properties{Volatility: expr.Stable}},
 		Signature: functions.DeparseSerialSequence, Args: []expr.Expr{literal(`"Mixed.Schema"."Owned"`), literal("ID")},
 	}
-	scope := &core.StatementScope{Inquiry: core.NewInquiry(core.InquiryFields{CommentCatalog: view, DeparseAuth: catalogAuthorization(e, view)})}
+	scope := &core.StatementScope{}
+	scope.Inquiry = core.NewInquiry(core.InquiryFields{CommentCatalog: view, DeparseAuth: catalogAuthorization(e, view)})
 	return serialSequenceUnit{e, view, &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: core.HostOf(scope)}}, table, sequence, node}
 }
 

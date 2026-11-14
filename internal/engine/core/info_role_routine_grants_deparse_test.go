@@ -19,7 +19,8 @@ import (
 func TestInfoRoleRoutineGrantsDefaultDeparse(t *testing.T) {
 	e := engine.New()
 	read := e.CatalogRead()
-	scope := &core.StatementScope{Inquiry: core.NewInquiry(core.InquiryFields{CommentCatalog: read, DeparseAuth: catalogAuthorization(e, read), DeparsePath: []ids.ObjectAddress{{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}, {ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}}})}
+	scope := &core.StatementScope{}
+	scope.Inquiry = core.NewInquiry(core.InquiryFields{CommentCatalog: read, DeparseAuth: catalogAuthorization(e, read), DeparsePath: []ids.ObjectAddress{{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}, {ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}}})
 	text, ok := read.LookupType(sqltype.Text)
 	if !ok {
 		t.Fatal("missing text")
@@ -92,7 +93,8 @@ func TestInfoRoleRoutineGrantsDeparseFrontier(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	oldScope := &core.StatementScope{Inquiry: core.NewInquiry(core.InquiryFields{CommentCatalog: base, DeparseAuth: catalogAuthorization(e, base), DeparsePath: []ids.ObjectAddress{pg}})}
+	oldScope := &core.StatementScope{}
+	oldScope.Inquiry = core.NewInquiry(core.InquiryFields{CommentCatalog: base, DeparseAuth: catalogAuthorization(e, base), DeparsePath: []ids.ObjectAddress{pg}})
 	oldInputs := core.ScopeDeparseInputs(oldScope)
 	const oldDefinition = ` SELECT n.nspname AS schemaname,
     c.relname AS viewname,
@@ -145,7 +147,8 @@ func TestInfoRoleRoutineGrantsDeparseFrontier(t *testing.T) {
 	// even after publication and mutation of the scope that supplied them.
 	oldScope.Output.QuoteAllIdentifiers = true
 	fresh := e.CatalogRead()
-	freshScope := &core.StatementScope{Inquiry: core.NewInquiry(core.InquiryFields{CommentCatalog: fresh, DeparseAuth: catalogAuthorization(e, fresh), DeparsePath: []ids.ObjectAddress{pg}})}
+	freshScope := &core.StatementScope{}
+	freshScope.Inquiry = core.NewInquiry(core.InquiryFields{CommentCatalog: fresh, DeparseAuth: catalogAuthorization(e, fresh), DeparsePath: []ids.ObjectAddress{pg}})
 	freshScope.Output.QuoteAllIdentifiers = true
 	freshInputs := core.ScopeDeparseInputs(freshScope)
 	check(oldInputs, oldDefinition)
