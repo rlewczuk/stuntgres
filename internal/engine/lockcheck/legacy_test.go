@@ -28,10 +28,4 @@ var legacy = map[string]contract{
 	// Held on entry and on return, released inside: to be renamed …Relock.
 	"core.Engine.materializePolicySourcesLocked": cRelock,
 	"core.Engine.waitOriginReleaseLocked":        cRelock,
-	// Held on entry; released when an error is returned.
-	"core.Engine.AdmitRuleCommandsLocked":                 cReleaseOnError,
-	"core.Engine.admitRuleCTEsLocked":                     cReleaseOnError,
-	"core.StatementScope.admitSQLRoutineCTETargetsLocked": cReleaseOnError,
-	"tablecmds.acquireInheritanceDefinitions":             cReleaseOnError,
-	"tablecmds.acquirePartitionRenameDefinitions":         cReleaseOnError,
 }

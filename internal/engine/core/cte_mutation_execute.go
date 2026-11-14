@@ -98,8 +98,9 @@ func (e *Engine) PrepareCTECommandsAndUnlock(scope *StatementScope, statement pa
 		evaluation.PlanStaticOperators = true
 		evaluation.SpecializeRuleParameters = true
 	}
-	normalizedRefs, err := e.admitRuleCTEsLocked(scope, statement, &b)
+	normalizedRefs, err := e.admitRuleCTEsRelock(scope, statement, &b)
 	if err != nil {
+		e.Mu.Unlock()
 		return Result{}, err
 	}
 	originalRuleAction := scope.ruleAction

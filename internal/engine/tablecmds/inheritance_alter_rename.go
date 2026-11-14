@@ -19,8 +19,9 @@ func renameInheritanceColumnAndUnlock(e *core.Engine, scope *core.StatementScope
 		e.Mu.Unlock()
 		return core.Result{}, err
 	}
-	targets, auth, err := acquireInheritanceDefinitions(scope, root, !only)
+	targets, auth, err := acquireInheritanceDefinitionsRelock(scope, root, !only)
 	if err != nil {
+		e.Mu.Unlock()
 		return core.Result{}, err
 	}
 	if current := targets[0]; current != root {
@@ -73,8 +74,9 @@ func renameInheritanceConstraintAndUnlock(e *core.Engine, scope *core.StatementS
 		e.Mu.Unlock()
 		return core.Result{}, err
 	}
-	targets, auth, err := acquireInheritanceDefinitions(scope, root, recurse)
+	targets, auth, err := acquireInheritanceDefinitionsRelock(scope, root, recurse)
 	if err != nil {
+		e.Mu.Unlock()
 		return core.Result{}, err
 	}
 	root = targets[0]
@@ -107,13 +109,12 @@ func renameInheritanceConstraintAndUnlock(e *core.Engine, scope *core.StatementS
 
 // The caller holds Engine.mu. Success retains it so the caller can create its
 // sole stage from the returned authentic authorization/catalog without a gap;
-// every error returns unlocked. AX waits always run outside Engine.mu.
-func acquireInheritanceDefinitions(scope *core.StatementScope, root *catalog.Relation, recurse bool) ([]*catalog.Relation, core.AuthorizationView, error) {
+// Engine.Mu is held on every return; it is released and retaken inside to wait for relation locks. AX waits always run outside Engine.mu.
+func acquireInheritanceDefinitionsRelock(scope *core.StatementScope, root *catalog.Relation, recurse bool) ([]*catalog.Relation, core.AuthorizationView, error) {
 	e := scope.Engine()
 	epoch := scope.LockedRef.Epoch
 	captured := map[ids.ObjectAddress]*catalog.Relation{root.Address(): root}
 	fail := func(err error) ([]*catalog.Relation, core.AuthorizationView, error) {
-		e.Mu.Unlock()
 		return nil, core.AuthorizationView{}, err
 	}
 	for {
@@ -163,6 +164,7 @@ func acquireInheritanceDefinitions(scope *core.StatementScope, root *catalog.Rel
 		ref.Address = pending.Address()
 		e.Mu.Unlock()
 		if err := scope.AcquireSequence(ref, lock.AccessExclusive, true); err != nil {
+			e.Mu.Lock()
 			return nil, core.AuthorizationView{}, err
 		}
 		e.Mu.Lock()

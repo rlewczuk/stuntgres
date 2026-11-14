@@ -25,8 +25,9 @@ func renamePartitionColumnAndUnlock(e *core.Engine, scope *core.StatementScope, 
 			return core.Result{}, err
 		}
 	}
-	targets, auth, err := acquirePartitionRenameDefinitions(scope, auth, root, !only, selectChildren)
+	targets, auth, err := acquirePartitionRenameDefinitionsRelock(scope, auth, root, !only, selectChildren)
 	if err != nil {
+		e.Mu.Unlock()
 		return core.Result{}, err
 	}
 	if err := auth.Check(access.Requirement{Object: scope.LockedRef, OwnerOnly: true}); err != nil {
@@ -74,15 +75,15 @@ func renamePartitionColumnAndUnlock(e *core.Engine, scope *core.StatementScope, 
 // Capture snapshot-visible membership once under the root AX grant. Wait outside Mu,
 // using the statement/transaction ticket; refresh authentic authorization and
 // every captured descriptor after each wait without broadening the closure.
-// Success retains Mu for stage creation; errors return unlocked.
-func acquirePartitionRenameDefinitions(scope *core.StatementScope, auth core.AuthorizationView, root *catalog.Relation, recurse bool, selectChildren func(*catalog.Relation) []ids.ObjectAddress) ([]*catalog.Relation, core.AuthorizationView, error) {
+// Success retains Mu for stage creation.
+// Engine.Mu is held on every return; it is released and retaken inside to wait for relation locks.
+func acquirePartitionRenameDefinitionsRelock(scope *core.StatementScope, auth core.AuthorizationView, root *catalog.Relation, recurse bool, selectChildren func(*catalog.Relation) []ids.ObjectAddress) ([]*catalog.Relation, core.AuthorizationView, error) {
 	e := scope.Engine()
 	targets := []*catalog.Relation{root}
 	if recurse {
 		targets = table.PartitionRenameOrder(auth.Catalog, root, selectChildren)
 	}
 	fail := func(err error) ([]*catalog.Relation, core.AuthorizationView, error) {
-		e.Mu.Unlock()
 		return nil, core.AuthorizationView{}, err
 	}
 	for i := range targets {
@@ -91,6 +92,7 @@ func acquirePartitionRenameDefinitions(scope *core.StatementScope, auth core.Aut
 			ref.Address = targets[i].Address()
 			e.Mu.Unlock()
 			if err := scope.AcquireSequence(ref, lock.AccessExclusive, true); err != nil {
+				e.Mu.Lock()
 				return nil, core.AuthorizationView{}, err
 			}
 			e.Mu.Lock()

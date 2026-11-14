@@ -100,8 +100,9 @@ func (e *Engine) executeRuleProgramAndUnlock(scope *StatementScope, stmt parser.
 			return Result{}, err
 		}
 	}
-	refs, err := e.AdmitRuleCommandsLocked(scope, stmt, &program)
+	refs, err := e.AdmitRuleCommandsRelock(scope, stmt, &program)
 	if err != nil {
+		e.Mu.Unlock()
 		return Result{}, err
 	}
 	if len(refs) != 0 {

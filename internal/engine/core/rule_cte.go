@@ -11,8 +11,9 @@ import (
 
 // Admit normalized actual targets before canonical CTE static preflight. The
 // original parsed contexts remain present for caller/name/storage fences.
-// Enter held; success retains Engine.mu, failure releases it.
-func (e *Engine) admitRuleCTEsLocked(scope *StatementScope, statement parser.Statement, b *analyze.Binding) ([]ids.ObjectRef, error) {
+// Enter held.
+// Engine.Mu is held on every return; it is released and retaken inside to wait for relation locks.
+func (e *Engine) admitRuleCTEsRelock(scope *StatementScope, statement parser.Statement, b *analyze.Binding) ([]ids.ObjectRef, error) {
 	if len(view.RuleCTEsOf(b.Rule.CTEs)) == 0 {
 		return nil, nil
 	}
@@ -33,7 +34,6 @@ func (e *Engine) admitRuleCTEsLocked(scope *StatementScope, statement parser.Sta
 		}
 		mutation, _ := analyze.MutationBinding(definition)
 		if err := analyze.CheckBinding(ruleAuthorizationOf(rewrite.Caller), *mutation, definition.Statement); err != nil {
-			e.Mu.Unlock()
 			return nil, err
 		}
 		if _, selectOnly := rewrite.Command.Syntax.(*parser.Select); selectOnly {
@@ -43,25 +43,22 @@ func (e *Engine) admitRuleCTEsLocked(scope *StatementScope, statement parser.Sta
 		program.Events = append(program.Events, rewrite.Events...)
 		normalized = append(normalized, rewrite)
 	}
-	refs, err := e.AdmitRuleCommandsLocked(scope, statement, &program)
+	refs, err := e.AdmitRuleCommandsRelock(scope, statement, &program)
 	if err != nil {
 		return nil, err
 	}
 	fresh, err := e.StatementAuthorizationLocked(scope.Op, statement)
 	if err != nil {
-		e.Mu.Unlock()
 		return nil, err
 	}
 	for _, rewrite := range view.RuleCTEsOf(b.Rule.CTEs) {
 		caller := fresh
 		caller.State.CurrentUser = rewrite.Caller.Access().State.CurrentUser
 		if err := caller.Roles.ValidatePrincipal(caller.State.CurrentUser); err != nil {
-			e.Mu.Unlock()
 			return nil, err
 		}
 		mutation, _ := analyze.MutationBinding(rewrite.Definition)
 		if err := view.CheckRowSecurityBinding(scope.RowSecurity, caller.View, *mutation); err != nil {
-			e.Mu.Unlock()
 			return nil, err
 		}
 	}
@@ -70,7 +67,6 @@ func (e *Engine) admitRuleCTEsLocked(scope *StatementScope, statement parser.Sta
 		caller.State.CurrentUser = rewrite.Caller.Access().State.CurrentUser
 		mutation, _ := analyze.MutationBinding(rewrite.Definition)
 		if err := analyze.CheckBinding(caller, *mutation, rewrite.Definition.Statement); err != nil {
-			e.Mu.Unlock()
 			return nil, err
 		}
 	}

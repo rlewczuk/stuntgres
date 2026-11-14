@@ -507,13 +507,15 @@ func (s *StatementScope) admitSQLRoutineCommand(d *catalog.Procedure, program *s
 		e.Mu.Unlock()
 		return err
 	}
-	refs, err := e.AdmitRuleCommandsLocked(s, action.Syntax(), &commands)
+	refs, err := e.AdmitRuleCommandsRelock(s, action.Syntax(), &commands)
 	if err != nil {
+		e.Mu.Unlock()
 		return err
 	}
 	if len(commands.Commands) > 1 {
-		refs, err = s.admitSQLRoutineCTETargetsLocked(&commands, refs)
+		refs, err = s.admitSQLRoutineCTETargetsRelock(&commands, refs)
 		if err != nil {
+			e.Mu.Unlock()
 			return err
 		}
 	}

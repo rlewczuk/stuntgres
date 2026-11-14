@@ -14,8 +14,9 @@ import (
 // against its own column Usage, but publish the complete hierarchy only once.
 // The caller holds core.Engine.mu; every return releases it.
 func alterInheritanceDefaultAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, raw *parser.AlterTableDefault, root *catalog.Relation) (core.Result, error) {
-	targets, auth, err := acquireInheritanceDefinitions(scope, root, !raw.Only)
+	targets, auth, err := acquireInheritanceDefinitionsRelock(scope, root, !raw.Only)
 	if err != nil {
+		e.Mu.Unlock()
 		return core.Result{}, err
 	}
 	// Fence every actual target before cooking any default or creating a stage.

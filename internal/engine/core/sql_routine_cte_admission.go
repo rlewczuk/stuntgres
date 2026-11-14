@@ -8,11 +8,12 @@ import (
 	"stuntgres/internal/engine/view"
 )
 
-// The bound main/modifier bundle has passed AdmitRuleCommandsLocked's real
+// The bound main/modifier bundle has passed AdmitRuleCommandsRelock's real
 // grants and readmission. Install its exact statement occurrences, then admit
-// bound view/hierarchy targets through their incumbent owners. Enter held;
-// success retains Engine.Mu, failure releases it. No target is resolved by name.
-func (s *StatementScope) admitSQLRoutineCTETargetsLocked(program *view.RuleProgram, refs []ids.ObjectRef) ([]ids.ObjectRef, error) {
+// bound view/hierarchy targets through their incumbent owners. Enter held.
+// Engine.Mu is held on every return; it is released and retaken inside to wait for relation locks.
+// No target is resolved by name.
+func (s *StatementScope) admitSQLRoutineCTETargetsRelock(program *view.RuleProgram, refs []ids.ObjectRef) ([]ids.ObjectRef, error) {
 	e := s.Engine()
 	s.mutations = make([]StatementMutation, len(program.Commands))
 	for i, command := range program.Commands {
@@ -32,10 +33,12 @@ func (s *StatementScope) admitSQLRoutineCTETargetsLocked(program *view.RuleProgr
 		s.activateMutation(i)
 		if s.ViewWrite != nil {
 			if err := s.acquireViewWriteTarget(s.ViewWrite); err != nil {
+				e.Mu.Lock()
 				return nil, err
 			}
 		}
 		if err := s.acquireInheritedMutationTargets(command.Syntax); err != nil {
+			e.Mu.Lock()
 			return nil, err
 		}
 		for _, target := range s.InheritedTargets {
@@ -47,16 +50,13 @@ func (s *StatementScope) admitSQLRoutineCTETargetsLocked(program *view.RuleProgr
 	s.activateMutation(0)
 	e.Mu.Lock()
 	if err := s.RefreshRelationGrantsLocked(e); err != nil {
-		e.Mu.Unlock()
 		return nil, err
 	}
 	if err := s.Op.Context().Err(); err != nil {
-		e.Mu.Unlock()
 		return nil, err
 	}
 	fresh, err := e.StatementAuthorizationLocked(s.Op, main.Syntax)
 	if err != nil {
-		e.Mu.Unlock()
 		return nil, err
 	}
 	for i := range program.Commands {
@@ -64,15 +64,12 @@ func (s *StatementScope) admitSQLRoutineCTETargetsLocked(program *view.RuleProgr
 		current := fresh
 		current.State.CurrentUser = command.Auth.Access().State.CurrentUser
 		if err := current.Roles.ValidatePrincipal(current.State.CurrentUser); err != nil {
-			e.Mu.Unlock()
 			return nil, err
 		}
 		if err := view.CheckRowSecurityBinding(s.RowSecurity, current.View, command.Binding); err != nil {
-			e.Mu.Unlock()
 			return nil, err
 		}
 		if err := analyze.CheckBinding(current, command.Binding, command.Syntax); err != nil {
-			e.Mu.Unlock()
 			return nil, err
 		}
 		command.Auth = current

@@ -13,11 +13,12 @@ import (
 	"stuntgres/internal/parser"
 )
 
-// Enter with Engine.mu held. Success retains it; failure releases it. This
-// acquires the original ticket's locks, not data views or command effects.
+// Enter with Engine.mu held.
+// Engine.Mu is held on every return; it is released and retaken inside to wait for relation locks.
+// This acquires the original ticket's locks, not data views or command effects.
 // Returned refs are local stored-data roots, not the target grant manifest:
 // foreign targets still acquire RX but have no heap for a data view to capture.
-func (e *Engine) AdmitRuleCommandsLocked(scope *StatementScope, statement parser.Statement, program *view.RuleProgram) ([]ids.ObjectRef, error) {
+func (e *Engine) AdmitRuleCommandsRelock(scope *StatementScope, statement parser.Statement, program *view.RuleProgram) ([]ids.ObjectRef, error) {
 	commands, events := program.Commands, program.Events
 	var seen map[*plan.CTEDefinition]bool
 	expanded := false
@@ -33,7 +34,6 @@ func (e *Engine) AdmitRuleCommandsLocked(scope *StatementScope, statement parser
 			seen[definition] = true
 			mutation, _ := analyze.MutationBinding(definition)
 			if err := analyze.CheckBinding(ruleAuthorizationOf(rewrite.Caller), *mutation, definition.Statement); err != nil {
-				e.Mu.Unlock()
 				return nil, err
 			}
 			if _, selectOnly := rewrite.Command.Syntax.(*parser.Select); selectOnly {
@@ -90,7 +90,6 @@ func (e *Engine) AdmitRuleCommandsLocked(scope *StatementScope, statement parser
 			var err error
 			queryRefs, err = e.QueryTableRefsLocked(collectAuth, invoker, command.Binding.QuerySources[start:end], queryRefs, scope.Op.Session.SessionToken, plan.RowMark{})
 			if err != nil {
-				e.Mu.Unlock()
 				return nil, err
 			}
 			start = end
@@ -117,6 +116,7 @@ func (e *Engine) AdmitRuleCommandsLocked(scope *StatementScope, statement parser
 			err = request.Wait()
 		}
 		if err != nil {
+			e.Mu.Lock()
 			return nil, err
 		}
 		if scope.implicit && !scope.ReplacementRead {
@@ -126,18 +126,15 @@ func (e *Engine) AdmitRuleCommandsLocked(scope *StatementScope, statement parser
 	}
 	e.Mu.Lock()
 	if err := scope.RefreshRelationGrantsLocked(e); err != nil {
-		e.Mu.Unlock()
 		return nil, err
 	}
 	fresh, err := e.StatementAuthorizationLocked(scope.Op, statement)
 	if err != nil {
-		e.Mu.Unlock()
 		return nil, err
 	}
 	for _, event := range events {
 		current, ok := fresh.Catalog.Find(event.Ref.Address)
 		if !ok || event.Ref.Epoch != fresh.Catalog.Epoch() || current.Revision() != event.Revision {
-			e.Mu.Unlock()
 			return nil, ids.ErrCatalogReplaced
 		}
 	}
@@ -149,19 +146,16 @@ func (e *Engine) AdmitRuleCommandsLocked(scope *StatementScope, statement parser
 			program.Commands[i].Auth = current
 		}
 		if err := current.Roles.ValidatePrincipal(principal); err != nil {
-			e.Mu.Unlock()
 			return nil, err
 		}
 		commands[i].Auth = current
 		if err := view.CheckRowSecurityBinding(scope.RowSecurity, current.View, commands[i].Binding); err != nil {
-			e.Mu.Unlock()
 			return nil, err
 		}
 	}
 	for i := range commands {
 		current := ruleAuthorizationOf(commands[i].Auth)
 		if err := analyze.CheckBinding(current, commands[i].Binding, commands[i].Syntax); err != nil {
-			e.Mu.Unlock()
 			return nil, err
 		}
 	}
