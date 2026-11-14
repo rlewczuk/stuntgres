@@ -47,7 +47,7 @@ type sqlRoutineScratch struct {
 	stmtStats           statementStatsState
 	autoExp             autoExplainState
 	snap                snapshotState
-	command             ruleCommandScratch
+	command             commandState
 	mutations           []StatementMutation
 	activeMutation      int
 	cteInvocation       *exec.CTEInvocation

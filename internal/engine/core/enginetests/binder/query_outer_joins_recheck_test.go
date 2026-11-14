@@ -77,7 +77,9 @@ func TestQueryOuterJoinsAbsentRecheck(t *testing.T) {
 			// This is replacement data, not the captured original candidate.
 			key := rows[physical][1]
 			rows[physical][1] = sqltype.Null(key.Type())
-			evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: core.HostOf(&core.StatementScope{QueryLockContext: locks})}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1, OrderValues: []sqltype.Value{sqltype.Boolean(boolType, true)}}}
+			scope := &core.StatementScope{}
+			scope.QueryLockContext = locks
+			evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: core.HostOf(scope)}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1, OrderValues: []sqltype.Value{sqltype.Boolean(boolType, true)}}}
 			scratch := make([]sqltype.Value, exec.QueryLockRecheckWidth(outer, inputs))
 			offset := 0
 			got, ok, err := exec.RecheckLockedQuery(outer, inputs, rows, &evaluation, scratch, &offset, make([]sqltype.Value, len(outer.Schema())))
@@ -120,7 +122,9 @@ func TestQueryOuterJoinsAbsentRecheck(t *testing.T) {
 				calls++
 				return sqltype.Boolean(boolType, false), nil
 			})}
-			evaluation := exec.Context{EvalStatement: exec.EvalStatement{Host: core.HostOf(&core.StatementScope{QueryLockContext: locks})}}
+			scope := &core.StatementScope{}
+			scope.QueryLockContext = locks
+			evaluation := exec.Context{EvalStatement: exec.EvalStatement{Host: core.HostOf(scope)}}
 			offset := 0
 			got, ok, err := exec.RecheckLockedQuery(join, inputs, [][]sqltype.Value{row, {}}, &evaluation, make([]sqltype.Value, width), &offset, make([]sqltype.Value, width))
 			if err != nil || ok || got != nil || calls != 1 {
@@ -145,7 +149,9 @@ func TestQueryOuterJoinsAbsentRecheck(t *testing.T) {
 			t.Fatal("stale nested order lineage", bridge.Lineage, inner.Lineage)
 		}
 		inputs := &exec.Source{Sources: []*exec.Source{bridge}}
-		evaluation := exec.Context{EvalStatement: exec.EvalStatement{Host: core.HostOf(&core.StatementScope{QueryLockContext: &exec.LockContext{}})}}
+		scope := &core.StatementScope{}
+		scope.QueryLockContext = &exec.LockContext{}
+		evaluation := exec.Context{EvalStatement: exec.EvalStatement{Host: core.HostOf(scope)}}
 		offset := 0
 		got, ok, err := exec.RecheckLockedQuery(&plan.SourceNode{Occurrence: 0}, inputs, nil, &evaluation, nil, &offset, nil)
 		if err != nil || !ok || got != nil || calls != 0 || offset != 0 {

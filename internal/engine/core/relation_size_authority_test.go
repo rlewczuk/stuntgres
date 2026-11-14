@@ -52,7 +52,7 @@ func TestRelationSizeInvocationAuthority(t *testing.T) {
 	ruleAuth := core.AuthorizationActingAs(caller, rule.Ref)
 	riAuth := core.AuthorizationActingAs(caller, ri.Ref)
 	scratch := core.ScopeRuleScratch(scope)
-	scratch.RuleAction.Auth = &ruleAuth
+	core.CommandStateRuleAction(&scratch).Auth = &ruleAuth
 	core.ScopeInstallRuleScratch(scope, scratch)
 	beforeRole := scope.Op.RoleState()
 	host := core.HostOf(scope)
@@ -106,7 +106,7 @@ func TestRelationSizeInvocationAuthority(t *testing.T) {
 			}); err != nil {
 				t.Fatal(err)
 			}
-			if scope.Op.Restricted != nil || scope.Op.RoleState() != beforeRole || scope.ForeignActionAuth != &riAuth || core.ScopeRuleScratch(scope).RuleAction.Auth != &ruleAuth {
+			if scope.Op.Restricted != nil || scope.Op.RoleState() != beforeRole || scope.ForeignActionAuth != &riAuth || core.ScopeRuleAction(scope).Auth != &ruleAuth {
 				t.Fatal("size inquiry changed enclosing authority lifetime")
 			}
 		}

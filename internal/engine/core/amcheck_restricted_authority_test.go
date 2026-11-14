@@ -59,7 +59,7 @@ func TestAmcheckRestrictedAuthorityPrecedence(t *testing.T) {
 			riAuth, ruleAuth := core.AuthorizationActingAs(caller, ri.Ref), core.AuthorizationActingAs(caller, rule.Ref)
 			scope.ForeignActionAuth = &riAuth
 			ruleScratch := core.ScopeRuleScratch(scope)
-			ruleScratch.RuleAction.Auth = &ruleAuth
+			core.CommandStateRuleAction(&ruleScratch).Auth = &ruleAuth
 			core.ScopeInstallRuleScratch(scope, ruleScratch)
 			beforeRole := scope.Op.RoleState()
 			// Ordinary writes still use RI-over-rule, and a rule-only write
@@ -154,7 +154,7 @@ func TestAmcheckRestrictedAuthorityPrecedence(t *testing.T) {
 			} else {
 				amcheckUnitDiagnostic(t, err, sqlstate.Error{Code: "42501", Message: "permission denied for function bt_index_parent_check"})
 			}
-			if scope.Op.Restricted != nil || scope.Op.RoleState() != beforeRole || scope.ForeignActionAuth != &riAuth || core.ScopeRuleScratch(scope).RuleAction.Auth != &ruleAuth {
+			if scope.Op.Restricted != nil || scope.Op.RoleState() != beforeRole || scope.ForeignActionAuth != &riAuth || core.ScopeRuleAction(scope).Auth != &ruleAuth {
 				t.Fatal("enclosing authority not restored")
 			}
 			e.Mu.Lock()

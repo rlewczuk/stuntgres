@@ -3,12 +3,8 @@ package core
 import (
 	"maps"
 	"stuntgres/internal/engine/analyze"
-	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/dml"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/engine/index"
-	"stuntgres/internal/engine/partition"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/view"
@@ -29,36 +25,11 @@ type RuleActionScope struct {
 // Only command-local target/source scratch changes. Publication, the operation,
 // parameter frame, original signature, snapshot frontier and budget remain owned
 // by the original StatementScope and its one WriteStage/Finish.
-type ruleCommandScratch struct {
-	Mutation     StatementMutation
-	Ref          ids.ObjectRef
-	Descriptor   catalog.Descriptor
-	Storage      *storage.Relation
-	ViewWrite    *view.Write
-	Sources      []exec.Leaf
-	unique       *index.UniqueWriteBinding
-	conflict     *dml.InsertConflictState
-	returning    *dml.InsertReturningOutput
-	partition    *partition.InsertState
-	locks        *exec.LockContext
-	admission    analyze.LockAdmission
-	RuleAction   RuleActionScope
-	FoldCaptures *exec.FoldCaptureCandidate
-	rlsCommand   *preparedCommandExecution
+func (s *StatementScope) ruleScratch() commandState {
+	return s.commandState
 }
-
-func (s *StatementScope) ruleScratch() ruleCommandScratch {
-	return ruleCommandScratch{Mutation: s.StatementMutation, Ref: s.LockedRef, Descriptor: s.LockedDescriptor, Storage: s.LockedStorage, ViewWrite: s.ViewWrite, Sources: s.QuerySources, unique: s.UniqueBinding, conflict: s.InsertConflict, returning: s.InsertReturning, partition: s.PartitionInsert, locks: s.QueryLockContext, admission: s.QueryLockAdmission, RuleAction: s.ruleAction, FoldCaptures: s.FoldCaptures, rlsCommand: s.rlsCommand}
-}
-func (s *StatementScope) installRuleScratch(c ruleCommandScratch) {
-	s.StatementMutation = c.Mutation
-	s.LockedRef, s.LockedDescriptor, s.LockedStorage = c.Ref, c.Descriptor, c.Storage
-	s.ViewWrite, s.QuerySources = c.ViewWrite, c.Sources
-	s.UniqueBinding, s.InsertConflict, s.InsertReturning, s.PartitionInsert = c.unique, c.conflict, c.returning, c.partition
-	s.QueryLockContext, s.QueryLockAdmission = c.locks, c.admission
-	s.ruleAction = c.RuleAction
-	s.FoldCaptures = c.FoldCaptures
-	s.rlsCommand = c.rlsCommand
+func (s *StatementScope) installRuleScratch(c commandState) {
+	s.commandState = c
 }
 
 func (e *Engine) executeRuleProgramAndUnlock(scope *StatementScope, stmt parser.Statement, b analyze.Binding, auth AuthorizationView, parameters []sqltype.Value, candidate Description) (Result, error) {
@@ -152,11 +123,13 @@ func (e *Engine) executeRuleProgramAndUnlock(scope *StatementScope, stmt parser.
 		}
 		physical := view.PhysicalBinding(command.Binding)
 		commandAuth := ruleAuthorizationOf(command.Auth)
-		scope.installRuleScratch(ruleCommandScratch{Mutation: StatementMutation{Statement: command.Syntax}, Ref: physical.Ref, Descriptor: physical.Relation, Storage: physical.Storage, ViewWrite: view.ViewWriteOf(command.Binding.ViewWrite), Sources: command.Binding.QuerySources, RuleAction: RuleActionScope{Auth: &commandAuth}})
+		action := newCommandState(StatementMutation{Statement: command.Syntax}, physical.Ref, physical.Relation, physical.Storage, view.ViewWriteOf(command.Binding.ViewWrite), command.Binding.QuerySources)
+		action.ruleAction = RuleActionScope{Auth: &commandAuth}
+		scope.installRuleScratch(action)
 		// Preparation saves this command's scratch for execution. Only the
 		// designated result provider inherits the original capture policy.
 		if i == captureOwner {
-			scope.Command.Capture = original.Mutation.Command.Capture
+			scope.Command.Capture = original.Command.Capture
 		}
 		evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: scope.Op.Context(), Parameters: parameters, Host: HostOf(scope), Catalog: commandAuth.Catalog, Input: scope.Input, Output: scope.Output, FoldCaptures: captures, PlanStaticOperators: true, SpecializeRuleParameters: true}}
 		e.Mu.Lock()

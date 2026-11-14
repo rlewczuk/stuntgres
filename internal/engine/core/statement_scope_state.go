@@ -58,11 +58,34 @@ type autoExplainState struct {
 	statement   parser.Statement
 }
 
+// commandState is the command scratch: the target, sources and lock context of
+// the command the scope executes now. A rule action, a data-modifying CTE and a
+// SQL routine body install their own value and restore the caller's. Data only.
+type commandState struct {
+	StatementMutation
+	QuerySources       []exec.Leaf
+	QueryLockAdmission analyze.LockAdmission
+	QueryLockContext   *exec.LockContext
+	ruleAction         RuleActionScope
+	FoldCaptures       *exec.FoldCaptureCandidate // sealed before executor/source publication
+	rlsCommand         *preparedCommandExecution  // Active original logical command, lexical scratch.
+}
+
+// newCommandState is the command scratch of a freshly bound command: the
+// mutation m retargeted at the bound physical relation, with no insert state,
+// lock context, rule action or fold captures.
+func newCommandState(m StatementMutation, ref ids.ObjectRef, descriptor catalog.Descriptor, relation *storage.Relation, write *view.Write, sources []exec.Leaf) commandState {
+	m.LockedRef, m.LockedDescriptor, m.LockedStorage = ref, descriptor, relation
+	m.ViewWrite = write
+	m.UniqueBinding, m.InsertConflict, m.InsertReturning, m.PartitionInsert = nil, nil, nil, nil
+	return commandState{StatementMutation: m, QuerySources: sources}
+}
+
 // StatementScope serializes one session's statement, from parsing through Finish.
 // Binding uses current resolution metadata; data consumers explicitly acquire a
 // policy-selected committed view. Writes stage effects here, never in storage.
 type StatementScope struct {
-	StatementMutation
+	commandState
 	explain                   *explainExecution
 	explainAdmission          *explainAdmission
 	aggregateGateOnce         sync.Once
@@ -82,16 +105,14 @@ type StatementScope struct {
 	statsPopulation           statistics.Ledger
 	Owner                     *session.TransactionOwner
 	Op                        *session.Operation
-	ruleAction                RuleActionScope
-	RowSecurity               bool                      // Immutable effective setting for this admitted statement.
-	PlannerMethods            plan.PlannerMethods       // Immutable effective statement admission.
-	rlsActive                 []ids.ObjectAddress       // Active policy expansion path, not an occurrence cache.
-	rlsPrograms               []*rowSecurityProgram     // Owns runtime plus original selected admission identities.
-	rlsAdmissionDepth         int                       // Whole target/source admission, including recursive policies.
-	rlsCommand                *preparedCommandExecution // Active original logical command, lexical scratch.
-	catalogKeep               *catalogrt.KeepQuery      // Current occurrence-owned root during metadata admission or SELECT capture.
-	rlsImportWaits            uint64                    // Scope-monotonic actual policy-source waits, never row work.
-	rlsDataRefs               []ids.ObjectRef           // Complete prepared physical union before the first snapshot.
+	RowSecurity               bool                  // Immutable effective setting for this admitted statement.
+	PlannerMethods            plan.PlannerMethods   // Immutable effective statement admission.
+	rlsActive                 []ids.ObjectAddress   // Active policy expansion path, not an occurrence cache.
+	rlsPrograms               []*rowSecurityProgram // Owns runtime plus original selected admission identities.
+	rlsAdmissionDepth         int                   // Whole target/source admission, including recursive policies.
+	catalogKeep               *catalogrt.KeepQuery  // Current occurrence-owned root during metadata admission or SELECT capture.
+	rlsImportWaits            uint64                // Scope-monotonic actual policy-source waits, never row work.
+	rlsDataRefs               []ids.ObjectRef       // Complete prepared physical union before the first snapshot.
 	authority                 *exec.Authority
 	// Borrowed only during this statement's admission/execution. Admission
 	// refreshes this coherent snapshot serially before publishing parallel reads;
@@ -123,9 +144,6 @@ type StatementScope struct {
 	LockTicket                      *lock.Ticket
 	multiEvents                     []lock.MultiEvent
 	tupleAdmissions                 map[tupleIdentity]lock.Resource
-	QuerySources                    []exec.Leaf
-	QueryLockAdmission              analyze.LockAdmission
-	QueryLockContext                *exec.LockContext
 	TxRef                           ids.TxRef
 	CommandID                       ids.CommandID
 	activityCommand                 ids.CommandIdentity // Top-level publication, never nested lexical scratch.
@@ -162,10 +180,9 @@ type StatementScope struct {
 	expressionLive                  *plExpressionLive
 	effectCommand, effectSerial     uint64 // admission-private command event ownership; never rewound
 	afterTriggers                   *afterTriggerState
-	namedRelations                  []namedRelation            // Balanced one-function invocation namespace, not command scratch.
-	deferAfterProducers             bool                       // Lexical eager-CTE materialization boundary.
-	deferredAfterCommand            uint64                     // Nested routine queries never borrow that boundary.
-	FoldCaptures                    *exec.FoldCaptureCandidate // sealed before executor/source publication
+	namedRelations                  []namedRelation // Balanced one-function invocation namespace, not command scratch.
+	deferAfterProducers             bool            // Lexical eager-CTE materialization boundary.
+	deferredAfterCommand            uint64          // Nested routine queries never borrow that boundary.
 	Catalog                         *session.Journal
 	foreignConstructions            map[ids.ObjectAddress]*ForeignConstruction // Statement-owned, never lexical routine scratch.
 	EventCommand                    *EventCommand                              // Borrowed lexical boundary; never publication authority.

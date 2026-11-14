@@ -22,7 +22,7 @@ type cteCommandExecution struct {
 	mutation   int
 	statement  parser.Statement
 	ruleOwner  bool
-	scratch    ruleCommandScratch
+	scratch    commandState
 }
 
 type PreparedCTEProgram struct {
@@ -30,7 +30,7 @@ type PreparedCTEProgram struct {
 	auth           AuthorizationView
 	commands       []cteCommandExecution
 	main           preparedCommandExecution
-	MainScratch    ruleCommandScratch
+	MainScratch    commandState
 	MainMutation   int
 	normalizedRefs []ids.ObjectRef
 }

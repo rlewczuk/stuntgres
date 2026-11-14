@@ -55,15 +55,21 @@ func RuleAuthorizationOf(auth view.RuleAuthority) AuthorizationView {
 	return ruleAuthorizationOf(auth)
 }
 
-// RuleCommandScratch names ruleCommandScratch.
-type RuleCommandScratch = ruleCommandScratch
+// CommandState names commandState.
+type CommandState = commandState
 
 // ScopeInstallRuleScratch calls x.installRuleScratch.
-func ScopeInstallRuleScratch(x *StatementScope, c RuleCommandScratch) {
+func ScopeInstallRuleScratch(x *StatementScope, c CommandState) {
 	x.installRuleScratch(c)
 }
 
 // ScopeRuleScratch calls x.ruleScratch.
-func ScopeRuleScratch(x *StatementScope) RuleCommandScratch {
+func ScopeRuleScratch(x *StatementScope) CommandState {
 	return x.ruleScratch()
 }
+
+// CommandStateRuleAction returns &c.ruleAction.
+func CommandStateRuleAction(c *CommandState) *RuleActionScope { return &c.ruleAction }
+
+// ScopeRuleAction returns x.ruleAction.
+func ScopeRuleAction(x *StatementScope) RuleActionScope { return x.ruleAction }

@@ -39,7 +39,8 @@ func TestStringSplitCopiedFunction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	scope := &core.StatementScope{RoutineAuth: auth, QueryLockContext: &exec.LockContext{}}
+	scope := &core.StatementScope{RoutineAuth: auth}
+	scope.QueryLockContext = &exec.LockContext{}
 	scope.RoutineDependencies = b.Dependencies
 	inputs := &exec.Source{Host: core.HostOf(scope)}
 	width := exec.QueryLockRecheckWidth(node, inputs)

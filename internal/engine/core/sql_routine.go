@@ -528,7 +528,7 @@ func (s *StatementScope) admitSQLRoutineCommand(d *catalog.Procedure, program *s
 	b = commands.Commands[0].Binding
 	if len(commands.Commands) == 1 {
 		physical := view.PhysicalBinding(b)
-		s.installRuleScratch(ruleCommandScratch{Mutation: StatementMutation{Statement: action.Syntax()}, Ref: physical.Ref, Descriptor: physical.Relation, Storage: physical.Storage, ViewWrite: view.ViewWriteOf(b.ViewWrite), Sources: b.QuerySources})
+		s.installRuleScratch(newCommandState(StatementMutation{Statement: action.Syntax()}, physical.Ref, physical.Relation, physical.Storage, view.ViewWriteOf(b.ViewWrite), b.QuerySources))
 	}
 	s.sqlRoutine.binding = &b
 	e.Mu.Unlock()

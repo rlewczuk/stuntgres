@@ -437,7 +437,7 @@ func TestRuleProgramAtomicStage(t *testing.T) {
 	s.Stage.Rows = map[ids.ObjectAddress][]storage.RowVersion{src.Address(): {{Row: 1, Version: 1}}}
 	before := core.ScopeRuleScratch(s)
 	stageRows := s.Stage.Rows
-	core.ScopeInstallRuleScratch(s, core.RuleCommandScratch{Ref: enginetest.RuleUnitRef(e, sink), Descriptor: sink})
+	core.ScopeInstallRuleScratch(s, core.CommandState{StatementMutation: core.StatementMutation{MutationTarget: core.MutationTarget{LockedRef: enginetest.RuleUnitRef(e, sink), LockedDescriptor: sink}}})
 	if core.WriteStageSelf(&s.Stage) != &s.Stage || core.WriteStageScope(&s.Stage) != s || len(s.Stage.Rows[src.Address()]) != 1 || s.Expected != expected || core.ScopeStatementStart(s) != start {
 		t.Fatal("action scratch changed original envelope/stage")
 	}
