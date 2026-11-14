@@ -165,7 +165,7 @@ func TestLargeObjectDescriptorSnapshots(t *testing.T) {
 	// A saved body scratch owns its exact immutable view; neither a nested
 	// activation nor an error unwind may replace the outer frontier.
 	scratch := scope.sqlRoutineScratch()
-	scope.installSQLRoutineScratch(sqlRoutineScratch{largeObjectOpening: fresh.largeObjectOpening})
+	scope.installSQLRoutineScratch(sqlRoutineScratch{lexicalState: lexicalState{largeObjectOpening: fresh.largeObjectOpening}})
 	if scope.largeObjectOpening.Get(a) != &own {
 		t.Fatal("body frontier missing")
 	}

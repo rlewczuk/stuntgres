@@ -135,22 +135,22 @@ func ScopeSQLRoutineScratch(x *StatementScope) sqlRoutineScratch {
 // Keep the enclosing input boundary and output formatter owners in the proof.
 func ScopeSQLRoutineLexicalScratch(x *StatementScope) sqlRoutineScratch {
 	c := x.sqlRoutineScratch()
-	c.input = sqltype.InputEnvironment{
-		TransactionStart:  c.input.TransactionStart,
-		LockedDomainInput: c.input.LockedDomainInput, DomainChecks: c.input.DomainChecks,
-		ExactSnapshot: c.input.ExactSnapshot, RawBoxReplay: c.input.RawBoxReplay,
-		EnumMemberSafe: c.input.EnumMemberSafe, FTS: c.input.FTS, XMLInput: c.input.XMLInput,
+	c.Input = sqltype.InputEnvironment{
+		TransactionStart:  c.Input.TransactionStart,
+		LockedDomainInput: c.Input.LockedDomainInput, DomainChecks: c.Input.DomainChecks,
+		ExactSnapshot: c.Input.ExactSnapshot, RawBoxReplay: c.Input.RawBoxReplay,
+		EnumMemberSafe: c.Input.EnumMemberSafe, FTS: c.Input.FTS, XMLInput: c.Input.XMLInput,
 	}
-	c.output = sqltype.OutputEnvironment{
-		Regclass: c.output.Regclass, Regtype: c.output.Regtype, Regproc: c.output.Regproc,
-		Regrole: c.output.Regrole, Operator: c.output.Operator,
-		Regcollation: c.output.Regcollation, Regnamespace: c.output.Regnamespace, RegTS: c.output.RegTS,
-		ACLItem: c.output.ACLItem,
+	c.Output = sqltype.OutputEnvironment{
+		Regclass: c.Output.Regclass, Regtype: c.Output.Regtype, Regproc: c.Output.Regproc,
+		Regrole: c.Output.Regrole, Operator: c.Output.Operator,
+		Regcollation: c.Output.Regcollation, Regnamespace: c.Output.Regnamespace, RegTS: c.Output.RegTS,
+		ACLItem: c.Output.ACLItem,
 	}
-	c.routineAuth = AuthorizationView{}
-	c.identity = exec.IdentitySnapshot{}
-	c.inquiry.CurrentSchemaResult = sqltype.Value{}
-	c.inquiry.searchPathResults = [2]sqltype.Value{}
+	c.RoutineAuth = AuthorizationView{}
+	c.Identity = exec.IdentitySnapshot{}
+	c.Inquiry.CurrentSchemaResult = sqltype.Value{}
+	c.Inquiry.searchPathResults = [2]sqltype.Value{}
 	return c
 }
 

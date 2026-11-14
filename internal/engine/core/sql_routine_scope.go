@@ -4,13 +4,10 @@ import (
 	"maps"
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/dml"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/proc"
 	"stuntgres/internal/engine/storage"
-	"stuntgres/internal/engine/view"
 	"stuntgres/internal/engine/visibility"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -43,100 +40,31 @@ func (s *StatementScope) leaveSQLRoutine() {
 // and restore the suspended caller's manifest, never append to an earlier one.
 // It is balanced on every nested success/error/cancellation, never concurrent.
 type sqlRoutineScratch struct {
-	txRef               ids.TxRef
-	stmtStats           statementStatsState
-	autoExp             autoExplainState
-	snap                snapshotState
-	command             commandState
-	mutations           []StatementMutation
-	activeMutation      int
-	cteInvocation       *exec.CTEInvocation
-	activeViews         []ids.ObjectAddress
-	inheritance         inheritanceScope
-	materialized        *view.MaterializedRefreshScope
-	truncate            *dml.TruncateScope
-	largeObjectRead     catalog.Read
-	largeObjectOpening  catalog.Read
-	authority           *exec.Authority
-	routineAuth         AuthorizationView
-	routineDependencies []catalog.ExpressionDependency
-	expected            *Description
-	prepared            preparedRebind
-	admissionWaited     bool
-	sqlRoutine          sqlRoutineDemand
-	inquiry             inquirySnapshot
-	initialParameters   []sqltype.Usage
-	protocol            *protocolScope // Swapped as a unit: a nested body starts with no protocol slot.
-	input               sqltype.InputEnvironment
-	output              sqltype.OutputEnvironment
-	methods             plan.PlannerMethods
-	view, partitionView *visibility.View
-	rlsDataRefs         []ids.ObjectRef // Same lexical snapshot owner as view; not a global source cache.
-	ownWrites           map[ids.ObjectAddress][]storage.RowVersion
-	ownDeletes          map[ids.ObjectAddress]*visibility.PrivateDeletes
-	domainEvaluation    *exec.Context
-	domainInputCatalog  catalog.Read
-	foreignOwner        *exec.ForeignScanOwner
-	foreignCursor       *sqlCursor
-	presentation        *presentationCaches // Swapped as a unit: a nested body starts with empty caches.
-	identity            exec.IdentitySnapshot
-	completed           bool // Nested utility outcome, not root row publication.
-	sessionCompleted    bool
+	txRef              ids.TxRef           // compared after the body, never installed
+	lexicalState                           // embedded: saved.Input, saved.OwnWrites, ...
+	activeViews        []ids.ObjectAddress // viewCreationSlot.Active
+	partitionView      *visibility.View    // partitionsSlot.ValidationView
+	domainEvaluation   *exec.Context       // Domains.evaluation
+	domainInputCatalog catalog.Read        // Domains.InputCatalog
+	foreignOwner       *exec.ForeignScanOwner
+	foreignCursor      *sqlCursor
 }
 
-func (s *StatementScope) sqlRoutineScratch() sqlRoutineScratch {
-	return sqlRoutineScratch{
-		txRef:     s.TxRef,
-		stmtStats: s.stmtStats,
-		autoExp:   s.autoExp,
-		snap:      s.snap,
-		command:   s.ruleScratch(), mutations: s.mutations, activeMutation: s.ActiveMutation, cteInvocation: s.cteInvocation,
-		activeViews: s.ViewCreationOrZero().Active, inheritance: s.Inheritance,
-		materialized: s.MaterializedSlot,
-		truncate:     s.truncateSlot,
-		authority:    s.authority, routineAuth: s.RoutineAuth, expected: s.Expected,
-		routineDependencies: s.RoutineDependencies,
-		prepared:            s.prepared, admissionWaited: s.admissionWaited,
-		initialParameters: s.initialParameters, input: s.Input, output: s.Output,
-		methods:    s.PlannerMethods,
-		sqlRoutine: s.sqlRoutine, inquiry: s.Inquiry,
-		protocol: s.protocolSlot,
-		view:     s.View, partitionView: s.PartitionsOrZero().ValidationView, ownWrites: s.OwnWrites, ownDeletes: s.OwnDeletes,
-		domainEvaluation: s.Domains.evaluation, domainInputCatalog: s.Domains.InputCatalog, foreignOwner: s.foreignTablesOrZero().owner, foreignCursor: s.foreignTablesOrZero().cursor,
-		presentation: s.presentationSlot, identity: s.Identity,
-		largeObjectRead:    s.largeObjectRead,
-		largeObjectOpening: s.largeObjectOpening,
-		rlsDataRefs:        s.rlsDataRefs,
-		completed:          s.Completed, sessionCompleted: s.sessionCompleted,
-	}
+func (s *StatementScope) sqlRoutineScratch() (c sqlRoutineScratch) {
+	c.txRef = s.TxRef
+	c.lexicalState = s.lexicalState
+	c.activeViews = s.ViewCreationOrZero().Active
+	c.partitionView = s.PartitionsOrZero().ValidationView
+	c.domainEvaluation, c.domainInputCatalog = s.Domains.evaluation, s.Domains.InputCatalog
+	c.foreignOwner, c.foreignCursor = s.foreignTablesOrZero().owner, s.foreignTablesOrZero().cursor
+	return
 }
 func (s *StatementScope) installSQLRoutineScratch(c sqlRoutineScratch) {
-	s.installRuleScratch(c.command)
-	s.stmtStats = c.stmtStats
-	s.autoExp = c.autoExp
-	s.snap = c.snap
-	s.mutations, s.ActiveMutation, s.cteInvocation = c.mutations, c.activeMutation, c.cteInvocation
+	s.lexicalState = c.lexicalState
 	s.setActiveViews(c.activeViews)
-	s.Inheritance = c.inheritance
-	s.MaterializedSlot = c.materialized
-	s.truncateSlot = c.truncate
-	s.authority, s.RoutineAuth, s.Expected = c.authority, c.routineAuth, c.expected
-	s.RoutineDependencies = c.routineDependencies
-	s.prepared, s.admissionWaited = c.prepared, c.admissionWaited
-	s.initialParameters, s.sqlRoutine, s.Inquiry = c.initialParameters, c.sqlRoutine, c.inquiry
-	s.protocolSlot = c.protocol
-	s.Input, s.Output = c.input, c.output
-	s.PlannerMethods = c.methods
-	s.View = c.view
 	s.setPartitionValidationView(c.partitionView)
-	s.OwnWrites, s.OwnDeletes = c.ownWrites, c.ownDeletes
 	s.Domains.evaluation, s.Domains.InputCatalog = c.domainEvaluation, c.domainInputCatalog
 	s.setForeignLexical(c.foreignOwner, c.foreignCursor)
-	s.presentationSlot, s.Identity = c.presentation, c.identity
-	s.largeObjectRead = c.largeObjectRead
-	s.largeObjectOpening = c.largeObjectOpening
-	s.rlsDataRefs = c.rlsDataRefs
-	s.Completed, s.sessionCompleted = c.completed, c.sessionCompleted
 }
 
 // ActivateSQLRoutine borrows the statement journal with fresh lexical command
@@ -145,7 +73,7 @@ func (s *StatementScope) ActivateSQLRoutine(inputs []sqltype.Usage, largeObjectR
 	saved := s.sqlRoutineScratch()
 	// Preserve the live operation's presentation/time policy, but create fresh
 	// provider/capture/query state. The parameter frame itself is proc-owned.
-	ownWrites := saved.ownWrites
+	ownWrites := saved.OwnWrites
 	policy := saved.sqlRoutine.policy
 	if policy.readOnly {
 		ownWrites = policy.writes
@@ -163,7 +91,7 @@ func (s *StatementScope) ActivateSQLRoutine(inputs []sqltype.Usage, largeObjectR
 			ownWrites[address] = visibility.MergePrivateRows(ownWrites[address], rows, true)
 		}
 	}
-	ownDeletes := saved.ownDeletes
+	ownDeletes := saved.OwnDeletes
 	if policy.readOnly {
 		ownDeletes = policy.deletes
 	} else if s.ProjectedRoots {
@@ -190,7 +118,7 @@ func (s *StatementScope) ActivateSQLRoutine(inputs []sqltype.Usage, largeObjectR
 	if policy.readOnly {
 		opening = saved.largeObjectOpening
 	}
-	child := sqlRoutineScratch{methods: saved.methods, input: saved.input, output: saved.output, initialParameters: inputs, sqlRoutine: sqlRoutineDemand{scalar: true, policy: policy}, ownWrites: ownWrites, ownDeletes: ownDeletes, largeObjectRead: largeObjectRead, largeObjectOpening: opening, snap: snapshotState{exportRootDemand: saved.snap.exportRootDemand}}
+	child := sqlRoutineScratch{lexicalState: lexicalState{PlannerMethods: saved.PlannerMethods, Input: saved.Input, Output: saved.Output, initialParameters: inputs, sqlRoutine: sqlRoutineDemand{scalar: true, policy: policy}, OwnWrites: ownWrites, OwnDeletes: ownDeletes, largeObjectRead: largeObjectRead, largeObjectOpening: opening, snap: snapshotState{exportRootDemand: saved.snap.exportRootDemand}}}
 	if !policy.active || policy.readOnly || s.Owner.Isolation.Stable() {
 		child.snap.current, child.snap.frontier, child.snap.exportCapture = saved.snap.current, saved.snap.frontier, saved.snap.exportCapture
 		child.snap.target, child.snap.targets, child.snap.targetAdmission = saved.snap.target, saved.snap.targets, saved.snap.targetAdmission
@@ -211,7 +139,7 @@ func (s *StatementScope) ActivateSQLRoutine(inputs []sqltype.Usage, largeObjectR
 			cleanup := s.finishForeignOwner(s.foreignTablesOrZero().owner, nil)
 			primary = plCleanupFailure(primary, cleanup, nil)
 		}
-		if s.View != nil && s.View != saved.view {
+		if s.View != nil && s.View != saved.View {
 			s.View.Release()
 		}
 		if s.PartitionsOrZero().ValidationView != nil && s.PartitionsOrZero().ValidationView != saved.partitionView {
@@ -251,7 +179,7 @@ func (s *StatementScope) ActivateSQLRoutine(inputs []sqltype.Usage, largeObjectR
 			// scratch must not restore its obsolete codecs, lookup inputs or
 			// identity over the operation's current effective environment.
 			cleanup := s.refreshRestrictedPresentation()
-			s.Input.LockedDomainInput, s.Input.DomainChecks = saved.input.LockedDomainInput, saved.input.DomainChecks
+			s.Input.LockedDomainInput, s.Input.DomainChecks = saved.Input.LockedDomainInput, saved.Input.DomainChecks
 			if primary == nil {
 				primary = cleanup
 			}
@@ -299,8 +227,8 @@ type sqlRoutineDemand struct {
 // A saved lexical activation owns its views, but no authority over a successor
 // transaction. Keep only invocation inputs and result policy across rotation.
 func (s *StatementScope) rebaseRoutineScratch(c sqlRoutineScratch) sqlRoutineScratch {
-	if c.view != nil {
-		c.view.Release()
+	if c.View != nil {
+		c.View.Release()
 	}
 	if c.partitionView != nil {
 		c.partitionView.Release()
@@ -313,19 +241,14 @@ func (s *StatementScope) rebaseRoutineScratch(c sqlRoutineScratch) sqlRoutineScr
 	input.LockedDomainInput, input.DomainChecks = s, s
 	demand := c.sqlRoutine
 	demand.policy.base, demand.policy.writes, demand.policy.deletes = nil, nil, nil
-	return sqlRoutineScratch{txRef: s.TxRef, input: input, output: output,
-		stmtStats: statementStatsState{
-			frame:       c.stmtStats.frame,
-			parent:      c.stmtStats.parent,
-			depth:       c.stmtStats.depth,
-			utilityBody: c.stmtStats.utilityBody,
-			source:      c.stmtStats.source,
-			offset:      c.stmtStats.offset,
-			spans:       c.stmtStats.spans,
-			completions: c.stmtStats.completions,
-		},
-		autoExp:           c.autoExp,
-		snap:              s.snap,
-		initialParameters: c.initialParameters, sqlRoutine: demand, expected: c.expected,
-		protocol: c.protocol, ownWrites: s.Owner.Writes, ownDeletes: s.Owner.Deletes}
+	return sqlRoutineScratch{txRef: s.TxRef, lexicalState: lexicalState{Input: input, Output: output, stmtStats: statementStatsState{
+		frame:       c.stmtStats.frame,
+		parent:      c.stmtStats.parent,
+		depth:       c.stmtStats.depth,
+		utilityBody: c.stmtStats.utilityBody,
+		source:      c.stmtStats.source,
+		offset:      c.stmtStats.offset,
+		spans:       c.stmtStats.spans,
+		completions: c.stmtStats.completions,
+	}, autoExp: c.autoExp, snap: s.snap, initialParameters: c.initialParameters, sqlRoutine: demand, Expected: c.Expected, protocolSlot: c.protocolSlot, OwnWrites: s.Owner.Writes, OwnDeletes: s.Owner.Deletes}}
 }
