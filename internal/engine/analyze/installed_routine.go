@@ -144,60 +144,11 @@ func (b *Binder) InstalledRoutine(name parser.ObjectName, family functions.Exten
 	if proc == nil {
 		return nil, nil
 	}
-	var installed bool
-	switch family {
-	case functions.DblinkExtension:
-		installed = extension.DblinkProviderOf(proc) == extension.StockDblink
-	case functions.TcnExtension:
-		installed = extension.TcnProviderOf(proc) == extension.StockTcn
-	case functions.AutoincExtension:
-		installed = extension.AutoincProviderOf(proc) == extension.StockAutoinc
-	case functions.PgstattupleExtension:
-		installed = extension.PgstattupleProviderOf(proc) == extension.StockPgstattuple
-	case functions.PgPrewarmExtension:
-		installed = extension.PgPrewarmProviderOf(proc) == extension.StockPgPrewarm
-	case functions.PgFreespaceExtension:
-		installed = extension.PgFreespaceProviderOf(proc) == extension.StockPgFreespace
-	case functions.PgBuffercacheExtension:
-		installed = extension.PgBuffercacheProviderOf(proc) == extension.StockPgBuffercache
-	case functions.PgvisibilityExtension:
-		installed = extension.PgvisibilityProviderOf(proc) == extension.StockPgvisibility
-	case functions.PgsurgeryExtension:
-		installed = extension.PgsurgeryProviderOf(proc) == extension.StockPgsurgery
-	case functions.PageinspectExtension:
-		installed = extension.PageinspectProviderOf(proc) == extension.StockPageinspect
-	case functions.XML2Extension:
-		installed = extension.XML2ProviderOf(proc) == extension.StockXML2
-	case functions.SSLInfoExtension:
-		installed = extension.SSLInfoProviderOf(proc) == extension.StockSSLInfo
-	case functions.UUIDOsspExtension:
-		installed = extension.UUIDOsspProviderOf(proc) == extension.StockUUIDOssp
-	case functions.PgcryptoExtension:
-		installed = extension.PgcryptoProviderOf(proc) == extension.StockPgcrypto
-	case functions.FuzzystrmatchExtension:
-		installed = extension.FuzzystrmatchProviderOf(proc) == extension.StockFuzzystrmatch
-	case functions.UnaccentExtension:
-		installed = extension.UnaccentProviderOf(proc) == extension.StockUnaccent
-	case functions.IntaggExtension:
-		installed = extension.IntaggProviderOf(proc) == extension.StockIntagg
-	case functions.AmcheckExtension:
-		installed = extension.AmcheckProviderOf(proc) == extension.StockAmcheck
-	case functions.PgrowlocksExtension:
-		installed = extension.PgrowlocksProviderOf(proc) == extension.StockPgrowlocks
-	case functions.PgStatStatementsExtension:
-		installed = extension.PgStatStatementsProviderOf(proc) == extension.StockPgStatStatements
-	case functions.TablefuncExtension:
-		installed = extension.TablefuncProviderOf(proc) == extension.StockTablefunc
-	case functions.SegExtension:
-		installed = extension.SegProviderOf(proc) == extension.StockSeg
-	case functions.CubeExtension:
-		installed = extension.CubeProviderOf(proc) == extension.StockCube
-	case functions.EarthdistanceExtension:
-		installed = extension.EarthdistanceProviderOf(proc) == extension.StockEarthdistance
-	default:
+	provider := extension.StockFamily(family)
+	if provider == nil {
 		return nil, fmt.Errorf("stuntgres: unknown installed extension %d", family)
 	}
-	if !installed {
+	if proc.Implementation != provider {
 		return nil, nil
 	}
 	return installedExtensionRoutine{binder: b, catalog: auth.ReadCatalog(), procedure: proc}, nil
@@ -217,57 +168,19 @@ func (r installedExtensionRoutine) TablefuncCrosstabSignature() string {
 
 func (r installedExtensionRoutine) Validate() error {
 	p := r.procedure
-	switch {
-	case extension.DblinkProviderOf(p) != nil:
-		return extension.StockDblink.ValidateProcedure(r.catalog, p)
-	case extension.TcnProviderOf(p) != nil:
-		return extension.StockTcn.ValidateProcedure(r.catalog, p)
-	case extension.AutoincProviderOf(p) != nil:
-		return extension.StockAutoinc.ValidateProcedure(r.catalog, p)
-	case extension.PgstattupleProviderOf(p) != nil:
-		return extension.StockPgstattuple.ValidateProcedure(r.catalog, p)
-	case extension.PgPrewarmProviderOf(p) != nil:
-		return extension.StockPgPrewarm.ValidateProcedure(r.catalog, p)
-	case extension.PgFreespaceProviderOf(p) != nil:
-		return extension.StockPgFreespace.ValidateProcedure(r.catalog, p)
-	case extension.PgBuffercacheProviderOf(p) != nil:
-		return extension.StockPgBuffercache.ValidateProcedure(r.catalog, p)
-	case extension.PgvisibilityProviderOf(p) != nil:
-		return extension.StockPgvisibility.ValidateProcedure(r.catalog, p)
-	case extension.PgsurgeryProviderOf(p) != nil:
-		return extension.StockPgsurgery.ValidateProcedure(r.catalog, p)
-	case extension.PageinspectProviderOf(p) != nil:
-		return extension.StockPageinspect.ValidateProcedure(r.catalog, p)
-	case extension.XML2ProviderOf(p) != nil:
-		return extension.StockXML2.ValidateProcedure(r.catalog, p)
-	case extension.SSLInfoProviderOf(p) != nil:
-		return extension.StockSSLInfo.ValidateProcedure(r.catalog, p)
-	case extension.UUIDOsspProviderOf(p) != nil:
-		return extension.StockUUIDOssp.ValidateProcedure(r.catalog, p)
-	case extension.PgcryptoProviderOf(p) != nil:
-		return extension.StockPgcrypto.ValidateProcedure(r.catalog, p)
-	case extension.FuzzystrmatchProviderOf(p) != nil:
-		return extension.StockFuzzystrmatch.ValidateProcedure(r.catalog, p)
-	case extension.IntaggProviderOf(p) != nil:
-		return extension.StockIntagg.ValidateProcedure(r.catalog, p)
-	case extension.AmcheckProviderOf(p) != nil:
-		return extension.StockAmcheck.ValidateProcedure(r.catalog, p)
-	case extension.PgrowlocksProviderOf(p) != nil:
-		return extension.StockPgrowlocks.ValidateProcedure(r.catalog, p)
-	case extension.PgStatStatementsProviderOf(p) != nil:
-		return extension.StockPgStatStatements.ValidateProcedure(r.catalog, p)
-	case extension.TablefuncProviderOf(p) != nil:
-		return extension.StockTablefunc.ValidateProcedure(r.catalog, p)
-	case extension.SegProviderOf(p) != nil:
-		return extension.StockSeg.ValidateProcedure(r.catalog, p)
-	case extension.CubeProviderOf(p) != nil:
-		return extension.StockCube.ValidateProcedure(r.catalog, p)
-	case extension.EarthdistanceProviderOf(p) != nil:
-		return extension.StockEarthdistance.ValidateProcedure(r.catalog, p)
-	case extension.UnaccentProviderOf(p) == extension.StockUnaccent:
+	if p == nil {
+		return fmt.Errorf("stuntgres: invalid installed routine")
+	}
+	if p.Implementation == catalog.ExtensionImplementation(extension.StockUnaccent) {
 		return (extension.CatalogProvider{Class: ids.ProcedureClassID}).Validate(r.catalog, p)
 	}
-	return fmt.Errorf("stuntgres: invalid installed routine")
+	validator, ok := p.Implementation.(interface {
+		ValidateProcedure(catalog.Read, *catalog.Procedure) error
+	})
+	if !ok || !extension.BindsInstalledRoutines(p.Implementation) {
+		return fmt.Errorf("stuntgres: invalid installed routine")
+	}
+	return validator.ValidateProcedure(r.catalog, p)
 }
 
 func (r installedExtensionRoutine) PgstattupleStatsInput() sqltype.ID {
