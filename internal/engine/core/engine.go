@@ -251,61 +251,10 @@ func NewEngine(providers []catalog.Provider, definitions []settings.Definition, 
 	if err := e.RegisterCatalogProvider(catalog.LargeObjectProvider{}); err != nil {
 		return nil, err
 	}
-	if err := e.registerExtension("plpgsql", extension.StockPLpgSQL); err != nil {
-		return nil, err
-	}
-	if err := e.registerExtension("tcn", extension.StockTcn); err != nil {
-		return nil, err
-	}
-	if err := e.registerExtension("refint", extension.StockRefint); err != nil {
-		return nil, err
-	}
-	if err := e.registerExtension("moddatetime", extension.StockModdatetime); err != nil {
-		return nil, err
-	}
-	if err := e.registerExtension("bloom", extension.StockBloom); err != nil {
-		return nil, err
-	}
-	if err := e.registerExtension("btree_gin", extension.StockBtreeGin); err != nil {
-		return nil, err
-	}
-	if err := e.registerExtension("dblink", extension.StockDblink); err != nil {
-		return nil, err
-	}
-	if err := e.registerExtension("xml2", extension.StockXML2); err != nil {
-		return nil, err
-	}
-	if err := e.registerExtension("tsm_system_rows", extension.StockSystemRows); err != nil {
-		return nil, err
-	}
-	if err := e.registerExtension("pg_surgery", extension.StockPgsurgery); err != nil {
-		return nil, err
-	}
-	if err := e.registerExtension("pg_buffercache", extension.StockPgBuffercache); err != nil {
-		return nil, err
-	}
-	if err := e.registerExtension("tsm_system_time", extension.StockSystemTime); err != nil {
-		return nil, err
-	}
-	if err := e.registerExtension("file_fdw", extension.StockFileFDW); err != nil {
-		return nil, err
-	}
-	if err := e.registerExtension("postgres_fdw", extension.StockPostgresFDW); err != nil {
-		return nil, err
-	}
-	if err := e.registerExtension("pg_prewarm", extension.StockPgPrewarm); err != nil {
-		return nil, err
-	}
-	for _, registration := range []struct {
-		name           string
-		implementation extension.Installer
-	}{{"autoinc", extension.StockAutoinc}, {"insert_username", extension.StockInsertUsername}, {"pageinspect", extension.StockPageinspect}, {"pgstattuple", extension.StockPgstattuple}, {"pg_visibility", extension.StockPgvisibility}, {"pg_freespacemap", extension.StockPgFreespace}, {"amcheck", extension.StockAmcheck}, {"hstore", extension.StockHstore}, {"isn", extension.StockIsn}, {"citext", extension.StockCitext}, {"cube", extension.StockCube}, {"earthdistance", extension.StockEarthdistance}, {"lo", extension.StockLo}, {"unaccent", extension.StockUnaccent}, {"dict_int", extension.StockDictInt}, {"dict_xsyn", extension.StockDictXsyn}, {"seg", extension.StockSeg}, {"intarray", extension.StockIntarray}, {"ltree", extension.StockLtree}, {"fuzzystrmatch", extension.StockFuzzystrmatch}, {"pg_trgm", extension.StockPgTrgm}, {"intagg", extension.StockIntagg}, {"pgrowlocks", extension.StockPgrowlocks}, {"tablefunc", extension.StockTablefunc}, {"pgcrypto", extension.StockPgcrypto}, {"uuid-ossp", extension.StockUUIDOssp}, {"sslinfo", extension.StockSSLInfo}} {
-		if err := e.registerExtension(registration.name, registration.implementation); err != nil {
+	for _, stock := range extension.Stock() {
+		if err := e.registerExtension(stock.Name, stock.Provider); err != nil {
 			return nil, err
 		}
-	}
-	if err := e.registerExtension("pg_stat_statements", extension.StockPgStatStatements); err != nil {
-		return nil, err
 	}
 	types := sqltype.Builtins()
 	// The seed sets thousands of entries, so it is one bulk load.

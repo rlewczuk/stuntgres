@@ -15,6 +15,7 @@ core or the root. It adds no engine state or mutex.
   `Control` and `Versions` return detached copies.
 - Registration owns provider identity and version/update paths. Every installed
   member retains its genuine implementation pointer and sealed declaration.
+  The stock table (`Stock`) is the only list of stock extensions; the engine registers its rows in order.
 - `Stage`, installer actions and create/update/drop decisions build one private
   catalog candidate through the supplied Host. Complete preflight precedes effects.
 - Owner codecs and remappers use symbolic installed identities with checked
