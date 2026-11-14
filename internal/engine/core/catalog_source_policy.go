@@ -11,6 +11,19 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
+// captureFinish says how the dispatcher completes a catalog capture after an
+// arm has filled it.
+type captureFinish uint8
+
+const (
+	captureFallThrough         captureFinish = iota // not decided by the arm: the common tail chooses
+	captureUnderLock                                // CaptureLocked before the unlock
+	captureUnlocked                                 // catalogrt.CaptureRows after the unlock
+	captureResult                                   // c.result is the source
+	captureSharedDependencies                       // classify shared dependencies unlocked, then CaptureRows
+	captureBackendMemoryFinish                      // validate the operation and capture backend memory unlocked, then CaptureRows
+)
+
 // catalogCapture carries one system-catalog source request through policy selection.
 type catalogCapture struct {
 	scope                   *StatementScope
@@ -26,30 +39,30 @@ type catalogCapture struct {
 	runtime                 CatalogRuntimeFields
 	unlockBefore            bool
 	sharedRoles             *access.RoleRecord // Set only where in.Roles derives from it alone.
+	result                  *exec.Source
+	sharedDatabases         []catalogrt.SharedDependencyDatabase
 }
 
-// Consumes Engine.mu. These cases select capture policy, never producers: all
-// eligible OIDs use the same immutable registry and common row wrapper.
-// Terminal done=true paths consume Engine.mu; done=false leaves it held.
-func (e *Engine) captureClassLocked(c *catalogCapture) (src *exec.Source, done bool, err error) {
+// Engine.Mu is held on entry and every return, and is never released here.
+// These cases select capture policy, never producers: all eligible OIDs use
+// the same immutable registry and common row wrapper.
+func (e *Engine) captureClassLocked(c *catalogCapture) (captureFinish, error) {
 	auth, err := e.AuthorizationLocked(c.scope.Op)
 	if err != nil {
-		e.Mu.Unlock()
-		return nil, true, err
+		return 0, err
 	}
 	c.in.Catalog, c.in.Roles = auth.Catalog, auth.Roles
 	c.runtime.Auth = auth
-	return nil, false, nil
+	return captureFallThrough, nil
 }
 
-// Consumes Engine.mu. These cases select capture policy, never producers: all
-// eligible OIDs use the same immutable registry and common row wrapper.
-// Terminal done=true paths consume Engine.mu; done=false leaves it held.
-func (e *Engine) captureStatDatabaseLocked(c *catalogCapture) (src *exec.Source, done bool, err error) {
+// Engine.Mu is held on entry and every return, and is never released here.
+// These cases select capture policy, never producers: all eligible OIDs use
+// the same immutable registry and common row wrapper.
+func (e *Engine) captureStatDatabaseLocked(c *catalogCapture) (captureFinish, error) {
 	auth, err := e.AuthorizationLocked(c.scope.Op)
 	if err != nil {
-		e.Mu.Unlock()
-		return nil, true, err
+		return 0, err
 	}
 	if c.oid == pgcatalog.StatUserFunctionsOID {
 		demand := catalogrt.FunctionStatsOrdinary(nil)
@@ -57,12 +70,11 @@ func (e *Engine) captureStatDatabaseLocked(c *catalogCapture) (src *exec.Source,
 			demand = *c.functionStats
 		}
 		if err := admitFunctionStatsGetters(auth, demand.Getters); err != nil {
-			e.Mu.Unlock()
-			return nil, true, err
+			return 0, err
 		}
 		if !demand.ReadInput {
-			e.Mu.Unlock()
-			return &exec.Source{Ref: c.ref, Kind: exec.SourceMaterialized, FlatWidth: len(c.source.Columns), Anonymous: [][]sqltype.Value{}}, true, nil
+			c.result = &exec.Source{Ref: c.ref, Kind: exec.SourceMaterialized, FlatWidth: len(c.source.Columns), Anonymous: [][]sqltype.Value{}}
+			return captureResult, nil
 		}
 	}
 	if c.oid == pgcatalog.StatReplicationSlotsOID {
@@ -70,8 +82,7 @@ func (e *Engine) captureStatDatabaseLocked(c *catalogCapture) (src *exec.Source,
 	}
 	if c.oid == pgcatalog.StatXactUserFunctionsOID && !c.suppressScalarStatsRead {
 		if err := admitScalarStatsGetters(auth, c.oid, nil); err != nil {
-			e.Mu.Unlock()
-			return nil, true, err
+			return 0, err
 		}
 	}
 	c.in.Catalog, c.in.Roles = auth.Catalog, auth.Roles
@@ -81,38 +92,36 @@ func (e *Engine) captureStatDatabaseLocked(c *catalogCapture) (src *exec.Source,
 		c.runtime.Presentation = stored.Presentation{Deparse: true, Path: c.scope.Inquiry.DeparsePath, Output: c.scope.Output, NonstandardStrings: c.scope.Op.NonstandardStrings}
 		c.runtime.Temporary = CatalogSourceTemporaryOwner(auth)
 	}
-	return nil, false, nil
+	return captureFallThrough, nil
 }
 
-// Consumes Engine.mu. These cases select capture policy, never producers: all
-// eligible OIDs use the same immutable registry and common row wrapper.
-// Terminal done=true paths consume Engine.mu; done=false leaves it held.
-func (e *Engine) captureStatIOLocked(c *catalogCapture) (src *exec.Source, done bool, err error) {
+// Engine.Mu is held on entry and every return, and is never released here.
+// These cases select capture policy, never producers: all eligible OIDs use
+// the same immutable registry and common row wrapper.
+func (e *Engine) captureStatIOLocked(c *catalogCapture) (captureFinish, error) {
 	auth, err := e.AuthorizationLocked(c.scope.Op)
 	if err != nil {
-		e.Mu.Unlock()
-		return nil, true, err
+		return 0, err
 	}
 	c.in.Catalog, c.in.Roles = auth.Catalog, auth.Roles
 	c.runtime.Auth = auth
 	c.runtime.Settings = c.scope.Op.EffectiveSettings()
 	c.unlockBefore = true
-	return nil, false, nil
+	return captureFallThrough, nil
 }
 
-// Consumes Engine.mu. These cases select capture policy, never producers: all
-// eligible OIDs use the same immutable registry and common row wrapper.
-// Terminal done=true paths consume Engine.mu; done=false leaves it held.
-func (e *Engine) captureSettingsLocked(c *catalogCapture) (src *exec.Source, done bool, err error) {
+// Engine.Mu is held on entry and every return, and is never released here.
+// These cases select capture policy, never producers: all eligible OIDs use
+// the same immutable registry and common row wrapper.
+func (e *Engine) captureSettingsLocked(c *catalogCapture) (captureFinish, error) {
 	auth, err := e.AuthorizationLocked(c.scope.Op)
 	if err != nil {
-		e.Mu.Unlock()
-		return nil, true, err
+		return 0, err
 	}
 	c.in.Catalog, c.in.Roles = auth.Catalog, auth.Roles
 	c.runtime.Auth = auth
 	c.runtime.Settings = c.scope.Op.EffectiveSettings()
 	c.runtime.Registry = e.Settings
 	c.unlockBefore = true
-	return nil, false, nil
+	return captureFallThrough, nil
 }

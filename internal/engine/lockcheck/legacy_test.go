@@ -5,26 +5,10 @@ package lockcheck
 // may only shrink: a rename or a conversion deletes its entries.
 var legacy = map[string]contract{
 	// Held on entry, released on every return: to be renamed …AndUnlock.
-	"core.Engine.ExecutePreparedCTECommandsLocked":     cConsume,
-	"core.Engine.captureReplicationOriginStatusLocked": cConsume,
-	"core.Engine.captureShdependLocked":                cConsume,
-	"core.Engine.captureStatArchiverLocked":            cConsume,
-	"core.Engine.captureStatBGWriterLocked":            cConsume,
-	"core.Engine.captureStatGSSAPILocked":              cConsume,
-	"core.Engine.captureStatRecoveryPrefetchLocked":    cConsume,
-	"core.Engine.captureStatSubscriptionLocked":        cConsume,
-	"core.Engine.captureStatSubscriptionStatsLocked":   cConsume,
+	"core.Engine.ExecutePreparedCTECommandsLocked": cConsume,
 	// Held on entry, released only when the bool result is true.
-	"core.Engine.captureClassLocked":             cConsumeIfTrue,
-	"core.Engine.captureDefaultLocked":           cConsumeIfTrue,
-	"core.Engine.captureForeignObjectsLocked":    cConsumeIfTrue,
-	"core.Engine.captureInformationSchemaLocked": cConsumeIfTrue,
-	"core.Engine.captureSettingsLocked":          cConsumeIfTrue,
-	"core.Engine.captureShmemAllocationsLocked":  cConsumeIfTrue,
-	"core.Engine.captureStatDatabaseLocked":      cConsumeIfTrue,
-	"core.Engine.captureStatIOLocked":            cConsumeIfTrue,
-	"core.Statements.ExecuteLocked":              cConsumeIfTrue,
-	"engine.familyStatements.ExecuteLocked":      cConsumeIfTrue,
+	"core.Statements.ExecuteLocked":         cConsumeIfTrue,
+	"engine.familyStatements.ExecuteLocked": cConsumeIfTrue,
 	// Held on entry and on return, released inside: to be renamed …Relock.
 	"core.Engine.materializePolicySourcesLocked": cRelock,
 	"core.Engine.waitOriginReleaseLocked":        cRelock,

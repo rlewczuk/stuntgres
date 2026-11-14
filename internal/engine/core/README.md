@@ -142,6 +142,8 @@ checks current source/backing routine authority and hands detached values to the
 producer. Captured rows and prepared definitions never retain a live session,
 provider or permission token. Catalog-runtime caches use exact immutable roots;
 private catalogs capture independently.
+Capture-policy `…Locked` arms retain `Engine.Mu` throughout and return a
+`captureFinish`; `openCatalogSourceAndUnlock` owns completion and unlocking.
 
 ## Catalog writes and built-in seed
 

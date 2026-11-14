@@ -10,6 +10,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/session"
 	"stuntgres/internal/sqltype"
 )
 
@@ -89,88 +90,111 @@ func (e *Engine) openCatalogSourceAndUnlock(scope *StatementScope, ref ids.Objec
 		in:      pgcatalog.Input{Context: scope.Op.Context(), Owner: &e.Catalog.Owner, Ref: ref, Source: source, Keep: keep},
 		runtime: CatalogRuntimeFields{Engine: e},
 	}
-	var src *exec.Source
-	var done bool
+	var finish captureFinish
 	var err error
 	switch oid {
 	case pgcatalog.StatBGWriterOID, pgcatalog.StatCheckpointerOID:
-		src, done, err = e.captureStatBGWriterLocked(c)
+		finish, err = e.captureStatBGWriterLocked(c)
 	case pgcatalog.StatArchiverOID, pgcatalog.StatSLRUOID, pgcatalog.StatWALOID:
-		src, done, err = e.captureStatArchiverLocked(c)
+		finish, err = e.captureStatArchiverLocked(c)
 	case pgcatalog.ReplicationOriginStatusOID, pgcatalog.ReplicationSlotsOID:
-		src, done, err = e.captureReplicationOriginStatusLocked(c)
+		finish, err = e.captureReplicationOriginStatusLocked(c)
 	case pgcatalog.StatSubscriptionOID:
-		src, done, err = e.captureStatSubscriptionLocked(c)
+		finish, err = e.captureStatSubscriptionLocked(c)
 	case pgcatalog.StatSubscriptionStatsOID:
-		src, done, err = e.captureStatSubscriptionStatsLocked(c)
+		finish, err = e.captureStatSubscriptionStatsLocked(c)
 	case pgcatalog.StatRecoveryPrefetchOID:
-		src, done, err = e.captureStatRecoveryPrefetchLocked(c)
+		finish, err = e.captureStatRecoveryPrefetchLocked(c)
 	case pgcatalog.ShdependOID:
-		src, done, err = e.captureShdependLocked(c)
+		finish, err = e.captureShdependLocked(c)
 	case pgcatalog.ClassOID:
-		src, done, err = e.captureClassLocked(c)
+		finish, err = e.captureClassLocked(c)
 	case pgcatalog.StatGSSAPIOID:
-		src, done, err = e.captureStatGSSAPILocked(c)
+		finish, err = e.captureStatGSSAPILocked(c)
 	case pgcatalog.ShmemAllocationsOID, pgcatalog.ShmemAllocationsNUMAOID, pgcatalog.AIOSOID, pgcatalog.BackendMemoryContextsOID, pgcatalog.ConfigOID, pgcatalog.FileSettingsOID, pgcatalog.IdentFileMappingsOID, pgcatalog.HBAFileRulesOID:
-		src, done, err = e.captureShmemAllocationsLocked(c)
+		finish, err = e.captureShmemAllocationsLocked(c)
 	case pgcatalog.ProgressAnalyzeOID:
 		fallthrough
 	case pgcatalog.StatReplicationSlotsOID, pgcatalog.PublicationRelationOID, pgcatalog.PublicationTablesOID, pgcatalog.ReplicationOriginOID, pgcatalog.PublicationOID, pgcatalog.PublicationNamespaceOID, pgcatalog.SubscriptionOID, pgcatalog.SubscriptionRelOID, pgcatalog.StatisticExtDataOID, pgcatalog.StatsOID, pgcatalog.StatsExtOID, pgcatalog.StatsExtExprsOID, pgcatalog.ProgressVacuumOID, pgcatalog.ProgressCopyOID, pgcatalog.ProgressCreateIndexOID, pgcatalog.ProgressClusterOID, pgcatalog.StatAllTablesOID, pgcatalog.StatSysTablesOID, pgcatalog.StatUserTablesOID, pgcatalog.StatioAllSequencesOID, pgcatalog.StatioSysSequencesOID, pgcatalog.StatioUserSequencesOID, pgcatalog.StatAllIndexesOID, pgcatalog.StatSysIndexesOID, pgcatalog.StatUserIndexesOID, pgcatalog.StatioAllIndexesOID, pgcatalog.StatioUserIndexesOID, pgcatalog.StatioAllTablesOID, pgcatalog.StatioSysTablesOID, pgcatalog.StatioUserTablesOID:
 		fallthrough
 	case pgcatalog.StatDatabaseOID, pgcatalog.StatXactAllTablesOID, pgcatalog.StatXactSysTablesOID, pgcatalog.StatXactUserTablesOID, pgcatalog.StatXactUserFunctionsOID, pgcatalog.StatUserFunctionsOID:
-		src, done, err = e.captureStatDatabaseLocked(c)
+		finish, err = e.captureStatDatabaseLocked(c)
 	case pgcatalog.StatIOOID:
-		src, done, err = e.captureStatIOLocked(c)
+		finish, err = e.captureStatIOLocked(c)
 	case pgcatalog.SettingsOID:
-		src, done, err = e.captureSettingsLocked(c)
+		finish, err = e.captureSettingsLocked(c)
 	case pgcatalog.CursorsOID:
-		src, done, err = e.captureCursorsLocked(c)
+		finish, err = e.captureCursorsLocked(c)
 	case pgcatalog.PreparedStatementsOID:
-		src, done, err = e.capturePreparedStatementsLocked(c)
+		finish, err = e.capturePreparedStatementsLocked(c)
 	case pgcatalog.AvailableExtensionsOID, pgcatalog.AvailableExtensionVersionsOID:
-		src, done, err = e.captureAvailableExtensionsLocked(c)
+		finish, err = e.captureAvailableExtensionsLocked(c)
 	case pgcatalog.TimezoneAbbrevsOID, pgcatalog.TimezoneNamesOID:
-		src, done, err = e.captureTimezoneNamesLocked(c)
+		finish, err = e.captureTimezoneNamesLocked(c)
 	case ids.RoleClassID, pgcatalog.AuthMembersOID, pgcatalog.UserOID, pgcatalog.RolesOID, pgcatalog.GroupOID, pgcatalog.ShadowOID:
-		src, done, err = e.captureRolesLocked(c)
+		finish, err = e.captureRolesLocked(c)
 	case ids.PolicyClassID, ids.TriggerClassID, pgcatalog.ShseclabelOID, pgcatalog.SeclabelsOID:
-		src, done, err = e.capturePolicyDefinitionsLocked(c)
+		finish, err = e.capturePolicyDefinitionsLocked(c)
 	case pgcatalog.PoliciesOID:
-		src, done, err = e.capturePoliciesLocked(c)
+		finish, err = e.capturePoliciesLocked(c)
 	case pgcatalog.InfoReferentialConstraintsOID:
-		src, done, err = e.captureInfoReferentialConstraintsLocked(c)
+		finish, err = e.captureInfoReferentialConstraintsLocked(c)
 	case pgcatalog.InfoTriggersOID:
-		src, done, err = e.captureInfoTriggersLocked(c)
+		finish, err = e.captureInfoTriggersLocked(c)
 	case pgcatalog.InfoTransformsOID:
-		src, done, err = e.captureInfoTransformsLocked(c)
+		finish, err = e.captureInfoTransformsLocked(c)
 	case pgcatalog.InfoForeignDataWrapperOptionsOID, pgcatalog.InfoForeignDataWrappersOID, pgcatalog.InfoForeignServerOptionsOID, pgcatalog.InfoForeignServersOID, pgcatalog.InfoForeignTableOptionsOID, pgcatalog.InfoForeignTablesOID:
-		src, done, err = e.captureInfoForeignObjectsLocked(c)
+		finish, err = e.captureInfoForeignObjectsLocked(c)
 	case pgcatalog.InfoColumnUdtUsageOID, pgcatalog.InfoColumnPrivilegesOID, pgcatalog.InfoAttributesOID, pgcatalog.InfoApplicableRolesOID, pgcatalog.InfoElementTypesOID, pgcatalog.InfoUdtPrivilegesOID, pgcatalog.InfoViewColumnUsageOID, pgcatalog.InfoViewRoutineUsageOID,
 		pgcatalog.InfoInformationSchemaCatalogNameOID, pgcatalog.TablePrivilegesOID, pgcatalog.DataTypePrivilegesOID, pgcatalog.InfoUserMappingsOID, pgcatalog.InfoUserMappingOptionsOID, pgcatalog.KeyColumnUsageOID, pgcatalog.InfoRoutineSequenceUsageOID, pgcatalog.InfoRoutineRoutineUsageOID, pgcatalog.InfoCheckConstraintRoutineUsageOID, pgcatalog.InfoCheckConstraintsOID, pgcatalog.InfoCharacterSetsOID, pgcatalog.InfoCollationsOID, pgcatalog.InfoSchemataOID, pgcatalog.InfoColumnOptionsOID, pgcatalog.InfoTableConstraintsOID, pgcatalog.ConstraintColumnUsageOID, pgcatalog.ConstraintTableUsageOID, pgcatalog.InfoEnabledRolesOID, pgcatalog.InfoViewTableUsageOID, pgcatalog.InfoColumnColumnUsageOID, pgcatalog.InfoColumnDomainUsageOID, pgcatalog.InfoDomainUdtUsageOID, pgcatalog.InfoDomainConstraintsOID, pgcatalog.InfoSequencesOID, pgcatalog.InfoRoleColumnGrantsOID, pgcatalog.InfoColumnsOID, pgcatalog.InfoDomainsOID, pgcatalog.InfoUserDefinedTypesOID, pgcatalog.InfoViewsOID, pgcatalog.InfoTablesOID, pgcatalog.InfoRoleTableGrantsOID, pgcatalog.InfoRoutinesOID, pgcatalog.InfoParametersOID, pgcatalog.InfoRoleRoutineGrantsOID, pgcatalog.InfoRoleUdtGrantsOID, pgcatalog.InfoSQLFeaturesOID, pgcatalog.InfoRoleUsageGrantsOID, pgcatalog.InfoSQLSizingOID, pgcatalog.InfoSQLImplementationInfoOID, pgcatalog.InfoSQLPartsOID, pgcatalog.InfoRoutinePrivilegesOID, pgcatalog.InfoUsagePrivilegesOID:
-		src, done, err = e.captureInformationSchemaLocked(c)
+		finish, err = e.captureInformationSchemaLocked(c)
 	case ids.ForeignWrapperClassID, ids.ForeignServerClassID, ids.ForeignMappingClassID, ids.ForeignTableClassID, pgcatalog.UserMappingsOID:
-		src, done, err = e.captureForeignObjectsLocked(c)
+		finish, err = e.captureForeignObjectsLocked(c)
 	case pgcatalog.DBRoleSettingOID:
-		src, done, err = e.captureDBRoleSettingLocked(c)
+		finish, err = e.captureDBRoleSettingLocked(c)
 	case pgcatalog.ShdescriptionOID:
-		src, done, err = e.captureShdescriptionLocked(c)
+		finish, err = e.captureShdescriptionLocked(c)
 	case pgcatalog.SequenceOID:
-		src, done, err = e.captureSequenceLocked(c)
+		finish, err = e.captureSequenceLocked(c)
 	default:
-		src, done, err = e.captureDefaultLocked(c)
+		finish, err = e.captureDefaultLocked(c)
 	}
-	if done {
-		return src, err
+	if err == nil && finish == captureFallThrough {
+		c.runtime.engineLocked = !c.unlockBefore
+		c.in.Runtime = newCatalogRuntime(c.runtime)
+		finish = captureUnderLock
+		if c.unlockBefore {
+			finish = captureUnlocked
+		}
 	}
-	c.runtime.engineLocked = !c.unlockBefore
-	c.in.Runtime = newCatalogRuntime(c.runtime)
-	if c.unlockBefore {
-		e.Mu.Unlock()
-		return catalogrt.CaptureRows(c.in, c.produce)
+	var result *exec.Source
+	if err == nil && finish == captureUnderLock {
+		result, err = e.catalogCaptures.CaptureLocked(c.in, c.produce, c.sharedRoles, e.Catalog.State, e.RoleStore.Published)
 	}
-	result, err := e.catalogCaptures.CaptureLocked(c.in, c.produce, c.sharedRoles, e.Catalog.State, e.RoleStore.Published)
 	e.Mu.Unlock()
-	return result, err
+	if err != nil {
+		return nil, err
+	}
+	switch finish {
+	case captureUnderLock:
+		return result, nil
+	case captureResult:
+		return c.result, nil
+	case captureSharedDependencies:
+		c.in.SharedDependencies, err = catalogrt.ClassifySharedDependencies(c.in.Context, c.in.Catalog, c.in.Roles, c.sharedDatabases)
+		if err != nil {
+			return nil, err
+		}
+	case captureBackendMemoryFinish:
+		// Operation validation may take Session.Mu; never nest it under Engine.Mu.
+		if err := session.ValidateOperation(DomainOf(e), c.scope.Op); err != nil {
+			return nil, err
+		}
+		if c.in.BackendMemory, err = captureBackendMemory(c.in.Context, c.scope.Op.Session); err != nil {
+			return nil, err
+		}
+	}
+	return catalogrt.CaptureRows(c.in, c.produce)
 }
 
 // captureSelectSourcesRelock is CaptureQuerySourcesRelock for a SELECT whose

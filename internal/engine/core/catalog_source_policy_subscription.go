@@ -3,8 +3,6 @@ package core
 import (
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/authorization"
-	"stuntgres/internal/engine/core/catalogrt"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/engine/statistics"
@@ -12,41 +10,35 @@ import (
 	"time"
 )
 
-// Consumes Engine.mu. These cases select capture policy, never producers: all
-// eligible OIDs use the same immutable registry and common row wrapper.
-// Terminal done=true paths consume Engine.mu; done=false leaves it held.
-func (e *Engine) captureStatSubscriptionLocked(c *catalogCapture) (src *exec.Source, done bool, err error) {
+// Engine.Mu is held on entry and every return, and is never released here.
+// These cases select capture policy, never producers: all eligible OIDs use
+// the same immutable registry and common row wrapper.
+func (e *Engine) captureStatSubscriptionLocked(c *catalogCapture) (captureFinish, error) {
 	auth, err := e.AuthorizationLocked(c.scope.Op)
 	if err != nil {
-		e.Mu.Unlock()
-		return nil, true, err
+		return 0, err
 	}
 	// SELECT uses the common column manifest. The backing routine has
 	// independent current EXECUTE authority, including held statements.
 	if err := auth.Check(access.Requirement{Object: auth.Ref(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: procPgStatGetSubscription}), Privileges: authorization.ExecutePrivilege}); err != nil {
-		e.Mu.Unlock()
-		return nil, true, err
+		return 0, err
 	}
 	c.in.Catalog, c.in.Roles = auth.Catalog, auth.Roles
-	e.Mu.Unlock()
 	// Identity-only inactive rows need no cumulative Reader or provider
 	// mutation. The shared provider still owns actual counter lifetime.
-	src, err = catalogrt.CaptureRows(c.in, c.produce)
-	return src, true, err
+	return captureUnlocked, nil
 }
 
-// Consumes Engine.mu. These cases select capture policy, never producers: all
-// eligible OIDs use the same immutable registry and common row wrapper.
-// Terminal done=true paths consume Engine.mu; done=false leaves it held.
-func (e *Engine) captureStatSubscriptionStatsLocked(c *catalogCapture) (src *exec.Source, done bool, err error) {
+// Engine.Mu is held on entry and every return, and is never released here.
+// These cases select capture policy, never producers: all eligible OIDs use
+// the same immutable registry and common row wrapper.
+func (e *Engine) captureStatSubscriptionStatsLocked(c *catalogCapture) (captureFinish, error) {
 	auth, err := e.AuthorizationLocked(c.scope.Op)
 	if err != nil {
-		e.Mu.Unlock()
-		return nil, true, err
+		return 0, err
 	}
 	if err := auth.Check(access.Requirement{Object: auth.Ref(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: procPgStatGetSubscriptionStats}), Privileges: authorization.ExecutePrivilege}); err != nil {
-		e.Mu.Unlock()
-		return nil, true, err
+		return 0, err
 	}
 	c.in.Catalog, c.in.Roles = auth.Catalog, auth.Roles
 	reader := statsReader(c.scope.Op.Session, c.scope.Op.EffectiveSettings())
@@ -82,7 +74,5 @@ func (e *Engine) captureStatSubscriptionStatsLocked(c *catalogCapture) (src *exe
 			subscriptionStats[subscription.Address()] = reader.Read(&owner.Statistics, key, time.Time{})
 		}
 	}
-	e.Mu.Unlock()
-	src, err = catalogrt.CaptureRows(c.in, c.produce)
-	return src, true, err
+	return captureUnlocked, nil
 }
