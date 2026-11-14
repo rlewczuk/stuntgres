@@ -781,10 +781,13 @@ func (r ScalarRenderer) SQL(ctx context.Context, view catalog.Read, node expr.Ex
 	}
 }
 
-func (r ScalarRenderer) functionSQL(ctx context.Context, view catalog.Read, name string, args []expr.Expr) (string, error) {
+func (r *ScalarRenderer) functionSQL(ctx context.Context, view catalog.Read, name string, args []expr.Expr) (string, error) {
+	// Keep the value boundary across child callbacks without copying it at
+	// pointer-receiver call sites before entering this method.
+	renderer := *r
 	parts := make([]string, len(args))
 	for i, arg := range args {
-		text, err := r.SQL(ctx, view, arg)
+		text, err := renderer.SQL(ctx, view, arg)
 		if err != nil {
 			return "", err
 		}

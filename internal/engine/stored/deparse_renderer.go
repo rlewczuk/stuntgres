@@ -462,6 +462,13 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 		return text
 	}
 	operator := r.operatorSpelling
+	if form := installedFormOf(node); form != nil {
+		identifier := catalog.Identifier
+		if r.Output.QuoteAllIdentifiers {
+			identifier = catalog.QuoteIdentifier
+		}
+		return r.installedSQL(ctx, node, form, child, identifier)
+	}
 	switch n := node.(type) {
 	case plan.LiteralExpr:
 		return r.Literal(ctx, n)
@@ -871,186 +878,6 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 	case plan.ExtensionPathsExpr:
 		args := [1]expr.Expr{n.Arg}
 		return function("pg_extension_update_paths", args[:], true)
-	case plan.InstalledPgPrewarmExpr:
-		if err := ValidateInstalledPgPrewarm(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing pg_prewarm namespace")
-		}
-		return pgPrewarmCallSQL(n, procedure, r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), r.Identifier, func(arg expr.Expr) (string, error) { return r.SQL(ctx, arg, DeparseParent{}) })
-	case plan.InstalledPgFreespaceExpr:
-		if err := ValidateInstalledPgFreespace(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing pg_freespace namespace")
-		}
-		return pgFreespaceCallSQL(n, procedure, r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), r.Identifier, func(arg expr.Expr) (string, error) { return r.SQL(ctx, arg, DeparseParent{}) })
-	case plan.InstalledPgvisibilityExpr:
-		if err := ValidateInstalledPgvisibility(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing pg_visibility namespace")
-		}
-		return pgvisibilityCallSQL(n, procedure, r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), r.Identifier, func(arg expr.Expr) (string, error) { return r.SQL(ctx, arg, DeparseParent{}) })
-	case plan.InstalledPgsurgeryExpr:
-		if err := ValidateInstalledPgsurgery(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing pg_surgery namespace")
-		}
-		return pgsurgeryCallSQL(n, procedure, r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), r.Identifier, func(arg expr.Expr) (string, error) { return r.SQL(ctx, arg, DeparseParent{}) })
-	case plan.InstalledDblinkConnectionExpr:
-		if err := ValidateInstalledDblinkConnection(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing dblink namespace")
-		}
-		return dblinkConnectionCallSQL(n, r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), func(arg expr.Expr) (string, error) { return r.SQL(ctx, arg, DeparseParent{}) })
-	case plan.InstalledDblinkBuildSQLDeleteExpr:
-		if err := ValidateInstalledDblinkBuildSQLDelete(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing dblink namespace")
-		}
-		return dblinkDeleteCallSQL(n, r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), func(arg expr.Expr) (string, error) { return r.SQL(ctx, arg, DeparseParent{}) })
-	case plan.InstalledDblinkBuildSQLInsertExpr:
-		if err := ValidateInstalledDblinkBuildSQLInsert(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing dblink namespace")
-		}
-		return dblinkInsertCallSQL(n, r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), func(arg expr.Expr) (string, error) { return r.SQL(ctx, arg, DeparseParent{}) })
-	case plan.InstalledDblinkBuildSQLUpdateExpr:
-		if err := ValidateInstalledDblinkBuildSQLUpdate(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing dblink namespace")
-		}
-		return dblinkUpdateCallSQL(n, r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), func(arg expr.Expr) (string, error) { return r.SQL(ctx, arg, DeparseParent{}) })
-	case plan.InstalledPgstattupleExpr:
-		if err := ValidateInstalledPgstattuple(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing pgstattuple namespace")
-		}
-		return pgstattupleCallSQL(n, procedure, r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), r.Identifier, func(arg expr.Expr) (string, error) { return r.SQL(ctx, arg, DeparseParent{}) })
-	case plan.InstalledPgstattupleStatsExpr:
-		if err := ValidateInstalledPgstattupleStats(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing pgstatindex namespace")
-		}
-		return pgstattupleStatsCallSQL(n, procedure, r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), r.Identifier, func(arg expr.Expr) (string, error) { return r.SQL(ctx, arg, DeparseParent{}) })
-	case plan.InstalledPageinspectExpr:
-		if err := ValidateInstalledPageinspect(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing pageinspect namespace")
-		}
-		return pageinspectCallSQL(n, procedure, r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), r.Identifier, func(arg expr.Expr) (string, error) { return r.SQL(ctx, arg, DeparseParent{}) })
-	case plan.InstalledAmcheckExpr:
-		if err := ValidateInstalledAmcheck(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing amcheck namespace")
-		}
-		return amcheckCallSQL(n, procedure, r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), r.Identifier, func(arg expr.Expr) (string, error) { return r.SQL(ctx, arg, DeparseParent{}) })
-	case plan.InstalledEarthExpr:
-		if err := ValidateInstalledEarth(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("missing earth function namespace")
-		}
-		return function(r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), n.Args, true)
-	case plan.InstalledCubeExpr:
-		if err := ValidateInstalledCube(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing cube function namespace")
-		}
-		return function(r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), n.Args, true)
-	case plan.InstalledSoundexExpr:
-		if err := ValidateInstalledSoundex(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing Soundex function namespace")
-		}
-		return function(r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), n.Args, true)
-	case plan.InstalledMetaphoneExpr:
-		if err := ValidateInstalledMetaphone(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing Metaphone function namespace")
-		}
-		return function(r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), n.Args, true)
-	case plan.InstalledLevenshteinExpr:
-		if err := ValidateInstalledLevenshtein(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing Levenshtein function namespace")
-		}
-		return function(r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), n.Args, true)
-	case plan.InstalledAutoincExpr:
-		if err := ValidateInstalledAutoinc(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing autoinc namespace")
-		}
-		return function(r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), nil, true)
 	case plan.InstalledXML2Expr:
 		if err := ValidateInstalledXML2(n, r.View); err != nil {
 			return "", err
@@ -1059,36 +886,6 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 		namespace, ok := r.View.Namespace(procedure.Namespace())
 		if !ok {
 			return "", fmt.Errorf("stuntgres: missing xml2 function namespace")
-		}
-		return function(r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), n.Args, true)
-	case plan.InstalledSSLInfoExpr:
-		if err := ValidateInstalledSSLInfo(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing sslinfo function namespace")
-		}
-		return function(r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), n.Children(), true)
-	case plan.InstalledUUIDOsspExpr:
-		if err := ValidateInstalledUUIDOssp(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing uuid-ossp function namespace")
-		}
-		return function(r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), n.Args, true)
-	case plan.InstalledCryptoExpr:
-		if err := ValidateInstalledCrypto(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing crypto function namespace")
 		}
 		return function(r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), n.Args, true)
 	case plan.InsertUsernameExpr:
@@ -1186,36 +983,6 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 			return "", err
 		}
 		return r.rendering(ctx, n, spec, parent)
-	case plan.InstalledEarthPointExpr:
-		procedure, err := currentEarthPointProcedure(n, r.View)
-		if err != nil {
-			return "", err
-		}
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing earth point function namespace")
-		}
-		return function(r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), n.Args[:], true)
-	case plan.InstalledCubeSpatialExpr:
-		procedure, err := currentCubeSpatialProcedure(n, r.View)
-		if err != nil {
-			return "", err
-		}
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing cube spatial function namespace")
-		}
-		return function(r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), n.Args[:], true)
-	case plan.InstalledSegIntervalExpr:
-		procedure, err := currentSegIntervalProcedure(n, r.View)
-		if err != nil {
-			return "", err
-		}
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing seg interval function namespace")
-		}
-		return function(r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), n.Args[:], true)
 	case plan.InstalledTextExpr:
 		if err := ValidateInstalledText(n, r.View); err != nil {
 			return "", err
@@ -1233,136 +1000,6 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 			args[0], args[1] = n.Dictionary, n.Arg
 		}
 		return function(r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), args, true)
-	case plan.InstalledConnectbyExpr:
-		if err := ValidateInstalledConnectby(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing connectby namespace")
-		}
-		return function(r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), n.Args, true)
-	case plan.InstalledTablefuncNormalExpr:
-		if err := ValidateInstalledTablefuncNormal(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing normal_rand namespace")
-		}
-		return function(r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), n.Args[:], true)
-	case plan.InstalledTablefuncCrosstabExpr:
-		if err := ValidateInstalledTablefuncCrosstab(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing crosstab namespace")
-		}
-		return function(r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), n.Args, true)
-	case plan.InstalledPgBuffercacheEvictionExpr:
-		if err := ValidateInstalledPgBuffercacheEviction(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing pg_buffercache eviction namespace")
-		}
-		return function(r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), n.Args, true)
-	case plan.InstalledXML2XPathTableExpr:
-		if err := ValidateInstalledXML2XPathTable(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("missing xpath_table namespace")
-		}
-		return function(r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), n.Args, true)
-	case plan.InstalledPgBuffercacheAggregateExpr:
-		if err := ValidateInstalledPgBuffercacheAggregate(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing pg_buffercache aggregate namespace")
-		}
-		return function(r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), nil, true)
-	case plan.InstalledPgBuffercacheExpr:
-		if err := ValidateInstalledPgBuffercache(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing pg_buffercache namespace")
-		}
-		return function(r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), nil, true)
-	case plan.InstalledDblinkGetPkeyExpr:
-		if err := ValidateInstalledDblinkGetPkey(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing dblink_get_pkey namespace")
-		}
-		return function(r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), []expr.Expr{n.Arg}, true)
-	case plan.InstalledPgrowlocksExpr:
-		if err := ValidateInstalledPgrowlocks(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing pgrowlocks namespace")
-		}
-		return function(r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), []expr.Expr{n.Arg}, true)
-	case plan.InstalledPgStatStatementsExpr:
-		if err := ValidateInstalledPgStatStatements(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing statement statistics namespace")
-		}
-		return function(r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), n.Children(), true)
-	case plan.InstalledPgStatStatementsResetExpr:
-		if err := ValidateInstalledPgStatStatementsReset(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing statement statistics reset namespace")
-		}
-		return pgStatStatementsResetCallSQL(n, procedure, r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), r.Identifier, child)
-	case plan.InstalledPgpArmorHeadersExpr:
-		if err := ValidateInstalledPgpArmorHeaders(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing pgp_armor_headers namespace")
-		}
-		return function(r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), []expr.Expr{n.Arg}, true)
-	case plan.InstalledVerifyHeapamExpr:
-		if err := ValidateInstalledVerifyHeapam(n, r.View); err != nil {
-			return "", err
-		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing verify_heapam namespace")
-		}
-		return function(r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), n.Args[:], true)
 	case expr.Renderable:
 		// Function nodes describe themselves; engine wrappers that embed one
 		// keep their explicit cases above.

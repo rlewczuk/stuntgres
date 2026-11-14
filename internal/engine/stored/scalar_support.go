@@ -15,7 +15,7 @@ func (r ScalarRenderer) descriptor(view catalog.Read, address ids.ObjectAddress)
 	return descriptor
 }
 
-func (r ScalarRenderer) sameRoutineDescriptor(view catalog.Read, address ids.ObjectAddress, captured *catalog.Procedure) bool {
+func (r *ScalarRenderer) sameRoutineDescriptor(view catalog.Read, address ids.ObjectAddress, captured *catalog.Procedure) bool {
 	declaration, ok := r.descriptor(view, address).(*catalog.Procedure)
 	return ok && exec.SameRoutineDeclaration(declaration, captured)
 }
