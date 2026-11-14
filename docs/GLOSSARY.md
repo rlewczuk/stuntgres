@@ -134,6 +134,9 @@ atomically.
 | **reown** | Rebind stored values or definitions to equivalent identities in another catalog, during replacement. |
 | **installed** | Provided by a created extension, as opposed to built in. An installed routine exists only while its extension does. |
 | **stock** | Shipped with the engine and available to `CREATE EXTENSION` (a stock extension), as opposed to registered by the application. |
+| **stock table** | The one list of stock extensions (`extension.Stock`): registration name, extension provider and bind family. Engine start and binding read it; no other code enumerates the stock extensions. |
+| **bind family** | The function names of the `functions` registry that bind through one stock extension's installed routines (`functions.Extension`). A stock extension has at most one. |
+| **installed form** | What the stored-definition renderers know about one installed wrapper besides its validator: captured procedure, ref, where the current procedure is read, and the wrapper's diagnostics (`stored.installedForm`). |
 
 ## Dump and Restore
 
