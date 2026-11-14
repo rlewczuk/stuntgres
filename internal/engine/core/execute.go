@@ -1,6 +1,7 @@
 package core
 
 import (
+	"context"
 	"fmt"
 
 	"stuntgres/internal/engine/analyze"
@@ -129,18 +130,46 @@ func (e *Engine) executeDataStatement(scope *StatementScope, stmt parser.Stateme
 	op := scope.Op
 	ctx := scope.executionContext()
 	e.Mu.Lock()
-	if err := scope.RefreshRelationGrantsLocked(e); err != nil {
-		e.Mu.Unlock()
-		return Result{}, err
-	}
-	if err := ctx.Err(); err != nil {
-		e.Mu.Unlock()
-		return Result{}, err
-	}
-	auth, err := scope.statementAuthorizationLocked(stmt)
+	auth, err := e.admitDataStatementLocked(scope, op, ctx, stmt)
 	if err != nil {
 		e.Mu.Unlock()
 		return Result{}, err
+	}
+	if result, handled, err := e.Statements.ExecuteLocked(e, scope, auth, stmt, count); handled {
+		return result, err
+	}
+	bound, err := e.bindDataStatementRelock(scope, op, ctx, stmt, count, importFrame, auth)
+	if err != nil {
+		e.Mu.Unlock()
+		return Result{}, err
+	}
+	if relation := view.BindingRuleRelation(bound.b); relation != nil && len(stored.RulesOf(relation)) != 0 {
+		return e.executeRuleProgramAndUnlock(scope, stmt, bound.b, bound.auth, bound.canonical, bound.candidate)
+	}
+	return e.executeBoundAndUnlock(scope, stmt, bound.b, bound.auth, bound.canonical, bound.candidate)
+}
+
+// boundDataStatement is a data statement after binding and parameter import:
+// what the rule and bound executors consume.
+type boundDataStatement struct {
+	b         analyze.Binding
+	auth      AuthorizationView
+	canonical []sqltype.Value
+	candidate Description
+}
+
+// admitDataStatementLocked refreshes the statement's relation grants and
+// captures its authorization and identity.
+func (e *Engine) admitDataStatementLocked(scope *StatementScope, op *session.Operation, ctx context.Context, stmt parser.Statement) (AuthorizationView, error) {
+	if err := scope.RefreshRelationGrantsLocked(e); err != nil {
+		return AuthorizationView{}, err
+	}
+	if err := ctx.Err(); err != nil {
+		return AuthorizationView{}, err
+	}
+	auth, err := scope.statementAuthorizationLocked(stmt)
+	if err != nil {
+		return AuthorizationView{}, err
 	}
 	scope.RoutineAuth = auth
 	// Trusted Restore insertion elevates permissions, not session identity.
@@ -149,21 +178,22 @@ func (e *Engine) executeDataStatement(scope *StatementScope, stmt parser.Stateme
 	if _, inserting := stmt.(*parser.Insert); inserting && OperationReplayOrZero(op).InsertAuthority {
 		identityAuth, err = e.AuthorizationLocked(op)
 		if err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
+			return AuthorizationView{}, err
 		}
 	}
 	if err := scope.CaptureIdentityLocked(identityAuth); err != nil {
-		e.Mu.Unlock()
-		return Result{}, err
+		return AuthorizationView{}, err
 	}
 	if err := captureEnumOperationInput(auth, &scope.Input); err != nil {
-		e.Mu.Unlock()
-		return Result{}, err
+		return AuthorizationView{}, err
 	}
-	if result, handled, err := e.Statements.ExecuteLocked(e, scope, auth, stmt, count); handled {
-		return result, err
-	}
+	return auth, nil
+}
+
+// bindDataStatementRelock binds the statement, accepts its prepared analysis
+// and imports its parameters. It releases Engine.Mu while it waits for a
+// view-write target and while parameters are imported.
+func (e *Engine) bindDataStatementRelock(scope *StatementScope, op *session.Operation, ctx context.Context, stmt parser.Statement, count int, importFrame FrameImporter, auth AuthorizationView) (boundDataStatement, error) {
 	expected := scope.Expected
 	var candidate Description
 	foldDescription := scope.Expected
@@ -174,8 +204,7 @@ func (e *Engine) executeDataStatement(scope *StatementScope, stmt parser.Stateme
 	}
 	foldPlanning, err := e.prepareFoldAttemptLocked(scope, stmt, auth, foldDescription)
 	if err != nil {
-		e.Mu.Unlock()
-		return Result{}, err
+		return boundDataStatement{}, err
 	}
 	valid := true
 	var rebindTypes map[analyze.PreparedTypeKey]analyze.TypeOccurrence
@@ -187,8 +216,7 @@ func (e *Engine) executeDataStatement(scope *StatementScope, stmt parser.Stateme
 	if expected != nil && expected.Analysis != nil {
 		path, er := e.sequenceEnvironmentLocked(auth)
 		if er != nil {
-			e.Mu.Unlock()
-			return Result{}, er
+			return boundDataStatement{}, er
 		}
 		// Evolution during a wait can invalidate captures, but admission has
 		// already fixed this attempt's identities. Never resolve them again.
@@ -209,8 +237,7 @@ func (e *Engine) executeDataStatement(scope *StatementScope, stmt parser.Stateme
 		}
 		valid, err = e.sequenceAnalysisValidLocked(auth, expected.Sequences)
 		if err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
+			return boundDataStatement{}, err
 		}
 		candidate = *expected
 		if rebindTemporals != nil {
@@ -225,14 +252,12 @@ func (e *Engine) executeDataStatement(scope *StatementScope, stmt parser.Stateme
 		}
 		regtypeValid, er := e.regtypeAnalysisValidLocked(auth, expected.Regtypes)
 		if er != nil {
-			e.Mu.Unlock()
-			return Result{}, er
+			return boundDataStatement{}, er
 		}
 		if !regtypeValid || replan {
 			projection, er := e.regtypeReanalysisLocked(auth, expected)
 			if er != nil {
-				e.Mu.Unlock()
-				return Result{}, er
+				return boundDataStatement{}, er
 			}
 			// Genuine alias invalidation remains sticky, but an unrelated
 			// replan must not mutate a valid group's publication state.
@@ -251,11 +276,10 @@ func (e *Engine) executeDataStatement(scope *StatementScope, stmt parser.Stateme
 	}
 	b, err := e.describeScoped(scope, stmt, auth, expected)
 	if err != nil {
-		e.Mu.Unlock()
 		if scope.sqlRoutine.lexical != nil && scope.sqlRoutine.lexical.Program.Invocation != proc.OrdinaryInvocation {
-			return Result{}, &proc.PLExpressionBindingError{Err: err}
+			return boundDataStatement{}, &proc.PLExpressionBindingError{Err: err}
 		}
-		return Result{}, err
+		return boundDataStatement{}, err
 	}
 	if scope.explainWrapper(stmt) {
 		scope.beginStatementStatsLocked(scope.explain.wrapper, &b, uint32(auth.State.CurrentUser.ID()))
@@ -265,8 +289,7 @@ func (e *Engine) executeDataStatement(scope *StatementScope, stmt parser.Stateme
 	if scope.sqlRoutine.terminal {
 		scope.sqlRoutine.resultPlan, err = ValidateSQLRoutineTerminal(stmt, b, scope.sqlRoutine.result, auth, scope.sqlRoutine.definition)
 		if err != nil {
-			e.Mu.Unlock()
-			return Result{}, &sqlRoutineTerminalError{err: err, definition: scope.sqlRoutine.definition, simple: sqlRoutineSimpleTerminal(stmt, b)}
+			return boundDataStatement{}, &sqlRoutineTerminalError{err: err, definition: scope.sqlRoutine.definition, simple: sqlRoutineSimpleTerminal(stmt, b)}
 		}
 	}
 	// Preserve the raw caller's capture group before attaching stored recipes.
@@ -277,29 +300,26 @@ func (e *Engine) executeDataStatement(scope *StatementScope, stmt parser.Stateme
 		w := view.ViewWriteOf(b.ViewWrite)
 		if w.Instead || w.BaseRelation.RelationKind != catalog.ViewRelation {
 			if err := scope.acquireViewWriteTarget(w); err != nil {
-				return Result{}, err
+				e.Mu.Lock()
+				return boundDataStatement{}, err
 			}
 		}
 		e.Mu.Lock()
 		auth, err = scope.statementAuthorizationLocked(stmt)
 		if err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
+			return boundDataStatement{}, err
 		}
 		scope.RoutineAuth = auth
 		if err := scope.ValidateAdmissionNamesLocked(e, auth); err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
+			return boundDataStatement{}, err
 		}
 		b.Storage = scope.LockedStorage
 		if err := e.attachViewWriteSourcesLocked(scope, &b); err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
+			return boundDataStatement{}, err
 		}
 	}
 	if err := e.attachCTEViewTargetsRelock(scope, &b, true); err != nil {
-		e.Mu.Unlock()
-		return Result{}, err
+		return boundDataStatement{}, err
 	}
 	if b.Resolvers.Regclass != nil {
 		scope.Input.Regclass = b.Resolvers.Regclass
@@ -336,16 +356,13 @@ func (e *Engine) executeDataStatement(scope *StatementScope, stmt parser.Stateme
 	}
 	scope.Input.EnumMemberSafe = b.Resolvers.EnumMemberSafe
 	if err := scope.captureFormalInputLocked(auth, b.Parameters.Types); err != nil {
-		e.Mu.Unlock()
-		return Result{}, err
+		return boundDataStatement{}, err
 	}
 	if err := scope.ValidateQuerySources(b.QuerySources); err != nil {
-		e.Mu.Unlock()
-		return Result{}, err
+		return boundDataStatement{}, err
 	}
 	if err := view.NormalizeRuleCTEsLocked(&e.Catalog.Owner, auth, stmt, &b); err != nil {
-		e.Mu.Unlock()
-		return Result{}, err
+		return boundDataStatement{}, err
 	}
 	if scope.Expected != nil {
 		var results []catalog.Column
@@ -367,23 +384,19 @@ func (e *Engine) executeDataStatement(scope *StatementScope, stmt parser.Stateme
 			results = e.explainSchemaLocked(scope.explain.options.Format)
 		}
 		if err := CheckStatementSignature(*scope.Expected, Description{Parameters: b.Parameters, Results: results, CatalogOwner: auth.Catalog.Owner(), CatalogEpoch: auth.Catalog.Epoch()}); err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
+			return boundDataStatement{}, err
 		}
 		if err = sequence.PinReplacement(auth.Catalog.Epoch(), auth.Session.SessionToken, scope.Expected.Sequences, callerSequences); err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
+			return boundDataStatement{}, err
 		}
 		if !valid || scope.Expected.Regtypes != nil && candidate.Regtypes == nil {
 			analysis, er := e.sequenceAnalysisLocked(auth, callerSequences)
 			if er != nil {
-				e.Mu.Unlock()
-				return Result{}, er
+				return boundDataStatement{}, er
 			}
 			regtypes, er := e.regtypeAnalysisLocked(auth, callerRegtypes)
 			if er != nil {
-				e.Mu.Unlock()
-				return Result{}, er
+				return boundDataStatement{}, er
 			}
 			var prepared *Analysis
 			preparable := false
@@ -392,8 +405,7 @@ func (e *Engine) executeDataStatement(scope *StatementScope, stmt parser.Stateme
 				if preparable {
 					prepared, er = e.preparedAnalysisLocked(scope, auth, b)
 					if er != nil {
-						e.Mu.Unlock()
-						return Result{}, er
+						return boundDataStatement{}, er
 					}
 				}
 			}
@@ -406,8 +418,7 @@ func (e *Engine) executeDataStatement(scope *StatementScope, stmt parser.Stateme
 				refreshed = &next
 			}
 			if er := scope.Expected.AcceptAnalysis(ctx, analysis, regtypes, refreshed); er != nil {
-				e.Mu.Unlock()
-				return Result{}, er
+				return boundDataStatement{}, er
 			}
 		}
 	}
@@ -417,8 +428,7 @@ func (e *Engine) executeDataStatement(scope *StatementScope, stmt parser.Stateme
 		// that must remain unchanged during unlocked fold planning.
 		foldPlanning.Environment.Path, err = e.sequenceEnvironmentLocked(auth)
 		if err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
+			return boundDataStatement{}, err
 		}
 		foldPlanning.Environment.Namespace = auth.Catalog.State().NamespaceGeneration()
 		if foldPlanning.Portal {
@@ -426,8 +436,7 @@ func (e *Engine) executeDataStatement(scope *StatementScope, stmt parser.Stateme
 		}
 	}
 	if count != b.Parameters.Count {
-		e.Mu.Unlock()
-		return Result{}, fmt.Errorf("stuntgres: got %d arguments, want %d", count, b.Parameters.Count)
+		return boundDataStatement{}, fmt.Errorf("stuntgres: got %d arguments, want %d", count, b.Parameters.Count)
 	}
 	canonical := make([]sqltype.Value, count)
 	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx, Parameters: canonical, Host: HostOf(scope), Catalog: auth.Catalog, Input: scope.Input, Output: scope.Output}}
@@ -442,8 +451,7 @@ func (e *Engine) executeDataStatement(scope *StatementScope, stmt parser.Stateme
 	}
 	if count != 0 || scope.protocolOrZero().bind != nil {
 		if importFrame == nil {
-			e.Mu.Unlock()
-			return Result{}, fmt.Errorf("stuntgres: missing parameter importer")
+			return boundDataStatement{}, fmt.Errorf("stuntgres: missing parameter importer")
 		}
 		// Complete each parameter/member input before decoding the next one.
 		// CHECK recipes use this captured authority and run without Engine.mu.
@@ -455,27 +463,22 @@ func (e *Engine) executeDataStatement(scope *StatementScope, stmt parser.Stateme
 		evaluation.Context = ctx
 		e.Mu.Lock()
 		if err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
+			return boundDataStatement{}, err
 		}
 		if err = scope.ValidateLockedRelation(e); err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
+			return boundDataStatement{}, err
 		}
 		auth, err = scope.statementAuthorizationLocked(stmt)
 		if err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
+			return boundDataStatement{}, err
 		}
 		scope.RoutineAuth = auth
 		if err := typedef.ValidateCapturedInputBinding(captured, auth.Catalog, b.Dependencies); err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
+			return boundDataStatement{}, err
 		}
 		for i, v := range canonical {
 			if v.Type() != b.Parameters.Types[i].Type {
-				e.Mu.Unlock()
-				return Result{}, fmt.Errorf("stuntgres: invalid parameter frame")
+				return boundDataStatement{}, fmt.Errorf("stuntgres: invalid parameter frame")
 			}
 		}
 	}
@@ -497,22 +500,16 @@ func (e *Engine) executeDataStatement(scope *StatementScope, stmt parser.Stateme
 			// and target/source authority before rejecting that capability,
 			// without demanding arbiters, defaults or routed row effects.
 			if err := analyze.CheckBinding(auth, b, stmt); err != nil {
-				e.Mu.Unlock()
-				return Result{}, err
+				return boundDataStatement{}, err
 			}
 			read := partition.CaptureCatalog(auth.Catalog, scope.PartitionRelations, scope.PendingDetachSnapshot())
 			if err := CheckPublicationAdmission(read, view.PhysicalBinding(b).Relation, stmt); err != nil {
-				e.Mu.Unlock()
-				return Result{}, err
+				return boundDataStatement{}, err
 			}
-			e.Mu.Unlock()
-			return Result{}, boundary
+			return boundDataStatement{}, boundary
 		}
 	}
-	if relation := view.BindingRuleRelation(b); relation != nil && len(stored.RulesOf(relation)) != 0 {
-		return e.executeRuleProgramAndUnlock(scope, stmt, b, auth, canonical, candidate)
-	}
-	return e.executeBoundAndUnlock(scope, stmt, b, auth, canonical, candidate)
+	return boundDataStatement{b: b, auth: auth, canonical: canonical, candidate: candidate}, nil
 }
 
 // The caller owns Engine.mu. Every return releases it. Rule programs reuse this
