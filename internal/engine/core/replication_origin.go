@@ -152,8 +152,8 @@ func (e *Engine) releaseReplicationOriginsLocked(ref ids.TxRef) {
 func releaseReplicationOrigins(t *session.TransactionOwner) {
 	e := EngineOf(t.Session)
 	e.Mu.Lock()
+	defer e.Mu.Unlock()
 	e.releaseReplicationOriginsLocked(t.Ref)
-	e.Mu.Unlock()
 }
 
 func (e *Engine) prepareReplicationOriginsLocked(ref ids.TxRef, prepared bool) {

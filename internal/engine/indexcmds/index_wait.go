@@ -23,8 +23,8 @@ func admitIndexBuildWaitLocked(e *core.Engine, index ids.ObjectAddress, owner id
 
 func clearIndexBuildWait(e *core.Engine, index ids.ObjectAddress, owner ids.TxRef, kind index.BuildWaitKind) {
 	e.Mu.Lock()
+	defer e.Mu.Unlock()
 	e.IndexWaits.ClearLocked(index, owner, kind)
-	e.Mu.Unlock()
 }
 
 func waitIndexWriters(s *core.StatementScope, idx ids.ObjectAddress) error {

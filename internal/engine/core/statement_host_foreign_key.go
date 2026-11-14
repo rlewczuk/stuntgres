@@ -70,9 +70,9 @@ func (h *statementHost) RecaptureAuthority(a dml.Authority) dml.Authority {
 	e := s.Engine()
 	auth := *foreignAuthorizationOf(a)
 	e.Mu.Lock()
+	defer e.Mu.Unlock()
 	auth.Catalog = e.PrivateCatalogLocked(s.PendingCatalog())
 	auth.Recapture(auth.Catalog)
-	e.Mu.Unlock()
 	return &auth
 }
 
@@ -84,9 +84,9 @@ func (h *statementHost) ForeignKeyAuthority() (dml.Authority, error) {
 	}
 	e := s.Engine()
 	e.Mu.Lock()
+	defer e.Mu.Unlock()
 	auth.Catalog = e.PrivateCatalogLocked(s.PendingCatalog())
 	auth.Recapture(auth.Catalog)
-	e.Mu.Unlock()
 	return &auth, nil
 }
 

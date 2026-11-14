@@ -246,6 +246,6 @@ func (s *StatementScope) releaseSlotsAfterError() {
 		return
 	}
 	e.Mu.Lock()
+	defer e.Mu.Unlock()
 	e.releaseSessionSlotsLocked(s.Op.Session.Token())
-	e.Mu.Unlock()
 }

@@ -50,6 +50,6 @@ func vacuumProgressLocked(e *core.Engine, s *core.StatementScope, progress table
 
 func endVacuumProgress(e *core.Engine, ref ids.TxRef) {
 	e.Mu.Lock()
+	defer e.Mu.Unlock()
 	delete(e.VacuumProgress, ref)
-	e.Mu.Unlock()
 }

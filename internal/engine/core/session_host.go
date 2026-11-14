@@ -37,6 +37,7 @@ func (h *sessionHost) DrainStatistics(s *session.Session) {
 		return
 	}
 	e.Mu.Lock()
+	defer e.Mu.Unlock()
 	e.sessionMu.Lock()
 	registered := e.sessions[token] == s
 	e.sessionMu.Unlock()
@@ -54,7 +55,6 @@ func (h *sessionHost) DrainStatistics(s *session.Session) {
 			}
 		}
 	}
-	e.Mu.Unlock()
 }
 
 func (h *sessionHost) Unregister(token ids.SessionToken, s *session.Session) {

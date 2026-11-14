@@ -78,6 +78,6 @@ func (e *Engine) EndLockOwner(ticket *lock.Ticket) {
 
 func (e *Engine) removeExclusionOwner(ticket *lock.Ticket) {
 	e.Mu.Lock()
+	defer e.Mu.Unlock()
 	e.Exclusions.RemoveLocked(ticket)
-	e.Mu.Unlock()
 }

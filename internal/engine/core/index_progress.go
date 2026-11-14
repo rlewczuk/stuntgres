@@ -63,13 +63,13 @@ func (s *StatementScope) endIndexProgress(p *indexProgress) {
 	}
 	e := s.Engine()
 	e.Mu.Lock()
+	defer e.Mu.Unlock()
 	if e.Cluster.indexProgress[p.session] == p {
 		delete(e.Cluster.indexProgress, p.session)
 	}
 	if s.indexProgress == p {
 		s.indexProgress = nil
 	}
-	e.Mu.Unlock()
 }
 
 func (p *indexProgress) ScanStart(n int, method catalog.IndexMethod) {

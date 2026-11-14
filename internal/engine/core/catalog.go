@@ -449,13 +449,12 @@ func (e *Engine) normalizeCatalogStage(ctx context.Context, s *CatalogStage) err
 		break
 	}
 	e.Mu.Lock()
+	defer e.Mu.Unlock()
 	for _, update := range ginUpdates {
 		if err := ctx.Err(); err != nil {
-			e.Mu.Unlock()
 			return err
 		}
 		if e.StageRead(s).Get(update.Source.Address()) != update.Source {
-			e.Mu.Unlock()
 			return catalog.Conflict{}
 		}
 		next := *update.Target
@@ -465,16 +464,13 @@ func (e *Engine) normalizeCatalogStage(ctx context.Context, s *CatalogStage) err
 			err = s.Replace(&next)
 		}
 		if err != nil {
-			e.Mu.Unlock()
 			return err
 		}
 	}
 	if err := view.SynchronizeTriggersLocked(&s.Candidate, func() catalog.Read { return e.StageRead(s) }, &e.Catalog, s.TriggerReplacement); err != nil {
-		e.Mu.Unlock()
 		return err
 	}
 	if err := s.validateRoleCandidate(e.sessionRolesLocked(s.AuthSession)); err != nil {
-		e.Mu.Unlock()
 		return err
 	}
 	// Only a replaced generation can leave consumers on its old descriptor.
@@ -488,45 +484,36 @@ func (e *Engine) normalizeCatalogStage(ctx context.Context, s *CatalogStage) err
 		old, _ := s.Base.Type(address)
 		if old != nil && old.SQLType != typ.SQLType {
 			if err := e.ReownStagedTypeGenerationsLocked(s); err != nil {
-				e.Mu.Unlock()
 				return err
 			}
 			break
 		}
 	}
 	if !e.storageReadsValidLocked(s) {
-		e.Mu.Unlock()
 		return catalog.Conflict{}
 	}
 	if err := s.validateIndexMaintenance(e.StageCatalogBaseLocked(s)); err != nil {
-		e.Mu.Unlock()
 		return err
 	}
 	if err := e.EvolveStageIndexesLocked(s, ids.ObjectAddress{}, nil); err != nil {
-		e.Mu.Unlock()
 		return err
 	}
 	if err := s.MarkIndexHistoryLocked(e.Catalog.RevisionLocked, s.Replace); err != nil {
-		e.Mu.Unlock()
 		return err
 	}
 	if err := s.MarkSubclassHistoryLocked(e.Catalog.RevisionLocked, s.Replace); err != nil {
-		e.Mu.Unlock()
 		return err
 	}
 	for address, shape := range s.RowShapes {
 		if !shape.Matches(e.StageStorageLocked(s, address)) {
-			e.Mu.Unlock()
 			return catalog.Conflict{}
 		}
 	}
 	if r := s.MaterializedOrZero().Replacement; r != nil {
 		if err := s.materializedReplacementCurrent(e.StageCatalogBaseLocked(s), e.StageStorageLocked(s, r.Original.Address())); err != nil {
-			e.Mu.Unlock()
 			return err
 		}
 	}
-	e.Mu.Unlock()
 	return nil
 }
 
@@ -556,9 +543,9 @@ func (e *Engine) validateCatalogDescriptor(s *CatalogStage, read catalog.Read, d
 		return err
 	}
 	e.Mu.Lock()
+	defer e.Mu.Unlock()
 	roles := e.sessionRolesLocked(s.AuthSession)
 	err := access.ValidateACL(s.roleRead(roles, read), d)
-	e.Mu.Unlock()
 	return err
 }
 

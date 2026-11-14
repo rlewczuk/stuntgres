@@ -20,10 +20,10 @@ func syncCharacteristics(t *session.TransactionOwner) {
 	settings.Mu.Unlock()
 	e := EngineOf(t.Session)
 	e.Mu.Lock()
+	defer e.Mu.Unlock()
 	if !t.SnapshotSet && (t.State == session.TxActive || t.State == session.TxImplicit) {
 		e.enrollSerializableLocked(t.Ref, t.Isolation)
 	}
-	e.Mu.Unlock()
 }
 func assignModes(t *session.TransactionOwner, modes []parser.TransactionMode) error {
 	if err := t.AssignModes(modes); err != nil {

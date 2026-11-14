@@ -47,13 +47,13 @@ func (p *AnalyzeProgress) End() {
 	s := p.scope
 	e := s.Engine()
 	e.Mu.Lock()
+	defer e.Mu.Unlock()
 	if e.Cluster.analyzeProgress[p.session] == p {
 		delete(e.Cluster.analyzeProgress, p.session)
 	}
 	if s.analyzeProgress == p {
 		s.analyzeProgress = nil
 	}
-	e.Mu.Unlock()
 }
 
 func (p *AnalyzeProgress) Phase(phase string) {

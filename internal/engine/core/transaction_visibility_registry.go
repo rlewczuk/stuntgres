@@ -57,8 +57,8 @@ func (e *Engine) endStatementVisibility(ref ids.TxRef, stable bool) {
 		return
 	}
 	e.Mu.Lock()
+	defer e.Mu.Unlock()
 	e.Visibility.DropSnapshotLocked(ref)
-	e.Mu.Unlock()
 }
 
 // AssignTransactionXIDLocked assigns the current transaction, including actual

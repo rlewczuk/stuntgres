@@ -28,12 +28,12 @@ func (s *StatementScope) beginCopyProgress(relation ids.OID, from bool) *copyPro
 		p.command = "COPY FROM"
 	}
 	e.Mu.Lock()
+	defer e.Mu.Unlock()
 	if e.Cluster.copyProgress == nil {
 		e.Cluster.copyProgress = make(map[ids.SessionID]*copyProgress)
 	}
 	e.Cluster.copyProgress[p.session] = p
 	s.copyProgress = p
-	e.Mu.Unlock()
 	return p
 }
 
@@ -43,13 +43,13 @@ func (s *StatementScope) endCopyProgress(p *copyProgress) {
 	}
 	e := s.Engine()
 	e.Mu.Lock()
+	defer e.Mu.Unlock()
 	if e.Cluster.copyProgress[p.session] == p {
 		delete(e.Cluster.copyProgress, p.session)
 	}
 	if s.copyProgress == p {
 		s.copyProgress = nil
 	}
-	e.Mu.Unlock()
 }
 func (p *copyProgress) completeRow() { p.tuples.Processed.Add(1) }
 

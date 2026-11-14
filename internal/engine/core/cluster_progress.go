@@ -51,10 +51,10 @@ func (s *StatementScope) BeginClusterProgressLocked(relation ids.ObjectAddress, 
 // replacement target or a command admitted after catalog Reset/Restore.
 func (e *Engine) EndClusterProgress(ref ids.TxRef, p *ClusterProgress) {
 	e.Mu.Lock()
+	defer e.Mu.Unlock()
 	if e.ClusterProgress[ref] == p {
 		delete(e.ClusterProgress, ref)
 	}
-	e.Mu.Unlock()
 }
 
 func (p *ClusterProgress) SetPhase(phase string) {
