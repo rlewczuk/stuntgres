@@ -699,121 +699,16 @@ func (e *Engine) PublishPreparedCatalog(op *session.Operation, scope *StatementS
 	var postgresCleanup []remote.PostgresCleanup
 	for {
 		e.Mu.Lock()
-		if s.Lifecycle != catalogValidated {
-			e.Mu.Unlock()
-			return ChangeSet{}, fmt.Errorf("stuntgres: invalid catalog publication")
+		in, failure := e.capturePublishInputsLocked(op, scope, p, token)
+		e.Mu.Unlock()
+		if failure != nil {
+			return ChangeSet{}, failure
 		}
-		if scope != nil {
-			if err := scope.CheckPendingRelationDrops(s); err != nil {
-				e.Mu.Unlock()
-				return ChangeSet{}, err
-			}
-		}
-		current := e.Catalog.State
-		if scope != nil {
-			if err := scope.validateSepgsqlObservations(current); err != nil {
-				e.Mu.Unlock()
-				return ChangeSet{}, err
-			}
-		}
-		if err := s.DefaultPreflight(current); err != nil {
-			e.Mu.Unlock()
-			return ChangeSet{}, err
-		}
-		currentStorage := e.Storage.Relations
-		if p.epoch != current.Epoch() || token.Epoch != current.Epoch() {
-			e.Mu.Unlock()
-			return ChangeSet{}, ids.ErrCatalogReplaced
-		}
-		if err := s.validateIndexMaintenance(current); err != nil {
-			e.Mu.Unlock()
-			return ChangeSet{}, err
-		}
-		if !e.Storage.IndexRootsCurrent(s.domainAlter.AlteredIndexRoots()) {
-			e.Mu.Unlock()
-			return ChangeSet{}, catalog.Conflict{}
-		}
-		if fence := s.domainAlter.ValidationFence(); fence != nil && !fence.Current(e.Catalog.Read(current), currentStorage) {
-			e.Mu.Unlock()
-			return ChangeSet{}, catalog.Conflict{}
-		}
-		if !table.TypedObservationValid(s.Typed, e.Catalog.Read(current)) {
-			e.Mu.Unlock()
-			return ChangeSet{}, catalog.Conflict{}
-		}
-		if !s.AccessMethodsCurrent(e.Catalog.Read(current)) {
-			e.Mu.Unlock()
-			return ChangeSet{}, catalog.Conflict{}
-		}
-		if !s.DomainBasesCurrent(current, s.DomainBases, s.terminalCleanup) {
-			e.Mu.Unlock()
-			return ChangeSet{}, catalog.Conflict{}
-		}
-		for _, source := range s.definitionSources {
-			if current.Get(source.Address()) != source {
-				e.Mu.Unlock()
-				return ChangeSet{}, catalog.Conflict{}
-			}
-		}
-		if err := s.validateLikeSources(e.Catalog.Read(current)); err != nil {
-			e.Mu.Unlock()
-			return ChangeSet{}, err
-		}
-		for _, source := range s.QuerySources {
-			if !view.MaterializedSourceCurrent(s.MaterializedOrZero().SourceView, source, current, currentStorage[source.Address()]) {
-				e.Mu.Unlock()
-				return ChangeSet{}, catalog.Conflict{}
-			}
-		}
-		if !s.DescriptorsCurrent(current, e.Catalog.Domain) || !extensionMaterializedViewsCurrent(s, current) {
-			e.Mu.Unlock()
-			return ChangeSet{}, catalog.Conflict{}
-		}
-		if !e.storageReadsValidLocked(s) {
-			e.Mu.Unlock()
-			return ChangeSet{}, catalog.Conflict{}
-		}
-		for a, shape := range s.RowShapes {
-			if !shape.MatchesWithEnds(currentStorage[a]) {
-				e.Mu.Unlock()
-				return ChangeSet{}, catalog.Conflict{}
-			}
-		}
-		if r := s.MaterializedOrZero().Replacement; r != nil {
-			if err := s.materializedReplacementCurrent(current, currentStorage[r.Original.Address()]); err != nil {
-				e.Mu.Unlock()
-				return ChangeSet{}, err
-			}
-		}
-		stageIndexes := s.IndexesOrZero()
-		if !index.RoutineSourcesMatch(stageIndexes.Candidates, e.Catalog.Current(), e.Storage.IndexRoots, e.Storage.Relations) {
-			e.Mu.Unlock()
-			return ChangeSet{}, catalog.Conflict{}
-		}
-		if !index.CandidatesMatch(stageIndexes.Candidates, &s.Candidate, current, func(parent ids.ObjectAddress) *storage.Relation {
-			if shape, changed := s.RowShapes[parent]; changed {
-				return shape.Replacement
-			}
-			if initial := s.initialTables[parent]; initial != nil {
-				return initial
-			}
-			return currentStorage[parent]
-		}) {
-			e.Mu.Unlock()
-			return ChangeSet{}, catalog.Conflict{}
-		}
-		indexStores := index.CaptureStagedIndexStores(currentStorage, current, &s.Candidate)
-		indexPredecessors := e.Storage.IndexRoots
+		current, currentStorage, stageIndexes, indexStores, indexPredecessors := in.current, in.currentStorage, in.stageIndexes, in.indexStores, in.indexPredecessors
 		var disclosure *AuthorizationView
 		if op != nil {
-			auth, authErr := e.AuthorizationLocked(op)
-			if authErr != nil {
-				e.Mu.Unlock()
-				return ChangeSet{}, authErr
-			}
-			disclosure = &auth
+			disclosure = &in.disclosure
 		}
-		e.Mu.Unlock()
 		next := s.ApplyTo(current)
 		published := s.storagePublish()
 		relations := published.CandidateRelations(currentStorage, &s.Candidate)
@@ -1106,6 +1001,118 @@ func (e *Engine) PublishPreparedCatalog(op *session.Operation, scope *StatementS
 		}
 		return changes, nil
 	}
+}
+
+// catalogPublishInputs is what the first publication window captures for the
+// unlocked build: the roots every later fence compares with.
+type catalogPublishInputs struct {
+	current           *catalog.State
+	currentStorage    map[ids.ObjectAddress]*storage.Relation
+	stageIndexes      index.Stage
+	indexStores       map[ids.ObjectAddress]*storage.Relation
+	indexPredecessors map[ids.ObjectAddress]*storage.IndexRoot
+	disclosure        AuthorizationView
+}
+
+// capturePublishInputsLocked rechecks every fence of a validated stage against
+// the current catalog and storage and captures the roots the unlocked build
+// starts from. It leaves the committed roots unchanged.
+func (e *Engine) capturePublishInputsLocked(op *session.Operation, scope *StatementScope, p *PreparedCatalogPublish, token PublishToken) (catalogPublishInputs, error) {
+	s := p.stage
+	if s.Lifecycle != catalogValidated {
+		return catalogPublishInputs{}, fmt.Errorf("stuntgres: invalid catalog publication")
+	}
+	if scope != nil {
+		if err := scope.CheckPendingRelationDrops(s); err != nil {
+			return catalogPublishInputs{}, err
+		}
+	}
+	current := e.Catalog.State
+	if scope != nil {
+		if err := scope.validateSepgsqlObservations(current); err != nil {
+			return catalogPublishInputs{}, err
+		}
+	}
+	if err := s.DefaultPreflight(current); err != nil {
+		return catalogPublishInputs{}, err
+	}
+	currentStorage := e.Storage.Relations
+	if p.epoch != current.Epoch() || token.Epoch != current.Epoch() {
+		return catalogPublishInputs{}, ids.ErrCatalogReplaced
+	}
+	if err := s.validateIndexMaintenance(current); err != nil {
+		return catalogPublishInputs{}, err
+	}
+	if !e.Storage.IndexRootsCurrent(s.domainAlter.AlteredIndexRoots()) {
+		return catalogPublishInputs{}, catalog.Conflict{}
+	}
+	if fence := s.domainAlter.ValidationFence(); fence != nil && !fence.Current(e.Catalog.Read(current), currentStorage) {
+		return catalogPublishInputs{}, catalog.Conflict{}
+	}
+	if !table.TypedObservationValid(s.Typed, e.Catalog.Read(current)) {
+		return catalogPublishInputs{}, catalog.Conflict{}
+	}
+	if !s.AccessMethodsCurrent(e.Catalog.Read(current)) {
+		return catalogPublishInputs{}, catalog.Conflict{}
+	}
+	if !s.DomainBasesCurrent(current, s.DomainBases, s.terminalCleanup) {
+		return catalogPublishInputs{}, catalog.Conflict{}
+	}
+	for _, source := range s.definitionSources {
+		if current.Get(source.Address()) != source {
+			return catalogPublishInputs{}, catalog.Conflict{}
+		}
+	}
+	if err := s.validateLikeSources(e.Catalog.Read(current)); err != nil {
+		return catalogPublishInputs{}, err
+	}
+	for _, source := range s.QuerySources {
+		if !view.MaterializedSourceCurrent(s.MaterializedOrZero().SourceView, source, current, currentStorage[source.Address()]) {
+			return catalogPublishInputs{}, catalog.Conflict{}
+		}
+	}
+	if !s.DescriptorsCurrent(current, e.Catalog.Domain) || !extensionMaterializedViewsCurrent(s, current) {
+		return catalogPublishInputs{}, catalog.Conflict{}
+	}
+	if !e.storageReadsValidLocked(s) {
+		return catalogPublishInputs{}, catalog.Conflict{}
+	}
+	for a, shape := range s.RowShapes {
+		if !shape.MatchesWithEnds(currentStorage[a]) {
+			return catalogPublishInputs{}, catalog.Conflict{}
+		}
+	}
+	if r := s.MaterializedOrZero().Replacement; r != nil {
+		if err := s.materializedReplacementCurrent(current, currentStorage[r.Original.Address()]); err != nil {
+			return catalogPublishInputs{}, err
+		}
+	}
+	stageIndexes := s.IndexesOrZero()
+	if !index.RoutineSourcesMatch(stageIndexes.Candidates, e.Catalog.Current(), e.Storage.IndexRoots, e.Storage.Relations) {
+		return catalogPublishInputs{}, catalog.Conflict{}
+	}
+	if !index.CandidatesMatch(stageIndexes.Candidates, &s.Candidate, current, func(parent ids.ObjectAddress) *storage.Relation {
+		if shape, changed := s.RowShapes[parent]; changed {
+			return shape.Replacement
+		}
+		if initial := s.initialTables[parent]; initial != nil {
+			return initial
+		}
+		return currentStorage[parent]
+	}) {
+		return catalogPublishInputs{}, catalog.Conflict{}
+	}
+	indexStores := index.CaptureStagedIndexStores(currentStorage, current, &s.Candidate)
+	indexPredecessors := e.Storage.IndexRoots
+	var disclosure AuthorizationView
+	if op != nil {
+		auth, authErr := e.AuthorizationLocked(op)
+		if authErr != nil {
+			return catalogPublishInputs{}, authErr
+		}
+		disclosure = auth
+	}
+	return catalogPublishInputs{current: current, currentStorage: currentStorage, stageIndexes: stageIndexes, indexStores: indexStores, indexPredecessors: indexPredecessors, disclosure: disclosure}, nil
 }
 
 // extensionMaterializedViewsCurrent rechecks every removed extension at the
