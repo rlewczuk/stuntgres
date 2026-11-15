@@ -321,7 +321,7 @@ func (s *StatementScope) copyProtocol(syntax *parser.Copy, source io.Reader, des
 			defer s.InsertReturning.Rows.Close()
 		}
 	}
-	state := &dml.CopyFromState{Options: options, Predicate: b.Predicate, Progress: &s.copyProgress.tuples}
+	state := &dml.CopyFromState{Options: options, Predicate: b.Predicate, Progress: &s.progress.copying.tuples}
 	if e.Sepgsql != nil {
 		state.InputIO = &evaluation
 		defer func() { state.InputIO = nil }()
@@ -374,7 +374,7 @@ func (s *StatementScope) copyProtocol(syntax *parser.Copy, source io.Reader, des
 		}
 		rowByRow := s.needsAfterRow(b.Ref, b.Relation, stored.TriggerInsert)
 		accept := func(actual []sqltype.Value) error {
-			s.copyProgress.tuples.Processed.Add(1)
+			s.progress.copying.tuples.Processed.Add(1)
 			if rowByRow {
 				return h.AfterRow(dml.BeforeRow{Relation: b.Ref, Event: dml.BeforeInsert, New: actual})
 			}

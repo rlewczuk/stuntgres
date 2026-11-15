@@ -219,6 +219,33 @@ type statementOutcome struct {
 	topLevel      bool // Admitted client statement: its error is PostgreSQL's top-level ERROR.
 }
 
+// rowSecurityAdmission is the row-level-security admission state of a
+// statement: the policy expansion path and the admitted policy programs.
+type rowSecurityAdmission struct {
+	active      []ids.ObjectAddress   // Active policy expansion path, not an occurrence cache.
+	programs    []*rowSecurityProgram // Owns runtime plus original selected admission identities.
+	depth       int                   // Whole target/source admission, including recursive policies.
+	importWaits uint64                // Scope-monotonic actual policy-source waits, never row work.
+}
+
+// progressViews are the pg_stat_progress_* entries this statement owns.
+type progressViews struct {
+	copying   *copyProgress // Finish-owned COPY lifetime, before transaction publication.
+	indexing  *indexProgress
+	analyzing *AnalyzeProgress
+}
+
+// executionContexts are the contexts derived from the operation's context for
+// the running command: the aggregate gate, the context of the invocation
+// scoped under it, and the COPY input projection retired at Finish.
+type executionContexts struct {
+	gateOnce        sync.Once
+	gate            chan struct{}
+	invocation      context.Context // Scoped under run.gate; inherited by nested commands.
+	copyInputRaw    context.Context // Only actual session-owned standard effective children.
+	copyInputActive context.Context // Invocation-private projection, retired at Finish.
+}
+
 // StatementScope serializes one session's statement, from parsing through Finish.
 // Binding uses current resolution metadata; data consumers explicitly acquire a
 // policy-selected committed view. Writes stage effects here, never in storage.
@@ -227,30 +254,21 @@ type StatementScope struct {
 	pendingState
 	explain                   *explainExecution
 	explainAdmission          *explainAdmission
-	aggregateGateOnce         sync.Once
-	aggregateGate             chan struct{}
-	invocationContext         context.Context // Scoped under aggregateGate; inherited by nested commands.
-	copyInputRaw              context.Context // Only actual session-owned standard effective children.
-	copyInputActive           context.Context // Invocation-private projection, retired at Finish.
+	run                       executionContexts
 	self                      *StatementScope
 	statsFunction             *statsFunctionFrame
 	autoExplainNoticeContexts map[int]sqlstate.Error
 	statsPopulation           statistics.Ledger
 	Owner                     *session.TransactionOwner
 	Op                        *session.Operation
-	RowSecurity               bool                  // Immutable effective setting for this admitted statement.
-	rlsActive                 []ids.ObjectAddress   // Active policy expansion path, not an occurrence cache.
-	rlsPrograms               []*rowSecurityProgram // Owns runtime plus original selected admission identities.
-	rlsAdmissionDepth         int                   // Whole target/source admission, including recursive policies.
-	catalogKeep               *catalogrt.KeepQuery  // Current occurrence-owned root during metadata admission or SELECT capture.
-	rlsImportWaits            uint64                // Scope-monotonic actual policy-source waits, never row work.
+	RowSecurity               bool // Immutable effective setting for this admitted statement.
+	rls                       rowSecurityAdmission
+	catalogKeep               *catalogrt.KeepQuery // Current occurrence-owned root during metadata admission or SELECT capture.
 	Stage                     WriteStage
 	logicalRelations          logicalRelationCache
 	Finished                  bool
 	ReplacementRead           bool
-	copyProgress              *copyProgress // Finish-owned COPY lifetime, before transaction publication.
-	indexProgress             *indexProgress
-	analyzeProgress           *AnalyzeProgress
+	progress                  progressViews
 	outcome                   statementOutcome
 	LockTicket                *lock.Ticket
 	tupleAdmissions           map[tupleIdentity]lock.Resource

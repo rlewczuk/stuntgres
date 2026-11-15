@@ -117,8 +117,8 @@ func (s *StatementScope) acquireBoundViewRelationModes(refs []ids.ObjectRef, mod
 		request, err := e.Locks.StartAcquire(s.Op.Context(), s.LockTicket, lock.Resource{ObjectRef: ref}, mode, policy)
 		if request != nil {
 			s.admissionWaited = true
-			if len(s.rlsActive) != 0 {
-				s.rlsImportWaits++
+			if len(s.rls.active) != 0 {
+				s.rls.importWaits++
 			}
 			if s.ReplacementRead {
 				e.ReplacementMu.RUnlock()

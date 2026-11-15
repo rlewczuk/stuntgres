@@ -88,7 +88,7 @@ func (s *StatementScope) rotatePLTransaction(commit, chain bool) error {
 		if err := s.finishForeignModifications(nil); err != nil {
 			return err
 		}
-		for _, program := range s.rlsPrograms {
+		for _, program := range s.rls.programs {
 			if err := program.FinishSources(nil); err != nil {
 				return err
 			}
@@ -149,10 +149,10 @@ func (s *StatementScope) rotatePLTransaction(commit, chain bool) error {
 }
 
 func (s *StatementScope) resetPLSegment() {
-	for _, program := range s.rlsPrograms {
+	for _, program := range s.rls.programs {
 		program.Close()
 	}
-	s.rlsPrograms, s.rlsActive = nil, nil
+	s.rls.programs, s.rls.active = nil, nil
 	s.Input, s.Output = s.Op.EffectiveSettings().Presentation()
 	s.Input.XMLInput = session.XMLInput{Op: s.Op}
 	s.installSQLRoutineScratch(s.rebaseRoutineScratch(s.sqlRoutineScratch()))

@@ -34,7 +34,7 @@ func (s *StatementScope) BeginAnalyzeProgressLocked(relation ids.ObjectAddress) 
 		e.Cluster.analyzeProgress = make(map[ids.SessionID]*AnalyzeProgress)
 	}
 	e.Cluster.analyzeProgress[p.session] = p
-	s.analyzeProgress = p
+	s.progress.analyzing = p
 	return p
 }
 
@@ -51,8 +51,8 @@ func (p *AnalyzeProgress) End() {
 	if e.Cluster.analyzeProgress[p.session] == p {
 		delete(e.Cluster.analyzeProgress, p.session)
 	}
-	if s.analyzeProgress == p {
-		s.analyzeProgress = nil
+	if s.progress.analyzing == p {
+		s.progress.analyzing = nil
 	}
 }
 

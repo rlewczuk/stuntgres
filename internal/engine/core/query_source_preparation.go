@@ -244,7 +244,7 @@ func (e *Engine) materializePolicySourcesLocked(s *StatementScope) error {
 			return err
 		}
 	}
-	for _, program := range s.rlsPrograms {
+	for _, program := range s.rls.programs {
 		for i := range program.sources {
 			pending := &program.sources[i]
 			if pending.sources == nil {

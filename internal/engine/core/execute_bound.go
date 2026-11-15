@@ -389,7 +389,7 @@ func (e *Engine) executeBoundCommandAndUnlock(scope *StatementScope, stmt parser
 	}
 	// Preserve the already-checked logical authority before physical lowering.
 	// Nested command activation restores this pointer, not historical ACLs.
-	execution := preparedCommandExecution{binding: b, auth: auth, syntax: stmt, policyWaits: scope.rlsImportWaits, authority: scope.authority}
+	execution := preparedCommandExecution{binding: b, auth: auth, syntax: stmt, policyWaits: scope.rls.importWaits, authority: scope.authority}
 	previousRLSCommand := scope.rlsCommand
 	scope.rlsCommand = &execution
 	defer func() { scope.rlsCommand = previousRLSCommand }()

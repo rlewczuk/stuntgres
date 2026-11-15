@@ -46,8 +46,8 @@ func ScopeOf(host exec.Host) *StatementScope {
 func (h *statementHost) scope() *StatementScope { return (*StatementScope)(h) }
 
 func (s *StatementScope) executionContext() context.Context {
-	if s.invocationContext != nil {
-		return s.invocationContext
+	if s.run.invocation != nil {
+		return s.run.invocation
 	}
 	return s.Op.Context()
 }
@@ -60,11 +60,11 @@ func (h *statementHost) Context() context.Context { return h.scope().executionCo
 func (h *statementHost) CopyInputContext() context.Context {
 	s := h.scope()
 	current := s.Op.Context()
-	if s.copyInputRaw != current {
-		s.copyInputRaw = current
-		s.copyInputActive = s.ActivateRuntime(current)
+	if s.run.copyInputRaw != current {
+		s.run.copyInputRaw = current
+		s.run.copyInputActive = s.ActivateRuntime(current)
 	}
-	return s.copyInputActive
+	return s.run.copyInputActive
 }
 func (h *statementHost) Environments() (sqltype.InputEnvironment, sqltype.OutputEnvironment) {
 	return h.Input, h.Output

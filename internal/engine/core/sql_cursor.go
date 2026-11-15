@@ -481,19 +481,19 @@ func (s *StatementScope) fetchCursorPortal(c *sqlCursor, fetch *parser.FetchCurs
 	}
 	auto := c.autoExp.frame
 	auto.resume()
-	previousAuto, previousContext := s.autoExp.frame, s.invocationContext
+	previousAuto, previousContext := s.autoExp.frame, s.run.invocation
 	previousFamily := s.autoExp.family
 	s.autoExp.family = c.autoExp.family
 	if auto != nil {
 		s.autoExp.frame = auto
-		s.invocationContext = auto.observation.Context(s.executionContext())
+		s.run.invocation = auto.observation.Context(s.executionContext())
 	}
 	defer func() {
 		auto.pause()
 		if auto != nil {
 			auto.failed = auto.failed || err != nil
 		}
-		s.autoExp.frame, s.invocationContext = previousAuto, previousContext
+		s.autoExp.frame, s.run.invocation = previousAuto, previousContext
 		s.autoExp.family = previousFamily
 	}()
 	frame := c.stmtStats.frame

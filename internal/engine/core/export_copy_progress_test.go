@@ -5,7 +5,7 @@ import (
 	"stuntgres/internal/engine/pgcatalog"
 )
 
-func ScopeEndCopyProgress(s *StatementScope) { s.endCopyProgress(s.copyProgress) }
+func ScopeEndCopyProgress(s *StatementScope) { s.endCopyProgress(s.progress.copying) }
 
 type CopyProgressEntry = copyProgress
 
@@ -14,7 +14,7 @@ func ScopeBeginCopyProgress(s *StatementScope, relation ids.OID, from bool) *Cop
 }
 func ScopeEndCopyProgressEntry(s *StatementScope, p *CopyProgressEntry) { s.endCopyProgress(p) }
 func ScopeCopyProgressProbe(s *StatementScope) func() pgcatalog.CopyProgressFact {
-	p := s.copyProgress
+	p := s.progress.copying
 	return func() pgcatalog.CopyProgressFact {
 		return pgcatalog.CopyProgressFact{BytesProcessed: p.bytes.Load(), TuplesProcessed: p.tuples.Processed.Load(), TuplesExcluded: p.tuples.Excluded.Load(), TuplesSkipped: p.tuples.Skipped.Load()}
 	}

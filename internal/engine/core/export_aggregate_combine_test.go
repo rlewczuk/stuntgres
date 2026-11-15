@@ -10,13 +10,13 @@ import (
 // ScopeAggregateSQLGate returns the actual statement-owned SQL gate so external
 // composed tests can retain its token and observe a canceled production waiter.
 func ScopeAggregateSQLGate(s *StatementScope) chan struct{} {
-	s.aggregateGateOnce.Do(func() { s.aggregateGate = make(chan struct{}, 1) })
-	return s.aggregateGate
+	s.run.gateOnce.Do(func() { s.run.gate = make(chan struct{}, 1) })
+	return s.run.gate
 }
 
 // ScopeAggregateInvocationContext observes restoration of the worker context.
 func ScopeAggregateInvocationContext(s *StatementScope) context.Context {
-	return s.invocationContext
+	return s.run.invocation
 }
 
 // CaptureAggregateScratchOwnership records lexical owners, not copies of the
@@ -65,7 +65,7 @@ func CaptureAggregateScratchOwnership(s *StatementScope) func() error {
 		capture("stageDeletes", reflect.ValueOf(s.Stage.Deletes))
 		capture("effectiveUser", reflect.ValueOf(s.Op.EffectiveUser))
 		capture("restricted", reflect.ValueOf(s.Op.Restricted))
-		capture("invocation", reflect.ValueOf(s.invocationContext))
+		capture("invocation", reflect.ValueOf(s.run.invocation))
 		capture("routineLive", reflect.ValueOf(s.invocation.live))
 		capture("foreignActor", reflect.ValueOf(s.ForeignActionAuth))
 		out["depth"] = fmt.Sprint(s.invocation.depth)

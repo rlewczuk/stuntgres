@@ -20,7 +20,7 @@ import (
 // selection runs under the mutex. Lock waits, provider admission and source
 // selection run outside it. The statement owns every partially built program.
 func (e *Engine) captureRowSecurityRelock(s *StatementScope, d *catalog.Relation, principal authorization.PrincipalRef, command catalog.PolicyCommand, proposed, selectRead bool) (result *exec.RLSProgram, err error) {
-	s.rlsAdmissionDepth++
+	s.rls.depth++
 	defer func() {
 		err = e.endRowSecurityAdmissionRelock(s, err)
 		if err != nil {
@@ -50,7 +50,7 @@ func (e *Engine) captureRowSecurityRelock(s *StatementScope, d *catalog.Relation
 		return nil, err
 	}
 	admission := &rowSecurityProgram{RLSProgram: exec.RLSProgram{Table: d.Name()}, relation: d, principal: principal, command: command, proposed: proposed, selectRead: selectRead, selection: selection, roles: auth.Roles}
-	s.rlsPrograms = append(s.rlsPrograms, admission)
+	s.rls.programs = append(s.rls.programs, admission)
 	if selection.Count == 0 {
 		admission.complete = true
 		return nil, nil
@@ -63,13 +63,13 @@ func (e *Engine) captureRowSecurityRelock(s *StatementScope, d *catalog.Relation
 		admission.complete = true
 		return p, nil
 	}
-	for _, active := range s.rlsActive {
+	for _, active := range s.rls.active {
 		if active == d.Address() {
 			return nil, sqlstate.New("42P17", fmt.Sprintf(`infinite recursion detected in policy for relation "%s"`, d.Name()))
 		}
 	}
-	s.rlsActive = append(s.rlsActive, d.Address())
-	defer func() { s.rlsActive = s.rlsActive[:len(s.rlsActive)-1] }()
+	s.rls.active = append(s.rls.active, d.Address())
+	defer func() { s.rls.active = s.rls.active[:len(s.rls.active)-1] }()
 	for i := range selection.Count {
 		selected := &selection.Groups[i]
 		group := &p.Groups[i]

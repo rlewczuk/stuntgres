@@ -52,7 +52,7 @@ func (s *StatementScope) copyOutput(rows exec.RowResult, o copyfmt.Options, w io
 		evaluation := &exec.Context{EvalStatement: exec.EvalStatement{Context: execution, Host: HostOf(s), Catalog: auth.Catalog}}
 		source.typeIO, source.conversion = evaluation, evaluation
 	}
-	count, err := copyfmt.WriteRows(execution, copyWriter{s, w}, copyTransportRows{source, s.Op.EffectiveSettings()}, rows.Schema(), o, protocol.command || protocol.simple, s.copyProgress.completeRow)
+	count, err := copyfmt.WriteRows(execution, copyWriter{s, w}, copyTransportRows{source, s.Op.EffectiveSettings()}, rows.Schema(), o, protocol.command || protocol.simple, s.progress.copying.completeRow)
 	if err != nil {
 		return 0, err
 	}

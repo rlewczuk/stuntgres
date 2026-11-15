@@ -4,7 +4,7 @@ import "stuntgres/internal/engine/pgcatalog"
 
 type IndexProgressEntry = indexProgress
 
-func ScopeIndexProgressEntry(s *StatementScope) *IndexProgressEntry       { return s.indexProgress }
+func ScopeIndexProgressEntry(s *StatementScope) *IndexProgressEntry       { return s.progress.indexing }
 func ScopeEndIndexProgressEntry(s *StatementScope, p *IndexProgressEntry) { s.endIndexProgress(p) }
 func IndexProgressAttempt(p *IndexProgressEntry) uint64 {
 	p.mu.Lock()

@@ -29,8 +29,8 @@ type rowSecurityProgram struct {
 // expansion and whole source bundles. Only a completed outer scope may fence
 // the entire graph; partial imports never become executable.
 func (e *Engine) endRowSecurityAdmissionRelock(s *StatementScope, err error) error {
-	s.rlsAdmissionDepth--
-	if err != nil || s.rlsAdmissionDepth != 0 {
+	s.rls.depth--
+	if err != nil || s.rls.depth != 0 {
 		return err
 	}
 	return e.fenceRowSecurityProgramsRelock(s)
@@ -66,7 +66,7 @@ func (e *Engine) validatePolicySourceLocked(s *StatementScope, read catalog.Read
 // sibling import can wait after an earlier helper/bypass was admitted. One fresh
 // authority snapshot compares all actual groups before provider admission.
 func (e *Engine) fenceRowSecurityProgramsRelock(s *StatementScope) error {
-	if len(s.rlsPrograms) == 0 {
+	if len(s.rls.programs) == 0 {
 		return nil
 	}
 	if err := s.Op.Context().Err(); err != nil {
@@ -77,7 +77,7 @@ func (e *Engine) fenceRowSecurityProgramsRelock(s *StatementScope) error {
 		return err
 	}
 	auth.Recapture(e.PrivateCatalogLocked(s.PendingCatalog()))
-	for _, p := range s.rlsPrograms {
+	for _, p := range s.rls.programs {
 		if !p.complete {
 			return ids.ErrCatalogReplaced
 		}
@@ -107,7 +107,7 @@ func (e *Engine) fenceRowSecurityProgramsRelock(s *StatementScope) error {
 		return err
 	}
 	s.RoutineAuth = routineAuth
-	for _, p := range s.rlsPrograms {
+	for _, p := range s.rls.programs {
 		if p.selection.Count == 0 || p.selection.Denied() {
 			continue
 		}
@@ -140,7 +140,7 @@ func (e *Engine) fenceRowSecurityProgramsRelock(s *StatementScope) error {
 			}
 		}
 	}
-	for _, p := range s.rlsPrograms {
+	for _, p := range s.rls.programs {
 		p.roles = auth.Roles
 	}
 	return nil
@@ -150,13 +150,13 @@ func (e *Engine) fenceRowSecurityProgramsRelock(s *StatementScope) error {
 // No no-wait recheck, historical ACL sweep, or cursor FETCH reauthorization.
 func checkPolicyImportCommandAuthorityLocked(s *StatementScope, auth AuthorizationView) error {
 	command := s.rlsCommand
-	if command == nil || command.policyWaits == s.rlsImportWaits {
+	if command == nil || command.policyWaits == s.rls.importWaits {
 		return nil
 	}
 	auth.State.CurrentUser = command.auth.State.CurrentUser
 	if err := analyze.CheckBinding(auth, command.binding, command.syntax); err != nil {
 		return err
 	}
-	command.policyWaits = s.rlsImportWaits
+	command.policyWaits = s.rls.importWaits
 	return nil
 }

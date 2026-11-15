@@ -62,8 +62,8 @@ func (s *StatementScope) AcquirePartitionLock(ref ids.ObjectRef, mode lock.Mode)
 	request, err := e.Locks.StartAcquire(s.Op.Context(), s.LockTicket, lock.Resource{ObjectRef: ref}, mode, lock.Policy{Timeout: s.Op.LockTimeout, StatementDeadline: s.Op.StatementDeadline, Source: s.Op.SourceContext})
 	if request != nil {
 		s.admissionWaited = true
-		if len(s.rlsActive) != 0 {
-			s.rlsImportWaits++
+		if len(s.rls.active) != 0 {
+			s.rls.importWaits++
 		}
 		if s.ReplacementRead {
 			e.ReplacementMu.RUnlock()

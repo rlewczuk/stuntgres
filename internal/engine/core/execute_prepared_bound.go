@@ -37,18 +37,18 @@ func (e *Engine) executePreparedCommandAndUnlock(scope *StatementScope, stmt par
 	}
 	var observation *exec.Observation
 	if owner := scope.explain; owner != nil || auto != nil {
-		previous := scope.invocationContext
+		previous := scope.run.invocation
 		timing := auto != nil && auto.options.Timing
 		if owner != nil {
 			timing = timing || owner.options.Timing
 		}
 		if auto != nil && auto.observation != nil {
 			observation = auto.observation
-			scope.invocationContext = observation.Context(scope.executionContext())
+			scope.run.invocation = observation.Context(scope.executionContext())
 		} else if owner == nil && !auto.options.Analyze {
-			scope.invocationContext, observation = exec.ObservePresentation(scope.executionContext())
+			scope.run.invocation, observation = exec.ObservePresentation(scope.executionContext())
 		} else {
-			scope.invocationContext, observation = exec.Observe(scope.executionContext(), timing)
+			scope.run.invocation, observation = exec.Observe(scope.executionContext(), timing)
 		}
 		options := catalog.ForeignExplainOptions{}
 		structured := false
@@ -65,8 +65,8 @@ func (e *Engine) executePreparedCommandAndUnlock(scope *StatementScope, stmt par
 		}
 		observation.SetForeignOptions(options, structured)
 		dml := reserveExecutedDML(observation, cteOwner, cteDefinition, stmt, execution.binding)
-		scope.invocationContext = dml.Context(scope.executionContext())
-		defer func() { scope.invocationContext = previous }()
+		scope.run.invocation = dml.Context(scope.executionContext())
+		defer func() { scope.run.invocation = previous }()
 		evaluationContext := execution.evaluation.Context
 		previousEvaluationContext := evaluationContext
 		defer func() { execution.evaluation.Context = previousEvaluationContext }()
@@ -75,10 +75,10 @@ func (e *Engine) executePreparedCommandAndUnlock(scope *StatementScope, stmt par
 		}
 		execution.evaluation.Context = observation.Context(evaluationContext)
 	} else if scope.stmtStats.depth != 0 && exec.HasObservation(scope.executionContext()) {
-		previous, evaluation := scope.invocationContext, execution.evaluation.Context
-		scope.invocationContext = exec.WithoutObservation(scope.executionContext())
+		previous, evaluation := scope.run.invocation, execution.evaluation.Context
+		scope.run.invocation = exec.WithoutObservation(scope.executionContext())
 		execution.evaluation.Context = scope.executionContext()
-		defer func() { scope.invocationContext, execution.evaluation.Context = previous, evaluation }()
+		defer func() { scope.run.invocation, execution.evaluation.Context = previous, evaluation }()
 	}
 	actualTree, captureErr := e.captureExplainCommandLocked(scope, stmt, execution, observation, cteOwner, cteDefinition)
 	if captureErr != nil {

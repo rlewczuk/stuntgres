@@ -33,7 +33,7 @@ func (s *StatementScope) beginCopyProgress(relation ids.OID, from bool) *copyPro
 		e.Cluster.copyProgress = make(map[ids.SessionID]*copyProgress)
 	}
 	e.Cluster.copyProgress[p.session] = p
-	s.copyProgress = p
+	s.progress.copying = p
 	return p
 }
 
@@ -47,8 +47,8 @@ func (s *StatementScope) endCopyProgress(p *copyProgress) {
 	if e.Cluster.copyProgress[p.session] == p {
 		delete(e.Cluster.copyProgress, p.session)
 	}
-	if s.copyProgress == p {
-		s.copyProgress = nil
+	if s.progress.copying == p {
+		s.progress.copying = nil
 	}
 }
 func (p *copyProgress) completeRow() { p.tuples.Processed.Add(1) }

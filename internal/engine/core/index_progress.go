@@ -32,7 +32,7 @@ type indexProgress struct {
 // BeginCreateIndexProgressLocked starts admitted work, never a table-lock wait.
 // The caller holds Engine.Mu. Retries retain the authenticated command identity.
 func (s *StatementScope) BeginCreateIndexProgressLocked(relation, target ids.ObjectAddress) index.ProgressBinding {
-	if s.indexProgress == nil {
+	if s.progress.indexing == nil {
 		e := s.Engine()
 		p := &indexProgress{
 			session:  s.Op.Session.Token().ID(),
@@ -46,15 +46,15 @@ func (s *StatementScope) BeginCreateIndexProgressLocked(relation, target ids.Obj
 			e.Cluster.indexProgress = make(map[ids.SessionID]*indexProgress)
 		}
 		e.Cluster.indexProgress[p.session] = p
-		s.indexProgress = p
+		s.progress.indexing = p
 	} else {
-		p := s.indexProgress
+		p := s.progress.indexing
 		p.mu.Lock()
 		p.phase = "initializing"
 		p.blocksTotal, p.blocksDone, p.tuplesTotal = 0, 0, 0
 		p.mu.Unlock()
 	}
-	return index.ProgressBinding{Index: target, Observer: s.indexProgress}
+	return index.ProgressBinding{Index: target, Observer: s.progress.indexing}
 }
 
 func (s *StatementScope) endIndexProgress(p *indexProgress) {
@@ -67,8 +67,8 @@ func (s *StatementScope) endIndexProgress(p *indexProgress) {
 	if e.Cluster.indexProgress[p.session] == p {
 		delete(e.Cluster.indexProgress, p.session)
 	}
-	if s.indexProgress == p {
-		s.indexProgress = nil
+	if s.progress.indexing == p {
+		s.progress.indexing = nil
 	}
 }
 

@@ -21,7 +21,7 @@ func (p *indexProgress) Partitions(total, done int) {
 }
 
 func (s *StatementScope) IndexProgressCommand(command string, target ids.OID) {
-	p := s.indexProgress
+	p := s.progress.indexing
 	if p == nil {
 		return
 	}
@@ -31,7 +31,7 @@ func (s *StatementScope) IndexProgressCommand(command string, target ids.OID) {
 }
 
 func (s *StatementScope) IndexProgressPhase(phase string) {
-	p := s.indexProgress
+	p := s.progress.indexing
 	if p == nil {
 		return
 	}
@@ -43,7 +43,7 @@ func (s *StatementScope) IndexProgressPhase(phase string) {
 // Changing the current snapshot holder must not advance an original-cohort
 // ordinal that the wait loop has not actually settled.
 func (s *StatementScope) IndexProgressWaitPID(pid int64) {
-	p := s.indexProgress
+	p := s.progress.indexing
 	if p == nil {
 		return
 	}
@@ -53,7 +53,7 @@ func (s *StatementScope) IndexProgressWaitPID(pid int64) {
 }
 
 func (s *StatementScope) IndexProgressWaitDone(done int) {
-	p := s.indexProgress
+	p := s.progress.indexing
 	if p == nil {
 		return
 	}
@@ -63,7 +63,7 @@ func (s *StatementScope) IndexProgressWaitDone(done int) {
 }
 
 func (s *StatementScope) IndexProgressWait(total, done int, pid int64) {
-	p := s.indexProgress
+	p := s.progress.indexing
 	if p == nil {
 		return
 	}

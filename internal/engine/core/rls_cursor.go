@@ -10,7 +10,7 @@ import (
 // nested-source pins. Ownership moves only at successful producer publication;
 // ordinary/error paths leave the statement's cleanup owner unchanged.
 func (s *StatementScope) takeRowSecurityPrograms(c *sqlCursor) {
-	c.rlsPrograms, s.rlsPrograms = s.rlsPrograms, nil
+	c.rlsPrograms, s.rls.programs = s.rls.programs, nil
 	environment := func(input *sqltype.InputEnvironment, output *sqltype.OutputEnvironment) {
 		input.LockedDomainInput, input.DomainChecks = nil, nil
 		regobj.DetachCursorInput(input, c.authority)

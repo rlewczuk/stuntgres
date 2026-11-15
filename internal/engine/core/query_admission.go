@@ -241,7 +241,7 @@ func (e *Engine) CaptureCheckVisibilitySnapshotLocked(scope *StatementScope, rel
 }
 
 func (e *Engine) CaptureQuerySourcesForInvokerRelock(scope *StatementScope, leaves []exec.Leaf, singleton bool, invoker authorization.PrincipalRef, inherited plan.RowMark, locks *exec.LockContext) (result *exec.Source, err error) {
-	scope.rlsAdmissionDepth++
+	scope.rls.depth++
 	prepared, err := e.prepareQuerySourcesRelock(scope, leaves, singleton, invoker, inherited)
 	err = e.endRowSecurityAdmissionRelock(scope, err)
 	if err != nil {

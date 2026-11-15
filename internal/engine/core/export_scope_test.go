@@ -145,14 +145,14 @@ func NewScope(f ScopeFields) *StatementScope {
 // ScopeLargeObjectRead returns x.largeObjectRead.
 func ScopeLargeObjectRead(x *StatementScope) catalog.Read { return x.largeObjectRead }
 
-// ScopeRLSActive returns x.rlsActive.
-func ScopeRLSActive(x *StatementScope) []ids.ObjectAddress { return x.rlsActive }
+// ScopeRLSActive returns x.rls.active.
+func ScopeRLSActive(x *StatementScope) []ids.ObjectAddress { return x.rls.active }
 
-// ScopeRLSAdmissionDepth returns x.rlsAdmissionDepth.
-func ScopeRLSAdmissionDepth(x *StatementScope) int { return x.rlsAdmissionDepth }
+// ScopeRLSAdmissionDepth returns x.rls.depth.
+func ScopeRLSAdmissionDepth(x *StatementScope) int { return x.rls.depth }
 
-// ScopeRLSAdmissionDepthRef returns &x.rlsAdmissionDepth.
-func ScopeRLSAdmissionDepthRef(x *StatementScope) *int { return &x.rlsAdmissionDepth }
+// ScopeRLSAdmissionDepthRef returns &x.rls.depth.
+func ScopeRLSAdmissionDepthRef(x *StatementScope) *int { return &x.rls.depth }
 
 // ScopeRLSCommand returns x.rlsCommand.
 func ScopeRLSCommand(x *StatementScope) *preparedCommandExecution { return x.rlsCommand }
@@ -163,14 +163,14 @@ func ScopeRLSCommandRef(x *StatementScope) **preparedCommandExecution { return &
 // ScopeRLSDataRefs returns x.rlsDataRefs.
 func ScopeRLSDataRefs(x *StatementScope) []ids.ObjectRef { return x.rlsDataRefs }
 
-// ScopeRLSImportWaits returns x.rlsImportWaits.
-func ScopeRLSImportWaits(x *StatementScope) uint64 { return x.rlsImportWaits }
+// ScopeRLSImportWaits returns x.rls.importWaits.
+func ScopeRLSImportWaits(x *StatementScope) uint64 { return x.rls.importWaits }
 
-// ScopeRLSImportWaitsRef returns &x.rlsImportWaits.
-func ScopeRLSImportWaitsRef(x *StatementScope) *uint64 { return &x.rlsImportWaits }
+// ScopeRLSImportWaitsRef returns &x.rls.importWaits.
+func ScopeRLSImportWaitsRef(x *StatementScope) *uint64 { return &x.rls.importWaits }
 
-// ScopeRLSPrograms returns x.rlsPrograms.
-func ScopeRLSPrograms(x *StatementScope) []*rowSecurityProgram { return x.rlsPrograms }
+// ScopeRLSPrograms returns x.rls.programs.
+func ScopeRLSPrograms(x *StatementScope) []*rowSecurityProgram { return x.rls.programs }
 
 // SetScopeActiveSQLRoutineDepth sets x.invocation.depth.
 func SetScopeActiveSQLRoutineDepth(x *StatementScope, v int) { x.invocation.depth = v }
@@ -181,8 +181,8 @@ func SetScopeRLSCommand(x *StatementScope, v *preparedCommandExecution) { x.rlsC
 // SetScopeRLSDataRefs sets x.rlsDataRefs.
 func SetScopeRLSDataRefs(x *StatementScope, v []ids.ObjectRef) { x.rlsDataRefs = v }
 
-// SetScopeRLSPrograms sets x.rlsPrograms.
-func SetScopeRLSPrograms(x *StatementScope, v []*rowSecurityProgram) { x.rlsPrograms = v }
+// SetScopeRLSPrograms sets x.rls.programs.
+func SetScopeRLSPrograms(x *StatementScope, v []*rowSecurityProgram) { x.rls.programs = v }
 
 // SetWriteStageScope sets x.scope.
 func SetWriteStageScope(x *WriteStage, v *StatementScope) { x.scope = v }

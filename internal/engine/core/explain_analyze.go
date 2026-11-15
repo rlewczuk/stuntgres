@@ -174,9 +174,9 @@ func (e *Engine) executeExplainAnalyze(scope *StatementScope, statement *parser.
 		owner.started = time.Now()
 	}
 	ctx := scope.executionContext()
-	previous, invocation := scope.explain, scope.invocationContext
-	scope.explain, scope.invocationContext = owner, ctx
-	defer func() { scope.explain, scope.invocationContext = previous, invocation }()
+	previous, invocation := scope.explain, scope.run.invocation
+	scope.explain, scope.run.invocation = owner, ctx
+	defer func() { scope.explain, scope.run.invocation = previous, invocation }()
 	defer func() { owner.renderers = nil }()
 	result, err := e.executeDataStatement(scope, statement.Statement, count, importFrame)
 	if frame := scope.stmtStats.frame; frame != nil && !frame.utility {

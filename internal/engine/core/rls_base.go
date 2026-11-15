@@ -13,7 +13,7 @@ import (
 // a rule action runs, over the statement's private catalog. Like the
 // selection, it keeps the fields written before an error.
 func (e *Engine) configureRowSecurityRelock(scope *StatementScope, b analyze.Binding, stmt parser.Statement) (err error) {
-	scope.rlsAdmissionDepth++
+	scope.rls.depth++
 	defer func() {
 		if err == nil {
 			err = e.prepareCommandSourcesRelock(scope, b.Ref)

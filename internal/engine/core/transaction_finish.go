@@ -22,8 +22,8 @@ func (s *StatementScope) Finish(err error) (result error) {
 	if s == nil || s.self != s {
 		return errors.New("stuntgres: foreign or missing statement scope")
 	}
-	defer s.endIndexProgress(s.indexProgress)
-	defer s.analyzeProgress.End()
+	defer s.endIndexProgress(s.progress.indexing)
+	defer s.progress.analyzing.End()
 	if s.Finished {
 		return s.outcome.result
 	}
@@ -46,7 +46,7 @@ func (s *StatementScope) Finish(err error) (result error) {
 	// COPY includes queued AFTER work and terminal foreign modification hooks.
 	// Finish alone owns its exact-entry cleanup; the defer covers early exits
 	// and panic, while the normal boundary below precedes transaction publication.
-	progress := s.copyProgress
+	progress := s.progress.copying
 	if progress != nil {
 		defer func() { s.endCopyProgress(progress) }()
 	}
@@ -77,15 +77,15 @@ func (s *StatementScope) Finish(err error) (result error) {
 		s.snap.exportRootDemand = false
 		s.snap.target = visibility.Root{}
 		s.snap.targets = nil
-		for _, program := range s.rlsPrograms {
+		for _, program := range s.rls.programs {
 			program.Close()
 		}
-		s.rlsPrograms, s.rlsActive = nil, nil
+		s.rls.programs, s.rls.active = nil, nil
 		s.RoutineAuth = AuthorizationView{}
 		s.RoutineDependencies = nil
 		s.receipts.reset()
 		s.Domains.endAdmission()
-		s.copyInputRaw, s.copyInputActive = nil, nil
+		s.run.copyInputRaw, s.run.copyInputActive = nil, nil
 		s.partitionsSlot.DropPrograms()
 		for i := range s.mutations {
 			s.mutations[i].RoutineDependencies = nil
@@ -171,7 +171,7 @@ func (s *StatementScope) Finish(err error) (result error) {
 	}
 	t.Mu.Unlock()
 	err = s.finishForeignModifications(err)
-	for _, program := range s.rlsPrograms {
+	for _, program := range s.rls.programs {
 		err = program.FinishSources(err)
 	}
 	if progress != nil {

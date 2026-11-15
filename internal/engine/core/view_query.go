@@ -13,7 +13,7 @@ import (
 // PrepareStoredQueryAndUnlock consumes Engine.mu on every return. Standalone view
 // and refresh callers use the same complete preparation/materialization split.
 func (e *Engine) PrepareStoredQueryAndUnlock(scope *StatementScope, ref ids.ObjectRef, definition *stored.View, invoker authorization.PrincipalRef, mark plan.RowMark, locks *exec.LockContext, outputUses []int) (plan.Node, *exec.Source, error) {
-	scope.rlsAdmissionDepth++
+	scope.rls.depth++
 	prepared, err := e.prepareStoredSourceRelock(scope, ref, definition, invoker, mark, outputUses)
 	err = e.endRowSecurityAdmissionRelock(scope, err)
 	if err == nil {

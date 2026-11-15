@@ -41,7 +41,7 @@ func (e *Engine) checkTransactionConstraints(s *StatementScope) error {
 	if err := s.finishForeignModifications(nil); err != nil {
 		return err
 	}
-	for _, program := range s.rlsPrograms {
+	for _, program := range s.rls.programs {
 		if err := program.FinishSources(nil); err != nil {
 			return err
 		}

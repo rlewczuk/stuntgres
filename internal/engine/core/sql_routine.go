@@ -79,19 +79,19 @@ func (h *statementHost) initializedSQLRoutineAdmission(d *catalog.Procedure, cal
 func (h *statementHost) InvokeAggregateRoutine(ctx context.Context, d *catalog.Procedure, frame *proc.Frame, resultUsage sqltype.Usage, owner *catalog.Procedure, collation sqltype.CollationRef) (sqltype.Value, error) {
 	s := h.scope()
 	if ctx.Value(aggregateInvocationKey{}) != s {
-		s.aggregateGateOnce.Do(func() { s.aggregateGate = make(chan struct{}, 1) })
+		s.run.gateOnce.Do(func() { s.run.gate = make(chan struct{}, 1) })
 		select {
-		case s.aggregateGate <- struct{}{}:
+		case s.run.gate <- struct{}{}:
 		case <-ctx.Done():
 			return sqltype.Value{}, ctx.Err()
 		}
-		defer func() { <-s.aggregateGate }()
+		defer func() { <-s.run.gate }()
 		if err := ctx.Err(); err != nil {
 			return sqltype.Value{}, err
 		}
-		saved := s.invocationContext
-		s.invocationContext = context.WithValue(exec.SQLInvocationContext(util.DeactivateExecutionPause(workadmission.Suspend(ctx))), aggregateInvocationKey{}, s)
-		defer func() { s.invocationContext = saved }()
+		saved := s.run.invocation
+		s.run.invocation = context.WithValue(exec.SQLInvocationContext(util.DeactivateExecutionPause(workadmission.Suspend(ctx))), aggregateInvocationKey{}, s)
+		defer func() { s.run.invocation = saved }()
 	}
 	return s.invokeSQLRoutine(d, frame, resultUsage, owner, collation, false, false, nil)
 }
@@ -273,7 +273,7 @@ func (parent *StatementScope) executeSQLRoutine(d *catalog.Procedure, frame *pro
 			// timer frame; caller/sibling cancellation remains an ordinary error.
 			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 				cause := context.Cause(parent.Op.Context())
-				if cause == session.UserCancelCause || parent.invocationContext != nil && errors.Is(cause, session.StatementTimeoutCause) {
+				if cause == session.UserCancelCause || parent.run.invocation != nil && errors.Is(cause, session.StatementTimeoutCause) {
 					err = parent.Op.CommandError(err)
 				}
 			}

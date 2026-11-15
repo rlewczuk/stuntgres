@@ -26,7 +26,7 @@ func (s *StatementScope) borrowTerminalOperation() func() {
 // admission. Dispose its evaluator resources without Finish or a second publish.
 // The caller holds no owner/engine/session mutex.
 func (s *StatementScope) releaseTerminalScope() {
-	for _, program := range s.rlsPrograms {
+	for _, program := range s.rls.programs {
 		program.Close()
 	}
 	if s.View != nil {
@@ -40,7 +40,7 @@ func (s *StatementScope) releaseTerminalScope() {
 	s.afterTriggers, s.indexesSlot, s.foreignActionsSlot = nil, nil, nil
 	s.triggers.constraints = nil
 	s.receipts.reset()
-	s.rlsPrograms, s.rlsActive = nil, nil
+	s.rls.programs, s.rls.active = nil, nil
 	s.RoutineAuth, s.ForeignActionAuth = AuthorizationView{}, nil
 	s.RoutineDependencies = nil
 	s.Stage.Rows, s.Stage.Deletes, s.Stage.Stats = nil, nil, nil
