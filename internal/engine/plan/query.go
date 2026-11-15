@@ -43,10 +43,10 @@ type SourceNode struct {
 // TableSample is immutable selected handler authority and its typed argument.
 // Selection, clocks, cursors and randomness belong exclusively to execution.
 type TableSample struct {
-	Handler   ids.ObjectRef
-	Procedure *catalog.Procedure
-	Argument  expr.Expr
-	Captures  []FunctionCorrelation
+	Handler      ids.ObjectRef
+	Procedure    *catalog.Procedure
+	Argument     expr.Expr
+	Correlations []FunctionCorrelation
 }
 
 type SingletonNode struct{ QuerySchema }

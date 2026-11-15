@@ -147,8 +147,8 @@ func (b *Binder) bindStringTable(raw *parser.FunctionTable) (plan.Node, QueryNam
 	// multiple calls declare tuples independently of their exposed labels.
 	qualifier := QueryQualifier{Name: name, Original: name, Columns: columns, ScalarAlias: len(calls) == 1 && !raw.Ordinality}
 	b.Query.Hidden = append(b.Query.Hidden, qualifier)
-	captures := b.functionCaptures(calls)
-	node := &plan.FunctionFromNode{QuerySchema: schema, Calls: calls, Ordinality: raw.Ordinality, Correlated: len(captures) != 0, Frame: b.FrameID(), ViewOrdinal: ordinal, Captures: captures}
+	captures := b.functionCorrelations(calls)
+	node := &plan.FunctionFromNode{QuerySchema: schema, Calls: calls, Ordinality: raw.Ordinality, Correlated: len(captures) != 0, Frame: b.FrameID(), ViewOrdinal: ordinal, Correlations: captures}
 	return node, QueryNamespace{Columns: columns, Qualifiers: []QueryQualifier{qualifier}, Frame: schema}, nil
 }
 
@@ -188,6 +188,6 @@ func (b *Binder) stringFromContext() bool {
 	return false
 }
 
-func (b *Binder) functionCaptures(calls []expr.Expr) []plan.FunctionCorrelation {
-	return b.queryCaptures(calls, true)
+func (b *Binder) functionCorrelations(calls []expr.Expr) []plan.FunctionCorrelation {
+	return b.queryCorrelations(calls, true)
 }

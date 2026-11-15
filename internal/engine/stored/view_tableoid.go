@@ -133,7 +133,7 @@ func (v *QueryRenderer) systemAttributeSQL(read catalog.Read, column analyze.Vie
 // leaves. Publication rejects omitted, substituted or extra identity captures.
 func validateTableOIDFunctionCaptures(function *plan.FunctionFromNode) error {
 	expected := 0
-	for _, capture := range function.Captures {
+	for _, capture := range function.Correlations {
 		if capture.QueryOccurrence == 0 {
 			continue
 		}
@@ -152,7 +152,7 @@ func validateTableOIDFunctionCaptures(function *plan.FunctionFromNode) error {
 			}
 			actual++
 			matches := 0
-			for _, capture := range function.Captures {
+			for _, capture := range function.Correlations {
 				if capture.QueryOccurrence == system.QueryOccurrence && capture.Frame == system.Frame && capture.Pos == system.Pos {
 					matches++
 				}

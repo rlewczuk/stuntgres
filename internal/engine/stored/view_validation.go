@@ -562,7 +562,7 @@ func ValidateSetNode(n *plan.SetNode, cycle *plan.CycleRecipe, search *plan.Sear
 // same free reads, including repeated leaves and zero-width source identities.
 func validateDerivedCaptures(derived *plan.DerivedNode) error {
 	if !derived.Lateral {
-		if len(derived.Captures) != 0 {
+		if len(derived.Correlations) != 0 {
 			return fmt.Errorf("stuntgres: nonlateral stored derived captures")
 		}
 		return nil
@@ -570,8 +570,8 @@ func validateDerivedCaptures(derived *plan.DerivedNode) error {
 	if derived.Query == nil || derived.Query.Root == nil || derived.CTE != nil || derived.ScanFrame == 0 {
 		return fmt.Errorf("stuntgres: invalid stored lateral source")
 	}
-	captures := make(map[plan.FunctionCorrelation]int, len(derived.Captures))
-	for _, capture := range derived.Captures {
+	captures := make(map[plan.FunctionCorrelation]int, len(derived.Correlations))
+	for _, capture := range derived.Correlations {
 		if capture.Frame != derived.ScanFrame || capture.Slot < 0 || capture.QueryOccurrence < 0 || capture.PresenceSlot < 0 ||
 			capture.QueryOccurrence != 0 && (capture.Slot != 0 || capture.PresenceSlot != 0) ||
 			capture.PresenceSlot != 0 && capture.Slot != 0 {
@@ -610,7 +610,7 @@ func validateDerivedCaptures(derived *plan.DerivedNode) error {
 			captures[capture]--
 		}
 	})
-	if !valid || actual != len(derived.Captures) {
+	if !valid || actual != len(derived.Correlations) {
 		return fmt.Errorf("stuntgres: incomplete frozen derived captures")
 	}
 	return nil

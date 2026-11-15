@@ -122,7 +122,7 @@ func lateralInvocationRows(t *testing.T) {
 		}
 		child = &plan.FilterNode{QuerySchema: child.Schema(), Child: child, Predicate: predicate}
 		project := &plan.ProjectNode{QuerySchema: rightSchema, Child: child, Expressions: expressions, Frame: 8, FrozenValues: values}
-		right := &plan.DerivedNode{QuerySchema: rightSchema, Query: &plan.Query{Root: project}, ScanFrame: 7, Lateral: true, PresenceSlot: 1, Captures: []plan.FunctionCorrelation{{Frame: 7, Slot: 0}}}
+		right := &plan.DerivedNode{QuerySchema: rightSchema, Query: &plan.Query{Root: project}, ScanFrame: 7, Lateral: true, PresenceSlot: 1, Correlations: []plan.FunctionCorrelation{{Frame: 7, Slot: 0}}}
 		join := &plan.JoinNode{QuerySchema: append(append(plan.QuerySchema{}, leftSchema...), rightSchema...), Left: left, Right: right, LeftWidth: 1, RightWidth: 1, Kind: parser.JoinLeft, CorrelatedRight: true, Frame: 7}
 		for replay := range 2 {
 			seen = seen[:0]
@@ -190,7 +190,7 @@ func lateralInvocationIdentity(t *testing.T) {
 	second.Owner, second.QueryOccurrence = localRef, 2
 	schema := plan.QuerySchema{{Usage: oid.Usage()}, {Usage: oid.Usage()}}
 	project := &plan.ProjectNode{QuerySchema: schema, Frame: 2, Child: &plan.SingletonNode{}, Expressions: []expr.Expr{first, second}}
-	right := &plan.DerivedNode{QuerySchema: schema, Query: &plan.Query{Root: project}, Lateral: true, ScanFrame: 1, Captures: []plan.FunctionCorrelation{{Frame: 1, QueryOccurrence: 1}, {Frame: 1, QueryOccurrence: 2}}}
+	right := &plan.DerivedNode{QuerySchema: schema, Query: &plan.Query{Root: project}, Lateral: true, ScanFrame: 1, Correlations: []plan.FunctionCorrelation{{Frame: 1, QueryOccurrence: 1}, {Frame: 1, QueryOccurrence: 2}}}
 	join := &plan.JoinNode{QuerySchema: schema, Left: &plan.SourceNode{Ref: localRef, Occurrence: 1}, Right: right, RightWidth: 2, Frame: 1, CorrelatedRight: true, CorrelationIdentityPrefix: true}
 	stage, err := exec.OpenJoinNode(context.Background(), &state, join)
 	if err != nil {
@@ -397,8 +397,8 @@ func lateralInvocationPrefix(t *testing.T) {
 		}
 		rightSchema := plan.QuerySchema{{Usage: integer.Usage()}}
 		child := &plan.ProjectNode{QuerySchema: rightSchema, Frame: 8, Child: &plan.SingletonNode{}, Expressions: []expr.Expr{output}}
-		right := &plan.DerivedNode{QuerySchema: rightSchema, Query: &plan.Query{Root: child}, ScanFrame: 7, Lateral: true, Captures: captures}
-		join := &plan.JoinNode{QuerySchema: append(append(plan.QuerySchema{}, leftSchema...), rightSchema...), Left: left, Right: right, LeftWidth: 1, RightWidth: 1, Frame: 7, CorrelatedRight: mixed, CorrelationPrefix: 1, Captures: captures[:1]}
+		right := &plan.DerivedNode{QuerySchema: rightSchema, Query: &plan.Query{Root: child}, ScanFrame: 7, Lateral: true, Correlations: captures}
+		join := &plan.JoinNode{QuerySchema: append(append(plan.QuerySchema{}, leftSchema...), rightSchema...), Left: left, Right: right, LeftWidth: 1, RightWidth: 1, Frame: 7, CorrelatedRight: mixed, CorrelationPrefix: 1, Correlations: captures[:1]}
 		stage, err := exec.OpenJoinNode(context.Background(), state, join)
 		if err != nil {
 			t.Fatal(err)
@@ -420,7 +420,7 @@ func lateralInvocationPrefix(t *testing.T) {
 		if _, present, err := stage.NextOccurrence(context.Background()); present || err != nil {
 			t.Fatal(present, err)
 		}
-		if err := stage.Close(); err != nil || state.Invocation != prefix || len(prefix.Row) != 1 || prefix.Row[0] != value(100) || child.Frame != 8 || right.Captures[0].Slot != 0 {
+		if err := stage.Close(); err != nil || state.Invocation != prefix || len(prefix.Row) != 1 || prefix.Row[0] != value(100) || child.Frame != 8 || right.Correlations[0].Slot != 0 {
 			t.Fatal("invocation mutated accepted plan or borrowed prefix", err)
 		}
 	}
@@ -442,7 +442,7 @@ func lateralInvocationPresence(t *testing.T) {
 		}
 		schema := plan.QuerySchema{{Usage: record.Usage()}, {Usage: record.Usage()}}
 		child := &plan.ProjectNode{QuerySchema: schema, Child: &plan.SingletonNode{}, Expressions: []expr.Expr{row(1), row(2)}, Frame: 8}
-		right := &plan.DerivedNode{QuerySchema: schema, Query: &plan.Query{Root: child}, ScanFrame: 7, Lateral: true, Captures: []plan.FunctionCorrelation{{Frame: 7, PresenceSlot: 1}, {Frame: 7, PresenceSlot: 2}}}
+		right := &plan.DerivedNode{QuerySchema: schema, Query: &plan.Query{Root: child}, ScanFrame: 7, Lateral: true, Correlations: []plan.FunctionCorrelation{{Frame: 7, PresenceSlot: 1}, {Frame: 7, PresenceSlot: 2}}}
 		join := &plan.JoinNode{QuerySchema: schema, Left: &plan.SourceNode{PresenceSlot: 2}, Right: right, RightWidth: 2, Frame: 7, CorrelatedRight: true, CorrelationIdentityPrefix: true}
 		stage, err := exec.OpenJoinNode(context.Background(), state, join)
 		if err != nil {

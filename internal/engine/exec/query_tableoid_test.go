@@ -89,7 +89,7 @@ func TestQueryTableOIDFunctionCorrelation(t *testing.T) {
 	second := first
 	second.Owner, second.QueryOccurrence = localRef, 2
 	call := plan.UnnestExpr{Info: expr.Info{Usage: oid.Usage(), Property: expr.Properties{RowDependent: true}}, Args: []expr.Expr{plan.ArrayExpr{Info: expr.Info{Usage: array.Usage(), Property: expr.Properties{RowDependent: true}}, Elements: []expr.Expr{first, second}}}}
-	right := &plan.FunctionFromNode{QuerySchema: plan.QuerySchema{{Name: "physical", Usage: oid.Usage()}}, Frame: 1, Correlated: true, Calls: []expr.Expr{call}, Captures: []plan.FunctionCorrelation{{Frame: 1, QueryOccurrence: 1}, {Frame: 1, QueryOccurrence: 2}}}
+	right := &plan.FunctionFromNode{QuerySchema: plan.QuerySchema{{Name: "physical", Usage: oid.Usage()}}, Frame: 1, Correlated: true, Calls: []expr.Expr{call}, Correlations: []plan.FunctionCorrelation{{Frame: 1, QueryOccurrence: 1}, {Frame: 1, QueryOccurrence: 2}}}
 	join := &plan.JoinNode{QuerySchema: right.QuerySchema, Left: &plan.SourceNode{Ref: localRef, Occurrence: 1}, Right: right, RightWidth: 1, Frame: 1, CorrelatedRight: true, CorrelationIdentityPrefix: true}
 	stage, err := OpenJoinNode(context.Background(), &state, join)
 	if err != nil {

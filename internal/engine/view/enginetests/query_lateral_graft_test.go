@@ -74,11 +74,11 @@ func lateralGraftOccurrences(t *testing.T) {
 	functionCaptures := append([]plan.FunctionCorrelation(nil), captures...)
 	functionCaptures = append(functionCaptures, capture(20, 2), plan.FunctionCorrelation{Frame: 20, Slot: 0}, plan.FunctionCorrelation{Frame: 20, PresenceSlot: 7})
 	call := plan.SeriesExpr{Info: expr.Info{Usage: integer.Usage()}, Args: []expr.Expr{cast(system(10, 1)), cast(system(20, 2))}}
-	function := &plan.FunctionFromNode{Frame: 20, Correlated: true, Captures: functionCaptures, Calls: []expr.Expr{call}, PresenceSlot: 8}
-	sample := &plan.TableSample{Argument: cast(system(20, 2)), Captures: []plan.FunctionCorrelation{capture(20, 2), {Frame: 20, PresenceSlot: 7}}}
+	function := &plan.FunctionFromNode{Frame: 20, Correlated: true, Correlations: functionCaptures, Calls: []expr.Expr{call}, PresenceSlot: 8}
+	sample := &plan.TableSample{Argument: cast(system(20, 2)), Correlations: []plan.FunctionCorrelation{capture(20, 2), {Frame: 20, PresenceSlot: 7}}}
 	localSource := &plan.SourceNode{Ref: refs[1], Occurrence: 1, Sample: sample, PresenceSlot: 7}
 	predicate := plan.NullTestExpr{Info: expr.Info{Usage: boolean.Usage()}, Child: system(10, 3), Not: true}
-	join := &plan.JoinNode{Frame: 20, Left: localSource, Right: function, Predicate: predicate, Merges: []expr.Expr{system(10, 1)}, Captures: captures, CorrelatedRight: true, CorrelationIdentityPrefix: true, PresenceSlot: 9}
+	join := &plan.JoinNode{Frame: 20, Left: localSource, Right: function, Predicate: predicate, Merges: []expr.Expr{system(10, 1)}, Correlations: captures, CorrelatedRight: true, CorrelationIdentityPrefix: true, PresenceSlot: 9}
 	ordinary := plan.ColumnExpr{Info: expr.Info{Usage: integer.Usage()}, Origin: refs[0], Scope: 1, Frame: 10, Slot: 2, QueryOccurrence: 1}
 	local := plan.ColumnExpr{Info: ordinary.Info, Origin: refs[1], Scope: 1, Frame: 20, Slot: 0}
 	ownerRecipe := system(10, 1)
@@ -94,20 +94,20 @@ func lateralGraftOccurrences(t *testing.T) {
 	scalarCaptures := []plan.FunctionCorrelation{capture(10, 1), capture(20, 2), capture(40, 2), {Frame: 40, Slot: 0}, {Frame: 40, PresenceSlot: 7}, capture(99, 2)}
 	nestedCaptures := append(append([]plan.FunctionCorrelation(nil), scalarCaptures...), capture(50, 3))
 	nestedCall := plan.SeriesExpr{Info: expr.Info{Usage: integer.Usage()}, Args: []expr.Expr{cast(system(10, 1)), cast(system(20, 2)), cast(system(40, 2)), cast(system(50, 3))}}
-	nestedFunction := &plan.FunctionFromNode{Frame: 50, Captures: nestedCaptures, Calls: []expr.Expr{nestedCall}}
+	nestedFunction := &plan.FunctionFromNode{Frame: 50, Correlations: nestedCaptures, Calls: []expr.Expr{nestedCall}}
 	nestedSource := &plan.SourceNode{Ref: refs[2], Occurrence: 2, PresenceSlot: 7}
-	nestedJoin := &plan.JoinNode{Frame: 50, Left: nestedSource, Right: nestedFunction, Captures: nestedCaptures}
+	nestedJoin := &plan.JoinNode{Frame: 50, Left: nestedSource, Right: nestedFunction, Correlations: nestedCaptures}
 	nestedProject := &plan.ProjectNode{Frame: 50, Child: nestedJoin, Expressions: []expr.Expr{system(10, 1), system(20, 2), system(40, 2), system(50, 3), ordinary, presence, virtual, ownerRecipe, system(99, 2)}}
 	nested := plan.SubqueryExpr{Info: expr.Info{Usage: oid.Usage()}, QueryPlan: &plan.Query{Root: nestedProject}}
-	scalarSample := &plan.TableSample{Argument: cast(system(10, 1)), Captures: scalarCaptures}
+	scalarSample := &plan.TableSample{Argument: cast(system(10, 1)), Correlations: scalarCaptures}
 	scalarSource := &plan.SourceNode{Ref: refs[1], Occurrence: 1, Sample: scalarSample, PresenceSlot: 7}
 	scalarChild := &plan.ProjectNode{Frame: 41, Expressions: []expr.Expr{system(10, 1), system(20, 2), system(40, 2)}}
-	scalarDerived := &plan.DerivedNode{ScanFrame: 40, Query: &plan.Query{Root: scalarChild}, Lateral: true, Captures: scalarCaptures}
-	scalarJoin := &plan.JoinNode{Frame: 40, Left: scalarSource, Right: scalarDerived, Captures: scalarCaptures, CorrelatedRight: true}
+	scalarDerived := &plan.DerivedNode{ScanFrame: 40, Query: &plan.Query{Root: scalarChild}, Lateral: true, Correlations: scalarCaptures}
+	scalarJoin := &plan.JoinNode{Frame: 40, Left: scalarSource, Right: scalarDerived, Correlations: scalarCaptures, CorrelatedRight: true}
 	scalarProject := &plan.ProjectNode{Frame: 40, Child: scalarJoin, Expressions: []expr.Expr{system(10, 1), system(20, 2), system(40, 2), nested}}
 	scalar := plan.SubqueryExpr{Info: expr.Info{Usage: oid.Usage()}, QueryPlan: &plan.Query{Root: scalarProject}}
 	project := &plan.ProjectNode{Frame: 20, Child: join, Expressions: []expr.Expr{system(10, 1), system(10, 3), ordinary, local, system(99, 2), ownerRecipe, presence, localPresence, virtual, scalar}}
-	derived := &plan.DerivedNode{ScanFrame: 10, Query: &plan.Query{Root: project}, Lateral: true, Captures: captures, PresenceSlot: 11}
+	derived := &plan.DerivedNode{ScanFrame: 10, Query: &plan.Query{Root: project}, Lateral: true, Correlations: captures, PresenceSlot: 11}
 	firstSource := &plan.SourceNode{Ref: refs[0], Occurrence: 0, PresenceSlot: 12}
 	from := &plan.JoinNode{Frame: 10, Left: firstSource, Right: derived, CorrelatedRight: true}
 	root := &plan.ProjectNode{Frame: 10, Child: from}
@@ -186,10 +186,10 @@ func lateralGraftOccurrences(t *testing.T) {
 	mappedJoin := mappedProject.Child.(*plan.JoinNode)
 	mappedFunction := mappedJoin.Right.(*plan.FunctionFromNode)
 	mappedLocalSource := mappedJoin.Left.(*plan.SourceNode)
-	checkCaptures(mappedDerived.Captures, captures)
-	checkCaptures(mappedJoin.Captures, captures)
-	checkCaptures(mappedFunction.Captures, functionCaptures)
-	checkCaptures(mappedLocalSource.Sample.Captures, sample.Captures)
+	checkCaptures(mappedDerived.Correlations, captures)
+	checkCaptures(mappedJoin.Correlations, captures)
+	checkCaptures(mappedFunction.Correlations, functionCaptures)
+	checkCaptures(mappedLocalSource.Sample.Correlations, sample.Correlations)
 	checkSystem(mappedProject.Expressions[0], 10, 1)
 	checkSystem(mappedProject.Expressions[1], 10, 3)
 	checkSystem(mappedProject.Expressions[4], 99, 2)
@@ -199,7 +199,7 @@ func lateralGraftOccurrences(t *testing.T) {
 	checkSystem(mappedCall.Args[0].(plan.CoercionExpr).Child, 10, 1)
 	checkSystem(mappedCall.Args[1].(plan.CoercionExpr).Child, 20, 2)
 	checkSystem(mappedLocalSource.Sample.Argument.(plan.CoercionExpr).Child, 20, 2)
-	if mappedDerived.Captures[0].QueryOccurrence != mappedProject.Expressions[0].(plan.SystemAttributeExpr).QueryOccurrence || mappedDerived.Captures[1].QueryOccurrence != mappedProject.Expressions[1].(plan.SystemAttributeExpr).QueryOccurrence {
+	if mappedDerived.Correlations[0].QueryOccurrence != mappedProject.Expressions[0].(plan.SystemAttributeExpr).QueryOccurrence || mappedDerived.Correlations[1].QueryOccurrence != mappedProject.Expressions[1].(plan.SystemAttributeExpr).QueryOccurrence {
 		t.Fatal("derived capture no longer identifies its free leaf")
 	}
 	if mappedFrom.Left.(*plan.SourceNode).Occurrence != 2 || mappedFrom.Left.(*plan.SourceNode).Ref != refs[0] || mappedLocalSource.Occurrence != 3 || mappedLocalSource.Ref != refs[1] {
@@ -228,11 +228,11 @@ func lateralGraftOccurrences(t *testing.T) {
 	mappedNestedJoin := mappedNested.Child.(*plan.JoinNode)
 	mappedNestedFunction := mappedNestedJoin.Right.(*plan.FunctionFromNode)
 	mappedNestedCall := mappedNestedFunction.Calls[0].(plan.SeriesExpr)
-	checkCaptures(mappedScalarJoin.Captures, scalarCaptures)
-	checkCaptures(mappedScalarDerived.Captures, scalarCaptures)
-	checkCaptures(mappedScalarSource.Sample.Captures, scalarCaptures)
-	checkCaptures(mappedNestedJoin.Captures, nestedCaptures)
-	checkCaptures(mappedNestedFunction.Captures, nestedCaptures)
+	checkCaptures(mappedScalarJoin.Correlations, scalarCaptures)
+	checkCaptures(mappedScalarDerived.Correlations, scalarCaptures)
+	checkCaptures(mappedScalarSource.Sample.Correlations, scalarCaptures)
+	checkCaptures(mappedNestedJoin.Correlations, nestedCaptures)
+	checkCaptures(mappedNestedFunction.Correlations, nestedCaptures)
 	for _, expressions := range [][]expr.Expr{mappedScalar.Expressions, mappedScalarChild.Expressions, mappedNested.Expressions} {
 		checkSystem(expressions[0], 10, 1)
 		checkSystem(expressions[1], 20, 2)
@@ -254,7 +254,7 @@ func lateralGraftOccurrences(t *testing.T) {
 	if !reflect.DeepEqual(mappedNested.Expressions[4], wantOrdinary) || !reflect.DeepEqual(mappedNested.Expressions[5], presence) || !reflect.DeepEqual(mappedNested.Expressions[6], wantVirtual) || mappedNested.Expressions[6].(plan.ColumnExpr).VirtualOwner != virtual.VirtualOwner || !reflect.DeepEqual(mappedNested.Expressions[7], ownerRecipe) {
 		t.Fatal("scalar ordinary slots, presence identity or virtual owner bounds changed")
 	}
-	if mappedDerived.Captures[0].QueryOccurrence != mappedNested.Expressions[0].(plan.SystemAttributeExpr).QueryOccurrence || mappedScalarDerived.Captures[2].QueryOccurrence != mappedScalarChild.Expressions[2].(plan.SystemAttributeExpr).QueryOccurrence || mappedNestedFunction.Captures[len(nestedCaptures)-1].QueryOccurrence != mappedNested.Expressions[3].(plan.SystemAttributeExpr).QueryOccurrence {
+	if mappedDerived.Correlations[0].QueryOccurrence != mappedNested.Expressions[0].(plan.SystemAttributeExpr).QueryOccurrence || mappedScalarDerived.Correlations[2].QueryOccurrence != mappedScalarChild.Expressions[2].(plan.SystemAttributeExpr).QueryOccurrence || mappedNestedFunction.Correlations[len(nestedCaptures)-1].QueryOccurrence != mappedNested.Expressions[3].(plan.SystemAttributeExpr).QueryOccurrence {
 		t.Fatal("scalar capture metadata diverged from its owning executable leaf")
 	}
 	if scalar.QueryPlan.Root != scalarProject || scalarProject.Child != scalarJoin || scalarJoin.Right != scalarDerived || scalarDerived.Query.Root != scalarChild || scalarJoin.Left != scalarSource || scalarSource.Sample != scalarSample || nested.QueryPlan.Root != nestedProject || nestedProject.Child != nestedJoin || nestedJoin.Right != nestedFunction || nestedJoin.Left != nestedSource || scalarSource.Occurrence != 1 || nestedSource.Occurrence != 2 {
@@ -263,28 +263,28 @@ func lateralGraftOccurrences(t *testing.T) {
 	if !reflect.DeepEqual(scalarProject.Expressions, oldScalarExpressions) || !reflect.DeepEqual(nestedProject.Expressions, oldNestedExpressions) || !reflect.DeepEqual(nestedFunction.Calls[0].(plan.SeriesExpr).Args, oldNestedArguments) || !reflect.DeepEqual(scalarCaptures, oldScalarCaptures) || !reflect.DeepEqual(nestedCaptures, oldNestedCaptures) {
 		t.Fatal("grafting mutated retained scalar expressions or captures")
 	}
-	mappedScalarJoin.Captures[0].QueryOccurrence = 99
-	mappedScalarDerived.Captures[1].QueryOccurrence = 99
-	mappedScalarSource.Sample.Captures[2].QueryOccurrence = 99
-	mappedNestedJoin.Captures[0].QueryOccurrence = 99
-	mappedNestedFunction.Captures[len(nestedCaptures)-1].QueryOccurrence = 99
+	mappedScalarJoin.Correlations[0].QueryOccurrence = 99
+	mappedScalarDerived.Correlations[1].QueryOccurrence = 99
+	mappedScalarSource.Sample.Correlations[2].QueryOccurrence = 99
+	mappedNestedJoin.Correlations[0].QueryOccurrence = 99
+	mappedNestedFunction.Correlations[len(nestedCaptures)-1].QueryOccurrence = 99
 	if !reflect.DeepEqual(scalarCaptures, oldScalarCaptures) || !reflect.DeepEqual(nestedCaptures, oldNestedCaptures) {
 		t.Fatal("translated scalar capture backing aliases the retained graph")
 	}
 	if root.Child != from || from.Right != derived || derived.Query.Root != project || project.Child != join || join.Right != function || join.Left != localSource || localSource.Sample != sample || firstSource.Occurrence != 0 || localSource.Occurrence != 1 {
 		t.Fatal("grafting mutated retained graph edges or source identities")
 	}
-	if &derived.Captures[0] != &captures[0] || &join.Captures[0] != &captures[0] || &function.Captures[0] != &functionCaptures[0] || !reflect.DeepEqual(captures, oldCaptures) || !reflect.DeepEqual(functionCaptures, oldFunctionCaptures) {
+	if &derived.Correlations[0] != &captures[0] || &join.Correlations[0] != &captures[0] || &function.Correlations[0] != &functionCaptures[0] || !reflect.DeepEqual(captures, oldCaptures) || !reflect.DeepEqual(functionCaptures, oldFunctionCaptures) {
 		t.Fatal("grafting replaced retained capture metadata or backing")
 	}
 	if !reflect.DeepEqual(project.Expressions, oldExpressions) || !reflect.DeepEqual(function.Calls[0].(plan.SeriesExpr).Args, oldArguments) || !reflect.DeepEqual(sample.Argument, oldSampleArgument) || !reflect.DeepEqual(join.Predicate, predicate) {
 		t.Fatal("grafting mutated retained expressions")
 	}
-	mappedDerived.Captures[0].QueryOccurrence = 99
-	mappedJoin.Captures[1].QueryOccurrence = 99
-	mappedFunction.Captures[0].QueryOccurrence = 99
-	mappedLocalSource.Sample.Captures[0].QueryOccurrence = 99
-	if !reflect.DeepEqual(captures, oldCaptures) || !reflect.DeepEqual(functionCaptures, oldFunctionCaptures) || sample.Captures[0].QueryOccurrence != 2 {
+	mappedDerived.Correlations[0].QueryOccurrence = 99
+	mappedJoin.Correlations[1].QueryOccurrence = 99
+	mappedFunction.Correlations[0].QueryOccurrence = 99
+	mappedLocalSource.Sample.Correlations[0].QueryOccurrence = 99
+	if !reflect.DeepEqual(captures, oldCaptures) || !reflect.DeepEqual(functionCaptures, oldFunctionCaptures) || sample.Correlations[0].QueryOccurrence != 2 {
 		t.Fatal("translated capture backing aliases the retained graph")
 	}
 }
@@ -293,13 +293,13 @@ func lateralGraftUnchanged(t *testing.T) {
 	read, relations := lateralGraftCatalog(t)
 	ref := read.Domain().Ref(read.Epoch(), relations[0].Address())
 	captures := []plan.FunctionCorrelation{{Frame: 10, QueryOccurrence: 1}, {Frame: 10, Slot: 0}, {Frame: 10, PresenceSlot: 1}, {Frame: 99, QueryOccurrence: 1}}
-	function := &plan.FunctionFromNode{Frame: 20, Captures: captures}
+	function := &plan.FunctionFromNode{Frame: 20, Correlations: captures}
 	project := &plan.ProjectNode{Frame: 20, Child: function}
-	scalarProject := &plan.ProjectNode{Frame: 30, Child: &plan.FunctionFromNode{Frame: 30, Captures: captures}}
+	scalarProject := &plan.ProjectNode{Frame: 30, Child: &plan.FunctionFromNode{Frame: 30, Correlations: captures}}
 	scalar := plan.SubqueryExpr{QueryPlan: &plan.Query{Root: scalarProject}}
 	project.Expressions = []expr.Expr{scalar}
-	derived := &plan.DerivedNode{ScanFrame: 10, Lateral: true, Captures: captures, Query: &plan.Query{Root: project}}
-	join := &plan.JoinNode{Frame: 10, Left: &plan.SourceNode{Ref: ref}, Right: derived, Captures: captures}
+	derived := &plan.DerivedNode{ScanFrame: 10, Lateral: true, Correlations: captures, Query: &plan.Query{Root: project}}
+	join := &plan.JoinNode{Frame: 10, Left: &plan.SourceNode{Ref: ref}, Right: derived, Correlations: captures}
 	root := &plan.ProjectNode{Frame: 10, Child: join}
 	definition := stored.NewView(stored.ViewParts{Query: &plan.Query{Root: root}, Sources: []stored.ViewLeaf{{Ref: ref, Attributes: relations[0].Attributes}}})
 	var importer view.StoredQueryImporter
@@ -311,7 +311,7 @@ func lateralGraftUnchanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	mapped := rewritten.(plan.SubqueryExpr).QueryPlan.Root
-	if changed || mapped != root || &derived.Captures[0] != &captures[0] || &join.Captures[0] != &captures[0] || &function.Captures[0] != &captures[0] || project.Expressions[0].(plan.SubqueryExpr).QueryPlan != scalar.QueryPlan || &scalarProject.Child.(*plan.FunctionFromNode).Captures[0] != &captures[0] {
+	if changed || mapped != root || &derived.Correlations[0] != &captures[0] || &join.Correlations[0] != &captures[0] || &function.Correlations[0] != &captures[0] || project.Expressions[0].(plan.SubqueryExpr).QueryPlan != scalar.QueryPlan || &scalarProject.Child.(*plan.FunctionFromNode).Correlations[0] != &captures[0] {
 		t.Fatal("identity import copied unchanged graph or capture backing")
 	}
 	if len(binding.QuerySources) != 1 || binding.QuerySources[0].Ref != ref || binding.QuerySources[0].Uses == nil || len(binding.QuerySources[0].Uses) != 0 {

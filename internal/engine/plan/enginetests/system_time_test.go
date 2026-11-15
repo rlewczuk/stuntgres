@@ -238,26 +238,26 @@ func TestSystemTimePlanTraversal(t *testing.T) {
 					t.Fatal("correlated argument lost captured column identity", column, columns)
 				}
 				if tc.local {
-					if len(selected.Captures) != 1 || join == nil || !join.CorrelatedRight || column.Frame != join.Frame || column.Frame == outer.Frame {
-						t.Fatal("same-frame sample lost FROM capture ownership", selected.Captures, join)
+					if len(selected.Correlations) != 1 || join == nil || !join.CorrelatedRight || column.Frame != join.Frame || column.Frame == outer.Frame {
+						t.Fatal("same-frame sample lost FROM capture ownership", selected.Correlations, join)
 					}
-					capture := selected.Captures[0]
+					capture := selected.Correlations[0]
 					if capture.Frame != column.Frame || capture.Slot != column.Slot || capture.QueryOccurrence != 0 || capture.Name != "budget" {
 						t.Fatal("sample captured the wrong FROM predecessor", capture, column)
 					}
-				} else if column.Frame != outer.Frame || len(selected.Captures) != 0 {
+				} else if column.Frame != outer.Frame || len(selected.Correlations) != 0 {
 					// Ancestor columns use the outer evaluation frame, not the
 					// same-frame FROM captures consumed by a correlated join.
-					t.Fatal("ancestor sample lost outer-frame ownership", column, selected.Captures)
+					t.Fatal("ancestor sample lost outer-frame ownership", column, selected.Correlations)
 				}
 				before := selected.Argument
-				captures := append([]plan.FunctionCorrelation(nil), selected.Captures...)
+				captures := append([]plan.FunctionCorrelation(nil), selected.Correlations...)
 				mapped, err := stored.RemapViewQuery(correlated.CatalogRead(), query.Root, func(ref ids.ObjectRef) ids.ObjectRef { return ref }, func(d *sqltype.Descriptor) *sqltype.Descriptor { return d })
-				if err != nil || mapped == query.Root || !reflect.DeepEqual(selected.Argument, before) || !reflect.DeepEqual(selected.Captures, captures) {
+				if err != nil || mapped == query.Root || !reflect.DeepEqual(selected.Argument, before) || !reflect.DeepEqual(selected.Correlations, captures) {
 					t.Fatal("correlated remap mutated original accepted argument/captures", err)
 				}
 				next, _ := findSample(mapped)
-				if next == nil || next == selected || !reflect.DeepEqual(next.Argument, before) || !reflect.DeepEqual(next.Captures, captures) || next.Argument.ResultUsage().Type.ID() != sqltype.Float8 {
+				if next == nil || next == selected || !reflect.DeepEqual(next.Argument, before) || !reflect.DeepEqual(next.Correlations, captures) || next.Argument.ResultUsage().Type.ID() != sqltype.Float8 {
 					t.Fatal("correlated remap lost argument/capture/type", next)
 				}
 			})

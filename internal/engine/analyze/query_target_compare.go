@@ -149,7 +149,7 @@ func (c *QueryTargetComparison) SameQuery(b *Binder, a, d plan.Node) bool {
 	switch n := a.(type) {
 	case *plan.FunctionFromNode:
 		o, ok := d.(*plan.FunctionFromNode)
-		if !ok || n.Ordinality != o.Ordinality || n.Correlated != o.Correlated || len(n.Calls) != len(o.Calls) || !c.correlations(n.Captures, o.Captures) {
+		if !ok || n.Ordinality != o.Ordinality || n.Correlated != o.Correlated || len(n.Calls) != len(o.Calls) || !c.correlations(n.Correlations, o.Correlations) {
 			return false
 		}
 		for i, call := range n.Calls {
@@ -238,12 +238,12 @@ func (c *QueryTargetComparison) SameQuery(b *Binder, a, d plan.Node) bool {
 		}
 	case *plan.JoinNode:
 		o, ok := d.(*plan.JoinNode)
-		if !ok || n.Kind != o.Kind || n.LeftWidth != o.LeftWidth || n.RightWidth != o.RightWidth || n.CorrelatedRight != o.CorrelatedRight || n.CorrelationPrefix != o.CorrelationPrefix || n.CorrelationIdentityPrefix != o.CorrelationIdentityPrefix || !c.correlations(n.Captures, o.Captures) || !same(n.Predicate, o.Predicate) || !c.expressions(b, n.Merges, o.Merges) {
+		if !ok || n.Kind != o.Kind || n.LeftWidth != o.LeftWidth || n.RightWidth != o.RightWidth || n.CorrelatedRight != o.CorrelatedRight || n.CorrelationPrefix != o.CorrelationPrefix || n.CorrelationIdentityPrefix != o.CorrelationIdentityPrefix || !c.correlations(n.Correlations, o.Correlations) || !same(n.Predicate, o.Predicate) || !c.expressions(b, n.Merges, o.Merges) {
 			return false
 		}
 	case *plan.DerivedNode:
 		o, ok := d.(*plan.DerivedNode)
-		if !ok || n.Lateral != o.Lateral || !c.correlations(n.Captures, o.Captures) || !slices.Equal(n.Demand, o.Demand) || (n.Query == nil) != (o.Query == nil) || !c.cte(b, n.CTE, o.CTE, n.Query, o.Query) {
+		if !ok || n.Lateral != o.Lateral || !c.correlations(n.Correlations, o.Correlations) || !slices.Equal(n.Demand, o.Demand) || (n.Query == nil) != (o.Query == nil) || !c.cte(b, n.CTE, o.CTE, n.Query, o.Query) {
 			return false
 		}
 		if n.Query != nil && (n.Query.RegclassOutput != o.Query.RegclassOutput || n.Query.VisibilitySnapshot != o.Query.VisibilitySnapshot || n.Query.ExportRoots != o.Query.ExportRoots) {

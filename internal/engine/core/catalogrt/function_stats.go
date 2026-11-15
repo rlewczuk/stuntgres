@@ -134,7 +134,7 @@ func (q *KeepQuery) FunctionStats(ctx context.Context, input sqltype.InputEnviro
 		case *plan.JoinNode:
 			right, ok := n.Right.(*plan.SourceNode)
 			literal, physical := n.Predicate.(plan.LiteralExpr)
-			if !ok || !physical || n.Kind != parser.JoinLeft || n.Frame != project.Frame || n.CorrelatedRight || len(n.Captures) != 0 || len(n.Merges) != 0 || right.Occurrence != i || right.Ref != leaves[i].Ref || right.Sample != nil || len(leaves[i].Uses) != 0 {
+			if !ok || !physical || n.Kind != parser.JoinLeft || n.Frame != project.Frame || n.CorrelatedRight || len(n.Correlations) != 0 || len(n.Merges) != 0 || right.Occurrence != i || right.Ref != leaves[i].Ref || right.Sample != nil || len(leaves[i].Uses) != 0 {
 				return d, nil
 			}
 			if literal.Value.Type() != nil && literal.Value.Type().ID() == sqltype.Bool && literal.Usage.Type == literal.Value.Type() {

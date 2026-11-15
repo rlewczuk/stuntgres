@@ -93,7 +93,7 @@ func (t *foreignTranslator) translate(root plan.Node) (foreignTranslation, bool,
 		}
 		return out, true, nil
 	case *plan.JoinNode:
-		if n.CorrelatedRight || len(n.Captures) != 0 {
+		if n.CorrelatedRight || len(n.Correlations) != 0 {
 			return out, false, nil
 		}
 		left, ok, err := t.translate(n.Left)

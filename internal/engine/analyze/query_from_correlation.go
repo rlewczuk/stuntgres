@@ -9,24 +9,24 @@ import (
 )
 
 // These are only references still free at a FROM subtree boundary. A join's
-// consumed local captures never escape into its enclosing join.
-func fromCaptures(root plan.Node) []plan.FunctionCorrelation {
+// consumed local correlations never escape into its enclosing join.
+func fromCorrelations(root plan.Node) []plan.FunctionCorrelation {
 	switch n := root.(type) {
 	case *plan.SourceNode:
 		if n.Sample != nil {
-			return n.Sample.Captures
+			return n.Sample.Correlations
 		}
 	case *plan.FunctionFromNode:
-		return n.Captures
+		return n.Correlations
 	case *plan.DerivedNode:
-		return n.Captures
+		return n.Correlations
 	case *plan.JoinNode:
-		return n.Captures
+		return n.Correlations
 	}
 	return nil
 }
 
-func fromCaptureInNamespace(namespace *QueryNamespace, capture plan.FunctionCorrelation) bool {
+func fromCorrelationInNamespace(namespace *QueryNamespace, capture plan.FunctionCorrelation) bool {
 	if namespace == nil {
 		return false
 	}
@@ -41,7 +41,7 @@ func fromCaptureInNamespace(namespace *QueryNamespace, capture plan.FunctionCorr
 	return false
 }
 
-func rebaseFromCaptures(captures []plan.FunctionCorrelation, frame uint32, prefix int) ([]plan.FunctionCorrelation, error) {
+func rebaseFromCorrelations(captures []plan.FunctionCorrelation, frame uint32, prefix int) ([]plan.FunctionCorrelation, error) {
 	var rebased []plan.FunctionCorrelation
 	for i, capture := range captures {
 		if capture.Frame != frame {
@@ -62,9 +62,9 @@ func rebaseFromCaptures(captures []plan.FunctionCorrelation, frame uint32, prefi
 
 // RebaseFromCorrelation strips an unused ancestor prefix from invocation
 // layouts, not ordinary output rows. Already-normalized descendants with no
-// exported captures keep their local-left layout.
+// exported correlations keep their local-left layout.
 func RebaseFromCorrelation(host Host, view catalog.Read, root plan.Node, frame uint32, prefix int) (plan.Node, error) {
-	rebased, err := rebaseFromCaptures(fromCaptures(root), frame, prefix)
+	rebased, err := rebaseFromCorrelations(fromCorrelations(root), frame, prefix)
 	if err != nil || rebased == nil {
 		return root, err
 	}
@@ -76,7 +76,7 @@ func RebaseFromCorrelation(host Host, view catalog.Read, root plan.Node, frame u
 			return nil, err
 		}
 		copy, sample := *n, *n.Sample
-		sample.Argument, sample.Captures = argument, rebased
+		sample.Argument, sample.Correlations = argument, rebased
 		copy.Sample = &sample
 		return &copy, nil
 	case *plan.JoinNode:
@@ -98,7 +98,7 @@ func RebaseFromCorrelation(host Host, view catalog.Read, root plan.Node, frame u
 			correlationPrefix -= prefix
 		}
 		copy := *n
-		copy.Left, copy.Right, copy.Captures = left, right, rebased
+		copy.Left, copy.Right, copy.Correlations = left, right, rebased
 		copy.CorrelationPrefix = correlationPrefix
 		return &copy, nil
 	case *plan.FunctionFromNode:
@@ -108,7 +108,7 @@ func RebaseFromCorrelation(host Host, view catalog.Read, root plan.Node, frame u
 			return nil, err
 		}
 		copy := *next.(*plan.FunctionFromNode)
-		copy.Captures = rebased
+		copy.Correlations = rebased
 		return &copy, nil
 	case *plan.DerivedNode:
 		_, query := fromCorrelationRewriter(host, view, frame, prefix)
@@ -118,7 +118,7 @@ func RebaseFromCorrelation(host Host, view catalog.Read, root plan.Node, frame u
 		}
 		copy, owned := *n, *n.Query
 		owned.Root = child
-		copy.Query, copy.Captures = &owned, rebased
+		copy.Query, copy.Correlations = &owned, rebased
 		return &copy, nil
 	}
 	return nil, fmt.Errorf("stuntgres: invalid FROM correlation owner")
@@ -165,7 +165,7 @@ func fromCorrelationRewriter(host Host, view catalog.Read, frame uint32, prefix 
 			if node == root {
 				return node, nil
 			}
-			for _, capture := range fromCaptures(node) {
+			for _, capture := range fromCorrelations(node) {
 				if capture.Frame == frame {
 					// This recursive call also owns the node's metadata. Returning
 					// its copy prevents a second descent through the same subtree.
@@ -177,26 +177,26 @@ func fromCorrelationRewriter(host Host, view catalog.Read, frame uint32, prefix 
 		if err != nil {
 			return nil, err
 		}
-		captures, err := rebaseFromCaptures(fromCaptures(next), frame, prefix)
+		captures, err := rebaseFromCorrelations(fromCorrelations(next), frame, prefix)
 		if err != nil || captures == nil {
 			return next, err
 		}
 		switch n := next.(type) {
 		case *plan.DerivedNode:
 			copy := *n
-			copy.Captures = captures
+			copy.Correlations = captures
 			return &copy, nil
 		case *plan.FunctionFromNode:
 			copy := *n
-			copy.Captures = captures
+			copy.Correlations = captures
 			return &copy, nil
 		case *plan.JoinNode:
 			copy := *n
-			copy.Captures = captures
+			copy.Correlations = captures
 			return &copy, nil
 		case *plan.SourceNode:
 			copy, sample := *n, *n.Sample
-			sample.Captures = captures
+			sample.Correlations = captures
 			copy.Sample = &sample
 			return &copy, nil
 		}
@@ -225,7 +225,7 @@ func rebindFromNamespace(namespace *QueryNamespace, before, after plan.Node) {
 	rebindFromNamespace(namespace, rightBefore, rightAfter)
 }
 
-func (b *Binder) queryCaptures(roots []expr.Expr, calls bool) []plan.FunctionCorrelation {
+func (b *Binder) queryCorrelations(roots []expr.Expr, calls bool) []plan.FunctionCorrelation {
 	var captures []plan.FunctionCorrelation
 	for _, root := range roots {
 		arguments := []expr.Expr{root}
@@ -234,7 +234,7 @@ func (b *Binder) queryCaptures(roots []expr.Expr, calls bool) []plan.FunctionCor
 		}
 		for _, arg := range arguments {
 			WalkQueryArgumentExpression(arg, func(node expr.Expr) {
-				if capture, ok := b.fromCapture(node); ok {
+				if capture, ok := b.fromCorrelation(node); ok {
 					captures = append(captures, capture)
 				}
 			})
@@ -243,17 +243,17 @@ func (b *Binder) queryCaptures(roots []expr.Expr, calls bool) []plan.FunctionCor
 	return captures
 }
 
-func (b *Binder) derivedCaptures(root plan.Node) []plan.FunctionCorrelation {
+func (b *Binder) derivedCorrelations(root plan.Node) []plan.FunctionCorrelation {
 	var captures []plan.FunctionCorrelation
 	WalkQueryArgumentNode(root, func(node expr.Expr) {
-		if capture, ok := b.fromCapture(node); ok {
+		if capture, ok := b.fromCorrelation(node); ok {
 			captures = append(captures, capture)
 		}
 	})
 	return captures
 }
 
-func (b *Binder) fromCapture(node expr.Expr) (plan.FunctionCorrelation, bool) {
+func (b *Binder) fromCorrelation(node expr.Expr) (plan.FunctionCorrelation, bool) {
 	if b.Query.Namespace == nil {
 		return plan.FunctionCorrelation{}, false
 	}

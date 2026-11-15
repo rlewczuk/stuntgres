@@ -314,12 +314,12 @@ func NewRuleTreeMapper(view catalog.Read, frame func(uint32) uint32, offset int,
 			copy.Occurrence += offset
 			if node.Sample != nil {
 				sample := *node.Sample
-				if len(sample.Captures) != 0 {
-					sample.Captures = slices.Clone(sample.Captures)
-					for i := range sample.Captures {
-						sample.Captures[i].Frame = frame(sample.Captures[i].Frame)
-						if sample.Captures[i].QueryOccurrence != 0 {
-							sample.Captures[i].QueryOccurrence += offset
+				if len(sample.Correlations) != 0 {
+					sample.Correlations = slices.Clone(sample.Correlations)
+					for i := range sample.Correlations {
+						sample.Correlations[i].Frame = frame(sample.Correlations[i].Frame)
+						if sample.Correlations[i].QueryOccurrence != 0 {
+							sample.Correlations[i].QueryOccurrence += offset
 						}
 					}
 				}
@@ -345,16 +345,16 @@ func NewRuleTreeMapper(view catalog.Read, frame func(uint32) uint32, offset int,
 				copy.Frame = next
 				changed = true
 			}
-			for i, capture := range node.Captures {
+			for i, capture := range node.Correlations {
 				next, occurrence := frame(capture.Frame), capture.QueryOccurrence
 				if occurrence != 0 {
 					occurrence += offset
 				}
 				if next != capture.Frame || occurrence != capture.QueryOccurrence {
-					if len(copy.Captures) != 0 && &copy.Captures[0] == &node.Captures[0] {
-						copy.Captures = slices.Clone(node.Captures)
+					if len(copy.Correlations) != 0 && &copy.Correlations[0] == &node.Correlations[0] {
+						copy.Correlations = slices.Clone(node.Correlations)
 					}
-					copy.Captures[i].Frame, copy.Captures[i].QueryOccurrence = next, occurrence
+					copy.Correlations[i].Frame, copy.Correlations[i].QueryOccurrence = next, occurrence
 					changed = true
 				}
 			}
@@ -368,16 +368,16 @@ func NewRuleTreeMapper(view catalog.Read, frame func(uint32) uint32, offset int,
 				copy.Frame = next
 				changed = true
 			}
-			for i, capture := range node.Captures {
+			for i, capture := range node.Correlations {
 				next, occurrence := frame(capture.Frame), capture.QueryOccurrence
 				if occurrence != 0 {
 					occurrence += offset
 				}
 				if next != capture.Frame || occurrence != capture.QueryOccurrence {
-					if len(copy.Captures) != 0 && &copy.Captures[0] == &node.Captures[0] {
-						copy.Captures = slices.Clone(node.Captures)
+					if len(copy.Correlations) != 0 && &copy.Correlations[0] == &node.Correlations[0] {
+						copy.Correlations = slices.Clone(node.Correlations)
 					}
-					copy.Captures[i].Frame, copy.Captures[i].QueryOccurrence = next, occurrence
+					copy.Correlations[i].Frame, copy.Correlations[i].QueryOccurrence = next, occurrence
 					changed = true
 				}
 			}
@@ -394,17 +394,17 @@ func NewRuleTreeMapper(view catalog.Read, frame func(uint32) uint32, offset int,
 			copy := *node
 			copy.ScanFrame = frame(node.ScanFrame)
 			capturesChanged := false
-			for i, capture := range node.Captures {
+			for i, capture := range node.Correlations {
 				next, occurrence := frame(capture.Frame), capture.QueryOccurrence
 				if occurrence != 0 {
 					occurrence += offset
 				}
 				if next != capture.Frame || occurrence != capture.QueryOccurrence {
 					if !capturesChanged {
-						copy.Captures = slices.Clone(node.Captures)
+						copy.Correlations = slices.Clone(node.Correlations)
 						capturesChanged = true
 					}
-					copy.Captures[i].Frame, copy.Captures[i].QueryOccurrence = next, occurrence
+					copy.Correlations[i].Frame, copy.Correlations[i].QueryOccurrence = next, occurrence
 				}
 			}
 			if protected(node.CTE) {

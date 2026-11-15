@@ -75,7 +75,7 @@ func (b *Binder) bindTableSample(raw *parser.TableSample, occurrence int) (*plan
 			return nil, err
 		}
 	}
-	return &plan.TableSample{Handler: ref, Procedure: procedure, Argument: count, Captures: b.queryCaptures([]expr.Expr{count}, false)}, nil
+	return &plan.TableSample{Handler: ref, Procedure: procedure, Argument: count, Correlations: b.queryCorrelations([]expr.Expr{count}, false)}, nil
 }
 
 func sampleRelationError(name parser.ObjectName) error {

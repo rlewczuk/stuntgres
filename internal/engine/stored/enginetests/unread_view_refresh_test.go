@@ -92,12 +92,12 @@ func unreadViewAssertRefresh(t *testing.T, f unreadViewFixture, current catalog.
 			}
 		case *plan.JoinNode:
 			mapped := after[i].(*plan.JoinNode)
-			if n.LeftWidth != mapped.LeftWidth || n.RightWidth != mapped.RightWidth || n.Frame != mapped.Frame || n.CorrelationPrefix != mapped.CorrelationPrefix || n.PresenceSlot != mapped.PresenceSlot || !reflect.DeepEqual(n.Captures, mapped.Captures) {
+			if n.LeftWidth != mapped.LeftWidth || n.RightWidth != mapped.RightWidth || n.Frame != mapped.Frame || n.CorrelationPrefix != mapped.CorrelationPrefix || n.PresenceSlot != mapped.PresenceSlot || !reflect.DeepEqual(n.Correlations, mapped.Correlations) {
 				t.Fatal("join layout/correlation lifetime changed")
 			}
 		case *plan.DerivedNode:
 			mapped := after[i].(*plan.DerivedNode)
-			if n.ScanFrame != mapped.ScanFrame || n.PresenceSlot != mapped.PresenceSlot || !reflect.DeepEqual(n.Captures, mapped.Captures) {
+			if n.ScanFrame != mapped.ScanFrame || n.PresenceSlot != mapped.PresenceSlot || !reflect.DeepEqual(n.Correlations, mapped.Correlations) {
 				t.Fatal("derived capture/presence lifetime changed")
 			}
 		case *plan.AggregateNode:

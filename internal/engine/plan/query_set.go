@@ -35,7 +35,7 @@ type FunctionFromNode struct {
 	Frame                  uint32
 	ViewOrdinal            int
 	RegexpNamespace        bool
-	Captures               []FunctionCorrelation
+	Correlations           []FunctionCorrelation
 	PresenceSlot           int
 	RangeName              string
 	ColumnAliases          []string

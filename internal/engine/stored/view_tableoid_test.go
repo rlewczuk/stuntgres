@@ -99,16 +99,16 @@ func TestStoredTableOIDCaptureValidation(t *testing.T) {
 			}
 			call := plan.UnnestExpr{Info: system.Info, Args: []expr.Expr{plan.ArrayExpr{Info: expr.Info{Usage: array.Usage()}, Elements: []expr.Expr{system}}}}
 			capture := plan.FunctionCorrelation{Frame: system.Frame, QueryOccurrence: system.QueryOccurrence, Pos: system.Pos}
-			node := &plan.FunctionFromNode{Frame: 1, Correlated: true, Calls: []expr.Expr{call}, Captures: []plan.FunctionCorrelation{capture}}
+			node := &plan.FunctionFromNode{Frame: 1, Correlated: true, Calls: []expr.Expr{call}, Correlations: []plan.FunctionCorrelation{capture}}
 			switch kind {
 			case "missing":
-				node.Captures = nil
+				node.Correlations = nil
 			case "extra":
-				node.Captures = append(node.Captures, capture)
+				node.Correlations = append(node.Correlations, capture)
 			case "wrong-source":
-				node.Captures[0].QueryOccurrence++
+				node.Correlations[0].QueryOccurrence++
 			case "ordinary-slot":
-				node.Captures[0].Slot = 1
+				node.Correlations[0].Slot = 1
 			case "not-correlated":
 				node.Correlated = false
 			}
@@ -183,8 +183,8 @@ func TestStoredTableOIDRemap(t *testing.T) {
 		}
 		call := plan.UnnestExpr{Info: system.Info, Args: []expr.Expr{plan.ArrayExpr{Info: expr.Info{Usage: array.Usage()}, Elements: []expr.Expr{system}}}}
 		capture := plan.FunctionCorrelation{Frame: 1, QueryOccurrence: 1, Pos: system.Pos}
-		function := &plan.FunctionFromNode{Frame: 1, Correlated: true, Calls: []expr.Expr{call}, Captures: []plan.FunctionCorrelation{capture}}
-		join := &plan.JoinNode{Left: project.Child, Right: function, Frame: 1, CorrelatedRight: true, CorrelationIdentityPrefix: true, Captures: []plan.FunctionCorrelation{capture}}
+		function := &plan.FunctionFromNode{Frame: 1, Correlated: true, Calls: []expr.Expr{call}, Correlations: []plan.FunctionCorrelation{capture}}
+		join := &plan.JoinNode{Left: project.Child, Right: function, Frame: 1, CorrelatedRight: true, CorrelationIdentityPrefix: true, Correlations: []plan.FunctionCorrelation{capture}}
 		mapper := NewRuleTreeMapper(read, func(frame uint32) uint32 { return frame + 3 }, 5, nil)
 		node, err := mapper.Query(join)
 		if err != nil {
@@ -193,10 +193,10 @@ func TestStoredTableOIDRemap(t *testing.T) {
 		mapped := node.(*plan.JoinNode)
 		mappedFunction := mapped.Right.(*plan.FunctionFromNode)
 		mappedSystem := mappedFunction.Calls[0].(plan.UnnestExpr).Args[0].(plan.ArrayExpr).Elements[0].(plan.SystemAttributeExpr)
-		if mapped.Frame != 4 || mappedFunction.Frame != 4 || mapped.Captures[0].Frame != 4 || mapped.Captures[0].QueryOccurrence != 6 || mappedFunction.Captures[0].QueryOccurrence != 6 || mappedSystem.QueryOccurrence != 6 || mappedSystem.Frame != 4 || mappedSystem.Owner != system.Owner || !mapped.CorrelationIdentityPrefix || mapped.Left.(*plan.SourceNode).Occurrence != 5 {
+		if mapped.Frame != 4 || mappedFunction.Frame != 4 || mapped.Correlations[0].Frame != 4 || mapped.Correlations[0].QueryOccurrence != 6 || mappedFunction.Correlations[0].QueryOccurrence != 6 || mappedSystem.QueryOccurrence != 6 || mappedSystem.Frame != 4 || mappedSystem.Owner != system.Owner || !mapped.CorrelationIdentityPrefix || mapped.Left.(*plan.SourceNode).Occurrence != 5 {
 			t.Fatal("function source coordinate remap lost provenance", mapped, mappedFunction, mappedSystem)
 		}
-		if join.Frame != 1 || join.Captures[0] != capture || function.Captures[0] != capture || project.Child.(*plan.SourceNode).Occurrence != 0 {
+		if join.Frame != 1 || join.Correlations[0] != capture || function.Correlations[0] != capture || project.Child.(*plan.SourceNode).Occurrence != 0 {
 			t.Fatal("function coordinate remap mutated original")
 		}
 	})

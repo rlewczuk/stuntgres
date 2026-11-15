@@ -81,8 +81,8 @@ func lateralStoredRemap(t *testing.T) {
 	nested := &plan.ProjectNode{Frame: 3, QuerySchema: schema, Child: &plan.SingletonNode{}, Expressions: []expr.Expr{nestedColumn}}
 	project := &plan.ProjectNode{Frame: 2, QuerySchema: schema, Child: &plan.SingletonNode{}, Expressions: []expr.Expr{column, identity, plan.SubqueryExpr{Info: column.Info, QueryPlan: &plan.Query{Root: nested}}, local, ancestor, presence, localPresence}}
 	captures := []plan.FunctionCorrelation{{Frame: 1, Slot: 0, Name: "prefix", Pos: column.Pos}, {Frame: 1, QueryOccurrence: 1, Name: "zero_width", Pos: identity.Pos}, {Frame: 1, Slot: 0, Name: "nested", Pos: nestedColumn.Pos}, {Frame: 1, PresenceSlot: 4, Name: "outer_presence", Pos: presence.Pos}}
-	derived := &plan.DerivedNode{QuerySchema: schema, Query: &plan.Query{Root: project}, ScanFrame: 1, Lateral: true, Captures: captures, RangeName: "retained", ColumnAliases: []string{"kept"}}
-	join := &plan.JoinNode{Frame: 1, Left: &plan.SourceNode{Occurrence: 0}, Right: derived, CorrelatedRight: true, CorrelationIdentityPrefix: true, Captures: captures}
+	derived := &plan.DerivedNode{QuerySchema: schema, Query: &plan.Query{Root: project}, ScanFrame: 1, Lateral: true, Correlations: captures, RangeName: "retained", ColumnAliases: []string{"kept"}}
+	join := &plan.JoinNode{Frame: 1, Left: &plan.SourceNode{Occurrence: 0}, Right: derived, CorrelatedRight: true, CorrelationIdentityPrefix: true, Correlations: captures}
 	mapper := stored.NewRuleTreeMapper(read, func(frame uint32) uint32 { return frame + 10 }, 7, nil)
 	root, err := mapper.Query(join)
 	if err != nil {
@@ -100,8 +100,8 @@ func lateralStoredRemap(t *testing.T) {
 		if want.QueryOccurrence != 0 {
 			want.QueryOccurrence += 7
 		}
-		if mapped.Captures[i] != want || mappedJoin.Captures[i] != want {
-			t.Fatalf("capture %d = %#v / %#v; want %#v", i, mapped.Captures[i], mappedJoin.Captures[i], want)
+		if mapped.Correlations[i] != want || mappedJoin.Correlations[i] != want {
+			t.Fatalf("capture %d = %#v / %#v; want %#v", i, mapped.Correlations[i], mappedJoin.Correlations[i], want)
 		}
 	}
 	mappedIdentity := child.Expressions[1].(plan.SystemAttributeExpr)
@@ -116,20 +116,20 @@ func lateralStoredRemap(t *testing.T) {
 	if !reflect.DeepEqual(mapped.Schema(), []catalog.Column(schema)) || mapped.RangeName != derived.RangeName || !reflect.DeepEqual(mapped.ColumnAliases, derived.ColumnAliases) {
 		t.Fatal("immutable source presentation lost", mapped)
 	}
-	mapped.Captures[0].Slot = 99
-	mappedJoin.Captures[1].QueryOccurrence = 99
-	if derived.Captures[0].Slot != 0 || derived.Captures[1].QueryOccurrence != 1 || join.Captures[1].QueryOccurrence != 1 || project.Frame != 2 || identity.Frame != 1 || nested.Frame != 3 {
+	mapped.Correlations[0].Slot = 99
+	mappedJoin.Correlations[1].QueryOccurrence = 99
+	if derived.Correlations[0].Slot != 0 || derived.Correlations[1].QueryOccurrence != 1 || join.Correlations[1].QueryOccurrence != 1 || project.Frame != 2 || identity.Frame != 1 || nested.Frame != 3 {
 		t.Fatal("remap mutated original capture or query metadata")
 	}
-	mapped.Captures[3].PresenceSlot = 99
-	if derived.Captures[3].PresenceSlot != 4 || presence.PresenceFrame != 1 || localPresence.PresenceFrame != 2 {
+	mapped.Correlations[3].PresenceSlot = 99
+	if derived.Correlations[3].PresenceSlot != 4 || presence.PresenceFrame != 1 || localPresence.PresenceFrame != 2 {
 		t.Fatal("remap mutated original presence ownership")
 	}
 	unchanged, err := stored.NewRuleTreeMapper(read, nil, 0, nil).Query(derived)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if &unchanged.(*plan.DerivedNode).Captures[0] != &derived.Captures[0] {
+	if &unchanged.(*plan.DerivedNode).Correlations[0] != &derived.Correlations[0] {
 		t.Fatal("unchanged immutable capture metadata was copied")
 	}
 }
@@ -208,7 +208,7 @@ func lateralStoredDerived(t *testing.T) {
 			t.Fatal("uncorrelated written LATERAL or alias lost", text)
 		}
 	}
-	if len(derived.Captures) != 0 || derived.Query.Root.(*plan.ProjectNode).Frame != 2 || derived.ScanFrame != 1 {
+	if len(derived.Correlations) != 0 || derived.Query.Root.(*plan.ProjectNode).Frame != 2 || derived.ScanFrame != 1 {
 		t.Fatal("render changed immutable source state")
 	}
 }
@@ -305,18 +305,18 @@ func lateralStoredCaptures(t *testing.T) {
 	capture := plan.FunctionCorrelation{Frame: 1, Pos: column.Pos}
 	for _, corrupt := range []string{"", "missing", "extra", "frame", "slot", "position", "nonlateral"} {
 		t.Run(corrupt, func(t *testing.T) {
-			derived := &plan.DerivedNode{ScanFrame: 1, Lateral: true, Captures: []plan.FunctionCorrelation{capture, capture}, Query: &plan.Query{Root: &plan.ProjectNode{Frame: 2, Child: &plan.SingletonNode{}, Expressions: []expr.Expr{column, column}}}}
+			derived := &plan.DerivedNode{ScanFrame: 1, Lateral: true, Correlations: []plan.FunctionCorrelation{capture, capture}, Query: &plan.Query{Root: &plan.ProjectNode{Frame: 2, Child: &plan.SingletonNode{}, Expressions: []expr.Expr{column, column}}}}
 			switch corrupt {
 			case "missing":
-				derived.Captures = derived.Captures[:1]
+				derived.Correlations = derived.Correlations[:1]
 			case "extra":
-				derived.Captures = append(derived.Captures, capture)
+				derived.Correlations = append(derived.Correlations, capture)
 			case "frame":
-				derived.Captures[0].Frame = 2
+				derived.Correlations[0].Frame = 2
 			case "slot":
-				derived.Captures[0].Slot = 1
+				derived.Correlations[0].Slot = 1
 			case "position":
-				derived.Captures[0].Pos.Character++
+				derived.Correlations[0].Pos.Character++
 			case "nonlateral":
 				derived.Lateral = false
 			}
@@ -336,24 +336,24 @@ func lateralStoredCaptures(t *testing.T) {
 			local := row
 			local.PresenceFrame, local.PresenceSlot = 2, 9
 			capture := plan.FunctionCorrelation{Frame: 1, PresenceSlot: 4, Pos: row.Pos}
-			derived := &plan.DerivedNode{ScanFrame: 1, Lateral: true, Captures: []plan.FunctionCorrelation{capture}, Query: &plan.Query{Root: &plan.ProjectNode{Frame: 2, Child: &plan.SingletonNode{}, Expressions: []expr.Expr{row, local}}}}
+			derived := &plan.DerivedNode{ScanFrame: 1, Lateral: true, Correlations: []plan.FunctionCorrelation{capture}, Query: &plan.Query{Root: &plan.ProjectNode{Frame: 2, Child: &plan.SingletonNode{}, Expressions: []expr.Expr{row, local}}}}
 			switch corrupt {
 			case "missing":
-				derived.Captures = nil
+				derived.Correlations = nil
 			case "extra":
-				derived.Captures = append(derived.Captures, capture)
+				derived.Correlations = append(derived.Correlations, capture)
 			case "frame":
-				derived.Captures[0].Frame = 2
+				derived.Correlations[0].Frame = 2
 			case "presence":
-				derived.Captures[0].PresenceSlot = 5
+				derived.Correlations[0].PresenceSlot = 5
 			case "position":
-				derived.Captures[0].Pos.Character++
+				derived.Correlations[0].Pos.Character++
 			case "ordinary_mode":
-				derived.Captures[0].Slot = 1
+				derived.Correlations[0].Slot = 1
 			case "occurrence_mode":
-				derived.Captures[0].QueryOccurrence = 1
+				derived.Correlations[0].QueryOccurrence = 1
 			case "negative":
-				derived.Captures[0].PresenceSlot = -1
+				derived.Correlations[0].PresenceSlot = -1
 			}
 			view := stored.NewView(stored.ViewParts{Query: &plan.Query{Root: derived}})
 			if err := stored.ValidateViewLeaves(read, view); (err != nil) != (corrupt != "") {

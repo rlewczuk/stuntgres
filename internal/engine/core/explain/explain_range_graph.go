@@ -210,9 +210,9 @@ func (c *rangeCapture) node(s *rangeScope, env *rangeEnvironment, node plan.Node
 	var captures []plan.FunctionCorrelation
 	switch n := node.(type) {
 	case *plan.JoinNode:
-		captures = n.Captures
+		captures = n.Correlations
 	case *plan.FunctionFromNode:
-		captures = n.Captures
+		captures = n.Correlations
 	}
 	for _, capture := range captures {
 		if err := c.outerFrame(s, env, capture.Frame); err != nil {

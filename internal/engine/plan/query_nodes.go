@@ -52,7 +52,7 @@ type DerivedNode struct {
 	Ordinal       int
 	ScanFrame     uint32
 	Lateral       bool
-	Captures      []FunctionCorrelation // Free reads in the caller's immutable frame.
+	Correlations  []FunctionCorrelation // Free reads in the caller's immutable frame.
 	Demand        []bool
 	PresenceSlot  int
 	RangeName     string
@@ -97,7 +97,7 @@ type JoinNode struct {
 	Frame                     uint32
 	CorrelationPrefix         int
 	CorrelationIdentityPrefix bool // Inherited occurrence/presence lineage, even with a zero-width row prefix.
-	Captures                  []FunctionCorrelation
+	Correlations              []FunctionCorrelation
 	// ScanOwner is the canonical join of an execution-private copy, so foreign
 	// scans below the copy keep the canonical owner identity. Nil otherwise.
 	ScanOwner *JoinNode

@@ -133,7 +133,7 @@ func TestQueryTableOIDFunctionCorrelation(t *testing.T) {
 		t.Fatal("missing OID array")
 	}
 	call := plan.UnnestExpr{Info: expr.Info{Usage: system.ResultUsage()}, Args: []expr.Expr{plan.ArrayExpr{Info: expr.Info{Usage: array.Usage()}, Elements: []expr.Expr{system}}}}
-	captures := b.functionCaptures([]expr.Expr{call})
+	captures := b.functionCorrelations([]expr.Expr{call})
 	if len(captures) != 1 || captures[0].Frame != 1 || captures[0].QueryOccurrence != 2 || captures[0].Slot != 0 || captures[0].Name != "b" || captures[0].Pos != system.Pos {
 		t.Fatal("identity capture became an ordinary slot", captures)
 	}
@@ -142,16 +142,16 @@ func TestQueryTableOIDFunctionCorrelation(t *testing.T) {
 	if len(local.Frame) != 0 || !queryNamespaceHasSystemAttribute(&local, 2) || queryNamespaceHasSystemAttribute(&ancestor, 2) || !queryNamespaceHasSystemAttribute(&ancestor, 1) {
 		t.Fatal("zero-column membership used tuple width")
 	}
-	root := &plan.FunctionFromNode{Calls: []expr.Expr{call}, Frame: 1, Correlated: true, Captures: captures}
+	root := &plan.FunctionFromNode{Calls: []expr.Expr{call}, Frame: 1, Correlated: true, Correlations: captures}
 	rebased, err := RebaseFromCorrelation(b.Host, b.BindingCatalog(), root, 1, 9)
 	function, ok := rebased.(*plan.FunctionFromNode)
-	if err != nil || !ok || function.Captures[0].QueryOccurrence != 2 || function.Captures[0].Slot != 0 {
+	if err != nil || !ok || function.Correlations[0].QueryOccurrence != 2 || function.Correlations[0].Slot != 0 {
 		t.Fatal("identity-only arguments rebased as ordinary slots", rebased, err)
 	}
-	nested := &plan.JoinNode{Left: &plan.SingletonNode{}, Right: root, Frame: 1, CorrelatedRight: true, CorrelationPrefix: 9, CorrelationIdentityPrefix: true, Captures: captures}
+	nested := &plan.JoinNode{Left: &plan.SingletonNode{}, Right: root, Frame: 1, CorrelatedRight: true, CorrelationPrefix: 9, CorrelationIdentityPrefix: true, Correlations: captures}
 	rebased, err = RebaseFromCorrelation(b.Host, b.BindingCatalog(), nested, 1, 9)
 	join, ok := rebased.(*plan.JoinNode)
-	if err != nil || !ok || join.CorrelationPrefix != 0 || !join.CorrelationIdentityPrefix || join.Captures[0].QueryOccurrence != 2 {
+	if err != nil || !ok || join.CorrelationPrefix != 0 || !join.CorrelationIdentityPrefix || join.Correlations[0].QueryOccurrence != 2 {
 		t.Fatal("identity-only exported capture prevented nested prefix normalization", rebased, err)
 	}
 }

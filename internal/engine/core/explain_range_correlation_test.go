@@ -264,11 +264,11 @@ func rangeReviewQueryOwners(query *plan.Query) []rangeReviewQuery {
 				owner.sources[n.Occurrence+1] = n.RangeName
 			case *plan.FunctionFromNode:
 				owner.alias = n.RangeName
-				for _, capture := range n.Captures {
+				for _, capture := range n.Correlations {
 					owner.captures = append(owner.captures, rangeReviewCapture{kind: "function", value: capture})
 				}
 			case *plan.JoinNode:
-				for _, capture := range n.Captures {
+				for _, capture := range n.Correlations {
 					owner.captures = append(owner.captures, rangeReviewCapture{kind: "join", value: capture})
 				}
 			case *plan.DerivedNode, *plan.WorktableScanNode:

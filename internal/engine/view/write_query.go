@@ -183,13 +183,13 @@ func graftStoredQuery(b *analyze.Binding, view catalog.Read, root plan.Node, def
 		mapped := node
 		switch n := node.(type) {
 		case *plan.DerivedNode:
-			captures, err := mapCaptures(n.Captures)
+			captures, err := mapCaptures(n.Correlations)
 			if err != nil {
 				return nil, err
 			}
-			if len(captures) != 0 && &captures[0] != &n.Captures[0] {
+			if len(captures) != 0 && &captures[0] != &n.Correlations[0] {
 				copy := *n
-				copy.Captures = captures
+				copy.Correlations = captures
 				mapped = &copy
 			}
 		case *plan.AggregateNode:
@@ -222,23 +222,23 @@ func graftStoredQuery(b *analyze.Binding, view catalog.Read, root plan.Node, def
 				mapped = &copy
 			}
 		case *plan.FunctionFromNode:
-			captures, err := mapCaptures(n.Captures)
+			captures, err := mapCaptures(n.Correlations)
 			if err != nil {
 				return nil, err
 			}
-			if len(captures) != 0 && &captures[0] != &n.Captures[0] {
+			if len(captures) != 0 && &captures[0] != &n.Correlations[0] {
 				copy := *n
-				copy.Captures = captures
+				copy.Correlations = captures
 				mapped = &copy
 			}
 		case *plan.JoinNode:
-			captures, err := mapCaptures(n.Captures)
+			captures, err := mapCaptures(n.Correlations)
 			if err != nil {
 				return nil, err
 			}
-			if len(captures) != 0 && &captures[0] != &n.Captures[0] {
+			if len(captures) != 0 && &captures[0] != &n.Correlations[0] {
 				copy := *n
-				copy.Captures = captures
+				copy.Correlations = captures
 				mapped = &copy
 			}
 		case *plan.SourceNode:
@@ -251,13 +251,13 @@ func graftStoredQuery(b *analyze.Binding, view catalog.Read, root plan.Node, def
 				copy.Occurrence, copy.Ref = slot, b.QuerySources[slot].Ref
 			}
 			if n.Sample != nil {
-				captures, err := mapCaptures(n.Sample.Captures)
+				captures, err := mapCaptures(n.Sample.Correlations)
 				if err != nil {
 					return nil, err
 				}
-				if len(captures) != 0 && &captures[0] != &n.Sample.Captures[0] {
+				if len(captures) != 0 && &captures[0] != &n.Sample.Correlations[0] {
 					sample := *n.Sample
-					sample.Captures = captures
+					sample.Correlations = captures
 					copy.Sample = &sample
 				}
 			}

@@ -377,7 +377,7 @@ func (b *Binder) bindFromWithDefinitions(item parser.FromItem, definitions []par
 		b.Query.Hidden = append(b.Query.Hidden, QueryQualifier{Name: "unnamed_subquery", Columns: columns})
 		root := &plan.DerivedNode{QuerySchema: schema, Query: query, ScanFrame: b.FrameID(), Lateral: n.Lateral}
 		if n.Lateral {
-			root.Captures = b.derivedCaptures(query.Root)
+			root.Correlations = b.derivedCorrelations(query.Root)
 		}
 		return root, QueryNamespace{Columns: columns, Frame: schema}, nil
 	case *parser.ValuesQuery:
@@ -401,7 +401,7 @@ func (b *Binder) bindFromWithDefinitions(item parser.FromItem, definitions []par
 		}
 		b.Query.Hidden = append(b.Query.Hidden, QueryQualifier{Name: "unnamed_subquery", Columns: columns})
 		if n.Lateral {
-			return &plan.DerivedNode{QuerySchema: schema, Query: query, ScanFrame: b.FrameID(), Lateral: true, Captures: b.derivedCaptures(query.Root)}, QueryNamespace{Columns: columns, Frame: schema}, nil
+			return &plan.DerivedNode{QuerySchema: schema, Query: query, ScanFrame: b.FrameID(), Lateral: true, Correlations: b.derivedCorrelations(query.Root)}, QueryNamespace{Columns: columns, Frame: schema}, nil
 		}
 		return query.Root, QueryNamespace{Columns: columns, Frame: schema}, nil
 	case *parser.TableReference:
@@ -619,11 +619,11 @@ func (b *Binder) bindFromWithDefinitions(item parser.FromItem, definitions []par
 		// descendant's internally satisfied correlation is not exported here.
 		dependent, inheritedDemand, inheritedIdentity := false, false, false
 		var forbidden plan.FunctionCorrelation
-		captures := append([]plan.FunctionCorrelation(nil), fromCaptures(left)...)
-		for _, capture := range fromCaptures(right) {
+		captures := append([]plan.FunctionCorrelation(nil), fromCorrelations(left)...)
+		for _, capture := range fromCorrelations(right) {
 			if (capture.QueryOccurrence != 0 || capture.PresenceSlot != 0) && capture.Frame == b.FrameID() {
-				if !fromCaptureInNamespace(&lns, capture) {
-					if !fromCaptureInNamespace(inherited, capture) {
+				if !fromCorrelationInNamespace(&lns, capture) {
+					if !fromCorrelationInNamespace(inherited, capture) {
 						return nil, QueryNamespace{}, fmt.Errorf("stuntgres: invalid FROM correlation occurrence")
 					}
 					captures = append(captures, capture)
@@ -663,7 +663,7 @@ func (b *Binder) bindFromWithDefinitions(item parser.FromItem, definitions []par
 			rebindFromNamespace(&ns, previous, right)
 			prefix = 0
 		}
-		join := &plan.JoinNode{QuerySchema: ns.Frame, Kind: n.Kind, Comma: n.Comma, Left: left, Right: right, LeftWidth: len(lns.Frame), RightWidth: len(rns.Frame), ViewOrdinal: joinOrdinal, CorrelatedRight: dependent, Frame: b.FrameID(), CorrelationPrefix: prefix, CorrelationIdentityPrefix: inheritedIdentity, Captures: captures}
+		join := &plan.JoinNode{QuerySchema: ns.Frame, Kind: n.Kind, Comma: n.Comma, Left: left, Right: right, LeftWidth: len(lns.Frame), RightWidth: len(rns.Frame), ViewOrdinal: joinOrdinal, CorrelatedRight: dependent, Frame: b.FrameID(), CorrelationPrefix: prefix, CorrelationIdentityPrefix: inheritedIdentity, Correlations: captures}
 		old := b.Query.Namespace
 		b.Query.Namespace = &ns
 		defer func() { b.Query.Namespace = old }()
@@ -1041,9 +1041,9 @@ func (b *Binder) BindMixedFunctionTable(rawCalls []parser.FunctionExpr, ordinali
 			}
 		}
 	}
-	captures := b.functionCaptures(calls)
+	captures := b.functionCorrelations(calls)
 	b.Query.Hidden = append(b.Query.Hidden, q)
-	return &plan.FunctionFromNode{QuerySchema: schema, Calls: calls, Ordinality: ordinality, Frame: b.FrameID(), Correlated: len(captures) != 0, Captures: captures, RegexpNamespace: true, ViewOrdinal: ordinal}, QueryNamespace{Columns: columns, Qualifiers: []QueryQualifier{q}, Frame: schema}, nil
+	return &plan.FunctionFromNode{QuerySchema: schema, Calls: calls, Ordinality: ordinality, Frame: b.FrameID(), Correlated: len(captures) != 0, Correlations: captures, RegexpNamespace: true, ViewOrdinal: ordinal}, QueryNamespace{Columns: columns, Qualifiers: []QueryQualifier{q}, Frame: schema}, nil
 }
 
 func (q *QueryScopeState) freezeViewColumns(columns []QueryColumn) []ViewNamespaceColumn {

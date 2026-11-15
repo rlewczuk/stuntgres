@@ -59,10 +59,10 @@ func TestQueryLateralBinding(t *testing.T) {
 			if b.Query.Namespace != parent || b.FrameID() != 7 || len(b.Query.Scopes) != 0 || child.Frame == 7 || source.ScanFrame != 7 || !source.Lateral || len(ns.Columns) == 0 {
 				t.Fatal("child borrowed or leaked the parent frame", source, child.Frame, b.FrameID())
 			}
-			if len(source.Captures) == 0 {
+			if len(source.Correlations) == 0 {
 				t.Fatal("free parent reads lost")
 			}
-			for _, capture := range source.Captures {
+			for _, capture := range source.Correlations {
 				if capture.Frame != 7 || capture.Slot != 1 || capture.Name != "p" || capture.Pos.Character != 21 {
 					t.Fatal("child-local read escaped or origin lost", capture)
 				}
@@ -99,8 +99,8 @@ func TestQueryLateralBinding(t *testing.T) {
 				}
 				join := bound.(*plan.JoinNode)
 				right := join.Right.(*plan.DerivedNode)
-				if join.CorrelatedRight != tc.dependent || join.CorrelationPrefix != tc.prefix || len(join.Captures) != tc.free || right.Captures[len(right.Captures)-1].Slot != tc.slot || right.Captures[0].Frame != 7 {
-					t.Fatal("wrong free/local prefix partition", join, right.Captures)
+				if join.CorrelatedRight != tc.dependent || join.CorrelationPrefix != tc.prefix || len(join.Correlations) != tc.free || right.Correlations[len(right.Correlations)-1].Slot != tc.slot || right.Correlations[0].Frame != 7 {
+					t.Fatal("wrong free/local prefix partition", join, right.Correlations)
 				}
 				reads := []int{}
 				analyze.WalkQueryArgumentNode(right.Query.Root, func(node expr.Expr) {
@@ -178,11 +178,11 @@ func lateralBindingRebase(t *testing.T) {
 	virtual.Virtual, virtual.RowStart, virtual.RowWidth, virtual.QueryOccurrence = private, 2, 2, 4
 	local := column(8, 3)
 	capture := []plan.FunctionCorrelation{{Frame: 7, Slot: 3, Name: "p", Pos: virtual.Pos}}
-	nested := &plan.DerivedNode{Lateral: true, Captures: capture, ScanFrame: 8, Query: &plan.Query{Root: &plan.ProjectNode{Frame: 10, Child: &plan.SingletonNode{}, Expressions: []expr.Expr{column(7, 3)}}}}
+	nested := &plan.DerivedNode{Lateral: true, Correlations: capture, ScanFrame: 8, Query: &plan.Query{Root: &plan.ProjectNode{Frame: 10, Child: &plan.SingletonNode{}, Expressions: []expr.Expr{column(7, 3)}}}}
 	sub := plan.SubqueryExpr{Info: expr.Info{Usage: typ.Usage()}, QueryPlan: &plan.Query{Root: &plan.ProjectNode{Frame: 9, Child: &plan.SingletonNode{}, Expressions: []expr.Expr{virtual}}}}
 	row := plan.RowExpr{Info: expr.Info{Usage: record.Usage()}, Fields: []expr.Expr{sub}, PresenceFrame: 7, PresenceSlot: 9}
 	child := &plan.ProjectNode{Frame: 8, Child: nested, Expressions: []expr.Expr{row, local}}
-	original := &plan.DerivedNode{Lateral: true, Captures: capture, ScanFrame: 7, Query: &plan.Query{Root: child}}
+	original := &plan.DerivedNode{Lateral: true, Correlations: capture, ScanFrame: 7, Query: &plan.Query{Root: child}}
 	mapped, err := analyze.RebaseFromCorrelation(b.Host, b.BindingCatalog(), original, 7, 2)
 	if err != nil {
 		t.Fatal(err)
@@ -193,7 +193,7 @@ func lateralBindingRebase(t *testing.T) {
 	mappedSub := mappedRow.Fields[0].(plan.SubqueryExpr)
 	mappedVirtual := mappedSub.QueryPlan.Root.(*plan.ProjectNode).Expressions[0].(plan.ColumnExpr)
 	mappedNested := project.Child.(*plan.DerivedNode)
-	if copy == original || copy.Query == original.Query || project == child || copy.Captures[0].Slot != 1 || original.Captures[0].Slot != 3 || mappedNested.Captures[0].Slot != 1 || nested.Captures[0].Slot != 3 || mappedNested.Query.Root.(*plan.ProjectNode).Expressions[0].(plan.ColumnExpr).Slot != 1 {
+	if copy == original || copy.Query == original.Query || project == child || copy.Correlations[0].Slot != 1 || original.Correlations[0].Slot != 3 || mappedNested.Correlations[0].Slot != 1 || nested.Correlations[0].Slot != 3 || mappedNested.Query.Root.(*plan.ProjectNode).Expressions[0].(plan.ColumnExpr).Slot != 1 {
 		t.Fatal("free capture metadata or immutable graph ownership lost", copy, original)
 	}
 	if project.Frame != 8 || project.Expressions[1].(plan.ColumnExpr) != local || mappedVirtual.Slot != 1 || mappedVirtual.RowStart != 0 || mappedVirtual.RowWidth != 2 || mappedVirtual.QueryOccurrence != 4 || mappedVirtual.Virtual != virtual.Virtual || mappedVirtual.Virtual.(plan.ColumnExpr).Slot != 0 || mappedRow.PresenceFrame != 7 || mappedRow.PresenceSlot != 9 || child.Expressions[0].(plan.RowExpr).Fields[0].(plan.SubqueryExpr).QueryPlan != sub.QueryPlan {
@@ -237,12 +237,12 @@ func lateralBindingIdentity(t *testing.T) {
 	outer := project.Child.(*plan.JoinNode)
 	join := outer.Right.(*plan.JoinNode)
 	derived := join.Right.(*plan.DerivedNode)
-	if len(outer.Left.Schema()) != 0 || join.LeftWidth != 0 || !join.CorrelatedRight || join.CorrelationPrefix != 0 || !join.CorrelationIdentityPrefix || len(join.Captures) != 1 || join.Captures[0].QueryOccurrence != 1 || len(derived.Captures) != 2 || derived.Captures[1].QueryOccurrence != 2 {
-		t.Fatal("zero-width identities became ordinary row slots", join, derived.Captures)
+	if len(outer.Left.Schema()) != 0 || join.LeftWidth != 0 || !join.CorrelatedRight || join.CorrelationPrefix != 0 || !join.CorrelationIdentityPrefix || len(join.Correlations) != 1 || join.Correlations[0].QueryOccurrence != 1 || len(derived.Correlations) != 2 || derived.Correlations[1].QueryOccurrence != 2 {
+		t.Fatal("zero-width identities became ordinary row slots", join, derived.Correlations)
 	}
 	for i, leaf := range b.Query.Sources {
-		if !leaf.SystemAttributeRead || len(leaf.Uses) != 0 || derived.Captures[i].Frame != 7 || derived.Captures[i].Slot != 0 {
-			t.Fatal("identity read corrupted ordinary column demand", i, leaf, derived.Captures)
+		if !leaf.SystemAttributeRead || len(leaf.Uses) != 0 || derived.Correlations[i].Frame != 7 || derived.Correlations[i].Slot != 0 {
+			t.Fatal("identity read corrupted ordinary column demand", i, leaf, derived.Correlations)
 		}
 	}
 	for i, node := range derived.Query.Root.(*plan.ProjectNode).Expressions {
@@ -267,17 +267,17 @@ func lateralBindingPresence(t *testing.T) {
 	local := project.Child.(*plan.JoinNode)
 	derived := local.Right.(*plan.DerivedNode)
 	row := derived.Query.Root.(*plan.ProjectNode).Expressions[0].(plan.RowExpr)
-	if local.LeftWidth != 0 || !local.CorrelatedRight || len(derived.Captures) != 1 || derived.Captures[0].PresenceSlot != row.PresenceSlot || row.PresenceSlot == 0 || row.PresenceFrame != 7 || len(row.Fields) != 0 || derived.Captures[0].Name != "z" {
-		t.Fatal("zero-column nullable whole row lost its dependency", local, derived.Captures, row)
+	if local.LeftWidth != 0 || !local.CorrelatedRight || len(derived.Correlations) != 1 || derived.Correlations[0].PresenceSlot != row.PresenceSlot || row.PresenceSlot == 0 || row.PresenceFrame != 7 || len(row.Fields) != 0 || derived.Correlations[0].Name != "z" {
+		t.Fatal("zero-column nullable whole row lost its dependency", local, derived.Correlations, row)
 	}
 	mapped, err := analyze.RebaseFromCorrelation(b.Host, b.BindingCatalog(), derived, 7, 9)
-	if err != nil || mapped.(*plan.DerivedNode).Captures[0].PresenceSlot != row.PresenceSlot || mapped.(*plan.DerivedNode).Captures[0].Slot != 0 || derived.Captures[0].Slot != 0 {
+	if err != nil || mapped.(*plan.DerivedNode).Correlations[0].PresenceSlot != row.PresenceSlot || mapped.(*plan.DerivedNode).Correlations[0].Slot != 0 || derived.Correlations[0].Slot != 0 {
 		t.Fatal("presence identity was treated as an ordinary tuple coordinate", mapped, err)
 	}
 	// The same producer is inherited, not local-left, at this boundary.
 	_, project = lateralPhysicalBinding(t, e, &parser.JoinReference{Left: nullable(), Right: &parser.JoinReference{Left: table("l"), Right: lateralBindingDerived(whole)}})
 	ancestor := project.Child.(*plan.JoinNode).Right.(*plan.JoinNode)
-	if ancestor.CorrelatedRight || ancestor.CorrelationPrefix != 0 || !ancestor.CorrelationIdentityPrefix || len(ancestor.Captures) != 1 || ancestor.Captures[0].PresenceSlot == 0 || ancestor.Captures[0].QueryOccurrence != 0 {
+	if ancestor.CorrelatedRight || ancestor.CorrelationPrefix != 0 || !ancestor.CorrelationIdentityPrefix || len(ancestor.Correlations) != 1 || ancestor.Correlations[0].PresenceSlot == 0 || ancestor.Correlations[0].QueryOccurrence != 0 {
 		t.Fatal("inherited presence was consumed as local-left", ancestor)
 	}
 }
@@ -295,7 +295,7 @@ func lateralBindingRebasedPresence(t *testing.T) {
 	join := bound.(*plan.JoinNode)
 	producer := join.Left.(*plan.JoinNode).Right.(*plan.DerivedNode)
 	row := join.Right.(*plan.DerivedNode).Query.Root.(*plan.ProjectNode).Expressions[0].(plan.RowExpr)
-	if producer.PresenceSlot == 0 || producer.PresenceSlot != row.PresenceSlot || row.PresenceFrame != 7 || row.Fields[0].(plan.ColumnExpr).Slot != 1 || producer.Captures[0].Slot != 0 {
+	if producer.PresenceSlot == 0 || producer.PresenceSlot != row.PresenceSlot || row.PresenceFrame != 7 || row.Fields[0].(plan.ColumnExpr).Slot != 1 || producer.Correlations[0].Slot != 0 {
 		t.Fatal("later whole-row binding retained a discarded producer", producer, row)
 	}
 }
@@ -359,8 +359,8 @@ func lateralBindingExecutionSourceReads(t *testing.T) {
 			}
 			derived := join.Right.(*plan.DerivedNode)
 			childProject := derived.Query.Root.(*plan.ProjectNode)
-			if join.CorrelationPrefix != tc.wantPrefix || join.CorrelatedRight != tc.local || derived.Captures[0].Slot != tc.wantSlot {
-				t.Fatal("fixture did not distinguish normalized and full-frame slots", join, derived.Captures)
+			if join.CorrelationPrefix != tc.wantPrefix || join.CorrelatedRight != tc.local || derived.Correlations[0].Slot != tc.wantSlot {
+				t.Fatal("fixture did not distinguish normalized and full-frame slots", join, derived.Correlations)
 			}
 			localSource := join.Left.(*plan.SourceNode)
 			readExpression := childProject.Expressions[0]
@@ -409,9 +409,9 @@ func lateralBindingExecutionSourceReads(t *testing.T) {
 				snapshotNodes(right)
 			}
 			snapshotNodes(project)
-			captures := append([]plan.FunctionCorrelation(nil), derived.Captures...)
+			captures := append([]plan.FunctionCorrelation(nil), derived.Correlations...)
 			expressions := append([]expr.Expr(nil), childProject.Expressions...)
-			captureBacking := &derived.Captures[0]
+			captureBacking := &derived.Correlations[0]
 			expressionBacking := &childProject.Expressions[0]
 			reads := analyze.QueryExecutionSourceReads(project, nil)
 			if !reflect.DeepEqual(reads, tc.wantReads) {
@@ -423,7 +423,7 @@ func lateralBindingExecutionSourceReads(t *testing.T) {
 					afterColumns = append(afterColumns, column)
 				}
 			})
-			if derived.Query.Root != childProject || !reflect.DeepEqual(derived.Captures, captures) || &derived.Captures[0] != captureBacking || &childProject.Expressions[0] != expressionBacking || !reflect.DeepEqual(childProject.Expressions, expressions) || !reflect.DeepEqual(afterColumns, columns) {
+			if derived.Query.Root != childProject || !reflect.DeepEqual(derived.Correlations, captures) || &derived.Correlations[0] != captureBacking || &childProject.Expressions[0] != expressionBacking || !reflect.DeepEqual(childProject.Expressions, expressions) || !reflect.DeepEqual(afterColumns, columns) {
 				t.Fatal("demand collection rewrote the bound query or captures")
 			}
 			for i, source := range sources {
