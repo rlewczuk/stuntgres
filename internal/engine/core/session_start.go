@@ -133,12 +133,12 @@ func (e *Engine) startSessionCleanup(ctx context.Context, start session.SessionS
 		return nil, lifecycleErr
 	}
 	if private {
-		e.sessionMu.Lock()
-		if e.privateStarts == nil {
-			e.privateStarts = make(map[*session.Session]struct{})
+		e.sess.mu.Lock()
+		if e.sess.privateStarts == nil {
+			e.sess.privateStarts = make(map[*session.Session]struct{})
 		}
-		e.privateStarts[s] = struct{}{}
-		e.sessionMu.Unlock()
+		e.sess.privateStarts[s] = struct{}{}
+		e.sess.mu.Unlock()
 	}
 	e.Mu.Unlock()
 	owned = false
@@ -293,11 +293,11 @@ func (e *Engine) startSessionCleanup(ctx context.Context, start session.SessionS
 		err = &fatal
 	}
 	if err == nil {
-		e.sessionMu.Lock()
-		if e.sessions == nil {
-			e.sessions = make(map[ids.SessionToken]*session.Session)
+		e.sess.mu.Lock()
+		if e.sess.byToken == nil {
+			e.sess.byToken = make(map[ids.SessionToken]*session.Session)
 		}
-		if e.sessions[s.SessionToken] != nil {
+		if e.sess.byToken[s.SessionToken] != nil {
 			err = errors.New("stuntgres: duplicate session identity")
 		}
 		if err == nil && !private && !roleDescriptor.Superuser && roleDescriptor.ConnectionLimit >= 0 && e.roleSessionCountLocked(authenticated) > int(roleDescriptor.ConnectionLimit) {
@@ -315,8 +315,8 @@ func (e *Engine) startSessionCleanup(ctx context.Context, start session.SessionS
 			s.State = session.Live
 			// Lifecycle ownership includes private pointer-token sessions.
 			// Public admission, role occupancy and activity remain separate.
-			e.sessions[s.SessionToken] = s
-			delete(e.privateStarts, s)
+			e.sess.byToken[s.SessionToken] = s
+			delete(e.sess.privateStarts, s)
 			if !private {
 				born := activityTime()
 				owner.Mu.Lock()
@@ -343,7 +343,7 @@ func (e *Engine) startSessionCleanup(ctx context.Context, start session.SessionS
 				addDatabaseStats(e, s, statistics.DatabaseFact{Sessions: 1})
 			}
 		}
-		e.sessionMu.Unlock()
+		e.sess.mu.Unlock()
 	}
 	s.Mu.Unlock()
 	e.Mu.Unlock()

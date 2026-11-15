@@ -31,7 +31,7 @@ func vacuumProgressBlocks(completed, extent int) int64 {
 }
 
 func vacuumProgressLocked(e *core.Engine, s *core.StatementScope, progress table.VacuumProgress, extent int, cycles int64) {
-	p, ok := e.VacuumProgress[s.TxRef]
+	p, ok := e.Progress.VacuumByTx[s.TxRef]
 	if !ok {
 		return
 	}
@@ -45,11 +45,11 @@ func vacuumProgressLocked(e *core.Engine, s *core.StatementScope, progress table
 	p.Fact.DeadTupleBytes = progress.DeadItems * 8
 	p.Fact.IndexesTotal = progress.IndexesTotal
 	p.Fact.IndexesProcessed = progress.IndexesProcessed
-	e.VacuumProgress[s.TxRef] = p
+	e.Progress.VacuumByTx[s.TxRef] = p
 }
 
 func endVacuumProgress(e *core.Engine, ref ids.TxRef) {
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	delete(e.VacuumProgress, ref)
+	delete(e.Progress.VacuumByTx, ref)
 }

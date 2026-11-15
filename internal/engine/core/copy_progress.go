@@ -29,10 +29,10 @@ func (s *StatementScope) beginCopyProgress(relation ids.OID, from bool) *copyPro
 	}
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	if e.Cluster.copyProgress == nil {
-		e.Cluster.copyProgress = make(map[ids.SessionID]*copyProgress)
+	if e.Cluster.progress.copying == nil {
+		e.Cluster.progress.copying = make(map[ids.SessionID]*copyProgress)
 	}
-	e.Cluster.copyProgress[p.session] = p
+	e.Cluster.progress.copying[p.session] = p
 	s.progress.copying = p
 	return p
 }
@@ -44,8 +44,8 @@ func (s *StatementScope) endCopyProgress(p *copyProgress) {
 	e := s.Engine()
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	if e.Cluster.copyProgress[p.session] == p {
-		delete(e.Cluster.copyProgress, p.session)
+	if e.Cluster.progress.copying[p.session] == p {
+		delete(e.Cluster.progress.copying, p.session)
 	}
 	if s.progress.copying == p {
 		s.progress.copying = nil
@@ -56,14 +56,14 @@ func (p *copyProgress) completeRow() { p.tuples.Processed.Add(1) }
 // VisitCopyProgress requires the caller's shared engine mutex and emits detached
 // facts. Authorization is fresh for each capture, never cached on the worker.
 func (r *catalogRuntime) VisitCopyProgress(ctx context.Context, visit func(pgcatalog.CopyProgressFact) error) error {
-	if len(r.engine.Cluster.copyProgress) == 0 {
+	if len(r.engine.Cluster.progress.copying) == 0 {
 		return ctx.Err()
 	}
 	viewer, err := pgcatalog.NewProgressViewer(ctx, r.auth.Roles, r.auth.State.CurrentUser)
 	if err != nil {
 		return err
 	}
-	for _, p := range r.engine.Cluster.copyProgress {
+	for _, p := range r.engine.Cluster.progress.copying {
 		if err := ctx.Err(); err != nil {
 			return err
 		}

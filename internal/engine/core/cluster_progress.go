@@ -40,10 +40,10 @@ func (s *StatementScope) BeginClusterProgressLocked(relation ids.ObjectAddress, 
 	if command == "CLUSTER" {
 		p.completed = make(map[ids.ObjectAddress]bool)
 	}
-	if e.ClusterProgress == nil {
-		e.ClusterProgress = make(map[ids.TxRef]*ClusterProgress)
+	if e.Progress.ClusterByTx == nil {
+		e.Progress.ClusterByTx = make(map[ids.TxRef]*ClusterProgress)
 	}
-	e.ClusterProgress[s.TxRef] = p
+	e.Progress.ClusterByTx[s.TxRef] = p
 	return p
 }
 
@@ -52,8 +52,8 @@ func (s *StatementScope) BeginClusterProgressLocked(relation ids.ObjectAddress, 
 func (e *Engine) EndClusterProgress(ref ids.TxRef, p *ClusterProgress) {
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	if e.ClusterProgress[ref] == p {
-		delete(e.ClusterProgress, ref)
+	if e.Progress.ClusterByTx[ref] == p {
+		delete(e.Progress.ClusterByTx, ref)
 	}
 }
 

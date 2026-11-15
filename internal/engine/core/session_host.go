@@ -38,9 +38,9 @@ func (h *sessionHost) DrainStatistics(s *session.Session) {
 	}
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	e.sessionMu.Lock()
-	registered := e.sessions[token] == s
-	e.sessionMu.Unlock()
+	e.sess.mu.Lock()
+	registered := e.sess.byToken[token] == s
+	e.sess.mu.Unlock()
 	if registered {
 		e.activityProvider().End(token)
 		e.Statistics.End(token)
@@ -59,13 +59,13 @@ func (h *sessionHost) DrainStatistics(s *session.Session) {
 
 func (h *sessionHost) Unregister(token ids.SessionToken, s *session.Session) {
 	e := (*Engine)(h)
-	e.sessionMu.Lock()
-	registered := e.sessions[token] == s
-	delete(e.privateStarts, s)
+	e.sess.mu.Lock()
+	registered := e.sess.byToken[token] == s
+	delete(e.sess.privateStarts, s)
 	if registered {
-		delete(e.sessions, token)
+		delete(e.sess.byToken, token)
 	}
-	e.sessionMu.Unlock()
+	e.sess.mu.Unlock()
 	if payload := PayloadOf(s); payload != nil {
 		if token == s.SessionToken && EngineOf(s) == e {
 			payload.dictionaryMemos = nil

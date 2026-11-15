@@ -136,15 +136,15 @@ func (e *Engine) sessionSignalTargetLocked(pid int64) *session.Session {
 		return nil
 	}
 	for _, runtime := range e.Cluster.Targets {
-		runtime.sessionMu.Lock()
+		runtime.sess.mu.Lock()
 		var target *session.Session
-		for token, candidate := range runtime.sessions {
+		for token, candidate := range runtime.sess.byToken {
 			if uint64(token.ID()) == uint64(pid) {
 				target = candidate
 				break
 			}
 		}
-		runtime.sessionMu.Unlock()
+		runtime.sess.mu.Unlock()
 		if target != nil {
 			return target
 		}

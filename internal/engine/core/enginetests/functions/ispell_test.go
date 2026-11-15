@@ -108,7 +108,7 @@ func TestIspellResourcePropagation(t *testing.T) {
 	s := enginetest.StartSession(t, e, nil)
 	enginetest.SessionSQL(t, s, "CREATE DATABASE ispell_unit_database TEMPLATE template1")
 	target, err := e.SelectDatabase(context.Background(), "ispell_unit_database")
-	if err != nil || target.TextSearchFiles != files || e.Cluster.Seed.TextSearchFiles != files {
+	if err != nil || target.TextSearchFiles != files || e.Cluster.TemplateSeed.Engine.TextSearchFiles != files {
 		t.Fatal("logical database lost resources", err)
 	}
 	stage, stageErr := target.RestoreStage()

@@ -106,9 +106,9 @@ func (e *Engine) resetBackendPIDLocked(pid int64, at time.Time) {
 		return
 	}
 	find := func(target *Engine) (*session.Session, ids.SessionToken) {
-		target.sessionMu.Lock()
-		defer target.sessionMu.Unlock()
-		for token, s := range target.sessions {
+		target.sess.mu.Lock()
+		defer target.sess.mu.Unlock()
+		for token, s := range target.sess.byToken {
 			if uint64(token.ID()) == uint64(pid) {
 				return s, token
 			}

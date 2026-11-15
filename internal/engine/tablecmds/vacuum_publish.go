@@ -100,10 +100,10 @@ func vacuumRelation(e *core.Engine, s *core.StatementScope, selected table.Vacuu
 		e.Mu.Unlock()
 		return fmt.Errorf("stuntgres: vacuum session identity exceeds integer range")
 	}
-	if e.VacuumProgress == nil {
-		e.VacuumProgress = make(map[ids.TxRef]core.VacuumProgress)
+	if e.Progress.VacuumByTx == nil {
+		e.Progress.VacuumByTx = make(map[ids.TxRef]core.VacuumProgress)
 	}
-	e.VacuumProgress[s.TxRef] = core.VacuumProgress{Fact: pgcatalog.VacuumProgressFact{PID: int64(s.Op.Session.SessionToken.ID()), Database: table.VacuumDatabaseOID(auth.Catalog), DatabaseName: s.Op.Session.DatabaseName, Relation: target.ref.Address.ObjectID, Phase: "initializing"}, Owner: auth.State.Authenticated}
+	e.Progress.VacuumByTx[s.TxRef] = core.VacuumProgress{Fact: pgcatalog.VacuumProgressFact{PID: int64(s.Op.Session.SessionToken.ID()), Database: table.VacuumDatabaseOID(auth.Catalog), DatabaseName: s.Op.Session.DatabaseName, Relation: target.ref.Address.ObjectID, Phase: "initializing"}, Owner: auth.State.Authenticated}
 	e.Mu.Unlock()
 	ctx := s.ActivateRuntime(s.Op.Context())
 	defer endVacuumProgress(e, s.TxRef)

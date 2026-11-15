@@ -250,7 +250,7 @@ func remapCheckCapture(host exec.Host) func(*catalog.Relation) error {
 // Catalog identity fences the immutable TEMP descriptors and namespace tokens.
 // Session retirement and active namespace changes also need their own owner
 // fence: RequestEnd may precede catalog cleanup. Mu guards the active namespace;
-// Session.Mu guards State. Never retain sessionMu while taking Session.Mu.
+// Session.Mu guards State. Never retain sess.mu while taking Session.Mu.
 type repairTemporaryOwner struct {
 	session   *session.Session
 	state     session.State
@@ -266,9 +266,9 @@ func (e *Engine) captureRepairTemporaryOwnersLocked() map[ids.SessionToken]repai
 		if owners == nil {
 			owners = make(map[ids.SessionToken]repairTemporaryOwner)
 		}
-		e.sessionMu.Lock()
-		s := e.sessions[namespace.Temporary]
-		e.sessionMu.Unlock()
+		e.sess.mu.Lock()
+		s := e.sess.byToken[namespace.Temporary]
+		e.sess.mu.Unlock()
 		owner := repairTemporaryOwner{session: s}
 		if s != nil {
 			s.Mu.Lock()
@@ -283,9 +283,9 @@ func (e *Engine) captureRepairTemporaryOwnersLocked() map[ids.SessionToken]repai
 
 func (e *Engine) repairTemporaryOwnersCurrentLocked(owners map[ids.SessionToken]repairTemporaryOwner) bool {
 	for token, owner := range owners {
-		e.sessionMu.Lock()
-		s := e.sessions[token]
-		e.sessionMu.Unlock()
+		e.sess.mu.Lock()
+		s := e.sess.byToken[token]
+		e.sess.mu.Unlock()
 		if s != owner.session {
 			return false
 		}

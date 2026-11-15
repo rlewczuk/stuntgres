@@ -10,19 +10,19 @@ import (
 	"stuntgres/internal/engine/visibility"
 )
 
-// Discovery never holds sessionMu while acquiring owner locks. Public IDs and,
+// Discovery never holds sess.mu while acquiring owner locks. Public IDs and,
 // for ID0 owners, retained private Session pointers impose one total order in
 // opposing captures. The typed owners slice keeps those sessions live throughout;
 // pointer observations are ordering keys only. Engine.Mu comes last.
 func (e *Engine) heapStatisticsOwners(caller *session.TransactionOwner) []*session.TransactionOwner {
-	e.sessionMu.Lock()
-	owners := make([]*session.TransactionOwner, 0, len(e.sessions)+1)
+	e.sess.mu.Lock()
+	owners := make([]*session.TransactionOwner, 0, len(e.sess.byToken)+1)
 	found := false
-	for _, s := range e.sessions {
+	for _, s := range e.sess.byToken {
 		owners = append(owners, s.Transactions)
 		found = found || s.Transactions == caller
 	}
-	e.sessionMu.Unlock()
+	e.sess.mu.Unlock()
 	if !found {
 		owners = append(owners, caller)
 	}
@@ -48,17 +48,17 @@ func (e *Engine) heapStatisticsOwners(caller *session.TransactionOwner) []*sessi
 }
 
 func (e *Engine) heapStatisticsCohortCurrent(owners []*session.TransactionOwner, caller *session.TransactionOwner) bool {
-	e.sessionMu.Lock()
-	defer e.sessionMu.Unlock()
-	count := len(e.sessions)
-	if e.sessions[caller.Session.SessionToken] == nil {
+	e.sess.mu.Lock()
+	defer e.sess.mu.Unlock()
+	count := len(e.sess.byToken)
+	if e.sess.byToken[caller.Session.SessionToken] == nil {
 		count++
 	}
 	if count != len(owners) {
 		return false
 	}
 	for _, owner := range owners {
-		if owner != caller && e.sessions[owner.Session.SessionToken] != owner.Session {
+		if owner != caller && e.sess.byToken[owner.Session.SessionToken] != owner.Session {
 			return false
 		}
 	}

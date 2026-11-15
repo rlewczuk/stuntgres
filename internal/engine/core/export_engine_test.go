@@ -16,8 +16,8 @@ func EngineDescribeOperation(x *Engine, scope *StatementScope, stmt parser.State
 // EngineNotifications returns x.notifications.
 func EngineNotifications(x *Engine) session.NotificationRegistry { return x.notifications }
 
-// EngineSessionMuRef returns &x.sessionMu.
-func EngineSessionMuRef(x *Engine) *sync.Mutex { return &x.sessionMu }
+// EngineSessionMuRef returns &x.sess.mu.
+func EngineSessionMuRef(x *Engine) *sync.Mutex { return &x.sess.mu }
 
-// EngineSessions returns x.sessions.
-func EngineSessions(x *Engine) map[ids.SessionToken]*session.Session { return x.sessions }
+// EngineSessions returns x.sess.byToken.
+func EngineSessions(x *Engine) map[ids.SessionToken]*session.Session { return x.sess.byToken }

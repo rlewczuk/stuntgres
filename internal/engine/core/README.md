@@ -78,12 +78,12 @@ slot with one checked helper; nil means absent, never a typed nil.
 ## Lock order
 
 `replacementMu` and `TransactionOwner.Mu` precede `Engine.Mu`, which precedes
-`Session.Mu`, `SettingsStore.Mu` and `Engine.sessionMu`. Lock-manager mutexes are
+`Session.Mu`, `SettingsStore.Mu` and `Engine.sess.mu`. Lock-manager mutexes are
 never acquired under `Engine.Mu`. Callbacks, external I/O, waits and detached
 expression work run outside metadata locks; see
 [`lock`](../lock/README.md#mutex-ownership-and-lock-order).
 
-Multi-owner capture discovers pointers under `sessionMu`, releases it, acquires
+Multi-owner capture discovers pointers under `sess.mu`, releases it, acquires
 distinct owner mutexes in stable session order, then takes `Engine.Mu` and
 revalidates the cohort. It never acquires peer admission or waits for completion
 while holding those locks. Cluster `Admission.Mu` protects reservation/count state

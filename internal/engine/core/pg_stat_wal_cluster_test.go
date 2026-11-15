@@ -138,7 +138,7 @@ func TestPGStatWALClusterAuthority(t *testing.T) {
 		t.Fatal("denied reset changed authority", err)
 	}
 	resetStatsExec(t, ps, "RESET ROLE")
-	// The successful racing creation already consumed this cluster's SeedOnce.
+	// The successful racing creation already consumed this cluster's TemplateSeed.Once.
 	// Exercise failed/canceled preparation on fresh real owners so each injected
 	// factory is actually reached, rather than bypassed by the cached seed.
 	for _, interrupted := range []bool{false, true} {

@@ -96,7 +96,7 @@ func vacuumReplacementWait(t *testing.T) {
 				t.Fatal("replacement recovery unhealthy")
 			}
 			e.Mu.Lock()
-			active := len(e.VacuumProgress)
+			active := len(e.Progress.VacuumByTx)
 			e.Mu.Unlock()
 			if active != 0 {
 				t.Fatal("replacement leaked progress")

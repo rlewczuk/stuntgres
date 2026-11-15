@@ -54,7 +54,7 @@ func (h *functionHost) ExportSnapshot() (string, error) {
 		return "", fmt.Errorf("stuntgres: snapshot export lacks admitted committed roots")
 	}
 	c := e.Cluster
-	if c.snapshotSerial == ^uint64(0) {
+	if c.exported.serial == ^uint64(0) {
 		return "", fmt.Errorf("stuntgres: snapshot identifier exhausted")
 	}
 	record := *s.snap.exportCapture
@@ -85,12 +85,12 @@ func (h *functionHost) ExportSnapshot() (string, error) {
 			return "", err
 		}
 	}
-	c.snapshotSerial++
-	token := fmt.Sprintf("%X-%X", uint64(t.Ref.Epoch()), c.snapshotSerial)
-	if c.snapshots == nil {
-		c.snapshots = make(map[string]*exportedSnapshot)
+	c.exported.serial++
+	token := fmt.Sprintf("%X-%X", uint64(t.Ref.Epoch()), c.exported.serial)
+	if c.exported.byName == nil {
+		c.exported.byName = make(map[string]*exportedSnapshot)
 	}
-	c.snapshots[token] = &record
+	c.exported.byName[token] = &record
 	extension := ownerExtensionOf(t)
 	extension.snapshotRef = t.Ref
 	extension.snapshotTokens = append(extension.snapshotTokens, token)
@@ -129,7 +129,7 @@ func (s *StatementScope) importSnapshot(token string) error {
 	if token == "" {
 		return sqlstate.New("XX000", `could not read file "pg_snapshots/": Is a directory`)
 	}
-	record := e.Cluster.snapshots[token]
+	record := e.Cluster.exported.byName[token]
 	if record == nil {
 		return sqlstate.New("42704", "snapshot \""+token+"\" does not exist")
 	}
@@ -177,7 +177,7 @@ func (e *Engine) abortSnapshotsLocked(ref ids.TxRef) {
 		return
 	}
 	for _, token := range extension.snapshotTokens {
-		if record := e.Cluster.snapshots[token]; record != nil {
+		if record := e.Cluster.exported.byName[token]; record != nil {
 			record.aborted = true
 			record.roots, record.catalog, record.snapshot = nil, nil, nil
 		}
@@ -197,7 +197,7 @@ func (e *Engine) expireSnapshotsLocked(ref ids.TxRef) {
 		return
 	}
 	for _, token := range extension.snapshotTokens {
-		delete(e.Cluster.snapshots, token)
+		delete(e.Cluster.exported.byName, token)
 	}
 	extension.snapshotRef, extension.snapshotTokens = ids.TxRef{}, nil
 }
@@ -206,7 +206,7 @@ func (e *Engine) fenceSnapshotsLocked() {
 	if e.Cluster == nil {
 		return
 	}
-	for _, record := range e.Cluster.snapshots {
+	for _, record := range e.Cluster.exported.byName {
 		if record.source == e {
 			e.expireSnapshotsLocked(record.ref)
 		}

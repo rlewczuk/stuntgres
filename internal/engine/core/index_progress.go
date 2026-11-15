@@ -42,10 +42,10 @@ func (s *StatementScope) BeginCreateIndexProgressLocked(relation, target ids.Obj
 			command:  "CREATE INDEX",
 			phase:    "initializing",
 		}
-		if e.Cluster.indexProgress == nil {
-			e.Cluster.indexProgress = make(map[ids.SessionID]*indexProgress)
+		if e.Cluster.progress.indexing == nil {
+			e.Cluster.progress.indexing = make(map[ids.SessionID]*indexProgress)
 		}
-		e.Cluster.indexProgress[p.session] = p
+		e.Cluster.progress.indexing[p.session] = p
 		s.progress.indexing = p
 	} else {
 		p := s.progress.indexing
@@ -64,8 +64,8 @@ func (s *StatementScope) endIndexProgress(p *indexProgress) {
 	e := s.Engine()
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	if e.Cluster.indexProgress[p.session] == p {
-		delete(e.Cluster.indexProgress, p.session)
+	if e.Cluster.progress.indexing[p.session] == p {
+		delete(e.Cluster.progress.indexing, p.session)
 	}
 	if s.progress.indexing == p {
 		s.progress.indexing = nil
@@ -118,14 +118,14 @@ func (p *indexProgress) ScanFinish(n int, method catalog.IndexMethod) {
 // VisitCreateIndexProgress runs under the cluster mutex. Entry snapshots are
 // coherent, detached, and authorized against the observer's fresh current role.
 func (r *catalogRuntime) VisitCreateIndexProgress(ctx context.Context, visit func(pgcatalog.CreateIndexProgressFact) error) error {
-	if len(r.engine.Cluster.indexProgress) == 0 {
+	if len(r.engine.Cluster.progress.indexing) == 0 {
 		return ctx.Err()
 	}
 	viewer, err := pgcatalog.NewProgressViewer(ctx, r.auth.Roles, r.auth.State.CurrentUser)
 	if err != nil {
 		return err
 	}
-	for _, p := range r.engine.Cluster.indexProgress {
+	for _, p := range r.engine.Cluster.progress.indexing {
 		if err := ctx.Err(); err != nil {
 			return err
 		}

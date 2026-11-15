@@ -37,9 +37,9 @@ func (e *Engine) dropCleanupOwnerLocked(source *session.Session) bool {
 	if source == nil || EngineOf(source) != e {
 		return false
 	}
-	e.sessionMu.Lock()
-	registered := e.sessions[source.SessionToken] == source
-	e.sessionMu.Unlock()
+	e.sess.mu.Lock()
+	registered := e.sess.byToken[source.SessionToken] == source
+	e.sess.mu.Unlock()
 	if !registered {
 		return false
 	}
@@ -223,18 +223,18 @@ func (e *Engine) DropDatabase(scope *StatementScope, statement *parser.DropDatab
 	}
 	// Private initialization is registered before callbacks. Causally owned TEMP
 	// cleanup is joined by its public parent's completion, never killed separately.
-	target.sessionMu.Lock()
-	for token, s := range target.sessions {
+	target.sess.mu.Lock()
+	for token, s := range target.sess.byToken {
 		if token.Private() != nil && PayloadOf(s).cleanupSource == nil {
 			owners = append(owners, s)
 		}
 	}
-	for s := range target.privateStarts {
+	for s := range target.sess.privateStarts {
 		if PayloadOf(s).cleanupSource == nil {
 			owners = append(owners, s)
 		}
 	}
-	target.sessionMu.Unlock()
+	target.sess.mu.Unlock()
 	e.Mu.Unlock()
 	defer func() {
 		e.Mu.Lock()
@@ -356,8 +356,8 @@ func (e *Engine) publishDatabaseDropLocked(target *Engine, attempt *databaseDrop
 	target.Exclusions.ResetLocked()
 	target.notifications = session.NotificationRegistry{}
 	target.catalogCaptures = catalogrt.CaptureCache{}
-	target.VacuumProgress = nil
-	target.ClusterProgress = nil
+	target.Progress.VacuumByTx = nil
+	target.Progress.ClusterByTx = nil
 	for id, reservation := range e.Cluster.origins.reservations {
 		if reservation.SubscriptionDatabase == address {
 			delete(e.Cluster.origins.reservations, id)

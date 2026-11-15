@@ -14,7 +14,7 @@ type Host interface {
 	EndMaintenance(s *Session) error
 	// Unregister removes only s's exact registration and releases its physical
 	// admission after all owners drain. Called under Session.Mu, it takes local
-	// sessionMu, drops it, then takes cluster Admission.Mu; never metadata Mu or
+	// sess.mu, drops it, then takes cluster Admission.Mu; never metadata Mu or
 	// the lock manager. Admission.Mu has no path back to session/metadata locks.
 	Unregister(token ids.SessionToken, s *Session)
 	// NewOperation allocates an operation of s with Session and Self set,

@@ -49,14 +49,14 @@ func (e *Engine) serverSignalPIDLive(pid int64) bool {
 	defer e.Mu.Unlock()
 	for _, runtime := range e.Cluster.Targets {
 		var candidate *session.Session
-		runtime.sessionMu.Lock()
-		for token, s := range runtime.sessions {
+		runtime.sess.mu.Lock()
+		for token, s := range runtime.sess.byToken {
 			if uint64(token.ID()) == uint64(pid) {
 				candidate = s
 				break
 			}
 		}
-		runtime.sessionMu.Unlock()
+		runtime.sess.mu.Unlock()
 		if candidate != nil {
 			candidate.Mu.Lock()
 			live := candidate.State == session.Live

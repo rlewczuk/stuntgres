@@ -30,10 +30,10 @@ type AnalyzeProgress struct {
 func (s *StatementScope) BeginAnalyzeProgressLocked(relation ids.ObjectAddress) *AnalyzeProgress {
 	e := s.Engine()
 	p := &AnalyzeProgress{scope: s, session: s.Op.Session.Token().ID(), database: e.Catalog.DatabaseAddress().ObjectID, relation: relation.ObjectID, owner: s.Op.Session.CountedAuthenticated, phase: "initializing"}
-	if e.Cluster.analyzeProgress == nil {
-		e.Cluster.analyzeProgress = make(map[ids.SessionID]*AnalyzeProgress)
+	if e.Cluster.progress.analyzing == nil {
+		e.Cluster.progress.analyzing = make(map[ids.SessionID]*AnalyzeProgress)
 	}
-	e.Cluster.analyzeProgress[p.session] = p
+	e.Cluster.progress.analyzing[p.session] = p
 	s.progress.analyzing = p
 	return p
 }
@@ -48,8 +48,8 @@ func (p *AnalyzeProgress) End() {
 	e := s.Engine()
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	if e.Cluster.analyzeProgress[p.session] == p {
-		delete(e.Cluster.analyzeProgress, p.session)
+	if e.Cluster.progress.analyzing[p.session] == p {
+		delete(e.Cluster.progress.analyzing, p.session)
 	}
 	if s.progress.analyzing == p {
 		s.progress.analyzing = nil
@@ -126,14 +126,14 @@ func (p *AnalyzeProgress) ExtendedDone(done int) {
 // VisitAnalyzeProgress captures coherent detached facts under Engine.Mu, using
 // fresh observer authority and the immutable authenticated worker principal.
 func (r *catalogRuntime) VisitAnalyzeProgress(ctx context.Context, visit func(pgcatalog.AnalyzeProgressFact) error) error {
-	if len(r.engine.Cluster.analyzeProgress) == 0 {
+	if len(r.engine.Cluster.progress.analyzing) == 0 {
 		return ctx.Err()
 	}
 	viewer, err := pgcatalog.NewProgressViewer(ctx, r.auth.Roles, r.auth.State.CurrentUser)
 	if err != nil {
 		return err
 	}
-	for _, p := range r.engine.Cluster.analyzeProgress {
+	for _, p := range r.engine.Cluster.progress.analyzing {
 		if err := ctx.Err(); err != nil {
 			return err
 		}

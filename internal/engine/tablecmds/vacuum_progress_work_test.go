@@ -190,14 +190,14 @@ func TestVacuumProgressReplacement(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.Mu.Lock()
-	count := len(e.VacuumProgress)
+	count := len(e.Progress.VacuumByTx)
 	e.Mu.Unlock()
 	if count != 0 {
 		t.Fatal("replacement retained progress", count)
 	}
 	task.join(t, ids.ErrCatalogReplaced)
 	e.Mu.Lock()
-	count = len(e.VacuumProgress)
+	count = len(e.Progress.VacuumByTx)
 	e.Mu.Unlock()
 	if count != 0 {
 		t.Fatal("late callback resurrected replaced progress", count)

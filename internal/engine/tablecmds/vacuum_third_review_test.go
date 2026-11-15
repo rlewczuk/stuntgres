@@ -70,7 +70,7 @@ func vacuumPhaseNativePending(t *testing.T, e *core.Engine, ref ids.ObjectRef, h
 		t.Fatalf("not actual target SUE behind original SHARE holder: %#v", entry)
 	}
 	e.Mu.Lock()
-	progress := len(e.VacuumProgress)
+	progress := len(e.Progress.VacuumByTx)
 	e.Mu.Unlock()
 	if progress != 0 {
 		t.Fatal("queued work must not invent progress", progress)
@@ -114,7 +114,7 @@ func TestVacuumF6ExecutionPhases(t *testing.T) {
 				}
 				enginetest.SessionSQL(t, holder, "ROLLBACK")
 				vacuumPhaseNativeSuccess(t, join(), []sqlstate.Error{{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "01000", Message: message}})
-				if len(e.VacuumProgress) != 0 {
+				if len(e.Progress.VacuumByTx) != 0 {
 					t.Fatal("nonheap target created progress")
 				}
 				enginetest.LockEmpty(t, e)
@@ -160,7 +160,7 @@ func TestVacuumF7ExpansionAuthority(t *testing.T) {
 				want = []sqlstate.Error{{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "01000", Message: `permission denied to vacuum "phase_child", skipping it`}}
 			}
 			vacuumPhaseNativeSuccess(t, join(), want)
-			if ps.Maintenance.VacuumCount != 1 || cs.Maintenance.VacuumCount != expected || len(e.VacuumProgress) != 0 {
+			if ps.Maintenance.VacuumCount != 1 || cs.Maintenance.VacuumCount != expected || len(e.Progress.VacuumByTx) != 0 {
 				t.Error("wrong actual post-grant/revoke effects", ps.Maintenance, cs.Maintenance)
 			}
 			enginetest.LockEmpty(t, e)
@@ -241,7 +241,7 @@ func TestVacuumF7PartitionWorkAdmission(t *testing.T) {
 				want = append(want, sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "01000", Message: `permission denied to vacuum "phase_leaf", skipping it`})
 				vacuumPhaseNativeSuccess(t, join(), want)
 			}
-			if leaf.Maintenance != facts || len(e.VacuumProgress) != 0 {
+			if leaf.Maintenance != facts || len(e.Progress.VacuumByTx) != 0 {
 				t.Fatal("partition admission performed heap work or leaked progress", leaf.Maintenance)
 			}
 			enginetest.SessionSQL(t, holder, "ROLLBACK")
@@ -278,7 +278,7 @@ func TestVacuumF6NonheapOwnerAuthority(t *testing.T) {
 			}
 			vacuumPhaseNativeSuccess(t, vacuumPhaseNativeOutcome{result, notices, err}, want)
 			_, table := vacuumStore(t, e, "owner_table")
-			if table.Maintenance.VacuumCount != 0 || len(e.VacuumProgress) != 0 {
+			if table.Maintenance.VacuumCount != 0 || len(e.Progress.VacuumByTx) != 0 {
 				t.Fatal("nonheap ownership performed parent heap work")
 			}
 			enginetest.LockEmpty(t, e)

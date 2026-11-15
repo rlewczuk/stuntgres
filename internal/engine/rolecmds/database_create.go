@@ -104,7 +104,7 @@ func ExecuteCreateDatabase(e *core.Engine, scope *core.StatementScope, statement
 func createDatabaseTarget(e *core.Engine, ctx context.Context, scope *core.StatementScope, name string, options schemadef.CreateDatabaseOptions, admitted databaseCreateAdmission) (core.Result, error) {
 	owner, source := admitted.owner, admitted.source
 	if source == nil {
-		e.Cluster.SeedOnce.Do(func() {
+		e.Cluster.TemplateSeed.Once.Do(func() {
 			candidate, err := e.Factory(nil, "template1", e.Visibility.TracksCommitTimestamps())
 			if err == nil {
 				err = candidate.InstallForeignDefinitions(e.Foreign.Definitions())
@@ -120,12 +120,12 @@ func createDatabaseTarget(e *core.Engine, ctx context.Context, scope *core.State
 				candidate.IdentFile = e.IdentFile
 				candidate.HBARules = e.HBARules
 			}
-			e.Cluster.Seed, e.Cluster.SeedError = candidate, err
+			e.Cluster.TemplateSeed.Engine, e.Cluster.TemplateSeed.Err = candidate, err
 		})
-		if e.Cluster.SeedError != nil {
-			return core.Result{}, e.Cluster.SeedError
+		if e.Cluster.TemplateSeed.Err != nil {
+			return core.Result{}, e.Cluster.TemplateSeed.Err
 		}
-		source = e.Cluster.Seed
+		source = e.Cluster.TemplateSeed.Engine
 	}
 	seed := source
 	e.Mu.Lock()

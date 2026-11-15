@@ -78,7 +78,7 @@ func TestVacuumF4FutureRelationDatabaseHorizon(t *testing.T) {
 			enginetest.TransactionRows(t, creator, "SELECT id FROM future_birth", 7).Close()
 			enginetest.SessionSQL(t, creator, "VACUUM (FREEZE) future_birth")
 			enginetest.TransactionRows(t, creator, "SELECT id FROM future_birth", 7).Close()
-			if store.Maintenance.VacuumCount != 1 || len(e.VacuumProgress) != 0 {
+			if store.Maintenance.VacuumCount != 1 || len(e.Progress.VacuumByTx) != 0 {
 				t.Fatal("post-proof real maintenance did not complete", store.Maintenance)
 			}
 		})
@@ -136,7 +136,7 @@ func TestVacuumF5SelectionNoticeOrder(t *testing.T) {
 					if !reflect.DeepEqual(notices, want) {
 						t.Errorf("ordered full diagnostics got %#v want %#v", notices, want)
 					}
-					if denied.Maintenance != deniedFacts || locked.Maintenance != lockedFacts || !storage.SameVersionRoot(deniedRoot, denied.Versions) || !storage.SameVersionRoot(lockedRoot, locked.Versions) || denied.Ends != deniedEnds || locked.Ends != lockedEnds || len(e.VacuumProgress) != 0 {
+					if denied.Maintenance != deniedFacts || locked.Maintenance != lockedFacts || !storage.SameVersionRoot(deniedRoot, denied.Versions) || !storage.SameVersionRoot(lockedRoot, locked.Versions) || denied.Ends != deniedEnds || locked.Ends != lockedEnds || len(e.Progress.VacuumByTx) != 0 {
 						t.Error("mixed skips changed roots/statistics/progress")
 					}
 					if entry := e.Locks.Inspect().Resources[lock.Resource{ObjectRef: lockedRef}]; entry == nil || len(entry.Pending) != 0 {

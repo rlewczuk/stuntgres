@@ -56,7 +56,7 @@ func vacuumLeaseCheckpoint(t *testing.T) {
 	}
 	e.Mu.Lock()
 	_, registered := e.Visibility.Entries[ref]
-	progress := len(e.VacuumProgress)
+	progress := len(e.Progress.VacuumByTx)
 	e.Mu.Unlock()
 	if registered || progress != 0 || !ticket.OwnershipEnded() {
 		t.Fatal("final scope failed canonical owner cleanup")

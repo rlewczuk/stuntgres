@@ -27,7 +27,7 @@ type replicationOriginState struct {
 
 // clusterAdmission holds reservation states/counts, guarded by Mu. Metadata
 // admission takes DatabaseCluster.Mu first; terminal cleanup takes only this Mu,
-// without DatabaseCluster.Mu or sessionMu.
+// without DatabaseCluster.Mu or sess.mu.
 type clusterAdmission struct {
 	Mu         sync.Mutex
 	entries    map[*Engine]int
@@ -52,6 +52,29 @@ type statsResetTimes struct {
 	WALResetAt          time.Time
 }
 
+// templateSeed retains the private template1 engine copied by CREATE DATABASE
+// without a named template. rolecmds initializes it once without DatabaseCluster.Mu;
+// the cluster owns its shared lifetime.
+type templateSeed struct {
+	Once   sync.Once
+	Engine *Engine
+	Err    error
+}
+
+// clusterProgressViews tracks active commands across every target; membership is
+// guarded by DatabaseCluster.Mu, the shared Engine.Mu.
+type clusterProgressViews struct {
+	copying   map[ids.SessionID]*copyProgress
+	indexing  map[ids.SessionID]*indexProgress
+	analyzing map[ids.SessionID]*AnalyzeProgress
+}
+
+// exportedSnapshots tracks exported cuts and a cluster-lifetime serial under DatabaseCluster.Mu, the shared Engine.Mu.
+type exportedSnapshots struct {
+	serial uint64
+	byName map[string]*exportedSnapshot
+}
+
 // DatabaseCluster is owned by the pointer-stable mutex shared by its runtimes.
 // targets is immutable after each publication; runtimes retain independent
 // storage, object domains, visibility and session registries.
@@ -70,24 +93,17 @@ type DatabaseCluster struct {
 	// Sparse logical read-cache state; lazily initialized under Mu. Its mutex
 	// is a leaf and it never retains engines, catalog roots or source owners.
 	buffercache    *logicalBufferCache
-	Seed           *Engine
+	TemplateSeed   templateSeed
 	Admission      clusterAdmission
 	templateCopies map[*Engine]*databaseTemplateReaders
 	// Immutable queue head root; all runtimes use this cluster's mu.
 	notificationHead *session.NotificationQueuePosition
-	// Active commands across every target, guarded by the shared engine mutex.
-	copyProgress    map[ids.SessionID]*copyProgress
-	indexProgress   map[ids.SessionID]*indexProgress
-	analyzeProgress map[ids.SessionID]*AnalyzeProgress
-	origins         replicationOriginState
+	progress         clusterProgressViews
+	origins          replicationOriginState
 	// Logical WAL capability, stream positions and the slot registry.
 	logical logicalCluster
 	// Exported cuts share this cluster mutex with all runtime publication.
-	snapshotSerial uint64
-	snapshots      map[string]*exportedSnapshot
-	// Seed initialization never holds mu and never invokes host callbacks.
-	SeedOnce  sync.Once
-	SeedError error
+	exported exportedSnapshots
 }
 
 // Catalogs yields shared-authority holders: registered runtimes and the distinct

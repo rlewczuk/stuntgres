@@ -235,7 +235,7 @@ func TestVacuumPublicationFences(t *testing.T) {
 				}
 			}
 			e.Mu.Lock()
-			progress := len(e.VacuumProgress)
+			progress := len(e.Progress.VacuumByTx)
 			e.Mu.Unlock()
 			if progress != 0 {
 				t.Fatal("residual progress", progress)
@@ -298,7 +298,7 @@ func TestVacuumAuthorizationLocks(t *testing.T) {
 				t.Fatal("wrong actual maintenance lock", entry)
 			}
 			e.Mu.Lock()
-			active := len(e.VacuumProgress)
+			active := len(e.Progress.VacuumByTx)
 			e.Mu.Unlock()
 			if active != 0 {
 				t.Fatal("fake progress while waiting")

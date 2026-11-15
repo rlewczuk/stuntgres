@@ -33,7 +33,7 @@ func ScopeExportCapture(s *StatementScope) (map[ids.ObjectAddress]visibility.Roo
 func EngineExportCapture(e *Engine, token string) (map[ids.ObjectAddress]visibility.Root, *sqltype.Snapshot, ids.CommitSeq) {
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	c := e.Cluster.snapshots[token]
+	c := e.Cluster.exported.byName[token]
 	if c == nil {
 		return nil, nil, 0
 	}
@@ -42,7 +42,7 @@ func EngineExportCapture(e *Engine, token string) (map[ids.ObjectAddress]visibil
 func EngineExportCount(e *Engine) int {
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	return len(e.Cluster.snapshots)
+	return len(e.Cluster.exported.byName)
 }
 func EngineExpireSnapshots(e *Engine, ref ids.TxRef) {
 	e.Mu.Lock()

@@ -36,10 +36,10 @@ func EngineStartPrivateSession(e *Engine, ctx context.Context, principal authori
 
 // EnginePrivateStarts snapshots the actual unpublished private-owner cohort.
 func EnginePrivateStarts(e *Engine) []*session.Session {
-	e.sessionMu.Lock()
-	defer e.sessionMu.Unlock()
+	e.sess.mu.Lock()
+	defer e.sess.mu.Unlock()
 	var starts []*session.Session
-	for s := range e.privateStarts {
+	for s := range e.sess.privateStarts {
 		starts = append(starts, s)
 	}
 	return starts

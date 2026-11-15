@@ -6,16 +6,16 @@ import (
 )
 
 // Engine.Mu serializes this capture with admitted Open registration/publication.
-// Never nest sessionMu with Session.Mu (Unregister takes them in the reverse
+// Never nest sess.mu with Session.Mu (Unregister takes them in the reverse
 // direction). Detachment only advances the same owner's generation and removes
 // feature indices; the returned work must run after ALL replacement locks drop.
 func (e *Engine) detachDblinkLocked() []remote.DblinkCleanup {
-	e.sessionMu.Lock()
-	sessions := make([]*session.Session, 0, len(e.sessions))
-	for _, physical := range e.sessions {
+	e.sess.mu.Lock()
+	sessions := make([]*session.Session, 0, len(e.sess.byToken))
+	for _, physical := range e.sess.byToken {
 		sessions = append(sessions, physical)
 	}
-	e.sessionMu.Unlock()
+	e.sess.mu.Unlock()
 	var cleanup []remote.DblinkCleanup
 	for _, physical := range sessions {
 		physical.Mu.Lock()

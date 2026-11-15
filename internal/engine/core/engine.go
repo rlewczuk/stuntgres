@@ -58,6 +58,19 @@ type importState struct {
 	initializationOrigin      *restoreInitializationOrigin
 }
 
+// sessionRegistry lives with Engine; Engine.sess.mu guards its membership.
+type sessionRegistry struct {
+	mu            sync.Mutex
+	byToken       map[ids.SessionToken]*session.Session
+	privateStarts map[*session.Session]struct{} // sess.mu; transfers to sess.byToken at publication.
+}
+
+// maintenanceProgress lives with Engine; Engine.Mu guards its membership.
+type maintenanceProgress struct {
+	VacuumByTx  map[ids.TxRef]VacuumProgress   // Engine.Mu; only actual work.
+	ClusterByTx map[ids.TxRef]*ClusterProgress // Engine.Mu membership; entry-local facts.
+}
+
 type Engine struct {
 	Mu            *sync.Mutex
 	Locks         *lock.Manager
@@ -72,12 +85,10 @@ type Engine struct {
 	dropAttempt                   *databaseDropAttempt
 	retired                       bool
 	Storage                       storage.Store
-	sessionMu                     sync.Mutex
-	sessions                      map[ids.SessionToken]*session.Session
-	privateStarts                 map[*session.Session]struct{} // sessionMu; transfers to sessions at publication.
-	Settings                      settings.Registry             // Immutable, initialized once before publication.
-	WALNames                      functions.WALNameMetadata     // Immutable destination startup input; copied before binding.
-	Authority                     AuthorityInputs               // Points at settings and storage; shared by engine-built views.
+	sess                          sessionRegistry
+	Settings                      settings.Registry         // Immutable, initialized once before publication.
+	WALNames                      functions.WALNameMetadata // Immutable destination startup input; copied before binding.
+	Authority                     AuthorityInputs           // Points at settings and storage; shared by engine-built views.
 	Visibility                    visibility.Registry
 	IndexWaits                    index.WaitRegistry
 	Exclusions                    index.ExclusionRegistry
@@ -92,8 +103,7 @@ type Engine struct {
 	routineInitializationSequence uint64                  // Mu; inert unique runtime frame identity, never a grant.
 	HBARules                      *hbarules.Source        // Stable destination holder; immutable snapshots published independently.
 	DatabaseFrozenXID             uint64
-	VacuumProgress                map[ids.TxRef]VacuumProgress   // Engine.mu; only actual work.
-	ClusterProgress               map[ids.TxRef]*ClusterProgress // Engine.Mu membership; entry-local facts.
+	Progress                      maintenanceProgress
 	Statistics                    statistics.Provider
 	catalogCaptures               catalogrt.CaptureCache // Engine.mu; latest shared pg_type/pg_proc rows.
 	Statements                    Statements             // Family dispatch; set by the composition, shared by every target.

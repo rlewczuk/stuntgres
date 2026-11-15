@@ -1580,8 +1580,8 @@ func (e *Engine) installReplacementLocked(next *catalog.State, relations map[ids
 		store.InstallOIDFrontierLocked(max(store.NextOID(), nextOID))
 	}
 	e.DatabaseFrozenXID = 0
-	e.VacuumProgress = nil
-	e.ClusterProgress = nil
+	e.Progress.VacuumByTx = nil
+	e.Progress.ClusterByTx = nil
 	for address, store := range relations {
 		if relation, ok := next.Relation(address); ok && relation.RelationKind.Stored() {
 			e.Visibility.InitializeMaintenanceLocked(store)

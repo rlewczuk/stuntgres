@@ -49,16 +49,16 @@ func postgresFDWJournalChanged(before, after catalog.Read, changes *session.Jour
 	return false
 }
 
-// Engine.Mu precedes Session.Mu -> Owner.mu. sessionMu is released before any
+// Engine.Mu precedes Session.Mu -> Owner.mu. sess.mu is released before any
 // Session.Mu acquisition, matching registration/terminal lock order. No external
 // Cancel/Close/join runs here. locked names an already-held Session.Mu.
 func (e *Engine) invalidatePostgresLocked(read catalog.Read, replacement bool, locked *session.Session) []remote.PostgresCleanup {
-	e.sessionMu.Lock()
-	physical := make([]*session.Session, 0, len(e.sessions))
-	for _, s := range e.sessions {
+	e.sess.mu.Lock()
+	physical := make([]*session.Session, 0, len(e.sess.byToken))
+	for _, s := range e.sess.byToken {
 		physical = append(physical, s)
 	}
-	e.sessionMu.Unlock()
+	e.sess.mu.Unlock()
 	var cleanup []remote.PostgresCleanup
 	for _, s := range physical {
 		if s != locked {

@@ -151,7 +151,7 @@ func (v fullOwnedSnapshot) rejected(t *testing.T, e *core.Engine) {
 	if e.Catalog.State != v.catalog || e.Storage.Relations[v.ref.Address] != v.store || e.Storage.RelationMetadata[v.ref.Address] != v.metadata || !e.Storage.IndexRootsCurrent(v.indexes) {
 		t.Fatal("rejected FULL published a partial authority set")
 	}
-	if len(e.ClusterProgress) != 0 || len(e.VacuumProgress) != 0 {
+	if len(e.Progress.ClusterByTx) != 0 || len(e.Progress.VacuumByTx) != 0 {
 		t.Fatal("rejected FULL leaked progress")
 	}
 }
@@ -404,7 +404,7 @@ func TestVacuumFullPublication(t *testing.T) {
 					}
 				}
 				e.Mu.Lock()
-				progress := len(e.ClusterProgress) + len(e.VacuumProgress)
+				progress := len(e.Progress.ClusterByTx) + len(e.Progress.VacuumByTx)
 				e.Mu.Unlock()
 				if progress != 0 {
 					t.Fatal("terminal progress leaked")

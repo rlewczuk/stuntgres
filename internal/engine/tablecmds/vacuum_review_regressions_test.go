@@ -49,12 +49,12 @@ func TestVacuumF1SelectionSkipLocked(t *testing.T) {
 	if entry := e.Locks.Inspect().Resources[lock.Resource{ObjectRef: ref}]; entry == nil || len(entry.Pending) != 0 {
 		t.Errorf("selection left a queued request: %#v", entry)
 	}
-	if !storage.SameVersionRoot(root, store.Versions) || store.Ends != ends || store.Maintenance != facts || len(e.VacuumProgress) != 0 {
+	if !storage.SameVersionRoot(root, store.Versions) || store.Ends != ends || store.Maintenance != facts || len(e.Progress.VacuumByTx) != 0 {
 		t.Error("selection skip changed roots, statistics, or progress")
 	}
 	sessionSQL(t, holder, "ROLLBACK")
 	sessionSQL(t, worker, "VACUUM (SKIP_LOCKED) review_skip")
-	if store.Maintenance.VacuumCount != 1 || store.Maintenance.Live != 1 || store.Maintenance.Dead != 0 || len(e.VacuumProgress) != 0 {
+	if store.Maintenance.VacuumCount != 1 || store.Maintenance.Live != 1 || store.Maintenance.Dead != 0 || len(e.Progress.VacuumByTx) != 0 {
 		t.Fatal("same worker did not recover after holder release", store.Maintenance)
 	}
 	transactionRows(t, worker, "SELECT id FROM review_skip", 2).Close()

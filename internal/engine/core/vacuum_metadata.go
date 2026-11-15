@@ -58,14 +58,14 @@ func (r *catalogRuntime) Maintenance(address ids.ObjectAddress) (pgcatalog.Maint
 }
 func (r *catalogRuntime) DatabaseFrozenXID() uint64 { return r.engine.DatabaseFrozenXID }
 func (r *catalogRuntime) VisitVacuumProgress(ctx context.Context, visit func(pgcatalog.VacuumProgressFact) error) error {
-	if len(r.engine.VacuumProgress) == 0 {
+	if len(r.engine.Progress.VacuumByTx) == 0 {
 		return nil
 	}
 	viewer, err := pgcatalog.NewProgressViewer(ctx, r.auth.Roles, r.auth.State.CurrentUser)
 	if err != nil {
 		return err
 	}
-	for _, p := range r.engine.VacuumProgress {
+	for _, p := range r.engine.Progress.VacuumByTx {
 		fact := p.Fact
 		fact.Visible = viewer.Visible(p.Owner)
 		if err := visit(fact); err != nil {
@@ -76,14 +76,14 @@ func (r *catalogRuntime) VisitVacuumProgress(ctx context.Context, visit func(pgc
 }
 
 func (r *catalogRuntime) VisitClusterProgress(ctx context.Context, visit func(pgcatalog.ClusterProgressFact) error) error {
-	if len(r.engine.ClusterProgress) == 0 {
+	if len(r.engine.Progress.ClusterByTx) == 0 {
 		return nil
 	}
 	viewer, err := pgcatalog.NewProgressViewer(ctx, r.auth.Roles, r.auth.State.CurrentUser)
 	if err != nil {
 		return err
 	}
-	for _, p := range r.engine.ClusterProgress {
+	for _, p := range r.engine.Progress.ClusterByTx {
 		p.mu.Lock()
 		fact := p.fact
 		p.mu.Unlock()

@@ -62,9 +62,9 @@ func (e *Engine) checkTransactionConstraints(s *StatementScope) error {
 func (e *Engine) EndLockOwner(ticket *lock.Ticket) {
 	if ticket != nil {
 		if count := ticket.TakeDeadlocks(); count != 0 {
-			e.sessionMu.Lock()
-			owner := e.sessions[ticket.Session()]
-			e.sessionMu.Unlock()
+			e.sess.mu.Lock()
+			owner := e.sess.byToken[ticket.Session()]
+			e.sess.mu.Unlock()
 			if owner != nil {
 				addDatabaseStats(e, owner, statistics.DatabaseFact{Deadlocks: count})
 			}

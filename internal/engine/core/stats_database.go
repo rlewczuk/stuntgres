@@ -43,15 +43,15 @@ func captureDatabaseStats(e *Engine, reader *statistics.Reader) {
 		source := statistics.CaptureSource{Provider: &target.Statistics, Database: databaseStatsKey(target), All: target == e}
 		// The registry carries immutable public identity. Mirrors grant reporting
 		// authority but never replace an owning provider's captured backend fact.
-		target.sessionMu.Lock()
-		for token, session := range target.sessions {
+		target.sess.mu.Lock()
+		for token, session := range target.sess.byToken {
 			if p := PayloadOf(session); p != nil && p.statsPublic {
 				if activity, present := e.activityProvider().LiveActivity(token); present {
 					source.Owners = append(source.Owners, statistics.BackendIdentity{Token: token, Incarnation: activity.Incarnation})
 				}
 			}
 		}
-		target.sessionMu.Unlock()
+		target.sess.mu.Unlock()
 		if target == shared {
 			source.Shared = sharedDatabaseStatsKey(shared)
 			sharedCaptured = true
@@ -91,14 +91,14 @@ func (r *catalogRuntime) DatabaseStatistics(oid ids.OID) pgcatalog.DatabaseStati
 			continue
 		}
 		result.Cumulative = reader.Read(&target.Statistics, databaseStatsKey(target), time.Time{}).Database
-		target.sessionMu.Lock()
-		for _, s := range target.sessions {
-			// Immutable publication identity: never acquire Session.Mu under sessionMu.
+		target.sess.mu.Lock()
+		for _, s := range target.sess.byToken {
+			// Immutable publication identity: never acquire Session.Mu under sess.mu.
 			if p := PayloadOf(s); p != nil && p.statsPublic {
 				result.Backends++
 			}
 		}
-		target.sessionMu.Unlock()
+		target.sess.mu.Unlock()
 		break
 	}
 	return result

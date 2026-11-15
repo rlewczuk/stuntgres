@@ -53,9 +53,9 @@ func (h *functionHost) backendFact(pid int64) (statistics.BackendFact, string, b
 	var token ids.SessionToken
 	var owner *Engine
 	find := func(target *Engine) {
-		target.sessionMu.Lock()
-		defer target.sessionMu.Unlock()
-		for t, session := range target.sessions {
+		target.sess.mu.Lock()
+		defer target.sess.mu.Unlock()
+		for t, session := range target.sess.byToken {
 			if int64(t.ID()) == pid {
 				if p := PayloadOf(session); p != nil && p.statsPublic {
 					candidate, token, owner = session, t, target

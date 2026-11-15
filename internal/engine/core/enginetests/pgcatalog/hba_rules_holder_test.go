@@ -62,10 +62,10 @@ func TestPGHBAFileRulesHolderLifecycle(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if destination.Cluster.Seed == nil {
+	if destination.Cluster.TemplateSeed.Engine == nil {
 		t.Fatal("missing template seed")
 	}
-	targets := []*core.Engine{destination, stage, destination.Cluster.Seed, destination.Cluster.Targets["hba_unit_database"], destination.Cluster.Targets["hba_future_database"]}
+	targets := []*core.Engine{destination, stage, destination.Cluster.TemplateSeed.Engine, destination.Cluster.Targets["hba_unit_database"], destination.Cluster.Targets["hba_future_database"]}
 	holder.Set([]hbarules.Rule{{FileName: new("destination C")}})
 	current := holder.Capture()
 	for _, target := range targets {

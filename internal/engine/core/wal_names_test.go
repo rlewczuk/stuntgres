@@ -82,7 +82,7 @@ func TestWALNamesMetadata(t *testing.T) {
 		if target == e || target.WALNames != e.WALNames {
 			t.Fatal("logical database lost originating startup input")
 		}
-		if e.Cluster.Seed != nil && e.Cluster.Seed.WALNames == e.WALNames {
+		if e.Cluster.TemplateSeed.Engine != nil && e.Cluster.TemplateSeed.Engine.WALNames == e.WALNames {
 			t.Fatal("fixture did not distinguish template defaults")
 		}
 		destination, stageErr := e.RestoreStage()
