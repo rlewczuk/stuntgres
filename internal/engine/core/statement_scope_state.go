@@ -247,6 +247,9 @@ type executionContexts struct {
 }
 
 // StatementScope serializes one session's statement, from parsing through Finish.
+// Its members are grouped by lifetime (commandState, lexicalState, pendingState)
+// and by concern (components); see the package README, section Statement scope
+// layout.
 // Binding uses current resolution metadata; data consumers explicitly acquire a
 // policy-selected committed view. Writes stage effects here, never in storage.
 type StatementScope struct {

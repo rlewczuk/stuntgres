@@ -31,8 +31,9 @@ func (r *routineInvocation) leave() {
 	r.depth--
 }
 
-// SQL routines use the existing rule-command activation convention: one actual
-// StatementScope/WriteStage/Finish and private query/admission/presentation scratch.
+// sqlRoutineScratch saves one lexicalState value and lexical values derived from
+// statement slots, plus a transaction identity compared after the body, never
+// installed. SQL routines share one actual StatementScope/WriteStage/Finish.
 // This deliberately excludes effects, constraint queues and completion programs.
 // The live replacement reservation is root owner state, not lexical scratch;
 // existing waits/providers alone release/reacquire it and Finish sees its real flag.

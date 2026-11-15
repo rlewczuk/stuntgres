@@ -55,6 +55,10 @@ atomically.
 | **session** | One client connection's state: settings, temporary objects, prepared statements, transaction attachment. |
 | **operation** | One client command as the session sees it, with its effective settings and output environment. A command that contains several statements is still one operation. |
 | **statement scope** | The engine-side state of one executing statement (`StatementScope`): its transaction, authority, stage and results. Created at statement start and finished exactly once. |
+| **command scratch** | The target, sources and lock context of the command a statement scope executes now (`commandState`). A rule action, a data-modifying CTE and a SQL routine body install their own and restore the caller's. |
+| **lexical state** | The part of a statement scope that a nested SQL routine activation replaces for the body it runs and restores afterwards (`lexicalState`); it contains the command scratch. |
+| **pending state** | The unpublished effects of a statement other than rows: its catalog journal, queued notifications, logical changes, AFTER trigger queue and family slots (`pendingState`). A checkpoint saves it, a rollback to the checkpoint restores it, a PL/pgSQL transaction boundary clears it. |
+| **component** | A named sub-struct of a statement scope, engine or stage that holds one concern and carries that concern's methods. Not a package and not a Host. |
 | **statement traits** | The facts the engine derives from one statement's syntax alone, before any name is resolved: its completion tag, the command a read-only transaction refuses, its event-trigger tag, and how Describe and the transaction gates treat it (`session.Traits`). `session.StatementTraits` declares them in one clause per parser statement type. |
 | **run** | The private state one multi-phase executor accumulates while it handles one statement or one Restore (`alterTableRun`, `restoreRun`). A run lives in one function call and is never shared or published. |
 | **transaction owner** | The record that holds one transaction's private rows, journal, snapshot roots and savepoints (`TransactionOwner`). |
@@ -68,7 +72,7 @@ atomically.
 | **`…Relock` suffix** | The caller holds `Engine.Mu` on entry and on return, but the function releases and retakes it inside. Everything read before the call is stale after it. |
 | **lock bracket** | A host method through which a runtime leaf package opens or closes a lock window (`LockEngine`, `UnlockEngine` and the owner and cohort pairs). The checker treats it like `Lock` and `Unlock`. |
 | **mark** | A position in a journal or lock-grant history that a rollback can return to. A SQL savepoint owns one mark; PL/pgSQL exception blocks use internal marks. |
-| **checkpoint** | The saved statement state that a PL/pgSQL exception block restores on error. Not related to the SQL `CHECKPOINT` command. |
+| **checkpoint** | The saved statement state that a PL/pgSQL exception block restores on error. Not related to the SQL `CHECKPOINT` command. It holds one copy of the pending state. |
 | **effect** | Work a statement queues for later in the same command or transaction: AFTER triggers, deferred constraints, notifications. |
 | **slot** | A field that holds one feature's state inside a shared struct without the struct knowing its type. The feature stores and recovers it through one checked helper; nil means absent. |
 | **two-phase** | `PREPARE TRANSACTION` and its commit or rollback. Never called "prepared" (see reserved senses). |
@@ -166,3 +170,4 @@ form for anything else.
 | **admission** | The checked decision to proceed (see above). | Use *allowed* or *legal* for a purely syntactic rule about where a construct may appear. |
 | **foreign** | Foreign data (FDW): foreign tables, servers, wrappers. | *foreign key* is always written out in full, never shortened to "foreign". |
 | **checkpoint** | Saved statement state for a PL/pgSQL exception block. | *CHECKPOINT command* for the SQL statement. |
+| **pending** | Unpublished statement effects (see pending state). | *queued* for an effect waiting inside a command; *deferred* for constraints. |

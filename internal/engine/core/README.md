@@ -75,6 +75,41 @@ Implementations use subpackage types directly.
 Family-owned statement/stage slots are opaque to core. Each owner recovers its
 slot with one checked helper; nil means absent, never a typed nil.
 
+## Statement scope layout
+
+- `StatementScope` directly embeds the lifetime containers `lexicalState` and
+  `pendingState`; `lexicalState` embeds `commandState`. Command scratch swaps
+  per command (`ruleScratch`/`installRuleScratch`), lexical state per SQL
+  routine activation. `sqlRoutineScratch` saves one `lexicalState` value and
+  slot-derived values, plus a transaction reference compared after the
+  body, never installed. `BeginPLException` saves pending state through
+  `checkpointPending`; `EndPLException` restores it on rollback and
+  `resetPLSegment` clears it at a transaction boundary.
+- A field belongs to a container exactly when its operations apply to all of it.
+  Add a field to `lexicalState` only if a nested routine body must not see the
+  caller's value, and to `pendingState` only if exception rollback must undo it
+  and a transaction boundary must clear it. `checkpointPending` isolates mutable
+  references by cloning or capacity-fencing them; `BeginPLException` separately
+  makes the live journal copy-on-write. Later appends and mutations must not
+  alter the saved prefix or its retained state. Rollback preserves the identity
+  of live slots where their restoration contract requires it.
+- Containers are data only. They declare no methods: `statementHost` and
+  `functionHost` are defined types over `StatementScope` and would receive
+  promoted methods.
+- A concern with more than one field is a component: a named field of an
+  unexported struct type declared in `statement_scope_state.go`, whose methods
+  have the component as receiver. Named groups within a lifetime container
+  follow that container's lifetime. Independent components outside containers
+  are not saved or restored as a whole by lexical activation or a checkpoint;
+  their own resets and explicit partial restoration still apply. If the whole
+  concern needs either container's operations, it belongs in that container.
+- Feature state that one family or leaf package owns is a slot (see
+  [Hosts](#hosts)), not an independent component.
+- Because the module language version is below Go 1.27, a composite literal
+  cannot set a promoted field: inside core write
+  `StatementScope{lexicalState: lexicalState{Input: in}}`; outside core assign
+  after the literal (`scope.Input = in`).
+
 ## Lock order
 
 `replacementMu` and `TransactionOwner.Mu` precede `Engine.Mu`, which precedes
