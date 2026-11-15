@@ -58,14 +58,14 @@ func FinalizeSQLRoutineQuery(ctx context.Context, root plan.Node, source *exec.S
 // MaxSQLRoutineDepth is maxSQLRoutineDepth.
 const MaxSQLRoutineDepth = maxSQLRoutineDepth
 
-// ScopeEnterSQLRoutine calls x.enterSQLRoutine.
+// ScopeEnterSQLRoutine calls x.invocation.enter.
 func ScopeEnterSQLRoutine(x *StatementScope) error {
-	return x.enterSQLRoutine()
+	return x.invocation.enter()
 }
 
-// ScopeLeaveSQLRoutine calls x.leaveSQLRoutine.
+// ScopeLeaveSQLRoutine calls x.invocation.leave.
 func ScopeLeaveSQLRoutine(x *StatementScope) {
-	x.leaveSQLRoutine()
+	x.invocation.leave()
 }
 
 // CommandRoutineProgramAdmission returns x.admission.

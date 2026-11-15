@@ -20,7 +20,7 @@ func (s *StatementScope) alterSystemEligibility() error {
 	if inBlock {
 		return sqlstate.New("25001", "ALTER SYSTEM cannot run inside a transaction block")
 	}
-	if s.activeSQLRoutineDepth != 0 {
+	if s.invocation.depth != 0 {
 		return sqlstate.New("25001", "ALTER SYSTEM cannot be executed from a function")
 	}
 	return nil

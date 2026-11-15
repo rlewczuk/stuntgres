@@ -43,11 +43,11 @@ func (h *plHost) Capture(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 		}
 		return s.plRuntimeQueryError(e, h.read, h.d, in.Syntax.Pos, plIntoAction, proc.PLDiagnosticQuery{})
 	}
-	live := routineLive{parent: s.routineLive, query: diagnostic.Text}
+	live := routineLive{parent: s.invocation.live, query: diagnostic.Text}
 	liveActive := false
 	defer func() {
 		if liveActive {
-			s.routineLive = live.parent
+			s.invocation.live = live.parent
 			live = routineLive{}
 		}
 	}()
@@ -95,7 +95,7 @@ func (h *plHost) Capture(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 	if e != nil {
 		return e
 	}
-	s.routineLive = &live
+	s.invocation.live = &live
 	liveActive = true
 	result, e = s.Engine().executeStatement(s, checked.Query, f.Program.FormalCount, func(_ context.Context, _ analyze.ParameterInfo, dst []sqltype.Value, _ sqltype.InputEnvironment) error {
 		for i := range dst {
@@ -118,7 +118,7 @@ func (h *plHost) Capture(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 			if completed != cause {
 				return completed
 			}
-			s.routineLive = live.parent
+			s.invocation.live = live.parent
 			live = routineLive{}
 			liveActive = false
 			f.SetRowCount(int64(excess.Count))
@@ -147,7 +147,7 @@ func (h *plHost) Capture(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 	if e = complete(nil); e != nil {
 		return failure(e)
 	}
-	s.routineLive = live.parent
+	s.invocation.live = live.parent
 	live = routineLive{}
 	liveActive = false
 	f.SetFound(present)

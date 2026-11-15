@@ -241,12 +241,12 @@ func (s *StatementScope) fireEventTrigger(event string) error {
 		if failure != nil {
 			return failure
 		}
-		if failure = s.enterSQLRoutine(); failure != nil {
+		if failure = s.invocation.enter(); failure != nil {
 			frame.Close()
 			return failure
 		}
 		failure = s.invokePLEventTrigger(d, frame, current.Catalog)
-		s.leaveSQLRoutine()
+		s.invocation.leave()
 		frame.Close()
 		if failure != nil {
 			return failure
@@ -258,9 +258,9 @@ func (s *StatementScope) fireEventTrigger(event string) error {
 func (s *StatementScope) invokePLEventTrigger(d *catalog.Procedure, frame *proc.PLFrame, read catalog.Read) (err error) {
 	restoreRelations := s.installNamedRelations(nil)
 	defer restoreRelations()
-	previousAtomic := s.plAtomic
-	s.plAtomic = true
-	defer func() { s.plAtomic = previousAtomic }()
+	previousAtomic := s.invocation.atomic
+	s.invocation.atomic = true
+	defer func() { s.invocation.atomic = previousAtomic }()
 	leaveEnvironment, err := s.enterRoutineEnvironment(d)
 	if err != nil {
 		return err

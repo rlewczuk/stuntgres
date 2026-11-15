@@ -55,7 +55,7 @@ func (e *Engine) executeStatement(scope *StatementScope, stmt parser.Statement, 
 	if err := restrictedStatement(op, stmt); err != nil {
 		return Result{}, err
 	}
-	if op.Restricted != nil || scope.activeSQLRoutineDepth != 0 {
+	if op.Restricted != nil || scope.invocation.depth != 0 {
 		store := op.EffectiveSettings()
 		store.Mu.Lock()
 		scope.PlannerMethods = store.PlannerMethodsLocked()

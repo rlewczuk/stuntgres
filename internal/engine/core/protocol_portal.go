@@ -619,9 +619,9 @@ func (s *StatementScope) startProtocolPortal(p *protocolPortal, source io.Reader
 	s.Expected = &p.Entry.Description
 	s.protocol().execute = p
 	defer func() { s.protocol().execute = nil }()
-	previousPortal := s.plExecutingPortal
-	s.plExecutingPortal = p
-	defer func() { s.plExecutingPortal = previousPortal }()
+	previousPortal := s.invocation.portal
+	s.invocation.portal = p
+	defer func() { s.invocation.portal = previousPortal }()
 	stream := protocolCopyExecution{source: source, destination: destination, hooks: hooks}
 	result, err := s.execute(p.Entry.Body, len(p.values), func(_ context.Context, _ analyze.ParameterInfo, frame []sqltype.Value, _ sqltype.InputEnvironment) error {
 		copy(frame, p.values)

@@ -190,6 +190,20 @@ type triggerInvocation struct {
 	namedRelations              []namedRelation     // Balanced one-function invocation namespace, not command scratch.
 }
 
+// routineInvocation is the routine invocation state of a statement: how deep
+// it is inside SQL routine bodies and which PL/pgSQL frame is live. The code
+// that enters a routine sets it and restores it; it is never part of the
+// lexical state and never checkpointed.
+type routineInvocation struct {
+	depth        int             // Root invocation owner; never saved/reset as lexical scratch.
+	atomic       bool            // Captured command context, then defer-scoped active invocation barriers.
+	noticeStream bool            // Top-level DO body: RAISE publishes its final notices at once.
+	loops        *plQueryRows    // Borrowed active adapters; not a named portal registry.
+	portal       *protocolPortal // Current CALL/DO portal survives its own internal boundaries.
+	live         *routineLive
+	expression   *plExpressionLive
+}
+
 // StatementScope serializes one session's statement, from parsing through Finish.
 // Binding uses current resolution metadata; data consumers explicitly acquire a
 // policy-selected committed view. Writes stage effects here, never in storage.
@@ -241,14 +255,8 @@ type StatementScope struct {
 	statementStart            time.Time
 	transactionStart          time.Time
 	lease                     session.StatementLease // identity for session-layer state; never copied on purpose
-	activeSQLRoutineDepth     int                    // Root invocation owner; never saved/reset as lexical scratch.
 	triggers                  triggerInvocation
-	plAtomic                  bool            // Captured command context, then defer-scoped active invocation barriers.
-	plNoticeStream            bool            // Top-level DO body: RAISE publishes its final notices at once.
-	plLoops                   *plQueryRows    // Borrowed active adapters; not a named portal registry.
-	plExecutingPortal         *protocolPortal // Current CALL/DO portal survives its own internal boundaries.
-	routineLive               *routineLive
-	expressionLive            *plExpressionLive
+	invocation                routineInvocation
 	foreignConstructions      map[ids.ObjectAddress]*ForeignConstruction // Statement-owned, never lexical routine scratch.
 	EventCommand              *EventCommand                              // Borrowed lexical boundary; never publication authority.
 	ForeignActionAuth         *AuthorizationView

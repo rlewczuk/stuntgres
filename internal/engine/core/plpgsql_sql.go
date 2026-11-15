@@ -61,11 +61,11 @@ func (h *plHost) Command(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 	runtimeFailure := func(cause error) error {
 		return s.plRuntimeQueryError(cause, h.read, h.d, in.Syntax.Pos, action, proc.PLDiagnosticQuery{})
 	}
-	live := routineLive{parent: s.routineLive, query: text}
+	live := routineLive{parent: s.invocation.live, query: text}
 	liveActive := false
 	defer func() {
 		if liveActive {
-			s.routineLive = live.parent
+			s.invocation.live = live.parent
 			live = routineLive{}
 		}
 	}()
@@ -134,7 +134,7 @@ func (h *plHost) Command(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 	// formal count. Utilities consume no arguments; bound commands retain the
 	// lexical formal signature supplied by their ordinary description.
 	count := description.Parameters.Count
-	s.routineLive = &live
+	s.invocation.live = &live
 	liveActive = true
 	result, e = s.Engine().executeStatement(s, statement, count, func(_ context.Context, _ analyze.ParameterInfo, dst []sqltype.Value, _ sqltype.InputEnvironment) error {
 		for i := range dst {
@@ -183,7 +183,7 @@ func (h *plHost) Command(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 	if e = complete(nil); e != nil {
 		return failure(e)
 	}
-	s.routineLive = live.parent
+	s.invocation.live = live.parent
 	live = routineLive{}
 	liveActive = false
 	switch checked.Kind {

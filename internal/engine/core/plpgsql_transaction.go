@@ -31,7 +31,7 @@ func (h *plHost) Transaction(in proc.PLInstruction) error {
 	failure := func(err error) error {
 		return s.plRuntimeError(err, h.read, h.d, parser.Position{}, parser.Position{}, in.Syntax.Pos, action, false)
 	}
-	if s.plAtomic {
+	if s.invocation.atomic {
 		return failure(sqlstate.New("2D000", "invalid transaction termination"))
 	}
 	if s.plSubtransactionActive() {
@@ -51,7 +51,7 @@ func (h *plHost) Transaction(in proc.PLInstruction) error {
 func (s *StatementScope) promotePLLoops() error {
 	ref := s.TxRef
 	registry := PayloadOf(s.Op.Session).Cursors
-	for q := s.plLoops; q != nil; q = q.previous {
+	for q := s.invocation.loops; q != nil; q = q.previous {
 		if !q.readOnly {
 			return sqlstate.New("55000", "cannot perform transaction commands inside a cursor loop that is not read-only")
 		}
@@ -141,7 +141,7 @@ func (s *StatementScope) rotatePLTransaction(commit, chain bool) error {
 	t.Mu.Lock()
 	s.attachTransactionLocked()
 	t.Mu.Unlock()
-	if p := s.plExecutingPortal; p != nil {
+	if p := s.invocation.portal; p != nil {
 		p.Transaction = s.TxRef
 		p.Retired = false
 	}

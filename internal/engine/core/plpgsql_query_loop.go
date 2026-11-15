@@ -49,7 +49,7 @@ func (h *plHost) beginQueryRows(f *proc.PLFrame, in proc.PLInstruction) *plQuery
 	s := h.s
 	diagnosticIdentity := s.sqlRoutine.plDiagnostic
 	*q = plQueryRows{host: h, position: in.Syntax.Pos, origin: s.plNoticeOrigin(f, in.Syntax.Pos, proc.PLQueryLoopAction)}
-	q.previous, s.plLoops = s.plLoops, q
+	q.previous, s.invocation.loops = s.invocation.loops, q
 	q.restore = s.ActivateSQLRoutine(nil, h.read)
 	s.sqlRoutine.lexical, s.sqlRoutine.scalar, s.sqlRoutine.rows = f, false, true
 	s.sqlRoutine.plDiagnostic = diagnosticIdentity
@@ -161,7 +161,7 @@ func (q *plQueryRows) Close(primary error) error {
 	err = closePLCapture(q.result, err, q.queryError)
 	s.appendPLNoticeContext(noticeStart, q.origin)
 	err = q.restore(err)
-	s.plLoops = q.previous
+	s.invocation.loops = q.previous
 	*q = plQueryRows{}
 	host.depth--
 	return err

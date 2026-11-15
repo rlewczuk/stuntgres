@@ -75,8 +75,8 @@ func (h *statementHost) QueueNotification(channel, payload string) error {
 // previous one for the caller to restore.
 func (h *statementHost) SetRoutineAtomic(atomic bool) bool {
 	s := h.scope()
-	previous := s.plAtomic
-	s.plAtomic = atomic
+	previous := s.invocation.atomic
+	s.invocation.atomic = atomic
 	return previous
 }
 

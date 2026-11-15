@@ -9,7 +9,7 @@ import (
 func (e *Engine) newStatementScope(op *session.Operation, t *session.TransactionOwner, start time.Time) *StatementScope {
 	s := newStatementScope(op, t, start)
 	s.transactionStart, s.message = start, t.RetainedMessage
-	s.plAtomic = t.State == session.TxActive || t.State == session.TxAborted || t.RetainedMessage || t.ProtocolCycle != nil && t.ProtocolCycle.Executed
+	s.invocation.atomic = t.State == session.TxActive || t.State == session.TxAborted || t.RetainedMessage || t.ProtocolCycle != nil && t.ProtocolCycle.Executed
 	if t.RetainedMessage && t.MessageBorn && t.State == session.TxIdle {
 		s.transactionStart = time.Now().UTC().Truncate(time.Microsecond)
 	}
@@ -51,7 +51,7 @@ func (s *StatementScope) RetainMessage() error {
 		return errors.New("stuntgres: foreign message admission")
 	}
 	s.message = true
-	s.plAtomic = true
+	s.invocation.atomic = true
 	s.Owner.Mu.Lock()
 	s.Owner.RetainedMessage = true
 	s.Owner.MessageBorn = s.Owner.State != session.TxIdle

@@ -117,10 +117,10 @@ func (parent *StatementScope) invokeSQLRoutine(d *catalog.Procedure, frame *proc
 func (parent *StatementScope) executeSQLRoutine(d *catalog.Procedure, frame *proc.Frame, resultUsage sqltype.Usage, supportOwner *catalog.Procedure, inputCollation sqltype.CollationRef, assignmentPlanning, constantPlanning bool, values *[]sqltype.Value, admission sqlRoutineAdmission, accepted *exec.AcceptedDefaultInvocation) (value sqltype.Value, err error) {
 	restoreRelations := parent.installNamedRelations(nil)
 	defer restoreRelations()
-	if err = parent.enterSQLRoutine(); err != nil {
+	if err = parent.invocation.enter(); err != nil {
 		return value, err
 	}
-	defer parent.leaveSQLRoutine()
+	defer parent.invocation.leave()
 	e := parent.Engine()
 	environment := d
 	e.Mu.Lock()
@@ -186,9 +186,9 @@ func (parent *StatementScope) executeSQLRoutine(d *catalog.Procedure, frame *pro
 			}
 		}
 	}
-	previousAtomic := parent.plAtomic
-	parent.plAtomic = previousAtomic || d.RoutineKind != catalog.ProcedureRoutine || d.SecurityDefiner || d.Configuration != nil || parent.plSubtransactionActive()
-	defer func() { parent.plAtomic = previousAtomic }()
+	previousAtomic := parent.invocation.atomic
+	parent.invocation.atomic = previousAtomic || d.RoutineKind != catalog.ProcedureRoutine || d.SecurityDefiner || d.Configuration != nil || parent.plSubtransactionActive()
+	defer func() { parent.invocation.atomic = previousAtomic }()
 	leaveEnvironment, err := parent.enterRoutineEnvironment(environment)
 	if err != nil {
 		return value, err
@@ -217,7 +217,7 @@ func (parent *StatementScope) executeSQLRoutine(d *catalog.Procedure, frame *pro
 	// SQL-language body utilities run in an atomic query context, even when
 	// the procedure's outer CALL was non-atomic. The invocation defer restores
 	// the caller's policy on every exit; direct PL CALL/DO chains bypass this.
-	parent.plAtomic = true
+	parent.invocation.atomic = true
 	statements := d.SQL.Statements
 	// The invocation-analysis owner distinguishes initial body validation from
 	// subsequent reached-command reanalysis, independently of source provenance.
@@ -259,9 +259,9 @@ func (parent *StatementScope) executeSQLRoutine(d *catalog.Procedure, frame *pro
 		}
 	}
 	value = sqltype.Null(resultUsage.Type)
-	live := routineLive{parent: parent.routineLive, sqlName: d.Name()}
-	parent.routineLive = &live
-	defer func() { parent.routineLive = live.parent; live = routineLive{} }()
+	live := routineLive{parent: parent.invocation.live, sqlName: d.Name()}
+	parent.invocation.live = &live
+	defer func() { parent.invocation.live = live.parent; live = routineLive{} }()
 	for i, statement := range statements {
 		live.statement = i + 1
 		terminal := i == len(statements)-1 && !d.SQL.Void()

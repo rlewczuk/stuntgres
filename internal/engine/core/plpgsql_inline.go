@@ -49,16 +49,16 @@ func (e *Engine) executeDO(s *StatementScope, raw *parser.Do, count int) (Result
 	if err != nil {
 		return Result{}, err
 	}
-	if err = s.enterSQLRoutine(); err != nil {
+	if err = s.invocation.enter(); err != nil {
 		return Result{}, err
 	}
-	defer s.leaveSQLRoutine()
-	previousStream := s.plNoticeStream
-	s.plNoticeStream = s.activeSQLRoutineDepth == 1
-	defer func() { s.plNoticeStream = previousStream }()
-	previousAtomic := s.plAtomic
-	s.plAtomic = previousAtomic || s.plSubtransactionActive()
-	defer func() { s.plAtomic = previousAtomic }()
+	defer s.invocation.leave()
+	previousStream := s.invocation.noticeStream
+	s.invocation.noticeStream = s.invocation.depth == 1
+	defer func() { s.invocation.noticeStream = previousStream }()
+	previousAtomic := s.invocation.atomic
+	s.invocation.atomic = previousAtomic || s.plSubtransactionActive()
+	defer func() { s.invocation.atomic = previousAtomic }()
 	_, err = s.invokePLRoutine(d, &proc.Frame{}, read, sqltype.CollationRef{}, nil)
 	return Result{}, err
 }

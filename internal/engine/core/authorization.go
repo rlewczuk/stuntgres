@@ -341,7 +341,7 @@ func (e *Engine) AuthorizationLocked(op *session.Operation) (AuthorizationView, 
 	// import. Its row-literal lookup permission also stops at a routine invocation:
 	// lazy body analysis and dynamic source SQL retain the ordinary caller's ACLs.
 	insertLookup := replay.InsertAuthority && e.Import.Targets != nil &&
-		(authorization.Statement == nil || authorization.Statement.activeSQLRoutineDepth == 0)
+		(authorization.Statement == nil || authorization.Statement.invocation.depth == 0)
 	if replay.TableDestination || insertLookup {
 		if !bootstrap.Superuser || e.Import.Targets == nil {
 			return AuthorizationView{}, fmt.Errorf("stuntgres: invalid trusted restore definition lookup authority")

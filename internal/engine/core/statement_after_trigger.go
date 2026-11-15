@@ -428,10 +428,10 @@ func (s *StatementScope) fireTrigger(event afterTriggerEvent) error {
 		return err
 	}
 	defer frame.Close()
-	if err := s.enterSQLRoutine(); err != nil {
+	if err := s.invocation.enter(); err != nil {
 		return err
 	}
-	defer s.leaveSQLRoutine()
+	defer s.invocation.leave()
 	_, err = s.invokePLTrigger(d, frame, auth.Catalog, event.relation, p)
 	return err
 }

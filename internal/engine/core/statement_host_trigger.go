@@ -204,12 +204,12 @@ func (h *statementHost) invokeImmediateRow(request dml.BeforeRow, timing stored.
 		if err != nil {
 			return result, err
 		}
-		if err = s.enterSQLRoutine(); err != nil {
+		if err = s.invocation.enter(); err != nil {
 			frame.Close()
 			return result, err
 		}
 		value, err := s.invokePLTrigger(d, frame, current.Catalog, relation, p)
-		s.leaveSQLRoutine()
+		s.invocation.leave()
 		frame.Close()
 		if err != nil {
 			return result, err

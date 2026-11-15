@@ -25,7 +25,7 @@ func (s *StatementScope) plNoticeOrigin(f *proc.PLFrame, position parser.Positio
 // theirs until the statement ends.
 func (s *StatementScope) streamPLNotices() error {
 	publish := s.protocolOrZero().notices
-	if publish == nil || !s.plNoticeStream || s.activeSQLRoutineDepth != 1 || len(s.Op.Notices) == 0 || s.TxRef == (ids.TxRef{}) || s.plSubtransactionActive() {
+	if publish == nil || !s.invocation.noticeStream || s.invocation.depth != 1 || len(s.Op.Notices) == 0 || s.TxRef == (ids.TxRef{}) || s.plSubtransactionActive() {
 		return nil
 	}
 	return s.protocolSimpleIO(func() error { return publish(s.Op.DetachNotices()) })

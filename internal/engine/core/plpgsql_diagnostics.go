@@ -29,11 +29,11 @@ type plExpressionLive struct {
 }
 
 func (h *plHost) EnterRoutine() {
-	h.live = routineLive{parent: h.s.routineLive, host: h, definition: h.run.Definition}
-	h.s.routineLive = &h.live
+	h.live = routineLive{parent: h.s.invocation.live, host: h, definition: h.run.Definition}
+	h.s.invocation.live = &h.live
 }
 func (h *plHost) LeaveRoutine() {
-	h.s.routineLive = h.live.parent
+	h.s.invocation.live = h.live.parent
 	h.live = routineLive{}
 }
 func (h *plHost) setOrigin(at proc.PLOrigin) proc.PLOrigin {
@@ -43,7 +43,7 @@ func (h *plHost) setOrigin(at proc.PLOrigin) proc.PLOrigin {
 }
 func (s *StatementScope) currentPLContext() string {
 	var text strings.Builder
-	for node := s.routineLive; node != nil; node = node.parent {
+	for node := s.invocation.live; node != nil; node = node.parent {
 		if node.host == nil && node.sqlName == "" && node.query == "" {
 			continue
 		}

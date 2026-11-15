@@ -17,10 +17,10 @@ func (s *StatementScope) invokeNativeTrigger(d *catalog.Procedure, relation *cat
 	if err = s.Op.Context().Err(); err != nil {
 		return result, err
 	}
-	if err = s.enterSQLRoutine(); err != nil {
+	if err = s.invocation.enter(); err != nil {
 		return result, err
 	}
-	defer s.leaveSQLRoutine()
+	defer s.invocation.leave()
 	s.triggers.enter()
 	defer s.triggers.leave()
 	leave, err := s.enterRoutineEnvironment(d)

@@ -49,9 +49,9 @@ func (s *StatementScope) invokePLRoutine(d *catalog.Procedure, input *proc.Frame
 // bound-argument row projections. Destinations never participate in binding the
 // argument projection, so every output is evaluated before formal conversion.
 func (s *StatementScope) executePLExpressionQuery(f *proc.PLFrame, statement *parser.Select, assignment *analyze.PLAssignment) (Result, error) {
-	previousAtomic := s.plAtomic
-	s.plAtomic = true
-	defer func() { s.plAtomic = previousAtomic }()
+	previousAtomic := s.invocation.atomic
+	s.invocation.atomic = true
+	defer func() { s.invocation.atomic = previousAtomic }()
 	// PL scalar cardinality is checked by its consumer, not SQL functions'
 	// one-column first-row demand. Only plArgumentRow requests a first row.
 	s.sqlRoutine.scalar = false
@@ -89,7 +89,7 @@ func (s *StatementScope) executePLExpressionQuery(f *proc.PLFrame, statement *pa
 }
 
 func (s *StatementScope) evaluatePLExpression(f *proc.PLFrame, statement *parser.Select, read catalog.Read, assignment *analyze.PLAssignment, span parser.PLExpression, origin plNoticeOrigin) (value sqltype.Value, usage sqltype.Usage, present bool, err error) {
-	if live := s.routineLive; live != nil && origin.action != "" {
+	if live := s.invocation.live; live != nil && origin.action != "" {
 		previous := live.origin
 		live.origin = proc.PLOrigin{Position: origin.position, Action: origin.action}
 		defer func() { live.origin = previous }()
@@ -102,17 +102,17 @@ func (s *StatementScope) evaluatePLExpression(f *proc.PLFrame, statement *parser
 	}()
 	// Reentry belongs to the operation and the immutable expression SITE, never
 	// to a shared program or every invocation of a recursive routine.
-	for active := s.expressionLive; active != nil; active = active.parent {
+	for active := s.invocation.expression; active != nil; active = active.parent {
 		if active.site == statement {
 			s.sqlRoutine.plExpressionFallback = true
 			break
 		}
 	}
-	if live := s.routineLive; live != nil && live.host != nil {
+	if live := s.invocation.live; live != nil && live.host != nil {
 		node := &live.host.expression
-		*node = plExpressionLive{parent: s.expressionLive, site: statement}
-		s.expressionLive = node
-		defer func() { s.expressionLive = node.parent; *node = plExpressionLive{} }()
+		*node = plExpressionLive{parent: s.invocation.expression, site: statement}
+		s.invocation.expression = node
+		defer func() { s.invocation.expression = node.parent; *node = plExpressionLive{} }()
 	}
 	s.sqlRoutine.lexical = f
 	s.stmtStats.source = parser.PLExpressionSource(f.Program.Source, span.Start, span.End)

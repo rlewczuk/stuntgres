@@ -19,16 +19,16 @@ import (
 // max_stack_depth setting. Mutual and direct calls borrow the same root owner.
 const maxSQLRoutineDepth = 128
 
-func (s *StatementScope) enterSQLRoutine() error {
-	if s.activeSQLRoutineDepth >= maxSQLRoutineDepth {
+func (r *routineInvocation) enter() error {
+	if r.depth >= maxSQLRoutineDepth {
 		return sqlstate.New("54001", "stack depth limit exceeded")
 	}
-	s.activeSQLRoutineDepth++
+	r.depth++
 	return nil
 }
 
-func (s *StatementScope) leaveSQLRoutine() {
-	s.activeSQLRoutineDepth--
+func (r *routineInvocation) leave() {
+	r.depth--
 }
 
 // SQL routines use the existing rule-command activation convention: one actual

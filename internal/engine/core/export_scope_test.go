@@ -20,8 +20,8 @@ func ScopeAcquireAdvisory(x *StatementScope, ctx context.Context, ref lock.Resou
 	return x.acquireAdvisory(ctx, ref, mode, lifetime, try)
 }
 
-// ScopeActiveSQLRoutineDepth returns x.activeSQLRoutineDepth.
-func ScopeActiveSQLRoutineDepth(x *StatementScope) int { return x.activeSQLRoutineDepth }
+// ScopeActiveSQLRoutineDepth returns x.invocation.depth.
+func ScopeActiveSQLRoutineDepth(x *StatementScope) int { return x.invocation.depth }
 
 // ScopeAuthority returns x.authority.
 func ScopeAuthority(x *StatementScope) *exec.Authority { return x.authority }
@@ -139,7 +139,7 @@ type ScopeFields struct {
 
 // NewScope builds a StatementScope from f.
 func NewScope(f ScopeFields) *StatementScope {
-	return &StatementScope{Owner: f.Owner, Op: f.Op, pendingState: pendingState{notificationActions: f.NotificationActions, notificationEvents: f.NotificationEvents, Catalog: f.Catalog}, lexicalState: lexicalState{Expected: f.Expected, largeObjectRead: f.LargeObjectRead, sqlRoutine: f.SQLRoutine}, statementStart: f.StatementStart, transactionStart: f.TransactionStart, activeSQLRoutineDepth: f.ActiveSQLRoutineDepth}
+	return &StatementScope{Owner: f.Owner, Op: f.Op, pendingState: pendingState{notificationActions: f.NotificationActions, notificationEvents: f.NotificationEvents, Catalog: f.Catalog}, lexicalState: lexicalState{Expected: f.Expected, largeObjectRead: f.LargeObjectRead, sqlRoutine: f.SQLRoutine}, statementStart: f.StatementStart, transactionStart: f.TransactionStart, invocation: routineInvocation{depth: f.ActiveSQLRoutineDepth}}
 }
 
 // ScopeLargeObjectRead returns x.largeObjectRead.
@@ -172,8 +172,8 @@ func ScopeRLSImportWaitsRef(x *StatementScope) *uint64 { return &x.rlsImportWait
 // ScopeRLSPrograms returns x.rlsPrograms.
 func ScopeRLSPrograms(x *StatementScope) []*rowSecurityProgram { return x.rlsPrograms }
 
-// SetScopeActiveSQLRoutineDepth sets x.activeSQLRoutineDepth.
-func SetScopeActiveSQLRoutineDepth(x *StatementScope, v int) { x.activeSQLRoutineDepth = v }
+// SetScopeActiveSQLRoutineDepth sets x.invocation.depth.
+func SetScopeActiveSQLRoutineDepth(x *StatementScope, v int) { x.invocation.depth = v }
 
 // SetScopeRLSCommand sets x.rlsCommand.
 func SetScopeRLSCommand(x *StatementScope, v *preparedCommandExecution) { x.rlsCommand = v }

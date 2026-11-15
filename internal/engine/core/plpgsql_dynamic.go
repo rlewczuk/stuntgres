@@ -139,12 +139,12 @@ func (h *plHost) dynamicCommand(run *proc.PLRun, statement parser.Statement, com
 	if _, ok := statement.(*parser.TransactionControl); ok {
 		return out, sqlstate.New("0A000", "EXECUTE of transaction commands is not implemented")
 	}
-	live := routineLive{parent: s.routineLive, query: command}
-	s.routineLive = &live
-	defer func() { s.routineLive = live.parent; live = routineLive{} }()
-	previousAtomic := s.plAtomic
-	s.plAtomic = true
-	defer func() { s.plAtomic = previousAtomic }()
+	live := routineLive{parent: s.invocation.live, query: command}
+	s.invocation.live = &live
+	defer func() { s.invocation.live = live.parent; live = routineLive{} }()
+	previousAtomic := s.invocation.atomic
+	s.invocation.atomic = true
+	defer func() { s.invocation.atomic = previousAtomic }()
 	identity := s.sqlRoutine.plDiagnostic
 	restore := s.ActivateSQLRoutine(inputs, h.read)
 	s.stmtStats.source = command

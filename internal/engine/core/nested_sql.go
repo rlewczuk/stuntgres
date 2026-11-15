@@ -19,8 +19,8 @@ import (
 // through exec.NestedSQL.
 var _ exec.NestedSQL = (*statementHost)(nil)
 
-func (h *statementHost) EnterNestedSQL() error { return h.scope().enterSQLRoutine() }
-func (h *statementHost) LeaveNestedSQL()       { h.scope().leaveSQLRoutine() }
+func (h *statementHost) EnterNestedSQL() error { return h.scope().invocation.enter() }
+func (h *statementHost) LeaveNestedSQL()       { h.scope().invocation.leave() }
 
 func (h *statementHost) ActivateContribRoutineCommand(procedure *catalog.Procedure) func() {
 	return h.scope().activateRoutineCommandPolicy(procedure, false)

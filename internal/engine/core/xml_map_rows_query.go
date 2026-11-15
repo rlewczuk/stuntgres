@@ -16,10 +16,10 @@ import (
 // Data SPI parses the entire input before effects, then analyzes/executes each
 // command in turn. Schema SPI instead prepares a single cursor without FETCH.
 func (s *StatementScope) xmlMappingQuery(text string, schema bool, consume func(exec.RowCursor) error) (err error) {
-	if err := s.enterSQLRoutine(); err != nil {
+	if err := s.invocation.enter(); err != nil {
 		return err
 	}
-	defer s.leaveSQLRoutine()
+	defer s.invocation.leave()
 	read := xmlMappingRead(s)
 	settings := s.Op.EffectiveSettings()
 	settings.Mu.Lock()

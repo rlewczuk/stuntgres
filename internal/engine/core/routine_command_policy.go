@@ -63,7 +63,7 @@ func (s *StatementScope) routineUtilityEligibility(statement parser.Statement) e
 }
 
 func (s *StatementScope) routineReadOnlyEligibility(statement parser.Statement, read catalog.Read, sources []exec.Leaf, query *plan.Query) error {
-	if loop := s.plLoops; loop != nil && loop.opening == statement {
+	if loop := s.invocation.loops; loop != nil && loop.opening == statement {
 		if query != nil {
 			loop.readOnly = plLoopReadOnly(statement, query.Root)
 		}

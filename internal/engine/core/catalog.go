@@ -629,7 +629,7 @@ func (s *StatementScope) releaseCatalogReservation() {
 // UsesCatalogOverlay reports whether catalog publication belongs to this
 // statement's pending journal, including the first write in a routine body.
 func (s *StatementScope) UsesCatalogOverlay() bool {
-	return s != nil && (s.Owner.State == session.TxActive || s.EventCommand != nil && s.EventCommand.holdsEffects || s.Catalog != nil || s.activeSQLRoutineDepth != 0)
+	return s != nil && (s.Owner.State == session.TxActive || s.EventCommand != nil && s.EventCommand.holdsEffects || s.Catalog != nil || s.invocation.depth != 0)
 }
 
 func (e *Engine) PublishCatalogOperation(op *session.Operation, scope *StatementScope, p *PreparedCatalogPublish, token PublishToken) (ChangeSet, error) {
@@ -647,7 +647,7 @@ func (e *Engine) PublishCatalogOperation(op *session.Operation, scope *Statement
 			return ChangeSet{}, err
 		}
 	}
-	if op != nil && op.Session.Transactions.RetainsTransaction() && (scope == nil || (scope.EventCommand == nil || !scope.EventCommand.holdsEffects) && scope.Catalog == nil && scope.activeSQLRoutineDepth == 0) {
+	if op != nil && op.Session.Transactions.RetainsTransaction() && (scope == nil || (scope.EventCommand == nil || !scope.EventCommand.holdsEffects) && scope.Catalog == nil && scope.invocation.depth == 0) {
 		return e.stageMessageCatalog(op, p, token)
 	}
 	if scope.UsesCatalogOverlay() {

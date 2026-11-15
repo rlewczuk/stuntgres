@@ -28,9 +28,9 @@ func plTriggerRelation(read catalog.Read, relation *catalog.Relation) (proc.PLTr
 func (s *StatementScope) invokePLTrigger(d *catalog.Procedure, f *proc.PLFrame, read catalog.Read, relation *catalog.Relation, trigger stored.TriggerParts) (value sqltype.Value, err error) {
 	s.triggers.enter()
 	defer s.triggers.leave()
-	previousAtomic := s.plAtomic
-	s.plAtomic = true
-	defer func() { s.plAtomic = previousAtomic }()
+	previousAtomic := s.invocation.atomic
+	s.invocation.atomic = true
+	defer func() { s.invocation.atomic = previousAtomic }()
 	leaveEnvironment, err := s.enterRoutineEnvironment(d)
 	if err != nil {
 		return value, err
