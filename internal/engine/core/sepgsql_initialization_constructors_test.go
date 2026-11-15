@@ -55,7 +55,7 @@ func sepgsqlInitializationCommand(t *testing.T, e *core.Engine, op *session.Oper
 // for the public independently expected constructor outcomes.
 func sepgsqlInitializationOwners(scope *core.StatementScope, phase exec.RoutineInitializationPhase, routine ids.ObjectAddress) map[uint64]bool {
 	owners := map[uint64]bool{}
-	receipts := reflect.ValueOf(scope).Elem().FieldByName("routineInitializations")
+	receipts := reflect.ValueOf(scope).Elem().FieldByName("receipts").FieldByName("routineInitializations")
 	iterator := receipts.MapRange()
 	for iterator.Next() {
 		call := iterator.Key()

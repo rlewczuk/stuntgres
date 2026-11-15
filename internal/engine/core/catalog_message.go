@@ -75,7 +75,7 @@ func (e *Engine) captureCatalogStageLocked(s *CatalogStage, c *session.Journal, 
 		if err := s.statement.validateSepgsqlObservations(e.Catalog.State); err != nil {
 			return err
 		}
-		for _, observation := range s.statement.sepgsqlObservations {
+		for _, observation := range s.statement.receipts.sepgsqlObservations {
 			if err := c.ObserveSecurityLabelPredecessor(e.Catalog.State, observation.Key, observation.ExpectedLabel, observation.ExpectedObject); err != nil {
 				return err
 			}

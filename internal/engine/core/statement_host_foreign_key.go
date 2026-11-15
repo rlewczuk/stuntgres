@@ -274,7 +274,7 @@ func (h *statementHost) PlanForeignActionInput(ctx context.Context, a dml.Author
 	// its original manifest and actual owner actor, not the cooked value as
 	// evidence of authority. Existing wait/publication fences readmit it.
 	if len(program.Calls) != 0 {
-		s.routinePrograms = append(s.routinePrograms, commandRoutineProgram{consumer: job.Child, ri: true, admission: program, riQuery: dml.ForeignActionQuery(job, event, action, auth.Catalog)})
+		s.receipts.routinePrograms = append(s.receipts.routinePrograms, commandRoutineProgram{consumer: job.Child, ri: true, admission: program, riQuery: dml.ForeignActionQuery(job, event, action, auth.Catalog)})
 	}
 	return nil
 }

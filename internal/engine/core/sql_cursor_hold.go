@@ -53,11 +53,7 @@ func (e *Engine) holdPrecommit(op *session.Operation, owner *session.Transaction
 		scope.foreignTablesSlot.clearHoldPromotions()
 		scope.RoutineAuth = AuthorizationView{}
 		scope.RoutineDependencies = nil
-		scope.routinePrograms = nil
-		scope.sepgsqlObservations = nil
-		scope.sepgsqlRetirements = nil
-		scope.clearRoutineInitializations()
-		scope.checkPrograms = nil
+		scope.receipts.reset()
 		scope.Domains.endAdmission()
 		scope.partitionsSlot.DropPrograms()
 		scope.Finished = true

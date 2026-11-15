@@ -41,7 +41,7 @@ func (p *DropProvider) consumeSepgsqlRetirement(address ids.ObjectAddress) (bool
 		}
 		return false, nil
 	}
-	receipt, ok := scope.sepgsqlRetirements[address]
+	receipt, ok := scope.receipts.sepgsqlRetirements[address]
 	if !ok {
 		return false, nil
 	}
@@ -82,7 +82,7 @@ func (p *DropProvider) consumeSepgsqlRetirement(address ids.ObjectAddress) (bool
 		}
 	}
 	receipt.consumed = true
-	scope.sepgsqlRetirements[address] = receipt
+	scope.receipts.sepgsqlRetirements[address] = receipt
 	return true, nil
 }
 
@@ -134,7 +134,7 @@ func (p *DropProvider) prepareSepgsqlRetirements(targets []ids.ObjectAddress, ed
 		if _, exists := selected[address]; exists {
 			continue
 		}
-		if receipt, exists := scope.sepgsqlRetirements[address]; exists {
+		if receipt, exists := scope.receipts.sepgsqlRetirements[address]; exists {
 			if receipt.stage != p.Stage || receipt.policy != p.Owner.Sepgsql {
 				return ids.ErrCatalogReplaced
 			}
@@ -230,16 +230,16 @@ func (p *DropProvider) prepareSepgsqlRetirements(targets []ids.ObjectAddress, ed
 			return err
 		}
 		subject, generation, frame, depth := scope.Op.Session.Sepgsql.PhaseSnapshot()
-		completion, err := scope.completeSepgsqlRetirement()
+		completion, err := scope.receipts.completeRetirement()
 		if err != nil {
 			return err
 		}
-		if scope.sepgsqlRetirements == nil {
-			scope.sepgsqlRetirements = make(map[ids.ObjectAddress]sepgsqlRetirementReceipt, len(nodes))
+		if scope.receipts.sepgsqlRetirements == nil {
+			scope.receipts.sepgsqlRetirements = make(map[ids.ObjectAddress]sepgsqlRetirementReceipt, len(nodes))
 		}
 		parent := n.address
 		parent.SubID = 0
-		scope.sepgsqlRetirements[n.address] = sepgsqlRetirementReceipt{reference: p.Owner.Catalog.Domain.Ref(p.Stage.Base.Epoch(), n.address), stage: p.Stage, predecessor: p.Stage.Base.Get(parent), source: n.source, policy: p.Owner.Sepgsql, subject: subject, generation: generation, frame: frame, depth: depth, completion: completion}
+		scope.receipts.sepgsqlRetirements[n.address] = sepgsqlRetirementReceipt{reference: p.Owner.Catalog.Domain.Ref(p.Stage.Base.Epoch(), n.address), stage: p.Stage, predecessor: p.Stage.Base.Get(parent), source: n.source, policy: p.Owner.Sepgsql, subject: subject, generation: generation, frame: frame, depth: depth, completion: completion}
 		n.visited = 2
 		return nil
 	}

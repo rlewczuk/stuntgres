@@ -209,15 +209,15 @@ func (s *StatementScope) sqlExecuteImporter(raw *parser.ExecuteSQL, utilityInput
 			// per nested utility hop. Merge only successive anonymous graphs,
 			// preserving readmission order across other original-call owners.
 			retained := false
-			if n := len(s.routinePrograms); n != 0 {
-				program := &s.routinePrograms[n-1]
+			if n := len(s.receipts.routinePrograms); n != 0 {
+				program := &s.receipts.routinePrograms[n-1]
 				if program.outer == nil && program.consumer == nil && !program.ri {
 					program.admission.Include(&actualProgram)
 					retained = true
 				}
 			}
 			if !retained {
-				s.routinePrograms = append(s.routinePrograms, commandRoutineProgram{admission: &actualProgram})
+				s.receipts.routinePrograms = append(s.receipts.routinePrograms, commandRoutineProgram{admission: &actualProgram})
 			}
 		}
 		e.Mu.Lock()

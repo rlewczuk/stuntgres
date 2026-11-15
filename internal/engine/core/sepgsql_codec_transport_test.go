@@ -213,7 +213,7 @@ func TestSepgsqlSimulationCodecTransport(t *testing.T) {
 			// Preserve each actual predecessor pointer, not just the observation
 			// count: a retry that refreshed old authority must not pass this proof.
 			predecessors := func() [][2]uintptr {
-				observations := reflect.ValueOf(scope).Elem().FieldByName("sepgsqlObservations")
+				observations := reflect.ValueOf(scope).Elem().FieldByName("receipts").FieldByName("sepgsqlObservations")
 				refs := make([][2]uintptr, observations.Len())
 				for i := range refs {
 					observation := observations.Index(i)

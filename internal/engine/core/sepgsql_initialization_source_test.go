@@ -170,7 +170,7 @@ func TestSepgsqlSimulationInitializationSource(t *testing.T) {
 				}
 				fields := reflect.ValueOf(scope).Elem()
 				for _, field := range []string{"routineInitializationOwners", "routineInitializations", "nativeBodyInitializations"} {
-					if !fields.FieldByName(field).IsNil() {
+					if !fields.FieldByName("receipts").FieldByName(field).IsNil() {
 						t.Fatal("inactive body allocated MAC owners/receipts", field)
 					}
 				}

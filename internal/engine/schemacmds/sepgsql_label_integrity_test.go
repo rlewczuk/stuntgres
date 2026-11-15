@@ -112,7 +112,7 @@ func sepgsqlIntegrityReject(t *testing.T, e *core.Engine, op *session.Operation,
 			}
 		}
 	}
-	observations := reflect.ValueOf(scope).Elem().FieldByName("sepgsqlObservations")
+	observations := reflect.ValueOf(scope).Elem().FieldByName("receipts").FieldByName("sepgsqlObservations")
 	expectedMark := access.SepgsqlObservationMark{Observations: len(searches)}
 	if scope.MarkSepgsqlObservations() != expectedMark || observations.Len() != len(searches) {
 		t.Fatal("generic rejection produced observations beyond exact resolver searches", scope.MarkSepgsqlObservations(), expectedMark)

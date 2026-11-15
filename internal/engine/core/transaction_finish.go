@@ -83,11 +83,7 @@ func (s *StatementScope) Finish(err error) (result error) {
 		s.rlsPrograms, s.rlsActive = nil, nil
 		s.RoutineAuth = AuthorizationView{}
 		s.RoutineDependencies = nil
-		s.routinePrograms = nil
-		s.sepgsqlObservations = nil
-		s.sepgsqlRetirements = nil
-		s.clearRoutineInitializations()
-		s.checkPrograms = nil
+		s.receipts.reset()
 		s.Domains.endAdmission()
 		s.copyInputRaw, s.copyInputActive = nil, nil
 		s.partitionsSlot.DropPrograms()

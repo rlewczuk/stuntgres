@@ -216,7 +216,7 @@ func sepgsqlGenerationDefinition(t *testing.T, e *core.Engine, d *catalog.Relati
 
 func sepgsqlGenerationLiveReceipts(t *testing.T, e *core.Engine, scope *core.StatementScope) {
 	t.Helper()
-	receipts := reflect.ValueOf(scope).Elem().FieldByName("routineInitializations")
+	receipts := reflect.ValueOf(scope).Elem().FieldByName("receipts").FieldByName("routineInitializations")
 	if receipts.Len() == 0 {
 		t.Fatal("generation prewalk omitted genuine completed initialization")
 	}

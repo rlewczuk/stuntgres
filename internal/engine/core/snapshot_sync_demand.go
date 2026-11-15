@@ -92,7 +92,7 @@ func (s *StatementScope) installExportDemandFor(b *analyze.Binding, statement pa
 			}
 		}
 	}
-	for _, program := range s.routinePrograms {
+	for _, program := range s.receipts.routinePrograms {
 		if program.admission.ExportRootDemand(read) {
 			s.snap.exportRootDemand = true
 			return

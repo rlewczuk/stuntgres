@@ -35,12 +35,12 @@ type DomainCheckPhase struct {
 }
 
 func (s *StatementScope) readmitPreparedPrograms(view AuthorizationView) error {
-	if len(s.sepgsqlObservations) != 0 {
+	if len(s.receipts.sepgsqlObservations) != 0 {
 		if err := s.validateSepgsqlObservations(view.Sepgsql.Predecessor); err != nil {
 			return err
 		}
 	}
-	if len(s.Domains.PreparedChecks) == 0 && len(s.routinePrograms) == 0 && len(s.IndexBindings) == 0 {
+	if len(s.Domains.PreparedChecks) == 0 && len(s.receipts.routinePrograms) == 0 && len(s.IndexBindings) == 0 {
 		return nil
 	}
 	auth := RoutineAccessOf(view)

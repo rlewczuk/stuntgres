@@ -74,7 +74,7 @@ func (s *StatementScope) ownsRoutineInitialization(owner exec.RoutineInitializat
 	if !owner.Matches(ids.CommandIdentity{Transaction: s.TxRef, Command: s.CommandID}) {
 		return false
 	}
-	origin, ok := s.routineInitializationOwners[owner]
+	origin, ok := s.receipts.routineInitializationOwners[owner]
 	return ok && origin == s.Engine().Import.initializationOrigin
 }
 
@@ -101,10 +101,10 @@ func (s *StatementScope) newRoutineInitializationLocked(auth AuthorizationView) 
 	if !owner.Active() {
 		return exec.RoutineInitialization{}, fmt.Errorf("stuntgres: missing actual routine initialization command")
 	}
-	if s.routineInitializationOwners == nil {
-		s.routineInitializationOwners = make(map[exec.RoutineInitialization]*restoreInitializationOrigin)
+	if s.receipts.routineInitializationOwners == nil {
+		s.receipts.routineInitializationOwners = make(map[exec.RoutineInitialization]*restoreInitializationOrigin)
 	}
-	s.routineInitializationOwners[owner] = origin
+	s.receipts.routineInitializationOwners[owner] = origin
 	return owner, nil
 }
 func (h *statementHost) NewRoutineInitialization() (exec.RoutineInitialization, error) {
@@ -130,7 +130,7 @@ func (h *statementHost) DefaultRoutineInitialization(source exec.DefaultInitiali
 	if !source.Valid() || !s.ownsRoutineInitialization(source.Parent) {
 		return exec.RoutineInitialization{}, fmt.Errorf("stuntgres: foreign accepted default initialization source")
 	}
-	if owner, ok := s.defaultInitializations[source]; ok {
+	if owner, ok := s.receipts.defaultInitializations[source]; ok {
 		return owner, nil
 	}
 	if !initialize {
@@ -147,10 +147,10 @@ func (h *statementHost) DefaultRoutineInitialization(source exec.DefaultInitiali
 	if err != nil {
 		return owner, err
 	}
-	if s.defaultInitializations == nil {
-		s.defaultInitializations = make(map[exec.DefaultInitializationSource]exec.RoutineInitialization)
+	if s.receipts.defaultInitializations == nil {
+		s.receipts.defaultInitializations = make(map[exec.DefaultInitializationSource]exec.RoutineInitialization)
 	}
-	s.defaultInitializations[source] = owner
+	s.receipts.defaultInitializations[source] = owner
 	return owner, nil
 }
 
@@ -170,17 +170,17 @@ func (h *statementHost) NativeBodyRoutineInitialization(call exec.RoutineInitial
 		return exec.RoutineInitialization{}, err
 	}
 	s := h.scope()
-	if owner, ok := s.nativeBodyInitializations[source]; ok {
+	if owner, ok := s.receipts.nativeBodyInitializations[source]; ok {
 		return owner, nil
 	}
 	owner, err := h.NewRoutineInitialization()
 	if err != nil {
 		return owner, err
 	}
-	if s.nativeBodyInitializations == nil {
-		s.nativeBodyInitializations = make(map[nativeBodyInitializationSource]exec.RoutineInitialization)
+	if s.receipts.nativeBodyInitializations == nil {
+		s.receipts.nativeBodyInitializations = make(map[nativeBodyInitializationSource]exec.RoutineInitialization)
 	}
-	s.nativeBodyInitializations[source] = owner
+	s.receipts.nativeBodyInitializations[source] = owner
 	return owner, nil
 }
 
@@ -193,7 +193,7 @@ func (h *statementHost) InitializeRoutineCall(owner exec.RoutineInitialization, 
 		return fmt.Errorf("stuntgres: invalid routine initialization owner or callsite")
 	}
 	call := exec.RoutineInitializationCall{Owner: owner, Site: site}
-	if previous, exists := s.routineInitializations[call]; exists {
+	if previous, exists := s.receipts.routineInitializations[call]; exists {
 		if previous.actor != actor {
 			return fmt.Errorf("stuntgres: changed initialized routine actor")
 		}
@@ -240,12 +240,12 @@ func (h *statementHost) InitializeRoutineCall(owner exec.RoutineInitialization, 
 	if err = s.Op.Context().Err(); err != nil {
 		return err
 	}
-	completion, err := s.completeRoutineInitialization()
+	completion, err := s.receipts.completeInitialization()
 	if err != nil {
 		return err
 	}
-	if s.routineInitializations == nil {
-		s.routineInitializations = make(map[exec.RoutineInitializationCall]routineInitializationReceipt)
+	if s.receipts.routineInitializations == nil {
+		s.receipts.routineInitializations = make(map[exec.RoutineInitializationCall]routineInitializationReceipt)
 	}
 	receipt := routineInitializationReceipt{completion: completion, actor: actor, importOrigin: origin}
 	if origin == nil {
@@ -254,7 +254,7 @@ func (h *statementHost) InitializeRoutineCall(owner exec.RoutineInitialization, 
 		receipt.predecessor = auth.Sepgsql.Predecessor
 		receipt.label = auth.Catalog.State().SecurityLabel(catalog.SecurityLabelKey{Object: current.Address(), Provider: "selinux"})
 	}
-	s.routineInitializations[call] = receipt
+	s.receipts.routineInitializations[call] = receipt
 	return nil
 }
 
@@ -266,7 +266,7 @@ func (h *statementHost) ValidateRoutineInitialization(owner exec.RoutineInitiali
 	if !site.Valid() || !s.ownsRoutineInitialization(owner) {
 		return authorization.PrincipalRef{}, fmt.Errorf("stuntgres: missing actual routine initialization owner")
 	}
-	receipt, ok := s.routineInitializations[exec.RoutineInitializationCall{Owner: owner, Site: site}]
+	receipt, ok := s.receipts.routineInitializations[exec.RoutineInitializationCall{Owner: owner, Site: site}]
 	if !ok {
 		return authorization.PrincipalRef{}, fmt.Errorf("stuntgres: missing initialized routine callsite")
 	}
@@ -358,27 +358,19 @@ func (h *statementHost) SealRoutineInitialization(owner exec.RoutineInitializati
 	if e.Import.initializationOrigin != nil || read.Owner() != auth.Catalog.Owner() || read.Domain() != auth.Catalog.Domain() || read.Epoch() != auth.Catalog.Epoch() || e.Sepgsql == nil || e.Sepgsql.AnyTrustedTransitions() {
 		return exec.ClosedRoutineInitialization{}, ids.ErrCatalogReplaced
 	}
-	receipts := make([]exec.RoutineInitializationReceipt, 0, len(s.routineInitializations))
-	for call, receipt := range s.routineInitializations {
+	receipts := make([]exec.RoutineInitializationReceipt, 0, len(s.receipts.routineInitializations))
+	for call, receipt := range s.receipts.routineInitializations {
 		if call.Owner == owner {
 			receipts = append(receipts, exec.RoutineInitializationReceipt{Site: call.Site, Actor: receipt.actor})
 		}
 	}
-	direct := make([]exec.DirectRoutineInitializationSite, 0, len(s.directRoutineInitializations))
-	for call := range s.directRoutineInitializations {
+	direct := make([]exec.DirectRoutineInitializationSite, 0, len(s.receipts.directRoutineInitializations))
+	for call := range s.receipts.directRoutineInitializations {
 		if call.Owner == owner {
 			direct = append(direct, call.Site)
 		}
 	}
 	return exec.SealClosedRoutineInitialization(owner, read, auth.RoleRecord, receipts, direct)
-}
-
-func (s *StatementScope) clearRoutineInitializations() {
-	s.routineInitializations = nil
-	s.routineInitializationOwners = nil
-	s.defaultInitializations = nil
-	s.nativeBodyInitializations = nil
-	s.directRoutineInitializations = nil
 }
 
 // Direct factories and index support select genuine ownerless catalog rows,
@@ -470,20 +462,20 @@ func (h *statementHost) InitializeDirectRoutine(owner exec.RoutineInitialization
 	if err = validateDirectRoutineSource(auth, site); err != nil {
 		return err
 	}
-	if _, ok := s.directRoutineInitializations[call]; ok {
+	if _, ok := s.receipts.directRoutineInitializations[call]; ok {
 		return nil
 	}
 	if err = s.Op.Context().Err(); err != nil {
 		return err
 	}
-	completion, err := s.completeRoutineInitialization()
+	completion, err := s.receipts.completeInitialization()
 	if err != nil {
 		return err
 	}
-	if s.directRoutineInitializations == nil {
-		s.directRoutineInitializations = make(map[exec.DirectRoutineInitializationCall]uint64)
+	if s.receipts.directRoutineInitializations == nil {
+		s.receipts.directRoutineInitializations = make(map[exec.DirectRoutineInitializationCall]uint64)
 	}
-	s.directRoutineInitializations[call] = completion
+	s.receipts.directRoutineInitializations[call] = completion
 	return nil
 }
 
@@ -495,7 +487,7 @@ func (h *statementHost) ValidateDirectRoutineInitialization(owner exec.RoutineIn
 	if !site.Valid() || !s.ownsRoutineInitialization(owner) {
 		return fmt.Errorf("stuntgres: foreign direct routine invocation source")
 	}
-	if _, ok := s.directRoutineInitializations[exec.DirectRoutineInitializationCall{Owner: owner, Site: site}]; !ok {
+	if _, ok := s.receipts.directRoutineInitializations[exec.DirectRoutineInitializationCall{Owner: owner, Site: site}]; !ok {
 		return fmt.Errorf("stuntgres: missing initialized direct routine source")
 	}
 	e := s.Engine()

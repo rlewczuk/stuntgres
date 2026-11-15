@@ -66,7 +66,7 @@ func admitInquiryBody(c *exec.Context, node expr.Info) (err error) {
 		return err
 	}
 	ri := scope.ForeignActionAuth != nil && scope.ForeignActionAuth.State.CurrentUser == auth.State.CurrentUser
-	for _, programme := range scope.routinePrograms {
+	for _, programme := range scope.receipts.routinePrograms {
 		if programme.outer == outer && programme.consumer == local.RoutineConsumer &&
 			programme.initialization == local.RoutineInitialization &&
 			programme.ri == ri && programme.subject == auth.Sepgsql.Subject && programme.policy == auth.Sepgsql.Policy && programme.labels == auth.Catalog.State().SecurityLabelRoot() && len(programme.admission.Calls) != 0 &&
@@ -96,13 +96,13 @@ func admitInquiryBody(c *exec.Context, node expr.Info) (err error) {
 	}
 	// Publish only complete successful initialization. The footprint is an
 	// original-call graph, not granted rights; serial recapture readmits it.
-	scope.routinePrograms = append(scope.routinePrograms, programme)
+	scope.receipts.routinePrograms = append(scope.receipts.routinePrograms, programme)
 	return nil
 }
 
 func (s *StatementScope) readmitRoutinePrograms(auth exec.RoutineAccess) error {
-	for i := range s.routinePrograms {
-		program := &s.routinePrograms[i]
+	for i := range s.receipts.routinePrograms {
+		program := &s.receipts.routinePrograms[i]
 		if err := program.admission.Readmit(auth, exec.ConsumedGraphRevalidation); err != nil {
 			// A live action owns its existing foreignActionError frame.
 			// Final publication runs after that phase has restored the caller.

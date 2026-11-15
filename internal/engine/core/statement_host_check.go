@@ -9,15 +9,15 @@ import (
 var _ table.CheckRecipeHost = (*statementHost)(nil)
 
 func (h *statementHost) CheckPrograms() map[*catalog.Relation]exec.CheckProgram {
-	return h.checkPrograms
+	return h.receipts.checkPrograms
 }
 
 // Preparation publishes only complete phases. The stable program pointer also
 // retains calls consumed later by lazy truth, in the existing readmission order.
 func (h *statementHost) RecordCheckProgram(owner *catalog.Relation, program exec.CheckProgram, phase exec.CheckPhase) {
-	if h.checkPrograms == nil {
-		h.checkPrograms = make(map[*catalog.Relation]exec.CheckProgram)
+	if h.receipts.checkPrograms == nil {
+		h.receipts.checkPrograms = make(map[*catalog.Relation]exec.CheckProgram)
 	}
-	h.checkPrograms[owner] = program
-	h.routinePrograms = append(h.routinePrograms, commandRoutineProgram{consumer: owner, ri: phase.RI, admission: phase.Admission})
+	h.receipts.checkPrograms[owner] = program
+	h.receipts.routinePrograms = append(h.receipts.routinePrograms, commandRoutineProgram{consumer: owner, ri: phase.RI, admission: phase.Admission})
 }

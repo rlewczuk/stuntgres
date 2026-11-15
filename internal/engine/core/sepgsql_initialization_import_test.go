@@ -47,7 +47,7 @@ func sepgsqlTrustedReplayOperation(t *testing.T, source *core.Engine) (*core.Eng
 func sepgsqlAssertImportInitialization(t *testing.T, stage *core.Engine, scope *core.StatementScope) {
 	t.Helper()
 	fields := reflect.ValueOf(scope).Elem()
-	receipts := fields.FieldByName("routineInitializations")
+	receipts := fields.FieldByName("receipts").FieldByName("routineInitializations")
 	origin := reflect.ValueOf(stage).Elem().FieldByName("Import").FieldByName("initializationOrigin").Pointer()
 	if receipts.Len() == 0 || origin == 0 {
 		t.Fatal("genuine importer omitted actual initialization completion")
@@ -64,7 +64,7 @@ func sepgsqlAssertImportInitialization(t *testing.T, stage *core.Engine, scope *
 			}
 		}
 	}
-	if fields.FieldByName("sepgsqlObservations").Len() != 0 || reflect.ValueOf(scope.Op).Elem().FieldByName("sepgsqlAudit").Len() != 0 {
+	if fields.FieldByName("receipts").FieldByName("sepgsqlObservations").Len() != 0 || reflect.ValueOf(scope.Op).Elem().FieldByName("sepgsqlAudit").Len() != 0 {
 		t.Fatal("isolated construction fabricated MAC observations or audit")
 	}
 }
@@ -181,7 +181,7 @@ func TestSepgsqlSimulationTrustedReplayInitialization(t *testing.T) {
 		if !errors.As(err, &diagnostic) || *diagnostic != want {
 			t.Fatal("ordinary SQL EXECUTE diagnostic", err)
 		}
-		if reflect.ValueOf(scope).Elem().FieldByName("routineInitializations").Len() != 0 || stage.CatalogRead().State() != before {
+		if reflect.ValueOf(scope).Elem().FieldByName("receipts").FieldByName("routineInitializations").Len() != 0 || stage.CatalogRead().State() != before {
 			t.Fatal("denied SQL EXECUTE retained completion or effects")
 		}
 	})
@@ -403,7 +403,7 @@ func TestSepgsqlSimulationTrustedReplayInitialization(t *testing.T) {
 			if err == nil || err.Error() != "stuntgres: missing actual routine initialization policy" {
 				t.Fatal("ordinary flags minted importer initialization", err)
 			}
-			if reflect.ValueOf(scope).Elem().FieldByName("routineInitializations").Len() != 0 {
+			if reflect.ValueOf(scope).Elem().FieldByName("receipts").FieldByName("routineInitializations").Len() != 0 {
 				t.Fatal("forged provenance published a completion")
 			}
 		})

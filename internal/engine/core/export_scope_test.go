@@ -65,8 +65,10 @@ func ScopeMutations(x *StatementScope) []StatementMutation { return x.mutations 
 // ScopeNotificationEvents returns x.notificationEvents.
 func ScopeNotificationEvents(x *StatementScope) []session.Notification { return x.notificationEvents }
 
-// ScopeRoutinePrograms returns x.routinePrograms.
-func ScopeRoutinePrograms(x *StatementScope) []commandRoutineProgram { return x.routinePrograms }
+// ScopeRoutinePrograms returns x.receipts.routinePrograms.
+func ScopeRoutinePrograms(x *StatementScope) []commandRoutineProgram {
+	return x.receipts.routinePrograms
+}
 
 // ScopeSQLRoutine returns x.sqlRoutine.
 func ScopeSQLRoutine(x *StatementScope) sqlRoutineDemand { return x.sqlRoutine }

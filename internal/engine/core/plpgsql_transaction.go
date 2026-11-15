@@ -162,10 +162,7 @@ func (s *StatementScope) resetPLSegment() {
 	s.Stage.Replacing = false
 	s.snap = snapshotState{targetAdmission: s.snap.targetAdmission}
 	s.tupleAdmissions = nil
-	s.routinePrograms, s.checkPrograms = nil, nil
-	s.sepgsqlObservations = nil
-	s.sepgsqlRetirements = nil
-	s.clearRoutineInitializations()
+	s.receipts.reset()
 	s.Domains.endAdmission()
 	s.partitionsSlot.DropPrograms()
 	s.indexesSlot.EndStatement()

@@ -277,7 +277,7 @@ func sepgsqlRepairRun(t *testing.T, route string, supplied, cancelRepair bool) {
 		if original != sepgsqlRepairOriginOf(stage) || original.session != reflect.ValueOf(scope.Op.Session).Pointer() || original.epoch != uint64(stage.Catalog.State.Epoch()) || original.epoch == uint64(before.state.Epoch()+1) {
 			t.Fatal("repair changed original origin or collapsed distinct stage/destination epochs")
 		}
-		calls := reflect.ValueOf(scope).Elem().FieldByName("routineInitializations").MapRange()
+		calls := reflect.ValueOf(scope).Elem().FieldByName("receipts").FieldByName("routineInitializations").MapRange()
 		for calls.Next() {
 			ref := calls.Key().FieldByName("Site").FieldByName("Reference")
 			if ref.FieldByName("Epoch").Uint() != original.epoch || ref.FieldByName("domain").Pointer() != original.domain {
@@ -319,7 +319,7 @@ func sepgsqlRepairRun(t *testing.T, route string, supplied, cancelRepair bool) {
 	if !supplied && core.OperationReplay(scope.Op).StagingEffects {
 		t.Fatal("owned repair leaked staging provenance")
 	}
-	if reflect.ValueOf(scope).Elem().FieldByName("routineInitializations").Len() != 0 {
+	if reflect.ValueOf(scope).Elem().FieldByName("receipts").FieldByName("routineInitializations").Len() != 0 {
 		t.Fatal("Finish retained command-local import receipts")
 	}
 	f.assertSource(t)

@@ -84,7 +84,7 @@ func sepgsqlGenerationRuntimeSites(t *testing.T, scope *core.StatementScope, con
 	t.Helper()
 	owners := map[uint64]bool{}
 	sources := map[[3]uint64]bool{}
-	calls := reflect.ValueOf(scope).Elem().FieldByName("routineInitializations").MapRange()
+	calls := reflect.ValueOf(scope).Elem().FieldByName("receipts").FieldByName("routineInitializations").MapRange()
 	for calls.Next() {
 		call := calls.Key()
 		site := call.FieldByName("Site")
@@ -185,8 +185,8 @@ func sepgsqlGenerationRuntimeOwner(t *testing.T, mode string) {
 		t.Fatal("generation preparation lost its parent owner")
 	}
 	sepgsqlGenerationRuntimeSites(t, scope, d, 2)
-	receipts := reflect.ValueOf(scope).Elem().FieldByName("routineInitializations").Len()
-	owners := reflect.ValueOf(scope).Elem().FieldByName("routineInitializationOwners").Len()
+	receipts := reflect.ValueOf(scope).Elem().FieldByName("receipts").FieldByName("routineInitializations").Len()
+	owners := reflect.ValueOf(scope).Elem().FieldByName("receipts").FieldByName("routineInitializationOwners").Len()
 	sequence := reflect.ValueOf(e).Elem().FieldByName("routineInitializationSequence").Uint()
 	assertUnchanged := sepgsqlGenerationNoEffects(e)
 	for _, id := range []int64{1, 2, 2, 1} {
@@ -210,7 +210,7 @@ func sepgsqlGenerationRuntimeOwner(t *testing.T, mode string) {
 				t.Fatal("retained generation value", slot, got, expected, err)
 			}
 		}
-		if evaluation.RoutineInitialization != owner || reflect.ValueOf(scope).Elem().FieldByName("routineInitializations").Len() != receipts || reflect.ValueOf(scope).Elem().FieldByName("routineInitializationOwners").Len() != owners || reflect.ValueOf(e).Elem().FieldByName("routineInitializationSequence").Uint() != sequence {
+		if evaluation.RoutineInitialization != owner || reflect.ValueOf(scope).Elem().FieldByName("receipts").FieldByName("routineInitializations").Len() != receipts || reflect.ValueOf(scope).Elem().FieldByName("receipts").FieldByName("routineInitializationOwners").Len() != owners || reflect.ValueOf(e).Elem().FieldByName("routineInitializationSequence").Uint() != sequence {
 			t.Fatal("generation cache/row invocation reminted initialization")
 		}
 		if evaluation.RoutineRecipe || evaluation.RoutineGraft || evaluation.RoutineChecks != nil || evaluation.RoutineReferences != nil || evaluation.RoutineConsumer != nil {
@@ -351,7 +351,7 @@ func sepgsqlGenerationRuntimeReject(t *testing.T, invalid string) {
 	}
 	assertUnchanged := sepgsqlGenerationNoEffects(e)
 	sequence := reflect.ValueOf(e).Elem().FieldByName("routineInitializationSequence").Uint()
-	receipts := reflect.ValueOf(scope).Elem().FieldByName("routineInitializations").Len()
+	receipts := reflect.ValueOf(scope).Elem().FieldByName("receipts").FieldByName("routineInitializations").Len()
 	if manifest {
 		err = exec.CheckRecipeRoutineDescriptor(&recipe, auth, dependencies, site.Routine)
 	} else if invalid == "import_seal" {
@@ -373,7 +373,7 @@ func sepgsqlGenerationRuntimeReject(t *testing.T, invalid string) {
 	} else if err.Error() != message {
 		t.Fatal("stored source rejected at an unrelated boundary", invalid, err)
 	}
-	if work != 0 || reflect.ValueOf(e).Elem().FieldByName("routineInitializationSequence").Uint() != sequence || reflect.ValueOf(scope).Elem().FieldByName("routineInitializations").Len() != receipts {
+	if work != 0 || reflect.ValueOf(e).Elem().FieldByName("routineInitializationSequence").Uint() != sequence || reflect.ValueOf(scope).Elem().FieldByName("receipts").FieldByName("routineInitializations").Len() != receipts {
 		t.Fatal("invalid stored source entered kernel or minted authority", invalid, work)
 	}
 	assertUnchanged(t)
@@ -430,10 +430,10 @@ func sepgsqlGenerationPhysicalSource(t *testing.T, e *core.Engine, op *session.O
 	}
 	owner, read := header.RoutineInitialization, header.RoutineCatalog
 	sequence := reflect.ValueOf(e).Elem().FieldByName("routineInitializationSequence").Uint()
-	receipts := reflect.ValueOf(scope).Elem().FieldByName("routineInitializations").Len()
+	receipts := reflect.ValueOf(scope).Elem().FieldByName("receipts").FieldByName("routineInitializations").Len()
 	assertHeader := func() {
 		t.Helper()
-		if core.ScopeAuthority(scope) != header || header.RoutineInitialization != owner || header.RoutineCatalog != read || reflect.ValueOf(e).Elem().FieldByName("routineInitializationSequence").Uint() != sequence || reflect.ValueOf(scope).Elem().FieldByName("routineInitializations").Len() != receipts {
+		if core.ScopeAuthority(scope) != header || header.RoutineInitialization != owner || header.RoutineCatalog != read || reflect.ValueOf(e).Elem().FieldByName("routineInitializationSequence").Uint() != sequence || reflect.ValueOf(scope).Elem().FieldByName("receipts").FieldByName("routineInitializations").Len() != receipts {
 			t.Fatal("physical capture changed the original prepared owner/catalog")
 		}
 	}
@@ -514,7 +514,7 @@ func sepgsqlGenerationSourceHeader(t *testing.T) {
 		t.Fatal(err)
 	}
 	sequence := reflect.ValueOf(e).Elem().FieldByName("routineInitializationSequence").Uint()
-	receipts := reflect.ValueOf(scope).Elem().FieldByName("routineInitializations").Len()
+	receipts := reflect.ValueOf(scope).Elem().FieldByName("receipts").FieldByName("routineInitializations").Len()
 	assertUnchanged := sepgsqlGenerationNoEffects(e)
 	for _, invalid := range []string{"missing", "foreign", "conflicting_owner", "conflicting_catalog"} {
 		physical.Authority = header
@@ -539,7 +539,7 @@ func sepgsqlGenerationSourceHeader(t *testing.T) {
 		}
 	}
 	physical.Authority = header
-	if reflect.ValueOf(e).Elem().FieldByName("routineInitializationSequence").Uint() != sequence || reflect.ValueOf(scope).Elem().FieldByName("routineInitializations").Len() != receipts {
+	if reflect.ValueOf(e).Elem().FieldByName("routineInitializationSequence").Uint() != sequence || reflect.ValueOf(scope).Elem().FieldByName("receipts").FieldByName("routineInitializations").Len() != receipts {
 		t.Fatal("source-opening rejection minted an ambient initializer")
 	}
 	assertUnchanged(t)
@@ -558,7 +558,7 @@ func sepgsqlGenerationSourceHeader(t *testing.T) {
 	if !reflect.DeepEqual(got, [][]driver.Value{{int64(1)}, {int64(2)}}) {
 		t.Fatal("source guard probes corrupted the healthy captured producer", got)
 	}
-	if physical.Authority != header || core.ScopeAuthority(scope) != header || header.RoutineInitialization != owner || header.RoutineCatalog != read || reflect.ValueOf(e).Elem().FieldByName("routineInitializationSequence").Uint() != sequence || reflect.ValueOf(scope).Elem().FieldByName("routineInitializations").Len() != receipts {
+	if physical.Authority != header || core.ScopeAuthority(scope) != header || header.RoutineInitialization != owner || header.RoutineCatalog != read || reflect.ValueOf(e).Elem().FieldByName("routineInitializationSequence").Uint() != sequence || reflect.ValueOf(scope).Elem().FieldByName("receipts").FieldByName("routineInitializations").Len() != receipts {
 		t.Fatal("source probes or healthy drain changed the prepared owner/catalog")
 	}
 	assertUnchanged(t)
