@@ -26,8 +26,9 @@ the publish step; this package never imports core or the root.
 structs. Records store a host once, never per row. `FunctionHost` returns a
 pointer-converted function host without allocating; `Context.FunctionHost`
 resolves it through `LiveHost` and returns nil when detached. Host-backed function
-nodes assert that value to their declared Runtime and report their own detached
-error; executor-owned runtimes, including Sequence, and contrib retain executor
+nodes, including contrib function nodes, assert that value to their declared
+Runtime and report their own detached error. Executor-owned runtimes, including
+Sequence, and remaining executor/plan-validation contrib consumers retain executor
 forwarding. `Context.FunctionPrologue` performs statement-entry work separately;
 host lookup does not run it. `NestedSQL` lends the caller's
 admitted statement and balanced lexical scope to SQL-executing functions.

@@ -11,6 +11,7 @@ import (
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/exec"
+	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
@@ -189,7 +190,7 @@ func TestXML2XPathTableActivationCleanup(t *testing.T) {
 			if test.cancel {
 				cancel()
 			}
-			values, err := scope.WriteHost().Contrib().XML2XPathTable(args, n.Usage.Type, n.Procedure)
+			values, err := scope.WriteHost().FunctionHost().(functions.XML2XPathTableRuntime).XML2XPathTable(args, n.Usage.Type, n.Procedure)
 			if test.wantRows != 0 {
 				if err != nil || len(values) != test.wantRows {
 					t.Fatal("actual nested source", len(values), err)

@@ -1,12 +1,14 @@
 package core
 
 import (
+	"errors"
 	"fmt"
 
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core/contrib"
 	"stuntgres/internal/engine/exec"
+	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
@@ -233,22 +235,23 @@ func (h *statementHost) GenericFileAuthority() (dataDirectory, logDirectory stri
 
 func (h *statementHost) InquiryCatalog() (catalog.Read, error) { return h.catalogInquiryCatalog() }
 
-// contribHost serves exec.ContribRuntime over the statement host. Contrib
-// keeps no state of its own, so each method enters the runtime with the host.
+// functionHost serves function Runtime entry points; contribHost serves the
+// remaining executor and plan-validation capabilities. Both enter stateless
+// contrib runtime bodies with the statement host.
 
-func (h *contribHost) GenericFileList(kind functions.GenericFileListKind, dirname string) error {
+func (h *functionHost) GenericFileList(kind functions.GenericFileListKind, dirname string) error {
 	return contrib.GenericFileList[AuthorizationView](h.host(), kind, dirname)
 }
 
-func (h *contribHost) GenericFileRead(kind functions.GenericFileReadKind, filename string, length int64, hasLength bool) error {
+func (h *functionHost) GenericFileRead(kind functions.GenericFileReadKind, filename string, length int64, hasLength bool) error {
 	return contrib.GenericFileRead[AuthorizationView](h.host(), kind, filename, length, hasLength)
 }
 
-func (h *contribHost) GenericFileTmpdir(oid uint32) error {
+func (h *functionHost) GenericFileTmpdir(oid uint32) error {
 	return contrib.GenericFileTmpdir[AuthorizationView](h.host(), oid)
 }
 
-func (h *contribHost) Pgrowlocks(text string, result *sqltype.Descriptor) ([]sqltype.Value, error) {
+func (h *functionHost) Pgrowlocks(text string, result *sqltype.Descriptor) ([]sqltype.Value, error) {
 	return contrib.Pgrowlocks[AuthorizationView](h.host(), text, result)
 }
 
@@ -276,11 +279,11 @@ func (h *contribHost) ValidateConnectby(n plan.InstalledConnectbyExpr) error {
 	return contrib.ValidateConnectby[AuthorizationView](h.host(), n)
 }
 
-func (h *contribHost) Connectby(request functions.ConnectbyRequest) ([]sqltype.Value, error) {
+func (h *functionHost) Connectby(request functions.ConnectbyRequest) ([]sqltype.Value, error) {
 	return contrib.Connectby[AuthorizationView](h.host(), request)
 }
 
-func (h *contribHost) TablefuncCrosstab(text, categories string, hash bool, result *sqltype.Descriptor) ([]sqltype.Value, error) {
+func (h *functionHost) TablefuncCrosstab(text, categories string, hash bool, result *sqltype.Descriptor) ([]sqltype.Value, error) {
 	return contrib.TablefuncCrosstab[AuthorizationView](h.host(), text, categories, hash, result)
 }
 
@@ -288,7 +291,11 @@ func (h *contribHost) ValidateTablefuncCrosstab(n plan.InstalledTablefuncCrossta
 	return contrib.ValidateTablefuncCrosstab[AuthorizationView](h.host(), n)
 }
 
-func (h *contribHost) XML2XPathTable(args [5]string, result *sqltype.Descriptor, procedure *catalog.Procedure) ([]sqltype.Value, error) {
+func (h *functionHost) XML2XPathTable(args [5]string, result *sqltype.Descriptor, reference expr.RoutineReference) ([]sqltype.Value, error) {
+	procedure, ok := reference.(*catalog.Procedure)
+	if !ok || procedure == nil {
+		return nil, errors.New("xpath_table lacks installed statement authority")
+	}
 	return contrib.XML2XPathTable[AuthorizationView](h.host(), args, result, procedure)
 }
 
@@ -296,7 +303,7 @@ func (h *contribHost) ValidateXML2XPathTable(n plan.InstalledXML2XPathTableExpr)
 	return contrib.ValidateXML2XPathTable[AuthorizationView](h.host(), n)
 }
 
-func (h *contribHost) VerifyHeapam(args [6]sqltype.Value, result *sqltype.Descriptor) ([]sqltype.Value, error) {
+func (h *functionHost) VerifyHeapam(args [6]sqltype.Value, result *sqltype.Descriptor) ([]sqltype.Value, error) {
 	return contrib.VerifyHeapam[AuthorizationView](h.host(), args, result)
 }
 

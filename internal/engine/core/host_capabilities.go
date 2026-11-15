@@ -76,6 +76,14 @@ var (
 	_ functions.BackendCurrentRuntime          = (*functionHost)(nil)
 	_ functions.BackendIdentityRuntime         = (*functionHost)(nil)
 	_ functions.BackendStateRuntime            = (*functionHost)(nil)
+	_ functions.GenericFileListRuntime         = (*functionHost)(nil)
+	_ functions.GenericFileReadRuntime         = (*functionHost)(nil)
+	_ functions.GenericFileTmpdirRuntime       = (*functionHost)(nil)
+	_ functions.PgrowlocksRuntime              = (*functionHost)(nil)
+	_ functions.ConnectbyRuntime               = (*functionHost)(nil)
+	_ functions.TablefuncCrosstabRuntime       = (*functionHost)(nil)
+	_ functions.VerifyHeapamRuntime            = (*functionHost)(nil)
+	_ functions.XML2XPathTableRuntime          = (*functionHost)(nil)
 )
 
 // host is the statement host behind a group, for the shared host methods

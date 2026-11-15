@@ -59,7 +59,11 @@ ownership rather than importing sessions, handles or runtime monitoring history.
   `functions.SettingRuntime`, `functions.NotificationRuntime`,
   `functions.AdvisoryRuntime`, `functions.LargeObjectRuntime`,
   `functions.GinMaintenanceRuntime`, `functions.InputValidityRuntime`,
-  `functions.XMLMappingRuntime`.
+  `functions.XMLMappingRuntime`, `functions.GenericFileListRuntime`,
+  `functions.GenericFileReadRuntime`, `functions.GenericFileTmpdirRuntime`,
+  `functions.PgrowlocksRuntime`, `functions.ConnectbyRuntime`,
+  `functions.TablefuncCrosstabRuntime`, `functions.VerifyHeapamRuntime`,
+  `functions.XML2XPathTableRuntime`.
 - `contribHost`: `exec.ContribRuntime`.
 - `statisticsSnapshotHost`: `stats.SnapshotHost`.
 - `statisticsSnapshotBindingHost`: `analyze.Host`.

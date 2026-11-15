@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
@@ -99,7 +100,7 @@ func (n TablefuncCrosstab) Rebuild(info expr.Info, children []expr.Expr) (expr.E
 }
 func (TablefuncCrosstab) SourceAdmission() (bool, bool) { return true, true }
 
-type tablefuncCrosstabRuntime interface {
+type TablefuncCrosstabRuntime interface {
 	TablefuncCrosstab(string, string, bool, *sqltype.Descriptor) ([]sqltype.Value, error)
 }
 
@@ -141,9 +142,12 @@ func (n TablefuncCrosstab) OpenSource(ctx expr.Context) (expr.SourceCursor, erro
 		}
 		return expr.SourceCursor{}, expr.ErrorAt("0A000", "function returning record called in context that cannot accept type record", parser.Position{})
 	}
-	runtime, ok := ctx.(tablefuncCrosstabRuntime)
+	if err := ctx.FunctionPrologue(); err != nil {
+		return expr.SourceCursor{}, err
+	}
+	runtime, ok := ctx.FunctionHost().(TablefuncCrosstabRuntime)
 	if !ok {
-		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing crosstab statement runtime")
+		return expr.SourceCursor{}, errors.New("stuntgres: crosstab lacks statement scope")
 	}
 	rows, err := runtime.TablefuncCrosstab(source, categories, n.Categories, n.Usage.Type)
 	if err != nil {

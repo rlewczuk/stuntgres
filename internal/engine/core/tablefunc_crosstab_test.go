@@ -10,6 +10,7 @@ import (
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
+	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/stored"
@@ -216,7 +217,7 @@ func TestTablefuncCrosstabActivationCleanup(t *testing.T) {
 		"SELECT 1; SELECT k,category,v FROM ct_activation",
 		"SELECT k,category,v FROM ct_activation; SELECT 1; SELECT k,category,v FROM ct_activation",
 	} {
-		values, err := scope.WriteHost().Contrib().TablefuncCrosstab(source, "", false, n.Usage.Type)
+		values, err := scope.WriteHost().FunctionHost().(functions.TablefuncCrosstabRuntime).TablefuncCrosstab(source, "", false, n.Usage.Type)
 		if err != nil || len(values) != 1 {
 			t.Fatal("multiple command source failed", source, len(values), err)
 		}
@@ -229,7 +230,7 @@ func TestTablefuncCrosstabActivationCleanup(t *testing.T) {
 		}
 	}
 	for _, source := range []string{"SELECT missing_ct", "SELECT )", "SHOW work_mem", "DELETE FROM missing_ct", "SELECT k,category,v FROM ct_activation; SHOW work_mem"} {
-		if _, err := scope.WriteHost().Contrib().TablefuncCrosstab(source, "", false, n.Usage.Type); err == nil {
+		if _, err := scope.WriteHost().FunctionHost().(functions.TablefuncCrosstabRuntime).TablefuncCrosstab(source, "", false, n.Usage.Type); err == nil {
 			t.Fatal("invalid source succeeded", source)
 		}
 		if !unchanged() {

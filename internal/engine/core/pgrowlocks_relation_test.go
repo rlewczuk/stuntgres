@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
+	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/plan"
@@ -51,7 +52,7 @@ func TestPgrowlocksRelationIdentity(t *testing.T) {
 					t.Fatal(request, err)
 				}
 			}
-			rows, err := scope.WriteHost().Contrib().Pgrowlocks("typed", n.Usage.Type)
+			rows, err := scope.WriteHost().FunctionHost().(functions.PgrowlocksRuntime).Pgrowlocks("typed", n.Usage.Type)
 			if err != nil || len(rows) != 0 {
 				t.Fatal(rows, err)
 			}

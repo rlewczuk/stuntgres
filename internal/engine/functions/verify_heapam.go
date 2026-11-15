@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 
 	"stuntgres/internal/engine/expr"
@@ -124,7 +125,7 @@ func (n VerifyHeapam) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, 
 }
 func (VerifyHeapam) SourceAdmission() (bool, bool) { return true, true }
 
-type verifyHeapamRuntime interface {
+type VerifyHeapamRuntime interface {
 	VerifyHeapam([6]sqltype.Value, *sqltype.Descriptor) ([]sqltype.Value, error)
 }
 
@@ -142,9 +143,12 @@ func (n VerifyHeapam) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 		return expr.SourceCursor{}, err
 	}
 	defer body.Leave()
-	runtime, ok := ctx.(verifyHeapamRuntime)
+	if err := ctx.FunctionPrologue(); err != nil {
+		return expr.SourceCursor{}, err
+	}
+	runtime, ok := ctx.FunctionHost().(VerifyHeapamRuntime)
 	if !ok {
-		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing verify_heapam statement runtime")
+		return expr.SourceCursor{}, errors.New("stuntgres: verify_heapam lacks statement scope")
 	}
 	rows, err := runtime.VerifyHeapam(values, n.Usage.Type)
 	if err != nil {

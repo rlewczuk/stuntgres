@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 
 	"stuntgres/internal/engine/expr"
@@ -225,11 +226,11 @@ func (n GenericFileRead) Validate() error {
 	return nil
 }
 
-// genericFileReadRuntime borrows current statement authority without host I/O.
-type genericFileReadRuntime interface {
+// GenericFileReadRuntime borrows current statement authority without host I/O.
+type GenericFileReadRuntime interface {
 	GenericFileRead(GenericFileReadKind, string, int64, bool) error
 }
-type genericFileTmpdirRuntime interface{ GenericFileTmpdir(uint32) error }
+type GenericFileTmpdirRuntime interface{ GenericFileTmpdir(uint32) error }
 
 func (n GenericFileRead) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if _, err := evaluationContext(ctx); err != nil {
@@ -260,9 +261,9 @@ func (n GenericFileRead) Eval(ctx expr.Context) (sqltype.Value, error) {
 			return sqltype.Value{}, err
 		}
 	}
-	runtime, ok := ctx.(genericFileReadRuntime)
+	runtime, ok := ctx.FunctionHost().(GenericFileReadRuntime)
 	if !ok {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: missing generic file read runtime")
+		return sqltype.Value{}, errors.New("stuntgres: missing generic file read host")
 	}
 	return sqltype.Value{}, runtime.GenericFileRead(n.Kind, filename, length, hasLength)
 }

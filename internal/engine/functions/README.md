@@ -45,9 +45,10 @@ already emitted immutable values. Engine scheduling owns query lifetime.
 ## Evaluation capabilities
 
 Subsystem-dependent nodes recover a narrow Runtime from the evaluation context.
-Host-backed function nodes assert `expr.Context.FunctionHost()` directly to their
-declared Runtime and report their own detached error; executor-owned runtimes,
-including Sequence, and contrib retain `exec.Context` forwarding.
+Host-backed function nodes, including contrib function nodes, assert
+`expr.Context.FunctionHost()` directly to their declared Runtime and report their
+own detached error. Executor-owned runtimes, including Sequence, and remaining
+executor/plan-validation contrib consumers retain `exec.Context` forwarding.
 The function host owns statement authority,
 locking and owned return values. Nodes preserve their capability's prologue and
 argument evaluation order. Recipes retain typed operands, selected identities and

@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 
 	"stuntgres/internal/engine/expr"
@@ -135,7 +136,7 @@ type ConnectbyRequest struct {
 	Input                                          sqltype.InputEnvironment
 	Output                                         sqltype.OutputEnvironment
 }
-type connectbyRuntime interface {
+type ConnectbyRuntime interface {
 	Connectby(ConnectbyRequest) ([]sqltype.Value, error)
 }
 
@@ -185,10 +186,14 @@ func (n Connectby) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 			return expr.SourceCursor{}, err
 		}
 	}
-	runtime, ok := ctx.(connectbyRuntime)
-	if !ok {
-		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing connectby statement runtime")
+	if err := ctx.FunctionPrologue(); err != nil {
+		return expr.SourceCursor{}, err
 	}
+	runtime, ok := ctx.FunctionHost().(ConnectbyRuntime)
+	if !ok {
+		return expr.SourceCursor{}, errors.New("stuntgres: connectby lacks statement scope")
+	}
+	request.Input, request.Output = ctx.FunctionJSONBRecordInput(), ctx.FunctionOutput()
 	rows, err := runtime.Connectby(request)
 	if err != nil {
 		return expr.SourceCursor{}, err

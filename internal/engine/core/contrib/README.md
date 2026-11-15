@@ -6,7 +6,10 @@ owners. This package never imports core or calls the root engine.
 
 ## Contract
 
-Runtime entry points implement `exec.ContribRuntime` through the supplied host.
+Core's `functionHost` implements the eight host-backed contrib function Runtime
+interfaces in `functions`; `contribHost` implements the remaining executor and
+plan-validation capabilities in `exec.ContribRuntime`. Both enter these runtime
+bodies through the supplied statement host.
 Declaration validators authenticate current owner, epoch, genuine provider,
 formal/result generations and routine authority at the defined demand boundary.
 Public names and extension membership alone never select executable capability.

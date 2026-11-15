@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 
 	"stuntgres/internal/engine/expr"
@@ -253,9 +254,9 @@ func (n GenericFileList) OpenSource(ctx expr.Context) (expr.SourceCursor, error)
 				return expr.SourceCursor{}, err
 			}
 		}
-		runtime, ok := ctx.(genericFileTmpdirRuntime)
+		runtime, ok := ctx.FunctionHost().(GenericFileTmpdirRuntime)
 		if !ok {
-			return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing temporary file listing runtime")
+			return expr.SourceCursor{}, errors.New("stuntgres: missing temporary file listing host")
 		}
 		return expr.SourceCursor{}, runtime.GenericFileTmpdir(oid)
 	}
@@ -267,9 +268,9 @@ func (n GenericFileList) OpenSource(ctx expr.Context) (expr.SourceCursor, error)
 			return expr.SourceCursor{}, err
 		}
 	}
-	runtime, ok := ctx.(genericFileListRuntime)
+	runtime, ok := ctx.FunctionHost().(GenericFileListRuntime)
 	if !ok {
-		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing generic file listing runtime")
+		return expr.SourceCursor{}, errors.New("stuntgres: missing generic file listing host")
 	}
 	return expr.SourceCursor{}, runtime.GenericFileList(n.Kind, dirname)
 }

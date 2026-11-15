@@ -7,9 +7,9 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-// genericFileListRuntime borrows statement-local role and settings authority.
+// GenericFileListRuntime borrows statement-local role and settings authority.
 // It must never inspect the host filesystem.
-type genericFileListRuntime interface {
+type GenericFileListRuntime interface {
 	GenericFileList(GenericFileListKind, string) error
 }
 

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
-	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
@@ -17,30 +16,6 @@ func (c *Context) InvokeIsnWeak(on, set bool, result *sqltype.Descriptor) (sqlty
 		return sqltype.Value{}, errors.New("stuntgres: ISN weak call lacks statement authority")
 	}
 	return host.InvokeIsnWeak(on, set, result)
-}
-
-func (c *Context) GenericFileList(kind functions.GenericFileListKind, dirname string) error {
-	host := c.LiveHost()
-	if host == nil {
-		return fmt.Errorf("stuntgres: missing generic file listing host")
-	}
-	return host.Contrib().GenericFileList(kind, dirname)
-}
-
-func (c *Context) GenericFileRead(kind functions.GenericFileReadKind, filename string, length int64, hasLength bool) error {
-	host := c.LiveHost()
-	if host == nil {
-		return fmt.Errorf("stuntgres: missing generic file read host")
-	}
-	return host.Contrib().GenericFileRead(kind, filename, length, hasLength)
-}
-
-func (c *Context) GenericFileTmpdir(oid uint32) error {
-	host := c.LiveHost()
-	if host == nil {
-		return fmt.Errorf("stuntgres: missing temporary file listing host")
-	}
-	return host.Contrib().GenericFileTmpdir(oid)
 }
 
 // OpenExtensionPaths lists every ordered version pair of the named extension
@@ -71,17 +46,6 @@ func (c *Context) OpenExtensionPaths(n plan.ExtensionPathsExpr) ([]sqltype.Value
 		return nil, fmt.Errorf("stuntgres: missing extension paths snapshot")
 	}
 	return host.OpenExtensionPaths(c, n, name)
-}
-
-func (c *Context) Pgrowlocks(name string, result *sqltype.Descriptor) ([]sqltype.Value, error) {
-	if err := EvaluationContext(c); err != nil {
-		return nil, err
-	}
-	host := c.LiveHost()
-	if host == nil {
-		return nil, fmt.Errorf("stuntgres: pgrowlocks lacks statement scope")
-	}
-	return host.Contrib().Pgrowlocks(name, result)
 }
 
 func (c *Context) OpenPgrowlocks(n plan.InstalledPgrowlocksExpr) (expr.SourceCursor, error) {
@@ -160,28 +124,6 @@ func (c *Context) OpenConnectby(n plan.InstalledConnectbyExpr) (expr.SourceCurso
 	}
 	return n.Connectby.OpenSource(c)
 }
-func (c *Context) Connectby(request functions.ConnectbyRequest) ([]sqltype.Value, error) {
-	if err := EvaluationContext(c); err != nil {
-		return nil, err
-	}
-	host := c.LiveHost()
-	if host == nil {
-		return nil, fmt.Errorf("stuntgres: connectby lacks statement scope")
-	}
-	request.Input, request.Output = c.FunctionJSONBRecordInput(), c.FunctionOutput()
-	return host.Contrib().Connectby(request)
-}
-
-func (c *Context) TablefuncCrosstab(text, categories string, hash bool, result *sqltype.Descriptor) ([]sqltype.Value, error) {
-	if err := EvaluationContext(c); err != nil {
-		return nil, err
-	}
-	host := c.LiveHost()
-	if host == nil {
-		return nil, fmt.Errorf("stuntgres: crosstab lacks statement scope")
-	}
-	return host.Contrib().TablefuncCrosstab(text, categories, hash, result)
-}
 
 func (c *Context) OpenTablefuncCrosstab(n plan.InstalledTablefuncCrosstabExpr) (expr.SourceCursor, error) {
 	if err := EvaluationContext(c); err != nil {
@@ -195,17 +137,6 @@ func (c *Context) OpenTablefuncCrosstab(n plan.InstalledTablefuncCrosstabExpr) (
 		return expr.SourceCursor{}, err
 	}
 	return n.TablefuncCrosstab.OpenSource(c)
-}
-
-func (c *Context) VerifyHeapam(args [6]sqltype.Value, result *sqltype.Descriptor) ([]sqltype.Value, error) {
-	if err := EvaluationContext(c); err != nil {
-		return nil, err
-	}
-	host := c.LiveHost()
-	if host == nil {
-		return nil, fmt.Errorf("stuntgres: verify_heapam lacks statement scope")
-	}
-	return host.Contrib().VerifyHeapam(args, result)
 }
 
 func (c *Context) OpenVerifyHeapam(n plan.InstalledVerifyHeapamExpr) (expr.SourceCursor, error) {
