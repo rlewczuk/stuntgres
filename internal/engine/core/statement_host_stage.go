@@ -35,7 +35,7 @@ func (h *statementHost) ReadmitRevalidation(prior, current *index.UniqueWriteBin
 	e := s.Engine()
 	e.Mu.Lock()
 	auth, captureErr := s.writeAuthorizationLocked(e)
-	if captureErr == nil && s.ForeignActionAuth == nil {
+	if captureErr == nil && s.ForeignKeyActionAuth == nil {
 		auth = s.RoutineAuth // Rule relation ownership is not routine authority.
 	}
 	if captureErr == nil {
@@ -74,8 +74,8 @@ func (h *statementHost) PrepareReplacement(ref ids.ObjectRef, old []storage.RowV
 			return err
 		}
 	}
-	if s.ForeignActionAuth != nil {
-		admission := s.foreignActionsOrZero().Admissions[ref.Address]
+	if s.ForeignKeyActionAuth != nil {
+		admission := s.foreignKeyActionsOrZero().Admissions[ref.Address]
 		if admission == nil || !admission.Writable {
 			return errors.New("stuntgres: missing writable internal action admission")
 		}
@@ -145,8 +145,8 @@ func (h *statementHost) StageReplacement(ref ids.ObjectRef, old []storage.RowVer
 	if err := s.ValidateLockedRelation(e); err != nil {
 		return result, err
 	}
-	if s.ForeignActionAuth != nil || !conflictDistinct && s.mutationStorage(ref) == nil && s.PartitionRelations[ref.Address] == nil {
-		if err := s.validateForeignActionLocked(e, ref); err != nil {
+	if s.ForeignKeyActionAuth != nil || !conflictDistinct && s.mutationStorage(ref) == nil && s.PartitionRelations[ref.Address] == nil {
+		if err := s.validateForeignKeyActionLocked(e, ref); err != nil {
 			return result, err
 		}
 	}
@@ -257,7 +257,7 @@ func (h *statementHost) StageReplacement(ref ids.ObjectRef, old []storage.RowVer
 		store := e.PrivateStorageLocked(s.PendingCatalog(), ref.Address)
 		store.Headers = storage.ReplaceHeapHeaders(store.Headers, versions, e.Visibility.FullXIDLocked(s.TxRef))
 		s.recordStatementCounters(counters)
-		relevant := s.foreignEffectRelevant(ref, e.PrivateCatalogLocked(s.PendingCatalog()))
+		relevant := s.foreignKeyEffectRelevant(ref, e.PrivateCatalogLocked(s.PendingCatalog()))
 		for i, next := range versions {
 			mode := batch.ActionMode
 			if mode == 0 {
@@ -265,7 +265,7 @@ func (h *statementHost) StageReplacement(ref ids.ObjectRef, old []storage.RowVer
 			}
 			s.multiEvents = append(s.multiEvents, lock.MultiEvent{Tuple: lock.MultiTuple{Resource: s.admittedTuple(ref, old[i]), Version: old[i].Version}, Mode: mode, Successor: next.Version})
 			if relevant {
-				s.recordForeignEffect(ref, next.PrivateHistory.Version, next)
+				s.recordForeignKeyEffect(ref, next.PrivateHistory.Version, next)
 			}
 			s.captureLogicalRow(ref, old[i], next)
 		}
@@ -405,9 +405,9 @@ func (h *statementHost) StageInsert(ref ids.ObjectRef, batch index.WriteBatch) (
 	if len(versions) != 0 {
 		s.recordStatementInsert(ref, counters)
 	}
-	if s.foreignEffectRelevant(ref, e.PrivateCatalogLocked(s.PendingCatalog())) {
+	if s.foreignKeyEffectRelevant(ref, e.PrivateCatalogLocked(s.PendingCatalog())) {
 		for _, next := range versions {
-			s.recordForeignEffect(ref, storage.RowVersion{}, next)
+			s.recordForeignKeyEffect(ref, storage.RowVersion{}, next)
 		}
 	}
 	for i, next := range versions {
@@ -507,8 +507,8 @@ func (h *statementHost) AppendAcceptedInsert(ref ids.ObjectRef, candidate index.
 		w.Rows = make(map[ids.ObjectAddress][]storage.RowVersion)
 	}
 	w.Rows[ref.Address] = append(w.Rows[ref.Address], version)
-	if s.foreignEffectRelevant(ref, catalog) {
-		s.recordForeignEffect(ref, storage.RowVersion{}, version)
+	if s.foreignKeyEffectRelevant(ref, catalog) {
+		s.recordForeignKeyEffect(ref, storage.RowVersion{}, version)
 	}
 	if candidate.Logical != nil {
 		s.logicalChanges = append(s.logicalChanges, *candidate.Logical)

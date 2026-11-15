@@ -19,7 +19,7 @@ type StatementMutation struct {
 	Statement parser.Statement
 	MutationTarget
 	dml.Command
-	effectAdmission foreignEffectAdmission
+	effectAdmission foreignKeyEffectAdmission
 }
 
 // MutationTarget is the admitted, locked command target. It stays in the

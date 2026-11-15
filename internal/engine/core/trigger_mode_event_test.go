@@ -14,7 +14,7 @@ func triggerModeEventOwnership(t *testing.T) {
 	enginetest.SessionSQL(t, s, "ALTER TABLE mode_child ADD CONSTRAINT mode_second_fk FOREIGN KEY(pid) REFERENCES mode_parent(id)")
 	child := e.CatalogRead().MustRelation(enginetest.RoleTableRef(t, e, "mode_child").Address)
 	constraint := child.Constraints.ForeignKeys[0].OID
-	capture := func(sql string) dml.ForeignActionTransition {
+	capture := func(sql string) dml.ForeignKeyActionTransition {
 		t.Helper()
 		op, err := s.Acquire(context.Background())
 		if err != nil {

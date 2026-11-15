@@ -36,8 +36,8 @@ func (s *StatementScope) captureStatementStatsTerminal(frame *statementStatsFram
 	if owner, active := s.Op.EffectiveUserOwner(); active {
 		user = owner
 	}
-	if s.Op.Restricted == nil && s.ForeignActionAuth != nil {
-		user = s.ForeignActionAuth.State.CurrentUser
+	if s.Op.Restricted == nil && s.ForeignKeyActionAuth != nil {
+		user = s.ForeignKeyActionAuth.State.CurrentUser
 	}
 	topLevel := s.stmtStats.depth == 0
 	if !frame.utility && s.stmtStats.utilityBody {

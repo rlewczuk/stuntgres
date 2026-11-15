@@ -12,9 +12,9 @@ import (
 	"stuntgres/internal/engine/settings"
 )
 
-// ForeignAuthorizationOf calls foreignAuthorizationOf.
+// ForeignAuthorizationOf calls foreignKeyAuthorizationOf.
 func ForeignAuthorizationOf(a dml.Authority) *AuthorizationView {
-	return foreignAuthorizationOf(a)
+	return foreignKeyAuthorizationOf(a)
 }
 
 // AuthorizationInputs returns x.inputs.

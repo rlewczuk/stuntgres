@@ -14,7 +14,7 @@ import (
 
 // Enlist only the check-side and NO ACTION work. Referential actions have
 // already run. Trigger suppression was captured at row admission, not here.
-func enlistForeignKeyEvent(h FinishHost, auth Authority, job ForeignKeyJob, transition ForeignActionTransition, parentEvent bool) {
+func enlistForeignKeyEvent(h FinishHost, auth Authority, job ForeignKeyJob, transition ForeignKeyActionTransition, parentEvent bool) {
 	view := auth.Access().Catalog
 	owner := transition.Owner
 	if owner.ID() == 0 {

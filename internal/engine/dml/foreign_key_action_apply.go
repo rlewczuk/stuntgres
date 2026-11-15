@@ -22,11 +22,11 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// planForeignAction is job's cached SET/CASCADE plan for the event's
+// planForeignKeyAction is job's cached SET/CASCADE plan for the event's
 // direction: the target slots, the input environment (with SET DEFAULT's
 // bound defaults, from the host), SET NULL's domain inputs and CASCADE's
 // parent slots and coercions.
-func planForeignAction(ctx context.Context, h FinishHost, auth Authority, job *ForeignKeyJob, event ForeignActionTransition, action parser.ForeignKeyAction) (*ForeignActionPlan, error) {
+func planForeignKeyAction(ctx context.Context, h FinishHost, auth Authority, job *ForeignKeyJob, event ForeignKeyActionTransition, action parser.ForeignKeyAction) (*ForeignKeyActionPlan, error) {
 	cached := job.DeletePlan
 	if event.Next.Row != 0 {
 		cached = job.UpdatePlan
@@ -38,7 +38,7 @@ func planForeignAction(ctx context.Context, h FinishHost, auth Authority, job *F
 	if event.Next.Row == 0 && len(job.Definition.DeleteAttributes) != 0 {
 		attributes = job.Definition.DeleteAttributes
 	}
-	plan := &ForeignActionPlan{Targets: make([]int, len(attributes))}
+	plan := &ForeignKeyActionPlan{Targets: make([]int, len(attributes))}
 	for i, a := range attributes {
 		plan.Targets[i] = slices.Index(job.Child.Attributes, a)
 		if plan.Targets[i] < 0 {
@@ -48,7 +48,7 @@ func planForeignAction(ctx context.Context, h FinishHost, auth Authority, job *F
 	for _, slot := range plan.Targets {
 		plan.DomainChecks = plan.DomainChecks || sqltype.ContainsDomainConstraints(job.Child.Columns[slot].Usage.Type)
 	}
-	if err := h.PlanForeignActionInput(ctx, auth, job, plan, event, action); err != nil {
+	if err := h.PlanForeignKeyActionInput(ctx, auth, job, plan, event, action); err != nil {
 		return nil, err
 	}
 	if action == parser.ForeignKeySetNull && plan.DomainChecks {
@@ -89,14 +89,14 @@ func planForeignAction(ctx context.Context, h FinishHost, auth Authority, job *F
 	return plan, nil
 }
 
-// applyForeignAction runs one referential action of job for a parent
+// applyForeignKeyAction runs one referential action of job for a parent
 // transition: RESTRICT reports a still-matching child; CASCADE, SET NULL and
 // SET DEFAULT grant, re-read, revalidate and stage each matching child as the
 // child's owner. SET DEFAULT then rechecks the new keys like NO ACTION.
-func applyForeignAction(ctx context.Context, h FinishHost, auth Authority, job *ForeignKeyJob, event ForeignActionTransition, action parser.ForeignKeyAction) (failure error) {
+func applyForeignKeyAction(ctx context.Context, h FinishHost, auth Authority, job *ForeignKeyJob, event ForeignKeyActionTransition, action parser.ForeignKeyAction) (failure error) {
 	view := auth.Access().Catalog
 	ref := view.Domain().Ref(view.Epoch(), job.Child.Address())
-	if err := h.AdmitForeignAction(ref, job, action != parser.ForeignKeyRestrict); err != nil {
+	if err := h.AdmitForeignKeyAction(ref, job, action != parser.ForeignKeyRestrict); err != nil {
 		return err
 	}
 	h.EnterForeignKeyTrigger()
@@ -116,7 +116,7 @@ func applyForeignAction(ctx context.Context, h FinishHost, auth Authority, job *
 			if err = h.GrantForeignKey(ref, child, lock.ForKeyShare, children.Storage); err != nil {
 				return false, err
 			}
-			latest, live, err := h.ForeignActionRow(ref, child, lock.ForKeyShare)
+			latest, live, err := h.ForeignKeyActionRow(ref, child, lock.ForKeyShare)
 			if err != nil || !live {
 				return false, err
 			}
@@ -140,9 +140,9 @@ func applyForeignAction(ctx context.Context, h FinishHost, auth Authority, job *
 		})
 	}
 	ownerAuth := auth.ActingAs(job.Child.Owner)
-	previous := h.SwapForeignActionAuthority(ownerAuth)
-	defer h.SwapForeignActionAuthority(previous)
-	restoreSnapshot, err := h.BeginForeignActionSnapshot(job, event, action)
+	previous := h.SwapForeignKeyActionAuthority(ownerAuth)
+	defer h.SwapForeignKeyActionAuthority(previous)
+	restoreSnapshot, err := h.BeginForeignKeyActionSnapshot(job, event, action)
 	if err != nil {
 		return err
 	}
@@ -150,12 +150,12 @@ func applyForeignAction(ctx context.Context, h FinishHost, auth Authority, job *
 		defer restoreSnapshot()
 	}
 	deletion := action == parser.ForeignKeyCascade && event.Next.Row == 0
-	var plan *ForeignActionPlan
+	var plan *ForeignKeyActionPlan
 	err = nil
 	if !deletion {
-		plan, err = planForeignAction(ctx, h, ownerAuth, job, event, action)
+		plan, err = planForeignKeyAction(ctx, h, ownerAuth, job, event, action)
 		if err != nil {
-			return foreignActionError(h, err, job, event, action, view)
+			return foreignKeyActionError(h, err, job, event, action, view)
 		}
 	}
 	// RI commands retain the caller's query depth. Completion qualifies their
@@ -177,7 +177,7 @@ func applyForeignAction(ctx context.Context, h FinishHost, auth Authority, job *
 	defer func() {
 		if failure == nil {
 			if err := h.CompleteAfterStatement(ref, statementEvent); err != nil {
-				failure = foreignActionError(h, err, job, event, action, view)
+				failure = foreignKeyActionError(h, err, job, event, action, view)
 			}
 		}
 	}()
@@ -247,9 +247,9 @@ riCandidate:
 	for _, candidate := range candidates {
 		var initialRow []sqltype.Value
 		if !deletion {
-			initialRow, err = foreignActionValues(plan, action, event, candidate, &evaluation)
+			initialRow, err = foreignKeyActionValues(plan, action, event, candidate, &evaluation)
 			if err != nil {
-				return foreignActionError(h, err, job, event, action, view)
+				return foreignKeyActionError(h, err, job, event, action, view)
 			}
 		}
 		beforeDone, late := false, false
@@ -261,25 +261,25 @@ riCandidate:
 			} else if HasRowTriggers(job.Child, stored.TriggerUpdate, stored.TriggerBefore) {
 				mode, err = updatePrelockMode(h, ref, plan.Targets, nil)
 				if err != nil {
-					return foreignActionError(h, err, job, event, action, view)
+					return foreignKeyActionError(h, err, job, event, action, view)
 				}
 			}
 			if err = h.GrantForeignKey(ref, candidate, mode, children.Storage); err != nil {
-				return foreignActionError(h, err, job, event, action, view)
+				return foreignKeyActionError(h, err, job, event, action, view)
 			}
-			if err = h.RefreshForeignActionJob(job); err != nil {
+			if err = h.RefreshForeignKeyActionJob(job); err != nil {
 				return err
 			}
-			old, live, rowErr := h.ForeignActionRow(ref, candidate, mode)
+			old, live, rowErr := h.ForeignKeyActionRow(ref, candidate, mode)
 			if rowErr != nil {
-				return foreignActionError(h, rowErr, job, event, action, view)
+				return foreignKeyActionError(h, rowErr, job, event, action, view)
 			}
 			if !live {
 				continue riCandidate
 			}
 			if old.Version != candidate.Version || !deletion && HasRowTriggers(job.Child, stored.TriggerUpdate, stored.TriggerBefore) || deletion && HasRowTriggers(job.Child, stored.TriggerDelete, stored.TriggerBefore) {
 				if err := h.PhysicalRowLock(ref, old, mode); err != nil {
-					return foreignActionError(h, err, job, event, action, view)
+					return foreignKeyActionError(h, err, job, event, action, view)
 				}
 			}
 			match, err := table.ForeignKeyRowsMatch(h.Context(), job.Comparisons, old.Values, event.Old.Values, input)
@@ -293,27 +293,27 @@ riCandidate:
 				if !beforeDone {
 					before, failure := before(h, job.Child, BeforeRow{Relation: ref, Event: BeforeDelete, Old: old.Values})
 					if failure != nil {
-						return foreignActionError(h, failure, job, event, action, view)
+						return foreignKeyActionError(h, failure, job, event, action, view)
 					}
 					beforeDone = true
 					if !before.Proceed {
 						continue riCandidate
 					}
 				}
-				if err = h.DeleteForeignAction(ref, old); err != nil {
+				if err = h.DeleteForeignKeyAction(ref, old); err != nil {
 					if errors.Is(err, ErrTupleRecheck) {
 						late = true
 						continue retryRI
 					}
-					return foreignActionError(h, err, job, event, action, view)
+					return foreignKeyActionError(h, err, job, event, action, view)
 				}
 				continue riCandidate
 			}
 			row := initialRow
 			if old.Version != candidate.Version || late {
-				row, err = foreignActionValues(plan, action, event, old, &evaluation)
+				row, err = foreignKeyActionValues(plan, action, event, old, &evaluation)
 				if err != nil {
-					return foreignActionError(h, err, job, event, action, view)
+					return foreignKeyActionError(h, err, job, event, action, view)
 				}
 			}
 			if !beforeDone {
@@ -321,7 +321,7 @@ riCandidate:
 					targets := updateTargetAttributes(h, ref, job.Child, plan.Targets, nil)
 					before, failure := before(h, job.Child, BeforeRow{Relation: ref, Event: BeforeUpdate, Old: old.Values, New: row, Targets: targets})
 					if failure != nil {
-						return foreignActionError(h, failure, job, event, action, view)
+						return foreignKeyActionError(h, failure, job, event, action, view)
 					}
 					if !before.Proceed {
 						continue riCandidate
@@ -332,19 +332,19 @@ riCandidate:
 			}
 			b := analyze.Binding{Ref: ref, Relation: job.Child, Targets: plan.Targets}
 			if err = ValidateMutationRow(h, b, schema, row, &evaluation); err != nil {
-				return foreignActionError(h, err, job, event, action, view)
+				return foreignKeyActionError(h, err, job, event, action, view)
 			}
 			keyChanged, err := UniqueKeyChanged(h, ref, old.Values, row)
 			if err != nil {
-				return foreignActionError(h, err, job, event, action, view)
+				return foreignKeyActionError(h, err, job, event, action, view)
 			}
 			if keyChanged {
 				if err = h.GrantForeignKey(ref, old, lock.ForUpdate, children.Storage); err != nil {
-					return foreignActionError(h, err, job, event, action, view)
+					return foreignKeyActionError(h, err, job, event, action, view)
 				}
 			}
 			if err = ClaimUniqueRow(ctx, h, ref, old); err != nil {
-				return foreignActionError(h, err, job, event, action, view)
+				return foreignKeyActionError(h, err, job, event, action, view)
 			}
 			old.PendingKeyChange = old.PendingKeyChange || keyChanged
 			actionMode := lock.MultiNoKeyAction
@@ -354,7 +354,7 @@ riCandidate:
 			predecessor := [1]storage.RowVersion{old}
 			proposal := index.WriteCandidate{Values: row}
 			if err = CheckUniqueRow(ctx, h, ref, &proposal, predecessor[:], index.WriteBatch{}); err != nil {
-				return foreignActionError(h, err, job, event, action, view)
+				return foreignKeyActionError(h, err, job, event, action, view)
 			}
 			replacement := [1][]sqltype.Value{row}
 			batch := index.WriteBatch{Values: replacement[:], ActionMode: actionMode}
@@ -365,7 +365,7 @@ riCandidate:
 					late = true
 					continue retryRI
 				}
-				return foreignActionError(h, err, job, event, action, view)
+				return foreignKeyActionError(h, err, job, event, action, view)
 			}
 			break
 		}
@@ -397,18 +397,18 @@ riCandidate:
 	return nil
 }
 
-// foreignActionError adds the internally executed action's statement to the
+// foreignKeyActionError adds the internally executed action's statement to the
 // context of a non-FK error. The context describes the real plan; it is not
 // parsed SQL or a second dispatcher. AFTER-event diagnostics deliberately have
 // no SPI frame.
-func foreignActionError(h FinishHost, err error, job *ForeignKeyJob, event ForeignActionTransition, action parser.ForeignKeyAction, view catalog.Read) error {
+func foreignKeyActionError(h FinishHost, err error, job *ForeignKeyJob, event ForeignKeyActionTransition, action parser.ForeignKeyAction, view catalog.Read) error {
 	err = h.CommandError(err)
 	var d *sqlstate.Error
 	if !errors.As(err, &d) || d.Code == "23503" || d.Code == "23001" || d.Code == "23P01" {
 		return err
 	}
 	copy := *d
-	context := `SQL statement "` + ForeignActionQuery(job, event, action, view) + `"`
+	context := `SQL statement "` + ForeignKeyActionQuery(job, event, action, view) + `"`
 	if copy.Context != "" {
 		copy.Context += "\n"
 	}
@@ -419,7 +419,7 @@ func foreignActionError(h FinishHost, err error, job *ForeignKeyJob, event Forei
 // The generated RI UPDATE targetlist has the ordinary producer lifetime:
 // initial evaluation precedes a tuple wait; late EPQ reevaluates selected
 // defaults/conversions without replaying an already completed BEFORE chain.
-func foreignActionValues(plan *ForeignActionPlan, action parser.ForeignKeyAction, event ForeignActionTransition, old storage.RowVersion, evaluation *exec.Context) ([]sqltype.Value, error) {
+func foreignKeyActionValues(plan *ForeignKeyActionPlan, action parser.ForeignKeyAction, event ForeignKeyActionTransition, old storage.RowVersion, evaluation *exec.Context) ([]sqltype.Value, error) {
 	row := slices.Clone(old.Values)
 	evaluation.Row = old.Values
 	for i, slot := range plan.Targets {

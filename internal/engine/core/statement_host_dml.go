@@ -40,11 +40,11 @@ func (h *statementHost) Snapshot() (bool, ids.CommitSeq) {
 func (h *statementHost) UniqueJournal() lock.UniqueJournal { return h.scope().uniqueJournal() }
 func (h *statementHost) QueryAuthority() *exec.Authority   { return h.authority }
 
-func (h *statementHost) ForeignActions(allocate bool) *dml.ForeignActionScope {
+func (h *statementHost) ForeignKeyActions(allocate bool) *dml.ForeignKeyActionScope {
 	if allocate {
-		return h.scope().foreignActions()
+		return h.scope().foreignKeyActions()
 	}
-	return h.foreignActionsSlot
+	return h.foreignKeyActionsSlot
 }
 
 func (h *statementHost) IndexScope(allocate bool) *index.Scope {

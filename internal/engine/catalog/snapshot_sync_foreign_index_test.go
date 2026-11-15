@@ -9,16 +9,22 @@ import (
 
 func snapshotActionOwners(t *testing.T, state *State, parent ids.ObjectAddress, want ...*Relation) {
 	t.Helper()
-	if got := NewRead(nil, state).HasIncomingForeignActionOwners(parent); got != (len(want) != 0) {
+	if got := NewRead(nil, state).HasIncomingForeignKeyActionOwners(parent); got != (len(want) != 0) {
 		t.Fatalf("incoming action membership=%v want=%v", got, len(want) != 0)
 	}
 	remaining := make(map[ids.ObjectAddress]*Relation, len(want))
-	for _, child := range want { remaining[child.Address()] = child }
-	for address, child := range NewRead(nil, state).IncomingForeignActionOwners(parent) {
-		if remaining[address] != child { t.Fatalf("unexpected/stale child %v: %p", address, child) }
+	for _, child := range want {
+		remaining[child.Address()] = child
+	}
+	for address, child := range NewRead(nil, state).IncomingForeignKeyActionOwners(parent) {
+		if remaining[address] != child {
+			t.Fatalf("unexpected/stale child %v: %p", address, child)
+		}
 		delete(remaining, address)
 	}
-	if len(remaining) != 0 { t.Fatal("missing incoming action owners", remaining) }
+	if len(remaining) != 0 {
+		t.Fatal("missing incoming action owners", remaining)
+	}
 }
 
 func TestSnapshotSyncForeignActionIndex(t *testing.T) {
@@ -47,7 +53,9 @@ func TestSnapshotSyncForeignActionIndex(t *testing.T) {
 	changed.ObjectRevision++
 	changed.Comment = "new recipe owner"
 	candidate := NewCandidate(NewRead(nil, base))
-	if err := candidate.Replace(&changed); err != nil { t.Fatal(err) }
+	if err := candidate.Replace(&changed); err != nil {
+		t.Fatal(err)
+	}
 	next := candidate.State()
 	snapshotActionOwners(t, next, parent.Address(), &changed)
 	snapshotActionOwners(t, base, parent.Address(), &one)
@@ -72,7 +80,7 @@ func TestSnapshotSyncForeignActionIndex(t *testing.T) {
 		probe := moved
 		probe.Constraints.ForeignKeys = []ForeignKeyConstraint{{OID: 9511, Target: other.Address(), DeleteAction: action, NotValid: true}}
 		replaced.SetDescriptor(probe.Address(), &probe)
-		if MutatingForeignAction(action) {
+		if MutatingForeignKeyAction(action) {
 			snapshotActionOwners(t, replaced, other.Address(), &probe)
 		} else {
 			snapshotActionOwners(t, replaced, other.Address())
@@ -89,7 +97,9 @@ func TestSnapshotSyncForeignActionIndex(t *testing.T) {
 	previous := next.ResetMaps()
 	snapshotActionOwners(t, next, parent.Address())
 	next.BeginBulkLoad(8)
-	for address, descriptor := range previous { next.SetDescriptor(address, descriptor) }
+	for address, descriptor := range previous {
+		next.SetDescriptor(address, descriptor)
+	}
 	next.EndBulkLoad()
 	snapshotActionOwners(t, next, parent.Address(), child)
 	next.ResetDescriptors()

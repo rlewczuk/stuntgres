@@ -108,7 +108,7 @@ func mutationRelationExportRootDemand(read catalog.Read, b *analyze.Binding, rel
 		return true
 	}
 	if relation == b.Relation && !relation.HasTriggers() {
-		return foreignActionExportRootDemand(read, relation, event, nil, b.Targets)
+		return foreignKeyActionExportRootDemand(read, relation, event, nil, b.Targets)
 	}
 	var buffer [32]int32
 	var attributes []int32
@@ -131,5 +131,5 @@ func mutationRelationExportRootDemand(read catalog.Read, b *analyze.Binding, rel
 		}
 	}
 	return triggerExportRootDemand(read, relation, event, attributes) ||
-		foreignActionExportRootDemand(read, relation, event, attributes, nil)
+		foreignKeyActionExportRootDemand(read, relation, event, attributes, nil)
 }

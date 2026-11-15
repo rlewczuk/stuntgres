@@ -232,7 +232,7 @@ func (c *Candidate) State() *State {
 	next.publications = base.publications
 	next.publicationRelations = base.publicationRelations
 	next.publicationNamespaces = base.publicationNamespaces
-	next.foreignActionOwners = base.foreignActionOwners
+	next.foreignKeyActionOwners = base.foreignKeyActionOwners
 	next.extensionMembers = base.extensionMembers
 	next.temporaryNamespaces = base.temporaryNamespaces
 	next.shared = base.shared
@@ -244,7 +244,7 @@ func (c *Candidate) State() *State {
 		next.updateSubscriptions(c.Base.Get(a), nil)
 		next.updateReplicationOrigins(c.Base.Get(a), nil)
 		next.updatePublications(c.Base.Get(a), nil)
-		next.updateForeignActionOwners(c.Base.Get(a), nil)
+		next.updateForeignKeyActionOwners(c.Base.Get(a), nil)
 		next.updateExtensionMembers(a, c.Base.Get(a), nil)
 		next.updateTemporaryNamespaces(c.Base.Get(a), nil)
 		next.updateShared(a, nil)
@@ -255,7 +255,7 @@ func (c *Candidate) State() *State {
 		next.updateSubscriptions(c.Base.Get(a), d)
 		next.updateReplicationOrigins(c.Base.Get(a), d)
 		next.updatePublications(c.Base.Get(a), d)
-		next.updateForeignActionOwners(c.Base.Get(a), d)
+		next.updateForeignKeyActionOwners(c.Base.Get(a), d)
 		next.updateExtensionMembers(a, c.Base.Get(a), d)
 		next.updateTemporaryNamespaces(c.Base.Get(a), d)
 		next.updateShared(a, d)

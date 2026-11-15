@@ -338,8 +338,8 @@ func (h *statementHost) ExpressionIdentity(c *exec.Context) (exec.IdentitySnapsh
 	if s.Op.EffectiveUser == nil && c.Query != nil && c.Query.Source.Authority != nil && c.Query.Source.Authority.Expression != nil {
 		identity = c.Query.Source.Authority.Expression.Identity
 	}
-	if s.Op.Restricted == nil && s.ForeignActionAuth != nil {
-		auth := s.ForeignActionAuth
+	if s.Op.Restricted == nil && s.ForeignKeyActionAuth != nil {
+		auth := s.ForeignKeyActionAuth
 		role, err := auth.Roles.Descriptor(auth.State.CurrentUser)
 		if err != nil {
 			return exec.IdentitySnapshot{}, err
@@ -351,7 +351,7 @@ func (h *statementHost) ExpressionIdentity(c *exec.Context) (exec.IdentitySnapsh
 }
 
 func (h *statementHost) InquiryCacheable() bool {
-	return h.ForeignActionAuth == nil && h.ruleAction.Auth == nil
+	return h.ForeignKeyActionAuth == nil && h.ruleAction.Auth == nil
 }
 
 func (h *statementHost) CurrentSchemaResult() *sqltype.Value  { return &h.Inquiry.CurrentSchemaResult }

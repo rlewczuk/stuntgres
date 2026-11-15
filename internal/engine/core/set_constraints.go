@@ -48,7 +48,7 @@ func (s *StatementScope) checkConstraintEventPhase(all bool, selected map[ids.OI
 			}
 			if bounded {
 				accepted := false
-				for _, effect := range s.foreignActionsOrZero().Transitions {
+				for _, effect := range s.foreignKeyActionsOrZero().Transitions {
 					if effect.Command == s.triggers.effectCommand && effect.Relation == candidate.Parent.Address &&
 						(effect.Next.Row == candidate.Row && effect.Next.Version == candidate.Version || effect.Old.Row == candidate.Row && effect.Old.Version == candidate.Version) {
 						accepted = true

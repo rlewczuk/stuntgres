@@ -78,7 +78,7 @@ func TestAmcheckCallableAuthorityPrecedence(t *testing.T) {
 					rule, _ := e.Roles().Lookup("am_rule")
 					riAuth := core.AuthorizationActingAs(caller, ri.Ref)
 					ruleAuth := core.AuthorizationActingAs(caller, rule.Ref)
-					scope.ForeignActionAuth = &riAuth
+					scope.ForeignKeyActionAuth = &riAuth
 					scratch := core.ScopeRuleScratch(scope)
 					core.CommandStateRuleAction(&scratch).Auth = &ruleAuth
 					core.ScopeInstallRuleScratch(scope, scratch)
@@ -168,7 +168,7 @@ func TestAmcheckCallableAuthorityPrecedence(t *testing.T) {
 							t.Fatal("denied host returned contents or staged effects", value, object, rows)
 						}
 					}
-					if scope.Op.Restricted != nil || scope.Op.RoleState() != beforeRole || scope.ForeignActionAuth != &riAuth || core.ScopeRuleAction(scope).Auth != &ruleAuth {
+					if scope.Op.Restricted != nil || scope.Op.RoleState() != beforeRole || scope.ForeignKeyActionAuth != &riAuth || core.ScopeRuleAction(scope).Auth != &ruleAuth {
 						t.Fatal("enclosing authority not restored")
 					}
 					e.Mu.Lock()
@@ -178,11 +178,11 @@ func TestAmcheckCallableAuthorityPrecedence(t *testing.T) {
 					if restoreErr != nil || writeErr != nil || restored.State.CurrentUser != ri.Ref || write.State.CurrentUser != ri.Ref {
 						t.Fatal("ordinary RI authority changed", restoreErr, writeErr)
 					}
-					scope.ForeignActionAuth = nil
+					scope.ForeignKeyActionAuth = nil
 					e.Mu.Lock()
 					write, writeErr = core.ScopeWriteAuthorizationLocked(scope, e)
 					e.Mu.Unlock()
-					scope.ForeignActionAuth = &riAuth
+					scope.ForeignKeyActionAuth = &riAuth
 					if writeErr != nil || write.State.CurrentUser != rule.Ref {
 						t.Fatal("ordinary rule authority changed", writeErr)
 					}

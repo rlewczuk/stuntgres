@@ -186,7 +186,7 @@ func (h *statementHost) CaptureExclusionScan(ref ids.ObjectRef, b *index.UniqueW
 	if err != nil {
 		return index.ExclusionScan{}, err
 	}
-	if admission := s.foreignActionsOrZero().Admissions[ref.Address]; admission != nil && admission.Mutated {
+	if admission := s.foreignKeyActionsOrZero().Admissions[ref.Address]; admission != nil && admission.Mutated {
 		auth = auth.actingAs(admission.Relation.Owner)
 	}
 	auth.Catalog = view

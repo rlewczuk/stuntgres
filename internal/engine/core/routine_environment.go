@@ -48,7 +48,7 @@ func (s *StatementScope) enterRoutineEnvironmentMode(d *catalog.Procedure, enter
 	identity, inquiry, authority := s.Identity, s.Inquiry, s.RoutineAuth
 	input, output, presentation := s.Input, s.Output, s.presentationSlot
 	rowSecurity := s.RowSecurity
-	foreignActor := s.ForeignActionAuth
+	foreignActor := s.ForeignKeyActionAuth
 	restricted := op.Restricted
 	safePath := restricted != nil && restricted.SafePath
 	var entryPath string
@@ -59,7 +59,7 @@ func (s *StatementScope) enterRoutineEnvironmentMode(d *catalog.Procedure, enter
 		op.EffectiveUser = &session.EffectiveUserInvocation{Owner: d.Owner, Parent: previous, Restricted: op.Restricted}
 		// Definer entry supersedes an enclosing RI action. Later actions in
 		// this body may install their own child-owner authority as usual.
-		s.ForeignActionAuth = nil
+		s.ForeignKeyActionAuth = nil
 	}
 	level := 0
 	if d.Configuration != nil {
@@ -83,7 +83,7 @@ func (s *StatementScope) enterRoutineEnvironmentMode(d *catalog.Procedure, enter
 			store.Mu.Unlock()
 		}
 		op.EffectiveUser = previous
-		s.ForeignActionAuth = foreignActor
+		s.ForeignKeyActionAuth = foreignActor
 		// Parallel evaluation already owns closed caller facts. Cancellation
 		// must restore those exact owners, not rebuild them from readable
 		// authorization. Ordinary serial leave instead retains live recapture:

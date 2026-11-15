@@ -46,16 +46,16 @@ func (e *Engine) rowConstraintDetail(s *StatementScope, b *analyze.Binding, row 
 func (e *Engine) rowDiagnosticDetail(s *StatementScope, b *analyze.Binding, row []sqltype.Value, suppressEmpty bool) (string, error) {
 	e.Mu.Lock()
 	err := s.ValidateLockedRelation(e)
-	if err == nil && s.ForeignActionAuth != nil {
-		err = s.validateForeignActionLocked(e, b.Ref)
+	if err == nil && s.ForeignKeyActionAuth != nil {
+		err = s.validateForeignKeyActionLocked(e, b.Ref)
 	}
 	var auth AuthorizationView
 	riOwner := false
 	if err == nil {
 		auth, err = s.writeAuthorizationLocked(e)
-		if err == nil && !suppressEmpty && s.ForeignActionAuth != nil {
-			admission := s.foreignActionsOrZero().Admissions[b.Ref.Address]
-			riOwner = s.foreignActionsOrZero().Settling && admission != nil && admission.Writable && auth.State.CurrentUser == admission.Relation.Owner && b.Relation.Owner == admission.Relation.Owner
+		if err == nil && !suppressEmpty && s.ForeignKeyActionAuth != nil {
+			admission := s.foreignKeyActionsOrZero().Admissions[b.Ref.Address]
+			riOwner = s.foreignKeyActionsOrZero().Settling && admission != nil && admission.Writable && auth.State.CurrentUser == admission.Relation.Owner && b.Relation.Owner == admission.Relation.Owner
 		}
 	}
 	e.Mu.Unlock()

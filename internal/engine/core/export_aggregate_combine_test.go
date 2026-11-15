@@ -67,7 +67,7 @@ func CaptureAggregateScratchOwnership(s *StatementScope) func() error {
 		capture("restricted", reflect.ValueOf(s.Op.Restricted))
 		capture("invocation", reflect.ValueOf(s.run.invocation))
 		capture("routineLive", reflect.ValueOf(s.invocation.live))
-		capture("foreignActor", reflect.ValueOf(s.ForeignActionAuth))
+		capture("foreignActor", reflect.ValueOf(s.ForeignKeyActionAuth))
 		out["depth"] = fmt.Sprint(s.invocation.depth)
 		out["atomic"] = fmt.Sprint(s.invocation.atomic)
 		out["rowSecurity"] = fmt.Sprint(s.RowSecurity)

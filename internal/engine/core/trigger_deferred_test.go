@@ -99,7 +99,7 @@ func TestTriggerDeferredQueueOwnership(t *testing.T) {
 	if err := s.Finish(errors.New("unit cleanup")); err == nil {
 		t.Fatal("cleanup lost primary")
 	}
-	if core.ScopeIndexesSlot(s) != nil || len(core.ScopeAfterTestFrames(s)) != 0 || s.ForeignActionAuth != nil {
+	if core.ScopeIndexesSlot(s) != nil || len(core.ScopeAfterTestFrames(s)) != 0 || s.ForeignKeyActionAuth != nil {
 		t.Fatal("finished owner retained event authority or payloads")
 	}
 }
@@ -130,7 +130,7 @@ func TestTriggerDeferredReentrantDrain(t *testing.T) {
 	if n, _ := before.Next[1].Integer(); n != 10 {
 		t.Fatal("body mutated retained event", n)
 	}
-	if s.HasPendingConstraintEvents(relation.Address()) || core.ScopeActiveSQLRoutineDepth(s) != 0 || s.ForeignActionAuth != nil {
+	if s.HasPendingConstraintEvents(relation.Address()) || core.ScopeActiveSQLRoutineDepth(s) != 0 || s.ForeignKeyActionAuth != nil {
 		t.Fatal("firing marker/activation failed to unwind")
 	}
 	if len(e.Storage.Relations[relation.Address()].Versions) != 0 {

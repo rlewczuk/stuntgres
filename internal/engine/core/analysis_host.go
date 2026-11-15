@@ -301,7 +301,7 @@ func (h *BindingHost) DecodeDomainLiteral(ctx context.Context, auth analyze.Auth
 			return sqltype.Value{}, err
 		}
 	}
-	if owner.RoutineAuth.live() && owner.ForeignActionAuth == nil {
+	if owner.RoutineAuth.live() && owner.ForeignKeyActionAuth == nil {
 		authority.State.CurrentUser = owner.RoutineAuth.State.CurrentUser
 		if err := authority.Roles.ValidatePrincipal(authority.State.CurrentUser); err != nil {
 			return sqltype.Value{}, err

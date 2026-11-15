@@ -57,7 +57,7 @@ func TestAmcheckRestrictedAuthorityPrecedence(t *testing.T) {
 			ri, _ := e.Roles().Lookup("am_ri")
 			rule, _ := e.Roles().Lookup("am_rule")
 			riAuth, ruleAuth := core.AuthorizationActingAs(caller, ri.Ref), core.AuthorizationActingAs(caller, rule.Ref)
-			scope.ForeignActionAuth = &riAuth
+			scope.ForeignKeyActionAuth = &riAuth
 			ruleScratch := core.ScopeRuleScratch(scope)
 			core.CommandStateRuleAction(&ruleScratch).Auth = &ruleAuth
 			core.ScopeInstallRuleScratch(scope, ruleScratch)
@@ -70,14 +70,14 @@ func TestAmcheckRestrictedAuthorityPrecedence(t *testing.T) {
 			if err != nil || write.State.CurrentUser != ri.Ref {
 				t.Fatal("ordinary RI write authority", err)
 			}
-			scope.ForeignActionAuth = nil
+			scope.ForeignKeyActionAuth = nil
 			e.Mu.Lock()
 			write, err = core.ScopeWriteAuthorizationLocked(scope, e)
 			e.Mu.Unlock()
 			if err != nil || write.State.CurrentUser != rule.Ref {
 				t.Fatal("ordinary rule write authority", err)
 			}
-			scope.ForeignActionAuth = &riAuth
+			scope.ForeignKeyActionAuth = &riAuth
 			indexResource := lock.Resource{ObjectRef: e.Catalog.Domain.Ref(e.Catalog.State.Epoch(), d.Address())}
 			var holder *lock.Ticket
 			if queued {
@@ -154,7 +154,7 @@ func TestAmcheckRestrictedAuthorityPrecedence(t *testing.T) {
 			} else {
 				amcheckUnitDiagnostic(t, err, sqlstate.Error{Code: "42501", Message: "permission denied for function bt_index_parent_check"})
 			}
-			if scope.Op.Restricted != nil || scope.Op.RoleState() != beforeRole || scope.ForeignActionAuth != &riAuth || core.ScopeRuleAction(scope).Auth != &ruleAuth {
+			if scope.Op.Restricted != nil || scope.Op.RoleState() != beforeRole || scope.ForeignKeyActionAuth != &riAuth || core.ScopeRuleAction(scope).Auth != &ruleAuth {
 				t.Fatal("enclosing authority not restored")
 			}
 			e.Mu.Lock()

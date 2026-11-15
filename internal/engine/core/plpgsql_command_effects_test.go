@@ -108,7 +108,7 @@ func TestPLExceptionCommandCompletion(t *testing.T) {
 			{Parent: stale, Row: 1, Version: 1},
 			{Parent: current, Row: 2, Version: 2},
 		}}})
-		core.SetScopeForeignActionsSlot(s, &dml.ForeignActionScope{Transitions: []dml.ForeignActionTransition{{Relation: a, Next: storage.RowVersion{Row: 2, Version: 2}, Command: 2}}})
+		core.SetScopeForeignActionsSlot(s, &dml.ForeignKeyActionScope{Transitions: []dml.ForeignKeyActionTransition{{Relation: a, Next: storage.RowVersion{Row: 2, Version: 2}, Command: 2}}})
 		// Missing current descriptors retire an owned event; an unowned stale
 		// event must not even be probed while its outer producer is suspended.
 		if err := core.ScopeCheckConstraintCommandEvents(s, false, nil, true); err != nil {
@@ -127,7 +127,7 @@ func TestPLExceptionCommandCompletion(t *testing.T) {
 		root := storage.RowVersion{Row: 1, Version: 1}
 		child := storage.RowVersion{Row: 1, Version: 2}
 		s.Stage.Rows = map[ids.ObjectAddress][]storage.RowVersion{a: {child}}
-		core.SetScopeForeignActionsSlot(s, &dml.ForeignActionScope{Transitions: []dml.ForeignActionTransition{{Relation: a, Next: root, Command: 0}, {Relation: a, Old: root, Next: child, Command: 2}}})
+		core.SetScopeForeignActionsSlot(s, &dml.ForeignKeyActionScope{Transitions: []dml.ForeignKeyActionTransition{{Relation: a, Next: root, Command: 0}, {Relation: a, Old: root, Next: child, Command: 2}}})
 		core.SetScopeEffectCommand(s, 2)
 		if err := core.ScopeCompleteCommandEffects(s, false, true); err != nil {
 			t.Fatal(err)
@@ -177,7 +177,7 @@ func TestPLExceptionCommandCompletion(t *testing.T) {
 			}
 			child := storage.RowVersion{Row: 90002, Version: 90002, Values: values}
 			scope.Stage.Rows[relation] = append(scope.Stage.Rows[relation], child)
-			core.ScopeForeignActions(scope).Transitions = append(core.ScopeForeignActionsOrZero(scope).Transitions, dml.ForeignActionTransition{Relation: relation, Next: child, Command: 2})
+			core.ScopeForeignActions(scope).Transitions = append(core.ScopeForeignActionsOrZero(scope).Transitions, dml.ForeignKeyActionTransition{Relation: relation, Next: child, Command: 2})
 			core.SetScopeEffectCommand(scope, 2)
 			if err := core.ScopeCompleteCommandEffects(scope, false, true); err != nil {
 				t.Fatal("child checked incomplete outer producer", err)
@@ -210,18 +210,18 @@ func TestPLExceptionCommandCompletion(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		previous := scope.WriteHost().SwapForeignActionAuthority(auth)
-		defer scope.WriteHost().SwapForeignActionAuthority(previous)
+		previous := scope.WriteHost().SwapForeignKeyActionAuthority(auth)
+		defer scope.WriteHost().SwapForeignKeyActionAuthority(previous)
 		core.ScopeForeignActionsSlot(scope).Settling = true
 		if err := core.ScopeCompleteCommandEffects(scope, false, false); err != nil {
 			t.Fatal(err)
 		}
-		if !core.ScopeForeignActionsSlot(scope).Settling || scope.ForeignActionAuth != core.ForeignAuthorizationOf(auth) {
+		if !core.ScopeForeignActionsSlot(scope).Settling || scope.ForeignKeyActionAuth != core.ForeignAuthorizationOf(auth) {
 			t.Fatal("reentrant settlement lost authority/Settling")
 		}
 		core.ScopeForeignActionsSlot(scope).Settling = false
 		ref := enginetest.CatalogRef(t, e, e.CatalogRead(), "g")
-		var diamond []dml.ForeignActionTransition
+		var diamond []dml.ForeignKeyActionTransition
 		for _, event := range core.ScopeForeignActionsSlot(scope).Transitions {
 			if !event.ActionsDone || !event.Checked {
 				t.Fatal("causal queue not exhausted", event)

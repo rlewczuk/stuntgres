@@ -13,11 +13,11 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// PrepareForeignActions captures the FK jobs the staged rows reach and the
+// PrepareForeignKeyActions captures the FK jobs the staged rows reach and the
 // authority they run with, takes each job's relation locks in OID order, then
 // recaptures the authority and binds every job's comparisons over the current
 // catalog. Without a reached job it takes no lock.
-func PrepareForeignActions(h FinishHost) ([]ForeignKeyJob, Authority, error) {
+func PrepareForeignKeyActions(h FinishHost) ([]ForeignKeyJob, Authority, error) {
 	jobs, modes, auth, err := h.ForeignKeyJobs()
 	if err != nil || jobs == nil {
 		return nil, auth, err
@@ -37,7 +37,7 @@ func PrepareForeignActions(h FinishHost) ([]ForeignKeyJob, Authority, error) {
 	view := auth.Access().Catalog
 	for i := range jobs {
 		job := &jobs[i]
-		if err = RefreshForeignActionJob(view, job); err != nil {
+		if err = RefreshForeignKeyActionJob(view, job); err != nil {
 			return nil, auth, err
 		}
 		job.Comparisons, err = table.BindForeignKeyComparison(view, job.Child, job.Parent, job.Index, job.Definition)
@@ -49,12 +49,12 @@ func PrepareForeignActions(h FinishHost) ([]ForeignKeyJob, Authority, error) {
 	return jobs, auth, nil
 }
 
-// SettleForeignActions runs the referential actions of the statement's staged
+// SettleForeignKeyActions runs the referential actions of the statement's staged
 // parent transitions, including the transitions the actions themselves stage,
 // as the referencing tables' owners. Command completion calls it after the
 // first owned exclusion-event check.
-func SettleForeignActions(ctx context.Context, h FinishHost) error {
-	scope := h.ForeignActions(false)
+func SettleForeignKeyActions(ctx context.Context, h FinishHost) error {
+	scope := h.ForeignKeyActions(false)
 	if scope == nil {
 		return nil
 	}
@@ -68,7 +68,7 @@ func SettleForeignActions(ctx context.Context, h FinishHost) error {
 	if !pending {
 		return nil
 	}
-	jobs, auth, err := PrepareForeignActions(h)
+	jobs, auth, err := PrepareForeignKeyActions(h)
 	if err != nil {
 		return err
 	}
@@ -104,7 +104,7 @@ func SettleForeignActions(ctx context.Context, h FinishHost) error {
 				action := job.Definition.DeleteAction
 				actionSlot := 0
 				if event.Next.Row != 0 {
-					if ForeignActionSameKey(job.Comparisons, event.Old.Values, event.Next.Values) {
+					if ForeignKeyActionSameKey(job.Comparisons, event.Old.Values, event.Next.Values) {
 						continue
 					}
 					action = job.Definition.UpdateAction
@@ -116,7 +116,7 @@ func SettleForeignActions(ctx context.Context, h FinishHost) error {
 				if action == parser.ForeignKeyNoAction {
 					continue
 				}
-				if err = applyForeignAction(ctx, h, auth, job, event, action); err != nil {
+				if err = applyForeignKeyAction(ctx, h, auth, job, event, action); err != nil {
 					return err
 				}
 				statementEvent := stored.TriggerUpdate

@@ -113,33 +113,33 @@ type foreignKeys interface {
 	// holding nothing, releasing the replacement read across the wait; then
 	// locks once to revalidate ref and, when set, its storage.
 	GrantForeignKey(ref ids.ObjectRef, row storage.RowVersion, mode lock.Mode, stored *storage.Relation) error
-	// RefreshForeignActionJob refreshes job over the owner's private catalog
-	// (RefreshForeignActionJob). Locks once.
-	RefreshForeignActionJob(job *ForeignKeyJob) error
-	// AdmitForeignAction admits ref as job's referencing relation for an
+	// RefreshForeignKeyActionJob refreshes job over the owner's private catalog
+	// (RefreshForeignKeyActionJob). Locks once.
+	RefreshForeignKeyActionJob(job *ForeignKeyJob) error
+	// AdmitForeignKeyAction admits ref as job's referencing relation for an
 	// internal action, writable or read-only. Locks once.
-	AdmitForeignAction(ref ids.ObjectRef, job *ForeignKeyJob, writable bool) error
-	// ForeignActionRow is the latest physical version of an admitted
+	AdmitForeignKeyAction(ref ids.ObjectRef, job *ForeignKeyJob, writable bool) error
+	// ForeignKeyActionRow is the latest physical version of an admitted
 	// referencing row and whether it is live. Readmits a genuine successor
 	// outside metadata locks before returning the canonical current version.
-	ForeignActionRow(ref ids.ObjectRef, candidate storage.RowVersion, mode lock.Mode) (storage.RowVersion, bool, error)
-	// DeleteForeignAction stages a CASCADE deletion of a granted referencing
+	ForeignKeyActionRow(ref ids.ObjectRef, candidate storage.RowVersion, mode lock.Mode) (storage.RowVersion, bool, error)
+	// DeleteForeignKeyAction stages a CASCADE deletion of a granted referencing
 	// row: the owner mutex then Engine.mu; flushes its physical row event after
 	// unlocking.
-	DeleteForeignAction(ref ids.ObjectRef, old storage.RowVersion) error
-	// PlanForeignActionInput fills plan's input environment: the type
+	DeleteForeignKeyAction(ref ids.ObjectRef, old storage.RowVersion) error
+	// PlanForeignKeyActionInput fills plan's input environment: the type
 	// diagnostic names when the targets carry domain checks, and for SET
 	// DEFAULT the bound defaults and retained original child-owner calls.
 	// event supplies the actual action diagnostic frame. Locks; never waits.
-	PlanForeignActionInput(ctx context.Context, a Authority, job *ForeignKeyJob, plan *ForeignActionPlan, event ForeignActionTransition, action parser.ForeignKeyAction) error
-	// BeginForeignActionSnapshot enters the generated SPI command's active
+	PlanForeignKeyActionInput(ctx context.Context, a Authority, job *ForeignKeyJob, plan *ForeignKeyActionPlan, event ForeignKeyActionTransition, action parser.ForeignKeyAction) error
+	// BeginForeignKeyActionSnapshot enters the generated SPI command's active
 	// snapshot before default planning or trigger evaluation. A non-nil restore
 	// balances the lexical pair on every success/error/cancellation.
-	BeginForeignActionSnapshot(job *ForeignKeyJob, event ForeignActionTransition, action parser.ForeignKeyAction) (func(), error)
-	// SwapForeignActionAuthority installs next as the running RI action's
+	BeginForeignKeyActionSnapshot(job *ForeignKeyJob, event ForeignKeyActionTransition, action parser.ForeignKeyAction) (func(), error)
+	// SwapForeignKeyActionAuthority installs next as the running RI action's
 	// authority (nil clears it) and returns the previous one, nil when none.
 	// Never locks.
-	SwapForeignActionAuthority(next Authority) Authority
+	SwapForeignKeyActionAuthority(next Authority) Authority
 }
 
 // statement is the active command's state. Its methods never lock and never
@@ -162,11 +162,11 @@ type statement interface {
 	// QueryAuthority is the statement's query authority, for frozen view
 	// write sources.
 	QueryAuthority() *exec.Authority
-	// ForeignActions is the statement's FK action scope. With allocate it is
+	// ForeignKeyActions is the statement's FK action scope. With allocate it is
 	// allocated on first use; without, it is nil until then.
-	ForeignActions(allocate bool) *ForeignActionScope
+	ForeignKeyActions(allocate bool) *ForeignKeyActionScope
 	// IndexScope is the statement's index scope (existing-row outputs and
-	// the exclusion projection modes), allocated like ForeignActions.
+	// the exclusion projection modes), allocated like ForeignKeyActions.
 	IndexScope(allocate bool) *index.Scope
 	// Ticket is the statement's transaction lock ticket.
 	Ticket() *lock.Ticket

@@ -93,10 +93,10 @@ func TestRelationSizeInvocationAuthority(t *testing.T) {
 			}
 			// Rule relation-write authority never substitutes for the live
 			// effective invoker of a security-invoker size routine.
-			scope.ForeignActionAuth = nil
+			scope.ForeignKeyActionAuth = nil
 			check(grant == invoker.Ref)
 			// A genuine RI actor remains valid outside a restricted frame.
-			scope.ForeignActionAuth = &riAuth
+			scope.ForeignKeyActionAuth = &riAuth
 			check(grant == ri.Ref)
 			// Enter the actual restricted-owner boundary with both enclosing
 			// action actors installed; only the restricted owner may authorize.
@@ -106,7 +106,7 @@ func TestRelationSizeInvocationAuthority(t *testing.T) {
 			}); err != nil {
 				t.Fatal(err)
 			}
-			if scope.Op.Restricted != nil || scope.Op.RoleState() != beforeRole || scope.ForeignActionAuth != &riAuth || core.ScopeRuleAction(scope).Auth != &ruleAuth {
+			if scope.Op.Restricted != nil || scope.Op.RoleState() != beforeRole || scope.ForeignKeyActionAuth != &riAuth || core.ScopeRuleAction(scope).Auth != &ruleAuth {
 				t.Fatal("size inquiry changed enclosing authority lifetime")
 			}
 		}

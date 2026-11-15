@@ -127,7 +127,7 @@ func TestPgsurgeryFreezeForeignKeyComposition(t *testing.T) {
 	if err != nil || retained.Headers != current.Headers || retained.Headers != headers || !storage.SameVersionRoot(retained.Committed, scope.Owner.Roots[ref.Address].Versions) {
 		t.Fatal("stable RI capture lost the canonical header/root pairing", err)
 	}
-	err = dml.SettleForeignActions(context.Background(), h)
+	err = dml.SettleForeignKeyActions(context.Background(), h)
 	var state interface{ SQLState() string }
 	if !errors.As(err, &state) || state.SQLState() != "40001" {
 		t.Fatal("fresh independent sibling escaped actual latest-row crosscheck", err)

@@ -51,7 +51,7 @@ func routineTriggerAttributeEnvironment(t *testing.T, event bool) {
 				e.Mu.Lock()
 				auth, failure := scope.RoutineAuthorizationLocked()
 				e.Mu.Unlock()
-				if failure != nil || auth.State.CurrentUser != owner || scope.Identity.CurrentPrincipal != owner || op.EffectiveUser == nil || op.EffectiveUser.Owner != owner || scope.ForeignActionAuth != nil {
+				if failure != nil || auth.State.CurrentUser != owner || scope.Identity.CurrentPrincipal != owner || op.EffectiveUser == nil || op.EffectiveUser.Owner != owner || scope.ForeignKeyActionAuth != nil {
 					t.Fatal("real trigger body lost live definer/RI precedence", auth.State, scope.Identity, failure)
 				}
 				restricted := outcome == "restricted"
@@ -130,7 +130,7 @@ func routineTriggerAttributeEnvironment(t *testing.T, event bool) {
 				t.Fatal(err)
 			}
 			foreign.State.CurrentUser = e.Roles().LookupRef("rt_actor")
-			scope.ForeignActionAuth = &foreign
+			scope.ForeignKeyActionAuth = &foreign
 			beforeRowSecurity := scope.RowSecurity
 			demand := core.ScopeSQLRoutine(scope)
 			invoke := func() error {
@@ -204,8 +204,8 @@ func routineTriggerAttributeEnvironment(t *testing.T, event bool) {
 			if op.Restricted != nil {
 				t.Errorf("entry leaked restricted invocation: got %+v, want nil", op.Restricted)
 			}
-			if scope.ForeignActionAuth != &foreign {
-				t.Errorf("entry lost enclosing RI authority: got %p, want %p", scope.ForeignActionAuth, &foreign)
+			if scope.ForeignKeyActionAuth != &foreign {
+				t.Errorf("entry lost enclosing RI authority: got %p, want %p", scope.ForeignKeyActionAuth, &foreign)
 			}
 			if role := op.RoleState(); role != beforeRole {
 				t.Errorf("entry changed caller role: got %+v, want %+v", role, beforeRole)

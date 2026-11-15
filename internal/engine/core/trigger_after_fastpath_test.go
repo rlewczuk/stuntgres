@@ -57,7 +57,7 @@ func TestTriggerAfterCascadeDeleteFastPath(t *testing.T) {
 			}
 			scope := foreignActionUnitScope(t, e, session, "UPDATE p SET id=2")
 			named, physical := scope.LockedRef, scope.LockedStorage
-			jobs, auth, err := dml.PrepareForeignActions(scope.WriteHost())
+			jobs, auth, err := dml.PrepareForeignKeyActions(scope.WriteHost())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -90,8 +90,8 @@ func TestTriggerAfterCascadeDeleteFastPath(t *testing.T) {
 			}
 			probe := &afterAdmissionProbe{Context: scope.Op.Ctx}
 			scope.Op.Ctx = probe
-			previous := scope.WriteHost().SwapForeignActionAuthority(auth.ActingAs(job.Child.Owner))
-			defer scope.WriteHost().SwapForeignActionAuthority(previous)
+			previous := scope.WriteHost().SwapForeignKeyActionAuthority(auth.ActingAs(job.Child.Owner))
+			defer scope.WriteHost().SwapForeignKeyActionAuthority(previous)
 			core.ScopeForeignActions(scope).Settling = true
 			defer func() { core.ScopeForeignActions(scope).Settling = false }()
 			for _, old := range children.Committed {

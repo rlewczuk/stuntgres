@@ -63,7 +63,7 @@ func exceptionDeletes(deletes map[ids.ObjectAddress]*visibility.PrivateDeletes) 
 	}
 	return copy
 }
-func exceptionForeignActions(scope *dml.ForeignActionScope) *dml.ForeignActionScope {
+func exceptionForeignKeyActions(scope *dml.ForeignKeyActionScope) *dml.ForeignKeyActionScope {
 	if scope == nil {
 		return nil
 	}
@@ -106,7 +106,7 @@ func exceptionIndexes(scope *index.Scope) *index.Scope {
 // is kept as it is (BeginPLException fences the live journal).
 func checkpointPending(c, p *pendingState) {
 	*c = *p
-	c.foreignActionsSlot = exceptionForeignActions(p.foreignActionsSlot)
+	c.foreignKeyActionsSlot = exceptionForeignKeyActions(p.foreignKeyActionsSlot)
 	c.indexesSlot = exceptionIndexes(p.indexesSlot)
 	c.multiEvents = slices.Clone(p.multiEvents)
 	c.notificationActions = slices.Clone(p.notificationActions)
@@ -230,10 +230,10 @@ func (s *StatementScope) EndPLException(c *plExceptionCheckpoint, rollback bool,
 		if s.EventCommand != nil {
 			*s.EventCommand = c.eventState
 		}
-		if c.pending.foreignActionsSlot != nil && s.foreignActionsSlot != nil {
-			*s.foreignActionsSlot = *c.pending.foreignActionsSlot
+		if c.pending.foreignKeyActionsSlot != nil && s.foreignKeyActionsSlot != nil {
+			*s.foreignKeyActionsSlot = *c.pending.foreignKeyActionsSlot
 		} else {
-			s.foreignActionsSlot = c.pending.foreignActionsSlot
+			s.foreignKeyActionsSlot = c.pending.foreignKeyActionsSlot
 		}
 		s.restoreAfter(c.pending.afterTriggers)
 		if c.pending.indexesSlot != nil && s.indexesSlot != nil {

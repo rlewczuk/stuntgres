@@ -22,16 +22,16 @@ func TestStatementHostForeignActionAuthoritySwap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if previous := h.SwapForeignActionAuthority(auth); previous != nil {
+	if previous := h.SwapForeignKeyActionAuthority(auth); previous != nil {
 		t.Fatalf("empty slot returned %#v", previous)
 	}
-	if scope.ForeignActionAuth != core.ForeignAuthorizationOf(auth) {
+	if scope.ForeignKeyActionAuth != core.ForeignAuthorizationOf(auth) {
 		t.Fatal("swap did not install the authority")
 	}
-	if previous := h.SwapForeignActionAuthority(nil); previous != auth {
+	if previous := h.SwapForeignKeyActionAuthority(nil); previous != auth {
 		t.Fatal("swap did not return the installed authority", previous)
 	}
-	if scope.ForeignActionAuth != nil {
+	if scope.ForeignKeyActionAuth != nil {
 		t.Fatal("nil swap did not clear the slot")
 	}
 }

@@ -20,10 +20,10 @@ func (h *statementHost) PreparedDomainChecks() map[*catalog.Type]exec.DomainChec
 }
 
 func (h *statementHost) ReferentialActor() (authorization.PrincipalRef, bool) {
-	if h.ForeignActionAuth == nil {
+	if h.ForeignKeyActionAuth == nil {
 		return authorization.PrincipalRef{}, false
 	}
-	return h.ForeignActionAuth.State.CurrentUser, true
+	return h.ForeignKeyActionAuth.State.CurrentUser, true
 }
 
 // PartitionPrograms reads the partitions slot without allocating it.

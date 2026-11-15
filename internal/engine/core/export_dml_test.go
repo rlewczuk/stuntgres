@@ -38,12 +38,12 @@ func EngineExecuteCTECommandsAndUnlock(x *Engine, scope *StatementScope, stateme
 func MutationTargetLockedIdentityOnly(x *MutationTarget) bool { return x.lockedIdentityOnly }
 
 // SetStatementMutationEffectAdmission sets x.effectAdmission.
-func SetStatementMutationEffectAdmission(x *StatementMutation, v foreignEffectAdmission) {
+func SetStatementMutationEffectAdmission(x *StatementMutation, v foreignKeyEffectAdmission) {
 	x.effectAdmission = v
 }
 
 // StatementMutationEffectAdmissionRef returns &x.effectAdmission.
-func StatementMutationEffectAdmissionRef(x *StatementMutation) *foreignEffectAdmission {
+func StatementMutationEffectAdmissionRef(x *StatementMutation) *foreignKeyEffectAdmission {
 	return &x.effectAdmission
 }
 

@@ -141,7 +141,7 @@ func probeExclusionRow(ctx context.Context, h Host, ref ids.ObjectRef, binding *
 		}
 		if !slices.Contains(events, event) {
 			h.IndexScope(true).AppendConstraintEvent(event)
-			if actions := h.ForeignActions(false); actions != nil && actions.Settling {
+			if actions := h.ForeignKeyActions(false); actions != nil && actions.Settling {
 				actions.ExclusionAdded = true
 			}
 		}

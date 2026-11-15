@@ -71,7 +71,7 @@ func (h *statementHost) BeforeStatement(ref ids.ObjectRef, event stored.TriggerE
 		if !definition.Mode().Fires(current.RuleReplica()) || !definition.Fires(event, targets) {
 			continue
 		}
-		invocation := afterTriggerEvent{definition: definition, relation: relation, read: read, event: event, actor: s.ForeignActionAuth}
+		invocation := afterTriggerEvent{definition: definition, relation: relation, read: read, event: event, actor: s.ForeignKeyActionAuth}
 		pass, err := s.afterWhen(invocation, current)
 		if err != nil {
 			return err

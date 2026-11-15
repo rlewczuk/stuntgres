@@ -100,7 +100,7 @@ func TestRIRoutinePublicationCurrentAuthority(t *testing.T) {
 				if err := core.ScopeCompleteCommandEffects(scope, false, false); err != nil {
 					t.Fatal("actual SET DEFAULT command completion", err)
 				}
-				if scope.ForeignActionAuth != nil || scope.RoutineAuth.State.CurrentUser != caller {
+				if scope.ForeignKeyActionAuth != nil || scope.RoutineAuth.State.CurrentUser != caller {
 					t.Fatal("actual RI dispatcher did not restore initiating caller")
 				}
 				rows := scope.Stage.Rows[childRef.Address]
@@ -147,7 +147,7 @@ func TestRIRoutinePublicationCurrentAuthority(t *testing.T) {
 				if !sameGenerator || after != before {
 					t.Fatal("final publication replayed volatile CHECK state", before, after)
 				}
-				if !scope.Finished || scope.ReplacementRead || scope.ForeignActionAuth != nil || len(core.ScopeRoutinePrograms(scope)) != 0 || len(scope.RoutineDependencies) != 0 || scope.RoutineAuth.State.CurrentUser == caller {
+				if !scope.Finished || scope.ReplacementRead || scope.ForeignKeyActionAuth != nil || len(core.ScopeRoutinePrograms(scope)) != 0 || len(scope.RoutineDependencies) != 0 || scope.RoutineAuth.State.CurrentUser == caller {
 					t.Fatal("failed Finish retained statement admission resources")
 				}
 				if explicit {

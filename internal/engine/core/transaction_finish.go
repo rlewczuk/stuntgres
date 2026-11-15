@@ -64,7 +64,7 @@ func (s *StatementScope) Finish(err error) (result error) {
 		s.afterTriggers = nil
 		s.triggers.constraints = nil
 		s.indexesSlot = nil
-		s.ForeignActionAuth = nil
+		s.ForeignKeyActionAuth = nil
 		s.CatalogAuthority = nil
 		s.Stage.Rows, s.Stage.Deletes, s.Stage.Stats = nil, nil, nil
 		s.Stage.DiscardedHeaps = nil

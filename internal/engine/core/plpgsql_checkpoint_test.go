@@ -51,7 +51,7 @@ func TestPLExceptionCheckpoint(t *testing.T) {
 			s.OwnDeletes = s.Stage.Deletes
 			text, _ := e.CatalogRead().LookupType(sqltype.Text)
 			outerValue := sqltype.String(text, "outer")
-			core.SetScopeForeignActionsSlot(s, &dml.ForeignActionScope{Admissions: map[ids.ObjectAddress]*dml.ForeignActionAdmission{a: {Jobs: []dml.ForeignKeyJob{{ChildKey: []sqltype.Value{outerValue}}}}}, Transitions: []dml.ForeignActionTransition{{Relation: a, Next: rows[0], Command: 1}}})
+			core.SetScopeForeignActionsSlot(s, &dml.ForeignKeyActionScope{Admissions: map[ids.ObjectAddress]*dml.ForeignKeyActionAdmission{a: {Jobs: []dml.ForeignKeyJob{{ChildKey: []sqltype.Value{outerValue}}}}}, Transitions: []dml.ForeignKeyActionTransition{{Relation: a, Next: rows[0], Command: 1}}})
 			core.SetScopeIndexesSlot(s, &index.Scope{ExistingOutputs: map[ids.ObjectAddress]map[index.RowIdentity]storage.IndexOutput{a: {{Row: 1, Version: 1}: {}}}, ConstraintModes: index.ConstraintModes{ByConstraint: map[ids.OID]bool{1: false}, Events: []index.ConstraintEvent{{Row: 1, Version: 1}}}})
 			core.SetScopeNotificationEvents(s, []session.Notification{{}})
 			s.Op.Session.Settings.Values["application_name"] = "outer"
@@ -70,7 +70,7 @@ func TestPLExceptionCheckpoint(t *testing.T) {
 			core.ScopeForeignActionsSlot(s).Admissions[a].Mutated = true
 			core.ScopeForeignActionsSlot(s).Admissions[a].Jobs[0].ChildKey[0] = sqltype.String(text, "inner")
 			core.ScopeForeignActionsSlot(s).Transitions[0].Checked = true
-			core.ScopeForeignActionsSlot(s).Transitions = append(core.ScopeForeignActionsSlot(s).Transitions, dml.ForeignActionTransition{Command: 2})
+			core.ScopeForeignActionsSlot(s).Transitions = append(core.ScopeForeignActionsSlot(s).Transitions, dml.ForeignKeyActionTransition{Command: 2})
 			core.ScopeForeignActionsSlot(s).ExclusionAdded = true
 			core.ScopeIndexesSlot(s).ExistingOutputs[a][index.RowIdentity{Row: 2, Version: 2}] = storage.IndexOutput{}
 			core.ScopeIndexesSlot(s).ConstraintModes.ByConstraint[1] = true

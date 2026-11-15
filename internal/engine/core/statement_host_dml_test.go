@@ -196,17 +196,17 @@ func TestStatementHostPrepareReplacement(t *testing.T) {
 	if err := scope.WriteHost().PrepareReplacement(b.Ref, old); err != nil {
 		t.Fatal(err)
 	}
-	scope.ForeignActionAuth = &core.AuthorizationView{}
+	scope.ForeignKeyActionAuth = &core.AuthorizationView{}
 	wantErrorText(t, scope.WriteHost().PrepareReplacement(b.Ref, old), "stuntgres: missing writable internal action admission")
-	scope.ForeignActionAuth = nil
+	scope.ForeignKeyActionAuth = nil
 	if err := scope.Finish(nil); err != nil {
 		t.Fatal(err)
 	}
 	copied := *scope
 	wantErrorText(t, copied.WriteHost().PrepareReplacement(b.Ref, old), "stuntgres: foreign or missing write stage")
-	scope.ForeignActionAuth = &core.AuthorizationView{}
+	scope.ForeignKeyActionAuth = &core.AuthorizationView{}
 	wantErrorText(t, scope.WriteHost().PrepareReplacement(b.Ref, old), "stuntgres: inactive statement scope")
-	scope.ForeignActionAuth = nil
+	scope.ForeignKeyActionAuth = nil
 	enginetest.LockEmpty(t, e)
 }
 
@@ -218,11 +218,11 @@ func TestStatementHostStatementSlots(t *testing.T) {
 	enginetest.SessionSQL(t, s, "CREATE TABLE t(v INT)")
 	scope, _, _ := deleteProbeScope(t, s)
 	h := scope.WriteHost()
-	if h.IndexScope(false) != nil || h.ForeignActions(false) != nil {
+	if h.IndexScope(false) != nil || h.ForeignKeyActions(false) != nil {
 		t.Fatal("slot read allocated")
 	}
-	indexes, actions := h.IndexScope(true), h.ForeignActions(true)
-	if indexes == nil || actions == nil || h.IndexScope(false) != indexes || h.ForeignActions(false) != actions {
+	indexes, actions := h.IndexScope(true), h.ForeignKeyActions(true)
+	if indexes == nil || actions == nil || h.IndexScope(false) != indexes || h.ForeignKeyActions(false) != actions {
 		t.Fatal("allocated slot not retained", indexes, actions)
 	}
 	if h.Ticket() == nil || h.Ticket() != scope.LockTicket {
@@ -264,11 +264,11 @@ func TestStatementHostReadmitRevalidation(t *testing.T) {
 		t.Fatal("Engine.mu held after readmission")
 	}
 	e.Mu.Unlock()
-	scope.ForeignActionAuth = &core.AuthorizationView{}
+	scope.ForeignKeyActionAuth = &core.AuthorizationView{}
 	if err := h.ReadmitRevalidation(binding, binding); err == nil {
 		t.Fatal("unknown acting principal admitted")
 	}
-	scope.ForeignActionAuth = nil
+	scope.ForeignKeyActionAuth = nil
 	if !e.Mu.TryLock() {
 		t.Fatal("Engine.mu held after a failed capture")
 	}

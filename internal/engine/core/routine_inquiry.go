@@ -65,7 +65,7 @@ func admitInquiryBody(c *exec.Context, node expr.Info) (err error) {
 	if err != nil {
 		return err
 	}
-	ri := scope.ForeignActionAuth != nil && scope.ForeignActionAuth.State.CurrentUser == auth.State.CurrentUser
+	ri := scope.ForeignKeyActionAuth != nil && scope.ForeignKeyActionAuth.State.CurrentUser == auth.State.CurrentUser
 	for _, programme := range scope.receipts.routinePrograms {
 		if programme.outer == outer && programme.consumer == local.RoutineConsumer &&
 			programme.initialization == local.RoutineInitialization &&
@@ -104,10 +104,10 @@ func (s *StatementScope) readmitRoutinePrograms(auth exec.RoutineAccess) error {
 	for i := range s.receipts.routinePrograms {
 		program := &s.receipts.routinePrograms[i]
 		if err := program.admission.Readmit(auth, exec.ConsumedGraphRevalidation); err != nil {
-			// A live action owns its existing foreignActionError frame.
+			// A live action owns its existing foreignKeyActionError frame.
 			// Final publication runs after that phase has restored the caller.
 			var diagnostic *sqlstate.Error
-			if program.riQuery != "" && s.ForeignActionAuth == nil && errors.As(err, &diagnostic) {
+			if program.riQuery != "" && s.ForeignKeyActionAuth == nil && errors.As(err, &diagnostic) {
 				copy := *diagnostic
 				if copy.Context != "" {
 					copy.Context += "\n"

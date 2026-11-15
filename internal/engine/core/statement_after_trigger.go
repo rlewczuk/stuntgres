@@ -191,7 +191,7 @@ func (h *statementHost) queueAfter(ref ids.ObjectRef, event stored.TriggerEvent,
 				if !targetsOwned {
 					ownedTargets, targetsOwned = slices.Clone(targets), true
 				}
-				queued := afterTriggerEvent{definition: definition, relation: relation, read: auth.Catalog, event: event, actor: s.ForeignActionAuth, segment: segment, targets: ownedTargets}
+				queued := afterTriggerEvent{definition: definition, relation: relation, read: auth.Catalog, event: event, actor: s.ForeignKeyActionAuth, segment: segment, targets: ownedTargets}
 				s.afterFrame().registerStatement(key, queued)
 			}
 		}
@@ -214,7 +214,7 @@ func (h *statementHost) queueAfter(ref ids.ObjectRef, event stored.TriggerEvent,
 		}
 		queued := afterTriggerEvent{
 			definition: definition, relation: relation, read: auth.Catalog,
-			event: event, old: old, next: next, actor: s.ForeignActionAuth,
+			event: event, old: old, next: next, actor: s.ForeignKeyActionAuth,
 			segment: segment,
 		}
 		if level == stored.TriggerRow {
@@ -339,9 +339,9 @@ func (s *StatementScope) qualifyAfterStatementsFor(key *afterStatementKey) error
 }
 
 func (s *StatementScope) qualifyAfterStatement(event afterTriggerEvent) (bool, error) {
-	previous := s.ForeignActionAuth
-	s.ForeignActionAuth = event.actor
-	defer func() { s.ForeignActionAuth = previous }()
+	previous := s.ForeignKeyActionAuth
+	s.ForeignKeyActionAuth = event.actor
+	defer func() { s.ForeignKeyActionAuth = previous }()
 	e := s.Engine()
 	e.Mu.Lock()
 	auth, err := s.RoutineAuthorizationLocked()
@@ -361,9 +361,9 @@ func (s *StatementScope) fireTrigger(event afterTriggerEvent) error {
 	if err := s.Op.Context().Err(); err != nil {
 		return err
 	}
-	previous := s.ForeignActionAuth
-	s.ForeignActionAuth = event.actor
-	defer func() { s.ForeignActionAuth = previous }()
+	previous := s.ForeignKeyActionAuth
+	s.ForeignKeyActionAuth = event.actor
+	defer func() { s.ForeignKeyActionAuth = previous }()
 	p := event.definition.Parts()
 	if event.segment != nil && (p.OldTable != "" || p.NewTable != "") {
 		event.segment.frozen = true

@@ -116,7 +116,7 @@ func TestFileFDWValidatorAuthority(t *testing.T) {
 				t.Fatal(err)
 			}
 			stale := core.AuthorizationActingAs(auth, original.Ref)
-			scope.ForeignActionAuth = &stale
+			scope.ForeignKeyActionAuth = &stale
 			if err := scope.ValidateForeignOptions(validator, catalog.ForeignTable, []catalog.ForeignOption{{Name: "filename", Value: "/x"}}); err == nil {
 				t.Fatal("old role acquired recreated-name authority")
 			}

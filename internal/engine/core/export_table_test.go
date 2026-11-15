@@ -28,34 +28,34 @@ func ScopeCheckConstraintEvents(x *StatementScope, all bool, selected map[ids.OI
 	return x.checkConstraintEvents(all, selected)
 }
 
-// ScopeForeignActions calls x.foreignActions.
-func ScopeForeignActions(x *StatementScope) *dml.ForeignActionScope {
-	return x.foreignActions()
+// ScopeForeignActions calls x.foreignKeyActions.
+func ScopeForeignActions(x *StatementScope) *dml.ForeignKeyActionScope {
+	return x.foreignKeyActions()
 }
 
-// ScopeForeignActionsOrZero calls x.foreignActionsOrZero.
-func ScopeForeignActionsOrZero(x *StatementScope) dml.ForeignActionScope {
-	return x.foreignActionsOrZero()
+// ScopeForeignActionsOrZero calls x.foreignKeyActionsOrZero.
+func ScopeForeignActionsOrZero(x *StatementScope) dml.ForeignKeyActionScope {
+	return x.foreignKeyActionsOrZero()
 }
 
-// ScopeForeignEffectRelevant calls x.foreignEffectRelevant.
+// ScopeForeignEffectRelevant calls x.foreignKeyEffectRelevant.
 func ScopeForeignEffectRelevant(x *StatementScope, ref ids.ObjectRef, view catalog.Read) bool {
-	return x.foreignEffectRelevant(ref, view)
+	return x.foreignKeyEffectRelevant(ref, view)
 }
 
 // ForeignEffectAdmissionCatalog returns x.catalog.
-func ForeignEffectAdmissionCatalog(x *foreignEffectAdmission) *catalog.State { return x.catalog }
+func ForeignEffectAdmissionCatalog(x *foreignKeyEffectAdmission) *catalog.State { return x.catalog }
 
 // ForeignEffectAdmissionRef returns x.ref.
-func ForeignEffectAdmissionRef(x *foreignEffectAdmission) ids.ObjectRef { return x.ref }
+func ForeignEffectAdmissionRef(x *foreignKeyEffectAdmission) ids.ObjectRef { return x.ref }
 
-// ForeignEffectAdmissionFields holds the foreignEffectAdmission fields tests set.
+// ForeignEffectAdmissionFields holds the foreignKeyEffectAdmission fields tests set.
 type ForeignEffectAdmissionFields struct {
 }
 
-// NewForeignEffectAdmission builds a foreignEffectAdmission from f.
-func NewForeignEffectAdmission(f ForeignEffectAdmissionFields) foreignEffectAdmission {
-	return foreignEffectAdmission{}
+// NewForeignEffectAdmission builds a foreignKeyEffectAdmission from f.
+func NewForeignEffectAdmission(f ForeignEffectAdmissionFields) foreignKeyEffectAdmission {
+	return foreignKeyEffectAdmission{}
 }
 
 // EnginePublishQueryTable calls x.publishQueryTable.
@@ -68,14 +68,14 @@ func EngineRepairRemappedGenerationsRelock(x *Engine, ctx context.Context, next 
 	return x.repairRemappedGenerationsRelock(ctx, next, relations, sequences, mapping, op, indexes)
 }
 
-// ScopeAdmitForeignAction calls x.admitForeignAction.
+// ScopeAdmitForeignAction calls x.admitForeignKeyAction.
 func ScopeAdmitForeignAction(x *StatementScope, ref ids.ObjectRef, job *dml.ForeignKeyJob, writable bool) error {
-	return x.admitForeignAction(ref, job, writable)
+	return x.admitForeignKeyAction(ref, job, writable)
 }
 
-// ScopeValidateForeignActionLocked calls x.validateForeignActionLocked.
+// ScopeValidateForeignActionLocked calls x.validateForeignKeyActionLocked.
 func ScopeValidateForeignActionLocked(x *StatementScope, e *Engine, ref ids.ObjectRef) error {
-	return x.validateForeignActionLocked(e, ref)
+	return x.validateForeignKeyActionLocked(e, ref)
 }
 
 // ScopeWriteAuthorizationLocked calls x.writeAuthorizationLocked.
@@ -83,7 +83,7 @@ func ScopeWriteAuthorizationLocked(x *StatementScope, e *Engine) (AuthorizationV
 	return x.writeAuthorizationLocked(e)
 }
 
-// WriteStageDeleteForeignAction calls x.deleteForeignAction.
+// WriteStageDeleteForeignAction calls x.deleteForeignKeyAction.
 func WriteStageDeleteForeignAction(x *WriteStage, ref ids.ObjectRef, old storage.RowVersion) error {
-	return x.deleteForeignAction(ref, old)
+	return x.deleteForeignKeyAction(ref, old)
 }

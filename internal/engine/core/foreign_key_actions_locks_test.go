@@ -185,7 +185,7 @@ func TestForeignActionsDiagnostics(t *testing.T) {
 		t.Fatal(err)
 	}
 	named := scope.LockedRef
-	err = dml.SettleForeignActions(scope.ActivateRuntime(scope.Op.Context()), scope.WriteHost())
+	err = dml.SettleForeignKeyActions(scope.ActivateRuntime(scope.Op.Context()), scope.WriteHost())
 	var d *sqlstate.Error
 	want := sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "23502", Message: `null value in column "pid" of relation "c" violates not-null constraint`, Detail: "Failing row contains (null, old).", Schema: "public", Table: "c", Column: "pid", Context: `SQL statement "UPDATE ONLY "public"."c" SET "pid" = NULL WHERE $1 OPERATOR(pg_catalog.=) "pid""`}
 	if !errors.As(err, &d) || *d != want {
@@ -323,13 +323,13 @@ func TestForeignActionsDiagnosticsOwner(t *testing.T) {
 			enginetest.SessionSQL(t, a, "SET ROLE fa_actor")
 			scope := foreignActionUnitScope(t, e, a, "DELETE FROM p")
 			original := scope.Identity.Current
-			err = dml.SettleForeignActions(scope.ActivateRuntime(scope.Op.Context()), scope.WriteHost())
+			err = dml.SettleForeignKeyActions(scope.ActivateRuntime(scope.Op.Context()), scope.WriteHost())
 			var d *sqlstate.Error
 			want := sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "23502", Message: `null value in column "pid" of relation "c" violates not-null constraint`, Detail: "Failing row contains (null, old).", Schema: "public", Table: "c", Column: "pid", Context: `SQL statement "UPDATE ONLY "public"."c" SET "pid" = NULL WHERE $1 OPERATOR(pg_catalog.=) "pid""`}
 			if !errors.As(err, &d) || *d != want {
 				t.Fatal(d, err, want)
 			}
-			if scope.ForeignActionAuth != nil || !sqltype.SameDatum(scope.Identity.Current, original) {
+			if scope.ForeignKeyActionAuth != nil || !sqltype.SameDatum(scope.Identity.Current, original) {
 				t.Fatal("child-owner reporting changed invoking identity")
 			}
 			current, err := scope.Identity.Current.Text()
@@ -367,12 +367,12 @@ func TestForeignActionsDiagnosticsOwner(t *testing.T) {
 						if tc.owner {
 							acting = core.ForeignAuthorizationOf(auth.ActingAs(admission.Relation.Owner))
 						}
-						previous := scope.WriteHost().SwapForeignActionAuthority(acting)
+						previous := scope.WriteHost().SwapForeignKeyActionAuthority(acting)
 						wasWritable := admission.Writable
 						admission.Writable = tc.writable
 						core.ScopeForeignActions(scope).Settling = tc.settling
 						defer func() {
-							scope.WriteHost().SwapForeignActionAuthority(previous)
+							scope.WriteHost().SwapForeignKeyActionAuthority(previous)
 							core.ScopeForeignActions(scope).Settling = false
 							admission.Writable = wasWritable
 						}()

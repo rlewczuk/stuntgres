@@ -122,14 +122,14 @@ func TestForeignActionsEquality(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if dml.ForeignActionSameKey(comparisons, []sqltype.Value{old}, []sqltype.Value{next}) {
+			if dml.ForeignKeyActionSameKey(comparisons, []sqltype.Value{old}, []sqltype.Value{next}) {
 				t.Fatal("SQL equality suppressed representation transition")
 			}
 			equal, err := table.ForeignKeyRowsMatch(context.Background(), comparisons, []sqltype.Value{old}, []sqltype.Value{next}, sqltype.InputEnvironment{})
 			if err != nil || !equal {
 				t.Fatal("matching lost selected supporting equality", equal, err)
 			}
-			if !dml.ForeignActionSameKey(comparisons, []sqltype.Value{next}, []sqltype.Value{next}) {
+			if !dml.ForeignKeyActionSameKey(comparisons, []sqltype.Value{next}, []sqltype.Value{next}) {
 				t.Fatal("identical datum created an event")
 			}
 		})
@@ -144,7 +144,7 @@ func TestForeignActionsAdmission(t *testing.T) {
 	}
 	scope := foreignActionUnitScope(t, e, s, "UPDATE p SET id=2")
 	named, stored, descriptor := scope.LockedRef, scope.LockedStorage, scope.LockedDescriptor
-	jobs, auth, err := dml.PrepareForeignActions(scope.WriteHost())
+	jobs, auth, err := dml.PrepareForeignKeyActions(scope.WriteHost())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,15 +177,15 @@ func TestForeignActionsAdmission(t *testing.T) {
 	if err = core.ScopeAdmitForeignAction(scope, ref, job, true); err != nil {
 		t.Fatal(err)
 	}
-	scope.WriteHost().SwapForeignActionAuthority(auth.ActingAs(job.Child.Owner))
+	scope.WriteHost().SwapForeignKeyActionAuthority(auth.ActingAs(job.Child.Owner))
 	core.ScopeForeignActions(scope).Settling = true
 	if _, err = dml.ReplaceRows(scope.ActivateRuntime(scope.Op.Context()), scope.WriteHost(), ref, predecessor[:], index.WriteBatch{Values: replacement[:]}, dml.ReplaceMerge); err != nil {
 		t.Fatal(err)
 	}
-	scope.ForeignActionAuth = nil
+	scope.ForeignKeyActionAuth = nil
 	core.ScopeForeignActions(scope).Settling = false
 	next := scope.Stage.Rows[ref.Address][0]
-	var childEvents []dml.ForeignActionTransition
+	var childEvents []dml.ForeignKeyActionTransition
 	for _, event := range core.ScopeForeignActionsOrZero(scope).Transitions {
 		if event.Relation == ref.Address {
 			childEvents = append(childEvents, event)
@@ -236,7 +236,7 @@ func TestForeignActionsClosure(t *testing.T) {
 		enginetest.SessionSQL(t, s, q)
 	}
 	scope := foreignActionUnitScope(t, e, s, "UPDATE p SET id=2")
-	if err := dml.SettleForeignActions(scope.ActivateRuntime(scope.Op.Context()), scope.WriteHost()); err != nil {
+	if err := dml.SettleForeignKeyActions(scope.ActivateRuntime(scope.Op.Context()), scope.WriteHost()); err != nil {
 		t.Fatal(err)
 	}
 	ref := enginetest.CatalogRef(t, e, e.CatalogRead(), "g")
@@ -244,7 +244,7 @@ func TestForeignActionsClosure(t *testing.T) {
 	if len(rows) != 1 {
 		t.Fatal(rows)
 	}
-	var events []dml.ForeignActionTransition
+	var events []dml.ForeignKeyActionTransition
 	for _, event := range core.ScopeForeignActionsOrZero(scope).Transitions {
 		if event.Relation == ref.Address {
 			events = append(events, event)
@@ -279,7 +279,7 @@ func TestForeignActionsDefaults(t *testing.T) {
 			before := e.Storage.Relations[ref.Address]
 			versions := slices.Clone(before.Versions)
 			scope := foreignActionUnitScope(t, e, s, "DELETE FROM p WHERE id=10")
-			err := dml.SettleForeignActions(scope.ActivateRuntime(scope.Op.Context()), scope.WriteHost())
+			err := dml.SettleForeignKeyActions(scope.ActivateRuntime(scope.Op.Context()), scope.WriteHost())
 			if probe.ordinal != 2 {
 				t.Fatal("default demand was not per physical row", probe.ordinal)
 			}

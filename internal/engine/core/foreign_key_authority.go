@@ -30,10 +30,10 @@ func (v AuthorizationView) actingAs(owner authorization.PrincipalRef) Authorizat
 	return v
 }
 
-// foreignAuthorizationOf recovers the authorization view behind an FK
+// foreignKeyAuthorizationOf recovers the authorization view behind an FK
 // authority. Every dml.Authority is an *AuthorizationView; anything else is a
 // programming error.
-func foreignAuthorizationOf(a dml.Authority) *AuthorizationView {
+func foreignKeyAuthorizationOf(a dml.Authority) *AuthorizationView {
 	v, ok := a.(*AuthorizationView)
 	if !ok {
 		panic(fmt.Sprintf("stuntgres: foreign-key authority %T is not an *AuthorizationView", a))

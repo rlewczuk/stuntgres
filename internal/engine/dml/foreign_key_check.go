@@ -12,12 +12,12 @@ import (
 )
 
 // CheckForeignKeys checks the statement's FK jobs (prepared by
-// SettleForeignActions) after the actions: every newly written child row needs
+// SettleForeignKeyActions) after the actions: every newly written child row needs
 // a parent, and every changed or deleted parent key must leave no referencing
 // child. A child or parent that an action mutated reports as its owner.
 // Command completion calls it last, after actions and their exclusion events.
 func CheckForeignKeys(h FinishHost) (err error) {
-	slot := h.ForeignActions(false)
+	slot := h.ForeignKeyActions(false)
 	if slot == nil {
 		return nil
 	}
@@ -42,7 +42,7 @@ func CheckForeignKeys(h FinishHost) (err error) {
 	input, output := h.Environments()
 	for i := range jobs {
 		job := &jobs[i]
-		if err = RefreshForeignActionJob(view, job); err != nil {
+		if err = RefreshForeignKeyActionJob(view, job); err != nil {
 			return err
 		}
 		f := job.Definition
@@ -172,7 +172,7 @@ func CheckForeignKeys(h FinishHost) (err error) {
 			if null {
 				continue
 			}
-			if event.Next.Row != 0 && ForeignActionSameKey(job.Comparisons, event.Old.Values, event.Next.Values) {
+			if event.Next.Row != 0 && ForeignKeyActionSameKey(job.Comparisons, event.Old.Values, event.Next.Values) {
 				continue
 			}
 			action := f.DeleteAction
@@ -209,7 +209,7 @@ func checkForeignKeyChild(h FinishHost, auth Authority, job *ForeignKeyJob, pare
 	return nil
 }
 
-// Other actions already ran their actual callback in applyForeignAction. Their
+// Other actions already ran their actual callback in applyForeignKeyAction. Their
 // later validation must not invent an additional invocation.
 func checkForeignKeyParent(h FinishHost, auth Authority, job *ForeignKeyJob, parentRef ids.ObjectRef, parents *table.ForeignKeyRows, children table.ForeignKeyRows, old storage.RowVersion, invoke bool) error {
 	if invoke {

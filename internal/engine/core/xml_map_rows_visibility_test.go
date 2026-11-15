@@ -284,7 +284,7 @@ func testXMLMappingPreparationVisibility(t *testing.T, scopeMapping bool) {
 			}
 			scope.RoutineAuth = auth
 			if scopeMapping {
-				scope.ForeignActionAuth = &auth
+				scope.ForeignKeyActionAuth = &auth
 			}
 			authority := &exec.Authority{Host: core.HostOf(scope)}
 			core.SetScopeAuthority(scope, authority)
@@ -332,7 +332,7 @@ func testXMLMappingPreparationVisibility(t *testing.T, scopeMapping bool) {
 			refs, refContent := core.ScopeRLSDataRefs(scope), slices.Clone(core.ScopeRLSDataRefs(scope))
 			dependencies, dependencyContent := scope.RoutineDependencies, slices.Clone(scope.RoutineDependencies)
 			beforeInput, beforeOutput := scope.Input, scope.Output
-			originalEffective, originalForeign := scope.Op.EffectiveUser, scope.ForeignActionAuth
+			originalEffective, originalForeign := scope.Op.EffectiveUser, scope.ForeignKeyActionAuth
 			var foreignContent core.AuthorizationView
 			if originalForeign != nil {
 				foreignContent = *originalForeign
@@ -349,7 +349,7 @@ func testXMLMappingPreparationVisibility(t *testing.T, scopeMapping bool) {
 			}
 			assertRestored := func() {
 				t.Helper()
-				if scope.Op.EffectiveUser != originalEffective || scope.ForeignActionAuth != originalForeign || originalForeign != nil && !reflect.DeepEqual(*originalForeign, foreignContent) {
+				if scope.Op.EffectiveUser != originalEffective || scope.ForeignKeyActionAuth != originalForeign || originalForeign != nil && !reflect.DeepEqual(*originalForeign, foreignContent) {
 					t.Fatal("scope changed caller effective/foreign actor owner")
 				}
 				ownRoots.assert(t, scope.OwnWrites, scope.OwnDeletes)

@@ -43,7 +43,7 @@ func (h *statementHost) ForeignKeyJobs() ([]dml.ForeignKeyJob, map[ids.ObjectRef
 		deletes = nil
 		var present [1]storage.RowVersion
 		var deleted visibility.PrivateDeletes
-		for _, event := range s.foreignActionsOrZero().Transitions {
+		for _, event := range s.foreignKeyActionsOrZero().Transitions {
 			if event.Command != s.triggers.effectCommand || event.Checked {
 				continue
 			}
@@ -68,7 +68,7 @@ func (h *statementHost) ForeignKeyJobs() ([]dml.ForeignKeyJob, map[ids.ObjectRef
 func (h *statementHost) RecaptureAuthority(a dml.Authority) dml.Authority {
 	s := h.scope()
 	e := s.Engine()
-	auth := *foreignAuthorizationOf(a)
+	auth := *foreignKeyAuthorizationOf(a)
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
 	auth.Catalog = e.PrivateCatalogLocked(s.PendingCatalog())
@@ -126,29 +126,29 @@ func (h *statementHost) GrantForeignKey(ref ids.ObjectRef, row storage.RowVersio
 	return h.scope().ForeignKeyGrant(ref, row, mode, stored)
 }
 
-func (h *statementHost) RefreshForeignActionJob(job *dml.ForeignKeyJob) error {
+func (h *statementHost) RefreshForeignKeyActionJob(job *dml.ForeignKeyJob) error {
 	s := h.scope()
 	e := s.Engine()
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	return dml.RefreshForeignActionJob(e.PrivateCatalogLocked(s.PendingCatalog()), job)
+	return dml.RefreshForeignKeyActionJob(e.PrivateCatalogLocked(s.PendingCatalog()), job)
 }
 
-func (h *statementHost) AdmitForeignAction(ref ids.ObjectRef, job *dml.ForeignKeyJob, writable bool) error {
-	return h.scope().admitForeignAction(ref, job, writable)
+func (h *statementHost) AdmitForeignKeyAction(ref ids.ObjectRef, job *dml.ForeignKeyJob, writable bool) error {
+	return h.scope().admitForeignKeyAction(ref, job, writable)
 }
 
-func (h *statementHost) ForeignActionRow(ref ids.ObjectRef, candidate storage.RowVersion, mode lock.Mode) (storage.RowVersion, bool, error) {
-	return h.scope().foreignActionRow(ref, candidate, mode)
+func (h *statementHost) ForeignKeyActionRow(ref ids.ObjectRef, candidate storage.RowVersion, mode lock.Mode) (storage.RowVersion, bool, error) {
+	return h.scope().foreignKeyActionRow(ref, candidate, mode)
 }
 
-func (h *statementHost) DeleteForeignAction(ref ids.ObjectRef, old storage.RowVersion) error {
-	return h.Stage.deleteForeignAction(ref, old)
+func (h *statementHost) DeleteForeignKeyAction(ref ids.ObjectRef, old storage.RowVersion) error {
+	return h.Stage.deleteForeignKeyAction(ref, old)
 }
 
 // RI's generated writable SPI command takes its own READ COMMITTED pair.
 // STABLE callees borrow this pair, not the suspended parent DML snapshot.
-func (h *statementHost) BeginForeignActionSnapshot(job *dml.ForeignKeyJob, event dml.ForeignActionTransition, action parser.ForeignKeyAction) (func(), error) {
+func (h *statementHost) BeginForeignKeyActionSnapshot(job *dml.ForeignKeyJob, event dml.ForeignKeyActionTransition, action parser.ForeignKeyAction) (func(), error) {
 	s := h.scope()
 	if s.Owner.Isolation.Stable() {
 		return nil, nil
@@ -186,7 +186,7 @@ func (h *statementHost) BeginForeignActionSnapshot(job *dml.ForeignKeyJob, event
 			}
 		}
 	}
-	s.snap.exportRootDemand = s.snap.exportRootDemand || retainedWriteExportRootDemand(read, nil, job.Child, childEvent) || triggerExportRootDemand(read, job.Child, childEvent, attributes) || foreignActionExportRootDemand(read, job.Child, childEvent, attributes, nil)
+	s.snap.exportRootDemand = s.snap.exportRootDemand || retainedWriteExportRootDemand(read, nil, job.Child, childEvent) || triggerExportRootDemand(read, job.Child, childEvent, attributes) || foreignKeyActionExportRootDemand(read, job.Child, childEvent, attributes, nil)
 	e.Mu.Unlock()
 	restore := func() {
 		if s.View != nil && s.View != parentView {
@@ -204,15 +204,15 @@ func (h *statementHost) BeginForeignActionSnapshot(job *dml.ForeignKeyJob, event
 	return restore, nil
 }
 
-// PlanForeignActionInput reads the statement's input environment, captures
+// PlanForeignKeyActionInput reads the statement's input environment, captures
 // the type diagnostic names under Engine.mu when the targets carry domain
 // checks, and for SET DEFAULT binds the child's defaults with the root binder
 // and retains their consumed original calls as the child-owner phase. It works
 // on a copy of a, as the plan always has.
-func (h *statementHost) PlanForeignActionInput(ctx context.Context, a dml.Authority, job *dml.ForeignKeyJob, plan *dml.ForeignActionPlan, event dml.ForeignActionTransition, action parser.ForeignKeyAction) error {
+func (h *statementHost) PlanForeignKeyActionInput(ctx context.Context, a dml.Authority, job *dml.ForeignKeyJob, plan *dml.ForeignKeyActionPlan, event dml.ForeignKeyActionTransition, action parser.ForeignKeyAction) error {
 	s := h.scope()
 	e := s.Engine()
-	auth := *foreignAuthorizationOf(a)
+	auth := *foreignKeyAuthorizationOf(a)
 	plan.Input = s.Input
 	if plan.DomainChecks {
 		e.Mu.Lock()
@@ -274,16 +274,16 @@ func (h *statementHost) PlanForeignActionInput(ctx context.Context, a dml.Author
 	// its original manifest and actual owner actor, not the cooked value as
 	// evidence of authority. Existing wait/publication fences readmit it.
 	if len(program.Calls) != 0 {
-		s.receipts.routinePrograms = append(s.receipts.routinePrograms, commandRoutineProgram{consumer: job.Child, ri: true, admission: program, riQuery: dml.ForeignActionQuery(job, event, action, auth.Catalog)})
+		s.receipts.routinePrograms = append(s.receipts.routinePrograms, commandRoutineProgram{consumer: job.Child, ri: true, admission: program, riQuery: dml.ForeignKeyActionQuery(job, event, action, auth.Catalog)})
 	}
 	return nil
 }
 
-func (h *statementHost) SwapForeignActionAuthority(next dml.Authority) dml.Authority {
-	previous := h.ForeignActionAuth
-	h.ForeignActionAuth = nil
+func (h *statementHost) SwapForeignKeyActionAuthority(next dml.Authority) dml.Authority {
+	previous := h.ForeignKeyActionAuth
+	h.ForeignKeyActionAuth = nil
 	if next != nil {
-		h.ForeignActionAuth = foreignAuthorizationOf(next)
+		h.ForeignKeyActionAuth = foreignKeyAuthorizationOf(next)
 	}
 	if previous == nil {
 		return nil

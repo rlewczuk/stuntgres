@@ -133,19 +133,19 @@ type lexicalState struct {
 // (checkpointPending), a rollback to it restores and a PL transaction segment
 // boundary clears. Data only: it declares no methods.
 type pendingState struct {
-	Catalog             *session.Journal
-	CatalogAuthority    *session.CatalogAuthority
-	ProjectedRoots      bool                          // Stage owns complete private roots, not append-only suffixes.
-	alterNames          map[ids.NameKey]ids.ObjectRef // Phased ALTER claims acquired only at Finish.
-	multiEvents         []lock.MultiEvent
-	notificationActions []session.NotificationAction
-	notificationEvents  []session.Notification
-	logicalChanges      []logical.Change // Captured in write order; follows notificationEvents.
-	afterTriggers       *afterTriggerState
-	DropsSlot           StatementSlot
-	ForeignKeysSlot     *table.ForeignKeyCreation
-	foreignActionsSlot  *dml.ForeignActionScope
-	indexesSlot         *index.Scope
+	Catalog               *session.Journal
+	CatalogAuthority      *session.CatalogAuthority
+	ProjectedRoots        bool                          // Stage owns complete private roots, not append-only suffixes.
+	alterNames            map[ids.NameKey]ids.ObjectRef // Phased ALTER claims acquired only at Finish.
+	multiEvents           []lock.MultiEvent
+	notificationActions   []session.NotificationAction
+	notificationEvents    []session.Notification
+	logicalChanges        []logical.Change // Captured in write order; follows notificationEvents.
+	afterTriggers         *afterTriggerState
+	DropsSlot             StatementSlot
+	ForeignKeysSlot       *table.ForeignKeyCreation
+	foreignKeyActionsSlot *dml.ForeignKeyActionScope
+	indexesSlot           *index.Scope
 }
 
 // commandReceipts is what the statement's commands were admitted to run and
@@ -287,7 +287,7 @@ type StatementScope struct {
 	invocation                routineInvocation
 	foreignConstructions      map[ids.ObjectAddress]*ForeignConstruction // Statement-owned, never lexical routine scratch.
 	EventCommand              *EventCommand                              // Borrowed lexical boundary; never publication authority.
-	ForeignActionAuth         *AuthorizationView
+	ForeignKeyActionAuth      *AuthorizationView
 	Domains                   domainScope
 	viewCreationSlot          *view.CreationScope
 	partitionsSlot            *partition.Scope

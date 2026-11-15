@@ -101,24 +101,24 @@ func bindingMutationEvent(b *analyze.Binding, statement parser.Statement) stored
 	return 0
 }
 
-type foreignExportVisit struct {
+type foreignKeyExportVisit struct {
 	child      ids.ObjectAddress
 	constraint ids.OID
 	event      stored.TriggerEvent
 }
 
-// foreignActionExportRootDemand follows only the current derived incoming
+// foreignKeyActionExportRootDemand follows only the current derived incoming
 // action index. Ordinary no-FK admission neither scans relations nor allocates
 // candidate/visited collections. Classification never checks child privileges
 // or executes a recipe, so lazy RI diagnostics and atomicity remain unchanged.
-func foreignActionExportRootDemand(read catalog.Read, parent *catalog.Relation, event stored.TriggerEvent, attributes []int32, slots []int) bool {
-	if !read.HasIncomingForeignActionOwners(parent.Address()) {
+func foreignKeyActionExportRootDemand(read catalog.Read, parent *catalog.Relation, event stored.TriggerEvent, attributes []int32, slots []int) bool {
+	if !read.HasIncomingForeignKeyActionOwners(parent.Address()) {
 		return false
 	}
-	var visited []foreignExportVisit
+	var visited []foreignKeyExportVisit
 	var walk func(*catalog.Relation, stored.TriggerEvent, []int32, []int) bool
 	walk = func(parent *catalog.Relation, event stored.TriggerEvent, attributes []int32, slots []int) bool {
-		for _, child := range read.IncomingForeignActionOwners(parent.Address()) {
+		for _, child := range read.IncomingForeignKeyActionOwners(parent.Address()) {
 			for _, f := range child.Constraints.ForeignKeys {
 				if f.NotEnforced || f.Target != parent.Address() {
 					continue
@@ -150,10 +150,10 @@ func foreignActionExportRootDemand(read catalog.Read, parent *catalog.Relation, 
 							}
 						}
 					}
-					if !catalog.MutatingForeignAction(action) {
+					if !catalog.MutatingForeignKeyAction(action) {
 						continue
 					}
-					identity := foreignExportVisit{child.Address(), f.OID, kind}
+					identity := foreignKeyExportVisit{child.Address(), f.OID, kind}
 					if slices.Contains(visited, identity) {
 						continue
 					}

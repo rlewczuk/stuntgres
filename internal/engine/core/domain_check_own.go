@@ -27,8 +27,8 @@ func PrepareOwnDomainChecks(c *exec.Context, d *catalog.Type) error {
 	}
 	// Only the existing trusted RI phase establishes owner provenance. A
 	// borrowed local capture for input/view admission is still an invoker phase.
-	ri := scope != nil && scope.ForeignActionAuth != nil &&
-		scope.ForeignActionAuth.State.CurrentUser == auth.State.CurrentUser
+	ri := scope != nil && scope.ForeignKeyActionAuth != nil &&
+		scope.ForeignKeyActionAuth.State.CurrentUser == auth.State.CurrentUser
 	c.DomainRI = ri
 	programme, exists := c.PreparedDomainChecks[d]
 	for _, phase := range ProgramPhases(programme) {

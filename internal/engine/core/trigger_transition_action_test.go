@@ -49,7 +49,7 @@ func (h *transitionActionHost) actor(want authorization.PrincipalRef) {
 func (h *transitionActionHost) CompleteAfterStatement(ref ids.ObjectRef, event stored.TriggerEvent) error {
 	h.depth(1)
 	h.actor(h.owner)
-	if h.scope.ForeignActionAuth == nil {
+	if h.scope.ForeignKeyActionAuth == nil {
 		h.t.Fatal("qualification lost borrowed child authority")
 	}
 	h.steps = append(h.steps, "qualify")
@@ -64,8 +64,8 @@ func (h *transitionActionHost) CompleteAfterStatement(ref ids.ObjectRef, event s
 	return nil
 }
 
-func (h *transitionActionHost) SwapForeignActionAuthority(auth dml.Authority) dml.Authority {
-	previous := h.FinishHost.SwapForeignActionAuthority(auth)
+func (h *transitionActionHost) SwapForeignKeyActionAuthority(auth dml.Authority) dml.Authority {
+	previous := h.FinishHost.SwapForeignKeyActionAuthority(auth)
 	if auth == nil {
 		h.depth(1)
 		h.actor(h.caller)
@@ -86,7 +86,7 @@ func (h *transitionActionHost) LeaveForeignKeyTrigger() {
 func (h *transitionActionHost) ExposeAfterStatement(ref ids.ObjectRef, event stored.TriggerEvent) error {
 	h.depth(0)
 	h.actor(h.caller)
-	if h.scope.ForeignActionAuth != nil {
+	if h.scope.ForeignKeyActionAuth != nil {
 		h.t.Fatal("exposure borrowed internal RI actor")
 	}
 	h.steps = append(h.steps, "expose")
@@ -125,7 +125,7 @@ func TestTriggerTransitionRIExposureBoundary(t *testing.T) {
 		caller: e.Roles().LookupRef("tt_actor"), owner: e.Roles().LookupRef("tt_owner"),
 	}
 	host.actor(host.caller)
-	if err := dml.SettleForeignActions(scope.ActivateRuntime(scope.Op.Context()), host); err != nil {
+	if err := dml.SettleForeignKeyActions(scope.ActivateRuntime(scope.Op.Context()), host); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{"borrow-actor", "qualify", "restore-actor", "leave-depth", "expose"}
@@ -134,7 +134,7 @@ func TestTriggerTransitionRIExposureBoundary(t *testing.T) {
 	}
 	host.actor(host.caller)
 	host.depth(0)
-	if scope.ForeignActionAuth != nil {
+	if scope.ForeignKeyActionAuth != nil {
 		t.Fatal("exposure retained borrowed RI authority")
 	}
 	before := core.ScopeAfterTestFrames(scope)
@@ -171,7 +171,7 @@ func TestTriggerTransitionConstraintPendingOwnership(t *testing.T) {
 	child := enginetest.CatalogRef(t, e, e.CatalogRead(), "c")
 	images := enginetest.CatalogRef(t, e, e.CatalogRead(), "tt_exposed_images")
 	scope := foreignActionUnitScope(t, e, session, "DELETE FROM p")
-	if err := dml.SettleForeignActions(scope.ActivateRuntime(scope.Op.Context()), scope.WriteHost()); err != nil {
+	if err := dml.SettleForeignKeyActions(scope.ActivateRuntime(scope.Op.Context()), scope.WriteHost()); err != nil {
 		t.Fatal(err)
 	}
 	command, _ := core.ScopeEffectTestIDs(scope)

@@ -14,11 +14,11 @@ import (
 	"stuntgres/internal/engine/visibility"
 )
 
-func (s *StatementScope) validateForeignActionLocked(e *Engine, ref ids.ObjectRef) error {
+func (s *StatementScope) validateForeignKeyActionLocked(e *Engine, ref ids.ObjectRef) error {
 	if err := s.ValidateLockedRelation(e); err != nil {
 		return err
 	}
-	admission := s.foreignActionsOrZero().Admissions[ref.Address]
+	admission := s.foreignKeyActionsOrZero().Admissions[ref.Address]
 	if admission == nil || admission.Ref != ref || admission.Tx != s.TxRef || s.Owner.Ref != s.TxRef {
 		return errors.New("stuntgres: missing internal action admission")
 	}
@@ -31,7 +31,7 @@ func (s *StatementScope) validateForeignActionLocked(e *Engine, ref ids.ObjectRe
 	}
 	view := e.PrivateCatalogLocked(s.PendingCatalog())
 	for _, captured := range admission.Jobs {
-		if err := dml.RefreshForeignActionJob(view, &captured); err != nil {
+		if err := dml.RefreshForeignKeyActionJob(view, &captured); err != nil {
 			return err
 		}
 	}
@@ -64,8 +64,8 @@ func (s *StatementScope) writeAuthorizationLocked(e *Engine) (AuthorizationView,
 			return AuthorizationView{}, err
 		}
 	}
-	if s.ForeignActionAuth != nil {
-		auth.State.CurrentUser = s.ForeignActionAuth.State.CurrentUser
+	if s.ForeignKeyActionAuth != nil {
+		auth.State.CurrentUser = s.ForeignKeyActionAuth.State.CurrentUser
 		if err = auth.Roles.ValidatePrincipal(auth.State.CurrentUser); err != nil {
 			return AuthorizationView{}, err
 		}
@@ -73,7 +73,7 @@ func (s *StatementScope) writeAuthorizationLocked(e *Engine) (AuthorizationView,
 	return auth, nil
 }
 
-func (s *StatementScope) admitForeignAction(ref ids.ObjectRef, job *dml.ForeignKeyJob, writable bool) error {
+func (s *StatementScope) admitForeignKeyAction(ref ids.ObjectRef, job *dml.ForeignKeyJob, writable bool) error {
 	e := s.Engine()
 	required := lock.RowShare | lock.RowExclusive
 	if writable {
@@ -97,14 +97,14 @@ func (s *StatementScope) admitForeignAction(ref ids.ObjectRef, job *dml.ForeignK
 		return ids.ErrCatalogReplaced
 	}
 	view := e.PrivateCatalogLocked(s.PendingCatalog())
-	if err := dml.RefreshForeignActionJob(view, job); err != nil {
+	if err := dml.RefreshForeignKeyActionJob(view, job); err != nil {
 		return err
 	}
-	if s.foreignActionsOrZero().Admissions == nil {
-		s.foreignActions().Admissions = make(map[ids.ObjectAddress]*dml.ForeignActionAdmission)
+	if s.foreignKeyActionsOrZero().Admissions == nil {
+		s.foreignKeyActions().Admissions = make(map[ids.ObjectAddress]*dml.ForeignKeyActionAdmission)
 	}
-	if previous := s.foreignActionsOrZero().Admissions[ref.Address]; previous != nil {
-		if err := s.validateForeignActionLocked(e, ref); err != nil {
+	if previous := s.foreignKeyActionsOrZero().Admissions[ref.Address]; previous != nil {
+		if err := s.validateForeignKeyActionLocked(e, ref); err != nil {
 			return err
 		}
 		present := false
@@ -117,19 +117,19 @@ func (s *StatementScope) admitForeignAction(ref ids.ObjectRef, job *dml.ForeignK
 		previous.Writable = previous.Writable || writable
 		return nil
 	}
-	s.foreignActions().Admissions[ref.Address] = &dml.ForeignActionAdmission{Ref: ref, Storage: storage, Relation: current, Tx: s.TxRef, Jobs: []dml.ForeignKeyJob{*job}, Writable: writable}
+	s.foreignKeyActions().Admissions[ref.Address] = &dml.ForeignKeyActionAdmission{Ref: ref, Storage: storage, Relation: current, Tx: s.TxRef, Jobs: []dml.ForeignKeyJob{*job}, Writable: writable}
 	return nil
 }
 
 // Locate the latest live physical row after the row grant, including this
 // statement's replacements. Stable snapshots use the ordinary conflict seam.
-func (s *StatementScope) foreignActionRow(ref ids.ObjectRef, candidate storage.RowVersion, mode lock.Mode) (storage.RowVersion, bool, error) {
+func (s *StatementScope) foreignKeyActionRow(ref ids.ObjectRef, candidate storage.RowVersion, mode lock.Mode) (storage.RowVersion, bool, error) {
 	e := s.Engine()
 	e.Mu.Lock()
-	err := s.validateForeignActionLocked(e, ref)
+	err := s.validateForeignKeyActionLocked(e, ref)
 	var stored *storage.Relation
 	if err == nil {
-		stored = s.foreignActionsOrZero().Admissions[ref.Address].Storage
+		stored = s.foreignKeyActionsOrZero().Admissions[ref.Address].Storage
 	}
 	e.Mu.Unlock()
 	if err != nil {
@@ -140,12 +140,12 @@ func (s *StatementScope) foreignActionRow(ref ids.ObjectRef, candidate storage.R
 		return storage.RowVersion{}, false, err
 	}
 	e.Mu.Lock()
-	err = s.validateForeignActionLocked(e, ref)
+	err = s.validateForeignKeyActionLocked(e, ref)
 	e.Mu.Unlock()
 	return latest.Version, latest.Live, err
 }
 
-func (w *WriteStage) deleteForeignAction(ref ids.ObjectRef, old storage.RowVersion) (err error) {
+func (w *WriteStage) deleteForeignKeyAction(ref ids.ObjectRef, old storage.RowVersion) (err error) {
 	s := w.scope
 	afterDelete := false
 	defer func() {
@@ -169,16 +169,16 @@ func (w *WriteStage) deleteForeignAction(ref ids.ObjectRef, old storage.RowVersi
 	}
 	defer s.Owner.Mu.Unlock()
 	defer e.Mu.Unlock()
-	if err := s.validateForeignActionLocked(e, ref); err != nil {
+	if err := s.validateForeignKeyActionLocked(e, ref); err != nil {
 		return err
 	}
-	if !s.foreignActionsOrZero().Admissions[ref.Address].Writable {
+	if !s.foreignKeyActionsOrZero().Admissions[ref.Address].Writable {
 		return errors.New("stuntgres: read-only internal action admission")
 	}
 	if !s.outcome.worked || s.Owner.State == session.TxIdle || s.Owner.State == session.TxAborted {
 		return errors.New("stuntgres: inactive internal action stage")
 	}
-	childStorage := s.foreignActionsOrZero().Admissions[ref.Address].Storage
+	childStorage := s.foreignKeyActionsOrZero().Admissions[ref.Address].Storage
 	old = childStorage.Headers.Apply(old)
 	if index.UniqueRowDeleted(old, s.OwnDeletes[ref.Address], w.Deletes[ref.Address]) {
 		return nil
@@ -194,7 +194,7 @@ func (w *WriteStage) deleteForeignAction(ref ids.ObjectRef, old storage.RowVersi
 	if err := w.stageDeletionLocked(e, candidate, old); err != nil {
 		return err
 	}
-	s.foreignActions().Admissions[ref.Address].Mutated = true
+	s.foreignKeyActions().Admissions[ref.Address].Mutated = true
 	relation, _ := e.PrivateCatalogLocked(s.PendingCatalog()).Relation(ref.Address)
 	afterDelete = s.needsAfterRow(ref, relation, stored.TriggerDelete)
 	return nil
@@ -203,29 +203,29 @@ func (w *WriteStage) deleteForeignAction(ref ids.ObjectRef, old storage.RowVersi
 // Row-at-a-time writers retain relevance in their existing physical relation
 // binding (including each routed insertion group). Lanes without that binding
 // use this allocation-free command value. Exact catalog changes invalidate both.
-type foreignEffectAdmission struct {
+type foreignKeyEffectAdmission struct {
 	ref           ids.ObjectRef
 	catalog       *catalog.State
 	relevant      bool
 	modesCaptured bool
 	replica       bool
-	suppressed    []dml.ForeignTriggerSuppression
+	suppressed    []dml.ForeignKeyTriggerSuppression
 }
 
-func (s *StatementScope) foreignEffectRelevant(ref ids.ObjectRef, view catalog.Read) bool {
+func (s *StatementScope) foreignKeyEffectRelevant(ref ids.ObjectRef, view catalog.Read) bool {
 	if binding := s.UniqueBinding; binding != nil && binding.Ref == ref && binding.Catalog == view.State() {
 		if parent, ok := view.Relation(ref.Address); ok && binding.Parent == parent {
 			return binding.ConstraintEffectsRelevant
 		}
 	}
-	if admission := s.foreignActionsOrZero().Admissions[ref.Address]; admission != nil && admission.Ref == ref {
+	if admission := s.foreignKeyActionsOrZero().Admissions[ref.Address]; admission != nil && admission.Ref == ref {
 		return true
 	}
 	cached := &s.effectAdmission
 	if cached.ref == ref && cached.catalog == view.State() {
 		return cached.relevant
 	}
-	*cached = foreignEffectAdmission{ref: ref, catalog: view.State()}
+	*cached = foreignKeyEffectAdmission{ref: ref, catalog: view.State()}
 	if relation, ok := view.Relation(ref.Address); ok {
 		if slices.ContainsFunc(relation.Constraints.ForeignKeys, func(f catalog.ForeignKeyConstraint) bool { return !f.NotEnforced }) || len(relation.Constraints.Exclusion) != 0 || slices.ContainsFunc(relation.Constraints.Unique, func(c catalog.UniqueConstraint) bool { return c.Deferrable }) {
 			cached.relevant = true
@@ -247,36 +247,36 @@ func (s *StatementScope) foreignEffectRelevant(ref ids.ObjectRef, view catalog.R
 	return false
 }
 
-func (s *StatementScope) recordForeignEffect(ref ids.ObjectRef, old, next storage.RowVersion) {
+func (s *StatementScope) recordForeignKeyEffect(ref ids.ObjectRef, old, next storage.RowVersion) {
 	owner := s.RoutineAuth.State.CurrentUser
 	if s.ruleAction.Auth != nil {
 		owner = s.ruleAction.Auth.State.CurrentUser
 	}
-	if s.ForeignActionAuth != nil {
-		owner = s.ForeignActionAuth.State.CurrentUser
+	if s.ForeignKeyActionAuth != nil {
+		owner = s.ForeignKeyActionAuth.State.CurrentUser
 	}
-	if s.foreignActionsOrZero().Settling {
-		admission := s.foreignActionsOrZero().Admissions[ref.Address]
+	if s.foreignKeyActionsOrZero().Settling {
+		admission := s.foreignKeyActionsOrZero().Admissions[ref.Address]
 		if admission != nil {
 			admission.Mutated = true
 			owner = admission.Relation.Owner
 		}
 	}
-	s.foreignActions().Transitions = append(s.foreignActionsOrZero().Transitions, dml.ForeignActionTransition{Relation: ref.Address, Old: old, Next: next, Owner: owner, Command: s.triggers.effectCommand, Suppressed: s.foreignTriggerSuppression(ref)})
+	s.foreignKeyActions().Transitions = append(s.foreignKeyActionsOrZero().Transitions, dml.ForeignKeyActionTransition{Relation: ref.Address, Old: old, Next: next, Owner: owner, Command: s.triggers.effectCommand, Suppressed: s.foreignKeyTriggerSuppression(ref)})
 }
 
-// foreignActions returns the statement's foreignActions slot, allocating it on first use.
-func (s *StatementScope) foreignActions() *dml.ForeignActionScope {
-	if s.foreignActionsSlot == nil {
-		s.foreignActionsSlot = new(dml.ForeignActionScope)
+// foreignKeyActions returns the statement's foreignKeyActions slot, allocating it on first use.
+func (s *StatementScope) foreignKeyActions() *dml.ForeignKeyActionScope {
+	if s.foreignKeyActionsSlot == nil {
+		s.foreignKeyActionsSlot = new(dml.ForeignKeyActionScope)
 	}
-	return s.foreignActionsSlot
+	return s.foreignKeyActionsSlot
 }
 
-// foreignActionsOrZero reads the foreignActions slot; a nil slot reads as zero.
-func (s *StatementScope) foreignActionsOrZero() dml.ForeignActionScope {
-	if s.foreignActionsSlot == nil {
-		return dml.ForeignActionScope{}
+// foreignKeyActionsOrZero reads the foreignKeyActions slot; a nil slot reads as zero.
+func (s *StatementScope) foreignKeyActionsOrZero() dml.ForeignKeyActionScope {
+	if s.foreignKeyActionsSlot == nil {
+		return dml.ForeignKeyActionScope{}
 	}
-	return *s.foreignActionsSlot
+	return *s.foreignKeyActionsSlot
 }

@@ -38,8 +38,10 @@ func ScopeEffectCommand(x *StatementScope) uint64 { return x.triggers.effectComm
 // ScopeEffectSerial returns x.triggers.effectSerial.
 func ScopeEffectSerial(x *StatementScope) uint64 { return x.triggers.effectSerial }
 
-// ScopeForeignActionsSlot returns x.foreignActionsSlot.
-func ScopeForeignActionsSlot(x *StatementScope) *dml.ForeignActionScope { return x.foreignActionsSlot }
+// ScopeForeignActionsSlot returns x.foreignKeyActionsSlot.
+func ScopeForeignActionsSlot(x *StatementScope) *dml.ForeignKeyActionScope {
+	return x.foreignKeyActionsSlot
+}
 
 // ScopeImplicit returns x.implicit.
 func ScopeImplicit(x *StatementScope) bool { return x.implicit }
@@ -100,9 +102,9 @@ func SetScopeEffectCommand(x *StatementScope, v uint64) { x.triggers.effectComma
 // SetScopeEffectSerial sets x.triggers.effectSerial.
 func SetScopeEffectSerial(x *StatementScope, v uint64) { x.triggers.effectSerial = v }
 
-// SetScopeForeignActionsSlot sets x.foreignActionsSlot.
-func SetScopeForeignActionsSlot(x *StatementScope, v *dml.ForeignActionScope) {
-	x.foreignActionsSlot = v
+// SetScopeForeignActionsSlot sets x.foreignKeyActionsSlot.
+func SetScopeForeignActionsSlot(x *StatementScope, v *dml.ForeignKeyActionScope) {
+	x.foreignKeyActionsSlot = v
 }
 
 // SetScopeIndexesSlot sets x.indexesSlot.

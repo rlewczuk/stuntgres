@@ -157,8 +157,8 @@ func (w *WriteStage) stageDeletionLocked(e *Engine, candidate visibility.DeleteC
 		w.Deletes[candidate.Ref.Address] = root
 	}
 	root.Set(candidate)
-	if s.foreignEffectRelevant(candidate.Ref, e.PrivateCatalogLocked(s.PendingCatalog())) {
-		s.recordForeignEffect(candidate.Ref, original, storage.RowVersion{})
+	if s.foreignKeyEffectRelevant(candidate.Ref, e.PrivateCatalogLocked(s.PendingCatalog())) {
+		s.recordForeignKeyEffect(candidate.Ref, original, storage.RowVersion{})
 	}
 	s.captureLogicalRow(candidate.Ref, original, storage.RowVersion{})
 	s.projectExclusionDeletionLocked(e, candidate)

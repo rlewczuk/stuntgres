@@ -22,14 +22,14 @@ type ForeignKeyJob struct {
 	Definition             catalog.ForeignKeyConstraint
 	Comparisons            []table.ForeignKeyComparison
 	ChildKey               []sqltype.Value // Reused across final rows and waited probes.
-	DeletePlan, UpdatePlan *ForeignActionPlan
+	DeletePlan, UpdatePlan *ForeignKeyActionPlan
 }
 
 func SameForeignKeyDefinition(a, b catalog.ForeignKeyConstraint) bool {
 	return a.Deferrable == b.Deferrable && a.InitiallyDeferred == b.InitiallyDeferred && a.NotEnforced == b.NotEnforced && a.OID == b.OID && a.TriggerOIDs == b.TriggerOIDs && a.Target == b.Target && a.Index == b.Index && a.Full == b.Full && a.UpdateAction == b.UpdateAction && a.DeleteAction == b.DeleteAction && slices.Equal(a.Attributes, b.Attributes) && slices.Equal(a.Referenced, b.Referenced) && slices.Equal(a.DeleteAttributes, b.DeleteAttributes)
 }
 
-func RefreshForeignActionJob(view catalog.Read, job *ForeignKeyJob) error {
+func RefreshForeignKeyActionJob(view catalog.Read, job *ForeignKeyJob) error {
 	child, cok := view.Relation(job.Child.Address())
 	parent, pok := view.Relation(job.Parent.Address())
 	idx, iok := view.Relation(job.Index.Address())
@@ -56,7 +56,7 @@ func RefreshForeignActionJob(view catalog.Read, job *ForeignKeyJob) error {
 
 // This authority is private to one statement and one captured physical child.
 // It never substitutes for the initiating target's admission or candidate view.
-type ForeignActionAdmission struct {
+type ForeignKeyActionAdmission struct {
 	Ref               ids.ObjectRef
 	Storage           *storage.Relation
 	Relation          *catalog.Relation
@@ -65,7 +65,7 @@ type ForeignActionAdmission struct {
 	Writable, Mutated bool
 }
 
-type ForeignActionTransition struct {
+type ForeignKeyActionTransition struct {
 	Relation             ids.ObjectAddress
 	Old, Next            storage.RowVersion
 	Owner                authorization.PrincipalRef // zero means the initiating statement's actor
@@ -73,22 +73,22 @@ type ForeignActionTransition struct {
 	ActionsDone, Checked bool
 	// Event-time eligibility, sorted by constraint identity, survives later
 	// mode/role changes before draining. The capture is immutable once shared.
-	Suppressed []ForeignTriggerSuppression
+	Suppressed []ForeignKeyTriggerSuppression
 }
 
-type ForeignTriggerSuppression struct {
+type ForeignKeyTriggerSuppression struct {
 	Constraint ids.OID
 	Slots      uint8
 }
 
-func (event ForeignActionTransition) TriggerFires(constraint ids.OID, slot int) bool {
-	at, found := slices.BinarySearchFunc(event.Suppressed, constraint, func(suppressed ForeignTriggerSuppression, oid ids.OID) int {
+func (event ForeignKeyActionTransition) TriggerFires(constraint ids.OID, slot int) bool {
+	at, found := slices.BinarySearchFunc(event.Suppressed, constraint, func(suppressed ForeignKeyTriggerSuppression, oid ids.OID) int {
 		return cmp.Compare(suppressed.Constraint, oid)
 	})
 	return !found || event.Suppressed[at].Slots&(1<<slot) == 0
 }
 
-func ForeignActionSameKey(comparisons []table.ForeignKeyComparison, old, next []sqltype.Value) bool {
+func ForeignKeyActionSameKey(comparisons []table.ForeignKeyComparison, old, next []sqltype.Value) bool {
 	for _, comparison := range comparisons {
 		if !sqltype.SameDatum(old[comparison.Parent], next[comparison.Parent]) {
 			return false
@@ -97,19 +97,19 @@ func ForeignActionSameKey(comparisons []table.ForeignKeyComparison, old, next []
 	return true
 }
 
-// ForeignActionScope is the statement's foreign-key action slot: admitted
+// ForeignKeyActionScope is the statement's foreign-key action slot: admitted
 // referencing relations, row transitions, settling state and prepared check
 // jobs.
-type ForeignActionScope struct {
-	Admissions     map[ids.ObjectAddress]*ForeignActionAdmission
-	Transitions    []ForeignActionTransition
+type ForeignKeyActionScope struct {
+	Admissions     map[ids.ObjectAddress]*ForeignKeyActionAdmission
+	Transitions    []ForeignKeyActionTransition
 	Settling       bool
 	ExclusionAdded bool // a new event admitted while settling actions
 	Jobs           []ForeignKeyJob
 	Command        uint64 // the bounded command whose pending events are being completed
 }
 
-type ForeignActionPlan struct {
+type ForeignKeyActionPlan struct {
 	Targets, ParentSlots []int
 	Defaults             []expr.Expr
 	DefaultOrigins       []analyze.DefaultOrigin
@@ -119,7 +119,7 @@ type ForeignActionPlan struct {
 	DomainChecks         bool
 }
 
-func ForeignActionQuery(job *ForeignKeyJob, event ForeignActionTransition, action parser.ForeignKeyAction, view catalog.Read) string {
+func ForeignKeyActionQuery(job *ForeignKeyJob, event ForeignKeyActionTransition, action parser.ForeignKeyAction, view catalog.Read) string {
 	var q strings.Builder
 	deletion := action == parser.ForeignKeyCascade && event.Next.Row == 0
 	if deletion {

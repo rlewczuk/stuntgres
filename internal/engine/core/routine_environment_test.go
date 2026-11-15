@@ -115,14 +115,14 @@ func TestRoutineEffectiveUserEnvironment(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			scope.ForeignActionAuth = &enclosingActor
+			scope.ForeignKeyActionAuth = &enclosingActor
 			definition := &catalog.Procedure{Owner: parent.Owner, SecurityDefiner: true,
 				Configuration: catalog.NewRoutineConfiguration([]string{"datestyle=SQL, DMY", "row_security=off", "lock_timeout=37ms"})}
 			leave, err := core.ScopeEnterRoutineEnvironment(scope, definition)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if op.Restricted != nil || op.EffectiveSettings() != sess.Settings || op.RoleState() != before || scope.ForeignActionAuth != nil {
+			if op.Restricted != nil || op.EffectiveSettings() != sess.Settings || op.RoleState() != before || scope.ForeignKeyActionAuth != nil {
 				t.Fatal("definer reused restricted context or changed session identity")
 			}
 			e.Mu.Lock()
@@ -135,11 +135,11 @@ func TestRoutineEffectiveUserEnvironment(t *testing.T) {
 			assertIdentityRestriction("security-definer function")
 			// An RI action reached later inside the definer retains its own
 			// relation actor; only the enclosing action was superseded.
-			scope.ForeignActionAuth = &enclosingActor
+			scope.ForeignKeyActionAuth = &enclosingActor
 			e.Mu.Lock()
 			childActor, childErr := scope.RoutineAuthorizationLocked()
 			e.Mu.Unlock()
-			scope.ForeignActionAuth = nil
+			scope.ForeignKeyActionAuth = nil
 			if childErr != nil || childActor.State.CurrentUser != before.CurrentUser {
 				t.Fatal("definer overrode a later RI actor", childActor.State, childErr)
 			}
@@ -212,7 +212,7 @@ func TestRoutineEffectiveUserEnvironment(t *testing.T) {
 			if err := leave(primary); !errors.Is(err, primary) {
 				t.Fatal("cleanup replaced primary diagnostic", err)
 			}
-			if op.EffectiveUser != nil || op.Restricted != nil || op.RoleState() != before || sess.Settings.NestLevel != 1 || scope.ForeignActionAuth != &enclosingActor {
+			if op.EffectiveUser != nil || op.Restricted != nil || op.RoleState() != before || sess.Settings.NestLevel != 1 || scope.ForeignKeyActionAuth != &enclosingActor {
 				t.Fatal("unbalanced routine environment", op.EffectiveUser, op.RoleState(), sess.Settings.NestLevel)
 			}
 			if outcome != "cancel" {

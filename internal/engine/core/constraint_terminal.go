@@ -37,11 +37,11 @@ func (s *StatementScope) releaseTerminalScope() {
 	s.partitionsSlot.DropPrograms()
 	s.Domains.endAdmission()
 	s.Inheritance.endStatement()
-	s.afterTriggers, s.indexesSlot, s.foreignActionsSlot = nil, nil, nil
+	s.afterTriggers, s.indexesSlot, s.foreignKeyActionsSlot = nil, nil, nil
 	s.triggers.constraints = nil
 	s.receipts.reset()
 	s.rls.programs, s.rls.active = nil, nil
-	s.RoutineAuth, s.ForeignActionAuth = AuthorizationView{}, nil
+	s.RoutineAuth, s.ForeignKeyActionAuth = AuthorizationView{}, nil
 	s.RoutineDependencies = nil
 	s.Stage.Rows, s.Stage.Deletes, s.Stage.Stats = nil, nil, nil
 	s.Stage.DiscardedHeaps = nil

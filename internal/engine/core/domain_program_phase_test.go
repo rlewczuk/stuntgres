@@ -81,8 +81,8 @@ func TestDomainProgramInvokerAndRIOwnerPhases(t *testing.T) {
 				// Use the same command-local owner phase slot as real RI
 				// planning/execution, then restore the original caller context.
 				if evaluation == &local {
-					scope.ForeignActionAuth = &ownerAuth
-					defer func() { scope.ForeignActionAuth = nil }()
+					scope.ForeignKeyActionAuth = &ownerAuth
+					defer func() { scope.ForeignKeyActionAuth = nil }()
 				}
 				return evaluation.CheckDomain(context.Background(), domain.SQLType, value)
 			}
@@ -189,8 +189,8 @@ func TestRoutineInquiryBodyInvokerAndRIOwnerPhases(t *testing.T) {
 			local.RoutineAuthority = &ownerAuth
 			enter := func(evaluation *exec.Context) error {
 				if evaluation == &local {
-					scope.ForeignActionAuth = &ownerAuth
-					defer func() { scope.ForeignActionAuth = nil }()
+					scope.ForeignKeyActionAuth = &ownerAuth
+					defer func() { scope.ForeignKeyActionAuth = nil }()
 				}
 				if err := exec.AdmitRoutineCall(evaluation, node, true, false); err != nil {
 					return err

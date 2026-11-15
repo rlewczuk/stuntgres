@@ -10,7 +10,7 @@ import (
 // Called under Engine.Mu at the real row-event boundary. The cached slice is
 // immutable once an event retains it. Catalog or effective-role changes build
 // a new slice; ordinary enabled events retain nil and allocate nothing.
-func (s *StatementScope) foreignTriggerSuppression(ref ids.ObjectRef) []dml.ForeignTriggerSuppression {
+func (s *StatementScope) foreignKeyTriggerSuppression(ref ids.ObjectRef) []dml.ForeignKeyTriggerSuppression {
 	read := s.Engine().PrivateCatalogLocked(s.PendingCatalog())
 	settings := s.Op.EffectiveSettings()
 	settings.Mu.Lock()
@@ -18,12 +18,12 @@ func (s *StatementScope) foreignTriggerSuppression(ref ids.ObjectRef) []dml.Fore
 	settings.Mu.Unlock()
 	cached := &s.effectAdmission
 	if cached.ref != ref || cached.catalog != read.State() {
-		*cached = foreignEffectAdmission{ref: ref, catalog: read.State(), relevant: true}
+		*cached = foreignKeyEffectAdmission{ref: ref, catalog: read.State(), relevant: true}
 	}
 	if cached.modesCaptured && cached.replica == replica {
 		return cached.suppressed
 	}
-	var suppressed []dml.ForeignTriggerSuppression
+	var suppressed []dml.ForeignKeyTriggerSuppression
 	for _, child := range read.Relations() {
 		for _, key := range child.Constraints.ForeignKeys {
 			if key.NotEnforced {
@@ -45,11 +45,11 @@ func (s *StatementScope) foreignTriggerSuppression(ref ids.ObjectRef) []dml.Fore
 				}
 			}
 			if mask != 0 {
-				suppressed = append(suppressed, dml.ForeignTriggerSuppression{Constraint: key.OID, Slots: mask})
+				suppressed = append(suppressed, dml.ForeignKeyTriggerSuppression{Constraint: key.OID, Slots: mask})
 			}
 		}
 	}
-	slices.SortFunc(suppressed, func(a, b dml.ForeignTriggerSuppression) int {
+	slices.SortFunc(suppressed, func(a, b dml.ForeignKeyTriggerSuppression) int {
 		return cmp.Compare(a.Constraint, b.Constraint)
 	})
 	cached.modesCaptured, cached.replica, cached.suppressed = true, replica, suppressed

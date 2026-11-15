@@ -178,34 +178,34 @@ type NotNullConstraint struct {
 }
 
 type State struct {
-	epoch                 ids.CatalogEpoch
-	namespaceGeneration   uint64
-	parameterIncarnation  uint64
-	descriptors           util.PersistentMap[ids.ObjectAddress, Descriptor]
-	names                 util.PersistentMap[ids.NameKey, ids.ObjectAddress]
-	relations             util.PersistentMap[ids.ObjectAddress, *Relation]
-	bulk                  *stateBulk
-	operatorNames         *OperatorNameIndex
-	procedureNames        *ProcedureNameIndex
-	castPairs             map[CastPair]*Cast
-	defaultClasses        util.PersistentMap[defaultClassPair, []ids.OID]
-	eventTriggers         util.PersistentMap[ids.ObjectAddress, *EventTrigger]
-	subscriptions         util.PersistentMap[ids.ObjectAddress, *Subscription]
-	replicationOrigins    util.PersistentMap[ids.ObjectAddress, *ReplicationOrigin]
-	publications          util.PersistentMap[ids.ObjectAddress, *Publication]
-	publicationRelations  util.PersistentMap[ids.ObjectAddress, *PublicationRelation]
-	publicationNamespaces util.PersistentMap[ids.ObjectAddress, *PublicationNamespace]
-	foreignActionOwners   foreignActionIndex
-	extensionMembers      util.PersistentMap[ids.ObjectAddress, ids.ObjectAddress] // See extension_member_index.go.
-	temporaryNamespaces   util.PersistentMap[ids.ObjectAddress, *Namespace]
-	shared                util.PersistentMap[ids.ObjectAddress, Descriptor] // See shared_projection.go.
-	oidCeiling            ids.OID                                           // See oid_ceiling.go.
-	unseeded              util.PersistentMap[ids.ObjectAddress, Descriptor] // See unseeded_index.go.
-	unseededAll           bool                                              // Every entry is unseeded.
-	seedCeiling           ids.OID                                           // oidCeiling when the seed ended.
-	defaultACLs           map[DefaultACLKey]*DefaultACLRecord
-	initialPrivileges     map[ids.ObjectAddress]*InitialPrivilegeRecord
-	securityLabels        util.PersistentMap[SecurityLabelKey, *SecurityLabelRecord]
+	epoch                  ids.CatalogEpoch
+	namespaceGeneration    uint64
+	parameterIncarnation   uint64
+	descriptors            util.PersistentMap[ids.ObjectAddress, Descriptor]
+	names                  util.PersistentMap[ids.NameKey, ids.ObjectAddress]
+	relations              util.PersistentMap[ids.ObjectAddress, *Relation]
+	bulk                   *stateBulk
+	operatorNames          *OperatorNameIndex
+	procedureNames         *ProcedureNameIndex
+	castPairs              map[CastPair]*Cast
+	defaultClasses         util.PersistentMap[defaultClassPair, []ids.OID]
+	eventTriggers          util.PersistentMap[ids.ObjectAddress, *EventTrigger]
+	subscriptions          util.PersistentMap[ids.ObjectAddress, *Subscription]
+	replicationOrigins     util.PersistentMap[ids.ObjectAddress, *ReplicationOrigin]
+	publications           util.PersistentMap[ids.ObjectAddress, *Publication]
+	publicationRelations   util.PersistentMap[ids.ObjectAddress, *PublicationRelation]
+	publicationNamespaces  util.PersistentMap[ids.ObjectAddress, *PublicationNamespace]
+	foreignKeyActionOwners foreignKeyActionIndex
+	extensionMembers       util.PersistentMap[ids.ObjectAddress, ids.ObjectAddress] // See extension_member_index.go.
+	temporaryNamespaces    util.PersistentMap[ids.ObjectAddress, *Namespace]
+	shared                 util.PersistentMap[ids.ObjectAddress, Descriptor] // See shared_projection.go.
+	oidCeiling             ids.OID                                           // See oid_ceiling.go.
+	unseeded               util.PersistentMap[ids.ObjectAddress, Descriptor] // See unseeded_index.go.
+	unseededAll            bool                                              // Every entry is unseeded.
+	seedCeiling            ids.OID                                           // oidCeiling when the seed ended.
+	defaultACLs            map[DefaultACLKey]*DefaultACLRecord
+	initialPrivileges      map[ids.ObjectAddress]*InitialPrivilegeRecord
+	securityLabels         util.PersistentMap[SecurityLabelKey, *SecurityLabelRecord]
 	// Immutable seed comparison provenance, never live inventory/dependency data.
 	initialPrivilegeBaseline map[ids.ObjectAddress]*InitialPrivilegeRecord
 	// Sparse replay identity provenance for collision-remapped declarations.
@@ -316,7 +316,7 @@ func CloneState(s *State) *State {
 	n.publications = s.publications
 	n.publicationRelations = s.publicationRelations
 	n.publicationNamespaces = s.publicationNamespaces
-	n.foreignActionOwners = s.foreignActionOwners
+	n.foreignKeyActionOwners = s.foreignKeyActionOwners
 	n.extensionMembers = s.extensionMembers
 	n.temporaryNamespaces = s.temporaryNamespaces
 	n.shared = s.shared

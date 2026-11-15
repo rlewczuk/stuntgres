@@ -9,7 +9,7 @@ import (
 // full owner/stage view; an outer producer can be suspended with unfinished
 // obligations while a nested SQL command completes. No publication or Finish.
 func (s *StatementScope) completeCommandEffects(allExclusions, bounded bool) error {
-	if scope := s.foreignActionsSlot; scope != nil {
+	if scope := s.foreignKeyActionsSlot; scope != nil {
 		previous := scope.Command
 		previousJobs := scope.Jobs
 		scope.Command = s.triggers.effectCommand
@@ -22,10 +22,10 @@ func (s *StatementScope) completeCommandEffects(allExclusions, bounded bool) err
 		if err := s.checkConstraintEventPhase(allExclusions, nil, bounded, false); err != nil {
 			return err
 		}
-		if err := dml.SettleForeignActions(s.ActivateRuntime(s.executionContext()), s.WriteHost()); err != nil {
+		if err := dml.SettleForeignKeyActions(s.ActivateRuntime(s.executionContext()), s.WriteHost()); err != nil {
 			return err
 		}
-		if s.foreignActionsOrZero().ExclusionAdded {
+		if s.foreignKeyActionsOrZero().ExclusionAdded {
 			if err := s.checkConstraintEventPhase(allExclusions, nil, bounded, false); err != nil {
 				return err
 			}

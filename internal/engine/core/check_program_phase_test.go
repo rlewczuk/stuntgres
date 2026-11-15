@@ -79,8 +79,8 @@ func TestCheckProgramInvokerAndRIOwnerPhases(t *testing.T) {
 					local.RoutineAuthority = &ownerAuth
 					check := func(c *exec.Context) error {
 						if c == &local {
-							scope.ForeignActionAuth = &ownerAuth
-							defer func() { scope.ForeignActionAuth = nil }()
+							scope.ForeignKeyActionAuth = &ownerAuth
+							defer func() { scope.ForeignKeyActionAuth = nil }()
 						}
 						failed, err := table.ValidateCheckRow(child, []sqltype.Value{value}, c)
 						if failed != nil {
