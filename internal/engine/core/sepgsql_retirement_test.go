@@ -37,7 +37,7 @@ func sepgsqlRetirementStage(t *testing.T, setup ...string) (*core.Engine, *core.
 	}
 	stage := e.BeginCatalogStage(auth.Catalog)
 	stage.AuthorizeLocked(auth, op.Session)
-	stage.DependencyPath, _ = core.ReferencePath(auth)
+	stage.Drop.DependencyPath, _ = core.ReferencePath(auth)
 	address := auth.Catalog.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}, Name: "retirement_receipt"})
 	e.Mu.Unlock()
 	t.Cleanup(func() { e.DiscardCatalogStage(stage) })

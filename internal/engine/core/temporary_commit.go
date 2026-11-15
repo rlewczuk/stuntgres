@@ -72,7 +72,7 @@ func (e *Engine) prepareTemporaryCommit(op *session.Operation, ref ids.TxRef, wr
 	}
 	if len(dropped) != 0 {
 		stage := e.BeginCatalogStage(base)
-		stage.dropCleanupOrigin = dropCleanupOnCommit
+		stage.Drop.cleanupOrigin = dropCleanupOnCommit
 		defer e.DiscardCatalogStage(stage)
 		input, output := op.EffectiveSettings().Presentation()
 		ctx := op.Context()

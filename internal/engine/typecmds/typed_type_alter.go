@@ -61,7 +61,7 @@ func ExecuteAlterComposite(e *core.Engine, scope *core.StatementScope, op *sessi
 	stage := e.BeginCatalogStage(auth.Catalog)
 	defer e.DiscardCatalogStage(stage)
 	stage.AuthorizeLocked(auth, op.Session)
-	stage.DependencyPath = path
+	stage.Drop.DependencyPath = path
 	stage.DomainBases = append(stage.DomainBases, typ)
 	TypedStage(stage).Source = typ.Address()
 	TypedStage(stage).Observed = table.TypedClosure(auth.Catalog, typ.Address())
@@ -327,7 +327,7 @@ func ExecuteAlterComposite(e *core.Engine, scope *core.StatementScope, op *sessi
 		address.SubID = source.Attributes[source.Index[s.Column.Text]]
 	}
 	scope.RecordDDLCommand("ALTER TYPE", address)
-	view.EmitCascade(op, stage.DropCascadeNames)
+	view.EmitCascade(op, stage.Drop.CascadeNames)
 	scope.CompleteUtility()
 	return core.Result{}, err
 }

@@ -10,11 +10,11 @@ import (
 // index evolution. It does not execute dependencies or the later owned-sequence
 // tail, mutate a candidate, or provide permission/label authority.
 func (p *DropProvider) PrepareSelectedRawDrops() (*table.DropPreparation, error) {
-	if p.Stage == nil || p.Stage.selectedDropsApplied {
+	if p.Stage == nil || p.Stage.Drop.selectedApplied {
 		return nil, ids.ErrCatalogReplaced
 	}
-	roots := make([]ids.ObjectAddress, 0, len(p.Stage.selectedDropRoots))
-	for _, root := range p.Stage.selectedDropRoots {
+	roots := make([]ids.ObjectAddress, 0, len(p.Stage.Drop.selectedRoots))
+	for _, root := range p.Stage.Drop.selectedRoots {
 		roots = append(roots, root.reference.Address)
 	}
 	return p.prepareRawDropEffects(roots)
@@ -28,7 +28,7 @@ func (p *DropProvider) prepareRawDropEffects(roots []ids.ObjectAddress) (*table.
 	if p.Scope != nil {
 		prepared.TxRef = p.Scope.TxRef
 	}
-	raw := &DropProvider{Base: source, Owner: p.Owner, SearchPath: p.SearchPath, Prepared: prepared, Ctx: p.Ctx, Scope: p.Scope, dropRoles: p.Stage.DropRoles}
+	raw := &DropProvider{Base: source, Owner: p.Owner, SearchPath: p.SearchPath, Prepared: prepared, Ctx: p.Ctx, Scope: p.Scope, dropRoles: p.Stage.Drop.Roles}
 	for _, address := range roots {
 		if address.SubID != 0 || source.Get(address) == nil {
 			continue

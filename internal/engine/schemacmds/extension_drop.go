@@ -34,7 +34,7 @@ func ExecuteDropExtension(e *core.Engine, scope *core.StatementScope, s *parser.
 	}
 	roots := extension.RemovalRoots(auth.Catalog, selected)
 	stage := core.OwnershipStage(e, auth, scope.Op)
-	stage.DependencyPath, _ = core.ReferencePath(auth)
+	stage.Drop.DependencyPath, _ = core.ReferencePath(auth)
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)
 	for _, address := range access.OwnershipRelationLocks(stage.Base, roots, nil) {
@@ -78,11 +78,11 @@ func ExecuteDropExtension(e *core.Engine, scope *core.StatementScope, s *parser.
 		scope.ReplacementRead = false
 	}
 	result, err := core.PublishOwnership(e, scope, stage)
-	if err == nil && s.Mode == parser.DropCascade && len(stage.DropCascadeNames) > 0 {
-		message, detail := stage.DropCascadeNames[0], ""
-		if len(stage.DropCascadeNames) > 1 {
-			message = fmt.Sprintf("drop cascades to %d other objects", len(stage.DropCascadeNames))
-			detail = strings.Join(stage.DropCascadeNames, "\n")
+	if err == nil && s.Mode == parser.DropCascade && len(stage.Drop.CascadeNames) > 0 {
+		message, detail := stage.Drop.CascadeNames[0], ""
+		if len(stage.Drop.CascadeNames) > 1 {
+			message = fmt.Sprintf("drop cascades to %d other objects", len(stage.Drop.CascadeNames))
+			detail = strings.Join(stage.Drop.CascadeNames, "\n")
 		}
 		scope.Op.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: message, Detail: detail})
 	}

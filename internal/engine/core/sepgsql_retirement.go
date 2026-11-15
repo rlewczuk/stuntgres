@@ -27,7 +27,7 @@ type sepgsqlRetirementReceipt struct {
 }
 
 func (p *DropProvider) sepgsqlRetirementOwner() *StatementScope {
-	if p == nil || p.Stage == nil || p.Stage.dropCleanupOrigin != dropCleanupSQL || p.Stage.terminalCleanup || p.Owner.Sepgsql == nil || p.Stage.sepgsqlAuth.Sepgsql.Policy == nil {
+	if p == nil || p.Stage == nil || p.Stage.Drop.cleanupOrigin != dropCleanupSQL || p.Stage.Drop.terminalCleanup || p.Owner.Sepgsql == nil || p.Stage.sepgsqlAuth.Sepgsql.Policy == nil {
 		return nil
 	}
 	return p.Stage.statement
@@ -36,7 +36,7 @@ func (p *DropProvider) sepgsqlRetirementOwner() *StatementScope {
 func (p *DropProvider) consumeSepgsqlRetirement(address ids.ObjectAddress) (bool, error) {
 	scope := p.sepgsqlRetirementOwner()
 	if scope == nil {
-		if p != nil && p.Stage != nil && p.Stage.dropCleanupOrigin == dropCleanupSQL && !p.Stage.terminalCleanup && p.Stage.sepgsqlAuth.Sepgsql.Policy != nil {
+		if p != nil && p.Stage != nil && p.Stage.Drop.cleanupOrigin == dropCleanupSQL && !p.Stage.Drop.terminalCleanup && p.Stage.sepgsqlAuth.Sepgsql.Policy != nil {
 			return false, ids.ErrCatalogReplaced
 		}
 		return false, nil
@@ -105,7 +105,7 @@ func (p *DropProvider) PrepareSepgsqlRetirements(targets []ids.ObjectAddress, ed
 func (p *DropProvider) prepareSepgsqlRetirements(targets []ids.ObjectAddress, edges []table.DomainDependency, sources map[ids.ObjectAddress]catalog.Descriptor) (failure error) {
 	scope := p.sepgsqlRetirementOwner()
 	if scope == nil {
-		if p.Stage != nil && p.Stage.dropCleanupOrigin == dropCleanupSQL && !p.Stage.terminalCleanup && p.Stage.sepgsqlAuth.Sepgsql.Policy != nil {
+		if p.Stage != nil && p.Stage.Drop.cleanupOrigin == dropCleanupSQL && !p.Stage.Drop.terminalCleanup && p.Stage.sepgsqlAuth.Sepgsql.Policy != nil {
 			return ids.ErrCatalogReplaced
 		}
 		return nil

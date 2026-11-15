@@ -156,7 +156,7 @@ func ExecuteDropView(e *core.Engine, scope *core.StatementScope, s *parser.DropV
 	}
 	stage := e.BeginCatalogStage(auth.Catalog)
 	stage.AuthorizeLocked(auth, scope.Op.Session)
-	stage.DependencyPath, err = core.ReferencePath(auth)
+	stage.Drop.DependencyPath, err = core.ReferencePath(auth)
 	if err != nil {
 		e.Mu.Unlock()
 		e.DiscardCatalogStage(stage)
@@ -210,7 +210,7 @@ func ExecuteDropView(e *core.Engine, scope *core.StatementScope, s *parser.DropV
 		return core.Result{}, err
 	}
 	scope.CompleteUtility()
-	view.EmitCascade(scope.Op, append(stage.SchemaCascadeNames, stage.DropCascadeNames...))
+	view.EmitCascade(scope.Op, append(stage.Drop.SchemaCascadeNames, stage.Drop.CascadeNames...))
 	for _, notice := range notices {
 		scope.Op.EmitNotice(session.LevelNotice, notice)
 	}

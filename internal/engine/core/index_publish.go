@@ -25,9 +25,9 @@ func (e *Engine) EvolveStageIndexesLocked(stage *CatalogStage, typeParent ids.Ob
 		if !affected {
 			continue
 		}
-		provider := &DropProvider{Base: stage.Base, Owner: stage.Owner, SearchPath: stage.DependencyPath, Stage: stage, Ctx: context.Background()}
+		provider := &DropProvider{Base: stage.Base, Owner: stage.Owner, SearchPath: stage.Drop.DependencyPath, Stage: stage, Ctx: context.Background()}
 		if err := index.ApplyIndexEvolution(provider, address, idx, parent, staged, typeParent, transformations); err != nil {
-			return catalog.RenderDefaultClassAmbiguity(err, catalog.TypeDiagnosticNamer(stage.Base, stage.DependencyPath))
+			return catalog.RenderDefaultClassAmbiguity(err, catalog.TypeDiagnosticNamer(stage.Base, stage.Drop.DependencyPath))
 		}
 	}
 	return nil

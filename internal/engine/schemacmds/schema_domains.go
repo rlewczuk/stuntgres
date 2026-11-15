@@ -39,7 +39,7 @@ func stageSchemaDomainsLocked(e *core.Engine, op *session.Operation, auth core.A
 	}
 	sort.Slice(contained, func(i, j int) bool { return contained[i].Address().ObjectID < contained[j].Address().ObjectID })
 	sort.Slice(stage.DomainTargets, func(i, j int) bool { return stage.DomainTargets[i].ObjectID < stage.DomainTargets[j].ObjectID })
-	stage.DependencyPath, _ = core.ReferencePath(auth)
+	stage.Drop.DependencyPath, _ = core.ReferencePath(auth)
 	for _, d := range contained {
 		stage.MarkDrop(d.Address(), catalog.DropProvenance{Normal: true})
 		if err := stage.SelectDropRoot(e.Catalog.Domain.Ref(stage.Base.Epoch(), d.Address()), false); err != nil {
@@ -52,7 +52,7 @@ func stageSchemaDomainsLocked(e *core.Engine, op *session.Operation, auth core.A
 	}
 	var details []string
 	for _, d := range contained {
-		label := stored.DependencyObject(stage.Base, d.Address(), stage.DependencyPath)
+		label := stored.DependencyObject(stage.Base, d.Address(), stage.Drop.DependencyPath)
 		namespaceAddress := d.Namespace()
 		if typ, ok := d.(*catalog.Type); ok && typ.SQLType.IsRange() {
 			for _, schema := range schemas {
@@ -71,14 +71,14 @@ func stageSchemaDomainsLocked(e *core.Engine, op *session.Operation, auth core.A
 		}
 		namespace := stage.Base.Get(namespaceAddress).Name()
 		details = append(details, label+" depends on schema "+catalog.DependencyIdentifier(namespace))
-		stage.SchemaCascadeNames = append(stage.SchemaCascadeNames, "drop cascades to "+label)
+		stage.Drop.SchemaCascadeNames = append(stage.Drop.SchemaCascadeNames, "drop cascades to "+label)
 		for _, edge := range edges {
 			root := edge.Root == d.Address()
 			if extension, ok := d.(*catalog.Extension); ok {
 				root = root || slices.Contains(extension.Members[:], edge.Root)
 			}
 			if root && !edge.Automatic {
-				details = append(details, edge.Label+" depends on "+stored.DependencyObject(stage.Base, edge.Target, stage.DependencyPath))
+				details = append(details, edge.Label+" depends on "+stored.DependencyObject(stage.Base, edge.Target, stage.Drop.DependencyPath))
 			}
 		}
 	}

@@ -65,7 +65,7 @@ func (provider *DropProvider) ColumnDependencies(target ids.ObjectAddress, mode 
 	// operation notices in its incumbent per-action replay, not another channel.
 	var names []string
 	if provider.Stage != nil {
-		names = provider.Stage.DropCascadeNames[start:]
+		names = provider.Stage.Drop.CascadeNames[start:]
 	} else {
 		for _, effect := range provider.Prepared.Effects()[start:] {
 			if effect.Notice != "" {
@@ -108,7 +108,7 @@ func (provider *DropProvider) expressionDependencies(roots []ids.ObjectAddress, 
 	if err != nil {
 		return err
 	}
-	if provider.Stage != nil && len(provider.Stage.selectedDropRoots) != 0 && !provider.Stage.selectedDropsApplied {
+	if provider.Stage != nil && len(provider.Stage.Drop.selectedRoots) != 0 && !provider.Stage.Drop.selectedApplied {
 		if err = provider.Stage.ApplySelectedDropRoots(plan); err != nil {
 			return err
 		}

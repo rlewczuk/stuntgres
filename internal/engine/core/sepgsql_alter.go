@@ -12,7 +12,7 @@ import (
 // Like its stage, it supports both locked and detached producers; it takes no
 // engine mutex and refreshes the physical MAC phase through sepgsqlView.
 func (s *CatalogStage) SepgsqlPostAlter(relation *catalog.Relation, address ids.ObjectAddress, internal bool) error {
-	if s.sepgsqlAuth.Sepgsql.Policy == nil || s.terminalCleanup || internal && address.SubID == 0 {
+	if s.sepgsqlAuth.Sepgsql.Policy == nil || s.Drop.terminalCleanup || internal && address.SubID == 0 {
 		return nil
 	}
 	auth, err := s.sepgsqlView()
@@ -56,7 +56,7 @@ func (s *CatalogStage) SepgsqlPostAlter(relation *catalog.Relation, address ids.
 // SepgsqlPostCreateColumn belongs to the actual new-slot owner; an inherited
 // merge or unchanged descriptor does not manufacture a column-create event.
 func (s *CatalogStage) SepgsqlPostCreateColumn(relation *catalog.Relation, sub int32) error {
-	if s.sepgsqlAuth.Sepgsql.Policy == nil || s.terminalCleanup {
+	if s.sepgsqlAuth.Sepgsql.Policy == nil || s.Drop.terminalCleanup {
 		return nil
 	}
 	auth, err := s.sepgsqlView()
@@ -84,7 +84,7 @@ func (s *CatalogStage) SepgsqlPostCreateColumn(relation *catalog.Relation, sub i
 // SepgsqlRelationNameChange belongs only to actual relation rename/move owners.
 // An index post-alter projects to its parent and returns before schema checks.
 func (s *CatalogStage) SepgsqlRelationNameChange(previous, next *catalog.Relation) error {
-	if s.sepgsqlAuth.Sepgsql.Policy == nil || s.terminalCleanup {
+	if s.sepgsqlAuth.Sepgsql.Policy == nil || s.Drop.terminalCleanup {
 		return nil
 	}
 	if previous == nil || next == nil || previous.Address() != next.Address() {

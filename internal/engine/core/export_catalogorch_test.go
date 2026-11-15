@@ -22,8 +22,8 @@ func SetStageInitialTables(x *CatalogStage, v map[ids.ObjectAddress]*storage.Rel
 	x.initialTables = v
 }
 
-// SetStageTerminalCleanup sets x.terminalCleanup.
-func SetStageTerminalCleanup(x *CatalogStage, v bool) { x.terminalCleanup = v }
+// SetStageTerminalCleanup sets x.Drop.terminalCleanup.
+func SetStageTerminalCleanup(x *CatalogStage, v bool) { x.Drop.terminalCleanup = v }
 
 // EngineCatalogAuthorityPreflightLocked calls x.catalogAuthorityPreflightLocked.
 func EngineCatalogAuthorityPreflightLocked(x *Engine, a *session.CatalogAuthority, c *session.Journal) error {

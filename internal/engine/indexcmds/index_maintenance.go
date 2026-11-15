@@ -69,7 +69,7 @@ func ExecuteIndexMaintenance(e *core.Engine, scope *core.StatementScope, stmt pa
 			e.DiscardCatalogStage(stage)
 			return core.Result{}, err
 		}
-		stage.DependencyPath = path
+		stage.Drop.DependencyPath = path
 	}
 	if err := index.StageMaintenance(tablecmds.TableHost{core.DDLHost{E: e, Op: scope.Op, CatalogStage: stage}}, g, stmt); err != nil {
 		e.Mu.Unlock()

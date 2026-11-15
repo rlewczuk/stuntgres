@@ -158,7 +158,7 @@ func (s *StatementScope) stageDiscardTemporary(closeCursors bool) error {
 	changes := s.PendingCatalog().Clone()
 	stage := e.BeginCatalogStage(base)
 	stage.AuthorizeLocked(auth, session)
-	stage.closesCursors = closeCursors
+	stage.Drop.closesCursors = closeCursors
 	for address := range owned {
 		stage.DomainBases = append(stage.DomainBases, base.MustNamespace(address))
 	}

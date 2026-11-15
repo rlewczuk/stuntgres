@@ -52,8 +52,8 @@ func TestRLSPolicyRegtypeCascadeRetirement(t *testing.T) {
 					if _, removed := stage.Removal(old.Address()); removed {
 						t.Fatal("policy owner became a retirement target")
 					}
-					if want := []string{"drop cascades to policy p on table t"}; !reflect.DeepEqual(stage.DropCascadeNames, want) {
-						t.Fatal("wrong captured notices", stage.DropCascadeNames)
+					if want := []string{"drop cascades to policy p on table t"}; !reflect.DeepEqual(stage.Drop.CascadeNames, want) {
+						t.Fatal("wrong captured notices", stage.Drop.CascadeNames)
 					}
 					view := e.StageRead(stage)
 					// Validation must still reject the unpruned old condition; the

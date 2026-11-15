@@ -266,7 +266,7 @@ func ExecuteSchema(e *core.Engine, scope *core.StatementScope, op *session.Opera
 	if err := drop.ApplyOwnedExpressionDependencies(dependencies); err != nil {
 		return core.Result{}, err
 	}
-	stage.SchemaCascadeNames = append(stage.SchemaCascadeNames, stage.DropCascadeNames...)
+	stage.Drop.SchemaCascadeNames = append(stage.Drop.SchemaCascadeNames, stage.Drop.CascadeNames...)
 	for a := range stage.Removals() {
 		if r, ok := stage.Base.Relation(a); ok && r.RelationKind == catalog.SequenceRelation {
 			if err := scope.AcquireSequence(e.Catalog.Domain.Ref(stage.Base.Epoch(), a), lock.AccessExclusive, true); err != nil {
@@ -302,7 +302,7 @@ func ExecuteSchema(e *core.Engine, scope *core.StatementScope, op *session.Opera
 			}
 		}
 		if cascade {
-			details := stage.SchemaCascadeNames
+			details := stage.Drop.SchemaCascadeNames
 			if len(details) > 0 {
 				message := details[0]
 				detail := ""

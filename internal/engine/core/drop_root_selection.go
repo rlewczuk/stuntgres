@@ -27,16 +27,16 @@ const (
 // deleting or projecting anything. Ordinary Remove/RemoveObject retain their
 // physical semantics; no reader is told this still-live root has disappeared.
 func (s *CatalogStage) SelectDropRoot(ref ids.ObjectRef, namespace bool) error {
-	if s == nil || s.Owner == nil || s.Lifecycle != CatalogOpen || s.Invalid != nil || s.selectedDropsApplied || ref.Address.SubID != 0 {
+	if s == nil || s.Owner == nil || s.Lifecycle != CatalogOpen || s.Invalid != nil || s.Drop.selectedApplied || ref.Address.SubID != 0 {
 		return fmt.Errorf("stuntgres: invalid DROP root selection")
 	}
 	if err := s.Owner.Catalog.ValidateObjectRefLocked(s.Base, ref); err != nil {
 		return err
 	}
-	if err := table.CheckRemovalLocked(s.Base, s.DependencyPath, ref, namespace); err != nil {
+	if err := table.CheckRemovalLocked(s.Base, s.Drop.DependencyPath, ref, namespace); err != nil {
 		return err
 	}
-	for _, selected := range s.selectedDropRoots {
+	for _, selected := range s.Drop.selectedRoots {
 		if selected.reference == ref {
 			if selected.namespace != namespace {
 				return ids.ErrCatalogReplaced
@@ -44,13 +44,13 @@ func (s *CatalogStage) SelectDropRoot(ref ids.ObjectRef, namespace bool) error {
 			return nil
 		}
 	}
-	s.selectedDropRoots = append(s.selectedDropRoots, selectedDropRoot{ref, namespace, s.Base.Get(ref.Address)})
+	s.Drop.selectedRoots = append(s.Drop.selectedRoots, selectedDropRoot{ref, namespace, s.Base.Get(ref.Address)})
 	return nil
 }
 
 func (s *CatalogStage) SelectedDropRoots() iter.Seq[ids.ObjectRef] {
 	return func(yield func(ids.ObjectRef) bool) {
-		for _, selected := range s.selectedDropRoots {
+		for _, selected := range s.Drop.selectedRoots {
 			if !yield(selected.reference) {
 				return
 			}
@@ -62,13 +62,13 @@ func (s *CatalogStage) SelectedDropRoots() iter.Seq[ids.ObjectRef] {
 // after the actual controller has initialized its complete captured source
 // cohort. Overlapping roots retain normal owned-removal lineage/idempotence.
 func (s *CatalogStage) ApplySelectedDropRoots(plan *DropDependencyPlan) error {
-	if s == nil || s.Owner == nil || s.Lifecycle != CatalogOpen || s.Invalid != nil || s.selectedDropsApplied || plan == nil || plan.stage != s || plan.provider.Stage != s || plan.consumed || plan.selected != len(s.selectedDropRoots) {
+	if s == nil || s.Owner == nil || s.Lifecycle != CatalogOpen || s.Invalid != nil || s.Drop.selectedApplied || plan == nil || plan.stage != s || plan.provider.Stage != s || plan.consumed || plan.selected != len(s.Drop.selectedRoots) {
 		return fmt.Errorf("stuntgres: invalid DROP root replay")
 	}
 	s.Owner.Mu.Lock()
 	defer s.Owner.Mu.Unlock()
-	s.selectedDropsApplied = true
-	for _, selected := range s.selectedDropRoots {
+	s.Drop.selectedApplied = true
+	for _, selected := range s.Drop.selectedRoots {
 		if s.Base.Get(selected.reference.Address) != selected.original {
 			return ids.ErrCatalogReplaced
 		}
@@ -80,16 +80,16 @@ func (s *CatalogStage) ApplySelectedDropRoots(plan *DropDependencyPlan) error {
 }
 
 func (p *DropProvider) selectedDropRootUnion(roots []ids.ObjectAddress) ([]ids.ObjectAddress, int) {
-	if p.Stage == nil || len(p.Stage.selectedDropRoots) == 0 {
+	if p.Stage == nil || len(p.Stage.Drop.selectedRoots) == 0 {
 		return roots, 0
 	}
-	count := len(p.Stage.selectedDropRoots)
+	count := len(p.Stage.Drop.selectedRoots)
 	seen := make(map[ids.ObjectAddress]bool, len(roots)+count)
 	for _, address := range roots {
 		seen[address] = true
 	}
 	original := true
-	for _, selected := range p.Stage.selectedDropRoots {
+	for _, selected := range p.Stage.Drop.selectedRoots {
 		address := selected.reference.Address
 		if seen[address] {
 			continue

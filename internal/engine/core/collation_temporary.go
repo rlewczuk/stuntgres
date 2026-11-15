@@ -148,8 +148,8 @@ func (e *Engine) removeTemporaryNamespaceCandidate(session *session.Session, bas
 		return false, err
 	}
 	stage = e.BeginCatalogStage(base)
-	stage.terminalCleanup = true
-	stage.dropCleanupOrigin = dropCleanupDrained
+	stage.Drop.terminalCleanup = true
+	stage.Drop.cleanupOrigin = dropCleanupDrained
 	defer e.DiscardCatalogStage(stage)
 	for _, ns := range namespaces {
 		if ns.Temporary != token {

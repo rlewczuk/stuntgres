@@ -42,7 +42,7 @@ func ExecuteOwned(e *core.Engine, scope *core.StatementScope, stmt parser.Statem
 	}
 	reassign, sources, mode, roots, primaryRoot := plan.Reassign, plan.Sources, plan.Mode, plan.Roots, plan.PrimaryRoot
 	stage := core.OwnershipStage(e, auth, scope.Op)
-	stage.DependencyPath, _ = core.ReferencePath(auth)
+	stage.Drop.DependencyPath, _ = core.ReferencePath(auth)
 	if !reassign {
 		for _, address := range roots {
 			stage.MarkDrop(address, catalog.DropProvenance{Original: true})
@@ -110,7 +110,7 @@ func ExecuteOwned(e *core.Engine, scope *core.StatementScope, stmt parser.Statem
 		e.DiscardCatalogStage(stage)
 		auth, plan = fresh, current
 		stage = core.OwnershipStage(e, auth, scope.Op)
-		stage.DependencyPath, _ = core.ReferencePath(auth)
+		stage.Drop.DependencyPath, _ = core.ReferencePath(auth)
 		if !reassign {
 			for _, address := range roots {
 				stage.MarkDrop(address, catalog.DropProvenance{Original: true})
@@ -180,7 +180,7 @@ func ExecuteOwned(e *core.Engine, scope *core.StatementScope, stmt parser.Statem
 		if failure != nil {
 			primary := ""
 			if primaryRoot != (ids.ObjectAddress{}) {
-				primary = stored.DependencyObject(stage.Base, primaryRoot, stage.DependencyPath)
+				primary = stored.DependencyObject(stage.Base, primaryRoot, stage.Drop.DependencyPath)
 			}
 			return core.Result{}, role.OwnedDependentsError(failure, primary)
 		}
@@ -222,11 +222,11 @@ func ExecuteOwned(e *core.Engine, scope *core.StatementScope, stmt parser.Statem
 		scope.ReplacementRead = false
 	}
 	result, err := core.PublishOwnership(e, scope, stage)
-	if err == nil && !reassign && mode == parser.DropCascade && len(stage.DropCascadeNames) > 0 {
-		message, detail := stage.DropCascadeNames[0], ""
-		if len(stage.DropCascadeNames) > 1 {
-			message = fmt.Sprintf("drop cascades to %d other objects", len(stage.DropCascadeNames))
-			detail = strings.Join(stage.DropCascadeNames, "\n")
+	if err == nil && !reassign && mode == parser.DropCascade && len(stage.Drop.CascadeNames) > 0 {
+		message, detail := stage.Drop.CascadeNames[0], ""
+		if len(stage.Drop.CascadeNames) > 1 {
+			message = fmt.Sprintf("drop cascades to %d other objects", len(stage.Drop.CascadeNames))
+			detail = strings.Join(stage.Drop.CascadeNames, "\n")
 		}
 		scope.Op.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: message, Detail: detail})
 	}

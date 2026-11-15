@@ -48,7 +48,7 @@ func StageDropProvider(ctx context.Context, stage *CatalogStage, scope *Statemen
 		// deliberately has no catalog stage to allocate or discard.
 		return &DropProvider{Ctx: ctx, Scope: scope, Changes: changes, project: project}
 	}
-	return &DropProvider{Base: stage.Base, Owner: stage.Owner, SearchPath: stage.DependencyPath, Stage: stage, Ctx: ctx, Scope: scope, Changes: changes, project: project}
+	return &DropProvider{Base: stage.Base, Owner: stage.Owner, SearchPath: stage.Drop.DependencyPath, Stage: stage, Ctx: ctx, Scope: scope, Changes: changes, project: project}
 }
 
 func (p *DropProvider) Replacement(address ids.ObjectAddress) catalog.Descriptor {
@@ -286,7 +286,7 @@ func (p *DropProvider) Notice(notice sqlstate.Error) {
 
 func (p *DropProvider) cascadeNotice(notice string) {
 	if p.Stage != nil {
-		p.Stage.DropCascadeNames = append(p.Stage.DropCascadeNames, notice)
+		p.Stage.Drop.CascadeNames = append(p.Stage.Drop.CascadeNames, notice)
 		return
 	}
 	p.Prepared.RecordEffect(table.DropEffect{Notice: notice})
@@ -294,14 +294,14 @@ func (p *DropProvider) cascadeNotice(notice string) {
 
 func (p *DropProvider) noticePosition() int {
 	if p.Stage != nil {
-		return len(p.Stage.DropCascadeNames)
+		return len(p.Stage.Drop.CascadeNames)
 	}
 	return p.Prepared.NoticePosition()
 }
 
 func (p *DropProvider) rewindNotices(position int) {
 	if p.Stage != nil {
-		p.Stage.DropCascadeNames = p.Stage.DropCascadeNames[:position]
+		p.Stage.Drop.CascadeNames = p.Stage.Drop.CascadeNames[:position]
 		return
 	}
 	p.Prepared.RewindNotices(position)
@@ -456,7 +456,7 @@ func (p *DropProvider) ProjectPreparedColumn(old, next *catalog.Relation) error 
 	e.Mu.Unlock()
 	nextGeneration := generation + 1
 	if generation == ^uint64(0) {
-		if !stage.terminalCleanup {
+		if !stage.Drop.terminalCleanup {
 			return fmt.Errorf("stuntgres: storage generation exhausted")
 		}
 		nextGeneration = generation
@@ -531,7 +531,7 @@ func (p *DropProvider) RemoveIndex(address ids.ObjectAddress) error {
 }
 
 func (p *DropProvider) TerminalCleanup() bool {
-	return p.Stage != nil && p.Stage.terminalCleanup
+	return p.Stage != nil && p.Stage.Drop.terminalCleanup
 }
 
 func (p *DropProvider) IndexLayout(address ids.ObjectAddress) (index.LayoutLineage, bool) {

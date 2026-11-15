@@ -77,6 +77,24 @@ const (
 	catalogDiscarded
 )
 
+// dropStage is the DROP and cleanup bookkeeping of a catalog stage: the roots
+// selected for removal, the cascade notice lines and the cleanup origin.
+type dropStage struct {
+	Roles              authorization.Read // Immutable identity input, never publication authority.
+	SchemaCascadeNames []string           // notice lines of a schema drop, printed before CascadeNames
+	CascadeNames       []string
+	DependencyPath     []ids.ObjectAddress
+	selectedRoots      []selectedDropRoot
+	selectedApplied    bool
+	// Physical retirement alone may saturate dependent descriptor/store/index
+	// counters; fresh identities and exact predecessor fences remain mandatory.
+	terminalCleanup bool
+	cleanupOrigin   dropCleanupOrigin // Explicit trusted host cleanup, never inferred from absent SQL grants.
+	// DISCARD ALL's staged closure owns CLOSE at its successful frontier.
+	// This exempts only cursor pins, never unfinished constraint events.
+	closesCursors bool
+}
+
 // CatalogStage is a private catalog change: the pure overlay it embeds plus
 // the publication coordination the engine owns (storage row shapes, index
 // candidates, domain validation, materialized replacement, role candidates).
@@ -104,7 +122,7 @@ type CatalogStage struct {
 	// Selected lifecycle stages retain their original admission only until the
 	// owning statement finishes, never in the completed transaction journal.
 	FinishAuthority *session.CatalogAuthority
-	DropRoles       authorization.Read // Immutable identity input, never publication authority.
+	Drop            dropStage
 	// A declaration callback has external effects and cannot be replayed by
 	// definition-lock admission if its captured authority becomes stale.
 	RoutineSettingNormalized bool
@@ -116,22 +134,10 @@ type CatalogStage struct {
 	DatabaseAuthority        catalog.Descriptor
 	// Optional DROP OWNED membership deletions join this publication, not a
 	// separate role installation. Every other catalog caller leaves it nil.
-	RoleCandidateRecord  *access.RoleRecord
-	SchemaCascadeNames   []string
-	DropCascadeNames     []string
-	DependencyPath       []ids.ObjectAddress
-	DomainTargets        []ids.ObjectAddress
-	selectedDropRoots    []selectedDropRoot
-	selectedDropsApplied bool
-	DomainBases          []catalog.Descriptor
-	domainAlter          *typedef.DomainAlterStage
-	// Physical retirement alone may saturate dependent descriptor/store/index
-	// counters; fresh identities and exact predecessor fences remain mandatory.
-	terminalCleanup   bool
-	dropCleanupOrigin dropCleanupOrigin // Explicit trusted host cleanup, never inferred from absent SQL grants.
-	// DISCARD ALL's staged closure owns CLOSE at its successful frontier.
-	// This exempts only cursor pins, never unfinished constraint events.
-	closesCursors bool
+	RoleCandidateRecord *access.RoleRecord
+	DomainTargets       []ids.ObjectAddress
+	DomainBases         []catalog.Descriptor
+	domainAlter         *typedef.DomainAlterStage
 	// New query-derived tables carry private initial storage, never replacements
 	// of live storage. Publication installs the definition and data together.
 	initialTables     map[ids.ObjectAddress]*storage.Relation
@@ -185,7 +191,7 @@ func (s *CatalogStage) AdmitDDLNoop(tag string, address ids.ObjectAddress) {
 // overflow boundary; terminal replacements still have fresh identity.
 func (s *CatalogStage) cascadeMetadataRevision(revision ids.DefinitionRevision) (ids.DefinitionRevision, error) {
 	if revision == ids.DefinitionRevision(^uint64(0)) {
-		if s.terminalCleanup {
+		if s.Drop.terminalCleanup {
 			return revision, nil
 		}
 		return 0, fmt.Errorf("stuntgres: definition revision exhausted")
@@ -213,7 +219,7 @@ func (s *CatalogStage) AuthorizeLocked(auth AuthorizationView, session *session.
 	s.AuthSession, s.AuthRevision, s.RoleRevision = session, auth.Revision, auth.RoleRecord.Revision
 	s.sepgsqlAuth = auth.View
 	s.statement = auth.Statement
-	s.DropRoles = auth.Roles
+	s.Drop.Roles = auth.Roles
 	s.DatabaseAuthority = auth.Catalog.Get(auth.Owner.DatabaseAddress())
 	s.DatabasePredecessor = auth.DatabasePredecessor
 }
@@ -272,7 +278,7 @@ func (s *CatalogStage) AlterRelation(ctx context.Context, ref ids.ObjectRef, d *
 	}
 	old, ok := s.Base.Relation(ref.Address)
 	validRevision := ok && d != nil && old.Revision() != ids.DefinitionRevision(^uint64(0)) && d.Revision() == old.Revision()+1
-	if s.terminalCleanup && ok && old.Revision() == ids.DefinitionRevision(^uint64(0)) {
+	if s.Drop.terminalCleanup && ok && old.Revision() == ids.DefinitionRevision(^uint64(0)) {
 		validRevision = d != nil && d != old && d.Revision() == old.Revision()
 	}
 	if !ok || ref.Address.SubID != 0 || d == nil || d.Address() != old.Address() || d.Namespace() != old.Namespace() || d.Name() != old.Name() || !validRevision || original == nil || replacement == nil || e.StageStorageLocked(s, ref.Address) != original {
@@ -1042,7 +1048,7 @@ func (e *Engine) capturePublishInputsLocked(op *session.Operation, scope *Statem
 	if !s.AccessMethodsCurrent(e.Catalog.Read(current)) {
 		return catalogPublishInputs{}, catalog.Conflict{}
 	}
-	if !s.DomainBasesCurrent(current, s.DomainBases, s.terminalCleanup) {
+	if !s.DomainBasesCurrent(current, s.DomainBases, s.Drop.terminalCleanup) {
 		return catalogPublishInputs{}, catalog.Conflict{}
 	}
 	for _, source := range s.definitionSources {

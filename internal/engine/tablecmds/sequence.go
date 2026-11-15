@@ -460,7 +460,7 @@ func dropSequences(e *core.Engine, scope *core.StatementScope, s *parser.DropSeq
 	checkStage := e.BeginCatalogStage(auth.Catalog)
 	checkStage.AuthorizeLocked(auth, scope.Op.Session)
 	defer e.DiscardCatalogStage(checkStage)
-	checkStage.DependencyPath, err = core.ReferencePath(auth)
+	checkStage.Drop.DependencyPath, err = core.ReferencePath(auth)
 	if err != nil {
 		e.Mu.Unlock()
 		return core.Result{}, err
@@ -491,7 +491,7 @@ func dropSequences(e *core.Engine, scope *core.StatementScope, s *parser.DropSeq
 	if err := changes.MergeCandidate(e.Catalog.State, auth.Catalog.State(), &checkStage.Candidate); err != nil {
 		return core.Result{}, err
 	}
-	cascade := checkStage.DropCascadeNames
+	cascade := checkStage.Drop.CascadeNames
 	for _, ref := range refs {
 		d, ok := auth.Catalog.Relation(ref.Address)
 		if !ok {

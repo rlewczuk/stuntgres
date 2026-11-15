@@ -108,7 +108,7 @@ func (r *alterTableRun) candidateExpression(actionIndex int, action parser.Alter
 func (r *alterTableRun) candidateDropColumn(actionIndex int, action parser.AlterTableAction) (added table.AddedColumn, err error) {
 	if _, exists := r.next.Index[action.Column.Text]; exists {
 		r.stage = authorizedStage(r.e, r.stage, r.auth, r.op.Session)
-		r.stage.DependencyPath = r.columnDropPath
+		r.stage.Drop.DependencyPath = r.columnDropPath
 	}
 	r.next, err = DropColumnCandidate(r.scope, r.stage, r.next, r.ref, action, r.changes)
 	return added, err

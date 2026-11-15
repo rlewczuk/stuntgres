@@ -174,7 +174,7 @@ func consumePreparedDrop(scope *core.StatementScope, stage *core.CatalogStage, p
 			}
 			stage.DropRecords = append(stage.DropRecords, effect.Dropped...)
 		case effect.Notice != "":
-			stage.DropCascadeNames = append(stage.DropCascadeNames, effect.Notice)
+			stage.Drop.CascadeNames = append(stage.Drop.CascadeNames, effect.Notice)
 		case effect.Missing != nil:
 			scope.Op.EmitNotice(session.LevelNotice, *effect.Missing)
 		case effect.RowType != (ids.ObjectAddress{}):

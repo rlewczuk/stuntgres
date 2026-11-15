@@ -198,7 +198,7 @@ func (h DDLHost) DropTarget(address ids.ObjectAddress) {
 
 func (h DDLHost) RecordDependencyPath(a ddl.Authority) error {
 	var err error
-	h.CatalogStage.DependencyPath, err = ReferencePath(DDLAuthorityOf(a))
+	h.CatalogStage.Drop.DependencyPath, err = ReferencePath(DDLAuthorityOf(a))
 	return err
 }
 

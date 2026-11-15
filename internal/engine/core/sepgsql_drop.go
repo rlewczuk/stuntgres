@@ -9,7 +9,7 @@ import (
 // after ordinary dependency/RESTRICT admission and before retiring its labels.
 // Capturing an immutable preparation stores no MAC grants or client subject.
 func (p *DropProvider) SepgsqlColumnRetirement(previous, next *catalog.Relation) error {
-	if p.Stage == nil || p.InternalRemoval || p.Owner.Sepgsql == nil || p.Stage.terminalCleanup {
+	if p.Stage == nil || p.InternalRemoval || p.Owner.Sepgsql == nil || p.Stage.Drop.terminalCleanup {
 		return nil
 	}
 	for _, attribute := range previous.Attributes {

@@ -340,7 +340,7 @@ func AlterTableAndUnlock(e *core.Engine, scope *core.StatementScope, op *session
 		err = r.e.FinishAlterValidation(r.scope, phase)
 	}
 	if err == nil {
-		view.EmitCascade(r.op, r.stage.DropCascadeNames)
+		view.EmitCascade(r.op, r.stage.Drop.CascadeNames)
 	}
 	return result, err
 }

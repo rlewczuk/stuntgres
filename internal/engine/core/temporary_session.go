@@ -207,8 +207,8 @@ func (e *Engine) endTemporarySession(s *session.Session) error {
 			return err
 		}
 		stage := e.BeginCatalogStage(base)
-		stage.terminalCleanup = true
-		stage.dropCleanupOrigin = dropCleanupDrained
+		stage.Drop.terminalCleanup = true
+		stage.Drop.cleanupOrigin = dropCleanupDrained
 		drop := StageDropProvider(context.Background(), stage, nil, nil, nil)
 		dependencies, err := drop.PrepareExpressionDependencies(targets, parser.DropCascade, ids.ObjectAddress{})
 		if err != nil {

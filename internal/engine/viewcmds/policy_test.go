@@ -305,8 +305,8 @@ func TestRLSPolicyDependencyClosure(t *testing.T) {
 			if !ok || len(survivor.Security.Policies) != 0 || len(attached.Security.Policies) != 1 {
 				t.Fatal("cascade failed to prune only the staged policy")
 			}
-			if strings.Join(stage.DropCascadeNames, "\n") != "drop cascades to "+strings.ReplaceAll(want, "\n", "\ndrop cascades to ") {
-				t.Fatal("cascade lost mixed closure notices", stage.DropCascadeNames)
+			if strings.Join(stage.Drop.CascadeNames, "\n") != "drop cascades to "+strings.ReplaceAll(want, "\n", "\ndrop cascades to ") {
+				t.Fatal("cascade lost mixed closure notices", stage.Drop.CascadeNames)
 			}
 		})
 	}

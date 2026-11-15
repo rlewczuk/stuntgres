@@ -92,7 +92,7 @@ func (p *DropProvider) captureDropped(address ids.ObjectAddress, descriptor cata
 	}
 	roles := p.dropRoles
 	if p.Stage != nil {
-		roles = p.Stage.DropRoles
+		roles = p.Stage.Drop.Roles
 	} else if p.Scope != nil {
 		roles = p.Scope.Inquiry.commentRoles
 	}

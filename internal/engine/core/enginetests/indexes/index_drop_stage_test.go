@@ -67,11 +67,11 @@ func partitionProjectionStage(t *testing.T, interested bool, tag string, definit
 	}
 	stage := e.BeginCatalogStage(auth.Catalog)
 	stage.AuthorizeLocked(auth, op.Session)
-	stage.DependencyPath = path
+	stage.Drop.DependencyPath = path
 	scope.CatalogAuthority = auth.CatalogAuthorityLocked(ids.ObjectRef{}, nil)
 	e.Mu.Unlock()
 	t.Cleanup(func() { e.DiscardCatalogStage(stage) })
-	if !reflect.DeepEqual(stage.DropRoles, auth.Roles) || !slices.Equal(stage.DependencyPath, path) {
+	if !reflect.DeepEqual(stage.Drop.Roles, auth.Roles) || !slices.Equal(stage.Drop.DependencyPath, path) {
 		t.Fatal("stage did not retain admitted identity inputs")
 	}
 	return e, op, scope, stage

@@ -36,5 +36,5 @@ func (h SchemaHost) StageSchemaDependents(a ddl.Authority, schemas []*catalog.Na
 }
 
 func (h SchemaHost) AddCascadeNotice(line string) {
-	h.CatalogStage.SchemaCascadeNames = append(h.CatalogStage.SchemaCascadeNames, line)
+	h.CatalogStage.Drop.SchemaCascadeNames = append(h.CatalogStage.Drop.SchemaCascadeNames, line)
 }

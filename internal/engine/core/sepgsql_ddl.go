@@ -114,7 +114,7 @@ func (e *Engine) SepgsqlPostCreateSequenceLocked(scope *StatementScope, auth Aut
 }
 
 func (s *CatalogStage) sepgsqlCreate(d catalog.Descriptor) error {
-	if s.sepgsqlAuth.Sepgsql.Policy == nil || s.terminalCleanup {
+	if s.sepgsqlAuth.Sepgsql.Policy == nil || s.Drop.terminalCleanup {
 		return nil
 	}
 	auth, err := s.sepgsqlView()
@@ -215,7 +215,7 @@ func (s *CatalogStage) sepgsqlCreateColumn(auth access.View, relation *catalog.R
 	return nil
 }
 func (s *CatalogStage) sepgsqlReplace(previous, next catalog.Descriptor) error {
-	if s.sepgsqlAuth.Sepgsql.Policy == nil || s.terminalCleanup || s.statement == nil || previous == nil {
+	if s.sepgsqlAuth.Sepgsql.Policy == nil || s.Drop.terminalCleanup || s.statement == nil || previous == nil {
 		return nil
 	}
 	if _, relation := previous.(*catalog.Relation); relation {
@@ -264,7 +264,7 @@ func (s *CatalogStage) sepgsqlReplace(previous, next catalog.Descriptor) error {
 // SepgsqlDropDescriptor consumes an execution-owned semantic decision before
 // its physical retirement. Pure immutable preparation carries no MAC grants.
 func (p *DropProvider) SepgsqlDropDescriptor(d catalog.Descriptor, internal bool) error {
-	if internal || p.Stage == nil || p.Owner.Sepgsql == nil || p.Stage.terminalCleanup {
+	if internal || p.Stage == nil || p.Owner.Sepgsql == nil || p.Stage.Drop.terminalCleanup {
 		return nil
 	}
 	if d == nil {
@@ -280,7 +280,7 @@ func (p *DropProvider) SepgsqlDropDescriptor(d catalog.Descriptor, internal bool
 	return err
 }
 func (p *DropProvider) sepgsqlDropConsent(d catalog.Descriptor, internal bool) error {
-	if internal || p.Stage == nil || p.Owner.Sepgsql == nil || p.Stage.terminalCleanup {
+	if internal || p.Stage == nil || p.Owner.Sepgsql == nil || p.Stage.Drop.terminalCleanup {
 		return nil
 	}
 	auth, err := p.Stage.sepgsqlView()

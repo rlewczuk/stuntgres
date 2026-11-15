@@ -198,7 +198,7 @@ func TestOperatorFamilyPreflight(t *testing.T) {
 		if err == nil || err.Error() != "stuntgres: foreign or stale authorization object" {
 			t.Fatalf("dependency-path error = %#v", err)
 		}
-		if stage.DependencyPath != nil {
+		if stage.Drop.DependencyPath != nil {
 			t.Fatal("failed path resolution recorded a successful path")
 		}
 		unchanged()
@@ -222,8 +222,8 @@ func TestOperatorFamilyPreflight(t *testing.T) {
 			t.Fatalf("closure error = %#v, want original context.Canceled", err)
 		}
 		wantPath := []ids.ObjectAddress{{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}, {ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}}
-		if !slices.Equal(stage.DependencyPath, wantPath) {
-			t.Fatalf("closure did not retain the actual diagnostic path: %v", stage.DependencyPath)
+		if !slices.Equal(stage.Drop.DependencyPath, wantPath) {
+			t.Fatalf("closure did not retain the actual diagnostic path: %v", stage.Drop.DependencyPath)
 		}
 		unchanged()
 	})

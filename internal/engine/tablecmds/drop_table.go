@@ -99,7 +99,7 @@ func DropTableAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.
 		e.DiscardCatalogStage(stage)
 		return core.Result{}, err
 	}
-	stage.DependencyPath = path
+	stage.Drop.DependencyPath = path
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)
 	for _, ref := range refs {
@@ -140,7 +140,7 @@ func DropTableAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.
 			return core.Result{}, err
 		}
 		scope.Owner.AccessedTemporary = true
-		view.EmitCascade(op, stage.DropCascadeNames)
+		view.EmitCascade(op, stage.Drop.CascadeNames)
 		for _, notice := range notices {
 			op.EmitNotice(session.LevelNotice, notice)
 		}
@@ -151,7 +151,7 @@ func DropTableAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.
 		return core.Result{}, err
 	}
 	scope.CompleteUtility()
-	view.EmitCascade(op, append(stage.SchemaCascadeNames, stage.DropCascadeNames...))
+	view.EmitCascade(op, append(stage.Drop.SchemaCascadeNames, stage.Drop.CascadeNames...))
 	for _, notice := range notices {
 		op.EmitNotice(session.LevelNotice, notice)
 	}

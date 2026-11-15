@@ -178,7 +178,7 @@ func alterInheritanceAndUnlock(e *core.Engine, scope *core.StatementScope, op *s
 	if err := e.FinishAlterValidation(scope, phase); err != nil {
 		return core.Result{}, err
 	}
-	view.EmitCascade(op, stage.DropCascadeNames)
+	view.EmitCascade(op, stage.Drop.CascadeNames)
 	return core.Result{}, nil
 }
 

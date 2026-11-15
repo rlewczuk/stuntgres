@@ -38,7 +38,7 @@ func TestDropReaderSeam(t *testing.T) {
 	stage := e.BeginCatalogStage(read)
 	defer e.DiscardCatalogStage(stage)
 	path := []ids.ObjectAddress{{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}}
-	stage.DependencyPath = path
+	stage.Drop.DependencyPath = path
 	var staged view.DropReader = core.StageDropProvider(context.Background(), stage, nil, nil, nil)
 	if input, ok := staged.DefinitionInput().(core.StageDefinitionReader); !ok || core.StageDefinitionReaderStage(&input) != stage {
 		t.Fatalf("staged DefinitionInput = %T, want the stage reader", staged.DefinitionInput())
@@ -128,8 +128,8 @@ func TestDropCapturedOwnedPhases(t *testing.T) {
 				}
 				notices = []string{"drop cascades to view retiring_dependent"}
 			}
-			if !slices.Equal(stage.DropCascadeNames, notices) {
-				t.Fatal("primary/secondary phases duplicated or lost notices", stage.DropCascadeNames, notices)
+			if !slices.Equal(stage.Drop.CascadeNames, notices) {
+				t.Fatal("primary/secondary phases duplicated or lost notices", stage.Drop.CascadeNames, notices)
 			}
 			if err := drop.ApplyOwnedExpressionDependencies(plan); err != ids.ErrCatalogReplaced {
 				t.Fatal("owned phase was not consumed exactly once", err)

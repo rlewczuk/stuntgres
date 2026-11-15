@@ -22,7 +22,7 @@ func executePartitionConstraintDropAndUnlock(e *core.Engine, scope *core.Stateme
 		e.DiscardCatalogStage(stage)
 		return core.Result{}, err
 	}
-	stage.DependencyPath = path
+	stage.Drop.DependencyPath = path
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)
 	for _, action := range syntax.Actions {

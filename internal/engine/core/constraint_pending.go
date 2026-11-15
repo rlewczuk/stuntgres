@@ -47,7 +47,7 @@ func (s *StatementScope) CheckPendingRelationDrops(stage *CatalogStage) error {
 		if !ok || relation.RelationKind != catalog.TableRelation && relation.RelationKind != catalog.PartitionedRelation {
 			continue
 		}
-		if !stage.closesCursors {
+		if !stage.Drop.closesCursors {
 			if err := s.relationCursorPreflight(stage.Base, address, "DROP TABLE"); err != nil {
 				return err
 			}
