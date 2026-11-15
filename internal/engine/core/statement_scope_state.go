@@ -128,11 +128,32 @@ type lexicalState struct {
 	MaterializedSlot *view.MaterializedRefreshScope // Lexical admission; routine activation restores exact identity.
 }
 
+// pendingState is the pending state of the statement scope: the unpublished
+// effects, other than rows, that a PL/pgSQL exception checkpoint saves
+// (checkpointPending), a rollback to it restores and a PL transaction segment
+// boundary clears. Data only: it declares no methods.
+type pendingState struct {
+	Catalog             *session.Journal
+	CatalogAuthority    *session.CatalogAuthority
+	ProjectedRoots      bool                          // Stage owns complete private roots, not append-only suffixes.
+	alterNames          map[ids.NameKey]ids.ObjectRef // Phased ALTER claims acquired only at Finish.
+	multiEvents         []lock.MultiEvent
+	notificationActions []session.NotificationAction
+	notificationEvents  []session.Notification
+	logicalChanges      []logical.Change // Captured in write order; follows notificationEvents.
+	afterTriggers       *afterTriggerState
+	DropsSlot           StatementSlot
+	ForeignKeysSlot     *table.ForeignKeyCreation
+	foreignActionsSlot  *dml.ForeignActionScope
+	indexesSlot         *index.Scope
+}
+
 // StatementScope serializes one session's statement, from parsing through Finish.
 // Binding uses current resolution metadata; data consumers explicitly acquire a
 // policy-selected committed view. Writes stage effects here, never in storage.
 type StatementScope struct {
 	lexicalState
+	pendingState
 	explain                         *explainExecution
 	explainAdmission                *explainAdmission
 	aggregateGateOnce               sync.Once
@@ -153,10 +174,6 @@ type StatementScope struct {
 	catalogKeep                     *catalogrt.KeepQuery  // Current occurrence-owned root during metadata admission or SELECT capture.
 	rlsImportWaits                  uint64                // Scope-monotonic actual policy-source waits, never row work.
 	Stage                           WriteStage
-	alterNames                      map[ids.NameKey]ids.ObjectRef // Phased ALTER claims acquired only at Finish.
-	notificationActions             []session.NotificationAction
-	notificationEvents              []session.Notification
-	logicalChanges                  []logical.Change // Captured in write order; follows notificationEvents.
 	logicalRelations                logicalRelationCache
 	topLevel                        bool // Admitted client statement: its error is PostgreSQL's top-level ERROR.
 	Finished                        bool
@@ -173,7 +190,6 @@ type StatementScope struct {
 	statsCommandOutcome             bool // Once-only control/pre-owner completion authority.
 	ReplacementRead                 bool
 	LockTicket                      *lock.Ticket
-	multiEvents                     []lock.MultiEvent
 	tupleAdmissions                 map[tupleIdentity]lock.Resource
 	TxRef                           ids.TxRef
 	CommandID                       ids.CommandID
@@ -202,23 +218,15 @@ type StatementScope struct {
 	plExecutingPortal               *protocolPortal        // Current CALL/DO portal survives its own internal boundaries.
 	routineLive                     *routineLive
 	expressionLive                  *plExpressionLive
-	effectCommand, effectSerial     uint64 // admission-private command event ownership; never rewound
-	afterTriggers                   *afterTriggerState
-	namedRelations                  []namedRelation // Balanced one-function invocation namespace, not command scratch.
-	deferAfterProducers             bool            // Lexical eager-CTE materialization boundary.
-	deferredAfterCommand            uint64          // Nested routine queries never borrow that boundary.
-	Catalog                         *session.Journal
+	effectCommand, effectSerial     uint64                                     // admission-private command event ownership; never rewound
+	namedRelations                  []namedRelation                            // Balanced one-function invocation namespace, not command scratch.
+	deferAfterProducers             bool                                       // Lexical eager-CTE materialization boundary.
+	deferredAfterCommand            uint64                                     // Nested routine queries never borrow that boundary.
 	foreignConstructions            map[ids.ObjectAddress]*ForeignConstruction // Statement-owned, never lexical routine scratch.
 	EventCommand                    *EventCommand                              // Borrowed lexical boundary; never publication authority.
-	CatalogAuthority                *session.CatalogAuthority
-	ProjectedRoots                  bool // Stage owns complete private roots, not append-only suffixes.
 	ForeignActionAuth               *AuthorizationView
 	Domains                         domainScope
-	DropsSlot                       StatementSlot
-	foreignActionsSlot              *dml.ForeignActionScope
-	ForeignKeysSlot                 *table.ForeignKeyCreation
 	viewCreationSlot                *view.CreationScope
-	indexesSlot                     *index.Scope
 	partitionsSlot                  *partition.Scope
 	foreignTablesSlot               *foreignTableScope
 }

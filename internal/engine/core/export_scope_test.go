@@ -137,7 +137,7 @@ type ScopeFields struct {
 
 // NewScope builds a StatementScope from f.
 func NewScope(f ScopeFields) *StatementScope {
-	return &StatementScope{Owner: f.Owner, Op: f.Op, notificationActions: f.NotificationActions, notificationEvents: f.NotificationEvents, lexicalState: lexicalState{Expected: f.Expected, largeObjectRead: f.LargeObjectRead, sqlRoutine: f.SQLRoutine}, statementStart: f.StatementStart, transactionStart: f.TransactionStart, activeSQLRoutineDepth: f.ActiveSQLRoutineDepth, Catalog: f.Catalog}
+	return &StatementScope{Owner: f.Owner, Op: f.Op, pendingState: pendingState{notificationActions: f.NotificationActions, notificationEvents: f.NotificationEvents, Catalog: f.Catalog}, lexicalState: lexicalState{Expected: f.Expected, largeObjectRead: f.LargeObjectRead, sqlRoutine: f.SQLRoutine}, statementStart: f.StatementStart, transactionStart: f.TransactionStart, activeSQLRoutineDepth: f.ActiveSQLRoutineDepth}
 }
 
 // ScopeLargeObjectRead returns x.largeObjectRead.

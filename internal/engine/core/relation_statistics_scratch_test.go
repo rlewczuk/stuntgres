@@ -24,7 +24,7 @@ func TestRelationStatisticsTruncateScratchOwnership(t *testing.T) {
 		change := journal.Statistics[address]
 		change.ImportedStorage = token
 		journal.Statistics[address] = change
-		s := &StatementScope{Catalog: journal, Owner: &session.TransactionOwner{}, lexicalState: lexicalState{truncateSlot: outer}}
+		s := &StatementScope{pendingState: pendingState{Catalog: journal}, Owner: &session.TransactionOwner{}, lexicalState: lexicalState{truncateSlot: outer}}
 		restore := s.ActivateSQLRoutine(nil, catalog.Read{})
 		if s.truncateSlot != nil || s.Catalog != journal {
 			t.Fatal("child inherited utility admission or lost live owner journal")

@@ -160,12 +160,7 @@ func (s *StatementScope) resetPLSegment() {
 	s.Stage.DiscardedHeaps = nil
 	s.Stage.Stats = nil
 	s.Stage.Replacing = false
-	s.Catalog, s.CatalogAuthority = nil, nil
-	s.ProjectedRoots = false
 	s.snap = snapshotState{targetAdmission: s.snap.targetAdmission}
-	s.notificationActions, s.notificationEvents = nil, nil
-	s.logicalChanges = nil
-	s.multiEvents, s.alterNames = nil, nil
 	s.tupleAdmissions = nil
 	s.routinePrograms, s.checkPrograms = nil, nil
 	s.sepgsqlObservations = nil
@@ -176,10 +171,9 @@ func (s *StatementScope) resetPLSegment() {
 	s.indexesSlot.EndStatement()
 	// Ordinary EndStatement retains timing for its current transaction. A
 	// procedural boundary instead discards the entire old incarnation's slot.
-	s.indexesSlot = nil
-	s.afterTriggers = nil
+	s.pendingState = pendingState{}
 	s.Inheritance.endStatement()
-	s.foreignActionsSlot, s.ForeignKeysSlot, s.DropsSlot, s.truncateSlot = nil, nil, nil, nil
+	s.truncateSlot = nil
 	s.foreignTablesSlot = nil
 	s.Completed, s.sessionCompleted = false, false
 	s.controlOutcome = controlOrdinary

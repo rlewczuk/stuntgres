@@ -10,12 +10,9 @@ import (
 	"stuntgres/internal/engine/dml"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
-	"stuntgres/internal/engine/lock"
-	"stuntgres/internal/engine/logical"
 	"stuntgres/internal/engine/proc"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/storage"
-	"stuntgres/internal/engine/table"
 	"stuntgres/internal/engine/view"
 	"stuntgres/internal/engine/visibility"
 )
@@ -24,38 +21,27 @@ import (
 // chronological savepoint stack. It does not own publication, snapshots or IDs.
 // Admission serializes it; provider callbacks below hold no publication mutex.
 type plExceptionCheckpoint struct {
-	scope                                       *StatementScope
-	owner                                       *session.TransactionOwner
-	serial                                      uint64
-	sepgsql                                     access.SepgsqlObservationMark
-	rows                                        map[ids.ObjectAddress][]storage.RowVersion
-	deletes                                     map[ids.ObjectAddress]*visibility.PrivateDeletes
-	discardedHeaps                              []session.HeapDiscard
-	replacing                                   bool
-	ownWrites                                   map[ids.ObjectAddress][]storage.RowVersion
-	ownDeletes                                  map[ids.ObjectAddress]*visibility.PrivateDeletes
-	catalog                                     *session.Journal
-	catalogAuthority                            *session.CatalogAuthority
-	alterNames                                  map[ids.NameKey]ids.ObjectRef
-	foreignConstructions                        map[ids.ObjectAddress]foreignConstructionCheckpoint
-	EventCommand                                *EventCommand
-	eventState                                  EventCommand
-	foreignActions                              *dml.ForeignActionScope
-	afterTriggers                               *afterTriggerState
-	indexes                                     *index.Scope
-	multiEvents                                 []lock.MultiEvent
-	notificationActions                         []session.NotificationAction
-	notificationEvents                          []session.Notification
-	logicalChanges                              []logical.Change
-	completed, sessionCompleted, ProjectedRoots bool
-	foreignModifications                        int
-	holdPromotions                              []*sqlCursor
-	truncate                                    *dml.TruncateScope
-	drops                                       StatementSlot
-	foreignKeys                                 *table.ForeignKeyCreation
-	viewCreation                                *view.CreationScope
-	materialized                                *view.MaterializedRefreshScope
-	disposed                                    bool
+	scope                       *StatementScope
+	owner                       *session.TransactionOwner
+	serial                      uint64
+	sepgsql                     access.SepgsqlObservationMark
+	rows                        map[ids.ObjectAddress][]storage.RowVersion
+	deletes                     map[ids.ObjectAddress]*visibility.PrivateDeletes
+	discardedHeaps              []session.HeapDiscard
+	replacing                   bool
+	ownWrites                   map[ids.ObjectAddress][]storage.RowVersion
+	ownDeletes                  map[ids.ObjectAddress]*visibility.PrivateDeletes
+	pending                     pendingState
+	foreignConstructions        map[ids.ObjectAddress]foreignConstructionCheckpoint
+	EventCommand                *EventCommand
+	eventState                  EventCommand
+	completed, sessionCompleted bool
+	foreignModifications        int
+	holdPromotions              []*sqlCursor
+	truncate                    *dml.TruncateScope
+	viewCreation                *view.CreationScope
+	materialized                *view.MaterializedRefreshScope
+	disposed                    bool
 }
 
 // A failed provider cleanup makes every enclosing block ineligible to catch:
@@ -115,6 +101,26 @@ func exceptionIndexes(scope *index.Scope) *index.Scope {
 	return &copy
 }
 
+// checkpointPending writes the exception checkpoint copy of p into c.
+// Lists and slots are cloned or capacity-fenced as before; the journal pointer
+// is kept as it is (BeginPLException fences the live journal).
+func checkpointPending(c, p *pendingState) {
+	*c = *p
+	c.foreignActionsSlot = exceptionForeignActions(p.foreignActionsSlot)
+	c.indexesSlot = exceptionIndexes(p.indexesSlot)
+	c.multiEvents = slices.Clone(p.multiEvents)
+	c.notificationActions = slices.Clone(p.notificationActions)
+	c.notificationEvents = slices.Clone(p.notificationEvents)
+	c.logicalChanges = p.logicalChanges[:len(p.logicalChanges):len(p.logicalChanges)]
+	c.afterTriggers = cloneAfterState(p.afterTriggers)
+	c.alterNames = maps.Clone(p.alterNames)
+	c.CatalogAuthority = p.CatalogAuthority.Clone()
+	if p.DropsSlot != nil {
+		c.DropsSlot = p.DropsSlot.CloneSlot()
+	}
+	c.ForeignKeysSlot = p.ForeignKeysSlot.Clone()
+}
+
 // BeginPLException captures an unnamed, statement-owned exception checkpoint.
 // The returned mark must be consumed once by EndPLException in LIFO order.
 func (s *StatementScope) BeginPLException() (*plExceptionCheckpoint, error) {
@@ -138,26 +144,20 @@ func (s *StatementScope) BeginPLException() (*plExceptionCheckpoint, error) {
 	if err := foreignSavepoint(t, s.Op.Context(), 0, mark.Serial); err != nil {
 		return nil, &proc.PLExceptionCleanupError{Primary: err, Cleanup: errors.New("exception mark acquisition failed")}
 	}
-	c := &plExceptionCheckpoint{scope: s, owner: t, serial: mark.Serial, rows: exceptionRows(s.Stage.Rows), deletes: exceptionDeletes(s.Stage.Deletes), replacing: s.Stage.Replacing,
-		ownWrites: exceptionRows(s.OwnWrites), ownDeletes: exceptionDeletes(s.OwnDeletes), catalog: s.Catalog, catalogAuthority: s.CatalogAuthority,
-		foreignActions: exceptionForeignActions(s.foreignActionsSlot), indexes: exceptionIndexes(s.indexesSlot), multiEvents: slices.Clone(s.multiEvents),
-		notificationActions: slices.Clone(s.notificationActions), notificationEvents: slices.Clone(s.notificationEvents), completed: s.Completed, sessionCompleted: s.sessionCompleted, ProjectedRoots: s.ProjectedRoots,
-		foreignModifications: len(s.foreignTablesOrZero().modifications)}
+	c := &plExceptionCheckpoint{scope: s, owner: t, serial: mark.Serial, rows: exceptionRows(s.Stage.Rows), deletes: exceptionDeletes(s.Stage.Deletes), replacing: s.Stage.Replacing, ownWrites: exceptionRows(s.OwnWrites), ownDeletes: exceptionDeletes(s.OwnDeletes), completed: s.Completed, sessionCompleted: s.sessionCompleted}
+	if slot := s.foreignTablesSlot; slot != nil {
+		c.foreignModifications = len(slot.modifications)
+	}
+	checkpointPending(&c.pending, &s.pendingState)
 	c.discardedHeaps = s.Stage.DiscardedHeaps[:len(s.Stage.DiscardedHeaps):len(s.Stage.DiscardedHeaps)]
-	c.logicalChanges = s.logicalChanges[:len(s.logicalChanges):len(s.logicalChanges)]
 	c.sepgsql = s.MarkSepgsqlObservations()
-	c.holdPromotions = slices.Clone(s.foreignTablesOrZero().holdPromotions)
-	c.afterTriggers = cloneAfterState(s.afterTriggers)
-	c.alterNames = maps.Clone(s.alterNames)
+	if slot := s.foreignTablesSlot; slot != nil {
+		c.holdPromotions = slices.Clone(slot.holdPromotions)
+	}
 	c.foreignConstructions = s.checkpointForeignConstructions()
 	c.EventCommand = s.EventCommand
 	c.eventState = s.EventCommand.cloneState()
-	c.catalogAuthority = s.CatalogAuthority.Clone()
 	c.truncate = s.truncateSlot.Clone()
-	if s.DropsSlot != nil {
-		c.drops = s.DropsSlot.CloneSlot()
-	}
-	c.foreignKeys = s.ForeignKeysSlot.Clone()
 	c.viewCreation = s.viewCreationSlot.Clone()
 	c.materialized = s.MaterializedSlot.Clone()
 	// A journal is COW at command boundaries. Fence an already-live statement
@@ -210,46 +210,46 @@ func (s *StatementScope) EndPLException(c *plExceptionCheckpoint, rollback bool,
 	if rollback {
 		e := s.Engine()
 		e.Mu.Lock()
-		keepJournal := c.catalog
+		keepJournal := c.pending.Catalog
 		if keepJournal == nil {
 			keepJournal = mark.Catalog
 		}
-		c.catalog = e.discardWritesLocked(s.TxRef, s.PendingCatalog(), s.Stage.Rows, c.rows, keepJournal, heapDiscardDifference(s.Stage.DiscardedHeaps, c.discardedHeaps))
+		c.pending.Catalog = e.discardWritesLocked(s.TxRef, s.PendingCatalog(), s.Stage.Rows, c.rows, keepJournal, heapDiscardDifference(s.Stage.DiscardedHeaps, c.discardedHeaps))
 		e.Mu.Unlock()
 		restoreSavepoint(t, mark, t.Session.Settings.PrepareSavepointRestore(mark.Settings))
-		retireStatsObjects(s.Engine(), t.Session, s.TxRef.Epoch(), false, s.Catalog, c.catalog, t.Catalog)
+		retireStatsObjects(s.Engine(), t.Session, s.TxRef.Epoch(), false, s.Catalog, c.pending.Catalog, t.Catalog)
 		s.Stage.Rows, s.Stage.Deletes, s.Stage.Replacing = c.rows, c.deletes, c.replacing
 		s.Stage.DiscardedHeaps = c.discardedHeaps
 		s.Stage.Stats = nil
 		s.OwnWrites, s.OwnDeletes = c.ownWrites, c.ownDeletes
-		s.Catalog, s.CatalogAuthority = c.catalog, c.catalogAuthority
+		s.Catalog, s.CatalogAuthority = c.pending.Catalog, c.pending.CatalogAuthority
 		s.RestoreSepgsqlObservations(c.sepgsql)
 		s.restoreForeignConstructions(c.foreignConstructions)
-		s.alterNames = c.alterNames
+		s.alterNames = c.pending.alterNames
 		s.EventCommand = c.EventCommand
 		if s.EventCommand != nil {
 			*s.EventCommand = c.eventState
 		}
-		if c.foreignActions != nil && s.foreignActionsSlot != nil {
-			*s.foreignActionsSlot = *c.foreignActions
+		if c.pending.foreignActionsSlot != nil && s.foreignActionsSlot != nil {
+			*s.foreignActionsSlot = *c.pending.foreignActionsSlot
 		} else {
-			s.foreignActionsSlot = c.foreignActions
+			s.foreignActionsSlot = c.pending.foreignActionsSlot
 		}
-		s.restoreAfter(c.afterTriggers)
-		if c.indexes != nil && s.indexesSlot != nil {
-			*s.indexesSlot = *c.indexes
+		s.restoreAfter(c.pending.afterTriggers)
+		if c.pending.indexesSlot != nil && s.indexesSlot != nil {
+			*s.indexesSlot = *c.pending.indexesSlot
 		} else {
-			s.indexesSlot = c.indexes
+			s.indexesSlot = c.pending.indexesSlot
 		}
-		s.truncateSlot, s.DropsSlot, s.ForeignKeysSlot = c.truncate, c.drops, c.foreignKeys
+		s.truncateSlot, s.DropsSlot, s.ForeignKeysSlot = c.truncate, c.pending.DropsSlot, c.pending.ForeignKeysSlot
 		s.viewCreationSlot, s.MaterializedSlot = c.viewCreation, c.materialized
 		if s.foreignTablesSlot != nil {
 			s.foreignTablesSlot.holdPromotions = c.holdPromotions
 		}
-		s.multiEvents = c.multiEvents
-		s.notificationActions, s.notificationEvents = c.notificationActions, c.notificationEvents
-		s.logicalChanges = c.logicalChanges
-		s.Completed, s.sessionCompleted, s.ProjectedRoots = c.completed, c.sessionCompleted, c.ProjectedRoots
+		s.multiEvents = c.pending.multiEvents
+		s.notificationActions, s.notificationEvents = c.pending.notificationActions, c.pending.notificationEvents
+		s.logicalChanges = c.pending.logicalChanges
+		s.Completed, s.sessionCompleted, s.ProjectedRoots = c.completed, c.sessionCompleted, c.pending.ProjectedRoots
 	}
 	if !rollback && cleanup == nil {
 		t.Stats.Release(n)

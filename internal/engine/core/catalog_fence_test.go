@@ -532,7 +532,7 @@ func TestTruncateReplayException(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if mark.catalog != parent || s.Transactions.Savepoints[len(s.Transactions.Savepoints)-1].StatementCatalog != parent {
+	if mark.pending.Catalog != parent || s.Transactions.Savepoints[len(s.Transactions.Savepoints)-1].StatementCatalog != parent {
 		t.Fatal("exception mark did not retain the actual enclosing journal")
 	}
 	if err := invoke(); err != nil {
