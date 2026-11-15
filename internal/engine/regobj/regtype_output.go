@@ -50,10 +50,10 @@ func captureRegtypeOutputValue(rows *exec.FinalRows, view catalog.Read, path []i
 }
 
 type TypeOutput struct {
-	View catalog.Read
-	Path []ids.ObjectAddress
+	Catalog catalog.Read
+	Path    []ids.ObjectAddress
 }
 
 func (r TypeOutput) FormatRegtype(id uint32) (string, error) {
-	return TypeSpelling(r.View, r.Path, ids.OID(id)), nil
+	return TypeSpelling(r.Catalog, r.Path, ids.OID(id)), nil
 }

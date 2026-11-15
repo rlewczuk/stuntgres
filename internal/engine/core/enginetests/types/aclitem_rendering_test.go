@@ -129,7 +129,7 @@ func TestACLItemRenderingAuthority(t *testing.T) {
 		if err != nil || strings.Count(text, "CAST(") != 2 {
 			t.Fatal("different-usage source cast stripped", text, err)
 		}
-		if _, err := (stored.Deparser{View: view}).Literal(context.Background(), literal); err == nil {
+		if _, err := (stored.Deparser{Catalog: view}).Literal(context.Background(), literal); err == nil {
 			t.Fatal("pg presentation accepted missing captured authority")
 		}
 	})

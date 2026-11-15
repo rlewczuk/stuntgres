@@ -6,10 +6,10 @@ import (
 )
 
 func (r *dependCollector) typ(d *catalog.Type) ([]DependEdge, error, bool) {
-	if r.runtime.Pinned(r.view, d.Address()) {
+	if r.runtime.Pinned(r.catalog, d.Address()) {
 		return nil, nil, false
 	}
-	if err := VisitTypeProcedureDependencies(r.ctx, r.view, d, func(address ids.ObjectAddress) bool {
+	if err := VisitTypeProcedureDependencies(r.ctx, r.catalog, d, func(address ids.ObjectAddress) bool {
 		r.add(d.Address(), address, 'n')
 		return true
 	}); err != nil {
@@ -19,7 +19,7 @@ func (r *dependCollector) typ(d *catalog.Type) ([]DependEdge, error, bool) {
 		r.add(d.Address(), ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(d.SQLType.Element().ID())}, 'i')
 	} else if d.OwningRelation != (ids.ObjectAddress{}) && !d.SQLType.IsComposite() {
 		r.add(d.Address(), d.OwningRelation, 'i')
-	} else if d.SQLType.IsComposite() && r.view.MustRelation(d.OwningRelation).RelationKind != catalog.CompositeRelation {
+	} else if d.SQLType.IsComposite() && r.catalog.MustRelation(d.OwningRelation).RelationKind != catalog.CompositeRelation {
 		r.add(d.Address(), d.OwningRelation, 'i')
 	} else {
 		r.add(d.Address(), d.Namespace(), 'n')
@@ -48,7 +48,7 @@ func (r *dependCollector) typ(d *catalog.Type) ([]DependEdge, error, bool) {
 			return nil, err, true
 		}
 		owner := ids.ObjectAddress{ClassID: 2606, ObjectID: check.OID}
-		refs, err := r.runtime.ExpressionReferences(r.ctx, r.view, check.Expression)
+		refs, err := r.runtime.ExpressionReferences(r.ctx, r.catalog, check.Expression)
 		if err != nil {
 			return nil, err, true
 		}

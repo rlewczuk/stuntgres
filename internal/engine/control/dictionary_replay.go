@@ -13,10 +13,10 @@ import (
 func (s *dumpScript) dictionaryProviderReplays() ([]providerReplay, error) {
 	providers := make([]providerReplay, 0, 5)
 	add := func(d *catalog.TSDictionary, original providerKey, owner authorization.PrincipalRef) error {
-		if err := (extension.CatalogProvider{Class: ids.TSDictionaryClassID}).Validate(s.CatalogView, d); err != nil {
+		if err := (extension.CatalogProvider{Class: ids.TSDictionaryClassID}).Validate(s.Catalog, d); err != nil {
 			return err
 		}
-		ns, ok := s.CatalogView.Namespace(d.Namespace())
+		ns, ok := s.Catalog.Namespace(d.Namespace())
 		if !ok {
 			return extension.InvalidProviderDescriptor()
 		}
@@ -38,22 +38,22 @@ func (s *dumpScript) dictionaryProviderReplays() ([]providerReplay, error) {
 		providers = append(providers, r)
 		return nil
 	}
-	if s.CatalogView.Owner() == nil || s.CatalogView.Owner().Principals == nil {
+	if s.Catalog.Owner() == nil || s.Catalog.Owner().Principals == nil {
 		return nil, extension.InvalidProviderDescriptor()
 	}
 	// Namespace replay runs first, so the initialized dictionary already follows
 	// its released namespace identity to that namespace's captured name. Its
 	// current namespace may differ if the dictionary itself was moved.
-	originalNS, ok := s.CatalogView.Namespace(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID})
+	originalNS, ok := s.Catalog.Namespace(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID})
 	if !ok {
 		return nil, extension.InvalidProviderDescriptor()
 	}
-	for _, descriptor := range s.CatalogView.Descriptors() {
+	for _, descriptor := range s.Catalog.Descriptors() {
 		dictionary, ok := descriptor.(*catalog.TSDictionary)
 		if !ok || !dictionary.Seeded() {
 			continue
 		}
-		if err := add(dictionary, providerKey{originalNS.Name(), dictionary.SeedName(), ""}, s.CatalogView.Owner().Principals.Principal(authorization.BootstrapPrincipalID)); err != nil {
+		if err := add(dictionary, providerKey{originalNS.Name(), dictionary.SeedName(), ""}, s.Catalog.Owner().Principals.Principal(authorization.BootstrapPrincipalID)); err != nil {
 			return nil, err
 		}
 	}

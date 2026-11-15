@@ -58,7 +58,7 @@ func Deparse(c *exec.Context, in DeparseInputs, signature functions.DeparseSigna
 			return sqltype.Value{}, err
 		}
 	}
-	renderer := stored.Deparser{View: view, Pretty: pretty, Path: in.Path,
+	renderer := stored.Deparser{Catalog: view, Pretty: pretty, Path: in.Path,
 		Output: in.Output, NonstandardStrings: in.NonstandardStrings, TemporaryOwner: in.TemporaryOwner}
 	switch signature {
 	case functions.DeparseTrigger, functions.DeparseTriggerPretty, functions.DeparseRule, functions.DeparseRulePretty:

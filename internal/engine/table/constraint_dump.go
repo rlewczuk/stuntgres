@@ -71,7 +71,7 @@ func (t *DumpRelation) EmitInvalidConstraints(ctx context.Context, catalogView c
 		if !f.NotValid {
 			continue
 		}
-		text, err := (stored.Deparser{View: catalogView}).ForeignKeyConstraintSQL(t.Descriptor, f)
+		text, err := (stored.Deparser{Catalog: catalogView}).ForeignKeyConstraintSQL(t.Descriptor, f)
 		if err != nil {
 			return err
 		}

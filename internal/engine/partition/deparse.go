@@ -48,7 +48,7 @@ func Deparse(c *exec.Context, in table.DeparseInputs, signature functions.Depars
 	if !ok {
 		return sqltype.Null(result), nil
 	}
-	r := stored.Deparser{View: in.Catalog, Relation: relation, Path: in.Path, Output: in.Output, NonstandardStrings: in.NonstandardStrings}
+	r := stored.Deparser{Catalog: in.Catalog, Relation: relation, Path: in.Path, Output: in.Output, NonstandardStrings: in.NonstandardStrings}
 	var text string
 	if signature == functions.DeparsePartitionKey {
 		text, err = deparseKey(c.Context, r, relation)

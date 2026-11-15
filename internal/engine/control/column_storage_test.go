@@ -18,12 +18,16 @@ func TestIndexColumnStorageTemporaryDump(t *testing.T) {
 	// graph. Late repairs must not look it up or emit its expression index.
 	relation := &catalog.Relation{ObjectAddress: fdwUnitAddress(ids.RelationClassID, 99002), ObjectNamespace: namespace.Address(), ObjectName: "temp_expression", RelationKind: catalog.IndexRelation, Columns: []catalog.Column{{Name: "expr"}}, Attributes: []int32{1}, SQLIndex: &catalog.IndexDefinition{Parent: fdwUnitAddress(ids.RelationClassID, 99003), Keys: []catalog.IndexKey{{}}}}
 	source.State.SetDescriptor(relation.Address(), relation)
-	script := &dumpScript{Capture: &Capture{CatalogView: source.CatalogView, OriginalCatalog: source.OriginalCatalog}}
+	script := &dumpScript{Capture: &Capture{Catalog: source.Catalog, OriginalCatalog: source.OriginalCatalog}}
 	var out bytes.Buffer
 	ctx := context.Background()
 	writer := &dumpWriter{ctx: ctx, dst: &out}
-	if err := emitDumpIndexStorage(ctx, script, writer); err != nil { t.Fatal(err) }
-	if out.Len() != 0 { t.Fatalf("temporary index emitted persistent repairs: %q", out.String()) }
+	if err := emitDumpIndexStorage(ctx, script, writer); err != nil {
+		t.Fatal(err)
+	}
+	if out.Len() != 0 {
+		t.Fatalf("temporary index emitted persistent repairs: %q", out.String())
+	}
 }
 
 // A singleton keeps its constructor label. Exact output excludes name-vacating
@@ -64,18 +68,18 @@ func TestIndexColumnStorageConstructorDump(t *testing.T) {
 				t.Fatal("missing tsvector provider")
 			}
 			parent := &catalog.Relation{
-				ObjectAddress: fdwUnitAddress(ids.RelationClassID, 99010),
+				ObjectAddress:   fdwUnitAddress(ids.RelationClassID, 99010),
 				ObjectNamespace: fdwUnitAddress(ids.NamespaceClassID, ids.PublicNamespaceOID),
-				ObjectName: "storage_sub", RelationKind: catalog.TableRelation,
-				Columns: []catalog.Column{{Name: "v", Usage: vector.Usage()}},
+				ObjectName:      "storage_sub", RelationKind: catalog.TableRelation,
+				Columns:    []catalog.Column{{Name: "v", Usage: vector.Usage()}},
 				Attributes: []int32{7},
 				ColumnMeta: catalog.ColumnMetadata{Storage: map[int32]catalog.ColumnStorage{7: {Compression: "p"}}},
 			}
 			relation := &catalog.Relation{
-				ObjectAddress: fdwUnitAddress(ids.RelationClassID, 99011),
+				ObjectAddress:   fdwUnitAddress(ids.RelationClassID, 99011),
 				ObjectNamespace: parent.Namespace(),
-				ObjectName: "storage_sub_idx", RelationKind: catalog.IndexRelation,
-				Columns: []catalog.Column{{Name: "v", Usage: vector.Usage()}},
+				ObjectName:      "storage_sub_idx", RelationKind: catalog.IndexRelation,
+				Columns:    []catalog.Column{{Name: "v", Usage: vector.Usage()}},
 				Attributes: []int32{1},
 				SQLIndex: &catalog.IndexDefinition{Parent: parent.Address(), Keys: []catalog.IndexKey{
 					{Attribute: 7, Class: sqltype.NewIndexClass(sqltype.IndexClassDefinition{Storage: tc.keyType})},
@@ -84,7 +88,7 @@ func TestIndexColumnStorageConstructorDump(t *testing.T) {
 			}
 			source.State.SetDescriptor(parent.Address(), parent)
 			source.State.SetDescriptor(relation.Address(), relation)
-			script := &dumpScript{Capture: &Capture{CatalogView: source.CatalogView, OriginalCatalog: source.OriginalCatalog}}
+			script := &dumpScript{Capture: &Capture{Catalog: source.Catalog, OriginalCatalog: source.OriginalCatalog}}
 			var out bytes.Buffer
 			ctx := context.Background()
 			writer := &dumpWriter{ctx: ctx, dst: &out}

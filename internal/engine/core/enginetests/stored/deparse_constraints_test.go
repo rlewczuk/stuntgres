@@ -104,7 +104,7 @@ func TestDeparseConstraintsPersistedFamilies(t *testing.T) {
 				if pretty {
 					want = tc.pretty
 				}
-				got, err := (stored.Deparser{View: view, Relation: d, Pretty: pretty, Path: scope.Inquiry.DeparsePath, Output: scope.Output, NonstandardStrings: op.NonstandardStrings}).SQL(context.Background(), node, stored.DeparseParent{})
+				got, err := (stored.Deparser{Catalog: view, Relation: d, Pretty: pretty, Path: scope.Inquiry.DeparsePath, Output: scope.Output, NonstandardStrings: op.NonstandardStrings}).SQL(context.Background(), node, stored.DeparseParent{})
 				if err != nil || got != want {
 					t.Fatalf("pretty=%t got %q, %v; want %q", pretty, got, err, want)
 				}
@@ -125,7 +125,7 @@ func TestDeparseConstraintsVolatileTreesDoNotExecute(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, pretty := range []bool{false, true} {
-		got, err := (stored.Deparser{View: view, Relation: d, Pretty: pretty, Path: []ids.ObjectAddress{{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}}}).SQL(context.Background(), d.Constraints.Check[0].Expression, stored.DeparseParent{})
+		got, err := (stored.Deparser{Catalog: view, Relation: d, Pretty: pretty, Path: []ids.ObjectAddress{{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}}}).SQL(context.Background(), d.Constraints.Check[0].Expression, stored.DeparseParent{})
 		want := "((nextval('s'::regclass) > 0) AND (random() > (0)::double precision))"
 		if pretty {
 			want = "nextval('s'::regclass) > 0 AND random() > 0::double precision"

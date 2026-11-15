@@ -50,7 +50,7 @@ func ExclusionDiagnostic(ctx context.Context, parent, index *catalog.Relation, k
 		if node != nil {
 			// Index-key syntax groups a top-level operator without imposing the
 			// fully parenthesized catalog renderer on casts inside functions.
-			labels[i], err = (stored.Deparser{View: catalog, Relation: parent, Pretty: true, Output: output}).SQL(ctx, node, stored.DeparseParent{Precedence: 6})
+			labels[i], err = (stored.Deparser{Catalog: catalog, Relation: parent, Pretty: true, Output: output}).SQL(ctx, node, stored.DeparseParent{Precedence: 6})
 		} else {
 			labels[i], err = stored.DeparseAttribute(parent, attribute)
 		}

@@ -17,10 +17,10 @@ import (
 // its source. Construction is metadata-only under admission; all proof work,
 // comparison/hash providers and parameter reads happen in Select, unlocked.
 type CapturedPruner struct {
-	view   catalog.Read
-	named  *catalog.Relation
-	source *exec.Source
-	mode   string
+	catalog catalog.Read
+	named   *catalog.Relation
+	source  *exec.Source
+	mode    string
 }
 
 func CapturePruner(view catalog.Read, named *catalog.Relation, source *exec.Source, mode string) {
@@ -33,7 +33,7 @@ func CapturePruner(view catalog.Read, named *catalog.Relation, source *exec.Sour
 	if source.Inheritance == nil && named.Membership == nil && len(named.Constraints.Check) == 0 && len(named.Constraints.NotNull) == 0 {
 		return
 	}
-	source.BranchPruner = &CapturedPruner{view: view, named: named, source: source, mode: mode}
+	source.BranchPruner = &CapturedPruner{catalog: view, named: named, source: source, mode: mode}
 }
 
 // mapped reuses the stored recipe mapper, replacing only captured physical
@@ -46,7 +46,7 @@ func (p *pruneProof) mapped(node expr.Expr, physical *catalog.Relation) (expr.Ex
 		return node, false, nil
 	}
 	valid := true
-	mapped, _, err := stored.RewriteViewExpression(p.view, node, physical, func(child expr.Expr) (expr.Expr, bool, error) {
+	mapped, _, err := stored.RewriteViewExpression(p.catalog, node, physical, func(child expr.Expr) (expr.Expr, bool, error) {
 		column, ok := child.(plan.ColumnExpr)
 		if !ok {
 			return child, false, nil
@@ -105,20 +105,20 @@ func (p *pruneProof) keyTerms(parent *catalog.Relation) ([32]int, error) {
 		result[i] = -1
 	}
 	for i, key := range parent.Partition.Keys {
-		class, ok := p.view.UniqueDefaultIndexClass(403, key.Usage.Type)
+		class, ok := p.catalog.UniqueDefaultIndexClass(403, key.Usage.Type)
 		if !ok {
 			continue
 		}
-		ordering, err := routine.BindIndexOrdering(p.view, key.Usage, class)
+		ordering, err := routine.BindIndexOrdering(p.catalog, key.Usage, class)
 		if err != nil {
 			continue
 		}
 		if parent.Partition.Strategy == parser.PartitionHash {
-			hashClass, ok := p.view.UniqueDefaultIndexClass(405, key.Usage.Type)
+			hashClass, ok := p.catalog.UniqueDefaultIndexClass(405, key.Usage.Type)
 			if !ok || !hashClass.SameIdentity(key.Class) {
 				continue
 			}
-			hash, err := routine.BindPartitionHash(p.view, key.Usage, hashClass)
+			hash, err := routine.BindPartitionHash(p.catalog, key.Usage, hashClass)
 			if err != nil || hash != key.Hash {
 				continue
 			}
@@ -178,7 +178,7 @@ func (p *pruneProof) rangeMembership(parent *catalog.Relation, bound *catalog.Pa
 	}
 	result := 0
 	for _, address := range parent.Partition.Children {
-		child := p.view.MustRelation(address)
+		child := p.catalog.MustRelation(address)
 		if child.Membership.DefaultBound {
 			continue
 		}
@@ -314,7 +314,7 @@ func (p *pruneProof) finish(domains []pruneDomain, requirements []pruneMembershi
 				if err := exec.EvaluationContext(p.evaluation); err != nil {
 					return false, err
 				}
-				child := p.view.MustRelation(address)
+				child := p.catalog.MustRelation(address)
 				if child.Membership.DefaultBound {
 					continue
 				}
@@ -358,7 +358,7 @@ func (p *pruneProof) branch(query int, physical *catalog.Relation, constraints, 
 		if err := exec.EvaluationContext(p.evaluation); err != nil {
 			return false, err
 		}
-		parent, ok := p.view.Relation(child.Membership.Parent)
+		parent, ok := p.catalog.Relation(child.Membership.Parent)
 		if !ok {
 			return false, ids.ErrCatalogReplaced
 		}
@@ -414,7 +414,7 @@ func (c *CapturedPruner) Select(ctx context.Context, evaluation *exec.Context, p
 	if err := exec.EvaluationContext(evaluation); err != nil {
 		return exec.QueryBranchSelection{}, err
 	}
-	proof, err := NewBranchProof(ctx, evaluation, c.view, c.named, c.source.Ref, predicate, c.mode, c.source.Inheritance != nil)
+	proof, err := NewBranchProof(ctx, evaluation, c.catalog, c.named, c.source.Ref, predicate, c.mode, c.source.Inheritance != nil)
 	if err != nil {
 		return exec.QueryBranchSelection{}, err
 	}

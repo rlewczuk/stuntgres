@@ -46,7 +46,7 @@ func TestReplacementDumpPrioritySimultaneousRemap(t *testing.T) {
 			original.SetDumpPriority(d, 44)
 			next := catalog.CloneState(original)
 			for round, want := range tc.want {
-				if err := RemapReplacementIdentities(source.CatalogView, next, nil, tc.mapping, nil, nil, nil); err != nil {
+				if err := RemapReplacementIdentities(source.Catalog, next, nil, tc.mapping, nil, nil, nil); err != nil {
 					t.Fatal(err)
 				}
 				if got := maps.Collect(next.DumpPriorities()); !maps.Equal(got, want) {

@@ -45,7 +45,7 @@ func TestDeparseConstraintsNoEvalAndCarrierLifetime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := (stored.Deparser{View: e.CatalogRead()}).SQL(context.Background(), payload.(plan.BoundTree).Expression, stored.DeparseParent{})
+	got, err := (stored.Deparser{Catalog: e.CatalogRead()}).SQL(context.Background(), payload.(plan.BoundTree).Expression, stored.DeparseParent{})
 	if err != nil || got != "(1 / 0)" {
 		t.Fatal(got, err)
 	}
@@ -55,7 +55,7 @@ func TestDeparseConstraintsNoEvalAndCarrierLifetime(t *testing.T) {
 	}
 	calls := 0
 	trap := deparseTrap{Info: expr.Info{Usage: d.Columns[0].Usage}, calls: &calls}
-	if _, err := (stored.Deparser{View: view}).SQL(context.Background(), trap, stored.DeparseParent{}); err == nil || calls != 0 {
+	if _, err := (stored.Deparser{Catalog: view}).SQL(context.Background(), trap, stored.DeparseParent{}); err == nil || calls != 0 {
 		t.Fatal(err, calls)
 	}
 	if plan.StructuralNull(trap) || calls != 0 {
@@ -134,11 +134,11 @@ func TestDeparseConstraintsStrictnessAndSuppliedAttributes(t *testing.T) {
 	enginetest.Run(t, e, `CREATE TABLE supplied(x TEXT,y TEXT,"Renamed value" TEXT)`)
 	current := e.CatalogRead()
 	supplied := current.MustRelation(enginetest.RoleTableRef(t, e, "supplied").Address)
-	got, err := (stored.Deparser{View: current, Relation: supplied, Pretty: true}).SQL(context.Background(), node, stored.DeparseParent{})
+	got, err := (stored.Deparser{Catalog: current, Relation: supplied, Pretty: true}).SQL(context.Background(), node, stored.DeparseParent{})
 	if err != nil || got != `"Renamed value" > 0` {
 		t.Fatal(got, err)
 	}
-	if _, err := (stored.Deparser{View: current}).SQL(context.Background(), node, stored.DeparseParent{}); err == nil {
+	if _, err := (stored.Deparser{Catalog: current}).SQL(context.Background(), node, stored.DeparseParent{}); err == nil {
 		t.Fatal("Var accepted with zero relation")
 	}
 	before := e.Catalog.NextOID()

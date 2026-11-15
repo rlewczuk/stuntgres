@@ -48,7 +48,7 @@ func TestDeparseRewriteTriggerImmutable(t *testing.T) {
 	attributes := slices.Clone(before.UpdateColumns)
 	references := slices.Clone(before.References)
 	for _, pretty := range []bool{false, true, false} {
-		renderer := stored.Deparser{View: in.Catalog, Pretty: pretty, Path: []ids.ObjectAddress{relation.Namespace()}}
+		renderer := stored.Deparser{Catalog: in.Catalog, Pretty: pretty, Path: []ids.ObjectAddress{relation.Namespace()}}
 		// The fixture owns the relation spelling, independently of function and
 		// attribute spellings above.
 		target := renderer.Identifier(relation.Name())
@@ -78,14 +78,14 @@ func TestDeparseRewriteTriggerImmutable(t *testing.T) {
 	renamed.Columns = slices.Clone(relation.Columns)
 	renamed.Columns[0].Name, renamed.Columns[1].Name = "record_id", "amount"
 	renamedState.SetDescriptor(renamed.Address(), &renamed)
-	got, err := stored.TriggerDefinitionSQL(t.Context(), &renamed, definition, stored.Deparser{View: in.Catalog.WithState(renamedState), Path: []ids.ObjectAddress{relation.Namespace()}})
+	got, err := stored.TriggerDefinitionSQL(t.Context(), &renamed, definition, stored.Deparser{Catalog: in.Catalog.WithState(renamedState), Path: []ids.ObjectAddress{relation.Namespace()}})
 	want := "CREATE TRIGGER display BEFORE INSERT OR UPDATE OF amount, record_id ON public.renamed FOR EACH ROW WHEN ((new.amount > 0)) EXECUTE FUNCTION trigger_unit_fn('O''Reilly', 'a\\b')"
 	if err != nil || got != want || !slices.Equal(attributes, definition.Parts().UpdateColumns) || relation.Columns[1].Name != "v" {
 		t.Fatal("current names retargeted or mutated frozen identity", got, err)
 	}
 	for _, remaining := range []int{1, 2, 3, 5} {
 		ctx := &dtpCancelContext{Context: context.Background(), remaining: remaining}
-		got, err := stored.TriggerDefinitionSQL(ctx, relation, definition, stored.Deparser{View: in.Catalog})
+		got, err := stored.TriggerDefinitionSQL(ctx, relation, definition, stored.Deparser{Catalog: in.Catalog})
 		if !errors.Is(err, context.Canceled) || got != "" {
 			t.Fatal("canceled render exposed a definition", got, err)
 		}

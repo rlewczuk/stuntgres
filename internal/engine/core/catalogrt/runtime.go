@@ -501,7 +501,7 @@ func (r Runtime) ValidateType(view catalog.Read, d *catalog.Type) error {
 }
 func (r Runtime) TypeOutput(owner *catalog.Owner, view catalog.Read, roles authorization.Read) sqltype.OutputEnvironment {
 	return sqltype.OutputEnvironment{
-		Regclass: regobj.ClassOutput{View: view},
+		Regclass: regobj.ClassOutput{Catalog: view},
 		Regrole:  regobj.RoleOutput{Owner: owner, Roles: roles},
 		ACLItem:  regobj.ACLItemOutput{Owner: owner, Roles: roles},
 	}

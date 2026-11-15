@@ -63,7 +63,7 @@ func TestSnowballSpanishSeedReplay(t *testing.T) {
 	source.State.UnbindName(catalog.DescriptorNameKey(seed))
 	source.State.SetDescriptor(changed.Address(), &changed)
 	source.State.BindName(catalog.DescriptorNameKey(&changed), changed.Address())
-	script := &dumpScript{Capture: &Capture{CatalogView: source.CatalogView, DomainRoles: source.DomainRoles}}
+	script := &dumpScript{Capture: &Capture{Catalog: source.Catalog, DomainRoles: source.DomainRoles}}
 	providers, err := script.dictionaryProviderReplays()
 	if err != nil || len(providers) != 30 {
 		t.Fatal("actual dictionary replay inventory", providers, err)
@@ -74,8 +74,8 @@ func TestSnowballSpanishSeedReplay(t *testing.T) {
 	if err != nil || strings.Join(lines, "") != want || changed.SeedName() != "spanish_stem" {
 		t.Fatal("canonical identity and removed stopwords replay", lines, err)
 	}
-	address := source.CatalogView.NameAddress(ids.NameKey{ClassID: ids.TSConfigurationClassID, Namespace: seed.Namespace(), Name: "spanish"})
-	configuration := source.CatalogView.MustTSConfiguration(address)
+	address := source.Catalog.NameAddress(ids.NameKey{ClassID: ids.TSConfigurationClassID, Namespace: seed.Namespace(), Name: "spanish"})
+	configuration := source.Catalog.MustTSConfiguration(address)
 	if configuration.SeedName() != "spanish" || len(configuration.Mappings) != 19 {
 		t.Fatal("canonical configuration", configuration)
 	}

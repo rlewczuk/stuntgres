@@ -47,7 +47,7 @@ func (s *dumpScript) beforeTypeCreate(root, companion *catalog.Type) (typedef.Ty
 	for {
 		p.serial++
 		schema = "__stuntgres_range_work_" + strconv.FormatUint(p.serial, 10)
-		if s.CatalogView.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: schema}) == (ids.ObjectAddress{}) {
+		if s.Catalog.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: schema}) == (ids.ObjectAddress{}) {
 			break
 		}
 	}
@@ -108,7 +108,7 @@ func (s *dumpScript) completeRangeCreation(oid ids.OID, creation *rangeReplayCre
 		if err := model.Relocate(id, catalog.DescriptorNameKey(parent), true); err != nil {
 			return err
 		}
-		statements = append(statements, "ALTER TYPE "+replayTypeSQL(creation.schema, parent.Name())+" SET SCHEMA "+catalog.QuoteIdentifier(s.CatalogView.MustNamespace(parent.Namespace()).Name())+";\n")
+		statements = append(statements, "ALTER TYPE "+replayTypeSQL(creation.schema, parent.Name())+" SET SCHEMA "+catalog.QuoteIdentifier(s.Catalog.MustNamespace(parent.Namespace()).Name())+";\n")
 	}
 	// All five constructors have genuine INTERNAL dependencies on the live
 	// parents. Their public labels/namespace/owner are independent SQL state;
@@ -124,7 +124,7 @@ func (s *dumpScript) completeRangeCreation(oid ids.OID, creation *rangeReplayCre
 	var moves []providerReplay
 	forms := map[catalog.RangeConstructorForm]bool{}
 	for _, procedure := range procedures {
-		if err := catalog.ValidateRangeConstructor(s.CatalogView, procedure); err != nil {
+		if err := catalog.ValidateRangeConstructor(s.Catalog, procedure); err != nil {
 			return err
 		}
 		constructor := procedure.RangeConstructor
@@ -136,7 +136,7 @@ func (s *dumpScript) completeRangeCreation(oid ids.OID, creation *rangeReplayCre
 		if constructor.Type.IsMultirange() {
 			canonical = creation.coordinates.Companion.Name
 		}
-		identity, err := extension.OwnerIdentity(s.CatalogView, procedure)
+		identity, err := extension.OwnerIdentity(s.Catalog, procedure)
 		if err != nil {
 			return err
 		}

@@ -144,7 +144,7 @@ func TestPgStatStatementsResetStored(t *testing.T) {
 			return (stored.ScalarRenderer{}).ScalarFunctionSQL(context.Background(), current, call)
 		},
 		func() (string, error) {
-			return (stored.Deparser{View: current}).SQL(context.Background(), call, stored.DeparseParent{})
+			return (stored.Deparser{Catalog: current}).SQL(context.Background(), call, stored.DeparseParent{})
 		},
 	} {
 		text, err := render()

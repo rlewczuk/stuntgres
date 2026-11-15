@@ -249,7 +249,7 @@ func TestSeriesExpressionHooks(t *testing.T) {
 	if err != nil || !analyze.SameGroupExpression(original, clone) {
 		t.Fatal(clone, err)
 	}
-	text, err := (stored.Deparser{View: read}).SQL(context.Background(), original, stored.DeparseParent{})
+	text, err := (stored.Deparser{Catalog: read}).SQL(context.Background(), original, stored.DeparseParent{})
 	if err != nil || !strings.Contains(text, "generate_series(") || strings.Count(text, ",") != 2 {
 		t.Fatal(text, err)
 	}

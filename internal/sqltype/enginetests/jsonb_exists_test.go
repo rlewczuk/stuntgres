@@ -87,7 +87,7 @@ func TestJSONBExistsRetagAndDeparse(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		renderer := stored.Deparser{View: eng.CatalogRead()}
+		renderer := stored.Deparser{Catalog: eng.CatalogRead()}
 		text, err := renderer.SQL(context.Background(), expr, stored.DeparseParent{})
 		if err != nil || text == "" {
 			t.Fatal(text, err)

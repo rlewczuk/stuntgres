@@ -20,7 +20,7 @@ func (q qualDeparser) listQual(bound *catalog.PartitionMembership) ([]qualificat
 			if err := q.ctx.Err(); err != nil {
 				return nil, err
 			}
-			child, ok := q.r.View.Relation(address)
+			child, ok := q.r.Catalog.Relation(address)
 			if !ok || child.Membership == nil || child.Membership.Parent != q.parent.Address() {
 				return nil, invalidDeparse()
 			}

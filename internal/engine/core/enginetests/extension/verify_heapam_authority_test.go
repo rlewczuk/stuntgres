@@ -132,7 +132,7 @@ func TestVerifyHeapamAuthority(t *testing.T) {
 	if err := stored.ValidateInstalledVerifyHeapam(m, destination); err != nil {
 		t.Fatal(err)
 	}
-	text, err := (stored.Deparser{View: destination}).SQL(context.Background(), m, stored.DeparseParent{})
+	text, err := (stored.Deparser{Catalog: destination}).SQL(context.Background(), m, stored.DeparseParent{})
 	if err != nil || !strings.Contains(text, "verify_heapam") || !strings.Contains(text, "none") {
 		t.Fatal("default-preserving deparse", text, err)
 	}

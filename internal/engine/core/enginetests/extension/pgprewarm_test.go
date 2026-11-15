@@ -111,7 +111,7 @@ func TestPgPrewarmExpressionIdentity(t *testing.T) {
 	if !analyze.ClosedPgstattupleDefault(n, view) {
 		t.Fatal("authenticated scalar closure rejected")
 	}
-	text, err := (stored.Deparser{View: view}).SQL(t.Context(), n, stored.DeparseParent{})
+	text, err := (stored.Deparser{Catalog: view}).SQL(t.Context(), n, stored.DeparseParent{})
 	if err != nil || strings.Contains(text, "\"\" =>") || !strings.Contains(text, "pg_prewarm") {
 		t.Fatal("current-name/formal rendering", text, err)
 	}

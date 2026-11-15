@@ -38,7 +38,7 @@ func NewSnapshotCodec(ctx context.Context, read catalog.Read, host SnapshotHost)
 }
 
 func (c SnapshotCodec) Expression(owner *catalog.Relation, node expr.Expr) (string, error) {
-	return (stored.Deparser{View: c.read, Relation: owner}).SQL(c.ctx, node, stored.DeparseParent{})
+	return (stored.Deparser{Catalog: c.read, Relation: owner}).SQL(c.ctx, node, stored.DeparseParent{})
 }
 
 func (c SnapshotCodec) Encode(usage sqltype.Usage, value sqltype.Value) (json.RawMessage, error) {

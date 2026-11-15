@@ -39,15 +39,15 @@ type SchemaComment struct{ Name, Text string }
 // Engine.mu and hands it over: after the unlock Dump reads only the capture,
 // sorting and completing it in place, and the root never reads it again.
 type Capture struct {
-	// CatalogView binds private key names until the terminal renames;
+	// Catalog binds private key names until the terminal renames;
 	// OriginalCatalog keeps the captured names for later definitions and
 	// values.
-	CatalogView, OriginalCatalog catalog.Read
-	OriginalRoles, DomainRoles   authorization.Read
-	ConstraintReplay             *partition.ConstraintReplay
-	ACLOutput                    regobj.ACLItemOutput
-	InitialPrivileges            *InitialPrivilegesMetadata
-	ExternalRequirements         []fdw.ExternalRequirement
+	Catalog, OriginalCatalog   catalog.Read
+	OriginalRoles, DomainRoles authorization.Read
+	ConstraintReplay           *partition.ConstraintReplay
+	ACLOutput                  regobj.ACLItemOutput
+	InitialPrivileges          *InitialPrivilegesMetadata
+	ExternalRequirements       []fdw.ExternalRequirement
 
 	// Preamble reconstructs bootstrap identity changes before ordinary
 	// namespaces are created.
@@ -119,7 +119,7 @@ func Dump(ctx context.Context, capture *Capture, dst io.Writer) error {
 	if len(script.foreignKeyModes) != 0 {
 		w.seal, w.sealBuffer = sha256.New(), make([]byte, 4096)
 	}
-	if policy := capture.CatalogView.Owner().Sepgsql; policy != nil {
+	if policy := capture.Catalog.Owner().Sepgsql; policy != nil {
 		requirement, err := CaptureSepgsqlRequirement(ctx, capture.OriginalCatalog)
 		if err != nil {
 			return err
@@ -132,7 +132,7 @@ func Dump(ctx context.Context, capture *Capture, dst io.Writer) error {
 			return err
 		}
 	}
-	for _, runtime := range capture.CatalogView.Owner().HostRuntimes {
+	for _, runtime := range capture.Catalog.Owner().HostRuntimes {
 		if err := w.emit(runtime.ReplayComment()); err != nil {
 			return err
 		}
@@ -143,7 +143,7 @@ func Dump(ctx context.Context, capture *Capture, dst io.Writer) error {
 		}
 	}
 	if script.rawFloat4 {
-		final, exists := capture.CatalogView.Cast(sqltype.Xid, sqltype.Float4)
+		final, exists := capture.Catalog.Cast(sqltype.Xid, sqltype.Float4)
 		if !exists || final.Method != "b" || script.rawFinalDeferred {
 			if err := w.forceOwner("postgres"); err != nil {
 				return err

@@ -83,7 +83,7 @@ func VisitExtendedView[A CatalogAuthority](ctx context.Context, auth A, store *s
 			return err
 		}
 		identity := [5]string{namespace.Name(), relation.Name(), statsNamespace.Name(), definition.Name(), owner.Name}
-		renderer := stored.Deparser{View: view.Catalog, Relation: relation, Path: presentation.Path, Output: presentation.Output, NonstandardStrings: presentation.NonstandardStrings, TemporaryOwner: temporary}
+		renderer := stored.Deparser{Catalog: view.Catalog, Relation: relation, Path: presentation.Path, Output: presentation.Output, NonstandardStrings: presentation.NonstandardStrings, TemporaryOwner: temporary}
 		texts := make([]string, definition.Expressions.Len())
 		for i := range texts {
 			texts[i], err = renderer.SQL(ctx, definition.Expressions.At(i).Definition(), stored.DeparseParent{})

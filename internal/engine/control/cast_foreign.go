@@ -20,7 +20,7 @@ type foreignDefaultStatement struct {
 // whose retained recipes conflict inside their one CREATE FOREIGN TABLE;
 // independent foreign-only deferral must never enable ordinary DeferDefaults.
 func (s *dumpScript) separateForeignCastConsumers(ctx context.Context) error {
-	for _, descriptor := range s.CatalogView.Descriptors() {
+	for _, descriptor := range s.Catalog.Descriptors() {
 		r, ok := descriptor.(*catalog.Relation)
 		if !ok || r.Foreign == nil {
 			continue
@@ -75,7 +75,7 @@ func (s *dumpScript) separateForeignCastConsumers(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		server, err := (Resolver{}).Predecessor(s.CatalogView, r.Foreign.Server, r.Address())
+		server, err := (Resolver{}).Predecessor(s.Catalog, r.Foreign.Server, r.Address())
 		if err != nil {
 			return err
 		}

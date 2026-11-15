@@ -74,7 +74,7 @@ func TestJSONBObjectExpressionRetagRemapAndRendering(t *testing.T) {
 		if !strings.HasPrefix(persistent, "pg_catalog.jsonb_object(") {
 			t.Fatal("lost symbolic call", persistent)
 		}
-		public, err := (stored.Deparser{View: view}).SQL(context.Background(), original, stored.DeparseParent{})
+		public, err := (stored.Deparser{Catalog: view}).SQL(context.Background(), original, stored.DeparseParent{})
 		if err != nil {
 			t.Fatal(err)
 		}

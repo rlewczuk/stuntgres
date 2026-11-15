@@ -22,7 +22,7 @@ type replayInstallation struct {
 
 func (s *dumpScript) installations() ([]replayInstallation, error) {
 	cohorts := map[ids.ObjectAddress]replayInstallation{}
-	for _, d := range s.CatalogView.Descriptors() {
+	for _, d := range s.Catalog.Descriptors() {
 		if ext, ok := d.(*catalog.Extension); ok {
 			if !ext.Installation.Valid() {
 				return nil, extension.InvalidProviderDescriptor()
@@ -30,8 +30,8 @@ func (s *dumpScript) installations() ([]replayInstallation, error) {
 			cohorts[ext.Address()] = replayInstallation{recipe: ext.Installation, ext: ext}
 		}
 	}
-	for _, d := range s.CatalogView.Descriptors() {
-		if temporaryDumpObject(s.CatalogView.State(), d) {
+	for _, d := range s.Catalog.Descriptors() {
+		if temporaryDumpObject(s.Catalog.State(), d) {
 			continue
 		}
 		origin := catalog.DescriptorOrigin(d)
@@ -80,13 +80,13 @@ func (s *dumpScript) installations() ([]replayInstallation, error) {
 	return pending, nil
 }
 
-// canonicalInstallationView is a rendering-only projection of the script-sealed
+// canonicalInstallationCatalog is a rendering-only projection of the script-sealed
 // declaration facts. It neither installs providers nor publishes descriptors.
-func (s *dumpScript) canonicalInstallationView(item replayInstallation) (catalog.Read, error) {
+func (s *dumpScript) canonicalInstallationCatalog(item replayInstallation) (catalog.Read, error) {
 	if len(item.recipe.Declarations) != len(item.recipe.Members) {
 		return catalog.Read{}, fmt.Errorf("stuntgres: incomplete installation replay recipe")
 	}
-	state := catalog.CloneState(s.CatalogView.State())
+	state := catalog.CloneState(s.Catalog.State())
 	namespace := ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ^ids.OID(0)}
 	for state.Get(namespace) != nil {
 		namespace.ObjectID--
@@ -106,7 +106,7 @@ func (s *dumpScript) canonicalInstallationView(item replayInstallation) (catalog
 		}
 		state.SetDescriptor(d.Address(), d)
 	}
-	return s.CatalogView.WithState(state), nil
+	return s.Catalog.WithState(state), nil
 }
 
 func replayAlter(sql string) string { return "ALTER " + sql }
@@ -118,7 +118,7 @@ func (s *dumpScript) prepareInstallationReplay(ctx context.Context) error {
 		return err
 	}
 	s.extensionMetadata = make(map[ids.OID]string)
-	s.installationTypeReplay = newInstallationTypeReplay(s.CatalogView, ctx)
+	s.installationTypeReplay = newInstallationTypeReplay(s.Catalog, ctx)
 	installedProviders := map[string]bool{"plpgsql": true}
 	seededPresent := false
 	for _, item := range items {
@@ -127,7 +127,7 @@ func (s *dumpScript) prepareInstallationReplay(ctx context.Context) error {
 			break
 		}
 	}
-	if !seededPresent && s.CatalogView.Owner().Extensions["plpgsql"] == extension.StockPLpgSQL {
+	if !seededPresent && s.Catalog.Owner().Extensions["plpgsql"] == extension.StockPLpgSQL {
 		s.installationStatements = append(s.installationStatements, "DROP EXTENSION plpgsql;\n")
 		installedProviders["plpgsql"] = false
 	}
@@ -146,7 +146,7 @@ func (s *dumpScript) prepareInstallationReplay(ctx context.Context) error {
 	}
 	var deferred []installationPlacement
 	reservedNames := map[string]bool{}
-	for _, d := range s.CatalogView.Descriptors() {
+	for _, d := range s.Catalog.Descriptors() {
 		reservedNames[d.Name()] = true
 	}
 	for _, item := range items {
@@ -191,7 +191,7 @@ func (s *dumpScript) prepareInstallationReplay(ctx context.Context) error {
 			schedule.finish(index)
 			return nil
 		}
-		baseline, err := s.canonicalInstallationView(item)
+		baseline, err := s.canonicalInstallationCatalog(item)
 		if err != nil {
 			return err
 		}
@@ -205,10 +205,10 @@ func (s *dumpScript) prepareInstallationReplay(ctx context.Context) error {
 			if detached[d.Address()] {
 				continue
 			}
-			if !standaloneMissing && s.CatalogView.Get(d.Address()) == nil {
+			if !standaloneMissing && s.Catalog.Get(d.Address()) == nil {
 				continue
 			}
-			if _, ok := d.(*catalog.Language); ok && s.CatalogView.Get(d.Address()) == nil {
+			if _, ok := d.(*catalog.Language); ok && s.Catalog.Get(d.Address()) == nil {
 				receiverCleanup = true
 			}
 			sql, err := extension.MemberSQL(baseline, baseline.Get(d.Address()))
@@ -244,7 +244,7 @@ func (s *dumpScript) prepareInstallationReplay(ctx context.Context) error {
 		serial := 0
 		for _, d := range recipe.Declarations {
 			typ, ok := d.(*catalog.Type)
-			if !ok || typ.SQLType.IsArray() || s.CatalogView.Get(d.Address()) == nil {
+			if !ok || typ.SQLType.IsArray() || s.Catalog.Get(d.Address()) == nil {
 				continue
 			}
 			name := ""
@@ -333,7 +333,7 @@ func (s *dumpScript) unchangedSeedInstallation(item replayInstallation) bool {
 		return false
 	}
 	for _, original := range recipe.Declarations {
-		current := s.CatalogView.Get(original.Address())
+		current := s.Catalog.Get(original.Address())
 		if current == nil || current.Name() != original.Name() || current.Namespace() != original.Namespace() || catalog.ExtensionMembership(current) != ext.Address() || !slices.Contains(ext.Members, original.Address()) {
 			return false
 		}

@@ -40,7 +40,7 @@ func TestTemplateProviderReplayCycle(t *testing.T) {
 func TestTemplateProviderReplaySeedIdentity(t *testing.T) {
 	source, _, _, _ := fdwUnitSource()
 	address := fdwUnitAddress(ids.TSTemplateClassID, 3727)
-	seed, ok := source.CatalogView.TSTemplate(address)
+	seed, ok := source.Catalog.TSTemplate(address)
 	if !ok {
 		t.Fatal("missing genuine initialized template")
 	}
@@ -50,7 +50,7 @@ func TestTemplateProviderReplaySeedIdentity(t *testing.T) {
 	source.State.UnbindName(catalog.DescriptorNameKey(seed))
 	source.State.SetDescriptor(address, &current)
 	source.State.BindName(catalog.DescriptorNameKey(&current), address)
-	script := &dumpScript{Capture: &Capture{CatalogView: source.CatalogView}}
+	script := &dumpScript{Capture: &Capture{Catalog: source.Catalog}}
 	providers, err := script.templateProviderReplays()
 	if err != nil {
 		t.Fatal(err)
@@ -77,10 +77,10 @@ func TestTemplateProviderReplaySeedIdentity(t *testing.T) {
 func TestTemplateMembershipOrdinaryReplay(t *testing.T) {
 	source, _, _, _ := fdwUnitSource()
 	catalog.InstallBuiltinTypes(source.State, sqltype.Builtins(), source.Bootstrap)
-	source.CatalogView.Owner().Extensions = map[string]catalog.ExtensionImplementation{"fuzzystrmatch": extension.StockFuzzystrmatch}
+	source.Catalog.Owner().Extensions = map[string]catalog.ExtensionImplementation{"fuzzystrmatch": extension.StockFuzzystrmatch}
 	recipe := replayCohort(t, source, 50000, "", true, false)
-	ext := source.CatalogView.MustExtension(recipe.Cohort)
-	seed, ok := source.CatalogView.TSTemplate(fdwUnitAddress(ids.TSTemplateClassID, 3727))
+	ext := source.Catalog.MustExtension(recipe.Cohort)
+	seed, ok := source.Catalog.TSTemplate(fdwUnitAddress(ids.TSTemplateClassID, 3727))
 	if !ok {
 		t.Fatal("missing initialized callbacks")
 	}
@@ -94,7 +94,7 @@ func TestTemplateMembershipOrdinaryReplay(t *testing.T) {
 	next := *ext
 	next.Members = append(slices.Clone(ext.Members), template.Address())
 	source.State.SetDescriptor(next.Address(), &next)
-	capture := &Capture{CatalogView: source.CatalogView, OriginalCatalog: source.OriginalCatalog, DomainRoles: source.DomainRoles, OriginalRoles: source.OriginalRoles, Graph: make(dump.Graph)}
+	capture := &Capture{Catalog: source.Catalog, OriginalCatalog: source.OriginalCatalog, DomainRoles: source.DomainRoles, OriginalRoles: source.OriginalRoles, Graph: make(dump.Graph)}
 	collection := &dumpCollection{Capture: capture, source: source}
 	if err := collectTextSearchDump(context.Background(), collection, template.Address(), &template); err != nil {
 		t.Fatal(err)
@@ -102,11 +102,11 @@ func TestTemplateMembershipOrdinaryReplay(t *testing.T) {
 	if len(capture.Templates) != 1 || capture.Templates[0] != &template {
 		t.Fatal("current membership suppressed ordinary template creator")
 	}
-	predecessor, err := (Resolver{}).Predecessor(source.CatalogView, template.Address(), fdwUnitAddress(ids.TSDictionaryClassID, 70001))
+	predecessor, err := (Resolver{}).Predecessor(source.Catalog, template.Address(), fdwUnitAddress(ids.TSDictionaryClassID, 70001))
 	if err != nil || predecessor != template.Address().ObjectID {
 		t.Fatal("dictionary consumer lost actual template creator barrier", predecessor, err)
 	}
-	statement, err := extension.TemplateDumpStatement(source.CatalogView, &template)
+	statement, err := extension.TemplateDumpStatement(source.Catalog, &template)
 	if err != nil {
 		t.Fatal(err)
 	}

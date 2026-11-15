@@ -189,8 +189,8 @@ func TestGINMaintenanceTransport(t *testing.T) {
 	state.SetDescriptor(f.parent.Address(), f.parent)
 	state.SetDescriptor(f.descriptor.Address(), f.descriptor)
 	view := f.view.WithState(state)
-	preparation := &index.GinMaintenance{Context: context.Background(), Index: f.descriptor, Store: f.store, Input: sqltype.InputEnvironment{}, View: view, TargetView: view}
-	authority := preparation.CaptureAuthority(index.GinMaintenanceAuthority{View: view, Index: f.descriptor, Parent: f.parent, Journal: j})
+	preparation := &index.GinMaintenance{Context: context.Background(), Index: f.descriptor, Store: f.store, Input: sqltype.InputEnvironment{}, Catalog: view, TargetCatalog: view}
+	authority := preparation.CaptureAuthority(index.GinMaintenanceAuthority{Catalog: view, Index: f.descriptor, Parent: f.parent, Journal: j})
 	if err := preparation.Authorize(authority); err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +207,7 @@ func TestGINMaintenanceTransport(t *testing.T) {
 	changed.ObjectRevision++
 	broken.SetDescriptor(changed.Address(), &changed)
 	badAuthority = authority
-	badAuthority.View = view.WithState(broken)
+	badAuthority.Catalog = view.WithState(broken)
 	if err := preparation.Authorize(badAuthority); err == nil {
 		t.Fatal("incompatible callback acquired cleanup authority")
 	}

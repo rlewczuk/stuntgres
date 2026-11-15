@@ -40,7 +40,7 @@ func EmitPhysicalSelfForeignKeys(view catalog.Read, table *catalog.Relation, own
 			continue
 		}
 		primary := catalog.PhysicalPrimaryForAttribute(table, foreign.Referenced[0])
-		text, err := (stored.Deparser{View: view}).ForeignKeyConstraintSQLWithPrimary(table, foreign, slices.Equal(foreign.Referenced, primary.Attributes))
+		text, err := (stored.Deparser{Catalog: view}).ForeignKeyConstraintSQLWithPrimary(table, foreign, slices.Equal(foreign.Referenced, primary.Attributes))
 		if err != nil {
 			return err
 		}

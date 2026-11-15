@@ -140,15 +140,15 @@ func TestPartitionPruningProof(t *testing.T) {
 	}
 	// Same input INT4 with an OID comparator has unsigned partition ordering.
 	// A signed SQL comparison must not be substituted for that provider.
-	fact, ok := p.view.LookupOperatorClass(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}, 403, "oid_ops")
+	fact, ok := p.catalog.LookupOperatorClass(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}, 403, "oid_ops")
 	if !ok {
 		t.Fatal("missing admitted OID class")
 	}
-	class, ok := p.view.IndexClass(fact.Address().ObjectID)
+	class, ok := p.catalog.IndexClass(fact.Address().ObjectID)
 	if !ok {
 		t.Fatal("missing current OID class")
 	}
-	ordering, err := routine.BindIndexOrdering(p.view, column.Usage, class)
+	ordering, err := routine.BindIndexOrdering(p.catalog, column.Usage, class)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,10 +172,10 @@ func TestPlannerSettingsPruningSelection(t *testing.T) {
 			p, column, boolean := pruningProofFixture(t)
 			parent := *p.named
 			state := catalog.NewState(1)
-			for address, d := range p.view.Descriptors() {
+			for address, d := range p.catalog.Descriptors() {
 				state.SetDescriptor(address, d)
 			}
-			for key, address := range p.view.Names() {
+			for key, address := range p.catalog.Names() {
 				state.BindName(key, address)
 			}
 			physical := parent
@@ -186,21 +186,21 @@ func TestPlannerSettingsPruningSelection(t *testing.T) {
 			twenty, _ := sqltype.Integer(column.Usage.Type, 20)
 			// The fixture must capture the same real support declarations as
 			// partition binding, including ordering for RANGE/LIST membership.
-			class, ok := p.view.UniqueDefaultIndexClass(403, column.Usage.Type)
+			class, ok := p.catalog.UniqueDefaultIndexClass(403, column.Usage.Type)
 			if !ok {
 				t.Fatal("missing ordering class")
 			}
-			ordering, err := routine.BindIndexOrdering(p.view, column.Usage, class)
+			ordering, err := routine.BindIndexOrdering(p.catalog, column.Usage, class)
 			if err != nil {
 				t.Fatal(err)
 			}
 			key := catalog.PartitionKeyEntry{Attribute: 1, Usage: column.Usage, Class: class, Comparison: ordering}
 			if kind == "hash" {
-				class, ok = p.view.UniqueDefaultIndexClass(405, column.Usage.Type)
+				class, ok = p.catalog.UniqueDefaultIndexClass(405, column.Usage.Type)
 				if !ok {
 					t.Fatal("missing hash class")
 				}
-				hash, err := routine.BindPartitionHash(p.view, column.Usage, class)
+				hash, err := routine.BindPartitionHash(p.catalog, column.Usage, class)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -235,7 +235,7 @@ func TestPlannerSettingsPruningSelection(t *testing.T) {
 			state.SetDescriptor(physical.Address(), &physical)
 			view := catalog.NewRead(nil, state)
 			source := &exec.Source{Kind: exec.SourceAnonymous, Ref: p.ref, Anonymous: [][]sqltype.Value{{one}}, Inheritance: []exec.InheritanceQuerySegment{{Leaf: exec.Leaf{Relation: &physical}}}, InheritanceEnds: []int{1}}
-			pruner := CapturedPruner{view: view, named: &parent, source: source, mode: "on"}
+			pruner := CapturedPruner{catalog: view, named: &parent, source: source, mode: "on"}
 			query := pruningComparison(t, column, boolean, "=", 1)
 			for _, mode := range []string{"on", "partition", "off"} {
 				pruner.mode = mode
@@ -304,7 +304,7 @@ func TestPlannerSettingsPruningSelection(t *testing.T) {
 					}
 					for _, mode := range []string{"on", "partition", "off"} {
 						for _, membership := range []bool{true, false} {
-							pruner := CapturedPruner{view: p.view, named: &named, source: source, mode: mode}
+							pruner := CapturedPruner{catalog: p.catalog, named: &named, source: source, mode: mode}
 							excluded := fact == "false" || fact != "check-null" && (mode == "on" || mode == "partition" && topology == "inherited")
 							want := exec.QueryBranchSelection{Applied: excluded}
 							if excluded && topology == "inherited" && fact != "false" {
@@ -314,7 +314,7 @@ func TestPlannerSettingsPruningSelection(t *testing.T) {
 							if err != nil || !reflect.DeepEqual(got, want) {
 								t.Fatalf("mode=%s membership=%t got=%+v want=%+v err=%v", mode, membership, got, want, err)
 							}
-							proof, err := NewBranchProof(context.Background(), p.evaluation, p.view, &named, p.ref, query, mode, topology == "inherited")
+							proof, err := NewBranchProof(context.Background(), p.evaluation, p.catalog, &named, p.ref, query, mode, topology == "inherited")
 							if err != nil {
 								t.Fatal(err)
 							}
@@ -359,7 +359,7 @@ func TestPartitionPruningEmptySegments(t *testing.T) {
 				}
 				source.Inheritance = append(source.Inheritance, exec.InheritanceQuerySegment{Leaf: exec.Leaf{Relation: &physical}})
 			}
-			pruner := CapturedPruner{view: p.view, named: p.named, source: source, mode: tc.mode}
+			pruner := CapturedPruner{catalog: p.catalog, named: p.named, source: source, mode: tc.mode}
 			got, err := pruner.Select(context.Background(), p.evaluation, pruningComparison(t, column, boolean, "=", 1), false)
 			if err != nil || !reflect.DeepEqual(got, tc.want) {
 				t.Fatalf("selected physical empties %+v want %+v: %v", got, tc.want, err)

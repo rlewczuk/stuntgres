@@ -13,10 +13,10 @@ import (
 
 func isDumpCast(d catalog.Descriptor) bool { _, ok := d.(*catalog.Cast); return ok }
 func collectCastDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddress, d catalog.Descriptor) error {
-	return (catalog.CastProvider{}).Validate(c.CatalogView, d)
+	return (catalog.CastProvider{}).Validate(c.Catalog, d)
 }
 func (s *dumpScript) castEvents() error {
-	for _, descriptor := range s.CatalogView.Descriptors() {
+	for _, descriptor := range s.Catalog.Descriptors() {
 		d, ok := descriptor.(*catalog.Cast)
 		if !ok || d.GeneratedRange != (ids.ObjectAddress{}) || d.Origin != nil {
 			continue
@@ -24,7 +24,7 @@ func (s *dumpScript) castEvents() error {
 		event := dump.Event{OID: d.OID}
 		s.Graph[event] = nil
 		for _, a := range catalog.CastDependencies(d) {
-			oid, err := predecessor(s.CatalogView, a, d.Address())
+			oid, err := predecessor(s.Catalog, a, d.Address())
 			if err != nil {
 				return err
 			}
@@ -36,12 +36,12 @@ func (s *dumpScript) castEvents() error {
 	return nil
 }
 func (s *dumpScript) castDeclarations() error {
-	for _, descriptor := range s.CatalogView.Descriptors() {
+	for _, descriptor := range s.Catalog.Descriptors() {
 		d, ok := descriptor.(*catalog.Cast)
 		if !ok || d.GeneratedRange != (ids.ObjectAddress{}) || d.Origin != nil {
 			continue
 		}
-		statement, err := castDumpStatement(s.CatalogView, d)
+		statement, err := castDumpStatement(s.Catalog, d)
 		if err != nil {
 			return err
 		}

@@ -36,21 +36,21 @@ func seedDictionaryOptionDelta(d *catalog.TSDictionary) string {
 // collision planner so intrinsic seed name cycles remain real SQL.
 func (s *dumpScript) configurationProviderReplays() ([]providerReplay, error) {
 	var out []providerReplay
-	originalNS := s.CatalogView.MustNamespace(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID})
-	for _, descriptor := range s.CatalogView.Descriptors() {
+	originalNS := s.Catalog.MustNamespace(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID})
+	for _, descriptor := range s.Catalog.Descriptors() {
 		d, ok := descriptor.(*catalog.TSConfiguration)
 		if !ok || !d.Seeded() {
 			continue
 		}
-		if err := (catalog.TSConfigurationProvider{}).Validate(s.CatalogView, d); err != nil {
+		if err := (catalog.TSConfigurationProvider{}).Validate(s.Catalog, d); err != nil {
 			return nil, err
 		}
-		ns := s.CatalogView.MustNamespace(d.Namespace())
+		ns := s.Catalog.MustNamespace(d.Namespace())
 		p := providerReplay{
 			family:       configurationProvider,
 			original:     providerKey{originalNS.Name(), d.SeedName(), ""},
 			current:      providerKey{ns.Name(), d.Name(), ""},
-			ownerChanged: d.Owner != s.CatalogView.Owner().Principals.Principal(authorization.BootstrapPrincipalID),
+			ownerChanged: d.Owner != s.Catalog.Owner().Principals.Principal(authorization.BootstrapPrincipalID),
 		}
 		if p.ownerChanged {
 			owner, err := s.DomainRoles.Descriptor(d.Owner)
@@ -68,7 +68,7 @@ func (s *dumpScript) configurationProviderReplays() ([]providerReplay, error) {
 // either configuration or dictionary name moves can reuse their canonical names.
 func (s *dumpScript) snowballSeedRetirements(ctx context.Context, defaults iter.Seq[catalog.Descriptor]) ([]string, error) {
 	presentDictionaries, presentConfigurations := map[string]bool{}, map[string]bool{}
-	for _, descriptor := range s.CatalogView.Descriptors() {
+	for _, descriptor := range s.Catalog.Descriptors() {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
@@ -107,7 +107,7 @@ func (s *dumpScript) snowballSeedRetirements(ctx context.Context, defaults iter.
 	}
 	slices.SortFunc(dictionaries, func(a, b *catalog.TSDictionary) int { return strings.Compare(a.SeedName(), b.SeedName()) })
 	slices.SortFunc(configurations, func(a, b *catalog.TSConfiguration) int { return strings.Compare(a.SeedName(), b.SeedName()) })
-	namespace := s.CatalogView.MustNamespace(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID})
+	namespace := s.Catalog.MustNamespace(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID})
 	qualified := func(name string) string {
 		return catalog.QuoteIdentifier(namespace.Name()) + "." + catalog.QuoteIdentifier(name)
 	}
@@ -133,11 +133,11 @@ func (s *dumpScript) snowballSeedRetirements(ctx context.Context, defaults iter.
 		if len(tokenIDs) == 0 {
 			continue
 		}
-		parser, ok := s.CatalogView.TSParser(configuration.Parser)
+		parser, ok := s.Catalog.TSParser(configuration.Parser)
 		if !ok {
 			return nil, fmt.Errorf("stuntgres: missing bootstrap text search parser")
 		}
-		runtime, err := catalog.ResolveParserRuntime(s.CatalogView, parser)
+		runtime, err := catalog.ResolveParserRuntime(s.Catalog, parser)
 		if err != nil {
 			return nil, err
 		}

@@ -23,7 +23,7 @@ type DictionaryPreparation struct {
 	Namespace catalog.Descriptor
 	Options   []catalog.DictionaryOption
 	Runtime   catalog.DictionaryRuntime
-	View      catalog.Read
+	Catalog   catalog.Read
 	Thesaurus *thesaurusInput
 	Files     *tsdict.DictionaryFiles
 }
@@ -56,7 +56,7 @@ func dictionaryCreateInputs(h DictionaryHost, auth ddl.Authority, s *parser.Crea
 }
 
 func PrepareDictionary(h DictionaryHost, auth ddl.Authority, stmt parser.Statement) (DictionaryPreparation, error) {
-	p := DictionaryPreparation{View: h.StageRead(), Files: h.DictionaryFiles()}
+	p := DictionaryPreparation{Catalog: h.StageRead(), Files: h.DictionaryFiles()}
 	switch s := stmt.(type) {
 	case *parser.CreateDictionary:
 		ns, current, err := h.CreationNamespace(auth, s.Name)
@@ -136,7 +136,7 @@ func (p *DictionaryPreparation) Compile(ctx context.Context, host DictionaryComp
 		}
 		return err
 	}
-	p.Runtime, err = CompileDictionary(ctx, p.View, p.Template, p.Options, p.Files)
+	p.Runtime, err = CompileDictionary(ctx, p.Catalog, p.Template, p.Options, p.Files)
 	if err == nil {
 		err = ctx.Err()
 	}
@@ -148,7 +148,7 @@ func (p *DictionaryPreparation) Current(view catalog.Read) bool {
 	}
 	if p.Thesaurus != nil {
 		for _, address := range [2]ids.ObjectAddress{p.Thesaurus.Template.Init, p.Thesaurus.Template.Lexize} {
-			if view.Get(address) != p.View.Get(address) {
+			if view.Get(address) != p.Catalog.Get(address) {
 				return false
 			}
 		}
@@ -158,11 +158,11 @@ func (p *DictionaryPreparation) Current(view catalog.Read) bool {
 			return false
 		}
 		for _, address := range [2]ids.ObjectAddress{p.Template.Init, p.Template.Lexize} {
-			if address != (ids.ObjectAddress{}) && view.Get(address) != p.View.Get(address) {
+			if address != (ids.ObjectAddress{}) && view.Get(address) != p.Catalog.Get(address) {
 				return false
 			}
 		}
-		if dictionaryCapability(view, p.Template) != dictionaryCapability(p.View, p.Template) {
+		if dictionaryCapability(view, p.Template) != dictionaryCapability(p.Catalog, p.Template) {
 			return false
 		}
 	}
@@ -194,7 +194,7 @@ func initializeDictionary(h DictionaryHost, auth ddl.Authority, template *catalo
 			if current.Normalizer != p.Thesaurus.Normalizer || !p.Thesaurus.Current(h.StageRead()) {
 				return nil, ids.ErrCatalogReplaced
 			}
-			for _, descriptor := range []catalog.Descriptor{p.Thesaurus.Normalizer, p.Thesaurus.Template, p.View.Get(p.Thesaurus.Normalizer.Namespace()), p.View.Get(p.Thesaurus.Template.Init), p.View.Get(p.Thesaurus.Template.Lexize)} {
+			for _, descriptor := range []catalog.Descriptor{p.Thesaurus.Normalizer, p.Thesaurus.Template, p.Catalog.Get(p.Thesaurus.Normalizer.Namespace()), p.Catalog.Get(p.Thesaurus.Template.Init), p.Catalog.Get(p.Thesaurus.Template.Lexize)} {
 				if descriptor != nil {
 					h.AddDomainBase(descriptor)
 				}

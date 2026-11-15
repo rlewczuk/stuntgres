@@ -163,7 +163,7 @@ func TestPgrowlocksProviderIdentity(t *testing.T) {
 	if m.Ref != remap(n.Ref) || !exec.SameRoutineDeclaration(destination.MustProcedure(m.Ref.Address), m.Procedure) || m.Procedure.Revision() != n.Procedure.Revision() || n.Procedure != view.Get(n.Ref.Address) {
 		t.Fatal("remapped installed authority", m)
 	}
-	text, err := (stored.Deparser{View: destination}).SQL(context.Background(), m, stored.DeparseParent{})
+	text, err := (stored.Deparser{Catalog: destination}).SQL(context.Background(), m, stored.DeparseParent{})
 	if err != nil || !strings.Contains(text, "pgrowlocks") {
 		t.Fatal(text, err)
 	}

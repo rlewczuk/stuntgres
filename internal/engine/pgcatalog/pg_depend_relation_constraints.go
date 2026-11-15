@@ -24,7 +24,7 @@ func (r *dependCollector) relationConstraints(d *catalog.Relation) error {
 			}
 			r.add(ids.ObjectAddress{ClassID: 2606, ObjectID: c.OID}, r.attribute(d.Address(), sub), 'a')
 		}
-		index, ok := r.view.Relation(c.Index)
+		index, ok := r.catalog.Relation(c.Index)
 		if !ok || index.SQLIndex == nil {
 			return fmt.Errorf("stuntgres: missing unique dependency index")
 		}
@@ -46,7 +46,7 @@ func (r *dependCollector) relationConstraints(d *catalog.Relation) error {
 		r.add(owner, f.Index, 'n')
 	}
 	for _, c := range d.Constraints.Exclusion {
-		index, ok := r.view.Relation(c.Index)
+		index, ok := r.catalog.Relation(c.Index)
 		if !ok || index.SQLIndex == nil {
 			return fmt.Errorf("stuntgres: missing exclusion dependency index")
 		}
@@ -60,7 +60,7 @@ func (r *dependCollector) relationConstraints(d *catalog.Relation) error {
 				r.add(owner, r.attribute(d.Address(), key.Attribute), 'a')
 				continue
 			}
-			refs, err := r.runtime.ExpressionReferences(r.ctx, r.view, key.Derived.Definition)
+			refs, err := r.runtime.ExpressionReferences(r.ctx, r.catalog, key.Derived.Definition)
 			if err != nil {
 				return err
 			}
@@ -75,7 +75,7 @@ func (r *dependCollector) relationConstraints(d *catalog.Relation) error {
 			r.add(owner, r.attribute(d.Address(), sub), 'a')
 		}
 		if predicate := index.SQLIndex.Predicate; predicate != nil {
-			refs, err := r.runtime.ExpressionReferences(r.ctx, r.view, predicate.Definition)
+			refs, err := r.runtime.ExpressionReferences(r.ctx, r.catalog, predicate.Definition)
 			if err != nil {
 				return err
 			}
@@ -89,7 +89,7 @@ func (r *dependCollector) relationConstraints(d *catalog.Relation) error {
 	}
 	for _, c := range d.Constraints.Check {
 		owner := ids.ObjectAddress{ClassID: 2606, ObjectID: c.OID}
-		refs, err := r.runtime.ExpressionReferences(r.ctx, r.view, c.Expression)
+		refs, err := r.runtime.ExpressionReferences(r.ctx, r.catalog, c.Expression)
 		if err != nil {
 			return err
 		}
@@ -172,7 +172,7 @@ func (r *dependCollector) relationRulesAndTriggers(d *catalog.Relation) error {
 	}
 	if d.View != nil {
 		owner := ids.ObjectAddress{ClassID: 2618, ObjectID: d.ReturnRuleOID()}
-		refs, err := r.runtime.ViewReferences(r.ctx, r.view, d)
+		refs, err := r.runtime.ViewReferences(r.ctx, r.catalog, d)
 		if err != nil {
 			return err
 		}

@@ -24,16 +24,16 @@ func regtypeReference(view catalog.Read, id uint32) string {
 	return TypeSpelling(view, nil, ids.OID(id))
 }
 
-type DumpAliasOutput struct{ View catalog.Read }
+type DumpAliasOutput struct{ Catalog catalog.Read }
 
 func (r DumpAliasOutput) FormatRegtype(id uint32) (string, error) {
-	return regtypeReference(r.View, id), nil
+	return regtypeReference(r.Catalog, id), nil
 }
 func (r DumpAliasOutput) FormatRegcollation(id uint32) (string, error) {
-	return ObjectSpelling(r.View, nil, ids.CollationClassID, ids.OID(id)), nil
+	return ObjectSpelling(r.Catalog, nil, ids.CollationClassID, ids.OID(id)), nil
 }
 func (r DumpAliasOutput) FormatRegnamespace(id uint32) (string, error) {
-	return ObjectSpelling(r.View, nil, ids.NamespaceClassID, ids.OID(id)), nil
+	return ObjectSpelling(r.Catalog, nil, ids.NamespaceClassID, ids.OID(id)), nil
 }
 
 func RemapAliasDatum(value sqltype.Value, destination func(ids.ObjectAddress) ids.ObjectAddress) (sqltype.Value, error) {

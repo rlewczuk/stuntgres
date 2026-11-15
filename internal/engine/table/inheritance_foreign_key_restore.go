@@ -98,7 +98,7 @@ func (table *DumpRelation) EmitInheritedForeignKeys(view catalog.Read, emit func
 			continue
 		}
 		target := view.MustRelation(foreign.Target)
-		text, err := (stored.Deparser{View: view}).ForeignKeyConstraintSQLWithPrimary(table.Descriptor, *foreign, inheritedForeignKeyPrimary(target, foreign))
+		text, err := (stored.Deparser{Catalog: view}).ForeignKeyConstraintSQLWithPrimary(table.Descriptor, *foreign, inheritedForeignKeyPrimary(target, foreign))
 		if err != nil {
 			return err
 		}

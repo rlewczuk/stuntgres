@@ -90,7 +90,7 @@ func TestDeparseConstraintsReviewConcreteNullCountArgument(t *testing.T) {
 	if leaf.UnknownNull || leaf.Usage.Type.ID() != sqltype.Int4 || !leaf.Value.IsNull() {
 		t.Fatal(leaf)
 	}
-	text, err := (stored.Deparser{View: e.CatalogRead()}).SQL(context.Background(), node, stored.DeparseParent{})
+	text, err := (stored.Deparser{Catalog: e.CatalogRead()}).SQL(context.Background(), node, stored.DeparseParent{})
 	if err != nil || text != "num_nulls(NULL::integer)" {
 		t.Fatal(text, err)
 	}

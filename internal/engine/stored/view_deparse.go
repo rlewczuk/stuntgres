@@ -53,7 +53,7 @@ func (p Presentation) sourceRelationName(view catalog.Read, relation *catalog.Re
 		}
 		return name, nil
 	}
-	return (Deparser{View: view, Path: p.Path, Output: p.Output, TemporaryOwner: p.TemporaryOwner}).RelationName(relation, false)
+	return (Deparser{Catalog: view, Path: p.Path, Output: p.Output, TemporaryOwner: p.TemporaryOwner}).RelationName(relation, false)
 }
 
 func (v *View) SelectSQL(ctx context.Context, catalog catalog.Read, presentation Presentation) (string, error) {
@@ -764,7 +764,7 @@ func (v *QueryRenderer) ExpressionSQLAt(ctx context.Context, catalogView catalog
 		_, identity := v.sequenceRefs[raw.SourcePosition().Offset]
 		if v.Presentation.Deparse || literal.ResultUsage().Type.BaseType().ID() != sqltype.Regclass || !identity {
 			if v.Presentation.Deparse {
-				r := Deparser{View: catalogView, Pretty: v.Presentation.Pretty, Path: v.Presentation.Path, Output: v.Presentation.Output, NonstandardStrings: v.Presentation.NonstandardStrings}
+				r := Deparser{Catalog: catalogView, Pretty: v.Presentation.Pretty, Path: v.Presentation.Path, Output: v.Presentation.Output, NonstandardStrings: v.Presentation.NonstandardStrings}
 				return r.SQL(ctx, literal, DeparseParent{})
 			}
 			return regobj.Literal(ctx, catalogView, literal)
@@ -814,7 +814,7 @@ func (v *QueryRenderer) ExpressionSQLAt(ctx context.Context, catalogView catalog
 			}
 		}
 		if v.Presentation.Deparse {
-			r := Deparser{View: catalogView, Path: v.Presentation.Path, Pretty: v.Presentation.Pretty, Output: v.Presentation.Output}
+			r := Deparser{Catalog: catalogView, Path: v.Presentation.Path, Pretty: v.Presentation.Pretty, Output: v.Presentation.Output}
 			simple := false
 			switch expr.(type) {
 			case parser.ColumnExpr, parser.LiteralExpr, parser.TypedLiteralExpr:
@@ -1202,7 +1202,7 @@ func (v *QueryRenderer) ExpressionSQLAt(ctx context.Context, catalogView catalog
 			}
 		}
 		if v.Presentation.Deparse {
-			r := Deparser{View: catalogView, Path: v.Presentation.Path, Pretty: v.Presentation.Pretty, Output: v.Presentation.Output}
+			r := Deparser{Catalog: catalogView, Path: v.Presentation.Path, Pretty: v.Presentation.Pretty, Output: v.Presentation.Output}
 			_, simpleColumn := e.Child.(parser.ColumnExpr)
 			literal, capturedLiteral := v.literals[literalPath]
 			simpleLiteral := capturedLiteral && pgLiteralSimple(literal, text)
@@ -1624,7 +1624,7 @@ func (v *QueryRenderer) ExpressionSQLAt(ctx context.Context, catalogView catalog
 				}
 				var declaration string
 				if v.Presentation.Deparse {
-					r := Deparser{View: catalogView, Path: v.Presentation.Path, Pretty: v.Presentation.Pretty, Output: v.Presentation.Output}
+					r := Deparser{Catalog: catalogView, Path: v.Presentation.Path, Pretty: v.Presentation.Pretty, Output: v.Presentation.Output}
 					declaration, err = r.typeSQL(usage)
 				} else {
 					declaration, err = regobj.TypeDeclaration(catalogView, usage)
@@ -2004,7 +2004,7 @@ func (v *QueryRenderer) ExpressionSQLAt(ctx context.Context, catalogView catalog
 			}
 			if v.Presentation.Deparse {
 				if usage, ok := v.castUsages[path]; ok {
-					r := Deparser{View: catalogView, Path: v.Presentation.Path, Pretty: v.Presentation.Pretty}
+					r := Deparser{Catalog: catalogView, Path: v.Presentation.Path, Pretty: v.Presentation.Pretty}
 					simple := false
 					switch e.Args[0].(type) {
 					case parser.LiteralExpr, parser.TypedLiteralExpr, parser.ColumnExpr, parser.CastExpr:
@@ -2177,7 +2177,7 @@ func (v *QueryRenderer) quantifiedFieldsSQL(ctx context.Context, catalog catalog
 			continue
 		}
 		if v.Presentation.Deparse {
-			r := Deparser{View: catalog, Path: v.Presentation.Path, Pretty: v.Presentation.Pretty, Output: v.Presentation.Output}
+			r := Deparser{Catalog: catalog, Path: v.Presentation.Path, Pretty: v.Presentation.Pretty, Output: v.Presentation.Output}
 			var err error
 			fields[i], err = r.cast(text, usage, false)
 			if err != nil {

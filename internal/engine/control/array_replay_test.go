@@ -52,7 +52,7 @@ func TestArrayIdentityReplayRealOwnerModel(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			source, _, _, _ := fdwUnitSource()
 			catalog.InstallBuiltinTypes(source.State, sqltype.Builtins(), source.Bootstrap)
-			integer, ok := source.CatalogView.LookupType(sqltype.Int4)
+			integer, ok := source.Catalog.LookupType(sqltype.Int4)
 			if !ok {
 				t.Fatal("missing integer")
 			}
@@ -62,13 +62,13 @@ func TestArrayIdentityReplayRealOwnerModel(t *testing.T) {
 			}
 			namespace := ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}
 			parent := &catalog.Type{SQLType: domain, ObjectNamespace: namespace, ObjectRevision: 1, Owner: source.Bootstrap, Array: 70001}
-			p := newInstallationTypeReplay(source.CatalogView, context.Background())
+			p := newInstallationTypeReplay(source.Catalog, context.Background())
 			if err := p.names.Reserve(parent); err != nil {
 				t.Fatal(err)
 			}
 			p.names.Associate(parent)
 			originalCount := len(p.names.Names)
-			script := &dumpScript{Capture: &Capture{CatalogView: source.CatalogView}, installationTypeReplay: p}
+			script := &dumpScript{Capture: &Capture{Catalog: source.Catalog}, installationTypeReplay: p}
 			var statements []string
 			if err := script.replayArrayName("public", parent, test.target, &statements); err != nil {
 				t.Fatal(err)
@@ -94,13 +94,13 @@ func TestArrayIdentityReplayRealOwnerModel(t *testing.T) {
 				source, _, _, _ := fdwUnitSource()
 				catalog.InstallBuiltinTypes(source.State, sqltype.Builtins(), source.Bootstrap)
 				address := ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}
-				original := source.CatalogView.MustNamespace(address)
+				original := source.Catalog.MustNamespace(address)
 				namespace := *original
 				source.State.UnbindName(catalog.DescriptorNameKey(original))
 				namespace.ObjectName = schema
 				source.State.SetDescriptor(address, &namespace)
 				source.State.BindName(catalog.DescriptorNameKey(&namespace), address)
-				integer, ok := source.CatalogView.LookupType(sqltype.Int4)
+				integer, ok := source.Catalog.LookupType(sqltype.Int4)
 				if !ok {
 					t.Fatal("missing integer")
 				}
@@ -118,8 +118,8 @@ func TestArrayIdentityReplayRealOwnerModel(t *testing.T) {
 					source.State.SetDescriptor(typ.Address(), typ)
 					source.State.BindName(catalog.DescriptorNameKey(typ), typ.Address())
 				}
-				model := newInstallationTypeReplay(source.CatalogView, context.Background())
-				script := &dumpScript{Capture: &Capture{CatalogView: source.CatalogView}, installationTypeReplay: model}
+				model := newInstallationTypeReplay(source.Catalog, context.Background())
+				script := &dumpScript{Capture: &Capture{Catalog: source.Catalog}, installationTypeReplay: model}
 				schedule, err := script.newInstallationSchedule(nil)
 				if err != nil {
 					t.Fatal(err)

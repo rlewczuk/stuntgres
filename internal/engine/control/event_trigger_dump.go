@@ -105,7 +105,7 @@ func emitDumpEventTriggers(ctx context.Context, s *dumpScript, w *dumpWriter) er
 
 func collectEventTriggerDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddress, descriptor catalog.Descriptor) error {
 	d := descriptor.(*catalog.EventTrigger)
-	if err := (catalog.EventTriggerProvider{}).Validate(c.CatalogView, d); err != nil {
+	if err := (catalog.EventTriggerProvider{}).Validate(c.Catalog, d); err != nil {
 		return err
 	}
 	if err := access.ValidateACL(c.OriginalRoles, d); err != nil {

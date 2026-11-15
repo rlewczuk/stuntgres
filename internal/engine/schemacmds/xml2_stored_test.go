@@ -23,7 +23,7 @@ import (
 func TestXML2StoredIdentity(t *testing.T) {
 	for _, test := range []struct {
 		slot int
-		sql string
+		sql  string
 	}{
 		{3, "SELECT xpath_bool('<r>12</r>','.')"},
 		{5, "SELECT xpath_nodeset('<r><a>A</a></r>','/r/a','o','i')"},
@@ -64,7 +64,7 @@ func xml2StoredIdentity(t *testing.T, sql string, slot int) {
 	for _, render := range []func(catalog.Read, expr.Expr) (string, error){
 		func(v catalog.Read, n expr.Expr) (string, error) { return (stored.ScalarRenderer{}).SQL(ctx, v, n) },
 		func(v catalog.Read, n expr.Expr) (string, error) {
-			return (stored.Deparser{View: v}).SQL(ctx, n, stored.DeparseParent{})
+			return (stored.Deparser{Catalog: v}).SQL(ctx, n, stored.DeparseParent{})
 		},
 	} {
 		text, err := render(view, n)

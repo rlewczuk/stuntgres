@@ -110,7 +110,7 @@ func (r *dependCollector) relationIndexes(d *catalog.Relation) (descriptorDone b
 		}
 		// All expression keys share one collection, so repeated inputs
 		// across keys do not create repeated dependency records.
-		addresses, err := r.runtime.IndexReferences(r.ctx, r.view, definition)
+		addresses, err := r.runtime.IndexReferences(r.ctx, r.catalog, definition)
 		if err != nil {
 			return false, err
 		}
@@ -147,7 +147,7 @@ func (r *dependCollector) relationOwnership(d *catalog.Relation) error {
 		r.add(d.Address(), d.Membership.Parent, 'a')
 	}
 	if d.Partition != nil {
-		addresses, err := r.runtime.PartitionReferences(r.ctx, r.view, d)
+		addresses, err := r.runtime.PartitionReferences(r.ctx, r.catalog, d)
 		if err != nil {
 			return err
 		}

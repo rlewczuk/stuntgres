@@ -9,7 +9,7 @@ import (
 func (r *dependCollector) procedure(d *catalog.Procedure, procedureReferences map[ids.ObjectAddress]struct{}) ([]DependEdge, error, bool) {
 	r.add(d.Address(), catalog.RangeConstructorOwner(d), 'i')
 	if constructor := d.RangeConstructor; constructor != nil {
-		if err := catalog.ValidateRangeConstructor(r.view, d); err != nil {
+		if err := catalog.ValidateRangeConstructor(r.catalog, d); err != nil {
 			return nil, err, true
 		}
 		r.add(d.Address(), catalog.RangeConstructorOwner(d), 'n')
@@ -20,7 +20,7 @@ func (r *dependCollector) procedure(d *catalog.Procedure, procedureReferences ma
 		case catalog.MultirangeConstructorOne:
 			r.add(d.Address(), ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(constructor.Type.RangeType().ID())}, 'n')
 		case catalog.MultirangeConstructorMany:
-			array, ok := r.view.LookupArray(constructor.Type.RangeType())
+			array, ok := r.catalog.LookupArray(constructor.Type.RangeType())
 			if !ok {
 				return nil, fmt.Errorf("missing generated constructor array dependency"), true
 			}
@@ -36,7 +36,7 @@ func (r *dependCollector) procedure(d *catalog.Procedure, procedureReferences ma
 		return true
 	}
 	catalog.VisitProcedureDeclarationDependencies(d, declaration)
-	if !catalog.VisitProcedureCapturedDefinitionDependencies(r.view, r.view, d, func(address ids.ObjectAddress) bool {
+	if !catalog.VisitProcedureCapturedDefinitionDependencies(r.catalog, r.catalog, d, func(address ids.ObjectAddress) bool {
 		r.add(d.Address(), address, 'n')
 		return true
 	}) {

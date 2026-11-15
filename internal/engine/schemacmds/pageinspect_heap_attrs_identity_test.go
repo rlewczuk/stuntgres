@@ -102,7 +102,7 @@ func TestPageinspectHeapAttrsIdentity(t *testing.T) {
 			if n.Args[0] == nil {
 				t.Fatal("rebuild leaked mutable operand slice")
 			}
-			rendered, err := (stored.Deparser{View: view}).SQL(context.Background(), n, stored.DeparseParent{})
+			rendered, err := (stored.Deparser{Catalog: view}).SQL(context.Background(), n, stored.DeparseParent{})
 			if err != nil || !strings.Contains(rendered, tc.name) {
 				t.Fatal("stored call", rendered, err)
 			}

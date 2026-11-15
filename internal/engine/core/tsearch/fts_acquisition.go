@@ -13,7 +13,7 @@ import (
 // invocation-private until the complete conversion passes its final fence.
 type tsAcquisition[A Authority[A]] struct {
 	ctx      context.Context
-	view     catalog.Read
+	catalog  catalog.Read
 	config   *catalog.TSConfiguration
 	runtimes map[ids.ObjectAddress]dictionaryBinding
 	memos    map[ids.ObjectAddress]dictionaryMemo
@@ -21,7 +21,7 @@ type tsAcquisition[A Authority[A]] struct {
 }
 
 func newTSAcquisition[A Authority[A]](ctx context.Context, view catalog.Read, config *catalog.TSConfiguration) *tsAcquisition[A] {
-	return &tsAcquisition[A]{ctx: ctx, view: view, config: config}
+	return &tsAcquisition[A]{ctx: ctx, catalog: view, config: config}
 }
 
 func captureDictionaryInvocation[A Authority[A]](h Host[A]) *tsAcquisition[A] {
@@ -34,35 +34,35 @@ func captureDictionaryInvocation[A Authority[A]](h Host[A]) *tsAcquisition[A] {
 // currentLocked checks metadata and already consulted executable inputs only.
 // It never resolves a logical normalizer or initializes an unreached dictionary.
 func (a *tsAcquisition[A]) currentLocked(view catalog.Read, auth A) bool {
-	if view.Domain() != a.view.Domain() || view.Epoch() != a.view.Epoch() {
+	if view.Domain() != a.catalog.Domain() || view.Epoch() != a.catalog.Epoch() {
 		return false
 	}
 	if a.roles != nil && a.roles != auth.Access().RoleRecord {
 		return false
 	}
 	if a.config != nil {
-		if view.Get(a.config.Address()) != a.config || view.Get(a.config.Parser) != a.view.Get(a.config.Parser) {
+		if view.Get(a.config.Address()) != a.config || view.Get(a.config.Parser) != a.catalog.Get(a.config.Parser) {
 			return false
 		}
-		parser := a.view.MustTSParser(a.config.Parser)
+		parser := a.catalog.MustTSParser(a.config.Parser)
 		for _, oid := range [...]ids.OID{parser.Start, parser.Token, parser.End, parser.Headline, parser.LexType} {
 			address := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}
-			if view.Get(address) != a.view.Get(address) {
+			if view.Get(address) != a.catalog.Get(address) {
 				return false
 			}
 		}
 	}
 	for address := range a.runtimes {
-		if view.Get(address) != a.view.Get(address) {
+		if view.Get(address) != a.catalog.Get(address) {
 			return false
 		}
-		dictionary := a.view.MustTSDictionary(address)
-		template, ok := a.view.TSTemplate(dictionary.Template)
+		dictionary := a.catalog.MustTSDictionary(address)
+		template, ok := a.catalog.TSTemplate(dictionary.Template)
 		if !ok {
 			return false
 		}
 		for _, dependency := range [...]ids.ObjectAddress{dictionary.Template, template.Init, template.Lexize} {
-			if view.Get(dependency) != a.view.Get(dependency) {
+			if view.Get(dependency) != a.catalog.Get(dependency) {
 				return false
 			}
 		}
@@ -74,7 +74,7 @@ func (a *tsAcquisition[A]) currentLocked(view catalog.Read, auth A) bool {
 		}
 		role := auth.Access().State.CurrentUser
 		for address, memo := range a.memos {
-			if !memo.current(view, a.view.MustTSDictionary(address), role, path) {
+			if !memo.current(view, a.catalog.MustTSDictionary(address), role, path) {
 				return false
 			}
 		}

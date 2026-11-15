@@ -78,7 +78,7 @@ func isDumpSequence(r *catalog.Relation) bool  { return r.RelationKind == catalo
 func isDumpTable(*catalog.Relation) bool       { return true }
 
 func collectCompositeDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddress, r *catalog.Relation, _ relationDumpContext) error {
-	if typ, ok := c.CatalogView.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(r.RowType)}); ok && catalog.DescriptorOrigin(typ) != nil {
+	if typ, ok := c.Catalog.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(r.RowType)}); ok && catalog.DescriptorOrigin(typ) != nil {
 		return nil
 	}
 	c.Composites[r.Address().ObjectID] = r
@@ -90,30 +90,30 @@ func collectIndexDump(ctx context.Context, c *dumpCollection, _ ids.ObjectAddres
 	ns := place.namespace
 	// Key declarations and their table constraints must use the same
 	// captured private-name projection, including deferred local keys.
-	r = c.CatalogView.MustRelation(r.Address())
-	if index.PartitionReplayFreshOrigin(c.CatalogView, r) != nil {
+	r = c.Catalog.MustRelation(r.Address())
+	if index.PartitionReplayFreshOrigin(c.Catalog, r) != nil {
 		return nil
 	}
-	virtual := index.PartitionReplayVirtualUniqueRoot(c.CatalogView, r)
+	virtual := index.PartitionReplayVirtualUniqueRoot(c.Catalog, r)
 	if virtual != nil && virtual.Address() != r.Address() {
 		return nil
 	}
-	if r.SQLIndex.Constraint != nil && !index.PartitionReplaySeparateConstraint(c.CatalogView, r) {
+	if r.SQLIndex.Constraint != nil && !index.PartitionReplaySeparateConstraint(c.Catalog, r) {
 		return nil
 	}
 	var sql string
 	var err error
-	if virtual != nil || index.PartitionReplayDeferredExclusion(c.CatalogView, r) {
-		sql, err = partition.VirtualUniqueDefinitionSQL(c.CatalogView, r)
+	if virtual != nil || index.PartitionReplayDeferredExclusion(c.Catalog, r) {
+		sql, err = partition.VirtualUniqueDefinitionSQL(c.Catalog, r)
 	} else {
-		sql, err = index.DefinitionSQL(ctx, c.CatalogView, r, index.Presentation{Dump: true})
+		sql, err = index.DefinitionSQL(ctx, c.Catalog, r, index.Presentation{Dump: true})
 	}
 	if err != nil {
 		return err
 	}
 	oid := r.Address().ObjectID
-	if index.PartitionReplayUsingIndex(c.CatalogView, r) {
-		parent := c.CatalogView.MustRelation(r.SQLIndex.Parent)
+	if index.PartitionReplayUsingIndex(c.Catalog, r) {
+		parent := c.Catalog.MustRelation(r.SQLIndex.Parent)
 		kind := "UNIQUE"
 		if r.SQLIndex.Constraint.Primary {
 			kind = "PRIMARY KEY"
@@ -135,7 +135,7 @@ func collectIndexDump(ctx context.Context, c *dumpCollection, _ ids.ObjectAddres
 	c.Graph[event] = []dump.Event{{OID: r.SQLIndex.Parent.ObjectID}}
 	for _, key := range r.SQLIndex.Keys {
 		if key.Class.OID() != 0 {
-			predecessor, err := Resolver{}.Predecessor(c.CatalogView, ids.ObjectAddress{ClassID: ids.OperatorClassCatalogID, ObjectID: ids.OID(key.Class.OID())}, r.Address())
+			predecessor, err := Resolver{}.Predecessor(c.Catalog, ids.ObjectAddress{ClassID: ids.OperatorClassCatalogID, ObjectID: ids.OID(key.Class.OID())}, r.Address())
 			if err != nil {
 				return err
 			}
@@ -147,7 +147,7 @@ func collectIndexDump(ctx context.Context, c *dumpCollection, _ ids.ObjectAddres
 			continue
 		}
 		for _, dependency := range key.Derived.Dependencies {
-			predecessor, err := Resolver{}.Predecessor(c.CatalogView, dependency.Address, r.SQLIndex.Parent)
+			predecessor, err := Resolver{}.Predecessor(c.Catalog, dependency.Address, r.SQLIndex.Parent)
 			if err != nil {
 				return err
 			}
@@ -173,7 +173,7 @@ func collectViewDump(ctx context.Context, c *dumpCollection, a ids.ObjectAddress
 		// canonical materialized renderer must qualify user types too.
 		presentation.Path = []ids.ObjectAddress{}
 	}
-	body, err := stored.ViewOf(r).SelectSQL(ctx, c.CatalogView, presentation)
+	body, err := stored.ViewOf(r).SelectSQL(ctx, c.Catalog, presentation)
 	if err != nil {
 		return err
 	}
@@ -360,14 +360,14 @@ func (c *dumpCollection) tableDumpPredecessors(r *catalog.Relation, replay *tabl
 	if r.Inheritance != nil {
 		for _, edge := range r.Inheritance.Parents {
 			parent := edge.Relation
-			predecessor, err := Resolver{}.Predecessor(c.CatalogView, parent, r.Address())
+			predecessor, err := Resolver{}.Predecessor(c.Catalog, parent, r.Address())
 			if err != nil {
 				return tableDumpEdges{}, err
 			}
 			predecessors = append(predecessors, predecessor)
 		}
 	}
-	predecessors, err := partition.DumpPredecessors(Resolver{}, c.CatalogView, r, predecessors)
+	predecessors, err := partition.DumpPredecessors(Resolver{}, c.Catalog, r, predecessors)
 	if err != nil {
 		return tableDumpEdges{}, err
 	}
@@ -376,7 +376,7 @@ func (c *dumpCollection) tableDumpPredecessors(r *catalog.Relation, replay *tabl
 			continue
 		}
 		add := func(address ids.ObjectAddress) error {
-			predecessor, err := Resolver{}.Predecessor(c.CatalogView, address, r.Address())
+			predecessor, err := Resolver{}.Predecessor(c.Catalog, address, r.Address())
 			if err != nil {
 				return err
 			}
@@ -385,7 +385,7 @@ func (c *dumpCollection) tableDumpPredecessors(r *catalog.Relation, replay *tabl
 			}
 			return nil
 		}
-		if err := regobj.ClassReplayReferences(c.CatalogView, check.Expression, add); err != nil {
+		if err := regobj.ClassReplayReferences(c.Catalog, check.Expression, add); err != nil {
 			return tableDumpEdges{}, err
 		}
 		for _, dependency := range check.Dependencies {
@@ -413,7 +413,7 @@ func (c *dumpCollection) tableDumpPredecessors(r *catalog.Relation, replay *tabl
 			if eligible {
 				owner = ids.ObjectAddress{}
 			}
-			predecessor, err := Resolver{}.Predecessor(c.CatalogView, address, owner)
+			predecessor, err := Resolver{}.Predecessor(c.Catalog, address, owner)
 			if err != nil {
 				return err
 			}
@@ -428,7 +428,7 @@ func (c *dumpCollection) tableDumpPredecessors(r *catalog.Relation, replay *tabl
 		}
 		// Opaque literal payloads need replay ordering even when their BOOL/
 		// TEXT result is inline and intentionally has no relation DROP edge.
-		if err := regobj.ClassReplayReferences(c.CatalogView, definition.Expression, addPredecessor); err != nil {
+		if err := regobj.ClassReplayReferences(c.Catalog, definition.Expression, addPredecessor); err != nil {
 			return tableDumpEdges{}, err
 		}
 		for _, dependency := range definition.Dependencies {
@@ -442,7 +442,7 @@ func (c *dumpCollection) tableDumpPredecessors(r *catalog.Relation, replay *tabl
 			continue
 		}
 		for _, dependency := range definition.Dependencies {
-			predecessor, err := Resolver{}.Predecessor(c.CatalogView, dependency.Address, r.Address())
+			predecessor, err := Resolver{}.Predecessor(c.Catalog, dependency.Address, r.Address())
 			if err != nil {
 				return tableDumpEdges{}, err
 			}

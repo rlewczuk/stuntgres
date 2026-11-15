@@ -141,7 +141,7 @@ func surgeryExpressionOwnership(t *testing.T, e *core.Engine, ext *catalog.Exten
 	if !analyze.ClosedPgstattupleDefault(n, view) {
 		t.Fatal("authenticated scalar closure rejected")
 	}
-	text, err := (stored.Deparser{View: view}).SQL(context.Background(), n, stored.DeparseParent{})
+	text, err := (stored.Deparser{Catalog: view}).SQL(context.Background(), n, stored.DeparseParent{})
 	if err != nil || !strings.Contains(text, "reloid =>") || !strings.Contains(text, "tids =>") {
 		t.Fatal("formal rendering", text, err)
 	}

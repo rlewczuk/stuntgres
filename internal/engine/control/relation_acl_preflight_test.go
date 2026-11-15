@@ -15,7 +15,7 @@ func (p *relationACLWriteProbe) Write(data []byte) (int, error) { p.calls++; ret
 func TestAccessRelationsACLPreflight(t *testing.T) {
 	for _, column := range []bool{false, true} {
 		source, _, server, _ := fdwUnitSource()
-		integer, ok := source.CatalogView.LookupType(sqltype.Int4)
+		integer, ok := source.Catalog.LookupType(sqltype.Int4)
 		if !ok {
 			t.Fatal("missing fixture int4")
 		}

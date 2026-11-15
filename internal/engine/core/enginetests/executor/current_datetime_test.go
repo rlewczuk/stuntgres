@@ -41,7 +41,7 @@ func TestCurrentDateTimeBindingAndSymbolicConsumers(t *testing.T) {
 			t.Fatal(err)
 		}
 		sql := spec.Replay.Text
-		rendered, err := (stored.Deparser{View: e.CatalogRead()}).SQL(ctx, node, stored.DeparseParent{})
+		rendered, err := (stored.Deparser{Catalog: e.CatalogRead()}).SQL(ctx, node, stored.DeparseParent{})
 		if err != nil || rendered != strings.ToUpper(sql) {
 			t.Fatal(rendered, sql, err)
 		}

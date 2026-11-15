@@ -112,7 +112,7 @@ func testAmcheckExpressionIdentity(t *testing.T, gin bool) {
 			t.Fatal("forged expression accepted", bad)
 		}
 	}
-	text, err := (stored.Deparser{View: e.CatalogRead()}).SQL(context.Background(), n, stored.DeparseParent{})
+	text, err := (stored.Deparser{Catalog: e.CatalogRead()}).SQL(context.Background(), n, stored.DeparseParent{})
 	if err != nil || text == "" || !strings.Contains(text, "index") || !strings.Contains(text, "=>") || gin && !strings.Contains(text, "gin_index_check") {
 		t.Fatal("deparse", text, err)
 	}

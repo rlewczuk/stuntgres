@@ -256,7 +256,7 @@ func routineContainerFragments(ctx context.Context, view catalog.Read, value sql
 		}
 		return []routineFragment{{text: "(" + literal + ")::oid::text", expression: true}}, nil
 	}
-	text, err := value.Type().OutputWithEnvironment(ctx, value, sqltype.OutputEnvironment{Regclass: ClassOutput{View: view}, Regtype: DumpAliasOutput{View: view}, Regcollation: DumpAliasOutput{View: view}, Regnamespace: DumpAliasOutput{View: view}, Regrole: RoleContextFormatter(ctx), Operator: DumpOperatorOutput{}, RegTS: DumpTextSearchOutput{View: view}, ACLItem: acl})
+	text, err := value.Type().OutputWithEnvironment(ctx, value, sqltype.OutputEnvironment{Regclass: ClassOutput{Catalog: view}, Regtype: DumpAliasOutput{Catalog: view}, Regcollation: DumpAliasOutput{Catalog: view}, Regnamespace: DumpAliasOutput{Catalog: view}, Regrole: RoleContextFormatter(ctx), Operator: DumpOperatorOutput{}, RegTS: DumpTextSearchOutput{Catalog: view}, ACLItem: acl})
 	if err != nil {
 		return nil, err
 	}

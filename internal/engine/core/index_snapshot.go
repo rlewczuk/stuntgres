@@ -30,7 +30,7 @@ func (e *Engine) captureIndexSnapshotParents(ctx context.Context, view catalog.R
 		authority = e.PrivateCatalogLocked(private).State()
 	}
 	return index.CaptureSnapshot(ctx, index.SnapshotCapture{
-		View: view, Authority: authority, Relations: relations, Roots: roots, Frontier: frontier, Parents: parents,
+		Catalog: view, Authority: authority, Relations: relations, Roots: roots, Frontier: frontier, Parents: parents,
 		Store: func(address ids.ObjectAddress) *storage.Relation { return e.PrivateStorageLocked(private, address) },
 		Root: func(address ids.ObjectAddress) *storage.IndexRoot {
 			return index.EffectiveRoot(e.Storage.IndexRoots, private, address)

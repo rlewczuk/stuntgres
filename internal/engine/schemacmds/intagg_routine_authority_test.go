@@ -272,7 +272,7 @@ func TestIntaggRoutineOriginalAuthority(t *testing.T) {
 						t.Fatal("foreign parameter retag acquired original authority")
 					}
 				} else {
-					text, err := (stored.Deparser{View: evaluation.Catalog}).SQL(context.Background(), node, stored.DeparseParent{})
+					text, err := (stored.Deparser{Catalog: evaluation.Catalog}).SQL(context.Background(), node, stored.DeparseParent{})
 					if err != nil {
 						t.Fatal("literal enum rendering", err)
 					}

@@ -26,7 +26,7 @@ func TestFDWDumpHierarchyCompletion(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			source, wrapper, server, _ := fdwUnitSource()
-			integer, ok := source.CatalogView.LookupType(sqltype.Int4)
+			integer, ok := source.Catalog.LookupType(sqltype.Int4)
 			if !ok {
 				t.Fatal("missing integer codec")
 			}
@@ -52,7 +52,7 @@ func TestFDWDumpHierarchyCompletion(t *testing.T) {
 				source.State.SetDescriptor(relation.Address(), relation)
 				source.State.BindName(catalog.DescriptorNameKey(relation), relation.Address())
 			}
-			capture := &Capture{CatalogView: source.CatalogView, OriginalCatalog: source.OriginalCatalog, DomainRoles: source.DomainRoles, Graph: make(dump.Graph), TableIndices: make(map[ids.OID]int)}
+			capture := &Capture{Catalog: source.Catalog, OriginalCatalog: source.OriginalCatalog, DomainRoles: source.DomainRoles, Graph: make(dump.Graph), TableIndices: make(map[ids.OID]int)}
 			collection := &dumpCollection{Capture: capture, source: source}
 			ctx := context.Background()
 			for _, object := range []*catalog.ForeignObject{wrapper, server} {
@@ -60,7 +60,7 @@ func TestFDWDumpHierarchyCompletion(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			place := relationDumpContext{namespace: source.CatalogView.MustNamespace(parent.Namespace()), owner: "postgres"}
+			place := relationDumpContext{namespace: source.Catalog.MustNamespace(parent.Namespace()), owner: "postgres"}
 			if err := collectTableDump(ctx, collection, parent.Address(), parent, place); err != nil {
 				t.Fatal(err)
 			}
@@ -71,8 +71,8 @@ func TestFDWDumpHierarchyCompletion(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, replay := partition.ConstraintDumpCatalog(Resolver{}, source.CatalogView)
-			if err := partition.DumpEvents(ctx, Resolver{}, source.CatalogView, capture.Graph, dump.DeclarationEvents(dump.DeclarationIDs(declarations)), capture.Tables, nil, replay, false); err != nil {
+			_, replay := partition.ConstraintDumpCatalog(Resolver{}, source.Catalog)
+			if err := partition.DumpEvents(ctx, Resolver{}, source.Catalog, capture.Graph, dump.DeclarationEvents(dump.DeclarationIDs(declarations)), capture.Tables, nil, replay, false); err != nil {
 				t.Fatal(err)
 			}
 			order, err := dump.Order(ctx, capture.Graph, nil)
@@ -94,9 +94,13 @@ func TestFDWDumpHierarchyCompletion(t *testing.T) {
 			}
 			statement := capture.ForeignDeclarations[child.Address().ObjectID]
 			script := &dumpScript{Capture: capture}
-			if err := script.prepareAttributeHistory(); err != nil { t.Fatal(err) }
+			if err := script.prepareAttributeHistory(); err != nil {
+				t.Fatal(err)
+			}
 			statement.SQL, err = script.foreignTableDeclaration(ctx, child.Address().ObjectID)
-			if err != nil { t.Fatal(err) }
+			if err != nil {
+				t.Fatal(err)
+			}
 			if strings.Contains(statement.SQL, " PARTITION OF ") == attach {
 				t.Fatal("foreign constructor ignored the shared membership decision", statement.SQL)
 			}
@@ -108,7 +112,7 @@ func TestFDWDumpHierarchyCompletion(t *testing.T) {
 				if _, exists := position[attachment]; !exists || position[attachment] <= position[childDeclaration] || position[childCompletion] <= position[attachment] {
 					t.Fatal("foreign attachment did not precede hierarchy completion")
 				}
-				text, err := partition.AttachDumpSQL(ctx, source.CatalogView, child)
+				text, err := partition.AttachDumpSQL(ctx, source.Catalog, child)
 				if err != nil || text != "ALTER TABLE \"public\".\"parent\" ATTACH PARTITION \"public\".\"child\" FOR VALUES WITH (MODULUS 2, REMAINDER 0);\n" {
 					t.Fatal("foreign attachment lost its captured bound", text, err)
 				}
@@ -122,14 +126,14 @@ func TestFDWDumpHierarchyCompletion(t *testing.T) {
 
 func TestFDWDumpIdentityDependencies(t *testing.T) {
 	source, wrapper, server, _ := fdwUnitSource()
-	catalogOwner := *source.CatalogView.Owner()
+	catalogOwner := *source.Catalog.Owner()
 	catalogOwner.Domain = new(ids.Domain)
-	source.CatalogView = catalog.NewRead(&catalogOwner, source.State)
-	source.OriginalCatalog = source.CatalogView
+	source.Catalog = catalog.NewRead(&catalogOwner, source.State)
+	source.OriginalCatalog = source.Catalog
 	catalog.InstallBuiltinTypes(source.State, sqltype.Builtins(), source.Bootstrap)
-	integer, _ := source.CatalogView.LookupType(sqltype.Int4)
-	regclass, _ := source.CatalogView.LookupType(sqltype.Regclass)
-	boolean, _ := source.CatalogView.LookupType(sqltype.Bool)
+	integer, _ := source.Catalog.LookupType(sqltype.Int4)
+	regclass, _ := source.Catalog.LookupType(sqltype.Regclass)
+	boolean, _ := source.Catalog.LookupType(sqltype.Bool)
 	owner := &catalog.Relation{ObjectAddress: fdwUnitAddress(ids.RelationClassID, 95002), ObjectNamespace: fdwUnitAddress(ids.NamespaceClassID, ids.PublicNamespaceOID), ObjectName: "identity_owner", ObjectRevision: 1, Owner: source.Bootstrap, RelationKind: catalog.ForeignRelation,
 		Columns: []catalog.Column{{Name: "id", Usage: integer.Usage()}}, Attributes: []int32{3}, Index: map[string]int{"id": 0}, ColumnMeta: catalog.ColumnMetadata{HighWater: 3}, Foreign: &catalog.ForeignTableDefinition{Server: server.Address()}}
 	owner.ColumnMeta.Dropped = map[int32]catalog.AttributeMetadata{
@@ -150,7 +154,7 @@ func TestFDWDumpIdentityDependencies(t *testing.T) {
 		source.State.BindName(catalog.DescriptorNameKey(relation), relation.Address())
 	}
 	source.Sequences = map[ids.ObjectAddress]*storage.SequenceGenerator{seq.Address(): {Last: 23, Called: true}}
-	capture := &Capture{CatalogView: source.CatalogView, OriginalCatalog: source.OriginalCatalog, DomainRoles: source.DomainRoles, Graph: make(dump.Graph)}
+	capture := &Capture{Catalog: source.Catalog, OriginalCatalog: source.OriginalCatalog, DomainRoles: source.DomainRoles, Graph: make(dump.Graph)}
 	collection := &dumpCollection{Capture: capture, source: source}
 	ctx := context.Background()
 	for _, object := range []*catalog.ForeignObject{wrapper, server} {
@@ -163,7 +167,7 @@ func TestFDWDumpIdentityDependencies(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := collectSequenceDump(ctx, collection, seq.Address(), seq, relationDumpContext{namespace: source.CatalogView.MustNamespace(seq.Namespace()), owner: "postgres"}); err != nil {
+	if err := collectSequenceDump(ctx, collection, seq.Address(), seq, relationDumpContext{namespace: source.Catalog.MustNamespace(seq.Namespace()), owner: "postgres"}); err != nil {
 		t.Fatal(err)
 	}
 	order, err := dump.Order(ctx, capture.Graph, nil)
@@ -176,7 +180,7 @@ func TestFDWDumpIdentityDependencies(t *testing.T) {
 	if _, separate := capture.Graph[dump.Event{OID: seq.Address().ObjectID}]; separate {
 		t.Fatal("inline identity sequence acquired a separate declaration event")
 	}
-	if got, err := (Resolver{}).Predecessor(source.CatalogView, seq.Address(), owner.Address()); err != nil || got != 0 {
+	if got, err := (Resolver{}).Predecessor(source.Catalog, seq.Address(), owner.Address()); err != nil || got != 0 {
 		t.Fatal("identity owner's self reference became a cycle", got, err)
 	}
 	creation, completion := sequence.DumpStatements(capture.Sequences)
@@ -193,14 +197,14 @@ func TestFDWDumpIdentityDependencies(t *testing.T) {
 		{"schema", func(r *catalog.Relation) {
 			r.ObjectNamespace = fdwUnitAddress(ids.NamespaceClassID, ids.PGCatalogNamespaceOID)
 		}},
-		{"owner", func(r *catalog.Relation) { r.Owner = source.CatalogView.Owner().Principals.Principal(9999) }},
+		{"owner", func(r *catalog.Relation) { r.Owner = source.Catalog.Owner().Principals.Principal(9999) }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			state := catalog.CloneState(source.State)
 			changed := *owner
 			tc.change(&changed)
 			state.SetDescriptor(changed.Address(), &changed)
-			if _, err := (Resolver{}).Predecessor(source.CatalogView.WithState(state), seq.Address(), consumer.Address()); err == nil {
+			if _, err := (Resolver{}).Predecessor(source.Catalog.WithState(state), seq.Address(), consumer.Address()); err == nil {
 				t.Fatal("invalid reciprocal identity provider accepted")
 			}
 		})

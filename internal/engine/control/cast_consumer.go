@@ -186,13 +186,13 @@ func (s *dumpScript) addSeparatedCheckEvents() error {
 			s.Graph.Add(event, dump.Event{OID: event.OID})
 			recursive = recursive || !t.RecipePlaceholders && !check.NoInherit
 			add := func(address ids.ObjectAddress) error {
-				oid, err := predecessor(s.CatalogView, address, t.Descriptor.Address())
+				oid, err := predecessor(s.Catalog, address, t.Descriptor.Address())
 				if err == nil && oid != 0 {
 					s.Graph.Add(event, dump.Event{OID: oid})
 				}
 				return err
 			}
-			if err := regobj.ClassReplayReferences(s.CatalogView, check.Expression, add); err != nil {
+			if err := regobj.ClassReplayReferences(s.Catalog, check.Expression, add); err != nil {
 				return err
 			}
 			for _, dependency := range check.Dependencies {
@@ -247,7 +247,7 @@ func (s *dumpScript) addSeparatedDomainCheckEvents() error {
 			}
 		}
 		add := func(address ids.ObjectAddress) error {
-			provider, err := predecessor(s.CatalogView, address, ids.ObjectAddress{})
+			provider, err := predecessor(s.Catalog, address, ids.ObjectAddress{})
 			if err == nil && provider != 0 {
 				s.Graph.Add(event, dump.Event{OID: provider})
 			}
@@ -257,7 +257,7 @@ func (s *dumpScript) addSeparatedDomainCheckEvents() error {
 			if !names[check.Name] {
 				continue
 			}
-			if err := regobj.ClassReplayReferences(s.CatalogView, check.Expression, add); err != nil {
+			if err := regobj.ClassReplayReferences(s.Catalog, check.Expression, add); err != nil {
 				return err
 			}
 			for _, dependency := range check.Dependencies {

@@ -86,7 +86,7 @@ func TestCatalogSourcePGPoliciesCapture(t *testing.T) {
 			d := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.PoliciesOID})
 			ref := view.Owner().Domain.Ref(view.Epoch(), d.Address())
 			observed := false
-			scope.Output.Regclass = policiesUnlockedClassOutput{t: t, e: e, base: regobj.ClassOutput{View: view, Path: scope.Inquiry.DeparsePath}, observed: &observed}
+			scope.Output.Regclass = policiesUnlockedClassOutput{t: t, e: e, base: regobj.ClassOutput{Catalog: view, Path: scope.Inquiry.DeparsePath}, observed: &observed}
 			e.Mu.Lock()
 			source, err := core.EngineOpenRelationSourceAndUnlock(e, scope, ref, d.Owner, plan.RowMark{}, nil, nil)
 			if err != nil || source == nil {

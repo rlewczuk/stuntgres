@@ -18,7 +18,7 @@ func collectStatisticsDump(ctx context.Context, c *dumpCollection, _ ids.ObjectA
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := (catalog.StatisticsProvider{}).Validate(c.CatalogView, d); err != nil {
+	if err := (catalog.StatisticsProvider{}).Validate(c.Catalog, d); err != nil {
 		return err
 	}
 	event := dump.Event{OID: d.Address().ObjectID}
@@ -28,7 +28,7 @@ func collectStatisticsDump(ctx context.Context, c *dumpCollection, _ ids.ObjectA
 		if dependencyError != nil || a.ClassID == ids.NamespaceClassID {
 			return
 		}
-		predecessor, err := (Resolver{}).Predecessor(c.CatalogView, a, d.Address())
+		predecessor, err := (Resolver{}).Predecessor(c.Catalog, a, d.Address())
 		if err != nil {
 			dependencyError = err
 			return
@@ -90,7 +90,7 @@ func statisticsDumpStatement(view catalog.Read, roles authorization.Read, d *cat
 		if i > 0 || d.Selection.Len() > 0 {
 			out.WriteString(", ")
 		}
-		text, err := (stored.Deparser{View: view, Relation: rel}).SQL(context.Background(), d.Expressions.At(i).Definition(), stored.DeparseParent{})
+		text, err := (stored.Deparser{Catalog: view, Relation: rel}).SQL(context.Background(), d.Expressions.At(i).Definition(), stored.DeparseParent{})
 		if err != nil {
 			return dump.Statement{}, err
 		}
@@ -120,7 +120,7 @@ func (s *dumpScript) finishStatisticsGraph() {
 		return
 	}
 	slices.SortFunc(s.Statistics, func(a, b *catalog.Statistics) int {
-		if order := strings.Compare(s.CatalogView.MustNamespace(a.Namespace()).Name(), s.CatalogView.MustNamespace(b.Namespace()).Name()); order != 0 {
+		if order := strings.Compare(s.Catalog.MustNamespace(a.Namespace()).Name(), s.Catalog.MustNamespace(b.Namespace()).Name()); order != 0 {
 			return order
 		}
 		return strings.Compare(a.Name(), b.Name())
@@ -128,7 +128,7 @@ func (s *dumpScript) finishStatisticsGraph() {
 	first := dump.Event{OID: s.Statistics[0].Address().ObjectID}
 	predecessors := make([]dump.Event, 0, len(s.Graph)-len(s.Statistics))
 	for predecessor := range s.Graph {
-		if _, statistics := s.CatalogView.Statistics(ids.ObjectAddress{ClassID: ids.StatisticExtClassID, ObjectID: predecessor.OID}); !statistics {
+		if _, statistics := s.Catalog.Statistics(ids.ObjectAddress{ClassID: ids.StatisticExtClassID, ObjectID: predecessor.OID}); !statistics {
 			predecessors = append(predecessors, predecessor)
 		}
 	}

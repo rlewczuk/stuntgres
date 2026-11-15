@@ -26,7 +26,7 @@ func TestStringCoreOrdinaryDeparseDoesNotChangeBoundArguments(t *testing.T) {
 	args := append([]expr.Expr(nil), node.Args...)
 	stringPlan := node.Plan
 	for _, pretty := range []bool{false, true} {
-		renderer := stored.Deparser{View: e.CatalogRead(), Relation: relation, Pretty: pretty}
+		renderer := stored.Deparser{Catalog: e.CatalogRead(), Relation: relation, Pretty: pretty}
 		got, err := renderer.SQL(context.Background(), node, stored.DeparseParent{})
 		want := "btrim((v)::text, (s)::text)"
 		if pretty {

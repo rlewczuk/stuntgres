@@ -52,7 +52,7 @@ func (r Deparser) scalarArrayItems(ctx context.Context, items []expr.Expr) (stri
 	if !converted {
 		return text.String(), nil
 	}
-	array, ok := r.View.LookupArray(cast.Usage.Type)
+	array, ok := r.Catalog.LookupArray(cast.Usage.Type)
 	if !ok {
 		return "", fmt.Errorf("stuntgres: missing scalar-array coercion type")
 	}

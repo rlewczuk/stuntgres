@@ -45,12 +45,12 @@ func deparseRoutine(h CatalogHost, c *exec.Context, signature functions.DeparseS
 		return sqltype.Value{}, sqlstate.New("42809", fmt.Sprintf("\"%s\" is an aggregate function", d.Name()))
 	}
 	in := h.DeparseInputs()
-	r := routineInquiry{Deparser: stored.Deparser{View: view, Path: in.Path, Output: in.Output, NonstandardStrings: in.NonstandardStrings, TemporaryOwner: in.TemporaryOwner, RoutineDeclaration: true}}
+	r := routineInquiry{Deparser: stored.Deparser{Catalog: view, Path: in.Path, Output: in.Output, NonstandardStrings: in.NonstandardStrings, TemporaryOwner: in.TemporaryOwner, RoutineDeclaration: true}}
 	r.runtime = catalogrt.Runtime{View: h.DeparseView(), Presentation: stored.Presentation{Deparse: true, Path: in.Path, Output: in.Output, NonstandardStrings: in.NonstandardStrings, TemporaryOwner: in.TemporaryOwner}}
 	var text string
 	switch signature {
 	case functions.DeparseFunctionArguments, functions.DeparseFunctionIdentityArguments:
-		text, err = r.runtime.RoutineArguments(c.Context, r.View, d, signature == functions.DeparseFunctionArguments)
+		text, err = r.runtime.RoutineArguments(c.Context, r.Catalog, d, signature == functions.DeparseFunctionArguments)
 	case functions.DeparseFunctionResult:
 		text, err = r.result(c.Context, d)
 	case functions.DeparseFunction:
@@ -65,15 +65,15 @@ func deparseRoutine(h CatalogHost, c *exec.Context, signature functions.DeparseS
 }
 
 func (r routineInquiry) typeName(id ids.OID) (string, error) {
-	if _, ok := r.View.LookupType(sqltype.ID(id)); !ok {
+	if _, ok := r.Catalog.LookupType(sqltype.ID(id)); !ok {
 		return "", fmt.Errorf("stuntgres: missing routine declaration type %d", id)
 	}
-	return regobj.FormatDeclarationType(r.View, r.Path, sqltype.ID(id), r.Identifier)
+	return regobj.FormatDeclarationType(r.Catalog, r.Path, sqltype.ID(id), r.Identifier)
 }
 
 func (r routineInquiry) result(ctx context.Context, d *catalog.Procedure) (string, error) {
 	if definition := d.RoutineDefinition(); definition != nil && definition.TableResult {
-		names, err := pgcatalog.ProcedureNameProjection(r.View, d)
+		names, err := pgcatalog.ProcedureNameProjection(r.Catalog, d)
 		if err != nil {
 			return "", err
 		}
@@ -106,14 +106,14 @@ func (r routineInquiry) result(ctx context.Context, d *catalog.Procedure) (strin
 }
 
 func (r routineInquiry) definition(ctx context.Context, d *catalog.Procedure) (string, error) {
-	if !d.Display.Valid() || r.View.Get(d.Address()) != d {
+	if !d.Display.Valid() || r.Catalog.Get(d.Address()) != d {
 		return "", ids.ErrCatalogReplaced
 	}
-	namespace, ok := r.View.Namespace(d.Namespace())
+	namespace, ok := r.Catalog.Namespace(d.Namespace())
 	if !ok {
 		return "", ids.ErrCatalogReplaced
 	}
-	args, err := r.runtime.RoutineArguments(ctx, r.View, d, true)
+	args, err := r.runtime.RoutineArguments(ctx, r.Catalog, d, true)
 	if err != nil {
 		return "", err
 	}
@@ -145,12 +145,12 @@ func (r routineInquiry) definition(ctx context.Context, d *catalog.Procedure) (s
 		out.WriteByte('\n')
 	}
 	var language string
-	address, err := catalog.ProcedureLanguageAddress(r.View, d)
+	address, err := catalog.ProcedureLanguageAddress(r.Catalog, d)
 	if err != nil {
 		return "", err
 	}
 	if address != (ids.ObjectAddress{}) {
-		owned, ok := r.View.Get(address).(*catalog.Language)
+		owned, ok := r.Catalog.Get(address).(*catalog.Language)
 		if !ok {
 			return "", ids.ErrCatalogReplaced
 		}
@@ -219,14 +219,14 @@ func (r routineInquiry) definition(ctx context.Context, d *catalog.Procedure) (s
 	if d.Display.Support != 0 {
 		// A referenced support label can be a released lookup-only identity;
 		// it does not manufacture a target descriptor or execution capability.
-		support, ok := regobj.RoutineIdentityByOID(r.View, d.Display.Support)
+		support, ok := regobj.RoutineIdentityByOID(r.Catalog, d.Display.Support)
 		if !ok {
 			return "", fmt.Errorf("stuntgres: missing routine support identity")
 		}
 		name := r.Identifier(support.Name)
-		selected, count := regobj.SelectExactRoutine(r.View, analyze.NamespaceSelection{Path: r.Path}, support.Name, support.Signature)
+		selected, count := regobj.SelectExactRoutine(r.Catalog, analyze.NamespaceSelection{Path: r.Path}, support.Name, support.Signature)
 		if count != 1 || selected.ID != support.ID {
-			ns, ok := r.View.Namespace(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: support.Namespace})
+			ns, ok := r.Catalog.Namespace(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: support.Namespace})
 			if !ok {
 				return "", ids.ErrCatalogReplaced
 			}
@@ -267,13 +267,13 @@ func (r routineInquiry) definition(ctx context.Context, d *catalog.Procedure) (s
 		if err != nil {
 			return "", err
 		}
-		body, err := program.DefinitionSQL(ctx, r.View, d, r.runtime.Presentation)
+		body, err := program.DefinitionSQL(ctx, r.Catalog, d, r.runtime.Presentation)
 		if err != nil {
 			return "", err
 		}
 		out.WriteString(body)
 	} else if d.DeclarationBody != nil {
-		body, err := stored.RoutineDeclarationSQL(ctx, r.View, d, r.runtime.Presentation)
+		body, err := stored.RoutineDeclarationSQL(ctx, r.Catalog, d, r.runtime.Presentation)
 		if err != nil {
 			return "", err
 		}

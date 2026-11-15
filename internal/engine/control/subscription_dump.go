@@ -14,10 +14,10 @@ type subscriptionReplay struct{ owner, sql, finalSQL string }
 
 func collectSubscriptionDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddress, descriptor catalog.Descriptor) error {
 	d := descriptor.(*catalog.Subscription)
-	if d.Database != c.CatalogView.Owner().DatabaseAddress() {
+	if d.Database != c.Catalog.Owner().DatabaseAddress() {
 		return nil
 	}
-	if err := (catalog.SubscriptionProvider{}).Validate(c.CatalogView, d); err != nil {
+	if err := (catalog.SubscriptionProvider{}).Validate(c.Catalog, d); err != nil {
 		return err
 	}
 	if err := access.ValidateACL(c.OriginalRoles, d); err != nil {

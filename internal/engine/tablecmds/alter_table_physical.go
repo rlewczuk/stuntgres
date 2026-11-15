@@ -46,7 +46,7 @@ type AlterTablePhysical struct {
 func finishAlterPhysical(e *core.Engine, scope *core.StatementScope, phase core.AlterMetadataPhase, work *AlterTablePhysical, layouts map[ids.ObjectAddress]index.LayoutLineage) (result core.Result, err error) {
 	originalMutation := scope.StatementMutation
 	scope.StatementMutation = work.mutation
-	scope.LockedDescriptor = phase.View.MustRelation(work.ref.Address)
+	scope.LockedDescriptor = phase.Catalog.MustRelation(work.ref.Address)
 	defer func() {
 		scope.StatementMutation = originalMutation
 		if err == nil {
@@ -67,7 +67,7 @@ func finishAlterPhysical(e *core.Engine, scope *core.StatementScope, phase core.
 		return core.Result{}, validateAlterPhysical(e, scope, phase, work)
 	}
 	op := scope.Op
-	ref, old, next := work.ref, work.old, phase.View.MustRelation(work.ref.Address)
+	ref, old, next := work.ref, work.old, phase.Catalog.MustRelation(work.ref.Address)
 	store, storageOwner, shape := work.store, work.storageOwner, work.shape
 	var versions []storage.RowVersion
 	var ends *storage.DeletionRoot

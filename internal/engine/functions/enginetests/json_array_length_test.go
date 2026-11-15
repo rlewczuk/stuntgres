@@ -111,7 +111,7 @@ func TestJSONArrayLengthLiteralDeparse(t *testing.T) {
 				t.Fatal(err)
 			}
 			arg := plan.LiteralExpr{Info: expr.Info{Usage: typ.Usage()}, Value: value}
-			renderer := stored.Deparser{View: view}
+			renderer := stored.Deparser{Catalog: view}
 			got, err := renderer.Literal(context.Background(), arg)
 			if err != nil || got != tc.literal {
 				t.Fatalf("literal=%q err=%v want=%q", got, err, tc.literal)

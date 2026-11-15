@@ -19,8 +19,8 @@ type GinMaintenance struct {
 	CommittedIndex *catalog.Relation
 	Store          *storage.Relation
 	Input          sqltype.InputEnvironment
-	View           catalog.Read
-	TargetView     catalog.Read
+	Catalog        catalog.Read
+	TargetCatalog  catalog.Read
 	Roots          map[ids.ObjectAddress]*storage.IndexRoot
 	Stores         map[ids.ObjectAddress]*storage.Relation
 	roots          map[*storage.IndexRoot]ginMaintenanceRoot

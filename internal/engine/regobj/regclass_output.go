@@ -101,11 +101,11 @@ func regclassIdentifier(name string) string {
 }
 
 type ClassOutput struct {
-	View       catalog.Read
+	Catalog    catalog.Read
 	Path       []ids.ObjectAddress
 	definition catalog.DefinitionReader
 }
 
 func (r ClassOutput) FormatRegclass(id uint32) (string, error) {
-	return regclassSpellingAt(r.View, r.definition, r.Path, ids.OID(id)), nil
+	return regclassSpellingAt(r.Catalog, r.definition, r.Path, ids.OID(id)), nil
 }

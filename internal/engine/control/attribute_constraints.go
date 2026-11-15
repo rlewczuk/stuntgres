@@ -34,7 +34,7 @@ func (s *dumpScript) emitStagedTableConstraints(ctx context.Context, w *dumpWrit
 			if check.NotValid || t.DeferredChecks[check.Name] || !table.DumpCheckDeclaration(s.OriginalCatalog, d, check) {
 				continue
 			}
-			text, err := (stored.ScalarRenderer{Owner: d, CheckReplayPrecision: true}).SQL(ctx, s.CatalogView, check.Expression)
+			text, err := (stored.ScalarRenderer{Owner: d, CheckReplayPrecision: true}).SQL(ctx, s.Catalog, check.Expression)
 			if err != nil {
 				return err
 			}
@@ -53,7 +53,7 @@ func (s *dumpScript) emitStagedTableConstraints(ctx context.Context, w *dumpWrit
 			if table.PhysicalPrimaryDeferred(d, &constraint) {
 				continue
 			}
-			idx, ok := s.CatalogView.Relation(constraint.Index)
+			idx, ok := s.Catalog.Relation(constraint.Index)
 			if !ok {
 				return fmt.Errorf("stuntgres: missing unique dump index")
 			}
@@ -62,10 +62,10 @@ func (s *dumpScript) emitStagedTableConstraints(ctx context.Context, w *dumpWrit
 			} else if moved {
 				continue
 			}
-			if index.PartitionReplaySeparateConstraint(s.CatalogView, idx) {
+			if index.PartitionReplaySeparateConstraint(s.Catalog, idx) {
 				continue
 			}
-			text, err := (stored.Deparser{View: s.CatalogView}).UniqueConstraintSQL(d, &constraint)
+			text, err := (stored.Deparser{Catalog: s.Catalog}).UniqueConstraintSQL(d, &constraint)
 			if err != nil {
 				return err
 			}
@@ -77,14 +77,14 @@ func (s *dumpScript) emitStagedTableConstraints(ctx context.Context, w *dumpWrit
 			if constraint.Parent != 0 && !constraint.NoInherit {
 				continue
 			}
-			idx, ok := s.CatalogView.Relation(constraint.Index)
+			idx, ok := s.Catalog.Relation(constraint.Index)
 			if !ok {
 				return fmt.Errorf("stuntgres: missing exclusion dump index")
 			}
-			if index.PartitionReplayFreshOrigin(s.CatalogView, idx) != nil || index.PartitionReplaySeparateConstraint(s.CatalogView, idx) {
+			if index.PartitionReplayFreshOrigin(s.Catalog, idx) != nil || index.PartitionReplaySeparateConstraint(s.Catalog, idx) {
 				continue
 			}
-			text, err := index.DefinitionSQL(ctx, s.CatalogView, idx, index.Presentation{Dump: true, Exclusion: true})
+			text, err := index.DefinitionSQL(ctx, s.Catalog, idx, index.Presentation{Dump: true, Exclusion: true})
 			if err != nil {
 				return err
 			}
@@ -98,7 +98,7 @@ func (s *dumpScript) emitStagedTableConstraints(ctx context.Context, w *dumpWrit
 			if constraint.NotValid || table.PhysicalSelfForeignKeyDeferred(d, constraint) || table.InheritedForeignKeyDeferred(s.OriginalCatalog, d, &constraint) {
 				continue
 			}
-			text, err := (stored.Deparser{View: s.CatalogView}).ForeignKeyConstraintSQL(d, constraint)
+			text, err := (stored.Deparser{Catalog: s.Catalog}).ForeignKeyConstraintSQL(d, constraint)
 			if err != nil {
 				return err
 			}

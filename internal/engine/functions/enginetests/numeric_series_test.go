@@ -124,7 +124,7 @@ func TestNumericSeriesExpressionHooks(t *testing.T) {
 			t.Fatal("retag", err)
 		}
 	}
-	text, err := (stored.Deparser{View: view}).SQL(context.Background(), original, stored.DeparseParent{})
+	text, err := (stored.Deparser{Catalog: view}).SQL(context.Background(), original, stored.DeparseParent{})
 	if err != nil {
 		t.Fatal(err)
 	}

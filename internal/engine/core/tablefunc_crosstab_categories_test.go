@@ -176,7 +176,7 @@ func categoriesExpressionRemap(t *testing.T, e *core.Engine, n plan.InstalledTab
 	if err := stored.ValidateInstalledTablefuncCrosstab(m, destination); err != nil {
 		t.Fatal(err)
 	}
-	text, err := (stored.Deparser{View: destination}).SQL(context.Background(), m, stored.DeparseParent{})
+	text, err := (stored.Deparser{Catalog: destination}).SQL(context.Background(), m, stored.DeparseParent{})
 	if err != nil || !strings.Contains(text, "crosstab") || !strings.Contains(text, "SELECT ''a''::text") {
 		t.Fatal("hash rendering lost second argument", text, err)
 	}

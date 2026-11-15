@@ -16,11 +16,11 @@ import (
 
 func (r *Renderer) expression(root plan.Node, expression expr.Expr) (string, error) {
 	_, output := r.host.Environments()
-	deparser := stored.Deparser{View: r.auth.Catalog, Pretty: true, Output: output}
+	deparser := stored.Deparser{Catalog: r.auth.Catalog, Pretty: true, Output: output}
 	if !r.options.Verbose {
 		deparser.Path = r.path
 	}
-	deparser.Output.Regclass = regobj.ClassOutput{View: r.auth.Catalog, Path: deparser.Path}
+	deparser.Output.Regclass = regobj.ClassOutput{Catalog: r.auth.Catalog, Path: deparser.Path}
 	deparser.ColumnSQL = func(column plan.ColumnExpr) (string, error) {
 		if r.image != "" && column.Frame <= 1 {
 			address := column.Origin.Address

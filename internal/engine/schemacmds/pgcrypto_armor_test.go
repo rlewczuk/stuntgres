@@ -187,7 +187,7 @@ func TestPgcryptoArmorRetainedSourceIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	m = retagged.(plan.InstalledPgpArmorHeadersExpr)
-	text, err := (stored.Deparser{View: destination}).SQL(context.Background(), m, stored.DeparseParent{})
+	text, err := (stored.Deparser{Catalog: destination}).SQL(context.Background(), m, stored.DeparseParent{})
 	if err != nil || !strings.Contains(text, "pgp_armor_headers") {
 		t.Fatal(text, err)
 	}

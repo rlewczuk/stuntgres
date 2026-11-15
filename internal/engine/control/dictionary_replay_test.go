@@ -42,7 +42,7 @@ func TestDictionaryProviderReplayRelocatedNamespace(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			source, _, _, _ := fdwUnitSource()
-			namespace := source.CatalogView.MustNamespace(fdwUnitAddress(ids.NamespaceClassID, ids.PGCatalogNamespaceOID))
+			namespace := source.Catalog.MustNamespace(fdwUnitAddress(ids.NamespaceClassID, ids.PGCatalogNamespaceOID))
 			relocated := *namespace
 			relocated.ObjectName = "moved_catalog"
 			source.State.UnbindName(catalog.DescriptorNameKey(namespace))
@@ -51,7 +51,7 @@ func TestDictionaryProviderReplayRelocatedNamespace(t *testing.T) {
 
 			var want []string
 			if moved {
-				seed, ok := source.CatalogView.TSDictionary(fdwUnitAddress(ids.TSDictionaryClassID, 3765))
+				seed, ok := source.Catalog.TSDictionary(fdwUnitAddress(ids.TSDictionaryClassID, 3765))
 				if !ok {
 					t.Fatal("missing initialized dictionary")
 				}
@@ -79,7 +79,7 @@ func TestDictionaryProviderReplayRelocatedNamespace(t *testing.T) {
 					"ALTER TEXT SEARCH DICTIONARY \"public\".\"renamed_simple\" OWNER TO \"pg_monitor\";\n",
 				}
 			}
-			script := &dumpScript{Capture: &Capture{CatalogView: source.CatalogView, DomainRoles: source.DomainRoles}}
+			script := &dumpScript{Capture: &Capture{Catalog: source.Catalog, DomainRoles: source.DomainRoles}}
 			providers, err := script.dictionaryProviderReplays()
 			if err != nil {
 				t.Fatal(err)

@@ -30,7 +30,7 @@ func collectPublicationDump(ctx context.Context, c *dumpCollection, _ ids.Object
 	}
 	switch d := d.(type) {
 	case *catalog.Publication:
-		if err := (catalog.PublicationProvider{}).Validate(c.CatalogView, d); err != nil {
+		if err := (catalog.PublicationProvider{}).Validate(c.Catalog, d); err != nil {
 			return err
 		}
 		if err := access.ValidateACL(c.OriginalRoles, d); err != nil {
@@ -38,12 +38,12 @@ func collectPublicationDump(ctx context.Context, c *dumpCollection, _ ids.Object
 		}
 		c.Publications = append(c.Publications, d)
 	case *catalog.PublicationRelation:
-		if err := (catalog.PublicationRelationProvider{}).Validate(c.CatalogView, d); err != nil {
+		if err := (catalog.PublicationRelationProvider{}).Validate(c.Catalog, d); err != nil {
 			return err
 		}
 		c.PublicationRelations = append(c.PublicationRelations, d)
 	case *catalog.PublicationNamespace:
-		if err := (catalog.PublicationNamespaceProvider{}).Validate(c.CatalogView, d); err != nil {
+		if err := (catalog.PublicationNamespaceProvider{}).Validate(c.Catalog, d); err != nil {
 			return err
 		}
 		c.PublicationNamespaces = append(c.PublicationNamespaces, d)

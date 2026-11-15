@@ -100,7 +100,7 @@ func TestTcnProviderAuthority(t *testing.T) {
 		t.Fatal(err)
 	}
 	enginetest.RoleExecute(t, e, op, "ALTER FUNCTION triggered_change_notification() RENAME TO real_tcn")
-	text, err := (stored.Deparser{View: e.CatalogRead()}).SQL(context.Background(), call, stored.DeparseParent{})
+	text, err := (stored.Deparser{Catalog: e.CatalogRead()}).SQL(context.Background(), call, stored.DeparseParent{})
 	if err != nil || !strings.Contains(text, "real_tcn") {
 		t.Fatal("current rendering", text, err)
 	}

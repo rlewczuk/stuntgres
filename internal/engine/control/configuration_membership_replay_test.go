@@ -16,18 +16,18 @@ import (
 func TestConfigurationMembershipOrdinaryReplay(t *testing.T) {
 	source, _, _, _ := fdwUnitSource()
 	catalog.InstallBuiltinTypes(source.State, sqltype.Builtins(), source.Bootstrap)
-	source.CatalogView.Owner().Extensions = map[string]catalog.ExtensionImplementation{"fuzzystrmatch": extension.StockFuzzystrmatch, "uuid-ossp": extension.StockUUIDOssp}
+	source.Catalog.Owner().Extensions = map[string]catalog.ExtensionImplementation{"fuzzystrmatch": extension.StockFuzzystrmatch, "uuid-ossp": extension.StockUUIDOssp}
 	recipe := replayCohort(t, source, 50000, "", true, false)
-	ext := source.CatalogView.MustExtension(recipe.Cohort)
+	ext := source.Catalog.MustExtension(recipe.Cohort)
 	catalog.InstallBuiltinTSParsers(source.State)
-	defaultParser := source.CatalogView.MustTSParser(ids.ObjectAddress{ClassID: ids.TSParserClassID, ObjectID: 3722})
+	defaultParser := source.Catalog.MustTSParser(ids.ObjectAddress{ClassID: ids.TSParserClassID, ObjectID: 3722})
 	configuration := &catalog.TSConfiguration{ObjectAddress: ids.ObjectAddress{ClassID: ids.TSConfigurationClassID, ObjectID: 70000}, ObjectNamespace: ext.TargetNamespace, ObjectRevision: 1, ObjectName: "member_configuration", Owner: source.DomainRoles.LookupRef("pg_read_all_stats"), Parser: defaultParser.Address(), Extension: ext.Address()}
 	source.State.SetDescriptor(configuration.Address(), configuration)
 	source.State.BindName(catalog.DescriptorNameKey(configuration), configuration.Address())
 	next := *ext
 	next.Members = append(slices.Clone(ext.Members), configuration.Address())
 	source.State.SetDescriptor(next.Address(), &next)
-	capture := &Capture{CatalogView: source.CatalogView, OriginalCatalog: source.OriginalCatalog, DomainRoles: source.DomainRoles, OriginalRoles: source.OriginalRoles, Graph: make(dump.Graph)}
+	capture := &Capture{Catalog: source.Catalog, OriginalCatalog: source.OriginalCatalog, DomainRoles: source.DomainRoles, OriginalRoles: source.OriginalRoles, Graph: make(dump.Graph)}
 	collection := &dumpCollection{Capture: capture, source: source}
 	if err := collectConfigurationDump(context.Background(), collection, configuration.Address(), configuration); err != nil {
 		t.Fatal(err)
@@ -38,7 +38,7 @@ func TestConfigurationMembershipOrdinaryReplay(t *testing.T) {
 	if _, ok := capture.Graph[dump.Event{OID: configuration.Address().ObjectID}]; !ok {
 		t.Fatal("configuration lost its own dependency event")
 	}
-	statement, err := configurationDumpStatement(source.CatalogView, source.DomainRoles, configuration)
+	statement, err := configurationDumpStatement(source.Catalog, source.DomainRoles, configuration)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -102,7 +102,7 @@ func (s *dumpScript) replayInstalledType(schedule *installationSchedule, item re
 	}
 	s.installationStatements = append(s.installationStatements, "ALTER TYPE "+replayTypeSQL(schema, temporary)+" RENAME TO "+catalog.QuoteIdentifier(key.Name)+";\n")
 	if current.Array != 0 {
-		array, ok := s.CatalogView.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(current.Array)})
+		array, ok := s.Catalog.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(current.Array)})
 		if !ok || array.Namespace() != current.Namespace() {
 			return fmt.Errorf("stuntgres: invalid associated array replay identity")
 		}
@@ -119,7 +119,7 @@ func (s *dumpScript) replayInstalledType(schedule *installationSchedule, item re
 	if err := model.Relocate(id, destination, true); err != nil {
 		return err
 	}
-	s.installationStatements = append(s.installationStatements, "ALTER TYPE "+replayTypeSQL(schema, current.Name())+" SET SCHEMA "+catalog.QuoteIdentifier(s.CatalogView.MustNamespace(current.Namespace()).Name())+";\n", "DROP SCHEMA "+catalog.QuoteIdentifier(schema)+";\n")
+	s.installationStatements = append(s.installationStatements, "ALTER TYPE "+replayTypeSQL(schema, current.Name())+" SET SCHEMA "+catalog.QuoteIdentifier(s.Catalog.MustNamespace(current.Namespace()).Name())+";\n", "DROP SCHEMA "+catalog.QuoteIdentifier(schema)+";\n")
 	return nil
 }
 
@@ -127,7 +127,7 @@ func (s *dumpScript) replayInstalledType(schedule *installationSchedule, item re
 // protected projections and must never be renamed through ALTER TYPE.
 func (s *dumpScript) parentDDLKind(parent *catalog.Type) (string, error) {
 	if parent.OwningRelation != (ids.ObjectAddress{}) {
-		relation, ok := s.CatalogView.Relation(parent.OwningRelation)
+		relation, ok := s.Catalog.Relation(parent.OwningRelation)
 		if !ok || relation.Name() != parent.Name() || relation.Namespace() != parent.Namespace() {
 			return "", fmt.Errorf("stuntgres: invalid rowtype parent replay identity")
 		}
@@ -157,7 +157,7 @@ func (s *dumpScript) ordinaryTypeArrayReplay(oid ids.OID, parent *catalog.Type) 
 	if creation := s.rangeCreations[oid]; creation != nil && creation.root.SQLType.ID() == parent.SQLType.ID() {
 		return s.completeRangeCreation(oid, creation)
 	}
-	sql, err := s.normalizeArrayInWork(parent, s.CatalogView.MustNamespace(parent.Namespace()).Name())
+	sql, err := s.normalizeArrayInWork(parent, s.Catalog.MustNamespace(parent.Namespace()).Name())
 	if err != nil {
 		return err
 	}
@@ -172,7 +172,7 @@ func (s *dumpScript) normalizeArrayInWork(parent *catalog.Type, originalSchema s
 	p := s.installationTypeReplay
 	model := p.names
 	id := parent.SQLType.ID()
-	array, ok := s.CatalogView.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(parent.Array)})
+	array, ok := s.Catalog.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(parent.Array)})
 	if !ok || array.Namespace() != parent.Namespace() {
 		return "", fmt.Errorf("stuntgres: invalid ordinary associated array identity")
 	}
@@ -191,7 +191,7 @@ func (s *dumpScript) normalizeArrayInWork(parent *catalog.Type, originalSchema s
 	for {
 		p.serial++
 		schema = "__stuntgres_array_work_" + strconv.FormatUint(p.serial, 10)
-		if s.CatalogView.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: schema}) == (ids.ObjectAddress{}) {
+		if s.Catalog.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: schema}) == (ids.ObjectAddress{}) {
 			break
 		}
 	}

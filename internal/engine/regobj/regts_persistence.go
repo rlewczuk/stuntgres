@@ -6,13 +6,13 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-type DumpTextSearchOutput struct{ View catalog.Read }
+type DumpTextSearchOutput struct{ Catalog catalog.Read }
 
 func (r DumpTextSearchOutput) FormatRegconfig(id uint32) (string, error) {
-	return TextSearchSpelling(r.View, nil, id, sqltype.Regconfig, true), nil
+	return TextSearchSpelling(r.Catalog, nil, id, sqltype.Regconfig, true), nil
 }
 func (r DumpTextSearchOutput) FormatRegdictionary(id uint32) (string, error) {
-	return TextSearchSpelling(r.View, nil, id, sqltype.Regdictionary, true), nil
+	return TextSearchSpelling(r.Catalog, nil, id, sqltype.Regdictionary, true), nil
 }
 
 func WalkTextSearchReferences(view catalog.Read, value sqltype.Value, record func(ids.ObjectAddress) error) error {

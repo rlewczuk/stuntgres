@@ -11,7 +11,7 @@ import (
 func (s *dumpScript) orderExtensionTypes(ctx context.Context) error {
 	extensions := make(dump.Graph)
 	for event, predecessors := range s.Graph {
-		if _, ok := s.CatalogView.Extension(ids.ObjectAddress{ClassID: ids.ExtensionClassID, ObjectID: event.OID}); ok {
+		if _, ok := s.Catalog.Extension(ids.ObjectAddress{ClassID: ids.ExtensionClassID, ObjectID: event.OID}); ok {
 			extensions[event] = predecessors
 		}
 	}

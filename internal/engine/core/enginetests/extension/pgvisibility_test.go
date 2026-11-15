@@ -188,7 +188,7 @@ func TestPgvisibilityExpressionOwnership(t *testing.T) {
 		if n.Kind.Set() && analyze.ClosedPgstattupleDefault(n, view) {
 			t.Fatal("set producer admitted to scalar default")
 		}
-		text, err := (stored.Deparser{View: view}).SQL(context.Background(), n, stored.DeparseParent{})
+		text, err := (stored.Deparser{Catalog: view}).SQL(context.Background(), n, stored.DeparseParent{})
 		if err != nil || strings.Contains(text, "\"\" =>") {
 			t.Fatal("unnamed formal rendering", text, err)
 		}

@@ -24,7 +24,7 @@ func TestReplacementRoutineBodyRemap(t *testing.T) {
 	bodyAddress.ObjectID += 100
 	outerAddress.ObjectID += 100
 	mapping := map[ids.ObjectAddress]ids.ObjectAddress{body.Address(): bodyAddress, outer.Address(): outerAddress}
-	if err := RemapReplacementIdentities(source.CatalogView, next, nil, mapping, nil, nil, nil); err != nil {
+	if err := RemapReplacementIdentities(source.Catalog, next, nil, mapping, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	mapped := next.MustProcedure(outerAddress)

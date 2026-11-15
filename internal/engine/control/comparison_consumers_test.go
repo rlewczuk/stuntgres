@@ -51,7 +51,7 @@ func TestComparisonBindingDeclarationSites(t *testing.T) {
 			state := catalog.NewState(1)
 			state.SetDescriptor(relation.Address(), relation)
 			script := dumpScript{Capture: &Capture{}}
-			script.CatalogView = catalog.NewRead(nil, state)
+			script.Catalog = catalog.NewRead(nil, state)
 			script.TableIndices = map[ids.OID]int{oid: 0}
 			script.Tables = []table.DumpRelation{{Descriptor: relation, Recipes: tc.recipes, RecipePlaceholders: tc.placeholders}}
 			if tc.deferred {

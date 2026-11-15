@@ -268,7 +268,7 @@ func AggregateSupportTypes(v catalog.Read, reader catalog.DefinitionReader, supp
 		result = aggregateSupportCollations(declared, result, inputs)
 		return declared, result, nil
 	}
-	context := aggregateCallTypes{view: v, reader: reader, retained: retained}
+	context := aggregateCallTypes{catalog: v, reader: reader, retained: retained}
 	operands := make([]functions.Argument, len(inputs))
 	for i, input := range inputs {
 		operands[i].Usage = input
@@ -337,18 +337,18 @@ func aggregateSupportCollations(formals []sqltype.Usage, result sqltype.Usage, i
 }
 
 type aggregateCallTypes struct {
-	view     catalog.Read
+	catalog  catalog.Read
 	reader   catalog.DefinitionReader
 	retained *catalog.OwnedAggregate
 }
 
 func (c aggregateCallTypes) Type(id sqltype.ID) *sqltype.Descriptor {
-	typ, _ := catalog.DefinitionTypeAt(c.view, c.reader, id)
+	typ, _ := catalog.DefinitionTypeAt(c.catalog, c.reader, id)
 	return typ
 }
 
 func (c aggregateCallTypes) ArrayType(element *sqltype.Descriptor) (*sqltype.Descriptor, bool) {
-	return catalog.DefinitionArrayAt(c.view, c.reader, element)
+	return catalog.DefinitionArrayAt(c.catalog, c.reader, element)
 }
 
 func (c aggregateCallTypes) CommonUsage(usages []sqltype.Usage) sqltype.Usage {
@@ -363,5 +363,5 @@ func (c aggregateCallTypes) CanCoerce(source, target sqltype.Usage, mode sqltype
 	if c.retained != nil {
 		return catalog.AggregateCanCoerce(c.retained.BinaryRecipe, source, target, mode)
 	}
-	return catalog.CanCoerce(c.view, source, target, mode) == nil
+	return catalog.CanCoerce(c.catalog, source, target, mode) == nil
 }

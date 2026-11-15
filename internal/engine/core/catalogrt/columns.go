@@ -18,7 +18,7 @@ func (r Runtime) ColumnExpression(ctx context.Context, capture catalog.Read, rel
 	if capture != r.View.Catalog || relation == nil || capture.Get(relation.Address()) != relation {
 		return "", ids.ErrCatalogReplaced
 	}
-	renderer := stored.Deparser{View: capture, Relation: relation, Path: r.Presentation.Path, Output: r.Presentation.Output, NonstandardStrings: r.Presentation.NonstandardStrings}
+	renderer := stored.Deparser{Catalog: capture, Relation: relation, Path: r.Presentation.Path, Output: r.Presentation.Output, NonstandardStrings: r.Presentation.NonstandardStrings}
 	return renderer.SQL(ctx, expression, stored.DeparseParent{})
 }
 
@@ -29,7 +29,7 @@ func (r Runtime) DomainExpression(ctx context.Context, capture catalog.Read, dom
 	if capture != r.View.Catalog || domain == nil || !domain.SQLType.IsDomain() || capture.Get(domain.Address()) != domain {
 		return "", ids.ErrCatalogReplaced
 	}
-	renderer := stored.Deparser{View: capture, Path: r.Presentation.Path, Output: r.Presentation.Output, NonstandardStrings: r.Presentation.NonstandardStrings}
+	renderer := stored.Deparser{Catalog: capture, Path: r.Presentation.Path, Output: r.Presentation.Output, NonstandardStrings: r.Presentation.NonstandardStrings}
 	return renderer.SQL(ctx, expression, stored.DeparseParent{})
 }
 

@@ -19,9 +19,9 @@ func isDumpForeignRelation(r *catalog.Relation) bool { return r.Foreign != nil }
 func collectForeignDump(_ context.Context, c *dumpCollection, a ids.ObjectAddress, d catalog.Descriptor) error {
 	object := d.(*catalog.ForeignObject)
 	if object.Origin != nil {
-		return (catalog.ForeignCatalogProvider{Class: object.Address().ClassID}).Validate(c.CatalogView, object)
+		return (catalog.ForeignCatalogProvider{Class: object.Address().ClassID}).Validate(c.Catalog, object)
 	}
-	statement, err := fdw.DumpObject(c.CatalogView, c.DomainRoles, object)
+	statement, err := fdw.DumpObject(c.Catalog, c.DomainRoles, object)
 	if err != nil {
 		return err
 	}
@@ -30,7 +30,7 @@ func collectForeignDump(_ context.Context, c *dumpCollection, a ids.ObjectAddres
 		if dependency == (ids.ObjectAddress{}) {
 			continue
 		}
-		oid, err := (Resolver{}).Predecessor(c.CatalogView, dependency, a)
+		oid, err := (Resolver{}).Predecessor(c.Catalog, dependency, a)
 		if err != nil {
 			return err
 		}
@@ -47,7 +47,7 @@ func collectForeignRelationDump(ctx context.Context, c *dumpCollection, a ids.Ob
 	if err != nil {
 		return err
 	}
-	statement, err := fdw.DumpTable(ctx, c.CatalogView, c.DomainRoles, r, "")
+	statement, err := fdw.DumpTable(ctx, c.Catalog, c.DomainRoles, r, "")
 	if err != nil {
 		return err
 	}
@@ -58,7 +58,7 @@ func collectForeignRelationDump(ctx context.Context, c *dumpCollection, a ids.Ob
 		c.ForeignDefaults[a.ObjectID] = edges.deferredDefinitions
 	}
 	predecessors := edges.inline
-	server, err := (Resolver{}).Predecessor(c.CatalogView, r.Foreign.Server, a)
+	server, err := (Resolver{}).Predecessor(c.Catalog, r.Foreign.Server, a)
 	if err != nil {
 		return err
 	}
@@ -67,7 +67,7 @@ func collectForeignRelationDump(ctx context.Context, c *dumpCollection, a ids.Ob
 	}
 	c.addForeignDeclaration(a.ObjectID, statement, dump.DeclarationEvents(predecessors))
 	if place.namespace == nil {
-		place.namespace = c.CatalogView.MustNamespace(r.Namespace())
+		place.namespace = c.Catalog.MustNamespace(r.Namespace())
 	}
 	if place.owner == "" {
 		owner, err := c.DomainRoles.Descriptor(r.Owner)
@@ -81,8 +81,8 @@ func collectForeignRelationDump(ctx context.Context, c *dumpCollection, a ids.Ob
 		linked = make(map[ids.ObjectAddress]sequence.Dump, len(r.ColumnMeta.Identities))
 	}
 	for _, identity := range r.ColumnMeta.Identities {
-		relation := c.CatalogView.MustRelation(identity.Sequence)
-		linked[identity.Sequence] = sequence.Dump{Schema: c.CatalogView.Get(relation.Namespace()).Name(), Name: relation.Name(), Options: *relation.Sequence}
+		relation := c.Catalog.MustRelation(identity.Sequence)
+		linked[identity.Sequence] = sequence.Dump{Schema: c.Catalog.Get(relation.Namespace()).Name(), Name: relation.Name(), Options: *relation.Sequence}
 	}
 	if c.ForeignTables == nil {
 		c.ForeignTables = make(map[ids.OID]table.DumpRelation)

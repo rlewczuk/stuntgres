@@ -15,7 +15,7 @@ type DependEdge struct {
 
 type dependCollector struct {
 	ctx     context.Context
-	view    catalog.Read
+	catalog catalog.Read
 	runtime Runtime
 	edges   []DependEdge
 }
@@ -29,7 +29,7 @@ func CollectDepend(ctx context.Context, view catalog.Read, runtime Runtime) ([]D
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	r := dependCollector{ctx: ctx, view: view, runtime: runtime}
+	r := dependCollector{ctx: ctx, catalog: view, runtime: runtime}
 	procedureReferences := make(map[ids.ObjectAddress]struct{})
 	err, done := error(nil), false
 	for _, descriptor := range view.Descriptors() {
@@ -62,19 +62,19 @@ func CollectDepend(ctx context.Context, view catalog.Read, runtime Runtime) ([]D
 			}
 		case *catalog.OperatorClass:
 			if !catalog.OperatorClassSeeded(d) {
-				for _, dependency := range catalog.OperatorFamilyDependencies(r.view, d) {
+				for _, dependency := range catalog.OperatorFamilyDependencies(r.catalog, d) {
 					r.add(d.Address(), dependency.Address, dependency.Kind)
 				}
 			}
 		case *catalog.OperatorFamily, *catalog.OperatorFamilyOperator, *catalog.OperatorFamilySupport:
 			if !catalog.OperatorFamilySeeded(d) {
-				for _, dependency := range catalog.OperatorFamilyDependencies(r.view, d) {
+				for _, dependency := range catalog.OperatorFamilyDependencies(r.catalog, d) {
 					r.add(d.Address(), dependency.Address, dependency.Kind)
 				}
 			}
 		case *catalog.Operator:
 			if !r.runtime.OperatorSeeded(d) {
-				for _, address := range r.runtime.OperatorDependencies(r.view, d) {
+				for _, address := range r.runtime.OperatorDependencies(r.catalog, d) {
 					r.add(d.Address(), address, 'n')
 				}
 			}
@@ -86,7 +86,7 @@ func CollectDepend(ctx context.Context, view catalog.Read, runtime Runtime) ([]D
 			}
 		case *catalog.Extension:
 			r.add(d.Address(), d.TargetNamespace, 'n')
-			prerequisites, err := catalog.ExtensionPrerequisites(r.view, d)
+			prerequisites, err := catalog.ExtensionPrerequisites(r.catalog, d)
 			if err != nil {
 				return nil, err
 			}
@@ -134,7 +134,7 @@ func CollectDepend(ctx context.Context, view catalog.Read, runtime Runtime) ([]D
 			return nil, err
 		}
 	}
-	for trigger := range catalog.ForeignKeyTriggerFacts(r.view) {
+	for trigger := range catalog.ForeignKeyTriggerFacts(r.catalog) {
 		if err := r.ctx.Err(); err != nil {
 			return nil, err
 		}

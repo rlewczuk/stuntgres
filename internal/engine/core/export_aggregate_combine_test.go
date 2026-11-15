@@ -99,7 +99,7 @@ func CheckAggregatePresentationOwners(a, b *exec.EvaluationCapture) error {
 	if !pok || !qok || p == q {
 		return fmt.Errorf("missing private production formatter owners")
 	}
-	if p.view != q.view || !reflect.DeepEqual(p.roles, q.roles) || reflect.ValueOf(p.path).Pointer() != reflect.ValueOf(q.path).Pointer() || reflect.ValueOf(p.collations).Pointer() != reflect.ValueOf(q.collations).Pointer() || p.quoteAll != q.quoteAll {
+	if p.catalog != q.catalog || !reflect.DeepEqual(p.roles, q.roles) || reflect.ValueOf(p.path).Pointer() != reflect.ValueOf(q.path).Pointer() || reflect.ValueOf(p.collations).Pointer() != reflect.ValueOf(q.collations).Pointer() || p.quoteAll != q.quoteAll {
 		return fmt.Errorf("workers copied or replaced immutable presentation facts")
 	}
 	left, right := reflect.ValueOf(p.spellings), reflect.ValueOf(q.spellings)

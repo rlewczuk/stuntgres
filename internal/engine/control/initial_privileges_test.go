@@ -124,7 +124,7 @@ func TestPGInitPrivsRemap(t *testing.T) {
 	newA, newB := a, b
 	newA.ObjectID += 100
 	newB.ObjectID += 200
-	if err := RemapReplacementIdentities(source.CatalogView, next, nil, map[ids.ObjectAddress]ids.ObjectAddress{a: newA, b: newB}, nil, nil, nil); err != nil {
+	if err := RemapReplacementIdentities(source.Catalog, next, nil, map[ids.ObjectAddress]ids.ObjectAddress{a: newA, b: newB}, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if next.InitialPrivilege(a) != nil || next.InitialPrivilege(b) != nil || next.InitialPrivilege(newA) != mapped || next.InitialPrivilege(newB).PrivType != 'i' || source.State.InitialPrivilege(a) == nil {
@@ -143,31 +143,31 @@ func TestPGInitPrivsRemap(t *testing.T) {
 		t.Fatal("failed remap changed historical map")
 	}
 
-	metadata, err := CaptureInitialPrivileges(context.Background(), source.CatalogView, source.OriginalRoles)
+	metadata, err := CaptureInitialPrivileges(context.Background(), source.Catalog, source.OriginalRoles)
 	if err != nil {
 		t.Fatal(err)
 	}
-	resolved, err := ResolveInitialPrivileges(context.Background(), source.CatalogView, source.OriginalRoles, metadata)
+	resolved, err := ResolveInitialPrivileges(context.Background(), source.Catalog, source.OriginalRoles, metadata)
 	if err != nil || !reflect.DeepEqual(resolved, map[ids.ObjectAddress]*catalog.InitialPrivilegeRecord{a: source.State.InitialPrivilege(a), b: source.State.InitialPrivilege(b)}) {
 		t.Fatalf("metadata resolver: %v %#v", err, resolved)
 	}
 	bad := *metadata
 	bad.Records = append([]InitialPrivilegeMetadataRecord(nil), metadata.Records...)
 	bad.Records[0].Name = "absent"
-	if _, err := ResolveInitialPrivileges(context.Background(), source.CatalogView, source.OriginalRoles, &bad); err == nil {
+	if _, err := ResolveInitialPrivileges(context.Background(), source.Catalog, source.OriginalRoles, &bad); err == nil {
 		t.Fatal("absent object accepted")
 	}
 	bad.Records[0] = metadata.Records[0]
 	bad.Records[0].Entries = []extension.MemberGrant{{Grantor: "absent", Public: true, Privileges: authorization.UsagePrivilege}}
-	if _, err := ResolveInitialPrivileges(context.Background(), source.CatalogView, source.OriginalRoles, &bad); err == nil {
+	if _, err := ResolveInitialPrivileges(context.Background(), source.Catalog, source.OriginalRoles, &bad); err == nil {
 		t.Fatal("absent principal accepted")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := CaptureInitialPrivileges(ctx, source.CatalogView, source.OriginalRoles); err != context.Canceled {
+	if _, err := CaptureInitialPrivileges(ctx, source.Catalog, source.OriginalRoles); err != context.Canceled {
 		t.Fatalf("capture cancellation: %v", err)
 	}
-	if _, err := ResolveInitialPrivileges(ctx, source.CatalogView, source.OriginalRoles, metadata); err != context.Canceled {
+	if _, err := ResolveInitialPrivileges(ctx, source.Catalog, source.OriginalRoles, metadata); err != context.Canceled {
 		t.Fatalf("resolve cancellation: %v", err)
 	}
 }

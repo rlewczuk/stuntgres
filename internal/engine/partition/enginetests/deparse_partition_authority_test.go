@@ -272,7 +272,7 @@ func TestDeparsePartitionCollationLeafRendering(t *testing.T) {
 		{"quoted_hidden", []ids.ObjectAddress{pg}, true, `'a'::"text" COLLATE "public"."dp_coll"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			renderer := stored.Deparser{View: f.view, Path: tc.path}
+			renderer := stored.Deparser{Catalog: f.view, Path: tc.path}
 			renderer.Output.QuoteAllIdentifiers = tc.quoteAll
 			got, err := renderer.SQL(context.Background(), constant, stored.DeparseParent{})
 			if err != nil || got != tc.want {

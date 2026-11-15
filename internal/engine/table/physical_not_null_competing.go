@@ -90,7 +90,7 @@ func EmitPhysicalCompetingUniques(view catalog.Read, table *catalog.Relation, ow
 		if !deferred {
 			continue
 		}
-		text, err := (stored.Deparser{View: view}).UniqueConstraintSQL(table, constraint)
+		text, err := (stored.Deparser{Catalog: view}).UniqueConstraintSQL(table, constraint)
 		if err != nil {
 			return err
 		}

@@ -153,7 +153,7 @@ func TestFormatViewVariadicSerializationReplay(t *testing.T) {
 				t.Fatal(persisted, err)
 			}
 			for _, current := range []expr.Expr{node, rebound} {
-				rendered, err := (stored.Deparser{View: e.CatalogRead()}).SQL(ctx, current, stored.DeparseParent{})
+				rendered, err := (stored.Deparser{Catalog: e.CatalogRead()}).SQL(ctx, current, stored.DeparseParent{})
 				if err != nil || rendered != tc.want {
 					t.Fatal("ANY provenance/replay deparse", rendered, tc.want, err)
 				}

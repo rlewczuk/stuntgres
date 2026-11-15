@@ -50,8 +50,8 @@ func (s *dumpScript) visitBindingConsumers(visit func(castConsumer, authorizatio
 		}, true)
 		return failure
 	}
-	for _, descriptor := range s.CatalogView.Descriptors() {
-		if ns, ok := s.CatalogView.Namespace(descriptor.Namespace()); ok && ns.Temporary != (ids.SessionToken{}) {
+	for _, descriptor := range s.Catalog.Descriptors() {
+		if ns, ok := s.Catalog.Namespace(descriptor.Namespace()); ok && ns.Temporary != (ids.SessionToken{}) {
 			continue
 		}
 		event := dump.Event{OID: descriptor.Address().ObjectID}
@@ -190,8 +190,8 @@ func (s *dumpScript) visitBindingConsumers(visit func(castConsumer, authorizatio
 
 func (s *dumpScript) prepareComparisonBindings(ctx context.Context) error {
 	err := s.visitBindingConsumers(func(site castConsumer, owner authorization.PrincipalRef, node expr.Expr) error {
-		namespace, err := stored.ComparisonBindingNamespace(s.CatalogView, node, func(procedure *catalog.Procedure) error {
-			oid, err := predecessor(s.CatalogView, procedure.Address(), ids.ObjectAddress{})
+		namespace, err := stored.ComparisonBindingNamespace(s.Catalog, node, func(procedure *catalog.Procedure) error {
+			oid, err := predecessor(s.Catalog, procedure.Address(), ids.ObjectAddress{})
 			if err != nil {
 				return err
 			}
@@ -206,7 +206,7 @@ func (s *dumpScript) prepareComparisonBindings(ctx context.Context) error {
 		if namespace == (ids.ObjectAddress{}) {
 			return nil
 		}
-		if err := checkComparisonNamespace(ctx, s.CatalogView, s.DomainRoles, owner, namespace); err != nil {
+		if err := checkComparisonNamespace(ctx, s.Catalog, s.DomainRoles, owner, namespace); err != nil {
 			return err
 		}
 		if old := s.comparisonBindings[site]; old != nil {
@@ -219,7 +219,7 @@ func (s *dumpScript) prepareComparisonBindings(ctx context.Context) error {
 			s.comparisonBindings = make(map[castConsumer]*dump.DefinitionBinding)
 		}
 		s.comparisonBindings[site] = &dump.DefinitionBinding{CubeNamespace: namespace}
-		oid, err := predecessor(s.CatalogView, namespace, ids.ObjectAddress{})
+		oid, err := predecessor(s.Catalog, namespace, ids.ObjectAddress{})
 		if err != nil {
 			return err
 		}
@@ -240,7 +240,7 @@ func (s *dumpScript) prepareComparisonBindings(ctx context.Context) error {
 			if !exists {
 				return InvalidComparisonContext()
 			}
-			if err := checkComparisonNamespace(ctx, s.CatalogView, s.DomainRoles, owner.Ref, group.Binding.CubeNamespace); err != nil {
+			if err := checkComparisonNamespace(ctx, s.Catalog, s.DomainRoles, owner.Ref, group.Binding.CubeNamespace); err != nil {
 				return err
 			}
 		}
@@ -249,5 +249,5 @@ func (s *dumpScript) prepareComparisonBindings(ctx context.Context) error {
 }
 
 func (s *dumpScript) emitBound(w *dumpWriter, site castConsumer, sql string) error {
-	return w.emitDefinition(s.CatalogView, dump.Statement{SQL: sql, Binding: s.comparisonBindings[site]})
+	return w.emitDefinition(s.Catalog, dump.Statement{SQL: sql, Binding: s.comparisonBindings[site]})
 }

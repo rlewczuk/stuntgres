@@ -56,7 +56,7 @@ func (e *Engine) BindDomainDefaultUsage(ctx context.Context, op *session.Operati
 				return err
 			}
 		}
-		text, err := (stored.Deparser{View: auth.Catalog, Path: path, Output: output, NonstandardStrings: op != nil && op.NonstandardStrings}).SQL(ctx, node, stored.DeparseParent{})
+		text, err := (stored.Deparser{Catalog: auth.Catalog, Path: path, Output: output, NonstandardStrings: op != nil && op.NonstandardStrings}).SQL(ctx, node, stored.DeparseParent{})
 		if err != nil {
 			return err
 		}

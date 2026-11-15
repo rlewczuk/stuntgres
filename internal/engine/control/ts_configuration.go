@@ -12,7 +12,7 @@ import (
 
 func collectConfigurationDump(ctx context.Context, c *dumpCollection, _ ids.ObjectAddress, raw catalog.Descriptor) error {
 	d := raw.(*catalog.TSConfiguration)
-	if err := (catalog.TSConfigurationProvider{}).Validate(c.CatalogView, d); err != nil {
+	if err := (catalog.TSConfigurationProvider{}).Validate(c.Catalog, d); err != nil {
 		return err
 	}
 	// Current extension membership is restored only after ordinary creators.
@@ -29,7 +29,7 @@ func collectConfigurationDump(ctx context.Context, c *dumpCollection, _ ids.Obje
 		if a.ClassID == ids.NamespaceClassID {
 			continue
 		}
-		oid, err := predecessor(c.CatalogView, a, d.Address())
+		oid, err := predecessor(c.Catalog, a, d.Address())
 		if err != nil {
 			return err
 		}
@@ -38,7 +38,7 @@ func collectConfigurationDump(ctx context.Context, c *dumpCollection, _ ids.Obje
 		}
 	}
 	if !d.Seeded() {
-		seed, ok := c.CatalogView.TSConfiguration(ids.ObjectAddress{ClassID: ids.TSConfigurationClassID, ObjectID: 3748})
+		seed, ok := c.Catalog.TSConfiguration(ids.ObjectAddress{ClassID: ids.TSConfigurationClassID, ObjectID: 3748})
 		if ok && seed.Revision() != 1 {
 			c.Graph[event] = append(c.Graph[event], dump.Event{OID: 3748})
 		}

@@ -257,7 +257,7 @@ func pgstattupleExpressionIdentity(t *testing.T, name string) {
 			t.Fatal("forged expression accepted", bad)
 		}
 	}
-	text, err := (stored.Deparser{View: e.CatalogRead()}).SQL(context.Background(), n, stored.DeparseParent{})
+	text, err := (stored.Deparser{Catalog: e.CatalogRead()}).SQL(context.Background(), n, stored.DeparseParent{})
 	if err != nil || text == "" {
 		t.Fatal("deparse", text, err)
 	}

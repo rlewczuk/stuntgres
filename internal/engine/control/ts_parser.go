@@ -13,7 +13,7 @@ import (
 
 func collectParserDump(ctx context.Context, c *dumpCollection, _ ids.ObjectAddress, raw catalog.Descriptor) error {
 	d := raw.(*catalog.TSParser)
-	if err := (catalog.TSParserProvider{}).Validate(c.CatalogView, d); err != nil {
+	if err := (catalog.TSParserProvider{}).Validate(c.Catalog, d); err != nil {
 		return err
 	}
 	if d.Seeded() && d.Revision() == 1 {
@@ -25,7 +25,7 @@ func collectParserDump(ctx context.Context, c *dumpCollection, _ ids.ObjectAddre
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		oid, err := predecessor(c.CatalogView, address, d.Address())
+		oid, err := predecessor(c.Catalog, address, d.Address())
 		if err != nil {
 			return err
 		}
@@ -36,7 +36,7 @@ func collectParserDump(ctx context.Context, c *dumpCollection, _ ids.ObjectAddre
 	// Renaming the seeded default may free a name now used by a user parser.
 	// Replay that identity change before creating any user parser.
 	if !d.Seeded() {
-		seed, ok := c.CatalogView.TSParser(ids.ObjectAddress{ClassID: ids.TSParserClassID, ObjectID: 3722})
+		seed, ok := c.Catalog.TSParser(ids.ObjectAddress{ClassID: ids.TSParserClassID, ObjectID: 3722})
 		if ok && seed.Revision() != 1 {
 			c.Graph[event] = append(c.Graph[event], dump.Event{OID: 3722})
 		}

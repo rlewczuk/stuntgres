@@ -12,7 +12,7 @@ import (
 // GinMaintenanceAuthority is captured from an existing owner's effective
 // catalog while its journal/store pins are held. It is not detached authority.
 type GinMaintenanceAuthority struct {
-	View                   catalog.Read
+	Catalog                catalog.Read
 	Index, Parent          *catalog.Relation
 	Journal                *session.Journal
 	candidate              RootCandidate
@@ -26,7 +26,7 @@ func (m *GinMaintenance) CaptureAuthority(a GinMaintenanceAuthority) GinMaintena
 	if a.Journal != nil {
 		a.candidate = JournalIndexesOrZero(a.Journal).Candidates[m.Index.Address()]
 		a.matched = a.candidate.Matches(m.Store.IndexIdentity())
-		a.sourceCurrent = a.candidate.routineSourceCurrent(m.View, m.Roots, m.Stores)
+		a.sourceCurrent = a.candidate.routineSourceCurrent(m.Catalog, m.Roots, m.Stores)
 	}
 	if m.authorities == nil {
 		m.authorities = make(map[*session.Journal]GinMaintenanceAuthority)
@@ -44,20 +44,20 @@ func (a GinMaintenanceAuthority) SourceCurrent(view catalog.Read, roots map[ids.
 // source receipts. Presentation shape is only a prefilter: both catalogs must
 // authenticate every method, callback, member, class and concrete codec.
 func (m *GinMaintenance) Authorize(a GinMaintenanceAuthority) error {
-	if a.View.State() == nil || a.View.Owner() != m.View.Owner() || a.View.Epoch() != m.View.Epoch() || a.Index == nil || a.Parent == nil || a.View.Get(a.Index.Address()) != a.Index || a.View.Get(a.Parent.Address()) != a.Parent || a.Index.Address() != m.Index.Address() || a.Index.SQLIndex == nil || a.Index.SQLIndex.Method != catalog.GinMethod || a.Index.SQLIndex.Parent != a.Parent.Address() {
+	if a.Catalog.State() == nil || a.Catalog.Owner() != m.Catalog.Owner() || a.Catalog.Epoch() != m.Catalog.Epoch() || a.Index == nil || a.Parent == nil || a.Catalog.Get(a.Index.Address()) != a.Index || a.Catalog.Get(a.Parent.Address()) != a.Parent || a.Index.Address() != m.Index.Address() || a.Index.SQLIndex == nil || a.Index.SQLIndex.Method != catalog.GinMethod || a.Index.SQLIndex.Parent != a.Parent.Address() {
 		return ids.ErrCatalogReplaced
 	}
-	bindings, err := BindGinIndex(a.View, a.Parent, a.Index.SQLIndex)
+	bindings, err := BindGinIndex(a.Catalog, a.Parent, a.Index.SQLIndex)
 	if err != nil {
 		return err
 	}
 	base := m.Index
-	before := m.TargetView
+	before := m.TargetCatalog
 	if before.State() == nil {
-		before = m.View
+		before = m.Catalog
 	}
 	if m.CommittedIndex != nil {
-		base, before = m.CommittedIndex, m.View
+		base, before = m.CommittedIndex, m.Catalog
 	}
 	parent, ok := before.Relation(base.SQLIndex.Parent)
 	if !ok || before.Get(base.Address()) != base {
@@ -79,7 +79,7 @@ func (m *GinMaintenance) Authorize(a GinMaintenanceAuthority) error {
 		return fmt.Errorf("stuntgres: incompatible GIN maintenance owner authority")
 	}
 	for i, binding := range prior {
-		current, err := ginPresentationClass(before, a.View, base.SQLIndex.Keys[i].Class)
+		current, err := ginPresentationClass(before, a.Catalog, base.SQLIndex.Keys[i].Class)
 		if err != nil {
 			return err
 		}
@@ -116,13 +116,13 @@ func (m *GinMaintenance) OutputBindings(output storage.IndexOutput, admission *c
 	if admission.Get(output.Index.Address()) != output.Index {
 		return nil, nil, false, ids.ErrCatalogReplaced
 	}
-	if output.Index.SQLIndex == nil || output.Index.Address() != m.Index.Address() || m.TargetView.State() == nil {
+	if output.Index.SQLIndex == nil || output.Index.Address() != m.Index.Address() || m.TargetCatalog.State() == nil {
 		return nil, nil, false, ids.ErrCatalogReplaced
 	}
-	source := m.View.WithState(admission)
+	source := m.Catalog.WithState(admission)
 	parent, ok := source.Relation(output.Index.SQLIndex.Parent)
-	targetParent, targetOK := m.TargetView.Relation(m.Index.SQLIndex.Parent)
-	if !ok || !targetOK || parent.TableMethod != targetParent.TableMethod || parent.EffectiveStorageLocator(source) != targetParent.EffectiveStorageLocator(m.TargetView) {
+	targetParent, targetOK := m.TargetCatalog.Relation(m.Index.SQLIndex.Parent)
+	if !ok || !targetOK || parent.TableMethod != targetParent.TableMethod || parent.EffectiveStorageLocator(source) != targetParent.EffectiveStorageLocator(m.TargetCatalog) {
 		return nil, nil, false, ids.ErrCatalogReplaced
 	}
 	current, ok := m.bindings[m.Index]
@@ -131,7 +131,7 @@ func (m *GinMaintenance) OutputBindings(output storage.IndexOutput, admission *c
 	}
 	// This is the actual accepted key catalog, never old ACL authority. Both
 	// catalogs bind strictly; the presentation certificate is symmetric.
-	if err := m.Authorize(GinMaintenanceAuthority{View: source, Index: output.Index, Parent: parent}); err != nil {
+	if err := m.Authorize(GinMaintenanceAuthority{Catalog: source, Index: output.Index, Parent: parent}); err != nil {
 		return nil, nil, false, err
 	}
 	m.bindings[output.Index] = current

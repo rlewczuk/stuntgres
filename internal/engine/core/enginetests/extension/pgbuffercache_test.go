@@ -241,7 +241,7 @@ func buffercacheExpressionIdentity(t *testing.T, kind functions.PgBuffercacheKin
 				t.Fatal("forged record member generation accepted")
 			}
 		}
-		text, err := (stored.Deparser{View: view}).SQL(context.Background(), n, stored.DeparseParent{})
+		text, err := (stored.Deparser{Catalog: view}).SQL(context.Background(), n, stored.DeparseParent{})
 		if err != nil || !strings.Contains(text, n.Procedure.Name()) {
 			t.Fatal("stored rendering", text, err)
 		}

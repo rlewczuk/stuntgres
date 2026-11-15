@@ -159,407 +159,407 @@ func (r *Deparser) installedSQL(ctx context.Context, node expr.Expr, form *insta
 	}
 	switch n := node.(type) {
 	case plan.InstalledAmcheckExpr:
-		if err := ValidateInstalledAmcheck(n, r.View); err != nil {
+		if err := ValidateInstalledAmcheck(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Ref.Address)
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return amcheckCallSQL(n, procedure, name, identifier, child)
 	case plan.InstalledAutoincExpr:
-		if err := ValidateInstalledAutoinc(n, r.View); err != nil {
+		if err := ValidateInstalledAutoinc(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Ref.Address)
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return function(name, nil, true)
 	case plan.InstalledConnectbyExpr:
-		if err := ValidateInstalledConnectby(n, r.View); err != nil {
+		if err := ValidateInstalledConnectby(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Procedure.Address())
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return function(name, n.Args, true)
 	case plan.InstalledCryptoExpr:
-		if err := ValidateInstalledCrypto(n, r.View); err != nil {
+		if err := ValidateInstalledCrypto(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Procedure.Address())
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return function(name, n.Args, true)
 	case plan.InstalledCubeExpr:
-		if err := ValidateInstalledCube(n, r.View); err != nil {
+		if err := ValidateInstalledCube(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Procedure.Address())
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return function(name, n.Args, true)
 	case plan.InstalledCubeSpatialExpr:
-		procedure, err := currentCubeSpatialProcedure(n, r.View)
+		procedure, err := currentCubeSpatialProcedure(n, r.Catalog)
 		if err != nil {
 			return "", err
 		}
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return function(name, n.Args[:], true)
 	case plan.InstalledDblinkBuildSQLDeleteExpr:
-		if err := ValidateInstalledDblinkBuildSQLDelete(n, r.View); err != nil {
+		if err := ValidateInstalledDblinkBuildSQLDelete(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Ref.Address)
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return dblinkDeleteCallSQL(n, name, child)
 	case plan.InstalledDblinkBuildSQLInsertExpr:
-		if err := ValidateInstalledDblinkBuildSQLInsert(n, r.View); err != nil {
+		if err := ValidateInstalledDblinkBuildSQLInsert(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Ref.Address)
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return dblinkInsertCallSQL(n, name, child)
 	case plan.InstalledDblinkBuildSQLUpdateExpr:
-		if err := ValidateInstalledDblinkBuildSQLUpdate(n, r.View); err != nil {
+		if err := ValidateInstalledDblinkBuildSQLUpdate(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Ref.Address)
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return dblinkUpdateCallSQL(n, name, child)
 	case plan.InstalledDblinkConnectionExpr:
-		if err := ValidateInstalledDblinkConnection(n, r.View); err != nil {
+		if err := ValidateInstalledDblinkConnection(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Ref.Address)
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return dblinkConnectionCallSQL(n, name, child)
 	case plan.InstalledDblinkGetPkeyExpr:
-		if err := ValidateInstalledDblinkGetPkey(n, r.View); err != nil {
+		if err := ValidateInstalledDblinkGetPkey(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Procedure.Address())
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return function(name, []expr.Expr{n.Arg}, true)
 	case plan.InstalledEarthExpr:
-		if err := ValidateInstalledEarth(n, r.View); err != nil {
+		if err := ValidateInstalledEarth(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Procedure.Address())
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return function(name, n.Args, true)
 	case plan.InstalledEarthPointExpr:
-		procedure, err := currentEarthPointProcedure(n, r.View)
+		procedure, err := currentEarthPointProcedure(n, r.Catalog)
 		if err != nil {
 			return "", err
 		}
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return function(name, n.Args[:], true)
 	case plan.InstalledLevenshteinExpr:
-		if err := ValidateInstalledLevenshtein(n, r.View); err != nil {
+		if err := ValidateInstalledLevenshtein(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Procedure.Address())
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return function(name, n.Args, true)
 	case plan.InstalledMetaphoneExpr:
-		if err := ValidateInstalledMetaphone(n, r.View); err != nil {
+		if err := ValidateInstalledMetaphone(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Procedure.Address())
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return function(name, n.Args, true)
 	case plan.InstalledPageinspectExpr:
-		if err := ValidateInstalledPageinspect(n, r.View); err != nil {
+		if err := ValidateInstalledPageinspect(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Ref.Address)
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return pageinspectCallSQL(n, procedure, name, identifier, child)
 	case plan.InstalledPgBuffercacheAggregateExpr:
-		if err := ValidateInstalledPgBuffercacheAggregate(n, r.View); err != nil {
+		if err := ValidateInstalledPgBuffercacheAggregate(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Ref.Address)
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return function(name, nil, true)
 	case plan.InstalledPgBuffercacheEvictionExpr:
-		if err := ValidateInstalledPgBuffercacheEviction(n, r.View); err != nil {
+		if err := ValidateInstalledPgBuffercacheEviction(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Ref.Address)
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return function(name, n.Args, true)
 	case plan.InstalledPgBuffercacheExpr:
-		if err := ValidateInstalledPgBuffercache(n, r.View); err != nil {
+		if err := ValidateInstalledPgBuffercache(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Procedure.Address())
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return function(name, nil, true)
 	case plan.InstalledPgFreespaceExpr:
-		if err := ValidateInstalledPgFreespace(n, r.View); err != nil {
+		if err := ValidateInstalledPgFreespace(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Ref.Address)
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return pgFreespaceCallSQL(n, procedure, name, identifier, child)
 	case plan.InstalledPgPrewarmExpr:
-		if err := ValidateInstalledPgPrewarm(n, r.View); err != nil {
+		if err := ValidateInstalledPgPrewarm(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Ref.Address)
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return pgPrewarmCallSQL(n, procedure, name, identifier, child)
 	case plan.InstalledPgStatStatementsExpr:
-		if err := ValidateInstalledPgStatStatements(n, r.View); err != nil {
+		if err := ValidateInstalledPgStatStatements(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Ref.Address)
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return function(name, n.Children(), true)
 	case plan.InstalledPgStatStatementsResetExpr:
-		if err := ValidateInstalledPgStatStatementsReset(n, r.View); err != nil {
+		if err := ValidateInstalledPgStatStatementsReset(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Ref.Address)
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return pgStatStatementsResetCallSQL(n, procedure, name, identifier, child)
 	case plan.InstalledPgpArmorHeadersExpr:
-		if err := ValidateInstalledPgpArmorHeaders(n, r.View); err != nil {
+		if err := ValidateInstalledPgpArmorHeaders(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Procedure.Address())
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return function(name, []expr.Expr{n.Arg}, true)
 	case plan.InstalledPgrowlocksExpr:
-		if err := ValidateInstalledPgrowlocks(n, r.View); err != nil {
+		if err := ValidateInstalledPgrowlocks(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Procedure.Address())
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return function(name, []expr.Expr{n.Arg}, true)
 	case plan.InstalledPgstattupleExpr:
-		if err := ValidateInstalledPgstattuple(n, r.View); err != nil {
+		if err := ValidateInstalledPgstattuple(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Ref.Address)
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return pgstattupleCallSQL(n, procedure, name, identifier, child)
 	case plan.InstalledPgstattupleStatsExpr:
-		if err := ValidateInstalledPgstattupleStats(n, r.View); err != nil {
+		if err := ValidateInstalledPgstattupleStats(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Ref.Address)
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return pgstattupleStatsCallSQL(n, procedure, name, identifier, child)
 	case plan.InstalledPgsurgeryExpr:
-		if err := ValidateInstalledPgsurgery(n, r.View); err != nil {
+		if err := ValidateInstalledPgsurgery(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Ref.Address)
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return pgsurgeryCallSQL(n, procedure, name, identifier, child)
 	case plan.InstalledPgvisibilityExpr:
-		if err := ValidateInstalledPgvisibility(n, r.View); err != nil {
+		if err := ValidateInstalledPgvisibility(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Ref.Address)
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return pgvisibilityCallSQL(n, procedure, name, identifier, child)
 	case plan.InstalledSSLInfoExpr:
-		if err := ValidateInstalledSSLInfo(n, r.View); err != nil {
+		if err := ValidateInstalledSSLInfo(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Ref.Address)
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return function(name, n.Children(), true)
 	case plan.InstalledSegIntervalExpr:
-		procedure, err := currentSegIntervalProcedure(n, r.View)
+		procedure, err := currentSegIntervalProcedure(n, r.Catalog)
 		if err != nil {
 			return "", err
 		}
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return function(name, n.Args[:], true)
 	case plan.InstalledSoundexExpr:
-		if err := ValidateInstalledSoundex(n, r.View); err != nil {
+		if err := ValidateInstalledSoundex(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Procedure.Address())
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return function(name, n.Args, true)
 	case plan.InstalledTablefuncCrosstabExpr:
-		if err := ValidateInstalledTablefuncCrosstab(n, r.View); err != nil {
+		if err := ValidateInstalledTablefuncCrosstab(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Procedure.Address())
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return function(name, n.Args, true)
 	case plan.InstalledTablefuncNormalExpr:
-		if err := ValidateInstalledTablefuncNormal(n, r.View); err != nil {
+		if err := ValidateInstalledTablefuncNormal(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Procedure.Address())
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return function(name, n.Args[:], true)
 	case plan.InstalledUUIDOsspExpr:
-		if err := ValidateInstalledUUIDOssp(n, r.View); err != nil {
+		if err := ValidateInstalledUUIDOssp(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Procedure.Address())
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return function(name, n.Args, true)
 	case plan.InstalledVerifyHeapamExpr:
-		if err := ValidateInstalledVerifyHeapam(n, r.View); err != nil {
+		if err := ValidateInstalledVerifyHeapam(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Procedure.Address())
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return function(name, n.Args[:], true)
 	case plan.InstalledXML2XPathTableExpr:
-		if err := ValidateInstalledXML2XPathTable(n, r.View); err != nil {
+		if err := ValidateInstalledXML2XPathTable(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Procedure.Address())
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", errors.New(form.deparseNamespace)
 		}

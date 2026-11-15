@@ -23,7 +23,7 @@ func writeDumpColumn(ctx context.Context, s *dumpScript, t *table.DumpRelation, 
 	if typed {
 		line.WriteString(" WITH OPTIONS")
 	} else {
-		if err := writeDumpColumnType(s.CatalogView, c, line); err != nil {
+		if err := writeDumpColumnType(s.Catalog, c, line); err != nil {
 			return err
 		}
 	}
@@ -31,7 +31,7 @@ func writeDumpColumn(ctx context.Context, s *dumpScript, t *table.DumpRelation, 
 		line.WriteString(fdw.DumpOptions(t.Descriptor.Foreign.Columns[t.Attributes[i]]))
 	}
 	if definition, exists := t.Defaults[t.Attributes[i]]; exists && provenance.ExplicitDefault && !((s.DeferDefaults || t.Descriptor.Foreign != nil) && t.DeferredDefinitions[t.Attributes[i]]) {
-		text, err := stored.DefaultSQL(ctx, s.CatalogView, definition.Expression)
+		text, err := stored.DefaultSQL(ctx, s.Catalog, definition.Expression)
 		if err != nil {
 			return err
 		}
@@ -46,7 +46,7 @@ func writeDumpColumn(ctx context.Context, s *dumpScript, t *table.DumpRelation, 
 		text := "NULL"
 		if !t.RecipePlaceholders {
 			var err error
-			text, err = (stored.ScalarRenderer{Owner: t.Descriptor}).SQL(ctx, s.CatalogView, definition.Expression)
+			text, err = (stored.ScalarRenderer{Owner: t.Descriptor}).SQL(ctx, s.Catalog, definition.Expression)
 			if err != nil {
 				return err
 			}

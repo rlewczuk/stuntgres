@@ -134,7 +134,7 @@ func TestStringIdentReconstruction(t *testing.T) {
 		// scalar SQL and the frozen view AST. Execute both pretty modes with
 		// each node's actual catalog owner to protect reversed-role labels.
 		for _, pretty := range []bool{false, true} {
-			renderer := stored.Deparser{View: owner.BindingCatalog(), Pretty: pretty}
+			renderer := stored.Deparser{Catalog: owner.BindingCatalog(), Pretty: pretty}
 			rendered, err := renderer.SQL(context.Background(), node, stored.DeparseParent{})
 			if err != nil {
 				t.Fatal("bound presentation", i, pretty, err)

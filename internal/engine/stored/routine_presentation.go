@@ -49,14 +49,14 @@ func (v *QueryRenderer) sqlRoutineRecipeName(read catalog.Read, path analyze.Vie
 		if !ok {
 			return "", ids.ErrCatalogReplaced
 		}
-		return (Deparser{View: read, Path: v.Presentation.Path, Output: v.Presentation.Output, RoutineDeclaration: true}).sqlRoutineName(d)
+		return (Deparser{Catalog: read, Path: v.Presentation.Path, Output: v.Presentation.Output, RoutineDeclaration: true}).sqlRoutineName(d)
 	}
 	d, err := v.SQLRoutineRecipeProcedure(read, path, raw)
 	if err != nil {
 		return "", err
 	}
 	if v.Presentation.Deparse {
-		return (Deparser{View: read, Path: v.Presentation.Path, Output: v.Presentation.Output}).sqlRoutineName(d)
+		return (Deparser{Catalog: read, Path: v.Presentation.Path, Output: v.Presentation.Output}).sqlRoutineName(d)
 	}
 	namespace, ok := read.Namespace(d.Namespace())
 	if !ok {
@@ -70,11 +70,11 @@ func (r Deparser) sqlRoutineName(d *catalog.Procedure) (string, error) {
 }
 
 func (r Deparser) routineIdentityName(d catalog.RoutineIdentity) (string, error) {
-	namespace, ok := r.View.Namespace(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: d.Namespace})
+	namespace, ok := r.Catalog.Namespace(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: d.Namespace})
 	if !ok {
 		return "", fmt.Errorf("stuntgres: missing SQL routine namespace")
 	}
-	selected, count := regobj.SelectExactRoutine(r.View, analyze.NamespaceSelection{Path: r.Path}, d.Name, d.Signature)
+	selected, count := regobj.SelectExactRoutine(r.Catalog, analyze.NamespaceSelection{Path: r.Path}, d.Name, d.Signature)
 	name := r.Identifier(d.Name)
 	if count == 1 && selected.ID == d.ID {
 		return name, nil
@@ -89,7 +89,7 @@ func (r Deparser) VariadicRoutineName(ctx context.Context, identity catalog.Rout
 	if len(args) < len(fixed) || element.Type == nil {
 		return "", fmt.Errorf("stuntgres: invalid variadic routine presentation")
 	}
-	namespace, ok := r.View.Namespace(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: identity.Namespace})
+	namespace, ok := r.Catalog.Namespace(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: identity.Namespace})
 	if !ok {
 		return "", fmt.Errorf("stuntgres: missing SQL routine namespace")
 	}
@@ -98,7 +98,7 @@ func (r Deparser) VariadicRoutineName(ctx context.Context, identity catalog.Rout
 		path.Qualified = namespace.Address()
 	}
 	qualified := r.Identifier(namespace.Name()) + "." + r.Identifier(identity.Name)
-	selected, count := regobj.SelectExactRoutine(r.View, path, identity.Name, identity.Signature)
+	selected, count := regobj.SelectExactRoutine(r.Catalog, path, identity.Name, identity.Signature)
 	if count != 1 || selected.ID != identity.ID {
 		return qualified, nil
 	}
@@ -118,28 +118,28 @@ func (r Deparser) VariadicRoutineName(ctx context.Context, identity catalog.Rout
 			return "", err
 		}
 		ns := path.At(i)
-		current, exists := r.View.Namespace(ns)
+		current, exists := r.Catalog.Namespace(ns)
 		if !exists || current.Temporary != (ids.SessionToken{}) {
 			continue
 		}
 		if ns.ObjectID == identity.Namespace {
 			candidates = analyze.AppendSQLCallable(candidates, analyze.SQLCallable{Inputs: formals, Variadic: true, Path: i})
 		}
-		for d := range catalog.DefinitionProceduresNamedAt(r.View, nil, ns, identity.Name) {
+		for d := range catalog.DefinitionProceduresNamedAt(r.Catalog, nil, ns, identity.Name) {
 			if err := ctx.Err(); err != nil {
 				return "", err
 			}
 			if d.Address().ObjectID == identity.ID {
 				continue
 			}
-			candidate, valid := analyze.SQLCallableShape(r.View, nil, d, raw)
+			candidate, valid := analyze.SQLCallableShape(r.Catalog, nil, d, raw)
 			if valid {
 				candidate.Path = i
 				candidates = analyze.AppendSQLCallable(candidates, candidate)
 			}
 		}
 	}
-	candidates = analyze.SelectSQLCallables(r.View, candidates, operands, nil)
+	candidates = analyze.SelectSQLCallables(r.Catalog, candidates, operands, nil)
 	if len(candidates) == 1 && candidates[0].Procedure == nil {
 		return r.Identifier(identity.Name), nil
 	}

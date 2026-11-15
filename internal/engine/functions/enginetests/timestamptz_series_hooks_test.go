@@ -48,7 +48,7 @@ func TestTimestamptzSeriesHooks(t *testing.T) {
 		if err != nil || len(rendered.Inputs) != len(s.Args) || len(rendered.Args) != len(s.Args) {
 			t.Fatal(rendered, err)
 		}
-		deparsed, err := (stored.Deparser{View: e.CatalogRead()}).SQL(context.Background(), s, stored.DeparseParent{})
+		deparsed, err := (stored.Deparser{Catalog: e.CatalogRead()}).SQL(context.Background(), s, stored.DeparseParent{})
 		if err != nil {
 			t.Fatal(err)
 		}

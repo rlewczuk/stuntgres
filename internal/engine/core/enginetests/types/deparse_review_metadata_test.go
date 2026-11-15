@@ -64,8 +64,8 @@ func TestDeparseConstraintsReviewRawTemporalCapture(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, err := (stored.Deparser{View: e.CatalogRead()}).SQL(context.Background(), rebound, stored.DeparseParent{})
-			want, err2 := (stored.Deparser{View: e.CatalogRead()}).SQL(context.Background(), node, stored.DeparseParent{})
+			got, err := (stored.Deparser{Catalog: e.CatalogRead()}).SQL(context.Background(), rebound, stored.DeparseParent{})
+			want, err2 := (stored.Deparser{Catalog: e.CatalogRead()}).SQL(context.Background(), node, stored.DeparseParent{})
 			if err != nil || err2 != nil || got != want || !strings.Contains(got, ".1234") {
 				t.Fatal(got, want, err, err2)
 			}

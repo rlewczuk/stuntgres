@@ -48,7 +48,7 @@ func TestPGRewriteWholeRow(t *testing.T) {
 				t.Fatal("NEW whole row collapsed into OLD")
 			}
 		} else {
-			text, absent, err := stored.RewriteQualDisplay(t.Context(), carrier, stored.Deparser{View: read, Relation: owner})
+			text, absent, err := stored.RewriteQualDisplay(t.Context(), carrier, stored.Deparser{Catalog: read, Relation: owner})
 			if err != nil || absent || text != "(src.* IS DISTINCT FROM NULL)" {
 				t.Fatal(text, absent, err)
 			}

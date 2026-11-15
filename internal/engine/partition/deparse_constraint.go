@@ -25,7 +25,7 @@ func deparseConstraint(ctx context.Context, r stored.Deparser, relation *catalog
 		if err := ctx.Err(); err != nil {
 			return "", err
 		}
-		parent, ok := r.View.Relation(current.Membership.Parent)
+		parent, ok := r.Catalog.Relation(current.Membership.Parent)
 		if !ok || parent.Partition == nil || parent.Address() == relation.Address() {
 			return "", invalidDeparse()
 		}
@@ -74,7 +74,7 @@ func newQualDeparser(ctx context.Context, r stored.Deparser, parent, target *cat
 		return q, invalidDeparse()
 	}
 	var ok bool
-	q.boolean, ok = r.View.LookupType(sqltype.Bool)
+	q.boolean, ok = r.Catalog.LookupType(sqltype.Bool)
 	if !ok {
 		return q, invalidDeparse()
 	}
@@ -101,14 +101,14 @@ func newQualDeparser(ctx context.Context, r stored.Deparser, parent, target *cat
 		if p.Strategy == parser.PartitionHash {
 			method = 405
 		}
-		if _, err := deparseClass(r.View, key, method); err != nil {
+		if _, err := deparseClass(r.Catalog, key, method); err != nil {
 			return q, err
 		}
 		if key.Derived != nil {
 			if key.Derived.Definition == nil || key.Derived.Definition.ResultUsage().Type != key.Usage.Type {
 				return q, invalidDeparse()
 			}
-			node, err := stored.RemapLikeExpression(&mapping, key.Derived.Definition, target, r.View)
+			node, err := stored.RemapLikeExpression(&mapping, key.Derived.Definition, target, r.Catalog)
 			if err != nil {
 				return q, err
 			}
@@ -122,7 +122,7 @@ func newQualDeparser(ctx context.Context, r stored.Deparser, parent, target *cat
 				return q, invalidDeparse()
 			}
 			slot := mapping.TargetSlots[parentSlot]
-			ref := r.View.Owner().Domain.Ref(r.View.Epoch(), target.Address())
+			ref := r.Catalog.Owner().Domain.Ref(r.Catalog.Epoch(), target.Address())
 			ref.Address.SubID = target.Attributes[slot]
 			q.keys[i] = plan.ColumnExpr{Info: expr.Info{Usage: target.Columns[slot].Usage, Property: expr.Properties{RowDependent: true}}, Origin: ref, Scope: 1, Frame: 1, Slot: slot}
 		}
@@ -174,9 +174,9 @@ func (q qualDeparser) hashQual(bound *catalog.PartitionMembership) ([]qualificat
 	if !ValidHashBound(bound) {
 		return nil, invalidDeparse()
 	}
-	oid, oidOK := q.r.View.LookupType(sqltype.Oid)
-	integer, integerOK := q.r.View.LookupType(sqltype.Int4)
-	anyType, anyOK := q.r.View.LookupType(2276)
+	oid, oidOK := q.r.Catalog.LookupType(sqltype.Oid)
+	integer, integerOK := q.r.Catalog.LookupType(sqltype.Int4)
+	anyType, anyOK := q.r.Catalog.LookupType(2276)
 	identity, identityOK := catalog.BuiltinRoutineIdentityByOID(5028)
 	if !oidOK || !integerOK || !anyOK || !identityOK {
 		return nil, invalidDeparse()
@@ -219,24 +219,24 @@ func (q qualDeparser) hashQual(bound *catalog.PartitionMembership) ([]qualificat
 // input adapter. It never evaluates a bound or rewrites its declared type.
 func (q qualDeparser) comparisonOperands(i int, strategy int16) (expr.Expr, *catalog.Operator, string, error) {
 	key := q.parent.Partition.Keys[i]
-	op, err := BoundOperator(q.r.View, key, strategy)
+	op, err := BoundOperator(q.r.Catalog, key, strategy)
 	if err != nil {
 		return nil, nil, "", err
 	}
-	class, ok := q.r.View.OperatorClass(ids.OID(key.Class.OID()))
+	class, ok := q.r.Catalog.OperatorClass(ids.OID(key.Class.OID()))
 	if !ok {
 		return nil, nil, "", invalidDeparse()
 	}
 	if op.Left != class.InputType || op.Right != class.InputType || op.Result != ids.OID(q.boolean.ID()) {
 		return nil, nil, "", invalidDeparse()
 	}
-	input, ok := q.r.View.LookupType(sqltype.ID(class.InputType))
+	input, ok := q.r.Catalog.LookupType(sqltype.ID(class.InputType))
 	if !ok {
 		return nil, nil, "", invalidDeparse()
 	}
 	left := q.keys[i]
 	if input.Concrete() && (input != key.Usage.Type || key.Usage.Collation.ID != left.ResultUsage().Collation.ID) {
-		if _, ok := catalog.ImplicitBinaryCast(q.r.View, key.Usage.Type.ID(), input.ID()); !ok {
+		if _, ok := catalog.ImplicitBinaryCast(q.r.Catalog, key.Usage.Type.ID(), input.ID()); !ok {
 			return nil, nil, "", invalidDeparse()
 		}
 		usage := key.Usage
@@ -252,14 +252,14 @@ func (q qualDeparser) comparisonOperands(i int, strategy int16) (expr.Expr, *cat
 }
 
 func (q qualDeparser) operatorNamespace(op *catalog.Operator) (string, error) {
-	namespace, ok := q.r.View.Namespace(op.Namespace())
+	namespace, ok := q.r.Catalog.Namespace(op.Namespace())
 	if !ok {
 		return "", invalidDeparse()
 	}
 	if q.r.Path == nil && op.Namespace().ObjectID == ids.PGCatalogNamespaceOID {
 		return "", nil
 	}
-	index := q.r.View.State().OperatorNames()
+	index := q.r.Catalog.State().OperatorNames()
 	if index == nil {
 		return "", invalidDeparse()
 	}
@@ -268,7 +268,7 @@ func (q qualDeparser) operatorNamespace(op *catalog.Operator) (string, error) {
 			return "", err
 		}
 		for _, address := range index.Buckets[catalog.OperatorNameKey{Namespace: ns, Name: op.Name()}] {
-			visible, ok := q.r.View.Operator(address)
+			visible, ok := q.r.Catalog.Operator(address)
 			if !ok {
 				return "", invalidDeparse()
 			}
@@ -313,7 +313,7 @@ func (q qualDeparser) compare(i int, strategy int16, datum catalog.PartitionDatu
 
 func (q qualDeparser) requireOrdering(i int) error {
 	key := q.parent.Partition.Keys[i]
-	current, err := routine.BindIndexOrdering(q.r.View, key.Usage, key.Class)
+	current, err := routine.BindIndexOrdering(q.r.Catalog, key.Usage, key.Class)
 	if err != nil {
 		return err
 	}

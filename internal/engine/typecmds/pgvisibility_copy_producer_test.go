@@ -102,7 +102,7 @@ func TestPgvisibilityCheckTypedMutationProducer(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			next := phase.View.MustRelation(ref.Address)
+			next := phase.Catalog.MustRelation(ref.Address)
 			if next == old || next.Columns[0].Usage.Type != codec || store.Versions[0].Values[0].Type() != oldType.SQLType || store.Visibility != root {
 				t.Fatal("metadata did not defer the actual old-codec heap")
 			}

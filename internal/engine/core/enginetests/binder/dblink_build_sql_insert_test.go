@@ -153,7 +153,7 @@ func TestDblinkInsertCarrierReconstruction(t *testing.T) {
 	current.ObjectName = "insert_renamed"
 	state.SetDescriptor(current.Address(), &current)
 	state.BindName(catalog.DescriptorNameKey(&current), current.Address())
-	text, err := (stored.Deparser{View: e.Catalog.Read(state)}).SQL(context.Background(), mapped, stored.DeparseParent{})
+	text, err := (stored.Deparser{Catalog: e.Catalog.Read(state)}).SQL(context.Background(), mapped, stored.DeparseParent{})
 	if err != nil || !strings.Contains(text, "insert_renamed(") || strings.Contains(text, "dblink_build_sql_insert(") {
 		t.Fatal("renderer selected frozen C symbol instead of current SQL name", text, err)
 	}

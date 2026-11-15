@@ -42,7 +42,7 @@ func TestBlockingPidsTraversalReplay(t *testing.T) {
 		if _, err := stored.DefaultSQL(ctx, catalog, n); err == nil {
 			t.Fatal("volatile ownerless default rendering widened")
 		}
-		if _, err := (stored.Deparser{View: e.CatalogRead()}).SQL(ctx, n, stored.DeparseParent{}); err != nil {
+		if _, err := (stored.Deparser{Catalog: e.CatalogRead()}).SQL(ctx, n, stored.DeparseParent{}); err != nil {
 			t.Fatal("typed deparse", err)
 		}
 		if _, err := (plan.BoundTree{Expression: n}).StructuralOutput(ctx); err != nil {

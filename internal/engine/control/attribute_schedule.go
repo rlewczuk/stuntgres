@@ -306,7 +306,7 @@ func (s *dumpScript) stagedTableCreateSQL(ctx context.Context, t *table.DumpRela
 		}
 		line.WriteString(")")
 	}
-	foreign, err := foreignTableClause(s.CatalogView, t.Descriptor)
+	foreign, err := foreignTableClause(s.Catalog, t.Descriptor)
 	if err != nil {
 		return "", err
 	}
@@ -322,7 +322,7 @@ func emitDumpAttributeConstruction(ctx context.Context, s *dumpScript, w *dumpWr
 		return s.emitHelperOperation(ctx, w, plan, op, event)
 	}
 	t := s.table(event.OID)
-	t.Descriptor = s.CatalogView.MustRelation(address)
+	t.Descriptor = s.Catalog.MustRelation(address)
 	var line strings.Builder
 	line.WriteString("ALTER TABLE " + catalog.QuoteIdentifier(t.Schema) + "." + catalog.QuoteIdentifier(t.Name) + " ADD COLUMN ")
 	if i := t.Descriptor.IndexForAttribute(op.Number); i >= 0 {
@@ -338,7 +338,7 @@ func emitDumpAttributeConstruction(ctx context.Context, s *dumpScript, w *dumpWr
 
 func emitDumpAttributeCompletion(ctx context.Context, s *dumpScript, w *dumpWriter, event dump.Event) error {
 	t := s.table(event.OID)
-	t.Descriptor = s.CatalogView.MustRelation(t.Descriptor.Address())
+	t.Descriptor = s.Catalog.MustRelation(t.Descriptor.Address())
 	if err := s.emitStagedTableConstraints(ctx, w, &t, event.Step); err != nil {
 		return err
 	}

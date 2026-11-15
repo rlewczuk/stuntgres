@@ -32,7 +32,7 @@ func (s *dumpScript) placeInstallation(schedule *installationSchedule, placement
 		if !ok {
 			continue
 		}
-		current, ok := s.CatalogView.Type(d.Address())
+		current, ok := s.Catalog.Type(d.Address())
 		if !ok || typ.SQLType.IsArray() {
 			continue
 		}
@@ -45,25 +45,25 @@ func (s *dumpScript) placeInstallation(schedule *installationSchedule, placement
 	arguments := catalog.CloneState(baseline.State())
 	for _, d := range recipe.Declarations {
 		if _, ok := d.(*catalog.Type); ok {
-			if current := s.CatalogView.Get(d.Address()); current != nil {
+			if current := s.Catalog.Get(d.Address()); current != nil {
 				arguments.SetDescriptor(d.Address(), current)
 			}
 		}
 	}
-	argumentView := s.CatalogView.WithState(arguments)
+	argumentView := s.Catalog.WithState(arguments)
 	groups := map[string][]providerReplay{}
 	for _, d := range recipe.Declarations {
 		if _, ok := d.(*catalog.Type); ok {
 			continue
 		}
-		current := s.CatalogView.Get(d.Address())
+		current := s.Catalog.Get(d.Address())
 		// Missing declarations still attached to a retiring origin need no
 		// identity replay: DROP EXTENSION removes that genuine residual graph.
 		// Its generated argument types may lawfully be absent from the source.
 		if current == nil && (placement.headerRetired || !placement.standaloneMissing) {
 			continue
 		}
-		selectedView := s.CatalogView
+		selectedView := s.Catalog
 		selected := current
 		if selected == nil {
 			selectedView = argumentView
@@ -147,7 +147,7 @@ func (s *dumpScript) placeInstallation(schedule *installationSchedule, placement
 			}
 		}
 		if d.Namespace() != (ids.ObjectAddress{}) {
-			ns := s.CatalogView.MustNamespace(current.Namespace()).Name()
+			ns := s.Catalog.MustNamespace(current.Namespace()).Name()
 			if d.Name() != current.Name() {
 				return fmt.Errorf("stuntgres: declaration has no represented rename owner")
 			}
@@ -194,13 +194,13 @@ func (s *dumpScript) placeInstallation(schedule *installationSchedule, placement
 		if !ok {
 			continue
 		}
-		current, ok := s.CatalogView.Get(released.Address()).(*catalog.Language)
+		current, ok := s.Catalog.Get(released.Address()).(*catalog.Language)
 		if !ok {
 			continue
 		}
 		missingHandler := false
 		for _, route := range [...]ids.ObjectAddress{released.Call, released.Inline, released.Validator} {
-			if route != (ids.ObjectAddress{}) && s.CatalogView.Get(route) == nil {
+			if route != (ids.ObjectAddress{}) && s.Catalog.Get(route) == nil {
 				missingHandler = true
 				break
 			}
@@ -212,7 +212,7 @@ func (s *dumpScript) placeInstallation(schedule *installationSchedule, placement
 		if parked := s.languageReplayNames[current.Address()]; parked != "" {
 			language.ObjectName = parked
 		}
-		statement, err := routine.LanguageDumpStatement(s.CatalogView, &language, true)
+		statement, err := routine.LanguageDumpStatement(s.Catalog, &language, true)
 		if err != nil {
 			return err
 		}
@@ -222,7 +222,7 @@ func (s *dumpScript) placeInstallation(schedule *installationSchedule, placement
 	if placement.receiverCleanup && item.ext != nil {
 		// Classes without standalone DDL retire through a real extension owner.
 		var choices []string
-		for name, implementation := range s.CatalogView.Owner().Extensions {
+		for name, implementation := range s.Catalog.Owner().Extensions {
 			if name != recipe.Provider && !installedProviders[name] && len(implementation.Control().Requires) == 0 {
 				if _, ok := implementation.(extension.Installer); ok {
 					choices = append(choices, name)
@@ -238,7 +238,7 @@ func (s *dumpScript) placeInstallation(schedule *installationSchedule, placement
 		s.installationStatements = append(s.installationStatements, "CREATE SCHEMA "+catalog.QuoteIdentifier(cleanupSchema)+";\n", "CREATE EXTENSION "+catalog.QuoteIdentifier(cleanup)+" WITH SCHEMA "+catalog.QuoteIdentifier(cleanupSchema)+";\n")
 		assigned := map[ids.ObjectAddress]bool{}
 		for _, d := range recipe.Declarations {
-			if s.CatalogView.Get(d.Address()) != nil || assigned[d.Address()] {
+			if s.Catalog.Get(d.Address()) != nil || assigned[d.Address()] {
 				continue
 			}
 			sql, err := extension.MemberSQL(argumentView, argumentView.Get(d.Address()))
@@ -257,7 +257,7 @@ func (s *dumpScript) placeInstallation(schedule *installationSchedule, placement
 	// The source already proved no surviving dependency on these deletions.
 	for i := len(recipe.Declarations) - 1; i >= 0; i-- {
 		d := recipe.Declarations[i]
-		if !placement.standaloneMissing || retiredMissing || s.CatalogView.Get(d.Address()) != nil {
+		if !placement.standaloneMissing || retiredMissing || s.Catalog.Get(d.Address()) != nil {
 			continue
 		}
 		if typ, ok := d.(*catalog.Type); ok && typ.SQLType.IsArray() {
@@ -273,14 +273,14 @@ func (s *dumpScript) placeInstallation(schedule *installationSchedule, placement
 		s.installationStatements = append(s.installationStatements, "DROP EXTENSION "+extName+";\n")
 		installedProviders[recipe.Provider] = false
 	} else if item.ext != nil {
-		target := s.CatalogView.MustNamespace(item.ext.TargetNamespace).Name()
+		target := s.Catalog.MustNamespace(item.ext.TargetNamespace).Name()
 		if recipe.Provider != "plpgsql" && target != item.schema {
 			s.installationStatements = append(s.installationStatements, "ALTER EXTENSION "+extName+" SET SCHEMA "+catalog.QuoteIdentifier(target)+";\n")
 		}
 		s.extensionMetadata[item.ext.Address().ObjectID] = ""
 		installedProviders[recipe.Provider] = true
 	}
-	metadata, err := extension.InstallationOwnerMetadata(s.CatalogView, s.DomainRoles, recipe, item.ext)
+	metadata, err := extension.InstallationOwnerMetadata(s.Catalog, s.DomainRoles, recipe, item.ext)
 	if err != nil {
 		return err
 	}
@@ -289,7 +289,7 @@ func (s *dumpScript) placeInstallation(schedule *installationSchedule, placement
 		s.installationMetadata = append(s.installationMetadata, extensionCommentSQL(item.ext))
 	}
 	for _, d := range recipe.Declarations {
-		current := s.CatalogView.Get(d.Address())
+		current := s.Catalog.Get(d.Address())
 		if current == nil {
 			continue
 		}
@@ -309,7 +309,7 @@ func (s *dumpScript) placeInstallation(schedule *installationSchedule, placement
 		if err != nil {
 			return err
 		}
-		sql, err := extension.MemberSQL(s.CatalogView, current)
+		sql, err := extension.MemberSQL(s.Catalog, current)
 		if err != nil {
 			return err
 		}

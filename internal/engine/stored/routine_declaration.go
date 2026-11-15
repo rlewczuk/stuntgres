@@ -46,7 +46,7 @@ func RoutineDeclarationSQL(ctx context.Context, view catalog.Read, d *catalog.Pr
 	if d.Signature != "" {
 		inputs = strings.Count(string(d.Signature), ",") + 1
 	}
-	r := declarationRendering{view: view, target: d, names: names, inputs: inputs, policy: presentation, scalar: Deparser{View: view, Path: presentation.Path, Output: presentation.Output, NonstandardStrings: presentation.NonstandardStrings, RoutineDeclaration: true}}
+	r := declarationRendering{catalog: view, target: d, names: names, inputs: inputs, policy: presentation, scalar: Deparser{Catalog: view, Path: presentation.Path, Output: presentation.Output, NonstandardStrings: presentation.NonstandardStrings, RoutineDeclaration: true}}
 	var out strings.Builder
 	if recipe.Return() {
 		out.WriteString("RETURN ")
@@ -73,26 +73,26 @@ func RoutineDeclarationSQL(ctx context.Context, view catalog.Read, d *catalog.Pr
 }
 
 type declarationRendering struct {
-	view   catalog.Read
-	target *catalog.Procedure
-	names  pgcatalog.ProcedureNames
-	inputs int
-	policy Presentation
-	scalar Deparser
+	catalog catalog.Read
+	target  *catalog.Procedure
+	names   pgcatalog.ProcedureNames
+	inputs  int
+	policy  Presentation
+	scalar  Deparser
 }
 
 func (r declarationRendering) routine(id ids.OID, namespace ids.OID, name string, signature catalog.ProcedureSignature) (string, error) {
-	if current, ok := r.view.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: id}); ok {
+	if current, ok := r.catalog.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: id}); ok {
 		if current.Signature != signature {
 			return "", ids.ErrCatalogReplaced
 		}
 		namespace, name, signature = current.Namespace().ObjectID, current.Name(), current.Signature
 	}
-	ns, ok := r.view.Namespace(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: namespace})
+	ns, ok := r.catalog.Namespace(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: namespace})
 	if !ok {
 		return "", ids.ErrCatalogReplaced
 	}
-	selected, count := regobj.SelectExactRoutine(r.view, analyze.NamespaceSelection{Path: r.policy.Path}, name, signature)
+	selected, count := regobj.SelectExactRoutine(r.catalog, analyze.NamespaceSelection{Path: r.policy.Path}, name, signature)
 	bare := r.scalar.Identifier(name)
 	if count == 1 && selected.ID == id {
 		return bare, nil
@@ -104,7 +104,7 @@ func (r declarationRendering) routine(id ids.OID, namespace ids.OID, name string
 			if candidate == ns.Address() {
 				return bare, nil
 			}
-			if _, n := regobj.SelectExactRoutine(r.view, analyze.NamespaceSelection{Qualified: candidate}, name, signature); n != 0 {
+			if _, n := regobj.SelectExactRoutine(r.catalog, analyze.NamespaceSelection{Qualified: candidate}, name, signature); n != 0 {
 				break
 			}
 		}
@@ -131,7 +131,7 @@ func (r declarationRendering) part(p proc.DeclarationPart) (string, error) {
 	case proc.DeclarationLiteral:
 		return r.scalar.StringLiteral(p.Text), nil
 	case proc.DeclarationType:
-		return regobj.FormatDeclarationType(r.view, r.policy.Path, sqltype.ID(p.OID), r.scalar.Identifier)
+		return regobj.FormatDeclarationType(r.catalog, r.policy.Path, sqltype.ID(p.OID), r.scalar.Identifier)
 	case proc.DeclarationRoutine:
 		identity, ok := catalog.BuiltinRoutineIdentityBySignature(p.Name, catalog.ProcedureSignature(p.Signature))
 		if !ok {
@@ -139,13 +139,13 @@ func (r declarationRendering) part(p proc.DeclarationPart) (string, error) {
 		}
 		return r.routine(identity.ID, identity.Namespace, identity.Name, identity.Signature)
 	case proc.DeclarationRelation:
-		relation, ok := r.view.Relation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.OID(p.OID)})
+		relation, ok := r.catalog.Relation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.OID(p.OID)})
 		if !ok {
 			return "", ids.ErrCatalogReplaced
 		}
 		return r.scalar.RelationName(relation, false)
 	case proc.DeclarationColumn:
-		relation, ok := r.view.Relation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.OID(p.OID)})
+		relation, ok := r.catalog.Relation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.OID(p.OID)})
 		if !ok {
 			return "", ids.ErrCatalogReplaced
 		}
@@ -155,7 +155,7 @@ func (r declarationRendering) part(p proc.DeclarationPart) (string, error) {
 		}
 		return r.scalar.Identifier(relation.Name()) + "." + column, nil
 	case proc.DeclarationAlias:
-		d := r.view.Get(ids.ObjectAddress{ClassID: ids.OID(p.Class), ObjectID: ids.OID(p.OID)})
+		d := r.catalog.Get(ids.ObjectAddress{ClassID: ids.OID(p.Class), ObjectID: ids.OID(p.OID)})
 		if d == nil {
 			return "", ids.ErrCatalogReplaced
 		}
@@ -173,7 +173,7 @@ func (r declarationRendering) part(p proc.DeclarationPart) (string, error) {
 		}
 		return r.scalar.StringLiteral(text), nil
 	case proc.DeclarationOperator:
-		current, ok := r.view.Operator(ids.ObjectAddress{ClassID: ids.OperatorClassID, ObjectID: ids.OID(p.OID)})
+		current, ok := r.catalog.Operator(ids.ObjectAddress{ClassID: ids.OperatorClassID, ObjectID: ids.OID(p.OID)})
 		if !ok {
 			return "", ids.ErrCatalogReplaced
 		}
@@ -188,17 +188,17 @@ func (r declarationRendering) part(p proc.DeclarationPart) (string, error) {
 				return name, nil
 			}
 			key.Namespace = ns
-			if _, ok := r.view.LookupName(key); ok {
+			if _, ok := r.catalog.LookupName(key); ok {
 				break
 			}
 		}
-		ns, ok := r.view.Namespace(namespace)
+		ns, ok := r.catalog.Namespace(namespace)
 		if !ok {
 			return "", ids.ErrCatalogReplaced
 		}
 		return "OPERATOR(" + r.scalar.Identifier(ns.Name()) + "." + name + ")", nil
 	case proc.DeclarationExtensionMember:
-		d, err := extension.DeclarationMember(r.view, r.target, p)
+		d, err := extension.DeclarationMember(r.catalog, r.target, p)
 		if err != nil {
 			return "", err
 		}
@@ -206,7 +206,7 @@ func (r declarationRendering) part(p proc.DeclarationPart) (string, error) {
 			return r.routine(current.Address().ObjectID, current.Namespace().ObjectID, current.Name(), current.Signature)
 		}
 		if current, ok := d.(*catalog.Type); ok {
-			return regobj.FormatDeclarationType(r.view, r.policy.Path, current.SQLType.ID(), r.scalar.Identifier)
+			return regobj.FormatDeclarationType(r.catalog, r.policy.Path, current.SQLType.ID(), r.scalar.Identifier)
 		}
 		return "", ids.ErrCatalogReplaced
 	default:

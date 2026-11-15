@@ -19,14 +19,14 @@ type CoverageReader interface {
 
 // catalogCoverage reads coverage from a published or candidate catalog with no
 // staged or prepared removals.
-type catalogCoverage struct{ view catalog.Read }
+type catalogCoverage struct{ catalog catalog.Read }
 
 func (c catalogCoverage) LiveDescriptor(address ids.ObjectAddress) catalog.Descriptor {
-	return c.view.Get(address)
+	return c.catalog.Get(address)
 }
 
 func (c catalogCoverage) Descriptors() iter.Seq2[ids.ObjectAddress, catalog.Descriptor] {
-	return c.view.Descriptors()
+	return c.catalog.Descriptors()
 }
 
 func (catalogCoverage) Removed(ids.ObjectAddress) bool { return false }

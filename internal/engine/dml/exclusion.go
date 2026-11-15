@@ -63,7 +63,7 @@ func ProbeExclusion(ctx context.Context, h Host, ref ids.ObjectRef, binding *ind
 			return uniqueConflict{}, false, nil
 		}
 		input, output := h.Environments()
-		evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx, Input: input, Output: output, Host: h, Catalog: scan.View}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
+		evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx, Input: input, Output: output, Host: h, Catalog: scan.Catalog}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
 		if binding.TypeName != nil {
 			evaluation.Input.TypeDiagnosticName = binding.TypeName
 		}
@@ -90,7 +90,7 @@ func ProbeExclusion(ctx context.Context, h Host, ref ids.ObjectRef, binding *ind
 		if !visit.Hit {
 			return uniqueConflict{}, visit.Potential, nil
 		}
-		return uniqueConflict{Parent: binding.Parent, Index: idx, Key: visit.Key, Existing: visit.Existing, Auth: scan.Authority, View: scan.View, Schema: scan.Schema, Row: visit.Row, Committed: visit.Committed}, visit.Potential, nil
+		return uniqueConflict{Parent: binding.Parent, Index: idx, Key: visit.Key, Existing: visit.Existing, Auth: scan.Authority, Catalog: scan.Catalog, Schema: scan.Schema, Row: visit.Row, Committed: visit.Committed}, visit.Potential, nil
 	}
 }
 

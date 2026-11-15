@@ -72,7 +72,7 @@ type WriteHost interface {
 type UniqueProbe struct {
 	Stale         bool
 	Parent, Index *catalog.Relation
-	View          catalog.Read
+	Catalog       catalog.Read
 	Schema        string
 	Root          *storage.IndexRoot
 	Versions      []storage.RowVersion
@@ -86,7 +86,7 @@ type ExclusionScan struct {
 	Generation      uint64
 	Root            *storage.IndexRoot
 	Pending         map[*lock.Ticket]*ExclusionProjection
-	View            catalog.Read
+	Catalog         catalog.Read
 	Schema          string
 	Parent          ids.ObjectAddress
 	Store           *storage.Relation

@@ -59,11 +59,11 @@ func replayCohort(t *testing.T, source Source, oid ids.OID, prefix string, prese
 
 func TestInstallationReplayAbsentAndRepeatedProvider(t *testing.T) {
 	source, _, _, _ := fdwUnitSource()
-	source.CatalogView.Owner().Extensions = map[string]catalog.ExtensionImplementation{"fuzzystrmatch": extension.StockFuzzystrmatch, "uuid-ossp": extension.StockUUIDOssp}
+	source.Catalog.Owner().Extensions = map[string]catalog.ExtensionImplementation{"fuzzystrmatch": extension.StockFuzzystrmatch, "uuid-ossp": extension.StockUUIDOssp}
 	catalog.InstallBuiltinTypes(source.State, sqltype.Builtins(), source.Bootstrap)
 	replayCohort(t, source, 50000, "detached_", false, true)
 	replayCohort(t, source, 60000, "current_", true, false)
-	script := &dumpScript{Capture: &Capture{CatalogView: source.CatalogView, OriginalCatalog: source.OriginalCatalog, DomainRoles: source.DomainRoles, OriginalRoles: source.OriginalRoles}}
+	script := &dumpScript{Capture: &Capture{Catalog: source.Catalog, OriginalCatalog: source.OriginalCatalog, DomainRoles: source.DomainRoles, OriginalRoles: source.OriginalRoles}}
 	if err := script.prepareInstallationReplay(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -142,8 +142,8 @@ func TestProviderReplayMethodIdentityCycles(t *testing.T) {
 
 func TestInstallationReplaySeededAbsence(t *testing.T) {
 	source, _, _, _ := fdwUnitSource()
-	source.CatalogView.Owner().Extensions = map[string]catalog.ExtensionImplementation{"plpgsql": extension.StockPLpgSQL}
-	script := &dumpScript{Capture: &Capture{CatalogView: source.CatalogView, OriginalCatalog: source.OriginalCatalog, DomainRoles: source.DomainRoles, OriginalRoles: source.OriginalRoles}}
+	source.Catalog.Owner().Extensions = map[string]catalog.ExtensionImplementation{"plpgsql": extension.StockPLpgSQL}
+	script := &dumpScript{Capture: &Capture{Catalog: source.Catalog, OriginalCatalog: source.OriginalCatalog, DomainRoles: source.DomainRoles, OriginalRoles: source.OriginalRoles}}
 	if err := script.prepareInstallationReplay(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -157,10 +157,10 @@ func TestInstallationReplaySeededAbsence(t *testing.T) {
 
 func TestInstallationReplayIndependentCompanionMembership(t *testing.T) {
 	source, _, _, _ := fdwUnitSource()
-	source.CatalogView.Owner().Extensions = map[string]catalog.ExtensionImplementation{"fuzzystrmatch": extension.StockFuzzystrmatch}
+	source.Catalog.Owner().Extensions = map[string]catalog.ExtensionImplementation{"fuzzystrmatch": extension.StockFuzzystrmatch}
 	catalog.InstallBuiltinTypes(source.State, sqltype.Builtins(), source.Bootstrap)
 	recipe := replayCohort(t, source, 50000, "", true, false)
-	integer, ok := source.CatalogView.LookupType(sqltype.Int4)
+	integer, ok := source.Catalog.LookupType(sqltype.Int4)
 	if !ok {
 		t.Fatal("missing builtin")
 	}
@@ -179,10 +179,10 @@ func TestInstallationReplayIndependentCompanionMembership(t *testing.T) {
 		source.State.SetDescriptor(d.Address(), d)
 		source.State.BindName(catalog.DescriptorNameKey(d), d.Address())
 	}
-	ext := *source.CatalogView.MustExtension(recipe.Cohort)
+	ext := *source.Catalog.MustExtension(recipe.Cohort)
 	ext.Members = append(ext.Members, root.Address())
 	source.State.SetDescriptor(ext.Address(), &ext)
-	script := &dumpScript{Capture: &Capture{CatalogView: source.CatalogView}}
+	script := &dumpScript{Capture: &Capture{Catalog: source.Catalog}}
 	statements, err := script.finalMembershipReplay()
 	if err != nil {
 		t.Fatal(err)
@@ -200,7 +200,7 @@ func TestInstallationReplayIndependentCompanionMembership(t *testing.T) {
 func TestInstallationReplayUnchangedSeed(t *testing.T) {
 	source, _, _, _ := fdwUnitSource()
 	catalog.InstallBuiltinTypes(source.State, sqltype.Builtins(), source.Bootstrap)
-	owner := *source.CatalogView.Owner()
+	owner := *source.Catalog.Owner()
 	owner.Extensions = map[string]catalog.ExtensionImplementation{"plpgsql": extension.StockPLpgSQL}
 	// Changed-seed replay validates every surviving declaration through its
 	// real class provider, including the global Language. Identity-only
@@ -214,8 +214,8 @@ func TestInstallationReplayUnchangedSeed(t *testing.T) {
 	if err := store.InstallBuiltinLanguagesLocked(source.Bootstrap); err != nil {
 		t.Fatal(err)
 	}
-	source.CatalogView = store.Current()
-	script := &dumpScript{Capture: &Capture{CatalogView: source.CatalogView, OriginalCatalog: source.CatalogView, DomainRoles: source.DomainRoles, OriginalRoles: source.OriginalRoles}}
+	source.Catalog = store.Current()
+	script := &dumpScript{Capture: &Capture{Catalog: source.Catalog, OriginalCatalog: source.Catalog, DomainRoles: source.DomainRoles, OriginalRoles: source.OriginalRoles}}
 	if err := script.prepareInstallationReplay(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -233,19 +233,19 @@ func TestInstallationReplayUnchangedSeed(t *testing.T) {
 			name += "_handler_cost"
 		}
 		t.Run(name, func(t *testing.T) {
-			next := catalog.CloneState(source.CatalogView.State())
-			namespace := *source.CatalogView.MustNamespace(item.ext.TargetNamespace)
+			next := catalog.CloneState(source.Catalog.State())
+			namespace := *source.Catalog.MustNamespace(item.ext.TargetNamespace)
 			next.UnbindName(catalog.DescriptorNameKey(&namespace))
 			namespace.ObjectName = "moved_catalog"
 			next.SetDescriptor(namespace.Address(), &namespace)
 			next.BindName(catalog.DescriptorNameKey(&namespace), namespace.Address())
-			handler := *source.CatalogView.MustProcedure(item.recipe.Members[0])
+			handler := *source.Catalog.MustProcedure(item.recipe.Members[0])
 			if changedHandler {
 				handler.Cost = 9.25
 				next.SetDescriptor(handler.Address(), &handler)
 			}
-			view := source.CatalogView.WithState(next)
-			changed := &dumpScript{Capture: &Capture{CatalogView: view, OriginalCatalog: view, DomainRoles: source.DomainRoles, OriginalRoles: source.OriginalRoles}}
+			view := source.Catalog.WithState(next)
+			changed := &dumpScript{Capture: &Capture{Catalog: view, OriginalCatalog: view, DomainRoles: source.DomainRoles, OriginalRoles: source.OriginalRoles}}
 			items, err := changed.installations()
 			if err != nil || len(items) != 1 {
 				t.Fatal("genuine relocated seed cohort", items, err)
@@ -297,7 +297,7 @@ func TestInstallationReplayUnchangedSeed(t *testing.T) {
 			} else if text != "" || len(changed.membershipStatements) != 0 || len(changed.installationMetadata) != 0 || len(changed.preservedSeedMembership) != 4 || out.String() != preamble[0] {
 				t.Fatal("unchanged relocated seed emitted deltas", out.String(), changed.membershipStatements, changed.installationMetadata, changed.preservedSeedMembership)
 			}
-			if source.CatalogView.MustNamespace(namespace.Address()).Name() != "pg_catalog" || item.ext.TargetNamespace != namespace.Address() || handler.Origin.Installation != item.recipe {
+			if source.Catalog.MustNamespace(namespace.Address()).Name() != "pg_catalog" || item.ext.TargetNamespace != namespace.Address() || handler.Origin.Installation != item.recipe {
 				t.Fatal("replay mutated authenticated source identity")
 			}
 		})
@@ -315,8 +315,8 @@ func TestInstallationReplayUnchangedSeed(t *testing.T) {
 			ext := *item.ext
 			ext.Comment = tc.comment
 			next.SetDescriptor(ext.Address(), &ext)
-			view := source.CatalogView.WithState(next)
-			changed := &dumpScript{Capture: &Capture{CatalogView: view, OriginalCatalog: view, DomainRoles: source.DomainRoles, OriginalRoles: source.OriginalRoles}}
+			view := source.Catalog.WithState(next)
+			changed := &dumpScript{Capture: &Capture{Catalog: view, OriginalCatalog: view, DomainRoles: source.DomainRoles, OriginalRoles: source.OriginalRoles}}
 			if err := changed.prepareInstallationReplay(context.Background()); err != nil {
 				t.Fatal(err)
 			}
@@ -340,7 +340,7 @@ func TestInstallationReplayUnchangedSeed(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		mapped := &dumpScript{Capture: &Capture{CatalogView: source.CatalogView.WithState(state), DomainRoles: roles.Read(target.Principal(10))}}
+		mapped := &dumpScript{Capture: &Capture{Catalog: source.Catalog.WithState(state), DomainRoles: roles.Read(target.Principal(10))}}
 		current := item
 		current.ext = state.Get(item.ext.Address()).(*catalog.Extension)
 		if !mapped.unchangedSeedInstallation(current) {
@@ -350,7 +350,7 @@ func TestInstallationReplayUnchangedSeed(t *testing.T) {
 			t.Fatal("principal mapping rewrote immutable historical declaration")
 		}
 	})
-	handler := source.CatalogView.Get(item.recipe.Members[0]).(*catalog.Procedure)
+	handler := source.Catalog.Get(item.recipe.Members[0]).(*catalog.Procedure)
 	for _, change := range []string{"detach", "rename", "owner", "acl", "extra_member", "absent"} {
 		t.Run(change, func(t *testing.T) {
 			next := catalog.CloneState(source.State)
@@ -375,7 +375,7 @@ func TestInstallationReplayUnchangedSeed(t *testing.T) {
 			if change != "absent" {
 				candidate.ext = &ext
 			}
-			changed := &dumpScript{Capture: &Capture{CatalogView: source.CatalogView.WithState(next), DomainRoles: source.DomainRoles}}
+			changed := &dumpScript{Capture: &Capture{Catalog: source.Catalog.WithState(next), DomainRoles: source.DomainRoles}}
 			if changed.unchangedSeedInstallation(candidate) {
 				t.Fatal("actual seed delta mistaken for unchanged bootstrap", change)
 			}
@@ -388,8 +388,8 @@ func TestInstallationReplayUnchangedSeed(t *testing.T) {
 		}
 		for _, field := range []string{"parallel", "cost"} {
 			t.Run(handler.Name()+"/"+field, func(t *testing.T) {
-				next := catalog.CloneState(source.CatalogView.State())
-				current := *source.CatalogView.MustProcedure(handler.Address())
+				next := catalog.CloneState(source.Catalog.State())
+				current := *source.Catalog.MustProcedure(handler.Address())
 				suffix := " PARALLEL RESTRICTED;\n"
 				if field == "parallel" {
 					current.Parallel = 'r'
@@ -398,7 +398,7 @@ func TestInstallationReplayUnchangedSeed(t *testing.T) {
 					suffix = " COST 9.25;\n"
 				}
 				next.SetDescriptor(current.Address(), &current)
-				changed := &dumpScript{Capture: &Capture{CatalogView: source.CatalogView.WithState(next), OriginalCatalog: source.CatalogView, DomainRoles: source.DomainRoles, OriginalRoles: source.OriginalRoles}}
+				changed := &dumpScript{Capture: &Capture{Catalog: source.Catalog.WithState(next), OriginalCatalog: source.Catalog, DomainRoles: source.DomainRoles, OriginalRoles: source.OriginalRoles}}
 				if changed.unchangedSeedInstallation(item) {
 					t.Fatal("current handler estimates mistaken for unchanged seed")
 				}
@@ -406,7 +406,7 @@ func TestInstallationReplayUnchangedSeed(t *testing.T) {
 					t.Fatal(err)
 				}
 				text := strings.Join(changed.installationStatements, "")
-				identity, err := extension.MemberSQL(source.CatalogView, &current)
+				identity, err := extension.MemberSQL(source.Catalog, &current)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -431,7 +431,7 @@ func TestInstallationReplayRawCastOrdering(t *testing.T) {
 	declaration := dump.Event{OID: cast.OID}
 	consumer := dump.Event{OID: 80000}
 	graph := dump.Graph{installation: nil, declaration: {installation}, consumer: {installation}}
-	script := &dumpScript{Capture: &Capture{CatalogView: source.CatalogView, Graph: graph}, rawFloat4: true}
+	script := &dumpScript{Capture: &Capture{Catalog: source.Catalog, Graph: graph}, rawFloat4: true}
 	if err := script.prepareCastWindows(); err != nil {
 		t.Fatal(err)
 	}

@@ -96,15 +96,15 @@ func TestRoutineTreeDependencyMutation(t *testing.T) {
 				t.Fatal("foreign default provenance accepted", err)
 			}
 			if name == "user-replacement" {
-				renderer := stored.Deparser{View: current, RoutineDeclaration: true}
+				renderer := stored.Deparser{Catalog: current, RoutineDeclaration: true}
 				if text, err := renderer.SQL(context.Background(), checkedDefault, stored.DeparseParent{}); err != nil || !strings.Contains(text, "tree_dependency_callee(7)") {
 					t.Fatal("default metadata cannot be deparsed after callee replacement", text, err)
 				}
-				if _, err := (stored.Deparser{View: current}).SQL(context.Background(), checkedDefault, stored.DeparseParent{}); err == nil {
+				if _, err := (stored.Deparser{Catalog: current}).SQL(context.Background(), checkedDefault, stored.DeparseParent{}); err == nil {
 					t.Fatal("ordinary stored deparser admission was weakened")
 				}
 				enginetest.Run(t, e, `ALTER FUNCTION tree_dependency_callee(integer) RENAME TO tree_dependency_renamed`)
-				renderer.View = e.CatalogRead()
+				renderer.Catalog = e.CatalogRead()
 				if text, err := renderer.SQL(context.Background(), checkedDefault, stored.DeparseParent{}); err != nil || !strings.Contains(text, "tree_dependency_renamed(7)") {
 					t.Fatal("default metadata did not use current logical label", text, err)
 				}

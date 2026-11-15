@@ -25,7 +25,7 @@ func TestMaterializedViewRegtypePresentation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	renderer := stored.Deparser{View: source.StageRead(sourceStage), Path: []ids.ObjectAddress{original.Namespace()}}
+	renderer := stored.Deparser{Catalog: source.StageRead(sourceStage), Path: []ids.ObjectAddress{original.Namespace()}}
 	text, err := renderer.Literal(context.Background(), plan.LiteralExpr{Info: expr.Info{Usage: regtype.Usage()}, Value: builtin})
 	if err != nil || text != "'integer'::regtype" {
 		t.Fatalf("builtin symbolic deparse: %q %v", text, err)
@@ -63,7 +63,7 @@ func TestMaterializedViewRegtypePresentation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	renderer = stored.Deparser{View: destination.StageRead(destinationStage), Path: []ids.ObjectAddress{reminted.Namespace()}}
+	renderer = stored.Deparser{Catalog: destination.StageRead(destinationStage), Path: []ids.ObjectAddress{reminted.Namespace()}}
 	text, err = renderer.Literal(context.Background(), plan.LiteralExpr{Info: expr.Info{Usage: destinationRegtype.Usage()}, Value: value})
 	if err != nil || text != "'unit_mv'::regtype" {
 		t.Fatalf("reminted symbolic deparse: %q %v", text, err)

@@ -63,7 +63,7 @@ func TestAdvisorySessionBindingTraversal(t *testing.T) {
 				if err = b.CaptureViewLiterals(raw, node, analyze.ViewTargetLiteral, 0); err != nil || len(b.Capture.Literals) != len(node.Args) {
 					t.Fatal("view literal children", len(b.Capture.Literals), err)
 				}
-				text, err := (stored.Deparser{View: e.CatalogRead()}).SQL(ctx, node, stored.DeparseParent{})
+				text, err := (stored.Deparser{Catalog: e.CatalogRead()}).SQL(ctx, node, stored.DeparseParent{})
 				if err != nil || !strings.Contains(text, name+"(") {
 					t.Fatal("symbolic SQL", text, err)
 				}

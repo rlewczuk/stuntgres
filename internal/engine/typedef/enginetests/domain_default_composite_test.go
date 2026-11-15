@@ -64,7 +64,7 @@ func TestDomainDefaultCompositeFieldDependenciesInternal(t *testing.T) {
 	references(before, survivor, source.Attributes[1])
 	original := survivor.DomainDefault.Expression
 	originalRefs := slices.Clone(survivor.DomainDefault.Dependencies)
-	originalText, err := (stored.Deparser{View: before}).SQL(op.Context(), original, stored.DeparseParent{})
+	originalText, err := (stored.Deparser{Catalog: before}).SQL(op.Context(), original, stored.DeparseParent{})
 	if err != nil || !strings.Contains(originalText, "ROW(17, 18, 19)") {
 		t.Fatal(originalText, err)
 	}
@@ -154,7 +154,7 @@ func TestDomainDefaultCompositeFieldDependenciesInternal(t *testing.T) {
 	if numberErr != nil || number != 18 {
 		t.Fatal("selected field demanded retired siblings", value, numberErr)
 	}
-	text, err := (stored.Deparser{View: after}).SQL(op.Context(), mapped.DomainDefault.Expression, stored.DeparseParent{})
+	text, err := (stored.Deparser{Catalog: after}).SQL(op.Context(), mapped.DomainDefault.Expression, stored.DeparseParent{})
 	if err != nil || text != originalText {
 		t.Fatal("source metadata rewrote written constructor", text, originalText, err)
 	}
@@ -175,7 +175,7 @@ func TestDomainDefaultCompositeFieldDependenciesInternal(t *testing.T) {
 	if pair.SQLType.CompositeLen() != 3 || before.Get(survivor.Address()) != survivor || !slices.Equal(originalRefs, survivor.DomainDefault.Dependencies) || !analyze.SameGroupExpression(survivor.DomainDefault.Expression, original) {
 		t.Fatal("retag mutated immutable predecessor")
 	}
-	oldText, err := (stored.Deparser{View: before}).SQL(op.Context(), original, stored.DeparseParent{})
+	oldText, err := (stored.Deparser{Catalog: before}).SQL(op.Context(), original, stored.DeparseParent{})
 	if err != nil || oldText != originalText {
 		t.Fatal("predecessor metadata changed", oldText, err)
 	}

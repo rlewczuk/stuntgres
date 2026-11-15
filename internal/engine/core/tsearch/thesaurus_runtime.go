@@ -83,7 +83,7 @@ func acquireDictionaryFor[A Authority[A]](h Host[A], address ids.ObjectAddress, 
 	changes := h.PendingCatalog()
 	view := h.PrivateCatalogLocked(changes)
 	auth = auth.Recaptured(view)
-	if !capture.currentLocked(view, auth) || view.Get(address) != capture.view.Get(address) {
+	if !capture.currentLocked(view, auth) || view.Get(address) != capture.catalog.Get(address) {
 		h.UnlockEngine()
 		return dictionaryBinding{}, ids.ErrCatalogReplaced
 	}
@@ -117,7 +117,7 @@ func acquireDictionaryFor[A Authority[A]](h Host[A], address ids.ObjectAddress, 
 		}
 	}
 	if memo := (*payload)[address]; memo.current(view, d, auth.Access().State.CurrentUser, path) {
-		if !memo.current(capture.view, d, auth.Access().State.CurrentUser, path) {
+		if !memo.current(capture.catalog, d, auth.Access().State.CurrentUser, path) {
 			h.UnlockEngine()
 			return dictionaryBinding{}, ids.ErrCatalogReplaced
 		}
@@ -147,12 +147,12 @@ func acquireDictionaryFor[A Authority[A]](h Host[A], address ids.ObjectAddress, 
 	// Demand resolves both snapshots, never during metadata capture.
 	// This also fences a missing/replaced logical source before exposing
 	// a compiler error from a different generation.
-	capturedAuth := auth.Recaptured(capture.view)
+	capturedAuth := auth.Recaptured(capture.catalog)
 	capturedInput, captureErr := extension.CaptureThesaurusInput(h.DictionaryHost(), capturedAuth, template, d.Options)
 	key.runtime = d.Runtime
 	valid := captureErr == nil && capturedInput != nil && capturedInput.Normalizer == input.Normalizer && (capturedInput.SourceError == nil) == (input.SourceError == nil)
 	if input.SourceError == nil && input.OptionError == nil {
-		valid = valid && key.current(capture.view, d, capturedAuth.Access().State.CurrentUser, path)
+		valid = valid && key.current(capture.catalog, d, capturedAuth.Access().State.CurrentUser, path)
 	}
 	key.runtime = nil
 	if !valid {

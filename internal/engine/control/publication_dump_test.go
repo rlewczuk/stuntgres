@@ -47,7 +47,7 @@ func publicationDumpFixture(t *testing.T) (*Capture, *catalog.Publication, *cata
 		ids.PublicationRelationClassID:  catalog.PublicationRelationProvider{},
 		ids.PublicationNamespaceClassID: catalog.PublicationNamespaceProvider{},
 	}}, state)
-	capture := &Capture{CatalogView: read, OriginalCatalog: read, OriginalRoles: roles.Read(owner), DomainRoles: roles.Read(owner)}
+	capture := &Capture{Catalog: read, OriginalCatalog: read, OriginalRoles: roles.Read(owner), DomainRoles: roles.Read(owner)}
 	collection := &dumpCollection{Capture: capture}
 	for _, d := range descriptors {
 		if isDumpPublication(d) {
@@ -135,7 +135,7 @@ func TestPublicationDumpRetainsCapturedRootAndBacking(t *testing.T) {
 	if err := old.preparePublications(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	fresh := &Capture{CatalogView: current, OriginalCatalog: current, OriginalRoles: capture.OriginalRoles, DomainRoles: capture.DomainRoles}
+	fresh := &Capture{Catalog: current, OriginalCatalog: current, OriginalRoles: capture.OriginalRoles, DomainRoles: capture.DomainRoles}
 	collection := &dumpCollection{Capture: fresh}
 	for a, d := range next.Descriptors() {
 		if isDumpPublication(d) {
@@ -193,7 +193,7 @@ func TestPublicationDumpCanceledCaptureAndEmission(t *testing.T) {
 	capture, p, _, _ := publicationDumpFixture(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	empty := &Capture{CatalogView: capture.CatalogView, OriginalRoles: capture.OriginalRoles}
+	empty := &Capture{Catalog: capture.Catalog, OriginalRoles: capture.OriginalRoles}
 	if err := collectPublicationDump(ctx, &dumpCollection{Capture: empty}, p.Address(), p); !errors.Is(err, context.Canceled) || len(empty.Publications) != 0 {
 		t.Fatalf("canceled collection = %v, %#v", err, empty.Publications)
 	}

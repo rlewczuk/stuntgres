@@ -78,7 +78,7 @@ func TestVisibilityInquiryProvidersAndStoredValidation(t *testing.T) {
 			if tc.name != "origin" {
 				// Exercise both newly integrated stored-tree consumers with the
 				// independently malformed signature/property contract.
-				if _, err := (stored.Deparser{View: view, Relation: relation}).SQL(context.Background(), n, stored.DeparseParent{}); err == nil {
+				if _, err := (stored.Deparser{Catalog: view, Relation: relation}).SQL(context.Background(), n, stored.DeparseParent{}); err == nil {
 					t.Fatal("PostgreSQL renderer accepted malformed inquiry")
 				}
 				if _, err := (plan.BoundTree{Expression: n}).StructuralOutput(context.Background()); err == nil {

@@ -166,7 +166,7 @@ func TestTriggerTransitionDefinition(t *testing.T) {
 	if err != nil || !seen {
 		t.Fatal("catalog visit", err)
 	}
-	definition, err := stored.TriggerDefinitionSQL(ctx, relation, original, stored.Deparser{View: read})
+	definition, err := stored.TriggerDefinitionSQL(ctx, relation, original, stored.Deparser{Catalog: read})
 	if err != nil || !strings.Contains(definition, ` REFERENCING OLD TABLE AS "Old ""bag" NEW TABLE AS "New bag" FOR EACH STATEMENT`) {
 		t.Fatal("canonical quoted alias rendering", definition, err)
 	}

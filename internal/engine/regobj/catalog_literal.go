@@ -183,8 +183,8 @@ func literalWithACLAt(ctx context.Context, view catalog.Read, reader catalog.Def
 		}
 		literal := "NULL"
 		if !n.Value.IsNull() {
-			output := DumpAliasOutput{View: view}
-			text, err := u.Type.OutputWithEnvironment(ctx, n.Value, sqltype.OutputEnvironment{Regclass: ClassOutput{View: view, definition: reader}, Regtype: output, Regcollation: output, Regnamespace: output, Regrole: RoleContextFormatter(ctx), Operator: DumpOperatorOutput{}, Regproc: RoutineOutput{View: view, qualified: true}, RegTS: DumpTextSearchOutput{View: view}, ACLItem: aclOutput})
+			output := DumpAliasOutput{Catalog: view}
+			text, err := u.Type.OutputWithEnvironment(ctx, n.Value, sqltype.OutputEnvironment{Regclass: ClassOutput{Catalog: view, definition: reader}, Regtype: output, Regcollation: output, Regnamespace: output, Regrole: RoleContextFormatter(ctx), Operator: DumpOperatorOutput{}, Regproc: RoutineOutput{Catalog: view, qualified: true}, RegTS: DumpTextSearchOutput{Catalog: view}, ACLItem: aclOutput})
 			if err != nil {
 				return "", err
 			}
@@ -222,7 +222,7 @@ func literalWithACLAt(ctx context.Context, view catalog.Read, reader catalog.Def
 		return "CAST('" + strings.ReplaceAll(regtypeReference(view, id), "'", "''") + "' AS REGTYPE)", nil
 	}
 	if sqltype.IsRegObjectAlias(u.Type.ID()) && !n.Value.IsNull() {
-		output := DumpAliasOutput{View: view}
+		output := DumpAliasOutput{Catalog: view}
 		text, err := u.Type.OutputWithEnvironment(ctx, n.Value, sqltype.OutputEnvironment{Regcollation: output, Regnamespace: output})
 		if err != nil {
 			return "", err

@@ -74,7 +74,7 @@ func TestPgstattupleHeapExpressionIdentity(t *testing.T) {
 				t.Fatal("forged call authority accepted")
 			}
 		}
-		text, err := (stored.Deparser{View: view}).SQL(context.Background(), n, stored.DeparseParent{})
+		text, err := (stored.Deparser{Catalog: view}).SQL(context.Background(), n, stored.DeparseParent{})
 		if err != nil || text == "" {
 			t.Fatal(text, err)
 		}

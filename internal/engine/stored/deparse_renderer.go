@@ -18,7 +18,7 @@ import (
 )
 
 type Deparser struct {
-	View               catalog.Read
+	Catalog            catalog.Read
 	Relation           *catalog.Relation
 	Pretty             bool
 	Path               []ids.ObjectAddress
@@ -51,10 +51,10 @@ func (r Deparser) Attribute(relation *catalog.Relation, attr int32) (string, err
 
 // RelationName resolves visibility independently for each referenced relation.
 func (r Deparser) RelationName(relation *catalog.Relation, qualified bool) (string, error) {
-	if relation == nil || r.View.Get(relation.Address()) != relation {
+	if relation == nil || r.Catalog.Get(relation.Address()) != relation {
 		return "", ids.ErrCatalogReplaced
 	}
-	return (ruleRendering{policy: Presentation{Deparse: true, Path: r.Path, Output: r.Output}, temporaryOwner: r.TemporaryOwner}).relation(r.View, ids.ObjectRef{Address: relation.Address()}, qualified)
+	return (ruleRendering{policy: Presentation{Deparse: true, Path: r.Path, Output: r.Output}, temporaryOwner: r.TemporaryOwner}).relation(r.Catalog, ids.ObjectRef{Address: relation.Address()}, qualified)
 }
 
 func (r Deparser) typeSQL(u sqltype.Usage) (string, error) {
@@ -77,7 +77,7 @@ func (r Deparser) typeSQL(u sqltype.Usage) (string, error) {
 				name := text
 				text = r.Identifier(name)
 				for _, namespace := range r.Path {
-					address, found := r.View.LookupName(ids.NameKey{ClassID: ids.TypeClassID, Namespace: namespace, Name: name})
+					address, found := r.Catalog.LookupName(ids.NameKey{ClassID: ids.TypeClassID, Namespace: namespace, Name: name})
 					if !found {
 						continue
 					}
@@ -90,23 +90,23 @@ func (r Deparser) typeSQL(u sqltype.Usage) (string, error) {
 		}
 		return text, err
 	}
-	d, ok := r.View.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(u.Type.ID())})
+	d, ok := r.Catalog.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(u.Type.ID())})
 	if !ok || d.SQLType != u.Type {
 		return "", fmt.Errorf("stuntgres: invalid deparse domain authority")
 	}
 	if r.Output.QuoteAllIdentifiers {
 		name := r.Identifier(d.Name())
 		for _, ns := range r.Path {
-			if a, ok := r.View.LookupName(ids.NameKey{ClassID: ids.TypeClassID, Namespace: ns, Name: d.Name()}); ok {
+			if a, ok := r.Catalog.LookupName(ids.NameKey{ClassID: ids.TypeClassID, Namespace: ns, Name: d.Name()}); ok {
 				if a == d.Address() {
 					return name, nil
 				}
 				break
 			}
 		}
-		return r.Identifier(r.View.Get(d.Namespace()).Name()) + "." + name, nil
+		return r.Identifier(r.Catalog.Get(d.Namespace()).Name()) + "." + name, nil
 	}
-	return catalog.TypeDiagnosticNameAt(r.View, nil, d, r.Path), nil
+	return catalog.TypeDiagnosticNameAt(r.Catalog, nil, d, r.Path), nil
 }
 
 func (r Deparser) cast(child string, usage sqltype.Usage, simple bool) (string, error) {
@@ -172,7 +172,7 @@ func (r Deparser) literal(ctx context.Context, n plan.LiteralExpr) (string, erro
 		return "NULL::" + typ, nil
 	}
 	if regobj.ExactFloat4Dump(ctx) && regobj.ContainsFloat4(u.Type) {
-		return regobj.Literal(ctx, r.View, n)
+		return regobj.Literal(ctx, r.Catalog, n)
 	}
 	if v.Type().BaseType().ID() == sqltype.Path {
 		// Use the same exact persistence route as row dumps, not NaN-canonical
@@ -188,17 +188,17 @@ func (r Deparser) literal(ctx context.Context, n plan.LiteralExpr) (string, erro
 	// requests rounded floats, including nested array and domain leaves.
 	output.FloatPrecisionSet = false
 	if v.Type().BaseType().IsArray() && v.Type().ContainsRegclass() {
-		output.Regclass = regobj.ClassOutput{View: r.View, Path: r.Path}
+		output.Regclass = regobj.ClassOutput{Catalog: r.Catalog, Path: r.Path}
 	}
 	if v.Type().ContainsRegtype() {
-		output.Regtype = regobj.TypeOutput{View: r.View, Path: r.Path}
+		output.Regtype = regobj.TypeOutput{Catalog: r.Catalog, Path: r.Path}
 	}
 	if v.Type().ContainsRegObject() {
 		if output.Regcollation == nil {
-			output.Regcollation = regobj.DumpAliasOutput{View: r.View}
+			output.Regcollation = regobj.DumpAliasOutput{Catalog: r.Catalog}
 		}
 		if output.Regnamespace == nil {
-			output.Regnamespace = regobj.DumpAliasOutput{View: r.View}
+			output.Regnamespace = regobj.DumpAliasOutput{Catalog: r.Catalog}
 		}
 	}
 	if v.Type().ContainsRegrole() && output.Regrole == nil {
@@ -208,19 +208,19 @@ func (r Deparser) literal(ctx context.Context, n plan.LiteralExpr) (string, erro
 		output.Operator = regobj.DumpOperatorOutput{}
 	}
 	if v.Type().ContainsRegproc() {
-		output.Regproc = regobj.RoutineOutput{View: r.View, Path: r.Path}
+		output.Regproc = regobj.RoutineOutput{Catalog: r.Catalog, Path: r.Path}
 	}
 	if v.Type().ContainsRegTS() {
-		output.RegTS = regobj.DumpTextSearchOutput{View: r.View}
+		output.RegTS = regobj.DumpTextSearchOutput{Catalog: r.Catalog}
 	}
 	if v.Type().ContainsACLItem() && output.ACLItem == nil {
 		output.ACLItem = regobj.ACLItemContextFormatter(ctx)
 	}
 	if regobj.ContainsEmptyACL(v) || v.RequiresCircleConstructorReplay() {
-		return regobj.LiteralWithACL(ctx, r.View, n, output.ACLItem)
+		return regobj.LiteralWithACL(ctx, r.Catalog, n, output.ACLItem)
 	}
 	if sqltype.IsRoutineAlias(v.Type().BaseType().ID()) {
-		text, err := regobj.RoutineLiteral(r.View, v)
+		text, err := regobj.RoutineLiteral(r.Catalog, v)
 		if err != nil {
 			return "", err
 		}
@@ -230,10 +230,10 @@ func (r Deparser) literal(ctx context.Context, n plan.LiteralExpr) (string, erro
 		return text, nil
 	}
 	if sqltype.IsOperatorAlias(v.Type().BaseType().ID()) && !r.Pretty {
-		return regobj.OperatorLiteral(r.View, v)
+		return regobj.OperatorLiteral(r.Catalog, v)
 	}
 	if v.Type().ContainsRegproc() || v.Type().ContainsOperatorAlias() {
-		return regobj.Literal(ctx, r.View, n)
+		return regobj.Literal(ctx, r.Catalog, n)
 	}
 	if v.Type().BaseType().ID() == sqltype.XML {
 		// XML's literal owner preserves original spelling and requested mode;
@@ -254,7 +254,7 @@ func (r Deparser) literal(ctx context.Context, n plan.LiteralExpr) (string, erro
 			if err != nil {
 				return "", err
 			}
-			text = regobj.ClassSpelling(r.View, r.Path, ids.OID(id))
+			text = regobj.ClassSpelling(r.Catalog, r.Path, ids.OID(id))
 		}
 		return quote(text) + "::" + typ, nil
 	}
@@ -288,7 +288,7 @@ func (r Deparser) literal(ctx context.Context, n plan.LiteralExpr) (string, erro
 		return quote(text) + "::" + typ, nil
 	case sqltype.Regclass:
 		if id, err := strconv.ParseUint(text, 10, 32); err == nil {
-			text = regobj.ClassSpelling(r.View, r.Path, ids.OID(id))
+			text = regobj.ClassSpelling(r.Catalog, r.Path, ids.OID(id))
 		}
 		return quote(text) + "::regclass", nil
 	case sqltype.Regtype:
@@ -480,7 +480,7 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 	case plan.MergeActionExpr:
 		return "merge_action()", nil
 	case plan.EarthCheckExpr:
-		return earthCheckSQL(r.View, n)
+		return earthCheckSQL(r.Catalog, n)
 	case plan.DomainValueExpr:
 		return "VALUE", nil
 	case plan.ColumnExpr:
@@ -591,14 +591,14 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 			return "", err
 		}
 		if logical.Target.Type != nil {
-			if err := regobj.ValidateUnknownInputTargets(r.View, nil, logical.Target.Type, logical.Transparent); err != nil {
+			if err := regobj.ValidateUnknownInputTargets(r.Catalog, nil, logical.Target.Type, logical.Transparent); err != nil {
 				return "", err
 			}
 			text, err := child(logical.Source)
 			if err != nil {
 				return "", err
 			}
-			declaration, err := regobj.UnknownInputDeclaration(r.View, nil, logical.Target)
+			declaration, err := regobj.UnknownInputDeclaration(r.Catalog, nil, logical.Target)
 			if err != nil {
 				return "", err
 			}
@@ -650,11 +650,11 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 		}
 		return r.cast(text, n.ResultUsage(), simpleColumn || simpleLiteral || simpleFunctionCall || r.Pretty && parent.functionArgument && castChild)
 	case plan.SelectedOperatorExpr:
-		d, ok := r.View.Operator(n.Ref.Address)
+		d, ok := r.Catalog.Operator(n.Ref.Address)
 		if !ok {
 			return "", fmt.Errorf("stuntgres: missing selected operator during deparse")
 		}
-		namespace, ok := r.View.Namespace(d.Namespace())
+		namespace, ok := r.Catalog.Namespace(d.Namespace())
 		if !ok {
 			return "", fmt.Errorf("stuntgres: missing selected operator namespace")
 		}
@@ -743,11 +743,11 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 		}
 		name := catalog.Identifier("unnest")
 		if n.Procedure != nil {
-			current, err := currentIntaggEnumerator(r.View, n)
+			current, err := currentIntaggEnumerator(r.Catalog, n)
 			if err != nil {
 				return "", err
 			}
-			namespace, ok := r.View.Namespace(current.Namespace())
+			namespace, ok := r.Catalog.Namespace(current.Namespace())
 			if !ok {
 				return "", fmt.Errorf("stuntgres: missing intagg namespace")
 			}
@@ -756,7 +756,7 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 		return name + "(" + arg + ")", nil
 	case plan.ComparisonExpr:
 		if n.Named {
-			return isnNamedComparisonSQL(r.View, n, func(child expr.Expr) (string, error) { return r.SQL(ctx, child, DeparseParent{}) })
+			return isnNamedComparisonSQL(r.Catalog, n, func(child expr.Expr) (string, error) { return r.SQL(ctx, child, DeparseParent{}) })
 		}
 		return binary(n.Left, n.Right, operator(n.Namespace, n.Operator), 4, parent)
 	case plan.NullTestExpr:
@@ -840,7 +840,7 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 		text.WriteString("\nEND")
 		return text.String(), nil
 	case plan.RangeConstructorExpr:
-		namespace, ok := r.View.Namespace(n.Procedure.Namespace())
+		namespace, ok := r.Catalog.Namespace(n.Procedure.Namespace())
 		if !ok {
 			return "", fmt.Errorf("missing constructor namespace")
 		}
@@ -853,15 +853,15 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 		if err := n.ValidateStoredProvider(); err != nil {
 			return "", err
 		}
-		if n.Ref.Address.SubID != 0 || !ReferenceEpochValid(r.View, r.Relation, n.Ref) {
+		if n.Ref.Address.SubID != 0 || !ReferenceEpochValid(r.Catalog, r.Relation, n.Ref) {
 			return "", fmt.Errorf("stuntgres: invalid stored SQL routine reference")
 		}
 		var procedure *catalog.Procedure
 		var err error
 		if r.RoutineDeclaration {
-			procedure, err = routineMetadataProcedure(r.View, n.Procedure)
+			procedure, err = routineMetadataProcedure(r.Catalog, n.Procedure)
 		} else {
-			procedure, err = exec.ValidateStoredRoutineDescriptor(r.View, n.Procedure)
+			procedure, err = exec.ValidateStoredRoutineDescriptor(r.Catalog, n.Procedure)
 		}
 		if err != nil {
 			return "", err
@@ -879,34 +879,34 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 		args := [1]expr.Expr{n.Arg}
 		return function("pg_extension_update_paths", args[:], true)
 	case plan.InstalledXML2Expr:
-		if err := ValidateInstalledXML2(n, r.View); err != nil {
+		if err := ValidateInstalledXML2(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Ref.Address)
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Ref.Address)
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", fmt.Errorf("stuntgres: missing xml2 function namespace")
 		}
 		return function(r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), n.Args, true)
 	case plan.InsertUsernameExpr:
-		if !ReferenceEpochValid(r.View, r.Relation, n.Ref) {
+		if !ReferenceEpochValid(r.Catalog, r.Relation, n.Ref) {
 			return "", fmt.Errorf("stuntgres: invalid stored insert_username reference")
 		}
-		if err := ValidateInsertUsername(n, r.View); err != nil {
+		if err := ValidateInsertUsername(n, r.Catalog); err != nil {
 			return "", err
 		}
-		current := r.View.MustProcedure(n.Ref.Address)
-		namespace := r.View.MustNamespace(current.Namespace())
+		current := r.Catalog.MustProcedure(n.Ref.Address)
+		namespace := r.Catalog.MustNamespace(current.Namespace())
 		return function(r.Identifier(namespace.Name())+"."+r.Identifier(current.Name()), nil, true)
 	case plan.CitextComparisonExpr:
-		if !ReferenceEpochValid(r.View, r.Relation, n.Ref) {
+		if !ReferenceEpochValid(r.Catalog, r.Relation, n.Ref) {
 			return "", fmt.Errorf("stuntgres: invalid stored citext comparison reference")
 		}
-		procedure, err := currentCitextComparison(n, r.View)
+		procedure, err := currentCitextComparison(n, r.Catalog)
 		if err != nil {
 			return "", err
 		}
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", fmt.Errorf("stuntgres: missing citext comparison namespace")
 		}
@@ -916,14 +916,14 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 		}
 		return r.rendering(ctx, n, spec, parent)
 	case plan.CitextPatternExpr:
-		if !ReferenceEpochValid(r.View, r.Relation, n.Ref) {
+		if !ReferenceEpochValid(r.Catalog, r.Relation, n.Ref) {
 			return "", fmt.Errorf("stuntgres: invalid stored citext pattern reference")
 		}
-		procedure, err := currentCitextPattern(n, r.View)
+		procedure, err := currentCitextPattern(n, r.Catalog)
 		if err != nil {
 			return "", err
 		}
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", fmt.Errorf("stuntgres: missing citext pattern namespace")
 		}
@@ -933,14 +933,14 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 		}
 		return r.rendering(ctx, n, spec, parent)
 	case plan.HstoreComparisonExpr:
-		if !ReferenceEpochValid(r.View, r.Relation, n.Ref) {
+		if !ReferenceEpochValid(r.Catalog, r.Relation, n.Ref) {
 			return "", fmt.Errorf("stuntgres: invalid stored hstore comparison reference")
 		}
-		procedure, err := currentHstoreComparison(n, r.View)
+		procedure, err := currentHstoreComparison(n, r.Catalog)
 		if err != nil {
 			return "", err
 		}
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", fmt.Errorf("stuntgres: missing hstore comparison namespace")
 		}
@@ -950,14 +950,14 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 		}
 		return r.rendering(ctx, n, spec, parent)
 	case plan.CubeComparisonExpr:
-		if !ReferenceEpochValid(r.View, r.Relation, n.Ref) {
+		if !ReferenceEpochValid(r.Catalog, r.Relation, n.Ref) {
 			return "", fmt.Errorf("stuntgres: invalid stored cube comparison reference")
 		}
-		procedure, err := currentCubeComparison(n, r.View)
+		procedure, err := currentCubeComparison(n, r.Catalog)
 		if err != nil {
 			return "", err
 		}
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", fmt.Errorf("stuntgres: missing cube comparison namespace")
 		}
@@ -967,14 +967,14 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 		}
 		return r.rendering(ctx, n, spec, parent)
 	case plan.GinEnumCompareExpr:
-		if !ReferenceEpochValid(r.View, r.Relation, n.Ref) {
+		if !ReferenceEpochValid(r.Catalog, r.Relation, n.Ref) {
 			return "", fmt.Errorf("stuntgres: invalid stored enum comparator reference")
 		}
-		procedure, err := currentGinEnumCompare(n, r.View)
+		procedure, err := currentGinEnumCompare(n, r.Catalog)
 		if err != nil {
 			return "", err
 		}
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", fmt.Errorf("stuntgres: missing enum comparator namespace")
 		}
@@ -984,11 +984,11 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 		}
 		return r.rendering(ctx, n, spec, parent)
 	case plan.InstalledTextExpr:
-		if err := ValidateInstalledText(n, r.View); err != nil {
+		if err := ValidateInstalledText(n, r.Catalog); err != nil {
 			return "", err
 		}
-		procedure, _ := r.View.Procedure(n.Procedure.Address())
-		namespace, ok := r.View.Namespace(procedure.Namespace())
+		procedure, _ := r.Catalog.Procedure(n.Procedure.Address())
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
 		if !ok {
 			return "", fmt.Errorf("stuntgres: missing installed function namespace")
 		}

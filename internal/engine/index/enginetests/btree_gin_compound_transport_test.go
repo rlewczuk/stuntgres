@@ -81,7 +81,7 @@ func compoundScalarTransportProof(t *testing.T, e *core.Engine, idx *catalog.Rel
 	}
 	stores := map[ids.ObjectAddress]*storage.Relation{parent.Address(): store}
 	roots := map[ids.ObjectAddress]*storage.IndexRoot{idx.Address(): root}
-	snapshot, err := index.CaptureSnapshot(context.Background(), index.SnapshotCapture{View: view, Authority: view.State(), Relations: stores, Roots: roots, Frontier: e.Visibility.CommitSeq(), Store: func(a ids.ObjectAddress) *storage.Relation { return stores[a] }, Root: func(a ids.ObjectAddress) *storage.IndexRoot { return roots[a] }})
+	snapshot, err := index.CaptureSnapshot(context.Background(), index.SnapshotCapture{Catalog: view, Authority: view.State(), Relations: stores, Roots: roots, Frontier: e.Visibility.CommitSeq(), Store: func(a ids.ObjectAddress) *storage.Relation { return stores[a] }, Root: func(a ids.ObjectAddress) *storage.IndexRoot { return roots[a] }})
 	if err != nil {
 		t.Fatal(err)
 	}

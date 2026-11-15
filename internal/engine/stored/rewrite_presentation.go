@@ -31,15 +31,15 @@ func ForeignKeyTriggerDefinitionSQL(ctx context.Context, fact catalog.ForeignKey
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	relation, ok := renderer.View.Relation(fact.Relation)
+	relation, ok := renderer.Catalog.Relation(fact.Relation)
 	if !ok {
 		return "", ids.ErrCatalogReplaced
 	}
-	opposite, ok := renderer.View.Relation(attributes.Opposite)
+	opposite, ok := renderer.Catalog.Relation(attributes.Opposite)
 	if !ok {
 		return "", ids.ErrCatalogReplaced
 	}
-	function, ok := regobj.RoutineIdentityByOID(renderer.View, attributes.Function)
+	function, ok := regobj.RoutineIdentityByOID(renderer.Catalog, attributes.Function)
 	if !ok {
 		return "", fmt.Errorf("stuntgres: missing RI trigger function")
 	}

@@ -50,7 +50,7 @@ func captureDumpLocked(e *core.Engine, ctx context.Context) (*control.Capture, e
 		return nil, fmt.Errorf("stuntgres: dump cannot serialize a renamed or retired configured foreign namespace")
 	}
 	capture, err := control.Collect(ctx, control.Source{
-		CatalogView:      catalogView,
+		Catalog:          catalogView,
 		OriginalCatalog:  originalCatalog,
 		OriginalRoles:    originalRoles,
 		DomainRoles:      domainRoles,

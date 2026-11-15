@@ -202,7 +202,7 @@ func UniqueDiagnostic(ctx context.Context, parent, index *catalog.Relation, key 
 				return err
 			}
 			if node != nil {
-				labels[i], err = (stored.Deparser{View: catalog, Relation: parent, Output: output}).SQL(ctx, node, stored.DeparseParent{})
+				labels[i], err = (stored.Deparser{Catalog: catalog, Relation: parent, Output: output}).SQL(ctx, node, stored.DeparseParent{})
 			} else {
 				labels[i], err = stored.DeparseAttribute(parent, attribute)
 			}

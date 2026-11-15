@@ -21,7 +21,7 @@ func TestCastExtensionReplayOwnership(t *testing.T) {
 		source.State.SetDescriptor(d.Address(), d)
 		source.State.BindName(catalog.DescriptorNameKey(d), d.Address())
 	}
-	view := source.CatalogView
+	view := source.Catalog
 	if err := catalog.ValidateExtensionMembership(view, cast); err != nil {
 		t.Fatal("ownerless reciprocal placement", err)
 	}
@@ -31,7 +31,7 @@ func TestCastExtensionReplayOwnership(t *testing.T) {
 	if oid, err := predecessor(view, cast.Address(), ids.ObjectAddress{}); err != nil || oid != cast.OID {
 		t.Fatal("ordinary cast member must depend on its actual SQL creator", oid, err)
 	}
-	s := &dumpScript{Capture: &Capture{CatalogView: view, Graph: make(dump.Graph)}, declarations: make(map[ids.OID]dump.Statement)}
+	s := &dumpScript{Capture: &Capture{Catalog: view, Graph: make(dump.Graph)}, declarations: make(map[ids.OID]dump.Statement)}
 	if err := s.castEvents(); err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +45,7 @@ func TestCastExtensionReplayOwnership(t *testing.T) {
 	// creator or a dependency satisfied by the receiving extension.
 	incomplete := catalog.CloneState(view.State())
 	incomplete.RemoveDescriptor(fdwUnitAddress(ids.TypeClassID, ids.OID(cast.Target)))
-	broken := &dumpScript{Capture: &Capture{CatalogView: view.WithState(incomplete), Graph: make(dump.Graph)}}
+	broken := &dumpScript{Capture: &Capture{Catalog: view.WithState(incomplete), Graph: make(dump.Graph)}}
 	if err := broken.castEvents(); err == nil {
 		t.Fatal("ordinary cast with a missing endpoint acquired a replay event")
 	}
@@ -87,7 +87,7 @@ func TestCastExtensionReplacementRemap(t *testing.T) {
 	mappedExtension.ObjectID += 100
 	mappedCast.ObjectID += 100
 	mapping := map[ids.ObjectAddress]ids.ObjectAddress{ext.Address(): mappedExtension, cast.Address(): mappedCast}
-	if err := RemapReplacementIdentities(source.CatalogView, next, nil, mapping, nil, nil, nil); err != nil {
+	if err := RemapReplacementIdentities(source.Catalog, next, nil, mapping, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	got, ok := next.Get(mappedCast).(*catalog.Cast)

@@ -205,10 +205,10 @@ func TestACLItemStaleDump(t *testing.T) {
 	if text, err := regobj.Literal(ctx, e.CatalogRead(), literal); err != nil || text != "CAST('acl_dump_a=r*/acl_dump_b' AS ACLITEM)" {
 		t.Fatal("captured role snapshot consulted live roles", text, err)
 	}
-	if _, err := (stored.Deparser{View: e.CatalogRead()}).Literal(context.Background(), literal); err == nil {
+	if _, err := (stored.Deparser{Catalog: e.CatalogRead()}).Literal(context.Background(), literal); err == nil {
 		t.Fatal("renderer accepted missing ACL authority")
 	}
-	if text, err := (stored.Deparser{View: e.CatalogRead(), Output: sqltype.OutputEnvironment{ACLItem: ordinary}}).Literal(context.Background(), literal); err != nil || text == "" {
+	if text, err := (stored.Deparser{Catalog: e.CatalogRead(), Output: sqltype.OutputEnvironment{ACLItem: ordinary}}).Literal(context.Background(), literal); err != nil || text == "" {
 		t.Fatal("ordinary renderer inherited dump lossless policy", text, err)
 	}
 }

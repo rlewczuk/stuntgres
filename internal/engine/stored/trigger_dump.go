@@ -158,7 +158,7 @@ func TriggerDumpGroups(ctx context.Context, read catalog.Read, roles authorizati
 			writeTriggerTransitions(&sql, p, catalog.QuoteIdentifier)
 			sql.WriteString(" FOR EACH " + level)
 			if p.When != nil {
-				renderer := Deparser{View: read, ShowImplicit: true}
+				renderer := Deparser{Catalog: read, ShowImplicit: true}
 				renderer.ColumnSQL = func(column plan.ColumnExpr) (string, error) {
 					if column.Scope != analyze.RulePseudoScope {
 						return "", fmt.Errorf("stuntgres: invalid trigger WHEN column scope")

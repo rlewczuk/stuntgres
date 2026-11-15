@@ -69,7 +69,7 @@ func TestSnowballRussianSeedReplay(t *testing.T) {
 	source.State.UnbindName(catalog.DescriptorNameKey(seed))
 	source.State.SetDescriptor(changed.Address(), &changed)
 	source.State.BindName(catalog.DescriptorNameKey(&changed), changed.Address())
-	script := &dumpScript{Capture: &Capture{CatalogView: source.CatalogView, DomainRoles: source.DomainRoles}}
+	script := &dumpScript{Capture: &Capture{Catalog: source.Catalog, DomainRoles: source.DomainRoles}}
 	providers, err := script.dictionaryProviderReplays()
 	if err != nil || len(providers) != 30 {
 		t.Fatal("dictionary inventory", providers, err)
@@ -80,8 +80,8 @@ func TestSnowballRussianSeedReplay(t *testing.T) {
 	if err != nil || strings.Join(lines, "") != want || changed.SeedName() != "russian_stem" {
 		t.Fatal("canonical identity and removed stoplist", lines, err)
 	}
-	a := source.CatalogView.NameAddress(ids.NameKey{ClassID: ids.TSConfigurationClassID, Namespace: seed.Namespace(), Name: "russian"})
-	configuration := source.CatalogView.MustTSConfiguration(a)
+	a := source.Catalog.NameAddress(ids.NameKey{ClassID: ids.TSConfigurationClassID, Namespace: seed.Namespace(), Name: "russian"})
+	configuration := source.Catalog.MustTSConfiguration(a)
 	if configuration.SeedName() != "russian" || len(configuration.Mappings) != 19 {
 		t.Fatal("canonical configuration", configuration)
 	}
@@ -103,7 +103,7 @@ func TestSnowballRussianSeedReplay(t *testing.T) {
 	source.State.UnbindName(catalog.DescriptorNameKey(english))
 	source.State.SetDescriptor(english.Address(), &renamedEnglish)
 	source.State.BindName(catalog.DescriptorNameKey(&renamedEnglish), english.Address())
-	if source.CatalogView.MustTSConfiguration(a).Mappings[0].Dictionaries[0] != english.Address() {
+	if source.Catalog.MustTSConfiguration(a).Mappings[0].Dictionaries[0] != english.Address() {
 		t.Fatal("renaming retargeted actual backup")
 	}
 	moved := *configuration

@@ -109,7 +109,7 @@ func TestPgBuffercacheSummaryExpressionIdentity(t *testing.T) {
 		if stored.ValidateInstalledPgBuffercacheAggregate(bad, view) == nil {
 			t.Fatal("nonresident OUT type generation accepted")
 		}
-		text, err := (stored.Deparser{View: view}).SQL(t.Context(), n, stored.DeparseParent{})
+		text, err := (stored.Deparser{Catalog: view}).SQL(t.Context(), n, stored.DeparseParent{})
 		if err != nil || !strings.Contains(text, n.Procedure.Name()) {
 			t.Fatal("ordinary deparse", text, err)
 		}

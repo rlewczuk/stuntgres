@@ -17,7 +17,7 @@ import (
 // any lock the callback needs.
 func CaptureRowsOutput(rows *exec.FinalRows, view catalog.Read, owner *catalog.Owner, roles authorization.Read, path []ids.ObjectAddress, collationPath func() ([]ids.ObjectAddress, error)) error {
 	c := rowsOutput{
-		rows: rows, view: view, path: path,
+		rows: rows, catalog: view, path: path,
 		acl:  ACLItemOutput{Owner: owner, Roles: roles},
 		role: RoleOutput{Owner: owner, Roles: roles, QuoteAll: rows.Output.QuoteAllIdentifiers},
 	}
@@ -55,7 +55,7 @@ func CaptureRowsOutput(rows *exec.FinalRows, view catalog.Read, owner *catalog.O
 // rather than kept here, so it does not escape with the inputs.
 type rowsOutput struct {
 	rows       *exec.FinalRows
-	view       catalog.Read
+	catalog    catalog.Read
 	path       []ids.ObjectAddress
 	collations []ids.ObjectAddress
 	acl        ACLItemOutput
@@ -75,7 +75,7 @@ func (c *rowsOutput) capture(value sqltype.Value, collationPath func() ([]ids.Ob
 	if err := CaptureACLItemOutputValue(c.rows, c.acl, value); err != nil {
 		return err
 	}
-	return CaptureClassOutputValue(c.rows, c.view, c.path, value)
+	return CaptureClassOutputValue(c.rows, c.catalog, c.path, value)
 }
 
 func (c *rowsOutput) captureObject(value sqltype.Value, collationPath func() ([]ids.ObjectAddress, error)) error {
@@ -89,5 +89,5 @@ func (c *rowsOutput) captureObject(value sqltype.Value, collationPath func() ([]
 			return err
 		}
 	}
-	return CaptureObjectOutputValue(c.rows, c.view, c.collations, value)
+	return CaptureObjectOutputValue(c.rows, c.catalog, c.collations, value)
 }

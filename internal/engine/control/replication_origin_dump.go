@@ -13,10 +13,10 @@ import (
 
 func collectReplicationOriginDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddress, descriptor catalog.Descriptor) error {
 	d := descriptor.(*catalog.ReplicationOrigin)
-	if err := (catalog.ReplicationOriginProvider{}).Validate(c.CatalogView, d); err != nil {
+	if err := (catalog.ReplicationOriginProvider{}).Validate(c.Catalog, d); err != nil {
 		return err
 	}
-	if subscription, ok := c.CatalogView.Get(d.Subscription).(*catalog.Subscription); ok && subscription.Database != c.CatalogView.Owner().DatabaseAddress() {
+	if subscription, ok := c.Catalog.Get(d.Subscription).(*catalog.Subscription); ok && subscription.Database != c.Catalog.Owner().DatabaseAddress() {
 		return nil
 	}
 	c.ReplicationOrigins = append(c.ReplicationOrigins, d)

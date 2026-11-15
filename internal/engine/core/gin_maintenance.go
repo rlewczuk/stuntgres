@@ -157,7 +157,7 @@ func (h *functionHost) GinCleanPendingList(oid ids.OID) (int64, error) {
 			committedIndex, _ = e.Catalog.State.Relation(address)
 		}
 		targetView := auth.Catalog
-		preparation := &index.GinMaintenance{Context: s.Op.Context(), Index: target, CommittedIndex: committedIndex, Store: store, Input: s.Input, View: e.Catalog.Read(catalogState), TargetView: targetView, Roots: roots, Stores: stores}
+		preparation := &index.GinMaintenance{Context: s.Op.Context(), Index: target, CommittedIndex: committedIndex, Store: store, Input: s.Input, Catalog: e.Catalog.Read(catalogState), TargetCatalog: targetView, Roots: roots, Stores: stores}
 		var authorities []index.GinMaintenanceAuthority
 		capturedJournals := make(map[*session.Journal]bool)
 		captureAuthority := func(changes *session.Journal) {
@@ -172,7 +172,7 @@ func (h *functionHost) GinCleanPendingList(oid ids.OID) (int64, error) {
 			}
 			parent, exists := view.Relation(parentAddress)
 			if exists {
-				authorities = append(authorities, preparation.CaptureAuthority(index.GinMaintenanceAuthority{View: view, Index: descriptor, Parent: parent, Journal: changes}))
+				authorities = append(authorities, preparation.CaptureAuthority(index.GinMaintenanceAuthority{Catalog: view, Index: descriptor, Parent: parent, Journal: changes}))
 			}
 		}
 		captureAuthority(nil)

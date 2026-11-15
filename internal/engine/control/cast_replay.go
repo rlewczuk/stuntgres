@@ -103,7 +103,7 @@ rows:
 	walk := func(event dump.Event, node expr.Expr) {
 		walkMember(castConsumer{Event: event}, node)
 	}
-	for _, descriptor := range s.CatalogView.Descriptors() {
+	for _, descriptor := range s.Catalog.Descriptors() {
 		switch d := descriptor.(type) {
 		case *catalog.Relation:
 			if v := stored.ViewOf(d); v != nil {
@@ -213,7 +213,7 @@ rows:
 	postponed := make(map[pair]bool)
 	for _, required := range requests {
 		for _, d := range required {
-			if final, exists := s.CatalogView.Cast(d.Source, d.Target); exists && !sameReplayCast(final, &d) {
+			if final, exists := s.Catalog.Cast(d.Source, d.Target); exists && !sameReplayCast(final, &d) {
 				if final.Origin != nil {
 					return fmt.Errorf("stuntgres: historical cast conflicts with installed extension")
 				}
@@ -232,13 +232,13 @@ rows:
 		}
 		for _, d := range required {
 			if postponed[pair{d.Source, d.Target}] {
-				if final, ok := s.CatalogView.Cast(d.Source, d.Target); ok {
+				if final, ok := s.Catalog.Cast(d.Source, d.Target); ok {
 					s.lateForeignCasts[final.OID] = true
 				}
 			}
 		}
 	}
-	for _, descriptor := range s.CatalogView.Descriptors() {
+	for _, descriptor := range s.Catalog.Descriptors() {
 		final, ok := descriptor.(*catalog.Cast)
 		if !ok || final.GeneratedRange != (ids.ObjectAddress{}) || final.Origin != nil || s.lateForeignCasts[final.OID] {
 			continue
@@ -257,15 +257,15 @@ rows:
 		sort.SliceStable(required, func(i, j int) bool { return required[i].Method != "f" && required[j].Method == "f" })
 		for _, d := range required {
 			if d.GeneratedRange != (ids.ObjectAddress{}) {
-				actual, ok := s.CatalogView.Cast(d.Source, d.Target)
+				actual, ok := s.Catalog.Cast(d.Source, d.Target)
 				if !ok || !sameReplayCast(actual, &d) {
 					return fmt.Errorf("stuntgres: stale generated range cast")
 				}
-				if err := (catalog.CastProvider{}).Validate(s.CatalogView, actual); err != nil {
+				if err := (catalog.CastProvider{}).Validate(s.Catalog, actual); err != nil {
 					return err
 				}
 				if !site.ForeignDefault {
-					oid, err := predecessor(s.CatalogView, d.GeneratedRange, ids.ObjectAddress{})
+					oid, err := predecessor(s.Catalog, d.GeneratedRange, ids.ObjectAddress{})
 					if err != nil {
 						return err
 					}
@@ -273,12 +273,12 @@ rows:
 				}
 				continue
 			}
-			final, exists := s.CatalogView.Cast(d.Source, d.Target)
+			final, exists := s.Catalog.Cast(d.Source, d.Target)
 			if exists && final.Origin != nil {
 				if !sameReplayCast(final, &d) || final.InputCast != d.InputCast || final.ResultCast != d.ResultCast {
 					return fmt.Errorf("stuntgres: stale extension cast replay")
 				}
-				if err := (catalog.CastProvider{}).Validate(s.CatalogView, final); err != nil {
+				if err := (catalog.CastProvider{}).Validate(s.Catalog, final); err != nil {
 					return err
 				}
 				continue
@@ -296,23 +296,23 @@ rows:
 				}
 				continue
 			}
-			declaration, err := castDumpStatement(s.CatalogView, &d)
+			declaration, err := castDumpStatement(s.Catalog, &d)
 			if err != nil {
 				return err
 			}
-			source, _ := s.CatalogView.LookupType(d.Source)
-			target, _ := s.CatalogView.LookupType(d.Target)
-			x, err := (Presenter{}).ColumnDeclaration(s.CatalogView, catalog.Column{Usage: source.Usage()})
+			source, _ := s.Catalog.LookupType(d.Source)
+			target, _ := s.Catalog.LookupType(d.Target)
+			x, err := (Presenter{}).ColumnDeclaration(s.Catalog, catalog.Column{Usage: source.Usage()})
 			if err != nil {
 				return err
 			}
-			y, err := (Presenter{}).ColumnDeclaration(s.CatalogView, catalog.Column{Usage: target.Usage()})
+			y, err := (Presenter{}).ColumnDeclaration(s.Catalog, catalog.Column{Usage: target.Usage()})
 			if err != nil {
 				return err
 			}
 			s.castWindows[site] = append(s.castWindows[site], castReplay{Cast: d, SQL: declaration.SQL, Drop: "DROP CAST (" + x + " AS " + y + ");\n", Raw: raw})
 			for _, dependency := range catalog.CastDependencies(&d) {
-				predecessor, err := predecessor(s.CatalogView, dependency, ids.ObjectAddress{})
+				predecessor, err := predecessor(s.Catalog, dependency, ids.ObjectAddress{})
 				if err != nil {
 					return err
 				}
@@ -331,12 +331,12 @@ rows:
 		}
 	}
 	if s.rawFloat4 && !s.rawFinalDeferred {
-		if final, ok := s.CatalogView.Cast(sqltype.Xid, sqltype.Float4); ok && final.Method == "b" {
+		if final, ok := s.Catalog.Cast(sqltype.Xid, sqltype.Float4); ok && final.Method == "b" {
 			for event := range s.Graph {
 				// Installation barriers are emitted in the prefix, before raw
 				// codec state. Making them wait for this ordinary CAST creates
 				// a cycle through the CAST's own installation predecessor.
-				if _, installation := s.CatalogView.Extension(ids.ObjectAddress{ClassID: ids.ExtensionClassID, ObjectID: event.OID}); installation {
+				if _, installation := s.Catalog.Extension(ids.ObjectAddress{ClassID: ids.ExtensionClassID, ObjectID: event.OID}); installation {
 					continue
 				}
 				if event.OID != final.OID {

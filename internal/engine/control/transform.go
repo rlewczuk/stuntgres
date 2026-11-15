@@ -27,7 +27,7 @@ func (s *dumpScript) transformEvents() error {
 		s.Graph[event] = nil
 		var failure error
 		pair.Dependencies(func(address ids.ObjectAddress) bool {
-			predecessor, err := (Resolver{}).Predecessor(s.CatalogView, address, pair.Address())
+			predecessor, err := (Resolver{}).Predecessor(s.Catalog, address, pair.Address())
 			if err != nil {
 				failure = err
 				return false
@@ -40,7 +40,7 @@ func (s *dumpScript) transformEvents() error {
 		if failure != nil {
 			return failure
 		}
-		if catalog.TransformBootstrapEquivalent(s.CatalogView, pair) {
+		if catalog.TransformBootstrapEquivalent(s.Catalog, pair) {
 			continue
 		}
 		needsPromise := false
@@ -48,17 +48,17 @@ func (s *dumpScript) transformEvents() error {
 			if address.ObjectID == 0 {
 				continue
 			}
-			p, ok := s.CatalogView.Procedure(address)
+			p, ok := s.Catalog.Procedure(address)
 			if !ok {
 				return fmt.Errorf("stuntgres: missing transform replay callback")
 			}
 			if p.Volatility != expr.Volatile {
 				continue
 			}
-			if p.HostConversion == nil || catalog.ValidateHostConversion(s.CatalogView, p) != nil {
+			if p.HostConversion == nil || catalog.ValidateHostConversion(s.Catalog, p) != nil {
 				return fmt.Errorf("stuntgres: volatile external transform replay callback is unavailable")
 			}
-			ns, ok := s.CatalogView.Namespace(p.Namespace())
+			ns, ok := s.Catalog.Namespace(p.Namespace())
 			if !ok {
 				return fmt.Errorf("stuntgres: missing transform replay callback namespace")
 			}
@@ -92,17 +92,17 @@ func (s *dumpScript) transformEvents() error {
 		if event == completion || event.Phase == dump.TransformPromise {
 			continue
 		}
-		if _, pair := s.CatalogView.Get(ids.ObjectAddress{ClassID: ids.TransformClassID, ObjectID: event.OID}).(*catalog.Transform); pair {
+		if _, pair := s.Catalog.Get(ids.ObjectAddress{ClassID: ids.TransformClassID, ObjectID: event.OID}).(*catalog.Transform); pair {
 			continue
 		}
 		needsCompletion := false
 		for _, predecessor := range predecessors {
-			if _, pair := s.CatalogView.Get(ids.ObjectAddress{ClassID: ids.TransformClassID, ObjectID: predecessor.OID}).(*catalog.Transform); pair {
+			if _, pair := s.Catalog.Get(ids.ObjectAddress{ClassID: ids.TransformClassID, ObjectID: predecessor.OID}).(*catalog.Transform); pair {
 				needsCompletion = true
 				break
 			}
 		}
-		if p, ok := s.CatalogView.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: event.OID}); ok && p.Host != nil {
+		if p, ok := s.Catalog.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: event.OID}); ok && p.Host != nil {
 			needsCompletion = true
 		}
 		if needsCompletion {

@@ -23,7 +23,7 @@ func TestBloomDumpIndexAuthority(t *testing.T) {
 	state.SetDescriptor(descriptor.Address(), descriptor)
 	view := catalog.NewRead(&catalog.Owner{}, state)
 	script := &dumpScript{Capture: &Capture{
-		CatalogView: view, OriginalCatalog: view,
+		Catalog: view, OriginalCatalog: view,
 		ConstraintReplay: &partition.ConstraintReplay{Occupied: make(map[ids.ObjectAddress]map[string]bool)},
 	}}
 	const definition = "CREATE INDEX bloom_index ON public.t USING bloom(i);\n"
@@ -67,7 +67,7 @@ func TestBloomDumpIndexOptionsAuthority(t *testing.T) {
 	}
 	descriptor.StorageOptions.Base = []catalog.RelationOption{{Name: "length", Text: "7", Kind: catalog.RelationOptionInteger, Integer: 7}}
 	source.State.SetDescriptor(descriptor.Address(), descriptor)
-	script := &dumpScript{Capture: &Capture{OriginalCatalog: source.CatalogView, DomainRoles: source.DomainRoles}}
+	script := &dumpScript{Capture: &Capture{OriginalCatalog: source.Catalog, DomainRoles: source.DomainRoles}}
 	var out bytes.Buffer
 	w := dumpWriter{ctx: context.Background(), dst: &out, currentOwner: "postgres"}
 	if err := emitDumpIndexOptions(context.Background(), script, &w); err != nil {

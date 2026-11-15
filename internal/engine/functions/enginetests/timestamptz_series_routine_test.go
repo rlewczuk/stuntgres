@@ -114,7 +114,7 @@ func TestTimestamptzSeriesRoutineAuthority(t *testing.T) {
 		if err := exec.AdmitRoutineCall(&probe, s, false, false); err == nil {
 			t.Fatal("incompatible declaration replacement")
 		}
-		text, err := (stored.Deparser{View: e.CatalogRead()}).SQL(context.Background(), s, stored.DeparseParent{})
+		text, err := (stored.Deparser{Catalog: e.CatalogRead()}).SQL(context.Background(), s, stored.DeparseParent{})
 		if err != nil {
 			t.Fatal(err)
 		}

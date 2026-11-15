@@ -118,7 +118,7 @@ func fdwUnitSource() (Source, *catalog.ForeignObject, *catalog.ForeignObject, *c
 		state.BindName(catalog.DescriptorNameKey(d), d.Address())
 	}
 	view := catalog.NewRead(&catalog.Owner{Principals: domain, Providers: map[ids.OID]catalog.Provider{ids.ProcedureClassID: stored.ProcedureProvider{}}}, state)
-	return Source{State: state, CatalogView: view, OriginalCatalog: view, OriginalRoles: roles.Read(owner), DomainRoles: roles.Read(owner), Bootstrap: owner}, wrapper, server, mapping
+	return Source{State: state, Catalog: view, OriginalCatalog: view, OriginalRoles: roles.Read(owner), DomainRoles: roles.Read(owner), Bootstrap: owner}, wrapper, server, mapping
 }
 
 func fdwUnitValidator(source *Source, w *catalog.ForeignObject) *catalog.Procedure {
@@ -155,7 +155,7 @@ func fdwUnitDump(source Source, dst io.Writer) error {
 	if err := PreflightACLItems(ctx, source.OriginalCatalog, source.Relations, source.Frontier, source.ACLOutput); err != nil {
 		return err
 	}
-	source.CatalogView, source.ConstraintReplay = partition.ConstraintDumpCatalog(Resolver{}, source.OriginalCatalog)
+	source.Catalog, source.ConstraintReplay = partition.ConstraintDumpCatalog(Resolver{}, source.OriginalCatalog)
 	capture, err := Collect(ctx, source)
 	if err != nil {
 		return err
@@ -229,14 +229,14 @@ func TestFDWDumpDefinitions(t *testing.T) {
 	if strings.Contains(out.String(), "CREATE FUNCTION") {
 		t.Fatal("dump serialized executable capability")
 	}
-	predecessor, err := (Resolver{}).Predecessor(source.CatalogView, validator.Address(), w.Address())
+	predecessor, err := (Resolver{}).Predecessor(source.Catalog, validator.Address(), w.Address())
 	if err != nil || predecessor != 0 {
 		t.Fatalf("configured validator prerequisite=%d,%v", predecessor, err)
 	}
 	invalid := *validator
 	invalid.Signature = catalog.ForeignHandlerSignature
 	source.State.SetDescriptor(invalid.Address(), &invalid)
-	if _, err := (Resolver{}).Predecessor(source.CatalogView, invalid.Address(), w.Address()); err == nil {
+	if _, err := (Resolver{}).Predecessor(source.Catalog, invalid.Address(), w.Address()); err == nil {
 		t.Fatal("incompatible installed validator accepted as prerequisite")
 	}
 	// Removing a native token does not turn the declaration into an ordinary
@@ -246,10 +246,10 @@ func TestFDWDumpDefinitions(t *testing.T) {
 	for _, definition := range []*proc.Definition{nil, {}} {
 		invalid.SQL = definition
 		source.State.SetDescriptor(invalid.Address(), &invalid)
-		if _, err := fdw.DumpObject(source.CatalogView, source.DomainRoles, w); err == nil {
+		if _, err := fdw.DumpObject(source.Catalog, source.DomainRoles, w); err == nil {
 			t.Fatal("unavailable or malformed validator accepted for declaration replay")
 		}
-		if _, err := fdw.DumpProcedure(source.CatalogView, invalid.Address(), invalid.Signature); err == nil {
+		if _, err := fdw.DumpProcedure(source.Catalog, invalid.Address(), invalid.Signature); err == nil {
 			t.Fatal("ordinary carrier accepted as native dump prerequisite")
 		}
 	}
@@ -272,7 +272,7 @@ func TestFDWDumpDefinitions(t *testing.T) {
 	relation.ColumnMeta = catalog.ColumnMetadata{HighWater: 3, Dropped: map[int32]catalog.AttributeMetadata{2: {Number: 2, Dropped: true, Local: true, Facts: facts}}}
 	source.State.SetDescriptor(relation.Address(), relation)
 	source.State.BindName(catalog.DescriptorNameKey(relation), relation.Address())
-	capture := &Capture{CatalogView: source.CatalogView, OriginalCatalog: source.OriginalCatalog, DomainRoles: source.DomainRoles, Graph: make(dump.Graph)}
+	capture := &Capture{Catalog: source.Catalog, OriginalCatalog: source.OriginalCatalog, DomainRoles: source.DomainRoles, Graph: make(dump.Graph)}
 	collection := &dumpCollection{Capture: capture, source: source}
 	if err := collectForeignRelationDump(context.Background(), collection, relation.Address(), relation, relationDumpContext{}); err != nil {
 		t.Fatal(err)
@@ -285,7 +285,7 @@ func TestFDWDumpDefinitions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	statement, err := fdw.DumpTable(context.Background(), source.CatalogView, source.DomainRoles, relation, definition)
+	statement, err := fdw.DumpTable(context.Background(), source.Catalog, source.DomainRoles, relation, definition)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -329,7 +329,7 @@ func TestFDWDumpDefinitions(t *testing.T) {
 func TestFDWDumpDependencies(t *testing.T) {
 	source, w, s, m := fdwUnitSource()
 	for _, d := range []*catalog.ForeignObject{w, s, m} {
-		got, err := (Resolver{}).Predecessor(source.CatalogView, d.Address(), ids.ObjectAddress{})
+		got, err := (Resolver{}).Predecessor(source.Catalog, d.Address(), ids.ObjectAddress{})
 		if err != nil || got != d.Address().ObjectID {
 			t.Errorf("predecessor(%s)=%d,%v want=%d", d.Name(), got, err, d.Address().ObjectID)
 		}
@@ -357,7 +357,7 @@ func TestFDWReplacementRemap(t *testing.T) {
 	for _, d := range []*catalog.ForeignObject{w, s, m} {
 		old := *d
 		old.Options = append([]catalog.ForeignOption(nil), d.Options...)
-		got, err := remapReplacementDescriptor(source.CatalogView, mapping, d.Address(), mapping[d.Address()], d)
+		got, err := remapReplacementDescriptor(source.Catalog, mapping, d.Address(), mapping[d.Address()], d)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -382,7 +382,7 @@ func TestFDWReplacementRemap(t *testing.T) {
 		}
 	}
 	table := &catalog.Relation{ObjectAddress: fdwUnitAddress(ids.RelationClassID, 92000), ObjectRevision: 1, RelationKind: catalog.ForeignRelation, Foreign: &catalog.ForeignTableDefinition{Server: s.Address(), Options: []catalog.ForeignOption{{Name: "table_name", Value: "real"}}, Columns: map[int32][]catalog.ForeignOption{3: {{Name: "column_name", Value: "note"}}}}}
-	got, err := remapReplacementRelation(source.CatalogView, mapping, table.Address(), table.Address(), table)
+	got, err := remapReplacementRelation(source.Catalog, mapping, table.Address(), table.Address(), table)
 	if err != nil {
 		t.Fatal(err)
 	}

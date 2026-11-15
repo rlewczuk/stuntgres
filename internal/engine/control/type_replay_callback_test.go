@@ -25,20 +25,20 @@ func rangeReplayCallbackSource(t *testing.T) (Source, *catalog.Type, *catalog.Ty
 	catalog.InstallBuiltinFamilies(source.State, source.Bootstrap)
 	catalog.InstallBuiltinAccessMethods(source.State)
 	catalog.InstallBuiltinProcedures(source.State, routine.BuiltinProcedures(source.Bootstrap))
-	integer, _ := source.CatalogView.LookupType(sqltype.Int4)
-	class, ok, err := source.CatalogView.DefaultIndexClass(403, integer)
+	integer, _ := source.Catalog.LookupType(sqltype.Int4)
+	class, ok, err := source.Catalog.DefaultIndexClass(403, integer)
 	if err != nil || !ok {
 		t.Fatal("missing released int4 class", err)
 	}
-	class, err = routine.BindClassSupport(source.CatalogView, class)
+	class, err = routine.BindClassSupport(source.Catalog, class)
 	if err != nil {
 		t.Fatal(err)
 	}
-	ordering, err := routine.BindIndexOrdering(source.CatalogView, integer.Usage(), class)
+	ordering, err := routine.BindIndexOrdering(source.Catalog, integer.Usage(), class)
 	if err != nil {
 		t.Fatal(err)
 	}
-	boolean, _ := source.CatalogView.LookupType(sqltype.Bool)
+	boolean, _ := source.Catalog.LookupType(sqltype.Bool)
 	rangeType, multiType, err := sqltype.NewRangeFamily(78000, "same_name", "public.same_name", 78001, "same_name", "pg_catalog.same_name", sqltype.RangeDefinition{Subtype: integer.Usage(), Class: class, Ordering: ordering}, boolean)
 	if err != nil {
 		t.Fatal(err)
@@ -70,7 +70,7 @@ func rangeReplayCallbackSource(t *testing.T) (Source, *catalog.Type, *catalog.Ty
 			typ = multiType
 		}
 		provider := &catalog.RangeConstructor{Type: typ, Form: form}
-		signature, err := provider.Signature(source.CatalogView)
+		signature, err := provider.Signature(source.Catalog)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -82,7 +82,7 @@ func rangeReplayCallbackSource(t *testing.T) (Source, *catalog.Type, *catalog.Ty
 		}
 		source.State.SetDescriptor(procedure.Address(), procedure)
 		source.State.BindName(catalog.DescriptorNameKey(procedure), procedure.Address())
-		if err := catalog.ValidateRangeConstructor(source.CatalogView, procedure); err != nil {
+		if err := catalog.ValidateRangeConstructor(source.Catalog, procedure); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -91,14 +91,14 @@ func rangeReplayCallbackSource(t *testing.T) (Source, *catalog.Type, *catalog.Ty
 
 func TestTypeReplayCallbackRangeCreation(t *testing.T) {
 	source, root, multi := rangeReplayCallbackSource(t)
-	script := &dumpScript{Capture: &Capture{CatalogView: source.CatalogView, DomainRoles: source.DomainRoles}, installationTypeReplay: newInstallationTypeReplay(source.CatalogView, context.Background()), typeReplayEpilogues: map[ids.OID]string{}, rangeCreations: map[ids.OID]*rangeReplayCreation{}}
+	script := &dumpScript{Capture: &Capture{Catalog: source.Catalog, DomainRoles: source.DomainRoles}, installationTypeReplay: newInstallationTypeReplay(source.Catalog, context.Background()), typeReplayEpilogues: map[ids.OID]string{}, rangeCreations: map[ids.OID]*rangeReplayCreation{}}
 	collection := &dumpCollection{Capture: script.Capture, source: source}
 	for _, procedure := range script.installationTypeReplay.constructors[root.SQLType.ID()] {
 		if err := collectProcedureDump(context.Background(), collection, procedure.Address(), procedure); err != nil {
 			t.Fatal("genuine constructor authority rejected", err)
 		}
 	}
-	declarations, err := typedef.MixedDumpStatements(context.Background(), Presenter{}, source.CatalogView, source.DomainRoles, []ids.OID{root.Address().ObjectID}, map[ids.OID]*catalog.Type{root.Address().ObjectID: root}, nil, script.installationTypeReplay.names, script.beforeTypeCreate, script.ordinaryTypeArrayReplay)
+	declarations, err := typedef.MixedDumpStatements(context.Background(), Presenter{}, source.Catalog, source.DomainRoles, []ids.OID{root.Address().ObjectID}, map[ids.OID]*catalog.Type{root.Address().ObjectID: root}, nil, script.installationTypeReplay.names, script.beforeTypeCreate, script.ordinaryTypeArrayReplay)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +174,7 @@ func TestTypeReplayCallbackRangeCreation(t *testing.T) {
 func TestTypeReplayCallbackRelationBoundary(t *testing.T) {
 	source, _, _, _ := fdwUnitSource()
 	catalog.InstallBuiltinTypes(source.State, sqltype.Builtins(), source.Bootstrap)
-	integer, _ := source.CatalogView.LookupType(sqltype.Int4)
+	integer, _ := source.Catalog.LookupType(sqltype.Int4)
 	scalar, err := sqltype.Composite(79000, "row_owner", "public.row_owner", 79001, []sqltype.CompositeMember{{Attribute: 1, Name: "i", Usage: integer.Usage()}})
 	if err != nil {
 		t.Fatal(err)
@@ -190,8 +190,8 @@ func TestTypeReplayCallbackRelationBoundary(t *testing.T) {
 		source.State.SetDescriptor(descriptor.Address(), descriptor)
 		source.State.BindName(catalog.DescriptorNameKey(descriptor), descriptor.Address())
 	}
-	script := &dumpScript{Capture: &Capture{CatalogView: source.CatalogView}, installationTypeReplay: newInstallationTypeReplay(source.CatalogView, context.Background()), typeReplayEpilogues: map[ids.OID]string{}}
-	declarations, err := typedef.MixedDumpStatements(context.Background(), Presenter{}, source.CatalogView, source.DomainRoles, []ids.OID{relation.Address().ObjectID}, nil, nil, script.installationTypeReplay.names, script.beforeTypeCreate, script.ordinaryTypeArrayReplay)
+	script := &dumpScript{Capture: &Capture{Catalog: source.Catalog}, installationTypeReplay: newInstallationTypeReplay(source.Catalog, context.Background()), typeReplayEpilogues: map[ids.OID]string{}}
+	declarations, err := typedef.MixedDumpStatements(context.Background(), Presenter{}, source.Catalog, source.DomainRoles, []ids.OID{relation.Address().ObjectID}, nil, nil, script.installationTypeReplay.names, script.beforeTypeCreate, script.ordinaryTypeArrayReplay)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +199,7 @@ func TestTypeReplayCallbackRelationBoundary(t *testing.T) {
 		t.Fatal("suffix-only declaration would replace real table CREATE", declarations)
 	}
 	epilogue := script.typeReplayEpilogues[relation.Address().ObjectID]
-	if !strings.Contains(epilogue, "ALTER TABLE \"public\".\"row_owner\" SET SCHEMA") || strings.Contains(epilogue, "ALTER TYPE ") || script.installationTypeReplay.names.Names[array.ID()] != catalog.DescriptorNameKey(source.CatalogView.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(array.ID())})) {
+	if !strings.Contains(epilogue, "ALTER TABLE \"public\".\"row_owner\" SET SCHEMA") || strings.Contains(epilogue, "ALTER TYPE ") || script.installationTypeReplay.names.Names[array.ID()] != catalog.DescriptorNameKey(source.Catalog.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(array.ID())})) {
 		t.Fatal("protected rowtype bypass or final scar mismatch", epilogue)
 	}
 	var output bytes.Buffer

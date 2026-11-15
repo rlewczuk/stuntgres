@@ -51,7 +51,7 @@ type providerReplay struct {
 }
 
 func (c *dumpCollection) collectProvider(p *catalog.Procedure) error {
-	ns, ok := c.CatalogView.Namespace(p.Namespace())
+	ns, ok := c.Catalog.Namespace(p.Namespace())
 	if !ok {
 		return fmt.Errorf("stuntgres: missing provider namespace")
 	}
@@ -71,7 +71,7 @@ func (c *dumpCollection) collectProvider(p *catalog.Procedure) error {
 		// multirange constructor to its parent range's CREATE TYPE event.
 		r.original = r.current
 		var err error
-		r.readyAfter, err = (Resolver{}).Predecessor(c.CatalogView, catalog.RangeConstructorOwner(p), p.Address())
+		r.readyAfter, err = (Resolver{}).Predecessor(c.Catalog, catalog.RangeConstructorOwner(p), p.Address())
 		if err != nil {
 			return err
 		}
@@ -83,7 +83,7 @@ func (c *dumpCollection) collectProvider(p *catalog.Procedure) error {
 		r.original = providerKey{ns.Name(), name, signature}
 	} else if p.SnowballHelper != catalog.NoSnowballHelper {
 		name, signature := p.SnowballHelper.Declaration()
-		originalNS := c.CatalogView.MustNamespace(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID})
+		originalNS := c.Catalog.MustNamespace(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID})
 		r.original = providerKey{originalNS.Name(), name, signature}
 	} else if p.HostHandler != nil {
 		name := p.HostHandler.HandlerName()
@@ -110,7 +110,7 @@ func (c *dumpCollection) collectProvider(p *catalog.Procedure) error {
 		if !ok {
 			return fmt.Errorf("stuntgres: missing released provider identity")
 		}
-		originalNS, ok := c.CatalogView.Namespace(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: identity.Namespace})
+		originalNS, ok := c.Catalog.Namespace(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: identity.Namespace})
 		if !ok {
 			return fmt.Errorf("stuntgres: missing released provider namespace")
 		}
@@ -136,7 +136,7 @@ func (c *dumpCollection) collectProvider(p *catalog.Procedure) error {
 			if err != nil {
 				return fmt.Errorf("stuntgres: invalid provider signature: %w", err)
 			}
-			_, ok := c.CatalogView.LookupType(sqltype.ID(id))
+			_, ok := c.Catalog.LookupType(sqltype.ID(id))
 			if !ok {
 				return fmt.Errorf("stuntgres: missing provider argument type")
 			}
@@ -147,7 +147,7 @@ func (c *dumpCollection) collectProvider(p *catalog.Procedure) error {
 			if args.Len() != 0 {
 				args.WriteString(", ")
 			}
-			args.WriteString(regobj.TypeSpelling(c.CatalogView, nil, ids.OID(id)))
+			args.WriteString(regobj.TypeSpelling(c.Catalog, nil, ids.OID(id)))
 		}
 		r.arguments = args.String()
 	}
@@ -432,7 +432,7 @@ func (s *dumpScript) prepareProviderReplay(ctx context.Context) error {
 		return err
 	}
 	statements = append(statements, configurationStatements...)
-	retirements, err := s.snowballSeedRetirements(ctx, s.CatalogView.SnowballSeedDefaults())
+	retirements, err := s.snowballSeedRetirements(ctx, s.Catalog.SnowballSeedDefaults())
 	if err != nil {
 		return err
 	}

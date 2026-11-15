@@ -155,7 +155,7 @@ func (h *statementHost) CaptureUniqueProbe(ref ids.ObjectRef, b *index.UniqueWri
 	if namespace == nil {
 		return index.UniqueProbe{}, ids.ErrCatalogReplaced
 	}
-	return index.UniqueProbe{Parent: parent, Index: idx, View: current, Schema: namespace.Name(), Root: root, Versions: versions, Headers: headers, Authority: auth.View}, nil
+	return index.UniqueProbe{Parent: parent, Index: idx, Catalog: current, Schema: namespace.Name(), Root: root, Versions: versions, Headers: headers, Authority: auth.View}, nil
 }
 
 func (h *statementHost) ExistingIndexRoot(idx *catalog.Relation) (*storage.IndexRoot, error) {
@@ -201,7 +201,7 @@ func (h *statementHost) CaptureExclusionScan(ref ids.ObjectRef, b *index.UniqueW
 		return index.ExclusionScan{}, fmt.Errorf("stuntgres: missing exclusion row storage")
 	}
 	generation, pending := e.Exclusions.ScanLocked()
-	return index.ExclusionScan{Generation: generation, Root: root, Pending: pending, View: view, Schema: ns.Name(), Parent: b.Parent.Address(), Store: store, StoreGeneration: store.Generation, Versions: store.Versions, Ends: store.Ends, Headers: store.Headers, Authority: auth.View}, nil
+	return index.ExclusionScan{Generation: generation, Root: root, Pending: pending, Catalog: view, Schema: ns.Name(), Parent: b.Parent.Address(), Store: store, StoreGeneration: store.Generation, Versions: store.Versions, Ends: store.Ends, Headers: store.Headers, Authority: auth.View}, nil
 }
 
 func (h *statementHost) ExclusionScanCurrent(scan index.ExclusionScan, idx ids.ObjectAddress) bool {
@@ -211,7 +211,7 @@ func (h *statementHost) ExclusionScanCurrent(scan index.ExclusionScan, idx ids.O
 	defer e.Mu.Unlock()
 	root := index.EffectiveRoot(e.Storage.IndexRoots, s.PendingCatalog(), idx)
 	store := e.PrivateStorageLocked(s.PendingCatalog(), scan.Parent)
-	return e.Exclusions.CurrentLocked(scan.Generation) && scan.View.State() == e.PrivateCatalogLocked(s.PendingCatalog()).State() && scan.Root == root && store == scan.Store && store.Generation == scan.StoreGeneration && len(store.Versions) == len(scan.Versions) && store.Ends == scan.Ends
+	return e.Exclusions.CurrentLocked(scan.Generation) && scan.Catalog.State() == e.PrivateCatalogLocked(s.PendingCatalog()).State() && scan.Root == root && store == scan.Store && store.Generation == scan.StoreGeneration && len(store.Versions) == len(scan.Versions) && store.Ends == scan.Ends
 }
 
 func (h *statementHost) PublishExclusion(ref ids.ObjectRef, state *catalog.State, proposal index.WriteCandidate, edit index.ExclusionEdit) (storage.RowVersion, error) {

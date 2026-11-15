@@ -15,7 +15,7 @@ import (
 func snowballUnitSource(t *testing.T) Source {
 	t.Helper()
 	source, _, _, _ := fdwUnitSource()
-	store := catalog.NewStore(*source.CatalogView.Owner(), 30000, 1)
+	store := catalog.NewStore(*source.Catalog.Owner(), 30000, 1)
 	store.State = source.State
 	share := new(catalog.SeedShare)
 	store.BeginSeedLocked(share, 256)
@@ -155,9 +155,9 @@ func snowballUnitSource(t *testing.T) Source {
 	catalog.InstallBuiltinTSConfigurations(source.State, source.Bootstrap)
 	// Finalize the genuine immutable defaults on the same owner used by replay.
 	store.FinishSeedLocked(share)
-	source.CatalogView = store.Read(source.State)
-	source.OriginalCatalog = source.CatalogView
-	source.CatalogView.Owner().Providers[ids.TSDictionaryClassID] = extension.CatalogProvider{Class: ids.TSDictionaryClassID}
+	source.Catalog = store.Read(source.State)
+	source.OriginalCatalog = source.Catalog
+	source.Catalog.Owner().Providers[ids.TSDictionaryClassID] = extension.CatalogProvider{Class: ids.TSDictionaryClassID}
 	return source
 }
 
@@ -572,7 +572,7 @@ func TestSnowballSeedReplay(t *testing.T) {
 	source.State.BindName(catalog.DescriptorNameKey(&changed), changed.Address())
 	source.State.SetDescriptor(moved.Address(), &moved)
 	source.State.BindName(catalog.DescriptorNameKey(&moved), moved.Address())
-	script := &dumpScript{Capture: &Capture{CatalogView: source.CatalogView, DomainRoles: source.DomainRoles}}
+	script := &dumpScript{Capture: &Capture{Catalog: source.Catalog, DomainRoles: source.DomainRoles}}
 	providers, err := script.dictionaryProviderReplays()
 	if err != nil {
 		t.Fatal(err)
@@ -594,11 +594,11 @@ func TestSnowballSeedReplay(t *testing.T) {
 	}
 	// Intrinsic helpers and the private-marker template replay their actual
 	// bootstrap identities, never ordinary CREATE declarations or release slots.
-	template, ok := source.CatalogView.TSTemplate(seed.Template)
+	template, ok := source.Catalog.TSTemplate(seed.Template)
 	if !ok {
 		t.Fatal("missing genuine Snowball template")
 	}
-	init := source.CatalogView.MustProcedure(template.Init)
+	init := source.Catalog.MustProcedure(template.Init)
 	renamedInit := *init
 	renamedInit.ObjectName = "saved_snowball_init"
 	source.State.UnbindName(catalog.DescriptorNameKey(init))
@@ -684,7 +684,7 @@ func TestSnowballGreekSeedReplay(t *testing.T) {
 	source.State.UnbindName(catalog.DescriptorNameKey(seed))
 	source.State.SetDescriptor(changed.Address(), &changed)
 	source.State.BindName(catalog.DescriptorNameKey(&changed), changed.Address())
-	script := &dumpScript{Capture: &Capture{CatalogView: source.CatalogView, DomainRoles: source.DomainRoles}}
+	script := &dumpScript{Capture: &Capture{Catalog: source.Catalog, DomainRoles: source.DomainRoles}}
 	providers, err := script.dictionaryProviderReplays()
 	if err != nil || len(providers) != 30 {
 		t.Fatal("actual Greek dictionary replay inventory", providers, err)
@@ -702,8 +702,8 @@ func TestSnowballGreekSeedReplay(t *testing.T) {
 	if lines, err := planProviderReplay(providers); err != nil || len(lines) != 0 {
 		t.Fatal("unchanged configurations duplicated", lines, err)
 	}
-	address := source.CatalogView.NameAddress(ids.NameKey{ClassID: ids.TSConfigurationClassID, Namespace: seed.Namespace(), Name: "greek"})
-	configuration := source.CatalogView.MustTSConfiguration(address)
+	address := source.Catalog.NameAddress(ids.NameKey{ClassID: ids.TSConfigurationClassID, Namespace: seed.Namespace(), Name: "greek"})
+	configuration := source.Catalog.MustTSConfiguration(address)
 	moved := *configuration
 	moved.ObjectName = "saved_greek_config"
 	source.State.UnbindName(catalog.DescriptorNameKey(configuration))

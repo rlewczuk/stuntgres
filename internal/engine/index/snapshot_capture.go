@@ -12,7 +12,7 @@ import (
 // Engine.mu after checking the view's owner, epoch and frontier, and holds
 // the lock until CaptureSnapshot returns.
 type SnapshotCapture struct {
-	View      catalog.Read                            // The catalog whose indexes are captured.
+	Catalog   catalog.Read                            // The catalog whose indexes are captured.
 	Authority *catalog.State                          // The committed or private catalog they must still match.
 	Relations map[ids.ObjectAddress]*storage.Relation // Captured row storage by relation.
 	Roots     map[ids.ObjectAddress]*storage.IndexRoot
@@ -29,7 +29,7 @@ type SnapshotCapture struct {
 // storage and roots, and the row histories partitions need. A captured
 // descriptor, store or root that is no longer current is ErrCatalogReplaced.
 func CaptureSnapshot(ctx context.Context, c SnapshotCapture) (*Snapshot, error) {
-	view, relations, roots, frontier, parents := c.View, c.Relations, c.Roots, c.Frontier, c.Parents
+	view, relations, roots, frontier, parents := c.Catalog, c.Relations, c.Roots, c.Frontier, c.Parents
 	snapshot := &Snapshot{Sources: make(map[ids.ObjectAddress]SnapshotSource)}
 	for address, relation := range view.Relations() {
 		if parents != nil && (relation.SQLIndex == nil || parents[relation.SQLIndex.Parent] == nil) {

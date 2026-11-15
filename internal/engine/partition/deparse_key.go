@@ -35,7 +35,7 @@ func deparseKey(ctx context.Context, r stored.Deparser, relation *catalog.Relati
 		if err := ctx.Err(); err != nil {
 			return "", err
 		}
-		class, err := deparseClass(r.View, key, method)
+		class, err := deparseClass(r.Catalog, key, method)
 		if err != nil {
 			return "", err
 		}
@@ -75,7 +75,7 @@ func deparseKey(ctx context.Context, r stored.Deparser, relation *catalog.Relati
 			}
 			out.WriteString(" COLLATE " + name)
 		}
-		defaultClass, exists := r.View.UniqueDefaultIndexClass(method, key.Usage.Type)
+		defaultClass, exists := r.Catalog.UniqueDefaultIndexClass(method, key.Usage.Type)
 		if !exists || !key.Class.SameIdentity(defaultClass) {
 			name, err := deparseClassName(r, class)
 			if err != nil {
@@ -114,7 +114,7 @@ func deparseClass(view catalog.Read, key catalog.PartitionKeyEntry, method ids.O
 }
 
 func deparseClassName(r stored.Deparser, class *catalog.OperatorClass) (string, error) {
-	namespace, ok := r.View.Namespace(class.Namespace())
+	namespace, ok := r.Catalog.Namespace(class.Namespace())
 	if !ok {
 		return "", invalidDeparse()
 	}
@@ -122,7 +122,7 @@ func deparseClassName(r stored.Deparser, class *catalog.OperatorClass) (string, 
 	if r.Path != nil {
 		qualified = true
 		for _, ns := range r.Path {
-			if visible, ok := r.View.LookupOperatorClass(ns, class.Method, class.Name()); ok {
+			if visible, ok := r.Catalog.LookupOperatorClass(ns, class.Method, class.Name()); ok {
 				qualified = visible.Address() != class.Address()
 				break
 			}

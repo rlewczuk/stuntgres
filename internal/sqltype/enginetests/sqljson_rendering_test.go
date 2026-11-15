@@ -140,7 +140,7 @@ func TestSQLJSONRendererBoundaries(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			for _, pretty := range []bool{false, true} {
-				got, err := (stored.Deparser{View: view, Pretty: pretty}).SQL(context.Background(), c.node, stored.DeparseParent{})
+				got, err := (stored.Deparser{Catalog: view, Pretty: pretty}).SQL(context.Background(), c.node, stored.DeparseParent{})
 				want := c.display
 				if pretty {
 					want = c.pretty
@@ -168,7 +168,7 @@ func TestSQLJSONRendererBoundaries(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 {
-		got, err := (stored.Deparser{View: view}).SQL(context.Background(), effect, stored.DeparseParent{})
+		got, err := (stored.Deparser{Catalog: view}).SQL(context.Background(), effect, stored.DeparseParent{})
 		if err != nil || got != "JSON_ARRAY(random(), '{}'::text ABSENT ON NULL)" {
 			t.Fatal(got, err)
 		}

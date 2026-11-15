@@ -12,17 +12,17 @@ import (
 func (s *dumpScript) templateProviderReplays() ([]providerReplay, error) {
 	var providers []providerReplay
 	add := func(d *catalog.TSTemplate, original providerKey) error {
-		if err := (extension.CatalogProvider{Class: ids.TSTemplateClassID}).Validate(s.CatalogView, d); err != nil {
+		if err := (extension.CatalogProvider{Class: ids.TSTemplateClassID}).Validate(s.Catalog, d); err != nil {
 			return err
 		}
-		ns, ok := s.CatalogView.Namespace(d.Namespace())
+		ns, ok := s.Catalog.Namespace(d.Namespace())
 		if !ok {
 			return extension.InvalidProviderDescriptor()
 		}
 		providers = append(providers, providerReplay{family: templateProvider, original: original, current: providerKey{ns.Name(), d.Name(), ""}})
 		return nil
 	}
-	ns, ok := s.CatalogView.Namespace(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID})
+	ns, ok := s.Catalog.Namespace(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID})
 	if !ok {
 		return nil, extension.InvalidProviderDescriptor()
 	}
@@ -30,7 +30,7 @@ func (s *dumpScript) templateProviderReplays() ([]providerReplay, error) {
 		oid  ids.OID
 		name string
 	}{{3727, "simple"}, {3730, "synonym"}, {3742, "thesaurus"}} {
-		seed, ok := s.CatalogView.TSTemplate(ids.ObjectAddress{ClassID: ids.TSTemplateClassID, ObjectID: fixed.oid})
+		seed, ok := s.Catalog.TSTemplate(ids.ObjectAddress{ClassID: ids.TSTemplateClassID, ObjectID: fixed.oid})
 		if !ok {
 			return nil, extension.InvalidProviderDescriptor()
 		}
@@ -38,7 +38,7 @@ func (s *dumpScript) templateProviderReplays() ([]providerReplay, error) {
 			return nil, err
 		}
 	}
-	for _, descriptor := range s.CatalogView.Descriptors() {
+	for _, descriptor := range s.Catalog.Descriptors() {
 		d, ok := descriptor.(*catalog.TSTemplate)
 		if !ok || !d.Snowball() {
 			continue

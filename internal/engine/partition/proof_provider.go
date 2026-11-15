@@ -11,11 +11,11 @@ import (
 )
 
 func (p *prover) classInput(at int) sqltype.ID {
-	class, ok := p.view.OperatorClass(ids.OID(p.entries[at].Class.OID()))
+	class, ok := p.catalog.OperatorClass(ids.OID(p.entries[at].Class.OID()))
 	if !ok {
 		return 0
 	}
-	input, ok := p.view.LookupType(sqltype.ID(class.InputType))
+	input, ok := p.catalog.LookupType(sqltype.ID(class.InputType))
 	if !ok {
 		return 0
 	}
@@ -42,7 +42,7 @@ func (p *prover) binaryChild(node expr.Expr, at int) (expr.Expr, bool) {
 		if child == nil || n.Method != "b" || n.Context != "i" || n.Size {
 			return nil, false
 		}
-		if _, ok := catalog.ImplicitBinaryCast(p.view, child.ResultUsage().Type.ID(), target.Type.ID()); !ok {
+		if _, ok := catalog.ImplicitBinaryCast(p.catalog, child.ResultUsage().Type.ID(), target.Type.ID()); !ok {
 			return nil, false
 		}
 		binary, err := sqltype.PlanBinaryCoercion(child.ResultUsage().Type, target.Type)
@@ -54,7 +54,7 @@ func (p *prover) binaryChild(node expr.Expr, at int) (expr.Expr, bool) {
 		if child == nil || n.UnknownInputCast != nil || n.Plan.ChecksDomain() {
 			return nil, false
 		}
-		if _, ok := catalog.ImplicitBinaryCast(p.view, child.ResultUsage().Type.ID(), target.Type.ID()); !ok {
+		if _, ok := catalog.ImplicitBinaryCast(p.catalog, child.ResultUsage().Type.ID(), target.Type.ID()); !ok {
 			return nil, false
 		}
 		fresh, err := sqltype.PlanCoercion(child.ResultUsage(), target, n.Mode)
@@ -119,7 +119,7 @@ func (p *prover) comparisonLiteral(node expr.Expr, at int) (plan.LiteralExpr, bo
 	}
 	// Re-express a concrete family-input literal in the saved key's datum domain
 	// only through the inverse physical mapping of its admitted binary adapter.
-	if _, ok := catalog.ImplicitBinaryCast(p.view, expected.ID(), literal.Value.Type().ID()); !ok || expected.IsDomain() {
+	if _, ok := catalog.ImplicitBinaryCast(p.catalog, expected.ID(), literal.Value.Type().ID()); !ok || expected.IsDomain() {
 		return plan.LiteralExpr{}, false, nil
 	}
 	binary, err := sqltype.PlanBinaryCoercion(literal.Value.Type(), expected)
@@ -160,8 +160,8 @@ func (p *prover) comparison(node expr.Expr, at int) (expr.Expr, expr.Expr, strin
 	var pattern, hasPredicate bool
 	switch n := node.(type) {
 	case plan.SelectedOperatorExpr:
-		current, ok := p.view.Operator(n.Ref.Address)
-		if !ok || current != n.Operator || n.Ref.Epoch != p.view.Epoch() || n.Ref.Domain() != p.view.Owner().Domain {
+		current, ok := p.catalog.Operator(n.Ref.Address)
+		if !ok || current != n.Operator || n.Ref.Epoch != p.catalog.Epoch() || n.Ref.Domain() != p.catalog.Owner().Domain {
 			return nil, nil, "", false
 		}
 		selected = n.Ref.Address
@@ -194,11 +194,11 @@ func (p *prover) comparison(node expr.Expr, at int) (expr.Expr, expr.Expr, strin
 		}
 		if procedure == nil {
 			// Retain the semantic default-provider fast path, not a nil-authority bypass.
-			class, ok := p.view.UniqueDefaultIndexClass(403, entry.Usage.Type)
+			class, ok := p.catalog.UniqueDefaultIndexClass(403, entry.Usage.Type)
 			if !ok {
 				return nil, nil, "", false
 			}
-			ordering, err := routine.BindIndexOrdering(p.view, entry.Usage, class)
+			ordering, err := routine.BindIndexOrdering(p.catalog, entry.Usage, class)
 			if err != nil || !ordering.SameOperation(entry.Comparison) {
 				return nil, nil, "", false
 			}
@@ -220,17 +220,17 @@ func (p *prover) comparison(node expr.Expr, at int) (expr.Expr, expr.Expr, strin
 		return nil, nil, "", false
 	}
 	if procedure != nil {
-		current, ok := p.view.Procedure(procedure.Address())
+		current, ok := p.catalog.Procedure(procedure.Address())
 		if !ok || current != procedure {
 			return nil, nil, "", false
 		}
 	}
-	ordering, err := routine.BindIndexOrdering(p.view, entry.Usage, entry.Class)
+	ordering, err := routine.BindIndexOrdering(p.catalog, entry.Usage, entry.Class)
 	if err != nil || !ordering.SameOperation(entry.Comparison) {
 		return nil, nil, "", false
 	}
 	for strategy := int16(1); strategy <= 5; strategy++ {
-		op, err := BoundOperator(p.view, entry, strategy)
+		op, err := BoundOperator(p.catalog, entry, strategy)
 		if err != nil {
 			return nil, nil, "", false
 		}

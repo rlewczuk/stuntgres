@@ -58,7 +58,7 @@ func TestDeparseConstraintsReviewUnknownNullProvenance(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, err := (stored.Deparser{View: target.CatalogRead()}).SQL(context.Background(), remapped, stored.DeparseParent{})
+		got, err := (stored.Deparser{Catalog: target.CatalogRead()}).SQL(context.Background(), remapped, stored.DeparseParent{})
 		if err != nil || !strings.Contains(got, "NULL::unknown") {
 			t.Fatal(got, err)
 		}
@@ -87,7 +87,7 @@ func TestDeparseConstraintsReviewLiteralQuotePolicy(t *testing.T) {
 		off  bool
 		want string
 	}{{false, "'a''b\\c'::text"}, {true, "'a''b\\\\c'::text"}} {
-		got, err := (stored.Deparser{View: e.CatalogRead(), NonstandardStrings: tc.off}).SQL(context.Background(), literal, stored.DeparseParent{})
+		got, err := (stored.Deparser{Catalog: e.CatalogRead(), NonstandardStrings: tc.off}).SQL(context.Background(), literal, stored.DeparseParent{})
 		if err != nil || got != tc.want {
 			t.Fatal(got, tc.want, err)
 		}
@@ -125,7 +125,7 @@ func TestDeparseConstraintsReviewNumericComparisonUsage(t *testing.T) {
 							if !pretty {
 								want = "(" + want + ")"
 							}
-							got, err := (stored.Deparser{View: view, Relation: d, Pretty: pretty}).SQL(context.Background(), node, stored.DeparseParent{})
+							got, err := (stored.Deparser{Catalog: view, Relation: d, Pretty: pretty}).SQL(context.Background(), node, stored.DeparseParent{})
 							if err != nil || got != want {
 								t.Fatalf("got %q, %v; want %q", got, err, want)
 							}
@@ -152,7 +152,7 @@ func TestDeparseConstraintsReviewNumericComparisonUsage(t *testing.T) {
 				if pretty {
 					want = tc.pretty
 				}
-				got, err := (stored.Deparser{View: view, Relation: d, Pretty: pretty}).SQL(context.Background(), d.Constraints.Check[0].Expression, stored.DeparseParent{})
+				got, err := (stored.Deparser{Catalog: view, Relation: d, Pretty: pretty}).SQL(context.Background(), d.Constraints.Check[0].Expression, stored.DeparseParent{})
 				if err != nil || got != want {
 					t.Fatalf("got %q, %v; want %q", got, err, want)
 				}
@@ -182,7 +182,7 @@ func TestDeparseConstraintsReviewConditionalPresentation(t *testing.T) {
 				if pretty {
 					want = tc.pretty
 				}
-				got, err := (stored.Deparser{View: view, Relation: d, Pretty: pretty}).SQL(context.Background(), d.Constraints.Check[0].Expression, stored.DeparseParent{})
+				got, err := (stored.Deparser{Catalog: view, Relation: d, Pretty: pretty}).SQL(context.Background(), d.Constraints.Check[0].Expression, stored.DeparseParent{})
 				if err != nil || got != want {
 					t.Fatalf("got %q, %v; want %q", got, err, want)
 				}
@@ -219,7 +219,7 @@ func TestDeparseConstraintsReviewPrinterContexts(t *testing.T) {
 				if pretty {
 					want = tc.pretty
 				}
-				got, err := (stored.Deparser{View: view, Relation: d, Pretty: pretty}).SQL(context.Background(), node, stored.DeparseParent{})
+				got, err := (stored.Deparser{Catalog: view, Relation: d, Pretty: pretty}).SQL(context.Background(), node, stored.DeparseParent{})
 				if err != nil || got != want {
 					t.Fatalf("got %q, %v; want %q", got, err, want)
 				}

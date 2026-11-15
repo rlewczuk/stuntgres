@@ -182,7 +182,7 @@ func emitDumpTableAttachment(ctx context.Context, s *dumpScript, w *dumpWriter, 
 	if err != nil {
 		return err
 	}
-	text += s.ConstraintReplay.MembershipRenames(s.CatalogView, descriptor, event)
+	text += s.ConstraintReplay.MembershipRenames(s.Catalog, descriptor, event)
 	return w.emit(text)
 }
 
@@ -347,7 +347,7 @@ func emitDumpDomainChecks(ctx context.Context, s *dumpScript, w *dumpWriter, eve
 		if !check.NotValid && !s.deferredDomainChecks[event.OID][check.Name] {
 			continue
 		}
-		text, err := typedef.DomainCheckDumpStatement(ctx, Presenter{}, s.CatalogView, domain, check)
+		text, err := typedef.DomainCheckDumpStatement(ctx, Presenter{}, s.Catalog, domain, check)
 		if err != nil {
 			return err
 		}

@@ -108,7 +108,7 @@ func TestTransactionTimeExpressionContracts(t *testing.T) {
 		if err != nil || rendered != sql {
 			t.Fatal(rendered, err)
 		}
-		rendered, err = (stored.Deparser{View: eng.CatalogRead()}).SQL(ctx, leaf, stored.DeparseParent{})
+		rendered, err = (stored.Deparser{Catalog: eng.CatalogRead()}).SQL(ctx, leaf, stored.DeparseParent{})
 		if err != nil || rendered != sql {
 			t.Fatal(rendered, err)
 		}

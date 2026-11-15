@@ -98,7 +98,7 @@ func TestSSLInfoCertificateStoredIdentity(t *testing.T) {
 				return (stored.ScalarRenderer{Owner: owner, CapturedChecks: definition.Dependencies}).SQL(ctx, v, node)
 			},
 			func(v catalog.Read, node expr.Expr) (string, error) {
-				return (stored.Deparser{View: v, Relation: owner}).SQL(ctx, node, stored.DeparseParent{})
+				return (stored.Deparser{Catalog: v, Relation: owner}).SQL(ctx, node, stored.DeparseParent{})
 			},
 		} {
 			text, err := render(view, n)
@@ -215,7 +215,7 @@ func TestSSLInfoCertificateStoredIdentity(t *testing.T) {
 			text, err = (stored.ScalarRenderer{Owner: owner, CapturedChecks: owner.Constraints.Check[0].Dependencies}).SQL(ctx, current, renamed)
 		} else {
 			// The SRF is not a CHECK expression and has no owner-check manifest.
-			text, err = (stored.Deparser{View: current, Relation: owner}).SQL(ctx, renamed, stored.DeparseParent{})
+			text, err = (stored.Deparser{Catalog: current, Relation: owner}).SQL(ctx, renamed, stored.DeparseParent{})
 		}
 		if err != nil || !strings.Contains(text, "pg_catalog") || !strings.Contains(text, changed.Name()) || strings.Contains(text, n.Name) || index == 0 && !strings.Contains(text, "field") {
 			t.Fatal("current qualified call/argument rendering", text, err)

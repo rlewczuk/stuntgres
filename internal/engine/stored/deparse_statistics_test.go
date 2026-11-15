@@ -49,7 +49,7 @@ func TestDeparseStatisticsExpressionShapes(t *testing.T) {
 	boolean, _ := view.LookupType(sqltype.Bool)
 	predicate := functions.JSONPredicate{Info: expr.Info{Usage: boolean.Usage()}, Child: plan.LiteralExpr{Info: expr.Info{Usage: text.Usage()}, Value: sqltype.String(text, "{}")}}
 	negated := plan.LogicalExpr{Info: expr.Info{Usage: boolean.Usage()}, Op: parser.LogicalNot, Left: predicate}
-	r := Deparser{View: view, Relation: relation}
+	r := Deparser{Catalog: view, Relation: relation}
 	for _, tc := range []struct {
 		name string
 		node expr.Expr

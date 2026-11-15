@@ -127,7 +127,7 @@ func TestPgvisibilityCheckAlterPhysicalProducer(t *testing.T) {
 			if e.Storage.Relations[ref.Address] != store || store.Visibility != root || store.Versions[0].Values[0].Type() != oldType.SQLType || !storage.SameVersionRoot(store.Versions, versions) {
 				t.Fatal("metadata phase copied rows before producer")
 			}
-			if !rewrite && phase.View.MustRelation(ref.Address).Columns[0].Usage.Type != codec {
+			if !rewrite && phase.Catalog.MustRelation(ref.Address).Columns[0].Usage.Type != codec {
 				t.Fatal("fresh descriptor generation was not consumed")
 			}
 			_, err = tablecmds.FinishAlterPhysical(e, scope, phase, &physical[0], stage.IndexesOrZero().Layouts)

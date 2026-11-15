@@ -137,7 +137,7 @@ func TestFTSHeadlineProviderLifecycle(t *testing.T) {
 		}
 		retain(t, node)
 		persisted, err := (stored.Deparser{
-			View: e.CatalogRead(),
+			Catalog: e.CatalogRead(),
 			ColumnSQL: func(column plan.ColumnExpr) (string, error) {
 				return columns[column.Slot].Name, nil
 			},

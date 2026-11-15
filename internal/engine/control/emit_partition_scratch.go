@@ -17,7 +17,7 @@ func emitFreshExclusionPreparation(ctx context.Context, s *dumpScript, w *dumpWr
 		return nil
 	}
 	table := item.Table
-	schema := catalog.QuoteIdentifier(s.CatalogView.Get(table.Namespace()).Name())
+	schema := catalog.QuoteIdentifier(s.Catalog.Get(table.Namespace()).Name())
 	target := schema + "." + catalog.QuoteIdentifier(table.Name())
 	used := s.ConstraintReplay.Occupied[table.Namespace()]
 	if used == nil {
@@ -31,7 +31,7 @@ func emitFreshExclusionPreparation(ctx context.Context, s *dumpScript, w *dumpWr
 		if err != nil {
 			return err
 		}
-		key, err := partition.KeySQL(ctx, s.CatalogView, table)
+		key, err := partition.KeySQL(ctx, s.Catalog, table)
 		if err != nil {
 			return err
 		}
@@ -58,12 +58,12 @@ func emitFreshExclusionPreparation(ctx context.Context, s *dumpScript, w *dumpWr
 				create.WriteString(", ")
 			}
 			create.WriteString(catalog.QuoteIdentifier(column.Name))
-			if err := writeDumpColumnType(s.CatalogView, column, &create); err != nil {
+			if err := writeDumpColumnType(s.Catalog, column, &create); err != nil {
 				return err
 			}
 		}
 		create.WriteString(")")
-		key, err := partition.KeySQL(ctx, s.CatalogView, group.Parent)
+		key, err := partition.KeySQL(ctx, s.Catalog, group.Parent)
 		if err != nil {
 			return err
 		}
@@ -80,7 +80,7 @@ func emitFreshExclusionPreparation(ctx context.Context, s *dumpScript, w *dumpWr
 		}
 	}
 	for j, idx := range group.Guards {
-		definition, err := index.DefinitionSQL(ctx, s.CatalogView, s.CatalogView.MustRelation(idx.Address()), index.Presentation{Dump: true, Exclusion: true})
+		definition, err := index.DefinitionSQL(ctx, s.Catalog, s.Catalog.MustRelation(idx.Address()), index.Presentation{Dump: true, Exclusion: true})
 		if err != nil {
 			return err
 		}
@@ -90,8 +90,8 @@ func emitFreshExclusionPreparation(ctx context.Context, s *dumpScript, w *dumpWr
 		used[group.GuardSeeds[j]] = true
 	}
 	for j, idx := range group.Indexes {
-		projected := s.CatalogView.MustRelation(idx.Address())
-		definition, err := index.DefinitionSQL(ctx, s.CatalogView, projected, index.Presentation{Dump: true, Exclusion: true})
+		projected := s.Catalog.MustRelation(idx.Address())
+		definition, err := index.DefinitionSQL(ctx, s.Catalog, projected, index.Presentation{Dump: true, Exclusion: true})
 		if err != nil {
 			return err
 		}
@@ -121,7 +121,7 @@ func emitFreshExclusionPreparation(ctx context.Context, s *dumpScript, w *dumpWr
 		}
 	}
 	if group.InvalidChild == "" {
-		if err := w.emit(s.ConstraintReplay.CreationRenames(s.CatalogView, group.Indexes, event)); err != nil {
+		if err := w.emit(s.ConstraintReplay.CreationRenames(s.Catalog, group.Indexes, event)); err != nil {
 			return err
 		}
 	}
@@ -129,7 +129,7 @@ func emitFreshExclusionPreparation(ctx context.Context, s *dumpScript, w *dumpWr
 }
 
 func emitFreshExclusionCompletion(s *dumpScript, w *dumpWriter, item partition.InvalidReplay, group *partition.FreshReplay) error {
-	schema := catalog.QuoteIdentifier(s.CatalogView.Get(item.Table.Namespace()).Name())
+	schema := catalog.QuoteIdentifier(s.Catalog.Get(item.Table.Namespace()).Name())
 	scratch := schema + "." + catalog.QuoteIdentifier(group.Scratch)
 	target := schema + "." + catalog.QuoteIdentifier(item.Table.Name())
 	used := s.ConstraintReplay.Occupied[item.Table.Namespace()]
@@ -147,7 +147,7 @@ func emitFreshExclusionCompletion(s *dumpScript, w *dumpWriter, item partition.I
 			delete(used, name)
 		}
 		for j, idx := range group.Indexes {
-			if err := w.emit(s.ConstraintReplay.RenameCreated(s.CatalogView, idx, group.Created[j])); err != nil {
+			if err := w.emit(s.ConstraintReplay.RenameCreated(s.Catalog, idx, group.Created[j])); err != nil {
 				return err
 			}
 		}

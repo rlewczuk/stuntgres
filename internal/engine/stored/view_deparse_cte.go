@@ -152,7 +152,7 @@ func (r *QueryRenderer) WithClauseSQL(ctx context.Context, catalogView catalog.R
 				}
 				var value string
 				var err error
-				deparser := Deparser{View: catalogView, Path: policy.Path, Output: policy.Output, NonstandardStrings: policy.NonstandardStrings}
+				deparser := Deparser{Catalog: catalogView, Path: policy.Path, Output: policy.Output, NonstandardStrings: policy.NonstandardStrings}
 				if policy.Rule {
 					value, err = deparser.SQL(ctx, union.Cycle.Mark, DeparseParent{})
 				} else {
@@ -198,7 +198,7 @@ func cycleConstantSQL(catalog catalog.Read, raw parser.Expr, source sqltype.Usag
 	case parser.TypedLiteralExpr:
 		// The introducer must use the typed-literal binder's source modifier,
 		// never the common output Usage applied after that input conversion.
-		typ, err := (Deparser{View: catalog}).typeSQL(source)
+		typ, err := (Deparser{Catalog: catalog}).typeSQL(source)
 		if err != nil {
 			return "", err
 		}

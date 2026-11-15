@@ -77,14 +77,14 @@ func TestThesaurusCallbackCapability(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	state := catalog.CloneState(p.View.State())
-	helper := *p.View.Get(template.Init).(*catalog.Procedure)
+	state := catalog.CloneState(p.Catalog.State())
+	helper := *p.Catalog.Get(template.Init).(*catalog.Procedure)
 	builtin := *helper.Builtin
 	builtin.Identity.ID = 3725
 	helper.Builtin = &builtin
 	state.SetDescriptor(helper.Address(), &helper)
-	p.View = p.View.WithState(state)
-	if runtime, err := extension.CompileDictionary(context.Background(), p.View, template, p.Options, e.TextSearchFiles); runtime != nil || err == nil {
+	p.Catalog = p.Catalog.WithState(state)
+	if runtime, err := extension.CompileDictionary(context.Background(), p.Catalog, template, p.Options, e.TextSearchFiles); runtime != nil || err == nil {
 		t.Fatal("forged callback acquired capability", runtime, err)
 	}
 }

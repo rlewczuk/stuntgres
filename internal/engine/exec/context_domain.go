@@ -154,13 +154,13 @@ func (c *Context) FunctionJSONBRecordInput() sqltype.InputEnvironment {
 // composite/array input as well as JSON-node conversion.
 type inputDomainChecks struct {
 	evaluation sqltype.DomainCheckEvaluator
-	view       catalog.Read
+	catalog    catalog.Read
 }
 
 // InputDomainChecks preserves captured domain-own violations as soft input
 // errors while marking failures executing CHECK expressions as hard causes.
 func InputDomainChecks(evaluation sqltype.DomainCheckEvaluator, view catalog.Read) sqltype.DomainCheckEvaluator {
-	return inputDomainChecks{evaluation: evaluation, view: view}
+	return inputDomainChecks{evaluation: evaluation, catalog: view}
 }
 
 func (c inputDomainChecks) PrepareIsnInput(ctx context.Context, target *sqltype.Descriptor) (bool, error) {
@@ -182,7 +182,7 @@ func (c inputDomainChecks) CheckDomain(ctx context.Context, target *sqltype.Desc
 	}
 	var diagnostic *sqlstate.Error
 	if errors.As(err, &diagnostic) && (diagnostic.Code == "23514" || diagnostic.Code == "23502") {
-		view := c.view
+		view := c.catalog
 		if view.State() != nil {
 			d, ok := view.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(target.ID())})
 			if ok && d.SQLType == target && diagnostic.DataType == d.Name() && diagnostic.Schema == view.Get(d.ObjectNamespace).Name() {

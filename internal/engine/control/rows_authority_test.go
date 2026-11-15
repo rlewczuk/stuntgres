@@ -39,8 +39,8 @@ func dumpRowsAuthorityFixture(t *testing.T) (*dumpScript, dump.Event) {
 		ObjectName:      "saved_rows",
 		Owner:           source.Bootstrap,
 		RelationKind:    catalog.TableRelation,
-		Columns:        []catalog.Column{{Name: "i", Usage: integer.Usage()}},
-		Attributes:     []int32{1},
+		Columns:         []catalog.Column{{Name: "i", Usage: integer.Usage()}},
+		Attributes:      []int32{1},
 	}
 	source.State.SetDescriptor(relation.Address(), relation)
 	captured := table.DumpRelation{
@@ -56,7 +56,7 @@ func dumpRowsAuthorityFixture(t *testing.T) (*dumpScript, dump.Event) {
 	}
 	event := dump.Event{OID: relation.Address().ObjectID, Phase: dump.Rows}
 	return &dumpScript{Capture: &Capture{
-		OriginalCatalog: source.CatalogView,
+		OriginalCatalog: source.Catalog,
 		Tables:          []table.DumpRelation{captured},
 		TableIndices:    map[ids.OID]int{event.OID: 0},
 	}}, event

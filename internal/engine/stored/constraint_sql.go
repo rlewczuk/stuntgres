@@ -15,7 +15,7 @@ func (r Deparser) ForeignKeyConstraintSQL(child *catalog.Relation, f catalog.For
 // Implicit primary references preserve the captured provider when its deferred
 // construction follows another UNIQUE over the same attributes.
 func (r Deparser) ForeignKeyConstraintSQLWithPrimary(child *catalog.Relation, f catalog.ForeignKeyConstraint, primary bool) (string, error) {
-	view, path := r.View, r.Path
+	view, path := r.Catalog, r.Path
 	parent, ok := view.Relation(f.Target)
 	if !ok {
 		return "", fmt.Errorf("stuntgres: missing foreign-key deparse target")
@@ -111,7 +111,7 @@ func foreignKeyActionSQL(action parser.ForeignKeyAction) (string, error) {
 }
 
 func (r Deparser) UniqueConstraintSQL(parent *catalog.Relation, c *catalog.UniqueConstraint) (string, error) {
-	index, ok := r.View.Relation(c.Index)
+	index, ok := r.Catalog.Relation(c.Index)
 	if !ok || index.SQLIndex == nil {
 		return "", fmt.Errorf("stuntgres: missing unique deparse index")
 	}

@@ -45,7 +45,7 @@ func (h DDLHost) EnterPreparedDictionaryInit(p *extension.DictionaryPreparation)
 	if err == nil {
 		auth, err = s.RoutineAuthorizationLocked()
 	}
-	if err == nil && (stage.Base.State() != auth.Catalog.State() || p.View.Owner() != auth.Catalog.Owner() || p.View.Domain() != auth.Catalog.Domain() || p.View.Epoch() != auth.Catalog.Epoch() || !p.Current(e.StageRead(stage))) {
+	if err == nil && (stage.Base.State() != auth.Catalog.State() || p.Catalog.Owner() != auth.Catalog.Owner() || p.Catalog.Domain() != auth.Catalog.Domain() || p.Catalog.Epoch() != auth.Catalog.Epoch() || !p.Current(e.StageRead(stage))) {
 		err = ids.ErrCatalogReplaced
 	}
 	var helper *catalog.Procedure
@@ -60,7 +60,7 @@ func (h DDLHost) EnterPreparedDictionaryInit(p *extension.DictionaryPreparation)
 		}
 		if err == nil && p.Template.Init.ObjectID != 0 {
 			var ok bool
-			helper, ok = p.View.Procedure(p.Template.Init)
+			helper, ok = p.Catalog.Procedure(p.Template.Init)
 			if !ok || auth.Catalog.Get(p.Template.Init) != helper {
 				err = ids.ErrCatalogReplaced
 			}

@@ -25,18 +25,18 @@ func collectOperatorFamilyDump(_ context.Context, c *dumpCollection, _ ids.Objec
 		family = d.Family
 	}
 	if family != 0 {
-		owner, ok := c.CatalogView.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: family})
+		owner, ok := c.Catalog.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: family})
 		if ok && catalog.DescriptorOrigin(owner) != nil {
 			return nil
 		}
 		if ok {
-			if ns, ok := c.CatalogView.Namespace(owner.Namespace()); ok && ns.Temporary != (ids.SessionToken{}) {
+			if ns, ok := c.Catalog.Namespace(owner.Namespace()); ok && ns.Temporary != (ids.SessionToken{}) {
 				return nil
 			}
 		}
 	}
 	if class, ok := d.(*catalog.OperatorClass); ok {
-		if err := catalog.Validate(catalog.OperatorClassProvider{}, c.CatalogView, class); err != nil {
+		if err := catalog.Validate(catalog.OperatorClassProvider{}, c.Catalog, class); err != nil {
 			return err
 		}
 		if !catalog.OperatorClassSeeded(class) || catalog.OperatorClassSeedModified(class) {
@@ -44,7 +44,7 @@ func collectOperatorFamilyDump(_ context.Context, c *dumpCollection, _ ids.Objec
 		}
 		return nil
 	}
-	if err := catalog.Validate(catalog.OperatorFamilyProvider{Class: d.Address().ClassID}, c.CatalogView, d); err != nil {
+	if err := catalog.Validate(catalog.OperatorFamilyProvider{Class: d.Address().ClassID}, c.Catalog, d); err != nil {
 		return err
 	}
 	include := !catalog.OperatorFamilySeeded(d)

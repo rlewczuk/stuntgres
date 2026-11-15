@@ -40,7 +40,7 @@ func deparseStatistics(c *exec.Context, in DeparseInputs, values [3]sqltype.Valu
 	}
 	namespace, _ := view.Namespace(definition.Namespace())
 	relation, _ := view.Relation(definition.Relation.Address)
-	r := stored.Deparser{View: view, Relation: relation, Pretty: true, Path: in.Path, Output: in.Output,
+	r := stored.Deparser{Catalog: view, Relation: relation, Pretty: true, Path: in.Path, Output: in.Output,
 		NonstandardStrings: in.NonstandardStrings, TemporaryOwner: in.TemporaryOwner}
 	var text strings.Builder
 	text.WriteString("CREATE STATISTICS ")

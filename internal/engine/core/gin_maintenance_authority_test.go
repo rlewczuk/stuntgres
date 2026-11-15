@@ -26,8 +26,8 @@ func ginMaintenanceForeignPresentation(t *testing.T) {
 	target := ginCoreRelation(t, e, "gin_cohort_i")
 	parent, _ := current.Relation(target.SQLIndex.Parent)
 	prepare := func() *index.GinMaintenance {
-		p := &index.GinMaintenance{Context: context.Background(), Index: target, CommittedIndex: target, Store: e.Storage.Relations[parent.Address()], View: current, TargetView: current}
-		if err := p.Authorize(index.GinMaintenanceAuthority{View: current, Index: target, Parent: parent}); err != nil {
+		p := &index.GinMaintenance{Context: context.Background(), Index: target, CommittedIndex: target, Store: e.Storage.Relations[parent.Address()], Catalog: current, TargetCatalog: current}
+		if err := p.Authorize(index.GinMaintenanceAuthority{Catalog: current, Index: target, Parent: parent}); err != nil {
 			t.Fatal(err)
 		}
 		return p

@@ -26,8 +26,8 @@ func yiddishAbsentSeedReplay(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			source := snowballUnitSource(t)
 			ns := ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: 11}
-			dict := source.CatalogView.MustTSDictionary(source.CatalogView.NameAddress(ids.NameKey{ClassID: ids.TSDictionaryClassID, Namespace: ns, Name: "yiddish_stem"}))
-			config := source.CatalogView.MustTSConfiguration(source.CatalogView.NameAddress(ids.NameKey{ClassID: ids.TSConfigurationClassID, Namespace: ns, Name: "yiddish"}))
+			dict := source.Catalog.MustTSDictionary(source.Catalog.NameAddress(ids.NameKey{ClassID: ids.TSDictionaryClassID, Namespace: ns, Name: "yiddish_stem"}))
+			config := source.Catalog.MustTSConfiguration(source.Catalog.NameAddress(ids.NameKey{ClassID: ids.TSConfigurationClassID, Namespace: ns, Name: "yiddish"}))
 			if !tc.dictionary {
 				source.State.UnbindName(catalog.DescriptorNameKey(dict))
 				source.State.RemoveDescriptor(dict.Address())
@@ -50,8 +50,8 @@ func yiddishAbsentSeedReplay(t *testing.T) {
 					class             ids.OID
 					original, current string
 				}{{ids.TSDictionaryClassID, "english_stem", "yiddish_stem"}, {ids.TSConfigurationClassID, "english", "yiddish"}} {
-					a := source.CatalogView.NameAddress(ids.NameKey{ClassID: item.class, Namespace: ns, Name: item.original})
-					old := source.CatalogView.Get(a)
+					a := source.Catalog.NameAddress(ids.NameKey{ClassID: item.class, Namespace: ns, Name: item.original})
+					old := source.Catalog.Get(a)
 					source.State.UnbindName(catalog.DescriptorNameKey(old))
 					if item.class == ids.TSDictionaryClassID {
 						next := *old.(*catalog.TSDictionary)
@@ -67,7 +67,7 @@ func yiddishAbsentSeedReplay(t *testing.T) {
 				}
 			}
 			dictionaries, configurations := map[string]bool{}, map[string]bool{}
-			for _, raw := range source.CatalogView.Descriptors() {
+			for _, raw := range source.Catalog.Descriptors() {
 				switch d := raw.(type) {
 				case *catalog.TSDictionary:
 					if d.Seeded() {
@@ -90,7 +90,7 @@ func yiddishAbsentSeedReplay(t *testing.T) {
 				}
 			}
 			defaultDictionaries, defaultConfigurations := map[string]bool{}, map[string]bool{}
-			for raw := range source.CatalogView.SnowballSeedDefaults() {
+			for raw := range source.Catalog.SnowballSeedDefaults() {
 				switch d := raw.(type) {
 				case *catalog.TSDictionary:
 					defaultDictionaries[d.SeedName()] = true
@@ -106,8 +106,8 @@ func yiddishAbsentSeedReplay(t *testing.T) {
 					t.Fatal("missing immutable defaults", language)
 				}
 			}
-			script := &dumpScript{Capture: &Capture{CatalogView: source.CatalogView, DomainRoles: source.DomainRoles}}
-			lines, err := script.snowballSeedRetirements(t.Context(), source.CatalogView.SnowballSeedDefaults())
+			script := &dumpScript{Capture: &Capture{Catalog: source.Catalog, DomainRoles: source.DomainRoles}}
+			lines, err := script.snowballSeedRetirements(t.Context(), source.Catalog.SnowballSeedDefaults())
 			if err != nil || strings.Join(lines, "") != tc.want {
 				t.Fatal("exact ordered absence prelude", lines, tc.want, err)
 			}
@@ -139,8 +139,8 @@ func yiddishAbsentSeedReplay(t *testing.T) {
 				source.State.RemoveDescriptor(d.Address())
 			}
 		}
-		script := &dumpScript{Capture: &Capture{CatalogView: source.CatalogView}}
-		lines, err := script.snowballSeedRetirements(t.Context(), source.CatalogView.SnowballSeedDefaults())
+		script := &dumpScript{Capture: &Capture{Catalog: source.Catalog}}
+		lines, err := script.snowballSeedRetirements(t.Context(), source.Catalog.SnowballSeedDefaults())
 		want := "ALTER TEXT SEARCH CONFIGURATION \"pg_catalog\".\"english\" DROP MAPPING IF EXISTS FOR \"asciiword\", \"word\", \"hword_part\", \"hword_asciipart\", \"asciihword\", \"hword\";\n" +
 			"ALTER TEXT SEARCH CONFIGURATION \"pg_catalog\".\"hindi\" DROP MAPPING IF EXISTS FOR \"asciiword\", \"hword_asciipart\", \"asciihword\";\n" +
 			"ALTER TEXT SEARCH CONFIGURATION \"pg_catalog\".\"russian\" DROP MAPPING IF EXISTS FOR \"asciiword\", \"hword_asciipart\", \"asciihword\";\n" +

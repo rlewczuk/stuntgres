@@ -45,7 +45,7 @@ type pruneProof struct {
 	evaluation   *exec.Context
 	ref          ids.ObjectRef
 	named        *catalog.Relation
-	view         catalog.Read
+	catalog      catalog.Read
 	nodes        []pruneNode
 	terms        []pruneTerm
 	domains      []pruneDomain
@@ -54,7 +54,7 @@ type pruneProof struct {
 }
 
 func newPruneProof(ctx context.Context, evaluation *exec.Context, view catalog.Read, named *catalog.Relation, ref ids.ObjectRef) pruneProof {
-	return pruneProof{ctx: ctx, evaluation: evaluation, view: view, named: named, ref: ref, nodes: []pruneNode{{op: "true"}, {op: "false"}}, remaining: pruneSearchLimit}
+	return pruneProof{ctx: ctx, evaluation: evaluation, catalog: view, named: named, ref: ref, nodes: []pruneNode{{op: "true"}, {op: "false"}}, remaining: pruneSearchLimit}
 }
 
 // The proof's ordinary context remains cancellation-only. Reuse the executor
@@ -126,11 +126,11 @@ func (p *pruneProof) term(node expr.Expr) int {
 			return i
 		}
 	}
-	class, ok := p.view.UniqueDefaultIndexClass(403, node.ResultUsage().Type)
+	class, ok := p.catalog.UniqueDefaultIndexClass(403, node.ResultUsage().Type)
 	if !ok {
 		return -1
 	}
-	ordering, err := routine.BindIndexOrdering(p.view, node.ResultUsage(), class)
+	ordering, err := routine.BindIndexOrdering(p.catalog, node.ResultUsage(), class)
 	if err != nil {
 		return -1
 	}

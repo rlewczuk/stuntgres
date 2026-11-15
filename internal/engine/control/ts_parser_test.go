@@ -17,7 +17,7 @@ import (
 func TestTSParserDump(t *testing.T) {
 	source, _, _, _ := fdwUnitSource()
 	catalog.InstallBuiltinTSParsers(source.State)
-	seed := source.CatalogView.MustTSParser(fdwUnitAddress(ids.TSParserClassID, 3722))
+	seed := source.Catalog.MustTSParser(fdwUnitAddress(ids.TSParserClassID, 3722))
 	parser := *seed
 	parser.ObjectAddress.ObjectID = 91001
 	parser.ObjectNamespace = fdwUnitAddress(ids.NamespaceClassID, ids.PublicNamespaceOID)
@@ -26,7 +26,7 @@ func TestTSParserDump(t *testing.T) {
 	parser.Headline = 0
 	source.State.SetDescriptor(parser.Address(), &parser)
 	source.State.BindName(catalog.DescriptorNameKey(&parser), parser.Address())
-	statement, err := parserDumpStatement(source.CatalogView, &parser)
+	statement, err := parserDumpStatement(source.Catalog, &parser)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +34,7 @@ func TestTSParserDump(t *testing.T) {
 	if statement.SQL != want || statement.FollowingSQL != "" || !statement.PrivilegedCreation || strings.Contains(statement.SQL, "OWNER") || strings.Contains(statement.SQL, "HEADLINE") {
 		t.Fatal("real callback serialization", statement)
 	}
-	repeated, err := parserDumpStatement(source.CatalogView, &parser)
+	repeated, err := parserDumpStatement(source.Catalog, &parser)
 	if err != nil || !reflect.DeepEqual(repeated, statement) {
 		t.Fatal("nondeterministic parser declaration", err)
 	}
@@ -45,14 +45,14 @@ func TestTSParserDump(t *testing.T) {
 	source.State.UnbindName(catalog.DescriptorNameKey(seed))
 	source.State.SetDescriptor(moved.Address(), &moved)
 	source.State.BindName(catalog.DescriptorNameKey(&moved), moved.Address())
-	alter, err := parserDumpStatement(source.CatalogView, &moved)
+	alter, err := parserDumpStatement(source.Catalog, &moved)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if alter.SQL != "ALTER TEXT SEARCH PARSER \"pg_catalog\".\"default\" RENAME TO \"moved_default\";\nALTER TEXT SEARCH PARSER \"pg_catalog\".\"moved_default\" SET SCHEMA \"public\";\n" {
 		t.Fatal("seed ALTER contract", alter.SQL)
 	}
-	capture := &Capture{CatalogView: source.CatalogView, Graph: make(dump.Graph)}
+	capture := &Capture{Catalog: source.Catalog, Graph: make(dump.Graph)}
 	collection := &dumpCollection{Capture: capture, source: source}
 	if err := collectParserDump(context.Background(), collection, parser.Address(), &parser); err != nil {
 		t.Fatal(err)
@@ -77,28 +77,28 @@ func TestTSParserDump(t *testing.T) {
 	probeParser, probeSeed := parser, moved
 	probe.State.SetDescriptor(parser.Address(), &probeParser)
 	probe.State.SetDescriptor(moved.Address(), &probeSeed)
-	probe.CatalogView = source.CatalogView.WithState(probe.State)
-	probe.OriginalCatalog = probe.CatalogView
+	probe.Catalog = source.Catalog.WithState(probe.State)
+	probe.OriginalCatalog = probe.Catalog
 	if baseline, err := Collect(context.Background(), probe); err != nil || baseline == nil || len(baseline.Configurations) != 1 || len(baseline.Parsers) != 2 {
 		t.Fatal("valid parser collection baseline", baseline, err)
 	}
 	// Current e membership does not replace an ordinary parser declaration or
 	// its dependency event with the extension event. The initialized parser
 	// remains an ALTER replay even when it also acquires lawful membership.
-	source.CatalogView.Owner().Extensions = map[string]catalog.ExtensionImplementation{"fuzzystrmatch": extension.StockFuzzystrmatch, "uuid-ossp": extension.StockUUIDOssp}
+	source.Catalog.Owner().Extensions = map[string]catalog.ExtensionImplementation{"fuzzystrmatch": extension.StockFuzzystrmatch, "uuid-ossp": extension.StockUUIDOssp}
 	catalog.InstallBuiltinTypes(source.State, sqltype.Builtins(), source.Bootstrap)
 	recipe := replayCohort(t, source, 50000, "", true, false)
-	parent := *source.CatalogView.MustExtension(recipe.Cohort)
+	parent := *source.Catalog.MustExtension(recipe.Cohort)
 	parser.Extension, moved.Extension = parent.Address(), parent.Address()
 	parent.Members = append(parent.Members[:len(parent.Members):len(parent.Members)], parser.Address(), moved.Address())
 	source.State.SetDescriptor(parent.Address(), &parent)
-	if attached, err := parserDumpStatement(source.CatalogView, &parser); err != nil || attached.SQL != want {
+	if attached, err := parserDumpStatement(source.Catalog, &parser); err != nil || attached.SQL != want {
 		t.Fatal("membership suppressed ordinary CREATE", attached, err)
 	}
-	if seeded, err := parserDumpStatement(source.CatalogView, &moved); err != nil || seeded.SQL != alter.SQL || strings.Contains(seeded.SQL, "CREATE") {
+	if seeded, err := parserDumpStatement(source.Catalog, &moved); err != nil || seeded.SQL != alter.SQL || strings.Contains(seeded.SQL, "CREATE") {
 		t.Fatal("seed membership manufactured CREATE", seeded, err)
 	}
-	if oid, err := predecessor(source.CatalogView, parser.Address(), config.Address()); err != nil || oid != parser.Address().ObjectID {
+	if oid, err := predecessor(source.Catalog, parser.Address(), config.Address()); err != nil || oid != parser.Address().ObjectID {
 		t.Fatal("configuration lost ordinary parser event", oid, err)
 	}
 	capture.OriginalCatalog, capture.DomainRoles, capture.OriginalRoles = source.OriginalCatalog, source.DomainRoles, source.OriginalRoles

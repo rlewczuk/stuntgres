@@ -41,7 +41,7 @@ func VisitTriggerDefinitions(ctx context.Context, read catalog.Read, relation *c
 	if err := definitions.Validate(read, relation); err != nil {
 		return err
 	}
-	renderer := Deparser{View: read, Path: presentation.Path, Output: presentation.Output, NonstandardStrings: presentation.NonstandardStrings}
+	renderer := Deparser{Catalog: read, Path: presentation.Path, Output: presentation.Output, NonstandardStrings: presentation.NonstandardStrings}
 	renderer = triggerWhenRenderer(ctx, relation, renderer)
 	for _, definition := range definitions {
 		if err := ctx.Err(); err != nil {
@@ -63,7 +63,7 @@ func triggerWhenRenderer(ctx context.Context, relation *catalog.Relation, render
 		if err := ctx.Err(); err != nil {
 			return "", err
 		}
-		if column.Scope != analyze.RulePseudoScope || column.Frame != 1 && column.Frame != 2 || column.Origin.Address.ObjectID != relation.Address().ObjectID || !ReferenceEpochValid(renderer.View, relation, column.Origin) {
+		if column.Scope != analyze.RulePseudoScope || column.Frame != 1 && column.Frame != 2 || column.Origin.Address.ObjectID != relation.Address().ObjectID || !ReferenceEpochValid(renderer.Catalog, relation, column.Origin) {
 			return "", fmt.Errorf("stuntgres: invalid trigger WHEN column")
 		}
 		side := "old"
@@ -84,7 +84,7 @@ func triggerPresentation(ctx context.Context, p TriggerParts, renderer Deparser,
 	if err := ctx.Err(); err != nil {
 		return TriggerPresentation{}, err
 	}
-	function, ok := renderer.View.Procedure(p.Procedure.Address)
+	function, ok := renderer.Catalog.Procedure(p.Procedure.Address)
 	if !ok {
 		return TriggerPresentation{}, ids.ErrCatalogReplaced
 	}
@@ -139,14 +139,14 @@ func TriggerDefinitionSQL(ctx context.Context, relation *catalog.Relation, defin
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	if relation == nil || renderer.View.Get(relation.Address()) != relation {
+	if relation == nil || renderer.Catalog.Get(relation.Address()) != relation {
 		return "", ids.ErrCatalogReplaced
 	}
 	list, ok := relation.Triggers.(TriggerList)
 	if !ok {
 		return "", fmt.Errorf("stuntgres: invalid trigger payload")
 	}
-	if err := list.Validate(renderer.View, relation); err != nil {
+	if err := list.Validate(renderer.Catalog, relation); err != nil {
 		return "", err
 	}
 	renderer = triggerWhenRenderer(ctx, relation, renderer)
@@ -195,7 +195,7 @@ func TriggerDefinitionSQL(ctx context.Context, relation *catalog.Relation, defin
 	sql.WriteString(" ON " + target)
 	if c := p.Constraint; c.OID != 0 {
 		if c.From != (ids.ObjectRef{}) {
-			from, ok := renderer.View.Relation(c.From.Address)
+			from, ok := renderer.Catalog.Relation(c.From.Address)
 			if !ok {
 				return "", ids.ErrCatalogReplaced
 			}

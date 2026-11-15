@@ -144,7 +144,7 @@ func TestPageinspectHeapProviderIdentity(t *testing.T) {
 			if err := stored.ValidateInstalledPageinspect(got, view); err != nil {
 				t.Fatal(err)
 			}
-			rendered, err := (stored.Deparser{View: view}).SQL(context.Background(), got, stored.DeparseParent{})
+			rendered, err := (stored.Deparser{Catalog: view}).SQL(context.Background(), got, stored.DeparseParent{})
 			if err != nil || !strings.Contains(rendered, name) || !strings.Contains(rendered, "public") {
 				t.Fatal("render", rendered, err)
 			}

@@ -36,25 +36,25 @@ func TestRoutineDumpConstraintPredecessor(t *testing.T) {
 		DeclarationDependencies: []ids.ObjectAddress{constraint},
 	}
 	graph := dump.Graph{}
-	if err := routine.RoutineDumpEvents(Resolver{}, source.CatalogView, []*catalog.Procedure{consumer}, graph); err != nil {
+	if err := routine.RoutineDumpEvents(Resolver{}, source.Catalog, []*catalog.Procedure{consumer}, graph); err != nil {
 		t.Fatal(err)
 	}
 	edges := graph[dump.Event{OID: consumer.Address().ObjectID}]
 	if len(edges) != 1 || edges[0] != (dump.Event{OID: parent.Address().ObjectID}) {
 		t.Fatalf("attached constraint predecessors = %v, want genuine parent", edges)
 	}
-	if _, exists := source.CatalogView.Descriptor(constraint); exists {
+	if _, exists := source.Catalog.Descriptor(constraint); exists {
 		t.Fatal("attached constraint acquired a descriptor")
 	}
 	if consumer.DeclarationDependencies[0] != constraint {
 		t.Fatal("replay changed the retained constraint identity")
 	}
-	if oid, err := (Resolver{}).Predecessor(source.CatalogView, constraint, parent.Address()); err != nil || oid != 0 {
+	if oid, err := (Resolver{}).Predecessor(source.Catalog, constraint, parent.Address()); err != nil || oid != 0 {
 		t.Fatalf("parent self predecessor = %d, %v", oid, err)
 	}
 	column := parent.Address()
 	column.SubID = 1
-	if oid, err := (Resolver{}).Predecessor(source.CatalogView, column, consumer.Address()); err != nil || oid != parent.Address().ObjectID {
+	if oid, err := (Resolver{}).Predecessor(source.Catalog, column, consumer.Address()); err != nil || oid != parent.Address().ObjectID {
 		t.Fatalf("column predecessor = %d, %v", oid, err)
 	}
 	separate := *backing
@@ -63,14 +63,14 @@ func TestRoutineDumpConstraintPredecessor(t *testing.T) {
 	separate.SQLIndex = &definition
 	source.State.SetDescriptor(separate.Address(), &separate)
 	separateGraph := dump.Graph{}
-	if err := routine.RoutineDumpEvents(Resolver{}, source.CatalogView, []*catalog.Procedure{consumer}, separateGraph); err != nil {
+	if err := routine.RoutineDumpEvents(Resolver{}, source.Catalog, []*catalog.Procedure{consumer}, separateGraph); err != nil {
 		t.Fatal(err)
 	}
 	separateEdges := separateGraph[dump.Event{OID: consumer.Address().ObjectID}]
 	if len(separateEdges) != 1 || separateEdges[0] != (dump.Event{OID: backing.Address().ObjectID}) {
 		t.Fatalf("separate constraint predecessors = %v, want supporting index", separateEdges)
 	}
-	if oid, err := (Resolver{}).Predecessor(source.CatalogView, constraint, parent.Address()); err != nil || oid != backing.Address().ObjectID {
+	if oid, err := (Resolver{}).Predecessor(source.Catalog, constraint, parent.Address()); err != nil || oid != backing.Address().ObjectID {
 		t.Fatalf("separate attachment parent predecessor = %d, %v", oid, err)
 	}
 	for _, tc := range []struct {
@@ -95,7 +95,7 @@ func TestRoutineDumpConstraintPredecessor(t *testing.T) {
 			bad.SQLIndex = &badDefinition
 			tc.mutate(&bad)
 			source.State.SetDescriptor(backing.Address(), &bad)
-			if _, err := (Resolver{}).Predecessor(source.CatalogView, constraint, consumer.Address()); err == nil {
+			if _, err := (Resolver{}).Predecessor(source.Catalog, constraint, consumer.Address()); err == nil {
 				t.Fatal("invalid supporting index accepted")
 			}
 			source.State.SetDescriptor(backing.Address(), &separate)
@@ -111,7 +111,7 @@ func TestRoutineDumpConstraintPredecessor(t *testing.T) {
 		bad.Constraints.Unique = append([]catalog.UniqueConstraint(nil), parent.Constraints.Unique...)
 		bad.Constraints.Unique[0].Index = invalid
 		source.State.SetDescriptor(parent.Address(), &bad)
-		if _, err := (Resolver{}).Predecessor(source.CatalogView, constraint, consumer.Address()); !errors.Is(err, ids.ErrCatalogReplaced) {
+		if _, err := (Resolver{}).Predecessor(source.Catalog, constraint, consumer.Address()); !errors.Is(err, ids.ErrCatalogReplaced) {
 			t.Fatalf("invalid backing identity %v: %v, want catalog replacement", invalid, err)
 		}
 		source.State.SetDescriptor(parent.Address(), parent)
@@ -122,14 +122,14 @@ func TestRoutineDumpConstraintPredecessor(t *testing.T) {
 		{ClassID: 2606, ObjectID: constraint.ObjectID, SubID: 1},
 	} {
 		consumer.DeclarationDependencies = []ids.ObjectAddress{invalid}
-		if err := routine.RoutineDumpEvents(Resolver{}, source.CatalogView, []*catalog.Procedure{consumer}, dump.Graph{}); !errors.Is(err, ids.ErrCatalogReplaced) {
+		if err := routine.RoutineDumpEvents(Resolver{}, source.Catalog, []*catalog.Procedure{consumer}, dump.Graph{}); !errors.Is(err, ids.ErrCatalogReplaced) {
 			t.Fatalf("invalid constraint %v: %v, want catalog replacement", invalid, err)
 		}
 	}
 	changed := *parent
 	changed.Constraints.Unique = nil
 	source.State.SetDescriptor(changed.Address(), &changed)
-	if _, err := (Resolver{}).Predecessor(source.CatalogView, constraint, consumer.Address()); !errors.Is(err, ids.ErrCatalogReplaced) {
+	if _, err := (Resolver{}).Predecessor(source.Catalog, constraint, consumer.Address()); !errors.Is(err, ids.ErrCatalogReplaced) {
 		t.Fatalf("retired constraint: %v, want catalog replacement", err)
 	}
 }

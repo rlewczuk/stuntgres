@@ -79,7 +79,7 @@ func VirtualUniqueDefinitionSQL(view catalog.Read, idx *catalog.Relation) (strin
 		if constraint.Index != idx.Address() {
 			continue
 		}
-		text, err := (stored.Deparser{View: view}).UniqueConstraintSQL(table, &constraint)
+		text, err := (stored.Deparser{Catalog: view}).UniqueConstraintSQL(table, &constraint)
 		if err != nil {
 			return "", err
 		}

@@ -118,7 +118,7 @@ func TestPageinspectHashProviderIdentity(t *testing.T) {
 			if err := stored.ValidateInstalledPageinspect(got, view); err != nil {
 				t.Fatal(err)
 			}
-			sql, err := (stored.Deparser{View: view}).SQL(context.Background(), got, stored.DeparseParent{})
+			sql, err := (stored.Deparser{Catalog: view}).SQL(context.Background(), got, stored.DeparseParent{})
 			if err != nil || !strings.Contains(sql, name) || !strings.Contains(sql, "public") {
 				t.Fatal("hash renderer", sql, err)
 			}

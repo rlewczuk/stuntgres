@@ -141,7 +141,7 @@ func TestTimestampSeriesRoutineAuthority(t *testing.T) {
 			}
 			// Rendering/rebinding must preserve the short declaration, not emit a
 			// private synthesized step that changes the original callable identity.
-			text, err := (stored.Deparser{View: e.CatalogRead()}).SQL(context.Background(), node, stored.DeparseParent{})
+			text, err := (stored.Deparser{Catalog: e.CatalogRead()}).SQL(context.Background(), node, stored.DeparseParent{})
 			if err != nil {
 				t.Fatal("render original carrier", err)
 			}

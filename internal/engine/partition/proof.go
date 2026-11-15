@@ -112,7 +112,7 @@ func ConstraintProven(ctx context.Context, input sqltype.InputEnvironment, view 
 		}
 		keys[i] = node
 	}
-	proof := prover{view: view, ctx: ctx, input: input, relation: relation, keys: keys[:len(parent.Partition.Keys)], entries: parent.Partition.Keys}
+	proof := prover{catalog: view, ctx: ctx, input: input, relation: relation, keys: keys[:len(parent.Partition.Keys)], entries: parent.Partition.Keys}
 	goalFor := func(membership *catalog.PartitionMembership, complement bool) (*ProofGoal, bool) {
 		if membership.Strategy == parser.PartitionList {
 			goal := &ProofGoal{Op: "false"}
@@ -162,7 +162,7 @@ func ConstraintProven(ctx context.Context, input sqltype.InputEnvironment, view 
 }
 
 type prover struct {
-	view     catalog.Read
+	catalog  catalog.Read
 	ctx      context.Context
 	input    sqltype.InputEnvironment
 	relation *catalog.Relation

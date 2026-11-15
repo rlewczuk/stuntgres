@@ -61,7 +61,7 @@ func TestDeparseConstraintsLiteralTypes(t *testing.T) {
 			}
 			node := plan.LiteralExpr{Info: expr.Info{Usage: typ.Usage()}, Value: value}
 			for _, pretty := range []bool{false, true} {
-				got, err := (stored.Deparser{View: view, Pretty: pretty}).SQL(context.Background(), node, stored.DeparseParent{})
+				got, err := (stored.Deparser{Catalog: view, Pretty: pretty}).SQL(context.Background(), node, stored.DeparseParent{})
 				want := tc.compact
 				if pretty {
 					want = tc.pretty
@@ -70,7 +70,7 @@ func TestDeparseConstraintsLiteralTypes(t *testing.T) {
 					t.Fatalf("got %q, %v; want %q", got, err, want)
 				}
 				node.Value = sqltype.Null(typ)
-				got, err = (stored.Deparser{View: view, Pretty: pretty}).SQL(context.Background(), node, stored.DeparseParent{})
+				got, err = (stored.Deparser{Catalog: view, Pretty: pretty}).SQL(context.Background(), node, stored.DeparseParent{})
 				declaration, err2 := analyze.PGType(typ.Usage())
 				if err != nil || err2 != nil || got != "NULL::"+declaration {
 					t.Fatal(got, err, err2)
@@ -126,7 +126,7 @@ func TestDeparseConstraintsTypmodsAndLiteralVariants(t *testing.T) {
 			}
 			node := plan.LiteralExpr{Info: expr.Info{Usage: u}, Value: value}
 			for _, pretty := range []bool{false, true} {
-				got, err := (stored.Deparser{View: view, Pretty: pretty}).SQL(context.Background(), node, stored.DeparseParent{})
+				got, err := (stored.Deparser{Catalog: view, Pretty: pretty}).SQL(context.Background(), node, stored.DeparseParent{})
 				if err != nil || got != tc.expected {
 					t.Fatal(got, err, tc.expected)
 				}

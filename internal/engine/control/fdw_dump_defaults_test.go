@@ -27,10 +27,10 @@ func TestFDWDumpDeferredDefaults(t *testing.T) {
 			}
 			t.Run(name, func(t *testing.T) {
 				source, _, server, _ := fdwUnitSource()
-				owner := *source.CatalogView.Owner()
+				owner := *source.Catalog.Owner()
 				owner.Domain = new(ids.Domain)
-				source.CatalogView = catalog.NewRead(&owner, source.State)
-				source.OriginalCatalog = source.CatalogView
+				source.Catalog = catalog.NewRead(&owner, source.State)
+				source.OriginalCatalog = source.Catalog
 				var regclass, boolean, integer *sqltype.Descriptor
 				var types []*sqltype.Descriptor
 				for _, typ := range sqltype.Builtins() {
@@ -84,7 +84,7 @@ func TestFDWDumpDeferredDefaults(t *testing.T) {
 					source.State.SetDescriptor(relation.Address(), relation)
 					source.State.BindName(catalog.DescriptorNameKey(relation), relation.Address())
 				}
-				capture := &Capture{CatalogView: source.CatalogView, OriginalCatalog: source.OriginalCatalog, DomainRoles: source.DomainRoles, Graph: make(dump.Graph), DeferDefaults: alreadyDeferred}
+				capture := &Capture{Catalog: source.Catalog, OriginalCatalog: source.OriginalCatalog, DomainRoles: source.DomainRoles, Graph: make(dump.Graph), DeferDefaults: alreadyDeferred}
 				collection := &dumpCollection{Capture: capture, source: source}
 				if err := collectForeignRelationDump(context.Background(), collection, consumer.Address(), consumer, relationDumpContext{}); err != nil {
 					t.Fatal(err)
@@ -109,9 +109,13 @@ func TestFDWDumpDeferredDefaults(t *testing.T) {
 						inlineDefaults = 1
 					}
 					script := &dumpScript{Capture: capture}
-					if err := script.prepareAttributeHistory(); err != nil { t.Fatal(err) }
+					if err := script.prepareAttributeHistory(); err != nil {
+						t.Fatal(err)
+					}
 					declaration, err := script.foreignTableDeclaration(context.Background(), consumer.Address().ObjectID)
-					if err != nil { t.Fatal(err) }
+					if err != nil {
+						t.Fatal(err)
+					}
 					if strings.Count(declaration, " DEFAULT ") != inlineDefaults {
 						t.Fatal("eligible omission changed an inline default or left an eligible default inline")
 					}
@@ -167,7 +171,7 @@ func TestFDWDumpTypeAssociations(t *testing.T) {
 			}
 			catalog.InstallBuiltinTypes(source.State, []*sqltype.Descriptor{boolean}, source.Bootstrap)
 			if mismatched {
-				descriptor, ok := source.CatalogView.Descriptor(fdwUnitAddress(ids.TypeClassID, ids.OID(sqltype.Bool)))
+				descriptor, ok := source.Catalog.Descriptor(fdwUnitAddress(ids.TypeClassID, ids.OID(sqltype.Bool)))
 				if !ok {
 					t.Fatal("missing installed boolean")
 				}

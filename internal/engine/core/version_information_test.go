@@ -117,7 +117,7 @@ func TestVersionInformationRemap(t *testing.T) {
 		if err != nil || text != want {
 			t.Fatal(text, err)
 		}
-		text, err = (stored.Deparser{View: target.CatalogRead()}).SQL(ctx, copy, stored.DeparseParent{})
+		text, err = (stored.Deparser{Catalog: target.CatalogRead()}).SQL(ctx, copy, stored.DeparseParent{})
 		if err != nil || text != want {
 			t.Fatal(text, err)
 		}

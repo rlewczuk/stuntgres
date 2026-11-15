@@ -6,7 +6,7 @@ import (
 )
 
 func (r *dependCollector) add(dependent, referenced ids.ObjectAddress, flavor byte) {
-	if referenced.ObjectID != 0 && !r.runtime.Pinned(r.view, referenced) {
+	if referenced.ObjectID != 0 && !r.runtime.Pinned(r.catalog, referenced) {
 		r.edges = append(r.edges, DependEdge{dependent, referenced, flavor})
 	}
 }
@@ -17,7 +17,7 @@ func (r *dependCollector) attribute(relation ids.ObjectAddress, sub int32) ids.O
 }
 
 func (r *dependCollector) expression(owner ids.ObjectAddress, expr expr.Expr, parent ids.ObjectAddress, localFlavor byte) error {
-	refs, err := r.runtime.ExpressionReferences(r.ctx, r.view, expr)
+	refs, err := r.runtime.ExpressionReferences(r.ctx, r.catalog, expr)
 	if err != nil {
 		return err
 	}

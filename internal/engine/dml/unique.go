@@ -129,7 +129,7 @@ type uniqueConflict struct {
 	Key           []sqltype.Value
 	Existing      []sqltype.Value
 	Auth          access.View
-	View          catalog.Read
+	Catalog       catalog.Read
 	Schema        string
 	Row           storage.RowVersion
 	Committed     bool
@@ -145,9 +145,9 @@ func (c *uniqueConflict) Diagnostic(h Host, ref ids.ObjectRef) error {
 	}
 	_, output := h.Environments()
 	if c.Index.SQLIndex.IsExclusion() {
-		return index.ExclusionDiagnostic(h.Context(), c.Parent, c.Index, c.Key, c.Existing, c.Schema, output, allowed, false, c.View)
+		return index.ExclusionDiagnostic(h.Context(), c.Parent, c.Index, c.Key, c.Existing, c.Schema, output, allowed, false, c.Catalog)
 	}
-	return index.UniqueDiagnostic(h.Context(), c.Parent, c.Index, c.Key, c.Schema, output, allowed, false, c.View)
+	return index.UniqueDiagnostic(h.Context(), c.Parent, c.Index, c.Key, c.Schema, output, allowed, false, c.Catalog)
 }
 
 // CheckUniqueRow probes candidate against ref's unique and exclusion indexes
@@ -262,7 +262,7 @@ retry:
 			goto retry
 		}
 		parent, idx = probe.Parent, probe.Index
-		current, root, versions := probe.View, probe.Root, probe.Versions
+		current, root, versions := probe.Catalog, probe.Root, probe.Versions
 		if check := c.InsertConflict; check != nil {
 			if err := h.CheckWriteBinding(probe.Authority, BindingForConflict(ref, parent, check)); err != nil {
 				return uniqueConflict{}, err
@@ -271,7 +271,7 @@ retry:
 		if root == nil {
 			return uniqueConflict{}, errors.New("stuntgres: ready unique index root is missing")
 		}
-		outcome := uniqueConflict{Parent: parent, Index: idx, Key: key, Auth: probe.Authority, View: current, Schema: probe.Schema}
+		outcome := uniqueConflict{Parent: parent, Index: idx, Key: key, Auth: probe.Authority, Catalog: current, Schema: probe.Schema}
 		lo, err := index.UniqueRootStart(ctx, &bound.Ordering, root.Entries, key)
 		if err != nil {
 			return uniqueConflict{}, err

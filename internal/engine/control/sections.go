@@ -234,23 +234,23 @@ func emitDumpMaterializedSnapshots(ctx context.Context, s *dumpScript, w *dumpWr
 }
 
 func emitDumpPolicies(_ context.Context, s *dumpScript, w *dumpWriter) error {
-	return emitDumpGroups(s.CatalogView, w, s.policyGroups)
+	return emitDumpGroups(s.Catalog, w, s.policyGroups)
 }
 
 func emitDumpRowSecurity(_ context.Context, s *dumpScript, w *dumpWriter) error {
-	return emitDumpGroups(s.CatalogView, w, s.securityGroups)
+	return emitDumpGroups(s.Catalog, w, s.securityGroups)
 }
 
 // emitDumpRules writes user rules post-data: importing ordinary INSERT rows
 // must not rewrite fixture data before every relation and original stored
 // row exists.
 func emitDumpRules(_ context.Context, s *dumpScript, w *dumpWriter) error {
-	return emitDumpGroups(s.CatalogView, w, s.ruleGroups)
+	return emitDumpGroups(s.Catalog, w, s.ruleGroups)
 }
 
 // Trigger definitions follow saved data so Restore never transforms rows twice.
 func emitDumpTriggers(_ context.Context, s *dumpScript, w *dumpWriter) error {
-	return emitDumpGroups(s.CatalogView, w, s.triggerGroups)
+	return emitDumpGroups(s.Catalog, w, s.triggerGroups)
 }
 
 func emitDumpForeignDefaults(_ context.Context, s *dumpScript, w *dumpWriter) error {
@@ -309,7 +309,7 @@ func emitDumpAttributeRanks(_ context.Context, s *dumpScript, w *dumpWriter) err
 				}
 				rankAuthority = true
 			}
-			qualified := catalog.QuoteIdentifier(s.CatalogView.Get(table.Descriptor.Namespace()).Name()) + "." + catalog.QuoteIdentifier(table.Name)
+			qualified := catalog.QuoteIdentifier(s.Catalog.Get(table.Descriptor.Namespace()).Name()) + "." + catalog.QuoteIdentifier(table.Name)
 			if err := w.emit(fmt.Sprintf("UPDATE pg_catalog.pg_attribute SET attndims=%d WHERE attrelid=%s::regclass AND attname=%s;\n", column.DeclaredDimensions, dump.CommentLiteral(qualified), dump.CommentLiteral(column.Name))); err != nil {
 				return err
 			}
@@ -344,7 +344,7 @@ func emitDumpRawCodecCompletion(_ context.Context, s *dumpScript, w *dumpWriter)
 	if !s.rawFloat4 || !s.rawHelper {
 		return nil
 	}
-	final, exists := s.CatalogView.Cast(sqltype.Xid, sqltype.Float4)
+	final, exists := s.Catalog.Cast(sqltype.Xid, sqltype.Float4)
 	if err := w.forceOwner("postgres"); err != nil {
 		return err
 	}

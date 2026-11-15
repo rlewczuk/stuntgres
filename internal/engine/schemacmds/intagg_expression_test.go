@@ -265,7 +265,7 @@ func TestIntaggIdentityRemap(t *testing.T) {
 	if n.Ref != ref(enum.Ref) || !exec.SameRoutineDeclaration(next.MustProcedure(n.Ref.Address), n.Procedure) || n.Procedure.Revision() != enum.Procedure.Revision() {
 		t.Fatal("enum remap authority", n.Ref)
 	}
-	text, err := (stored.Deparser{View: view}).SQL(context.Background(), n, stored.DeparseParent{})
+	text, err := (stored.Deparser{Catalog: view}).SQL(context.Background(), n, stored.DeparseParent{})
 	if err != nil || !strings.Contains(text, "int_array_enum") || strings.Contains(text, "unnest") {
 		t.Fatal("wrapper renderer", text, err)
 	}
@@ -283,7 +283,7 @@ func TestIntaggIdentityRemap(t *testing.T) {
 			generation := *n.ResultUsage().Type
 			bad.Usage.Type = &generation
 		}
-		if _, err := (stored.Deparser{View: view}).SQL(context.Background(), bad, stored.DeparseParent{}); err == nil {
+		if _, err := (stored.Deparser{Catalog: view}).SQL(context.Background(), bad, stored.DeparseParent{}); err == nil {
 			t.Fatal("incoherent original enum capture accepted", kind)
 		}
 	}

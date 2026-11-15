@@ -149,7 +149,7 @@ func TestConnectbyCompletionRebuildAndRemap(t *testing.T) {
 		if &m.Args[0] == &n.Args[0] {
 			t.Fatal("remap borrowed mutable operand storage")
 		}
-		text, err := (stored.Deparser{View: destination}).SQL(context.Background(), m, stored.DeparseParent{})
+		text, err := (stored.Deparser{Catalog: destination}).SQL(context.Background(), m, stored.DeparseParent{})
 		if err != nil || !strings.Contains(text, "connectby") {
 			t.Fatal("remapped rendering", text, err)
 		}

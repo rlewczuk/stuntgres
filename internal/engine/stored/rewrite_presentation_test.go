@@ -18,7 +18,7 @@ func TestRewriteRoutineIdentityPresentation(t *testing.T) {
 	read.State().BindName(catalog.DescriptorNameKey(function), function.Address())
 	check := func(path []ids.ObjectAddress, want string) {
 		t.Helper()
-		got, err := (Deparser{View: read, Path: path}).sqlRoutineName(function)
+		got, err := (Deparser{Catalog: read, Path: path}).sqlRoutineName(function)
 		if err != nil || got != want {
 			t.Fatalf("routine name = %q, %v; want %q", got, err, want)
 		}
@@ -32,7 +32,7 @@ func TestRewriteRoutineIdentityPresentation(t *testing.T) {
 	current.ObjectName = "tf_now"
 	next.SetDescriptor(current.Address(), &current)
 	next.BindName(catalog.DescriptorNameKey(&current), current.Address())
-	got, err := (Deparser{View: read.WithState(next), Path: []ids.ObjectAddress{pg.Address()}}).sqlRoutineName(&current)
+	got, err := (Deparser{Catalog: read.WithState(next), Path: []ids.ObjectAddress{pg.Address()}}).sqlRoutineName(&current)
 	if err != nil || got != "capture.tf_now" {
 		t.Fatal("current routine identity", got, err)
 	}
@@ -44,7 +44,7 @@ func TestRewriteRoutineIdentityPresentation(t *testing.T) {
 	}
 	fact := catalog.ForeignKeyTriggerFact{Relation: target.Address(), Name: "ri"}
 	attributes := catalog.ForeignKeyTriggerAttributes{Opposite: target.Address(), Function: 1644, Flags: 5}
-	text, err := ForeignKeyTriggerDefinitionSQL(context.Background(), fact, attributes, Deparser{View: read, Path: []ids.ObjectAddress{pg.Address()}})
+	text, err := ForeignKeyTriggerDefinitionSQL(context.Background(), fact, attributes, Deparser{Catalog: read, Path: []ids.ObjectAddress{pg.Address()}})
 	want := "CREATE CONSTRAINT TRIGGER ri AFTER INSERT ON capture.target FROM capture.target NOT DEFERRABLE INITIALLY IMMEDIATE FOR EACH ROW EXECUTE FUNCTION \"RI_FKey_check_ins\"()"
 	if err != nil || text != want {
 		t.Fatalf("metadata-only RI definition = %q, %v; want %q", text, err, want)
@@ -114,7 +114,7 @@ func TestRewriteSelectSourceTemporaryNaming(t *testing.T) {
 func TestDeparseTypeGrammarSpelling(t *testing.T) {
 	read, _, _, _ := routineCaptureFixture(t)
 	for _, tc := range []struct {
-		id              sqltype.ID
+		id               sqltype.ID
 		ordinary, quoted string
 	}{
 		{sqltype.JSON, "json", "json"},
@@ -128,7 +128,7 @@ func TestDeparseTypeGrammarSpelling(t *testing.T) {
 			t.Fatal("missing fixture type", tc.id)
 		}
 		for _, quoteAll := range []bool{false, true} {
-			renderer := Deparser{View: read}
+			renderer := Deparser{Catalog: read}
 			renderer.Output.QuoteAllIdentifiers = quoteAll
 			want := tc.ordinary
 			if quoteAll {

@@ -14,7 +14,7 @@ import (
 // not an alternate execution catalog. Its observations protect physical work
 // against callback-private successors while the journal retains commit fences.
 type AlterMetadataPhase struct {
-	View    catalog.Read
+	Catalog catalog.Read
 	indexes map[ids.ObjectAddress][]*catalog.Relation
 	Targets map[ids.ObjectAddress]bool
 	final   map[ids.ObjectAddress]catalog.Descriptor
@@ -55,9 +55,9 @@ func (e *Engine) PublishAlterMetadata(scope *StatementScope, stage *CatalogStage
 	if err != nil {
 		return AlterMetadataPhase{}, err
 	}
-	phase := AlterMetadataPhase{View: auth.Catalog, Targets: parents, final: make(map[ids.ObjectAddress]catalog.Descriptor), sources: sources}
+	phase := AlterMetadataPhase{Catalog: auth.Catalog, Targets: parents, final: make(map[ids.ObjectAddress]catalog.Descriptor), sources: sources}
 	phase.Record(stage)
-	for _, d := range phase.View.Descriptors() {
+	for _, d := range phase.Catalog.Descriptors() {
 		idx, ok := d.(*catalog.Relation)
 		if !ok || idx.SQLIndex == nil || !parents[idx.SQLIndex.Parent] {
 			continue
@@ -97,30 +97,30 @@ func (e *Engine) PublishAlterMetadata(scope *StatementScope, stage *CatalogStage
 }
 
 func (e *Engine) AlterPhysicalProofLocked(phase AlterMetadataPhase, current catalog.Read, parent ids.ObjectAddress) error {
-	if current.Epoch() != phase.View.Epoch() {
+	if current.Epoch() != phase.Catalog.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
-	expected, ok := phase.View.Relation(parent)
+	expected, ok := phase.Catalog.Relation(parent)
 	if !ok || current.Get(parent) != expected {
 		return catalog.Conflict{}
 	}
-	if current.State() == phase.View.State() {
+	if current.State() == phase.Catalog.State() {
 		return nil
 	}
 	provider := func(a ids.ObjectAddress) error {
-		if current.Get(a) != phase.View.Get(a) {
+		if current.Get(a) != phase.Catalog.Get(a) {
 			return catalog.Conflict{}
 		}
 		return nil
 	}
-	if err := visitDefinitionProviders(phase.View, expected, provider); err != nil {
+	if err := visitDefinitionProviders(phase.Catalog, expected, provider); err != nil {
 		return err
 	}
 	for _, idx := range phase.indexes[parent] {
 		if current.Get(idx.Address()) != idx {
 			return catalog.Conflict{}
 		}
-		if err := visitDefinitionProviders(phase.View, idx, provider); err != nil {
+		if err := visitDefinitionProviders(phase.Catalog, idx, provider); err != nil {
 			return err
 		}
 	}
@@ -130,7 +130,7 @@ func (e *Engine) AlterPhysicalProofLocked(phase AlterMetadataPhase, current cata
 		if !ok || idx.SQLIndex == nil || idx.SQLIndex.Parent != parent {
 			continue
 		}
-		if phase.View.Get(idx.Address()) != idx {
+		if phase.Catalog.Get(idx.Address()) != idx {
 			return catalog.Conflict{}
 		}
 		count++

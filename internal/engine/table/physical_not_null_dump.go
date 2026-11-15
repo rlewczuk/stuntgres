@@ -80,7 +80,7 @@ func (t *DumpRelation) EmitPhysicalNotNull(view catalog.Read, emit func(string) 
 		if index.PartitionReplaySeparateConstraint(view, idx) {
 			continue
 		}
-		text, err := (stored.Deparser{View: view}).UniqueConstraintSQL(t.Descriptor, primary)
+		text, err := (stored.Deparser{Catalog: view}).UniqueConstraintSQL(t.Descriptor, primary)
 		if err != nil {
 			return err
 		}

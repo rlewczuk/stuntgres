@@ -203,7 +203,7 @@ func (state *InsertState) MissingPartition(ctx context.Context, parent *catalog.
 		}
 	}
 	var names, values strings.Builder
-	renderer := stored.Deparser{View: state.Catalog, Relation: parent, Output: output}
+	renderer := stored.Deparser{Catalog: state.Catalog, Relation: parent, Output: output}
 	for i, entry := range parent.Partition.Keys {
 		if i != 0 {
 			names.WriteString(", ")

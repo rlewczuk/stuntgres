@@ -231,7 +231,7 @@ func TestXML2XPathTableStoredIdentity(t *testing.T) {
 	if err := stored.ValidateInstalledXML2XPathTable(m, view); err != nil {
 		t.Fatal("detached/headerless original identity", err)
 	}
-	text, err := (stored.Deparser{View: view}).SQL(context.Background(), m, stored.DeparseParent{})
+	text, err := (stored.Deparser{Catalog: view}).SQL(context.Background(), m, stored.DeparseParent{})
 	if err != nil || !strings.Contains(text, "xt_current_table") || strings.Contains(text, "xpath_table(") {
 		t.Fatal("current-name renderer", text, err)
 	}

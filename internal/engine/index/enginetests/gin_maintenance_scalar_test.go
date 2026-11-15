@@ -202,8 +202,8 @@ func TestGINMaintenanceScalarRemint(t *testing.T) {
 			if err != nil || bound != emptyIndex.SQLIndex.Keys[0].Class || bound != empty.Gin.Columns[0].Binding.Class || len(empty.Entries) != 0 || len(empty.Gin.Pending) != 0 || !index.ConstructionMatches(empty, emptyIndex) {
 				t.Fatal("empty scalar remint omitted destination descriptor or root capture", err)
 			}
-			maintenance := &index.GinMaintenance{Context: context.Background(), Index: idx, CommittedIndex: idx, Store: store, View: view, TargetView: view, Roots: target.Storage.IndexRoots, Stores: target.Storage.Relations}
-			authority := maintenance.CaptureAuthority(index.GinMaintenanceAuthority{View: view, Index: idx, Parent: parent})
+			maintenance := &index.GinMaintenance{Context: context.Background(), Index: idx, CommittedIndex: idx, Store: store, Catalog: view, TargetCatalog: view, Roots: target.Storage.IndexRoots, Stores: target.Storage.Relations}
+			authority := maintenance.CaptureAuthority(index.GinMaintenanceAuthority{Catalog: view, Index: idx, Parent: parent})
 			if err := maintenance.Authorize(authority); err != nil {
 				t.Fatal("actual restored owner cannot authenticate its exact descriptor", err)
 			}

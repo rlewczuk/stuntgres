@@ -31,7 +31,7 @@ func sameInheritedCheck(ctx context.Context, mapped, child expr.Expr, d *catalog
 	if SameInheritedExpression(mapped, child, d, v) {
 		return true, nil
 	}
-	renderer := stored.Deparser{View: v, Relation: d}
+	renderer := stored.Deparser{Catalog: v, Relation: d}
 	left, err := renderer.SQL(ctx, mapped, stored.DeparseParent{})
 	if err != nil {
 		return false, err

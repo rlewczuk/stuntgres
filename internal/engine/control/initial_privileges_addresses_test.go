@@ -54,7 +54,7 @@ func TestPGInitPrivsRemapTemporary(t *testing.T) {
 	temporaryRecord := &catalog.InitialPrivilegeRecord{PrivType: 'e', ACL: acl}
 	persistentRecord := &catalog.InitialPrivilegeRecord{PrivType: 'i', ACL: acl}
 	source.State.SetInitialPrivileges(map[ids.ObjectAddress]*catalog.InitialPrivilegeRecord{namespace.Address(): temporaryRecord, wrapper.Address(): persistentRecord})
-	portable, err := PersistentReplacementCatalog(source.CatalogView)
+	portable, err := PersistentReplacementCatalog(source.Catalog)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,13 +63,13 @@ func TestPGInitPrivsRemapTemporary(t *testing.T) {
 	}
 	next := catalog.CloneState(portable.State())
 	next.SetDescriptor(namespace.Address(), namespace)
-	if err := RetainTemporaryInitialPrivileges(source.CatalogView, next, map[ids.ObjectAddress]catalog.Descriptor{namespace.Address(): namespace}); err != nil {
+	if err := RetainTemporaryInitialPrivileges(source.Catalog, next, map[ids.ObjectAddress]catalog.Descriptor{namespace.Address(): namespace}); err != nil {
 		t.Fatal(err)
 	}
 	if next.InitialPrivilege(namespace.Address()) != temporaryRecord || portable.State().InitialPrivilege(namespace.Address()) != nil {
 		t.Fatal("destination TEMP history not retained immutably")
 	}
-	if err := RetainTemporaryInitialPrivileges(source.CatalogView, next, map[ids.ObjectAddress]catalog.Descriptor{namespace.Address(): namespace}); err == nil {
+	if err := RetainTemporaryInitialPrivileges(source.Catalog, next, map[ids.ObjectAddress]catalog.Descriptor{namespace.Address(): namespace}); err == nil {
 		t.Fatal("conflicting imported history accepted at TEMP address")
 	}
 }

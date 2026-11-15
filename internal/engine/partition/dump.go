@@ -316,7 +316,7 @@ func ChildSQL(ctx context.Context, catalogView catalog.Read, d *catalog.Relation
 		if index.PartitionReplaySeparateConstraint(catalogView, idx) {
 			continue
 		}
-		definition, err := (stored.Deparser{View: catalogView}).UniqueConstraintSQL(d, &constraint)
+		definition, err := (stored.Deparser{Catalog: catalogView}).UniqueConstraintSQL(d, &constraint)
 		if err != nil {
 			return "", err
 		}
