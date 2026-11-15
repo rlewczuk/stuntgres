@@ -95,11 +95,8 @@ type Host interface {
 
 	// Authenticated installed ISN invocation/input lifecycle.
 	InitializeIsn() error
-	InvokeIsnWeak(bool, bool, *sqltype.Descriptor) (sqltype.Value, error)
-	// Reached pg_trgm C initialization and live typed effective thresholds.
+	// Reached pg_trgm C initialization.
 	InitializePgTrgm() error
-	PgTrgmThreshold(string) (float64, error)
-	PgTrgmSetLimit(sqltype.Value) (float64, error)
 	// FunctionHost returns the value host-backed function nodes assert to
 	// their declared Runtime: a pointer conversion, never an allocation or
 	// nil. Detached expr.Context.FunctionHost lookup returns nil instead.

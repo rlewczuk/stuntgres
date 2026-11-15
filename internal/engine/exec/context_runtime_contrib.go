@@ -1,7 +1,6 @@
 package exec
 
 import (
-	"errors"
 	"fmt"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
@@ -9,14 +8,6 @@ import (
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
-
-func (c *Context) InvokeIsnWeak(on, set bool, result *sqltype.Descriptor) (sqltype.Value, error) {
-	host := c.LiveHost()
-	if host == nil {
-		return sqltype.Value{}, errors.New("stuntgres: ISN weak call lacks statement authority")
-	}
-	return host.InvokeIsnWeak(on, set, result)
-}
 
 // OpenExtensionPaths lists every ordered version pair of the named extension
 // with its update path (NULL when no path exists).

@@ -54,7 +54,7 @@ func (h *statementHost) InitializePgTrgm() error {
 	return err
 }
 
-func (h *statementHost) PgTrgmThreshold(name string) (float64, error) {
+func (h *functionHost) PgTrgmThreshold(name string) (float64, error) {
 	scope := h.scope()
 	op, e := scope.Op, scope.Engine()
 	e.Mu.Lock()
@@ -76,7 +76,7 @@ func (h *statementHost) PgTrgmThreshold(name string) (float64, error) {
 // PgTrgmSetLimit is the released float4-output/session-SET path. The demanded
 // operand has finished before entry; capture precision from its live owner,
 // never from the statement's admitted presentation snapshot.
-func (h *statementHost) PgTrgmSetLimit(value sqltype.Value) (float64, error) {
+func (h *functionHost) PgTrgmSetLimit(value sqltype.Value) (float64, error) {
 	scope := h.scope()
 	op, e := scope.Op, scope.Engine()
 	e.Mu.Lock()

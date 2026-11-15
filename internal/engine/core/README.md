@@ -63,7 +63,8 @@ ownership rather than importing sessions, handles or runtime monitoring history.
   `functions.GenericFileReadRuntime`, `functions.GenericFileTmpdirRuntime`,
   `functions.PgrowlocksRuntime`, `functions.ConnectbyRuntime`,
   `functions.TablefuncCrosstabRuntime`, `functions.VerifyHeapamRuntime`,
-  `functions.XML2XPathTableRuntime`.
+  `functions.XML2XPathTableRuntime`, `functions.IsnRuntime`,
+  `functions.PgTrgmRuntime`.
 - `contribHost`: `exec.ContribRuntime`.
 - `statisticsSnapshotHost`: `stats.SnapshotHost`.
 - `statisticsSnapshotBindingHost`: `analyze.Host`.

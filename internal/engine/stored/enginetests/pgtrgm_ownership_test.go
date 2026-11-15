@@ -288,6 +288,18 @@ type pgTrgmLeafContext struct {
 	trace        *[]string
 }
 
+// FunctionHost makes the leaf context its own pg_trgm runtime.
+func (c *pgTrgmLeafContext) FunctionHost() any { return c }
+
+// PgTrgmSetLimit is not substituted: it reaches the statement's function host.
+func (c *pgTrgmLeafContext) PgTrgmSetLimit(value sqltype.Value) (float64, error) {
+	runtime, ok := c.Context.FunctionHost().(functions.PgTrgmRuntime)
+	if !ok {
+		return 0, errors.New("stuntgres: pg_trgm setter lacks statement authority")
+	}
+	return runtime.PgTrgmSetLimit(value)
+}
+
 func (c *pgTrgmLeafContext) PgTrgmThreshold(string) (float64, error) {
 	if c.trace != nil {
 		*c.trace = append(*c.trace, "threshold")

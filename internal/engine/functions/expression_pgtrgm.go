@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"errors"
 	"fmt"
 
 	"stuntgres/internal/engine/expr"
@@ -160,14 +161,17 @@ func (e PgTrgm) Eval(c expr.Context) (sqltype.Value, error) {
 	defer body.Leave()
 	member := PgTrgmMembers[e.Member]
 	if member.Operation == pgTrgmSetLimit || member.Operation == pgTrgmShowLimit {
-		runtime, ok := c.(PgTrgmRuntime)
-		if !ok {
-			return sqltype.Value{}, fmt.Errorf("stuntgres: pg_trgm lacks live settings authority")
-		}
+		runtime, _ := c.FunctionHost().(PgTrgmRuntime)
 		var threshold float64
 		if member.Operation == pgTrgmSetLimit {
+			if runtime == nil {
+				return sqltype.Value{}, errors.New("stuntgres: pg_trgm setter lacks statement authority")
+			}
 			threshold, err = runtime.PgTrgmSetLimit(values[0])
 		} else {
+			if runtime == nil {
+				return sqltype.Value{}, errors.New("stuntgres: pg_trgm threshold lacks statement authority")
+			}
 			threshold, err = runtime.PgTrgmThreshold("pg_trgm.similarity_threshold")
 		}
 		if err != nil {
@@ -203,9 +207,9 @@ func (e PgTrgm) Eval(c expr.Context) (sqltype.Value, error) {
 	}
 	var threshold float64
 	if member.Threshold != "" {
-		runtime, ok := c.(PgTrgmRuntime)
+		runtime, ok := c.FunctionHost().(PgTrgmRuntime)
 		if !ok {
-			return sqltype.Value{}, fmt.Errorf("stuntgres: pg_trgm lacks live settings authority")
+			return sqltype.Value{}, errors.New("stuntgres: pg_trgm threshold lacks statement authority")
 		}
 		threshold, err = runtime.PgTrgmThreshold(member.Threshold)
 		if err != nil {

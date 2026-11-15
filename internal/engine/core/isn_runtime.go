@@ -43,11 +43,11 @@ func (h *statementHost) InitializeIsn() error {
 	return nil
 }
 
-func (h *statementHost) InvokeIsnWeak(on, set bool, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) InvokeIsnWeak(on, set bool, result *sqltype.Descriptor) (sqltype.Value, error) {
 	if result == nil || result.ID() != sqltype.Bool {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid ISN weak result")
 	}
-	if err := h.InitializeIsn(); err != nil {
+	if err := h.host().InitializeIsn(); err != nil {
 		return sqltype.Value{}, err
 	}
 	s := h.scope()

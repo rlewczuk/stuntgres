@@ -84,6 +84,8 @@ var (
 	_ functions.TablefuncCrosstabRuntime       = (*functionHost)(nil)
 	_ functions.VerifyHeapamRuntime            = (*functionHost)(nil)
 	_ functions.XML2XPathTableRuntime          = (*functionHost)(nil)
+	_ functions.IsnRuntime                     = (*functionHost)(nil)
+	_ functions.PgTrgmRuntime                  = (*functionHost)(nil)
 )
 
 // host is the statement host behind a group, for the shared host methods
