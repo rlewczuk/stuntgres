@@ -30,7 +30,8 @@ atomically.
 | **committed** | Reachable from the engine's current roots; visible to new statements subject to snapshot rules. |
 | **private** | Built by one statement or transaction and not yet published. Nobody else can see it. |
 | **capture** | An immutable record of facts taken at one moment, usually under `Engine.Mu`, so that later work can run without the lock. A capture borrows roots; it copies nothing mutable and grants no right to write. |
-| **view** (unqualified: avoid) | See [reserved senses](#words-with-a-reserved-sense). A paired catalog-and-role capture is an **authorization view**; a relation-version capture is a **data view**. |
+| **catalog read** | An immutable capture of one catalog `State` together with its catalog owner (`catalog.Read`). Every catalog lookup goes through one. Identifiers call it `catalog` or `read`, never `view`. |
+| **view** (unqualified: avoid) | See [reserved senses](#words-with-a-reserved-sense). A paired catalog-and-role capture is an **authorization view** (`access.View`, `core.AuthorizationView`); a relation-version capture is a **data view** (`visibility.View`). A `catalog.Read` is a **catalog read**, not a view. |
 | **stage** | The private set of changes one statement accumulates before publishing. `CatalogStage` holds catalog changes; `WriteStage` holds row changes. A stage is discarded on failure and never partially published. |
 | **candidate** | One proposed replacement value inside a stage: a new descriptor, role graph or storage root, together with the predecessor it expects to replace. |
 | **journal** | A transaction's ordered record of its private changes and fences, kept so that savepoints can roll back and commit can publish. |
@@ -42,7 +43,7 @@ atomically.
 | **generation** | The version of a shared shape that stored expressions are tagged with: a type's representation, an enum's labels, an index layout. Changing the shape creates a new generation, and stored expressions are **retagged** to it. |
 | **incarnation** | One lifetime of a named thing. Dropping and recreating a database, or rewriting a table's storage, gives a new incarnation under the same name. |
 | **lineage** | The recorded ancestry of physical data across rewrites: which storage a copy was made from. Used to decide whether an earlier observation still applies. |
-| **provenance** | Which engine, epoch and owner a value was minted by. Two values with equal numbers but different provenance are different; provenance is checked before any other test. |
+| **provenance** | Which engine, epoch and catalog owner a value was minted by. Two values with equal numbers but different provenance are different; provenance is checked before any other test. |
 | **backing** | The immutable memory behind a value (a slice, a map, a row payload). "Shares backing" means no copy was made. |
 | **retire** | End the life of an object or resource for good: its identity is never reused. Not a synonym for SQL `DROP`, which is the statement; a drop retires the objects it removes. |
 | **replacement** | Swapping the whole catalog during Reset or Restore. Distinct from publishing an ordinary change. |
@@ -75,7 +76,7 @@ atomically.
 | **checkpoint** | The saved statement state that a PL/pgSQL exception block restores on error. Not related to the SQL `CHECKPOINT` command. It holds one copy of the pending state. |
 | **effect** | Work a statement queues for later in the same command or transaction: AFTER triggers, deferred constraints, notifications. |
 | **slot** | A field that holds one feature's state inside a shared struct without the struct knowing its type. The feature stores and recovers it through one checked helper; nil means absent. |
-| **two-phase** | `PREPARE TRANSACTION` and its commit or rollback. Never called "prepared" (see reserved senses). |
+| **two-phase** | `PREPARE TRANSACTION` and its commit or rollback, and every state kept for it (`TwoPhaseTransaction`, the lock manager's and the serializable registry's `TwoPhase` flags). Never called "prepared" (see reserved senses). |
 
 ## Identity and authority
 
@@ -89,7 +90,8 @@ atomically.
 | **authority** | The right to perform an action, carried as an opaque value that only its issuer can interpret. Names, OIDs and equal-looking values never confer authority. |
 | **authorization view** | An immutable paired capture of catalog and role state plus the current, session and authenticated role (`access.View`). All privilege checks consume one. |
 | **object owner** | The role that owns a catalog object, in the PostgreSQL sense. |
-| **holder** | The component responsible for a resource's lifetime, when "owner" would be confused with the object owner. |
+| **catalog owner** | The identity record that every catalog read of one engine carries (`catalog.Owner`): the provenance domain, the principal domain and the registries fixed at construction. Compared by address. Identifiers of this type are named `CatalogOwner`, never a bare `Owner`. |
+| **holder** | The component responsible for a resource's lifetime, when "owner" would be confused with the object owner (`remote.Holder`, `exec.ForeignScanHolder`, `expr.RandomHolder`). |
 | **detached** | Not connected to a live session or transaction: a detached token identifies something for display or bookkeeping and can authorize nothing. |
 
 ## Package seams
@@ -108,7 +110,7 @@ atomically.
 | **host routine** | A SQL routine implemented by the embedding Go application. The word "host" alone never means this. |
 | **hook** | A fixed extension point filled once by composition (`Engine.Statements`, `Engine.Factory`) or an entry in the ordered Restore table. Hooks are never installed per statement. |
 | **payload** | A value a lower package stores without knowing its concrete type, such as a view's stored definition inside a catalog descriptor. Its owner package recovers it through one accessor. |
-| **provider** (qualify) | See reserved senses: **kind provider**, **extension provider**, **selected provider**. |
+| **provider** (qualify) | See reserved senses: **kind provider**, **extension provider**, **selected provider**, **definition provider**. |
 
 ## Analysis and expressions
 
@@ -118,6 +120,9 @@ atomically.
 | **binding** | The binder's output for one statement: typed trees plus what the statement depends on. Immutable once produced. |
 | **describe** | Bind a statement without running anything, to learn parameter and result types. |
 | **node** | One element of a bound expression or query tree. Nodes are immutable. |
+| **written syntax** | The operands of a bound node in the order and form the statement wrote them, for one syntax kind (`expr.WrittenSyntax`, `expr.WrittenKind`). Stored view definitions are rendered from it. Reading it never evaluates, rebinds or changes the node. |
+| **correlation** | An outer reference that a FROM item (a function, a derived table, a sample) takes from an earlier item of the same FROM list (`plan.FunctionCorrelation`). Not called a capture. |
+| **query stage** | The row-producing state of one step of query execution (`exec.Stage`): a source, a selection over it and the function that produces further rows. Inside package `exec` the bare word "stage" means this; every other package writes `QueryStage`. |
 | **kernel** | The pure computation behind a function or operator, free of engine state. |
 | **lexical child** | An expression child that is evaluated in its parent's own query frame. A subquery's plan is not a lexical child. `plan.ExpressionChildren` enumerates the lexical children of any node. |
 | **call node** | A node that applies one selected provider to its lexical children and implements `expr.Composite`: every node in `functions` and the engine's routine nodes in `plan`. Walkers handle call nodes in one generic branch. |
@@ -125,6 +130,7 @@ atomically.
 | **installed wrapper** | A call node in `plan` that pairs a `functions` kernel node with the captured procedure of an installed routine and its ref (`plan.Installed…Expr`). |
 | **selected provider** | The specific implementation that analysis chose for an operator, function or aggregate call. Stored with the node so that later name changes cannot change behavior. |
 | **recipe** | The complete stored description of how to compute something: selected provider, conversions, operand order and dependencies. A recipe is stored and replayed; source text alone is not a recipe. |
+| **definition provider** | A catalog object that another object's stored definition was built from: the type, routine, collation or relation a default, check, index or foreign key depends on. A definition is revalidated against its definition providers before publish. |
 | **occurrence** | One syntactic appearance of a table, column or expression in a statement. Two references to the same table are two occurrences. |
 | **usage** | A type as used at one site (`sqltype.Usage`): the type plus modifiers and collation. |
 | **demand** | What an expression needs from its environment in order to run (a snapshot, catalog text, an argument's value), reported without evaluating it. |
@@ -161,13 +167,13 @@ form for anything else.
 |---|---|---|
 | **host** | An adapter interface (see Host). | *host routine* for application-provided routines; *client address* for `pg_hba` hosts. |
 | **publication** | The SQL `PUBLICATION` object of logical replication. | *publish* (verb and `Publish…` identifiers) for installing committed roots. |
-| **prepared** | A SQL prepared statement (`PREPARE`, protocol Parse). | *two-phase* for `PREPARE TRANSACTION`; *candidate* for a change that is ready to publish. |
-| **stage** | A statement's private unpublished changes. | *restore stage* for the Restore engine; *producer* for a step of query execution. |
-| **view** | The SQL view object. | *authorization view*, *data view*. |
-| **owner** | The role that owns a catalog object. | *holder* for lifetime responsibility; *transaction owner* is a fixed compound. |
-| **provider** | Always qualified. | *kind provider* (validation for one catalog object kind), *extension provider* (one stock extension's implementation), *selected provider* (see above). |
-| **capture** | An immutable record of facts (see above). | *dump capture* for Dump; do not use for "catch" or "record a call". |
-| **admission** | The checked decision to proceed (see above). | Use *allowed* or *legal* for a purely syntactic rule about where a construct may appear. |
-| **foreign** | Foreign data (FDW): foreign tables, servers, wrappers. | *foreign key* is always written out in full, never shortened to "foreign". |
+| **prepared** | A SQL prepared statement (`PREPARE`, protocol Parse). | *two-phase* for `PREPARE TRANSACTION`; *validated* for a catalog stage that passed validation and waits for publish (`ValidatedCatalogPublish`). The verb *prepare* (do the fallible work before a publish) is not reserved. |
+| **stage** | A statement's private unpublished changes, and the verb for adding to them (`StageCreateTable`). | *restore stage* for the Restore engine; *query stage* for a step of query execution (see above). An extension provider's `Stage` method stages catalog changes and is the reserved sense. |
+| **view** | The SQL view object. | *authorization view*, *data view*; *catalog read* for a `catalog.Read`. |
+| **owner** | The role that owns a catalog object. | *holder* for lifetime responsibility; *transaction owner* and *catalog owner* are fixed compounds. |
+| **provider** | Always qualified. | *kind provider* (validation for one catalog object kind), *extension provider* (one stock extension's implementation), *selected provider* (see above), *definition provider* (an object a stored definition depends on). |
+| **capture** | An immutable record of facts (see above). | *dump capture* for Dump; *written syntax* for a node's operands as written; *correlation* for an outer reference of a FROM item. Do not use for "catch" or "record a call". |
+| **admission** | The checked decision to proceed (see above). | *allowed* for a purely syntactic rule about where a construct may appear (`expr.Source.SourceAllowed`). |
+| **foreign** | Foreign data (FDW): foreign tables, servers, wrappers. | *foreign key* is always written out in full, never shortened to "foreign": `ForeignKeyAction`, not `ForeignAction`. |
 | **checkpoint** | Saved statement state for a PL/pgSQL exception block. | *CHECKPOINT command* for the SQL statement. |
 | **pending** | Unpublished statement effects (see pending state). | *queued* for an effect waiting inside a command; *deferred* for constraints. |
