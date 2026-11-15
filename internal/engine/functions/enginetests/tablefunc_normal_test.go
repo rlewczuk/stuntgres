@@ -22,7 +22,7 @@ type normalUnitContext struct {
 	ownerCalls int
 }
 
-func (c *normalUnitContext) FunctionRandomOwner() (expr.RandomOwner, error) {
+func (c *normalUnitContext) FunctionRandomHolder() (expr.RandomHolder, error) {
 	c.ownerCalls++
 	return &c.random, nil
 }

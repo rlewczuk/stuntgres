@@ -173,8 +173,8 @@ func TestPLpgSQLDiagnosticsLiveStackOwnership(t *testing.T) {
 				defer restoreEnclosing()
 				outerLexical := &proc.PLFrame{}
 				core.SetRoutineDemandLexical(core.ScopeSQLRoutineRef(s), outerLexical)
-				outerOwner := &exec.ForeignScanOwner{}
-				core.SetForeignTableScopeOwner(core.ScopeForeignTables(s), outerOwner)
+				outerOwner := &exec.ForeignScanHolder{}
+				core.SetForeignTableScopeHolder(core.ScopeForeignTables(s), outerOwner)
 				authority := core.ScopeAuthority(s)
 				if authority == nil || authority.Host == nil {
 					t.Fatal("no admitted authority")
@@ -246,7 +246,7 @@ func TestPLpgSQLDiagnosticsLiveStackOwnership(t *testing.T) {
 						// the suspended PL frame's lexical variable bindings.
 						lexical = nil
 					}
-					if core.ScopeAuthority(s) == authority || core.ScopeAuthority(s) == nil || core.ForeignTableScopeOwner(core.ScopeForeignTablesOrZero(s)) == outerOwner || core.RoutineDemandLexical(core.ScopeSQLRoutineRef(s)) != lexical {
+					if core.ScopeAuthority(s) == authority || core.ScopeAuthority(s) == nil || core.ForeignTableScopeHolder(core.ScopeForeignTablesOrZero(s)) == outerOwner || core.RoutineDemandLexical(core.ScopeSQLRoutineRef(s)) != lexical {
 						t.Error("callback escaped lexical/authority/resource activation", event)
 					}
 				}
@@ -307,7 +307,7 @@ func TestPLpgSQLDiagnosticsLiveStackOwnership(t *testing.T) {
 				if scan.ends != 1 || scan.rescans != 0 || scan.cleanupCanceled || len(events) < 3 || events[0] != "begin" || events[len(events)-1] != "end" {
 					t.Fatal("producer not closed exactly once", events, scan.ends)
 				}
-				if !reflect.DeepEqual(core.ScopeDiagnosticsLive(s), beforeLive) || !reflect.DeepEqual(core.ScopeDiagnosticsExpressionSites(s), beforeSites) || !core.SameSQLRoutineDemand(core.ScopeSQLRoutine(s), beforeDemand) || core.ScopeAuthority(s) != authority || authority.Host == nil || core.ForeignTableScopeOwner(core.ScopeForeignTablesOrZero(s)) != outerOwner || s.Expected != beforeExpected || s.Identity != beforeIdentity || !s.Completed || core.ScopeSessionCompleted(s) != beforeSessionCompleted || core.ScopeActiveSQLRoutineDepth(s) != beforeDepth || core.ScopeEffectCommand(s) != 93 {
+				if !reflect.DeepEqual(core.ScopeDiagnosticsLive(s), beforeLive) || !reflect.DeepEqual(core.ScopeDiagnosticsExpressionSites(s), beforeSites) || !core.SameSQLRoutineDemand(core.ScopeSQLRoutine(s), beforeDemand) || core.ScopeAuthority(s) != authority || authority.Host == nil || core.ForeignTableScopeHolder(core.ScopeForeignTablesOrZero(s)) != outerOwner || s.Expected != beforeExpected || s.Identity != beforeIdentity || !s.Completed || core.ScopeSessionCompleted(s) != beforeSessionCompleted || core.ScopeActiveSQLRoutineDepth(s) != beforeDepth || core.ScopeEffectCommand(s) != 93 {
 					t.Fatal("invocation failed exact outer live/scratch/depth/identity restoration")
 				}
 				diagnosticsLiveIdentity(t, core.ScopeDiagnosticsLive(s), beforeLive, core.ScopeDiagnosticsExpressionSites(s), beforeSites)
@@ -550,8 +550,8 @@ func TestPLpgSQLDiagnosticsCursorCleanupOwnership(t *testing.T) {
 			beforeDemand, beforeExpected := core.ScopeSQLRoutine(s), s.Expected
 			beforeAuthority, beforeIdentity := core.ScopeAuthority(s), s.Identity
 			beforeDepth := core.ScopeActiveSQLRoutineDepth(s)
-			outerOwner := &exec.ForeignScanOwner{}
-			core.SetForeignTableScopeOwner(core.ScopeForeignTables(s), outerOwner)
+			outerOwner := &exec.ForeignScanHolder{}
+			core.SetForeignTableScopeHolder(core.ScopeForeignTables(s), outerOwner)
 			var activeFrame *proc.PLFrame
 			observedEnd := false
 			scan.onEnd = func(ctx context.Context) error {
@@ -588,7 +588,7 @@ func TestPLpgSQLDiagnosticsCursorCleanupOwnership(t *testing.T) {
 			if !observedEnd || scan.ends != 1 || scan.rescans != 0 || scan.cleanupCanceled {
 				t.Fatal("cursor producer not ended exactly once", observedEnd, scan.ends)
 			}
-			if !reflect.DeepEqual(core.ScopeDiagnosticsLive(s), beforeLive) || !reflect.DeepEqual(core.ScopeDiagnosticsExpressionSites(s), beforeSites) || !core.SameSQLRoutineDemand(core.ScopeSQLRoutine(s), beforeDemand) || core.ScopeAuthority(s) != beforeAuthority || s.Identity != beforeIdentity || s.Expected != beforeExpected || core.ScopeActiveSQLRoutineDepth(s) != beforeDepth || core.ForeignTableScopeOwner(core.ScopeForeignTablesOrZero(s)) != outerOwner {
+			if !reflect.DeepEqual(core.ScopeDiagnosticsLive(s), beforeLive) || !reflect.DeepEqual(core.ScopeDiagnosticsExpressionSites(s), beforeSites) || !core.SameSQLRoutineDemand(core.ScopeSQLRoutine(s), beforeDemand) || core.ScopeAuthority(s) != beforeAuthority || s.Identity != beforeIdentity || s.Expected != beforeExpected || core.ScopeActiveSQLRoutineDepth(s) != beforeDepth || core.ForeignTableScopeHolder(core.ScopeForeignTablesOrZero(s)) != outerOwner {
 				t.Fatal("cursor failure lost enclosing lexical/live ownership")
 			}
 			if activeFrame == nil || activeFrame.Values != nil || activeFrame.HandledError() != nil || activeFrame.RowCount() != 0 {

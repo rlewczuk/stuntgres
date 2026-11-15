@@ -155,7 +155,7 @@ func TestFDWAsyncInvocationCorrelatedRight(t *testing.T) {
 					}
 				}
 			}
-			if err := f.owner.Finish(context.Background()); err != nil {
+			if err := f.holder.Finish(context.Background()); err != nil {
 				t.Fatal(err)
 			}
 			for _, p := range f.providers {

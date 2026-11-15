@@ -91,7 +91,7 @@ func fdwContractFixture(t *testing.T, q string) (*plan.Query, *exec.Source, *fdw
 	f := &exec.ForeignQuerySource{Wrapper: w, Request: catalog.ForeignRequest{Columns: []catalog.ForeignColumn{{Attribute: 1, Name: "id"}}, RequiredAttributes: []int32{1}}, Columns: []catalog.Column{{Name: "id", Usage: column.Usage}}, ImportValue: func(_ context.Context, v driver.Value, u sqltype.Usage, _ sqltype.InputEnvironment) (sqltype.Value, error) {
 		return sqltype.Integer(u.Type, v.(int64))
 	}}
-	owner := &exec.ForeignScanOwner{}
+	owner := &exec.ForeignScanHolder{}
 	owner.Add(f)
 	return query, &exec.Source{Kind: exec.SourceAnonymous, Ref: captured.Ref, Anonymous: [][]sqltype.Value{}, Foreign: f}, w
 }
@@ -265,7 +265,7 @@ func fdwParallelPressure(t *testing.T, importFailure bool) {
 	synctest.Test(t, func(t *testing.T) {
 		query, source, w := fdwContractFixture(t, "SELECT id FROM t ORDER BY id")
 		source.Foreign.Wrapper = &fdwPressureWrapper{w}
-		owner := &exec.ForeignScanOwner{}
+		owner := &exec.ForeignScanHolder{}
 		owner.Add(source.Foreign)
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()

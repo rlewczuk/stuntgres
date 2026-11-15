@@ -111,7 +111,7 @@ func (e *ForeignExecution) settleAsync(ctx context.Context, wait bool) error {
 
 // Quiesce is the successful finite FETCH/MOVE boundary. Keep one owned source
 // row, never a request, worker, or prior motion context, for the next demand.
-func (owner *ForeignScanOwner) Quiesce(ctx context.Context) error {
+func (owner *ForeignScanHolder) Quiesce(ctx context.Context) error {
 	if owner == nil {
 		return nil
 	}
@@ -128,7 +128,7 @@ func (owner *ForeignScanOwner) Quiesce(ctx context.Context) error {
 // Terminal cleanup is three sweeps: signal every request, join every request,
 // then the existing owner may End scans. In particular End cannot be the first
 // cancellation signal, and no slow join delays cancellation of its siblings.
-func (owner *ForeignScanOwner) finishRequests(ctx context.Context) error {
+func (owner *ForeignScanHolder) finishRequests(ctx context.Context) error {
 	for _, source := range owner.sources {
 		for _, execution := range source.Executions {
 			execution.cancelAsync()

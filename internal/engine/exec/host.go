@@ -107,8 +107,8 @@ type Host interface {
 	// functions.SequenceRuntime
 	Sequence(request functions.SequenceRequest) (int64, error)
 	// expr.Context: session generators, conversion procedure, regex cache
-	FunctionArrayRandomOwner() (expr.RandomOwner, error)
-	FunctionRandomOwner() (expr.RandomOwner, error)
+	FunctionArrayRandomHolder() (expr.RandomHolder, error)
+	FunctionRandomHolder() (expr.RandomHolder, error)
 	FunctionUUIDReady() error
 	FunctionUUIDTime() int64
 	FunctionUUIDV1(multicast bool) ([16]byte, error)

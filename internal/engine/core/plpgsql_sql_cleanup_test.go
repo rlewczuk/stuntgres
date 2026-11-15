@@ -175,8 +175,8 @@ func TestPLpgSQLSQLExecutionCommandCleanup(t *testing.T) {
 				if outerAuthority == nil || outerAuthority.Host == nil {
 					t.Fatal("enclosing statement did not retain actual authority")
 				}
-				outerOwner := &exec.ForeignScanOwner{}
-				core.SetForeignTableScopeOwner(core.ScopeForeignTables(s), outerOwner)
+				outerOwner := &exec.ForeignScanHolder{}
+				core.SetForeignTableScopeHolder(core.ScopeForeignTables(s), outerOwner)
 				s.RoutineAuth = auth
 				s.Completed = true
 				core.SetScopeEffectCommand(s, 71)
@@ -185,14 +185,14 @@ func TestPLpgSQLSQLExecutionCommandCleanup(t *testing.T) {
 				identityText := core.ScopePLRoutineDiagnosticIdentity(s, read, d)
 				var events []string
 				var activeAuthority *exec.Authority
-				var activeOwner *exec.ForeignScanOwner
+				var activeOwner *exec.ForeignScanHolder
 				unlocked := plExceptionUnlocked(t, e, s)
 				tx.check = unlocked
 				observe := func(event string) {
 					unlocked()
 					events = append(events, event)
 					authority := core.ScopeAuthority(s)
-					owner := core.ForeignTableScopeOwner(core.ScopeForeignTablesOrZero(s))
+					owner := core.ForeignTableScopeHolder(core.ScopeForeignTablesOrZero(s))
 					if event == "begin" {
 						activeAuthority, activeOwner = authority, owner
 					}
@@ -251,7 +251,7 @@ func TestPLpgSQLSQLExecutionCommandCleanup(t *testing.T) {
 				if provider.begins != 1 || scan.ends != 1 || scan.rescans != 0 || scan.cleanupCanceled || !reflect.DeepEqual(events, wantEvents) {
 					t.Fatal("command did not fully drain/close each admitted producer exactly once in order", provider.begins, scan.ends, scan.rescans, events)
 				}
-				if !core.SameSQLRoutineDemand(core.ScopeSQLRoutine(s), demand) || core.ScopeAuthority(s) != outerAuthority || outerAuthority.Host == nil || activeAuthority.Host != nil || core.ForeignTableScopeOwner(core.ScopeForeignTablesOrZero(s)) != outerOwner || s.Expected != expected || !s.Completed || core.ScopeSessionCompleted(s) != sessionCompleted || core.ScopeActiveSQLRoutineDepth(s) != depth || core.ScopeEffectCommand(s) != 71 || !reflect.DeepEqual(s.RoutineAuth, auth) || s.Identity != identity || len(frame.Scopes) != 0 || frame.HandledError() != nil {
+				if !core.SameSQLRoutineDemand(core.ScopeSQLRoutine(s), demand) || core.ScopeAuthority(s) != outerAuthority || outerAuthority.Host == nil || activeAuthority.Host != nil || core.ForeignTableScopeHolder(core.ScopeForeignTablesOrZero(s)) != outerOwner || s.Expected != expected || !s.Completed || core.ScopeSessionCompleted(s) != sessionCompleted || core.ScopeActiveSQLRoutineDepth(s) != depth || core.ScopeEffectCommand(s) != 71 || !reflect.DeepEqual(s.RoutineAuth, auth) || s.Identity != identity || len(frame.Scopes) != 0 || frame.HandledError() != nil {
 					t.Fatal("fatal command did not restore actual enclosing scratch/authority/resource/completion state")
 				}
 			})

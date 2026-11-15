@@ -11,11 +11,11 @@ import (
 )
 
 type connection struct {
-	owner           *Owner
+	holder          *Holder
 	provider        *catalog.ExternalSQLProviderDefinition
 	raw             catalog.ExternalSQLConnection
 	info            catalog.ExternalSQLConnectionInfo
-	postgres        *postgresEntry // Immutable link; Owner.mu protects entry state.
+	postgres        *postgresEntry // Immutable link; Holder.mu protects entry state.
 	command         sync.Mutex
 	mu              sync.Mutex
 	active, closing bool
@@ -28,7 +28,7 @@ type connection struct {
 func (c *connection) Info() catalog.ExternalSQLConnectionInfo { return c.info }
 
 func (c *connection) check(ctx context.Context) error {
-	if err := c.owner.check(ctx); err != nil {
+	if err := c.holder.check(ctx); err != nil {
 		return err
 	}
 	if active, ok := catalog.ExternalSQLContextCapability(ctx).(contextAuthority); ok && active.ExternalSQLProviderToken() != c.provider {
@@ -140,10 +140,10 @@ func (c *connection) DrainNotifications(ctx context.Context) ([]catalog.External
 }
 
 func (c *connection) Close(ctx context.Context) error {
-	if token, ok := ctx.Value(cleanupKey{}).(ids.SessionToken); ok && token != c.owner.session.Token() {
+	if token, ok := ctx.Value(cleanupKey{}).(ids.SessionToken); ok && token != c.holder.session.Token() {
 		return errors.New("stuntgres: foreign external SQL cleanup context")
 	}
-	if active, ok := catalog.ExternalSQLContextCapability(ctx).(contextAuthority); ok && (active.ExternalSQLSessionToken() != c.owner.session.Token() || active.ExternalSQLProviderToken() != c.provider) {
+	if active, ok := catalog.ExternalSQLContextCapability(ctx).(contextAuthority); ok && (active.ExternalSQLSessionToken() != c.holder.session.Token() || active.ExternalSQLProviderToken() != c.provider) {
 		return errors.New("stuntgres: foreign external SQL connection context")
 	}
 	c.closeOnce.Do(func() {
@@ -162,9 +162,9 @@ func (c *connection) Close(ctx context.Context) error {
 		defer c.command.Unlock()
 		c.cancels.Wait()
 		c.closeError = exec.ForeignCallbackError(c.raw.Close(context.WithoutCancel(ctx)))
-		c.owner.mu.Lock()
-		delete(c.owner.connections, c)
-		c.owner.mu.Unlock()
+		c.holder.mu.Lock()
+		delete(c.holder.connections, c)
+		c.holder.mu.Unlock()
 	})
 	return c.closeError
 }

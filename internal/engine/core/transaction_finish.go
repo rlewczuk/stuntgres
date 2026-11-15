@@ -164,9 +164,9 @@ func (s *StatementScope) Finish(err error) (result error) {
 		}
 		t.Mu.Lock()
 	}
-	if s.foreignTablesOrZero().owner != nil {
+	if s.foreignTablesOrZero().holder != nil {
 		t.Mu.Unlock()
-		err = s.finishForeignOwner(s.foreignTablesOrZero().owner, err)
+		err = s.finishForeignHolder(s.foreignTablesOrZero().holder, err)
 		t.Mu.Lock()
 	}
 	t.Mu.Unlock()
@@ -395,8 +395,8 @@ func (s *StatementScope) mergeSegmentOwnerHeld(catalog *session.Journal) error {
 	}
 	t.Mu.Unlock()
 	err = s.validatePrivateIndexExpressions(catalog, deletes)
-	if s.foreignTablesOrZero().owner != nil {
-		err = s.finishForeignOwner(s.foreignTablesOrZero().owner, err)
+	if s.foreignTablesOrZero().holder != nil {
+		err = s.finishForeignHolder(s.foreignTablesOrZero().holder, err)
 	}
 	if err == nil && catalog != nil {
 		for _, candidate := range index.JournalIndexesOrZero(catalog).Candidates {

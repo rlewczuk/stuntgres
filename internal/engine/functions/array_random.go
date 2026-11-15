@@ -147,7 +147,7 @@ func (e ArrayRandom) Eval(c expr.Context) (sqltype.Value, error) {
 	if total == 1 {
 		return sqltype.OwnedArrayValue(e.Usage.Type, dimensions, elements)
 	}
-	owner, err := c.FunctionArrayRandomOwner()
+	owner, err := c.FunctionArrayRandomHolder()
 	if err != nil {
 		return sqltype.Value{}, err
 	}

@@ -214,8 +214,8 @@ func (e *Engine) publishQueryTable(scope *StatementScope, stage *CatalogStage) e
 	if err := scope.AcquireDefinitionProviders(stage); err != nil {
 		return err
 	}
-	if scope.foreignTablesOrZero().owner != nil {
-		if err := scope.finishForeignOwner(scope.foreignTablesOrZero().owner, nil); err != nil {
+	if scope.foreignTablesOrZero().holder != nil {
+		if err := scope.finishForeignHolder(scope.foreignTablesOrZero().holder, nil); err != nil {
 			return err
 		}
 	}

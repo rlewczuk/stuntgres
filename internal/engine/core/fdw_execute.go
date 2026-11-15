@@ -55,7 +55,7 @@ func (e *Engine) executeForeignCommandAndUnlock(s *StatementScope, stmt parser.S
 // owner and cursor, the FDW participants and modifications of this statement,
 // and the hold-cursor promotions owned by this completion.
 type foreignTableScope struct {
-	owner          *exec.ForeignScanOwner
+	holder         *exec.ForeignScanHolder
 	cursor         *sqlCursor
 	statements     []*fdw.Participant
 	admissions     []foreignSourceAdmission
@@ -87,13 +87,13 @@ func (s *StatementScope) foreignTablesOrZero() foreignTableScope {
 	return *s.foreignTablesSlot
 }
 
-// takeOwner detaches the statement's foreign scan owner, if any.
-func (f *foreignTableScope) takeOwner() *exec.ForeignScanOwner {
+// takeHolder detaches the statement's foreign scan holder, if any.
+func (f *foreignTableScope) takeHolder() *exec.ForeignScanHolder {
 	if f == nil {
 		return nil
 	}
-	owner := f.owner
-	f.owner = nil
+	owner := f.holder
+	f.holder = nil
 	return owner
 }
 
@@ -136,9 +136,9 @@ func (s *StatementScope) setForeignCursor(cursor *sqlCursor) {
 
 // setForeignLexical installs the scan owner and cursor saved around a SQL
 // routine body.
-func (s *StatementScope) setForeignLexical(owner *exec.ForeignScanOwner, cursor *sqlCursor) {
+func (s *StatementScope) setForeignLexical(owner *exec.ForeignScanHolder, cursor *sqlCursor) {
 	if owner != nil || cursor != nil || s.foreignTablesSlot != nil {
 		f := s.foreignTables()
-		f.owner, f.cursor = owner, cursor
+		f.holder, f.cursor = owner, cursor
 	}
 }

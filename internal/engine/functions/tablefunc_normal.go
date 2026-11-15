@@ -101,7 +101,7 @@ func (TablefuncNormal) LooksLikeFunction() bool              { return true }
 type tablefuncNormalCursor struct {
 	remaining       int64
 	mean, deviation float64
-	owner           expr.RandomOwner
+	holder          expr.RandomHolder
 	inputs          [2]sqltype.Value
 	initialized     bool
 }
@@ -125,11 +125,11 @@ func (n TablefuncNormal) OpenSource(ctx expr.Context) (expr.SourceCursor, error)
 	}
 	// Capture only the physical random capability and immutable actual inputs.
 	// First-call validation and row production belong to the same native body.
-	owner, err := ctx.FunctionRandomOwner()
+	owner, err := ctx.FunctionRandomHolder()
 	if err != nil {
 		return expr.SourceCursor{}, err
 	}
-	state := &tablefuncNormalCursor{owner: owner, inputs: [2]sqltype.Value{values[1], values[2]}}
+	state := &tablefuncNormalCursor{holder: owner, inputs: [2]sqltype.Value{values[1], values[2]}}
 	return expr.NewSourceCursor(expr.SourceCursor{Type: n.Usage.Type, Value: values[0], State: state, Advance: nextTablefuncNormal}), nil
 }
 
@@ -176,12 +176,12 @@ func nextTablefuncNormal(_ context.Context, cursor *expr.SourceCursor) (sqltype.
 	if state.remaining == 0 {
 		return sqltype.Value{}, false, nil
 	}
-	generator, err := state.owner.Borrow()
+	generator, err := state.holder.Borrow()
 	if err != nil {
 		return sqltype.Value{}, false, err
 	}
 	z := generator.NormFloat64()
-	state.owner.Release()
+	state.holder.Release()
 	state.remaining--
 	value, err := sqltype.Float(cursor.Type, tablefuncNormalTransform(state.mean, state.deviation, z))
 	return value, err == nil, err

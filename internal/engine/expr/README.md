@@ -54,7 +54,7 @@ evaluation always receives a non-nil one. Every method is a per-evaluation
 capability of the current statement, never backed by a global: cancellation
 (`FunctionContext`), presentation environments (session input/output, JSON,
 string and format outputs, JSONB record input), argument/property inspection,
-session RNG and entropy (`RandomOwner`, UUID clock, pgcrypto, FIPS mode),
+session RNG and entropy (`RandomHolder`, UUID clock, pgcrypto, FIPS mode),
 clocks, the regex cache and conversion handlers. `FunctionHost` returns the live
 statement's function host for a node to assert to its declared Runtime, or nil
 when detached. `FunctionPrologue` checks cancellation, the sampling budget and

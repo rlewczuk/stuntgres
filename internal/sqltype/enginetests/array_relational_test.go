@@ -135,11 +135,11 @@ func TestArrayRelationalSampleCounts(t *testing.T) {
 	if _, err := call.Eval(c); !errors.Is(err, failure) || !reflect.DeepEqual(order, []int{0, 1}) {
 		t.Fatal("strictness skipped ordinary argument evaluation", order, err)
 	}
-	owner, err := c.FunctionArrayRandomOwner()
+	owner, err := c.FunctionArrayRandomHolder()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if owner == expr.RandomOwner(&core.ScopeOf(c.Host).Op.Session.Random) {
+	if owner == expr.RandomHolder(&core.ScopeOf(c.Host).Op.Session.Random) {
 		t.Fatal("seedable stream reused")
 	}
 }
@@ -563,7 +563,7 @@ func TestArrayRelationalCancellation(t *testing.T) {
 	if result, err := call.Eval(c); !errors.Is(err, context.Canceled) || result.Type() != nil || boundary.calls < 2 {
 		t.Fatal("loop cancellation published result", result, err, boundary.calls)
 	}
-	owner, err := c.FunctionArrayRandomOwner()
+	owner, err := c.FunctionArrayRandomHolder()
 	if err != nil {
 		t.Fatal(err)
 	}

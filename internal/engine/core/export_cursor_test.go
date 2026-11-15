@@ -181,8 +181,8 @@ func CursorsRollback(x *cursorRegistry, mark uint64) []*sqlCursor {
 	return x.rollback(mark)
 }
 
-// CursorForeignOwner returns x.foreignOwner.
-func CursorForeignOwner(x *sqlCursor) *exec.ForeignScanOwner { return x.foreignOwner }
+// CursorForeignHolder returns x.foreignHolder.
+func CursorForeignHolder(x *sqlCursor) *exec.ForeignScanHolder { return x.foreignHolder }
 
 // CursorRLSPrograms returns x.rlsPrograms.
 func CursorRLSPrograms(x *sqlCursor) []*rowSecurityProgram { return x.rlsPrograms }
@@ -194,27 +194,27 @@ func CursorReleaseProducer(x *sqlCursor, ctx context.Context) error {
 
 // CursorFields holds the sqlCursor fields tests set.
 type CursorFields struct {
-	Tx           ids.TxRef
-	Ordinal      uint64
-	Epoch        ids.CatalogEpoch
-	Hold         bool
-	Promoted     bool
-	Pinned       bool
-	Values       []sqltype.Value
-	Count        int
-	Root         *plan.ProjectNode
-	Schema       []catalog.Column
-	Source       *exec.Source
-	State        exec.State
-	QueryStage   *exec.Stage
-	Authority    *exec.Authority
-	ForeignOwner *exec.ForeignScanOwner
-	Scroll       bool
+	Tx            ids.TxRef
+	Ordinal       uint64
+	Epoch         ids.CatalogEpoch
+	Hold          bool
+	Promoted      bool
+	Pinned        bool
+	Values        []sqltype.Value
+	Count         int
+	Root          *plan.ProjectNode
+	Schema        []catalog.Column
+	Source        *exec.Source
+	State         exec.State
+	QueryStage    *exec.Stage
+	Authority     *exec.Authority
+	ForeignHolder *exec.ForeignScanHolder
+	Scroll        bool
 }
 
 // NewCursor builds a sqlCursor from f.
 func NewCursor(f CursorFields) *sqlCursor {
-	return &sqlCursor{tx: f.Tx, ordinal: f.Ordinal, epoch: f.Epoch, hold: f.Hold, promoted: f.Promoted, pinned: f.Pinned, values: f.Values, count: f.Count, PreparedResource: PreparedResource{Root: f.Root}, schema: f.Schema, Source: f.Source, state: f.State, queryStage: f.QueryStage, authority: f.Authority, foreignOwner: f.ForeignOwner, scroll: f.Scroll}
+	return &sqlCursor{tx: f.Tx, ordinal: f.Ordinal, epoch: f.Epoch, hold: f.Hold, promoted: f.Promoted, pinned: f.Pinned, values: f.Values, count: f.Count, PreparedResource: PreparedResource{Root: f.Root}, schema: f.Schema, Source: f.Source, state: f.State, queryStage: f.QueryStage, authority: f.Authority, foreignHolder: f.ForeignHolder, scroll: f.Scroll}
 }
 
 // CursorQueryStage returns x.queryStage.

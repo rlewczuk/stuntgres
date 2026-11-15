@@ -156,12 +156,12 @@ func (c *Context) FunctionContext() context.Context {
 	return c.Context
 }
 
-func (c *Context) FunctionArrayRandomOwner() (expr.RandomOwner, error) {
+func (c *Context) FunctionArrayRandomHolder() (expr.RandomHolder, error) {
 	host := c.LiveHost()
 	if host == nil {
 		return nil, fmt.Errorf("stuntgres: missing array random session scope")
 	}
-	return host.FunctionArrayRandomOwner()
+	return host.FunctionArrayRandomHolder()
 }
 
 func (c *Context) FunctionInput() sqltype.InputEnvironment {

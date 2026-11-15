@@ -32,18 +32,18 @@ type postgresEntry struct {
 	inUse, invalid bool
 }
 type PostgresLease struct {
-	owner *Owner
-	entry *postgresEntry
-	bytea *sqltype.Descriptor
-	once  sync.Once
-	err   error
+	holder *Holder
+	entry  *postgresEntry
+	bytea  *sqltype.Descriptor
+	once   sync.Once
+	err    error
 }
 
 func (l *PostgresLease) Connection() catalog.ExternalSQLConnection { return l.entry.connection }
 func (l *PostgresLease) ByteaDescriptor() *sqltype.Descriptor      { return l.bytea }
 func (l *PostgresLease) Release(ctx context.Context, healthy bool) error {
 	l.once.Do(func() {
-		o := l.owner
+		o := l.holder
 		o.mu.Lock()
 		l.entry.inUse = false
 		close := o.closed || l.entry.invalid || !l.entry.identity.Keep || !healthy
@@ -60,8 +60,8 @@ func (l *PostgresLease) Release(ctx context.Context, healthy bool) error {
 
 // BeginPostgres runs under Engine.Mu so invalidation cannot miss an admitted
 // pending Open. Publish is likewise pure and runs under Engine.Mu, then
-// Session.Mu -> Owner.mu. Open/initialization/Finish/cleanup run unlocked.
-func (o *Owner) BeginPostgres(ctx context.Context, op *session.Operation, identity PostgresIdentity, request catalog.ExternalSQLConnectRequest, bytea *sqltype.Descriptor) (*PostgresOpen, *PostgresLease, error) {
+// Session.Mu -> Holder.mu. Open/initialization/Finish/cleanup run unlocked.
+func (o *Holder) BeginPostgres(ctx context.Context, op *session.Operation, identity PostgresIdentity, request catalog.ExternalSQLConnectRequest, bytea *sqltype.Descriptor) (*PostgresOpen, *PostgresLease, error) {
 	if err := session.ValidateOperation(o.session.Token().Domain(), op); err != nil {
 		return nil, nil, err
 	}
@@ -81,17 +81,17 @@ func (o *Owner) BeginPostgres(ctx context.Context, op *session.Operation, identi
 			return nil, nil, errors.New("stuntgres: postgres_fdw mapping already enlisted")
 		}
 		entry.inUse = true
-		return nil, &PostgresLease{owner: o, entry: entry, bytea: bytea}, nil
+		return nil, &PostgresLease{holder: o, entry: entry, bytea: bytea}, nil
 	}
 	child, cancel := context.WithCancel(ctx)
-	p := &PostgresOpen{owner: o, op: op, identity: identity, request: request, bytea: bytea, ctx: child, cancel: cancel, done: make(chan struct{})}
+	p := &PostgresOpen{holder: o, op: op, identity: identity, request: request, bytea: bytea, ctx: child, cancel: cancel, done: make(chan struct{})}
 	if o.postgresPending == nil {
 		o.postgresPending = make(map[*PostgresOpen]struct{})
 	}
 	o.postgresPending[p] = struct{}{}
 	return p, nil, nil
 }
-func (o *Owner) PostgresInfo(key PostgresKey) (catalog.ExternalSQLConnectionInfo, bool) {
+func (o *Holder) PostgresInfo(key PostgresKey) (catalog.ExternalSQLConnectionInfo, bool) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	entry := o.postgres[key]
@@ -109,7 +109,7 @@ func (o *Owner) PostgresInfo(key PostgresKey) (catalog.ExternalSQLConnectionInfo
 }
 
 type PostgresOpen struct {
-	owner              *Owner
+	holder             *Holder
 	op                 *session.Operation
 	identity           PostgresIdentity
 	request            catalog.ExternalSQLConnectRequest
@@ -117,7 +117,7 @@ type PostgresOpen struct {
 	ctx                context.Context
 	cancel             context.CancelFunc
 	done               chan struct{}
-	invalid, published bool // Owner.mu protects invalid; opening goroutine owns published.
+	invalid, published bool // Holder.mu protects invalid; opening goroutine owns published.
 	connection         *connection
 }
 
@@ -131,7 +131,7 @@ func (p *PostgresOpen) Open() (catalog.ExternalSQLConnectionInfo, error) {
 		}
 		return catalog.ExternalSQLConnectionInfo{}, errors.New("stuntgres: external SQL provider returned nil connection")
 	}
-	p.connection = &connection{owner: p.owner, provider: p.identity.Key.Provider, raw: raw}
+	p.connection = &connection{holder: p.holder, provider: p.identity.Key.Provider, raw: raw}
 	if err != nil {
 		return catalog.ExternalSQLConnectionInfo{}, err
 	}
@@ -145,7 +145,7 @@ func (p *PostgresOpen) Initialize() error {
 	return err
 }
 func (p *PostgresOpen) Publish() (*PostgresLease, error) {
-	o, s := p.owner, p.owner.session
+	o, s := p.holder, p.holder.session
 	s.Mu.Lock()
 	defer s.Mu.Unlock()
 	if err := session.PublicationOperationLocked(s.Token().Domain(), p.op); err != nil {
@@ -173,17 +173,17 @@ func (p *PostgresOpen) Publish() (*PostgresLease, error) {
 	o.connections[p.connection] = struct{}{}
 	o.postgres[p.identity.Key] = entry
 	p.published = true
-	return &PostgresLease{owner: o, entry: entry, bytea: p.bytea}, nil
+	return &PostgresLease{holder: o, entry: entry, bytea: p.bytea}, nil
 }
 func (p *PostgresOpen) Finish() {
 	if !p.published && p.connection != nil {
 		_ = p.connection.Close(context.Background())
 	}
 	p.cancel()
-	p.owner.mu.Lock()
-	delete(p.owner.postgresPending, p)
+	p.holder.mu.Lock()
+	delete(p.holder.postgresPending, p)
 	close(p.done)
-	p.owner.mu.Unlock()
+	p.holder.mu.Unlock()
 }
 
 type PostgresCleanup struct {
@@ -207,14 +207,14 @@ func postgresIdentityCurrent(identity PostgresIdentity, read catalog.Read) bool 
 // InvalidatePostgres detaches idle entries, defers in-use physical close to the
 // sole transaction's Release, and cancels/joins pending returns via cleanup.
 // Replacement forces in-use closure as its old database incarnation is retired.
-func (o *Owner) InvalidatePostgres(read catalog.Read, replacement bool) PostgresCleanup {
+func (o *Holder) InvalidatePostgres(read catalog.Read, replacement bool) PostgresCleanup {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	var cleanup PostgresCleanup
 	if replacement {
 		// Reuse membership is not ownership: ordinary invalidation has already
 		// detached active entries, but their physical connections still belong
-		// to this Owner until Release or forced incarnation retirement.
+		// to this Holder until Release or forced incarnation retirement.
 		for owned := range o.connections {
 			entry := owned.postgres
 			if entry == nil || read.Owner() != nil && entry.identity.Key.Database != read.Owner() {

@@ -25,11 +25,11 @@ func ScopeForeignTablesOrZero(x *StatementScope) foreignTableScope {
 	return x.foreignTablesOrZero()
 }
 
-// ForeignTableScopeOwner returns x.owner.
-func ForeignTableScopeOwner(x foreignTableScope) *exec.ForeignScanOwner { return x.owner }
+// ForeignTableScopeHolder returns x.holder.
+func ForeignTableScopeHolder(x foreignTableScope) *exec.ForeignScanHolder { return x.holder }
 
-// SetForeignTableScopeOwner sets x.owner.
-func SetForeignTableScopeOwner(x *foreignTableScope, v *exec.ForeignScanOwner) { x.owner = v }
+// SetForeignTableScopeHolder sets x.holder.
+func SetForeignTableScopeHolder(x *foreignTableScope, v *exec.ForeignScanHolder) { x.holder = v }
 
 // ForeignTableScopeCursor returns x.cursor.
 func ForeignTableScopeCursor(x foreignTableScope) *sqlCursor { return x.cursor }

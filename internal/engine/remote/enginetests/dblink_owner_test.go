@@ -28,7 +28,7 @@ func TestDblinkConnectionOwner(t *testing.T) {
 	e := engine.New()
 	op, done := enginetest.RoleOperation(t, e, "postgres")
 	defer done()
-	owner := remote.NewOwner(op.Session)
+	owner := remote.NewHolder(op.Session)
 	if _, err := op.Attach(session.ExternalSQL, owner); err != nil {
 		t.Fatal(err)
 	}

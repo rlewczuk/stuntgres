@@ -5,13 +5,13 @@ lower catalog/execution/session contracts, never core, the driver or a network
 library. Public standard-value records live in catalog; gateways own registration
 and current FDW/caller authority.
 
-`Owner` attaches before Open and tracks connection/pending membership. Open
+`Holder` attaches before Open and tracks connection/pending membership. Open
 requires an authentic provider token and exact live operation callback context;
 a stale, sibling or canceled operation cannot publish. Every nonnil provider
 return transfers cleanup responsibility, even alongside an error. Publication
 validates under Session.Mu without application callbacks beneath it.
 
-Owner.mu protects membership/generations; session locking precedes it. A
+Holder.mu protects membership/generations; session locking precedes it. A
 connection's command exclusion serializes commands and close, while its leaf
 mutex protects cancellation/closing state, never I/O. Close cancels active work,
 joins command/cancel completion, then closes/removes once. Explicit cancellation
@@ -23,15 +23,15 @@ completion and remains idempotent through later participant release. Results
 carry owned text descriptors/cells; ordinary codecs own SQL conversion. No
 handle, queue or context is catalog/Dump state.
 
-Dblink and postgres_fdw reuse this Owner, not parallel resource registries.
+Dblink and postgres_fdw reuse this Holder, not parallel resource registries.
 Raw dblink links do not enlist in FDW transaction coordination. Reusable mapping
 keys retain actual database/provider/mapping identity, not names or caller OIDs.
 Core admits each caller, including reuse, and fences current metadata after
-unlocked transport. Pending Open publication checks the Owner generation.
+unlocked transport. Pending Open publication checks the Holder generation.
 
 Invalidation detaches reusable entries and marks active ones for retirement.
 Replacement selects the authoritative connection membership, including detached
-active links, and cancels/joins only after all Engine/Session/Owner/replacement
+active links, and cancels/joins only after all Engine/Session/Holder/replacement
 locks release. Failed prepublication controls preserve resources; another
 database's links retain their own lifetime.
 

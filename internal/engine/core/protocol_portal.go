@@ -378,7 +378,7 @@ func (s *StatementScope) installProtocolProducer(root plan.Node, source *exec.So
 	c.state.Output.Regcollation, c.state.Output.Regnamespace, c.state.Output.RegTS = nil, nil, nil
 	c.deparse.deparseAuth.Session, c.deparse.deparseAuth.settings = nil, nil
 	regobj.DetachCursorInput(&c.state.Input, c.authority)
-	c.foreignOwner = s.foreignTablesSlot.takeOwner()
+	c.foreignHolder = s.foreignTablesSlot.takeHolder()
 	s.takeRowSecurityPrograms(c)
 	bind.Resource = &c.PreparedResource
 	bind.producer = c

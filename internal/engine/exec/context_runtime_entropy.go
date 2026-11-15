@@ -52,12 +52,12 @@ func (c *Context) FunctionPgcryptoNotice(notice sqlstate.Error) {
 	}
 }
 
-func (c *Context) FunctionRandomOwner() (expr.RandomOwner, error) {
+func (c *Context) FunctionRandomHolder() (expr.RandomHolder, error) {
 	host := c.LiveHost()
 	if host == nil {
 		return nil, fmt.Errorf("stuntgres: missing random session scope")
 	}
-	return host.FunctionRandomOwner()
+	return host.FunctionRandomHolder()
 }
 
 func RandomLiteralNull(arg expr.Expr) bool {

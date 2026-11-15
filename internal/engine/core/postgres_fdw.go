@@ -26,7 +26,7 @@ import (
 // are captured under Engine.Mu; no transport, parsing or cleanup holds that lock.
 type postgresFDWCapability struct {
 	scope                                        *StatementScope
-	owner                                        *remote.Owner
+	holder                                       *remote.Holder
 	identity                                     remote.PostgresIdentity
 	request                                      catalog.ExternalSQLConnectRequest
 	server, mapping                              *catalog.ForeignObject
@@ -102,7 +102,7 @@ func (c *postgresFDWCapability) security(info *catalog.ExternalSQLConnectionInfo
 }
 
 func (s *StatementScope) postgresFDWCapability(handler *catalog.ForeignProcedure, request *catalog.ForeignRequest) error {
-	owner, err := s.externalSQLOwner()
+	owner, err := s.externalSQLHolder()
 	if err != nil {
 		return err
 	}
@@ -149,7 +149,7 @@ func (s *StatementScope) postgresFDWCapability(handler *catalog.ForeignProcedure
 	if !ok {
 		return fmt.Errorf("stuntgres: missing builtin bytea descriptor")
 	}
-	c := &postgresFDWCapability{scope: s, owner: owner, server: server, mapping: mapping, handler: procedure, role: role.Ref, superuser: role.Superuser, passwordRequired: postgresBoolean(mapping.Options, "password_required", true), passwordPresent: postgresOption(mapping.Options, "password", "") != "", bytea: bytea}
+	c := &postgresFDWCapability{scope: s, holder: owner, server: server, mapping: mapping, handler: procedure, role: role.Ref, superuser: role.Superuser, passwordRequired: postgresBoolean(mapping.Options, "password_required", true), passwordPresent: postgresOption(mapping.Options, "password", "") != "", bytea: bytea}
 	relation, ok := auth.Catalog.Relation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.OID(request.TableOID)})
 	if !ok || relation.Foreign == nil || relation.Foreign.Server != server.Address() {
 		return ids.ErrCatalogReplaced
@@ -234,7 +234,7 @@ func (c *postgresFDWCapability) AcquirePostgresFDW(ctx context.Context) (catalog
 	var pending *remote.PostgresOpen
 	var lease *remote.PostgresLease
 	if err == nil {
-		pending, lease, err = c.owner.BeginPostgres(ctx, c.scope.Op, c.identity, c.request, c.bytea)
+		pending, lease, err = c.holder.BeginPostgres(ctx, c.scope.Op, c.identity, c.request, c.bytea)
 	}
 	e.Mu.Unlock()
 	if err != nil {

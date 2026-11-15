@@ -190,7 +190,7 @@ func tryOpenForeignQuery(ctx context.Context, state *State, node plan.Node) (Sta
 	request := selected.Request
 	f := &ForeignQuerySource{Wrapper: first.Wrapper, Handler: first.Handler, Request: CopyForeignRequest(first.Request), Columns: selected.Columns, ImportValue: first.ImportValue, ExportValue: first.ExportValue, Query: &foreignComposite{request: request, path: selected.Path, width: selected.Width, cache: selected.Cache}}
 	f.Selection, f.methodsReady = first.Selection, first.methodsReady
-	first.lifetimeOwner.Add(f)
+	first.lifetimeHolder.Add(f)
 	source := &Source{Foreign: f, Kind: SourceMaterialized, FlatWidth: selected.Width, Anonymous: [][]sqltype.Value{}, Authority: state.Source.Authority, Host: state.Source.Host}
 	for _, slot := range request.Stage.Slots {
 		if slot.Presence > len(source.PresenceSlots) {

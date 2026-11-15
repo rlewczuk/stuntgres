@@ -53,7 +53,7 @@ func TestFDWAsyncInvocationReuse(t *testing.T) {
 			}
 		}
 		invocationUnitNoOptionalResources(t, f)
-		if err := f.owner.Finish(context.Background()); err != nil {
+		if err := f.holder.Finish(context.Background()); err != nil {
 			t.Fatal(err)
 		}
 		for _, p := range f.providers {
@@ -206,7 +206,7 @@ func TestFDWAsyncInvocationDescendants(t *testing.T) {
 		if totalPeak == 0 {
 			t.Fatal("safe enclosing CTE lost async capability")
 		}
-		if err := f.owner.Quiesce(context.Background()); err != nil {
+		if err := f.holder.Quiesce(context.Background()); err != nil {
 			t.Fatal(err)
 		}
 		if err := owner.Close(); err != nil {
@@ -240,7 +240,7 @@ func TestFDWAsyncInvocationDescendants(t *testing.T) {
 		if totalPeak == 0 {
 			t.Fatal("safe top-level view lost async capability")
 		}
-		if err := f.owner.Quiesce(context.Background()); err != nil {
+		if err := f.holder.Quiesce(context.Background()); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -273,7 +273,7 @@ func testInvocationInsideSafeFrontier(t *testing.T) {
 		outerProviders = append(outerProviders, provider)
 		template := f.sources[0].Foreign
 		foreign := &ForeignQuerySource{Wrapper: provider, Columns: f.columns, Request: template.Request, ExportValue: template.ExportValue, ImportValue: template.ImportValue}
-		f.owner.Add(foreign)
+		f.holder.Add(foreign)
 		outerSources = append(outerSources, &Source{Kind: SourceAnonymous, Foreign: foreign})
 	}
 	f.state.Source = &Source{Sources: outerSources}

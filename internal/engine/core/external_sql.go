@@ -33,7 +33,7 @@ func (s *StatementScope) externalSQLCapability(handler *catalog.ForeignProcedure
 	if err := session.ValidateOperation(s.Op.Session.Token().Domain(), s.Op); err != nil {
 		return err
 	}
-	owner, err := s.externalSQLOwner()
+	owner, err := s.externalSQLHolder()
 	if err != nil {
 		return err
 	}
@@ -43,7 +43,7 @@ func (s *StatementScope) externalSQLCapability(handler *catalog.ForeignProcedure
 
 // One lazily attached physical owner serves both authentic gateways. Session.Mu
 // protects the payload pointer against native replacement's detached capture.
-func (s *StatementScope) externalSQLOwner() (*remote.Owner, error) {
+func (s *StatementScope) externalSQLHolder() (*remote.Holder, error) {
 	physical := s.Op.Session
 	payload := PayloadOf(physical)
 	physical.Mu.Lock()
@@ -52,7 +52,7 @@ func (s *StatementScope) externalSQLOwner() (*remote.Owner, error) {
 	if owner != nil {
 		return owner, nil
 	}
-	owner = remote.NewOwner(physical)
+	owner = remote.NewHolder(physical)
 	if _, err := s.Op.Attach(session.ExternalSQL, owner); err != nil {
 		return nil, err
 	}

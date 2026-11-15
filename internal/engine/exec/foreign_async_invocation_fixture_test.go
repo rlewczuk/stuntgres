@@ -135,7 +135,7 @@ func (s *invocationUnitScan) EndForeignScan(ctx context.Context) error {
 
 type invocationUnitFixture struct {
 	state     State
-	owner     ForeignScanOwner
+	holder    ForeignScanHolder
 	sources   []*Source
 	providers []*invocationUnitProvider
 	columns   []catalog.Column
@@ -158,7 +158,7 @@ func newInvocationUnitFixture(t *testing.T, parameterAware bool) *invocationUnit
 				return sqltype.Integer(usage.Type, v.(int64))
 			},
 		}
-		f.owner.Add(foreign)
+		f.holder.Add(foreign)
 		f.sources = append(f.sources, &Source{Kind: SourceAnonymous, Foreign: foreign})
 		f.providers = append(f.providers, provider)
 	}
@@ -168,7 +168,7 @@ func newInvocationUnitFixture(t *testing.T, parameterAware bool) *invocationUnit
 		if err := f.state.Source.finishProducers(nil); err != nil {
 			t.Error(err)
 		}
-		if err := f.owner.Finish(context.Background()); err != nil {
+		if err := f.holder.Finish(context.Background()); err != nil {
 			t.Error(err)
 		}
 	})

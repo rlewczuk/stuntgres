@@ -7,7 +7,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (h *statementHost) FunctionArrayRandomOwner() (expr.RandomOwner, error) {
+func (h *statementHost) FunctionArrayRandomHolder() (expr.RandomHolder, error) {
 	scope := h.scope()
 	if scope.Op == nil || scope.Op.Session == nil {
 		return nil, fmt.Errorf("stuntgres: missing array random session scope")

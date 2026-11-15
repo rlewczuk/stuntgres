@@ -55,7 +55,7 @@ func (c *randomUnitContext) FunctionContext() context.Context {
 	}
 	return c.Context
 }
-func (c *randomUnitContext) FunctionRandomOwner() (expr.RandomOwner, error) {
+func (c *randomUnitContext) FunctionRandomHolder() (expr.RandomHolder, error) {
 	return nil, fmt.Errorf("stuntgres: missing random session scope")
 }
 

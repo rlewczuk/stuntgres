@@ -35,7 +35,7 @@ func (x Random) Eval(c expr.Context) (sqltype.Value, error) {
 			return sqltype.Null(x.Usage.Type), nil
 		}
 	}
-	owner, err := c.FunctionRandomOwner()
+	owner, err := c.FunctionRandomHolder()
 	if err != nil {
 		return sqltype.Value{}, err
 	}

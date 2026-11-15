@@ -33,7 +33,7 @@ func TestFDWParallelConcurrentExecution(t *testing.T) {
 	f := &exec.ForeignQuerySource{Wrapper: w, Request: catalog.ForeignRequest{Columns: []catalog.ForeignColumn{{Attribute: 1, Name: "id"}}, RequiredAttributes: []int32{1}}, Columns: []catalog.Column{{Name: "id", Usage: columns[0].Usage}}, ImportValue: func(_ context.Context, value driver.Value, usage sqltype.Usage, _ sqltype.InputEnvironment) (sqltype.Value, error) {
 		return sqltype.Integer(usage.Type, value.(int64))
 	}}
-	owner := &exec.ForeignScanOwner{}
+	owner := &exec.ForeignScanHolder{}
 	owner.Add(f)
 	source := &exec.Source{Kind: exec.SourceAnonymous, Ref: captured.Ref, Anonymous: [][]sqltype.Value{}, Foreign: f}
 	ctx, _, join := parallelTestStart(t, func(ctx context.Context) parallelTestOutcome {

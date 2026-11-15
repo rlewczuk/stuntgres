@@ -83,7 +83,7 @@ func TestFDWAsyncFilteredFrontier(t *testing.T) {
 			slow := &asyncScriptScan{requests: []catalog.ForeignAsyncRequest{asyncUnitReady(nil, true, nil), pending}}
 			ready := &asyncScriptScan{requests: []catalog.ForeignAsyncRequest{asyncUnitReady(nil, true, nil), asyncUnitReady(nil, false, nil)}}
 			leftSource, rightSource := &Source{Kind: SourceAnonymous, Foreign: &ForeignQuerySource{Wrapper: &asyncScriptProvider{scan: slow}}}, &Source{Kind: SourceAnonymous, Foreign: &ForeignQuerySource{Wrapper: &asyncScriptProvider{scan: ready}}}
-			owner := &ForeignScanOwner{}
+			owner := &ForeignScanHolder{}
 			owner.Add(leftSource.Foreign)
 			owner.Add(rightSource.Foreign)
 			state := &State{Source: &Source{Sources: []*Source{leftSource, rightSource}}, SourceMode: SourceBorrowed, AsyncAppend: true, asyncCaptured: true}
@@ -122,7 +122,7 @@ func TestFDWAsyncPartialBeginAndReset(t *testing.T) {
 		primary := errors.New("begin failed after acquiring scan")
 		scan := &asyncScriptScan{}
 		source := &Source{Kind: SourceAnonymous, Foreign: &ForeignQuerySource{Wrapper: &asyncScriptProvider{scan: scan, beginError: primary}}}
-		owner := &ForeignScanOwner{}
+		owner := &ForeignScanHolder{}
 		owner.Add(source.Foreign)
 		stage, err := OpenForeignStage(context.Background(), &State{Source: source}, source, &plan.SourceNode{})
 		if err != nil {
@@ -138,7 +138,7 @@ func TestFDWAsyncPartialBeginAndReset(t *testing.T) {
 	t.Run("reset_discards_quiesced_generation", func(t *testing.T) {
 		scan := &asyncScriptScan{requests: []catalog.ForeignAsyncRequest{asyncUnitReady(nil, true, nil), asyncUnitReady(nil, false, nil)}}
 		source := &Source{Kind: SourceAnonymous, Foreign: &ForeignQuerySource{Wrapper: &asyncScriptProvider{scan: scan}}}
-		owner := &ForeignScanOwner{}
+		owner := &ForeignScanHolder{}
 		owner.Add(source.Foreign)
 		node := &plan.SourceNode{}
 		e := &ForeignExecution{async: foreignAsyncState{capable: true}}

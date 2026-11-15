@@ -29,7 +29,7 @@ type ForeignQuerySource struct {
 	ImportValue    ForeignValueImporter
 	ExportValue    ForeignValueExporter
 	Executions     []*ForeignExecution
-	lifetimeOwner  *ForeignScanOwner
+	lifetimeHolder *ForeignScanHolder
 	LifetimeClosed bool
 	Query          *foreignComposite
 	closeError     error
@@ -565,7 +565,7 @@ func FinishForeignSources(ctx context.Context, source *Source) error {
 		if host := source.LiveHost(); host != nil {
 			host.ReleaseReplacementRead()
 		}
-		if err := source.Foreign.lifetimeOwner.finishSource(ctx, source.Foreign); failure == nil {
+		if err := source.Foreign.lifetimeHolder.finishSource(ctx, source.Foreign); failure == nil {
 			failure = err
 		}
 	}
@@ -661,17 +661,17 @@ func foreignAliasSlot(source *Source, slot int) int {
 // One statement or logical SQL cursor owns each captured foreign source. A
 // finalizer can finish one completed entry early; Finish drains the remaining
 // entries through this same authority, never through a second cleanup list.
-type ForeignScanOwner struct {
+type ForeignScanHolder struct {
 	sources    []*ForeignQuerySource
 	closeError error
 }
 
-func (owner *ForeignScanOwner) Add(source *ForeignQuerySource) {
-	source.lifetimeOwner = owner
+func (owner *ForeignScanHolder) Add(source *ForeignQuerySource) {
+	source.lifetimeHolder = owner
 	owner.sources = append(owner.sources, source)
 }
 
-func (owner *ForeignScanOwner) finishSource(ctx context.Context, source *ForeignQuerySource) error {
+func (owner *ForeignScanHolder) finishSource(ctx context.Context, source *ForeignQuerySource) error {
 	if source.LifetimeClosed {
 		return source.closeError
 	}
@@ -690,7 +690,7 @@ func (owner *ForeignScanOwner) finishSource(ctx context.Context, source *Foreign
 	return source.closeError
 }
 
-func (owner *ForeignScanOwner) Finish(ctx context.Context) error {
+func (owner *ForeignScanHolder) Finish(ctx context.Context) error {
 	if owner == nil {
 		return nil
 	}

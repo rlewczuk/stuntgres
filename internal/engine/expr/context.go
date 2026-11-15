@@ -50,10 +50,10 @@ type Context interface {
 	WholeRowNullPresence(Expr) (handled, absent bool, err error)
 	FunctionPropertiesMatch(Properties, IntrinsicPropertyRule) bool
 
-	// RNG and entropy. Random owners borrow the session generator for one
+	// RNG and entropy. Random holders borrow the session generator for one
 	// operation; the UUID clock is session-owned; entropy is cryptographic.
-	FunctionRandomOwner() (RandomOwner, error)
-	FunctionArrayRandomOwner() (RandomOwner, error)
+	FunctionRandomHolder() (RandomHolder, error)
+	FunctionArrayRandomHolder() (RandomHolder, error)
 	FunctionUUIDReady() error
 	FunctionUUIDTime() int64
 	FunctionUUIDV1(multicast bool) ([16]byte, error)
@@ -75,9 +75,9 @@ type Context interface {
 	FunctionBinaryConversion(source, destination int) (*sqltype.EncodingConversionHandler, error)
 }
 
-// RandomOwner borrows the existing session's generator for one whole operation.
+// RandomHolder borrows the existing session's generator for one whole operation.
 // Borrow unlocks on failure; only a successful borrow requires Release.
-type RandomOwner interface {
+type RandomHolder interface {
 	SeedWords(uint64, uint64)
 	Borrow() (*random.Rand, error)
 	Release()

@@ -12,9 +12,9 @@ import (
 	"stuntgres/internal/engine/session"
 )
 
-// Owner is attached before remote Open. Its mutex protects membership, dblink
+// Holder is attached before remote Open. Its mutex protects membership, dblink
 // indices and generations; physical callbacks and joined cleanup run unlocked.
-type Owner struct {
+type Holder struct {
 	mu               sync.Mutex
 	session          *session.Session
 	connections      map[*connection]struct{}
@@ -27,10 +27,10 @@ type Owner struct {
 	postgresPending  map[*PostgresOpen]struct{}
 }
 
-func NewOwner(s *session.Session) *Owner { return &Owner{session: s} }
+func NewHolder(s *session.Session) *Holder { return &Holder{session: s} }
 
 type capability struct {
-	owner    *Owner
+	holder   *Holder
 	op       *session.Operation
 	provider *catalog.ExternalSQLProviderDefinition
 	request  catalog.ExternalSQLConnectRequest
@@ -41,12 +41,12 @@ type contextAuthority interface {
 	ExternalSQLProviderToken() *catalog.ExternalSQLProviderDefinition
 }
 
-func (c *capability) ExternalSQLSessionToken() ids.SessionToken { return c.owner.session.Token() }
+func (c *capability) ExternalSQLSessionToken() ids.SessionToken { return c.holder.session.Token() }
 func (c *capability) ExternalSQLProviderToken() *catalog.ExternalSQLProviderDefinition {
 	return c.provider
 }
 
-func (o *Owner) Capability(op *session.Operation, provider *catalog.ExternalSQLProviderDefinition, request catalog.ForeignRequest) catalog.ExternalSQLSession {
+func (o *Holder) Capability(op *session.Operation, provider *catalog.ExternalSQLProviderDefinition, request catalog.ForeignRequest) catalog.ExternalSQLSession {
 	captured := catalog.ExternalSQLConnectRequest{
 		Role: request.Role, RoleOID: request.RoleOID,
 		ServerOID: request.ServerOID, MappingOID: request.MappingOID,
@@ -61,7 +61,7 @@ func (c *capability) Open(ctx context.Context, request catalog.ExternalSQLConnec
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if err := session.ValidateOperation(c.owner.session.Token().Domain(), c.op); err != nil {
+	if err := session.ValidateOperation(c.holder.session.Token().Domain(), c.op); err != nil {
 		return nil, err
 	}
 	if !catalog.ExternalSQLContextMatches(ctx, c) {
@@ -88,12 +88,12 @@ func (c *capability) Open(ctx context.Context, request catalog.ExternalSQLConnec
 		}
 		return nil, errors.New("stuntgres: external SQL provider returned nil connection")
 	}
-	owned := &connection{owner: c.owner, provider: c.provider, raw: raw}
+	owned := &connection{holder: c.holder, provider: c.provider, raw: raw}
 	if err == nil {
 		owned.info = raw.Info()
 	}
 	owned.info.ProviderVersion = c.provider.Version
-	s := c.owner.session
+	s := c.holder.session
 	s.Mu.Lock()
 	if err == nil {
 		err = ctx.Err()
@@ -101,17 +101,17 @@ func (c *capability) Open(ctx context.Context, request catalog.ExternalSQLConnec
 	if err == nil {
 		err = session.PublicationOperationLocked(s.Token().Domain(), c.op)
 	}
-	c.owner.mu.Lock()
-	if err == nil && c.owner.closed {
+	c.holder.mu.Lock()
+	if err == nil && c.holder.closed {
 		err = errors.New("stuntgres: external SQL owner has ended")
 	}
 	if err == nil {
-		if c.owner.connections == nil {
-			c.owner.connections = make(map[*connection]struct{})
+		if c.holder.connections == nil {
+			c.holder.connections = make(map[*connection]struct{})
 		}
-		c.owner.connections[owned] = struct{}{}
+		c.holder.connections[owned] = struct{}{}
 	}
-	c.owner.mu.Unlock()
+	c.holder.mu.Unlock()
 	s.Mu.Unlock()
 	if err != nil {
 		_ = raw.Close(context.WithoutCancel(ctx))
@@ -122,13 +122,13 @@ func (c *capability) Open(ctx context.Context, request catalog.ExternalSQLConnec
 
 type cleanupKey struct{}
 
-// CleanupContext grants only the existing joined owner cleanup path permission
+// CleanupContext grants only the existing joined holder cleanup path permission
 // to settle already-owned resources after session command admission has ended.
 func CleanupContext(ctx context.Context, token ids.SessionToken) context.Context {
 	return context.WithValue(catalog.WithoutExternalSQLContext(context.WithoutCancel(ctx)), cleanupKey{}, token)
 }
 
-func (o *Owner) check(ctx context.Context) error {
+func (o *Holder) check(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -147,7 +147,7 @@ func (o *Owner) check(ctx context.Context) error {
 	return nil
 }
 
-func (o *Owner) EndSession(token ids.SessionToken, _ session.EndReason) error {
+func (o *Holder) EndSession(token ids.SessionToken, _ session.EndReason) error {
 	if token != o.session.Token() {
 		return errors.New("stuntgres: foreign external SQL owner")
 	}

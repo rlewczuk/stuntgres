@@ -48,7 +48,7 @@ type sqlCursor struct {
 	queryStage          *exec.Stage
 	authority           *exec.Authority
 	snap                snapshotState
-	foreignOwner        *exec.ForeignScanOwner
+	foreignHolder       *exec.ForeignScanHolder
 	rlsPrograms         []*rowSecurityProgram // Admitted clause state and nested source pins.
 	scroll              bool
 	cleanupError        error
@@ -82,14 +82,14 @@ func (c *sqlCursor) releaseProducer(ctx context.Context) error {
 		failure = c.queryStage.Close()
 		c.queryStage = nil
 	}
-	if c.foreignOwner != nil {
+	if c.foreignHolder != nil {
 		if c.authority != nil && c.authority.Host != nil {
 			c.authority.Host.ReleaseReplacementRead()
 		}
-		if err := c.foreignOwner.Finish(ctx); failure == nil {
+		if err := c.foreignHolder.Finish(ctx); failure == nil {
 			failure = err
 		}
-		c.foreignOwner = nil
+		c.foreignHolder = nil
 	}
 	failure = c.state.FinishSources(failure)
 	if c.Source != nil {
@@ -312,7 +312,7 @@ func (s *StatementScope) installCursor(declaration *parser.DeclareCursor, reques
 		}
 	}
 	c.ordinal = r.ordinal + 1
-	c.foreignOwner = s.foreignTablesSlot.takeOwner()
+	c.foreignHolder = s.foreignTablesSlot.takeHolder()
 	s.takeRowSecurityPrograms(c)
 	r.Entries[name] = c
 	r.ordinal = c.ordinal
@@ -356,7 +356,7 @@ func (p sqlCursorProducer) Open() (*exec.Stage, error) {
 	return p.cursor.queryStage, nil
 }
 func (p sqlCursorProducer) Exhausted() error {
-	return p.scope.finishForeignOwner(p.cursor.foreignOwner, nil)
+	return p.scope.finishForeignHolder(p.cursor.foreignHolder, nil)
 }
 
 // motionInput is the input of one motion admitted by s. A promoted cursor
@@ -533,7 +533,7 @@ func (s *StatementScope) fetchCursorPortal(c *sqlCursor, fetch *parser.FetchCurs
 	if motionErr != nil {
 		return Result{}, motionErr
 	}
-	if err := c.foreignOwner.Quiesce(s.Op.Context()); err != nil {
+	if err := c.foreignHolder.Quiesce(s.Op.Context()); err != nil {
 		return Result{}, err
 	}
 	// HOLD commit continues from the same live producer's next occurrence.

@@ -75,7 +75,7 @@ func queryUnitPath(r catalog.ForeignQueryRequest) catalog.ForeignQueryPath {
 	return catalog.ForeignQueryPath{TotalCost: 1, Compatibility: catalog.ForeignQueryCompatibility{Expressions: true, Collations: true, StatementVisibility: true}, Plan: catalog.ForeignQueryPlan{Slots: append([]catalog.ForeignQuerySlot{}, r.Stage.Slots...)}}
 }
 
-func queryUnitTree(t *testing.T, p *queryUnitProvider, zero bool) (*exec.State, *plan.JoinNode, *exec.ForeignScanOwner) {
+func queryUnitTree(t *testing.T, p *queryUnitProvider, zero bool) (*exec.State, *plan.JoinNode, *exec.ForeignScanHolder) {
 	t.Helper()
 	var integer *sqltype.Descriptor
 	for _, typ := range sqltype.Builtins() {
@@ -88,7 +88,7 @@ func queryUnitTree(t *testing.T, p *queryUnitProvider, zero bool) (*exec.State, 
 	if zero {
 		columns = nil
 	}
-	owner := &exec.ForeignScanOwner{}
+	owner := &exec.ForeignScanHolder{}
 	domain := new(ids.Domain)
 	root := &exec.Source{Sources: make([]*exec.Source, 2)}
 	nodes := make([]*plan.SourceNode, 2)

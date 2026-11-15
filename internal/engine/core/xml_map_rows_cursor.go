@@ -98,7 +98,7 @@ func (h *statementHost) xmlCursorMapping(op functions.XMLMappingOperation, name 
 		if _, err = c.Move(motion, rows, c.motionInput(s)); err != nil {
 			return value, err
 		}
-		if err = c.foreignOwner.Quiesce(ctx); err != nil {
+		if err = c.foreignHolder.Quiesce(ctx); err != nil {
 			return value, err
 		}
 		if err = s.captureSQLCursorOutput(rows, c.deparse.CommentCatalog); err != nil {

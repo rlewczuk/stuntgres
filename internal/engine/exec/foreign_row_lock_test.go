@@ -254,7 +254,7 @@ func testForeignRowMarkScanOwnership(t *testing.T, selected catalog.ForeignRowMa
 	tx := &rowMarkTransactionProbe{}
 	source := &Source{Kind: SourceAnonymous, Foreign: f, Anonymous: [][]sqltype.Value{}, Host: &rowMarkHostProbe{tx: tx}}
 	source.Locks = &LockContext{Leaves: []QueryLockLeaf{{Source: source, Mark: plan.RowMark{Mode: lock.ForUpdate}}}}
-	owner := &ForeignScanOwner{}
+	owner := &ForeignScanHolder{}
 	owner.Add(f)
 	state := &State{Source: source}
 	// Exported parameter buffers belong to the adapter/provider, not the snapshot.

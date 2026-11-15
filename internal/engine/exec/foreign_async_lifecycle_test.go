@@ -14,7 +14,7 @@ func TestFDWAsyncCleanup(t *testing.T) {
 	for _, boundary := range []string{"pending", "ready", "completed"} {
 		t.Run(boundary, func(t *testing.T) {
 			var events []string
-			owner := &ForeignScanOwner{}
+			owner := &ForeignScanHolder{}
 			requests := make([]*asyncUnitRequest, 2)
 			scans := make([]*asyncUnitScan, 2)
 			for i := range 2 {
@@ -81,7 +81,7 @@ func TestFDWAsyncCleanup(t *testing.T) {
 		if err := e.requestAsync(context.Background()); err != nil {
 			t.Fatal(err)
 		}
-		owner := &ForeignScanOwner{}
+		owner := &ForeignScanHolder{}
 		owner.Add(&ForeignQuerySource{Executions: []*ForeignExecution{e}})
 		if err := owner.Finish(context.Background()); err != failure {
 			t.Fatal("cleanup failure lost", err)
@@ -99,7 +99,7 @@ func TestFDWAsyncCursorBoundary(t *testing.T) {
 			imports++
 			return []sqltype.Value{}, ctx.Err()
 		}
-		owner := &ForeignScanOwner{}
+		owner := &ForeignScanHolder{}
 		owner.Add(&ForeignQuerySource{Executions: []*ForeignExecution{e}})
 		first, cancel := context.WithCancel(context.Background())
 		if err := e.requestAsync(first); err != nil {
@@ -132,7 +132,7 @@ func TestFDWAsyncCursorBoundary(t *testing.T) {
 		bad := asyncUnitExecution(&asyncUnitScan{request: asyncUnitReady(nil, false, primary)})
 		pending := &asyncUnitRequest{ready: make(chan struct{})}
 		sibling := asyncUnitExecution(&asyncUnitScan{request: pending})
-		owner := &ForeignScanOwner{}
+		owner := &ForeignScanHolder{}
 		owner.Add(&ForeignQuerySource{Executions: []*ForeignExecution{bad, sibling}})
 		for _, e := range []*ForeignExecution{bad, sibling} {
 			if err := e.requestAsync(context.Background()); err != nil {
@@ -149,7 +149,7 @@ func TestFDWAsyncCursorBoundary(t *testing.T) {
 	t.Run("cancel_pending_motion", func(t *testing.T) {
 		pending := &asyncUnitRequest{ready: make(chan struct{})}
 		e := asyncUnitExecution(&asyncUnitScan{request: pending})
-		owner := &ForeignScanOwner{}
+		owner := &ForeignScanHolder{}
 		owner.Add(&ForeignQuerySource{Executions: []*ForeignExecution{e}})
 		ctx, cancel := context.WithCancel(context.Background())
 		if err := e.requestAsync(ctx); err != nil {

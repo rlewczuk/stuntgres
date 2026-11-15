@@ -30,7 +30,7 @@ func DblinkName(name string) string {
 // Engine.Mu. Only the admitted installed gateway receives it. Its completion
 // includes late-return cleanup and publication; replacement joins it unlocked.
 type DblinkOpen struct {
-	owner            *Owner
+	holder           *Holder
 	op               *session.Operation
 	provider         *catalog.ExternalSQLProviderDefinition
 	request          catalog.ExternalSQLConnectRequest
@@ -43,7 +43,7 @@ type DblinkOpen struct {
 	connection       *connection
 }
 
-func (o *Owner) BeginDblink(ctx context.Context, op *session.Operation, provider *catalog.ExternalSQLProviderDefinition, request catalog.ExternalSQLConnectRequest, name string, named bool) (*DblinkOpen, error) {
+func (o *Holder) BeginDblink(ctx context.Context, op *session.Operation, provider *catalog.ExternalSQLProviderDefinition, request catalog.ExternalSQLConnectRequest, name string, named bool) (*DblinkOpen, error) {
 	if err := session.ValidateOperation(o.session.Token().Domain(), op); err != nil {
 		return nil, err
 	}
@@ -73,7 +73,7 @@ func (o *Owner) BeginDblink(ctx context.Context, op *session.Operation, provider
 		}
 	}
 	child, cancel := context.WithCancel(ctx)
-	pending := &DblinkOpen{owner: o, op: op, provider: provider, request: request, ctx: child, cancel: cancel, done: make(chan struct{}), generation: o.dblinkGeneration, name: name, named: named}
+	pending := &DblinkOpen{holder: o, op: op, provider: provider, request: request, ctx: child, cancel: cancel, done: make(chan struct{}), generation: o.dblinkGeneration, name: name, named: named}
 	if o.dblinkPending == nil {
 		o.dblinkPending = make(map[*DblinkOpen]struct{})
 	}
@@ -95,7 +95,7 @@ func (p *DblinkOpen) Open() (catalog.ExternalSQLConnectionInfo, error) {
 		}
 		return catalog.ExternalSQLConnectionInfo{}, errors.New("stuntgres: external SQL provider returned nil connection")
 	}
-	c := &connection{owner: p.owner, provider: p.provider, raw: raw}
+	c := &connection{holder: p.holder, provider: p.provider, raw: raw}
 	p.connection = c
 	if err != nil {
 		return catalog.ExternalSQLConnectionInfo{}, err
@@ -109,9 +109,9 @@ func (p *DblinkOpen) Open() (catalog.ExternalSQLConnectionInfo, error) {
 }
 
 // Publish runs under Engine.Mu, after current caller/catalog admission, then
-// Session.Mu -> Owner.mu. No callbacks or cleanup occur under these locks.
+// Session.Mu -> Holder.mu. No callbacks or cleanup occur under these locks.
 func (p *DblinkOpen) Publish() (catalog.ExternalSQLConnection, error) {
-	o, s := p.owner, p.owner.session
+	o, s := p.holder, p.holder.session
 	s.Mu.Lock()
 	defer s.Mu.Unlock()
 	if err := session.PublicationOperationLocked(s.Token().Domain(), p.op); err != nil {
@@ -156,12 +156,12 @@ func (p *DblinkOpen) Finish() {
 		_ = p.connection.Close(context.Background())
 	}
 	p.cancel()
-	p.owner.mu.Lock()
-	delete(p.owner.dblinkPending, p)
+	p.holder.mu.Lock()
+	delete(p.holder.dblinkPending, p)
 	close(p.done)
-	p.owner.mu.Unlock()
+	p.holder.mu.Unlock()
 }
-func (o *Owner) DblinkNames() []string {
+func (o *Holder) DblinkNames() []string {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	names := make([]string, 0, len(o.dblinkNamed))
@@ -170,7 +170,7 @@ func (o *Owner) DblinkNames() []string {
 	}
 	return names
 }
-func (o *Owner) DisconnectDblink(ctx context.Context, name string, named bool) error {
+func (o *Holder) DisconnectDblink(ctx context.Context, name string, named bool) error {
 	o.mu.Lock()
 	var c *connection
 	if named {
@@ -200,14 +200,14 @@ func (o *Owner) DisconnectDblink(ctx context.Context, name string, named bool) e
 	return err
 }
 
-// DblinkCleanup is a detached generation, not another resource owner. Detach is
-// lock-only; Close must run after Engine/Session/Owner/Replacement locks release.
+// DblinkCleanup is a detached generation, not another resource holder. Detach is
+// lock-only; Close must run after Engine/Session/Holder/Replacement locks release.
 type DblinkCleanup struct {
 	connections []*connection
 	pending     []*DblinkOpen
 }
 
-func (o *Owner) DetachDblink() DblinkCleanup {
+func (o *Holder) DetachDblink() DblinkCleanup {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	var cleanup DblinkCleanup

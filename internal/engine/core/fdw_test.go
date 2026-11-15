@@ -336,7 +336,7 @@ func TestFDWScanState(t *testing.T) {
 	scan := &fdwUnitScan{endErr: endFailure}
 	w := &fdwUnitWrapper{paths: []catalog.ForeignPath{{}}, scan: scan}
 	source := &exec.Source{Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{}, Foreign: &exec.ForeignQuerySource{Wrapper: w}}
-	owner := &exec.ForeignScanOwner{}
+	owner := &exec.ForeignScanHolder{}
 	owner.Add(source.Foreign)
 	state := &exec.State{Source: source}
 	stage, err := exec.OpenForeignStage(ctx, state, source, &plan.SourceNode{})
@@ -404,10 +404,10 @@ func testFDWCursorCleanupOwner(t *testing.T) {
 		check("replacement", e.ReplacementMu.TryLock, e.ReplacementMu.Unlock)
 		return failure
 	}}
-	owner := &exec.ForeignScanOwner{}
+	owner := &exec.ForeignScanHolder{}
 	source := &exec.ForeignQuerySource{Executions: []*exec.ForeignExecution{{Scan: scan}}}
 	owner.Add(source)
-	cursor := core.NewCursor(core.CursorFields{Ordinal: 1, ForeignOwner: owner})
+	cursor := core.NewCursor(core.CursorFields{Ordinal: 1, ForeignHolder: owner})
 	core.PayloadOf(s).Cursors.Entries = map[string]*core.SQLCursor{"child": cursor}
 	e.ReplacementMu.RLock()
 	e.Mu.Lock()
@@ -427,7 +427,7 @@ func testFDWCursorCleanupOwner(t *testing.T) {
 	if err := core.DrainCursorCleanup(txn, context.Background(), nil); !errors.Is(err, failure) {
 		t.Fatal("cleanup outcome was swallowed", err)
 	}
-	if len(blocked) != 0 || scan.ends != 1 || len(core.PayloadOf(s).Cursors.Entries) != 0 || len(core.OwnerExtensionValueCursorCleanup(core.OwnerExtensionOrZero(txn))) != 0 || !source.LifetimeClosed || core.CursorForeignOwner(cursor) != nil {
+	if len(blocked) != 0 || scan.ends != 1 || len(core.PayloadOf(s).Cursors.Entries) != 0 || len(core.OwnerExtensionValueCursorCleanup(core.OwnerExtensionOrZero(txn))) != 0 || !source.LifetimeClosed || core.CursorForeignHolder(cursor) != nil {
 		t.Fatal("owner/lock boundary", blocked, scan.ends)
 	}
 	if err := core.CursorDispose(cursor, context.Background()); !errors.Is(err, failure) || scan.ends != 1 {

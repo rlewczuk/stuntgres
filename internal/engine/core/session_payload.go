@@ -25,7 +25,7 @@ type sessionPayload struct {
 	sqlRoutines     map[ids.ObjectAddress]sqlRoutineAnalysis
 	Sequences       sequence.SessionMemory
 	notifications   session.NotificationListener
-	externalSQL     *remote.Owner            // Physical command admission serializes initial attachment.
+	externalSQL     *remote.Holder           // Physical command admission serializes initial attachment.
 	dictionaryMemos tsearch.DictionaryMemos  // Engine.Mu; this session's successful initializations.
 	statsWriter     statistics.Writer        // Transaction admission serializes collection and drains.
 	statsStopped    ids.TxRef                // Prevents failed-block cleanup from stamping the same stop twice.

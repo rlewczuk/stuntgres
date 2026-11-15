@@ -47,7 +47,7 @@ type sqlRoutineScratch struct {
 	partitionView      *visibility.View    // partitionsSlot.ValidationView
 	domainEvaluation   *exec.Context       // Domains.evaluation
 	domainInputCatalog catalog.Read        // Domains.InputCatalog
-	foreignOwner       *exec.ForeignScanOwner
+	foreignHolder      *exec.ForeignScanHolder
 	foreignCursor      *sqlCursor
 }
 
@@ -57,7 +57,7 @@ func (s *StatementScope) sqlRoutineScratch() (c sqlRoutineScratch) {
 	c.activeViews = s.ViewCreationOrZero().Active
 	c.partitionView = s.PartitionsOrZero().ValidationView
 	c.domainEvaluation, c.domainInputCatalog = s.Domains.evaluation, s.Domains.InputCatalog
-	c.foreignOwner, c.foreignCursor = s.foreignTablesOrZero().owner, s.foreignTablesOrZero().cursor
+	c.foreignHolder, c.foreignCursor = s.foreignTablesOrZero().holder, s.foreignTablesOrZero().cursor
 	return
 }
 func (s *StatementScope) installSQLRoutineScratch(c sqlRoutineScratch) {
@@ -65,7 +65,7 @@ func (s *StatementScope) installSQLRoutineScratch(c sqlRoutineScratch) {
 	s.setActiveViews(c.activeViews)
 	s.setPartitionValidationView(c.partitionView)
 	s.Domains.evaluation, s.Domains.InputCatalog = c.domainEvaluation, c.domainInputCatalog
-	s.setForeignLexical(c.foreignOwner, c.foreignCursor)
+	s.setForeignLexical(c.foreignHolder, c.foreignCursor)
 }
 
 // ActivateSQLRoutine borrows the statement journal with fresh lexical command
@@ -133,11 +133,11 @@ func (s *StatementScope) ActivateSQLRoutine(inputs []sqltype.Usage, largeObjectR
 	s.autoExp.family = saved.autoExp.family
 	s.Input.LockedDomainInput, s.Input.DomainChecks = s, s
 	return func(primary error) error {
-		if s.foreignTablesOrZero().owner != nil {
+		if s.foreignTablesOrZero().holder != nil {
 			// The owner retains cleanup failures even when a nested producer
 			// already closed during scalar evaluation. Do not let an existing
 			// primary hide that fatal cleanup at the activation boundary.
-			cleanup := s.finishForeignOwner(s.foreignTablesOrZero().owner, nil)
+			cleanup := s.finishForeignHolder(s.foreignTablesOrZero().holder, nil)
 			primary = plCleanupFailure(primary, cleanup, nil)
 		}
 		if s.View != nil && s.View != saved.View {

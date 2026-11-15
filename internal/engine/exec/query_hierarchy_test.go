@@ -131,7 +131,7 @@ type hierarchyFixture struct {
 	node                   *plan.SourceNode
 	provider               *hierarchyProvider
 	host                   *hierarchyHost
-	owner                  *ForeignScanOwner
+	holder                 *ForeignScanHolder
 	integer, oid           *sqltype.Descriptor
 }
 
@@ -195,12 +195,12 @@ func newHierarchyFixture(t *testing.T, locks *LockContext) *hierarchyFixture {
 	} else {
 		f.local.Host, f.foreign.Host = f.host, f.host
 	}
-	f.owner = &ForeignScanOwner{}
-	f.owner.Add(remote)
+	f.holder = &ForeignScanHolder{}
+	f.holder.Add(remote)
 	f.state = &State{Source: f.source, IdentityReads: locks != nil, methodsCaptured: true, asyncCaptured: true, Retain: true}
 	f.node = &plan.SourceNode{Ref: parent, QuerySchema: columns}
 	t.Cleanup(func() {
-		if err := f.owner.Finish(context.Background()); err != nil {
+		if err := f.holder.Finish(context.Background()); err != nil {
 			t.Error(err)
 		}
 		f.source.Close()
@@ -395,7 +395,7 @@ func TestForeignHierarchyRewindOwnership(t *testing.T) {
 	if err := stage.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.owner.Finish(context.Background()); err != nil {
+	if err := f.holder.Finish(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if f.provider.scan.ends != 1 || f.foreign.Foreign.Executions[0].active {
@@ -421,7 +421,7 @@ func TestForeignHierarchyRewindOwnership(t *testing.T) {
 			if _, _, err := s.NextOccurrence(ctx); !errors.Is(err, primary) || !s.Closed || g.foreign.Foreign.Executions[0].active {
 				t.Fatal("primary failure/borrowed stage ownership", err)
 			}
-			if err := g.owner.Finish(ctx); err != nil {
+			if err := g.holder.Finish(ctx); err != nil {
 				t.Fatal(err)
 			}
 			if g.provider.scan.ends != 1 {

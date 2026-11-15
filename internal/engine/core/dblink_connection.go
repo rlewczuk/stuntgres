@@ -165,7 +165,7 @@ func (s *StatementScope) dblinkConnection(n plan.InstalledDblinkConnectionExpr, 
 		}
 	}
 	if owner == nil {
-		owner, err = s.externalSQLOwner()
+		owner, err = s.externalSQLHolder()
 	}
 	if err != nil {
 		e.Mu.Unlock()
