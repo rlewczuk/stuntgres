@@ -133,7 +133,7 @@ func (e IntarraySlice) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "IntarraySlice " + e.Namespace + "." + e.Name, Inputs: e.Children(), Form: expr.FormCall, Name: e.Name, Namespace: e.Namespace, Quote: expr.QuoteIdentifier, Args: args, Replay: expr.Replay{QuoteNamespace: true}}, nil
 }
-func (e IntarraySlice) SourceAdmission() (bool, bool) { return true, false }
+func (e IntarraySlice) SourceAllowed() (bool, bool) { return true, false }
 func (e IntarraySlice) OpenSource(c expr.Context) (expr.SourceCursor, error) {
 	value, err := e.Eval(c)
 	if err != nil {

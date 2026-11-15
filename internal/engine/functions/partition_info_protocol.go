@@ -26,9 +26,9 @@ func (PartitionRoot) CallCost() int                                    { return 
 func (n PartitionRoot) ClosedDefault(closed func(expr.Expr) bool) bool { return closed(n.Arg) }
 func (partitionTree) ClosedDefault(func(expr.Expr) bool) bool          { return false }
 func (partitionAncestors) ClosedDefault(func(expr.Expr) bool) bool     { return false }
-func (partitionTree) SourceAdmission() (bool, bool)                    { return true, true }
-func (partitionAncestors) SourceAdmission() (bool, bool)               { return true, true }
-func (PartitionRoot) SourceAdmission() (bool, bool)                    { return true, false }
+func (partitionTree) SourceAllowed() (bool, bool)                      { return true, true }
+func (partitionAncestors) SourceAllowed() (bool, bool)                 { return true, true }
+func (PartitionRoot) SourceAllowed() (bool, bool)                      { return true, false }
 func (n partitionTree) Children() []expr.Expr                          { return []expr.Expr{n.Arg} }
 func (n partitionAncestors) Children() []expr.Expr                     { return []expr.Expr{n.Arg} }
 func (n PartitionRoot) Children() []expr.Expr                          { return []expr.Expr{n.Arg} }

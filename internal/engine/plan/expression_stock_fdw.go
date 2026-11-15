@@ -56,7 +56,7 @@ func (StockFDWExpr) PlanningFold() expr.Fold                 { return expr.FoldN
 func (StockFDWExpr) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
 func (StockFDWExpr) LooksLikeFunction() bool                 { return true }
 func (StockFDWExpr) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (StockFDWExpr) SourceAdmission() (bool, bool)           { return true, false }
+func (StockFDWExpr) SourceAllowed() (bool, bool)             { return true, false }
 func (n StockFDWExpr) Children() []expr.Expr                 { return n.Args }
 func (n StockFDWExpr) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, _ bool) bool {
 	o, ok := other.(StockFDWExpr)

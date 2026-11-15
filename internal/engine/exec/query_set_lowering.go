@@ -116,7 +116,7 @@ func StrictScalarFunctionSource(call expr.Expr) bool {
 	if !admitted || !folds || (strict.StrictNull() != expr.StrictAfter && strict.StrictNull() != expr.StrictAfterBare) {
 		return false
 	}
-	allowed, set := source.SourceAdmission()
+	allowed, set := source.SourceAllowed()
 	return allowed && !set && call.ResultUsage().Type != nil && !call.ResultUsage().Type.IsComposite()
 }
 
@@ -154,7 +154,7 @@ func OpenFunctionInvocation(c *Context, n *plan.FunctionFromNode) (FunctionSetIn
 }
 
 func OpenFunctionSource(c *Context, expression expr.Expr) (expr.SourceCursor, error) {
-	if !expr.AdmitsSource(expression) {
+	if !expr.AllowsSource(expression) {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: invalid closed function source")
 	}
 	opening, ok := expression.(expr.SourceOpening)
@@ -459,7 +459,7 @@ func ValidateFunctionFromLayout(n *plan.FunctionFromNode) error {
 			}
 		}
 		width := FunctionFromCallWidth(call)
-		if !SourceAdmitted(call) || width < 0 || offset+width > len(n.Schema()) {
+		if !SourceAllowed(call) || width < 0 || offset+width > len(n.Schema()) {
 			return fmt.Errorf("stuntgres: invalid function source layout")
 		}
 		for j := range width {

@@ -110,7 +110,7 @@ func (StatsSnapshot) PlanningFold() expr.Fold                 { return expr.Fold
 func (StatsSnapshot) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
 func (StatsSnapshot) LooksLikeFunction() bool                 { return true }
 func (StatsSnapshot) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (StatsSnapshot) SourceAdmission() (bool, bool)           { return true, false }
+func (StatsSnapshot) SourceAllowed() (bool, bool)             { return true, false }
 func (StatsSnapshot) Children() []expr.Expr                   { return nil }
 func (StatsSnapshot) GroupLeaf()                              {}
 func (n StatsSnapshot) SameGroup(other expr.Expr, _ func(expr.Expr, expr.Expr) bool, _ bool) bool {

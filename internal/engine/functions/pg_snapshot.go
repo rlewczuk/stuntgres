@@ -212,7 +212,7 @@ func (n snapshotExpression) Eval(ctx expr.Context) (sqltype.Value, error) {
 	}
 	return sqltype.Value{}, fmt.Errorf("stuntgres: snapshot set requires an invocation")
 }
-func (n snapshotExpression) SourceAdmission() (bool, bool) { return true, n.kind == snapshotXip }
+func (n snapshotExpression) SourceAllowed() (bool, bool) { return true, n.kind == snapshotXip }
 func (n snapshotExpression) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	if n.kind != snapshotXip {
 		value, err := n.Eval(ctx)

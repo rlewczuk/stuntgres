@@ -36,7 +36,7 @@ func TestReplicationMessagesBinding(t *testing.T) {
 		if n.Kind != tc.kind || n.Arity != tc.arity || n.Validate() != nil || n.PlanningFold() != expr.FoldNever || n.PreflightFold() != expr.PreflightKeep || n.IntrinsicVolatility() != expr.Volatile {
 			t.Fatal("typed immutable recipe", n)
 		}
-		if scalar, set := n.SourceAdmission(); !scalar || set {
+		if scalar, set := n.SourceAllowed(); !scalar || set {
 			t.Fatal("scalar admission")
 		}
 		before := n

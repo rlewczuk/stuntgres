@@ -170,7 +170,7 @@ func (n DblinkConnection) Rebuild(info expr.Info, children []expr.Expr) (expr.Ex
 }
 func (DblinkConnection) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (DblinkConnection) PlanningFold() expr.Fold              { return expr.FoldNever }
-func (DblinkConnection) SourceAdmission() (bool, bool)        { return true, false }
+func (DblinkConnection) SourceAllowed() (bool, bool)          { return true, false }
 func (n DblinkConnection) StrictNull() expr.Strict {
 	if n.Operation == DblinkConnections {
 		return expr.StrictNone

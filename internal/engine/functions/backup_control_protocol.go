@@ -11,7 +11,7 @@ func (BackupControl) PreflightFold() expr.Preflight           { return expr.Pref
 func (BackupControl) LooksLikeFunction() bool                 { return true }
 func (BackupControl) CallCost() int                           { return 1 }
 func (BackupControl) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (BackupControl) SourceAdmission() (bool, bool)           { return true, false }
+func (BackupControl) SourceAllowed() (bool, bool)             { return true, false }
 func (n BackupControl) Children() []expr.Expr                 { return n.Args[:min(n.Arity, 2)] }
 func (n BackupControl) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, _ bool) bool {
 	o, ok := other.(BackupControl)

@@ -7,7 +7,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (e SubscriptsExpr) SourceAdmission() (bool, bool) { return true, true }
+func (e SubscriptsExpr) SourceAllowed() (bool, bool) { return true, true }
 
 func (e SubscriptsExpr) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(SubscriptsExpr)

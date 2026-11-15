@@ -97,7 +97,7 @@ func (n DblinkBuildSQLUpdate) Rebuild(info expr.Info, children []expr.Expr) (exp
 }
 func (DblinkBuildSQLUpdate) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (DblinkBuildSQLUpdate) PlanningFold() expr.Fold              { return expr.FoldNever }
-func (DblinkBuildSQLUpdate) SourceAdmission() (bool, bool)        { return true, false }
+func (DblinkBuildSQLUpdate) SourceAllowed() (bool, bool)          { return true, false }
 func (DblinkBuildSQLUpdate) StrictNull() expr.Strict              { return expr.StrictAfterBare }
 func (DblinkBuildSQLUpdate) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
 func (DblinkBuildSQLUpdate) LooksLikeFunction() bool              { return true }

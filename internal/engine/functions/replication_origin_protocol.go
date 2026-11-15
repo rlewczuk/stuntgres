@@ -16,7 +16,7 @@ func (ReplicationOrigin) PreflightFold() expr.Preflight           { return expr.
 func (ReplicationOrigin) LooksLikeFunction() bool                 { return true }
 func (ReplicationOrigin) CallCost() int                           { return 1 }
 func (ReplicationOrigin) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (ReplicationOrigin) SourceAdmission() (bool, bool)           { return true, false }
+func (ReplicationOrigin) SourceAllowed() (bool, bool)             { return true, false }
 func (n ReplicationOrigin) Children() []expr.Expr                 { return n.Args[:min(n.Arity, 2)] }
 func (n ReplicationOrigin) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, _ bool) bool {
 	o, ok := other.(ReplicationOrigin)

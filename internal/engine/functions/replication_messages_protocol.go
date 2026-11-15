@@ -11,7 +11,7 @@ func (ReplicationMessages) PreflightFold() expr.Preflight           { return exp
 func (ReplicationMessages) LooksLikeFunction() bool                 { return true }
 func (ReplicationMessages) CallCost() int                           { return 1 }
 func (ReplicationMessages) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (ReplicationMessages) SourceAdmission() (bool, bool)           { return true, false }
+func (ReplicationMessages) SourceAllowed() (bool, bool)             { return true, false }
 func (n ReplicationMessages) Children() []expr.Expr                 { return n.Args[:min(n.Arity, 4)] }
 func (n ReplicationMessages) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, _ bool) bool {
 	o, ok := other.(ReplicationMessages)

@@ -12,7 +12,7 @@ func (LogicalDecoding) PreflightFold() expr.Preflight           { return expr.Pr
 func (LogicalDecoding) LooksLikeFunction() bool                 { return true }
 func (LogicalDecoding) CallCost() int                           { return 1000 }
 func (LogicalDecoding) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (LogicalDecoding) SourceAdmission() (bool, bool)           { return true, true }
+func (LogicalDecoding) SourceAllowed() (bool, bool)             { return true, true }
 func (n LogicalDecoding) Children() []expr.Expr                 { return slices.Clone(n.Args) }
 func (n LogicalDecoding) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(LogicalDecoding)

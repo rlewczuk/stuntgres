@@ -15,8 +15,8 @@ func (ListeningChannels) LooksLikeFunction() bool                      { return 
 func (NotificationQueueUsage) LooksLikeFunction() bool                 { return true }
 func (ListeningChannels) ClosedDefault(func(expr.Expr) bool) bool      { return false }
 func (NotificationQueueUsage) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (ListeningChannels) SourceAdmission() (bool, bool)                { return true, true }
-func (NotificationQueueUsage) SourceAdmission() (bool, bool)           { return true, false }
+func (ListeningChannels) SourceAllowed() (bool, bool)                  { return true, true }
+func (NotificationQueueUsage) SourceAllowed() (bool, bool)             { return true, false }
 func (ListeningChannels) Children() []expr.Expr                        { return nil }
 func (NotificationQueueUsage) Children() []expr.Expr                   { return nil }
 func (ListeningChannels) GroupLeaf()                                   {}

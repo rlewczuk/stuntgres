@@ -8,7 +8,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (e UnnestExpr) SourceAdmission() (bool, bool) { return true, true }
+func (e UnnestExpr) SourceAllowed() (bool, bool) { return true, true }
 
 func (e UnnestExpr) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(UnnestExpr)

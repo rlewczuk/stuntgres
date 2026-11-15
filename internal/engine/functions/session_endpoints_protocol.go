@@ -11,7 +11,7 @@ func (SessionEndpoint) PlanningFold() expr.Fold                 { return expr.Fo
 func (SessionEndpoint) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
 func (SessionEndpoint) LooksLikeFunction() bool                 { return true }
 func (SessionEndpoint) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (SessionEndpoint) SourceAdmission() (bool, bool)           { return true, false }
+func (SessionEndpoint) SourceAllowed() (bool, bool)             { return true, false }
 func (SessionEndpoint) Children() []expr.Expr                   { return nil }
 func (SessionEndpoint) GroupLeaf()                              {}
 func (n SessionEndpoint) SameGroup(other expr.Expr, _ func(expr.Expr, expr.Expr) bool, _ bool) bool {

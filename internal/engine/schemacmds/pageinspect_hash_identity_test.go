@@ -72,7 +72,7 @@ func TestPageinspectHashProviderIdentity(t *testing.T) {
 					t.Fatal("reconstructed OUT capability accepted")
 				}
 			}
-			allowed, set := n.SourceAdmission()
+			allowed, set := n.SourceAllowed()
 			if !allowed || set != (i == 2) || n.IntrinsicVolatility() != expr.Volatile || n.PlanningFold() != expr.FoldNever || !n.Properties().StageDependent {
 				t.Fatal("hash execution contract")
 			}

@@ -95,7 +95,7 @@ func (TriggerDepth) PlanningFold() expr.Fold                 { return expr.FoldN
 func (TriggerDepth) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
 func (TriggerDepth) LooksLikeFunction() bool                 { return true }
 func (TriggerDepth) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (TriggerDepth) SourceAdmission() (bool, bool)           { return true, false }
+func (TriggerDepth) SourceAllowed() (bool, bool)             { return true, false }
 func (TriggerDepth) Children() []expr.Expr                   { return nil }
 func (TriggerDepth) GroupLeaf()                              {}
 func (TriggerDepth) SameGroup(other expr.Expr, _ func(expr.Expr, expr.Expr) bool, _ bool) bool {

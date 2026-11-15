@@ -63,7 +63,7 @@ func (e XMLTable) ValidateStoredProvider() error {
 func (e XMLTable) Eval(expr.Context) (sqltype.Value, error) {
 	return sqltype.Value{}, fmt.Errorf("XMLTABLE requires a relational source")
 }
-func (e XMLTable) SourceAdmission() (bool, bool) { return true, true }
+func (e XMLTable) SourceAllowed() (bool, bool) { return true, true }
 func (e XMLTable) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(XMLTable)
 	return ok && e.Usage == o.Usage

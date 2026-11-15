@@ -141,8 +141,8 @@ func (PgNotify) LooksLikeFunction() bool              { return true }
 func (PgNotify) ClosedDefault(func(expr.Expr) bool) bool {
 	return false
 }
-func (PgNotify) SourceAdmission() (bool, bool) { return true, false }
-func (n PgNotify) Children() []expr.Expr       { return n.Args[:] }
+func (PgNotify) SourceAllowed() (bool, bool) { return true, false }
+func (n PgNotify) Children() []expr.Expr     { return n.Args[:] }
 
 func (n PgNotify) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	value, err := n.Eval(ctx)

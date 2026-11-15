@@ -101,7 +101,7 @@ func (e FTSParser) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, 
 	copy(e.Args[:], children)
 	return e, nil
 }
-func (e FTSParser) SourceAdmission() (bool, bool) { return true, true }
+func (e FTSParser) SourceAllowed() (bool, bool) { return true, true }
 func (e FTSParser) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(FTSParser)
 	if !ok || e.Parse != o.Parse || e.OID != o.OID || e.Order != o.Order || !sqltype.SameRecordUsage(e.Usage, o.Usage) {

@@ -10,7 +10,7 @@ func (RecoveryInfo) PlanningFold() expr.Fold                 { return expr.FoldN
 func (RecoveryInfo) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
 func (RecoveryInfo) LooksLikeFunction() bool                 { return true }
 func (RecoveryInfo) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (RecoveryInfo) SourceAdmission() (bool, bool)           { return true, false }
+func (RecoveryInfo) SourceAllowed() (bool, bool)             { return true, false }
 func (RecoveryInfo) Children() []expr.Expr                   { return nil }
 func (RecoveryInfo) GroupLeaf()                              {}
 func (n RecoveryInfo) SameGroup(other expr.Expr, _ func(expr.Expr, expr.Expr) bool, _ bool) bool {
@@ -48,7 +48,7 @@ func (WALResourceManagers) PlanningFold() expr.Fold                 { return exp
 func (WALResourceManagers) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
 func (WALResourceManagers) LooksLikeFunction() bool                 { return true }
 func (WALResourceManagers) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (WALResourceManagers) SourceAdmission() (bool, bool)           { return true, true }
+func (WALResourceManagers) SourceAllowed() (bool, bool)             { return true, true }
 func (WALResourceManagers) Children() []expr.Expr                   { return nil }
 func (WALResourceManagers) GroupLeaf()                              {}
 func (n WALResourceManagers) SameGroup(other expr.Expr, _ func(expr.Expr, expr.Expr) bool, _ bool) bool {

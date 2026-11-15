@@ -87,7 +87,7 @@ func (e IntbigIO) Eval(c expr.Context) (sqltype.Value, error) {
 	}
 	return sqltype.String(e.Usage.Type, text), nil
 }
-func (e IntbigIO) SourceAdmission() (bool, bool) { return true, false }
+func (e IntbigIO) SourceAllowed() (bool, bool) { return true, false }
 func (e IntbigIO) OpenSource(c expr.Context) (expr.SourceCursor, error) {
 	value, err := e.Eval(c)
 	if err != nil {

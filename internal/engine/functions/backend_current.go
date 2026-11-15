@@ -243,7 +243,7 @@ func (BackendCurrent) PlanningFold() expr.Fold                 { return expr.Fol
 func (BackendCurrent) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
 func (BackendCurrent) LooksLikeFunction() bool                 { return true }
 func (BackendCurrent) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (n BackendCurrent) SourceAdmission() (bool, bool)         { return true, n.Kind != BackendWAL }
+func (n BackendCurrent) SourceAllowed() (bool, bool)           { return true, n.Kind != BackendWAL }
 func (n BackendCurrent) Children() []expr.Expr                 { return []expr.Expr{n.Argument} }
 func (n BackendCurrent) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(BackendCurrent)

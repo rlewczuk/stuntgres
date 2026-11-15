@@ -212,7 +212,7 @@ func sqlJSONDefaultShape(raw parser.Expr, tableColumn bool) error {
 
 func sqlJSONDefaultSet(node expr.Expr) bool {
 	if source, ok := node.(expr.Source); ok {
-		_, set := source.SourceAdmission()
+		_, set := source.SourceAllowed()
 		if set {
 			return true
 		}

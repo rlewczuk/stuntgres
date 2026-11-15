@@ -206,8 +206,8 @@ func (n PgStatStatementsReset) WrittenArguments(raw parser.FunctionExpr) ([]expr
 	return args, nil
 }
 
-func (PgStatStatementsReset) SourceAdmission() (bool, bool) { return true, false }
-func (PgStatStatementsReset) StrictNull() expr.Strict       { return expr.StrictAfter }
+func (PgStatStatementsReset) SourceAllowed() (bool, bool) { return true, false }
+func (PgStatStatementsReset) StrictNull() expr.Strict     { return expr.StrictAfter }
 
 // Released FuncExpr jumbling precedes default insertion. Keep executable
 // defaults out of source identity, and retain named arguments' formal slots.

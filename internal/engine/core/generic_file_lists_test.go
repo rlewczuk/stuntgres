@@ -68,7 +68,7 @@ func TestGenericFileListBinding(t *testing.T) {
 		if err := node.Validate(); err != nil {
 			t.Fatal(err)
 		}
-		if !expr.AdmitsSource(node) || !exec.SourceReturnsSet(node) || exec.PlannedVolatility(node) != expr.Volatile {
+		if !expr.AllowsSource(node) || !exec.SourceReturnsSet(node) || exec.PlannedVolatility(node) != expr.Volatile {
 			t.Fatal("source protocol", kind)
 		}
 		children := node.Children()

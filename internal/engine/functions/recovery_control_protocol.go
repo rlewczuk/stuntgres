@@ -11,7 +11,7 @@ func (RecoveryControl) PreflightFold() expr.Preflight           { return expr.Pr
 func (RecoveryControl) LooksLikeFunction() bool                 { return true }
 func (RecoveryControl) CallCost() int                           { return 1 }
 func (RecoveryControl) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (RecoveryControl) SourceAdmission() (bool, bool)           { return true, false }
+func (RecoveryControl) SourceAllowed() (bool, bool)             { return true, false }
 func (n RecoveryControl) Children() []expr.Expr                 { return n.Args[:min(n.Arity, 2)] }
 func (n RecoveryControl) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, _ bool) bool {
 	o, ok := other.(RecoveryControl)

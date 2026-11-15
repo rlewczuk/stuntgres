@@ -35,7 +35,7 @@ func moreUnitExpression(t *testing.T, view catalog.Read) plan.UnnestExpr {
 func TestRangeMoreExpressionCursor(t *testing.T) {
 	view := engine.New().CatalogRead()
 	e := moreUnitExpression(t, view)
-	if !exec.SourceReturnsSet(e) || !exec.SourceAdmitted(e) || len(expr.Expr(e).(expr.Composite).Children()) != 1 {
+	if !exec.SourceReturnsSet(e) || !exec.SourceAllowed(e) || len(expr.Expr(e).(expr.Composite).Children()) != 1 {
 		t.Fatal("missing SRF classification")
 	}
 	c := &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}}

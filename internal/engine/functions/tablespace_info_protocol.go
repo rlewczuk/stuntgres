@@ -16,8 +16,8 @@ func (TablespaceDatabases) LooksLikeFunction() bool                         { re
 func (TablespaceLocation) CallCost() int                                    { return 10 }
 func (n TablespaceLocation) ClosedDefault(closed func(expr.Expr) bool) bool { return closed(n.Arg) }
 func (TablespaceDatabases) ClosedDefault(func(expr.Expr) bool) bool         { return false }
-func (TablespaceLocation) SourceAdmission() (bool, bool)                    { return true, false }
-func (TablespaceDatabases) SourceAdmission() (bool, bool)                   { return true, true }
+func (TablespaceLocation) SourceAllowed() (bool, bool)                      { return true, false }
+func (TablespaceDatabases) SourceAllowed() (bool, bool)                     { return true, true }
 func (n TablespaceLocation) Children() []expr.Expr                          { return []expr.Expr{n.Arg} }
 func (n TablespaceDatabases) Children() []expr.Expr                         { return []expr.Expr{n.Arg} }
 

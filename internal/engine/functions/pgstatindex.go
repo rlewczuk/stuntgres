@@ -146,5 +146,5 @@ func (PgstattupleStats) LooksLikeFunction() bool              { return true }
 func (n PgstattupleStats) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	return expr.CaptureOperands{Args: n.Args, Count: 1}, kind == expr.CaptureFunction, nil
 }
-func (PgstattupleStats) SourceAdmission() (bool, bool) { return true, false }
+func (PgstattupleStats) SourceAllowed() (bool, bool)   { return true, false }
 func (n PgstattupleStats) ScalarSourceOutName() string { return n.Operation.Name() }

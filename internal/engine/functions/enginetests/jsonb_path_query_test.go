@@ -108,7 +108,7 @@ func TestJSONBPathQueryBinding(t *testing.T) {
 				if _, err := b.BindFunctionProvider(raw); err == nil {
 					t.Fatal("set admitted in scalar default")
 				}
-			} else if exec.SourceAdmitted(call) {
+			} else if exec.SourceAllowed(call) {
 				t.Fatal("scalar sibling admitted as source")
 			}
 		})

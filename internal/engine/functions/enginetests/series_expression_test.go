@@ -86,7 +86,7 @@ func TestSeriesBinding(t *testing.T) {
 		t.Fatal(err)
 	}
 	e, ok := x.(plan.SeriesExpr)
-	if !ok || e.ResultUsage().Type.ID() != sqltype.Int4 || !e.Properties().StageDependent || !b.Clause.QueryHasTargetSet || !exec.SourceAdmitted(e) {
+	if !ok || e.ResultUsage().Type.ID() != sqltype.Int4 || !e.Properties().StageDependent || !b.Clause.QueryHasTargetSet || !exec.SourceAllowed(e) {
 		t.Fatal(x)
 	}
 	if _, err = e.Eval(&exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}}); err == nil {
@@ -104,7 +104,7 @@ func TestSeriesBinding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if dateSeries.ResultUsage().Type.ID() != sqltype.Timestamptz || dateSeries.(plan.SeriesExpr).IntrinsicVolatility() != expr.Stable || !exec.SourceAdmitted(dateSeries) {
+	if dateSeries.ResultUsage().Type.ID() != sqltype.Timestamptz || dateSeries.(plan.SeriesExpr).IntrinsicVolatility() != expr.Stable || !exec.SourceAllowed(dateSeries) {
 		t.Fatal("DATE category did not select executable preferred timestamptz", dateSeries)
 	}
 }

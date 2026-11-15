@@ -35,7 +35,7 @@ func TestSQLRoutineResultSourceOccurrence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if admitted, set := node.SourceAdmission(); !admitted || !set || !node.SameSourceOccurrence(rebuilt) {
+	if admitted, set := node.SourceAllowed(); !admitted || !set || !node.SameSourceOccurrence(rebuilt) {
 		t.Fatal("reconstruction lost genuine record-set occurrence")
 	}
 	other := node
@@ -59,7 +59,7 @@ func TestSQLRoutineResultSourceOccurrence(t *testing.T) {
 	copy.ReturnsSet = false
 	other = node
 	other.Procedure = &otherProcedure
-	if admitted, set := other.SourceAdmission(); !admitted || set {
+	if admitted, set := other.SourceAllowed(); !admitted || set {
 		t.Fatal("scalar result gained set cardinality")
 	}
 }
@@ -95,7 +95,7 @@ func TestSQLRoutineStoredResultSpecialization(t *testing.T) {
 	domain := new(ids.Domain)
 	argument := LiteralExpr{Info: expr.Info{Usage: types[sqltype.Int4].Usage()}, Value: sqltype.Null(types[sqltype.Int4])}
 	call := SQLRoutineExpr{
-		Info: expr.Info{Usage: result, RoutineReference: procedure},
+		Info:      expr.Info{Usage: result, RoutineReference: procedure},
 		Procedure: procedure, Ref: domain.Ref(1, procedure.Address()),
 		Args: []expr.Expr{argument}, WrittenCount: 1,
 		InputMap: []RoutineInput{{Start: 0, Count: 1}}, ChildSlots: []int{0},
@@ -138,7 +138,7 @@ func TestSQLRoutineStoredResultSpecialization(t *testing.T) {
 	genericProcedure.SQL = generic
 	for _, usage := range []sqltype.Usage{sqltype.DeferredRecord().Usage(), result} {
 		recordCall := SQLRoutineExpr{
-			Info: expr.Info{Usage: usage, RoutineReference: &genericProcedure},
+			Info:      expr.Info{Usage: usage, RoutineReference: &genericProcedure},
 			Procedure: &genericProcedure, Ref: call.Ref,
 			Signature: proc.InvocationSignature{Result: usage},
 		}

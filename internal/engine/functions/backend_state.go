@@ -208,7 +208,7 @@ func (n BackendState) PreflightFold() expr.Preflight {
 func (BackendState) LooksLikeFunction() bool                 { return true }
 func (BackendState) CallCost() int                           { return 1 }
 func (BackendState) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (BackendState) SourceAdmission() (bool, bool)           { return true, false }
+func (BackendState) SourceAllowed() (bool, bool)             { return true, false }
 func (n BackendState) Children() []expr.Expr                 { return []expr.Expr{n.Argument} }
 func (n BackendState) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(BackendState)

@@ -173,9 +173,9 @@ switch's generic behavior.
 
 ## Closed function sources
 
-`Source.SourceAdmission` answers FROM admission and set cardinality
-independently; neither spelling nor `Composite`/`Renderable` membership admits
-a call. `ScalarSourceOut` only supplies an OUT label. `SourceOccurrence`
+`Source.SourceAllowed` answers whether FROM placement is allowed and reports set
+cardinality independently; neither spelling nor `Composite`/`Renderable` membership
+grants placement permission. `ScalarSourceOut` only supplies an OUT label. `SourceOccurrence`
 compares occurrence identity (grouping identity is a different contract).
 `SourceResultDeclaration` explicitly claims backing-declaration column
 nullability for a nominal source result; the binder validates and reads that

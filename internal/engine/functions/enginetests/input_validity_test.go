@@ -204,7 +204,7 @@ func TestInputValidityNamedEvaluationOrder(t *testing.T) {
 func TestInputValidityScalarSource(t *testing.T) {
 	for _, query := range []string{"SELECT pg_input_error_info('42','integer')", "SELECT pg_input_error_info(NULL,'integer')", "SELECT pg_input_is_valid('42','integer')"} {
 		n := ivBind(t, query)
-		admitted, set := n.SourceAdmission()
+		admitted, set := n.SourceAllowed()
 		if !admitted || set {
 			t.Fatal("scalar source cardinality")
 		}

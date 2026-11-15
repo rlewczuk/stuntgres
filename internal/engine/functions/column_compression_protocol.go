@@ -24,7 +24,7 @@ func (ColumnCompression) PlanningFold() expr.Fold              { return expr.Fol
 func (ColumnCompression) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
 func (ColumnCompression) LooksLikeFunction() bool              { return true }
 func (ColumnCompression) CallCost() int                        { return 1 }
-func (ColumnCompression) SourceAdmission() (bool, bool)        { return true, false }
+func (ColumnCompression) SourceAllowed() (bool, bool)          { return true, false }
 func (n ColumnCompression) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, _ bool) bool {
 	o, ok := other.(ColumnCompression)
 	return ok && same(n.Arg, o.Arg)

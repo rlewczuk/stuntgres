@@ -580,7 +580,7 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 		if extension.SSLInfoProviderOf(p) != extension.StockSSLInfo {
 			break
 		}
-		if _, set := c.SourceAdmission(); set {
+		if _, set := c.SourceAllowed(); set {
 			if b.Params.ExecuteParameters {
 				return nil, expr.ErrorAt("0A000", "set-returning functions are not allowed in EXECUTE parameters", c.Pos)
 			}

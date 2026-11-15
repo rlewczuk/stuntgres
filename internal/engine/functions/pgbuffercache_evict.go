@@ -138,4 +138,4 @@ func (PgBuffercacheEviction) LooksLikeFunction() bool              { return true
 func (n PgBuffercacheEviction) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	return expr.CaptureOperands{Args: n.Args, Count: len(n.Args)}, kind == expr.CaptureFunction, nil
 }
-func (PgBuffercacheEviction) SourceAdmission() (bool, bool) { return true, false }
+func (PgBuffercacheEviction) SourceAllowed() (bool, bool) { return true, false }

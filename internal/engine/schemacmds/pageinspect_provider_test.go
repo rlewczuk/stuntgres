@@ -440,7 +440,7 @@ func TestPageinspectFSMProviderIdentity(t *testing.T) {
 		if n.Ref.Domain() != view.Owner().Domain || n.Ref.Epoch != view.Epoch() || n.Ref.Address != n.Procedure.Address() || n.RoutineReference != n.Procedure {
 			t.Fatal("invalid selected identity")
 		}
-		allowed, sets := n.SourceAdmission()
+		allowed, sets := n.SourceAllowed()
 		if !allowed || sets || n.ScalarSourceOutName() != "" || n.Pageinspect.ScalarSourceOutName() != "" || n.IntrinsicVolatility() != expr.Volatile || n.PlanningFold() != expr.FoldNever || n.Properties().Volatility != expr.Volatile || !n.Properties().StageDependent {
 			t.Fatal("invalid scalar contract")
 		}

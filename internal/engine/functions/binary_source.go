@@ -7,10 +7,10 @@ import (
 	"stuntgres/internal/parser"
 )
 
-func (e Binary) SourceAdmission() (bool, bool) { return parser.JSONFunctionName(e.Plan.Name()), false }
+func (e Binary) SourceAllowed() (bool, bool) { return parser.JSONFunctionName(e.Plan.Name()), false }
 
 func (e Binary) OpenSource(c expr.Context) (expr.SourceCursor, error) {
-	admitted, _ := e.SourceAdmission()
+	admitted, _ := e.SourceAllowed()
 	if !admitted {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: invalid closed function source")
 	}

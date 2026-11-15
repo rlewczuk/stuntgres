@@ -96,7 +96,7 @@ func (e FTSInspection) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr,
 	}
 	return n, n.(FTSInspection).Validate()
 }
-func (e FTSInspection) SourceAdmission() (bool, bool) { return true, true }
+func (e FTSInspection) SourceAllowed() (bool, bool) { return true, true }
 func (e FTSInspection) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(FTSInspection)
 	return ok && e.Stat == o.Stat && e.Count == o.Count && e.Order == o.Order && sqltype.SameRecordUsage(e.Usage, o.Usage)

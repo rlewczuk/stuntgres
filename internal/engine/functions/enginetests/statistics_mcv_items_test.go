@@ -57,7 +57,7 @@ func TestStatisticsMCVItemsBinding(t *testing.T) {
 		if err := call.ValidateStoredProvider(); err != nil || call.Arg.ResultUsage() != b.Type(sqltype.PgMCVList).Usage() || call.RoutineReference == nil || call.RoutineReference.RoutineOID() != 3427 || call.IntrinsicVolatility() != expr.Stable || call.Properties().Volatility != expr.Stable || call.PlanningFold() != expr.FoldNever || call.PreflightFold() != expr.PreflightKeep || call.StrictNull() != expr.StrictAfterBare {
 			t.Fatal(call, err)
 		}
-		admitted, set := call.SourceAdmission()
+		admitted, set := call.SourceAllowed()
 		if !admitted || !set || len(ns.Columns) != 5 {
 			t.Fatal("source admission/shape", admitted, set, ns)
 		}

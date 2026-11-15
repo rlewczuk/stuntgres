@@ -114,7 +114,7 @@ func (BackendMemoryContexts) PlanningFold() expr.Fold                 { return e
 func (BackendMemoryContexts) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
 func (BackendMemoryContexts) LooksLikeFunction() bool                 { return true }
 func (BackendMemoryContexts) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (BackendMemoryContexts) SourceAdmission() (bool, bool)           { return true, true }
+func (BackendMemoryContexts) SourceAllowed() (bool, bool)             { return true, true }
 func (BackendMemoryContexts) Children() []expr.Expr                   { return nil }
 func (BackendMemoryContexts) GroupLeaf()                              {}
 func (n BackendMemoryContexts) SameSourceOccurrence(other expr.Expr) bool {

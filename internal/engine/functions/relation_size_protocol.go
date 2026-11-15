@@ -10,7 +10,7 @@ func (SizeInquiry) PlanningFold() expr.Fold              { return expr.FoldNever
 func (SizeInquiry) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
 func (SizeInquiry) LooksLikeFunction() bool              { return true }
 func (SizeInquiry) CallCost() int                        { return 1 }
-func (SizeInquiry) SourceAdmission() (bool, bool)        { return true, false }
+func (SizeInquiry) SourceAllowed() (bool, bool)          { return true, false }
 func (n SizeInquiry) ClosedDefault(closed func(expr.Expr) bool) bool {
 	return closed(n.Arg) && (n.Fork == nil || closed(n.Fork))
 }

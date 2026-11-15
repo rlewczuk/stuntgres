@@ -7,12 +7,12 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (e RangeInspect) SourceAdmission() (bool, bool) {
+func (e RangeInspect) SourceAllowed() (bool, bool) {
 	return e.Plan.Operation() == sqltype.RangeConstruct, false
 }
 
 func (e RangeInspect) OpenSource(c expr.Context) (expr.SourceCursor, error) {
-	admitted, _ := e.SourceAdmission()
+	admitted, _ := e.SourceAllowed()
 	if !admitted {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: invalid closed function source")
 	}

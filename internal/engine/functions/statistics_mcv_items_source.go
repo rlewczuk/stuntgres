@@ -13,7 +13,7 @@ type statisticsMCVItemsState struct {
 	output sqltype.OutputEnvironment
 }
 
-func (StatisticsMCVItems) SourceAdmission() (bool, bool) { return true, true }
+func (StatisticsMCVItems) SourceAllowed() (bool, bool) { return true, true }
 func (n StatisticsMCVItems) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(StatisticsMCVItems)
 	return ok && sqltype.SameRecordUsage(n.Usage, o.Usage)

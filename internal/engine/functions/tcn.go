@@ -78,7 +78,7 @@ func (Tcn) PlanningFold() expr.Fold                 { return expr.FoldNever }
 func (Tcn) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
 func (Tcn) LooksLikeFunction() bool                 { return true }
 func (Tcn) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (Tcn) SourceAdmission() (bool, bool)           { return true, false }
+func (Tcn) SourceAllowed() (bool, bool)             { return true, false }
 func (Tcn) Children() []expr.Expr                   { return nil }
 func (Tcn) GroupLeaf()                              {}
 func (n Tcn) SameGroup(other expr.Expr, _ func(expr.Expr, expr.Expr) bool, _ bool) bool {

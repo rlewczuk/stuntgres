@@ -97,7 +97,7 @@ func TestPGNotifyNodeProtocol(t *testing.T) {
 		t.Fatal("queued without notification runtime")
 	}
 
-	first, second := n.SourceAdmission()
+	first, second := n.SourceAllowed()
 	if n.IntrinsicVolatility() != expr.Volatile || n.PlanningFold() != expr.FoldNever || n.StrictNull() != expr.StrictNone || n.PreflightFold() != expr.PreflightKeep || !n.LooksLikeFunction() || n.ClosedDefault(nil) || !first || second {
 		t.Fatal("node declaration protocol")
 	}

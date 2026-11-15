@@ -197,7 +197,7 @@ func (n RangeConstructorExpr) Eval(c expr.Context) (sqltype.Value, error) {
 	}
 	return sqltype.MultirangeFromValuesWithEnvironment(ctx, r.Type, values, c.FunctionInput())
 }
-func (RangeConstructorExpr) SourceAdmission() (bool, bool) { return true, false }
+func (RangeConstructorExpr) SourceAllowed() (bool, bool) { return true, false }
 func (n RangeConstructorExpr) OpenSource(c expr.Context) (expr.SourceCursor, error) {
 	v, err := n.Eval(c)
 	if err != nil {

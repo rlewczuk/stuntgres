@@ -138,7 +138,7 @@ func (n relationStatistics) StrictNull() expr.Strict                 { return ex
 func (n relationStatistics) LooksLikeFunction() bool                 { return true }
 func (n relationStatistics) CallCost() int                           { return 1 }
 func (n relationStatistics) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (n relationStatistics) SourceAdmission() (bool, bool)           { return true, false }
+func (n relationStatistics) SourceAllowed() (bool, bool)             { return true, false }
 func (n relationStatistics) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	v, err := n.Eval(ctx)
 	if err != nil {

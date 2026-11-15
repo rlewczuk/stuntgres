@@ -97,7 +97,7 @@ func (n DblinkBuildSQLDelete) Rebuild(info expr.Info, children []expr.Expr) (exp
 }
 func (DblinkBuildSQLDelete) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (DblinkBuildSQLDelete) PlanningFold() expr.Fold              { return expr.FoldNever }
-func (DblinkBuildSQLDelete) SourceAdmission() (bool, bool)        { return true, false }
+func (DblinkBuildSQLDelete) SourceAllowed() (bool, bool)          { return true, false }
 func (DblinkBuildSQLDelete) StrictNull() expr.Strict              { return expr.StrictAfterBare }
 func (DblinkBuildSQLDelete) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
 func (DblinkBuildSQLDelete) LooksLikeFunction() bool              { return true }

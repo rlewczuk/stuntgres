@@ -44,7 +44,7 @@ func TestWALSummaryDeclarations(t *testing.T) {
 				t.Fatal("OUT member", m)
 			}
 		}
-		if admitted, set := n.SourceAdmission(); !admitted || set != (i != 2) {
+		if admitted, set := n.SourceAllowed(); !admitted || set != (i != 2) {
 			t.Fatal("scalar/set admission")
 		}
 		if n.PlanningFold() != expr.FoldNever || n.PreflightFold() != expr.PreflightChildren || n.IntrinsicVolatility() != expr.Volatile || n.ClosedDefault(func(expr.Expr) bool { return true }) {

@@ -133,7 +133,7 @@ func (PgPrewarm) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (PgPrewarm) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
 func (PgPrewarm) StrictNull() expr.Strict              { return expr.StrictNone }
 func (PgPrewarm) LooksLikeFunction() bool              { return true }
-func (PgPrewarm) SourceAdmission() (bool, bool)        { return true, false }
+func (PgPrewarm) SourceAllowed() (bool, bool)          { return true, false }
 func (n PgPrewarm) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	return expr.CaptureOperands{Args: n.Args, Count: len(n.Args)}, kind == expr.CaptureFunction, nil
 }

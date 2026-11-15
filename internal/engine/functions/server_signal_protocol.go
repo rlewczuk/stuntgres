@@ -12,7 +12,7 @@ func (ServerSignal) PreflightFold() expr.Preflight           { return expr.Prefl
 func (ServerSignal) LooksLikeFunction() bool                 { return true }
 func (ServerSignal) CallCost() int                           { return 1 }
 func (ServerSignal) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (ServerSignal) SourceAdmission() (bool, bool)           { return true, false }
+func (ServerSignal) SourceAllowed() (bool, bool)             { return true, false }
 func (n ServerSignal) Children() []expr.Expr {
 	if n.Kind == SignalMemory {
 		return n.Args[:]

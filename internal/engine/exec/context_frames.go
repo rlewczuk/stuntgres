@@ -369,7 +369,7 @@ func (c *Context) subqueryJSONArray(e plan.SubqueryExpr, state *State, stage *St
 
 func SourceReturnsSet(e expr.Expr) bool { return expr.IsSetSource(e) }
 
-func SourceAdmitted(e expr.Expr) bool { return expr.AdmitsSource(e) }
+func SourceAllowed(e expr.Expr) bool { return expr.AllowsSource(e) }
 
 // Entries are immutable once published by Execute under Engine.mu. A candidate
 // borrows the old group and copies only when a successful fold changes it.

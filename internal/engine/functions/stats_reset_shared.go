@@ -159,7 +159,7 @@ func (n StatsResetShared) StrictNull() expr.Strict {
 func (StatsResetShared) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
 func (StatsResetShared) LooksLikeFunction() bool                 { return true }
 func (StatsResetShared) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (StatsResetShared) SourceAdmission() (bool, bool)           { return true, false }
+func (StatsResetShared) SourceAllowed() (bool, bool)             { return true, false }
 func (n StatsResetShared) Children() []expr.Expr                 { return []expr.Expr{n.Argument} }
 func (n StatsResetShared) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	v, err := n.Eval(ctx)

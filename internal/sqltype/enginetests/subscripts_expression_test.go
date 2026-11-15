@@ -100,7 +100,7 @@ func TestSubscriptsBinding(t *testing.T) {
 		t.Fatal(err)
 	}
 	e, ok := x.(plan.SubscriptsExpr)
-	if !ok || e.ResultUsage().Type.ID() != sqltype.Int4 || !e.Properties().StageDependent || !e.Properties().ParameterDependent || !b.Clause.QueryHasTargetSet || !exec.SourceAdmitted(e) {
+	if !ok || e.ResultUsage().Type.ID() != sqltype.Int4 || !e.Properties().StageDependent || !e.Properties().ParameterDependent || !b.Clause.QueryHasTargetSet || !exec.SourceAllowed(e) {
 		t.Fatal(x)
 	}
 	if b.Params.Parameters[1].Type == nil || !b.Params.Parameters[1].Type.IsArray() || b.Params.Parameters[2].Type.ID() != sqltype.Bool {

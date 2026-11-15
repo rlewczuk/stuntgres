@@ -102,7 +102,7 @@ func TestIntarraySliceBinding(t *testing.T) {
 		if !node.SameGroup(node, func(a, b expr.Expr) bool { return a == b }, false) {
 			t.Fatal("same overload not grouped")
 		}
-		if admitted, set := node.SourceAdmission(); !admitted || set {
+		if admitted, set := node.SourceAllowed(); !admitted || set {
 			t.Fatal("scalar source contract")
 		}
 		for _, populated := range []bool{false, true} {

@@ -58,7 +58,7 @@ func newJSONTable(info expr.Info, raw *parser.JSONTable, args []expr.Expr, level
 func (e JSONTable) Eval(expr.Context) (sqltype.Value, error) {
 	return sqltype.Value{}, fmt.Errorf("JSON_TABLE requires a relational source")
 }
-func (e JSONTable) SourceAdmission() (bool, bool) { return true, true }
+func (e JSONTable) SourceAllowed() (bool, bool) { return true, true }
 func (e JSONTable) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(JSONTable)
 	return ok && e.Usage == o.Usage

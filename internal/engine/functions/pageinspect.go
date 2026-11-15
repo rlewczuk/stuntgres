@@ -269,7 +269,7 @@ func (Pageinspect) LooksLikeFunction() bool              { return true }
 func (n Pageinspect) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	return expr.CaptureOperands{Args: n.Args, Count: len(n.Args)}, kind == expr.CaptureFunction, nil
 }
-func (n Pageinspect) SourceAdmission() (bool, bool) {
+func (n Pageinspect) SourceAllowed() (bool, bool) {
 	return true, n.Member == "brin_page_items" || n.Member == "brin_revmap_data" || n.Member == "bt_page_items" || n.Member == "gin_leafpage_items" || n.Member == "hash_page_items" || n.Member == "heap_page_items" || n.Member == "heap_page_item_attrs"
 }
 func (n Pageinspect) ScalarSourceOutName() string {

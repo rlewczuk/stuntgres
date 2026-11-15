@@ -80,7 +80,7 @@ func (n PgpArmorHeaders) Rebuild(info expr.Info, children []expr.Expr) (expr.Exp
 	n.Info, n.Arg = info, children[0]
 	return n, nil
 }
-func (PgpArmorHeaders) SourceAdmission() (bool, bool)        { return true, true }
+func (PgpArmorHeaders) SourceAllowed() (bool, bool)          { return true, true }
 func (PgpArmorHeaders) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (PgpArmorHeaders) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (PgpArmorHeaders) PreflightFold() expr.Preflight        { return expr.PreflightChildren }

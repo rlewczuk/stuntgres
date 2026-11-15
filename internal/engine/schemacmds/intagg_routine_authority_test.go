@@ -84,7 +84,7 @@ func TestIntaggRoutineOriginalAuthority(t *testing.T) {
 				}
 			} else {
 				enum, ok := node.(plan.UnnestExpr)
-				if !ok || !exec.SourceAdmitted(enum) || !binder.Clause.QueryHasTargetSet {
+				if !ok || !exec.SourceAllowed(enum) || !binder.Clause.QueryHasTargetSet {
 					t.Fatal("lost genuine set carrier")
 				}
 				captured, ref = enum.Procedure, enum.Ref

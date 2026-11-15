@@ -12,7 +12,7 @@ func (GenericFileList) PreflightFold() expr.Preflight           { return expr.Pr
 func (GenericFileList) LooksLikeFunction() bool                 { return true }
 func (GenericFileList) CallCost() int                           { return 10 }
 func (GenericFileList) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (GenericFileList) SourceAdmission() (bool, bool)           { return true, true }
+func (GenericFileList) SourceAllowed() (bool, bool)             { return true, true }
 func (n GenericFileList) Children() []expr.Expr                 { return n.Args[:n.Arity] }
 
 func (n GenericFileList) SameSourceOccurrence(other expr.Expr) bool {

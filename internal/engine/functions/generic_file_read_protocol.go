@@ -22,7 +22,7 @@ func (n GenericFileRead) PreflightFold() expr.Preflight {
 func (GenericFileRead) LooksLikeFunction() bool                 { return true }
 func (GenericFileRead) CallCost() int                           { return 1 }
 func (GenericFileRead) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (GenericFileRead) SourceAdmission() (bool, bool)           { return true, false }
+func (GenericFileRead) SourceAllowed() (bool, bool)             { return true, false }
 func (n GenericFileRead) Children() []expr.Expr                 { return n.Args[:n.Arity] }
 func (n GenericFileRead) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	value, err := n.Eval(ctx)

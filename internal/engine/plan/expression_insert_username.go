@@ -55,7 +55,7 @@ func (InsertUsernameExpr) PlanningFold() expr.Fold                 { return expr
 func (InsertUsernameExpr) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
 func (InsertUsernameExpr) LooksLikeFunction() bool                 { return true }
 func (InsertUsernameExpr) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (InsertUsernameExpr) SourceAdmission() (bool, bool)           { return true, false }
+func (InsertUsernameExpr) SourceAllowed() (bool, bool)             { return true, false }
 func (InsertUsernameExpr) Children() []expr.Expr                   { return nil }
 func (InsertUsernameExpr) GroupLeaf()                              {}
 func (n InsertUsernameExpr) SameGroup(other expr.Expr, _ func(expr.Expr, expr.Expr) bool, _ bool) bool {

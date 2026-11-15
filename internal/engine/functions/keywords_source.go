@@ -8,7 +8,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (EncodingNameCall) SourceAdmission() (bool, bool) { return true, false }
+func (EncodingNameCall) SourceAllowed() (bool, bool) { return true, false }
 func (n EncodingNameCall) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	value, err := n.Eval(ctx)
 	if err != nil {
@@ -16,7 +16,7 @@ func (n EncodingNameCall) OpenSource(ctx expr.Context) (expr.SourceCursor, error
 	}
 	return expr.ScalarSource(value), nil
 }
-func (Keywords) SourceAdmission() (bool, bool) { return true, true }
+func (Keywords) SourceAllowed() (bool, bool) { return true, true }
 func (n Keywords) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(Keywords)
 	return ok && sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage())

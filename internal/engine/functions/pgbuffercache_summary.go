@@ -109,4 +109,4 @@ func (PgBuffercacheAggregate) LooksLikeFunction() bool              { return tru
 func (PgBuffercacheAggregate) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	return expr.CaptureOperands{}, kind == expr.CaptureFunction, nil
 }
-func (n PgBuffercacheAggregate) SourceAdmission() (bool, bool) { return true, n.Kind.Set() }
+func (n PgBuffercacheAggregate) SourceAllowed() (bool, bool) { return true, n.Kind.Set() }

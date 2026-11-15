@@ -164,7 +164,7 @@ func (StatsXactBlocks) PreflightFold() expr.Preflight           { return expr.Pr
 func (StatsXactBlocks) LooksLikeFunction() bool                 { return true }
 func (StatsXactBlocks) CallCost() int                           { return 1 }
 func (StatsXactBlocks) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (StatsXactBlocks) SourceAdmission() (bool, bool)           { return true, false }
+func (StatsXactBlocks) SourceAllowed() (bool, bool)             { return true, false }
 func (n StatsXactBlocks) Children() []expr.Expr                 { return []expr.Expr{n.Argument} }
 func (n StatsXactBlocks) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, _ bool) bool {
 	o, ok := other.(StatsXactBlocks)

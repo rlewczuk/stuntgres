@@ -97,7 +97,7 @@ func (e LtreePath) Eval(c expr.Context) (sqltype.Value, error) {
 
 // Selected path calls produce exactly one scalar row, including strict NULL.
 // The shared source cursor owns only the evaluated value, never this call/frame.
-func (e LtreePath) SourceAdmission() (bool, bool) { return true, false }
+func (e LtreePath) SourceAllowed() (bool, bool) { return true, false }
 func (e LtreePath) OpenSource(c expr.Context) (expr.SourceCursor, error) {
 	value, err := e.Eval(c)
 	if err != nil {

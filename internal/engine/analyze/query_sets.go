@@ -133,7 +133,7 @@ func QuerySetPeerClosure(requests []expr.Expr, companions [][]expr.Expr) ([]expr
 }
 
 // String-to-table retains its existing namespace lane. Every other call uses
-// shared source completion; only the resolved node's SourceAdmission admits it.
+// shared source completion; only the resolved node's SourceAllowed permits FROM placement.
 func MixedFunctionSourceName(name string) bool {
 	return name != "string_to_table"
 }

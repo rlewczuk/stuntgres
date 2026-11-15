@@ -4,7 +4,7 @@ import (
 	"stuntgres/internal/engine/expr"
 )
 
-func (e JSONBPathQuery) SourceAdmission() (bool, bool) { return true, true }
+func (e JSONBPathQuery) SourceAllowed() (bool, bool) { return true, true }
 
 func (e JSONBPathQuery) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(JSONBPathQuery)

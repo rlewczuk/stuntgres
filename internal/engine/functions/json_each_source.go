@@ -8,7 +8,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (e JSONEach) SourceAdmission() (bool, bool) { return true, true }
+func (e JSONEach) SourceAllowed() (bool, bool) { return true, true }
 
 func (e JSONEach) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(JSONEach)

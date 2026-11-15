@@ -61,7 +61,7 @@ func (e ExtensionPathsExpr) Substitute(info expr.Info, children []expr.Expr) (ex
 	return e, nil
 }
 
-func (e ExtensionPathsExpr) SourceAdmission() (bool, bool) { return true, true }
+func (e ExtensionPathsExpr) SourceAllowed() (bool, bool) { return true, true }
 
 func (e ExtensionPathsExpr) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(ExtensionPathsExpr)

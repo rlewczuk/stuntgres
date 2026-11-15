@@ -40,7 +40,7 @@ func (n InstalledAmcheckExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	return runtime.EvalAmcheck(n)
 }
 
-func (InstalledAmcheckExpr) SourceAdmission() (bool, bool) { return true, false }
+func (InstalledAmcheckExpr) SourceAllowed() (bool, bool) { return true, false }
 
 func (n InstalledAmcheckExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	value, err := n.Eval(ctx)

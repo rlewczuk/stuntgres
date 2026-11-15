@@ -127,7 +127,7 @@ func (EventTriggerRewrite) PlanningFold() expr.Fold                 { return exp
 func (EventTriggerRewrite) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
 func (EventTriggerRewrite) LooksLikeFunction() bool                 { return true }
 func (EventTriggerRewrite) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (EventTriggerRewrite) SourceAdmission() (bool, bool)           { return true, false }
+func (EventTriggerRewrite) SourceAllowed() (bool, bool)             { return true, false }
 func (EventTriggerRewrite) Children() []expr.Expr                   { return nil }
 func (EventTriggerRewrite) GroupLeaf()                              {}
 func (n EventTriggerRewrite) SameGroup(other expr.Expr, _ func(expr.Expr, expr.Expr) bool, _ bool) bool {

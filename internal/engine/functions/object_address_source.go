@@ -40,7 +40,7 @@ func (e ObjectAddress) Substitute(info expr.Info, children []expr.Expr) (expr.Ex
 	return e, nil
 }
 
-func (e ObjectAddress) SourceAdmission() (bool, bool) { return true, false }
+func (e ObjectAddress) SourceAllowed() (bool, bool) { return true, false }
 
 func (e ObjectAddress) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	c := ctx

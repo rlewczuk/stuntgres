@@ -44,7 +44,7 @@ func TestSSLInfoExpressionProtocol(t *testing.T) {
 			if descriptor, err := exec.ExpressionRoutineDescriptor(n); err != nil || descriptor != n.Procedure {
 				t.Fatal("routine capture", descriptor, err)
 			}
-			if admitted, set := n.SourceAdmission(); !admitted || set || len(n.Children()) != 0 {
+			if admitted, set := n.SourceAllowed(); !admitted || set || len(n.Children()) != 0 {
 				t.Fatal("not a scalar zero-child source")
 			}
 			value, err := n.Eval(ctx)

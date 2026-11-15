@@ -11,7 +11,7 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func (e SeriesExpr) SourceAdmission() (bool, bool) { return true, true }
+func (e SeriesExpr) SourceAllowed() (bool, bool) { return true, true }
 
 func (e SeriesExpr) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(SeriesExpr)

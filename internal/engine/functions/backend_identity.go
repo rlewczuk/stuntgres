@@ -216,7 +216,7 @@ func (BackendIdentity) PreflightFold() expr.Preflight           { return expr.Pr
 func (BackendIdentity) LooksLikeFunction() bool                 { return true }
 func (BackendIdentity) CallCost() int                           { return 1 }
 func (BackendIdentity) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (n BackendIdentity) SourceAdmission() (bool, bool)         { return true, n.Kind == BackendIDSet }
+func (n BackendIdentity) SourceAllowed() (bool, bool)           { return true, n.Kind == BackendIDSet }
 func (n BackendIdentity) Children() []expr.Expr {
 	if n.Kind == BackendIDSet {
 		return nil

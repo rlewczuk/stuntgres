@@ -55,7 +55,7 @@ func TestSSLInfoCertificateExpressionProtocol(t *testing.T) {
 			if n.IntrinsicVolatility() != expr.Volatile || n.PlanningFold() != expr.FoldNever || n.PreflightFold() != expr.PreflightKeep || plan.GenerationImmutable(n) || exec.ConditionalConstantInputs(n) || exec.PlannedVolatility(n) != expr.Volatile {
 				t.Fatal("fold/volatility contract", n)
 			}
-			admitted, set := n.SourceAdmission()
+			admitted, set := n.SourceAllowed()
 			if !admitted || set != (slot == 2) {
 				t.Fatal("source cardinality contract", admitted, set)
 			}

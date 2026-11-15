@@ -107,7 +107,7 @@ func TestPgcryptoArmorSourceValidation(t *testing.T) {
 		if count != tc.rows || len(order) != 1 {
 			t.Fatal(tc, count, order)
 		}
-		if admitted, set := n.SourceAdmission(); !admitted || !set || n.PlanningFold() != expr.FoldNever || n.PreflightFold() != expr.PreflightChildren || n.IntrinsicVolatility() != expr.Immutable {
+		if admitted, set := n.SourceAllowed(); !admitted || !set || n.PlanningFold() != expr.FoldNever || n.PreflightFold() != expr.PreflightChildren || n.IntrinsicVolatility() != expr.Immutable {
 			t.Fatal("source protocol")
 		}
 		rebuilt, err := n.Rebuild(n.Info, n.Children())

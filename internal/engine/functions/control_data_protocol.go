@@ -11,7 +11,7 @@ func (ControlData) PlanningFold() expr.Fold                 { return expr.FoldNe
 func (ControlData) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
 func (ControlData) LooksLikeFunction() bool                 { return true }
 func (ControlData) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (ControlData) SourceAdmission() (bool, bool)           { return true, false }
+func (ControlData) SourceAllowed() (bool, bool)             { return true, false }
 func (ControlData) Children() []expr.Expr                   { return nil }
 func (ControlData) GroupLeaf()                              {}
 func (n ControlData) SameGroup(other expr.Expr, _ func(expr.Expr, expr.Expr) bool, _ bool) bool {

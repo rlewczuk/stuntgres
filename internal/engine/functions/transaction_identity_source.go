@@ -41,7 +41,7 @@ func (e transactionIdentityExpression) Substitute(info expr.Info, children []exp
 	return e, nil
 }
 
-func (e transactionIdentityExpression) SourceAdmission() (bool, bool) {
+func (e transactionIdentityExpression) SourceAllowed() (bool, bool) {
 	return true, e.kind == identityMembers
 }
 

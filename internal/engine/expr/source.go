@@ -7,11 +7,12 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// Source is explicit admission to the closed function-source lane. Admission and
-// set cardinality are independent; Composite or Renderable is not admission.
+// Source explicitly grants typed FROM-placement permission in the closed
+// function-source lane. Set cardinality is independent; Composite or Renderable
+// membership does not grant this permission.
 type Source interface {
 	Expr
-	SourceAdmission() (admitted, returnsSet bool)
+	SourceAllowed() (allowed, returnsSet bool)
 }
 
 // SourceResultDeclaration opts a source into its nominal result's backing
@@ -130,10 +131,11 @@ func nextOwnedSource(_ context.Context, s *SourceCursor) (sqltype.Value, bool, e
 	return value, true, nil
 }
 
-// SourceTraits queries only explicit typed admission, never scalar evaluation.
+// SourceTraits queries only explicit typed FROM-placement permission and set
+// cardinality, never scalar evaluation.
 func SourceTraits(e Expr) (bool, bool) {
 	if source, ok := e.(Source); ok {
-		return source.SourceAdmission()
+		return source.SourceAllowed()
 	}
 	return false, false
 }
@@ -143,7 +145,7 @@ func IsSetSource(e Expr) bool {
 	return set
 }
 
-func AdmitsSource(e Expr) bool {
+func AllowsSource(e Expr) bool {
 	admitted, _ := SourceTraits(e)
 	return admitted
 }

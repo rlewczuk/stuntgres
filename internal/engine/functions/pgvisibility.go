@@ -176,4 +176,4 @@ func (Pgvisibility) LooksLikeFunction() bool              { return true }
 func (n Pgvisibility) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	return expr.CaptureOperands{Args: n.Args, Count: len(n.Args)}, kind == expr.CaptureFunction, nil
 }
-func (n Pgvisibility) SourceAdmission() (bool, bool) { return true, n.Kind.Set() }
+func (n Pgvisibility) SourceAllowed() (bool, bool) { return true, n.Kind.Set() }

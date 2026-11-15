@@ -43,7 +43,7 @@ func (e CatalogForeignKeys) Substitute(info expr.Info, children []expr.Expr) (ex
 	return e, nil
 }
 
-func (e CatalogForeignKeys) SourceAdmission() (bool, bool) { return true, true }
+func (e CatalogForeignKeys) SourceAllowed() (bool, bool) { return true, true }
 
 func (e CatalogForeignKeys) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(CatalogForeignKeys)

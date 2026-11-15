@@ -35,7 +35,7 @@ func TestBackendCurrentBindingAndRecordIdentity(t *testing.T) {
 			t.Fatal("released declaration", d, err)
 		}
 		out := d.OutputDeclaration()
-		if out == nil || out.Inputs() != 1 || out.Len() != tc.fields || n.Usage.Type.CompositeLen() != tc.fields || !exec.SourceAdmitted(n) || exec.SourceReturnsSet(n) != tc.set {
+		if out == nil || out.Inputs() != 1 || out.Len() != tc.fields || n.Usage.Type.CompositeLen() != tc.fields || !exec.SourceAllowed(n) || exec.SourceReturnsSet(n) != tc.set {
 			t.Fatal("fixed source identity", n, out)
 		}
 		for i := range tc.fields {

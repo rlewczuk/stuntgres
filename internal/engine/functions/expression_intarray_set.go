@@ -97,7 +97,7 @@ func (e IntarraySet) Render() (expr.Rendering, error) {
 	return expr.Rendering{Tree: "IntarraySet " + e.Namespace + "." + e.Name, Inputs: e.Children(), Form: expr.FormCall, Name: e.Name, Namespace: e.Namespace, Quote: expr.QuoteIdentifier, Args: []expr.RenderArg{{Expr: e.Args[0], Transport: expr.TransportCast, TransportType: e.Formals[0].Usage()}, {Expr: e.Args[1], Transport: expr.TransportCast, TransportType: e.Formals[1].Usage()}}, Replay: expr.Replay{QuoteNamespace: true}}, nil
 }
 
-func (e IntarraySet) SourceAdmission() (bool, bool) { return true, false }
+func (e IntarraySet) SourceAllowed() (bool, bool) { return true, false }
 func (e IntarraySet) OpenSource(c expr.Context) (expr.SourceCursor, error) {
 	value, err := e.Eval(c)
 	if err != nil {

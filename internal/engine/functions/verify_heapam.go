@@ -123,7 +123,7 @@ func (n VerifyHeapam) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, 
 	n.Info = info
 	return n, nil
 }
-func (VerifyHeapam) SourceAdmission() (bool, bool) { return true, true }
+func (VerifyHeapam) SourceAllowed() (bool, bool) { return true, true }
 
 type VerifyHeapamRuntime interface {
 	VerifyHeapam([6]sqltype.Value, *sqltype.Descriptor) ([]sqltype.Value, error)

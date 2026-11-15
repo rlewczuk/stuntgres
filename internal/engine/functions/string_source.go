@@ -8,7 +8,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (e String) SourceAdmission() (bool, bool) {
+func (e String) SourceAllowed() (bool, bool) {
 	set := e.Plan.Name() == "string_to_table"
 	return set, set
 }

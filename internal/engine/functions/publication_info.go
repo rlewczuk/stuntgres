@@ -220,7 +220,7 @@ func (publicationInfo) PreflightFold() expr.Preflight           { return expr.Pr
 func (publicationInfo) LooksLikeFunction() bool                 { return true }
 func (publicationInfo) CallCost() int                           { return 1 }
 func (publicationInfo) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (n publicationInfo) SourceAdmission() (bool, bool)         { return true, n.Tables }
+func (n publicationInfo) SourceAllowed() (bool, bool)           { return true, n.Tables }
 func (n publicationInfo) Children() []expr.Expr                 { return []expr.Expr{n.Arg} }
 func (n publicationInfo) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(publicationInfo)

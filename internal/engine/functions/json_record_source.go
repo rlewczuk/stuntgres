@@ -7,7 +7,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (e JSONRecord) SourceAdmission() (bool, bool) { return true, e.Plan.ReturnsSet() }
+func (e JSONRecord) SourceAllowed() (bool, bool) { return true, e.Plan.ReturnsSet() }
 
 func (e JSONRecord) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(JSONRecord)

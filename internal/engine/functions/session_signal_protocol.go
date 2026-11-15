@@ -13,7 +13,7 @@ func (SessionSignal) PreflightFold() expr.Preflight           { return expr.Pref
 func (SessionSignal) LooksLikeFunction() bool                 { return true }
 func (SessionSignal) CallCost() int                           { return 1 }
 func (SessionSignal) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (SessionSignal) SourceAdmission() (bool, bool)           { return true, false }
+func (SessionSignal) SourceAllowed() (bool, bool)             { return true, false }
 func (n SessionSignal) Children() []expr.Expr                 { return n.Args[:min(n.Arity, 2)] }
 
 func (n SessionSignal) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, _ bool) bool {

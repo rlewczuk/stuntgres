@@ -38,7 +38,7 @@ func TestDblinkGetPkeyExpression(t *testing.T) {
 	if n.Procedure != view.MustProcedure(ext.Members[5]) || n.ResultUsage().Type != view.MustType(ext.Members[3]).SQLType || n.PlanningFold() != expr.FoldNever || n.PreflightFold() != expr.PreflightChildren || n.Properties().Volatility != expr.Volatile || !n.Properties().StageDependent {
 		t.Fatal("carrier lost immutable installed source contract", n)
 	}
-	if source, target := n.SourceAdmission(); !source || !target {
+	if source, target := n.SourceAllowed(); !source || !target {
 		t.Fatal("source admission lost")
 	}
 	if err := stored.ValidateInstalledDblinkGetPkey(n, view); err != nil {

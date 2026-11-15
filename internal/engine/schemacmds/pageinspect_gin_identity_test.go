@@ -45,7 +45,7 @@ func assertGinPageinspectIdentity(t *testing.T, e *core.Engine, b *analyze.Binde
 			if len(n.Args) != 1 || n.Slots != ([6]uint8{}) || n.Args[0].ResultUsage().Type.ID() != sqltype.Bytea {
 				t.Fatal("GIN argument contract", n)
 			}
-			allowed, set := n.SourceAdmission()
+			allowed, set := n.SourceAllowed()
 			if !allowed || set != (index == 2) || n.IntrinsicVolatility() != expr.Volatile || n.PlanningFold() != expr.FoldNever || !n.Properties().StageDependent || n.Properties().Volatility != expr.Volatile {
 				t.Fatal("GIN evaluation contract", n)
 			}

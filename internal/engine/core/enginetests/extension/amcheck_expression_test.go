@@ -72,7 +72,7 @@ func testAmcheckExpressionIdentity(t *testing.T, gin bool) {
 	if copy.Ref != n.Ref || copy.Procedure != n.Procedure || !reflect.DeepEqual(copy.Slots, n.Slots) || copy.Kind != n.Kind || gin && copy.Kind != functions.AmcheckGIN || !gin && copy.Kind != functions.AmcheckBtreeParent {
 		t.Fatal("rebuild lost selected identity", copy)
 	}
-	if !expr.AdmitsSource(n) || !expr.AdmitsSource(copy) || expr.IsSetSource(n) || expr.IsSetSource(copy) || expr.AdmitsSource(n.Amcheck) {
+	if !expr.AllowsSource(n) || !expr.AllowsSource(copy) || expr.IsSetSource(n) || expr.IsSetSource(copy) || expr.AllowsSource(n.Amcheck) {
 		t.Fatal("scalar source admission lost installed wrapper authority")
 	}
 	if err := stored.ValidateInstalledAmcheck(copy, e.CatalogRead()); err != nil {

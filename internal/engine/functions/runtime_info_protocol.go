@@ -25,9 +25,9 @@ func (CurrentLogfile) LooksLikeFunction() bool                    { return true 
 func (RuntimeCapability) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (LoadedModules) ClosedDefault(func(expr.Expr) bool) bool     { return false }
 func (CurrentLogfile) ClosedDefault(func(expr.Expr) bool) bool    { return false }
-func (RuntimeCapability) SourceAdmission() (bool, bool)           { return true, false }
-func (LoadedModules) SourceAdmission() (bool, bool)               { return true, true }
-func (CurrentLogfile) SourceAdmission() (bool, bool)              { return true, false }
+func (RuntimeCapability) SourceAllowed() (bool, bool)             { return true, false }
+func (LoadedModules) SourceAllowed() (bool, bool)                 { return true, true }
+func (CurrentLogfile) SourceAllowed() (bool, bool)                { return true, false }
 func (RuntimeCapability) Children() []expr.Expr                   { return nil }
 func (LoadedModules) Children() []expr.Expr                       { return nil }
 func (n CurrentLogfile) Children() []expr.Expr {

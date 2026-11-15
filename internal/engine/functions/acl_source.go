@@ -8,7 +8,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (e ACLValue) SourceAdmission() (bool, bool) {
+func (e ACLValue) SourceAllowed() (bool, bool) {
 	return e.Kind != ACLContains, e.Kind == ACLExplode
 }
 

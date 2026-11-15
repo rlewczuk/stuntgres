@@ -4,7 +4,7 @@ import (
 	"stuntgres/internal/engine/expr"
 )
 
-func (e RegexpSet) SourceAdmission() (bool, bool) { return e.Plan.ReturnsSet(), true }
+func (e RegexpSet) SourceAllowed() (bool, bool) { return e.Plan.ReturnsSet(), true }
 
 func (e RegexpSet) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(RegexpSet)

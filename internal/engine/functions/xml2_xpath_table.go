@@ -87,7 +87,7 @@ func (n XML2XPathTable) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr
 	n.Info, n.Args = info, append([]expr.Expr(nil), children...)
 	return n, n.Validate()
 }
-func (XML2XPathTable) SourceAdmission() (bool, bool) { return true, true }
+func (XML2XPathTable) SourceAllowed() (bool, bool) { return true, true }
 
 type XML2XPathTableRuntime interface {
 	XML2XPathTable([5]string, *sqltype.Descriptor, expr.RoutineReference) ([]sqltype.Value, error)

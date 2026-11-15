@@ -98,7 +98,7 @@ func (n TablefuncCrosstab) Rebuild(info expr.Info, children []expr.Expr) (expr.E
 	n.Info, n.Args = info, append([]expr.Expr(nil), children...)
 	return n, nil
 }
-func (TablefuncCrosstab) SourceAdmission() (bool, bool) { return true, true }
+func (TablefuncCrosstab) SourceAllowed() (bool, bool) { return true, true }
 
 type TablefuncCrosstabRuntime interface {
 	TablefuncCrosstab(string, string, bool, *sqltype.Descriptor) ([]sqltype.Value, error)

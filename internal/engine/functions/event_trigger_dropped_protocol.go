@@ -14,9 +14,9 @@ func (EventTriggerDroppedObjects) LooksLikeFunction() bool              { return
 func (EventTriggerDroppedObjects) ClosedDefault(func(expr.Expr) bool) bool {
 	return false
 }
-func (EventTriggerDroppedObjects) SourceAdmission() (bool, bool) { return true, true }
-func (EventTriggerDroppedObjects) Children() []expr.Expr         { return nil }
-func (EventTriggerDroppedObjects) GroupLeaf()                    {}
+func (EventTriggerDroppedObjects) SourceAllowed() (bool, bool) { return true, true }
+func (EventTriggerDroppedObjects) Children() []expr.Expr       { return nil }
+func (EventTriggerDroppedObjects) GroupLeaf()                  {}
 func (n EventTriggerDroppedObjects) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(EventTriggerDroppedObjects)
 	return ok && sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage())

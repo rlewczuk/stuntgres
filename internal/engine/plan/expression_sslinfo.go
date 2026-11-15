@@ -54,6 +54,6 @@ func (n InstalledSSLInfoExpr) SameGroup(other expr.Expr, same func(expr.Expr, ex
 
 func (n InstalledSSLInfoExpr) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(InstalledSSLInfoExpr)
-	_, set := n.SourceAdmission()
+	_, set := n.SourceAllowed()
 	return ok && set && n.Name == o.Name && n.Ref == o.Ref && n.Procedure == o.Procedure && sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage())
 }

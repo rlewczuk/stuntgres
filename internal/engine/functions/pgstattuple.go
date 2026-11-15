@@ -122,7 +122,7 @@ func (Pgstattuple) LooksLikeFunction() bool              { return true }
 func (n Pgstattuple) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	return expr.CaptureOperands{Args: n.Args, Count: 1}, kind == expr.CaptureFunction, nil
 }
-func (Pgstattuple) SourceAdmission() (bool, bool) { return true, false }
+func (Pgstattuple) SourceAllowed() (bool, bool) { return true, false }
 
 func (n Pgstattuple) StrictNull() expr.Strict {
 	if n.Kind == HeapStatisticsPages {

@@ -133,7 +133,7 @@ func (e IntarraySort) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "IntarraySort " + e.Namespace + "." + e.Name, Inputs: e.Children(), Form: expr.FormCall, Name: e.Name, Namespace: e.Namespace, Quote: expr.QuoteIdentifier, Args: args, Replay: expr.Replay{QuoteNamespace: true}}, nil
 }
-func (e IntarraySort) SourceAdmission() (bool, bool) { return true, false }
+func (e IntarraySort) SourceAllowed() (bool, bool) { return true, false }
 func (e IntarraySort) OpenSource(c expr.Context) (expr.SourceCursor, error) {
 	value, err := e.Eval(c)
 	if err != nil {

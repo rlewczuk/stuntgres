@@ -7,7 +7,7 @@ import (
 
 // Replacement is a scalar composite source: the shared FROM machinery expands
 // exactly one value, including a whole-NULL tuple. It is never an SRF.
-func (e HstoreRecord) SourceAdmission() (bool, bool) { return e.Arity() == 2, false }
+func (e HstoreRecord) SourceAllowed() (bool, bool) { return e.Arity() == 2, false }
 
 func (e HstoreRecord) SameSourceOccurrence(other expr.Expr) bool {
 	next, ok := other.(HstoreRecord)

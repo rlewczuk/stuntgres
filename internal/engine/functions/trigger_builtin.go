@@ -121,7 +121,7 @@ func (TriggerBuiltin) PlanningFold() expr.Fold                 { return expr.Fol
 func (TriggerBuiltin) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
 func (TriggerBuiltin) LooksLikeFunction() bool                 { return true }
 func (TriggerBuiltin) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (TriggerBuiltin) SourceAdmission() (bool, bool)           { return true, false }
+func (TriggerBuiltin) SourceAllowed() (bool, bool)             { return true, false }
 func (TriggerBuiltin) Children() []expr.Expr                   { return nil }
 func (TriggerBuiltin) GroupLeaf()                              {}
 func (n TriggerBuiltin) SameGroup(other expr.Expr, _ func(expr.Expr, expr.Expr) bool, _ bool) bool {

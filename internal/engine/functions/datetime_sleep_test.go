@@ -155,7 +155,7 @@ func TestDatetimeSleepScalarSource(t *testing.T) {
 		Arg:        datetimeSleepUnitArgument{Info: expr.Info{Usage: types[sqltype.Float8].Usage()}, value: zero},
 		ClockUsage: types[sqltype.Timestamptz].Usage(),
 	}
-	if admitted, set := node.SourceAdmission(); !admitted || set {
+	if admitted, set := node.SourceAllowed(); !admitted || set {
 		t.Fatal("sleep must remain scalar-once")
 	}
 	cursor, err := node.OpenSource(&datetimeSleepUnitContext{Context: context.Background()})

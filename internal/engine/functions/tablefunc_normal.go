@@ -91,7 +91,7 @@ func (n TablefuncNormal) Rebuild(info expr.Info, children []expr.Expr) (expr.Exp
 	n.Info = info
 	return n, nil
 }
-func (TablefuncNormal) SourceAdmission() (bool, bool)        { return true, true }
+func (TablefuncNormal) SourceAllowed() (bool, bool)          { return true, true }
 func (TablefuncNormal) ScalarSourceOutName() string          { return "normal_rand" }
 func (TablefuncNormal) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (TablefuncNormal) PlanningFold() expr.Fold              { return expr.FoldNever }

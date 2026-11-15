@@ -236,7 +236,7 @@ func (e PgTrgm) Eval(c expr.Context) (sqltype.Value, error) {
 
 // Scalar FROM calls emit one value, including typed NULL and an empty array.
 // The invocation-private cursor owns only the evaluated datum, never the recipe.
-func (e PgTrgm) SourceAdmission() (bool, bool) { return true, false }
+func (e PgTrgm) SourceAllowed() (bool, bool) { return true, false }
 func (e PgTrgm) OpenSource(c expr.Context) (expr.SourceCursor, error) {
 	value, err := e.Eval(c)
 	if err != nil {

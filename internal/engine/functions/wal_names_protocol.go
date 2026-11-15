@@ -20,8 +20,8 @@ func (WALName) CallCost() int                 { return 1 }
 func (n WALName) ClosedDefault(closed func(expr.Expr) bool) bool {
 	return n.Arg != nil && closed(n.Arg)
 }
-func (WALName) SourceAdmission() (bool, bool) { return true, false }
-func (n WALName) Children() []expr.Expr       { return []expr.Expr{n.Arg} }
+func (WALName) SourceAllowed() (bool, bool) { return true, false }
+func (n WALName) Children() []expr.Expr     { return []expr.Expr{n.Arg} }
 func (n WALName) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, _ bool) bool {
 	o, ok := other.(WALName)
 	return ok && n.Kind == o.Kind && n.Metadata == o.Metadata && n.Arg != nil && o.Arg != nil && same(n.Arg, o.Arg)

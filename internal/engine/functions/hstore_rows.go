@@ -69,7 +69,7 @@ func (e HstoreRows) Eval(c expr.Context) (sqltype.Value, error) {
 	}
 	return sqltype.Value{}, fmt.Errorf("stuntgres: unlifted hstore rows set call")
 }
-func (e HstoreRows) SourceAdmission() (bool, bool) { return true, true }
+func (e HstoreRows) SourceAllowed() (bool, bool) { return true, true }
 func (e HstoreRows) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(HstoreRows)
 	return ok && e.Ref == o.Ref && e.Member == o.Member && e.Plan.Kind() == o.Plan.Kind() && sqltype.SameRecordUsage(e.Usage, o.Usage)

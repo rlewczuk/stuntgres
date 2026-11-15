@@ -171,7 +171,7 @@ func (n XML2) PreflightFold() expr.Preflight {
 func (XML2) StrictNull() expr.Strict         { return expr.StrictAfter }
 func (XML2) LooksLikeFunction() bool         { return true }
 func (XML2) ClosureTransparent()             {}
-func (XML2) SourceAdmission() (bool, bool)   { return true, false }
+func (XML2) SourceAllowed() (bool, bool)     { return true, false }
 func (n XML2) ValidateStoredProvider() error { return n.Validate() }
 func (n XML2) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
 	return expr.CaptureOperands{Args: n.Args, Count: len(n.Args)}, kind == expr.CaptureFunction, n.Validate()

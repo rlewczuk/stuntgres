@@ -38,7 +38,7 @@ func TestControlDataDeclarations(t *testing.T) {
 				t.Fatal("member", m)
 			}
 		}
-		if admitted, set := n.SourceAdmission(); !admitted || set {
+		if admitted, set := n.SourceAllowed(); !admitted || set {
 			t.Fatal("admission")
 		}
 		if n.PlanningFold() != expr.FoldNever || n.PreflightFold() != expr.PreflightKeep || n.IntrinsicVolatility() != expr.Volatile || n.ClosedDefault(func(expr.Expr) bool { return true }) || n.Children() != nil || n.CallCost() != 1 {

@@ -145,7 +145,7 @@ func (StatsResetReplication) StrictNull() expr.Strict                 { return e
 func (StatsResetReplication) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
 func (StatsResetReplication) LooksLikeFunction() bool                 { return true }
 func (StatsResetReplication) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (StatsResetReplication) SourceAdmission() (bool, bool)           { return true, false }
+func (StatsResetReplication) SourceAllowed() (bool, bool)             { return true, false }
 func (n StatsResetReplication) Children() []expr.Expr                 { return []expr.Expr{n.Argument} }
 func (n StatsResetReplication) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	v, err := n.Eval(ctx)

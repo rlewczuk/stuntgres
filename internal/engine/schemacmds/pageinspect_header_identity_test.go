@@ -98,7 +98,7 @@ func TestPageinspectHeaderProviderIdentity(t *testing.T) {
 					t.Fatal("reconstructed OUT authority accepted")
 				}
 			}
-			allowed, set := n.SourceAdmission()
+			allowed, set := n.SourceAllowed()
 			if !allowed || set || n.IntrinsicVolatility() != expr.Volatile || n.PlanningFold() != expr.FoldNever || !n.Properties().StageDependent {
 				t.Fatal("scalar execution contract")
 			}

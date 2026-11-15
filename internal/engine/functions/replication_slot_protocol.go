@@ -12,7 +12,7 @@ func (ReplicationSlot) PreflightFold() expr.Preflight           { return expr.Pr
 func (ReplicationSlot) LooksLikeFunction() bool                 { return true }
 func (ReplicationSlot) CallCost() int                           { return 1 }
 func (ReplicationSlot) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (ReplicationSlot) SourceAdmission() (bool, bool)           { return true, false }
+func (ReplicationSlot) SourceAllowed() (bool, bool)             { return true, false }
 func (n ReplicationSlot) Children() []expr.Expr                 { return n.Args[:n.Arity] }
 func (n ReplicationSlot) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	v, err := n.Eval(ctx)

@@ -39,7 +39,7 @@ func TestSessionEndpointLeafOwnership(t *testing.T) {
 			if n.Kind != functions.SessionEndpointKind(i) || n.Validate() != nil || n.IntrinsicVolatility() != expr.Stable || n.PlanningFold() != expr.FoldNever || n.PreflightFold() != expr.PreflightKeep || !n.LooksLikeFunction() || n.ClosedDefault(func(expr.Expr) bool { return true }) || len(n.Children()) != 0 || n.ValidateStoredProvider() != nil {
 				t.Fatal("leaf protocol", n)
 			}
-			if admitted, set := n.SourceAdmission(); !admitted || set {
+			if admitted, set := n.SourceAllowed(); !admitted || set {
 				t.Fatal("scalar admission", admitted, set)
 			}
 			before := n

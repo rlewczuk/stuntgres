@@ -173,7 +173,7 @@ func (n PgStatStatements) Rebuild(info expr.Info, children []expr.Expr) (expr.Ex
 	}
 	return n, nil
 }
-func (n PgStatStatements) SourceAdmission() (bool, bool)      { return true, !n.InfoOnly }
+func (n PgStatStatements) SourceAllowed() (bool, bool)        { return true, !n.InfoOnly }
 func (PgStatStatements) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (PgStatStatements) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (PgStatStatements) PreflightFold() expr.Preflight        { return expr.PreflightChildren }

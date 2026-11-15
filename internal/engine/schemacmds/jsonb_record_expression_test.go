@@ -47,7 +47,7 @@ func TestJSONBRecordBinding(t *testing.T) {
 		t.Fatal("lost definition usage", node, ns)
 	}
 	call := source.Calls[0].(functions.JSONBRecord)
-	if exec.SourceReturnsSet(call) || !exec.SourceAdmitted(call) || !call.Definitions || call.Unresolved || call.Properties().Volatility != expr.Stable {
+	if exec.SourceReturnsSet(call) || !exec.SourceAllowed(call) || !call.Definitions || call.Unresolved || call.Properties().Volatility != expr.Stable {
 		t.Fatal("invalid scalar properties", call)
 	}
 	eval := &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}}

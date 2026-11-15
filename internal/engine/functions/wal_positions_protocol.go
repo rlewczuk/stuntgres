@@ -12,7 +12,7 @@ func (WALPosition) PreflightFold() expr.Preflight           { return expr.Prefli
 func (WALPosition) LooksLikeFunction() bool                 { return true }
 func (WALPosition) CallCost() int                           { return 1 }
 func (WALPosition) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (WALPosition) SourceAdmission() (bool, bool)           { return true, false }
+func (WALPosition) SourceAllowed() (bool, bool)             { return true, false }
 func (n WALPosition) Children() []expr.Expr {
 	if n.Arg == nil {
 		return nil

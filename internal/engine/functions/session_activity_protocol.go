@@ -15,7 +15,7 @@ func (SessionActivity) PlanningFold() expr.Fold                 { return expr.Fo
 func (SessionActivity) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
 func (SessionActivity) LooksLikeFunction() bool                 { return true }
 func (SessionActivity) ClosedDefault(func(expr.Expr) bool) bool { return false }
-func (SessionActivity) SourceAdmission() (bool, bool)           { return true, false }
+func (SessionActivity) SourceAllowed() (bool, bool)             { return true, false }
 func (SessionActivity) Children() []expr.Expr                   { return nil }
 func (SessionActivity) GroupLeaf()                              {}
 func (n SessionActivity) SameGroup(other expr.Expr, _ func(expr.Expr, expr.Expr) bool, _ bool) bool {

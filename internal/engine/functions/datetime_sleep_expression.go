@@ -48,7 +48,7 @@ type DatetimeSleep struct {
 	Calendar   sqltype.Arithmetic
 }
 
-func (DatetimeSleep) SourceAdmission() (bool, bool) { return true, false }
+func (DatetimeSleep) SourceAllowed() (bool, bool) { return true, false }
 
 func (x DatetimeSleep) OpenSource(c expr.Context) (expr.SourceCursor, error) {
 	value, err := x.Eval(c)

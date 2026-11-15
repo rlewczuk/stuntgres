@@ -96,7 +96,7 @@ func TestHstoreRecordExpressionProtocols(t *testing.T) {
 		if err != nil || got != want {
 			t.Fatal("typed evaluation", got, err)
 		}
-		admitted, set := call.SourceAdmission()
+		admitted, set := call.SourceAllowed()
 		if admitted != (member == 52) || set {
 			t.Fatal("scalar record source admission became an SRF")
 		}

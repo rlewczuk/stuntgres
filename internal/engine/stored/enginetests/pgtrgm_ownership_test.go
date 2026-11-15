@@ -500,7 +500,7 @@ func pgTrgmLeafOwnership(t *testing.T, bound *plan.ProjectNode) {
 			if null {
 				n.Args[0] = plan.LiteralExpr{Info: expr.Info{Usage: n.Formal.Usage()}, Value: sqltype.Null(n.Formal)}
 			}
-			admitted, set := n.SourceAdmission()
+			admitted, set := n.SourceAllowed()
 			if !admitted || set {
 				t.Fatal("scalar function source was rejected or became an SRF", slot)
 			}

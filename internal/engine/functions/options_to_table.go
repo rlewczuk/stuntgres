@@ -70,7 +70,7 @@ func (n OptionsToTable) Validate() error {
 func (OptionsToTable) Eval(expr.Context) (sqltype.Value, error) {
 	return sqltype.Value{}, fmt.Errorf("stuntgres: options-to-table set used as scalar")
 }
-func (OptionsToTable) SourceAdmission() (bool, bool) { return true, true }
+func (OptionsToTable) SourceAllowed() (bool, bool) { return true, true }
 func (n OptionsToTable) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(OptionsToTable)
 	return ok && sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage())

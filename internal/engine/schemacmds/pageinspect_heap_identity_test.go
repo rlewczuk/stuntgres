@@ -84,7 +84,7 @@ func TestPageinspectHeapProviderIdentity(t *testing.T) {
 					t.Fatal("OUT identity", i, m)
 				}
 			}
-			allowed, set := n.SourceAdmission()
+			allowed, set := n.SourceAllowed()
 			if !allowed || set == flags || n.IntrinsicVolatility() != expr.Volatile || n.PlanningFold() != expr.FoldNever || !n.Properties().StageDependent {
 				t.Fatal("execution contract")
 			}

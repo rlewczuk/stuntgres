@@ -39,7 +39,7 @@ func TestJSONRecordBinding(t *testing.T) {
 	e := engine.New()
 	b := enginetest.ExpressionBinder(t, context.Background(), e, sqltype.InputEnvironment{}, nil)
 	scalar := jsonRecordUnitCall(t, b, "json_to_record", false)
-	if exec.SourceReturnsSet(scalar) || !exec.SourceAdmitted(scalar) || scalar.ResultUsage().Type.IsComposite() || !scalar.ResultUsage().Type.IsDeferredRecord() || exec.PlannedVolatility(scalar) != expr.Stable {
+	if exec.SourceReturnsSet(scalar) || !exec.SourceAllowed(scalar) || scalar.ResultUsage().Type.IsComposite() || !scalar.ResultUsage().Type.IsDeferredRecord() || exec.PlannedVolatility(scalar) != expr.Stable {
 		t.Fatal("deferred scalar/set identity", scalar)
 	}
 	if _, err := scalar.Eval(&exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}}); err == nil {

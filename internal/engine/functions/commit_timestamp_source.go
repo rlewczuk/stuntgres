@@ -41,7 +41,7 @@ func (e commitTimestampExpression) Substitute(info expr.Info, children []expr.Ex
 	return e, nil
 }
 
-func (e commitTimestampExpression) SourceAdmission() (bool, bool) { return true, false }
+func (e commitTimestampExpression) SourceAllowed() (bool, bool) { return true, false }
 
 func (e commitTimestampExpression) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	value, err := e.Eval(ctx)

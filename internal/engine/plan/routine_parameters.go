@@ -101,7 +101,7 @@ func (n SQLRoutineExpr) ValidateArguments(children []expr.Expr) error {
 	return nil
 }
 
-func (n SQLRoutineExpr) SourceAdmission() (bool, bool) {
+func (n SQLRoutineExpr) SourceAllowed() (bool, bool) {
 	return true, n.Procedure.RoutineDefinition().ReturnsSet
 }
 

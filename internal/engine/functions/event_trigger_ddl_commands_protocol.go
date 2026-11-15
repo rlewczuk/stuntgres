@@ -14,9 +14,9 @@ func (EventTriggerDDLCommands) LooksLikeFunction() bool              { return tr
 func (EventTriggerDDLCommands) ClosedDefault(func(expr.Expr) bool) bool {
 	return false
 }
-func (EventTriggerDDLCommands) SourceAdmission() (bool, bool) { return true, true }
-func (EventTriggerDDLCommands) Children() []expr.Expr         { return nil }
-func (EventTriggerDDLCommands) GroupLeaf()                    {}
+func (EventTriggerDDLCommands) SourceAllowed() (bool, bool) { return true, true }
+func (EventTriggerDDLCommands) Children() []expr.Expr       { return nil }
+func (EventTriggerDDLCommands) GroupLeaf()                  {}
 func (n EventTriggerDDLCommands) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(EventTriggerDDLCommands)
 	return ok && sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage())

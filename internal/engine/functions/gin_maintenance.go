@@ -134,7 +134,7 @@ func (GinMaintenanceCall) LooksLikeFunction() bool              { return true }
 func (GinMaintenanceCall) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (GinMaintenanceCall) StrictNull() expr.Strict              { return expr.StrictAfter }
 func (GinMaintenanceCall) CallCost() int                        { return 1 }
-func (GinMaintenanceCall) SourceAdmission() (bool, bool)        { return true, false }
+func (GinMaintenanceCall) SourceAllowed() (bool, bool)          { return true, false }
 func (n GinMaintenanceCall) Validate() error {
 	u := n.ResultUsage()
 	if u.Type == nil || u.Type.ID() != sqltype.Int8 || u != u.Type.Usage() {
