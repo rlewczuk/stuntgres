@@ -28,7 +28,7 @@ func (h *BindingHost) LookupNamedRelation(name string) (plan.NamedRelation, bool
 }
 
 func (h *statementHost) OpenNamedRelation(name string, schema plan.QuerySchema) (*exec.Source, error) {
-	for _, relation := range h.namedRelations {
+	for _, relation := range h.triggers.namedRelations {
 		if relation.shape.Name != name {
 			continue
 		}
@@ -42,9 +42,9 @@ func (h *statementHost) OpenNamedRelation(name string, schema plan.QuerySchema) 
 
 func (s *StatementScope) installNamedRelations(relations []namedRelation) func() {
 	host := s.Engine().AnalysisHost(s.Op)
-	previous, previousBinding := s.namedRelations, host.namedRelations
-	s.namedRelations, host.namedRelations = relations, relations
-	return func() { s.namedRelations, host.namedRelations = previous, previousBinding }
+	previous, previousBinding := s.triggers.namedRelations, host.namedRelations
+	s.triggers.namedRelations, host.namedRelations = relations, relations
+	return func() { s.triggers.namedRelations, host.namedRelations = previous, previousBinding }
 }
 
 func (s *StatementScope) installTriggerRelations(p stored.TriggerParts, segment *transitionSegment) func() {

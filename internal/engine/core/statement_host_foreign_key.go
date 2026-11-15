@@ -38,13 +38,13 @@ func (h *statementHost) ForeignKeyJobs() ([]dml.ForeignKeyJob, map[ids.ObjectRef
 	auth.Catalog = e.PrivateCatalogLocked(s.PendingCatalog())
 	auth.Recapture(auth.Catalog)
 	rows, deletes := s.Stage.Rows, s.Stage.Deletes
-	if s.effectCommand != 0 {
+	if s.triggers.effectCommand != 0 {
 		rows = nil
 		deletes = nil
 		var present [1]storage.RowVersion
 		var deleted visibility.PrivateDeletes
 		for _, event := range s.foreignActionsOrZero().Transitions {
-			if event.Command != s.effectCommand || event.Checked {
+			if event.Command != s.triggers.effectCommand || event.Checked {
 				continue
 			}
 			if event.Next.Row != 0 {

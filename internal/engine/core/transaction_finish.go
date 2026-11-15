@@ -62,7 +62,7 @@ func (s *StatementScope) Finish(err error) (result error) {
 		}
 		s.foreignConstructions = nil
 		s.afterTriggers = nil
-		s.activeConstraintTriggers = nil
+		s.triggers.constraints = nil
 		s.indexesSlot = nil
 		s.ForeignActionAuth = nil
 		s.CatalogAuthority = nil

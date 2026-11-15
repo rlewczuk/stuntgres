@@ -32,11 +32,11 @@ func ScopeCTEInvocation(x *StatementScope) *exec.CTEInvocation { return x.cteInv
 // ScopeCurrentSnapshot returns x.snap.current.
 func ScopeCurrentSnapshot(x *StatementScope) *sqltype.Snapshot { return x.snap.current }
 
-// ScopeEffectCommand returns x.effectCommand.
-func ScopeEffectCommand(x *StatementScope) uint64 { return x.effectCommand }
+// ScopeEffectCommand returns x.triggers.effectCommand.
+func ScopeEffectCommand(x *StatementScope) uint64 { return x.triggers.effectCommand }
 
-// ScopeEffectSerial returns x.effectSerial.
-func ScopeEffectSerial(x *StatementScope) uint64 { return x.effectSerial }
+// ScopeEffectSerial returns x.triggers.effectSerial.
+func ScopeEffectSerial(x *StatementScope) uint64 { return x.triggers.effectSerial }
 
 // ScopeForeignActionsSlot returns x.foreignActionsSlot.
 func ScopeForeignActionsSlot(x *StatementScope) *dml.ForeignActionScope { return x.foreignActionsSlot }
@@ -94,11 +94,11 @@ func ScopeTransactionStart(x *StatementScope) time.Time { return x.transactionSt
 // SetScopeAuthority sets x.authority.
 func SetScopeAuthority(x *StatementScope, v *exec.Authority) { x.authority = v }
 
-// SetScopeEffectCommand sets x.effectCommand.
-func SetScopeEffectCommand(x *StatementScope, v uint64) { x.effectCommand = v }
+// SetScopeEffectCommand sets x.triggers.effectCommand.
+func SetScopeEffectCommand(x *StatementScope, v uint64) { x.triggers.effectCommand = v }
 
-// SetScopeEffectSerial sets x.effectSerial.
-func SetScopeEffectSerial(x *StatementScope, v uint64) { x.effectSerial = v }
+// SetScopeEffectSerial sets x.triggers.effectSerial.
+func SetScopeEffectSerial(x *StatementScope, v uint64) { x.triggers.effectSerial = v }
 
 // SetScopeForeignActionsSlot sets x.foreignActionsSlot.
 func SetScopeForeignActionsSlot(x *StatementScope, v *dml.ForeignActionScope) {

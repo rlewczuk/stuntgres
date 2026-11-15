@@ -178,77 +178,84 @@ func (r *commandReceipts) reset() {
 	r.directRoutineInitializations = nil
 }
 
+// triggerInvocation is the trigger invocation bookkeeping of a statement:
+// command event ownership and the active trigger ancestry. It is invocation
+// state: never part of the lexical state and never rewound by a checkpoint.
+type triggerInvocation struct {
+	effectCommand, effectSerial uint64              // admission-private command event ownership; never rewound
+	deferProducers              bool                // Lexical eager-CTE materialization boundary.
+	deferredCommand             uint64              // Nested routine queries never borrow that boundary.
+	depth                       int                 // Actual user/RI invocations, independent of routine safety depth.
+	constraints                 []ids.ObjectAddress // Call-owned LIFO ancestry; never checkpointed as transaction state.
+	namedRelations              []namedRelation     // Balanced one-function invocation namespace, not command scratch.
+}
+
 // StatementScope serializes one session's statement, from parsing through Finish.
 // Binding uses current resolution metadata; data consumers explicitly acquire a
 // policy-selected committed view. Writes stage effects here, never in storage.
 type StatementScope struct {
 	lexicalState
 	pendingState
-	explain                     *explainExecution
-	explainAdmission            *explainAdmission
-	aggregateGateOnce           sync.Once
-	aggregateGate               chan struct{}
-	invocationContext           context.Context // Scoped under aggregateGate; inherited by nested commands.
-	copyInputRaw                context.Context // Only actual session-owned standard effective children.
-	copyInputActive             context.Context // Invocation-private projection, retired at Finish.
-	self                        *StatementScope
-	statsFunction               *statsFunctionFrame
-	autoExplainNoticeContexts   map[int]sqlstate.Error
-	statsPopulation             statistics.Ledger
-	Owner                       *session.TransactionOwner
-	Op                          *session.Operation
-	RowSecurity                 bool                  // Immutable effective setting for this admitted statement.
-	rlsActive                   []ids.ObjectAddress   // Active policy expansion path, not an occurrence cache.
-	rlsPrograms                 []*rowSecurityProgram // Owns runtime plus original selected admission identities.
-	rlsAdmissionDepth           int                   // Whole target/source admission, including recursive policies.
-	catalogKeep                 *catalogrt.KeepQuery  // Current occurrence-owned root during metadata admission or SELECT capture.
-	rlsImportWaits              uint64                // Scope-monotonic actual policy-source waits, never row work.
-	Stage                       WriteStage
-	logicalRelations            logicalRelationCache
-	topLevel                    bool // Admitted client statement: its error is PostgreSQL's top-level ERROR.
-	Finished                    bool
-	copyProgress                *copyProgress // Finish-owned COPY lifetime, before transaction publication.
-	indexProgress               *indexProgress
-	analyzeProgress             *AnalyzeProgress
-	message                     bool
-	messageEnded                bool
-	messageResult               error
-	result                      error
-	worked                      bool
-	controlOutcome              controlOutcome
-	statsIdleCommand            bool // Command admitted before any transaction owner.
-	statsCommandOutcome         bool // Once-only control/pre-owner completion authority.
-	ReplacementRead             bool
-	LockTicket                  *lock.Ticket
-	tupleAdmissions             map[tupleIdentity]lock.Resource
-	TxRef                       ids.TxRef
-	CommandID                   ids.CommandID
-	activityCommand             ids.CommandIdentity // Top-level publication, never nested lexical scratch.
-	implicit                    bool
-	receipts                    commandReceipts
-	statementStart              time.Time
-	transactionStart            time.Time
-	lease                       session.StatementLease // identity for session-layer state; never copied on purpose
-	activeSQLRoutineDepth       int                    // Root invocation owner; never saved/reset as lexical scratch.
-	activeTriggerDepth          int                    // Actual user/RI invocations, independent of routine safety depth.
-	activeConstraintTriggers    []ids.ObjectAddress    // Call-owned LIFO ancestry; never checkpointed as transaction state.
-	plAtomic                    bool                   // Captured command context, then defer-scoped active invocation barriers.
-	plNoticeStream              bool                   // Top-level DO body: RAISE publishes its final notices at once.
-	plLoops                     *plQueryRows           // Borrowed active adapters; not a named portal registry.
-	plExecutingPortal           *protocolPortal        // Current CALL/DO portal survives its own internal boundaries.
-	routineLive                 *routineLive
-	expressionLive              *plExpressionLive
-	effectCommand, effectSerial uint64                                     // admission-private command event ownership; never rewound
-	namedRelations              []namedRelation                            // Balanced one-function invocation namespace, not command scratch.
-	deferAfterProducers         bool                                       // Lexical eager-CTE materialization boundary.
-	deferredAfterCommand        uint64                                     // Nested routine queries never borrow that boundary.
-	foreignConstructions        map[ids.ObjectAddress]*ForeignConstruction // Statement-owned, never lexical routine scratch.
-	EventCommand                *EventCommand                              // Borrowed lexical boundary; never publication authority.
-	ForeignActionAuth           *AuthorizationView
-	Domains                     domainScope
-	viewCreationSlot            *view.CreationScope
-	partitionsSlot              *partition.Scope
-	foreignTablesSlot           *foreignTableScope
+	explain                   *explainExecution
+	explainAdmission          *explainAdmission
+	aggregateGateOnce         sync.Once
+	aggregateGate             chan struct{}
+	invocationContext         context.Context // Scoped under aggregateGate; inherited by nested commands.
+	copyInputRaw              context.Context // Only actual session-owned standard effective children.
+	copyInputActive           context.Context // Invocation-private projection, retired at Finish.
+	self                      *StatementScope
+	statsFunction             *statsFunctionFrame
+	autoExplainNoticeContexts map[int]sqlstate.Error
+	statsPopulation           statistics.Ledger
+	Owner                     *session.TransactionOwner
+	Op                        *session.Operation
+	RowSecurity               bool                  // Immutable effective setting for this admitted statement.
+	rlsActive                 []ids.ObjectAddress   // Active policy expansion path, not an occurrence cache.
+	rlsPrograms               []*rowSecurityProgram // Owns runtime plus original selected admission identities.
+	rlsAdmissionDepth         int                   // Whole target/source admission, including recursive policies.
+	catalogKeep               *catalogrt.KeepQuery  // Current occurrence-owned root during metadata admission or SELECT capture.
+	rlsImportWaits            uint64                // Scope-monotonic actual policy-source waits, never row work.
+	Stage                     WriteStage
+	logicalRelations          logicalRelationCache
+	topLevel                  bool // Admitted client statement: its error is PostgreSQL's top-level ERROR.
+	Finished                  bool
+	copyProgress              *copyProgress // Finish-owned COPY lifetime, before transaction publication.
+	indexProgress             *indexProgress
+	analyzeProgress           *AnalyzeProgress
+	message                   bool
+	messageEnded              bool
+	messageResult             error
+	result                    error
+	worked                    bool
+	controlOutcome            controlOutcome
+	statsIdleCommand          bool // Command admitted before any transaction owner.
+	statsCommandOutcome       bool // Once-only control/pre-owner completion authority.
+	ReplacementRead           bool
+	LockTicket                *lock.Ticket
+	tupleAdmissions           map[tupleIdentity]lock.Resource
+	TxRef                     ids.TxRef
+	CommandID                 ids.CommandID
+	activityCommand           ids.CommandIdentity // Top-level publication, never nested lexical scratch.
+	implicit                  bool
+	receipts                  commandReceipts
+	statementStart            time.Time
+	transactionStart          time.Time
+	lease                     session.StatementLease // identity for session-layer state; never copied on purpose
+	activeSQLRoutineDepth     int                    // Root invocation owner; never saved/reset as lexical scratch.
+	triggers                  triggerInvocation
+	plAtomic                  bool            // Captured command context, then defer-scoped active invocation barriers.
+	plNoticeStream            bool            // Top-level DO body: RAISE publishes its final notices at once.
+	plLoops                   *plQueryRows    // Borrowed active adapters; not a named portal registry.
+	plExecutingPortal         *protocolPortal // Current CALL/DO portal survives its own internal boundaries.
+	routineLive               *routineLive
+	expressionLive            *plExpressionLive
+	foreignConstructions      map[ids.ObjectAddress]*ForeignConstruction // Statement-owned, never lexical routine scratch.
+	EventCommand              *EventCommand                              // Borrowed lexical boundary; never publication authority.
+	ForeignActionAuth         *AuthorizationView
+	Domains                   domainScope
+	viewCreationSlot          *view.CreationScope
+	partitionsSlot            *partition.Scope
+	foreignTablesSlot         *foreignTableScope
 }
 
 // StatementSlot is a statement slot that one family owns: StatementScope

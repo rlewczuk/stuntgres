@@ -12,7 +12,7 @@ func (s *StatementScope) completeCommandEffects(allExclusions, bounded bool) err
 	if scope := s.foreignActionsSlot; scope != nil {
 		previous := scope.Command
 		previousJobs := scope.Jobs
-		scope.Command = s.effectCommand
+		scope.Command = s.triggers.effectCommand
 		defer func() { scope.Command, scope.Jobs = previous, previousJobs }()
 	}
 	for {
@@ -41,7 +41,7 @@ func (s *StatementScope) completeCommandEffects(allExclusions, bounded bool) err
 		if s.afterTriggers == nil {
 			return nil
 		}
-		f := s.afterTriggers.frames[s.effectCommand]
+		f := s.afterTriggers.frames[s.triggers.effectCommand]
 		if f == nil || f.draining || f.row == len(f.rows) && f.statement == len(f.statements) {
 			return nil
 		}
@@ -55,13 +55,13 @@ func (s *StatementScope) completeCommandEffects(allExclusions, bounded bool) err
 // BeginRoutineCommand starts a nested SQL command's effect scope without
 // publishing the root. Complete it before resuming the suspended caller.
 func (s *StatementScope) BeginRoutineCommand() (func(error) error, error) {
-	if s.effectSerial == ^uint64(0) {
+	if s.triggers.effectSerial == ^uint64(0) {
 		return nil, fmt.Errorf("stuntgres: SQL command identity exhausted")
 	}
-	previous := s.effectCommand
+	previous := s.triggers.effectCommand
 	ref := s.TxRef
-	s.effectSerial++
-	s.effectCommand = s.effectSerial
+	s.triggers.effectSerial++
+	s.triggers.effectCommand = s.triggers.effectSerial
 	return func(primary error) error {
 		if s.TxRef != ref {
 			return primary
@@ -70,9 +70,9 @@ func (s *StatementScope) BeginRoutineCommand() (func(error) error, error) {
 			primary = s.completeCommandEffects(false, true)
 		}
 		if s.afterTriggers != nil {
-			delete(s.afterTriggers.frames, s.effectCommand)
+			delete(s.afterTriggers.frames, s.triggers.effectCommand)
 		}
-		s.effectCommand = previous
+		s.triggers.effectCommand = previous
 		return primary
 	}, nil
 }

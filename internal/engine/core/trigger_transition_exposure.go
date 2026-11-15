@@ -7,7 +7,7 @@ func (s *StatementScope) exposeAfterTransitions(key afterStatementKey) error {
 	if s.afterTriggers == nil {
 		return nil
 	}
-	f := s.afterTriggers.frames[s.effectCommand]
+	f := s.afterTriggers.frames[s.triggers.effectCommand]
 	if f == nil || f.draining {
 		return nil
 	}

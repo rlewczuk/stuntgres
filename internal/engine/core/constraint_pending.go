@@ -23,7 +23,7 @@ func (s *StatementScope) RelationPendingPreflight(view catalog.Read, address ids
 // cursor input remains compatible with metadata-only ALTER operations.
 // The caller owns statement admission and may hold Engine.Mu.
 func (s *StatementScope) ConstraintPendingPreflight(view catalog.Read, address ids.ObjectAddress, command string) error {
-	for _, active := range s.activeConstraintTriggers {
+	for _, active := range s.triggers.constraints {
 		if active == address {
 			return relationActiveQueryError(view, address, command)
 		}

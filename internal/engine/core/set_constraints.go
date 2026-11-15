@@ -49,7 +49,7 @@ func (s *StatementScope) checkConstraintEventPhase(all bool, selected map[ids.OI
 			if bounded {
 				accepted := false
 				for _, effect := range s.foreignActionsOrZero().Transitions {
-					if effect.Command == s.effectCommand && effect.Relation == candidate.Parent.Address &&
+					if effect.Command == s.triggers.effectCommand && effect.Relation == candidate.Parent.Address &&
 						(effect.Next.Row == candidate.Row && effect.Next.Version == candidate.Version || effect.Old.Row == candidate.Row && effect.Old.Version == candidate.Version) {
 						accepted = true
 						break
@@ -136,7 +136,7 @@ func (s *StatementScope) HasPendingConstraintEvents(address ids.ObjectAddress) b
 			return true
 		}
 	}
-	for _, relation := range s.activeConstraintTriggers {
+	for _, relation := range s.triggers.constraints {
 		if relation == address {
 			return true
 		}

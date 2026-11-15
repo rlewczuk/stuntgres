@@ -262,7 +262,7 @@ func (s *StatementScope) recordForeignEffect(ref ids.ObjectRef, old, next storag
 			owner = admission.Relation.Owner
 		}
 	}
-	s.foreignActions().Transitions = append(s.foreignActionsOrZero().Transitions, dml.ForeignActionTransition{Relation: ref.Address, Old: old, Next: next, Owner: owner, Command: s.effectCommand, Suppressed: s.foreignTriggerSuppression(ref)})
+	s.foreignActions().Transitions = append(s.foreignActionsOrZero().Transitions, dml.ForeignActionTransition{Relation: ref.Address, Old: old, Next: next, Owner: owner, Command: s.triggers.effectCommand, Suppressed: s.foreignTriggerSuppression(ref)})
 }
 
 // foreignActions returns the statement's foreignActions slot, allocating it on first use.

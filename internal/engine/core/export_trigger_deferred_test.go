@@ -17,5 +17,5 @@ func ScopeEndTriggerTerminalTest(s *StatementScope) error {
 }
 
 func ScopeActiveConstraintTriggersTest(s *StatementScope) []ids.ObjectAddress {
-	return s.activeConstraintTriggers
+	return s.triggers.constraints
 }

@@ -18,7 +18,7 @@ import (
 )
 
 // Query ownership is independent of lexical mutation scratch. Writable CTEs
-// share a frame; SQL reached from a routine has its own effectCommand frame.
+// share a frame; SQL reached from a routine has its own triggers.effectCommand frame.
 // Admission serializes all access; no evaluator runs under an engine mutex.
 type afterTriggerState struct {
 	frames map[uint64]*afterTriggerFrame
@@ -67,10 +67,10 @@ func (s *StatementScope) afterFrame() *afterTriggerFrame {
 	if s.afterTriggers.frames == nil {
 		s.afterTriggers.frames = make(map[uint64]*afterTriggerFrame)
 	}
-	f := s.afterTriggers.frames[s.effectCommand]
+	f := s.afterTriggers.frames[s.triggers.effectCommand]
 	if f == nil {
 		f = &afterTriggerFrame{}
-		s.afterTriggers.frames[s.effectCommand] = f
+		s.afterTriggers.frames[s.triggers.effectCommand] = f
 	}
 	return f
 }
@@ -99,11 +99,11 @@ func (h *statementHost) AfterStatement(ref ids.ObjectRef, event stored.TriggerEv
 func (h *statementHost) CompleteAfterStatement(ref ids.ObjectRef, event stored.TriggerEvent) error {
 	s := h.scope()
 	key := afterStatementKey{ref, event}
-	if s.deferAfterProducers && s.deferredAfterCommand == s.effectCommand {
-		if s.afterTriggers == nil || s.afterTriggers.frames[s.effectCommand] == nil {
+	if s.triggers.deferProducers && s.triggers.deferredCommand == s.triggers.effectCommand {
+		if s.afterTriggers == nil || s.afterTriggers.frames[s.triggers.effectCommand] == nil {
 			return nil
 		}
-		f := s.afterTriggers.frames[s.effectCommand]
+		f := s.afterTriggers.frames[s.triggers.effectCommand]
 		producer := afterStatementProducer{key: key, segment: f.segments[key]}
 		for _, candidate := range f.statements {
 			if !candidate.qualified && candidate.definition.Parts().Relation == ref && candidate.event == event && candidate.segment == producer.segment {
@@ -200,7 +200,7 @@ func (h *statementHost) queueAfter(ref ids.ObjectRef, event stored.TriggerEvent,
 		return nil
 	}
 	if level == stored.TriggerStatement && s.afterTriggers != nil {
-		if prior := s.afterTriggers.frames[s.effectCommand]; prior != nil {
+		if prior := s.afterTriggers.frames[s.triggers.effectCommand]; prior != nil {
 			prior.cancelStatements(key, segment)
 		}
 	}
@@ -294,7 +294,7 @@ func (s *StatementScope) afterWhen(event afterTriggerEvent, auth AuthorizationVi
 // Keep rejected registrations for deduplication and checkpoint their decision.
 func (s *StatementScope) qualifyAfterStatements() error {
 	if s.afterTriggers != nil {
-		if f := s.afterTriggers.frames[s.effectCommand]; f != nil && !f.draining {
+		if f := s.afterTriggers.frames[s.triggers.effectCommand]; f != nil && !f.draining {
 			for f.producer < len(f.producers) {
 				producer := f.producers[f.producer]
 				if err := s.qualifyAfterProducer(producer); err != nil {
@@ -320,7 +320,7 @@ func (s *StatementScope) qualifyAfterStatementsFor(key *afterStatementKey) error
 	if s.afterTriggers == nil {
 		return nil
 	}
-	f := s.afterTriggers.frames[s.effectCommand]
+	f := s.afterTriggers.frames[s.triggers.effectCommand]
 	if f == nil || f.draining {
 		return nil
 	}
@@ -463,7 +463,7 @@ func (s *StatementScope) drainAfter() error {
 	if s.afterTriggers == nil {
 		return nil
 	}
-	f := s.afterTriggers.frames[s.effectCommand]
+	f := s.afterTriggers.frames[s.triggers.effectCommand]
 	if f == nil || f.draining {
 		return nil
 	}

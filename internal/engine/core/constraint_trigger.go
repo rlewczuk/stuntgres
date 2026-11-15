@@ -110,11 +110,11 @@ func (s *StatementScope) fireConstraintTrigger(event afterTriggerEvent) error {
 	// This is call ancestry, not pending vector membership or query progress.
 	// Exception rollback must never rewind it while these calls are still live.
 	// Sequential events reuse backing; only a deeper nesting level may grow it.
-	depth := len(s.activeConstraintTriggers)
-	s.activeConstraintTriggers = append(s.activeConstraintTriggers, event.relation.Address())
+	depth := len(s.triggers.constraints)
+	s.triggers.constraints = append(s.triggers.constraints, event.relation.Address())
 	defer func() {
-		clear(s.activeConstraintTriggers[depth:])
-		s.activeConstraintTriggers = s.activeConstraintTriggers[:depth]
+		clear(s.triggers.constraints[depth:])
+		s.triggers.constraints = s.triggers.constraints[:depth]
 	}()
 	return s.fireTrigger(event)
 }

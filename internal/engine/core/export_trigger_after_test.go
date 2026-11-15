@@ -70,11 +70,13 @@ func ScopeDrainAfterTest(s *StatementScope) error {
 	}
 	return s.drainAfter()
 }
-func ScopeEffectTestIDs(s *StatementScope) (uint64, uint64) { return s.effectCommand, s.effectSerial }
+func ScopeEffectTestIDs(s *StatementScope) (uint64, uint64) {
+	return s.triggers.effectCommand, s.triggers.effectSerial
+}
 func ScopeDeferAfterProducersTest(s *StatementScope) func() {
-	deferred, command := s.deferAfterProducers, s.deferredAfterCommand
-	s.deferAfterProducers, s.deferredAfterCommand = true, s.effectCommand
-	return func() { s.deferAfterProducers, s.deferredAfterCommand = deferred, command }
+	deferred, command := s.triggers.deferProducers, s.triggers.deferredCommand
+	s.triggers.deferProducers, s.triggers.deferredCommand = true, s.triggers.effectCommand
+	return func() { s.triggers.deferProducers, s.triggers.deferredCommand = deferred, command }
 }
 
 type AfterTransitionTestSegment struct {
@@ -86,6 +88,6 @@ type AfterTransitionTestSegment struct {
 }
 
 func ScopeInstallTransitionTest(s *StatementScope, ref ids.ObjectRef, event stored.TriggerEvent, oldName, newName string) func() {
-	segment := s.afterTriggers.frames[s.effectCommand].segments[afterStatementKey{ref, event}]
+	segment := s.afterTriggers.frames[s.triggers.effectCommand].segments[afterStatementKey{ref, event}]
 	return s.installTriggerRelations(stored.TriggerParts{OldTable: oldName, NewTable: newName}, segment)
 }

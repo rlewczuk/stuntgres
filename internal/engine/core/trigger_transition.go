@@ -36,7 +36,7 @@ func (images *afterRowImages) detach(old, next []sqltype.Value, wantOld, wantNex
 
 func (s *StatementScope) registeredTransition(key afterStatementKey) *transitionSegment {
 	if s.afterTriggers != nil {
-		if frame := s.afterTriggers.frames[s.effectCommand]; frame != nil {
+		if frame := s.afterTriggers.frames[s.triggers.effectCommand]; frame != nil {
 			if segment := frame.segments[key]; segment != nil && segment.statement {
 				return segment
 			}

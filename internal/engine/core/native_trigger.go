@@ -21,8 +21,8 @@ func (s *StatementScope) invokeNativeTrigger(d *catalog.Procedure, relation *cat
 		return result, err
 	}
 	defer s.leaveSQLRoutine()
-	s.enterTrigger()
-	defer s.leaveTrigger()
+	s.triggers.enter()
+	defer s.triggers.leave()
 	leave, err := s.enterRoutineEnvironment(d)
 	if err != nil {
 		return result, err

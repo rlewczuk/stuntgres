@@ -330,9 +330,9 @@ targets:
 			result = Result{}
 		}
 	}()
-	previousDeferred, previousDeferredCommand := scope.deferAfterProducers, scope.deferredAfterCommand
+	previousDeferred, previousDeferredCommand := scope.triggers.deferProducers, scope.triggers.deferredCommand
 	defer func() {
-		scope.deferAfterProducers, scope.deferredAfterCommand = previousDeferred, previousDeferredCommand
+		scope.triggers.deferProducers, scope.triggers.deferredCommand = previousDeferred, previousDeferredCommand
 	}()
 	consumerEffects := dml.HasStatementTriggers(prepared.main.binding.Relation, dml.StatementEvents(prepared.main.binding, statement), stored.TriggerBefore)
 	for i := range commands {
@@ -361,14 +361,14 @@ targets:
 			commandOwner.Order = append(commandOwner.Order, producer)
 			producer.StartMutation = func() error {
 				active, scratch, rule := scope.ActiveMutation, scope.ruleScratch(), scope.ruleAction
-				deferred, deferredCommand := scope.deferAfterProducers, scope.deferredAfterCommand
+				deferred, deferredCommand := scope.triggers.deferProducers, scope.triggers.deferredCommand
 				previousInvocation := scope.cteInvocation
 				scope.cteInvocation = owner
 				defer func() {
 					scope.activateMutation(active)
 					scope.installRuleScratch(scratch)
 					scope.ruleAction = rule
-					scope.deferAfterProducers, scope.deferredAfterCommand = deferred, deferredCommand
+					scope.triggers.deferProducers, scope.triggers.deferredCommand = deferred, deferredCommand
 					scope.cteInvocation = previousInvocation
 				}()
 				scope.activateMutation(command.mutation)
@@ -377,11 +377,11 @@ targets:
 				if command.ruleOwner {
 					scope.ruleAction = RuleActionScope{Auth: &command.execution.auth}
 				}
-				scope.deferAfterProducers = command.execution.binding.Returning != nil
-				scope.deferredAfterCommand = scope.effectCommand
+				scope.triggers.deferProducers = command.execution.binding.Returning != nil
+				scope.triggers.deferredCommand = scope.triggers.effectCommand
 				start := 0
-				if scope.afterTriggers != nil && scope.afterTriggers.frames[scope.effectCommand] != nil {
-					start = len(scope.afterTriggers.frames[scope.effectCommand].producers)
+				if scope.afterTriggers != nil && scope.afterTriggers.frames[scope.triggers.effectCommand] != nil {
+					start = len(scope.afterTriggers.frames[scope.triggers.effectCommand].producers)
 				}
 				e.Mu.Lock()
 				output, err := e.executePreparedCommandAndUnlock(scope, command.statement, &command.execution, parameters, nil, nil, commandOwner, command.definition)
@@ -392,7 +392,7 @@ targets:
 					return err
 				}
 				if scope.afterTriggers != nil {
-					if f := scope.afterTriggers.frames[scope.effectCommand]; f != nil && len(f.producers) > start {
+					if f := scope.afterTriggers.frames[scope.triggers.effectCommand]; f != nil && len(f.producers) > start {
 						pending := slices.Clone(f.producers[start:])
 						f.producers = f.producers[:start]
 						producer.CompleteMutation = func() error {
@@ -417,7 +417,7 @@ targets:
 	} else {
 		for i := range commands {
 			command := &commands[i]
-			scope.deferAfterProducers = false
+			scope.triggers.deferProducers = false
 			scope.ActiveMutation = command.mutation
 			scope.installRuleScratch(command.scratch)
 			scope.ruleAction = originalRuleAction
@@ -450,7 +450,7 @@ targets:
 	scope.activateMutation(main)
 	scope.installRuleScratch(prepared.MainScratch)
 	scope.ruleAction = originalRuleAction
-	scope.deferAfterProducers = false
+	scope.triggers.deferProducers = false
 	result, failure = e.executePreparedCommandAndUnlock(scope, statement, &prepared.main, parameters, creationStage, creationDescriptor, nil, nil)
 	var finishModifiers func() error
 	if consumerEffects {

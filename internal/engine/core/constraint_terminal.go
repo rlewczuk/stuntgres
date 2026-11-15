@@ -38,7 +38,7 @@ func (s *StatementScope) releaseTerminalScope() {
 	s.Domains.endAdmission()
 	s.Inheritance.endStatement()
 	s.afterTriggers, s.indexesSlot, s.foreignActionsSlot = nil, nil, nil
-	s.activeConstraintTriggers = nil
+	s.triggers.constraints = nil
 	s.receipts.reset()
 	s.rlsPrograms, s.rlsActive = nil, nil
 	s.RoutineAuth, s.ForeignActionAuth = AuthorizationView{}, nil

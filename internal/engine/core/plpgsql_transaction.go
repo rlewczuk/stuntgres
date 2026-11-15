@@ -175,5 +175,5 @@ func (s *StatementScope) resetPLSegment() {
 	s.Completed, s.sessionCompleted = false, false
 	s.controlOutcome = controlOrdinary
 	s.statsIdleCommand, s.statsCommandOutcome = s.Owner.State == session.TxIdle, false
-	s.effectCommand = 0
+	s.triggers.effectCommand = 0
 }
