@@ -19,18 +19,18 @@ func TestXMLPredicateExpressionProtocols(t *testing.T) {
 	b := enginetest.ExpressionBinder(t, context.Background(), e, sqltype.InputEnvironment{}, nil)
 	for _, tc := range []struct {
 		q      string
-		kind   expr.CaptureKind
+		kind   expr.WrittenKind
 		count  int
 		oid    uint32
 		stable bool
 	}{
-		{`SELECT XMLPARSE(CONTENT '<r/>') IS DOCUMENT`, expr.CaptureXMLDocument, 1, 0, false},
-		{`SELECT XMLEXISTS('/r' PASSING BY VALUE XMLPARSE(CONTENT '<r/>') BY REF)`, expr.CaptureFunction, 2, 2614, false},
-		{`SELECT XMLEXISTS(('/r'::text) PASSING BY REF ('<r/>'::xml) BY VALUE)`, expr.CaptureFunction, 2, 2614, false},
-		{`SELECT pg_catalog.xmlexists('/r','<r/>'::xml)`, expr.CaptureFunction, 2, 2614, false},
-		{`SELECT xml_is_well_formed('<r/>')`, expr.CaptureFunction, 1, 3051, true},
-		{`SELECT xml_is_well_formed_document('<r/>')`, expr.CaptureFunction, 1, 3052, false},
-		{`SELECT xml_is_well_formed_content('<r/>')`, expr.CaptureFunction, 1, 3053, false},
+		{`SELECT XMLPARSE(CONTENT '<r/>') IS DOCUMENT`, expr.WrittenXMLDocument, 1, 0, false},
+		{`SELECT XMLEXISTS('/r' PASSING BY VALUE XMLPARSE(CONTENT '<r/>') BY REF)`, expr.WrittenFunction, 2, 2614, false},
+		{`SELECT XMLEXISTS(('/r'::text) PASSING BY REF ('<r/>'::xml) BY VALUE)`, expr.WrittenFunction, 2, 2614, false},
+		{`SELECT pg_catalog.xmlexists('/r','<r/>'::xml)`, expr.WrittenFunction, 2, 2614, false},
+		{`SELECT xml_is_well_formed('<r/>')`, expr.WrittenFunction, 1, 3051, true},
+		{`SELECT xml_is_well_formed_document('<r/>')`, expr.WrittenFunction, 1, 3052, false},
+		{`SELECT xml_is_well_formed_content('<r/>')`, expr.WrittenFunction, 1, 3053, false},
 	} {
 		raw := enginetest.Statement(t, tc.q).(*parser.Select).Targets[0]
 		node, err := b.Bind(raw, analyze.ExpressionPolicy{Context: analyze.ProjectionContext})
@@ -40,7 +40,7 @@ func TestXMLPredicateExpressionProtocols(t *testing.T) {
 		recipe, ok := node.(interface {
 			Children() []expr.Expr
 			Rebuild(expr.Info, []expr.Expr) (expr.Expr, error)
-			Capture(expr.CaptureKind) (expr.CaptureOperands, bool, error)
+			Written(expr.WrittenKind) (expr.WrittenOperands, bool, error)
 			Render() (expr.Rendering, error)
 			ValidateStoredProvider() error
 			SameGroup(expr.Expr, func(expr.Expr, expr.Expr) bool, bool) bool
@@ -67,8 +67,8 @@ func TestXMLPredicateExpressionProtocols(t *testing.T) {
 		if err != nil || !reflect.DeepEqual(node, rebuilt) || !recipe.SameGroup(rebuilt, func(a, b expr.Expr) bool { return reflect.DeepEqual(a, b) }, true) {
 			t.Fatal("rebuild changed authority", tc.q, err)
 		}
-		capture, ok, err := recipe.Capture(tc.kind)
-		if err != nil || !ok || capture.Check(recipe.(expr.Capturable), tc.count) != nil {
+		capture, ok, err := recipe.Written(tc.kind)
+		if err != nil || !ok || capture.Check(recipe.(expr.WrittenSyntax), tc.count) != nil {
 			t.Fatal("capture", tc.q, capture, err)
 		}
 		if _, err := recipe.Rebuild(expr.InfoOf(node), nil); err == nil {

@@ -214,13 +214,13 @@ func (e sqljsonQuery) ValidateStoredProvider() error        { return nil }
 func (e sqljsonQuery) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
 func (e sqljsonQuery) LooksLikeFunction() bool              { return true }
 func (e sqljsonQuery) ClosureTransparent()                  {}
-func (e sqljsonQuery) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureSQLJSON {
-		return expr.CaptureOperands{}, false, nil
+func (e sqljsonQuery) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenSQLJSON {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Count: len(e.Args), Indexed: true, JSONSources: true}, true, nil
+	return expr.WrittenOperands{Count: len(e.Args), Indexed: true, JSONSources: true}, true, nil
 }
-func (e sqljsonQuery) CaptureOperand(written int) (expr.Expr, error) {
+func (e sqljsonQuery) WrittenOperand(written int) (expr.Expr, error) {
 	if written < 0 || written >= len(e.Args) {
 		return nil, fmt.Errorf("invalid SQL/JSON query capture operand")
 	}

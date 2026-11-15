@@ -46,12 +46,12 @@ func (n ObjectAddress) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: fmt.Sprintf("ObjectAddress %d slots %v labels %v", n.op, n.Slots, n.Labels), Inputs: n.Children(), Form: expr.FormCall, Name: n.op.name(), Quote: expr.QuoteIdentifier, LabelQuote: expr.QuoteVerbatim, Args: args, Replay: expr.Replay{CatalogSnapshot: true}}, nil
 }
-func (n ObjectAddress) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n ObjectAddress) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return captureShape(3, len(n.Args))
+	return writtenShape(3, len(n.Args))
 }
-func (n ObjectAddress) CaptureOperand(written int) (expr.Expr, error) {
-	return captureAt(n.Args[:], 3, written)
+func (n ObjectAddress) WrittenOperand(written int) (expr.Expr, error) {
+	return writtenAt(n.Args[:], 3, written)
 }

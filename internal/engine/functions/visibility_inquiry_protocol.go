@@ -49,9 +49,9 @@ func (n VisibilityInquiry) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: fmt.Sprintf("VisibilityInquiry %d", n.Kind), Inputs: n.Children(), Form: expr.FormCall, Name: n.Kind.name(), Args: []expr.RenderArg{{Expr: n.Arg}}, Replay: expr.Replay{RelationOnly: true, AlwaysVisibilitySnapshot: true}}, nil
 }
-func (n VisibilityInquiry) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n VisibilityInquiry) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Count: 1, Inline: [2]expr.Expr{n.Arg}}, true, nil
+	return expr.WrittenOperands{Count: 1, Inline: [2]expr.Expr{n.Arg}}, true, nil
 }

@@ -219,12 +219,12 @@ func TestWALSummaryOwnership(t *testing.T) {
 	if next.Args[0] != n.Args[0] || next.Usage.Type != descriptor || next.RoutineReference != n.RoutineReference || next.Slots != n.Slots || next.Occurrence != info.Occurrence || !reflect.DeepEqual(n, before) {
 		t.Fatal("owned reconstruction/provenance")
 	}
-	captured, ok, err := n.Capture(expr.CaptureFunction)
+	captured, ok, err := n.Written(expr.WrittenFunction)
 	if err != nil || !ok || captured.Count != 3 || !captured.Indexed {
 		t.Fatal("capture", captured, err)
 	}
 	for i := range 3 {
-		child, err := n.CaptureOperand(i)
+		child, err := n.WrittenOperand(i)
 		if err != nil || child != n.Args[i] {
 			t.Fatal("written capture identity", i, err)
 		}

@@ -76,7 +76,7 @@ func intarraySortDependencyOwnership(t *testing.T) {
 		}
 		for _, node := range project.Expressions {
 			call := intarraySortOwnershipCall(t, node)
-			capture, ok, err := call.Capture(expr.CaptureFunction)
+			capture, ok, err := call.Written(expr.WrittenFunction)
 			if err != nil || !ok || capture.Count != call.Operation.Arity() || !reflect.DeepEqual(capture.Args, call.Children()) {
 				t.Fatal("capture lost active operand order", err)
 			}

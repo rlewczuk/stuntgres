@@ -160,12 +160,12 @@ func TestRecoveryControlRebuildValidation(t *testing.T) {
 	if err != nil || rendering.Args[0].Label != "wait_seconds" || rendering.Args[1].Label != "wait" {
 		t.Fatal("named destinations lost", rendering, err)
 	}
-	captured, ok, err := n.Capture(expr.CaptureFunction)
+	captured, ok, err := n.Written(expr.WrittenFunction)
 	if err != nil || !ok || captured.Count != 2 || !captured.Indexed {
 		t.Fatal("capture", captured, err)
 	}
 	for i := range 2 {
-		child, err := n.CaptureOperand(i)
+		child, err := n.WrittenOperand(i)
 		if err != nil || child != n.Args[i] {
 			t.Fatal("source-order capture", i, err)
 		}

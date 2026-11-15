@@ -153,13 +153,13 @@ func (e dictionaryLexize) SameGroup(other expr.Expr, same func(expr.Expr, expr.E
 	o, ok := other.(dictionaryLexize)
 	return ok && same(e.Args[0], o.Args[0]) && same(e.Args[1], o.Args[1])
 }
-func (e dictionaryLexize) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e dictionaryLexize) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Count: 2, Indexed: true}, true, nil
+	return expr.WrittenOperands{Count: 2, Indexed: true}, true, nil
 }
-func (e dictionaryLexize) CaptureOperand(i int) (expr.Expr, error) {
+func (e dictionaryLexize) WrittenOperand(i int) (expr.Expr, error) {
 	if i < 0 || i >= 2 {
 		return nil, fmt.Errorf("invalid lexize operand")
 	}

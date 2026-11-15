@@ -79,7 +79,7 @@ func TestGenericFileListBinding(t *testing.T) {
 		if _, err := node.Render(); err != nil {
 			t.Fatal(err)
 		}
-		captured, ok, err := node.Capture(expr.CaptureFunction)
+		captured, ok, err := node.Written(expr.WrittenFunction)
 		if err != nil || !ok || captured.Count != len(args) {
 			t.Fatal("capture", captured, err)
 		}

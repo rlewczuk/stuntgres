@@ -184,14 +184,14 @@ func (e HstoreComparisonExpr) Render() (expr.Rendering, error) {
 	pieces = append(pieces, expr.TextPiece(")"))
 	return expr.Rendering{Tree: "HstoreComparison " + name, Inputs: e.Args, Form: expr.FormCall, Name: name, Quote: expr.QuoteVerbatim, Args: args, Replay: expr.Replay{Pieces: pieces}}, nil
 }
-func (e HstoreComparisonExpr) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e HstoreComparisonExpr) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
 	if err := e.ValidateStoredProvider(); err != nil {
-		return expr.CaptureOperands{}, false, err
+		return expr.WrittenOperands{}, false, err
 	}
 	var args [2]expr.Expr
 	copy(args[:], e.Args)
-	return expr.CaptureOperands{Inline: args, Count: len(e.Args), SelectedImplicit: true}, true, nil
+	return expr.WrittenOperands{Inline: args, Count: len(e.Args), SelectedImplicit: true}, true, nil
 }

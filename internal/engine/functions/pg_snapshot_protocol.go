@@ -109,11 +109,11 @@ func (n snapshotExpression) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "Snapshot " + n.name(), Inputs: n.Children(), Form: expr.FormCall, Name: n.name(), Quote: expr.QuoteOnRequest, Args: args, Replay: expr.Replay{Validate: n.validate}}, nil
 }
-func (n snapshotExpression) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n snapshotExpression) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	result := expr.CaptureOperands{Count: len(n.args)}
+	result := expr.WrittenOperands{Count: len(n.args)}
 	copy(result.Inline[:], n.args)
 	return result, true, nil
 }

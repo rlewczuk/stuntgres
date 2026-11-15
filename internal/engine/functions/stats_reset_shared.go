@@ -197,10 +197,10 @@ func (n StatsResetShared) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "StatsResetShared", Inputs: n.Children(), Form: expr.FormCall, Name: n.Kind.Name(), Args: []expr.RenderArg{{Expr: n.Argument}}}, nil
 }
-func (n StatsResetShared) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{Count: 1, Indexed: true}, kind == expr.CaptureFunction, nil
+func (n StatsResetShared) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{Count: 1, Indexed: true}, kind == expr.WrittenFunction, nil
 }
-func (n StatsResetShared) CaptureOperand(i int) (expr.Expr, error) {
+func (n StatsResetShared) WrittenOperand(i int) (expr.Expr, error) {
 	if i != 0 {
 		return nil, fmt.Errorf("stuntgres: invalid shared statistics reset capture")
 	}

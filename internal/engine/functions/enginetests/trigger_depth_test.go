@@ -52,7 +52,7 @@ func TestTriggerDepthExpression(t *testing.T) {
 	if err != nil || rendered.Name != "pg_trigger_depth" {
 		t.Fatal(rendered, err)
 	}
-	capture, ok, err := n.Capture(expr.CaptureFunction)
+	capture, ok, err := n.Written(expr.WrittenFunction)
 	if err != nil || !ok || capture.Count != 0 {
 		t.Fatal(capture, ok, err)
 	}

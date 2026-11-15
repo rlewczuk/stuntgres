@@ -262,11 +262,11 @@ func (e PgTrgm) StrictNull() expr.Strict       { return expr.StrictAfter }
 func (e PgTrgm) PreflightFold() expr.Preflight { return expr.PreflightNullOrEvaluate }
 func (e PgTrgm) LooksLikeFunction() bool       { return true }
 func (e PgTrgm) ClosureTransparent()           {}
-func (e PgTrgm) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction && kind != expr.CaptureOperator {
-		return expr.CaptureOperands{}, false, nil
+func (e PgTrgm) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction && kind != expr.WrittenOperator {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Args: e.Args, Count: len(e.Args)}, true, nil
+	return expr.WrittenOperands{Args: e.Args, Count: len(e.Args)}, true, nil
 }
 func (e PgTrgm) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(PgTrgm)

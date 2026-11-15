@@ -79,11 +79,11 @@ func (e geometryConversion) ValidateStoredProvider() error        { return e.Val
 func (e geometryConversion) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (e geometryConversion) LooksLikeFunction() bool              { return true }
 func (e geometryConversion) ClosureTransparent()                  {}
-func (e geometryConversion) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e geometryConversion) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Inline: e.Args, Count: len(e.Children())}, true, nil
+	return expr.WrittenOperands{Inline: e.Args, Count: len(e.Children())}, true, nil
 }
 func (e geometryConversion) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(geometryConversion)

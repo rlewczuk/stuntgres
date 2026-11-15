@@ -51,10 +51,10 @@ func inspectionLifecycle(t *testing.T, stat bool) {
 	if _, err := n.Render(); err != nil {
 		t.Fatal(err)
 	}
-	if captured, ok, err := n.Capture(expr.CaptureFunction); err != nil || !ok || captured.Count != 1 {
+	if captured, ok, err := n.Written(expr.WrittenFunction); err != nil || !ok || captured.Count != 1 {
 		t.Fatal("capture", captured, err)
 	}
-	if child, err := n.CaptureOperand(0); err != nil || child != n.Args[0] {
+	if child, err := n.WrittenOperand(0); err != nil || child != n.Args[0] {
 		t.Fatal("child ownership", err)
 	}
 	bad := n

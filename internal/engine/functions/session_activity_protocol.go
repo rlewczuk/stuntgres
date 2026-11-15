@@ -43,7 +43,7 @@ func (n SessionActivity) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "SessionActivity", Form: expr.FormCall, Name: sessionActivityNames[n.Kind]}, nil
 }
-func (SessionActivity) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{}, kind == expr.CaptureFunction, nil
+func (SessionActivity) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
 func (n SessionActivity) ValidateStoredProvider() error { return n.Validate() }

@@ -423,6 +423,6 @@ func (n *acceptedDefaultCall) IntrinsicVolatility() expr.Volatility {
 func (n *acceptedDefaultCall) GroupProperties(children []expr.Expr) expr.Properties {
 	return n.original.GroupProperties(children)
 }
-func (n *acceptedDefaultCall) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return n.original.Capture(kind)
+func (n *acceptedDefaultCall) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return n.original.Written(kind)
 }

@@ -222,9 +222,9 @@ func (e ArrayInspect) Substitute(info expr.Info, children []expr.Expr) (expr.Exp
 // ClosureTransparent implements expr.ClosureTransparent.
 func (e ArrayInspect) ClosureTransparent() {}
 
-func (e ArrayInspect) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e ArrayInspect) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Args: e.Args, Count: len(e.Args), SelectedImplicit: true}, true, nil
+	return expr.WrittenOperands{Args: e.Args, Count: len(e.Args), SelectedImplicit: true}, true, nil
 }

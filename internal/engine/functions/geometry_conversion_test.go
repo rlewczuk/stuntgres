@@ -83,11 +83,11 @@ func TestGeometryConversionProviderLifecycle(t *testing.T) {
 		if err != nil || spec.Form != expr.FormCall || spec.Name != op.Name() || spec.Namespace != "pg_catalog" || spec.Replay.Validate == nil || spec.Replay.Validate() != nil {
 			t.Fatal("render", spec, err)
 		}
-		captured, ok, err := n.Capture(expr.CaptureFunction)
+		captured, ok, err := n.Written(expr.WrittenFunction)
 		if err != nil || !ok || captured.Count != op.Arity() {
 			t.Fatal("capture", captured, err)
 		}
-		if _, ok, _ := n.Capture(expr.CaptureOperator); ok {
+		if _, ok, _ := n.Written(expr.WrittenOperator); ok {
 			t.Fatal("operator capture")
 		}
 		same := func(a, b expr.Expr) bool { return a.ResultUsage() == b.ResultUsage() }

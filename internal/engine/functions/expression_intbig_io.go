@@ -102,11 +102,11 @@ func (e IntbigIO) StrictNull() expr.Strict              { return expr.StrictAfte
 func (e IntbigIO) PreflightFold() expr.Preflight        { return expr.PreflightNullOrEvaluate }
 func (e IntbigIO) LooksLikeFunction() bool              { return true }
 func (e IntbigIO) ClosureTransparent()                  {}
-func (e IntbigIO) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction && kind != expr.CaptureOperator {
-		return expr.CaptureOperands{}, false, nil
+func (e IntbigIO) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction && kind != expr.WrittenOperator {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Args: e.Children(), Count: 1}, true, nil
+	return expr.WrittenOperands{Args: e.Children(), Count: 1}, true, nil
 }
 func (e IntbigIO) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(IntbigIO)

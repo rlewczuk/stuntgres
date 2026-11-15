@@ -50,13 +50,13 @@ func (n WALName) Render() (expr.Rendering, error) {
 	children := n.Children()
 	return callRendering("WALName", children, n.Kind.Name(), children), nil
 }
-func (n WALName) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
+func (n WALName) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if err := n.Validate(); err != nil {
-		return expr.CaptureOperands{}, false, err
+		return expr.WrittenOperands{}, false, err
 	}
-	return expr.CaptureOperands{Count: 1, Indexed: true}, kind == expr.CaptureFunction, nil
+	return expr.WrittenOperands{Count: 1, Indexed: true}, kind == expr.WrittenFunction, nil
 }
-func (n WALName) CaptureOperand(written int) (expr.Expr, error) {
+func (n WALName) WrittenOperand(written int) (expr.Expr, error) {
 	if err := n.Validate(); err != nil {
 		return nil, err
 	}

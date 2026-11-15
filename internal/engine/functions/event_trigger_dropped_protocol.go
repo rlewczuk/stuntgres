@@ -46,7 +46,7 @@ func (n EventTriggerDroppedObjects) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "EventTriggerDroppedObjects", Form: expr.FormCall, Name: eventTriggerDroppedName}, nil
 }
-func (EventTriggerDroppedObjects) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{}, kind == expr.CaptureFunction, nil
+func (EventTriggerDroppedObjects) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
 func (n EventTriggerDroppedObjects) ValidateStoredProvider() error { return n.Validate() }

@@ -65,7 +65,7 @@ func TestNetworkSubnetProviderLifecycle(t *testing.T) {
 		if err != nil || rendering.Form != expr.FormInfix || rendering.Namespace != "pg_catalog" || rendering.Replay.Validate == nil || rendering.Replay.Validate() != nil {
 			t.Fatal(rendering, err)
 		}
-		captured, ok, err := n.Capture(expr.CaptureOperator)
+		captured, ok, err := n.Written(expr.WrittenOperator)
 		if err != nil || !ok || captured.Count != 2 {
 			t.Fatal(captured, ok, err)
 		}

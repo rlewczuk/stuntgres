@@ -119,8 +119,8 @@ func (Pgstattuple) IntrinsicVolatility() expr.Volatility { return expr.Volatile 
 func (Pgstattuple) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (Pgstattuple) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
 func (Pgstattuple) LooksLikeFunction() bool              { return true }
-func (n Pgstattuple) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{Args: n.Args, Count: 1}, kind == expr.CaptureFunction, nil
+func (n Pgstattuple) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{Args: n.Args, Count: 1}, kind == expr.WrittenFunction, nil
 }
 func (Pgstattuple) SourceAllowed() (bool, bool) { return true, false }
 

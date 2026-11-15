@@ -84,14 +84,14 @@ func (n SQLRoutineExpr) Rereference(operands expr.ReferenceOperands, reference i
 
 func (n SQLRoutineExpr) Children() []expr.Expr { return n.Args }
 
-func (n SQLRoutineExpr) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n SQLRoutineExpr) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
 	if n.WrittenCount < 0 || n.WrittenCount > len(n.Args) {
-		return expr.CaptureOperands{}, false, fmt.Errorf("invalid SQL routine written projection")
+		return expr.WrittenOperands{}, false, fmt.Errorf("invalid SQL routine written projection")
 	}
-	return expr.CaptureOperands{Args: n.Args[:n.WrittenCount], Count: n.WrittenCount, SelectedImplicit: true}, true, nil
+	return expr.WrittenOperands{Args: n.Args[:n.WrittenCount], Count: n.WrittenCount, SelectedImplicit: true}, true, nil
 }
 
 func (n SQLRoutineExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {

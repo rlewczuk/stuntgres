@@ -188,19 +188,19 @@ func TestWALNamesProtocols(t *testing.T) {
 		if _, err := exec.ValidateStoredRoutineDescriptor(destination.CatalogRead(), destinationRoutine); err != nil {
 			t.Fatal(err)
 		}
-		capture, ok, err := n.Capture(expr.CaptureFunction)
+		capture, ok, err := n.Written(expr.WrittenFunction)
 		if err != nil || !ok || capture.Count != 1 || !capture.Indexed {
 			t.Fatal(capture, ok, err)
 		}
-		if _, ok, err := n.Capture(expr.CaptureKind(255)); err != nil || ok {
+		if _, ok, err := n.Written(expr.WrittenKind(255)); err != nil || ok {
 			t.Fatal("capture kind", ok, err)
 		}
-		operand, err := n.CaptureOperand(0)
+		operand, err := n.WrittenOperand(0)
 		if err != nil || operand != n.Arg {
 			t.Fatal(operand, err)
 		}
 		for _, index := range []int{-1, 1} {
-			if _, err := n.CaptureOperand(index); err == nil {
+			if _, err := n.WrittenOperand(index); err == nil {
 				t.Fatal("invalid capture")
 			}
 		}

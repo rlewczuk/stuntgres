@@ -261,9 +261,9 @@ func (e ArrayRandom) Substitute(info expr.Info, children []expr.Expr) (expr.Expr
 // ClosureTransparent implements expr.ClosureTransparent.
 func (e ArrayRandom) ClosureTransparent() {}
 
-func (e ArrayRandom) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e ArrayRandom) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Args: e.Args, Count: len(e.Args), SelectedImplicit: true}, true, nil
+	return expr.WrittenOperands{Args: e.Args, Count: len(e.Args), SelectedImplicit: true}, true, nil
 }

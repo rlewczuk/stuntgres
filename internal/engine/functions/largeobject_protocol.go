@@ -25,12 +25,12 @@ func (n LargeObjectCall) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "LargeObject " + n.Name, Inputs: n.Args, Form: expr.FormCall, Name: n.Name, Quote: expr.QuoteOnRequest, Args: args}, nil
 }
-func (n LargeObjectCall) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n LargeObjectCall) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return captureShape(len(n.Args), len(n.Args))
+	return writtenShape(len(n.Args), len(n.Args))
 }
-func (n LargeObjectCall) CaptureOperand(written int) (expr.Expr, error) {
-	return captureAt(n.Args, len(n.Args), written)
+func (n LargeObjectCall) WrittenOperand(written int) (expr.Expr, error) {
+	return writtenAt(n.Args, len(n.Args), written)
 }

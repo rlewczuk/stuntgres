@@ -42,7 +42,7 @@ func TestSQLRoutineWrittenCapture(t *testing.T) {
 	if err := n.ValidateArguments(n.Args); err != nil {
 		t.Fatal(err)
 	}
-	capture, ok, err := n.Capture(expr.CaptureFunction)
+	capture, ok, err := n.Written(expr.WrittenFunction)
 	if err != nil || !ok || capture.Count != 2 || !reflect.DeepEqual(capture.Args, n.Args[:2]) || len(n.Children()) != 3 {
 		t.Fatal("written/default projection", capture, ok, err)
 	}
@@ -57,7 +57,7 @@ func TestSQLRoutineWrittenCapture(t *testing.T) {
 	}
 	corrupt = n
 	corrupt.WrittenCount = 4
-	if _, _, err := corrupt.Capture(expr.CaptureFunction); err == nil {
+	if _, _, err := corrupt.Written(expr.WrittenFunction); err == nil {
 		t.Fatal("out-of-range written projection admitted")
 	}
 	corrupt = n

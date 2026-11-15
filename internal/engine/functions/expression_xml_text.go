@@ -56,8 +56,8 @@ func (e XMLTextCall) PreflightFold() expr.Preflight        { return expr.Preflig
 func (e XMLTextCall) StrictNull() expr.Strict              { return expr.StrictAfter }
 func (e XMLTextCall) LooksLikeFunction() bool              { return true }
 func (e XMLTextCall) ClosureTransparent()                  {}
-func (e XMLTextCall) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{Count: 1, Inline: [2]expr.Expr{e.Child}}, kind == expr.CaptureFunction, nil
+func (e XMLTextCall) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{Count: 1, Inline: [2]expr.Expr{e.Child}}, kind == expr.WrittenFunction, nil
 }
 func (e XMLTextCall) Name() string {
 	if e.Comment {

@@ -60,7 +60,7 @@ func TestNotificationInfoBinding(t *testing.T) {
 		if err != nil || rendered.Form != expr.FormCall || rendered.Name != tc.name || len(rendered.Args) != 0 {
 			t.Fatal("render", rendered, err)
 		}
-		capture, admitted, err := node.(expr.Capturable).Capture(expr.CaptureFunction)
+		capture, admitted, err := node.(expr.WrittenSyntax).Written(expr.WrittenFunction)
 		if err != nil || !admitted || capture.Count != 0 {
 			t.Fatal("zero-operand capture", capture, admitted, err)
 		}

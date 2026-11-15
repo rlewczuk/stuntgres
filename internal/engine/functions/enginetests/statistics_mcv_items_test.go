@@ -81,11 +81,11 @@ func TestStatisticsMCVItemsBinding(t *testing.T) {
 		if err != nil || rendering.Name != "pg_mcv_list_items" || rendering.Replay.Validate() != nil || len(rendering.Inputs) != 1 {
 			t.Fatal(rendering, err)
 		}
-		capture, ok, err := call.Capture(expr.CaptureFunction)
+		capture, ok, err := call.Written(expr.WrittenFunction)
 		if err != nil || !ok || capture.Count != 1 || capture.Check(call, 1) != nil {
 			t.Fatal(capture, ok, err)
 		}
-		if operand, err := call.CaptureOperand(0); err != nil || !reflect.DeepEqual(operand, call.Arg) {
+		if operand, err := call.WrittenOperand(0); err != nil || !reflect.DeepEqual(operand, call.Arg) {
 			t.Fatal("captured formal", operand, err)
 		}
 		if analysis, output, visibility := call.SnapshotDemand(func(expr.Expr) bool { return true }); analysis || output || visibility {

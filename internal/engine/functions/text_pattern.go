@@ -160,9 +160,9 @@ func (e TextPatternComparison) SameGroup(other expr.Expr, same func(expr.Expr, e
 }
 func (e TextPatternComparison) LooksLikeFunction() bool { return true }
 func (e TextPatternComparison) ClosureTransparent()     {}
-func (e TextPatternComparison) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e TextPatternComparison) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Inline: e.Args, Count: 2}, true, nil
+	return expr.WrittenOperands{Inline: e.Args, Count: 2}, true, nil
 }

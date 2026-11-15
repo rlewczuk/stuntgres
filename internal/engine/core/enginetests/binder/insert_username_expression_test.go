@@ -57,7 +57,7 @@ func TestInsertUsernameScalarRecipe(t *testing.T) {
 	if _, err := n.Rebuild(n.Info, []expr.Expr{n}); err == nil {
 		t.Fatal("unexpected child accepted")
 	}
-	capture, admitted, err := n.Capture(expr.CaptureFunction)
+	capture, admitted, err := n.Written(expr.WrittenFunction)
 	if err != nil || !admitted || capture.Count != 0 {
 		t.Fatal("zero-input function capture", capture, admitted, err)
 	}

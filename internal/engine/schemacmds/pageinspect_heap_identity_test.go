@@ -95,7 +95,7 @@ func TestPageinspectHeapProviderIdentity(t *testing.T) {
 			}); a != 0 || z != 0 {
 				t.Fatal("validation allocated", a, z)
 			}
-			capture, ok, err := n.Capture(expr.CaptureFunction)
+			capture, ok, err := n.Written(expr.WrittenFunction)
 			if err != nil || !ok || capture.Count != len(n.Args) || !reflect.DeepEqual(capture.Args, n.Args) {
 				t.Fatal("written capture", capture, err)
 			}

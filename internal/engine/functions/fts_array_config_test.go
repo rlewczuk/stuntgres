@@ -33,14 +33,14 @@ func TestFTSArrayConfigProviderLifecycle(t *testing.T) {
 			t.Fatal("constructor lost its operand")
 		}
 	}
-	capture, ok, err := n.Capture(expr.CaptureFunction)
+	capture, ok, err := n.Written(expr.WrittenFunction)
 	if err != nil || !ok || capture.Check(n, 1) != nil {
 		t.Fatal("constructor capture", err)
 	}
-	if child, err := n.CaptureOperand(0); err != nil || child != arg {
+	if child, err := n.WrittenOperand(0); err != nil || child != arg {
 		t.Fatal("constructor capture operand", err)
 	}
-	if _, err := n.CaptureOperand(1); err == nil {
+	if _, err := n.WrittenOperand(1); err == nil {
 		t.Fatal("constructor capture overflow")
 	}
 	spec, err := n.Render()
@@ -74,7 +74,7 @@ func TestFTSArrayConfigProviderLifecycle(t *testing.T) {
 	if err != nil || spec.Namespace != "pg_catalog" || spec.Name != "get_current_ts_config" || spec.Replay.Validate == nil || spec.Replay.Validate() != nil {
 		t.Fatal("current configuration symbolic replay", err)
 	}
-	capture, ok, err = current.Capture(expr.CaptureFunction)
+	capture, ok, err = current.Written(expr.WrittenFunction)
 	if err != nil || !ok || capture.Check(current, 0) != nil {
 		t.Fatal("zero-argument capture", err)
 	}

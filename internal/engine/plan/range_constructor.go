@@ -31,11 +31,11 @@ func (n RangeConstructorExpr) Rereference(operands expr.ReferenceOperands, refer
 }
 
 func (n RangeConstructorExpr) Children() []expr.Expr { return n.Args }
-func (n RangeConstructorExpr) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n RangeConstructorExpr) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Args: n.Args, Count: len(n.Args), SelectedImplicit: true}, true, nil
+	return expr.WrittenOperands{Args: n.Args, Count: len(n.Args), SelectedImplicit: true}, true, nil
 }
 func (n RangeConstructorExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if p, ok := info.RoutineReference.(*catalog.Procedure); ok {

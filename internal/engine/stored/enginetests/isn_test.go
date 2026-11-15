@@ -60,11 +60,11 @@ func TestIsnExpressionTransport(t *testing.T) {
 			if next, err := stored.RemapExpression(node, func(r ids.ObjectRef) ids.ObjectRef { return r }, nil); err != nil || !reflect.DeepEqual(next, node) {
 				t.Fatal("identity reference remap", err)
 			}
-			capturable, ok := node.(expr.Capturable)
+			capturable, ok := node.(expr.WrittenSyntax)
 			if !ok {
 				t.Fatal("missing callable capture")
 			}
-			operands, ok, err := capturable.Capture(expr.CaptureFunction)
+			operands, ok, err := capturable.Written(expr.WrittenFunction)
 			if err != nil || !ok || operands.Count != len(args) {
 				t.Fatal("ordered callable operands", err)
 			}

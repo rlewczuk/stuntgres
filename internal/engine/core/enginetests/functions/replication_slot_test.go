@@ -80,7 +80,7 @@ func TestReplicationSlotExpressionOwnership(t *testing.T) {
 		if err != nil || r.Name != tc.name || len(r.Args) != tc.arity {
 			t.Fatal("render", err)
 		}
-		capture, ok, err := n.Capture(expr.CaptureFunction)
+		capture, ok, err := n.Written(expr.WrittenFunction)
 		if err != nil || !ok || capture.Count != tc.arity {
 			t.Fatal("capture", err)
 		}
@@ -120,7 +120,7 @@ func TestReplicationSlotExpressionOwnership(t *testing.T) {
 	if !ok || named.Arity != 2 || named.Slots != ([5]uint8{2, 0}) || named.Labels != ([5]string{"temporary", "slot_name"}) {
 		t.Fatal("written/formal named mapping", call)
 	}
-	capture, ok, err := named.Capture(expr.CaptureFunction)
+	capture, ok, err := named.Written(expr.WrittenFunction)
 	if err != nil || !ok {
 		t.Fatal("named capture", err)
 	}

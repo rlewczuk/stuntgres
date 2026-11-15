@@ -102,11 +102,11 @@ func (e HstoreJSON) StrictNull() expr.Strict              { return expr.StrictAf
 func (e HstoreJSON) PreflightFold() expr.Preflight        { return expr.PreflightRegexNullOrEvaluate }
 func (e HstoreJSON) LooksLikeFunction() bool              { return true }
 func (e HstoreJSON) ClosureTransparent()                  {}
-func (e HstoreJSON) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e HstoreJSON) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Args: e.Children(), Count: 1}, true, nil
+	return expr.WrittenOperands{Args: e.Children(), Count: 1}, true, nil
 }
 func (e HstoreJSON) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(HstoreJSON)

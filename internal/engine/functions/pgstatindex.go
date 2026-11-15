@@ -143,8 +143,8 @@ func (PgstattupleStats) IntrinsicVolatility() expr.Volatility { return expr.Vola
 func (PgstattupleStats) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (PgstattupleStats) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
 func (PgstattupleStats) LooksLikeFunction() bool              { return true }
-func (n PgstattupleStats) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{Args: n.Args, Count: 1}, kind == expr.CaptureFunction, nil
+func (n PgstattupleStats) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{Args: n.Args, Count: 1}, kind == expr.WrittenFunction, nil
 }
 func (PgstattupleStats) SourceAllowed() (bool, bool)   { return true, false }
 func (n PgstattupleStats) ScalarSourceOutName() string { return n.Operation.Name() }

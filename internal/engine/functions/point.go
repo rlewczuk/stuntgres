@@ -94,15 +94,15 @@ func (e point) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, erro
 	return e, nil
 }
 func (e point) ClosureTransparent() {}
-func (e point) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	want := expr.CaptureOperator
+func (e point) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	want := expr.WrittenOperator
 	if e.Function {
-		want = expr.CaptureFunction
+		want = expr.WrittenFunction
 	}
 	if kind != want {
-		return expr.CaptureOperands{}, false, nil
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Inline: e.Args, Count: 2}, true, nil
+	return expr.WrittenOperands{Inline: e.Args, Count: 2}, true, nil
 }
 
 var _ expr.Composite = point{}

@@ -193,7 +193,7 @@ func TestCitextRegexpExpression(t *testing.T) {
 				t.Fatal("captured replay", err)
 			}
 		}
-		capture, ok, err := call.Capture(expr.CaptureFunction)
+		capture, ok, err := call.Written(expr.WrittenFunction)
 		if err != nil || !ok || capture.Count != len(call.Args) {
 			t.Fatal("capture", capture, ok, err)
 		}

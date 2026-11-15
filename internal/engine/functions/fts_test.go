@@ -91,11 +91,11 @@ func TestFTSOpsProviderLifecycle(t *testing.T) {
 			if spec.Form != wantForm {
 				t.Fatal("SQL form", op, spec.Form)
 			}
-			kind := expr.CaptureOperator
+			kind := expr.WrittenOperator
 			if function {
-				kind = expr.CaptureFunction
+				kind = expr.WrittenFunction
 			}
-			captured, ok, err := n.Capture(kind)
+			captured, ok, err := n.Written(kind)
 			if err != nil || !ok || !captured.Indexed || captured.Check(n, op.Arity()) != nil {
 				t.Fatal("capture", op, captured, err)
 			}
@@ -105,7 +105,7 @@ func TestFTSOpsProviderLifecycle(t *testing.T) {
 					t.Fatal("capture order", op, i, err)
 				}
 			}
-			if _, err := n.CaptureOperand(op.Arity()); err == nil {
+			if _, err := n.WrittenOperand(op.Arity()); err == nil {
 				t.Fatal("capture range", op)
 			}
 			same := func(a, b expr.Expr) bool { return a.ResultUsage() == b.ResultUsage() }

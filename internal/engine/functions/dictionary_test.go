@@ -30,16 +30,16 @@ func TestDictionaryLexizeLifecycle(t *testing.T) {
 	if err != nil || rendering.Namespace != "pg_catalog" || rendering.Replay.Validate == nil || rendering.Replay.Validate() != nil {
 		t.Fatal("lexize replay", err)
 	}
-	capture, ok, err := node.Capture(expr.CaptureFunction)
+	capture, ok, err := node.Written(expr.WrittenFunction)
 	if err != nil || !ok || capture.Check(node, 2) != nil {
 		t.Fatal("lexize capture", err)
 	}
 	for i := range 2 {
-		if arg, err := node.CaptureOperand(i); err != nil || arg != args[i] {
+		if arg, err := node.WrittenOperand(i); err != nil || arg != args[i] {
 			t.Fatal("captured operand", i, err)
 		}
 	}
-	if _, err := node.CaptureOperand(2); err == nil {
+	if _, err := node.WrittenOperand(2); err == nil {
 		t.Fatal("extra capture operand")
 	}
 	if _, err := node.Rebuild(node.Info, nil); err == nil {

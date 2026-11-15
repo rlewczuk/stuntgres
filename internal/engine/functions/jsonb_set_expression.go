@@ -123,13 +123,13 @@ func (e JSONBSet) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, e
 // ClosureTransparent implements expr.ClosureTransparent.
 func (e JSONBSet) ClosureTransparent() {}
 
-func (e JSONBSet) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e JSONBSet) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return captureWritten(e.Args[:], e.WrittenSlots[:], e.WrittenCount, e.Count)
+	return writtenSlots(e.Args[:], e.WrittenSlots[:], e.WrittenCount, e.Count)
 }
 
-func (e JSONBSet) CaptureOperand(written int) (expr.Expr, error) {
-	return captureWrittenAt(e.Args[:], e.WrittenSlots[:], e.WrittenCount, e.Count, written)
+func (e JSONBSet) WrittenOperand(written int) (expr.Expr, error) {
+	return writtenSlotAt(e.Args[:], e.WrittenSlots[:], e.WrittenCount, e.Count, written)
 }

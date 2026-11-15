@@ -27,7 +27,7 @@ func TestCitextComparisonStoredCapture(t *testing.T) {
 		if _, err := (stored.ScalarRenderer{}).SQL(context.Background(), view, n); err != nil {
 			t.Fatal(err)
 		}
-		capture, ok, err := n.Capture(expr.CaptureFunction)
+		capture, ok, err := n.Written(expr.WrittenFunction)
 		if err != nil || !ok || capture.Count != 2 {
 			t.Fatal(capture, ok, err)
 		}

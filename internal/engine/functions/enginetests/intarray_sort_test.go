@@ -82,8 +82,8 @@ func TestIntarraySortBinding(t *testing.T) {
 				t.Fatal("wrong arity rebuilt")
 			}
 		}
-		for _, kind := range []expr.CaptureKind{expr.CaptureFunction, expr.CaptureOperator} {
-			capture, ok, err := node.Capture(kind)
+		for _, kind := range []expr.WrittenKind{expr.WrittenFunction, expr.WrittenOperator} {
+			capture, ok, err := node.Written(kind)
 			if err != nil || !ok || capture.Count != n || !reflect.DeepEqual(capture.Args, node.Children()) {
 				t.Fatal("ordered capture", err)
 			}

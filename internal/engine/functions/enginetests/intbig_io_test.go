@@ -75,7 +75,7 @@ func TestIntbigGkeyIOBinding(t *testing.T) {
 			if !ok || !frozen.StoredProviderRoutine || frozen.StoredProviderSymbol != procedure.Display.Source {
 				t.Fatal("stored syntax lost checked original symbol", frozen)
 			}
-			capture, ok, err := node.Capture(expr.CaptureFunction)
+			capture, ok, err := node.Written(expr.WrittenFunction)
 			if err != nil || !ok || capture.Check(node, 1) != nil {
 				t.Fatal("ordinary capture protocol", capture, err)
 			}

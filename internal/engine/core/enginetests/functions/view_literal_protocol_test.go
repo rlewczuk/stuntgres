@@ -470,7 +470,7 @@ func TestViewLiteralProtocolInstalledWrapper(t *testing.T) {
 	ref := ids.ObjectRef{Address: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 7}, Epoch: 1}
 	procedure := &catalog.Procedure{}
 	wrapper := plan.InstalledUUIDOsspExpr{UUIDGeneration: inner, Procedure: procedure, Ref: ref}
-	if _, ok := any(wrapper).(expr.Capturable); !ok {
+	if _, ok := any(wrapper).(expr.WrittenSyntax); !ok {
 		t.Fatal("fixture lost promoted capture hook")
 	}
 	if err := b.CaptureViewLiterals(raw, wrapper, analyze.ViewTargetLiteral, 0); err != nil {

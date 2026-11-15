@@ -146,8 +146,8 @@ func (n BackendMemoryContexts) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "BackendMemoryContexts", Form: expr.FormCall, Name: "pg_get_backend_memory_contexts"}, nil
 }
-func (BackendMemoryContexts) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{}, kind == expr.CaptureFunction, nil
+func (BackendMemoryContexts) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
 func (n BackendMemoryContexts) ValidateStoredProvider() error { return n.Validate() }
 func (BackendMemoryContexts) JumbleFields(s expr.StatementFields) {

@@ -75,11 +75,11 @@ func TestBackendCurrentBindingAndRecordIdentity(t *testing.T) {
 		if _, err := n.Render(); err != nil {
 			t.Fatal(err)
 		}
-		capture, ok, err := n.Capture(expr.CaptureFunction)
+		capture, ok, err := n.Written(expr.WrittenFunction)
 		if err != nil || !ok || capture.Count != 1 {
 			t.Fatal("capture", capture, ok, err)
 		}
-		if child, err := n.CaptureOperand(0); err != nil || child != n.Argument {
+		if child, err := n.WrittenOperand(0); err != nil || child != n.Argument {
 			t.Fatal("typed child provenance", child, err)
 		}
 		if _, changed, err := stored.RetagTypes(e.CatalogRead(), n, func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }); err != nil || changed {

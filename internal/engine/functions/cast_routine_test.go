@@ -41,7 +41,7 @@ func TestCastRoutineProviderLifecycle(t *testing.T) {
 	if err := node.ValidateStoredProvider(); err != nil {
 		t.Fatal(err)
 	}
-	capture, ok, err := node.Capture(expr.CaptureFunction)
+	capture, ok, err := node.Written(expr.WrittenFunction)
 	if err != nil || !ok || capture.Check(node, 2) != nil {
 		t.Fatal("capture", ok, err)
 	}

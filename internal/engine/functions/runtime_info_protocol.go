@@ -135,20 +135,20 @@ func (n CurrentLogfile) Render() (expr.Rendering, error) {
 	}
 	return r, nil
 }
-func (RuntimeCapability) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{}, kind == expr.CaptureFunction, nil
+func (RuntimeCapability) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
-func (LoadedModules) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{}, kind == expr.CaptureFunction, nil
+func (LoadedModules) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
-func (n CurrentLogfile) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n CurrentLogfile) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
 	if n.Format == nil {
-		return expr.CaptureOperands{}, true, nil
+		return expr.WrittenOperands{}, true, nil
 	}
-	return expr.CaptureOperands{Count: 1, Inline: [2]expr.Expr{n.Format}}, true, nil
+	return expr.WrittenOperands{Count: 1, Inline: [2]expr.Expr{n.Format}}, true, nil
 }
 func (n RuntimeCapability) ValidateStoredProvider() error { return n.Validate() }
 func (n LoadedModules) ValidateStoredProvider() error     { return n.Validate() }

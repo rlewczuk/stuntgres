@@ -86,11 +86,11 @@ func TestGeometryRelationProviderLifecycle(t *testing.T) {
 				t.Fatal("lost formal transport", i, arg)
 			}
 		}
-		capture, ok, err := n.Capture(expr.CaptureOperator)
+		capture, ok, err := n.Written(expr.WrittenOperator)
 		if err != nil || !ok || capture.Count != 2 || !reflect.DeepEqual(capture.Inline, n.Args) {
 			t.Fatal("operator capture", capture, ok, err)
 		}
-		if _, ok, err := n.Capture(expr.CaptureFunction); ok || err != nil {
+		if _, ok, err := n.Written(expr.WrittenFunction); ok || err != nil {
 			t.Fatal("callable capture admitted", ok, err)
 		}
 		same := func(a, b expr.Expr) bool { return a.ResultUsage() == b.ResultUsage() }

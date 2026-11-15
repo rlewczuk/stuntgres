@@ -105,11 +105,11 @@ func (e IntarraySort) StrictNull() expr.Strict              { return expr.Strict
 func (e IntarraySort) PreflightFold() expr.Preflight        { return expr.PreflightNullOrEvaluate }
 func (e IntarraySort) LooksLikeFunction() bool              { return true }
 func (e IntarraySort) ClosureTransparent()                  {}
-func (e IntarraySort) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction && kind != expr.CaptureOperator {
-		return expr.CaptureOperands{}, false, nil
+func (e IntarraySort) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction && kind != expr.WrittenOperator {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Args: e.Children(), Count: e.Operation.Arity()}, true, nil
+	return expr.WrittenOperands{Args: e.Children(), Count: e.Operation.Arity()}, true, nil
 }
 func (e IntarraySort) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(IntarraySort)

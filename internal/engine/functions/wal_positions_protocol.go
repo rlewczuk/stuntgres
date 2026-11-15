@@ -54,17 +54,17 @@ func (n WALPosition) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "WALPosition", Inputs: n.Children(), Form: expr.FormCall, Name: n.Kind.Name(), Args: args}, nil
 }
-func (n WALPosition) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
+func (n WALPosition) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if err := n.Validate(); err != nil {
-		return expr.CaptureOperands{}, false, err
+		return expr.WrittenOperands{}, false, err
 	}
 	count := 0
 	if n.Arg != nil {
 		count = 1
 	}
-	return expr.CaptureOperands{Count: count, Indexed: true}, kind == expr.CaptureFunction, nil
+	return expr.WrittenOperands{Count: count, Indexed: true}, kind == expr.WrittenFunction, nil
 }
-func (n WALPosition) CaptureOperand(written int) (expr.Expr, error) {
+func (n WALPosition) WrittenOperand(written int) (expr.Expr, error) {
 	if err := n.Validate(); err != nil {
 		return nil, err
 	}

@@ -83,17 +83,17 @@ func (n TablespaceDatabases) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "TablespaceDatabases", Inputs: n.Children(), Form: expr.FormCall, Name: "pg_tablespace_databases", Args: []expr.RenderArg{{Expr: n.Arg}}, Replay: expr.Replay{CatalogSnapshot: true}}, nil
 }
-func (n TablespaceLocation) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n TablespaceLocation) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Count: 1, Inline: [2]expr.Expr{n.Arg}}, true, nil
+	return expr.WrittenOperands{Count: 1, Inline: [2]expr.Expr{n.Arg}}, true, nil
 }
-func (n TablespaceDatabases) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n TablespaceDatabases) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Count: 1, Inline: [2]expr.Expr{n.Arg}}, true, nil
+	return expr.WrittenOperands{Count: 1, Inline: [2]expr.Expr{n.Arg}}, true, nil
 }
 func (n TablespaceLocation) ValidateStoredProvider() error  { return n.Validate() }
 func (n TablespaceDatabases) ValidateStoredProvider() error { return n.Validate() }

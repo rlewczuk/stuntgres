@@ -410,13 +410,13 @@ func (e DatetimeOverlaps) Substitute(info expr.Info, children []expr.Expr) (expr
 	return e, nil
 }
 
-func (e DatetimeOverlaps) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e DatetimeOverlaps) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return captureShape(len(e.Args), len(e.Args))
+	return writtenShape(len(e.Args), len(e.Args))
 }
 
-func (e DatetimeOverlaps) CaptureOperand(written int) (expr.Expr, error) {
-	return captureAt(e.Args[:], len(e.Args), written)
+func (e DatetimeOverlaps) WrittenOperand(written int) (expr.Expr, error) {
+	return writtenAt(e.Args[:], len(e.Args), written)
 }

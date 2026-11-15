@@ -106,8 +106,8 @@ func TestTablespaceInfoProtocol(t *testing.T) {
 			t.Fatal("symbolic render", rendering, err)
 		}
 		captured, ok, err := node.(interface {
-			Capture(expr.CaptureKind) (expr.CaptureOperands, bool, error)
-		}).Capture(expr.CaptureFunction)
+			Written(expr.WrittenKind) (expr.WrittenOperands, bool, error)
+		}).Written(expr.WrittenFunction)
 		if err != nil || !ok || captured.Count != 1 || !analyze.SameGroupExpression(captured.Inline[0], composite.Children()[0]) {
 			t.Fatal("original routine capture", captured, ok, err)
 		}

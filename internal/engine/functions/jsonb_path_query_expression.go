@@ -440,46 +440,46 @@ func (e JSONBPathMatch) ClosureTransparent() {}
 // ClosureTransparent implements expr.ClosureTransparent.
 func (e JSONBPathQueryFirst) ClosureTransparent() {}
 
-func (e JSONBPathExists) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e JSONBPathExists) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return captureWritten(e.Args[:], e.WrittenSlots[:], e.WrittenCount, len(e.Args))
+	return writtenSlots(e.Args[:], e.WrittenSlots[:], e.WrittenCount, len(e.Args))
 }
 
-func (e JSONBPathExists) CaptureOperand(written int) (expr.Expr, error) {
-	return captureWrittenAt(e.Args[:], e.WrittenSlots[:], e.WrittenCount, len(e.Args), written)
+func (e JSONBPathExists) WrittenOperand(written int) (expr.Expr, error) {
+	return writtenSlotAt(e.Args[:], e.WrittenSlots[:], e.WrittenCount, len(e.Args), written)
 }
 
-func (e JSONBPathMatch) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e JSONBPathMatch) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return captureWritten(e.Args[:], e.WrittenSlots[:], e.WrittenCount, len(e.Args))
+	return writtenSlots(e.Args[:], e.WrittenSlots[:], e.WrittenCount, len(e.Args))
 }
 
-func (e JSONBPathMatch) CaptureOperand(written int) (expr.Expr, error) {
-	return captureWrittenAt(e.Args[:], e.WrittenSlots[:], e.WrittenCount, len(e.Args), written)
+func (e JSONBPathMatch) WrittenOperand(written int) (expr.Expr, error) {
+	return writtenSlotAt(e.Args[:], e.WrittenSlots[:], e.WrittenCount, len(e.Args), written)
 }
 
-func (e JSONBPathQueryFirst) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e JSONBPathQueryFirst) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return captureWritten(e.Args[:], e.WrittenSlots[:], e.WrittenCount, len(e.Args))
+	return writtenSlots(e.Args[:], e.WrittenSlots[:], e.WrittenCount, len(e.Args))
 }
 
-func (e JSONBPathQueryFirst) CaptureOperand(written int) (expr.Expr, error) {
-	return captureWrittenAt(e.Args[:], e.WrittenSlots[:], e.WrittenCount, len(e.Args), written)
+func (e JSONBPathQueryFirst) WrittenOperand(written int) (expr.Expr, error) {
+	return writtenSlotAt(e.Args[:], e.WrittenSlots[:], e.WrittenCount, len(e.Args), written)
 }
 
-func (e JSONBPathQuery) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e JSONBPathQuery) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return captureWritten(e.Args[:], e.WrittenSlots[:], e.WrittenCount, len(e.Args))
+	return writtenSlots(e.Args[:], e.WrittenSlots[:], e.WrittenCount, len(e.Args))
 }
 
-func (e JSONBPathQuery) CaptureOperand(written int) (expr.Expr, error) {
-	return captureWrittenAt(e.Args[:], e.WrittenSlots[:], e.WrittenCount, len(e.Args), written)
+func (e JSONBPathQuery) WrittenOperand(written int) (expr.Expr, error) {
+	return writtenSlotAt(e.Args[:], e.WrittenSlots[:], e.WrittenCount, len(e.Args), written)
 }

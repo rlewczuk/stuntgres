@@ -123,11 +123,11 @@ func (e geometryRelation) Substitute(info expr.Info, children []expr.Expr) (expr
 	return e, nil
 }
 func (e geometryRelation) ClosureTransparent() {}
-func (e geometryRelation) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureOperator {
-		return expr.CaptureOperands{}, false, nil
+func (e geometryRelation) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenOperator {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Inline: e.Args, Count: e.Plan.Operation().Arity()}, true, nil
+	return expr.WrittenOperands{Inline: e.Args, Count: e.Plan.Operation().Arity()}, true, nil
 }
 
 var _ expr.Composite = geometryRelation{}

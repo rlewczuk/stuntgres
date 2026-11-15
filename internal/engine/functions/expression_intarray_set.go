@@ -80,11 +80,11 @@ func (e IntarraySet) StrictNull() expr.Strict              { return expr.StrictA
 func (e IntarraySet) PreflightFold() expr.Preflight        { return expr.PreflightNullOrEvaluate }
 func (e IntarraySet) LooksLikeFunction() bool              { return true }
 func (e IntarraySet) ClosureTransparent()                  {}
-func (e IntarraySet) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction && kind != expr.CaptureOperator {
-		return expr.CaptureOperands{}, false, nil
+func (e IntarraySet) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction && kind != expr.WrittenOperator {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Args: e.Children(), Count: 2}, true, nil
+	return expr.WrittenOperands{Args: e.Children(), Count: 2}, true, nil
 }
 func (e IntarraySet) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(IntarraySet)

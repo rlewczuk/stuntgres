@@ -173,8 +173,8 @@ func (XML2) LooksLikeFunction() bool         { return true }
 func (XML2) ClosureTransparent()             {}
 func (XML2) SourceAllowed() (bool, bool)     { return true, false }
 func (n XML2) ValidateStoredProvider() error { return n.Validate() }
-func (n XML2) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{Args: n.Args, Count: len(n.Args)}, kind == expr.CaptureFunction, n.Validate()
+func (n XML2) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{Args: n.Args, Count: len(n.Args)}, kind == expr.WrittenFunction, n.Validate()
 }
 func (n XML2) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, _ bool) bool {
 	o, ok := other.(XML2)

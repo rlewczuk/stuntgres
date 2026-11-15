@@ -237,10 +237,10 @@ func (e XMLConstruct) PreflightFold() expr.Preflight { return expr.PreflightChil
 func (e XMLConstruct) ExecutionDemand()              {}
 func (e XMLConstruct) LooksLikeFunction() bool       { return true }
 func (e XMLConstruct) ClosureTransparent()           {}
-func (e XMLConstruct) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{Count: len(e.children), Indexed: true, XMLSources: true}, kind == expr.CaptureXMLConstruct, nil
+func (e XMLConstruct) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{Count: len(e.children), Indexed: true, XMLSources: true}, kind == expr.WrittenXMLConstruct, nil
 }
-func (e XMLConstruct) CaptureOperand(written int) (expr.Expr, error) {
+func (e XMLConstruct) WrittenOperand(written int) (expr.Expr, error) {
 	if written < 0 || written >= len(e.children) {
 		return nil, fmt.Errorf("invalid XML written operand")
 	}

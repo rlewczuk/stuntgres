@@ -37,11 +37,11 @@ func (n ControlData) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "ControlData", Form: expr.FormCall, Name: n.Kind.Name()}, nil
 }
-func (n ControlData) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
+func (n ControlData) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if err := n.Validate(); err != nil {
-		return expr.CaptureOperands{}, false, err
+		return expr.WrittenOperands{}, false, err
 	}
-	return expr.CaptureOperands{}, kind == expr.CaptureFunction, nil
+	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
 func (n ControlData) ValidateStoredProvider() error { return n.Validate() }
 

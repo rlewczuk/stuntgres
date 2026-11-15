@@ -258,17 +258,17 @@ func (n BackendIdentity) Render() (expr.Rendering, error) {
 	}
 	return r, nil
 }
-func (n BackendIdentity) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
+func (n BackendIdentity) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if err := n.Validate(); err != nil {
-		return expr.CaptureOperands{}, false, err
+		return expr.WrittenOperands{}, false, err
 	}
 	count := 1
 	if n.Kind == BackendIDSet {
 		count = 0
 	}
-	return expr.CaptureOperands{Count: count, Indexed: count != 0}, kind == expr.CaptureFunction, nil
+	return expr.WrittenOperands{Count: count, Indexed: count != 0}, kind == expr.WrittenFunction, nil
 }
-func (n BackendIdentity) CaptureOperand(i int) (expr.Expr, error) {
+func (n BackendIdentity) WrittenOperand(i int) (expr.Expr, error) {
 	if n.Kind == BackendIDSet || i != 0 {
 		return nil, fmt.Errorf("stuntgres: invalid backend identity capture")
 	}

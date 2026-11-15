@@ -71,11 +71,11 @@ func TestAccessRelationsOriginalAuthority(t *testing.T) {
 				if err != nil || rendered.Name != family.name || len(rendered.Args) != call.Count {
 					t.Fatal("rendered typed authority", err)
 				}
-				if _, ok, err := call.Capture(expr.CaptureFunction); err != nil || !ok {
+				if _, ok, err := call.Written(expr.WrittenFunction); err != nil || !ok {
 					t.Fatal("capture", ok, err)
 				}
 				for written := range call.Count {
-					child, err := call.CaptureOperand(written)
+					child, err := call.WrittenOperand(written)
 					if err != nil || child != call.Args[written] {
 						t.Fatal("capture operand authority", written, err)
 					}

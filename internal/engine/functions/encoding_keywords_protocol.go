@@ -41,14 +41,14 @@ func (n Keywords) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "Keywords", Form: expr.FormCall, Name: "pg_get_keywords"}, nil
 }
-func (n EncodingNameCall) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n EncodingNameCall) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Count: 1, Inline: [2]expr.Expr{n.Arg}}, true, nil
+	return expr.WrittenOperands{Count: 1, Inline: [2]expr.Expr{n.Arg}}, true, nil
 }
-func (Keywords) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{}, kind == expr.CaptureFunction, nil
+func (Keywords) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
 func (n EncodingNameCall) ValidateStoredProvider() error { return n.Validate() }
 func (n Keywords) ValidateStoredProvider() error         { return n.Validate() }

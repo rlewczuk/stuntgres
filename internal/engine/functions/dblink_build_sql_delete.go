@@ -101,6 +101,6 @@ func (DblinkBuildSQLDelete) SourceAllowed() (bool, bool)          { return true,
 func (DblinkBuildSQLDelete) StrictNull() expr.Strict              { return expr.StrictAfterBare }
 func (DblinkBuildSQLDelete) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
 func (DblinkBuildSQLDelete) LooksLikeFunction() bool              { return true }
-func (n DblinkBuildSQLDelete) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{Args: n.Args[:], Count: len(n.Args)}, kind == expr.CaptureFunction, nil
+func (n DblinkBuildSQLDelete) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{Args: n.Args[:], Count: len(n.Args)}, kind == expr.WrittenFunction, nil
 }

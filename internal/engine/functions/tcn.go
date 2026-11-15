@@ -105,7 +105,7 @@ func (n Tcn) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "Tcn", Form: expr.FormCall, Name: "triggered_change_notification"}, nil
 }
-func (Tcn) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{}, kind == expr.CaptureFunction, nil
+func (Tcn) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
 func (n Tcn) ValidateStoredProvider() error { return n.Validate() }

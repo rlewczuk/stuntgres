@@ -238,7 +238,7 @@ func TestRegLookupCollRoleProtocol(t *testing.T) {
 		if !n.SameGroup(rebuilt, same, true) || collation.SameGroup(role, same, true) || role.SameGroup(collation, same, true) {
 			t.Fatal("group identity lost lookup target")
 		}
-		capture, ok, err := n.Capture(expr.CaptureFunction)
+		capture, ok, err := n.Written(expr.WrittenFunction)
 		if err != nil || !ok || capture.Count != 1 || !reflect.DeepEqual(capture.Inline[0], n.Arg) || capture.Check(n, 1) != nil {
 			t.Fatal("capture lost inline child", capture, err)
 		}

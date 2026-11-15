@@ -89,8 +89,8 @@ func TestHstoreJSONStoredReconstruction(t *testing.T) {
 					t.Fatal("reconstruction changed exact source occurrence, selected declaration, operand or properties")
 				}
 			}
-			for _, kind := range []expr.CaptureKind{expr.CaptureFunction} {
-				captured, ok, err := call.Capture(kind)
+			for _, kind := range []expr.WrittenKind{expr.WrittenFunction} {
+				captured, ok, err := call.Written(kind)
 				if err != nil || !ok || captured.Count != 1 || len(captured.Args) != 1 || !reflect.DeepEqual(captured.Args[0], call.Arg) {
 					t.Fatal("capture changed ordered operand ownership", err)
 				}

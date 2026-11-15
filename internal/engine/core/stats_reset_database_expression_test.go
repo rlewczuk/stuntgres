@@ -61,7 +61,7 @@ func TestStatsResetDatabaseExpressionOwnership(t *testing.T) {
 		if err != nil || rendering.Name != node.Kind.Name() || len(rendering.Args) != tc.count {
 			t.Fatal("render", err)
 		}
-		capture, accepted, err := node.Capture(expr.CaptureFunction)
+		capture, accepted, err := node.Written(expr.WrittenFunction)
 		if err != nil || !accepted || capture.Count != tc.count || !capture.Indexed || node.ValidateStoredProvider() != nil {
 			t.Fatal("capture/stored validation", err)
 		}

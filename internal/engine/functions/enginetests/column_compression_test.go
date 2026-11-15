@@ -77,11 +77,11 @@ func TestColumnCompressionProtocol(t *testing.T) {
 			if err != nil || render.Name != "pg_column_compression" || render.Form != expr.FormCall || len(render.Inputs) != 1 || len(render.Args) != 1 || !reflect.DeepEqual(render.Inputs[0], n.Arg) {
 				t.Fatal("ordinary renderer", render, err)
 			}
-			capture, ok, err := n.Capture(expr.CaptureFunction)
+			capture, ok, err := n.Written(expr.WrittenFunction)
 			if err != nil || !ok || capture.Count != 1 || capture.Check(n, 1) != nil {
 				t.Fatal("function capture", capture, err)
 			}
-			if _, ok, err := n.Capture(expr.CaptureOperator); err != nil || ok {
+			if _, ok, err := n.Written(expr.WrittenOperator); err != nil || ok {
 				t.Fatal("operator capture", ok, err)
 			}
 			retagged, changed, err := stored.RetagTypes(e.CatalogRead(), n, func(d *sqltype.Descriptor) *sqltype.Descriptor { return d })

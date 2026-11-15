@@ -55,12 +55,12 @@ func (n ColumnCompression) Render() (expr.Rendering, error) {
 	}, nil
 }
 
-func (n ColumnCompression) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
+func (n ColumnCompression) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if err := n.Validate(); err != nil {
-		return expr.CaptureOperands{}, false, err
+		return expr.WrittenOperands{}, false, err
 	}
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Count: 1, Inline: [2]expr.Expr{n.Arg}}, true, nil
+	return expr.WrittenOperands{Count: 1, Inline: [2]expr.Expr{n.Arg}}, true, nil
 }

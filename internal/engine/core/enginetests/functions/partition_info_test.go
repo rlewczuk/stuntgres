@@ -122,8 +122,8 @@ func TestPartitionInfoProtocol(t *testing.T) {
 			t.Fatal("symbolic inquiry", rendering, err)
 		}
 		capture, ok, err := node.(interface {
-			Capture(expr.CaptureKind) (expr.CaptureOperands, bool, error)
-		}).Capture(expr.CaptureFunction)
+			Written(expr.WrittenKind) (expr.WrittenOperands, bool, error)
+		}).Written(expr.WrittenFunction)
 		if err != nil || !ok || capture.Count != 1 || !analyze.SameGroupExpression(capture.Inline[0], composite.Children()[0]) {
 			t.Fatal("capture", capture, err)
 		}

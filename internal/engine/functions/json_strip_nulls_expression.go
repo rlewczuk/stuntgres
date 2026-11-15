@@ -116,13 +116,13 @@ func (e JSONStripNulls) Substitute(info expr.Info, children []expr.Expr) (expr.E
 // ClosureTransparent implements expr.ClosureTransparent.
 func (e JSONStripNulls) ClosureTransparent() {}
 
-func (e JSONStripNulls) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e JSONStripNulls) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return captureWritten(e.Args[:], e.WrittenSlots[:], e.WrittenCount, len(e.Args))
+	return writtenSlots(e.Args[:], e.WrittenSlots[:], e.WrittenCount, len(e.Args))
 }
 
-func (e JSONStripNulls) CaptureOperand(written int) (expr.Expr, error) {
-	return captureWrittenAt(e.Args[:], e.WrittenSlots[:], e.WrittenCount, len(e.Args), written)
+func (e JSONStripNulls) WrittenOperand(written int) (expr.Expr, error) {
+	return writtenSlotAt(e.Args[:], e.WrittenSlots[:], e.WrittenCount, len(e.Args), written)
 }

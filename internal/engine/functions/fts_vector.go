@@ -106,13 +106,13 @@ func (e FTSVector) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, 
 	return e, nil
 }
 func (FTSVector) ClosureTransparent() {}
-func (e FTSVector) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e FTSVector) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Count: e.Plan.Operation().Arity(), Indexed: true}, true, nil
+	return expr.WrittenOperands{Count: e.Plan.Operation().Arity(), Indexed: true}, true, nil
 }
-func (e FTSVector) CaptureOperand(written int) (expr.Expr, error) {
+func (e FTSVector) WrittenOperand(written int) (expr.Expr, error) {
 	if written < 0 || written >= e.Plan.Operation().Arity() || e.Args[written] == nil {
 		return nil, fmt.Errorf("invalid vector function capture operand")
 	}

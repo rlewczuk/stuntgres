@@ -100,7 +100,7 @@ func TestControlDataShapeValidation(t *testing.T) {
 			if _, err := bad.Render(); err == nil {
 				t.Fatal("rendered", fault)
 			}
-			if _, _, err := bad.Capture(expr.CaptureFunction); err == nil {
+			if _, _, err := bad.Written(expr.WrittenFunction); err == nil {
 				t.Fatal("captured", fault)
 			}
 		}
@@ -192,11 +192,11 @@ func TestControlDataProtocols(t *testing.T) {
 		if err != nil || rendering.Form != expr.FormCall || rendering.Name != name || len(rendering.Args) != 0 || len(rendering.Inputs) != 0 {
 			t.Fatal(rendering, err)
 		}
-		capture, ok, err := n.Capture(expr.CaptureFunction)
+		capture, ok, err := n.Written(expr.WrittenFunction)
 		if err != nil || !ok || capture.Count != 0 {
 			t.Fatal(capture, err)
 		}
-		if _, ok, err := n.Capture(expr.CaptureKind(255)); err != nil || ok {
+		if _, ok, err := n.Written(expr.WrittenKind(255)); err != nil || ok {
 			t.Fatal(ok, err)
 		}
 		bad := info

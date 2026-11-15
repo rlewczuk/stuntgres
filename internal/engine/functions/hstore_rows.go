@@ -134,11 +134,11 @@ func (e HstoreRows) ValidateStoredProvider() error        { return e.Validate() 
 func (e HstoreRows) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (e HstoreRows) LooksLikeFunction() bool              { return true }
 func (e HstoreRows) ClosureTransparent()                  {}
-func (e HstoreRows) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e HstoreRows) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Args: e.Children(), Count: 1}, true, nil
+	return expr.WrittenOperands{Args: e.Children(), Count: 1}, true, nil
 }
 func (e HstoreRows) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(HstoreRows)

@@ -122,8 +122,8 @@ func (e XMLXPath) ValidateStoredProvider() error {
 	}
 	return nil
 }
-func (e XMLXPath) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{Count: len(e.Args), Args: e.Args}, kind == expr.CaptureFunction, e.ValidateStoredProvider()
+func (e XMLXPath) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{Count: len(e.Args), Args: e.Args}, kind == expr.WrittenFunction, e.ValidateStoredProvider()
 }
 func (e XMLXPath) Render() (expr.Rendering, error) {
 	args := make([]expr.RenderArg, len(e.Args))

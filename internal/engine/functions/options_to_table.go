@@ -140,12 +140,12 @@ func (n OptionsToTable) SameGroup(other expr.Expr, same func(expr.Expr, expr.Exp
 func (n OptionsToTable) Render() (expr.Rendering, error) {
 	return expr.Rendering{Tree: "OptionsToTable", Inputs: n.Children(), Form: expr.FormCall, Name: "pg_options_to_table", Quote: expr.QuoteIdentifier, Args: []expr.RenderArg{{Expr: n.Arg}}, Replay: expr.Replay{RelationOnly: true, Validate: n.Validate}}, nil
 }
-func (n OptionsToTable) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n OptionsToTable) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return captureShape(1, 1)
+	return writtenShape(1, 1)
 }
-func (n OptionsToTable) CaptureOperand(written int) (expr.Expr, error) {
-	return captureAt(n.Children(), 1, written)
+func (n OptionsToTable) WrittenOperand(written int) (expr.Expr, error) {
+	return writtenAt(n.Children(), 1, written)
 }

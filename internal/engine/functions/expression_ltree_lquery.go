@@ -85,11 +85,11 @@ func (e LtreeLquery) StrictNull() expr.Strict              { return expr.StrictA
 func (e LtreeLquery) PreflightFold() expr.Preflight        { return expr.PreflightRegexNullOrEvaluate }
 func (e LtreeLquery) LooksLikeFunction() bool              { return true }
 func (e LtreeLquery) ClosureTransparent()                  {}
-func (e LtreeLquery) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction && kind != expr.CaptureOperator {
-		return expr.CaptureOperands{}, false, nil
+func (e LtreeLquery) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction && kind != expr.WrittenOperator {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Args: e.Children(), Count: 2}, true, nil
+	return expr.WrittenOperands{Args: e.Children(), Count: 2}, true, nil
 }
 func (e LtreeLquery) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(LtreeLquery)

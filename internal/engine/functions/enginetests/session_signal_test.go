@@ -46,12 +46,12 @@ func TestSessionSignalTypedRecipes(t *testing.T) {
 		if i == 2 && (rendering.Args[0].Label != "timeout" || rendering.Args[1].Label != "pid") {
 			t.Fatal(rendering)
 		}
-		capture, ok, err := n.Capture(expr.CaptureFunction)
+		capture, ok, err := n.Written(expr.WrittenFunction)
 		if err != nil || !ok || capture.Count != int(n.Arity) {
 			t.Fatal(capture, ok, err)
 		}
 		for j, child := range n.Children() {
-			captured, err := n.CaptureOperand(j)
+			captured, err := n.WrittenOperand(j)
 			if err != nil || captured != child {
 				t.Fatal(captured, err)
 			}

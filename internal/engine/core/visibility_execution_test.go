@@ -64,7 +64,7 @@ func TestVisibilityExecutionProtocol(t *testing.T) {
 					if err != nil || rebuilt.(functions.VisibilityInquiry).Info != n.Info {
 						t.Fatal("rebuild lost provenance", err)
 					}
-					capture, ok, err := n.Capture(expr.CaptureFunction)
+					capture, ok, err := n.Written(expr.WrittenFunction)
 					if err != nil || !ok || capture.Count != 1 || capture.Inline[0] != n.Arg {
 						t.Fatal("capture lost operand", capture, err)
 					}

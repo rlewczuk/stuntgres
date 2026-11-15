@@ -136,11 +136,11 @@ func accessInquiryCarrier(t *testing.T, kinds []AccessKind) {
 			if err != nil || rendered.Name != n.Name() || len(rendered.Args) != n.Count {
 				t.Fatal("render", rendered, err)
 			}
-			if _, ok, err := n.Capture(expr.CaptureFunction); err != nil || !ok {
+			if _, ok, err := n.Written(expr.WrittenFunction); err != nil || !ok {
 				t.Fatal("capture", ok, err)
 			}
 			for i := range n.Count {
-				operand, err := n.CaptureOperand(i)
+				operand, err := n.WrittenOperand(i)
 				if err != nil || operand != n.Args[i] {
 					t.Fatal("written operand", i, err)
 				}

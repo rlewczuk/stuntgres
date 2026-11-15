@@ -35,11 +35,11 @@ func TestXMLExpressionProtocol(t *testing.T) {
 	if _, err := parse.Rebuild(parse.Info, nil); err == nil {
 		t.Fatal("missing child admitted")
 	}
-	capture, ok, err := parse.Capture(expr.CaptureXMLParse)
+	capture, ok, err := parse.Written(expr.WrittenXMLParse)
 	if err != nil || !ok || capture.Check(parse, 1) != nil {
 		t.Fatal(capture, ok, err)
 	}
-	if _, ok, _ := parse.Capture(expr.CaptureXMLSerialize); ok {
+	if _, ok, _ := parse.Written(expr.WrittenXMLSerialize); ok {
 		t.Fatal("parse admitted serializer syntax")
 	}
 	if spec, err := parse.Render(); err != nil || spec.Pieces[0].Text != "XMLPARSE(DOCUMENT " || spec.Pieces[2].Text != " PRESERVE WHITESPACE)" {

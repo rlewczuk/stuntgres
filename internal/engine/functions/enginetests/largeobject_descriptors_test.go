@@ -230,17 +230,17 @@ func TestLargeObjectTruncateCall(t *testing.T) {
 			if err != nil || !value.IsNull() || value.Type() != n.Usage.Type {
 				t.Fatal("typed strict NULL", value, err)
 			}
-			operands, ok, err := n.Capture(expr.CaptureFunction)
+			operands, ok, err := n.Written(expr.WrittenFunction)
 			if err != nil || !ok || operands.Count != 2 {
 				t.Fatal("capture shape", operands, err)
 			}
 			for i, want := range n.Args {
-				got, err := n.CaptureOperand(i)
+				got, err := n.WrittenOperand(i)
 				if err != nil || !reflect.DeepEqual(got, want) {
 					t.Fatal("capture operand", i, err)
 				}
 			}
-			if _, err := n.CaptureOperand(2); err == nil {
+			if _, err := n.WrittenOperand(2); err == nil {
 				t.Fatal("accepted nonexistent operand")
 			}
 			rendered, err := n.Render()

@@ -170,7 +170,7 @@ func (n PgFreespace) StrictNull() expr.Strict {
 	return expr.StrictNone
 }
 func (PgFreespace) LooksLikeFunction() bool { return true }
-func (n PgFreespace) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{Args: n.Args, Count: len(n.Args)}, kind == expr.CaptureFunction, nil
+func (n PgFreespace) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{Args: n.Args, Count: len(n.Args)}, kind == expr.WrittenFunction, nil
 }
 func (n PgFreespace) SourceAllowed() (bool, bool) { return true, n.Kind.Set() }

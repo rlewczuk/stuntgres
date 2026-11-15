@@ -334,12 +334,12 @@ func (e UUIDGeneration) Substitute(info expr.Info, children []expr.Expr) (expr.E
 	return e, nil
 }
 
-func (e UUIDGeneration) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e UUIDGeneration) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
 	args := e.Children()
-	return expr.CaptureOperands{Args: args, Count: len(args)}, true, nil
+	return expr.WrittenOperands{Args: args, Count: len(args)}, true, nil
 }
 
 func namedUUIDGeneration(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {

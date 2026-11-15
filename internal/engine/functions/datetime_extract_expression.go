@@ -233,9 +233,9 @@ func (e DatetimeExtract) Substitute(info expr.Info, children []expr.Expr) (expr.
 	return e, nil
 }
 
-func (e DatetimeExtract) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e DatetimeExtract) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Inline: e.Args, Count: len(e.Args)}, true, nil
+	return expr.WrittenOperands{Inline: e.Args, Count: len(e.Args)}, true, nil
 }

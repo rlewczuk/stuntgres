@@ -94,7 +94,7 @@ func TestLogicalDecodingExpressionValidation(t *testing.T) {
 		if err != nil || render.Name != name || len(render.Args) != 3 {
 			t.Fatal("render", err)
 		}
-		captured, ok, err := n.Capture(expr.CaptureFunction)
+		captured, ok, err := n.Written(expr.WrittenFunction)
 		if err != nil || !ok || captured.Count != 3 {
 			t.Fatal("capture", err)
 		}
@@ -142,7 +142,7 @@ func TestLogicalDecodingExpressionValidation(t *testing.T) {
 			t.Fatal("render label", i)
 		}
 	}
-	captured, _, _ := n.Capture(expr.CaptureFunction)
+	captured, _, _ := n.Written(expr.WrittenFunction)
 	for i := range n.Args {
 		child, err := captured.At(n, i)
 		if err != nil || child != n.Args[i] {

@@ -139,12 +139,12 @@ func (n Setting) Render() (expr.Rendering, error) {
 		return nil
 	}}}, nil
 }
-func (n Setting) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n Setting) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return captureShape(len(n.Args), len(n.Args))
+	return writtenShape(len(n.Args), len(n.Args))
 }
-func (n Setting) CaptureOperand(written int) (expr.Expr, error) {
-	return captureAt(n.Args, len(n.Args), written)
+func (n Setting) WrittenOperand(written int) (expr.Expr, error) {
+	return writtenAt(n.Args, len(n.Args), written)
 }

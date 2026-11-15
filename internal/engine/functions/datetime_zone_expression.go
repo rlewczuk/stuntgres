@@ -290,13 +290,13 @@ func (e DatetimeZoneCalendar) Substitute(info expr.Info, children []expr.Expr) (
 	return e, nil
 }
 
-func (e DatetimeZoneCalendar) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e DatetimeZoneCalendar) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return captureShape(e.Count, len(e.Args))
+	return writtenShape(e.Count, len(e.Args))
 }
 
-func (e DatetimeZoneCalendar) CaptureOperand(written int) (expr.Expr, error) {
-	return captureAt(e.Args[:], e.Count, written)
+func (e DatetimeZoneCalendar) WrittenOperand(written int) (expr.Expr, error) {
+	return writtenAt(e.Args[:], e.Count, written)
 }

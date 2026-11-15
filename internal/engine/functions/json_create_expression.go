@@ -241,10 +241,10 @@ func (e JSONCreate) LooksLikeFunction() bool { return true }
 // ClosureTransparent implements expr.ClosureTransparent.
 func (e JSONCreate) ClosureTransparent() {}
 
-func (e JSONCreate) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e JSONCreate) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
 	args := e.Children()
-	return expr.CaptureOperands{Args: args, Count: len(args)}, true, nil
+	return expr.WrittenOperands{Args: args, Count: len(args)}, true, nil
 }

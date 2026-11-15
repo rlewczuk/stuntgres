@@ -159,9 +159,9 @@ func (n IsnValidation) Render() (expr.Rendering, error) {
 	spec.Replay.Validate = n.ValidateStoredProvider
 	return spec, nil
 }
-func (n IsnValidation) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n IsnValidation) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Args: n.Children(), Count: n.Count}, true, nil
+	return expr.WrittenOperands{Args: n.Children(), Count: n.Count}, true, nil
 }

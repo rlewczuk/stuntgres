@@ -54,17 +54,17 @@ func TestFTSHeadlineProviderLifecycle(t *testing.T) {
 			if err != nil || render.Namespace != "pg_catalog" || render.Replay.Validate == nil || render.Replay.Validate() != nil {
 				t.Fatal("headline render", err)
 			}
-			capture, ok, err := node.Capture(expr.CaptureFunction)
+			capture, ok, err := node.Written(expr.WrittenFunction)
 			if err != nil || !ok || capture.Check(node, op.Arity()) != nil {
 				t.Fatal("headline capture", err)
 			}
 			for i := range op.Arity() {
-				operand, err := node.CaptureOperand(i)
+				operand, err := node.WrittenOperand(i)
 				if err != nil || operand != args[i] {
 					t.Fatal("headline source order", i, err)
 				}
 			}
-			if _, err := node.CaptureOperand(op.Arity()); err == nil {
+			if _, err := node.WrittenOperand(op.Arity()); err == nil {
 				t.Fatal("capture overflow")
 			}
 			for _, change := range []func(expr.Info, []expr.Expr) (expr.Expr, error){node.Rebuild, func(i expr.Info, c []expr.Expr) (expr.Expr, error) { return expr.Substitute(node, i, c) }} {

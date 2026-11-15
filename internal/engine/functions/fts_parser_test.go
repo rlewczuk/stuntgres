@@ -163,7 +163,7 @@ func TestFTSParserSource(t *testing.T) {
 		t.Fatal("written rendering", rendered, err)
 	}
 	for i := range n.arity() {
-		got, err := n.CaptureOperand(i)
+		got, err := n.WrittenOperand(i)
 		if err != nil || !reflect.DeepEqual(got, n.Args[i]) {
 			t.Fatal("written capture", i, err)
 		}

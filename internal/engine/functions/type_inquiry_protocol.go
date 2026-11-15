@@ -279,12 +279,12 @@ func (n TypeInquiry) Render() (expr.Rendering, error) {
 	}
 	return r, nil
 }
-func (n TypeInquiry) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n TypeInquiry) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
 	if err := n.Validate(); err != nil {
-		return expr.CaptureOperands{}, false, err
+		return expr.WrittenOperands{}, false, err
 	}
-	return expr.CaptureOperands{Count: len(n.Args), Args: n.Args}, true, nil
+	return expr.WrittenOperands{Count: len(n.Args), Args: n.Args}, true, nil
 }

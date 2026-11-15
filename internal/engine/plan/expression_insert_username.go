@@ -77,9 +77,9 @@ func (n InsertUsernameExpr) Render() (expr.Rendering, error) {
 	name := catalog.DependencyIdentifier(n.Namespace) + "." + catalog.DependencyIdentifier(p.Name())
 	return expr.Rendering{Tree: "InsertUsername " + name, Form: expr.FormCall, Name: name, Quote: expr.QuoteVerbatim, Replay: expr.Replay{Pieces: []expr.Piece{expr.TextPiece(name + "()")}}}, nil
 }
-func (n InsertUsernameExpr) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n InsertUsernameExpr) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{}, true, n.ValidateStoredProvider()
+	return expr.WrittenOperands{}, true, n.ValidateStoredProvider()
 }

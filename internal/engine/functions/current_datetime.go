@@ -127,9 +127,9 @@ func (e CurrentDateTime) PreflightFold() expr.Preflight { return expr.PreflightK
 // LooksLikeFunction implements expr.FunctionSyntax.
 func (e CurrentDateTime) LooksLikeFunction() bool { return true }
 
-func (e CurrentDateTime) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureCurrentDateTime {
-		return expr.CaptureOperands{}, false, nil
+func (e CurrentDateTime) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenCurrentDateTime {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{}, true, nil
+	return expr.WrittenOperands{}, true, nil
 }

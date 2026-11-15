@@ -73,8 +73,8 @@ func TestIntarraySetBinding(t *testing.T) {
 				t.Fatal("immutable rebuild", err)
 			}
 		}
-		for _, kind := range []expr.CaptureKind{expr.CaptureFunction, expr.CaptureOperator} {
-			capture, ok, err := node.Capture(kind)
+		for _, kind := range []expr.WrittenKind{expr.WrittenFunction, expr.WrittenOperator} {
+			capture, ok, err := node.Written(kind)
 			if err != nil || !ok || capture.Count != 2 || !reflect.DeepEqual(capture.Args, node.Children()) {
 				t.Fatal("ordered capture", err)
 			}

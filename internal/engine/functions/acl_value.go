@@ -354,19 +354,19 @@ func (n ACLValue) Render() (expr.Rendering, error) {
 	return spec, nil
 }
 
-func (e ACLValue) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction && kind != expr.CaptureOperator {
-		return expr.CaptureOperands{}, false, nil
+func (e ACLValue) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction && kind != expr.WrittenOperator {
+		return expr.WrittenOperands{}, false, nil
 	}
 	if int(e.Kind) >= len(aclValueArity) {
-		return captureShape(-1, len(e.Args))
+		return writtenShape(-1, len(e.Args))
 	}
-	return captureShape(aclValueArity[e.Kind], len(e.Args))
+	return writtenShape(aclValueArity[e.Kind], len(e.Args))
 }
 
-func (e ACLValue) CaptureOperand(written int) (expr.Expr, error) {
+func (e ACLValue) WrittenOperand(written int) (expr.Expr, error) {
 	if int(e.Kind) >= len(aclValueArity) {
 		return nil, fmt.Errorf("invalid capture count")
 	}
-	return captureAt(e.Args[:], aclValueArity[e.Kind], written)
+	return writtenAt(e.Args[:], aclValueArity[e.Kind], written)
 }

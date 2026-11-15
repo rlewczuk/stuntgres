@@ -59,11 +59,11 @@ func TestStatsResetSharedExpressionOwnership(t *testing.T) {
 		if err != nil || rendering.Name != node.Kind.Name() || len(rendering.Args) != 1 {
 			t.Fatal("render", err)
 		}
-		capture, accepted, err := node.Capture(expr.CaptureFunction)
+		capture, accepted, err := node.Written(expr.WrittenFunction)
 		if err != nil || !accepted || capture.Count != 1 || !capture.Indexed {
 			t.Fatal("capture", err)
 		}
-		child, err := node.CaptureOperand(0)
+		child, err := node.WrittenOperand(0)
 		if err != nil || !reflect.DeepEqual(child, original) {
 			t.Fatal("capture operand", err)
 		}

@@ -162,7 +162,7 @@ func TestCitextStringExpression(t *testing.T) {
 		if err != nil || !call.SameGroup(rebuilt, func(a, b expr.Expr) bool { return a == b }, false) {
 			t.Fatal("lost rebuilt capture", m.Name, err)
 		}
-		captured, ok, err := call.Capture(expr.CaptureFunction)
+		captured, ok, err := call.Written(expr.WrittenFunction)
 		if err != nil || !ok || captured.Count != len(call.Args) {
 			t.Fatal("capture operands", captured, ok, err)
 		}

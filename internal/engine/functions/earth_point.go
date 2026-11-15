@@ -127,11 +127,11 @@ func (e EarthPoint) SameGroup(other expr.Expr, same func(a, b expr.Expr) bool, d
 	return ok && e.Plan == o.Plan && same(e.Args[0], o.Args[0]) && same(e.Args[1], o.Args[1])
 }
 func (e EarthPoint) ClosureTransparent() {}
-func (e EarthPoint) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e EarthPoint) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Inline: e.Args, Count: 2}, true, nil
+	return expr.WrittenOperands{Inline: e.Args, Count: 2}, true, nil
 }
 
 var _ expr.Composite = EarthPoint{}

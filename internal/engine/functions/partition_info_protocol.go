@@ -124,20 +124,20 @@ func (n PartitionRoot) Render() (expr.Rendering, error) {
 	}
 	return partitionInfoRendering("PartitionRoot", "pg_partition_root", n.Arg), nil
 }
-func partitionInfoCapture(kind expr.CaptureKind, arg expr.Expr) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func partitionInfoWritten(kind expr.WrittenKind, arg expr.Expr) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Count: 1, Inline: [2]expr.Expr{arg}}, true, nil
+	return expr.WrittenOperands{Count: 1, Inline: [2]expr.Expr{arg}}, true, nil
 }
-func (n partitionTree) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return partitionInfoCapture(kind, n.Arg)
+func (n partitionTree) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return partitionInfoWritten(kind, n.Arg)
 }
-func (n partitionAncestors) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return partitionInfoCapture(kind, n.Arg)
+func (n partitionAncestors) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return partitionInfoWritten(kind, n.Arg)
 }
-func (n PartitionRoot) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return partitionInfoCapture(kind, n.Arg)
+func (n PartitionRoot) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return partitionInfoWritten(kind, n.Arg)
 }
 func (n partitionTree) ValidateStoredProvider() error      { return n.Validate() }
 func (n partitionAncestors) ValidateStoredProvider() error { return n.Validate() }

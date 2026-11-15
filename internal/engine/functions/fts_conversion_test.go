@@ -161,16 +161,16 @@ func TestFTSConvertLifecycle(t *testing.T) {
 			if err != nil || spec.Namespace != "pg_catalog" {
 				t.Fatal(spec, err)
 			}
-			capture, ok, err := node.Capture(expr.CaptureFunction)
+			capture, ok, err := node.Written(expr.WrittenFunction)
 			if err != nil || !ok || capture.Count != node.arity() {
 				t.Fatal(capture, ok, err)
 			}
 			for i := range node.arity() {
-				if arg, err := node.CaptureOperand(i); err != nil || arg != node.Args[i] {
+				if arg, err := node.WrittenOperand(i); err != nil || arg != node.Args[i] {
 					t.Fatal(arg, err)
 				}
 			}
-			if _, err := node.CaptureOperand(node.arity()); err == nil {
+			if _, err := node.WrittenOperand(node.arity()); err == nil {
 				t.Fatal("invalid capture")
 			}
 			canceled, cancel := context.WithCancel(context.Background())

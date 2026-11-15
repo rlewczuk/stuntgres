@@ -90,12 +90,12 @@ func TestReplicationMessagesProtocol(t *testing.T) {
 			t.Fatal("render mapping", rendering)
 		}
 	}
-	capture, ok, err := n.Capture(expr.CaptureFunction)
+	capture, ok, err := n.Written(expr.WrittenFunction)
 	if err != nil || !ok || capture.Count != 4 || !capture.Indexed {
 		t.Fatal(capture, err)
 	}
 	for i := range 4 {
-		child, err := n.CaptureOperand(i)
+		child, err := n.WrittenOperand(i)
 		if err != nil || child != n.Args[i] {
 			t.Fatal("capture order", i, err)
 		}

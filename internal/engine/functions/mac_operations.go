@@ -140,9 +140,9 @@ func (e MACUnary) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) boo
 }
 func (e MACUnary) LooksLikeFunction() bool { return true }
 func (e MACUnary) ClosureTransparent()     {}
-func (e MACUnary) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e MACUnary) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Inline: [2]expr.Expr{e.Arg}, Count: 1}, true, nil
+	return expr.WrittenOperands{Inline: [2]expr.Expr{e.Arg}, Count: 1}, true, nil
 }

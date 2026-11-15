@@ -356,20 +356,20 @@ func (e RegexpSet) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, 
 // ClosureTransparent implements expr.ClosureTransparent.
 func (e Regexp) ClosureTransparent() {}
 
-func (e RegexpCall) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e RegexpCall) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
 	if err := e.validateCitext(); err != nil {
-		return expr.CaptureOperands{}, true, err
+		return expr.WrittenOperands{}, true, err
 	}
-	capture, ok, err := captureWritten(e.Args, e.WrittenSlots[:], len(e.Args), len(e.Args))
+	capture, ok, err := writtenSlots(e.Args, e.WrittenSlots[:], len(e.Args), len(e.Args))
 	capture.SelectedImplicit = e.Citext != nil
 	return capture, ok, err
 }
 
-func (e RegexpCall) CaptureOperand(written int) (expr.Expr, error) {
-	return captureWrittenAt(e.Args, e.WrittenSlots[:], len(e.Args), len(e.Args), written)
+func (e RegexpCall) WrittenOperand(written int) (expr.Expr, error) {
+	return writtenSlotAt(e.Args, e.WrittenSlots[:], len(e.Args), len(e.Args), written)
 }
 
 func namedRegexp(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {

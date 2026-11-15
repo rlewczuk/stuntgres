@@ -71,11 +71,11 @@ func TestSessionEndpointLeafOwnership(t *testing.T) {
 			if err != nil || rendered.Tree != "SessionEndpoint" || rendered.Form != expr.FormCall || rendered.Name != tc.name || len(rendered.Args) != 0 || len(rendered.Inputs) != 0 {
 				t.Fatal("render", rendered, err)
 			}
-			capture, ok, err := n.Capture(expr.CaptureFunction)
+			capture, ok, err := n.Written(expr.WrittenFunction)
 			if err != nil || !ok || capture.Count != 0 {
 				t.Fatal("function capture", capture, ok, err)
 			}
-			if _, ok, err := n.Capture(expr.CaptureOperator); err != nil || ok {
+			if _, ok, err := n.Written(expr.WrittenOperator); err != nil || ok {
 				t.Fatal("nonfunction capture", ok, err)
 			}
 			if !n.SameGroup(n, nil, false) {

@@ -49,13 +49,13 @@ func (n ServerSignal) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "ServerSignal", Inputs: n.Children(), Form: expr.FormCall, Name: n.Kind.Name(), Args: args}, nil
 }
-func (n ServerSignal) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
+func (n ServerSignal) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if err := n.Validate(); err != nil {
-		return expr.CaptureOperands{}, false, err
+		return expr.WrittenOperands{}, false, err
 	}
-	return expr.CaptureOperands{Count: len(n.Children()), Indexed: true}, kind == expr.CaptureFunction, nil
+	return expr.WrittenOperands{Count: len(n.Children()), Indexed: true}, kind == expr.WrittenFunction, nil
 }
-func (n ServerSignal) CaptureOperand(written int) (expr.Expr, error) {
+func (n ServerSignal) WrittenOperand(written int) (expr.Expr, error) {
 	if n.Kind != SignalMemory || written != 0 {
 		return nil, fmt.Errorf("stuntgres: invalid server signal capture")
 	}

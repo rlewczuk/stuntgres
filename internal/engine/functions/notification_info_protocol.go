@@ -75,11 +75,11 @@ func (n NotificationQueueUsage) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "NotificationQueueUsage", Form: expr.FormCall, Name: "pg_notification_queue_usage"}, nil
 }
-func (ListeningChannels) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{}, kind == expr.CaptureFunction, nil
+func (ListeningChannels) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
-func (NotificationQueueUsage) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{}, kind == expr.CaptureFunction, nil
+func (NotificationQueueUsage) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
 func (n ListeningChannels) ValidateStoredProvider() error      { return n.Validate() }
 func (n NotificationQueueUsage) ValidateStoredProvider() error { return n.Validate() }

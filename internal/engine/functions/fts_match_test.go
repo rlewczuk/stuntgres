@@ -50,15 +50,15 @@ func TestFTSMatchProviderLifecycle(t *testing.T) {
 				t.Fatal(spec, err)
 			}
 			form := expr.FormInfix
-			kind := expr.CaptureOperator
+			kind := expr.WrittenOperator
 			if function {
 				form = expr.FormCall
-				kind = expr.CaptureFunction
+				kind = expr.WrittenFunction
 			}
 			if spec.Form != form {
 				t.Fatal(spec.Form)
 			}
-			capture, ok, err := n.Capture(kind)
+			capture, ok, err := n.Written(kind)
 			if err != nil || !ok || capture.Check(n, 2) != nil {
 				t.Fatal(capture, err)
 			}
@@ -68,7 +68,7 @@ func TestFTSMatchProviderLifecycle(t *testing.T) {
 					t.Fatal("capture order", i, err)
 				}
 			}
-			if _, err := n.CaptureOperand(2); err == nil {
+			if _, err := n.WrittenOperand(2); err == nil {
 				t.Fatal("capture range")
 			}
 			same := func(a, b expr.Expr) bool { return a.ResultUsage() == b.ResultUsage() }

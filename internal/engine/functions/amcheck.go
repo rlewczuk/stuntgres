@@ -160,6 +160,6 @@ func (Amcheck) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (Amcheck) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (Amcheck) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
 func (Amcheck) LooksLikeFunction() bool              { return true }
-func (n Amcheck) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{Args: n.Args, Count: len(n.Args)}, kind == expr.CaptureFunction, nil
+func (n Amcheck) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{Args: n.Args, Count: len(n.Args)}, kind == expr.WrittenFunction, nil
 }

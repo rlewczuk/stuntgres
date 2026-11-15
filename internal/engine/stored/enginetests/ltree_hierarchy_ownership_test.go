@@ -90,8 +90,8 @@ func TestLtreeHierarchyStoredOwnership(t *testing.T) {
 					t.Fatal("rebuild changed immutable occurrence", err)
 				}
 			}
-			for _, kind := range []expr.CaptureKind{expr.CaptureFunction, expr.CaptureOperator} {
-				capture, ok, err := call.Capture(kind)
+			for _, kind := range []expr.WrittenKind{expr.WrittenFunction, expr.WrittenOperator} {
+				capture, ok, err := call.Written(kind)
 				if err != nil || !ok || capture.Count != 2 || !reflect.DeepEqual(capture.Args, call.Children()) {
 					t.Fatal("capture lost source order", err)
 				}

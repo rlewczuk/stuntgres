@@ -186,13 +186,13 @@ func (n StatsXactBlocks) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "StatsXactBlocks", Inputs: n.Children(), Form: expr.FormCall, Name: n.Kind.Name(), Args: []expr.RenderArg{{Expr: n.Argument}}}, nil
 }
-func (n StatsXactBlocks) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
+func (n StatsXactBlocks) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if err := n.Validate(); err != nil {
-		return expr.CaptureOperands{}, false, err
+		return expr.WrittenOperands{}, false, err
 	}
-	return expr.CaptureOperands{Count: 1, Indexed: true}, kind == expr.CaptureFunction, nil
+	return expr.WrittenOperands{Count: 1, Indexed: true}, kind == expr.WrittenFunction, nil
 }
-func (n StatsXactBlocks) CaptureOperand(written int) (expr.Expr, error) {
+func (n StatsXactBlocks) WrittenOperand(written int) (expr.Expr, error) {
 	if written != 0 {
 		return nil, fmt.Errorf("stuntgres: invalid transaction block inquiry capture")
 	}

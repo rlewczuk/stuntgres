@@ -95,7 +95,7 @@ func TestSSLInfoCertificateExpressionProtocol(t *testing.T) {
 				if text, err := literal.Value.Text(); err != nil || text != "CN" {
 					t.Fatal("original literal backing", text, err)
 				}
-				captured, accepted, err := n.Capture(expr.CaptureFunction)
+				captured, accepted, err := n.Written(expr.WrittenFunction)
 				if err != nil || !accepted || captured.Count != 1 || !reflect.DeepEqual(captured.Inline[0], n.Arg) {
 					t.Fatal("capture did not retain argument", captured, err)
 				}
@@ -179,7 +179,7 @@ func TestSSLInfoCertificateExpressionProtocol(t *testing.T) {
 		if parameters != 1 {
 			t.Fatal("parameter subtree not walked", parameters)
 		}
-		capture, accepted, err := n.Capture(expr.CaptureFunction)
+		capture, accepted, err := n.Written(expr.WrittenFunction)
 		if err != nil || !accepted || capture.Count != 1 || !reflect.DeepEqual(capture.Inline[0], n.Arg) {
 			t.Fatal("typed parameter argument capture", capture, err)
 		}

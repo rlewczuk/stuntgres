@@ -66,12 +66,12 @@ func (b *Binder) captureNormalizedViewLiteralTree(raw parser.Expr, bound expr.Ex
 		}
 		return nil
 	}
-	protocol := func(kind expr.CaptureKind, raw []parser.Expr) error {
-		hook, ok := bound.(expr.Capturable)
+	protocol := func(kind expr.WrittenKind, raw []parser.Expr) error {
+		hook, ok := bound.(expr.WrittenSyntax)
 		if !ok {
 			return fmt.Errorf("stuntgres: mismatched view literal expression %T / %T", raw, bound)
 		}
-		operands, admitted, err := hook.Capture(kind)
+		operands, admitted, err := hook.Written(kind)
 		if err != nil {
 			return err
 		}
@@ -136,19 +136,19 @@ func (b *Binder) captureNormalizedViewLiteralTree(raw parser.Expr, bound expr.Ex
 		if !ok || !n.MatchesSyntax(r) {
 			return fmt.Errorf("stuntgres: mismatched XML constructor occurrence")
 		}
-		return protocol(expr.CaptureXMLConstruct, r.Children())
+		return protocol(expr.WrittenXMLConstruct, r.Children())
 	case parser.XMLDocumentPredicateExpr:
 		n, ok := bound.(functions.XMLDocumentPredicate)
 		if !ok || n.Negated != r.Negated {
 			return fmt.Errorf("stuntgres: mismatched IS DOCUMENT occurrence")
 		}
-		return protocol(expr.CaptureXMLDocument, []parser.Expr{r.Child})
+		return protocol(expr.WrittenXMLDocument, []parser.Expr{r.Child})
 	case parser.XMLParseExpr:
 		n, ok := bound.(functions.XMLParse)
 		if !ok || n.Document != r.Document || n.Whitespace != r.Whitespace {
 			return fmt.Errorf("stuntgres: mismatched XMLPARSE occurrence")
 		}
-		return protocol(expr.CaptureXMLParse, []parser.Expr{r.Child})
+		return protocol(expr.WrittenXMLParse, []parser.Expr{r.Child})
 	case parser.XMLSerializeExpr:
 		result, ok := bound.(plan.CoercionExpr)
 		if !ok || !result.XMLSerializeResult {
@@ -202,7 +202,7 @@ func (b *Binder) captureNormalizedViewLiteralTree(raw parser.Expr, bound expr.Ex
 			}
 			b.Capture.CastUsages[path] = bound.ResultUsage()
 		}
-		return protocol(expr.CaptureSQLJSON, r.Children())
+		return protocol(expr.WrittenSQLJSON, r.Children())
 	case parser.SQLJSONExpr:
 		if r.Returning != nil {
 			if b.Capture.CastUsages == nil {
@@ -218,18 +218,18 @@ func (b *Binder) captureNormalizedViewLiteralTree(raw parser.Expr, bound expr.Ex
 				return b.captureSubqueryLeft(nil, n, path, ordinal)
 			}
 		} else {
-			return protocol(expr.CaptureSQLJSON, r.Args)
+			return protocol(expr.WrittenSQLJSON, r.Args)
 		}
 	case parser.JSONPredicateExpr:
-		return protocol(expr.CaptureJSONPredicate, []parser.Expr{r.Child})
+		return protocol(expr.WrittenJSONPredicate, []parser.Expr{r.Child})
 	case parser.SubqueryExpr:
 		if n, ok := bound.(plan.SubqueryExpr); ok {
 			return b.captureSubqueryLeft(r.Left, n, path, ordinal)
 		}
 	case parser.IdentityExpr:
-		return protocol(expr.CaptureIdentity, nil)
+		return protocol(expr.WrittenIdentity, nil)
 	case parser.CurrentDateTimeExpr:
-		return protocol(expr.CaptureCurrentDateTime, nil)
+		return protocol(expr.WrittenCurrentDateTime, nil)
 	case parser.LiteralExpr, parser.TypedLiteralExpr:
 		if _, typed := r.(parser.TypedLiteralExpr); typed {
 			if coercion, ok := bound.(plan.CoercionExpr); ok && coercion.Mode == sqltype.Explicit {
@@ -435,9 +435,9 @@ func (b *Binder) captureNormalizedViewLiteralTree(raw parser.Expr, bound expr.Ex
 		}
 	case parser.TimeZoneExpr:
 		if r.Local {
-			return protocol(expr.CaptureLocal, []parser.Expr{r.Value})
+			return protocol(expr.WrittenLocal, []parser.Expr{r.Value})
 		}
-		return protocol(expr.CaptureTimeZone, []parser.Expr{r.Value, r.Zone})
+		return protocol(expr.WrittenTimeZone, []parser.Expr{r.Value, r.Zone})
 	case parser.RowExpr:
 		if n, ok := bound.(plan.RowExpr); ok {
 			slot := 0
@@ -467,7 +467,7 @@ func (b *Binder) captureNormalizedViewLiteralTree(raw parser.Expr, bound expr.Ex
 			b.Capture.CaptureViewComposite(path, CompositeSelection, n.Base, []int32{n.Attribute})
 			return child(r.Base, n.Base)
 		}
-		return protocol(expr.CaptureField, []parser.Expr{r.Base})
+		return protocol(expr.WrittenField, []parser.Expr{r.Base})
 	case parser.ArrayExpr:
 		if n, ok := bound.(plan.ArrayExpr); ok {
 			return children(r.Elements, n.Elements)
@@ -539,7 +539,7 @@ func (b *Binder) captureNormalizedViewLiteralTree(raw parser.Expr, bound expr.Ex
 				if err := b.captureProviderReference(path, call, procedure, ref); err != nil {
 					return err
 				}
-				return protocol(expr.CaptureFunction, call.Args)
+				return protocol(expr.WrittenFunction, call.Args)
 			}
 		}
 		// Domain casts retain top annotations outside their executable coercion.
@@ -642,7 +642,7 @@ func (b *Binder) captureNormalizedViewLiteralTree(raw parser.Expr, bound expr.Ex
 			}
 			return child(r.Args[1], n.Right)
 		}
-		return protocol(expr.CaptureOperator, r.Args)
+		return protocol(expr.WrittenOperator, r.Args)
 	case parser.LogicalExpr:
 		if n, ok := bound.(plan.LogicalExpr); ok {
 			if err := child(r.Left, n.Left); err != nil {
@@ -697,7 +697,7 @@ func (b *Binder) captureNormalizedViewLiteralTree(raw parser.Expr, bound expr.Ex
 			if err := b.Capture.CaptureRoutineReference(path, n.Ref); err != nil {
 				return err
 			}
-			return protocol(expr.CaptureFunction, r.Args)
+			return protocol(expr.WrittenFunction, r.Args)
 		}
 		if n, ok := bound.(plan.SQLRoutineExpr); ok {
 			if !r.StoredSQLRoutine {
@@ -706,7 +706,7 @@ func (b *Binder) captureNormalizedViewLiteralTree(raw parser.Expr, bound expr.Ex
 			if err := b.captureSQLRoutineReference(path, n); err != nil {
 				return err
 			}
-			return protocol(expr.CaptureFunction, r.Args)
+			return protocol(expr.WrittenFunction, r.Args)
 		}
 		if p, err := exec.ExpressionRoutineDescriptor(bound); err != nil {
 			return err
@@ -1064,11 +1064,11 @@ func (b *Binder) captureNormalizedViewLiteralTree(raw parser.Expr, bound expr.Ex
 		if n, ok := bound.(plan.ExtensionPathsExpr); ok && len(r.Args) == 1 {
 			return child(r.Args[0], n.Arg)
 		}
-		return protocol(expr.CaptureFunction, r.Args)
+		return protocol(expr.WrittenFunction, r.Args)
 	case parser.CallExpr:
-		// A strict NULL fold leaves no capturable call: keep the mismatch.
-		if _, ok := bound.(expr.Capturable); ok {
-			return protocol(expr.CaptureFunction, r.Args)
+		// A strict NULL fold leaves no written-syntax call: keep the mismatch.
+		if _, ok := bound.(expr.WrittenSyntax); ok {
+			return protocol(expr.WrittenFunction, r.Args)
 		}
 	}
 	return fmt.Errorf("stuntgres: mismatched view literal expression %T / %T", raw, bound)

@@ -203,9 +203,9 @@ func (e ArraySearch) Substitute(info expr.Info, children []expr.Expr) (expr.Expr
 // ClosureTransparent implements expr.ClosureTransparent.
 func (e ArraySearch) ClosureTransparent() {}
 
-func (e ArraySearch) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction && kind != expr.CaptureOperator {
-		return expr.CaptureOperands{}, false, nil
+func (e ArraySearch) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction && kind != expr.WrittenOperator {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Args: e.Args, Count: len(e.Args), SelectedImplicit: true}, true, nil
+	return expr.WrittenOperands{Args: e.Args, Count: len(e.Args), SelectedImplicit: true}, true, nil
 }

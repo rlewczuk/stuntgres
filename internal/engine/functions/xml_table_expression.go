@@ -91,10 +91,10 @@ func (e XMLTable) ResultNullability(expr.ResultSite) (bool, bool) { return true,
 func (e XMLTable) Render() (expr.Rendering, error) {
 	return expr.Rendering{Tree: "XMLTable", Inputs: e.Args}, nil
 }
-func (e XMLTable) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{Count: len(e.Args), Indexed: true, XMLSources: true}, kind == expr.CaptureSQLJSON, nil
+func (e XMLTable) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{Count: len(e.Args), Indexed: true, XMLSources: true}, kind == expr.WrittenSQLJSON, nil
 }
-func (e XMLTable) CaptureOperand(index int) (expr.Expr, error) {
+func (e XMLTable) WrittenOperand(index int) (expr.Expr, error) {
 	if index < 0 || index >= len(e.Args) {
 		return nil, fmt.Errorf("invalid XMLTABLE occurrence")
 	}

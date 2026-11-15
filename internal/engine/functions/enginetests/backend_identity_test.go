@@ -89,16 +89,16 @@ func TestBackendIdentityBinding(t *testing.T) {
 		if render, err := n.Render(); err != nil || render.Name != tc.kind.Name() || len(render.Args) != len(children) {
 			t.Fatal("ordinary call rendering", render, err)
 		}
-		capture, ok, err := n.Capture(expr.CaptureFunction)
+		capture, ok, err := n.Written(expr.WrittenFunction)
 		if err != nil || !ok || capture.Count != len(children) {
 			t.Fatal("capture operands", capture, ok, err)
 		}
 		if len(children) == 1 {
-			if child, err := n.CaptureOperand(0); err != nil || child != n.Argument {
+			if child, err := n.WrittenOperand(0); err != nil || child != n.Argument {
 				t.Fatal("original child provenance", child, err)
 			}
 		}
-		if _, err := n.CaptureOperand(len(children)); err == nil {
+		if _, err := n.WrittenOperand(len(children)); err == nil {
 			t.Fatal("out-of-range capture admitted")
 		}
 		if !n.SameGroup(n, func(a, b expr.Expr) bool { return reflect.DeepEqual(a, b) }, false) || !n.SameSourceOccurrence(n) {

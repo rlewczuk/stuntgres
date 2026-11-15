@@ -41,11 +41,11 @@ func (n Deparse) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: fmt.Sprintf("Deparse signature %d", n.Signature), Inputs: n.Args, Form: expr.FormCall, Name: n.Signature.Name(), Args: args, Replay: expr.Replay{CatalogSnapshot: true}}, nil
 }
-func (n Deparse) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n Deparse) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Count: len(n.Args), Args: n.Args}, true, nil
+	return expr.WrittenOperands{Count: len(n.Args), Args: n.Args}, true, nil
 }
 
 func (Deparse) GroupProperties(children []expr.Expr) expr.Properties {

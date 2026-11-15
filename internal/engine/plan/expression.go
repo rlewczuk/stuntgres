@@ -133,11 +133,11 @@ func (e ComparisonExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	return e.Predicate.Evaluate(ctx.FunctionContext(), a, b, ctx.FunctionInput())
 }
 
-func (e ComparisonExpr) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if !e.Named || kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e ComparisonExpr) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if !e.Named || kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Inline: [2]expr.Expr{e.Left, e.Right}, Count: 2, SelectedImplicit: true}, true, nil
+	return expr.WrittenOperands{Inline: [2]expr.Expr{e.Left, e.Right}, Count: 2, SelectedImplicit: true}, true, nil
 }
 
 func (e ComparisonExpr) LooksLikeFunction() bool { return e.Named }

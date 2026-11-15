@@ -66,19 +66,19 @@ func TestPolygonProviderLifecycle(t *testing.T) {
 			if !function && rendering.Form != expr.FormInfix {
 				t.Fatal("operator replay", rendering)
 			}
-			kind := expr.CaptureOperator
+			kind := expr.WrittenOperator
 			if function {
-				kind = expr.CaptureFunction
+				kind = expr.WrittenFunction
 			}
-			capture, ok, err := n.Capture(kind)
+			capture, ok, err := n.Written(kind)
 			if err != nil || !ok || capture.Count != 2 {
 				t.Fatal(capture, ok, err)
 			}
-			other := expr.CaptureFunction
+			other := expr.WrittenFunction
 			if function {
-				other = expr.CaptureOperator
+				other = expr.WrittenOperator
 			}
-			if _, ok, err := n.Capture(other); ok || err != nil {
+			if _, ok, err := n.Written(other); ok || err != nil {
 				t.Fatal("wrong capture", ok, err)
 			}
 			same := func(a, b expr.Expr) bool { return a.ResultUsage() == b.ResultUsage() }

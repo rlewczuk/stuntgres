@@ -61,7 +61,7 @@ func TestDatabaseFilesBindingProtocol(t *testing.T) {
 		if err != nil || !analyze.SameGroupExpression(n, mapped) {
 			t.Fatal(err)
 		}
-		capture, ok, err := n.Capture(expr.CaptureFunction)
+		capture, ok, err := n.Written(expr.WrittenFunction)
 		if err != nil || !ok || capture.Count != tc.count {
 			t.Fatal(capture, err)
 		}

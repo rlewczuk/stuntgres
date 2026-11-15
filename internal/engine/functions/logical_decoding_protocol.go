@@ -66,13 +66,13 @@ func (n LogicalDecoding) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "LogicalDecoding", Inputs: n.Children(), Form: expr.FormCall, Name: logicalDecodingNames[n.Kind], Args: args, Variadic: n.Variadic}, nil
 }
-func (n LogicalDecoding) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n LogicalDecoding) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Count: len(n.Args), Indexed: true}, true, nil
+	return expr.WrittenOperands{Count: len(n.Args), Indexed: true}, true, nil
 }
-func (n LogicalDecoding) CaptureOperand(written int) (expr.Expr, error) {
+func (n LogicalDecoding) WrittenOperand(written int) (expr.Expr, error) {
 	if written < 0 || written >= len(n.Args) {
 		return nil, fmt.Errorf("stuntgres: invalid logical decoding capture")
 	}

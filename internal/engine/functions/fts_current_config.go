@@ -114,8 +114,8 @@ func (n FTSCurrentConfig) SameGroup(other expr.Expr, _ func(expr.Expr, expr.Expr
 	o, ok := other.(FTSCurrentConfig)
 	return ok && n.Usage == o.Usage
 }
-func (FTSCurrentConfig) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{}, kind == expr.CaptureFunction, nil
+func (FTSCurrentConfig) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
 
 var _ expr.Composite = FTSCurrentConfig{}

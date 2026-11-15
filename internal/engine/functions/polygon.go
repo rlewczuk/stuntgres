@@ -93,15 +93,15 @@ func (e polygon) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, er
 	return e, nil
 }
 func (e polygon) ClosureTransparent() {}
-func (e polygon) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	want := expr.CaptureOperator
+func (e polygon) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	want := expr.WrittenOperator
 	if e.Function {
-		want = expr.CaptureFunction
+		want = expr.WrittenFunction
 	}
 	if kind != want {
-		return expr.CaptureOperands{}, false, nil
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Inline: e.Args, Count: 2}, true, nil
+	return expr.WrittenOperands{Inline: e.Args, Count: 2}, true, nil
 }
 
 var _ expr.Composite = polygon{}

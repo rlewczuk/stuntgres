@@ -148,13 +148,13 @@ func (n attributeStatistics) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(attributeStatistics)
 	return ok && n.Clear == o.Clear && n.Variadic == o.Variadic && n.Slots == o.Slots && n.Labels == o.Labels && n.ResultUsage() == o.ResultUsage()
 }
-func (n attributeStatistics) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n attributeStatistics) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Count: len(n.Args), Indexed: true}, true, nil
+	return expr.WrittenOperands{Count: len(n.Args), Indexed: true}, true, nil
 }
-func (n attributeStatistics) CaptureOperand(i int) (expr.Expr, error) {
+func (n attributeStatistics) WrittenOperand(i int) (expr.Expr, error) {
 	if i < 0 || i >= len(n.Args) {
 		return nil, fmt.Errorf("stuntgres: invalid statistics capture")
 	}

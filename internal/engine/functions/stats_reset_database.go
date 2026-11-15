@@ -219,14 +219,14 @@ func (n StatsResetDatabase) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "StatsResetDatabase", Inputs: n.Children(), Form: expr.FormCall, Name: n.Kind.Name(), Args: args}, nil
 }
-func (n StatsResetDatabase) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
+func (n StatsResetDatabase) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	count := 0
 	if n.Argument != nil {
 		count = 1
 	}
-	return expr.CaptureOperands{Count: count, Indexed: true}, kind == expr.CaptureFunction, nil
+	return expr.WrittenOperands{Count: count, Indexed: true}, kind == expr.WrittenFunction, nil
 }
-func (n StatsResetDatabase) CaptureOperand(i int) (expr.Expr, error) {
+func (n StatsResetDatabase) WrittenOperand(i int) (expr.Expr, error) {
 	if i != 0 || n.Argument == nil {
 		return nil, fmt.Errorf("stuntgres: invalid database statistics reset capture")
 	}

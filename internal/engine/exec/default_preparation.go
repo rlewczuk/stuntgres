@@ -204,8 +204,8 @@ func (n *defaultPreparationCall) IntrinsicVolatility() expr.Volatility {
 func (n *defaultPreparationCall) GroupProperties(children []expr.Expr) expr.Properties {
 	return n.prepared.GroupProperties(children)
 }
-func (n *defaultPreparationCall) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return n.prepared.Capture(kind)
+func (n *defaultPreparationCall) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return n.prepared.Written(kind)
 }
 func (n *defaultPreparationCall) Rebuild(expr.Info, []expr.Expr) (expr.Expr, error) {
 	return nil, ids.ErrCatalogReplaced

@@ -59,15 +59,15 @@ func (n SizeInquiry) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "SizeInquiry", Inputs: n.Children(), Form: expr.FormCall, Name: sizeNames[n.Kind], Args: args, Replay: expr.Replay{CatalogSnapshot: true}}, nil
 }
-func (n SizeInquiry) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n SizeInquiry) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
 	count := 1
 	if n.Fork != nil {
 		count = 2
 	}
-	return expr.CaptureOperands{Count: count, Inline: [2]expr.Expr{n.Arg, n.Fork}}, true, nil
+	return expr.WrittenOperands{Count: count, Inline: [2]expr.Expr{n.Arg, n.Fork}}, true, nil
 }
 func (n SizeInquiry) ValidateStoredProvider() error                        { return n.Validate() }
 func (SizeInquiry) SnapshotDemand(func(expr.Expr) bool) (bool, bool, bool) { return true, true, false }

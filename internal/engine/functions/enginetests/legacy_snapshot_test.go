@@ -30,8 +30,8 @@ func legacySnapshotProtocols(t *testing.T, node expr.Expr, name string, oid uint
 			t.Fatal("formal identity", name, i, child.ResultUsage())
 		}
 	}
-	capture := node.(expr.Capturable)
-	operands, ok, err := capture.Capture(expr.CaptureFunction)
+	capture := node.(expr.WrittenSyntax)
+	operands, ok, err := capture.Written(expr.WrittenFunction)
 	if err != nil || !ok || operands.Count != len(children) {
 		t.Fatal("function capture", operands, ok, err)
 	}
@@ -41,7 +41,7 @@ func legacySnapshotProtocols(t *testing.T, node expr.Expr, name string, oid uint
 			t.Fatal("captured operand", i, err)
 		}
 	}
-	if _, ok, err := capture.Capture(expr.CaptureOperator); err != nil || ok {
+	if _, ok, err := capture.Written(expr.WrittenOperator); err != nil || ok {
 		t.Fatal("nonfunction capture", ok, err)
 	}
 	info := expr.InfoOf(node)

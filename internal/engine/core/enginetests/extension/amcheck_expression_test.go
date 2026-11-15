@@ -82,7 +82,7 @@ func testAmcheckExpressionIdentity(t *testing.T, gin bool) {
 	if err != nil || substituted.(plan.InstalledAmcheckExpr).Kind != n.Kind {
 		t.Fatal("substitution lost checker kind", substituted, err)
 	}
-	captured, ok, err := n.Capture(expr.CaptureFunction)
+	captured, ok, err := n.Written(expr.WrittenFunction)
 	if err != nil || !ok || captured.Count != 1 || &captured.Args[0] != &n.Args[0] {
 		t.Fatal("capture lost written operands", captured, err)
 	}

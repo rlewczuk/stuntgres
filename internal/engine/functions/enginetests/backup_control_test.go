@@ -101,17 +101,17 @@ func TestBackupControlRebuildValidation(t *testing.T) {
 	if err != nil || rendered.Args[0].Label != "fast" || rendered.Args[1].Label != "label" {
 		t.Fatal(rendered, err)
 	}
-	capture, ok, err := n.Capture(expr.CaptureFunction)
+	capture, ok, err := n.Written(expr.WrittenFunction)
 	if err != nil || !ok || capture.Count != 2 || !capture.Indexed {
 		t.Fatal(capture, err)
 	}
 	for i := range 2 {
-		child, err := n.CaptureOperand(i)
+		child, err := n.WrittenOperand(i)
 		if err != nil || child != n.Args[i] {
 			t.Fatal("written capture", child, err)
 		}
 	}
-	if _, err := n.CaptureOperand(2); err == nil {
+	if _, err := n.WrittenOperand(2); err == nil {
 		t.Fatal("capture out of range")
 	}
 	destination, destinationOp, destinationScope := strictNullUnitFixture(t)

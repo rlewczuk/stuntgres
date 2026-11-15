@@ -79,13 +79,13 @@ func TestBackendStateBinding(t *testing.T) {
 		if render, err := n.Render(); err != nil || render.Name != kind.Name() || len(render.Args) != 1 {
 			t.Fatal("render protocol", render, err)
 		}
-		if capture, ok, err := n.Capture(expr.CaptureFunction); err != nil || !ok || capture.Count != 1 || !capture.Indexed {
+		if capture, ok, err := n.Written(expr.WrittenFunction); err != nil || !ok || capture.Count != 1 || !capture.Indexed {
 			t.Fatal("capture protocol", capture, err)
 		}
-		if child, err := n.CaptureOperand(0); err != nil || child != n.Argument {
+		if child, err := n.WrittenOperand(0); err != nil || child != n.Argument {
 			t.Fatal("capture original operand", err)
 		}
-		if _, err := n.CaptureOperand(1); err == nil {
+		if _, err := n.WrittenOperand(1); err == nil {
 			t.Fatal("capture out of range")
 		}
 		var jumble ginCleanupJumble

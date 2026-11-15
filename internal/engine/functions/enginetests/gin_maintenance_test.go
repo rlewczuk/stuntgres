@@ -30,15 +30,15 @@ func TestGINMaintenanceTypedRecipe(t *testing.T) {
 	if err != nil || !value.IsNull() || value.Type() != n.Usage.Type {
 		t.Fatal("typed NULL without target authority", value, err)
 	}
-	operands, ok, err := n.Capture(expr.CaptureFunction)
+	operands, ok, err := n.Written(expr.WrittenFunction)
 	if err != nil || !ok || operands.Count != 1 {
 		t.Fatal("capture shape", operands, err)
 	}
-	child, err := n.CaptureOperand(0)
+	child, err := n.WrittenOperand(0)
 	if err != nil || !reflect.DeepEqual(child, n.Arg) {
 		t.Fatal("captured operand", err)
 	}
-	if _, err := n.CaptureOperand(1); err == nil {
+	if _, err := n.WrittenOperand(1); err == nil {
 		t.Fatal("nonexistent captured operand")
 	}
 	children := n.Children()

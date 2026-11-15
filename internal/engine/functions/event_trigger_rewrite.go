@@ -155,7 +155,7 @@ func (n EventTriggerRewrite) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "EventTriggerRewrite", Form: expr.FormCall, Name: rewriteHelperName(n.OID)}, nil
 }
-func (EventTriggerRewrite) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{}, kind == expr.CaptureFunction, nil
+func (EventTriggerRewrite) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
 func (n EventTriggerRewrite) ValidateStoredProvider() error { return n.Validate() }

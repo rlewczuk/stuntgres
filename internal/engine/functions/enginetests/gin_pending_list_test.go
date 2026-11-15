@@ -100,7 +100,7 @@ func TestGINCleanPendingListProtocol(t *testing.T) {
 			if _, err := bad.Render(); err == nil {
 				t.Fatal("invalid recipe rendered")
 			}
-			if _, _, err := bad.Capture(expr.CaptureFunction); err == nil {
+			if _, _, err := bad.Written(expr.WrittenFunction); err == nil {
 				t.Fatal("invalid recipe captured")
 			}
 			wrong, _, _ := strictNullUnitBind(t, e, op, scope, "1")
@@ -118,11 +118,11 @@ func TestGINCleanPendingListProtocol(t *testing.T) {
 			if err != nil || render.Name != "gin_clean_pending_list" || render.Tree != "GinMaintenance" || render.Form != expr.FormCall || len(render.Inputs) != 1 || len(render.Args) != 1 || !reflect.DeepEqual(render.Inputs[0], n.Arg) {
 				t.Fatal("ordinary rendering", render, err)
 			}
-			capture, ok, err := n.Capture(expr.CaptureFunction)
+			capture, ok, err := n.Written(expr.WrittenFunction)
 			if err != nil || !ok || capture.Count != 1 || capture.Check(n, 1) != nil {
 				t.Fatal("function capture", capture, err)
 			}
-			if _, ok, err := n.Capture(expr.CaptureOperator); err != nil || ok {
+			if _, ok, err := n.Written(expr.WrittenOperator); err != nil || ok {
 				t.Fatal("operator capture", ok, err)
 			}
 			retagged, changed, err := stored.RetagTypes(e.CatalogRead(), n, func(d *sqltype.Descriptor) *sqltype.Descriptor { return d })

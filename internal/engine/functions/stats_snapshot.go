@@ -142,7 +142,7 @@ func (n StatsSnapshot) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "StatsSnapshot", Form: expr.FormCall, Name: statsSnapshotNames[i]}, nil
 }
-func (StatsSnapshot) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{}, kind == expr.CaptureFunction, nil
+func (StatsSnapshot) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
 func (n StatsSnapshot) ValidateStoredProvider() error { return n.Validate() }

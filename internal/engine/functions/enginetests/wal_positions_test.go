@@ -147,11 +147,11 @@ func TestWALPositionsRebuildValidation(t *testing.T) {
 	if err != nil || rendering.Name != "pg_create_restore_point" || len(rendering.Args) != 1 || rendering.Args[0].Label != "" {
 		t.Fatal(rendering, err)
 	}
-	captured, ok, err := n.Capture(expr.CaptureFunction)
+	captured, ok, err := n.Written(expr.WrittenFunction)
 	if err != nil || !ok || captured.Count != 1 || !captured.Indexed {
 		t.Fatal(captured, err)
 	}
-	if _, ok, err := n.Capture(expr.CaptureKind(255)); err != nil || ok {
+	if _, ok, err := n.Written(expr.WrittenKind(255)); err != nil || ok {
 		t.Fatal("non-function capture", ok, err)
 	}
 	if !n.SameGroup(n, func(a, b expr.Expr) bool { return a == b }, false) {
@@ -160,12 +160,12 @@ func TestWALPositionsRebuildValidation(t *testing.T) {
 	if n.SameGroup(functions.WALPosition{}, func(a, b expr.Expr) bool { return a == b }, false) {
 		t.Fatal("different recipe grouping")
 	}
-	child, err := n.CaptureOperand(0)
+	child, err := n.WrittenOperand(0)
 	if err != nil || child != n.Arg {
 		t.Fatal(child, err)
 	}
 	for _, index := range []int{-1, 1} {
-		if _, err := n.CaptureOperand(index); err == nil {
+		if _, err := n.WrittenOperand(index); err == nil {
 			t.Fatal("capture index accepted")
 		}
 	}
@@ -202,7 +202,7 @@ func TestWALPositionsRebuildValidation(t *testing.T) {
 	if _, err := zero.Rebuild(zero.Info, []expr.Expr{n.Arg}); err == nil {
 		t.Fatal("zero-input reconstruction accepted operand")
 	}
-	if _, err := zero.CaptureOperand(0); err == nil {
+	if _, err := zero.WrittenOperand(0); err == nil {
 		t.Fatal("zero-input capture accepted")
 	}
 	if _, err := n.Rebuild(n.Info, nil); err == nil {

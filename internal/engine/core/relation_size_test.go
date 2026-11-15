@@ -81,7 +81,7 @@ func TestRelationSizeBindingProtocol(t *testing.T) {
 		if err != nil || !analyze.SameGroupExpression(node, mapped) {
 			t.Fatal("stored provider", err)
 		}
-		capture, ok, err := node.Capture(expr.CaptureFunction)
+		capture, ok, err := node.Written(expr.WrittenFunction)
 		if err != nil || !ok || capture.Count != len(children) {
 			t.Fatal(capture, err)
 		}

@@ -73,11 +73,11 @@ func (e geometryMeasure) ValidateStoredProvider() error        { return e.Valida
 func (e geometryMeasure) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (e geometryMeasure) LooksLikeFunction() bool              { return true }
 func (e geometryMeasure) ClosureTransparent()                  {}
-func (e geometryMeasure) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e geometryMeasure) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Inline: e.Args, Count: len(e.Children())}, true, nil
+	return expr.WrittenOperands{Inline: e.Args, Count: len(e.Children())}, true, nil
 }
 func (e geometryMeasure) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(geometryMeasure)

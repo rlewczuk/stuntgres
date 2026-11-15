@@ -39,7 +39,7 @@ func (n SessionEndpoint) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "SessionEndpoint", Form: expr.FormCall, Name: sessionEndpointNames[n.Kind]}, nil
 }
-func (SessionEndpoint) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{}, kind == expr.CaptureFunction, nil
+func (SessionEndpoint) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
 func (n SessionEndpoint) ValidateStoredProvider() error { return n.Validate() }

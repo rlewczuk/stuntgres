@@ -100,15 +100,15 @@ func (e circle) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, err
 	return e, nil
 }
 func (e circle) ClosureTransparent() {}
-func (e circle) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	want := expr.CaptureOperator
+func (e circle) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	want := expr.WrittenOperator
 	if e.Function {
-		want = expr.CaptureFunction
+		want = expr.WrittenFunction
 	}
 	if kind != want {
-		return expr.CaptureOperands{}, false, nil
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Inline: e.Args, Count: len(e.Children())}, true, nil
+	return expr.WrittenOperands{Inline: e.Args, Count: len(e.Children())}, true, nil
 }
 
 var _ expr.Composite = circle{}

@@ -48,11 +48,11 @@ func TestDeparsePartitionProtocols(t *testing.T) {
 			if err != nil || !v.IsNull() || v.Type() != d[sqltype.Text] {
 				t.Fatal("strict typed NULL without inquiry runtime", v, err)
 			}
-			captured, admitted, err := n.Capture(expr.CaptureFunction)
+			captured, admitted, err := n.Written(expr.WrittenFunction)
 			if err != nil || !admitted || captured.Check(n, 1) != nil || !reflect.DeepEqual(captured.Args, n.Args) {
 				t.Fatal("written-operand capture", captured, err)
 			}
-			if _, admitted, err := n.Capture(expr.CaptureOperator); err != nil || admitted {
+			if _, admitted, err := n.Written(expr.WrittenOperator); err != nil || admitted {
 				t.Fatal("operator capture")
 			}
 			rendered, err := n.Render()

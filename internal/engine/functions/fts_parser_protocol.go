@@ -44,13 +44,13 @@ func (e FTSParser) Render() (expr.Rendering, error) {
 	r.Replay.Validate = e.Validate
 	return r, nil
 }
-func (e FTSParser) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e FTSParser) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Count: e.arity(), Indexed: true}, true, nil
+	return expr.WrittenOperands{Count: e.arity(), Indexed: true}, true, nil
 }
-func (e FTSParser) CaptureOperand(written int) (expr.Expr, error) {
+func (e FTSParser) WrittenOperand(written int) (expr.Expr, error) {
 	if written >= 0 && written < e.arity() {
 		return e.Args[written], nil
 	}

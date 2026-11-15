@@ -61,13 +61,13 @@ func (n RecoveryControl) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "RecoveryControl", Inputs: n.Children(), Form: expr.FormCall, Name: n.Kind.Name(), Args: args}, nil
 }
-func (n RecoveryControl) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
+func (n RecoveryControl) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if err := n.Validate(); err != nil {
-		return expr.CaptureOperands{}, false, err
+		return expr.WrittenOperands{}, false, err
 	}
-	return expr.CaptureOperands{Count: int(n.Arity), Indexed: true}, kind == expr.CaptureFunction, nil
+	return expr.WrittenOperands{Count: int(n.Arity), Indexed: true}, kind == expr.WrittenFunction, nil
 }
-func (n RecoveryControl) CaptureOperand(written int) (expr.Expr, error) {
+func (n RecoveryControl) WrittenOperand(written int) (expr.Expr, error) {
 	if written < 0 || written >= int(n.Arity) || written >= 2 {
 		return nil, fmt.Errorf("stuntgres: invalid recovery control capture")
 	}

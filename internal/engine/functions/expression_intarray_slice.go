@@ -105,11 +105,11 @@ func (e IntarraySlice) StrictNull() expr.Strict              { return expr.Stric
 func (e IntarraySlice) PreflightFold() expr.Preflight        { return expr.PreflightNullOrEvaluate }
 func (e IntarraySlice) LooksLikeFunction() bool              { return true }
 func (e IntarraySlice) ClosureTransparent()                  {}
-func (e IntarraySlice) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction && kind != expr.CaptureOperator {
-		return expr.CaptureOperands{}, false, nil
+func (e IntarraySlice) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction && kind != expr.WrittenOperator {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Args: e.Children(), Count: e.Operation.Arity()}, true, nil
+	return expr.WrittenOperands{Args: e.Children(), Count: e.Operation.Arity()}, true, nil
 }
 func (e IntarraySlice) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(IntarraySlice)

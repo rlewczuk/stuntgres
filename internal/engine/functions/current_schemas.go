@@ -82,9 +82,9 @@ func (n currentSchemas) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "CurrentSchemas", Inputs: n.Children(), Form: expr.FormCall, Name: "current_schemas", Args: []expr.RenderArg{{Expr: n.Arg}}}, nil
 }
-func (n currentSchemas) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n currentSchemas) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Count: 1, Inline: [2]expr.Expr{n.Arg}}, true, nil
+	return expr.WrittenOperands{Count: 1, Inline: [2]expr.Expr{n.Arg}}, true, nil
 }

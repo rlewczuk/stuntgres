@@ -89,9 +89,9 @@ func (e integerIndexSupport) SameGroup(other expr.Expr, same func(expr.Expr, exp
 }
 func (e integerIndexSupport) LooksLikeFunction() bool { return true }
 func (e integerIndexSupport) ClosureTransparent()     {}
-func (e integerIndexSupport) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e integerIndexSupport) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Inline: e.Args, Count: e.arity()}, true, nil
+	return expr.WrittenOperands{Inline: e.Args, Count: e.arity()}, true, nil
 }

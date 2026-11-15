@@ -76,9 +76,9 @@ func (n CommentInquiry) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: fmt.Sprintf("CommentInquiry %d", n.Kind), Inputs: n.Args, Form: expr.FormCall, Name: n.name(), Args: args, Replay: expr.Replay{Validate: n.Validate, RelationOnly: true, CatalogSnapshot: true}}, nil
 }
-func (n CommentInquiry) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n CommentInquiry) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Count: len(n.Args), Args: n.Args}, true, nil
+	return expr.WrittenOperands{Count: len(n.Args), Args: n.Args}, true, nil
 }

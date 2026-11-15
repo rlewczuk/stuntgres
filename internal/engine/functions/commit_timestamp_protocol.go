@@ -33,13 +33,13 @@ func (n commitTimestampExpression) Render() (expr.Rendering, error) {
 	}, nil
 }
 
-func (n commitTimestampExpression) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n commitTimestampExpression) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
 	count := 0
 	if n.arg != nil {
 		count = 1
 	}
-	return expr.CaptureOperands{Count: count, Inline: [2]expr.Expr{n.arg}}, true, nil
+	return expr.WrittenOperands{Count: count, Inline: [2]expr.Expr{n.arg}}, true, nil
 }

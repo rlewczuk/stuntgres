@@ -58,8 +58,8 @@ func (e XMLDocumentPredicate) ValidateStoredProvider() error {
 	}
 	return nil
 }
-func (e XMLDocumentPredicate) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{Count: 1, Inline: [2]expr.Expr{e.Child}, XMLSources: true}, kind == expr.CaptureXMLDocument, nil
+func (e XMLDocumentPredicate) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{Count: 1, Inline: [2]expr.Expr{e.Child}, XMLSources: true}, kind == expr.WrittenXMLDocument, nil
 }
 func (e XMLDocumentPredicate) Render() (expr.Rendering, error) {
 	suffix := " IS DOCUMENT)"
@@ -131,8 +131,8 @@ func (e XMLExists) ValidateStoredProvider() error {
 	}
 	return nil
 }
-func (e XMLExists) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{Count: 2, Inline: [2]expr.Expr{e.Path, e.Context}}, kind == expr.CaptureFunction, nil
+func (e XMLExists) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{Count: 2, Inline: [2]expr.Expr{e.Path, e.Context}}, kind == expr.WrittenFunction, nil
 }
 func (e XMLExists) Render() (expr.Rendering, error) {
 	return expr.Rendering{Tree: "xmlexists", Inputs: e.Children(), Form: expr.FormCall, Name: "xmlexists", Args: []expr.RenderArg{{Expr: e.Path}, {Expr: e.Context}}}, e.ValidateStoredProvider()
@@ -210,8 +210,8 @@ func (e xmlValidator) ValidateStoredProvider() error {
 	}
 	return fmt.Errorf("invalid XML validator name")
 }
-func (e xmlValidator) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{Count: 1, Inline: [2]expr.Expr{e.Child}}, kind == expr.CaptureFunction, nil
+func (e xmlValidator) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{Count: 1, Inline: [2]expr.Expr{e.Child}}, kind == expr.WrittenFunction, nil
 }
 func (e xmlValidator) Render() (expr.Rendering, error) {
 	return expr.Rendering{Tree: e.Name, Inputs: e.Children(), Form: expr.FormCall, Name: e.Name, Args: []expr.RenderArg{{Expr: e.Child}}}, e.ValidateStoredProvider()

@@ -90,11 +90,11 @@ func TestMACADDR8CompareSupportLifecycle(t *testing.T) {
 	if err != nil || rendering.Name != "macaddr8_cmp" || rendering.Namespace != "pg_catalog" || rendering.Replay.Validate == nil || rendering.Replay.Validate() != nil {
 		t.Fatal("rendered routine identity", rendering, err)
 	}
-	capture, ok, err := node.Capture(expr.CaptureFunction)
+	capture, ok, err := node.Written(expr.WrittenFunction)
 	if err != nil || !ok || capture.Count != 2 || !reflect.DeepEqual(capture.Inline, args) {
 		t.Fatal("operand capture", capture, ok, err)
 	}
-	if _, ok, err := node.Capture(expr.CaptureOperator); err != nil || ok {
+	if _, ok, err := node.Written(expr.WrittenOperator); err != nil || ok {
 		t.Fatal("invented operator capture", ok, err)
 	}
 	same := func(a, b expr.Expr) bool { return a.ResultUsage() == b.ResultUsage() }

@@ -76,8 +76,8 @@ func (e XMLParse) ValidateStoredProvider() error {
 	return nil
 }
 
-func (e XMLParse) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{Count: 1, Inline: [2]expr.Expr{e.Child}, XMLSources: true}, kind == expr.CaptureXMLParse, nil
+func (e XMLParse) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{Count: 1, Inline: [2]expr.Expr{e.Child}, XMLSources: true}, kind == expr.WrittenXMLParse, nil
 }
 
 func xmlModeSQL(document bool) string {
@@ -171,8 +171,8 @@ func (e XMLSerialize) ValidateStoredProvider() error {
 	return err
 }
 
-func (e XMLSerialize) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{Count: 1, Inline: [2]expr.Expr{e.Child}, XMLSources: true}, kind == expr.CaptureXMLSerialize, nil
+func (e XMLSerialize) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{Count: 1, Inline: [2]expr.Expr{e.Child}, XMLSources: true}, kind == expr.WrittenXMLSerialize, nil
 }
 
 func (e XMLSerialize) Render() (expr.Rendering, error) {

@@ -257,8 +257,8 @@ func (n publicationInfo) Render() (expr.Rendering, error) {
 	rendering.Variadic = n.Tables
 	return rendering, nil
 }
-func (n publicationInfo) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return partitionInfoCapture(kind, n.Arg)
+func (n publicationInfo) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return partitionInfoWritten(kind, n.Arg)
 }
 func (n publicationInfo) ValidateStoredProvider() error { return n.Validate() }
 func (publicationInfo) SnapshotDemand(func(expr.Expr) bool) (bool, bool, bool) {

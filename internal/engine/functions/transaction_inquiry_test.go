@@ -35,11 +35,11 @@ func TestTransactionInquiryImmutableProtocols(t *testing.T) {
 		if err != nil || !node.(expr.GroupIdentity).SameGroup(rebuilt, same, false) {
 			t.Fatal("valid rebuild grouping", err)
 		}
-		operands, admitted, err := node.(expr.Capturable).Capture(expr.CaptureFunction)
+		operands, admitted, err := node.(expr.WrittenSyntax).Written(expr.WrittenFunction)
 		if err != nil || !admitted || operands.Count != 1 || operands.Inline[0] != original {
 			t.Fatal("written operand capture", err)
 		}
-		if _, admitted, _ := node.(expr.Capturable).Capture(expr.CaptureOperator); admitted {
+		if _, admitted, _ := node.(expr.WrittenSyntax).Written(expr.WrittenOperator); admitted {
 			t.Fatal("operator capture admitted")
 		}
 		if !node.(expr.ConditionalClosure).ClosedDefault(func(child expr.Expr) bool { return child == original }) || node.(expr.ConditionalClosure).ClosedDefault(func(expr.Expr) bool { return false }) {
@@ -60,7 +60,7 @@ func TestTransactionInquiryImmutableProtocols(t *testing.T) {
 	if current.SameGroup(assigned, same, false) {
 		t.Fatal("different identity operations grouped together")
 	}
-	operands, admitted, err := current.Capture(expr.CaptureFunction)
+	operands, admitted, err := current.Written(expr.WrittenFunction)
 	if err != nil || !admitted || operands.Count != 0 {
 		t.Fatal("empty written operands", err)
 	}

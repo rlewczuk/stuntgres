@@ -41,11 +41,11 @@ func TestGeometryAlignmentProviderLifecycle(t *testing.T) {
 		if len(n.Children()) != count || n.ValidateStoredProvider() != nil {
 			t.Fatal("active children", tc)
 		}
-		capture, ok, err := n.Capture(expr.CaptureOperator)
+		capture, ok, err := n.Written(expr.WrittenOperator)
 		if err != nil || !ok || capture.Count != count || !reflect.DeepEqual(capture.Inline, n.Args) {
 			t.Fatal("capture", tc, capture, err)
 		}
-		if _, ok, err := n.Capture(expr.CaptureFunction); ok || err != nil {
+		if _, ok, err := n.Written(expr.WrittenFunction); ok || err != nil {
 			t.Fatal("call admission", tc)
 		}
 		rendered, err := n.Render()

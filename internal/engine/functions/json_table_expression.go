@@ -314,13 +314,13 @@ func (e JSONTable) Render() (expr.Rendering, error) {
 	return expr.Rendering{Tree: "JSONTable", Inputs: e.Args}, nil
 }
 
-func (e JSONTable) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureSQLJSON {
-		return expr.CaptureOperands{}, false, nil
+func (e JSONTable) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenSQLJSON {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Count: len(e.Raw.Expressions()), Indexed: true, JSONSources: true}, true, nil
+	return expr.WrittenOperands{Count: len(e.Raw.Expressions()), Indexed: true, JSONSources: true}, true, nil
 }
-func (e JSONTable) CaptureOperand(written int) (expr.Expr, error) {
+func (e JSONTable) WrittenOperand(written int) (expr.Expr, error) {
 	children := e.WrittenChildren()
 	if written < 0 || written >= len(children) {
 		return nil, fmt.Errorf("invalid JSON_TABLE capture operand")

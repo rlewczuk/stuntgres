@@ -59,18 +59,18 @@ func TestLargeObjectSeekCall(t *testing.T) {
 			if err != nil || !value.IsNull() || value.Type() != n.ResultUsage().Type {
 				t.Fatal("strict typed NULL", value, err)
 			}
-			shape, ok, err := n.Capture(expr.CaptureFunction)
+			shape, ok, err := n.Written(expr.WrittenFunction)
 			if err != nil || !ok || shape.Count != len(tc.formals) || shape.Check(n, len(n.Args)) != nil {
 				t.Fatal("capture", shape, err)
 			}
 			for i, want := range n.Args {
-				got, err := n.CaptureOperand(i)
+				got, err := n.WrittenOperand(i)
 				if err != nil || !reflect.DeepEqual(got, want) {
 					t.Fatal("capture operand", i, err)
 				}
 			}
 			for _, i := range []int{-1, len(n.Args)} {
-				if _, err := n.CaptureOperand(i); err == nil {
+				if _, err := n.WrittenOperand(i); err == nil {
 					t.Fatal("accepted nonexistent operand", i)
 				}
 			}
@@ -97,7 +97,7 @@ func TestLargeObjectSeekCall(t *testing.T) {
 				invalid := n
 				invalid.Args = append([]expr.Expr(nil), n.Args...)
 				invalid.Args[i] = nil
-				operands, ok, err := invalid.Capture(expr.CaptureFunction)
+				operands, ok, err := invalid.Written(expr.WrittenFunction)
 				if err != nil || !ok {
 					t.Fatal("capture admission", i, err)
 				}
@@ -107,7 +107,7 @@ func TestLargeObjectSeekCall(t *testing.T) {
 				if _, err := operands.At(invalid, i); err == nil {
 					t.Fatal("capture accessor accepted nil operand", i)
 				}
-				if _, err := invalid.CaptureOperand(i); err == nil {
+				if _, err := invalid.WrittenOperand(i); err == nil {
 					t.Fatal("indexed capture accepted nil operand", i)
 				}
 			}

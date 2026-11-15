@@ -247,7 +247,7 @@ func TestRegLookupCallableProtocol(t *testing.T) {
 					t.Fatal("different callable kinds share a group", i, j)
 				}
 			}
-			capture, ok, err := n.Capture(expr.CaptureFunction)
+			capture, ok, err := n.Written(expr.WrittenFunction)
 			if err != nil || !ok || capture.Count != 1 || !reflect.DeepEqual(capture.Inline[0], n.Arg) || capture.Check(n, 1) != nil {
 				t.Fatal("typed TEXT capture", capture, err)
 			}

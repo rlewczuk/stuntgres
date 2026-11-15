@@ -166,15 +166,15 @@ func (n GinMaintenanceCall) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "GinMaintenance", Inputs: n.Children(), Form: expr.FormCall, Name: "gin_clean_pending_list", Quote: expr.QuoteOnRequest, Args: []expr.RenderArg{{Expr: n.Arg}}}, nil
 }
-func (n GinMaintenanceCall) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
+func (n GinMaintenanceCall) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if err := n.Validate(); err != nil {
-		return expr.CaptureOperands{}, false, err
+		return expr.WrittenOperands{}, false, err
 	}
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return captureShape(1, 1)
+	return writtenShape(1, 1)
 }
-func (n GinMaintenanceCall) CaptureOperand(written int) (expr.Expr, error) {
-	return captureAt(n.Children(), 1, written)
+func (n GinMaintenanceCall) WrittenOperand(written int) (expr.Expr, error) {
+	return writtenAt(n.Children(), 1, written)
 }

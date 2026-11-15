@@ -142,13 +142,13 @@ func (e ftsQuery) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, e
 	return e, nil
 }
 func (ftsQuery) ClosureTransparent() {}
-func (e ftsQuery) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e ftsQuery) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Count: e.Plan.Operation().Arity(), Indexed: true}, true, nil
+	return expr.WrittenOperands{Count: e.Plan.Operation().Arity(), Indexed: true}, true, nil
 }
-func (e ftsQuery) CaptureOperand(written int) (expr.Expr, error) {
+func (e ftsQuery) WrittenOperand(written int) (expr.Expr, error) {
 	if written < 0 || written >= e.Plan.Operation().Arity() || e.Args[written] == nil {
 		return nil, fmt.Errorf("invalid query function capture operand")
 	}

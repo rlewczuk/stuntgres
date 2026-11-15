@@ -180,7 +180,7 @@ func TestSequenceCallProtocols(t *testing.T) {
 	if n.PlanningFold() != expr.FoldNever || n.PreflightFold() != expr.PreflightChildren || !n.LooksLikeFunction() {
 		t.Fatal("fold/preflight/syntax")
 	}
-	operands, ok, err := n.Capture(expr.CaptureFunction)
+	operands, ok, err := n.Written(expr.WrittenFunction)
 	if err != nil || !ok || operands.Check(n, 2) != nil {
 		t.Fatal(operands, ok, err)
 	}
@@ -189,7 +189,7 @@ func TestSequenceCallProtocols(t *testing.T) {
 			t.Fatal(i, got, err)
 		}
 	}
-	if _, ok, _ := n.Capture(expr.CaptureIdentity); ok {
+	if _, ok, _ := n.Written(expr.WrittenIdentity); ok {
 		t.Fatal("non-function capture claimed")
 	}
 	same := func(x, y expr.Expr) bool { return x == y }

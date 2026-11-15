@@ -79,11 +79,11 @@ func (e HstoreArray) StrictNull() expr.Strict              { return expr.StrictA
 func (e HstoreArray) PreflightFold() expr.Preflight        { return expr.PreflightRegexNullOrEvaluate }
 func (e HstoreArray) LooksLikeFunction() bool              { return true }
 func (e HstoreArray) ClosureTransparent()                  {}
-func (e HstoreArray) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction && kind != expr.CaptureOperator {
-		return expr.CaptureOperands{}, false, nil
+func (e HstoreArray) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction && kind != expr.WrittenOperator {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Args: e.Children(), Count: 1}, true, nil
+	return expr.WrittenOperands{Args: e.Children(), Count: 1}, true, nil
 }
 func (e HstoreArray) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(HstoreArray)

@@ -2,42 +2,42 @@ package expr
 
 import "fmt"
 
-// CaptureKind identifies written syntax, not execution or rendering order.
-type CaptureKind uint8
+// WrittenKind identifies written syntax, not execution or rendering order.
+type WrittenKind uint8
 
 const (
-	CaptureFunction CaptureKind = iota + 1
-	CaptureOperator
-	CaptureSQLJSON
-	CaptureJSONPredicate
-	CaptureCurrentDateTime
-	CaptureTimeZone
-	CaptureLocal
-	CaptureField
-	CaptureIdentity
-	CaptureXMLParse
-	CaptureXMLSerialize
-	CaptureXMLDocument
-	CaptureXMLConstruct
+	WrittenFunction WrittenKind = iota + 1
+	WrittenOperator
+	WrittenSQLJSON
+	WrittenJSONPredicate
+	WrittenCurrentDateTime
+	WrittenTimeZone
+	WrittenLocal
+	WrittenField
+	WrittenIdentity
+	WrittenXMLParse
+	WrittenXMLSerialize
+	WrittenXMLDocument
+	WrittenXMLConstruct
 )
 
-// Capturable explicitly admits a raw syntax kind. It must not evaluate, render,
+// WrittenSyntax explicitly admits a raw syntax kind. It must not evaluate, render,
 // rebuild, rebind or mutate the node. Engine wrappers take precedence over it.
-type Capturable interface {
-	Capture(CaptureKind) (CaptureOperands, bool, error)
+type WrittenSyntax interface {
+	Written(WrittenKind) (WrittenOperands, bool, error)
 }
 
-// IndexedCapturable reads written operands directly from the original boxed node.
-// It is storage access only: Capturable still owns syntax admission.
-type IndexedCapturable interface {
-	CaptureOperand(written int) (Expr, error)
+// IndexedWrittenSyntax reads written operands directly from the original boxed node.
+// It is storage access only: WrittenSyntax still owns syntax admission.
+type IndexedWrittenSyntax interface {
+	WrittenOperand(written int) (Expr, error)
 }
 
-// CaptureOperands borrows safe slice storage, uses two inline operands, or indexes
+// WrittenOperands borrows safe slice storage, uses two inline operands, or indexes
 // the already-boxed source. Never borrow arrays from a value receiver copy.
-// Count is explicit, including zero. Annotations request engine-owned capture;
+// Count is explicit, including zero. Annotations request engine-owned handling;
 // they carry no catalog/coercion logic.
-type CaptureOperands struct {
+type WrittenOperands struct {
 	Args             []Expr
 	Count            int
 	Inline           [2]Expr
@@ -52,18 +52,18 @@ type CaptureOperands struct {
 }
 
 // At checks written and storage bounds without boxing another source value.
-func (o CaptureOperands) At(source Capturable, written int) (Expr, error) {
+func (o WrittenOperands) At(source WrittenSyntax, written int) (Expr, error) {
 	if written < 0 || written >= o.Count {
 		return nil, fmt.Errorf("invalid capture operand count")
 	}
 	var arg Expr
 	if o.Indexed {
-		indexed, ok := source.(IndexedCapturable)
+		indexed, ok := source.(IndexedWrittenSyntax)
 		if !ok || o.Args != nil || o.Inline[0] != nil || o.Inline[1] != nil {
 			return nil, fmt.Errorf("invalid indexed capture storage")
 		}
 		var err error
-		arg, err = indexed.CaptureOperand(written)
+		arg, err = indexed.WrittenOperand(written)
 		if err != nil {
 			return nil, err
 		}
@@ -85,12 +85,12 @@ func (o CaptureOperands) At(source Capturable, written int) (Expr, error) {
 }
 
 // Check validates every operand before the engine writes annotations or walks.
-func (o CaptureOperands) Check(source Capturable, count int) error {
+func (o WrittenOperands) Check(source WrittenSyntax, count int) error {
 	if o.Count != count || count < 0 {
 		return fmt.Errorf("mismatched view literal arguments")
 	}
 	if o.Indexed {
-		if _, ok := source.(IndexedCapturable); !ok || o.Args != nil || o.Inline[0] != nil || o.Inline[1] != nil {
+		if _, ok := source.(IndexedWrittenSyntax); !ok || o.Args != nil || o.Inline[0] != nil || o.Inline[1] != nil {
 			return fmt.Errorf("invalid indexed capture storage")
 		}
 	}

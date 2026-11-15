@@ -220,13 +220,13 @@ func (e XMLMapping) Render() (expr.Rendering, error) {
 	r.Replay.Validate = e.Validate
 	return r, nil
 }
-func (e XMLMapping) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e XMLMapping) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Count: e.Operation.Arity(), Indexed: true}, true, nil
+	return expr.WrittenOperands{Count: e.Operation.Arity(), Indexed: true}, true, nil
 }
-func (e XMLMapping) CaptureOperand(written int) (expr.Expr, error) {
+func (e XMLMapping) WrittenOperand(written int) (expr.Expr, error) {
 	if written < 0 || written >= e.Operation.Arity() {
 		return nil, fmt.Errorf("invalid XML mapping capture")
 	}

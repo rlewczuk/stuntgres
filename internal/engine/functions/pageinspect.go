@@ -266,8 +266,8 @@ func (Pageinspect) IntrinsicVolatility() expr.Volatility { return expr.Volatile 
 func (Pageinspect) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (Pageinspect) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
 func (Pageinspect) LooksLikeFunction() bool              { return true }
-func (n Pageinspect) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{Args: n.Args, Count: len(n.Args)}, kind == expr.CaptureFunction, nil
+func (n Pageinspect) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{Args: n.Args, Count: len(n.Args)}, kind == expr.WrittenFunction, nil
 }
 func (n Pageinspect) SourceAllowed() (bool, bool) {
 	return true, n.Member == "brin_page_items" || n.Member == "brin_revmap_data" || n.Member == "bt_page_items" || n.Member == "gin_leafpage_items" || n.Member == "hash_page_items" || n.Member == "heap_page_items" || n.Member == "heap_page_item_attrs"

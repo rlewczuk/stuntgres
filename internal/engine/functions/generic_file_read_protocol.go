@@ -84,13 +84,13 @@ func (n GenericFileRead) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "GenericFileRead", Inputs: n.Children(), Form: expr.FormCall, Name: n.Kind.Name(), Args: args}, nil
 }
-func (n GenericFileRead) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n GenericFileRead) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Count: int(n.Arity), Indexed: true}, true, nil
+	return expr.WrittenOperands{Count: int(n.Arity), Indexed: true}, true, nil
 }
-func (n GenericFileRead) CaptureOperand(written int) (expr.Expr, error) {
+func (n GenericFileRead) WrittenOperand(written int) (expr.Expr, error) {
 	if written < 0 || written >= int(n.Arity) {
 		return nil, fmt.Errorf("stuntgres: invalid generic file read capture")
 	}

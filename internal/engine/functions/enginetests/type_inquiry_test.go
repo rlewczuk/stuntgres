@@ -62,7 +62,7 @@ func TestTypeDescribeProtocol(t *testing.T) {
 			if n.RoutineReference == nil || n.RoutineReference.RoutineOID() != tc.routine || n.ResultUsage().Type.ID() != tc.result || n.Properties().Volatility != expr.Stable || n.IntrinsicVolatility() != expr.Stable || n.PlanningFold() != expr.FoldNever || n.PreflightFold() != expr.PreflightChildren {
 				t.Fatal("selected declaration/protocol", n.Info)
 			}
-			capture, ok, err := n.Capture(expr.CaptureFunction)
+			capture, ok, err := n.Written(expr.WrittenFunction)
 			if err != nil || !ok || capture.Count != len(n.Args) || capture.Check(n, len(n.Args)) != nil {
 				t.Fatal("capture", capture, err)
 			}
@@ -71,7 +71,7 @@ func TestTypeDescribeProtocol(t *testing.T) {
 					t.Fatal("lost written child")
 				}
 			}
-			if _, ok, err := n.Capture(expr.CaptureOperator); err != nil || ok {
+			if _, ok, err := n.Written(expr.WrittenOperator); err != nil || ok {
 				t.Fatal("wrong syntax admitted", err)
 			}
 			rebuilt, err := n.Rebuild(n.Info, n.Children())

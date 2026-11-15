@@ -95,8 +95,8 @@ in [`expr`](../expr/README.md#node-protocol).
 - `Children` lists lexical operands. `Rebuild` validates child count and derived
   inputs without changing the receiver; wrappers preserve selected identity.
 - `Substitute` preserves provider/derived inputs instead of rebinding.
-- Capture explicitly implements `Capturable`; composite membership is not capture
-  admission. Hooks never evaluate, render, rebind or mutate during capture.
+- Written syntax explicitly implements `WrittenSyntax`; composite membership is
+  not syntax admission. Hooks never evaluate, render, rebind or mutate while reading it.
 - `SameGroup` compares semantic recipe identity, not presentation.
 - `ResultNullability` answers only from immutable recipe facts.
 - `Render` supplies a rendering descriptor; engine renderers own quoting, casts

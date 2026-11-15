@@ -87,14 +87,14 @@ func (n indexProperty) Render() (expr.Rendering, error) {
 	}
 	return spec, nil
 }
-func (n indexProperty) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n indexProperty) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return captureShape(n.Kind.count(), len(n.Args))
+	return writtenShape(n.Kind.count(), len(n.Args))
 }
-func (n indexProperty) CaptureOperand(written int) (expr.Expr, error) {
-	return captureAt(n.Args[:], n.Kind.count(), written)
+func (n indexProperty) WrittenOperand(written int) (expr.Expr, error) {
+	return writtenAt(n.Args[:], n.Kind.count(), written)
 }
 
 func (indexProperty) GroupProperties(children []expr.Expr) expr.Properties {

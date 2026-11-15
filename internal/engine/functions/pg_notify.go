@@ -193,15 +193,15 @@ func (n PgNotify) Render() (expr.Rendering, error) {
 	}, nil
 }
 
-func (n PgNotify) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n PgNotify) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return captureShape(2, 2)
+	return writtenShape(2, 2)
 }
 
-func (n PgNotify) CaptureOperand(written int) (expr.Expr, error) {
-	return captureAt(n.Args[:], 2, written)
+func (n PgNotify) WrittenOperand(written int) (expr.Expr, error) {
+	return writtenAt(n.Args[:], 2, written)
 }
 
 func (n PgNotify) ValidateStoredProvider() error { return n.Validate() }

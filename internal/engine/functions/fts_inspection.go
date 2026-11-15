@@ -206,13 +206,13 @@ func (e FTSInspection) Render() (expr.Rendering, error) {
 	r.Replay.Validate = e.Validate
 	return r, nil
 }
-func (e FTSInspection) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e FTSInspection) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Count: e.Count, Indexed: true}, true, nil
+	return expr.WrittenOperands{Count: e.Count, Indexed: true}, true, nil
 }
-func (e FTSInspection) CaptureOperand(i int) (expr.Expr, error) {
+func (e FTSInspection) WrittenOperand(i int) (expr.Expr, error) {
 	if i >= 0 && i < e.Count {
 		return e.Args[i], nil
 	}

@@ -36,11 +36,11 @@ func TestRelationStatisticsRecipeOwnership(t *testing.T) {
 	if r.Args[0] != second || n.Args[0] != first || r.Slots != n.Slots || r.Labels != n.Labels {
 		t.Fatal("rebuild lost immutable operands/formal mapping")
 	}
-	capture, ok, err := r.Capture(expr.CaptureFunction)
+	capture, ok, err := r.Written(expr.WrittenFunction)
 	if err != nil || !ok || capture.Count != 2 || !capture.Indexed {
 		t.Fatal(capture, ok, err)
 	}
-	if operand, err := r.CaptureOperand(0); err != nil || operand != second {
+	if operand, err := r.WrittenOperand(0); err != nil || operand != second {
 		t.Fatal(operand, err)
 	}
 	rendering, err := r.Render()

@@ -91,7 +91,7 @@ func TestInputValidityProtocols(t *testing.T) {
 		if !reflect.DeepEqual(n, rebuilt) || rebuilt.ResultUsage().Type != n.ResultUsage().Type || rebuilt.(functions.InputValidity).CallRoutineReference() != n.CallRoutineReference() {
 			t.Fatal("reconstruction changed ownership")
 		}
-		capture, ok, err := n.Capture(expr.CaptureFunction)
+		capture, ok, err := n.Written(expr.WrittenFunction)
 		if err != nil || !ok || capture.Count != 2 || capture.Inline != n.Args {
 			t.Fatal("capture lost written operands")
 		}
@@ -195,7 +195,7 @@ func TestInputValidityNamedEvaluationOrder(t *testing.T) {
 	if !reflect.DeepEqual(order, []int{1, 0}) || c.value != "oops" || c.target != "integer" {
 		t.Fatal("named calls must evaluate formals while retaining written children", order, c.value, c.target)
 	}
-	captured, _, _ := n.Capture(expr.CaptureFunction)
+	captured, _, _ := n.Written(expr.WrittenFunction)
 	if !reflect.DeepEqual(captured.Inline, n.Args) {
 		t.Fatal("capture reordered operand occurrences")
 	}

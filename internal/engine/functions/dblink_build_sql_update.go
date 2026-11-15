@@ -101,6 +101,6 @@ func (DblinkBuildSQLUpdate) SourceAllowed() (bool, bool)          { return true,
 func (DblinkBuildSQLUpdate) StrictNull() expr.Strict              { return expr.StrictAfterBare }
 func (DblinkBuildSQLUpdate) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
 func (DblinkBuildSQLUpdate) LooksLikeFunction() bool              { return true }
-func (n DblinkBuildSQLUpdate) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{Args: n.Args[:], Count: len(n.Args)}, kind == expr.CaptureFunction, nil
+func (n DblinkBuildSQLUpdate) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{Args: n.Args[:], Count: len(n.Args)}, kind == expr.WrittenFunction, nil
 }

@@ -273,13 +273,13 @@ func (e ftsConversion) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr
 	}
 	return true
 }
-func (e ftsConversion) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e ftsConversion) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Count: e.arity(), Indexed: true}, true, nil
+	return expr.WrittenOperands{Count: e.arity(), Indexed: true}, true, nil
 }
-func (e ftsConversion) CaptureOperand(i int) (expr.Expr, error) {
+func (e ftsConversion) WrittenOperand(i int) (expr.Expr, error) {
 	if i < 0 || i >= e.arity() {
 		return nil, fmt.Errorf("invalid text search conversion operand")
 	}

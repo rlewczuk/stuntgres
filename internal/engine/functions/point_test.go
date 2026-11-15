@@ -67,19 +67,19 @@ func TestPointProviderLifecycle(t *testing.T) {
 			if !function && rendering.Form != expr.FormInfix {
 				t.Fatal("infix replay", rendering)
 			}
-			kind := expr.CaptureOperator
+			kind := expr.WrittenOperator
 			if function {
-				kind = expr.CaptureFunction
+				kind = expr.WrittenFunction
 			}
-			capture, ok, err := n.Capture(kind)
+			capture, ok, err := n.Written(kind)
 			if err != nil || !ok || capture.Count != 2 {
 				t.Fatal("capture", capture, ok, err)
 			}
-			otherKind := expr.CaptureFunction
+			otherKind := expr.WrittenFunction
 			if function {
-				otherKind = expr.CaptureOperator
+				otherKind = expr.WrittenOperator
 			}
-			if _, ok, err := n.Capture(otherKind); err != nil || ok {
+			if _, ok, err := n.Written(otherKind); err != nil || ok {
 				t.Fatal("wrong capture", ok, err)
 			}
 			same := func(a, b expr.Expr) bool { return a.ResultUsage() == b.ResultUsage() }

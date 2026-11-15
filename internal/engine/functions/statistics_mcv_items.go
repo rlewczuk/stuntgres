@@ -123,12 +123,12 @@ func (n StatisticsMCVItems) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "StatisticsMCVItems", Inputs: n.Children(), Form: expr.FormCall, Name: "pg_mcv_list_items", Quote: expr.QuoteIdentifier, Args: []expr.RenderArg{{Expr: n.Arg}}, Replay: expr.Replay{RelationOnly: true, CatalogSnapshot: true, Validate: n.ValidateStoredProvider}}, nil
 }
-func (n StatisticsMCVItems) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n StatisticsMCVItems) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return captureShape(1, 1)
+	return writtenShape(1, 1)
 }
-func (n StatisticsMCVItems) CaptureOperand(written int) (expr.Expr, error) {
-	return captureAt(n.Children(), 1, written)
+func (n StatisticsMCVItems) WrittenOperand(written int) (expr.Expr, error) {
+	return writtenAt(n.Children(), 1, written)
 }

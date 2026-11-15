@@ -54,16 +54,16 @@ func TestFTSJSONLifecycle(t *testing.T) {
 				if err != nil || spec.Namespace != "pg_catalog" {
 					t.Fatal(spec, err)
 				}
-				capture, ok, err := node.Capture(expr.CaptureFunction)
+				capture, ok, err := node.Written(expr.WrittenFunction)
 				if err != nil || !ok || capture.Count != node.arity() {
 					t.Fatal(capture, ok, err)
 				}
 				for i := range node.arity() {
-					if got, err := node.CaptureOperand(i); err != nil || got != node.Args[i] {
+					if got, err := node.WrittenOperand(i); err != nil || got != node.Args[i] {
 						t.Fatal(got, err)
 					}
 				}
-				if _, err := node.CaptureOperand(node.arity()); err == nil {
+				if _, err := node.WrittenOperand(node.arity()); err == nil {
 					t.Fatal("out of range capture")
 				}
 				other := node

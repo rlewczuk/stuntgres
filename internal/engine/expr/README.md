@@ -79,15 +79,15 @@ that prologue. Other runtime capabilities still use executor forwarding.
   `case expr.Composite:`; explicit cases before it keep precedence (engine
   wrappers around protocol nodes such as installed extension routines, whose
   catalog identity is engine state).
-- **`Capturable`** (`capture.go`) explicitly admits a `CaptureKind` and supplies
-  immutable written operands. `CaptureOperands` borrows safe slice storage or
+- **`WrittenSyntax`** (`written.go`) explicitly admits a `WrittenKind` and supplies
+  immutable written operands. `WrittenOperands` borrows safe slice storage or
   two inline operands; fixed-array nodes use `Indexed: true` with the optional
-  `IndexedCapturable` accessor. `Check(source, count)` and `At(source, written)`
+  `IndexedWrittenSyntax` accessor. `Check(source, count)` and `At(source, written)`
   take the original boxed node and reject missing accessors, malformed counts or
   slots and nil operands before any engine map write; the descriptor retains no
-  source or callback. Composite membership alone never admits capture, and
-  capture never evaluates, renders, rebuilds or mutates. Identity keywords admit
-  `CaptureIdentity` with zero operands, ordinary calls `CaptureFunction`. The
+  source or callback. Composite membership alone never admits written syntax, and
+  reading it never evaluates, renders, rebuilds or mutates. Identity keywords admit
+  `WrittenIdentity` with zero operands, ordinary calls `WrittenFunction`. The
   engine owns structural paths, coercions, catalog identity and frames.
 
 ### Optional hooks

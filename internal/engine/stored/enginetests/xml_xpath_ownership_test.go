@@ -41,7 +41,7 @@ func TestXMLXPathFrozenOwnership(t *testing.T) {
 		}
 		backing := &node.Args[0]
 		generation := node.ResultUsage().Type
-		capture, ok, err := node.Capture(expr.CaptureFunction)
+		capture, ok, err := node.Written(expr.WrittenFunction)
 		if err != nil || !ok || capture.Count != arity {
 			t.Fatal(capture, err)
 		}

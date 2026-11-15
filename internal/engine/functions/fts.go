@@ -171,17 +171,17 @@ func (e FTS) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error)
 	return e.Rebuild(info, children)
 }
 func (FTS) ClosureTransparent() {}
-func (e FTS) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	want := expr.CaptureOperator
+func (e FTS) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	want := expr.WrittenOperator
 	if e.Function {
-		want = expr.CaptureFunction
+		want = expr.WrittenFunction
 	}
 	if kind != want {
-		return expr.CaptureOperands{}, false, nil
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Count: e.Plan.Operation().Arity(), Indexed: true}, true, nil
+	return expr.WrittenOperands{Count: e.Plan.Operation().Arity(), Indexed: true}, true, nil
 }
-func (e FTS) CaptureOperand(written int) (expr.Expr, error) {
+func (e FTS) WrittenOperand(written int) (expr.Expr, error) {
 	if written < 0 || written >= e.Plan.Operation().Arity() || e.Args[written] == nil {
 		return nil, fmt.Errorf("invalid FTS capture operand")
 	}

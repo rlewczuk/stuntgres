@@ -234,7 +234,7 @@ func TestRegLookupRelTypeProtocol(t *testing.T) {
 					t.Fatal("different lookup targets share a group")
 				}
 			}
-			capture, ok, err := n.Capture(expr.CaptureFunction)
+			capture, ok, err := n.Written(expr.WrittenFunction)
 			if err != nil || !ok || capture.Count != 1 || !reflect.DeepEqual(capture.Inline[0], n.Arg) || capture.Check(n, 1) != nil {
 				t.Fatal("one typed child capture", capture, err)
 			}

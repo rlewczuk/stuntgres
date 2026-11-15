@@ -124,11 +124,11 @@ func (e HstoreRecord) StrictNull() expr.Strict              { return expr.Strict
 func (e HstoreRecord) PreflightFold() expr.Preflight        { return expr.PreflightEvaluate }
 func (e HstoreRecord) LooksLikeFunction() bool              { return true }
 func (e HstoreRecord) ClosureTransparent()                  {}
-func (e HstoreRecord) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction && kind != expr.CaptureOperator {
-		return expr.CaptureOperands{}, false, nil
+func (e HstoreRecord) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction && kind != expr.WrittenOperator {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Inline: e.Args, Count: e.Arity()}, true, nil
+	return expr.WrittenOperands{Inline: e.Args, Count: e.Arity()}, true, nil
 }
 func (e HstoreRecord) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(HstoreRecord)

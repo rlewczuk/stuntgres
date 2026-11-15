@@ -112,11 +112,11 @@ func (e LtreePath) StrictNull() expr.Strict              { return expr.StrictAft
 func (e LtreePath) PreflightFold() expr.Preflight        { return expr.PreflightRegexNullOrEvaluate }
 func (e LtreePath) LooksLikeFunction() bool              { return true }
 func (e LtreePath) ClosureTransparent()                  {}
-func (e LtreePath) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction && kind != expr.CaptureOperator {
-		return expr.CaptureOperands{}, false, nil
+func (e LtreePath) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction && kind != expr.WrittenOperator {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Args: e.Children(), Count: e.Count}, true, nil
+	return expr.WrittenOperands{Args: e.Children(), Count: e.Count}, true, nil
 }
 func (e LtreePath) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(LtreePath)

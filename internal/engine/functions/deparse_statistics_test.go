@@ -49,11 +49,11 @@ func TestDeparseStatisticsProtocols(t *testing.T) {
 	if err != nil || !v.IsNull() || v.Type() != d[sqltype.Text] {
 		t.Fatal("strict TEXT NULL", v, err)
 	}
-	capture, admitted, err := n.Capture(expr.CaptureFunction)
+	capture, admitted, err := n.Written(expr.WrittenFunction)
 	if err != nil || !admitted || capture.Check(n, 1) != nil || !reflect.DeepEqual(capture.Args, n.Args) {
 		t.Fatal("written operand capture", capture, err)
 	}
-	if _, admitted, err := n.Capture(expr.CaptureOperator); err != nil || admitted {
+	if _, admitted, err := n.Written(expr.WrittenOperator); err != nil || admitted {
 		t.Fatal("operator capture")
 	}
 	rendered, err := n.Render()

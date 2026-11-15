@@ -128,16 +128,16 @@ func TestPGNotifyNodeProtocol(t *testing.T) {
 	if err != nil || rendered.Tree != "PgNotify" || rendered.Form != expr.FormCall || rendered.Name != "pg_notify" || len(rendered.Args) != 2 || rendered.Args[0].Expr != n.Args[0] || rendered.Args[1].Expr != n.Args[1] {
 		t.Fatal("render", rendered, err)
 	}
-	operands, ok, err := n.Capture(expr.CaptureFunction)
+	operands, ok, err := n.Written(expr.WrittenFunction)
 	if err != nil || !ok || operands.Check(n, 2) != nil {
 		t.Fatal("capture", operands, ok, err)
 	}
 	for i, want := range n.Args {
-		if got, err := n.CaptureOperand(i); err != nil || got != want {
+		if got, err := n.WrittenOperand(i); err != nil || got != want {
 			t.Fatal("capture operand", i, got, err)
 		}
 	}
-	if _, err := n.CaptureOperand(2); err == nil {
+	if _, err := n.WrittenOperand(2); err == nil {
 		t.Fatal("extra capture operand accepted")
 	}
 	same := func(a, b expr.Expr) bool { return a == b }

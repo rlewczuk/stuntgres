@@ -57,20 +57,20 @@ func TestReplicationOriginStateBindingProtocol(t *testing.T) {
 				t.Fatal("invented callable names")
 			}
 		}
-		capture, matched, err := next.Capture(expr.CaptureFunction)
+		capture, matched, err := next.Written(expr.WrittenFunction)
 		if err != nil || !matched || capture.Count != int(n.Arity) || !capture.Indexed {
 			t.Fatal(capture, err)
 		}
 		for j := range int(n.Arity) {
-			child, err := next.CaptureOperand(j)
+			child, err := next.WrittenOperand(j)
 			if err != nil || child != saved[j] {
 				t.Fatal("capture ownership", child, err)
 			}
 		}
-		if _, err := next.CaptureOperand(-1); err == nil {
+		if _, err := next.WrittenOperand(-1); err == nil {
 			t.Fatal("negative operand admitted")
 		}
-		if _, err := next.CaptureOperand(int(n.Arity)); err == nil {
+		if _, err := next.WrittenOperand(int(n.Arity)); err == nil {
 			t.Fatal("extra operand admitted")
 		}
 		if _, err := n.Rebuild(n.Info, nil); err == nil {
@@ -147,7 +147,7 @@ func TestReplicationOriginSessionBindingProtocol(t *testing.T) {
 		if err != nil || !reflect.DeepEqual(before, n) || !reflect.DeepEqual(rebuilt, n) {
 			t.Fatal("immutable reconstruction", rebuilt, err)
 		}
-		capture, matched, err := n.Capture(expr.CaptureFunction)
+		capture, matched, err := n.Written(expr.WrittenFunction)
 		if err != nil || !matched || capture.Count != int(n.Arity) || !capture.Indexed {
 			t.Fatal("capture", capture, err)
 		}
@@ -155,7 +155,7 @@ func TestReplicationOriginSessionBindingProtocol(t *testing.T) {
 		if err != nil || rendering.Name != originSessionProtocolName(i) || len(rendering.Args) != len(saved) {
 			t.Fatal("render", rendering, err)
 		}
-		if _, err := n.CaptureOperand(int(n.Arity)); err == nil {
+		if _, err := n.WrittenOperand(int(n.Arity)); err == nil {
 			t.Fatal("extra capture operand")
 		}
 		bad := n

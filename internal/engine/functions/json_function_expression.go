@@ -334,34 +334,34 @@ func (e JSONBElements) Substitute(info expr.Info, children []expr.Expr) (expr.Ex
 	return e, nil
 }
 
-func (e JSONKeys) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e JSONKeys) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
 	args := e.Children()
-	return expr.CaptureOperands{Args: args, Count: len(args)}, true, nil
+	return expr.WrittenOperands{Args: args, Count: len(args)}, true, nil
 }
 
-func (e JSONEach) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e JSONEach) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
 	args := e.Children()
-	return expr.CaptureOperands{Args: args, Count: len(args)}, true, nil
+	return expr.WrittenOperands{Args: args, Count: len(args)}, true, nil
 }
 
-func (e JSONElements) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e JSONElements) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
 	args := e.Children()
-	return expr.CaptureOperands{Args: args, Count: len(args)}, true, nil
+	return expr.WrittenOperands{Args: args, Count: len(args)}, true, nil
 }
 
-func (e JSONBElements) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e JSONBElements) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
 	args := e.Children()
-	return expr.CaptureOperands{Args: args, Count: len(args)}, true, nil
+	return expr.WrittenOperands{Args: args, Count: len(args)}, true, nil
 }

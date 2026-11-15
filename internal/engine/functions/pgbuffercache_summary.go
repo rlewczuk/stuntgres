@@ -106,7 +106,7 @@ func (PgBuffercacheAggregate) PlanningFold() expr.Fold              { return exp
 func (PgBuffercacheAggregate) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
 func (PgBuffercacheAggregate) StrictNull() expr.Strict              { return expr.StrictNone }
 func (PgBuffercacheAggregate) LooksLikeFunction() bool              { return true }
-func (PgBuffercacheAggregate) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{}, kind == expr.CaptureFunction, nil
+func (PgBuffercacheAggregate) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
 func (n PgBuffercacheAggregate) SourceAllowed() (bool, bool) { return true, n.Kind.Set() }

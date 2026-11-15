@@ -78,7 +78,7 @@ func TestHstoreRowsStoredReconstruction(t *testing.T) {
 				t.Fatal("reconstruction changed source ownership", err)
 			}
 		}
-		capture, ok, err := call.Capture(expr.CaptureFunction)
+		capture, ok, err := call.Written(expr.WrittenFunction)
 		if err != nil || !ok || capture.Count != 1 || !reflect.DeepEqual(capture.Args[0], call.Arg) {
 			t.Fatal("capture changed operand", err)
 		}

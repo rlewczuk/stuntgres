@@ -92,10 +92,10 @@ func (n StockFDWExpr) Render() (expr.Rendering, error) {
 	pieces = append(pieces, expr.TextPiece(")"))
 	return expr.Rendering{Tree: "StockFDW " + name, Inputs: n.Args, Form: expr.FormCall, Name: name, Quote: expr.QuoteVerbatim, Args: args, Replay: expr.Replay{Pieces: pieces}}, nil
 }
-func (n StockFDWExpr) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n StockFDWExpr) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Args: n.Args, Count: len(n.Args)}, true, n.ValidateStoredProvider()
+	return expr.WrittenOperands{Args: n.Args, Count: len(n.Args)}, true, n.ValidateStoredProvider()
 }
 func (StockFDWExpr) JumbleFields(s expr.StatementFields) { s.JumbleText("plan.StockFDWExpr") }

@@ -173,7 +173,7 @@ func (Pgvisibility) PlanningFold() expr.Fold              { return expr.FoldNeve
 func (Pgvisibility) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
 func (Pgvisibility) StrictNull() expr.Strict              { return expr.StrictNone }
 func (Pgvisibility) LooksLikeFunction() bool              { return true }
-func (n Pgvisibility) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{Args: n.Args, Count: len(n.Args)}, kind == expr.CaptureFunction, nil
+func (n Pgvisibility) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{Args: n.Args, Count: len(n.Args)}, kind == expr.WrittenFunction, nil
 }
 func (n Pgvisibility) SourceAllowed() (bool, bool) { return true, n.Kind.Set() }

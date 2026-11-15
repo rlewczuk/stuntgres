@@ -35,14 +35,14 @@ func (n CatalogForeignKeys) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "CatalogForeignKeys", Form: expr.FormCall, Name: "pg_get_catalog_foreign_keys", Replay: expr.Replay{CatalogSnapshot: true}}, nil
 }
-func (n CatalogUserName) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n CatalogUserName) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Count: 1, Inline: [2]expr.Expr{n.Arg}}, true, nil
+	return expr.WrittenOperands{Count: 1, Inline: [2]expr.Expr{n.Arg}}, true, nil
 }
-func (CatalogForeignKeys) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{}, kind == expr.CaptureFunction, nil
+func (CatalogForeignKeys) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
 func (n CatalogForeignKeys) Retag(info expr.Info, children []expr.Expr, changed bool, env expr.Retag) (expr.Expr, bool, error) {
 	if !changed {

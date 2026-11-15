@@ -44,7 +44,7 @@ func TestDblinkInsertCarrierReconstruction(t *testing.T) {
 	if len(children) != 5 {
 		t.Fatal("lost lexical operands")
 	}
-	capture, admitted, err := n.Capture(expr.CaptureFunction)
+	capture, admitted, err := n.Written(expr.WrittenFunction)
 	if err != nil || !admitted || capture.Count != 5 || !reflect.DeepEqual(capture.Args, children) {
 		t.Fatal("lost ordered capture operands", capture, admitted, err)
 	}

@@ -134,11 +134,11 @@ func (n CastRoutine) ValidateStoredProvider() error {
 func (n CastRoutine) IntrinsicVolatility() expr.Volatility { return n.Volatility }
 func (CastRoutine) LooksLikeFunction() bool                { return true }
 func (CastRoutine) ClosureTransparent()                    {}
-func (n CastRoutine) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n CastRoutine) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Args: n.Children(), Count: n.Count}, true, nil
+	return expr.WrittenOperands{Args: n.Children(), Count: n.Count}, true, nil
 }
 func (n CastRoutine) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, _ bool) bool {
 	o, ok := other.(CastRoutine)

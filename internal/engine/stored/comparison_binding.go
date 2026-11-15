@@ -127,7 +127,7 @@ func ComparisonBindingNamespace(view catalog.Read, node expr.Expr, visitProcedur
 		case plan.SQLRoutineExpr:
 			// Omitted defaults bind in the routine declaration, not this
 			// call's SQL. Keep full executable children for other walkers.
-			written, _, err := n.Capture(expr.CaptureFunction)
+			written, _, err := n.Written(expr.WrittenFunction)
 			if err != nil {
 				return err
 			}

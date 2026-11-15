@@ -40,13 +40,13 @@ func (n SequenceCall) Render() (expr.Rendering, error) {
 	return expr.Rendering{Tree: fmt.Sprintf("Sequence %s oid %d", n.Name, n.Ref.Address.ObjectID), Inputs: n.Args, Form: expr.FormCall, Name: n.Name, Quote: expr.QuoteOnRequest, Args: args}, nil
 }
 
-func (n SequenceCall) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n SequenceCall) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return captureShape(len(n.Args), len(n.Args))
+	return writtenShape(len(n.Args), len(n.Args))
 }
 
-func (n SequenceCall) CaptureOperand(written int) (expr.Expr, error) {
-	return captureAt(n.Args, len(n.Args), written)
+func (n SequenceCall) WrittenOperand(written int) (expr.Expr, error) {
+	return writtenAt(n.Args, len(n.Args), written)
 }

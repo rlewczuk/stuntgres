@@ -112,11 +112,11 @@ func TestMACOperationsProviderLifecycle(t *testing.T) {
 			if err != nil || rendering.Namespace != "pg_catalog" || rendering.Replay.Validate == nil || rendering.Replay.Validate() != nil {
 				t.Fatal(rendering, err)
 			}
-			capture, ok, err := n.Capture(expr.CaptureFunction)
+			capture, ok, err := n.Written(expr.WrittenFunction)
 			if err != nil || !ok || capture.Count != 1 || capture.Inline[0] != arg || capture.Inline[1] != nil {
 				t.Fatal(capture, ok, err)
 			}
-			if _, ok, err := n.Capture(expr.CaptureOperator); err != nil || ok {
+			if _, ok, err := n.Written(expr.WrittenOperator); err != nil || ok {
 				t.Fatal(ok, err)
 			}
 			same := func(a, b expr.Expr) bool { return a.ResultUsage() == b.ResultUsage() }

@@ -173,9 +173,9 @@ func (n Identity) Render() (expr.Rendering, error) {
 	}
 	return spec, nil
 }
-func (n Identity) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind == expr.CaptureIdentity && !n.OrdinaryCall || kind == expr.CaptureFunction && n.OrdinaryCall {
-		return expr.CaptureOperands{}, true, nil
+func (n Identity) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind == expr.WrittenIdentity && !n.OrdinaryCall || kind == expr.WrittenFunction && n.OrdinaryCall {
+		return expr.WrittenOperands{}, true, nil
 	}
-	return expr.CaptureOperands{}, false, nil
+	return expr.WrittenOperands{}, false, nil
 }

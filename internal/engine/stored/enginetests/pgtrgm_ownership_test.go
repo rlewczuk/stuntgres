@@ -101,8 +101,8 @@ func TestPgTrgmExpressionOwnership(t *testing.T) {
 				t.Fatal("reconstruction changed occurrence, declaration, formal, properties or ordered operands")
 			}
 		}
-		for _, kind := range []expr.CaptureKind{expr.CaptureFunction, expr.CaptureOperator} {
-			captured, ok, err := call.Capture(kind)
+		for _, kind := range []expr.WrittenKind{expr.WrittenFunction, expr.WrittenOperator} {
+			captured, ok, err := call.Written(kind)
 			if err != nil || !ok || captured.Count != len(call.Args) || !reflect.DeepEqual(captured.Args, call.Args) {
 				t.Fatal("capture lost ordered arguments", err)
 			}

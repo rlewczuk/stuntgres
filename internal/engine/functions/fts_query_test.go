@@ -46,17 +46,17 @@ func TestFTSQueryFunctionsProviderLifecycle(t *testing.T) {
 		if err != nil || spec.Namespace != "pg_catalog" || spec.Replay.Validate == nil || spec.Replay.Validate() != nil {
 			t.Fatal("render", err)
 		}
-		capture, ok, err := node.Capture(expr.CaptureFunction)
+		capture, ok, err := node.Written(expr.WrittenFunction)
 		if err != nil || !ok || capture.Check(node, op.Arity()) != nil {
 			t.Fatal("capture", err)
 		}
 		for i := range op.Arity() {
-			operand, err := node.CaptureOperand(i)
+			operand, err := node.WrittenOperand(i)
 			if err != nil || operand != args[i] {
 				t.Fatal("operand", err)
 			}
 		}
-		if _, err := node.CaptureOperand(op.Arity()); err == nil {
+		if _, err := node.WrittenOperand(op.Arity()); err == nil {
 			t.Fatal("capture overflow")
 		}
 		rebuilt, err := node.Rebuild(node.Info, node.Children())

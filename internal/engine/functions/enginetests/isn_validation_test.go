@@ -55,7 +55,7 @@ func TestIsnValidationExpression(t *testing.T) {
 			} else if value.Type() != n.Args[0].ResultUsage().Type || reflect.ValueOf(value).FieldByName("integer").Int()&1 != 0 {
 				t.Fatal("repair type/flag")
 			}
-			capture, ok, err := n.Capture(expr.CaptureFunction)
+			capture, ok, err := n.Written(expr.WrittenFunction)
 			if err != nil || !ok || capture.Check(n, 1) != nil {
 				t.Fatal("ordinary capture", err)
 			}

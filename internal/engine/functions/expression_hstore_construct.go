@@ -232,11 +232,11 @@ func (e HstoreConstruct) PreflightFold() expr.Preflight {
 }
 func (e HstoreConstruct) LooksLikeFunction() bool { return true }
 func (e HstoreConstruct) ClosureTransparent()     {}
-func (e HstoreConstruct) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction && kind != expr.CaptureOperator {
-		return expr.CaptureOperands{}, false, nil
+func (e HstoreConstruct) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction && kind != expr.WrittenOperator {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Inline: e.Args, Count: e.Arity()}, true, nil
+	return expr.WrittenOperands{Inline: e.Args, Count: e.Arity()}, true, nil
 }
 func (e HstoreConstruct) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(HstoreConstruct)

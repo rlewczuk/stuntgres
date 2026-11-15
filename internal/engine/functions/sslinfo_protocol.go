@@ -56,13 +56,13 @@ func (n SSLInfo) Render() (expr.Rendering, error) {
 	}
 	return rendering, nil
 }
-func (n SSLInfo) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
+func (n SSLInfo) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if err := n.Validate(); err != nil {
-		return expr.CaptureOperands{}, false, err
+		return expr.WrittenOperands{}, false, err
 	}
 	if n.Arg != nil {
-		return expr.CaptureOperands{Count: 1, Inline: [2]expr.Expr{n.Arg}}, kind == expr.CaptureFunction, nil
+		return expr.WrittenOperands{Count: 1, Inline: [2]expr.Expr{n.Arg}}, kind == expr.WrittenFunction, nil
 	}
-	return expr.CaptureOperands{}, kind == expr.CaptureFunction, nil
+	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
 func (n SSLInfo) ValidateStoredProvider() error { return n.Validate() }

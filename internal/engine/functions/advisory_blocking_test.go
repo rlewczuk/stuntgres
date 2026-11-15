@@ -68,7 +68,7 @@ func TestAdvisoryNodeProtocols(t *testing.T) {
 	if err != nil || substituted.ResultUsage() != info.Usage || substituted.(Advisory).Lifetime != n.Lifetime || n.ResultUsage() != types[sqltype.Bool].Usage() || n.Args[0] != a {
 		t.Fatal("mapped metadata/recipe", substituted, err)
 	}
-	operands, ok, err := n.Capture(expr.CaptureFunction)
+	operands, ok, err := n.Written(expr.WrittenFunction)
 	if err != nil || !ok || operands.Check(n, 2) != nil {
 		t.Fatal(operands, ok, err)
 	}
@@ -141,7 +141,7 @@ func TestBlockingInquiryNodeProtocols(t *testing.T) {
 	if err != nil || r.Tree != "BlockingInquiry 0" || r.Name != "pg_blocking_pids" || r.Args[0].Expr != a || r.Inputs[0] != a {
 		t.Fatal(r, err)
 	}
-	operands, ok, err := n.Capture(expr.CaptureFunction)
+	operands, ok, err := n.Written(expr.WrittenFunction)
 	if err != nil || !ok || operands.Check(n, 1) != nil {
 		t.Fatal(operands, ok, err)
 	}

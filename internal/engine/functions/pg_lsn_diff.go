@@ -126,9 +126,9 @@ func (e pglsnDiff) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bo
 }
 func (e pglsnDiff) LooksLikeFunction() bool { return true }
 func (e pglsnDiff) ClosureTransparent()     {}
-func (e pglsnDiff) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e pglsnDiff) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Inline: e.Args, Count: 2}, true, nil
+	return expr.WrittenOperands{Inline: e.Args, Count: 2}, true, nil
 }

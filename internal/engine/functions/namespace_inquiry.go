@@ -206,11 +206,11 @@ func (n NamespaceInquiry) Render() (expr.Rendering, error) {
 	}
 	return spec, nil
 }
-func (n NamespaceInquiry) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n NamespaceInquiry) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	operands := expr.CaptureOperands{}
+	operands := expr.WrittenOperands{}
 	if n.Arg != nil {
 		operands.Count = 1
 		operands.Inline[0] = n.Arg

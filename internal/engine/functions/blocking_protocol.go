@@ -45,9 +45,9 @@ func (n BlockingInquiry) Render() (expr.Rendering, error) {
 	return expr.Rendering{Tree: fmt.Sprintf("BlockingInquiry %d", n.Kind), Inputs: []expr.Expr{n.Arg}, Form: expr.FormCall, Name: n.Kind.Name(), Quote: expr.QuoteIdentifier, Args: []expr.RenderArg{{Expr: n.Arg}}}, nil
 }
 
-func (n BlockingInquiry) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n BlockingInquiry) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Count: 1, Inline: [2]expr.Expr{n.Arg}}, true, nil
+	return expr.WrittenOperands{Count: 1, Inline: [2]expr.Expr{n.Arg}}, true, nil
 }

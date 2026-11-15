@@ -46,7 +46,7 @@ func (n EventTriggerDDLCommands) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "EventTriggerDDLCommands", Form: expr.FormCall, Name: eventTriggerDDLCommandsName}, nil
 }
-func (EventTriggerDDLCommands) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{}, kind == expr.CaptureFunction, nil
+func (EventTriggerDDLCommands) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
 func (n EventTriggerDDLCommands) ValidateStoredProvider() error { return n.Validate() }

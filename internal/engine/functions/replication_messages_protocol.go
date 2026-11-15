@@ -58,13 +58,13 @@ func (n ReplicationMessages) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "ReplicationMessages", Inputs: n.Children(), Form: expr.FormCall, Name: n.Kind.Name(), Args: args}, nil
 }
-func (n ReplicationMessages) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
+func (n ReplicationMessages) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if err := n.Validate(); err != nil {
-		return expr.CaptureOperands{}, false, err
+		return expr.WrittenOperands{}, false, err
 	}
-	return expr.CaptureOperands{Count: int(n.Arity), Indexed: true}, kind == expr.CaptureFunction, nil
+	return expr.WrittenOperands{Count: int(n.Arity), Indexed: true}, kind == expr.WrittenFunction, nil
 }
-func (n ReplicationMessages) CaptureOperand(written int) (expr.Expr, error) {
+func (n ReplicationMessages) WrittenOperand(written int) (expr.Expr, error) {
 	if written < 0 || written >= int(n.Arity) || written >= 4 {
 		return nil, fmt.Errorf("stuntgres: invalid replication messages capture")
 	}

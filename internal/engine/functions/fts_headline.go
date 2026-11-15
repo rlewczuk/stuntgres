@@ -123,13 +123,13 @@ func (e FTSHeadline) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) 
 	}
 	return true
 }
-func (e FTSHeadline) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e FTSHeadline) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Count: e.Plan.Operation().Arity(), Indexed: true}, true, nil
+	return expr.WrittenOperands{Count: e.Plan.Operation().Arity(), Indexed: true}, true, nil
 }
-func (e FTSHeadline) CaptureOperand(written int) (expr.Expr, error) {
+func (e FTSHeadline) WrittenOperand(written int) (expr.Expr, error) {
 	if written < 0 || written >= e.Plan.Operation().Arity() || e.Args[written] == nil {
 		return nil, fmt.Errorf("invalid headline capture operand")
 	}

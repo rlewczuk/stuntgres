@@ -38,8 +38,8 @@ func (n RecoveryInfo) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "RecoveryInfo", Form: expr.FormCall, Name: n.Kind.Name()}, nil
 }
-func (RecoveryInfo) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{}, kind == expr.CaptureFunction, nil
+func (RecoveryInfo) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
 func (n RecoveryInfo) ValidateStoredProvider() error { return n.Validate() }
 
@@ -81,7 +81,7 @@ func (n WALResourceManagers) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "WALResourceManagers", Form: expr.FormCall, Name: "pg_get_wal_resource_managers"}, nil
 }
-func (WALResourceManagers) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{}, kind == expr.CaptureFunction, nil
+func (WALResourceManagers) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
 func (n WALResourceManagers) ValidateStoredProvider() error { return n.Validate() }

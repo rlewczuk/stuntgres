@@ -143,6 +143,6 @@ func (Pgsurgery) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (Pgsurgery) PreflightFold() expr.Preflight        { return expr.PreflightSimplify }
 func (Pgsurgery) StrictNull() expr.Strict              { return expr.StrictAfter }
 func (Pgsurgery) LooksLikeFunction() bool              { return true }
-func (n Pgsurgery) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{Args: n.Args, Count: len(n.Args)}, kind == expr.CaptureFunction, nil
+func (n Pgsurgery) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{Args: n.Args, Count: len(n.Args)}, kind == expr.WrittenFunction, nil
 }

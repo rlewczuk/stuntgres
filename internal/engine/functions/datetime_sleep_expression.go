@@ -324,9 +324,9 @@ func (x DatetimeSleep) Substitute(info expr.Info, children []expr.Expr) (expr.Ex
 	return x, nil
 }
 
-func (e DatetimeSleep) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e DatetimeSleep) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Inline: [2]expr.Expr{e.Arg}, Count: 1, CallImplicit: true}, true, nil
+	return expr.WrittenOperands{Inline: [2]expr.Expr{e.Arg}, Count: 1, CallImplicit: true}, true, nil
 }

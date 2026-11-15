@@ -123,7 +123,7 @@ func (n TriggerDepth) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "TriggerDepth", Form: expr.FormCall, Name: "pg_trigger_depth"}, nil
 }
-func (TriggerDepth) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{}, kind == expr.CaptureFunction, nil
+func (TriggerDepth) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil
 }
 func (n TriggerDepth) ValidateStoredProvider() error { return n.Validate() }

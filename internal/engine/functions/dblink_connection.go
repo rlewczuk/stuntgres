@@ -179,8 +179,8 @@ func (n DblinkConnection) StrictNull() expr.Strict {
 }
 func (DblinkConnection) PreflightFold() expr.Preflight { return expr.PreflightChildren }
 func (DblinkConnection) LooksLikeFunction() bool       { return true }
-func (n DblinkConnection) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	return expr.CaptureOperands{Args: n.Children(), Count: n.Count}, kind == expr.CaptureFunction, nil
+func (n DblinkConnection) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	return expr.WrittenOperands{Args: n.Children(), Count: n.Count}, kind == expr.WrittenFunction, nil
 }
 func (n DblinkConnection) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("functions.DblinkConnection")

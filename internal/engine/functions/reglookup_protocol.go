@@ -67,11 +67,11 @@ func (n RegLookup) Render() (expr.Rendering, error) {
 	return expr.Rendering{Tree: "RegLookup", Inputs: n.Children(), Form: expr.FormCall, Name: n.name(), Args: []expr.RenderArg{{Expr: n.Arg}}, Replay: expr.Replay{Validate: n.Validate}}, nil
 }
 
-func (n RegLookup) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n RegLookup) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Count: 1, Inline: [2]expr.Expr{n.Arg}}, true, nil
+	return expr.WrittenOperands{Count: 1, Inline: [2]expr.Expr{n.Arg}}, true, nil
 }
 
 func (n RegLookup) ValidateStoredProvider() error { return n.Validate() }

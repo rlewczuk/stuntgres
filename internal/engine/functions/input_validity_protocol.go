@@ -27,11 +27,11 @@ func (n InputValidity) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "InputValidity", Inputs: n.Children(), Form: expr.FormCall, Name: name, Args: []expr.RenderArg{{Expr: n.Args[0], Label: n.Labels[0]}, {Expr: n.Args[1], Label: n.Labels[1]}}}, nil
 }
-func (n InputValidity) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n InputValidity) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Count: 2, Inline: n.Args}, true, nil
+	return expr.WrittenOperands{Count: 2, Inline: n.Args}, true, nil
 }
 func (n InputValidity) ValidateStoredProvider() error { return n.Validate() }
 func (n InputValidity) Children() []expr.Expr         { return n.Args[:] }

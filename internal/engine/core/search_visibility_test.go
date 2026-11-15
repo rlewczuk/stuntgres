@@ -162,7 +162,7 @@ func TestVisibilityInquirySearchKindsAndPaths(t *testing.T) {
 			if _, err := n.Rebuild(n.Info, nil); err == nil {
 				t.Fatal("invalid rebuild arity accepted")
 			}
-			operands, ok, err := n.Capture(expr.CaptureFunction)
+			operands, ok, err := n.Written(expr.WrittenFunction)
 			if err != nil || !ok || operands.Count != 1 || !reflect.DeepEqual(operands.Inline[0], child) {
 				t.Fatal("capture operand authority", operands, ok, err)
 			}
@@ -174,7 +174,9 @@ func TestVisibilityInquirySearchKindsAndPaths(t *testing.T) {
 				func(n *functions.VisibilityInquiry) { n.Kind = 255 },
 				func(n *functions.VisibilityInquiry) { n.Arg = nil },
 				func(n *functions.VisibilityInquiry) { n.Usage = integer.Usage() },
-				func(n *functions.VisibilityInquiry) { n.Arg = plan.LiteralExpr{Info: expr.Info{Usage: integer.Usage()}} },
+				func(n *functions.VisibilityInquiry) {
+					n.Arg = plan.LiteralExpr{Info: expr.Info{Usage: integer.Usage()}}
+				},
 				func(n *functions.VisibilityInquiry) { n.Property.Volatility = expr.Immutable },
 			} {
 				bad := n

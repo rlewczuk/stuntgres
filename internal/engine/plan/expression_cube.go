@@ -128,14 +128,14 @@ func (e CubeComparisonExpr) Render() (expr.Rendering, error) {
 	return expr.Rendering{Tree: "CubeComparison " + name, Inputs: e.Args[:], Form: expr.FormCall, Name: name, Quote: expr.QuoteVerbatim, Args: args, Replay: expr.Replay{Pieces: pieces}}, nil
 }
 
-func (e CubeComparisonExpr) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e CubeComparisonExpr) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
 	if err := e.ValidateStoredProvider(); err != nil {
-		return expr.CaptureOperands{}, false, err
+		return expr.WrittenOperands{}, false, err
 	}
-	return expr.CaptureOperands{Inline: e.Args, Count: 2, SelectedImplicit: true}, true, nil
+	return expr.WrittenOperands{Inline: e.Args, Count: 2, SelectedImplicit: true}, true, nil
 }
 
 // InstalledCubeExpr retains procedure authority independently of type identity.

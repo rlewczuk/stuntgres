@@ -431,10 +431,10 @@ func (e Math) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error
 // ClosureTransparent implements expr.ClosureTransparent.
 func (e Math) ClosureTransparent() {}
 
-func (e Math) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e Math) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
 	args := e.Children()
-	return expr.CaptureOperands{Args: args, Count: len(args)}, true, nil
+	return expr.WrittenOperands{Args: args, Count: len(args)}, true, nil
 }

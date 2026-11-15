@@ -71,13 +71,13 @@ func (n ReplicationSlot) Render() (expr.Rendering, error) {
 	}
 	return expr.Rendering{Tree: "ReplicationSlot", Inputs: n.Children(), Form: expr.FormCall, Name: n.Kind.Name(), Args: args}, nil
 }
-func (n ReplicationSlot) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (n ReplicationSlot) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return expr.CaptureOperands{Count: int(n.Arity), Indexed: true}, true, nil
+	return expr.WrittenOperands{Count: int(n.Arity), Indexed: true}, true, nil
 }
-func (n ReplicationSlot) CaptureOperand(i int) (expr.Expr, error) {
+func (n ReplicationSlot) WrittenOperand(i int) (expr.Expr, error) {
 	if i < 0 || i >= int(n.Arity) {
 		return nil, fmt.Errorf("stuntgres: invalid slot capture")
 	}

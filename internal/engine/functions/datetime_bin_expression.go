@@ -189,13 +189,13 @@ func (e DatetimeBin) Substitute(info expr.Info, children []expr.Expr) (expr.Expr
 	return e, nil
 }
 
-func (e DatetimeBin) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e DatetimeBin) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return captureShape(len(e.Args), len(e.Args))
+	return writtenShape(len(e.Args), len(e.Args))
 }
 
-func (e DatetimeBin) CaptureOperand(written int) (expr.Expr, error) {
-	return captureAt(e.Args[:], len(e.Args), written)
+func (e DatetimeBin) WrittenOperand(written int) (expr.Expr, error) {
+	return writtenAt(e.Args[:], len(e.Args), written)
 }

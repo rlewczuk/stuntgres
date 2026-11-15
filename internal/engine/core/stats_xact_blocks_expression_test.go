@@ -56,14 +56,14 @@ func TestStatsXactBlocksExpression(t *testing.T) {
 			if err != nil || rendering.Name != kind.Name() || len(rendering.Args) != 1 || !reflect.DeepEqual(rendering.Args[0].Expr, original) {
 				t.Fatal("rendered operand ownership", rendering, err)
 			}
-			capture, accepted, err := node.Capture(expr.CaptureFunction)
+			capture, accepted, err := node.Written(expr.WrittenFunction)
 			if err != nil || !accepted || capture.Count != 1 || !capture.Indexed {
 				t.Fatal("capture", capture, err)
 			}
-			if child, err := node.CaptureOperand(0); err != nil || !reflect.DeepEqual(child, original) {
+			if child, err := node.WrittenOperand(0); err != nil || !reflect.DeepEqual(child, original) {
 				t.Fatal("captured child", child, err)
 			}
-			if _, err := node.CaptureOperand(1); err == nil {
+			if _, err := node.WrittenOperand(1); err == nil {
 				t.Fatal("invalid capture index admitted")
 			}
 			if node.ValidateStoredProvider() != nil {

@@ -125,8 +125,8 @@ func testHstoreSelectedStoredReconstruction(t *testing.T, family string) {
 					t.Fatal("reconstruction changed exact source occurrence, selected declaration, operand or properties")
 				}
 			}
-			for _, kind := range []expr.CaptureKind{expr.CaptureFunction, expr.CaptureOperator} {
-				captured, ok, err := call.Capture(kind)
+			for _, kind := range []expr.WrittenKind{expr.WrittenFunction, expr.WrittenOperator} {
+				captured, ok, err := call.Written(kind)
 				if err != nil || !ok || captured.Count != call.Arity() {
 					t.Fatal("capture changed ordered operand ownership", err)
 				}

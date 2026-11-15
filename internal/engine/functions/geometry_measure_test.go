@@ -122,7 +122,7 @@ func TestGeometryMeasureProviderLifecycle(t *testing.T) {
 			if err != nil || spec.Form != expr.FormCall || spec.Replay.Validate == nil || spec.Replay.Validate() != nil {
 				t.Fatal("typed replay", err)
 			}
-			captured, ok, err := n.Capture(expr.CaptureFunction)
+			captured, ok, err := n.Written(expr.WrittenFunction)
 			if err != nil || !ok || captured.Count != op.Arity() {
 				t.Fatal("capture", captured, err)
 			}
@@ -131,7 +131,7 @@ func TestGeometryMeasureProviderLifecycle(t *testing.T) {
 					t.Fatal("capture lost child", i)
 				}
 			}
-			if _, ok, _ := n.Capture(expr.CaptureOperator); ok {
+			if _, ok, _ := n.Written(expr.WrittenOperator); ok {
 				t.Fatal("operator capture admitted")
 			}
 			same := func(a, b expr.Expr) bool {

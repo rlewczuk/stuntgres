@@ -48,7 +48,7 @@ func TestBtreeGINCompoundBinding(t *testing.T) {
 	if err := original.ValidateStoredProvider(); err != nil {
 		t.Fatal(err)
 	}
-	operands, ok, err := original.Capture(expr.CaptureFunction)
+	operands, ok, err := original.Written(expr.WrittenFunction)
 	if err != nil || !ok || operands.Count != 2 || !operands.SelectedImplicit || operands.Inline[0] != original.Args[0] || operands.Inline[1] != original.Args[1] {
 		t.Fatal("callable capture lost exact original occurrences", operands, ok, err)
 	}

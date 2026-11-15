@@ -71,11 +71,11 @@ func TestCircleProviderLifecycle(t *testing.T) {
 		if !n.Function && rendering.Form != expr.FormInfix {
 			t.Fatal("operator replay", rendering)
 		}
-		kind := expr.CaptureOperator
+		kind := expr.WrittenOperator
 		if n.Function {
-			kind = expr.CaptureFunction
+			kind = expr.WrittenFunction
 		}
-		capture, ok, err := n.Capture(kind)
+		capture, ok, err := n.Written(kind)
 		if err != nil || !ok || capture.Count != op.Arity() {
 			t.Fatal(capture, ok, err)
 		}

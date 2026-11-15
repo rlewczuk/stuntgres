@@ -219,13 +219,13 @@ func (e DatetimeTrunc) Substitute(info expr.Info, children []expr.Expr) (expr.Ex
 	return e, nil
 }
 
-func (e DatetimeTrunc) Capture(kind expr.CaptureKind) (expr.CaptureOperands, bool, error) {
-	if kind != expr.CaptureFunction {
-		return expr.CaptureOperands{}, false, nil
+func (e DatetimeTrunc) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
+	if kind != expr.WrittenFunction {
+		return expr.WrittenOperands{}, false, nil
 	}
-	return captureShape(e.Count, len(e.Args))
+	return writtenShape(e.Count, len(e.Args))
 }
 
-func (e DatetimeTrunc) CaptureOperand(written int) (expr.Expr, error) {
-	return captureAt(e.Args[:], e.Count, written)
+func (e DatetimeTrunc) WrittenOperand(written int) (expr.Expr, error) {
+	return writtenAt(e.Args[:], e.Count, written)
 }

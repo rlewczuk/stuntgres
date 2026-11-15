@@ -72,8 +72,8 @@ func TestHstoreRecordExpressionProtocols(t *testing.T) {
 		if err != nil || spec.Name != call.Name || spec.Namespace != "public" || len(spec.Args) != call.Arity() || spec.Args[0].TransportType != pair.Usage() {
 			t.Fatal("effective replay usage", err)
 		}
-		for _, kind := range []expr.CaptureKind{expr.CaptureFunction, expr.CaptureOperator} {
-			capture, ok, err := call.Capture(kind)
+		for _, kind := range []expr.WrittenKind{expr.WrittenFunction, expr.WrittenOperator} {
+			capture, ok, err := call.Written(kind)
 			if err != nil || !ok || capture.Count != call.Arity() {
 				t.Fatal("capture", err)
 			}
