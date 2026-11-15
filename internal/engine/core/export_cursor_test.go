@@ -160,8 +160,8 @@ func SetCursorRoutineDependencies(x *sqlCursor, v []catalog.ExpressionDependency
 	x.routineDependencies = v
 }
 
-// SetCursorStage sets x.stage.
-func SetCursorStage(x *sqlCursor, v *exec.Stage) { x.stage = v }
+// SetCursorQueryStage sets x.queryStage.
+func SetCursorQueryStage(x *sqlCursor, v *exec.Stage) { x.queryStage = v }
 
 // SetCursorTx sets x.tx.
 func SetCursorTx(x *sqlCursor, v ids.TxRef) { x.tx = v }
@@ -206,7 +206,7 @@ type CursorFields struct {
 	Schema       []catalog.Column
 	Source       *exec.Source
 	State        exec.State
-	Stage        *exec.Stage
+	QueryStage   *exec.Stage
 	Authority    *exec.Authority
 	ForeignOwner *exec.ForeignScanOwner
 	Scroll       bool
@@ -214,11 +214,11 @@ type CursorFields struct {
 
 // NewCursor builds a sqlCursor from f.
 func NewCursor(f CursorFields) *sqlCursor {
-	return &sqlCursor{tx: f.Tx, ordinal: f.Ordinal, epoch: f.Epoch, hold: f.Hold, promoted: f.Promoted, pinned: f.Pinned, values: f.Values, count: f.Count, PreparedResource: PreparedResource{Root: f.Root}, schema: f.Schema, Source: f.Source, state: f.State, stage: f.Stage, authority: f.Authority, foreignOwner: f.ForeignOwner, scroll: f.Scroll}
+	return &sqlCursor{tx: f.Tx, ordinal: f.Ordinal, epoch: f.Epoch, hold: f.Hold, promoted: f.Promoted, pinned: f.Pinned, values: f.Values, count: f.Count, PreparedResource: PreparedResource{Root: f.Root}, schema: f.Schema, Source: f.Source, state: f.State, queryStage: f.QueryStage, authority: f.Authority, foreignOwner: f.ForeignOwner, scroll: f.Scroll}
 }
 
-// CursorStage returns x.stage.
-func CursorStage(x *sqlCursor) *exec.Stage { return x.stage }
+// CursorQueryStage returns x.queryStage.
+func CursorQueryStage(x *sqlCursor) *exec.Stage { return x.queryStage }
 
 // CursorExecutionState borrows the cursor's actual retained executor owner.
 func CursorExecutionState(c *sqlCursor) *exec.State { return &c.state }

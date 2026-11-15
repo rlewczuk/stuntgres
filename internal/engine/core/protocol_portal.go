@@ -682,7 +682,7 @@ func (p *protocolPortal) next(ctx context.Context, values []sqltype.Value) (pres
 }
 
 func (c *sqlCursor) nextProtocolRow(ctx context.Context, values []sqltype.Value) (bool, error) {
-	present, err := c.stage.ProjectOrdinal(ctx, int(c.OrdinalPosition), values)
+	present, err := c.queryStage.ProjectOrdinal(ctx, int(c.OrdinalPosition), values)
 	if present && err == nil {
 		c.OrdinalPosition++
 		c.Place, c.AtEnd = exec.CursorOn, false

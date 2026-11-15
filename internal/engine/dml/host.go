@@ -397,7 +397,7 @@ func (out *Outcome) finishSources(state *exec.State, err *error) {
 // A local FROM/USING stage can consume its producer's first required Close
 // error. Settle that error before the outer source owner finishes; a later
 // idempotent Close cannot recover it. An existing primary failure always wins.
-func (out *Outcome) finishStage(stage *exec.Stage, err *error) {
+func (out *Outcome) finishQueryStage(stage *exec.Stage, err *error) {
 	closeErr := stage.Close()
 	if *err == nil {
 		*err = closeErr

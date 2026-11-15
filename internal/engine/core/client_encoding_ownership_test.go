@@ -70,7 +70,7 @@ func TestClientEncodingOwnership(t *testing.T) {
 		t.Fatal(err)
 	}
 	producer := core.PortalProducer(portal)
-	if calls != 1 || producer == nil || producer.Root == nil || producer.Source == nil || core.CursorStage(producer) == nil {
+	if calls != 1 || producer == nil || producer.Root == nil || producer.Source == nil || core.CursorQueryStage(producer) == nil {
 		t.Fatal("no live producer at suspended frontier")
 	}
 	err := command(func(scope *core.StatementScope) error {
@@ -81,7 +81,7 @@ func TestClientEncodingOwnership(t *testing.T) {
 	if !errors.As(err, &diagnostic) || diagnostic.Code != "22P05" || calls != 1 || !bytes.Equal(retained, []byte{0xe9}) {
 		t.Fatal("conversion published a partial second datum or changed retained output", err, calls, retained)
 	}
-	if core.PortalProducer(portal) != nil || core.PortalRows(portal) != nil || core.PortalRow(portal) != nil || core.PortalScratch(portal) != nil || producer.Root != nil || producer.Source != nil || core.CursorStage(producer) != nil {
+	if core.PortalProducer(portal) != nil || core.PortalRows(portal) != nil || core.PortalRow(portal) != nil || core.PortalScratch(portal) != nil || producer.Root != nil || producer.Source != nil || core.CursorQueryStage(producer) != nil {
 		t.Fatal("conversion terminal retained actual producer graph/frame/buffers")
 	}
 	if core.PortalContext(portal).Source != query {

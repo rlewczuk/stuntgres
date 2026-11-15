@@ -11,12 +11,12 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/core/catalogrt"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
-	"stuntgres/internal/engine/enginetest"
 )
 
 func TestPGCursorsSource(t *testing.T) {
@@ -37,7 +37,7 @@ func TestPGCursorsSource(t *testing.T) {
 		return sqltype.Value{}, errors.New("metadata opened cursor producer")
 	})
 	source, err := catalogrt.CaptureRows(pgcatalog.Input{Context: context.Background(), Ref: ref, Source: d, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Cursors: core.PayloadOf(s).Cursors})}, capturePGCursors)
-	if err != nil || len(source.Anonymous) != 1 || calls != 0 || cursor.Place != exec.CursorBefore || core.CursorStage(cursor) != nil {
+	if err != nil || len(source.Anonymous) != 1 || calls != 0 || cursor.Place != exec.CursorBefore || core.CursorQueryStage(cursor) != nil {
 		t.Fatal("metadata demanded producer", source, err, calls)
 	}
 	row := source.Anonymous[0]

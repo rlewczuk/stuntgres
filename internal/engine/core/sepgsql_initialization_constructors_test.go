@@ -369,7 +369,7 @@ func TestSepgsqlSimulationInitializationCursorDetach(t *testing.T) {
 	}
 	detached()
 	value := reflect.ValueOf(cursor).Elem()
-	if !value.FieldByName("Source").IsNil() || !value.FieldByName("stage").IsNil() {
+	if !value.FieldByName("Source").IsNil() || !value.FieldByName("queryStage").IsNil() {
 		t.Fatal("hold promotion retained a live producer")
 	}
 	sepgsqlPhaseRows(t, e, op, "FETCH ALL FROM io_held", [][]driver.Value{{int64(2)}, {int64(3)}})

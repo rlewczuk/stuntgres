@@ -45,7 +45,7 @@ type sqlCursor struct {
 	recordShape         *sqltype.Descriptor // Lazy FETCH record descriptor, immutable after publication.
 	Source              *exec.Source
 	state               exec.State
-	stage               *exec.Stage
+	queryStage          *exec.Stage
 	authority           *exec.Authority
 	snap                snapshotState
 	foreignOwner        *exec.ForeignScanOwner
@@ -78,9 +78,9 @@ func (c *sqlCursor) releaseProducer(ctx context.Context) error {
 	}
 	c.CurrentSource, c.CurrentIndex = nil, 0
 	var failure error
-	if c.stage != nil {
-		failure = c.stage.Close()
-		c.stage = nil
+	if c.queryStage != nil {
+		failure = c.queryStage.Close()
+		c.queryStage = nil
 	}
 	if c.foreignOwner != nil {
 		if c.authority != nil && c.authority.Host != nil {
@@ -353,7 +353,7 @@ func (p sqlCursorProducer) Open() (*exec.Stage, error) {
 	if err := p.cursor.openProducer(p.scope); err != nil {
 		return nil, err
 	}
-	return p.cursor.stage, nil
+	return p.cursor.queryStage, nil
 }
 func (p sqlCursorProducer) Exhausted() error {
 	return p.scope.finishForeignOwner(p.cursor.foreignOwner, nil)
@@ -362,7 +362,7 @@ func (p sqlCursorProducer) Exhausted() error {
 // motionInput is the input of one motion admitted by s. A promoted cursor
 // reads its store and has no producer.
 func (c *sqlCursor) motionInput(s *StatementScope) exec.CursorInput {
-	in := exec.CursorInput{Stage: c.stage, Store: c.values, Count: c.count, Offset: c.storeOffset, Width: len(c.schema), Scroll: c.scroll}
+	in := exec.CursorInput{Stage: c.queryStage, Store: c.values, Count: c.count, Offset: c.storeOffset, Width: len(c.schema), Scroll: c.scroll}
 	if !c.promoted {
 		in.Producer = sqlCursorProducer{cursor: c, scope: s, ctx: s.ActivateRuntime(s.executionContext())}
 		if c.autoExp.frame != nil {
@@ -537,8 +537,8 @@ func (s *StatementScope) fetchCursorPortal(c *sqlCursor, fetch *parser.FetchCurs
 		return Result{}, err
 	}
 	// HOLD commit continues from the same live producer's next occurrence.
-	if c.stage != nil {
-		c.stage.Position = int(c.OrdinalPosition)
+	if c.queryStage != nil {
+		c.queryStage.Position = int(c.OrdinalPosition)
 	}
 	if rows != nil {
 		if err := s.captureSQLCursorOutput(rows, c.deparse.CommentCatalog); err != nil {

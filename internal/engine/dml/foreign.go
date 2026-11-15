@@ -330,7 +330,7 @@ func executeForeignRowMutation(h Host, m *fdw.Modification, b analyze.Binding, s
 		if err != nil {
 			return Outcome{}, err
 		}
-		defer outcome.finishStage(&stage, &err)
+		defer outcome.finishQueryStage(&stage, &err)
 		if err := stage.Drain(ctx); err != nil {
 			return Outcome{}, err
 		}

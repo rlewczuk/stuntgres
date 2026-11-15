@@ -132,7 +132,7 @@ func ExecuteUpdate(h Host, in UpdateInput) (outcome Outcome, err error) {
 		if err != nil {
 			return Outcome{}, err
 		}
-		defer outcome.finishStage(&stage, &err)
+		defer outcome.finishQueryStage(&stage, &err)
 		if err := stage.Drain(ctx); err != nil {
 			return Outcome{}, err
 		}

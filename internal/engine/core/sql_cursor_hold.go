@@ -161,7 +161,7 @@ func (s *StatementScope) authorizeSQLCursor(c *sqlCursor) error {
 }
 
 func (c *sqlCursor) openProducer(s *StatementScope) error {
-	if c.stage != nil {
+	if c.queryStage != nil {
 		return nil
 	}
 	c.authority.Expression = &exec.CursorExpressionData{Identity: s.Identity, StatementStart: s.statementStart}
@@ -174,7 +174,7 @@ func (c *sqlCursor) openProducer(s *StatementScope) error {
 	if err != nil {
 		return err
 	}
-	c.stage = &stage
+	c.queryStage = &stage
 	return nil
 }
 
@@ -253,7 +253,7 @@ func (s *StatementScope) materializeHeldCursor(c *sqlCursor) (err error) {
 			start := len(values)
 			values = slices.Grow(values, width)
 			values = values[:start+width]
-			present, pullErr := c.stage.Next(ctx, values[start:])
+			present, pullErr := c.queryStage.Next(ctx, values[start:])
 			if pullErr != nil {
 				return pullErr
 			}

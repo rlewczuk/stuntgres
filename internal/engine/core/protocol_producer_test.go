@@ -1,16 +1,16 @@
 package core_test
 
 import (
-	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/engine/core"
 	"context"
+	"stuntgres/internal/engine/core"
+	"stuntgres/internal/engine/ids"
 	"testing"
 
 	"stuntgres/internal/engine"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/sqltype"
-	"stuntgres/internal/engine/enginetest"
 )
 
 func TestProtocolPortalProducer(t *testing.T) {
@@ -25,7 +25,7 @@ func TestProtocolPortalProducer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cursor := core.NewCursor(core.CursorFields{Root: root, Source: source, State: state, Stage: &stage})
+	cursor := core.NewCursor(core.CursorFields{Root: root, Source: source, State: state, QueryStage: &stage})
 	p := core.NewProtocolPortal(core.PreparedDefinition{}, ids.TxRef{})
 	(*core.PortalProducerRef(p)) = cursor
 	p.Resource = &cursor.PreparedResource
@@ -72,7 +72,7 @@ func TestProtocolPortalProducer(t *testing.T) {
 	if err = core.PortalClose(p, context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if !stage.Closed || cursor.Root != nil || cursor.Source != nil || core.CursorStage(cursor) != nil || (*core.PortalProducerRef(p)) != nil {
+	if !stage.Closed || cursor.Root != nil || cursor.Source != nil || core.CursorQueryStage(cursor) != nil || (*core.PortalProducerRef(p)) != nil {
 		t.Fatal("terminal close retained producer")
 	}
 	if err = core.PortalClose(p, context.Background()); err != nil || calls != 4 {

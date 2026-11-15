@@ -76,7 +76,7 @@ func TestPLpgSQLCursorOwnership(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if s.Completed || core.ScopeSessionCompleted(s) || core.RoutineDemandLexical(core.ScopeSQLRoutineRef(s)) != outer || core.ScopeAuthority(s) != parentAuthority || core.CursorStage(cursor) != nil || core.CursorAuthority(cursor).Host != nil {
+		if s.Completed || core.ScopeSessionCompleted(s) || core.RoutineDemandLexical(core.ScopeSQLRoutineRef(s)) != outer || core.ScopeAuthority(s) != parentAuthority || core.CursorQueryStage(cursor) != nil || core.CursorAuthority(cursor).Host != nil {
 			t.Fatal("PL installation changed root flags/scratch or eagerly opened producer")
 		}
 		frame := &proc.PLFrame{Values: []sqltype.Value{seven}}
@@ -85,7 +85,7 @@ func TestPLpgSQLCursorOwnership(t *testing.T) {
 			t.Fatal("ordinary portal attached to frame lifetime")
 		}
 		calls := 0
-		core.SetCursorStage(cursor, &exec.Stage{Finish: func() error {
+		core.SetCursorQueryStage(cursor, &exec.Stage{Finish: func() error {
 			calls++
 			if !e.Mu.TryLock() {
 				t.Error("callback under engine lock")
@@ -237,7 +237,7 @@ func TestPLpgSQLCursorOwnership(t *testing.T) {
 		r := core.PayloadOf(s.Op.Session).Cursors
 		for _, end := range []string{"transaction", "session"} {
 			calls := 0
-			c := core.NewCursor(core.CursorFields{Tx: s.TxRef, Pinned: true, Stage: &exec.Stage{Finish: func() error { calls++; return nil }}})
+			c := core.NewCursor(core.CursorFields{Tx: s.TxRef, Pinned: true, QueryStage: &exec.Stage{Finish: func() error { calls++; return nil }}})
 			r.Entries["unit_detach"] = c
 			var err error
 			if end == "transaction" {

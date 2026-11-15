@@ -64,7 +64,7 @@ func TestSQLCursorDetachedBatchesAndLifetime(t *testing.T) {
 	}
 	cursor := core.PayloadOf(s).Cursors.Entries["c"]
 	pin, cell := cursor.Source.View, core.CursorAuthority(cursor)
-	if core.CursorStage(cursor) != nil || cell.Host != nil || cell.Expression != nil || pin.Load() == nil {
+	if core.CursorQueryStage(cursor) != nil || cell.Host != nil || cell.Expression != nil || pin.Load() == nil {
 		t.Fatal("DECLARE opens demand or loses capture")
 	}
 	first := cursorUnitBatch(t, s, "FETCH 1 FROM c", [][]driver.Value{{int64(1)}})
@@ -100,7 +100,7 @@ func TestSQLCursorZeroWidthAndForwardStates(t *testing.T) {
 	enginetest.SessionSQL(t, s, "DECLARE c NO SCROLL CURSOR FOR SELECT FROM unit_rows")
 	cursor := core.PayloadOf(s).Cursors.Entries["c"]
 	cursorUnitBatch(t, s, "FETCH FORWARD 0 FROM c", [][]driver.Value{})
-	if core.CursorStage(cursor) != nil || cursor.Place != exec.CursorBefore {
+	if core.CursorQueryStage(cursor) != nil || cursor.Place != exec.CursorBefore {
 		t.Fatal("zero starts demand")
 	}
 	cursorUnitBatch(t, s, "FETCH 1 FROM c", [][]driver.Value{{}})
@@ -265,8 +265,8 @@ func TestSQLCursorCancellationClearsAuthority(t *testing.T) {
 	enginetest.SessionSQL(t, s, "SAVEPOINT recover")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	original := core.CursorStage(cursor).Expressions[0]
-	core.CursorStage(cursor).Expressions = []expr.Expr{enginetest.QueryProbe(original.ResultUsage(), func(c *exec.Context) (sqltype.Value, error) { cancel(); return original.Eval(c) })}
+	original := core.CursorQueryStage(cursor).Expressions[0]
+	core.CursorQueryStage(cursor).Expressions = []expr.Expr{enginetest.QueryProbe(original.ResultUsage(), func(c *exec.Context) (sqltype.Value, error) { cancel(); return original.Eval(c) })}
 	result, err := cursorUnitExecute(t, s, ctx, "FETCH 1 FROM c")
 	if !errors.Is(err, context.Canceled) || result.Rows != nil || result.Count != 0 || core.CursorAuthority(cursor).Host != nil || cursor.Source != nil || cursor.Place != exec.CursorFailed {
 		t.Fatal(result, err, cursor)
@@ -320,7 +320,7 @@ func TestSQLCursorFirstDemandExpressionData(t *testing.T) {
 	enginetest.SessionSQL(t, s, "DECLARE c NO SCROLL CURSOR FOR SELECT statement_timestamp() AS stamp FROM unit_rows")
 	cursor := core.PayloadOf(s).Cursors.Entries["c"]
 	cursorUnitBatch(t, s, "FETCH 0 FROM c", [][]driver.Value{})
-	if core.CursorAuthority(cursor).Expression != nil || core.CursorStage(cursor) != nil {
+	if core.CursorAuthority(cursor).Expression != nil || core.CursorQueryStage(cursor) != nil {
 		t.Fatal("FETCH0 captures expression environment")
 	}
 	first := enginetest.SessionSQL(t, s, "FETCH 1 FROM c")
@@ -432,7 +432,7 @@ func TestSQLCursorCompletedPublicationBoundary(t *testing.T) {
 		enginetest.SessionSQL(t, s, "SAVEPOINT recover")
 		result := completed(t, s, "DECLARE c NO SCROLL CURSOR FOR SELECT i FROM unit_rows ORDER BY i")
 		cursor := core.PayloadOf(s).Cursors.Entries["c"]
-		if result.Count != 0 || result.Rows != nil || cursor == nil || core.CursorStage(cursor) != nil || core.CursorAuthority(cursor).Host != nil {
+		if result.Count != 0 || result.Rows != nil || cursor == nil || core.CursorQueryStage(cursor) != nil || core.CursorAuthority(cursor).Host != nil {
 			t.Fatal("completed DECLARE loses quiet installation", result, cursor)
 		}
 		cursorUnitBatch(t, s, "FETCH 1 FROM c", [][]driver.Value{{int64(1)}})

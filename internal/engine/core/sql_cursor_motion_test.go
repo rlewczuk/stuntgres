@@ -15,14 +15,14 @@ func TestSQLCursorScrollRetainedEOFAndMotion(t *testing.T) {
 	enginetest.SessionSQL(t, s, "DECLARE c SCROLL CURSOR FOR SELECT i FROM unit_rows ORDER BY i")
 	c := core.PayloadOf(s).Cursors.Entries["c"]
 	first := cursorUnitBatch(t, s, "FETCH ALL FROM c", [][]driver.Value{{int64(1)}, {int64(2)}, {int64(3)}})
-	stage := core.CursorStage(c)
+	stage := core.CursorQueryStage(c)
 	if stage == nil || stage.Closed || c.OrdinalPosition != 3 || !c.AtEnd || c.CurrentSource != nil {
 		t.Fatal("EOF destroys retained tree or keeps lineage", c)
 	}
 	cursorUnitBatch(t, s, "FETCH PRIOR FROM c", [][]driver.Value{{int64(3)}})
 	cursorUnitBatch(t, s, "FETCH ABSOLUTE 2 FROM c", [][]driver.Value{{int64(2)}})
 	result, err := cursorUnitExecute(t, s, context.Background(), "MOVE BACKWARD ALL FROM c")
-	if err != nil || result.Count != 1 || result.Rows != nil || c.Place != exec.CursorBefore || c.CurrentSource != nil || core.CursorStage(c) != stage || core.CursorAuthority(c).Host != nil {
+	if err != nil || result.Count != 1 || result.Rows != nil || c.Place != exec.CursorBefore || c.CurrentSource != nil || core.CursorQueryStage(c) != stage || core.CursorAuthority(c).Host != nil {
 		t.Fatal(result, err, c)
 	}
 	cursorUnitBatch(t, s, "FETCH NEXT FROM c", [][]driver.Value{{int64(1)}})
@@ -45,7 +45,7 @@ func TestSQLCursorScrollVirtualFrameIdentity(t *testing.T) {
 	c := core.PayloadOf(s).Cursors.Entries["c"]
 	cursorUnitBatch(t, s, "FETCH NEXT FROM c", [][]driver.Value{{int64(1), int64(3)}})
 	cursorUnitBatch(t, s, "FETCH ABSOLUTE 2 FROM c", [][]driver.Value{{int64(2), int64(4)}})
-	stage := core.CursorStage(c)
+	stage := core.CursorQueryStage(c)
 	if stage == nil || stage.Position != 2 || !stage.Retain || !core.CursorState(c).IdentityReads {
 		t.Fatal("motion and virtual frame retention did not compose", c)
 	}
@@ -54,7 +54,7 @@ func TestSQLCursorScrollVirtualFrameIdentity(t *testing.T) {
 	cursorUnitBatch(t, s, "FETCH PRIOR FROM c", [][]driver.Value{{int64(1), int64(3)}})
 	cursorUnitBatch(t, s, "FETCH ABSOLUTE 3 FROM c", [][]driver.Value{{int64(3), nil}})
 	cursorUnitBatch(t, s, "FETCH NEXT FROM c", [][]driver.Value{})
-	if core.CursorStage(c) != stage || stage.Closed || stage.Position != 3 || !c.AtEnd {
+	if core.CursorQueryStage(c) != stage || stage.Closed || stage.Position != 3 || !c.AtEnd {
 		t.Fatal("EOF lost retained frame or frontier", c)
 	}
 	// At EOF the sequential frontier is outside the permutation. Identity
@@ -78,14 +78,14 @@ func TestSQLCursorStoredViewFrontier(t *testing.T) {
 	enginetest.SessionSQL(t, s, "DECLARE c SCROLL CURSOR FOR SELECT i FROM unit_cached_view")
 	c := core.PayloadOf(s).Cursors.Entries["c"]
 	move := enginetest.SessionSQL(t, s, "MOVE NEXT FROM c")
-	source, stage := c.Source, core.CursorStage(c)
+	source, stage := c.Source, core.CursorQueryStage(c)
 	child := source.NestedStage
 	if move.Count != 1 || move.Rows != nil || child == nil || child.Position != 1 || source.FlatCount != 1 || len(source.Flat) != 1 {
 		t.Fatal("partial view demand did not retain exactly one occurrence", move, source, child)
 	}
 	captured := source.Flat[0]
 	enginetest.SessionSQL(t, s, "MOVE ABSOLUTE 0 FROM c")
-	if core.CursorStage(c) != stage || source.NestedStage != child || child.Position != 1 || source.FlatCount != 1 || len(source.Flat) != 1 || source.Flat[0] != captured {
+	if core.CursorQueryStage(c) != stage || source.NestedStage != child || child.Position != 1 || source.FlatCount != 1 || len(source.Flat) != 1 || source.Flat[0] != captured {
 		t.Fatal("position-only rewind invalidates capture or loses child frontier", source, child)
 	}
 	cursorUnitBatch(t, s, "FETCH ALL FROM c", [][]driver.Value{{int64(1)}, {int64(2)}, {int64(3)}})

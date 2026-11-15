@@ -27,7 +27,7 @@ func TestSQLCursorHoldReplacement(t *testing.T) {
 	values, schema := core.CursorValues(c), core.CursorSchema(c)
 	owned := append([]sqltype.Value(nil), values...)
 	epoch := core.CursorEpoch(c)
-	if len(values) != 2 || len(schema) != 1 || !core.CursorPromoted(c) || core.CursorTx(c) != (ids.TxRef{}) || c.Source != nil || core.CursorRoot(c) != nil || core.CursorAuthority(c) != nil || core.CursorStage(c) != nil || pin.Load() != nil || authority.Host != nil {
+	if len(values) != 2 || len(schema) != 1 || !core.CursorPromoted(c) || core.CursorTx(c) != (ids.TxRef{}) || c.Source != nil || core.CursorRoot(c) != nil || core.CursorAuthority(c) != nil || core.CursorQueryStage(c) != nil || pin.Load() != nil || authority.Host != nil {
 		t.Fatal("promotion retained producer authority or lost owned store")
 	}
 	if err := engine.Reset(t.Context(), e); err != nil {

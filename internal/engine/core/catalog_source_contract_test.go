@@ -401,7 +401,7 @@ func TestCatalogSourceRuntimeCapture(t *testing.T) {
 			}
 			if oid == pgcatalog.CursorsOID {
 				name, _ := source.Anonymous[0][0].Text()
-				if name != "producer_runtime" || cursor.Place != exec.CursorBefore || core.CursorStage(cursor) != nil {
+				if name != "producer_runtime" || cursor.Place != exec.CursorBefore || core.CursorQueryStage(cursor) != nil {
 					t.Fatal("metadata dispatch demanded or replaced cursor")
 				}
 			} else {

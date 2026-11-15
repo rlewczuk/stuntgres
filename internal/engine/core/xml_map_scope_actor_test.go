@@ -49,7 +49,7 @@ func (p *xmlScopePolls) observe(command *core.StatementScope, portal *core.Proto
 		state += fmt.Sprintf(" producer=%p", producer)
 		if producer != nil {
 			authority := core.CursorAuthority(producer)
-			state += fmt.Sprintf(" stage=%p authority=%p", core.CursorStage(producer), authority)
+			state += fmt.Sprintf(" stage=%p authority=%p", core.CursorQueryStage(producer), authority)
 			if authority != nil {
 				state += fmt.Sprintf(" host=%T live{%s}", authority.Host, xmlScopePollSnapshot(core.ScopeOf(authority.Host)))
 			}

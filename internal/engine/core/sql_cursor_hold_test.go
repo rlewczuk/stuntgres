@@ -24,7 +24,7 @@ func TestSQLCursorHoldOwner(t *testing.T) {
 	pin, cell, epoch := c.Source.View, core.CursorAuthority(c), core.CursorEpoch(c)
 	first := cursorUnitBatch(t, s, "FETCH 1 FROM h", [][]driver.Value{{int64(1)}})
 	enginetest.SessionSQL(t, s, "COMMIT")
-	if !core.CursorPromoted(c) || core.CursorTx(c) != (ids.TxRef{}) || core.CursorEpoch(c) != epoch || core.CursorRoot(c) != nil || c.Source != nil || core.CursorStage(c) != nil || core.CursorAuthority(c) != nil || core.CursorLeaves(c) != nil || core.CursorLocks(c) != nil || c.CurrentSource != nil || core.CursorState(c).Source != nil || core.CursorState(c).Parameters != nil || pin.Load() != nil || cell.Host != nil || cell.Expression != nil || core.CursorCount(c) != 2 || core.CursorStoreOffset(c) != 1 || c.OrdinalPosition != 1 {
+	if !core.CursorPromoted(c) || core.CursorTx(c) != (ids.TxRef{}) || core.CursorEpoch(c) != epoch || core.CursorRoot(c) != nil || c.Source != nil || core.CursorQueryStage(c) != nil || core.CursorAuthority(c) != nil || core.CursorLeaves(c) != nil || core.CursorLocks(c) != nil || c.CurrentSource != nil || core.CursorState(c).Source != nil || core.CursorState(c).Parameters != nil || pin.Load() != nil || cell.Host != nil || cell.Expression != nil || core.CursorCount(c) != 2 || core.CursorStoreOffset(c) != 1 || c.OrdinalPosition != 1 {
 		t.Fatal("export retains producer or loses owned remainder", c, cell)
 	}
 	if core.CursorCatalog(c).State() != nil || !reflect.DeepEqual(first.Rows.Schema(), core.CursorSchema(c)) {
@@ -121,7 +121,7 @@ func TestSQLCursorHoldDemand(t *testing.T) {
 		enginetest.SessionSQL(t, s, "DECLARE h NO SCROLL CURSOR WITH HOLD FOR SELECT i FROM unit_rows ORDER BY i")
 		c := core.PayloadOf(s).Cursors.Entries["h"]
 		move := enginetest.SessionSQL(t, s, "MOVE 2 FROM h")
-		if move.Rows != nil || move.Count != 2 || core.CursorStage(c).Position != 2 || c.OrdinalPosition != 2 {
+		if move.Rows != nil || move.Count != 2 || core.CursorQueryStage(c).Position != 2 || c.OrdinalPosition != 2 {
 			t.Fatal("live MOVE and producer drain position diverge", move, c)
 		}
 		enginetest.SessionSQL(t, s, "COMMIT")
@@ -154,7 +154,7 @@ func TestSQLCursorScrollHoldOwner(t *testing.T) {
 			}
 			ordinal, position, end := c.OrdinalPosition, c.Place, c.AtEnd
 			enginetest.SessionSQL(t, s, "COMMIT")
-			if calls != min(fetched, 3)+3 || !core.CursorPromoted(c) || core.CursorCount(c) != 3 || core.CursorStoreOffset(c) != 0 || c.OrdinalPosition != ordinal || c.Place != position || c.AtEnd != end || core.CursorStage(c) != nil || core.CursorRoot(c) != nil || c.Source != nil || core.CursorAuthority(c) != nil || pin.Load() != nil || cell.Host != nil || cell.Expression != nil {
+			if calls != min(fetched, 3)+3 || !core.CursorPromoted(c) || core.CursorCount(c) != 3 || core.CursorStoreOffset(c) != 0 || c.OrdinalPosition != ordinal || c.Place != position || c.AtEnd != end || core.CursorQueryStage(c) != nil || core.CursorRoot(c) != nil || c.Source != nil || core.CursorAuthority(c) != nil || pin.Load() != nil || cell.Host != nil || cell.Expression != nil {
 				t.Fatal("SCROLL promotion loses position/full store or retains producer", calls, c)
 			}
 			enginetest.SessionSQL(t, s, "MOVE FORWARD ALL FROM h")

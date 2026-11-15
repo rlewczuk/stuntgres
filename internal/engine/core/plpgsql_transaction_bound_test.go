@@ -39,7 +39,7 @@ func (h *transactionBoundHost) Transaction(in proc.PLInstruction) error {
 	position := c.OrdinalPosition
 	if h.cursor == nil {
 		h.cursor = c
-		if core.CursorPromoted(c) || core.CursorStage(c) == nil || c.Source == nil {
+		if core.CursorPromoted(c) || core.CursorQueryStage(c) == nil || c.Source == nil {
 			h.t.Fatal("first boundary lacks live transaction source")
 		}
 	}
@@ -47,7 +47,7 @@ func (h *transactionBoundHost) Transaction(in proc.PLInstruction) error {
 		return err
 	}
 	values := core.CursorValues(c)
-	if !core.CursorPinned(c) || !core.CursorPromoted(c) || c.OrdinalPosition != position || core.CursorStage(c) != nil || c.Source != nil || core.CursorRoot(c) != nil || core.CursorAuthority(c) != nil || core.CursorTx(c) != (ids.TxRef{}) || len(values) != core.CursorCount(c)*len(core.CursorSchema(c)) || len(values) == 0 {
+	if !core.CursorPinned(c) || !core.CursorPromoted(c) || c.OrdinalPosition != position || core.CursorQueryStage(c) != nil || c.Source != nil || core.CursorRoot(c) != nil || core.CursorAuthority(c) != nil || core.CursorTx(c) != (ids.TxRef{}) || len(values) != core.CursorCount(c)*len(core.CursorSchema(c)) || len(values) == 0 {
 		h.t.Fatal("promotion changed position or retained producer authority")
 	}
 	if h.backing == nil {
@@ -74,7 +74,7 @@ func transactionBoundOwnership(t *testing.T) {
 				t.Fatal("bound loop did not finish over its held source", flow, err)
 			}
 			c := host.cursor
-			if c == nil || core.CursorPinned(c) || core.CursorStage(c) != nil || c.Source != nil || core.CursorValues(c) != nil || core.PayloadOf(s.Op.Session).Cursors.Entries[host.name] != nil {
+			if c == nil || core.CursorPinned(c) || core.CursorQueryStage(c) != nil || c.Source != nil || core.CursorValues(c) != nil || core.PayloadOf(s.Op.Session).Cursors.Entries[host.name] != nil {
 				t.Fatal("loop exit retained held storage/portal")
 			}
 		})
@@ -108,7 +108,7 @@ func transactionBoundCleanup(t *testing.T) {
 				t.Fatal(err)
 			}
 			c := host.cursor
-			if host.visits != 1 || c == nil || core.CursorPinned(c) || core.CursorStage(c) != nil || c.Source != nil || core.CursorValues(c) != nil || core.PayloadOf(s.Op.Session).Cursors.Entries[host.name] != nil || len(run.Frame.Scopes) != 0 {
+			if host.visits != 1 || c == nil || core.CursorPinned(c) || core.CursorQueryStage(c) != nil || c.Source != nil || core.CursorValues(c) != nil || core.PayloadOf(s.Op.Session).Cursors.Entries[host.name] != nil || len(run.Frame.Scopes) != 0 {
 				t.Fatal("nonlocal exit retained loop state")
 			}
 			_ = s.Finish(err)

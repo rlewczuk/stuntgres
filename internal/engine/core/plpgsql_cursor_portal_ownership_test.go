@@ -132,7 +132,7 @@ func TestPLpgSQLCursorPortalOwnership(t *testing.T) {
 		c := cursorPromotedUnit(t, s, "pinned", "i", 7)
 		core.SetCursorPinned(c, true)
 		calls := 0
-		core.SetCursorStage(c, &exec.Stage{Finish: func() error {
+		core.SetCursorQueryStage(c, &exec.Stage{Finish: func() error {
 			calls++
 			if core.CursorPinned(c) || core.PayloadOf(s.Op.Session).Cursors.Entries["pinned"] != nil {
 				t.Error("cleanup before unpin/detach")

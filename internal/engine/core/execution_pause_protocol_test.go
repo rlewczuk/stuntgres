@@ -168,7 +168,7 @@ func TestExecutionPauseProtocolCursor(t *testing.T) {
 		}
 	}
 	command(func(scope *core.StatementScope) error { return scope.CloseProtocolPortal("pause_portal") })
-	if producer.Root != nil || producer.Source != nil || core.CursorStage(producer) != nil {
+	if producer.Root != nil || producer.Source != nil || core.CursorQueryStage(producer) != nil {
 		t.Fatal("terminal portal close retained producer graph")
 	}
 
@@ -189,7 +189,7 @@ func TestExecutionPauseProtocolCursor(t *testing.T) {
 	if !errors.Is(out.err, context.Canceled) || out.execution.Count != 0 || len(out.rows) != 0 {
 		t.Fatal("canceled retained Execute published output", out)
 	}
-	if core.PortalProducer(canceledPortal) != nil || canceledProducer.Root != nil || canceledProducer.Source != nil || core.CursorStage(canceledProducer) != nil {
+	if core.PortalProducer(canceledPortal) != nil || canceledProducer.Root != nil || canceledProducer.Source != nil || core.CursorQueryStage(canceledProducer) != nil {
 		t.Fatal("failed Execute retained its actual producer")
 	}
 }

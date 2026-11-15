@@ -1,13 +1,14 @@
 package core_test
 
 import (
-	"stuntgres/internal/engine/core"
 	"context"
 	"errors"
+	"stuntgres/internal/engine/core"
 	"testing"
 
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/analyze"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
@@ -16,7 +17,6 @@ import (
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
-	"stuntgres/internal/engine/enginetest"
 )
 
 type protocolDisposalProbe struct {
@@ -136,7 +136,7 @@ func TestProtocolSimplePlanningBounds(t *testing.T) {
 			t.Fatal(err)
 		}
 		p := core.NewProtocolPortal(core.PreparedDefinition{}, ids.TxRef{})
-		(*core.PortalProducerRef(p)) = core.NewCursor(core.CursorFields{Root: root, Source: source, State: state, Stage: &stage})
+		(*core.PortalProducerRef(p)) = core.NewCursor(core.CursorFields{Root: root, Source: source, State: state, QueryStage: &stage})
 		p.Resource = &(*core.PortalProducerRef(p)).PreparedResource
 		p.Resource.Closer = p
 		defer core.PortalClose(p, context.Background())

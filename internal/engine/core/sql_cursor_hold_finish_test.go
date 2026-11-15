@@ -234,7 +234,7 @@ func TestSQLCursorHoldCancellation(t *testing.T) {
 			cancel()
 			enginetest.LockAwait(t, done, context.Canceled)
 			joined = true
-			if core.CursorPromoted(c) || core.CursorValues(c) != nil || c.Source != nil || core.CursorStage(c) != nil || pin.Load() != nil || cell.Host != nil || core.PayloadOf(s).Cursors.Entries["h"] != nil || s.Transactions.Ticket != nil || s.Transactions.State != session.TxIdle {
+			if core.CursorPromoted(c) || core.CursorValues(c) != nil || c.Source != nil || core.CursorQueryStage(c) != nil || pin.Load() != nil || cell.Host != nil || core.PayloadOf(s).Cursors.Entries["h"] != nil || s.Transactions.Ticket != nil || s.Transactions.State != session.TxIdle {
 				t.Fatal("canceled commit retains partial store/producer/admission")
 			}
 			s.Mu.Lock()
