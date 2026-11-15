@@ -175,7 +175,7 @@ func (w *WriteStage) deleteForeignAction(ref ids.ObjectRef, old storage.RowVersi
 	if !s.foreignActionsOrZero().Admissions[ref.Address].Writable {
 		return errors.New("stuntgres: read-only internal action admission")
 	}
-	if !s.worked || s.Owner.State == session.TxIdle || s.Owner.State == session.TxAborted {
+	if !s.outcome.worked || s.Owner.State == session.TxIdle || s.Owner.State == session.TxAborted {
 		return errors.New("stuntgres: inactive internal action stage")
 	}
 	childStorage := s.foreignActionsOrZero().Admissions[ref.Address].Storage

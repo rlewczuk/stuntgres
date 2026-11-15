@@ -19,7 +19,7 @@ func (s *StatementScope) AcquireDataView(ref ids.ObjectRef) (*visibility.View, e
 	}
 	s.Owner.Mu.Lock()
 	defer s.Owner.Mu.Unlock()
-	if !s.worked || s.Owner.State == session.TxIdle || s.Owner.State == session.TxAborted {
+	if !s.outcome.worked || s.Owner.State == session.TxIdle || s.Owner.State == session.TxAborted {
 		return nil, errors.New("stuntgres: inactive data view scope")
 	}
 	e := s.Engine()

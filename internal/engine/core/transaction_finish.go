@@ -25,11 +25,11 @@ func (s *StatementScope) Finish(err error) (result error) {
 	defer s.endIndexProgress(s.indexProgress)
 	defer s.analyzeProgress.End()
 	if s.Finished {
-		return s.result
+		return s.outcome.result
 	}
 	defer func() { s.finishStatementStats(result == nil) }()
 	defer func() {
-		if result != nil && s.topLevel {
+		if result != nil && s.outcome.topLevel {
 			s.releaseSlotsAfterError()
 		}
 	}()
@@ -99,9 +99,9 @@ func (s *StatementScope) Finish(err error) (result error) {
 	// ERROR recovery stops the budget before rollback/root cleanup. Restoring
 	// a positive setting below is not an explicit assignment and cannot rearm it.
 	if err != nil {
-		s.Op.Session.FinishScopeTimeout(&s.lease, s.Op, s.message, s.TxRef, true)
+		s.Op.Session.FinishScopeTimeout(&s.lease, s.Op, s.outcome.message, s.TxRef, true)
 	}
-	if s.controlOutcome == controlExecuted || (s.controlOutcome == controlDescribed && err == nil) {
+	if s.outcome.control == controlExecuted || (s.outcome.control == controlDescribed && err == nil) {
 		// A control has no stage/view. In particular, do not advance or recheck
 		if s.ReplacementRead {
 			s.Engine().ReplacementMu.RUnlock()
@@ -115,10 +115,10 @@ func (s *StatementScope) Finish(err error) (result error) {
 		s.Owner.Mu.Unlock()
 		// the new incarnation installed by CHAIN after its linearization.
 		s.Finished = true
-		s.result = err
-		s.Op.Session.FinishScopeTimeout(&s.lease, s.Op, s.message, s.TxRef, err != nil)
+		s.outcome.result = err
+		s.Op.Session.FinishScopeTimeout(&s.lease, s.Op, s.outcome.message, s.TxRef, err != nil)
 		s.releaseCopyReservation()
-		if !s.message {
+		if !s.outcome.message {
 			statsIdle(s.Op.Session, false)
 			s.Owner.Admission.Unlock()
 		}
@@ -139,10 +139,10 @@ func (s *StatementScope) Finish(err error) (result error) {
 	// Parsing can fail before classification; admitted failures still abort
 	// explicit work. Completed row/catalog/session utilities have already passed
 	// their installation preflight; later cancellation cannot retract success.
-	if err == nil && s.worked && (!s.Completed || s.Catalog != nil) {
+	if err == nil && s.outcome.worked && (!s.Completed || s.Catalog != nil) {
 		err = e.validateOperation(s.Op)
 	}
-	if err == nil && s.worked && s.Catalog != nil {
+	if err == nil && s.outcome.worked && s.Catalog != nil {
 		t.Mu.Unlock()
 		e.Mu.Lock()
 		err = s.AcquireJournalRoleDependenciesRelock(s.Catalog)
@@ -151,12 +151,12 @@ func (s *StatementScope) Finish(err error) (result error) {
 	}
 	// Implicit HOLD declaration installation is not its external completion:
 	// unfetched targets must settle before publication and ON COMMIT actions.
-	if err == nil && s.worked && t.State == session.TxImplicit && !t.RetainsTransaction() {
+	if err == nil && s.outcome.worked && t.State == session.TxImplicit && !t.RetainsTransaction() {
 		t.Mu.Unlock()
 		err = s.materializeHeldCursors()
 		t.Mu.Lock()
 	}
-	if err == nil && s.worked {
+	if err == nil && s.outcome.worked {
 		t.Mu.Unlock()
 		err = s.completeCommandEffects(t.State == session.TxImplicit && !t.RetainsTransaction(), false)
 		if err == nil && t.State == session.TxImplicit && !t.RetainsTransaction() {
@@ -178,11 +178,11 @@ func (s *StatementScope) Finish(err error) (result error) {
 		s.endCopyProgress(progress)
 		progress = nil
 	}
-	if err == nil && s.worked {
+	if err == nil && s.outcome.worked {
 		err = s.captureSepgsqlObservations()
 	}
 	t.Mu.Lock()
-	if err == nil && s.worked {
+	if err == nil && s.outcome.worked {
 		catalog := t.Catalog
 		if s.Catalog != nil {
 			catalog = s.Catalog
@@ -233,7 +233,7 @@ func (s *StatementScope) Finish(err error) (result error) {
 		}
 	}
 	if err != nil {
-		s.Op.Session.FinishScopeTimeout(&s.lease, s.Op, s.message, s.TxRef, true)
+		s.Op.Session.FinishScopeTimeout(&s.lease, s.Op, s.outcome.message, s.TxRef, true)
 	}
 	if err != nil {
 		if !published {
@@ -246,8 +246,8 @@ func (s *StatementScope) Finish(err error) (result error) {
 		t.Stats.Take(&s.Stage.Stats)
 	}
 	var diagnostic *sqlstate.Error
-	admittedFailure := s.worked || errors.As(err, &diagnostic) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
-	if err != nil && s.statsIdleCommand && t.State == session.TxIdle && s.TxRef == (ids.TxRef{}) && s.Op.SQLAvailable {
+	admittedFailure := s.outcome.worked || errors.As(err, &diagnostic) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
+	if err != nil && s.outcome.statsIdle && t.State == session.TxIdle && s.TxRef == (ids.TxRef{}) && s.Op.SQLAvailable {
 		s.statsControlOutcome(false)
 	}
 	var endedTicket *lock.Ticket
@@ -300,8 +300,8 @@ func (s *StatementScope) Finish(err error) (result error) {
 	s.ActiveMutation = 0
 	s.cteInvocation = nil
 	s.Finished = true
-	s.Op.Session.FinishScopeTimeout(&s.lease, s.Op, s.message, s.TxRef, err != nil)
-	s.result = err
+	s.Op.Session.FinishScopeTimeout(&s.lease, s.Op, s.outcome.message, s.TxRef, err != nil)
+	s.outcome.result = err
 	finishNotificationBoundary(t)
 	t.Mu.Unlock()
 	if s.ReplacementRead {
@@ -314,13 +314,13 @@ func (s *StatementScope) Finish(err error) (result error) {
 	if err == nil && !published && postgresPrivateChanged {
 		err = s.invalidatePostgresPrivate()
 	}
-	s.result = err
+	s.outcome.result = err
 	if err == nil {
 		copyState.Success(s.Op)
 	}
 	e.EndLockOwner(endedTicket)
 	s.releaseCopyReservation()
-	if !s.message {
+	if !s.outcome.message {
 		statsIdle(s.Op.Session, false)
 		t.Admission.Unlock()
 	}

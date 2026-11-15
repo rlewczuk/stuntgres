@@ -53,8 +53,8 @@ func ScopeLease(x *StatementScope) session.StatementLease { return x.lease }
 // ScopeLeaseRef returns &x.lease.
 func ScopeLeaseRef(x *StatementScope) *session.StatementLease { return &x.lease }
 
-// ScopeMessage returns x.message.
-func ScopeMessage(x *StatementScope) bool { return x.message }
+// ScopeMessage returns x.outcome.message.
+func ScopeMessage(x *StatementScope) bool { return x.outcome.message }
 
 // ScopeMultiEvents returns x.multiEvents.
 func ScopeMultiEvents(x *StatementScope) []lock.MultiEvent { return x.multiEvents }

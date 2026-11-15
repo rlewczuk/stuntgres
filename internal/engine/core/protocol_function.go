@@ -38,7 +38,7 @@ func (s *StatementScope) CallProtocolFunction(input session.ProtocolInput) (sess
 	if err != nil {
 		return session.ProtocolField{}, err
 	}
-	s.worked = true
+	s.outcome.worked = true
 	s.snap.exportRootDemand = true // Identity is not decoded until after this boundary.
 	if err = s.snapshotDataPhase(); err != nil {
 		return session.ProtocolField{}, err

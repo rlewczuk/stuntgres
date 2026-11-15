@@ -173,7 +173,7 @@ func (s *StatementScope) resetPLSegment() {
 	s.truncateSlot = nil
 	s.foreignTablesSlot = nil
 	s.Completed, s.sessionCompleted = false, false
-	s.controlOutcome = controlOrdinary
-	s.statsIdleCommand, s.statsCommandOutcome = s.Owner.State == session.TxIdle, false
+	s.outcome.control = controlOrdinary
+	s.outcome.statsIdle, s.outcome.statsCommand = s.Owner.State == session.TxIdle, false
 	s.triggers.effectCommand = 0
 }

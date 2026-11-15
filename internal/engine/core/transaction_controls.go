@@ -356,7 +356,7 @@ func (s *StatementScope) executeControl(control *parser.TransactionControl, coun
 	if control.Kind == parser.KindPrepareTransaction || control.Kind == parser.KindCommitPrepared || control.Kind == parser.KindRollbackPrepared {
 		err = s.executeTwoPhase(control, step, state, ref)
 		if err == nil {
-			s.controlOutcome = controlExecuted
+			s.outcome.control = controlExecuted
 		}
 		return Result{}, err
 	}
@@ -394,7 +394,7 @@ func (s *StatementScope) executeControl(control *parser.TransactionControl, coun
 			s.Op.EmitNotice(session.LevelWarning, *step.Warning)
 		}
 		nextStart := s.statementStart
-		if s.message {
+		if s.outcome.message {
 			nextStart = time.Now().UTC().Truncate(time.Microsecond)
 		}
 		_, err = e.endAdmitted(s.Op, t, ref, control.Kind == parser.KindCommit, sqlRestart(control.Chain), true, nextStart, s)
@@ -403,7 +403,7 @@ func (s *StatementScope) executeControl(control *parser.TransactionControl, coun
 		s.statsControlOutcome(err == nil && control.Kind == parser.KindCommit)
 	}
 	if err == nil {
-		s.controlOutcome = controlExecuted
+		s.outcome.control = controlExecuted
 	}
 	return Result{}, err
 }

@@ -222,14 +222,14 @@ func (e *Engine) StartStatement(op *session.Operation) (*StatementScope, error) 
 		return nil, e.finishStatementAdmissionError(op, err, true)
 	}
 	s := e.newStatementScope(op, t, start)
-	s.topLevel = true
+	s.outcome.topLevel = true
 	return s, nil
 }
 
 // Held-cursor precommit borrows a fresh current operation/presentation scope
 // without starting a new admitted statement or provisional timeout.
 func newStatementScope(op *session.Operation, owner *session.TransactionOwner, start time.Time) *StatementScope {
-	s := &StatementScope{Owner: owner, Op: op, statementStart: start, statsIdleCommand: owner.State == session.TxIdle}
+	s := &StatementScope{Owner: owner, Op: op, statementStart: start, outcome: statementOutcome{statsIdle: owner.State == session.TxIdle}}
 	s.statsCommand()
 	s.self = s
 	s.lease.Statement = s
@@ -266,14 +266,14 @@ func (s *StatementScope) Gate(stmt parser.Statement) error {
 	if stmt == nil {
 		return nil
 	}
-	s.worked = true
+	s.outcome.worked = true
 	if control, ok := stmt.(*parser.SavepointControl); ok {
 		return s.gateSavepoint(control)
 	}
 	if control, ok := stmt.(*parser.TransactionControl); ok {
 		s.Owner.Mu.Lock()
 		defer s.Owner.Mu.Unlock()
-		if s.message {
+		if s.outcome.message {
 			if err := s.admitTransactionLocked(s.Engine()); err != nil {
 				return err
 			}
@@ -369,11 +369,11 @@ func (s *StatementScope) Describe(stmt parser.Statement) (Description, error) {
 		return Description{}, CopyBoundary(copy)
 	}
 	if _, ok := stmt.(*parser.SavepointControl); ok {
-		s.controlOutcome = controlDescribed
+		s.outcome.control = controlDescribed
 		return Description{}, nil
 	}
 	if _, ok := stmt.(*parser.TransactionControl); ok {
-		s.controlOutcome = controlDescribed
+		s.outcome.control = controlDescribed
 		return Description{}, nil
 	}
 	if transactionalRoleUtility(stmt) {

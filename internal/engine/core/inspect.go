@@ -175,8 +175,8 @@ func ScopeSnapshotPhase(x *StatementScope, stmt parser.Statement) error {
 	return x.snapshotPhase(stmt)
 }
 
-// SetScopeWorked sets x.worked.
-func SetScopeWorked(x *StatementScope, v bool) { x.worked = v }
+// SetScopeWorked sets x.outcome.worked.
+func SetScopeWorked(x *StatementScope, v bool) { x.outcome.worked = v }
 
 // ScopeExecuteSavepoint calls x.executeSavepoint.
 func ScopeExecuteSavepoint(x *StatementScope, control *parser.SavepointControl, count int) (Result, error) {

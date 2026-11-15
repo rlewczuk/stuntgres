@@ -58,7 +58,7 @@ func (s *StatementScope) ParseProtocol(name, source string, hints []uint32) (Pro
 		if err != nil {
 			return ProtocolStatement{}, err
 		}
-		s.worked = true
+		s.outcome.worked = true
 		description := Description{Parameters: analyze.ParameterInfo{Count: len(hints)}}
 		if err = s.publishProtocolStatement(name, &PreparedDefinition{Source: source, Description: description, ParameterOIDs: slices.Clone(hints)}); err != nil {
 			return ProtocolStatement{}, err

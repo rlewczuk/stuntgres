@@ -55,7 +55,7 @@ func (w *WriteStage) Delete(candidate visibility.DeleteCandidate, expected stora
 	e := s.Engine()
 	defer s.Owner.Mu.Unlock()
 	defer e.Mu.Unlock()
-	if !s.worked || s.Owner.State == session.TxIdle || s.Owner.State == session.TxAborted || s.Owner.Ref != s.TxRef {
+	if !s.outcome.worked || s.Owner.State == session.TxIdle || s.Owner.State == session.TxAborted || s.Owner.Ref != s.TxRef {
 		return false, errors.New("stuntgres: inactive write stage")
 	}
 	if candidate.Ref.Domain() != e.Catalog.Domain || candidate.Ref.Address.SubID != 0 || candidate.Row == 0 || candidate.Version == 0 {

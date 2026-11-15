@@ -204,6 +204,21 @@ type routineInvocation struct {
 	expression   *plExpressionLive
 }
 
+// statementOutcome is how the statement and its protocol message end: what
+// Finish settles and reports. It is written by the statement's own control
+// flow, never saved as lexical state and never checkpointed.
+type statementOutcome struct {
+	message       bool
+	messageEnded  bool
+	messageResult error
+	result        error
+	worked        bool
+	control       controlOutcome
+	statsIdle     bool // Command admitted before any transaction owner.
+	statsCommand  bool // Once-only control/pre-owner completion authority.
+	topLevel      bool // Admitted client statement: its error is PostgreSQL's top-level ERROR.
+}
+
 // StatementScope serializes one session's statement, from parsing through Finish.
 // Binding uses current resolution metadata; data consumers explicitly acquire a
 // policy-selected committed view. Writes stage effects here, never in storage.
@@ -231,20 +246,12 @@ type StatementScope struct {
 	rlsImportWaits            uint64                // Scope-monotonic actual policy-source waits, never row work.
 	Stage                     WriteStage
 	logicalRelations          logicalRelationCache
-	topLevel                  bool // Admitted client statement: its error is PostgreSQL's top-level ERROR.
 	Finished                  bool
+	ReplacementRead           bool
 	copyProgress              *copyProgress // Finish-owned COPY lifetime, before transaction publication.
 	indexProgress             *indexProgress
 	analyzeProgress           *AnalyzeProgress
-	message                   bool
-	messageEnded              bool
-	messageResult             error
-	result                    error
-	worked                    bool
-	controlOutcome            controlOutcome
-	statsIdleCommand          bool // Command admitted before any transaction owner.
-	statsCommandOutcome       bool // Once-only control/pre-owner completion authority.
-	ReplacementRead           bool
+	outcome                   statementOutcome
 	LockTicket                *lock.Ticket
 	tupleAdmissions           map[tupleIdentity]lock.Resource
 	TxRef                     ids.TxRef

@@ -8,7 +8,7 @@ import (
 
 func (e *Engine) newStatementScope(op *session.Operation, t *session.TransactionOwner, start time.Time) *StatementScope {
 	s := newStatementScope(op, t, start)
-	s.transactionStart, s.message = start, t.RetainedMessage
+	s.transactionStart, s.outcome.message = start, t.RetainedMessage
 	s.invocation.atomic = t.State == session.TxActive || t.State == session.TxAborted || t.RetainedMessage || t.ProtocolCycle != nil && t.ProtocolCycle.Executed
 	if t.RetainedMessage && t.MessageBorn && t.State == session.TxIdle {
 		s.transactionStart = time.Now().UTC().Truncate(time.Microsecond)
@@ -50,7 +50,7 @@ func (s *StatementScope) RetainMessage() error {
 	if !s.ownsMessageScope() {
 		return errors.New("stuntgres: foreign message admission")
 	}
-	s.message = true
+	s.outcome.message = true
 	s.invocation.atomic = true
 	s.Owner.Mu.Lock()
 	s.Owner.RetainedMessage = true
@@ -59,26 +59,26 @@ func (s *StatementScope) RetainMessage() error {
 	return nil
 }
 func (s *StatementScope) NextStatement() (*StatementScope, error) {
-	if s == nil || s.self != s || !s.message || !s.Finished || s.messageEnded || !s.ownsMessageScope() {
+	if s == nil || s.self != s || !s.outcome.message || !s.Finished || s.outcome.messageEnded || !s.ownsMessageScope() {
 		return nil, errors.New("stuntgres: inactive message admission")
 	}
 	if err := s.Op.RefreshStatementBudget(); err != nil {
 		return nil, err
 	}
 	next := s.Engine().newStatementScope(s.Op, s.Owner, s.statementStart)
-	next.topLevel = true
-	next.message = true
+	next.outcome.topLevel = true
+	next.outcome.message = true
 	if s.protocolOrZero().simple {
 		next.protocol().simple = true
 	}
 	return next, nil
 }
 func (s *StatementScope) FinishMessage(err error) error {
-	if s == nil || s.self != s || !s.message {
+	if s == nil || s.self != s || !s.outcome.message {
 		return errors.New("stuntgres: foreign message admission")
 	}
-	if s.messageEnded {
-		return s.messageResult
+	if s.outcome.messageEnded {
+		return s.outcome.messageResult
 	}
 	if !s.ownsMessageScope() {
 		return errors.New("stuntgres: stale message admission")
@@ -92,7 +92,7 @@ func (s *StatementScope) FinishMessage(err error) error {
 	t.Mu.Unlock()
 	if err != nil && (state == session.TxImplicit || state == session.TxActive) && s.Finished {
 		failed := s.Engine().newStatementScope(s.Op, t, s.statementStart)
-		failed.message = true
+		failed.outcome.message = true
 		_ = failed.Finish(err)
 		t.Mu.Lock()
 		state, ref = t.State, t.Ref
@@ -115,8 +115,8 @@ func (s *StatementScope) FinishMessage(err error) error {
 	s.Op.Session.Mu.Lock()
 	s.Op.SQLFinished = true
 	s.Op.Session.Mu.Unlock()
-	s.messageEnded = true
-	s.messageResult = err
+	s.outcome.messageEnded = true
+	s.outcome.messageResult = err
 	statsIdle(t.Session, false)
 	t.Admission.Unlock()
 	return err

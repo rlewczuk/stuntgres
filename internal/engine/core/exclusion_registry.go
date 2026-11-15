@@ -15,7 +15,7 @@ func (e *Engine) checkTransactionConstraints(s *StatementScope) error {
 	}
 	// A native Commit's borrowed scope has no parsed root command, but its
 	// admitted trigger bodies own the same writable stage as an SQL terminal.
-	s.worked = true
+	s.outcome.worked = true
 	if len(s.constraintModes().Events) != 0 {
 		if err := s.snapshotDataPhase(); err != nil {
 			return err

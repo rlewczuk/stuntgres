@@ -6,7 +6,7 @@ import "errors"
 // output. A logical reservation prevents owner mutation until the callback ends.
 // It is valid after Finish but before NextStatement/FinishMessage.
 func (s *StatementScope) ProtocolOutput(write func() error) (err error) {
-	if s == nil || s.self != s || !s.Finished || !s.message || s.messageEnded || !s.ownsMessageScope() || s.Owner.CopyLease != nil {
+	if s == nil || s.self != s || !s.Finished || !s.outcome.message || s.outcome.messageEnded || !s.ownsMessageScope() || s.Owner.CopyLease != nil {
 		return errors.New("stuntgres: inactive protocol output admission")
 	}
 	err = s.protocolTerminalIO(write)

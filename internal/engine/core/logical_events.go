@@ -78,7 +78,7 @@ func (h *statementHost) StageInsertAttempt(ref ids.ObjectRef, c *index.WriteCand
 	if !e.logicalCaptureLocked() {
 		return nil
 	}
-	if !s.worked || s.Owner.State == session.TxIdle || s.Owner.State == session.TxAborted {
+	if !s.outcome.worked || s.Owner.State == session.TxIdle || s.Owner.State == session.TxAborted {
 		return errors.New("stuntgres: inactive write stage")
 	}
 	if err := s.Op.Context().Err(); err != nil {

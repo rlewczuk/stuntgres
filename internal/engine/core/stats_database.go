@@ -165,10 +165,10 @@ func sharedDatabaseStatsKey(e *Engine) statistics.Key {
 // backend command transaction without owning a visibility TransactionOwner.Ref.
 // Its scope, not error text or later cleanup, is the once-only event authority.
 func (s *StatementScope) statsControlOutcome(committed bool) {
-	if s.statsCommandOutcome {
+	if s.outcome.statsCommand {
 		return
 	}
-	s.statsCommandOutcome = true
+	s.outcome.statsCommand = true
 	fact := statistics.DatabaseFact{Rollbacks: 1}
 	if committed {
 		fact.Commits, fact.Rollbacks = 1, 0
@@ -179,7 +179,7 @@ func (s *StatementScope) statsControlOutcome(committed bool) {
 // AcceptEmptySQL marks a successfully parsed empty simple-query message, not
 // Describe/Prepare or idle physical cleanup. An explicit transaction stays open.
 func (s *StatementScope) AcceptEmptySQL() {
-	if s.statsIdleCommand && s.Owner.State == session.TxIdle && s.Op.SQLAvailable {
+	if s.outcome.statsIdle && s.Owner.State == session.TxIdle && s.Op.SQLAvailable {
 		s.statsControlOutcome(true)
 	}
 }

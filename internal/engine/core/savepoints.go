@@ -68,7 +68,7 @@ func (s *StatementScope) gateSavepoint(control *parser.SavepointControl) error {
 	t, e := s.Owner, s.Engine()
 	t.Mu.Lock()
 	defer t.Mu.Unlock()
-	if s.message {
+	if s.outcome.message {
 		if err := s.admitTransactionLocked(e); err != nil {
 			return err
 		}
@@ -198,7 +198,7 @@ func (s *StatementScope) executeSavepoint(control *parser.SavepointControl, coun
 			t.TruncateSavepoints(position)
 		}
 		e.reconcileReplicationOriginsLocked(t)
-		s.controlOutcome = controlExecuted
+		s.outcome.control = controlExecuted
 		return Result{}, nil
 	}()
 	if err != nil {

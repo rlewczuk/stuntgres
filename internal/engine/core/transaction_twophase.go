@@ -73,7 +73,7 @@ func (s *StatementScope) executeTwoPhase(control *parser.TransactionControl, ste
 		return nil
 	}
 	// Every admitted PREPARE, even failure, ends the whole incarnation.
-	s.controlOutcome = controlExecuted
+	s.outcome.control = controlExecuted
 	if state == session.TxAborted {
 		_, err := e.endAdmitted(s.Op, t, ref, false, restartNone, true, s.statementStart, s)
 		return err

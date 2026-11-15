@@ -133,7 +133,7 @@ func (h *statementHost) StageReplacement(ref ids.ObjectRef, old []storage.RowVer
 	}
 	defer s.Owner.Mu.Unlock()
 	defer e.Mu.Unlock()
-	if !s.worked || s.Owner.State == session.TxIdle || s.Owner.State == session.TxAborted {
+	if !s.outcome.worked || s.Owner.State == session.TxIdle || s.Owner.State == session.TxAborted {
 		return result, errors.New("stuntgres: inactive write stage")
 	}
 	if ref.Domain() != e.Catalog.Domain {
@@ -309,7 +309,7 @@ func (h *statementHost) StageInsert(ref ids.ObjectRef, batch index.WriteBatch) (
 	}
 	defer s.Owner.Mu.Unlock()
 	defer e.Mu.Unlock()
-	if !s.worked || s.Owner.State == session.TxIdle || s.Owner.State == session.TxAborted {
+	if !s.outcome.worked || s.Owner.State == session.TxIdle || s.Owner.State == session.TxAborted {
 		return false, errors.New("stuntgres: inactive write stage")
 	}
 	if ref.Domain() != e.Catalog.Domain {
@@ -441,7 +441,7 @@ func (h *statementHost) AppendAcceptedInsert(ref ids.ObjectRef, candidate index.
 	e := s.Engine()
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	if !s.worked || s.Owner.State == session.TxIdle || s.Owner.State == session.TxAborted {
+	if !s.outcome.worked || s.Owner.State == session.TxIdle || s.Owner.State == session.TxAborted {
 		return false, false, storage.RowVersion{}, errors.New("stuntgres: inactive write stage")
 	}
 	if ref.Domain() != e.Catalog.Domain {

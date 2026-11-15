@@ -12,7 +12,7 @@ func ScopeSettleTriggerTerminalTest(s *StatementScope) error {
 
 func ScopeEndTriggerTerminalTest(s *StatementScope) error {
 	_, err := s.Engine().endAdmitted(s.Op, s.Owner, s.TxRef, true, restartNone, false, time.Time{}, s)
-	s.controlOutcome = controlExecuted
+	s.outcome.control = controlExecuted
 	return err
 }
 
