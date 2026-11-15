@@ -64,7 +64,7 @@ func (s *StatementScope) promotePLLoops() error {
 			if !c.plReadOnly {
 				return sqlstate.New("55000", "cannot perform transaction commands inside a cursor loop that is not read-only")
 			}
-			restore := s.ActivateSQLRoutine(nil, c.catalog)
+			restore := s.ActivateSQLRoutine(nil, c.deparse.CommentCatalog)
 			err := s.materializeHeldCursor(c)
 			if err = restore(err); err != nil {
 				return err

@@ -69,7 +69,7 @@ type InquiryFields struct {
 
 // NewInquiry builds a inquirySnapshot from f.
 func NewInquiry(f InquiryFields) inquirySnapshot {
-	return inquirySnapshot{CommentCatalog: f.CommentCatalog, commentRoles: f.CommentRoles, deparseAuth: f.DeparseAuth, DeparsePath: f.DeparsePath, visibilityCatalog: f.VisibilityCatalog, visibilityOtherPath: f.VisibilityOtherPath}
+	return inquirySnapshot{deparseCapture: deparseCapture{CommentCatalog: f.CommentCatalog, commentRoles: f.CommentRoles, deparseAuth: f.DeparseAuth, DeparsePath: f.DeparsePath, visibilityCatalog: f.VisibilityCatalog, visibilityOtherPath: f.VisibilityOtherPath}}
 }
 
 // PolicySourcePreparationClause returns x.clause.

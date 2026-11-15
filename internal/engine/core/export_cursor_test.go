@@ -79,8 +79,8 @@ func SetCursorsOrdinal(x *cursorRegistry, v uint64) { x.ordinal = v }
 // CursorAuthority returns x.authority.
 func CursorAuthority(x *sqlCursor) *exec.Authority { return x.authority }
 
-// CursorCatalog returns x.catalog.
-func CursorCatalog(x *sqlCursor) catalog.Read { return x.catalog }
+// CursorCatalog returns x.deparse.CommentCatalog.
+func CursorCatalog(x *sqlCursor) catalog.Read { return x.deparse.CommentCatalog }
 
 // CursorCount returns x.count.
 func CursorCount(x *sqlCursor) int { return x.count }

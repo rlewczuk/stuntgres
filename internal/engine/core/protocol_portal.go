@@ -364,10 +364,7 @@ func (s *StatementScope) installProtocolProducer(root plan.Node, source *exec.So
 		return Result{}, err
 	}
 	s.statementStatsPlanAccepted()
-	c := &sqlCursor{tx: s.TxRef, epoch: s.TxRef.Epoch(), PreparedResource: PreparedResource{Root: project, Closer: bind}, schema: project.Schema(), Source: source, authority: s.authority,
-		leaves: s.QuerySources, locks: s.QueryLockContext, catalog: s.Inquiry.CommentCatalog, roles: s.Inquiry.commentRoles, routineDependencies: s.RoutineDependencies, routineAuth: s.RoutineAuth,
-		databaseName: s.Inquiry.databaseName,
-		deparseAuth:  s.Inquiry.deparseAuth, deparsePath: s.Inquiry.DeparsePath, collationPath: s.Inquiry.collationPath, visibilityCatalog: s.Inquiry.visibilityCatalog, visibilityRelationPath: s.Inquiry.visibilityRelationPath, visibilityOtherPath: s.Inquiry.visibilityOtherPath}
+	c := &sqlCursor{tx: s.TxRef, epoch: s.TxRef.Epoch(), PreparedResource: PreparedResource{Root: project, Closer: bind}, schema: project.Schema(), Source: source, authority: s.authority, leaves: s.QuerySources, locks: s.QueryLockContext, deparse: s.Inquiry.deparseCapture, routineDependencies: s.RoutineDependencies, routineAuth: s.RoutineAuth}
 	c.snap.current, c.snap.frontier = s.snap.current, s.snap.frontier
 	c.snap.exportCapture = s.snap.exportCapture
 	exec.AdmitScan(root, source)
@@ -379,7 +376,7 @@ func (s *StatementScope) installProtocolProducer(root plan.Node, source *exec.So
 	c.state.Output.Regclass, c.state.Output.Regtype = nil, nil
 	c.state.Output.Regproc, c.state.Output.Regrole, c.state.Output.Operator = nil, nil, nil
 	c.state.Output.Regcollation, c.state.Output.Regnamespace, c.state.Output.RegTS = nil, nil, nil
-	c.deparseAuth.Session, c.deparseAuth.settings = nil, nil
+	c.deparse.deparseAuth.Session, c.deparse.deparseAuth.settings = nil, nil
 	regobj.DetachCursorInput(&c.state.Input, c.authority)
 	c.foreignOwner = s.foreignTablesSlot.takeOwner()
 	s.takeRowSecurityPrograms(c)
@@ -514,7 +511,7 @@ func (s *StatementScope) executeProtocolPortal(p *protocolPortal, name string, m
 		if err = c.openProducer(s); err != nil {
 			return out, err
 		}
-		catalog = c.catalog
+		catalog = c.deparse.CommentCatalog
 	}
 	if p.row == nil {
 		p.row = make([]sqltype.Value, len(p.columns))

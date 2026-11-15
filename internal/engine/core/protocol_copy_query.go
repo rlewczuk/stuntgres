@@ -100,7 +100,7 @@ func (r *protocolCopyQueryRows) Next(ctx context.Context, values []sqltype.Value
 	if err != nil || !present {
 		return present, err
 	}
-	if err := r.scope.captureProtocolOutput(r.output, values, c.catalog); err != nil {
+	if err := r.scope.captureProtocolOutput(r.output, values, c.deparse.CommentCatalog); err != nil {
 		return false, err
 	}
 	return true, nil

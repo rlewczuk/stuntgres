@@ -101,7 +101,7 @@ func (h *statementHost) xmlCursorMapping(op functions.XMLMappingOperation, name 
 		if err = c.foreignOwner.Quiesce(ctx); err != nil {
 			return value, err
 		}
-		if err = s.captureSQLCursorOutput(rows, c.catalog); err != nil {
+		if err = s.captureSQLCursorOutput(rows, c.deparse.CommentCatalog); err != nil {
 			return value, err
 		}
 		motionComplete, portal.running = true, false

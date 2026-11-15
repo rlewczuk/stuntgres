@@ -489,23 +489,31 @@ func (e *Engine) closeQuerySourceSetRelock(ctx context.Context, first *exec.Sour
 	e.Mu.Lock()
 }
 
+// deparseCapture is the deparse capture of a statement: the catalog and role
+// capture, authorization view and search paths that deparse and visibility
+// functions read. A cursor keeps the capture of its DECLARE and installs it on
+// each FETCH. Data only: it declares no methods.
+type deparseCapture struct {
+	CommentCatalog         catalog.Read
+	commentRoles           authorization.Read
+	deparseAuth            AuthorizationView
+	databaseName           string // Captured with CommentCatalog, including a legitimate empty name.
+	DeparsePath            []ids.ObjectAddress
+	collationPath          []ids.ObjectAddress
+	visibilityCatalog      catalog.Read
+	visibilityRelationPath []ids.ObjectAddress
+	visibilityOtherPath    []ids.ObjectAddress
+}
+
 // inquirySnapshot is the statement's catalog-inquiry snapshot: comment, deparse,
 // visibility, namespace and shared-dependency roots captured at one frontier.
 // It is a value group; only multi-database root inventories need separate backing.
 type inquirySnapshot struct {
-	CommentCatalog catalog.Read
-	commentRoles   authorization.Read
-	deparseAuth    AuthorizationView
-	databaseName   string // Captured with CommentCatalog, including a legitimate empty name.
+	deparseCapture
 	// Retained with the catalog/role pair, never refreshed by source opening.
 	// The common single-database case needs no separate slice allocation.
 	sharedDependencySingle    [1]catalogrt.SharedDependencyDatabase
 	sharedDependencyDatabases []catalogrt.SharedDependencyDatabase
-	DeparsePath               []ids.ObjectAddress
-	collationPath             []ids.ObjectAddress
-	visibilityCatalog         catalog.Read
-	visibilityRelationPath    []ids.ObjectAddress
-	visibilityOtherPath       []ids.ObjectAddress
 	visibilityDemand          bool
 	CurrentSchemaResult       sqltype.Value
 	searchPathResults         [2]sqltype.Value

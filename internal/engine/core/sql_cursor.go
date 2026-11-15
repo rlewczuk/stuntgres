@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"time"
 
-	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
@@ -42,33 +41,26 @@ type sqlCursor struct {
 	count          int
 	storeOffset    int64
 	PreparedResource
-	schema                                      []catalog.Column
-	recordShape                                 *sqltype.Descriptor // Lazy FETCH record descriptor, immutable after publication.
-	Source                                      *exec.Source
-	state                                       exec.State
-	stage                                       *exec.Stage
-	authority                                   *exec.Authority
-	snap                                        snapshotState
-	foreignOwner                                *exec.ForeignScanOwner
-	rlsPrograms                                 []*rowSecurityProgram // Admitted clause state and nested source pins.
-	scroll                                      bool
-	cleanupError                                error
-	stmtStats                                   statementStatsState
-	deferStatementStats                         bool
-	autoExp                                     autoExplainState
-	deferAutoExplain                            bool
-	leaves                                      []exec.Leaf
-	locks                                       *exec.LockContext
-	catalog                                     catalog.Read
-	roles                                       authorization.Read
-	routineDependencies                         []catalog.ExpressionDependency // Original immutable binding lifetimes, not permissions.
-	routineAuth                                 AuthorizationView              // DECLARE's initialized executor, not cached permission results.
-	deparseAuth                                 AuthorizationView
-	databaseName                                string
-	deparsePath                                 []ids.ObjectAddress
-	collationPath                               []ids.ObjectAddress
-	visibilityCatalog                           catalog.Read
-	visibilityRelationPath, visibilityOtherPath []ids.ObjectAddress
+	schema              []catalog.Column
+	recordShape         *sqltype.Descriptor // Lazy FETCH record descriptor, immutable after publication.
+	Source              *exec.Source
+	state               exec.State
+	stage               *exec.Stage
+	authority           *exec.Authority
+	snap                snapshotState
+	foreignOwner        *exec.ForeignScanOwner
+	rlsPrograms         []*rowSecurityProgram // Admitted clause state and nested source pins.
+	scroll              bool
+	cleanupError        error
+	stmtStats           statementStatsState
+	deferStatementStats bool
+	autoExp             autoExplainState
+	deferAutoExplain    bool
+	leaves              []exec.Leaf
+	locks               *exec.LockContext
+	routineDependencies []catalog.ExpressionDependency // Original immutable binding lifetimes, not permissions.
+	routineAuth         AuthorizationView              // DECLARE's initialized executor, not cached permission results.
+	deparse             deparseCapture
 }
 
 // All cursor cleanup is detached from registries before application callbacks.
@@ -113,13 +105,7 @@ func (c *sqlCursor) releaseProducer(ctx context.Context) error {
 	c.state = exec.State{}
 	c.Root = nil
 	c.leaves, c.locks = nil, nil
-	c.catalog = catalog.Read{}
-	c.roles = authorization.Read{}
-	c.deparseAuth = AuthorizationView{}
-	c.databaseName = ""
-	c.deparsePath, c.visibilityRelationPath, c.visibilityOtherPath = nil, nil, nil
-	c.collationPath = nil
-	c.visibilityCatalog = catalog.Read{}
+	c.deparse = deparseCapture{}
 	c.routineDependencies = nil
 	c.routineAuth = AuthorizationView{}
 	c.snap.current, c.snap.frontier = nil, 0
@@ -274,12 +260,7 @@ func (s *StatementScope) installCursor(declaration *parser.DeclareCursor, reques
 	if err != nil {
 		return nil, "", err
 	}
-	c := &sqlCursor{tx: s.TxRef, epoch: s.TxRef.Epoch(), hold: declaration.Hold, PreparedResource: PreparedResource{Root: project}, schema: project.Schema(), Source: source, authority: s.authority,
-		leaves: s.QuerySources, locks: s.QueryLockContext, catalog: s.Inquiry.CommentCatalog, roles: s.Inquiry.commentRoles,
-		databaseName:        s.Inquiry.databaseName,
-		routineDependencies: s.RoutineDependencies, routineAuth: s.RoutineAuth,
-		deparseAuth: s.Inquiry.deparseAuth, deparsePath: s.Inquiry.DeparsePath, collationPath: s.Inquiry.collationPath, visibilityCatalog: s.Inquiry.visibilityCatalog,
-		visibilityRelationPath: s.Inquiry.visibilityRelationPath, visibilityOtherPath: s.Inquiry.visibilityOtherPath}
+	c := &sqlCursor{tx: s.TxRef, epoch: s.TxRef.Epoch(), hold: declaration.Hold, PreparedResource: PreparedResource{Root: project}, schema: project.Schema(), Source: source, authority: s.authority, leaves: s.QuerySources, locks: s.QueryLockContext, deparse: s.Inquiry.deparseCapture, routineDependencies: s.RoutineDependencies, routineAuth: s.RoutineAuth}
 	c.snap.current, c.snap.frontier = s.snap.current, s.snap.frontier
 	c.snap.exportCapture = s.snap.exportCapture
 	c.plReadOnly = plLoopReadOnly(declaration.Query, root)
@@ -300,7 +281,7 @@ func (s *StatementScope) installCursor(declaration *parser.DeclareCursor, reques
 	c.state.Output.Operator = nil
 	c.state.Output.Regcollation, c.state.Output.Regnamespace = nil, nil
 	c.state.Output.RegTS = nil
-	c.deparseAuth.Session, c.deparseAuth.settings = nil, nil
+	c.deparse.deparseAuth.Session, c.deparse.deparseAuth.settings = nil, nil
 	regobj.DetachCursorInput(&c.state.Input, c.authority)
 	if err := s.sessionPublishPreflight(); err != nil {
 		return nil, "", err
@@ -400,15 +381,10 @@ func (c *sqlCursor) admit(s *StatementScope) {
 	s.snap.current, s.snap.frontier = c.snap.current, c.snap.frontier
 	s.snap.exportCapture = c.snap.exportCapture
 	s.QuerySources, s.QueryLockContext = c.leaves, c.locks
-	s.Inquiry.CommentCatalog, s.Inquiry.commentRoles = c.catalog, c.roles
-	s.Inquiry.databaseName = c.databaseName
+	s.Inquiry.deparseCapture = c.deparse
 	s.RoutineDependencies = c.routineDependencies
 	s.RoutineAuth = c.routineAuth
-	s.Inquiry.deparseAuth, s.Inquiry.DeparsePath = c.deparseAuth, c.deparsePath
-	s.Inquiry.collationPath = c.collationPath
 	s.Inquiry.deparseAuth.Session, s.Inquiry.deparseAuth.settings = s.Op.Session, s.Op.EffectiveSettings()
-	s.Inquiry.visibilityCatalog = c.visibilityCatalog
-	s.Inquiry.visibilityRelationPath, s.Inquiry.visibilityOtherPath = c.visibilityRelationPath, c.visibilityOtherPath
 	c.authority.Host = HostOf(s)
 	// Runtime character-to-XML conversion follows this FETCH/Execute's mode;
 	// already accepted XML parameters/literals keep their immutable payloads.
@@ -565,7 +541,7 @@ func (s *StatementScope) fetchCursorPortal(c *sqlCursor, fetch *parser.FetchCurs
 		c.stage.Position = int(c.OrdinalPosition)
 	}
 	if rows != nil {
-		if err := s.captureSQLCursorOutput(rows, c.catalog); err != nil {
+		if err := s.captureSQLCursorOutput(rows, c.deparse.CommentCatalog); err != nil {
 			return Result{}, err
 		}
 	}
