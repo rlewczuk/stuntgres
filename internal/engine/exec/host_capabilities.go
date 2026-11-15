@@ -16,23 +16,19 @@ import (
 // before calling this group. Like Host, every method is called without
 // Engine.mu held.
 
-// ContribRuntime supplies remaining executor and plan-validation contrib
-// capabilities; host-backed function nodes use their functions Runtime directly.
+// ContribRuntime is what the executor's own contrib evaluators call on the
+// statement: the bodies behind amcheck, dblink, pageinspect, pg_buffercache,
+// pg_freespacemap, pg_prewarm, pg_surgery, pg_visibility, pgstattuple and
+// the stock FDW validator. Methods that a functions node or a plan wrapper
+// calls are not here: those consumers assert expr.Context.FunctionHost.
 type ContribRuntime interface {
 	StockFDWValidate(plan.StockFDWExpr, [2]sqltype.Value) error
-	ValidatePgrowlocks(n plan.InstalledPgrowlocksExpr) error
 	ValidateDblinkGetPkey(n plan.InstalledDblinkGetPkeyExpr) error
 	DblinkGetPkey(n plan.InstalledDblinkGetPkeyExpr, name string) ([]string, error)
-	ValidatePgpArmorHeaders(n plan.InstalledPgpArmorHeadersExpr) error
-	ValidateTablefuncNormal(n plan.InstalledTablefuncNormalExpr) error
-	ValidateConnectby(n plan.InstalledConnectbyExpr) error
-	ValidateTablefuncCrosstab(n plan.InstalledTablefuncCrosstabExpr) error
-	ValidateXML2XPathTable(plan.InstalledXML2XPathTableExpr) error
 	PgBuffercache(result *sqltype.Descriptor) (expr.SourceCursor, error)
 	PgBuffercacheNUMA(result *sqltype.Descriptor) (expr.SourceCursor, error)
 	PgBuffercacheEviction(n plan.InstalledPgBuffercacheEvictionExpr, input int64) ([3]int64, error)
 	PgBuffercacheAggregate(n plan.InstalledPgBuffercacheAggregateExpr) (functions.PgBuffercacheCounts, error)
-	ValidateVerifyHeapam(n plan.InstalledVerifyHeapamExpr) error
 	Amcheck(n plan.InstalledAmcheckExpr, oid uint32, options [3]bool) error
 	PgstattupleStats(n plan.InstalledPgstattupleStatsExpr, input sqltype.Value) ([8]int64, [2]float64, error)
 	Pgstattuple(n plan.InstalledPgstattupleExpr, input sqltype.Value) (storage.HeapStatistics, error)

@@ -39,20 +39,6 @@ func (c *Context) OpenExtensionPaths(n plan.ExtensionPathsExpr) ([]sqltype.Value
 	return host.OpenExtensionPaths(c, n, name)
 }
 
-func (c *Context) OpenPgrowlocks(n plan.InstalledPgrowlocksExpr) (expr.SourceCursor, error) {
-	if err := EvaluationContext(c); err != nil {
-		return expr.SourceCursor{}, err
-	}
-	host := c.LiveHost()
-	if host == nil {
-		return expr.SourceCursor{}, fmt.Errorf("stuntgres: pgrowlocks lacks statement scope")
-	}
-	if err := host.Contrib().ValidatePgrowlocks(n); err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return n.Pgrowlocks.OpenSource(c)
-}
-
 func (c *Context) OpenDblinkGetPkey(n plan.InstalledDblinkGetPkeyExpr) (expr.SourceCursor, error) {
 	if err := EvaluationContext(c); err != nil {
 		return expr.SourceCursor{}, err
@@ -72,74 +58,4 @@ func (c *Context) OpenDblinkGetPkey(n plan.InstalledDblinkGetPkeyExpr) (expr.Sou
 		return expr.OwnedSource(n.Usage.Type, nil), nil
 	}
 	return expr.NewSourceCursor(expr.SourceCursor{Type: n.Usage.Type, Value: value, Position: -1, Advance: nextDblinkPkeySource}), nil
-}
-
-func (c *Context) OpenPgpArmorHeaders(n plan.InstalledPgpArmorHeadersExpr) (expr.SourceCursor, error) {
-	if err := EvaluationContext(c); err != nil {
-		return expr.SourceCursor{}, err
-	}
-	host := c.LiveHost()
-	if host == nil {
-		return expr.SourceCursor{}, fmt.Errorf("stuntgres: pgp_armor_headers lacks statement scope")
-	}
-	if err := host.Contrib().ValidatePgpArmorHeaders(n); err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return n.PgpArmorHeaders.OpenSource(c)
-}
-
-func (c *Context) OpenTablefuncNormal(n plan.InstalledTablefuncNormalExpr) (expr.SourceCursor, error) {
-	if err := EvaluationContext(c); err != nil {
-		return expr.SourceCursor{}, err
-	}
-	host := c.LiveHost()
-	if host == nil {
-		return expr.SourceCursor{}, fmt.Errorf("stuntgres: normal_rand lacks statement scope")
-	}
-	if err := host.Contrib().ValidateTablefuncNormal(n); err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return n.TablefuncNormal.OpenSource(c)
-}
-
-func (c *Context) OpenConnectby(n plan.InstalledConnectbyExpr) (expr.SourceCursor, error) {
-	if err := EvaluationContext(c); err != nil {
-		return expr.SourceCursor{}, err
-	}
-	host := c.LiveHost()
-	if host == nil {
-		return expr.SourceCursor{}, fmt.Errorf("stuntgres: connectby lacks statement scope")
-	}
-	if err := host.Contrib().ValidateConnectby(n); err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return n.Connectby.OpenSource(c)
-}
-
-func (c *Context) OpenTablefuncCrosstab(n plan.InstalledTablefuncCrosstabExpr) (expr.SourceCursor, error) {
-	if err := EvaluationContext(c); err != nil {
-		return expr.SourceCursor{}, err
-	}
-	host := c.LiveHost()
-	if host == nil {
-		return expr.SourceCursor{}, fmt.Errorf("stuntgres: crosstab lacks statement scope")
-	}
-	if err := host.Contrib().ValidateTablefuncCrosstab(n); err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return n.TablefuncCrosstab.OpenSource(c)
-}
-
-func (c *Context) OpenVerifyHeapam(n plan.InstalledVerifyHeapamExpr) (expr.SourceCursor, error) {
-	if err := EvaluationContext(c); err != nil {
-		return expr.SourceCursor{}, err
-	}
-	host := c.LiveHost()
-	if host == nil {
-		return expr.SourceCursor{}, fmt.Errorf("stuntgres: verify_heapam lacks statement scope")
-	}
-	if err := host.Contrib().ValidateVerifyHeapam(n); err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return n.VerifyHeapam.OpenSource(c)
 }

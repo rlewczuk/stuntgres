@@ -355,12 +355,16 @@ func TestTablefuncCrosstabMutableMembershipIdentity(t *testing.T) {
 			}
 			reader, _ := blockingUnitOwner(t, e)
 			scope := pgrowlocksUnitScope(t, e, reader)
-			if err := scope.WriteHost().Contrib().ValidateTablefuncCrosstab(n); err != nil {
+			if err := scope.WriteHost().FunctionHost().(interface {
+				ValidateTablefuncCrosstab(plan.InstalledTablefuncCrosstabExpr) error
+			}).ValidateTablefuncCrosstab(n); err != nil {
 				t.Fatal("live host rejected genuine absent-origin capture", err)
 			}
 			bad := n
 			bad.Ref.Epoch++
-			if err := scope.WriteHost().Contrib().ValidateTablefuncCrosstab(bad); err == nil {
+			if err := scope.WriteHost().FunctionHost().(interface {
+				ValidateTablefuncCrosstab(plan.InstalledTablefuncCrosstabExpr) error
+			}).ValidateTablefuncCrosstab(bad); err == nil {
 				t.Fatal("live host accepted stale epoch")
 			}
 		})

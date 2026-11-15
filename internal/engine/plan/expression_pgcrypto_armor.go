@@ -1,6 +1,7 @@
 package plan
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
@@ -42,13 +43,19 @@ func (n InstalledPgpArmorHeadersExpr) Rebuild(info expr.Info, children []expr.Ex
 }
 
 func (n InstalledPgpArmorHeadersExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	runtime, ok := ctx.(interface {
-		OpenPgpArmorHeaders(InstalledPgpArmorHeadersExpr) (expr.SourceCursor, error)
+	if err := ctx.FunctionPrologue(); err != nil {
+		return expr.SourceCursor{}, err
+	}
+	runtime, ok := ctx.FunctionHost().(interface {
+		ValidatePgpArmorHeaders(InstalledPgpArmorHeadersExpr) error
 	})
 	if !ok {
-		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing installed pgp_armor_headers runtime")
+		return expr.SourceCursor{}, errors.New("stuntgres: pgp_armor_headers lacks statement scope")
 	}
-	return runtime.OpenPgpArmorHeaders(n)
+	if err := runtime.ValidatePgpArmorHeaders(n); err != nil {
+		return expr.SourceCursor{}, err
+	}
+	return n.PgpArmorHeaders.OpenSource(ctx)
 }
 
 func (n InstalledPgpArmorHeadersExpr) SameSourceOccurrence(other expr.Expr) bool {

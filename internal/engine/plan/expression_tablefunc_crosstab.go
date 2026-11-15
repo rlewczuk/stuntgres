@@ -1,6 +1,7 @@
 package plan
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
@@ -39,13 +40,19 @@ func (n InstalledTablefuncCrosstabExpr) Rebuild(info expr.Info, children []expr.
 	return n, nil
 }
 func (n InstalledTablefuncCrosstabExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	runtime, ok := ctx.(interface {
-		OpenTablefuncCrosstab(InstalledTablefuncCrosstabExpr) (expr.SourceCursor, error)
+	if err := ctx.FunctionPrologue(); err != nil {
+		return expr.SourceCursor{}, err
+	}
+	runtime, ok := ctx.FunctionHost().(interface {
+		ValidateTablefuncCrosstab(InstalledTablefuncCrosstabExpr) error
 	})
 	if !ok {
-		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing installed crosstab runtime")
+		return expr.SourceCursor{}, errors.New("stuntgres: crosstab lacks statement scope")
 	}
-	return runtime.OpenTablefuncCrosstab(n)
+	if err := runtime.ValidateTablefuncCrosstab(n); err != nil {
+		return expr.SourceCursor{}, err
+	}
+	return n.TablefuncCrosstab.OpenSource(ctx)
 }
 func (n InstalledTablefuncCrosstabExpr) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(InstalledTablefuncCrosstabExpr)

@@ -235,9 +235,9 @@ func (h *statementHost) GenericFileAuthority() (dataDirectory, logDirectory stri
 
 func (h *statementHost) InquiryCatalog() (catalog.Read, error) { return h.catalogInquiryCatalog() }
 
-// functionHost serves function Runtime entry points; contribHost serves the
-// remaining executor and plan-validation capabilities. Both enter stateless
-// contrib runtime bodies with the statement host.
+// contribHost serves exec.ContribRuntime, the methods the executor's contrib
+// evaluators call. Its name is matched as a stack frame by
+// pgbuffercache_evict_cancellation_test.go and must not change.
 
 func (h *functionHost) GenericFileList(kind functions.GenericFileListKind, dirname string) error {
 	return contrib.GenericFileList[AuthorizationView](h.host(), kind, dirname)
@@ -255,7 +255,7 @@ func (h *functionHost) Pgrowlocks(text string, result *sqltype.Descriptor) ([]sq
 	return contrib.Pgrowlocks[AuthorizationView](h.host(), text, result)
 }
 
-func (h *contribHost) ValidatePgrowlocks(n plan.InstalledPgrowlocksExpr) error {
+func (h *functionHost) ValidatePgrowlocks(n plan.InstalledPgrowlocksExpr) error {
 	return contrib.ValidatePgrowlocks[AuthorizationView](h.host(), n)
 }
 
@@ -267,15 +267,15 @@ func (h *contribHost) DblinkGetPkey(n plan.InstalledDblinkGetPkeyExpr, name stri
 	return contrib.DblinkGetPkey[AuthorizationView](h.host(), n, name)
 }
 
-func (h *contribHost) ValidatePgpArmorHeaders(n plan.InstalledPgpArmorHeadersExpr) error {
+func (h *functionHost) ValidatePgpArmorHeaders(n plan.InstalledPgpArmorHeadersExpr) error {
 	return contrib.ValidatePgpArmorHeaders[AuthorizationView](h.host(), n)
 }
 
-func (h *contribHost) ValidateTablefuncNormal(n plan.InstalledTablefuncNormalExpr) error {
+func (h *functionHost) ValidateTablefuncNormal(n plan.InstalledTablefuncNormalExpr) error {
 	return contrib.ValidateTablefuncNormal[AuthorizationView](h.host(), n)
 }
 
-func (h *contribHost) ValidateConnectby(n plan.InstalledConnectbyExpr) error {
+func (h *functionHost) ValidateConnectby(n plan.InstalledConnectbyExpr) error {
 	return contrib.ValidateConnectby[AuthorizationView](h.host(), n)
 }
 
@@ -287,7 +287,7 @@ func (h *functionHost) TablefuncCrosstab(text, categories string, hash bool, res
 	return contrib.TablefuncCrosstab[AuthorizationView](h.host(), text, categories, hash, result)
 }
 
-func (h *contribHost) ValidateTablefuncCrosstab(n plan.InstalledTablefuncCrosstabExpr) error {
+func (h *functionHost) ValidateTablefuncCrosstab(n plan.InstalledTablefuncCrosstabExpr) error {
 	return contrib.ValidateTablefuncCrosstab[AuthorizationView](h.host(), n)
 }
 
@@ -299,7 +299,7 @@ func (h *functionHost) XML2XPathTable(args [5]string, result *sqltype.Descriptor
 	return contrib.XML2XPathTable[AuthorizationView](h.host(), args, result, procedure)
 }
 
-func (h *contribHost) ValidateXML2XPathTable(n plan.InstalledXML2XPathTableExpr) error {
+func (h *functionHost) ValidateXML2XPathTable(n plan.InstalledXML2XPathTableExpr) error {
 	return contrib.ValidateXML2XPathTable[AuthorizationView](h.host(), n)
 }
 
@@ -307,7 +307,7 @@ func (h *functionHost) VerifyHeapam(args [6]sqltype.Value, result *sqltype.Descr
 	return contrib.VerifyHeapam[AuthorizationView](h.host(), args, result)
 }
 
-func (h *contribHost) ValidateVerifyHeapam(n plan.InstalledVerifyHeapamExpr) error {
+func (h *functionHost) ValidateVerifyHeapam(n plan.InstalledVerifyHeapamExpr) error {
 	return contrib.ValidateVerifyHeapam[AuthorizationView](h.host(), n)
 }
 

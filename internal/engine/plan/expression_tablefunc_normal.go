@@ -1,6 +1,7 @@
 package plan
 
 import (
+	"errors"
 	"fmt"
 
 	"stuntgres/internal/engine/catalog"
@@ -47,13 +48,19 @@ func (n InstalledTablefuncNormalExpr) Rebuild(info expr.Info, children []expr.Ex
 	return n, nil
 }
 func (n InstalledTablefuncNormalExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	runtime, ok := ctx.(interface {
-		OpenTablefuncNormal(InstalledTablefuncNormalExpr) (expr.SourceCursor, error)
+	if err := ctx.FunctionPrologue(); err != nil {
+		return expr.SourceCursor{}, err
+	}
+	runtime, ok := ctx.FunctionHost().(interface {
+		ValidateTablefuncNormal(InstalledTablefuncNormalExpr) error
 	})
 	if !ok {
-		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing installed normal_rand runtime")
+		return expr.SourceCursor{}, errors.New("stuntgres: normal_rand lacks statement scope")
 	}
-	return runtime.OpenTablefuncNormal(n)
+	if err := runtime.ValidateTablefuncNormal(n); err != nil {
+		return expr.SourceCursor{}, err
+	}
+	return n.TablefuncNormal.OpenSource(ctx)
 }
 func (n InstalledTablefuncNormalExpr) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(InstalledTablefuncNormalExpr)

@@ -4,6 +4,7 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
+	"stuntgres/internal/engine/plan"
 )
 
 // functionHost provides host-backed function Runtime entry points;
@@ -100,3 +101,14 @@ func (h *functionHost) QueueNotification(channel, payload string) error {
 func (h *functionHost) LargeObject(r functions.LargeObjectRequest) (functions.LargeObjectResult, error) {
 	return h.host().LargeObject(r)
 }
+
+// The installed wrappers of package plan validate against the function host.
+var _ interface {
+	ValidatePgrowlocks(plan.InstalledPgrowlocksExpr) error
+	ValidatePgpArmorHeaders(plan.InstalledPgpArmorHeadersExpr) error
+	ValidateTablefuncNormal(plan.InstalledTablefuncNormalExpr) error
+	ValidateConnectby(plan.InstalledConnectbyExpr) error
+	ValidateTablefuncCrosstab(plan.InstalledTablefuncCrosstabExpr) error
+	ValidateVerifyHeapam(plan.InstalledVerifyHeapamExpr) error
+	ValidateXML2XPathTable(plan.InstalledXML2XPathTableExpr) error
+} = (*functionHost)(nil)

@@ -1,6 +1,7 @@
 package plan
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
@@ -45,13 +46,19 @@ func (n InstalledVerifyHeapamExpr) Rebuild(info expr.Info, children []expr.Expr)
 	return n, nil
 }
 func (n InstalledVerifyHeapamExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	runtime, ok := ctx.(interface {
-		OpenVerifyHeapam(InstalledVerifyHeapamExpr) (expr.SourceCursor, error)
+	if err := ctx.FunctionPrologue(); err != nil {
+		return expr.SourceCursor{}, err
+	}
+	runtime, ok := ctx.FunctionHost().(interface {
+		ValidateVerifyHeapam(InstalledVerifyHeapamExpr) error
 	})
 	if !ok {
-		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing installed verify_heapam runtime")
+		return expr.SourceCursor{}, errors.New("stuntgres: verify_heapam lacks statement scope")
 	}
-	return runtime.OpenVerifyHeapam(n)
+	if err := runtime.ValidateVerifyHeapam(n); err != nil {
+		return expr.SourceCursor{}, err
+	}
+	return n.VerifyHeapam.OpenSource(ctx)
 }
 func (n InstalledVerifyHeapamExpr) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(InstalledVerifyHeapamExpr)

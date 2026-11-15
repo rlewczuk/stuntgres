@@ -1,6 +1,7 @@
 package plan
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
@@ -39,13 +40,19 @@ func (n InstalledConnectbyExpr) Rebuild(info expr.Info, children []expr.Expr) (e
 	return n, nil
 }
 func (n InstalledConnectbyExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	runtime, ok := ctx.(interface {
-		OpenConnectby(InstalledConnectbyExpr) (expr.SourceCursor, error)
+	if err := ctx.FunctionPrologue(); err != nil {
+		return expr.SourceCursor{}, err
+	}
+	runtime, ok := ctx.FunctionHost().(interface {
+		ValidateConnectby(InstalledConnectbyExpr) error
 	})
 	if !ok {
-		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing installed connectby runtime")
+		return expr.SourceCursor{}, errors.New("stuntgres: connectby lacks statement scope")
 	}
-	return runtime.OpenConnectby(n)
+	if err := runtime.ValidateConnectby(n); err != nil {
+		return expr.SourceCursor{}, err
+	}
+	return n.Connectby.OpenSource(ctx)
 }
 func (n InstalledConnectbyExpr) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(InstalledConnectbyExpr)

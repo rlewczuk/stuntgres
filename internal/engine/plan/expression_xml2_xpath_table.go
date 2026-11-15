@@ -1,6 +1,7 @@
 package plan
 
 import (
+	"errors"
 	"fmt"
 
 	"stuntgres/internal/engine/catalog"
@@ -40,13 +41,19 @@ func (n InstalledXML2XPathTableExpr) Rebuild(info expr.Info, children []expr.Exp
 	return n, nil
 }
 func (n InstalledXML2XPathTableExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	runtime, ok := ctx.(interface {
-		OpenXML2XPathTable(InstalledXML2XPathTableExpr) (expr.SourceCursor, error)
+	if err := ctx.FunctionPrologue(); err != nil {
+		return expr.SourceCursor{}, err
+	}
+	runtime, ok := ctx.FunctionHost().(interface {
+		ValidateXML2XPathTable(InstalledXML2XPathTableExpr) error
 	})
 	if !ok {
-		return expr.SourceCursor{}, fmt.Errorf("missing installed xpath_table runtime")
+		return expr.SourceCursor{}, errors.New("xpath_table lacks statement scope")
 	}
-	return runtime.OpenXML2XPathTable(n)
+	if err := runtime.ValidateXML2XPathTable(n); err != nil {
+		return expr.SourceCursor{}, err
+	}
+	return n.XML2XPathTable.OpenSource(ctx)
 }
 func (n InstalledXML2XPathTableExpr) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(InstalledXML2XPathTableExpr)

@@ -1,6 +1,7 @@
 package plan
 
 import (
+	"errors"
 	"fmt"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
@@ -42,13 +43,19 @@ func (n InstalledPgrowlocksExpr) Rebuild(info expr.Info, children []expr.Expr) (
 }
 
 func (n InstalledPgrowlocksExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	runtime, ok := ctx.(interface {
-		OpenPgrowlocks(InstalledPgrowlocksExpr) (expr.SourceCursor, error)
+	if err := ctx.FunctionPrologue(); err != nil {
+		return expr.SourceCursor{}, err
+	}
+	runtime, ok := ctx.FunctionHost().(interface {
+		ValidatePgrowlocks(InstalledPgrowlocksExpr) error
 	})
 	if !ok {
-		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing installed pgrowlocks runtime")
+		return expr.SourceCursor{}, errors.New("stuntgres: pgrowlocks lacks statement scope")
 	}
-	return runtime.OpenPgrowlocks(n)
+	if err := runtime.ValidatePgrowlocks(n); err != nil {
+		return expr.SourceCursor{}, err
+	}
+	return n.Pgrowlocks.OpenSource(ctx)
 }
 
 func (n InstalledPgrowlocksExpr) SameSourceOccurrence(other expr.Expr) bool {
