@@ -159,6 +159,11 @@ also joins accept, parent/core watcher and lifecycle completion before Done.
   Physical termination independently wakes frontend/COPY waits before lease
   cleanup. Only the serial writer emits terminal frames; partial/failed writes
   remain terminal and are never retried or followed by fabricated output.
+  A published writable protocol failure interrupts active output and requests
+  canonical native end, including held COPY decoding. The serial writer retains
+  the published primary independently of that cleanup. Every terminal
+  attempt is latched before deadline installation, logging or frame output and
+  uses the existing bounded write budget; failed attempts are never repeated.
 - Client encodings use captured engine conversion authority and shared typed
   codecs, not a transport-only registry. Decode before name lookup or mutation;
   encode textual output before publishing lengths. Binary framing and opaque

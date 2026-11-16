@@ -76,7 +76,8 @@ type client struct {
 	readFailure    error // Reader-owned; published by closing messages/readDone.
 	stopPeerWatch  func()
 	sessionDone    chan struct{}
-	fatalSent      bool                // Serial writer only; prevents duplicate terminal replies.
+	fatalAttempted bool                // Serial writer only; latched before any fallible terminal operation.
+	fatalSent      bool                // Serial writer only; a complete terminal frame was flushed.
 	capture        *queryCapture       // Serial dispatcher only; nil unless query.log is enabled.
 	reference      *referenceForwarder // Set before register; nil unless the database has a reference.
 }
@@ -230,13 +231,20 @@ func (c *client) watchSessionEnd() <-chan error {
 			if c.readDone != nil {
 				<-c.readDone
 			}
+			var protocol *sqlstate.Error
+			if errors.As(c.readFailure, &protocol) && protocol.Code == "08P01" && protocol.Severity == "FATAL" {
+				// Wake active output without surrendering the published primary.
+				// RequestEnd also cancels held COPY decoding independently of
+				// an already-pending user cancellation.
+				c.interruptTerminalWrite()
+			}
 			c.session.RequestEnd(session.InvalidConnection)
 			return
 		}
 		if c.ctx.Err() != nil {
 			return
 		}
-		fatal := *diagnostic(c.session.Check(c.ctx))
+		fatal := *diagnostic(c.session.Check(context.Background()))
 		fatal.Severity, fatal.SeverityUnlocalized = "FATAL", "FATAL"
 		// A partial frame cannot be repaired with a FATAL. Wake a blocked
 		// socket write so its serial owner can retire and release engine leases.

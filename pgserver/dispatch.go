@@ -70,13 +70,29 @@ func (c *client) run() {
 		c.server.log(slog.LevelWarn, "passive peer shutdown monitor unavailable", "error", err.Error())
 	}
 	c.messages, c.sessionEnded = c.startReader(), c.watchSessionEnd()
+	reason = c.dispatch()
+}
+
+func (c *client) dispatch() (reason session.EndReason) {
+	reason = session.InvalidConnection
+	defer func() {
+		// Active query/COPY output may return a transport error without
+		// reaching the closed-message branch. Decide its published primary
+		// before finish; a failed bufio frame remains failed, never retried.
+		if !c.fatalAttempted {
+			if primary := c.publishedReadError(nil); primary != nil {
+				reason = session.Terminated
+				c.fatal(primary)
+			}
+		}
+	}()
 	for {
 		wake, err := c.drainNotifications()
 		if c.capture != nil && !c.capture.open {
 			c.emitQuery() // idle notifications sent outside any cycle
 		}
 		if err != nil {
-			if !c.fatalSent {
+			if !c.fatalAttempted {
 				_ = c.writeSQLError(c.ctx, "", err)
 			}
 			return
@@ -85,7 +101,7 @@ func (c *client) run() {
 		select {
 		case terminal := <-c.sessionEnded:
 			reason = session.Terminated
-			if !c.fatalSent {
+			if !c.fatalAttempted {
 				_ = c.writeSQLError(c.ctx, "", terminal)
 			}
 			return
@@ -210,7 +226,7 @@ func (c *client) run() {
 			if diagnostic(err).Severity == "FATAL" {
 				c.session.ReserveDisconnectCause(session.DisconnectFatal)
 				reason = session.Terminated
-				if !c.fatalSent {
+				if !c.fatalAttempted {
 					_ = c.writeSQLError(c.ctx, "", err)
 				}
 			}
@@ -219,14 +235,9 @@ func (c *client) run() {
 	}
 }
 func (c *client) fatal(err error) {
-	if c.session != nil {
-		c.session.ReserveDisconnectCause(session.DisconnectFatal)
-	}
-	if !c.fatalSent {
-		_ = c.wire.errorResponse(err, true)
-		_ = c.wire.flush()
-		c.fatalSent = true
-	}
+	fatal := *diagnostic(c.publishedReadError(err))
+	fatal.Severity, fatal.SeverityUnlocalized = "FATAL", "FATAL"
+	_ = c.writeSQLError(c.ctx, "", &fatal)
 }
 func (c *client) rejectCommand(err error) error {
 	op, _, e := c.session.AcquireCommand(c.ctx)
