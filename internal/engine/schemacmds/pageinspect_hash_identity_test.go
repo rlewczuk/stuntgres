@@ -41,7 +41,7 @@ func TestPageinspectHashProviderIdentity(t *testing.T) {
 			}
 			n := node.(plan.InstalledPageinspectExpr)
 			p := n.Procedure
-			if n.Member != name || p.Display.Source != name || p.Signature != "17" || p.Origin.Declaration != 11+i || n.RoutineReference != p || n.Ref.Address != p.Address() || n.Ref.Domain() != view.Owner().Domain || n.Ref.Epoch != view.Epoch() {
+			if n.Member != name || p.Display.Source != name || p.Signature != "17" || p.Origin.Declaration != 11+i || n.RoutineReference != p || n.Ref.Address != p.Address() || n.Ref.Domain() != view.CatalogOwner().Domain || n.Ref.Epoch != view.Epoch() {
 				t.Fatal("hash selected identity", n)
 			}
 			if p.Origin.Installation.Declarations[11+i].Name() != name || n.Slots != [6]uint8{} || len(n.Args) != 1 || n.Args[0].ResultUsage().Type.ID() != sqltype.Bytea {

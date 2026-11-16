@@ -52,7 +52,7 @@ func CommentText(view catalog.Read, roles authorization.Read, kind functions.Com
 		}
 		if kind == functions.SharedDescription {
 			if name == "pg_authid" {
-				role, _ := roles.Find(view.Owner().Principals.Principal(uint64(oid)))
+				role, _ := roles.Find(view.CatalogOwner().Principals.Principal(uint64(oid)))
 				text = role.Comment
 			}
 		} else {

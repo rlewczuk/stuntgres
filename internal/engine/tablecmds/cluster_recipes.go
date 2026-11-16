@@ -31,7 +31,7 @@ func (r *clusterRecipeRefresh) current(call plan.SQLRoutineExpr, dependencies []
 		return nil, err
 	}
 	view := r.evaluation.Catalog
-	if !slices.Contains(dependencies, call.Ref) || !stored.ReferenceEpochValid(view, r.parent, call.Ref) || call.Procedure.Owner.ID() == 0 || call.Procedure.Owner != view.Owner().Principals.Principal(call.Procedure.Owner.ID()) {
+	if !slices.Contains(dependencies, call.Ref) || !stored.ReferenceEpochValid(view, r.parent, call.Ref) || call.Procedure.Owner.ID() == 0 || call.Procedure.Owner != view.CatalogOwner().Principals.Principal(call.Procedure.Owner.ID()) {
 		return nil, ids.ErrCatalogReplaced
 	}
 	current, cached := r.procedures[call.Ref.Address]

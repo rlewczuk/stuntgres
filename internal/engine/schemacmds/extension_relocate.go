@@ -31,7 +31,7 @@ func stageExtensionSchemaLocked(h *extensionHost, old *catalog.Extension, target
 	if err := base.CheckCreateIn(auth, destination); err != nil {
 		return err
 	}
-	if err := auth.View.Check(auth, access.Requirement{Object: auth.Owner.Domain.Ref(auth.Catalog.Epoch(), old.Address()), OwnerOnly: true, OwnerNoun: "extension"}); err != nil {
+	if err := auth.View.Check(auth, access.Requirement{Object: auth.CatalogOwner.Domain.Ref(auth.Catalog.Epoch(), old.Address()), OwnerOnly: true, OwnerNoun: "extension"}); err != nil {
 		return err
 	}
 	if err := base.CheckCreateIn(auth, destination); err != nil {
@@ -43,7 +43,7 @@ func stageExtensionSchemaLocked(h *extensionHost, old *catalog.Extension, target
 	if destination.Address == old.TargetNamespace {
 		return nil
 	}
-	implementation := auth.Owner.Extensions[old.Name()]
+	implementation := auth.CatalogOwner.Extensions[old.Name()]
 	if implementation == nil {
 		return fmt.Errorf("stuntgres: installed extension has no implementation")
 	}

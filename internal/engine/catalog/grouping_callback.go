@@ -20,7 +20,7 @@ type GroupingRoutineCallback struct {
 
 func (c GroupingRoutineCallback) GroupingCallbackType() *sqltype.Descriptor { return c.Type }
 func (c GroupingRoutineCallback) Validate(view Read) error {
-	if c.Type == nil || c.Procedure == nil || view.Owner() == nil || c.Reference.Domain() != view.Domain() || c.Reference.Epoch != view.Epoch() || c.Reference.Address != c.Procedure.Address() {
+	if c.Type == nil || c.Procedure == nil || view.CatalogOwner() == nil || c.Reference.Domain() != view.Domain() || c.Reference.Epoch != view.Epoch() || c.Reference.Address != c.Procedure.Address() {
 		return ids.ErrCatalogReplaced
 	}
 	typ, ok := view.LookupType(c.Type.ID())

@@ -151,7 +151,7 @@ func TestRoutineRuleRecipeOriginalAuthority(t *testing.T) {
 			case "foreign_owner":
 				foreign := engine.New().CatalogRead()
 				copy := owner
-				copy.Owner = foreign.Owner().Principals.Principal(owner.Owner.ID())
+				copy.Owner = foreign.CatalogOwner().Principals.Principal(owner.Owner.ID())
 				probe.Owner = &copy
 			case "temporary_shape":
 				probe.Presentation = presentation.With(func(p *stored.ViewParts) { p.Consumer = captured.Address() })

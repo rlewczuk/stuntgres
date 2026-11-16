@@ -45,7 +45,7 @@ func (b *Binder) bindSelectedLtreeLtxtquery(raw parser.FunctionExpr, selected sq
 	}
 	info := b.Info(b.Type(sqltype.ID(procedure.Result)).Usage(), raw.Pos, properties)
 	info.RoutineReference = procedure
-	ref := view.Owner().Domain.Ref(view.Epoch(), procedure.Address())
+	ref := view.CatalogOwner().Domain.Ref(view.Epoch(), procedure.Address())
 	b.dependency(ref, procedure.Revision())
 	node := functions.LtreeLtxtquery{Info: info, Args: args, Formals: formals, Operation: operation, Ref: ref, Member: uint8(member), Namespace: view.Get(procedure.Namespace()).Name(), Name: procedure.Name()}
 	return node, node.Validate()

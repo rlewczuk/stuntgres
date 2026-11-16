@@ -329,7 +329,7 @@ func (e *Engine) AuthorizationLocked(op *session.Operation) (AuthorizationView, 
 		}
 		identity.CurrentUser = owner
 	}
-	authorization := e.operationAuthority(op, access.View{Owner: &e.Catalog.Owner, PairedCatalog: view, RoleRecord: e.OperationRolesLocked(op), Catalog: view, Roles: r, DatabasePredecessor: e.Catalog.State.Get(e.Catalog.Owner.DatabaseAddress()), State: identity, SessionRoleState: a.State, Revision: a.Revision})
+	authorization := e.operationAuthority(op, access.View{CatalogOwner: &e.Catalog.Owner, PairedCatalog: view, RoleRecord: e.OperationRolesLocked(op), Catalog: view, Roles: r, DatabasePredecessor: e.Catalog.State.Get(e.Catalog.Owner.DatabaseAddress()), State: identity, SessionRoleState: a.State, Revision: a.Revision})
 	authorization.Statement = ActiveScopeOfLease(op.Lease)
 	if authorization.Sepgsql.Policy != nil && authorization.Statement != nil {
 		authorization.Sepgsql.Observer = authorization.Statement

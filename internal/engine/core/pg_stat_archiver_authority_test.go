@@ -82,7 +82,7 @@ func TestPGStatArchiverReaderAuthority(t *testing.T) {
 					}()
 					view := e.CatalogRead()
 					d := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.StatArchiverOID})
-					ref := view.Owner().Domain.Ref(view.Epoch(), d.Address())
+					ref := view.CatalogOwner().Domain.Ref(view.Epoch(), d.Address())
 					e.Mu.Lock()
 					source, err := core.EngineOpenCatalogSourceAndUnlock(e, scope, ref, d, nil)
 					if denied {

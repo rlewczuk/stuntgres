@@ -78,7 +78,7 @@ func TestPGStatSSLDescriptorAndProjection(t *testing.T) {
 		if !ok {
 			t.Fatal("lost SSL source")
 		}
-		return pgcatalog.Input{Context: t.Context(), Catalog: read, Roles: e.RoleStore.PublishedRead(&e.Catalog.Owner, read), Owner: &e.Catalog.Owner, Source: source, Ref: e.Catalog.Domain.Ref(read.Epoch(), address), ActivityObserver: observer, Activities: map[ids.SessionToken]statistics.Activity{token: fact}}
+		return pgcatalog.Input{Context: t.Context(), Catalog: read, Roles: e.RoleStore.PublishedRead(&e.Catalog.Owner, read), CatalogOwner: &e.Catalog.Owner, Source: source, Ref: e.Catalog.Domain.Ref(read.Epoch(), address), ActivityObserver: observer, Activities: map[ids.SessionToken]statistics.Activity{token: fact}}
 	}
 	check := func(in pgcatalog.Input, present bool) [][]sqltype.Value {
 		t.Helper()
@@ -130,12 +130,14 @@ func TestPGStatSSLDescriptorAndProjection(t *testing.T) {
 		}
 	}
 	for _, change := range []func(*pgcatalog.Input){
-		func(v *pgcatalog.Input) { v.Owner = nil },
-		func(v *pgcatalog.Input) { v.Owner = foreign.CatalogRead().Owner() },
+		func(v *pgcatalog.Input) { v.CatalogOwner = nil },
+		func(v *pgcatalog.Input) { v.CatalogOwner = foreign.CatalogRead().CatalogOwner() },
 		func(v *pgcatalog.Input) { v.Catalog = catalog.Read{} },
 		func(v *pgcatalog.Input) { v.Source = nil },
 		func(v *pgcatalog.Input) { copied := *v.Source; v.Source = &copied },
-		func(v *pgcatalog.Input) { v.Roles = foreign.RoleStore.Published.Root.Read(authorization.PrincipalRef{}) },
+		func(v *pgcatalog.Input) {
+			v.Roles = foreign.RoleStore.Published.Root.Read(authorization.PrincipalRef{})
+		},
 		func(v *pgcatalog.Input) { v.ActivityObserver = (&authorization.Domain{}).Principal(login.Ref.ID()) },
 		func(v *pgcatalog.Input) { v.ActivityObserver = authorization.PrincipalRef{} },
 		func(v *pgcatalog.Input) { v.Ref = foreign.Catalog.Domain.Ref(v.Ref.Epoch, v.Ref.Address) },
@@ -170,7 +172,7 @@ func TestPGStatSSLDescriptorAndProjection(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	wrong := in
-	wrong.Context, wrong.Owner = ctx, nil
+	wrong.Context, wrong.CatalogOwner = ctx, nil
 	if rows, err := produce(wrong); rows != nil || !errors.Is(err, context.Canceled) {
 		t.Fatal("ordinary SSL cancellation before authority", rows, err)
 	}

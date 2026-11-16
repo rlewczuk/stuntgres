@@ -38,14 +38,14 @@ func FoldPlanningExpression(c *Context, node expr.Expr) (sqltype.Value, error) {
 	case plan.ComparisonExpr:
 		key.Operator = n.RoutineRef
 	}
-	if c.Catalog.Owner() != nil {
+	if c.Catalog.CatalogOwner() != nil {
 		switch recipe := info.RoutineRecipeReference.(type) {
 		case *catalog.Relation:
 			if recipe.View != nil {
-				key.Origin = FoldOrigin{Owner: c.Catalog.Owner().Domain.Ref(c.Catalog.Epoch(), recipe.Address()), Definition: recipe.View.RuleOID(), Revision: recipe.View.DefinitionRevision()}
+				key.Origin = FoldOrigin{Owner: c.Catalog.CatalogOwner().Domain.Ref(c.Catalog.Epoch(), recipe.Address()), Definition: recipe.View.RuleOID(), Revision: recipe.View.DefinitionRevision()}
 			}
 		case *catalog.RuleRoutineRecipe:
-			key.Origin = FoldOrigin{Owner: c.Catalog.Owner().Domain.Ref(c.Catalog.Epoch(), recipe.Owner.Address()), Attribute: int32(-recipe.Action - 2), Definition: recipe.Rule, Revision: recipe.Presentation.DefinitionRevision()}
+			key.Origin = FoldOrigin{Owner: c.Catalog.CatalogOwner().Domain.Ref(c.Catalog.Epoch(), recipe.Owner.Address()), Attribute: int32(-recipe.Action - 2), Definition: recipe.Rule, Revision: recipe.Presentation.DefinitionRevision()}
 		}
 	}
 	if selected, err := ExpressionRoutineDescriptor(node); err != nil {
@@ -174,7 +174,7 @@ func sameFoldCallable(a, b expr.RoutineReference) bool {
 // Only selected executable providers/usages enter this planning manifest. Raw
 // regobject operands remain in the binder's separate analysis-purpose manifest.
 func recordFoldUsage(group *FoldCaptureCandidate, c *Context, usage sqltype.Usage) {
-	if c.Catalog.Owner() == nil || usage.Type == nil {
+	if c.Catalog.CatalogOwner() == nil || usage.Type == nil {
 		return
 	}
 	d := c.Catalog.Get(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(usage.Type.ID())})
@@ -184,10 +184,10 @@ func recordFoldUsage(group *FoldCaptureCandidate, c *Context, usage sqltype.Usag
 }
 
 func recordFoldDependency(group *FoldCaptureCandidate, c *Context, descriptor catalog.Descriptor) {
-	if c.Catalog.Owner() == nil {
+	if c.Catalog.CatalogOwner() == nil {
 		return
 	}
-	ref := c.Catalog.Owner().Domain.Ref(c.Catalog.Epoch(), descriptor.Address())
+	ref := c.Catalog.CatalogOwner().Domain.Ref(c.Catalog.Epoch(), descriptor.Address())
 	for _, saved := range group.Dependencies {
 		if saved.Ref == ref {
 			return

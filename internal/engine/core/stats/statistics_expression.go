@@ -51,7 +51,7 @@ func BindExpression(op *session.Operation, binder *analyze.Binder, auth RecipeAu
 		}
 		address := parent.Address()
 		address.SubID = attr
-		inputs = append(inputs, view.Owner.Domain.Ref(view.Catalog.Epoch(), address))
+		inputs = append(inputs, view.CatalogOwner.Domain.Ref(view.Catalog.Epoch(), address))
 	}
 	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: op.Context(), Input: binder.Input, Catalog: view.Catalog}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
 	evaluation.RoutineAuthority, evaluation.RoutineChecks = auth, binder.Dependencies
@@ -66,7 +66,7 @@ func BindExpression(op *session.Operation, binder *analyze.Binder, auth RecipeAu
 	}
 	var dependencies []ids.ObjectRef
 	view = auth.Access()
-	if _, err = (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{Owner: view.Owner, Roles: view.Roles}, Owner: parent, Dependencies: &dependencies}).SQL(op.Context(), view.Catalog, definition); err != nil {
+	if _, err = (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles}, Owner: parent, Dependencies: &dependencies}).SQL(op.Context(), view.Catalog, definition); err != nil {
 		return catalog.StatisticsExpression{}, err
 	}
 	return catalog.NewStatisticsExpression(definition, execution, parent.Attributes, inputs, dependencies, definition.ResultUsage()), nil

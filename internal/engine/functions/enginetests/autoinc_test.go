@@ -48,7 +48,7 @@ func TestAutoincDirectRecipe(t *testing.T) {
 	}
 	read := e.CatalogRead()
 	typeAddress := ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: 2279}
-	typeDependency := catalog.ExpressionDependency{Ref: read.Owner().Domain.Ref(read.Epoch(), typeAddress), Revision: read.Get(typeAddress).Revision(), Purpose: catalog.DefinitionDependency}
+	typeDependency := catalog.ExpressionDependency{Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), typeAddress), Revision: read.Get(typeAddress).Revision(), Purpose: catalog.DefinitionDependency}
 	routineDependency := catalog.ExpressionDependency{Ref: n.Ref, Revision: d.Revision(), Purpose: catalog.DefinitionDependency}
 	if len(b.Dependencies) != 2 || b.Dependencies[0] != typeDependency || b.Dependencies[1] != routineDependency {
 		t.Fatal("missing exact result-type/routine dependency inventory", b.Dependencies)
@@ -104,7 +104,7 @@ func TestAutoincDirectRecipe(t *testing.T) {
 	}
 	state := catalog.CloneState(e.CatalogRead().State())
 	state.SetDescriptor(d.Address(), &forged)
-	if err := stored.ValidateInstalledAutoinc(bad, catalog.NewRead(e.CatalogRead().Owner(), state)); err == nil {
+	if err := stored.ValidateInstalledAutoinc(bad, catalog.NewRead(e.CatalogRead().CatalogOwner(), state)); err == nil {
 		t.Fatal("forged stored origin accepted")
 	}
 }

@@ -50,7 +50,7 @@ func (s *dumpScript) configurationProviderReplays() ([]providerReplay, error) {
 			family:       configurationProvider,
 			original:     providerKey{originalNS.Name(), d.SeedName(), ""},
 			current:      providerKey{ns.Name(), d.Name(), ""},
-			ownerChanged: d.Owner != s.Catalog.Owner().Principals.Principal(authorization.BootstrapPrincipalID),
+			ownerChanged: d.Owner != s.Catalog.CatalogOwner().Principals.Principal(authorization.BootstrapPrincipalID),
 		}
 		if p.ownerChanged {
 			owner, err := s.DomainRoles.Descriptor(d.Owner)

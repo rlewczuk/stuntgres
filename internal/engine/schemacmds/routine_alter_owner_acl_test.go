@@ -50,7 +50,7 @@ func TestRoutineAlterOwnerACLTransfer(t *testing.T) {
 					{Grantor: reader.Ref, Grantee: authorization.ACLGrantee{Public: true}, Privileges: authorization.ExecutePrivilege},
 				}
 			}
-			ref := view.Owner().Domain.Ref(view.Epoch(), original.Address())
+			ref := view.CatalogOwner().Domain.Ref(view.Epoch(), original.Address())
 			if err := enginetest.SetObjectACL(e, context.Background(), ref, acl); err != nil {
 				t.Fatal(err)
 			}

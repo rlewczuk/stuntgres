@@ -29,7 +29,7 @@ func TestTriggerDeferredLookupOwnership(t *testing.T) {
 		p := definition.Parts()
 		p.OID += ids.OID(2 * i)
 		p.Constraint.OID += ids.OID(2 * i)
-		p.Relation = read.Owner().Domain.Ref(read.Epoch(), copy.Address())
+		p.Relation = read.CatalogOwner().Domain.Ref(read.Epoch(), copy.Address())
 		p.Name = "not_the_constraint_name"
 		if i != 0 {
 			p.Parent = ids.ObjectAddress{ClassID: ids.TriggerClassID, ObjectID: definition.OID()}
@@ -48,7 +48,7 @@ func TestTriggerDeferredLookupOwnership(t *testing.T) {
 		state.SetDescriptor(copy.Address(), &copy)
 		expected = append(expected, p.Constraint.OID)
 	}
-	view := catalog.NewRead(read.Owner(), state)
+	view := catalog.NewRead(read.CatalogOwner(), state)
 	path := analyze.NamespaceSelection{Path: []ids.ObjectAddress{relation.Namespace(), namespace.Address()}}
 	selected := make(map[ids.OID]bool)
 	if err := index.SelectConstraintName(view, path, "deferred", true, selected); err != nil {

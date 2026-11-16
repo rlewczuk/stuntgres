@@ -51,7 +51,7 @@ func (b *Binder) captureBuiltinRoutineDeclaration(declaration *catalog.BuiltinRo
 	if !present || !ok || d.Builtin != declaration {
 		return nil, ids.ObjectRef{}, fmt.Errorf("stuntgres: missing owned builtin routine declaration for %s", declaration.Identity.Name)
 	}
-	ref := view.Owner().Domain.Ref(view.Epoch(), address)
+	ref := view.CatalogOwner().Domain.Ref(view.Epoch(), address)
 	b.dependency(ref, d.Revision())
 	if err := b.captureRoutineBody(d); err != nil {
 		return nil, ids.ObjectRef{}, err
@@ -88,7 +88,7 @@ func (b *Binder) captureRoutineBody(outer *catalog.Procedure) error {
 			if !present || !ok || relation.RelationKind != catalog.CatalogRelation || relation.CatalogView {
 				return fmt.Errorf("stuntgres: missing owned debug body catalog declaration")
 			}
-			b.dependency(view.Owner().Domain.Ref(view.Epoch(), address), relation.Revision())
+			b.dependency(view.CatalogOwner().Domain.Ref(view.Epoch(), address), relation.Revision())
 		}
 	}
 	for _, edge := range outer.Body {

@@ -60,10 +60,10 @@ func (d *Procedure) RoutineDefinition() *proc.Definition {
 	return d.SQL
 }
 func HostRuntimeInstalled(v Read, r *hostroutine.Runtime) bool {
-	if v.Owner() == nil || r == nil {
+	if v.CatalogOwner() == nil || r == nil {
 		return false
 	}
-	for _, installed := range v.Owner().HostRuntimes {
+	for _, installed := range v.CatalogOwner().HostRuntimes {
 		if installed == r {
 			return true
 		}

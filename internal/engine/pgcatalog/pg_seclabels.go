@@ -19,7 +19,7 @@ func capturePGSeclabels(in Input) ([][]sqltype.Value, error) {
 	}
 	view, source := in.Catalog, in.Source
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: SeclabelsOID}
-	if in.Owner == nil || view.Owner() != in.Owner || view.State() == nil || source == nil || source.Address() != address || in.Ref.Domain() != in.Owner.Domain || in.Ref.Epoch != view.Epoch() || in.Ref.Address != address || !RegisteredSource(view, source) || view.Get(address) != source {
+	if in.CatalogOwner == nil || view.CatalogOwner() != in.CatalogOwner || view.State() == nil || source == nil || source.Address() != address || in.Ref.Domain() != in.CatalogOwner.Domain || in.Ref.Epoch != view.Epoch() || in.Ref.Address != address || !RegisteredSource(view, source) || view.Get(address) != source {
 		return nil, fmt.Errorf("stuntgres: foreign security labels view authority")
 	}
 	if len(source.Columns) != 8 || len(source.ColumnMeta.CatalogAttributes) != 8 {
@@ -50,8 +50,8 @@ func capturePGSeclabels(in Input) ([][]sqltype.Value, error) {
 			return nil, fmt.Errorf("stuntgres: invalid security labels view shape")
 		}
 	}
-	database, ok := view.Database(in.Owner.DatabaseAddress())
-	if !ok || database == nil || !in.Roles.BelongsTo(in.Owner.Principals) || in.Roles.DatabaseOwner() != database.Owner {
+	database, ok := view.Database(in.CatalogOwner.DatabaseAddress())
+	if !ok || database == nil || !in.Roles.BelongsTo(in.CatalogOwner.Principals) || in.Roles.DatabaseOwner() != database.Owner {
 		return nil, fmt.Errorf("stuntgres: foreign security labels view owner authority")
 	}
 	return securityLabelRows(in, false, true)

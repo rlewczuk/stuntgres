@@ -20,7 +20,7 @@ func capturePGReplicationOriginStatus(in Input) ([][]sqltype.Value, error) {
 		return nil, err
 	}
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ReplicationOriginStatusOID}
-	if in.Owner == nil || in.Catalog.Owner() != in.Owner || !RegisteredSource(in.Catalog, in.Source) || in.Source.Address() != address || in.Ref.Domain() != in.Owner.Domain || in.Ref.Epoch != in.Catalog.Epoch() || in.Ref.Address != address || !in.Roles.BelongsTo(in.Owner.Principals) {
+	if in.CatalogOwner == nil || in.Catalog.CatalogOwner() != in.CatalogOwner || !RegisteredSource(in.Catalog, in.Source) || in.Source.Address() != address || in.Ref.Domain() != in.CatalogOwner.Domain || in.Ref.Epoch != in.Catalog.Epoch() || in.Ref.Address != address || !in.Roles.BelongsTo(in.CatalogOwner.Principals) {
 		return nil, fmt.Errorf("stuntgres: invalid replication origin status source")
 	}
 	for i, column := range in.Source.Columns {

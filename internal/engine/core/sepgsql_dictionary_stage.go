@@ -23,7 +23,7 @@ func (s *StatementScope) stagedDictionaryInitLocked(stage *CatalogStage, d *cata
 	if err != nil {
 		return AuthorizationView{}, catalog.Read{}, err
 	}
-	if stage.Base.Owner() != auth.Catalog.Owner() || stage.Base.Domain() != auth.Catalog.Domain() || stage.Base.Epoch() != auth.Catalog.Epoch() {
+	if stage.Base.CatalogOwner() != auth.Catalog.CatalogOwner() || stage.Base.Domain() != auth.Catalog.Domain() || stage.Base.Epoch() != auth.Catalog.Epoch() {
 		return AuthorizationView{}, catalog.Read{}, ids.ErrCatalogReplaced
 	}
 	if s.Engine().Sepgsql != nil && stage.Base.State() != auth.Catalog.State() {

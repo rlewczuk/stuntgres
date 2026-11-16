@@ -52,7 +52,7 @@ func (b *Binder) bindSelectedPgTrgm(raw parser.FunctionExpr, selected sqlCallabl
 	}
 	info := b.Info(b.Type(sqltype.ID(procedure.Result)).Usage(), raw.Pos, properties)
 	info.RoutineReference = procedure
-	ref := view.Owner().Domain.Ref(view.Epoch(), procedure.Address())
+	ref := view.CatalogOwner().Domain.Ref(view.Epoch(), procedure.Address())
 	b.dependency(ref, procedure.Revision())
 	var formal *sqltype.Descriptor
 	if count != 0 {

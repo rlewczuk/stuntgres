@@ -57,7 +57,7 @@ func captureInfoElementTypes(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, InfoElementTypesOID); err != nil {
 		return nil, err
 	}
-	if in.Owner == nil || in.Owner != in.Catalog.Owner() || in.TypeNamePath == nil || !in.Source.VirtualView || len(in.Source.Columns) != len(infoElementTypesColumns) || len(in.Source.Attributes) != len(infoElementTypesColumns) || len(in.Source.ColumnMeta.CatalogAttributes) != len(infoElementTypesColumns) {
+	if in.CatalogOwner == nil || in.CatalogOwner != in.Catalog.CatalogOwner() || in.TypeNamePath == nil || !in.Source.VirtualView || len(in.Source.Columns) != len(infoElementTypesColumns) || len(in.Source.Attributes) != len(infoElementTypesColumns) || len(in.Source.ColumnMeta.CatalogAttributes) != len(infoElementTypesColumns) {
 		return nil, fmt.Errorf("stuntgres: invalid element_types source")
 	}
 	for _, address := range in.TypeNamePath {
@@ -90,7 +90,7 @@ func captureInfoElementTypes(in Input) ([][]sqltype.Value, error) {
 	}
 	rows := make([][]sqltype.Value, 0)
 	database := in.Runtime.DatabaseName()
-	output := in.Runtime.TypeOutput(in.Owner, in.Catalog, in.Roles)
+	output := in.Runtime.TypeOutput(in.CatalogOwner, in.Catalog, in.Roles)
 	resolve := func(id ids.OID, usage sqltype.Usage) (*catalog.Type, error) {
 		declared, ok := in.Catalog.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: id})
 		if !ok {

@@ -167,7 +167,7 @@ func TestSystemTimePlanTraversal(t *testing.T) {
 				case original.Handler:
 					return targetSource.Sample.Handler
 				default:
-					return read.Owner().Domain.Ref(read.Epoch(), ref.Address)
+					return read.CatalogOwner().Domain.Ref(read.Epoch(), ref.Address)
 				}
 			},
 			Type: func(d *sqltype.Descriptor) *sqltype.Descriptor {

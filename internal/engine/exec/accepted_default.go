@@ -201,7 +201,7 @@ func (a *AcceptedDefault) activate(c *Context, root *acceptedDefaultRoot, initia
 	if err := preparation.AcceptedDefaultSource(auth.Catalog, a); err != nil {
 		return nil, err
 	}
-	if owner := c.Catalog.Owner(); owner != nil && owner.Sepgsql != nil {
+	if owner := c.Catalog.CatalogOwner(); owner != nil && owner.Sepgsql != nil {
 		host := c.LiveHost()
 		if host == nil {
 			return nil, ids.ErrCatalogReplaced

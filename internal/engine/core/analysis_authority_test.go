@@ -95,7 +95,7 @@ func TestBindingAuthorityOverlaysOperationDefinition(t *testing.T) {
 	if again, _ := host.BindingAuthority(overlay); again != overlay {
 		t.Fatal("an overlaid authority is overlaid again")
 	}
-	if overlay.ReadCatalog().Epoch() != base.Catalog.Epoch() || overlay.ReadCatalog().Owner() != base.Catalog.Owner() {
+	if overlay.ReadCatalog().Epoch() != base.Catalog.Epoch() || overlay.ReadCatalog().CatalogOwner() != base.Catalog.CatalogOwner() {
 		t.Fatal("the overlay changed the stored catalog")
 	}
 	if got := host.DefinitionOf(overlay); got != opReader {

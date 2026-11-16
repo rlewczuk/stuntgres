@@ -331,7 +331,7 @@ func (p *installationSchedule) installTemporary(name string) error {
 	if p.temporary[name] {
 		return nil
 	}
-	implementation, ok := p.script.Catalog.Owner().Extensions[name]
+	implementation, ok := p.script.Catalog.CatalogOwner().Extensions[name]
 	if !ok {
 		return fmt.Errorf("stuntgres: missing registered replay prerequisite %q", name)
 	}

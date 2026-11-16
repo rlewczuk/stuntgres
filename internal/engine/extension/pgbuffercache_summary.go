@@ -26,7 +26,7 @@ var PgBuffercacheAggregateMembers = [...]struct {
 }
 
 func (provider *PgBuffercacheProvider) stageAggregates(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
-	monitor := stage.CurrentRead().Owner().Principals.Principal(3373)
+	monitor := stage.CurrentRead().CatalogOwner().Principals.Principal(3373)
 	for _, member := range PgBuffercacheAggregateMembers {
 		oid, err := stage.AllocateOID()
 		if err != nil {

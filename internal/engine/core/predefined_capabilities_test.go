@@ -48,7 +48,7 @@ func TestPredefinedCapabilityMasks(t *testing.T) {
 	for _, tc := range descriptors {
 		state.SetDescriptor(tc.d.Address(), tc.d)
 	}
-	v := e.AuthorityView(access.View{Owner: &e.Catalog.Owner, PairedCatalog: e.Catalog.Read(state), RoleRecord: e.RoleStore.Published, Catalog: e.Catalog.Read(state), Roles: e.RoleStore.PublishedRead(&e.Catalog.Owner, e.Catalog.Read(state)), State: authorization.RoleState{CurrentUser: reader.Ref}})
+	v := e.AuthorityView(access.View{CatalogOwner: &e.Catalog.Owner, PairedCatalog: e.Catalog.Read(state), RoleRecord: e.RoleStore.Published, Catalog: e.Catalog.Read(state), Roles: e.RoleStore.PublishedRead(&e.Catalog.Owner, e.Catalog.Read(state)), State: authorization.RoleState{CurrentUser: reader.Ref}})
 	for _, tc := range descriptors {
 		ref := e.Catalog.Domain.Ref(state.Epoch(), tc.d.Address())
 		got, err := v.Effective(ref, false)

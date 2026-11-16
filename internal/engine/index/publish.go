@@ -363,7 +363,7 @@ func PrepareIndexPublish(evaluation *exec.Context, current, next *catalog.State,
 	ctx := evaluation.Context
 	var result map[ids.ObjectAddress]*storage.IndexRoot
 	evaluation.Catalog, evaluation.Output = view, output
-	if env == nil && view.Owner() != nil && view.Owner().Sepgsql != nil {
+	if env == nil && view.CatalogOwner() != nil && view.CatalogOwner().Sepgsql != nil {
 		// Nil env is the existing trusted, no-SQL-principal publication
 		// origin, not a way for a client to evade its real factory owner.
 		if evaluation.LiveHost() != nil || evaluation.ClosedEvaluation != nil || evaluation.Query != nil || evaluation.RoutineInitialization.Active() || evaluation.RoutineAuthority != nil && evaluation.RoutineAuthority.AdmissionAccess().Sepgsql.Policy != nil {

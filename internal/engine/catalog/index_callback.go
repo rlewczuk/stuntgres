@@ -24,7 +24,7 @@ type IndexRoutineCallback struct {
 }
 
 func CaptureIndexRoutineCallback(view Read, support sqltype.IndexSupport, slot uint16) (IndexRoutineCallback, error) {
-	if view.Owner() == nil || slot == 0 || slot > 6 || support.Class == 0 {
+	if view.CatalogOwner() == nil || slot == 0 || slot > 6 || support.Class == 0 {
 		return IndexRoutineCallback{}, fmt.Errorf("stuntgres: missing selected index support")
 	}
 	class, ok := view.OperatorClass(ids.OID(support.Class))
@@ -55,7 +55,7 @@ func CaptureIndexRoutineCallback(view Read, support sqltype.IndexSupport, slot u
 		return IndexRoutineCallback{}, ids.ErrCatalogReplaced
 	}
 	for _, descriptor := range [4]Descriptor{class, family, member, helper} {
-		provider := view.Owner().Provider(descriptor.Address().ClassID)
+		provider := view.CatalogOwner().Provider(descriptor.Address().ClassID)
 		if provider == nil {
 			return IndexRoutineCallback{}, ids.ErrCatalogReplaced
 		}

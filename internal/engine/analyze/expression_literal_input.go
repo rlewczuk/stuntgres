@@ -235,12 +235,12 @@ func (b *Binder) InputConstant(text string, u sqltype.Usage, pos parser.Position
 			return b.regtypeArrayConstant(text, u, pos)
 		}
 		catalog := b.BindingCatalog()
-		foreignLifetime := b.Expected.Held && (b.Expected.CatalogOwner != catalog.Owner() || b.Expected.CatalogEpoch != catalog.Epoch())
+		foreignLifetime := b.Expected.Held && (b.Expected.CatalogOwner != catalog.CatalogOwner() || b.Expected.CatalogEpoch != catalog.Epoch())
 		if foreignLifetime {
 			// The fixed public signature belongs to the retired catalog even
 			// when replay allocated a different OID for this private literal.
 			// Fence it before comparing capture keys or touching old payloads.
-			if err := b.Expected.CheckLifetime(catalog.Owner(), catalog.Epoch()); err != nil {
+			if err := b.Expected.CheckLifetime(catalog.CatalogOwner(), catalog.Epoch()); err != nil {
 				if hasEnumInput(u.Type) {
 					return sqltype.Value{}, err
 				}

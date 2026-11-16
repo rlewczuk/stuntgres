@@ -23,7 +23,7 @@ func TestNewStoreDomainsAndFrontiers(t *testing.T) {
 	if first.NextOID() != 16384 || first.NextRevision() != 2 {
 		t.Fatal("frontiers", first.NextOID(), first.NextRevision())
 	}
-	if first.Current().Owner() != &first.Owner || first.Current().State() != first.State {
+	if first.Current().CatalogOwner() != &first.Owner || first.Current().State() != first.State {
 		t.Fatal("Current is not the published state of this store")
 	}
 }

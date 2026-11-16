@@ -77,7 +77,7 @@ func DropTargets(h Resolver, auth ddl.Authority, s *parser.DropTable) ([]ids.Obj
 		tableErr := view.Check(auth, access.Requirement{Object: ref, OwnerOnly: true})
 		if tableErr != nil {
 			descriptor := view.Catalog.Get(ref.Address)
-			nsref := view.Owner.Domain.Ref(ref.Epoch, descriptor.Namespace())
+			nsref := view.CatalogOwner.Domain.Ref(ref.Epoch, descriptor.Namespace())
 			if err := view.Check(auth, access.Requirement{Object: nsref, OwnerOnly: true}); err != nil {
 				return nil, nil, tableErr
 			}

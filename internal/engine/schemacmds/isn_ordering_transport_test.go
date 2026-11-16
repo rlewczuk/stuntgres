@@ -120,7 +120,7 @@ func TestIsnOrderingTransport(t *testing.T) {
 			if next, exists := mapping[address]; exists {
 				address = next
 			}
-			return view.Owner().Domain.Ref(view.Epoch(), address)
+			return view.CatalogOwner().Domain.Ref(view.Epoch(), address)
 		},
 	}
 	for role, key := range keys {
@@ -185,7 +185,7 @@ func TestIsnOrderingTransport(t *testing.T) {
 						case "foreign_destination":
 							bad.Ref = func(ref ids.ObjectRef) ids.ObjectRef {
 								next := mapper.Ref(ref)
-								return original.Owner().Domain.Ref(next.Epoch, next.Address)
+								return original.CatalogOwner().Domain.Ref(next.Epoch, next.Address)
 							}
 						case "missing_support":
 							state := catalog.CloneState(view.State())

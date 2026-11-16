@@ -83,7 +83,7 @@ func tableStatisticsSchemaReader(t *testing.T, user bool) {
 				address.ObjectID = pgcatalog.StatUserTablesOID
 				selectedSchema = "sst_reader_selected"
 			}
-			in := pgcatalog.Input{Context: context.Background(), Catalog: read, Roles: auth.Roles, Owner: read.Owner(), Ref: e.Catalog.Domain.Ref(read.Epoch(), address), Source: read.MustRelation(address), Runtime: runtime, Keep: pgcatalog.Keep{Column: 1, Test: func(v sqltype.Value) bool { name, _ := v.Text(); return name == selectedSchema }}}
+			in := pgcatalog.Input{Context: context.Background(), Catalog: read, Roles: auth.Roles, CatalogOwner: read.CatalogOwner(), Ref: e.Catalog.Domain.Ref(read.Epoch(), address), Source: read.MustRelation(address), Runtime: runtime, Keep: pgcatalog.Keep{Column: 1, Test: func(v sqltype.Value) bool { name, _ := v.Text(); return name == selectedSchema }}}
 			produce, ok := pgcatalog.ProducerFor(address.ObjectID)
 			if !ok {
 				t.Fatal("missing executable SYS source")

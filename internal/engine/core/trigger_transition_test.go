@@ -36,7 +36,7 @@ func transitionRuntimeFixture(t *testing.T, rowDefinitions int) (*core.Engine, *
 	}
 	relation = triggerUnitInstall(t, e, relation, definitions...)
 	triggerUnitAdmit(t, s, relation)
-	return e, s, read, relation, read.Owner().Domain.Ref(read.Epoch(), relation.Address())
+	return e, s, read, relation, read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address())
 }
 
 func transitionRuntimeRow(t *testing.T, read catalog.Read, id, value int64) []sqltype.Value {
@@ -117,7 +117,7 @@ func TestTriggerTransitionCaptureOwnership(t *testing.T) {
 			}
 			relation = triggerUnitInstall(t, e, relation, definition)
 			triggerUnitAdmit(t, scope, relation)
-			ref := read.Owner().Domain.Ref(read.Epoch(), relation.Address())
+			ref := read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address())
 			old, next := transitionRuntimeRow(t, read, 1, 5), transitionRuntimeRow(t, read, 1, 6)
 			if err := scope.WriteHost().AfterStatement(ref, stored.TriggerUpdate, nil); err != nil {
 				t.Fatal(err)
@@ -287,7 +287,7 @@ func TestTriggerTransitionExposure(t *testing.T) {
 		}
 		relation = triggerUnitInstall(t, e, relation, statement, row)
 		triggerUnitAdmit(t, scope, relation)
-		ref := read.Owner().Domain.Ref(read.Epoch(), relation.Address())
+		ref := read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address())
 		pair := func(id, before, after int64) {
 			t.Helper()
 			if err := scope.WriteHost().AfterRow(dml.BeforeRow{Relation: ref, Event: dml.BeforeUpdate, Old: transitionRuntimeRow(t, read, id, before), New: transitionRuntimeRow(t, read, id, after)}); err != nil {

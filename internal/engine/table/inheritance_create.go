@@ -96,7 +96,7 @@ func StageInheritance(h Host, auth ddl.Authority, d *catalog.Relation, b analyze
 					generationConflicts[target] = true
 				}
 				copied := catalog.ColumnGeneration{Kind: old.Kind, Expression: node, Planned: planned}
-				if _, err := (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{Owner: view.Owner, Roles: view.Roles}, Owner: d, Dependencies: &copied.Dependencies, CommentSnapshot: &copied.CatalogSnapshot}).SQL(h.Context(), view.Catalog, node); err != nil {
+				if _, err := (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles}, Owner: d, Dependencies: &copied.Dependencies, CommentSnapshot: &copied.CatalogSnapshot}).SQL(h.Context(), view.Catalog, node); err != nil {
 					return err
 				}
 				if d.ColumnMeta.Generations == nil {
@@ -129,7 +129,7 @@ func StageInheritance(h Host, auth ddl.Authority, d *catalog.Relation, b analyze
 			}
 			copied := catalog.CheckConstraint{Name: old.Name, Ordinal: len(d.Constraints.Check), Expression: node, NotEnforced: old.NotEnforced, NotValid: old.NotEnforced}
 			var dependencies []ids.ObjectRef
-			if _, err := (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{Owner: view.Owner, Roles: view.Roles}, Owner: d, Dependencies: &dependencies, CommentSnapshot: &copied.CommentSnapshot, VisibilitySnapshot: &copied.VisibilitySnapshot}).SQL(h.Context(), view.Catalog, node); err != nil {
+			if _, err := (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles}, Owner: d, Dependencies: &dependencies, CommentSnapshot: &copied.CommentSnapshot, VisibilitySnapshot: &copied.VisibilitySnapshot}).SQL(h.Context(), view.Catalog, node); err != nil {
 				return err
 			}
 			for _, ref := range dependencies {

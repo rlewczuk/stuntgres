@@ -87,7 +87,7 @@ func (e *Engine) openCatalogSourceAndUnlock(scope *StatementScope, ref ids.Objec
 	c := &catalogCapture{
 		scope: scope, ref: ref, source: source, keep: keep, outputUses: outputUses,
 		suppressScalarStatsRead: suppressScalarStatsRead, functionStats: functionStats, oid: oid, produce: produce,
-		in:      pgcatalog.Input{Context: scope.Op.Context(), Owner: &e.Catalog.Owner, Ref: ref, Source: source, Keep: keep},
+		in:      pgcatalog.Input{Context: scope.Op.Context(), CatalogOwner: &e.Catalog.Owner, Ref: ref, Source: source, Keep: keep},
 		runtime: CatalogRuntimeFields{Engine: e},
 	}
 	var finish captureFinish

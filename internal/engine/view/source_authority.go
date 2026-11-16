@@ -20,7 +20,7 @@ import (
 // checks; neither substitutes a live role/catalog sample during recursion.
 func AuthorizeSource(a access.View, env RelationAdmission, ref ids.ObjectRef, definition *stored.View, invoker authorization.PrincipalRef, mark plan.RowMark, restricted settings.RestrictedRelationKinds) error {
 	d, ok := a.Catalog.Relation(ref.Address)
-	if !ok || ref.Domain() != a.Owner.Domain || ref.Epoch != a.Catalog.Epoch() || stored.ViewOf(d) != definition {
+	if !ok || ref.Domain() != a.CatalogOwner.Domain || ref.Epoch != a.Catalog.Epoch() || stored.ViewOf(d) != definition {
 		return ids.ErrCatalogReplaced
 	}
 	if err := stored.AdmitView(d, restricted); err != nil {

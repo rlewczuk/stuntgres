@@ -36,7 +36,7 @@ func (b *Binder) bindSelectedHstoreRecord(raw parser.FunctionExpr, selected sqlC
 	if !ok {
 		return nil, fmt.Errorf("stuntgres: missing hstore type")
 	}
-	ref := view.Owner().Domain.Ref(view.Epoch(), procedure.Address())
+	ref := view.CatalogOwner().Domain.Ref(view.Epoch(), procedure.Address())
 	node := functions.HstoreRecord{Hstore: base.SQLType, Ref: ref, Member: uint8(member), Namespace: view.Get(procedure.Namespace()).Name(), Name: procedure.Name()}
 	if len(raw.Args) != node.Arity() || len(raw.ArgNames) != 0 || raw.Variadic || len(selected.Inputs) != node.Arity() {
 		return nil, b.functionSignatureError(raw)

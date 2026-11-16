@@ -125,7 +125,7 @@ func admitRoutineBody(c *Context, node expr.Expr, outer *catalog.Procedure, cons
 	// An active native SQL body is initialized only after its real outer entry.
 	// This caller-side walk proves captured source lifetime, not the later
 	// body's SQL ACL/MAC grants or a synthetic consumed call.
-	activeInitialization := auth.Owner != nil && auth.Owner.Sepgsql != nil && !c.ControlLiteralAuthority.present()
+	activeInitialization := auth.CatalogOwner != nil && auth.CatalogOwner.Sepgsql != nil && !c.ControlLiteralAuthority.present()
 	if !constant && node != nil {
 		// Imported immutable scalar parameters are execution-frame constants.
 		// Classify their SQL-body diagnostics without evaluating arguments again.

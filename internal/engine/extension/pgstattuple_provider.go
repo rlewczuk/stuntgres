@@ -54,7 +54,7 @@ var PgstattupleMembers = [...]struct {
 }
 
 func (p *PgstattupleProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
-	if p != StockPgstattuple || v.Owner() == nil || !currentManifest(v, ext) || ext.Name() != "pgstattuple" || ext.Version != "1.5" || len(ext.Members) != len(PgstattupleMembers) {
+	if p != StockPgstattuple || v.CatalogOwner() == nil || !currentManifest(v, ext) || ext.Name() != "pgstattuple" || ext.Version != "1.5" || len(ext.Members) != len(PgstattupleMembers) {
 		return fmt.Errorf("stuntgres: invalid pgstattuple manifest")
 	}
 	for _, a := range ext.Members {
@@ -76,14 +76,14 @@ func (p *PgstattupleProvider) ValidateProcedure(v catalog.Read, proc *catalog.Pr
 }
 func ValidatePgstattupleIdentity(v catalog.Read, proc *catalog.Procedure, ref ids.ObjectRef) error {
 	actual, ok := v.Procedure(ref.Address)
-	if v.Owner() == nil || !ok || proc == nil || actual != proc || ref.Domain() != v.Owner().Domain || ref.Epoch != v.Epoch() || PgstattupleProviderOf(proc) != StockPgstattuple {
+	if v.CatalogOwner() == nil || !ok || proc == nil || actual != proc || ref.Domain() != v.CatalogOwner().Domain || ref.Epoch != v.Epoch() || PgstattupleProviderOf(proc) != StockPgstattuple {
 		return fmt.Errorf("stuntgres: invalid stored pgstattuple identity")
 	}
 	return StockPgstattuple.ValidateProcedure(v, proc)
 }
 func (p *PgstattupleProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
 	roles := stage.Roles()
-	scan := stage.CurrentRead().Owner().Principals.Principal(authorization.StatScanTablesRoleID)
+	scan := stage.CurrentRead().CatalogOwner().Principals.Principal(authorization.StatScanTablesRoleID)
 	if _, err := roles.Descriptor(scan); err != nil {
 		return err
 	}

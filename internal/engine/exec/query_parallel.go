@@ -26,7 +26,7 @@ func FinalizeSelect(ctx context.Context, root plan.Node, source *Source, paramet
 	// existing serial owner before any aggregate/foreign/query fanout captures.
 	if source != nil {
 		if source.View != nil {
-			if owner := source.View.Catalog().Owner(); owner != nil && owner.Sepgsql != nil && (owner.Sepgsql.AnyTrustedTransitions() || nativeBodyInitializationRequired(root)) {
+			if owner := source.View.Catalog().CatalogOwner(); owner != nil && owner.Sepgsql != nil && (owner.Sepgsql.AnyTrustedTransitions() || nativeBodyInitializationRequired(root)) {
 				return Finalize(ctx, root, source, parameters)
 			}
 		} else if host := source.LiveHost(); host != nil {
@@ -34,7 +34,7 @@ func FinalizeSelect(ctx context.Context, root plan.Node, source *Source, paramet
 			if err != nil {
 				return nil, 0, err
 			}
-			if auth.Owner != nil && auth.Owner.Sepgsql != nil && (auth.Owner.Sepgsql.AnyTrustedTransitions() || nativeBodyInitializationRequired(root)) {
+			if auth.CatalogOwner != nil && auth.CatalogOwner.Sepgsql != nil && (auth.CatalogOwner.Sepgsql.AnyTrustedTransitions() || nativeBodyInitializationRequired(root)) {
 				return Finalize(ctx, root, source, parameters)
 			}
 		}
@@ -193,7 +193,7 @@ func ParallelQuerySource(source *Source) (*Source, error) {
 		return nil, fmt.Errorf("stuntgres: visibility view is released")
 	}
 	authority, host := source.Authority, source.Host
-	if owner := source.View.Catalog().Owner(); owner != nil && owner.Sepgsql != nil {
+	if owner := source.View.Catalog().CatalogOwner(); owner != nil && owner.Sepgsql != nil {
 		host = nil
 		if source.Authority != nil {
 			authority = &Authority{PreserveParameterDemand: source.Authority.PreserveParameterDemand, RoutineInitialization: source.Authority.RoutineInitialization, RoutineCatalog: source.Authority.RoutineCatalog}
@@ -395,7 +395,7 @@ func FinalizeParallelQuery(ctx context.Context, project *plan.ProjectNode, order
 	// coordinator's immutable proof after all workers join rather than passing a
 	// bare host environment that silently drops installed support ownership.
 	if ordered != nil {
-		if owner := source.View.Catalog().Owner(); owner != nil && owner.Sepgsql != nil {
+		if owner := source.View.Catalog().CatalogOwner(); owner != nil && owner.Sepgsql != nil {
 			mergeState := State{Source: source, Parameters: parameters, Input: input, Output: output, ClosedEvaluation: captures[0]}
 			mergeEvaluation := mergeState.Evaluation(ctx)
 			input = mergeEvaluation.FunctionInput()

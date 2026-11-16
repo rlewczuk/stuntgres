@@ -30,7 +30,7 @@ func ImportPendingDetaches(e *core.Engine, ctx context.Context, op *session.Oper
 	if err != nil {
 		return err
 	}
-	if e == nil || validated.Owner != &e.Catalog.Owner || core.EngineOf(op.Session) != e {
+	if e == nil || validated.CatalogOwner != &e.Catalog.Owner || core.EngineOf(op.Session) != e {
 		return fmt.Errorf("stuntgres: foreign pending detach import authority")
 	}
 	e.Mu.Lock()

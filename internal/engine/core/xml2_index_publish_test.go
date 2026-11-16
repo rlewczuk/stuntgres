@@ -151,7 +151,7 @@ func xml2MixedIndexPublication(t *testing.T) {
 					e.Storage.IndexRoots[oldIndex.Address()] != root || e.Storage.Relations[oldTable.Address()] != rows {
 					t.Fatal("mixed publication lost checked successor, unrelated identity or physical root")
 				}
-				if err := target.Owner().Provider(ids.RelationClassID).Validate(target, currentIndex); err != nil {
+				if err := target.CatalogOwner().Provider(ids.RelationClassID).Validate(target, currentIndex); err != nil {
 					t.Fatal("mixed index successor invalid", err)
 				}
 				if !slices.Equal(currentDerived.Dependencies, dependencies) || !reflect.DeepEqual(currentDerived.Definition, currentDerived.Execution) {

@@ -72,10 +72,10 @@ func capturePGAttribute(in Input) ([][]sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if view.Owner() != in.Owner || view.State() == nil || source == nil || source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: AttributeOID}) || ref.Domain() != in.Owner.Domain || ref.Epoch != view.State().Epoch() || ref.Address != source.Address() || view.Get(source.Address()) != source {
+	if view.CatalogOwner() != in.CatalogOwner || view.State() == nil || source == nil || source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: AttributeOID}) || ref.Domain() != in.CatalogOwner.Domain || ref.Epoch != view.State().Epoch() || ref.Address != source.Address() || view.Get(source.Address()) != source {
 		return nil, fmt.Errorf("stuntgres: foreign attribute source authority")
 	}
-	if !roles.BelongsTo(in.Owner.Principals) {
+	if !roles.BelongsTo(in.CatalogOwner.Principals) {
 		return nil, fmt.Errorf("stuntgres: foreign attribute ACL authority")
 	}
 	if len(source.Columns) != len(pgAttributeTypeIDs) {
@@ -118,7 +118,7 @@ func capturePGAttribute(in Input) ([][]sqltype.Value, error) {
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			row, err := AttributeRow(in.Owner, roles, source, relation, metadata)
+			row, err := AttributeRow(in.CatalogOwner, roles, source, relation, metadata)
 			if err != nil {
 				return err
 			}

@@ -13,8 +13,8 @@ import (
 
 func TestExtensionOwnerV3ConfigurationMembership(t *testing.T) {
 	view, ext := identityFixture("1.2")
-	roleState := authorization.Seed(view.Owner().Principals)
-	owner := view.Owner().Principals.Principal(99)
+	roleState := authorization.Seed(view.CatalogOwner().Principals)
+	owner := view.CatalogOwner().Principals.Principal(99)
 	roleState, err := roleState.PutDescriptor(authorization.RoleDescriptor{Ref: owner, Name: "configuration_owner"})
 	if err != nil {
 		t.Fatal(err)

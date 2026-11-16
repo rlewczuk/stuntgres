@@ -39,7 +39,7 @@ func xml2UnitInstalled(t *testing.T) (*core.Engine, *catalog.Extension) {
 func TestXML2ProviderIdentity(t *testing.T) {
 	e, ext := xml2UnitInstalled(t)
 	v := e.CatalogRead()
-	provider := v.Owner().Provider(ids.ProcedureClassID)
+	provider := v.CatalogOwner().Provider(ids.ProcedureClassID)
 	if provider == nil {
 		t.Fatal("installed procedure class provider missing")
 	}

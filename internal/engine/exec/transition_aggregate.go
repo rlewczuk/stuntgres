@@ -353,7 +353,7 @@ func (p *TransitionAggregate) invoke(ctx context.Context, runtime *Context, supp
 		if failure != nil {
 			return sqltype.Value{}, failure
 		}
-		needsSource := active || local.Catalog.Owner() != nil && (len(support.Body) != 0 || support.DeclarationBody != nil)
+		needsSource := active || local.Catalog.CatalogOwner() != nil && (len(support.Body) != 0 || support.DeclarationBody != nil)
 		if needsSource {
 			if local.nativeAggregate.self != nil {
 				return sqltype.Value{}, fmt.Errorf("stuntgres: unconsumed native aggregate source")

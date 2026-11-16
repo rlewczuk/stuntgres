@@ -18,7 +18,7 @@ func VisitTypeProcedureDependencies(ctx context.Context, view catalog.Read, d *c
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if view.State() == nil || view.Owner() == nil || d == nil || d.SQLType == nil {
+	if view.State() == nil || view.CatalogOwner() == nil || d == nil || d.SQLType == nil {
 		return fmt.Errorf("stuntgres: missing type dependency authority")
 	}
 	current, ok := view.Type(d.Address())

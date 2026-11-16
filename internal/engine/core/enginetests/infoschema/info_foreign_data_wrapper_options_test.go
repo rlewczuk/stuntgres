@@ -17,10 +17,9 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-
 type wrapperOptionsFixture struct {
-	f defaultUnitFixture
-	state *catalog.State
+	f       defaultUnitFixture
+	state   *catalog.State
 	wrapper *catalog.ForeignObject
 }
 
@@ -31,7 +30,7 @@ func newWrapperOptionsFixture(t *testing.T) wrapperOptionsFixture {
 	wrapper := &catalog.ForeignObject{ObjectAddress: ids.ObjectAddress{ClassID: ids.ForeignWrapperClassID, ObjectID: 22500}, ObjectName: "options_wrapper", ObjectRevision: 1, Owner: f.owner, ACL: authorization.ACLValue{Explicit: true, Entries: []authorization.ACLEntry{defaultUnitReaderEntry(f, authorization.UsagePrivilege, 0)}}, Options: []catalog.ForeignOption{{Name: "password", Value: "private=é🙂"}, {Name: "empty", Value: ""}}}
 	state.SetDescriptor(wrapper.Address(), wrapper)
 	for i, class := range []ids.OID{ids.ForeignServerClassID, ids.ForeignMappingClassID} {
-		decoy := &catalog.ForeignObject{ObjectAddress: ids.ObjectAddress{ClassID: class, ObjectID: ids.OID(22501+i)}, ObjectName: "decoy", ObjectRevision: 1, Owner: f.owner, Options: []catalog.ForeignOption{{Name: "decoy", Value: "excluded"}}}
+		decoy := &catalog.ForeignObject{ObjectAddress: ids.ObjectAddress{ClassID: class, ObjectID: ids.OID(22501 + i)}, ObjectName: "decoy", ObjectRevision: 1, Owner: f.owner, Options: []catalog.ForeignOption{{Name: "decoy", Value: "excluded"}}}
 		state.SetDescriptor(decoy.Address(), decoy)
 	}
 	decoy := &catalog.Relation{ObjectAddress: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 22503}, ObjectNamespace: f.schema, ObjectName: "decoy_table", ObjectRevision: 1, Owner: f.owner, Foreign: &catalog.ForeignTableDefinition{Options: []catalog.ForeignOption{{Name: "table-only", Value: "excluded"}}, Columns: map[int32][]catalog.ForeignOption{1: {{Name: "column-only", Value: "excluded"}}}}}
@@ -45,7 +44,7 @@ func (f wrapperOptionsFixture) input(t *testing.T, state *catalog.State, actor a
 	auth := dtpUnitAuthority(t, f.f, view)
 	auth.State.CurrentUser = actor
 	source := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.InfoForeignDataWrapperOptionsOID})
-	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, Owner: view.Owner(), Ref: view.Owner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "captured_database"})}
+	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, CatalogOwner: view.CatalogOwner(), Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "captured_database"})}
 }
 
 func wrapperOptionsRows(t *testing.T, in pgcatalog.Input) ([][]sqltype.Value, map[[4]any]int) {
@@ -123,7 +122,9 @@ func TestInfoForeignDataWrapperOptionsProducer(t *testing.T) {
 	want := map[[4]any]int{{"captured_database", "options_wrapper", "password", "private=é🙂"}: 1, {"captured_database", "options_wrapper", "empty", ""}: 1}
 	for _, actor := range []authorization.PrincipalRef{admin, f.f.owner, f.f.member, f.f.reader} {
 		_, got := wrapperOptionsRows(t, f.input(t, f.state, actor))
-		if !reflect.DeepEqual(got, want) { t.Fatal("authorized full values", actor, got) }
+		if !reflect.DeepEqual(got, want) {
+			t.Fatal("authorized full values", actor, got)
+		}
 	}
 	t.Run("distinct-wrappers", func(t *testing.T) {
 		state := catalog.CloneState(f.state)
@@ -138,29 +139,41 @@ func TestInfoForeignDataWrapperOptionsProducer(t *testing.T) {
 			expected[row] = count
 		}
 		_, got := wrapperOptionsRows(t, f.input(t, state, f.f.reader))
-		if !reflect.DeepEqual(got, expected) { t.Fatal("distinct identities", got) }
+		if !reflect.DeepEqual(got, expected) {
+			t.Fatal("distinct identities", got)
+		}
 	})
-	if !in.Source.Security.ACL.Explicit { t.Fatal("source must carry explicit PUBLIC SELECT") }
+	if !in.Source.Security.ACL.Explicit {
+		t.Fatal("source must carry explicit PUBLIC SELECT")
+	}
 	for _, kind := range []string{"empty-catalog", "optionless", "empty-options", "denied"} {
 		state := catalog.CloneState(f.f.e.Catalog.State)
 		if kind != "empty-catalog" {
 			wrapper := *f.wrapper
 			wrapper.ACL = authorization.ACLValue{Explicit: true}
-			if kind == "optionless" { wrapper.Options = nil }
-			if kind == "empty-options" { wrapper.Options = []catalog.ForeignOption{} }
+			if kind == "optionless" {
+				wrapper.Options = nil
+			}
+			if kind == "empty-options" {
+				wrapper.Options = []catalog.ForeignOption{}
+			}
 			state.SetDescriptor(wrapper.Address(), &wrapper)
 		}
 		actor := f.f.owner
-		if kind == "denied" { actor = f.f.reader }
+		if kind == "denied" {
+			actor = f.f.reader
+		}
 		rows, got := wrapperOptionsRows(t, f.input(t, state, actor))
-		if rows == nil || len(got) != 0 { t.Fatal("fabricated rows", kind, got) }
+		if rows == nil || len(got) != 0 {
+			t.Fatal("fabricated rows", kind, got)
+		}
 	}
 	for _, tc := range []struct {
-		name string
-		owner authorization.PrincipalRef
+		name    string
+		owner   authorization.PrincipalRef
 		grantee authorization.ACLGrantee
-		rights authorization.Privileges
-		actor authorization.PrincipalRef
+		rights  authorization.Privileges
+		actor   authorization.PrincipalRef
 		visible bool
 	}{
 		{"public", f.f.owner, authorization.ACLGrantee{Public: true}, authorization.UsagePrivilege, f.f.reader, true},
@@ -174,7 +187,9 @@ func TestInfoForeignDataWrapperOptionsProducer(t *testing.T) {
 			wrapper.ACL = authorization.ACLValue{Explicit: true, Entries: []authorization.ACLEntry{{Grantor: tc.owner, Grantee: tc.grantee, Privileges: tc.rights}}}
 			state.SetDescriptor(wrapper.Address(), &wrapper)
 			_, got := wrapperOptionsRows(t, f.input(t, state, tc.actor))
-			if tc.visible && !reflect.DeepEqual(got, want) || !tc.visible && len(got) != 0 { t.Fatal("ACL traversal", got) }
+			if tc.visible && !reflect.DeepEqual(got, want) || !tc.visible && len(got) != 0 {
+				t.Fatal("ACL traversal", got)
+			}
 		})
 	}
 	// SET-only membership must not become immediately inherited ownership.
@@ -182,16 +197,23 @@ func TestInfoForeignDataWrapperOptionsProducer(t *testing.T) {
 	auth := core.CatalogRuntimeFieldsOf(setOnly.Runtime).Auth
 	roles := cloneRoleFixture(auth.RoleRecord)
 	edges := append([]authorization.Membership(nil), fixtureEdges(roles)...)
-	for i := range edges { edges[i].Inherit = false; edges[i].Set = true }
+	for i := range edges {
+		edges[i].Inherit = false
+		edges[i].Set = true
+	}
 	setFixtureEdges(roles, edges)
 	auth.RoleRecord = roles
 	auth.Recapture(setOnly.Catalog)
 	setOnly.Roles = auth.Roles
 	setOnly.Runtime = core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "captured_database"})
 	_, setRows := wrapperOptionsRows(t, setOnly)
-	if len(setRows) != 0 { t.Fatal("SET-only ownership", setRows) }
+	if len(setRows) != 0 {
+		t.Fatal("SET-only ownership", setRows)
+	}
 	rights, err := in.Runtime.Effective(in.Ref, false)
-	if err != nil || rights&authorization.SelectPrivilege == 0 { t.Fatal("PUBLIC SELECT", rights, err) }
+	if err != nil || rights&authorization.SelectPrivilege == 0 {
+		t.Fatal("PUBLIC SELECT", rights, err)
+	}
 	// Removing source read access does not alter represented-object admission.
 	state := catalog.CloneState(f.state)
 	source := *in.Source
@@ -199,7 +221,9 @@ func TestInfoForeignDataWrapperOptionsProducer(t *testing.T) {
 	state.SetDescriptor(source.Address(), &source)
 	denied := f.input(t, state, f.f.reader)
 	rights, err = denied.Runtime.Effective(denied.Ref, false)
-	if err != nil || rights&authorization.SelectPrivilege != 0 { t.Fatal("source ACL", rights, err) }
+	if err != nil || rights&authorization.SelectPrivilege != 0 {
+		t.Fatal("source ACL", rights, err)
+	}
 }
 
 func TestInfoForeignDataWrapperOptionsCapture(t *testing.T) {
@@ -212,7 +236,10 @@ func TestInfoForeignDataWrapperOptionsCapture(t *testing.T) {
 	retained, original := wrapperOptionsRows(t, old)
 	saved := make([][]sqltype.Value, len(retained))
 	backing := make([]*sqltype.Value, len(retained))
-	for i, row := range retained { saved[i] = append([]sqltype.Value(nil), row...); backing[i] = &row[0] }
+	for i, row := range retained {
+		saved[i] = append([]sqltype.Value(nil), row...)
+		backing[i] = &row[0]
+	}
 	state := catalog.CloneState(f.state)
 	wrapper := *f.wrapper
 	wrapper.ObjectName = "renamed_wrapper"
@@ -220,7 +247,9 @@ func TestInfoForeignDataWrapperOptionsCapture(t *testing.T) {
 	wrapper.ACL = authorization.ACLValue{Explicit: true}
 	state.SetDescriptor(wrapper.Address(), &wrapper)
 	_, got := wrapperOptionsRows(t, f.input(t, state, f.f.reader))
-	if len(got) != 0 { t.Fatal("fresh revoke", got) }
+	if len(got) != 0 {
+		t.Fatal("fresh revoke", got)
+	}
 	wrapper.ACL.Entries = []authorization.ACLEntry{defaultUnitReaderEntry(f.f, authorization.UsagePrivilege, 0)}
 	state.SetDescriptor(wrapper.Address(), &wrapper)
 	fresh := f.input(t, state, f.f.reader)
@@ -229,25 +258,41 @@ func TestInfoForeignDataWrapperOptionsCapture(t *testing.T) {
 	renamed := role
 	renamed.Name = "Renamed Reader"
 	root, err := auth.RoleRecord.Root.PutDescriptor(renamed)
-	if err != nil { t.Fatal(err) }
-	auth.RoleRecord = &access.RoleRecord{Root: root, Revision: auth.RoleRecord.Revision+1}
+	if err != nil {
+		t.Fatal(err)
+	}
+	auth.RoleRecord = &access.RoleRecord{Root: root, Revision: auth.RoleRecord.Revision + 1}
 	auth.Recapture(fresh.Catalog)
 	fresh.Roles = auth.Roles
 	fresh.Runtime = core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "fresh_database"})
 	_, got = wrapperOptionsRows(t, fresh)
-	if !reflect.DeepEqual(got, map[[4]any]int{{"fresh_database", "renamed_wrapper", "secret", "replacement"}: 1}) { t.Fatal("fresh capture", got) }
-	if old.Catalog.Get(f.wrapper.Address()) != f.wrapper || f.wrapper.Options[0].Value != "private=é🙂" || old.Source.Columns[0].Usage.Type != retained[0][0].Type() { t.Fatal("old descriptor/domain backing changed") }
-	if oldRole, _ := old.Roles.Find(f.f.reader); oldRole != role { t.Fatal("old role root changed") }
+	if !reflect.DeepEqual(got, map[[4]any]int{{"fresh_database", "renamed_wrapper", "secret", "replacement"}: 1}) {
+		t.Fatal("fresh capture", got)
+	}
+	if old.Catalog.Get(f.wrapper.Address()) != f.wrapper || f.wrapper.Options[0].Value != "private=é🙂" || old.Source.Columns[0].Usage.Type != retained[0][0].Type() {
+		t.Fatal("old descriptor/domain backing changed")
+	}
+	if oldRole, _ := old.Roles.Find(f.f.reader); oldRole != role {
+		t.Fatal("old role root changed")
+	}
 	if &f.wrapper.Options[0] != oldOptionBacking || !reflect.DeepEqual(oldOptions, f.wrapper.Options) || core.CatalogRuntimeFieldsOf(old.Runtime).Auth.RoleRecord != oldRecord || core.CatalogRuntimeFieldsOf(fresh.Runtime).Auth.RoleRecord == oldRecord || retained[0][0].Type() != oldDomain {
 		t.Fatal("retained option/role/domain authority changed")
 	}
-	if !reflect.DeepEqual(retained, saved) { t.Fatal("retained values changed") }
-	for i, row := range retained { if &row[0] != backing[i] { t.Fatal("row backing replaced") } }
+	if !reflect.DeepEqual(retained, saved) {
+		t.Fatal("retained values changed")
+	}
+	for i, row := range retained {
+		if &row[0] != backing[i] {
+			t.Fatal("row backing replaced")
+		}
+	}
 	_, oldBag := wrapperOptionsRows(t, old)
-	if !reflect.DeepEqual(oldBag, original) { t.Fatal("old authority changed") }
+	if !reflect.DeepEqual(oldBag, original) {
+		t.Fatal("old authority changed")
+	}
 	produce, _ := pgcatalog.ProducerFor(pgcatalog.InfoForeignDataWrapperOptionsOID)
 	for _, mutate := range []func(*pgcatalog.Input){
-		func(in *pgcatalog.Input) { in.Owner = &engine.New().Catalog.Owner },
+		func(in *pgcatalog.Input) { in.CatalogOwner = &engine.New().Catalog.Owner },
 		func(in *pgcatalog.Input) { in.Catalog = engine.New().CatalogRead() },
 		func(in *pgcatalog.Input) { in.Roles = engine.New().Roles() },
 		func(in *pgcatalog.Input) { in.Ref.Epoch++ },
@@ -334,15 +379,27 @@ func TestInfoForeignDataWrapperOptionsCapture(t *testing.T) {
 		in := old
 		in.Context = &dtpCancelContext{Context: context.Background(), remaining: remaining}
 		source, err := catalogrt.CaptureRows(in, produce)
-		if err == nil { source.Close(); completed = remaining; break }
-		if source != nil || !errors.Is(err, context.Canceled) { t.Fatal("canceled prefix publication", source, err) }
+		if err == nil {
+			source.Close()
+			completed = remaining
+			break
+		}
+		if source != nil || !errors.Is(err, context.Canceled) {
+			t.Fatal("canceled prefix publication", source, err)
+		}
 	}
-	if completed < 4 { t.Fatal("capture did not traverse options") }
+	if completed < 4 {
+		t.Fatal("capture did not traverse options")
+	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	in := old
 	in.Context = ctx
-	if source, err := catalogrt.CaptureRows(in, produce); source != nil || !errors.Is(err, context.Canceled) { t.Fatal("canceled publication", source, err) }
+	if source, err := catalogrt.CaptureRows(in, produce); source != nil || !errors.Is(err, context.Canceled) {
+		t.Fatal("canceled publication", source, err)
+	}
 	_, unchanged := wrapperOptionsRows(t, old)
-	if !reflect.DeepEqual(unchanged, original) { t.Fatal("cancellation mutated catalog") }
+	if !reflect.DeepEqual(unchanged, original) {
+		t.Fatal("cancellation mutated catalog")
+	}
 }

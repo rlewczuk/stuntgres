@@ -98,7 +98,7 @@ func TestPgBuffercacheProviderIdentity(t *testing.T) {
 	if row.Address() == array.Address() || row.OwningRelation != relation.Address() || array.OwningRelation != relation.Address() || row.Extension != ext.Address() || array.Extension != ext.Address() || !slices.Contains(ext.Members, row.Address()) || !slices.Contains(ext.Members, array.Address()) {
 		t.Fatal("ordinary reciprocal rowtype/array closure", row, array)
 	}
-	monitor := view.Owner().Principals.Principal(3373)
+	monitor := view.CatalogOwner().Principals.Principal(3373)
 	for _, acl := range []authorization.ACLValue{procedure.ACL, relation.Security.ACL} {
 		granted := false
 		for _, entry := range acl.Entries {

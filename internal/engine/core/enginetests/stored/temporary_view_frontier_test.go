@@ -95,7 +95,7 @@ func TestTemporaryViewRetainedSourceFrontier(t *testing.T) {
 			if !ok {
 				t.Fatal("missing usage producer")
 			}
-			usage, err := catalogrt.CaptureRows(pgcatalog.Input{Context: t.Context(), Catalog: current, Roles: auth.Roles, Owner: current.Owner(), Ref: current.Owner().Domain.Ref(current.Epoch(), usageSource.Address()), Source: usageSource, Runtime: runtime}, produce)
+			usage, err := catalogrt.CaptureRows(pgcatalog.Input{Context: t.Context(), Catalog: current, Roles: auth.Roles, CatalogOwner: current.CatalogOwner(), Ref: current.CatalogOwner().Domain.Ref(current.Epoch(), usageSource.Address()), Source: usageSource, Runtime: runtime}, produce)
 			if err != nil {
 				t.Fatal("retained usage capture", err)
 			}

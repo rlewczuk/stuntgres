@@ -63,7 +63,7 @@ func (b *Binder) bindSelectedCitextPattern(raw parser.FunctionExpr, selected sql
 	}
 	info := b.Info(result.Usage(), raw.Pos, properties)
 	info.RoutineReference = p
-	ref := view.Owner().Domain.Ref(view.Epoch(), p.Address())
+	ref := view.CatalogOwner().Domain.Ref(view.Epoch(), p.Address())
 	b.dependency(ref, p.Revision())
 	return plan.CitextPatternExpr{Info: info, Ref: ref, Args: args, Pattern: comparison, Text: b.Type(sqltype.Text).Usage(), Kind: kind, Namespace: view.Get(p.Namespace()).Name(), Collation: input.Usage.Collation, Indeterminate: input.CollationConflict}, nil
 }

@@ -53,10 +53,10 @@ func (s *Owner) DatabaseAddress() ids.ObjectAddress {
 // pinned builtin objects. Any change installs a new descriptor, which no
 // longer matches.
 func (r Read) SeedIdentical(d Descriptor) bool {
-	if r.owner == nil || d == nil {
+	if r.catalogOwner == nil || d == nil {
 		return false
 	}
-	seeded, ok := r.owner.seed.Get(d.Address())
+	seeded, ok := r.catalogOwner.seed.Get(d.Address())
 	return ok && seeded == d
 }
 

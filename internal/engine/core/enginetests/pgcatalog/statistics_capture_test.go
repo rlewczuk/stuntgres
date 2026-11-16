@@ -52,7 +52,7 @@ func TestStatisticsObjectCaptureRoleGeneration(t *testing.T) {
 	if !ok {
 		t.Fatal("missing source")
 	}
-	input := pgcatalog.Input{Context: t.Context(), Catalog: view, Owner: view.Owner(), Ref: view.Domain().Ref(view.Epoch(), address), Source: source, Roles: e.RoleStore.PublishedRead(view.Owner(), view)}
+	input := pgcatalog.Input{Context: t.Context(), Catalog: view, CatalogOwner: view.CatalogOwner(), Ref: view.Domain().Ref(view.Epoch(), address), Source: source, Roles: e.RoleStore.PublishedRead(view.CatalogOwner(), view)}
 	produce, ok := pgcatalog.ProducerFor(pgcatalog.StatisticExtOID)
 	if !ok {
 		t.Fatal("missing producer")
@@ -70,7 +70,7 @@ func TestStatisticsObjectCaptureRoleGeneration(t *testing.T) {
 	e.RoleStore.PublishLocked(roles)
 	e.Mu.Unlock()
 	wrong := input
-	wrong.Roles = e.RoleStore.PublishedRead(view.Owner(), view)
+	wrong.Roles = e.RoleStore.PublishedRead(view.CatalogOwner(), view)
 	if rows, err := produce(wrong); rows != nil || err == nil {
 		t.Fatal("recreated owner authorized old definition", rows, err)
 	}

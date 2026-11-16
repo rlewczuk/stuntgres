@@ -51,7 +51,7 @@ func TestDomainDefaultCompositeFieldDependenciesInternal(t *testing.T) {
 				continue
 			}
 			found++
-			if ref.Address.SubID != want || ref.Domain() != view.Owner().Domain || ref.Epoch != view.Epoch() {
+			if ref.Address.SubID != want || ref.Domain() != view.CatalogOwner().Domain || ref.Epoch != view.Epoch() {
 				t.Fatal("foreign or positional field dependency", ref, want)
 			}
 		}

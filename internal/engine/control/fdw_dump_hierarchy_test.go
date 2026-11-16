@@ -126,7 +126,7 @@ func TestFDWDumpHierarchyCompletion(t *testing.T) {
 
 func TestFDWDumpIdentityDependencies(t *testing.T) {
 	source, wrapper, server, _ := fdwUnitSource()
-	catalogOwner := *source.Catalog.Owner()
+	catalogOwner := *source.Catalog.CatalogOwner()
 	catalogOwner.Domain = new(ids.Domain)
 	source.Catalog = catalog.NewRead(&catalogOwner, source.State)
 	source.OriginalCatalog = source.Catalog
@@ -197,7 +197,7 @@ func TestFDWDumpIdentityDependencies(t *testing.T) {
 		{"schema", func(r *catalog.Relation) {
 			r.ObjectNamespace = fdwUnitAddress(ids.NamespaceClassID, ids.PGCatalogNamespaceOID)
 		}},
-		{"owner", func(r *catalog.Relation) { r.Owner = source.Catalog.Owner().Principals.Principal(9999) }},
+		{"owner", func(r *catalog.Relation) { r.Owner = source.Catalog.CatalogOwner().Principals.Principal(9999) }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			state := catalog.CloneState(source.State)

@@ -264,7 +264,7 @@ func intarraySortNullEpochBridge(t *testing.T) {
 		state.SetEpoch(view.Epoch() + 1)
 		access := auth.AdmissionAccess()
 		access.Recapture(e.Catalog.Read(state))
-		if _, err := access.Object(access.Catalog.Owner().Domain.Ref(access.Catalog.Epoch(), node.Ref.Address)); err != nil {
+		if _, err := access.Object(access.Catalog.CatalogOwner().Domain.Ref(access.Catalog.Epoch(), node.Ref.Address)); err != nil {
 			t.Fatal("epoch candidate authorization snapshot is not coherent", err)
 		}
 		host := intarraySliceAdmissionHost{Host: scope.WriteHost(), Access: access, Dependencies: b.Dependencies}

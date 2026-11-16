@@ -102,7 +102,7 @@ func TestLtreeLtxtqueryPreparedOwnership(t *testing.T) {
 				expression := binding.Resource.Root.Expressions[0]
 				if tc.operator != 0 {
 					selected, ok := expression.(plan.SelectedOperatorExpr)
-					if !ok || selected.Ref.Address != installation.Installation.Members[tc.operator] || selected.Ref.Domain() != view.Owner().Domain || selected.RoutineReference != nil || selected.Operator.Function != procedure.Address().ObjectID {
+					if !ok || selected.Ref.Address != installation.Installation.Members[tc.operator] || selected.Ref.Domain() != view.CatalogOwner().Domain || selected.RoutineReference != nil || selected.Operator.Function != procedure.Address().ObjectID {
 						t.Fatal("operator identity/admission lost")
 					}
 					expression = selected.Provider

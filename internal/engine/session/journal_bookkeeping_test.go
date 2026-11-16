@@ -25,7 +25,7 @@ func TestJournalPrivateReadAndDescriptors(t *testing.T) {
 	base.SetDescriptor(schema.Address(), schema)
 	base.BindName(catalog.DescriptorNameKey(schema), schema.Address())
 
-	if r := (*Journal)(nil).PrivateRead(owner, base); r.State() != base || r.Owner() != owner {
+	if r := (*Journal)(nil).PrivateRead(owner, base); r.State() != base || r.CatalogOwner() != owner {
 		t.Fatal("a nil journal did not read the base")
 	}
 	c := NewJournal()

@@ -13,7 +13,7 @@ func (v AuthorizationView) CatalogAuthorityLocked(ref ids.ObjectRef, descriptor 
 	if roles == nil {
 		roles = v.RoleRecord
 	}
-	return &session.CatalogAuthority{Session: v.Session, Authorization: v.Revision, Roles: roles.Revision, PublishedRoles: v.publishedRoleAuthority, Ref: ref, Descriptor: descriptor, DatabaseAuthority: v.Catalog.Get(v.Owner.DatabaseAddress()), DatabasePredecessor: v.DatabasePredecessor}
+	return &session.CatalogAuthority{Session: v.Session, Authorization: v.Revision, Roles: roles.Revision, PublishedRoles: v.publishedRoleAuthority, Ref: ref, Descriptor: descriptor, DatabaseAuthority: v.Catalog.Get(v.CatalogOwner.DatabaseAddress()), DatabasePredecessor: v.DatabasePredecessor}
 }
 
 // catalogAuthorityPreflightLocked fences a statement's catalog authority (nil

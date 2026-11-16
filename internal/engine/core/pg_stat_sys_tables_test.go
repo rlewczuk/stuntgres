@@ -170,7 +170,7 @@ func tableStatisticsSourceSelection(t *testing.T, user bool) {
 	if user {
 		a.ObjectID = pgcatalog.StatUserTablesOID
 	}
-	in := pgcatalog.Input{Context: context.Background(), Catalog: read, Roles: auth.Roles, Owner: read.Owner(), Ref: e.Catalog.Domain.Ref(read.Epoch(), a), Source: read.MustRelation(a), Runtime: demand}
+	in := pgcatalog.Input{Context: context.Background(), Catalog: read, Roles: auth.Roles, CatalogOwner: read.CatalogOwner(), Ref: e.Catalog.Domain.Ref(read.Epoch(), a), Source: read.MustRelation(a), Runtime: demand}
 	produce, ok := pgcatalog.ProducerFor(a.ObjectID)
 	if !ok {
 		t.Fatal("missing SYS producer")
@@ -354,7 +354,7 @@ func tableStatisticsSourceSelection(t *testing.T, user bool) {
 		t.Fatal("canceled capture leaked partial result", partial, err)
 	}
 	in.Context = context.Background()
-	in.Owner = nil
+	in.CatalogOwner = nil
 	if partial, err := produce(in); err == nil || partial != nil {
 		t.Fatal("invalid authority accepted", partial, err)
 	}

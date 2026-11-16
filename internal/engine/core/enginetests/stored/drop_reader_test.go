@@ -88,7 +88,7 @@ func dropClosureRoutineCycleCatalog(t *testing.T, e *core.Engine, base catalog.R
 		}
 	}
 	for _, procedure := range procedures {
-		if err := read.Owner().Provider(ids.ProcedureClassID).Validate(read, procedure); err != nil {
+		if err := read.CatalogOwner().Provider(ids.ProcedureClassID).Validate(read, procedure); err != nil {
 			t.Fatal("admitting closed routine fixture", procedure.Name(), err)
 		}
 		if base.MustProcedure(procedure.Address()) == procedure {

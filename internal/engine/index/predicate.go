@@ -62,7 +62,7 @@ func (p *ExecutionPreparation) prepareConstants(evaluation *exec.Context, parent
 	if p.constantsPrepared {
 		return nil
 	}
-	if owner := evaluation.Catalog.Owner(); owner != nil && owner.Sepgsql != nil && p.keyInitializations == nil {
+	if owner := evaluation.Catalog.CatalogOwner(); owner != nil && owner.Sepgsql != nil && p.keyInitializations == nil {
 		for _, selected := range definition.Keys {
 			if selected.Derived == nil {
 				continue
@@ -173,7 +173,7 @@ func (p *ExecutionPreparation) PredicateMatches(evaluation *exec.Context, parent
 		return true, nil
 	}
 	if !p.predicatePrepared {
-		if owner := evaluation.Catalog.Owner(); owner != nil && owner.Sepgsql != nil {
+		if owner := evaluation.Catalog.CatalogOwner(); owner != nil && owner.Sepgsql != nil {
 			host := evaluation.LiveHost()
 			if host == nil {
 				return false, ids.ErrCatalogReplaced

@@ -28,7 +28,7 @@ func TestPGStatArchiverProjection(t *testing.T) {
 	if !ok {
 		t.Fatal("missing archiver producer")
 	}
-	in := pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}), Owner: view.Owner(), Ref: e.Catalog.Domain.Ref(view.Epoch(), address), Source: source}
+	in := pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}), CatalogOwner: view.CatalogOwner(), Ref: e.Catalog.Domain.Ref(view.Epoch(), address), Source: source}
 	var provider statistics.Provider
 	check := func(fact statistics.SharedFact) [][]sqltype.Value {
 		t.Helper()
@@ -101,8 +101,8 @@ func TestPGStatArchiverProjection(t *testing.T) {
 	foreign := engine.New()
 	for _, change := range []func(*pgcatalog.Input){
 		func(v *pgcatalog.Input) { v.Source = nil },
-		func(v *pgcatalog.Input) { v.Owner = nil },
-		func(v *pgcatalog.Input) { v.Owner = foreign.CatalogRead().Owner() },
+		func(v *pgcatalog.Input) { v.CatalogOwner = nil },
+		func(v *pgcatalog.Input) { v.CatalogOwner = foreign.CatalogRead().CatalogOwner() },
 		func(v *pgcatalog.Input) { v.Catalog = catalog.Read{} },
 		func(v *pgcatalog.Input) {
 			v.Roles = foreign.RoleStore.Published.Root.Read(authorization.PrincipalRef{})

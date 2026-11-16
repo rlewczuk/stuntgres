@@ -37,7 +37,7 @@ func TestTriggerDeferredDefinition(t *testing.T) {
 	state.SetDescriptor(owner.Address(), owner)
 	state.SetDescriptor(from.Address(), from)
 	read := seed.WithState(state)
-	ref := func(a ids.ObjectAddress) ids.ObjectRef { return read.Owner().Domain.Ref(read.Epoch(), a) }
+	ref := func(a ids.ObjectAddress) ids.ObjectRef { return read.CatalogOwner().Domain.Ref(read.Epoch(), a) }
 	p := stored.TriggerParts{OID: 9100010, Name: "tgname", Relation: ref(owner.Address()), Procedure: ref(function.Address()), Timing: stored.TriggerAfter, Level: stored.TriggerRow, Events: stored.TriggerInsert | stored.TriggerUpdate | stored.TriggerDelete, Arguments: []string{"owned"}, References: []ids.ObjectAddress{function.Address()}, Constraint: catalog.TriggerConstraint{OID: 9100011, Name: "conname", Deferrable: true, InitiallyDeferred: true, From: ref(from.Address())}}
 	definition, err := stored.NewTrigger(p)
 	if err != nil {
@@ -118,7 +118,7 @@ func TestTriggerDeferredDefinition(t *testing.T) {
 		t.Fatal("foreign generation accepted")
 	}
 	invalid := p
-	invalid.Constraint.From = foreign.Owner().Domain.Ref(foreign.Epoch(), from.Address())
+	invalid.Constraint.From = foreign.CatalogOwner().Domain.Ref(foreign.Epoch(), from.Address())
 	invalidDefinition, err := stored.NewTrigger(invalid)
 	if err != nil {
 		t.Fatal(err)
@@ -253,14 +253,14 @@ func TestTriggerDeferredDefinition(t *testing.T) {
 		if next, ok := mapping[a]; ok {
 			a = next
 		}
-		return destination.Owner().Domain.Ref(destination.Epoch(), a)
+		return destination.CatalogOwner().Domain.Ref(destination.Epoch(), a)
 	}
 	mapped, err := stored.RemapTriggers(destination, &destOwner, mapping, remapRef, func(t *sqltype.Descriptor) *sqltype.Descriptor { return t }, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	mp := stored.TriggersOf(mapped)[0].Parts()
-	if mp.Constraint.OID != 9200011 || mp.Constraint.Name != p.Constraint.Name || mp.Constraint.From.Address != destFrom.Address() || mp.Constraint.From.Domain() != destination.Owner().Domain || mp.Relation.Address != destOwner.Address() || mp.Relation.Domain() != destination.Owner().Domain {
+	if mp.Constraint.OID != 9200011 || mp.Constraint.Name != p.Constraint.Name || mp.Constraint.From.Address != destFrom.Address() || mp.Constraint.From.Domain() != destination.CatalogOwner().Domain || mp.Relation.Address != destOwner.Address() || mp.Relation.Domain() != destination.CatalogOwner().Domain {
 		t.Fatal("remap lost destination identity or provenance", mp)
 	}
 	if !reflect.DeepEqual(definition.Parts(), p) {

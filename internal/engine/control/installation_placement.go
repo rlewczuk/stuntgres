@@ -222,7 +222,7 @@ func (s *dumpScript) placeInstallation(schedule *installationSchedule, placement
 	if placement.receiverCleanup && item.ext != nil {
 		// Classes without standalone DDL retire through a real extension owner.
 		var choices []string
-		for name, implementation := range s.Catalog.Owner().Extensions {
+		for name, implementation := range s.Catalog.CatalogOwner().Extensions {
 			if name != recipe.Provider && !installedProviders[name] && len(implementation.Control().Requires) == 0 {
 				if _, ok := implementation.(extension.Installer); ok {
 					choices = append(choices, name)

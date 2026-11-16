@@ -129,7 +129,7 @@ func (h *functionHost) ObjectPrivilege(ctx expr.Context, kind functions.AccessKi
 				return false, false, failure
 			}
 		}
-		principal := auth.View.Owner.Principals.Principal(actorID)
+		principal := auth.View.CatalogOwner.Principals.Principal(actorID)
 		if r, live := auth.Roles.Find(principal); live && r.Superuser {
 			return true, true, nil
 		}

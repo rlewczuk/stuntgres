@@ -166,7 +166,7 @@ func (c *Context) FunctionArrayRandomHolder() (expr.RandomHolder, error) {
 
 func (c *Context) FunctionInput() sqltype.InputEnvironment {
 	input := c.Input
-	if owner := c.Catalog.Owner(); owner != nil && owner.Sepgsql != nil {
+	if owner := c.Catalog.CatalogOwner(); owner != nil && owner.Sepgsql != nil {
 		input.TypeIO, input.Conversion = c, c
 		if c.internalIndexPublish() {
 			input.IndexSupport = nil
@@ -192,7 +192,7 @@ func (c *Context) FunctionInput() sqltype.InputEnvironment {
 
 func (c *Context) FunctionOutput() sqltype.OutputEnvironment {
 	output := c.Output
-	if owner := c.Catalog.Owner(); owner != nil && owner.Sepgsql != nil {
+	if owner := c.Catalog.CatalogOwner(); owner != nil && owner.Sepgsql != nil {
 		output.TypeIO = c
 		output.Conversion = c
 	}
@@ -396,7 +396,7 @@ func (c *Context) LiveHost() Host {
 	// Inactive aggregate supports retain their historical lexical invocation
 	// gate. Active sealed workers (and missing catalog copies) never borrow it.
 	if c.ClosedEvaluation != nil {
-		if owner := c.Catalog.Owner(); owner == nil || owner.Sepgsql != nil {
+		if owner := c.Catalog.CatalogOwner(); owner == nil || owner.Sepgsql != nil {
 			return nil
 		}
 	}

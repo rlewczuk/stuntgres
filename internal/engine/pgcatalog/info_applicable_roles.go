@@ -20,7 +20,7 @@ func captureInfoApplicableRoles(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, InfoApplicableRolesOID); err != nil {
 		return nil, err
 	}
-	if in.Owner != in.Catalog.Owner() || len(in.Source.Columns) != 3 {
+	if in.CatalogOwner != in.Catalog.CatalogOwner() || len(in.Source.Columns) != 3 {
 		return nil, fmt.Errorf("stuntgres: invalid applicable_roles source")
 	}
 	var domains, bases [3]*sqltype.Descriptor

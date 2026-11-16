@@ -67,7 +67,7 @@ func (e *Engine) prepareQuerySourcesRelock(s *StatementScope, leaves []exec.Leaf
 		return nil, err
 	}
 	auth.Recapture(partition.CaptureCatalog(s.inheritanceRead(e.PrivateCatalogLocked(s.PendingCatalog())), s.PartitionRelations, s.PendingDetachSnapshot()))
-	if s.authority.RoutineCatalog.Owner() == nil {
+	if s.authority.RoutineCatalog.CatalogOwner() == nil {
 		s.authority.RoutineCatalog = auth.Catalog
 	}
 	p.refs, err = e.QueryTableRefsLocked(auth, invoker, leaves, nil, s.Op.Session.SessionToken, inherited)

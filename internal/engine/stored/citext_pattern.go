@@ -39,7 +39,7 @@ func citextPatternCaptureOf(node expr.Expr) (citextPatternCapture, bool) {
 // The reference is already mapped. The scoped callback supplies the mapped
 // ORIGINAL; current descriptors are used only to validate destination authority.
 func remapCitextPatternRoutine(view catalog.Read, reader catalog.DefinitionReader, captured, original *catalog.Procedure, capture citextPatternCapture, typ func(*sqltype.Descriptor) *sqltype.Descriptor) error {
-	owner := view.Owner()
+	owner := view.CatalogOwner()
 	if owner == nil || capture.ref.Domain() != owner.Domain || capture.ref.Epoch != view.Epoch() || capture.ref.Address.ClassID != ids.ProcedureClassID || capture.ref.Address.SubID != 0 {
 		return fmt.Errorf("stuntgres: invalid captured citext pattern reference")
 	}

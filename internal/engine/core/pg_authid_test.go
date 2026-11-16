@@ -329,7 +329,7 @@ func TestPGAuthIDAuthorizationPrincipals(t *testing.T) {
 	admin := state.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres")
 	e.RoleStore.PublishLocked(state)
 	authority := func(principal authorization.PrincipalRef) core.AuthorizationView {
-		return e.AuthorityView(access.View{Owner: &e.Catalog.Owner, PairedCatalog: e.Catalog.Current(), Catalog: e.Catalog.Current(), RoleRecord: e.RoleStore.Published, Roles: e.RoleStore.PublishedRead(&e.Catalog.Owner, e.Catalog.Current()), State: authorization.RoleState{CurrentUser: principal}})
+		return e.AuthorityView(access.View{CatalogOwner: &e.Catalog.Owner, PairedCatalog: e.Catalog.Current(), Catalog: e.Catalog.Current(), RoleRecord: e.RoleStore.Published, Roles: e.RoleStore.PublishedRead(&e.Catalog.Owner, e.Catalog.Current()), State: authorization.RoleState{CurrentUser: principal}})
 	}
 	req := access.Requirement{Object: ref, Privileges: authorization.SelectPrivilege}
 	denied := func(err error) {

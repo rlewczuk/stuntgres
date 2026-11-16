@@ -57,7 +57,7 @@ func identityCatalog(t *testing.T) identityFixture {
 func (f identityFixture) filter(sub int32) {
 	// This is the production retained payload and ordinary bound-column node,
 	// not SQL text, a substitute evaluator, or a fake PolicyPayload.
-	ref := f.v.Owner().Domain.Ref(f.v.Epoch(), f.r.Address())
+	ref := f.v.CatalogOwner().Domain.Ref(f.v.Epoch(), f.r.Address())
 	ref.Address.SubID = sub
 	f.m.Filter = stored.NewPolicy(nil, plan.ColumnExpr{Info: expr.Info{Usage: f.r.Columns[0].Usage}, Origin: ref}, nil)
 }
@@ -207,7 +207,7 @@ func TestPublicationIdentityRootLayout(t *testing.T) {
 	f.v.State().SetDescriptor(root.Address(), &root)
 	f.m.Relation = root.Address()
 	f.p.ViaRoot = true
-	ref := f.v.Owner().Domain.Ref(f.v.Epoch(), root.Address())
+	ref := f.v.CatalogOwner().Domain.Ref(f.v.Epoch(), root.Address())
 	ref.Address.SubID = 42
 	f.m.Filter = stored.NewPolicy(nil, plan.ColumnExpr{Origin: ref}, nil)
 	identityWant(t, publication.CheckReplicaIdentity(f.v, f.r, publication.Actions{Update: true}), true, "filter")
@@ -267,7 +267,7 @@ func TestPublicationIdentityVirtualFilter(t *testing.T) {
 			f.r.Columns = append(f.r.Columns, catalog.Column{Name: "virtual_g", Usage: usage})
 			f.r.Attributes = append(f.r.Attributes, 30)
 			f.r.Index["virtual_g"] = 2
-			ref := f.v.Owner().Domain.Ref(f.v.Epoch(), f.r.Address())
+			ref := f.v.CatalogOwner().Domain.Ref(f.v.Epoch(), f.r.Address())
 			ref.Address.SubID = sub
 			recipe := plan.ColumnExpr{Info: expr.Info{Usage: usage}, Origin: ref}
 			virtualRef := ref

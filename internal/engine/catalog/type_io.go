@@ -26,7 +26,7 @@ func InstalledTypeIO(view Read, d *Type) (input, output *Procedure, installed bo
 	if !ok || d.Origin.Declaration+2 >= len(installation.Members) {
 		return nil, nil, false, fmt.Errorf("stuntgres: missing installed scalar role")
 	}
-	owner := view.Owner()
+	owner := view.CatalogOwner()
 	if owner == nil || owner.Providers[ids.TypeClassID] == nil {
 		return nil, nil, false, fmt.Errorf("stuntgres: missing installed scalar provider owner")
 	}

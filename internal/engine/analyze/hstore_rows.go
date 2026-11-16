@@ -66,7 +66,7 @@ func (b *Binder) bindSelectedHstoreRows(raw parser.FunctionExpr, selected sqlCal
 	properties := expr.MergeProperties(expr.Properties{Volatility: expr.Immutable, StageDependent: true}, arg.Properties())
 	info := b.Info(usage, raw.Pos, properties)
 	info.RoutineReference = procedure
-	ref := view.Owner().Domain.Ref(view.Epoch(), procedure.Address())
+	ref := view.CatalogOwner().Domain.Ref(view.Epoch(), procedure.Address())
 	b.dependency(ref, procedure.Revision())
 	node := functions.HstoreRows{Info: info, Arg: arg, Formal: selected.Inputs[0].Type, Plan: plan, Ref: ref, Member: uint8(member), Namespace: view.Get(procedure.Namespace()).Name(), Name: procedure.Name()}
 	return node, node.Validate()

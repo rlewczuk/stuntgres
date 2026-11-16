@@ -47,7 +47,7 @@ func (f duUnitFixture) input(t *testing.T, state *catalog.State, actor authoriza
 	if !ok {
 		t.Fatal("missing information_schema.domain_udt_usage source 16249")
 	}
-	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, Owner: view.Owner(), Ref: view.Owner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "captured_database"})}
+	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, CatalogOwner: view.CatalogOwner(), Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "captured_database"})}
 }
 func duUnitRow(baseSchema, base, schema, name string) [6]string {
 	return [6]string{"captured_database", baseSchema, base, "captured_database", schema, name}
@@ -213,7 +213,7 @@ func TestInfoDomainUdtUsageCapture(t *testing.T) {
 	}
 	produce, _ := pgcatalog.ProducerFor(duUnitOID)
 	for _, mutate := range []func(*pgcatalog.Input){
-		func(in *pgcatalog.Input) { in.Owner = &engine.New().Catalog.Owner },
+		func(in *pgcatalog.Input) { in.CatalogOwner = &engine.New().Catalog.Owner },
 		func(in *pgcatalog.Input) { in.Catalog = engine.New().CatalogRead() },
 		func(in *pgcatalog.Input) {
 			in.Roles = engine.New().RoleStore.Published.Root.Read(authorization.PrincipalRef{})
@@ -343,7 +343,7 @@ func duUnitPairedCapture(t *testing.T) {
 	f.f.actor(f.f.reader)
 	f.f.op.Session.DatabaseName = "later_database"
 	f.f.e.Mu.Lock()
-	captured, err := core.EngineOpenRelationSourceAndUnlock(f.f.e, scope, view.Owner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
+	captured, err := core.EngineOpenRelationSourceAndUnlock(f.f.e, scope, view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -382,7 +382,7 @@ func duUnitPairedCapture(t *testing.T) {
 		t.Fatal("missing fresh source")
 	}
 	f.f.e.Mu.Lock()
-	freshRows, err := core.EngineOpenRelationSourceAndUnlock(f.f.e, fresh, freshView.Owner().Domain.Ref(freshView.Epoch(), freshSource.Address()), freshSource.Owner, plan.RowMark{}, nil, nil)
+	freshRows, err := core.EngineOpenRelationSourceAndUnlock(f.f.e, fresh, freshView.CatalogOwner().Domain.Ref(freshView.Epoch(), freshSource.Address()), freshSource.Owner, plan.RowMark{}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -23,7 +23,7 @@ func capturePGDefaultACL(in Input) ([][]sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if view.Owner() != in.Owner || view.State() == nil || source == nil || source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 826}) || ref.Domain() != in.Owner.Domain || ref.Epoch != view.Epoch() || ref.Address != source.Address() || view.Get(source.Address()) != source {
+	if view.CatalogOwner() != in.CatalogOwner || view.State() == nil || source == nil || source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 826}) || ref.Domain() != in.CatalogOwner.Domain || ref.Epoch != view.Epoch() || ref.Address != source.Address() || view.Get(source.Address()) != source {
 		return nil, fmt.Errorf("stuntgres: foreign default ACL source authority")
 	}
 	types := [...]sqltype.ID{26, 26, 26, 18, 1034}
@@ -36,8 +36,8 @@ func capturePGDefaultACL(in Input) ([][]sqltype.Value, error) {
 			return nil, fmt.Errorf("stuntgres: foreign default ACL source type")
 		}
 	}
-	database, ok := view.Database(in.Owner.DatabaseAddress())
-	if !ok || database == nil || !roles.BelongsTo(in.Owner.Principals) || roles.DatabaseOwner() != database.Owner {
+	database, ok := view.Database(in.CatalogOwner.DatabaseAddress())
+	if !ok || database == nil || !roles.BelongsTo(in.CatalogOwner.Principals) || roles.DatabaseOwner() != database.Owner {
 		return nil, fmt.Errorf("stuntgres: foreign default ACL owner authority")
 	}
 	if err := catalog.ValidateDefaultACLs(roles, view); err != nil {
@@ -73,7 +73,7 @@ func capturePGDefaultACL(in Input) ([][]sqltype.Value, error) {
 			acl.Entries = slices.Clone(acl.Entries)
 			slices.SortFunc(acl.Entries, defaultACLEntryCompare)
 		}
-		value, err := ClassACL(in.Owner, roles, source.Columns[4].Usage.Type, acl)
+		value, err := ClassACL(in.CatalogOwner, roles, source.Columns[4].Usage.Type, acl)
 		if err != nil {
 			return nil, err
 		}

@@ -31,7 +31,7 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 	if len(records) == 0 {
 		return false, nil
 	}
-	if view.State() == nil || view.Owner() == nil || !roles.BelongsTo(view.Owner().Principals) {
+	if view.State() == nil || view.CatalogOwner() == nil || !roles.BelongsTo(view.CatalogOwner().Principals) {
 		return false, fmt.Errorf("stuntgres: invalid extension owner import authority")
 	}
 	invalid := func() (bool, error) { return false, fmt.Errorf("stuntgres: invalid extension owner metadata") }
@@ -53,7 +53,7 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 		if err := ctx.Err(); err != nil {
 			return false, err
 		}
-		implementation, ok := view.Owner().Extensions[record.Name]
+		implementation, ok := view.CatalogOwner().Extensions[record.Name]
 		if !ok || implementation.Versions().InstallPath(record.Version) == nil {
 			return invalid()
 		}

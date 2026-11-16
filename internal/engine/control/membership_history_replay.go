@@ -11,12 +11,12 @@ import (
 // normal extension/object ownership, membership closure and final metadata
 // validation still run. Plain SQL ADD/DROP has no such declaration.
 func NativeMembershipHistoryReplay(view catalog.Read, records []extension.OwnerRecord, root catalog.Descriptor, target *catalog.Extension, action string) bool {
-	if root == nil || target == nil || action != "add" && action != "drop" || view.Owner() == nil {
+	if root == nil || target == nil || action != "add" && action != "drop" || view.CatalogOwner() == nil {
 		return false
 	}
 	origin := catalog.DescriptorOrigin(root)
 	for _, record := range records {
-		implementation, ok := view.Owner().Extensions[record.Name]
+		implementation, ok := view.CatalogOwner().Extensions[record.Name]
 		if !ok || implementation.Versions().InstallPath(record.Version) == nil {
 			continue
 		}

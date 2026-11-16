@@ -56,7 +56,7 @@ func testRoutinePrivilegesCapture(t *testing.T, f roleRoutineGrantsFixture) {
 	}
 	foreign := engine.New()
 	for _, mutate := range []func(*pgcatalog.Input){
-		func(in *pgcatalog.Input) { in.Owner = &foreign.Catalog.Owner },
+		func(in *pgcatalog.Input) { in.CatalogOwner = &foreign.Catalog.Owner },
 		func(in *pgcatalog.Input) { in.Catalog = foreign.CatalogRead() },
 		func(in *pgcatalog.Input) { in.Roles = foreign.Roles() },
 		func(in *pgcatalog.Input) { in.Ref.Epoch++ },
@@ -70,7 +70,7 @@ func testRoutinePrivilegesCapture(t *testing.T, f roleRoutineGrantsFixture) {
 				other = pgcatalog.InfoRoleRoutineGrantsOID
 			}
 			in.Source = in.Catalog.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: other})
-			in.Ref = in.Owner.Domain.Ref(in.Catalog.Epoch(), in.Source.Address())
+			in.Ref = in.CatalogOwner.Domain.Ref(in.Catalog.Epoch(), in.Source.Address())
 		},
 		func(in *pgcatalog.Input) {
 			runtime := core.CatalogRuntimeFieldsOf(in.Runtime)

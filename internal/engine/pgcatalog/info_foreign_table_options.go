@@ -29,7 +29,7 @@ func captureInfoForeignTableOptions(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, InfoForeignTableOptionsOID); err != nil {
 		return nil, err
 	}
-	if in.Owner == nil || in.Owner != in.Catalog.Owner() || in.Source == nil || !in.Source.VirtualView || len(in.Source.Columns) != len(infoForeignTableOptionsColumns) || len(in.Source.Attributes) != len(infoForeignTableOptionsColumns) {
+	if in.CatalogOwner == nil || in.CatalogOwner != in.Catalog.CatalogOwner() || in.Source == nil || !in.Source.VirtualView || len(in.Source.Columns) != len(infoForeignTableOptionsColumns) || len(in.Source.Attributes) != len(infoForeignTableOptionsColumns) {
 		return nil, fmt.Errorf("stuntgres: invalid foreign_table_options source")
 	}
 	if in.Source.Name() != "foreign_table_options" || in.Source.Namespace() != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: 13229}) || in.Source.Address().ClassID != ids.RelationClassID {

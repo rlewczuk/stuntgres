@@ -60,7 +60,7 @@ func TestTriggerAfterRowOwnership(t *testing.T) {
 	relation = triggerUnitInstall(t, e, relation, a, z)
 	triggerUnitAdmit(t, s, relation)
 	integer, _ := read.LookupType(sqltype.Int4)
-	ref := read.Owner().Domain.Ref(read.Epoch(), relation.Address())
+	ref := read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address())
 	row := []sqltype.Value{triggerUnitInt(t, integer, 1), triggerUnitInt(t, integer, 5)}
 	if err := s.WriteHost().AfterRow(dml.BeforeRow{Relation: ref, Event: dml.BeforeInsert, New: row}); err != nil {
 		t.Fatal(err)
@@ -115,7 +115,7 @@ func TestTriggerAfterQueueOwnership(t *testing.T) {
 	relation = triggerUnitInstall(t, e, relation, r, statement)
 	triggerUnitAdmit(t, s, relation)
 	integer, _ := read.LookupType(sqltype.Int4)
-	ref := read.Owner().Domain.Ref(read.Epoch(), relation.Address())
+	ref := read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address())
 	row := []sqltype.Value{triggerUnitInt(t, integer, 1), triggerUnitInt(t, integer, 5)}
 	queue := func() {
 		t.Helper()
@@ -195,7 +195,7 @@ func TestTriggerAfterCancellation(t *testing.T) {
 	}
 	relation = triggerUnitInstall(t, e, relation, definition)
 	triggerUnitAdmit(t, s, relation)
-	ref := read.Owner().Domain.Ref(read.Epoch(), relation.Address())
+	ref := read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address())
 	integer, _ := read.LookupType(sqltype.Int4)
 	row := []sqltype.Value{triggerUnitInt(t, integer, 1), triggerUnitInt(t, integer, 5)}
 	dml.BeginInsertReturning(s.WriteHost(), analyze.Binding{Ref: ref, Relation: relation, Targets: []int{0, 1}})
@@ -239,7 +239,7 @@ func TestTriggerAfterExecutableOwnership(t *testing.T) {
 	relation = triggerUnitInstall(t, e, relation, definition)
 	triggerUnitAdmit(t, s, relation)
 	integer, _ := read.LookupType(sqltype.Int4)
-	ref := read.Owner().Domain.Ref(read.Epoch(), relation.Address())
+	ref := read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address())
 	row := []sqltype.Value{triggerUnitInt(t, integer, 1), triggerUnitInt(t, integer, 5)}
 	if err := s.WriteHost().AfterRow(dml.BeforeRow{Relation: ref, Event: dml.BeforeInsert, New: row}); err != nil {
 		t.Fatal(err)
@@ -301,7 +301,7 @@ func TestTriggerAfterCatalogPublication(t *testing.T) {
 			}
 			relation = triggerUnitInstall(t, e, relation, definition)
 			triggerUnitAdmit(t, s, relation)
-			ref := read.Owner().Domain.Ref(read.Epoch(), relation.Address())
+			ref := read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address())
 			row := []sqltype.Value{triggerUnitInt(t, integer, 1), triggerUnitInt(t, integer, 5)}
 			if err := s.WriteHost().AfterRow(dml.BeforeRow{Relation: ref, Event: dml.BeforeInsert, New: row}); err != nil {
 				t.Fatal(err)
@@ -363,7 +363,7 @@ func TestTriggerAfterTargetOwnership(t *testing.T) {
 		relation = triggerUnitInstall(t, e, relation, definitions...)
 		triggerUnitAdmit(t, s, relation)
 		integer, _ := read.LookupType(sqltype.Int4)
-		ref := read.Owner().Domain.Ref(read.Epoch(), relation.Address())
+		ref := read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address())
 		row := []sqltype.Value{triggerUnitInt(t, integer, 1), triggerUnitInt(t, integer, 5)}
 		queue := func(targets []int32) {
 			t.Helper()
@@ -462,7 +462,7 @@ func TestTriggerAfterTargetOwnership(t *testing.T) {
 			}
 			relation = triggerUnitInstall(t, e, relation, definition)
 			triggerUnitAdmit(t, s, relation)
-			ref := read.Owner().Domain.Ref(read.Epoch(), relation.Address())
+			ref := read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address())
 			integer, _ := read.LookupType(sqltype.Int4)
 			row := []sqltype.Value{triggerUnitInt(t, integer, 1), triggerUnitInt(t, integer, -1)}
 			targets := []int32{relation.Attributes[1]}

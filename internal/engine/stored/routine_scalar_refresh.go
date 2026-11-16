@@ -20,8 +20,8 @@ import (
 // successor. Returned descriptors must join that same stage or all be discarded.
 // No executable value, row, physical index entry or retained source is changed.
 func RefreshStoredScalarRoutine(source, target catalog.Read, before, after *catalog.Procedure, revision func() (ids.DefinitionRevision, error)) (*ScalarRoutinePublish, error) {
-	if source.State() == nil || target.State() == nil || source.Owner() == nil || source.Owner() != target.Owner() ||
-		source.Owner().Domain == nil || source.Owner().Principals == nil || source.Epoch() != target.Epoch() ||
+	if source.State() == nil || target.State() == nil || source.CatalogOwner() == nil || source.CatalogOwner() != target.CatalogOwner() ||
+		source.CatalogOwner().Domain == nil || source.CatalogOwner().Principals == nil || source.Epoch() != target.Epoch() ||
 		before == nil || after == nil || before == after || revision == nil {
 		return nil, ids.ErrCatalogReplaced
 	}
@@ -84,7 +84,7 @@ func RefreshStoredScalarRoutine(source, target catalog.Read, before, after *cata
 		view := target.WithState(state)
 		completed = view
 		for _, descriptor := range changed {
-			provider := view.Owner().Provider(descriptor.Address().ClassID)
+			provider := view.CatalogOwner().Provider(descriptor.Address().ClassID)
 			if provider == nil {
 				return nil, ids.ErrCatalogReplaced
 			}
@@ -496,7 +496,7 @@ func (r *scalarRoutineRefresh) relation(old *catalog.Relation) (*catalog.Relatio
 		if next != nil {
 			return nil
 		}
-		provider := r.source.Owner().Provider(old.Address().ClassID)
+		provider := r.source.CatalogOwner().Provider(old.Address().ClassID)
 		if provider == nil {
 			return ids.ErrCatalogReplaced
 		}

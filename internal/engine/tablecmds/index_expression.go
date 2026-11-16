@@ -47,7 +47,7 @@ func completeIndexExpression(h TableHost, auth core.AuthorizationView, parent *c
 		return nil, "", sqlstate.New("42P17", "functions in index expression must be marked IMMUTABLE")
 	}
 	key := &catalog.DerivedIndexKey{Definition: definition, Execution: execution, Attributes: parent.Attributes}
-	if _, err = (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{Owner: auth.Owner, Roles: auth.Roles}, Owner: parent, Dependencies: &key.Dependencies}).SQL(op.Context(), auth.Catalog, definition); err != nil {
+	if _, err = (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{CatalogOwner: auth.CatalogOwner, Roles: auth.Roles}, Owner: parent, Dependencies: &key.Dependencies}).SQL(op.Context(), auth.Catalog, definition); err != nil {
 		return nil, "", err
 	}
 	label := "expr"

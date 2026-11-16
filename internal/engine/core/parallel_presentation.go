@@ -96,7 +96,7 @@ func (p *parallelPresentation) FormatRegprocedure(id uint32) (string, error) {
 	return p.spellings.Regprocedure(p.catalog, p.path, id), nil
 }
 func (p *parallelPresentation) FormatRegrole(id uint32) (string, error) {
-	return (regobj.RoleOutput{Owner: p.catalog.Owner(), Roles: p.roles, QuoteAll: p.quoteAll}).FormatRegrole(id)
+	return (regobj.RoleOutput{CatalogOwner: p.catalog.CatalogOwner(), Roles: p.roles, QuoteAll: p.quoteAll}).FormatRegrole(id)
 }
 func (p *parallelPresentation) FormatRegoper(id uint32) (string, error) {
 	if p.catalog.State() == nil {
@@ -135,8 +135,8 @@ func (p *parallelPresentation) FormatRegdictionary(id uint32) (string, error) {
 	return p.spellings.TextSearch(p.catalog, p.path, id, sqltype.Regdictionary), nil
 }
 func (p *parallelPresentation) FormatACLRole(authority *sqltype.ACLAuthority, id uint32) (string, error) {
-	if p.catalog.Owner() == nil {
+	if p.catalog.CatalogOwner() == nil {
 		return p.DetachedPresentation.FormatACLRole(authority, id)
 	}
-	return (regobj.ACLItemOutput{Owner: p.catalog.Owner(), Roles: p.roles}).FormatACLRole(authority, id)
+	return (regobj.ACLItemOutput{CatalogOwner: p.catalog.CatalogOwner(), Roles: p.roles}).FormatACLRole(authority, id)
 }

@@ -55,7 +55,7 @@ func validateInstalledDomainCheckSource(view catalog.Read, domain *catalog.Type)
 			if dependency.Revision != captured.Revision() || dependency.Purpose != catalog.DefinitionDependency {
 				return fmt.Errorf("stuntgres: invalid installed CHECK source declaration")
 			}
-			if view.Owner() != nil && view.Owner().Principals != nil && captured.Owner == view.Owner().Principals.Principal(captured.Owner.ID()) && ref.Domain() != view.Owner().Domain {
+			if view.CatalogOwner() != nil && view.CatalogOwner().Principals != nil && captured.Owner == view.CatalogOwner().Principals.Principal(captured.Owner.ID()) && ref.Domain() != view.CatalogOwner().Domain {
 				return fmt.Errorf("stuntgres: foreign installed CHECK source lifetime")
 			}
 			found = true
@@ -77,7 +77,7 @@ func reownExpressionReference(view catalog.Read, next *catalog.State, mapping ma
 		target.SubID = old.Address.SubID
 		old.Address = target
 	}
-	return view.Owner().Domain.Ref(next.Epoch(), old.Address)
+	return view.CatalogOwner().Domain.Ref(next.Epoch(), old.Address)
 }
 
 // ReownInstalledDomainChecks establishes the actual installed CHECK generation
@@ -102,7 +102,7 @@ func ReownInstalledDomainChecks(view catalog.Read, next *catalog.State, mapping 
 			current = current && n.Valid() && n.Value.Usage == d.SQLType.DomainBase() && n.Usage.Type == boolean
 			if !typesOnly {
 				for _, dependency := range check.Dependencies {
-					current = current && dependency.Ref.Domain() == view.Owner().Domain && dependency.Ref.Epoch == next.Epoch()
+					current = current && dependency.Ref.Domain() == view.CatalogOwner().Domain && dependency.Ref.Epoch == next.Epoch()
 				}
 			}
 		}

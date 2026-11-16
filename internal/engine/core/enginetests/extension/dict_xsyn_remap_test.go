@@ -73,7 +73,7 @@ func TestDictXsynRemap(t *testing.T) {
 		if next == nil || next == view.Get(address) || mapped.Get(address) != nil {
 			t.Fatal("source identity survived destination remap", address, next)
 		}
-		if err := catalog.Validate(mapped.Owner().Provider(next.Address().ClassID), mapped, next); err != nil {
+		if err := catalog.Validate(mapped.CatalogOwner().Provider(next.Address().ClassID), mapped, next); err != nil {
 			t.Fatal("remapped genuine graph rejected", address, err)
 		}
 		if origin := catalog.DescriptorOrigin(next); origin != nil && origin.Installation != imported.Installation {
@@ -99,7 +99,7 @@ func TestDictXsynRemap(t *testing.T) {
 			}
 		}
 	}
-	if view.State() == mapped.State() || view.Owner() != mapped.Owner() || view.MustTSDictionary(member.Address()) != member || !slices.Equal(member.Options, oldMemberOptions) || !slices.Equal(ordinary.Options, oldOrdinaryOptions) || !member.Runtime.(*tsdict.XsynDictionary).Configured(true, "xsyn_sample", true, true, false, true) || member.Origin.Installation != ext.Installation {
+	if view.State() == mapped.State() || view.CatalogOwner() != mapped.CatalogOwner() || view.MustTSDictionary(member.Address()) != member || !slices.Equal(member.Options, oldMemberOptions) || !slices.Equal(ordinary.Options, oldOrdinaryOptions) || !member.Runtime.(*tsdict.XsynDictionary).Configured(true, "xsyn_sample", true, true, false, true) || member.Origin.Installation != ext.Installation {
 		t.Fatal("remapping mutated retained source authority or configuration")
 	}
 }
@@ -181,7 +181,7 @@ func testDictXsynStoredRemap(t *testing.T) {
 	importedExt := after.MustExtension(after.NameAddress(ids.NameKey{ClassID: ids.ExtensionClassID, Name: "dict_xsyn"}))
 	for _, address := range importedExt.Installation.Members {
 		d := after.Get(address)
-		if err := catalog.Validate(after.Owner().Provider(address.ClassID), after, d); err != nil {
+		if err := catalog.Validate(after.CatalogOwner().Provider(address.ClassID), after, d); err != nil {
 			t.Fatal("destination installed graph", err)
 		}
 	}

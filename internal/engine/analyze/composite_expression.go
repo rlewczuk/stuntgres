@@ -211,7 +211,7 @@ func (b *Binder) compositeFieldAt(base expr.Expr, index int, pos parser.Position
 			return nil, fmt.Errorf("stuntgres: invalid statistic field type")
 		}
 		read := b.BindingCatalog()
-		b.dependency(read.Owner().Domain.Ref(read.Epoch(), typ.Address()), typ.Revision())
+		b.dependency(read.CatalogOwner().Domain.Ref(read.Epoch(), typ.Address()), typ.Revision())
 	} else if shape.ID() != 2249 {
 		descriptor, _ := b.definitionDescriptor(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(shape.ID())})
 		typ, ok := descriptor.(*catalog.Type)
@@ -230,7 +230,7 @@ func (b *Binder) compositeFieldAt(base expr.Expr, index int, pos parser.Position
 		address := relation.Address()
 		address.SubID = member.Attribute
 		read := b.BindingCatalog()
-		b.dependency(read.Owner().Domain.Ref(read.Epoch(), address), relation.Revision())
+		b.dependency(read.CatalogOwner().Domain.Ref(read.Epoch(), address), relation.Revision())
 	}
 	var field expr.Expr
 	switch row := base.(type) {

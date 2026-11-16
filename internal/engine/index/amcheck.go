@@ -56,7 +56,7 @@ func CheckBtree(evaluation *exec.Context, c AmcheckCapture, options AmcheckOptio
 		return err
 	}
 	view := evaluation.Catalog
-	if c.Index == nil || c.Parent == nil || c.Index.SQLIndex == nil || view.Owner() == nil || c.IndexRef.Domain() != view.Owner().Domain || c.ParentRef.Domain() != view.Owner().Domain || c.IndexRef.Epoch != view.Epoch() || c.ParentRef.Epoch != view.Epoch() || c.IndexRef.Address != c.Index.Address() || c.ParentRef.Address != c.Parent.Address() || view.Get(c.IndexRef.Address) != c.Index || view.Get(c.ParentRef.Address) != c.Parent || c.Index.SQLIndex.Parent != c.Parent.Address() {
+	if c.Index == nil || c.Parent == nil || c.Index.SQLIndex == nil || view.CatalogOwner() == nil || c.IndexRef.Domain() != view.CatalogOwner().Domain || c.ParentRef.Domain() != view.CatalogOwner().Domain || c.IndexRef.Epoch != view.Epoch() || c.ParentRef.Epoch != view.Epoch() || c.IndexRef.Address != c.Index.Address() || c.ParentRef.Address != c.Parent.Address() || view.Get(c.IndexRef.Address) != c.Index || view.Get(c.ParentRef.Address) != c.Parent || c.Index.SQLIndex.Parent != c.Parent.Address() {
 		return ids.ErrCatalogReplaced
 	}
 	if c.Root == nil || c.Root.Hash != nil {

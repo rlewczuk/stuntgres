@@ -45,7 +45,7 @@ func (f infoSequencesFixture) input(t *testing.T, state *catalog.State, actor au
 	auth := dtpUnitAuthority(t, f.f, view)
 	auth.State.CurrentUser = actor
 	source := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.InfoSequencesOID})
-	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, Owner: view.Owner(), Ref: view.Owner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "unit_database"})}
+	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, CatalogOwner: view.CatalogOwner(), Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "unit_database"})}
 }
 
 func infoSequencesRows(t *testing.T, in pgcatalog.Input) [][]sqltype.Value {
@@ -162,7 +162,7 @@ func TestInfoSequencesAuthority(t *testing.T) {
 	produce, _ := pgcatalog.ProducerFor(pgcatalog.InfoSequencesOID)
 	in := f.input(t, f.state, f.f.owner)
 	for _, mutate := range []func(*pgcatalog.Input){
-		func(in *pgcatalog.Input) { in.Owner = &engine.New().Catalog.Owner },
+		func(in *pgcatalog.Input) { in.CatalogOwner = &engine.New().Catalog.Owner },
 		func(in *pgcatalog.Input) { in.Roles = engine.New().Roles() },
 		func(in *pgcatalog.Input) { in.Ref.Epoch++ },
 		func(in *pgcatalog.Input) { in.Ref.Address.SubID = 1 },
@@ -239,7 +239,7 @@ func TestInfoSequencesAuthority(t *testing.T) {
 			relation.RelationKind = catalog.TableRelation
 		case "own_temp", "foreign_temp":
 			ns := *in.Catalog.MustNamespace(f.f.schema)
-			ns.Temporary = in.Owner.Domain.Session(100)
+			ns.Temporary = in.CatalogOwner.Domain.Session(100)
 			state.SetDescriptor(ns.Address(), &ns)
 			if boundary == "own_temp" {
 				temporary = ns.Temporary
@@ -315,7 +315,7 @@ func TestInfoSequencesCapture(t *testing.T) {
 	f.f.e.Catalog.PublishLocked(next)
 	f.f.e.RoleStore.PublishLocked(roles)
 	f.f.e.Mu.Lock()
-	captured, err := core.EngineOpenRelationSourceAndUnlock(f.f.e, scope, view.Owner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
+	captured, err := core.EngineOpenRelationSourceAndUnlock(f.f.e, scope, view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
 	if err != nil || captured == nil {
 		t.Fatal("paired statement capture", err)
 	}
@@ -344,7 +344,7 @@ func TestInfoSequencesCapture(t *testing.T) {
 		}
 		freshView := scope.Inquiry.CommentCatalog
 		f.f.e.Mu.Lock()
-		fresh, err := core.EngineOpenRelationSourceAndUnlock(f.f.e, scope, freshView.Owner().Domain.Ref(freshView.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
+		fresh, err := core.EngineOpenRelationSourceAndUnlock(f.f.e, scope, freshView.CatalogOwner().Domain.Ref(freshView.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
 		if err != nil || fresh == nil {
 			t.Fatal("fresh statement capture", err)
 		}

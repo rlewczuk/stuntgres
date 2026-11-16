@@ -98,7 +98,7 @@ func TestDblinkGetPkeyExpression(t *testing.T) {
 		func(n *plan.InstalledDblinkGetPkeyExpr) {
 			n.Procedure = view.MustProcedure(ext.Members[0])
 			n.RoutineReference = n.Procedure
-			n.Ref = view.Owner().Domain.Ref(view.Epoch(), n.Procedure.Address())
+			n.Ref = view.CatalogOwner().Domain.Ref(view.Epoch(), n.Procedure.Address())
 		},
 	} {
 		bad := n

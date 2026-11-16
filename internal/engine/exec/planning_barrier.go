@@ -35,11 +35,11 @@ func sepgsqlTrustedPlanning(c *Context) bool {
 	if c == nil {
 		return false
 	}
-	if owner := c.Catalog.Owner(); owner != nil {
+	if owner := c.Catalog.CatalogOwner(); owner != nil {
 		return owner.Sepgsql.AnyTrustedTransitions()
 	}
 	if c.RoutineAuthority != nil {
-		owner := c.RoutineAuthority.AdmissionAccess().Owner
+		owner := c.RoutineAuthority.AdmissionAccess().CatalogOwner
 		return owner != nil && owner.Sepgsql.AnyTrustedTransitions()
 	}
 	if host := c.LiveHost(); host != nil {
@@ -47,7 +47,7 @@ func sepgsqlTrustedPlanning(c *Context) bool {
 		if err != nil {
 			return true
 		} // Preserve executable diagnostics; never compute with ended authority.
-		return auth.Owner != nil && auth.Owner.Sepgsql.AnyTrustedTransitions()
+		return auth.CatalogOwner != nil && auth.CatalogOwner.Sepgsql.AnyTrustedTransitions()
 	}
 	return false
 }

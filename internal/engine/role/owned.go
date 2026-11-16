@@ -42,7 +42,7 @@ func OwnedSources(view access.View, specs []parser.RoleSpec, reassign bool) (map
 			}
 			return nil, authorization.PrincipalRef{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: message, Detail: detail}
 		}
-		if (role.Predefined() || ref == view.Owner.Principals.Principal(authorization.BootstrapPrincipalID)) && protected == (authorization.PrincipalRef{}) {
+		if (role.Predefined() || ref == view.CatalogOwner.Principals.Principal(authorization.BootstrapPrincipalID)) && protected == (authorization.PrincipalRef{}) {
 			protected = ref
 		}
 		refs[ref] = true

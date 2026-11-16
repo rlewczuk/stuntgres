@@ -47,7 +47,7 @@ func TestModdatetimeTriggerBoundary(t *testing.T) {
 				temporal := r.Columns[1].Usage.Type
 				old := []sqltype.Value{triggerUnitInt(t, integer, 1), sqltype.Null(temporal)}
 				next := []sqltype.Value{old[0], old[1]}
-				ref := read.Owner().Domain.Ref(read.Epoch(), r.Address())
+				ref := read.CatalogOwner().Domain.Ref(read.Epoch(), r.Address())
 				h := s.WriteHost()
 				h.EnterForeignKeyTrigger()
 				defer h.LeaveForeignKeyTrigger()

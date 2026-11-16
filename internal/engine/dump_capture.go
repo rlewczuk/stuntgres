@@ -34,7 +34,7 @@ func captureDumpLocked(e *core.Engine, ctx context.Context) (*control.Capture, e
 	if err != nil {
 		return nil, err
 	}
-	aclOutput := regobj.ACLItemOutput{Owner: &e.Catalog.Owner, Roles: originalRoles, Lossless: true}
+	aclOutput := regobj.ACLItemOutput{CatalogOwner: &e.Catalog.Owner, Roles: originalRoles, Lossless: true}
 	ctx = regobj.ACLItemOutputContext(ctx, aclOutput)
 	if err := control.PreflightACLItems(ctx, originalCatalog, e.Storage.Relations, e.Visibility.CommitSeq(), aclOutput); err != nil {
 		return nil, err

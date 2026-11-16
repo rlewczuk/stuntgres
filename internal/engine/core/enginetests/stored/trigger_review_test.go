@@ -37,7 +37,7 @@ func TestTriggerCoreWhenProvider(t *testing.T) {
 	var binding analyze.Binding
 	if err == nil {
 		var h view.Host = viewcmds.ViewHost{tablecmds.TableHost{core.DDLHost{E: e, Op: scope.Op}}}
-		condition, query, binding, err = h.BindTriggerWhen(auth, &analyze.RuleNamespace{Relation: relation, Ref: read.Owner().Domain.Ref(read.Epoch(), relation.Address()), Event: "UPDATE", Trigger: true}, raw, scope.Input)
+		condition, query, binding, err = h.BindTriggerWhen(auth, &analyze.RuleNamespace{Relation: relation, Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address()), Event: "UPDATE", Trigger: true}, raw, scope.Input)
 	}
 	e.Mu.Unlock()
 	if err != nil {
@@ -82,7 +82,7 @@ func TestTriggerCoreWhenProvider(t *testing.T) {
 				changed.Language = ids.ObjectAddress{}
 				state.SetDescriptor(helper.Address(), &changed)
 			}
-			if err := payload.Validate(catalog.NewRead(read.Owner(), state), relation); err == nil {
+			if err := payload.Validate(catalog.NewRead(read.CatalogOwner(), state), relation); err == nil {
 				t.Fatal("invalid captured helper admitted", kind)
 			}
 		})
@@ -126,7 +126,7 @@ func TestTriggerCoreWhenProvider(t *testing.T) {
 	}
 	t.Run("shared_capture_graph", func(t *testing.T) {
 		state := catalog.CloneState(read.State())
-		destination := catalog.NewRead(read.Owner(), state)
+		destination := catalog.NewRead(read.CatalogOwner(), state)
 		remap := stored.NewRoutineRemap(destination, nil, func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }, nil, false)
 		if err := routine.RebindRoutineDefinitions(state, remap); err != nil {
 			t.Fatal(err)

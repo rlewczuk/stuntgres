@@ -127,7 +127,7 @@ func TestGINClassInventory(t *testing.T) {
 		state := catalog.CloneState(view.State())
 		member, _ := view.FamilySupport(fact.family, fact.input, fact.input, 2)
 		state.RemoveDescriptor(member.Address())
-		if _, err := routine.BindClassSupport(catalog.NewRead(view.Owner(), state), c); err == nil {
+		if _, err := routine.BindClassSupport(catalog.NewRead(view.CatalogOwner(), state), c); err == nil {
 			t.Fatal("missing support accepted")
 		}
 		state = catalog.CloneState(view.State())
@@ -135,7 +135,7 @@ func TestGINClassInventory(t *testing.T) {
 		changed := *proc
 		changed.ObjectRevision = proc.Revision() + 1
 		state.SetDescriptor(changed.Address(), &changed)
-		if _, err := routine.BindClassSupport(catalog.NewRead(view.Owner(), state), c); err == nil {
+		if _, err := routine.BindClassSupport(catalog.NewRead(view.CatalogOwner(), state), c); err == nil {
 			t.Fatal("stale support accepted")
 		}
 		state = catalog.CloneState(view.State())
@@ -143,7 +143,7 @@ func TestGINClassInventory(t *testing.T) {
 		foreignMember.Function = 333
 		foreignMember.ObjectRevision = member.Revision() + 1
 		state.SetDescriptor(foreignMember.Address(), &foreignMember)
-		if _, err := routine.BindClassSupport(catalog.NewRead(view.Owner(), state), c); err == nil {
+		if _, err := routine.BindClassSupport(catalog.NewRead(view.CatalogOwner(), state), c); err == nil {
 			t.Fatal("foreign support role accepted")
 		}
 		state = catalog.CloneState(view.State())
@@ -153,7 +153,7 @@ func TestGINClassInventory(t *testing.T) {
 		}
 		strategy, _ := view.FamilyOperator(fact.family, fact.input, rightType, number, 's')
 		state.RemoveDescriptor(strategy.Address())
-		if _, err := routine.BindClassSupport(catalog.NewRead(view.Owner(), state), c); err == nil {
+		if _, err := routine.BindClassSupport(catalog.NewRead(view.CatalogOwner(), state), c); err == nil {
 			t.Fatal("missing search strategy accepted")
 		}
 		bad := sqltype.NewIndexClass(sqltype.IndexClassDefinition{OID: uint32(fact.oid), Method: 2742, Family: 424, Input: uint32(fact.input), Storage: uint32(fact.key), Name: c.Name, FamilyName: c.Family, Gin: true})

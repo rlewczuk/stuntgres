@@ -27,7 +27,7 @@ func iscnUnitInput(t *testing.T, f duUnitFixture, state *catalog.State, actor au
 	if !ok {
 		t.Fatal("missing catalog-name source16251")
 	}
-	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, Owner: view.Owner(), Ref: view.Owner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: database})}
+	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, CatalogOwner: view.CatalogOwner(), Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: database})}
 }
 
 func iscnUnitRows(t *testing.T, in pgcatalog.Input, rows [][]sqltype.Value, want string) {
@@ -97,7 +97,7 @@ func TestInfoInformationSchemaCatalogNameProducer(t *testing.T) {
 		t.Fatal("canceled capture", rows, err)
 	}
 	for _, mutate := range []func(*pgcatalog.Input){
-		func(x *pgcatalog.Input) { x.Owner = &engine.New().Catalog.Owner },
+		func(x *pgcatalog.Input) { x.CatalogOwner = &engine.New().Catalog.Owner },
 		func(x *pgcatalog.Input) { x.Catalog = engine.New().CatalogRead() },
 		func(x *pgcatalog.Input) {
 			x.Roles = engine.New().RoleStore.Published.Root.Read(authorization.PrincipalRef{})
@@ -133,7 +133,7 @@ func TestInfoInformationSchemaCatalogNameProducer(t *testing.T) {
 				d.ObjectRevision = d.Revision() + 1
 				state.SetDescriptor(d.Address(), &d)
 			} else if kind == "database" {
-				state.RemoveDescriptor(in.Owner.DatabaseAddress())
+				state.RemoveDescriptor(in.CatalogOwner.DatabaseAddress())
 			} else {
 				d := *source
 				d.Columns = append([]catalog.Column(nil), d.Columns...)

@@ -121,7 +121,7 @@ func TestStatsResetDatabaseExpressionOwnership(t *testing.T) {
 			found = true
 		}
 	}
-	if !found || analysis.FoldCallables[routineAddress] != routine || definition.Description.CatalogOwner != read.Owner() || definition.Description.CatalogEpoch != read.Epoch() || definition.Description.PlanOwner != x.s.SessionToken || analysis.Domain != x.e.Catalog.Domain {
+	if !found || analysis.FoldCallables[routineAddress] != routine || definition.Description.CatalogOwner != read.CatalogOwner() || definition.Description.CatalogEpoch != read.Epoch() || definition.Description.PlanOwner != x.s.SessionToken || analysis.Domain != x.e.Catalog.Domain {
 		t.Fatal("definition lost actual provider/catalog/session authority")
 	}
 	bind := func(name string) *core.PreparedBinding {

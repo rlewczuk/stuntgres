@@ -161,7 +161,7 @@ func (p *prover) comparison(node expr.Expr, at int) (expr.Expr, expr.Expr, strin
 	switch n := node.(type) {
 	case plan.SelectedOperatorExpr:
 		current, ok := p.catalog.Operator(n.Ref.Address)
-		if !ok || current != n.Operator || n.Ref.Epoch != p.catalog.Epoch() || n.Ref.Domain() != p.catalog.Owner().Domain {
+		if !ok || current != n.Operator || n.Ref.Epoch != p.catalog.Epoch() || n.Ref.Domain() != p.catalog.CatalogOwner().Domain {
 			return nil, nil, "", false
 		}
 		selected = n.Ref.Address

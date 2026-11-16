@@ -38,7 +38,7 @@ func (s *dumpScript) dictionaryProviderReplays() ([]providerReplay, error) {
 		providers = append(providers, r)
 		return nil
 	}
-	if s.Catalog.Owner() == nil || s.Catalog.Owner().Principals == nil {
+	if s.Catalog.CatalogOwner() == nil || s.Catalog.CatalogOwner().Principals == nil {
 		return nil, extension.InvalidProviderDescriptor()
 	}
 	// Namespace replay runs first, so the initialized dictionary already follows
@@ -53,7 +53,7 @@ func (s *dumpScript) dictionaryProviderReplays() ([]providerReplay, error) {
 		if !ok || !dictionary.Seeded() {
 			continue
 		}
-		if err := add(dictionary, providerKey{originalNS.Name(), dictionary.SeedName(), ""}, s.Catalog.Owner().Principals.Principal(authorization.BootstrapPrincipalID)); err != nil {
+		if err := add(dictionary, providerKey{originalNS.Name(), dictionary.SeedName(), ""}, s.Catalog.CatalogOwner().Principals.Principal(authorization.BootstrapPrincipalID)); err != nil {
 			return nil, err
 		}
 	}

@@ -20,7 +20,7 @@ func transformsInput(t *testing.T, f defaultUnitFixture, state *catalog.State) p
 	view := f.e.Catalog.Read(state)
 	auth := dtpUnitAuthority(t, f, view)
 	source := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.InfoTransformsOID})
-	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, Owner: view.Owner(), Ref: view.Owner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "captured_database"})}
+	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, CatalogOwner: view.CatalogOwner(), Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "captured_database"})}
 }
 
 func transformsCapture(t *testing.T, in pgcatalog.Input) {
@@ -97,7 +97,7 @@ func TestInfoTransformsCapture(t *testing.T) {
 	}
 	for _, mutate := range []func(*pgcatalog.Input){
 		func(in *pgcatalog.Input) { in.Runtime = nil },
-		func(in *pgcatalog.Input) { in.Owner = &engine.New().Catalog.Owner },
+		func(in *pgcatalog.Input) { in.CatalogOwner = &engine.New().Catalog.Owner },
 		func(in *pgcatalog.Input) { in.Catalog = engine.New().CatalogRead() },
 		func(in *pgcatalog.Input) { in.Roles = engine.New().Roles() },
 		func(in *pgcatalog.Input) { in.Ref.Epoch++ },

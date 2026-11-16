@@ -57,7 +57,7 @@ func TestPgstatindexProvider(t *testing.T) {
 				t.Fatal(j, out)
 			}
 		}
-		scan := view.Owner().Principals.Principal(authorization.StatScanTablesRoleID)
+		scan := view.CatalogOwner().Principals.Principal(authorization.StatScanTablesRoleID)
 		ownerGrant, scanGrant := false, false
 		if !p.ACL.Explicit {
 			t.Fatal(p.ACL)

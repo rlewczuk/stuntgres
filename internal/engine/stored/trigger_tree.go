@@ -23,7 +23,7 @@ func TriggerTree(ctx context.Context, read catalog.Read, owner *catalog.Relation
 	if err := ctx.Err(); err != nil {
 		return sqltype.Value{}, err
 	}
-	if read.Owner() == nil || read.State() == nil || owner == nil || read.Get(owner.Address()) != owner {
+	if read.CatalogOwner() == nil || read.State() == nil || owner == nil || read.Get(owner.Address()) != owner {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: foreign trigger owner")
 	}
 	captured, ok := read.LookupType(sqltype.PgNodeTree)

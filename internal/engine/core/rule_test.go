@@ -45,7 +45,7 @@ func ruleUnitCatalog(t *testing.T) (*core.Engine, core.AuthorizationView, *catal
 	next.SetDescriptor(src.Address(), src)
 	next.SetDescriptor(sink.Address(), sink)
 	e.Catalog.PublishLocked(next)
-	return e, e.AuthorityView(access.View{Owner: &e.Catalog.Owner, Catalog: e.Catalog.Read(next)}), src, sink
+	return e, e.AuthorityView(access.View{CatalogOwner: &e.Catalog.Owner, Catalog: e.Catalog.Read(next)}), src, sink
 }
 
 func TestRuleTemplateSubstitution(t *testing.T) {
@@ -325,7 +325,7 @@ func TestRuleProgramOrdering(t *testing.T) {
 	original := enginetest.RuleUnitInsert(e, src, 4, 40)
 	p := view.RuleProgram{Count: -1, Returning: -1}
 	e.Mu.Lock()
-	count, err := view.RuleRewriter{Owner: &e.Catalog.Owner}.ExpandLocked(auth, original.Syntax(), original.Binding(), nil, &p)
+	count, err := view.RuleRewriter{CatalogOwner: &e.Catalog.Owner}.ExpandLocked(auth, original.Syntax(), original.Binding(), nil, &p)
 	e.Mu.Unlock()
 	if err != nil {
 		t.Fatal(err)
@@ -348,7 +348,7 @@ func TestRuleProgramAuthority(t *testing.T) {
 	original := enginetest.RuleUnitInsert(e, src, 9, 90)
 	p := view.RuleProgram{Count: -1, Returning: -1}
 	e.Mu.Lock()
-	count, err := view.RuleRewriter{Owner: &e.Catalog.Owner}.ExpandLocked(auth, original.Syntax(), original.Binding(), nil, &p)
+	count, err := view.RuleRewriter{CatalogOwner: &e.Catalog.Owner}.ExpandLocked(auth, original.Syntax(), original.Binding(), nil, &p)
 	e.Mu.Unlock()
 	if err != nil {
 		t.Fatal(err)
@@ -359,7 +359,7 @@ func TestRuleProgramAuthority(t *testing.T) {
 	src.Rules = stored.RulesPayload([]stored.Rule{stored.NewRule(stored.RuleParts{OID: 900101, Name: "nothing", Event: "INSERT", Mode: catalog.RuleOrigin, Instead: true})})
 	p = view.RuleProgram{Count: -1, Returning: -1}
 	e.Mu.Lock()
-	count, err = view.RuleRewriter{Owner: &e.Catalog.Owner}.ExpandLocked(auth, original.Syntax(), original.Binding(), nil, &p)
+	count, err = view.RuleRewriter{CatalogOwner: &e.Catalog.Owner}.ExpandLocked(auth, original.Syntax(), original.Binding(), nil, &p)
 	e.Mu.Unlock()
 	if err != nil || count != -1 || len(p.Commands) != 0 {
 		t.Fatalf("NOTHING authority=%d commands=%d error=%v", count, len(p.Commands), err)
@@ -394,7 +394,7 @@ func TestRuleProgramAuthority(t *testing.T) {
 		}
 		program := view.RuleProgram{Count: -1, Returning: -1}
 		f.e.Mu.Lock()
-		count, err := view.RuleRewriter{Owner: &f.e.Catalog.Owner}.ExpandLocked(auth, &parser.Update{}, mapped, nil, &program)
+		count, err := view.RuleRewriter{CatalogOwner: &f.e.Catalog.Owner}.ExpandLocked(auth, &parser.Update{}, mapped, nil, &program)
 		f.e.Mu.Unlock()
 		if err != nil || count != -1 || len(program.Commands) != 0 {
 			t.Fatalf("inner unconditional boundary must stop before automatic validation: count=%d commands=%d error=%v", count, len(program.Commands), err)
@@ -409,7 +409,7 @@ func TestRuleProgramRecursion(t *testing.T) {
 	original := enginetest.RuleUnitInsert(e, src, 9, 90)
 	p := view.RuleProgram{}
 	e.Mu.Lock()
-	_, err := view.RuleRewriter{Owner: &e.Catalog.Owner}.ExpandLocked(auth, original.Syntax(), original.Binding(), nil, &p)
+	_, err := view.RuleRewriter{CatalogOwner: &e.Catalog.Owner}.ExpandLocked(auth, original.Syntax(), original.Binding(), nil, &p)
 	e.Mu.Unlock()
 	if err == nil || !strings.Contains(err.Error(), "infinite recursion detected in rules for relation") {
 		t.Fatalf("recursion error=%v", err)
@@ -418,7 +418,7 @@ func TestRuleProgramRecursion(t *testing.T) {
 	stored.RulesOf(src)[0] = stored.RulesOf(src)[0].With(func(p *stored.RuleParts) { p.Actions = append(p.Actions, enginetest.RuleUnitInsert(e, sink, 2, 20)) })
 	p = view.RuleProgram{}
 	e.Mu.Lock()
-	_, err = view.RuleRewriter{Owner: &e.Catalog.Owner}.ExpandLocked(auth, original.Syntax(), original.Binding(), nil, &p)
+	_, err = view.RuleRewriter{CatalogOwner: &e.Catalog.Owner}.ExpandLocked(auth, original.Syntax(), original.Binding(), nil, &p)
 	e.Mu.Unlock()
 	if err != nil || len(p.Commands) != 3 {
 		t.Fatalf("sibling target reuse: commands=%d error=%v", len(p.Commands), err)

@@ -37,7 +37,7 @@ func routineAttributeAnalyzerCapture(t *testing.T, b *analyze.Binder, read catal
 	t.Helper()
 	address := relation.Address()
 	address.SubID = attribute
-	want := catalog.ExpressionDependency{Ref: read.Owner().Domain.Ref(read.Epoch(), address), Revision: revision}
+	want := catalog.ExpressionDependency{Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), address), Revision: revision}
 	var actual []catalog.ExpressionDependency
 	for _, dependency := range b.Dependencies {
 		if dependency.Ref.Address.ClassID == ids.RelationClassID {
@@ -101,7 +101,7 @@ func TestRoutineDefaultAttributeAnalyzerAuthority(t *testing.T) {
 			relation.Columns = slices.Clone(source.Columns)
 			switch kind {
 			case "missing-type":
-				candidate.RecordRemoval(read.Owner().Domain.Ref(read.Epoch(), typ.Address()), typ)
+				candidate.RecordRemoval(read.CatalogOwner().Domain.Ref(read.Epoch(), typ.Address()), typ)
 			case "foreign-type":
 				foreign, err := sqltype.Composite(typ.SQLType.ID(), typ.SQLType.Name(), typ.SQLType.SQLName(), typ.SQLType.AssociatedArray(), []sqltype.CompositeMember{typ.SQLType.CompositeMember(0), typ.SQLType.CompositeMember(1)})
 				if err != nil {
@@ -112,7 +112,7 @@ func TestRoutineDefaultAttributeAnalyzerAuthority(t *testing.T) {
 					t.Fatal(err)
 				}
 			case "missing-owner":
-				candidate.RecordRemoval(read.Owner().Domain.Ref(read.Epoch(), source.Address()), source)
+				candidate.RecordRemoval(read.CatalogOwner().Domain.Ref(read.Epoch(), source.Address()), source)
 			case "wrong-backing-owner":
 				provider.OwningRelation = other.Address()
 				if err := candidate.Replace(&provider); err != nil {
@@ -186,7 +186,7 @@ func TestRoutineDefaultAttributeAnalyzerStaging(t *testing.T) {
 		t.Fatal("base discovered unpublished provider", field, err)
 	}
 	before := slices.Clone(b.Dependencies)
-	candidate.RecordRemoval(read.Owner().Domain.Ref(read.Epoch(), relation.Address()), relation)
+	candidate.RecordRemoval(read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address()), relation)
 	if field, err := b.SelectCompositeField(base, "note", parser.Position{}); err == nil || field != nil {
 		t.Fatal("removed staged owner resurrected", field, err)
 	}

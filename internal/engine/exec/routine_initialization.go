@@ -116,10 +116,10 @@ type RoutineInitializationReceipt struct {
 }
 
 func SealClosedRoutineInitialization(owner RoutineInitialization, read catalog.Read, record *access.RoleRecord, receipts []RoutineInitializationReceipt, direct []DirectRoutineInitializationSite) (ClosedRoutineInitialization, error) {
-	if !owner.Active() || read.State() == nil || read.Owner() == nil || read.Owner().Sepgsql == nil || read.Owner().Sepgsql.AnyTrustedTransitions() {
+	if !owner.Active() || read.State() == nil || read.CatalogOwner() == nil || read.CatalogOwner().Sepgsql == nil || read.CatalogOwner().Sepgsql.AnyTrustedTransitions() {
 		return ClosedRoutineInitialization{}, fmt.Errorf("stuntgres: invalid closed routine initialization source")
 	}
-	roles := access.RoleRead(read.Owner(), read.Owner().Principals, read, record)
+	roles := access.RoleRead(read.CatalogOwner(), read.CatalogOwner().Principals, read, record)
 	proof := ClosedRoutineInitialization{owner: owner, read: read, roles: roles, record: record, calls: make(map[RoutineInitializationSite]authorization.PrincipalRef, len(receipts))}
 	for _, receipt := range receipts {
 		if !receipt.Site.Valid() {
@@ -148,7 +148,7 @@ func SealClosedRoutineInitialization(owner RoutineInitialization, read catalog.R
 // checkSource authenticates only the sealed owner and exact selected read.
 // Native aggregate kernels have aggregate membership, not scalar call receipts.
 func (proof ClosedRoutineInitialization) checkSource(owner RoutineInitialization, read catalog.Read) error {
-	if !owner.Active() || owner != proof.owner || read.Owner() != proof.read.Owner() || read.Domain() != proof.read.Domain() || read.Epoch() != proof.read.Epoch() || read.State() != proof.read.State() || read.Owner() == nil || read.Owner().Sepgsql == nil || read.Owner().Sepgsql.AnyTrustedTransitions() {
+	if !owner.Active() || owner != proof.owner || read.CatalogOwner() != proof.read.CatalogOwner() || read.Domain() != proof.read.Domain() || read.Epoch() != proof.read.Epoch() || read.State() != proof.read.State() || read.CatalogOwner() == nil || read.CatalogOwner().Sepgsql == nil || read.CatalogOwner().Sepgsql.AnyTrustedTransitions() {
 		return fmt.Errorf("stuntgres: missing sealed routine initialization source")
 	}
 	return nil
@@ -166,7 +166,7 @@ func (proof ClosedRoutineInitialization) Check(owner RoutineInitialization, site
 		return err
 	}
 	auth := RoutineAccess{}
-	auth.Owner, auth.Catalog, auth.PairedCatalog, auth.Roles = read.Owner(), read, read, proof.roles
+	auth.CatalogOwner, auth.Catalog, auth.PairedCatalog, auth.Roles = read.CatalogOwner(), read, read, proof.roles
 	auth.RoleRecord = proof.record
 	auth.State.CurrentUser = actor
 	dependency := [1]catalog.ExpressionDependency{{Ref: site.Reference, Revision: site.Routine.Revision(), Purpose: site.Purpose}}
@@ -187,7 +187,7 @@ func BeginRoutineInitialization(c *Context) error {
 		_, _, err := c.controlLiteralAccess()
 		return err
 	}
-	if c.Catalog.Owner() == nil {
+	if c.Catalog.CatalogOwner() == nil {
 		var auth RoutineAccess
 		if c.RoutineAuthority != nil {
 			auth = c.RoutineAuthority.AdmissionAccess()
@@ -198,12 +198,12 @@ func BeginRoutineInitialization(c *Context) error {
 				return err
 			}
 		}
-		if auth.Owner == nil || auth.Owner.Sepgsql == nil {
+		if auth.CatalogOwner == nil || auth.CatalogOwner.Sepgsql == nil {
 			return nil
 		}
 		c.Catalog = auth.Catalog
 	}
-	if c.Catalog.Owner().Sepgsql == nil {
+	if c.Catalog.CatalogOwner().Sepgsql == nil {
 		return nil
 	}
 	if c.RoutineInitialization.Active() {
@@ -280,10 +280,10 @@ func invocationRoutineInitializationSite(c *Context, declaration *catalog.Proced
 	if c.RoutineGraft {
 		recipe = c.RoutineGraftSource
 	}
-	if c.Catalog.Owner() == nil {
+	if c.Catalog.CatalogOwner() == nil {
 		return RoutineInitializationSite{}
 	}
-	return RoutineInitializationSite{Reference: c.Catalog.Owner().Domain.Ref(c.Catalog.Epoch(), declaration.Address()), Routine: declaration, Recipe: recipe, Consumer: c.RoutineConsumer, Body: c.RoutineBodyContext, Purpose: purpose, Phase: c.InitializationPhase, Occurrence: info.Occurrence, Source: info.Source, FollowIdentity: c.RoutineChecks != nil || c.RoutineReferences != nil, defaultCall: c.defaultCall}
+	return RoutineInitializationSite{Reference: c.Catalog.CatalogOwner().Domain.Ref(c.Catalog.Epoch(), declaration.Address()), Routine: declaration, Recipe: recipe, Consumer: c.RoutineConsumer, Body: c.RoutineBodyContext, Purpose: purpose, Phase: c.InitializationPhase, Occurrence: info.Occurrence, Source: info.Source, FollowIdentity: c.RoutineChecks != nil || c.RoutineReferences != nil, defaultCall: c.defaultCall}
 }
 
 func validateRoutineExpressionInitialization(c *Context, declaration *catalog.Procedure, info expr.Info) error {
@@ -366,7 +366,7 @@ func beginNativeBodyInitialization(c *Context, outer *catalog.Procedure, info ex
 				aggregateParent.owner != c.RoutineInitialization || aggregateParent.support == nil || aggregateParent.reference != outer ||
 				aggregateParent.support != outer && !SameRoutineDeclaration(aggregateParent.support, outer) ||
 				aggregateParent.occurrence != info.Occurrence || aggregateParent.source != info.Source || aggregateParent.purpose != catalog.AggregateSupportDependency ||
-				aggregateParent.read.Owner() != c.Catalog.Owner() || aggregateParent.read.Domain() != c.Catalog.Domain() || aggregateParent.read.Epoch() != c.Catalog.Epoch() || aggregateParent.read.State() != c.Catalog.State() {
+				aggregateParent.read.CatalogOwner() != c.Catalog.CatalogOwner() || aggregateParent.read.Domain() != c.Catalog.Domain() || aggregateParent.read.Epoch() != c.Catalog.Epoch() || aggregateParent.read.State() != c.Catalog.State() {
 				return Context{}, fmt.Errorf("stuntgres: foreign native aggregate body parent")
 			}
 			purpose = catalog.AggregateSupportDependency
@@ -422,7 +422,7 @@ func InitializeNativeBodyCall(c *Context, inner *catalog.Procedure, info expr.In
 	if err != nil {
 		return err
 	}
-	if auth.Owner == nil || auth.Owner.Sepgsql == nil {
+	if auth.CatalogOwner == nil || auth.CatalogOwner.Sepgsql == nil {
 		if _, err := routineInitializationSite(c, auth, dependencies, inner, info, 0, catalog.DefinitionDependency); err != nil {
 			return err
 		}
@@ -469,7 +469,7 @@ func BeginDirectRoutineInitialization(c *Context, site DirectRoutineInitializati
 	if err := BeginRoutineInitialization(c); err != nil {
 		return err
 	}
-	if owner := c.Catalog.Owner(); owner == nil || owner.Sepgsql == nil {
+	if owner := c.Catalog.CatalogOwner(); owner == nil || owner.Sepgsql == nil {
 		return nil
 	}
 	if c.ClosedEvaluation != nil {
@@ -529,7 +529,7 @@ func routineSimulationActive(c *Context) (bool, error) {
 	if c.routineSourceError != nil {
 		return false, c.routineSourceError
 	}
-	if owner := c.Catalog.Owner(); owner != nil {
+	if owner := c.Catalog.CatalogOwner(); owner != nil {
 		return owner.Sepgsql != nil, nil
 	}
 	if c.RoutineInitialization.Active() {
@@ -539,7 +539,7 @@ func routineSimulationActive(c *Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if auth.Owner != nil && auth.Owner.Sepgsql != nil {
+	if auth.CatalogOwner != nil && auth.CatalogOwner.Sepgsql != nil {
 		return false, fmt.Errorf("stuntgres: missing initialized routine catalog authority")
 	}
 	return false, nil
@@ -571,7 +571,7 @@ func (s *State) validateRoutineSourceCatalog() error {
 	}
 	active := owner.Active() || s.ClosedEvaluation != nil && s.ClosedEvaluation.Routines.owner.Active()
 	for _, read := range [3]catalog.Read{header, view, outer} {
-		if read.Owner() != nil && read.Owner().Sepgsql != nil {
+		if read.CatalogOwner() != nil && read.CatalogOwner().Sepgsql != nil {
 			active = true
 		}
 	}
@@ -584,13 +584,13 @@ func (s *State) validateRoutineSourceCatalog() error {
 	found := false
 	var catalogOwner *catalog.Owner
 	for _, read := range [3]catalog.Read{header, view, outer} {
-		if read.Owner() == nil {
+		if read.CatalogOwner() == nil {
 			continue
 		}
-		if catalogOwner != nil && catalogOwner != read.Owner() {
+		if catalogOwner != nil && catalogOwner != read.CatalogOwner() {
 			return ids.ErrCatalogReplaced
 		}
-		catalogOwner = read.Owner()
+		catalogOwner = read.CatalogOwner()
 		found = true
 		if owner.domain != read.Domain() || owner.epoch != read.Epoch() {
 			return ids.ErrCatalogReplaced

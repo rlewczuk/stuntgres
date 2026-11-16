@@ -22,10 +22,10 @@ func StageUpdate(host Host, auth ddl.Authority, view access.View, s *parser.Alte
 	if !exists {
 		return nil, sqlstate.New("42704", fmt.Sprintf(`extension "%s" does not exist`, s.Name.Text))
 	}
-	if err := view.Check(auth, access.Requirement{Object: view.Owner.Domain.Ref(view.Catalog.Epoch(), address), OwnerOnly: true, OwnerNoun: "extension"}); err != nil {
+	if err := view.Check(auth, access.Requirement{Object: view.CatalogOwner.Domain.Ref(view.Catalog.Epoch(), address), OwnerOnly: true, OwnerNoun: "extension"}); err != nil {
 		return nil, err
 	}
-	implementation := view.Owner.Extensions[old.Name()]
+	implementation := view.CatalogOwner.Extensions[old.Name()]
 	if implementation == nil {
 		return nil, fmt.Errorf("stuntgres: installed extension has no implementation")
 	}
@@ -56,7 +56,7 @@ func StageUpdate(host Host, auth ddl.Authority, view access.View, s *parser.Alte
 		if !control.Trusted {
 			return nil, sqlstate.New("42501", fmt.Sprintf(`permission denied to update extension "%s"`, old.Name()))
 		}
-		rights, err := view.Effective(auth, view.Owner.Domain.Ref(view.Catalog.Epoch(), view.Owner.DatabaseAddress()), false)
+		rights, err := view.Effective(auth, view.CatalogOwner.Domain.Ref(view.Catalog.Epoch(), view.CatalogOwner.DatabaseAddress()), false)
 		if err != nil {
 			return nil, err
 		}

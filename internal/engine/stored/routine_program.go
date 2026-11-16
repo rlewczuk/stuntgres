@@ -107,7 +107,7 @@ func (p *RoutineProgram) ValidateAction(view catalog.Read, i int) error {
 	}
 	for _, dependency := range p.actionDependencies[i] {
 		ref := dependency.Ref
-		if ref.Domain() == nil || ref.Domain() != view.Owner().Domain || ref.Epoch != view.Epoch() {
+		if ref.Domain() == nil || ref.Domain() != view.CatalogOwner().Domain || ref.Epoch != view.Epoch() {
 			return ids.ErrCatalogReplaced
 		}
 		address := ref.Address
@@ -179,7 +179,7 @@ func (p *RoutineProgram) Rebind(view catalog.Read, mapping map[ids.ObjectAddress
 			invalidReference = true
 			return old
 		}
-		return view.Owner().Domain.Ref(view.Epoch(), addressMapper(old.Address))
+		return view.CatalogOwner().Domain.Ref(view.Epoch(), addressMapper(old.Address))
 	}
 	typ, collation, procedure := remap.Type, remap.Collation, remap.Procedure
 	refresh := dependencyRefresh(remap.RefreshDependency)

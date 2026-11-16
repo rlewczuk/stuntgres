@@ -12,7 +12,7 @@ import (
 // actors still receive PUBLIC rights; live superusers bypass object existence.
 // env supplies only the physical session's own temporary namespace.
 func (v View) ObjectPrivilege(ctx context.Context, env Environment, actor uint64, address ids.ObjectAddress, ordinary, options authorization.Privileges) (value, exists bool, err error) {
-	principal := v.Owner.Principals.Principal(actor)
+	principal := v.CatalogOwner.Principals.Principal(actor)
 	role, live := v.Roles.Find(principal)
 	if live && role.Superuser {
 		return true, true, nil
@@ -32,7 +32,7 @@ func (v View) ObjectPrivilege(ctx context.Context, env Environment, actor uint64
 	}
 	if ns, ok := d.(*catalog.Namespace); ok && ownsTemporaryNamespace(env, ns) {
 		rights := authorization.UsagePrivilege
-		temporary, _, err := v.ObjectPrivilege(ctx, env, actor, v.Owner.DatabaseAddress(), authorization.TemporaryPrivilege, 0)
+		temporary, _, err := v.ObjectPrivilege(ctx, env, actor, v.CatalogOwner.DatabaseAddress(), authorization.TemporaryPrivilege, 0)
 		if err != nil {
 			return false, false, err
 		}

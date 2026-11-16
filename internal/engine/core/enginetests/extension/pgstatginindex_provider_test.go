@@ -46,7 +46,7 @@ func TestPgstatginindexProvider(t *testing.T) {
 		}
 	}
 	ownerGrant, scanGrant := false, false
-	scan := view.Owner().Principals.Principal(authorization.StatScanTablesRoleID)
+	scan := view.CatalogOwner().Principals.Principal(authorization.StatScanTablesRoleID)
 	for _, acl := range p.ACL.Entries {
 		if acl.Grantee.Public && acl.Privileges&authorization.ExecutePrivilege != 0 {
 			t.Fatal("PUBLIC EXECUTE", p.ACL)

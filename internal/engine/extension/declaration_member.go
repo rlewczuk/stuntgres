@@ -42,10 +42,10 @@ func DeclarationMember(view catalog.Read, target *catalog.Procedure, p proc.Decl
 	if pageinspect {
 		slot := target.Origin.Declaration
 		allowed := slot == 19 && (p.Slot == 15 || p.Slot == 18) || slot == 20 && p.Slot == 19
-		if !allowed || p.Extension != "" || p.Class != uint32(ids.ProcedureClassID) || view.Owner() == nil {
+		if !allowed || p.Extension != "" || p.Class != uint32(ids.ProcedureClassID) || view.CatalogOwner() == nil {
 			return nil, ids.ErrCatalogReplaced
 		}
-		if err := ValidatePageinspectIdentity(view, target, view.Owner().Domain.Ref(view.Epoch(), target.Address())); err != nil {
+		if err := ValidatePageinspectIdentity(view, target, view.CatalogOwner().Domain.Ref(view.Epoch(), target.Address())); err != nil {
 			return nil, ids.ErrCatalogReplaced
 		}
 	} else if freespace {
@@ -119,7 +119,7 @@ func DeclarationMember(view catalog.Read, target *catalog.Procedure, p proc.Decl
 			return nil, ids.ErrCatalogReplaced
 		}
 		if pageinspect {
-			if err := ValidatePageinspectIdentity(view, current, view.Owner().Domain.Ref(view.Epoch(), current.Address())); err != nil {
+			if err := ValidatePageinspectIdentity(view, current, view.CatalogOwner().Domain.Ref(view.Epoch(), current.Address())); err != nil {
 				return nil, ids.ErrCatalogReplaced
 			}
 		}

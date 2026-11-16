@@ -116,7 +116,7 @@ func TestTriggerTransitionInvocation(t *testing.T) {
 		}
 		relation = triggerUnitInstall(t, e, relation, definition)
 		triggerUnitAdmit(t, scope, relation)
-		ref := current.Owner().Domain.Ref(current.Epoch(), relation.Address())
+		ref := current.CatalogOwner().Domain.Ref(current.Epoch(), relation.Address())
 		transitionRuntimeQueue(t, scope, ref, transitionRuntimeRow(t, current, 1, 5))
 		cancel()
 		if err := scope.Finish(nil); !errors.Is(err, context.Canceled) {

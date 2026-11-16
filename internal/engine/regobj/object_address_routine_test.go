@@ -61,7 +61,7 @@ func addressRoutineFixture(t *testing.T) (*catalog.State, AddressLookup, func(st
 	path := []ids.ObjectAddress{ns.Address()}
 	return state, AddressLookup{
 		Catalog: view,
-		Capture: InputCapture{Authority: Authority{View: access.View{Owner: owner, Catalog: view, PairedCatalog: view, RoleRecord: record, Roles: roles, State: roleState, SessionRoleState: roleState}}, Path: path},
+		Capture: InputCapture{Authority: Authority{View: access.View{CatalogOwner: owner, Catalog: view, PairedCatalog: view, RoleRecord: record, Roles: roles, State: roleState, SessionRoleState: roleState}}, Path: path},
 		Namespace: func(parser.ObjectName) (analyze.NamespaceSelection, error) {
 			return analyze.NamespaceSelection{Qualified: ns.Address()}, nil
 		},
@@ -89,7 +89,7 @@ func TestAddressLookupRoutineKindsAndRetainedAuthority(t *testing.T) {
 			next.SetDescriptor(p.Address(), p)
 			next.BindName(catalog.DescriptorNameKey(p), p.Address())
 			q := lookup
-			q.Catalog = catalog.NewRead(q.Capture.Authority.View.Owner, next)
+			q.Catalog = catalog.NewRead(q.Capture.Authority.View.CatalogOwner, next)
 			q.Capture.Authority.View.Recapture(q.Catalog)
 			got, err := q.Lookup(context.Background(), values(tc.want, []string{"kind_target"}, nil))
 			if err != nil || got != p.Address() {
@@ -109,7 +109,7 @@ func TestAddressLookupRoutineKindsAndRetainedAuthority(t *testing.T) {
 			replacement.ObjectName = "replacement"
 			changed := catalog.CloneState(next)
 			changed.SetDescriptor(p.Address(), &replacement)
-			current := catalog.NewRead(q.Capture.Authority.View.Owner, changed)
+			current := catalog.NewRead(q.Capture.Authority.View.CatalogOwner, changed)
 			if objectRoutineKind(current, tc.id) != "function" {
 				t.Fatal("replacement descriptor kind not observed")
 			}
@@ -157,7 +157,7 @@ func TestAddressLookupRoutineReleasedAndHelperDescriptors(t *testing.T) {
 	}
 	next.SetDescriptor(helperDescriptor.Address(), helperDescriptor)
 	next.BindName(catalog.DescriptorNameKey(helperDescriptor), helperDescriptor.Address())
-	lookup.Catalog = catalog.NewRead(lookup.Capture.Authority.View.Owner, next)
+	lookup.Catalog = catalog.NewRead(lookup.Capture.Authority.View.CatalogOwner, next)
 	lookup.Capture.Authority.View.Recapture(lookup.Catalog)
 	if RoutineDescriptorOwner(lookup.Catalog, helper.ID) != helperDescriptor {
 		t.Fatal("helper lookup did not retain its genuine procedure descriptor")

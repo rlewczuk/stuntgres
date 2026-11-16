@@ -181,7 +181,7 @@ func TestDblinkUpdateCarrierLifecycle(t *testing.T) {
 	installed := view.MustExtension(view.NameAddress(ids.NameKey{ClassID: ids.ExtensionClassID, Name: "dblink"}))
 	routine := view.MustProcedure(installed.Members[2])
 	ref := e.Catalog.Domain.Ref(view.Epoch(), routine.Address())
-	if definition.Description.CatalogOwner != view.Owner() || definition.Description.CatalogEpoch != view.Epoch() || definition.Description.PlanOwner != s.SessionToken || analysis.Domain != e.Catalog.Domain || analysis.Epoch != view.Epoch() {
+	if definition.Description.CatalogOwner != view.CatalogOwner() || definition.Description.CatalogEpoch != view.Epoch() || definition.Description.PlanOwner != s.SessionToken || analysis.Domain != e.Catalog.Domain || analysis.Epoch != view.Epoch() {
 		t.Fatal("definition lost actual owner/domain/generation")
 	}
 	found := false

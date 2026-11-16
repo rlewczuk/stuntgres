@@ -134,11 +134,11 @@ func TestJournalCloneConcurrentGINOwner(t *testing.T) {
 			validCache := snapshot.CachedBase == base && snapshot.Cached.State() == before.State()
 			validCache = validCache || snapshot.CachedBase == current.State() && snapshot.Cached.State() == after.State()
 			validCache = validCache || change == "invalidate" && snapshot.CachedBase == nil && snapshot.Cached.State() == nil
-			if !validCache || snapshot.Cached.State() != nil && snapshot.Cached.Owner() != before.Owner() {
+			if !validCache || snapshot.Cached.State() != nil && snapshot.Cached.CatalogOwner() != before.CatalogOwner() {
 				t.Fatal("detached clone captured torn or foreign cached authority")
 			}
 			snapshot.RecordDescriptor(current.State(), private.Address(), nil)
-			if snapshot.PrivateRead(current.Owner(), current.State()).Get(private.Address()) != nil || before.Get(private.Address()) != private || after.Get(private.Address()) != private {
+			if snapshot.PrivateRead(current.CatalogOwner(), current.State()).Get(private.Address()) != nil || before.Get(private.Address()) != private || after.Get(private.Address()) != private {
 				t.Fatal("child invalidation mutated a retained parent generation")
 			}
 			enginetest.SessionSQL(t, a, "COMMIT")

@@ -60,7 +60,7 @@ func CaptureDomainInputProviders(view catalog.Read, typ *sqltype.Descriptor) map
 }
 
 func ValidateCapturedInputBinding(captured, current catalog.Read, dependencies []catalog.ExpressionDependency) error {
-	if captured.Owner() != current.Owner() || captured.Epoch() != current.Epoch() {
+	if captured.CatalogOwner() != current.CatalogOwner() || captured.Epoch() != current.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
 	for _, dependency := range dependencies {

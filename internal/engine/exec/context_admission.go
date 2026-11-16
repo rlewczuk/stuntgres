@@ -73,7 +73,7 @@ func (c *Context) evalSQLRoutine(n plan.SQLRoutineExpr, values *[]sqltype.Value)
 	if err = EvaluationContext(c); err != nil {
 		return value, err
 	}
-	if owner := c.Catalog.Owner(); owner != nil && owner.Sepgsql != nil {
+	if owner := c.Catalog.CatalogOwner(); owner != nil && owner.Sepgsql != nil {
 		if err = validateRoutineExpressionInitialization(c, n.Procedure, n.Info); err != nil {
 			return value, err
 		}
@@ -184,7 +184,7 @@ func (c *Context) evalRoutineDefault(owner ids.ObjectRef, slot int, dependencies
 func (c *Context) SelectRoutineDefault(owner ids.ObjectRef, slot int, dependencies []catalog.ExpressionDependency, site expr.Info) {
 	c.AcceptedDefault, c.defaultActivation, c.defaultCall = nil, nil, nil
 	c.FoldOrigin = FoldOrigin{Owner: owner, Attribute: int32(slot + 1), Expansion: site.Source, Site: site.Occurrence}
-	if c.Catalog.Owner() != nil {
+	if c.Catalog.CatalogOwner() != nil {
 		if d := c.Catalog.Get(owner.Address); d != nil {
 			c.FoldOrigin.Revision = d.Revision()
 		}

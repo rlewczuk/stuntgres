@@ -36,7 +36,7 @@ func TestDblinkUpdateStoredCarrier(t *testing.T) {
 	if !ok {
 		t.Fatalf("not an authenticated carrier: %T", bound)
 	}
-	if n.Procedure != view.Get(ext.Members[2]) || n.CallRoutineReference() != n.Procedure || n.Ref.Address != ext.Members[2] || n.Ref.Epoch != view.Epoch() || n.Ref.Domain() != view.Owner().Domain || n.Properties().Volatility != expr.Volatile || !n.Properties().StageDependent {
+	if n.Procedure != view.Get(ext.Members[2]) || n.CallRoutineReference() != n.Procedure || n.Ref.Address != ext.Members[2] || n.Ref.Epoch != view.Epoch() || n.Ref.Domain() != view.CatalogOwner().Domain || n.Properties().Volatility != expr.Volatile || !n.Properties().StageDependent {
 		t.Fatal("lost retained authority", n)
 	}
 	if err := stored.ValidateInstalledDblinkBuildSQLUpdate(n, view); err != nil {
@@ -123,7 +123,7 @@ func TestDblinkUpdateStoredCarrier(t *testing.T) {
 		{"same_signature_insert", func(n *plan.InstalledDblinkBuildSQLUpdateExpr) {
 			n.Procedure = view.MustProcedure(ext.Members[1])
 			n.RoutineReference = n.Procedure
-			n.Ref = view.Owner().Domain.Ref(view.Epoch(), n.Procedure.Address())
+			n.Ref = view.CatalogOwner().Domain.Ref(view.Epoch(), n.Procedure.Address())
 		}},
 		{"foreign_domain", func(n *plan.InstalledDblinkBuildSQLUpdateExpr) {
 			n.Ref = engine.New().Catalog.Domain.Ref(n.Ref.Epoch, n.Ref.Address)

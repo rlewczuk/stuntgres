@@ -29,7 +29,7 @@ func DropTargets(auth ddl.Authority, view access.View, s *parser.DropExtension, 
 		if seen[address] {
 			continue
 		}
-		if err := view.Check(auth, access.Requirement{Object: view.Owner.Domain.Ref(view.Catalog.Epoch(), address), OwnerOnly: true, OwnerNoun: "extension"}); err != nil {
+		if err := view.Check(auth, access.Requirement{Object: view.CatalogOwner.Domain.Ref(view.Catalog.Epoch(), address), OwnerOnly: true, OwnerNoun: "extension"}); err != nil {
 			return nil, err
 		}
 		selected = append(selected, address)

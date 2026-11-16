@@ -290,7 +290,7 @@ func TestPgStatStatementsInstallationReplacementIdentity(t *testing.T) {
 	}
 	for slot, address := range live.Installation.Members {
 		procedure := current.MustProcedure(address)
-		if restored.Installation.Members[slot] != address || !catalog.SameInstallation(procedure, restored.Installation) || procedure.Owner != current.Owner().Principals.Principal(procedure.Owner.ID()) {
+		if restored.Installation.Members[slot] != address || !catalog.SameInstallation(procedure, restored.Installation) || procedure.Owner != current.CatalogOwner().Principals.Principal(procedure.Owner.ID()) {
 			t.Fatal("replacement lost live procedure identity or principal authority")
 		}
 		if err := extension.StockPgStatStatements.ValidateProcedure(current, procedure); err != nil {
@@ -319,7 +319,7 @@ func TestPgStatStatementsInstallationReplacementIdentity(t *testing.T) {
 	}
 	for _, address := range freshExtension.Installation.Members {
 		procedure := freshRead.MustProcedure(address)
-		if procedure.Owner != freshRead.Owner().Principals.Principal(procedure.Owner.ID()) || !catalog.SameInstallation(procedure, freshExtension.Installation) {
+		if procedure.Owner != freshRead.CatalogOwner().Principals.Principal(procedure.Owner.ID()) || !catalog.SameInstallation(procedure, freshExtension.Installation) {
 			t.Fatal("fresh replacement retained foreign principal authority or lost its sealed slot")
 		}
 		if err := extension.StockPgStatStatements.ValidateProcedure(freshRead, freshRead.MustProcedure(address)); err != nil {

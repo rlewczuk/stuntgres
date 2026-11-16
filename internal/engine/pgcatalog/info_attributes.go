@@ -58,7 +58,7 @@ func captureInfoAttributes(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, InfoAttributesOID); err != nil {
 		return nil, err
 	}
-	if in.Owner == nil || in.Owner != in.Catalog.Owner() || in.Source == nil || in.Source.Name() != "attributes" || in.Source.Namespace().ObjectID != 13229 || in.Source.RelationKind != catalog.CatalogRelation || !in.Source.VirtualView || len(in.Source.Columns) != len(infoAttributesColumns) || len(in.Source.Attributes) != len(infoAttributesColumns) || len(in.Source.ColumnMeta.CatalogAttributes) != len(infoAttributesColumns) {
+	if in.CatalogOwner == nil || in.CatalogOwner != in.Catalog.CatalogOwner() || in.Source == nil || in.Source.Name() != "attributes" || in.Source.Namespace().ObjectID != 13229 || in.Source.RelationKind != catalog.CatalogRelation || !in.Source.VirtualView || len(in.Source.Columns) != len(infoAttributesColumns) || len(in.Source.Attributes) != len(infoAttributesColumns) || len(in.Source.ColumnMeta.CatalogAttributes) != len(infoAttributesColumns) {
 		return nil, fmt.Errorf("stuntgres: invalid attributes source")
 	}
 	for i, spec := range infoAttributesColumns {

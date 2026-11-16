@@ -89,7 +89,7 @@ func (PublicationProvider) ClassID() ids.OID          { return ids.PublicationCl
 func (PublicationRelationProvider) ClassID() ids.OID  { return ids.PublicationRelationClassID }
 func (PublicationNamespaceProvider) ClassID() ids.OID { return ids.PublicationNamespaceClassID }
 func publicationAuthority(v Read, d Descriptor, class ids.OID) bool {
-	return v.Owner() != nil && v.State() != nil && d != nil && d.Address().ClassID == class && d.Address().ObjectID != 0 && d.Address().SubID == 0 && d.Revision() != 0 && v.Get(d.Address()) == d
+	return v.CatalogOwner() != nil && v.State() != nil && d != nil && d.Address().ClassID == class && d.Address().ObjectID != 0 && d.Address().SubID == 0 && d.Revision() != 0 && v.Get(d.Address()) == d
 }
 func publicationInvalid() error {
 	return fmt.Errorf("stuntgres: invalid publication descriptor authority")
@@ -99,7 +99,7 @@ func (PublicationProvider) Validate(v Read, descriptor Descriptor) error {
 	if !ok || d == nil || !publicationAuthority(v, d, ids.PublicationClassID) || d.Name() == "" || len(d.Name()) > 63 || !utf8.ValidString(d.Name()) || strings.IndexByte(d.Name(), 0) >= 0 || v.NameAddress(DescriptorNameKey(d)) != d.Address() {
 		return publicationInvalid()
 	}
-	if v.Owner().Principals == nil || d.Owner.ID() == 0 || v.Owner().Principals.Principal(d.Owner.ID()) != d.Owner || d.GeneratedColumns != 'n' && d.GeneratedColumns != 's' {
+	if v.CatalogOwner().Principals == nil || d.Owner.ID() == 0 || v.CatalogOwner().Principals.Principal(d.Owner.ID()) != d.Owner || d.GeneratedColumns != 'n' && d.GeneratedColumns != 's' {
 		return publicationInvalid()
 	}
 	return nil

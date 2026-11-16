@@ -31,7 +31,7 @@ func amopUnitSource(t *testing.T, e *core.Engine, oid ids.OID) (*catalog.Relatio
 }
 
 func amopUnitCapture(view catalog.Read, d *catalog.Relation, ref ids.ObjectRef, ctx context.Context) (*exec.Source, error) {
-	return catalogrt.CaptureRows(pgcatalog.Input{Context: ctx, Catalog: view, Ref: ref, Source: d, Owner: view.Owner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{})}, registeredCatalogProducer(2602))
+	return catalogrt.CaptureRows(pgcatalog.Input{Context: ctx, Catalog: view, Ref: ref, Source: d, CatalogOwner: view.CatalogOwner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{})}, registeredCatalogProducer(2602))
 }
 
 func amopUnitBag(t *testing.T, rows *exec.Source, d *catalog.Relation) map[uint32][]any {
@@ -184,7 +184,7 @@ func TestPGAmopCaptureValidation(t *testing.T) {
 		}
 		for _, view := range []catalog.Read{view, view.WithState(empty)} {
 			capture := func(source *catalog.Relation) (*exec.Source, error) {
-				return catalogrt.CaptureRows(pgcatalog.Input{Context: context.Background(), Catalog: view, Ref: ref, Source: source, Owner: view.Owner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{})}, registeredCatalogProducer(oid))
+				return catalogrt.CaptureRows(pgcatalog.Input{Context: context.Background(), Catalog: view, Ref: ref, Source: source, CatalogOwner: view.CatalogOwner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{})}, registeredCatalogProducer(oid))
 			}
 			valid, err := capture(d)
 			if valid == nil || err != nil {
@@ -237,7 +237,7 @@ func TestPGAmopCaptureValidation(t *testing.T) {
 			missing := catalog.CloneState(view.State())
 			missing.RemoveDescriptor(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(sqltype.Oid)})
 			missingView := view.WithState(missing)
-			rows, err := catalogrt.CaptureRows(pgcatalog.Input{Context: context.Background(), Catalog: missingView, Ref: ref, Source: d, Owner: view.Owner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{})}, registeredCatalogProducer(oid))
+			rows, err := catalogrt.CaptureRows(pgcatalog.Input{Context: context.Background(), Catalog: missingView, Ref: ref, Source: d, CatalogOwner: view.CatalogOwner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{})}, registeredCatalogProducer(oid))
 			if rows != nil || err == nil {
 				t.Fatal("missing owned type accepted", oid, rows, err)
 			}

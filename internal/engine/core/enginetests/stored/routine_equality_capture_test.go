@@ -99,7 +99,7 @@ func TestRoutineEqualityRecipeAuthority(t *testing.T) {
 						return nil, nil
 					case "foreign":
 						copy := *p
-						copy.Owner = engine.New().CatalogRead().Owner().Principals.Principal(p.Owner.ID())
+						copy.Owner = engine.New().CatalogRead().CatalogOwner().Principals.Principal(p.Owner.ID())
 						return &copy, nil
 					}
 					copy := *p

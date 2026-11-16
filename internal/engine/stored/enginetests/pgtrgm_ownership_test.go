@@ -69,7 +69,7 @@ func TestPgTrgmExpressionOwnership(t *testing.T) {
 	identity := func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }
 	for _, node := range bound.Expressions {
 		call := pgTrgmOwnerCall(t, node)
-		if call.Occurrence == 0 || call.Ref.Domain() != view.Owner().Domain || call.Ref.Epoch != view.Epoch() {
+		if call.Occurrence == 0 || call.Ref.Domain() != view.CatalogOwner().Domain || call.Ref.Epoch != view.Epoch() {
 			t.Fatal("missing source occurrence or actual catalog provenance")
 		}
 		if err := call.ValidateStoredProvider(); err != nil {

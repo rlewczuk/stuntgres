@@ -25,10 +25,10 @@ func NewRoutineDefaults(ctx context.Context, view catalog.Read, reader catalog.D
 }
 
 func routineDefaultsWithChecks(ctx context.Context, view catalog.Read, reader catalog.DefinitionReader, entries []expr.Expr, checks []catalog.ExpressionDependency) (*RoutineDefaults, error) {
-	if view.Owner() == nil {
+	if view.CatalogOwner() == nil {
 		return nil, fmt.Errorf("missing routine default catalog owner")
 	}
-	p := &RoutineDefaults{entries: slices.Clone(entries), domain: view.Owner().Domain, epoch: view.Epoch()}
+	p := &RoutineDefaults{entries: slices.Clone(entries), domain: view.CatalogOwner().Domain, epoch: view.Epoch()}
 	for _, node := range entries {
 		if node == nil {
 			continue
@@ -99,11 +99,11 @@ func (p *RoutineDefaults) ValidateDefinition(d *catalog.Procedure) error {
 	return nil
 }
 func (p *RoutineDefaults) Validate(view catalog.Read) error {
-	if view.Owner() == nil || p.domain != view.Owner().Domain || p.epoch != view.Epoch() {
+	if view.CatalogOwner() == nil || p.domain != view.CatalogOwner().Domain || p.epoch != view.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
 	for _, dependency := range p.dependencies {
-		if dependency.Ref.Domain() != view.Owner().Domain || dependency.Ref.Epoch != view.Epoch() {
+		if dependency.Ref.Domain() != view.CatalogOwner().Domain || dependency.Ref.Epoch != view.Epoch() {
 			return ids.ErrCatalogReplaced
 		}
 		if dependency.Purpose != catalog.DefinitionDependency && dependency.Purpose != catalog.OperandDependency || dependency.Revision == 0 {
@@ -147,7 +147,7 @@ func (p *RoutineDefaults) Rebind(view catalog.Read, mapping map[ids.ObjectAddres
 		if old.Domain() != p.domain || old.Epoch != p.epoch {
 			invalid = true
 		}
-		return view.Owner().Domain.Ref(view.Epoch(), addressMapper(old.Address))
+		return view.CatalogOwner().Domain.Ref(view.Epoch(), addressMapper(old.Address))
 	}
 	typ, collation, procedure := remap.Type, remap.Collation, remap.Procedure
 	mapper := &ViewQueryRemapper{Catalog: view, Ref: ref, Type: typ, Collation: collation, Procedure: procedure, addressMapper: addressMapper}

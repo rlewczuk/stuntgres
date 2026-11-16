@@ -50,7 +50,7 @@ func TestTriggerDepthRuntime(t *testing.T) {
 			if core.ScopeActiveSQLRoutineDepth(s) != 0 {
 				t.Fatal("RI entered ordinary routine safety depth")
 			}
-			ref := read.Owner().Domain.Ref(read.Epoch(), relation.Address())
+			ref := read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address())
 			request := dml.BeforeRow{Relation: ref, Event: dml.BeforeInsert, New: []sqltype.Value{triggerUnitInt(t, integer, 1), triggerUnitInt(t, integer, 0)}}
 			if tc.cancel {
 				cancel()

@@ -26,10 +26,10 @@ func capturePGStatSLRU(in Input) ([][]sqltype.Value, error) {
 	if err := in.Context.Err(); err != nil {
 		return nil, err
 	}
-	if in.Owner == nil || in.Catalog.Owner() != in.Owner || !RegisteredSource(in.Catalog, in.Source) ||
-		in.Source.Address().ObjectID != StatSLRUOID || in.Ref.Domain() != in.Owner.Domain ||
+	if in.CatalogOwner == nil || in.Catalog.CatalogOwner() != in.CatalogOwner || !RegisteredSource(in.Catalog, in.Source) ||
+		in.Source.Address().ObjectID != StatSLRUOID || in.Ref.Domain() != in.CatalogOwner.Domain ||
 		in.Ref.Epoch != in.Catalog.Epoch() || in.Ref.Address != in.Source.Address() ||
-		!in.Roles.BelongsTo(in.Owner.Principals) {
+		!in.Roles.BelongsTo(in.CatalogOwner.Principals) {
 		return nil, fmt.Errorf("stuntgres: invalid SLRU source authority")
 	}
 	for i, column := range in.Source.Columns {

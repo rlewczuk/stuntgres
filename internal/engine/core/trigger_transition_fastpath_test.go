@@ -29,7 +29,7 @@ func TestTriggerTransitionFastPath(t *testing.T) {
 				relation = triggerUnitInstall(t, e, relation, definition)
 			}
 			triggerUnitAdmit(t, s, relation)
-			ref := read.Owner().Domain.Ref(read.Epoch(), relation.Address())
+			ref := read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address())
 			probe := &afterAdmissionProbe{Context: s.Op.Ctx}
 			s.Op.Ctx = probe
 			binding := analyze.Binding{Ref: ref, Relation: relation, Targets: []int{0, 1}}

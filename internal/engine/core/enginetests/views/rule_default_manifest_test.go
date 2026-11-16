@@ -166,7 +166,7 @@ func TestRuleDefaultOriginalManifest(t *testing.T) {
 				}
 			}
 			program := view.RuleProgram{Count: -1, Returning: -1}
-			_, err = (view.RuleRewriter{Owner: &e.Catalog.Owner}).ExpandLocked(auth, syntax, probeBinding, nil, &program)
+			_, err = (view.RuleRewriter{CatalogOwner: &e.Catalog.Owner}).ExpandLocked(auth, syntax, probeBinding, nil, &program)
 			e.Mu.Unlock()
 			if probe != "original" {
 				if err == nil {

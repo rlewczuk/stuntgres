@@ -84,7 +84,7 @@ func TestLtreeComparisonTransport(t *testing.T) {
 			if mapped, ok := mapping[address]; ok {
 				address = mapped
 			}
-			return view.Owner().Domain.Ref(view.Epoch(), address)
+			return view.CatalogOwner().Domain.Ref(view.Epoch(), address)
 		},
 		Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(mapping), replacementProcedurePolicyFixture(source, target), nil),
 	}
@@ -219,7 +219,7 @@ func TestLtreeComparisonTransport(t *testing.T) {
 									if cause == "hash_class" {
 										address = installation.Members[extension.LtreeHashClassSlot]
 									}
-									return view.Owner().Domain.Ref(view.Epoch(), address)
+									return view.CatalogOwner().Domain.Ref(view.Epoch(), address)
 								}
 								return mapper.Ref(ref)
 							}
@@ -307,7 +307,7 @@ func TestLtreeComparisonTransport(t *testing.T) {
 						case "foreign_mapped_provenance":
 							bad.Ref = func(ref ids.ObjectRef) ids.ObjectRef {
 								next := mapper.Ref(ref)
-								return sourceView.Owner().Domain.Ref(next.Epoch, next.Address)
+								return sourceView.CatalogOwner().Domain.Ref(next.Epoch, next.Address)
 							}
 						case "default_displaced":
 							state := catalog.CloneState(view.State())
@@ -364,8 +364,8 @@ func TestLtreeComparisonTransport(t *testing.T) {
 	falseValue := plan.LiteralExpr{Info: trueValue.Info, Value: sqltype.Boolean(boolean, false)}
 	equalInfo := expr.Info{Usage: boolean.Usage(), RoutineReference: equality}
 	notEqualInfo := expr.Info{Usage: boolean.Usage(), RoutineReference: inequality}
-	equalRef := sourceView.Owner().Domain.Ref(sourceView.Epoch(), equality.Address())
-	notEqualRef := sourceView.Owner().Domain.Ref(sourceView.Epoch(), inequality.Address())
+	equalRef := sourceView.CatalogOwner().Domain.Ref(sourceView.Epoch(), equality.Address())
+	notEqualRef := sourceView.CatalogOwner().Domain.Ref(sourceView.Epoch(), inequality.Address())
 	equalPredicate, err := sqltype.BindComparisonPredicate(sqltype.CompareEqual, sourceType.SQLType, sourceType.SQLType, boolean, sqltype.CollationRef{}, false)
 	if err != nil {
 		t.Fatal(err)
@@ -408,7 +408,7 @@ func TestLtreeComparisonTransport(t *testing.T) {
 				if ref.Address != procedure.Address() {
 					t.Fatal("unexpected selected reference", ref)
 				}
-				return view.Owner().Domain.Ref(view.Epoch(), current.Address())
+				return view.CatalogOwner().Domain.Ref(view.Epoch(), current.Address())
 			}, nil)
 			if err != nil {
 				t.Fatal(err)
@@ -439,7 +439,7 @@ func TestLtreeComparisonTransport(t *testing.T) {
 				}
 				if branch, ok := node.(plan.CaseExpr); ok {
 					for _, arm := range branch.Arms {
-						if !exec.SameRoutineDeclaration(current, arm.Routine) || arm.Routine.Revision() != procedure.Revision() || arm.RoutineRef != view.Owner().Domain.Ref(view.Epoch(), current.Address()) {
+						if !exec.SameRoutineDeclaration(current, arm.Routine) || arm.Routine.Revision() != procedure.Revision() || arm.RoutineRef != view.CatalogOwner().Domain.Ref(view.Epoch(), current.Address()) {
 							t.Fatal("source CASE branch capture retained")
 						}
 					}
@@ -453,7 +453,7 @@ func TestLtreeComparisonTransport(t *testing.T) {
 			if row, ok := mapped.(plan.RowComparisonExpr); ok {
 				for _, pair := range row.Comparisons {
 					captured, ok := pair.RoutineReference.(*catalog.Procedure)
-					if !ok || !exec.SameRoutineDeclaration(current, captured) || captured.Revision() != procedure.Revision() || pair.RoutineRef != view.Owner().Domain.Ref(view.Epoch(), current.Address()) {
+					if !ok || !exec.SameRoutineDeclaration(current, captured) || captured.Revision() != procedure.Revision() || pair.RoutineRef != view.CatalogOwner().Domain.Ref(view.Epoch(), current.Address()) {
 						t.Fatal("source row-pair routine capture retained")
 					}
 				}
@@ -493,7 +493,7 @@ func TestLtreeComparisonTransport(t *testing.T) {
 				t.Fatal("shared source literals admitted without scalar import authority")
 			}
 			foreign, err := stored.RemapExpression(tc.node, func(ids.ObjectRef) ids.ObjectRef {
-				return sourceView.Owner().Domain.Ref(view.Epoch(), current.Address())
+				return sourceView.CatalogOwner().Domain.Ref(view.Epoch(), current.Address())
 			}, nil)
 			if err != nil {
 				t.Fatal(err)
@@ -502,7 +502,7 @@ func TestLtreeComparisonTransport(t *testing.T) {
 				t.Fatal("shared carrier admitted a foreign mapped reference domain")
 			}
 			stale, err := stored.RemapExpression(tc.node, func(ids.ObjectRef) ids.ObjectRef {
-				return view.Owner().Domain.Ref(view.Epoch()+1, current.Address())
+				return view.CatalogOwner().Domain.Ref(view.Epoch()+1, current.Address())
 			}, nil)
 			if err != nil {
 				t.Fatal(err)

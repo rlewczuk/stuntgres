@@ -75,7 +75,7 @@ func TestPGStatSysIndexesMembership(t *testing.T) {
 	if !ok {
 		t.Fatal("missing SYS producer")
 	}
-	rows, err := produce(pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, Owner: view.Owner(), Ref: view.Owner().Domain.Ref(view.Epoch(), address), Source: view.MustRelation(address), Runtime: runtime})
+	rows, err := produce(pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, CatalogOwner: view.CatalogOwner(), Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), address), Source: view.MustRelation(address), Runtime: runtime})
 	if err != nil {
 		t.Fatal(err)
 	}

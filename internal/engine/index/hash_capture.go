@@ -83,7 +83,7 @@ func CaptureHashIndexesLocked(in HashCapture, leaf exec.Leaf, source *exec.Sourc
 			if physical != catalog.HashMethod {
 				return ids.ErrCatalogReplaced
 			}
-		} else if owner := data.Catalog.Owner(); owner != nil && owner.Sepgsql != nil {
+		} else if owner := data.Catalog.CatalogOwner(); owner != nil && owner.Sepgsql != nil {
 			return fmt.Errorf("stuntgres: missing captured index method factory")
 		}
 		source.HashIndexes = append(source.HashIndexes, exec.CapturedHashIndex{Address: address, Name: idx.Name(), Definition: idx.SQLIndex, Root: root, Usage: usage})

@@ -28,11 +28,15 @@ func isnUnitStage(t *testing.T, e *core.Engine, op *session.Operation, name, sch
 		creation.Options = []parser.ExtensionOption{{Name: "schema", Value: parser.Identifier{Text: schema}}}
 	}
 	initializingPgcrypto := name == "pgcrypto" && !op.Session.Settings.PgcryptoInitialized()
-	if initializingPgcrypto { op.Session.Transactions.Mu.Lock() }
+	if initializingPgcrypto {
+		op.Session.Transactions.Mu.Lock()
+	}
 	e.Mu.Lock()
 	stage, err := schemacmds.StageExtensionLocked(e, &core.StatementScope{Op: op}, creation)
 	e.Mu.Unlock()
-	if initializingPgcrypto { op.Session.Transactions.Mu.Unlock() }
+	if initializingPgcrypto {
+		op.Session.Transactions.Mu.Unlock()
+	}
 	t.Cleanup(func() { e.DiscardCatalogStage(stage) })
 	if err != nil {
 		t.Fatal(err)
@@ -102,7 +106,7 @@ func TestIsnProviderIdentity(t *testing.T) {
 		if address.ClassID != ids.CastClassID && owner != ext.Owner {
 			t.Fatal("owner", address)
 		}
-		if provider := view.Owner().Provider(address.ClassID); provider == nil {
+		if provider := view.CatalogOwner().Provider(address.ClassID); provider == nil {
 			t.Fatal("missing member provider", address)
 		} else if err := provider.Validate(view, member); err != nil {
 			t.Fatal(err)

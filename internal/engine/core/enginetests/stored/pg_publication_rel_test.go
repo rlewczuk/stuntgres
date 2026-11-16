@@ -45,7 +45,7 @@ func publicationRelInput(t *testing.T, e *core.Engine, body func(pgcatalog.Input
 	}
 	a := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 6106}
 	source := auth.Catalog.MustRelation(a)
-	body(pgcatalog.Input{Context: op.Context(), Owner: auth.Owner, Catalog: auth.Catalog, Roles: auth.Roles, Ref: auth.Ref(a), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: auth})}, auth)
+	body(pgcatalog.Input{Context: op.Context(), CatalogOwner: auth.CatalogOwner, Catalog: auth.Catalog, Roles: auth.Roles, Ref: auth.Ref(a), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: auth})}, auth)
 }
 
 // Bind through the normal retained-expression path; no statement is executed.
@@ -226,9 +226,9 @@ func TestPGPublicationRelCaptureOwnership(t *testing.T) {
 			mutate func(*pgcatalog.Input)
 		}{
 			{"nil context", func(b *pgcatalog.Input) { b.Context = nil }},
-			{"nil owner", func(b *pgcatalog.Input) { b.Owner = nil }},
-			{"foreign owner", func(b *pgcatalog.Input) { b.Owner = other.Owner }},
-			{"foreign domain", func(b *pgcatalog.Input) { b.Ref = other.Owner.Domain.Ref(in.Ref.Epoch, in.Ref.Address) }},
+			{"nil owner", func(b *pgcatalog.Input) { b.CatalogOwner = nil }},
+			{"foreign owner", func(b *pgcatalog.Input) { b.CatalogOwner = other.CatalogOwner }},
+			{"foreign domain", func(b *pgcatalog.Input) { b.Ref = other.CatalogOwner.Domain.Ref(in.Ref.Epoch, in.Ref.Address) }},
 			{"stale epoch", func(b *pgcatalog.Input) { b.Ref.Epoch-- }},
 			{"class", func(b *pgcatalog.Input) { b.Ref.Address.ClassID = ids.TypeClassID }},
 			{"object", func(b *pgcatalog.Input) { b.Ref.Address.ObjectID++ }},

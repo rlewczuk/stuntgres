@@ -208,7 +208,7 @@ func procedureRow(in Input, d *catalog.Procedure) ([]sqltype.Value, error) {
 	if err != nil {
 		return nil, err
 	}
-	row[procACL], err = ClassACL(in.Owner, in.Roles, source.Columns[procACL].Usage.Type, acl)
+	row[procACL], err = ClassACL(in.CatalogOwner, in.Roles, source.Columns[procACL].Usage.Type, acl)
 	if err != nil {
 		return nil, err
 	}

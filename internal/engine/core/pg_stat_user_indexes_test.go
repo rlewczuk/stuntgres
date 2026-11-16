@@ -86,7 +86,7 @@ func TestPGStatUserIndexesSourceSelection(t *testing.T) {
 				address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.StatUserIndexesOID}
 				runtime := core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: auth, Settings: s.Settings})
 				produce, _ := pgcatalog.ProducerFor(pgcatalog.StatUserIndexesOID)
-				in := pgcatalog.Input{Context: context.Background(), Catalog: read, Roles: auth.Roles, Owner: &e.Catalog.Owner, Ref: e.Catalog.Domain.Ref(read.Epoch(), address), Source: read.MustRelation(address), Runtime: runtime}
+				in := pgcatalog.Input{Context: context.Background(), Catalog: read, Roles: auth.Roles, CatalogOwner: &e.Catalog.Owner, Ref: e.Catalog.Domain.Ref(read.Epoch(), address), Source: read.MustRelation(address), Runtime: runtime}
 				if column < 5 {
 					in.Keep = pgcatalog.Keep{Column: column, Test: func(v sqltype.Value) bool {
 						switch column {

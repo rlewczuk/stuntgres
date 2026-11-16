@@ -217,7 +217,7 @@ func (o *Holder) InvalidatePostgres(read catalog.Read, replacement bool) Postgre
 		// to this Holder until Release or forced incarnation retirement.
 		for owned := range o.connections {
 			entry := owned.postgres
-			if entry == nil || read.Owner() != nil && entry.identity.Key.Database != read.Owner() {
+			if entry == nil || read.CatalogOwner() != nil && entry.identity.Key.Database != read.CatalogOwner() {
 				continue
 			}
 			entry.invalid = true
@@ -228,7 +228,7 @@ func (o *Holder) InvalidatePostgres(read catalog.Read, replacement bool) Postgre
 		}
 	} else {
 		for key, entry := range o.postgres {
-			if read.Owner() != nil && key.Database != read.Owner() || postgresIdentityCurrent(entry.identity, read) {
+			if read.CatalogOwner() != nil && key.Database != read.CatalogOwner() || postgresIdentityCurrent(entry.identity, read) {
 				continue
 			}
 			entry.invalid = true
@@ -239,7 +239,7 @@ func (o *Holder) InvalidatePostgres(read catalog.Read, replacement bool) Postgre
 		}
 	}
 	for p := range o.postgresPending {
-		if read.Owner() != nil && p.identity.Key.Database != read.Owner() || !replacement && postgresIdentityCurrent(p.identity, read) {
+		if read.CatalogOwner() != nil && p.identity.Key.Database != read.CatalogOwner() || !replacement && postgresIdentityCurrent(p.identity, read) {
 			continue
 		}
 		p.invalid = true

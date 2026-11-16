@@ -74,7 +74,7 @@ func FreezeQueryPresentation(view catalog.Read, session ids.SessionToken, syntax
 			address.ClassID = ids.OperatorClassID
 		}
 		if d, exists := view.Find(address); exists {
-			definition.dependencies = append(definition.dependencies, catalog.ExpressionDependency{Ref: view.Owner().Domain.Ref(view.Epoch(), address), Revision: d.Revision(), Purpose: catalog.OperandDependency})
+			definition.dependencies = append(definition.dependencies, catalog.ExpressionDependency{Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), address), Revision: d.Revision(), Purpose: catalog.OperandDependency})
 		}
 	}
 	definition.sources = make([]ViewLeaf, len(b.QuerySources))

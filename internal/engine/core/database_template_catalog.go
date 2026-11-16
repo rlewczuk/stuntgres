@@ -19,7 +19,7 @@ func (e *Engine) ReplaceDatabaseTemplate(ctx context.Context, source *Engine, re
 	if err := ctx.Err(); err != nil {
 		return ChangeSet{}, err
 	}
-	if source == nil || source == e || replacement.Owner() != &source.Catalog.Owner || replacement.State() == nil || e.Catalog.Domain == source.Catalog.Domain {
+	if source == nil || source == e || replacement.CatalogOwner() != &source.Catalog.Owner || replacement.State() == nil || e.Catalog.Domain == source.Catalog.Domain {
 		return ChangeSet{}, fmt.Errorf("stuntgres: invalid database template source")
 	}
 	e.ReplacementMu.Lock()

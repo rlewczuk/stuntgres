@@ -46,7 +46,7 @@ func (e *Engine) regtypeReanalysisLocked(auth AuthorizationView, expected *Descr
 		return nil, nil
 	}
 	analysis := expected.Analysis
-	if analysis == nil || expected.CatalogOwner != auth.Catalog.Owner() ||
+	if analysis == nil || expected.CatalogOwner != auth.Catalog.CatalogOwner() ||
 		expected.CatalogEpoch != auth.Catalog.Epoch() || expected.PlanOwner != auth.Session.SessionToken ||
 		expected.PlanGeneration != auth.Session.DiscardPlansGeneration ||
 		analysis.Domain != e.Catalog.Domain || analysis.Epoch != auth.Catalog.Epoch() ||

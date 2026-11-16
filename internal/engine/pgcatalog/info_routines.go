@@ -24,7 +24,7 @@ func captureInfoRoutines(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, InfoRoutinesOID); err != nil {
 		return nil, err
 	}
-	if in.Owner == nil || in.Owner != in.Catalog.Owner() || in.Source == nil || !in.Source.VirtualView || in.TypeNamePath == nil || len(in.Source.Columns) != len(infoRoutinesColumns) || len(in.Source.Attributes) != len(infoRoutinesColumns) {
+	if in.CatalogOwner == nil || in.CatalogOwner != in.Catalog.CatalogOwner() || in.Source == nil || !in.Source.VirtualView || in.TypeNamePath == nil || len(in.Source.Columns) != len(infoRoutinesColumns) || len(in.Source.Attributes) != len(infoRoutinesColumns) {
 		return nil, fmt.Errorf("stuntgres: invalid routines source")
 	}
 	for i, expected := range infoRoutinesColumns {

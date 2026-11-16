@@ -24,7 +24,7 @@ func (c *Context) EvalInsertUsername(n plan.InsertUsernameExpr) (sqltype.Value, 
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	if !auth.Live() || n.Ref.Domain() != auth.Catalog.Owner().Domain {
+	if !auth.Live() || n.Ref.Domain() != auth.Catalog.CatalogOwner().Domain {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: insert_username lacks current routine authority")
 	}
 	ref := n.Ref

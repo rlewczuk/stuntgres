@@ -79,7 +79,7 @@ func TestPgPrewarmProviderIdentity(t *testing.T) {
 	}
 	other := engine.New()
 	prewarmInstalled(t, other)
-	if extension.ValidatePgPrewarmIdentity(other.CatalogRead(), p, view.Owner().Domain.Ref(view.Epoch(), p.Address())) == nil {
+	if extension.ValidatePgPrewarmIdentity(other.CatalogRead(), p, view.CatalogOwner().Domain.Ref(view.Epoch(), p.Address())) == nil {
 		t.Fatal("cross-domain declaration accepted")
 	}
 }

@@ -81,7 +81,7 @@ func (c *Context) evaluateOwnDomainChecks(view catalog.Read, target, d *catalog.
 		// without changing the phase's actual invoker/RI authority.
 		c.RoutineRecipe, c.RoutineGraft = true, false
 		c.RoutineChecks, c.RoutineReferences, c.RoutineConsumer = check.Dependencies, nil, nil
-		if owner := view.Owner(); owner != nil && owner.Sepgsql != nil {
+		if owner := view.CatalogOwner(); owner != nil && owner.Sepgsql != nil {
 			auth, _, failure := RoutineAdmissionAuthority(c)
 			if failure != nil {
 				return failure

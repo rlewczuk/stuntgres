@@ -93,10 +93,10 @@ func (b *Binder) selectedComparisonRoutineInfo(info expr.Info, procedure *catalo
 	var ref ids.ObjectRef
 	if procedure.Implementation == extension.StockCube || procedure.Implementation == extension.StockHstore || procedure.Implementation == extension.StockLtree || procedure.Implementation == extension.StockIsn {
 		view := b.BindingCatalog()
-		if view.Owner() == nil {
+		if view.CatalogOwner() == nil {
 			return expr.Info{}, ref, fmt.Errorf("stuntgres: missing installed comparison authority")
 		}
-		ref = view.Owner().Domain.Ref(view.Epoch(), procedure.Address())
+		ref = view.CatalogOwner().Domain.Ref(view.Epoch(), procedure.Address())
 	}
 	return info, ref, nil
 }
@@ -132,7 +132,7 @@ func (b *Binder) cubeOperatorProcedure(name string, typ *sqltype.Descriptor) (*c
 		return nil, err
 	}
 	for _, d := range []catalog.Descriptor{operator, procedure} {
-		ref := view.Owner().Domain.Ref(view.Epoch(), d.Address())
+		ref := view.CatalogOwner().Domain.Ref(view.Epoch(), d.Address())
 		b.dependency(ref, d.Revision())
 	}
 	return procedure, nil
@@ -173,7 +173,7 @@ func (b *Binder) ltreeOperatorProcedure(name string, typ *sqltype.Descriptor) (*
 		return nil, err
 	}
 	for _, d := range []catalog.Descriptor{operator, procedure} {
-		b.dependency(view.Owner().Domain.Ref(view.Epoch(), d.Address()), d.Revision())
+		b.dependency(view.CatalogOwner().Domain.Ref(view.Epoch(), d.Address()), d.Revision())
 	}
 	return procedure, nil
 }

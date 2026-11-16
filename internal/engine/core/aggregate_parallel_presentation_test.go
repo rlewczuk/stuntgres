@@ -27,7 +27,7 @@ func exerciseParallelPresentation(c *exec.Context, procedure uint32, acl *exec.T
 			return fmt.Errorf("captured formatter: %q: %v", text, err)
 		}
 	}
-	if _, err := p.FormatACLRole(c.Catalog.Owner().ACLAuthority, 0); err != nil {
+	if _, err := p.FormatACLRole(c.Catalog.CatalogOwner().ACLAuthority, 0); err != nil {
 		return err
 	}
 	classID := uint32(c.Query.Source.Ref.Address.ObjectID)
@@ -97,7 +97,7 @@ func exerciseParallelPresentation(c *exec.Context, procedure uint32, acl *exec.T
 		}
 		authority, grantee, grantor, privileges, options, err := value.ACLItem()
 		// Released ACL_SELECT is bit 1; "=r" names PUBLIC and default grantor 10.
-		if err != nil || authority != c.Catalog.Owner().ACLAuthority || grantee != 0 || grantor != 10 || privileges != 2 || options != 0 {
+		if err != nil || authority != c.Catalog.CatalogOwner().ACLAuthority || grantee != 0 || grantor != 10 || privileges != 2 || options != 0 {
 			return fmt.Errorf("captured ACL seed authority/value: %p %d %d %d %d: %v", authority, grantee, grantor, privileges, options, err)
 		}
 	}
@@ -108,7 +108,7 @@ func exerciseParallelPresentation(c *exec.Context, procedure uint32, acl *exec.T
 		return err
 	}
 	authority, grantee, grantor, privileges, options, err := explicit.ACLItem()
-	if err != nil || authority != c.Catalog.Owner().ACLAuthority || grantee != 10 || grantor != 10 || privileges != 2 || options != 0 {
+	if err != nil || authority != c.Catalog.CatalogOwner().ACLAuthority || grantee != 10 || grantor != 10 || privileges != 2 || options != 0 {
 		return fmt.Errorf("explicit captured ACL authority/roles: %p %d %d %d %d: %v", authority, grantee, grantor, privileges, options, err)
 	}
 	canceled, cancel := context.WithCancel(c.Context)

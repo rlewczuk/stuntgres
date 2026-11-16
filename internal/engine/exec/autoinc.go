@@ -20,7 +20,7 @@ func (c *Context) EvalInstalledAutoinc(n plan.InstalledAutoincExpr) (sqltype.Val
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	if !auth.Live() || n.Ref.Domain() != auth.Catalog.Owner().Domain {
+	if !auth.Live() || n.Ref.Domain() != auth.Catalog.CatalogOwner().Domain {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: autoinc lacks current routine authority")
 	}
 	ref := n.Ref

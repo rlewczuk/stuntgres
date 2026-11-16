@@ -465,7 +465,7 @@ func TestTransactionalRoutineJournalIsolation(t *testing.T) {
 			journal.RecordDescriptor(base.State(), d.Address(), &n)
 		}
 	}
-	private := journal.PrivateRead(base.Owner(), base.State())
+	private := journal.PrivateRead(base.CatalogOwner(), base.State())
 	if private.State() == base.State() {
 		t.Fatal("journal mutated base")
 	}
@@ -497,13 +497,13 @@ func TestTransactionalRoutineJournalIsolation(t *testing.T) {
 	for address := range journal.Descriptors {
 		later.RecordDescriptor(base.State(), address, nil)
 	}
-	gone := later.PrivateRead(base.Owner(), base.State())
+	gone := later.PrivateRead(base.CatalogOwner(), base.State())
 	for address := range journal.Descriptors {
-		if gone.Get(address) != nil || mark.PrivateRead(base.Owner(), base.State()).Get(address) == nil {
+		if gone.Get(address) != nil || mark.PrivateRead(base.CatalogOwner(), base.State()).Get(address) == nil {
 			t.Fatal("savepoint journal/tombstone isolation")
 		}
 	}
-	if later.CachedBase != base.State() || mark.PrivateRead(base.Owner(), base.State()) != private {
+	if later.CachedBase != base.State() || mark.PrivateRead(base.CatalogOwner(), base.State()) != private {
 		t.Fatal("savepoint cache identity")
 	}
 }

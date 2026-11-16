@@ -74,9 +74,9 @@ func TestComparisonRestoreCurrentOperatorAuthority(t *testing.T) {
 			case "wrong_result":
 				badOperator.Result = 23
 			case "operator_principal":
-				badOperator.Owner = engine.New().CatalogRead().Owner().Principals.Principal(op.Owner.ID())
+				badOperator.Owner = engine.New().CatalogRead().CatalogOwner().Principals.Principal(op.Owner.ID())
 			case "callee_principal":
-				badProcedure.Owner = engine.New().CatalogRead().Owner().Principals.Principal(proc.Owner.ID())
+				badProcedure.Owner = engine.New().CatalogRead().CatalogOwner().Principals.Principal(proc.Owner.ID())
 			case "callee_declaration":
 				badProcedure.Display.Source = "not_the_released_declaration"
 			}

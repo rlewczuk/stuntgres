@@ -65,7 +65,7 @@ func ExecuteDefaultPrivileges(e *core.Engine, scope *core.StatementScope, statem
 	result, err := stageDefaultPrivilegesRelock(e, scope, fresh, updates, publishedRoles)
 	if err == nil && scope.CatalogAuthority != nil {
 		scope.CatalogAuthority.DatabasePredecessor = auth.DatabasePredecessor
-		scope.CatalogAuthority.DatabaseAuthority = auth.Catalog.Get(auth.Owner.DatabaseAddress())
+		scope.CatalogAuthority.DatabaseAuthority = auth.Catalog.Get(auth.CatalogOwner.DatabaseAddress())
 	}
 	return result, err
 }

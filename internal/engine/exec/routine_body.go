@@ -31,7 +31,7 @@ func (c *Context) consumeNativeAggregateSource(reference expr.RoutineReference, 
 	read := c.Catalog
 	declaration, valid := reference.(*catalog.Procedure)
 	if source.self != c || source.owner != c.RoutineInitialization ||
-		source.read.Owner() != read.Owner() || source.read.Domain() != read.Domain() || source.read.Epoch() != read.Epoch() || source.read.State() != read.State() ||
+		source.read.CatalogOwner() != read.CatalogOwner() || source.read.Domain() != read.Domain() || source.read.Epoch() != read.Epoch() || source.read.State() != read.State() ||
 		source.aggregate == nil || source.support == nil || !valid || declaration == nil ||
 		declaration != source.support && !SameRoutineDeclaration(declaration, source.support) ||
 		source.reference != reference || source.recipe != recipe ||
@@ -186,7 +186,7 @@ func (c *Context) enterNativeRoutine(entry *nativeRoutineEntry, retained *Contex
 	}
 	owner := entry.context
 	entry.context = nil
-	if c == nil || owner != c || entry.read.Owner() != c.Catalog.Owner() || entry.read.Domain() != c.Catalog.Domain() || entry.read.Epoch() != c.Catalog.Epoch() || entry.read.State() != c.Catalog.State() || entry.initialization != c.RoutineInitialization {
+	if c == nil || owner != c || entry.read.CatalogOwner() != c.Catalog.CatalogOwner() || entry.read.Domain() != c.Catalog.Domain() || entry.read.Epoch() != c.Catalog.Epoch() || entry.read.State() != c.Catalog.State() || entry.initialization != c.RoutineInitialization {
 		return sqltype.RoutineBodyToken{}, fmt.Errorf("stuntgres: foreign native routine entry continuation")
 	}
 	declaration, inputs := entry.declaration, entry.inputs
@@ -218,7 +218,7 @@ func (c *Context) enterNativeRoutine(entry *nativeRoutineEntry, retained *Contex
 		return sqltype.RoutineBodyToken{}, nil
 	}
 	if c.ClosedEvaluation != nil {
-		if c.Catalog.Owner().Sepgsql.AnyTrustedTransitions() || len(declaration.Body) != 0 {
+		if c.Catalog.CatalogOwner().Sepgsql.AnyTrustedTransitions() || len(declaration.Body) != 0 {
 			return sqltype.RoutineBodyToken{}, fmt.Errorf("stuntgres: native body requires serial invocation authority")
 		}
 		return sqltype.RoutineBodyToken{}, nil

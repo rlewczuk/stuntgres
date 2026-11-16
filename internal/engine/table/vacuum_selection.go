@@ -129,7 +129,7 @@ func VacuumAllowed(ctx context.Context, view access.View, env access.Environment
 	}
 	var databaseOwner authorization.PrincipalRef
 	if !catalog.SharedRelation(d) {
-		if database, ok := view.Catalog.Database(view.Owner.DatabaseAddress()); ok {
+		if database, ok := view.Catalog.Database(view.CatalogOwner.DatabaseAddress()); ok {
 			databaseOwner = database.Owner
 		}
 	}
@@ -195,7 +195,7 @@ func vacuumChildren(view catalog.Read, parent ids.ObjectAddress) []*catalog.Rela
 // VacuumDatabaseOID is the current database's OID from its existing descriptor,
 // not an allocator guess; 0 without one.
 func VacuumDatabaseOID(view catalog.Read) ids.OID {
-	database, ok := view.Database(view.Owner().DatabaseAddress())
+	database, ok := view.Database(view.CatalogOwner().DatabaseAddress())
 	if !ok {
 		return 0
 	}

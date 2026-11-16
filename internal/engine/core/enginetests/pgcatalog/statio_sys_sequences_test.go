@@ -38,7 +38,7 @@ func statioSysUnitInput(t *testing.T, e *core.Engine, auth core.AuthorizationVie
 			t.Fatal("source-owned type/origin/nullability", i, column)
 		}
 	}
-	return pgcatalog.Input{Context: context.Background(), Catalog: read, Roles: auth.Roles, Owner: &e.Catalog.Owner, Ref: e.Catalog.Domain.Ref(read.Epoch(), address), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: auth, Settings: auth.Session.Settings})}
+	return pgcatalog.Input{Context: context.Background(), Catalog: read, Roles: auth.Roles, CatalogOwner: &e.Catalog.Owner, Ref: e.Catalog.Domain.Ref(read.Epoch(), address), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: auth, Settings: auth.Session.Settings})}
 }
 
 func statioSysUnitRows(t *testing.T, in pgcatalog.Input) [][]sqltype.Value {

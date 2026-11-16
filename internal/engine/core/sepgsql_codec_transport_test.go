@@ -207,7 +207,7 @@ func TestSepgsqlSimulationCodecTransport(t *testing.T) {
 			}
 			owner, read := authority.RoutineInitialization, authority.RoutineCatalog
 			mark := scope.MarkSepgsqlObservations()
-			if !owner.Active() || read.Owner() == nil || mark.Observations == 0 {
+			if !owner.Active() || read.CatalogOwner() == nil || mark.Observations == 0 {
 				t.Fatal("finalized INSERT omitted genuine initialization or codec observations")
 			}
 			// Preserve each actual predecessor pointer, not just the observation

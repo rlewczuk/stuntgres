@@ -27,7 +27,7 @@ func captureUdtPrivileges(in Input, sourceOID ids.OID, sourceName string, includ
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, sourceOID); err != nil {
 		return nil, err
 	}
-	if in.Owner != in.Catalog.Owner() || len(in.Source.Columns) != 7 {
+	if in.CatalogOwner != in.Catalog.CatalogOwner() || len(in.Source.Columns) != 7 {
 		return nil, fmt.Errorf("stuntgres: invalid %s source", sourceName)
 	}
 	var domains, bases [7]*sqltype.Descriptor

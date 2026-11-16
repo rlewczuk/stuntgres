@@ -43,7 +43,7 @@ func newColcuUnitFixture(t *testing.T) colcuUnitFixture {
 	column := func(relation *catalog.Relation, attribute int32) expr.Expr {
 		address := relation.Address()
 		address.SubID = attribute
-		return plan.ColumnExpr{Info: expr.Info{Usage: integer.Usage(), Property: expr.Properties{RowDependent: true}}, Origin: view.Owner().Domain.Ref(view.Epoch(), address)}
+		return plan.ColumnExpr{Info: expr.Info{Usage: integer.Usage(), Property: expr.Properties{RowDependent: true}}, Origin: view.CatalogOwner().Domain.Ref(view.Epoch(), address)}
 	}
 	literal := func(value bool) expr.Expr {
 		return plan.LiteralExpr{Info: expr.Info{Usage: boolean.Usage()}, Value: sqltype.Boolean(boolean, value)}
@@ -60,7 +60,7 @@ func newColcuUnitFixture(t *testing.T) colcuUnitFixture {
 		t.Fatal(err)
 	}
 	sevenExpr := plan.LiteralExpr{Info: expr.Info{Usage: integer.Usage()}, Value: seven}
-	tableoid := plan.SystemAttributeExpr{SubID: -6, Info: expr.Info{Usage: oid.Usage()}, Owner: view.Owner().Domain.Ref(view.Epoch(), table.Address())}
+	tableoid := plan.SystemAttributeExpr{SubID: -6, Info: expr.Info{Usage: oid.Usage()}, Owner: view.CatalogOwner().Domain.Ref(view.Epoch(), table.Address())}
 	table.ColumnMeta.Generations = map[int32]catalog.ColumnGeneration{
 		4: {OID: 20560, Kind: catalog.GenerationStored, Expression: repeated, Planned: repeated},
 		5: {OID: 20561, Kind: catalog.GenerationVirtual, Expression: column(table, 3), Planned: column(table, 3)},
@@ -79,7 +79,7 @@ func (f colcuUnitFixture) input(t *testing.T, state *catalog.State, actor author
 	auth := dtpUnitAuthority(t, f.f, view)
 	auth.State.CurrentUser = actor
 	source := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.InfoColumnColumnUsageOID})
-	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, Owner: view.Owner(), Ref: view.Owner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "unit_database"})}
+	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, CatalogOwner: view.CatalogOwner(), Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "unit_database"})}
 }
 func colcuUnitRows(t *testing.T, in pgcatalog.Input) [][]sqltype.Value {
 	t.Helper()
@@ -174,8 +174,8 @@ func TestInfoColumnColumnUsageProducer(t *testing.T) {
 	other := f.peer.Address()
 	other.SubID = 1
 	expression := plan.ConditionalExpr{Info: expr.Info{Usage: integer}, Kind: parser.Coalesce, Args: []expr.Expr{
-		plan.ColumnExpr{Info: expr.Info{Usage: integer}, Origin: in.Owner.Domain.Ref(in.Ref.Epoch, own)},
-		plan.ColumnExpr{Info: expr.Info{Usage: integer}, Origin: in.Owner.Domain.Ref(in.Ref.Epoch, other)},
+		plan.ColumnExpr{Info: expr.Info{Usage: integer}, Origin: in.CatalogOwner.Domain.Ref(in.Ref.Epoch, own)},
+		plan.ColumnExpr{Info: expr.Info{Usage: integer}, Origin: in.CatalogOwner.Domain.Ref(in.Ref.Epoch, other)},
 	}}
 	table.ColumnMeta.Generations = map[int32]catalog.ColumnGeneration{5: {OID: 20561, Kind: catalog.GenerationStored, Expression: expression, Planned: expression}}
 	domain, err := sqltype.Domain(20570, "colcu_domain", "default_schema.colcu_domain", integer)
@@ -244,7 +244,7 @@ func TestInfoColumnColumnUsageCapture(t *testing.T) {
 	}
 	produce, _ := pgcatalog.ProducerFor(pgcatalog.InfoColumnColumnUsageOID)
 	for _, mutate := range []func(*pgcatalog.Input){
-		func(in *pgcatalog.Input) { in.Owner = &engine.New().Catalog.Owner },
+		func(in *pgcatalog.Input) { in.CatalogOwner = &engine.New().Catalog.Owner },
 		func(in *pgcatalog.Input) { in.Roles = engine.New().Roles() },
 		func(in *pgcatalog.Input) { in.Ref.Address.ObjectID++ },
 		func(in *pgcatalog.Input) { in.Ref.Epoch++ },
@@ -287,7 +287,7 @@ func TestInfoColumnColumnUsageCapture(t *testing.T) {
 				address.ObjectID = 29999
 				address.SubID = 1
 			}
-			tree := plan.ColumnExpr{Info: expr.Info{Usage: table.Columns[0].Usage}, Origin: in.Owner.Domain.Ref(in.Ref.Epoch, address)}
+			tree := plan.ColumnExpr{Info: expr.Info{Usage: table.Columns[0].Usage}, Origin: in.CatalogOwner.Domain.Ref(in.Ref.Epoch, address)}
 			table.ColumnMeta.Generations = map[int32]catalog.ColumnGeneration{4: {OID: 20560, Kind: catalog.GenerationStored, Expression: tree, Planned: tree}}
 			state.SetDescriptor(table.Address(), &table)
 		}

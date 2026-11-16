@@ -14,7 +14,7 @@ type subscriptionReplay struct{ owner, sql, finalSQL string }
 
 func collectSubscriptionDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddress, descriptor catalog.Descriptor) error {
 	d := descriptor.(*catalog.Subscription)
-	if d.Database != c.Catalog.Owner().DatabaseAddress() {
+	if d.Database != c.Catalog.CatalogOwner().DatabaseAddress() {
 		return nil
 	}
 	if err := (catalog.SubscriptionProvider{}).Validate(c.Catalog, d); err != nil {
@@ -31,7 +31,7 @@ func (s *dumpScript) prepareSubscriptions(ctx context.Context) error {
 	if len(s.Subscriptions) == 0 {
 		return nil
 	}
-	bootstrap, err := s.OriginalRoles.Descriptor(s.OriginalCatalog.Owner().Principals.Principal(10))
+	bootstrap, err := s.OriginalRoles.Descriptor(s.OriginalCatalog.CatalogOwner().Principals.Principal(10))
 	if err != nil {
 		return err
 	}

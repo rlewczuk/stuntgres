@@ -14,7 +14,7 @@ import (
 // Trigger comments live in relation-owned metadata (there is no descriptor at
 // the pg_trigger address), so they bypass object-reference validation.
 func Comment(e *core.Engine, r catalog.Read, ref ids.ObjectRef) (string, bool, error) {
-	if r.Owner() == nil {
+	if r.CatalogOwner() == nil {
 		return "", false, fmt.Errorf("stuntgres: foreign catalog view")
 	}
 	e.Mu.Lock()

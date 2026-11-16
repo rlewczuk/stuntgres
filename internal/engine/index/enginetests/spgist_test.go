@@ -116,7 +116,7 @@ func TestSPGiSTMethodProperties(t *testing.T) {
 					changed.RemoveDescriptor(m.Address())
 				}
 			}
-			got, known := index.ColumnCapability(catalog.NewRead(view.Owner(), changed), def, 1, "distance_orderable")
+			got, known := index.ColumnCapability(catalog.NewRead(view.CatalogOwner(), changed), def, 1, "distance_orderable")
 			if !known || got {
 				t.Fatal("removed distance member resurrected")
 			}

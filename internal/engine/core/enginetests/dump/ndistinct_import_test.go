@@ -49,7 +49,7 @@ func TestStatisticsNDistinctDataSchema(t *testing.T) {
 		t.Fatal("unregistered source")
 	}
 	ref := auth.Ref(address)
-	in := pgcatalog.Input{Context: op.Context(), Catalog: auth.Catalog, Roles: auth.Roles, Owner: auth.Owner, Ref: ref, Source: d, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: auth})}
+	in := pgcatalog.Input{Context: op.Context(), Catalog: auth.Catalog, Roles: auth.Roles, CatalogOwner: auth.CatalogOwner, Ref: ref, Source: d, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: auth})}
 	rows, err := produce(in)
 	if err != nil || len(rows) != 2 {
 		t.Fatal(rows, err)
@@ -62,7 +62,7 @@ func TestStatisticsNDistinctDataSchema(t *testing.T) {
 		}
 	}
 	foreign := engine.New()
-	in.Owner = &foreign.Catalog.Owner
+	in.CatalogOwner = &foreign.Catalog.Owner
 	if _, err := produce(in); err == nil {
 		t.Fatal("foreign catalog authority accepted")
 	}

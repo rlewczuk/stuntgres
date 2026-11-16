@@ -69,8 +69,8 @@ func (s *StatementScope) CallProtocolFunction(input session.ProtocolInput) (sess
 		return session.ProtocolField{}, sqlstate.New("0A000", fmt.Sprintf("cannot call function \"%s\" via fastpath interface", d.Name()))
 	}
 	ns := auth.Catalog.Get(d.Namespace())
-	nsRef := auth.Catalog.Owner().Domain.Ref(auth.Catalog.Epoch(), d.Namespace())
-	ref := auth.Catalog.Owner().Domain.Ref(auth.Catalog.Epoch(), d.Address())
+	nsRef := auth.Catalog.CatalogOwner().Domain.Ref(auth.Catalog.Epoch(), d.Namespace())
+	ref := auth.Catalog.CatalogOwner().Domain.Ref(auth.Catalog.Epoch(), d.Address())
 	if err = auth.Check(access.Requirement{Object: nsRef, Privileges: authorization.UsagePrivilege}); err == nil {
 		err = auth.Check(access.Requirement{Object: ref, Privileges: authorization.ExecutePrivilege})
 	}

@@ -45,7 +45,7 @@ func (f fixture) view(t *testing.T, current string) access.View {
 	}
 	bootstrap := f.owner.Principals.Principal(authorization.BootstrapPrincipalID)
 	state := authorization.RoleState{Authenticated: bootstrap, SessionUser: bootstrap, CurrentUser: actor}
-	return access.View{Owner: f.owner, Catalog: f.read, PairedCatalog: f.read, RoleRecord: f.record, Roles: roles, State: state, SessionRoleState: state, Revision: 1}
+	return access.View{CatalogOwner: f.owner, Catalog: f.read, PairedCatalog: f.read, RoleRecord: f.record, Roles: roles, State: state, SessionRoleState: state, Revision: 1}
 }
 
 // authority is a ddl.Authority whose session owns temporary.

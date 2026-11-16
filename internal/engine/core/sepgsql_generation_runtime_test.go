@@ -425,7 +425,7 @@ func sepgsqlGenerationPhysicalSource(t *testing.T, e *core.Engine, op *session.O
 		}
 	})
 	header := core.ScopeAuthority(scope)
-	if header == nil || !header.RoutineInitialization.Active() || header.RoutineCatalog.Owner() == nil || header.RoutineCatalog.State() == nil || result.Rows == nil {
+	if header == nil || !header.RoutineInitialization.Active() || header.RoutineCatalog.CatalogOwner() == nil || header.RoutineCatalog.State() == nil || result.Rows == nil {
 		t.Fatal("missing genuine prepared command header")
 	}
 	owner, read := header.RoutineInitialization, header.RoutineCatalog
@@ -470,7 +470,7 @@ func sepgsqlGenerationPhysicalSource(t *testing.T, e *core.Engine, op *session.O
 		t.Fatal("missing genuine captured physical source/header")
 	}
 	view := physical.View.Catalog()
-	if view.Owner() != read.Owner() || view.Domain() != read.Domain() || view.Epoch() != read.Epoch() {
+	if view.CatalogOwner() != read.CatalogOwner() || view.Domain() != read.Domain() || view.Epoch() != read.Epoch() {
 		t.Fatal("physical visibility capture lost the prepared catalog")
 	}
 	ctx := scope.ActivateRuntime(op.Context())

@@ -150,7 +150,7 @@ func TestGroupDependencyConstraintProof(t *testing.T) {
 			changed.Constraints.Unique = slices.Clone(parent.Constraints.Unique)
 			test.edit(&changed)
 			state.SetDescriptor(changed.Address(), &changed)
-			current := catalog.NewRead(read.Owner(), state)
+			current := catalog.NewRead(read.CatalogOwner(), state)
 			if err := definition.Validate(current, owner); err == nil {
 				t.Fatal("canonical parent metadata failed to authenticate proof")
 			}

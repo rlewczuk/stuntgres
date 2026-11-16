@@ -58,7 +58,7 @@ func TestCitextStringRemap(t *testing.T) {
 		if mapped, ok := mapping[address]; ok {
 			address = mapped
 		}
-		return view.Owner().Domain.Ref(view.Epoch(), address)
+		return view.CatalogOwner().Domain.Ref(view.Epoch(), address)
 	}, Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(mapping), replacementProcedurePolicyFixture(source, target), nil)}
 	for index, m := range extension.CitextStringMembers {
 		call := citextStringUnitCall(t, sourceView, sourceExtension, sourceType, index)
@@ -73,7 +73,7 @@ func TestCitextStringRemap(t *testing.T) {
 		}
 		current := view.MustProcedure(installation.Members[52+index])
 		captured, ok := mapped.RoutineReference.(*catalog.Procedure)
-		if !ok || !exec.SameRoutineDeclaration(current, captured) || captured.Revision() != call.RoutineReference.(*catalog.Procedure).Revision() || mapped.Citext.Ref != view.Owner().Domain.Ref(view.Epoch(), current.Address()) || mapped.Args[0].ResultUsage().Type != imported.SQLType || mapped.Args[1].ResultUsage().Type != imported.SQLType {
+		if !ok || !exec.SameRoutineDeclaration(current, captured) || captured.Revision() != call.RoutineReference.(*catalog.Procedure).Revision() || mapped.Citext.Ref != view.CatalogOwner().Domain.Ref(view.Epoch(), current.Address()) || mapped.Args[0].ResultUsage().Type != imported.SQLType || mapped.Args[1].ResultUsage().Type != imported.SQLType {
 			t.Fatal("lost mapped capture", index, mapped)
 		}
 		if m.ArgCount() == 3 {
@@ -85,7 +85,7 @@ func TestCitextStringRemap(t *testing.T) {
 				t.Fatal("wrong remapped third formal", m.Name)
 			}
 		}
-		if call.Args[0].ResultUsage().Type != sourceType.SQLType || *call.Citext != originalCapture || call.Citext.Ref.Domain() != sourceView.Owner().Domain {
+		if call.Args[0].ResultUsage().Type != sourceType.SQLType || *call.Citext != originalCapture || call.Citext.Ref.Domain() != sourceView.CatalogOwner().Domain {
 			t.Fatal("source mutated")
 		}
 		badMapper := mapper

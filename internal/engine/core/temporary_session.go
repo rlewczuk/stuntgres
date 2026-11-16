@@ -98,7 +98,7 @@ func (e *Engine) temporaryNamespaceStagedLocked(auth AuthorizationView, c *sessi
 		return ids.ObjectRef{}, err
 	}
 	if rights&authorization.TemporaryPrivilege == 0 {
-		db := auth.Catalog.MustDatabase(auth.Owner.DatabaseAddress())
+		db := auth.Catalog.MustDatabase(auth.CatalogOwner.DatabaseAddress())
 		return ids.ObjectRef{}, sqlstate.New("42501", fmt.Sprintf(`permission denied to create temporary tables in database "%s"`, db.Name()))
 	}
 	oid, err := e.Catalog.AllocateOIDLocked()

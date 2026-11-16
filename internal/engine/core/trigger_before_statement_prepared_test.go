@@ -31,7 +31,7 @@ func TestTriggerBeforeStatementPreparedOwnership(t *testing.T) {
 			}
 			relation = triggerUnitInstall(t, e, relation, definition)
 			triggerUnitAdmit(t, s, relation)
-			ref := read.Owner().Domain.Ref(read.Epoch(), relation.Address())
+			ref := read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address())
 			if err := s.WriteHost().BeforeStatement(ref, stored.TriggerInsert, nil); err != nil {
 				t.Fatal(err)
 			}

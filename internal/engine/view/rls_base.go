@@ -19,7 +19,7 @@ func CaptureDeniedQuerySource(view *visibility.View, ref ids.ObjectRef) (*exec.S
 		return nil, fmt.Errorf("stuntgres: visibility view is released")
 	}
 	data := pin.Data()
-	if data.Catalog.Owner() == nil || ref.Domain() != data.Catalog.Owner().Domain || ref.Epoch != data.Catalog.Epoch() || data.Catalog.Get(ref.Address) == nil {
+	if data.Catalog.CatalogOwner() == nil || ref.Domain() != data.Catalog.CatalogOwner().Domain || ref.Epoch != data.Catalog.Epoch() || data.Catalog.Get(ref.Address) == nil {
 		pin.Release()
 		return nil, fmt.Errorf("stuntgres: invalid visibility target")
 	}

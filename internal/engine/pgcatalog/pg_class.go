@@ -161,7 +161,7 @@ func classRow(in Input, relation *catalog.Relation, hasTriggers bool) ([]sqltype
 		}
 	}
 	replica := string(byte(relation.EffectiveReplicaIdentity()))
-	acl, err := ClassACL(in.Owner, roles, source.Columns[31].Usage.Type, relation.Security.ACL)
+	acl, err := ClassACL(in.CatalogOwner, roles, source.Columns[31].Usage.Type, relation.Security.ACL)
 	if err != nil {
 		return nil, err
 	}

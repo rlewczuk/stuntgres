@@ -19,7 +19,7 @@ type ParameterProvider struct{ Settings *settings.Registry }
 func (ParameterProvider) ClassID() ids.OID { return ids.ParameterClassID }
 func (p ParameterProvider) Validate(v catalog.Read, descriptor catalog.Descriptor) error {
 	d, ok := descriptor.(*catalog.Parameter)
-	if !ok || d == nil || v.Owner() == nil || v.State() == nil || v.Get(d.Address()) != d {
+	if !ok || d == nil || v.CatalogOwner() == nil || v.State() == nil || v.Get(d.Address()) != d {
 		return fmt.Errorf("stuntgres: invalid parameter descriptor authority")
 	}
 	name, err := CanonicalGrantParameter(*p.Settings, d.Name())

@@ -54,10 +54,10 @@ func (SubscriptionProvider) ClassID() ids.OID { return ids.SubscriptionClassID }
 func (SubscriptionProvider) Validate(v Read, descriptor Descriptor) error {
 	d, ok := descriptor.(*Subscription)
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid subscription descriptor authority") }
-	if !ok || d == nil || v.Owner() == nil || v.State() == nil || v.Get(d.Address()) != d || d.Address().ClassID != ids.SubscriptionClassID || d.Address().ObjectID == 0 || d.Address().SubID != 0 || d.Revision() == 0 || d.Name() == "" || v.NameAddress(DescriptorNameKey(d)) != d.Address() {
+	if !ok || d == nil || v.CatalogOwner() == nil || v.State() == nil || v.Get(d.Address()) != d || d.Address().ClassID != ids.SubscriptionClassID || d.Address().ObjectID == 0 || d.Address().SubID != 0 || d.Revision() == 0 || d.Name() == "" || v.NameAddress(DescriptorNameKey(d)) != d.Address() {
 		return invalid()
 	}
-	if v.Owner().Principals == nil || d.Owner.ID() == 0 || d.Owner != v.Owner().Principals.Principal(d.Owner.ID()) || d.Database.ClassID != ids.DatabaseClassID || d.Database.SubID != 0 {
+	if v.CatalogOwner().Principals == nil || d.Owner.ID() == 0 || d.Owner != v.CatalogOwner().Principals.Principal(d.Owner.ID()) || d.Database.ClassID != ids.DatabaseClassID || d.Database.SubID != 0 {
 		return invalid()
 	}
 	if _, ok := v.Get(d.Database).(*Database); !ok {

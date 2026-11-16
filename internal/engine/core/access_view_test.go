@@ -50,11 +50,11 @@ func TestAccessViewRejectsForeignOwner(t *testing.T) {
 		t.Fatalf("own owner: %v", err)
 	}
 	stolen := auth
-	stolen.Owner = &foreign.Catalog.Owner
+	stolen.CatalogOwner = &foreign.Catalog.Owner
 	if err := stolen.CanUse(public); err == nil || !strings.Contains(err.Error(), "foreign or stale") {
 		t.Fatalf("foreign owner: %v", err)
 	}
-	stolen.Owner = nil
+	stolen.CatalogOwner = nil
 	if _, err := stolen.Effective(public, false); err == nil || !strings.Contains(err.Error(), "foreign or stale") {
 		t.Fatalf("missing owner: %v", err)
 	}

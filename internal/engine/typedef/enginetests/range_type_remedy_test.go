@@ -82,7 +82,7 @@ func TestRangeTypeCompanionACLProvider(t *testing.T) {
 	changed.ACLSyntheticDefault = false
 	state := catalog.CloneState(view.State())
 	state.SetDescriptor(changed.Address(), &changed)
-	if err := (stored.TypeProvider{}).Validate(catalog.NewRead(view.Owner(), state), &changed); err == nil {
+	if err := (stored.TypeProvider{}).Validate(catalog.NewRead(view.CatalogOwner(), state), &changed); err == nil {
 		t.Fatal("independently mutable companion ACL accepted")
 	}
 	owner := view.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(r.ID())})
@@ -115,7 +115,7 @@ func TestRangeTypeGeneratedCastProvider(t *testing.T) {
 		mutate(&changed)
 		state := catalog.CloneState(view.State())
 		state.SetDescriptor(changed.Address(), &changed)
-		if err := (catalog.CastProvider{}).Validate(catalog.NewRead(view.Owner(), state), &changed); err == nil {
+		if err := (catalog.CastProvider{}).Validate(catalog.NewRead(view.CatalogOwner(), state), &changed); err == nil {
 			t.Fatal("forged generated cast provenance accepted", changed)
 		}
 	}

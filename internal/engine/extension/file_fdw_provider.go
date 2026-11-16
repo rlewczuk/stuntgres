@@ -58,7 +58,7 @@ func fileFDWProcedureShape(d *catalog.Procedure, slot int) bool {
 }
 
 func validateFileFDWRecipe(v catalog.Read, installation *catalog.Installation) error {
-	if !installation.Valid() || installation.Provider != "file_fdw" || installation.Version != "1.0" || installation.Implementation != StockFileFDW || v.Owner() == nil || v.Owner().Extensions["file_fdw"] != StockFileFDW || len(installation.Members) != 3 {
+	if !installation.Valid() || installation.Provider != "file_fdw" || installation.Version != "1.0" || installation.Implementation != StockFileFDW || v.CatalogOwner() == nil || v.CatalogOwner().Extensions["file_fdw"] != StockFileFDW || len(installation.Members) != 3 {
 		return InvalidProviderDescriptor()
 	}
 	for slot := range 2 {
@@ -70,7 +70,7 @@ func validateFileFDWRecipe(v catalog.Read, installation *catalog.Installation) e
 		}
 		if d := v.Get(a); d != nil {
 			live, ok := d.(*catalog.Procedure)
-			if !ok || !fileFDWProcedureShape(live, slot) || live.Revision() == 0 || !live.Origin.Valid(a) || live.Origin.Installation != installation || live.Origin.Declaration != slot || live.Owner.ID() == 0 || live.Owner != v.Owner().Principals.Principal(live.Owner.ID()) || v.NameAddress(catalog.DescriptorNameKey(live)) != a {
+			if !ok || !fileFDWProcedureShape(live, slot) || live.Revision() == 0 || !live.Origin.Valid(a) || live.Origin.Installation != installation || live.Origin.Declaration != slot || live.Owner.ID() == 0 || live.Owner != v.CatalogOwner().Principals.Principal(live.Owner.ID()) || v.NameAddress(catalog.DescriptorNameKey(live)) != a {
 				return InvalidProviderDescriptor()
 			}
 			if _, exists := v.Namespace(live.Namespace()); !exists {
@@ -88,7 +88,7 @@ func validateFileFDWRecipe(v catalog.Read, installation *catalog.Installation) e
 	}
 	if d := v.Get(a); d != nil {
 		live, ok := d.(*catalog.ForeignObject)
-		if !ok || live == nil || live.Revision() == 0 || !live.Origin.Valid(a) || live.Origin.Installation != installation || live.Origin.Declaration != 2 || !fileFDWWrapperShape(live, installation) || live.Owner.ID() == 0 || live.Owner != v.Owner().Principals.Principal(live.Owner.ID()) || v.NameAddress(catalog.DescriptorNameKey(live)) != a {
+		if !ok || live == nil || live.Revision() == 0 || !live.Origin.Valid(a) || live.Origin.Installation != installation || live.Origin.Declaration != 2 || !fileFDWWrapperShape(live, installation) || live.Owner.ID() == 0 || live.Owner != v.CatalogOwner().Principals.Principal(live.Owner.ID()) || v.NameAddress(catalog.DescriptorNameKey(live)) != a {
 			return InvalidProviderDescriptor()
 		}
 		if err := catalog.ValidateExtensionMembership(v, live); err != nil {

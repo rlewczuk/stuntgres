@@ -40,7 +40,7 @@ func captureFullProgress(t *testing.T, e *core.Engine, observer *session.Session
 	if !ok {
 		t.Fatal("cluster producer missing")
 	}
-	rows, err := produce(pgcatalog.Input{Context: op.Context(), Catalog: auth.Catalog, Roles: auth.Roles, Owner: &e.Catalog.Owner, Ref: auth.Ref(address), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: auth})})
+	rows, err := produce(pgcatalog.Input{Context: op.Context(), Catalog: auth.Catalog, Roles: auth.Roles, CatalogOwner: &e.Catalog.Owner, Ref: auth.Ref(address), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: auth})})
 	if err != nil {
 		t.Fatal(err)
 	}

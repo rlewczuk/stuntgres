@@ -262,7 +262,7 @@ func (s *State) Evaluation(ctx context.Context) Context {
 	if s.Outer != nil {
 		evaluation.Catalog = s.Outer.Catalog
 	}
-	if s.Source != nil && s.Source.Authority != nil && s.Source.Authority.RoutineCatalog.Owner() != nil {
+	if s.Source != nil && s.Source.Authority != nil && s.Source.Authority.RoutineCatalog.CatalogOwner() != nil {
 		evaluation.Catalog = s.Source.Authority.RoutineCatalog
 	}
 	if s.Source != nil && s.Source.View != nil {

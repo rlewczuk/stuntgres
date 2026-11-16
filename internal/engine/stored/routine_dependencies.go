@@ -77,7 +77,7 @@ func (r ScalarRenderer) recordStoredRoutineDescriptor(view catalog.Read, capture
 	if err != nil {
 		return err
 	}
-	ref := view.Owner().Domain.Ref(view.Epoch(), current.Address())
+	ref := view.CatalogOwner().Domain.Ref(view.Epoch(), current.Address())
 	for _, old := range r.CapturedManifest {
 		if old.Address == ref.Address {
 			if !ReferenceEpochValid(view, r.retainedConsumer(), old) {

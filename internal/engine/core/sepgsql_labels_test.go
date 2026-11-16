@@ -332,7 +332,7 @@ func TestSepgsqlCatalogIdentityComposition(t *testing.T) {
 	foreign := engine.New()
 	for _, source := range []*catalog.Relation{database, labels} {
 		produce, _ := pgcatalog.ProducerFor(source.Address().ObjectID)
-		in := pgcatalog.Input{Context: t.Context(), Catalog: read, Roles: e.Roles(), Owner: read.Owner(), Ref: e.Catalog.Domain.Ref(read.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e})}
+		in := pgcatalog.Input{Context: t.Context(), Catalog: read, Roles: e.Roles(), CatalogOwner: read.CatalogOwner(), Ref: e.Catalog.Domain.Ref(read.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e})}
 		for _, replacement := range []*catalog.Relation{foreign.CatalogRead().MustRelation(source.Address()), database, labels} {
 			if replacement == source {
 				continue

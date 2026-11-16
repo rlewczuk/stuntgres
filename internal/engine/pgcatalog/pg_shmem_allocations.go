@@ -30,15 +30,15 @@ func capturePGShmemAllocations(in Input) ([][]sqltype.Value, error) {
 		return nil, err
 	}
 	view, source := in.Catalog, in.Source
-	if in.Owner == nil || view.Owner() != in.Owner || view.State() == nil || source == nil ||
+	if in.CatalogOwner == nil || view.CatalogOwner() != in.CatalogOwner || view.State() == nil || source == nil ||
 		source.Address().ClassID != ids.RelationClassID ||
 		(source.Address().ObjectID != ShmemAllocationsOID && source.Address().ObjectID != ShmemAllocationsNUMAOID) ||
 		source.Namespace() != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}) ||
-		in.Ref.Domain() != in.Owner.Domain || in.Ref.Epoch != view.Epoch() ||
+		in.Ref.Domain() != in.CatalogOwner.Domain || in.Ref.Epoch != view.Epoch() ||
 		in.Ref.Address != source.Address() || view.Get(in.Ref.Address) != source || !source.VirtualView {
 		return nil, fmt.Errorf("stuntgres: invalid shared-memory source authority")
 	}
-	if in.Roles != (authorization.Read{}) && !in.Roles.BelongsTo(in.Owner.Principals) {
+	if in.Roles != (authorization.Read{}) && !in.Roles.BelongsTo(in.CatalogOwner.Principals) {
 		return nil, fmt.Errorf("stuntgres: foreign shared-memory role authority")
 	}
 	numa := source.Address().ObjectID == ShmemAllocationsNUMAOID

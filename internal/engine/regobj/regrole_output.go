@@ -12,19 +12,19 @@ import (
 )
 
 type RoleOutput struct {
-	Owner    *catalog.Owner
-	Roles    authorization.Read
-	QuoteAll bool
+	CatalogOwner *catalog.Owner
+	Roles        authorization.Read
+	QuoteAll     bool
 }
 
 func (r RoleOutput) FormatRegrole(id uint32) (string, error) {
 	if id == 0 {
 		return "-", nil
 	}
-	if r.Owner == nil || !r.Roles.BelongsTo(r.Owner.Principals) {
+	if r.CatalogOwner == nil || !r.Roles.BelongsTo(r.CatalogOwner.Principals) {
 		return "", fmt.Errorf("stuntgres: missing regrole output authority")
 	}
-	role, ok := r.Roles.Find(r.Owner.Principals.Principal(uint64(id)))
+	role, ok := r.Roles.Find(r.CatalogOwner.Principals.Principal(uint64(id)))
 	if !ok {
 		return strconv.FormatUint(uint64(id), 10), nil
 	}
@@ -38,7 +38,7 @@ func (r RoleOutput) FormatRegrole(id uint32) (string, error) {
 // output. Regrole uses that same root, but permits unknown numeric identities.
 func RoleContextFormatter(ctx context.Context) sqltype.RegroleFormatter {
 	if output, ok := ctx.Value(aclItemOutputKey{}).(ACLItemOutput); ok {
-		return RoleOutput{Owner: output.Owner, Roles: output.Roles}
+		return RoleOutput{CatalogOwner: output.CatalogOwner, Roles: output.Roles}
 	}
 	return nil
 }

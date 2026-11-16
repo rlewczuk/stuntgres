@@ -34,7 +34,7 @@ func TestLanguageCapabilityAuthority(t *testing.T) {
 		}{
 			{"kind", func(d *catalog.Procedure) { d.PLHandler = catalog.NoPLHandler }},
 			{"payload", func(d *catalog.Procedure) { d.SQL = &proc.Definition{} }},
-			{"principal", func(d *catalog.Procedure) { d.Owner = foreign.Owner().Principals.Principal(d.Owner.ID()) }},
+			{"principal", func(d *catalog.Procedure) { d.Owner = foreign.CatalogOwner().Principals.Principal(d.Owner.ID()) }},
 			{"revision", func(d *catalog.Procedure) { d.ObjectRevision = 0 }},
 			{"signature", func(d *catalog.Procedure) { d.Signature = "23" }},
 			{"result", func(d *catalog.Procedure) { d.Result = 23 }},

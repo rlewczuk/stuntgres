@@ -35,7 +35,7 @@ func TestInstalledCodecArrayUsesRegisteredTypeProvider(t *testing.T) {
 			if err := tc.provider.ValidateExtension(view, ext); err != nil {
 				t.Fatal(err)
 			}
-			owner := *view.Owner()
+			owner := *view.CatalogOwner()
 			owner.Providers = maps.Clone(owner.Providers)
 			sentinel := errors.New("registered type provider")
 			owner.Providers[ids.TypeClassID] = stubTypeProvider{sentinel}

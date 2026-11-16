@@ -17,7 +17,7 @@ func CheckDatabaseConnect(ctx context.Context, view catalog.Read, roles authoriz
 	if err != nil || rights&authorization.ConnectPrivilege != 0 {
 		return err
 	}
-	db := view.MustDatabase(view.Owner().DatabaseAddress())
+	db := view.MustDatabase(view.CatalogOwner().DatabaseAddress())
 	diagnostic := sqlstate.New("42501", fmt.Sprintf(`permission denied for database "%s"`, db.Name()))
 	diagnostic.Severity, diagnostic.SeverityUnlocalized = "FATAL", "FATAL"
 	diagnostic.Detail = "User does not have CONNECT privilege."

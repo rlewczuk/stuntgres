@@ -16,7 +16,7 @@ import (
 // not its executability under the latest SQL body. No rebound node or SQL text
 // escapes this entry; all ordinary render and execution entry points stay strict.
 func ValidateIndexMetadataExpression(ctx context.Context, view catalog.Read, parent *catalog.Relation, node expr.Expr, dependencies []ids.ObjectRef) error {
-	if view.Owner() == nil || view.State() == nil || parent == nil || view.Get(parent.Address()) != parent {
+	if view.CatalogOwner() == nil || view.State() == nil || parent == nil || view.Get(parent.Address()) != parent {
 		return fmt.Errorf("stuntgres: invalid index expression metadata capture")
 	}
 	for _, ref := range dependencies {
@@ -45,7 +45,7 @@ func (r ScalarRenderer) indexMetadataRoutine(view catalog.Read, call plan.SQLRou
 		return nil, err
 	}
 	captured := call.Procedure
-	if !slices.Contains(r.CapturedManifest, call.Ref) || !ReferenceEpochValid(view, r.retainedConsumer(), call.Ref) || captured.Owner.ID() == 0 || captured.Owner != view.Owner().Principals.Principal(captured.Owner.ID()) {
+	if !slices.Contains(r.CapturedManifest, call.Ref) || !ReferenceEpochValid(view, r.retainedConsumer(), call.Ref) || captured.Owner.ID() == 0 || captured.Owner != view.CatalogOwner().Principals.Principal(captured.Owner.ID()) {
 		return nil, fmt.Errorf("stuntgres: invalid index metadata routine lifetime")
 	}
 	current, exists := view.Procedure(call.Ref.Address)

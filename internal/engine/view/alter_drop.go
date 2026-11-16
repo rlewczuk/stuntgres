@@ -164,7 +164,7 @@ func DropTargets(h Host, auth ddl.Authority, s *parser.DropView) ([]ids.ObjectRe
 func RecheckDropTargets(v access.View, env access.Environment, refs []ids.ObjectRef) error {
 	for _, ref := range refs {
 		d, ok := v.Catalog.Relation(ref.Address)
-		if !ok || ref.Domain() != v.Owner.Domain {
+		if !ok || ref.Domain() != v.CatalogOwner.Domain {
 			return ids.ErrCatalogReplaced
 		}
 		if err := ViewDropOwner(v, env, ref, d); err != nil {

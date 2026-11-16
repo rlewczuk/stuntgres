@@ -17,7 +17,6 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-
 func newPGFDWFixture(t *testing.T) wrappersFixture {
 	t.Helper()
 	f := newWrappersFixture(t)
@@ -31,7 +30,7 @@ func pgfdwInput(t *testing.T, f wrappersFixture, state *catalog.State) pgcatalog
 	t.Helper()
 	in := f.input(t, state, f.f.reader)
 	in.Source = in.Catalog.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.ForeignWrapperClassID})
-	in.Ref = in.Owner.Domain.Ref(in.Catalog.Epoch(), in.Source.Address())
+	in.Ref = in.CatalogOwner.Domain.Ref(in.Catalog.Epoch(), in.Source.Address())
 	return in
 }
 
@@ -151,8 +150,8 @@ func TestPGForeignDataWrapperAuthority(t *testing.T) {
 		in := pgfdwInput(t, f, state)
 		for _, mutate := range []func(*pgcatalog.Input){
 			func(in *pgcatalog.Input) { in.Runtime = nil },
-			func(in *pgcatalog.Input) { in.Owner = nil },
-			func(in *pgcatalog.Input) { in.Owner = &foreign.Catalog.Owner },
+			func(in *pgcatalog.Input) { in.CatalogOwner = nil },
+			func(in *pgcatalog.Input) { in.CatalogOwner = &foreign.Catalog.Owner },
 			func(in *pgcatalog.Input) { in.Catalog = foreign.CatalogRead() },
 			func(in *pgcatalog.Input) { in.Roles = foreign.Roles() },
 			func(in *pgcatalog.Input) { in.Source = nil },
@@ -161,8 +160,16 @@ func TestPGForeignDataWrapperAuthority(t *testing.T) {
 			func(in *pgcatalog.Input) { in.Ref.Address.SubID = 1 },
 			func(in *pgcatalog.Input) { in.Ref.Address.ObjectID++ },
 			func(in *pgcatalog.Input) { in.Ref = foreign.Catalog.Domain.Ref(in.Ref.Epoch, in.Ref.Address) },
-			func(in *pgcatalog.Input) { r := core.CatalogRuntimeFieldsOf(in.Runtime); r.Auth.RoleRecord = nil; in.Runtime = core.NewCatalogRuntime(r) },
-			func(in *pgcatalog.Input) { r := core.CatalogRuntimeFieldsOf(in.Runtime); r.Auth.State.CurrentUser = foreign.RoleStore.Domain.Principal(10); in.Runtime = core.NewCatalogRuntime(r) },
+			func(in *pgcatalog.Input) {
+				r := core.CatalogRuntimeFieldsOf(in.Runtime)
+				r.Auth.RoleRecord = nil
+				in.Runtime = core.NewCatalogRuntime(r)
+			},
+			func(in *pgcatalog.Input) {
+				r := core.CatalogRuntimeFieldsOf(in.Runtime)
+				r.Auth.State.CurrentUser = foreign.RoleStore.Domain.Principal(10)
+				in.Runtime = core.NewCatalogRuntime(r)
+			},
 		} {
 			bad := in
 			mutate(&bad)
@@ -177,30 +184,54 @@ func TestPGForeignDataWrapperAuthority(t *testing.T) {
 				originalFacts := slices.Clone(in.Source.ColumnMeta.CatalogAttributes)
 				source.ColumnMeta.CatalogAttributes = slices.Clone(source.ColumnMeta.CatalogAttributes)
 				switch kind {
-				case "width": source.Columns = source.Columns[:6]
-				case "attributes": source.Attributes = source.Attributes[:6]
-				case "attribute": source.Attributes[0] = 2
-				case "name": source.ObjectName = "wrong"
-				case "namespace": source.ObjectNamespace.ObjectID++
-				case "virtual": source.VirtualView = true
-				case "catalog-view": source.CatalogView = true
-				case "kind": source.RelationKind = catalog.TableRelation
-				case "column": source.Columns[0].Name = "wrong"
-				case "generation": source.Columns[0].Usage.Type, _ = foreign.CatalogRead().LookupType(sqltype.Oid)
-				case "typmod": source.Columns[0].Usage.Typmod = 0
-				case "collation": source.Columns[1].Usage.Collation = sqltype.CollationRef{}
-				case "nullable": source.Columns[0].Nullable = true
-				case "known": source.Columns[0].NullabilityKnown = false
-				case "dimensions": source.Columns[6].DeclaredDimensions = 0
-				case "origin": source.Columns[0].OriginAttribute++
-				case "origin-table": source.Columns[0].OriginTable++
-				case "facts-missing": source.ColumnMeta.CatalogAttributes = nil
-				case "facts-truncated": source.ColumnMeta.CatalogAttributes = source.ColumnMeta.CatalogAttributes[:6]
-				case "facts-extra": source.ColumnMeta.CatalogAttributes = append(source.ColumnMeta.CatalogAttributes, source.ColumnMeta.CatalogAttributes[0])
-				case "facts-not-null": source.ColumnMeta.CatalogAttributes[5].NotNull = true
-				case "facts-nullable": source.ColumnMeta.CatalogAttributes[0].NotNull = false
-				case "facts-dimensions": source.ColumnMeta.CatalogAttributes[6].Dimensions = 0
-				case "facts-collation": source.ColumnMeta.CatalogAttributes[1].Collation = 0
+				case "width":
+					source.Columns = source.Columns[:6]
+				case "attributes":
+					source.Attributes = source.Attributes[:6]
+				case "attribute":
+					source.Attributes[0] = 2
+				case "name":
+					source.ObjectName = "wrong"
+				case "namespace":
+					source.ObjectNamespace.ObjectID++
+				case "virtual":
+					source.VirtualView = true
+				case "catalog-view":
+					source.CatalogView = true
+				case "kind":
+					source.RelationKind = catalog.TableRelation
+				case "column":
+					source.Columns[0].Name = "wrong"
+				case "generation":
+					source.Columns[0].Usage.Type, _ = foreign.CatalogRead().LookupType(sqltype.Oid)
+				case "typmod":
+					source.Columns[0].Usage.Typmod = 0
+				case "collation":
+					source.Columns[1].Usage.Collation = sqltype.CollationRef{}
+				case "nullable":
+					source.Columns[0].Nullable = true
+				case "known":
+					source.Columns[0].NullabilityKnown = false
+				case "dimensions":
+					source.Columns[6].DeclaredDimensions = 0
+				case "origin":
+					source.Columns[0].OriginAttribute++
+				case "origin-table":
+					source.Columns[0].OriginTable++
+				case "facts-missing":
+					source.ColumnMeta.CatalogAttributes = nil
+				case "facts-truncated":
+					source.ColumnMeta.CatalogAttributes = source.ColumnMeta.CatalogAttributes[:6]
+				case "facts-extra":
+					source.ColumnMeta.CatalogAttributes = append(source.ColumnMeta.CatalogAttributes, source.ColumnMeta.CatalogAttributes[0])
+				case "facts-not-null":
+					source.ColumnMeta.CatalogAttributes[5].NotNull = true
+				case "facts-nullable":
+					source.ColumnMeta.CatalogAttributes[0].NotNull = false
+				case "facts-dimensions":
+					source.ColumnMeta.CatalogAttributes[6].Dimensions = 0
+				case "facts-collation":
+					source.ColumnMeta.CatalogAttributes[1].Collation = 0
 				}
 				next.SetDescriptor(source.Address(), &source)
 				reject(pgfdwInput(t, f, next))
@@ -216,14 +247,22 @@ func TestPGForeignDataWrapperAuthority(t *testing.T) {
 			wrapper := *f.wrapper
 			wrapper.ACL.Entries = slices.Clone(wrapper.ACL.Entries)
 			switch kind {
-			case "owner": wrapper.Owner = f.f.e.RoleStore.Domain.Principal(99999)
-			case "grantor": wrapper.ACL.Entries[0].Grantor = foreign.RoleStore.Domain.Principal(10)
-			case "grantee": wrapper.ACL.Entries[0].Grantee.Role = foreign.RoleStore.Domain.Principal(10)
-			case "privilege": wrapper.ACL.Entries[0].Privileges = authorization.SelectPrivilege
-			case "procedure": wrapper.Handler = ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 99999}
-			case "revision": wrapper.ObjectRevision = 0
-			case "missing-name": state.UnbindName(catalog.DescriptorNameKey(&wrapper))
-			case "wrong-name": state.BindName(catalog.DescriptorNameKey(&wrapper), ids.ObjectAddress{ClassID: ids.ForeignWrapperClassID, ObjectID: 99999})
+			case "owner":
+				wrapper.Owner = f.f.e.RoleStore.Domain.Principal(99999)
+			case "grantor":
+				wrapper.ACL.Entries[0].Grantor = foreign.RoleStore.Domain.Principal(10)
+			case "grantee":
+				wrapper.ACL.Entries[0].Grantee.Role = foreign.RoleStore.Domain.Principal(10)
+			case "privilege":
+				wrapper.ACL.Entries[0].Privileges = authorization.SelectPrivilege
+			case "procedure":
+				wrapper.Handler = ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 99999}
+			case "revision":
+				wrapper.ObjectRevision = 0
+			case "missing-name":
+				state.UnbindName(catalog.DescriptorNameKey(&wrapper))
+			case "wrong-name":
+				state.BindName(catalog.DescriptorNameKey(&wrapper), ids.ObjectAddress{ClassID: ids.ForeignWrapperClassID, ObjectID: 99999})
 			}
 			state.SetDescriptor(wrapper.Address(), &wrapper)
 			reject(pgfdwInput(t, f, state))
@@ -303,7 +342,6 @@ func TestPGForeignDataWrapperOwnership(t *testing.T) {
 	}
 }
 
-
 type wrappersFixture struct {
 	f       defaultUnitFixture
 	state   *catalog.State
@@ -316,7 +354,7 @@ func (f wrappersFixture) input(t *testing.T, state *catalog.State, actor authori
 	auth := dtpUnitAuthority(t, f.f, view)
 	auth.State.CurrentUser = actor
 	source := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: infoForeignDataWrappersOID})
-	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, Owner: view.Owner(), Ref: view.Owner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "captured_database"})}
+	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, CatalogOwner: view.CatalogOwner(), Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "captured_database"})}
 }
 
 func newWrappersFixture(t *testing.T) wrappersFixture {

@@ -22,7 +22,7 @@ type PublicationTableFact struct {
 
 func validatePublicationSource(in Input, oid ids.OID) error {
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid}
-	if in.Context == nil || in.Owner == nil || in.Catalog.Owner() != in.Owner || !RegisteredSource(in.Catalog, in.Source) || in.Source.Address() != address || in.Ref.Domain() != in.Owner.Domain || in.Ref.Epoch != in.Catalog.Epoch() || in.Ref.Address != address || !in.Roles.BelongsTo(in.Owner.Principals) || in.Runtime == nil {
+	if in.Context == nil || in.CatalogOwner == nil || in.Catalog.CatalogOwner() != in.CatalogOwner || !RegisteredSource(in.Catalog, in.Source) || in.Source.Address() != address || in.Ref.Domain() != in.CatalogOwner.Domain || in.Ref.Epoch != in.Catalog.Epoch() || in.Ref.Address != address || !in.Roles.BelongsTo(in.CatalogOwner.Principals) || in.Runtime == nil {
 		return fmt.Errorf("stuntgres: invalid publication membership source")
 	}
 	if err := in.Context.Err(); err != nil {

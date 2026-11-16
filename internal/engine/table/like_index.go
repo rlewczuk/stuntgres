@@ -82,7 +82,7 @@ func StageLikeIndexes(h Host, auth ddl.Authority, destination *catalog.Relation,
 					return err
 				}
 				derived := &catalog.DerivedIndexKey{Definition: node, Execution: execution, Attributes: destination.Attributes}
-				if _, err := (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{Owner: view.Owner, Roles: view.Roles}, Owner: destination, Dependencies: &derived.Dependencies}).SQL(h.Context(), view.Catalog, node); err != nil {
+				if _, err := (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles}, Owner: destination, Dependencies: &derived.Dependencies}).SQL(h.Context(), view.Catalog, node); err != nil {
 					return err
 				}
 				key.Derived = derived
@@ -99,7 +99,7 @@ func StageLikeIndexes(h Host, auth ddl.Authority, destination *catalog.Relation,
 				predicate := &catalog.IndexPredicate{Definition: node, Execution: execution, Attributes: destination.Attributes}
 				// The analyzed tree retains external dependencies even when the
 				// execution tree has folded their containing arm away.
-				if _, err := (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{Owner: view.Owner, Roles: view.Roles}, Owner: destination, Dependencies: &predicate.Dependencies}).SQL(h.Context(), view.Catalog, node); err != nil {
+				if _, err := (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles}, Owner: destination, Dependencies: &predicate.Dependencies}).SQL(h.Context(), view.Catalog, node); err != nil {
 					return err
 				}
 				definition.Predicate = predicate

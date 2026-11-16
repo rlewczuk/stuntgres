@@ -101,7 +101,7 @@ func TestHstoreComparisonPreparedOwnership(t *testing.T) {
 				expression := binding.Resource.Root.Expressions[0]
 				if tc.operator != 0 {
 					selected, ok := expression.(plan.SelectedOperatorExpr)
-					if !ok || selected.Operator == nil || selected.Ref.Address != installation.Members[tc.operator] || selected.Ref.Domain() != view.Owner().Domain || selected.Ref.Epoch != view.Epoch() || selected.Operator.Address() != selected.Ref.Address || selected.Operator.Function != procedure.Address().ObjectID || selected.RoutineReference != nil {
+					if !ok || selected.Operator == nil || selected.Ref.Address != installation.Members[tc.operator] || selected.Ref.Domain() != view.CatalogOwner().Domain || selected.Ref.Epoch != view.Epoch() || selected.Operator.Address() != selected.Ref.Address || selected.Operator.Function != procedure.Address().ObjectID || selected.RoutineReference != nil {
 						t.Fatal("accepted prefix graph lost operator identity or duplicated callable admission")
 					}
 					analysis := binding.Entry.Description.Analysis
@@ -111,7 +111,7 @@ func TestHstoreComparisonPreparedOwnership(t *testing.T) {
 					operatorDependency, backingDependency := false, false
 					for _, dependency := range analysis.Dependencies {
 						operatorDependency = operatorDependency || dependency.Ref == selected.Ref && dependency.Revision == selected.Operator.Revision()
-						backingDependency = backingDependency || dependency.Ref.Address == procedure.Address() && dependency.Ref.Domain() == view.Owner().Domain && dependency.Ref.Epoch == view.Epoch() && dependency.Revision == procedure.Revision()
+						backingDependency = backingDependency || dependency.Ref.Address == procedure.Address() && dependency.Ref.Domain() == view.CatalogOwner().Domain && dependency.Ref.Epoch == view.Epoch() && dependency.Revision == procedure.Revision()
 					}
 					if !operatorDependency || !backingDependency {
 						t.Fatal("prefix analysis omitted exact operator/backing authority")

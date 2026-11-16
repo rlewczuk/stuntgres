@@ -44,7 +44,7 @@ func OwnerMetadata(view catalog.Read, roles authorization.Read, ext *catalog.Ext
 	if ext == nil || !ext.Installation.Valid() {
 		return "", InvalidProviderDescriptor()
 	}
-	if view.Owner() == nil {
+	if view.CatalogOwner() == nil {
 		return "", InvalidProviderDescriptor()
 	}
 	if err := ValidateCurrentInstallation(view, ext, ext.Installation.Implementation); err != nil {

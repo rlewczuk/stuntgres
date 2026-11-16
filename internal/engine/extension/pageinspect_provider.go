@@ -59,7 +59,7 @@ var PageinspectMembers = [...]pageinspectMember{
 }
 
 func (p *PageinspectProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
-	if p != StockPageinspect || v.Owner() == nil || !currentManifest(v, ext) || ext.Name() != "pageinspect" || ext.Version != "1.13" || len(ext.Members) != len(PageinspectMembers) {
+	if p != StockPageinspect || v.CatalogOwner() == nil || !currentManifest(v, ext) || ext.Name() != "pageinspect" || ext.Version != "1.13" || len(ext.Members) != len(PageinspectMembers) {
 		return fmt.Errorf("stuntgres: invalid pageinspect manifest")
 	}
 	for _, address := range ext.Members {
@@ -81,7 +81,7 @@ func (p *PageinspectProvider) ValidateProcedure(v catalog.Read, proc *catalog.Pr
 }
 func ValidatePageinspectIdentity(v catalog.Read, proc *catalog.Procedure, ref ids.ObjectRef) error {
 	actual, ok := v.Procedure(ref.Address)
-	if v.Owner() == nil || !ok || proc == nil || actual != proc || ref.Domain() != v.Owner().Domain || ref.Epoch != v.Epoch() || PageinspectProviderOf(proc) != StockPageinspect {
+	if v.CatalogOwner() == nil || !ok || proc == nil || actual != proc || ref.Domain() != v.CatalogOwner().Domain || ref.Epoch != v.Epoch() || PageinspectProviderOf(proc) != StockPageinspect {
 		return fmt.Errorf("stuntgres: invalid stored pageinspect identity")
 	}
 	return StockPageinspect.ValidateProcedure(v, proc)

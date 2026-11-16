@@ -23,7 +23,7 @@ func (p *PgcryptoProvider) validateRecipe(v catalog.Read, ext *catalog.Extension
 	if !currentManifest(v, ext) {
 		return invalid()
 	}
-	if v.Owner() == nil || p != StockPgcrypto || ext.Name() != "pgcrypto" || ext.Version != p.control.Version || len(ext.Members) != len(functions.PgcryptoMembers) {
+	if v.CatalogOwner() == nil || p != StockPgcrypto || ext.Name() != "pgcrypto" || ext.Version != p.control.Version || len(ext.Members) != len(functions.PgcryptoMembers) {
 		return invalid()
 	}
 	for _, address := range ext.Members {
@@ -44,7 +44,7 @@ func (p *PgcryptoProvider) ValidateProcedure(v catalog.Read, proc *catalog.Proce
 
 func ValidatePgpArmorHeadersIdentity(v catalog.Read, proc *catalog.Procedure, ref ids.ObjectRef) error {
 	actual, ok := v.Procedure(ref.Address)
-	if v.Owner() == nil || !ok || proc == nil || actual != proc || ref.Domain() != v.Owner().Domain || ref.Epoch != v.Epoch() || PgcryptoProviderOf(proc) != StockPgcrypto {
+	if v.CatalogOwner() == nil || !ok || proc == nil || actual != proc || ref.Domain() != v.CatalogOwner().Domain || ref.Epoch != v.Epoch() || PgcryptoProviderOf(proc) != StockPgcrypto {
 		return fmt.Errorf("stuntgres: invalid stored pgp_armor_headers identity")
 	}
 	symbol, err := ProcedureSymbol(v, proc)

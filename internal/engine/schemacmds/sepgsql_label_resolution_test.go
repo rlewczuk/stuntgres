@@ -69,7 +69,7 @@ func sepgsqlResolutionTargets(e *core.Engine) []struct {
 	}{
 		{"PUBLICATION resolution_pub", view.NameAddress(ids.NameKey{ClassID: ids.PublicationClassID, Name: "resolution_pub"})},
 		{"EVENT TRIGGER resolution_evt", view.NameAddress(ids.NameKey{ClassID: ids.EventTriggerClassID, Name: "resolution_evt"})},
-		{"SUBSCRIPTION resolution_sub", view.NameAddress(catalog.SubscriptionNameKey(view.Owner().DatabaseAddress(), "resolution_sub"))},
+		{"SUBSCRIPTION resolution_sub", view.NameAddress(catalog.SubscriptionNameKey(view.CatalogOwner().DatabaseAddress(), "resolution_sub"))},
 		{"LARGE OBJECT 921851", ids.ObjectAddress{ClassID: ids.LargeObjectClassID, ObjectID: 921851}},
 		{"TYPE resolution_type", view.NameAddress(ids.NameKey{ClassID: ids.TypeClassID, Namespace: view.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: "public"}), Name: "resolution_type"})},
 		{"DOMAIN resolution_domain", view.NameAddress(ids.NameKey{ClassID: ids.TypeClassID, Namespace: view.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: "public"}), Name: "resolution_domain"})},
@@ -280,7 +280,7 @@ func sepgsqlResolutionCapture(t *testing.T, e *core.Engine, address ids.ObjectAd
 			t.Fatal("composed object capture changed identity, mode, ownership or wait", record)
 		}
 		source := e.CatalogRead().MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.LocksOID})
-		rows, err := pgcatalog.LockRows(t.Context(), source, uint32(e.CatalogRead().Owner().DatabaseAddress().ObjectID), []lock.Record{record}, nil)
+		rows, err := pgcatalog.LockRows(t.Context(), source, uint32(e.CatalogRead().CatalogOwner().DatabaseAddress().ObjectID), []lock.Record{record}, nil)
 		if err != nil || len(rows) != 1 {
 			t.Fatal("actual object record failed public projection", rows, err)
 		}
@@ -295,7 +295,7 @@ func sepgsqlResolutionCapture(t *testing.T, e *core.Engine, address ids.ObjectAd
 		publicMode, _ := row[12].Text()
 		granted, _ := row[13].Boolean()
 		fastpath, _ := row[14].Boolean()
-		wantDatabase := uint32(e.CatalogRead().Owner().DatabaseAddress().ObjectID)
+		wantDatabase := uint32(e.CatalogRead().CatalogOwner().DatabaseAddress().ObjectID)
 		if shared {
 			wantDatabase = 0
 		}

@@ -86,10 +86,10 @@ func ValidateBloomClassBindings(v catalog.Read, c *catalog.OperatorClass) error 
 		v.Get(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: hash}),
 		v.Get(ids.ObjectAddress{ClassID: ids.OperatorClassID, ObjectID: equality}),
 	} {
-		if d == nil || v.Owner() == nil {
+		if d == nil || v.CatalogOwner() == nil {
 			return invalid()
 		}
-		provider := v.Owner().Provider(d.Address().ClassID)
+		provider := v.CatalogOwner().Provider(d.Address().ClassID)
 		if provider == nil {
 			return invalid()
 		}

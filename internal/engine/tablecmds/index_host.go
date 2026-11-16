@@ -33,7 +33,7 @@ func (h TableHost) RemoveInternalObject(ref ids.ObjectRef, namespace bool) error
 
 func (h TableHost) ACLOutput(view catalog.Read) regobj.ACLItemOutput {
 	owner := &h.E.Catalog.Owner
-	return regobj.ACLItemOutput{Owner: owner, Roles: h.E.RoleStore.Read(owner, view, h.E.OperationRolesLocked(h.Op))}
+	return regobj.ACLItemOutput{CatalogOwner: owner, Roles: h.E.RoleStore.Read(owner, view, h.E.OperationRolesLocked(h.Op))}
 }
 
 func (h TableHost) DefinitionReader() catalog.DefinitionReader {

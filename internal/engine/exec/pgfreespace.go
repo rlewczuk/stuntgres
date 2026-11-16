@@ -398,7 +398,7 @@ func (c *Context) AdvancePgFreespace(n plan.InstalledPgFreespaceExpr, ctx contex
 		scalarToken.Leave()
 		return value, false, err
 	}
-	call.Ref = auth.Catalog.Owner().Domain.Ref(auth.Catalog.Epoch(), scalar.Address())
+	call.Ref = auth.Catalog.CatalogOwner().Domain.Ref(auth.Catalog.Epoch(), scalar.Address())
 	// Contrib validates the selected scalar's formal types, not caller children.
 	state.formals[1].Value = block
 	call.Args = state.operands[:]

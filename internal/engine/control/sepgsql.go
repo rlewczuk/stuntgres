@@ -96,8 +96,8 @@ func ValidateSepgsqlRequirement(requirement *SepgsqlRequirement, policy *sepgsql
 }
 
 func CaptureSepgsqlRequirement(ctx context.Context, view catalog.Read) (SepgsqlRequirement, error) {
-	policy := view.Owner().Sepgsql
-	out := SepgsqlRequirement{ID: policy.ID(), Version: policy.Version(), Database: view.MustDatabase(view.Owner().DatabaseAddress()).Name()}
+	policy := view.CatalogOwner().Sepgsql
+	out := SepgsqlRequirement{ID: policy.ID(), Version: policy.Version(), Database: view.MustDatabase(view.CatalogOwner().DatabaseAddress()).Name()}
 	if err := catalog.ValidateSecurityLabels(view); err != nil {
 		return out, err
 	}
@@ -130,7 +130,7 @@ func CaptureSepgsqlRequirement(ctx context.Context, view catalog.Read) (SepgsqlR
 }
 func emitDumpSepgsql(ctx context.Context, s *dumpScript, w *dumpWriter) error {
 	view := s.OriginalCatalog
-	policy := view.Owner().Sepgsql
+	policy := view.CatalogOwner().Sepgsql
 	if policy == nil {
 		return nil
 	}
@@ -150,7 +150,7 @@ func emitDumpSepgsql(ctx context.Context, s *dumpScript, w *dumpWriter) error {
 		address.SubID = 0
 		// Like pg_dump's dumpDatabase, serialize only the selected database's
 		// shared label. Peer associations remain destination-owned on replay.
-		if address.ClassID == ids.DatabaseClassID && address != view.Owner().DatabaseAddress() {
+		if address.ClassID == ids.DatabaseClassID && address != view.CatalogOwner().DatabaseAddress() {
 			continue
 		}
 		d := view.Get(address)

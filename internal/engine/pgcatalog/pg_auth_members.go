@@ -18,11 +18,11 @@ func capturePGAuthMembers(in Input) ([][]sqltype.Value, error) {
 	}
 	view, source := in.Catalog, in.Source
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: AuthMembersOID}
-	if in.Owner == nil || view.Owner() != in.Owner || view.State() == nil || source == nil ||
+	if in.CatalogOwner == nil || view.CatalogOwner() != in.CatalogOwner || view.State() == nil || source == nil ||
 		source.Address() != address || source.RelationKind != catalog.CatalogRelation ||
-		in.Ref.Domain() != in.Owner.Domain || in.Ref.Epoch != view.Epoch() ||
+		in.Ref.Domain() != in.CatalogOwner.Domain || in.Ref.Epoch != view.Epoch() ||
 		in.Ref.Address != address || view.Get(address) != source ||
-		!in.Roles.BelongsTo(in.Owner.Principals) {
+		!in.Roles.BelongsTo(in.CatalogOwner.Principals) {
 		return nil, fmt.Errorf("stuntgres: foreign membership source authority")
 	}
 	names := [...]string{"oid", "roleid", "member", "grantor", "admin_option", "inherit_option", "set_option"}

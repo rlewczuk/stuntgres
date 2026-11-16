@@ -21,7 +21,7 @@ import (
 func hbaInput(e *core.Engine) pgcatalog.Input {
 	view := e.CatalogRead()
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.HBAFileRulesOID}
-	return pgcatalog.Input{Context: context.Background(), Catalog: view, Source: view.MustRelation(address), Ref: e.Catalog.Domain.Ref(view.Epoch(), address), Owner: view.Owner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{}), HBARules: e.HBARules.Capture()}
+	return pgcatalog.Input{Context: context.Background(), Catalog: view, Source: view.MustRelation(address), Ref: e.Catalog.Domain.Ref(view.Epoch(), address), CatalogOwner: view.CatalogOwner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{}), HBARules: e.HBARules.Capture()}
 }
 func TestPGHBAFileRulesCapture(t *testing.T) {
 	e := engine.New()
@@ -98,7 +98,7 @@ func TestPGHBAFileRulesCapture(t *testing.T) {
 		}
 	}
 	foreign := engine.New()
-	for _, change := range []func(*pgcatalog.Input){func(i *pgcatalog.Input) { i.Source = nil }, func(i *pgcatalog.Input) { i.Owner = nil }, func(i *pgcatalog.Input) { i.Owner = foreign.CatalogRead().Owner() }, func(i *pgcatalog.Input) { i.Catalog = foreign.CatalogRead() }, func(i *pgcatalog.Input) { i.Runtime = nil }, func(i *pgcatalog.Input) { i.Ref = ids.ObjectRef{} }, func(i *pgcatalog.Input) { i.Ref.Epoch++ }, func(i *pgcatalog.Input) { r := *i.Source; i.Source = &r }} {
+	for _, change := range []func(*pgcatalog.Input){func(i *pgcatalog.Input) { i.Source = nil }, func(i *pgcatalog.Input) { i.CatalogOwner = nil }, func(i *pgcatalog.Input) { i.CatalogOwner = foreign.CatalogRead().CatalogOwner() }, func(i *pgcatalog.Input) { i.Catalog = foreign.CatalogRead() }, func(i *pgcatalog.Input) { i.Runtime = nil }, func(i *pgcatalog.Input) { i.Ref = ids.ObjectRef{} }, func(i *pgcatalog.Input) { i.Ref.Epoch++ }, func(i *pgcatalog.Input) { r := *i.Source; i.Source = &r }} {
 		bad := in
 		change(&bad)
 		reject(bad)

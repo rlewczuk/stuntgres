@@ -22,8 +22,8 @@ func TestStatisticsViewsSourceAdmission(t *testing.T) {
 			in = statisticsViewsInput(in, oid)
 			produce, _ := pgcatalog.ProducerFor(oid)
 			for _, mutate := range []func(*pgcatalog.Input){
-				func(in *pgcatalog.Input) { in.Owner = nil },
-				func(in *pgcatalog.Input) { in.Owner = foreign.CatalogRead().Owner() },
+				func(in *pgcatalog.Input) { in.CatalogOwner = nil },
+				func(in *pgcatalog.Input) { in.CatalogOwner = foreign.CatalogRead().CatalogOwner() },
 				func(in *pgcatalog.Input) { in.Roles = authorization.Read{} },
 				func(in *pgcatalog.Input) { in.Roles = foreign.Roles() },
 				func(in *pgcatalog.Input) { in.Catalog = foreign.CatalogRead() },

@@ -16,7 +16,7 @@ func collectReplicationOriginDump(_ context.Context, c *dumpCollection, _ ids.Ob
 	if err := (catalog.ReplicationOriginProvider{}).Validate(c.Catalog, d); err != nil {
 		return err
 	}
-	if subscription, ok := c.Catalog.Get(d.Subscription).(*catalog.Subscription); ok && subscription.Database != c.Catalog.Owner().DatabaseAddress() {
+	if subscription, ok := c.Catalog.Get(d.Subscription).(*catalog.Subscription); ok && subscription.Database != c.Catalog.CatalogOwner().DatabaseAddress() {
 		return nil
 	}
 	c.ReplicationOrigins = append(c.ReplicationOrigins, d)
@@ -27,7 +27,7 @@ func emitDumpReplicationOrigins(ctx context.Context, s *dumpScript, w *dumpWrite
 	ownerSet := false
 	emit := func(sql string) error {
 		if !ownerSet {
-			bootstrap, err := s.OriginalRoles.Descriptor(s.OriginalCatalog.Owner().Principals.Principal(10))
+			bootstrap, err := s.OriginalRoles.Descriptor(s.OriginalCatalog.CatalogOwner().Principals.Principal(10))
 			if err != nil {
 				return err
 			}

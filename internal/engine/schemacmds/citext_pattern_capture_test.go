@@ -24,7 +24,7 @@ func TestCitextPatternStoredIdentity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		n := plan.CitextPatternExpr{Info: expr.Info{Usage: result.Usage(), RoutineReference: p}, Ref: view.Owner().Domain.Ref(view.Epoch(), p.Address()), Args: [2]expr.Expr{literal, literal}, Pattern: comparison, Text: text.Usage(), Kind: uint8(kind), Namespace: "public", Collation: base.SQLType.Usage().Collation}
+		n := plan.CitextPatternExpr{Info: expr.Info{Usage: result.Usage(), RoutineReference: p}, Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), p.Address()), Args: [2]expr.Expr{literal, literal}, Pattern: comparison, Text: text.Usage(), Kind: uint8(kind), Namespace: "public", Collation: base.SQLType.Usage().Collation}
 		if _, err := (stored.ScalarRenderer{}).SQL(context.Background(), view, n); err != nil {
 			t.Fatal(err)
 		}
@@ -68,7 +68,7 @@ func TestCitextPatternRebuild(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			n := plan.CitextPatternExpr{Info: expr.Info{Usage: result.Usage(), RoutineReference: p}, Ref: view.Owner().Domain.Ref(view.Epoch(), p.Address()), Args: args, Pattern: provider, Text: text.Usage(), Kind: kind, Namespace: "public", Collation: base.SQLType.Usage().Collation}
+			n := plan.CitextPatternExpr{Info: expr.Info{Usage: result.Usage(), RoutineReference: p}, Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), p.Address()), Args: args, Pattern: provider, Text: text.Usage(), Kind: kind, Namespace: "public", Collation: base.SQLType.Usage().Collation}
 			rebuilt, err := n.Rebuild(n.Info, n.Children())
 			if err != nil || !n.SameGroup(rebuilt, func(a, b expr.Expr) bool { return a == b }, false) {
 				t.Fatal(rebuilt, err)

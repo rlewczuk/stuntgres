@@ -25,7 +25,7 @@ func sqlSizingUnitInput(t *testing.T, f defaultUnitFixture, view catalog.Read) p
 	t.Helper()
 	auth := dtpUnitAuthority(t, f, view)
 	source := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.InfoSQLSizingOID})
-	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, Owner: view.Owner(), Ref: view.Owner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "unit_database"})}
+	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, CatalogOwner: view.CatalogOwner(), Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "unit_database"})}
 }
 
 func sqlSizingUnitRows(t *testing.T, in pgcatalog.Input) [][]sqltype.Value {
@@ -211,7 +211,7 @@ func TestInfoSQLSizingCapture(t *testing.T) {
 	produce, _ := pgcatalog.ProducerFor(pgcatalog.InfoSQLSizingOID)
 	foreign := engine.New()
 	for _, mutate := range []func(*pgcatalog.Input){
-		func(in *pgcatalog.Input) { in.Owner = &foreign.Catalog.Owner },
+		func(in *pgcatalog.Input) { in.CatalogOwner = &foreign.Catalog.Owner },
 		func(in *pgcatalog.Input) { in.Roles = foreign.Roles() },
 		func(in *pgcatalog.Input) { in.Catalog = foreign.CatalogRead() },
 		func(in *pgcatalog.Input) { in.Catalog = catalog.Read{} },

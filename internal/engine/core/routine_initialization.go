@@ -36,7 +36,7 @@ func (s *StatementScope) routineInitializationOriginLocked(auth AuthorizationVie
 		origin.epoch != e.Catalog.State.Epoch() || origin.policy == nil || origin.policy != e.Sepgsql ||
 		e.Import.Targets == nil || !OperationReplayOrZero(op).StagingEffects ||
 		auth.Sepgsql != (access.SepgsqlAuthority{}) || auth.Statement != s || auth.Session != op.Session ||
-		auth.Owner != &e.Catalog.Owner || auth.Catalog.Owner() != &e.Catalog.Owner ||
+		auth.CatalogOwner != &e.Catalog.Owner || auth.Catalog.CatalogOwner() != &e.Catalog.Owner ||
 		auth.Catalog.Domain() != e.Catalog.Domain || auth.Catalog.Epoch() != origin.epoch ||
 		auth.Catalog.State() == nil || ActiveScopeOfLease(op.Lease) != s {
 		return nil, fmt.Errorf("stuntgres: missing actual routine initialization policy")
@@ -333,7 +333,7 @@ func (h *statementHost) ValidateRoutineInitializationOwner(owner exec.RoutineIni
 	} else if e.Sepgsql == nil || auth.Sepgsql.Policy != e.Sepgsql {
 		return ids.ErrCatalogReplaced
 	}
-	if read.Owner() != auth.Catalog.Owner() || read.Domain() != auth.Catalog.Domain() || read.Epoch() != auth.Catalog.Epoch() || read.State() == nil {
+	if read.CatalogOwner() != auth.Catalog.CatalogOwner() || read.Domain() != auth.Catalog.Domain() || read.Epoch() != auth.Catalog.Epoch() || read.State() == nil {
 		return ids.ErrCatalogReplaced
 	}
 	return s.Op.Context().Err()
@@ -355,7 +355,7 @@ func (h *statementHost) SealRoutineInitialization(owner exec.RoutineInitializati
 		return exec.ClosedRoutineInitialization{}, err
 	}
 	// Import completion is serial SQL work, never a sealed worker MAC proof.
-	if e.Import.initializationOrigin != nil || read.Owner() != auth.Catalog.Owner() || read.Domain() != auth.Catalog.Domain() || read.Epoch() != auth.Catalog.Epoch() || e.Sepgsql == nil || e.Sepgsql.AnyTrustedTransitions() {
+	if e.Import.initializationOrigin != nil || read.CatalogOwner() != auth.Catalog.CatalogOwner() || read.Domain() != auth.Catalog.Domain() || read.Epoch() != auth.Catalog.Epoch() || e.Sepgsql == nil || e.Sepgsql.AnyTrustedTransitions() {
 		return exec.ClosedRoutineInitialization{}, ids.ErrCatalogReplaced
 	}
 	receipts := make([]exec.RoutineInitializationReceipt, 0, len(s.receipts.routineInitializations))
@@ -414,7 +414,7 @@ func validateDirectRoutineSource(auth AuthorizationView, site exec.DirectRoutine
 			return ids.ErrCatalogReplaced
 		}
 		for _, descriptor := range [2]catalog.Descriptor{member, family} {
-			provider := auth.Catalog.Owner().Provider(descriptor.Address().ClassID)
+			provider := auth.Catalog.CatalogOwner().Provider(descriptor.Address().ClassID)
 			if provider == nil {
 				return ids.ErrCatalogReplaced
 			}

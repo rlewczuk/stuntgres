@@ -159,7 +159,7 @@ func restoreObjectACL(e *core.Engine, op *session.Operation, raw *parser.Update)
 	if !repair.Owner {
 		*acl = authorization.ACLValue{Explicit: !repair.Absent}
 		if !repair.Absent {
-			output := regobj.ACLItemOutput{Owner: &e.Catalog.Owner, Roles: auth.Roles}
+			output := regobj.ACLItemOutput{CatalogOwner: &e.Catalog.Owner, Roles: auth.Roles}
 			mask := access.ClassPrivileges(next)
 			if repair.Column != "" {
 				mask = authorization.ColumnGrantPrivileges

@@ -14,7 +14,7 @@ import (
 // destination bootstrap inventory. No callback or source numeric OID is emitted.
 func (s *dumpScript) prepareHostReplay() error {
 	view := s.Catalog
-	if len(view.Owner().HostRuntimes) == 0 {
+	if len(view.CatalogOwner().HostRuntimes) == 0 {
 		return nil
 	}
 	var prefix []string
@@ -29,7 +29,7 @@ func (s *dumpScript) prepareHostReplay() error {
 	serial := 0
 	absences := hostroutine.PairAbsences{}
 	namespaces := make(map[string]bool)
-	for _, runtime := range view.Owner().HostRuntimes {
+	for _, runtime := range view.CatalogOwner().HostRuntimes {
 		definition := runtime.Definition()
 		namespaces[runtime.HandlerName().Schema] = true
 		for _, c := range definition.Conversions {

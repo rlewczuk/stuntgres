@@ -46,7 +46,7 @@ func TestSystemTimeProviderIdentity(t *testing.T) {
 		func(p *catalog.Procedure) { p.Display.Source = "system_time" },
 		func(p *catalog.Procedure) { p.Display.Binary = "$libdir/tsm_system_rows" },
 		func(p *catalog.Procedure) { p.Implementation = extension.StockSystemRows },
-		func(p *catalog.Procedure) { p.Owner = read.Owner().Principals.Principal(0) },
+		func(p *catalog.Procedure) { p.Owner = read.CatalogOwner().Principals.Principal(0) },
 		func(p *catalog.Procedure) { p.Strict = false },
 		func(p *catalog.Procedure) { p.Installed.Parallel = 's' },
 	} {

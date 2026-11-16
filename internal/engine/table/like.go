@@ -94,7 +94,7 @@ func StageLikeColumns(h Host, auth ddl.Authority, destination *catalog.Relation,
 						return err
 					}
 					definition := catalog.ColumnDefault{Expression: node}
-					if _, err := (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{Owner: view.Owner, Roles: view.Roles}, Provenance: in.Source, CapturedManifest: old.Dependencies, Dependencies: &definition.Dependencies, CommentSnapshot: &definition.CatalogSnapshot, CatalogAliasReferences: &definition.CatalogAliasReferences}).SQL(h.Context(), view.Catalog, node); err != nil {
+					if _, err := (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles}, Provenance: in.Source, CapturedManifest: old.Dependencies, Dependencies: &definition.Dependencies, CommentSnapshot: &definition.CatalogSnapshot, CatalogAliasReferences: &definition.CatalogAliasReferences}).SQL(h.Context(), view.Catalog, node); err != nil {
 						return err
 					}
 					// Validate the original published recipe first. Old callable
@@ -105,7 +105,7 @@ func StageLikeColumns(h Host, auth ddl.Authority, destination *catalog.Relation,
 							continue
 						}
 						sourceNamespace := view.Catalog.MustNamespace(in.Source.Namespace())
-						if temporary == (ids.SessionToken{}) || temporary != sourceNamespace.Temporary || temporary.Domain() != view.Owner.Domain {
+						if temporary == (ids.SessionToken{}) || temporary != sourceNamespace.Temporary || temporary.Domain() != view.CatalogOwner.Domain {
 							return fmt.Errorf("stuntgres: stale stored routine reference")
 						}
 					}
@@ -136,7 +136,7 @@ func StageLikeColumns(h Host, auth ddl.Authority, destination *catalog.Relation,
 						return err
 					}
 					definition := catalog.ColumnGeneration{Kind: old.Kind, Expression: node, Planned: planned}
-					if _, err := (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{Owner: view.Owner, Roles: view.Roles}, Owner: destination, Dependencies: &definition.Dependencies, CommentSnapshot: &definition.CatalogSnapshot}).SQL(h.Context(), view.Catalog, node); err != nil {
+					if _, err := (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles}, Owner: destination, Dependencies: &definition.Dependencies, CommentSnapshot: &definition.CatalogSnapshot}).SQL(h.Context(), view.Catalog, node); err != nil {
 						return err
 					}
 					if destination.ColumnMeta.Generations == nil {
@@ -191,7 +191,7 @@ func StageLikeChecks(h Host, auth ddl.Authority, destination *catalog.Relation, 
 			}
 			definition := catalog.CheckConstraint{Name: old.Name, NoInherit: old.NoInherit, NotEnforced: old.NotEnforced, NotValid: old.NotEnforced, Ordinal: ordinal, Expression: node}
 			var dependencies []ids.ObjectRef
-			if _, err := (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{Owner: view.Owner, Roles: view.Roles}, Owner: destination, Dependencies: &dependencies, CommentSnapshot: &definition.CommentSnapshot, VisibilitySnapshot: &definition.VisibilitySnapshot}).SQL(h.Context(), view.Catalog, node); err != nil {
+			if _, err := (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles}, Owner: destination, Dependencies: &dependencies, CommentSnapshot: &definition.CommentSnapshot, VisibilitySnapshot: &definition.VisibilitySnapshot}).SQL(h.Context(), view.Catalog, node); err != nil {
 				return err
 			}
 			for _, ref := range dependencies {

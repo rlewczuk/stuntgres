@@ -79,7 +79,7 @@ func TestIntarraySortOwnership(t *testing.T) {
 		identity := func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }
 		for i, node := range project.Expressions {
 			call := intarraySortOwnershipCall(t, node)
-			if call.Operation != sqltype.IntarraySortOperation(i%5) || call.Member != uint8(39+i%5) || call.Info.Occurrence == 0 || call.Ref.Domain() != view.Owner().Domain {
+			if call.Operation != sqltype.IntarraySortOperation(i%5) || call.Member != uint8(39+i%5) || call.Info.Occurrence == 0 || call.Ref.Domain() != view.CatalogOwner().Domain {
 				t.Fatal("selected occurrence/role lost")
 			}
 
@@ -190,7 +190,7 @@ func intarraySortStoredRemap(t *testing.T) {
 		if old == (ids.ObjectRef{}) {
 			return old
 		}
-		return tv.Owner().Domain.Ref(tv.Epoch(), address(old.Address))
+		return tv.CatalogOwner().Domain.Ref(tv.Epoch(), address(old.Address))
 	}
 	types := func(old *sqltype.Descriptor) *sqltype.Descriptor {
 		if old == nil {
@@ -203,10 +203,10 @@ func intarraySortStoredRemap(t *testing.T) {
 		return next
 	}
 	principal := func(old authorization.PrincipalRef) (authorization.PrincipalRef, error) {
-		if old != (authorization.PrincipalRef{}) && old != sv.Owner().Principals.Principal(old.ID()) {
+		if old != (authorization.PrincipalRef{}) && old != sv.CatalogOwner().Principals.Principal(old.ID()) {
 			return authorization.PrincipalRef{}, fmt.Errorf("foreign source principal")
 		}
-		return tv.Owner().Principals.Principal(old.ID()), nil
+		return tv.CatalogOwner().Principals.Principal(old.ID()), nil
 	}
 	principals := catalog.NewProcedureRemapper(catalog.PrincipalRemap{Principal: principal, SeededOwner: func(old authorization.PrincipalRef, _ bool) (authorization.PrincipalRef, error) {
 		return principal(old)
@@ -243,7 +243,7 @@ func intarraySortStoredRemap(t *testing.T) {
 		if err != nil || captured == old.RoutineReference || !exec.SameRoutineDeclaration(tv.MustProcedure(captured.Address()), captured) {
 			t.Fatal("remapped captured declaration", err)
 		}
-		if old.Ref.Domain() != sv.Owner().Domain || intarraySortOwnershipCall(t, bound.Expressions[i]).Formals != old.Formals {
+		if old.Ref.Domain() != sv.CatalogOwner().Domain || intarraySortOwnershipCall(t, bound.Expressions[i]).Formals != old.Formals {
 			t.Fatal("source changed")
 		}
 	}
@@ -313,7 +313,7 @@ func intarraySortStoredRemap(t *testing.T) {
 			if next == (ids.ObjectRef{}) {
 				return next
 			}
-			return sv.Owner().Domain.Ref(next.Epoch, next.Address)
+			return sv.CatalogOwner().Domain.Ref(next.Epoch, next.Address)
 		}
 		if _, err := bad.Nested(input); err == nil {
 			t.Fatal("foreign reference domain admitted")

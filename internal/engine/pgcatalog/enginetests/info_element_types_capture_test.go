@@ -21,7 +21,7 @@ func TestInfoElementTypesCapture(t *testing.T) {
 	produce, _ := pgcatalog.ProducerFor(pgcatalog.InfoElementTypesOID)
 	foreign := engine.New()
 	for _, mutate := range []func(*pgcatalog.Input){
-		func(in *pgcatalog.Input) { in.Owner = &foreign.Catalog.Owner },
+		func(in *pgcatalog.Input) { in.CatalogOwner = &foreign.Catalog.Owner },
 		func(in *pgcatalog.Input) { in.Catalog = foreign.CatalogRead() },
 		func(in *pgcatalog.Input) { in.Roles = foreign.Roles() },
 		func(in *pgcatalog.Input) { in.Ref.Epoch++ },
@@ -42,7 +42,7 @@ func TestInfoElementTypesCapture(t *testing.T) {
 		},
 		func(in *pgcatalog.Input) {
 			r := core.CatalogRuntimeFieldsOf(in.Runtime)
-			r.Auth.State.CurrentUser = in.Owner.Principals.Principal(99999)
+			r.Auth.State.CurrentUser = in.CatalogOwner.Principals.Principal(99999)
 			in.Runtime = core.NewCatalogRuntime(r)
 		},
 	} {

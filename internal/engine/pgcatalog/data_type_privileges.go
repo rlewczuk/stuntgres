@@ -35,7 +35,7 @@ func captureDataTypePrivileges(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.ValidateCapture(view, in.Roles, ref, source, DataTypePrivilegesOID); err != nil {
 		return nil, err
 	}
-	if in.Owner == nil || in.Owner != view.Owner() || source == nil || !source.VirtualView || len(source.Columns) != 5 || len(source.Attributes) != 5 {
+	if in.CatalogOwner == nil || in.CatalogOwner != view.CatalogOwner() || source == nil || !source.VirtualView || len(source.Columns) != 5 || len(source.Attributes) != 5 {
 		return nil, fmt.Errorf("stuntgres: invalid data type privileges source")
 	}
 	for i, expected := range dataTypePrivilegesColumns {

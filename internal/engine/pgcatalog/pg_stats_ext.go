@@ -18,7 +18,7 @@ func capturePGStatsExtended(in Input) ([][]sqltype.Value, error) {
 	if err := in.Context.Err(); err != nil {
 		return nil, err
 	}
-	if in.Owner == nil || in.Catalog.Owner() != in.Owner || !RegisteredSource(in.Catalog, in.Source) || in.Runtime == nil {
+	if in.CatalogOwner == nil || in.Catalog.CatalogOwner() != in.CatalogOwner || !RegisteredSource(in.Catalog, in.Source) || in.Runtime == nil {
 		return nil, fmt.Errorf("stuntgres: invalid extended statistics view source")
 	}
 	oid := in.Source.Address().ObjectID

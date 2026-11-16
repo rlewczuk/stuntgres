@@ -21,7 +21,7 @@ type tableOIDCatalogHost struct {
 }
 
 func (h tableOIDCatalogHost) CurrentCatalog() catalog.Read                         { return h.read }
-func (h tableOIDCatalogHost) CatalogOwner() *catalog.Owner                         { return h.read.Owner() }
+func (h tableOIDCatalogHost) CatalogOwner() *catalog.Owner                         { return h.read.CatalogOwner() }
 func (h tableOIDCatalogHost) BindingDefinition(Authority) catalog.DefinitionReader { return nil }
 
 func tableOIDBinder(t *testing.T) (*Binder, *QueryNamespace) {

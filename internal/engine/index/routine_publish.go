@@ -28,7 +28,7 @@ type RoutineRootInput struct {
 }
 
 type routineRootPins struct {
-	owner                  *catalog.Owner
+	catalogOwner           *catalog.Owner
 	epoch                  ids.CatalogEpoch
 	address, parentAddress ids.ObjectAddress
 	index, parent          catalog.Descriptor
@@ -54,7 +54,7 @@ func PreserveRoutineRoot(in RoutineRootInput) (RootCandidate, error) {
 	if err != nil {
 		return RootCandidate{}, err
 	}
-	if in.Target.State() == nil || in.Committed.State() == nil || source.Owner() != in.Target.Owner() || source.Owner() != in.Committed.Owner() || source.Epoch() != in.Target.Epoch() || source.Epoch() != in.Committed.Epoch() || in.Target.Get(in.Index.Address()) != in.Index || in.Rebuilds[in.Index.Address()] != nil {
+	if in.Target.State() == nil || in.Committed.State() == nil || source.CatalogOwner() != in.Target.CatalogOwner() || source.CatalogOwner() != in.Committed.CatalogOwner() || source.Epoch() != in.Target.Epoch() || source.Epoch() != in.Committed.Epoch() || in.Target.Get(in.Index.Address()) != in.Index || in.Rebuilds[in.Index.Address()] != nil {
 		return RootCandidate{}, ids.ErrCatalogReplaced
 	}
 	parent, ok := source.Relation(old.SQLIndex.Parent)
@@ -90,7 +90,7 @@ func PreserveRoutineRoot(in RoutineRootInput) (RootCandidate, error) {
 	}
 	if pins == nil {
 		store := in.CommittedStores[parent.Address()]
-		pins = &routineRootPins{owner: in.Committed.Owner(), epoch: in.Committed.Epoch(), address: old.Address(), parentAddress: parent.Address(), index: in.Committed.Get(old.Address()), parent: in.Committed.Get(parent.Address()), root: in.CommittedRoots[old.Address()], store: store}
+		pins = &routineRootPins{catalogOwner: in.Committed.CatalogOwner(), epoch: in.Committed.Epoch(), address: old.Address(), parentAddress: parent.Address(), index: in.Committed.Get(old.Address()), parent: in.Committed.Get(parent.Address()), root: in.CommittedRoots[old.Address()], store: store}
 		if store != nil {
 			pins.generation, pins.ends, pins.length = store.Generation, store.Ends, len(store.Versions)
 		}
@@ -144,7 +144,7 @@ func (c RootCandidate) routineSourceCurrent(view catalog.Read, roots map[ids.Obj
 		return false
 	}
 	p := receipt.pins
-	if view.Owner() != p.owner || view.Epoch() != p.epoch || view.Get(p.address) != p.index || view.Get(p.parentAddress) != p.parent || roots[p.address] != p.root || stores[p.parentAddress] != p.store {
+	if view.CatalogOwner() != p.catalogOwner || view.Epoch() != p.epoch || view.Get(p.address) != p.index || view.Get(p.parentAddress) != p.parent || roots[p.address] != p.root || stores[p.parentAddress] != p.store {
 		return false
 	}
 	return p.store == nil || p.store.Generation == p.generation && p.store.Ends == p.ends && len(p.store.Versions) == p.length

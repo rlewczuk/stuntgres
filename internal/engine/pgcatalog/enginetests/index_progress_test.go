@@ -38,7 +38,7 @@ func TestCreateIndexProgressTypedCapture(t *testing.T) {
 		t.Fatal(source)
 	}
 	runtime := &createIndexProjectionRuntime{}
-	input := pgcatalog.Input{Context: context.Background(), Catalog: view, Source: source, Ref: e.Catalog.Domain.Ref(view.Epoch(), address), Owner: view.Owner(), Runtime: runtime}
+	input := pgcatalog.Input{Context: context.Background(), Catalog: view, Source: source, Ref: e.Catalog.Domain.Ref(view.Epoch(), address), CatalogOwner: view.CatalogOwner(), Runtime: runtime}
 	produce, ok := pgcatalog.ProducerFor(pgcatalog.ProgressCreateIndexOID)
 	if !ok {
 		t.Fatal("missing producer")

@@ -18,7 +18,7 @@ func TestLargeObjectDescriptorAuthority(t *testing.T) {
 	d := &LargeObject{ObjectAddress: ids.ObjectAddress{ClassID: ids.LargeObjectClassID, ObjectID: relation.Address().ObjectID}, ObjectName: "901", ObjectRevision: 2, Owner: domain.Principal(10), Content: content}
 	state.SetDescriptor(d.Address(), d)
 	state.BindName(DescriptorNameKey(d), d.Address())
-	view := Read{owner: owner, state: state}
+	view := Read{catalogOwner: owner, state: state}
 	provider := LargeObjectProvider{}
 	if err := provider.Validate(view, d); err != nil {
 		t.Fatal(err)

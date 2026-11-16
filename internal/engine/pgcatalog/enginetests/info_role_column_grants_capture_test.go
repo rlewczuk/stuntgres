@@ -37,7 +37,7 @@ func TestInfoRoleColumnGrantsCaptureOwnership(t *testing.T) {
 	}
 	foreign := engine.New()
 	for _, mutate := range []func(*pgcatalog.Input){
-		func(in *pgcatalog.Input) { in.Owner = &foreign.Catalog.Owner },
+		func(in *pgcatalog.Input) { in.CatalogOwner = &foreign.Catalog.Owner },
 		func(in *pgcatalog.Input) { in.Catalog = foreign.CatalogRead() },
 		func(in *pgcatalog.Input) { in.Roles = foreign.Roles() },
 		func(in *pgcatalog.Input) { in.Ref.Epoch++ },

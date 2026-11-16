@@ -244,7 +244,7 @@ func ValidateUniqueRoot(ctx context.Context, parent, index *catalog.Relation, ro
 	if err != nil {
 		return err
 	}
-	if env != nil && view.Catalog.Owner().Sepgsql != nil && input.IndexSupport == nil {
+	if env != nil && view.Catalog.CatalogOwner().Sepgsql != nil && input.IndexSupport == nil {
 		return fmt.Errorf("stuntgres: missing unique validation support owner")
 	}
 	ordering.input = input
@@ -278,7 +278,7 @@ func validateUniquePair(ctx context.Context, parent, index *catalog.Relation, pr
 	if cmp == 0 {
 		allowed := env == nil // Trusted publication has no SQL principal.
 		if env != nil {
-			ref := view.Catalog.Owner().Domain.Ref(view.Catalog.Epoch(), parent.Address())
+			ref := view.Catalog.CatalogOwner().Domain.Ref(view.Catalog.Epoch(), parent.Address())
 			allowed, err = UniqueKeyDetailAllowed(*view, env, ref, d.Keys)
 			if err != nil {
 				return err

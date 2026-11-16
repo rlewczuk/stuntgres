@@ -134,7 +134,7 @@ func nativeBodyRoutineLifetime(c *Context, auth RoutineAccess, captured *catalog
 	if !auth.Live() || source.parent.Site.Reference.Domain() != auth.Catalog.Domain() || source.parent.Site.Reference.Epoch != auth.Catalog.Epoch() {
 		return ids.ObjectRef{}, true, ids.ErrCatalogReplaced
 	}
-	if auth.Owner.Sepgsql != nil {
+	if auth.CatalogOwner.Sepgsql != nil {
 		if !source.owner.Active() || c.RoutineInitialization != source.owner {
 			return invalid()
 		}
@@ -152,7 +152,7 @@ func nativeBodyRoutineLifetime(c *Context, auth RoutineAccess, captured *catalog
 	}
 	if source.aggregate != nil {
 		if source.parent.Owner != source.owner || c.RoutineInitialization != source.owner || source.parent.Site.Purpose != catalog.AggregateSupportDependency ||
-			source.read.Owner() != c.Catalog.Owner() || source.read.Domain() != c.Catalog.Domain() || source.read.Epoch() != c.Catalog.Epoch() || source.read.State() != c.Catalog.State() {
+			source.read.CatalogOwner() != c.Catalog.CatalogOwner() || source.read.Domain() != c.Catalog.Domain() || source.read.Epoch() != c.Catalog.Epoch() || source.read.State() != c.Catalog.State() {
 			return invalid()
 		}
 		if _, _, err := ValidateAggregateSupportMembership(auth.Catalog, auth.Roles, source.aggregate, outer); err != nil {

@@ -55,7 +55,7 @@ var pgTrgmOperators = [...]struct {
 }
 
 func (p *pgTrgmProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
-	if p != StockPgTrgm || v.Owner() == nil || !currentManifest(v, ext) || ext.Name() != "pg_trgm" || ext.Version != "1.6" || len(ext.Members) != PgTrgmMemberCount {
+	if p != StockPgTrgm || v.CatalogOwner() == nil || !currentManifest(v, ext) || ext.Name() != "pg_trgm" || ext.Version != "1.6" || len(ext.Members) != PgTrgmMemberCount {
 		return fmt.Errorf("stuntgres: invalid pg_trgm manifest")
 	}
 	for _, address := range ext.Members[:PgTrgmOperatorStart] {

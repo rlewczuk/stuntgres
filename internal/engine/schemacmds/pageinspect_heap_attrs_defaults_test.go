@@ -141,7 +141,7 @@ func TestPageinspectHeapAttrsStoredCheckStage(t *testing.T) {
 	call := bound.(plan.InstalledPageinspectExpr)
 	boolean := b.Type(sqltype.Bool).Usage()
 	left := plan.NullTestExpr{Info: expr.Info{Usage: boolean, Property: call.Properties()}, Child: call, Not: true}
-	ref := view.Owner().Domain.Ref(view.Epoch(), owner.Address())
+	ref := view.CatalogOwner().Domain.Ref(view.Epoch(), owner.Address())
 	ref.Address.SubID = owner.Attributes[0]
 	column := plan.ColumnExpr{Info: expr.Info{Usage: owner.Columns[0].Usage, Property: expr.Properties{RowDependent: true}}, Origin: ref, Scope: 1, Frame: 1, Slot: 0}
 	right := plan.NullTestExpr{Info: expr.Info{Usage: boolean, Property: column.Properties()}, Child: column, Not: true}

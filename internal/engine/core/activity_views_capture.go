@@ -19,7 +19,7 @@ func (e *Engine) captureActivityViewsAndUnlock(scope *StatementScope, ref ids.Ob
 	}
 	activity := source.Address().ObjectID == pgcatalog.StatActivityOID
 	live, activities := e.captureActivitiesLocked(scope, activity)
-	in := pgcatalog.Input{Context: scope.Op.Context(), Owner: &e.Catalog.Owner, Ref: ref, Source: source, Keep: keep, Catalog: auth.Catalog, Roles: auth.Roles, ActivityObserver: auth.State.CurrentUser, Activities: activities}
+	in := pgcatalog.Input{Context: scope.Op.Context(), CatalogOwner: &e.Catalog.Owner, Ref: ref, Source: source, Keep: keep, Catalog: auth.Catalog, Roles: auth.Roles, ActivityObserver: auth.State.CurrentUser, Activities: activities}
 	e.Mu.Unlock()
 	if activity {
 		e.overlayActivityWaits(live, activities)

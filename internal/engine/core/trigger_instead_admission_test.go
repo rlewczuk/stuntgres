@@ -93,7 +93,7 @@ func insteadUnitAdmit(t *testing.T, s *core.StatementScope, relation *catalog.Re
 
 func TestTriggerInsteadLogicalAdmission(t *testing.T) {
 	e, s, read, relation, _ := insteadUnitFixture(t, context.Background(), "BEGIN RETURN NEW; END")
-	ref := read.Owner().Domain.Ref(read.Epoch(), relation.Address())
+	ref := read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address())
 	integer, _ := read.LookupType(sqltype.Int4)
 	request := dml.BeforeRow{Relation: ref, Event: dml.BeforeInsert, New: []sqltype.Value{triggerUnitInt(t, integer, 1), triggerUnitInt(t, integer, 5)}, Instead: true}
 	if _, err := s.WriteHost().BeforeRow(request); err == nil {
@@ -156,7 +156,7 @@ func TestTriggerInsteadLogicalAdmission(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	_, canceled, canceledRead, logical, _ := insteadUnitFixture(t, ctx, "BEGIN RETURN NEW; END")
-	logicalRef := canceledRead.Owner().Domain.Ref(canceledRead.Epoch(), logical.Address())
+	logicalRef := canceledRead.CatalogOwner().Domain.Ref(canceledRead.Epoch(), logical.Address())
 	recipe := &view.Write{BaseRelation: logical, Ref: logicalRef, Instead: true}
 	cancel()
 	if err := core.ScopeAcquireViewWriteTarget(canceled, recipe); !errors.Is(err, context.Canceled) {
@@ -171,7 +171,7 @@ func TestTriggerInsteadLogicalAdmission(t *testing.T) {
 			}
 			t.Run(name, func(t *testing.T) {
 				e, s, read, base, routine := triggerUnitFixture(t, body)
-				baseRef := read.Owner().Domain.Ref(read.Epoch(), base.Address())
+				baseRef := read.CatalogOwner().Domain.Ref(read.Epoch(), base.Address())
 				integer, _ := read.LookupType(sqltype.Int4)
 				boolean, _ := read.LookupType(sqltype.Bool)
 				logical := *base
@@ -236,7 +236,7 @@ func TestTriggerInsteadLogicalAdmission(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				logicalRef := read.Owner().Domain.Ref(read.Epoch(), logical.Address())
+				logicalRef := read.CatalogOwner().Domain.Ref(read.Epoch(), logical.Address())
 				insteadUnitAdmit(t, s, &logical, logicalRef)
 				assertLogical := func() {
 					t.Helper()
@@ -281,7 +281,7 @@ func TestTriggerInsteadLogicalAdmission(t *testing.T) {
 	})
 	t.Run("automatic-outer-endpoint", func(t *testing.T) {
 		e, s, read, inner, _ := insteadUnitFixture(t, context.Background(), "BEGIN RETURN NEW; END")
-		innerRef := read.Owner().Domain.Ref(read.Epoch(), inner.Address())
+		innerRef := read.CatalogOwner().Domain.Ref(read.Epoch(), inner.Address())
 		outer := *inner
 		outer.ObjectAddress.ObjectID += 100
 		outer.ObjectName = "trigger_unit_outer"
@@ -306,7 +306,7 @@ func TestTriggerInsteadLogicalAdmission(t *testing.T) {
 		state.BindName(catalog.DescriptorNameKey(typ), typ.Address())
 		e.Catalog.PublishLocked(state)
 		e.Mu.Unlock()
-		ref := read.Owner().Domain.Ref(read.Epoch(), outer.Address())
+		ref := read.CatalogOwner().Domain.Ref(read.Epoch(), outer.Address())
 		statement := &parser.Insert{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "public"}, {Text: outer.Name()}}}}
 		if err := s.Gate(statement); err != nil {
 			t.Fatal(err)

@@ -237,13 +237,13 @@ func TestEventTriggerFrame(t *testing.T) {
 	foreign := engine.New().CatalogRead()
 	for name, mutate := range map[string]func(*catalog.EventTrigger){
 		"foreign_function": func(d *catalog.EventTrigger) {
-			d.Function = foreign.Owner().Domain.Ref(read.Epoch(), d.Function.Address)
+			d.Function = foreign.CatalogOwner().Domain.Ref(read.Epoch(), d.Function.Address)
 		},
 		"stale_function": func(d *catalog.EventTrigger) { d.Function.Epoch++ },
 		"missing_function": func(d *catalog.EventTrigger) {
-			d.Function = read.Owner().Domain.Ref(read.Epoch(), ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 999999})
+			d.Function = read.CatalogOwner().Domain.Ref(read.Epoch(), ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 999999})
 		},
-		"foreign_owner":     func(d *catalog.EventTrigger) { d.Owner = foreign.Owner().Principals.Principal(d.Owner.ID()) },
+		"foreign_owner":     func(d *catalog.EventTrigger) { d.Owner = foreign.CatalogOwner().Principals.Principal(d.Owner.ID()) },
 		"invalid_event":     func(d *catalog.EventTrigger) { d.Event = "login" },
 		"invalid_mode":      func(d *catalog.EventTrigger) { d.FiringMode = 'X' },
 		"zero_mode":         func(d *catalog.EventTrigger) { d.FiringMode = 0 },

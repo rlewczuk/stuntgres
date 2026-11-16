@@ -10,7 +10,7 @@ import (
 // identity, relkind and stable attributes must retain their registration facts.
 // Registration admits ACL planning, not writes or access to backing sources.
 func RegisteredSource(view catalog.Read, source *catalog.Relation) bool {
-	if source == nil || view.Owner() == nil || view.State() == nil || source.RelationKind != catalog.CatalogRelation || view.Get(source.Address()) != source || source.Revision() == 0 || view.NameAddress(catalog.DescriptorNameKey(source)) != source.Address() {
+	if source == nil || view.CatalogOwner() == nil || view.State() == nil || source.RelationKind != catalog.CatalogRelation || view.Get(source.Address()) != source || source.Revision() == 0 || view.NameAddress(catalog.DescriptorNameKey(source)) != source.Address() {
 		return false
 	}
 	for i := range Specs {

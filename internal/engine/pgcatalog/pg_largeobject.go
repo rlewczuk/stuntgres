@@ -31,7 +31,7 @@ func capturePGLargeObjectMetadata(in Input) ([][]sqltype.Value, error) {
 		if err != nil {
 			return nil, err
 		}
-		acl, err := ClassACL(in.Owner, in.Roles, in.Source.Columns[2].Usage.Type, d.ACL)
+		acl, err := ClassACL(in.CatalogOwner, in.Roles, in.Source.Columns[2].Usage.Type, d.ACL)
 		if err != nil {
 			return nil, err
 		}
@@ -47,11 +47,11 @@ func capturePGLargeObject(in Input) ([][]sqltype.Value, error) {
 	if err := in.Context.Err(); err != nil {
 		return nil, err
 	}
-	if in.Owner == nil || in.Catalog.Owner() != in.Owner || in.Catalog.State() == nil || in.Source == nil ||
+	if in.CatalogOwner == nil || in.Catalog.CatalogOwner() != in.CatalogOwner || in.Catalog.State() == nil || in.Source == nil ||
 		in.Source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 2613}) ||
-		in.Ref.Domain() != in.Owner.Domain || in.Ref.Epoch != in.Catalog.Epoch() ||
+		in.Ref.Domain() != in.CatalogOwner.Domain || in.Ref.Epoch != in.Catalog.Epoch() ||
 		in.Ref.Address != in.Source.Address() || in.Catalog.Get(in.Source.Address()) != in.Source ||
-		!in.Roles.BelongsTo(in.Owner.Principals) {
+		!in.Roles.BelongsTo(in.CatalogOwner.Principals) {
 		return nil, fmt.Errorf("stuntgres: foreign large object page source authority")
 	}
 	types := [...]sqltype.ID{sqltype.Oid, sqltype.Int4, sqltype.Bytea}

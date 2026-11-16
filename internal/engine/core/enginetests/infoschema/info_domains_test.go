@@ -36,7 +36,7 @@ func domainsUnitInput(t *testing.T, f dcUnitFixture, state *catalog.State, actor
 	t.Helper()
 	in := f.input(t, state, actor)
 	in.Source = in.Catalog.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.InfoDomainsOID})
-	in.Ref = in.Owner.Domain.Ref(in.Catalog.Epoch(), in.Source.Address())
+	in.Ref = in.CatalogOwner.Domain.Ref(in.Catalog.Epoch(), in.Source.Address())
 	var err error
 	in.TypeNamePath, err = core.ReferencePath(core.CatalogRuntimeFieldsOf(in.Runtime).Auth)
 	if err != nil {
@@ -179,7 +179,7 @@ func TestInfoDomainsCapture(t *testing.T) {
 	// dependency manifest, even when the value itself is a plain integer.
 	d.DomainDefault = &catalog.ColumnDefault{
 		Expression:   plan.LiteralExpr{Info: expr.Info{Usage: integer.Usage()}, Value: value},
-		Dependencies: []ids.ObjectRef{old.Owner.Domain.Ref(old.Catalog.Epoch(), ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(sqltype.Int4)})},
+		Dependencies: []ids.ObjectRef{old.CatalogOwner.Domain.Ref(old.Catalog.Epoch(), ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(sqltype.Int4)})},
 	}
 	d.DomainDefaultOwn, d.DomainDefaultText = true, "11"
 	d.Owner = f.f.reader
@@ -211,7 +211,7 @@ func TestInfoDomainsCapture(t *testing.T) {
 	}
 	produce, _ := pgcatalog.ProducerFor(pgcatalog.InfoDomainsOID)
 	for _, mutate := range []func(*pgcatalog.Input){
-		func(in *pgcatalog.Input) { in.Owner = &engine.New().Catalog.Owner },
+		func(in *pgcatalog.Input) { in.CatalogOwner = &engine.New().Catalog.Owner },
 		func(in *pgcatalog.Input) { in.Catalog = engine.New().CatalogRead() },
 		func(in *pgcatalog.Input) {
 			in.Roles = engine.New().RoleStore.Published.Root.Read(authorization.PrincipalRef{})
@@ -364,7 +364,7 @@ func infoDomainsPairedCapture(t *testing.T) {
 	next.RemoveDescriptor(f.plain.Address())
 	f.f.e.Catalog.PublishLocked(next)
 	f.f.e.Mu.Lock()
-	captured, err := core.EngineOpenRelationSourceAndUnlock(f.f.e, scope, view.Owner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
+	captured, err := core.EngineOpenRelationSourceAndUnlock(f.f.e, scope, view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

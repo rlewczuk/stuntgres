@@ -47,8 +47,8 @@ type Host interface {
 	// RestrictedRelations reads the authority's operation-effective
 	// restrict_nonsystem_relation_kind.
 	RestrictedRelations() settings.RestrictedRelationKinds
-	// EngineOwner is the backing engine's catalog owner, or nil without one.
-	EngineOwner() *catalog.Owner
+	// CatalogOwner is the backing engine's catalog owner, or nil without one.
+	CatalogOwner() *catalog.Owner
 	CursorCount() int
 	VisitCursors(func(pgcatalog.CursorFact) error) error
 	PreparedStatementCount() int
@@ -81,12 +81,12 @@ type Host interface {
 
 var _ pgcatalog.Runtime = Runtime{}
 
-// engineOwner is the backing engine's catalog owner, or nil.
-func (r Runtime) engineOwner() *catalog.Owner {
+// catalogOwner is the backing engine's catalog owner, or nil.
+func (r Runtime) catalogOwner() *catalog.Owner {
 	if r.Host == nil {
 		return nil
 	}
-	return r.EngineOwner()
+	return r.CatalogOwner()
 }
 
 // restricted is the authority's restricted relation kinds; a Runtime without
@@ -191,11 +191,11 @@ func (r Runtime) ValidateCapture(view catalog.Read, roles authorization.Read, re
 	a := r.View
 	// These readers require a backing engine with the captured owner, including
 	// legitimate transaction-private catalog roots.
-	if (oid == pgcatalog.PublicationRelationOID || oid == pgcatalog.PublicationTablesOID || oid == pgcatalog.ReplicationOriginOID || oid == pgcatalog.ReplicationOriginStatusOID || oid == pgcatalog.PublicationOID || oid == pgcatalog.PublicationNamespaceOID || oid == pgcatalog.StatisticExtDataOID || oid == pgcatalog.StatsOID || oid == pgcatalog.StatsExtOID || oid == pgcatalog.StatsExtExprsOID || oid == pgcatalog.SubscriptionOID || oid == pgcatalog.SubscriptionRelOID) && (r.engineOwner() == nil || a.Owner != r.engineOwner()) {
+	if (oid == pgcatalog.PublicationRelationOID || oid == pgcatalog.PublicationTablesOID || oid == pgcatalog.ReplicationOriginOID || oid == pgcatalog.ReplicationOriginStatusOID || oid == pgcatalog.PublicationOID || oid == pgcatalog.PublicationNamespaceOID || oid == pgcatalog.StatisticExtDataOID || oid == pgcatalog.StatsOID || oid == pgcatalog.StatsExtOID || oid == pgcatalog.StatsExtExprsOID || oid == pgcatalog.SubscriptionOID || oid == pgcatalog.SubscriptionRelOID) && (r.catalogOwner() == nil || a.CatalogOwner != r.catalogOwner()) {
 		return fmt.Errorf("stuntgres: invalid %s capture", sharedCaptureNames[oid])
 	}
 	if name, ok := sharedCaptureNames[oid]; ok {
-		if view.Owner() == nil || view.State() == nil || roles != a.Roles || a.Owner != view.Owner() || a.Catalog != view || a.RoleRecord == nil || source == nil || source.Address() != ref.Address || source.Address().ObjectID != oid || view.Get(ref.Address) != source {
+		if view.CatalogOwner() == nil || view.State() == nil || roles != a.Roles || a.CatalogOwner != view.CatalogOwner() || a.Catalog != view || a.RoleRecord == nil || source == nil || source.Address() != ref.Address || source.Address().ObjectID != oid || view.Get(ref.Address) != source {
 			return fmt.Errorf("stuntgres: invalid %s capture", name)
 		}
 		if _, err := a.Object(ref); err != nil {
@@ -205,7 +205,7 @@ func (r Runtime) ValidateCapture(view catalog.Read, roles authorization.Read, re
 	}
 	switch oid {
 	case 12002:
-		if view.Owner() == nil || view.State() == nil || roles != a.Roles || a.Owner != view.Owner() || a.Catalog.State() != view.State() || a.Catalog.Owner() != view.Owner() || ref.Domain() != view.Owner().Domain || ref.Epoch != view.Epoch() || ref.Address.SubID != 0 || source == nil || source.Address() != ref.Address || source.Address().ObjectID != oid || view.Get(ref.Address) != source {
+		if view.CatalogOwner() == nil || view.State() == nil || roles != a.Roles || a.CatalogOwner != view.CatalogOwner() || a.Catalog.State() != view.State() || a.Catalog.CatalogOwner() != view.CatalogOwner() || ref.Domain() != view.CatalogOwner().Domain || ref.Epoch != view.Epoch() || ref.Address.SubID != 0 || source == nil || source.Address() != ref.Address || source.Address().ObjectID != oid || view.Get(ref.Address) != source {
 			return fmt.Errorf("stuntgres: invalid pg_indexes capture")
 		}
 		return nil
@@ -327,10 +327,10 @@ func (r Runtime) IndexMetadata(ctx context.Context, view catalog.Read, relation 
 	if err := ctx.Err(); err != nil {
 		return values, err
 	}
-	if view.Owner() == nil || relation == nil || view.Get(relation.Address()) != relation {
+	if view.CatalogOwner() == nil || relation == nil || view.Get(relation.Address()) != relation {
 		return values, ids.ErrCatalogReplaced
 	}
-	facts, err := index.ProjectIndexFacts(ctx, view, view.Owner().Domain.Ref(view.Epoch(), relation.Address()))
+	facts, err := index.ProjectIndexFacts(ctx, view, view.CatalogOwner().Domain.Ref(view.Epoch(), relation.Address()))
 	if err != nil {
 		return values, err
 	}
@@ -502,8 +502,8 @@ func (r Runtime) ValidateType(view catalog.Read, d *catalog.Type) error {
 func (r Runtime) TypeOutput(owner *catalog.Owner, view catalog.Read, roles authorization.Read) sqltype.OutputEnvironment {
 	return sqltype.OutputEnvironment{
 		Regclass: regobj.ClassOutput{Catalog: view},
-		Regrole:  regobj.RoleOutput{Owner: owner, Roles: roles},
-		ACLItem:  regobj.ACLItemOutput{Owner: owner, Roles: roles},
+		Regrole:  regobj.RoleOutput{CatalogOwner: owner, Roles: roles},
+		ACLItem:  regobj.ACLItemOutput{CatalogOwner: owner, Roles: roles},
 	}
 }
 func (r Runtime) ObjectACL(view catalog.Read, address ids.ObjectAddress) (authorization.ACLValue, error) {

@@ -55,7 +55,7 @@ func routineAggregateCaptureFixture(t *testing.T, mixed, directFirst bool) (cata
 	for _, value := range presentation.literals {
 		literal = value
 	}
-	ref := read.Owner().Domain.Ref(read.Epoch(), aggregate.Address())
+	ref := read.CatalogOwner().Domain.Ref(read.Epoch(), aggregate.Address())
 	aggregateNode := &plan.AggregateNode{
 		QuerySchema: plan.QuerySchema{{Usage: provider.ResultUsage()}, {Usage: integer.Usage()}},
 		Child:       &plan.SingletonNode{},
@@ -67,7 +67,7 @@ func routineAggregateCaptureFixture(t *testing.T, mixed, directFirst bool) (cata
 	presentation.syntax, presentation.query = syntax, &plan.Query{Root: root}
 	presentation.frames = map[uint32]*plan.ProjectNode{1: root}
 	presentation.queries = map[*parser.Select]*plan.ProjectNode{syntax: root}
-	supportRef := read.Owner().Domain.Ref(read.Epoch(), support.Address())
+	supportRef := read.CatalogOwner().Domain.Ref(read.Epoch(), support.Address())
 	supportCapture := catalog.ExpressionDependency{Ref: supportRef, Revision: support.Revision(), Purpose: catalog.AggregateSupportDependency}
 	dependencies := []catalog.ExpressionDependency{{Ref: ref, Revision: aggregate.Revision()}, supportCapture}
 	if mixed {
@@ -108,7 +108,7 @@ func routineAggregateLiteralFixture(t *testing.T, id sqltype.ID) (catalog.Read, 
 	root.Expressions = append(root.Expressions, literal)
 	root.QuerySchema = append(root.QuerySchema, catalog.Column{Name: "routine", Usage: typ.Usage()})
 	presentation.literals[path] = literal
-	direct := catalog.ExpressionDependency{Ref: read.Owner().Domain.Ref(read.Epoch(), provider.Support.Address()), Revision: provider.Support.Revision()}
+	direct := catalog.ExpressionDependency{Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), provider.Support.Address()), Revision: provider.Support.Revision()}
 	presentation.dependencies = append(presentation.dependencies, direct)
 	p.actions[0].binding.Dependencies = append(p.actions[0].binding.Dependencies, direct)
 	return read, NewRoutineProgram(p.actions), provider, path
@@ -151,7 +151,7 @@ func TestRoutineAggregateDependencyPurpose(t *testing.T) {
 			}
 			// The separate defaults recording pass must not be globally deduplicated.
 			if mixed {
-				d.SQLDefaults = &RoutineDefaults{dependencies: []catalog.ExpressionDependency{{Ref: read.Owner().Domain.Ref(read.Epoch(), provider.Support.Address()), Revision: provider.Support.Revision()}}}
+				d.SQLDefaults = &RoutineDefaults{dependencies: []catalog.ExpressionDependency{{Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), provider.Support.Address()), Revision: provider.Support.Revision()}}}
 				n := 0
 				complete := catalog.VisitProcedureDefinitionDependencies(read, read, d, func(a ids.ObjectAddress) bool {
 					if a == provider.Support.Address() {
@@ -167,7 +167,7 @@ func TestRoutineAggregateDependencyPurpose(t *testing.T) {
 	}
 	t.Run("column-coverage-is-purpose-local", func(t *testing.T) {
 		read, relation, _, _ := routineCaptureFixture(t)
-		whole := catalog.ExpressionDependency{Ref: read.Owner().Domain.Ref(read.Epoch(), relation.Address()), Revision: relation.Revision()}
+		whole := catalog.ExpressionDependency{Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address()), Revision: relation.Revision()}
 		column := whole
 		column.Ref.Address.SubID = 1
 		column.Purpose = catalog.AggregateSupportDependency
@@ -181,7 +181,7 @@ func TestRoutineAggregateDependencyPurpose(t *testing.T) {
 	})
 	t.Run("historical-stamps-one-semantic-edge", func(t *testing.T) {
 		read, p, provider := routineAggregateCaptureFixture(t, true, false)
-		original := catalog.ExpressionDependency{Ref: read.Owner().Domain.Ref(read.Epoch(), provider.Support.Address()), Revision: provider.Support.Revision()}
+		original := catalog.ExpressionDependency{Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), provider.Support.Address()), Revision: provider.Support.Revision()}
 		historical := original
 		historical.Revision++
 		for _, captures := range [][]catalog.ExpressionDependency{{original, historical, original}, {historical, original, historical}} {
@@ -209,7 +209,7 @@ func TestRoutineAggregateDependencyPurpose(t *testing.T) {
 		action := routineLiteralAction(t, integer)
 		direct := mixed.actions[0].presentation.query.Root.(*plan.ProjectNode).AnalysisExpressions[0]
 		action.presentation.query.Root.(*plan.ProjectNode).AnalysisExpressions = []expr.Expr{direct}
-		dependency := catalog.ExpressionDependency{Ref: read.Owner().Domain.Ref(read.Epoch(), provider.Support.Address()), Revision: provider.Support.Revision()}
+		dependency := catalog.ExpressionDependency{Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), provider.Support.Address()), Revision: provider.Support.Revision()}
 		action.binding.Dependencies = []catalog.ExpressionDependency{dependency}
 		action.presentation.dependencies = []catalog.ExpressionDependency{dependency}
 		p := NewRoutineProgram([]RuleAction{action})
@@ -429,7 +429,7 @@ func TestRoutineAggregateManifestValidation(t *testing.T) {
 			case "foreign-descriptor":
 				foreign := *provider.Support
 				other, _, _, _ := routineCaptureFixture(t)
-				foreign.Owner = other.Owner().Principals.Principal(10)
+				foreign.Owner = other.CatalogOwner().Principals.Principal(10)
 				provider.Support = &foreign
 			default:
 				p.actions[0].binding.Dependencies = mutate(p.actions[0].binding.Dependencies)
@@ -460,7 +460,7 @@ func TestRoutineAggregateManifestValidation(t *testing.T) {
 		current.ObjectName = "renamed_support"
 		current.ObjectRevision += 10
 		current.ObjectNamespace = provider.Aggregate.Namespace()
-		current.Owner = read.Owner().Principals.Principal(20)
+		current.Owner = read.CatalogOwner().Principals.Principal(20)
 		current.ACL.Explicit = !current.ACL.Explicit
 		read.State().SetDescriptor(current.Address(), &current)
 		if err := p.Validate(read); err != nil {
@@ -472,7 +472,7 @@ func TestRoutineAggregateManifestValidation(t *testing.T) {
 	})
 	t.Run("runtime-purpose-selection", func(t *testing.T) {
 		read, _, provider := routineAggregateCaptureFixture(t, true, false)
-		direct := catalog.ExpressionDependency{Ref: read.Owner().Domain.Ref(read.Epoch(), provider.Support.Address()), Revision: provider.Support.Revision()}
+		direct := catalog.ExpressionDependency{Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), provider.Support.Address()), Revision: provider.Support.Revision()}
 		support := direct
 		support.Purpose = catalog.AggregateSupportDependency
 		for _, aggregate := range []*catalog.Procedure{nil, provider.Aggregate} {
@@ -516,7 +516,7 @@ func TestRoutineAggregateManifestValidation(t *testing.T) {
 			if err := defaults.Validate(read); err != nil {
 				t.Fatal("valid default manifest", err)
 			}
-			defaults.dependencies = append(defaults.dependencies, catalog.ExpressionDependency{Ref: read.Owner().Domain.Ref(read.Epoch(), ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(integer.ID())}), Revision: 1, Purpose: purpose})
+			defaults.dependencies = append(defaults.dependencies, catalog.ExpressionDependency{Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(integer.ID())}), Revision: 1, Purpose: purpose})
 			if err := defaults.Validate(read); err == nil {
 				t.Fatal("declaration default borrowed support/unknown purpose")
 			}
@@ -545,7 +545,7 @@ func TestRoutineAggregatePurposeRemap(t *testing.T) {
 			original := slices.Clone(source.dependencies)
 			literal := source.actions[0].presentation.literals[path]
 			target, _, _ := routineAggregateCaptureFixture(t, false, false)
-			target.Owner().Principals = read.Owner().Principals
+			target.CatalogOwner().Principals = read.CatalogOwner().Principals
 			target.State().SetEpoch(read.Epoch() + 7)
 			old := provider.Aggregate.Address()
 			replacement := *provider.Aggregate
@@ -569,7 +569,7 @@ func TestRoutineAggregatePurposeRemap(t *testing.T) {
 					if dependency.Purpose == catalog.DefinitionDependency {
 						wantRevision += 3
 					}
-					if dependency.Ref.Domain() != target.Owner().Domain || dependency.Ref.Epoch != target.Epoch() || dependency.Revision != wantRevision {
+					if dependency.Ref.Domain() != target.CatalogOwner().Domain || dependency.Ref.Epoch != target.Epoch() || dependency.Revision != wantRevision {
 						t.Fatal("literal/support original lifetime remap", dependency)
 					}
 				}
@@ -595,7 +595,7 @@ func TestRoutineAggregatePurposeRemap(t *testing.T) {
 		original := slices.Clone(source.dependencies)
 		originalAction := slices.Clone(source.actionDependencies[0])
 		destination, _, _ := routineAggregateCaptureFixture(t, true, first)
-		destination.Owner().Principals = read.Owner().Principals
+		destination.CatalogOwner().Principals = read.CatalogOwner().Principals
 		destination.State().SetEpoch(read.Epoch() + 7)
 		old := provider.Aggregate.Address()
 		replacement := *provider.Aggregate
@@ -623,7 +623,7 @@ func TestRoutineAggregatePurposeRemap(t *testing.T) {
 			t.Fatal("synthetic provider and selected support diverged", err)
 		}
 		for _, dependency := range next.dependencies {
-			if dependency.Ref.Domain() != destination.Owner().Domain || dependency.Ref.Epoch != destination.Epoch() {
+			if dependency.Ref.Domain() != destination.CatalogOwner().Domain || dependency.Ref.Epoch != destination.Epoch() {
 				t.Fatal("unmapped capture lifetime", dependency)
 			}
 			if dependency.Ref.Address == old {

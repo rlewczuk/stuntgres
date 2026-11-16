@@ -41,7 +41,7 @@ func triggerCaptureInput(t *testing.T, f defaultUnitFixture, read catalog.Read) 
 	t.Helper()
 	auth := dtpUnitAuthority(t, f, read)
 	source := read.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.TriggerClassID})
-	return pgcatalog.Input{Context: t.Context(), Catalog: read, Roles: auth.Roles, Owner: read.Owner(), Source: source, Ref: read.Owner().Domain.Ref(read.Epoch(), source.Address()), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth})}
+	return pgcatalog.Input{Context: t.Context(), Catalog: read, Roles: auth.Roles, CatalogOwner: read.CatalogOwner(), Source: source, Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), source.Address()), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth})}
 }
 
 func TestPGTriggerCapture(t *testing.T) {
@@ -93,9 +93,9 @@ func TestPGTriggerCapture(t *testing.T) {
 			}
 		}
 		foreign := engine.New().CatalogRead()
-		for _, owner := range []*catalog.Owner{nil, foreign.Owner()} {
+		for _, owner := range []*catalog.Owner{nil, foreign.CatalogOwner()} {
 			bad := in
-			bad.Owner = owner
+			bad.CatalogOwner = owner
 			reject("owner", bad)
 		}
 		bad := in
@@ -105,7 +105,7 @@ func TestPGTriggerCapture(t *testing.T) {
 		bad.Ref.Epoch++
 		reject("epoch", bad)
 		bad = in
-		bad.Ref = foreign.Owner().Domain.Ref(in.Ref.Epoch, in.Ref.Address)
+		bad.Ref = foreign.CatalogOwner().Domain.Ref(in.Ref.Epoch, in.Ref.Address)
 		reject("domain", bad)
 		bad = in
 		bad.Ref.Address.SubID = 1

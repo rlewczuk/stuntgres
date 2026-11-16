@@ -89,7 +89,7 @@ func TestRuleExpansionSourceAuthority(t *testing.T) {
 					src.Rules = stored.RulesPayload([]stored.Rule{stored.NewRule(stored.RuleParts{OID: 900101, Name: "r", Event: event, Mode: catalog.RuleOrigin, Actions: []stored.RuleAction{action}})})
 					program := view.RuleProgram{Count: -1, Returning: -1}
 					e.Mu.Lock()
-					_, err = view.RuleRewriter{Owner: &e.Catalog.Owner}.ExpandLocked(auth, syntax, original, nil, &program)
+					_, err = view.RuleRewriter{CatalogOwner: &e.Catalog.Owner}.ExpandLocked(auth, syntax, original, nil, &program)
 					e.Mu.Unlock()
 					if err != nil {
 						t.Fatal(err)

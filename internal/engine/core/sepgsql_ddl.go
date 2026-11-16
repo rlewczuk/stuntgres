@@ -19,7 +19,7 @@ func (s *CatalogStage) sepgsqlView() (access.View, error) {
 		return auth, nil
 	}
 	scope := s.statement
-	if s.Owner == nil || s.Lifecycle != CatalogOpen || s.Invalid != nil || scope == nil || scope.Op == nil || scope.Finished || scope.Engine() != s.Owner || s.AuthSession != scope.Op.Session || ActiveScopeOfLease(scope.Op.Lease) != scope || auth.Owner != s.Base.Owner() || auth.Catalog.Domain() != s.Base.Domain() || auth.Catalog.Epoch() != s.Base.Epoch() {
+	if s.Owner == nil || s.Lifecycle != CatalogOpen || s.Invalid != nil || scope == nil || scope.Op == nil || scope.Finished || scope.Engine() != s.Owner || s.AuthSession != scope.Op.Session || ActiveScopeOfLease(scope.Op.Lease) != scope || auth.CatalogOwner != s.Base.CatalogOwner() || auth.Catalog.Domain() != s.Base.Domain() || auth.Catalog.Epoch() != s.Base.Epoch() {
 		return access.View{}, fmt.Errorf("stuntgres: invalid semantic catalog stage authority")
 	}
 	if err := scope.Op.Context().Err(); err != nil {
@@ -66,7 +66,7 @@ func (e *Engine) SepgsqlPostCreateSequenceLocked(scope *StatementScope, auth Aut
 	if scope == nil || scope.Op == nil || scope.Op.Session == nil || scope.Finished || scope.Engine() != e ||
 		scope.Owner != scope.Op.Session.Transactions || ActiveScopeOfLease(scope.Op.Lease) != scope ||
 		auth.inputs != &e.Authority || auth.Statement != scope || auth.Session != scope.Op.Session ||
-		auth.Owner != &e.Catalog.Owner || auth.Sepgsql.Policy != e.Sepgsql ||
+		auth.CatalogOwner != &e.Catalog.Owner || auth.Sepgsql.Policy != e.Sepgsql ||
 		changes == nil || scope.Catalog != changes || scope.CatalogAuthority == nil ||
 		scope.CatalogAuthority.Session != auth.Session {
 		return fmt.Errorf("stuntgres: invalid sequence postcreate authority")
@@ -160,9 +160,9 @@ func (s *CatalogStage) sepgsqlCreate(d catalog.Descriptor) error {
 	parent := d.Namespace()
 	switch d.(type) {
 	case *catalog.Namespace:
-		parent = auth.Owner.DatabaseAddress()
+		parent = auth.CatalogOwner.DatabaseAddress()
 	case *catalog.Database:
-		parent = auth.Owner.DatabaseAddress()
+		parent = auth.CatalogOwner.DatabaseAddress()
 	}
 	parentContext := policy.Unlabeled()
 	if parent != (ids.ObjectAddress{}) {

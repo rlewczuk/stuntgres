@@ -27,7 +27,7 @@ func captureInfoDomains(in Input) ([][]sqltype.Value, error) {
 	if in.TypeNamePath == nil {
 		return nil, fmt.Errorf("stuntgres: missing domains type-name path")
 	}
-	if in.Owner != in.Catalog.Owner() || len(in.Source.Columns) != len(infoDomainsColumnTypes) {
+	if in.CatalogOwner != in.Catalog.CatalogOwner() || len(in.Source.Columns) != len(infoDomainsColumnTypes) {
 		return nil, fmt.Errorf("stuntgres: invalid domains source")
 	}
 	for i, id := range infoDomainsColumnTypes {
@@ -92,7 +92,7 @@ func captureInfoDomains(in Input) ([][]sqltype.Value, error) {
 		if !ok {
 			return nil, fmt.Errorf("stuntgres: missing domains base namespace")
 		}
-		facts, err := TypeFacts(in.Context, in.Catalog, domain, in.Runtime.TypeOutput(in.Owner, in.Catalog, in.Roles))
+		facts, err := TypeFacts(in.Context, in.Catalog, domain, in.Runtime.TypeOutput(in.CatalogOwner, in.Catalog, in.Roles))
 		if err != nil {
 			return nil, err
 		}

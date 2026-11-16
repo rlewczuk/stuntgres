@@ -57,7 +57,7 @@ func ValidateDomainCheckDefinitions(view catalog.Read, domain *catalog.Type) err
 			address := dependency.Ref.Address
 			address.SubID = 0
 			provider, exists := view.Descriptor(address)
-			if !exists || dependency.Ref.Domain() != view.Owner().Domain || dependency.Ref.Epoch != view.Epoch() {
+			if !exists || dependency.Ref.Domain() != view.CatalogOwner().Domain || dependency.Ref.Epoch != view.Epoch() {
 				return fmt.Errorf("stuntgres: invalid domain CHECK provider")
 			}
 			switch provider.Kind() {
@@ -77,7 +77,7 @@ func ValidateDomainCheckDefinitions(view catalog.Read, domain *catalog.Type) err
 // Selected installed operators are real CHECK dependencies. Their sealed
 // declaration and current reciprocal links/principals must both be authentic.
 func validateInstalledDomainCheckOperator(view catalog.Read, node expr.Expr, ref ids.ObjectRef) error {
-	if view.Owner() == nil || ref.Domain() != view.Owner().Domain || ref.Epoch != view.Epoch() || ref.Address.ClassID != ids.OperatorClassID || ref.Address.SubID != 0 {
+	if view.CatalogOwner() == nil || ref.Domain() != view.CatalogOwner().Domain || ref.Epoch != view.Epoch() || ref.Address.ClassID != ids.OperatorClassID || ref.Address.SubID != 0 {
 		return fmt.Errorf("stuntgres: invalid domain CHECK operator reference")
 	}
 	operator, ok := view.Operator(ref.Address)

@@ -41,7 +41,7 @@ func TestHashPartitionRetainedCheckPolicy(t *testing.T) {
 		return v
 	}
 	makeCheck := func(oid ids.OID, name string, slot int, operator sqltype.ComparisonOperator, n int64) catalog.CheckConstraint {
-		ref := view.Owner().Domain.Ref(view.Epoch(), leaf.Address())
+		ref := view.CatalogOwner().Domain.Ref(view.Epoch(), leaf.Address())
 		ref.Address.SubID = leaf.Attributes[slot]
 		column := plan.ColumnExpr{Info: expr.Info{Usage: typ.Usage(), Property: expr.Properties{RowDependent: true}}, Origin: ref, Scope: 1, Frame: 1, Slot: slot}
 		literal := plan.LiteralExpr{Info: expr.Info{Usage: typ.Usage()}, Value: integer(n)}
@@ -191,7 +191,7 @@ func TestHashPartitionRetainedCheckPolicy(t *testing.T) {
 		t.Fatal("material reminted literal input was ignored", affected, err)
 	}
 	oidType, _ := view.LookupType(sqltype.Oid)
-	ownerValue := plan.SystemAttributeExpr{SubID: -6, Info: expr.Info{Usage: oidType.Usage()}, Owner: view.Owner().Domain.Ref(view.Epoch(), leaf.Address())}
+	ownerValue := plan.SystemAttributeExpr{SubID: -6, Info: expr.Info{Usage: oidType.Usage()}, Owner: view.CatalogOwner().Domain.Ref(view.Epoch(), leaf.Address())}
 	if affected, err := partition.CheckRecipeAffected(evaluation.Context, ownerValue, ownerValue, true); err != nil || !affected {
 		t.Fatal("owner-sensitive recipe input was ignored", affected, err)
 	}

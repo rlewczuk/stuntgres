@@ -44,7 +44,7 @@ func (a GinMaintenanceAuthority) SourceCurrent(view catalog.Read, roots map[ids.
 // source receipts. Presentation shape is only a prefilter: both catalogs must
 // authenticate every method, callback, member, class and concrete codec.
 func (m *GinMaintenance) Authorize(a GinMaintenanceAuthority) error {
-	if a.Catalog.State() == nil || a.Catalog.Owner() != m.Catalog.Owner() || a.Catalog.Epoch() != m.Catalog.Epoch() || a.Index == nil || a.Parent == nil || a.Catalog.Get(a.Index.Address()) != a.Index || a.Catalog.Get(a.Parent.Address()) != a.Parent || a.Index.Address() != m.Index.Address() || a.Index.SQLIndex == nil || a.Index.SQLIndex.Method != catalog.GinMethod || a.Index.SQLIndex.Parent != a.Parent.Address() {
+	if a.Catalog.State() == nil || a.Catalog.CatalogOwner() != m.Catalog.CatalogOwner() || a.Catalog.Epoch() != m.Catalog.Epoch() || a.Index == nil || a.Parent == nil || a.Catalog.Get(a.Index.Address()) != a.Index || a.Catalog.Get(a.Parent.Address()) != a.Parent || a.Index.Address() != m.Index.Address() || a.Index.SQLIndex == nil || a.Index.SQLIndex.Method != catalog.GinMethod || a.Index.SQLIndex.Parent != a.Parent.Address() {
 		return ids.ErrCatalogReplaced
 	}
 	bindings, err := BindGinIndex(a.Catalog, a.Parent, a.Index.SQLIndex)

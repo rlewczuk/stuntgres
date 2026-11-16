@@ -1,8 +1,8 @@
 package core_test
 
 import (
-	"stuntgres/internal/engine/core"
 	"context"
+	"stuntgres/internal/engine/core"
 	"testing"
 
 	"stuntgres/internal/engine"
@@ -101,7 +101,7 @@ func TestTypeLifecyclePreparedCapture(t *testing.T) {
 					t.Fatal("held composite lost executable member dependency")
 				}
 			}
-			expected := &core.Description{Parameters: analyze.ParameterInfo{Count: 1, Types: []sqltype.Usage{captured.Base}}, CatalogOwner: e.CatalogRead().Owner(), CatalogEpoch: e.CatalogRead().Epoch(), Types: first.Prepared.Types, Analysis: analysis}
+			expected := &core.Description{Parameters: analyze.ParameterInfo{Count: 1, Types: []sqltype.Usage{captured.Base}}, CatalogOwner: e.CatalogRead().CatalogOwner(), CatalogEpoch: e.CatalogRead().Epoch(), Types: first.Prepared.Types, Analysis: analysis}
 			enginetest.RoleExecute(t, e, op, "ALTER TYPE public."+family.name+" RENAME TO renamed")
 			enginetest.RoleExecute(t, e, op, "ALTER TYPE public.renamed SET SCHEMA identity_dst")
 			current := e.CatalogRead().MustType(old.Address())

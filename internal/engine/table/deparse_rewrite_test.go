@@ -89,7 +89,7 @@ func TestDeparseRewriteTemporaryNaming(t *testing.T) {
 	f := newDeparseFixture(t)
 	state := catalog.CloneState(f.in.Catalog.State())
 	namespace := ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: 400}
-	owner := f.in.Catalog.Owner().Domain.Session(1)
+	owner := f.in.Catalog.CatalogOwner().Domain.Session(1)
 	state.SetDescriptor(namespace, &catalog.Namespace{ObjectAddress: namespace, ObjectName: "pg_temp_42", Temporary: owner})
 	relation := &catalog.Relation{ObjectAddress: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 401}, ObjectNamespace: namespace, ObjectName: "v", RelationKind: catalog.CatalogRelation, CatalogView: true, CatalogReturnRule: 402}
 	state.SetDescriptor(relation.Address(), relation)
@@ -108,7 +108,7 @@ func TestDeparseRewriteTemporaryNaming(t *testing.T) {
 		token   ids.SessionToken
 		visible bool
 		want    string
-	}{{owner, false, "pg_temp.v"}, {owner, true, "v"}, {f.in.Catalog.Owner().Domain.Session(2), false, "pg_temp_42.v"}, {ids.SessionToken{}, false, "pg_temp_42.v"}} {
+	}{{owner, false, "pg_temp.v"}, {owner, true, "v"}, {f.in.Catalog.CatalogOwner().Domain.Session(2), false, "pg_temp_42.v"}, {ids.SessionToken{}, false, "pg_temp_42.v"}} {
 		f.in.TemporaryOwner = tc.token
 		f.in.Path = nil
 		if tc.visible {

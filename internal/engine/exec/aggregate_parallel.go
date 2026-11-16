@@ -195,7 +195,7 @@ func FinalizeParallelAggregate(ctx context.Context, root plan.Node, aggregate *p
 	var admission *parallelAggregateAdmission
 	if auth.Live() {
 		closedAuth := auth
-		if auth.Owner != nil && auth.Owner.Sepgsql != nil {
+		if auth.CatalogOwner != nil && auth.CatalogOwner.Sepgsql != nil {
 			closedAuth.Env = nil
 			closedAuth.coordinatorCaptured = true
 			closedAuth.Sepgsql = access.SepgsqlAuthority{}
@@ -226,7 +226,7 @@ func FinalizeParallelAggregate(ctx context.Context, root plan.Node, aggregate *p
 		return nil, 0, err
 	}
 	capture := newEvaluation()
-	if auth.Owner != nil && auth.Owner.Sepgsql != nil {
+	if auth.CatalogOwner != nil && auth.CatalogOwner.Sepgsql != nil {
 		leader.Input, leader.Output = capture.Input, capture.Output
 		leader.aggregateAdmission = admission
 		evaluation.Input, evaluation.Output = capture.Input, capture.Output

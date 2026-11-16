@@ -34,7 +34,7 @@ func TestSynonymProvider(t *testing.T) {
 	for _, mutate := range []func(*catalog.TSDictionary){
 		func(d *catalog.TSDictionary) { d.Runtime = nil },
 		func(d *catalog.TSDictionary) { d.Runtime = tsdict.DefaultSimpleDictionary },
-		func(d *catalog.TSDictionary) { d.Owner = view.Owner().Principals.Principal(0) },
+		func(d *catalog.TSDictionary) { d.Owner = view.CatalogOwner().Principals.Principal(0) },
 		func(d *catalog.TSDictionary) {
 			d.Options = []catalog.DictionaryOption{{Name: "synonyms", Value: "different", Supplied: true}}
 		},
@@ -66,7 +66,7 @@ func TestSynonymProvider(t *testing.T) {
 			copied := *p.Builtin
 			p.Builtin = &copied
 		},
-		func(p *catalog.Procedure) { p.Owner = view.Owner().Principals.Principal(0) },
+		func(p *catalog.Procedure) { p.Owner = view.CatalogOwner().Principals.Principal(0) },
 		func(p *catalog.Procedure) { p.Implementation = extension.StockUnaccent },
 		func(p *catalog.Procedure) { p.Foreign = &catalog.ForeignProcedure{} },
 		func(p *catalog.Procedure) { p.Origin = &catalog.InstalledOrigin{} },
@@ -136,7 +136,7 @@ func TestSynonymMembershipIdentity(t *testing.T) {
 		if catalog.DescriptorOrigin(current) != nil {
 			t.Fatal("intrinsic/ordinary member acquired installation provenance", a)
 		}
-		if err := catalog.Validate(view.Owner().Provider(a.ClassID), view, current); err != nil {
+		if err := catalog.Validate(view.CatalogOwner().Provider(a.ClassID), view, current); err != nil {
 			t.Fatal("lawful mixed current membership rejected", a, err)
 		}
 		if stored.DependPinned(view, nil, a) != (a != address) {
@@ -158,11 +158,11 @@ func TestSynonymMembershipIdentity(t *testing.T) {
 		parent := *view.MustExtension(catalog.ExtensionMembership(view.Get(a)))
 		parent.Members = slices.DeleteFunc(slices.Clone(parent.Members), func(member ids.ObjectAddress) bool { return member == a })
 		state.SetDescriptor(parent.Address(), &parent)
-		if err := catalog.Validate(view.Owner().Provider(a.ClassID), view.WithState(state), state.Get(a)); err == nil {
+		if err := catalog.Validate(view.CatalogOwner().Provider(a.ClassID), view.WithState(state), state.Get(a)); err == nil {
 			t.Fatal("missing reciprocal membership accepted", a)
 		}
 		state.RemoveDescriptor(parent.Address())
-		if err := catalog.Validate(view.Owner().Provider(a.ClassID), view.WithState(state), state.Get(a)); err == nil {
+		if err := catalog.Validate(view.CatalogOwner().Provider(a.ClassID), view.WithState(state), state.Get(a)); err == nil {
 			t.Fatal("dangling current receiver accepted", a)
 		}
 	}
@@ -190,7 +190,7 @@ func TestSynonymMembershipIdentity(t *testing.T) {
 		t.Fatal("remap lost current membership, fixed template or immutable backing")
 	}
 	for _, a := range []ids.ObjectAddress{template.Init, template.Lexize, template.Address(), md.Address()} {
-		if err := catalog.Validate(mapped.Owner().Provider(a.ClassID), mapped, mapped.Get(a)); err != nil {
+		if err := catalog.Validate(mapped.CatalogOwner().Provider(a.ClassID), mapped, mapped.Get(a)); err != nil {
 			t.Fatal("remapped synonym graph rejected", a, err)
 		}
 	}
@@ -252,7 +252,7 @@ func TestSynonymMembershipIdentity(t *testing.T) {
 		if catalog.ExtensionMembership(detached.Get(a)) != (ids.ObjectAddress{}) {
 			t.Fatal("detach retained e", a)
 		}
-		if err := catalog.Validate(detached.Owner().Provider(a.ClassID), detached, detached.Get(a)); err != nil {
+		if err := catalog.Validate(detached.CatalogOwner().Provider(a.ClassID), detached, detached.Get(a)); err != nil {
 			t.Fatal("detached intrinsic capability rejected", a, err)
 		}
 	}

@@ -82,8 +82,8 @@ func TestExtensionOwnerV3ReleaseDeclarations(t *testing.T) {
 
 func TestExtensionOwnerImportLateFailureAtomic(t *testing.T) {
 	view, ext := identityFixture("1.2")
-	root := authorization.Seed(view.Owner().Principals)
-	recipient := view.Owner().Principals.Principal(99)
+	root := authorization.Seed(view.CatalogOwner().Principals)
+	recipient := view.CatalogOwner().Principals.Principal(99)
 	root, err := root.PutDescriptor(authorization.RoleDescriptor{Ref: recipient, Name: "recipient"})
 	if err != nil {
 		t.Fatal(err)
@@ -112,7 +112,7 @@ func TestExtensionOwnerImportLateFailureAtomic(t *testing.T) {
 
 func TestExtensionOwnerReplayValidationPhase(t *testing.T) {
 	view, ext := identityFixture("1.2")
-	root := authorization.Seed(view.Owner().Principals)
+	root := authorization.Seed(view.CatalogOwner().Principals)
 	roles := root.Read(ext.Owner)
 	text, err := OwnerMetadata(view, roles, ext)
 	if err != nil {

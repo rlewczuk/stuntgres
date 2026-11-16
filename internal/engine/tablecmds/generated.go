@@ -120,6 +120,6 @@ func BindGeneration(h core.DDLHost, auth core.AuthorizationView, d *catalog.Rela
 		return catalog.ColumnGeneration{}, err
 	}
 	definition := catalog.ColumnGeneration{Kind: kind, Expression: analyzed, Planned: node}
-	_, err = (stored.ScalarRenderer{Definition: op.Definition, ACLOutput: regobj.ACLItemOutput{Owner: auth.Owner, Roles: auth.Roles}, Owner: d, Dependencies: &definition.Dependencies, CommentSnapshot: &definition.CatalogSnapshot}).SQL(op.Context(), auth.Catalog, analyzed)
+	_, err = (stored.ScalarRenderer{Definition: op.Definition, ACLOutput: regobj.ACLItemOutput{CatalogOwner: auth.CatalogOwner, Roles: auth.Roles}, Owner: d, Dependencies: &definition.Dependencies, CommentSnapshot: &definition.CatalogSnapshot}).SQL(op.Context(), auth.Catalog, analyzed)
 	return definition, err
 }

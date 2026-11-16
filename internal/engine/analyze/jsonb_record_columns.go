@@ -140,7 +140,7 @@ func (b *Binder) JSONBRecordCastAnnotation(raw parser.CastExpr) (parser.TypeName
 		return annotation, nil
 	}
 	view := b.BindingCatalog()
-	if b.Expected.CatalogOwner != view.Owner() || b.Expected.CatalogEpoch != view.Epoch() {
+	if b.Expected.CatalogOwner != view.CatalogOwner() || b.Expected.CatalogEpoch != view.Epoch() {
 		return annotation, nil
 	}
 	key := PreparedTypeKey{Offset: raw.TypeName.Pos.Offset, Kind: CompositeRecordArgument}

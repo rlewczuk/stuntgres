@@ -516,7 +516,7 @@ func (b *Binder) Bind(raw parser.Expr, policy ExpressionPolicy) (boundResult exp
 			if retained {
 				catalog := b.BindingCatalog()
 				if b.Expected.Held && StatementCatalogType(u.Type) && b.Expected.CatalogOwner != nil &&
-					(b.Expected.CatalogOwner != catalog.Owner() || b.Expected.CatalogEpoch != catalog.Epoch()) {
+					(b.Expected.CatalogOwner != catalog.CatalogOwner() || b.Expected.CatalogEpoch != catalog.Epoch()) {
 					return nil, sqlstate.New("0A000", "cached plan must not change parameter type")
 				}
 				current, _ := catalog.LookupType(u.Type.ID())

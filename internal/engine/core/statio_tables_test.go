@@ -41,7 +41,7 @@ func withStatioTableRuntime(t *testing.T, e *core.Engine, s *session.Session, bo
 	read := auth.Catalog
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.StatioAllTablesOID}
 	runtime := core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: auth, Settings: op.EffectiveSettings()})
-	in := pgcatalog.Input{Context: context.Background(), Catalog: read, Roles: auth.Roles, Owner: read.Owner(), Ref: auth.Ref(address), Source: read.MustRelation(address), Runtime: runtime}
+	in := pgcatalog.Input{Context: context.Background(), Catalog: read, Roles: auth.Roles, CatalogOwner: read.CatalogOwner(), Ref: auth.Ref(address), Source: read.MustRelation(address), Runtime: runtime}
 	body(runtime, in, scope)
 }
 

@@ -10,7 +10,7 @@ import (
 func TestInfoRoleUdtGrantsDatabaseOwner(t *testing.T) {
 	f := newRoleUdtGrantsFixture(t)
 	view := f.f.e.CatalogRead()
-	database := *view.MustDatabase(view.Owner().DatabaseAddress())
+	database := *view.MustDatabase(view.CatalogOwner().DatabaseAddress())
 	database.Owner = f.f.reader
 	f.state.SetDescriptor(database.Address(), &database)
 	udt := *f.udt

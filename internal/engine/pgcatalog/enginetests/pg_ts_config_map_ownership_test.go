@@ -51,7 +51,7 @@ func TestPGTSConfigMapOwnership(t *testing.T) {
 	if !ok {
 		t.Fatal("missing mapping producer")
 	}
-	input := pgcatalog.Input{Context: context.Background(), Catalog: oldView, Source: old, Owner: oldView.Owner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{})}
+	input := pgcatalog.Input{Context: context.Background(), Catalog: oldView, Source: old, CatalogOwner: oldView.CatalogOwner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{})}
 	rows, err := produce(input)
 	if err != nil || len(rows) != 570 {
 		t.Fatal("old generation mapping rows", rows, err)
@@ -83,7 +83,7 @@ func TestPGTSConfigMapOwnership(t *testing.T) {
 	if !reflect.DeepEqual(old.Columns, columns) || !reflect.DeepEqual(rows, retained) || oldArray.Element() != oldRow || check(oldView) != old {
 		t.Fatal("replacement changed retained mapping generation")
 	}
-	input.Catalog, input.Owner, input.Source = freshView, freshView.Owner(), fresh
+	input.Catalog, input.CatalogOwner, input.Source = freshView, freshView.CatalogOwner(), fresh
 	if got, err := produce(input); err != nil || got == nil || len(got) != 570 {
 		t.Fatal("fresh mapping producer", got, err)
 	}

@@ -10,7 +10,7 @@ import (
 // CaptureComparisonSupports retains real installed ordering leaves from the
 // existing comparison graph. Original container routines remain intrinsic.
 func CaptureComparisonSupports(view catalog.Read, comparison sqltype.Comparison) (sqltype.Comparison, error) {
-	if view.Owner() == nil || view.Owner().Sepgsql == nil {
+	if view.CatalogOwner() == nil || view.CatalogOwner().Sepgsql == nil {
 		return comparison, nil
 	}
 	return comparison.CaptureIndexSupports(func(usage sqltype.Usage) (sqltype.IndexSupport, error) {

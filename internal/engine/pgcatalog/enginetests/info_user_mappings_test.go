@@ -34,7 +34,7 @@ func TestInfoUserMappingsProducer(t *testing.T) {
 	auth := dtpUnitAuthority(t, f, view)
 	source := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.InfoUserMappingsOID})
 	input := func(v catalog.Read, a core.AuthorizationView) pgcatalog.Input {
-		return pgcatalog.Input{Context: t.Context(), Catalog: v, Roles: a.Roles, Owner: v.Owner(), Ref: v.Owner().Domain.Ref(v.Epoch(), source.Address()), Source: v.MustRelation(source.Address()), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: a, Database: "captured_database"})}
+		return pgcatalog.Input{Context: t.Context(), Catalog: v, Roles: a.Roles, CatalogOwner: v.CatalogOwner(), Ref: v.CatalogOwner().Domain.Ref(v.Epoch(), source.Address()), Source: v.MustRelation(source.Address()), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: a, Database: "captured_database"})}
 	}
 	checkRows := func(in pgcatalog.Input, want map[string]int) [][]sqltype.Value {
 		t.Helper()
@@ -157,7 +157,7 @@ func TestInfoUserMappingsProducer(t *testing.T) {
 		}
 	}
 	for _, mutate := range []func(*pgcatalog.Input){
-		func(in *pgcatalog.Input) { in.Owner = &engine.New().Catalog.Owner },
+		func(in *pgcatalog.Input) { in.CatalogOwner = &engine.New().Catalog.Owner },
 		func(in *pgcatalog.Input) { in.Roles = engine.New().Roles() },
 		func(in *pgcatalog.Input) { in.Ref.Epoch++ },
 		func(in *pgcatalog.Input) { copy := *in.Source; in.Source = &copy },

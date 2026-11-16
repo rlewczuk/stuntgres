@@ -59,7 +59,7 @@ func TestDeparsePartitionPresenterArrayEquality(t *testing.T) {
 func TestDeparsePartitionPresenterExpressionOwnership(t *testing.T) {
 	f := newDeparsePartitionFixture(t, parser.PartitionRange, sqltype.Int4, sqltype.Int4)
 	usage := f.parent.Columns[0].Usage
-	ref := f.view.Owner().Domain.Ref(f.view.Epoch(), f.parent.Address())
+	ref := f.view.CatalogOwner().Domain.Ref(f.view.Epoch(), f.parent.Address())
 	ref.Address.SubID = f.parent.Attributes[0]
 	column := plan.ColumnExpr{Info: expr.Info{Usage: usage, Property: expr.Properties{RowDependent: true}}, Origin: ref, Scope: 1, Frame: 1, Slot: 0}
 	one := plan.LiteralExpr{Info: expr.Info{Usage: usage}, Value: f.datum(t, 0, "1").Value}

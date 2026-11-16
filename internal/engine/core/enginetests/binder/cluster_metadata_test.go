@@ -113,7 +113,7 @@ func TestClusterIndexMetadataAfterRoutineReplacement(t *testing.T) {
 			case "zero_owner":
 				broken.Owner = e.RoleStore.Domain.Principal(0)
 			case "foreign_owner":
-				broken.Owner = foreign.CatalogRead().Owner().Principals.Principal(idx.Owner.ID())
+				broken.Owner = foreign.CatalogRead().CatalogOwner().Principals.Principal(idx.Owner.ID())
 			default:
 				definition.Keys = slices.Clone(definition.Keys)
 				derived := *definition.Keys[0].Derived

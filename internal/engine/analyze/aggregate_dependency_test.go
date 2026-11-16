@@ -53,7 +53,7 @@ func TestRoutineAggregateDependencyPurpose(t *testing.T) {
 	args := []expr.Expr{plan.ParameterExpr{Info: expr.Info{Usage: integer.Usage()}, Number: 1}, plan.ParameterExpr{Info: expr.Info{Usage: integer.Usage()}, Number: 2}}
 	for _, directFirst := range []bool{false, true} {
 		b := &Binder{Ctx: context.Background(), Host: aggregateCaptureHost{tableOIDCatalogHost{read: read}}}
-		ref := read.Owner().Domain.Ref(read.Epoch(), support.Address())
+		ref := read.CatalogOwner().Domain.Ref(read.Epoch(), support.Address())
 		if directFirst {
 			b.dependency(ref, support.Revision())
 		}
@@ -65,7 +65,7 @@ func TestRoutineAggregateDependencyPurpose(t *testing.T) {
 		if _, err := b.bindAggregateSupport(final, args[:1], parser.Position{}); err != nil {
 			t.Fatal("real synthetic final provider", err)
 		}
-		finalRef := read.Owner().Domain.Ref(read.Epoch(), final.Address())
+		finalRef := read.CatalogOwner().Domain.Ref(read.Epoch(), final.Address())
 		finalCaptured := false
 		for _, dependency := range b.Dependencies {
 			if dependency.Ref == finalRef {
@@ -132,7 +132,7 @@ func TestSQLRoutineGroupProperties(t *testing.T) {
 		for _, child := range []expr.Expr{literal, parameter, grouped} {
 			d := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 90001}, ObjectRevision: 1, Result: ids.OID(sqltype.Int4), Volatility: volatility, SQL: &proc.Definition{Inputs: []sqltype.Usage{integer.Usage()}, Result: integer.Usage()}}
 			properties := expr.MergeProperties(expr.Properties{Volatility: volatility}, child.Properties())
-			call := plan.SQLRoutineExpr{Info: expr.Info{Usage: integer.Usage(), RoutineReference: d, Property: properties}, Procedure: d, Ref: read.Owner().Domain.Ref(read.Epoch(), d.Address()), Args: []expr.Expr{child}, WrittenCount: 1, InputMap: []plan.RoutineInput{{Start: 0, Count: 1}}, ChildSlots: []int{0}}
+			call := plan.SQLRoutineExpr{Info: expr.Info{Usage: integer.Usage(), RoutineReference: d, Property: properties}, Procedure: d, Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), d.Address()), Args: []expr.Expr{child}, WrittenCount: 1, InputMap: []plan.RoutineInput{{Start: 0, Count: 1}}, ChildSlots: []int{0}}
 			call.Signature = proc.InvocationSignature{Inputs: d.SQL.Inputs, Result: integer.Usage()}
 			b := &Binder{Ctx: context.Background(), Query: QueryScopeState{Frame: 1}}
 			rewritten, err := b.RewriteGroup(call, nil)

@@ -41,7 +41,7 @@ func infoTriggersInput(t *testing.T, e *core.Engine, scope *core.StatementScope)
 	}
 	read := auth.Catalog
 	source := read.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.InfoTriggersOID})
-	return pgcatalog.Input{Context: t.Context(), Catalog: read, Roles: auth.Roles, Owner: read.Owner(), Source: source, Ref: read.Owner().Domain.Ref(read.Epoch(), source.Address()), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "captured_database"})}
+	return pgcatalog.Input{Context: t.Context(), Catalog: read, Roles: auth.Roles, CatalogOwner: read.CatalogOwner(), Source: source, Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), source.Address()), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "captured_database"})}
 }
 
 func TestInfoTriggersProducer(t *testing.T) {
@@ -160,13 +160,13 @@ func TestInfoTriggersCaptureOwnership(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if oldRoot == fresh.Catalog.State() || in.Owner != fresh.Owner || oldSource != fresh.Source || retained.Ref != in.Ref || backing != &retained.Anonymous[0][0] || infoUserMappingsUnitText(t, retained.Anonymous[0][2]) != "before" || infoUserMappingsUnitText(t, rows[0][2]) != "after" || definition.Name() != "before" {
+	if oldRoot == fresh.Catalog.State() || in.CatalogOwner != fresh.CatalogOwner || oldSource != fresh.Source || retained.Ref != in.Ref || backing != &retained.Anonymous[0][0] || infoUserMappingsUnitText(t, retained.Anonymous[0][2]) != "before" || infoUserMappingsUnitText(t, rows[0][2]) != "after" || definition.Name() != "before" {
 		t.Fatal("capture backing/roots/definitions")
 	}
 	for _, invalid := range []func(*pgcatalog.Input){
 		func(x *pgcatalog.Input) { x.Ref = ids.ObjectRef{} },
 		func(x *pgcatalog.Input) { copy := *x.Source; x.Source = &copy },
-		func(x *pgcatalog.Input) { x.Owner = nil },
+		func(x *pgcatalog.Input) { x.CatalogOwner = nil },
 	} {
 		bad := fresh
 		invalid(&bad)

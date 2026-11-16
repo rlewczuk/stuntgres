@@ -136,10 +136,10 @@ func (s snowballSeed) language() string {
 // Replay uses their original mapping edges to retire deleted seeds before moves.
 func (r Read) SnowballSeedDefaults() iter.Seq[Descriptor] {
 	return func(yield func(Descriptor) bool) {
-		if r.owner == nil {
+		if r.catalogOwner == nil {
 			return
 		}
-		for _, d := range r.owner.seed.All() {
+		for _, d := range r.catalogOwner.seed.All() {
 			switch d := d.(type) {
 			case *TSDictionary:
 				if d.seed != noSnowballSeed && !yield(d) {
@@ -188,7 +188,7 @@ func (d *TSDictionary) SeedOptions() []DictionaryOption {
 
 func ValidateSnowballHelper(v Read, d *Procedure) error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid Snowball helper authority") }
-	if d == nil || v.Owner() == nil || v.Owner().Principals == nil || d.Owner.ID() == 0 || d.Owner != v.Owner().Principals.Principal(d.Owner.ID()) {
+	if d == nil || v.CatalogOwner() == nil || v.CatalogOwner().Principals == nil || d.Owner.ID() == 0 || d.Owner != v.CatalogOwner().Principals.Principal(d.Owner.ID()) {
 		return invalid()
 	}
 	name, signature := d.SnowballHelper.Declaration()

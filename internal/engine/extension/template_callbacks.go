@@ -25,10 +25,10 @@ func validateTemplate(v catalog.Read, d *catalog.TSTemplate) error {
 		if err := ValidateProviderHeader(v, p, ids.ProcedureClassID); err != nil {
 			return err
 		}
-		if v.Owner() == nil || v.Owner().Principals == nil || p.Owner.ID() == 0 || p.Owner != v.Owner().Principals.Principal(p.Owner.ID()) || v.Owner().Provider(ids.ProcedureClassID) == nil {
+		if v.CatalogOwner() == nil || v.CatalogOwner().Principals == nil || p.Owner.ID() == 0 || p.Owner != v.CatalogOwner().Principals.Principal(p.Owner.ID()) || v.CatalogOwner().Provider(ids.ProcedureClassID) == nil {
 			return InvalidProviderDescriptor()
 		}
-		if err := catalog.Validate(v.Owner().Provider(ids.ProcedureClassID), v, p); err != nil {
+		if err := catalog.Validate(v.CatalogOwner().Provider(ids.ProcedureClassID), v, p); err != nil {
 			return err
 		}
 	}
@@ -39,7 +39,7 @@ func validateTemplate(v catalog.Read, d *catalog.TSTemplate) error {
 		return nil
 	}
 	installation, ok := catalog.OriginInstallation(d)
-	if !ok || v.Get(d.Address()) != d || v.Owner() == nil || v.Owner().Extensions[installation.Provider] != installation.Implementation {
+	if !ok || v.Get(d.Address()) != d || v.CatalogOwner() == nil || v.CatalogOwner().Extensions[installation.Provider] != installation.Implementation {
 		return InvalidProviderDescriptor()
 	}
 	templateSlot, helperSlot, members := 0, 0, 0

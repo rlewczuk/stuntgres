@@ -159,7 +159,7 @@ func TestHstoreRecordStoredRemap(t *testing.T) {
 		if old == (ids.ObjectRef{}) {
 			return old
 		}
-		return tv.Owner().Domain.Ref(tv.Epoch(), address(old.Address))
+		return tv.CatalogOwner().Domain.Ref(tv.Epoch(), address(old.Address))
 	}
 	types := func(old *sqltype.Descriptor) *sqltype.Descriptor {
 		if old == nil {
@@ -172,10 +172,10 @@ func TestHstoreRecordStoredRemap(t *testing.T) {
 		return old
 	}
 	principal := func(old authorization.PrincipalRef) (authorization.PrincipalRef, error) {
-		if old != (authorization.PrincipalRef{}) && old != sv.Owner().Principals.Principal(old.ID()) {
+		if old != (authorization.PrincipalRef{}) && old != sv.CatalogOwner().Principals.Principal(old.ID()) {
 			return authorization.PrincipalRef{}, fmt.Errorf("foreign source principal")
 		}
-		return tv.Owner().Principals.Principal(old.ID()), nil
+		return tv.CatalogOwner().Principals.Principal(old.ID()), nil
 	}
 	principals := catalog.NewProcedureRemapper(catalog.PrincipalRemap{Principal: principal, SeededOwner: func(old authorization.PrincipalRef, _ bool) (authorization.PrincipalRef, error) {
 		return principal(old)
@@ -230,7 +230,7 @@ func TestHstoreRecordStoredRemap(t *testing.T) {
 					return old
 				}
 				next := reference(old)
-				return sv.Owner().Domain.Ref(next.Epoch, next.Address)
+				return sv.CatalogOwner().Domain.Ref(next.Epoch, next.Address)
 			}
 		case "effective_generation":
 			original := hstoreRecordOwnerCall(t, bound.Expressions[0]).Formals[0]

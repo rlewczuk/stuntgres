@@ -110,7 +110,7 @@ func TestInsertUsernameInvocation(t *testing.T) {
 			}
 			old := []sqltype.Value{triggerUnitInt(t, integer, 1), oldActor}
 			next := []sqltype.Value{old[0], sqltype.Null(text)}
-			input := dml.BeforeRow{Relation: read.Owner().Domain.Ref(read.Epoch(), relation.Address()), Event: dml.BeforeInsert, New: next}
+			input := dml.BeforeRow{Relation: read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address()), Event: dml.BeforeInsert, New: next}
 			if tc.update {
 				input.Event = dml.BeforeUpdate
 				input.Old = old

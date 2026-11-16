@@ -24,7 +24,7 @@ func aiosInput(e *core.Engine) pgcatalog.Input {
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.AIOSOID}
 	return pgcatalog.Input{
 		Context: context.Background(), Catalog: view, Source: view.MustRelation(address),
-		Ref: e.Catalog.Domain.Ref(view.Epoch(), address), Owner: view.Owner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{}),
+		Ref: e.Catalog.Domain.Ref(view.Epoch(), address), CatalogOwner: view.CatalogOwner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{}),
 	}
 }
 
@@ -88,7 +88,7 @@ func TestAIOSCapture(t *testing.T) {
 	}
 	for _, change := range []func(*pgcatalog.Input){
 		func(in *pgcatalog.Input) { in.Source = nil },
-		func(in *pgcatalog.Input) { in.Owner = nil },
+		func(in *pgcatalog.Input) { in.CatalogOwner = nil },
 		func(in *pgcatalog.Input) { in.Catalog = foreign.CatalogRead() },
 		func(in *pgcatalog.Input) {
 			copySource := *in.Source
@@ -104,7 +104,7 @@ func TestAIOSCapture(t *testing.T) {
 		func(in *pgcatalog.Input) { in.Ref = foreign.Catalog.Domain.Ref(in.Catalog.Epoch(), in.Ref.Address) },
 		func(in *pgcatalog.Input) { in.Ref.Address.ObjectID++ },
 		func(in *pgcatalog.Input) { in.Ref.Epoch++ },
-		func(in *pgcatalog.Input) { in.Owner = foreign.CatalogRead().Owner() },
+		func(in *pgcatalog.Input) { in.CatalogOwner = foreign.CatalogRead().CatalogOwner() },
 		func(in *pgcatalog.Input) { in.Runtime = nil },
 	} {
 		in := input
@@ -138,7 +138,7 @@ func TestAIOSOwnership(t *testing.T) {
 		if grant.Grantee.Role != r.Owner || grant.Grantor != r.Owner || grant.Privileges != authorization.TableGrantPrivileges {
 			t.Fatal("owner table privileges", grant)
 		}
-		stats := e.RoleStore.PublishedRead(view.Owner(), view).LookupRef("pg_read_all_stats")
+		stats := e.RoleStore.PublishedRead(view.CatalogOwner(), view).LookupRef("pg_read_all_stats")
 		grant = r.Security.ACL.Entries[1]
 		if grant.Grantor != r.Owner || grant.Grantee.Public || grant.Grantee.Role != stats || grant.Privileges != authorization.SelectPrivilege || grant.GrantOptions != 0 {
 			t.Fatal("stats SELECT", grant)
@@ -147,18 +147,32 @@ func TestAIOSOwnership(t *testing.T) {
 		if !ok || procedure.Builtin == nil || procedure.Builtin != routine.BuiltinRoutine(6399) || procedure.Builtin.Providers != 0 || procedure.Builtin.Parallel != 'r' || !procedure.Strict || !procedure.ReturnsSet() || procedure.Result != 2249 || procedure.CostEstimate() != 1 || procedure.RowEstimate() != 100 {
 			t.Fatal("noncallable backing declaration", procedure)
 		}
-		if err := (stored.ProcedureProvider{}).Validate(view, procedure); err != nil { t.Fatal(err) }
-		if d, err := routine.LookupBuiltinRoutineDeclaration(functions.CatalogRoutineProvider, "pg_get_aios", nil); d != nil || err == nil { t.Fatal("metadata gained callable provider", d, err) }
-		outputs := procedure.OutputDeclaration()
-		if outputs == nil || outputs.Len() != 15 || outputs.Inputs() != 0 { t.Fatal("OUT declaration", outputs) }
-		for i, column := range r.Columns {
-			if outputs.Name(i) != column.Name || outputs.Type(i) != ids.OID(column.Usage.Type.ID()) { t.Fatal("OUT field", i) }
+		if err := (stored.ProcedureProvider{}).Validate(view, procedure); err != nil {
+			t.Fatal(err)
 		}
-		if !procedure.ACL.Explicit || len(procedure.ACL.Entries) != 2 { t.Fatal("backing ACL", procedure.ACL) }
+		if d, err := routine.LookupBuiltinRoutineDeclaration(functions.CatalogRoutineProvider, "pg_get_aios", nil); d != nil || err == nil {
+			t.Fatal("metadata gained callable provider", d, err)
+		}
+		outputs := procedure.OutputDeclaration()
+		if outputs == nil || outputs.Len() != 15 || outputs.Inputs() != 0 {
+			t.Fatal("OUT declaration", outputs)
+		}
+		for i, column := range r.Columns {
+			if outputs.Name(i) != column.Name || outputs.Type(i) != ids.OID(column.Usage.Type.ID()) {
+				t.Fatal("OUT field", i)
+			}
+		}
+		if !procedure.ACL.Explicit || len(procedure.ACL.Entries) != 2 {
+			t.Fatal("backing ACL", procedure.ACL)
+		}
 		for i, entry := range procedure.ACL.Entries {
 			grantee := r.Owner
-			if i == 1 { grantee = stats }
-			if entry.Grantor != r.Owner || entry.Grantee.Role != grantee || entry.Grantee.Public || entry.Privileges != authorization.ExecutePrivilege || entry.GrantOptions != 0 { t.Fatal("backing EXECUTE", entry) }
+			if i == 1 {
+				grantee = stats
+			}
+			if entry.Grantor != r.Owner || entry.Grantee.Role != grantee || entry.Grantee.Public || entry.Privileges != authorization.ExecutePrivilege || entry.GrantOptions != 0 {
+				t.Fatal("backing EXECUTE", entry)
+			}
 		}
 		row := view.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: 12357})
 		array := view.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: 12356})
@@ -171,7 +185,9 @@ func TestAIOSOwnership(t *testing.T) {
 		types := []sqltype.ID{sqltype.Int4, sqltype.Int4, sqltype.Int8, sqltype.Text, sqltype.Text, sqltype.Int8, sqltype.Int8, sqltype.Text, sqltype.Int2, sqltype.Int4, sqltype.Text, sqltype.Text, sqltype.Bool, sqltype.Bool, sqltype.Bool}
 		for i, name := range names {
 			id, collation := types[i], uint32(0)
-			if id == sqltype.Text { collation = 100 }
+			if id == sqltype.Text {
+				collation = 100
+			}
 			owned, ok := view.LookupType(id)
 			c := r.Columns[i]
 			if !ok || c.Usage.Type != owned || c.Name != name || !c.Nullable || !c.NullabilityKnown || c.Usage.Typmod != -1 || c.Usage.Collation.ID != collation || c.DeclaredDimensions != 0 || c.OriginTable != uint32(pgcatalog.AIOSOID) || c.OriginAttribute != int16(i+1) || r.Attributes[i] != int32(i+1) {

@@ -12,11 +12,11 @@ import (
 // extension is required. Ordinary SQL types do not acquire this capability.
 func ValidateTypeOrigin(v catalog.Read, t *catalog.Type) error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid installed type declaration") }
-	if t == nil || t.SQLType == nil || !t.Origin.Valid(t.Address()) || v.Owner() == nil || v.Get(t.Address()) != t || t.ObjectRevision == 0 || t.Owner.ID() == 0 || t.Owner != v.Owner().Principals.Principal(t.Owner.ID()) {
+	if t == nil || t.SQLType == nil || !t.Origin.Valid(t.Address()) || v.CatalogOwner() == nil || v.Get(t.Address()) != t || t.ObjectRevision == 0 || t.Owner.ID() == 0 || t.Owner != v.CatalogOwner().Principals.Principal(t.Owner.ID()) {
 		return invalid()
 	}
 	i := t.Origin.Installation
-	if v.Owner().Extensions[i.Provider] != i.Implementation || i.Implementation == nil || i.Implementation.Versions().InstallPath(i.Version) == nil {
+	if v.CatalogOwner().Extensions[i.Provider] != i.Implementation || i.Implementation == nil || i.Implementation.Versions().InstallPath(i.Version) == nil {
 		return invalid()
 	}
 	slot := t.Origin.Declaration

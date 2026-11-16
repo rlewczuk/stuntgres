@@ -18,7 +18,7 @@ import (
 // RuleRewriter expands rules over one catalog owner. Expansion reads live
 // storage through the rule authority, so the caller holds Engine.mu.
 type RuleRewriter struct {
-	Owner *catalog.Owner
+	CatalogOwner *catalog.Owner
 }
 
 func (rw RuleRewriter) ExpandLocked(auth RuleAuthority, stmt parser.Statement, b analyze.Binding, ancestry []ruleAncestry, program *RuleProgram) (int, error) {
@@ -39,7 +39,7 @@ func (rw RuleRewriter) ExpandLocked(auth RuleAuthority, stmt parser.Statement, b
 	}
 	if insert, ok := stmt.(*parser.Insert); ok && b.Rule.Template {
 		b.Insert.Defaults = nil
-		analyze.BindInsertDefaults(rw.Owner, &b, auth.Access().Catalog, insert.Override)
+		analyze.BindInsertDefaults(rw.CatalogOwner, &b, auth.Access().Catalog, insert.Override)
 		if b.CommandQuery && b.Query != nil && len(b.Insert.Defaults) != 0 {
 			// VALUES composition now supplies the query projection's outputs.
 			// Rebinding current defaults must not overwrite those consumed
@@ -83,7 +83,7 @@ func (rw RuleRewriter) ExpandLocked(auth RuleAuthority, stmt parser.Statement, b
 			return appendRuleCommand(program, auth, stmt, b)
 		}
 		b.ViewWrite = nil
-		if err := BindViewWrite(rw.Owner, auth.Access().Catalog, replica, auth.RestrictedRelations(), &b, stmt); err != nil {
+		if err := BindViewWrite(rw.CatalogOwner, auth.Access().Catalog, replica, auth.RestrictedRelations(), &b, stmt); err != nil {
 			return -1, err
 		}
 		return rw.ExpandLocked(auth, stmt, b, ancestry, program)
@@ -154,7 +154,7 @@ func (rw RuleRewriter) ExpandLocked(auth RuleAuthority, stmt parser.Statement, b
 			whole := address
 			whole.SubID = 0
 			if descriptor, ok := auth.Access().Catalog.Find(whole); ok {
-				b.Dependencies = append(b.Dependencies, catalog.ExpressionDependency{Ref: rw.Owner.Domain.Ref(auth.Access().Catalog.Epoch(), address), Revision: descriptor.Revision()})
+				b.Dependencies = append(b.Dependencies, catalog.ExpressionDependency{Ref: rw.CatalogOwner.Domain.Ref(auth.Access().Catalog.Epoch(), address), Revision: descriptor.Revision()})
 			}
 		}
 		for _, action := range r.Actions() {
@@ -358,7 +358,7 @@ func (rw RuleRewriter) expandResidualLocked(auth RuleAuthority, stmt parser.Stat
 	}
 	prior := ViewWriteOf(b.ViewWrite)
 	b.ViewWrite = nil
-	if err := BindViewWrite(rw.Owner, auth.Access().Catalog, auth.RuleReplica(), auth.RestrictedRelations(), &b, stmt, b.Ref); err != nil {
+	if err := BindViewWrite(rw.CatalogOwner, auth.Access().Catalog, auth.RuleReplica(), auth.RestrictedRelations(), &b, stmt, b.Ref); err != nil {
 		return -1, err
 	}
 	if b.ViewWrite != nil && prior != nil {
@@ -373,7 +373,7 @@ func RefreshRuleSources(auth RuleAuthority, b analyze.Binding) (analyze.Binding,
 	var sources []exec.Leaf
 	for i, source := range b.QuerySources {
 		current, ok := catalog.Relation(source.Ref.Address)
-		if !ok || source.Relation == nil || source.Ref.Domain() != auth.Access().Owner.Domain || source.Ref.Epoch != catalog.Epoch() || source.Ref.Address.SubID != 0 {
+		if !ok || source.Relation == nil || source.Ref.Domain() != auth.Access().CatalogOwner.Domain || source.Ref.Epoch != catalog.Epoch() || source.Ref.Address.SubID != 0 {
 			return b, ids.ErrCatalogReplaced
 		}
 		storage := auth.StorageLocked(source.Ref.Address)

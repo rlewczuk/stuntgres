@@ -21,7 +21,7 @@ func ctuUnitInput(t *testing.T, f ccuUnitFixture, state *catalog.State, actor au
 	t.Helper()
 	in := f.input(t, state, actor)
 	in.Source = in.Catalog.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.ConstraintTableUsageOID})
-	in.Ref = in.Owner.Domain.Ref(in.Catalog.Epoch(), in.Source.Address())
+	in.Ref = in.CatalogOwner.Domain.Ref(in.Catalog.Epoch(), in.Source.Address())
 	return in
 }
 
@@ -229,13 +229,13 @@ func TestInfoConstraintTableUsageCapture(t *testing.T) {
 	}
 	produce, _ := pgcatalog.ProducerFor(pgcatalog.ConstraintTableUsageOID)
 	for _, mutate := range []func(*pgcatalog.Input){
-		func(in *pgcatalog.Input) { in.Owner = &engine.New().Catalog.Owner },
+		func(in *pgcatalog.Input) { in.CatalogOwner = &engine.New().Catalog.Owner },
 		func(in *pgcatalog.Input) { in.Roles = engine.New().Roles() },
 		func(in *pgcatalog.Input) { in.Ref.Epoch++ },
 		func(in *pgcatalog.Input) { in.Ref.Address.SubID = 1 },
 		func(in *pgcatalog.Input) {
 			foreign := engine.New().CatalogRead()
-			in.Ref = foreign.Owner().Domain.Ref(in.Ref.Epoch, in.Ref.Address)
+			in.Ref = foreign.CatalogOwner().Domain.Ref(in.Ref.Epoch, in.Ref.Address)
 		},
 		func(in *pgcatalog.Input) { copy := *in.Source; in.Source = &copy },
 		func(in *pgcatalog.Input) {

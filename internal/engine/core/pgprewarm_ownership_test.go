@@ -263,7 +263,7 @@ func TestPgPrewarmOwnership(t *testing.T) {
 		host := core.HostOf(scope).(contrib.Host[core.AuthorizationView])
 		host.LockOwnerEngine()
 		view := host.PrivateCatalogLocked(scope.PendingCatalog())
-		private := view.Owner().Domain.Ref(view.Epoch(), view.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}, Name: "prewarm_private"}))
+		private := view.CatalogOwner().Domain.Ref(view.Epoch(), view.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}, Name: "prewarm_private"}))
 		target := view.MustRelation(private.Address)
 		node := target.EffectiveStorageLocator(view)
 		host.UnlockOwnerEngine()

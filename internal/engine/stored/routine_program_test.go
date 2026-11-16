@@ -74,16 +74,16 @@ func TestRoutineProgramCaptureValidation(t *testing.T) {
 			p.actionDependencies[0] = []catalog.ExpressionDependency{{Ref: new(ids.Domain).Ref(read.Epoch(), relation.Address())}}
 		}, true},
 		{"stale-epoch", func(read catalog.Read, p *RoutineProgram, relation *catalog.Relation) {
-			p.actionDependencies[0] = []catalog.ExpressionDependency{{Ref: read.Owner().Domain.Ref(read.Epoch()+1, relation.Address())}}
+			p.actionDependencies[0] = []catalog.ExpressionDependency{{Ref: read.CatalogOwner().Domain.Ref(read.Epoch()+1, relation.Address())}}
 		}, true},
 		{"missing-object", func(read catalog.Read, p *RoutineProgram, relation *catalog.Relation) {
-			p.actionDependencies[0] = []catalog.ExpressionDependency{{Ref: read.Owner().Domain.Ref(read.Epoch(), relation.Address())}}
+			p.actionDependencies[0] = []catalog.ExpressionDependency{{Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address())}}
 			read.State().RemoveDescriptor(relation.Address())
 		}, true},
 		{"vanished-attribute", func(read catalog.Read, p *RoutineProgram, relation *catalog.Relation) {
 			address := relation.Address()
 			address.SubID = 2
-			p.actionDependencies[0] = []catalog.ExpressionDependency{{Ref: read.Owner().Domain.Ref(read.Epoch(), address)}}
+			p.actionDependencies[0] = []catalog.ExpressionDependency{{Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), address)}}
 		}, true},
 		{"missing-modifier", func(_ catalog.Read, p *RoutineProgram, _ *catalog.Relation) {
 			p.actions[0].modifierPresentations = map[parser.Statement]*View{&parser.Update{}: nil}
@@ -109,7 +109,7 @@ func TestRoutineProgramCaptureValidation(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			read, _, integer, _ := routineCaptureFixture(t)
 			p := NewRoutineProgram([]RuleAction{routineLiteralAction(t, integer)})
-			ref := read.Owner().Domain.Ref(read.Epoch(), ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(integer.ID())})
+			ref := read.CatalogOwner().Domain.Ref(read.Epoch(), ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(integer.ID())})
 			dependency := catalog.ExpressionDependency{Ref: ref, Revision: 1}
 			switch kind {
 			case "missing-dependency":
@@ -263,14 +263,14 @@ func routineMergeCaptureFixture(t *testing.T) (catalog.Read, *RoutineProgram, *c
 	t.Helper()
 	read, relation, integer, boolean := routineCaptureFixture(t)
 	callee := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 902}, ObjectNamespace: relation.Namespace(), ObjectRevision: 1, ObjectName: "dormant", RoutineKind: catalog.FunctionRoutine, Result: ids.OID(integer.ID()), Volatility: expr.Volatile, Parallel: 'u', Cost: 100, SQL: &proc.Definition{Result: integer.Usage(), Source: "SELECT 1"}}
-	callee.Owner = read.Owner().Principals.Principal(10)
+	callee.Owner = read.CatalogOwner().Principals.Principal(10)
 	read.State().SetDescriptor(callee.Address(), callee)
-	ref := read.Owner().Domain.Ref(read.Epoch(), callee.Address())
+	ref := read.CatalogOwner().Domain.Ref(read.Epoch(), callee.Address())
 	call := plan.SQLRoutineExpr{Info: expr.Info{Usage: integer.Usage(), RoutineReference: callee, Property: expr.Properties{Volatility: expr.Volatile}}, Ref: ref, Procedure: callee}
 	call.Signature = proc.InvocationSignature{Inputs: callee.SQL.Inputs, Result: integer.Usage()}
 	condition := plan.LiteralExpr{Info: expr.Info{Usage: boolean.Usage()}, Value: sqltype.Boolean(boolean, false)}
 	syntax := &parser.Merge{Arms: []parser.MergeArm{{Match: parser.MergeMatched, Action: parser.MergeUpdateAction}}}
-	binding := analyze.Binding{Ref: read.Owner().Domain.Ref(read.Epoch(), relation.Address()), Relation: relation, Dependencies: []catalog.ExpressionDependency{{Ref: ref, Revision: 1}}, Merge: &analyze.MergeBinding{Source: &plan.SingletonNode{}, On: condition, Arms: []analyze.MergeArm{{Match: parser.MergeMatched, Action: parser.MergeUpdateAction, Condition: condition, Input: analyze.Binding{Ref: read.Owner().Domain.Ref(read.Epoch(), relation.Address()), Relation: relation, Targets: []int{0}, Update: &analyze.UpdateBinding{Assignments: []expr.Expr{call}}}}}}}
+	binding := analyze.Binding{Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address()), Relation: relation, Dependencies: []catalog.ExpressionDependency{{Ref: ref, Revision: 1}}, Merge: &analyze.MergeBinding{Source: &plan.SingletonNode{}, On: condition, Arms: []analyze.MergeArm{{Match: parser.MergeMatched, Action: parser.MergeUpdateAction, Condition: condition, Input: analyze.Binding{Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address()), Relation: relation, Targets: []int{0}, Update: &analyze.UpdateBinding{Assignments: []expr.Expr{call}}}}}}}
 	// The synthetic presentation owns the false predicate and the selected call
 	// in the unreachable UPDATE action, just like FreezeRoutineAction.
 	querySyntax := &parser.Select{}
@@ -301,7 +301,7 @@ func TestRoutineMergeCaptureValidation(t *testing.T) {
 			case "foreign-call":
 				call.Ref = new(ids.Domain).Ref(read.Epoch(), callee.Address())
 			case "stale-call-epoch":
-				call.Ref = read.Owner().Domain.Ref(read.Epoch()+1, callee.Address())
+				call.Ref = read.CatalogOwner().Domain.Ref(read.Epoch()+1, callee.Address())
 			case "stale-callee":
 				copy := *callee
 				definition := *callee.SQL
@@ -365,7 +365,7 @@ func routineMutationCaptureFixture(t *testing.T) (catalog.Read, *RoutineProgram,
 	literal := project.Expressions[0]
 	statement := &parser.Update{}
 	mutation := &analyze.Binding{
-		Relation: relation, Ref: read.Owner().Domain.Ref(read.Epoch(), relation.Address()),
+		Relation: relation, Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address()),
 		Targets: []int{0}, Update: &analyze.UpdateBinding{Assignments: []expr.Expr{literal}},
 		Returning: &analyze.Returning{Schema: relation.Columns, Expressions: []expr.Expr{literal}},
 	}

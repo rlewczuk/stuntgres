@@ -86,7 +86,7 @@ func reownExpressions(view catalog.Read, next *catalog.State, mapping map[ids.Ob
 				validate = d.Filter != nil
 			}
 			if validate {
-				provider, old := original.Owner().Provider(address.ClassID), original.Get(address)
+				provider, old := original.CatalogOwner().Provider(address.ClassID), original.Get(address)
 				if provider == nil || old == nil {
 					return ids.ErrCatalogReplaced
 				}

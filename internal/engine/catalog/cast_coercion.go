@@ -21,12 +21,12 @@ func SelectCoercion(view Read, source, target sqltype.Usage, mode sqltype.Coerci
 	if source.Type.IsISN() && target.Type.IsISN() {
 		from, fromOK := view.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(source.Type.ID())})
 		to, toOK := view.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(target.Type.ID())})
-		if !fromOK || !toOK || from.SQLType != source.Type || to.SQLType != target.Type || view.owner == nil {
+		if !fromOK || !toOK || from.SQLType != source.Type || to.SQLType != target.Type || view.catalogOwner == nil {
 			return nil, fmt.Errorf("stuntgres: foreign ISN conversion endpoints")
 		}
 		// The registered provider owns released endpoint roles. Current e-links
 		// and the lifetime of the original extension header are not capability.
-		provider, ok := view.owner.Extensions["isn"].(interface {
+		provider, ok := view.catalogOwner.Extensions["isn"].(interface {
 			ValidateISNConversion(Read, *Type, *Type) error
 		})
 		if !ok {

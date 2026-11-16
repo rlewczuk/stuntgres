@@ -61,7 +61,7 @@ func TestFTSParserHandlerProjection(t *testing.T) {
 	}
 	capture := func(t *testing.T, read catalog.Read) map[ids.OID][]sqltype.Value {
 		t.Helper()
-		rows, err := produce(pgcatalog.Input{Context: context.Background(), Catalog: read, Roles: e.RoleStore.PublishedRead(read.Owner(), read), Source: source, Owner: read.Owner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{})})
+		rows, err := produce(pgcatalog.Input{Context: context.Background(), Catalog: read, Roles: e.RoleStore.PublishedRead(read.CatalogOwner(), read), Source: source, CatalogOwner: read.CatalogOwner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{})})
 		if err != nil {
 			t.Fatal(err)
 		}

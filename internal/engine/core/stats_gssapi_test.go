@@ -406,7 +406,7 @@ func TestPGStatGSSAPICapture(t *testing.T) {
 		view := e.CatalogRead()
 		address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.StatGSSAPIOID}
 		ref := e.Catalog.Domain.Ref(view.Epoch(), address)
-		in := pgcatalog.Input{Context: context.Background(), Catalog: view, Owner: view.Owner(), Ref: ref, Source: view.MustRelation(address), GSSAPISessions: []pgcatalog.GSSAPISession{{PID: int32(a.Token().ID())}, {PID: int32(peer.Token().ID())}}}
+		in := pgcatalog.Input{Context: context.Background(), Catalog: view, CatalogOwner: view.CatalogOwner(), Ref: ref, Source: view.MustRelation(address), GSSAPISessions: []pgcatalog.GSSAPISession{{PID: int32(a.Token().ID())}, {PID: int32(peer.Token().ID())}}}
 		produce := enginetest.RegisteredCatalogProducer(pgcatalog.StatGSSAPIOID)
 		retained, err := catalogrt.CaptureRows(in, produce)
 		if err != nil {

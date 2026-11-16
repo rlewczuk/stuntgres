@@ -41,7 +41,7 @@ func (c *Context) EnterGroupingCallback(reference sqltype.GroupingCallbackRefere
 	if err := callback.Validate(c.Catalog); err != nil {
 		return sqltype.RoutineBodyToken{}, err
 	}
-	if owner := c.Catalog.Owner(); owner == nil || owner.Sepgsql == nil {
+	if owner := c.Catalog.CatalogOwner(); owner == nil || owner.Sepgsql == nil {
 		return sqltype.RoutineBodyToken{}, nil
 	}
 	if c.ClosedEvaluation != nil {
@@ -51,7 +51,7 @@ func (c *Context) EnterGroupingCallback(reference sqltype.GroupingCallbackRefere
 	if host == nil {
 		return sqltype.RoutineBodyToken{}, fmt.Errorf("stuntgres: missing live grouping callback owner")
 	}
-	if owner := c.Catalog.Owner(); owner != nil && owner.Sepgsql != nil && callback.IndexEquality == nil {
+	if owner := c.Catalog.CatalogOwner(); owner != nil && owner.Sepgsql != nil && callback.IndexEquality == nil {
 		if err := host.ValidateDirectRoutineInitialization(c.RoutineInitialization, groupingCallbackSite(callback)); err != nil {
 			return sqltype.RoutineBodyToken{}, err
 		}

@@ -29,7 +29,7 @@ func (p *PgrowlocksProvider) validateRecipe(v catalog.Read, ext *catalog.Extensi
 	if !currentManifest(v, ext) {
 		return invalid()
 	}
-	if p != StockPgrowlocks || v.Owner() == nil || ext.Name() != "pgrowlocks" || ext.Version != "1.2" || len(ext.Members) != 1 {
+	if p != StockPgrowlocks || v.CatalogOwner() == nil || ext.Name() != "pgrowlocks" || ext.Version != "1.2" || len(ext.Members) != 1 {
 		return invalid()
 	}
 	proc, ok := v.Procedure(ext.Members[0])
@@ -48,7 +48,7 @@ func (p *PgrowlocksProvider) ValidateProcedure(v catalog.Read, proc *catalog.Pro
 
 func ValidatePgrowlocksIdentity(v catalog.Read, proc *catalog.Procedure, ref ids.ObjectRef) error {
 	actual, ok := v.Procedure(ref.Address)
-	if v.Owner() == nil || !ok || proc == nil || actual != proc || ref.Domain() != v.Owner().Domain ||
+	if v.CatalogOwner() == nil || !ok || proc == nil || actual != proc || ref.Domain() != v.CatalogOwner().Domain ||
 		ref.Epoch != v.Epoch() || PgrowlocksProviderOf(proc) != StockPgrowlocks {
 		return fmt.Errorf("stuntgres: invalid stored pgrowlocks identity")
 	}

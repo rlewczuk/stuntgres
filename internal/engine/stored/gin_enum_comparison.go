@@ -52,7 +52,7 @@ func remapGinEnumCompare(view catalog.Read, reader catalog.DefinitionReader, cap
 	if err := source.ValidateStoredProvider(); err != nil {
 		return err
 	}
-	owner := view.Owner()
+	owner := view.CatalogOwner()
 	if owner == nil || n.Ref.Domain() != owner.Domain || n.Ref.Epoch != view.Epoch() || n.Ref.Address.ClassID != ids.ProcedureClassID || n.Ref.Address.SubID != 0 || original == nil || captured.Revision() != original.Revision() || captured.Implementation != extension.StockBtreeGin {
 		return fmt.Errorf("stuntgres: invalid mapped enum comparator capture")
 	}

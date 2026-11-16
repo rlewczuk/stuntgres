@@ -23,7 +23,7 @@ func TestCitextComparisonStoredCapture(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		n := plan.CitextComparisonExpr{Info: expr.Info{Usage: result.Usage(), RoutineReference: p}, Ref: view.Owner().Domain.Ref(view.Epoch(), p.Address()), Args: [2]expr.Expr{literal, literal}, Comparison: comparison, Kind: uint8(kind), Namespace: "public", Collation: base.SQLType.Usage().Collation}
+		n := plan.CitextComparisonExpr{Info: expr.Info{Usage: result.Usage(), RoutineReference: p}, Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), p.Address()), Args: [2]expr.Expr{literal, literal}, Comparison: comparison, Kind: uint8(kind), Namespace: "public", Collation: base.SQLType.Usage().Collation}
 		if _, err := (stored.ScalarRenderer{}).SQL(context.Background(), view, n); err != nil {
 			t.Fatal(err)
 		}

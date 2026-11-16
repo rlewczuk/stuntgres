@@ -48,7 +48,7 @@ func TestRangeTypeCapturedIntervalSemantics(t *testing.T) {
 	}
 	call := func(form catalog.RangeConstructorForm, variadic bool, args ...expr.Expr) expr.Expr {
 		p := procedures[form]
-		n := plan.RangeConstructorExpr{Info: expr.Info{Usage: p.RangeConstructor.Type.Usage(), RoutineReference: p}, Procedure: p, Ref: view.Owner().Domain.Ref(view.Epoch(), p.Address()), Args: args, Variadic: variadic}
+		n := plan.RangeConstructorExpr{Info: expr.Info{Usage: p.RangeConstructor.Type.Usage(), RoutineReference: p}, Procedure: p, Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), p.Address()), Args: args, Variadic: variadic}
 		if err := n.ValidateStoredProvider(); err != nil {
 			t.Fatal(err)
 		}

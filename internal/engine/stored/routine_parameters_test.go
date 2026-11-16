@@ -34,7 +34,7 @@ func parameterCaptureFixture(t *testing.T) plan.SQLRoutineExpr {
 	}
 	args := []expr.Expr{literal(2), literal(1), literal(7)}
 	d.SQLDefaults = &RoutineDefaults{entries: []expr.Expr{nil, args[2], literal(9)}}
-	return plan.SQLRoutineExpr{Info: expr.Info{Usage: integer.Usage(), RoutineReference: d, Property: expr.Properties{Volatility: expr.Volatile}}, Procedure: d, Ref: read.Owner().Domain.Ref(read.Epoch(), d.Address()), Args: args, WrittenCount: 2, ArgNames: []parser.Identifier{{Text: "c"}, {Text: "a"}}, InputMap: []plan.RoutineInput{{Start: 1, Count: 1}, {Start: 2, Count: 1}, {Start: 0, Count: 1}}, ChildSlots: []int{2, 0, 1}, Signature: proc.InvocationSignature{Inputs: d.SQL.Inputs, Result: integer.Usage()}}
+	return plan.SQLRoutineExpr{Info: expr.Info{Usage: integer.Usage(), RoutineReference: d, Property: expr.Properties{Volatility: expr.Volatile}}, Procedure: d, Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), d.Address()), Args: args, WrittenCount: 2, ArgNames: []parser.Identifier{{Text: "c"}, {Text: "a"}}, InputMap: []plan.RoutineInput{{Start: 1, Count: 1}, {Start: 2, Count: 1}, {Start: 0, Count: 1}}, ChildSlots: []int{2, 0, 1}, Signature: proc.InvocationSignature{Inputs: d.SQL.Inputs, Result: integer.Usage()}}
 }
 
 func TestSQLRoutineWrittenCapture(t *testing.T) {
@@ -105,7 +105,7 @@ func TestSQLRoutineParameterRemap(t *testing.T) {
 			read.State().SetDescriptor(descriptor.Address(), descriptor)
 		}
 		source := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 96000}, ObjectNamespace: relation.Namespace(), ObjectName: "typed", Signature: "95000", Result: 95000, SQL: &proc.Definition{Name: "typed", Result: domains[0].Usage()}}
-		source.Owner = read.Owner().Principals.Principal(10)
+		source.Owner = read.CatalogOwner().Principals.Principal(10)
 		if err := source.SQL.SetFormals([]proc.Formal{{Mode: "i", Name: "a", Usage: domains[0].Usage(), HasDefault: true}, {Mode: "o", Name: "y", Usage: domains[0].Usage()}}); err != nil {
 			t.Fatal(err)
 		}
@@ -164,7 +164,7 @@ func TestSQLRoutineParameterRemap(t *testing.T) {
 func TestSQLRoutineDefaultAddressRemap(t *testing.T) {
 	read, relation, _, _ := routineCaptureFixture(t)
 	regclass, _ := read.LookupType(sqltype.Regclass)
-	original := plan.LiteralExpr{Info: expr.Info{Usage: regclass.Usage(), RegclassRef: read.Owner().Domain.Ref(read.Epoch(), relation.Address())}, Value: sqltype.String(regclass, "901")}
+	original := plan.LiteralExpr{Info: expr.Info{Usage: regclass.Usage(), RegclassRef: read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address())}, Value: sqltype.String(regclass, "901")}
 	payload, err := NewRoutineDefaults(context.Background(), read, nil, []expr.Expr{original})
 	if err != nil {
 		t.Fatal(err)
@@ -182,7 +182,7 @@ func TestSQLRoutineDefaultAddressRemap(t *testing.T) {
 	node, _ := rebound.Default(0)
 	literal := node.(plan.LiteralExpr)
 	text, err := literal.Value.Text()
-	if err != nil || text != "902" || literal.RegclassRef.Address != first.Address() || literal.RegclassRef.Domain() != read.Owner().Domain || literal.RegclassRef.Epoch != read.Epoch() {
+	if err != nil || text != "902" || literal.RegclassRef.Address != first.Address() || literal.RegclassRef.Domain() != read.CatalogOwner().Domain || literal.RegclassRef.Epoch != read.Epoch() {
 		t.Fatal("datum address/full reference must map exactly once", literal, text, err)
 	}
 	sourceText, _ := original.Value.Text()
@@ -207,7 +207,7 @@ func TestSQLRoutineTypeGenerationRefresh(t *testing.T) {
 	oldType := &catalog.Type{SQLType: old, ObjectNamespace: relation.Namespace(), ObjectRevision: 1}
 	read.State().SetDescriptor(oldType.Address(), oldType)
 	source := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 96000}, ObjectNamespace: relation.Namespace(), ObjectName: "typed", ObjectRevision: 1, RoutineKind: catalog.FunctionRoutine, Signature: "95000", Result: 95000, SQL: &proc.Definition{Name: "typed", Result: old.Usage()}}
-	source.Owner = read.Owner().Principals.Principal(10)
+	source.Owner = read.CatalogOwner().Principals.Principal(10)
 	if err := source.SQL.SetFormals([]proc.Formal{{Mode: "i", Name: "a", Usage: old.Usage(), HasDefault: true}, {Mode: "o", Name: "y", Usage: old.Usage()}}); err != nil {
 		t.Fatal(err)
 	}
@@ -220,7 +220,7 @@ func TestSQLRoutineTypeGenerationRefresh(t *testing.T) {
 	action := routineLiteralAction(t, integer)
 	program := NewRoutineProgram([]RuleAction{action})
 	unchanged := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 96001}, SQL: &proc.Definition{Standard: true, Result: integer.Usage(), Statements: []parser.Statement{action.Syntax()}}, SQLBody: program}
-	unchanged.Owner = read.Owner().Principals.Principal(10)
+	unchanged.Owner = read.CatalogOwner().Principals.Principal(10)
 	read.State().SetDescriptor(unchanged.Address(), unchanged)
 	raw := parser.LiteralExpr{Value: parser.Value{Kind: parser.NullValue}}
 	syntax := &parser.Select{Targets: []parser.Expr{raw}}
@@ -228,11 +228,11 @@ func TestSQLRoutineTypeGenerationRefresh(t *testing.T) {
 	root := &plan.ProjectNode{QuerySchema: plan.QuerySchema{{Name: "v", Usage: old.Usage()}}, Child: &plan.SingletonNode{}, Expressions: []expr.Expr{literal}, Syntax: syntax, Frame: 1}
 	query := &plan.Query{Root: root}
 	presentation := NewView(ViewParts{Query: query, Syntax: syntax, Frames: map[uint32]*plan.ProjectNode{1: root}, Queries: map[*parser.Select]*plan.ProjectNode{syntax: root}, RoutineInputs: []sqltype.Usage{}, Literals: map[analyze.ViewLiteralPath]plan.LiteralExpr{{Query: 1, Clause: analyze.ViewTargetLiteral}: literal}})
-	dependency := catalog.ExpressionDependency{Ref: read.Owner().Domain.Ref(read.Epoch(), oldType.Address()), Revision: oldType.Revision()}
+	dependency := catalog.ExpressionDependency{Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), oldType.Address()), Revision: oldType.Revision()}
 	domainAction := NewRuleAction(RuleActionParts{Syntax: syntax, Binding: analyze.Binding{Query: query, Dependencies: []catalog.ExpressionDependency{dependency}}, Presentation: presentation})
 	domainProgram := NewRoutineProgram([]RuleAction{domainAction})
 	frozen := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 96002}, RoutineKind: catalog.FunctionRoutine, Result: 95000, SQL: &proc.Definition{Standard: true, Result: old.Usage(), Statements: []parser.Statement{syntax}}, SQLBody: domainProgram}
-	frozen.Owner = read.Owner().Principals.Principal(10)
+	frozen.Owner = read.CatalogOwner().Principals.Principal(10)
 	read.State().SetDescriptor(frozen.Address(), frozen)
 	current, err := old.RebindDomain(old.DomainBase(), "renamed_parameter", "capture.renamed_parameter")
 	if err != nil {
@@ -277,7 +277,7 @@ func TestSQLRoutineDomainRecipeTypeGeneration(t *testing.T) {
 				if !ok {
 					t.Fatal("missing real seeded bootstrap owner")
 				}
-				read.Owner().Principals = principals
+				read.CatalogOwner().Principals = principals
 				database := &catalog.Database{ObjectAddress: catalog.CurrentDatabaseAddress, ObjectRevision: 1, ObjectName: "capture", Owner: bootstrap.Ref, AllowConnections: true, ConnectionLimit: -1, DefaultTablespace: catalog.DefaultTablespaceOID}
 				read.State().SetDescriptor(database.Address(), database)
 				read.State().BindName(catalog.DescriptorNameKey(database), database.Address())
@@ -308,7 +308,7 @@ func TestSQLRoutineDomainRecipeTypeGeneration(t *testing.T) {
 				source.Owner = bootstrap.Ref
 				source.Language = language.Address()
 				read.State().SetDescriptor(source.Address(), source)
-				ref := read.Owner().Domain.Ref(read.Epoch(), source.Address())
+				ref := read.CatalogOwner().Domain.Ref(read.Epoch(), source.Address())
 				call := plan.SQLRoutineExpr{Info: expr.Info{Usage: integer.Usage(), RoutineReference: source, Property: expr.Properties{Volatility: expr.Volatile}}, Procedure: source, Ref: ref, Args: []expr.Expr{literal}, InputMap: []plan.RoutineInput{{Start: 0, Count: 1}}, ChildSlots: []int{0}}
 				call.Signature = proc.InvocationSignature{Inputs: source.SQL.Inputs, Result: integer.Usage()}
 				var recipe expr.Expr = call
@@ -377,7 +377,7 @@ func TestSQLRoutineDomainRecipeTypeGeneration(t *testing.T) {
 					current.ObjectRevision++
 				}
 				state.SetDescriptor(current.Address(), &current)
-				view := catalog.NewRead(read.Owner(), state)
+				view := catalog.NewRead(read.CatalogOwner(), state)
 				if err := ReownExpressions(view, state, nil, true, nil); err != nil {
 					t.Fatal(err)
 				}

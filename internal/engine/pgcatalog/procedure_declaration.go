@@ -222,10 +222,10 @@ func ProcedureNameProjection(view catalog.Read, d *catalog.Procedure) (Procedure
 // declaration. ExtensionImplementation alone promises only extension metadata;
 // it is not a callable validation capability.
 func validateInstalledProcedureOwner(view catalog.Read, d *catalog.Procedure) error {
-	if d == nil || d.Implementation == nil || view.Owner() == nil {
+	if d == nil || d.Implementation == nil || view.CatalogOwner() == nil {
 		return fmt.Errorf("stuntgres: missing installed procedure declaration owner")
 	}
-	provider := view.Owner().Providers[ids.ProcedureClassID]
+	provider := view.CatalogOwner().Providers[ids.ProcedureClassID]
 	if provider == nil {
 		return fmt.Errorf("stuntgres: missing registered procedure provider")
 	}

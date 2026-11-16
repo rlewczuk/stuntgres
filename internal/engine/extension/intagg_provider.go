@@ -38,7 +38,7 @@ func (p *intaggProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) 
 	if !currentManifest(v, ext) {
 		return invalid()
 	}
-	if p != StockIntagg || v.Owner() == nil || ext.Name() != "intagg" || ext.Version != p.control.Version || len(ext.Members) != len(IntaggMembers) {
+	if p != StockIntagg || v.CatalogOwner() == nil || ext.Name() != "intagg" || ext.Version != p.control.Version || len(ext.Members) != len(IntaggMembers) {
 		return invalid()
 	}
 	for _, address := range ext.Members {

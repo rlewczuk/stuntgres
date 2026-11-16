@@ -179,7 +179,7 @@ func TestACLItemStaleDump(t *testing.T) {
 	e := engine.New()
 	aclUnitRoles(e, "acl_dump_a", "acl_dump_b")
 	value := aclUnitValue(t, e, "acl_dump_a=r*/acl_dump_b")
-	captured := regobj.ACLItemOutput{Owner: &e.Catalog.Owner, Roles: e.Roles(), Lossless: true}
+	captured := regobj.ACLItemOutput{CatalogOwner: &e.Catalog.Owner, Roles: e.Roles(), Lossless: true}
 	ctx := regobj.ACLItemOutputContext(context.Background(), captured)
 	literal := plan.LiteralExpr{Info: expr.Info{Usage: value.Type().Usage()}, Value: value}
 	if text, err := regobj.Literal(ctx, e.CatalogRead(), literal); err != nil || text != "CAST('acl_dump_a=r*/acl_dump_b' AS ACLITEM)" {
@@ -194,12 +194,12 @@ func TestACLItemStaleDump(t *testing.T) {
 	retireFixtureRole(next, a.Ref)
 	e.RoleStore.PublishLocked(next)
 	e.Mu.Unlock()
-	ordinary := regobj.ACLItemOutput{Owner: &e.Catalog.Owner, Roles: e.Roles()}
+	ordinary := regobj.ACLItemOutput{CatalogOwner: &e.Catalog.Owner, Roles: e.Roles()}
 	text, err := value.Type().OutputWithEnvironment(context.Background(), value, sqltype.OutputEnvironment{ACLItem: ordinary})
 	if err != nil || text != "20000=r*/acl_dump_b" {
 		t.Fatal("stale ordinary output", text, err)
 	}
-	if err := regobj.PreflightACLItemValue(context.Background(), regobj.ACLItemOutput{Owner: &e.Catalog.Owner, Roles: e.Roles(), Lossless: true}, value); err == nil {
+	if err := regobj.PreflightACLItemValue(context.Background(), regobj.ACLItemOutput{CatalogOwner: &e.Catalog.Owner, Roles: e.Roles(), Lossless: true}, value); err == nil {
 		t.Fatal("stale dump leaf accepted")
 	}
 	if text, err := regobj.Literal(ctx, e.CatalogRead(), literal); err != nil || text != "CAST('acl_dump_a=r*/acl_dump_b' AS ACLITEM)" {

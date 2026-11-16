@@ -90,7 +90,7 @@ func plpgsqlLocalUsageFixture(t *testing.T) (catalog.Read, *catalog.Procedure, [
 	if err != nil {
 		t.Fatal(err)
 	}
-	source := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 98000}, ObjectNamespace: relation.Namespace(), ObjectRevision: 1, ObjectName: definition.Name, Owner: read.Owner().Principals.Principal(10), Result: ids.OID(integer.ID()), SQL: definition}
+	source := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 98000}, ObjectNamespace: relation.Namespace(), ObjectRevision: 1, ObjectName: definition.Name, Owner: read.CatalogOwner().Principals.Principal(10), Result: ids.OID(integer.ID()), SQL: definition}
 	read.State().SetDescriptor(source.Address(), source)
 	read.State().BindName(catalog.DescriptorNameKey(source), source.Address())
 	return read, source, types, collations

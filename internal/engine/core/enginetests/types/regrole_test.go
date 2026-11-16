@@ -61,7 +61,7 @@ func TestRegroleCapturedAuthority(t *testing.T) {
 	}
 	rows := exec.NewFinalRows([]catalog.Column{{Name: "r", Usage: d.Usage()}}, 1)
 	defer rows.Close()
-	output := regobj.RoleOutput{Owner: &e.Catalog.Owner, Roles: old}
+	output := regobj.RoleOutput{CatalogOwner: &e.Catalog.Owner, Roles: old}
 	if err := regobj.CaptureRoleOutputValue(rows, output, array); err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func TestRegroleCapturedAuthority(t *testing.T) {
 	if text, err := rows.FormatRegrole(20000); err != nil || text != "unit_role" {
 		t.Fatal("retained output", text, err)
 	}
-	current := regobj.RoleOutput{Owner: &e.Catalog.Owner, Roles: e.Roles()}
+	current := regobj.RoleOutput{CatalogOwner: &e.Catalog.Owner, Roles: e.Roles()}
 	for _, tc := range []struct {
 		id   uint32
 		text string
@@ -95,7 +95,7 @@ func TestRegroleCapturedAuthority(t *testing.T) {
 	if text, err := current.FormatRegrole(30000); err != nil || text != `"unit_role"` {
 		t.Fatal("forced quoting", text, err)
 	}
-	foreign := regobj.RoleOutput{Owner: &engine.New().Catalog.Owner, Roles: old}
+	foreign := regobj.RoleOutput{CatalogOwner: &engine.New().Catalog.Owner, Roles: old}
 	if _, err := foreign.FormatRegrole(20000); err == nil {
 		t.Fatal("foreign output authority admitted")
 	}

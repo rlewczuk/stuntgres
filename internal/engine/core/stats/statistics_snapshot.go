@@ -59,7 +59,7 @@ func (c SnapshotCodec) Decode(usage sqltype.Usage, data json.RawMessage) (sqltyp
 	auth := c.host.Authority()
 	local := exec.Context{EvalStatement: exec.EvalStatement{Context: c.ctx, Catalog: c.read}, EvalAdmission: exec.EvalAdmission{RoutineAuthority: auth}}
 	local.ControlLiteralAuthority = c.host.ControlLiteralAuthority()
-	local.Input.ACLItem = regobj.ACLItemInput{Roles: auth.Access().Roles, Authority: c.read.Owner().ACLAuthority}
+	local.Input.ACLItem = regobj.ACLItemInput{Roles: auth.Access().Roles, Authority: c.read.CatalogOwner().ACLAuthority}
 	local.Input.DomainChecks = &local
 	local.Input = local.FunctionInput()
 	env := typedef.DomainReplayEnv{Context: c.ctx, Catalog: c.read, Input: local.Input, Output: local.Output, Scalar: c.scalar, ValidateType: (stored.TypeProvider{}).Validate}
@@ -91,7 +91,7 @@ func (c SnapshotCodec) scalar(raw parser.Expr, usage sqltype.Usage) (sqltype.Val
 	auth := c.host.Authority()
 	local := exec.Context{EvalStatement: exec.EvalStatement{Context: c.ctx, Catalog: c.read}, EvalAdmission: exec.EvalAdmission{RoutineAuthority: auth}}
 	local.ControlLiteralAuthority = c.host.ControlLiteralAuthority()
-	local.Input.ACLItem = regobj.ACLItemInput{Roles: auth.Access().Roles, Authority: c.read.Owner().ACLAuthority}
+	local.Input.ACLItem = regobj.ACLItemInput{Roles: auth.Access().Roles, Authority: c.read.CatalogOwner().ACLAuthority}
 	binder := analyze.NewBinder(c.ctx, c.host.BindingHost(c.ctx), local.FunctionInput(), analyze.Expected{})
 	binder.Query.Auth = auth
 	binder.Query.Namespace = &analyze.QueryNamespace{}

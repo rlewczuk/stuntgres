@@ -75,7 +75,7 @@ func AmcheckProviderOf(p *catalog.Procedure) *AmcheckProvider {
 }
 
 func (p *AmcheckProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
-	if p != StockAmcheck || v.Owner() == nil || !currentManifest(v, ext) || ext.Name() != "amcheck" || ext.Version != "1.5" || len(ext.Members) != 1+len(amcheckMembers) {
+	if p != StockAmcheck || v.CatalogOwner() == nil || !currentManifest(v, ext) || ext.Name() != "amcheck" || ext.Version != "1.5" || len(ext.Members) != 1+len(amcheckMembers) {
 		return fmt.Errorf("stuntgres: invalid amcheck manifest")
 	}
 	for _, address := range ext.Members {
@@ -94,7 +94,7 @@ func (p *AmcheckProvider) ValidateProcedure(v catalog.Read, proc *catalog.Proced
 }
 func ValidateVerifyHeapamIdentity(v catalog.Read, proc *catalog.Procedure, ref ids.ObjectRef) error {
 	actual, ok := v.Procedure(ref.Address)
-	if v.Owner() == nil || !ok || proc == nil || actual != proc || ref.Domain() != v.Owner().Domain || ref.Epoch != v.Epoch() || AmcheckProviderOf(proc) != StockAmcheck {
+	if v.CatalogOwner() == nil || !ok || proc == nil || actual != proc || ref.Domain() != v.CatalogOwner().Domain || ref.Epoch != v.Epoch() || AmcheckProviderOf(proc) != StockAmcheck {
 		return fmt.Errorf("stuntgres: invalid stored verify_heapam identity")
 	}
 	if err := StockAmcheck.ValidateProcedure(v, proc); err != nil {
@@ -110,7 +110,7 @@ func ValidateVerifyHeapamIdentity(v catalog.Read, proc *catalog.Procedure, ref i
 	return nil
 }
 func ValidateAmcheckIdentity(v catalog.Read, proc *catalog.Procedure, ref ids.ObjectRef) error {
-	if v.Owner() == nil || proc == nil || v.Get(ref.Address) != proc || ref.Domain() != v.Owner().Domain || ref.Epoch != v.Epoch() || AmcheckProviderOf(proc) != StockAmcheck {
+	if v.CatalogOwner() == nil || proc == nil || v.Get(ref.Address) != proc || ref.Domain() != v.CatalogOwner().Domain || ref.Epoch != v.Epoch() || AmcheckProviderOf(proc) != StockAmcheck {
 		return fmt.Errorf("stuntgres: invalid stored amcheck identity")
 	}
 	if err := StockAmcheck.ValidateProcedure(v, proc); err != nil {

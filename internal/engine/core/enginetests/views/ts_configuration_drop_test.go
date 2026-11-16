@@ -34,7 +34,7 @@ func TestTSConfigurationPinnedDropAdmission(t *testing.T) {
 	state.SetDescriptor(copyConfig.Address(), &copyConfig)
 	state.BindName(catalog.DescriptorNameKey(&copyConfig), copyConfig.Address())
 	base := original.WithState(state)
-	if err := base.Owner().Provider(ids.TSDictionaryClassID).Validate(base, &dictionary); err != nil {
+	if err := base.CatalogOwner().Provider(ids.TSDictionaryClassID).Validate(base, &dictionary); err != nil {
 		t.Fatal("dictionary provider authority", err)
 	}
 	pinned := sqlstate.Error{

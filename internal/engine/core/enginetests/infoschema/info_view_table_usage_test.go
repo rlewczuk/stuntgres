@@ -69,7 +69,7 @@ func TestInfoViewTableUsageProducer(t *testing.T) {
 	auth := dtpUnitAuthority(t, f, view)
 	source := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.InfoViewTableUsageOID})
 	input := func(read catalog.Read, authority core.AuthorizationView) pgcatalog.Input {
-		return pgcatalog.Input{Context: t.Context(), Catalog: read, Roles: authority.Roles, Owner: read.Owner(), Ref: read.Owner().Domain.Ref(read.Epoch(), source.Address()), Source: read.MustRelation(source.Address()), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: authority, Database: "captured_database"})}
+		return pgcatalog.Input{Context: t.Context(), Catalog: read, Roles: authority.Roles, CatalogOwner: read.CatalogOwner(), Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), source.Address()), Source: read.MustRelation(source.Address()), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: authority, Database: "captured_database"})}
 	}
 	check := func(in pgcatalog.Input, want map[[2]string]int) [][]sqltype.Value {
 		t.Helper()
@@ -195,7 +195,7 @@ func TestInfoViewTableUsageProducer(t *testing.T) {
 	nextAuth.Recapture(view)
 	check(input(view, nextAuth), all)
 	for _, mutate := range []func(*pgcatalog.Input){
-		func(in *pgcatalog.Input) { in.Owner = &engine.New().Catalog.Owner },
+		func(in *pgcatalog.Input) { in.CatalogOwner = &engine.New().Catalog.Owner },
 		func(in *pgcatalog.Input) { in.Catalog = engine.New().CatalogRead() },
 		func(in *pgcatalog.Input) { in.Roles = nextAuth.Roles },
 		func(in *pgcatalog.Input) { in.Ref.Epoch++ },
@@ -336,7 +336,7 @@ func infoViewTableUsageCapture(t *testing.T) {
 	next.SetDescriptor(renamed.Address(), &renamed)
 	f.e.Catalog.PublishLocked(next)
 	f.e.Mu.Lock()
-	captured, err := core.EngineOpenRelationSourceAndUnlock(f.e, scope, view.Owner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
+	captured, err := core.EngineOpenRelationSourceAndUnlock(f.e, scope, view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
 	if err != nil || captured == nil {
 		t.Fatal("coherent captured usage source", err)
 	}
@@ -373,7 +373,7 @@ func infoViewTableUsageCapture(t *testing.T) {
 	}
 	freshView := scope.Inquiry.CommentCatalog
 	f.e.Mu.Lock()
-	fresh, err := core.EngineOpenRelationSourceAndUnlock(f.e, scope, freshView.Owner().Domain.Ref(freshView.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
+	fresh, err := core.EngineOpenRelationSourceAndUnlock(f.e, scope, freshView.CatalogOwner().Domain.Ref(freshView.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
 	if err != nil || fresh == nil {
 		t.Fatal("fresh captured usage source", err)
 	}

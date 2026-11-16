@@ -85,7 +85,7 @@ func Stage(h Host, auth ddl.Authority, s *parser.Subscription) error {
 	if err != nil {
 		return err
 	}
-	key := catalog.SubscriptionNameKey(v.Owner.DatabaseAddress(), s.Name.Text)
+	key := catalog.SubscriptionNameKey(v.CatalogOwner.DatabaseAddress(), s.Name.Text)
 	if s.Action == "create" {
 		o, err := parseOptions(s, h)
 		if err != nil {
@@ -118,7 +118,7 @@ func Stage(h Host, auth ddl.Authority, s *parser.Subscription) error {
 		if h.StageRead().NameAddress(key) != (ids.ObjectAddress{}) {
 			return failure("42710", fmt.Sprintf(`subscription "%s" already exists`, s.Name.Text))
 		}
-		d := &catalog.Subscription{ObjectName: s.Name.Text, Database: v.Owner.DatabaseAddress(), Owner: v.State.CurrentUser, Connection: s.Connection, SlotName: s.Name.Text, HasSlot: true, Enabled: o.enabled, Streaming: 'p', TwoPhase: 'd', PasswordRequired: true, SynchronousCommit: "off", Origin: "any"}
+		d := &catalog.Subscription{ObjectName: s.Name.Text, Database: v.CatalogOwner.DatabaseAddress(), Owner: v.State.CurrentUser, Connection: s.Connection, SlotName: s.Name.Text, HasSlot: true, Enabled: o.enabled, Streaming: 'p', TwoPhase: 'd', PasswordRequired: true, SynchronousCommit: "off", Origin: "any"}
 		o.apply(d)
 		if err = validateConnection(s.Connection, d.PasswordRequired, actor.Superuser); err != nil {
 			return err

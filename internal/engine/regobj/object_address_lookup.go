@@ -187,7 +187,7 @@ func (q AddressLookup) Lookup(ctx context.Context, values [3]sqltype.Value) (ids
 	}
 	switch class {
 	case ids.SubscriptionClassID:
-		address := view.NameAddress(catalog.SubscriptionNameKey(view.Owner().DatabaseAddress(), names[0]))
+		address := view.NameAddress(catalog.SubscriptionNameKey(view.CatalogOwner().DatabaseAddress(), names[0]))
 		if address != (ids.ObjectAddress{}) {
 			return address, nil
 		}

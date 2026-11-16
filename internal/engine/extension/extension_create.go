@@ -76,7 +76,7 @@ type statementInstaller struct {
 }
 
 func installationProvider(view access.View, name string) (catalog.ExtensionImplementation, Installer, error) {
-	implementation, ok := view.Owner.Extensions[name]
+	implementation, ok := view.CatalogOwner.Extensions[name]
 	installer, installable := implementation.(Installer)
 	if !ok || !installable {
 		return nil, nil, sqlstate.New("0A000", fmt.Sprintf(`extension "%s" is not available`, name))
@@ -185,7 +185,7 @@ func (i *statementInstaller) install(name string, implementation catalog.Extensi
 		if !control.Trusted {
 			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: fmt.Sprintf(`permission denied to create extension "%s"`, name), Hint: "Must be superuser to create this extension."}
 		}
-		rights, err := i.view.Effective(i.auth, i.view.Owner.Domain.Ref(i.view.Catalog.Epoch(), i.view.Owner.DatabaseAddress()), false)
+		rights, err := i.view.Effective(i.auth, i.view.CatalogOwner.Domain.Ref(i.view.Catalog.Epoch(), i.view.CatalogOwner.DatabaseAddress()), false)
 		if err != nil {
 			return err
 		}

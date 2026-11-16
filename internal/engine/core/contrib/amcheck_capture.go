@@ -193,7 +193,7 @@ func amcheckReadmitLocked[A Authority](h Host[A], n plan.InstalledAmcheckExpr, r
 
 func amcheckProcedure[A Authority](auth A, n plan.InstalledAmcheckExpr) error {
 	view := auth.Access().Catalog
-	if n.Procedure == nil || n.CallRoutineReference() != n.Procedure || n.Ref.Domain() != view.Owner().Domain || n.Ref.Epoch != view.Epoch() {
+	if n.Procedure == nil || n.CallRoutineReference() != n.Procedure || n.Ref.Domain() != view.CatalogOwner().Domain || n.Ref.Epoch != view.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
 	current, ok := view.Procedure(n.Ref.Address)

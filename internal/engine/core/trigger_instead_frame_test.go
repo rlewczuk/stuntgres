@@ -27,7 +27,7 @@ func TestTriggerInsteadFrameOwnership(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			e, s, read, relation, routine := insteadUnitFixture(t, ctx, body)
-			ref := read.Owner().Domain.Ref(read.Epoch(), relation.Address())
+			ref := read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address())
 			event := stored.TriggerUpdate
 			if phase == "delete" {
 				event = stored.TriggerDelete

@@ -66,7 +66,7 @@ func (p *earthdistanceProvider) validatePoint(v catalog.Read, ext *catalog.Exten
 	if !ok || op.Address().ClassID != ids.OperatorClassID || op.Address() != ext.Members[EarthPointOperatorSlot] || op.Namespace() != ext.TargetNamespace || op.Extension != ext.Address() || op.Revision() == 0 || op.Owner == (authorization.PrincipalRef{}) || v.NameAddress(catalog.DescriptorNameKey(op)) != op.Address() || op.Name() != "<@>" || op.Left != ids.OID(sqltype.Point) || op.Right != op.Left || op.Result != ids.OID(sqltype.Float8) || op.Function != proc.Address().ObjectID || op.Commutator != op.Address().ObjectID || op.Negator != 0 || op.Restriction != 0 || op.Join != 0 || op.Hash || op.Merge {
 		return fmt.Errorf("stuntgres: invalid earth point operator")
 	}
-	if op.Owner != v.Owner().Principals.Principal(op.Owner.ID()) {
+	if op.Owner != v.CatalogOwner().Principals.Principal(op.Owner.ID()) {
 		return InvalidProviderDescriptor()
 	}
 	return nil

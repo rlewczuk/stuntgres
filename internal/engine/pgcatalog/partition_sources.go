@@ -14,7 +14,7 @@ func capturePGPartitionedTable(in Input) ([][]sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if in.Owner == nil || view.Owner() != in.Owner || view.State() == nil || source == nil || in.Runtime == nil || source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: PartitionedTableOID}) || in.Ref.Domain() != in.Owner.Domain || in.Ref.Epoch != view.Epoch() || in.Ref.Address != source.Address() || view.Get(source.Address()) != source {
+	if in.CatalogOwner == nil || view.CatalogOwner() != in.CatalogOwner || view.State() == nil || source == nil || in.Runtime == nil || source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: PartitionedTableOID}) || in.Ref.Domain() != in.CatalogOwner.Domain || in.Ref.Epoch != view.Epoch() || in.Ref.Address != source.Address() || view.Get(source.Address()) != source {
 		return nil, fmt.Errorf("stuntgres: invalid partition source capture")
 	}
 	expected := [8]sqltype.ID{sqltype.Oid, sqltype.Char, sqltype.Int2, sqltype.Oid, sqltype.Int2Vector, sqltype.OidVector, sqltype.OidVector, sqltype.PgNodeTree}

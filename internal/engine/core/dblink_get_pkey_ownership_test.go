@@ -138,7 +138,7 @@ func TestDblinkGetPkeyOwnership(t *testing.T) {
 	mapper := stored.ViewQueryRemapper{
 		Catalog: destination,
 		Ref: func(ref ids.ObjectRef) ids.ObjectRef {
-			return destination.Owner().Domain.Ref(destination.Epoch(), ref.Address)
+			return destination.CatalogOwner().Domain.Ref(destination.Epoch(), ref.Address)
 		},
 		Type: func(d *sqltype.Descriptor) *sqltype.Descriptor {
 			if d == nil {
@@ -160,7 +160,7 @@ func TestDblinkGetPkeyOwnership(t *testing.T) {
 		t.Fatal("destination-owned remap", err)
 	}
 	fresh := pkeyOwnedCarrier(t, mapped)
-	if fresh.Ref.Domain() != destination.Owner().Domain || fresh.Procedure == beforeFirst.Procedure || fresh.Usage.Type == beforeFirst.Usage.Type || fresh.Usage.Type.ID() != beforeFirst.Usage.Type.ID() || fresh.Usage.Type != destination.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: fresh.Procedure.Result}).SQLType {
+	if fresh.Ref.Domain() != destination.CatalogOwner().Domain || fresh.Procedure == beforeFirst.Procedure || fresh.Usage.Type == beforeFirst.Usage.Type || fresh.Usage.Type.ID() != beforeFirst.Usage.Type.ID() || fresh.Usage.Type != destination.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: fresh.Procedure.Result}).SQLType {
 		t.Fatal("remap imported source nominal authority")
 	}
 	if err := stored.ValidateInstalledDblinkGetPkey(fresh, destination); err != nil {

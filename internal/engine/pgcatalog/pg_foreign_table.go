@@ -28,7 +28,7 @@ func capturePGForeignTable(in Input) ([][]sqltype.Value, error) {
 	}
 	view, source, roles := in.Catalog, in.Source, in.Roles
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.ForeignTableClassID}
-	if in.Owner == nil || view.Owner() != in.Owner || view.State() == nil || source == nil || source.Address() != address || in.Ref.Domain() != in.Owner.Domain || in.Ref.Epoch != view.Epoch() || in.Ref.Address != address || view.Get(address) != source {
+	if in.CatalogOwner == nil || view.CatalogOwner() != in.CatalogOwner || view.State() == nil || source == nil || source.Address() != address || in.Ref.Domain() != in.CatalogOwner.Domain || in.Ref.Epoch != view.Epoch() || in.Ref.Address != address || view.Get(address) != source {
 		return nil, fmt.Errorf("stuntgres: invalid pg_foreign_table authority")
 	}
 	if source.Name() != "pg_foreign_table" || source.Namespace() != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}) || source.RelationKind != catalog.CatalogRelation || source.VirtualView || source.CatalogView || len(source.Columns) != 3 || len(source.Attributes) != 3 || len(source.ColumnMeta.CatalogAttributes) != 3 {
@@ -52,8 +52,8 @@ func capturePGForeignTable(in Input) ([][]sqltype.Value, error) {
 			return nil, fmt.Errorf("stuntgres: invalid pg_foreign_table shape")
 		}
 	}
-	database, ok := view.Database(in.Owner.DatabaseAddress())
-	if !ok || database == nil || !roles.BelongsTo(in.Owner.Principals) || roles.DatabaseOwner() != database.Owner {
+	database, ok := view.Database(in.CatalogOwner.DatabaseAddress())
+	if !ok || database == nil || !roles.BelongsTo(in.CatalogOwner.Principals) || roles.DatabaseOwner() != database.Owner {
 		return nil, fmt.Errorf("stuntgres: foreign pg_foreign_table role authority")
 	}
 	rows := make([][]sqltype.Value, 0)

@@ -32,7 +32,7 @@ func captureInfoForeignServers(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, InfoForeignServersOID); err != nil {
 		return nil, err
 	}
-	if in.Owner == nil || in.Owner != in.Catalog.Owner() || in.Source == nil || !in.Source.VirtualView || len(in.Source.Columns) != len(infoForeignServersColumns) || len(in.Source.Attributes) != len(infoForeignServersColumns) {
+	if in.CatalogOwner == nil || in.CatalogOwner != in.Catalog.CatalogOwner() || in.Source == nil || !in.Source.VirtualView || len(in.Source.Columns) != len(infoForeignServersColumns) || len(in.Source.Attributes) != len(infoForeignServersColumns) {
 		return nil, fmt.Errorf("stuntgres: invalid foreign_servers source")
 	}
 	if in.Source.Name() != "foreign_servers" || in.Source.Namespace() != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: 13229}) || in.Source.Address().ClassID != ids.RelationClassID {

@@ -86,7 +86,7 @@ func TestPGStatCheckpointerAuthority(t *testing.T) {
 					}()
 					view := e.CatalogRead()
 					d := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.StatCheckpointerOID})
-					ref := view.Owner().Domain.Ref(view.Epoch(), d.Address())
+					ref := view.CatalogOwner().Domain.Ref(view.Epoch(), d.Address())
 					e.Mu.Lock()
 					source, err := core.EngineOpenCatalogSourceAndUnlock(e, scope, ref, d, demand)
 					if denied {

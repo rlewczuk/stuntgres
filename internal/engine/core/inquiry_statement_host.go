@@ -47,7 +47,7 @@ func (h *statementHost) catalogInquiryCatalog() (catalog.Read, error) {
 		return catalog.Read{}, fmt.Errorf("stuntgres: missing catalog inquiry snapshot")
 	}
 	engine := scope.Engine()
-	if view.Owner() != &engine.Catalog.Owner || !scope.Inquiry.commentRoles.BelongsTo(&engine.RoleStore.Domain) {
+	if view.CatalogOwner() != &engine.Catalog.Owner || !scope.Inquiry.commentRoles.BelongsTo(&engine.RoleStore.Domain) {
 		return catalog.Read{}, fmt.Errorf("stuntgres: foreign catalog inquiry snapshot")
 	}
 	return view, nil
@@ -286,7 +286,7 @@ func (h *statementHost) AggregateAllocationsLocked(ctx context.Context, kind fun
 		if target == e {
 			scope, targetView = s, view
 		}
-		if kind == functions.DatabaseSize && targetView.Owner().DatabaseAddress() != descriptor.Address() {
+		if kind == functions.DatabaseSize && targetView.CatalogOwner().DatabaseAddress() != descriptor.Address() {
 			return nil, false, ids.ErrCatalogReplaced
 		}
 		for _, d := range targetView.Descriptors() {

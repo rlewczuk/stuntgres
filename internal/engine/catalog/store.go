@@ -232,7 +232,7 @@ func (s *Store) AllocateEnumMemberLocked() (int64, error) {
 // and provenance checks without reacquiring synchronization when called from
 // catalog mutation preflight.
 func (s *Store) ValidateObjectRefLocked(view Read, ref ids.ObjectRef) error {
-	if s.Domain == nil || view.Owner() != &s.Owner || view.State() == nil {
+	if s.Domain == nil || view.CatalogOwner() != &s.Owner || view.State() == nil {
 		return fmt.Errorf("stuntgres: foreign catalog view")
 	}
 	if ref.Domain() == nil || ref.Domain() != s.Domain {
@@ -257,7 +257,7 @@ func (s *Store) ValidateObjectRefLocked(view Read, ref ids.ObjectRef) error {
 // ValidateCatalogViewLocked checks that view belongs to this store and its
 // current epoch.
 func (s *Store) ValidateCatalogViewLocked(view Read) error {
-	if s.Domain == nil || view.Owner() != &s.Owner || view.State() == nil {
+	if s.Domain == nil || view.CatalogOwner() != &s.Owner || view.State() == nil {
 		return fmt.Errorf("stuntgres: foreign catalog view")
 	}
 	if view.Epoch() != s.State.Epoch() {

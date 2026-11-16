@@ -12,7 +12,7 @@ import (
 // is consulted, configured or populated by this inquiry.
 func (r *catalogRuntime) XactRelationStatistics(address ids.ObjectAddress) pgcatalog.XactRelationFact {
 	s := r.auth.Statement
-	if r.auth.Session == nil || PayloadOf(r.auth.Session) == nil || s == nil || s.Op == nil || s.Op.Session != r.auth.Session || s.Owner == nil || s.Engine() != r.engine || r.auth.Catalog.Owner() != &r.engine.Catalog.Owner {
+	if r.auth.Session == nil || PayloadOf(r.auth.Session) == nil || s == nil || s.Op == nil || s.Op.Session != r.auth.Session || s.Owner == nil || s.Engine() != r.engine || r.auth.Catalog.CatalogOwner() != &r.engine.Catalog.Owner {
 		return pgcatalog.XactRelationFact{}
 	}
 	if _, ok := r.auth.Catalog.Relation(address); !ok {

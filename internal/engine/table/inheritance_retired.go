@@ -54,7 +54,7 @@ func InheritRetiredColumnConstraints(state *InheritanceAlterPlan, view catalog.R
 			if event.Action.Action != parser.DropColumn {
 				continue
 			}
-			parentRef := view.Owner().Domain.Ref(view.Epoch(), parent)
+			parentRef := view.CatalogOwner().Domain.Ref(view.Epoch(), parent)
 			for _, source := range event.RetiredNotNull {
 				for _, own := range child.Constraints.NotNull {
 					if own.Attribute != attribute {

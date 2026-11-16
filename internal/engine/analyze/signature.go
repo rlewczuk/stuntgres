@@ -57,16 +57,16 @@ func StatementCatalogType(t *sqltype.Descriptor) bool {
 // Signature is what the held signature check compares: the public
 // parameters and results and the catalog lifetime they were bound in.
 type Signature struct {
-	Parameters ParameterInfo
-	Results    []catalog.Column
-	Owner      *catalog.Owner
-	Epoch      ids.CatalogEpoch
+	Parameters   ParameterInfo
+	Results      []catalog.Column
+	CatalogOwner *catalog.Owner
+	Epoch        ids.CatalogEpoch
 }
 
 // CheckSignature fails with 0A000 when actual changes the held parameter or
 // result signature, or replaces the catalog lifetime of a catalog-owned type.
 func CheckSignature(expected, actual Signature) error {
-	lifetimeChanged := expected.Owner != nil && (expected.Owner != actual.Owner || expected.Epoch != actual.Epoch)
+	lifetimeChanged := expected.CatalogOwner != nil && (expected.CatalogOwner != actual.CatalogOwner || expected.Epoch != actual.Epoch)
 	// Binding a catalog-owned parameter from a replaced lifetime must fail
 	// before exposing or validating its result, matching the existing enum and
 	// domain prepared-input fences.
@@ -117,9 +117,9 @@ func SameStatementResultUsage(a, b sqltype.Usage) bool {
 // CheckLifetime applies the held signature check to a catalog owner
 // or epoch replacement of the held description.
 func (e Expected) CheckLifetime(owner *catalog.Owner, epoch ids.CatalogEpoch) error {
-	expected := Signature{Parameters: e.Parameters, Results: e.Results, Owner: e.CatalogOwner, Epoch: e.CatalogEpoch}
+	expected := Signature{Parameters: e.Parameters, Results: e.Results, CatalogOwner: e.CatalogOwner, Epoch: e.CatalogEpoch}
 	actual := expected
-	actual.Owner, actual.Epoch = owner, epoch
+	actual.CatalogOwner, actual.Epoch = owner, epoch
 	return CheckSignature(expected, actual)
 }
 

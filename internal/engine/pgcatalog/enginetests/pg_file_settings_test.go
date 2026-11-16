@@ -23,7 +23,7 @@ import (
 func pgFileSettingsInput(e *core.Engine) pgcatalog.Input {
 	view := e.CatalogRead()
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.FileSettingsOID}
-	return pgcatalog.Input{Context: context.Background(), Catalog: view, Source: view.MustRelation(address), Ref: e.Catalog.Domain.Ref(view.Epoch(), address), Owner: view.Owner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{})}
+	return pgcatalog.Input{Context: context.Background(), Catalog: view, Source: view.MustRelation(address), Ref: e.Catalog.Domain.Ref(view.Epoch(), address), CatalogOwner: view.CatalogOwner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{})}
 }
 
 func pgFileSettingsCheckRows(t *testing.T, in pgcatalog.Input, rows [][]sqltype.Value) {
@@ -97,8 +97,8 @@ func TestPGFileSettingsCapture(t *testing.T) {
 	foreign := engine.New()
 	for _, change := range []func(*pgcatalog.Input){
 		func(in *pgcatalog.Input) { in.Source = nil },
-		func(in *pgcatalog.Input) { in.Owner = nil },
-		func(in *pgcatalog.Input) { in.Owner = foreign.CatalogRead().Owner() },
+		func(in *pgcatalog.Input) { in.CatalogOwner = nil },
+		func(in *pgcatalog.Input) { in.CatalogOwner = foreign.CatalogRead().CatalogOwner() },
 		func(in *pgcatalog.Input) { in.Catalog = foreign.CatalogRead() },
 		func(in *pgcatalog.Input) { in.Catalog = catalog.Read{} },
 		func(in *pgcatalog.Input) { in.Runtime = nil },

@@ -49,7 +49,7 @@ func (f accessFixture) view(t *testing.T, current string) View {
 		t.Fatalf("role %s missing", current)
 	}
 	state := authorization.RoleState{Authenticated: f.bootstrap, SessionUser: f.bootstrap, CurrentUser: actor}
-	return View{Owner: f.owner, Catalog: f.read, PairedCatalog: f.read, RoleRecord: f.record, Roles: roles, State: state, SessionRoleState: state, Revision: 1}
+	return View{CatalogOwner: f.owner, Catalog: f.read, PairedCatalog: f.read, RoleRecord: f.record, Roles: roles, State: state, SessionRoleState: state, Revision: 1}
 }
 
 // countingEnvironment answers the session inputs and counts the calls.
@@ -92,7 +92,7 @@ func TestViewRejectsForeignOrStaleObjects(t *testing.T) {
 		t.Fatalf("own view: %v", err)
 	}
 	foreignOwner := v
-	foreignOwner.Owner = other.owner
+	foreignOwner.CatalogOwner = other.owner
 	foreignCatalog := v
 	foreignCatalog.Catalog, foreignCatalog.PairedCatalog = other.read, other.read
 	unpaired := v

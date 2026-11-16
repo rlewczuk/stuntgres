@@ -36,7 +36,7 @@ func (LargeObjectProvider) Validate(v Read, descriptor Descriptor) error {
 	if d.Name() != strconv.FormatUint(uint64(d.Address().ObjectID), 10) {
 		return fmt.Errorf("stuntgres: invalid large object catalog name")
 	}
-	if v.Owner() == nil || v.Owner().Principals == nil || d.Owner.ID() == 0 || v.Owner().Principals.Principal(d.Owner.ID()) != d.Owner {
+	if v.CatalogOwner() == nil || v.CatalogOwner().Principals == nil || d.Owner.ID() == 0 || v.CatalogOwner().Principals.Principal(d.Owner.ID()) != d.Owner {
 		return fmt.Errorf("stuntgres: foreign large object owner")
 	}
 	return d.Content.Validate()

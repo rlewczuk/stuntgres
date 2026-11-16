@@ -31,7 +31,7 @@ func deferredUnitDefinition(t *testing.T, read catalog.Read, relation *catalog.R
 func deferredUnitAccept(t *testing.T, s *core.StatementScope, read catalog.Read, relation *catalog.Relation, id int64) {
 	t.Helper()
 	integer, _ := read.LookupType(sqltype.Int4)
-	ref := read.Owner().Domain.Ref(read.Epoch(), relation.Address())
+	ref := read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address())
 	row := []sqltype.Value{triggerUnitInt(t, integer, id), triggerUnitInt(t, integer, id*10)}
 	count, err := dml.ApplyInsertValidated(s.ActivateRuntime(s.Op.Context()), s.WriteHost(), ref, index.WriteBatch{Values: [][]sqltype.Value{row}})
 	if err != nil || count != 1 {

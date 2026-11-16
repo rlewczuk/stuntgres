@@ -140,7 +140,7 @@ func StageAlterConversionLocked(h StageHost, auth ddl.Authority, s *parser.Alter
 	next := *d
 	switch s.Action {
 	case parser.AlterConversionActionRename:
-		if err = h.CheckCreateIn(auth, view.Owner.Domain.Ref(ref.Epoch, d.Namespace())); err != nil {
+		if err = h.CheckCreateIn(auth, view.CatalogOwner.Domain.Ref(ref.Epoch, d.Namespace())); err != nil {
 			return err
 		}
 		next.ObjectName = s.Target.Text

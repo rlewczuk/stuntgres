@@ -383,7 +383,7 @@ func (e *Engine) bindDataStatementRelock(scope *StatementScope, op *session.Oper
 		if scope.explainWrapper(stmt) {
 			results = e.explainSchemaLocked(scope.explain.options.Format)
 		}
-		if err := CheckStatementSignature(*scope.Expected, Description{Parameters: b.Parameters, Results: results, CatalogOwner: auth.Catalog.Owner(), CatalogEpoch: auth.Catalog.Epoch()}); err != nil {
+		if err := CheckStatementSignature(*scope.Expected, Description{Parameters: b.Parameters, Results: results, CatalogOwner: auth.Catalog.CatalogOwner(), CatalogEpoch: auth.Catalog.Epoch()}); err != nil {
 			return boundDataStatement{}, err
 		}
 		if err = sequence.PinReplacement(auth.Catalog.Epoch(), auth.Session.SessionToken, scope.Expected.Sequences, callerSequences); err != nil {

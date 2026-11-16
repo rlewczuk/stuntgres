@@ -26,12 +26,12 @@ func (h DDLHost) SimplifyGenerationDefinitionRelock(auth AuthorizationView, eval
 	}
 	scope := auth.Statement
 	if h.Op == nil || scope == nil || scope.Op != h.Op || scope.Engine() != h.E ||
-		auth.Session != h.Op.Session || auth.Owner != &h.E.Catalog.Owner || auth.RoleRecord == nil ||
+		auth.Session != h.Op.Session || auth.CatalogOwner != &h.E.Catalog.Owner || auth.RoleRecord == nil ||
 		auth.inputs != &h.E.Authority || auth.settings != h.Op.EffectiveSettings() ||
 		!auth.Roles.BelongsTo(&h.E.RoleStore.Domain) || auth.PairedCatalog != auth.Catalog ||
 		auth.Roles != access.RoleRead(&h.E.Catalog.Owner, &h.E.RoleStore.Domain, auth.Catalog, auth.RoleRecord) ||
 		evaluation == nil || evaluation.Catalog != auth.Catalog || auth.Catalog.State() == nil ||
-		auth.Catalog.Owner() != &h.E.Catalog.Owner || auth.Catalog.Domain() != h.E.Catalog.Domain ||
+		auth.Catalog.CatalogOwner() != &h.E.Catalog.Owner || auth.Catalog.Domain() != h.E.Catalog.Domain ||
 		auth.Catalog.Epoch() != h.E.Catalog.State.Epoch() || scope.Active() != nil || ActiveScopeOfLease(h.Op.Lease) != scope {
 		return nil, ids.ErrCatalogReplaced
 	}
@@ -47,7 +47,7 @@ func (h DDLHost) SimplifyGenerationDefinitionRelock(auth AuthorizationView, eval
 		}
 		if stage.Owner != h.E || stage.Lifecycle != CatalogOpen || stage.Invalid != nil ||
 			stage.statement != scope || stage.AuthSession != h.Op.Session ||
-			stage.Base.Owner() != auth.Catalog.Owner() || stage.Base.Domain() != auth.Catalog.Domain() || stage.Base.Epoch() != auth.Catalog.Epoch() {
+			stage.Base.CatalogOwner() != auth.Catalog.CatalogOwner() || stage.Base.Domain() != auth.Catalog.Domain() || stage.Base.Epoch() != auth.Catalog.Epoch() {
 			return counts, false
 		}
 		for address, descriptor := range stage.Descriptors() {

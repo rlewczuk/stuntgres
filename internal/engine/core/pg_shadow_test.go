@@ -314,7 +314,7 @@ func TestPGShadowAuthorizationPrincipals(t *testing.T) {
 	retireFixtureRole(state, reader.Ref)
 	replacement := pgUserUnitRole(e, state, 30000, "shadow_reader")
 	e.RoleStore.PublishLocked(state)
-	stale := e.AuthorityView(access.View{Owner: &e.Catalog.Owner, PairedCatalog: e.Catalog.Current(), Catalog: e.Catalog.Current(), RoleRecord: state, Roles: e.RoleStore.PublishedRead(&e.Catalog.Owner, e.Catalog.Current()), State: authorization.RoleState{CurrentUser: reader.Ref}})
+	stale := e.AuthorityView(access.View{CatalogOwner: &e.Catalog.Owner, PairedCatalog: e.Catalog.Current(), Catalog: e.Catalog.Current(), RoleRecord: state, Roles: e.RoleStore.PublishedRead(&e.Catalog.Owner, e.Catalog.Current()), State: authorization.RoleState{CurrentUser: reader.Ref}})
 	if err := stale.Check(req); err == nil {
 		t.Fatal("retired principal authorized")
 	}

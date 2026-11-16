@@ -135,7 +135,7 @@ func TestInfoElementTypesNominalBoundaries(t *testing.T) {
 	}
 	elementUnitAssert(t, selected, elementUnitExpected("default_schema", "element_vectors", "TABLE", 1, "smallint", "pg_catalog", "int2"), elementUnitExpected("default_schema", "element_vectors", "TABLE", 2, "oid", "pg_catalog", "oid"))
 	// The same declaration and ACL remain visible only to its physical TEMP owner.
-	ns := &catalog.Namespace{ObjectAddress: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: 48200}, ObjectName: "pg_temp_element", ObjectRevision: 1, Owner: f.f.owner, Temporary: view.Owner().Domain.Session(100)}
+	ns := &catalog.Namespace{ObjectAddress: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: 48200}, ObjectName: "pg_temp_element", ObjectRevision: 1, Owner: f.f.owner, Temporary: view.CatalogOwner().Domain.Session(100)}
 	state.SetDescriptor(ns.Address(), ns)
 	vectors.ObjectNamespace = ns.Address()
 	state.SetDescriptor(vectors.Address(), &vectors)

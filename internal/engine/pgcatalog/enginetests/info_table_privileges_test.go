@@ -34,7 +34,7 @@ func (f tablePrivilegesFixture) input(t *testing.T, state *catalog.State, actor 
 	auth := dtpUnitAuthority(t, f.f, view)
 	auth.State.CurrentUser = actor
 	source := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.TablePrivilegesOID})
-	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, Owner: view.Owner(), Ref: view.Owner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "unit_database"})}
+	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, CatalogOwner: view.CatalogOwner(), Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "unit_database"})}
 }
 func tablePrivilegesRows(t *testing.T, in pgcatalog.Input) [][]sqltype.Value {
 	t.Helper()
@@ -259,7 +259,7 @@ func TestInfoTablePrivilegesOriginsAndVisibility(t *testing.T) {
 		f.check(t, f.state, f.f.reader, public)
 		in := f.input(t, f.state, f.f.reader)
 		in.Source = in.Catalog.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.InfoRoleTableGrantsOID})
-		in.Ref = in.Owner.Domain.Ref(in.Catalog.Epoch(), in.Source.Address())
+		in.Ref = in.CatalogOwner.Domain.Ref(in.Catalog.Epoch(), in.Source.Address())
 		sister, ok := pgcatalog.ProducerFor(pgcatalog.InfoRoleTableGrantsOID)
 		if !ok {
 			t.Fatal("missing sister producer")

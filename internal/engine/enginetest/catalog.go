@@ -18,7 +18,7 @@ import (
 // CatalogAuthorization is the authorization view of the bootstrap principal
 // over view, as host catalog fixtures resolve. The caller holds e.Mu.
 func CatalogAuthorization(e *core.Engine, view catalog.Read) core.AuthorizationView {
-	return e.AuthorityView(access.View{Owner: &e.Catalog.Owner, PairedCatalog: view, RoleRecord: e.RoleStore.Published, Catalog: view, Roles: e.RoleStore.PublishedRead(&e.Catalog.Owner, view), State: authorization.RoleState{CurrentUser: e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres")}})
+	return e.AuthorityView(access.View{CatalogOwner: &e.Catalog.Owner, PairedCatalog: view, RoleRecord: e.RoleStore.Published, Catalog: view, Roles: e.RoleStore.PublishedRead(&e.Catalog.Owner, view), State: authorization.RoleState{CurrentUser: e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres")}})
 }
 
 // CatalogRef resolves the relation public.name in view as the bootstrap

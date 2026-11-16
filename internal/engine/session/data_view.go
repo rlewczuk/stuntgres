@@ -13,11 +13,11 @@ import (
 // under Engine.mu after its epoch checks and snapshot step, and passes it by
 // pointer; nothing here retains it or takes a lock.
 type DataViewInput struct {
-	Published *catalog.State // the engine's published catalog
-	Owner     *catalog.Owner // the published catalog's owner
-	Store     *storage.Store // the engine's published storage
-	Journal   *Journal       // the transaction's journal, or nil
-	Read      catalog.Read   // Journal's private read; Capture only
+	Published    *catalog.State // the engine's published catalog
+	CatalogOwner *catalog.Owner // the published catalog's owner
+	Store        *storage.Store // the engine's published storage
+	Journal      *Journal       // the transaction's journal, or nil
+	Read         catalog.Read   // Journal's private read; Capture only
 
 	Base          *visibility.Data // a dynamic extension's outer view, or nil
 	Latest        bool             // a latest-DDL scan, not the statement snapshot
@@ -63,7 +63,7 @@ func (in *DataViewInput) ValidateView(existing *visibility.View, refs []ids.Obje
 		current := PrivateStorage(in.Store, in.Journal, ref.Address)
 		if captured != current {
 			oldRelation, _ := data.Catalog.Relation(ref.Address)
-			liveRelation, _ := in.Journal.PrivateRead(in.Owner, in.Published).Relation(ref.Address)
+			liveRelation, _ := in.Journal.PrivateRead(in.CatalogOwner, in.Published).Relation(ref.Address)
 			if !in.SameLineage(oldRelation, liveRelation, captured, current) {
 				return ids.ErrCatalogReplaced
 			}

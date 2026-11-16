@@ -48,7 +48,7 @@ func prepareDropDefinitionProvider(scope *core.StatementScope, auth core.Authori
 	if err := scope.Op.Context().Err(); err != nil {
 		return nil, err
 	}
-	if scope.Finished || auth.Owner != &e.Catalog.Owner || auth.Session != scope.Op.Session || auth.Catalog.Owner() != &e.Catalog.Owner || ref.Domain() != e.Catalog.Domain || ref.Epoch != auth.Catalog.Epoch() || ref.Epoch != scope.TxRef.Epoch() || old == nil || old.Address() != ref.Address || ref.Address.SubID != 0 || !holdsColumnDropGrant(scope, ref) {
+	if scope.Finished || auth.CatalogOwner != &e.Catalog.Owner || auth.Session != scope.Op.Session || auth.Catalog.CatalogOwner() != &e.Catalog.Owner || ref.Domain() != e.Catalog.Domain || ref.Epoch != auth.Catalog.Epoch() || ref.Epoch != scope.TxRef.Epoch() || old == nil || old.Address() != ref.Address || ref.Address.SubID != 0 || !holdsColumnDropGrant(scope, ref) {
 		return nil, ids.ErrCatalogReplaced
 	}
 	if _, present := auth.Catalog.Relation(ref.Address); !present {

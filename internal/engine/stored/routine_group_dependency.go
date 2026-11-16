@@ -55,7 +55,7 @@ func authenticateRoutineGrouping(view catalog.Read, dependencies []catalog.Expre
 		}
 		return nil
 	}
-	if view.Owner() == nil || proof.Parent.Domain() != view.Owner().Domain || proof.Parent.Epoch != view.Epoch() || !routineGroupingParent(dependencies, proof.Parent) {
+	if view.CatalogOwner() == nil || proof.Parent.Domain() != view.CatalogOwner().Domain || proof.Parent.Epoch != view.Epoch() || !routineGroupingParent(dependencies, proof.Parent) {
 		return fmt.Errorf("stuntgres: missing or foreign routine grouping parent capture")
 	}
 	return validateGroupConstraint(view, proof)
@@ -99,7 +99,7 @@ func (p *RoutineProgram) VisitGroupingConstraintDependencies(view catalog.Read, 
 					if proof.Parent.Address != parent.Address {
 						continue
 					}
-					if view.Owner() == nil || view.State() == nil || proof.Parent != parent || proof.Frame != frame || authenticateRoutineGrouping(view, p.dependencies, proof) != nil {
+					if view.CatalogOwner() == nil || view.State() == nil || proof.Parent != parent || proof.Frame != frame || authenticateRoutineGrouping(view, p.dependencies, proof) != nil {
 						return false
 					}
 					address = proof.Constraint

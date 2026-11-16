@@ -16,7 +16,7 @@ func statsFunctionKey(t *testing.T, e *core.Engine, name string) statistics.Key 
 	read := e.CatalogRead()
 	for _, descriptor := range read.Descriptors() {
 		if d, ok := descriptor.(*catalog.Procedure); ok && d.Name() == name {
-			return statistics.Key{Object: read.Owner().Domain.Ref(read.Epoch(), d.Address()), Category: statistics.Function}
+			return statistics.Key{Object: read.CatalogOwner().Domain.Ref(read.Epoch(), d.Address()), Category: statistics.Function}
 		}
 	}
 	t.Fatalf("missing actual procedure %s", name)

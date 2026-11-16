@@ -232,7 +232,7 @@ func identifyAddress(view catalog.Read, roles authorization.Read, path []ids.Obj
 		return r, nil
 	}
 	if a.ClassID == 1260 {
-		role, ok := roles.Find(view.Owner().Principals.Principal(uint64(a.ObjectID)))
+		role, ok := roles.Find(view.CatalogOwner().Principals.Principal(uint64(a.ObjectID)))
 		if !ok {
 			return r, nil
 		}

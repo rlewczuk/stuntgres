@@ -7,8 +7,8 @@ import (
 )
 
 func (s *StatementScope) FormatACLRole(authority *sqltype.ACLAuthority, id uint32) (string, error) {
-	if s == nil || s.Inquiry.CommentCatalog.Owner() == nil {
+	if s == nil || s.Inquiry.CommentCatalog.CatalogOwner() == nil {
 		return exec.DetachedPresentation{}.FormatACLRole(authority, id)
 	}
-	return (regobj.ACLItemOutput{Owner: s.Inquiry.CommentCatalog.Owner(), Roles: s.Inquiry.commentRoles}).FormatACLRole(authority, id)
+	return (regobj.ACLItemOutput{CatalogOwner: s.Inquiry.CommentCatalog.CatalogOwner(), Roles: s.Inquiry.commentRoles}).FormatACLRole(authority, id)
 }

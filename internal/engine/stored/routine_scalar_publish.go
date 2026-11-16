@@ -36,7 +36,7 @@ func (p *ScalarRoutinePublish) IndexSource(index *catalog.Relation) (catalog.Rea
 		if !ok || old.SQLIndex == nil {
 			break
 		}
-		provider := p.source.Owner().Provider(index.Address().ClassID)
+		provider := p.source.CatalogOwner().Provider(index.Address().ClassID)
 		if provider == nil {
 			break
 		}
@@ -55,12 +55,12 @@ func (p *ScalarRoutinePublish) IndexSource(index *catalog.Relation) (catalog.Rea
 // accepted relation to the current descriptor. It grants no executable refresh
 // authority and does not validate unrelated analysis or folded providers.
 func ScalarRelationSuccessor(read catalog.Read, original, current *catalog.Relation) bool {
-	if original == nil || current == nil || read.Owner() == nil || original.Address() != current.Address() || read.Get(current.Address()) != current {
+	if original == nil || current == nil || read.CatalogOwner() == nil || original.Address() != current.Address() || read.Get(current.Address()) != current {
 		return false
 	}
 	for current != original {
 		publication, ok := current.ScalarPublish.(*ScalarRoutinePublish)
-		if !ok || publication == nil || publication.source.Owner() != read.Owner() || publication.source.Epoch() != read.Epoch() ||
+		if !ok || publication == nil || publication.source.CatalogOwner() != read.CatalogOwner() || publication.source.Epoch() != read.Epoch() ||
 			publication.completed.Get(current.Address()) != current {
 			return false
 		}

@@ -93,7 +93,7 @@ func (r ScalarRenderer) SQL(ctx context.Context, view catalog.Read, node expr.Ex
 		return "", err
 	}
 	if u.Collation.ID != 0 {
-		r.recordStoredCollation(view, view.Owner().Domain.Ref(view.Epoch(), ids.ObjectAddress{ClassID: ids.CollationClassID, ObjectID: ids.OID(u.Collation.ID)}), u.Collation)
+		r.recordStoredCollation(view, view.CatalogOwner().Domain.Ref(view.Epoch(), ids.ObjectAddress{ClassID: ids.CollationClassID, ObjectID: ids.OID(u.Collation.ID)}), u.Collation)
 	}
 	if !validExpressionUsageAt(view, r.Definition, u) {
 		return "", fmt.Errorf("stuntgres: foreign default type")
@@ -101,7 +101,7 @@ func (r ScalarRenderer) SQL(ctx context.Context, view catalog.Read, node expr.Ex
 	if err := r.recordStoredRoutine(view, node); err != nil {
 		return "", err
 	}
-	r.recordStoredReference(view, view.Owner().Domain.Ref(view.Epoch(), ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(u.Type.ID())}))
+	r.recordStoredReference(view, view.CatalogOwner().Domain.Ref(view.Epoch(), ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(u.Type.ID())}))
 	switch n := node.(type) {
 	case plan.EarthCheckExpr:
 		return r.earthSQL(ctx, view, n)
@@ -162,7 +162,7 @@ func (r ScalarRenderer) SQL(ctx context.Context, view catalog.Read, node expr.Ex
 			}
 			address := relation.Address()
 			address.SubID = n.Attribute
-			r.recordStoredReference(view, view.Owner().Domain.Ref(view.Epoch(), address))
+			r.recordStoredReference(view, view.CatalogOwner().Domain.Ref(view.Epoch(), address))
 		}
 		return "(" + text + ")." + catalog.Identifier(n.Base.ResultUsage().Type.BaseType().CompositeMember(index).Name), nil
 	case plan.ArrayExpr:
@@ -280,7 +280,7 @@ func (r ScalarRenderer) SQL(ctx context.Context, view catalog.Read, node expr.Ex
 			}
 			address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.OID(oid)}
 			if _, exists := catalog.DescriptorAt(view, r.Definition, address); exists {
-				r.recordPurpose(view.Owner().Domain.Ref(view.Epoch(), address), catalog.OperandDependency)
+				r.recordPurpose(view.CatalogOwner().Domain.Ref(view.Epoch(), address), catalog.OperandDependency)
 			}
 		}
 		if err := r.RecordCatalogAliasDependencies(view, n.Value); err != nil {
@@ -314,7 +314,7 @@ func (r ScalarRenderer) SQL(ctx context.Context, view catalog.Read, node expr.Ex
 		}
 		aclOutput := r.ACLOutput
 		if r.Validation {
-			aclOutput = regobj.ACLItemValidationOutput{Owner: view.Owner()}
+			aclOutput = regobj.ACLItemValidationOutput{CatalogOwner: view.CatalogOwner()}
 		} else if aclOutput == nil {
 			aclOutput = regobj.ACLItemContextFormatter(ctx)
 		}
@@ -819,14 +819,14 @@ func (r ScalarRenderer) recordPurpose(ref ids.ObjectRef, purpose catalog.Depende
 
 func (r ScalarRenderer) RecordRoutineReferences(view catalog.Read, value sqltype.Value) error {
 	return regobj.WalkRoutineReferencesAt(view, r.Definition, value, func(address ids.ObjectAddress) error {
-		r.recordPurpose(view.Owner().Domain.Ref(view.Epoch(), address), catalog.OperandDependency)
+		r.recordPurpose(view.CatalogOwner().Domain.Ref(view.Epoch(), address), catalog.OperandDependency)
 		return nil
 	})
 }
 
 func (r ScalarRenderer) RecordCatalogAliasDependencies(view catalog.Read, value sqltype.Value) error {
 	record := func(address ids.ObjectAddress) error {
-		r.recordPurpose(view.Owner().Domain.Ref(view.Epoch(), address), catalog.OperandDependency)
+		r.recordPurpose(view.CatalogOwner().Domain.Ref(view.Epoch(), address), catalog.OperandDependency)
 		return nil
 	}
 	if err := catalog.WalkAliasDependenciesAt(view, r.Definition, value, record); err != nil {
@@ -840,7 +840,7 @@ func (r ScalarRenderer) RecordCatalogAliasDependencies(view catalog.Read, value 
 
 func (r ScalarRenderer) RecordCatalogAliasReferences(view catalog.Read, value sqltype.Value) error {
 	record := func(address ids.ObjectAddress) error {
-		r.recordPurpose(view.Owner().Domain.Ref(view.Epoch(), address), catalog.OperandDependency)
+		r.recordPurpose(view.CatalogOwner().Domain.Ref(view.Epoch(), address), catalog.OperandDependency)
 		return nil
 	}
 	if err := catalog.WalkAliasReferencesAt(view, r.Definition, value, record); err != nil {

@@ -15,7 +15,7 @@ func (b *Binder) retainedComposite(key PreparedTypeKey, base sqltype.Usage) (Typ
 		return TypeOccurrence{}, false, nil
 	}
 	catalog := b.BindingCatalog()
-	if b.Expected.CatalogOwner != catalog.Owner() || b.Expected.CatalogEpoch != catalog.Epoch() {
+	if b.Expected.CatalogOwner != catalog.CatalogOwner() || b.Expected.CatalogEpoch != catalog.Epoch() {
 		return TypeOccurrence{}, false, nil
 	}
 	captured, ok := b.Expected.Types[key]

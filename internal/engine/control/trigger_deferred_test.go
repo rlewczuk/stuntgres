@@ -28,7 +28,7 @@ func TestTriggerDeferredReplacementIdentities(t *testing.T) {
 	}
 	state := catalog.CloneState(seed.State())
 	address := func(class, oid ids.OID) ids.ObjectAddress { return ids.ObjectAddress{ClassID: class, ObjectID: oid} }
-	temporary := &catalog.Namespace{ObjectAddress: address(ids.NamespaceClassID, 9100001), ObjectName: "pg_temp_fixture", Temporary: seed.Owner().Domain.Session(1)}
+	temporary := &catalog.Namespace{ObjectAddress: address(ids.NamespaceClassID, 9100001), ObjectName: "pg_temp_fixture", Temporary: seed.CatalogOwner().Domain.Session(1)}
 	state.SetDescriptor(temporary.Address(), temporary)
 	persistent := &catalog.Namespace{ObjectAddress: address(ids.NamespaceClassID, 9100002), ObjectName: "persistent_fixture"}
 	state.SetDescriptor(persistent.Address(), persistent)
@@ -36,7 +36,7 @@ func TestTriggerDeferredReplacementIdentities(t *testing.T) {
 	makeOwner := func(oid ids.OID, ns *catalog.Namespace) *catalog.Relation {
 		d := &catalog.Relation{ObjectAddress: address(ids.RelationClassID, oid), ObjectNamespace: ns.Address(), ObjectName: "t", ObjectRevision: 1, RelationKind: catalog.TableRelation}
 		function := builtin.Address()
-		p := stored.TriggerParts{OID: 9100010, Name: "tr", Relation: view.Owner().Domain.Ref(view.Epoch(), d.Address()), Procedure: view.Owner().Domain.Ref(view.Epoch(), function), Timing: stored.TriggerAfter, Level: stored.TriggerRow, Events: stored.TriggerInsert, References: []ids.ObjectAddress{function}, Constraint: catalog.TriggerConstraint{OID: 9100011, Name: "c", Deferrable: true, InitiallyDeferred: true}}
+		p := stored.TriggerParts{OID: 9100010, Name: "tr", Relation: view.CatalogOwner().Domain.Ref(view.Epoch(), d.Address()), Procedure: view.CatalogOwner().Domain.Ref(view.Epoch(), function), Timing: stored.TriggerAfter, Level: stored.TriggerRow, Events: stored.TriggerInsert, References: []ids.ObjectAddress{function}, Constraint: catalog.TriggerConstraint{OID: 9100011, Name: "c", Deferrable: true, InitiallyDeferred: true}}
 		definition, err := stored.NewTrigger(p)
 		if err != nil {
 			t.Fatal(err)

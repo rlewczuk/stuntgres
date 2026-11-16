@@ -92,7 +92,7 @@ func TestPGDBRoleSettingShapeAndOwnership(t *testing.T) {
 		t.Fatal("table discovery")
 	}
 	class := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 1259})
-	facts, err := pgcatalog.ClassRow(pgcatalog.Input{Context: context.Background(), Catalog: view, Roles: e.Roles(), Owner: &e.Catalog.Owner, Source: class, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e})}, d)
+	facts, err := pgcatalog.ClassRow(pgcatalog.Input{Context: context.Background(), Catalog: view, Roles: e.Roles(), CatalogOwner: &e.Catalog.Owner, Source: class, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e})}, d)
 	if err != nil {
 		t.Fatal(err)
 	}

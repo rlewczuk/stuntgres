@@ -416,9 +416,9 @@ func TestSepgsqlSimulationInitializationParallel(t *testing.T) {
 						c.Catalog = catalog.Read{}
 					case "copied_catalog_root":
 						root := *c.Catalog.State()
-						c.Catalog = catalog.NewRead(c.Catalog.Owner(), &root)
+						c.Catalog = catalog.NewRead(c.Catalog.CatalogOwner(), &root)
 					case "wrong_catalog_epoch":
-						c.Catalog = catalog.NewRead(c.Catalog.Owner(), catalog.NewState(c.Catalog.Epoch()+1))
+						c.Catalog = catalog.NewRead(c.Catalog.CatalogOwner(), catalog.NewState(c.Catalog.Epoch()+1))
 					case "foreign_catalog":
 						c.Catalog = foreign.Catalog
 					case "purpose":

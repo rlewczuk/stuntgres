@@ -41,8 +41,8 @@ func TestPGInitPrivsMembershipReplayGuard(t *testing.T) {
 				before := *replay
 				defer func() { *replay = before }()
 				replay.StagingEffects = true
-				replay.ExtensionMembershipReplayRoot = view.Owner().Domain.Ref(view.Epoch(), address)
-				replay.ExtensionMembershipReplayExtension = view.Owner().Domain.Ref(view.Epoch(), extension)
+				replay.ExtensionMembershipReplayRoot = view.CatalogOwner().Domain.Ref(view.Epoch(), address)
+				replay.ExtensionMembershipReplayExtension = view.CatalogOwner().Domain.Ref(view.Epoch(), extension)
 				replay.ExtensionMembershipReplayAction = action
 				switch mismatch {
 				case "ordinary":

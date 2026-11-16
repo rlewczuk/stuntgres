@@ -95,7 +95,7 @@ func rangeTypeUnitFamily(t *testing.T, subtype sqltype.ID, subtract bool) (catal
 	t.Helper()
 	e := engine.New()
 	state := catalog.CloneState(e.CatalogRead().State())
-	view := catalog.NewRead(e.CatalogRead().Owner(), state)
+	view := catalog.NewRead(e.CatalogRead().CatalogOwner(), state)
 	u, _ := view.LookupType(subtype)
 	class, ok, defaultErr := view.DefaultIndexClass(403, u)
 	if defaultErr != nil {

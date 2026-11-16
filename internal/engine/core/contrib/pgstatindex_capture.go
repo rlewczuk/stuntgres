@@ -181,7 +181,7 @@ func pgstattupleStatsTargetCheckable(v catalog.Read, target *catalog.Relation, t
 }
 func pgstattupleStatsAuthority[A Authority](auth A, n plan.InstalledPgstattupleStatsExpr) error {
 	view := auth.Access()
-	if n.Procedure == nil || n.CallRoutineReference() != n.Procedure || n.Ref.Domain() != view.Catalog.Owner().Domain || n.Ref.Epoch != view.Catalog.Epoch() {
+	if n.Procedure == nil || n.CallRoutineReference() != n.Procedure || n.Ref.Domain() != view.Catalog.CatalogOwner().Domain || n.Ref.Epoch != view.Catalog.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
 	current, ok := view.Catalog.Procedure(n.Ref.Address)

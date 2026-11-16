@@ -30,7 +30,7 @@ func InitializeIndexMethod(c *Context, oid ids.OID) (catalog.IndexMethod, error)
 	if method.MethodKind() != "i" {
 		return 0, fmt.Errorf("stuntgres: invalid index access method factory")
 	}
-	if owner := c.Catalog.Owner(); owner != nil && owner.Sepgsql != nil {
+	if owner := c.Catalog.CatalogOwner(); owner != nil && owner.Sepgsql != nil {
 		handler, ok := c.Catalog.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: method.Handler})
 		if !ok {
 			return 0, ids.ErrCatalogReplaced

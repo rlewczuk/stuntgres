@@ -160,5 +160,5 @@ func statisticExtDataInput(t *testing.T, e *core.Engine, body func(pgcatalog.Inp
 	}
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.StatisticExtDataOID}
 	d := auth.Catalog.MustRelation(address)
-	body(pgcatalog.Input{Context: op.Context(), Catalog: auth.Catalog, Roles: auth.Roles, Owner: auth.Owner, Ref: auth.Ref(address), Source: d, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: auth})}, auth)
+	body(pgcatalog.Input{Context: op.Context(), Catalog: auth.Catalog, Roles: auth.Roles, CatalogOwner: auth.CatalogOwner, Ref: auth.Ref(address), Source: d, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: auth})}, auth)
 }

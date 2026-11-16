@@ -47,7 +47,7 @@ func hstoreRecordCapturedLiteralLifetime(t *testing.T, displaced bool) {
 	}
 	text, _ := source.CatalogRead().LookupType(sqltype.Text)
 	initial := analyze.TemporalConstant{Offset: 10, TypeID: old.ID(), Typmod: -1, Value: value}
-	description := core.Description{CatalogOwner: source.CatalogRead().Owner(), CatalogEpoch: source.CatalogRead().Epoch(), Results: []catalog.Column{{Name: "v", Usage: text.Usage()}}, Temporals: []analyze.TemporalConstant{initial}, RefreshTemporals: true}
+	description := core.Description{CatalogOwner: source.CatalogRead().CatalogOwner(), CatalogEpoch: source.CatalogRead().Epoch(), Results: []catalog.Column{{Name: "v", Usage: text.Usage()}}, Temporals: []analyze.TemporalConstant{initial}, RefreshTemporals: true}
 	before := append([]analyze.TemporalConstant(nil), description.Temporals...)
 	pos := parser.Position{Offset: 10, Character: 11}
 	binder := enginetest.ExpressionBinder(t, context.Background(), target, sqltype.InputEnvironment{}, &description)

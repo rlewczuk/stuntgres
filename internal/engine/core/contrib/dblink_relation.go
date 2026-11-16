@@ -17,7 +17,7 @@ import (
 
 func dblinkRoutineAuthority[A Authority](auth A, procedure *catalog.Procedure, ref ids.ObjectRef) error {
 	view := auth.Access()
-	if procedure == nil || ref.Domain() != view.Catalog.Owner().Domain || ref.Epoch != view.Catalog.Epoch() {
+	if procedure == nil || ref.Domain() != view.Catalog.CatalogOwner().Domain || ref.Epoch != view.Catalog.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
 	current, ok := view.Catalog.Procedure(ref.Address)

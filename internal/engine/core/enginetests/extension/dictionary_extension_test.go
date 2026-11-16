@@ -86,7 +86,7 @@ func TestDictionaryExtensionProviderValidation(t *testing.T) {
 		t.Fatal("forged manifest slots admitted")
 	}
 
-	principals := authorization.Seed(view.Owner().Principals)
+	principals := authorization.Seed(view.CatalogOwner().Principals)
 	roles := principals.Read(installation.Owner)
 	metadata, err := extension.OwnerMetadata(view, roles, installation)
 	if err != nil {

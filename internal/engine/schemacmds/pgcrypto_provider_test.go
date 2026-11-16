@@ -39,7 +39,7 @@ func pgcryptoProviderUnitContext(view catalog.Read) *pgcryptoProviderEvaluation 
 }
 
 func (c *pgcryptoProviderEvaluation) InitializePgcrypto(captured *catalog.Procedure, ref ids.ObjectRef) error {
-	if captured == nil || c.view.Owner() == nil || ref.Address != captured.Address() || ref.Domain() != c.view.Owner().Domain || ref.Epoch != c.view.Epoch() || captured.Implementation != extension.StockPgcrypto {
+	if captured == nil || c.view.CatalogOwner() == nil || ref.Address != captured.Address() || ref.Domain() != c.view.CatalogOwner().Domain || ref.Epoch != c.view.Epoch() || captured.Implementation != extension.StockPgcrypto {
 		return extension.InvalidProviderDescriptor()
 	}
 	current, err := exec.ValidateStoredRoutineDescriptor(c.view, captured)

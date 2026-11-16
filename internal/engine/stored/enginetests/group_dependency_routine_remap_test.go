@@ -53,7 +53,7 @@ func TestGroupDependencyRoutineConstraintReplacement(t *testing.T) {
 					if !ok {
 						t.Fatal("missing routine usage producer")
 					}
-					captured, err := catalogrt.CaptureRows(pgcatalog.Input{Context: t.Context(), Catalog: authority, Roles: auth.Roles, Owner: authority.Owner(), Ref: authority.Domain().Ref(authority.Epoch(), source.Address()), Source: source, Runtime: runtime}, produce)
+					captured, err := catalogrt.CaptureRows(pgcatalog.Input{Context: t.Context(), Catalog: authority, Roles: auth.Roles, CatalogOwner: authority.CatalogOwner(), Ref: authority.Domain().Ref(authority.Epoch(), source.Address()), Source: source, Runtime: runtime}, produce)
 					if captured != nil {
 						defer captured.Close()
 					}
@@ -130,7 +130,7 @@ func TestGroupDependencyRoutineConstraintReplacement(t *testing.T) {
 				if !ok {
 					t.Fatal("missing routine usage producer")
 				}
-				captured, err := catalogrt.CaptureRows(pgcatalog.Input{Context: t.Context(), Catalog: authority, Roles: auth.Roles, Owner: authority.Owner(), Ref: authority.Domain().Ref(authority.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "group_dependency"})}, produce)
+				captured, err := catalogrt.CaptureRows(pgcatalog.Input{Context: t.Context(), Catalog: authority, Roles: auth.Roles, CatalogOwner: authority.CatalogOwner(), Ref: authority.Domain().Ref(authority.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "group_dependency"})}, produce)
 				if captured != nil {
 					defer captured.Close()
 				}
@@ -156,7 +156,7 @@ func TestGroupDependencyRoutineConstraintReplacement(t *testing.T) {
 			}
 			replacement.ObjectRevision = parent.Revision() + 1
 			state.SetDescriptor(replacement.Address(), &replacement)
-			current := catalog.NewRead(read.Owner(), state)
+			current := catalog.NewRead(read.CatalogOwner(), state)
 			if err := p.ValidateMetadata(current); err == nil {
 				t.Error("metadata retained stale key authority")
 			}

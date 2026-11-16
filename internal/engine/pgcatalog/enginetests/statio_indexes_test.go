@@ -65,8 +65,8 @@ func TestStatioAllIndexesMembership(t *testing.T) {
 		auth := dtpUnitAuthority(t, f, view)
 		source := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.StatioAllIndexesOID})
 		in := pgcatalog.Input{
-			Context: t.Context(), Catalog: view, Roles: auth.Roles, Owner: view.Owner(),
-			Ref: view.Owner().Domain.Ref(view.Epoch(), source.Address()), Source: source,
+			Context: t.Context(), Catalog: view, Roles: auth.Roles, CatalogOwner: view.CatalogOwner(),
+			Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), Source: source,
 			Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: f.e, Auth: auth}),
 		}
 		produce, ok := pgcatalog.ProducerFor(pgcatalog.StatioAllIndexesOID)

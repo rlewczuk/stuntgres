@@ -65,7 +65,7 @@ func CheckRemovalLocked(base catalog.Read, path []ids.ObjectAddress, ref ids.Obj
 			return sqlstate.New("2BP01", "cannot drop "+stored.DependencyObject(base, d.Address(), path)+" because it is required by the database system")
 		}
 	case *catalog.ForeignObject:
-		if err := base.Owner().Provider(ref.Address.ClassID).Validate(base, d); err != nil {
+		if err := base.CatalogOwner().Provider(ref.Address.ClassID).Validate(base, d); err != nil {
 			return err
 		}
 	case *catalog.Statistics:
@@ -96,7 +96,7 @@ func CheckRemovalLocked(base catalog.Read, path []ids.ObjectAddress, ref ids.Obj
 		if template, ok := d.(*catalog.TSTemplate); ok && template.Pinned() {
 			return sqlstate.New("2BP01", "cannot drop "+stored.DependencyObject(base, d.Address(), path)+" because it is required by the database system")
 		}
-		objectProvider := base.Owner().Provider(ref.Address.ClassID)
+		objectProvider := base.CatalogOwner().Provider(ref.Address.ClassID)
 		if objectProvider == nil {
 			return fmt.Errorf("stuntgres: missing installed object provider")
 		}
@@ -104,7 +104,7 @@ func CheckRemovalLocked(base catalog.Read, path []ids.ObjectAddress, ref ids.Obj
 			return err
 		}
 	case *catalog.Parameter:
-		if err := base.Owner().Provider(ids.ParameterClassID).Validate(base, d); err != nil {
+		if err := base.CatalogOwner().Provider(ids.ParameterClassID).Validate(base, d); err != nil {
 			return err
 		}
 	case *catalog.Tablespace:

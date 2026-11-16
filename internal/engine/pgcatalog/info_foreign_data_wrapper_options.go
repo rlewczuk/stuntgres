@@ -29,7 +29,7 @@ func captureInfoForeignDataWrapperOptions(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, InfoForeignDataWrapperOptionsOID); err != nil {
 		return nil, err
 	}
-	if in.Owner == nil || in.Owner != in.Catalog.Owner() || in.Source == nil || !in.Source.VirtualView || len(in.Source.Columns) != len(infoForeignDataWrapperOptionsColumns) || len(in.Source.Attributes) != len(infoForeignDataWrapperOptionsColumns) {
+	if in.CatalogOwner == nil || in.CatalogOwner != in.Catalog.CatalogOwner() || in.Source == nil || !in.Source.VirtualView || len(in.Source.Columns) != len(infoForeignDataWrapperOptionsColumns) || len(in.Source.Attributes) != len(infoForeignDataWrapperOptionsColumns) {
 		return nil, fmt.Errorf("stuntgres: invalid foreign_data_wrapper_options source")
 	}
 	if in.Source.Name() != "foreign_data_wrapper_options" || in.Source.Namespace() != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: 13229}) || in.Source.Address().ClassID != ids.RelationClassID {

@@ -52,7 +52,7 @@ func (p *RoutineProgram) ValidateMetadata(view catalog.Read) error {
 // Definition association checks the input layout/usages separately; these
 // checks retain the original manifest and domain/epoch without re-admission.
 func (p *RoutineDefaults) ValidateMetadata(view catalog.Read) error {
-	if p == nil || view.Owner() == nil || p.domain != view.Owner().Domain || p.epoch != view.Epoch() {
+	if p == nil || view.CatalogOwner() == nil || p.domain != view.CatalogOwner().Domain || p.epoch != view.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
 	if err := validateRoutineMetadataDependencies(view, p.dependencies); err != nil {
@@ -72,11 +72,11 @@ func (p *RoutineDefaults) ValidateMetadata(view catalog.Read) error {
 }
 
 func validateRoutineMetadataDependencies(view catalog.Read, dependencies []catalog.ExpressionDependency) error {
-	if view.Owner() == nil || view.Owner().Domain == nil {
+	if view.CatalogOwner() == nil || view.CatalogOwner().Domain == nil {
 		return ids.ErrCatalogReplaced
 	}
 	for _, dependency := range dependencies {
-		if dependency.Ref.Domain() != view.Owner().Domain || dependency.Ref.Epoch != view.Epoch() {
+		if dependency.Ref.Domain() != view.CatalogOwner().Domain || dependency.Ref.Epoch != view.Epoch() {
 			return ids.ErrCatalogReplaced
 		}
 		if !dependency.Purpose.Valid() || dependency.Revision == 0 {
@@ -90,10 +90,10 @@ func validateRoutineMetadataDependencies(view catalog.Read, dependencies []catal
 // identity, while preserving the retained owner's principal provenance. It
 // neither admits execution nor compares mutable implementation/attribute state.
 func routineMetadataProcedure(view catalog.Read, captured *catalog.Procedure) (*catalog.Procedure, error) {
-	if captured == nil || view.Owner() == nil || view.Owner().Principals == nil {
+	if captured == nil || view.CatalogOwner() == nil || view.CatalogOwner().Principals == nil {
 		return nil, fmt.Errorf("stuntgres: missing routine metadata owner")
 	}
-	if _, ok := view.Database(view.Owner().DatabaseAddress()); !ok || captured.Owner.ID() == 0 || captured.Owner != view.Owner().Principals.Principal(captured.Owner.ID()) {
+	if _, ok := view.Database(view.CatalogOwner().DatabaseAddress()); !ok || captured.Owner.ID() == 0 || captured.Owner != view.CatalogOwner().Principals.Principal(captured.Owner.ID()) {
 		return nil, fmt.Errorf("stuntgres: foreign routine metadata principal")
 	}
 	current, ok := view.Procedure(captured.Address())

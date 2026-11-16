@@ -127,7 +127,7 @@ func (s *dumpScript) prepareInstallationReplay(ctx context.Context) error {
 			break
 		}
 	}
-	if !seededPresent && s.Catalog.Owner().Extensions["plpgsql"] == extension.StockPLpgSQL {
+	if !seededPresent && s.Catalog.CatalogOwner().Extensions["plpgsql"] == extension.StockPLpgSQL {
 		s.installationStatements = append(s.installationStatements, "DROP EXTENSION plpgsql;\n")
 		installedProviders["plpgsql"] = false
 	}

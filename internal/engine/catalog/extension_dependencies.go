@@ -8,7 +8,7 @@ import (
 // ExtensionPrerequisites resolves the registered control's dependencies to
 // actual installed identities. Catalog projection and dump ordering share it.
 func ExtensionPrerequisites(v Read, ext *Extension) ([]ids.ObjectAddress, error) {
-	implementation, ok := v.Owner().Extensions[ext.Name()]
+	implementation, ok := v.CatalogOwner().Extensions[ext.Name()]
 	if !ok {
 		return nil, fmt.Errorf("stuntgres: unregistered extension prerequisites")
 	}

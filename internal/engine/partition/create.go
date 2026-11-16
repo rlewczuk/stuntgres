@@ -334,7 +334,7 @@ func stageChild(h Host, auth ddl.Authority, parent *catalog.Relation, syntax *pa
 				return nil, err
 			}
 			var refs []ids.ObjectRef
-			_, err = (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{Owner: view.Owner, Roles: view.Roles}, Owner: d, Dependencies: &refs, CommentSnapshot: &definition.CommentSnapshot, VisibilitySnapshot: &definition.VisibilitySnapshot}).SQL(h.Context(), view.Catalog, definition.Expression)
+			_, err = (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles}, Owner: d, Dependencies: &refs, CommentSnapshot: &definition.CommentSnapshot, VisibilitySnapshot: &definition.VisibilitySnapshot}).SQL(h.Context(), view.Catalog, definition.Expression)
 			if err != nil {
 				return nil, err
 			}
@@ -421,7 +421,7 @@ func BindKeys(h Host, auth ddl.Authority, d *catalog.Relation, raw *parser.Parti
 			}
 			key.Derived = derived
 			view := h.AccessView(auth)
-			text, err := (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{Owner: view.Owner, Roles: view.Roles}, Owner: d, Dependencies: &key.Derived.Dependencies}).SQL(h.Context(), view.Catalog, derived.Definition)
+			text, err := (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles}, Owner: d, Dependencies: &key.Derived.Dependencies}).SQL(h.Context(), view.Catalog, derived.Definition)
 			if err != nil {
 				return nil, err
 			}

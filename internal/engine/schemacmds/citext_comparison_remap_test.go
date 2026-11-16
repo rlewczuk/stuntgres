@@ -75,7 +75,7 @@ func TestCitextComparisonStoredRemap(t *testing.T) {
 			if mapped, ok := mapping[address]; ok {
 				address = mapped
 			}
-			return view.Owner().Domain.Ref(view.Epoch(), address)
+			return view.CatalogOwner().Domain.Ref(view.Epoch(), address)
 		},
 		Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(mapping), replacementProcedurePolicyFixture(source, target), nil),
 	}
@@ -101,10 +101,10 @@ func TestCitextComparisonStoredRemap(t *testing.T) {
 			literal := plan.LiteralExpr{Info: expr.Info{Usage: sourceType.SQLType.Usage()}, Value: value}
 			original := plan.CitextComparisonExpr{
 				Info: expr.Info{Usage: result.Usage(), RoutineReference: captured, Property: expr.Properties{Volatility: expr.Immutable}},
-				Ref:  sourceView.Owner().Domain.Ref(sourceView.Epoch(), captured.Address()),
+				Ref:  sourceView.CatalogOwner().Domain.Ref(sourceView.Epoch(), captured.Address()),
 				Args: [2]expr.Expr{literal, literal}, Comparison: comparison, Kind: uint8(kind), Namespace: "public", Collation: sourceType.SQLType.Usage().Collation,
 			}
-			mappedRef := view.Owner().Domain.Ref(view.Epoch(), current.Address())
+			mappedRef := view.CatalogOwner().Domain.Ref(view.Epoch(), current.Address())
 			relocated, err := stored.RemapExpression(original, func(ref ids.ObjectRef) ids.ObjectRef {
 				if ref != original.Ref {
 					t.Fatal("unexpected routine reference", ref)

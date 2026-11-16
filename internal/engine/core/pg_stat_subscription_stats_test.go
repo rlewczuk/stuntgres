@@ -328,7 +328,7 @@ func TestPGStatSubscriptionStatsSnapshots(t *testing.T) {
 				var ref ids.ObjectRef
 				for _, descriptor := range read.Descriptors() {
 					if descriptor.Address().ClassID == ids.RelationClassID && descriptor.Name() == "stats_first" {
-						ref = read.Owner().Domain.Ref(read.Epoch(), descriptor.Address())
+						ref = read.CatalogOwner().Domain.Ref(read.Epoch(), descriptor.Address())
 						break
 					}
 				}

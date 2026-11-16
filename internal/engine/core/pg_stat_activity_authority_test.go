@@ -289,7 +289,7 @@ func activityRoleAuthority(t *testing.T) {
 		if !ok {
 			t.Fatal("missing registered activity source")
 		}
-		return pgcatalog.Input{Context: t.Context(), Owner: &e.Catalog.Owner, Catalog: read, Source: source, Ref: e.Catalog.Owner.Domain.Ref(read.Epoch(), source.Address()), Roles: e.RoleStore.PublishedRead(&e.Catalog.Owner, read), ActivityObserver: observer, Activities: map[ids.SessionToken]statistics.Activity{token: fact}}
+		return pgcatalog.Input{Context: t.Context(), CatalogOwner: &e.Catalog.Owner, Catalog: read, Source: source, Ref: e.Catalog.Owner.Domain.Ref(read.Epoch(), source.Address()), Roles: e.RoleStore.PublishedRead(&e.Catalog.Owner, read), ActivityObserver: observer, Activities: map[ids.SessionToken]statistics.Activity{token: fact}}
 	}
 	activityOwnerRun(t, e, owner, "ALTER ROLE activity_authority_login RENAME TO activity_authority_renamed")
 	rows, err := producer(input(owner.CountedAuthenticated))

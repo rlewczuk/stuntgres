@@ -156,7 +156,7 @@ func AdmitRoutineCall(c *Context, node expr.Expr, scalarPlanning, constantComput
 	if err != nil || captured == nil {
 		return err
 	}
-	if owner := c.Catalog.Owner(); c.ClosedEvaluation != nil && owner != nil && owner.Sepgsql != nil {
+	if owner := c.Catalog.CatalogOwner(); c.ClosedEvaluation != nil && owner != nil && owner.Sepgsql != nil {
 		return validateRoutineExpressionInitialization(c, captured, expr.InfoOf(node))
 	}
 	if scalarPlanning && preparation.ReturnsSet(captured) {
@@ -169,7 +169,7 @@ func AdmitRoutineCall(c *Context, node expr.Expr, scalarPlanning, constantComput
 	// Slot STRICT semantics belong to invocation, after routine admission.
 	// In particular, a NULL drop parameter must not erase its EXECUTE check.
 	_, slotCall := node.(functions.ReplicationSlot)
-	activeInitialization := auth.Owner != nil && auth.Owner.Sepgsql != nil && !c.ControlLiteralAuthority.present()
+	activeInitialization := auth.CatalogOwner != nil && auth.CatalogOwner.Sepgsql != nil && !c.ControlLiteralAuthority.present()
 	if StrictScalarRoutine(captured) && !slotCall && !activeInitialization {
 		null := false
 		var failure error
@@ -269,7 +269,7 @@ func AdmitCaseEquality(c *Context, arm plan.CaseBranch) error {
 		return nil
 	}
 	if c.ClosedEvaluation != nil {
-		if owner := c.Catalog.Owner(); owner != nil && owner.Sepgsql != nil {
+		if owner := c.Catalog.CatalogOwner(); owner != nil && owner.Sepgsql != nil {
 			return validateRoutineExpressionInitialization(c, arm.Routine, arm.Source)
 		}
 	}
@@ -277,7 +277,7 @@ func AdmitCaseEquality(c *Context, arm plan.CaseBranch) error {
 	if err != nil || !auth.Live() {
 		return err
 	}
-	if auth.Owner != nil && auth.Owner.Sepgsql != nil && !c.ControlLiteralAuthority.present() {
+	if auth.CatalogOwner != nil && auth.CatalogOwner.Sepgsql != nil && !c.ControlLiteralAuthority.present() {
 		return initializeRoutineExpression(c, auth, dependencies, arm.Routine, arm.Source, 0)
 	}
 	if arm.Routine.Strict && RandomLiteralNull(arm.Condition) {
@@ -320,7 +320,7 @@ func AdmitInitializedBodyRoutine(c *Context, auth RoutineAccess, dependencies []
 	if err := validateNativeBodyCallsite(c, auth, captured, info, ordinal); err != nil {
 		return err
 	}
-	if auth.Owner != nil && auth.Owner.Sepgsql != nil {
+	if auth.CatalogOwner != nil && auth.CatalogOwner.Sepgsql != nil {
 		return initializeRoutineExpression(c, auth, dependencies, captured, info, ordinal)
 	}
 	ref, accepted, err := recipeRoutineLifetime(c, auth, dependencies, captured, catalog.DefinitionDependency)
@@ -559,7 +559,7 @@ func validateRoutineRecipeSource(auth RoutineAccess, reference expr.RoutineRecip
 		}
 		if consumer, temporary := presentation.TemporaryConsumer(); consumer != (ids.ObjectAddress{}) || temporary != (ids.SessionToken{}) {
 			namespace, ok := auth.Catalog.Namespace(current.Namespace())
-			if !ok || consumer != current.Address() || temporary == (ids.SessionToken{}) || temporary != namespace.Temporary || temporary.Domain() != auth.Owner.Domain {
+			if !ok || consumer != current.Address() || temporary == (ids.SessionToken{}) || temporary != namespace.Temporary || temporary.Domain() != auth.CatalogOwner.Domain {
 				return ids.ErrCatalogReplaced
 			}
 		}

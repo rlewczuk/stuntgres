@@ -92,7 +92,7 @@ func earthReownOperations(t *testing.T, operations []sqltype.EarthOperation) {
 						if err != nil {
 							t.Fatal(err)
 						}
-						call := plan.InstalledEarthExpr{EarthCoordinate: kernel, Procedure: p, Ref: before.Owner().Domain.Ref(before.Epoch(), p.Address())}
+						call := plan.InstalledEarthExpr{EarthCoordinate: kernel, Procedure: p, Ref: before.CatalogOwner().Domain.Ref(before.Epoch(), p.Address())}
 						sourceCalls[i] = call
 						columns[i] = catalog.Column{Name: operation.Name(), Usage: result.Usage()}
 						defaults[int32(i+1)] = catalog.ColumnDefault{OID: ids.OID(901000 + i), Expression: call, Dependencies: []ids.ObjectRef{call.Ref}}

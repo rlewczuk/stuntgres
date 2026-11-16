@@ -21,7 +21,7 @@ func captureInfoViewRoutineUsage(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, InfoViewRoutineUsageOID); err != nil {
 		return nil, err
 	}
-	if in.Owner != in.Catalog.Owner() || len(in.Source.Columns) != 6 {
+	if in.CatalogOwner != in.Catalog.CatalogOwner() || len(in.Source.Columns) != 6 {
 		return nil, fmt.Errorf("stuntgres: invalid view_routine_usage source")
 	}
 	domain, ok := in.Catalog.LookupType(13248)

@@ -39,7 +39,7 @@ func captureInfoTriggers(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, InfoTriggersOID); err != nil {
 		return nil, err
 	}
-	if in.Owner != in.Catalog.Owner() || len(in.Source.Columns) != len(infoTriggersColumns) {
+	if in.CatalogOwner != in.Catalog.CatalogOwner() || len(in.Source.Columns) != len(infoTriggersColumns) {
 		return nil, fmt.Errorf("stuntgres: invalid triggers source")
 	}
 	for i, column := range in.Source.Columns {

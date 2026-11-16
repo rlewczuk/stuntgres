@@ -49,7 +49,7 @@ func (f serverOptionsFixture) input(t *testing.T, state *catalog.State, actor au
 		t.Fatal("missing foreign_server_options producer")
 	}
 	source := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: expectedForeignServerOptionsOID})
-	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, Owner: view.Owner(), Ref: view.Owner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "captured_database"})}
+	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, CatalogOwner: view.CatalogOwner(), Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "captured_database"})}
 }
 
 func serverOptionsRows(t *testing.T, in pgcatalog.Input) ([][]sqltype.Value, map[[4]any]int) {
@@ -319,10 +319,10 @@ func TestInfoForeignServerOptionsCapture(t *testing.T) {
 	}
 	produce, _ := pgcatalog.ProducerFor(expectedForeignServerOptionsOID)
 	for _, mutate := range []func(*pgcatalog.Input){
-		func(in *pgcatalog.Input) { in.Owner = nil },
+		func(in *pgcatalog.Input) { in.CatalogOwner = nil },
 		func(in *pgcatalog.Input) { in.Source = nil },
 		func(in *pgcatalog.Input) { in.Runtime = core.NewCatalogRuntime(core.CatalogRuntimeFields{}) },
-		func(in *pgcatalog.Input) { in.Owner = &engine.New().Catalog.Owner },
+		func(in *pgcatalog.Input) { in.CatalogOwner = &engine.New().Catalog.Owner },
 		func(in *pgcatalog.Input) { in.Catalog = engine.New().CatalogRead() },
 		func(in *pgcatalog.Input) { in.Roles = engine.New().Roles() },
 		func(in *pgcatalog.Input) { in.Ref.Epoch++ },

@@ -42,7 +42,7 @@ func TestPGReplicationOriginStatusProducer(t *testing.T) {
 	if !ok {
 		t.Fatal("missing producer")
 	}
-	in := pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}), Owner: view.Owner(), Ref: e.Catalog.Domain.Ref(view.Epoch(), address), Source: source}
+	in := pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}), CatalogOwner: view.CatalogOwner(), Ref: e.Catalog.Domain.Ref(view.Epoch(), address), Source: source}
 	for _, progress := range []map[ids.OID]uint64{nil, {}, {41: 0}, {41: ^uint64(0), 43: 0}} {
 		in.ReplicationOriginProgress = progress
 		before := make(map[ids.OID]uint64, len(progress))
@@ -104,8 +104,8 @@ func TestPGReplicationOriginStatusProducer(t *testing.T) {
 	}
 	for _, change := range []func(*pgcatalog.Input){
 		func(v *pgcatalog.Input) { v.Context = nil },
-		func(v *pgcatalog.Input) { v.Owner = nil },
-		func(v *pgcatalog.Input) { v.Owner = foreign.CatalogRead().Owner() },
+		func(v *pgcatalog.Input) { v.CatalogOwner = nil },
+		func(v *pgcatalog.Input) { v.CatalogOwner = foreign.CatalogRead().CatalogOwner() },
 		func(v *pgcatalog.Input) { v.Catalog = catalog.Read{} },
 		func(v *pgcatalog.Input) { v.Catalog = foreign.CatalogRead() },
 		func(v *pgcatalog.Input) { v.Ref = ids.ObjectRef{} },

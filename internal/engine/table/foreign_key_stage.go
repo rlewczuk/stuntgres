@@ -16,7 +16,7 @@ import (
 func StageForeignKey(h Host, auth ddl.Authority, child *catalog.Relation, raw parser.ForeignKeyConstraint, target, supporting ids.ObjectAddress) error {
 	view := h.StageRead()
 	auth = h.Recapture(auth, view)
-	ref := view.Owner().Domain.Ref(view.Epoch(), target)
+	ref := view.CatalogOwner().Domain.Ref(view.Epoch(), target)
 	var err error
 	if target == (ids.ObjectAddress{}) {
 		ref, err = h.ResolveReference(auth, raw.Target)

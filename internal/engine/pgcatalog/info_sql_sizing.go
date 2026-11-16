@@ -50,7 +50,7 @@ func captureInfoSQLSizing(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, InfoSQLSizingOID); err != nil {
 		return nil, err
 	}
-	if in.Owner != in.Catalog.Owner() || len(in.Source.Columns) != 4 {
+	if in.CatalogOwner != in.Catalog.CatalogOwner() || len(in.Source.Columns) != 4 {
 		return nil, fmt.Errorf("stuntgres: invalid sql_sizing source")
 	}
 	cardinal, cardinalOK := in.Catalog.LookupType(13243)

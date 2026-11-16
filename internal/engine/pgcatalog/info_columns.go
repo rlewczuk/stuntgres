@@ -70,7 +70,7 @@ func captureInfoColumns(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, InfoColumnsOID); err != nil {
 		return nil, err
 	}
-	if in.Owner == nil || in.Owner != in.Catalog.Owner() || in.Source == nil || in.Source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: InfoColumnsOID}) || !in.Source.VirtualView || len(in.Source.Columns) != len(infoColumnsColumns) || len(in.Source.Attributes) != len(infoColumnsColumns) {
+	if in.CatalogOwner == nil || in.CatalogOwner != in.Catalog.CatalogOwner() || in.Source == nil || in.Source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: InfoColumnsOID}) || !in.Source.VirtualView || len(in.Source.Columns) != len(infoColumnsColumns) || len(in.Source.Attributes) != len(infoColumnsColumns) {
 		return nil, fmt.Errorf("stuntgres: invalid columns source")
 	}
 	for i, spec := range infoColumnsColumns {

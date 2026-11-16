@@ -81,7 +81,7 @@ func (TSParserProvider) Validate(v Read, raw Descriptor) error {
 func validateTSParser(v Read, raw Descriptor) error {
 	d, ok := raw.(*TSParser)
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid text search parser descriptor authority") }
-	if !ok || d == nil || v.Owner() == nil || v.State() == nil || v.Get(d.Address()) != d ||
+	if !ok || d == nil || v.CatalogOwner() == nil || v.State() == nil || v.Get(d.Address()) != d ||
 		d.Address().ClassID != ids.TSParserClassID || d.Address().ObjectID == 0 || d.Address().SubID != 0 ||
 		d.Revision() == 0 || d.Name() == "" || v.NameAddress(DescriptorNameKey(d)) != d.Address() {
 		return invalid()

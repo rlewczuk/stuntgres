@@ -57,7 +57,7 @@ func ClassifySharedDependencies(ctx context.Context, view catalog.Read, roles au
 	}
 	current := 0
 	for _, database := range databases {
-		if database.Catalog.State() == nil || database.Database == 0 || database.Catalog.Owner() == nil || !roles.BelongsTo(database.Catalog.Owner().Principals) {
+		if database.Catalog.State() == nil || database.Database == 0 || database.Catalog.CatalogOwner() == nil || !roles.BelongsTo(database.Catalog.CatalogOwner().Principals) {
 			return nil, fmt.Errorf("stuntgres: invalid shared dependency database authority")
 		}
 		if database.Current {

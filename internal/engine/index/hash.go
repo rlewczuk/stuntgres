@@ -73,7 +73,7 @@ func BindHashIndex(view catalog.Read, parent *catalog.Relation, d *catalog.Index
 	if err != nil {
 		return b, err
 	}
-	if view.Owner().Sepgsql != nil {
+	if view.CatalogOwner().Sepgsql != nil {
 		equality, err := catalog.CaptureIndexEqualityCallback(view, usage, class)
 		if err != nil {
 			return b, err

@@ -68,7 +68,7 @@ func (b *BuildCapture) beginHeapScan(evaluation *exec.Context, parent *catalog.R
 	if host == nil {
 		return statistics.RelationAccess{}
 	}
-	ref := evaluation.Catalog.Owner().Domain.Ref(evaluation.Catalog.Epoch(), parent.Address())
+	ref := evaluation.Catalog.CatalogOwner().Domain.Ref(evaluation.Catalog.Epoch(), parent.Address())
 	access := host.CaptureRelationAccess(ref)
 	access.Record(1, 0, 0)
 	return access

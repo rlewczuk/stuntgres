@@ -49,7 +49,7 @@ func TestJournalClonePrivateRead(t *testing.T) {
 	}
 	other := &catalog.Owner{Domain: owner.Domain}
 	rebound := child.PrivateRead(other, base)
-	if rebound.Owner() != other || rebound.State() != view.State() || parent.PrivateRead(owner, base).Owner() != owner {
+	if rebound.CatalogOwner() != other || rebound.State() != view.State() || parent.PrivateRead(owner, base).CatalogOwner() != owner {
 		t.Fatal("cached read lost actual caller owner or changed parent authority")
 	}
 	for a := range version.DescriptorsToReconcile(parent.PrivateRead(owner, base)) {

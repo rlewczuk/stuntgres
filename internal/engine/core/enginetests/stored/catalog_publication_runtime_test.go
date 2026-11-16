@@ -152,5 +152,5 @@ func publicationInput(t *testing.T, e *core.Engine, body func(pgcatalog.Input, c
 	if !ok {
 		t.Fatal("missing pg_publication descriptor")
 	}
-	body(pgcatalog.Input{Context: op.Context(), Owner: auth.Owner, Catalog: auth.Catalog, Roles: auth.Roles, Ref: auth.Ref(a), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: auth})}, auth)
+	body(pgcatalog.Input{Context: op.Context(), CatalogOwner: auth.CatalogOwner, Catalog: auth.Catalog, Roles: auth.Roles, Ref: auth.Ref(a), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: auth})}, auth)
 }

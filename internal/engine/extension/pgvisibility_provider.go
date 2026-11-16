@@ -48,7 +48,7 @@ var PgvisibilityMembers = [...]struct {
 }
 
 func (p *PgvisibilityProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
-	if p != StockPgvisibility || v.Owner() == nil || !currentManifest(v, ext) || ext.Name() != "pg_visibility" || ext.Version != "1.2" || len(ext.Members) != len(PgvisibilityMembers) {
+	if p != StockPgvisibility || v.CatalogOwner() == nil || !currentManifest(v, ext) || ext.Name() != "pg_visibility" || ext.Version != "1.2" || len(ext.Members) != len(PgvisibilityMembers) {
 		return fmt.Errorf("stuntgres: invalid pg_visibility manifest")
 	}
 	for _, address := range ext.Members {
@@ -70,14 +70,14 @@ func (p *PgvisibilityProvider) ValidateProcedure(v catalog.Read, proc *catalog.P
 }
 func ValidatePgvisibilityIdentity(v catalog.Read, proc *catalog.Procedure, ref ids.ObjectRef) error {
 	actual, ok := v.Procedure(ref.Address)
-	if v.Owner() == nil || !ok || proc == nil || actual != proc || ref.Domain() != v.Owner().Domain || ref.Epoch != v.Epoch() || PgvisibilityProviderOf(proc) != StockPgvisibility {
+	if v.CatalogOwner() == nil || !ok || proc == nil || actual != proc || ref.Domain() != v.CatalogOwner().Domain || ref.Epoch != v.Epoch() || PgvisibilityProviderOf(proc) != StockPgvisibility {
 		return fmt.Errorf("stuntgres: invalid stored pg_visibility identity")
 	}
 	return StockPgvisibility.ValidateProcedure(v, proc)
 }
 func (p *PgvisibilityProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
 	roles := stage.Roles()
-	scan := stage.CurrentRead().Owner().Principals.Principal(authorization.StatScanTablesRoleID)
+	scan := stage.CurrentRead().CatalogOwner().Principals.Principal(authorization.StatScanTablesRoleID)
 	if _, err := roles.Descriptor(scan); err != nil {
 		return err
 	}

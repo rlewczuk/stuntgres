@@ -377,7 +377,7 @@ func TestSepgsqlDumpSelectedDatabaseLabels(t *testing.T) {
 		}
 		requirement, recognized, err := control.DecodeSepgsqlRequirement(strings.TrimPrefix(line, "-- "))
 		if err != nil || !recognized || requirement == nil ||
-			requirement.ID != before.Owner().Sepgsql.ID() || requirement.Version != before.Owner().Sepgsql.Version() ||
+			requirement.ID != before.CatalogOwner().Sepgsql.ID() || requirement.Version != before.CatalogOwner().Sepgsql.Version() ||
 			requirement.Database != "dump_selected" {
 			t.Fatal("dump changed actual installation requirement identity", requirement, err)
 		}

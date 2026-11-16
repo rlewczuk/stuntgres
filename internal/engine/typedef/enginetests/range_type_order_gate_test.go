@@ -74,7 +74,7 @@ func TestRangeTypeOrderingConstraintGate(t *testing.T) {
 		return plan.LiteralExpr{Info: expr.Info{Usage: value.Type().Usage()}, Value: value}
 	}
 	for _, hi := range []sqltype.Value{lower, upper} {
-		constructor := plan.RangeConstructorExpr{Info: expr.Info{Usage: r.Usage(), RoutineReference: procedure}, Procedure: procedure, Ref: view.Owner().Domain.Ref(view.Epoch(), procedure.Address()), Args: []expr.Expr{literal(lower), literal(hi)}}
+		constructor := plan.RangeConstructorExpr{Info: expr.Info{Usage: r.Usage(), RoutineReference: procedure}, Procedure: procedure, Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), procedure.Address()), Args: []expr.Expr{literal(lower), literal(hi)}}
 		if err := constructor.ValidateStoredProvider(); err != nil {
 			t.Fatal(err)
 		}
@@ -157,7 +157,7 @@ func TestRangeTypeCapturedCompanionConstraints(t *testing.T) {
 	closed := procedure(catalog.RangeConstructorThree, r, 930104)
 	text, _ := view.LookupType(sqltype.Text)
 	call := func(p *catalog.Procedure, args ...expr.Expr) plan.RangeConstructorExpr {
-		n := plan.RangeConstructorExpr{Info: expr.Info{Usage: p.RangeConstructor.Type.Usage(), RoutineReference: p}, Procedure: p, Ref: view.Owner().Domain.Ref(view.Epoch(), p.Address()), Args: args, Variadic: p == mp}
+		n := plan.RangeConstructorExpr{Info: expr.Info{Usage: p.RangeConstructor.Type.Usage(), RoutineReference: p}, Procedure: p, Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), p.Address()), Args: args, Variadic: p == mp}
 		if err := n.ValidateStoredProvider(); err != nil {
 			t.Fatal(err)
 		}

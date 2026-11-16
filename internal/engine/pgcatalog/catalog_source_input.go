@@ -20,7 +20,7 @@ type Input struct {
 	Context       context.Context
 	Catalog       catalog.Read
 	Roles         authorization.Read
-	Owner         *catalog.Owner
+	CatalogOwner  *catalog.Owner
 	Ref           ids.ObjectRef
 	Source        *catalog.Relation
 	Runtime       Runtime

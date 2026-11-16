@@ -17,16 +17,16 @@ import (
 // SQL authority across reader/writer I/O. A later pool user's setcon cannot
 // change an already admitted control's subject. Only Capture constructs it.
 type ControlSepgsqlAuthority struct {
-	owner       *catalog.Owner
-	policy      *sepgsql.Runtime
-	subject     string
-	generation  uint64
-	debug       bool
-	threshold   session.NoticeLevel
-	notice      func(sqlstate.Error)
-	events      []sepgsql.AuditEvent
-	predecessor *catalog.State
-	roles       *access.RoleRecord
+	catalogOwner *catalog.Owner
+	policy       *sepgsql.Runtime
+	subject      string
+	generation   uint64
+	debug        bool
+	threshold    session.NoticeLevel
+	notice       func(sqlstate.Error)
+	events       []sepgsql.AuditEvent
+	predecessor  *catalog.State
+	roles        *access.RoleRecord
 }
 
 func (a *ControlSepgsqlAuthority) SepgsqlAudit(policy *sepgsql.Runtime, event sepgsql.AuditEvent) {
@@ -65,7 +65,7 @@ func (e *Engine) CaptureControlSepgsql(ctx context.Context, s *session.Session, 
 		e.Mu.Unlock()
 		return nil, err
 	}
-	authority := &ControlSepgsqlAuthority{owner: &e.Catalog.Owner, policy: e.Sepgsql, subject: auth.Sepgsql.Subject, generation: auth.Sepgsql.Generation, debug: auth.Sepgsql.Debug, threshold: op.NoticeThreshold, notice: notice, predecessor: e.Catalog.State, roles: e.RoleStore.Published}
+	authority := &ControlSepgsqlAuthority{catalogOwner: &e.Catalog.Owner, policy: e.Sepgsql, subject: auth.Sepgsql.Subject, generation: auth.Sepgsql.Generation, debug: auth.Sepgsql.Debug, threshold: op.NoticeThreshold, notice: notice, predecessor: e.Catalog.State, roles: e.RoleStore.Published}
 	e.Mu.Unlock()
 	return authority, nil
 }
@@ -91,7 +91,7 @@ func (e *Engine) ValidateControlSepgsql(a *ControlSepgsqlAuthority) error {
 		}
 		return nil
 	}
-	if a == nil || a.owner != &e.Catalog.Owner || a.policy != e.Sepgsql || !a.policy.Valid(a.subject) || a.generation == 0 || a.predecessor == nil || a.roles == nil {
+	if a == nil || a.catalogOwner != &e.Catalog.Owner || a.policy != e.Sepgsql || !a.policy.Valid(a.subject) || a.generation == 0 || a.predecessor == nil || a.roles == nil {
 		return fmt.Errorf("stuntgres: missing or foreign control sepgsql authority")
 	}
 	return nil

@@ -73,7 +73,7 @@ func TestRoutineProgramMixedPurposeNormalization(t *testing.T) {
 		})
 	})
 	for _, tc := range []struct {
-		name string
+		name    string
 		actions []stored.RuleAction
 	}{
 		{"same-action", []stored.RuleAction{mixed.Action(0)}},
@@ -207,7 +207,7 @@ func TestRoutineProgramMixedPurposeNormalization(t *testing.T) {
 	})
 	t.Run("column-coverage-is-purpose-local", func(t *testing.T) {
 		relation := preparedFoldStoredRelation(t, e, "normalization_input")
-		whole := catalog.ExpressionDependency{Ref: read.Owner().Domain.Ref(read.Epoch(), relation.Address()), Revision: relation.Revision()}
+		whole := catalog.ExpressionDependency{Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address()), Revision: relation.Revision()}
 		for _, purpose := range []catalog.DependencyPurpose{catalog.DefinitionDependency, catalog.OperandDependency, catalog.AggregateSupportDependency} {
 			column := whole
 			column.Ref.Address.SubID = relation.Attributes[0]

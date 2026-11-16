@@ -404,7 +404,7 @@ func seekRecipeOwnership(t *testing.T) {
 			// Retain the actual post-Describe analysis that Bind consumes.
 			analysis = definition.Description.Analysis
 			view := e.CatalogRead()
-			if analysis == nil || definition.Description.CatalogOwner != view.Owner() || definition.Description.CatalogEpoch != view.Epoch() || definition.Description.PlanOwner != s.SessionToken || analysis.Domain != e.Catalog.Domain || analysis.Epoch != view.Epoch() || analysis.Session != s.SessionToken {
+			if analysis == nil || definition.Description.CatalogOwner != view.CatalogOwner() || definition.Description.CatalogEpoch != view.Epoch() || definition.Description.PlanOwner != s.SessionToken || analysis.Domain != e.Catalog.Domain || analysis.Epoch != view.Epoch() || analysis.Session != s.SessionToken {
 				t.Fatal("Describe lost actual analysis authority")
 			}
 			address := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: tc.oid}

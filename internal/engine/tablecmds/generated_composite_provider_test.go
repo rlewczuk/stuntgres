@@ -101,7 +101,7 @@ func TestGeneratedCompositeAttributeProviders(t *testing.T) {
 	unrelated := withDependency(func(g *catalog.ColumnGeneration) {
 		address := foreign.Address()
 		address.SubID = foreign.Attributes[0]
-		g.Dependencies[selected] = view.Owner().Domain.Ref(view.Epoch(), address)
+		g.Dependencies[selected] = view.CatalogOwner().Domain.Ref(view.Epoch(), address)
 	})
 	if err := (core.RelationProvider).Validate(view, unrelated); err == nil {
 		t.Fatal("live unrelated metadata attribute replaced genuine expression manifest")
@@ -119,7 +119,7 @@ func TestGeneratedCompositeAttributeProviders(t *testing.T) {
 	}
 	address := foreign.Address()
 	address.SubID = foreign.Attributes[0]
-	ownColumn.Origin = view.Owner().Domain.Ref(view.Epoch(), address)
+	ownColumn.Origin = view.CatalogOwner().Domain.Ref(view.Epoch(), address)
 	ownColumn.Slot = 0
 	if err := table.ValidateGenerationPlan(view, holder, ownColumn); err == nil {
 		t.Fatal("provider metadata admitted a cross-table data read")

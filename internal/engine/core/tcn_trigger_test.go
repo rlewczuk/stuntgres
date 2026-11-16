@@ -36,7 +36,7 @@ func TestTcnTriggerAdmissionUnwind(t *testing.T) {
 	triggerUnitAdmit(t, s, relation)
 	integer, _ := read.LookupType(sqltype.Int4)
 	row := []sqltype.Value{triggerUnitInt(t, integer, 1)}
-	_, err = s.WriteHost().BeforeRow(dml.BeforeRow{Relation: read.Owner().Domain.Ref(read.Epoch(), relation.Address()), Event: dml.BeforeInsert, New: row})
+	_, err = s.WriteHost().BeforeRow(dml.BeforeRow{Relation: read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address()), Event: dml.BeforeInsert, New: row})
 	var diagnostic *sqlstate.Error
 	if !errors.As(err, &diagnostic) || diagnostic.Code != "39P01" || diagnostic.Message != "triggered_change_notification: must be called after the change" {
 		t.Fatal("native admission/dispatch", err)

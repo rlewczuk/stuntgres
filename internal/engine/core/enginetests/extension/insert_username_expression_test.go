@@ -13,7 +13,6 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-
 func TestInsertUsernameScalarEvaluationAuthority(t *testing.T) {
 	e, installed := ownershipUnitInstall(t, "insert_username")
 	op, done := enginetest.RoleOperation(t, e, "postgres")
@@ -22,13 +21,15 @@ func TestInsertUsernameScalarEvaluationAuthority(t *testing.T) {
 	e.Mu.Lock()
 	auth, err := e.AuthorizationLocked(op)
 	e.Mu.Unlock()
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	view := auth.Catalog
 	provider := view.MustProcedure(installed.Members[0])
 	trigger, _ := view.LookupType(2279)
 	n := plan.InsertUsernameExpr{
-		Info: expr.Info{Usage: trigger.Usage(), Property: expr.Properties{Volatility: expr.Volatile}, RoutineReference: provider},
-		Ref: view.Owner().Domain.Ref(view.Epoch(), provider.Address()),
+		Info:      expr.Info{Usage: trigger.Usage(), Property: expr.Properties{Volatility: expr.Volatile}, RoutineReference: provider},
+		Ref:       view.CatalogOwner().Domain.Ref(view.Epoch(), provider.Address()),
 		Namespace: "public",
 	}
 	evaluation := exec.Context{
@@ -46,21 +47,21 @@ func TestInsertUsernameScalarEvaluationAuthority(t *testing.T) {
 	foreignView := foreign.CatalogRead()
 	foreignProvider := foreignView.MustProcedure(foreignInstalled.Members[0])
 	for _, tc := range []struct {
-		name string
+		name   string
 		mutate func(*plan.InsertUsernameExpr)
-		stale bool
+		stale  bool
 	}{
 		{"different_native_provider", func(v *plan.InsertUsernameExpr) {
 			v.RoutineReference = different
-			v.Ref = view.Owner().Domain.Ref(view.Epoch(), different.Address())
+			v.Ref = view.CatalogOwner().Domain.Ref(view.Epoch(), different.Address())
 		}, false},
 		{"zero_reference", func(v *plan.InsertUsernameExpr) { v.Ref = ids.ObjectRef{} }, false},
 		{"foreign_reference", func(v *plan.InsertUsernameExpr) {
-			v.Ref = foreignView.Owner().Domain.Ref(view.Epoch(), provider.Address())
+			v.Ref = foreignView.CatalogOwner().Domain.Ref(view.Epoch(), provider.Address())
 		}, false},
 		{"foreign_provider", func(v *plan.InsertUsernameExpr) {
 			v.RoutineReference = foreignProvider
-			v.Ref = foreignView.Owner().Domain.Ref(foreignView.Epoch(), foreignProvider.Address())
+			v.Ref = foreignView.CatalogOwner().Domain.Ref(foreignView.Epoch(), foreignProvider.Address())
 		}, false},
 		{"stale_epoch", func(v *plan.InsertUsernameExpr) { v.Ref.Epoch = 0 }, true},
 		{"future_epoch", func(v *plan.InsertUsernameExpr) { v.Ref.Epoch++ }, true},
@@ -69,17 +70,21 @@ func TestInsertUsernameScalarEvaluationAuthority(t *testing.T) {
 			bad := n
 			tc.mutate(&bad)
 			if tc.name == "different_native_provider" {
-				if err := bad.ValidateStoredProvider(); err != nil { t.Fatal("test did not reach concrete authentication", err) }
+				if err := bad.ValidateStoredProvider(); err != nil {
+					t.Fatal("test did not reach concrete authentication", err)
+				}
 			}
 			_, err := bad.Eval(&evaluation)
 			diagnostic = nil
 			if err == nil || errors.As(err, &diagnostic) && diagnostic.Code == "XX000" && diagnostic.Message == "insert_username: not fired by trigger manager" {
 				t.Fatal("forged execution authority reached helper body", err)
 			}
-			if tc.stale && !errors.Is(err, ids.ErrCatalogReplaced) { t.Fatal("epoch mismatch did not reject catalog authority", err) }
+			if tc.stale && !errors.Is(err, ids.ErrCatalogReplaced) {
+				t.Fatal("epoch mismatch did not reject catalog authority", err)
+			}
 		})
 	}
-	if n.RoutineReference != provider || n.Ref != view.Owner().Domain.Ref(view.Epoch(), provider.Address()) {
+	if n.RoutineReference != provider || n.Ref != view.CatalogOwner().Domain.Ref(view.Epoch(), provider.Address()) {
 		t.Fatal("execution mutated retained recipe authority")
 	}
 }

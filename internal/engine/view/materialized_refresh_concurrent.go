@@ -187,7 +187,7 @@ func MaterializedConcurrentRows(ctx context.Context, view catalog.Read, parent *
 	var input sqltype.InputEnvironment
 	if evaluation != nil {
 		input = evaluation.FunctionInput()
-	} else if view.Owner().Sepgsql != nil {
+	} else if view.CatalogOwner().Sepgsql != nil {
 		return nil, fmt.Errorf("stuntgres: missing materialized comparison owner")
 	}
 	orderings := make([]index.Ordering, len(indices))

@@ -50,7 +50,7 @@ func (p *TablefuncProvider) ValidateExtension(v catalog.Read, ext *catalog.Exten
 
 func (p *TablefuncProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid tablefunc manifest") }
-	if p != StockTablefunc || v.Owner() == nil || !currentManifest(v, ext) || ext.Name() != "tablefunc" || ext.Version != "1.0" || len(ext.Members) != tablefuncMemberCount || v.Owner().Extensions["tablefunc"] != p {
+	if p != StockTablefunc || v.CatalogOwner() == nil || !currentManifest(v, ext) || ext.Name() != "tablefunc" || ext.Version != "1.0" || len(ext.Members) != tablefuncMemberCount || v.CatalogOwner().Extensions["tablefunc"] != p {
 		return invalid()
 	}
 	for _, slot := range []int{0, 1, 2, 3, 4, 5, 12, 13, 14, 15, 16} {
@@ -83,7 +83,7 @@ func (p *TablefuncProvider) validateRecipe(v catalog.Read, ext *catalog.Extensio
 		if typ.Address() != ext.Members[slot] || array.Address() != ext.Members[slot+1] || array.Array != 0 {
 			return invalid()
 		}
-		if typ.Revision() == 0 || array.Revision() == 0 || typ.Extension != ext.Address() || array.Extension != ext.Address() || !typ.SQLType.IsComposite() || !array.SQLType.IsArray() || typ.Array != array.SQLType.ID() || array.SQLType.Element() != typ.SQLType || typ.Owner.ID() == 0 || typ.Owner != v.Owner().Principals.Principal(typ.Owner.ID()) || array.Owner != typ.Owner || array.Namespace() != typ.Namespace() || v.NameAddress(catalog.DescriptorNameKey(typ)) != typ.Address() || v.NameAddress(catalog.DescriptorNameKey(array)) != array.Address() {
+		if typ.Revision() == 0 || array.Revision() == 0 || typ.Extension != ext.Address() || array.Extension != ext.Address() || !typ.SQLType.IsComposite() || !array.SQLType.IsArray() || typ.Array != array.SQLType.ID() || array.SQLType.Element() != typ.SQLType || typ.Owner.ID() == 0 || typ.Owner != v.CatalogOwner().Principals.Principal(typ.Owner.ID()) || array.Owner != typ.Owner || array.Namespace() != typ.Namespace() || v.NameAddress(catalog.DescriptorNameKey(typ)) != typ.Address() || v.NameAddress(catalog.DescriptorNameKey(array)) != array.Address() {
 			return invalid()
 		}
 		relation, ok := v.Relation(typ.OwningRelation)
@@ -113,7 +113,7 @@ func (p *TablefuncProvider) ValidateProcedure(v catalog.Read, proc *catalog.Proc
 
 func ValidateTablefuncIdentity(v catalog.Read, proc *catalog.Procedure, ref ids.ObjectRef) error {
 	actual, ok := v.Procedure(ref.Address)
-	if v.Owner() == nil || !ok || proc == nil || actual != proc || ref.Domain() != v.Owner().Domain || ref.Epoch != v.Epoch() || TablefuncProviderOf(proc) != StockTablefunc {
+	if v.CatalogOwner() == nil || !ok || proc == nil || actual != proc || ref.Domain() != v.CatalogOwner().Domain || ref.Epoch != v.Epoch() || TablefuncProviderOf(proc) != StockTablefunc {
 		return fmt.Errorf("stuntgres: invalid stored tablefunc identity")
 	}
 	return StockTablefunc.ValidateProcedure(v, proc)
@@ -139,7 +139,7 @@ func validateTablefuncTypeOrigin(v catalog.Read, t *catalog.Type) error {
 		return invalid()
 	}
 	for index, member := range [2]*catalog.Type{typ, array} {
-		if member.SQLType == nil || member.SQLType.ID() != sqltype.ID(member.Address().ObjectID) || !member.SQLType.Concrete() || member.Revision() == 0 || !catalog.SameInstallation(member, installation) || member.Origin.Declaration != slot+index || member.Owner.ID() == 0 || member.Owner != v.Owner().Principals.Principal(member.Owner.ID()) || member.Dimensions != 0 || len(member.DomainChecks) != 0 || member.DomainNotNull != nil || member.DomainDefault != nil || member.DomainDefaultOwn || member.DomainDefaultText != "" {
+		if member.SQLType == nil || member.SQLType.ID() != sqltype.ID(member.Address().ObjectID) || !member.SQLType.Concrete() || member.Revision() == 0 || !catalog.SameInstallation(member, installation) || member.Origin.Declaration != slot+index || member.Owner.ID() == 0 || member.Owner != v.CatalogOwner().Principals.Principal(member.Owner.ID()) || member.Dimensions != 0 || len(member.DomainChecks) != 0 || member.DomainNotNull != nil || member.DomainDefault != nil || member.DomainDefaultOwn || member.DomainDefaultText != "" {
 			return invalid()
 		}
 		if err := ValidateProviderHeader(v, member, ids.TypeClassID); err != nil {

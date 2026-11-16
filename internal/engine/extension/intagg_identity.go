@@ -16,7 +16,7 @@ func ValidateIntaggIdentity(v catalog.Read, proc *catalog.Procedure, ref ids.Obj
 	}
 	actual, ok := v.Procedure(ref.Address)
 	symbol, err := ProcedureSymbol(v, proc)
-	if !ok || actual != proc || ref.Domain() != v.Owner().Domain || ref.Epoch != v.Epoch() || err != nil || symbol != name || IntaggProviderOf(proc) != StockIntagg {
+	if !ok || actual != proc || ref.Domain() != v.CatalogOwner().Domain || ref.Epoch != v.Epoch() || err != nil || symbol != name || IntaggProviderOf(proc) != StockIntagg {
 		return fmt.Errorf("stuntgres: invalid stored intagg identity")
 	}
 	return StockIntagg.ValidateProcedure(v, proc)

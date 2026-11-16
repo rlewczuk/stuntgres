@@ -22,7 +22,7 @@ func policiesUnitInput(t *testing.T, f defaultUnitFixture, view catalog.Read) pg
 	t.Helper()
 	auth := dtpUnitAuthority(t, f, view)
 	source := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.PoliciesOID})
-	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, Owner: view.Owner(), Ref: view.Owner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth})}
+	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, CatalogOwner: view.CatalogOwner(), Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth})}
 }
 
 func TestPGPoliciesMetadata(t *testing.T) {
@@ -122,7 +122,10 @@ func TestPGPoliciesProjectionLifetime(t *testing.T) {
 		t.Fatal("projection mutated frozen policy backing")
 	}
 	clone := *relation
-	for _, bad := range []struct{ view catalog.Read; relation *catalog.Relation }{{before, &clone}, {current.Catalog, relation}, {engine.New().CatalogRead(), relation}} {
+	for _, bad := range []struct {
+		view     catalog.Read
+		relation *catalog.Relation
+	}{{before, &clone}, {current.Catalog, relation}, {engine.New().CatalogRead(), relation}} {
 		if _, err := in.Runtime.PolicyDisplay(t.Context(), bad.view, bad.relation, payload); err == nil {
 			t.Fatal("display accepted foreign/retired owner")
 		}
@@ -151,9 +154,9 @@ func TestPGPoliciesProducerAuthority(t *testing.T) {
 			}
 		}
 		foreign := engine.New().CatalogRead()
-		for _, owner := range []*catalog.Owner{nil, foreign.Owner()} {
+		for _, owner := range []*catalog.Owner{nil, foreign.CatalogOwner()} {
 			bad := in
-			bad.Owner = owner
+			bad.CatalogOwner = owner
 			reject("owner", bad)
 		}
 		bad := in
@@ -163,7 +166,7 @@ func TestPGPoliciesProducerAuthority(t *testing.T) {
 		bad.Ref.Epoch++
 		reject("epoch", bad)
 		bad = in
-		bad.Ref = foreign.Owner().Domain.Ref(in.Ref.Epoch, in.Ref.Address)
+		bad.Ref = foreign.CatalogOwner().Domain.Ref(in.Ref.Epoch, in.Ref.Address)
 		reject("domain", bad)
 		bad = in
 		bad.Ref.Address.SubID = 1
@@ -228,9 +231,9 @@ func TestPGPoliciesProducerAuthority(t *testing.T) {
 // genuine earlier row; it never supplies rows or replaces the stored renderer.
 type policiesCancelRuntime struct {
 	pgcatalog.Runtime
-	cancel context.CancelFunc
+	cancel        context.CancelFunc
 	duringDisplay bool
-	rendered *bool
+	rendered      *bool
 }
 
 func (r policiesCancelRuntime) ValidateACL(roles authorization.Read, d catalog.Descriptor) error {

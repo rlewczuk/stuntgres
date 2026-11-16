@@ -115,7 +115,7 @@ func TestPGLargeobjectCanceledCapture(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	for _, view := range []catalog.Read{e.CatalogRead(), old} {
-		result, err := catalogrt.CaptureRows(pgcatalog.Input{Context: ctx, Owner: view.Owner(), Catalog: view, Source: source, Ref: ref}, produce)
+		result, err := catalogrt.CaptureRows(pgcatalog.Input{Context: ctx, CatalogOwner: view.CatalogOwner(), Catalog: view, Source: source, Ref: ref}, produce)
 		if result != nil || !errors.Is(err, context.Canceled) {
 			t.Fatal("partial canceled source", result, err)
 		}
@@ -134,7 +134,7 @@ func TestPGLargeobjectProjection(t *testing.T) {
 		t.Fatal(err)
 	}
 	produce, _ := pgcatalog.ProducerFor(2613)
-	in := pgcatalog.Input{Context: context.Background(), Owner: &e.Catalog.Owner, Catalog: old, Roles: auth.Roles, Source: source, Ref: ref}
+	in := pgcatalog.Input{Context: context.Background(), CatalogOwner: &e.Catalog.Owner, Catalog: old, Roles: auth.Roles, Source: source, Ref: ref}
 	result, err := catalogrt.CaptureRows(in, produce)
 	if err != nil {
 		t.Fatal(err)
@@ -180,7 +180,7 @@ func TestPGLargeobjectProjection(t *testing.T) {
 		name   string
 		change func(pgcatalog.Input) pgcatalog.Input
 	}{
-		{"foreign owner", func(in pgcatalog.Input) pgcatalog.Input { in.Owner = &foreign.Catalog.Owner; return in }},
+		{"foreign owner", func(in pgcatalog.Input) pgcatalog.Input { in.CatalogOwner = &foreign.Catalog.Owner; return in }},
 		{"foreign reference domain", func(in pgcatalog.Input) pgcatalog.Input {
 			in.Ref = foreign.Catalog.Domain.Ref(in.Ref.Epoch, in.Ref.Address)
 			return in

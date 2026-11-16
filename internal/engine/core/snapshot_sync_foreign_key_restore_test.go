@@ -52,7 +52,7 @@ func TestSnapshotSyncForeignActionRestore(t *testing.T) {
 	if err := stage.Replace(&next); err != nil {
 		t.Fatal(err)
 	}
-	private := catalog.NewRead(current.Owner(), stage.Candidate.State())
+	private := catalog.NewRead(current.CatalogOwner(), stage.Candidate.State())
 	check(private, &next)
 	check(current, child)
 	count := 0

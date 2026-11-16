@@ -18,7 +18,7 @@ func (f roleColumnGrantsFixture) columnInput(t *testing.T, state *catalog.State,
 	t.Helper()
 	in := f.input(t, state, actor)
 	in.Source = in.Catalog.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.InfoColumnPrivilegesOID})
-	in.Ref = in.Owner.Domain.Ref(in.Catalog.Epoch(), in.Source.Address())
+	in.Ref = in.CatalogOwner.Domain.Ref(in.Catalog.Epoch(), in.Source.Address())
 	return in
 }
 

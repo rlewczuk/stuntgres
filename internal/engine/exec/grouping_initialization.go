@@ -21,7 +21,7 @@ func InitializeQueryEqualityRoutine(c *Context, ref ids.ObjectRef, original *cat
 			return err
 		}
 	}
-	owner := local.Catalog.Owner()
+	owner := local.Catalog.CatalogOwner()
 	if owner == nil || owner.Sepgsql == nil {
 		return AdmitRoutineReference(&local, ref, original, "function")
 	}

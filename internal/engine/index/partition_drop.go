@@ -246,7 +246,7 @@ func (plan *ConstraintDropPlan) Apply(stage DropStage) error {
 		return ids.ErrCatalogReplaced
 	}
 	current := stage.StageRead()
-	if plan.source.Owner() == nil || current.Owner() != plan.source.Owner() || current.Epoch() != plan.source.Epoch() {
+	if plan.source.CatalogOwner() == nil || current.CatalogOwner() != plan.source.CatalogOwner() || current.Epoch() != plan.source.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
 	for _, idx := range plan.Indexes {

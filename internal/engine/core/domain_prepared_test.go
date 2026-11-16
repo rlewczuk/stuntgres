@@ -1,8 +1,8 @@
 package core_test
 
 import (
-	"stuntgres/internal/engine/core"
 	"context"
+	"stuntgres/internal/engine/core"
 	"testing"
 
 	"stuntgres/internal/engine"
@@ -28,7 +28,7 @@ func TestDomainIdentityPreparedCapture(t *testing.T) {
 	if first.Prepared.Types[key].Base.Type != old.SQLType {
 		t.Fatal("cast source identity not captured")
 	}
-	expected := &core.Description{Parameters: analyze.ParameterInfo{Count: 1, Types: []sqltype.Usage{old.SQLType.Usage()}}, CatalogOwner: e.CatalogRead().Owner(), CatalogEpoch: e.CatalogRead().Epoch(), Types: first.Prepared.Types, Analysis: &core.Analysis{}}
+	expected := &core.Description{Parameters: analyze.ParameterInfo{Count: 1, Types: []sqltype.Usage{old.SQLType.Usage()}}, CatalogOwner: e.CatalogRead().CatalogOwner(), CatalogEpoch: e.CatalogRead().Epoch(), Types: first.Prepared.Types, Analysis: &core.Analysis{}}
 	enginetest.RoleExecute(t, e, op, "ALTER DOMAIN public.d RENAME TO renamed")
 	current := e.CatalogRead().MustType(old.Address())
 	next := enginetest.ExpressionBinder(t, context.Background(), e, sqltype.InputEnvironment{}, expected)
@@ -125,7 +125,7 @@ func TestDomainIdentityArrayCapture(t *testing.T) {
 				}
 				return core.EnginePreparedAnalysisValidLocked(e, auth, analysis, analysis.Path)
 			}
-			expected := &core.Description{Parameters: analyze.ParameterInfo{Count: 1, Types: []sqltype.Usage{captured.Base}}, CatalogOwner: e.CatalogRead().Owner(), CatalogEpoch: e.CatalogRead().Epoch(), Types: first.Prepared.Types, Analysis: analysis}
+			expected := &core.Description{Parameters: analyze.ParameterInfo{Count: 1, Types: []sqltype.Usage{captured.Base}}, CatalogOwner: e.CatalogRead().CatalogOwner(), CatalogEpoch: e.CatalogRead().Epoch(), Types: first.Prepared.Types, Analysis: analysis}
 			enginetest.RoleExecute(t, e, op, `ALTER DOMAIN public.d RENAME TO "renamed array domain"`)
 			enginetest.RoleExecute(t, e, op, `ALTER DOMAIN public."renamed array domain" SET SCHEMA identity_dst`)
 			current := e.CatalogRead().MustType(old.Address())

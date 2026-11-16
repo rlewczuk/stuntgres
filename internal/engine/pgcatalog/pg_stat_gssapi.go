@@ -28,7 +28,7 @@ func captureStatGSSAPI(in Input) ([][]sqltype.Value, error) {
 	if err := in.Context.Err(); err != nil {
 		return nil, err
 	}
-	if in.Owner == nil || in.Catalog.Owner() != in.Owner || in.Ref.Domain() != in.Owner.Domain ||
+	if in.CatalogOwner == nil || in.Catalog.CatalogOwner() != in.CatalogOwner || in.Ref.Domain() != in.CatalogOwner.Domain ||
 		in.Ref.Epoch != in.Catalog.Epoch() || in.Source == nil || in.Ref.Address != in.Source.Address() ||
 		in.Catalog.Get(in.Ref.Address) != in.Source || !RegisteredSource(in.Catalog, in.Source) ||
 		in.Source.Address().ObjectID != StatGSSAPIOID || len(in.Source.Columns) != len(statGSSAPIColumns) {

@@ -22,7 +22,7 @@ func captureInfoRoutineSequenceUsage(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, InfoRoutineSequenceUsageOID); err != nil {
 		return nil, err
 	}
-	if in.Owner != in.Catalog.Owner() || len(in.Source.Columns) != 9 {
+	if in.CatalogOwner != in.Catalog.CatalogOwner() || len(in.Source.Columns) != 9 {
 		return nil, fmt.Errorf("stuntgres: invalid routine_sequence_usage source")
 	}
 	for _, column := range in.Source.Columns {

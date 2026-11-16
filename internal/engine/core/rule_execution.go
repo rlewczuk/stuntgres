@@ -35,7 +35,7 @@ func (s *StatementScope) installRuleScratch(c commandState) {
 func (e *Engine) executeRuleProgramAndUnlock(scope *StatementScope, stmt parser.Statement, b analyze.Binding, auth AuthorizationView, parameters []sqltype.Value, candidate Description) (Result, error) {
 	scope.statementStatsPlanStart()
 	program := view.RuleProgram{Count: -1, Returning: -1}
-	count, err := view.RuleRewriter{Owner: &e.Catalog.Owner}.ExpandLocked(auth, stmt, b, nil, &program)
+	count, err := view.RuleRewriter{CatalogOwner: &e.Catalog.Owner}.ExpandLocked(auth, stmt, b, nil, &program)
 	if err != nil {
 		e.Mu.Unlock()
 		return Result{}, err

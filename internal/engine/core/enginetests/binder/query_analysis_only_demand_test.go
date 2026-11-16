@@ -383,7 +383,7 @@ func analysisOnlyFrozenLifetime(t *testing.T, sql string) {
 						continue
 					}
 					if kind == "foreign" {
-						occurrence = foreign.Owner().Domain.Ref(read.Epoch(), occurrence.Address)
+						occurrence = foreign.CatalogOwner().Domain.Ref(read.Epoch(), occurrence.Address)
 					} else {
 						occurrence.Epoch++
 					}

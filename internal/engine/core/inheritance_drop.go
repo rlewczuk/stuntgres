@@ -36,7 +36,7 @@ func admitInheritanceDropClosure(scope *StatementScope, view catalog.Read, roots
 			if locked[address] {
 				continue
 			}
-			if err := scope.AcquireSequence(view.Owner().Domain.Ref(view.Epoch(), address), lock.AccessExclusive, true); err != nil {
+			if err := scope.AcquireSequence(view.CatalogOwner().Domain.Ref(view.Epoch(), address), lock.AccessExclusive, true); err != nil {
 				return view, err
 			}
 			locked[address] = true

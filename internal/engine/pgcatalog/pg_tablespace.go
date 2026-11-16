@@ -35,7 +35,7 @@ func capturePGTablespace(in Input) ([][]sqltype.Value, error) {
 		if err != nil {
 			return nil, err
 		}
-		acl, err := ClassACL(in.Owner, roles, source.Columns[3].Usage.Type, d.ACL)
+		acl, err := ClassACL(in.CatalogOwner, roles, source.Columns[3].Usage.Type, d.ACL)
 		if err != nil {
 			return nil, err
 		}

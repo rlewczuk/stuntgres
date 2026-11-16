@@ -77,7 +77,7 @@ type bufferTemplateFailure struct {
 }
 
 func (p *bufferTemplateFailure) Validate(view catalog.Read, descriptor catalog.Descriptor) error {
-	if view.Owner() == p.source && descriptor.Address() == p.relation {
+	if view.CatalogOwner() == p.source && descriptor.Address() == p.relation {
 		p.once.Do(func() {
 			p.seen = true
 			if p.cancel != nil {
@@ -146,7 +146,7 @@ func TestPgBuffercacheTemplateOwnership(t *testing.T) {
 			templateRead := target.CatalogRead()
 			templateRelation := enginetest.CatalogRef(t, target, templateRead, "buffer_template_heap")
 			original := e.Catalog.Providers[ids.RelationClassID]
-			provider := &bufferTemplateFailure{Provider: original, source: templateRead.Owner(), relation: templateRelation.Address, failure: sentinel}
+			provider := &bufferTemplateFailure{Provider: original, source: templateRead.CatalogOwner(), relation: templateRelation.Address, failure: sentinel}
 			want := error(sentinel)
 			if mode == "canceled_private_copy" {
 				provider.cancel, want = cancel, context.Canceled

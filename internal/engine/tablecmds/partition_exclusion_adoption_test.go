@@ -126,7 +126,7 @@ func TestPartitionExclusionAdoptionReplay(t *testing.T) {
 		if c.IsLocal || !c.NoInherit || c.Parent != parent.SQLIndex.Constraint.OID || idx.SQLIndex.PartitionParent != parent.Address() || idx.SQLIndex.Constraint.OID != c.OID || &c.Operators[0] != &idx.SQLIndex.Exclusion[0] {
 			t.Fatal("replacement lost provenance, immediate edges or operator owner")
 		}
-		if view.Owner() != before.Owner() || view.Epoch() == before.Epoch() || leaf.Constraints.Exclusion[0].OID != old.OID || &leaf.Constraints.Exclusion[0].Operators[0] != &old.Operators[0] {
+		if view.CatalogOwner() != before.CatalogOwner() || view.Epoch() == before.Epoch() || leaf.Constraints.Exclusion[0].OID != old.OID || &leaf.Constraints.Exclusion[0].Operators[0] != &old.Operators[0] {
 			t.Fatal("replacement mutated retained catalog definition")
 		}
 		if root := e.Storage.IndexRoots[c.Index]; root == nil || len(root.Entries) != 1 {

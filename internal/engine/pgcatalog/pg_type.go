@@ -125,7 +125,7 @@ func capturePGType(in Input) ([][]sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if view.Owner() != in.Owner || view.State() == nil || source == nil || source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: TypeOID}) || source.RelationKind != catalog.CatalogRelation || ref.Domain() != in.Owner.Domain || ref.Epoch != view.Epoch() || ref.Address != source.Address() || view.Get(source.Address()) != source {
+	if view.CatalogOwner() != in.CatalogOwner || view.State() == nil || source == nil || source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: TypeOID}) || source.RelationKind != catalog.CatalogRelation || ref.Domain() != in.CatalogOwner.Domain || ref.Epoch != view.Epoch() || ref.Address != source.Address() || view.Get(source.Address()) != source {
 		return nil, fmt.Errorf("stuntgres: foreign type source authority")
 	}
 	if len(source.Columns) != len(pgTypeColumnIDs) {
@@ -137,8 +137,8 @@ func capturePGType(in Input) ([][]sqltype.Value, error) {
 			return nil, fmt.Errorf("stuntgres: foreign type source type")
 		}
 	}
-	database, ok := view.Database(in.Owner.DatabaseAddress())
-	if !ok || database == nil || !roles.BelongsTo(in.Owner.Principals) || roles.DatabaseOwner() != database.Owner {
+	database, ok := view.Database(in.CatalogOwner.DatabaseAddress())
+	if !ok || database == nil || !roles.BelongsTo(in.CatalogOwner.Principals) || roles.DatabaseOwner() != database.Owner {
 		return nil, fmt.Errorf("stuntgres: foreign type owner authority")
 	}
 	count := 0
@@ -173,7 +173,7 @@ func capturePGType(in Input) ([][]sqltype.Value, error) {
 		if d.Owner.ID() > math.MaxUint32 {
 			return nil, fmt.Errorf("stuntgres: unrepresentable type owner")
 		}
-		f, err := TypeFacts(ctx, view, d, in.Runtime.TypeOutput(in.Owner, view, roles))
+		f, err := TypeFacts(ctx, view, d, in.Runtime.TypeOutput(in.CatalogOwner, view, roles))
 		if err != nil {
 			return nil, err
 		}
@@ -247,7 +247,7 @@ func capturePGType(in Input) ([][]sqltype.Value, error) {
 				var acl authorization.ACLValue
 				acl, err = in.Runtime.ObjectACL(view, address)
 				if err == nil {
-					row[i], err = ClassACL(in.Owner, roles, column.Usage.Type, acl)
+					row[i], err = ClassACL(in.CatalogOwner, roles, column.Usage.Type, acl)
 				}
 			}
 			if err != nil {

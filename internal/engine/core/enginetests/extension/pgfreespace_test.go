@@ -77,7 +77,7 @@ func TestPgFreespaceProviderIdentity(t *testing.T) {
 		if i == 1 && (p.OutputDeclaration().Name(0) != "rel" || p.OutputDeclaration().Name(1) != "blkno" || p.OutputDeclaration().Name(2) != "avail" || p.Display.Source != "" || p.Display.HasBinary) {
 			t.Fatal("SQL release identity", p)
 		}
-		scan := view.Owner().Principals.Principal(authorization.StatScanTablesRoleID)
+		scan := view.CatalogOwner().Principals.Principal(authorization.StatScanTablesRoleID)
 		granted := false
 		for _, entry := range p.ACL.Entries {
 			if entry.Grantee.Public && entry.Privileges&authorization.ExecutePrivilege != 0 {

@@ -39,7 +39,7 @@ func ResolveHeapAccess(view catalog.Read, methodOID ids.OID) (HeapOperations, er
 // ResolveRelationHeapAccess never reads a live descriptor beside a captured
 // source: identity, method and handler all belong to this same catalog epoch.
 func ResolveRelationHeapAccess(view catalog.Read, ref ids.ObjectRef) (HeapOperations, error) {
-	if view.Owner() == nil || ref.Domain() != view.Owner().Domain || ref.Epoch != view.Epoch() {
+	if view.CatalogOwner() == nil || ref.Domain() != view.CatalogOwner().Domain || ref.Epoch != view.Epoch() {
 		return HeapOperations{}, ids.ErrCatalogReplaced
 	}
 	relation, ok := view.Relation(ref.Address)

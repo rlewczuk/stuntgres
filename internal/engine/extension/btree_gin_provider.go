@@ -250,7 +250,7 @@ func BtreeGinClassBindings(v catalog.Read, c *catalog.OperatorClass) (btreeGinBi
 				return invalid()
 			}
 		}
-		provider := v.Owner().Provider(ids.ProcedureClassID)
+		provider := v.CatalogOwner().Provider(ids.ProcedureClassID)
 		if provider == nil {
 			return invalid()
 		}

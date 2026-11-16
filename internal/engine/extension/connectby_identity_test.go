@@ -72,7 +72,7 @@ func TestTablefuncConnectbySelectedIdentity(t *testing.T) {
 		moved := *p
 		moved.ObjectName = "renamed"
 		moved.ObjectNamespace = v.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: "moved"})
-		moved.Owner = v.Owner().Principals.Principal(99)
+		moved.Owner = v.CatalogOwner().Principals.Principal(99)
 		v.State().UnbindName(catalog.DescriptorNameKey(old))
 		v.State().SetDescriptor(address, &moved)
 		v.State().BindName(catalog.DescriptorNameKey(&moved), address)
@@ -136,7 +136,7 @@ func TestTablefuncConnectbyManifestForgery(t *testing.T) {
 }
 func TestTablefuncConnectbyOwnerCodec(t *testing.T) {
 	v, ext := connectbyCatalog(t)
-	roleRoot := authorization.Seed(v.Owner().Principals)
+	roleRoot := authorization.Seed(v.CatalogOwner().Principals)
 	roles := roleRoot.Read(ext.Owner)
 	metadata, err := extension.OwnerMetadata(v, roles, ext)
 	if err != nil {

@@ -92,7 +92,7 @@ func (p *loProvider) Stage(stage Stage, ext *catalog.Extension, owner authorizat
 
 func (p *loProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid lo manifest") }
-	if p != StockLo || ext == nil || ext.Name() != "lo" || ext.Version != "1.2" || len(ext.Members) != 3 || v.Owner() == nil || v.Owner().Extensions["lo"] != p {
+	if p != StockLo || ext == nil || ext.Name() != "lo" || ext.Version != "1.2" || len(ext.Members) != 3 || v.CatalogOwner() == nil || v.CatalogOwner().Extensions["lo"] != p {
 		return invalid()
 	}
 	if err := ValidateProviderHeader(v, ext, ids.ExtensionClassID); err != nil {

@@ -41,7 +41,7 @@ func builtinRewriteFact(ctx context.Context, read catalog.Read, owner *catalog.R
 	if err := ctx.Err(); err != nil {
 		return RewriteCatalogFact{}, err
 	}
-	if read.Owner() == nil || read.State() == nil || owner == nil || read.Get(owner.Address()) != owner || owner.RelationKind != catalog.CatalogRelation || !owner.CatalogView || owner.View != nil {
+	if read.CatalogOwner() == nil || read.State() == nil || owner == nil || read.Get(owner.Address()) != owner || owner.RelationKind != catalog.CatalogRelation || !owner.CatalogView || owner.View != nil {
 		return RewriteCatalogFact{}, fmt.Errorf("stuntgres: foreign builtin rewrite owner")
 	}
 	captured, ok := read.LookupType(sqltype.PgNodeTree)

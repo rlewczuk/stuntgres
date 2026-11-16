@@ -38,7 +38,7 @@ func TestPGProcProjection(t *testing.T) {
 	if !ok {
 		t.Fatal("missing producer")
 	}
-	rows, err := produce(pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: e.RoleStore.PublishedRead(view.Owner(), view), Ref: view.Owner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Owner: view.Owner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{})})
+	rows, err := produce(pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: e.RoleStore.PublishedRead(view.CatalogOwner(), view), Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), Source: source, CatalogOwner: view.CatalogOwner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{})})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestPGProcProjection(t *testing.T) {
 	if !seenMain || !seenInternal {
 		t.Fatal("missing descriptor witnesses")
 	}
-	internal := base.MustProcedure(ids.ObjectAddress{ClassID:ids.ProcedureClassID,ObjectID:40})
+	internal := base.MustProcedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 40})
 	if internal.Builtin == nil || internal.Builtin.Providers != 0 || internal.Display.Source != "int2vectorin" {
 		t.Fatal("internal metadata must have a genuine non-executable descriptor")
 	}

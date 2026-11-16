@@ -62,7 +62,7 @@ func testUdtPrivilegesCapture(t *testing.T, sourceOID ids.OID) {
 	}
 	foreign := engine.New()
 	for _, mutate := range []func(*pgcatalog.Input){
-		func(in *pgcatalog.Input) { in.Owner = &foreign.Catalog.Owner },
+		func(in *pgcatalog.Input) { in.CatalogOwner = &foreign.Catalog.Owner },
 		func(in *pgcatalog.Input) { in.Catalog = foreign.CatalogRead() },
 		func(in *pgcatalog.Input) { in.Roles = foreign.Roles() },
 		func(in *pgcatalog.Input) { in.Ref.Epoch++ },
@@ -76,7 +76,7 @@ func testUdtPrivilegesCapture(t *testing.T, sourceOID ids.OID) {
 				other = pgcatalog.InfoRoleUdtGrantsOID
 			}
 			in.Source = in.Catalog.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: other})
-			in.Ref = in.Catalog.Owner().Domain.Ref(in.Catalog.Epoch(), in.Source.Address())
+			in.Ref = in.Catalog.CatalogOwner().Domain.Ref(in.Catalog.Epoch(), in.Source.Address())
 		},
 		func(in *pgcatalog.Input) { copy := *in.Source; copy.ObjectAddress.ObjectID++; in.Source = &copy },
 		func(in *pgcatalog.Input) {

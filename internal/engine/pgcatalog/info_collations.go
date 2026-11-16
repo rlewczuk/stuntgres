@@ -19,7 +19,7 @@ func captureInfoCollations(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, InfoCollationsOID); err != nil {
 		return nil, err
 	}
-	if in.Owner != in.Catalog.Owner() || len(in.Source.Columns) != 4 {
+	if in.CatalogOwner != in.Catalog.CatalogOwner() || len(in.Source.Columns) != 4 {
 		return nil, fmt.Errorf("stuntgres: invalid collations source")
 	}
 	identifier, identifierOK := in.Catalog.LookupType(13248)
@@ -38,7 +38,7 @@ func captureInfoCollations(in Input) ([][]sqltype.Value, error) {
 			return nil, fmt.Errorf("stuntgres: foreign collations domain")
 		}
 	}
-	database, ok := in.Catalog.Database(in.Owner.DatabaseAddress())
+	database, ok := in.Catalog.Database(in.CatalogOwner.DatabaseAddress())
 	if !ok {
 		return nil, fmt.Errorf("stuntgres: missing current database descriptor")
 	}

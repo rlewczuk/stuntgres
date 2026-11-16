@@ -38,7 +38,7 @@ func TestClassInputRelationLookupContexts(t *testing.T) {
 	roles := access.RoleRead(owner, owner.Principals, view, record)
 	roleState := authorization.RoleState{Authenticated: bootstrap, SessionUser: bootstrap, CurrentUser: bootstrap}
 	input := NewClassInput(InputCapture{
-		Authority: Authority{View: access.View{Owner: owner, Catalog: view, PairedCatalog: view, RoleRecord: record, Roles: roles, State: roleState, SessionRoleState: roleState}},
+		Authority: Authority{View: access.View{CatalogOwner: owner, Catalog: view, PairedCatalog: view, RoleRecord: record, Roles: roles, State: roleState, SessionRoleState: roleState}},
 		Path:      []ids.ObjectAddress{ns.Address()},
 		Database:  "memory",
 	})

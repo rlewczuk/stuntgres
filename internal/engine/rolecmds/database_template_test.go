@@ -75,7 +75,7 @@ func TestDatabaseTemplateImmutableSource(t *testing.T) {
 func TestDatabaseTemplateProvenance(t *testing.T) {
 	e, source := templateUnitSource(t)
 	target := databaseCreateUnitTarget(t, e, source, "provenance_clone")
-	if target.Catalog.Domain == source.Catalog.Domain || target.Catalog.Current().Owner() == source.Catalog.Current().Owner() || target.Catalog.Principals != source.Catalog.Principals {
+	if target.Catalog.Domain == source.Catalog.Domain || target.Catalog.Current().CatalogOwner() == source.Catalog.Current().CatalogOwner() || target.Catalog.Principals != source.Catalog.Principals {
 		t.Fatal("database-local identity or shared principal identity lost")
 	}
 	a := primaryKeyUnitRelation(t, source, "t").Address()

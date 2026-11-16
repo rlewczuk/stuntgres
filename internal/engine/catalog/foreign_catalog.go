@@ -64,14 +64,14 @@ func (p ForeignCatalogProvider) Validate(v Read, descriptor Descriptor) error {
 		return fmt.Errorf("stuntgres: invalid SQL/MED descriptor")
 	}
 	if d.Origin != nil {
-		if !d.Origin.Valid(d.Address()) || v.Owner() == nil {
+		if !d.Origin.Valid(d.Address()) || v.CatalogOwner() == nil {
 			return fmt.Errorf("stuntgres: invalid installed foreign declaration")
 		}
 		implementation := d.Origin.Installation.Implementation
 		validator, ok := implementation.(interface {
 			ValidateForeign(Read, *ForeignObject) error
 		})
-		if !ok || v.Owner().Extensions[d.Origin.Installation.Provider] != implementation {
+		if !ok || v.CatalogOwner().Extensions[d.Origin.Installation.Provider] != implementation {
 			return fmt.Errorf("stuntgres: invalid installed foreign provider")
 		}
 		if err := validator.ValidateForeign(v, d); err != nil {

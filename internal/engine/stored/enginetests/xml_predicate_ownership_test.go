@@ -165,7 +165,7 @@ func xmlPredicateCastFrozenOwnership(t *testing.T) {
 		return call
 	}
 	call := findCast(parent.Context)
-	if call.Procedure != selected || call.RoutineReference != selected || call.Ref.Domain() != read.Owner().Domain || call.Ref.Epoch != read.Epoch() || call.ResultUsage().Type.ID() != sqltype.XML || len(call.Args) != 1 || call.Args[0].ResultUsage().Type.ID() != sqltype.Int4 || !call.Signature.ValidFor(selected.RoutineDefinition()) || call.ValidateStoredProvider() != nil {
+	if call.Procedure != selected || call.RoutineReference != selected || call.Ref.Domain() != read.CatalogOwner().Domain || call.Ref.Epoch != read.Epoch() || call.ResultUsage().Type.ID() != sqltype.XML || len(call.Args) != 1 || call.Args[0].ResultUsage().Type.ID() != sqltype.Int4 || !call.Signature.ValidFor(selected.RoutineDefinition()) || call.ValidateStoredProvider() != nil {
 		t.Fatal("cast association or invocation generation was not retained", call)
 	}
 	if err := accepted.Validate(read, relation); err != nil {
@@ -220,7 +220,9 @@ func xmlPredicateCastFrozenOwnership(t *testing.T) {
 	for _, substitute := range []func(*plan.SQLRoutineExpr){
 		func(bad *plan.SQLRoutineExpr) { bad.Procedure = alternateCast },
 		func(bad *plan.SQLRoutineExpr) { bad.RoutineReference = alternateCast },
-		func(bad *plan.SQLRoutineExpr) { bad.Ref = read.Owner().Domain.Ref(read.Epoch(), alternateCast.Address()) },
+		func(bad *plan.SQLRoutineExpr) {
+			bad.Ref = read.CatalogOwner().Domain.Ref(read.Epoch(), alternateCast.Address())
+		},
 		func(bad *plan.SQLRoutineExpr) { foreign := *bad.Usage.Type; bad.Usage.Type = &foreign },
 	} {
 		bad := call
@@ -245,7 +247,7 @@ func xmlPredicateCastFrozenOwnership(t *testing.T) {
 		forgeries++
 		rejected := accepted.With(func(next *stored.ViewParts) {
 			next.RoutineRefs = maps.Clone(next.RoutineRefs)
-			next.RoutineRefs[path] = read.Owner().Domain.Ref(read.Epoch(), alternate.Address())
+			next.RoutineRefs[path] = read.CatalogOwner().Domain.Ref(read.Epoch(), alternate.Address())
 		})
 		if err := rejected.Validate(read, relation); err == nil {
 			t.Fatal("same-valued substituted executable occurrence acquired publication authority", ref.Address)

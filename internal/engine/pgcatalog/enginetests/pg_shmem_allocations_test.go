@@ -30,7 +30,7 @@ func shmemInput(t *testing.T, e *core.Engine, oid ids.OID) pgcatalog.Input {
 	if !ok {
 		t.Fatal("missing shared-memory view", oid)
 	}
-	return pgcatalog.Input{Context: t.Context(), Catalog: view, Owner: view.Owner(), Ref: view.Owner().Domain.Ref(view.Epoch(), address), Source: source, Roles: e.RoleStore.PublishedRead(view.Owner(), view)}
+	return pgcatalog.Input{Context: t.Context(), Catalog: view, CatalogOwner: view.CatalogOwner(), Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), address), Source: source, Roles: e.RoleStore.PublishedRead(view.CatalogOwner(), view)}
 }
 
 func shmemUnitRows(t *testing.T, in pgcatalog.Input, rows [][]sqltype.Value) {
@@ -71,7 +71,7 @@ func TestPGShmemSimulationContract(t *testing.T) {
 	for _, oid := range []ids.OID{12134, 12138} {
 		in := shmemInput(t, e, oid)
 		other := shmemInput(t, foreign, oid)
-		if in.Source == other.Source || in.Owner == other.Owner || in.Ref == other.Ref {
+		if in.Source == other.Source || in.CatalogOwner == other.CatalogOwner || in.Ref == other.Ref {
 			t.Fatal("shared engine identity")
 		}
 		acl := in.Source.Security.ACL
@@ -135,7 +135,7 @@ func TestPGShmemSimulationContract(t *testing.T) {
 		}
 		shmemUnitRows(t, in, rows)
 		for _, edit := range []func(*pgcatalog.Input){
-			func(x *pgcatalog.Input) { x.Owner = nil }, func(x *pgcatalog.Input) { x.Owner = other.Owner }, func(x *pgcatalog.Input) { x.Catalog = other.Catalog }, func(x *pgcatalog.Input) { x.Source = other.Source }, func(x *pgcatalog.Input) { x.Source = nil }, func(x *pgcatalog.Input) { x.Ref = other.Ref }, func(x *pgcatalog.Input) { x.Ref.Epoch++ }, func(x *pgcatalog.Input) { x.Ref.Address.ObjectID++ }, func(x *pgcatalog.Input) { x.Roles = other.Roles },
+			func(x *pgcatalog.Input) { x.CatalogOwner = nil }, func(x *pgcatalog.Input) { x.CatalogOwner = other.CatalogOwner }, func(x *pgcatalog.Input) { x.Catalog = other.Catalog }, func(x *pgcatalog.Input) { x.Source = other.Source }, func(x *pgcatalog.Input) { x.Source = nil }, func(x *pgcatalog.Input) { x.Ref = other.Ref }, func(x *pgcatalog.Input) { x.Ref.Epoch++ }, func(x *pgcatalog.Input) { x.Ref.Address.ObjectID++ }, func(x *pgcatalog.Input) { x.Roles = other.Roles },
 		} {
 			wrong := in
 			edit(&wrong)
@@ -247,7 +247,7 @@ func shmemRoutineACLAuthority(t *testing.T, e *core.Engine, oid ids.OID) {
 			&replacement.ACL.Entries[0] == &predecessor.ACL.Entries[0] {
 			t.Fatal("ACL replacement lost canonical declaration or owned backing", oid, revoke)
 		}
-		roles := e.RoleStore.PublishedRead(current.Owner(), current)
+		roles := e.RoleStore.PublishedRead(current.CatalogOwner(), current)
 		want := slices.Clone(initialSnapshot.ACL.Entries)
 		if !revoke {
 			want = append(want, authorization.ACLEntry{

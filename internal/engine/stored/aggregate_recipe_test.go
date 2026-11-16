@@ -30,7 +30,7 @@ func aggregateRecipeFixture(t *testing.T) (catalog.Read, *View, parser.Aggregate
 	if !ok {
 		t.Fatal("missing real bootstrap principal")
 	}
-	read.Owner().Principals = principals
+	read.CatalogOwner().Principals = principals
 	database := &catalog.Database{ObjectAddress: catalog.CurrentDatabaseAddress, ObjectRevision: 1, ObjectName: "capture", Owner: bootstrap.Ref, AllowConnections: true, ConnectionLimit: -1, DefaultTablespace: catalog.DefaultTablespaceOID}
 	read.State().SetDescriptor(database.Address(), database)
 	declaration := routine.BuiltinRoutine(177)
@@ -49,7 +49,7 @@ func aggregateRecipeFixture(t *testing.T) (catalog.Read, *View, parser.Aggregate
 	path := analyze.ViewLiteralPath{Query: 1, Clause: analyze.ViewTargetLiteral}
 	literalPath := path
 	literalPath.Node = 1
-	ref := read.Owner().Domain.Ref(read.Epoch(), aggregate.Address())
+	ref := read.CatalogOwner().Domain.Ref(read.Epoch(), aggregate.Address())
 	view := NewView(ViewParts{ExpressionSyntax: raw, Frames: map[uint32]*plan.ProjectNode{1: {}}, Dependencies: []catalog.ExpressionDependency{{Ref: ref, Revision: aggregate.Revision()}}, RoutineRefs: map[analyze.ViewLiteralPath]ids.ObjectRef{path: ref}, Literals: map[analyze.ViewLiteralPath]plan.LiteralExpr{literalPath: {Info: expr.Info{Usage: integer.Usage()}, Value: value}}})
 	return read, view, raw, path, aggregate
 }
@@ -69,11 +69,11 @@ func TestCreateAggregateFrozenRecipeAuthority(t *testing.T) {
 			case "foreign-reference":
 				view.routineRefs[path] = new(ids.Domain).Ref(read.Epoch(), aggregate.Address())
 			case "stale-epoch":
-				view.routineRefs[path] = read.Owner().Domain.Ref(read.Epoch()+1, aggregate.Address())
+				view.routineRefs[path] = read.CatalogOwner().Domain.Ref(read.Epoch()+1, aggregate.Address())
 			case "subobject-reference":
 				address := aggregate.Address()
 				address.SubID = 1
-				view.routineRefs[path] = read.Owner().Domain.Ref(read.Epoch(), address)
+				view.routineRefs[path] = read.CatalogOwner().Domain.Ref(read.Epoch(), address)
 			case "missing-dependency":
 				view.dependencies = nil
 			case "zero-revision":

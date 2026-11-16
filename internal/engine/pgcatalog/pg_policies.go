@@ -19,7 +19,7 @@ func capturePGPolicies(in Input) ([][]sqltype.Value, error) {
 	}
 	view, source, ref := in.Catalog, in.Source, in.Ref
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: PoliciesOID}
-	if view.Owner() == nil || view.State() == nil || in.Owner != view.Owner() || source == nil || source.Address() != address || ref.Domain() != view.Owner().Domain || ref.Epoch != view.Epoch() || ref.Address != address || view.Get(address) != source || len(source.Columns) != 8 || in.Runtime == nil {
+	if view.CatalogOwner() == nil || view.State() == nil || in.CatalogOwner != view.CatalogOwner() || source == nil || source.Address() != address || ref.Domain() != view.CatalogOwner().Domain || ref.Epoch != view.Epoch() || ref.Address != address || view.Get(address) != source || len(source.Columns) != 8 || in.Runtime == nil {
 		return nil, fmt.Errorf("stuntgres: foreign policies source authority")
 	}
 	names := [...]string{"schemaname", "tablename", "policyname", "permissive", "roles", "cmd", "qual", "with_check"}

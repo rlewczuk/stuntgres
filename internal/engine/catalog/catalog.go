@@ -218,17 +218,17 @@ type State struct {
 }
 
 type Read struct {
-	owner *Owner
-	state *State
+	catalogOwner *Owner
+	state        *State
 }
 
 // Domain returns the provenance domain of the view's owner, or nil for a
 // zero view.
 func (r Read) Domain() *ids.Domain {
-	if r.owner == nil {
+	if r.catalogOwner == nil {
 		return nil
 	}
-	return r.owner.Domain
+	return r.catalogOwner.Domain
 }
 
 func (r Read) Epoch() ids.CatalogEpoch {

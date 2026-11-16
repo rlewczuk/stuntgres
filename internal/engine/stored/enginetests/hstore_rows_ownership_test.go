@@ -69,7 +69,7 @@ func TestHstoreRowsStoredReconstruction(t *testing.T) {
 	view := e.CatalogRead()
 	identity := func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }
 	for _, call := range hstoreRowsOwnershipCalls(t, root) {
-		if call.Occurrence == 0 || call.Ref.Domain() != view.Owner().Domain || call.Ref.Epoch != view.Epoch() {
+		if call.Occurrence == 0 || call.Ref.Domain() != view.CatalogOwner().Domain || call.Ref.Epoch != view.Epoch() {
 			t.Fatal("lost declaration provenance")
 		}
 		for _, rebuild := range []func(expr.Info, []expr.Expr) (expr.Expr, error){call.Rebuild, func(i expr.Info, c []expr.Expr) (expr.Expr, error) { return expr.Substitute(call, i, c) }} {
@@ -164,7 +164,7 @@ func TestHstoreRowsStoredRemapOwnership(t *testing.T) {
 		if old == (ids.ObjectRef{}) {
 			return old
 		}
-		return tv.Owner().Domain.Ref(tv.Epoch(), address(old.Address))
+		return tv.CatalogOwner().Domain.Ref(tv.Epoch(), address(old.Address))
 	}
 	sourceBase, targetBase := sv.MustType(se.Members[0]).SQLType, tv.MustType(te.Members[0]).SQLType
 	// Match the production remap entry points: OID 2249 is not authority to
@@ -182,7 +182,7 @@ func TestHstoreRowsStoredRemapOwnership(t *testing.T) {
 		return old
 	})
 	principal := func(old authorization.PrincipalRef) (authorization.PrincipalRef, error) {
-		return tv.Owner().Principals.Principal(old.ID()), nil
+		return tv.CatalogOwner().Principals.Principal(old.ID()), nil
 	}
 	principals := catalog.NewProcedureRemapper(catalog.PrincipalRemap{Principal: principal, SeededOwner: func(old authorization.PrincipalRef, _ bool) (authorization.PrincipalRef, error) {
 		return principal(old)

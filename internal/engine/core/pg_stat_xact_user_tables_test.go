@@ -119,7 +119,7 @@ func TestPGStatXactUserTablesSourceSelection(t *testing.T) {
 	if _, exists := read.Relation(a); !exists {
 		t.Fatal("missing USER relation 12170")
 	}
-	in := pgcatalog.Input{Context: context.Background(), Catalog: read, Roles: auth.Roles, Owner: read.Owner(), Ref: e.Catalog.Domain.Ref(read.Epoch(), a), Source: read.MustRelation(a), Runtime: wrapped}
+	in := pgcatalog.Input{Context: context.Background(), Catalog: read, Roles: auth.Roles, CatalogOwner: read.CatalogOwner(), Ref: e.Catalog.Domain.Ref(read.Epoch(), a), Source: read.MustRelation(a), Runtime: wrapped}
 	produce, ok := pgcatalog.ProducerFor(pgcatalog.StatXactUserTablesOID)
 	if !ok {
 		t.Fatal("missing USER producer")
@@ -275,7 +275,7 @@ func TestPGStatXactUserTablesSourceSelection(t *testing.T) {
 		t.Fatal("enumeration cancellation returned partial USER", partial, err)
 	}
 	in.Context = context.Background()
-	in.Owner = nil
+	in.CatalogOwner = nil
 	if partial, err := produce(in); err == nil || partial != nil {
 		t.Fatal("invalid USER capture authority accepted")
 	}

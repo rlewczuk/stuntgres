@@ -259,7 +259,7 @@ func ginStructuralTransports(t *testing.T) {
 	state := catalog.CloneState(f.view.State())
 	state.SetDescriptor(f.parent.Address(), f.parent)
 	state.SetDescriptor(f.descriptor.Address(), f.descriptor)
-	view := catalog.NewRead(f.view.Owner(), state)
+	view := catalog.NewRead(f.view.CatalogOwner(), state)
 	stores := map[ids.ObjectAddress]*storage.Relation{f.parent.Address(): f.store}
 	roots := map[ids.ObjectAddress]*storage.IndexRoot{f.descriptor.Address(): f.root}
 	snapshot, err := index.CaptureSnapshot(context.Background(), index.SnapshotCapture{Catalog: view, Authority: state, Relations: stores, Roots: roots, Frontier: 1, Store: func(a ids.ObjectAddress) *storage.Relation { return stores[a] }, Root: func(a ids.ObjectAddress) *storage.IndexRoot { return roots[a] }})

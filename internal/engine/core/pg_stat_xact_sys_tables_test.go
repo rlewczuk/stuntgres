@@ -112,7 +112,7 @@ func TestPGStatXactSysTablesSourceSelection(t *testing.T) {
 	runtime := core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: auth, Settings: sess.Settings})
 	wrapped := &xactSelectionRuntime{Runtime: runtime, seen: make(map[ids.ObjectAddress]int)}
 	a := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.StatXactSysTablesOID}
-	in := pgcatalog.Input{Context: context.Background(), Catalog: read, Roles: auth.Roles, Owner: read.Owner(), Ref: e.Catalog.Domain.Ref(read.Epoch(), a), Source: read.MustRelation(a), Runtime: wrapped}
+	in := pgcatalog.Input{Context: context.Background(), Catalog: read, Roles: auth.Roles, CatalogOwner: read.CatalogOwner(), Ref: e.Catalog.Domain.Ref(read.Epoch(), a), Source: read.MustRelation(a), Runtime: wrapped}
 	produce, ok := pgcatalog.ProducerFor(pgcatalog.StatXactSysTablesOID)
 	if !ok {
 		t.Fatal("missing SYS producer")
@@ -229,7 +229,7 @@ func TestPGStatXactSysTablesSourceSelection(t *testing.T) {
 		t.Fatal("enumeration cancellation returned partial SYS", partial, err)
 	}
 	in.Context = context.Background()
-	in.Owner = nil
+	in.CatalogOwner = nil
 	if partial, err := produce(in); err == nil || partial != nil {
 		t.Fatal("invalid SYS capture authority accepted")
 	}

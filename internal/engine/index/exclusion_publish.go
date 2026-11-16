@@ -21,7 +21,7 @@ func ValidateExclusionPair(ctx context.Context, parent, index *catalog.Relation,
 	if view != nil {
 		catalog = view.Catalog
 		if env != nil {
-			ref := catalog.Owner().Domain.Ref(catalog.Epoch(), parent.Address())
+			ref := catalog.CatalogOwner().Domain.Ref(catalog.Epoch(), parent.Address())
 			allowed, err = UniqueKeyDetailAllowed(*view, env, ref, index.SQLIndex.Keys)
 			if err != nil {
 				return err

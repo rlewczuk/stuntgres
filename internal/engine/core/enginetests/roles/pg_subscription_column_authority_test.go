@@ -21,7 +21,7 @@ func TestPGSubscriptionColumnAuthority(t *testing.T) {
 	roles := e.Roles()
 	a := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 6100}
 	d := v.MustRelation(a)
-	auth := e.AuthorityView(access.View{Owner: &e.Catalog.Owner, PairedCatalog: v, Catalog: v, Roles: roles, RoleRecord: e.RoleStore.Published, State: authorization.RoleState{CurrentUser: roles.LookupRef("subscription_unit_reader")}})
+	auth := e.AuthorityView(access.View{CatalogOwner: &e.Catalog.Owner, PairedCatalog: v, Catalog: v, Roles: roles, RoleRecord: e.RoleStore.Published, State: authorization.RoleState{CurrentUser: roles.LookupRef("subscription_unit_reader")}})
 	ref := auth.Ref(a)
 	whole, err := auth.Effective(ref, false)
 	if err != nil || whole&authorization.SelectPrivilege != 0 {
@@ -75,7 +75,7 @@ func TestPGSubscriptionColumnAuthority(t *testing.T) {
 		}
 		fresh := e.CatalogRead()
 		paired := e.RoleStore.PublishedRead(&e.Catalog.Owner, fresh)
-		next := e.AuthorityView(access.View{Owner: &e.Catalog.Owner, PairedCatalog: fresh, Catalog: fresh, Roles: paired, RoleRecord: e.RoleStore.Published, State: auth.State})
+		next := e.AuthorityView(access.View{CatalogOwner: &e.Catalog.Owner, PairedCatalog: fresh, Catalog: fresh, Roles: paired, RoleRecord: e.RoleStore.Published, State: auth.State})
 		err = next.CheckColumns(next.Ref(a), fresh.MustRelation(a), authorization.SelectPrivilege, all)
 		if revoke {
 			enginetest.State(t, err, "42501")
@@ -91,7 +91,7 @@ func TestPGSubscriptionColumnAuthority(t *testing.T) {
 			t.Fatal(err)
 		}
 		fresh := e.CatalogRead()
-		next := e.AuthorityView(access.View{Owner: &e.Catalog.Owner, PairedCatalog: fresh, Catalog: fresh, Roles: e.RoleStore.PublishedRead(&e.Catalog.Owner, fresh), RoleRecord: e.RoleStore.Published, State: auth.State})
+		next := e.AuthorityView(access.View{CatalogOwner: &e.Catalog.Owner, PairedCatalog: fresh, Catalog: fresh, Roles: e.RoleStore.PublishedRead(&e.Catalog.Owner, fresh), RoleRecord: e.RoleStore.Published, State: auth.State})
 		if err := next.CheckColumns(next.Ref(a), fresh.MustRelation(a), authorization.SelectPrivilege, all); err != nil {
 			t.Fatal(err)
 		}

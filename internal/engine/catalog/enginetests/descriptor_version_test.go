@@ -46,7 +46,7 @@ func TestTruncateDescriptorVersionOwnership(t *testing.T) {
 		t.Fatal("missing real public namespace")
 	}
 	state := catalog.CloneState(base.State())
-	read := catalog.NewRead(base.Owner(), state)
+	read := catalog.NewRead(base.CatalogOwner(), state)
 	version := read.CaptureDescriptorVersion()
 	descriptorVersionEmpty(t, version, read)
 	descriptorVersionEmpty(t, version, base.WithState(catalog.CloneState(state)))
@@ -86,19 +86,19 @@ func TestTruncateDescriptorVersionOwnership(t *testing.T) {
 		descriptorVersionInventory(t, version.DescriptorsToReconcile(candidateRead), candidateRead)
 		journal := session.NewJournal()
 		journal.RecordDescriptor(base.State(), address, &next)
-		private := journal.PrivateRead(base.Owner(), base.State())
+		private := journal.PrivateRead(base.CatalogOwner(), base.State())
 		if version.Matches(private) {
 			t.Fatal("private descriptor replacement authenticated the admitted backing")
 		}
 		descriptorVersionInventory(t, version.DescriptorsToReconcile(private), private)
-		descriptorVersionEmpty(t, private.CaptureDescriptorVersion(), journal.Clone().PrivateRead(base.Owner(), base.State()))
+		descriptorVersionEmpty(t, private.CaptureDescriptorVersion(), journal.Clone().PrivateRead(base.CatalogOwner(), base.State()))
 		if version.Get(address) != original || base.Get(address) != original {
 			t.Fatal("private application mutated the original generation")
 		}
 	})
 
 	t.Run("owner_domain_epoch", func(t *testing.T) {
-		owner := *base.Owner()
+		owner := *base.CatalogOwner()
 		foreignOwner := catalog.NewRead(&owner, base.State())
 		if version.Matches(foreignOwner) {
 			t.Fatal("foreign owner authenticated shared backing")

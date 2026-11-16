@@ -91,7 +91,7 @@ func (plan *ConstraintDrop) Apply(stage index.DropStage) error {
 		return ids.ErrCatalogReplaced
 	}
 	current := stage.StageRead()
-	if current.Owner() != plan.source.Owner() || current.Epoch() != plan.source.Epoch() {
+	if current.CatalogOwner() != plan.source.CatalogOwner() || current.Epoch() != plan.source.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
 	for _, idx := range plan.primary {

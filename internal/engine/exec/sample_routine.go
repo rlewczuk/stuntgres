@@ -25,7 +25,7 @@ func initializeSampleRoutine(evaluation *Context, source *plan.SourceNode) (samp
 	// Stored plans retain the original selected declaration across lawful
 	// rename/owner/ACL COW. Authenticate that carrier before using the current
 	// descriptor; the provider still requires exact current catalog identity.
-	if sample.Procedure == nil || evaluation.Catalog.Owner() == nil || sample.Handler.Domain() != evaluation.Catalog.Domain() || sample.Handler.Epoch != evaluation.Catalog.Epoch() || sample.Handler.Address != sample.Procedure.Address() {
+	if sample.Procedure == nil || evaluation.Catalog.CatalogOwner() == nil || sample.Handler.Domain() != evaluation.Catalog.Domain() || sample.Handler.Epoch != evaluation.Catalog.Epoch() || sample.Handler.Address != sample.Procedure.Address() {
 		return sampleRoutine{}, ids.ErrCatalogReplaced
 	}
 	procedure, err := ValidateStoredRoutineDescriptor(evaluation.Catalog, sample.Procedure)

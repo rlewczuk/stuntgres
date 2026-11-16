@@ -39,7 +39,7 @@ func (b *Binder) captureNativeDeclarationCalls(outer *catalog.Procedure, parent 
 		if err != nil {
 			return err
 		}
-		ref := view.Owner().Domain.Ref(view.Epoch(), selected.Address())
+		ref := view.CatalogOwner().Domain.Ref(view.Epoch(), selected.Address())
 		b.dependency(ref, selected.Revision())
 		if len(selected.Body) != 0 {
 			if err = b.captureRoutineBody(selected); err != nil {

@@ -13,7 +13,7 @@ import (
 // code; the registry is immutable after construction.
 func validateRegisteredType(v catalog.Read, t *catalog.Type) error {
 	var provider catalog.Provider
-	if owner := v.Owner(); owner != nil {
+	if owner := v.CatalogOwner(); owner != nil {
 		provider = owner.Provider(ids.TypeClassID)
 	}
 	if provider == nil {

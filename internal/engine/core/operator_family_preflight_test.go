@@ -193,7 +193,7 @@ func TestOperatorFamilyPreflight(t *testing.T) {
 		defer done()
 		auth := core.EngineBootstrapAuthorization(e, family.Owner)
 		core.SetAuthorizationPathPrefix(&auth, family.Namespace())
-		auth.Owner = nil // Actual stale-authority rejection in referencePath/CanUse.
+		auth.CatalogOwner = nil // Actual stale-authority rejection in referencePath/CanUse.
 		err = (schemacmds.RoutineHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}).CheckFamilyMemberDrop(auth, support.Address())
 		if err == nil || err.Error() != "stuntgres: foreign or stale authorization object" {
 			t.Fatalf("dependency-path error = %#v", err)

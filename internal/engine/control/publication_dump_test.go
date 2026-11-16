@@ -111,7 +111,7 @@ func TestPublicationDumpRetainsCapturedRootAndBacking(t *testing.T) {
 	replacement.ObjectRevision++
 	replacement.Insert = false
 	replacement.Update = true
-	replacement.Owner = capture.OriginalCatalog.Owner().Principals.Principal(10)
+	replacement.Owner = capture.OriginalCatalog.CatalogOwner().Principals.Principal(10)
 	next.SetDescriptor(p.Address(), &replacement)
 	r := *relation
 	r.ObjectRevision++
@@ -124,7 +124,7 @@ func TestPublicationDumpRetainsCapturedRootAndBacking(t *testing.T) {
 	m.ObjectRevision++
 	m.SetColumns([]int32{7})
 	next.SetDescriptor(m.Address(), &m)
-	current := catalog.NewRead(capture.OriginalCatalog.Owner(), next)
+	current := catalog.NewRead(capture.OriginalCatalog.CatalogOwner(), next)
 	if capture.OriginalCatalog.Get(p.Address()) != p || capture.OriginalCatalog.Get(mapping.Address()) != mapping || capture.OriginalCatalog.Get(relation.Address()) != relation {
 		t.Fatal("replacement changed captured descriptor authority")
 	}
@@ -167,7 +167,7 @@ func TestPublicationDumpPreflightRejectsInvalidAuthority(t *testing.T) {
 			capture, p, mapping, _ := publicationDumpFixture(t)
 			switch failure {
 			case "unknown owner":
-				p.Owner = capture.OriginalCatalog.Owner().Principals.Principal(999999)
+				p.Owner = capture.OriginalCatalog.CatalogOwner().Principals.Principal(999999)
 			case "foreign owner":
 				p.Owner = new(authorization.Domain).Principal(10)
 			case "invalid option":

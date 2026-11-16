@@ -61,7 +61,7 @@ func (b *Binder) bindSelectedCitextRegexp(raw parser.FunctionExpr, selected sqlC
 		info.CollationConflict = input.CollationConflict
 	}
 	info.RoutineReference = procedure
-	ref := view.Owner().Domain.Ref(view.Epoch(), procedure.Address())
+	ref := view.CatalogOwner().Domain.Ref(view.Epoch(), procedure.Address())
 	b.dependency(ref, procedure.Revision())
 	if err := b.captureNativeDeclarationBody(procedure); err != nil {
 		return nil, err

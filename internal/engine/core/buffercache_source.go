@@ -122,7 +122,7 @@ func (e *Engine) logicalBuffersLocked() *logicalBufferCache {
 	return e.Cluster.buffercache
 }
 func logicalBufferIdentity(view catalog.Read, relation *catalog.Relation) (logicalBufferIncarnation, bool) {
-	if relation == nil || view.Owner() == nil {
+	if relation == nil || view.CatalogOwner() == nil {
 		return logicalBufferIncarnation{}, false
 	}
 	namespace, ok := view.Namespace(relation.Namespace())
@@ -133,7 +133,7 @@ func logicalBufferIdentity(view catalog.Read, relation *catalog.Relation) (logic
 	if node == 0 {
 		return logicalBufferIncarnation{}, false
 	}
-	key := logicalBufferIncarnation{domain: view.Owner().Domain, epoch: view.Epoch(), relation: relation.Address(), node: node, space: catalog.DefaultTablespaceOID, database: view.Owner().DatabaseAddress().ObjectID}
+	key := logicalBufferIncarnation{domain: view.CatalogOwner().Domain, epoch: view.Epoch(), relation: relation.Address(), node: node, space: catalog.DefaultTablespaceOID, database: view.CatalogOwner().DatabaseAddress().ObjectID}
 	if catalog.SharedRelation(relation) {
 		key.space, key.database = catalog.GlobalTablespaceOID, 0
 	}
@@ -196,7 +196,7 @@ func (e *Engine) reconcileLogicalBuffersLocked() {
 				continue
 			}
 		}
-		if key.domain != view.Owner().Domain {
+		if key.domain != view.CatalogOwner().Domain {
 			continue
 		}
 		relation, exists := view.Relation(key.relation)

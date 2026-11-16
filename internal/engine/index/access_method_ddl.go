@@ -46,7 +46,7 @@ func StageCreateAccessMethod(h FamilyDDLHost, auth ddl.Authority, s *parser.Crea
 	if !installed || routine.AccessMethod == catalog.NoAccessMethod || catalog.NativeHandler(identity.ID) != routine.AccessMethod && !(routine.AccessMethod == catalog.BloomAccessMethod && routine.Origin.Valid(routine.Address())) {
 		return familyError("0A000", `access method handler has no registered native implementation`)
 	}
-	if provider := v.Catalog.Owner().Provider(ids.ProcedureClassID); provider == nil {
+	if provider := v.Catalog.CatalogOwner().Provider(ids.ProcedureClassID); provider == nil {
 		return familyError("0A000", `access method handler has no registered native implementation`)
 	} else if err := provider.Validate(v.Catalog, routine); err != nil {
 		return err

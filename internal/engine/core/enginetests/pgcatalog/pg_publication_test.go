@@ -17,7 +17,6 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-
 func publicationInput(t *testing.T, e *core.Engine, body func(pgcatalog.Input, core.AuthorizationView)) {
 	t.Helper()
 	op, done, err := enginetest.Operation(e, context.Background())
@@ -36,7 +35,7 @@ func publicationInput(t *testing.T, e *core.Engine, body func(pgcatalog.Input, c
 	if !ok {
 		t.Fatal("missing pg_publication descriptor")
 	}
-	body(pgcatalog.Input{Context: op.Context(), Owner: auth.Owner, Catalog: auth.Catalog, Roles: auth.Roles, Ref: auth.Ref(a), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: auth})}, auth)
+	body(pgcatalog.Input{Context: op.Context(), CatalogOwner: auth.CatalogOwner, Catalog: auth.Catalog, Roles: auth.Roles, Ref: auth.Ref(a), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: auth})}, auth)
 }
 
 func publicationProducer(t *testing.T) pgcatalog.Producer {
@@ -190,9 +189,9 @@ func TestPGPublicationCaptureOwnership(t *testing.T) {
 			mutate func(*pgcatalog.Input)
 		}{
 			{"nil context", func(b *pgcatalog.Input) { b.Context = nil }},
-			{"nil owner", func(b *pgcatalog.Input) { b.Owner = nil }},
-			{"foreign owner", func(b *pgcatalog.Input) { b.Owner = other.Owner }},
-			{"foreign domain", func(b *pgcatalog.Input) { b.Ref = other.Owner.Domain.Ref(in.Ref.Epoch, in.Ref.Address) }},
+			{"nil owner", func(b *pgcatalog.Input) { b.CatalogOwner = nil }},
+			{"foreign owner", func(b *pgcatalog.Input) { b.CatalogOwner = other.CatalogOwner }},
+			{"foreign domain", func(b *pgcatalog.Input) { b.Ref = other.CatalogOwner.Domain.Ref(in.Ref.Epoch, in.Ref.Address) }},
 			{"epoch", func(b *pgcatalog.Input) { b.Ref.Epoch-- }},
 			{"class", func(b *pgcatalog.Input) { b.Ref.Address.ClassID = ids.TypeClassID }},
 			{"object", func(b *pgcatalog.Input) { b.Ref.Address.ObjectID++ }},
@@ -203,7 +202,9 @@ func TestPGPublicationCaptureOwnership(t *testing.T) {
 			{"nil runtime", func(b *pgcatalog.Input) { b.Runtime = nil }},
 			{"foreign runtime", func(b *pgcatalog.Input) { b.Runtime = other.Runtime }},
 			{"nil engine", func(b *pgcatalog.Input) { b.Runtime = core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth}) }},
-			{"foreign engine", func(b *pgcatalog.Input) { b.Runtime = core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: foreign, Auth: auth}) }},
+			{"foreign engine", func(b *pgcatalog.Input) {
+				b.Runtime = core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: foreign, Auth: auth})
+			}},
 			{"unpaired catalog root", func(b *pgcatalog.Input) { b.Catalog = in.Catalog.WithState(catalog.CloneState(in.Catalog.State())) }},
 			{"nil source", func(b *pgcatalog.Input) { b.Source = nil }},
 			{"replacement source", func(b *pgcatalog.Input) {
@@ -229,7 +230,9 @@ func TestPGPublicationCaptureOwnership(t *testing.T) {
 			change func(*catalog.Relation)
 		}{
 			{"short width", func(d *catalog.Relation) { d.Columns = append([]catalog.Column(nil), d.Columns[:9]...) }},
-			{"long width", func(d *catalog.Relation) { d.Columns = append(append([]catalog.Column(nil), d.Columns...), d.Columns[0]) }},
+			{"long width", func(d *catalog.Relation) {
+				d.Columns = append(append([]catalog.Column(nil), d.Columns...), d.Columns[0])
+			}},
 			{"column name", func(d *catalog.Relation) {
 				d.Columns = append([]catalog.Column(nil), d.Columns...)
 				d.Columns[0].Name = "impostor"

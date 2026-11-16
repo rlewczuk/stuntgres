@@ -42,7 +42,7 @@ func PgsurgeryProviderOf(p *catalog.Procedure) *PgsurgeryProvider {
 	return provider
 }
 func (p *PgsurgeryProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
-	if p != StockPgsurgery || v.Owner() == nil || !currentManifest(v, ext) || ext.Name() != "pg_surgery" || ext.Version != "1.0" || len(ext.Members) != len(pgsurgeryMembers) {
+	if p != StockPgsurgery || v.CatalogOwner() == nil || !currentManifest(v, ext) || ext.Name() != "pg_surgery" || ext.Version != "1.0" || len(ext.Members) != len(pgsurgeryMembers) {
 		return fmt.Errorf("stuntgres: invalid pg_surgery manifest")
 	}
 	for _, member := range ext.Members {
@@ -63,7 +63,7 @@ func (p *PgsurgeryProvider) ValidateProcedure(v catalog.Read, proc *catalog.Proc
 	return ValidateProcedureOrigin(v, proc, p)
 }
 func ValidatePgsurgeryIdentity(v catalog.Read, proc *catalog.Procedure, ref ids.ObjectRef) error {
-	if v.Owner() == nil || proc == nil || v.Get(ref.Address) != proc || ref.Domain() != v.Owner().Domain || ref.Epoch != v.Epoch() || PgsurgeryProviderOf(proc) != StockPgsurgery {
+	if v.CatalogOwner() == nil || proc == nil || v.Get(ref.Address) != proc || ref.Domain() != v.CatalogOwner().Domain || ref.Epoch != v.Epoch() || PgsurgeryProviderOf(proc) != StockPgsurgery {
 		return fmt.Errorf("stuntgres: invalid stored pg_surgery identity")
 	}
 	return StockPgsurgery.ValidateProcedure(v, proc)

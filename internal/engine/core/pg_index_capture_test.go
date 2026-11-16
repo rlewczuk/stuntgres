@@ -22,7 +22,7 @@ func pgIndexCaptureInput(t *testing.T, e *core.Engine) pgcatalog.Input {
 	t.Helper()
 	view := e.CatalogRead()
 	d := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 2610})
-	return pgcatalog.Input{Context: t.Context(), Catalog: view, Owner: view.Owner(), Ref: view.Owner().Domain.Ref(view.Epoch(), d.Address()), Source: d, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e})}
+	return pgcatalog.Input{Context: t.Context(), Catalog: view, CatalogOwner: view.CatalogOwner(), Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), d.Address()), Source: d, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e})}
 }
 
 func pgIndexCaptureRows(t *testing.T, in pgcatalog.Input) [][]sqltype.Value {

@@ -36,7 +36,7 @@ func restoreLargeObjectACL(e *core.Engine, op *session.Operation, raw *parser.Up
 	next := *old
 	next.ACL = authorization.ACLValue{Explicit: !absent}
 	if !absent {
-		output := regobj.ACLItemOutput{Owner: &e.Catalog.Owner, Roles: auth.Roles}
+		output := regobj.ACLItemOutput{CatalogOwner: &e.Catalog.Owner, Roles: auth.Roles}
 		next.ACL.Entries, err = regobj.LargeObjectACL(op.Context(), auth.Catalog, text, e.CaptureACLItemInput(auth, op), output)
 		if err != nil {
 			e.Mu.Unlock()

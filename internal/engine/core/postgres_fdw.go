@@ -162,7 +162,7 @@ func (s *StatementScope) postgresFDWCapability(handler *catalog.ForeignProcedure
 		}
 		c.localColumns[i] = postgresFDWColumnType{attribute: attribute, base: relation.Columns[slot].Usage.BaseUsage().Type.ID()}
 	}
-	c.identity = remote.PostgresIdentity{Key: remote.PostgresKey{Database: auth.Catalog.Owner(), Epoch: auth.Catalog.Epoch(), Provider: provider, Mapping: mapping.Address().ObjectID}, Server: server.Address().ObjectID, ServerRevision: server.Revision(), MappingRevision: mapping.Revision(), Keep: postgresBoolean(server.Options, "keep_connections", true)}
+	c.identity = remote.PostgresIdentity{Key: remote.PostgresKey{Database: auth.Catalog.CatalogOwner(), Epoch: auth.Catalog.Epoch(), Provider: provider, Mapping: mapping.Address().ObjectID}, Server: server.Address().ObjectID, ServerRevision: server.Revision(), MappingRevision: mapping.Revision(), Keep: postgresBoolean(server.Options, "keep_connections", true)}
 	if err := c.security(nil); err != nil {
 		return err
 	}
@@ -182,7 +182,7 @@ func (c *postgresFDWCapability) currentLocked() error {
 	if err != nil {
 		return err
 	}
-	if auth.Catalog.Owner() != c.identity.Key.Database || auth.Catalog.Epoch() != c.identity.Key.Epoch {
+	if auth.Catalog.CatalogOwner() != c.identity.Key.Database || auth.Catalog.Epoch() != c.identity.Key.Epoch {
 		return ids.ErrCatalogReplaced
 	}
 	server, ok := auth.Catalog.Foreign(c.server.Address())

@@ -188,7 +188,7 @@ func TestTriggerTransitionRemap(t *testing.T) {
 		if !ok {
 			address = old.Address
 		}
-		return read.Owner().Domain.Ref(read.Epoch(), address)
+		return read.CatalogOwner().Domain.Ref(read.Epoch(), address)
 	}
 	mapped, err := stored.RemapTriggers(read, relation, mapping, ref, func(old *sqltype.Descriptor) *sqltype.Descriptor { return old }, nil, nil)
 	if err != nil {

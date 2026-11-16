@@ -15,11 +15,11 @@ func ValidateInstalledClassOrigin(v Read, d Descriptor) error {
 		return nil
 	}
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid installed class declaration") }
-	if !o.Valid(d.Address()) || v.Owner() == nil || v.Get(d.Address()) != d {
+	if !o.Valid(d.Address()) || v.CatalogOwner() == nil || v.Get(d.Address()) != d {
 		return invalid()
 	}
 	i := o.Installation
-	implementation := v.Owner().Extensions[i.Provider]
+	implementation := v.CatalogOwner().Extensions[i.Provider]
 	if implementation == nil || implementation != i.Implementation || implementation.Versions().InstallPath(i.Version) == nil {
 		return invalid()
 	}
@@ -32,11 +32,11 @@ func ValidateInstalledClassOrigin(v Read, d Descriptor) error {
 	var ownerIDPrincipal bool
 	switch live := d.(type) {
 	case *Operator:
-		ownerIDPrincipal = live.Owner.ID() != 0 && live.Owner == v.Owner().Principals.Principal(live.Owner.ID())
+		ownerIDPrincipal = live.Owner.ID() != 0 && live.Owner == v.CatalogOwner().Principals.Principal(live.Owner.ID())
 	case *OperatorClass:
-		ownerIDPrincipal = live.Owner.ID() != 0 && live.Owner == v.Owner().Principals.Principal(live.Owner.ID())
+		ownerIDPrincipal = live.Owner.ID() != 0 && live.Owner == v.CatalogOwner().Principals.Principal(live.Owner.ID())
 	case *OperatorFamily:
-		ownerIDPrincipal = live.Owner.ID() != 0 && live.Owner == v.Owner().Principals.Principal(live.Owner.ID())
+		ownerIDPrincipal = live.Owner.ID() != 0 && live.Owner == v.CatalogOwner().Principals.Principal(live.Owner.ID())
 	case *Cast, *AccessMethod:
 		ownerIDPrincipal = true // These global objects have no owner or ACL.
 	}
@@ -60,10 +60,10 @@ func ValidateInstalledClassOrigin(v Read, d Descriptor) error {
 			return invalid()
 		}
 		procedure, ok := v.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: live.Function})
-		if !ok || procedure.Owner.ID() == 0 || procedure.Owner != v.Owner().Principals.Principal(procedure.Owner.ID()) || !SameInstallation(procedure, i) {
+		if !ok || procedure.Owner.ID() == 0 || procedure.Owner != v.CatalogOwner().Principals.Principal(procedure.Owner.ID()) || !SameInstallation(procedure, i) {
 			return invalid()
 		}
-		if provider := v.Owner().Provider(ids.ProcedureClassID); provider != nil {
+		if provider := v.CatalogOwner().Provider(ids.ProcedureClassID); provider != nil {
 			if err := provider.Validate(v, procedure); err != nil {
 				return err
 			}
@@ -85,10 +85,10 @@ func ValidateInstalledClassOrigin(v Read, d Descriptor) error {
 		}
 		if live.Function != (ids.ObjectAddress{}) {
 			procedure, ok := v.Procedure(live.Function)
-			if !ok || procedure.Owner.ID() == 0 || procedure.Owner != v.Owner().Principals.Principal(procedure.Owner.ID()) || !SameInstallation(procedure, i) {
+			if !ok || procedure.Owner.ID() == 0 || procedure.Owner != v.CatalogOwner().Principals.Principal(procedure.Owner.ID()) || !SameInstallation(procedure, i) {
 				return invalid()
 			}
-			if provider := v.Owner().Provider(ids.ProcedureClassID); provider != nil {
+			if provider := v.CatalogOwner().Provider(ids.ProcedureClassID); provider != nil {
 				if err := provider.Validate(v, procedure); err != nil {
 					return err
 				}

@@ -53,7 +53,7 @@ func TestPgTrgmStoredRemap(t *testing.T) {
 		if old == (ids.ObjectRef{}) {
 			return old
 		}
-		return tv.Owner().Domain.Ref(tv.Epoch(), address(old.Address))
+		return tv.CatalogOwner().Domain.Ref(tv.Epoch(), address(old.Address))
 	}
 	types := func(old *sqltype.Descriptor) *sqltype.Descriptor {
 		if old == nil {
@@ -65,10 +65,10 @@ func TestPgTrgmStoredRemap(t *testing.T) {
 		return old
 	}
 	principal := func(old authorization.PrincipalRef) (authorization.PrincipalRef, error) {
-		if old != (authorization.PrincipalRef{}) && old != sv.Owner().Principals.Principal(old.ID()) {
+		if old != (authorization.PrincipalRef{}) && old != sv.CatalogOwner().Principals.Principal(old.ID()) {
 			return authorization.PrincipalRef{}, fmt.Errorf("foreign source principal")
 		}
-		return tv.Owner().Principals.Principal(old.ID()), nil
+		return tv.CatalogOwner().Principals.Principal(old.ID()), nil
 	}
 	principals := catalog.NewProcedureRemapper(catalog.PrincipalRemap{Principal: principal, SeededOwner: func(old authorization.PrincipalRef, _ bool) (authorization.PrincipalRef, error) {
 		return principal(old)
@@ -98,7 +98,7 @@ func TestPgTrgmStoredRemap(t *testing.T) {
 	}
 	for i, node := range project.Expressions {
 		next, old := pgTrgmOwnerCall(t, node), original[i]
-		if next.Ref != reference(old.Ref) || next.Ref.Address == old.Ref.Address || next.Ref.Domain() != tv.Owner().Domain || next.Formal != types(old.Formal) || old.Formal != nil && next.Formal == old.Formal || next.Usage.Type != types(old.Usage.Type) || next.Usage.Type == old.Usage.Type || next.Member != old.Member || next.Source != old.Source || next.Occurrence != old.Occurrence || next.Properties() != old.Properties() {
+		if next.Ref != reference(old.Ref) || next.Ref.Address == old.Ref.Address || next.Ref.Domain() != tv.CatalogOwner().Domain || next.Formal != types(old.Formal) || old.Formal != nil && next.Formal == old.Formal || next.Usage.Type != types(old.Usage.Type) || next.Usage.Type == old.Usage.Type || next.Member != old.Member || next.Source != old.Source || next.Occurrence != old.Occurrence || next.Properties() != old.Properties() {
 			t.Fatal("remap lost destination generations, immutable slot or original source occurrence")
 		}
 		for j, arg := range next.Args {
@@ -177,7 +177,7 @@ func TestPgTrgmStoredRemap(t *testing.T) {
 						return ref
 					}
 					next := reference(ref)
-					return sv.Owner().Domain.Ref(next.Epoch, next.Address)
+					return sv.CatalogOwner().Domain.Ref(next.Epoch, next.Address)
 				}
 			}
 			attempt := stored.ViewQueryRemapper{Catalog: target.Catalog.Read(candidate), Ref: mapRef, Type: mapType, Procedure: procedure}

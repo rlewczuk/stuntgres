@@ -25,8 +25,8 @@ func rangeTypeUnitRemappedConstructor(t *testing.T) (*core.Engine, *catalog.Proc
 	originalType := original.RangeConstructor.Type
 	next := catalog.CloneState(source.State())
 	target := engine.New()
-	roles := authorization.Seed(source.Owner().Principals)
-	sourceRoles := roles.Read(source.Owner().Principals.Principal(authorization.BootstrapPrincipalID))
+	roles := authorization.Seed(source.CatalogOwner().Principals)
+	sourceRoles := roles.Read(source.CatalogOwner().Principals.Principal(authorization.BootstrapPrincipalID))
 	targetRoles := target.RoleStore.PublishedRead(&target.Catalog.Owner, target.CatalogRead())
 	next, principal, err := func() (*catalog.State, catalog.ProcedureRemapper, error) {
 		target.Mu.Lock()

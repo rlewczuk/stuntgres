@@ -17,7 +17,6 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-
 func statisticExtDataInput(t *testing.T, e *core.Engine, body func(pgcatalog.Input, core.AuthorizationView)) {
 	t.Helper()
 	op, done, err := enginetest.Operation(e, context.Background())
@@ -33,7 +32,7 @@ func statisticExtDataInput(t *testing.T, e *core.Engine, body func(pgcatalog.Inp
 	}
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.StatisticExtDataOID}
 	d := auth.Catalog.MustRelation(address)
-	body(pgcatalog.Input{Context: op.Context(), Catalog: auth.Catalog, Roles: auth.Roles, Owner: auth.Owner, Ref: auth.Ref(address), Source: d, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: auth})}, auth)
+	body(pgcatalog.Input{Context: op.Context(), Catalog: auth.Catalog, Roles: auth.Roles, CatalogOwner: auth.CatalogOwner, Ref: auth.Ref(address), Source: d, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: auth})}, auth)
 }
 
 func TestPGStatisticExtDataRegistrationFacts(t *testing.T) {
@@ -136,9 +135,9 @@ func TestPGStatisticExtDataCaptureOwnership(t *testing.T) {
 			name   string
 			mutate func(*pgcatalog.Input)
 		}{
-			{"nil owner", func(b *pgcatalog.Input) { b.Owner = nil }},
-			{"foreign owner", func(b *pgcatalog.Input) { b.Owner = foreignInput.Owner }},
-			{"foreign domain", func(b *pgcatalog.Input) { b.Ref = foreignInput.Owner.Domain.Ref(in.Ref.Epoch, in.Ref.Address) }},
+			{"nil owner", func(b *pgcatalog.Input) { b.CatalogOwner = nil }},
+			{"foreign owner", func(b *pgcatalog.Input) { b.CatalogOwner = foreignInput.CatalogOwner }},
+			{"foreign domain", func(b *pgcatalog.Input) { b.Ref = foreignInput.CatalogOwner.Domain.Ref(in.Ref.Epoch, in.Ref.Address) }},
 			{"stale epoch", func(b *pgcatalog.Input) { b.Ref.Epoch-- }},
 			{"wrong class", func(b *pgcatalog.Input) { b.Ref.Address.ClassID = ids.TypeClassID }},
 			{"wrong object", func(b *pgcatalog.Input) { b.Ref.Address.ObjectID++ }},
@@ -148,7 +147,9 @@ func TestPGStatisticExtDataCaptureOwnership(t *testing.T) {
 			{"mismatched role root", func(b *pgcatalog.Input) { b.Roles = retainedRoles }},
 			{"nil runtime", func(b *pgcatalog.Input) { b.Runtime = nil }},
 			{"foreign runtime", func(b *pgcatalog.Input) { b.Runtime = foreignInput.Runtime }},
-			{"foreign backing engine", func(b *pgcatalog.Input) { b.Runtime = core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: foreign, Auth: auth}) }},
+			{"foreign backing engine", func(b *pgcatalog.Input) {
+				b.Runtime = core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: foreign, Auth: auth})
+			}},
 			{"nil backing engine", func(b *pgcatalog.Input) { b.Runtime = core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth}) }},
 			{"mismatched catalog root", func(b *pgcatalog.Input) { b.Catalog = in.Catalog.WithState(catalog.CloneState(in.Catalog.State())) }},
 			{"nil source", func(b *pgcatalog.Input) { b.Source = nil }},

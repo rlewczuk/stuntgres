@@ -20,7 +20,7 @@ func captureInfoCharacterSets(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, InfoCharacterSetsOID); err != nil {
 		return nil, err
 	}
-	if in.Owner != in.Catalog.Owner() || len(in.Source.Columns) != 8 {
+	if in.CatalogOwner != in.Catalog.CatalogOwner() || len(in.Source.Columns) != 8 {
 		return nil, fmt.Errorf("stuntgres: invalid character_sets source")
 	}
 	domain, ok := in.Catalog.LookupType(13248)
@@ -33,7 +33,7 @@ func captureInfoCharacterSets(in Input) ([][]sqltype.Value, error) {
 			return nil, fmt.Errorf("stuntgres: foreign character_sets identifier domain")
 		}
 	}
-	database, ok := in.Catalog.Database(in.Owner.DatabaseAddress())
+	database, ok := in.Catalog.Database(in.CatalogOwner.DatabaseAddress())
 	if !ok {
 		return nil, fmt.Errorf("stuntgres: missing current database descriptor")
 	}

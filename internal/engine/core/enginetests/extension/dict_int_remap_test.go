@@ -64,7 +64,7 @@ func TestDictIntControlsRemap(t *testing.T) {
 		if next == nil || next == view.Get(address) || mapped.Get(address) != nil {
 			t.Fatal("source identity survived destination remap", address, next)
 		}
-		if err := catalog.Validate(mapped.Owner().Provider(next.Address().ClassID), mapped, next); err != nil {
+		if err := catalog.Validate(mapped.CatalogOwner().Provider(next.Address().ClassID), mapped, next); err != nil {
 			t.Fatal("remapped genuine graph rejected", address, err)
 		}
 		if origin := catalog.DescriptorOrigin(next); origin != nil && origin.Installation != imported.Installation {
@@ -90,7 +90,7 @@ func TestDictIntControlsRemap(t *testing.T) {
 			}
 		}
 	}
-	if view.State() == mapped.State() || view.Owner() != mapped.Owner() || view.MustTSDictionary(member.Address()) != member || !slices.Equal(member.Options, oldMemberOptions) || !slices.Equal(ordinary.Options, oldOrdinaryOptions) || !member.Runtime.(*tsdict.IntDictionary).Configured(3, false, true) || member.Origin.Installation != ext.Installation {
+	if view.State() == mapped.State() || view.CatalogOwner() != mapped.CatalogOwner() || view.MustTSDictionary(member.Address()) != member || !slices.Equal(member.Options, oldMemberOptions) || !slices.Equal(ordinary.Options, oldOrdinaryOptions) || !member.Runtime.(*tsdict.IntDictionary).Configured(3, false, true) || member.Origin.Installation != ext.Installation {
 		t.Fatal("remapping mutated retained source authority or configuration")
 	}
 }

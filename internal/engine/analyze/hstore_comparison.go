@@ -57,7 +57,7 @@ func (b *Binder) bindSelectedHstoreComparison(raw parser.FunctionExpr, selected 
 	}
 	info := b.Info(b.Type(sqltype.ID(p.Result)).Usage(), raw.Pos, properties)
 	info.RoutineReference = p
-	ref := view.Owner().Domain.Ref(view.Epoch(), p.Address())
+	ref := view.CatalogOwner().Domain.Ref(view.Epoch(), p.Address())
 	b.dependency(ref, p.Revision())
 	node := plan.HstoreComparisonExpr{Info: info, Ref: ref, Args: args, Kind: kind, Namespace: view.Get(p.Namespace()).Name()}
 	return node.Rebuild(info, args)

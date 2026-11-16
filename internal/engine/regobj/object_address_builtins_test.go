@@ -12,7 +12,7 @@ import (
 )
 
 func builtinAddressReader(q AddressLookup, state *catalog.State) AddressLookup {
-	q.Catalog = catalog.NewRead(q.Capture.Authority.View.Owner, state)
+	q.Catalog = catalog.NewRead(q.Capture.Authority.View.CatalogOwner, state)
 	q.Capture.Authority.View.Recapture(q.Catalog)
 	return q
 }

@@ -68,7 +68,7 @@ func (b *Binder) bindSelectedGinEnumComparison(raw parser.FunctionExpr, selected
 	}
 	info := b.Info(b.Type(sqltype.Int4).Usage(), raw.Pos, properties)
 	info.RoutineReference = p
-	ref := view.Owner().Domain.Ref(view.Epoch(), p.Address())
+	ref := view.CatalogOwner().Domain.Ref(view.Epoch(), p.Address())
 	b.dependency(ref, p.Revision())
 	return plan.GinEnumCompareExpr{Info: info, Ref: ref, Args: args, Comparison: comparison, Namespace: view.Get(p.Namespace()).Name()}, nil
 }

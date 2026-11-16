@@ -154,12 +154,12 @@ func remapReplacementDescriptor(current catalog.Read, mapping map[ids.ObjectAddr
 		}
 		d = &n
 	case *catalog.Subscription:
-		if r == current.Get(a) && r.Database != current.Owner().DatabaseAddress() {
+		if r == current.Get(a) && r.Database != current.CatalogOwner().DatabaseAddress() {
 			break
 		}
 		n := *r
 		n.ObjectAddress = target
-		n.Database = current.Owner().DatabaseAddress()
+		n.Database = current.CatalogOwner().DatabaseAddress()
 		d = &n
 	case *catalog.ForeignObject:
 		n := *r

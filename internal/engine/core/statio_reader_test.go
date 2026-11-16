@@ -86,7 +86,7 @@ func TestStatioAllIndexesReaderConsistency(t *testing.T) {
 					return err == nil && name == want
 				}}
 				observed := &statioObservedRuntime{Runtime: runtime, fetched: make(map[ids.ObjectAddress]int)}
-				input := pgcatalog.Input{Context: context.Background(), Catalog: read, Roles: auth.Roles, Owner: &e.Catalog.Owner, Ref: e.Catalog.Domain.Ref(read.Epoch(), address), Source: source, Runtime: observed, Keep: keep}
+				input := pgcatalog.Input{Context: context.Background(), Catalog: read, Roles: auth.Roles, CatalogOwner: &e.Catalog.Owner, Ref: e.Catalog.Domain.Ref(read.Epoch(), address), Source: source, Runtime: observed, Keep: keep}
 				produce, ok := pgcatalog.ProducerFor(pgcatalog.StatioAllIndexesOID)
 				if !ok {
 					t.Fatal("producer missing")

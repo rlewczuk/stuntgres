@@ -290,7 +290,7 @@ func TestTriggerDDLAutoExtensions(t *testing.T) {
 	// Exercise application and validation, not just discovery: automatic x
 	// edges have no visible RESTRICT label but must prune attached payloads.
 	rootStore, lowStore := e.Storage.Relations[root.Address()], e.Storage.Relations[low.Address()]
-	if err := allowed.Remove(allowed.Base.Owner().Domain.Ref(allowed.Base.Epoch(), ext.Address())); err != nil {
+	if err := allowed.Remove(allowed.Base.CatalogOwner().Domain.Ref(allowed.Base.Epoch(), ext.Address())); err != nil {
 		t.Fatal(err)
 	}
 	if err := core.StageExpressionDependencies(context.Background(), allowed, []ids.ObjectAddress{ext.Address()}, parser.DropRestrict, nil, nil, nil, ext.Address()); err != nil {
@@ -348,7 +348,7 @@ func TestTriggerDDLExtensionRemap(t *testing.T) {
 		case ext.Address():
 			ref.Address = next.Address()
 		}
-		return read.Owner().Domain.Ref(read.Epoch(), ref.Address)
+		return read.CatalogOwner().Domain.Ref(read.Epoch(), ref.Address)
 	}
 	mapped, err := stored.RemapTriggers(read, &owner, nil, mapRef, func(t *sqltype.Descriptor) *sqltype.Descriptor { return t }, nil, nil)
 	if err != nil {
@@ -363,7 +363,7 @@ func TestTriggerDDLExtensionRemap(t *testing.T) {
 	for _, missing := range []ids.ObjectAddress{ext.Address(), {ClassID: ids.ExtensionClassID, ObjectID: 9999999}} {
 		_, err = stored.RemapTriggers(read, &owner, nil, func(ref ids.ObjectRef) ids.ObjectRef {
 			if ref.Address == ext.Address() {
-				return read.Owner().Domain.Ref(read.Epoch(), missing)
+				return read.CatalogOwner().Domain.Ref(read.Epoch(), missing)
 			}
 			return mapRef(ref)
 		}, func(t *sqltype.Descriptor) *sqltype.Descriptor { return t }, nil, nil)
@@ -406,7 +406,7 @@ func triggerUnitFixture(t *testing.T, source string) (*core.Engine, *core.Statem
 
 func triggerUnitDefinition(t *testing.T, read catalog.Read, relation *catalog.Relation, d *catalog.Procedure, name string, event stored.TriggerEvent) stored.Trigger {
 	t.Helper()
-	p := stored.TriggerParts{OID: 9500010, Name: name, Relation: read.Owner().Domain.Ref(read.Epoch(), relation.Address()), Procedure: read.Owner().Domain.Ref(read.Epoch(), d.Address()), Timing: stored.TriggerBefore, Level: stored.TriggerRow, Events: event, References: []ids.ObjectAddress{d.Address()}}
+	p := stored.TriggerParts{OID: 9500010, Name: name, Relation: read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address()), Procedure: read.CatalogOwner().Domain.Ref(read.Epoch(), d.Address()), Timing: stored.TriggerBefore, Level: stored.TriggerRow, Events: event, References: []ids.ObjectAddress{d.Address()}}
 	definition, err := stored.NewTrigger(p)
 	if err != nil {
 		t.Fatal(err)

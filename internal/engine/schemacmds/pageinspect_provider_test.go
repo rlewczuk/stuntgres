@@ -215,7 +215,7 @@ func TestPageinspectBrinOwnerCodec(t *testing.T) {
 	if err != nil || !present || !reflect.DeepEqual(decoded, record) {
 		t.Fatal("valid moved member owners rejected", decoded, present, err)
 	}
-	if _, err := extension.ImportOwners(context.Background(), catalog.NewRead(view.Owner(), catalog.CloneState(view.State())), roles, []extension.OwnerRecord{decoded}); err != nil {
+	if _, err := extension.ImportOwners(context.Background(), catalog.NewRead(view.CatalogOwner(), catalog.CloneState(view.State())), roles, []extension.OwnerRecord{decoded}); err != nil {
 		t.Fatal("genuine current authority failed import", err)
 	}
 	for _, tc := range []struct {
@@ -247,7 +247,7 @@ func TestPageinspectBrinOwnerCodec(t *testing.T) {
 				t.Fatal("strict v3 marker was not recognized")
 			}
 			if err == nil {
-				_, err = extension.ImportOwners(context.Background(), catalog.NewRead(view.Owner(), catalog.CloneState(view.State())), roles, []extension.OwnerRecord{decoded})
+				_, err = extension.ImportOwners(context.Background(), catalog.NewRead(view.CatalogOwner(), catalog.CloneState(view.State())), roles, []extension.OwnerRecord{decoded})
 			}
 			if err == nil {
 				t.Fatal("invalid reconstructed owner authority accepted", bad)
@@ -345,7 +345,7 @@ func TestPageinspectBtreeProviderIdentity(t *testing.T) {
 	}
 	n := bound.(plan.InstalledPageinspectExpr)
 	view := e.CatalogRead()
-	if n.Procedure.Display.Source != "bt_page_items_bytea" || n.Member != "bt_page_items" || n.Ref.Domain() != view.Owner().Domain || n.Ref.Epoch != view.Epoch() {
+	if n.Procedure.Display.Source != "bt_page_items_bytea" || n.Member != "bt_page_items" || n.Ref.Domain() != view.CatalogOwner().Domain || n.Ref.Epoch != view.Epoch() {
 		t.Fatal(n)
 	}
 	outputs := []sqltype.ID{21, 27, 21, 16, 16, 25, 16, 27, 1010}
@@ -437,7 +437,7 @@ func TestPageinspectFSMProviderIdentity(t *testing.T) {
 		if n.Member != "fsm_page_contents" || n.Procedure.Display.Source != "fsm_page_contents" || n.Procedure.Signature != "17" || n.ResultUsage() != view.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: 25}).SQLType.Usage() || len(n.Args) != 1 || n.Args[0].ResultUsage().Type.ID() != sqltype.Bytea || n.Slots != ([6]uint8{}) {
 			t.Fatal(n)
 		}
-		if n.Ref.Domain() != view.Owner().Domain || n.Ref.Epoch != view.Epoch() || n.Ref.Address != n.Procedure.Address() || n.RoutineReference != n.Procedure {
+		if n.Ref.Domain() != view.CatalogOwner().Domain || n.Ref.Epoch != view.Epoch() || n.Ref.Address != n.Procedure.Address() || n.RoutineReference != n.Procedure {
 			t.Fatal("invalid selected identity")
 		}
 		allowed, sets := n.SourceAllowed()

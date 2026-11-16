@@ -17,7 +17,7 @@ import (
 // the composed engine adapter. These facts exercise conversion, not SQL capture.
 type settingsProducerRuntime struct {
 	pgcatalog.Runtime
-	facts []pgcatalog.SettingsFact
+	facts  []pgcatalog.SettingsFact
 	cancel context.CancelFunc
 }
 
@@ -40,7 +40,7 @@ func settingsProducerInput(t *testing.T) (pgcatalog.Input, pgcatalog.Producer) {
 	if !ok {
 		t.Fatal("missing settings producer")
 	}
-	return pgcatalog.Input{Context: t.Context(), Catalog: view, Source: source, Owner: view.Owner(), Runtime: settingsProducerRuntime{}}, produce
+	return pgcatalog.Input{Context: t.Context(), Catalog: view, Source: source, CatalogOwner: view.CatalogOwner(), Runtime: settingsProducerRuntime{}}, produce
 }
 
 func TestPGSettingsProducerMetadata(t *testing.T) {

@@ -20,9 +20,9 @@ func beforeRestoreReplicationOrigin(r *restoreRun, _ *session.Operation, stmt pa
 	predicate := selected.Where.(parser.OperatorExpr)
 	name := predicate.Args[1].(parser.LiteralExpr).Value.Text
 	read := r.stage.CatalogRead()
-	address := read.NameAddress(catalog.SubscriptionNameKey(read.Owner().DatabaseAddress(), name))
+	address := read.NameAddress(catalog.SubscriptionNameKey(read.CatalogOwner().DatabaseAddress(), name))
 	subscription, ok := read.Get(address).(*catalog.Subscription)
-	if !ok || subscription.Database != read.Owner().DatabaseAddress() {
+	if !ok || subscription.Database != read.CatalogOwner().DatabaseAddress() {
 		return false, sqlstate.New("0A000", "restore replication origin state requires exactly one selected subscription")
 	}
 	count := 0

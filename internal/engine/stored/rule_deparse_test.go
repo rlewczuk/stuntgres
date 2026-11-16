@@ -24,10 +24,10 @@ func ruleDisplayFixture(t *testing.T) (catalog.Read, *catalog.Relation, *catalog
 	read.State().SetDescriptor(event.Address(), &event)
 	read.State().BindName(catalog.DescriptorNameKey(target), target.Address())
 	read.State().BindName(catalog.DescriptorNameKey(&event), event.Address())
-	ref := read.Owner().Domain.Ref(read.Epoch(), event.Address())
+	ref := read.CatalogOwner().Domain.Ref(read.Epoch(), event.Address())
 	ref.Address.SubID = 1
 	column := plan.ColumnExpr{Info: expr.Info{Usage: integer.Usage()}, Origin: ref, Scope: analyze.RulePseudoScope, Frame: 2}
-	action := NewRuleAction(RuleActionParts{Syntax: &parser.Insert{}, Binding: analyze.Binding{Relation: target, Ref: read.Owner().Domain.Ref(read.Epoch(), target.Address()), Targets: []int{0}, Expressions: [][]expr.Expr{{column}}}})
+	action := NewRuleAction(RuleActionParts{Syntax: &parser.Insert{}, Binding: analyze.Binding{Relation: target, Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), target.Address()), Targets: []int{0}, Expressions: [][]expr.Expr{{column}}}})
 	return read, &event, target, action
 }
 
@@ -63,12 +63,12 @@ func TestRuleDefinitionPresentation(t *testing.T) {
 	check(Presentation{Path: []ids.ObjectAddress{target.Namespace()}}, ids.SessionToken{}, "CREATE RULE r AS\n    ON INSERT TO capture.source_now DO  INSERT INTO target_now (output_now)\n  VALUES (new.input_now);")
 	namespace := *read.MustNamespace(event.Namespace())
 	namespace.ObjectName = "pg_temp_42"
-	namespace.Temporary = read.Owner().Domain.Session(7)
+	namespace.Temporary = read.CatalogOwner().Domain.Session(7)
 	next = catalog.CloneState(read.State())
 	next.SetDescriptor(namespace.Address(), &namespace)
 	read = read.WithState(next)
 	check(Presentation{}, namespace.Temporary, "CREATE RULE r AS\n    ON INSERT TO pg_temp.source_now DO  INSERT INTO pg_temp.target_now (output_now)\n  VALUES (new.input_now);")
-	check(Presentation{}, read.Owner().Domain.Session(8), "CREATE RULE r AS\n    ON INSERT TO pg_temp_42.source_now DO  INSERT INTO pg_temp_42.target_now (output_now)\n  VALUES (new.input_now);")
+	check(Presentation{}, read.CatalogOwner().Domain.Session(8), "CREATE RULE r AS\n    ON INSERT TO pg_temp_42.source_now DO  INSERT INTO pg_temp_42.target_now (output_now)\n  VALUES (new.input_now);")
 }
 
 func TestRuleDefinitionReplaySeparation(t *testing.T) {

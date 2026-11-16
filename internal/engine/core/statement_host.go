@@ -92,7 +92,7 @@ func (h *statementHost) RoutineInvocationAuthority() (access.View, error) {
 	if s.Op == nil {
 		// A pure owner can retain genuine engine-built ordinary admission
 		// without a borrowed operation. It cannot refresh a simulated subject.
-		if s.RoutineAuth.live() && s.RoutineAuth.Owner != nil && s.RoutineAuth.Catalog.Owner() == s.RoutineAuth.Owner && s.RoutineAuth.Owner.Sepgsql == nil && !s.Finished {
+		if s.RoutineAuth.live() && s.RoutineAuth.CatalogOwner != nil && s.RoutineAuth.Catalog.CatalogOwner() == s.RoutineAuth.CatalogOwner && s.RoutineAuth.CatalogOwner.Sepgsql == nil && !s.Finished {
 			return s.RoutineAuth.View, nil
 		}
 		return access.View{}, fmt.Errorf("stuntgres: missing routine invocation operation")

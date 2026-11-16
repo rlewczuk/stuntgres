@@ -21,8 +21,8 @@ import (
 func StatisticsSnapshotCodec(ctx context.Context, e *Engine, read catalog.Read) storage.StatisticsSnapshotCodec {
 	roles := e.RoleStore.PublishedRead(&e.Catalog.Owner, read)
 	principal := e.RoleStore.Domain.Principal(authorization.BootstrapPrincipalID)
-	auth := e.AuthorityView(access.View{Owner: &e.Catalog.Owner, PairedCatalog: read, Catalog: read, Roles: roles, RoleRecord: e.RoleStore.Published, State: authorization.RoleState{CurrentUser: principal, Authenticated: principal}})
-	acl := regobj.ACLItemOutput{Owner: &e.Catalog.Owner, Roles: roles, Lossless: true}
+	auth := e.AuthorityView(access.View{CatalogOwner: &e.Catalog.Owner, PairedCatalog: read, Catalog: read, Roles: roles, RoleRecord: e.RoleStore.Published, State: authorization.RoleState{CurrentUser: principal, Authenticated: principal}})
+	acl := regobj.ACLItemOutput{CatalogOwner: &e.Catalog.Owner, Roles: roles, Lossless: true}
 	ctx = regobj.ACLItemOutputContext(regobj.Float4DumpContext(ctx), acl)
 	host := &statisticsSnapshotHost{engine: e, auth: auth, literal: exec.NewControlLiteralAuthority(auth.View)}
 	host.SnapshotCodec = stats.NewSnapshotCodec(ctx, read, host)

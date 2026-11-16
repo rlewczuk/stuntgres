@@ -15,7 +15,7 @@ const AvailableExtensionVersionsOID ids.OID = 12085
 // participate in this metadata projection.
 func captureAvailableExtensions(in Input) ([][]sqltype.Value, error) {
 	ctx := in.Context
-	registry := in.Owner.Extensions
+	registry := in.CatalogOwner.Extensions
 	catalog := in.Catalog
 	source := in.Source
 	if err := ctx.Err(); err != nil {

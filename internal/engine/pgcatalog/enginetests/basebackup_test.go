@@ -21,7 +21,7 @@ func basebackupInput(e *core.Engine) pgcatalog.Input {
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.ProgressBasebackupOID}
 	return pgcatalog.Input{
 		Context: context.Background(), Catalog: view, Source: view.MustRelation(address),
-		Ref: e.Catalog.Domain.Ref(view.Epoch(), address), Owner: view.Owner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{}),
+		Ref: e.Catalog.Domain.Ref(view.Epoch(), address), CatalogOwner: view.CatalogOwner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{}),
 	}
 }
 
@@ -79,7 +79,7 @@ func TestBasebackupProgressCapture(t *testing.T) {
 		func(in *pgcatalog.Input) { in.Ref = foreign.Catalog.Domain.Ref(in.Catalog.Epoch(), in.Ref.Address) },
 		func(in *pgcatalog.Input) { in.Ref.Address.ObjectID++ },
 		func(in *pgcatalog.Input) { in.Ref.Epoch++ },
-		func(in *pgcatalog.Input) { in.Owner = foreign.CatalogRead().Owner() },
+		func(in *pgcatalog.Input) { in.CatalogOwner = foreign.CatalogRead().CatalogOwner() },
 		func(in *pgcatalog.Input) { in.Runtime = nil },
 	} {
 		in := input

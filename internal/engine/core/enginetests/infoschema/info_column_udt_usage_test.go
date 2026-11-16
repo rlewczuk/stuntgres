@@ -41,7 +41,7 @@ func (f cuUnitFixture) input(t *testing.T, state *catalog.State, actor authoriza
 	auth := dtpUnitAuthority(t, f.f, view)
 	auth.State.CurrentUser = actor
 	source := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.InfoColumnUdtUsageOID})
-	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, Owner: view.Owner(), Ref: view.Owner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "captured_database"})}
+	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, CatalogOwner: view.CatalogOwner(), Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "captured_database"})}
 }
 
 func cuUnitExpected(actor string) map[[7]string]int {
@@ -199,7 +199,7 @@ func TestInfoColumnUdtUsageCapture(t *testing.T) {
 	cuUnitCheck(t, old, cuUnitExpected("owner"))
 	produce, _ := pgcatalog.ProducerFor(pgcatalog.InfoColumnUdtUsageOID)
 	for _, mutate := range []func(*pgcatalog.Input){
-		func(in *pgcatalog.Input) { in.Owner = &engine.New().Catalog.Owner },
+		func(in *pgcatalog.Input) { in.CatalogOwner = &engine.New().Catalog.Owner },
 		func(in *pgcatalog.Input) { in.Catalog = engine.New().CatalogRead() },
 		func(in *pgcatalog.Input) {
 			in.Roles = engine.New().RoleStore.Published.Root.Read(authorization.PrincipalRef{})
@@ -336,7 +336,7 @@ func cuUnitPairedCapture(t *testing.T) {
 	oldColumns := source.Columns
 	open := func(scope *core.StatementScope, view catalog.Read, source *catalog.Relation) [][]sqltype.Value {
 		f.f.e.Mu.Lock()
-		captured, err := core.EngineOpenRelationSourceAndUnlock(f.f.e, scope, view.Owner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
+		captured, err := core.EngineOpenRelationSourceAndUnlock(f.f.e, scope, view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

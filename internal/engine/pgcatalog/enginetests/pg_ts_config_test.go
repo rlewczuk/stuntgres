@@ -24,7 +24,7 @@ func TestPGTSConfigCapture(t *testing.T) {
 	if !ok {
 		t.Fatal("missing configuration producer")
 	}
-	input := pgcatalog.Input{Context: context.Background(), Catalog: view, Source: source, Owner: view.Owner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{})}
+	input := pgcatalog.Input{Context: context.Background(), Catalog: view, Source: source, CatalogOwner: view.CatalogOwner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{})}
 	rows, err := produce(input)
 	if err != nil {
 		t.Fatal(err)
@@ -124,7 +124,7 @@ func TestPGTSConfigOwnership(t *testing.T) {
 	if !ok {
 		t.Fatal("missing configuration producer")
 	}
-	input := pgcatalog.Input{Context: context.Background(), Catalog: freshView, Source: fresh, Owner: freshView.Owner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{})}
+	input := pgcatalog.Input{Context: context.Background(), Catalog: freshView, Source: fresh, CatalogOwner: freshView.CatalogOwner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{})}
 	rows, err := produce(input)
 	if err != nil {
 		t.Fatal(err)
@@ -144,7 +144,7 @@ func TestPGTSConfigMapCapture(t *testing.T) {
 	if !ok {
 		t.Fatal("missing mapping producer")
 	}
-	input := pgcatalog.Input{Context: context.Background(), Catalog: view, Source: source, Owner: view.Owner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{})}
+	input := pgcatalog.Input{Context: context.Background(), Catalog: view, Source: source, CatalogOwner: view.CatalogOwner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{})}
 	rows, err := produce(input)
 	if err != nil || len(rows) != 570 {
 		t.Fatal("actual simple and twenty-nine released Snowball configuration mappings", rows, err)
@@ -808,7 +808,7 @@ func TestPGTSConfigSeedDependencies(t *testing.T) {
 	state.SetDescriptor(dictionary.Address(), &dictionary)
 	state.BindName(catalog.DescriptorNameKey(&dictionary), dictionary.Address())
 	view := original.WithState(state)
-	if err := view.Owner().Providers[ids.TSDictionaryClassID].Validate(view, &dictionary); err != nil {
+	if err := view.CatalogOwner().Providers[ids.TSDictionaryClassID].Validate(view, &dictionary); err != nil {
 		t.Fatal("custom dictionary authority", err)
 	}
 	check := func(want []pgcatalog.DependEdge) {

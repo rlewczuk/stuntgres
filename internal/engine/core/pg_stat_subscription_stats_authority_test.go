@@ -110,7 +110,7 @@ func TestPGStatSubscriptionStatsRoutineAuthority(t *testing.T) {
 					}()
 					view := e.CatalogRead()
 					source := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.StatSubscriptionStatsOID})
-					ref := view.Owner().Domain.Ref(view.Epoch(), source.Address())
+					ref := view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address())
 					e.Mu.Lock()
 					rows, err := core.EngineOpenCatalogSourceAndUnlock(e, scope, ref, source, nil)
 					if denied {
@@ -213,7 +213,7 @@ func TestPGStatSubscriptionStatsRoutineAuthority(t *testing.T) {
 				owner, epoch := bound.CatalogOwner, bound.CatalogEpoch
 				generation := bound.PlanGeneration
 				results, parameters := &bound.Results[0], &bound.Parameters.Types[0]
-				if owner != e.CatalogRead().Owner() || epoch != e.CatalogRead().Epoch() || bound.PlanOwner != s.SessionToken || generation != s.DiscardPlansGeneration {
+				if owner != e.CatalogRead().CatalogOwner() || epoch != e.CatalogRead().Epoch() || bound.PlanOwner != s.SessionToken || generation != s.DiscardPlansGeneration {
 					t.Fatal("conjunction description lost its real definition owner/generation")
 				}
 				statsFunctionExec(t, admin, "GRANT EXECUTE ON FUNCTION pg_catalog.pg_stat_get_subscription_stats(oid) TO PUBLIC")

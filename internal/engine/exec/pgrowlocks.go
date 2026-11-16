@@ -30,7 +30,7 @@ func CheckPgrowlocksTable(view access.View, env access.Environment, ref ids.Obje
 	}
 	// Every represented native ordinary storage relation uses heap. There is no
 	// table-AM descriptor or public native CREATE ACCESS METHOD authority.
-	inherited, err := view.Roles.InheritsRole(view.State.CurrentUser, view.Owner.Principals.Principal(authorization.StatScanTablesRoleID))
+	inherited, err := view.Roles.InheritsRole(view.State.CurrentUser, view.CatalogOwner.Principals.Principal(authorization.StatScanTablesRoleID))
 	if err != nil {
 		return err
 	}

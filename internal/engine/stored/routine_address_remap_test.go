@@ -29,7 +29,7 @@ func TestRoutineAddressProjectionRemapBoundary(t *testing.T) {
 			source.Columns[0].OriginTable = uint32(source.Address().ObjectID)
 			source.Columns[0].OriginAttribute = 1
 			read.State().SetDescriptor(source.Address(), &source)
-			ref := read.Owner().Domain.Ref(read.Epoch(), source.Address())
+			ref := read.CatalogOwner().Domain.Ref(read.Epoch(), source.Address())
 			leaf := &plan.SourceNode{QuerySchema: source.Columns, Ref: ref, Occurrence: 0}
 			action.binding.QuerySources = []exec.Leaf{{Ref: ref, Relation: &source, Uses: []int{0}}}
 			action.binding.Merge.Source = leaf
@@ -64,7 +64,7 @@ func TestRoutineAddressProjectionRemapBoundary(t *testing.T) {
 			}
 			binding := next.(*RoutineProgram).Action(0).Binding()
 			mapped := binding.Merge.Source.(*plan.SourceNode)
-			if mapped.Ref != read.Owner().Domain.Ref(read.Epoch(), replacement.Address()) || mapped.Schema()[0].OriginTable != uint32(replacement.Address().ObjectID) {
+			if mapped.Ref != read.CatalogOwner().Domain.Ref(read.Epoch(), replacement.Address()) || mapped.Schema()[0].OriginTable != uint32(replacement.Address().ObjectID) {
 				t.Fatal("retained identity and metadata origin did not map together", mapped.Ref, mapped.Schema())
 			}
 			if leaf.Ref != ref || leaf.Schema()[0].OriginTable != uint32(source.Address().ObjectID) {

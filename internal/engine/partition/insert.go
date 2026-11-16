@@ -166,7 +166,7 @@ func (state *InsertState) Route(evaluation *exec.Context, row []sqltype.Value, i
 // are disclosed only to an actor without RLS who may SELECT the named target
 // or every failing key column projected into that target's attribute layout.
 func (state *InsertState) MissingPartition(ctx context.Context, parent *catalog.Relation, key []catalog.PartitionDatum, output sqltype.OutputEnvironment) error {
-	ref := state.Catalog.Owner().Domain.Ref(state.Catalog.Epoch(), state.Target.Address())
+	ref := state.Catalog.CatalogOwner().Domain.Ref(state.Catalog.Epoch(), state.Target.Address())
 	err := sqlstate.New("23514", fmt.Sprintf(`no partition of relation "%s" found for row`, parent.Name()))
 	err.Schema, err.Table = state.Catalog.Get(parent.Namespace()).Name(), parent.Name()
 	// Routing/integrity errors remain real, but an actor subject to RLS must

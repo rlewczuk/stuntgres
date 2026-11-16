@@ -317,7 +317,7 @@ func remapRules(view catalog.Read, d *catalog.Relation, mapping map[ids.ObjectAd
 			if old == (ids.ObjectRef{}) {
 				return old
 			}
-			old = view.Owner().Domain.Ref(old.Epoch, old.Address)
+			old = view.CatalogOwner().Domain.Ref(old.Epoch, old.Address)
 			old.Epoch = view.Epoch()
 			return old
 		}

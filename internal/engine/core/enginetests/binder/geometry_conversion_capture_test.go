@@ -14,7 +14,6 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-
 func TestGeometryConversionCTypeNameCapture(t *testing.T) {
 	e := engine.New()
 	callPos := parser.Position{Offset: 7, Character: 8}
@@ -40,7 +39,7 @@ func TestGeometryConversionCTypeNameCapture(t *testing.T) {
 	view := e.CatalogRead()
 	expected := &core.Description{
 		Parameters:   analyze.ParameterInfo{Count: 1, Types: []sqltype.Usage{first.Type(sqltype.Text).Usage()}},
-		CatalogOwner: view.Owner(), CatalogEpoch: view.Epoch(), Types: first.Prepared.Types, Analysis: &core.Analysis{},
+		CatalogOwner: view.CatalogOwner(), CatalogEpoch: view.Epoch(), Types: first.Prepared.Types, Analysis: &core.Analysis{},
 	}
 	next := enginetest.ExpressionBinder(t, context.Background(), e, sqltype.InputEnvironment{}, expected)
 	node, handled, err := next.BindSQLCallable(raw)

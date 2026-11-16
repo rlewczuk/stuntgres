@@ -22,7 +22,7 @@ func captureInfoUserDefinedTypes(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, InfoUserDefinedTypesOID); err != nil {
 		return nil, err
 	}
-	if in.Owner != in.Catalog.Owner() || len(in.Source.Columns) != len(infoUserDefinedTypesColumnTypes) {
+	if in.CatalogOwner != in.Catalog.CatalogOwner() || len(in.Source.Columns) != len(infoUserDefinedTypesColumnTypes) {
 		return nil, fmt.Errorf("stuntgres: invalid user_defined_types source")
 	}
 	for i, id := range infoUserDefinedTypesColumnTypes {

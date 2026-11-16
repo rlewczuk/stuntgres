@@ -140,9 +140,9 @@ func TestTypeProcedureDependenciesAuthority(t *testing.T) {
 	reject("missing view", catalog.Read{}, d)
 	reject("missing type", read, nil)
 	for _, class := range []ids.OID{ids.TypeClassID, ids.ProcedureClassID} {
-		owner := *read.Owner()
+		owner := *read.CatalogOwner()
 		owner.Providers = make(map[ids.OID]catalog.Provider)
-		for key, provider := range read.Owner().Providers {
+		for key, provider := range read.CatalogOwner().Providers {
 			if key != class {
 				owner.Providers[key] = provider
 			}

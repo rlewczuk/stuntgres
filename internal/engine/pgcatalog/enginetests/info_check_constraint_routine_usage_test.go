@@ -33,7 +33,7 @@ func newCCRUUnitFixture(t *testing.T) ccruUnitFixture {
 	integer, _ := view.LookupType(sqltype.Int4)
 	routine := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 24100}, ObjectNamespace: f.schema, ObjectName: "routine", ObjectRevision: 1, Owner: f.owner}
 	state.SetDescriptor(routine.Address(), routine)
-	call := plan.SQLRoutineExpr{Info: expr.Info{Usage: boolean.Usage()}, Procedure: routine, Ref: view.Owner().Domain.Ref(view.Epoch(), routine.Address())}
+	call := plan.SQLRoutineExpr{Info: expr.Info{Usage: boolean.Usage()}, Procedure: routine, Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), routine.Address())}
 	// Real expression children retain repeated semantic routine occurrences;
 	// the reference walker and final six-column DISTINCT both participate.
 	repeated := call
@@ -58,7 +58,7 @@ func (f ccruUnitFixture) input(t *testing.T, state *catalog.State, actor authori
 	auth := dtpUnitAuthority(t, f.f, view)
 	auth.State.CurrentUser = actor
 	source := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.InfoCheckConstraintRoutineUsageOID})
-	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, Owner: view.Owner(), Ref: view.Owner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "captured_database"})}
+	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, CatalogOwner: view.CatalogOwner(), Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "captured_database"})}
 }
 
 func ccruUnitProduce(t *testing.T) pgcatalog.Producer {
@@ -164,7 +164,7 @@ func TestInfoCheckConstraintRoutineUsageCapture(t *testing.T) {
 	f := newCCRUUnitFixture(t)
 	produce := ccruUnitProduce(t)
 	for _, mutate := range []func(*pgcatalog.Input){
-		func(in *pgcatalog.Input) { in.Owner = &engine.New().Catalog.Owner },
+		func(in *pgcatalog.Input) { in.CatalogOwner = &engine.New().Catalog.Owner },
 		func(in *pgcatalog.Input) { in.Ref.Epoch++ },
 		func(in *pgcatalog.Input) { in.Ref = new(ids.Domain).Ref(in.Catalog.Epoch(), in.Source.Address()) },
 		func(in *pgcatalog.Input) { copy := *in.Source; in.Source = &copy },
@@ -273,7 +273,7 @@ func ccruUnitPairedCapture(t *testing.T) {
 	next.SetDescriptor(routine.Address(), &routine)
 	f.f.e.Catalog.PublishLocked(next)
 	f.f.e.Mu.Lock()
-	captured, err := core.EngineOpenRelationSourceAndUnlock(f.f.e, scope, view.Owner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
+	captured, err := core.EngineOpenRelationSourceAndUnlock(f.f.e, scope, view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

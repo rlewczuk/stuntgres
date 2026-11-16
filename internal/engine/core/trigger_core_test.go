@@ -299,7 +299,7 @@ func TestTriggerCoreRuntime(t *testing.T) {
 	relation = triggerUnitInstall(t, e, relation, definition)
 	integer, _ := read.LookupType(sqltype.Int4)
 	row := []sqltype.Value{triggerUnitInt(t, integer, 1), triggerUnitInt(t, integer, 5)}
-	ref := read.Owner().Domain.Ref(read.Epoch(), relation.Address())
+	ref := read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address())
 	request := dml.BeforeRow{Relation: ref, Event: dml.BeforeInsert, New: row}
 	if _, err := s.WriteHost().BeforeRow(request); err == nil {
 		t.Fatal("unadmitted trigger entry accepted")
@@ -350,7 +350,7 @@ func TestRoutineTriggerLiveAttributeCapture(t *testing.T) {
 	callerDemand := core.ScopeSQLRoutine(s)
 	integer, _ := read.LookupType(sqltype.Int4)
 	row := []sqltype.Value{triggerUnitInt(t, integer, 1), triggerUnitInt(t, integer, 5)}
-	ref := read.Owner().Domain.Ref(read.Epoch(), relation.Address())
+	ref := read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address())
 	request := dml.BeforeRow{Relation: ref, Event: dml.BeforeInsert, New: row}
 	first, err := s.WriteHost().BeforeRow(request)
 	if err != nil || !first.Proceed {
@@ -395,7 +395,7 @@ func TestTriggerCoreAtomicStage(t *testing.T) {
 			relation = triggerUnitInstall(t, e, relation, definition)
 			triggerUnitAdmit(t, s, relation)
 			h := s.WriteHost()
-			ref := read.Owner().Domain.Ref(read.Epoch(), relation.Address())
+			ref := read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address())
 			integer, _ := read.LookupType(sqltype.Int4)
 			row := []sqltype.Value{triggerUnitInt(t, integer, 1), triggerUnitInt(t, integer, 5)}
 			binding := analyze.Binding{Ref: ref, Relation: relation, Targets: []int{0, 1}}
@@ -471,7 +471,7 @@ func TestTriggerCoreAtomicStage(t *testing.T) {
 
 func triggerUnitDefinition(t *testing.T, read catalog.Read, relation *catalog.Relation, d *catalog.Procedure, name string, event stored.TriggerEvent) stored.Trigger {
 	t.Helper()
-	p := stored.TriggerParts{OID: 9500010, Name: name, Relation: read.Owner().Domain.Ref(read.Epoch(), relation.Address()), Procedure: read.Owner().Domain.Ref(read.Epoch(), d.Address()), Timing: stored.TriggerBefore, Level: stored.TriggerRow, Events: event, References: []ids.ObjectAddress{d.Address()}}
+	p := stored.TriggerParts{OID: 9500010, Name: name, Relation: read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address()), Procedure: read.CatalogOwner().Domain.Ref(read.Epoch(), d.Address()), Timing: stored.TriggerBefore, Level: stored.TriggerRow, Events: event, References: []ids.ObjectAddress{d.Address()}}
 	definition, err := stored.NewTrigger(p)
 	if err != nil {
 		t.Fatal(err)

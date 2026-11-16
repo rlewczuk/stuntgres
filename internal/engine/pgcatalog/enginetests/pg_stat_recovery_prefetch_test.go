@@ -30,7 +30,7 @@ func TestPGStatRecoveryPrefetchProjection(t *testing.T) {
 	if !ok {
 		t.Fatal("missing recovery-prefetch producer")
 	}
-	input := pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}), Owner: view.Owner(), Ref: e.Catalog.Domain.Ref(view.Epoch(), address), Source: source}
+	input := pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}), CatalogOwner: view.CatalogOwner(), Ref: e.Catalog.Domain.Ref(view.Epoch(), address), Source: source}
 	before := e.Statistics.ReadShared(statistics.RecoveryPrefetch)
 	checkMissing := func(rows [][]sqltype.Value) {
 		t.Helper()
@@ -88,8 +88,8 @@ func TestPGStatRecoveryPrefetchProjection(t *testing.T) {
 	}
 	for _, change := range []func(*pgcatalog.Input){
 		func(in *pgcatalog.Input) { in.Source = nil },
-		func(in *pgcatalog.Input) { in.Owner = nil },
-		func(in *pgcatalog.Input) { in.Owner = foreign.CatalogRead().Owner() },
+		func(in *pgcatalog.Input) { in.CatalogOwner = nil },
+		func(in *pgcatalog.Input) { in.CatalogOwner = foreign.CatalogRead().CatalogOwner() },
 		func(in *pgcatalog.Input) { in.Catalog = catalog.Read{} },
 		func(in *pgcatalog.Input) { in.Catalog = foreign.CatalogRead() },
 		func(in *pgcatalog.Input) { in.Ref = ids.ObjectRef{} },
@@ -109,7 +109,9 @@ func TestPGStatRecoveryPrefetchProjection(t *testing.T) {
 		func(r *catalog.Relation) { r.Columns = r.Columns[:9] },
 		func(r *catalog.Relation) { r.Columns[7], r.Columns[8] = r.Columns[8], r.Columns[7] },
 		func(r *catalog.Relation) { r.Columns[7].Usage.Type, _ = view.LookupType(sqltype.Int8) },
-		func(r *catalog.Relation) { r.Columns[0].Usage.Type, _ = foreign.CatalogRead().LookupType(sqltype.Timestamptz) },
+		func(r *catalog.Relation) {
+			r.Columns[0].Usage.Type, _ = foreign.CatalogRead().LookupType(sqltype.Timestamptz)
+		},
 		func(r *catalog.Relation) { r.Columns[0].Usage.Typmod = 0 },
 		func(r *catalog.Relation) { r.Columns[1].Usage.Collation.ID = 950 },
 		func(r *catalog.Relation) { r.Columns[1].Nullable = false },

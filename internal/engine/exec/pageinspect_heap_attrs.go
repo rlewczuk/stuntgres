@@ -327,7 +327,7 @@ func (b *heapAttrsNativeBody) call(n plan.InstalledPageinspectExpr, p *catalog.P
 		return n, err
 	}
 	n.Procedure, n.Info, n.Member = p, info, member
-	n.Ref = auth.Catalog.Owner().Domain.Ref(auth.Catalog.Epoch(), p.Address())
+	n.Ref = auth.Catalog.CatalogOwner().Domain.Ref(auth.Catalog.Epoch(), p.Address())
 	return n, nil
 }
 

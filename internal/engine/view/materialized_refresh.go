@@ -15,7 +15,7 @@ import (
 
 func MaterializedRefreshAccess(view access.View, env access.Environment, ref ids.ObjectRef) error {
 	d, ok := view.Catalog.Relation(ref.Address)
-	if !ok || ref.Domain() != view.Owner.Domain || ref.Epoch != view.Catalog.Epoch() {
+	if !ok || ref.Domain() != view.CatalogOwner.Domain || ref.Epoch != view.Catalog.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
 	if d.RelationKind != catalog.TableRelation && d.RelationKind != catalog.PartitionedRelation && d.RelationKind != catalog.MaterializedViewRelation {

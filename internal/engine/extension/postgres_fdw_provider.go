@@ -58,7 +58,7 @@ func postgresFDWProcedureShape(d *catalog.Procedure, slot int) bool {
 		d.SQL == nil && d.Builtin == nil && d.Aggregate == nil && d.SQLBody == nil && d.SQLDefaults == nil && d.DeclarationBody == nil && d.LiteralDefaults == nil && d.InputNames == nil && d.RangeConstructor == nil && d.Host == nil && d.HostHandler == nil && d.HostConversion == nil && d.Sepgsql == nil && d.PLHandler == catalog.NoPLHandler && d.AccessMethod == catalog.NoAccessMethod && d.BrinSupport == 0 && d.GinSupport == 0 && d.Conversion.Name() == "" && d.Dictionary == (ids.ObjectAddress{}) && d.Language == (ids.ObjectAddress{}) && d.SnowballHelper == catalog.NoSnowballHelper && !d.SecurityDefiner && d.Configuration == nil && len(d.Body) == 0 && len(d.DeclarationDependencies) == 0 && d.Transforms == nil
 }
 func validatePostgresFDWRecipe(v catalog.Read, installation *catalog.Installation) error {
-	if !installation.Valid() || installation.Provider != "postgres_fdw" || installation.Version != "1.2" || installation.Implementation != StockPostgresFDW || v.Owner() == nil || v.Owner().Extensions["postgres_fdw"] != StockPostgresFDW || len(installation.Members) != 3 {
+	if !installation.Valid() || installation.Provider != "postgres_fdw" || installation.Version != "1.2" || installation.Implementation != StockPostgresFDW || v.CatalogOwner() == nil || v.CatalogOwner().Extensions["postgres_fdw"] != StockPostgresFDW || len(installation.Members) != 3 {
 		return InvalidProviderDescriptor()
 	}
 	for slot := range 2 {
@@ -70,7 +70,7 @@ func validatePostgresFDWRecipe(v catalog.Read, installation *catalog.Installatio
 		}
 		if d := v.Get(a); d != nil {
 			live, ok := d.(*catalog.Procedure)
-			if !ok || !postgresFDWProcedureShape(live, slot) || live.Revision() == 0 || !live.Origin.Valid(a) || live.Origin.Installation != installation || live.Origin.Declaration != slot || live.Owner.ID() == 0 || live.Owner != v.Owner().Principals.Principal(live.Owner.ID()) || v.NameAddress(catalog.DescriptorNameKey(live)) != a {
+			if !ok || !postgresFDWProcedureShape(live, slot) || live.Revision() == 0 || !live.Origin.Valid(a) || live.Origin.Installation != installation || live.Origin.Declaration != slot || live.Owner.ID() == 0 || live.Owner != v.CatalogOwner().Principals.Principal(live.Owner.ID()) || v.NameAddress(catalog.DescriptorNameKey(live)) != a {
 				return InvalidProviderDescriptor()
 			}
 			if _, exists := v.Namespace(live.Namespace()); !exists {
@@ -88,7 +88,7 @@ func validatePostgresFDWRecipe(v catalog.Read, installation *catalog.Installatio
 	}
 	if d := v.Get(a); d != nil {
 		live, ok := d.(*catalog.ForeignObject)
-		if !ok || live == nil || live.Revision() == 0 || !live.Origin.Valid(a) || live.Origin.Installation != installation || live.Origin.Declaration != 2 || !postgresFDWWrapperShape(live, installation) || live.Owner.ID() == 0 || live.Owner != v.Owner().Principals.Principal(live.Owner.ID()) || v.NameAddress(catalog.DescriptorNameKey(live)) != a {
+		if !ok || live == nil || live.Revision() == 0 || !live.Origin.Valid(a) || live.Origin.Installation != installation || live.Origin.Declaration != 2 || !postgresFDWWrapperShape(live, installation) || live.Owner.ID() == 0 || live.Owner != v.CatalogOwner().Principals.Principal(live.Owner.ID()) || v.NameAddress(catalog.DescriptorNameKey(live)) != a {
 			return InvalidProviderDescriptor()
 		}
 		if err := catalog.ValidateExtensionMembership(v, live); err != nil {

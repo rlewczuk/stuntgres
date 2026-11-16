@@ -79,7 +79,7 @@ func stageConsumers(ctx context.Context, stage Stage, implementation catalog.Ext
 		for _, event := range declaration.ACL {
 			grantee := authorization.ACLGrantee{Public: event.Public}
 			if !event.Public {
-				grantee.Role = stage.CurrentRead().Owner().Principals.Principal(event.Role)
+				grantee.Role = stage.CurrentRead().CatalogOwner().Principals.Principal(event.Role)
 				if _, err := stage.Roles().Descriptor(grantee.Role); err != nil {
 					return err
 				}

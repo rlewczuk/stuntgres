@@ -64,7 +64,7 @@ func TestInstalledProcedureRelabelIdentity(t *testing.T) {
 		moved := *p
 		moved.ObjectName = "renamed"
 		moved.ObjectNamespace = ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: 9001}
-		moved.Owner = v.Owner().Principals.Principal(99)
+		moved.Owner = v.CatalogOwner().Principals.Principal(99)
 		identityPut(v.State(), &moved)
 		if symbol, err := ProcedureSymbol(v, &moved); err != nil || symbol != want {
 			t.Fatal(version, symbol, err)
@@ -264,7 +264,7 @@ func TestInstalledProcedureRemapIdentity(t *testing.T) {
 
 func TestExtensionOwnerImportCurrentSlotIdentity(t *testing.T) {
 	v, ext := identityFixture("1.2")
-	root := authorization.Seed(v.Owner().Principals)
+	root := authorization.Seed(v.CatalogOwner().Principals)
 	roles := root.Read(ext.Owner)
 	p := *v.MustProcedure(ext.Members[0])
 	p.ObjectName = "renamed"
@@ -293,7 +293,7 @@ func TestExtensionOwnerImportCurrentSlotIdentity(t *testing.T) {
 	if member := record.Members[memberIndex]; member.Kind != "procedure" || member.Name != "renamed" || member.Schema != "moved" {
 		t.Fatalf("unexpected current declaration identity: %+v", member)
 	}
-	if _, err := ImportOwners(context.Background(), catalog.NewRead(v.Owner(), catalog.CloneState(v.State())), roles, []OwnerRecord{record}); err != nil {
+	if _, err := ImportOwners(context.Background(), catalog.NewRead(v.CatalogOwner(), catalog.CloneState(v.State())), roles, []OwnerRecord{record}); err != nil {
 		t.Fatal(err)
 	}
 	for _, kind := range []string{"name", "schema", "signature", "duplicate", "foreign_slot"} {
@@ -313,7 +313,7 @@ func TestExtensionOwnerImportCurrentSlotIdentity(t *testing.T) {
 				declaration := 99
 				bad.Members[memberIndex].Declaration = &declaration
 			}
-			if _, err := ImportOwners(context.Background(), catalog.NewRead(v.Owner(), catalog.CloneState(v.State())), roles, []OwnerRecord{bad}); err == nil {
+			if _, err := ImportOwners(context.Background(), catalog.NewRead(v.CatalogOwner(), catalog.CloneState(v.State())), roles, []OwnerRecord{bad}); err == nil {
 				t.Fatal("corrupt current identity accepted")
 			}
 		})
@@ -323,7 +323,7 @@ func TestExtensionOwnerImportCurrentSlotIdentity(t *testing.T) {
 func TestDetachedUnaccentImplementationIsNotOrigin(t *testing.T) {
 	v, _ := identityFixture("1.2")
 	for i, signature := range []catalog.ProcedureSignature{catalog.UnaccentTextSignature, catalog.UnaccentDictionarySignature, catalog.UnaccentInitSignature, catalog.UnaccentLexizeSignature} {
-		p := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(9800 + i)}, ObjectNamespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: 9001}, ObjectName: "renamed", ObjectRevision: 1, Owner: v.Owner().Principals.Principal(10), Implementation: StockUnaccent, Signature: signature, RoutineKind: catalog.FunctionRoutine, Result: 25, Strict: true, Volatility: expr.Stable}
+		p := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(9800 + i)}, ObjectNamespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: 9001}, ObjectName: "renamed", ObjectRevision: 1, Owner: v.CatalogOwner().Principals.Principal(10), Implementation: StockUnaccent, Signature: signature, RoutineKind: catalog.FunctionRoutine, Result: 25, Strict: true, Volatility: expr.Stable}
 		if i >= 2 {
 			p.Result, p.Strict, p.Volatility = 2281, false, expr.Volatile
 		}
@@ -342,8 +342,8 @@ func TestDetachedUnaccentImplementationIsNotOrigin(t *testing.T) {
 
 func TestExtensionOwnerImportTransfer(t *testing.T) {
 	v, ext := identityFixture("1.2")
-	root := authorization.Seed(v.Owner().Principals)
-	recipient := v.Owner().Principals.Principal(99)
+	root := authorization.Seed(v.CatalogOwner().Principals)
+	recipient := v.CatalogOwner().Principals.Principal(99)
 	next, err := root.PutDescriptor(authorization.RoleDescriptor{Ref: recipient, Name: "recipient"})
 	if err != nil {
 		t.Fatal(err)
@@ -359,7 +359,7 @@ func TestExtensionOwnerImportTransfer(t *testing.T) {
 	}
 	record.Members[0].Owner = "recipient"
 	candidate := catalog.CloneState(v.State())
-	if changed, err := ImportOwners(context.Background(), catalog.NewRead(v.Owner(), candidate), roles, []OwnerRecord{record}); err != nil || !changed {
+	if changed, err := ImportOwners(context.Background(), catalog.NewRead(v.CatalogOwner(), candidate), roles, []OwnerRecord{record}); err != nil || !changed {
 		t.Fatal(changed, err)
 	}
 	if candidate.MustProcedure(ext.Members[0]).Owner != recipient || v.MustProcedure(ext.Members[0]).Owner != ext.Owner {

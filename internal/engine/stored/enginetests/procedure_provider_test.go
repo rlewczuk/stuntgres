@@ -21,8 +21,8 @@ func TestExtensionProviderValidatesOnlyInstalledProcedures(t *testing.T) {
 	}
 	enginetest.Run(t, e, "CREATE FUNCTION procedure_provider_unit(integer) RETURNS integer LANGUAGE SQL AS $$SELECT $1$$")
 	view := e.CatalogRead()
-	if _, ok := view.Owner().Provider(ids.ProcedureClassID).(stored.ProcedureProvider); !ok {
-		t.Fatalf("registered procedure provider: %T", view.Owner().Provider(ids.ProcedureClassID))
+	if _, ok := view.CatalogOwner().Provider(ids.ProcedureClassID).(stored.ProcedureProvider); !ok {
+		t.Fatalf("registered procedure provider: %T", view.CatalogOwner().Provider(ids.ProcedureClassID))
 	}
 	members := extension.CatalogProvider{ids.ProcedureClassID}
 	counts := map[string]int{}

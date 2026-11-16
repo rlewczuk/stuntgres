@@ -21,7 +21,7 @@ func resultProviderFixture(t *testing.T) (catalog.Read, *catalog.Procedure) {
 	if !ok {
 		t.Fatal("missing owner")
 	}
-	read.Owner().Principals = principals
+	read.CatalogOwner().Principals = principals
 	database := &catalog.Database{ObjectAddress: catalog.CurrentDatabaseAddress, ObjectRevision: 1, ObjectName: "capture", Owner: owner.Ref, AllowConnections: true, ConnectionLimit: -1, DefaultTablespace: catalog.DefaultTablespaceOID}
 	read.State().SetDescriptor(database.Address(), database)
 	read.State().BindName(catalog.DescriptorNameKey(database), database.Address())
@@ -176,7 +176,7 @@ func TestSQLRoutineResultRemap(t *testing.T) {
 		t.Fatal("declaration and expression have competing record occurrences")
 	}
 	literal := plan.LiteralExpr{Info: expr.Info{Usage: types[0].Usage()}, Value: sqltype.Null(types[0])}
-	call := plan.SQLRoutineExpr{Info: expr.Info{Usage: definition.Result, RoutineReference: &source, Property: expr.Properties{Volatility: expr.Volatile}}, Procedure: &source, Ref: read.Owner().Domain.Ref(read.Epoch(), source.Address()), Args: []expr.Expr{literal}, WrittenCount: 1, InputMap: []plan.RoutineInput{{Start: 0, Count: 1}}, ChildSlots: []int{0}}
+	call := plan.SQLRoutineExpr{Info: expr.Info{Usage: definition.Result, RoutineReference: &source, Property: expr.Properties{Volatility: expr.Volatile}}, Procedure: &source, Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), source.Address()), Args: []expr.Expr{literal}, WrittenCount: 1, InputMap: []plan.RoutineInput{{Start: 0, Count: 1}}, ChildSlots: []int{0}}
 	call.Signature = proc.InvocationSignature{Inputs: definition.Inputs, Result: definition.Result}
 	if err := call.ValidateStoredProvider(); err != nil {
 		t.Fatal("original call provenance", err)
@@ -315,7 +315,7 @@ func TestSQLRoutineScalarRecordRemap(t *testing.T) {
 		}
 		call := plan.SQLRoutineExpr{
 			Info:      expr.Info{Usage: result, RoutineReference: &source, Property: expr.Properties{Volatility: expr.Volatile}},
-			Procedure: &source, Ref: read.Owner().Domain.Ref(read.Epoch(), source.Address()),
+			Procedure: &source, Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), source.Address()),
 			Signature: proc.InvocationSignature{Result: result},
 		}
 		if err := call.ValidateStoredProvider(); err != nil {
@@ -447,7 +447,7 @@ func TestSQLRoutineProcedureResultOwnership(t *testing.T) {
 		t.Fatal("procedure declaration/result mapped zero or twice")
 	}
 	literal := plan.LiteralExpr{Info: expr.Info{Usage: leaves[0].Usage()}, Value: sqltype.Null(leaves[0])}
-	call := plan.SQLRoutineExpr{Info: expr.Info{Usage: definition.Result, RoutineReference: &source, Property: expr.Properties{Volatility: expr.Volatile}}, Procedure: &source, Ref: read.Owner().Domain.Ref(read.Epoch(), source.Address()), Args: []expr.Expr{literal}, WrittenCount: 1, InputMap: []plan.RoutineInput{{Start: 0, Count: 1}}, ChildSlots: []int{0}, Signature: proc.InvocationSignature{Inputs: definition.Inputs, Result: definition.Result}}
+	call := plan.SQLRoutineExpr{Info: expr.Info{Usage: definition.Result, RoutineReference: &source, Property: expr.Properties{Volatility: expr.Volatile}}, Procedure: &source, Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), source.Address()), Args: []expr.Expr{literal}, WrittenCount: 1, InputMap: []plan.RoutineInput{{Start: 0, Count: 1}}, ChildSlots: []int{0}, Signature: proc.InvocationSignature{Inputs: definition.Inputs, Result: definition.Result}}
 	if err := call.ValidateStoredProvider(); err != nil {
 		t.Fatal("original procedure call provenance", err)
 	}

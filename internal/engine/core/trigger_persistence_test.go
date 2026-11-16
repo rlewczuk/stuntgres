@@ -32,7 +32,7 @@ func TestTriggerCorePersistence(t *testing.T) {
 	var query *parser.Select
 	var binding analyze.Binding
 	if err == nil {
-		condition, query, binding, err = (viewcmds.ViewHost{tablecmds.TableHost{core.DDLHost{E: source, Op: scope.Op}}}).BindTriggerWhen(auth, &analyze.RuleNamespace{Relation: relation, Ref: read.Owner().Domain.Ref(read.Epoch(), relation.Address()), Event: "UPDATE", Trigger: true}, raw, scope.Input)
+		condition, query, binding, err = (viewcmds.ViewHost{tablecmds.TableHost{core.DDLHost{E: source, Op: scope.Op}}}).BindTriggerWhen(auth, &analyze.RuleNamespace{Relation: relation, Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address()), Event: "UPDATE", Trigger: true}, raw, scope.Input)
 	}
 	source.Mu.Unlock()
 	if err != nil {
@@ -87,10 +87,10 @@ func TestTriggerCorePersistence(t *testing.T) {
 		if old == (ids.ObjectRef{}) {
 			return old
 		}
-		if old.Domain() == targetRead.Owner().Domain {
+		if old.Domain() == targetRead.CatalogOwner().Domain {
 			doubleRef = true
 		}
-		return targetRead.Owner().Domain.Ref(targetRead.Epoch(), old.Address)
+		return targetRead.CatalogOwner().Domain.Ref(targetRead.Epoch(), old.Address)
 	}
 	mapType := func(old *sqltype.Descriptor) *sqltype.Descriptor {
 		if old == nil {
@@ -121,10 +121,10 @@ func TestTriggerCorePersistence(t *testing.T) {
 	}
 	mappedDefinition := stored.TriggersOf(mapped)[0]
 	mappedColumn := mappedDefinition.Parts().When.(plan.ComparisonExpr).Left.(plan.ColumnExpr)
-	if mappedColumn.Origin.Domain() != targetRead.Owner().Domain || mappedColumn.Slot != 0 || mappedColumn.Origin.Address.SubID != 2 || mappedColumn.ResultUsage().Type != integer {
+	if mappedColumn.Origin.Domain() != targetRead.CatalogOwner().Domain || mappedColumn.Slot != 0 || mappedColumn.Origin.Address.SubID != 2 || mappedColumn.ResultUsage().Type != integer {
 		t.Fatal("attribute identity, physical slot or type not mapped")
 	}
-	if condition.(plan.ComparisonExpr).Left.(plan.ColumnExpr) != originalColumn || stored.TriggersOf(relation)[0].Parts().Relation.Domain() != read.Owner().Domain {
+	if condition.(plan.ComparisonExpr).Left.(plan.ColumnExpr) != originalColumn || stored.TriggersOf(relation)[0].Parts().Relation.Domain() != read.CatalogOwner().Domain {
 		t.Fatal("mapping mutated source snapshot")
 	}
 	mapped = triggerUnitInstall(t, destination, mapped, mappedDefinition)
@@ -164,7 +164,7 @@ func TestTriggerCorePersistence(t *testing.T) {
 	cloneReadState := catalog.CloneState(targetRead.State())
 	cloneReadState.SetDescriptor(mapped.Address(), mapped)
 	cloneReadState.SetDescriptor(child.Address(), &child)
-	cloneRead := catalog.NewRead(targetRead.Owner(), cloneReadState)
+	cloneRead := catalog.NewRead(targetRead.CatalogOwner(), cloneReadState)
 	cloneProcedure := catalog.ProcedureRemapper(func(original *catalog.Procedure) (*catalog.Procedure, error) {
 		if original == nil {
 			return nil, nil

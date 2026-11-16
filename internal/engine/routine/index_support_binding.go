@@ -249,8 +249,8 @@ func selectNativeIndexSupport(view catalog.Read, family, left, right uint32, slo
 		return sqltype.IndexSupport{Provider: sqltype.HstoreIndexSupport, Family: family, Member: uint32(member.Address().ObjectID), Routine: uint32(member.Function), Left: left, Right: right, Revision: uint64(member.Revision()), FamilyRevision: uint64(fact.Revision()), RoutineRevision: uint64(proc.Revision())}, nil
 	}
 	var cube catalog.ExtensionImplementation
-	if ok && proc.Implementation != nil && view.Owner() != nil {
-		cube = view.Owner().Extensions["cube"]
+	if ok && proc.Implementation != nil && view.CatalogOwner() != nil {
+		cube = view.CatalogOwner().Extensions["cube"]
 	}
 	if cube != nil && proc.Implementation == cube {
 		installation, exists := catalog.OriginInstallation(proc)

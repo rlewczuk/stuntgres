@@ -33,7 +33,7 @@ func prepareLargeObjectDump(ctx context.Context, c *Capture) ([]largeObjectDump,
 		if err != nil {
 			return nil, err
 		}
-		value, err := pgcatalog.ClassACL(c.OriginalCatalog.Owner(), c.OriginalRoles, array, d.ACL)
+		value, err := pgcatalog.ClassACL(c.OriginalCatalog.CatalogOwner(), c.OriginalRoles, array, d.ACL)
 		if err != nil {
 			return nil, err
 		}

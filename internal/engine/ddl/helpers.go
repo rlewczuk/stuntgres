@@ -16,7 +16,7 @@ func Check(h Host, auth Authority, req access.Requirement) error {
 // ObjectRef is the provenance-stamped reference to a in auth's catalog.
 func ObjectRef(h Host, auth Authority, a ids.ObjectAddress) ids.ObjectRef {
 	view := h.AccessView(auth)
-	return view.Owner.Domain.Ref(view.Catalog.Epoch(), a)
+	return view.CatalogOwner.Domain.Ref(view.Catalog.Epoch(), a)
 }
 
 // Notice emits a NOTICE, as schema DDL does.

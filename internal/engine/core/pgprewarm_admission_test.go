@@ -135,7 +135,7 @@ func prewarmAdmissionReleased(t *testing.T, h *prewarmAdmissionHost, ref ids.Obj
 		t.Fatal("inspection leaked or changed relation contribution ownership", before, after)
 	}
 	for _, borrowed := range h.views {
-		if borrowed.data == nil || borrowed.data.Catalog.Owner() == nil {
+		if borrowed.data == nil || borrowed.data.Catalog.CatalogOwner() == nil {
 			t.Fatal("observation did not retain real captured roots")
 		}
 		if borrowed.local && borrowed.view.Load() != nil {

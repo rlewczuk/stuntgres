@@ -25,7 +25,7 @@ func TestPGStatUserFunctionsAuthority(t *testing.T) {
 		e := engine.New()
 		read := e.CatalogRead()
 		d := read.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.StatUserFunctionsOID})
-		ref := read.Owner().Domain.Ref(read.Epoch(), d.Address())
+		ref := read.CatalogOwner().Domain.Ref(read.Epoch(), d.Address())
 		boolean, _ := read.LookupType(sqltype.Bool)
 		leaf := exec.Leaf{Ref: ref, Relation: d, Table: &parser.TableReference{}, Uses: []int{2, 4}}
 		scan := &plan.SourceNode{Ref: ref}
@@ -89,7 +89,7 @@ func TestPGStatUserFunctionsAuthority(t *testing.T) {
 		e := engine.New()
 		read := e.CatalogRead()
 		d := read.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.StatUserFunctionsOID})
-		ref := read.Owner().Domain.Ref(read.Epoch(), d.Address())
+		ref := read.CatalogOwner().Domain.Ref(read.Epoch(), d.Address())
 		boolean, _ := read.LookupType(sqltype.Bool)
 		syntax := &parser.Select{}
 		leaf := exec.Leaf{Ref: ref, Relation: d, Table: &parser.TableReference{}, Query: syntax, Uses: []int{0}}

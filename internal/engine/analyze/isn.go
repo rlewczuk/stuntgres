@@ -134,7 +134,7 @@ func (b *Binder) isnOperatorProcedure(name string, left, right *sqltype.Descript
 			return nil, err
 		}
 		for _, d := range []catalog.Descriptor{current, proc} {
-			b.dependency(view.Owner().Domain.Ref(view.Epoch(), d.Address()), d.Revision())
+			b.dependency(view.CatalogOwner().Domain.Ref(view.Epoch(), d.Address()), d.Revision())
 		}
 		return proc, nil
 	}

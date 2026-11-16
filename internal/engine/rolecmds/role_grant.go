@@ -80,7 +80,7 @@ func ExecuteObjectGrant(e *core.Engine, scope *core.StatementScope, statement *p
 	result, err := stageObjectGrantRelock(e, scope, fresh, statement, request, publishedRoles)
 	if err == nil && scope.CatalogAuthority != nil {
 		scope.CatalogAuthority.DatabasePredecessor = auth.DatabasePredecessor
-		scope.CatalogAuthority.DatabaseAuthority = auth.Catalog.Get(auth.Owner.DatabaseAddress())
+		scope.CatalogAuthority.DatabaseAuthority = auth.Catalog.Get(auth.CatalogOwner.DatabaseAddress())
 	}
 	return result, err
 }

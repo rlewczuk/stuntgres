@@ -207,7 +207,7 @@ type PreparedCatalogPublish struct {
 
 func (e *Engine) BeginCatalogStage(base catalog.Read) *CatalogStage {
 	s := &CatalogStage{Owner: e, Candidate: catalog.NewCandidate(base)}
-	if base.Owner() != &e.Catalog.Owner || base.State() == nil {
+	if base.CatalogOwner() != &e.Catalog.Owner || base.State() == nil {
 		s.Invalid = fmt.Errorf("stuntgres: foreign catalog view")
 	}
 	return s
@@ -220,7 +220,7 @@ func (s *CatalogStage) AuthorizeLocked(auth AuthorizationView, session *session.
 	s.sepgsqlAuth = auth.View
 	s.statement = auth.Statement
 	s.Drop.Roles = auth.Roles
-	s.DatabaseAuthority = auth.Catalog.Get(auth.Owner.DatabaseAddress())
+	s.DatabaseAuthority = auth.Catalog.Get(auth.CatalogOwner.DatabaseAddress())
 	s.DatabasePredecessor = auth.DatabasePredecessor
 }
 
@@ -840,7 +840,7 @@ func (e *Engine) PublishPreparedCatalog(op *session.Operation, scope *StatementS
 			if op == nil || s.AuthSession != op.Session {
 				s.AuthSession.Mu.Lock()
 			}
-			auth := e.AuthorityView(access.View{Owner: &e.Catalog.Owner, PairedCatalog: e.Catalog.Current(), RoleRecord: e.RoleStore.Published, Catalog: e.Catalog.Current(), Roles: e.RoleStore.PublishedRead(&e.Catalog.Owner, e.Catalog.Current()), State: s.AuthSession.Authorization.State})
+			auth := e.AuthorityView(access.View{CatalogOwner: &e.Catalog.Owner, PairedCatalog: e.Catalog.Current(), RoleRecord: e.RoleStore.Published, Catalog: e.Catalog.Current(), Roles: e.RoleStore.PublishedRead(&e.Catalog.Owner, e.Catalog.Current()), State: s.AuthSession.Authorization.State})
 			err = auth.Check(access.Requirement{Object: e.Catalog.Domain.Ref(e.Catalog.State.Epoch(), s.MaterializedOrZero().Replacement.Original.Address()), Privileges: authorization.MaintainPrivilege})
 			if op == nil || s.AuthSession != op.Session {
 				s.AuthSession.Mu.Unlock()
@@ -1183,7 +1183,7 @@ func (e *Engine) replaceCatalogContents(ctx context.Context, source *Engine, rep
 			resultErr = errors.Join(resultErr, err)
 		}
 	}()
-	if replacement.State() == nil || replacement.Owner() == nil || source == nil || replacement.Owner() != &source.Catalog.Owner {
+	if replacement.State() == nil || replacement.CatalogOwner() == nil || source == nil || replacement.CatalogOwner() != &source.Catalog.Owner {
 		return ChangeSet{}, fmt.Errorf("stuntgres: invalid replacement catalog")
 	}
 	if restoreOp != nil {
@@ -1302,7 +1302,7 @@ func (e *Engine) replaceCatalogContents(ctx context.Context, source *Engine, rep
 		indexes, err = owner.captureIndexSnapshot(ctx, physical, source, owner.Storage.IndexRoots, frontier)
 		return err
 	}
-	if replacement.Owner() == &e.Catalog.Owner {
+	if replacement.CatalogOwner() == &e.Catalog.Owner {
 		e.ReplacementMu.Lock()
 		defer e.ReplacementMu.Unlock()
 		e.Mu.Lock()

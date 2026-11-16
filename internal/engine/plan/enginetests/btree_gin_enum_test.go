@@ -44,7 +44,7 @@ func TestBtreeGINCompoundBinding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	original := plan.GinEnumCompareExpr{Info: expr.Info{Usage: integer.Usage(), RoutineReference: procedure, Property: expr.Properties{Volatility: expr.Immutable}}, Ref: view.Owner().Domain.Ref(view.Epoch(), procedure.Address()), Args: [2]expr.Expr{left, right}, Comparison: comparison, Namespace: "public"}
+	original := plan.GinEnumCompareExpr{Info: expr.Info{Usage: integer.Usage(), RoutineReference: procedure, Property: expr.Properties{Volatility: expr.Immutable}}, Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), procedure.Address()), Args: [2]expr.Expr{left, right}, Comparison: comparison, Namespace: "public"}
 	if err := original.ValidateStoredProvider(); err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestBtreeGINCompoundBinding(t *testing.T) {
 		if mapped, ok := mapping[address]; ok {
 			address = mapped
 		}
-		return mappedView.Owner().Domain.Ref(mappedView.Epoch(), address)
+		return mappedView.CatalogOwner().Domain.Ref(mappedView.Epoch(), address)
 	}, Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(mapping), enginetest.ReplacementProcedurePolicyFixture(source, target), nil)}
 	query, err := mapper.Query(&plan.ValuesNode{Rows: [][]expr.Expr{{original}}})
 	if err != nil {
@@ -119,7 +119,7 @@ func TestBtreeGINCompoundBinding(t *testing.T) {
 	}
 	mapped := query.(*plan.ValuesNode).Rows[0][0].(plan.GinEnumCompareExpr)
 	mappedProcedure, ok := mapped.RoutineReference.(*catalog.Procedure)
-	if !ok || mapped.Ref.Domain() != currentView.Owner().Domain || mapped.Ref.Address != currentProcedure.Address() || !exec.SameRoutineDeclaration(currentProcedure, mappedProcedure) || mappedProcedure.Revision() != procedure.Revision() || mapped.Properties() != original.Properties() {
+	if !ok || mapped.Ref.Domain() != currentView.CatalogOwner().Domain || mapped.Ref.Address != currentProcedure.Address() || !exec.SameRoutineDeclaration(currentProcedure, mappedProcedure) || mappedProcedure.Revision() != procedure.Revision() || mapped.Properties() != original.Properties() {
 		t.Fatal("remap lost original callable provenance", mapped)
 	}
 	for _, arg := range mapped.Args {

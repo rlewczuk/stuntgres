@@ -94,7 +94,7 @@ func TestAccessMethodHandlerRegistration(t *testing.T) {
 func TestIntrinsicSupportRegistration(t *testing.T) {
 	e := engine.New()
 	view := e.CatalogRead()
-	for _, seed := range catalog.GinSupportProcedures(view.Owner().Principals.Principal(10)) {
+	for _, seed := range catalog.GinSupportProcedures(view.CatalogOwner().Principals.Principal(10)) {
 		p := view.MustProcedure(seed.Address())
 		moved := *p
 		moved.ObjectName += "_renamed"

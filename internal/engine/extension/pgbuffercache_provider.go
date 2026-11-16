@@ -39,7 +39,7 @@ func (p *PgBuffercacheProvider) ValidateProcedure(v catalog.Read, r *catalog.Pro
 }
 func ValidatePgBuffercacheIdentity(v catalog.Read, p *catalog.Procedure, ref ids.ObjectRef) error {
 	current, ok := v.Procedure(ref.Address)
-	if v.Owner() == nil || !ok || p == nil || current != p || ref.Domain() != v.Owner().Domain || ref.Epoch != v.Epoch() || PgBuffercacheProviderOf(p) != StockPgBuffercache {
+	if v.CatalogOwner() == nil || !ok || p == nil || current != p || ref.Domain() != v.CatalogOwner().Domain || ref.Epoch != v.Epoch() || PgBuffercacheProviderOf(p) != StockPgBuffercache {
 		return fmt.Errorf("stuntgres: invalid stored pg_buffercache identity")
 	}
 	return StockPgBuffercache.ValidateProcedure(v, p)
@@ -60,7 +60,7 @@ func (p *PgBuffercacheProvider) validateRecipe(v catalog.Read, e *catalog.Extens
 	return nil
 }
 func (provider *PgBuffercacheProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
-	monitor := stage.CurrentRead().Owner().Principals.Principal(3373) // PostgreSQL's fixed pg_monitor identity.
+	monitor := stage.CurrentRead().CatalogOwner().Principals.Principal(3373) // PostgreSQL's fixed pg_monitor identity.
 	if _, err := stage.Roles().Descriptor(monitor); err != nil {
 		return err
 	}

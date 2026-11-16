@@ -37,7 +37,7 @@ func CaptureIndexEqualityCallback(view Read, usage sqltype.Usage, class sqltype.
 		return GroupingRoutineCallback{}, ids.ErrCatalogReplaced
 	}
 	for _, descriptor := range [5]Descriptor{fact, family, member, operator, helper} {
-		provider := view.Owner().Provider(descriptor.Address().ClassID)
+		provider := view.CatalogOwner().Provider(descriptor.Address().ClassID)
 		if provider == nil {
 			return GroupingRoutineCallback{}, ids.ErrCatalogReplaced
 		}

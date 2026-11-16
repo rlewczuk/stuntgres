@@ -80,7 +80,7 @@ func SepgsqlAttributes(r *Relation) iter.Seq[int32] {
 // than treating literal dots as structural separators.
 func SepgsqlObjectKey(view Read, d Descriptor, sub int32) string {
 	quote := DependencyIdentifier
-	database := view.MustDatabase(view.Owner().DatabaseAddress()).Name()
+	database := view.MustDatabase(view.CatalogOwner().DatabaseAddress()).Name()
 	if db, ok := d.(*Database); ok {
 		return quote(db.Name())
 	}

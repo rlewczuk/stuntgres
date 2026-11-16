@@ -422,7 +422,7 @@ func ComposeRuleAction(auth RuleAuthority, original analyze.Binding, event strin
 		// Current destination defaults must be selected before DEFAULT cells
 		// become query outputs, not from the stored action's older schedule.
 		b.Insert.Defaults, b.Insert.DefaultOrigins = nil, nil
-		analyze.BindInsertDefaults(auth.Access().Owner, &b, catalog, insert.Override)
+		analyze.BindInsertDefaults(auth.Access().CatalogOwner, &b, catalog, insert.Override)
 		b = normalizeRuleInsert(b)
 	}
 	b, err = IsolateRuleCTEFrames(catalog, original, b, action.Syntax())

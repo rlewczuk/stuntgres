@@ -32,7 +32,7 @@ func capturePGDatabase(in Input) ([][]sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if view.Owner() != in.Owner || view.State() == nil || source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 1262}) || ref.Domain() != in.Owner.Domain || ref.Epoch != view.State().Epoch() || ref.Address != source.Address() {
+	if view.CatalogOwner() != in.CatalogOwner || view.State() == nil || source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 1262}) || ref.Domain() != in.CatalogOwner.Domain || ref.Epoch != view.State().Epoch() || ref.Address != source.Address() {
 		return nil, fmt.Errorf("stuntgres: foreign database source authority")
 	}
 	typeIDs := [...]sqltype.ID{26, 19, 26, 23, 18, 16, 16, 16, 23, 28, 28, 26, 25, 25, 25, 25, 25, 1034}
@@ -45,7 +45,7 @@ func capturePGDatabase(in Input) ([][]sqltype.Value, error) {
 			return nil, fmt.Errorf("stuntgres: foreign database source type")
 		}
 	}
-	if _, ok := view.Database(in.Owner.DatabaseAddress()); !ok {
+	if _, ok := view.Database(in.CatalogOwner.DatabaseAddress()); !ok {
 		return nil, fmt.Errorf("stuntgres: missing current database descriptor")
 	}
 	var rows [][]sqltype.Value
@@ -60,7 +60,7 @@ func capturePGDatabase(in Input) ([][]sqltype.Value, error) {
 		if err := (catalog.DatabaseProvider{}).Validate(view, database); err != nil {
 			return nil, err
 		}
-		if !roles.BelongsTo(in.Owner.Principals) {
+		if !roles.BelongsTo(in.CatalogOwner.Principals) {
 			return nil, fmt.Errorf("stuntgres: foreign database owner authority")
 		}
 		if _, err := roles.Descriptor(database.Owner); err != nil {
@@ -69,7 +69,7 @@ func capturePGDatabase(in Input) ([][]sqltype.Value, error) {
 		if database.Owner.ID() > math.MaxUint32 {
 			return nil, fmt.Errorf("stuntgres: unrepresentable database owner")
 		}
-		acl, err := ClassACL(in.Owner, roles, source.Columns[17].Usage.Type, database.ACL)
+		acl, err := ClassACL(in.CatalogOwner, roles, source.Columns[17].Usage.Type, database.ACL)
 		if err != nil {
 			return nil, err
 		}
@@ -95,7 +95,7 @@ func capturePGDatabase(in Input) ([][]sqltype.Value, error) {
 			row[16] = text(16, *database.CollationVersion)
 		}
 		frozen := database.FrozenXID
-		if database.Address() == in.Owner.DatabaseAddress() && in.Runtime != nil {
+		if database.Address() == in.CatalogOwner.DatabaseAddress() && in.Runtime != nil {
 			frozen = in.Runtime.DatabaseFrozenXID()
 		}
 		if frozen != 0 {

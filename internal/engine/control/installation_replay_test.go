@@ -59,7 +59,7 @@ func replayCohort(t *testing.T, source Source, oid ids.OID, prefix string, prese
 
 func TestInstallationReplayAbsentAndRepeatedProvider(t *testing.T) {
 	source, _, _, _ := fdwUnitSource()
-	source.Catalog.Owner().Extensions = map[string]catalog.ExtensionImplementation{"fuzzystrmatch": extension.StockFuzzystrmatch, "uuid-ossp": extension.StockUUIDOssp}
+	source.Catalog.CatalogOwner().Extensions = map[string]catalog.ExtensionImplementation{"fuzzystrmatch": extension.StockFuzzystrmatch, "uuid-ossp": extension.StockUUIDOssp}
 	catalog.InstallBuiltinTypes(source.State, sqltype.Builtins(), source.Bootstrap)
 	replayCohort(t, source, 50000, "detached_", false, true)
 	replayCohort(t, source, 60000, "current_", true, false)
@@ -142,7 +142,7 @@ func TestProviderReplayMethodIdentityCycles(t *testing.T) {
 
 func TestInstallationReplaySeededAbsence(t *testing.T) {
 	source, _, _, _ := fdwUnitSource()
-	source.Catalog.Owner().Extensions = map[string]catalog.ExtensionImplementation{"plpgsql": extension.StockPLpgSQL}
+	source.Catalog.CatalogOwner().Extensions = map[string]catalog.ExtensionImplementation{"plpgsql": extension.StockPLpgSQL}
 	script := &dumpScript{Capture: &Capture{Catalog: source.Catalog, OriginalCatalog: source.OriginalCatalog, DomainRoles: source.DomainRoles, OriginalRoles: source.OriginalRoles}}
 	if err := script.prepareInstallationReplay(context.Background()); err != nil {
 		t.Fatal(err)
@@ -157,7 +157,7 @@ func TestInstallationReplaySeededAbsence(t *testing.T) {
 
 func TestInstallationReplayIndependentCompanionMembership(t *testing.T) {
 	source, _, _, _ := fdwUnitSource()
-	source.Catalog.Owner().Extensions = map[string]catalog.ExtensionImplementation{"fuzzystrmatch": extension.StockFuzzystrmatch}
+	source.Catalog.CatalogOwner().Extensions = map[string]catalog.ExtensionImplementation{"fuzzystrmatch": extension.StockFuzzystrmatch}
 	catalog.InstallBuiltinTypes(source.State, sqltype.Builtins(), source.Bootstrap)
 	recipe := replayCohort(t, source, 50000, "", true, false)
 	integer, ok := source.Catalog.LookupType(sqltype.Int4)
@@ -200,7 +200,7 @@ func TestInstallationReplayIndependentCompanionMembership(t *testing.T) {
 func TestInstallationReplayUnchangedSeed(t *testing.T) {
 	source, _, _, _ := fdwUnitSource()
 	catalog.InstallBuiltinTypes(source.State, sqltype.Builtins(), source.Bootstrap)
-	owner := *source.Catalog.Owner()
+	owner := *source.Catalog.CatalogOwner()
 	owner.Extensions = map[string]catalog.ExtensionImplementation{"plpgsql": extension.StockPLpgSQL}
 	// Changed-seed replay validates every surviving declaration through its
 	// real class provider, including the global Language. Identity-only

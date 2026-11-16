@@ -53,7 +53,7 @@ func (provider *PgBuffercacheProvider) stageNUMA(stage Stage, ext *catalog.Exten
 	if err != nil {
 		return err
 	}
-	monitor := stage.CurrentRead().Owner().Principals.Principal(3373)
+	monitor := stage.CurrentRead().CatalogOwner().Principals.Principal(3373)
 	p.ACL, _, err = authorization.ChangeObjectACL(context.Background(), stage.Roles(), p.ACL, owner, owner, []authorization.ACLGrantee{{Role: monitor}}, authorization.ExecutePrivilege, false, false, false, false)
 	if err != nil {
 		return err

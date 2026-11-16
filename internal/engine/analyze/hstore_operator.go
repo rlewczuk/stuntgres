@@ -40,7 +40,7 @@ func (b *Binder) hstoreOperatorProcedure(name string, typ *sqltype.Descriptor) (
 		return nil, err
 	}
 	for _, d := range []catalog.Descriptor{operator, p} {
-		b.dependency(view.Owner().Domain.Ref(view.Epoch(), d.Address()), d.Revision())
+		b.dependency(view.CatalogOwner().Domain.Ref(view.Epoch(), d.Address()), d.Revision())
 	}
 	return p, nil
 }

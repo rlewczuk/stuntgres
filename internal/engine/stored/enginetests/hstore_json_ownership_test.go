@@ -72,7 +72,7 @@ func TestHstoreJSONStoredReconstruction(t *testing.T) {
 	for i, node := range binding.Expressions {
 		t.Run([]string{"strict", "loose"}[i], func(t *testing.T) {
 			call := hstoreJSONOwnershipCall(t, node)
-			if call.Loose != (i%2 == 1) || call.Info.Occurrence == 0 || call.Ref.Domain() != view.Owner().Domain || call.Ref.Epoch != view.Epoch() {
+			if call.Loose != (i%2 == 1) || call.Info.Occurrence == 0 || call.Ref.Domain() != view.CatalogOwner().Domain || call.Ref.Epoch != view.Epoch() {
 				t.Fatal("binding lost genuine shape/provenance")
 			}
 			if err := call.ValidateStoredProvider(); err != nil {
@@ -178,7 +178,7 @@ func TestHstoreJSONStoredRemapOwnership(t *testing.T) {
 		if old == (ids.ObjectRef{}) {
 			return old
 		}
-		return tv.Owner().Domain.Ref(tv.Epoch(), address(old.Address))
+		return tv.CatalogOwner().Domain.Ref(tv.Epoch(), address(old.Address))
 	}
 	types := func(old *sqltype.Descriptor) *sqltype.Descriptor {
 		if old == nil {
@@ -193,10 +193,10 @@ func TestHstoreJSONStoredRemapOwnership(t *testing.T) {
 		return old
 	}
 	principal := func(old authorization.PrincipalRef) (authorization.PrincipalRef, error) {
-		if old != (authorization.PrincipalRef{}) && old != sv.Owner().Principals.Principal(old.ID()) {
+		if old != (authorization.PrincipalRef{}) && old != sv.CatalogOwner().Principals.Principal(old.ID()) {
 			return authorization.PrincipalRef{}, fmt.Errorf("foreign source principal")
 		}
-		return tv.Owner().Principals.Principal(old.ID()), nil
+		return tv.CatalogOwner().Principals.Principal(old.ID()), nil
 	}
 	principals := catalog.NewProcedureRemapper(catalog.PrincipalRemap{Principal: principal, SeededOwner: func(old authorization.PrincipalRef, _ bool) (authorization.PrincipalRef, error) {
 		return principal(old)
@@ -234,7 +234,7 @@ func TestHstoreJSONStoredRemapOwnership(t *testing.T) {
 		if err != nil || current == old.RoutineReference || current.Address() != te.Members[next.Member] || !exec.SameRoutineDeclaration(tv.MustProcedure(current.Address()), current) || current.Revision() != old.RoutineReference.(*catalog.Procedure).Revision() {
 			t.Fatal("remap substituted current declaration instead of reprovenancing original", err)
 		}
-		if sourceBase.SQLType != old.Formal || old.Ref.Domain() != sv.Owner().Domain || old.ResultUsage().Type == next.ResultUsage().Type || !reflect.DeepEqual(bound.Expressions[i], original[i]) {
+		if sourceBase.SQLType != old.Formal || old.Ref.Domain() != sv.CatalogOwner().Domain || old.ResultUsage().Type == next.ResultUsage().Type || !reflect.DeepEqual(bound.Expressions[i], original[i]) {
 			t.Fatal("remap mutated immutable source graph")
 		}
 	}
@@ -278,7 +278,7 @@ func TestHstoreJSONStoredRemapOwnership(t *testing.T) {
 						return ref
 					}
 					next := reference(ref)
-					return sv.Owner().Domain.Ref(next.Epoch, next.Address)
+					return sv.CatalogOwner().Domain.Ref(next.Epoch, next.Address)
 				}
 			}
 			if _, err := mapper.Nested(bound); cause == "current_member" {

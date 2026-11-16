@@ -70,7 +70,7 @@ func TestAutoincTriggerFrames(t *testing.T) {
 				row[0] = triggerUnitInt(t, integer, *tc.input)
 			}
 			original := row[0]
-			result, err := s.WriteHost().BeforeRow(dml.BeforeRow{Relation: read.Owner().Domain.Ref(read.Epoch(), relation.Address()), Event: dml.BeforeInsert, New: row})
+			result, err := s.WriteHost().BeforeRow(dml.BeforeRow{Relation: read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address()), Event: dml.BeforeInsert, New: row})
 			if tc.code != "" {
 				var diagnostic *sqlstate.Error
 				if !errors.As(err, &diagnostic) || diagnostic.Code != tc.code {
@@ -129,7 +129,7 @@ func TestAutoincTriggerFrames(t *testing.T) {
 				}
 				relation = triggerUnitInstall(t, e, relation, definition)
 				triggerUnitAdmit(t, s, relation)
-				ref := read.Owner().Domain.Ref(read.Epoch(), relation.Address())
+				ref := read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address())
 				integer, _ := read.LookupType(sqltype.Int4)
 				if level == stored.TriggerStatement {
 					err = s.WriteHost().AfterStatement(ref, stored.TriggerInsert, nil)
@@ -172,14 +172,14 @@ func autoincUnitInterruptedDemand(t *testing.T) {
 	if err := holder.Gate(enginetest.Statement(t, "ALTER SEQUENCE s RESTART WITH 90")); err != nil {
 		t.Fatal(err)
 	}
-	if err := holder.AcquireSequence(read.Owner().Domain.Ref(read.Epoch(), sequence), lock.AccessExclusive, true); err != nil {
+	if err := holder.AcquireSequence(read.CatalogOwner().Domain.Ref(read.Epoch(), sequence), lock.AccessExclusive, true); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	// A separate real operation owns cancellation; retain the already-admitted
 	// statement only for its independent nonzero tuple/lock-free witness.
-	result, err := s.WriteHost().BeforeRow(dml.BeforeRow{Relation: read.Owner().Domain.Ref(read.Epoch(), relation.Address()), Event: dml.BeforeInsert, New: []sqltype.Value{triggerUnitInt(t, integer, 7), sqltype.Null(integer)}})
+	result, err := s.WriteHost().BeforeRow(dml.BeforeRow{Relation: read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address()), Event: dml.BeforeInsert, New: []sqltype.Value{triggerUnitInt(t, integer, 7), sqltype.Null(integer)}})
 	if err != nil || !result.Proceed {
 		t.Fatal(err)
 	}
@@ -197,7 +197,7 @@ func autoincUnitInterruptedDemand(t *testing.T) {
 	triggerUnitAdmit(t, waitScope, relation)
 	completed := make(chan error, 1)
 	go func() {
-		_, err := waitScope.WriteHost().BeforeRow(dml.BeforeRow{Relation: read.Owner().Domain.Ref(read.Epoch(), relation.Address()), Event: dml.BeforeInsert, New: []sqltype.Value{sqltype.Null(integer), sqltype.Null(integer)}})
+		_, err := waitScope.WriteHost().BeforeRow(dml.BeforeRow{Relation: read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address()), Event: dml.BeforeInsert, New: []sqltype.Value{sqltype.Null(integer), sqltype.Null(integer)}})
 		completed <- err
 	}()
 	joined := false

@@ -262,7 +262,7 @@ func AlterTypeCandidate(h AlterHost, auth ddl.Authority, original, next *catalog
 		}
 		definition.Dependencies = nil
 		definition.CatalogSnapshot = false
-		_, err = (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{Owner: view.Owner, Roles: view.Roles}, Dependencies: &definition.Dependencies, CommentSnapshot: &definition.CatalogSnapshot}).SQL(h.Context(), view.Catalog, expression)
+		_, err = (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles}, Dependencies: &definition.Dependencies, CommentSnapshot: &definition.CatalogSnapshot}).SQL(h.Context(), view.Catalog, expression)
 		if err != nil {
 			return fail(err)
 		}

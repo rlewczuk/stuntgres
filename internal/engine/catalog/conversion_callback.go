@@ -18,7 +18,7 @@ func (c EncodingConversionCallback) EncodingConversionHandler() sqltype.Encoding
 	return c.Helper.Conversion
 }
 func CaptureEncodingConversion(view Read, conversion *Conversion, helper *Procedure) (EncodingConversionCallback, error) {
-	if view.Owner() == nil || conversion == nil || helper == nil {
+	if view.CatalogOwner() == nil || conversion == nil || helper == nil {
 		return EncodingConversionCallback{}, fmt.Errorf("stuntgres: missing selected encoding conversion")
 	}
 	current, ok := view.Conversion(conversion.Address())
@@ -29,5 +29,5 @@ func CaptureEncodingConversion(view Read, conversion *Conversion, helper *Proced
 	if !ok || selected != helper || helper.Signature != ConversionSignature || helper.Result != 23 || !helper.Conversion.Supports(conversion.Source, conversion.Destination) {
 		return EncodingConversionCallback{}, fmt.Errorf("stuntgres: invalid selected encoding conversion")
 	}
-	return EncodingConversionCallback{Ref: view.Owner().Domain.Ref(view.Epoch(), helper.Address()), Conversion: conversion, Helper: helper}, nil
+	return EncodingConversionCallback{Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), helper.Address()), Conversion: conversion, Helper: helper}, nil
 }

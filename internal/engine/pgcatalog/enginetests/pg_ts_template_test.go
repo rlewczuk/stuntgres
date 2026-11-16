@@ -32,7 +32,7 @@ func TestPGTSTemplateCaptureContract(t *testing.T) {
 			t.Fatal("template source-owned column contract", i, column)
 		}
 	}
-	input := pgcatalog.Input{Context: context.Background(), Catalog: view, Ref: ref, Source: source, Owner: view.Owner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{})}
+	input := pgcatalog.Input{Context: context.Background(), Catalog: view, Ref: ref, Source: source, CatalogOwner: view.CatalogOwner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{})}
 	nextOID, nextRevision := e.Catalog.NextOID(), e.Catalog.NextRevision()
 	snowballAddress := view.NameAddress(ids.NameKey{ClassID: ids.TSTemplateClassID, Namespace: source.Namespace(), Name: "snowball"})
 	snowball, ok := view.TSTemplate(snowballAddress)
@@ -131,9 +131,9 @@ func TestPGTSTemplateCaptureContract(t *testing.T) {
 	stale.Epoch++
 	wrongAddress := ref
 	wrongAddress.Address.ObjectID = 3600
-	for _, owner := range []*catalog.Owner{nil, foreign.Owner()} {
+	for _, owner := range []*catalog.Owner{nil, foreign.CatalogOwner()} {
 		bad := input
-		bad.Owner = owner
+		bad.CatalogOwner = owner
 		ordinaryFailure(bad, false)
 	}
 	for _, tc := range []struct {
@@ -144,7 +144,7 @@ func TestPGTSTemplateCaptureContract(t *testing.T) {
 		{catalog.Read{}, ref, source}, {foreign, ref, source}, {view, stale, source}, {view, wrongAddress, source}, {view, ref, nil},
 	} {
 		bad := input
-		bad.Catalog, bad.Owner, bad.Ref, bad.Source = tc.view, tc.view.Owner(), tc.ref, tc.source
+		bad.Catalog, bad.CatalogOwner, bad.Ref, bad.Source = tc.view, tc.view.CatalogOwner(), tc.ref, tc.source
 		ordinaryFailure(bad, false)
 	}
 	for i := range source.Columns {
@@ -155,7 +155,7 @@ func TestPGTSTemplateCaptureContract(t *testing.T) {
 		state.SetDescriptor(address, &badSource)
 		bad := input
 		bad.Catalog = e.Catalog.Read(state)
-		bad.Owner, bad.Source = bad.Catalog.Owner(), &badSource
+		bad.CatalogOwner, bad.Source = bad.Catalog.CatalogOwner(), &badSource
 		ordinaryFailure(bad, false)
 	}
 	for _, malformed := range []string{"width", "name"} {
@@ -170,10 +170,10 @@ func TestPGTSTemplateCaptureContract(t *testing.T) {
 		state.SetDescriptor(address, &badSource)
 		bad := input
 		bad.Catalog = e.Catalog.Read(state)
-		bad.Owner, bad.Source = bad.Catalog.Owner(), &badSource
+		bad.CatalogOwner, bad.Source = bad.Catalog.CatalogOwner(), &badSource
 		ordinaryFailure(bad, false)
 	}
-	for _, invalidRef := range []ids.ObjectRef{{}, foreign.Owner().Domain.Ref(view.Epoch(), address)} {
+	for _, invalidRef := range []ids.ObjectRef{{}, foreign.CatalogOwner().Domain.Ref(view.Epoch(), address)} {
 		bad := input
 		bad.Ref = invalidRef
 		ordinaryFailure(bad, false)

@@ -46,7 +46,7 @@ func TestInstalledNamedCallDeclaredFormals(t *testing.T) {
 			if tc.nominal {
 				view := e.CatalogRead()
 				procedure := view.MustProcedure(call.Citext.Ref.Address)
-				if call.RoutineReference != procedure || call.Citext.Ref.Domain() != view.Owner().Domain {
+				if call.RoutineReference != procedure || call.Citext.Ref.Domain() != view.CatalogOwner().Domain {
 					t.Fatal("nominal selection lost genuine installed declaration")
 				}
 			}

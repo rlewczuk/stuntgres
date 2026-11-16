@@ -75,7 +75,7 @@ func (f cduUnitFixture) input(t *testing.T, state *catalog.State, actor authoriz
 	auth := dtpUnitAuthority(t, f.f, view)
 	auth.State.CurrentUser = actor
 	source := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.InfoColumnDomainUsageOID})
-	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, Owner: view.Owner(), Ref: view.Owner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "captured_database"})}
+	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, CatalogOwner: view.CatalogOwner(), Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "captured_database"})}
 }
 
 func cduUnitExpected() map[[7]string]int {
@@ -269,7 +269,7 @@ func TestInfoColumnDomainUsageCapture(t *testing.T) {
 	cduUnitCheck(t, oldMember, cduUnitExpected())
 	produce, _ := pgcatalog.ProducerFor(pgcatalog.InfoColumnDomainUsageOID)
 	for _, mutate := range []func(*pgcatalog.Input){
-		func(in *pgcatalog.Input) { in.Owner = &engine.New().Catalog.Owner },
+		func(in *pgcatalog.Input) { in.CatalogOwner = &engine.New().Catalog.Owner },
 		func(in *pgcatalog.Input) { in.Catalog = engine.New().CatalogRead() },
 		func(in *pgcatalog.Input) {
 			in.Roles = engine.New().RoleStore.Published.Root.Read(authorization.PrincipalRef{})
@@ -408,12 +408,12 @@ func cduUnitPairedCapture(t *testing.T) {
 	checkSource := func(t *testing.T) {
 		t.Helper()
 		f.f.e.Mu.Lock()
-		captured, err := core.EngineOpenRelationSourceAndUnlock(f.f.e, scope, view.Owner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
+		captured, err := core.EngineOpenRelationSourceAndUnlock(f.f.e, scope, view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer captured.Close()
-		if captured.Ref != view.Owner().Domain.Ref(view.Epoch(), source.Address()) || captured.View != nil || captured.Anonymous == nil {
+		if captured.Ref != view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()) || captured.View != nil || captured.Anonymous == nil {
 			t.Fatal("paired statement source authority", captured)
 		}
 		identifier, _ := view.LookupType(13248)

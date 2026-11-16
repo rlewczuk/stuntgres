@@ -86,7 +86,7 @@ func TestPgvisibilityProviderIdentity(t *testing.T) {
 		} else if outputs == nil || outputs.Name(0) != "" {
 			t.Fatal("unnamed input", proc)
 		}
-		scan := view.Owner().Principals.Principal(authorization.StatScanTablesRoleID)
+		scan := view.CatalogOwner().Principals.Principal(authorization.StatScanTablesRoleID)
 		granted := false
 		for _, entry := range proc.ACL.Entries {
 			if entry.Grantee.Public && entry.Privileges&authorization.ExecutePrivilege != 0 {

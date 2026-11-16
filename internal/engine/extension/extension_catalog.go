@@ -58,10 +58,10 @@ func (p CatalogProvider) validate(v catalog.Read, d catalog.Descriptor, declarat
 	var ext ids.ObjectAddress
 	switch d := d.(type) {
 	case *catalog.Extension:
-		if v.Owner() == nil || v.Owner().Principals == nil || v.Get(d.Address()) != d || d.Owner.ID() == 0 || d.Owner != v.Owner().Principals.Principal(d.Owner.ID()) {
+		if v.CatalogOwner() == nil || v.CatalogOwner().Principals == nil || v.Get(d.Address()) != d || d.Owner.ID() == 0 || d.Owner != v.CatalogOwner().Principals.Principal(d.Owner.ID()) {
 			return invalid()
 		}
-		implementation, registered := v.Owner().Extensions[d.Name()]
+		implementation, registered := v.CatalogOwner().Extensions[d.Name()]
 		if !registered || implementation.Versions().InstallPath(d.Version) == nil || d.Namespace() != (ids.ObjectAddress{}) {
 			return invalid()
 		}
@@ -84,7 +84,7 @@ func (p CatalogProvider) validate(v catalog.Read, d catalog.Descriptor, declarat
 			return err
 		}
 	case *catalog.Operator:
-		if d.Owner.ID() == 0 || d.Owner != v.Owner().Principals.Principal(d.Owner.ID()) {
+		if d.Owner.ID() == 0 || d.Owner != v.CatalogOwner().Principals.Principal(d.Owner.ID()) {
 			return invalid()
 		}
 		if err := catalog.ValidateInstalledClassOrigin(v, d); err != nil {

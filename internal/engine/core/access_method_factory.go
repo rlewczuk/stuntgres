@@ -35,7 +35,7 @@ func (s *StatementScope) initializeIndexMethodLocked(read catalog.Read, method *
 		mark := s.MarkSepgsqlObservations()
 		auth, err := s.RoutineAuthorizationLocked()
 		handler, ok := read.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: method.Handler})
-		if err == nil && (!ok || read.Owner() != auth.Catalog.Owner() || read.Domain() != auth.Catalog.Domain() || read.Epoch() != auth.Catalog.Epoch() || auth.Catalog.Get(method.Address()) != method || auth.Catalog.Get(handler.Address()) != handler) {
+		if err == nil && (!ok || read.CatalogOwner() != auth.Catalog.CatalogOwner() || read.Domain() != auth.Catalog.Domain() || read.Epoch() != auth.Catalog.Epoch() || auth.Catalog.Get(method.Address()) != method || auth.Catalog.Get(handler.Address()) != handler) {
 			err = ids.ErrCatalogReplaced
 		}
 		target, transition := "", false

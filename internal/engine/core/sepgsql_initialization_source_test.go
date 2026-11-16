@@ -88,7 +88,7 @@ func TestSepgsqlSimulationInitializationSource(t *testing.T) {
 						c.Catalog = foreign.Catalog
 					case "copied_read_root":
 						root := *c.Catalog.State()
-						c.Catalog = catalog.NewRead(c.Catalog.Owner(), &root)
+						c.Catalog = catalog.NewRead(c.Catalog.CatalogOwner(), &root)
 					case "missing_manifest":
 						c.RoutineRecipe, c.RoutineChecks = true, []catalog.ExpressionDependency{}
 					case "purpose":
@@ -453,7 +453,7 @@ func TestSepgsqlSimulationInitializationNativeLineage(t *testing.T) {
 			enginetest.Run(t, e, "ALTER TABLE init_owner_rows RENAME COLUMN v TO current_name")
 			_, scope, project, evaluation := sepgsqlInitializationBinding(t, e, "SELECT col_description('init_owner_rows'::regclass,1)")
 			snapshot := scope.Inquiry.CommentCatalog
-			if snapshot.State() != evaluation.Catalog.State() || snapshot.Owner() != evaluation.Catalog.Owner() || snapshot.Domain() != evaluation.Catalog.Domain() || snapshot.Epoch() != evaluation.Catalog.Epoch() {
+			if snapshot.State() != evaluation.Catalog.State() || snapshot.CatalogOwner() != evaluation.Catalog.CatalogOwner() || snapshot.Domain() != evaluation.Catalog.Domain() || snapshot.Epoch() != evaluation.Catalog.Epoch() {
 				t.Fatal("ordinary comment lost its actual statement catalog snapshot")
 			}
 			node := project.Expressions[0]

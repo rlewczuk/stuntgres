@@ -500,7 +500,7 @@ func TestProviderReplayNativeIndexCanonicalMetadata(t *testing.T) {
 func TestProviderReplayPLHandlerMetadata(t *testing.T) {
 	source, _, _, _ := fdwUnitSource()
 	catalog.InstallBuiltinTypes(source.State, sqltype.Builtins(), source.Bootstrap)
-	owner := *source.Catalog.Owner()
+	owner := *source.Catalog.CatalogOwner()
 	owner.Extensions = map[string]catalog.ExtensionImplementation{"plpgsql": extension.StockPLpgSQL}
 	owner.Providers = map[ids.OID]catalog.Provider{
 		ids.ProcedureClassID: stored.ProcedureProvider{},

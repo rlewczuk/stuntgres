@@ -16,7 +16,7 @@ import (
 
 func statisticsViewsInput(in pgcatalog.Input, oid ids.OID) pgcatalog.Input {
 	in.Source = in.Catalog.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid})
-	in.Ref = in.Owner.Domain.Ref(in.Catalog.Epoch(), in.Source.Address())
+	in.Ref = in.CatalogOwner.Domain.Ref(in.Catalog.Epoch(), in.Source.Address())
 	return in
 }
 

@@ -39,7 +39,7 @@ func assertGinPageinspectIdentity(t *testing.T, e *core.Engine, b *analyze.Binde
 				t.Fatal(err)
 			}
 			n := node.(plan.InstalledPageinspectExpr)
-			if n.Member != tc.name || n.Procedure.Display.Source != tc.name || n.Procedure.Signature != "17" || n.RoutineReference != n.Procedure || n.Ref.Address != n.Procedure.Address() || n.Ref.Domain() != view.Owner().Domain || n.Ref.Epoch != view.Epoch() {
+			if n.Member != tc.name || n.Procedure.Display.Source != tc.name || n.Procedure.Signature != "17" || n.RoutineReference != n.Procedure || n.Ref.Address != n.Procedure.Address() || n.Ref.Domain() != view.CatalogOwner().Domain || n.Ref.Epoch != view.Epoch() {
 				t.Fatal("GIN selected authority", n)
 			}
 			if len(n.Args) != 1 || n.Slots != ([6]uint8{}) || n.Args[0].ResultUsage().Type.ID() != sqltype.Bytea {

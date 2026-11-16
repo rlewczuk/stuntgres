@@ -10,7 +10,7 @@ import (
 )
 
 func currentInstalledProcedure(v catalog.Read, ref ids.ObjectRef, captured *catalog.Procedure) (*catalog.Procedure, string, error) {
-	if captured == nil || ref.Address != captured.Address() || ref.Address.SubID != 0 || v.Owner() == nil || ref.Domain() != v.Owner().Domain {
+	if captured == nil || ref.Address != captured.Address() || ref.Address.SubID != 0 || v.CatalogOwner() == nil || ref.Domain() != v.CatalogOwner().Domain {
 		return nil, "", fmt.Errorf("stuntgres: invalid installed routine capture")
 	}
 	current, err := exec.ValidateStoredRoutineDescriptor(v, captured)

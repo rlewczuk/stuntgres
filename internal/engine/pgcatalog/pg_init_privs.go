@@ -15,7 +15,7 @@ func capturePGInitPrivs(in Input) ([][]sqltype.Value, error) {
 		return nil, err
 	}
 	view, source, roles := in.Catalog, in.Source, in.Roles
-	if in.Owner == nil || view.Owner() != in.Owner || view.State() == nil || source == nil || source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 3394}) || in.Ref.Domain() != in.Owner.Domain || in.Ref.Epoch != view.Epoch() || in.Ref.Address != source.Address() || view.Get(source.Address()) != source {
+	if in.CatalogOwner == nil || view.CatalogOwner() != in.CatalogOwner || view.State() == nil || source == nil || source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 3394}) || in.Ref.Domain() != in.CatalogOwner.Domain || in.Ref.Epoch != view.Epoch() || in.Ref.Address != source.Address() || view.Get(source.Address()) != source {
 		return nil, fmt.Errorf("stuntgres: foreign initial privilege source authority")
 	}
 	types := [...]sqltype.ID{26, 26, 23, 18, 1034}
@@ -28,8 +28,8 @@ func capturePGInitPrivs(in Input) ([][]sqltype.Value, error) {
 			return nil, fmt.Errorf("stuntgres: foreign initial privilege source type")
 		}
 	}
-	database, ok := view.Database(in.Owner.DatabaseAddress())
-	if !ok || database == nil || !roles.BelongsTo(in.Owner.Principals) || roles.DatabaseOwner() != database.Owner {
+	database, ok := view.Database(in.CatalogOwner.DatabaseAddress())
+	if !ok || database == nil || !roles.BelongsTo(in.CatalogOwner.Principals) || roles.DatabaseOwner() != database.Owner {
 		return nil, fmt.Errorf("stuntgres: foreign initial privilege owner authority")
 	}
 	if err := catalog.ValidateInitialPrivileges(roles, view); err != nil {
@@ -40,7 +40,7 @@ func capturePGInitPrivs(in Input) ([][]sqltype.Value, error) {
 		if err := in.Context.Err(); err != nil {
 			return nil, err
 		}
-		acl, err := ClassACL(in.Owner, roles, source.Columns[4].Usage.Type, record.ACL)
+		acl, err := ClassACL(in.CatalogOwner, roles, source.Columns[4].Usage.Type, record.ACL)
 		if err != nil {
 			return nil, err
 		}

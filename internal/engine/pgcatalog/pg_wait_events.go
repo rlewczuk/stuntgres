@@ -27,15 +27,15 @@ func capturePGWaitEvents(in Input) ([][]sqltype.Value, error) {
 		return nil, err
 	}
 	view, source := in.Catalog, in.Source
-	if in.Owner == nil || view.Owner() != in.Owner || view.State() == nil || source == nil ||
+	if in.CatalogOwner == nil || view.CatalogOwner() != in.CatalogOwner || view.State() == nil || source == nil ||
 		source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: WaitEventsOID}) ||
 		source.Namespace() != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}) ||
-		in.Ref.Domain() != in.Owner.Domain || in.Ref.Epoch != view.Epoch() ||
+		in.Ref.Domain() != in.CatalogOwner.Domain || in.Ref.Epoch != view.Epoch() ||
 		in.Ref.Address != source.Address() || view.Get(in.Ref.Address) != source ||
 		len(source.Columns) != 3 || !source.VirtualView {
 		return nil, fmt.Errorf("stuntgres: invalid wait-event source authority")
 	}
-	if in.Roles != (authorization.Read{}) && !in.Roles.BelongsTo(in.Owner.Principals) {
+	if in.Roles != (authorization.Read{}) && !in.Roles.BelongsTo(in.CatalogOwner.Principals) {
 		return nil, fmt.Errorf("stuntgres: foreign wait-event role authority")
 	}
 	text, ok := view.LookupType(sqltype.Text)

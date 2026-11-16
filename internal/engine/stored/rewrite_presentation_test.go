@@ -53,7 +53,7 @@ func TestRewriteRoutineIdentityPresentation(t *testing.T) {
 
 func TestRewriteSelectSourceTemporaryNaming(t *testing.T) {
 	read, target, _, _ := routineCaptureFixture(t)
-	owner := read.Owner().Domain.Session(1)
+	owner := read.CatalogOwner().Domain.Session(1)
 	namespace := &catalog.Namespace{ObjectAddress: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: 930}, ObjectName: "pg_temp_42", Temporary: owner}
 	source := *target
 	source.ObjectNamespace, source.ObjectName = namespace.Address(), "t"
@@ -71,7 +71,7 @@ func TestRewriteSelectSourceTemporaryNaming(t *testing.T) {
 		want  string
 	}{
 		{"own", owner, "pg_temp"},
-		{"foreign", read.Owner().Domain.Session(2), "pg_temp_42"},
+		{"foreign", read.CatalogOwner().Domain.Session(2), "pg_temp_42"},
 		{"zero", ids.SessionToken{}, "pg_temp_42"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

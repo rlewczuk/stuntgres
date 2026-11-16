@@ -56,7 +56,7 @@ func TestPgStatStatementsResetBinding(t *testing.T) {
 			t.Fatal(err)
 		}
 		call, ok := bound.(plan.InstalledPgStatStatementsResetExpr)
-		if !ok || call.Procedure != procedure || call.RoutineReference != procedure || call.Ref.Address != procedure.Address() || call.Ref.Domain() != view.Owner().Domain || call.Order != tc.order || int(call.WrittenCount) != len(raw.Args) || call.Usage.Type.ID() != sqltype.Timestamptz {
+		if !ok || call.Procedure != procedure || call.RoutineReference != procedure || call.Ref.Address != procedure.Address() || call.Ref.Domain() != view.CatalogOwner().Domain || call.Order != tc.order || int(call.WrittenCount) != len(raw.Args) || call.Usage.Type.ID() != sqltype.Timestamptz {
 			t.Fatal("typed installed reset recipe", bound)
 		}
 		if call.Properties().Volatility != expr.Volatile || !call.Properties().StageDependent || call.PlanningFold() != expr.FoldNever || call.PreflightFold() != expr.PreflightChildren {

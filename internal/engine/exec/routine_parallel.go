@@ -81,7 +81,7 @@ func captureClosedQuery(ctx context.Context, root plan.Node, source *Source, par
 	if evaluation.routineSourceError != nil {
 		return nil, evaluation.routineSourceError
 	}
-	owner := evaluation.Catalog.Owner()
+	owner := evaluation.Catalog.CatalogOwner()
 	if owner == nil || owner.Sepgsql == nil {
 		return factory, nil
 	}

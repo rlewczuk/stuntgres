@@ -82,7 +82,7 @@ func TestTcnProviderAuthority(t *testing.T) {
 			t.Fatal("unexpected installed dependency", dependency)
 		}
 		descriptor := v.Get(dependency.Ref.Address)
-		if descriptor == nil || dependency.Revision != descriptor.Revision() || dependency.Ref != v.Owner().Domain.Ref(v.Epoch(), descriptor.Address()) {
+		if descriptor == nil || dependency.Revision != descriptor.Revision() || dependency.Ref != v.CatalogOwner().Domain.Ref(v.Epoch(), descriptor.Address()) {
 			t.Fatal("invalid installed dependency authority", dependency)
 		}
 	}

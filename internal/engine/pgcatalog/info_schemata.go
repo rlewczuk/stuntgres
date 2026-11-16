@@ -20,7 +20,7 @@ func captureInfoSchemata(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, InfoSchemataOID); err != nil {
 		return nil, err
 	}
-	if in.Owner != in.Catalog.Owner() || len(in.Source.Columns) != 7 {
+	if in.CatalogOwner != in.Catalog.CatalogOwner() || len(in.Source.Columns) != 7 {
 		return nil, fmt.Errorf("stuntgres: invalid schemata source")
 	}
 	identifier, identifierOK := in.Catalog.LookupType(13248)
@@ -39,7 +39,7 @@ func captureInfoSchemata(in Input) ([][]sqltype.Value, error) {
 			return nil, fmt.Errorf("stuntgres: foreign schemata domain usage")
 		}
 	}
-	database, ok := in.Catalog.Database(in.Owner.DatabaseAddress())
+	database, ok := in.Catalog.Database(in.CatalogOwner.DatabaseAddress())
 	if !ok {
 		return nil, fmt.Errorf("stuntgres: missing current database descriptor")
 	}
@@ -74,7 +74,7 @@ func captureInfoSchemata(in Input) ([][]sqltype.Value, error) {
 			return nil, err
 		}
 		if !visible {
-			rights, err := in.Runtime.Effective(in.Owner.Domain.Ref(in.Ref.Epoch, ns.Address()), false)
+			rights, err := in.Runtime.Effective(in.CatalogOwner.Domain.Ref(in.Ref.Epoch, ns.Address()), false)
 			if err != nil {
 				return nil, err
 			}

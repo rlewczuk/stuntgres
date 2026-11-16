@@ -10,7 +10,7 @@ import (
 // never consults a cumulative Reader or rollback-restored tuple ledger.
 func (r *catalogRuntime) XactFunctionStatistics(address ids.ObjectAddress) (pgcatalog.FunctionFact, bool) {
 	s := r.auth.Statement
-	if r.auth.Session == nil || PayloadOf(r.auth.Session) == nil || s == nil || s.Op == nil || s.Op.Session != r.auth.Session || s.Owner == nil || s.Engine() != r.engine || r.auth.Catalog.Owner() != &r.engine.Catalog.Owner {
+	if r.auth.Session == nil || PayloadOf(r.auth.Session) == nil || s == nil || s.Op == nil || s.Op.Session != r.auth.Session || s.Owner == nil || s.Engine() != r.engine || r.auth.Catalog.CatalogOwner() != &r.engine.Catalog.Owner {
 		return pgcatalog.FunctionFact{}, false
 	}
 	if _, ok := r.auth.Catalog.Procedure(address); !ok {

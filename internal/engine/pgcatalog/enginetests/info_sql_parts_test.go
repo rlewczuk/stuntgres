@@ -28,7 +28,7 @@ func sqlPartsAuthorityInput(t *testing.T, auth core.AuthorizationView) pgcatalog
 	t.Helper()
 	view := auth.Catalog
 	source := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.InfoSQLPartsOID})
-	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, Owner: view.Owner(), Ref: view.Owner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "unit_database"})}
+	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, CatalogOwner: view.CatalogOwner(), Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "unit_database"})}
 }
 
 func sqlPartsUnitRows(t *testing.T, in pgcatalog.Input) [][]sqltype.Value {
@@ -104,7 +104,7 @@ func TestInfoSQLPartsProducer(t *testing.T) {
 		t.Fatal("complete matrix", got)
 	}
 	source := in.Source
-	if source.VirtualView || source.RelationKind != catalog.CatalogRelation || source.History.HasIndexes || source.RowType != 13424 || source.Owner != view.Owner().Principals.Principal(10) {
+	if source.VirtualView || source.RelationKind != catalog.CatalogRelation || source.History.HasIndexes || source.RowType != 13424 || source.Owner != view.CatalogOwner().Principals.Principal(10) {
 		t.Fatal("physical table identity/owner", source)
 	}
 	if acl := source.Security.ACL; acl.Explicit || len(acl.Entries) != 0 {
@@ -152,7 +152,7 @@ func TestInfoSQLPartsCapture(t *testing.T) {
 		}
 	}
 	for _, mutate := range []func(*pgcatalog.Input){
-		func(in *pgcatalog.Input) { in.Owner = &foreign.Catalog.Owner },
+		func(in *pgcatalog.Input) { in.CatalogOwner = &foreign.Catalog.Owner },
 		func(in *pgcatalog.Input) { in.Roles = foreign.Roles() },
 		func(in *pgcatalog.Input) { in.Catalog = foreign.CatalogRead() },
 		func(in *pgcatalog.Input) { in.Catalog = catalog.Read{} },

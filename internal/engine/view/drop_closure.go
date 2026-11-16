@@ -304,7 +304,7 @@ func PassiveTypeDependency(r DropReader, relation *catalog.Relation, target ids.
 	column := false
 	for _, dependency := range storedView.Dependencies() {
 		ref := dependency.Ref
-		if ref.Address.ClassID != ids.RelationClassID || ref.Address.SubID <= 0 || ref.Domain() != base.Owner().Domain || ref.Epoch != base.Epoch() {
+		if ref.Address.ClassID != ids.RelationClassID || ref.Address.SubID <= 0 || ref.Domain() != base.CatalogOwner().Domain || ref.Epoch != base.Epoch() {
 			continue
 		}
 		address := ref.Address

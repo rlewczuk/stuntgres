@@ -43,7 +43,7 @@ func citextStringUnitCall(t *testing.T, view catalog.Read, installation *catalog
 		}
 		args = append(args, plan.LiteralExpr{Info: expr.Info{Usage: typ.Usage()}, Value: value})
 	}
-	call, err := functions.NewCitextString(expr.Info{Usage: result.Usage(), RoutineReference: p, Property: expr.Properties{Volatility: expr.Immutable}}, m.Name, args, functions.CitextStringCapture{Ref: view.Owner().Domain.Ref(view.Epoch(), p.Address()), Namespace: "public", Name: p.Name(), Member: uint8(slot), Text: text.Usage()})
+	call, err := functions.NewCitextString(expr.Info{Usage: result.Usage(), RoutineReference: p, Property: expr.Properties{Volatility: expr.Immutable}}, m.Name, args, functions.CitextStringCapture{Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), p.Address()), Namespace: "public", Name: p.Name(), Member: uint8(slot), Text: text.Usage()})
 	if err != nil {
 		t.Fatal(err)
 	}

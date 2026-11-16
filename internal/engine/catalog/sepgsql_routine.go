@@ -11,11 +11,11 @@ import (
 // SepgsqlRoutine seals an actual admitted C declaration independently of its
 // mutable SQL name, owner, ACL and routine attributes. It is not an extension.
 type SepgsqlRoutine struct {
-	owner   *Owner
-	address ids.ObjectAddress
-	policy  *sepgsql.Runtime
-	symbol  string
-	layout  *proc.Definition
+	catalogOwner *Owner
+	address      ids.ObjectAddress
+	policy       *sepgsql.Runtime
+	symbol       string
+	layout       *proc.Definition
 }
 
 func SepgsqlDeclaration(symbol string) (ProcedureSignature, ids.OID, bool, bool) {
@@ -31,7 +31,7 @@ func SepgsqlDeclaration(symbol string) (ProcedureSignature, ids.OID, bool, bool)
 }
 func NewSepgsqlRoutine(view Read, policy *sepgsql.Runtime, symbol string, address ids.ObjectAddress, formals []proc.Formal) (*SepgsqlRoutine, error) {
 	signature, result, _, known := SepgsqlDeclaration(symbol)
-	owner := view.Owner()
+	owner := view.CatalogOwner()
 	if !known || policy == nil || owner == nil || owner.Sepgsql != policy || address.ClassID != ids.ProcedureClassID || address.ObjectID == 0 || address.SubID != 0 {
 		return nil, fmt.Errorf("stuntgres: invalid sepgsql declaration capability")
 	}
@@ -60,14 +60,14 @@ func NewSepgsqlRoutine(view Read, policy *sepgsql.Runtime, symbol string, addres
 	if err := layout.SetFormals(native); err != nil {
 		return nil, err
 	}
-	return &SepgsqlRoutine{owner: owner, address: address, policy: policy, symbol: symbol, layout: layout}, nil
+	return &SepgsqlRoutine{catalogOwner: owner, address: address, policy: policy, symbol: symbol, layout: layout}, nil
 }
 func (r *SepgsqlRoutine) Symbol() string           { return r.symbol }
 func (r *SepgsqlRoutine) Policy() *sepgsql.Runtime { return r.policy }
 func ValidateSepgsqlRoutine(view Read, d *Procedure) error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid sepgsql declaration authority") }
 	r := d.Sepgsql
-	if r == nil || r.owner != view.Owner() || r.address != d.Address() || r.policy == nil || view.Owner().Sepgsql != r.policy || view.Get(d.Address()) != d {
+	if r == nil || r.catalogOwner != view.CatalogOwner() || r.address != d.Address() || r.policy == nil || view.CatalogOwner().Sepgsql != r.policy || view.Get(d.Address()) != d {
 		return invalid()
 	}
 	signature, result, _, ok := SepgsqlDeclaration(r.symbol)

@@ -63,7 +63,7 @@ func ValidateCurrentInstallation(v catalog.Read, ext *catalog.Extension, impleme
 // validateInstallationHeader checks released provenance and current reciprocal
 // membership: the installation facts that ALTER EXTENSION ADD/DROP can change.
 func validateInstallationHeader(v catalog.Read, ext *catalog.Extension, implementation catalog.ExtensionImplementation) error {
-	if ext == nil || !ext.Installation.Valid() || v.Owner() == nil || v.Owner().Extensions[ext.Name()] != implementation || ext.Installation.Implementation != implementation || ext.Installation.Provider != ext.Name() || ext.Installation.Version != ext.Version || ext.Installation.Cohort != ext.Address() || implementation.Versions().InstallPath(ext.Version) == nil {
+	if ext == nil || !ext.Installation.Valid() || v.CatalogOwner() == nil || v.CatalogOwner().Extensions[ext.Name()] != implementation || ext.Installation.Implementation != implementation || ext.Installation.Provider != ext.Name() || ext.Installation.Version != ext.Version || ext.Installation.Cohort != ext.Address() || implementation.Versions().InstallPath(ext.Version) == nil {
 		return fmt.Errorf("stuntgres: invalid extension installation provenance")
 	}
 	return catalog.ValidateExtensionMembership(v, ext)
@@ -73,7 +73,7 @@ func validateInstallationHeader(v catalog.Read, ext *catalog.Extension, implemen
 // declarations acquire immutable release provenance; surviving UPDATE objects
 // retain their original declaration recipe. This is not membership mutation.
 func sealInstallation(stage Stage, ext *catalog.Extension, recipe []ids.ObjectAddress) error {
-	implementation := stage.Read().Owner().Extensions[ext.Name()]
+	implementation := stage.Read().CatalogOwner().Extensions[ext.Name()]
 	previous := ext.Installation
 	installation := catalog.NewInstallation(ext.Address(), ext.Name(), ext.Version, implementation, slices.Clone(recipe))
 	installation.Declarations = make([]catalog.Descriptor, len(recipe))

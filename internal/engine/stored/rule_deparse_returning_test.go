@@ -14,7 +14,7 @@ import (
 
 func TestRuleDefinitionReturningLabels(t *testing.T) {
 	read, event, target, action := ruleDisplayFixture(t)
-	ref := read.Owner().Domain.Ref(read.Epoch(), target.Address())
+	ref := read.CatalogOwner().Domain.Ref(read.Epoch(), target.Address())
 	ref.Address.SubID = target.Attributes[0]
 	column := plan.ColumnExpr{Info: expr.Info{Usage: target.Columns[0].Usage}, Origin: ref}
 	action = action.With(func(p *RuleActionParts) {
@@ -63,7 +63,7 @@ func TestRuleDefinitionReturningSides(t *testing.T) {
 		t.Fatal(err)
 	}
 	syntax := statements[0].(*parser.Insert)
-	ref := read.Owner().Domain.Ref(read.Epoch(), target.Address())
+	ref := read.CatalogOwner().Domain.Ref(read.Epoch(), target.Address())
 	ref.Address.SubID = target.Attributes[0]
 	old := plan.ColumnExpr{Info: expr.Info{Usage: target.Columns[0].Usage, Pos: syntax.Returning.Targets[0].SourcePosition()}, Origin: ref, Scope: 1, Frame: 1}
 	new := old

@@ -65,7 +65,7 @@ func TestInfoRoutineRoutineUsageProducer(t *testing.T) {
 	auth.State.CurrentUser = f.owner
 	source := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: sourceOID})
 	input := func(v catalog.Read, a core.AuthorizationView) pgcatalog.Input {
-		return pgcatalog.Input{Context: t.Context(), Catalog: v, Roles: a.Roles, Owner: v.Owner(), Ref: v.Owner().Domain.Ref(v.Epoch(), source.Address()), Source: v.MustRelation(source.Address()), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: a, Database: "captured_database"})}
+		return pgcatalog.Input{Context: t.Context(), Catalog: v, Roles: a.Roles, CatalogOwner: v.CatalogOwner(), Ref: v.CatalogOwner().Domain.Ref(v.Epoch(), source.Address()), Source: v.MustRelation(source.Address()), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: a, Database: "captured_database"})}
 	}
 	check := func(in pgcatalog.Input, want [][]string) [][]sqltype.Value {
 		t.Helper()
@@ -101,7 +101,7 @@ func TestInfoRoutineRoutineUsageProducer(t *testing.T) {
 	retained := check(input(view, auth), want)
 	// Real declaration-default capture, independently constructed from a typed
 	// public routine expression rather than a stand-in manifest implementation.
-	call := plan.SQLRoutineExpr{Info: expr.Info{Usage: integer.Usage(), RoutineReference: leaf, Property: expr.Properties{Volatility: expr.Volatile}}, Procedure: leaf, Ref: view.Owner().Domain.Ref(view.Epoch(), leaf.Address()), Signature: proc.InvocationSignature{Result: integer.Usage()}}
+	call := plan.SQLRoutineExpr{Info: expr.Info{Usage: integer.Usage(), RoutineReference: leaf, Property: expr.Properties{Volatility: expr.Volatile}}, Procedure: leaf, Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), leaf.Address()), Signature: proc.InvocationSignature{Result: integer.Usage()}}
 	defaults, err := stored.NewRoutineDefaults(t.Context(), view, nil, []expr.Expr{call})
 	if err != nil {
 		t.Fatal(err)
@@ -213,7 +213,7 @@ func TestInfoRoutineRoutineUsageProducer(t *testing.T) {
 		}
 	}
 	for _, mutate := range []func(*pgcatalog.Input){
-		func(in *pgcatalog.Input) { in.Owner = &engine.New().Catalog.Owner }, func(in *pgcatalog.Input) { in.Roles = nextAuth.Roles }, func(in *pgcatalog.Input) { in.Ref.Epoch++ },
+		func(in *pgcatalog.Input) { in.CatalogOwner = &engine.New().Catalog.Owner }, func(in *pgcatalog.Input) { in.Roles = nextAuth.Roles }, func(in *pgcatalog.Input) { in.Ref.Epoch++ },
 		func(in *pgcatalog.Input) { in.Ref = new(ids.Domain).Ref(view.Epoch(), source.Address()) }, func(in *pgcatalog.Input) { copy := *in.Source; in.Source = &copy },
 		func(in *pgcatalog.Input) {
 			a := auth

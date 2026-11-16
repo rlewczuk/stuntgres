@@ -26,7 +26,7 @@ func TestPGStatReplicationSlotsSource(t *testing.T) {
 	if !ok {
 		t.Fatal("missing replication slots producer")
 	}
-	input := pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}), Owner: view.Owner(), Ref: e.Catalog.Domain.Ref(view.Epoch(), address), Source: source}
+	input := pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}), CatalogOwner: view.CatalogOwner(), Ref: e.Catalog.Domain.Ref(view.Epoch(), address), Source: source}
 	for range 2 {
 		rows, err := produce(input)
 		if err != nil || rows != nil {
@@ -48,8 +48,8 @@ func TestPGStatReplicationSlotsSource(t *testing.T) {
 	}
 	for _, change := range []func(*pgcatalog.Input){
 		func(in *pgcatalog.Input) { in.Source = nil },
-		func(in *pgcatalog.Input) { in.Owner = nil },
-		func(in *pgcatalog.Input) { in.Owner = foreign.CatalogRead().Owner() },
+		func(in *pgcatalog.Input) { in.CatalogOwner = nil },
+		func(in *pgcatalog.Input) { in.CatalogOwner = foreign.CatalogRead().CatalogOwner() },
 		func(in *pgcatalog.Input) { in.Catalog = catalog.Read{} },
 		func(in *pgcatalog.Input) { in.Catalog = foreign.CatalogRead() },
 		func(in *pgcatalog.Input) { in.Ref = ids.ObjectRef{} },
@@ -58,7 +58,9 @@ func TestPGStatReplicationSlotsSource(t *testing.T) {
 		func(in *pgcatalog.Input) { in.Ref = foreign.Catalog.Domain.Ref(view.Epoch(), address) },
 		func(in *pgcatalog.Input) { copied := *source; in.Source = &copied },
 		func(in *pgcatalog.Input) { in.Roles = authorization.Read{} },
-		func(in *pgcatalog.Input) { in.Roles = foreign.RoleStore.Published.Root.Read(authorization.PrincipalRef{}) },
+		func(in *pgcatalog.Input) {
+			in.Roles = foreign.RoleStore.Published.Root.Read(authorization.PrincipalRef{})
+		},
 	} {
 		in := input
 		change(&in)

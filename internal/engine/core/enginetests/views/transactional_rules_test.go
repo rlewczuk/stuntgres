@@ -123,7 +123,7 @@ func TestTransactionalRulesActionAdmission(t *testing.T) {
 	provider.ObjectName = "provider"
 	state := catalog.CloneState(auth.Catalog.State())
 	state.SetDescriptor(provider.Address(), &provider)
-	read := catalog.NewRead(auth.Catalog.Owner(), state)
+	read := catalog.NewRead(auth.Catalog.CatalogOwner(), state)
 	outer := enginetest.RuleUnitInsert(e, src, 1, 10)
 	nested := enginetest.RuleUnitInsert(e, sink, 2, 20)
 	binding := nested.Binding()

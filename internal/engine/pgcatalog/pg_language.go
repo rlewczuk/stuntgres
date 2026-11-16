@@ -64,7 +64,7 @@ func capturePGLanguage(in Input) ([][]sqltype.Value, error) {
 		row[1] = sqltype.String(source.Columns[1].Usage.Type, language.Name())
 		row[3] = sqltype.Boolean(source.Columns[3].Usage.Type, language.Procedural)
 		row[4] = sqltype.Boolean(source.Columns[4].Usage.Type, language.Trusted)
-		acl, err := ClassACL(in.Owner, in.Roles, source.Columns[8].Usage.Type, language.ACL)
+		acl, err := ClassACL(in.CatalogOwner, in.Roles, source.Columns[8].Usage.Type, language.ACL)
 		if err != nil {
 			return nil, err
 		}

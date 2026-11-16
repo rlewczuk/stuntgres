@@ -19,7 +19,7 @@ func RoutineInvocationAuthority(c *Context) (RoutineAccess, []catalog.Expression
 	}
 	host := c.LiveHost()
 	if !original.Live() || host == nil {
-		if owner := c.Catalog.Owner(); owner != nil && owner.Sepgsql != nil {
+		if owner := c.Catalog.CatalogOwner(); owner != nil && owner.Sepgsql != nil {
 			return RoutineAccess{}, nil, fmt.Errorf("stuntgres: missing active native invocation owner")
 		}
 		return original, dependencies, nil
@@ -28,7 +28,7 @@ func RoutineInvocationAuthority(c *Context) (RoutineAccess, []catalog.Expression
 	if err != nil {
 		return RoutineAccess{}, nil, err
 	}
-	if original.Owner == nil || current.Owner != original.Owner || original.Catalog.Owner() != original.Owner || current.Catalog.Owner() != current.Owner || original.Catalog.Domain() != current.Catalog.Domain() || original.Catalog.Epoch() != current.Catalog.Epoch() || original.Sepgsql.Policy != current.Sepgsql.Policy {
+	if original.CatalogOwner == nil || current.CatalogOwner != original.CatalogOwner || original.Catalog.CatalogOwner() != original.CatalogOwner || current.Catalog.CatalogOwner() != current.CatalogOwner || original.Catalog.Domain() != current.Catalog.Domain() || original.Catalog.Epoch() != current.Catalog.Epoch() || original.Sepgsql.Policy != current.Sepgsql.Policy {
 		return RoutineAccess{}, nil, ids.ErrCatalogReplaced
 	}
 	if c.RoutineAuthority != nil {

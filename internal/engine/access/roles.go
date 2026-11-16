@@ -49,7 +49,7 @@ func (r *RoleRecord) SameAuthority(other *RoleRecord) bool {
 // owner. It is empty unless view belongs to owner and root belongs to the
 // principals domain.
 func RoleRead(owner *catalog.Owner, principals *authorization.Domain, view catalog.Read, root *RoleRecord) authorization.Read {
-	if owner == nil || view.Owner() != owner || view.State() == nil || root == nil {
+	if owner == nil || view.CatalogOwner() != owner || view.State() == nil || root == nil {
 		return authorization.Read{}
 	}
 	database, ok := view.Database(owner.DatabaseAddress())

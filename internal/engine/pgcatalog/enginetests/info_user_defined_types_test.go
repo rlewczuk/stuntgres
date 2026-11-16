@@ -26,7 +26,7 @@ func udtUnitInput(t *testing.T, f defaultUnitFixture, view catalog.Read, actor a
 	auth := dtpUnitAuthority(t, f, view)
 	auth.State.CurrentUser = actor
 	source := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.InfoUserDefinedTypesOID})
-	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, Owner: view.Owner(), Ref: view.Owner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "captured db"})}
+	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, CatalogOwner: view.CatalogOwner(), Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "captured db"})}
 }
 func udtUnitState(t *testing.T, f defaultUnitFixture) *catalog.State {
 	t.Helper()
@@ -210,7 +210,7 @@ func udtUnitPairedCapture(t *testing.T) {
 	}
 	f.e.Catalog.PublishLocked(next)
 	f.e.Mu.Lock()
-	captured, err := core.EngineOpenRelationSourceAndUnlock(f.e, scope, view.Owner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
+	captured, err := core.EngineOpenRelationSourceAndUnlock(f.e, scope, view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -256,7 +256,7 @@ func TestInfoUserDefinedTypesAuthority(t *testing.T) {
 	produce, _ := pgcatalog.ProducerFor(16234)
 	foreign := engine.New()
 	for _, mutate := range []func(*pgcatalog.Input){
-		func(in *pgcatalog.Input) { in.Owner = &foreign.Catalog.Owner }, func(in *pgcatalog.Input) { in.Roles = foreign.Roles() }, func(in *pgcatalog.Input) { in.Catalog = foreign.CatalogRead() }, func(in *pgcatalog.Input) { in.Ref.Epoch++ }, func(in *pgcatalog.Input) { copy := *in.Source; in.Source = &copy },
+		func(in *pgcatalog.Input) { in.CatalogOwner = &foreign.Catalog.Owner }, func(in *pgcatalog.Input) { in.Roles = foreign.Roles() }, func(in *pgcatalog.Input) { in.Catalog = foreign.CatalogRead() }, func(in *pgcatalog.Input) { in.Ref.Epoch++ }, func(in *pgcatalog.Input) { copy := *in.Source; in.Source = &copy },
 		func(in *pgcatalog.Input) {
 			r := core.CatalogRuntimeFieldsOf(in.Runtime)
 			r.Auth.RoleRecord = nil

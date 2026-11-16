@@ -9,7 +9,7 @@ func (b *Binder) decodeLiteralInput(text string, typ *sqltype.Descriptor, typmod
 	// unlock/decode/readmission seam before entering a dynamic input callback.
 	// A private snapshot constructor instead carries its explicit, already
 	// captured TypeIO authority; it never borrows a client session.
-	if owner := b.BindingCatalog().Owner(); owner != nil && owner.Sepgsql != nil && input.TypeIO == nil && sqltype.ContainsInstalledScalarIO(typ) {
+	if owner := b.BindingCatalog().CatalogOwner(); owner != nil && owner.Sepgsql != nil && input.TypeIO == nil && sqltype.ContainsInstalledScalarIO(typ) {
 		return b.Host.DecodeDomainLiteral(b.Ctx, b.Query.Auth, b.BindingCatalog(), typ, text, typmod, input)
 	}
 	if !sqltype.ContainsDomainConstraints(typ) && (!sqltype.ContainsISNInput(typ) || input.LockedDomainInput == nil) {

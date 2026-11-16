@@ -85,7 +85,7 @@ func TestTSParserDump(t *testing.T) {
 	// Current e membership does not replace an ordinary parser declaration or
 	// its dependency event with the extension event. The initialized parser
 	// remains an ALTER replay even when it also acquires lawful membership.
-	source.Catalog.Owner().Extensions = map[string]catalog.ExtensionImplementation{"fuzzystrmatch": extension.StockFuzzystrmatch, "uuid-ossp": extension.StockUUIDOssp}
+	source.Catalog.CatalogOwner().Extensions = map[string]catalog.ExtensionImplementation{"fuzzystrmatch": extension.StockFuzzystrmatch, "uuid-ossp": extension.StockUUIDOssp}
 	catalog.InstallBuiltinTypes(source.State, sqltype.Builtins(), source.Bootstrap)
 	recipe := replayCohort(t, source, 50000, "", true, false)
 	parent := *source.Catalog.MustExtension(recipe.Cohort)

@@ -103,7 +103,7 @@ func ConstraintProven(ctx context.Context, input sqltype.InputEnvironment, view 
 			}
 		} else {
 			slot := in.TargetSlots[parent.IndexForAttribute(key.Attribute)]
-			ref := view.Owner().Domain.Ref(view.Epoch(), relation.Address())
+			ref := view.CatalogOwner().Domain.Ref(view.Epoch(), relation.Address())
 			ref.Address.SubID = relation.Attributes[slot]
 			node = plan.ColumnExpr{Info: expr.Info{Usage: relation.Columns[slot].Usage, Property: expr.Properties{RowDependent: true}}, Origin: ref, Scope: 1, Frame: 1, Slot: slot}
 		}

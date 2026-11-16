@@ -40,7 +40,7 @@ func (b *Binder) bindSelectedHstoreConstruct(raw parser.FunctionExpr, selected s
 	}
 	info := b.Info(result.Usage(), raw.Pos, expr.Properties{Volatility: expr.Immutable})
 	info.RoutineReference = procedure
-	ref := view.Owner().Domain.Ref(view.Epoch(), procedure.Address())
+	ref := view.CatalogOwner().Domain.Ref(view.Epoch(), procedure.Address())
 	node := functions.HstoreConstruct{Info: info, Hstore: base.SQLType, Ref: ref, Member: uint8(member), Namespace: view.Get(procedure.Namespace()).Name(), Name: procedure.Name()}
 	if len(raw.Args) != node.Arity() || len(raw.ArgNames) != 0 || raw.Variadic || len(selected.Inputs) != node.Arity() {
 		return nil, b.functionSignatureError(raw)

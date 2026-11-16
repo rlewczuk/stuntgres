@@ -31,7 +31,7 @@ func TestInfoRoleUsageGrantsExclusions(t *testing.T) {
 	f.state.SetDescriptor(companion.Address(), companion)
 	in := f.input(t, f.state, f.f.reader)
 	in.Source = in.Catalog.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.InfoRoleUsageGrantsOID})
-	in.Ref = in.Owner.Domain.Ref(in.Catalog.Epoch(), in.Source.Address())
+	in.Ref = in.CatalogOwner.Domain.Ref(in.Catalog.Epoch(), in.Source.Address())
 	rows := roleUsageGrantsRows(t, in)
 	for _, name := range []string{composite.Name(), other.Name(), companion.Name(), "usage_privileges", "missing_usage_object"} {
 		if got := roleUsageGrantsBag(t, rows, name); len(got) != 0 {

@@ -145,7 +145,7 @@ func (p *DblinkProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 }
 func ValidateDblinkIdentity(v catalog.Read, p *catalog.Procedure, ref ids.ObjectRef) error {
 	current, ok := v.Procedure(ref.Address)
-	if v.Owner() == nil || !ok || p == nil || current != p || ref.Domain() != v.Owner().Domain || ref.Epoch != v.Epoch() || DblinkProviderOf(p) != StockDblink {
+	if v.CatalogOwner() == nil || !ok || p == nil || current != p || ref.Domain() != v.CatalogOwner().Domain || ref.Epoch != v.Epoch() || DblinkProviderOf(p) != StockDblink {
 		return fmt.Errorf("stuntgres: invalid stored dblink identity")
 	}
 	return StockDblink.ValidateProcedure(v, p)

@@ -26,7 +26,7 @@ func TestPGStatCheckpointerDemand(t *testing.T) {
 	e := engine.New()
 	view := e.CatalogRead()
 	d := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.StatCheckpointerOID})
-	ref := view.Owner().Domain.Ref(view.Epoch(), d.Address())
+	ref := view.CatalogOwner().Domain.Ref(view.Epoch(), d.Address())
 	boolean, _ := view.LookupType(sqltype.Bool)
 	root := &plan.FilterNode{Child: &plan.SourceNode{Ref: ref}, Predicate: plan.LiteralExpr{Info: expr.Info{Usage: boolean.Usage()}, Value: sqltype.Boolean(boolean, false)}}
 	leaf := exec.Leaf{Ref: ref, Relation: d, Table: &parser.TableReference{}}

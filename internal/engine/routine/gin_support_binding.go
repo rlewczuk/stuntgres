@@ -11,7 +11,7 @@ import (
 )
 
 func bindGinSupport(view catalog.Read, class, captured sqltype.IndexClass, fact *catalog.OperatorClass, family *catalog.OperatorFamily) (sqltype.IndexClass, error) {
-	if fact.Revision() == 0 || family.Revision() == 0 || view.Owner() == nil || view.Owner().Provider(ids.ProcedureClassID) == nil {
+	if fact.Revision() == 0 || family.Revision() == 0 || view.CatalogOwner() == nil || view.CatalogOwner().Provider(ids.ProcedureClassID) == nil {
 		return class, fmt.Errorf("stuntgres: unowned GIN provider capture")
 	}
 	if profile, ok := LookupGinProfile(fact.Family); ok {
@@ -62,7 +62,7 @@ func bindGinSupport(view catalog.Read, class, captured sqltype.IndexClass, fact 
 		if !ok || !scalar && catalog.ValidateGinSupport(proc) != nil {
 			return class, fmt.Errorf("stuntgres: unavailable GIN support capability")
 		}
-		if err := view.Owner().Provider(ids.ProcedureClassID).Validate(view, proc); err != nil {
+		if err := view.CatalogOwner().Provider(ids.ProcedureClassID).Validate(view, proc); err != nil {
 			return class, err
 		}
 		support := sqltype.IndexSupport{Class: uint32(fact.Address().ObjectID), Family: uint32(fact.Family), Member: uint32(member.Address().ObjectID), Routine: uint32(expected), Left: uint32(input), Right: uint32(input), Revision: uint64(member.Revision()), ClassRevision: uint64(fact.Revision()), FamilyRevision: uint64(family.Revision()), RoutineRevision: uint64(proc.Revision())}
@@ -84,7 +84,7 @@ func bindGinSupport(view catalog.Read, class, captured sqltype.IndexClass, fact 
 		if !ok || operatorFact.Left != left || operatorFact.Right != right || operatorFact.Result != 16 {
 			return class, fmt.Errorf("stuntgres: invalid GIN operator authority")
 		}
-		provider := view.Owner().Provider(ids.OperatorClassID)
+		provider := view.CatalogOwner().Provider(ids.OperatorClassID)
 		if provider == nil {
 			return class, fmt.Errorf("stuntgres: unavailable GIN operator provider")
 		}
@@ -95,7 +95,7 @@ func bindGinSupport(view catalog.Read, class, captured sqltype.IndexClass, fact 
 		if !ok {
 			return class, fmt.Errorf("stuntgres: unavailable GIN operator routine")
 		}
-		if err := view.Owner().Provider(ids.ProcedureClassID).Validate(view, procedure); err != nil {
+		if err := view.CatalogOwner().Provider(ids.ProcedureClassID).Validate(view, procedure); err != nil {
 			return class, err
 		}
 		search := sqltype.IndexSearch{Member: uint32(member.Address().ObjectID), Operator: uint32(operator), Routine: uint32(procedure.Address().ObjectID), MemberRevision: uint64(member.Revision()), OperatorRevision: uint64(operatorFact.Revision()), RoutineRevision: uint64(procedure.Revision())}
@@ -133,7 +133,7 @@ func bindGinProfile(view catalog.Read, class, captured sqltype.IndexClass, fact 
 			if !ok || catalog.ValidateGinSupport(proc) != nil {
 				return class, fmt.Errorf("stuntgres: unavailable GIN support capability")
 			}
-			if err := view.Owner().Provider(ids.ProcedureClassID).Validate(view, proc); err != nil {
+			if err := view.CatalogOwner().Provider(ids.ProcedureClassID).Validate(view, proc); err != nil {
 				return class, err
 			}
 			support = sqltype.IndexSupport{Class: uint32(fact.Address().ObjectID), Family: uint32(fact.Family), Member: uint32(member.Address().ObjectID), Routine: uint32(declared.Routine), Left: uint32(input), Right: uint32(input), Revision: uint64(member.Revision()), ClassRevision: uint64(fact.Revision()), FamilyRevision: uint64(family.Revision()), RoutineRevision: uint64(proc.Revision())}
@@ -156,7 +156,7 @@ func bindGinProfile(view catalog.Read, class, captured sqltype.IndexClass, fact 
 		}
 		class = class.WithSupport(int(slot), support)
 	}
-	provider := view.Owner().Provider(ids.OperatorClassID)
+	provider := view.CatalogOwner().Provider(ids.OperatorClassID)
 	if provider == nil {
 		return class, fmt.Errorf("stuntgres: unavailable GIN operator provider")
 	}
@@ -175,7 +175,7 @@ func bindGinProfile(view catalog.Read, class, captured sqltype.IndexClass, fact 
 		}
 		search := sqltype.IndexSearch{Member: uint32(member.Address().ObjectID), Operator: uint32(strategy.Operator), MemberRevision: uint64(member.Revision()), OperatorRevision: uint64(operatorFact.Revision())}
 		if procedure, ok := view.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: operatorFact.Function}); ok {
-			if err := view.Owner().Provider(ids.ProcedureClassID).Validate(view, procedure); err != nil {
+			if err := view.CatalogOwner().Provider(ids.ProcedureClassID).Validate(view, procedure); err != nil {
 				return class, err
 			}
 			search.Routine = uint32(operatorFact.Function)

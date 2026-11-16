@@ -38,7 +38,7 @@ func (m *ViewQueryRemapper) ordering(old plan.SortKey, target sqltype.Usage) (sq
 	if m.referencesOnly {
 		return old.Comparison, old.Ordering, nil
 	}
-	if m.Catalog.Owner() == nil {
+	if m.Catalog.CatalogOwner() == nil {
 		return sqltype.Comparison{}, nil, fmt.Errorf("stuntgres: missing ordering destination authority")
 	}
 	mapped := old.Ordering.References()
@@ -49,7 +49,7 @@ func (m *ViewQueryRemapper) ordering(old plan.SortKey, target sqltype.Usage) (sq
 		if m.addressMapper != nil {
 			ref.Address = m.addressMapper(mapped[i].Address)
 		}
-		if ref.Domain() != m.Catalog.Owner().Domain || ref.Epoch != m.Catalog.Epoch() || ref.Address.ClassID != mapped[i].Address.ClassID || ref.Address.ObjectID == 0 || ref.Address.SubID != 0 {
+		if ref.Domain() != m.Catalog.CatalogOwner().Domain || ref.Epoch != m.Catalog.Epoch() || ref.Address.ClassID != mapped[i].Address.ClassID || ref.Address.ObjectID == 0 || ref.Address.SubID != 0 {
 			return sqltype.Comparison{}, nil, fmt.Errorf("stuntgres: invalid mapped ordering reference")
 		}
 		mapped[i] = ref

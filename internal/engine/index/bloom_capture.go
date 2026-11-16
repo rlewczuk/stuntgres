@@ -84,7 +84,7 @@ func CaptureBloomIndexesLocked(in HashCapture, leaf exec.Leaf, source *exec.Sour
 			if physical != catalog.BloomMethod {
 				return ids.ErrCatalogReplaced
 			}
-		} else if owner := data.Catalog.Owner(); owner != nil && owner.Sepgsql != nil {
+		} else if owner := data.Catalog.CatalogOwner(); owner != nil && owner.Sepgsql != nil {
 			return fmt.Errorf("stuntgres: missing captured index method factory")
 		}
 		source.BloomIndexes = append(source.BloomIndexes, exec.CapturedBloomIndex{

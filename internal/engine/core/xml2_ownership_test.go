@@ -54,7 +54,7 @@ func TestXML2PreparedOwnership(t *testing.T) {
 	body, source := definition.Body, definition.Source
 	view := e.CatalogRead()
 	ext := view.MustExtension(view.NameAddress(ids.NameKey{ClassID: ids.ExtensionClassID, Name: "xml2"}))
-	if definition.Description.CatalogOwner != view.Owner() || definition.Description.CatalogEpoch != view.Epoch() || definition.Description.PlanOwner != s.SessionToken || analysis.Domain != view.Domain() || analysis.Epoch != view.Epoch() || owner.Current().Generation != 0 || len(owner.Current().Entries) != 0 {
+	if definition.Description.CatalogOwner != view.CatalogOwner() || definition.Description.CatalogEpoch != view.Epoch() || definition.Description.PlanOwner != s.SessionToken || analysis.Domain != view.Domain() || analysis.Epoch != view.Epoch() || owner.Current().Generation != 0 || len(owner.Current().Entries) != 0 {
 		t.Fatal("prepare owner/generation or premature folding")
 	}
 	var procedures [9]*catalog.Procedure
@@ -672,7 +672,7 @@ func TestXML2ConfigurationPublication(t *testing.T) {
 					if current == old || current.Revision() <= old.Revision() || !stored.ScalarRelationSuccessor(target, old, current) {
 						t.Fatal("configuration consumer lost checked successor chain", old.Name())
 					}
-					if err := target.Owner().Provider(ids.RelationClassID).Validate(target, current); err != nil {
+					if err := target.CatalogOwner().Provider(ids.RelationClassID).Validate(target, current); err != nil {
 						t.Fatal("published consumer invalid", old.Name(), err)
 					}
 					found := false

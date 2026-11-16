@@ -262,7 +262,7 @@ func TestAggregateCombineSignatures(t *testing.T) {
 	bad.Result = 25
 	state := catalog.CloneState(read.State())
 	state.SetDescriptor(bad.Address(), &bad)
-	if routine.ValidateAggregateDefinition(catalog.NewRead(read.Owner(), state), internal) == nil {
+	if routine.ValidateAggregateDefinition(catalog.NewRead(read.CatalogOwner(), state), internal) == nil {
 		t.Fatal("wrong deserializer return accepted")
 	}
 	// The actual partial-stage admission must demand combine EXECUTE before

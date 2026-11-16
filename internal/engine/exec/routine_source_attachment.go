@@ -24,12 +24,12 @@ func (b routineSourceBinding) current(owner RoutineInitialization, source *Sourc
 	}
 	a := b.authority
 	read := a.RoutineCatalog
-	if a.Host == nil || !a.RoutineInitialization.Active() || read.Owner() == nil {
+	if a.Host == nil || !a.RoutineInitialization.Active() || read.CatalogOwner() == nil {
 		return RoutineInitialization{}, catalog.Read{}, fmt.Errorf("stuntgres: detached routine source attachment")
 	}
 	if a.RoutineInitialization.domain != b.owner.domain || a.RoutineInitialization.epoch != b.owner.epoch ||
 		a.RoutineInitialization.session != b.owner.session || a.RoutineInitialization.transaction != b.owner.transaction ||
-		read.Owner() != b.catalog.Owner() || read.Domain() != b.owner.domain || read.Epoch() != b.owner.epoch {
+		read.CatalogOwner() != b.catalog.CatalogOwner() || read.Domain() != b.owner.domain || read.Epoch() != b.owner.epoch {
 		return RoutineInitialization{}, catalog.Read{}, ids.ErrCatalogReplaced
 	}
 	return a.RoutineInitialization, read, nil
@@ -78,7 +78,7 @@ func (c *Context) refreshRoutineSource() error {
 	if err != nil {
 		return err
 	}
-	if read.Owner() != c.Catalog.Owner() || read.Domain() != c.Catalog.Domain() || read.Epoch() != c.Catalog.Epoch() {
+	if read.CatalogOwner() != c.Catalog.CatalogOwner() || read.Domain() != c.Catalog.Domain() || read.Epoch() != c.Catalog.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
 	c.RoutineInitialization, b.owner = owner, owner
@@ -96,7 +96,7 @@ func (s *State) AttachRoutineInitialization(owner RoutineInitialization, read ca
 		s.RoutineInitialization.Active() || s.Source.Authority.RoutineInitialization.Active() || s.routineSource.authority != nil {
 		return fmt.Errorf("stuntgres: invalid routine source attachment boundary")
 	}
-	if read.Owner() != nil && read.Owner().Sepgsql != nil &&
+	if read.CatalogOwner() != nil && read.CatalogOwner().Sepgsql != nil &&
 		(!owner.Active() || owner.domain != read.Domain() || owner.epoch != read.Epoch()) {
 		return ids.ErrCatalogReplaced
 	}

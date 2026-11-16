@@ -45,7 +45,7 @@ func TestIsnProviderDeclarations(t *testing.T) {
 	counts := map[ids.OID]int{}
 	for slot, address := range ext.Installation.Members {
 		counts[address.ClassID]++
-		if err := v.Owner().Provider(address.ClassID).Validate(v, v.Get(address)); err != nil {
+		if err := v.CatalogOwner().Provider(address.ClassID).Validate(v, v.Get(address)); err != nil {
 			t.Fatal(slot, err)
 		}
 		if proc, ok := v.Procedure(address); ok {
@@ -67,7 +67,7 @@ func TestIsnProviderDeclarations(t *testing.T) {
 			t.Fatal(class, counts[class], want)
 		}
 	}
-	metadata, err := extension.OwnerMetadata(v, e.RoleStore.PublishedRead(v.Owner(), v), ext)
+	metadata, err := extension.OwnerMetadata(v, e.RoleStore.PublishedRead(v.CatalogOwner(), v), ext)
 	if err != nil || metadata == "" {
 		t.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func TestIsnOrderingAuthority(t *testing.T) {
 			t.Fatal("four retained revisions", s)
 		}
 		for i, address := range [...]ids.ObjectAddress{class.Address(), family.Address(), member.Address(), proc.Address()} {
-			if capture.References()[i] != v.Owner().Domain.Ref(v.Epoch(), address) {
+			if capture.References()[i] != v.CatalogOwner().Domain.Ref(v.Epoch(), address) {
 				t.Fatal("lost exact retained ordering reference", role, i)
 			}
 		}

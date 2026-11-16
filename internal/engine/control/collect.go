@@ -243,7 +243,7 @@ func collectDatabaseDump(context.Context, *dumpCollection, ids.ObjectAddress, ca
 }
 
 func collectParameterDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddress, d catalog.Descriptor) error {
-	provider := c.Catalog.Owner().Provider(ids.ParameterClassID)
+	provider := c.Catalog.CatalogOwner().Provider(ids.ParameterClassID)
 	if provider == nil {
 		return fmt.Errorf("stuntgres: missing parameter catalog provider")
 	}
@@ -522,7 +522,7 @@ func collectNamespaceDump(_ context.Context, c *dumpCollection, a ids.ObjectAddr
 			return err
 		}
 		_, configured := c.source.Foreign.NamespaceName(a)
-		for _, runtime := range c.Catalog.Owner().HostRuntimes {
+		for _, runtime := range c.Catalog.CatalogOwner().HostRuntimes {
 			configured = configured || runtime.ConfiguredNamespace(ns.Name())
 		}
 		c.Schemas = append(c.Schemas, Schema{Name: ns.Name(), Owner: role.Name, Configured: configured})

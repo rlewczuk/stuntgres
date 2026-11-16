@@ -47,7 +47,7 @@ func newCCUUnitFixture(t *testing.T) ccuUnitFixture {
 	column := func(attribute int32) expr.Expr {
 		address := parent.Address()
 		address.SubID = attribute
-		return plan.ColumnExpr{Info: expr.Info{Usage: integer.Usage(), Property: expr.Properties{RowDependent: true}}, Origin: view.Owner().Domain.Ref(view.Epoch(), address)}
+		return plan.ColumnExpr{Info: expr.Info{Usage: integer.Usage(), Property: expr.Properties{RowDependent: true}}, Origin: view.CatalogOwner().Domain.Ref(view.Epoch(), address)}
 	}
 	isNotNull := func(attribute int32) expr.Expr {
 		return plan.NullTestExpr{Info: expr.Info{Usage: boolean.Usage()}, Child: column(attribute), Not: true}
@@ -73,7 +73,7 @@ func (f ccuUnitFixture) input(t *testing.T, state *catalog.State, actor authoriz
 	auth := dtpUnitAuthority(t, f.f, view)
 	auth.State.CurrentUser = actor
 	source := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.ConstraintColumnUsageOID})
-	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, Owner: view.Owner(), Ref: view.Owner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "unit_database"})}
+	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, CatalogOwner: view.CatalogOwner(), Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "unit_database"})}
 }
 
 func ccuUnitRows(t *testing.T, in pgcatalog.Input) [][]sqltype.Value {
@@ -234,7 +234,7 @@ func TestInfoConstraintColumnUsageCapture(t *testing.T) {
 	}
 	// Peer TEMP is deliberately included for an enabled target owner.
 	temporary := catalog.CloneState(f.state)
-	ns := &catalog.Namespace{ObjectAddress: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: 20510}, ObjectName: "pg_temp_ccu_unit", ObjectRevision: 1, Owner: f.f.owner, Temporary: in.Owner.Domain.Session(100)}
+	ns := &catalog.Namespace{ObjectAddress: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: 20510}, ObjectName: "pg_temp_ccu_unit", ObjectRevision: 1, Owner: f.f.owner, Temporary: in.CatalogOwner.Domain.Session(100)}
 	temporary.SetDescriptor(ns.Address(), ns)
 	tempParent := *f.parent
 	tempParent.ObjectNamespace = ns.Address()
@@ -263,7 +263,7 @@ func TestInfoConstraintColumnUsageCapture(t *testing.T) {
 	}
 	produce, _ := pgcatalog.ProducerFor(pgcatalog.ConstraintColumnUsageOID)
 	for _, mutate := range []func(*pgcatalog.Input){
-		func(in *pgcatalog.Input) { in.Owner = &engine.New().Catalog.Owner },
+		func(in *pgcatalog.Input) { in.CatalogOwner = &engine.New().Catalog.Owner },
 		func(in *pgcatalog.Input) { in.Roles = engine.New().Roles() },
 		func(in *pgcatalog.Input) { in.Ref.Epoch++ },
 		func(in *pgcatalog.Input) { in.Ref.Address.SubID = 1 },
@@ -301,7 +301,7 @@ func TestInfoConstraintColumnUsageCapture(t *testing.T) {
 			parent := *f.parent
 			address := parent.Address()
 			address.SubID = 2
-			parent.Constraints.Check = []catalog.CheckConstraint{{Name: "broken", Expression: plan.ColumnExpr{Info: expr.Info{Usage: parent.Columns[0].Usage}, Origin: in.Owner.Domain.Ref(in.Ref.Epoch, address)}}}
+			parent.Constraints.Check = []catalog.CheckConstraint{{Name: "broken", Expression: plan.ColumnExpr{Info: expr.Info{Usage: parent.Columns[0].Usage}, Origin: in.CatalogOwner.Domain.Ref(in.Ref.Epoch, address)}}}
 			state.SetDescriptor(parent.Address(), &parent)
 		}
 		if rows, err := produce(f.input(t, state, f.f.owner)); rows != nil || err == nil {

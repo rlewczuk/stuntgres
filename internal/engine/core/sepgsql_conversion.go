@@ -55,7 +55,7 @@ func selectedConversionHandler(view catalog.Read, selected conversionDefault) (s
 		return sqltype.EncodingConversionHandler{}, nil
 	}
 	handler := selected.procedure.Conversion
-	if view.Owner() == nil || view.Owner().Sepgsql == nil {
+	if view.CatalogOwner() == nil || view.CatalogOwner().Sepgsql == nil {
 		return handler, nil
 	}
 	callback, err := catalog.CaptureEncodingConversion(view, selected.conversion, selected.procedure)

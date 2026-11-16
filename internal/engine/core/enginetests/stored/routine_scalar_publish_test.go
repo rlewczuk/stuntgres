@@ -115,7 +115,7 @@ func TestRoutineStoredReplacementPublication(t *testing.T) {
 		routinePublicationReceiptNegatives(t, input, candidate)
 	}
 	for _, descriptor := range changed {
-		if err := view.Owner().Provider(descriptor.Address().ClassID).Validate(view, descriptor); err != nil {
+		if err := view.CatalogOwner().Provider(descriptor.Address().ClassID).Validate(view, descriptor); err != nil {
 			t.Fatal("completed provider", err)
 		}
 		found := false
@@ -123,7 +123,7 @@ func TestRoutineStoredReplacementPublication(t *testing.T) {
 			plan.WalkExpression(node, func(node expr.Expr) {
 				if call, ok := node.(plan.SQLRoutineExpr); ok && call.Ref.Address == before.Address() {
 					found = true
-					if call.Procedure != after || call.RoutineReference != after || call.Ref.Domain() != source.Owner().Domain || call.Ref.Epoch != source.Epoch() || call.ValidateStoredProvider() != nil {
+					if call.Procedure != after || call.RoutineReference != after || call.Ref.Domain() != source.CatalogOwner().Domain || call.Ref.Epoch != source.Epoch() || call.ValidateStoredProvider() != nil {
 						t.Fatal("publication split callable/ref/provider/usage authority")
 					}
 				}
@@ -226,7 +226,7 @@ func TestRoutineStoredReplacementPublication(t *testing.T) {
 				}
 				switch kind {
 				case "foreign-call":
-					call.Ref = foreign.Owner().Domain.Ref(call.Ref.Epoch, call.Ref.Address)
+					call.Ref = foreign.CatalogOwner().Domain.Ref(call.Ref.Epoch, call.Ref.Address)
 				case "stale-call":
 					call.Ref.Epoch++
 				case "missing-dependency":

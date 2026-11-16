@@ -159,7 +159,7 @@ func TestPGStatXactAllTablesSourceSelection(t *testing.T) {
 			runtime := core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: auth, Settings: sess.Settings})
 			wrapped := &xactSelectionRuntime{Runtime: runtime, seen: make(map[ids.ObjectAddress]int)}
 			a := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.StatXactAllTablesOID}
-			in := pgcatalog.Input{Context: context.Background(), Catalog: read, Roles: auth.Roles, Owner: &e.Catalog.Owner, Ref: e.Catalog.Domain.Ref(read.Epoch(), a), Source: read.MustRelation(a), Runtime: wrapped}
+			in := pgcatalog.Input{Context: context.Background(), Catalog: read, Roles: auth.Roles, CatalogOwner: &e.Catalog.Owner, Ref: e.Catalog.Domain.Ref(read.Epoch(), a), Source: read.MustRelation(a), Runtime: wrapped}
 			in.Keep = pgcatalog.Keep{Column: column, Test: func(v sqltype.Value) bool {
 				if column == 0 {
 					n, _ := v.OID()
@@ -220,7 +220,7 @@ func TestPGStatXactAllTablesSourceSelection(t *testing.T) {
 				t.Fatal("canceled producer retained partial rows", len(partial), err)
 			}
 			in.Context = context.Background()
-			in.Owner = nil
+			in.CatalogOwner = nil
 			if partial, err := produce(in); err == nil || partial != nil {
 				t.Fatal("invalid capture accepted")
 			}

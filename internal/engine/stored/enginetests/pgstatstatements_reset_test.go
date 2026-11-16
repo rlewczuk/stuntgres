@@ -191,7 +191,7 @@ func TestPgStatStatementsResetStored(t *testing.T) {
 			if next, exists := mapping[address]; exists {
 				address = next
 			}
-			return tv.Owner().Domain.Ref(tv.Epoch(), address)
+			return tv.CatalogOwner().Domain.Ref(tv.Epoch(), address)
 		}
 		types := func(old *sqltype.Descriptor) *sqltype.Descriptor {
 			if old == nil {
@@ -201,10 +201,10 @@ func TestPgStatStatementsResetStored(t *testing.T) {
 			return next
 		}
 		principal := func(old authorization.PrincipalRef) (authorization.PrincipalRef, error) {
-			if old != (authorization.PrincipalRef{}) && old != view.Owner().Principals.Principal(old.ID()) {
+			if old != (authorization.PrincipalRef{}) && old != view.CatalogOwner().Principals.Principal(old.ID()) {
 				return authorization.PrincipalRef{}, fmt.Errorf("foreign source principal")
 			}
-			return tv.Owner().Principals.Principal(old.ID()), nil
+			return tv.CatalogOwner().Principals.Principal(old.ID()), nil
 		}
 		principals := catalog.NewProcedureRemapper(catalog.PrincipalRemap{Principal: principal, SeededOwner: func(old authorization.PrincipalRef, _ bool) (authorization.PrincipalRef, error) {
 			return principal(old)

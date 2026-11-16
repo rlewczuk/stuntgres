@@ -213,7 +213,7 @@ func TestPgcryptoArmorAcceptedOwner(t *testing.T) {
 		return binding
 	}
 	view := e.CatalogRead()
-	if definition.Description.CatalogOwner != view.Owner() || definition.Description.CatalogEpoch != view.Epoch() || definition.Description.PlanOwner != s.SessionToken || analysis.Domain != e.Catalog.Domain || analysis.Epoch != view.Epoch() || source != "SELECT armor('test'::bytea) AS value" {
+	if definition.Description.CatalogOwner != view.CatalogOwner() || definition.Description.CatalogEpoch != view.Epoch() || definition.Description.PlanOwner != s.SessionToken || analysis.Domain != e.Catalog.Domain || analysis.Epoch != view.Epoch() || source != "SELECT armor('test'::bytea) AS value" {
 		t.Fatal("definition lost its actual source or catalog/session incarnation")
 	}
 	installed := view.MustExtension(view.NameAddress(ids.NameKey{ClassID: ids.ExtensionClassID, Name: "pgcrypto"}))
@@ -356,7 +356,7 @@ func TestPgcryptoArmorAcceptedOwner(t *testing.T) {
 		if input.Info != originalInput.Info || !sqltype.SameDatum(input.Value, originalInput.Value) || rebuiltInput.Info != originalInput.Info || !sqltype.SameDatum(rebuiltInput.Value, originalInput.Value) || original.Args[0] != children[0] || rebuiltCall.Args[0] != children[0] {
 			t.Fatal("preflight or publication mutated retained original/rebuilt recipe")
 		}
-		if definition.Body != body || definition.Source != source || definition.Description.CatalogOwner != view.Owner() || definition.Description.CatalogEpoch != view.Epoch() || definition.Description.Analysis != analysis || &analysis.Dependencies[0] != &dependencies[0] || analysis.FoldCallables[routine.Address()] != routine {
+		if definition.Body != body || definition.Source != source || definition.Description.CatalogOwner != view.CatalogOwner() || definition.Description.CatalogEpoch != view.Epoch() || definition.Description.Analysis != analysis || &analysis.Dependencies[0] != &dependencies[0] || analysis.FoldCallables[routine.Address()] != routine {
 			t.Fatal("binding replaced retained immutable definition analysis")
 		}
 	}

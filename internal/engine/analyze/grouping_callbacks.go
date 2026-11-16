@@ -12,7 +12,7 @@ import (
 // Capture only callbacks whose kernels Grouping actually executes. Cube's
 // dimension fingerprint has no PostgreSQL hash procedure and gets no callback.
 func (b *Binder) captureGroupingCallbacks(group sqltype.Grouping, usage sqltype.Usage, source expr.Info) (sqltype.Grouping, error) {
-	if owner := b.BindingCatalog().Owner(); owner == nil || owner.Sepgsql == nil {
+	if owner := b.BindingCatalog().CatalogOwner(); owner == nil || owner.Sepgsql == nil {
 		return group, nil
 	}
 	if element, ok := group.ElementGrouping(); ok {

@@ -66,7 +66,7 @@ func (r *catalogRuntime) ReferencePath() ([]ids.ObjectAddress, error) {
 func (r *catalogRuntime) RestrictedRelations() settings.RestrictedRelationKinds {
 	return r.auth.RestrictedRelations()
 }
-func (r *catalogRuntime) EngineOwner() *catalog.Owner {
+func (r *catalogRuntime) CatalogOwner() *catalog.Owner {
 	if r.engine == nil {
 		return nil
 	}

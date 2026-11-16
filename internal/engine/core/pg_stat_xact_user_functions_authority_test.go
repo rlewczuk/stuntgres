@@ -27,7 +27,7 @@ func TestPGStatXactUserFunctionsAuthority(t *testing.T) {
 		e := engine.New()
 		read := e.CatalogRead()
 		d := read.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.StatXactUserFunctionsOID})
-		ref := read.Owner().Domain.Ref(read.Epoch(), d.Address())
+		ref := read.CatalogOwner().Domain.Ref(read.Epoch(), d.Address())
 		boolean, _ := read.LookupType(sqltype.Bool)
 		literal := plan.LiteralExpr{Info: expr.Info{Usage: boolean.Usage()}, Value: sqltype.Boolean(boolean, false)}
 		scan := &plan.SourceNode{Ref: ref}

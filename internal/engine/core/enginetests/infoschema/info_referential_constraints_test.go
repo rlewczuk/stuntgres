@@ -45,7 +45,7 @@ func (f ircUnitFixture) input(t *testing.T, state *catalog.State, actor authoriz
 	auth := dtpUnitAuthority(t, f.f, view)
 	auth.State.CurrentUser = actor
 	source := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.InfoReferentialConstraintsOID})
-	return pgcatalog.Input{Context: t.Context(), Owner: view.Owner(), Catalog: view, Roles: auth.Roles, Source: source, Ref: view.Owner().Domain.Ref(view.Epoch(), source.Address()), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "captured_database"})}
+	return pgcatalog.Input{Context: t.Context(), CatalogOwner: view.CatalogOwner(), Catalog: view, Roles: auth.Roles, Source: source, Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "captured_database"})}
 }
 func ircUnitBag(t *testing.T, rows [][]sqltype.Value) map[[9]string]int {
 	t.Helper()
@@ -132,7 +132,7 @@ func TestInfoReferentialConstraintsCapture(t *testing.T) {
 	}
 	produce, _ := pgcatalog.ProducerFor(pgcatalog.InfoReferentialConstraintsOID)
 	for _, mutate := range []func(*pgcatalog.Input){
-		func(in *pgcatalog.Input) { in.Owner = &engine.New().Catalog.Owner },
+		func(in *pgcatalog.Input) { in.CatalogOwner = &engine.New().Catalog.Owner },
 		func(in *pgcatalog.Input) { in.Catalog = engine.New().CatalogRead() },
 		func(in *pgcatalog.Input) {
 			in.Roles = engine.New().RoleStore.Published.Root.Read(authorization.PrincipalRef{})
@@ -239,7 +239,7 @@ func TestInfoReferentialConstraintsCapture(t *testing.T) {
 		setFixtureEdges(roles, edges)
 		f.f.e.RoleStore.PublishLocked(roles)
 		f.f.e.Mu.Lock()
-		captured, err := core.EngineOpenRelationSourceAndUnlock(f.f.e, scope, view.Owner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
+		captured, err := core.EngineOpenRelationSourceAndUnlock(f.f.e, scope, view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), source.Owner, plan.RowMark{}, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

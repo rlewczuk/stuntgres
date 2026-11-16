@@ -30,7 +30,7 @@ func captureInfoUserMappingOptions(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, InfoUserMappingOptionsOID); err != nil {
 		return nil, err
 	}
-	if in.Owner == nil || in.Owner != in.Catalog.Owner() || in.Source == nil || !in.Source.VirtualView || len(in.Source.Columns) != len(infoUserMappingOptionsColumns) || len(in.Source.Attributes) != len(infoUserMappingOptionsColumns) {
+	if in.CatalogOwner == nil || in.CatalogOwner != in.Catalog.CatalogOwner() || in.Source == nil || !in.Source.VirtualView || len(in.Source.Columns) != len(infoUserMappingOptionsColumns) || len(in.Source.Attributes) != len(infoUserMappingOptionsColumns) {
 		return nil, fmt.Errorf("stuntgres: invalid user_mapping_options source")
 	}
 	for i, spec := range infoUserMappingOptionsColumns {

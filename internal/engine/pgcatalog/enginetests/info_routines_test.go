@@ -23,7 +23,7 @@ func routinesUnitInput(t *testing.T, f defaultUnitFixture, state *catalog.State,
 	auth := dtpUnitAuthority(t, f, view)
 	auth.State.CurrentUser = actor
 	source := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.InfoRoutinesOID})
-	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, Owner: view.Owner(), Ref: view.Owner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "captured_database"}), TypeNamePath: []ids.ObjectAddress{{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}}}
+	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, CatalogOwner: view.CatalogOwner(), Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "captured_database"}), TypeNamePath: []ids.ObjectAddress{{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}}}
 }
 
 func TestInfoRoutinesProducer(t *testing.T) {
@@ -128,7 +128,7 @@ func TestInfoRoutinesCapture(t *testing.T) {
 	produce, _ := pgcatalog.ProducerFor(pgcatalog.InfoRoutinesOID)
 	foreign := engine.New()
 	for _, mutate := range []func(*pgcatalog.Input){
-		func(in *pgcatalog.Input) { in.Owner = &foreign.Catalog.Owner },
+		func(in *pgcatalog.Input) { in.CatalogOwner = &foreign.Catalog.Owner },
 		func(in *pgcatalog.Input) { in.Catalog = foreign.CatalogRead() },
 		func(in *pgcatalog.Input) { in.Roles = foreign.Roles() },
 		func(in *pgcatalog.Input) { in.Ref.Epoch++ },
@@ -144,7 +144,7 @@ func TestInfoRoutinesCapture(t *testing.T) {
 		},
 		func(in *pgcatalog.Input) {
 			a := core.CatalogRuntimeFieldsOf(in.Runtime)
-			a.Auth.State.CurrentUser = old.Owner.Principals.Principal(99999)
+			a.Auth.State.CurrentUser = old.CatalogOwner.Principals.Principal(99999)
 			in.Runtime = core.NewCatalogRuntime(a)
 		},
 	} {

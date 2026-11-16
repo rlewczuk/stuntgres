@@ -40,7 +40,7 @@ func (f usagePrivilegesFixture) input(t *testing.T, state *catalog.State, actor 
 	auth := dtpUnitAuthority(t, f.f, view)
 	auth.State.CurrentUser = actor
 	source := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.InfoUsagePrivilegesOID})
-	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, Owner: view.Owner(), Ref: view.Owner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "unit_database"})}
+	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, CatalogOwner: view.CatalogOwner(), Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "unit_database"})}
 }
 func usagePrivilegesRows(t *testing.T, in pgcatalog.Input) [][]sqltype.Value {
 	t.Helper()
@@ -135,7 +135,7 @@ func TestInfoUsagePrivilegesProjection(t *testing.T) {
 			in := f.input(t, f.state, actor)
 			newBag := usagePrivilegesBag(t, usagePrivilegesRows(t, in), "ug_unit")
 			in.Source = in.Catalog.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.InfoRoleUsageGrantsOID})
-			in.Ref = in.Owner.Domain.Ref(in.Catalog.Epoch(), in.Source.Address())
+			in.Ref = in.CatalogOwner.Domain.Ref(in.Catalog.Epoch(), in.Source.Address())
 			oldBag := roleUsageGrantsBag(t, roleUsageGrantsRows(t, in), "ug_unit")
 			if actor == f.f.reader {
 				if !reflect.DeepEqual(newBag, map[[8]string]int{public: 1}) || len(oldBag) != 0 {

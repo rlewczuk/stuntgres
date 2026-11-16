@@ -29,11 +29,11 @@ func CapturePrefix(view *visibility.View, ref ids.ObjectRef) (*Source, error) {
 		return nil, errors.New("stuntgres: visibility view is released")
 	}
 	data := pin.Data()
-	if data.Catalog.Owner() == nil {
+	if data.Catalog.CatalogOwner() == nil {
 		pin.Release()
 		return nil, errors.New("stuntgres: invalid visibility catalog")
 	}
-	if _, ok := data.Committed[ref.Address]; !ok || ref.Domain() != data.Catalog.Owner().Domain || ref.Epoch != data.Catalog.Epoch() {
+	if _, ok := data.Committed[ref.Address]; !ok || ref.Domain() != data.Catalog.CatalogOwner().Domain || ref.Epoch != data.Catalog.Epoch() {
 		pin.Release()
 		return nil, errors.New("stuntgres: invalid visibility target")
 	}

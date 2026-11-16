@@ -28,8 +28,8 @@ func TestInsertUsernameScalarEpochBridge(t *testing.T) {
 	consumer := before.MustRelation(before.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: namespace.Address(), Name: "iu_bridge_consumer"}))
 	trigger, _ := before.LookupType(2279)
 	n := plan.InsertUsernameExpr{
-		Info: expr.Info{Usage: trigger.Usage(), Property: expr.Properties{Volatility: expr.Volatile}, RoutineReference: provider},
-		Ref: before.Owner().Domain.Ref(before.Epoch(), provider.Address()),
+		Info:      expr.Info{Usage: trigger.Usage(), Property: expr.Properties{Volatility: expr.Volatile}, RoutineReference: provider},
+		Ref:       before.CatalogOwner().Domain.Ref(before.Epoch(), provider.Address()),
 		Namespace: namespace.Name(),
 	}
 	// Advance an isolated catalog generation while retaining the authentic
@@ -44,7 +44,9 @@ func TestInsertUsernameScalarEpochBridge(t *testing.T) {
 	e.Mu.Lock()
 	auth, err := e.AuthorizationLocked(op)
 	e.Mu.Unlock()
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	current := auth.Catalog
 	if current.Epoch() <= n.Ref.Epoch || current.Get(consumer.Address()) != consumer || current.Get(provider.Address()) != provider {
 		t.Fatal("fixture did not retain genuine objects across catalog generations")

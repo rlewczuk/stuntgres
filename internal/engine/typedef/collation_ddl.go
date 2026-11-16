@@ -239,7 +239,7 @@ func StagePreparedCollationLocked(h StageHost, auth ddl.Authority, plan *Collati
 	if err != nil {
 		return err
 	}
-	if err = view.CheckCreate(auth, view.Owner.Domain.Ref(view.Catalog.Epoch(), ns.Address())); err != nil {
+	if err = view.CheckCreate(auth, view.CatalogOwner.Domain.Ref(view.Catalog.Epoch(), ns.Address())); err != nil {
 		denied, ok := err.(*sqlstate.Error)
 		if !trusted || !ok || denied.Code != "42501" {
 			return err
@@ -328,7 +328,7 @@ func StageAlterCollationLocked(h StageHost, auth ddl.Authority, s *parser.AlterC
 		ddl.Notice(h, "00000", fmt.Sprintf("changing version from %s to %s", *d.Version, *actual))
 		next.Version = actual
 	case parser.AlterCollationActionRename:
-		if err = view.CheckCreate(auth, view.Owner.Domain.Ref(ref.Epoch, d.Namespace())); err != nil {
+		if err = view.CheckCreate(auth, view.CatalogOwner.Domain.Ref(ref.Epoch, d.Namespace())); err != nil {
 			return err
 		}
 		next.ObjectName = s.Target.Text

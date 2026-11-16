@@ -106,5 +106,5 @@ func ruleUnitCatalog(t *testing.T) (*core.Engine, core.AuthorizationView, *catal
 	next.SetDescriptor(src.Address(), src)
 	next.SetDescriptor(sink.Address(), sink)
 	e.Catalog.PublishLocked(next)
-	return e, e.AuthorityView(access.View{Owner: &e.Catalog.Owner, Catalog: e.Catalog.Read(next)}), src, sink
+	return e, e.AuthorityView(access.View{CatalogOwner: &e.Catalog.Owner, Catalog: e.Catalog.Read(next)}), src, sink
 }

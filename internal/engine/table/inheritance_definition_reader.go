@@ -124,7 +124,7 @@ func (r *InheritanceDefinitionReader) AppendDelta(delta DefinitionDelta) {
 	r.effects = &inheritanceDefinitionEffect{previous: r.effects, delta: delta}
 }
 func (r InheritanceDefinitionReader) Validate(view catalog.Read) error {
-	if view.Owner() != r.Base.Owner() || view.Epoch() != r.Base.Epoch() {
+	if view.CatalogOwner() != r.Base.CatalogOwner() || view.Epoch() != r.Base.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
 	if r.Observations == nil {

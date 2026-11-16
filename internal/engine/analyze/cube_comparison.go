@@ -59,7 +59,7 @@ func (b *Binder) bindSelectedCubeComparison(raw parser.FunctionExpr, selected sq
 	result := b.Type(sqltype.ID(p.Result))
 	info := b.Info(result.Usage(), raw.Pos, properties)
 	info.RoutineReference = p
-	ref := view.Owner().Domain.Ref(view.Epoch(), p.Address())
+	ref := view.CatalogOwner().Domain.Ref(view.Epoch(), p.Address())
 	b.dependency(ref, p.Revision())
 	comparison, err := sqltype.BindComparison(args[0].ResultUsage().Type, args[1].ResultUsage().Type, sqltype.CollationRef{}, false)
 	if err != nil {
@@ -111,7 +111,7 @@ func (b *Binder) installedOrdering(usage sqltype.Usage, retain bool) (sqltype.Co
 		if d == nil {
 			return sqltype.Comparison{}, nil, fmt.Errorf("stuntgres: missing installed ordering dependency")
 		}
-		b.dependency(view.Owner().Domain.Ref(view.Epoch(), address), d.Revision())
+		b.dependency(view.CatalogOwner().Domain.Ref(view.Epoch(), address), d.Revision())
 	}
 	return comparison.DatumComparison(), capture, nil
 }

@@ -94,7 +94,7 @@ func TestTriggerBuiltinsPayload(t *testing.T) {
 			} else if tc.changed && !tc.oldNull {
 				next[1] = triggerUnitInt(t, integer, 6)
 			}
-			ref := read.Owner().Domain.Ref(read.Epoch(), relation.Address())
+			ref := read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address())
 			result, err := s.WriteHost().BeforeRow(dml.BeforeRow{Relation: ref, Event: dml.BeforeUpdate, Old: old, New: next})
 			if err != nil || result.Proceed != tc.changed {
 				t.Fatal("payload decision", result.Proceed, err)
@@ -143,7 +143,7 @@ func TestTriggerBuiltinsInvocation(t *testing.T) {
 			relation = triggerUnitInstall(t, e, relation, definition)
 			triggerUnitAdmit(t, s, relation)
 			integer, _ := read.LookupType(sqltype.Int4)
-			ref := read.Owner().Domain.Ref(read.Epoch(), relation.Address())
+			ref := read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address())
 			row := []sqltype.Value{triggerUnitInt(t, integer, 1), triggerUnitInt(t, integer, 5)}
 			h := s.WriteHost()
 			h.EnterForeignKeyTrigger()
@@ -185,7 +185,7 @@ func TestTriggerBuiltinsCancellation(t *testing.T) {
 	triggerUnitAdmit(t, s, relation)
 	integer, _ := read.LookupType(sqltype.Int4)
 	row := []sqltype.Value{triggerUnitInt(t, integer, 1), triggerUnitInt(t, integer, 5)}
-	ref := read.Owner().Domain.Ref(read.Epoch(), relation.Address())
+	ref := read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address())
 	cancel()
 	_, err := s.WriteHost().BeforeRow(dml.BeforeRow{Relation: ref, Event: dml.BeforeUpdate, Old: row, New: row})
 	if !errors.Is(err, context.Canceled) {
@@ -237,7 +237,7 @@ func triggerBuiltinTupleOwnership(t *testing.T) {
 	}
 	relation = triggerUnitInstall(t, e, &copy, definition)
 	triggerUnitAdmit(t, s, relation)
-	ref := read.Owner().Domain.Ref(read.Epoch(), relation.Address())
+	ref := read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address())
 	row := []sqltype.Value{sqltype.String(text, "Rats"), sqltype.Null(domain)}
 	result, err := s.WriteHost().BeforeRow(dml.BeforeRow{Relation: ref, Event: dml.BeforeInsert, New: row})
 	if err != nil {

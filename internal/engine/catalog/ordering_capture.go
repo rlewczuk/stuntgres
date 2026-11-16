@@ -67,7 +67,7 @@ func CaptureIndexOrdering(view Read, usage sqltype.Usage, class sqltype.IndexCla
 	invalid := func() (*CapturedIndexOrdering, error) {
 		return nil, fmt.Errorf("stuntgres: invalid source ordering authority")
 	}
-	if view.Owner() == nil || usage.Type == nil || !kernel.DatumComparison().OrderingFor(usage) ||
+	if view.CatalogOwner() == nil || usage.Type == nil || !kernel.DatumComparison().OrderingFor(usage) ||
 		kernel.DatumComparison().DefaultBtreeOpclass() != class.OID() || class.MethodOID() != 403 {
 		return invalid()
 	}
@@ -99,12 +99,12 @@ func CaptureIndexOrdering(view Read, usage sqltype.Usage, class sqltype.IndexCla
 	if !ok || !nativeOrderingRoutine(procedure) || !SameInstallation(procedure, installation) {
 		return invalid()
 	}
-	provider := view.Owner().Extensions[installation.Provider]
+	provider := view.CatalogOwner().Extensions[installation.Provider]
 	if provider == nil || provider != installation.Implementation || provider != procedure.Implementation {
 		return invalid()
 	}
 	for _, descriptor := range [4]Descriptor{fact, family, member, procedure} {
-		validator := view.Owner().Provider(descriptor.Address().ClassID)
+		validator := view.CatalogOwner().Provider(descriptor.Address().ClassID)
 		if validator == nil {
 			return invalid()
 		}
@@ -131,7 +131,7 @@ func CaptureIndexOrdering(view Read, usage sqltype.Usage, class sqltype.IndexCla
 		classStamp: *fact, familyStamp: *family, memberStamp: *member, routineStamp: orderingRoutineOf(procedure),
 	}
 	for i, address := range [4]ids.ObjectAddress{fact.Address(), family.Address(), member.Address(), procedure.Address()} {
-		capture.refs[i] = view.Owner().Domain.Ref(view.Epoch(), address)
+		capture.refs[i] = view.CatalogOwner().Domain.Ref(view.Epoch(), address)
 	}
 	return capture, nil
 }

@@ -242,7 +242,7 @@ func (s *StatementScope) relationCursorPreflight(catalog catalog.Read, address i
 			continue
 		}
 		for _, leaf := range cursor.leaves {
-			if leaf.Ref.Domain() != catalog.Owner().Domain || leaf.Ref.Epoch != catalog.Epoch() || leaf.Ref.Address != address {
+			if leaf.Ref.Domain() != catalog.CatalogOwner().Domain || leaf.Ref.Epoch != catalog.Epoch() || leaf.Ref.Address != address {
 				continue
 			}
 			_, ok := catalog.Relation(address)

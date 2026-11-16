@@ -51,7 +51,7 @@ func ValidateDomainDefault(view catalog.Read, d *catalog.Type) error {
 	for _, ref := range refs {
 		address := ref.Address
 		address.SubID = 0
-		if _, ok := view.Descriptor(address); !ok || ref.Domain() != view.Owner().Domain || ref.Epoch != view.Epoch() {
+		if _, ok := view.Descriptor(address); !ok || ref.Domain() != view.CatalogOwner().Domain || ref.Epoch != view.Epoch() {
 			return fmt.Errorf("stuntgres: foreign domain default provider")
 		}
 	}

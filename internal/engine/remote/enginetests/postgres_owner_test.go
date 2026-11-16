@@ -49,7 +49,7 @@ func TestPostgresFDWOwner(t *testing.T) {
 		<-release
 		return failure
 	})}
-	identity := remote.PostgresIdentity{Key: remote.PostgresKey{Database: read.Owner(), Epoch: read.Epoch(), Provider: provider, Mapping: mapping.Address().ObjectID}, Server: server.Address().ObjectID, ServerRevision: 1, MappingRevision: 1, Keep: true}
+	identity := remote.PostgresIdentity{Key: remote.PostgresKey{Database: read.CatalogOwner(), Epoch: read.Epoch(), Provider: provider, Mapping: mapping.Address().ObjectID}, Server: server.Address().ObjectID, ServerRevision: 1, MappingRevision: 1, Keep: true}
 	pending, lease, err := owner.BeginPostgres(ctx, op, identity, catalog.ExternalSQLConnectRequest{}, bytea)
 	if err != nil || pending == nil || lease != nil {
 		t.Fatal("pending reservation", pending, lease, err)

@@ -119,7 +119,7 @@ func Dump(ctx context.Context, capture *Capture, dst io.Writer) error {
 	if len(script.foreignKeyModes) != 0 {
 		w.seal, w.sealBuffer = sha256.New(), make([]byte, 4096)
 	}
-	if policy := capture.Catalog.Owner().Sepgsql; policy != nil {
+	if policy := capture.Catalog.CatalogOwner().Sepgsql; policy != nil {
 		requirement, err := CaptureSepgsqlRequirement(ctx, capture.OriginalCatalog)
 		if err != nil {
 			return err
@@ -132,7 +132,7 @@ func Dump(ctx context.Context, capture *Capture, dst io.Writer) error {
 			return err
 		}
 	}
-	for _, runtime := range capture.Catalog.Owner().HostRuntimes {
+	for _, runtime := range capture.Catalog.CatalogOwner().HostRuntimes {
 		if err := w.emit(runtime.ReplayComment()); err != nil {
 			return err
 		}

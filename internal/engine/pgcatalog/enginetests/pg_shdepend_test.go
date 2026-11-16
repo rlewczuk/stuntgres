@@ -18,7 +18,7 @@ func TestPGShdependProducerAuthority(t *testing.T) {
 	view := f.e.CatalogRead()
 	in := policyUnitInput(t, f, view)
 	in.Source = view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.ShdependOID})
-	in.Ref = view.Owner().Domain.Ref(view.Epoch(), in.Source.Address())
+	in.Ref = view.CatalogOwner().Domain.Ref(view.Epoch(), in.Source.Address())
 	produce := registeredCatalogProducer(pgcatalog.ShdependOID)
 	rows, err := catalogrt.CaptureRows(in, produce)
 	if err != nil || rows == nil || rows.Anonymous == nil || len(rows.Anonymous) != 0 {
@@ -54,7 +54,7 @@ func TestPGShdependProducerAuthority(t *testing.T) {
 		}
 	}
 	bad := in
-	bad.Owner = nil
+	bad.CatalogOwner = nil
 	reject(bad)
 	bad = in
 	bad.Catalog = catalog.Read{}
@@ -89,7 +89,7 @@ func TestPGShdependProducerAuthority(t *testing.T) {
 		state.SetDescriptor(source.Address(), &source)
 		bad = in
 		bad.Source = &source
-		bad.Catalog = catalog.NewRead(in.Owner, state)
+		bad.Catalog = catalog.NewRead(in.CatalogOwner, state)
 		reject(bad)
 	}
 	for _, kind := range []byte{0, 'p', 't', 'n'} {

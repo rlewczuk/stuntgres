@@ -135,7 +135,7 @@ func TestRoutineFormalConstructorOwnerRemap(t *testing.T) {
 		}
 	}
 	principal := func(ref authorization.PrincipalRef) (authorization.PrincipalRef, error) {
-		return after.Owner().Principals.Principal(ref.ID()), nil
+		return after.CatalogOwner().Principals.Principal(ref.ID()), nil
 	}
 	owners := catalog.NewProcedureRemapper(catalog.PrincipalRemap{Principal: principal, SeededOwner: func(ref authorization.PrincipalRef, _ bool) (authorization.PrincipalRef, error) {
 		return principal(ref)

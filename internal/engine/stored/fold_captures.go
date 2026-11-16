@@ -15,7 +15,7 @@ func PruneFoldCaptures(g *exec.FoldCaptureCandidate, view catalog.Read) {
 		if origin.Owner == (ids.ObjectRef{}) {
 			return true
 		}
-		if view.Owner() == nil || origin.Owner.Domain() != view.Owner().Domain || origin.Owner.Epoch != view.Epoch() {
+		if view.CatalogOwner() == nil || origin.Owner.Domain() != view.CatalogOwner().Domain || origin.Owner.Epoch != view.Epoch() {
 			return false
 		}
 		d := view.Get(origin.Owner.Address)

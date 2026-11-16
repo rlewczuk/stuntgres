@@ -22,7 +22,7 @@ func beforeStatementTruncateAuthority(t *testing.T) {
 	if err != nil || out.Count != 0 || out.Rows != nil {
 		t.Fatal("TRUNCATE did not execute its admitted statement chain", out, err)
 	}
-	ref := read.Owner().Domain.Ref(read.Epoch(), relation.Address())
+	ref := read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address())
 	resource := lock.Resource{ObjectRef: ref}
 	if !e.Locks.Holds(scope.LockTicket, resource, lock.AccessExclusive) || e.Locks.Holds(scope.LockTicket, resource, lock.RowExclusive) {
 		t.Fatal("witness does not distinguish TRUNCATE's actual AX grant from a DML RX grant")

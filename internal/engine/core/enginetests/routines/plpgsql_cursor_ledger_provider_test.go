@@ -49,7 +49,7 @@ func TestPLpgSQLCursorDiagnosticLedgerProvider(t *testing.T) {
 			state := catalog.CloneState(read.State())
 			state.SetDescriptor(source.Address(), source)
 			state.BindName(catalog.DescriptorNameKey(source), source.Address())
-			view := catalog.NewRead(read.Owner(), state)
+			view := catalog.NewRead(read.CatalogOwner(), state)
 			provider := stored.ProcedureProvider{}
 			if err := provider.Validate(view, source); err != nil {
 				t.Fatal("canonical ledger rejected", err)

@@ -110,7 +110,7 @@ func validateMaintenanceSource(in Input, columns []ColumnSpec) error {
 	if err := in.Context.Err(); err != nil {
 		return err
 	}
-	if in.Owner == nil || in.Catalog.Owner() != in.Owner || in.Ref.Domain() != in.Owner.Domain || in.Ref.Epoch != in.Catalog.Epoch() || in.Source == nil || in.Source.Address() != in.Ref.Address || in.Catalog.Get(in.Ref.Address) != in.Source || len(in.Source.Columns) != len(columns) || in.Runtime == nil {
+	if in.CatalogOwner == nil || in.Catalog.CatalogOwner() != in.CatalogOwner || in.Ref.Domain() != in.CatalogOwner.Domain || in.Ref.Epoch != in.Catalog.Epoch() || in.Source == nil || in.Source.Address() != in.Ref.Address || in.Catalog.Get(in.Ref.Address) != in.Source || len(in.Source.Columns) != len(columns) || in.Runtime == nil {
 		return fmt.Errorf("stuntgres: invalid maintenance source capture")
 	}
 	for i, column := range columns {

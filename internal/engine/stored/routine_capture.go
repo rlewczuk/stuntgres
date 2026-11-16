@@ -30,7 +30,7 @@ func validateRoutineCapture(action RuleAction, dependencies []catalog.Expression
 			return
 		}
 		if read.State() != nil {
-			if read.Owner() == nil || read.Owner().Principals == nil || d.Owner.ID() == 0 || d.Owner != read.Owner().Principals.Principal(d.Owner.ID()) {
+			if read.CatalogOwner() == nil || read.CatalogOwner().Principals == nil || d.Owner.ID() == 0 || d.Owner != read.CatalogOwner().Principals.Principal(d.Owner.ID()) {
 				failure = fmt.Errorf("stuntgres: foreign original routine descriptor")
 				return
 			}
@@ -66,7 +66,7 @@ func validateRoutineCapture(action RuleAction, dependencies []catalog.Expression
 					failure = fmt.Errorf("stuntgres: invalid original XML2 capture")
 					return
 				}
-				if read.State() != nil && (read.Owner() == nil || call.Ref.Domain() != read.Domain() || call.Ref.Epoch != read.Epoch()) {
+				if read.State() != nil && (read.CatalogOwner() == nil || call.Ref.Domain() != read.Domain() || call.Ref.Epoch != read.Epoch()) {
 					failure = fmt.Errorf("stuntgres: foreign original XML2 capture")
 					return
 				}

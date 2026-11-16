@@ -168,7 +168,7 @@ func TestPreparedAcceptedDefaultCurrentProvider(t *testing.T) {
 							state.RemoveDescriptor(provider.Call)
 						} else {
 							foreign := *auth.Catalog.Get(provider.Call).(*catalog.Procedure)
-							foreign.Owner = engine.New().CatalogRead().Owner().Principals.Principal(foreign.Owner.ID())
+							foreign.Owner = engine.New().CatalogRead().CatalogOwner().Principals.Principal(foreign.Owner.ID())
 							state.SetDescriptor(provider.Call, &foreign)
 						}
 					}

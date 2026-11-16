@@ -25,7 +25,7 @@ func (h DDLHost) PreflightIndexDefinitionRelock(auth AuthorizationView, parent *
 	stage := h.CatalogStage
 	if h.Op == nil || parent == nil || evaluation == nil || stage == nil || stage.Owner != h.E || stage.Lifecycle != CatalogOpen ||
 		stage.statement == nil || stage.statement != auth.Statement || stage.AuthSession != h.Op.Session ||
-		stage.Base.Owner() != auth.Catalog.Owner() || stage.Base.Domain() != auth.Catalog.Domain() || stage.Base.Epoch() != auth.Catalog.Epoch() {
+		stage.Base.CatalogOwner() != auth.Catalog.CatalogOwner() || stage.Base.Domain() != auth.Catalog.Domain() || stage.Base.Epoch() != auth.Catalog.Epoch() {
 		return nil, ids.ErrCatalogReplaced
 	}
 	scope := stage.statement

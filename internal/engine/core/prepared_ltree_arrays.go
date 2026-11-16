@@ -13,7 +13,7 @@ func preparedLtreeArrayShape(d *sqltype.Descriptor) bool {
 	return d != nil && d.Concrete() && d.IsArray() && (d.Element().IsLtree() || d.Element().IsLquery())
 }
 func (a *Analysis) capturedLtreeArray(read catalog.Read, source *sqltype.Descriptor) (*catalog.Type, *catalog.Type, bool) {
-	if a == nil || !preparedLtreeArrayShape(source) || a.Domain != read.Owner().Domain || a.Epoch != read.Epoch() {
+	if a == nil || !preparedLtreeArrayShape(source) || a.Domain != read.CatalogOwner().Domain || a.Epoch != read.Epoch() {
 		return nil, nil, false
 	}
 	address := ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(source.ID())}
@@ -23,7 +23,7 @@ func (a *Analysis) capturedLtreeArray(read catalog.Read, source *sqltype.Descrip
 	if array == nil || scalar == nil || array.Address() != address || scalar.Address() != scalarAddress || array.SQLType != source || scalar.SQLType != source.Element() || scalar.Array != source.ID() || array.Owner != scalar.Owner || array.Namespace() != scalar.Namespace() {
 		return nil, nil, false
 	}
-	if scalar.Owner.ID() == 0 || scalar.Owner != read.Owner().Principals.Principal(scalar.Owner.ID()) {
+	if scalar.Owner.ID() == 0 || scalar.Owner != read.CatalogOwner().Principals.Principal(scalar.Owner.ID()) {
 		return nil, nil, false
 	}
 	installation, ok := catalog.OriginInstallation(scalar)
@@ -68,7 +68,7 @@ func (a *Analysis) currentLtreeArray(read catalog.Read, source *sqltype.Descript
 	if !ok || !catalog.SameInstallation(scalar, installation) {
 		return nil, nil, false
 	}
-	provider := read.Owner().Provider(ids.TypeClassID)
+	provider := read.CatalogOwner().Provider(ids.TypeClassID)
 	if provider == nil || provider.Validate(read, scalar) != nil || provider.Validate(read, array) != nil {
 		return nil, nil, false
 	}

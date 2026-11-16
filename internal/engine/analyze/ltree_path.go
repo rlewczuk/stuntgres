@@ -46,7 +46,7 @@ func (b *Binder) bindSelectedLtreePath(raw parser.FunctionExpr, selected sqlCall
 	}
 	info := b.Info(b.Type(sqltype.ID(procedure.Result)).Usage(), raw.Pos, properties)
 	info.RoutineReference = procedure
-	ref := view.Owner().Domain.Ref(view.Epoch(), procedure.Address())
+	ref := view.CatalogOwner().Domain.Ref(view.Epoch(), procedure.Address())
 	b.dependency(ref, procedure.Revision())
 	node := functions.LtreePath{Info: info, Args: args, Formals: formals, Count: count, Operation: operation, Ref: ref, Member: uint8(member), Namespace: view.Get(procedure.Namespace()).Name(), Name: procedure.Name()}
 	return node, node.Validate()

@@ -32,7 +32,7 @@ func subscriptionInput(t *testing.T, e *core.Engine, body func(pgcatalog.Input, 
 		t.Fatal(err)
 	}
 	a := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 6100}
-	body(pgcatalog.Input{Context: op.Context(), Owner: auth.Owner, Catalog: auth.Catalog, Roles: auth.Roles, Ref: auth.Ref(a), Source: auth.Catalog.MustRelation(a), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: auth})}, auth)
+	body(pgcatalog.Input{Context: op.Context(), CatalogOwner: auth.CatalogOwner, Catalog: auth.Catalog, Roles: auth.Roles, Ref: auth.Ref(a), Source: auth.Catalog.MustRelation(a), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: auth})}, auth)
 }
 
 func TestPGSubscriptionRegistrationFacts(t *testing.T) {
@@ -126,9 +126,9 @@ func TestPGSubscriptionCaptureOwnership(t *testing.T) {
 			mutate func(*pgcatalog.Input)
 		}{
 			{"nil context", func(b *pgcatalog.Input) { b.Context = nil }},
-			{"nil owner", func(b *pgcatalog.Input) { b.Owner = nil }},
-			{"foreign owner", func(b *pgcatalog.Input) { b.Owner = other.Owner }},
-			{"foreign domain", func(b *pgcatalog.Input) { b.Ref = other.Owner.Domain.Ref(in.Ref.Epoch, in.Ref.Address) }},
+			{"nil owner", func(b *pgcatalog.Input) { b.CatalogOwner = nil }},
+			{"foreign owner", func(b *pgcatalog.Input) { b.CatalogOwner = other.CatalogOwner }},
+			{"foreign domain", func(b *pgcatalog.Input) { b.Ref = other.CatalogOwner.Domain.Ref(in.Ref.Epoch, in.Ref.Address) }},
 			{"epoch", func(b *pgcatalog.Input) { b.Ref.Epoch-- }},
 			{"class", func(b *pgcatalog.Input) { b.Ref.Address.ClassID = ids.TypeClassID }},
 			{"object", func(b *pgcatalog.Input) { b.Ref.Address.ObjectID++ }},

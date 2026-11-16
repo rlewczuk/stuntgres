@@ -14,7 +14,7 @@ func InitializeIndexSupport(c *Context, support sqltype.IndexSupport, slot uint1
 	if c == nil {
 		return fmt.Errorf("stuntgres: missing index support source owner")
 	}
-	if owner := c.Catalog.Owner(); owner == nil || owner.Sepgsql == nil {
+	if owner := c.Catalog.CatalogOwner(); owner == nil || owner.Sepgsql == nil {
 		return nil
 	}
 	callback, err := catalog.CaptureIndexRoutineCallback(c.Catalog, support, slot)
@@ -58,7 +58,7 @@ func (c *Context) EnterIndexSupport(support sqltype.IndexSupport, slot uint16) (
 // publication lane, not permission obtained from a missing host. Only the
 // explicit trusted publication owner calls it after selecting its immutable root.
 func InternalIndexPublishEvaluation(c *Context, view catalog.Read) (Context, error) {
-	if c == nil || view.State() == nil || view.Owner() == nil || c.Host != nil || c.Query != nil || c.ClosedEvaluation != nil || c.RoutineInitialization.Active() || c.routineSourceError != nil || c.clientRoutineAuthority() {
+	if c == nil || view.State() == nil || view.CatalogOwner() == nil || c.Host != nil || c.Query != nil || c.ClosedEvaluation != nil || c.RoutineInitialization.Active() || c.routineSourceError != nil || c.clientRoutineAuthority() {
 		return Context{}, fmt.Errorf("stuntgres: client borrowed internal index publication")
 	}
 	local := *c

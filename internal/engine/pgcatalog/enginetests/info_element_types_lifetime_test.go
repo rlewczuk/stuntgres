@@ -99,7 +99,7 @@ func TestInfoElementTypesRetainedAuthority(t *testing.T) {
 	// database, roles, element pointers and type-name path as one coherent unit.
 	view := scope.Inquiry.CommentCatalog
 	f.f.e.Mu.Lock()
-	captured, err := core.EngineOpenRelationSourceAndUnlock(f.f.e, scope, view.Owner().Domain.Ref(view.Epoch(), oldSource.Address()), oldSource.Owner, plan.RowMark{}, nil, nil)
+	captured, err := core.EngineOpenRelationSourceAndUnlock(f.f.e, scope, view.CatalogOwner().Domain.Ref(view.Epoch(), oldSource.Address()), oldSource.Owner, plan.RowMark{}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

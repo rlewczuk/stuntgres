@@ -355,5 +355,5 @@ func RebuildAlterUniques(h Host, parent *catalog.Relation, transformations []Col
 // stageRef is the reference to address in the stage's base catalog.
 func stageRef(h Host, address ids.ObjectAddress) ids.ObjectRef {
 	base := h.StageBase()
-	return base.Owner().Domain.Ref(base.Epoch(), address)
+	return base.CatalogOwner().Domain.Ref(base.Epoch(), address)
 }

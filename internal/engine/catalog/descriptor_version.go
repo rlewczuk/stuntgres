@@ -12,11 +12,11 @@ import (
 // State wrapper, which may subsequently be written through another alias.
 // A zero version cannot certify that reconciliation is unnecessary.
 type DescriptorVersion struct {
-	descriptors util.PersistentMap[ids.ObjectAddress, Descriptor]
-	owner       *Owner
-	domain      *ids.Domain
-	epoch       ids.CatalogEpoch
-	valid       bool
+	descriptors  util.PersistentMap[ids.ObjectAddress, Descriptor]
+	catalogOwner *Owner
+	domain       *ids.Domain
+	epoch        ids.CatalogEpoch
+	valid        bool
 }
 
 // CaptureDescriptorVersion freezes r's descriptor inventory. Bulk-load states
@@ -28,11 +28,11 @@ func (r Read) CaptureDescriptorVersion() DescriptorVersion {
 	}
 	r.state.mustNotBulkLoad()
 	return DescriptorVersion{
-		descriptors: r.state.descriptors,
-		owner:       r.owner,
-		domain:      r.Domain(),
-		epoch:       r.state.epoch,
-		valid:       r.owner != nil && r.Domain() != nil && r.state.epoch != 0,
+		descriptors:  r.state.descriptors,
+		catalogOwner: r.catalogOwner,
+		domain:       r.Domain(),
+		epoch:        r.state.epoch,
+		valid:        r.catalogOwner != nil && r.Domain() != nil && r.state.epoch != 0,
 	}
 }
 
@@ -48,7 +48,7 @@ func (v DescriptorVersion) Get(address ids.ObjectAddress) Descriptor {
 // edit delta must independently authenticate the projection and edit history.
 func (v DescriptorVersion) SameAuthority(current Read) bool {
 	return v.valid && current.state != nil && current.state.bulk == nil &&
-		current.owner == v.owner && current.Domain() == v.domain &&
+		current.catalogOwner == v.catalogOwner && current.Domain() == v.domain &&
 		current.state.epoch == v.epoch
 }
 

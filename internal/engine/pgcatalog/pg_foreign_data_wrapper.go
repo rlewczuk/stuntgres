@@ -32,7 +32,7 @@ func capturePGForeignDataWrapper(in Input) ([][]sqltype.Value, error) {
 	}
 	view, source, roles := in.Catalog, in.Source, in.Roles
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.ForeignWrapperClassID}
-	if in.Owner == nil || view.Owner() != in.Owner || view.State() == nil || source == nil || source.Address() != address || in.Ref.Domain() != in.Owner.Domain || in.Ref.Epoch != view.Epoch() || in.Ref.Address != address || view.Get(address) != source {
+	if in.CatalogOwner == nil || view.CatalogOwner() != in.CatalogOwner || view.State() == nil || source == nil || source.Address() != address || in.Ref.Domain() != in.CatalogOwner.Domain || in.Ref.Epoch != view.Epoch() || in.Ref.Address != address || view.Get(address) != source {
 		return nil, fmt.Errorf("stuntgres: invalid pg_foreign_data_wrapper authority")
 	}
 	if source.Name() != "pg_foreign_data_wrapper" || source.Namespace() != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}) || source.RelationKind != catalog.CatalogRelation || source.VirtualView || source.CatalogView || len(source.Columns) != 7 || len(source.Attributes) != 7 || len(source.ColumnMeta.CatalogAttributes) != 7 {
@@ -56,8 +56,8 @@ func capturePGForeignDataWrapper(in Input) ([][]sqltype.Value, error) {
 			return nil, fmt.Errorf("stuntgres: invalid pg_foreign_data_wrapper shape")
 		}
 	}
-	database, ok := view.Database(in.Owner.DatabaseAddress())
-	if !ok || database == nil || !roles.BelongsTo(in.Owner.Principals) || roles.DatabaseOwner() != database.Owner {
+	database, ok := view.Database(in.CatalogOwner.DatabaseAddress())
+	if !ok || database == nil || !roles.BelongsTo(in.CatalogOwner.Principals) || roles.DatabaseOwner() != database.Owner {
 		return nil, fmt.Errorf("stuntgres: foreign pg_foreign_data_wrapper role authority")
 	}
 	rows := make([][]sqltype.Value, 0)
@@ -94,7 +94,7 @@ func capturePGForeignDataWrapper(in Input) ([][]sqltype.Value, error) {
 		if wrapper.ACL.Explicit && len(wrapper.ACL.Entries) == 0 {
 			row[5], err = sqltype.EmptyACLArrayValue(source.Columns[5].Usage.Type)
 		} else {
-			row[5], err = ClassACL(in.Owner, roles, source.Columns[5].Usage.Type, wrapper.ACL)
+			row[5], err = ClassACL(in.CatalogOwner, roles, source.Columns[5].Usage.Type, wrapper.ACL)
 		}
 		if err != nil {
 			return nil, err

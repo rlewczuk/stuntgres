@@ -45,7 +45,7 @@ var PgFreespaceMembers = [...]struct {
 }
 
 func (p *PgFreespaceProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
-	if p != StockPgFreespace || v.Owner() == nil || !currentManifest(v, ext) || ext.Name() != "pg_freespacemap" || ext.Version != "1.3" || len(ext.Members) != 2 {
+	if p != StockPgFreespace || v.CatalogOwner() == nil || !currentManifest(v, ext) || ext.Name() != "pg_freespacemap" || ext.Version != "1.3" || len(ext.Members) != 2 {
 		return fmt.Errorf("stuntgres: invalid pg_freespacemap manifest")
 	}
 	for _, a := range ext.Members {
@@ -67,14 +67,14 @@ func (p *PgFreespaceProvider) ValidateProcedure(v catalog.Read, r *catalog.Proce
 }
 func ValidatePgFreespaceIdentity(v catalog.Read, p *catalog.Procedure, ref ids.ObjectRef) error {
 	current, ok := v.Procedure(ref.Address)
-	if v.Owner() == nil || !ok || p == nil || current != p || ref.Domain() != v.Owner().Domain || ref.Epoch != v.Epoch() || PgFreespaceProviderOf(p) != StockPgFreespace {
+	if v.CatalogOwner() == nil || !ok || p == nil || current != p || ref.Domain() != v.CatalogOwner().Domain || ref.Epoch != v.Epoch() || PgFreespaceProviderOf(p) != StockPgFreespace {
 		return fmt.Errorf("stuntgres: invalid stored pg_freespace identity")
 	}
 	return StockPgFreespace.ValidateProcedure(v, p)
 }
 func (p *PgFreespaceProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
 	roles := stage.Roles()
-	scan := stage.CurrentRead().Owner().Principals.Principal(authorization.StatScanTablesRoleID)
+	scan := stage.CurrentRead().CatalogOwner().Principals.Principal(authorization.StatScanTablesRoleID)
 	if _, err := roles.Descriptor(scan); err != nil {
 		return err
 	}

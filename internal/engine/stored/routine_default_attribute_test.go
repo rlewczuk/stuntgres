@@ -48,9 +48,9 @@ func defaultAttributeCheck(t *testing.T, read catalog.Read, p *RoutineDefaults, 
 	address := relation.Address()
 	address.SubID = 3
 	want := []catalog.ExpressionDependency{
-		{Ref: read.Owner().Domain.Ref(read.Epoch(), ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(sqltype.Int4)}), Revision: 1},
-		{Ref: read.Owner().Domain.Ref(read.Epoch(), typ.Address()), Revision: 5},
-		{Ref: read.Owner().Domain.Ref(read.Epoch(), address), Revision: revision},
+		{Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(sqltype.Int4)}), Revision: 1},
+		{Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), typ.Address()), Revision: 5},
+		{Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), address), Revision: revision},
 	}
 	if !slices.Equal(p.Dependencies(), want) {
 		t.Fatalf("exact attribute manifest got=%#v want=%#v", p.Dependencies(), want)
@@ -188,7 +188,7 @@ func TestRoutineDefaultAttributeStaging(t *testing.T) {
 	if _, err := NewRoutineDefaults(context.Background(), read, nil, []expr.Expr{node}); err == nil {
 		t.Fatal("unpublished provider leaked into base")
 	}
-	published := catalog.NewRead(read.Owner(), candidate.State())
+	published := catalog.NewRead(read.CatalogOwner(), candidate.State())
 	if err := p.Validate(published); err != nil {
 		t.Fatal("published capture", err)
 	}
@@ -210,7 +210,7 @@ func TestRoutineDefaultAttributeStaging(t *testing.T) {
 		t.Fatal("base resurrected staged-invalid field")
 	}
 	removed := catalog.NewCandidate(published)
-	removed.RecordRemoval(published.Owner().Domain.Ref(published.Epoch(), relation.Address()), relation)
+	removed.RecordRemoval(published.CatalogOwner().Domain.Ref(published.Epoch(), relation.Address()), relation)
 	if _, err := NewRoutineDefaults(context.Background(), published, removed.Definitions(), []expr.Expr{node}); err == nil {
 		t.Fatal("base resurrected staged removal")
 	}
@@ -302,14 +302,14 @@ func TestRoutineDefaultAttributeDefaultOnlyRemap(t *testing.T) {
 	if err := definition.SetFormals([]proc.Formal{{Mode: "i", Name: "x", Usage: node.ResultUsage(), HasDefault: true}}); err != nil {
 		t.Fatal(err)
 	}
-	original := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 96000}, ObjectNamespace: relation.Namespace(), ObjectName: "default_only", ObjectRevision: 3, RoutineKind: catalog.FunctionRoutine, Signature: "23", Result: 23, Owner: read.Owner().Principals.Principal(10), SQL: definition, SQLDefaults: p}
+	original := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 96000}, ObjectNamespace: relation.Namespace(), ObjectName: "default_only", ObjectRevision: 3, RoutineKind: catalog.FunctionRoutine, Signature: "23", Result: 23, Owner: read.CatalogOwner().Principals.Principal(10), SQL: definition, SQLDefaults: p}
 	dest, br, b, _, mapping, typeMap := defaultAttributeDestination(t, read, relation, typ)
 	dest.State().SetDescriptor(original.Address(), original)
 	mapPrincipal := func(ref authorization.PrincipalRef) (authorization.PrincipalRef, error) {
-		if ref != read.Owner().Principals.Principal(ref.ID()) || ref.ID() == 0 {
+		if ref != read.CatalogOwner().Principals.Principal(ref.ID()) || ref.ID() == 0 {
 			return authorization.PrincipalRef{}, ids.ErrCatalogReplaced
 		}
-		return dest.Owner().Principals.Principal(ref.ID()), nil
+		return dest.CatalogOwner().Principals.Principal(ref.ID()), nil
 	}
 	principal := catalog.NewProcedureRemapper(catalog.PrincipalRemap{
 		Principal: mapPrincipal,

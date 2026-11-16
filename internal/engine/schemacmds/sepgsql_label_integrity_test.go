@@ -343,7 +343,7 @@ func sepgsqlIntegrityRelationCapture(t *testing.T, e *core.Engine, address ids.O
 			t.Fatal("sequence column did not lock its genuine whole relation", record)
 		}
 		source := e.CatalogRead().MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.LocksOID})
-		rows, err := pgcatalog.LockRows(t.Context(), source, uint32(e.CatalogRead().Owner().DatabaseAddress().ObjectID), []lock.Record{record}, nil)
+		rows, err := pgcatalog.LockRows(t.Context(), source, uint32(e.CatalogRead().CatalogOwner().DatabaseAddress().ObjectID), []lock.Record{record}, nil)
 		if err != nil || len(rows) != 1 {
 			t.Fatal("sequence lock projection", rows, err)
 		}

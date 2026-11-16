@@ -180,7 +180,7 @@ func resolveSecurityLabel(e *core.Engine, op *session.Operation, auth core.Autho
 		}
 		key := ids.NameKey{ClassID: class, Name: s.Name.Parts[0].Text}
 		if s.Kind == parser.SecurityLabelKindSubscription {
-			key = catalog.SubscriptionNameKey(auth.Catalog.Owner().DatabaseAddress(), s.Name.Parts[0].Text)
+			key = catalog.SubscriptionNameKey(auth.Catalog.CatalogOwner().DatabaseAddress(), s.Name.Parts[0].Text)
 		}
 		target = auth.Catalog.NameAddress(key)
 		if target.ObjectID == 0 {

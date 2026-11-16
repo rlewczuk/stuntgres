@@ -77,7 +77,7 @@ func TestTemplateProviderReplaySeedIdentity(t *testing.T) {
 func TestTemplateMembershipOrdinaryReplay(t *testing.T) {
 	source, _, _, _ := fdwUnitSource()
 	catalog.InstallBuiltinTypes(source.State, sqltype.Builtins(), source.Bootstrap)
-	source.Catalog.Owner().Extensions = map[string]catalog.ExtensionImplementation{"fuzzystrmatch": extension.StockFuzzystrmatch}
+	source.Catalog.CatalogOwner().Extensions = map[string]catalog.ExtensionImplementation{"fuzzystrmatch": extension.StockFuzzystrmatch}
 	recipe := replayCohort(t, source, 50000, "", true, false)
 	ext := source.Catalog.MustExtension(recipe.Cohort)
 	seed, ok := source.Catalog.TSTemplate(fdwUnitAddress(ids.TSTemplateClassID, 3727))

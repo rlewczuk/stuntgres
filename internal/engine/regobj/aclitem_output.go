@@ -27,13 +27,13 @@ func ACLItemContextFormatter(ctx context.Context) sqltype.ACLItemFormatter {
 
 // Captured role roots are immutable; formatting never consults a live Engine.
 type ACLItemOutput struct {
-	Owner    *catalog.Owner
-	Roles    authorization.Read
-	Lossless bool
+	CatalogOwner *catalog.Owner
+	Roles        authorization.Read
+	Lossless     bool
 }
 
 func (r ACLItemOutput) FormatACLRole(authority *sqltype.ACLAuthority, id uint32) (string, error) {
-	if r.Owner == nil || authority != r.Owner.ACLAuthority || !r.Roles.BelongsTo(r.Owner.Principals) {
+	if r.CatalogOwner == nil || authority != r.CatalogOwner.ACLAuthority || !r.Roles.BelongsTo(r.CatalogOwner.Principals) {
 		return "", fmt.Errorf("stuntgres: foreign ACL identity")
 	}
 	if id == 0 {
@@ -42,7 +42,7 @@ func (r ACLItemOutput) FormatACLRole(authority *sqltype.ACLAuthority, id uint32)
 		}
 		return "0", nil
 	}
-	role, ok := r.Roles.Find(r.Owner.Principals.Principal(uint64(id)))
+	role, ok := r.Roles.Find(r.CatalogOwner.Principals.Principal(uint64(id)))
 	if !ok {
 		if r.Lossless {
 			return "", fmt.Errorf("stuntgres: dump cannot serialize stale ACL identity %d", id)
@@ -55,10 +55,10 @@ func (r ACLItemOutput) FormatACLRole(authority *sqltype.ACLAuthority, id uint32)
 // Validation checks immutable datum provenance without a role-liveness lookup:
 // dropped role IDs remain valid stored ACL data. Its text is discarded and is
 // never used for SQL replay, Dump, deparse or result presentation.
-type ACLItemValidationOutput struct{ Owner *catalog.Owner }
+type ACLItemValidationOutput struct{ CatalogOwner *catalog.Owner }
 
 func (r ACLItemValidationOutput) FormatACLRole(authority *sqltype.ACLAuthority, id uint32) (string, error) {
-	if r.Owner == nil || authority != r.Owner.ACLAuthority {
+	if r.CatalogOwner == nil || authority != r.CatalogOwner.ACLAuthority {
 		return "", fmt.Errorf("stuntgres: foreign ACL validation identity")
 	}
 	return strconv.FormatUint(uint64(id), 10), nil
@@ -91,7 +91,7 @@ func CaptureACLItemOutputValue(rows *exec.FinalRows, output ACLItemOutput, value
 	if err != nil {
 		return err
 	}
-	if output.Owner == nil || authority != output.Owner.ACLAuthority {
+	if output.CatalogOwner == nil || authority != output.CatalogOwner.ACLAuthority {
 		return fmt.Errorf("stuntgres: foreign ACL result identity")
 	}
 	for _, id := range [2]uint32{grantee, grantor} {

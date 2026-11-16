@@ -34,7 +34,7 @@ func refreshIndexRecipe(evaluation *exec.Context, parent *catalog.Relation, depe
 			if err != nil {
 				return nil, err
 			}
-			if !auth.Live() || auth.Catalog.State() == nil || auth.Catalog.Owner() == nil {
+			if !auth.Live() || auth.Catalog.State() == nil || auth.Catalog.CatalogOwner() == nil {
 				return nil, fmt.Errorf("stuntgres: index recipe lacks catalog admission authority")
 			}
 			view = auth.Catalog
@@ -58,7 +58,7 @@ func refreshIndexRecipe(evaluation *exec.Context, parent *catalog.Relation, depe
 			if err := call.ValidateStoredProvider(); err != nil {
 				return nil, false, err
 			}
-			if !slices.Contains(dependencies, call.Ref) || !stored.ReferenceEpochValid(view, parent, call.Ref) || call.Procedure.Owner.ID() == 0 || call.Procedure.Owner != view.Owner().Principals.Principal(call.Procedure.Owner.ID()) {
+			if !slices.Contains(dependencies, call.Ref) || !stored.ReferenceEpochValid(view, parent, call.Ref) || call.Procedure.Owner.ID() == 0 || call.Procedure.Owner != view.CatalogOwner().Principals.Principal(call.Procedure.Owner.ID()) {
 				return nil, false, ids.ErrCatalogReplaced
 			}
 			current, ok := view.Procedure(call.Ref.Address)

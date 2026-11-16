@@ -43,7 +43,7 @@ func (h *contribHost) PgBuffercacheAggregate(n plan.InstalledPgBuffercacheAggreg
 		return
 	}
 	view := auth.Access()
-	if n.Procedure == nil || n.CallRoutineReference() != n.Procedure || n.Ref.Domain() != view.Catalog.Owner().Domain || n.Ref.Epoch != view.Catalog.Epoch() {
+	if n.Procedure == nil || n.CallRoutineReference() != n.Procedure || n.Ref.Domain() != view.Catalog.CatalogOwner().Domain || n.Ref.Epoch != view.Catalog.Epoch() {
 		err = ids.ErrCatalogReplaced
 		return
 	}

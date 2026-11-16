@@ -84,7 +84,7 @@ func sepgsqlTargets(view catalog.Read, includePeerDatabases, restore bool) []ids
 		if catalog.SepgsqlClass(d, 0) == "" {
 			continue
 		}
-		if _, database := d.(*catalog.Database); database && !includePeerDatabases && address != view.Owner().DatabaseAddress() {
+		if _, database := d.(*catalog.Database); database && !includePeerDatabases && address != view.CatalogOwner().DatabaseAddress() {
 			continue
 		}
 		targets = append(targets, address)

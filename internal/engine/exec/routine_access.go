@@ -24,7 +24,7 @@ type RoutineAccess struct {
 // explicitly detached snapshot. The latter cannot supply a Host or initialize
 // execution; procedure ACL/lifetime checks alone need no environment.
 func (a RoutineAccess) Live() bool {
-	return a.Env != nil || a.coordinatorCaptured && a.Owner != nil && a.Catalog.Owner() == a.Owner
+	return a.Env != nil || a.coordinatorCaptured && a.CatalogOwner != nil && a.Catalog.CatalogOwner() == a.CatalogOwner
 }
 
 // Check checks req with the authority's environment.

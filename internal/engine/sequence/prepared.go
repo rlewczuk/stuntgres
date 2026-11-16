@@ -180,7 +180,7 @@ func PinReplacement(epoch ids.CatalogEpoch, session ids.SessionToken, previous *
 // view's domain, still names token's live TEMP sequence, so a native
 // replacement may carry it forward.
 func TemporaryEpochValid(view catalog.Read, ref ids.ObjectRef, token ids.SessionToken) bool {
-	if token == (ids.SessionToken{}) || ref.Domain() != view.Owner().Domain || ref.Epoch == 0 || ref.Epoch > view.Epoch() || ref.Address.SubID != 0 {
+	if token == (ids.SessionToken{}) || ref.Domain() != view.CatalogOwner().Domain || ref.Epoch == 0 || ref.Epoch > view.Epoch() || ref.Address.SubID != 0 {
 		return false
 	}
 	sequence, ok := view.Relation(ref.Address)

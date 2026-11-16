@@ -280,7 +280,7 @@ func TestTruncateReplayForeignAuthorityDelta(t *testing.T) {
 			base := e.CatalogRead()
 			j.RecordDescriptor(base.State(), address, &edge)
 			current := replayDeltaRead(e, j)
-			foreign := *before.Owner()
+			foreign := *before.CatalogOwner()
 			switch kind {
 			case "effectiveOwner":
 				g.Checked = catalog.NewRead(&foreign, before.State()).CaptureDescriptorVersion()

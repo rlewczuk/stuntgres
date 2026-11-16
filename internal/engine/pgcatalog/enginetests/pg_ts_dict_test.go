@@ -31,7 +31,7 @@ func TestPGTSDictCaptureContract(t *testing.T) {
 			t.Fatal("dictionary source-owned column contract", i, column)
 		}
 	}
-	input := pgcatalog.Input{Context: context.Background(), Catalog: view, Ref: ref, Source: source, Owner: view.Owner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{})}
+	input := pgcatalog.Input{Context: context.Background(), Catalog: view, Ref: ref, Source: source, CatalogOwner: view.CatalogOwner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{})}
 	nextOID, nextRevision := e.Catalog.NextOID(), e.Catalog.NextRevision()
 	stemAddress := view.NameAddress(ids.NameKey{ClassID: ids.TSDictionaryClassID, Namespace: source.Namespace(), Name: "english_stem"})
 	stem, ok := view.TSDictionary(stemAddress)
@@ -548,9 +548,9 @@ func TestPGTSDictCaptureContract(t *testing.T) {
 	stale.Epoch++
 	wrongAddress := ref
 	wrongAddress.Address.ObjectID = 3764
-	for _, owner := range []*catalog.Owner{nil, foreign.Owner()} {
+	for _, owner := range []*catalog.Owner{nil, foreign.CatalogOwner()} {
 		bad := input
-		bad.Owner = owner
+		bad.CatalogOwner = owner
 		ordinaryFailure(bad, false)
 	}
 	for _, tc := range []struct {
@@ -561,7 +561,7 @@ func TestPGTSDictCaptureContract(t *testing.T) {
 		{catalog.Read{}, ref, source}, {foreign, ref, source}, {view, stale, source}, {view, wrongAddress, source}, {view, ref, nil},
 	} {
 		bad := input
-		bad.Catalog, bad.Owner, bad.Ref, bad.Source = tc.view, tc.view.Owner(), tc.ref, tc.source
+		bad.Catalog, bad.CatalogOwner, bad.Ref, bad.Source = tc.view, tc.view.CatalogOwner(), tc.ref, tc.source
 		ordinaryFailure(bad, false)
 	}
 	for i := range source.Columns {
@@ -572,7 +572,7 @@ func TestPGTSDictCaptureContract(t *testing.T) {
 		state.SetDescriptor(address, &badSource)
 		bad := input
 		bad.Catalog = e.Catalog.Read(state)
-		bad.Owner, bad.Source = bad.Catalog.Owner(), &badSource
+		bad.CatalogOwner, bad.Source = bad.Catalog.CatalogOwner(), &badSource
 		ordinaryFailure(bad, false)
 	}
 	for _, malformed := range []string{"width", "name"} {
@@ -587,7 +587,7 @@ func TestPGTSDictCaptureContract(t *testing.T) {
 		state.SetDescriptor(address, &badSource)
 		bad := input
 		bad.Catalog = e.Catalog.Read(state)
-		bad.Owner, bad.Source = bad.Catalog.Owner(), &badSource
+		bad.CatalogOwner, bad.Source = bad.Catalog.CatalogOwner(), &badSource
 		ordinaryFailure(bad, false)
 	}
 }

@@ -48,7 +48,7 @@ func TestPGReplicationOriginStatusCapture(t *testing.T) {
 	progress := e.CopyReplicationOriginProgressLocked()
 	roles := e.RoleStore.Published.Root.Read(authorization.PrincipalRef{})
 	e.Mu.Unlock()
-	in := pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: roles, Owner: view.Owner(), Ref: e.Catalog.Domain.Ref(view.Epoch(), address), Source: view.Get(address).(*catalog.Relation), ReplicationOriginProgress: progress}
+	in := pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: roles, CatalogOwner: view.CatalogOwner(), Ref: e.Catalog.Domain.Ref(view.Epoch(), address), Source: view.Get(address).(*catalog.Relation), ReplicationOriginProgress: progress}
 	retained, err := catalogrt.CaptureRows(in, produce)
 	if err != nil || len(retained.Anonymous) != 1 {
 		t.Fatal(retained, err)
@@ -115,7 +115,7 @@ func TestPGReplicationOriginStatusCapture(t *testing.T) {
 		if absent != nil {
 			t.Fatal(absent)
 		}
-		value := pgcatalog.Input{Context: t.Context(), Catalog: emptyView, Roles: emptyRoles, Owner: emptyView.Owner(), Ref: empty.Catalog.Domain.Ref(emptyView.Epoch(), address), Source: emptyView.Get(address).(*catalog.Relation)}
+		value := pgcatalog.Input{Context: t.Context(), Catalog: emptyView, Roles: emptyRoles, CatalogOwner: emptyView.CatalogOwner(), Ref: empty.Catalog.Domain.Ref(emptyView.Epoch(), address), Source: emptyView.Get(address).(*catalog.Relation)}
 		if rows, err := produce(value); err != nil || len(rows) != 0 {
 			t.Fatal(rows, err)
 		}
@@ -158,7 +158,7 @@ func TestPGReplicationOriginStatusCapture(t *testing.T) {
 		op.Done()
 		t.Fatal(err)
 	}
-	private := pgcatalog.Input{Context: t.Context(), Catalog: auth.Catalog, Roles: auth.Roles, Owner: auth.Owner, Ref: auth.Ref(address), Source: auth.Catalog.Get(address).(*catalog.Relation), ReplicationOriginProgress: e.CopyReplicationOriginProgressLocked()}
+	private := pgcatalog.Input{Context: t.Context(), Catalog: auth.Catalog, Roles: auth.Roles, CatalogOwner: auth.CatalogOwner, Ref: auth.Ref(address), Source: auth.Catalog.Get(address).(*catalog.Relation), ReplicationOriginProgress: e.CopyReplicationOriginProgressLocked()}
 	committed := e.Catalog.Current()
 	e.Mu.Unlock()
 	op.Done()

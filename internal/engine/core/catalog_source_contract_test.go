@@ -92,7 +92,7 @@ func TestCatalogSourceProducerCoverage(t *testing.T) {
 		if producer == explicitCatalogSource(oid) {
 			t.Fatal("missing or overlapping source owner", d.Name())
 		}
-		ref := view.Owner().Domain.Ref(view.Epoch(), d.Address())
+		ref := view.CatalogOwner().Domain.Ref(view.Epoch(), d.Address())
 		e.Mu.Lock()
 		source, err := core.EngineOpenRelationSourceAndUnlock(e, scope, ref, d.Owner, plan.RowMark{}, nil, nil)
 		if err != nil || source == nil {
@@ -253,7 +253,7 @@ func TestCatalogSourceEmptyMaterializedRows(t *testing.T) {
 	if !ok {
 		t.Fatal("missing materialized catalog producer")
 	}
-	in := pgcatalog.Input{Context: t.Context(), Catalog: read, Roles: e.Roles(), Owner: &e.Catalog.Owner, Ref: e.Catalog.Domain.Ref(read.Epoch(), d.Address()), Source: d, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e})}
+	in := pgcatalog.Input{Context: t.Context(), Catalog: read, Roles: e.Roles(), CatalogOwner: &e.Catalog.Owner, Ref: e.Catalog.Domain.Ref(read.Epoch(), d.Address()), Source: d, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e})}
 	source, err := catalogrt.CaptureRows(in, produce)
 	if err != nil {
 		t.Fatal(err)
@@ -268,13 +268,13 @@ func TestCatalogSourceInputProvenance(t *testing.T) {
 	e, foreign := engine.New(), engine.New()
 	view := e.CatalogRead()
 	source := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.TypeOID})
-	in := pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: e.Roles(), Owner: &e.Catalog.Owner, Ref: e.Catalog.Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{})}
+	in := pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: e.Roles(), CatalogOwner: &e.Catalog.Owner, Ref: e.Catalog.Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{})}
 	rows, err := capturePGType(in)
 	if err != nil || len(rows) == 0 {
 		t.Fatal(err)
 	}
 	bad := in
-	bad.Owner = &foreign.Catalog.Owner
+	bad.CatalogOwner = &foreign.Catalog.Owner
 	if got, err := capturePGType(bad); got != nil || err == nil || err.Error() != "stuntgres: foreign type source authority" {
 		t.Fatal("numeric identities substituted for owner", err)
 	}
@@ -292,7 +292,7 @@ func TestCatalogSourceInputProvenance(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.DataTypePrivilegesOID})
-	mixed := pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: foreign.Roles(), Owner: &e.Catalog.Owner, Ref: e.Catalog.Domain.Ref(view.Epoch(), d.Address()), Source: d, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "unit_database"})}
+	mixed := pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: foreign.Roles(), CatalogOwner: &e.Catalog.Owner, Ref: e.Catalog.Domain.Ref(view.Epoch(), d.Address()), Source: d, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "unit_database"})}
 	if got, err := captureDataTypePrivileges(mixed); got != nil || err == nil {
 		done()
 		t.Fatal("mixed input/runtime roles admitted", err)
@@ -360,7 +360,7 @@ func TestCatalogSourceRuntimeCapture(t *testing.T) {
 		view := scope.Inquiry.CommentCatalog
 		d := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.InfoUserMappingsOID})
 		f.e.Mu.Lock()
-		source, err := core.EngineOpenRelationSourceAndUnlock(f.e, scope, view.Owner().Domain.Ref(view.Epoch(), d.Address()), d.Owner, plan.RowMark{}, nil, nil)
+		source, err := core.EngineOpenRelationSourceAndUnlock(f.e, scope, view.CatalogOwner().Domain.Ref(view.Epoch(), d.Address()), d.Owner, plan.RowMark{}, nil, nil)
 		if err != nil || source == nil {
 			t.Fatal("coherent mapping source", err)
 		}
@@ -471,7 +471,7 @@ func TestCatalogSourceRuntimeCapture(t *testing.T) {
 		}
 		view := e.CatalogRead()
 		d := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 12001})
-		in := pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: retained, Owner: &e.Catalog.Owner, Source: d, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e})}
+		in := pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: retained, CatalogOwner: &e.Catalog.Owner, Source: d, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e})}
 		e.Mu.Lock()
 		expectedXID := e.Visibility.AssignedXIDLocked(core.EngineTwoPhaseRef(e).Lookup("producer_runtime_gid").Ref)
 		rows, err := capturePreparedSource(in)
@@ -633,7 +633,7 @@ func policyAdmittedRuntimeCapture(t *testing.T) {
 			}
 			view := scope.Inquiry.CommentCatalog
 			d := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.PolicyClassID})
-			ref := view.Owner().Domain.Ref(view.Epoch(), d.Address())
+			ref := view.CatalogOwner().Domain.Ref(view.Epoch(), d.Address())
 			e.Mu.Lock()
 			source, err := core.EngineOpenRelationSourceAndUnlock(e, scope, ref, d.Owner, plan.RowMark{}, nil, nil)
 			if err != nil || source == nil {
@@ -783,7 +783,7 @@ func captureCatalogSourceLocked(e *core.Engine, ctx context.Context, view catalo
 	if !ok {
 		return nil, fmt.Errorf("stuntgres: unknown catalog source")
 	}
-	in := pgcatalog.Input{Context: ctx, Catalog: view, Roles: roles, Owner: &e.Catalog.Owner, Ref: ref, Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, SequenceBase: view.State()})}
+	in := pgcatalog.Input{Context: ctx, Catalog: view, Roles: roles, CatalogOwner: &e.Catalog.Owner, Ref: ref, Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, SequenceBase: view.State()})}
 	return catalogrt.CaptureRows(in, produce)
 }
 

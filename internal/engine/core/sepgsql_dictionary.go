@@ -50,7 +50,7 @@ func (h *statementHost) EnterDictionaryCallback(binding catalog.DictionaryCallba
 }
 func validateDictionaryCallback(view catalog.Read, binding catalog.DictionaryCallback) error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid original dictionary callback binding") }
-	if view.Owner() == nil || binding.Read.Owner() != view.Owner() || binding.Read.Domain() != view.Domain() || binding.Read.Epoch() != view.Epoch() || binding.Dictionary == nil || binding.Template == nil || binding.Helper == nil {
+	if view.CatalogOwner() == nil || binding.Read.CatalogOwner() != view.CatalogOwner() || binding.Read.Domain() != view.Domain() || binding.Read.Epoch() != view.Epoch() || binding.Dictionary == nil || binding.Template == nil || binding.Helper == nil {
 		return invalid()
 	}
 	d, t, p := binding.Dictionary, binding.Template, binding.Helper

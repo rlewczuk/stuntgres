@@ -18,7 +18,7 @@ func rebindRetainedGin(ctx context.Context, before, after catalog.Read, parent, 
 	if err := ctx.Err(); err != nil {
 		return nil, nil, err
 	}
-	if before.Owner() != after.Owner() || before.Get(idx.Address()) != idx || after.Get(idx.Address()) != idx || before.Get(parent.Address()) != parent || after.Get(parent.Address()) != parent || root == nil || root.Gin == nil {
+	if before.CatalogOwner() != after.CatalogOwner() || before.Get(idx.Address()) != idx || after.Get(idx.Address()) != idx || before.Get(parent.Address()) != parent || after.Get(parent.Address()) != parent || root == nil || root.Gin == nil {
 		return nil, nil, ids.ErrCatalogReplaced
 	}
 	prior, err := BindGinIndex(before, parent, idx.SQLIndex)
@@ -285,10 +285,10 @@ func retainedGinReplacementProcedure(before, after catalog.Read, address ids.OID
 		view      catalog.Read
 		procedure *catalog.Procedure
 	}{{before, old}, {after, current}} {
-		if item.view.Owner() == nil || item.view.Owner().Provider(ids.ProcedureClassID) == nil {
+		if item.view.CatalogOwner() == nil || item.view.CatalogOwner().Provider(ids.ProcedureClassID) == nil {
 			return ids.ErrCatalogReplaced
 		}
-		if err := item.view.Owner().Provider(ids.ProcedureClassID).Validate(item.view, item.procedure); err != nil {
+		if err := item.view.CatalogOwner().Provider(ids.ProcedureClassID).Validate(item.view, item.procedure); err != nil {
 			return err
 		}
 	}

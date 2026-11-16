@@ -30,7 +30,7 @@ func ValidateRoutineCallIdentities(read catalog.Read, b analyze.Binding) error {
 }
 
 func currentRoutineCall(read catalog.Read, call plan.SQLRoutineExpr) (*catalog.Procedure, error) {
-	if call.Procedure == nil || call.Ref.Address != call.Procedure.Address() || read.Owner() == nil || call.Ref.Domain() != read.Owner().Domain || call.Ref.Epoch != read.Epoch() {
+	if call.Procedure == nil || call.Ref.Address != call.Procedure.Address() || read.CatalogOwner() == nil || call.Ref.Domain() != read.CatalogOwner().Domain || call.Ref.Epoch != read.Epoch() {
 		return nil, ids.ErrCatalogReplaced
 	}
 	current, ok := read.Procedure(call.Ref.Address)
@@ -112,7 +112,7 @@ type transformRoutineRefresh struct {
 // refresh owner and stored-expression owner. Every returned descriptor and mapped
 // payload is private; callers publish them together or discard the candidate.
 func RefreshTransformRoutines(source, target catalog.Read, pair *catalog.Transform, revision func() (ids.DefinitionRevision, error)) ([]catalog.Descriptor, error) {
-	if source.Owner() == nil || source.Owner() != target.Owner() || source.Epoch() != target.Epoch() {
+	if source.CatalogOwner() == nil || source.CatalogOwner() != target.CatalogOwner() || source.Epoch() != target.Epoch() {
 		return nil, ids.ErrCatalogReplaced
 	}
 	if pair == nil {
@@ -171,7 +171,7 @@ func RefreshTransformRoutines(source, target catalog.Read, pair *catalog.Transfo
 		return nil
 	})
 	remap.RefreshDependency = func(dependency catalog.ExpressionDependency) (catalog.ExpressionDependency, error) {
-		if dependency.Ref.Domain() != source.Owner().Domain || dependency.Ref.Epoch != source.Epoch() {
+		if dependency.Ref.Domain() != source.CatalogOwner().Domain || dependency.Ref.Epoch != source.Epoch() {
 			return catalog.ExpressionDependency{}, ids.ErrCatalogReplaced
 		}
 		if change, ok := operation.revisions[dependency.Ref.Address]; ok && dependency.Revision == change.before {
@@ -193,7 +193,7 @@ func RefreshTransformRoutines(source, target catalog.Read, pair *catalog.Transfo
 		if target.Get(address) == descriptor {
 			continue
 		}
-		provider := view.Owner().Provider(address.ClassID)
+		provider := view.CatalogOwner().Provider(address.ClassID)
 		if provider == nil {
 			return nil, ids.ErrCatalogReplaced
 		}

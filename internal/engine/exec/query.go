@@ -1028,7 +1028,7 @@ func openRetainedQueryNode(ctx context.Context, state *State, node plan.Node) (o
 			outer = state.Outer.Catalog
 		}
 		for _, read := range [3]catalog.Read{header, view, outer} {
-			if owner := read.Owner(); owner != nil && owner.Sepgsql != nil {
+			if owner := read.CatalogOwner(); owner != nil && owner.Sepgsql != nil {
 				active = true
 			}
 		}
@@ -1573,7 +1573,7 @@ func initializeRelationSource(ctx context.Context, state *State, n *plan.SourceN
 			return Stage{}, fmt.Errorf("stuntgres: missing query source")
 		}
 		data := source.View.Data()
-		if source.Ref.Domain() != data.Catalog.Owner().Domain || source.Ref.Epoch != data.Catalog.Epoch() {
+		if source.Ref.Domain() != data.Catalog.CatalogOwner().Domain || source.Ref.Epoch != data.Catalog.Epoch() {
 			return Stage{}, fmt.Errorf("stuntgres: invalid query source target")
 		}
 	}

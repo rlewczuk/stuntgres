@@ -45,7 +45,7 @@ func (h DDLHost) EnterPreparedDictionaryInit(p *extension.DictionaryPreparation)
 	if err == nil {
 		auth, err = s.RoutineAuthorizationLocked()
 	}
-	if err == nil && (stage.Base.State() != auth.Catalog.State() || p.Catalog.Owner() != auth.Catalog.Owner() || p.Catalog.Domain() != auth.Catalog.Domain() || p.Catalog.Epoch() != auth.Catalog.Epoch() || !p.Current(e.StageRead(stage))) {
+	if err == nil && (stage.Base.State() != auth.Catalog.State() || p.Catalog.CatalogOwner() != auth.Catalog.CatalogOwner() || p.Catalog.Domain() != auth.Catalog.Domain() || p.Catalog.Epoch() != auth.Catalog.Epoch() || !p.Current(e.StageRead(stage))) {
 		err = ids.ErrCatalogReplaced
 	}
 	var helper *catalog.Procedure

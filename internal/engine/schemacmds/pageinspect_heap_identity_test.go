@@ -58,7 +58,7 @@ func TestPageinspectHeapProviderIdentity(t *testing.T) {
 			}
 			n := node.(plan.InstalledPageinspectExpr)
 			p := n.Procedure
-			if n.Member != name || p.Display.Source != name || string(p.Signature) != signature || p.Result != 2249 || p.Origin.Declaration != slot || p.Origin.Installation.Declarations[slot].Name() != name || n.RoutineReference != p || n.Ref.Address != p.Address() || n.Ref.Domain() != view.Owner().Domain || n.Ref.Epoch != view.Epoch() {
+			if n.Member != name || p.Display.Source != name || string(p.Signature) != signature || p.Result != 2249 || p.Origin.Declaration != slot || p.Origin.Installation.Declarations[slot].Name() != name || n.RoutineReference != p || n.Ref.Address != p.Address() || n.Ref.Domain() != view.CatalogOwner().Domain || n.Ref.Epoch != view.Epoch() {
 				t.Fatal("released selected identity", n)
 			}
 			if n.Slots != slots {

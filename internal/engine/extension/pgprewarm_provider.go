@@ -41,7 +41,7 @@ func PgPrewarmProviderOf(p *catalog.Procedure) *PgPrewarmProvider {
 	return provider
 }
 func (p *PgPrewarmProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
-	if p != StockPgPrewarm || v.Owner() == nil || !currentManifest(v, ext) || ext.Name() != "pg_prewarm" || ext.Version != "1.2" || len(ext.Members) != 1 {
+	if p != StockPgPrewarm || v.CatalogOwner() == nil || !currentManifest(v, ext) || ext.Name() != "pg_prewarm" || ext.Version != "1.2" || len(ext.Members) != 1 {
 		return fmt.Errorf("stuntgres: invalid pg_prewarm manifest")
 	}
 	member, ok := v.Procedure(ext.Members[0])
@@ -59,7 +59,7 @@ func (p *PgPrewarmProvider) ValidateProcedure(v catalog.Read, r *catalog.Procedu
 }
 func ValidatePgPrewarmIdentity(v catalog.Read, p *catalog.Procedure, ref ids.ObjectRef) error {
 	current, ok := v.Procedure(ref.Address)
-	if v.Owner() == nil || !ok || p == nil || current != p || ref.Domain() != v.Owner().Domain || ref.Epoch != v.Epoch() || PgPrewarmProviderOf(p) != StockPgPrewarm {
+	if v.CatalogOwner() == nil || !ok || p == nil || current != p || ref.Domain() != v.CatalogOwner().Domain || ref.Epoch != v.Epoch() || PgPrewarmProviderOf(p) != StockPgPrewarm {
 		return fmt.Errorf("stuntgres: invalid stored pg_prewarm identity")
 	}
 	return StockPgPrewarm.ValidateProcedure(v, p)

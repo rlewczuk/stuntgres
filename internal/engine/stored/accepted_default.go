@@ -42,11 +42,11 @@ func AcceptedDefaultRoutine(read catalog.Read, artifact *exec.AcceptedDefault, o
 // routine admission is deliberately not sufficient authority for their types,
 // collations, casts or independent provider dependencies.
 func AcceptedDefaultSource(read catalog.Read, artifact *exec.AcceptedDefault) error {
-	if !artifact.Valid() || read.Owner() == nil {
+	if !artifact.Valid() || read.CatalogOwner() == nil {
 		return ids.ErrCatalogReplaced
 	}
 	original, ref, attribute, definition := artifact.Source()
-	if original == nil || ref.Domain() != read.Owner().Domain || ref.Epoch != read.Epoch() {
+	if original == nil || ref.Domain() != read.CatalogOwner().Domain || ref.Epoch != read.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
 	current, ok := read.Relation(ref.Address)
@@ -174,7 +174,7 @@ func pairedDefaultRoutine(read catalog.Read, original, current *catalog.Relation
 	expected := live
 	for relation := current; relation != original; {
 		publication, ok := relation.ScalarPublish.(*ScalarRoutinePublish)
-		if !ok || publication == nil || publication.before == nil || publication.after == nil || publication.source.Owner() != read.Owner() || publication.source.Epoch() != read.Epoch() || publication.completed.Get(relation.Address()) != relation {
+		if !ok || publication == nil || publication.before == nil || publication.after == nil || publication.source.CatalogOwner() != read.CatalogOwner() || publication.source.Epoch() != read.Epoch() || publication.completed.Get(relation.Address()) != relation {
 			return nil, ids.ErrCatalogReplaced
 		}
 		previous, ok := publication.source.Relation(relation.Address())

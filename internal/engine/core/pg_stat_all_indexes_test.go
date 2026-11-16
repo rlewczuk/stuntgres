@@ -192,7 +192,7 @@ func TestPGStatAllIndexesSourceSelection(t *testing.T) {
 				source := read.MustRelation(address)
 				runtime := core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: auth, Settings: s.Settings})
 				produce, _ := pgcatalog.ProducerFor(pgcatalog.StatAllIndexesOID)
-				in := pgcatalog.Input{Context: context.Background(), Catalog: read, Roles: auth.Roles, Owner: &e.Catalog.Owner, Ref: e.Catalog.Domain.Ref(read.Epoch(), address), Source: source, Runtime: runtime}
+				in := pgcatalog.Input{Context: context.Background(), Catalog: read, Roles: auth.Roles, CatalogOwner: &e.Catalog.Owner, Ref: e.Catalog.Domain.Ref(read.Epoch(), address), Source: source, Runtime: runtime}
 				// schema filtering uses a deliberately impossible namespace to prove neither
 				// index is fetched, rather than expecting two public parents to differ.
 				in.Keep = pgcatalog.Keep{Column: column, Test: func(v sqltype.Value) bool {
@@ -365,7 +365,7 @@ func indexStatsCatalogKinds(t *testing.T, e *core.Engine, s *session.Session, in
 		}
 		read := e.StageRead(stage)
 		address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.StatAllIndexesOID}
-		input := pgcatalog.Input{Context: context.Background(), Catalog: read, Roles: auth.Roles, Owner: &e.Catalog.Owner, Ref: e.Catalog.Domain.Ref(read.Epoch(), address), Source: read.MustRelation(address), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: auth, Settings: s.Settings}), Keep: pgcatalog.Keep{Column: 1, Test: func(v sqltype.Value) bool { n, _ := v.OID(); return ids.OID(n) == indexRef.Address.ObjectID }}}
+		input := pgcatalog.Input{Context: context.Background(), Catalog: read, Roles: auth.Roles, CatalogOwner: &e.Catalog.Owner, Ref: e.Catalog.Domain.Ref(read.Epoch(), address), Source: read.MustRelation(address), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: auth, Settings: s.Settings}), Keep: pgcatalog.Keep{Column: 1, Test: func(v sqltype.Value) bool { n, _ := v.OID(); return ids.OID(n) == indexRef.Address.ObjectID }}}
 		produce, _ := pgcatalog.ProducerFor(pgcatalog.StatAllIndexesOID)
 		rows, err := produce(input)
 		if err != nil {

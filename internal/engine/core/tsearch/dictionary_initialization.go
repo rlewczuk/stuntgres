@@ -17,7 +17,7 @@ func acquireOrdinaryDictionaryAndUnlock[A Authority[A]](h Host[A], view catalog.
 		h.UnlockEngine()
 		return dictionaryBinding{}, err
 	}
-	policy := view.Owner().Sepgsql
+	policy := view.CatalogOwner().Sepgsql
 	if policy == nil || !policy.AnyTrustedTransitions() || binding.init == nil || routine.FmgrBuiltin(binding.init) {
 		h.UnlockEngine()
 		return binding, nil

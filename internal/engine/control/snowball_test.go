@@ -15,7 +15,7 @@ import (
 func snowballUnitSource(t *testing.T) Source {
 	t.Helper()
 	source, _, _, _ := fdwUnitSource()
-	store := catalog.NewStore(*source.Catalog.Owner(), 30000, 1)
+	store := catalog.NewStore(*source.Catalog.CatalogOwner(), 30000, 1)
 	store.State = source.State
 	share := new(catalog.SeedShare)
 	store.BeginSeedLocked(share, 256)
@@ -157,7 +157,7 @@ func snowballUnitSource(t *testing.T) Source {
 	store.FinishSeedLocked(share)
 	source.Catalog = store.Read(source.State)
 	source.OriginalCatalog = source.Catalog
-	source.Catalog.Owner().Providers[ids.TSDictionaryClassID] = extension.CatalogProvider{Class: ids.TSDictionaryClassID}
+	source.Catalog.CatalogOwner().Providers[ids.TSDictionaryClassID] = extension.CatalogProvider{Class: ids.TSDictionaryClassID}
 	return source
 }
 

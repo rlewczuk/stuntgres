@@ -307,7 +307,7 @@ func ValidateAttachRows(ctx context.Context, evaluation *exec.Context, rows *vis
 				child = ancestor
 			}
 		}
-		ref := view.Owner().Domain.Ref(view.Epoch(), job.Leaf.Address())
+		ref := view.CatalogOwner().Domain.Ref(view.Epoch(), job.Leaf.Address())
 		source, err := exec.CaptureSource(ctx, rows, ref)
 		if err != nil {
 			return err

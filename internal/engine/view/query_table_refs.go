@@ -20,7 +20,7 @@ import (
 // another domain or epoch is replaced.
 func QueryTableRefs(a access.View, env RelationAdmission, invoker authorization.PrincipalRef, leaves []exec.Leaf, refs []ids.ObjectRef, token ids.SessionToken, inherited plan.RowMark, restricted settings.RestrictedRelationKinds) ([]ids.ObjectRef, error) {
 	read := a.Catalog
-	domain := read.Owner().Domain
+	domain := read.CatalogOwner().Domain
 	// Authorize every executable view occurrence before admitting any physical
 	// source or target. Only the recursion path detects cycles; shared views
 	// retain each occurrence's row marks without a permission cache.

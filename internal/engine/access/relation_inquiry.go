@@ -19,7 +19,7 @@ func (v View) RelationPrivilege(ctx context.Context, actor uint64, relation *cat
 		return false, err
 	}
 	relation = d.(*catalog.Relation)
-	principal := v.Owner.Principals.Principal(actor)
+	principal := v.CatalogOwner.Principals.Principal(actor)
 	role, live := v.Roles.Find(principal)
 	if live && role.Superuser {
 		return true, nil

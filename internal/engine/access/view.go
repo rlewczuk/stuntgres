@@ -23,7 +23,7 @@ import (
 // from an Environment at call time. The engine's AuthorizationView embeds
 // a View and passes itself as that environment.
 type View struct {
-	Owner         *catalog.Owner
+	CatalogOwner  *catalog.Owner
 	Catalog       catalog.Read
 	PairedCatalog catalog.Read
 	RoleRecord    *RoleRecord
@@ -89,14 +89,14 @@ func (v View) Stamp() Stamp {
 
 // Ref returns the reference to address in the view's catalog epoch.
 func (v View) Ref(address ids.ObjectAddress) ids.ObjectRef {
-	return v.Owner.Domain.Ref(v.Catalog.Epoch(), address)
+	return v.CatalogOwner.Domain.Ref(v.Catalog.Epoch(), address)
 }
 
 // Recapture binds a substituted catalog to the same immutable role root.
 func (v *View) Recapture(catalog catalog.Read) {
 	v.Catalog = catalog
 	v.PairedCatalog = catalog
-	v.Roles = RoleRead(v.Owner, v.Owner.Principals, catalog, v.RoleRecord)
+	v.Roles = RoleRead(v.CatalogOwner, v.CatalogOwner.Principals, catalog, v.RoleRecord)
 }
 
 // DescriptorACL returns the owner, ACL and column ACLs that decide access to d.
@@ -210,7 +210,7 @@ func ClassPrivileges(d catalog.Descriptor) authorization.Privileges {
 // views that the view's catalog owner does not back, stale epochs, unpaired
 // role reads and descriptors whose owner is not a live principal.
 func (v View) Object(ref ids.ObjectRef) (catalog.Descriptor, error) {
-	if v.Owner == nil || v.Catalog.Owner() != v.Owner || v.Catalog.State() == nil || !v.Roles.BelongsTo(v.Owner.Principals) || v.Roles != RoleRead(v.Owner, v.Owner.Principals, v.Catalog, v.RoleRecord) || v.PairedCatalog != v.Catalog || v.Roles.DatabaseOwner() != v.Catalog.MustDatabase(v.Owner.DatabaseAddress()).Owner || ref.Domain() != v.Owner.Domain || ref.Epoch != v.Catalog.Epoch() {
+	if v.CatalogOwner == nil || v.Catalog.CatalogOwner() != v.CatalogOwner || v.Catalog.State() == nil || !v.Roles.BelongsTo(v.CatalogOwner.Principals) || v.Roles != RoleRead(v.CatalogOwner, v.CatalogOwner.Principals, v.Catalog, v.RoleRecord) || v.PairedCatalog != v.Catalog || v.Roles.DatabaseOwner() != v.Catalog.MustDatabase(v.CatalogOwner.DatabaseAddress()).Owner || ref.Domain() != v.CatalogOwner.Domain || ref.Epoch != v.Catalog.Epoch() {
 		return nil, fmt.Errorf("stuntgres: foreign or stale authorization object")
 	}
 	d, ok := v.Catalog.Descriptor(ids.ObjectAddress{ClassID: ref.Address.ClassID, ObjectID: ref.Address.ObjectID})
@@ -312,7 +312,7 @@ func (v View) Effective(env Environment, ref ids.ObjectRef, grantOptions bool) (
 // Own TEMP namespaces remain usable after revocation, but CREATE is contingent
 // on the current effective role's database TEMP privilege, not authentication.
 func (v View) OwnTemporaryPrivileges(env Environment) (authorization.Privileges, error) {
-	rights, err := v.Effective(env, v.Ref(v.Owner.DatabaseAddress()), false)
+	rights, err := v.Effective(env, v.Ref(v.CatalogOwner.DatabaseAddress()), false)
 	if err != nil {
 		return 0, err
 	}

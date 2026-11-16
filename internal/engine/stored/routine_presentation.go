@@ -42,7 +42,7 @@ func (v *View) SQLRoutineRecipeProcedure(read catalog.Read, path analyze.ViewLit
 func (v *QueryRenderer) sqlRoutineRecipeName(read catalog.Read, path analyze.ViewLiteralPath, raw parser.FunctionExpr) (string, error) {
 	if v.Presentation.RoutineDeclaration {
 		ref, ok := v.routineRefs[path]
-		if !ok || !raw.StoredSQLRoutine || ref.Domain() != read.Owner().Domain || ref.Epoch != read.Epoch() {
+		if !ok || !raw.StoredSQLRoutine || ref.Domain() != read.CatalogOwner().Domain || ref.Epoch != read.Epoch() {
 			return "", ids.ErrCatalogReplaced
 		}
 		d, ok := read.Procedure(ref.Address)

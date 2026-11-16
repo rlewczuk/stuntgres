@@ -21,7 +21,9 @@ func TestIsnValidationStoredIdentity(t *testing.T) {
 	e := engine.New()
 	op, done := enginetest.RoleOperation(t, e, "postgres")
 	defer done()
-	if _, err := e.Execute(op, &parser.CreateExtension{Name: parser.Identifier{Text: "isn"}}, 0, nil); err != nil { t.Fatal(err) }
+	if _, err := e.Execute(op, &parser.CreateExtension{Name: parser.Identifier{Text: "isn"}}, 0, nil); err != nil {
+		t.Fatal(err)
+	}
 	view := e.CatalogRead()
 	identity := func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }
 	foreign := engine.New().CatalogRead()
@@ -42,20 +44,32 @@ func TestIsnValidationStoredIdentity(t *testing.T) {
 			args = []parser.Expr{parser.CastExpr{Child: parser.LiteralExpr{Value: parser.Value{Kind: parser.StringValue, Text: call.input}}, TypeName: parser.TypeName{Name: call.role}, Syntax: parser.PostfixCast}}
 		}
 		node, err := b.BindFunctionProvider(parser.FunctionExpr{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: call.name}}}, Args: args})
-		if err != nil { t.Fatal(call, err) }
+		if err != nil {
+			t.Fatal(call, err)
+		}
 		n := node.(functions.IsnValidation)
 		captured := n.RoutineReference.(*catalog.Procedure)
-		if _, changed, err := stored.RetagTypes(view, n, identity); err != nil || changed { t.Fatal("genuine identity retag", call, err) }
+		if _, changed, err := stored.RetagTypes(view, n, identity); err != nil || changed {
+			t.Fatal("genuine identity retag", call, err)
+		}
 		remapped, err := stored.RemapExpression(n, func(ref ids.ObjectRef) ids.ObjectRef { return ref }, nil)
-		if err != nil || !reflect.DeepEqual(remapped, n) { t.Fatal("genuine reference remap", call, err) }
+		if err != nil || !reflect.DeepEqual(remapped, n) {
+			t.Fatal("genuine reference remap", call, err)
+		}
 		refs, err := stored.ExpressionDependRefs(context.Background(), view, n)
-		if err != nil { t.Fatal(err) }
+		if err != nil {
+			t.Fatal(err)
+		}
 		found := false
-		for _, ref := range refs { found = found || ref == captured.Address() }
-		if !found { t.Fatal("lost routine dependency", call) }
+		for _, ref := range refs {
+			found = found || ref == captured.Address()
+		}
+		if !found {
+			t.Fatal("lost routine dependency", call)
+		}
 		for _, mutate := range []func(*catalog.Procedure){
 			func(p *catalog.Procedure) { p.Origin = nil },
-			func(p *catalog.Procedure) { p.Volatility = (p.Volatility+1)%3 },
+			func(p *catalog.Procedure) { p.Volatility = (p.Volatility + 1) % 3 },
 			func(p *catalog.Procedure) { p.Signature = "25" },
 			func(p *catalog.Procedure) { p.Result = 25 },
 			func(p *catalog.Procedure) { p.Strict = false },
@@ -64,32 +78,48 @@ func TestIsnValidationStoredIdentity(t *testing.T) {
 			mutate(&bad)
 			forged := n
 			forged.RoutineReference = &bad
-			if _, _, err := stored.RetagTypes(view, forged, identity); err == nil { t.Fatal("forged original", call) }
+			if _, _, err := stored.RetagTypes(view, forged, identity); err == nil {
+				t.Fatal("forged original", call)
+			}
 			state := catalog.CloneState(view.State())
 			state.SetDescriptor(bad.Address(), &bad)
-			if _, _, err := stored.RetagTypes(view.WithState(state), n, identity); err == nil { t.Fatal("forged current", call) }
+			if _, _, err := stored.RetagTypes(view.WithState(state), n, identity); err == nil {
+				t.Fatal("forged current", call)
+			}
 		}
 		badRevision := *captured
-		badRevision.ObjectRevision = captured.Revision()+1
+		badRevision.ObjectRevision = captured.Revision() + 1
 		forgedRevision := n
 		forgedRevision.RoutineReference = &badRevision
-		if _, _, err := stored.RetagTypes(view, forgedRevision, identity); err == nil { t.Fatal("forged original revision", call) }
+		if _, _, err := stored.RetagTypes(view, forgedRevision, identity); err == nil {
+			t.Fatal("forged original revision", call)
+		}
 		foreignResult := *n.Usage.Type
 		forgedResult := n
 		forgedResult.Usage.Type = &foreignResult
-		if _, _, err := stored.RetagTypes(view, forgedResult, identity); err == nil { t.Fatal("foreign result generation", call) }
+		if _, _, err := stored.RetagTypes(view, forgedResult, identity); err == nil {
+			t.Fatal("foreign result generation", call)
+		}
 		if n.Count == 1 {
 			foreignFormal := *n.Args[0].ResultUsage().Type
 			forgedFormal := n
 			forgedFormal.Args[0] = plan.LiteralExpr{Info: expr.Info{Usage: foreignFormal.Usage()}, Value: sqltype.Null(&foreignFormal)}
-			if _, _, err := stored.RetagTypes(view, forgedFormal, identity); err == nil { t.Fatal("foreign formal generation", call) }
+			if _, _, err := stored.RetagTypes(view, forgedFormal, identity); err == nil {
+				t.Fatal("foreign formal generation", call)
+			}
 		}
 		forged := n
 		forged.RoutineRef.Epoch++
-		if _, _, err := stored.RetagTypes(view, forged, identity); err == nil { t.Fatal("forged reference epoch", call) }
+		if _, _, err := stored.RetagTypes(view, forged, identity); err == nil {
+			t.Fatal("forged reference epoch", call)
+		}
 		forged = n
-		forged.RoutineRef = foreign.Owner().Domain.Ref(view.Epoch(), n.RoutineRef.Address)
-		if _, _, err := stored.RetagTypes(view, forged, identity); err == nil { t.Fatal("foreign reference owner", call) }
-		if !reflect.DeepEqual(expr.InfoOf(n).RoutineReference, captured) { t.Fatal("rejection changed source") }
+		forged.RoutineRef = foreign.CatalogOwner().Domain.Ref(view.Epoch(), n.RoutineRef.Address)
+		if _, _, err := stored.RetagTypes(view, forged, identity); err == nil {
+			t.Fatal("foreign reference owner", call)
+		}
+		if !reflect.DeepEqual(expr.InfoOf(n).RoutineReference, captured) {
+			t.Fatal("rejection changed source")
+		}
 	}
 }

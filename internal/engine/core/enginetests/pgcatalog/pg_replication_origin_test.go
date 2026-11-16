@@ -35,7 +35,7 @@ func originInput(t *testing.T, e *core.Engine, body func(pgcatalog.Input, core.A
 	if !ok {
 		t.Fatal("missing origin relation")
 	}
-	body(pgcatalog.Input{Context: op.Context(), Owner: auth.Owner, Catalog: auth.Catalog, Roles: auth.Roles, Ref: auth.Ref(address), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: auth})}, auth)
+	body(pgcatalog.Input{Context: op.Context(), CatalogOwner: auth.CatalogOwner, Catalog: auth.Catalog, Roles: auth.Roles, Ref: auth.Ref(address), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: auth})}, auth)
 }
 func TestPGReplicationOriginCaptureOwnership(t *testing.T) {
 	e, foreign := engine.New(), engine.New()
@@ -87,8 +87,8 @@ func TestPGReplicationOriginCaptureOwnership(t *testing.T) {
 			t.Fatal(rows, err)
 		}
 		for _, mutate := range []func(*pgcatalog.Input){
-			func(b *pgcatalog.Input) { b.Context = nil }, func(b *pgcatalog.Input) { b.Owner = other.Owner },
-			func(b *pgcatalog.Input) { b.Ref = other.Owner.Domain.Ref(in.Ref.Epoch, in.Ref.Address) },
+			func(b *pgcatalog.Input) { b.Context = nil }, func(b *pgcatalog.Input) { b.CatalogOwner = other.CatalogOwner },
+			func(b *pgcatalog.Input) { b.Ref = other.CatalogOwner.Domain.Ref(in.Ref.Epoch, in.Ref.Address) },
 			func(b *pgcatalog.Input) { b.Ref.Epoch-- }, func(b *pgcatalog.Input) { b.Ref.Address.SubID = 1 },
 			func(b *pgcatalog.Input) { b.Roles = other.Roles }, func(b *pgcatalog.Input) { b.Roles = authorization.Read{} },
 			func(b *pgcatalog.Input) { b.Runtime = nil }, func(b *pgcatalog.Input) { b.Runtime = other.Runtime },

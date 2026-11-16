@@ -150,7 +150,7 @@ func fdwUnitDump(source Source, dst io.Writer) error {
 	if err != nil {
 		return err
 	}
-	source.ACLOutput = regobj.ACLItemOutput{Owner: source.OriginalCatalog.Owner(), Roles: source.OriginalRoles, Lossless: true}
+	source.ACLOutput = regobj.ACLItemOutput{CatalogOwner: source.OriginalCatalog.CatalogOwner(), Roles: source.OriginalRoles, Lossless: true}
 	ctx = regobj.ACLItemOutputContext(ctx, source.ACLOutput)
 	if err := PreflightACLItems(ctx, source.OriginalCatalog, source.Relations, source.Frontier, source.ACLOutput); err != nil {
 		return err

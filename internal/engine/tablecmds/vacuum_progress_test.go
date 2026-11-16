@@ -58,7 +58,7 @@ func captureVacuumProgress(e *core.Engine, observer *session.Session) (rows [][]
 		e.Mu.Unlock()
 		return nil, fmt.Errorf("unregistered progress producer")
 	}
-	rows, err = producer(pgcatalog.Input{Context: context.Background(), Catalog: auth.Catalog, Roles: auth.Roles, Owner: &e.Catalog.Owner, Ref: auth.Ref(address), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: auth})})
+	rows, err = producer(pgcatalog.Input{Context: context.Background(), Catalog: auth.Catalog, Roles: auth.Roles, CatalogOwner: &e.Catalog.Owner, Ref: auth.Ref(address), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: auth})})
 	e.Mu.Unlock()
 	return rows, err
 }

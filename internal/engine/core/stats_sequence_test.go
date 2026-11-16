@@ -188,7 +188,7 @@ func TestStatsSequenceSourceSelection(t *testing.T) {
 				t.Fatal("missing sequence producer")
 			}
 			runtime := core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e, Auth: auth, Settings: s.Settings})
-			input := pgcatalog.Input{Context: context.Background(), Catalog: read, Roles: auth.Roles, Owner: &e.Catalog.Owner, Ref: sourceRef, Source: read.MustRelation(sourceRef.Address), Runtime: runtime, Keep: pgcatalog.Keep{Column: 2, Test: func(sqltype.Value) bool { return false }}}
+			input := pgcatalog.Input{Context: context.Background(), Catalog: read, Roles: auth.Roles, CatalogOwner: &e.Catalog.Owner, Ref: sourceRef, Source: read.MustRelation(sourceRef.Address), Runtime: runtime, Keep: pgcatalog.Keep{Column: 2, Test: func(sqltype.Value) bool { return false }}}
 			rows, err := producer(input)
 			if err != nil || len(rows) != 0 {
 				t.Fatal("rejected keys", len(rows), err)

@@ -210,16 +210,16 @@ func TestGiSTOptionCapture(t *testing.T) {
 	alias.ObjectAddress.ObjectID, alias.ObjectName, alias.Default = 190001, "renamed_vector", false
 	state := catalog.CloneState(view.State())
 	state.SetDescriptor(alias.Address(), &alias)
-	captured, ok := catalog.NewRead(view.Owner(), state).IndexClass(alias.Address().ObjectID)
+	captured, ok := catalog.NewRead(view.CatalogOwner(), state).IndexClass(alias.Address().ObjectID)
 	if !ok {
 		t.Fatal("missing alias")
 	}
-	if option, err := index.BindClassOptions(catalog.NewRead(view.Owner(), state), captured, options("64")); err != nil || option.EffectiveSiglen() != 64 {
+	if option, err := index.BindClassOptions(catalog.NewRead(view.CatalogOwner(), state), captured, options("64")); err != nil || option.EffectiveSiglen() != 64 {
 		t.Fatal("options followed spelling instead of provider", option, err)
 	}
 	member, _ := view.FamilySupport(3655, 3614, 3614, 10)
 	state.RemoveDescriptor(member.Address())
-	if _, err := index.BindClassOptions(catalog.NewRead(view.Owner(), state), captured, options("64")); err == nil {
+	if _, err := index.BindClassOptions(catalog.NewRead(view.CatalogOwner(), state), captured, options("64")); err == nil {
 		t.Fatal("removed options provider was resurrected")
 	}
 }
@@ -245,13 +245,13 @@ func TestGiSTCapturedFamilyCapabilities(t *testing.T) {
 		}
 		state := catalog.CloneState(view.State())
 		state.RemoveDescriptor(ids.ObjectAddress{ClassID: ids.OperatorClassCatalogID, ObjectID: owner.oid})
-		if _, known := index.ColumnCapability(catalog.NewRead(view.Owner(), state), def, 1, "returnable"); known {
+		if _, known := index.ColumnCapability(catalog.NewRead(view.CatalogOwner(), state), def, 1, "returnable"); known {
 			t.Fatal("dropped class resurrected", owner.name)
 		}
 		if support, exists := view.FamilySupport(ids.OID(class.FamilyOID()), ids.OID(class.InputOID()), ids.OID(class.InputOID()), 8); exists {
 			changed := catalog.CloneState(view.State())
 			changed.RemoveDescriptor(support.Address())
-			value, known := index.ColumnCapability(catalog.NewRead(view.Owner(), changed), def, 1, "distance_orderable")
+			value, known := index.ColumnCapability(catalog.NewRead(view.CatalogOwner(), changed), def, 1, "distance_orderable")
 			if !known || value {
 				t.Fatal("distance ignored actual removed family support", owner.name, value, known)
 			}

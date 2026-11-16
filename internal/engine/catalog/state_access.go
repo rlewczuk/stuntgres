@@ -31,18 +31,18 @@ func cloneMap[M ~map[K]V, K comparable, V any](m M) M {
 
 // newCatalogRead returns the view of state owned by owner.
 func NewRead(owner *Owner, state *State) Read {
-	return Read{owner: owner, state: state}
+	return Read{catalogOwner: owner, state: state}
 }
 
-// Owner returns the owner record of the view, or nil for a zero view.
-func (r Read) Owner() *Owner { return r.owner }
+// CatalogOwner returns the owner record of the view, or nil for a zero view.
+func (r Read) CatalogOwner() *Owner { return r.catalogOwner }
 
 // State returns the state the view reads, or nil for a zero view.
 func (r Read) State() *State { return r.state }
 
 // WithState returns a view of state with the same owner.
 func (r Read) WithState(state *State) Read {
-	return Read{owner: r.owner, state: state}
+	return Read{catalogOwner: r.catalogOwner, state: state}
 }
 
 // Epoch returns the catalog epoch of the state.

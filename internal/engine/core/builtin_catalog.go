@@ -54,7 +54,7 @@ func (e *Engine) installBuiltinDomainChecks() error {
 func (e *Engine) bootstrapAuthorization(user authorization.PrincipalRef) AuthorizationView {
 	view := e.Catalog.Current()
 	return e.AuthorityView(access.View{
-		Owner: &e.Catalog.Owner, PairedCatalog: view, RoleRecord: e.RoleStore.Published, Catalog: view,
+		CatalogOwner: &e.Catalog.Owner, PairedCatalog: view, RoleRecord: e.RoleStore.Published, Catalog: view,
 		Roles: e.RoleStore.PublishedRead(&e.Catalog.Owner, view), State: authorization.RoleState{CurrentUser: user},
 	})
 }

@@ -18,8 +18,8 @@ import (
 func CaptureRowsOutput(rows *exec.FinalRows, view catalog.Read, owner *catalog.Owner, roles authorization.Read, path []ids.ObjectAddress, collationPath func() ([]ids.ObjectAddress, error)) error {
 	c := rowsOutput{
 		rows: rows, catalog: view, path: path,
-		acl:  ACLItemOutput{Owner: owner, Roles: roles},
-		role: RoleOutput{Owner: owner, Roles: roles, QuoteAll: rows.Output.QuoteAllIdentifiers},
+		acl:  ACLItemOutput{CatalogOwner: owner, Roles: roles},
+		role: RoleOutput{CatalogOwner: owner, Roles: roles, QuoteAll: rows.Output.QuoteAllIdentifiers},
 	}
 	for _, value := range rows.Values {
 		if err := c.capture(value, collationPath); err != nil {

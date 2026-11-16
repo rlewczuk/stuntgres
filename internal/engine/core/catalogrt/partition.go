@@ -23,7 +23,7 @@ func (r Runtime) PartitionMetadata(ctx context.Context, view catalog.Read, relat
 	if err := ctx.Err(); err != nil {
 		return zero, err
 	}
-	if view.Owner() == nil || view.State() == nil || relation == nil || relation.Address().ClassID != ids.RelationClassID || relation.Address().ObjectID == 0 || relation.Address().SubID != 0 || view.Get(relation.Address()) != relation || relation.RelationKind != catalog.PartitionedRelation || relation.Partition == nil {
+	if view.CatalogOwner() == nil || view.State() == nil || relation == nil || relation.Address().ClassID != ids.RelationClassID || relation.Address().ObjectID == 0 || relation.Address().SubID != 0 || view.Get(relation.Address()) != relation || relation.RelationKind != catalog.PartitionedRelation || relation.Partition == nil {
 		return zero, invalid()
 	}
 	for i, id := range [4]sqltype.ID{sqltype.Int2Vector, sqltype.OidVector, sqltype.OidVector, sqltype.PgNodeTree} {

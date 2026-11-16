@@ -144,7 +144,7 @@ func TestStatsSnapshotSourceSelection(t *testing.T) {
 			if !ok {
 				t.Fatal("missing producer")
 			}
-			input := pgcatalog.Input{Context: context.Background(), Catalog: read, Roles: auth.Roles, Owner: &e.Catalog.Owner, Ref: e.Catalog.Domain.Ref(read.Epoch(), address), Source: source, Runtime: runtime, Keep: pgcatalog.Keep{Column: 2, Test: func(v sqltype.Value) bool { name, err := v.Text(); return err != nil || name == "stats_select_x" }}}
+			input := pgcatalog.Input{Context: context.Background(), Catalog: read, Roles: auth.Roles, CatalogOwner: &e.Catalog.Owner, Ref: e.Catalog.Domain.Ref(read.Epoch(), address), Source: source, Runtime: runtime, Keep: pgcatalog.Keep{Column: 2, Test: func(v sqltype.Value) bool { name, err := v.Text(); return err != nil || name == "stats_select_x" }}}
 			rows, err := produce(input)
 			if err != nil || len(rows) != 1 {
 				t.Fatal("filtered source", len(rows), err)

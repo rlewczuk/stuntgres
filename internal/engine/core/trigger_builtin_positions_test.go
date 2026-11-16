@@ -30,12 +30,14 @@ func triggerBuiltinPositionRow(t *testing.T, ctx context.Context, sources []stri
 		columns = append(columns, catalog.Column{Name: name, Usage: text.Usage(), Nullable: true})
 		members = append(members, sqltype.CompositeMember{Attribute: int32(i + 2), Name: name, Usage: text.Usage()})
 		index[name] = i + 1
-		attributes = append(attributes, int32(i + 2))
+		attributes = append(attributes, int32(i+2))
 		arguments = append(arguments, name)
 		row = append(row, sqltype.String(text, source))
 	}
 	shape, err := sqltype.Composite(relation.RowType, relation.Name(), "public."+relation.Name(), 0, members)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	copy := *relation
 	copy.Columns, copy.Index, copy.Attributes = columns, index, attributes
 	rowtype := &catalog.Type{SQLType: shape, ObjectNamespace: relation.Namespace(), ObjectRevision: 1, Owner: relation.Owner, OwningRelation: relation.Address()}
@@ -49,19 +51,23 @@ func triggerBuiltinPositionRow(t *testing.T, ctx context.Context, sources []stri
 	parts := triggerUnitDefinition(t, read, &copy, procedure, "vector_positions", stored.TriggerInsert).Parts()
 	parts.Arguments = arguments
 	definition, err := stored.NewTrigger(parts)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	relation = triggerUnitInstall(t, e, &copy, definition)
 	triggerUnitAdmit(t, scope, relation)
-	ref := read.Owner().Domain.Ref(read.Epoch(), relation.Address())
+	ref := read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address())
 	result, err := scope.WriteHost().BeforeRow(dml.BeforeRow{Relation: ref, Event: dml.BeforeInsert, New: row})
-	if err == nil && (!result.Proceed || &result.Row[0] != &row[0]) { t.Fatal("trigger lost producer tuple ownership") }
+	if err == nil && (!result.Proceed || &result.Row[0] != &row[0]) {
+		t.Fatal("trigger lost producer tuple ownership")
+	}
 	return row[0], err
 }
 
 func TestTriggerBuiltinsPositions(t *testing.T) {
 	for _, tc := range []struct {
 		sources []string
-		want string
+		want    string
 	}{
 		{[]string{"cat the", "dog"}, "'cat':1 'dog':3 'tail':4"},
 		{[]string{"dog", "cat the"}, "'cat':2 'dog':1 'tail':4"},
@@ -71,9 +77,13 @@ func TestTriggerBuiltinsPositions(t *testing.T) {
 		// The final independent source exposes the retained position counter,
 		// including trailing stops that are absent from the preceding vector.
 		value, err := triggerBuiltinPositionRow(t, t.Context(), append(tc.sources, "tail"))
-		if err != nil { t.Fatal(err) }
+		if err != nil {
+			t.Fatal(err)
+		}
 		actual, err := value.Type().Output(t.Context(), value)
-		if err != nil || actual != tc.want { t.Fatal(tc.sources, actual, err, tc.want) }
+		if err != nil || actual != tc.want {
+			t.Fatal(tc.sources, actual, err, tc.want)
+		}
 	}
 }
 
@@ -84,7 +94,10 @@ func TestTriggerBuiltinsCancellationPositions(t *testing.T) {
 	ctx = workadmission.With(ctx, func(_ context.Context, class workadmission.Class) error {
 		if class == workadmission.WorkTSVectorConvert {
 			heads++
-			if heads == 4 { cancel(); return context.Canceled }
+			if heads == 4 {
+				cancel()
+				return context.Canceled
+			}
 		}
 		return nil
 	})

@@ -17,7 +17,7 @@ func (e *Engine) capturePartialMaskLocked(scope *StatementScope, leaf exec.Leaf,
 		return nil
 	}
 	data := view.Data()
-	if data == nil || data.Catalog.State() != e.Catalog.State || data.Catalog.Owner() != &e.Catalog.Owner || leaf.Ref.Domain() != e.Catalog.Domain || leaf.Ref.Epoch != e.Catalog.State.Epoch() {
+	if data == nil || data.Catalog.State() != e.Catalog.State || data.Catalog.CatalogOwner() != &e.Catalog.Owner || leaf.Ref.Domain() != e.Catalog.Domain || leaf.Ref.Epoch != e.Catalog.State.Epoch() {
 		return nil
 	}
 	parent := leaf.Ref.Address

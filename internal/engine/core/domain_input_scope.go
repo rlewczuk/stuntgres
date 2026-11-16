@@ -48,7 +48,7 @@ func (s *StatementScope) DecodeDomainInputRelock(ctx context.Context, typ *sqlty
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	if current.Catalog.Owner() != eval.Catalog.Owner() || current.Catalog.Epoch() != eval.Catalog.Epoch() {
+	if current.Catalog.CatalogOwner() != eval.Catalog.CatalogOwner() || current.Catalog.Epoch() != eval.Catalog.Epoch() {
 		return sqltype.Value{}, ids.ErrCatalogReplaced
 	}
 	for _, provider := range providers {

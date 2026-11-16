@@ -811,7 +811,7 @@ func ownershipSnowballIdentity(t *testing.T) {
 		if stored.DependPinned(view, nil, a) || catalog.DescriptorOrigin(current) != nil {
 			t.Fatal("membership replaced intrinsic seed authority", a)
 		}
-		if err := catalog.Validate(view.Owner().Provider(a.ClassID), view, current); err != nil {
+		if err := catalog.Validate(view.CatalogOwner().Provider(a.ClassID), view, current); err != nil {
 			t.Fatal("lawful distinct receiver/detached seed rejected", a, err)
 		}
 		if a != template.Lexize && (current == old || current.Revision() == old.Revision()) {
@@ -849,11 +849,11 @@ func ownershipSnowballIdentity(t *testing.T) {
 		parent := *view.MustExtension(catalog.ExtensionMembership(view.Get(a)))
 		parent.Members = slices.DeleteFunc(slices.Clone(parent.Members), func(member ids.ObjectAddress) bool { return member == a })
 		state.SetDescriptor(parent.Address(), &parent)
-		if err := catalog.Validate(view.Owner().Provider(a.ClassID), view.WithState(state), state.Get(a)); err == nil {
+		if err := catalog.Validate(view.CatalogOwner().Provider(a.ClassID), view.WithState(state), state.Get(a)); err == nil {
 			t.Fatal("missing reverse current parent admitted", a)
 		}
 		state.RemoveDescriptor(parent.Address())
-		if err := catalog.Validate(view.Owner().Provider(a.ClassID), view.WithState(state), state.Get(a)); err == nil {
+		if err := catalog.Validate(view.CatalogOwner().Provider(a.ClassID), view.WithState(state), state.Get(a)); err == nil {
 			t.Fatal("dangling current parent admitted", a)
 		}
 	}
@@ -877,7 +877,7 @@ func ownershipSnowballIdentity(t *testing.T) {
 	mapped := view.WithState(state)
 	for _, a := range addresses {
 		d := mapped.Get(mapping[a])
-		if err := catalog.Validate(mapped.Owner().Provider(a.ClassID), mapped, d); err != nil {
+		if err := catalog.Validate(mapped.CatalogOwner().Provider(a.ClassID), mapped, d); err != nil {
 			t.Fatal("remapped intrinsic graph rejected", a, err)
 		}
 		if stored.DependPinned(mapped, nil, d.Address()) {

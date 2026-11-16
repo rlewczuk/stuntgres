@@ -20,7 +20,7 @@ func PolicyTree(ctx context.Context, view catalog.Read, relation *catalog.Relati
 	if err := ctx.Err(); err != nil {
 		return sqltype.Value{}, err
 	}
-	if view.Owner() == nil || view.State() == nil || relation == nil || view.Get(relation.Address()) != relation {
+	if view.CatalogOwner() == nil || view.State() == nil || relation == nil || view.Get(relation.Address()) != relation {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: foreign policy owner")
 	}
 	captured, ok := view.LookupType(sqltype.PgNodeTree)

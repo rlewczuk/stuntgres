@@ -13,7 +13,7 @@ import (
 // replacement. This is contextual authority, never general ObjectRef validity.
 // Object addresses are nonreused; physical namespace tokens cannot be revived.
 func ReferenceEpochValid(view catalog.Read, consumer *catalog.Relation, ref ids.ObjectRef) bool {
-	if view.Owner() == nil || ref.Domain() == nil || ref.Domain() != view.Owner().Domain || ref.Epoch == 0 || ref.Epoch > view.Epoch() {
+	if view.CatalogOwner() == nil || ref.Domain() == nil || ref.Domain() != view.CatalogOwner().Domain || ref.Epoch == 0 || ref.Epoch > view.Epoch() {
 		return false
 	}
 	if ref.Epoch == view.Epoch() {
@@ -74,7 +74,7 @@ func ReferenceEpochValid(view catalog.Read, consumer *catalog.Relation, ref ids.
 // Old epochs belong only to the immutable manifest of this exact retained view.
 // The ordinary ObjectRef validator and every unrelated statement stay strict.
 func ViewReferenceValid(view catalog.Read, consumer *catalog.Relation, ref ids.ObjectRef) bool {
-	if view.Owner() == nil || ref.Domain() == nil || ref.Domain() != view.Owner().Domain || ref.Epoch == 0 || ref.Epoch > view.Epoch() {
+	if view.CatalogOwner() == nil || ref.Domain() == nil || ref.Domain() != view.CatalogOwner().Domain || ref.Epoch == 0 || ref.Epoch > view.Epoch() {
 		return false
 	}
 	address := ref.Address
@@ -133,7 +133,7 @@ func ViewReferenceValid(view catalog.Read, consumer *catalog.Relation, ref ids.O
 			return false
 		}
 		return ok && old.Address() == address && old.Revision() != 0 &&
-			old.Owner.ID() != 0 && old.Owner == view.Owner().Principals.Principal(old.Owner.ID()) &&
+			old.Owner.ID() != 0 && old.Owner == view.CatalogOwner().Principals.Principal(old.Owner.ID()) &&
 			exec.SameRoutineDeclaration(actual, old)
 	}
 	return false
@@ -149,7 +149,7 @@ func ViewUseReference(catalog catalog.Read, consumer *catalog.Relation, ref ids.
 
 func SequenceEpochValid(view catalog.Read, consumer *catalog.Relation, ref ids.ObjectRef, token ids.SessionToken) bool {
 	if ref.Epoch == view.Epoch() {
-		return ref.Domain() == view.Owner().Domain
+		return ref.Domain() == view.CatalogOwner().Domain
 	}
 	if !ReferenceEpochValid(view, consumer, ref) {
 		return false

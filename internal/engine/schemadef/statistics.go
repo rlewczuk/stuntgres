@@ -45,7 +45,7 @@ func StageCreateStatistics(h StatisticsHost, auth ddl.Authority, s *parser.Creat
 	}
 	var ns ids.ObjectRef
 	if len(s.Name.Parts) == 0 {
-		ns = view.Owner.Domain.Ref(view.Catalog.Epoch(), rel.Namespace())
+		ns = view.CatalogOwner.Domain.Ref(view.Catalog.Epoch(), rel.Namespace())
 	} else {
 		ns, auth, err = h.StatisticsCreationNamespace(auth, s.Name)
 		if err != nil {

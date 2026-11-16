@@ -84,7 +84,7 @@ func cubeComparisonExpressionRemap(t *testing.T) {
 			if mapped, ok := mapping[address]; ok {
 				address = mapped
 			}
-			return view.Owner().Domain.Ref(view.Epoch(), address)
+			return view.CatalogOwner().Domain.Ref(view.Epoch(), address)
 		},
 		Procedure: extension.ProcedureRemapper(extension.DescriptorRemapper(mapping), replacementProcedurePolicyFixture(source, target), nil),
 	}
@@ -106,10 +106,10 @@ func cubeComparisonExpressionRemap(t *testing.T) {
 			literal := plan.LiteralExpr{Info: expr.Info{Usage: sourceType.SQLType.Usage()}, Value: value}
 			original := plan.CubeComparisonExpr{
 				Info: expr.Info{Usage: result.Usage(), RoutineReference: captured, Property: expr.Properties{Volatility: expr.Immutable}},
-				Ref:  sourceView.Owner().Domain.Ref(sourceView.Epoch(), captured.Address()),
+				Ref:  sourceView.CatalogOwner().Domain.Ref(sourceView.Epoch(), captured.Address()),
 				Args: [2]expr.Expr{literal, literal}, Comparison: comparison, Kind: uint8(kind), Namespace: "public",
 			}
-			mappedRef := view.Owner().Domain.Ref(view.Epoch(), current.Address())
+			mappedRef := view.CatalogOwner().Domain.Ref(view.Epoch(), current.Address())
 			relocated, err := stored.RemapExpression(original, func(ref ids.ObjectRef) ids.ObjectRef {
 				if ref != original.Ref {
 					t.Fatal("unexpected routine reference", ref)
@@ -175,8 +175,8 @@ func cubeComparisonExpressionRemap(t *testing.T) {
 	falseValue := plan.LiteralExpr{Info: trueValue.Info, Value: sqltype.Boolean(boolean, false)}
 	equalInfo := expr.Info{Usage: boolean.Usage(), RoutineReference: equality}
 	notEqualInfo := expr.Info{Usage: boolean.Usage(), RoutineReference: inequality}
-	equalRef := sourceView.Owner().Domain.Ref(sourceView.Epoch(), equality.Address())
-	notEqualRef := sourceView.Owner().Domain.Ref(sourceView.Epoch(), inequality.Address())
+	equalRef := sourceView.CatalogOwner().Domain.Ref(sourceView.Epoch(), equality.Address())
+	notEqualRef := sourceView.CatalogOwner().Domain.Ref(sourceView.Epoch(), inequality.Address())
 	equalPredicate, err := sqltype.BindComparisonPredicate(sqltype.CompareEqual, sourceType.SQLType, sourceType.SQLType, boolean, sqltype.CollationRef{}, false)
 	if err != nil {
 		t.Fatal(err)
@@ -219,7 +219,7 @@ func cubeComparisonExpressionRemap(t *testing.T) {
 				if ref.Address != procedure.Address() {
 					t.Fatal("unexpected selected reference", ref)
 				}
-				return view.Owner().Domain.Ref(view.Epoch(), current.Address())
+				return view.CatalogOwner().Domain.Ref(view.Epoch(), current.Address())
 			}, nil)
 			if err != nil {
 				t.Fatal(err)
@@ -240,7 +240,7 @@ func cubeComparisonExpressionRemap(t *testing.T) {
 				}
 				if branch, ok := node.(plan.CaseExpr); ok {
 					for _, arm := range branch.Arms {
-						if !exec.SameRoutineDeclaration(current, arm.Routine) || arm.Routine.Revision() != procedure.Revision() || arm.RoutineRef != view.Owner().Domain.Ref(view.Epoch(), current.Address()) {
+						if !exec.SameRoutineDeclaration(current, arm.Routine) || arm.Routine.Revision() != procedure.Revision() || arm.RoutineRef != view.CatalogOwner().Domain.Ref(view.Epoch(), current.Address()) {
 							t.Fatal("source CASE branch capture retained")
 						}
 					}
@@ -254,7 +254,7 @@ func cubeComparisonExpressionRemap(t *testing.T) {
 			if row, ok := mapped.(plan.RowComparisonExpr); ok {
 				for _, pair := range row.Comparisons {
 					captured, ok := pair.RoutineReference.(*catalog.Procedure)
-					if !ok || !exec.SameRoutineDeclaration(current, captured) || captured.Revision() != procedure.Revision() || pair.RoutineRef != view.Owner().Domain.Ref(view.Epoch(), current.Address()) {
+					if !ok || !exec.SameRoutineDeclaration(current, captured) || captured.Revision() != procedure.Revision() || pair.RoutineRef != view.CatalogOwner().Domain.Ref(view.Epoch(), current.Address()) {
 						t.Fatal("source row-pair routine capture retained")
 					}
 				}
@@ -294,7 +294,7 @@ func cubeComparisonExpressionRemap(t *testing.T) {
 				t.Fatal("shared source literals admitted without scalar import authority")
 			}
 			foreign, err := stored.RemapExpression(tc.node, func(ids.ObjectRef) ids.ObjectRef {
-				return sourceView.Owner().Domain.Ref(view.Epoch(), current.Address())
+				return sourceView.CatalogOwner().Domain.Ref(view.Epoch(), current.Address())
 			}, nil)
 			if err != nil {
 				t.Fatal(err)
@@ -303,7 +303,7 @@ func cubeComparisonExpressionRemap(t *testing.T) {
 				t.Fatal("shared carrier admitted a foreign mapped reference domain")
 			}
 			stale, err := stored.RemapExpression(tc.node, func(ids.ObjectRef) ids.ObjectRef {
-				return view.Owner().Domain.Ref(view.Epoch()+1, current.Address())
+				return view.CatalogOwner().Domain.Ref(view.Epoch()+1, current.Address())
 			}, nil)
 			if err != nil {
 				t.Fatal(err)
@@ -503,7 +503,7 @@ func TestCubeDomainCheckOperatorProviders(t *testing.T) {
 			if dependency.Ref.Address.ClassID != ids.OperatorClassID {
 				continue
 			}
-			if dependency.Ref.Address != cube.Members[10] || dependency.Ref == selected || dependency.Ref.Domain() != mapped.Owner().Domain || dependency.Ref.Epoch != mapped.Epoch() {
+			if dependency.Ref.Address != cube.Members[10] || dependency.Ref == selected || dependency.Ref.Domain() != mapped.CatalogOwner().Domain || dependency.Ref.Epoch != mapped.Epoch() {
 				t.Fatal("operator dependency lost mapped identity/lifetime", dependency)
 			}
 			found = true
@@ -551,7 +551,7 @@ func TestCubeRuleConditionRemap(t *testing.T) {
 	mappedBase := mapped.MustType(cube.Members[0])
 	imported := mapped.MustRelation(mapped.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: mappedBase.Namespace(), Name: relation.Name()}))
 	next := stored.RulesOf(imported)[0].Condition().(plan.ScalarArrayComparisonExpr)
-	if next.RoutineRef.Address != cube.Members[3] || next.RoutineRef == originalRef || next.RoutineRef.Domain() != mapped.Owner().Domain || next.RoutineRef.Epoch != mapped.Epoch() || next.Left.ResultUsage().Type != mappedBase.SQLType {
+	if next.RoutineRef.Address != cube.Members[3] || next.RoutineRef == originalRef || next.RoutineRef.Domain() != mapped.CatalogOwner().Domain || next.RoutineRef.Epoch != mapped.Epoch() || next.Left.ResultUsage().Type != mappedBase.SQLType {
 		t.Fatal("rule condition retained source identity/type/lifetime", next.RoutineRef)
 	}
 	if next.RoutineReference != mapped.MustProcedure(cube.Members[3]) {

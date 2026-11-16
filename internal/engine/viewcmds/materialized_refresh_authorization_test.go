@@ -40,7 +40,7 @@ func TestMaterializedRefreshAuthorization(t *testing.T) {
 	owner, caller := refreshUnitPrincipals(e)
 	d.Owner = owner
 	ref := e.Catalog.Domain.Ref(e.Catalog.State.Epoch(), d.Address())
-	auth := e.AuthorityView(access.View{Owner: &e.Catalog.Owner, PairedCatalog: e.CatalogRead(), RoleRecord: e.RoleStore.Published, Catalog: e.CatalogRead(), Roles: e.Roles(), State: authorization.RoleState{CurrentUser: caller, SessionUser: caller, Authenticated: caller}})
+	auth := e.AuthorityView(access.View{CatalogOwner: &e.Catalog.Owner, PairedCatalog: e.CatalogRead(), RoleRecord: e.RoleStore.Published, Catalog: e.CatalogRead(), Roles: e.Roles(), State: authorization.RoleState{CurrentUser: caller, SessionUser: caller, Authenticated: caller}})
 	for _, privilege := range []authorization.Privileges{authorization.SelectPrivilege, authorization.MaintainPrivilege} {
 		d.Security.ACL = authorization.ACLValue{Explicit: true, Entries: []authorization.ACLEntry{objectACLUnitEntry(owner, caller, privilege, 0)}}
 		err := view.MaterializedRefreshAccess(auth.View, auth, ref)

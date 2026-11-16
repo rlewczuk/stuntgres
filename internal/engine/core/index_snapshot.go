@@ -22,7 +22,7 @@ func (e *Engine) captureIndexSnapshotParents(ctx context.Context, view catalog.R
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if view.Owner() == nil || view.Owner() != &e.Catalog.Owner || view.State() == nil || e.Catalog.State.Epoch() != view.Epoch() || frontier != e.Visibility.CommitSeq() {
+	if view.CatalogOwner() == nil || view.CatalogOwner() != &e.Catalog.Owner || view.State() == nil || e.Catalog.State.Epoch() != view.Epoch() || frontier != e.Visibility.CommitSeq() {
 		return nil, ids.ErrCatalogReplaced
 	}
 	authority := e.Catalog.State

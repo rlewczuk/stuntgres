@@ -56,7 +56,7 @@ func (p *autoincProvider) ValidateExtension(v catalog.Read, e *catalog.Extension
 
 func ValidateAutoincIdentity(v catalog.Read, d *catalog.Procedure, ref ids.ObjectRef) error {
 	actual, ok := v.Procedure(ref.Address)
-	if !ok || v.Owner() == nil || actual != d || ref.Domain() != v.Owner().Domain || ref.Epoch != v.Epoch() || AutoincProviderOf(d) != StockAutoinc {
+	if !ok || v.CatalogOwner() == nil || actual != d || ref.Domain() != v.CatalogOwner().Domain || ref.Epoch != v.Epoch() || AutoincProviderOf(d) != StockAutoinc {
 		return fmt.Errorf("stuntgres: invalid stored autoinc identity")
 	}
 	return StockAutoinc.ValidateProcedure(v, d)

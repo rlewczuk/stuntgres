@@ -31,7 +31,7 @@ func (g *MaintenanceGrant) Check(view access.View, env access.Environment, stmt 
 		}
 	}
 	for _, ref := range g.Targets {
-		if ref.Domain() != view.Owner.Domain || ref.Epoch != view.Catalog.Epoch() {
+		if ref.Domain() != view.CatalogOwner.Domain || ref.Epoch != view.Catalog.Epoch() {
 			return ids.ErrCatalogReplaced
 		}
 		d := view.Catalog.MustRelation(ref.Address)

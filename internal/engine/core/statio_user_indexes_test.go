@@ -56,7 +56,7 @@ func statioUserReader(t *testing.T, mode string, system bool) (*core.Engine, *st
 	observed := &statioObservedRuntime{Runtime: runtime, fetched: make(map[ids.ObjectAddress]int)}
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.StatioUserIndexesOID}
 	read := auth.Catalog
-	input := pgcatalog.Input{Context: t.Context(), Catalog: read, Roles: auth.Roles, Owner: &e.Catalog.Owner, Ref: e.Catalog.Domain.Ref(read.Epoch(), address), Source: read.MustRelation(address), Runtime: observed}
+	input := pgcatalog.Input{Context: t.Context(), Catalog: read, Roles: auth.Roles, CatalogOwner: &e.Catalog.Owner, Ref: e.Catalog.Domain.Ref(read.Epoch(), address), Source: read.MustRelation(address), Runtime: observed}
 	ctx := &exec.Context{EvalStatement: exec.EvalStatement{Context: t.Context(), Host: core.HostOf(scope)}}
 	stamp := func(clear bool) sqltype.Value {
 		typeID := sqltype.Timestamptz
@@ -76,7 +76,7 @@ func statioUserProduce(t *testing.T, in pgcatalog.Input, oid ids.OID) [][]sqltyp
 	t.Helper()
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid}
 	in.Source = in.Catalog.MustRelation(address)
-	in.Ref = in.Owner.Domain.Ref(in.Catalog.Epoch(), address)
+	in.Ref = in.CatalogOwner.Domain.Ref(in.Catalog.Epoch(), address)
 	produce, ok := pgcatalog.ProducerFor(oid)
 	if !ok {
 		t.Fatal("missing named source producer", oid)

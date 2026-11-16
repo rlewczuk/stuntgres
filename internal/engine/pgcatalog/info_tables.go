@@ -38,7 +38,7 @@ func captureInfoTables(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, InfoTablesOID); err != nil {
 		return nil, err
 	}
-	if in.Owner == nil || in.Owner != in.Catalog.Owner() || in.Source == nil || in.Source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: InfoTablesOID}) || !in.Source.VirtualView || len(in.Source.Columns) != len(infoTablesColumns) || len(in.Source.Attributes) != len(infoTablesColumns) {
+	if in.CatalogOwner == nil || in.CatalogOwner != in.Catalog.CatalogOwner() || in.Source == nil || in.Source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: InfoTablesOID}) || !in.Source.VirtualView || len(in.Source.Columns) != len(infoTablesColumns) || len(in.Source.Attributes) != len(infoTablesColumns) {
 		return nil, fmt.Errorf("stuntgres: invalid tables source")
 	}
 	for i, spec := range infoTablesColumns {

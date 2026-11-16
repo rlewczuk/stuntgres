@@ -17,7 +17,7 @@ func captureInfoSQLFeatures(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, InfoSQLFeaturesOID); err != nil {
 		return nil, err
 	}
-	if in.Owner != in.Catalog.Owner() || len(in.Source.Columns) != 7 {
+	if in.CatalogOwner != in.Catalog.CatalogOwner() || len(in.Source.Columns) != 7 {
 		return nil, fmt.Errorf("stuntgres: invalid sql_features source")
 	}
 	characterData, characterOK := in.Catalog.LookupType(13246)

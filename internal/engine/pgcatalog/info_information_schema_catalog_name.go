@@ -19,7 +19,7 @@ func captureInfoInformationSchemaCatalogName(in Input) ([][]sqltype.Value, error
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, InfoInformationSchemaCatalogNameOID); err != nil {
 		return nil, err
 	}
-	if in.Owner != in.Catalog.Owner() || len(in.Source.Columns) != 1 {
+	if in.CatalogOwner != in.Catalog.CatalogOwner() || len(in.Source.Columns) != 1 {
 		return nil, fmt.Errorf("stuntgres: invalid information_schema_catalog_name source")
 	}
 	identifier, identifierOK := in.Catalog.LookupType(13248)
@@ -28,7 +28,7 @@ func captureInfoInformationSchemaCatalogName(in Input) ([][]sqltype.Value, error
 	if !identifierOK || !nameOK || !identifier.IsDomain() || identifier.DomainBase().Type != name || column.Name != "catalog_name" || column.Usage != identifier.Usage() || column.Usage.Typmod != -1 || column.Usage.Collation.ID != 950 || column.DeclaredDimensions != 0 {
 		return nil, fmt.Errorf("stuntgres: invalid information_schema_catalog_name identifier domain")
 	}
-	database, ok := in.Catalog.Database(in.Owner.DatabaseAddress())
+	database, ok := in.Catalog.Database(in.CatalogOwner.DatabaseAddress())
 	if !ok {
 		return nil, fmt.Errorf("stuntgres: missing current database descriptor")
 	}

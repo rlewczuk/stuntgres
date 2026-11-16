@@ -43,7 +43,7 @@ func earthCheckDependencyWitness(t *testing.T, view catalog.Read, domain *catalo
 		}
 		found := false
 		for _, dependency := range check.Dependencies {
-			if dependency.Ref.Address == captured.Address() && dependency.Ref.Domain() == view.Owner().Domain && dependency.Ref.Epoch == view.Epoch() && dependency.Revision == captured.Revision() && dependency.Purpose == catalog.DefinitionDependency {
+			if dependency.Ref.Address == captured.Address() && dependency.Ref.Domain() == view.CatalogOwner().Domain && dependency.Ref.Epoch == view.Epoch() && dependency.Revision == captured.Revision() && dependency.Purpose == catalog.DefinitionDependency {
 				found = true
 			}
 		}
@@ -145,7 +145,7 @@ func TestExtensionDependencyEarthCheckReferences(t *testing.T) {
 				for i := range bad.DomainChecks {
 					for j := range bad.DomainChecks[i].Dependencies {
 						dependency := &bad.DomainChecks[i].Dependencies[j]
-						dependency.Ref = view.Owner().Domain.Ref(view.Epoch()+1, dependency.Ref.Address)
+						dependency.Ref = view.CatalogOwner().Domain.Ref(view.Epoch()+1, dependency.Ref.Address)
 					}
 				}
 			case "mixed_manifest_epoch", "zero_manifest_epoch":
@@ -155,7 +155,7 @@ func TestExtensionDependencyEarthCheckReferences(t *testing.T) {
 						if reason == "zero_manifest_epoch" {
 							epoch = 0
 						}
-						check.Dependencies[i].Ref = view.Owner().Domain.Ref(epoch, captured.Address())
+						check.Dependencies[i].Ref = view.CatalogOwner().Domain.Ref(epoch, captured.Address())
 					}
 				}
 			}

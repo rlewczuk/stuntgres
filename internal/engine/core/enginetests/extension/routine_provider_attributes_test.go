@@ -38,7 +38,7 @@ func TestRoutineProviderRowProjection(t *testing.T) {
 		if !ok {
 			t.Fatal("missing procedure producer")
 		}
-		rows, err := produce(pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: e.Roles(), Owner: &e.Catalog.Owner, Ref: e.Catalog.Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e})})
+		rows, err := produce(pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: e.Roles(), CatalogOwner: &e.Catalog.Owner, Ref: e.Catalog.Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e})})
 		if err != nil {
 			t.Fatal(err)
 		}

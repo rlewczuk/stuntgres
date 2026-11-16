@@ -33,7 +33,7 @@ func TestRoutineHistoricalPayloadRemap(t *testing.T) {
 	syntax := &parser.Select{Targets: []parser.Expr{raw}}
 	root := &plan.ProjectNode{QuerySchema: plan.QuerySchema{{Name: "v", Usage: types[0].Usage()}}, Child: &plan.SingletonNode{}, Expressions: []expr.Expr{literal}, Syntax: syntax, Frame: 1}
 	query := &plan.Query{Root: root}
-	dependency := catalog.ExpressionDependency{Ref: read.Owner().Domain.Ref(read.Epoch(), ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: 95000}), Revision: 1}
+	dependency := catalog.ExpressionDependency{Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: 95000}), Revision: 1}
 	presentation := NewView(ViewParts{Query: query, Syntax: syntax, Frames: map[uint32]*plan.ProjectNode{1: root}, Queries: map[*parser.Select]*plan.ProjectNode{syntax: root}, Literals: map[analyze.ViewLiteralPath]plan.LiteralExpr{{Query: 1, Clause: analyze.ViewTargetLiteral}: literal}})
 	action := NewRuleAction(RuleActionParts{Syntax: syntax, Binding: analyze.Binding{Query: query, Dependencies: []catalog.ExpressionDependency{dependency}}, Presentation: presentation})
 	body := NewRoutineProgram([]RuleAction{action})
@@ -45,7 +45,7 @@ func TestRoutineHistoricalPayloadRemap(t *testing.T) {
 	if err := definition.SetFormals([]proc.Formal{{Mode: "i", Name: "value", Usage: types[0].Usage(), HasDefault: true}, {Mode: "o", Name: "result", Usage: types[0].Usage()}}); err != nil {
 		t.Fatal(err)
 	}
-	original := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 96000}, ObjectNamespace: relation.Namespace(), ObjectName: "original", ObjectRevision: 3, RoutineKind: catalog.FunctionRoutine, Signature: "95000", Result: 95000, Owner: read.Owner().Principals.Principal(10), SQL: definition, SQLBody: body, SQLDefaults: defaults}
+	original := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 96000}, ObjectNamespace: relation.Namespace(), ObjectName: "original", ObjectRevision: 3, RoutineKind: catalog.FunctionRoutine, Signature: "95000", Result: 95000, Owner: read.CatalogOwner().Principals.Principal(10), SQL: definition, SQLBody: body, SQLDefaults: defaults}
 	original.Body = []catalog.RoutineBodyEdge{{Routine: original}, {Routine: original}}
 	current := *original
 	current.ObjectName, current.ObjectRevision = "current", 9
@@ -129,7 +129,7 @@ func TestRoutineDefinitionRemapOutputIdentity(t *testing.T) {
 		p := &catalog.Procedure{
 			ObjectAddress:   ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(98000 + i)},
 			ObjectNamespace: relation.Namespace(), ObjectName: name, ObjectRevision: 1,
-			Owner: read.Owner().Principals.Principal(10), Signature: signature,
+			Owner: read.CatalogOwner().Principals.Principal(10), Signature: signature,
 			Result: ids.OID(types[i].ID()), SQL: definition,
 		}
 		sources[i] = p
@@ -183,7 +183,7 @@ func TestSepgsqlRoutinePayloadRemap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	read.Owner().Sepgsql = policy
+	read.CatalogOwner().Sepgsql = policy
 	var declarations []*catalog.Procedure
 	for i, symbol := range []string{"sepgsql_getcon", "sepgsql_setcon", "sepgsql_restorecon", "sepgsql_mcstrans_in", "sepgsql_mcstrans_out"} {
 		signature, result, strict, _ := catalog.SepgsqlDeclaration(symbol)
@@ -194,7 +194,7 @@ func TestSepgsqlRoutinePayloadRemap(t *testing.T) {
 		}
 		declaration := &catalog.Procedure{
 			ObjectAddress: address, ObjectNamespace: relation.Namespace(), ObjectName: "renamed_" + symbol, ObjectRevision: 1,
-			Owner: read.Owner().Principals.Principal(10), Signature: signature, Result: result, RoutineKind: catalog.FunctionRoutine,
+			Owner: read.CatalogOwner().Principals.Principal(10), Signature: signature, Result: result, RoutineKind: catalog.FunctionRoutine,
 			Volatility: expr.Volatile, Strict: strict, Parallel: 'u', Cost: 1,
 			Language: ids.ObjectAddress{ClassID: ids.LanguageClassID, ObjectID: 13}, Sepgsql: capability,
 			Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: symbol, Binary: "$libdir/sepgsql", HasBinary: true},

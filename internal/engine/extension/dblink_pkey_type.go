@@ -36,7 +36,7 @@ func validateDblinkTypeOrigin(v catalog.Read, t *catalog.Type) error {
 		return invalid()
 	}
 	for i, member := range [2]*catalog.Type{typ, array} {
-		if member.SQLType == nil || member.SQLType.ID() != sqltype.ID(member.Address().ObjectID) || !member.SQLType.Concrete() || member.Revision() == 0 || !catalog.SameInstallation(member, installation) || member.Origin.Declaration != dblinkPkeyTypeSlot+i || member.Owner.ID() == 0 || member.Owner != v.Owner().Principals.Principal(member.Owner.ID()) || member.Dimensions != 0 || len(member.DomainChecks) != 0 || member.DomainNotNull != nil || member.DomainDefault != nil || member.DomainDefaultOwn || member.DomainDefaultText != "" {
+		if member.SQLType == nil || member.SQLType.ID() != sqltype.ID(member.Address().ObjectID) || !member.SQLType.Concrete() || member.Revision() == 0 || !catalog.SameInstallation(member, installation) || member.Origin.Declaration != dblinkPkeyTypeSlot+i || member.Owner.ID() == 0 || member.Owner != v.CatalogOwner().Principals.Principal(member.Owner.ID()) || member.Dimensions != 0 || len(member.DomainChecks) != 0 || member.DomainNotNull != nil || member.DomainDefault != nil || member.DomainDefaultOwn || member.DomainDefaultText != "" {
 			return invalid()
 		}
 		if err := ValidateProviderHeader(v, member, ids.TypeClassID); err != nil {

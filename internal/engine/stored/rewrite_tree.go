@@ -45,7 +45,7 @@ func RewriteTrees(ctx context.Context, read catalog.Read, owner *catalog.Relatio
 	if err := ctx.Err(); err != nil {
 		return sqltype.Value{}, sqltype.Value{}, err
 	}
-	if read.Owner() == nil || read.State() == nil || owner == nil || read.Get(owner.Address()) != owner {
+	if read.CatalogOwner() == nil || read.State() == nil || owner == nil || read.Get(owner.Address()) != owner {
 		return fail("foreign rewrite owner")
 	}
 	captured, ok := read.LookupType(sqltype.PgNodeTree)
@@ -98,7 +98,7 @@ func VisitRewriteCatalog(ctx context.Context, read catalog.Read, owner *catalog.
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if read.Owner() == nil || read.State() == nil || owner == nil || read.Get(owner.Address()) != owner {
+	if read.CatalogOwner() == nil || read.State() == nil || owner == nil || read.Get(owner.Address()) != owner {
 		return fmt.Errorf("stuntgres: foreign rewrite owner")
 	}
 	captured, ok := read.LookupType(sqltype.PgNodeTree)

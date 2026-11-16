@@ -25,7 +25,7 @@ func (p *DropProvider) admitDropRootInputs(roots []ids.ObjectAddress) error {
 	if err != nil {
 		return err
 	}
-	if auth.Catalog.Owner() != original.Owner() || auth.Catalog.Epoch() != original.Epoch() {
+	if auth.Catalog.CatalogOwner() != original.CatalogOwner() || auth.Catalog.Epoch() != original.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
 	for _, root := range roots {

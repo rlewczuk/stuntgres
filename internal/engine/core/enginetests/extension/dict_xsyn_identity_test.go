@@ -111,9 +111,9 @@ func TestDictXsynInstalledIdentity(t *testing.T) {
 			t.Fatal("forged installed runtime admitted", bad)
 		}
 	}
-	owner := *v.Owner()
-	owner.Extensions = make(map[string]catalog.ExtensionImplementation, len(v.Owner().Extensions))
-	for name, implementation := range v.Owner().Extensions {
+	owner := *v.CatalogOwner()
+	owner.Extensions = make(map[string]catalog.ExtensionImplementation, len(v.CatalogOwner().Extensions))
+	for name, implementation := range v.CatalogOwner().Extensions {
 		if name != "dict_xsyn" {
 			owner.Extensions[name] = implementation
 		}

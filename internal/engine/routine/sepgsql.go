@@ -28,7 +28,7 @@ func stageSepgsqlFunction(h DDLHost, auth ddl.Authority, s *parser.CreateFunctio
 		d.ObjectAddress.ObjectID = oid
 		d.ACL = h.CreationACL(d.Owner, d.Namespace(), authorization.DefaultRoutines)
 	}
-	capability, err := catalog.NewSepgsqlRoutine(h.AccessView(auth).Catalog, h.AccessView(auth).Owner.Sepgsql, s.Symbol, d.Address(), layout.Formals)
+	capability, err := catalog.NewSepgsqlRoutine(h.AccessView(auth).Catalog, h.AccessView(auth).CatalogOwner.Sepgsql, s.Symbol, d.Address(), layout.Formals)
 	if err != nil {
 		return err
 	}

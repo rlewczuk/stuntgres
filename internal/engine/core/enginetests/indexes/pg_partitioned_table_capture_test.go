@@ -23,7 +23,7 @@ func partitionCatalogInput(t *testing.T, e *core.Engine) pgcatalog.Input {
 	t.Helper()
 	view := e.CatalogRead()
 	source := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 3350})
-	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: e.Roles(), Owner: view.Owner(), Ref: view.Owner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e})}
+	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: e.Roles(), CatalogOwner: view.CatalogOwner(), Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Engine: e})}
 }
 
 func partitionCatalogRows(t *testing.T, in pgcatalog.Input) [][]sqltype.Value {
@@ -219,9 +219,9 @@ func TestPGPartitionedTableCaptureAuthority(t *testing.T) {
 		bad := in
 		switch mode {
 		case "owner":
-			bad.Owner = nil
+			bad.CatalogOwner = nil
 		case "state":
-			bad.Catalog = catalog.NewRead(in.Owner, nil)
+			bad.Catalog = catalog.NewRead(in.CatalogOwner, nil)
 		case "domain":
 			bad.Ref = foreign.Catalog.Domain.Ref(in.Ref.Epoch, in.Ref.Address)
 		case "epoch":
@@ -250,7 +250,7 @@ func TestPGPartitionedTableCaptureAuthority(t *testing.T) {
 		case "owner":
 			view = catalog.NewRead(nil, view.State())
 		case "state":
-			view = catalog.NewRead(view.Owner(), nil)
+			view = catalog.NewRead(view.CatalogOwner(), nil)
 		case "kind":
 			bad.RelationKind = catalog.TableRelation
 		case "definition":
@@ -271,7 +271,7 @@ func TestPGPartitionedTableCaptureAuthority(t *testing.T) {
 			definition.DefaultChild = ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 999999}
 		case "expression":
 			definition.Keys[0].Attribute = 0
-			definition.Keys[0].Derived = &catalog.DerivedIndexKey{Attributes: d.Attributes, Definition: plan.ColumnExpr{Origin: in.Owner.Domain.Ref(view.Epoch(), ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 999999, SubID: 1})}}
+			definition.Keys[0].Derived = &catalog.DerivedIndexKey{Attributes: d.Attributes, Definition: plan.ColumnExpr{Origin: in.CatalogOwner.Domain.Ref(view.Epoch(), ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 999999, SubID: 1})}}
 		}
 		if mode != "detached" && mode != "owner" && mode != "state" {
 			next := catalog.CloneState(view.State())

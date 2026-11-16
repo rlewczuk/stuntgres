@@ -55,7 +55,7 @@ func ValidatePolicy(view catalog.Read, owner *catalog.Relation, expression *Poli
 	}
 	for _, leaf := range frozen.sources {
 		source, ok := view.Relation(leaf.Ref.Address)
-		if !ok || leaf.Ref.Domain() != view.Owner().Domain || leaf.Ref.Address.SubID != 0 {
+		if !ok || leaf.Ref.Domain() != view.CatalogOwner().Domain || leaf.Ref.Address.SubID != 0 {
 			return fmt.Errorf("stuntgres: invalid policy source identity")
 		}
 		for _, attribute := range leaf.Reads {
@@ -69,7 +69,7 @@ func ValidatePolicy(view catalog.Read, owner *catalog.Relation, expression *Poli
 		whole := a
 		whole.SubID = 0
 		provider, ok := view.Descriptor(whole)
-		if !ok || dep.Ref.Domain() != view.Owner().Domain {
+		if !ok || dep.Ref.Domain() != view.CatalogOwner().Domain {
 			return fmt.Errorf("stuntgres: invalid policy provider identity")
 		}
 		if a.SubID != 0 {

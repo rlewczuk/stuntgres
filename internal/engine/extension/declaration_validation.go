@@ -6,10 +6,10 @@ import "stuntgres/internal/engine/catalog"
 // invoke this on canonical recipe snapshots: only actual surviving descriptors
 // have a current class provider, namespace, generation and reciprocal membership.
 func validateInstalledDeclaration(view catalog.Read, d catalog.Descriptor) error {
-	if provider := view.Owner().Provider(d.Address().ClassID); provider != nil {
+	if provider := view.CatalogOwner().Provider(d.Address().ClassID); provider != nil {
 		return provider.Validate(view, d)
 	}
-	if len(view.Owner().Providers) != 0 {
+	if len(view.CatalogOwner().Providers) != 0 {
 		return InvalidProviderDescriptor()
 	}
 	// Pure identity units intentionally own no engine/provider registry.

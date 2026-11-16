@@ -24,7 +24,7 @@ func walReceiverInput(e *core.Engine) pgcatalog.Input {
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.StatWALReceiverOID}
 	return pgcatalog.Input{
 		Context: context.Background(), Catalog: view, Source: view.MustRelation(address),
-		Ref: e.Catalog.Domain.Ref(view.Epoch(), address), Owner: view.Owner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{}),
+		Ref: e.Catalog.Domain.Ref(view.Epoch(), address), CatalogOwner: view.CatalogOwner(), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{}),
 	}
 }
 
@@ -81,8 +81,8 @@ func TestPGStatWALReceiverCapture(t *testing.T) {
 		func(in *pgcatalog.Input) { in.Ref.Address.ObjectID++ },
 		func(in *pgcatalog.Input) { in.Ref.Address.ClassID = ids.TypeClassID },
 		func(in *pgcatalog.Input) { in.Ref.Epoch++ },
-		func(in *pgcatalog.Input) { in.Owner = foreign.CatalogRead().Owner() },
-		func(in *pgcatalog.Input) { in.Owner = nil },
+		func(in *pgcatalog.Input) { in.CatalogOwner = foreign.CatalogRead().CatalogOwner() },
+		func(in *pgcatalog.Input) { in.CatalogOwner = nil },
 		func(in *pgcatalog.Input) { in.Runtime = nil },
 		func(in *pgcatalog.Input) { in.Catalog = foreign.CatalogRead() },
 	} {

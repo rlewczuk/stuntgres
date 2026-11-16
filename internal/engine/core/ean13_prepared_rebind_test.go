@@ -144,7 +144,7 @@ func testInstalledScalarPreparedAuthorityRebind(t *testing.T, e *core.Engine, ex
 			}
 		})
 	}
-	expected := &core.Description{Parameters: analyze.ParameterInfo{Count: 1, Types: []sqltype.Usage{base.SQLType.Usage()}}, CatalogOwner: e.CatalogRead().Owner(), CatalogEpoch: e.CatalogRead().Epoch(), Types: shared, Analysis: &analysis}
+	expected := &core.Description{Parameters: analyze.ParameterInfo{Count: 1, Types: []sqltype.Usage{base.SQLType.Usage()}}, CatalogOwner: e.CatalogRead().CatalogOwner(), CatalogEpoch: e.CatalogRead().Epoch(), Types: shared, Analysis: &analysis}
 	expected.PlanGeneration = auth.Session.DiscardPlansGeneration
 	e.Mu.Lock()
 	eligible := core.EnginePreparedInstalledScalarAuthorityRebindLocked(e, auth, expected, path)

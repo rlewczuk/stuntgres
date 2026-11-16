@@ -202,7 +202,7 @@ func BindAddedDefault(h AlterHost, auth ddl.Authority, old, next *catalog.Relati
 		return nil
 	}
 	persisted := catalog.ColumnDefault{Expression: node}
-	if _, err := (stored.ScalarRenderer{Definition: h.OperationDefinition(), ACLOutput: regobj.ACLItemOutput{Owner: view.Owner, Roles: view.Roles}, Dependencies: &persisted.Dependencies, CommentSnapshot: &persisted.CatalogSnapshot, CatalogAliasReferences: &persisted.CatalogAliasReferences}).SQL(h.Context(), view.Catalog, node); err != nil {
+	if _, err := (stored.ScalarRenderer{Definition: h.OperationDefinition(), ACLOutput: regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles}, Dependencies: &persisted.Dependencies, CommentSnapshot: &persisted.CatalogSnapshot, CatalogAliasReferences: &persisted.CatalogAliasReferences}).SQL(h.Context(), view.Catalog, node); err != nil {
 		return AlterCookingError(err)
 	}
 	if next.ColumnMeta.Defaults == nil {

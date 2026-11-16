@@ -108,7 +108,7 @@ func testHstoreSelectedStoredReconstruction(t *testing.T, family string) {
 		}
 		t.Run(names[i], func(t *testing.T) {
 			call := hstoreConstructOwnershipCall(t, node)
-			if call.Member != members[i] || call.Info.Occurrence == 0 || call.Ref.Domain() != view.Owner().Domain || call.Ref.Epoch != view.Epoch() {
+			if call.Member != members[i] || call.Info.Occurrence == 0 || call.Ref.Domain() != view.CatalogOwner().Domain || call.Ref.Epoch != view.Epoch() {
 				t.Fatal("binding lost genuine shape/provenance")
 			}
 			if err := call.ValidateStoredProvider(); err != nil {
@@ -225,7 +225,7 @@ func testHstoreSelectedStoredRemap(t *testing.T, family string) {
 		if old == (ids.ObjectRef{}) {
 			return old
 		}
-		return tv.Owner().Domain.Ref(tv.Epoch(), address(old.Address))
+		return tv.CatalogOwner().Domain.Ref(tv.Epoch(), address(old.Address))
 	}
 	types := func(old *sqltype.Descriptor) *sqltype.Descriptor {
 		if old == nil {
@@ -240,10 +240,10 @@ func testHstoreSelectedStoredRemap(t *testing.T, family string) {
 		return old
 	}
 	principal := func(old authorization.PrincipalRef) (authorization.PrincipalRef, error) {
-		if old != (authorization.PrincipalRef{}) && old != sv.Owner().Principals.Principal(old.ID()) {
+		if old != (authorization.PrincipalRef{}) && old != sv.CatalogOwner().Principals.Principal(old.ID()) {
 			return authorization.PrincipalRef{}, fmt.Errorf("foreign source principal")
 		}
-		return tv.Owner().Principals.Principal(old.ID()), nil
+		return tv.CatalogOwner().Principals.Principal(old.ID()), nil
 	}
 	principals := catalog.NewProcedureRemapper(catalog.PrincipalRemap{Principal: principal, SeededOwner: func(old authorization.PrincipalRef, _ bool) (authorization.PrincipalRef, error) {
 		return principal(old)
@@ -287,7 +287,7 @@ func testHstoreSelectedStoredRemap(t *testing.T, family string) {
 				t.Fatal("operator remap lost wrapper identity or duplicated admission")
 			}
 		}
-		if sourceBase.SQLType != old.Hstore || old.Ref.Domain() != sv.Owner().Domain || old.ResultUsage().Type == next.ResultUsage().Type || !reflect.DeepEqual(bound.Expressions[i], original[i]) {
+		if sourceBase.SQLType != old.Hstore || old.Ref.Domain() != sv.CatalogOwner().Domain || old.ResultUsage().Type == next.ResultUsage().Type || !reflect.DeepEqual(bound.Expressions[i], original[i]) {
 			t.Fatal("remap mutated immutable source graph")
 		}
 	}
@@ -331,7 +331,7 @@ func testHstoreSelectedStoredRemap(t *testing.T, family string) {
 						return ref
 					}
 					next := reference(ref)
-					return sv.Owner().Domain.Ref(next.Epoch, next.Address)
+					return sv.CatalogOwner().Domain.Ref(next.Epoch, next.Address)
 				}
 			}
 			if _, err := mapper.Nested(bound); cause == "current_member" {

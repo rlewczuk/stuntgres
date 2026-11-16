@@ -23,7 +23,7 @@ func unrestrictedForeignEvents(ctx context.Context, read catalog.Read, relation 
 
 func columnsUnitView(f columnsUnitFixture, id ids.OID, source *catalog.Relation, slots []int, automatic bool) *catalog.Relation {
 	capture := f.dc.f.e.Catalog.Read(f.state)
-	ref := capture.Owner().Domain.Ref(capture.Epoch(), source.Address())
+	ref := capture.CatalogOwner().Domain.Ref(capture.Epoch(), source.Address())
 	syntax := &parser.Select{From: &parser.TableReference{}}
 	project := &plan.ProjectNode{Child: &plan.SourceNode{Ref: ref, Occurrence: 0}, HasTargetSet: !automatic}
 	relation := &catalog.Relation{ObjectAddress: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: id}, ObjectNamespace: f.dc.f.schema, ObjectName: "metadata_view", ObjectRevision: 1, Owner: f.dc.f.owner, RelationKind: catalog.ViewRelation}
@@ -105,7 +105,7 @@ func TestInfoColumnsUpdatability(t *testing.T) {
 	}
 	cycle := columnsUnitView(f, 22630, &ruled, []int{0}, true)
 	capture := f.dc.f.e.Catalog.Read(f.state)
-	own := capture.Owner().Domain.Ref(capture.Epoch(), cycle.Address())
+	own := capture.CatalogOwner().Domain.Ref(capture.Epoch(), cycle.Address())
 	parts := stored.ViewOf(cycle).Parts()
 	parts.Query = &plan.Query{Root: &plan.ProjectNode{Child: &plan.SourceNode{Ref: own, Occurrence: 0}, Expressions: []expr.Expr{plan.ColumnExpr{Info: expr.Info{Usage: cycle.Columns[0].Usage}, Origin: own, Slot: 0}}}}
 	parts.Sources = []stored.ViewLeaf{{Ref: own, Attributes: cycle.Attributes}}

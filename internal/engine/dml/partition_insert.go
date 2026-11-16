@@ -33,7 +33,7 @@ func validatePartitionInsert(h Host, b analyze.Binding, row []sqltype.Value, eva
 	if err != nil {
 		return false, err
 	}
-	ref := state.Catalog.Owner().Domain.Ref(state.Catalog.Epoch(), destination.Address())
+	ref := state.Catalog.CatalogOwner().Domain.Ref(state.Catalog.Epoch(), destination.Address())
 	if state.Groups[destination.Address()] == nil {
 		if err := h.AcquirePartitionLock(ref, lock.RowExclusive); err != nil {
 			return false, err

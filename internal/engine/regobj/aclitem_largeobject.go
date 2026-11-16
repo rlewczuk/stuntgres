@@ -59,13 +59,13 @@ func ObjectACL(ctx context.Context, view catalog.Read, text string, input ACLIte
 		if err != nil {
 			return nil, err
 		}
-		if authority != output.Owner.ACLAuthority || (rights|options) & ^allowed != 0 || options & ^rights != 0 {
+		if authority != output.CatalogOwner.ACLAuthority || (rights|options) & ^allowed != 0 || options & ^rights != 0 {
 			return nil, fmt.Errorf("stuntgres: invalid object ACL privileges")
 		}
-		entry := authorization.ACLEntry{Grantor: output.Owner.Principals.Principal(uint64(grantor)), Privileges: privileges(rights), GrantOptions: privileges(options)}
+		entry := authorization.ACLEntry{Grantor: output.CatalogOwner.Principals.Principal(uint64(grantor)), Privileges: privileges(rights), GrantOptions: privileges(options)}
 		entry.Grantee.Public = grantee == 0
 		if grantee != 0 {
-			entry.Grantee.Role = output.Owner.Principals.Principal(uint64(grantee))
+			entry.Grantee.Role = output.CatalogOwner.Principals.Principal(uint64(grantee))
 		}
 		entries[i] = entry
 	}

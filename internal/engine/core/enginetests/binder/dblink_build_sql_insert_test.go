@@ -34,7 +34,7 @@ func TestDblinkInsertCarrierReconstruction(t *testing.T) {
 	if !ok {
 		t.Fatalf("not an authenticated carrier: %T", bound)
 	}
-	if n.Procedure != view.Get(ext.Members[1]) || n.CallRoutineReference() != n.Procedure || n.Ref.Address != ext.Members[1] || n.Ref.Epoch != view.Epoch() || n.Ref.Domain() != view.Owner().Domain || n.Properties().Volatility != expr.Volatile || !n.Properties().StageDependent {
+	if n.Procedure != view.Get(ext.Members[1]) || n.CallRoutineReference() != n.Procedure || n.Ref.Address != ext.Members[1] || n.Ref.Epoch != view.Epoch() || n.Ref.Domain() != view.CatalogOwner().Domain || n.Properties().Volatility != expr.Volatile || !n.Properties().StageDependent {
 		t.Fatal("lost retained authority", n)
 	}
 	if err := stored.ValidateInstalledDblinkBuildSQLInsert(n, view); err != nil {

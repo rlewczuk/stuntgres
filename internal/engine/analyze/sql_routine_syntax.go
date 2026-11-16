@@ -126,7 +126,7 @@ func (b *Binder) retainedTypeNameCast(raw parser.FunctionExpr) (expr.Expr, bool,
 		return nil, false, nil
 	}
 	view := b.BindingCatalog()
-	if b.Expected.CatalogOwner != view.Owner() || b.Expected.CatalogEpoch != view.Epoch() {
+	if b.Expected.CatalogOwner != view.CatalogOwner() || b.Expected.CatalogEpoch != view.Epoch() {
 		return nil, false, nil
 	}
 	if len(raw.Name.Parts) == 0 || len(raw.Args) != 1 || len(raw.ArgNames) != 0 || raw.Star || raw.Variadic {

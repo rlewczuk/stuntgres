@@ -47,10 +47,10 @@ func replacementCatalog(view catalog.Read, retainTemporary, rejectTemporaryExten
 		sharedPeer := false
 		switch shared := d.(type) {
 		case *catalog.Subscription:
-			sharedPeer = shared.Database != view.Owner().DatabaseAddress()
+			sharedPeer = shared.Database != view.CatalogOwner().DatabaseAddress()
 		case *catalog.ReplicationOrigin:
 			if subscription, ok := view.Get(shared.Subscription).(*catalog.Subscription); ok {
-				sharedPeer = subscription.Database != view.Owner().DatabaseAddress()
+				sharedPeer = subscription.Database != view.CatalogOwner().DatabaseAddress()
 			}
 		}
 		ns, isNamespace := d.(*catalog.Namespace)

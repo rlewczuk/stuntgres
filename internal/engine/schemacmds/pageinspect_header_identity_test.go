@@ -53,7 +53,7 @@ func TestPageinspectHeaderProviderIdentity(t *testing.T) {
 			}
 			n := node.(plan.InstalledPageinspectExpr)
 			p := n.Procedure
-			if n.Member != name || p.Display.Source != source || string(p.Signature) != signature || p.Result != result || p.Origin.Declaration != slot || n.RoutineReference != p || n.Ref.Address != p.Address() || n.Ref.Domain() != view.Owner().Domain || n.Ref.Epoch != view.Epoch() {
+			if n.Member != name || p.Display.Source != source || string(p.Signature) != signature || p.Result != result || p.Origin.Declaration != slot || n.RoutineReference != p || n.Ref.Address != p.Address() || n.Ref.Domain() != view.CatalogOwner().Domain || n.Ref.Epoch != view.Epoch() {
 				t.Fatal("selected released identity", n)
 			}
 			if p.Origin.Installation.Declarations[slot].Name() != name {

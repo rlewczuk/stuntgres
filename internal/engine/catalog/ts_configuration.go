@@ -88,10 +88,10 @@ func (TSConfigurationProvider) ClassID() ids.OID { return ids.TSConfigurationCla
 func (TSConfigurationProvider) Validate(v Read, raw Descriptor) error {
 	d, ok := raw.(*TSConfiguration)
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid text search configuration descriptor authority") }
-	if !ok || d == nil || v.Owner() == nil || v.State() == nil || v.Get(d.Address()) != d || d.Address().ClassID != ids.TSConfigurationClassID || d.Address().ObjectID == 0 || d.Address().SubID != 0 || d.Revision() == 0 || d.Name() == "" || v.NameAddress(DescriptorNameKey(d)) != d.Address() {
+	if !ok || d == nil || v.CatalogOwner() == nil || v.State() == nil || v.Get(d.Address()) != d || d.Address().ClassID != ids.TSConfigurationClassID || d.Address().ObjectID == 0 || d.Address().SubID != 0 || d.Revision() == 0 || d.Name() == "" || v.NameAddress(DescriptorNameKey(d)) != d.Address() {
 		return invalid()
 	}
-	if v.Owner().Principals == nil || d.Owner.ID() == 0 || d.Owner != v.Owner().Principals.Principal(d.Owner.ID()) {
+	if v.CatalogOwner().Principals == nil || d.Owner.ID() == 0 || d.Owner != v.CatalogOwner().Principals.Principal(d.Owner.ID()) {
 		return invalid()
 	}
 	if _, ok := v.Namespace(d.Namespace()); !ok {
@@ -115,7 +115,7 @@ func (TSConfigurationProvider) Validate(v Read, raw Descriptor) error {
 			if !ok || dict.Runtime == nil || a.ClassID != ids.TSDictionaryClassID || a.SubID != 0 {
 				return invalid()
 			}
-			p := v.Owner().Providers[a.ClassID]
+			p := v.CatalogOwner().Providers[a.ClassID]
 			if p == nil {
 				return invalid()
 			}

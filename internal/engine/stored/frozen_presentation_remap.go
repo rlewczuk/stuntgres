@@ -165,7 +165,7 @@ func originalProcedureMapper(view catalog.Read, mapping map[ids.ObjectAddress]id
 		return supplied
 	}
 	principal := func(ref authorization.PrincipalRef) (authorization.PrincipalRef, error) {
-		if view.Owner() == nil || view.Owner().Principals == nil || ref != view.Owner().Principals.Principal(ref.ID()) || ref.ID() == 0 {
+		if view.CatalogOwner() == nil || view.CatalogOwner().Principals == nil || ref != view.CatalogOwner().Principals.Principal(ref.ID()) || ref.ID() == 0 {
 			return authorization.PrincipalRef{}, ids.ErrCatalogReplaced
 		}
 		return ref, nil

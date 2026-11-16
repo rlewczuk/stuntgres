@@ -27,7 +27,7 @@ func TestFDWDumpDeferredDefaults(t *testing.T) {
 			}
 			t.Run(name, func(t *testing.T) {
 				source, _, server, _ := fdwUnitSource()
-				owner := *source.Catalog.Owner()
+				owner := *source.Catalog.CatalogOwner()
 				owner.Domain = new(ids.Domain)
 				source.Catalog = catalog.NewRead(&owner, source.State)
 				source.OriginalCatalog = source.Catalog

@@ -58,7 +58,7 @@ func TestCandidateDefinitionProviderOverrides(t *testing.T) {
 			// the relabelled declaration itself is no longer in its live overlay.
 			published := base.WithState(candidate.State())
 			removed := catalog.NewCandidate(published)
-			removed.RecordRemoval(base.Owner().Domain.Ref(published.Epoch(), next.Address()), &next)
+			removed.RecordRemoval(base.CatalogOwner().Domain.Ref(published.Epoch(), next.Address()), &next)
 			retired := removed.Definitions()
 			if retired.Lookup(newKey) != (ids.ObjectAddress{}) || !retired.HasProviderProcedureOverride(original.Name()) || !retired.HasProviderProcedureOverride(next.Name()) {
 				t.Fatal("removal reopened a published provider fallback")

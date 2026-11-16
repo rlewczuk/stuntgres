@@ -149,7 +149,7 @@ func (prepared *DropPreparation) CaptureObservation(address ids.ObjectAddress, d
 // transaction, domain and epoch, and every observed descriptor unchanged. An
 // additive catalog member is never treated as a replacement.
 func (prepared *DropPreparation) ValidateObservations(statement any, txRef ids.TxRef, r catalog.Read) error {
-	if prepared.Statement != statement || prepared.TxRef != txRef || prepared.Ref.Domain() != r.Owner().Domain || prepared.Ref.Epoch != r.Epoch() {
+	if prepared.Statement != statement || prepared.TxRef != txRef || prepared.Ref.Domain() != r.CatalogOwner().Domain || prepared.Ref.Epoch != r.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
 	for address, descriptor := range prepared.observed {

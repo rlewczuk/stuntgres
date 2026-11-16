@@ -56,7 +56,7 @@ func TestRoutineAlterFrozenManifestRetention(t *testing.T) {
 			case "foreign":
 				call.Ref = new(ids.Domain).Ref(source.Epoch(), declaration.Address())
 			case "stale-epoch":
-				call.Ref = source.Owner().Domain.Ref(source.Epoch()+1, declaration.Address())
+				call.Ref = source.CatalogOwner().Domain.Ref(source.Epoch()+1, declaration.Address())
 			case "subobject":
 				call.Ref.Address.SubID = 1
 			case "wrong-address":

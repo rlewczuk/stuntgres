@@ -61,7 +61,7 @@ func (s *dumpScript) preparePublications(ctx context.Context) error {
 		return nil
 	}
 	read := s.OriginalCatalog
-	bootstrap, err := s.OriginalRoles.Descriptor(read.Owner().Principals.Principal(10))
+	bootstrap, err := s.OriginalRoles.Descriptor(read.CatalogOwner().Principals.Principal(10))
 	if err != nil {
 		return err
 	}

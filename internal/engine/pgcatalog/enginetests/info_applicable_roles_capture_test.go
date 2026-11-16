@@ -34,7 +34,7 @@ func TestInfoApplicableRolesCaptureOwnership(t *testing.T) {
 		name   string
 		mutate func(*pgcatalog.Input)
 	}{
-		{"owner", func(in *pgcatalog.Input) { in.Owner = &foreign.Catalog.Owner }},
+		{"owner", func(in *pgcatalog.Input) { in.CatalogOwner = &foreign.Catalog.Owner }},
 		{"roles", func(in *pgcatalog.Input) { in.Roles = foreign.Roles() }},
 		{"catalog", func(in *pgcatalog.Input) { in.Catalog = foreign.CatalogRead() }},
 		{"mixed_same_owner_roots", func(in *pgcatalog.Input) {

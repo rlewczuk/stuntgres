@@ -569,7 +569,7 @@ func (e *Engine) describeBoundOperationRelock(scope *StatementScope, stmt parser
 	}
 	if relation := view.BindingRuleRelation(b); relation != nil && len(stored.RulesOf(relation)) != 0 {
 		program := view.RuleProgram{Count: -1, Returning: -1}
-		if _, err := (view.RuleRewriter{Owner: &e.Catalog.Owner}).ExpandLocked(auth, stmt, b, nil, &program); err != nil {
+		if _, err := (view.RuleRewriter{CatalogOwner: &e.Catalog.Owner}).ExpandLocked(auth, stmt, b, nil, &program); err != nil {
 			return Description{}, err
 		}
 		for i := range program.Commands {
@@ -642,7 +642,7 @@ func (e *Engine) describeBoundOperationRelock(scope *StatementScope, stmt parser
 	} else {
 		folds = NewPreparedFolds()
 	}
-	return Description{Parameters: b.Parameters, Results: results, CatalogOwner: auth.Catalog.Owner(), CatalogEpoch: auth.Catalog.Epoch(), Temporals: b.Prepared.Temporals, Types: b.Prepared.Types, Sequences: cell, Regtypes: regtypes, Analysis: prepared, Folds: folds, PlanOwner: op.Session.SessionToken, PlanGeneration: op.Session.DiscardPlansGeneration}, nil
+	return Description{Parameters: b.Parameters, Results: results, CatalogOwner: auth.Catalog.CatalogOwner(), CatalogEpoch: auth.Catalog.Epoch(), Temporals: b.Prepared.Temporals, Types: b.Prepared.Types, Sequences: cell, Regtypes: regtypes, Analysis: prepared, Folds: folds, PlanOwner: op.Session.SessionToken, PlanGeneration: op.Session.DiscardPlansGeneration}, nil
 }
 
 // requiredRef is the exact acquired DML/utility target; query source occurrences

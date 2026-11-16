@@ -54,7 +54,7 @@ func TestHstoreComparisonOwnership(t *testing.T) {
 				t.Fatalf("missing retained provider %T", node)
 			}
 			selected := view.MustProcedure(installation.Members[extension.HstoreComparisonProcedureStart+i])
-			if call.RoutineReference != selected || call.Kind != uint8(i) || call.Occurrence == 0 || call.Ref.Domain() != view.Owner().Domain || call.Ref.Epoch != view.Epoch() {
+			if call.RoutineReference != selected || call.Kind != uint8(i) || call.Occurrence == 0 || call.Ref.Domain() != view.CatalogOwner().Domain || call.Ref.Epoch != view.Epoch() {
 				t.Fatal("lost exact selected capture")
 			}
 			originalArgs := append([]expr.Expr(nil), call.Args...)
@@ -125,7 +125,7 @@ func TestHstoreComparisonOwnership(t *testing.T) {
 				func(n *plan.HstoreComparisonExpr) { n.Ref.Epoch++ },
 				func(n *plan.HstoreComparisonExpr) {
 					foreign := engine.New().CatalogRead()
-					n.Ref = foreign.Owner().Domain.Ref(view.Epoch(), selected.Address())
+					n.Ref = foreign.CatalogOwner().Domain.Ref(view.Epoch(), selected.Address())
 				},
 				func(n *plan.HstoreComparisonExpr) {
 					p := *selected

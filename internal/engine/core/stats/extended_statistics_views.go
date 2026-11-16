@@ -61,7 +61,7 @@ func VisitExtendedView[A CatalogAuthority](ctx context.Context, auth A, store *s
 			facts = session.ResolveStatistics(auth.PendingCatalog(), relation.Address(), metadata, relation, view.Catalog)
 			resolved[relation.Address()] = facts
 		}
-		ref := view.Owner.Domain.Ref(view.Catalog.Epoch(), definition.Address())
+		ref := view.CatalogOwner.Domain.Ref(view.Catalog.Epoch(), definition.Address())
 		var flavors [2]*storage.ExtendedStatistics
 		if facts != nil {
 			flavors[0] = facts.Extended[storage.ExtendedStatisticsKey{Definition: ref}]

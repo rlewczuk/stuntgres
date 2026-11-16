@@ -20,7 +20,7 @@ func TestSeclabelsCaptureAuthority(t *testing.T) {
 	view := e.CatalogRead()
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.SeclabelsOID}
 	source := view.MustRelation(address)
-	in := pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: e.Roles(), Owner: view.Owner(), Ref: e.Catalog.Domain.Ref(view.Epoch(), address), Source: source}
+	in := pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: e.Roles(), CatalogOwner: view.CatalogOwner(), Ref: e.Catalog.Domain.Ref(view.Epoch(), address), Source: source}
 	produce, ok := pgcatalog.ProducerFor(pgcatalog.SeclabelsOID)
 	if !ok || !pgcatalog.RegisteredSource(view, source) {
 		t.Fatal("missing registered view")
@@ -135,8 +135,8 @@ func TestSeclabelsCaptureAuthority(t *testing.T) {
 	}
 	foreign := engine.New()
 	for _, mutate := range []func(*pgcatalog.Input){
-		func(x *pgcatalog.Input) { x.Owner = nil },
-		func(x *pgcatalog.Input) { x.Owner = foreign.CatalogRead().Owner() },
+		func(x *pgcatalog.Input) { x.CatalogOwner = nil },
+		func(x *pgcatalog.Input) { x.CatalogOwner = foreign.CatalogRead().CatalogOwner() },
 		func(x *pgcatalog.Input) { x.Catalog = foreign.CatalogRead() },
 		func(x *pgcatalog.Input) { x.Roles = foreign.Roles() },
 		func(x *pgcatalog.Input) { x.Source = nil },
@@ -194,7 +194,7 @@ func TestSeclabelsCaptureAuthority(t *testing.T) {
 	}
 	// A matching catalog with a different database owner must not pair with
 	// the original role snapshot, even though the source pointer is genuine.
-	database, _ := view.Database(view.Owner().DatabaseAddress())
+	database, _ := view.Database(view.CatalogOwner().DatabaseAddress())
 	badDB := *database
 	badDB.Owner = e.Roles().LookupRef("pg_read_all_stats")
 	s := catalog.CloneState(state)
@@ -210,7 +210,7 @@ func TestSeclabelsCaptureAuthority(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	x = in
-	x.Context, x.Source, x.Owner = ctx, nil, nil
+	x.Context, x.Source, x.CatalogOwner = ctx, nil, nil
 	if rows, err := produce(x); rows != nil || !errors.Is(err, context.Canceled) {
 		t.Fatal("cancellation precedence", rows, err)
 	}

@@ -24,7 +24,7 @@ func waitEventsUnitInput(t *testing.T, e *core.Engine) pgcatalog.Input {
 	if !ok {
 		t.Fatal("missing pg_wait_events")
 	}
-	return pgcatalog.Input{Context: t.Context(), Catalog: view, Owner: view.Owner(), Ref: view.Owner().Domain.Ref(view.Epoch(), address), Source: source}
+	return pgcatalog.Input{Context: t.Context(), Catalog: view, CatalogOwner: view.CatalogOwner(), Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), address), Source: source}
 }
 
 func TestPGWaitEventsShapeAndOwnership(t *testing.T) {
@@ -132,7 +132,7 @@ func TestPGWaitEventsProducer(t *testing.T) {
 	second[0][0] = sqltype.String(in.Source.Columns[0].Usage.Type, "changed")
 	waitEventsUnitRows(t, in, first.Anonymous)
 	paired := in
-	paired.Roles = e.RoleStore.PublishedRead(in.Owner, in.Catalog)
+	paired.Roles = e.RoleStore.PublishedRead(in.CatalogOwner, in.Catalog)
 	pairedRows, err := produce(paired)
 	if err != nil {
 		t.Fatal(err)
@@ -145,15 +145,17 @@ func TestPGWaitEventsProducer(t *testing.T) {
 		name string
 		edit func(*pgcatalog.Input)
 	}{
-		{"owner", func(x *pgcatalog.Input) { x.Owner = foreignIn.Owner }},
-		{"missing_owner", func(x *pgcatalog.Input) { x.Owner = nil }},
+		{"owner", func(x *pgcatalog.Input) { x.CatalogOwner = foreignIn.CatalogOwner }},
+		{"missing_owner", func(x *pgcatalog.Input) { x.CatalogOwner = nil }},
 		{"catalog", func(x *pgcatalog.Input) { x.Catalog = foreignIn.Catalog }},
 		{"source", func(x *pgcatalog.Input) { x.Source = foreignIn.Source }},
 		{"missing_source", func(x *pgcatalog.Input) { x.Source = nil }},
 		{"ref_domain", func(x *pgcatalog.Input) { x.Ref = foreignIn.Ref }},
 		{"ref_epoch", func(x *pgcatalog.Input) { x.Ref.Epoch++ }},
 		{"ref_address", func(x *pgcatalog.Input) { x.Ref.Address.ObjectID++ }},
-		{"roles", func(x *pgcatalog.Input) { x.Roles = foreign.RoleStore.PublishedRead(foreignIn.Owner, foreignIn.Catalog) }},
+		{"roles", func(x *pgcatalog.Input) {
+			x.Roles = foreign.RoleStore.PublishedRead(foreignIn.CatalogOwner, foreignIn.Catalog)
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			wrong := in

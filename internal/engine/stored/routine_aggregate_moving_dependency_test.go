@@ -25,7 +25,7 @@ func testRoutineAggregateMovingCaptures(t *testing.T) {
 			root.Child = &plan.WindowNode{Child: &plan.SingletonNode{}, Calls: []plan.WindowCall{{Provider: provider, Procedure: call.Procedure, Routine: call.Ref, Arguments: call.Arguments}}}
 		}
 		capture := catalog.ExpressionDependency{
-			Ref:      read.Owner().Domain.Ref(read.Epoch(), inverse.Address()),
+			Ref:      read.CatalogOwner().Domain.Ref(read.Epoch(), inverse.Address()),
 			Revision: inverse.Revision(),
 			Purpose:  catalog.AggregateSupportDependency,
 		}

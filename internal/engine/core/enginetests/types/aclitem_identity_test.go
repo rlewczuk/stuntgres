@@ -19,7 +19,6 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-
 func aclUnitRoles(e *core.Engine, names ...string) {
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
@@ -69,7 +68,7 @@ func TestACLItemRetainedIdentity(t *testing.T) {
 	rows := exec.NewFinalRows([]catalog.Column{{Name: "a", Usage: d.Usage()}, {Name: "aa", Usage: array.Usage()}}, 1)
 	rows.Values = []sqltype.Value{value, arrayValue}
 	defer rows.Close()
-	output := regobj.ACLItemOutput{Owner: &e.Catalog.Owner, Roles: oldRoles}
+	output := regobj.ACLItemOutput{CatalogOwner: &e.Catalog.Owner, Roles: oldRoles}
 	for _, v := range rows.Values {
 		if err := regobj.CaptureACLItemOutputValue(rows, output, v); err != nil {
 			t.Fatal(err)
@@ -82,7 +81,7 @@ func TestACLItemRetainedIdentity(t *testing.T) {
 	putFixtureRole(next, a)
 	e.RoleStore.PublishLocked(next)
 	e.Mu.Unlock()
-	fresh := regobj.ACLItemOutput{Owner: &e.Catalog.Owner, Roles: e.Roles()}
+	fresh := regobj.ACLItemOutput{CatalogOwner: &e.Catalog.Owner, Roles: e.Roles()}
 	text, err := d.OutputWithEnvironment(context.Background(), value, sqltype.OutputEnvironment{ACLItem: fresh})
 	if err != nil || text != "acl_unit_renamed=rw*/acl_unit_b" {
 		t.Fatal("new spelling", text, err)
@@ -138,7 +137,7 @@ func TestACLItemRetainedIdentity(t *testing.T) {
 		putFixtureRole(next, role)
 		bootstrapEngine.RoleStore.PublishLocked(next)
 		bootstrapEngine.Mu.Unlock()
-		output := regobj.ACLItemOutput{Owner: &bootstrapEngine.Catalog.Owner, Roles: bootstrapEngine.Roles()}
+		output := regobj.ACLItemOutput{CatalogOwner: &bootstrapEngine.Catalog.Owner, Roles: bootstrapEngine.Roles()}
 		text, err := typeACL.OutputWithEnvironment(context.Background(), value, sqltype.OutputEnvironment{ACLItem: output})
 		if err != nil || text != "=r/acl_unit_bootstrap" {
 			t.Fatal("default grantor followed a name rather than identity10", text, err)
@@ -197,7 +196,6 @@ func TestACLItemEqualityAdmission(t *testing.T) {
 		t.Fatal("ACL equality absent", err)
 	}
 }
-
 
 func cloneRoleFixture(r *access.RoleRecord) *access.RoleRecord {
 	return &access.RoleRecord{Root: r.Root, Revision: r.Revision + 1}

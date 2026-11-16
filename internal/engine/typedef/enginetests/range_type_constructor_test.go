@@ -94,7 +94,7 @@ func TestRangeTypeConstructors(t *testing.T) {
 		case catalog.MultirangeConstructorMany:
 			args = []expr.Expr{literal(b), literal(a)}
 		}
-		n := plan.RangeConstructorExpr{Info: expr.Info{Usage: typ.Usage(), Property: expr.Properties{Volatility: expr.Immutable}, RoutineReference: d}, Procedure: d, Ref: view.Owner().Domain.Ref(view.Epoch(), d.Address()), Args: args}
+		n := plan.RangeConstructorExpr{Info: expr.Info{Usage: typ.Usage(), Property: expr.Properties{Volatility: expr.Immutable}, RoutineReference: d}, Procedure: d, Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), d.Address()), Args: args}
 		if err := n.ValidateStoredProvider(); err != nil {
 			t.Fatal("captured constructor shape", form, err)
 		}

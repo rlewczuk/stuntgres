@@ -109,7 +109,7 @@ func CookAlterDefault(h AlterHost, auth ddl.Authority, old *catalog.Relation, sl
 	var err error
 	definition.Expression, err = h.BindDefault(auth, old, old.Columns[slot], expression)
 	if err == nil {
-		_, err = (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{Owner: view.Owner, Roles: view.Roles}, Dependencies: &definition.Dependencies, CommentSnapshot: &definition.CatalogSnapshot, CatalogAliasReferences: &definition.CatalogAliasReferences}).SQL(h.Context(), view.Catalog, definition.Expression)
+		_, err = (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles}, Dependencies: &definition.Dependencies, CommentSnapshot: &definition.CatalogSnapshot, CatalogAliasReferences: &definition.CatalogAliasReferences}).SQL(h.Context(), view.Catalog, definition.Expression)
 	}
 	if err != nil {
 		var diagnostic *sqlstate.Error

@@ -36,7 +36,7 @@ func citextRegexpUnitCall(t *testing.T, view catalog.Read, installation *catalog
 		args[i] = plan.LiteralExpr{Info: expr.Info{Usage: typ.Usage()}, Value: sqltype.String(typ, values[i])}
 		slots[i] = uint8(i)
 	}
-	call, err := functions.NewCitextRegexpCall(expr.Info{Usage: result.Usage(), RoutineReference: p, Property: expr.Properties{Volatility: expr.Immutable}}, member.Name, args, slots, [7]string{}, functions.CitextRegexpCapture{Ref: view.Owner().Domain.Ref(view.Epoch(), p.Address()), Namespace: "public", Name: p.Name(), Member: uint8(42 + index), Text: text.Usage(), CanInline: !member.Declaration.ReturnsSet && member.Declaration.ArgumentNames[member.ArgCount-1] != "flags"})
+	call, err := functions.NewCitextRegexpCall(expr.Info{Usage: result.Usage(), RoutineReference: p, Property: expr.Properties{Volatility: expr.Immutable}}, member.Name, args, slots, [7]string{}, functions.CitextRegexpCapture{Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), p.Address()), Namespace: "public", Name: p.Name(), Member: uint8(42 + index), Text: text.Usage(), CanInline: !member.Declaration.ReturnsSet && member.Declaration.ArgumentNames[member.ArgCount-1] != "flags"})
 	if err != nil {
 		t.Fatal(err)
 	}

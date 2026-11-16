@@ -60,7 +60,7 @@ func TestLtreeComparisonPreparedOwnership(t *testing.T) {
 				t.Fatal("missing selected operator authority")
 			}
 			comparison, ok := selected.Provider.(plan.ComparisonExpr)
-			procedureRef := view.Owner().Domain.Ref(view.Epoch(), procedure.Address())
+			procedureRef := view.CatalogOwner().Domain.Ref(view.Epoch(), procedure.Address())
 			if !ok || comparison.RoutineReference != procedure || comparison.RoutineRef != procedureRef {
 				t.Fatal("missing genuine shared comparison capture")
 			}

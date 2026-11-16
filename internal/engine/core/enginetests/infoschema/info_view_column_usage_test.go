@@ -101,7 +101,7 @@ func TestInfoViewColumnUsageProducer(t *testing.T) {
 		}
 	}
 	input := func(read catalog.Read, authority core.AuthorizationView) pgcatalog.Input {
-		return pgcatalog.Input{Context: t.Context(), Catalog: read, Roles: authority.Roles, Owner: read.Owner(), Ref: read.Owner().Domain.Ref(read.Epoch(), source.Address()), Source: read.MustRelation(source.Address()), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: authority, Database: "captured_database"})}
+		return pgcatalog.Input{Context: t.Context(), Catalog: read, Roles: authority.Roles, CatalogOwner: read.CatalogOwner(), Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), source.Address()), Source: read.MustRelation(source.Address()), Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: authority, Database: "captured_database"})}
 	}
 	check := func(in pgcatalog.Input, want map[[3]string]int) [][]sqltype.Value {
 		t.Helper()
@@ -258,7 +258,7 @@ func TestInfoViewColumnUsageProducer(t *testing.T) {
 	nextAuth.Recapture(view)
 	check(input(view, nextAuth), all)
 	for _, mutate := range []func(*pgcatalog.Input){
-		func(in *pgcatalog.Input) { in.Owner = &engine.New().Catalog.Owner },
+		func(in *pgcatalog.Input) { in.CatalogOwner = &engine.New().Catalog.Owner },
 		func(in *pgcatalog.Input) { in.Catalog = engine.New().CatalogRead() },
 		func(in *pgcatalog.Input) { in.Roles = nextAuth.Roles },
 		func(in *pgcatalog.Input) { in.Ref.Epoch++ },
@@ -358,7 +358,7 @@ func TestInfoViewColumnUsageProducer(t *testing.T) {
 	check(input(emptyView, emptyAuth), map[[3]string]int{})
 	// Validation cannot depend on discovering a user view or emitting a row.
 	for _, mutate := range []func(*pgcatalog.Input){
-		func(in *pgcatalog.Input) { in.Owner = &engine.New().Catalog.Owner },
+		func(in *pgcatalog.Input) { in.CatalogOwner = &engine.New().Catalog.Owner },
 		func(in *pgcatalog.Input) { in.Roles = engine.New().Roles() },
 		func(in *pgcatalog.Input) { in.Ref.Epoch++ },
 		func(in *pgcatalog.Input) { in.Ref.Address.SubID = 1 },

@@ -36,7 +36,7 @@ func parametersUnitInput(t *testing.T, f defaultUnitFixture, state *catalog.Stat
 	if source == nil {
 		t.Fatal("missing information_schema.parameters")
 	}
-	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, Owner: view.Owner(), Ref: view.Owner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "captured_database"}), TypeNamePath: []ids.ObjectAddress{{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}}}
+	return pgcatalog.Input{Context: t.Context(), Catalog: view, Roles: auth.Roles, CatalogOwner: view.CatalogOwner(), Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address()), Source: source, Runtime: core.NewCatalogRuntime(core.CatalogRuntimeFields{Auth: auth, Database: "captured_database"}), TypeNamePath: []ids.ObjectAddress{{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}}}
 }
 
 func TestInfoParametersProducer(t *testing.T) {
@@ -108,7 +108,7 @@ func TestInfoParametersCapture(t *testing.T) {
 	produce, _ := pgcatalog.ProducerFor(old.Source.Address().ObjectID)
 	foreign := engine.New()
 	for _, mutate := range []func(*pgcatalog.Input){
-		func(in *pgcatalog.Input) { in.Owner = &foreign.Catalog.Owner },
+		func(in *pgcatalog.Input) { in.CatalogOwner = &foreign.Catalog.Owner },
 		func(in *pgcatalog.Input) { in.Catalog = foreign.CatalogRead() },
 		func(in *pgcatalog.Input) { in.Roles = foreign.Roles() },
 		func(in *pgcatalog.Input) { in.Ref.Epoch++ },
@@ -124,7 +124,7 @@ func TestInfoParametersCapture(t *testing.T) {
 		},
 		func(in *pgcatalog.Input) {
 			r := core.CatalogRuntimeFieldsOf(in.Runtime)
-			r.Auth.State.CurrentUser = in.Owner.Principals.Principal(99999)
+			r.Auth.State.CurrentUser = in.CatalogOwner.Principals.Principal(99999)
 			in.Runtime = core.NewCatalogRuntime(r)
 		},
 	} {

@@ -112,7 +112,7 @@ func TestExtensionInstallationStockLanguageRetirement(t *testing.T) {
 						members = len(d.Members)
 					}
 				}
-				if provider := view.Owner().Provider(d.Address().ClassID); provider != nil {
+				if provider := view.CatalogOwner().Provider(d.Address().ClassID); provider != nil {
 					if d.Address().ClassID == ids.LanguageClassID || catalog.DescriptorOrigin(d) != nil {
 						if err := provider.Validate(view, d); err != nil {
 							t.Fatal("surviving authority", d.Address(), d.Name(), err)

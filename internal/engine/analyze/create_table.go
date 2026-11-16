@@ -94,7 +94,7 @@ func (in LikeInput) RowMapper(destination *catalog.Relation, authority catalog.R
 	}
 	// Retained TEMP source rows can carry an older epoch. Only mapped local
 	// row origins receive the fresh CREATE candidate's reference authority.
-	target := authority.Owner().Domain.Ref(authority.Epoch(), destination.Address())
+	target := authority.CatalogOwner().Domain.Ref(authority.Epoch(), destination.Address())
 	return func(ref ids.ObjectRef) ids.ObjectRef {
 		address := ref.Address
 		address.SubID = 0

@@ -207,7 +207,7 @@ func validateDictionary(v catalog.Read, d *catalog.TSDictionary) error {
 	if !ok || d.Runtime == nil || d.Owner.ID() == 0 {
 		return InvalidProviderDescriptor()
 	}
-	if v.Owner() == nil || v.Owner().Principals == nil || d.Owner != v.Owner().Principals.Principal(d.Owner.ID()) {
+	if v.CatalogOwner() == nil || v.CatalogOwner().Principals == nil || d.Owner != v.CatalogOwner().Principals.Principal(d.Owner.ID()) {
 		return InvalidProviderDescriptor()
 	}
 	if err := (CatalogProvider{Class: ids.TSTemplateClassID}).Validate(v, template); err != nil {

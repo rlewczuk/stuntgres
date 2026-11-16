@@ -61,14 +61,14 @@ func projectIndexFacts(ctx context.Context, view catalog.Read, ref ids.ObjectRef
 	if err := ctx.Err(); err != nil {
 		return m, nil, nil, err
 	}
-	if view.Owner() == nil || view.State() == nil || ref.Domain() != view.Owner().Domain || ref.Epoch != view.Epoch() || ref.Address.SubID != 0 {
+	if view.CatalogOwner() == nil || view.State() == nil || ref.Domain() != view.CatalogOwner().Domain || ref.Epoch != view.Epoch() || ref.Address.SubID != 0 {
 		return m, nil, nil, fmt.Errorf("stuntgres: invalid index metadata capture")
 	}
 	index, ok := view.Relation(ref.Address)
 	if !ok || index.SQLIndex == nil {
 		return m, nil, nil, fmt.Errorf("stuntgres: index metadata target is missing")
 	}
-	if index.RelationKind != catalog.IndexRelation || index.Owner.ID() == 0 || index.Owner != view.Owner().Principals.Principal(index.Owner.ID()) {
+	if index.RelationKind != catalog.IndexRelation || index.Owner.ID() == 0 || index.Owner != view.CatalogOwner().Principals.Principal(index.Owner.ID()) {
 		return m, nil, nil, fmt.Errorf("stuntgres: invalid index metadata identity")
 	}
 	parent, err := validateIndexStructure(view, index)
@@ -167,7 +167,7 @@ func CatalogMetadata(ctx context.Context, view catalog.Read) ([]Metadata, []Inde
 	if err := ctx.Err(); err != nil {
 		return nil, nil, err
 	}
-	if view.Owner() == nil || view.State() == nil {
+	if view.CatalogOwner() == nil || view.State() == nil {
 		return nil, nil, fmt.Errorf("stuntgres: invalid index metadata capture")
 	}
 	var indexes []*catalog.Relation
@@ -184,7 +184,7 @@ func CatalogMetadata(ctx context.Context, view catalog.Read) ([]Metadata, []Inde
 	names := make([]IndexesMetadata, len(indexes))
 	for i, index := range indexes {
 		var err error
-		records[i], names[i], err = ProjectIndexMetadata(ctx, view, view.Owner().Domain.Ref(view.Epoch(), index.Address()))
+		records[i], names[i], err = ProjectIndexMetadata(ctx, view, view.CatalogOwner().Domain.Ref(view.Epoch(), index.Address()))
 		if err != nil {
 			return nil, nil, err
 		}

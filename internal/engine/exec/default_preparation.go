@@ -49,7 +49,7 @@ type defaultPreparationCall struct {
 // output expression, result setter, or transformation callback as derivation
 // authority. The actual incumbent preflight is the only result producer.
 func (s *AcceptedDefaultSet) Prepare(c *Context, occurrence DefaultOccurrence, relation *catalog.Relation, ref ids.ObjectRef, attribute int32, policy DefaultPreparationPolicy) (expr.Expr, bool, error) {
-	if c == nil || s == nil || s.self != s || s.sealed || s.retired || c.Catalog.Owner() == nil || occurrence.Statement == nil || relation == nil || c.Catalog.Get(relation.Address()) != relation || ref.Address != relation.Address() || ref.Domain() != c.Catalog.Owner().Domain || ref.Epoch != c.Catalog.Epoch() {
+	if c == nil || s == nil || s.self != s || s.sealed || s.retired || c.Catalog.CatalogOwner() == nil || occurrence.Statement == nil || relation == nil || c.Catalog.Get(relation.Address()) != relation || ref.Address != relation.Address() || ref.Domain() != c.Catalog.CatalogOwner().Domain || ref.Epoch != c.Catalog.Epoch() {
 		return nil, false, ids.ErrCatalogReplaced
 	}
 	if occurrence.Kind > 2 || policy.Update != (occurrence.Kind == 1) {

@@ -96,7 +96,7 @@ func TestDropColumnRoutineOwnership(t *testing.T) {
 			if projectedRow.SQLType == originalRow.SQLType || retained.MustType(rowAddress) != projectedRow || retained.MustRelation(owner.Address()) != current {
 				t.Fatal("retirement facts did not retain the genuine projected generation")
 			}
-			if retained.Owner() != base.Owner() || retained.Domain() != base.Domain() || retained.Epoch() != base.Epoch() || retained.MustProcedure(routines["column_use"].Address()) != routines["column_use"] || provider.RetirementDescriptor(owner.Address()) != owner {
+			if retained.CatalogOwner() != base.CatalogOwner() || retained.Domain() != base.Domain() || retained.Epoch() != base.Epoch() || retained.MustProcedure(routines["column_use"].Address()) != routines["column_use"] || provider.RetirementDescriptor(owner.Address()) != owner {
 				t.Fatal("retirement projection replaced authority or original AUTO owners")
 			}
 			var originalCodec, projectedCodec []ids.ObjectAddress

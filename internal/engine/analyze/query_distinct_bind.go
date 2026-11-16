@@ -36,7 +36,7 @@ func (b *Binder) groupingRoutineReference(usage sqltype.Usage) (ids.ObjectRef, *
 	if declaration == nil {
 		return ids.ObjectRef{}, nil, false, fmt.Errorf("stuntgres: missing query equality routine association")
 	}
-	ref := b.BindingCatalog().Owner().Domain.Ref(b.BindingCatalog().Epoch(), declaration.Address())
+	ref := b.BindingCatalog().CatalogOwner().Domain.Ref(b.BindingCatalog().Epoch(), declaration.Address())
 	return ref, declaration, false, nil
 }
 

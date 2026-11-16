@@ -210,10 +210,10 @@ func (AccessMethodProvider) Validate(v Read, d Descriptor) error {
 	if !ok || p.AccessMethod != m.Native || NativeHandler(m.Handler) != m.Native && !(m.Native == BloomAccessMethod && p.Origin.Valid(p.Address())) {
 		return fmt.Errorf("stuntgres: invalid access method handler capability")
 	}
-	if v.Owner() == nil || v.Owner().Provider(ids.ProcedureClassID) == nil {
+	if v.CatalogOwner() == nil || v.CatalogOwner().Provider(ids.ProcedureClassID) == nil {
 		return fmt.Errorf("stuntgres: missing native handler provider")
 	}
-	if err := v.Owner().Provider(ids.ProcedureClassID).Validate(v, p); err != nil {
+	if err := v.CatalogOwner().Provider(ids.ProcedureClassID).Validate(v, p); err != nil {
 		return err
 	}
 	if err := ValidateInstalledClassOrigin(v, m); err != nil {

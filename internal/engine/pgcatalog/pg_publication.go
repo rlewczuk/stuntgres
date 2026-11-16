@@ -12,7 +12,7 @@ const PublicationOID ids.OID = 6104
 
 func capturePGPublication(in Input) ([][]sqltype.Value, error) {
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: PublicationOID}
-	if in.Context == nil || in.Owner == nil || in.Catalog.Owner() != in.Owner || !RegisteredSource(in.Catalog, in.Source) || in.Source.Address() != address || in.Ref.Domain() != in.Owner.Domain || in.Ref.Epoch != in.Catalog.Epoch() || in.Ref.Address != address || !in.Roles.BelongsTo(in.Owner.Principals) || in.Runtime == nil {
+	if in.Context == nil || in.CatalogOwner == nil || in.Catalog.CatalogOwner() != in.CatalogOwner || !RegisteredSource(in.Catalog, in.Source) || in.Source.Address() != address || in.Ref.Domain() != in.CatalogOwner.Domain || in.Ref.Epoch != in.Catalog.Epoch() || in.Ref.Address != address || !in.Roles.BelongsTo(in.CatalogOwner.Principals) || in.Runtime == nil {
 		return nil, fmt.Errorf("stuntgres: invalid publication source")
 	}
 	if err := in.Context.Err(); err != nil {

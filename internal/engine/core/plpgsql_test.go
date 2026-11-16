@@ -363,7 +363,7 @@ func TestPLpgSQLHandlerAuthority(t *testing.T) {
 			func(d *catalog.Procedure) {
 				d.DeclarationDependencies = []ids.ObjectAddress{{ClassID: ids.TypeClassID, ObjectID: 23}}
 			},
-			func(d *catalog.Procedure) { d.Owner = other.Owner().Principals.Principal(d.Owner.ID()) },
+			func(d *catalog.Procedure) { d.Owner = other.CatalogOwner().Principals.Principal(d.Owner.ID()) },
 			func(d *catalog.Procedure) { d.ObjectRevision = 0 },
 			func(d *catalog.Procedure) { d.Strict = !d.Strict },
 		} {
@@ -436,7 +436,7 @@ func TestPLpgSQLRemapOnce(t *testing.T) {
 	original := *language
 	original.ACL = authorization.ACLValue{Explicit: true, Entries: []authorization.ACLEntry{{Grantor: language.Owner, Grantee: authorization.ACLGrantee{Role: language.Owner}, Privileges: authorization.UsagePrivilege}}}
 	state.SetDescriptor(original.Address(), &original)
-	target := destination.Owner().Principals.Principal(language.Owner.ID())
+	target := destination.CatalogOwner().Principals.Principal(language.Owner.ID())
 	principal := func(ref authorization.PrincipalRef) (authorization.PrincipalRef, error) {
 		if ref != language.Owner {
 			return authorization.PrincipalRef{}, errors.New("principal mapped twice")

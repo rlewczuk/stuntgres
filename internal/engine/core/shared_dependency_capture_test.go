@@ -68,7 +68,7 @@ func TestPGShdependInquiryAcquisitionFrontier(t *testing.T) {
 		t.Helper()
 		view := scope.Inquiry.CommentCatalog
 		source := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.ShdependOID})
-		ref := view.Owner().Domain.Ref(view.Epoch(), source.Address())
+		ref := view.CatalogOwner().Domain.Ref(view.Epoch(), source.Address())
 		e.Mu.Lock()
 		rows, err := core.EngineOpenCatalogSourceAndUnlock(e, scope, ref, source, nil)
 		// The production source-opening boundary consumes the mutex.

@@ -307,7 +307,7 @@ func objectACLLiteral(ctx context.Context, c *Capture, acl authorization.ACLValu
 	if !ok {
 		return "", fmt.Errorf("stuntgres: missing ACL array type")
 	}
-	value, err := pgcatalog.ClassACL(c.OriginalCatalog.Owner(), c.OriginalRoles, array, acl)
+	value, err := pgcatalog.ClassACL(c.OriginalCatalog.CatalogOwner(), c.OriginalRoles, array, acl)
 	if err != nil {
 		return "", err
 	}

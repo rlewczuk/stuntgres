@@ -41,13 +41,13 @@ func checkSchemaOwner(h ddl.Host, auth ddl.Authority, d *catalog.Namespace) erro
 // checkDatabaseCreate requires CREATE on the current database, as creating
 // or renaming a schema does.
 func checkDatabaseCreate(view access.View, auth ddl.Authority) error {
-	ref := view.Owner.Domain.Ref(view.Catalog.Epoch(), view.Owner.DatabaseAddress())
+	ref := view.CatalogOwner.Domain.Ref(view.Catalog.Epoch(), view.CatalogOwner.DatabaseAddress())
 	rights, err := view.Effective(auth, ref, false)
 	if err != nil {
 		return err
 	}
 	if rights&authorization.CreatePrivilege == 0 {
-		database := view.Catalog.MustDatabase(view.Owner.DatabaseAddress())
+		database := view.Catalog.MustDatabase(view.CatalogOwner.DatabaseAddress())
 		name := database.Name()
 		if name == "" {
 			name = "stuntgres" // The unnamed native Engine's existing database display.

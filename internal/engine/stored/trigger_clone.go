@@ -35,7 +35,7 @@ func CloneTrigger(read catalog.Read, t Trigger, parent, child *catalog.Relation,
 	ref := func(old ids.ObjectRef) ids.ObjectRef {
 		if old.Address.ClassID == ids.RelationClassID && old.Address.ObjectID == parent.Address().ObjectID {
 			attribute := old.Address.SubID
-			old = read.Owner().Domain.Ref(read.Epoch(), child.Address())
+			old = read.CatalogOwner().Domain.Ref(read.Epoch(), child.Address())
 			if attribute > 0 {
 				for i, a := range parent.Attributes {
 					if a == attribute {

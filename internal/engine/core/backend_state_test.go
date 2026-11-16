@@ -541,7 +541,7 @@ func backendStatePreparedReplacement(t *testing.T) {
 		}
 		currentCatalog := e.CatalogRead()
 		callable := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 6107}
-		if description.Analysis.Domain != currentCatalog.Owner().Domain ||
+		if description.Analysis.Domain != currentCatalog.CatalogOwner().Domain ||
 			description.Analysis.Epoch != currentCatalog.Epoch() ||
 			description.Analysis.FoldCallables[callable] != currentCatalog.MustProcedure(callable) {
 			t.Fatal("reanalysis did not capture the actual current callable authority")

@@ -205,13 +205,13 @@ func TestExtensionOwnerManifestAdmission(t *testing.T) {
 					if decodeErr != nil {
 						t.Fatal("mutable label rejected by codec", decodeErr)
 					}
-					if _, err := extension.ImportOwners(context.Background(), catalog.NewRead(installed.e.CatalogRead().Owner(), catalog.CloneState(installed.e.CatalogRead().State())), installed.e.Roles(), []extension.OwnerRecord{decoded}); err == nil {
+					if _, err := extension.ImportOwners(context.Background(), catalog.NewRead(installed.e.CatalogRead().CatalogOwner(), catalog.CloneState(installed.e.CatalogRead().State())), installed.e.Roles(), []extension.OwnerRecord{decoded}); err == nil {
 						t.Fatal("unreplayed label accepted by import", bad)
 					}
 				} else if decodeErr == nil {
 					// A structurally valid symbolic identity/version is resolved
 					// against the reconstructed cohort before any publication.
-					if _, err := extension.ImportOwners(context.Background(), catalog.NewRead(installed.e.CatalogRead().Owner(), catalog.CloneState(installed.e.CatalogRead().State())), installed.e.Roles(), []extension.OwnerRecord{decoded}); err == nil {
+					if _, err := extension.ImportOwners(context.Background(), catalog.NewRead(installed.e.CatalogRead().CatalogOwner(), catalog.CloneState(installed.e.CatalogRead().State())), installed.e.Roles(), []extension.OwnerRecord{decoded}); err == nil {
 						t.Fatal("foreign label accepted by import", bad)
 					}
 				}

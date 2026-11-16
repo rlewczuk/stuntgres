@@ -69,7 +69,7 @@ func NormalizeRuleCTEsLocked(owner *catalog.Owner, auth RuleAuthority, statement
 		original.Parameters = b.Parameters
 		original.CTEs = b.CTEs
 		program := RuleProgram{Count: -1, Returning: -1}
-		if _, err := (RuleRewriter{Owner: owner}).ExpandLocked(auth, definition.Statement, original, nil, &program); err != nil {
+		if _, err := (RuleRewriter{CatalogOwner: owner}).ExpandLocked(auth, definition.Statement, original, nil, &program); err != nil {
 			return err
 		}
 		if err := RuleCTEProgramError(program); err != nil {

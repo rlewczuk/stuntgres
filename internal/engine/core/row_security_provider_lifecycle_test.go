@@ -60,7 +60,7 @@ func TestRowSecurityProviderLifecycle(t *testing.T) {
 					t.Fatal("effective setting", got, ok, value)
 				}
 				runtime := settingsRuntimeForTest(t, e, sess)
-				rows, err := catalogrt.CaptureRows(pgcatalog.Input{Context: context.Background(), Catalog: runtime.Auth.Catalog, Roles: runtime.Auth.Roles, Owner: runtime.Auth.Owner, Ref: ref, Source: d, Runtime: core.NewCatalogRuntime(runtime)}, capturePGSettings)
+				rows, err := catalogrt.CaptureRows(pgcatalog.Input{Context: context.Background(), Catalog: runtime.Auth.Catalog, Roles: runtime.Auth.Roles, CatalogOwner: runtime.Auth.CatalogOwner, Ref: ref, Source: d, Runtime: core.NewCatalogRuntime(runtime)}, capturePGSettings)
 				if err != nil || len(rows.Anonymous) != len(e.Settings.Order()) {
 					t.Fatal(rows, err)
 				}

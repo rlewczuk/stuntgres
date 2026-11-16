@@ -56,7 +56,7 @@ func TestTriggerInsteadDefinitionKinds(t *testing.T) {
 		{stored.TriggerAfter, stored.TriggerStatement, stored.TriggerInsert | stored.TriggerUpdate | stored.TriggerDelete | stored.TriggerTruncate},
 	} {
 		parts := original
-		parts.Relation = read.Owner().Domain.Ref(read.Epoch(), base.Address())
+		parts.Relation = read.CatalogOwner().Domain.Ref(read.Epoch(), base.Address())
 		parts.Timing, parts.Level, parts.Events = control.timing, control.level, control.events
 		definition, err := stored.NewTrigger(parts)
 		if err != nil {
@@ -173,7 +173,7 @@ func TestTriggerInsteadDefinitionKinds(t *testing.T) {
 		if !ok {
 			address = ref.Address
 		}
-		return destRead.Owner().Domain.Ref(destRead.Epoch(), address)
+		return destRead.CatalogOwner().Domain.Ref(destRead.Epoch(), address)
 	}
 	mapped, err := stored.RemapTriggers(destRead, view, mapping, remapRef, func(old *sqltype.Descriptor) *sqltype.Descriptor {
 		if old.ID() == view.RowType {

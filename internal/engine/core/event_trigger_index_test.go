@@ -122,7 +122,7 @@ func eventTriggerIndex(t *testing.T) {
 	imported := destination.CatalogRead()
 	expectEventIndex(t, imported, 1)
 	for _, d := range imported.EventTriggers() {
-		if d == current || d.Function.Domain() != imported.Domain() || d.Function.Epoch != imported.Epoch() || d.Owner != imported.Owner().Principals.Principal(d.Owner.ID()) {
+		if d == current || d.Function.Domain() != imported.Domain() || d.Function.Epoch != imported.Epoch() || d.Owner != imported.CatalogOwner().Principals.Principal(d.Owner.ID()) {
 			t.Fatal("index retained an unremapped foreign identity")
 		}
 		if err := (catalog.EventTriggerProvider{}).Validate(imported, d); err != nil {
@@ -149,7 +149,7 @@ func eventTriggerIndex(t *testing.T) {
 		expectEventIndex(t, remapped, 1)
 		expectEventIndex(t, retained, 1)
 		for _, d := range remapped.EventTriggers() {
-			if d == sourceDescriptor || d.Name() != "et_index_replay" || d.FiringMode != tc.mode || d.Owner != remapped.Owner().Principals.Principal(d.Owner.ID()) || d.Function.Domain() != remapped.Domain() || d.Function.Epoch != remapped.Epoch() || len(d.Tags) != 1 || d.Tags[0] != "CREATE TABLE" {
+			if d == sourceDescriptor || d.Name() != "et_index_replay" || d.FiringMode != tc.mode || d.Owner != remapped.CatalogOwner().Principals.Principal(d.Owner.ID()) || d.Function.Domain() != remapped.Domain() || d.Function.Epoch != remapped.Epoch() || len(d.Tags) != 1 || d.Tags[0] != "CREATE TABLE" {
 				t.Fatal("four-state replacement lost remapped definition")
 			}
 			if err := (catalog.EventTriggerProvider{}).Validate(remapped, d); err != nil {

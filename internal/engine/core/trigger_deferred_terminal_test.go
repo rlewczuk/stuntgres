@@ -34,7 +34,7 @@ func TestTriggerDeferredTerminalAtomicity(t *testing.T) {
 				bad := triggerUnitProcedure(t, e, s, "deferred_owned_fail", 9500005, trigger, proc.DMLTriggerInvocation, "BEGIN PERFORM 1/0; RETURN NEW; END")
 				p := definition.Parts()
 				p.OID, p.Name, p.Constraint.OID, p.Constraint.Name = 9500012, "z_fail", 9500013, "z_fail"
-				p.Procedure, p.References = read.Owner().Domain.Ref(read.Epoch(), bad.Address()), []ids.ObjectAddress{bad.Address()}
+				p.Procedure, p.References = read.CatalogOwner().Domain.Ref(read.Epoch(), bad.Address()), []ids.ObjectAddress{bad.Address()}
 				failing, err := stored.NewTrigger(p)
 				if err != nil {
 					t.Fatal(err)

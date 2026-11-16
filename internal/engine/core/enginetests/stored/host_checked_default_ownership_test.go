@@ -120,7 +120,7 @@ func checkedDefaultOwnerPayload(t *testing.T, read catalog.Read, p *catalog.Proc
 	}
 	for _, dep := range p.SQLDefaults.Dependencies() {
 		current := read.Get(dep.Ref.Address)
-		if dep.Ref.Domain() != read.Owner().Domain || dep.Ref.Epoch != read.Epoch() || current == nil || current.Revision() != dep.Revision {
+		if dep.Ref.Domain() != read.CatalogOwner().Domain || dep.Ref.Epoch != read.Epoch() || current == nil || current.Revision() != dep.Revision {
 			t.Fatal("default dependency retained source catalog authority", dep)
 		}
 	}
@@ -198,7 +198,7 @@ func TestHostCheckedDefaultExpressionOwnership(t *testing.T) {
 	target := destination.CatalogRead()
 	state := catalog.CloneState(target.State())
 	dest := destination.Catalog.Read(state)
-	if dest.Owner().Domain == read.Owner().Domain || dest.Epoch() == read.Epoch() {
+	if dest.CatalogOwner().Domain == read.CatalogOwner().Domain || dest.Epoch() == read.Epoch() {
 		t.Fatal("fixture failed to distinguish destination catalog domain/epoch")
 	}
 	// Literal transport requires the replacement candidate's explicit scalar
@@ -221,10 +221,10 @@ func TestHostCheckedDefaultExpressionOwnership(t *testing.T) {
 		state.SetDescriptor(p.Address(), p)
 	}
 	principal := func(ref authorization.PrincipalRef) (authorization.PrincipalRef, error) {
-		if ref.ID() == 0 || ref != read.Owner().Principals.Principal(ref.ID()) && ref != dest.Owner().Principals.Principal(ref.ID()) {
+		if ref.ID() == 0 || ref != read.CatalogOwner().Principals.Principal(ref.ID()) && ref != dest.CatalogOwner().Principals.Principal(ref.ID()) {
 			return authorization.PrincipalRef{}, ids.ErrCatalogReplaced
 		}
-		return dest.Owner().Principals.Principal(ref.ID()), nil
+		return dest.CatalogOwner().Principals.Principal(ref.ID()), nil
 	}
 	owners := catalog.NewProcedureRemapper(catalog.PrincipalRemap{Principal: principal, SeededOwner: func(ref authorization.PrincipalRef, _ bool) (authorization.PrincipalRef, error) {
 		return principal(ref)
@@ -282,7 +282,7 @@ func TestHostCheckedDefaultExpressionOwnership(t *testing.T) {
 		t.Fatal("remapped comparison lost destination installed authority", mappedNamespace, err)
 	}
 	destinationComparison := mappedComparison.(plan.ConditionalExpr)
-	if destinationComparison.RoutineRef.Domain() != dest.Owner().Domain || destinationComparison.RoutineRef.Epoch != dest.Epoch() || destinationComparison.RoutineRef.Domain() == sourceComparison.RoutineRef.Domain() || destinationComparison.Args[0].ResultUsage().Type == sourceComparison.Args[0].ResultUsage().Type || &destinationComparison.Args[0] == &sourceComparison.Args[0] {
+	if destinationComparison.RoutineRef.Domain() != dest.CatalogOwner().Domain || destinationComparison.RoutineRef.Epoch != dest.Epoch() || destinationComparison.RoutineRef.Domain() == sourceComparison.RoutineRef.Domain() || destinationComparison.Args[0].ResultUsage().Type == sourceComparison.Args[0].ResultUsage().Type || &destinationComparison.Args[0] == &sourceComparison.Args[0] {
 		t.Fatal("comparison retained source reference/operand-vector/type backing")
 	}
 	mappedText, _ := dest.Procedure(text.Address())

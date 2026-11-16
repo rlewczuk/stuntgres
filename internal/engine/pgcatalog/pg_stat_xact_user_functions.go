@@ -33,7 +33,7 @@ func captureFunctionStatisticsRows(in Input, sourceOID ids.OID) ([][]sqltype.Val
 	if err := validateMaintenanceSource(in, functionStatisticsColumns); err != nil {
 		return nil, err
 	}
-	if !RegisteredSource(in.Catalog, in.Source) || in.Source.Address().ObjectID != sourceOID || !in.Roles.BelongsTo(in.Owner.Principals) {
+	if !RegisteredSource(in.Catalog, in.Source) || in.Source.Address().ObjectID != sourceOID || !in.Roles.BelongsTo(in.CatalogOwner.Principals) {
 		return nil, fmt.Errorf("stuntgres: invalid function statistics authority")
 	}
 	rows := make([][]sqltype.Value, 0)
