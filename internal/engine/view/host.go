@@ -6,6 +6,7 @@ import (
 	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -20,10 +21,8 @@ type Host interface {
 	ddl.OperationContext
 	ddl.AuthorityAccess
 	ddl.RelationResolver
-
-	// TemporaryOwner is the session whose temporary objects auth may read
-	// when a definition is frozen; zero without a session.
-	TemporaryOwner(auth ddl.Authority) ids.SessionToken
+	routine.FunctionSelector
+	TemporaryOwnership
 
 	// DescribeRule binds stmt inside a rule namespace, without lock
 	// admission: the ON SELECT view query and each rule action.
@@ -35,9 +34,6 @@ type Host interface {
 	// BindPolicyExpression binds and freezes a USING or WITH CHECK expression
 	// of a policy on relation; nil for a nil expression.
 	BindPolicyExpression(auth ddl.Authority, relation *catalog.Relation, raw parser.Expr, input sqltype.InputEnvironment) (*stored.Policy, error)
-	// SelectFunction selects the functions named name with exactly
-	// signature on auth's function search path; the int is the match count.
-	SelectFunction(auth ddl.Authority, name parser.ObjectName, signature catalog.ProcedureSignature) (catalog.RoutineIdentity, int, error)
 	// BindTriggerWhen binds a trigger's WHEN condition in a trigger
 	// namespace, returning what BindRuleCondition returns.
 	BindTriggerWhen(auth ddl.Authority, ns *analyze.RuleNamespace, raw parser.Expr, input sqltype.InputEnvironment) (expr.Expr, *parser.Select, analyze.Binding, error)
@@ -49,8 +45,8 @@ type CreateHost interface {
 	ddl.Host
 	ddl.RowTypeStaging
 	ddl.ArrayDisplacement
+	TemporaryOwnership
 
-	TemporaryOwner(ddl.Authority) ids.SessionToken
 	// ReownDisplacedTypes reowns the type generations a displacement renamed;
 	// it does nothing when the stage renamed no names.
 	ReownDisplacedTypes() error

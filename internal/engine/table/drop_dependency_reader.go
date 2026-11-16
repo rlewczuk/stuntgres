@@ -1,9 +1,6 @@
 package table
 
 import (
-	"context"
-	"iter"
-
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
@@ -20,15 +17,8 @@ import (
 // Callers hold nothing. CaptureIdentitySequence and ColumnDependencies may wait for locks;
 // Remove and ApplyViewDependents take Engine.Mu; the other methods do neither.
 type DropDependencyReader interface {
-	Context() context.Context
-	BaseRead() catalog.Read
-	// InputRelations enumerates the relations the drop reads.
-	InputRelations() iter.Seq2[ids.ObjectAddress, catalog.Descriptor]
-	Descriptor(ids.ObjectAddress) catalog.Descriptor
-	Replacement(ids.ObjectAddress) catalog.Descriptor
-	Removed(ids.ObjectAddress) bool
-	Replace(catalog.Descriptor) error
-	Revision(ids.DefinitionRevision) (ids.DefinitionRevision, error)
+	DropPass
+
 	InheritanceAlterGuard(*catalog.Relation) error
 	// BaseRef names address in the domain at the base epoch.
 	BaseRef(ids.ObjectAddress) ids.ObjectRef

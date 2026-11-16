@@ -6,6 +6,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
@@ -13,9 +14,10 @@ import (
 
 type FamilyDDLHost interface {
 	ddl.Host
-	InitializeIndexMethod(ddl.Authority, *catalog.AccessMethod) (catalog.IndexMethod, error)
+	routine.RegtypeResolver
+	MethodInitializer
+
 	SelectFamilyFunction(ddl.Authority, parser.ObjectName, *catalog.ProcedureSignature) (catalog.RoutineIdentity, int, error)
-	ResolveRegtype(ddl.Authority, parser.TypeName) (ids.OID, error)
 	// CheckFamilyMemberDrop checks one resolved target's RESTRICT eligibility
 	// before a later deletion target can report a missing-member error.
 	CheckFamilyMemberDrop(ddl.Authority, ids.ObjectAddress) error

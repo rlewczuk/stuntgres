@@ -97,6 +97,8 @@ func UsingIndexCatalogDuplicate(parent *catalog.Relation, name string) error {
 type UsingIndexStage interface {
 	ddl.Notices
 
+	// DescriptorStage is the stage itself, for partition descriptors,
+	// backing-index renames and USING INDEX attachment.
 	DescriptorStage() DescriptorStage
 }
 

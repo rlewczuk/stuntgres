@@ -40,7 +40,8 @@ Adding a feature host extends only the capability it genuinely needs.
 - Each interface method has one production implementation. When a second family
   needs it, both use the lowest family host they can import (`tablecmds.TableHost`
   for anything a table, index, partition, FDW, type or view decision needs).
-- An interface does not restate a method of an interface it embeds.
+- A method is declared in one interface, and an interface does not restate a method of an interface it embeds. When a second Host needs a method, the method moves into a capability that both embed: in `ddl/capability.go` when the two packages do not import each other, otherwise in the lower of the two packages (`routine.FunctionSelector`, `index.MethodInitializer`, `view.TemporaryOwnership`, `table.DropPass`).
+- A capability is shared only by interfaces that mean the same method of the same engine value. A stage method and a host method with one name (`StageRead`), or a drop-pass method and a host or stage method (`Context`, `Remove`), are different methods and stay in their own interfaces.
 - A Host embeds another package's Host only when its package passes the host to
   that package. `ddl.Host` is the shared base and may always be embedded.
 - Lower packages see no concrete core type: a catalog stage is a `ddl.Stage` (or a

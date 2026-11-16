@@ -40,19 +40,14 @@ type Host interface {
 	ddl.ObservedDependencies
 	ddl.RelationDiagnostics
 	ddl.RestoreDestination
+	MethodInitializer
+	UsingIndexStage
 
-	// InitializeIndexMethod invokes the selected genuine handler's static
-	// factory and returns the operation authority consumed by this DDL owner.
-	// Like the other host methods it never releases or reacquires Engine.mu.
-	InitializeIndexMethod(auth ddl.Authority, method *catalog.AccessMethod) (catalog.IndexMethod, error)
 	// RemoveInternalObject stages a rebuild's PERFORM_DELETION_INTERNAL operation.
 	RemoveInternalObject(ref ids.ObjectRef, namespace bool) error
 
 	// IndexStage is the stage's index slot, allocated on first use.
 	IndexStage() *Stage
-	// DescriptorStage is the stage itself, for partition descriptors,
-	// backing-index renames and USING INDEX attachment.
-	DescriptorStage() DescriptorStage
 	// ACLOutput renders aclitem values for stored expressions read through
 	// view, with the operation's roles.
 	ACLOutput(view catalog.Read) regobj.ACLItemOutput
