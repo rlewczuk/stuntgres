@@ -52,7 +52,7 @@ func TestIntbigGkeyIOBinding(t *testing.T) {
 				t.Fatal("genuine selected role", err)
 			}
 			node, ok := bound.(functions.IntbigIO)
-			if !ok || node.Member != uint8(slot) || node.RoutineReference != procedure || node.Datum != view.MustType(ext.Installation.Members[3]).SQLType || node.PlanningFold() != expr.FoldConstant || node.IntrinsicVolatility() != expr.Immutable {
+			if !ok || node.Member != uint8(slot) || node.RoutineReference != procedure || node.Datum != view.MustType(ext.Installation.Members[3]).SQLType || expr.PlanningFold(node) != expr.FoldConstant || node.IntrinsicVolatility() != expr.Immutable {
 				t.Fatal("selected installed I/O ownership", bound)
 			}
 			selected, err := exec.ExpressionRoutineDescriptor(node)

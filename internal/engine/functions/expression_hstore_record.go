@@ -119,8 +119,6 @@ func (e HstoreRecord) Eval(c expr.Context) (sqltype.Value, error) {
 }
 func (e HstoreRecord) ValidateStoredProvider() error        { return e.Validate() }
 func (e HstoreRecord) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
-func (e HstoreRecord) PlanningFold() expr.Fold              { return expr.FoldConstant }
-func (e HstoreRecord) StrictNull() expr.Strict              { return expr.StrictNone }
 func (e HstoreRecord) PreflightFold() expr.Preflight        { return expr.PreflightEvaluate }
 func (e HstoreRecord) LooksLikeFunction() bool              { return true }
 func (e HstoreRecord) ClosureTransparent()                  {}

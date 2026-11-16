@@ -107,7 +107,6 @@ func (e LtreePath) OpenSource(c expr.Context) (expr.SourceCursor, error) {
 }
 func (e LtreePath) ValidateStoredProvider() error        { return e.Validate() }
 func (e LtreePath) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
-func (e LtreePath) PlanningFold() expr.Fold              { return expr.FoldConstant }
 func (e LtreePath) StrictNull() expr.Strict              { return expr.StrictAfter }
 func (e LtreePath) PreflightFold() expr.Preflight        { return expr.PreflightRegexNullOrEvaluate }
 func (e LtreePath) LooksLikeFunction() bool              { return true }

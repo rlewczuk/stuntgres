@@ -98,7 +98,7 @@ func TestLegacySnapshotBinding(t *testing.T) {
 		if tc.set || tc.volatility == expr.Stable {
 			wantFold = expr.FoldNever
 		}
-		if node.(expr.Folding).PlanningFold() != wantFold {
+		if expr.PlanningFold(node) != wantFold {
 			t.Fatal("fold policy", tc.name)
 		}
 	}
@@ -208,7 +208,7 @@ func TestLegacyTransactionIdentityBinding(t *testing.T) {
 	} {
 		node, _, _ := strictNullUnitBind(t, e, op, scope, tc.call)
 		legacySnapshotProtocols(t, node, tc.name, tc.oid, tc.result, tc.volatility, tc.parallel, false, tc.formal...)
-		if node.(expr.Folding).PlanningFold() != expr.FoldNever {
+		if expr.PlanningFold(node) != expr.FoldNever {
 			t.Fatal("runtime inquiry folded", tc.name)
 		}
 	}

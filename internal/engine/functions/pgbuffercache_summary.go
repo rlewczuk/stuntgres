@@ -104,7 +104,6 @@ func (n PgBuffercacheAggregate) Rebuild(info expr.Info, children []expr.Expr) (e
 func (PgBuffercacheAggregate) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (PgBuffercacheAggregate) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (PgBuffercacheAggregate) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
-func (PgBuffercacheAggregate) StrictNull() expr.Strict              { return expr.StrictNone }
 func (PgBuffercacheAggregate) LooksLikeFunction() bool              { return true }
 func (PgBuffercacheAggregate) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	return expr.WrittenOperands{}, kind == expr.WrittenFunction, nil

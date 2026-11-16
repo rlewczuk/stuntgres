@@ -9,7 +9,6 @@ func (DatabaseFilesInquiry) IntrinsicVolatility() expr.Volatility { return expr.
 func (DatabaseFilesInquiry) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (DatabaseFilesInquiry) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
 func (DatabaseFilesInquiry) LooksLikeFunction() bool              { return true }
-func (DatabaseFilesInquiry) CallCost() int                        { return 1 }
 func (DatabaseFilesInquiry) SourceAllowed() (bool, bool)          { return true, false }
 func (n DatabaseFilesInquiry) ClosedDefault(closed func(expr.Expr) bool) bool {
 	return closed(n.Arg) && (n.Second == nil || closed(n.Second))

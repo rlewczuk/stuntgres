@@ -7,10 +7,8 @@ import (
 
 func (ReplicationSlot) IntrinsicVolatility() expr.Volatility    { return expr.Volatile }
 func (ReplicationSlot) PlanningFold() expr.Fold                 { return expr.FoldNever }
-func (ReplicationSlot) StrictNull() expr.Strict                 { return expr.StrictNone }
 func (ReplicationSlot) PreflightFold() expr.Preflight           { return expr.PreflightChildren }
 func (ReplicationSlot) LooksLikeFunction() bool                 { return true }
-func (ReplicationSlot) CallCost() int                           { return 1 }
 func (ReplicationSlot) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (ReplicationSlot) SourceAllowed() (bool, bool)             { return true, false }
 func (n ReplicationSlot) Children() []expr.Expr                 { return n.Args[:n.Arity] }

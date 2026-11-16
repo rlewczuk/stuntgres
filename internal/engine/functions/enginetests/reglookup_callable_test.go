@@ -235,7 +235,7 @@ func TestRegLookupCallableProtocol(t *testing.T) {
 	for i, n := range nodes {
 		t.Run(regLookupCallableCases[i].name, func(t *testing.T) {
 			original := n
-			if n.Properties().Volatility != expr.Stable || n.IntrinsicVolatility() != expr.Stable || n.PlanningFold() != expr.FoldNever || n.PreflightFold() != expr.PreflightChildren || !n.LooksLikeFunction() || n.CallCost() != 1 {
+			if n.Properties().Volatility != expr.Stable || n.IntrinsicVolatility() != expr.Stable || n.PlanningFold() != expr.FoldNever || n.PreflightFold() != expr.PreflightChildren || !n.LooksLikeFunction() || expr.CallCost(n) != 1 {
 				t.Fatal("stable current-authority fold contract")
 			}
 			rebuilt, err := n.Rebuild(n.Info, n.Children())

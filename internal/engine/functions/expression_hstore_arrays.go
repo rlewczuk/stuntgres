@@ -74,7 +74,6 @@ func (e HstoreArray) Eval(c expr.Context) (sqltype.Value, error) {
 }
 func (e HstoreArray) ValidateStoredProvider() error        { return e.Validate() }
 func (e HstoreArray) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
-func (e HstoreArray) PlanningFold() expr.Fold              { return expr.FoldConstant }
 func (e HstoreArray) StrictNull() expr.Strict              { return expr.StrictAfter }
 func (e HstoreArray) PreflightFold() expr.Preflight        { return expr.PreflightRegexNullOrEvaluate }
 func (e HstoreArray) LooksLikeFunction() bool              { return true }

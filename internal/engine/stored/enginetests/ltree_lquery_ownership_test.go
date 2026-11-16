@@ -100,7 +100,7 @@ func TestLtreeLqueryStoredOwnership(t *testing.T) {
 			if err != nil || len(spec.Args) != 2 || spec.Args[0].TransportType != call.Formals[0].Usage() || spec.Args[1].TransportType != call.Formals[1].Usage() {
 				t.Fatal("formal rendering lost", err)
 			}
-			if call.IntrinsicVolatility() != expr.Immutable || call.PlanningFold() != expr.FoldConstant || call.StrictNull() != expr.StrictAfter {
+			if call.IntrinsicVolatility() != expr.Immutable || expr.PlanningFold(call) != expr.FoldConstant || call.StrictNull() != expr.StrictAfter {
 				t.Fatal("planning policy")
 			}
 			next, changed, err := stored.RetagTypes(view, node, identity)

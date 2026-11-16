@@ -33,7 +33,7 @@ func TestStatsResetReplicationExpressionAuthority(t *testing.T) {
 		t.Fatal("missing typed project", query.Root)
 	}
 	node, ok := project.Expressions[0].(functions.StatsResetReplication)
-	if !ok || node.Validate() != nil || node.Kind != functions.ResetSubscriptionStats || node.IntrinsicVolatility() != expr.Volatile || node.PlanningFold() != expr.FoldNever || node.PreflightFold() != expr.PreflightKeep || node.StrictNull() != expr.StrictNone || node.ClosedDefault(func(expr.Expr) bool { return true }) {
+	if !ok || node.Validate() != nil || node.Kind != functions.ResetSubscriptionStats || node.IntrinsicVolatility() != expr.Volatile || node.PlanningFold() != expr.FoldNever || node.PreflightFold() != expr.PreflightKeep || expr.StrictNull(node) != expr.StrictNone || node.ClosedDefault(func(expr.Expr) bool { return true }) {
 		t.Fatal("typed volatile protocol", node)
 	}
 	original := node.Argument

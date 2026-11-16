@@ -16,13 +16,11 @@ func (PartitionRoot) PlanningFold() expr.Fold                          { return 
 func (partitionTree) PlanningFold() expr.Fold                          { return expr.FoldNever }
 func (partitionAncestors) PlanningFold() expr.Fold                     { return expr.FoldNever }
 func (PartitionRoot) StrictNull() expr.Strict                          { return expr.StrictAfter }
-func (PartitionRoot) PreflightFold() expr.Preflight                    { return expr.PreflightSimplify }
 func (partitionTree) PreflightFold() expr.Preflight                    { return expr.PreflightChildren }
 func (partitionAncestors) PreflightFold() expr.Preflight               { return expr.PreflightChildren }
 func (partitionTree) LooksLikeFunction() bool                          { return true }
 func (partitionAncestors) LooksLikeFunction() bool                     { return true }
 func (PartitionRoot) LooksLikeFunction() bool                          { return true }
-func (PartitionRoot) CallCost() int                                    { return 1 }
 func (n PartitionRoot) ClosedDefault(closed func(expr.Expr) bool) bool { return closed(n.Arg) }
 func (partitionTree) ClosedDefault(func(expr.Expr) bool) bool          { return false }
 func (partitionAncestors) ClosedDefault(func(expr.Expr) bool) bool     { return false }

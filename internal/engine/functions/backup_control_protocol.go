@@ -9,7 +9,6 @@ func (BackupControl) IntrinsicVolatility() expr.Volatility    { return expr.Vola
 func (BackupControl) PlanningFold() expr.Fold                 { return expr.FoldNever }
 func (BackupControl) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
 func (BackupControl) LooksLikeFunction() bool                 { return true }
-func (BackupControl) CallCost() int                           { return 1 }
 func (BackupControl) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (BackupControl) SourceAllowed() (bool, bool)             { return true, false }
 func (n BackupControl) Children() []expr.Expr                 { return n.Args[:min(n.Arity, 2)] }

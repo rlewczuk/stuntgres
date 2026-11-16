@@ -12,11 +12,8 @@ func (n WALName) IntrinsicVolatility() expr.Volatility {
 	}
 	return expr.Immutable
 }
-func (WALName) PlanningFold() expr.Fold       { return expr.FoldConstant }
-func (WALName) PreflightFold() expr.Preflight { return expr.PreflightSimplify }
-func (WALName) StrictNull() expr.Strict       { return expr.StrictAfter }
-func (WALName) LooksLikeFunction() bool       { return true }
-func (WALName) CallCost() int                 { return 1 }
+func (WALName) StrictNull() expr.Strict { return expr.StrictAfter }
+func (WALName) LooksLikeFunction() bool { return true }
 func (n WALName) ClosedDefault(closed func(expr.Expr) bool) bool {
 	return n.Arg != nil && closed(n.Arg)
 }

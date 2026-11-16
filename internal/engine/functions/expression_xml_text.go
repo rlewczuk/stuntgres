@@ -51,7 +51,6 @@ func (e XMLTextCall) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, e
 	return e, e.ValidateStoredProvider()
 }
 func (e XMLTextCall) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
-func (e XMLTextCall) PlanningFold() expr.Fold              { return expr.FoldConstant }
 func (e XMLTextCall) PreflightFold() expr.Preflight        { return expr.PreflightNullOrEvaluate }
 func (e XMLTextCall) StrictNull() expr.Strict              { return expr.StrictAfter }
 func (e XMLTextCall) LooksLikeFunction() bool              { return true }

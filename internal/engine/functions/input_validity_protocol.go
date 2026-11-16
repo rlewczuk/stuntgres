@@ -9,7 +9,6 @@ func (InputValidity) IntrinsicVolatility() expr.Volatility { return expr.Stable 
 func (InputValidity) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (InputValidity) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
 func (InputValidity) LooksLikeFunction() bool              { return true }
-func (InputValidity) CallCost() int                        { return 1 }
 func (n InputValidity) ClosedDefault(closed func(expr.Expr) bool) bool {
 	return closed(n.Args[0]) && closed(n.Args[1])
 }

@@ -82,7 +82,6 @@ func (e XMLXPath) Retag(info expr.Info, children []expr.Expr, changed bool, env 
 	return node, changed, err
 }
 func (XMLXPath) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
-func (XMLXPath) PlanningFold() expr.Fold              { return expr.FoldConstant }
 func (XMLXPath) PreflightFold() expr.Preflight        { return expr.PreflightXPath }
 func (XMLXPath) StrictNull() expr.Strict              { return expr.StrictAfter }
 func (XMLXPath) LooksLikeFunction() bool              { return true }

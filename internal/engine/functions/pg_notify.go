@@ -135,7 +135,6 @@ func (n PgNotify) Eval(ctx expr.Context) (sqltype.Value, error) {
 
 func (PgNotify) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (PgNotify) PlanningFold() expr.Fold              { return expr.FoldNever }
-func (PgNotify) StrictNull() expr.Strict              { return expr.StrictNone }
 func (PgNotify) PreflightFold() expr.Preflight        { return expr.PreflightKeep }
 func (PgNotify) LooksLikeFunction() bool              { return true }
 func (PgNotify) ClosedDefault(func(expr.Expr) bool) bool {

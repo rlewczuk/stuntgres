@@ -131,13 +131,13 @@ func TestACLNodesProtocol(t *testing.T) {
 		if got := tc.node.(expr.Intrinsic).IntrinsicVolatility(); got != tc.volatility {
 			t.Fatalf("%T intrinsic volatility %v", tc.node, got)
 		}
-		if got := tc.node.(expr.Folding).PlanningFold(); got != expr.FoldNever {
+		if got := expr.PlanningFold(tc.node); got != expr.FoldNever {
 			t.Fatalf("%T folds during planning", tc.node)
 		}
 		if !tc.node.(expr.FunctionSyntax).LooksLikeFunction() {
 			t.Fatalf("%T index key is not function syntax", tc.node)
 		}
-		if got := tc.node.(expr.Preflighting).PreflightFold(); got != expr.PreflightChildren {
+		if got := expr.PreflightFold(tc.node); got != expr.PreflightChildren {
 			t.Fatalf("%T preflight fold %v", tc.node, got)
 		}
 		identity := tc.node.(expr.GroupIdentity)

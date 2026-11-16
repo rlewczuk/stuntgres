@@ -9,7 +9,6 @@ func (ReplicationMessages) IntrinsicVolatility() expr.Volatility    { return exp
 func (ReplicationMessages) PlanningFold() expr.Fold                 { return expr.FoldNever }
 func (ReplicationMessages) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
 func (ReplicationMessages) LooksLikeFunction() bool                 { return true }
-func (ReplicationMessages) CallCost() int                           { return 1 }
 func (ReplicationMessages) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (ReplicationMessages) SourceAllowed() (bool, bool)             { return true, false }
 func (n ReplicationMessages) Children() []expr.Expr                 { return n.Args[:min(n.Arity, 4)] }

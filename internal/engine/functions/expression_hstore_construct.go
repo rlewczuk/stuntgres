@@ -217,7 +217,6 @@ func (e HstoreConstruct) Eval(c expr.Context) (sqltype.Value, error) {
 }
 func (e HstoreConstruct) ValidateStoredProvider() error        { return e.Validate() }
 func (e HstoreConstruct) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
-func (e HstoreConstruct) PlanningFold() expr.Fold              { return expr.FoldConstant }
 func (e HstoreConstruct) StrictNull() expr.Strict {
 	if e.Strict() {
 		return expr.StrictAfter

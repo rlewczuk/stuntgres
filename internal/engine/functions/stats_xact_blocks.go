@@ -162,7 +162,6 @@ func (StatsXactBlocks) PlanningFold() expr.Fold                 { return expr.Fo
 func (StatsXactBlocks) StrictNull() expr.Strict                 { return expr.StrictAfterBare }
 func (StatsXactBlocks) PreflightFold() expr.Preflight           { return expr.PreflightNullBare }
 func (StatsXactBlocks) LooksLikeFunction() bool                 { return true }
-func (StatsXactBlocks) CallCost() int                           { return 1 }
 func (StatsXactBlocks) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (StatsXactBlocks) SourceAllowed() (bool, bool)             { return true, false }
 func (n StatsXactBlocks) Children() []expr.Expr                 { return []expr.Expr{n.Argument} }

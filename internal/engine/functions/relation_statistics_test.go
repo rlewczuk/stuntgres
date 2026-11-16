@@ -23,7 +23,7 @@ func TestRelationStatisticsRecipeOwnership(t *testing.T) {
 	if err := n.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	if n.PlanningFold() != expr.FoldNever || n.IntrinsicVolatility() != expr.Volatile || n.StrictNull() != expr.StrictNone {
+	if n.PlanningFold() != expr.FoldNever || n.IntrinsicVolatility() != expr.Volatile || expr.StrictNull(n) != expr.StrictNone {
 		t.Fatal("statistics mutation became foldable/strict")
 	}
 	children := []expr.Expr{second, first}

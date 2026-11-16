@@ -141,7 +141,6 @@ func (n StatsResetReplication) Eval(ctx expr.Context) (sqltype.Value, error) {
 }
 func (StatsResetReplication) IntrinsicVolatility() expr.Volatility    { return expr.Volatile }
 func (StatsResetReplication) PlanningFold() expr.Fold                 { return expr.FoldNever }
-func (StatsResetReplication) StrictNull() expr.Strict                 { return expr.StrictNone }
 func (StatsResetReplication) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
 func (StatsResetReplication) LooksLikeFunction() bool                 { return true }
 func (StatsResetReplication) ClosedDefault(func(expr.Expr) bool) bool { return false }

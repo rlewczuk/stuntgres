@@ -95,7 +95,7 @@ func TestXMLProduceExpressionProtocols(t *testing.T) {
 			t.Fatal(err)
 		}
 		call, ok := node.(functions.XMLTextCall)
-		if !ok || call.CallRoutineReference() == nil || call.CallRoutineReference().RoutineOID() != tc.oid || call.PlanningFold() != expr.FoldConstant || call.PreflightFold() != expr.PreflightNullOrEvaluate {
+		if !ok || call.CallRoutineReference() == nil || call.CallRoutineReference().RoutineOID() != tc.oid || expr.PlanningFold(call) != expr.FoldConstant || call.PreflightFold() != expr.PreflightNullOrEvaluate {
 			t.Fatal("ordinary folding/identity", node)
 		}
 	}

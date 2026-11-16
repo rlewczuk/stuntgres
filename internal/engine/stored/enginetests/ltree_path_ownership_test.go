@@ -108,7 +108,7 @@ func TestLtreePathStoredOwnership(t *testing.T) {
 					t.Fatal("formal rendering changed", i)
 				}
 			}
-			if call.IntrinsicVolatility() != expr.Immutable || call.PlanningFold() != expr.FoldConstant || call.StrictNull() != expr.StrictAfter {
+			if call.IntrinsicVolatility() != expr.Immutable || expr.PlanningFold(call) != expr.FoldConstant || call.StrictNull() != expr.StrictAfter {
 				t.Fatal("planning policy")
 			}
 			next, changed, err := stored.RetagTypes(view, node, identity)

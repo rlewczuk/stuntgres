@@ -10,7 +10,6 @@ func (ServerSignal) PlanningFold() expr.Fold                 { return expr.FoldN
 func (ServerSignal) StrictNull() expr.Strict                 { return expr.StrictAfterBare }
 func (ServerSignal) PreflightFold() expr.Preflight           { return expr.PreflightNullBare }
 func (ServerSignal) LooksLikeFunction() bool                 { return true }
-func (ServerSignal) CallCost() int                           { return 1 }
 func (ServerSignal) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (ServerSignal) SourceAllowed() (bool, bool)             { return true, false }
 func (n ServerSignal) Children() []expr.Expr {

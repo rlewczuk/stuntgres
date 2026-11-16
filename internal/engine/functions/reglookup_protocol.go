@@ -10,7 +10,6 @@ func (RegLookup) IntrinsicVolatility() expr.Volatility { return expr.Stable }
 func (RegLookup) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (RegLookup) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
 func (RegLookup) LooksLikeFunction() bool              { return true }
-func (RegLookup) CallCost() int                        { return 1 }
 
 func (n RegLookup) ClosedDefault(closed func(expr.Expr) bool) bool {
 	return closed(n.Arg)

@@ -9,7 +9,6 @@ func (RecoveryControl) IntrinsicVolatility() expr.Volatility    { return expr.Vo
 func (RecoveryControl) PlanningFold() expr.Fold                 { return expr.FoldNever }
 func (RecoveryControl) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
 func (RecoveryControl) LooksLikeFunction() bool                 { return true }
-func (RecoveryControl) CallCost() int                           { return 1 }
 func (RecoveryControl) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (RecoveryControl) SourceAllowed() (bool, bool)             { return true, false }
 func (n RecoveryControl) Children() []expr.Expr                 { return n.Args[:min(n.Arity, 2)] }

@@ -100,7 +100,6 @@ func (e IntarraySlice) Eval(c expr.Context) (sqltype.Value, error) {
 }
 func (e IntarraySlice) ValidateStoredProvider() error        { return e.Validate() }
 func (e IntarraySlice) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
-func (e IntarraySlice) PlanningFold() expr.Fold              { return expr.FoldConstant }
 func (e IntarraySlice) StrictNull() expr.Strict              { return expr.StrictAfter }
 func (e IntarraySlice) PreflightFold() expr.Preflight        { return expr.PreflightNullOrEvaluate }
 func (e IntarraySlice) LooksLikeFunction() bool              { return true }

@@ -9,7 +9,6 @@ func (WALSummary) IntrinsicVolatility() expr.Volatility    { return expr.Volatil
 func (WALSummary) PlanningFold() expr.Fold                 { return expr.FoldNever }
 func (WALSummary) PreflightFold() expr.Preflight           { return expr.PreflightChildren }
 func (WALSummary) LooksLikeFunction() bool                 { return true }
-func (WALSummary) CallCost() int                           { return 1 }
 func (WALSummary) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (n WALSummary) SourceAllowed() (bool, bool)           { return true, n.Kind != walSummaryState }
 func (n WALSummary) Children() []expr.Expr                 { return n.Args[:n.Arity] }

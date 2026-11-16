@@ -80,7 +80,6 @@ func (e LtreeLquery) Eval(c expr.Context) (sqltype.Value, error) {
 }
 func (e LtreeLquery) ValidateStoredProvider() error        { return e.Validate() }
 func (e LtreeLquery) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
-func (e LtreeLquery) PlanningFold() expr.Fold              { return expr.FoldConstant }
 func (e LtreeLquery) StrictNull() expr.Strict              { return expr.StrictAfter }
 func (e LtreeLquery) PreflightFold() expr.Preflight        { return expr.PreflightRegexNullOrEvaluate }
 func (e LtreeLquery) LooksLikeFunction() bool              { return true }

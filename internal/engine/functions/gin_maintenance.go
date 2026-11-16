@@ -133,7 +133,6 @@ func (GinMaintenanceCall) PreflightFold() expr.Preflight        { return expr.Pr
 func (GinMaintenanceCall) LooksLikeFunction() bool              { return true }
 func (GinMaintenanceCall) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (GinMaintenanceCall) StrictNull() expr.Strict              { return expr.StrictAfter }
-func (GinMaintenanceCall) CallCost() int                        { return 1 }
 func (GinMaintenanceCall) SourceAllowed() (bool, bool)          { return true, false }
 func (n GinMaintenanceCall) Validate() error {
 	u := n.ResultUsage()

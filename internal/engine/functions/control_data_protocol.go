@@ -45,7 +45,6 @@ func (n ControlData) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool,
 }
 func (n ControlData) ValidateStoredProvider() error { return n.Validate() }
 
-func (ControlData) CallCost() int { return 1 }
 func (n ControlData) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(ControlData)
 	return ok && n.Kind == o.Kind && n.ResultUsage() == o.ResultUsage()

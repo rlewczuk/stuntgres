@@ -52,7 +52,7 @@ func TestHstoreRecordExpressionProtocols(t *testing.T) {
 		if err := call.Validate(); err != nil {
 			t.Fatal(err)
 		}
-		if call.StrictNull() != expr.StrictNone || call.PreflightFold() != expr.PreflightEvaluate || call.PlanningFold() != expr.FoldConstant {
+		if expr.StrictNull(call) != expr.StrictNone || call.PreflightFold() != expr.PreflightEvaluate || expr.PlanningFold(call) != expr.FoldConstant {
 			t.Fatal("nonstrict immutable protocols")
 		}
 		for _, f := range []func(expr.Info, []expr.Expr) (expr.Expr, error){call.Rebuild, func(i expr.Info, c []expr.Expr) (expr.Expr, error) { return expr.Substitute(call, i, c) }} {

@@ -119,7 +119,7 @@ func TestWALNamesProtocols(t *testing.T) {
 		if i == 2 {
 			volatility = expr.Stable
 		}
-		if n.IntrinsicVolatility() != volatility || n.Properties().Volatility != volatility || n.PlanningFold() != expr.FoldConstant || n.StrictNull() != expr.StrictAfter {
+		if n.IntrinsicVolatility() != volatility || n.Properties().Volatility != volatility || expr.PlanningFold(n) != expr.FoldConstant || n.StrictNull() != expr.StrictAfter {
 			t.Fatal("planning", n)
 		}
 		if admitted, set := n.SourceAllowed(); !admitted || set {

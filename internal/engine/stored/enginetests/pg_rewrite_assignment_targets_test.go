@@ -84,14 +84,20 @@ func TestPGRewriteAssignmentTargets(t *testing.T) {
 				if len(list) != 1 || len(list[0].Parts().Actions) != 1 {
 					t.Fatal("missing genuine installed action owner", list)
 				}
-				if phase == 0 { ruleOID = list[0].OID } else if ruleOID != list[0].OID { t.Fatal("replacement changed rule identity") }
+				if phase == 0 {
+					ruleOID = list[0].OID
+				} else if ruleOID != list[0].OID {
+					t.Fatal("replacement changed rule identity")
+				}
 				binding := list[0].Parts().Actions[0].Binding()
 				paths := 0
 				calls := 0
 				var inspectExpression func(expr.Expr)
 				var inspectQuery func(plan.Node)
 				inspectQuery = func(node plan.Node) {
-					if node == nil { return }
+					if node == nil {
+						return
+					}
 					plan.QueryExpressions(node, inspectExpression)
 					left, right := plan.QueryInputs(node)
 					inspectQuery(left)
@@ -105,30 +111,52 @@ func TestPGRewriteAssignmentTargets(t *testing.T) {
 							if n.Procedure == nil || n.Ref.Address != n.Procedure.Address() || read.Get(n.Ref.Address) != n.Procedure || n.Ref.Address.ClassID != ids.ProcedureClassID {
 								t.Fatal("target bound lost its genuine original declaration", n)
 							}
-							if selected[phase] != (ids.ObjectAddress{}) && selected[phase] != n.Ref.Address { t.Fatal("slice selected inconsistent callable owners") }
+							if selected[phase] != (ids.ObjectAddress{}) && selected[phase] != n.Ref.Address {
+								t.Fatal("slice selected inconsistent callable owners")
+							}
 							selected[phase] = n.Ref.Address
 						case plan.SubqueryExpr:
-							if n.QueryPlan != nil { inspectQuery(n.QueryPlan.Root) }
+							if n.QueryPlan != nil {
+								inspectQuery(n.QueryPlan.Root)
+							}
 						}
 					})
 				}
 				add := func(relation *catalog.Relation, slots []int, targets []*plan.ArrayAssignmentTarget) {
 					for ordinal, target := range targets {
-						if target == nil { continue }
+						if target == nil {
+							continue
+						}
 						paths++
-						if relation == nil || ordinal >= len(slots) || relation.Attributes[slots[ordinal]] != 2 { t.Fatal("assignment target detached from logical root attribute", ordinal, slots, target) }
+						if relation == nil || ordinal >= len(slots) || relation.Attributes[slots[ordinal]] != 2 {
+							t.Fatal("assignment target detached from logical root attribute", ordinal, slots, target)
+						}
 						if kind == "update_member" {
-							if target.Attribute != 1 || !target.Container.Type.BaseType().IsComposite() || target.Next == nil { t.Fatal("nested member target chain lost", target) }
+							if target.Attribute != 1 || !target.Container.Type.BaseType().IsComposite() || target.Next == nil {
+								t.Fatal("nested member target chain lost", target)
+							}
 						}
 						for step := target; step != nil; step = step.Next {
-							if step.Container.Type == nil || step.Destination.Type == nil { t.Fatal("missing retained target usages", step) }
-							if step.Attribute != 0 { continue }
-							if step.Container.Type.ID() != 1007 || len(step.Node.Subscripts) != 1 { t.Fatal("missing array target container/dimension", step) }
+							if step.Container.Type == nil || step.Destination.Type == nil {
+								t.Fatal("missing retained target usages", step)
+							}
+							if step.Attribute != 0 {
+								continue
+							}
+							if step.Container.Type.ID() != 1007 || len(step.Node.Subscripts) != 1 {
+								t.Fatal("missing array target container/dimension", step)
+							}
 							want := sqltype.Int4
-							if kind == "update_slice" { want = 1007 }
-							if step.Destination.Type.ID() != want || step.Node.Slice != (kind == "update_slice") { t.Fatal("target destination/slice meaning lost", step) }
+							if kind == "update_slice" {
+								want = 1007
+							}
+							if step.Destination.Type.ID() != want || step.Node.Slice != (kind == "update_slice") {
+								t.Fatal("target destination/slice meaning lost", step)
+							}
 							for _, sub := range step.Node.Subscripts {
-								if sub.Upper == nil || (sub.Lower != nil) != (kind == "update_slice") { t.Fatal("bound lower/upper association lost", sub) }
+								if sub.Upper == nil || (sub.Lower != nil) != (kind == "update_slice") {
+									t.Fatal("bound lower/upper association lost", sub)
+								}
 								inspectExpression(sub.Lower)
 								inspectExpression(sub.Upper)
 							}
@@ -138,30 +166,50 @@ func TestPGRewriteAssignmentTargets(t *testing.T) {
 				var collect func(analyze.Binding)
 				collect = func(body analyze.Binding) {
 					add(body.Relation, body.Targets, body.ArrayTargets)
-					if body.Update != nil { add(body.Relation, body.Targets, body.Update.ArrayTargets) }
-					if body.Insert.Conflict != nil && body.Insert.Conflict.Update != nil { add(body.Relation, body.Insert.Conflict.UpdateTargets, body.Insert.Conflict.Update.ArrayTargets) }
-					if body.Merge != nil { for _, arm := range body.Merge.Arms { collect(arm.Input) } }
+					if body.Update != nil {
+						add(body.Relation, body.Targets, body.Update.ArrayTargets)
+					}
+					if body.Insert.Conflict != nil && body.Insert.Conflict.Update != nil {
+						add(body.Relation, body.Insert.Conflict.UpdateTargets, body.Insert.Conflict.Update.ArrayTargets)
+					}
+					if body.Merge != nil {
+						for _, arm := range body.Merge.Arms {
+							collect(arm.Input)
+						}
+					}
 				}
 				collect(binding)
 				modifiers := 0
-				if err := stored.VisitRuleModifiers(binding, func(_ *plan.CTEDefinition, body *analyze.Binding) error { modifiers++; collect(*body); return nil }); err != nil { t.Fatal(err) }
+				if err := stored.VisitRuleModifiers(binding, func(_ *plan.CTEDefinition, body *analyze.Binding) error { modifiers++; collect(*body); return nil }); err != nil {
+					t.Fatal(err)
+				}
 				wantCalls := 1
 				// Frozen scalar-query projections retain executable and analysis
 				// expressions; a slice owns two distinct lower/upper roots.
-				if kind == "update_slice" || strings.Contains(kind, "subquery") { wantCalls = 2 }
-				if paths != 1 || calls != wantCalls || (modifiers != 0) != modifier || selected[phase].ObjectID == 0 { t.Fatal("selected callable was not owned only by the actual assignment path", paths, calls, modifiers, selected) }
+				if kind == "update_slice" || strings.Contains(kind, "subquery") {
+					wantCalls = 2
+				}
+				if paths != 1 || calls != wantCalls || (modifiers != 0) != modifier || selected[phase].ObjectID == 0 {
+					t.Fatal("selected callable was not owned only by the actual assignment path", paths, calls, modifiers, selected)
+				}
 				typ, _ := read.LookupType(sqltype.PgNodeTree)
 				_, value, err := stored.RewriteTrees(t.Context(), read, owner, typ, &list[0], nil)
 				values[phase] = value
-				if err != nil { t.Fatal(err) }
+				if err != nil {
+					t.Fatal(err)
+				}
 				carrier, _ := values[phase].Tree()
 				ctx, cancel := context.WithCancel(t.Context())
 				walk := &rewriteWalkContext{Context: ctx, cancel: cancel, after: 8}
 				text, err := values[phase].Type().Output(walk, values[phase])
 				cancel()
-				if !errors.Is(err, context.Canceled) || text != "" { t.Fatal("canceled assignment owner output published a prefix", text, err) }
+				if !errors.Is(err, context.Canceled) || text != "" {
+					t.Fatal("canceled assignment owner output published a prefix", text, err)
+				}
 				output[phase], err = carrier.StructuralOutput(t.Context())
-				if err != nil { t.Fatal(err) }
+				if err != nil {
+					t.Fatal(err)
+				}
 				if phase == 0 && (kind == "update_slice" || kind == "update_member") {
 					rewriteAssignmentFieldDistinctions(t, read, owner, typ, list[0], output[phase])
 					// These ordinary UPDATE owners end with the target chain,
@@ -169,31 +217,53 @@ func TestPGRewriteAssignmentTargets(t *testing.T) {
 					// query roots, binding completion and carrier completion.
 					// Cancel at the preceding bound-writer check, after real
 					// syntax/RHS/target bytes, without timing or evaluation.
-					counter := &rewriteWalkContext{Context: t.Context(), after: 1<<62}
-					if _, err := carrier.StructuralOutput(counter); err != nil { t.Fatal(err) }
+					counter := &rewriteWalkContext{Context: t.Context(), after: 1 << 62}
+					if _, err := carrier.StructuralOutput(counter); err != nil {
+						t.Fatal(err)
+					}
 					ctx, stop := context.WithCancel(t.Context())
-					duringBound := &rewriteWalkContext{Context: ctx, cancel: stop, after: counter.calls.Load()-5}
+					duringBound := &rewriteWalkContext{Context: ctx, cancel: stop, after: counter.calls.Load() - 5}
 					text, err := carrier.StructuralOutput(duringBound)
 					stop()
-					if !errors.Is(err, context.Canceled) || text != "" { t.Fatal("target-bound cancellation published a prefix", text, err) }
-					if text, err := carrier.StructuralOutput(t.Context()); err != nil || text != output[phase] { t.Fatal("target-bound cancellation poisoned predecessor", text, err) }
+					if !errors.Is(err, context.Canceled) || text != "" {
+						t.Fatal("target-bound cancellation published a prefix", text, err)
+					}
+					if text, err := carrier.StructuralOutput(t.Context()); err != nil || text != output[phase] {
+						t.Fatal("target-bound cancellation poisoned predecessor", text, err)
+					}
 				}
 			}
-			if selected[0] == selected[1] { t.Fatal("fixture failed to select distinct target-only declarations", selected) }
+			if selected[0] == selected[1] {
+				t.Fatal("fixture failed to select distinct target-only declarations", selected)
+			}
 			enginetest.SessionSQL(t, session, "DROP FUNCTION target_a.pick_index() RESTRICT")
 			enginetest.SessionSQL(t, session, "DROP FUNCTION target_b.pick_index() CASCADE")
 			original, _ := values[0].Tree()
-			if text, err := original.StructuralOutput(t.Context()); err != nil || text != output[0] { t.Fatal("retained target chain re-resolved dropped callable", text, err) }
+			if text, err := original.StructuralOutput(t.Context()); err != nil || text != output[0] {
+				t.Fatal("retained target chain re-resolved dropped callable", text, err)
+			}
 			for phase := range output {
 				witness := fmt.Sprintf("SQLRoutine %d ", selected[phase].ObjectID)
-				if !strings.Contains(output[phase], witness) { t.Fatal("action omitted bound target callable identity", witness, output[phase]) }
+				if !strings.Contains(output[phase], witness) {
+					t.Fatal("action omitted bound target callable identity", witness, output[phase])
+				}
 				role, ordinal := "update", 0
-				if kind == "insert" || kind == "cte_insert" || kind == "insert_source_subquery" { role, ordinal = "input", 1 }
-				if kind == "conflict" || kind == "cte_conflict" { role = "conflict" }
+				if kind == "insert" || kind == "cte_insert" || kind == "insert_source_subquery" {
+					role, ordinal = "input", 1
+				}
+				if kind == "conflict" || kind == "cte_conflict" {
+					role = "conflict"
+				}
 				association := fmt.Sprintf("assignment_target owner %q ordinal %d attribute 2", role, ordinal)
-				if !strings.Contains(output[phase], association) { t.Fatal("destination lost actual owner association", association, output[phase]) }
-				if modifier && !strings.Contains(output[phase], "{modifier owner ") { t.Fatal("destination escaped modifier owner", output[phase]) }
-				if kind == "cte_merge_update" && !strings.Contains(output[phase], "{arm 0 attribute 2") { t.Fatal("destination escaped MERGE arm owner", output[phase]) }
+				if !strings.Contains(output[phase], association) {
+					t.Fatal("destination lost actual owner association", association, output[phase])
+				}
+				if modifier && !strings.Contains(output[phase], "{modifier owner ") {
+					t.Fatal("destination escaped modifier owner", output[phase])
+				}
+				if kind == "cte_merge_update" && !strings.Contains(output[phase], "{arm 0 attribute 2") {
+					t.Fatal("destination escaped MERGE arm owner", output[phase])
+				}
 				if kind == "update_slice" && strings.Count(output[phase], witness) != 2 {
 					t.Fatal("slice lower and upper bound roots were not both serialized", output[phase])
 				}
@@ -212,7 +282,9 @@ func rewriteAssignmentFieldDistinctions(t *testing.T, read catalog.Read, owner *
 	copyPath := func() *plan.ArrayAssignmentTarget {
 		var clone func(*plan.ArrayAssignmentTarget) *plan.ArrayAssignmentTarget
 		clone = func(path *plan.ArrayAssignmentTarget) *plan.ArrayAssignmentTarget {
-			if path == nil { return nil }
+			if path == nil {
+				return nil
+			}
 			next := *path
 			next.Node.Subscripts = append([]plan.BoundArraySubscript(nil), path.Node.Subscripts...)
 			next.Next = clone(path.Next)
@@ -221,7 +293,7 @@ func rewriteAssignmentFieldDistinctions(t *testing.T, read catalog.Read, owner *
 		return clone(original)
 	}
 	changes := []struct {
-		name string
+		name   string
 		change func(*plan.ArrayAssignmentTarget)
 	}{
 		{"container_typmod", func(p *plan.ArrayAssignmentTarget) { p.Container.Typmod++ }},
@@ -235,10 +307,22 @@ func rewriteAssignmentFieldDistinctions(t *testing.T, read catalog.Read, owner *
 	}
 	if original.Next != nil {
 		changes = append(changes,
-			struct { name string; change func(*plan.ArrayAssignmentTarget) }{"member", func(p *plan.ArrayAssignmentTarget) { p.Attribute++ }},
-			struct { name string; change func(*plan.ArrayAssignmentTarget) }{"next", func(p *plan.ArrayAssignmentTarget) { p.Next = nil }},
-			struct { name string; change func(*plan.ArrayAssignmentTarget) }{"nested_container", func(p *plan.ArrayAssignmentTarget) { p.Next.Container.Typmod++ }},
-			struct { name string; change func(*plan.ArrayAssignmentTarget) }{"nested_destination", func(p *plan.ArrayAssignmentTarget) { p.Next.Destination.Typmod++ }})
+			struct {
+				name   string
+				change func(*plan.ArrayAssignmentTarget)
+			}{"member", func(p *plan.ArrayAssignmentTarget) { p.Attribute++ }},
+			struct {
+				name   string
+				change func(*plan.ArrayAssignmentTarget)
+			}{"next", func(p *plan.ArrayAssignmentTarget) { p.Next = nil }},
+			struct {
+				name   string
+				change func(*plan.ArrayAssignmentTarget)
+			}{"nested_container", func(p *plan.ArrayAssignmentTarget) { p.Next.Container.Typmod++ }},
+			struct {
+				name   string
+				change func(*plan.ArrayAssignmentTarget)
+			}{"nested_destination", func(p *plan.ArrayAssignmentTarget) { p.Next.Destination.Typmod++ }})
 	} else {
 		// Slice container and destination have the same type, so type changes
 		// above would not distinguish them. Use the genuine bound index type.
@@ -246,12 +330,32 @@ func rewriteAssignmentFieldDistinctions(t *testing.T, read catalog.Read, owner *
 		changes[6].change = func(p *plan.ArrayAssignmentTarget) { p.Container.Type = indexType }
 		changes[7].change = func(p *plan.ArrayAssignmentTarget) { p.Destination.Type = indexType }
 		changes = append(changes,
-			struct { name string; change func(*plan.ArrayAssignmentTarget) }{"bounds_order", func(p *plan.ArrayAssignmentTarget) { s := &p.Node.Subscripts[0]; s.Lower, s.Upper = s.Upper, s.Lower }},
-			struct { name string; change func(*plan.ArrayAssignmentTarget) }{"absent_lower", func(p *plan.ArrayAssignmentTarget) { p.Node.Subscripts[0].Lower = nil }},
-			struct { name string; change func(*plan.ArrayAssignmentTarget) }{"absent_upper", func(p *plan.ArrayAssignmentTarget) { p.Node.Subscripts[0].Upper = nil }},
-			struct { name string; change func(*plan.ArrayAssignmentTarget) }{"slice", func(p *plan.ArrayAssignmentTarget) { p.Node.Slice = false }},
-			struct { name string; change func(*plan.ArrayAssignmentTarget) }{"dimension_slice", func(p *plan.ArrayAssignmentTarget) { p.Node.Subscripts[0].Slice = !p.Node.Subscripts[0].Slice }},
-			struct { name string; change func(*plan.ArrayAssignmentTarget) }{"dimension", func(p *plan.ArrayAssignmentTarget) { p.Node.Subscripts = append(p.Node.Subscripts, p.Node.Subscripts[0]) }})
+			struct {
+				name   string
+				change func(*plan.ArrayAssignmentTarget)
+			}{"bounds_order", func(p *plan.ArrayAssignmentTarget) { s := &p.Node.Subscripts[0]; s.Lower, s.Upper = s.Upper, s.Lower }},
+			struct {
+				name   string
+				change func(*plan.ArrayAssignmentTarget)
+			}{"absent_lower", func(p *plan.ArrayAssignmentTarget) { p.Node.Subscripts[0].Lower = nil }},
+			struct {
+				name   string
+				change func(*plan.ArrayAssignmentTarget)
+			}{"absent_upper", func(p *plan.ArrayAssignmentTarget) { p.Node.Subscripts[0].Upper = nil }},
+			struct {
+				name   string
+				change func(*plan.ArrayAssignmentTarget)
+			}{"slice", func(p *plan.ArrayAssignmentTarget) { p.Node.Slice = false }},
+			struct {
+				name   string
+				change func(*plan.ArrayAssignmentTarget)
+			}{"dimension_slice", func(p *plan.ArrayAssignmentTarget) { p.Node.Subscripts[0].Slice = !p.Node.Subscripts[0].Slice }},
+			struct {
+				name   string
+				change func(*plan.ArrayAssignmentTarget)
+			}{"dimension", func(p *plan.ArrayAssignmentTarget) {
+				p.Node.Subscripts = append(p.Node.Subscripts, p.Node.Subscripts[0])
+			}})
 	}
 	render := func(path *plan.ArrayAssignmentTarget, ordinal int) string {
 		t.Helper()
@@ -275,16 +379,22 @@ func rewriteAssignmentFieldDistinctions(t *testing.T, read catalog.Read, owner *
 		state := catalog.CloneState(read.State())
 		state.SetDescriptor(owner.Address(), &copied)
 		_, tree, err := stored.RewriteTrees(t.Context(), read.WithState(state), &copied, typ, &list[0], nil)
-		if err != nil { t.Fatal(err) }
+		if err != nil {
+			t.Fatal(err)
+		}
 		text, err := tree.Type().Output(t.Context(), tree)
-		if err != nil { t.Fatal(err) }
+		if err != nil {
+			t.Fatal(err)
+		}
 		return text
 	}
 	for _, tc := range changes {
 		t.Run(tc.name, func(t *testing.T) {
 			path := copyPath()
 			tc.change(path)
-			if got := render(path, 0); got == baseline { t.Fatal("private destination projection lost independent field", tc.name) }
+			if got := render(path, 0); got == baseline {
+				t.Fatal("private destination projection lost independent field", tc.name)
+			}
 		})
 	}
 	if got := render(copyPath(), 1); got == baseline || !strings.Contains(got, "ordinal 1 attribute 2") {
@@ -293,7 +403,9 @@ func rewriteAssignmentFieldDistinctions(t *testing.T, read catalog.Read, owner *
 	if got := render(copyPath(), -1); got == baseline || !strings.Contains(got, "ordinal 0 attribute 3") {
 		t.Fatal("destination lost logical root attribute", got)
 	}
-	if got := render(copyPath(), 0); got != baseline { t.Fatal("field distinctions mutated original target chain", got, baseline) }
+	if got := render(copyPath(), 0); got != baseline {
+		t.Fatal("field distinctions mutated original target chain", got, baseline)
+	}
 }
 
 func TestPGRewriteAssignmentTargetsUnsupportedMergeInsert(t *testing.T) {
@@ -301,7 +413,9 @@ func TestPGRewriteAssignmentTargetsUnsupportedMergeInsert(t *testing.T) {
 	session := enginetest.StartSession(t, e, nil)
 	enginetest.SessionSQL(t, session, "CREATE TABLE target_sink(id integer,a integer[])")
 	op, err := session.Acquire(t.Context())
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer op.Done()
 	_, err = e.Execute(op, enginetest.Statement(t, "MERGE INTO target_sink USING (VALUES(1,99)) s(id,v) ON target_sink.id=s.id WHEN NOT MATCHED THEN INSERT(id,a[1]) VALUES(s.id,s.v)"), 0, nil)
 	var diagnostic *sqlstate.Error
@@ -341,9 +455,13 @@ func TestPGRewriteAssignmentDefaults(t *testing.T) {
 			}
 			before := binding.Expressions
 			producer, err := view.MakeRuleProducer(read, binding, "INSERT")
-			if err != nil { t.Fatal(err) }
+			if err != nil {
+				t.Fatal(err)
+			}
 			for _, value := range producer.New {
-				if value == nil { t.Fatal("DEFAULT became a nil executable NEW recipe") }
+				if value == nil {
+					t.Fatal("DEFAULT became a nil executable NEW recipe")
+				}
 			}
 			switch kind {
 			case "single":
@@ -375,7 +493,9 @@ func TestPGRewriteAssignmentDefaults(t *testing.T) {
 			rule := owner.Rules.(stored.RuleList)[0]
 			eventRef := enginetest.CatalogRef(t, e, read, "default_event")
 			op, err := session.Acquire(t.Context())
-			if err != nil { t.Fatal(err) }
+			if err != nil {
+				t.Fatal(err)
+			}
 			input, _ := session.Settings.Presentation()
 			e.Mu.Lock()
 			auth, describeErr := e.AuthorizationLocked(op)
@@ -389,7 +509,9 @@ func TestPGRewriteAssignmentDefaults(t *testing.T) {
 			}
 			e.Mu.Unlock()
 			op.Done()
-			if describeErr != nil { t.Fatal(describeErr) }
+			if describeErr != nil {
+				t.Fatal(describeErr)
+			}
 			project := composed.Query.Root.(*plan.ProjectNode)
 			for ordinal, value := range project.Expressions {
 				if value == nil || value.ResultUsage() != project.Schema()[ordinal].Usage {
@@ -402,7 +524,9 @@ func TestPGRewriteAssignmentDefaults(t *testing.T) {
 					actionValues = values
 					for _, row := range values.Rows {
 						for ordinal, value := range row {
-							if value == nil || value.ResultUsage() != values.Schema()[ordinal].Usage { t.Fatal("normalized action retained nil/mistyped VALUES cell", ordinal, value) }
+							if value == nil || value.ResultUsage() != values.Schema()[ordinal].Usage {
+								t.Fatal("normalized action retained nil/mistyped VALUES cell", ordinal, value)
+							}
 						}
 					}
 				}
@@ -427,26 +551,36 @@ func TestPGRewriteAssignmentDefaults(t *testing.T) {
 				}
 				caller := c.FoldOrigin
 				prepared, _, err := view.PreflightRuleInsertDefaults(&c, composed, project)
-				if err != nil { t.Fatal(err) }
+				if err != nil {
+					t.Fatal(err)
+				}
 				var defaultCell expr.Expr
 				plan.VisitCTEQuery(prepared.Query.Root, func(node plan.Node) {
 					switch n := node.(type) {
 					case *plan.ProjectNode:
-						if kind != "multi" { defaultCell = n.Expressions[0] }
+						if kind != "multi" {
+							defaultCell = n.Expressions[0]
+						}
 					case *plan.ValuesNode:
-						if kind == "multi" { defaultCell = n.Rows[0][0] }
+						if kind == "multi" {
+							defaultCell = n.Rows[0][0]
+						}
 					}
 				}, func(expr.Expr) {}, true)
 				barrier, ok := defaultCell.(expr.Composite)
-				if !ok || len(barrier.Children()) != 0 || defaultCell.(expr.Folding).PlanningFold() != expr.FoldNever ||
-					defaultCell.(expr.Preflighting).PreflightFold() != expr.PreflightKeep {
+				if !ok || len(barrier.Children()) != 0 || expr.PlanningFold(defaultCell) != expr.FoldNever ||
+					expr.PreflightFold(defaultCell) != expr.PreflightKeep {
 					t.Fatal("owned default was exposed to caller-origin folding", defaultCell)
 				}
 				value, err := defaultCell.Eval(&c)
-				if err != nil { t.Fatal(err) }
+				if err != nil {
+					t.Fatal(err)
+				}
 				text, err := value.Type().Output(t.Context(), value)
 				wantText := "101"
-				if kind == "origin" { wantText = "2" }
+				if kind == "origin" {
+					wantText = "2"
+				}
 				if err != nil || text != wantText || c.FoldOrigin != caller || c.RoutineConsumer != nil || c.RoutineRecipe != (kind == "origin") {
 					t.Fatal("default origin or caller restoration lost", text, err, c.FoldOrigin)
 				}

@@ -59,7 +59,7 @@ func TestGINCleanPendingListProtocol(t *testing.T) {
 			if declaration.Owner.ID() != 10 {
 				t.Fatal("released builtin owner", declaration.Owner)
 			}
-			if n.Validate() != nil || n.ValidateStoredProvider() != nil || n.IntrinsicVolatility() != expr.Volatile || n.StrictNull() != expr.StrictAfter || n.PlanningFold() != expr.FoldNever || n.PreflightFold() != expr.PreflightChildren || n.ResultUsage() != n.ResultUsage().Type.Usage() || n.ResultUsage().Type.ID() != sqltype.Int8 || n.Arg.ResultUsage().Type.ID() != sqltype.Regclass || n.CallCost() != 1 || !n.LooksLikeFunction() {
+			if n.Validate() != nil || n.ValidateStoredProvider() != nil || n.IntrinsicVolatility() != expr.Volatile || n.StrictNull() != expr.StrictAfter || n.PlanningFold() != expr.FoldNever || n.PreflightFold() != expr.PreflightChildren || n.ResultUsage() != n.ResultUsage().Type.Usage() || n.ResultUsage().Type.ID() != sqltype.Int8 || n.Arg.ResultUsage().Type.ID() != sqltype.Regclass || expr.CallCost(n) != 1 || !n.LooksLikeFunction() {
 				t.Fatal("typed recipe", n)
 			}
 			if admitted, set := n.SourceAllowed(); !admitted || set {

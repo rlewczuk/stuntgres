@@ -100,7 +100,7 @@ func TestEncodingKeywordsProtocol(t *testing.T) {
 			if err != nil || render.Form != expr.FormCall || len(render.Args) != 1 || render.Replay.CatalogSnapshot {
 				t.Fatal("symbolic render", render, err)
 			}
-			if n.PlanningFold() != expr.FoldNever || n.PreflightFold() != expr.PreflightChildren || n.IntrinsicVolatility() != expr.Stable || n.CallCost() != 1 {
+			if n.PlanningFold() != expr.FoldNever || n.PreflightFold() != expr.PreflightChildren || n.IntrinsicVolatility() != expr.Stable || expr.CallCost(n) != 1 {
 				t.Fatal("scalar lifecycle policy")
 			}
 			if !n.SameGroup(n, func(a, b expr.Expr) bool { return reflect.DeepEqual(a, b) }, true) {

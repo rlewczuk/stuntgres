@@ -75,7 +75,6 @@ func (e IntarraySet) Eval(c expr.Context) (sqltype.Value, error) {
 }
 func (e IntarraySet) ValidateStoredProvider() error        { return e.Validate() }
 func (e IntarraySet) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
-func (e IntarraySet) PlanningFold() expr.Fold              { return expr.FoldConstant }
 func (e IntarraySet) StrictNull() expr.Strict              { return expr.StrictAfter }
 func (e IntarraySet) PreflightFold() expr.Preflight        { return expr.PreflightNullOrEvaluate }
 func (e IntarraySet) LooksLikeFunction() bool              { return true }
