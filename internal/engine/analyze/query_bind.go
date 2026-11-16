@@ -600,7 +600,7 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 		return nil, err
 	}
 	if len(on) == 0 {
-		root = b.ScheduleQueryProjection(root, projection, bounds != nil)
+		root = ScheduleQueryProjection(root, projection, bounds != nil)
 	}
 	if len(s.Locking) != 0 {
 		admission := b.Query.lockAdmission.Queries[s]

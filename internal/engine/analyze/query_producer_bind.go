@@ -5,7 +5,7 @@ import (
 	"stuntgres/internal/engine/plan"
 )
 
-func (b *Binder) ScheduleQueryProjection(root plan.Node, projection []expr.Expr, bounded bool) plan.Node {
+func ScheduleQueryProjection(root plan.Node, projection []expr.Expr, bounded bool) plan.Node {
 	base := 0
 	var lateSlots []int
 	ordered, sorting := root.(*plan.SortNode)

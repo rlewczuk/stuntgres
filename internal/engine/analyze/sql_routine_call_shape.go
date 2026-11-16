@@ -280,11 +280,11 @@ func (b *Binder) ProbeSQLCallable(raw parser.FunctionExpr, operands []functions.
 	} else if family, ok := functions.Lookup(name); ok && family.ProbeCall != nil {
 		return family.ProbeCall(b, raw, operands, candidate.Inputs, candidate.Targets)
 	}
-	return b.probeLegacySQLCallable(raw, operands, candidate.Inputs, candidate.Targets)
+	return probeLegacySQLCallable(raw, operands, candidate.Inputs, candidate.Targets)
 }
 
 // These families remain engine-owned in the existing dispatch chain.
-func (b *Binder) probeLegacySQLCallable(raw parser.FunctionExpr, operands []functions.Argument, declared, targets []sqltype.Usage) bool {
+func probeLegacySQLCallable(raw parser.FunctionExpr, operands []functions.Argument, declared, targets []sqltype.Usage) bool {
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
 	switch name {
 	case "enum_first", "enum_last", "enum_range":

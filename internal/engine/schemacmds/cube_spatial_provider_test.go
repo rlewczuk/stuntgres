@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"stuntgres/internal/engine"
+	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
@@ -321,9 +322,9 @@ func TestCubeSpatialProviderControls(t *testing.T) {
 				case "order_key":
 					producer, err = binder.FinishOrder(source, []plan.SortKey{{Expression: call, OutputOrdinal: 1, Cache: -1}}, projection)
 				case "order_output":
-					producer = binder.ScheduleQueryProjection(&plan.SortNode{Child: source}, projection, false)
+					producer = analyze.ScheduleQueryProjection(&plan.SortNode{Child: source}, projection, false)
 				case "bounded_output":
-					producer = binder.ScheduleQueryProjection(source, projection, true)
+					producer = analyze.ScheduleQueryProjection(source, projection, true)
 				case "distinct_on":
 					grouping, failure := sqltype.BindGrouping(call.ResultUsage())
 					if failure != nil {

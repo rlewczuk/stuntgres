@@ -197,7 +197,7 @@ func FinalizeRuleQuery(view catalog.Read, root plan.Node, alreadyFinalized ...ma
 						return nil, failure
 					}
 					if distinct == nil {
-						result = binder.ScheduleQueryProjection(result, projection, bounded)
+						result = analyze.ScheduleQueryProjection(result, projection, bounded)
 					}
 					return result, nil
 				}

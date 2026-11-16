@@ -192,7 +192,7 @@ func (b *Binder) FinishDistinctOn(root plan.Node, order, on []plan.SortKey, fami
 	}
 	// Cheap nonvolatile outputs are required below ON, not complete-row keys.
 	if sorted != nil {
-		root = b.ScheduleQueryProjection(root, projection, false)
+		root = ScheduleQueryProjection(root, projection, false)
 		cacheWidth = sorted.CacheWidth
 	} else {
 		early := make([]expr.Expr, 0)

@@ -31,8 +31,7 @@ func TestQuerySubqueryProjectionScheduling(t *testing.T) {
 			volatile := immutable.(enginetest.QueryProbeExpression)
 			volatile.Property.Volatility = expr.Volatile
 			projection := []expr.Expr{immutable, volatile}
-			b := analyze.Binder{}
-			next := b.ScheduleQueryProjection(root, projection, bounded)
+			next := analyze.ScheduleQueryProjection(root, projection, bounded)
 			if sorting {
 				sort := root.(*plan.SortNode)
 				if len(sort.Outputs) != 1 || sort.CacheWidth != 1 {
