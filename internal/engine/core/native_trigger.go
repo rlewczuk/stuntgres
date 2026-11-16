@@ -45,5 +45,5 @@ func (s *StatementScope) invokeNativeTrigger(d *catalog.Procedure, relation *cat
 	observation := s.autoExplainObservation()
 	index, started := observation.BeginTrigger(p.OID, p.Name, relation.Name())
 	defer func() { observation.EndTrigger(index, started) }()
-	return nativetrig.Invoke[AuthorizationView](s.WriteHost(), d, relation, p, event, next, old, targets)
+	return nativetrig.Invoke(s.WriteHost(), d, relation, p, event, next, old, targets)
 }

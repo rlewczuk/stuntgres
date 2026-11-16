@@ -64,37 +64,37 @@ func (v AuthorizationView) Recaptured(view catalog.Read) AuthorizationView {
 // the statement host.
 
 func (h *functionHost) ConvertTextSearch(ctx context.Context, kind fts.ConversionKind, explicit bool, value sqltype.Value, text string, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return tsearch.Convert[AuthorizationView](h.host(), ctx, kind, explicit, value, text, result)
+	return tsearch.Convert(h.host(), ctx, kind, explicit, value, text, result)
 }
 
 func (h *functionHost) ConvertJSONTextSearch(ctx context.Context, explicit bool, config, document, filter sqltype.Value, filtered bool, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return tsearch.ConvertJSON[AuthorizationView](h.host(), ctx, explicit, config, document, filter, filtered, result)
+	return tsearch.ConvertJSON(h.host(), ctx, explicit, config, document, filter, filtered, result)
 }
 
 func (h *functionHost) CurrentTextSearchConfig(ctx context.Context, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return tsearch.CurrentConfig[AuthorizationView](h.host(), ctx, result)
+	return tsearch.CurrentConfig(h.host(), ctx, result)
 }
 
 func (h *functionHost) HeadlineTextSearch(ctx context.Context, explicit bool, config, document, query, options sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return tsearch.Headline[AuthorizationView](h.host(), ctx, explicit, config, document, query, options, result)
+	return tsearch.Headline(h.host(), ctx, explicit, config, document, query, options, result)
 }
 
 func (h *functionHost) StatTextSearch(ctx context.Context, text, weights string, result *sqltype.Descriptor) ([]sqltype.Value, error) {
-	return tsearch.Stat[AuthorizationView](h.host(), ctx, text, weights, result)
+	return tsearch.Stat(h.host(), ctx, text, weights, result)
 }
 
 func (h *functionHost) RewriteQuerySQL(query sqltype.Value, text string, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return tsearch.Rewrite[AuthorizationView](h.host(), query, text, result)
+	return tsearch.Rewrite(h.host(), query, text, result)
 }
 
 func (h *functionHost) LexizeDictionary(value sqltype.Value, text string, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return tsearch.Lexize[AuthorizationView](h.host(), value, text, result)
+	return tsearch.Lexize(h.host(), value, text, result)
 }
 
 func (h *functionHost) UnaccentText(procedure ids.ObjectRef, dictionary sqltype.Value, input string, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return tsearch.Unaccent[AuthorizationView](h.host(), procedure, dictionary, input, result)
+	return tsearch.Unaccent(h.host(), procedure, dictionary, input, result)
 }
 
 func (h *functionHost) ResolveFTSParser(value sqltype.Value) (fts.ParserRuntime, error) {
-	return tsearch.ResolveParser[AuthorizationView](h.host(), value)
+	return tsearch.ResolveParser(h.host(), value)
 }

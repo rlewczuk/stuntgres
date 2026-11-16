@@ -109,5 +109,5 @@ func (h DDLHost) BorrowDictionaryNormalizer(ctx context.Context, p *extension.Di
 	if scope == nil || scope.Op != h.Op || scope.Engine() != h.E {
 		return nil
 	}
-	return tsearch.BorrowDictionaryNormalizer[AuthorizationView]((*statementHost)(scope), p.Thesaurus.Normalizer, ctx)
+	return tsearch.BorrowDictionaryNormalizer((*statementHost)(scope), p.Thesaurus.Normalizer, ctx)
 }

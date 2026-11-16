@@ -41,7 +41,7 @@ func (h *functionHost) DebugTextSearch(ctx context.Context, c expr.Context, info
 		if err = initializeDebugBody(&local, info, outer); err != nil {
 			return nil, err
 		}
-		return tsearch.Debug[AuthorizationView](h.host(), ctx, true, value, text, result)
+		return tsearch.Debug(h.host(), ctx, true, value, text, result)
 	}
 	local, err = exec.BeginNativeBody(&local, outer, info)
 	if err != nil {
@@ -97,7 +97,7 @@ func (h *functionHost) DebugTextSearch(ctx context.Context, c expr.Context, info
 	if err = initializeDebugBody(&local, innerInfo, inner); err != nil {
 		return nil, err
 	}
-	return tsearch.Debug[AuthorizationView](h.host(), ctx, true, value, text, result)
+	return tsearch.Debug(h.host(), ctx, true, value, text, result)
 }
 func initializeDebugBody(c *exec.Context, info expr.Info, outer *catalog.Procedure) error {
 	if err := exec.AdmitDebugCatalogBody(c, outer); err != nil {

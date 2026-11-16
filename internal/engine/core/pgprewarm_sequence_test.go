@@ -37,7 +37,7 @@ func TestPgPrewarmSequence(t *testing.T) {
 	original := *generator
 	host.UnlockOwnerEngine()
 	for _, fork := range []int16{0, 3} {
-		count, err := contrib.PgPrewarm[core.AuthorizationView](host, n, uint32(ref.Address.ObjectID), storage.PrewarmRequest{Fork: fork, DefaultFirst: true, DefaultLast: true})
+		count, err := contrib.PgPrewarm(host, n, uint32(ref.Address.ObjectID), storage.PrewarmRequest{Fork: fork, DefaultFirst: true, DefaultLast: true})
 		if err != nil || count != 1 {
 			t.Fatal("genuine sequence/init preload", fork, count, err)
 		}
@@ -218,7 +218,7 @@ func TestPgPrewarmSequence(t *testing.T) {
 			changed = true
 			enginetest.Run(t, current, "ALTER SEQUENCE prewarm_capture_sequence RESTART WITH 11")
 		}}
-		count, err := contrib.PgPrewarm[core.AuthorizationView](captured, call, uint32(target.Address.ObjectID), storage.PrewarmRequest{Fork: 0, DefaultFirst: true, DefaultLast: true})
+		count, err := contrib.PgPrewarm(captured, call, uint32(target.Address.ObjectID), storage.PrewarmRequest{Fork: 0, DefaultFirst: true, DefaultLast: true})
 		if !changed || count != 0 || counting.completed != 0 || !errors.Is(err, ids.ErrCatalogReplaced) {
 			t.Fatal("stale real generator admitted a coordinate", changed, count, counting.completed, err)
 		}
