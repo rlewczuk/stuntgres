@@ -14,11 +14,7 @@ func (c *Context) EvalPgPrewarm(n plan.InstalledPgPrewarmExpr) (sqltype.Value, e
 	if err := EvaluationContext(c); err != nil {
 		return sqltype.Value{}, err
 	}
-	view := preparation.DomainCatalog(c)
-	if n.Procedure == nil || n.CallRoutineReference() != n.Procedure || n.Ref.Address != n.Procedure.Address() || !preparation.StoredReferenceValid(view, c.RoutineConsumer, n.Ref) {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid installed pg_prewarm reference")
-	}
-	current, err := routine.ValidateStoredRoutineDescriptor(view, n.Procedure)
+	view, current, err := storedInstalledRoutine(c, n.Procedure, n.CallRoutineReference(), n.Ref, "stuntgres: invalid installed pg_prewarm reference")
 	if err != nil {
 		return sqltype.Value{}, err
 	}

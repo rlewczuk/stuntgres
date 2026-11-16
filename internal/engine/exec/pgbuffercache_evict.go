@@ -18,11 +18,7 @@ func (c *Context) pgBuffercacheEvictionArguments(n plan.InstalledPgBuffercacheEv
 	if err := EvaluationContext(c); err != nil {
 		return sqltype.Value{}, false, err
 	}
-	view := preparation.DomainCatalog(c)
-	if n.Procedure == nil || n.CallRoutineReference() != n.Procedure || n.Ref.Address != n.Procedure.Address() || !preparation.StoredReferenceValid(view, c.RoutineConsumer, n.Ref) {
-		return sqltype.Value{}, false, fmt.Errorf("stuntgres: invalid installed pg_buffercache eviction reference")
-	}
-	current, err := routine.ValidateStoredRoutineDescriptor(view, n.Procedure)
+	view, current, err := storedInstalledRoutine(c, n.Procedure, n.CallRoutineReference(), n.Ref, "stuntgres: invalid installed pg_buffercache eviction reference")
 	if err != nil {
 		return sqltype.Value{}, false, err
 	}

@@ -24,11 +24,7 @@ func (c *Context) pageinspectArguments(n plan.InstalledPageinspectExpr) (input p
 	if err = EvaluationContext(c); err != nil {
 		return input, err
 	}
-	view := preparation.DomainCatalog(c)
-	if n.Procedure == nil || n.CallRoutineReference() != n.Procedure || n.Ref.Address != n.Procedure.Address() || !preparation.StoredReferenceValid(view, c.RoutineConsumer, n.Ref) {
-		return input, fmt.Errorf("stuntgres: invalid installed pageinspect reference")
-	}
-	current, err := routine.ValidateStoredRoutineDescriptor(view, n.Procedure)
+	view, current, err := storedInstalledRoutine(c, n.Procedure, n.CallRoutineReference(), n.Ref, "stuntgres: invalid installed pageinspect reference")
 	if err != nil {
 		return input, err
 	}

@@ -37,14 +37,7 @@ func (c *Context) EvalStockFDW(n plan.StockFDWExpr) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	auth, dependencies, err := RoutineAdmissionAuthority(c)
-	if err != nil {
-		return sqltype.Value{}, err
-	}
-	if err := CheckRecipeRoutineDescriptor(c, auth, dependencies, captured); err != nil {
-		return sqltype.Value{}, err
-	}
-	current, err = routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, captured)
+	auth, current, err := admitInstalledRoutine(c, captured)
 	if err != nil {
 		return sqltype.Value{}, err
 	}

@@ -24,11 +24,7 @@ func (c *Context) pgFreespaceArguments(n plan.InstalledPgFreespaceExpr) (values 
 	if err := EvaluationContext(c); err != nil {
 		return values, err
 	}
-	view := preparation.DomainCatalog(c)
-	if n.Procedure == nil || n.CallRoutineReference() != n.Procedure || n.Ref.Address != n.Procedure.Address() || !preparation.StoredReferenceValid(view, c.RoutineConsumer, n.Ref) {
-		return values, fmt.Errorf("stuntgres: invalid installed pg_freespace reference")
-	}
-	current, err := routine.ValidateStoredRoutineDescriptor(view, n.Procedure)
+	view, current, err := storedInstalledRoutine(c, n.Procedure, n.CallRoutineReference(), n.Ref, "stuntgres: invalid installed pg_freespace reference")
 	if err != nil {
 		return values, err
 	}
@@ -37,14 +33,7 @@ func (c *Context) pgFreespaceArguments(n plan.InstalledPgFreespaceExpr) (values 
 	if err := extension.ValidatePgFreespaceCall(view, current, boundary); err != nil {
 		return values, err
 	}
-	auth, dependencies, err := RoutineAdmissionAuthority(c)
-	if err != nil {
-		return values, err
-	}
-	if err := CheckRecipeRoutineDescriptor(c, auth, dependencies, n.Procedure); err != nil {
-		return values, err
-	}
-	current, err = routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, n.Procedure)
+	auth, current, err := admitInstalledRoutine(c, n.Procedure)
 	if err != nil {
 		return values, err
 	}

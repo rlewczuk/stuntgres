@@ -74,14 +74,7 @@ func (c *Context) pgBuffercacheRows(n plan.InstalledPgBuffercacheExpr) (expr.Sou
 	if err := extension.ValidatePgBuffercacheIdentity(view, current, n.Ref); err != nil {
 		return expr.SourceCursor{}, err
 	}
-	auth, dependencies, err := RoutineAdmissionAuthority(c)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	if err := CheckRecipeRoutineDescriptor(c, auth, dependencies, n.Procedure); err != nil {
-		return expr.SourceCursor{}, err
-	}
-	current, err = routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, n.Procedure)
+	auth, current, err := admitInstalledRoutine(c, n.Procedure)
 	if err != nil {
 		return expr.SourceCursor{}, err
 	}

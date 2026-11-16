@@ -7,7 +7,6 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/plan"
-	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -15,11 +14,7 @@ func (c *Context) EvalDblinkBuildSQLDelete(n plan.InstalledDblinkBuildSQLDeleteE
 	if err := EvaluationContext(c); err != nil {
 		return sqltype.Value{}, err
 	}
-	view := preparation.DomainCatalog(c)
-	if n.Procedure == nil || n.CallRoutineReference() != n.Procedure || n.Ref.Address != n.Procedure.Address() || !preparation.StoredReferenceValid(view, c.RoutineConsumer, n.Ref) {
-		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid installed dblink reference")
-	}
-	current, err := routine.ValidateStoredRoutineDescriptor(view, n.Procedure)
+	view, current, err := storedInstalledRoutine(c, n.Procedure, n.CallRoutineReference(), n.Ref, "stuntgres: invalid installed dblink reference")
 	if err != nil {
 		return sqltype.Value{}, err
 	}
@@ -28,14 +23,7 @@ func (c *Context) EvalDblinkBuildSQLDelete(n plan.InstalledDblinkBuildSQLDeleteE
 	if err := extension.ValidateDblinkBuildSQLDeleteCall(view, current, boundary); err != nil {
 		return sqltype.Value{}, err
 	}
-	auth, dependencies, err := RoutineAdmissionAuthority(c)
-	if err != nil {
-		return sqltype.Value{}, err
-	}
-	if err := CheckRecipeRoutineDescriptor(c, auth, dependencies, n.Procedure); err != nil {
-		return sqltype.Value{}, err
-	}
-	current, err = routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, n.Procedure)
+	auth, current, err := admitInstalledRoutine(c, n.Procedure)
 	if err != nil {
 		return sqltype.Value{}, err
 	}
