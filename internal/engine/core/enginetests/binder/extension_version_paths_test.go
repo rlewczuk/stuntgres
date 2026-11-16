@@ -27,7 +27,7 @@ func TestExtensionVersionPathsConsumers(t *testing.T) {
 	if err := call.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	if call.Properties().Volatility != expr.Stable || call.Arg.ResultUsage().Type.ID() != sqltype.Name || !exec.SourceReturnsSet(call) || !exec.SourceAllowed(call) {
+	if call.Properties().Volatility != expr.Stable || call.Arg.ResultUsage().Type.ID() != sqltype.Name || !expr.IsSetSource(call) || !expr.AllowsSource(call) {
 		t.Fatal("typed SRF contract")
 	}
 	count := 0

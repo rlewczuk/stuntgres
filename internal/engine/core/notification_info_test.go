@@ -33,7 +33,7 @@ func TestNotificationInfoBinding(t *testing.T) {
 	} {
 		node := catalogRelationsUnitBind(t, e, tc.name)
 		info := expr.InfoOf(node)
-		if info.RoutineReference == nil || info.RoutineReference.RoutineOID() != tc.oid || node.ResultUsage().Type.ID() != tc.result || exec.SourceReturnsSet(node) != tc.set || !expr.AllowsSource(node) {
+		if info.RoutineReference == nil || info.RoutineReference.RoutineOID() != tc.oid || node.ResultUsage().Type.ID() != tc.result || expr.IsSetSource(node) != tc.set || !expr.AllowsSource(node) {
 			t.Fatal("typed routine identity", tc.name, info)
 		}
 		if exec.PlannedVolatility(node) != tc.volatility || plan.GenerationImmutable(node) || exec.ConditionalConstantInputs(node) {

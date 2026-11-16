@@ -54,7 +54,7 @@ func TestTablespaceInfoBinding(t *testing.T) {
 	} {
 		node := catalogRelationsUnitBind(t, e, tc.name, parser.LiteralExpr{Value: parser.Value{Kind: parser.NullValue}})
 		ref := expr.InfoOf(node).RoutineReference
-		if ref == nil || ref.RoutineOID() != tc.oid || node.ResultUsage().Type.ID() != tc.result || exec.SourceReturnsSet(node) != tc.set || !expr.AllowsSource(node) {
+		if ref == nil || ref.RoutineOID() != tc.oid || node.ResultUsage().Type.ID() != tc.result || expr.IsSetSource(node) != tc.set || !expr.AllowsSource(node) {
 			t.Fatal("typed binding", tc.name, ref)
 		}
 		if exec.PlannedVolatility(node) != expr.Stable || plan.GenerationImmutable(node) || exec.ConditionalConstantInputs(node) {

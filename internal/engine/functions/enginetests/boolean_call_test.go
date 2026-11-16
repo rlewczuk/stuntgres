@@ -8,7 +8,6 @@ import (
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
@@ -85,7 +84,7 @@ func TestBooleanCallPredicateSetRejection(t *testing.T) {
 		b := enginetest.ExpressionBinder(t, context.Background(), e, sqltype.InputEnvironment{}, nil)
 		b.Clause.AggregateClause = "SELECT"
 		node, err := b.Bind(call, analyze.ExpressionPolicy{Context: analyze.ProjectionContext})
-		if err != nil || !exec.SourceReturnsSet(node) {
+		if err != nil || !expr.IsSetSource(node) {
 			t.Fatal("standalone set projection changed", node, err)
 		}
 	}

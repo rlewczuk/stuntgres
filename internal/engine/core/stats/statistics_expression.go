@@ -27,7 +27,7 @@ func BindExpression(op *session.Operation, binder *analyze.Binder, auth RecipeAu
 	if err != nil {
 		return catalog.StatisticsExpression{}, err
 	}
-	if exec.SourceReturnsSet(definition) {
+	if expr.IsSetSource(definition) {
 		return catalog.StatisticsExpression{}, expr.ErrorAt("0A000", "set-returning functions are not allowed in statistics expressions", raw.SourcePosition())
 	}
 	var forbidden error

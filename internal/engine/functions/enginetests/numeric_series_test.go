@@ -63,7 +63,7 @@ func TestNumericSeriesBinding(t *testing.T) {
 		t.Fatal(err)
 	}
 	e, ok := x.(plan.SeriesExpr)
-	if !ok || e.ResultUsage().Type.ID() != sqltype.Numeric || e.ResultUsage() != e.ResultUsage().Type.Usage() || !exec.SourceAllowed(e) || !b.Clause.QueryHasTargetSet {
+	if !ok || e.ResultUsage().Type.ID() != sqltype.Numeric || e.ResultUsage() != e.ResultUsage().Type.Usage() || !expr.AllowsSource(e) || !b.Clause.QueryHasTargetSet {
 		t.Fatal(x)
 	}
 	want := numericSeriesUnit(t, e.ResultUsage().Type, "0.1", "0.3", "0.1")

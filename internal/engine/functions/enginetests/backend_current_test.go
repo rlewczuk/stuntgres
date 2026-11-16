@@ -37,7 +37,7 @@ func TestBackendCurrentBindingAndRecordIdentity(t *testing.T) {
 			t.Fatal("released declaration", d, err)
 		}
 		out := d.OutputDeclaration()
-		if out == nil || out.Inputs() != 1 || out.Len() != tc.fields || n.Usage.Type.CompositeLen() != tc.fields || !exec.SourceAllowed(n) || exec.SourceReturnsSet(n) != tc.set {
+		if out == nil || out.Inputs() != 1 || out.Len() != tc.fields || n.Usage.Type.CompositeLen() != tc.fields || !expr.AllowsSource(n) || expr.IsSetSource(n) != tc.set {
 			t.Fatal("fixed source identity", n, out)
 		}
 		for i := range tc.fields {
@@ -66,7 +66,7 @@ func TestBackendCurrentBindingAndRecordIdentity(t *testing.T) {
 				t.Fatal("typed empty SRF", cursor, err)
 			}
 			folded, _, err := exec.PreflightCoercions(&evaluation, n)
-			if err != nil || !exec.SourceReturnsSet(folded) {
+			if err != nil || !expr.IsSetSource(folded) {
 				t.Fatal("strict IO became scalar NULL", folded, err)
 			}
 		}

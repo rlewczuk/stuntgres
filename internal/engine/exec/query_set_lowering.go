@@ -19,7 +19,7 @@ func QuerySetDepth(bound expr.Expr) int {
 			depth = d
 		}
 	})
-	if SourceReturnsSet(bound) {
+	if expr.IsSetSource(bound) {
 		depth++
 	}
 	return depth
@@ -299,7 +299,7 @@ func OpenSetProjectNode(ctx context.Context, state *State, n *plan.SetProjectNod
 			child.Close()
 			return Stage{}, fmt.Errorf("stuntgres: invalid string set call slot")
 		}
-		if !SourceReturnsSet(n.Calls[i]) || n.Calls[i].ResultUsage() != n.Schema()[base+slot].Usage {
+		if !expr.IsSetSource(n.Calls[i]) || n.Calls[i].ResultUsage() != n.Schema()[base+slot].Usage {
 			child.Close()
 			return Stage{}, fmt.Errorf("stuntgres: invalid function set call usage")
 		}
@@ -459,7 +459,7 @@ func ValidateFunctionFromLayout(n *plan.FunctionFromNode) error {
 			}
 		}
 		width := FunctionFromCallWidth(call)
-		if !SourceAllowed(call) || width < 0 || offset+width > len(n.Schema()) {
+		if !expr.AllowsSource(call) || width < 0 || offset+width > len(n.Schema()) {
 			return fmt.Errorf("stuntgres: invalid function source layout")
 		}
 		for j := range width {

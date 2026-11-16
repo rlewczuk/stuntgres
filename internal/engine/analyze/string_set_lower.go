@@ -22,7 +22,7 @@ func (b *Binder) LowerQuerySets(root plan.Node, requests []expr.Expr, companions
 	for level := range maxDepth {
 		for _, bound := range requests {
 			plan.WalkExpression(bound, func(e expr.Expr) {
-				if !exec.SourceReturnsSet(e) || exec.QuerySetDepth(e) != level+1 {
+				if !expr.IsSetSource(e) || exec.QuerySetDepth(e) != level+1 {
 					return
 				}
 				for _, previous := range template.Origins {
@@ -35,9 +35,9 @@ func (b *Binder) LowerQuerySets(root plan.Node, requests []expr.Expr, companions
 		}
 	}
 	if attempts {
-		for i, expr := range requests {
-			if !exec.SourceReturnsSet(expr) && expr.ResultUsage().Type != nil {
-				template.Scalars = append(template.Scalars, expr)
+		for i, requested := range requests {
+			if !expr.IsSetSource(requested) && requested.ResultUsage().Type != nil {
+				template.Scalars = append(template.Scalars, requested)
 				template.ScalarRequests = append(template.ScalarRequests, i)
 			}
 		}
@@ -79,7 +79,7 @@ func (b *Binder) LowerQuerySets(root plan.Node, requests []expr.Expr, companions
 	rewrite := func(bound expr.Expr, sql99 bool, beforeDepth int) (expr.Expr, error) {
 		return b.MapQuerySetStage(bound, func(e expr.Expr) (expr.Expr, bool, error) {
 			for i, original := range template.Origins {
-				if (SameQuerySetOccurrence(e, original) || sql99 && exec.SourceReturnsSet(e) && b.SameGroupExpression(e, original)) && exec.QuerySetDepth(e) < beforeDepth {
+				if (SameQuerySetOccurrence(e, original) || sql99 && expr.IsSetSource(e) && b.SameGroupExpression(e, original)) && exec.QuerySetDepth(e) < beforeDepth {
 					return column(original, i), true, nil
 				}
 			}

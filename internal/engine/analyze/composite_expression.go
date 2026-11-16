@@ -5,7 +5,6 @@ import (
 	"strconv"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
@@ -582,7 +581,7 @@ func (c *ClauseState) noteFunctionSignature(name parser.ObjectName, pos parser.P
 func (b *Binder) BindFunction(raw parser.FunctionExpr) (result expr.Expr, failure error) {
 	before := b.Clause.FromSetObservation
 	defer func() {
-		if failure != nil || b.Clause.AggregateClause != "FROM" || !exec.SourceReturnsSet(result) {
+		if failure != nil || b.Clause.AggregateClause != "FROM" || !expr.IsSetSource(result) {
 			return
 		}
 		if b.Clause.FromSetObservation != before {

@@ -78,7 +78,7 @@ func TestLogicalDecodingExpressionValidation(t *testing.T) {
 		if err := n.Validate(); err != nil {
 			t.Fatal(err)
 		}
-		if !expr.AllowsSource(n) || !exec.SourceReturnsSet(n) || exec.PlannedVolatility(n) != expr.Volatile || n.RoutineReference == (expr.Info{}).RoutineReference {
+		if !expr.AllowsSource(n) || !expr.IsSetSource(n) || exec.PlannedVolatility(n) != expr.Volatile || n.RoutineReference == (expr.Info{}).RoutineReference {
 			t.Fatal("source identity")
 		}
 		children := n.Children()

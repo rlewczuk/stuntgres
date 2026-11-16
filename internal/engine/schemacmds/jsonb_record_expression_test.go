@@ -47,7 +47,7 @@ func TestJSONBRecordBinding(t *testing.T) {
 		t.Fatal("lost definition usage", node, ns)
 	}
 	call := source.Calls[0].(functions.JSONBRecord)
-	if exec.SourceReturnsSet(call) || !exec.SourceAllowed(call) || !call.Definitions || call.Unresolved || call.Properties().Volatility != expr.Stable {
+	if expr.IsSetSource(call) || !expr.AllowsSource(call) || !call.Definitions || call.Unresolved || call.Properties().Volatility != expr.Stable {
 		t.Fatal("invalid scalar properties", call)
 	}
 	eval := &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}}
@@ -95,7 +95,7 @@ func TestJSONBRecordBinding(t *testing.T) {
 		t.Fatal(err)
 	}
 	set := node.(*plan.FunctionFromNode).Calls[0]
-	if !exec.SourceReturnsSet(set) || exec.FunctionFromCallWidth(set) != 2 || !set.Properties().StageDependent {
+	if !expr.IsSetSource(set) || exec.FunctionFromCallWidth(set) != 2 || !set.Properties().StageDependent {
 		t.Fatal("recordset placement/width", set)
 	}
 	cursor, err := exec.OpenFunctionSource(eval, set)

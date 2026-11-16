@@ -44,7 +44,7 @@ func TestCatalogRelationsBinding(t *testing.T) {
 	if err != nil || !value.IsNull() || value.Type().ID() != sqltype.Name {
 		t.Fatal("strict typed null", value, err)
 	}
-	if scalar.Arg.ResultUsage().Type.ID() != sqltype.Oid || scalar.ResultUsage().Type.ID() != sqltype.Name || !exec.SourceReturnsSet(set) || exec.SourceReturnsSet(scalar) {
+	if scalar.Arg.ResultUsage().Type.ID() != sqltype.Oid || scalar.ResultUsage().Type.ID() != sqltype.Name || !expr.IsSetSource(set) || expr.IsSetSource(scalar) {
 		t.Fatal("physical signature")
 	}
 	for _, declaration := range routine.BuiltinRoutineDeclarations {

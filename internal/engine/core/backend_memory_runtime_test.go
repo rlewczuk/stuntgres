@@ -22,7 +22,7 @@ func TestBackendMemoryRuntimeBindingAndSource(t *testing.T) {
 	node := catalogRelationsUnitBind(t, e, "pg_get_backend_memory_contexts")
 	n, ok := node.(functions.BackendMemoryContexts)
 	info := expr.InfoOf(node)
-	if !ok || info.RoutineReference == nil || info.RoutineReference.RoutineOID() != 2282 || !exec.SourceReturnsSet(node) || !expr.AllowsSource(node) || exec.PlannedVolatility(node) != expr.Volatile || plan.GenerationImmutable(node) || exec.ConditionalConstantInputs(node) {
+	if !ok || info.RoutineReference == nil || info.RoutineReference.RoutineOID() != 2282 || !expr.IsSetSource(node) || !expr.AllowsSource(node) || exec.PlannedVolatility(node) != expr.Volatile || plan.GenerationImmutable(node) || exec.ConditionalConstantInputs(node) {
 		t.Fatal("genuine volatile callable provider", node, info)
 	}
 	if err := n.Validate(); err != nil {

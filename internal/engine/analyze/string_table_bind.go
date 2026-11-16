@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
@@ -34,7 +33,7 @@ func (b *Binder) BindFunctionSource(raw parser.FunctionExpr) (expr.Expr, error) 
 		demand, _, _ := inquiry.SnapshotDemand(plan.NullLiteral)
 		b.Consumer.CatalogSnapshot = b.Consumer.CatalogSnapshot || demand
 	}
-	if !exec.SourceReturnsSet(node) && b.Clause.FromSetObservation != before {
+	if !expr.IsSetSource(node) && b.Clause.FromSetObservation != before {
 		return nil, nestedFromSetError(b.Clause.FromSetObservation.pos)
 	}
 	return node, nil

@@ -977,7 +977,7 @@ func (b *Binder) BindMixedFunctionTable(rawCalls []parser.FunctionExpr, ordinali
 		if err != nil {
 			return nil, QueryNamespace{}, err
 		}
-		if !exec.SourceAllowed(node) {
+		if !expr.AllowsSource(node) {
 			return nil, QueryNamespace{}, expr.ErrorAt("0A000", "function table source is unsupported", raw.Pos)
 		}
 		calls[i] = node

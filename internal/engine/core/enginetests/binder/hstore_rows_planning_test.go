@@ -72,7 +72,7 @@ func TestHstoreRowsSharedPlanning(t *testing.T) {
 						t.Fatal(err)
 					}
 					stage, ok := root.(*plan.SetProjectNode)
-					if !ok || len(stage.Calls) != 1 || !analyze.SameQuerySetOccurrence(call, stage.Calls[0]) || exec.SourceReturnsSet(requests[0]) {
+					if !ok || len(stage.Calls) != 1 || !analyze.SameQuerySetOccurrence(call, stage.Calls[0]) || expr.IsSetSource(requests[0]) {
 						t.Fatal("shared target lifting lost occurrence", root)
 					}
 				}

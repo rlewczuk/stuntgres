@@ -34,7 +34,7 @@ func TestTimestampSeriesRoutineAuthority(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			node, binder, evaluation := strictNullUnitBind(t, e, op, scope, tc.expression)
 			carrier, ok := node.(plan.SeriesExpr)
-			if !ok || len(carrier.Args) != tc.arity || !exec.SourceAllowed(carrier) || !binder.Clause.QueryHasTargetSet {
+			if !ok || len(carrier.Args) != tc.arity || !expr.AllowsSource(carrier) || !binder.Clause.QueryHasTargetSet {
 				t.Fatal("original SRF arity/source/project carrier", node)
 			}
 			captured, err := routine.ExpressionRoutineDescriptor(node)

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strconv"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
@@ -734,10 +733,10 @@ func (b *Binder) Bind(raw parser.Expr, policy ExpressionPolicy) (boundResult exp
 			return nil, fmt.Errorf("stuntgres: unsupported scalar node")
 		}
 	}
-	if b.Consumer.StatisticsConsumer && exec.SourceReturnsSet(node) {
+	if b.Consumer.StatisticsConsumer && expr.IsSetSource(node) {
 		return nil, expr.ErrorAt("0A000", "set-returning functions are not allowed in statistics expressions", node.SourcePosition())
 	}
-	if b.Consumer.CopyWhere && exec.SourceReturnsSet(node) {
+	if b.Consumer.CopyWhere && expr.IsSetSource(node) {
 		return nil, expr.ErrorAt("0A000", "set-returning functions are not allowed in COPY FROM WHERE conditions", node.SourcePosition())
 	}
 	if b.Clause.FunctionProjection.matches(raw) && b.Clause.FunctionProjection.Operand == nil && node.ResultUsage().Type != nil && node.ResultUsage().Type.Concrete() && node.ResultUsage().Type.BaseType().IsComposite() {
@@ -755,7 +754,7 @@ func (b *Binder) Bind(raw parser.Expr, policy ExpressionPolicy) (boundResult exp
 	if _, logical := node.(plan.LogicalExpr); policy.booleanConstruct != "" && !logical {
 		returnsSet := false
 		plan.WalkExpression(node, func(child expr.Expr) {
-			returnsSet = returnsSet || exec.SourceReturnsSet(child)
+			returnsSet = returnsSet || expr.IsSetSource(child)
 		})
 		if returnsSet {
 			return nil, expr.ErrorAt("42804", fmt.Sprintf("argument of %s must not return a set", policy.booleanConstruct), parser.ExpressionStart(raw))

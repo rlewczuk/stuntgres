@@ -46,7 +46,7 @@ func TestJSONBPathQueryBinding(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if uint32(call.ResultUsage().Type.ID()) != tc.result || call.Properties().Volatility != expr.Immutable || exec.SourceReturnsSet(call) != tc.set {
+			if uint32(call.ResultUsage().Type.ID()) != tc.result || call.Properties().Volatility != expr.Immutable || expr.IsSetSource(call) != tc.set {
 				t.Fatal("typed immutable consumer contract", call)
 			}
 			captured, err := routine.ExpressionRoutineDescriptor(call)
@@ -109,7 +109,7 @@ func TestJSONBPathQueryBinding(t *testing.T) {
 				if _, err := b.BindFunctionProvider(raw); err == nil {
 					t.Fatal("set admitted in scalar default")
 				}
-			} else if exec.SourceAllowed(call) {
+			} else if expr.AllowsSource(call) {
 				t.Fatal("scalar sibling admitted as source")
 			}
 		})

@@ -102,7 +102,7 @@ func TestJSONFunctionKeysMarkerPropertiesAndPlacement(t *testing.T) {
 			t.Fatal(err)
 		}
 		marker, ok := node.(functions.JSONKeys)
-		if !ok || !marker.Properties().StageDependent || !marker.Properties().ParameterDependent || marker.Properties().RowDependent || marker.Properties().Volatility != expr.Immutable || !b.Clause.QueryHasTargetSet || !exec.SourceReturnsSet(marker) {
+		if !ok || !marker.Properties().StageDependent || !marker.Properties().ParameterDependent || marker.Properties().RowDependent || marker.Properties().Volatility != expr.Immutable || !b.Clause.QueryHasTargetSet || !expr.IsSetSource(marker) {
 			t.Fatal(node)
 		}
 		// Each family owns its own parameter signature, never infers from a Go value.
@@ -169,11 +169,11 @@ func TestJSONFunctionKeysRetagWalkRewriteAndDeparse(t *testing.T) {
 		t.Fatal(clone, err)
 	}
 	folded, _, err := exec.PreflightCoercions(&exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}}, original)
-	if err != nil || !exec.SourceReturnsSet(folded) {
+	if err != nil || !expr.IsSetSource(folded) {
 		t.Fatal("preflight folded set", folded, err)
 	}
 	folded, _, err = exec.SimplifyConditional(&exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}}, original, false)
-	if err != nil || !exec.SourceReturnsSet(folded) {
+	if err != nil || !expr.IsSetSource(folded) {
 		t.Fatal("conditional folded set", folded, err)
 	}
 	text, err = (stored.Deparser{Catalog: view}).SQL(context.Background(), original, stored.DeparseParent{})

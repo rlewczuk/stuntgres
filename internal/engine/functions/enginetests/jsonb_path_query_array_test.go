@@ -34,7 +34,7 @@ func TestJSONBPathQueryArrayDeclaration(t *testing.T) {
 		t.Fatal(err)
 	}
 	call := node.(functions.JSONBPathQueryArray)
-	if call.ResultUsage().Type.ID() != sqltype.JSONB || call.Properties().Volatility != expr.Immutable || exec.SourceReturnsSet(call) {
+	if call.ResultUsage().Type.ID() != sqltype.JSONB || call.Properties().Volatility != expr.Immutable || expr.IsSetSource(call) {
 		t.Fatal("scalar immutable JSONB contract", call)
 	}
 	captured, err := routine.ExpressionRoutineDescriptor(call)

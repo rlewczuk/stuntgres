@@ -270,14 +270,14 @@ func TestSRFFromStoredEligibility(t *testing.T) {
 	view := engine.New().CatalogRead()
 	calls := []expr.Expr{seriesUnit(t, d, 1, 2), subscriptsUnit(t, view, []sqltype.ArrayDimension{{Lower: 1, Length: 2}}, 1)}
 	for _, original := range calls {
-		if !exec.SourceAllowed(original) {
+		if !expr.AllowsSource(original) {
 			t.Fatal("stored call rejected", original)
 		}
 		args := append([]expr.Expr(nil), expr.Expr(original).(expr.Composite).Children()...)
 		first := args[0]
 		args[0] = queryProbe(first.ResultUsage(), func(c *exec.Context) (sqltype.Value, error) { return first.Eval(c) })
 		mapped, err := expr.Substitute(expr.Expr(original).(expr.Composite), expr.InfoOf(original), args)
-		if err != nil || !exec.SourceAllowed(mapped) {
+		if err != nil || !expr.AllowsSource(mapped) {
 			t.Fatal(mapped, err)
 		}
 		if _, ok := expr.Expr(original).(expr.Composite).Children()[0].(plan.LiteralExpr); !ok {

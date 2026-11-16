@@ -65,7 +65,7 @@ func TestJSONBPathQueryTZIdentity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if call.Properties().Volatility != expr.Stable || exec.PlannedVolatility(call) != expr.Stable || stored.PlannedIntrinsicVolatility(call) != expr.Stable || call.ResultUsage().Type.ID() != tc.result || exec.SourceReturnsSet(call) != tc.set {
+			if call.Properties().Volatility != expr.Stable || exec.PlannedVolatility(call) != expr.Stable || stored.PlannedIntrinsicVolatility(call) != expr.Stable || call.ResultUsage().Type.ID() != tc.result || expr.IsSetSource(call) != tc.set {
 				t.Fatal("stable typed provider", call)
 			}
 			captured, err := routine.ExpressionRoutineDescriptor(call)

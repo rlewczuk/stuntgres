@@ -9,7 +9,7 @@ import (
 // SameQuerySetOccurrence reports whether a and b are the same set-returning
 // call occurrence.
 func SameQuerySetOccurrence(a, b expr.Expr) bool {
-	if !exec.SourceReturnsSet(a) || !exec.SourceReturnsSet(b) || a.SourcePosition() != b.SourcePosition() {
+	if !expr.IsSetSource(a) || !expr.IsSetSource(b) || a.SourcePosition() != b.SourcePosition() {
 		return false
 	}
 	if occurrence, ok := a.(expr.SourceOccurrence); ok {
@@ -38,8 +38,8 @@ func QuerySetProjectionDepth(expressions []expr.Expr) (int, bool) {
 	for _, expression := range expressions {
 		current := exec.QuerySetDepth(expression)
 		if current > depth {
-			depth, upper = current, !exec.SourceReturnsSet(expression)
-		} else if current > 0 && current == depth && !exec.SourceReturnsSet(expression) {
+			depth, upper = current, !expr.IsSetSource(expression)
+		} else if current > 0 && current == depth && !expr.IsSetSource(expression) {
 			upper = true
 		}
 	}
@@ -123,7 +123,7 @@ func QuerySetPeerClosure(requests []expr.Expr, companions [][]expr.Expr) ([]expr
 		templates = append(templates, expressions...)
 		for _, expression := range expressions {
 			plan.WalkExpression(expression, func(marker expr.Expr) {
-				if exec.SourceReturnsSet(marker) && exec.QuerySetDepth(marker) <= depth {
+				if expr.IsSetSource(marker) && exec.QuerySetDepth(marker) <= depth {
 					requests = append(requests, marker)
 				}
 			})

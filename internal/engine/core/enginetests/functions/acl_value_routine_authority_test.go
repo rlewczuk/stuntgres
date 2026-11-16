@@ -58,11 +58,11 @@ func TestACLValueRoutineOriginalAuthority(t *testing.T) {
 			if got := call.Properties().Volatility; got != tc.volatility {
 				t.Fatalf("physical volatility: got %v, want %v", got, tc.volatility)
 			}
-			if got := exec.SourceReturnsSet(call); got != tc.set {
+			if got := expr.IsSetSource(call); got != tc.set {
 				t.Fatalf("sourceReturnsSet: got %t, want %t", got, tc.set)
 			}
 			// Containment is deliberately not a function-source capability.
-			if got, want := exec.SourceAllowed(call), tc.kind != functions.ACLContains; got != want {
+			if got, want := expr.AllowsSource(call), tc.kind != functions.ACLContains; got != want {
 				t.Fatalf("sourceAdmitted: got %t, want %t", got, want)
 			}
 			// bindACLValue returns the bare carrier directly, without setting

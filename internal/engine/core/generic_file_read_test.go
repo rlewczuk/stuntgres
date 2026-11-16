@@ -39,7 +39,7 @@ func TestGenericFileReadBinding(t *testing.T) {
 			if err != nil || !analyze.SameGroupExpression(n, rebuilt) || expr.InfoOf(rebuilt).RoutineReference != n.RoutineReference {
 				t.Fatal("reconstruction", err)
 			}
-			if exec.SourceReturnsSet(n) || !expr.AllowsSource(n) {
+			if expr.IsSetSource(n) || !expr.AllowsSource(n) {
 				t.Fatal("scalar source classification")
 			}
 			if _, err := n.Render(); err != nil {

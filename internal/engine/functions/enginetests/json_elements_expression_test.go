@@ -46,7 +46,7 @@ func TestJSONElementsMarkerRetagAndTraversal(t *testing.T) {
 		if original.ResultUsage().Type != b.Type(id) || original.ResultUsage().Type.IsComposite() || !stored.ValidExpressionUsage(view, original.ResultUsage()) {
 			t.Fatal("scalar result usage", original)
 		}
-		if !original.Properties().StageDependent || original.Properties().Volatility != expr.Immutable || !b.Clause.QueryHasTargetSet || !exec.SourceReturnsSet(original) || exec.QuerySetDepth(original) != 1 {
+		if !original.Properties().StageDependent || original.Properties().Volatility != expr.Immutable || !b.Clause.QueryHasTargetSet || !expr.IsSetSource(original) || exec.QuerySetDepth(original) != 1 {
 			t.Fatal("set properties", original)
 		}
 		fresh := jsonObjectUnitTypes()
@@ -84,11 +84,11 @@ func TestJSONElementsMarkerRetagAndTraversal(t *testing.T) {
 			t.Fatal("stored remap", clone, err)
 		}
 		folded, _, err := exec.PreflightCoercions(&exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}}, original)
-		if err != nil || !exec.SourceReturnsSet(folded) {
+		if err != nil || !expr.IsSetSource(folded) {
 			t.Fatal("preflight folded set", folded, err)
 		}
 		folded, _, err = exec.SimplifyConditional(&exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}}, original, false)
-		if err != nil || !exec.SourceReturnsSet(folded) {
+		if err != nil || !expr.IsSetSource(folded) {
 			t.Fatal("simplifier folded set", folded, err)
 		}
 		text, err := (stored.Deparser{Catalog: view}).SQL(context.Background(), original, stored.DeparseParent{})

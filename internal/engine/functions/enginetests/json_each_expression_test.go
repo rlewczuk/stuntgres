@@ -50,7 +50,7 @@ func TestJSONEachMarkerRetagWalkAndReconstruction(t *testing.T) {
 		if shape.ID() != 2249 || shape.CompositeLen() != 2 || shape.CompositeMember(0).Name != "key" || shape.CompositeMember(1).Name != "value" || shape.CompositeMember(0).Usage.Type != b.Type(sqltype.Text) || shape.CompositeMember(1).Usage.Type != b.Type(valueID) || !stored.ValidExpressionUsage(view, original.ResultUsage()) {
 			t.Fatal("analysis shape", shape)
 		}
-		if !original.Properties().StageDependent || original.Properties().Volatility != expr.Immutable || !b.Clause.QueryHasTargetSet || !exec.SourceReturnsSet(original) || exec.QuerySetDepth(original) != 1 {
+		if !original.Properties().StageDependent || original.Properties().Volatility != expr.Immutable || !b.Clause.QueryHasTargetSet || !expr.IsSetSource(original) || exec.QuerySetDepth(original) != 1 {
 			t.Fatal("set properties", original)
 		}
 		fresh := jsonObjectUnitTypes()
@@ -85,11 +85,11 @@ func TestJSONEachMarkerRetagWalkAndReconstruction(t *testing.T) {
 			t.Fatal("stored reconstruction", clone, err)
 		}
 		folded, _, err := exec.PreflightCoercions(&exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}}, original)
-		if err != nil || !exec.SourceReturnsSet(folded) {
+		if err != nil || !expr.IsSetSource(folded) {
 			t.Fatal("preflight folded set", folded, err)
 		}
 		folded, _, err = exec.SimplifyConditional(&exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}}, original, false)
-		if err != nil || !exec.SourceReturnsSet(folded) {
+		if err != nil || !expr.IsSetSource(folded) {
 			t.Fatal("simplifier folded set", folded, err)
 		}
 		text, err := (stored.Deparser{Catalog: view}).SQL(context.Background(), original, stored.DeparseParent{})

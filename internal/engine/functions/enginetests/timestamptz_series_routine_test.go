@@ -46,7 +46,7 @@ func TestTimestamptzSeriesRoutineAuthority(t *testing.T) {
 		if declaration.Kind != catalog.FunctionRoutine || declaration.Result != 1184 || !declaration.Strict || declaration.Volatility != tc.volatility || declaration.Parallel != 's' || !declaration.ReturnsSet || declaration.Variadic != 0 || declaration.Defaults != 0 || declaration.Providers&functions.SeriesRoutineProvider == 0 {
 			t.Fatal("selected declaration flags", declaration)
 		}
-		if s.ResultUsage().Type.ID() != sqltype.Timestamptz || s.ResultUsage() != s.ResultUsage().Type.Usage() || len(s.Args) != tc.arity || s.IntrinsicVolatility() != tc.volatility || !exec.SourceAllowed(s) || !binder.Clause.QueryHasTargetSet {
+		if s.ResultUsage().Type.ID() != sqltype.Timestamptz || s.ResultUsage() != s.ResultUsage().Type.Usage() || len(s.Args) != tc.arity || s.IntrinsicVolatility() != tc.volatility || !expr.AllowsSource(s) || !binder.Clause.QueryHasTargetSet {
 			t.Fatal("selected carrier", s)
 		}
 		owned, ok := evaluation.Catalog.Procedure(address)

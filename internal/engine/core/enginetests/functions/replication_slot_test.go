@@ -64,7 +64,7 @@ func TestReplicationSlotExpressionOwnership(t *testing.T) {
 		if err := n.Validate(); err != nil {
 			t.Fatal(err)
 		}
-		if !expr.AllowsSource(n) || exec.SourceReturnsSet(n) || expr.StrictNull(n) != expr.StrictNone || n.PlanningFold() != expr.FoldNever {
+		if !expr.AllowsSource(n) || expr.IsSetSource(n) || expr.StrictNull(n) != expr.StrictNone || n.PlanningFold() != expr.FoldNever {
 			t.Fatal("scalar/ACL protocols")
 		}
 		children := n.Children()

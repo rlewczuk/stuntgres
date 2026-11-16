@@ -249,13 +249,13 @@ func validateViewLeaves(catalog catalog.Read, definition *View, modifier func(*p
 			}
 			base := n.BaseWidth
 			for i, original := range n.Template.Origins {
-				if !exec.SourceReturnsSet(original) || original.ResultUsage() != n.Schema()[base+i].Usage {
+				if !expr.IsSetSource(original) || original.ResultUsage() != n.Schema()[base+i].Usage {
 					return fmt.Errorf("stuntgres: invalid stored string marker layout")
 				}
 			}
 			for i, scalar := range n.Template.Scalars {
 				request := n.Template.ScalarRequests[i]
-				if request < 0 || request >= len(n.Template.Expressions) || scalar == nil || exec.SourceReturnsSet(scalar) || n.Template.Expressions[request] == nil || exec.SourceReturnsSet(n.Template.Expressions[request]) || scalar.SourcePosition() != n.Template.Expressions[request].SourcePosition() || scalar.ResultUsage() != n.Template.Expressions[request].ResultUsage() {
+				if request < 0 || request >= len(n.Template.Expressions) || scalar == nil || expr.IsSetSource(scalar) || n.Template.Expressions[request] == nil || expr.IsSetSource(n.Template.Expressions[request]) || scalar.SourcePosition() != n.Template.Expressions[request].SourcePosition() || scalar.ResultUsage() != n.Template.Expressions[request].ResultUsage() {
 					return fmt.Errorf("stuntgres: invalid stored string scalar owner")
 				}
 				if scalar == nil || scalar.ResultUsage() != n.Schema()[base+n.MarkerWidth+i].Usage {
@@ -277,7 +277,7 @@ func validateViewLeaves(catalog catalog.Read, definition *View, modifier func(*p
 						return fmt.Errorf("stuntgres: duplicate stored string call slot")
 					}
 				}
-				if !exec.SourceReturnsSet(call) || call.ResultUsage() != n.Schema()[base+slot].Usage {
+				if !expr.IsSetSource(call) || call.ResultUsage() != n.Schema()[base+slot].Usage {
 					return fmt.Errorf("stuntgres: invalid stored string set usage")
 				}
 			}

@@ -26,7 +26,7 @@ func TestBackendStateBinding(t *testing.T) {
 		if err != nil || d == nil || uint32(d.Address().ObjectID) != oid || !d.Strict || d.ReturnsSet() || d.Volatility != expr.Stable || d.Builtin.Parallel != 'r' || d.RowEstimate() != 0 || d.CostEstimate() != 1 || string(d.Signature) != "23" {
 			t.Fatal("exact scalar declaration", d, err)
 		}
-		if n.ResultUsage().Type.ID() != kind.ResultType() || !exec.SourceAllowed(n) || exec.SourceReturnsSet(n) || n.PlanningFold() != expr.FoldNever || n.StrictNull() != expr.StrictAfterBare {
+		if n.ResultUsage().Type.ID() != kind.ResultType() || !expr.AllowsSource(n) || expr.IsSetSource(n) || n.PlanningFold() != expr.FoldNever || n.StrictNull() != expr.StrictAfterBare {
 			t.Fatal("scalar policy", n)
 		}
 		if kind == functions.BackendStateSubxact {
