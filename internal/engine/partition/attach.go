@@ -140,8 +140,7 @@ func AttachSchema(ctx context.Context, view catalog.Read, parent, child *catalog
 		if err != nil {
 			return nil, err
 		}
-		binder := analyze.Binder{Consumer: analyze.ConsumerContext{CheckDefinitionEquality: true}}
-		if !binder.SameGroupExpression(mapped, actual.Expression) {
+		if !analyze.SameDefinitionExpression(mapped, actual.Expression) {
 			return nil, sqlstate.New("42804", fmt.Sprintf(`child table "%s" has different definition for check constraint "%s"`, child.Name(), required.Name))
 		}
 		if actual.NoInherit {

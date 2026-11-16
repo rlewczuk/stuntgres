@@ -59,8 +59,7 @@ func preparePartitionChecks(h AlterHost, plan *InheritanceAlterPlan, auth ddl.Au
 			if old.NoInherit {
 				return result, sqlstate.New("42P17", fmt.Sprintf(`constraint "%s" conflicts with non-inherited constraint on relation "%s"`, old.Name, child.Name()))
 			}
-			equality := analyze.Binder{Consumer: analyze.ConsumerContext{CheckDefinitionEquality: true}}
-			if !equality.SameGroupExpression(expression, old.Expression) {
+			if !analyze.SameDefinitionExpression(expression, old.Expression) {
 				return result, sqlstate.New("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, old.Name, child.Name()))
 			}
 			if !source.NotEnforced && old.NotEnforced {

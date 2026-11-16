@@ -171,8 +171,7 @@ type prover struct {
 }
 
 func proofSame(a, b expr.Expr) bool {
-	binder := analyze.Binder{Consumer: analyze.ConsumerContext{CheckDefinitionEquality: true}}
-	return binder.SameGroupExpression(a, b)
+	return analyze.SameDefinitionExpression(a, b)
 }
 
 func (p *prover) nonNull(at int) bool {

@@ -431,7 +431,7 @@ func (m *ViewQueryRemapper) Query(node plan.Node) (result plan.Node, err error) 
 		copy.Keys = expressions(n.Keys)
 		for i, old := range n.Dependent {
 			next := expression(old)
-			if !(*analyze.Binder)(nil).SameGroupExpression(old, next) {
+			if !analyze.SameGroupExpression(old, next) {
 				if len(copy.Dependent) != 0 && &copy.Dependent[0] == &n.Dependent[0] {
 					copy.Dependent = append([]expr.Expr(nil), n.Dependent...)
 				}

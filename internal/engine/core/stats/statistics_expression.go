@@ -75,7 +75,5 @@ func BindExpression(op *session.Operation, binder *analyze.Binder, auth RecipeAu
 // SameExpression reports whether two statistics expressions are the same
 // definition.
 func SameExpression(a, b catalog.StatisticsExpression) bool {
-	binder := analyze.Binder{}
-	binder.Consumer.CheckDefinitionEquality = true
-	return binder.SameGroupExpression(a.Definition(), b.Definition())
+	return analyze.SameDefinitionExpression(a.Definition(), b.Definition())
 }

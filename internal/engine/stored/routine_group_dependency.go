@@ -275,7 +275,7 @@ func sameRoutineGrouping(a, b *plan.AggregateNode) bool {
 		return false
 	}
 	for i, key := range a.Keys {
-		if !(*analyze.Binder)(nil).SameGroupExpression(key, b.Keys[i]) {
+		if !analyze.SameGroupExpression(key, b.Keys[i]) {
 			return false
 		}
 	}
@@ -291,7 +291,7 @@ func sameRoutineGrouping(a, b *plan.AggregateNode) bool {
 		}
 	}
 	for i, dependent := range a.Dependent {
-		if !(*analyze.Binder)(nil).SameGroupExpression(dependent, b.Dependent[i]) {
+		if !analyze.SameGroupExpression(dependent, b.Dependent[i]) {
 			return false
 		}
 	}

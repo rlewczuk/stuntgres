@@ -22,6 +22,15 @@ func SameGroupExpression(a, other expr.Expr) bool {
 	return (*Binder)(nil).SameGroupExpression(a, other)
 }
 
+// SameDefinitionExpression compares two persisted definition expressions (CHECK
+// constraints, partition keys, statistics expressions) for definition
+// equality: it is SameGroupExpression of a binder whose consumer sets
+// CheckDefinitionEquality, without statement state.
+func SameDefinitionExpression(a, other expr.Expr) bool {
+	b := Binder{Consumer: ConsumerContext{CheckDefinitionEquality: true}}
+	return b.SameGroupExpression(a, other)
+}
+
 func (b *Binder) SameGroupExpression(a, other expr.Expr) bool {
 	return b.sameGroupExpressionIn(a, other, nil)
 }

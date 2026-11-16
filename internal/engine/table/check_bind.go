@@ -88,8 +88,7 @@ func BindChecks(h Host, auth ddl.Authority, d *catalog.Relation, raw []*parser.C
 			return sqlstate.New("42710", `check constraint "`+name+`" already exists`)
 		}
 		if ancestor, ok := inherited[name]; ok {
-			equality := analyze.Binder{Consumer: analyze.ConsumerContext{CheckDefinitionEquality: true}}
-			if !equality.SameGroupExpression(node, ancestor.Expression) {
+			if !analyze.SameDefinitionExpression(node, ancestor.Expression) {
 				return sqlstate.New("42710", fmt.Sprintf(`constraint "%s" for relation "%s" already exists`, name, d.Name()))
 			}
 			if c.NoInherit {
