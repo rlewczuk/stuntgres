@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/replication"
+	"stuntgres/internal/engine/logical"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 )
@@ -107,7 +107,7 @@ func parseOptions(s *parser.Subscription, h Host) (options, error) {
 			}
 			value = optionString(option)
 			if name == "slot_name" && value != "none" {
-				if err := replication.ValidateSlotName(value); err != nil {
+				if err := logical.ValidateSlotName(value); err != nil {
 					return o, err
 				}
 			}

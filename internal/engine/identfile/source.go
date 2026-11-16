@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"strings"
 
-	"stuntgres/internal/engine/authfile"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
@@ -35,7 +34,7 @@ func (s *Source) Read(ctx context.Context) ([]Row, error) {
 	if s == nil {
 		return nil, nil
 	}
-	records, err := authfile.Read(ctx, s.path)
+	records, err := ReadRecords(ctx, s.path)
 	if err != nil {
 		return nil, err
 	}

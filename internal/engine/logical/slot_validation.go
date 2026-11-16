@@ -1,5 +1,4 @@
-// Package replication owns pure replication argument validation, not slot state.
-package replication
+package logical
 
 import (
 	"fmt"

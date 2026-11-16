@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
-	"stuntgres/internal/engine/authfile"
+	"stuntgres/internal/engine/identfile"
 	"stuntgres/internal/sqlstate"
 	"syscall"
 	"testing"
@@ -27,32 +27,32 @@ func TestAuthFileTokenizer(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "auth")
 	for _, tc := range []struct {
 		input  string
-		tokens []authfile.Token
+		tokens []identfile.Token
 	}{
-		{`"all",ab"cd", "a""b"`, []authfile.Token{{Text: "all", InitiallyQuoted: true}, {Text: "abcd"}, {Text: `a"b`, InitiallyQuoted: true}}},
-		{`"" x`, []authfile.Token{{Text: "", InitiallyQuoted: true}}},
-		{"a\v\f\u00a0 b", []authfile.Token{{Text: "a\v\f\u00a0"}}},
+		{`"all",ab"cd", "a""b"`, []identfile.Token{{Text: "all", InitiallyQuoted: true}, {Text: "abcd"}, {Text: `a"b`, InitiallyQuoted: true}}},
+		{`"" x`, []identfile.Token{{Text: "", InitiallyQuoted: true}}},
+		{"a\v\f\u00a0 b", []identfile.Token{{Text: "a\v\f\u00a0"}}},
 	} {
 		put(t, path, tc.input)
-		records, err := authfile.Read(t.Context(), path)
+		records, err := identfile.ReadRecords(t.Context(), path)
 		if err != nil || len(records) != 1 || !reflect.DeepEqual(records[0].Fields[0], tc.tokens) {
 			t.Fatal(tc, records, err)
 		}
 	}
 	large := strings.Repeat("x", 128*1024)
 	put(t, path, "one\r\r\nsecond\r\\\n\nthird a\\\nb\nfourth "+large+"\n")
-	records, err := authfile.Read(t.Context(), path)
+	records, err := identfile.ReadRecords(t.Context(), path)
 	if err != nil || len(records) != 4 || records[1].Line != 2 || records[1].Fields[0][0].Text != "second" || records[2].Line != 4 || records[2].Fields[1][0].Text != "ab" || len(records[3].Fields[1][0].Text) != len(large) {
 		t.Fatal(records, err)
 	}
 	// A directory's stream read failure is fatal, never an invented line.
 	directory := t.TempDir()
-	if records, err := authfile.Read(t.Context(), directory); records != nil || err == nil {
+	if records, err := identfile.ReadRecords(t.Context(), directory); records != nil || err == nil {
 		t.Fatal(records, err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if records, err := authfile.Read(ctx, path); records != nil || !errors.Is(err, context.Canceled) {
+	if records, err := identfile.ReadRecords(ctx, path); records != nil || !errors.Is(err, context.Canceled) {
 		t.Fatal(records, err)
 	}
 }
@@ -65,7 +65,7 @@ func TestAuthFileIncludes(t *testing.T) {
 	put(t, filepath.Join(root, "dir", "a.conf"), "lower\n")
 	put(t, filepath.Join(root, "dir", ".hidden.conf"), "wrong\n")
 	put(t, main, "include child\ninclude_if_exists absent\ninclude_dir dir\n@\"names with spaces\" x\n\"@literal\" y\n")
-	records, err := authfile.Read(t.Context(), main)
+	records, err := identfile.ReadRecords(t.Context(), main)
 	if err != nil || len(records) != 5 {
 		t.Fatal(records, err)
 	}
@@ -81,7 +81,7 @@ func TestAuthFileIncludes(t *testing.T) {
 	}
 	absolute := root + "/link/../rule"
 	put(t, main, "include "+absolute+"\n")
-	records, err = authfile.Read(t.Context(), main)
+	records, err = identfile.ReadRecords(t.Context(), main)
 	if err != nil || len(records) != 1 || records[0].File != absolute || records[0].Fields[0][0].Text != "selected" {
 		t.Fatal(records, err)
 	}
@@ -94,7 +94,7 @@ func TestAuthFileIncludes(t *testing.T) {
 		}
 	}
 	put(t, main, "include_dir failures\n")
-	records, err = authfile.Read(t.Context(), main)
+	records, err = identfile.ReadRecords(t.Context(), main)
 	first := fmt.Sprintf("could not open file \"%s\": Permission denied", filepath.Join(root, "failures", "a.conf"))
 	last := fmt.Sprintf("could not open file \"%s\": Permission denied", filepath.Join(root, "failures", "c.conf"))
 	if err != nil || len(records) != 2 || records[0].File != filepath.Join(root, "failures", "b.conf") || records[1].Diagnostic != first+"\n"+first+"\n"+last {
@@ -107,12 +107,12 @@ func TestAuthFileIncludes(t *testing.T) {
 		}
 		put(t, filepath.Join(root, fmt.Sprintf("f%d", i)), data)
 	}
-	records, err = authfile.Read(t.Context(), filepath.Join(root, "f0"))
+	records, err = identfile.ReadRecords(t.Context(), filepath.Join(root, "f0"))
 	if err != nil || len(records) != 1 || records[0].File != filepath.Join(root, "f10") {
 		t.Fatal(records, err)
 	}
 	put(t, filepath.Join(root, "f10"), "include_if_exists f11\n")
-	records, err = authfile.Read(t.Context(), filepath.Join(root, "f0"))
+	records, err = identfile.ReadRecords(t.Context(), filepath.Join(root, "f0"))
 	if err != nil || len(records) != 1 || !strings.Contains(records[0].Diagnostic, "maximum nesting depth exceeded") {
 		t.Fatal(records, err)
 	}
@@ -122,7 +122,7 @@ func TestAuthFileErrorTranslation(t *testing.T) {
 		errno syscall.Errno
 		code  string
 	}{{syscall.ENOENT, "58P01"}, {syscall.EACCES, "42501"}, {syscall.EPERM, "42501"}, {syscall.EROFS, "42501"}, {syscall.EISDIR, "42809"}, {syscall.ENOTDIR, "42809"}, {syscall.ENOTEMPTY, "42809"}, {syscall.EMFILE, "53000"}, {syscall.ENFILE, "53000"}, {syscall.EEXIST, "58P02"}, {syscall.ENOSPC, "53100"}, {syscall.ENOMEM, "53200"}, {syscall.EIO, "58030"}, {syscall.ENAMETOOLONG, "58P03"}, {syscall.EINVAL, "XX000"}} {
-		err := authfile.FileError("open", "/actual", &os.PathError{Op: "open", Path: "/actual", Err: tc.errno})
+		err := identfile.FileError("open", "/actual", &os.PathError{Op: "open", Path: "/actual", Err: tc.errno})
 		var diagnostic *sqlstate.Error
 		if !errors.As(err, &diagnostic) || diagnostic.Code != tc.code || diagnostic.Severity != "ERROR" || diagnostic.SeverityUnlocalized != "ERROR" || !strings.HasPrefix(diagnostic.Message, `could not open file "/actual": `) {
 			t.Fatal(tc, err)

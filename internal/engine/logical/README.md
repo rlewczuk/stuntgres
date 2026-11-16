@@ -17,6 +17,10 @@ state; see [logical-decoding-boundary.md](../../../docs/design/logical-decoding-
   complete event/block boundaries and filtering are independent of formatting.
   No reorder state survives in a slot or prepared statement. Callback, formatting
   and cancellation failure return no successful partial result.
+- `ValidateSlotName` and `PluginAllowed` are pure replication argument validation:
+  slot-name byte/name diagnostics, and membership in a configured plugin list that
+  is validated as a whole without identifier folding. Callers own SQL type
+  conversion and live slot state.
 
 Core owns actual staging, canonical XID assignment, lifecycle publication,
 coherent status/frontier capture, slots, locks and confirmation. Memory charges
@@ -24,6 +28,7 @@ model decoded events, not physical WAL/heap bytes or Go allocation sizes.
 
 ## Testing
 
-Pure history/reorder/plugin units live here. Composed real staging and lifecycle
-tests live in `core/enginetests/logical`; stock formatting belongs to
-`logical/testdecoding`. Public SQL belongs to reference packages.
+Pure history/reorder/plugin and slot-name/plugin-list validation units live here.
+Composed real staging and lifecycle tests live in `core/enginetests/logical`;
+stock formatting belongs to `logical/testdecoding`. Public SQL belongs to
+reference packages.

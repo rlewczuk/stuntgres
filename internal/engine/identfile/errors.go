@@ -1,5 +1,4 @@
-// Package authfile owns PostgreSQL authentication-file tokenization and includes.
-package authfile
+package identfile
 
 import (
 	"errors"

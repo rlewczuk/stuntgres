@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
-	"stuntgres/internal/engine/replication"
+	"stuntgres/internal/engine/logical"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 	"testing"
@@ -153,7 +153,7 @@ func TestSubscriptionConnectionLexical(t *testing.T) {
 
 func TestSubscriptionSlotValidation(t *testing.T) {
 	for _, name := range []string{"0", "slot_1", strings.Repeat("s", 63)} {
-		if err := replication.ValidateSlotName(name); err != nil {
+		if err := logical.ValidateSlotName(name); err != nil {
 			t.Fatal(name, err)
 		}
 	}
@@ -165,7 +165,7 @@ func TestSubscriptionSlotValidation(t *testing.T) {
 	} {
 		want := sqlstate.New(tc.code, tc.message)
 		want.Hint = tc.hint
-		if got := replication.ValidateSlotName(tc.name); !reflect.DeepEqual(got, want) {
+		if got := logical.ValidateSlotName(tc.name); !reflect.DeepEqual(got, want) {
 			t.Fatalf("slot %q = %#v", tc.name, got)
 		}
 	}

@@ -9,7 +9,6 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/logical"
-	"stuntgres/internal/engine/replication"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
@@ -50,7 +49,7 @@ func (h *functionHost) ReplicationSlot(kind functions.ReplicationSlotKind, arity
 	}
 	switch kind {
 	case functions.SlotCreatePhysical:
-		if err := replication.ValidateSlotName(name); err != nil {
+		if err := logical.ValidateSlotName(name); err != nil {
 			return sqltype.Value{}, err
 		}
 		return sqltype.Value{}, sqlstate.New("0A000", "pg_create_physical_replication_slot physical replication slots and WAL reservation are unsupported in embedded mode")
@@ -182,7 +181,7 @@ func (h *statementHost) copyPhysicalSlot(source string) error {
 func (h *statementHost) newLogicalSlot(req slotRequest) (uint64, error) {
 	s := h.scope()
 	e := s.Engine()
-	if err := replication.ValidateSlotName(req.name); err != nil {
+	if err := logical.ValidateSlotName(req.name); err != nil {
 		return 0, err
 	}
 	if req.temporary && req.failover {
@@ -281,7 +280,7 @@ func (h *statementHost) admitSlotLocked(slot *logicalSlot, capacity int) error {
 func (h *statementHost) startPlugin(slot *logicalSlot, options []logical.Option, init bool) (logical.Plugin, logical.Options, error) {
 	s := h.scope()
 	list, _ := s.Op.Setting("output_plugin_libraries")
-	if !replication.PluginAllowed(list, slot.plugin) {
+	if !logical.PluginAllowed(list, slot.plugin) {
 		return nil, logical.Options{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: fmt.Sprintf(`library "%s" may not be used as an output plugin`, slot.plugin), Hint: `If it is safe for all REPLICATION users to use this library as an output plugin, add it to "output_plugin_libraries" and reload the server configuration.`}
 	}
 	factory := s.Engine().Cluster.logical.plugins[slot.plugin]

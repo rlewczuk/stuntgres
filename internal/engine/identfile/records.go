@@ -1,5 +1,4 @@
-// Package authfile owns PostgreSQL authentication-file tokenization and includes.
-package authfile
+package identfile
 
 import (
 	"bufio"
@@ -24,8 +23,9 @@ type Record struct {
 	Diagnostic string
 }
 
-// Read captures an include graph. Cancellation never publishes a prefix.
-func Read(ctx context.Context, path string) ([]Record, error) {
+// ReadRecords captures the include graph of the authentication file at path as
+// token records. Cancellation never publishes a prefix.
+func ReadRecords(ctx context.Context, path string) ([]Record, error) {
 	records, err := read(ctx, path, 0)
 	if err != nil {
 		return nil, err

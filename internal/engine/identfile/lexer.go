@@ -1,4 +1,4 @@
-package authfile
+package identfile
 
 import (
 	"context"
