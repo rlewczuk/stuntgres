@@ -1,0 +1,470 @@
+package core
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/control"
+	"stuntgres/internal/engine/exec"
+	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/index"
+	"stuntgres/internal/engine/partition"
+	"stuntgres/internal/engine/remote"
+	"stuntgres/internal/engine/sequence"
+	"stuntgres/internal/engine/session"
+	"stuntgres/internal/engine/storage"
+	"stuntgres/internal/engine/visibility"
+)
+
+// ReplaceCatalog installs replacement, a catalog view that source owns, with
+// source's committed rows, sequences and roles. source may be e.
+func (e *Engine) ReplaceCatalog(ctx context.Context, source *Engine, replacement catalog.Read) (ChangeSet, error) {
+	return e.ReplaceCatalogInOperation(ctx, source, replacement, nil)
+}
+
+// Restore retains its genuine source-owned private operation through owner-cell
+// validation. Ordinary replacement callers use ReplaceCatalog without an op.
+func (e *Engine) ReplaceCatalogInOperation(ctx context.Context, source *Engine, replacement catalog.Read, restoreOp *session.Operation) (ChangeSet, error) {
+	return e.replaceCatalogContents(ctx, source, replacement, restoreOp, false, nil)
+}
+
+func (e *Engine) replaceCatalogContents(ctx context.Context, source *Engine, replacement catalog.Read, restoreOp *session.Operation, template bool, controlAuthority *ControlSepgsqlAuthority) (change ChangeSet, resultErr error) {
+	var installed ids.CatalogEpoch
+	var dblinkCleanup []remote.DblinkCleanup
+	var postgresCleanup []remote.PostgresCleanup
+	defer func() {
+		if installed != 0 {
+			e.Locks.Fence(e.Catalog.Domain, installed)
+		}
+		for _, detached := range dblinkCleanup {
+			detached.Cancel()
+		}
+		for _, detached := range dblinkCleanup {
+			if err := detached.Close(); err != nil {
+				resultErr = errors.Join(resultErr, err)
+			}
+		}
+		if err := closePostgresCleanup(postgresCleanup); err != nil {
+			resultErr = errors.Join(resultErr, err)
+		}
+	}()
+	if replacement.State() == nil || replacement.CatalogOwner() == nil || source == nil || replacement.CatalogOwner() != &source.Catalog.Owner {
+		return ChangeSet{}, fmt.Errorf("stuntgres: invalid replacement catalog")
+	}
+	if restoreOp != nil {
+		if source == e {
+			return ChangeSet{}, fmt.Errorf("stuntgres: replacement repair requires an isolated source operation")
+		}
+		if err := session.ValidateOperation(source.Catalog.Domain, restoreOp); err != nil {
+			return ChangeSet{}, err
+		}
+		if EngineOf(restoreOp.Session) != source {
+			return ChangeSet{}, fmt.Errorf("stuntgres: replacement operation does not belong to source")
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return ChangeSet{}, err
+	}
+	e.Mu.Lock()
+	if err := e.CheckDatabaseLiveLocked(); err != nil {
+		e.Mu.Unlock()
+		return ChangeSet{}, err
+	}
+	parameterPredecessor := e.Catalog.State
+	originPredecessor := e.originProgressPredecessorLocked()
+	e.Mu.Unlock()
+	if source.Import.ParameterPredecessor != nil {
+		parameterPredecessor = source.Import.ParameterPredecessor
+	}
+	if source.Import.originProgressPredecessor != nil {
+		originPredecessor = *source.Import.originProgressPredecessor
+	}
+	var err error
+	if template {
+		replacement, err = control.DatabaseTemplateCatalog(replacement, true)
+	} else {
+		replacement, err = control.PersistentReplacementCatalog(replacement)
+	}
+	if err != nil {
+		return ChangeSet{}, err
+	}
+	if err := catalog.ValidateSecurityLabels(replacement); err != nil {
+		return ChangeSet{}, err
+	}
+	if err := catalog.NormalizeReplacementIndexHistory(ctx, replacement); err != nil {
+		return ChangeSet{}, err
+	}
+	if err := catalog.NormalizeReplacementSubclassHistory(ctx, replacement); err != nil {
+		return ChangeSet{}, err
+	}
+	physical := replacement
+	if template {
+		physical, err = control.DatabaseTemplateCatalog(replacement, false)
+		if err != nil {
+			return ChangeSet{}, err
+		}
+	}
+	targetRoles := e.Roles()
+	if err := catalog.ValidateDefinitionOIDs(replacement); err != nil {
+		return ChangeSet{}, err
+	}
+	sharedRepairs, err := captureTablespaceRepairs(source, replacement, restoreOp)
+	if err != nil {
+		return ChangeSet{}, err
+	}
+	for _, d := range replacement.Descriptors() {
+		p := e.Catalog.Provider(d.Address().ClassID)
+		if p == nil {
+			return ChangeSet{}, fmt.Errorf("stuntgres: unregistered catalog class %d", d.Address().ClassID)
+		}
+		if err := catalog.ValidateExtensionMembership(replacement, d); err != nil {
+			return ChangeSet{}, err
+		}
+		if err := catalog.Validate(p, replacement, d); err != nil {
+			return ChangeSet{}, err
+		}
+	}
+	var next *catalog.State
+	relationAddresses := make([]ids.ObjectAddress, 0, physical.DescriptorCount())
+	hasHierarchy := false
+	for a, d := range physical.Descriptors() {
+		if relation, ok := d.(*catalog.Relation); ok && catalog.HierarchyRelation(relation) {
+			hasHierarchy = true
+		}
+		if r, ok := d.(*catalog.Relation); ok && r.RelationKind.Stored() {
+			relationAddresses = append(relationAddresses, a)
+		}
+	}
+	relations := make(map[ids.ObjectAddress]*storage.Relation, len(relationAddresses))
+	var sequences map[ids.ObjectAddress]*storage.SequenceGenerator
+	var indexes *index.Snapshot
+	copyRows := func(owner *Engine) error {
+		source, frontier := owner.Storage.Relations, owner.Visibility.CommitSeq()
+		for _, a := range relationAddresses {
+			if source[a] == nil {
+				return fmt.Errorf("stuntgres: relation storage is missing")
+			}
+			relation, ok := owner.Catalog.Current().Relation(a)
+			if !ok {
+				return ids.ErrCatalogReplaced
+			}
+			heap, err := visibility.ResolveHeapAccess(owner.Catalog.Current(), relation.TableMethod)
+			if err != nil {
+				return err
+			}
+			selected, err := exec.SelectQuerySource(ctx, &exec.Source{Committed: source[a].Versions, Headers: source[a].Headers, Repaired: source[a].RepairedVersions()}, frontier, source[a].Ends, nil, heap)
+			if err != nil {
+				return err
+			}
+			versions := make([]storage.RowVersion, selected.Count())
+			for i := range versions {
+				versions[i] = selected.VersionAt(selected.RawIndex(i))
+			}
+			selected.Close()
+			relations[a] = &storage.Relation{Versions: versions, Auxiliary: source[a].Auxiliary}
+		}
+		var err error
+		indexes, err = owner.captureIndexSnapshot(ctx, physical, source, owner.Storage.IndexRoots, frontier)
+		return err
+	}
+	if replacement.CatalogOwner() == &e.Catalog.Owner {
+		e.ReplacementMu.Lock()
+		defer e.ReplacementMu.Unlock()
+		e.Mu.Lock()
+		defer e.Mu.Unlock()
+		if err := e.CheckDatabaseLiveLocked(); err != nil {
+			return ChangeSet{}, err
+		}
+		oids := e.Catalog.OIDReservationLocked()
+		if e.twoPhase.Len() != 0 {
+			return ChangeSet{}, fmt.Errorf("stuntgres: cannot replace catalog while prepared transactions exist")
+		}
+		if err := ctx.Err(); err != nil {
+			return ChangeSet{}, err
+		}
+		if err := e.checkTemporaryRelationSourcesReplacementLocked(); err != nil {
+			return ChangeSet{}, err
+		}
+		if replacement.Epoch() != e.Catalog.State.Epoch() {
+			return ChangeSet{}, ids.ErrCatalogReplaced
+		}
+		next = catalog.CloneState(replacement.State())
+		originProgress := e.captureReplacementOriginProgressLocked(replacement)
+		if err := copyRows(e); err != nil {
+			return ChangeSet{}, err
+		}
+		var sequenceErr error
+		sequences, sequenceErr = sequence.CopyGenerators(replacement, e.Storage.Sequences)
+		if sequenceErr != nil {
+			return ChangeSet{}, sequenceErr
+		}
+		if err := e.preserveTemporaryRelock(ctx, next, relations, sequences, restoreOp, indexes, nil, &oids); err != nil {
+			return ChangeSet{}, err
+		}
+		nextRevision, err := e.replacementACLsLocked(next)
+		if err != nil {
+			return ChangeSet{}, err
+		}
+		if err := e.Storage.ReplacementCapacityLocked(relations, e.Catalog.State.Epoch(), e.Visibility.CommitSeq()); err != nil {
+			return ChangeSet{}, err
+		}
+		if hasHierarchy {
+			candidate := e.Catalog.Read(next)
+			for _, descriptor := range next.Descriptors() {
+				if relation, ok := descriptor.(*catalog.Relation); ok && catalog.HierarchyRelation(relation) {
+					if err := partition.ValidateDescriptor(candidate, relation); err != nil {
+						return ChangeSet{}, err
+					}
+				}
+			}
+		}
+		roots, nextRow, nextVersion, err := e.prepareRemintedStorage(ctx, next, relations, indexes, true)
+		if err != nil {
+			return ChangeSet{}, err
+		}
+		metadata, err := e.prepareRetainedRelationMetadataLocked(ctx, next, relations)
+		if err != nil {
+			return ChangeSet{}, err
+		}
+		if e.originProgressPredecessorLocked() != originPredecessor || !e.Catalog.State.StandaloneOriginsUnchanged(parameterPredecessor) || !e.Catalog.State.ParametersUnchanged(parameterPredecessor) || e.Catalog.NextOID() != oids.Base || !e.sharedOIDReservationCurrentLocked(oids) {
+			return ChangeSet{}, ids.ErrCatalogReplaced
+		}
+		if err := e.validateReplacementReplicationOriginsLocked(next); err != nil {
+			return ChangeSet{}, err
+		}
+		if err := e.checkReplacementSlotsLocked(); err != nil {
+			return ChangeSet{}, err
+		}
+		progress, err := e.prepareReplacementOriginProgressLocked(next, originProgress)
+		if err != nil {
+			return ChangeSet{}, err
+		}
+		if err := ctx.Err(); err != nil {
+			return ChangeSet{}, err
+		}
+		if controlAuthority != nil {
+			if err := e.checkControlSepgsqlLocked(ctx, next, controlAuthority); err != nil {
+				return ChangeSet{}, err
+			}
+		}
+		e.installReplacementLocked(next, relations, sequences, metadata, roots, nextRow, nextVersion, nextRevision, oids.Next, progress)
+		dblinkCleanup = e.detachDblinkLocked()
+		postgresCleanup = e.invalidatePostgresLocked(e.Catalog.Current(), true, nil)
+		installed = next.Epoch()
+		return ChangeSet{Replacement: true}, nil
+	}
+	source.Mu.Lock()
+	if replacement.Epoch() != source.Catalog.State.Epoch() {
+		source.Mu.Unlock()
+		return ChangeSet{}, ids.ErrCatalogReplaced
+	}
+	err = copyRows(source)
+	if err == nil {
+		sequences, err = sequence.CopyGenerators(physical, source.Storage.Sequences)
+	}
+	sourceRoles := source.RoleStore.PublishedRead(&source.Catalog.Owner, replacement)
+	sourceForeign := source.Foreign
+	originProgress := source.captureReplacementOriginProgressLocked(replacement)
+	extendedStatistics, captureErr := storage.CaptureExtendedStatisticsSnapshots(ctx, physical, source.Storage.RelationMetadata, StatisticsSnapshotCodec(ctx, source, physical))
+	var attributeStatistics []storage.AttributeStatisticsSnapshot
+	if captureErr == nil {
+		attributeStatistics, captureErr = storage.CaptureAttributeStatisticsSnapshots(ctx, physical, source.Storage.RelationMetadata, StatisticsSnapshotCodec(ctx, source, physical))
+	}
+	var relationStatistics []storage.RelationStatisticsSnapshot
+	if captureErr == nil {
+		relationStatistics, captureErr = storage.CaptureRelationStatisticsSnapshots(ctx, physical, source.Storage.RelationMetadata)
+	}
+	source.Mu.Unlock()
+	if err != nil {
+		return ChangeSet{}, err
+	}
+	if captureErr != nil {
+		return ChangeSet{}, captureErr
+	}
+	e.ReplacementMu.Lock()
+	defer e.ReplacementMu.Unlock()
+	e.Mu.Lock()
+	defer e.Mu.Unlock()
+	if err := e.CheckDatabaseLiveLocked(); err != nil {
+		return ChangeSet{}, err
+	}
+	oids := e.Catalog.OIDReservationLocked()
+	if e.twoPhase.Len() != 0 {
+		return ChangeSet{}, fmt.Errorf("stuntgres: cannot replace catalog while prepared transactions exist")
+	}
+	if err := ctx.Err(); err != nil {
+		return ChangeSet{}, err
+	}
+	if err := e.checkTemporaryRelationSourcesReplacementLocked(); err != nil {
+		return ChangeSet{}, err
+	}
+	if err := e.Storage.ReplacementCapacityLocked(relations, e.Catalog.State.Epoch(), e.Visibility.CommitSeq()); err != nil {
+		return ChangeSet{}, err
+	}
+	replacement.State().SetACLItemImport(e.RoleStore.ACLItemImporter(source.RoleStore, &e.Catalog, sourceRoles, targetRoles, source.Import.Targets))
+	defer func() { replacement.State().SetACLItemImport(nil) }()
+	var procedure catalog.ProcedureRemapper
+	next, procedure, err = e.remapPreparedCatalog(replacement, sourceRoles, targetRoles, source.Import.Targets)
+	if err != nil {
+		return ChangeSet{}, err
+	}
+	if template {
+		if err := e.prepareDatabaseTemplateMetadataLocked(ctx, next, relations, sequences); err != nil {
+			return ChangeSet{}, err
+		}
+	}
+	if err = e.preserveTemporaryRelock(ctx, next, relations, sequences, restoreOp, indexes, procedure, &oids); err != nil {
+		return ChangeSet{}, err
+	}
+	if err := e.applyTablespaceRepairsLocked(next, sharedRepairs, sourceRoles, targetRoles, source.Import.Targets); err != nil {
+		return ChangeSet{}, err
+	}
+	nextRevision, err := e.replacementACLsLocked(next)
+	if err != nil {
+		return ChangeSet{}, err
+	}
+	prepared, err := e.prepareForeignIndexStorage(ctx, next, relations, indexes)
+	if err != nil {
+		return ChangeSet{}, err
+	}
+	if !e.Catalog.State.StandaloneOriginsUnchanged(parameterPredecessor) || !e.Catalog.State.ParametersUnchanged(parameterPredecessor) {
+		return ChangeSet{}, ids.ErrCatalogReplaced
+	}
+	if err := e.installForeignCatalogLocked(ctx, next, relations, sequences, nextRevision, prepared, oids, extendedStatistics, attributeStatistics, relationStatistics, originPredecessor, originProgress, controlAuthority); err != nil {
+		return ChangeSet{}, err
+	}
+	e.Foreign.AdoptNamespaces(sourceForeign)
+	dblinkCleanup = e.detachDblinkLocked()
+	postgresCleanup = e.invalidatePostgresLocked(e.Catalog.Current(), true, nil)
+	installed = next.Epoch()
+	return ChangeSet{Replacement: true}, nil
+}
+
+// installForeignCatalogLocked owns the final cancellation boundary and the
+// indivisible installation of a prepared foreign generation. The caller holds
+// replacementMu and mu and has validated capacity, descriptors and authority.
+// Storage vectors and sequence generator scalars are private copies; payload
+// values remain immutable. All prepared containers publish at the same boundary.
+func (e *Engine) installForeignCatalogLocked(ctx context.Context, next *catalog.State, relations map[ids.ObjectAddress]*storage.Relation, sequences map[ids.ObjectAddress]*storage.SequenceGenerator, nextRevision ids.DefinitionRevision, prepared index.RemintedIndexStorage, oids catalog.OIDReservation, extendedStatistics []storage.ExtendedStatisticsSnapshot, attributeStatistics []storage.AttributeStatisticsSnapshot, relationStatistics []storage.RelationStatisticsSnapshot, originPredecessor originProgressPredecessor, originProgress map[replicationOriginProgressKey]uint64, controlAuthority *ControlSepgsqlAuthority) error {
+	if prepared.Catalog != next || prepared.BaseCatalog != e.Catalog.State || prepared.BaseRow != e.Storage.RowFrontier() || prepared.BaseVersion != e.Storage.VersionFrontier() || prepared.Frontier != e.Visibility.CommitSeq() || e.Catalog.NextOID() != oids.Base || !e.sharedOIDReservationCurrentLocked(oids) {
+		return ids.ErrCatalogReplaced
+	}
+	if err := e.validateReplacementReplicationOriginsLocked(next); err != nil {
+		return err
+	}
+	if err := e.checkReplacementSlotsLocked(); err != nil {
+		return err
+	}
+	metadata, err := e.prepareRetainedRelationMetadataLocked(ctx, next, relations)
+	if err != nil {
+		return err
+	}
+	read := e.Catalog.Read(next)
+	imported, err := storage.RestoreExtendedStatisticsSnapshots(ctx, read, extendedStatistics, StatisticsSnapshotCodec(ctx, e, read))
+	if err != nil {
+		return err
+	}
+	if len(imported) != 0 {
+		if metadata == nil {
+			metadata = make(map[ids.ObjectAddress]*storage.RelationMetadata, len(imported))
+		}
+		for address, entry := range imported {
+			metadata[address] = entry
+		}
+	}
+	attributes, err := storage.RestoreAttributeStatisticsSnapshots(ctx, read, attributeStatistics, StatisticsSnapshotCodec(ctx, e, read))
+	if err != nil {
+		return err
+	}
+	if metadata == nil {
+		metadata = attributes
+	} else {
+		for address, entry := range attributes {
+			if previous := metadata[address]; previous != nil && previous.Statistics != nil {
+				entry.Statistics = storage.MergeExtendedStatistics(entry.Statistics, previous.Statistics.Extended)
+			}
+			metadata[address] = entry
+		}
+	}
+	relationMetadata, err := storage.RestoreRelationStatisticsSnapshots(ctx, read, relationStatistics)
+	if err != nil {
+		return err
+	}
+	metadata = storage.MergeRelationStatisticsMetadata(metadata, relationMetadata)
+	if e.originProgressPredecessorLocked() != originPredecessor || prepared.BaseCatalog != e.Catalog.State || e.Catalog.NextOID() != oids.Base || !e.sharedOIDReservationCurrentLocked(oids) {
+		return ids.ErrCatalogReplaced
+	}
+	// External preparation may have released Engine.Mu.
+	if err := e.validateReplacementReplicationOriginsLocked(next); err != nil {
+		return err
+	}
+	if err := e.checkReplacementSlotsLocked(); err != nil {
+		return err
+	}
+	progress, err := e.prepareReplacementOriginProgressLocked(next, originProgress)
+	if err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if controlAuthority != nil {
+		if err := e.checkControlSepgsqlLocked(ctx, next, controlAuthority); err != nil {
+			return err
+		}
+	}
+	e.installReplacementLocked(next, relations, sequences, metadata, prepared.Roots, prepared.NextRow, prepared.NextVersion, nextRevision, oids.Next, progress)
+	return nil
+}
+
+// replacementACLsLocked validates the default ACLs and every descriptor ACL of
+// a replacement catalog and returns the revision frontier it needs.
+func (e *Engine) replacementACLsLocked(next *catalog.State) (ids.DefinitionRevision, error) {
+	if err := e.RoleStore.ValidateReplacementACLsLocked(&e.Catalog.Owner, e.Catalog.Read(next), next); err != nil {
+		return 0, err
+	}
+	return catalog.RevisionFrontier(e.Catalog.NextRevision(), next.Descriptors()), nil
+}
+
+// installReplacementLocked installs a validated replacement generation: its
+// catalog, rows, index roots and sequences publish at one boundary, and the
+// reserved OID, row, version, commit and serializable frontiers publish together.
+// The caller holds replacementMu and mu.
+func (e *Engine) installReplacementLocked(next *catalog.State, relations map[ids.ObjectAddress]*storage.Relation, sequences map[ids.ObjectAddress]*storage.SequenceGenerator, metadata map[ids.ObjectAddress]*storage.RelationMetadata, roots map[ids.ObjectAddress]*storage.IndexRoot, nextRow, nextVersion uint64, nextRevision ids.DefinitionRevision, nextOID ids.OID, progress map[ids.OID]uint64) {
+	sharedRoots := e.Catalog.ProjectSharedLocked(next, e.Cluster.Catalogs)
+	e.invalidateReplacedOriginSessionsLocked()
+	e.dropReplacedSlotsLocked()
+	e.replaceStatsLocked(next, relations)
+	e.Storage.SetFrontierLocked(nextRow, nextVersion)
+	e.Storage.ReplaceIndexRootsLocked(roots)
+	e.Visibility.AdvanceCommitSeqLocked()
+	next.SetEpoch(e.Catalog.State.Epoch() + 1)
+	e.installCatalogLocked(catalogInstall{next: next, relations: relations, metadata: metadata, database: DatabasePublish{Roots: sharedRoots}})
+	e.retireReplacedReplicationOriginsLocked()
+	if e.Cluster != nil {
+		e.Cluster.origins.progress = progress
+		e.bumpOriginProgressScopeLocked(ids.ObjectAddress{})
+		e.bumpOriginProgressScopeLocked(e.Catalog.DatabaseAddress())
+	}
+	e.Catalog.InstallOIDFrontierLocked(nextOID)
+	for store := range e.Cluster.Catalogs {
+		store.InstallOIDFrontierLocked(max(store.NextOID(), nextOID))
+	}
+	e.DatabaseFrozenXID = 0
+	e.Progress.VacuumByTx = nil
+	e.Progress.ClusterByTx = nil
+	for address, store := range relations {
+		if relation, ok := next.Relation(address); ok && relation.RelationKind.Stored() {
+			e.Visibility.InitializeMaintenanceLocked(store)
+		}
+	}
+	e.UpdateDatabaseMaintenanceLocked()
+	e.Exclusions.ResetLocked()
+	e.Storage.ReplaceSequencesLocked(sequences)
+	e.clearPersistentSequenceMemoryLocked()
+	e.Catalog.InstallRevisionFrontierLocked(nextRevision)
+	e.fenceSerializableLocked()
+	e.Visibility.RetireCommitTimestampsLocked()
+}
