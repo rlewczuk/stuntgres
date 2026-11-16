@@ -108,21 +108,11 @@ func admitObjectGrant(s *core.StatementScope, req role.GrantRequest, statement *
 	var scratch [8]privilegeClaim
 	claims := scratch[:0]
 	e.Mu.Lock()
-	current := e.PrivateCatalogLocked(s.PendingCatalog())
-	for i, descriptor := range targets {
-		address := descriptor.Address()
-		if address.ClassID == ids.ParameterClassID {
-			continue
-		}
-		fresh := current.Get(address)
-		if fresh == nil {
-			e.Mu.Unlock()
-			return ids.ErrCatalogReplaced
-		}
-		targets[i] = fresh
-		claims = append(claims, privilegeClaim{address: address, original: e.Catalog.State.Get(address)})
-	}
+	claims, err := captureObjectGrantClaimsLocked(s, e, targets, claims)
 	e.Mu.Unlock()
+	if err != nil {
+		return err
+	}
 	slices.SortFunc(claims, func(a, b privilegeClaim) int {
 		if n := cmp.Compare(a.address.ClassID, b.address.ClassID); n != 0 {
 			return n
@@ -148,6 +138,25 @@ func admitObjectGrant(s *core.StatementScope, req role.GrantRequest, statement *
 		}
 	}
 	return nil
+}
+
+// captureObjectGrantClaimsLocked is the lock window of admitObjectGrant.
+// Engine.Mu is held on entry and on every return.
+func captureObjectGrantClaimsLocked(s *core.StatementScope, e *core.Engine, targets []catalog.Descriptor, claims []privilegeClaim) ([]privilegeClaim, error) {
+	current := e.PrivateCatalogLocked(s.PendingCatalog())
+	for i, descriptor := range targets {
+		address := descriptor.Address()
+		if address.ClassID == ids.ParameterClassID {
+			continue
+		}
+		fresh := current.Get(address)
+		if fresh == nil {
+			return claims, ids.ErrCatalogReplaced
+		}
+		targets[i] = fresh
+		claims = append(claims, privilegeClaim{address: address, original: e.Catalog.State.Get(address)})
+	}
+	return claims, nil
 }
 
 type defaultPrivilegeClaim struct {

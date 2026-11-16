@@ -2,6 +2,7 @@ package schemacmds
 
 import (
 	"fmt"
+	"stuntgres/internal/engine/exec"
 
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/fdw"
@@ -17,16 +18,9 @@ func executeForeignImport(e *core.Engine, scope *core.StatementScope, s *parser.
 		return core.Result{}, err
 	}
 	e.Mu.Lock()
-	auth, err := e.AuthorizationLocked(scope.Op)
-	if err != nil {
-		e.Mu.Unlock()
-		return core.Result{}, err
-	}
-	stage := e.BeginCatalogStage(auth.Catalog)
-	defer e.DiscardCatalogStage(stage)
-	stage.AuthorizeLocked(auth, scope.Op.Session)
-	selection, request, wrapperName, err := fdw.PlanImport(tablecmds.NewTableHost(e, scope.Op, stage), auth, s, auth.RestrictedRelations())
+	stage, selection, request, wrapperName, err := planForeignImportLocked(e, scope, s)
 	e.Mu.Unlock()
+	defer e.DiscardCatalogStage(stage)
 	if err != nil {
 		return core.Result{}, err
 	}
@@ -68,6 +62,18 @@ func executeForeignImport(e *core.Engine, scope *core.StatementScope, s *parser.
 	}
 	err = e.ValidateAndPublishCatalogStage(scope, stage, stage.Base.Epoch())
 	return core.Result{}, err
+}
+
+// planForeignImportLocked is the lock window of executeForeignImport.
+// Engine.Mu is held on entry and on every return.
+func planForeignImportLocked(e *core.Engine, scope *core.StatementScope, s *parser.ForeignDDL) (*core.CatalogStage, exec.ForeignHandlerSelection, fdw.ImportRequest, string, error) {
+	auth, err := e.AuthorizationLocked(scope.Op)
+	if err != nil {
+		return nil, exec.ForeignHandlerSelection{}, fdw.ImportRequest{}, "", err
+	}
+	stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
+	selection, request, wrapperName, err := fdw.PlanImport(tablecmds.NewTableHost(e, scope.Op, stage), auth, s, auth.RestrictedRelations())
+	return stage, selection, request, wrapperName, err
 }
 
 // Each definition consumes a fresh stage over the newest private predecessor.

@@ -47,17 +47,11 @@ func publishExtensionStage(e *core.Engine, scope *core.StatementScope, stage *co
 	// The native unaccent script creates its dictionary before installation
 	// validation. Run the real initializer against only that new, sealed member.
 	e.Mu.Lock()
-	var dictionary *catalog.TSDictionary
-	for address, definition := range stage.Descriptors() {
-		if d, ok := definition.(*catalog.TSDictionary); ok && d.Implementation == extension.StockUnaccent && stage.Base.Get(address) == nil {
-			if dictionary != nil {
-				e.Mu.Unlock()
-				return core.Result{}, fmt.Errorf("stuntgres: multiple new unaccent script dictionaries")
-			}
-			dictionary = d
-		}
-	}
+	dictionary, err := captureExtensionDictionaryLocked(e, stage)
 	e.Mu.Unlock()
+	if err != nil {
+		return core.Result{}, err
+	}
 	if dictionary != nil {
 		if err := scope.InitializeStagedDictionary(stage, dictionary); err != nil {
 			return core.Result{}, err
@@ -76,6 +70,21 @@ func publishExtensionStage(e *core.Engine, scope *core.StatementScope, stage *co
 		return core.Result{}, err
 	}
 	return core.Result{}, nil
+}
+
+// captureExtensionDictionaryLocked is the lock window of publishExtensionStage.
+// Engine.Mu is held on entry and on every return.
+func captureExtensionDictionaryLocked(e *core.Engine, stage *core.CatalogStage) (*catalog.TSDictionary, error) {
+	var dictionary *catalog.TSDictionary
+	for address, definition := range stage.Descriptors() {
+		if d, ok := definition.(*catalog.TSDictionary); ok && d.Implementation == extension.StockUnaccent && stage.Base.Get(address) == nil {
+			if dictionary != nil {
+				return nil, fmt.Errorf("stuntgres: multiple new unaccent script dictionaries")
+			}
+			dictionary = d
+		}
+	}
+	return dictionary, nil
 }
 
 // Extension-specific observations supplement the ordinary validated catalog

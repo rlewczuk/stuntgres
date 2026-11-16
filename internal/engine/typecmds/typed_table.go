@@ -14,23 +14,11 @@ import (
 
 // AlterTableOfAndUnlock runs ALTER TABLE ... OF and NOT OF.
 func AlterTableOfAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, s *parser.AlterTableOf, count int) (core.Result, error) {
-	fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }
-	if count != 0 {
-		return fail(fmt.Errorf("stuntgres: got %d arguments, want 0", count))
-	}
-	old, ok := scope.LockedDescriptor.(*catalog.Relation)
-	if !ok {
-		return fail(ids.ErrCatalogReplaced)
-	}
-	next, err := table.AlterTableOf(core.DDLHost{E: e, Op: op}, auth, old, s)
-	if err != nil {
-		return fail(err)
-	}
-	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
-	if next.OfType != (ids.ObjectAddress{}) {
-		stage.DomainBases = append(stage.DomainBases, auth.Catalog.Get(next.OfType))
-	}
+	next, stage, err := stageAlterTableOfLocked(e, scope, op, auth, s, count)
 	e.Mu.Unlock()
+	if err != nil {
+		return core.Result{}, err
+	}
 	defer e.DiscardCatalogStage(stage)
 	if err := stage.Replace(next); err != nil {
 		return core.Result{}, err
@@ -58,4 +46,25 @@ func AlterTableOfAndUnlock(e *core.Engine, scope *core.StatementScope, op *sessi
 		scope.CompleteUtility()
 	}
 	return core.Result{}, err
+}
+
+// stageAlterTableOfLocked is the lock window of AlterTableOfAndUnlock.
+// Engine.Mu is held on entry and on every return.
+func stageAlterTableOfLocked(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, s *parser.AlterTableOf, count int) (*catalog.Relation, *core.CatalogStage, error) {
+	if count != 0 {
+		return nil, nil, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
+	}
+	old, ok := scope.LockedDescriptor.(*catalog.Relation)
+	if !ok {
+		return nil, nil, ids.ErrCatalogReplaced
+	}
+	next, err := table.AlterTableOf(core.DDLHost{E: e, Op: op}, auth, old, s)
+	if err != nil {
+		return nil, nil, err
+	}
+	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
+	if next.OfType != (ids.ObjectAddress{}) {
+		stage.DomainBases = append(stage.DomainBases, auth.Catalog.Get(next.OfType))
+	}
+	return next, stage, nil
 }

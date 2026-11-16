@@ -23,19 +23,11 @@ func ExecuteDropExtension(e *core.Engine, scope *core.StatementScope, s *parser.
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
 	e.Mu.Lock()
-	fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }
-	auth, err := e.AuthorizationLocked(scope.Op)
-	if err != nil {
-		return fail(err)
-	}
-	selected, err := extension.DropTargets(auth, auth.View, s, func(n sqlstate.Error) { scope.Op.EmitNotice(session.LevelNotice, n) })
-	if err != nil {
-		return fail(err)
-	}
-	roots := extension.RemovalRoots(auth.Catalog, selected)
-	stage := core.OwnershipStage(e, auth, scope.Op)
-	stage.Drop.DependencyPath, _ = core.ReferencePath(auth)
+	selected, roots, stage, err := stageDropExtensionLocked(e, scope, s)
 	e.Mu.Unlock()
+	if err != nil {
+		return core.Result{}, err
+	}
 	defer e.DiscardCatalogStage(stage)
 	for _, address := range access.OwnershipRelationLocks(stage.Base, roots, nil) {
 		if err := scope.AcquireSequence(e.Catalog.Domain.Ref(stage.Base.Epoch(), address), lock.AccessExclusive, true); err != nil {
@@ -84,4 +76,21 @@ func ExecuteDropExtension(e *core.Engine, scope *core.StatementScope, s *parser.
 		scope.Op.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: message, Detail: detail})
 	}
 	return result, err
+}
+
+// stageDropExtensionLocked is the lock window of ExecuteDropExtension.
+// Engine.Mu is held on entry and on every return.
+func stageDropExtensionLocked(e *core.Engine, scope *core.StatementScope, s *parser.DropExtension) ([]ids.ObjectAddress, []ids.ObjectAddress, *core.CatalogStage, error) {
+	auth, err := e.AuthorizationLocked(scope.Op)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	selected, err := extension.DropTargets(auth, auth.View, s, func(n sqlstate.Error) { scope.Op.EmitNotice(session.LevelNotice, n) })
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	roots := extension.RemovalRoots(auth.Catalog, selected)
+	stage := core.OwnershipStage(e, auth, scope.Op)
+	stage.Drop.DependencyPath, _ = core.ReferencePath(auth)
+	return selected, roots, stage, nil
 }
