@@ -259,7 +259,10 @@ func (j *StatementJumble) utilitySyntax(node any, anchor *int) {
 			return
 		}
 	}
-	if j.utilitySpecial(node, anchor) || j.utilityStatementFields(node, anchor) || j.utilitySyntaxFields(node, anchor) {
+	// No type has a case in two of these functions, so their order only
+	// decides how many switches a node passes. Syntax nodes outnumber
+	// statements and are tried before the statement families.
+	if j.utilitySpecial(node, anchor) || j.utilitySyntaxFields(node, anchor) || j.utilityStatementFields(node, anchor) {
 		return
 	}
 	switch n := node.(type) {
