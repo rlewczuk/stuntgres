@@ -83,7 +83,7 @@ func (b *Binder) BindRow(raw parser.RowExpr, target sqltype.Usage, mode sqltype.
 		}
 	} else {
 		target = sqltype.Usage{}
-		key := PreparedTypeKey{Offset: raw.Pos.Offset, Kind: RecordConstructor, Projection: int(b.FrameID())}
+		key := PreparedTypeKey{Offset: raw.Pos.Offset, Kind: RecordConstructor, Projection: int(b.Query.FrameID())}
 		retained := b.Expected.Types[key].Base
 		if retained.Type != nil && retained.Type.IsComposite() && retained.Type.CompositeLen() == len(fields) {
 			same := true
@@ -374,7 +374,7 @@ func (b *Binder) wholeRow(name parser.ObjectName, pos parser.Position, asValue b
 		}
 	}
 	if b.Target.returningAliases != nil && len(name.Parts) == 1 {
-		if expr, found, err := b.returningWholeRow(name.Parts[0].Text, b.Target.Relation, b.FrameID(), b.Target.returningAliases, pos, asValue); found {
+		if expr, found, err := b.returningWholeRow(name.Parts[0].Text, b.Target.Relation, b.Query.FrameID(), b.Target.returningAliases, pos, asValue); found {
 			return expr, err
 		}
 		_, pseudo := b.Target.returningPseudo(name)
@@ -401,7 +401,7 @@ func (b *Binder) wholeRow(name parser.ObjectName, pos parser.Position, asValue b
 			return plan.RowExpr{Info: b.Info(typ.Usage(), pos, props), Fields: fields, ReturningWhole: true, ReturningNull: b.Target.returningAliases.mode == ReturningDelete && newValues}, nil
 		}
 	}
-	if scope, newValues := b.outerReturningScope(name); scope != nil {
+	if scope, newValues := b.Query.outerReturningScope(name); scope != nil {
 		return b.outerReturningWholeRow(scope, pos, newValues)
 	}
 	q, err := b.queryQualifier(name, pos)
@@ -450,7 +450,7 @@ func (b *Binder) wholeRow(name parser.ObjectName, pos parser.Position, asValue b
 	}
 	slot := 0
 	if asValue && !b.Query.suppressWholePresence {
-		slot, err = b.WholeRowPresence(q, frame)
+		slot, err = b.Query.WholeRowPresence(q, frame)
 		if err != nil {
 			return nil, err
 		}
@@ -708,7 +708,7 @@ func (b *Binder) demandWholePresence(node expr.Expr) (expr.Expr, error) {
 			return child, false, nil
 		}
 		var namespace *QueryNamespace
-		if row.PresenceFrame == b.FrameID() {
+		if row.PresenceFrame == b.Query.FrameID() {
 			namespace = b.Query.Namespace
 		}
 		if namespace == nil {
@@ -727,7 +727,7 @@ func (b *Binder) demandWholePresence(node expr.Expr) (expr.Expr, error) {
 			if qualifier.Name != row.WholeName {
 				continue
 			}
-			slot, err := b.WholeRowPresence(qualifier, row.PresenceFrame)
+			slot, err := b.Query.WholeRowPresence(qualifier, row.PresenceFrame)
 			if err != nil {
 				return child, false, err
 			}

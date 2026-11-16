@@ -186,11 +186,11 @@ func TestViewLiteralProtocolWrittenOperands(t *testing.T) {
 		if err := b.CaptureViewLiterals(raw, captureJSONBSet{n}, analyze.ViewTargetLiteral, 0); err != nil {
 			t.Fatal(err)
 		}
-		base := analyze.ViewLiteralPath{Query: b.FrameID(), Clause: analyze.ViewTargetLiteral}
+		base := analyze.ViewLiteralPath{Query: b.Query.FrameID(), Clause: analyze.ViewTargetLiteral}
 		first, last, column := base, base, base
 		first.Node, column.Node, last.Node = 1, 3, 4
 		protocolLiterals(t, b, map[analyze.ViewLiteralPath]protocolLiteral{first: {sqltype.JSONB, "9"}, last: {sqltype.JSONB, "{}"}})
-		if !reflect.DeepEqual(b.Capture.Columns, map[analyze.ViewLiteralPath]analyze.ViewColumn{column: {Frame: b.FrameID(), Slot: 0}}) {
+		if !reflect.DeepEqual(b.Capture.Columns, map[analyze.ViewLiteralPath]analyze.ViewColumn{column: {Frame: b.Query.FrameID(), Slot: 0}}) {
 			t.Fatal("written column association", b.Capture.Columns)
 		}
 		if len(b.Capture.CastUsages) != 0 || !reflect.DeepEqual(n, frozen) || !reflect.DeepEqual(before.WrittenSlots, n.WrittenSlots) || before.Labels != n.Labels {
@@ -208,7 +208,7 @@ func TestViewLiteralProtocolWrittenOperands(t *testing.T) {
 		if err := b.CaptureViewLiterals(raw, captureStringVariadic{n}, analyze.ViewTargetLiteral, 2); err != nil {
 			t.Fatal(err)
 		}
-		one := analyze.ViewLiteralPath{Query: b.FrameID(), Clause: analyze.ViewTargetLiteral, Target: 2, Node: 2}
+		one := analyze.ViewLiteralPath{Query: b.Query.FrameID(), Clause: analyze.ViewTargetLiteral, Target: 2, Node: 2}
 		two := one
 		two.Node = 3
 		protocolLiterals(t, b, map[analyze.ViewLiteralPath]protocolLiteral{one: {sqltype.Int4, "1"}, two: {sqltype.Int4, "2"}})
@@ -239,12 +239,12 @@ func TestViewLiteralProtocolOccurrenceOwnership(t *testing.T) {
 	last.Pos = parser.Position{Offset: 7}
 	outer.Args[1] = last
 	contexts := []analyze.ViewLiteralPath{
-		{Query: b.FrameID(), Clause: analyze.ViewTargetLiteral, Target: 0},
-		{Query: b.FrameID(), Clause: analyze.ViewTargetLiteral, Target: 1},
-		{Query: b.FrameID(), Clause: analyze.ViewWhereLiteral},
-		{Query: b.FrameID() + 1, Clause: analyze.ViewTargetLiteral},
-		{Query: b.FrameID(), Clause: analyze.ViewFunctionLiteral, Source: 1, Target: 1},
-		{Query: b.FrameID(), Clause: analyze.ViewValuesCellLiteral, Row: 1, Target: 1},
+		{Query: b.Query.FrameID(), Clause: analyze.ViewTargetLiteral, Target: 0},
+		{Query: b.Query.FrameID(), Clause: analyze.ViewTargetLiteral, Target: 1},
+		{Query: b.Query.FrameID(), Clause: analyze.ViewWhereLiteral},
+		{Query: b.Query.FrameID() + 1, Clause: analyze.ViewTargetLiteral},
+		{Query: b.Query.FrameID(), Clause: analyze.ViewFunctionLiteral, Source: 1, Target: 1},
+		{Query: b.Query.FrameID(), Clause: analyze.ViewValuesCellLiteral, Row: 1, Target: 1},
 	}
 	want := make(map[analyze.ViewLiteralPath]protocolLiteral)
 	for _, path := range contexts {
@@ -276,7 +276,7 @@ func TestViewLiteralProtocolAnnotations(t *testing.T) {
 		if err := b.CaptureViewLiterals(raw, captureArraySearch{n}, analyze.ViewTargetLiteral, 0); err != nil {
 			t.Fatal(err)
 		}
-		parent := analyze.ViewLiteralPath{Query: b.FrameID(), Clause: analyze.ViewTargetLiteral, Argument: 1}
+		parent := analyze.ViewLiteralPath{Query: b.Query.FrameID(), Clause: analyze.ViewTargetLiteral, Argument: 1}
 		written := parent
 		written.Argument = 0
 		written.Node = 2
@@ -297,7 +297,7 @@ func TestViewLiteralProtocolAnnotations(t *testing.T) {
 		if err := b.CaptureViewLiterals(raw, captureSleep{n}, analyze.ViewTargetLiteral, 0); err != nil {
 			t.Fatal(err)
 		}
-		parent := analyze.ViewLiteralPath{Query: b.FrameID(), Clause: analyze.ViewTargetLiteral}
+		parent := analyze.ViewLiteralPath{Query: b.Query.FrameID(), Clause: analyze.ViewTargetLiteral}
 		if !reflect.DeepEqual(b.Capture.CastUsages, map[analyze.ViewLiteralPath]sqltype.Usage{parent: b.Type(sqltype.Float8).Usage()}) || !reflect.DeepEqual(before, n) {
 			t.Fatal("sleep call-level usage", b.Capture.CastUsages)
 		}
@@ -324,7 +324,7 @@ func TestViewLiteralProtocolAnnotations(t *testing.T) {
 			if err := b.CaptureViewLiterals(raw, wrapped, analyze.ViewTargetLiteral, 0); err != nil {
 				t.Fatal(err)
 			}
-			parent := analyze.ViewLiteralPath{Query: b.FrameID(), Clause: analyze.ViewTargetLiteral}
+			parent := analyze.ViewLiteralPath{Query: b.Query.FrameID(), Clause: analyze.ViewTargetLiteral}
 			want := map[analyze.ViewLiteralPath]bool{parent: true}
 			if tc.similar {
 				if !reflect.DeepEqual(b.Capture.SimilarSubstrings, want) || len(b.Capture.PosixSubstrings) != 0 {
@@ -348,10 +348,10 @@ func TestViewLiteralProtocolAnnotations(t *testing.T) {
 		if err := b.CaptureViewLiterals(raw, conversion, analyze.ViewTargetLiteral, 0); err != nil {
 			t.Fatal(err)
 		}
-		parent := analyze.ViewLiteralPath{Query: b.FrameID(), Clause: analyze.ViewTargetLiteral}
+		parent := analyze.ViewLiteralPath{Query: b.Query.FrameID(), Clause: analyze.ViewTargetLiteral}
 		child := parent
 		child.Node = 1
-		if !reflect.DeepEqual(b.Capture.CastUsages, map[analyze.ViewLiteralPath]sqltype.Usage{parent: b.Type(sqltype.Text).Usage()}) || !reflect.DeepEqual(b.Capture.Columns, map[analyze.ViewLiteralPath]analyze.ViewColumn{child: {Frame: b.FrameID(), Slot: 0}}) || len(b.Capture.Literals) != 0 || !reflect.DeepEqual(before, n.Args) {
+		if !reflect.DeepEqual(b.Capture.CastUsages, map[analyze.ViewLiteralPath]sqltype.Usage{parent: b.Type(sqltype.Text).Usage()}) || !reflect.DeepEqual(b.Capture.Columns, map[analyze.ViewLiteralPath]analyze.ViewColumn{child: {Frame: b.Query.FrameID(), Slot: 0}}) || len(b.Capture.Literals) != 0 || !reflect.DeepEqual(before, n.Args) {
 			t.Fatal("FORMAT input or RETURNING ownership", b.Capture.CastUsages, b.Capture.Columns)
 		}
 	})
@@ -363,11 +363,11 @@ func TestViewLiteralProtocolAnnotations(t *testing.T) {
 		if err := b.CaptureViewLiterals(raw, captureNullCount{n}, analyze.ViewTargetLiteral, 0); err != nil {
 			t.Fatal(err)
 		}
-		parent := analyze.ViewLiteralPath{Query: b.FrameID(), Clause: analyze.ViewTargetLiteral}
+		parent := analyze.ViewLiteralPath{Query: b.Query.FrameID(), Clause: analyze.ViewTargetLiteral}
 		child := parent
 		child.Node = 1
 		want := analyze.TypeOccurrence{Kind: analyze.CompositeDotBuiltin, Base: b.Type(sqltype.Text).Usage(), Function: functions.CountNulls}
-		if !reflect.DeepEqual(b.Capture.Composites, map[analyze.ViewLiteralPath]analyze.TypeOccurrence{parent: want}) || !reflect.DeepEqual(b.Capture.Columns, map[analyze.ViewLiteralPath]analyze.ViewColumn{child: {Frame: b.FrameID(), Slot: 0}}) || len(b.Capture.CastUsages) != 0 {
+		if !reflect.DeepEqual(b.Capture.Composites, map[analyze.ViewLiteralPath]analyze.TypeOccurrence{parent: want}) || !reflect.DeepEqual(b.Capture.Columns, map[analyze.ViewLiteralPath]analyze.ViewColumn{child: {Frame: b.Query.FrameID(), Slot: 0}}) || len(b.Capture.CastUsages) != 0 {
 			t.Fatal("dot builtin identity/base ownership", b.Capture.Composites, b.Capture.Columns)
 		}
 	})

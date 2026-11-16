@@ -56,8 +56,8 @@ func TestQueryLateralBinding(t *testing.T) {
 			}
 			source := bound.(*plan.DerivedNode)
 			child := source.Query.Root.(*plan.ProjectNode)
-			if b.Query.Namespace != parent || b.FrameID() != 7 || len(b.Query.Scopes) != 0 || child.Frame == 7 || source.ScanFrame != 7 || !source.Lateral || len(ns.Columns) == 0 {
-				t.Fatal("child borrowed or leaked the parent frame", source, child.Frame, b.FrameID())
+			if b.Query.Namespace != parent || b.Query.FrameID() != 7 || len(b.Query.Scopes) != 0 || child.Frame == 7 || source.ScanFrame != 7 || !source.Lateral || len(ns.Columns) == 0 {
+				t.Fatal("child borrowed or leaked the parent frame", source, child.Frame, b.Query.FrameID())
 			}
 			if len(source.Correlations) == 0 {
 				t.Fatal("free parent reads lost")
@@ -128,11 +128,11 @@ func TestQueryLateralBinding(t *testing.T) {
 			}
 			_, _, err := b.BindFrom(source)
 			var diagnostic *sqlstate.Error
-			if !errors.As(err, &diagnostic) || diagnostic.Code != "42P01" || b.Query.Namespace != parent || b.FrameID() != 7 || len(b.Query.Scopes) != 0 {
+			if !errors.As(err, &diagnostic) || diagnostic.Code != "42P01" || b.Query.Namespace != parent || b.Query.FrameID() != 7 || len(b.Query.Scopes) != 0 {
 				t.Fatal("ordinary source gained sibling visibility or leaked scope", err)
 			}
 			_, _, err = b.BindFrom(lateralBindingDerived(lateralBindingColumn("later", "a")))
-			if !errors.As(err, &diagnostic) || diagnostic.Code != "42P01" || b.Query.Namespace != parent || b.FrameID() != 7 || len(b.Query.Scopes) != 0 {
+			if !errors.As(err, &diagnostic) || diagnostic.Code != "42P01" || b.Query.Namespace != parent || b.Query.FrameID() != 7 || len(b.Query.Scopes) != 0 {
 				t.Fatal("failed lateral child leaked its frame", err)
 			}
 		}

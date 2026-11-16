@@ -110,7 +110,7 @@ func TestArraySearchViewCoercions(t *testing.T) {
 		}
 	}
 	b.NormalizeStoredQuerySyntax(syntax)
-	project := &plan.ProjectNode{QuerySchema: plan.QuerySchema{{Name: "r", Usage: wideArray.Usage()}, {Name: "ps", Usage: array.Usage()}}, Child: &plan.SingletonNode{}, Expressions: []expr.Expr{outer, positions}, Frame: b.FrameID(), Syntax: syntax}
+	project := &plan.ProjectNode{QuerySchema: plan.QuerySchema{{Name: "r", Usage: wideArray.Usage()}, {Name: "ps", Usage: array.Usage()}}, Child: &plan.SingletonNode{}, Expressions: []expr.Expr{outer, positions}, Frame: b.Query.FrameID(), Syntax: syntax}
 	original := stored.NewView(stored.ViewParts{Query: &plan.Query{Root: project}, Syntax: syntax, Dependencies: b.Dependencies, RoutineRefs: b.Capture.RoutineRefs, Literals: b.Capture.Literals, CastUsages: b.Capture.CastUsages, Collations: b.Capture.Collations})
 	original = original.With(func(p *stored.ViewParts) { p.Frames, p.Queries = analyze.CollectQueryFrames(project) })
 	if err := original.ValidateLiterals(sourceEngine.CatalogRead()); err != nil {
@@ -118,7 +118,7 @@ func TestArraySearchViewCoercions(t *testing.T) {
 	}
 	path := []ids.ObjectAddress{{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}, {ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}}
 	render := func(view catalog.Read, definition *stored.View, target int) {
-		r := stored.QueryRenderer{View: definition, Frame: b.FrameID(), Presentation: stored.Presentation{Deparse: true, Pretty: true, Path: path}}
+		r := stored.QueryRenderer{View: definition, Frame: b.Query.FrameID(), Presentation: stored.Presentation{Deparse: true, Pretty: true, Path: path}}
 		if _, err := r.ExpressionSQL(ctx, view, definition.Syntax().Targets[target], analyze.ViewLiteralPath{Clause: analyze.ViewTargetLiteral, Target: target}); err != nil {
 			t.Fatal(err)
 		}

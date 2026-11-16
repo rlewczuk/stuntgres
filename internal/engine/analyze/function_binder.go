@@ -136,7 +136,7 @@ func (b *Binder) LiteralNull(arg expr.Expr) bool { return exec.RandomLiteralNull
 
 func (b *Binder) NoteVisibilitySnapshot() { b.Consumer.VisibilitySnapshot = true }
 
-func (b *Binder) Frame() uint32 { return b.FrameID() }
+func (b *Binder) Frame() uint32 { return b.Query.FrameID() }
 
 func (b *Binder) CapturePolymorphicBody(node expr.Expr) error {
 	return b.capturePolymorphicBody(node)

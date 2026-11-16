@@ -277,7 +277,7 @@ func TestJSONArrayAggregateStoredReturningPresentation(t *testing.T) {
 		t.Fatal(err)
 	}
 	renderer := stored.NewQueryRenderer(stored.NewView(stored.ViewParts{Literals: b.Capture.Literals, CastUsages: b.Capture.CastUsages}))
-	renderer.Frame = b.FrameID()
+	renderer.Frame = b.Query.FrameID()
 	text, err := renderer.ExpressionSQL(ctx, e.CatalogRead(), raw, analyze.ViewLiteralPath{Clause: analyze.ViewTargetLiteral})
 	if err != nil {
 		t.Fatal(err)

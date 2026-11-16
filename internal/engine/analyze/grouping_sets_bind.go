@@ -113,17 +113,17 @@ func (b *Binder) BindGroupClause(raw *parser.GroupClause, projection []expr.Expr
 		}
 		var operation *plan.GroupingExpr
 		plan.WalkExpression(key, func(node expr.Expr) {
-			if n, ok := node.(plan.GroupingExpr); ok && n.Frame == b.FrameID() && operation == nil {
+			if n, ok := node.(plan.GroupingExpr); ok && n.Frame == b.Query.FrameID() && operation == nil {
 				operation = &n
 			}
 		})
 		if operation != nil {
 			return out, expr.ErrorAt("42803", "grouping operations are not allowed in GROUP BY", operation.Pos)
 		}
-		if call := AggregateOccurrence(key); call != nil && (call.Frame == 0 || call.Frame == b.FrameID()) {
+		if call := AggregateOccurrence(key); call != nil && (call.Frame == 0 || call.Frame == b.Query.FrameID()) {
 			return out, expr.ErrorAt("42803", "aggregate functions are not allowed in GROUP BY", call.Pos)
 		}
-		if call := WindowOccurrence(key); call != nil && call.Frame == b.FrameID() {
+		if call := WindowOccurrence(key); call != nil && call.Frame == b.Query.FrameID() {
 			return out, expr.ErrorAt("42P20", "window functions are not allowed in GROUP BY", call.Pos)
 		}
 		key, err = b.FinalizeProjection(key)
@@ -335,7 +335,7 @@ func (b *Binder) bindGrouping(raw parser.GroupingExpr) (expr.Expr, error) {
 	if b.Consumer.IndexConsumer {
 		return nil, expr.ErrorAt("42803", "grouping operations are not allowed in index expressions", raw.Pos)
 	}
-	owner, index := b.argumentQueryOwner(func(visit func(expr.Expr)) {
+	owner, index := b.Query.argumentQueryOwner(func(visit func(expr.Expr)) {
 		for _, arg := range args {
 			WalkQueryArgumentExpression(arg, visit)
 		}
@@ -384,7 +384,7 @@ func (b *Binder) bindGrouping(raw parser.GroupingExpr) (expr.Expr, error) {
 }
 
 func (b *Binder) RewriteGrouping(e plan.GroupingExpr, keys []expr.Expr) (expr.Expr, error) {
-	if e.Frame != b.FrameID() {
+	if e.Frame != b.Query.FrameID() {
 		return e, nil
 	}
 	refs := make([]int, len(e.Args))

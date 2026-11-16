@@ -67,8 +67,8 @@ func (b *Binder) bindQueryBound(raw parser.Expr, clause string, literalClause Vi
 		}
 		bound = plan.CoercionExpr{Info: b.Info(usage, bound.SourcePosition(), CoercionProperties(bound, coercionPlan)), Child: bound, Plan: coercionPlan, Mode: sqltype.Assignment}
 	}
-	if ExpressionUsesFrame(bound, b.FrameID()) {
-		pos := FirstQueryBoundFrameVariable(bound, b.FrameID())
+	if ExpressionUsesFrame(bound, b.Query.FrameID()) {
+		pos := FirstQueryBoundFrameVariable(bound, b.Query.FrameID())
 		return nil, expr.ErrorAt("42P10", "argument of "+clause+" must not contain variables", pos)
 	}
 	if (b.Params.NoParameters || b.Consumer.frozenDefinition) && captureLiterals {

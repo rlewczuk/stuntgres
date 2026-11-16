@@ -140,7 +140,7 @@ func bindMerge(out *Binding, binder *Binder, auth Authority, requiredRef ids.Obj
 		arm := &merge.Arms[i]
 		arm.Match, arm.Action = raw.Match, raw.Action
 		if raw.Condition != nil {
-			binder.Target.mergeWhenFrame = binder.FrameID()
+			binder.Target.mergeWhenFrame = binder.Query.FrameID()
 			binder.Clause.AggregateClause = "WHEN"
 			arm.Condition, err = binder.BindBoolean(raw.Condition, FilterContext, "WHEN")
 			binder.Target.mergeWhenFrame = 0

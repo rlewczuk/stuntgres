@@ -70,8 +70,8 @@ func (b *Binder) QueryColumnAt(c QueryColumn, pos parser.Position) expr.Expr {
 			leaf.Uses = append(leaf.Uses, c.Physical)
 		}
 	}
-	column := plan.ColumnExpr{Info: b.Info(c.Descriptor.Usage, pos, expr.Properties{RowDependent: true}), Origin: origin, Scope: 1, Frame: b.FrameID(), Slot: c.Slot}
-	column.MergeSource = c.Leaf != QueryTargetLeaf && b.mergeReturningFrame(b.FrameID())
+	column := plan.ColumnExpr{Info: b.Info(c.Descriptor.Usage, pos, expr.Properties{RowDependent: true}), Origin: origin, Scope: 1, Frame: b.Query.FrameID(), Slot: c.Slot}
+	column.MergeSource = c.Leaf != QueryTargetLeaf && b.mergeReturningFrame(b.Query.FrameID())
 	if b.Target.GeneratedOwner == nil && !b.Consumer.CopyWhere {
 		column = column.WithGeneration(relation, c.Physical, c.Slot-c.Physical)
 		if column.Virtual != nil && c.Leaf >= 0 {
@@ -102,7 +102,7 @@ func (b *Binder) queryQualifier(name parser.ObjectName, pos parser.Position) (*Q
 		if b.Clause.AggregateClause == "FROM" && b.Clause.stringFromForbidden {
 			return nil, stringLateralError(*match, pos, false)
 		}
-		b.Query.resolvedQueryFrame = b.FrameID()
+		b.Query.resolvedQueryFrame = b.Query.FrameID()
 		return match, nil
 	}
 	for i := len(b.Query.Scopes) - 1; i >= 0; i-- {
@@ -139,13 +139,13 @@ func (b *Binder) queryQualifier(name parser.ObjectName, pos parser.Position) (*Q
 		err := expr.ErrorAt("42P01", fmt.Sprintf(`invalid reference to FROM-clause entry for table "%s"`, label), pos).(*sqlstate.Error)
 		visibleAlias := false
 		if q.Original == label && q.Alias != "" && q.Alias != label {
-			visibleAlias = b.queryAliasVisible(q.Alias, q.Ref)
+			visibleAlias = b.Query.queryAliasVisible(q.Alias, q.Ref)
 		}
 		if visibleAlias {
 			err.Hint = fmt.Sprintf(`Perhaps you meant to reference the table alias "%s".`, q.Alias)
 		} else {
 			err.Detail = fmt.Sprintf(`There is an entry for table "%s", but it cannot be referenced from this part of the query.`, q.Name)
-			if b.queryQualifierNeedsLateral(q) && !q.ExcludeColumnDiagnostics && !q.LateralForbidden && (q.Ref != (ids.ObjectRef{}) || q.Alias != "") {
+			if b.Query.queryQualifierNeedsLateral(q) && !q.ExcludeColumnDiagnostics && !q.LateralForbidden && (q.Ref != (ids.ObjectRef{}) || q.Alias != "") {
 				err.Hint = "To reference that table, you must mark this subquery with LATERAL."
 			}
 		}
@@ -159,7 +159,7 @@ func (b *Binder) queryColumn(raw parser.ColumnExpr) (expr.Expr, error) {
 		return nil, fmt.Errorf("stuntgres: invalid query column name")
 	}
 	if len(parts) == 2 {
-		if scope, newValues := b.outerReturningScope(parser.ObjectName{Parts: parts[:1]}); scope != nil {
+		if scope, newValues := b.Query.outerReturningScope(parser.ObjectName{Parts: parts[:1]}); scope != nil {
 			relation := scope.relation
 			if subID, typeID := catalog.SystemAttribute(parts[1].Text); subID != 0 && relation.HasSystemAttributes() {
 				n := b.targetSystemAttribute(parts[1].Text, scope.frame, raw.Pos)
@@ -190,7 +190,7 @@ func (b *Binder) queryColumn(raw parser.ColumnExpr) (expr.Expr, error) {
 		namespace = &QueryNamespace{}
 	}
 	columns := namespace.Columns
-	frame := b.FrameID()
+	frame := b.Query.FrameID()
 	var qualified *QueryQualifier
 	if len(parts) > 1 {
 		q, err := b.queryQualifier(parser.ObjectName{Parts: parts[:len(parts)-1]}, raw.Pos)
@@ -255,7 +255,7 @@ func (b *Binder) queryColumn(raw parser.ColumnExpr) (expr.Expr, error) {
 		}
 		// Only after all visible column scopes fail may an unqualified name
 		// denote a relation's whole row. Ambiguity never reaches this fallback.
-		if scope, newValues := b.outerReturningScope(raw.Name); scope != nil {
+		if scope, newValues := b.Query.outerReturningScope(raw.Name); scope != nil {
 			return b.outerReturningWholeRow(scope, raw.Pos, newValues)
 		}
 		for _, q := range namespace.Qualifiers {
@@ -335,7 +335,7 @@ func (b *Binder) bindFromWithDefinitions(item parser.FromItem, definitions []par
 		b.Capture.Namespaces = append(b.Capture.Namespaces, ViewNamespace{})
 		defer func() {
 			if failure == nil {
-				b.Capture.Namespaces[ordinal].Frame = b.FrameID()
+				b.Capture.Namespaces[ordinal].Frame = b.Query.FrameID()
 				b.Capture.Namespaces[ordinal].Node, b.Capture.Namespaces[ordinal].Ordinal = FrozenNamespaceNode(root)
 				b.Capture.Namespaces[ordinal].Columns = b.Query.freezeViewColumns(namespace.Columns)
 				for _, q := range namespace.Qualifiers {
@@ -375,9 +375,9 @@ func (b *Binder) bindFromWithDefinitions(item parser.FromItem, definitions []par
 			columns[i] = QueryColumn{Descriptor: column, Slot: i, Leaf: -1}
 		}
 		b.Query.Hidden = append(b.Query.Hidden, QueryQualifier{Name: "unnamed_subquery", Columns: columns})
-		root := &plan.DerivedNode{QuerySchema: schema, Query: query, ScanFrame: b.FrameID(), Lateral: n.Lateral}
+		root := &plan.DerivedNode{QuerySchema: schema, Query: query, ScanFrame: b.Query.FrameID(), Lateral: n.Lateral}
 		if n.Lateral {
-			root.Correlations = b.derivedCorrelations(query.Root)
+			root.Correlations = b.Query.derivedCorrelations(query.Root)
 		}
 		return root, QueryNamespace{Columns: columns, Frame: schema}, nil
 	case *parser.ValuesQuery:
@@ -401,7 +401,7 @@ func (b *Binder) bindFromWithDefinitions(item parser.FromItem, definitions []par
 		}
 		b.Query.Hidden = append(b.Query.Hidden, QueryQualifier{Name: "unnamed_subquery", Columns: columns})
 		if n.Lateral {
-			return &plan.DerivedNode{QuerySchema: schema, Query: query, ScanFrame: b.FrameID(), Lateral: true, Correlations: b.derivedCorrelations(query.Root)}, QueryNamespace{Columns: columns, Frame: schema}, nil
+			return &plan.DerivedNode{QuerySchema: schema, Query: query, ScanFrame: b.Query.FrameID(), Lateral: true, Correlations: b.Query.derivedCorrelations(query.Root)}, QueryNamespace{Columns: columns, Frame: schema}, nil
 		}
 		return query.Root, QueryNamespace{Columns: columns, Frame: schema}, nil
 	case *parser.TableReference:
@@ -621,7 +621,7 @@ func (b *Binder) bindFromWithDefinitions(item parser.FromItem, definitions []par
 		var forbidden plan.FunctionCorrelation
 		captures := append([]plan.FunctionCorrelation(nil), fromCorrelations(left)...)
 		for _, capture := range fromCorrelations(right) {
-			if (capture.QueryOccurrence != 0 || capture.PresenceSlot != 0) && capture.Frame == b.FrameID() {
+			if (capture.QueryOccurrence != 0 || capture.PresenceSlot != 0) && capture.Frame == b.Query.FrameID() {
 				if !fromCorrelationInNamespace(&lns, capture) {
 					if !fromCorrelationInNamespace(inherited, capture) {
 						return nil, QueryNamespace{}, fmt.Errorf("stuntgres: invalid FROM correlation occurrence")
@@ -636,9 +636,9 @@ func (b *Binder) bindFromWithDefinitions(item parser.FromItem, definitions []par
 				dependent = true
 				continue
 			}
-			if capture.Frame != b.FrameID() || capture.Slot < prefix {
+			if capture.Frame != b.Query.FrameID() || capture.Slot < prefix {
 				captures = append(captures, capture)
-				inheritedDemand = inheritedDemand || capture.Frame == b.FrameID()
+				inheritedDemand = inheritedDemand || capture.Frame == b.Query.FrameID()
 				continue
 			}
 			if capture.Slot >= prefix+len(lns.Frame) {
@@ -656,14 +656,14 @@ func (b *Binder) bindFromWithDefinitions(item parser.FromItem, definitions []par
 		}
 		if prefix != 0 && !inheritedDemand {
 			previous := right
-			right, err = RebaseFromCorrelation(b.Host, b.BindingCatalog(), right, b.FrameID(), prefix)
+			right, err = RebaseFromCorrelation(b.Host, b.BindingCatalog(), right, b.Query.FrameID(), prefix)
 			if err != nil {
 				return nil, QueryNamespace{}, err
 			}
 			rebindFromNamespace(&ns, previous, right)
 			prefix = 0
 		}
-		join := &plan.JoinNode{QuerySchema: ns.Frame, Kind: n.Kind, Comma: n.Comma, Left: left, Right: right, LeftWidth: len(lns.Frame), RightWidth: len(rns.Frame), ViewOrdinal: joinOrdinal, CorrelatedRight: dependent, Frame: b.FrameID(), CorrelationPrefix: prefix, CorrelationIdentityPrefix: inheritedIdentity, Correlations: captures}
+		join := &plan.JoinNode{QuerySchema: ns.Frame, Kind: n.Kind, Comma: n.Comma, Left: left, Right: right, LeftWidth: len(lns.Frame), RightWidth: len(rns.Frame), ViewOrdinal: joinOrdinal, CorrelatedRight: dependent, Frame: b.Query.FrameID(), CorrelationPrefix: prefix, CorrelationIdentityPrefix: inheritedIdentity, Correlations: captures}
 		old := b.Query.Namespace
 		b.Query.Namespace = &ns
 		defer func() { b.Query.Namespace = old }()
@@ -865,16 +865,16 @@ func usingQueryColumn(columns []QueryColumn, name, side string) (QueryColumn, er
 	return result, nil
 }
 
-func (b *Binder) queryAliasVisible(name string, ref ids.ObjectRef) bool {
-	if b.Query.Namespace != nil {
-		for _, q := range b.Query.Namespace.Qualifiers {
+func (level *QueryScopeState) queryAliasVisible(name string, ref ids.ObjectRef) bool {
+	if level.Namespace != nil {
+		for _, q := range level.Namespace.Qualifiers {
 			if q.Name == name && q.Ref == ref {
 				return true
 			}
 		}
 	}
-	for i := len(b.Query.Scopes) - 1; i >= 0; i-- {
-		scope := &b.Query.Scopes[i]
+	for i := len(level.Scopes) - 1; i >= 0; i-- {
+		scope := &level.Scopes[i]
 		if !scope.allowed || scope.namespace == nil {
 			continue
 		}
@@ -887,12 +887,12 @@ func (b *Binder) queryAliasVisible(name string, ref ids.ObjectRef) bool {
 	return false
 }
 
-func (b *Binder) queryQualifierNeedsLateral(q QueryQualifier) bool {
-	if b.Query.NonLateral {
+func (level *QueryScopeState) queryQualifierNeedsLateral(q QueryQualifier) bool {
+	if level.NonLateral {
 		return true
 	}
-	for i := len(b.Query.Scopes) - 1; i >= 0; i-- {
-		scope := &b.Query.Scopes[i]
+	for i := len(level.Scopes) - 1; i >= 0; i-- {
+		scope := &level.Scopes[i]
 		if scope.allowed && !scope.nonLateral {
 			continue
 		}
@@ -1034,24 +1034,24 @@ func (b *Binder) BindMixedFunctionTable(rawCalls []parser.FunctionExpr, ordinali
 	if ordinal >= 0 {
 		for i, raw := range rawCalls {
 			bound := calls[i]
-			path := ViewLiteralPath{Query: b.FrameID(), Clause: ViewFunctionLiteral, Source: ordinal, Target: i}
+			path := ViewLiteralPath{Query: b.Query.FrameID(), Clause: ViewFunctionLiteral, Source: ordinal, Target: i}
 			at := 0
 			if err := b.CaptureViewLiteralTree(raw, bound, path, &at); err != nil {
 				return nil, QueryNamespace{}, err
 			}
 		}
 	}
-	captures := b.functionCorrelations(calls)
+	captures := b.Query.functionCorrelations(calls)
 	b.Query.Hidden = append(b.Query.Hidden, q)
-	return &plan.FunctionFromNode{QuerySchema: schema, Calls: calls, Ordinality: ordinality, Frame: b.FrameID(), Correlated: len(captures) != 0, Correlations: captures, RegexpNamespace: true, ViewOrdinal: ordinal}, QueryNamespace{Columns: columns, Qualifiers: []QueryQualifier{q}, Frame: schema}, nil
+	return &plan.FunctionFromNode{QuerySchema: schema, Calls: calls, Ordinality: ordinality, Frame: b.Query.FrameID(), Correlated: len(captures) != 0, Correlations: captures, RegexpNamespace: true, ViewOrdinal: ordinal}, QueryNamespace{Columns: columns, Qualifiers: []QueryQualifier{q}, Frame: schema}, nil
 }
 
-func (q *QueryScopeState) freezeViewColumns(columns []QueryColumn) []ViewNamespaceColumn {
+func (level *QueryScopeState) freezeViewColumns(columns []QueryColumn) []ViewNamespaceColumn {
 	out := make([]ViewNamespaceColumn, len(columns))
 	for i, c := range columns {
 		out[i] = ViewNamespaceColumn{Name: c.Descriptor.Name, Slot: c.Slot, Leaf: c.Leaf}
 		if c.Leaf >= 0 {
-			out[i].Attribute = q.Sources[c.Leaf].Relation.Attributes[c.Physical]
+			out[i].Attribute = level.Sources[c.Leaf].Relation.Attributes[c.Physical]
 		}
 	}
 	return out

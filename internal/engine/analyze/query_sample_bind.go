@@ -71,11 +71,11 @@ func (b *Binder) bindTableSample(raw *parser.TableSample, occurrence int) (*plan
 		if err := b.CaptureViewLiterals(argument, count, ViewSampleLiteral, occurrence); err != nil {
 			return nil, err
 		}
-		if err := b.Capture.CaptureRoutineReference(ViewLiteralPath{Query: b.FrameID(), Clause: ViewSampleHandler, Target: occurrence}, ref); err != nil {
+		if err := b.Capture.CaptureRoutineReference(ViewLiteralPath{Query: b.Query.FrameID(), Clause: ViewSampleHandler, Target: occurrence}, ref); err != nil {
 			return nil, err
 		}
 	}
-	return &plan.TableSample{Handler: ref, Procedure: procedure, Argument: count, Correlations: b.queryCorrelations([]expr.Expr{count}, false)}, nil
+	return &plan.TableSample{Handler: ref, Procedure: procedure, Argument: count, Correlations: b.Query.queryCorrelations([]expr.Expr{count}, false)}, nil
 }
 
 func sampleRelationError(name parser.ObjectName) error {

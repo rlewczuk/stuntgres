@@ -24,7 +24,7 @@ func (b *Binder) bindCTEDefinitions(rawDefinitions []parser.CommonTableExpressio
 	for _, index := range analysis.Order {
 		raw := rawDefinitions[index]
 		start := len(b.Query.Sources)
-		definition := &plan.CTEDefinition{Owner: b.FrameID(), Hint: raw.Materialization, Position: raw.Name.Pos, Name: raw.Name.Text, Columns: raw.Columns, Recursive: analysis.Recursive[index]}
+		definition := &plan.CTEDefinition{Owner: b.Query.FrameID(), Hint: raw.Materialization, Position: raw.Name.Pos, Name: raw.Name.Text, Columns: raw.Columns, Recursive: analysis.Recursive[index]}
 		if raw.Search != nil {
 			definition.Search = &plan.SearchRecipe{Syntax: raw.Search}
 		}
@@ -120,12 +120,12 @@ func (b *Binder) bindCTEScan(table *parser.TableReference, binding cteBinding) (
 		if b.cte.recursiveFrames == nil {
 			b.cte.recursiveFrames = make(map[uint32]bool)
 		}
-		b.cte.recursiveFrames[b.FrameID()] = true
+		b.cte.recursiveFrames[b.Query.FrameID()] = true
 	} else {
 		scan = &plan.DerivedNode{}
 		root = scan
 	}
-	*scan = plan.DerivedNode{QuerySchema: schema, Query: d.Query, CTE: d, Table: table, Ordinal: -1 - b.cte.scanOrdinal, ScanFrame: b.FrameID(), Demand: make([]bool, len(schema))}
+	*scan = plan.DerivedNode{QuerySchema: schema, Query: d.Query, CTE: d, Table: table, Ordinal: -1 - b.cte.scanOrdinal, ScanFrame: b.Query.FrameID(), Demand: make([]bool, len(schema))}
 	b.cte.scanOrdinal++
 	columns := make([]QueryColumn, len(schema))
 	for i, column := range schema {

@@ -16,7 +16,7 @@ import (
 )
 
 func (b *Binder) CaptureViewLiterals(raw parser.Expr, bound expr.Expr, clause ViewLiteralClause, target int) error {
-	path := ViewLiteralPath{Query: b.FrameID(), Clause: clause, Target: target}
+	path := ViewLiteralPath{Query: b.Query.FrameID(), Clause: clause, Target: target}
 	ordinal := 0
 	return b.CaptureViewLiteralTree(raw, bound, path, &ordinal)
 }

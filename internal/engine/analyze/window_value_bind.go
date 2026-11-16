@@ -32,7 +32,7 @@ func (b *Binder) windowValueAliases(calls []plan.WindowCall, projection []expr.E
 	owners := make([]*plan.WindowExpr, 0, len(calls))
 	retain := func(expression expr.Expr) {
 		leaf, ok := expression.(*plan.WindowExpr)
-		if !ok || leaf.Frame != b.FrameID() || leaf.Call < 0 || leaf.Call >= len(calls) || !calls[leaf.Call].Operation.EvaluatesArgument() {
+		if !ok || leaf.Frame != b.Query.FrameID() || leaf.Call < 0 || leaf.Call >= len(calls) || !calls[leaf.Call].Operation.EvaluatesArgument() {
 			return
 		}
 		for _, owner := range owners {
@@ -59,7 +59,7 @@ func (b *Binder) windowValueAliases(calls []plan.WindowCall, projection []expr.E
 		}
 		plan.WalkExpression(expression, func(child expr.Expr) {
 			leaf, ok := child.(*plan.WindowExpr)
-			if !ok || leaf.Frame != b.FrameID() || leaf.Call < 0 || leaf.Call >= len(calls) || !calls[leaf.Call].Operation.EvaluatesArgument() {
+			if !ok || leaf.Frame != b.Query.FrameID() || leaf.Call < 0 || leaf.Call >= len(calls) || !calls[leaf.Call].Operation.EvaluatesArgument() {
 				return
 			}
 			for _, owner := range owners {

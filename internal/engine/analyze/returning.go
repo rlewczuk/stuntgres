@@ -281,7 +281,7 @@ func (b *Binder) returningColumn(raw parser.ColumnExpr) (expr.Expr, error) {
 			}
 		}
 		if !column {
-			if expr, found, err := b.returningWholeRow(parts[0].Text, b.Target.Relation, b.FrameID(), b.Target.returningAliases, raw.Pos, true); found {
+			if expr, found, err := b.returningWholeRow(parts[0].Text, b.Target.Relation, b.Query.FrameID(), b.Target.returningAliases, raw.Pos, true); found {
 				return expr, err
 			}
 		}
@@ -303,7 +303,7 @@ func (b *Binder) returningColumn(raw parser.ColumnExpr) (expr.Expr, error) {
 	}
 	name := parts[len(parts)-1].Text
 	if subID, _ := catalog.SystemAttribute(name); subID != 0 && b.Target.Relation.HasSystemAttributes() {
-		n := b.targetSystemAttribute(name, b.FrameID(), raw.Pos)
+		n := b.targetSystemAttribute(name, b.Query.FrameID(), raw.Pos)
 		mode := b.Target.returningAliases.mode
 		n.Old = !newValues && mode != ReturningDelete
 		n.Absent = !newValues && mode == returningInsert || newValues && mode == ReturningDelete
@@ -329,20 +329,20 @@ func (b *Binder) returningColumn(raw parser.ColumnExpr) (expr.Expr, error) {
 // Pseudo namespaces participate at their actual lexical RETURNING scope.
 // Ordinary nearer FROM aliases shadow them; a child query never changes the
 // statement's target relation or OLD/NEW row ownership.
-func (b *Binder) outerReturningScope(name parser.ObjectName) (*queryBindingScope, bool) {
+func (level *QueryScopeState) outerReturningScope(name parser.ObjectName) (*queryBindingScope, bool) {
 	if len(name.Parts) != 1 {
 		return nil, false
 	}
 	label := name.Parts[0].Text
-	if b.Query.Namespace != nil {
-		for _, q := range b.Query.Namespace.Qualifiers {
+	if level.Namespace != nil {
+		for _, q := range level.Namespace.Qualifiers {
 			if q.Name == label {
 				return nil, false
 			}
 		}
 	}
-	for i := len(b.Query.Scopes) - 1; i >= 0; i-- {
-		scope := &b.Query.Scopes[i]
+	for i := len(level.Scopes) - 1; i >= 0; i-- {
+		scope := &level.Scopes[i]
 		if !scope.allowed {
 			continue
 		}

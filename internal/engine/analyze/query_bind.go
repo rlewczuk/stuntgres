@@ -76,7 +76,7 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 		if mode := FirstSetRowClause(s); mode != "" {
 			return nil, sqlstate.New("0A000", mode+" is not allowed with UNION/INTERSECT/EXCEPT")
 		}
-		if mode := b.inheritedDerivedSetMode(s); mode != "" {
+		if mode := b.Query.inheritedDerivedSetMode(s); mode != "" {
 			return nil, sqlstate.New("0A000", mode+" is not allowed with UNION/INTERSECT/EXCEPT")
 		}
 		return b.bindSet(s)
@@ -106,7 +106,7 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 			return nil, sqlstate.New("0A000", string(s.Locking[0].Mode)+" cannot be applied to VALUES")
 		}
 		project := query.Root.(*plan.ProjectNode)
-		project.Frame, project.Syntax = b.FrameID(), s
+		project.Frame, project.Syntax = b.Query.FrameID(), s
 		return query, err
 	}
 	root, namespace, err := b.BindFrom(s.From)
@@ -125,7 +125,7 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 		}
 		if star, ok := raw.(parser.StarExpr); ok {
 			if b.Target.RuleNamespace != nil && len(star.Qualifier.Parts) == 1 && (star.Qualifier.Parts[0].Text == "old" || star.Qualifier.Parts[0].Text == "new") {
-				path := ViewLiteralPath{Query: b.FrameID(), Clause: ViewTargetLiteral, Target: target}
+				path := ViewLiteralPath{Query: b.Query.FrameID(), Clause: ViewTargetLiteral, Target: target}
 				if b.Capture.Stars == nil {
 					b.Capture.Stars = make(map[ViewLiteralPath][]ViewColumn)
 				}
@@ -146,13 +146,13 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 				continue
 			}
 			columns := namespace.Columns
-			frame := b.FrameID()
+			frame := b.Query.FrameID()
 			starPath := ViewLiteralPath{Query: frame, Clause: ViewTargetLiteral, Target: target}
 			var returningScope *queryBindingScope
 			newValues := false
 			var recordQualifier *QueryQualifier
 			if len(star.Qualifier.Parts) != 0 {
-				returningScope, newValues = b.outerReturningScope(star.Qualifier)
+				returningScope, newValues = b.Query.outerReturningScope(star.Qualifier)
 				if returningScope != nil {
 					columns = returningScope.namespace.Columns[:len(returningScope.relation.Columns)]
 					frame = returningScope.frame
@@ -205,7 +205,7 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 			projection = append(projection, expansion.Fields...)
 			targetNames = append(targetNames, expansion.Names...)
 			if b.Params.NoParameters || b.Consumer.frozenDefinition {
-				path := ViewLiteralPath{Query: b.FrameID(), Clause: ViewTargetLiteral, Target: target}
+				path := ViewLiteralPath{Query: b.Query.FrameID(), Clause: ViewTargetLiteral, Target: target}
 				ordinal := 0
 				if err := b.captureCompositeExpansion(field, expansion, path, &ordinal); err != nil {
 					return nil, err
@@ -364,11 +364,11 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 		result := catalog.Column{Name: "?column?", Usage: expression.ResultUsage()}
 		regclassOutput = regclassOutput || result.Usage.Type.ContainsCatalogIdentifier()
 		result.Name = targetNames[i]
-		if c, ok := expression.(plan.ColumnExpr); ok && c.Scope == 1 && c.Frame == b.FrameID() {
+		if c, ok := expression.(plan.ColumnExpr); ok && c.Scope == 1 && c.Frame == b.Query.FrameID() {
 			result = namespace.Frame[c.Slot]
 			result.Name = targetNames[i]
 		}
-		if operation, ok := expression.(plan.GroupingExpr); ok && operation.Frame == b.FrameID() {
+		if operation, ok := expression.(plan.GroupingExpr); ok && operation.Frame == b.Query.FrameID() {
 			result.Nullable, result.NullabilityKnown = false, true
 		}
 		for keyIndex, key := range keys {
@@ -389,7 +389,7 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 				}
 			}
 		}
-		if aggregate, ok := expression.(plan.AggregateExpr); ok && aggregate.Frame == b.FrameID() {
+		if aggregate, ok := expression.(plan.AggregateExpr); ok && aggregate.Frame == b.Query.FrameID() {
 			call := &b.Grouping.Aggregates[aggregate.Slot]
 			operation := call.Operation
 			switch operation {
@@ -568,7 +568,7 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 		root = &plan.DistinctNode{QuerySchema: results, Child: root, Expressions: projection, Grouping: distinctFamilies}
 		slots := make([]expr.Expr, len(projection))
 		for i, expression := range projection {
-			slots[i] = plan.ColumnExpr{Info: expr.InfoOf(expression), Scope: 1, Frame: b.FrameID(), Slot: i}
+			slots[i] = plan.ColumnExpr{Info: expr.InfoOf(expression), Scope: 1, Frame: b.Query.FrameID(), Slot: i}
 		}
 		for i := range order {
 			order[i].Expression = slots[distinctOrder[i]]
@@ -686,7 +686,7 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 			analysis = append(analysis, spec.Frame.End.Offset)
 		}
 	}
-	return &plan.Query{Root: &plan.ProjectNode{QuerySchema: results, Child: root, Expressions: projection, AnalysisExpressions: analysis, Frame: b.FrameID(), Syntax: s, HasTargetSet: b.Clause.QueryHasTargetSet}, RegclassOutput: regclassOutput, VisibilitySnapshot: b.Consumer.VisibilitySnapshot, ExportRoots: b.Consumer.ExportRoots}, nil
+	return &plan.Query{Root: &plan.ProjectNode{QuerySchema: results, Child: root, Expressions: projection, AnalysisExpressions: analysis, Frame: b.Query.FrameID(), Syntax: s, HasTargetSet: b.Clause.QueryHasTargetSet}, RegclassOutput: regclassOutput, VisibilitySnapshot: b.Consumer.VisibilitySnapshot, ExportRoots: b.Consumer.ExportRoots}, nil
 }
 
 func (b *Binder) assignOutput(bound expr.Expr, target catalog.Column) (expr.Expr, error) {

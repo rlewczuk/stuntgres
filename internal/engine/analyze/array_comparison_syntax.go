@@ -13,11 +13,11 @@ func (b *Binder) storedExpressionSyntaxKey(raw parser.Expr) StoredExpressionSynt
 	if cast, ok := raw.(parser.CastExpr); ok {
 		switch cast.Syntax {
 		case parser.PostfixCast:
-			return StoredExpressionSyntaxKey{Frame: b.FrameID(), Position: cast.Pos}
+			return StoredExpressionSyntaxKey{Frame: b.Query.FrameID(), Position: cast.Pos}
 		case parser.FunctionCast:
 			// Legacy typename-call syntax can resolve to a genuine user
 			// function. It owns the same written call/input as FunctionExpr.
-			return StoredExpressionSyntaxKey{Frame: b.FrameID(), Position: cast.Pos, Input: cast.Child.SourcePosition()}
+			return StoredExpressionSyntaxKey{Frame: b.Query.FrameID(), Position: cast.Pos, Input: cast.Child.SourcePosition()}
 		}
 	}
 	var args []parser.Expr
@@ -28,9 +28,9 @@ func (b *Binder) storedExpressionSyntaxKey(raw parser.Expr) StoredExpressionSynt
 		args = call.Args
 	}
 	if len(args) != 0 {
-		return StoredExpressionSyntaxKey{Frame: b.FrameID(), Position: raw.SourcePosition(), Input: args[0].SourcePosition()}
+		return StoredExpressionSyntaxKey{Frame: b.Query.FrameID(), Position: raw.SourcePosition(), Input: args[0].SourcePosition()}
 	}
-	return StoredExpressionSyntaxKey{Frame: b.FrameID(), Position: raw.SourcePosition()}
+	return StoredExpressionSyntaxKey{Frame: b.Query.FrameID(), Position: raw.SourcePosition()}
 }
 
 // Stored syntax follows analyzed lowering, including independently typed IN

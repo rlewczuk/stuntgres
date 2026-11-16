@@ -36,7 +36,7 @@ func intaggUnitRecipes(t *testing.T) {
 			}
 			b.NormalizeStoredQuerySyntax(syntax)
 			raw = syntax.Targets[0]
-			path := analyze.ViewLiteralPath{Query: b.FrameID(), Clause: analyze.ViewTargetLiteral}
+			path := analyze.ViewLiteralPath{Query: b.Query.FrameID(), Clause: analyze.ViewTargetLiteral}
 			ref, ok := b.Capture.RoutineRefs[path]
 			if !ok || ref.Address == (ids.ObjectAddress{}) || len(b.Capture.RoutineRefs) != 1 {
 				t.Fatal("missing bound occurrence", b.Capture.RoutineRefs)
@@ -49,14 +49,14 @@ func intaggUnitRecipes(t *testing.T) {
 			if len(b.Grouping.Aggregates) != 0 {
 				child = &plan.AggregateNode{Child: child, Calls: b.Grouping.Aggregates}
 			}
-			project := &plan.ProjectNode{QuerySchema: plan.QuerySchema{{Name: "v", Usage: node.ResultUsage()}}, Child: child, Expressions: []expr.Expr{node}, Frame: b.FrameID(), Syntax: syntax}
+			project := &plan.ProjectNode{QuerySchema: plan.QuerySchema{{Name: "v", Usage: node.ResultUsage()}}, Child: child, Expressions: []expr.Expr{node}, Frame: b.Query.FrameID(), Syntax: syntax}
 			definition := stored.NewView(stored.ViewParts{Query: &plan.Query{Root: project}, Syntax: syntax, Dependencies: b.Dependencies, RoutineRefs: b.Capture.RoutineRefs, Literals: b.Capture.Literals, CastUsages: b.Capture.CastUsages})
 			definition = definition.With(func(p *stored.ViewParts) { p.Frames, p.Queries = analyze.CollectQueryFrames(project) })
 			if err := definition.ValidateLiterals(e.CatalogRead()); err != nil {
 				t.Fatal(err)
 			}
 			renderer := stored.NewQueryRenderer(definition)
-			renderer.Frame = b.FrameID()
+			renderer.Frame = b.Query.FrameID()
 			text, err := renderer.ExpressionSQL(ctx, e.CatalogRead(), raw, analyze.ViewLiteralPath{Clause: analyze.ViewTargetLiteral})
 			if err != nil || !strings.HasPrefix(text, `"public"."`+name+`"(`) {
 				t.Fatal("unqualified bound recipe", text, err)
@@ -92,7 +92,7 @@ func intaggUnitRecipes(t *testing.T) {
 				t.Fatal("raw-name fallback accepted")
 			}
 			extra := definition.With(func(p *stored.ViewParts) {
-				p.RoutineRefs = map[analyze.ViewLiteralPath]ids.ObjectRef{path: ref, {Query: b.FrameID(), Target: 99}: ref}
+				p.RoutineRefs = map[analyze.ViewLiteralPath]ids.ObjectRef{path: ref, {Query: b.Query.FrameID(), Target: 99}: ref}
 			})
 			if err := extra.ValidateLiterals(e.CatalogRead()); err == nil {
 				t.Fatal("unused frozen capture accepted")
@@ -169,7 +169,7 @@ func TestProviderRoutineOccurrenceIdentity(t *testing.T) {
 				t.Fatal(err)
 			}
 			b.NormalizeStoredQuerySyntax(syntax)
-			path := analyze.ViewLiteralPath{Query: b.FrameID(), Clause: analyze.ViewTargetLiteral}
+			path := analyze.ViewLiteralPath{Query: b.Query.FrameID(), Clause: analyze.ViewTargetLiteral}
 			ref, exists := b.Capture.RoutineRefs[path]
 			if !exists || len(b.Capture.RoutineRefs) != 1 {
 				t.Fatal("provider occurrence missing", b.Capture.RoutineRefs)
@@ -181,7 +181,7 @@ func TestProviderRoutineOccurrenceIdentity(t *testing.T) {
 			if len(b.Grouping.WindowCalls) != 0 {
 				child = &plan.WindowNode{Child: child, Calls: b.Grouping.WindowCalls}
 			}
-			project := &plan.ProjectNode{QuerySchema: plan.QuerySchema{{Name: "v", Usage: node.ResultUsage()}}, Child: child, Expressions: []expr.Expr{node}, Frame: b.FrameID(), Syntax: syntax}
+			project := &plan.ProjectNode{QuerySchema: plan.QuerySchema{{Name: "v", Usage: node.ResultUsage()}}, Child: child, Expressions: []expr.Expr{node}, Frame: b.Query.FrameID(), Syntax: syntax}
 			definition := stored.NewView(stored.ViewParts{Query: &plan.Query{Root: project}, Syntax: syntax, Dependencies: b.Dependencies, RoutineRefs: b.Capture.RoutineRefs, Literals: b.Capture.Literals, CastUsages: b.Capture.CastUsages})
 			definition = definition.With(func(p *stored.ViewParts) { p.Frames, p.Queries = analyze.CollectQueryFrames(project) })
 			if err := definition.ValidateLiterals(e.CatalogRead()); err != nil {
@@ -205,7 +205,7 @@ func TestProviderRoutineOccurrenceIdentity(t *testing.T) {
 					badProject.Syntax = &badSyntax
 					bad := definition.With(func(p *stored.ViewParts) {
 						p.Syntax = &badSyntax
-						p.Frames = map[uint32]*plan.ProjectNode{b.FrameID(): &badProject}
+						p.Frames = map[uint32]*plan.ProjectNode{b.Query.FrameID(): &badProject}
 					})
 					if err := bad.ValidateLiterals(e.CatalogRead()); err == nil {
 						t.Fatal("missing or substituted symbol admitted")
@@ -230,7 +230,7 @@ func TestProviderRoutineOccurrenceIdentity(t *testing.T) {
 				t.Fatal(err)
 			}
 			renderer := stored.NewQueryRenderer(definition)
-			renderer.Frame = b.FrameID()
+			renderer.Frame = b.Query.FrameID()
 			text, err := renderer.ExpressionSQL(ctx, read, raw, analyze.ViewLiteralPath{Clause: analyze.ViewTargetLiteral})
 			if err != nil || !strings.Contains(text, `."current_provider_recipe"(`) {
 				t.Fatal("provider occurrence did not follow captured identity", text, err)
@@ -267,7 +267,7 @@ func TestProviderRoutineOccurrenceIdentity(t *testing.T) {
 				t.Fatal("provider occurrence without dependency accepted")
 			}
 			extra := definition.With(func(p *stored.ViewParts) {
-				p.RoutineRefs = map[analyze.ViewLiteralPath]ids.ObjectRef{path: ref, {Query: b.FrameID(), Target: 99}: ref}
+				p.RoutineRefs = map[analyze.ViewLiteralPath]ids.ObjectRef{path: ref, {Query: b.Query.FrameID(), Target: 99}: ref}
 			})
 			if err := extra.ValidateLiterals(read); err == nil {
 				t.Fatal("unused provider occurrence accepted")

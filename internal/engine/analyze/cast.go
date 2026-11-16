@@ -196,7 +196,7 @@ func (b *Binder) declaredCoercion(child expr.Expr, target sqltype.Usage, mode sq
 			if b.Stored.Syntax == nil {
 				b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
 			}
-			b.Stored.Syntax[StoredExpressionSyntaxKey{Frame: b.FrameID(), Position: pos}] = frozen
+			b.Stored.Syntax[StoredExpressionSyntaxKey{Frame: b.Query.FrameID(), Position: pos}] = frozen
 		} else {
 			// An implicit/assignment conversion owns the complete written input,
 			// not its diagnostic start token (a postfix cast has a distinct key).

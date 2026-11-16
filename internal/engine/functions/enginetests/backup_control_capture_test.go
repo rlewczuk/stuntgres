@@ -61,7 +61,7 @@ func TestBackupControlStoredNamedReplay(t *testing.T) {
 				t.Fatal("full selected formal identity", procedure)
 			}
 
-			path := analyze.ViewLiteralPath{Query: b.FrameID(), Clause: analyze.ViewTargetLiteral}
+			path := analyze.ViewLiteralPath{Query: b.Query.FrameID(), Clause: analyze.ViewTargetLiteral}
 			capturedNodes := 0
 			if err := b.CaptureViewLiteralTree(raw, n, path, &capturedNodes); err != nil {
 				t.Fatal(err)
@@ -85,7 +85,7 @@ func TestBackupControlStoredNamedReplay(t *testing.T) {
 			}
 			definition := stored.NewView(stored.ViewParts{Literals: b.Capture.Literals, CastUsages: b.Capture.CastUsages, RoutineRefs: b.Capture.RoutineRefs, Dependencies: b.Dependencies})
 			for _, deparse := range []bool{false, true} {
-				renderer := stored.QueryRenderer{View: definition, Frame: b.FrameID(), Presentation: stored.Presentation{Deparse: deparse, Pretty: true}}
+				renderer := stored.QueryRenderer{View: definition, Frame: b.Query.FrameID(), Presentation: stored.Presentation{Deparse: deparse, Pretty: true}}
 				renderedNodes := 0
 				text, err := renderer.ExpressionSQLAt(ctx, source.CatalogRead(), normalized, path, &renderedNodes, stored.DeparseParent{})
 				if err != nil || renderedNodes != capturedNodes {

@@ -21,7 +21,6 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-
 func TestSQLRoutineFrozenPresentation(t *testing.T) {
 	for _, call := range []string{"public.routine_recipe(1)", "public.sum(1)", "public.int4(1)", "public.int_array_enum(1)"} {
 		t.Run(call, func(t *testing.T) {
@@ -55,14 +54,14 @@ func TestSQLRoutineFrozenPresentation(t *testing.T) {
 			}
 			ownedSyntax := *syntax
 			ownedSyntax.Targets = []parser.Expr{frozen}
-			project := &plan.ProjectNode{QuerySchema: plan.QuerySchema{{Name: "v", Usage: node.ResultUsage()}}, Child: &plan.SingletonNode{}, Expressions: []expr.Expr{node}, Frame: b.FrameID(), Syntax: &ownedSyntax}
+			project := &plan.ProjectNode{QuerySchema: plan.QuerySchema{{Name: "v", Usage: node.ResultUsage()}}, Child: &plan.SingletonNode{}, Expressions: []expr.Expr{node}, Frame: b.Query.FrameID(), Syntax: &ownedSyntax}
 			definition := stored.NewView(stored.ViewParts{Query: &plan.Query{Root: project}, Syntax: &ownedSyntax, Dependencies: b.Dependencies, RoutineRefs: b.Capture.RoutineRefs, Literals: b.Capture.Literals, CastUsages: b.Capture.CastUsages})
 			definition = definition.With(func(p *stored.ViewParts) { p.Frames, p.Queries = analyze.CollectQueryFrames(project) })
 			read := e.CatalogRead()
 			if err := definition.ValidateLiterals(read); err != nil {
 				t.Fatal(err)
 			}
-			path := analyze.ViewLiteralPath{Query: b.FrameID(), Clause: analyze.ViewTargetLiteral}
+			path := analyze.ViewLiteralPath{Query: b.Query.FrameID(), Clause: analyze.ViewTargetLiteral}
 			if definition.RoutineRefs()[path] != n.Ref || len(definition.CastUsages()) != 1 {
 				t.Fatal("lost selected identity or implicit argument conversion")
 			}
@@ -86,7 +85,7 @@ func TestSQLRoutineFrozenPresentation(t *testing.T) {
 				t.Fatal("missing SQL capture accepted")
 			}
 			extra := definition.With(func(p *stored.ViewParts) {
-				p.RoutineRefs = map[analyze.ViewLiteralPath]ids.ObjectRef{path: n.Ref, {Query: b.FrameID(), Target: 99}: n.Ref}
+				p.RoutineRefs = map[analyze.ViewLiteralPath]ids.ObjectRef{path: n.Ref, {Query: b.Query.FrameID(), Target: 99}: n.Ref}
 			})
 			if err := extra.ValidateLiterals(read); err == nil {
 				t.Fatal("extra SQL capture accepted")
@@ -99,7 +98,7 @@ func TestSQLRoutineFrozenPresentation(t *testing.T) {
 			render := func() string {
 				t.Helper()
 				renderer := stored.NewQueryRenderer(definition)
-				renderer.Frame = b.FrameID()
+				renderer.Frame = b.Query.FrameID()
 				text, err := renderer.ExpressionSQL(ctx, e.CatalogRead(), frozen, analyze.ViewLiteralPath{Clause: analyze.ViewTargetLiteral})
 				if err != nil {
 					t.Fatal(err)
@@ -120,7 +119,7 @@ func TestSQLRoutineFrozenPresentation(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name, body string
-		clause analyze.ViewLiteralClause
+		clause     analyze.ViewLiteralClause
 	}{
 		{"main-values", "WITH s AS MATERIALIZED (SELECT v FROM presentation_source) UPDATE presentation_target t SET v=s.v FROM s JOIN (VALUES (1)) AS x(n) ON x.n=1 WHERE t.id=x.n RETURNING t.v", analyze.ViewValuesCellLiteral},
 		{"child-values", "WITH s AS MATERIALIZED (SELECT v FROM presentation_source), m AS (UPDATE presentation_target t SET v=s.v FROM s JOIN (VALUES (1)) AS x(n) ON x.n=1 WHERE t.id=x.n RETURNING t.v) SELECT v FROM m", analyze.ViewValuesCellLiteral},

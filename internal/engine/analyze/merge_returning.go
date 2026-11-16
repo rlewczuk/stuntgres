@@ -10,7 +10,7 @@ import (
 func (b *Binder) bindMergeAction(raw parser.MergeActionExpr) (expr.Expr, error) {
 	frame := uint32(0)
 	if b.Target.returningAliases != nil && b.Target.returningAliases.mode == returningMerge {
-		frame = b.FrameID()
+		frame = b.Query.FrameID()
 	} else {
 		for i := len(b.Query.Scopes) - 1; i >= 0; i-- {
 			s := &b.Query.Scopes[i]
@@ -26,7 +26,7 @@ func (b *Binder) bindMergeAction(raw parser.MergeActionExpr) (expr.Expr, error) 
 	return plan.MergeActionExpr{Info: b.Info(b.Type(sqltype.Text).Usage(), raw.Pos, expr.Properties{RowDependent: true}), Scope: 1, Frame: frame}, nil
 }
 func (b *Binder) mergeReturningFrame(frame uint32) bool {
-	if frame == b.FrameID() && b.Target.returningAliases != nil && b.Target.returningAliases.mode == returningMerge {
+	if frame == b.Query.FrameID() && b.Target.returningAliases != nil && b.Target.returningAliases.mode == returningMerge {
 		return true
 	}
 	for i := len(b.Query.Scopes) - 1; i >= 0; i-- {

@@ -13,7 +13,7 @@ func (b *Binder) LowerQuerySets(root plan.Node, requests []expr.Expr, companions
 	if maxDepth == 0 {
 		return root, nil
 	}
-	frame := b.FrameID()
+	frame := b.Query.FrameID()
 	template := &plan.SetTemplate{Group: &frame, Expressions: append([]expr.Expr(nil), requests...), Attempts: attempts}
 	if len(templateRoots) != 0 {
 		template.Expressions = append([]expr.Expr(nil), templateRoots[0]...)
@@ -73,7 +73,7 @@ func (b *Binder) LowerQuerySets(root plan.Node, requests []expr.Expr, companions
 	column := func(bound expr.Expr, slot int) expr.Expr {
 		info := expr.InfoOf(bound)
 		info.Property.StageDependent, info.Property.RowDependent = true, true
-		return plan.ColumnExpr{Info: info, Scope: 1, Frame: b.FrameID(), Slot: base + slot}
+		return plan.ColumnExpr{Info: info, Scope: 1, Frame: b.Query.FrameID(), Slot: base + slot}
 	}
 	rewrite := func(bound expr.Expr, sql99 bool, beforeDepth int) (expr.Expr, error) {
 		return b.MapQuerySetStage(bound, func(e expr.Expr) (expr.Expr, bool, error) {
@@ -86,7 +86,7 @@ func (b *Binder) LowerQuerySets(root plan.Node, requests []expr.Expr, companions
 		})
 	}
 	for level := range maxDepth {
-		node := &plan.SetProjectNode{Child: root, QuerySchema: schema, Frame: b.FrameID(), Template: template,
+		node := &plan.SetProjectNode{Child: root, QuerySchema: schema, Frame: b.Query.FrameID(), Template: template,
 			BaseWidth: base, MarkerWidth: len(template.Origins)}
 		for i, original := range template.Origins {
 			if plan.QuerySetDepth(original) != level+1 {

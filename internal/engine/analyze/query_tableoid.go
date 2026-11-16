@@ -17,7 +17,7 @@ func (b *Binder) querySystemAttribute(name string, namespace *QueryNamespace, qu
 		return nil, nil
 	}
 	subID, typeID := catalog.SystemAttribute(name)
-	mergeWhen := b.Target.mergeWhenFrame != 0 && b.FrameID() == b.Target.mergeWhenFrame
+	mergeWhen := b.Target.mergeWhenFrame != 0 && b.Query.FrameID() == b.Target.mergeWhenFrame
 	if subID == 0 && !(mergeWhen && catalog.IsSystemColumn(name)) {
 		return nil, nil
 	}

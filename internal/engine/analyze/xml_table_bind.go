@@ -36,7 +36,7 @@ func (b *Binder) bindXMLTable(raw *parser.XMLTable, ordinal int) (plan.Node, Que
 	q := QueryQualifier{Name: "xmltable", Original: "xmltable", Columns: columns}
 	if ordinal >= 0 {
 		for i, child := range raw.Expressions() {
-			path := ViewLiteralPath{Query: b.FrameID(), Clause: ViewFunctionLiteral, Source: ordinal, Target: i}
+			path := ViewLiteralPath{Query: b.Query.FrameID(), Clause: ViewFunctionLiteral, Source: ordinal, Target: i}
 			at := 0
 			if err := b.CaptureViewLiteralTree(child, bound.Args[i], path, &at); err != nil {
 				return nil, QueryNamespace{}, err
@@ -46,9 +46,9 @@ func (b *Binder) bindXMLTable(raw *parser.XMLTable, ordinal int) (plan.Node, Que
 		// normalized witness only after every capture, before publishing this value.
 		bound.Raw = b.normalizeInListFrom(raw).(*parser.XMLTable)
 	}
-	captures := b.functionCorrelations([]expr.Expr{bound})
+	captures := b.Query.functionCorrelations([]expr.Expr{bound})
 	b.Query.Hidden = append(b.Query.Hidden, q)
-	node := &plan.FunctionFromNode{QuerySchema: schema, Calls: []expr.Expr{bound}, Frame: b.FrameID(), Correlated: len(captures) > 0, Correlations: captures, RegexpNamespace: true, ViewOrdinal: ordinal}
+	node := &plan.FunctionFromNode{QuerySchema: schema, Calls: []expr.Expr{bound}, Frame: b.Query.FrameID(), Correlated: len(captures) > 0, Correlations: captures, RegexpNamespace: true, ViewOrdinal: ordinal}
 	return node, QueryNamespace{Columns: columns, Qualifiers: []QueryQualifier{q}, Frame: schema}, nil
 }
 func (b *Binder) xmlTableExpression(raw *parser.XMLTable) (functions.XMLTable, error) {

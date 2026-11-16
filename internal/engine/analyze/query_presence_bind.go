@@ -7,7 +7,7 @@ import (
 
 // Slots belong to one bound query frame. Only namespace occurrences which may
 // be null-extended get a slot; ordinary queries and proven-present rows do not.
-func (b *Binder) WholeRowPresence(q *QueryQualifier, frame uint32) (int, error) {
+func (level *QueryScopeState) WholeRowPresence(q *QueryQualifier, frame uint32) (int, error) {
 	if !q.NullExtended {
 		return 0, nil
 	}
@@ -16,11 +16,11 @@ func (b *Binder) WholeRowPresence(q *QueryQualifier, frame uint32) (int, error) 
 		return 0, fmt.Errorf("stuntgres: missing whole-row source occurrence")
 	}
 	if *slot == 0 {
-		if b.Query.presenceFrames == nil {
-			b.Query.presenceFrames = make(map[uint32]int)
+		if level.presenceFrames == nil {
+			level.presenceFrames = make(map[uint32]int)
 		}
-		b.Query.presenceFrames[frame]++
-		*slot = b.Query.presenceFrames[frame]
+		level.presenceFrames[frame]++
+		*slot = level.presenceFrames[frame]
 	}
 	return *slot, nil
 }

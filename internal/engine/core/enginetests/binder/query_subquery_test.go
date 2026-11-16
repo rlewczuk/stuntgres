@@ -95,11 +95,11 @@ func TestQuerySubqueryFrames(t *testing.T) {
 	binder := analyze.Binder{Query: analyze.QueryScopeState{Namespace: &analyze.QueryNamespace{}, Frame: 7}, Clause: analyze.ClauseState{AggregateClause: "RETURNING"}}
 	original := binder.Query.Namespace
 	restore := binder.EnterQuery(false)
-	if binder.Query.Namespace != nil || binder.FrameID() == 7 || len(binder.Query.Scopes) != 1 {
+	if binder.Query.Namespace != nil || binder.Query.FrameID() == 7 || len(binder.Query.Scopes) != 1 {
 		t.Fatal("scope entry")
 	}
 	restore()
-	if binder.Query.Namespace != original || binder.FrameID() != 7 || binder.Clause.AggregateClause != "RETURNING" || len(binder.Query.Scopes) != 0 {
+	if binder.Query.Namespace != original || binder.Query.FrameID() != 7 || binder.Clause.AggregateClause != "RETURNING" || len(binder.Query.Scopes) != 0 {
 		t.Fatal("scope restoration")
 	}
 }

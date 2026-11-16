@@ -140,7 +140,7 @@ func (b *Binder) bindSetArms(s *parser.Select, leftQuery, rightQuery *plan.Query
 		n.QuerySchema[i] = catalog.Column{Name: left.Schema()[i].Name, Usage: common}
 		names[i] = n.Schema()[i].Name
 		namespace.Columns[i] = QueryColumn{Descriptor: n.Schema()[i], Slot: i, Leaf: -1, Physical: -1}
-		projection[i] = plan.ColumnExpr{Info: info, Scope: 1, Frame: b.FrameID(), Slot: i}
+		projection[i] = plan.ColumnExpr{Info: info, Scope: 1, Frame: b.Query.FrameID(), Slot: i}
 		regclass = regclass || common.Type.ContainsCatalogIdentifier()
 		if n.Grouping != nil {
 			n.Grouping[i], err = b.bindDistinctGrouping(projection[i])
@@ -175,7 +175,7 @@ func (b *Binder) bindSetArms(s *parser.Select, leftQuery, rightQuery *plan.Query
 		bounds.QuerySchema, bounds.Child = root.Schema(), root
 		root = bounds
 	}
-	return &plan.Query{Root: &plan.ProjectNode{QuerySchema: n.QuerySchema, Child: root, Expressions: projection, Frame: b.FrameID(), Syntax: s}, RegclassOutput: regclass, VisibilitySnapshot: leftQuery.VisibilitySnapshot || rightQuery.VisibilitySnapshot, ExportRoots: leftQuery.ExportRoots || rightQuery.ExportRoots}, nil
+	return &plan.Query{Root: &plan.ProjectNode{QuerySchema: n.QuerySchema, Child: root, Expressions: projection, Frame: b.Query.FrameID(), Syntax: s}, RegclassOutput: regclass, VisibilitySnapshot: leftQuery.VisibilitySnapshot || rightQuery.VisibilitySnapshot, ExportRoots: leftQuery.ExportRoots || rightQuery.ExportRoots}, nil
 }
 
 func (b *Binder) bindSetOrder(order *parser.Order, projection []expr.Expr, names []string, right []catalog.Column) ([]plan.SortKey, error) {
@@ -232,8 +232,8 @@ func (b *Binder) bindSetOrder(order *parser.Order, projection []expr.Expr, names
 
 // Only inline FROM edges propagate outer marks into set analysis. Stored views
 // are bound separately and deliberately have no such admission edge.
-func (b *Binder) inheritedDerivedSetMode(query *parser.Select) string {
-	for _, admission := range b.Query.lockAdmission.Ordered {
+func (level *QueryScopeState) inheritedDerivedSetMode(query *parser.Select) string {
+	for _, admission := range level.lockAdmission.Ordered {
 		parent := admission.SelectQuery
 		var alias string
 		found := false
@@ -265,7 +265,7 @@ func (b *Binder) inheritedDerivedSetMode(query *parser.Select) string {
 				}
 			}
 		}
-		if mode := b.inheritedDerivedSetMode(parent); mode != "" {
+		if mode := level.inheritedDerivedSetMode(parent); mode != "" {
 			return mode
 		}
 	}

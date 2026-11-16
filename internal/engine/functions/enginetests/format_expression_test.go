@@ -101,7 +101,7 @@ func TestFormatViewVariadicSerializationReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	renderer := stored.NewQueryRenderer(stored.NewView(stored.ViewParts{Literals: b.Capture.Literals, CastUsages: b.Capture.CastUsages}))
-	renderer.Frame = b.FrameID()
+	renderer.Frame = b.Query.FrameID()
 	persisted, err := renderer.ExpressionSQL(ctx, e.CatalogRead(), raw, analyze.ViewLiteralPath{Clause: analyze.ViewTargetLiteral})
 	if err != nil {
 		t.Fatal(err)
@@ -247,11 +247,11 @@ func TestFormatVariadicRetentionAndSharedChildWalks(t *testing.T) {
 	if err != nil || text != "b/a" {
 		t.Fatal(text, err)
 	}
-	column := plan.ColumnExpr{Info: expr.Info{Usage: node.ResultUsage(), Pos: parser.Position{Character: 99}, Property: expr.Properties{RowDependent: true}}, Scope: 1, Frame: b.FrameID()}
+	column := plan.ColumnExpr{Info: expr.Info{Usage: node.ResultUsage(), Pos: parser.Position{Character: 99}, Property: expr.Properties{RowDependent: true}}, Scope: 1, Frame: b.Query.FrameID()}
 	node.Variadic = false
 	node.Args = []expr.Expr{node.Args[0], column}
 	node.Property.RowDependent = true
-	if plan.GenerationImmutable(node) || analyze.FirstQueryBoundFrameVariable(node, b.FrameID()).Character != 99 {
+	if plan.GenerationImmutable(node) || analyze.FirstQueryBoundFrameVariable(node, b.Query.FrameID()).Character != 99 {
 		t.Fatal("stable/variable descendants must remain visible")
 	}
 	rebound, err := b.RewriteGroup(node, []expr.Expr{column})

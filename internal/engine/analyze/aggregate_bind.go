@@ -384,7 +384,7 @@ func (b *Binder) RewriteGroup(bound expr.Expr, keys []expr.Expr) (expr.Expr, err
 			properties.StageDependent = true
 			info := expr.InfoOf(bound)
 			info.Property = properties
-			return plan.GroupExpr{Info: info, Slot: i, Frame: b.FrameID()}, nil
+			return plan.GroupExpr{Info: info, Slot: i, Frame: b.Query.FrameID()}, nil
 		}
 	}
 	var err error
@@ -402,7 +402,7 @@ func (b *Binder) RewriteGroup(bound expr.Expr, keys []expr.Expr) (expr.Expr, err
 		old := b.Grouping.groupSubquery
 		b.Grouping.groupSubquery = true
 		root, failure := plan.RewriteQueryExpressions(e.QueryPlan.Root, func(child expr.Expr) (expr.Expr, bool, error) {
-			if !ExpressionUsesFrame(child, b.FrameID()) {
+			if !ExpressionUsesFrame(child, b.Query.FrameID()) {
 				return child, false, nil
 			}
 			next, err := b.RewriteGroup(child, keys)
@@ -426,14 +426,14 @@ func (b *Binder) RewriteGroup(bound expr.Expr, keys []expr.Expr) (expr.Expr, err
 		}
 		bound = e
 	case plan.AggregateExpr:
-		if e.Frame != 0 && e.Frame != b.FrameID() {
+		if e.Frame != 0 && e.Frame != b.Query.FrameID() {
 			return e, nil
 		}
-		return plan.GroupExpr{Info: e.Info, Slot: len(keys) + e.Slot, Frame: b.FrameID()}, nil
+		return plan.GroupExpr{Info: e.Info, Slot: len(keys) + e.Slot, Frame: b.Query.FrameID()}, nil
 	case *plan.WindowExpr:
 		return e, nil
 	case plan.SystemAttributeExpr:
-		if e.Scope == 0 || e.Frame != b.FrameID() {
+		if e.Scope == 0 || e.Frame != b.Query.FrameID() {
 			return e, nil
 		}
 		if dependent, ok := b.dependentGroupExpression(e); ok {
@@ -451,7 +451,7 @@ func (b *Binder) RewriteGroup(bound expr.Expr, keys []expr.Expr) (expr.Expr, err
 		}
 		return nil, expr.ErrorAt("42803", fmt.Sprintf(`column "%s" must appear in the GROUP BY clause or be used in an aggregate function`, name), e.Pos)
 	case plan.ColumnExpr:
-		if e.Frame != b.FrameID() {
+		if e.Frame != b.Query.FrameID() {
 			return e, nil
 		}
 		if dependent, ok := b.dependentGroupExpression(e); ok {

@@ -225,7 +225,7 @@ func rebindFromNamespace(namespace *QueryNamespace, before, after plan.Node) {
 	rebindFromNamespace(namespace, rightBefore, rightAfter)
 }
 
-func (b *Binder) queryCorrelations(roots []expr.Expr, calls bool) []plan.FunctionCorrelation {
+func (level *QueryScopeState) queryCorrelations(roots []expr.Expr, calls bool) []plan.FunctionCorrelation {
 	var captures []plan.FunctionCorrelation
 	for _, root := range roots {
 		arguments := []expr.Expr{root}
@@ -234,7 +234,7 @@ func (b *Binder) queryCorrelations(roots []expr.Expr, calls bool) []plan.Functio
 		}
 		for _, arg := range arguments {
 			WalkQueryArgumentExpression(arg, func(node expr.Expr) {
-				if capture, ok := b.fromCorrelation(node); ok {
+				if capture, ok := level.fromCorrelation(node); ok {
 					captures = append(captures, capture)
 				}
 			})
@@ -243,26 +243,26 @@ func (b *Binder) queryCorrelations(roots []expr.Expr, calls bool) []plan.Functio
 	return captures
 }
 
-func (b *Binder) derivedCorrelations(root plan.Node) []plan.FunctionCorrelation {
+func (level *QueryScopeState) derivedCorrelations(root plan.Node) []plan.FunctionCorrelation {
 	var captures []plan.FunctionCorrelation
 	WalkQueryArgumentNode(root, func(node expr.Expr) {
-		if capture, ok := b.fromCorrelation(node); ok {
+		if capture, ok := level.fromCorrelation(node); ok {
 			captures = append(captures, capture)
 		}
 	})
 	return captures
 }
 
-func (b *Binder) fromCorrelation(node expr.Expr) (plan.FunctionCorrelation, bool) {
-	if b.Query.Namespace == nil {
+func (level *QueryScopeState) fromCorrelation(node expr.Expr) (plan.FunctionCorrelation, bool) {
+	if level.Namespace == nil {
 		return plan.FunctionCorrelation{}, false
 	}
-	if row, ok := node.(plan.RowExpr); ok && row.PresenceSlot != 0 && row.PresenceFrame == b.FrameID() {
+	if row, ok := node.(plan.RowExpr); ok && row.PresenceSlot != 0 && row.PresenceFrame == level.FrameID() {
 		return plan.FunctionCorrelation{Frame: row.PresenceFrame, PresenceSlot: row.PresenceSlot, Name: row.WholeName, Pos: row.Pos}, true
 	}
-	if system, ok := node.(plan.SystemAttributeExpr); ok && system.Scope == 1 && system.Frame == b.FrameID() && system.QueryOccurrence > 0 {
+	if system, ok := node.(plan.SystemAttributeExpr); ok && system.Scope == 1 && system.Frame == level.FrameID() && system.QueryOccurrence > 0 {
 		name := ""
-		for _, qualifier := range b.Query.Namespace.Qualifiers {
+		for _, qualifier := range level.Namespace.Qualifiers {
 			if qualifier.SystemOccurrence == system.QueryOccurrence {
 				name = qualifier.Name
 				break
@@ -271,11 +271,11 @@ func (b *Binder) fromCorrelation(node expr.Expr) (plan.FunctionCorrelation, bool
 		return plan.FunctionCorrelation{Frame: system.Frame, QueryOccurrence: system.QueryOccurrence, Name: name, Pos: system.Pos}, true
 	}
 	column, ok := node.(plan.ColumnExpr)
-	if !ok || column.Scope != 1 || column.Frame != b.FrameID() {
+	if !ok || column.Scope != 1 || column.Frame != level.FrameID() {
 		return plan.FunctionCorrelation{}, false
 	}
 	name := ""
-	for _, qualifier := range b.Query.Namespace.Qualifiers {
+	for _, qualifier := range level.Namespace.Qualifiers {
 		for _, candidate := range qualifier.Columns {
 			if candidate.Slot == column.Slot {
 				name = qualifier.Name

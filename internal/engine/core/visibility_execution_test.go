@@ -293,7 +293,7 @@ func TestVisibilityExecutionFoldedNullCapture(t *testing.T) {
 			if err := b.CaptureViewLiterals(raw, bound, analyze.ViewTargetLiteral, 0); err != nil {
 				t.Fatal(err)
 			}
-			path := analyze.ViewLiteralPath{Query: b.FrameID(), Clause: analyze.ViewTargetLiteral, Node: 1}
+			path := analyze.ViewLiteralPath{Query: b.Query.FrameID(), Clause: analyze.ViewTargetLiteral, Node: 1}
 			captured, ok := b.Capture.Literals[path]
 			if !ok || len(b.Capture.Literals) != 1 || captured.ResultUsage().Type.ID() != sqltype.Oid || !captured.Value.IsNull() {
 				t.Fatal("actual normalized typed NULL operand capture", b.Capture.Literals)

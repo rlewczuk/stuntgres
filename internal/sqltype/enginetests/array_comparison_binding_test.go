@@ -120,7 +120,7 @@ func TestArrayCompareCommonType(t *testing.T) {
 	_, err = analyze.CommonExpressionUsage(b.BindingCatalog(), []analyze.ComparisonOperand{integer(sqltype.Int4), integer(sqltype.Bool)}, b.Type(sqltype.Text).Usage(), "ARRAY")
 	enginetest.State(t, err, "42804")
 	// Lexical frame identity, not dependence flags, distinguishes Vars.
-	local := plan.ColumnExpr{Info: b.Info(b.Type(sqltype.Int4).Usage(), parser.Position{}, expr.Properties{RowDependent: true}), Frame: b.FrameID()}
+	local := plan.ColumnExpr{Info: b.Info(b.Type(sqltype.Int4).Usage(), parser.Position{}, expr.Properties{RowDependent: true}), Frame: b.Query.FrameID()}
 	other := local
 	other.Frame++
 	if !b.InListHasVar(local) || b.InListHasVar(other) || b.InListHasVar(plan.ParameterExpr{Info: expr.Info{Property: expr.Properties{RowDependent: true}}}) {

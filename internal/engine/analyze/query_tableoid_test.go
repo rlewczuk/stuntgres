@@ -115,7 +115,7 @@ func TestQueryTableOIDFrameSemantics(t *testing.T) {
 		t.Fatal("generated mode changed")
 	}
 	b.Query.Frame = 4
-	owner, _ := b.argumentQueryOwner(func(visit func(expr.Expr)) { visit(n) })
+	owner, _ := b.Query.argumentQueryOwner(func(visit func(expr.Expr)) { visit(n) })
 	if owner != 4 {
 		t.Fatal("aggregate owner", owner)
 	}
@@ -133,7 +133,7 @@ func TestQueryTableOIDFunctionCorrelation(t *testing.T) {
 		t.Fatal("missing OID array")
 	}
 	call := plan.UnnestExpr{Info: expr.Info{Usage: system.ResultUsage()}, Args: []expr.Expr{plan.ArrayExpr{Info: expr.Info{Usage: array.Usage()}, Elements: []expr.Expr{system}}}}
-	captures := b.functionCorrelations([]expr.Expr{call})
+	captures := b.Query.functionCorrelations([]expr.Expr{call})
 	if len(captures) != 1 || captures[0].Frame != 1 || captures[0].QueryOccurrence != 2 || captures[0].Slot != 0 || captures[0].Name != "b" || captures[0].Pos != system.Pos {
 		t.Fatal("identity capture became an ordinary slot", captures)
 	}

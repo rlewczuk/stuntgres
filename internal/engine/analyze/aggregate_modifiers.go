@@ -196,7 +196,7 @@ func (b *Binder) finishAggregate(raw parser.AggregateExpr, call plan.AggregateCa
 	if slot == len(b.Grouping.Aggregates) {
 		b.Grouping.Aggregates = append(b.Grouping.Aggregates, call)
 	}
-	return plan.AggregateExpr{Info: info, Slot: slot, Frame: b.FrameID()}, nil
+	return plan.AggregateExpr{Info: info, Slot: slot, Frame: b.Query.FrameID()}, nil
 }
 
 func (b *Binder) SameAggregateCall(a, other plan.AggregateCall) bool {

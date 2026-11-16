@@ -46,7 +46,7 @@ func (b *Binder) Bind(raw parser.Expr, policy ExpressionPolicy) (boundResult exp
 			// Selection analyzed this operand before the winning argument
 			// owner existed. Preserve its lexical occurrence even if the
 			// signature does not retain an executable argument.
-			if nested := WindowOccurrence(node); nested != nil && nested.Frame == b.FrameID() {
+			if nested := WindowOccurrence(node); nested != nil && nested.Frame == b.Query.FrameID() {
 				b.Grouping.ArgumentOwner.First, b.Grouping.ArgumentOwner.Found = nested.Pos, true
 			}
 		}
@@ -245,7 +245,7 @@ func (b *Binder) Bind(raw parser.Expr, policy ExpressionPolicy) (boundResult exp
 		case parser.AggregateExpr:
 			ownedAggregate := b.Clause.selectedAggregate
 			b.Clause.selectedAggregate = nil
-			if r.Window == nil && b.cte.recursiveFrames[b.FrameID()] {
+			if r.Window == nil && b.cte.recursiveFrames[b.Query.FrameID()] {
 				return nil, expr.ErrorAt("42P19", "aggregate functions are not allowed in a recursive query's recursive term", r.Pos)
 			}
 			if b.Params.ExecuteParameters {

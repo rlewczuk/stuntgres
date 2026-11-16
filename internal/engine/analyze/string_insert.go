@@ -37,7 +37,7 @@ func (b *Binder) lowerStringInsert(out *Binding) error {
 	if err != nil {
 		return err
 	}
-	out.Query = &plan.Query{Root: &plan.ProjectNode{QuerySchema: schema, Child: root, Expressions: projection, Frame: b.FrameID()}}
+	out.Query = &plan.Query{Root: &plan.ProjectNode{QuerySchema: schema, Child: root, Expressions: projection, Frame: b.Query.FrameID()}}
 	out.CommandQuery = true
 	out.Targets, out.ArrayTargets = targets, partials
 	out.Expressions = nil

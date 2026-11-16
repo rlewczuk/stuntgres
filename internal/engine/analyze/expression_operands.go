@@ -307,7 +307,7 @@ func (b *Binder) CoerceArgument(argument functions.Argument, request functions.C
 			if selected, ok := node.(plan.DatumCastExpr); ok {
 				frozen.FrozenMethod, frozen.FrozenContext = selected.Method, selected.Context
 			}
-			b.Stored.Syntax[StoredExpressionSyntaxKey{Frame: b.FrameID(), Position: request.TypeNameCallPosition, Input: argument.Raw.SourcePosition()}] = frozen
+			b.Stored.Syntax[StoredExpressionSyntaxKey{Frame: b.Query.FrameID(), Position: request.TypeNameCallPosition, Input: argument.Raw.SourcePosition()}] = frozen
 		}
 		return node, nil
 	case functions.BareFormalArgument:

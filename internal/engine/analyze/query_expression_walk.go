@@ -15,7 +15,7 @@ func (b *Binder) ownAggregate(node expr.Expr) (expr.Expr, error) {
 		ownerCall.Direct = nil
 		ownerCall.Expressions(func(expr expr.Expr) { WalkQueryArgumentExpression(expr, visit) })
 	}
-	owner, index := b.argumentQueryOwner(walkArguments)
+	owner, index := b.Query.argumentQueryOwner(walkArguments)
 	clause := b.Clause.AggregateClause
 	if index >= 0 {
 		clause = b.Query.Scopes[index].Clause
@@ -38,7 +38,7 @@ func (b *Binder) ownAggregate(node expr.Expr) (expr.Expr, error) {
 	}
 	for _, direct := range call.Direct {
 		level := func(frame uint32) int {
-			if frame == b.FrameID() {
+			if frame == b.Query.FrameID() {
 				return len(b.Query.Scopes)
 			}
 			for i, scope := range b.Query.Scopes {
@@ -129,8 +129,8 @@ func (b *Binder) ownAggregate(node expr.Expr) (expr.Expr, error) {
 }
 
 // Pick the nearest visible argument frame, ignoring child-local query frames.
-func (b *Binder) argumentQueryOwner(walk func(func(expr.Expr))) (uint32, int) {
-	owner, index, local := b.FrameID(), -1, false
+func (level *QueryScopeState) argumentQueryOwner(walk func(func(expr.Expr))) (uint32, int) {
+	owner, index, local := level.FrameID(), -1, false
 	walk(func(node expr.Expr) {
 		var frame uint32
 		switch n := node.(type) {
@@ -152,12 +152,12 @@ func (b *Binder) argumentQueryOwner(walk func(func(expr.Expr))) (uint32, int) {
 		if frame == 0 {
 			return
 		}
-		if frame == b.FrameID() {
+		if frame == level.FrameID() {
 			local = true
 			return
 		}
-		for i := len(b.Query.Scopes) - 1; i >= 0; i-- {
-			scope := &b.Query.Scopes[i]
+		for i := len(level.Scopes) - 1; i >= 0; i-- {
+			scope := &level.Scopes[i]
 			if scope.allowed && scope.frame == frame {
 				if i > index {
 					index = i
@@ -170,13 +170,13 @@ func (b *Binder) argumentQueryOwner(walk func(func(expr.Expr))) (uint32, int) {
 		index = -1
 	}
 	if index >= 0 {
-		owner = b.Query.Scopes[index].frame
+		owner = level.Scopes[index].frame
 	}
 	return owner, index
 }
 
 func (b *Binder) aggregateCallAt(e plan.AggregateExpr) (plan.AggregateCall, bool) {
-	if e.Frame == 0 || e.Frame == b.FrameID() {
+	if e.Frame == 0 || e.Frame == b.Query.FrameID() {
 		if e.Slot >= 0 && e.Slot < len(b.Grouping.Aggregates) {
 			return b.Grouping.Aggregates[e.Slot], true
 		}

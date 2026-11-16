@@ -19,6 +19,9 @@ from `routine`.
 
 - **`Binder`** owns per-statement name/type resolution, parameter inference,
   coercion and query namespace state. `Describe` produces one typed `Binding`.
+  Binder state is held in value groups; a query that reads one group only (frame
+  numbering, correlations and whole-row presence of the query level being bound:
+  `QueryScopeState`) is a method of that group.
 - **`Host`** supplies engine services through explicit capabilities; only the host
   interprets opaque binding authority. Retargeting returns a copy.
 - **`Binding`** carries the statement header, kind payload and typed query/write

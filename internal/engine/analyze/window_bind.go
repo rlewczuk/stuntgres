@@ -127,7 +127,7 @@ func (b *Binder) bindWindowCall(raw parser.AggregateExpr, name parser.ObjectName
 		}
 		// Analysis-only occurrence: the completed parent must either reject its
 		// signature or report nesting. It cannot enter an executable window plan.
-		return &plan.WindowExpr{Info: b.Info(resultUsage, raw.Pos, expr.Properties{StageDependent: true}), Slot: -1, Call: -1, Frame: b.FrameID()}, nil
+		return &plan.WindowExpr{Info: b.Info(resultUsage, raw.Pos, expr.Properties{StageDependent: true}), Slot: -1, Call: -1, Frame: b.Query.FrameID()}, nil
 	}
 	if raw.Filter != nil {
 		return nil, expr.ErrorAt("0A000", "window aggregate FILTER is unsupported", raw.FilterPos)
@@ -229,7 +229,7 @@ func (b *Binder) bindWindowCall(raw parser.AggregateExpr, name parser.ObjectName
 			return nil, err
 		}
 	}
-	expr := &plan.WindowExpr{Info: info, Slot: -1, Frame: b.FrameID(), Call: len(b.Grouping.WindowCalls)}
+	expr := &plan.WindowExpr{Info: info, Slot: -1, Frame: b.Query.FrameID(), Call: len(b.Grouping.WindowCalls)}
 	call.Expression = expr
 	expr.Nullable = owned != nil || call.Operation == plan.WindowSum || call.Operation == plan.WindowNtile || functions.WindowValueName(raw.Name) || functions.WindowOffsetName(raw.Name)
 	b.Grouping.WindowCalls = append(b.Grouping.WindowCalls, call)
@@ -400,7 +400,7 @@ func (b *Binder) resolveWindowDefinitions() error {
 		spec.Definition = definitionIndex + 1
 		if b.Params.NoParameters || b.Consumer.frozenDefinition {
 			ordinal := 0
-			path := ViewLiteralPath{Query: b.FrameID(), Clause: ViewWindowLiteral, Target: definitionIndex}
+			path := ViewLiteralPath{Query: b.Query.FrameID(), Clause: ViewWindowLiteral, Target: definitionIndex}
 			for i, key := range definition.Spec.Partition {
 				if err := b.CaptureViewLiteralTree(key, spec.Partition[i], path, &ordinal); err != nil {
 					return err

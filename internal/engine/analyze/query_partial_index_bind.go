@@ -12,12 +12,12 @@ import (
 // Binding runs under engine.mu. Candidate identity and definition are immutable;
 // source capture revalidates them rather than reopening names or substituting
 // prepared values. All candidates have RelationClassID and SubID zero.
-func (q *QueryScopeState) PartialIndexCandidate(parent ids.ObjectRef, query expr.Expr) *catalog.Relation {
-	if q.Auth == nil {
+func (level *QueryScopeState) PartialIndexCandidate(parent ids.ObjectRef, query expr.Expr) *catalog.Relation {
+	if level.Auth == nil {
 		return nil
 	}
 	var chosen *catalog.Relation
-	for _, index := range q.Auth.ReadCatalog().Relations() {
+	for _, index := range level.Auth.ReadCatalog().Relations() {
 		if index.SQLIndex == nil || index.SQLIndex.Parent != parent.Address || index.SQLIndex.Predicate == nil {
 			continue
 		}

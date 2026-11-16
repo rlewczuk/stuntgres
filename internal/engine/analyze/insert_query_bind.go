@@ -249,14 +249,14 @@ func (b *Binder) bindValues(source *parser.ValuesQuery, identityDiscard, lateral
 		}
 		common = info.Usage
 		schema[j] = catalog.Column{Name: fmt.Sprintf("column%d", j+1), Usage: common}
-		projection[j] = plan.ColumnExpr{Info: info, Scope: 1, Frame: b.FrameID(), Slot: j}
+		projection[j] = plan.ColumnExpr{Info: info, Scope: 1, Frame: b.Query.FrameID(), Slot: j}
 	}
 	if lists != nil {
 		for i, written := range source.Rows {
 			slot := 0
 			for target, raw := range written {
 				if expansion, expanded := lists[i].expansions[target]; expanded {
-					path := ViewLiteralPath{Query: b.FrameID(), Clause: ViewValuesCellLiteral, Source: occurrence, Row: i, Target: target}
+					path := ViewLiteralPath{Query: b.Query.FrameID(), Clause: ViewValuesCellLiteral, Source: occurrence, Row: i, Target: target}
 					ordinal := 0
 					if err := b.captureCompositeExpansion(raw, expansion, path, &ordinal); err != nil {
 						return nil, err
@@ -322,7 +322,7 @@ func (b *Binder) bindValues(source *parser.ValuesQuery, identityDiscard, lateral
 	// The output schema is owned separately: destination assignment modifies it,
 	// never the common-typed VALUES input or its sort descriptor.
 	results := append([]catalog.Column(nil), schema...)
-	return &plan.Query{Root: &plan.ProjectNode{QuerySchema: results, Child: root, Expressions: projection, FrozenValues: true, Frame: b.FrameID()}}, nil
+	return &plan.Query{Root: &plan.ProjectNode{QuerySchema: results, Child: root, Expressions: projection, FrozenValues: true, Frame: b.Query.FrameID()}}, nil
 }
 
 // VALUES exposes generated ASCII column names in one synthetic namespace.

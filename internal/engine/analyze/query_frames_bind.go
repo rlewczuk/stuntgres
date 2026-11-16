@@ -30,11 +30,11 @@ type queryBindingScope struct {
 	stringFromForbidden bool
 }
 
-func (b *Binder) FrameID() uint32 {
-	if b.Query.Frame == 0 {
+func (level *QueryScopeState) FrameID() uint32 {
+	if level.Frame == 0 {
 		return 1
 	}
-	return b.Query.Frame
+	return level.Frame
 }
 
 func (b *Binder) EnterQuery(disallowParent bool) func() {
@@ -49,7 +49,7 @@ func (b *Binder) EnterQuery(disallowParent bool) func() {
 	oldNamespace := b.Query.Namespace
 	oldDependency := b.Grouping.dependency
 	b.Grouping.dependency = nil
-	parent := queryBindingScope{namespace: b.Query.Namespace, hidden: b.Query.Hidden, frame: b.FrameID(), allowed: !disallowParent, Clause: b.Clause.AggregateClause, aggregates: b.Grouping.Aggregates, returning: b.Target.returningAliases, nonLateral: b.Query.NonLateral}
+	parent := queryBindingScope{namespace: b.Query.Namespace, hidden: b.Query.Hidden, frame: b.Query.FrameID(), allowed: !disallowParent, Clause: b.Clause.AggregateClause, aggregates: b.Grouping.Aggregates, returning: b.Target.returningAliases, nonLateral: b.Query.NonLateral}
 	parent.stringFromForbidden = oldForbidden
 	parent.relation = b.Target.Relation
 	parent.groupingActive, parent.groupSets = b.Grouping.active, b.Grouping.GroupSets
@@ -95,10 +95,10 @@ func (b *Binder) EnterQuery(disallowParent bool) func() {
 	}
 }
 
-func (q *QueryScopeState) outerQualifiers() []QueryQualifier {
+func (level *QueryScopeState) outerQualifiers() []QueryQualifier {
 	var out []QueryQualifier
-	for i := len(q.Scopes) - 1; i >= 0; i-- {
-		s := &q.Scopes[i]
+	for i := len(level.Scopes) - 1; i >= 0; i-- {
+		s := &level.Scopes[i]
 		if len(s.hidden) != 0 {
 			out = append(out, s.hidden...)
 		} else if s.namespace != nil {

@@ -18,18 +18,18 @@ type groupDependencyState struct {
 	checked   map[int]bool
 }
 
-func (b *Binder) groupColumn(slot int) (QueryColumn, bool) {
-	if b.Query.Namespace == nil {
+func (level *QueryScopeState) groupColumn(slot int) (QueryColumn, bool) {
+	if level.Namespace == nil {
 		return QueryColumn{}, false
 	}
-	for _, qualifier := range b.Query.Namespace.Qualifiers {
+	for _, qualifier := range level.Namespace.Qualifiers {
 		for _, column := range qualifier.Columns {
 			if column.Slot == slot && column.Leaf >= 0 {
 				return column, true
 			}
 		}
 	}
-	for _, column := range b.Query.Namespace.Columns {
+	for _, column := range level.Namespace.Columns {
 		if column.Slot == slot && column.Leaf >= 0 {
 			return column, true
 		}
@@ -68,10 +68,10 @@ func (b *Binder) proveGroupOccurrence(occurrence int) bool {
 			found := false
 			for _, expression := range state.keys {
 				column, direct := expression.(plan.ColumnExpr)
-				if !direct || column.Frame != b.FrameID() || column.Scope != 1 {
+				if !direct || column.Frame != b.Query.FrameID() || column.Scope != 1 {
 					continue
 				}
-				bound, ok := b.groupColumn(column.Slot)
+				bound, ok := b.Query.groupColumn(column.Slot)
 				if ok && bound.Leaf == occurrence && bound.Physical >= 0 && bound.Physical < len(relation.Attributes) && relation.Attributes[bound.Physical] == attribute {
 					found = true
 					break
@@ -83,7 +83,7 @@ func (b *Binder) proveGroupOccurrence(occurrence int) bool {
 			continue
 		}
 		b.captureDependency(leaf.Ref, relation.Revision(), catalog.DefinitionDependency)
-		state.proofs = append(state.proofs, plan.GroupDependency{Parent: leaf.Ref, Constraint: ids.ObjectAddress{ClassID: 2606, ObjectID: key.OID}, Frame: b.FrameID(), Occurrence: occurrence, Attributes: slices.Clone(key.Attributes)})
+		state.proofs = append(state.proofs, plan.GroupDependency{Parent: leaf.Ref, Constraint: ids.ObjectAddress{ClassID: 2606, ObjectID: key.OID}, Frame: b.Query.FrameID(), Occurrence: occurrence, Attributes: slices.Clone(key.Attributes)})
 		return true
 	}
 	return false
@@ -96,14 +96,14 @@ func (b *Binder) dependentGroupExpression(bound expr.Expr) (expr.Expr, bool) {
 	occurrence := -1
 	switch e := bound.(type) {
 	case plan.ColumnExpr:
-		if e.Frame != b.FrameID() || e.Scope != 1 {
+		if e.Frame != b.Query.FrameID() || e.Scope != 1 {
 			return nil, false
 		}
-		if column, ok := b.groupColumn(e.Slot); ok {
+		if column, ok := b.Query.groupColumn(e.Slot); ok {
 			occurrence = column.Leaf
 		}
 	case plan.SystemAttributeExpr:
-		if e.Frame != b.FrameID() || e.Scope != 1 || e.QueryOccurrence <= 0 {
+		if e.Frame != b.Query.FrameID() || e.Scope != 1 || e.QueryOccurrence <= 0 {
 			return nil, false
 		}
 		occurrence = e.QueryOccurrence - 1
@@ -114,7 +114,7 @@ func (b *Binder) dependentGroupExpression(bound expr.Expr) (expr.Expr, bool) {
 		// A whole row's presence belongs to its input producer. Retain the
 		// constructor itself once, rather than reading that presence frame
 		// above aggregation (or mistaking an absent row for an all-NULL row).
-		if e.WholeNames == nil || e.PresenceSlot == 0 || e.PresenceFrame != b.FrameID() {
+		if e.WholeNames == nil || e.PresenceSlot == 0 || e.PresenceFrame != b.Query.FrameID() {
 			return nil, false
 		}
 		for _, qualifier := range b.Query.Namespace.Qualifiers {
@@ -142,5 +142,5 @@ func (b *Binder) dependentGroupExpression(bound expr.Expr) (expr.Expr, bool) {
 	info := expr.InfoOf(bound)
 	info.Property.RowDependent = false
 	info.Property.StageDependent = true
-	return plan.GroupExpr{Info: info, Frame: b.FrameID(), Slot: len(state.keys) + len(b.Grouping.Aggregates) + 1 + slot}, true
+	return plan.GroupExpr{Info: info, Frame: b.Query.FrameID(), Slot: len(state.keys) + len(b.Grouping.Aggregates) + 1 + slot}, true
 }

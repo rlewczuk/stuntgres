@@ -206,7 +206,7 @@ func (b *Binder) bindArrayComparison(raw parser.ArrayComparisonExpr) (expr.Expr,
 
 func (b *Binder) InListHasVar(node expr.Expr) bool {
 	found := false
-	frame := b.FrameID()
+	frame := b.Query.FrameID()
 	var visit func(expr.Expr)
 	visit = func(child expr.Expr) {
 		switch n := child.(type) {

@@ -154,7 +154,7 @@ func (b *Binder) Info(u sqltype.Usage, pos parser.Position, p expr.Properties) e
 	}
 	source := b.foldSource
 	if source == (expr.FoldSourceOccurrence{}) {
-		source = expr.FoldSourceOccurrence{Frame: b.FrameID(), Position: pos}
+		source = expr.FoldSourceOccurrence{Frame: b.Query.FrameID(), Position: pos}
 	}
 	if b.foldExpansions == nil {
 		b.foldExpansions = make(map[expr.FoldSourceOccurrence]uint32)

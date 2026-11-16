@@ -319,17 +319,17 @@ func (b *Binder) cast(raw parser.CastExpr, outerPolicy ExpressionPolicy, witness
 			frozen := raw
 			frozen.FrozenMethod = n.Method
 			frozen.FrozenContext = n.Context
-			key := StoredExpressionSyntaxKey{Frame: b.FrameID(), Position: raw.Pos}
+			key := StoredExpressionSyntaxKey{Frame: b.Query.FrameID(), Position: raw.Pos}
 			if lowered, ok := b.Stored.Syntax[key]; ok {
 				frozen.Child = lowered
 			}
 			if b.Stored.Syntax == nil {
 				b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
 			}
-			b.Stored.Syntax[StoredExpressionSyntaxKey{Frame: b.FrameID(), Position: raw.Pos}] = frozen
+			b.Stored.Syntax[StoredExpressionSyntaxKey{Frame: b.Query.FrameID(), Position: raw.Pos}] = frozen
 		}
 		if _, ok := selected.(plan.CoercionExpr); ok && (b.Params.NoParameters || b.Consumer.frozenDefinition) {
-			key := StoredExpressionSyntaxKey{Frame: b.FrameID(), Position: raw.Pos}
+			key := StoredExpressionSyntaxKey{Frame: b.Query.FrameID(), Position: raw.Pos}
 			if lowered, ok := b.Stored.Syntax[key]; ok {
 				frozen := raw
 				frozen.Child = lowered
