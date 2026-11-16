@@ -181,5 +181,5 @@ func SchemaTableLocked(e *core.Engine, op *session.Operation, auth core.Authoriz
 			return sqlstate.New("42501", "cannot create temporary table within security-restricted operation")
 		}
 	}
-	return table.StageCreateTable(TableHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}, auth, s, ns, owner, input, foreignTargets, catalog.TableRelation)
+	return table.StageCreateTable(NewTableHost(e, op, stage), auth, s, ns, owner, input, foreignTargets, catalog.TableRelation)
 }

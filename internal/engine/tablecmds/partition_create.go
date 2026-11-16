@@ -47,7 +47,7 @@ func SchemaPartitionTableLocked(e *core.Engine, scope *core.StatementScope, auth
 			return nil, err
 		}
 	}
-	definition, err := partition.StageCreate(TableHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}, auth, syntax, namespace, parent, auth.State.CurrentUser, scope.Input, foreignKeysOrZero(scope).KeyTargets, kind...)
+	definition, err := partition.StageCreate(NewTableHost(e, op, stage), auth, syntax, namespace, parent, auth.State.CurrentUser, scope.Input, foreignKeysOrZero(scope).KeyTargets, kind...)
 	if err != nil {
 		return nil, err
 	}
@@ -113,5 +113,5 @@ func (p *PendingPartitionDefinition) Finish(scope *core.StatementScope) error {
 	e := scope.Engine()
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	return partition.StageIndexChildren(TableHost{core.DDLHost{E: e, Op: scope.Op, CatalogStage: p.Stage}}, p.Auth, p.Parent, p.Child.Address(), false)
+	return partition.StageIndexChildren(NewTableHost(e, scope.Op, p.Stage), p.Auth, p.Parent, p.Child.Address(), false)
 }

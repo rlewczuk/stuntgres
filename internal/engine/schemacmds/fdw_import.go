@@ -25,7 +25,7 @@ func executeForeignImport(e *core.Engine, scope *core.StatementScope, s *parser.
 	stage := e.BeginCatalogStage(auth.Catalog)
 	defer e.DiscardCatalogStage(stage)
 	stage.AuthorizeLocked(auth, scope.Op.Session)
-	selection, request, wrapperName, err := fdw.PlanImport(tablecmds.TableHost{core.DDLHost{E: e, Op: scope.Op, CatalogStage: stage}}, auth, s, auth.RestrictedRelations())
+	selection, request, wrapperName, err := fdw.PlanImport(tablecmds.NewTableHost(e, scope.Op, stage), auth, s, auth.RestrictedRelations())
 	e.Mu.Unlock()
 	if err != nil {
 		return core.Result{}, err
@@ -92,7 +92,7 @@ func executeImportedDefinition(e *core.Engine, scope *core.StatementScope, table
 	}
 	stage := e.BeginCatalogStage(auth.Catalog)
 	stage.AuthorizeLocked(auth, scope.Op.Session)
-	validations, _, err := fdw.StageTable(tablecmds.TableHost{core.DDLHost{E: e, Op: scope.Op, CatalogStage: stage}}, auth, table, scope.Input)
+	validations, _, err := fdw.StageTable(tablecmds.NewTableHost(e, scope.Op, stage), auth, table, scope.Input)
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)
 	if err != nil {

@@ -57,7 +57,7 @@ func ExecuteEnumDDL(e *core.Engine, scope *core.StatementScope, stmt parser.Stat
 	stage := e.BeginCatalogStage(auth.Catalog)
 	stage.AuthorizeLocked(auth, op.Session)
 	defer e.DiscardCatalogStage(stage)
-	host := tablecmds.TypeHost{tablecmds.TableHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}}
+	host := tablecmds.NewTypeHost(e, op, stage)
 	var created ids.ObjectRef
 	if create, ok := stmt.(*parser.CreateEnum); ok {
 		if err := typedef.StageCreateEnumLocked(host, auth, create); err != nil {

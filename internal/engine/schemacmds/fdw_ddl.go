@@ -38,7 +38,7 @@ func ExecuteForeignDDL(e *core.Engine, scope *core.StatementScope, s *parser.For
 	var jobs []fdw.Validation
 	var roots []ids.ObjectAddress
 	if s.Action == "create" && s.Kind == "table" && s.Table.PartitionOf != nil {
-		host := tablecmds.TableHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}
+		host := tablecmds.NewTableHost(e, op, stage)
 		jobs, roots, err = fdw.StageTableUsing(host, auth, s, scope.Input, func(syntax *parser.CreateTable, namespace ids.ObjectAddress) error {
 			var createErr error
 			pending, createErr = tablecmds.SchemaPartitionTableLocked(e, scope, auth, stage, syntax, namespace, catalog.ForeignRelation)
@@ -96,7 +96,7 @@ func ExecuteForeignDDL(e *core.Engine, scope *core.StatementScope, s *parser.For
 // stageForeignLocked stages WRAPPER, SERVER, USER MAPPING and CREATE or
 // DROP FOREIGN TABLE through fdw.StageDDL on the statement's ddlHost.
 func stageForeignLocked(e *core.Engine, scope *core.StatementScope, auth core.AuthorizationView, stage *core.CatalogStage, s *parser.ForeignDDL) ([]fdw.Validation, []ids.ObjectAddress, error) {
-	host := tablecmds.TableHost{core.DDLHost{E: e, Op: scope.Op, CatalogStage: stage}}
+	host := tablecmds.NewTableHost(e, scope.Op, stage)
 	if s.Action == "drop" {
 		if err := host.RecordDependencyPath(auth); err != nil {
 			return nil, nil, err

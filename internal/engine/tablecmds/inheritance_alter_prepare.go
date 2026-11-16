@@ -47,7 +47,7 @@ func consumeInheritancePreparedAction(scope *core.StatementScope, stage *core.Ca
 		return next, step.Added, true, err
 	}
 	if step.Using != nil {
-		next, err := index.StageUsingIndex(TableHost{core.DDLHost{E: scope.Engine(), Op: scope.Op, CatalogStage: stage}}, old, step.Using)
+		next, err := index.StageUsingIndex(NewTableHost(scope.Engine(), scope.Op, stage), old, step.Using)
 		return next, step.Added, true, err
 	}
 	return step.Next, step.Added, true, nil

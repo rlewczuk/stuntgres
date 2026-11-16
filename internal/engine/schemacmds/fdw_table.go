@@ -61,7 +61,7 @@ func executeForeignTableAlter(e *core.Engine, scope *core.StatementScope, s *par
 		e.Mu.Unlock()
 		return core.Result{}, err
 	}
-	h := tablecmds.TableHost{core.DDLHost{E: e, Op: scope.Op}}
+	h := tablecmds.NewTableHost(e, scope.Op, nil)
 	old, ref, err := fdw.AlterTarget(h, auth, s, scope.LockedRef)
 	if err != nil {
 		e.Mu.Unlock()

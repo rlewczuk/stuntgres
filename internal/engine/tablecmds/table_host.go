@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/sequence"
+	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/engine/view"
 	"stuntgres/internal/parser"
@@ -30,6 +31,12 @@ import (
 // constant work.
 type TableHost struct {
 	core.DDLHost
+}
+
+// NewTableHost returns the table family host of one statement. op is nil for
+// a decision that needs no operation and stage is nil before a stage exists.
+func NewTableHost(e *core.Engine, op *session.Operation, stage *core.CatalogStage) TableHost {
+	return TableHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}
 }
 
 var _ table.Host = TableHost{}

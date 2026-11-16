@@ -37,7 +37,7 @@ func ExecuteObjectGrant(e *core.Engine, scope *core.StatementScope, statement *p
 	publishedRoles := e.RoleStore.Published
 	var request role.GrantRequest
 	if err == nil {
-		request, err = role.ObjectGrantRequest(RoleHost{core.DDLHost{E: e, Op: scope.Op}}, auth, statement)
+		request, err = role.ObjectGrantRequest(newRoleHost(e, scope.Op, nil), auth, statement)
 	}
 	if err == nil {
 		for _, descriptor := range request.Targets() {

@@ -321,7 +321,7 @@ func prepareCollationCreateLocked(e *core.Engine, op *session.Operation, stmt *p
 	}
 	stage := e.BeginCatalogStage(auth.Catalog)
 	stage.AuthorizeLocked(auth, op.Session)
-	plan, err := typedef.PrepareCreateCollationLocked(tablecmds.TypeHost{tablecmds.TableHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}}, auth, stmt)
+	plan, err := typedef.PrepareCreateCollationLocked(tablecmds.NewTypeHost(e, op, stage), auth, stmt)
 	return stage, plan, err
 }
 
@@ -345,7 +345,7 @@ func completeCollationCreateLocked(e *core.Engine, op *session.Operation, prepar
 		e.DiscardCatalogStage(prepared)
 	}
 	stage.AuthorizeLocked(auth, op.Session)
-	host := tablecmds.TypeHost{tablecmds.TableHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}}
+	host := tablecmds.NewTypeHost(e, op, stage)
 	err = typedef.StagePreparedCollationLocked(host, auth, plan)
 	return stage, err
 }
@@ -375,7 +375,7 @@ func stageSchemaDropLocked(e *core.Engine, op *session.Operation, stmt *parser.D
 	}
 	stage := e.BeginCatalogStage(auth.Catalog)
 	stage.AuthorizeLocked(auth, op.Session)
-	if staged, err := schemadef.StageDropSchema(SchemaHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}, auth, stmt, manifest); err != nil || !staged {
+	if staged, err := schemadef.StageDropSchema(newSchemaHost(e, op, stage), auth, stmt, manifest); err != nil || !staged {
 		return nil, err
 	}
 	return stage, nil

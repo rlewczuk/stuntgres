@@ -110,7 +110,7 @@ func ExecuteDropView(e *core.Engine, scope *core.StatementScope, s *parser.DropV
 		e.Mu.Unlock()
 		return core.Result{}, err
 	}
-	refs, notices, err := view.DropTargets(ViewHost{tablecmds.TableHost{core.DDLHost{E: e, Op: scope.Op}}}, auth, s)
+	refs, notices, err := view.DropTargets(newViewHost(e, scope.Op, nil), auth, s)
 	if err != nil {
 		e.Mu.Unlock()
 		return core.Result{}, err

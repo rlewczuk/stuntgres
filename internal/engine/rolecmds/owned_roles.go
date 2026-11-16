@@ -117,7 +117,7 @@ func ExecuteOwned(e *core.Engine, scope *core.StatementScope, stmt parser.Statem
 			}
 		}
 	}
-	err = role.StageOwned(RoleHost{core.DDLHost{E: e, Op: scope.Op, CatalogStage: stage}}, auth, plan)
+	err = role.StageOwned(newRoleHost(e, scope.Op, stage), auth, plan)
 	e.Mu.Unlock()
 	if err != nil {
 		return core.Result{}, err

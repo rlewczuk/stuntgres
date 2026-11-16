@@ -66,7 +66,7 @@ func ExecuteCreateIndex(e *core.Engine, scope *core.StatementScope, s *parser.Cr
 			e.DiscardCatalogStage(stage)
 			return core.Result{}, err
 		}
-		h := tablecmds.TableHost{core.DDLHost{E: e, Op: scope.Op, CatalogStage: stage}}
+		h := tablecmds.NewTableHost(e, scope.Op, stage)
 		created, err := index.PrepareCreate(h, auth, parent, s, scope.Input, reservedNames)
 		if err != nil {
 			return failStage(err)

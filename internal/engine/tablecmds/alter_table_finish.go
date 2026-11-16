@@ -142,7 +142,7 @@ func (r *alterTableRun) rebuildConstraints() error {
 		r.e.Mu.Unlock()
 		return ids.ErrCatalogReplaced
 	}
-	h := TableHost{core.DDLHost{E: r.e, Op: r.op, CatalogStage: r.stage}}
+	h := NewTableHost(r.e, r.op, r.stage)
 	r.next, err = index.RebuildAlterUniques(h, r.next, r.transformations)
 	if err == nil {
 		r.next, err = table.RebuildAlterNotNulls(core.DDLHost{E: r.e, CatalogStage: r.stage}, r.next, r.transformations)

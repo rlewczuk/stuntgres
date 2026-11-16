@@ -25,7 +25,7 @@ func DropTableAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.
 		e.Mu.Unlock()
 		return core.Result{}, fmt.Errorf("stuntgres: invalid table drop")
 	}
-	refs, notices, err := table.DropTargets(TableHost{core.DDLHost{E: e, Op: op}}, auth, s)
+	refs, notices, err := table.DropTargets(NewTableHost(e, op, nil), auth, s)
 	if err != nil {
 		e.Mu.Unlock()
 		return core.Result{}, err
@@ -68,7 +68,7 @@ func DropTableAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.
 			return core.Result{}, ids.ErrCatalogReplaced
 		}
 	}
-	fresh, freshNotices, err := table.DropTargets(TableHost{core.DDLHost{E: e, Op: op}}, auth, s)
+	fresh, freshNotices, err := table.DropTargets(NewTableHost(e, op, nil), auth, s)
 	if err != nil {
 		e.Mu.Unlock()
 		return core.Result{}, err

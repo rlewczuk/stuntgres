@@ -36,7 +36,7 @@ func ExecuteOwnership(e *core.Engine, scope *core.StatementScope, s *parser.Alte
 	if err != nil {
 		return fail(err)
 	}
-	change, err := role.PlanTypeOwnership(RoleHost{core.DDLHost{E: e, Op: scope.Op}}, auth, s, name, identity)
+	change, err := role.PlanTypeOwnership(newRoleHost(e, scope.Op, nil), auth, s, name, identity)
 	if err != nil {
 		return fail(err)
 	}
@@ -81,7 +81,7 @@ func executeUnqualifiedOwnership(e *core.Engine, scope *core.StatementScope, s *
 	}
 	var change role.OwnerChange
 	if s.Kind == parser.AlterOwnerKindLargeObject {
-		change, err = role.PlanLargeObjectOwnership(RoleHost{core.DDLHost{E: e, Op: scope.Op}}, auth, s, name, identity)
+		change, err = role.PlanLargeObjectOwnership(newRoleHost(e, scope.Op, nil), auth, s, name, identity)
 	} else if s.Kind == parser.AlterOwnerKindTablespace {
 		change, err = role.PlanTablespaceOwnership(auth.View, auth, s, name, identity)
 	} else {

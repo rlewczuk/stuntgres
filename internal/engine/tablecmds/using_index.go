@@ -33,5 +33,5 @@ func stageUsingIndex(e *core.Engine, op *session.Operation, stage *core.CatalogS
 	if err != nil {
 		return nil, err
 	}
-	return index.StageUsingIndex(TableHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}, parent, prepared)
+	return index.StageUsingIndex(NewTableHost(e, op, stage), parent, prepared)
 }

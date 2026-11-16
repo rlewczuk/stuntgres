@@ -23,10 +23,10 @@ func StageDictionaryDetached(e *core.Engine, op *session.Operation, stmt parser.
 	}
 	stage := e.BeginCatalogStage(auth.Catalog)
 	stage.AuthorizeLocked(auth, op.Session)
-	preparation, err := extension.PrepareDictionary(SchemaHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}, auth, stmt)
+	preparation, err := extension.PrepareDictionary(newSchemaHost(e, op, stage), auth, stmt)
 	e.Mu.Unlock()
 	if err == nil {
-		err = preparation.Compile(op.Context(), SchemaHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}})
+		err = preparation.Compile(op.Context(), newSchemaHost(e, op, stage))
 	}
 	if err != nil {
 		e.DiscardCatalogStage(stage)
@@ -77,7 +77,7 @@ func CompleteDictionaryLocked(e *core.Engine, op *session.Operation, stmt parser
 			!namespace.TemporaryToast && namespace.Temporary == op.Session.SessionToken {
 			current.StagedTemporary = namespace.Address()
 		}
-		host := preparation.Host(SchemaHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}})
+		host := preparation.Host(newSchemaHost(e, op, stage))
 		switch s := stmt.(type) {
 		case *parser.CreateDictionary:
 			err = extension.StageCreateDictionary(host, current, s)

@@ -7,6 +7,7 @@ import (
 	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/schemadef"
+	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/tablecmds"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -17,6 +18,11 @@ import (
 // RemoveObject and RelationDiagnostic.
 type SchemaHost struct {
 	core.DDLHost
+}
+
+// newSchemaHost returns the schema host of one statement over stage.
+func newSchemaHost(e *core.Engine, op *session.Operation, stage *core.CatalogStage) SchemaHost {
+	return SchemaHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}
 }
 
 var _ schemadef.SchemaHost = SchemaHost{}

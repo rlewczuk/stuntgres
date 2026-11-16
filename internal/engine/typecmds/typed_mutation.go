@@ -138,7 +138,7 @@ func TypedMutation(e *core.Engine, scope *core.StatementScope, op *session.Opera
 func finishTypedMetadata(e *core.Engine, scope *core.StatementScope, auth core.AuthorizationView, stage *core.CatalogStage, mutation *TypedRelationMutation) error {
 	old, next := mutation.Old, mutation.Next
 	e.Mu.Lock()
-	h := tablecmds.TableHost{core.DDLHost{E: e, Op: scope.Op, CatalogStage: stage}}
+	h := tablecmds.NewTableHost(e, scope.Op, stage)
 	next, err := index.RebuildAlterUniques(h, next, mutation.Transforms)
 	if err == nil {
 		next, err = table.RebuildAlterNotNulls(core.DDLHost{E: e, CatalogStage: stage}, next, mutation.Transforms)
@@ -288,7 +288,7 @@ func stageTypedRows(e *core.Engine, scope *core.StatementScope, auth core.Author
 			return err
 		}
 	}
-	h := tablecmds.TableHost{core.DDLHost{E: e, Op: scope.Op, CatalogStage: stage}}
+	h := tablecmds.NewTableHost(e, scope.Op, stage)
 	if rewrite || len(mutation.Transforms) != 0 {
 		indexEvaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx, Host: core.HostOf(scope), Input: scope.Input, Output: scope.Output, Catalog: e.StageRead(stage)}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
 		withIndexOwner := func(work func(*exec.Context) error) error {

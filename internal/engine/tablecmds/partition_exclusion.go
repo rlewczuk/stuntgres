@@ -32,7 +32,7 @@ func executePartitionExclusionAddAndUnlock(e *core.Engine, scope *core.Statement
 	for _, descriptor := range scope.PartitionRelations {
 		stage.DomainBases = append(stage.DomainBases, descriptor)
 	}
-	err = partition.StageExclusions(TableHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}, auth, scope.Input, table, raw)
+	err = partition.StageExclusions(NewTableHost(e, op, stage), auth, scope.Input, table, raw)
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)
 	if err != nil {

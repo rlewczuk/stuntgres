@@ -52,7 +52,7 @@ func ExecuteRole(e *core.Engine, op *session.Operation, stmt parser.Statement, c
 		}
 		return core.Result{}, switchSessionRoleLocked(e, op, target, false)
 	case *parser.DropRole:
-		plan, err := role.PlanDropRoles(RoleHost{core.DDLHost{E: e, Op: op}}, v, s)
+		plan, err := role.PlanDropRoles(newRoleHost(e, op, nil), v, s)
 		if err != nil {
 			return core.Result{}, err
 		}

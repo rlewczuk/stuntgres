@@ -17,5 +17,5 @@ func CaptureAlterTypeIndexes(scope *core.StatementScope, view catalog.Read, orig
 func RebindAlterTypeIndexes(e *core.Engine, scope *core.StatementScope, auth core.AuthorizationView, parent *catalog.Relation, stage *core.CatalogStage, queue []table.AlterTypeIndex) error {
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	return table.RebindAlterTypeIndexes(AlterHost{TableHost{core.DDLHost{E: e, Op: scope.Op, CatalogStage: stage}}, scope}, auth, parent, queue)
+	return table.RebindAlterTypeIndexes(NewAlterHost(e, scope.Op, stage, scope), auth, parent, queue)
 }

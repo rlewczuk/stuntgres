@@ -154,7 +154,7 @@ func (r *alterTableRun) candidateAddExclusion(actionIndex int, action parser.Alt
 	copy.Constraints.Exclusion = slices.Clone(r.next.Constraints.Exclusion)
 	r.next = &copy
 	r.e.Mu.Lock()
-	err = index.StageExclusion(TableHost{core.DDLHost{E: r.e, Op: r.op, CatalogStage: r.stage}}, r.auth, r.scope.Input, r.next, action.Exclusion, true)
+	err = index.StageExclusion(NewTableHost(r.e, r.op, r.stage), r.auth, r.scope.Input, r.next, action.Exclusion, true)
 	r.e.Mu.Unlock()
 	if err == nil {
 		r.addedIndexes = append(r.addedIndexes, r.next.Constraints.Exclusion[len(r.next.Constraints.Exclusion)-1].Index)
@@ -307,7 +307,7 @@ func (r *alterTableRun) afterPass(pass int, actions []parser.AlterTableAction) e
 				r.e.Mu.Lock()
 				err = r.e.EvolveStageIndexesLocked(r.stage, r.ref.Address, r.transformations)
 				if err == nil {
-					r.attachments, err = index.CaptureUsingIndexes(TableHost{core.DDLHost{E: r.e, Op: r.op, CatalogStage: r.stage}}, r.next, actions, r.transformations)
+					r.attachments, err = index.CaptureUsingIndexes(NewTableHost(r.e, r.op, r.stage), r.next, actions, r.transformations)
 				}
 				r.e.Mu.Unlock()
 			}

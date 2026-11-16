@@ -15,5 +15,5 @@ func RebindAlterTypeChecks(e *core.Engine, scope *core.StatementScope, op *sessi
 	}
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	return table.RebindAlterTypeChecks(AlterHost{TableHost{core.DDLHost{E: e, Op: op}}, scope}, auth, ref, next, queue)
+	return table.RebindAlterTypeChecks(NewAlterHost(e, op, nil, scope), auth, ref, next, queue)
 }

@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/engine/proc"
 	"stuntgres/internal/engine/regobj"
 	"stuntgres/internal/engine/routine"
+	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -22,6 +23,12 @@ import (
 // DDLHost here, and index.FamilyDDLHost with operator_family_host.go.
 type RoutineHost struct {
 	core.DDLHost
+}
+
+// newRoutineHost returns the routine family host of one statement; stage is
+// nil before a stage exists.
+func newRoutineHost(e *core.Engine, op *session.Operation, stage *core.CatalogStage) RoutineHost {
+	return RoutineHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}
 }
 
 var (

@@ -19,7 +19,7 @@ func identityCandidate(e *core.Engine, scope *core.StatementScope, auth core.Aut
 	case parser.DropIdentity:
 		return table.DropIdentity(core.StageDropProvider(scope.Op.Context(), stage, scope, nil, nil), old, action)
 	case parser.AddIdentity:
-		h := TableHost{core.DDLHost{E: e, CatalogStage: stage}}
+		h := NewTableHost(e, nil, stage)
 		if scope != nil {
 			h.Op = scope.Op
 		}

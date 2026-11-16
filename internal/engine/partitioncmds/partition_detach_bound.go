@@ -23,7 +23,7 @@ func stageDetachBound(e *core.Engine, s *core.StatementScope, auth core.Authoriz
 	}
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	host := tablecmds.AlterHost{TableHost: tablecmds.TableHost{DDLHost: core.DDLHost{E: e, Op: s.Op, CatalogStage: stage}}, Scope: s}
+	host := tablecmds.NewAlterHost(e, s.Op, stage, s)
 	order := table.InheritanceAlterOrder(stage.Base, child)
 	var root *catalog.Relation
 	for i, old := range order {

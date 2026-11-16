@@ -43,7 +43,7 @@ func RestoreRetiredConstraint(e *core.Engine, op *session.Operation, raw *parser
 		e.Mu.Unlock()
 		return err
 	}
-	next, commit, err := table.RetiredConstraintCandidate(tablecmds.TableHost{core.DDLHost{E: e, Op: op}}, auth, auth.Catalog, ref, repair, authority)
+	next, commit, err := table.RetiredConstraintCandidate(tablecmds.NewTableHost(e, op, nil), auth, auth.Catalog, ref, repair, authority)
 	if err != nil {
 		e.Mu.Unlock()
 		return err

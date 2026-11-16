@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/tablecmds"
 	"stuntgres/internal/engine/view"
 	"stuntgres/internal/parser"
@@ -24,6 +25,12 @@ import (
 // ResolveRelation and SelectFunction from DDLHost.
 type ViewHost struct {
 	tablecmds.TableHost
+}
+
+// newViewHost returns the view family host of one statement; see
+// tablecmds.NewTableHost.
+func newViewHost(e *core.Engine, op *session.Operation, stage *core.CatalogStage) ViewHost {
+	return ViewHost{tablecmds.NewTableHost(e, op, stage)}
 }
 
 var (

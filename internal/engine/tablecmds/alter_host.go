@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/engine/view"
 	"stuntgres/internal/parser"
@@ -24,6 +25,12 @@ import (
 type AlterHost struct {
 	TableHost
 	Scope *core.StatementScope
+}
+
+// NewAlterHost returns the ALTER TABLE host of one call, bound to scope; see
+// NewTableHost.
+func NewAlterHost(e *core.Engine, op *session.Operation, stage *core.CatalogStage, scope *core.StatementScope) AlterHost {
+	return AlterHost{NewTableHost(e, op, stage), scope}
 }
 
 var _ table.AlterHost = AlterHost{}

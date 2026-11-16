@@ -5,7 +5,6 @@ import (
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
-	"stuntgres/internal/engine/tablecmds"
 	"stuntgres/internal/engine/view"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
@@ -73,7 +72,7 @@ func ExecuteCreateView(e *core.Engine, scope *core.StatementScope, createView *p
 	stage := e.BeginCatalogStage(base)
 	stage.AuthorizeLocked(auth, op.Session)
 	defer e.DiscardCatalogStage(stage)
-	err = view.StageCreate(ViewHost{tablecmds.TableHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}}, auth, createView, old, ns, b, options, scope.ViewCreationOrZero().Persistence == "temporary")
+	err = view.StageCreate(newViewHost(e, op, stage), auth, createView, old, ns, b, options, scope.ViewCreationOrZero().Persistence == "temporary")
 	if err == nil && old != nil {
 		if next, ok := stage.StageRead().Relation(old.Address()); ok {
 			err = stage.SepgsqlPostAlter(next, next.Address(), false)

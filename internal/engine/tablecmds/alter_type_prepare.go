@@ -14,5 +14,5 @@ import (
 // Engine.mu. suppliedUsage is used only by typed propagation of an already
 // resolved type.
 func PrepareAlterTypeLocked(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, original *catalog.Relation, ref ids.ObjectRef, a parser.AlterTableAction, suppliedUsage *sqltype.Usage) (table.AlterTypePreparation, error) {
-	return table.PrepareAlterType(AlterHost{TableHost{core.DDLHost{E: e, Op: op}}, scope}, auth, original, ref, a, suppliedUsage)
+	return table.PrepareAlterType(NewAlterHost(e, op, nil, scope), auth, original, ref, a, suppliedUsage)
 }

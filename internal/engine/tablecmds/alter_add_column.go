@@ -17,7 +17,7 @@ func AddColumnCandidate(e *core.Engine, scope *core.StatementScope, op *session.
 	scope.RoutineAuth = auth
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	return table.AddColumnCandidate(AlterHost{TableHost{core.DDLHost{E: e, Op: op}}, scope}, auth, old, action, captured)
+	return table.AddColumnCandidate(NewAlterHost(e, op, nil, scope), auth, old, action, captured)
 }
 
 // remapAdmittedAdds translates actual admissions across a stable-order action

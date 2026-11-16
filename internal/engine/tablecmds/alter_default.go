@@ -122,5 +122,5 @@ func AlterDefaultAndUnlock(e *core.Engine, scope *core.StatementScope, op *sessi
 
 // CookAlterDefaultLocked cooks SET DEFAULT; the caller holds core.Engine.mu.
 func CookAlterDefaultLocked(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, old *catalog.Relation, slot int, expression parser.Expr) (catalog.ColumnDefault, error) {
-	return table.CookAlterDefault(AlterHost{TableHost{core.DDLHost{E: e, Op: op}}, scope}, auth, old, slot, expression)
+	return table.CookAlterDefault(NewAlterHost(e, op, nil, scope), auth, old, slot, expression)
 }

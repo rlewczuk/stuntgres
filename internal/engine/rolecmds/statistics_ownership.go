@@ -22,7 +22,7 @@ func executeStatisticsOwnership(e *core.Engine, scope *core.StatementScope, s *p
 		e.Mu.Unlock()
 		return core.Result{}, err
 	}
-	host := RoleHost{core.DDLHost{E: e, Op: scope.Op}}
+	host := newRoleHost(e, scope.Op, nil)
 	change, err := role.PlanStatisticsOwnership(host, auth, s, name, identity)
 	if err != nil {
 		e.Mu.Unlock()

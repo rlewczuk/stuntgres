@@ -42,7 +42,7 @@ func (h *extensionHost) ScriptView(owner authorization.PrincipalRef, namespace i
 	if err != nil {
 		return nil, err
 	}
-	host := tablecmds.TableHost{DDLHost: core.DDLHost{E: e, Op: h.Op, CatalogStage: h.Stage}}
+	host := tablecmds.NewTableHost(e, h.Op, h.Stage)
 	if err := view.StageCreate(host, auth, declaration, old, ns, b, options, false); err != nil {
 		return nil, err
 	}

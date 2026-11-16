@@ -29,7 +29,7 @@ func stageAddedSerials(e *core.Engine, scope *core.StatementScope, op *session.O
 		e.Mu.Lock()
 		declarations = make([]analyze.ColumnDeclaration, len(next.Columns))
 		declarations[slot] = added.Declaration
-		err := table.StageCreateSerials(TableHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}, auth, next, declarations)
+		err := table.StageCreateSerials(NewTableHost(e, op, stage), auth, next, declarations)
 		e.Mu.Unlock()
 		if err != nil {
 			return err
@@ -37,7 +37,7 @@ func stageAddedSerials(e *core.Engine, scope *core.StatementScope, op *session.O
 		bindAuth := auth
 		bindAuth.Catalog = e.StageRead(stage)
 		bindAuth.Recapture(bindAuth.Catalog)
-		if err := table.BindAddedDefault(AlterHost{TableHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}, scope}, bindAuth, old, next, next.Columns[slot], added.Attribute, declarations[slot].DefaultExpr, added); err != nil {
+		if err := table.BindAddedDefault(NewAlterHost(e, op, stage, scope), bindAuth, old, next, next.Columns[slot], added.Attribute, declarations[slot].DefaultExpr, added); err != nil {
 			return err
 		}
 	}

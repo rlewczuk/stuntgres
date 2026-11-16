@@ -59,7 +59,7 @@ func stageExtensionAlterLocked(e *core.Engine, scope *core.StatementScope, s *pa
 	if err := auth.View.Check(auth, access.Requirement{Object: auth.CatalogOwner.Domain.Ref(auth.Catalog.Epoch(), old.Address()), OwnerOnly: true, OwnerNoun: "extension"}); err != nil {
 		return h.Stage, err
 	}
-	host := RoutineHost{core.DDLHost{E: e, Op: scope.Op, CatalogStage: h.Stage}}
+	host := newRoutineHost(e, scope.Op, h.Stage)
 	root, err := regobj.ResolveExtensionMember(host, auth, s.Member, scope.Op.Session.DatabaseName)
 	if err != nil {
 		return h.Stage, err

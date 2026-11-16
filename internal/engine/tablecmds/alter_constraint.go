@@ -16,7 +16,7 @@ import (
 func prepareAddedChecks(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, parent *catalog.Relation, raw []*parser.CheckConstraint) (table.PreparedAddedChecks, error) {
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	return table.PrepareAddedChecks(AlterHost{TableHost{core.DDLHost{E: e, Op: op}}, scope}, inheritancePlan(scope), auth, parent, raw)
+	return table.PrepareAddedChecks(NewAlterHost(e, op, nil, scope), inheritancePlan(scope), auth, parent, raw)
 }
 
 func stageAddedChecks(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, stage *core.CatalogStage, parent *catalog.Relation, raw []*parser.CheckConstraint, scans *[]catalog.CheckConstraint) (*catalog.Relation, error) {
@@ -51,7 +51,7 @@ func stageAddedChecks(e *core.Engine, scope *core.StatementScope, op *session.Op
 func stageAddedUnique(e *core.Engine, op *session.Operation, auth core.AuthorizationView, stage *core.CatalogStage, parent *catalog.Relation, raw *parser.UniqueConstraint) (*catalog.Relation, error) {
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	h := TableHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}
+	h := NewTableHost(e, op, stage)
 	next, err := table.StageAddedUnique(h, auth, op, parent, raw)
 	if err != nil {
 		return nil, index.DefaultClassDiagnostic(h, auth, err)
@@ -62,5 +62,5 @@ func stageAddedUnique(e *core.Engine, op *session.Operation, auth core.Authoriza
 func stageAddedForeignKey(e *core.Engine, scope *core.StatementScope, auth core.AuthorizationView, stage *core.CatalogStage, parent *catalog.Relation, raw *parser.ForeignKeyConstraint, target, supporting ids.ObjectAddress, name string) (*catalog.Relation, error) {
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	return table.StageAddedForeignKey(TableHost{core.DDLHost{E: e, Op: scope.Op, CatalogStage: stage}}, auth, parent, raw, target, supporting, name)
+	return table.StageAddedForeignKey(NewTableHost(e, scope.Op, stage), auth, parent, raw, target, supporting, name)
 }

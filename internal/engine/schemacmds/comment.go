@@ -88,7 +88,7 @@ func stageCommentLocked(e *core.Engine, scope *core.StatementScope, s *parser.Co
 			return nil, sqlstate.New("42704", fmt.Sprintf(`text search dictionary "%s" does not exist`, catalog.ObjectNameText(s.Name)))
 		}
 	}
-	host := RoutineHost{core.DDLHost{E: e, Op: op}}
+	host := newRoutineHost(e, op, nil)
 	switch s.Kind {
 	case parser.CommentType, parser.CommentDomain:
 		// REG_18_6 COMMENT resolves the type through LookupTypeName without an

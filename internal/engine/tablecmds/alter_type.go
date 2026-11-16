@@ -48,7 +48,7 @@ func stageAlterIdentityTypes(e *core.Engine, scope *core.StatementScope, op *ses
 func AlterTypeCandidate(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, stage *core.CatalogStage, original, next *catalog.Relation, ref ids.ObjectRef, a parser.AlterTableAction, prepared table.AlterTypePreparation) (*catalog.Relation, index.ColumnTransformation, error) {
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	return table.AlterTypeCandidate(AlterHost{TableHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}, scope}, auth, original, next, ref, a, prepared)
+	return table.AlterTypeCandidate(NewAlterHost(e, op, stage, scope), auth, original, next, ref, a, prepared)
 }
 
 // AlterRowEvaluation is the statement's evaluation template for ALTER row

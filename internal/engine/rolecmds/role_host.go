@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/role"
+	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 )
 
@@ -17,6 +18,12 @@ import (
 // AddDomainBase, RemoveObject and OtherDatabaseDependencies come from DDLHost.
 type RoleHost struct {
 	core.DDLHost
+}
+
+// newRoleHost returns the role family host of one statement; stage is nil for
+// a decision made outside a stage.
+func newRoleHost(e *core.Engine, op *session.Operation, stage *core.CatalogStage) RoleHost {
+	return RoleHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}
 }
 
 var (

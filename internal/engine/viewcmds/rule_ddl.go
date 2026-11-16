@@ -9,7 +9,6 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/table"
-	"stuntgres/internal/engine/tablecmds"
 	"stuntgres/internal/engine/view"
 	"stuntgres/internal/parser"
 )
@@ -27,7 +26,7 @@ func ExecuteRule(e *core.Engine, scope *core.StatementScope, stmt parser.Stateme
 	if err != nil {
 		return fail(err)
 	}
-	host := ViewHost{tablecmds.TableHost{core.DDLHost{E: e, Op: scope.Op}}}
+	host := newViewHost(e, scope.Op, nil)
 	definition, err := view.BeginRule(host, auth, stmt, scope.LockedRef)
 	if err != nil {
 		return fail(err)
