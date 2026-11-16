@@ -4,11 +4,11 @@ import (
 	"fmt"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -52,7 +52,7 @@ func remapCitextPatternRoutine(view catalog.Read, reader catalog.DefinitionReade
 	capture.left, capture.right = typ(capture.left), typ(capture.right)
 	descriptor, _ := catalog.DescriptorAt(view, reader, capture.ref.Address)
 	declaration, ok := descriptor.(*catalog.Procedure)
-	if !ok || !exec.SameRoutineDeclaration(declaration, original) {
+	if !ok || !routine.SameRoutineDeclaration(declaration, original) {
 		return fmt.Errorf("stuntgres: missing remapped citext pattern declaration")
 	}
 	_, err := currentCitextPatternProcedure(view, original, capture)
@@ -107,7 +107,7 @@ func currentCitextPattern(n plan.CitextPatternExpr, view catalog.Read) (*catalog
 	if err := n.ValidateStoredProvider(); err != nil {
 		return nil, err
 	}
-	original, err := exec.ExpressionRoutineDescriptor(n)
+	original, err := routine.ExpressionRoutineDescriptor(n)
 	if err != nil {
 		return nil, err
 	}

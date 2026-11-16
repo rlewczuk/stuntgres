@@ -5,9 +5,9 @@ import (
 	"reflect"
 	"testing"
 
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
 )
@@ -23,7 +23,7 @@ func TestSessionActivityLeafOwnership(t *testing.T) {
 	}{{"current_query", 817, sqltype.Text, false, expr.Volatile}, {"pg_backend_pid", 2026, sqltype.Int4, true, expr.Stable}, {"pg_postmaster_start_time", 2560, sqltype.Timestamptz, true, expr.Stable}, {"pg_conf_load_time", 2034, sqltype.Timestamptz, true, expr.Stable}} {
 		node, _, evaluation := strictNullUnitBind(t, e, op, scope, tc.name+"()")
 		n := node.(functions.SessionActivity)
-		declaration, err := exec.ExpressionRoutineDescriptor(n)
+		declaration, err := routine.ExpressionRoutineDescriptor(n)
 		if err != nil || declaration == nil || uint32(declaration.Address().ObjectID) != tc.oid || declaration.Strict != tc.strict || declaration.Volatility != tc.volatility || declaration.ReturnsSet() || n.ResultUsage().Type.ID() != tc.id {
 			t.Fatal("routine declaration", declaration, err)
 		}

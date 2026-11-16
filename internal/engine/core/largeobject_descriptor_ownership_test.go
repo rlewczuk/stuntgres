@@ -9,11 +9,11 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -66,11 +66,11 @@ func TestLargeObjectDescriptorRecipeOwnership(t *testing.T) {
 	if !ok || node.Name != "loread" || node.PlanningFold() != expr.FoldNever || node.Properties().Volatility != expr.Volatile {
 		t.Fatal("descriptor call folded or replaced")
 	}
-	declaration, err := exec.ExpressionRoutineDescriptor(node)
+	declaration, err := routine.ExpressionRoutineDescriptor(node)
 	if err != nil || declaration == nil || declaration.Address().ObjectID != 954 {
 		t.Fatal("provider incarnation lost", err)
 	}
-	if _, err := exec.ValidateStoredRoutineDescriptor(e.CatalogRead(), declaration); err != nil {
+	if _, err := routine.ValidateStoredRoutineDescriptor(e.CatalogRead(), declaration); err != nil {
 		t.Fatal("provider incarnation lost", err)
 	}
 	if len(accepted.Dependencies) == 0 {
@@ -98,7 +98,7 @@ func TestLargeObjectDescriptorRecipeOwnership(t *testing.T) {
 	if !ok || provider.Volatility != expr.Immutable {
 		t.Fatal("retained unary child lost immutable provider", child.Callable)
 	}
-	if _, err := exec.ValidateStoredRoutineDescriptor(e.CatalogRead(), provider); err != nil {
+	if _, err := routine.ValidateStoredRoutineDescriptor(e.CatalogRead(), provider); err != nil {
 		t.Fatal("retained child provider crossed incarnation", err)
 	}
 	foundInput := false

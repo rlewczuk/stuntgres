@@ -6,7 +6,6 @@ import (
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
@@ -145,7 +144,7 @@ func TestTriggerCoreWhenProvider(t *testing.T) {
 			t.Fatal(err)
 		}
 		published, ok := destination.Procedure(helper.Address())
-		if !ok || !exec.SameRoutineDeclaration(published, captured) || published.SQL != captured.SQL || published.SQLBody != captured.SQLBody || published.SQLDefaults != captured.SQLDefaults {
+		if !ok || !routine.SameRoutineDeclaration(published, captured) || published.SQL != captured.SQL || published.SQLBody != captured.SQLBody || published.SQLDefaults != captured.SQLDefaults {
 			t.Fatal("trigger helper declaration and frozen captures lost shared payload identity")
 		}
 		check := func(label string, expression expr.Expr) bool {

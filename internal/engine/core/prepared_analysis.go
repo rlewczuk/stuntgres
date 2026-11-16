@@ -5,8 +5,8 @@ import (
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/sequence"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
@@ -169,7 +169,7 @@ func (a *Analysis) foldsValid(read catalog.Read, env PreparedEnvironment, accept
 		if dep.Purpose == catalog.AggregateSupportDependency {
 			return false
 		}
-		if current, ok := d.(*catalog.Procedure); ok && exec.SameRoutineDeclaration(current, a.FoldCallables[dep.Ref.Address]) {
+		if current, ok := d.(*catalog.Procedure); ok && routine.SameRoutineDeclaration(current, a.FoldCallables[dep.Ref.Address]) {
 			continue
 		}
 		if current, ok := d.(*catalog.Type); ok {

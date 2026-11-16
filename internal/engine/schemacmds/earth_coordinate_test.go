@@ -11,12 +11,12 @@ import (
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
 )
@@ -301,7 +301,7 @@ func earthExpressionOperations(t *testing.T, operations []sqltype.EarthOperation
 		if op < sqltype.EarthLL {
 			expectedEarth = nil
 		}
-		if n.Plan.Earth() != expectedEarth || n.Ref != mapRef(node.Ref) || !exec.SameRoutineDeclaration(after.MustProcedure(n.Ref.Address), n.Procedure) {
+		if n.Plan.Earth() != expectedEarth || n.Ref != mapRef(node.Ref) || !routine.SameRoutineDeclaration(after.MustProcedure(n.Ref.Address), n.Procedure) {
 			t.Fatal("remap shed destination authority")
 		}
 		if err := stored.ValidateInstalledEarth(n, after); err != nil {

@@ -14,6 +14,7 @@ import (
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -143,7 +144,7 @@ func TestConnectbyCompletionRebuildAndRemap(t *testing.T) {
 			t.Fatal(err)
 		}
 		m := remapped.(*plan.ProjectNode).Expressions[0].(plan.InstalledConnectbyExpr)
-		if m.Ref != remap(n.Ref) || m.Procedure == n.Procedure || m.Procedure == destination.MustProcedure(m.Ref.Address) || !exec.SameRoutineDeclaration(m.Procedure, destination.MustProcedure(m.Ref.Address)) || m.Procedure.Owner != n.Procedure.Owner || m.Procedure.Revision() != n.Procedure.Revision() || n.Procedure != read.Get(n.Ref.Address) || !sqltype.SameRecordUsage(m.Usage, n.Usage) || m.RoutineReference != m.Procedure {
+		if m.Ref != remap(n.Ref) || m.Procedure == n.Procedure || m.Procedure == destination.MustProcedure(m.Ref.Address) || !routine.SameRoutineDeclaration(m.Procedure, destination.MustProcedure(m.Ref.Address)) || m.Procedure.Owner != n.Procedure.Owner || m.Procedure.Revision() != n.Procedure.Revision() || n.Procedure != read.Get(n.Ref.Address) || !sqltype.SameRecordUsage(m.Usage, n.Usage) || m.RoutineReference != m.Procedure {
 			t.Fatal("remap lost original declaration, destination authority, or caller record shape")
 		}
 		if &m.Args[0] == &n.Args[0] {

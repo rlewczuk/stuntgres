@@ -11,6 +11,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -21,7 +22,7 @@ func TestEventTriggerDroppedShapeValidation(t *testing.T) {
 	e, op, scope := strictNullUnitFixture(t)
 	node, _, _ := strictNullUnitBind(t, e, op, scope, "pg_event_trigger_dropped_objects()")
 	n := node.(functions.EventTriggerDroppedObjects)
-	procedure, err := exec.ExpressionRoutineDescriptor(n)
+	procedure, err := routine.ExpressionRoutineDescriptor(n)
 	if err != nil || procedure == nil || procedure.Builtin == nil {
 		t.Fatal("missing selected builtin declaration", procedure, err)
 	}

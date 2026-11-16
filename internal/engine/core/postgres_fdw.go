@@ -12,11 +12,11 @@ import (
 
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/fdw"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/remote"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
@@ -193,7 +193,7 @@ func (c *postgresFDWCapability) currentLocked() error {
 	if !ok || mapping.Revision() != c.mapping.Revision() {
 		return ids.ErrCatalogReplaced
 	}
-	current, err := exec.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, c.handler)
+	current, err := routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, c.handler)
 	if err != nil {
 		return err
 	}

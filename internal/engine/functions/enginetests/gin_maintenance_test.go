@@ -3,13 +3,14 @@ package enginetests_test
 import (
 	"errors"
 	"reflect"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 	"testing"
+
+	"stuntgres/internal/engine/routine"
 )
 
 func TestGINMaintenanceTypedRecipe(t *testing.T) {
@@ -19,7 +20,7 @@ func TestGINMaintenanceTypedRecipe(t *testing.T) {
 	if !ok {
 		t.Fatal("not a retained typed maintenance recipe", node)
 	}
-	declaration, err := exec.ExpressionRoutineDescriptor(n)
+	declaration, err := routine.ExpressionRoutineDescriptor(n)
 	if err != nil || declaration == nil || declaration.Address().ObjectID != 3789 || !declaration.Strict || declaration.Volatility != expr.Volatile || declaration.Builtin.Parallel != 'u' {
 		t.Fatal("routine provider identity", declaration, err)
 	}

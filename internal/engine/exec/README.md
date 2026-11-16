@@ -16,6 +16,8 @@ the publish step; this package never imports core or the root.
   cannot mint DEFAULT or fold authority.
 - Routine frames/arguments and row-policy programs are invocation-owned. Selected
   routine identity and defining manifests are distinct from current admission.
+  The checks that a captured routine descriptor still is the current declaration
+  belong to [`routine`](../routine/README.md).
 - Aggregate/window kernels own per-occurrence state and borrowed current-context
   finalization, never mutable state on a shared provider or definition.
 

@@ -13,6 +13,7 @@ import (
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/sqltype"
 
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqlstate"
 )
 
@@ -37,7 +38,7 @@ func admitRoutineDescriptor(auth RoutineAccess, dependencies []catalog.Expressio
 // Lifetime validation is independent of invocation demand. A strict NULL call
 // can avoid EXECUTE, but cannot rehabilitate a stale direct-analysis graph.
 func routineDescriptorLifetime(auth RoutineAccess, dependencies []catalog.ExpressionDependency, captured *catalog.Procedure, consumer *catalog.Relation, followIdentity bool, purpose catalog.DependencyPurpose) (ids.ObjectRef, error) {
-	current, err := ValidateRoutineDescriptor(auth.Catalog, auth.Roles, captured)
+	current, err := routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, captured)
 	if err != nil {
 		return ids.ObjectRef{}, err
 	}
@@ -110,7 +111,7 @@ func AdmitRoutineCall(c *Context, node expr.Expr, scalarPlanning, constantComput
 		}
 		c = &local
 	}
-	recipe, recipeErr := ExpressionRecipeDescriptor(node)
+	recipe, recipeErr := routine.ExpressionRecipeDescriptor(node)
 	if recipeErr != nil {
 		return recipeErr
 	}
@@ -152,7 +153,7 @@ func AdmitRoutineCall(c *Context, node expr.Expr, scalarPlanning, constantComput
 			}
 		}
 	}
-	captured, err := ExpressionRoutineDescriptor(node)
+	captured, err := routine.ExpressionRoutineDescriptor(node)
 	if err != nil || captured == nil {
 		return err
 	}
@@ -210,7 +211,7 @@ func AdmitRoutineCall(c *Context, node expr.Expr, scalarPlanning, constantComput
 		}
 	}
 	if captured.Implementation == extension.StockPgTrgm {
-		current, err := ValidateStoredRoutineDescriptor(auth.Catalog, captured)
+		current, err := routine.ValidateStoredRoutineDescriptor(auth.Catalog, captured)
 		if err != nil {
 			return err
 		}
@@ -241,7 +242,7 @@ func checkIntarrayNullRoutineLifetime(c *Context, auth RoutineAccess, dependenci
 		return err
 	}
 	if c.RoutineReferences != nil {
-		if _, err := ValidateRoutineDescriptor(auth.Catalog, auth.Roles, captured); err != nil {
+		if _, err := routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, captured); err != nil {
 			return err
 		}
 		for _, ref := range c.RoutineReferences {
@@ -303,12 +304,12 @@ func AdmitInitializedBodyRoutine(c *Context, auth RoutineAccess, dependencies []
 	if outer == nil {
 		return fmt.Errorf("stuntgres: missing initialized routine body owner")
 	}
-	if _, err := ValidateRoutineDescriptor(auth.Catalog, auth.Roles, outer); err != nil {
+	if _, err := routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, outer); err != nil {
 		return err
 	}
 	member := false
 	for _, edge := range outer.Body {
-		if SameRoutineDeclaration(edge.Routine, captured) {
+		if routine.SameRoutineDeclaration(edge.Routine, captured) {
 			member = true
 			break
 		}
@@ -369,7 +370,7 @@ func recipeRoutineLifetime(c *Context, auth RoutineAccess, dependencies []catalo
 		return ref, false, err
 	}
 	if c.RoutineReferences != nil {
-		if _, err := ValidateRoutineDescriptor(auth.Catalog, auth.Roles, captured); err != nil {
+		if _, err := routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, captured); err != nil {
 			return ids.ObjectRef{}, false, err
 		}
 		for _, ref := range c.RoutineReferences {
@@ -449,7 +450,7 @@ func AdmitRoutineReference(c *Context, ref ids.ObjectRef, captured *catalog.Proc
 			if captured.Address() != ref.Address || captured.Revision() != dependency.Revision {
 				return fmt.Errorf("stuntgres: mismatched callable lifetime manifest")
 			}
-			if _, err := ValidateRoutineDescriptor(auth.Catalog, auth.Roles, captured); err != nil {
+			if _, err := routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, captured); err != nil {
 				return err
 			}
 		}
@@ -521,7 +522,7 @@ func SelectExpressionRecipe(c *Context, reference expr.RoutineRecipeReference) e
 	if reference == nil {
 		return nil
 	}
-	owner, presentation, err := routineRecipeParts(reference)
+	owner, presentation, err := routine.RoutineRecipeParts(reference)
 	if err != nil {
 		return err
 	}

@@ -9,7 +9,6 @@ import (
 
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
@@ -27,7 +26,7 @@ func TestRecoveryControlTypedRecipes(t *testing.T) {
 	for i, call := range recoveryControlUnitCalls {
 		node, _, evaluation := strictNullUnitBind(t, e, op, scope, call)
 		n := node.(functions.RecoveryControl)
-		d, err := exec.ExpressionRoutineDescriptor(n)
+		d, err := routine.ExpressionRoutineDescriptor(n)
 		signature := ""
 		if i == 2 {
 			signature = "16,23"
@@ -227,7 +226,7 @@ func TestRecoveryControlCatalogSeeds(t *testing.T) {
 	}
 	for i, call := range recoveryControlUnitCalls {
 		node, _, _ := strictNullUnitBind(t, e, op, scope, call)
-		d, err := exec.ExpressionRoutineDescriptor(node)
+		d, err := routine.ExpressionRoutineDescriptor(node)
 		if err != nil {
 			t.Fatal(err)
 		}

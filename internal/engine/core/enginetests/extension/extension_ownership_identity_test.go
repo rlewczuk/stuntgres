@@ -17,12 +17,12 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/proc"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/schemacmds"
 	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/engine/session"
@@ -430,7 +430,7 @@ func ownershipRoutineCarrierMembership(t *testing.T) {
 	} {
 		enginetest.RoleExecute(t, e, op, query)
 		current := e.CatalogRead()
-		if p, err := exec.ValidateStoredRoutineDescriptor(current, captured); err != nil || p != current.MustProcedure(a) {
+		if p, err := routine.ValidateStoredRoutineDescriptor(current, captured); err != nil || p != current.MustProcedure(a) {
 			t.Fatal("current membership invalidated original routine declaration", err)
 		}
 	}
@@ -438,13 +438,13 @@ func ownershipRoutineCarrierMembership(t *testing.T) {
 	originCopy := *current.Origin
 	equivalent := *current
 	equivalent.Origin = &originCopy
-	if !exec.SameRoutineDeclaration(current, &equivalent) {
+	if !routine.SameRoutineDeclaration(current, &equivalent) {
 		t.Fatal("equivalent carrier lost the same release authority")
 	}
 	mapping := map[ids.ObjectAddress]ids.ObjectAddress{ext.Address(): {ClassID: ids.ExtensionClassID, ObjectID: 900000}}
 	first := extension.DescriptorRemapper(mapping)(current).(*catalog.Procedure)
 	second := extension.DescriptorRemapper(mapping)(current).(*catalog.Procedure)
-	if first.Origin.Installation == second.Origin.Installation || !exec.SameRoutineDeclaration(first, second) {
+	if first.Origin.Installation == second.Origin.Installation || !routine.SameRoutineDeclaration(first, second) {
 		t.Fatal("independent genuine remaps lost logical release identity")
 	}
 	for _, corrupt := range []func(*catalog.Procedure){
@@ -471,7 +471,7 @@ func ownershipRoutineCarrierMembership(t *testing.T) {
 	} {
 		forged := *current
 		corrupt(&forged)
-		if exec.SameRoutineDeclaration(current, &forged) {
+		if routine.SameRoutineDeclaration(current, &forged) {
 			t.Fatal("carrier comparison accepted changed released authority")
 		}
 	}
@@ -1060,7 +1060,7 @@ func ownershipPageinspectIdentity(t *testing.T) {
 		if err := extension.StockPageinspect.ValidateProcedure(view, p); err != nil {
 			t.Fatal("genuine pageinspect procedure rejected", q, err)
 		}
-		if current, err := exec.ValidateStoredRoutineDescriptor(view, original); err != nil || current != p {
+		if current, err := routine.ValidateStoredRoutineDescriptor(view, original); err != nil || current != p {
 			t.Fatal("membership invalidated retained pageinspect carrier", q, err)
 		}
 		for index, captured := range originals {
@@ -1071,7 +1071,7 @@ func ownershipPageinspectIdentity(t *testing.T) {
 			if symbol, err := extension.ProcedureSymbol(view, current); err != nil || symbol != symbols[index] {
 				t.Fatal("pageinspect release symbol changed", q, symbol, err)
 			}
-			if _, err := exec.ValidateStoredRoutineDescriptor(view, captured); err != nil {
+			if _, err := routine.ValidateStoredRoutineDescriptor(view, captured); err != nil {
 				t.Fatal("pageinspect retained capture rejected", q, err)
 			}
 		}
@@ -1244,7 +1244,7 @@ func ownershipConnectbyIdentity(t *testing.T) {
 				if symbol, err := extension.ProcedureSymbol(view, p); err != nil || symbol != "connectby" {
 					t.Fatal("lost immutable connectby symbol", q, symbol, err)
 				}
-				if current, err := exec.ValidateStoredRoutineDescriptor(view, original); err != nil || current != p {
+				if current, err := routine.ValidateStoredRoutineDescriptor(view, original); err != nil || current != p {
 					t.Fatal("retained carrier lost current authority", q, err)
 				}
 				if err := stored.ValidateInstalledConnectby(n, view); err != nil {
@@ -1329,7 +1329,7 @@ func ownershipConnectbyIdentity(t *testing.T) {
 				t.Fatal("absent-origin retained carrier remap", err)
 			}
 			m := remapped.(*plan.ProjectNode).Expressions[0].(plan.InstalledConnectbyExpr)
-			if m.Ref != ref(n.Ref) || m.RoutineReference != m.Procedure || m.Procedure == mapped || !exec.SameRoutineDeclaration(m.Procedure, mapped) || !sqltype.SameRecordUsage(m.Usage, n.Usage) || m.Ordered != n.Ordered || m.Branch != n.Branch || !m.Defined || destination.Get(mapping[ext.Address()]) != nil {
+			if m.Ref != ref(n.Ref) || m.RoutineReference != m.Procedure || m.Procedure == mapped || !routine.SameRoutineDeclaration(m.Procedure, mapped) || !sqltype.SameRecordUsage(m.Usage, n.Usage) || m.Ordered != n.Ordered || m.Branch != n.Branch || !m.Defined || destination.Get(mapping[ext.Address()]) != nil {
 				t.Fatal("remap lost retained origin, current authority, record shape or flags")
 			}
 		})

@@ -5,10 +5,10 @@ import (
 	"reflect"
 	"testing"
 
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -28,7 +28,7 @@ func TestRecoveryInfoTypedValues(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			node, _, evaluation := strictNullUnitBind(t, e, op, scope, tc.name+"()")
 			n := node.(functions.RecoveryInfo)
-			procedure, err := exec.ExpressionRoutineDescriptor(n)
+			procedure, err := routine.ExpressionRoutineDescriptor(n)
 			if err != nil || procedure == nil || procedure.Address() != (ids.ObjectAddress{ClassID: 1255, ObjectID: tc.oid}) || procedure.Result != ids.OID(tc.typ) || procedure.ReturnsSet() || procedure.Volatility != expr.Volatile {
 				t.Fatal("selected declaration", procedure, err)
 			}
@@ -97,7 +97,7 @@ func TestRecoveryInfoShapeValidation(t *testing.T) {
 	e, op, scope := strictNullUnitFixture(t)
 	node, _, _ := strictNullUnitBind(t, e, op, scope, "pg_get_wal_resource_managers()")
 	n := node.(functions.WALResourceManagers)
-	procedure, err := exec.ExpressionRoutineDescriptor(n)
+	procedure, err := routine.ExpressionRoutineDescriptor(n)
 	if err != nil || procedure == nil || procedure.Address() != (ids.ObjectAddress{ClassID: 1255, ObjectID: 6224}) || procedure.Result != 2249 || !procedure.ReturnsSet() || procedure.RowEstimate() != 50 || procedure.Volatility != expr.Volatile {
 		t.Fatal("released set declaration", procedure, err)
 	}

@@ -2,12 +2,13 @@ package enginetests_test
 
 import (
 	"reflect"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqltype"
 	"testing"
+
+	"stuntgres/internal/engine/routine"
 )
 
 func TestReplicationOriginStateBindingProtocol(t *testing.T) {
@@ -19,7 +20,7 @@ func TestReplicationOriginStateBindingProtocol(t *testing.T) {
 		before := n
 		result := []sqltype.ID{sqltype.Oid, sqltype.Void, sqltype.Oid, sqltype.Void, sqltype.PgLSN}[i]
 		oid := []ids.OID{6003, 6004, 6005, 6012, 6013}[i]
-		procedure, err := exec.ExpressionRoutineDescriptor(n)
+		procedure, err := routine.ExpressionRoutineDescriptor(n)
 		if err != nil || procedure.Address().ObjectID != oid || n.Kind != functions.ReplicationOriginKind(i) || n.ResultUsage().Type.ID() != result || n.Validate() != nil || n.PlanningFold() != expr.FoldNever || n.PreflightFold() != expr.PreflightKeep {
 			t.Fatal(n, procedure, err)
 		}
@@ -123,7 +124,7 @@ func TestReplicationOriginSessionBindingProtocol(t *testing.T) {
 		node, _, evaluation := strictNullUnitBind(t, e, op, scope, call)
 		n := node.(functions.ReplicationOrigin)
 		before := n
-		procedure, err := exec.ExpressionRoutineDescriptor(n)
+		procedure, err := routine.ExpressionRoutineDescriptor(n)
 		result := []sqltype.ID{sqltype.Void, sqltype.Void, sqltype.Bool, sqltype.PgLSN, sqltype.Void, sqltype.Void}[i]
 		if err != nil || procedure.Address().ObjectID != ids.OID(6006+i) || n.Kind != functions.ReplicationOriginSessionSetup+functions.ReplicationOriginKind(i) || n.Validate() != nil || n.Usage.Type.ID() != result {
 			t.Fatal("released declaration", n, procedure, err)

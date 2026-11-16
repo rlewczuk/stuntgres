@@ -5,11 +5,11 @@ import (
 	"slices"
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/proc"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -34,7 +34,7 @@ func currentRoutineCall(read catalog.Read, call plan.SQLRoutineExpr) (*catalog.P
 		return nil, ids.ErrCatalogReplaced
 	}
 	current, ok := read.Procedure(call.Ref.Address)
-	if !ok || current.RoutineDefinition() == nil || !exec.SameRoutineDeclaration(current, call.Procedure) || current.RoutineKind != call.Procedure.RoutineKind || !call.Signature.ValidFor(current.RoutineDefinition()) {
+	if !ok || current.RoutineDefinition() == nil || !routine.SameRoutineDeclaration(current, call.Procedure) || current.RoutineKind != call.Procedure.RoutineKind || !call.Signature.ValidFor(current.RoutineDefinition()) {
 		return nil, ids.ErrCatalogReplaced
 	}
 	derived, err := call.Collate(func(info expr.Info, inputs ...expr.Expr) (expr.Info, error) {
@@ -133,7 +133,7 @@ func RefreshTransformRoutines(source, target catalog.Read, pair *catalog.Transfo
 		// Validate the original against the immutable pre-mutation source.
 		// This never substitutes a current body for a retained executable.
 		old, ok := source.Procedure(p.Address())
-		if !ok || p.Revision() == 0 || !exec.SameRoutineDeclaration(old, p) {
+		if !ok || p.Revision() == 0 || !routine.SameRoutineDeclaration(old, p) {
 			return fmt.Errorf("stuntgres: stale original routine descriptor")
 		}
 		if !validated[old] {
@@ -488,12 +488,12 @@ func routineExpressionChanged(view catalog.Read, node expr.Expr, typ func(*sqlty
 		if earth, ok := child.(plan.InstalledEarthExpr); ok {
 			changed = changed || earth.Plan.Earth() != nil && earth.Plan.Earth() != typ(earth.Plan.Earth())
 		}
-		captured, err := exec.ExpressionRoutineDescriptor(child)
+		captured, err := routine.ExpressionRoutineDescriptor(child)
 		if err != nil {
 			changed = true
 		} else if captured != nil {
 			current, _ := view.Procedure(captured.Address())
-			changed = changed || !exec.SameRoutineDeclaration(current, captured)
+			changed = changed || !routine.SameRoutineDeclaration(current, captured)
 		}
 	})
 	return changed

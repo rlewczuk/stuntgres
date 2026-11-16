@@ -10,6 +10,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/regobj"
+	"stuntgres/internal/engine/routine"
 )
 
 // Validate against the retained executable, not an address-only semantic
@@ -35,7 +36,7 @@ func validateRoutineCapture(action RuleAction, dependencies []catalog.Expression
 				return
 			}
 			current, ok := read.Procedure(d.Address())
-			if !ok || !exec.SameRoutineDeclaration(current, d) {
+			if !ok || !routine.SameRoutineDeclaration(current, d) {
 				failure = fmt.Errorf("stuntgres: stale original routine descriptor")
 				return
 			}
@@ -56,7 +57,7 @@ func validateRoutineCapture(action RuleAction, dependencies []catalog.Expression
 			if failure != nil {
 				return
 			}
-			d, err := exec.ExpressionRoutineDescriptor(node)
+			d, err := routine.ExpressionRoutineDescriptor(node)
 			if err != nil {
 				failure = err
 				return
@@ -80,7 +81,7 @@ func validateRoutineCapture(action RuleAction, dependencies []catalog.Expression
 				}
 				require(d, ref, purpose)
 				if failure == nil {
-					failure = exec.WalkRoutineBody(d, node, func(body *catalog.Procedure) error { require(body, ids.ObjectRef{}, purpose); return failure })
+					failure = routine.WalkRoutineBody(d, node, func(body *catalog.Procedure) error { require(body, ids.ObjectRef{}, purpose); return failure })
 				}
 				if call, ok := node.(plan.InstalledXML2Expr); ok && d.DeclarationBody != nil {
 					var inner ids.ObjectRef

@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/view"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -88,7 +89,7 @@ func TestObjectAddressSourceNullOriginalGraph(t *testing.T) {
 			seen := 0
 			plan.QueryExpressions(execution, func(call expr.Expr) {
 				seen++
-				if ref, err := exec.ExpressionRoutineDescriptor(call); err != nil || ref == nil {
+				if ref, err := routine.ExpressionRoutineDescriptor(call); err != nil || ref == nil {
 					t.Fatal("lost original callable", ref, err)
 				}
 			})

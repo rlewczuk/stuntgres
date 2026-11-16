@@ -3,7 +3,6 @@ package enginetests_test
 import (
 	"reflect"
 	"slices"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
@@ -20,7 +19,7 @@ func TestServerSignalTypedRecipes(t *testing.T) {
 	for i, call := range []string{"pg_reload_conf()", "pg_rotate_logfile()", "pg_log_backend_memory_contexts(NULL)"} {
 		node, _, evaluation := strictNullUnitBind(t, e, op, scope, call)
 		n := node.(functions.ServerSignal)
-		d, err := exec.ExpressionRoutineDescriptor(n)
+		d, err := routine.ExpressionRoutineDescriptor(n)
 		if err != nil || d == nil || d.Address().ObjectID != []ids.OID{2621, 2622, 4543}[i] || d.Result != 16 || !d.Strict || d.Volatility != expr.Volatile || d.Builtin.Parallel != 's' || d.ReturnsSet() {
 			t.Fatal(d, err)
 		}

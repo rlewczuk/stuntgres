@@ -15,7 +15,7 @@ import (
 // released recipe. It is metadata/lifetime selection, never a SQL name lookup,
 // permission check or claim that the selected kernel was actually invoked.
 func DeclarationBodyRoutine(view catalog.Read, outer *catalog.Procedure, part proc.DeclarationPart) (*catalog.Procedure, error) {
-	current, err := ValidateStoredRoutineDescriptor(view, outer)
+	current, err := routine.ValidateStoredRoutineDescriptor(view, outer)
 	if err != nil {
 		return nil, err
 	}
@@ -108,7 +108,7 @@ func initializeNativeDeclarationBody(c *Context, outer *catalog.Procedure, sourc
 		if err != nil {
 			return err
 		}
-		current, err := ValidateStoredRoutineDescriptor(auth.Catalog, outer)
+		current, err := routine.ValidateStoredRoutineDescriptor(auth.Catalog, outer)
 		if err != nil {
 			return err
 		}
@@ -125,7 +125,7 @@ func initializeNativeDeclarationBody(c *Context, outer *catalog.Procedure, sourc
 		if err != nil {
 			return err
 		}
-		if elided != nil && selected.Address() == elided.Address() && SameRoutineDeclaration(selected, elided) {
+		if elided != nil && selected.Address() == elided.Address() && routine.SameRoutineDeclaration(selected, elided) {
 			continue
 		}
 		if err = InitializeNativeBodyCall(c, selected, info); err != nil {

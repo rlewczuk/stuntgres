@@ -9,9 +9,9 @@ import (
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/proc"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqlstate"
 )
 
@@ -51,7 +51,7 @@ func TestLanguageDeferredReplayOwnership(t *testing.T) {
 			if d.SQL == nil || d.SQL.Kind != proc.PLpgSQLBody || d.SQL.PL != nil || d.SQL.PLSyntax != nil {
 				t.Fatal("restore eagerly compiled source-only declaration", name)
 			}
-			if _, err := exec.ValidateStoredRoutineDescriptor(read, d); err != nil {
+			if _, err := routine.ValidateStoredRoutineDescriptor(read, d); err != nil {
 				t.Fatal("destination source declaration lost current authority", err)
 			}
 		}

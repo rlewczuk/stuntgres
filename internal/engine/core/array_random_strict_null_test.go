@@ -17,6 +17,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/role"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/engine/view"
@@ -72,7 +73,7 @@ func arrayStrictNullResult(t *testing.T, original, folded expr.Expr) {
 	if !reflect.DeepEqual(literal.Info, want) {
 		t.Fatalf("lost usage/typmod/collation/position/properties/recipe: got %#v, want %#v", literal.Info, want)
 	}
-	if descriptor, err := exec.ExpressionRoutineDescriptor(folded); err != nil || descriptor != nil {
+	if descriptor, err := routine.ExpressionRoutineDescriptor(folded); err != nil || descriptor != nil {
 		t.Fatal("folded literal retained callable", descriptor, err)
 	}
 	if _, composite := folded.(expr.Composite); composite {
@@ -245,7 +246,7 @@ func TestArrayRandomStrictNullPlanning(t *testing.T) {
 				if err != nil || exec.RandomLiteralNull(planned) {
 					t.Fatal("excluded literal provider erased", text, planned, err)
 				}
-				if descriptor, err := exec.ExpressionRoutineDescriptor(planned); err != nil || descriptor == nil {
+				if descriptor, err := routine.ExpressionRoutineDescriptor(planned); err != nil || descriptor == nil {
 					t.Fatal("excluded provider lost initialization identity", text, descriptor, err)
 				}
 			}
@@ -325,7 +326,7 @@ func TestArrayRandomStrictNullOriginalAuthority(t *testing.T) {
 	call := node.(functions.ArrayRandom)
 	before := arrayStrictNullSnapshot(t, call)
 	manifest := append([]catalog.ExpressionDependency(nil), binder.Dependencies...)
-	captured, err := exec.ExpressionRoutineDescriptor(node)
+	captured, err := routine.ExpressionRoutineDescriptor(node)
 	if err != nil || captured == nil || captured.Address() != (ids.ObjectAddress{ids.ProcedureClassID, 6216, 0}) || string(captured.Signature) != "2277,23" || captured.Result != 2277 || captured.RoutineKind != catalog.FunctionRoutine || !captured.Strict || captured.Volatility != expr.Volatile || captured.Builtin == nil || !exec.StrictScalarRoutine(captured) {
 		t.Fatal("selected array_sample IN(anyarray,integer) strict volatile scalar declaration", captured, err)
 	}
@@ -410,11 +411,11 @@ func TestArrayRandomStrictNullOriginalAuthority(t *testing.T) {
 		t.Fatal("original graph did not retag to real destination types", retagged, err)
 	}
 	mappedCall, ok := mapped.(functions.ArrayRandom)
-	mappedDescriptor, err := exec.ExpressionRoutineDescriptor(mapped)
+	mappedDescriptor, err := routine.ExpressionRoutineDescriptor(mapped)
 	if !ok || mappedCall.Validate() != nil || err != nil || mappedDescriptor != captured || mappedCall.ResultUsage().Type == call.ResultUsage().Type || len(mappedCall.Args) != len(call.Args) {
 		t.Fatal("retag lost original selected declaration/children", mapped, err)
 	}
-	if mappedDescriptor.Revision() != outer.Revision || !exec.SameRoutineDeclaration(mappedDescriptor, captured) {
+	if mappedDescriptor.Revision() != outer.Revision || !routine.SameRoutineDeclaration(mappedDescriptor, captured) {
 		t.Fatal("retag replaced selected original declaration/revision")
 	}
 	foreignAuth, _, err := exec.RoutineAdmissionAuthority(&foreign)
@@ -426,7 +427,7 @@ func TestArrayRandomStrictNullOriginalAuthority(t *testing.T) {
 	}
 	selectedMapped := make(map[ids.ObjectAddress]*catalog.Procedure)
 	plan.WalkExpression(mapped, func(n expr.Expr) {
-		descriptor, err := exec.ExpressionRoutineDescriptor(n)
+		descriptor, err := routine.ExpressionRoutineDescriptor(n)
 		if err != nil {
 			t.Fatal("mapped callable carrier", err)
 		}
@@ -436,7 +437,7 @@ func TestArrayRandomStrictNullOriginalAuthority(t *testing.T) {
 	})
 	for _, dependency := range []catalog.ExpressionDependency{outer, child} {
 		selected := selectedMapped[dependency.Ref.Address]
-		if selected == nil || selected.Revision() != dependency.Revision || !exec.SameRoutineDeclaration(selected, evaluation.Catalog.MustProcedure(dependency.Ref.Address)) {
+		if selected == nil || selected.Revision() != dependency.Revision || !routine.SameRoutineDeclaration(selected, evaluation.Catalog.MustProcedure(dependency.Ref.Address)) {
 			t.Fatal("mapped graph lost original outer/nextval identity", dependency)
 		}
 		if err := exec.AdmitRoutineDescriptor(auth, manifest, selected, nil); err != nil {
@@ -550,7 +551,7 @@ func TestArrayRandomStrictNullConcurrentReuse(t *testing.T) {
 		type outcome struct {
 			worker int
 			folded expr.Expr
-			err error
+			err    error
 		}
 		start := make(chan struct{})
 		results := make(chan outcome, 2)

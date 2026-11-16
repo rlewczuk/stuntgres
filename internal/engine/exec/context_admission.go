@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/proc"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
@@ -205,7 +206,7 @@ func (c *Context) EarthCoordinateDiagnosticNames(n functions.EarthCoordinate) (s
 	if err := EvaluationContext(c); err != nil {
 		return "", "", err
 	}
-	captured, err := ExpressionRoutineDescriptor(n)
+	captured, err := routine.ExpressionRoutineDescriptor(n)
 	if err != nil {
 		return "", "", err
 	}
@@ -220,7 +221,7 @@ func (c *Context) EarthCoordinateDiagnosticNames(n functions.EarthCoordinate) (s
 		return "", "", fmt.Errorf("stuntgres: missing earth coordinate diagnostic authority")
 	}
 	view := auth.Catalog
-	current, err := ValidateStoredRoutineDescriptor(view, captured)
+	current, err := routine.ValidateStoredRoutineDescriptor(view, captured)
 	if err != nil {
 		return "", "", err
 	}
@@ -240,14 +241,14 @@ func (c *Context) CitextRegexpDiagnosticName(n functions.RegexpCall) (string, er
 	if err := EvaluationContext(c); err != nil {
 		return "", err
 	}
-	captured, err := ExpressionRoutineDescriptor(n)
+	captured, err := routine.ExpressionRoutineDescriptor(n)
 	if err != nil {
 		return "", err
 	}
 	if captured == nil {
 		return "", fmt.Errorf("stuntgres: missing citext regexp routine identity")
 	}
-	current, err := ValidateStoredRoutineDescriptor(preparation.DomainCatalog(c), captured)
+	current, err := routine.ValidateStoredRoutineDescriptor(preparation.DomainCatalog(c), captured)
 	if err != nil {
 		return "", err
 	}

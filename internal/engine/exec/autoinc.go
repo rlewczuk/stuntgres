@@ -6,6 +6,7 @@ import (
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -30,7 +31,7 @@ func (c *Context) EvalInstalledAutoinc(n plan.InstalledAutoincExpr) (sqltype.Val
 		}
 		ref.Epoch = auth.Catalog.Epoch()
 	}
-	current, err := ValidateRoutineDescriptor(auth.Catalog, auth.Roles, n.Procedure)
+	current, err := routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, n.Procedure)
 	if err != nil {
 		return sqltype.Value{}, err
 	}

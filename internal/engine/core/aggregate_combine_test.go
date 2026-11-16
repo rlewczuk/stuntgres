@@ -187,7 +187,7 @@ func TestAggregateCombineSignatures(t *testing.T) {
 		if routine.ValidateAggregateDefinition(read, &procedure) == nil {
 			t.Fatal("invalid aggregate declaration accepted")
 		}
-		if exec.SameRoutineDeclaration(p.Aggregate, &procedure) {
+		if routine.SameRoutineDeclaration(p.Aggregate, &procedure) {
 			t.Fatal("changed partial declaration considered equal")
 		}
 	}

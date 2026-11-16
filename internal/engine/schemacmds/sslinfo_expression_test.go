@@ -11,6 +11,7 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
@@ -41,7 +42,7 @@ func TestSSLInfoExpressionProtocol(t *testing.T) {
 			if !found || n.Procedure.Origin.Installation != ext.Installation || ext.Installation.Declarations[slot] == nil {
 				t.Fatal("missing declaration backing/dependency")
 			}
-			if descriptor, err := exec.ExpressionRoutineDescriptor(n); err != nil || descriptor != n.Procedure {
+			if descriptor, err := routine.ExpressionRoutineDescriptor(n); err != nil || descriptor != n.Procedure {
 				t.Fatal("routine capture", descriptor, err)
 			}
 			if admitted, set := n.SourceAllowed(); !admitted || set || len(n.Children()) != 0 {

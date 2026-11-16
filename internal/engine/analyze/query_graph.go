@@ -2,10 +2,10 @@ package analyze
 
 import (
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
@@ -115,20 +115,20 @@ func queryRoutineCarriersChanged(view catalog.Read, node plan.Node, declarations
 		captured := source.Sample.Procedure
 		current, _ := view.Procedure(source.Sample.Handler.Address)
 		if declarationsOnly {
-			changed = !exec.SameRoutineDeclaration(current, captured)
+			changed = !routine.SameRoutineDeclaration(current, captured)
 		} else {
 			changed = current != captured
 		}
 	}
 	plan.QueryExpressions(node, func(expression expr.Expr) {
 		plan.WalkExpression(expression, func(expression expr.Expr) {
-			captured, err := exec.ExpressionRoutineDescriptor(expression)
+			captured, err := routine.ExpressionRoutineDescriptor(expression)
 			if err != nil {
 				changed = true
 			} else if captured != nil {
 				if declarationsOnly {
 					current, _ := view.Procedure(captured.Address())
-					changed = changed || !exec.SameRoutineDeclaration(current, captured)
+					changed = changed || !routine.SameRoutineDeclaration(current, captured)
 				} else {
 					changed = changed || view.Get(captured.Address()) != captured
 				}

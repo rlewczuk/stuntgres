@@ -15,6 +15,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
@@ -66,7 +67,7 @@ func TestGenericFileReadPreparedOwnership(t *testing.T) {
 			if tc.name == "pg_ls_tmpdir" {
 				originalCall = originalRoot.Child.(*plan.FunctionFromNode).Calls[0]
 			}
-			selected, err := exec.ExpressionRoutineDescriptor(originalCall)
+			selected, err := routine.ExpressionRoutineDescriptor(originalCall)
 			if err != nil || selected == nil || selected.Address().ObjectID != tc.oid || expr.InfoOf(originalCall).RoutineReference == nil {
 				t.Fatal("original invocation identity", selected, err)
 			}
@@ -112,7 +113,7 @@ func TestGenericFileReadPreparedOwnership(t *testing.T) {
 				if tc.name == "pg_ls_tmpdir" {
 					node = binding.Resource.Root.Child.(*plan.FunctionFromNode).Calls[0]
 				}
-				descriptor, err := exec.ExpressionRoutineDescriptor(node)
+				descriptor, err := routine.ExpressionRoutineDescriptor(node)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -280,10 +281,10 @@ func TestGenericFileReadPreparedFrames(t *testing.T) {
 				if !ok || !literal.Value.IsNull() || literal.RoutineReference != nil {
 					t.Fatal("NULL frame retained EXECUTE invocation")
 				}
-			} else if descriptor, err := exec.ExpressionRoutineDescriptor(nullCall); err != nil || descriptor == nil || expr.InfoOf(nullCall).RoutineReference == nil {
+			} else if descriptor, err := routine.ExpressionRoutineDescriptor(nullCall); err != nil || descriptor == nil || expr.InfoOf(nullCall).RoutineReference == nil {
 				t.Fatal("NULL RECORD/SRF frame lost invocation", err)
 			}
-			if descriptor, err := exec.ExpressionRoutineDescriptor(nonnullCall); err != nil || descriptor == nil || expr.InfoOf(nonnullCall).RoutineReference == nil {
+			if descriptor, err := routine.ExpressionRoutineDescriptor(nonnullCall); err != nil || descriptor == nil || expr.InfoOf(nonnullCall).RoutineReference == nil {
 				t.Fatal("nonNULL frame lost EXECUTE invocation", err)
 			}
 			command(func(scope *core.StatementScope) error {

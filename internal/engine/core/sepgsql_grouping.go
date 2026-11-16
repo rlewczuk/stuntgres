@@ -3,7 +3,7 @@ package core
 import (
 	"fmt"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -26,7 +26,7 @@ func (h *statementHost) EnterGroupingCallback(callback catalog.GroupingRoutineCa
 	if err == nil {
 		var ok bool
 		current, ok = auth.Catalog.Procedure(callback.Reference.Address)
-		if !ok || !exec.SameRoutineDeclaration(current, callback.Procedure) {
+		if !ok || !routine.SameRoutineDeclaration(current, callback.Procedure) {
 			err = fmt.Errorf("stuntgres: stale selected grouping procedure")
 		}
 	}

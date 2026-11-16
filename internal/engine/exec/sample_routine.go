@@ -7,6 +7,7 @@ import (
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -28,7 +29,7 @@ func initializeSampleRoutine(evaluation *Context, source *plan.SourceNode) (samp
 	if sample.Procedure == nil || evaluation.Catalog.CatalogOwner() == nil || sample.Handler.Domain() != evaluation.Catalog.Domain() || sample.Handler.Epoch != evaluation.Catalog.Epoch() || sample.Handler.Address != sample.Procedure.Address() {
 		return sampleRoutine{}, ids.ErrCatalogReplaced
 	}
-	procedure, err := ValidateStoredRoutineDescriptor(evaluation.Catalog, sample.Procedure)
+	procedure, err := routine.ValidateStoredRoutineDescriptor(evaluation.Catalog, sample.Procedure)
 	if err != nil {
 		return sampleRoutine{}, err
 	}

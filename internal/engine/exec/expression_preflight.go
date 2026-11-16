@@ -3,6 +3,7 @@ package exec
 import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
@@ -69,7 +70,7 @@ func preflightCoercionNode(c *Context, expression expr.Expr, decisiveDefaults bo
 		c.PreparedDomainChecks = local.PreparedDomainChecks
 		return call, false, nil
 	}
-	recipe, err := ExpressionRecipeDescriptor(expression)
+	recipe, err := routine.ExpressionRecipeDescriptor(expression)
 	if err != nil {
 		return nil, false, err
 	}

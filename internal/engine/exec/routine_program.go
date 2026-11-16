@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 )
 
 // Preparation records invocations, not granted rights. A graph can disappear
@@ -140,7 +141,7 @@ func (p *RoutineProgram) Readmit(auth RoutineAccess, phase RoutineReadmissionPur
 		current := auth
 		current.State.CurrentUser = call.Actor
 		if call.SupportAggregate != nil {
-			aggregate, err := ValidateRoutineDescriptor(auth.Catalog, auth.Roles, call.SupportAggregate)
+			aggregate, err := routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, call.SupportAggregate)
 			if err != nil {
 				return err
 			}
@@ -186,7 +187,7 @@ func (p *RoutineProgram) InitializePhase(original *RoutineProgram, auth RoutineA
 			current.Sepgsql = access.SepgsqlAuthority{}
 		}
 		if call.SupportAggregate != nil {
-			aggregate, err := ValidateRoutineDescriptor(auth.Catalog, auth.Roles, call.SupportAggregate)
+			aggregate, err := routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, call.SupportAggregate)
 			if err != nil {
 				return err
 			}

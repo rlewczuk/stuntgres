@@ -5,6 +5,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -62,7 +63,7 @@ func foldStrictParameterNull(c *Context, node expr.Expr, planChild func(expr.Exp
 		// making the whole NULL-aware or multi-comparison expression strict.
 		return node, false, nil
 	}
-	selected, err := ExpressionRoutineDescriptor(node)
+	selected, err := routine.ExpressionRoutineDescriptor(node)
 	if err != nil {
 		return nil, false, err
 	}

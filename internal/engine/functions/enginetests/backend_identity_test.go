@@ -11,6 +11,8 @@ import (
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
 	"testing"
+
+	"stuntgres/internal/engine/routine"
 )
 
 func TestBackendIdentityBinding(t *testing.T) {
@@ -32,7 +34,7 @@ func TestBackendIdentityBinding(t *testing.T) {
 		if !ok || n.Kind != tc.kind {
 			t.Fatalf("genuine typed identity recipe %T", node)
 		}
-		d, err := exec.ExpressionRoutineDescriptor(n)
+		d, err := routine.ExpressionRoutineDescriptor(n)
 		set := tc.kind == functions.BackendIDSet
 		rows, signature := float32(0), "23"
 		if set {

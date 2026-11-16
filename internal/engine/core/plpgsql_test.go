@@ -11,12 +11,12 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/proc"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
@@ -410,26 +410,26 @@ func TestPLpgSQLRemapOnce(t *testing.T) {
 		t.Fatal("language references remapped twice or source mutated")
 	}
 	handler, _ := source.Procedure(language.Call)
-	routine := *handler
-	routine.PLHandler = catalog.NoPLHandler
-	routine.Language = language.Address()
+	procedure := *handler
+	procedure.PLHandler = catalog.NoPLHandler
+	procedure.Language = language.Address()
 	sourceMember := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 90001, SubID: 7}
 	sourceBase := sourceMember
 	sourceBase.SubID = 0
 	mapping[sourceBase] = move(sourceBase, 100000)
 	mapping[move(sourceBase, 100000)] = move(sourceBase, 200000)
-	routine.DeclarationDependencies = []ids.ObjectAddress{sourceMember}
-	mapped := extension.RemapDescriptor(&routine, mapping).(*catalog.Procedure)
-	if mapped.Language != mapping[language.Address()] || routine.Language != language.Address() {
+	procedure.DeclarationDependencies = []ids.ObjectAddress{sourceMember}
+	mapped := extension.RemapDescriptor(&procedure, mapping).(*catalog.Procedure)
+	if mapped.Language != mapping[language.Address()] || procedure.Language != language.Address() {
 		t.Fatal("procedure language remapped twice/source changed")
 	}
 	expectedMember := mapping[sourceBase]
 	expectedMember.SubID = sourceMember.SubID
-	if len(mapped.DeclarationDependencies) != 1 || mapped.DeclarationDependencies[0] != expectedMember || routine.DeclarationDependencies[0] != sourceMember {
+	if len(mapped.DeclarationDependencies) != 1 || mapped.DeclarationDependencies[0] != expectedMember || procedure.DeclarationDependencies[0] != sourceMember {
 		t.Fatal("declaration replay source remapped twice/lost stable attribute/source changed")
 	}
-	unchanged := extension.RemapDescriptor(&routine, nil).(*catalog.Procedure)
-	if &unchanged.DeclarationDependencies[0] != &routine.DeclarationDependencies[0] {
+	unchanged := extension.RemapDescriptor(&procedure, nil).(*catalog.Procedure)
+	if &unchanged.DeclarationDependencies[0] != &procedure.DeclarationDependencies[0] {
 		t.Fatal("unchanged immutable replay metadata copied")
 	}
 	state := catalog.NewState(1)
@@ -453,16 +453,16 @@ func TestPLpgSQLRemapOnce(t *testing.T) {
 		t.Fatal("principal ownership/source mutation")
 	}
 	copy := *handler
-	if !exec.SameRoutineDeclaration(handler, &copy) {
+	if !routine.SameRoutineDeclaration(handler, &copy) {
 		t.Fatal("equivalent COW changed declaration")
 	}
 	copy.Language = language.Address()
-	if exec.SameRoutineDeclaration(handler, &copy) {
+	if routine.SameRoutineDeclaration(handler, &copy) {
 		t.Fatal("language change ignored")
 	}
 	copy = *handler
 	copy.DeclarationDependencies = []ids.ObjectAddress{sourceMember}
-	if exec.SameRoutineDeclaration(handler, &copy) {
+	if routine.SameRoutineDeclaration(handler, &copy) {
 		t.Fatal("declaration replay source change ignored")
 	}
 }

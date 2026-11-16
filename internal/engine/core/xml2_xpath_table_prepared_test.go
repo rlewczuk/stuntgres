@@ -13,6 +13,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqlstate"
@@ -63,7 +64,7 @@ func TestXML2XPathTablePreparedOwnership(t *testing.T) {
 			if !ok || provider.Volatility != expr.Immutable || child.Source == (expr.FoldSourceOccurrence{}) || child.Frame != child.Source.Frame || len(child.Inputs) == 0 {
 				t.Fatal("missing genuine immutable source-child provenance")
 			}
-			if _, err := exec.ValidateStoredRoutineDescriptor(e.CatalogRead(), provider); err != nil {
+			if _, err := routine.ValidateStoredRoutineDescriptor(e.CatalogRead(), provider); err != nil {
 				t.Fatal(err)
 			}
 			inputSeven := false

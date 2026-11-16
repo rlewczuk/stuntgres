@@ -5,6 +5,7 @@ import (
 
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -16,14 +17,14 @@ func (c *Context) EvalInstalledCubeSpatial(n plan.InstalledCubeSpatialExpr) (sql
 	if n.Procedure == nil || n.Ref.Address != n.Procedure.Address() || n.Ref.Address.SubID != 0 || !preparation.StoredReferenceValid(view, c.RoutineConsumer, n.Ref) {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid installed cube spatial reference")
 	}
-	captured, err := ExpressionRoutineDescriptor(n)
+	captured, err := routine.ExpressionRoutineDescriptor(n)
 	if err != nil {
 		return sqltype.Value{}, err
 	}
 	if captured != n.Procedure {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid installed cube spatial carrier")
 	}
-	current, err := ValidateStoredRoutineDescriptor(view, captured)
+	current, err := routine.ValidateStoredRoutineDescriptor(view, captured)
 	if err != nil {
 		return sqltype.Value{}, err
 	}

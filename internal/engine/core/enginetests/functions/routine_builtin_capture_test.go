@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
 )
@@ -17,7 +18,7 @@ func TestRoutineRuleRecipeOriginalAuthority(t *testing.T) {
 	query, source := enginetest.QueryFixture(t, e, "SELECT abs(id) FROM t")
 	defer source.Close()
 	node := query.Root.(*plan.ProjectNode).Expressions[0]
-	captured, err := exec.ExpressionRoutineDescriptor(node)
+	captured, err := routine.ExpressionRoutineDescriptor(node)
 	if err != nil || captured == nil {
 		t.Fatal("original selected builtin", err)
 	}

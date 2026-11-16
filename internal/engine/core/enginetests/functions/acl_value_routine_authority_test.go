@@ -14,6 +14,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
@@ -85,7 +86,7 @@ func TestACLValueRoutineOriginalAuthority(t *testing.T) {
 					}
 				}
 			}
-			captured, err := exec.ExpressionRoutineDescriptor(call)
+			captured, err := routine.ExpressionRoutineDescriptor(call)
 			if err != nil || captured == nil || captured.Builtin == nil {
 				t.Fatal("missing selected original declaration", captured, err)
 			}

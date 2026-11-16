@@ -15,6 +15,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/engine/tablecmds"
@@ -274,7 +275,7 @@ func TestRLSPolicyLifetimeManifest(t *testing.T) {
 			}
 			pinned := 0
 			analyze.WalkQueryArgumentExpression(policy.Expression(), func(node expr.Expr) {
-				procedure, err := exec.ExpressionRoutineDescriptor(node)
+				procedure, err := routine.ExpressionRoutineDescriptor(node)
 				if err != nil {
 					t.Fatal(err)
 				}

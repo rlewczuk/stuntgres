@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/sepgsql"
 	"stuntgres/internal/engine/session"
 )
@@ -226,7 +227,7 @@ func (h *statementHost) InitializeRoutineCall(owner exec.RoutineInitialization, 
 	if err = auth.Roles.ValidatePrincipal(actor); err != nil {
 		return err
 	}
-	current, err := exec.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, site.Routine)
+	current, err := routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, site.Routine)
 	if err != nil {
 		return err
 	}
@@ -294,7 +295,7 @@ func (h *statementHost) ValidateRoutineInitialization(owner exec.RoutineInitiali
 	if err = auth.Roles.ValidatePrincipal(receipt.actor); err != nil {
 		return authorization.PrincipalRef{}, err
 	}
-	if _, err = exec.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, site.Routine); err != nil {
+	if _, err = routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, site.Routine); err != nil {
 		return authorization.PrincipalRef{}, err
 	}
 	if _, err = auth.View.Object(site.Reference); err != nil {
@@ -456,7 +457,7 @@ func (h *statementHost) InitializeDirectRoutine(owner exec.RoutineInitialization
 	if site.Reference.Domain() != auth.Catalog.Domain() || site.Reference.Epoch != auth.Catalog.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
-	if _, err = exec.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, site.Routine); err != nil {
+	if _, err = routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, site.Routine); err != nil {
 		return err
 	}
 	if err = validateDirectRoutineSource(auth, site); err != nil {
@@ -505,7 +506,7 @@ func (h *statementHost) ValidateDirectRoutineInitialization(owner exec.RoutineIn
 	if site.Reference.Domain() != auth.Catalog.Domain() || site.Reference.Epoch != auth.Catalog.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
-	if _, err = exec.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, site.Routine); err != nil {
+	if _, err = routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, site.Routine); err != nil {
 		return err
 	}
 	if err = validateDirectRoutineSource(auth, site); err != nil {

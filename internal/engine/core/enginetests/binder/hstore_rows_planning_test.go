@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/sqlstate"
 )
@@ -54,7 +55,7 @@ func TestHstoreRowsSharedPlanning(t *testing.T) {
 		for _, input := range []string{"'a=>NULL,b=>x'::hstore", "NULL::hstore", "''::hstore"} {
 			t.Run(name+"/"+input, func(t *testing.T) {
 				node, binder, evaluation := strictNullUnitBind(t, e, op, scope, name+"("+input+")")
-				procedure, err := exec.ExpressionRoutineDescriptor(node)
+				procedure, err := routine.ExpressionRoutineDescriptor(node)
 				if err != nil || procedure == nil || !core.ProcedureReturnsSet(procedure) || exec.StrictScalarRoutine(procedure) {
 					t.Fatal("selected set declaration classified as scalar", procedure, err)
 				}

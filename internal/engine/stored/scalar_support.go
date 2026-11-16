@@ -2,10 +2,10 @@ package stored
 
 import (
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/typedef"
 	"stuntgres/internal/sqltype"
 )
@@ -17,7 +17,7 @@ func (r ScalarRenderer) descriptor(view catalog.Read, address ids.ObjectAddress)
 
 func (r *ScalarRenderer) sameRoutineDescriptor(view catalog.Read, address ids.ObjectAddress, captured *catalog.Procedure) bool {
 	declaration, ok := r.descriptor(view, address).(*catalog.Procedure)
-	return ok && exec.SameRoutineDeclaration(declaration, captured)
+	return ok && routine.SameRoutineDeclaration(declaration, captured)
 }
 
 // Both stored-expression capture and provider validation require the same live

@@ -4,11 +4,11 @@ import (
 	"fmt"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
@@ -79,7 +79,7 @@ func remapLtreeComparisonRoutine(view catalog.Read, reader catalog.DefinitionRea
 	capture.left, capture.right = typ(capture.left), typ(capture.right)
 	descriptor, _ := catalog.DescriptorAt(view, reader, capture.ref.Address)
 	declaration, ok := descriptor.(*catalog.Procedure)
-	if !ok || !exec.SameRoutineDeclaration(declaration, original) {
+	if !ok || !routine.SameRoutineDeclaration(declaration, original) {
 		return fmt.Errorf("stuntgres: missing remapped ltree comparison declaration")
 	}
 	// An unchanged type identity keeps this capture in its original generation.

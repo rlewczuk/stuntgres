@@ -10,6 +10,7 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 )
 
@@ -26,7 +27,7 @@ func TestAccessSpecialRuntimeAuthority(t *testing.T) {
 			t.Fatal("not typed inquiry", node)
 		}
 		original := append([]catalog.ExpressionDependency(nil), b.Dependencies...)
-		descriptor, err := exec.ExpressionRoutineDescriptor(call)
+		descriptor, err := routine.ExpressionRoutineDescriptor(call)
 		if err != nil || descriptor == nil || descriptor.Address().ObjectID != tc.oid || descriptor.Revision() == 0 || descriptor.Builtin == nil {
 			t.Fatal("original descriptor", descriptor, err)
 		}

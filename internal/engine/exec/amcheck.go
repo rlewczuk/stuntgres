@@ -5,6 +5,7 @@ import (
 
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -16,7 +17,7 @@ func (c *Context) EvalAmcheck(n plan.InstalledAmcheckExpr) (sqltype.Value, error
 	if n.Procedure == nil || n.CallRoutineReference() != n.Procedure || n.Ref.Address != n.Procedure.Address() || !preparation.StoredReferenceValid(view, c.RoutineConsumer, n.Ref) {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid installed amcheck reference")
 	}
-	current, err := ValidateStoredRoutineDescriptor(view, n.Procedure)
+	current, err := routine.ValidateStoredRoutineDescriptor(view, n.Procedure)
 	if err != nil {
 		return sqltype.Value{}, err
 	}
@@ -67,7 +68,7 @@ func (c *Context) EvalAmcheck(n plan.InstalledAmcheckExpr) (sqltype.Value, error
 	}
 	// Only the admitted lifetime can bridge a retained recipe into the current
 	// catalog. Its preparation view can still carry the original epoch.
-	current, err = ValidateRoutineDescriptor(auth.Catalog, auth.Roles, n.Procedure)
+	current, err = routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, n.Procedure)
 	if err != nil {
 		return sqltype.Value{}, err
 	}

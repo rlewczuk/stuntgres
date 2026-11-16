@@ -8,12 +8,13 @@ import (
 
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
 func legacySnapshotProtocols(t *testing.T, node expr.Expr, name string, oid uint32, result sqltype.ID, volatility expr.Volatility, parallel byte, set bool, formal ...sqltype.ID) {
 	t.Helper()
-	declaration, err := exec.ExpressionRoutineDescriptor(node)
+	declaration, err := routine.ExpressionRoutineDescriptor(node)
 	if err != nil || declaration == nil || declaration.Builtin == nil || uint32(declaration.Address().ObjectID) != oid || !declaration.Strict || declaration.Volatility != volatility || declaration.Builtin.Parallel != parallel || declaration.ReturnsSet() != set || node.ResultUsage().Type.ID() != result {
 		t.Fatal("released declaration", name, declaration, err)
 	}

@@ -4,13 +4,14 @@ import (
 	"context"
 	"errors"
 	"reflect"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 	"testing"
+
+	"stuntgres/internal/engine/routine"
 )
 
 func TestReplicationMessagesBinding(t *testing.T) {
@@ -29,7 +30,7 @@ func TestReplicationMessagesBinding(t *testing.T) {
 	} {
 		node, _, evaluation := strictNullUnitBind(t, e, op, scope, tc.call)
 		n := node.(functions.ReplicationMessages)
-		d, err := exec.ExpressionRoutineDescriptor(n)
+		d, err := routine.ExpressionRoutineDescriptor(n)
 		if err != nil || d == nil || d.Address().ObjectID != tc.oid || string(d.Signature) != tc.signature || d.Result != ids.OID(tc.result) || d.ReturnsSet() || !d.Strict || d.Volatility != expr.Volatile || d.Builtin.Parallel != 'u' || d.ACL.Explicit {
 			t.Fatal("released routine", d, err)
 		}

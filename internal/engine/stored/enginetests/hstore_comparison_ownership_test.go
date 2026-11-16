@@ -8,7 +8,6 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
@@ -16,6 +15,8 @@ import (
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
 	"testing"
+
+	"stuntgres/internal/engine/routine"
 )
 
 func TestHstoreComparisonOwnership(t *testing.T) {
@@ -99,7 +100,7 @@ func TestHstoreComparisonOwnership(t *testing.T) {
 					t.Fatal("lost exact formal replay")
 				}
 			}
-			if p, err := exec.ExpressionRoutineDescriptor(node); err != nil || p != selected {
+			if p, err := routine.ExpressionRoutineDescriptor(node); err != nil || p != selected {
 				t.Fatal("lost immutable declaration", err)
 			}
 			t.Run("historical_declaration", func(t *testing.T) {

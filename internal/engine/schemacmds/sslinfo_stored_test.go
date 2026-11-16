@@ -10,11 +10,11 @@ import (
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -169,7 +169,7 @@ func TestSSLInfoStoredIdentity(t *testing.T) {
 		t.Fatal("authentic destination remap", err)
 	}
 	mapped := query.(*plan.ValuesNode).Rows[0][0].(plan.InstalledSSLInfoExpr)
-	if mapped.Ref.Address != imported.Members[1] || mapped.Ref.Domain() != destination.Domain() || mapped.Ref.Epoch != destination.Epoch() || mapped.Name != n.Name || mapped.Usage != destinationResult.Usage() || mapped.Procedure == n.Procedure || mapped.RoutineReference != mapped.Procedure || !exec.SameRoutineDeclaration(destination.MustProcedure(imported.Members[1]), mapped.Procedure) || !analyze.ValidInstalledSSLInfoShape(mapped) {
+	if mapped.Ref.Address != imported.Members[1] || mapped.Ref.Domain() != destination.Domain() || mapped.Ref.Epoch != destination.Epoch() || mapped.Name != n.Name || mapped.Usage != destinationResult.Usage() || mapped.Procedure == n.Procedure || mapped.RoutineReference != mapped.Procedure || !routine.SameRoutineDeclaration(destination.MustProcedure(imported.Members[1]), mapped.Procedure) || !analyze.ValidInstalledSSLInfoShape(mapped) {
 		t.Fatal("remap lost exact provider/ref/type generation", mapped)
 	}
 	if err := stored.ValidateInstalledSSLInfo(mapped, destination); err != nil {

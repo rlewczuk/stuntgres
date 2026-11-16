@@ -10,6 +10,8 @@ import (
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
 	"testing"
+
+	"stuntgres/internal/engine/routine"
 )
 
 func TestBackendCurrentBindingAndRecordIdentity(t *testing.T) {
@@ -30,7 +32,7 @@ func TestBackendCurrentBindingAndRecordIdentity(t *testing.T) {
 		if !ok {
 			t.Fatalf("immutable typed recipe %T", node)
 		}
-		d, err := exec.ExpressionRoutineDescriptor(n)
+		d, err := routine.ExpressionRoutineDescriptor(n)
 		if err != nil || d == nil || uint32(d.Address().ObjectID) != tc.oid || d.Strict != tc.strict || d.ReturnsSet() != tc.set || d.Result != 2249 || d.Signature != "23" || d.Builtin.Parallel != 'r' || d.RowEstimate() != tc.rows || d.CostEstimate() != 1 {
 			t.Fatal("released declaration", d, err)
 		}

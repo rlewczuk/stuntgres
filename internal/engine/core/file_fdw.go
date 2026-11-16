@@ -4,11 +4,11 @@ import (
 	"fmt"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/fdw"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -27,7 +27,7 @@ func (s *StatementScope) fileFDWPrivileges(d *catalog.Procedure, kind catalog.Fo
 	if err != nil {
 		return privileges, err
 	}
-	current, err := exec.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, d)
+	current, err := routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, d)
 	if err != nil {
 		return privileges, err
 	}

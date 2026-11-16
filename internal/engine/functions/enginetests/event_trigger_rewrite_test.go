@@ -7,10 +7,10 @@ import (
 	"testing"
 
 	"stuntgres/internal/engine/core"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
 )
@@ -30,7 +30,7 @@ func TestEventTriggerRewriteHelperRuntime(t *testing.T) {
 			e, op, scope := strictNullUnitFixture(t)
 			node, _, evaluation := strictNullUnitBind(t, e, op, scope, tc.name+"()")
 			n := node.(functions.EventTriggerRewrite)
-			d, err := exec.ExpressionRoutineDescriptor(n)
+			d, err := routine.ExpressionRoutineDescriptor(n)
 			if err != nil || d == nil || d.Address().ObjectID != tc.proc || d.Result != ids.OID(tc.typ) || !d.Strict || d.Volatility != expr.Stable || d.ReturnsSet() || d.Builtin == nil || d.Builtin.Parallel != 'r' || d.Signature != "" {
 				t.Fatal("released declaration", d, err)
 			}

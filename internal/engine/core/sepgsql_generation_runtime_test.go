@@ -15,6 +15,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/sqltype"
@@ -384,7 +385,7 @@ func sepgsqlGenerationJSONLeaf(t *testing.T, definition catalog.ColumnGeneration
 	var selected expr.Expr
 	count := 0
 	plan.WalkExpression(table.GenerationRecipeExpression(definition), func(node expr.Expr) {
-		routine, err := exec.ExpressionRoutineDescriptor(node)
+		routine, err := routine.ExpressionRoutineDescriptor(node)
 		if err != nil {
 			t.Fatal(err)
 		}

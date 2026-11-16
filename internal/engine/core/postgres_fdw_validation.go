@@ -4,10 +4,10 @@ import (
 	"fmt"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/fdw"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/sqlstate"
 )
@@ -24,7 +24,7 @@ func (s *StatementScope) postgresFDWPrivileges(d *catalog.Procedure) (fdw.Postgr
 	if err != nil {
 		return privileges, err
 	}
-	current, err := exec.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, d)
+	current, err := routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, d)
 	if err != nil {
 		return privileges, err
 	}

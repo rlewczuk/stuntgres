@@ -14,6 +14,7 @@ import (
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
 )
@@ -47,7 +48,7 @@ func TestStatisticsMCVItemsOwnership(t *testing.T) {
 	source := root.Child.(*plan.FunctionFromNode)
 	call := source.Calls[0].(functions.StatisticsMCVItems)
 	info, child := call.Info, call.Arg
-	declaration, err := exec.ExpressionRoutineDescriptor(call)
+	declaration, err := routine.ExpressionRoutineDescriptor(call)
 	if err != nil || declaration == nil || declaration.Address().ObjectID != 3427 || auth.Catalog.Get(declaration.Address()) != declaration || info.Occurrence == 0 || info.Source == (expr.FoldSourceOccurrence{}) {
 		t.Fatal("source lacks actual definition/provenance authority", declaration, info, err)
 	}

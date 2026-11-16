@@ -7,6 +7,7 @@ import (
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -19,7 +20,7 @@ func (c *Context) EvalPgstattupleStats(n plan.InstalledPgstattupleStatsExpr) (sq
 	if n.Procedure == nil || n.CallRoutineReference() != n.Procedure || n.Ref.Address != n.Procedure.Address() || !preparation.StoredReferenceValid(view, c.RoutineConsumer, n.Ref) {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid installed pgstatindex reference")
 	}
-	current, err := ValidateStoredRoutineDescriptor(view, n.Procedure)
+	current, err := routine.ValidateStoredRoutineDescriptor(view, n.Procedure)
 	if err != nil {
 		return sqltype.Value{}, err
 	}
@@ -36,7 +37,7 @@ func (c *Context) EvalPgstattupleStats(n plan.InstalledPgstattupleStatsExpr) (sq
 	if err := CheckRecipeRoutineDescriptor(c, auth, dependencies, n.Procedure); err != nil {
 		return sqltype.Value{}, err
 	}
-	current, err = ValidateRoutineDescriptor(auth.Catalog, auth.Roles, n.Procedure)
+	current, err = routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, n.Procedure)
 	if err != nil {
 		return sqltype.Value{}, err
 	}

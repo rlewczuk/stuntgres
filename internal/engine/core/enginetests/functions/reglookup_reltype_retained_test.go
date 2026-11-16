@@ -14,6 +14,7 @@ import (
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/regobj"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -40,7 +41,7 @@ func TestRegLookupRelTypeStoredInputCapture(t *testing.T) {
 		if !ok || lookup.Kind != functions.RegLookupTypemod || lookup.ResultUsage().Type.ID() != sqltype.Int4 || lookup.ValidateStoredProvider() != nil {
 			t.Fatal("catalog did not retain the genuine INT4 declaration recipe", node)
 		}
-		provider, err := exec.ExpressionRoutineDescriptor(lookup)
+		provider, err := routine.ExpressionRoutineDescriptor(lookup)
 		if err != nil || provider == nil || provider.Address().ObjectID != 6317 || provider != view.MustProcedure(provider.Address()) {
 			t.Fatal("stored recipe lost its actual routine descriptor generation", err)
 		}

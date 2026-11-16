@@ -17,6 +17,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/proc"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
 )
@@ -211,7 +212,7 @@ func TestHostAggregateFrameOwnership(t *testing.T) {
 		if read.Get(support.Address()) != support || support.RoutineDefinition() != support.Host.Layout || support.Revision() == 0 || support.Host.Program.Runtime() != runtime {
 			t.Fatal("accepted support borrowed foreign descriptor/layout/program authority")
 		}
-		if _, err := exec.ValidateStoredRoutineDescriptor(read, support); err != nil {
+		if _, err := routine.ValidateStoredRoutineDescriptor(read, support); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -240,14 +241,14 @@ func TestHostAggregateFrameOwnership(t *testing.T) {
 	if p.Support.Host.Program != runtime.Program("add") || p.Final.Host.Layout != p.Final.RoutineDefinition() || read.Get(p.Support.Address()) != p.Support {
 		t.Fatal("destination replay mutated retained accepted source backing")
 	}
-	if _, err := exec.ValidateStoredRoutineDescriptor(read, dest.Support); err == nil {
+	if _, err := routine.ValidateStoredRoutineDescriptor(read, dest.Support); err == nil {
 		t.Fatal("destination support principal/program acquired source admission")
 	}
 	foreign := *p.Support
 	foreign.Host = dest.Support.Host
 	stateWithForeign := catalog.CloneState(read.State())
 	stateWithForeign.SetDescriptor(foreign.Address(), &foreign)
-	if _, err := exec.ValidateStoredRoutineDescriptor(source.Catalog.Read(stateWithForeign), &foreign); err == nil {
+	if _, err := routine.ValidateStoredRoutineDescriptor(source.Catalog.Read(stateWithForeign), &foreign); err == nil {
 		t.Fatal("same-address support borrowed a foreign runtime/layout generation")
 	}
 	observer := &hostAggregateOwnerHost{StatementHost: evaluation.LiveHost().(*core.StatementHost), t: t, selected: p}

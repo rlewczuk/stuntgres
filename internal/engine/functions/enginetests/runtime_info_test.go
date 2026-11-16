@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
@@ -30,7 +30,7 @@ func TestRuntimeInfoBinding(t *testing.T) {
 		{"pg_current_logfile(NULL::text)", 3801, false, false, expr.Volatile},
 	} {
 		node, _, _ := strictNullUnitBind(t, e, op, scope, tc.call)
-		p, err := exec.ExpressionRoutineDescriptor(node)
+		p, err := routine.ExpressionRoutineDescriptor(node)
 		if err != nil || p == nil || uint32(p.Address().ObjectID) != tc.oid || p.Strict != tc.strict || p.ReturnsSet() != tc.set || p.Volatility != tc.volatility {
 			t.Fatal("released declaration", tc, p, err)
 		}

@@ -10,6 +10,7 @@ import (
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -382,7 +383,7 @@ func closedPgstattupleExpression(node expr.Expr, view catalog.Read, rowOwner boo
 		if n.Procedure == nil || n.CallRoutineReference() != n.Procedure {
 			return false
 		}
-		current, err := exec.ValidateStoredRoutineDescriptor(view, n.Procedure)
+		current, err := routine.ValidateStoredRoutineDescriptor(view, n.Procedure)
 		if err != nil || extension.ValidatePgPrewarmIdentity(view, current, n.Ref) != nil {
 			return false
 		}
@@ -395,7 +396,7 @@ func closedPgstattupleExpression(node expr.Expr, view catalog.Read, rowOwner boo
 		if n.Kind.Set() || n.Procedure == nil || n.CallRoutineReference() != n.Procedure {
 			return false
 		}
-		current, err := exec.ValidateStoredRoutineDescriptor(view, n.Procedure)
+		current, err := routine.ValidateStoredRoutineDescriptor(view, n.Procedure)
 		if err != nil || extension.ValidatePgFreespaceIdentity(view, current, n.Ref) != nil {
 			return false
 		}
@@ -408,7 +409,7 @@ func closedPgstattupleExpression(node expr.Expr, view catalog.Read, rowOwner boo
 		if n.Procedure == nil || n.CallRoutineReference() != n.Procedure {
 			return false
 		}
-		current, err := exec.ValidateStoredRoutineDescriptor(view, n.Procedure)
+		current, err := routine.ValidateStoredRoutineDescriptor(view, n.Procedure)
 		if err != nil || extension.ValidatePgBuffercacheIdentity(view, current, n.Ref) != nil {
 			return false
 		}
@@ -421,7 +422,7 @@ func closedPgstattupleExpression(node expr.Expr, view catalog.Read, rowOwner boo
 		if n.Kind.Set() || n.Procedure == nil || n.CallRoutineReference() != n.Procedure {
 			return false
 		}
-		current, err := exec.ValidateStoredRoutineDescriptor(view, n.Procedure)
+		current, err := routine.ValidateStoredRoutineDescriptor(view, n.Procedure)
 		if err != nil || extension.ValidatePgBuffercacheIdentity(view, current, n.Ref) != nil {
 			return false
 		}
@@ -434,7 +435,7 @@ func closedPgstattupleExpression(node expr.Expr, view catalog.Read, rowOwner boo
 		if n.Kind.Set() || n.Procedure == nil || n.CallRoutineReference() != n.Procedure {
 			return false
 		}
-		current, err := exec.ValidateStoredRoutineDescriptor(view, n.Procedure)
+		current, err := routine.ValidateStoredRoutineDescriptor(view, n.Procedure)
 		if err != nil || extension.ValidatePgvisibilityIdentity(view, current, n.Ref) != nil {
 			return false
 		}
@@ -447,7 +448,7 @@ func closedPgstattupleExpression(node expr.Expr, view catalog.Read, rowOwner boo
 		if n.Procedure == nil || n.CallRoutineReference() != n.Procedure {
 			return false
 		}
-		current, err := exec.ValidateStoredRoutineDescriptor(view, n.Procedure)
+		current, err := routine.ValidateStoredRoutineDescriptor(view, n.Procedure)
 		if err != nil || extension.ValidatePgsurgeryIdentity(view, current, n.Ref) != nil {
 			return false
 		}
@@ -460,7 +461,7 @@ func closedPgstattupleExpression(node expr.Expr, view catalog.Read, rowOwner boo
 		if n.Procedure == nil || n.CallRoutineReference() != n.Procedure {
 			return false
 		}
-		current, err := exec.ValidateStoredRoutineDescriptor(view, n.Procedure)
+		current, err := routine.ValidateStoredRoutineDescriptor(view, n.Procedure)
 		if err != nil || extension.ValidateDblinkIdentity(view, current, n.Ref) != nil {
 			return false
 		}
@@ -473,7 +474,7 @@ func closedPgstattupleExpression(node expr.Expr, view catalog.Read, rowOwner boo
 		if n.Procedure == nil || n.CallRoutineReference() != n.Procedure {
 			return false
 		}
-		current, err := exec.ValidateStoredRoutineDescriptor(view, n.Procedure)
+		current, err := routine.ValidateStoredRoutineDescriptor(view, n.Procedure)
 		if err != nil || extension.ValidateDblinkIdentity(view, current, n.Ref) != nil {
 			return false
 		}
@@ -486,7 +487,7 @@ func closedPgstattupleExpression(node expr.Expr, view catalog.Read, rowOwner boo
 		if n.Procedure == nil || n.CallRoutineReference() != n.Procedure {
 			return false
 		}
-		current, err := exec.ValidateStoredRoutineDescriptor(view, n.Procedure)
+		current, err := routine.ValidateStoredRoutineDescriptor(view, n.Procedure)
 		if err != nil || extension.ValidateDblinkIdentity(view, current, n.Ref) != nil {
 			return false
 		}
@@ -499,7 +500,7 @@ func closedPgstattupleExpression(node expr.Expr, view catalog.Read, rowOwner boo
 		if n.Procedure == nil || n.CallRoutineReference() != n.Procedure {
 			return false
 		}
-		current, err := exec.ValidateStoredRoutineDescriptor(view, n.Procedure)
+		current, err := routine.ValidateStoredRoutineDescriptor(view, n.Procedure)
 		if err != nil || extension.ValidateDblinkIdentity(view, current, n.Ref) != nil {
 			return false
 		}
@@ -515,7 +516,7 @@ func closedPgstattupleExpression(node expr.Expr, view catalog.Read, rowOwner boo
 		// Stored callers retain the selected immutable declaration across name,
 		// namespace and ACL changes. Authenticate that declaration before using
 		// the current sealed provider; pointer equality would reject relocation.
-		current, err := exec.ValidateStoredRoutineDescriptor(view, n.Procedure)
+		current, err := routine.ValidateStoredRoutineDescriptor(view, n.Procedure)
 		if err != nil || extension.ValidatePgstattupleIdentity(view, current, n.Ref) != nil {
 			return false
 		}

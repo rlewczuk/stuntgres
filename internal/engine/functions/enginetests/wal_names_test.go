@@ -8,10 +8,10 @@ import (
 	"testing"
 
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
@@ -161,7 +161,7 @@ func TestWALNamesProtocols(t *testing.T) {
 			defer done()
 			enginetest.RoleExecute(t, destination, op, "CREATE VIEW wal_names_recipe_owner AS SELECT "+recipeSQL+" AS value")
 		}()
-		original, err := exec.ExpressionRoutineDescriptor(n)
+		original, err := routine.ExpressionRoutineDescriptor(n)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -185,7 +185,7 @@ func TestWALNamesProtocols(t *testing.T) {
 		if destinationRoutine == original || destinationRoutine.Owner == original.Owner || destinationNode.Info != remappedInfo || destinationNode.Metadata != n.Metadata || !reflect.DeepEqual(n, before) {
 			t.Fatal("destination reconstruction retained source ownership")
 		}
-		if _, err := exec.ValidateStoredRoutineDescriptor(destination.CatalogRead(), destinationRoutine); err != nil {
+		if _, err := routine.ValidateStoredRoutineDescriptor(destination.CatalogRead(), destinationRoutine); err != nil {
 			t.Fatal(err)
 		}
 		capture, ok, err := n.Written(expr.WrittenFunction)
@@ -325,7 +325,7 @@ func TestWALNamesDeclarations(t *testing.T) {
 	for i, call := range []string{"pg_walfile_name('0/0')", "pg_walfile_name_offset(lsn => '0/0')", "pg_split_walfile_name(file_name => '000000010000000000000000')"} {
 		node, _, _ := strictNullUnitBind(t, e, op, scope, call)
 		n := node.(functions.WALName)
-		d, err := exec.ExpressionRoutineDescriptor(n)
+		d, err := routine.ExpressionRoutineDescriptor(n)
 		if err != nil {
 			t.Fatal(err)
 		}

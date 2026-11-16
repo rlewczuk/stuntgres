@@ -6,9 +6,9 @@ import (
 
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 )
 
 // The common sql entry validates provenance and records dependencies once.
@@ -28,7 +28,7 @@ func (r ScalarRenderer) ScalarFunctionSQL(ctx context.Context, view catalog.Read
 			return "", fmt.Errorf("invalid stored constructor reference")
 		}
 		p, ok := r.descriptor(view, n.Ref.Address).(*catalog.Procedure)
-		if !ok || !exec.SameRoutineDeclaration(p, n.Procedure) {
+		if !ok || !routine.SameRoutineDeclaration(p, n.Procedure) {
 			return "", fmt.Errorf("invalid stored constructor declaration")
 		}
 		ns, ok := r.descriptor(view, p.Namespace()).(*catalog.Namespace)
@@ -51,7 +51,7 @@ func (r ScalarRenderer) ScalarFunctionSQL(ctx context.Context, view catalog.Read
 			if err != nil {
 				return "", err
 			}
-		} else if !ok || !exec.SameRoutineDeclaration(procedure, n.Procedure) {
+		} else if !ok || !routine.SameRoutineDeclaration(procedure, n.Procedure) {
 			return "", fmt.Errorf("stuntgres: invalid stored SQL routine declaration")
 		}
 		namespace, ok := r.descriptor(view, procedure.Namespace()).(*catalog.Namespace)
@@ -191,7 +191,7 @@ func (r ScalarRenderer) ScalarFunctionSQL(ctx context.Context, view catalog.Read
 			return "", err
 		}
 		proc, ok := r.descriptor(view, n.Ref.Address).(*catalog.Procedure)
-		if !ok || !ReferenceEpochValid(view, r.retainedConsumer(), n.Ref) || n.Ref.Address.SubID != 0 || !analyze.ValidInstalledText(n) || !exec.SameRoutineDeclaration(proc, n.Procedure) {
+		if !ok || !ReferenceEpochValid(view, r.retainedConsumer(), n.Ref) || n.Ref.Address.SubID != 0 || !analyze.ValidInstalledText(n) || !routine.SameRoutineDeclaration(proc, n.Procedure) {
 			return "", fmt.Errorf("stuntgres: invalid stored installed function")
 		}
 		proc, _ = view.Procedure(n.Procedure.Address())

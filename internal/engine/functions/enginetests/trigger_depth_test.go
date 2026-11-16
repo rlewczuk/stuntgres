@@ -5,9 +5,9 @@ import (
 	"reflect"
 	"testing"
 
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
 )
@@ -16,7 +16,7 @@ func TestTriggerDepthExpression(t *testing.T) {
 	e, op, scope := strictNullUnitFixture(t)
 	node, _, evaluation := strictNullUnitBind(t, e, op, scope, "pg_trigger_depth()")
 	n := node.(functions.TriggerDepth)
-	d, err := exec.ExpressionRoutineDescriptor(n)
+	d, err := routine.ExpressionRoutineDescriptor(n)
 	if err != nil || d == nil || uint32(d.Address().ObjectID) != 3163 || !d.Strict || d.Volatility != expr.Stable || d.ReturnsSet() || n.ResultUsage().Type.ID() != sqltype.Int4 {
 		t.Fatal("declaration", d, err)
 	}

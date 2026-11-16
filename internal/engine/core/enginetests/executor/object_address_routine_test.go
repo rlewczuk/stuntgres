@@ -15,6 +15,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/view"
 	"stuntgres/internal/parser"
@@ -65,7 +66,7 @@ func TestObjectAddressScalarNullPreflightInfo(t *testing.T) {
 			if err != nil || !value.IsNull() || value.Type() != node.ResultUsage().Type {
 				t.Fatal("generic typed NULL", value, err)
 			}
-			if ref, err := exec.ExpressionRoutineDescriptor(folded); err != nil || ref != nil {
+			if ref, err := routine.ExpressionRoutineDescriptor(folded); err != nil || ref != nil {
 				t.Fatal("pruned callable identity", ref, err)
 			}
 			if folded.Properties() != node.Properties() || !reflect.DeepEqual(before, expr.InfoOf(node)) {
@@ -83,10 +84,10 @@ func TestObjectAddressScalarNullPreflightInfo(t *testing.T) {
 		if err != nil || !changed || !exec.RandomLiteralNull(folded) {
 			t.Fatal("scalar NULL folding", changed, err)
 		}
-		if ref, err := exec.ExpressionRoutineDescriptor(folded); err != nil || ref != nil {
+		if ref, err := routine.ExpressionRoutineDescriptor(folded); err != nil || ref != nil {
 			t.Fatal("folded literal retained executable identity", ref, err)
 		}
-		if ref, err := exec.ExpressionRoutineDescriptor(node); err != nil || ref == nil || ref.Address().ObjectID != 3537 {
+		if ref, err := routine.ExpressionRoutineDescriptor(node); err != nil || ref == nil || ref.Address().ObjectID != 3537 {
 			t.Fatal("folding erased original identity", ref, err)
 		}
 		if folded.ResultUsage() != node.ResultUsage() || !reflect.DeepEqual(before, expr.InfoOf(node)) {

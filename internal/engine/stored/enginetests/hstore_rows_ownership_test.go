@@ -11,12 +11,12 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
@@ -90,7 +90,7 @@ func TestHstoreRowsStoredReconstruction(t *testing.T) {
 		if err != nil || !reflect.DeepEqual(mapped, call) {
 			t.Fatal("identity remap changed source", err)
 		}
-		captured, err := exec.ExpressionRoutineDescriptor(call)
+		captured, err := routine.ExpressionRoutineDescriptor(call)
 		if err != nil || captured != call.RoutineReference {
 			t.Fatal("captured declaration changed", err)
 		}
@@ -207,8 +207,8 @@ func TestHstoreRowsStoredRemapOwnership(t *testing.T) {
 		if next.Formal != targetBase || next.Arg.ResultUsage().Type != targetBase || next.Ref != reference(old.Ref) || next.Ref == old.Ref || next.Plan.Kind() != old.Plan.Kind() || next.Info.Occurrence != old.Info.Occurrence || next.Properties() != old.Properties() {
 			t.Fatal("lost destination generation or source provenance")
 		}
-		captured, err := exec.ExpressionRoutineDescriptor(next)
-		if err != nil || captured == old.RoutineReference || captured.Address() != te.Members[member] || !exec.SameRoutineDeclaration(tv.MustProcedure(captured.Address()), captured) {
+		captured, err := routine.ExpressionRoutineDescriptor(next)
+		if err != nil || captured == old.RoutineReference || captured.Address() != te.Members[member] || !routine.SameRoutineDeclaration(tv.MustProcedure(captured.Address()), captured) {
 			t.Fatal("lost remapped captured declaration", err)
 		}
 		if _, _, err := stored.RetagTypes(tv, old, types); err == nil {

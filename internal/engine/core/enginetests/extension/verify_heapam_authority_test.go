@@ -10,11 +10,11 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -126,7 +126,7 @@ func TestVerifyHeapamAuthority(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := mapped.(*plan.ProjectNode).Expressions[0].(plan.InstalledVerifyHeapamExpr)
-	if m.Ref != remap(n.Ref) || !exec.SameRoutineDeclaration(destination.MustProcedure(m.Ref.Address), m.Procedure) || n.Procedure != view.Get(n.Ref.Address) {
+	if m.Ref != remap(n.Ref) || !routine.SameRoutineDeclaration(destination.MustProcedure(m.Ref.Address), m.Procedure) || n.Procedure != view.Get(n.Ref.Address) {
 		t.Fatal("remapped authority", m)
 	}
 	if err := stored.ValidateInstalledVerifyHeapam(m, destination); err != nil {

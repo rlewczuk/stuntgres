@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/proc"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
 )
@@ -104,7 +105,7 @@ func (h *statementHost) invokeImmediateRow(request dml.BeforeRow, timing stored.
 				if !catalog.SupportsDMLTrigger(d) {
 					err = fmt.Errorf("stuntgres: invalid installed trigger function")
 				} else {
-					_, err = exec.ValidateRoutineDescriptor(current.Catalog, current.Roles, d)
+					_, err = routine.ValidateRoutineDescriptor(current.Catalog, current.Roles, d)
 					if err == nil && catalog.NativeDMLTrigger(d) && d.Builtin == nil {
 						err = (stored.ProcedureProvider{}).Validate(current.Catalog, d)
 					}
@@ -185,7 +186,7 @@ func (h *statementHost) invokeImmediateRow(request dml.BeforeRow, timing stored.
 				if !catalog.SupportsDMLTrigger(d) || catalog.NativeDMLTrigger(d) {
 					err = fmt.Errorf("stuntgres: invalid installed trigger function")
 				} else {
-					_, err = exec.ValidateRoutineDescriptor(current.Catalog, current.Roles, d)
+					_, err = routine.ValidateRoutineDescriptor(current.Catalog, current.Roles, d)
 				}
 			}
 		}

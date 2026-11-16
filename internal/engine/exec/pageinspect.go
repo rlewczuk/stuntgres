@@ -5,6 +5,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -27,7 +28,7 @@ func (c *Context) pageinspectArguments(n plan.InstalledPageinspectExpr) (input p
 	if n.Procedure == nil || n.CallRoutineReference() != n.Procedure || n.Ref.Address != n.Procedure.Address() || !preparation.StoredReferenceValid(view, c.RoutineConsumer, n.Ref) {
 		return input, fmt.Errorf("stuntgres: invalid installed pageinspect reference")
 	}
-	current, err := ValidateStoredRoutineDescriptor(view, n.Procedure)
+	current, err := routine.ValidateStoredRoutineDescriptor(view, n.Procedure)
 	if err != nil {
 		return input, err
 	}
@@ -84,7 +85,7 @@ func (c *Context) finishPageinspectInput(n plan.InstalledPageinspectExpr, input 
 	if err = CheckRecipeRoutineDescriptor(c, auth, dependencies, n.Procedure); err != nil {
 		return err
 	}
-	current, err := ValidateRoutineDescriptor(auth.Catalog, auth.Roles, n.Procedure)
+	current, err := routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, n.Procedure)
 	if err != nil {
 		return err
 	}

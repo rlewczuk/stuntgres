@@ -9,6 +9,8 @@ import (
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
 	"testing"
+
+	"stuntgres/internal/engine/routine"
 )
 
 func TestStatsSnapshotExpressionAuthority(t *testing.T) {
@@ -22,7 +24,7 @@ func TestStatsSnapshotExpressionAuthority(t *testing.T) {
 	}{{"pg_stat_get_snapshot_timestamp", 3788, sqltype.Timestamptz, false, true, expr.Stable}, {"pg_stat_clear_snapshot", 2230, sqltype.Void, true, false, expr.Volatile}} {
 		node, _, evaluation := strictNullUnitBind(t, e, op, scope, tc.name+"()")
 		n := node.(functions.StatsSnapshot)
-		declaration, err := exec.ExpressionRoutineDescriptor(n)
+		declaration, err := routine.ExpressionRoutineDescriptor(n)
 		if err != nil || declaration == nil || uint32(declaration.Address().ObjectID) != tc.oid || declaration.Strict != tc.strict || declaration.Volatility != tc.volatility || declaration.ReturnsSet() || n.ResultUsage().Type.ID() != tc.id {
 			t.Fatal("routine declaration", declaration, err)
 		}

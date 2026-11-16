@@ -17,6 +17,7 @@ import (
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
@@ -43,7 +44,7 @@ func TestLargeObjectSeekCall(t *testing.T) {
 		} {
 			node, _, ctx := strictNullUnitBind(t, e, op, scope, tc.text)
 			n := node.(functions.LargeObjectCall)
-			d, err := exec.ExpressionRoutineDescriptor(n)
+			d, err := routine.ExpressionRoutineDescriptor(n)
 			if err != nil || d == nil || d.Address().ObjectID != tc.oid || !d.Strict || d.Volatility != expr.Volatile || d.Builtin.Parallel != 'u' {
 				t.Fatal("seek provider identity", d, err)
 			}
@@ -408,13 +409,13 @@ func seekRecipeOwnership(t *testing.T) {
 				t.Fatal("Describe lost actual analysis authority")
 			}
 			address := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: tc.oid}
-			routine := analysis.FoldCallables[address]
-			if routine == nil || routine.Address() != address {
+			procedure := analysis.FoldCallables[address]
+			if procedure == nil || procedure.Address() != address {
 				t.Fatal("Describe lost selected callable")
 			}
 			foundDependency := false
 			for _, dependency := range analysis.Dependencies {
-				if dependency.Ref == e.Catalog.Domain.Ref(view.Epoch(), address) && dependency.Revision == routine.Revision() {
+				if dependency.Ref == e.Catalog.Domain.Ref(view.Epoch(), address) && dependency.Revision == procedure.Revision() {
 					foundDependency = true
 				}
 			}
@@ -436,11 +437,11 @@ func seekRecipeOwnership(t *testing.T) {
 			if !ok || node.Name != tc.name || node.PlanningFold() != expr.FoldNever {
 				t.Fatal("volatile call folded")
 			}
-			declaration, err := exec.ExpressionRoutineDescriptor(node)
-			if err != nil || declaration != routine {
+			declaration, err := routine.ExpressionRoutineDescriptor(node)
+			if err != nil || declaration != procedure {
 				t.Fatal("Bind changed described provider identity", declaration, err)
 			}
-			if _, err := exec.ValidateStoredRoutineDescriptor(e.CatalogRead(), declaration); err != nil {
+			if _, err := routine.ValidateStoredRoutineDescriptor(e.CatalogRead(), declaration); err != nil {
 				t.Fatal(err)
 			}
 			if len(accepted.Dependencies) == 0 {
@@ -467,7 +468,7 @@ func seekRecipeOwnership(t *testing.T) {
 			if !ok || provider.Volatility != expr.Immutable {
 				t.Fatal("child provider", child.Callable)
 			}
-			if _, err := exec.ValidateStoredRoutineDescriptor(e.CatalogRead(), provider); err != nil {
+			if _, err := routine.ValidateStoredRoutineDescriptor(e.CatalogRead(), provider); err != nil {
 				t.Fatal(err)
 			}
 			found := false

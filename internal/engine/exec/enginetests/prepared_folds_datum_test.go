@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -55,7 +56,7 @@ func sameLiteralFold(a, b exec.FoldConstant) bool {
 	if !callable {
 		left, lok := a.Callable.(*catalog.Procedure)
 		right, rok := b.Callable.(*catalog.Procedure)
-		callable = lok && rok && exec.SameRoutineDeclaration(left, right)
+		callable = lok && rok && routine.SameRoutineDeclaration(left, right)
 	}
 	if a.Offset != b.Offset || a.Occurrence != b.Occurrence || a.Source != b.Source || a.Origin != b.Origin || a.Frame != b.Frame || a.Provider != b.Provider || !callable || a.Operator != b.Operator || a.Result != b.Result || !sqltype.SameDatum(a.Value, b.Value) || !a.Coercion.Equal(b.Coercion) || len(a.Inputs) != len(b.Inputs) {
 		return false
@@ -78,8 +79,8 @@ func sameLiteralFold(a, b exec.FoldConstant) bool {
 func TestPreparedFoldDatumIdentity(t *testing.T) {
 	e := engine.New()
 	for _, tc := range []struct {
-		name string
-		id sqltype.ID
+		name  string
+		id    sqltype.ID
 		words []uint64
 	}{
 		{"float4", sqltype.Float4, []uint64{0x7fc00001, 0x7fc00002, 0x7f800001, 0xffc00001, 0, 0x80000000}},
@@ -165,7 +166,7 @@ func TestPreparedFoldDatumInputBoundaries(t *testing.T) {
 	usage := d.Usage()
 	base := exec.FoldConstant{Result: usage, Value: sqltype.Null(d)}
 	cases := []struct {
-		name string
+		name  string
 		input exec.FoldInput
 	}{
 		{"absent", exec.FoldInput{}},
@@ -204,4 +205,3 @@ func TestPreparedFoldDatumInputBoundaries(t *testing.T) {
 		t.Error("invalid literal inherited accepted datum identity")
 	}
 }
-

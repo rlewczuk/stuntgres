@@ -14,6 +14,8 @@ import (
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 	"testing"
+
+	"stuntgres/internal/engine/routine"
 )
 
 func jsonpathTZUnitOrdinary(node expr.Expr) expr.Expr {
@@ -66,7 +68,7 @@ func TestJSONBPathQueryTZIdentity(t *testing.T) {
 			if call.Properties().Volatility != expr.Stable || exec.PlannedVolatility(call) != expr.Stable || stored.PlannedIntrinsicVolatility(call) != expr.Stable || call.ResultUsage().Type.ID() != tc.result || exec.SourceReturnsSet(call) != tc.set {
 				t.Fatal("stable typed provider", call)
 			}
-			captured, err := exec.ExpressionRoutineDescriptor(call)
+			captured, err := routine.ExpressionRoutineDescriptor(call)
 			if err != nil || captured == nil || captured.Builtin == nil {
 				t.Fatal(captured, err)
 			}
@@ -133,7 +135,7 @@ func TestJSONBPathQueryTZIdentity(t *testing.T) {
 				if err != nil || spec.Form != expr.FormCall || spec.Name != tc.name {
 					t.Fatal("exact provider rendering", spec, err)
 				}
-				retained, err := exec.ExpressionRoutineDescriptor(next)
+				retained, err := routine.ExpressionRoutineDescriptor(next)
 				if err != nil || retained != captured {
 					t.Fatal("reconstruction changed captured authority", retained, err)
 				}

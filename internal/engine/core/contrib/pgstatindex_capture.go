@@ -5,7 +5,6 @@ import (
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
@@ -15,6 +14,7 @@ import (
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/sqltype"
 
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqlstate"
 )
 
@@ -185,7 +185,7 @@ func pgstattupleStatsAuthority[A Authority](auth A, n plan.InstalledPgstattupleS
 		return ids.ErrCatalogReplaced
 	}
 	current, ok := view.Catalog.Procedure(n.Ref.Address)
-	if !ok || !exec.SameRoutineDeclaration(current, n.Procedure) {
+	if !ok || !routine.SameRoutineDeclaration(current, n.Procedure) {
 		return ids.ErrCatalogReplaced
 	}
 	if err := extension.ValidatePgstattupleIdentity(view.Catalog, current, n.Ref); err != nil {

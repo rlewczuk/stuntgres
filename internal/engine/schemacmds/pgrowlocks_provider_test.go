@@ -10,11 +10,11 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/schemacmds"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
@@ -160,7 +160,7 @@ func TestPgrowlocksProviderIdentity(t *testing.T) {
 	}
 	mapped := remapped.(*plan.ProjectNode).Expressions[0]
 	m := mapped.(plan.InstalledPgrowlocksExpr)
-	if m.Ref != remap(n.Ref) || !exec.SameRoutineDeclaration(destination.MustProcedure(m.Ref.Address), m.Procedure) || m.Procedure.Revision() != n.Procedure.Revision() || n.Procedure != view.Get(n.Ref.Address) {
+	if m.Ref != remap(n.Ref) || !routine.SameRoutineDeclaration(destination.MustProcedure(m.Ref.Address), m.Procedure) || m.Procedure.Revision() != n.Procedure.Revision() || n.Procedure != view.Get(n.Ref.Address) {
 		t.Fatal("remapped installed authority", m)
 	}
 	text, err := (stored.Deparser{Catalog: destination}).SQL(context.Background(), m, stored.DeparseParent{})

@@ -5,15 +5,15 @@ import (
 	"strconv"
 	"strings"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
 func ValidateInstalledEarth(n plan.InstalledEarthExpr, view catalog.Read) error {
-	captured, err := exec.ExpressionRoutineDescriptor(n)
+	captured, err := routine.ExpressionRoutineDescriptor(n)
 	if err != nil {
 		return err
 	}

@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/proc"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -16,7 +17,7 @@ import (
 // outer gate. The one expanded NULL-center route is caller-owned, not an entry
 // into the STRICT earth_box wrapper. No evaluator survives this invocation.
 func (c *Context) EarthCoordinateBody(n functions.EarthCoordinate, args []sqltype.Value, expanded bool) (sqltype.Value, error) {
-	outer, err := ExpressionRoutineDescriptor(n)
+	outer, err := routine.ExpressionRoutineDescriptor(n)
 	if err != nil {
 		return sqltype.Value{}, err
 	}
@@ -441,7 +442,7 @@ func nativeDeclarationStatementContext(c *Context, outer *catalog.Procedure, err
 	if failure != nil {
 		return failure
 	}
-	current, failure := ValidateStoredRoutineDescriptor(auth.Catalog, outer)
+	current, failure := routine.ValidateStoredRoutineDescriptor(auth.Catalog, outer)
 	if failure != nil {
 		return failure
 	}

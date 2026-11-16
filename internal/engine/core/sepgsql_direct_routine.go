@@ -3,8 +3,8 @@ package core
 import (
 	"fmt"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -29,7 +29,7 @@ func (h *statementHost) EnterDirectRoutine(original *catalog.Procedure, ref ids.
 		} else {
 			var ok bool
 			current, ok = auth.Catalog.Procedure(ref.Address)
-			if !ok || !exec.SameRoutineDeclaration(current, original) {
+			if !ok || !routine.SameRoutineDeclaration(current, original) {
 				err = fmt.Errorf("stuntgres: stale direct routine callback")
 			}
 		}

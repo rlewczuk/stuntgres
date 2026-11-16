@@ -17,6 +17,7 @@ import (
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -253,7 +254,7 @@ func TestIntaggIdentityRemap(t *testing.T) {
 		t.Fatal(err)
 	}
 	remapped := mapped.(*plan.AggregateNode).Calls[0]
-	if !exec.SameRoutineDeclaration(next.MustProcedure(mapping[call.Ref.Address]), remapped.Procedure) || remapped.Procedure.Revision() != call.Procedure.Revision() || remapped.Ref != ref(call.Ref) || remapped.Provider == call.Provider {
+	if !routine.SameRoutineDeclaration(next.MustProcedure(mapping[call.Ref.Address]), remapped.Procedure) || remapped.Procedure.Revision() != call.Procedure.Revision() || remapped.Ref != ref(call.Ref) || remapped.Provider == call.Provider {
 		t.Fatal("aggregate remap authority", remapped)
 	}
 	enumRoot := &plan.ProjectNode{QuerySchema: plan.QuerySchema{{Usage: enum.ResultUsage()}}, Child: &plan.ValuesNode{}, Expressions: []expr.Expr{enum}}
@@ -262,7 +263,7 @@ func TestIntaggIdentityRemap(t *testing.T) {
 		t.Fatal(err)
 	}
 	n := enumQuery.(*plan.ProjectNode).Expressions[0].(plan.UnnestExpr)
-	if n.Ref != ref(enum.Ref) || !exec.SameRoutineDeclaration(next.MustProcedure(n.Ref.Address), n.Procedure) || n.Procedure.Revision() != enum.Procedure.Revision() {
+	if n.Ref != ref(enum.Ref) || !routine.SameRoutineDeclaration(next.MustProcedure(n.Ref.Address), n.Procedure) || n.Procedure.Revision() != enum.Procedure.Revision() {
 		t.Fatal("enum remap authority", n.Ref)
 	}
 	text, err := (stored.Deparser{Catalog: view}).SQL(context.Background(), n, stored.DeparseParent{})

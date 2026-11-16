@@ -18,6 +18,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/role"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
@@ -78,7 +79,7 @@ func TestRandomBinderRetainsStrictNullChildren(t *testing.T) {
 			if tc.expression == "random(NULL::integer,1/v)" && !call.Properties().RowDependent {
 				t.Fatal("binding discarded row dependence")
 			}
-			captured, err := exec.ExpressionRoutineDescriptor(call)
+			captured, err := routine.ExpressionRoutineDescriptor(call)
 			address := ids.ObjectAddress{ids.ProcedureClassID, tc.oid, 0}
 			if err != nil || captured == nil || captured.Address() != address || string(captured.Signature) != tc.signature || captured.Builtin == nil || !captured.Strict || captured.Volatility != expr.Volatile {
 				t.Fatal("full selected strict volatile declaration", captured, err)
@@ -203,7 +204,7 @@ func TestRandomStrictNullPlanning(t *testing.T) {
 		if !ok || !literal.Value.IsNull() || literal.Info != (expr.Info{Usage: node.ResultUsage(), Pos: node.SourcePosition()}) {
 			t.Fatal("expected bare typed NULL with only usage/position", planned)
 		}
-		if descriptor, err := exec.ExpressionRoutineDescriptor(planned); err != nil || descriptor != nil {
+		if descriptor, err := routine.ExpressionRoutineDescriptor(planned); err != nil || descriptor != nil {
 			t.Fatal("erased invocation retained a callable carrier", descriptor, err)
 		}
 		if !reflect.DeepEqual(before, binder.Dependencies) || node.Properties().Volatility != expr.Volatile {
@@ -265,7 +266,7 @@ func TestRandomStrictNullOriginalManifest(t *testing.T) {
 	before := call
 	before.Args = append([]expr.Expr(nil), call.Args...)
 	original := append([]catalog.ExpressionDependency(nil), binder.Dependencies...)
-	captured, err := exec.ExpressionRoutineDescriptor(node)
+	captured, err := routine.ExpressionRoutineDescriptor(node)
 	if err != nil || captured == nil {
 		t.Fatal("missing original Random declaration", err)
 	}

@@ -7,7 +7,6 @@ import (
 
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
@@ -101,7 +100,7 @@ func TestRoutinePayloadUsageRemap(t *testing.T) {
 				t.Fatal(err)
 			}
 			published, _ := read.Procedure(current.Address())
-			if captured.Revision() != 2 || published.Revision() != 7 || !exec.SameRoutineDeclaration(published, captured) || captured.SQL != published.SQL || captured.SQLBody != published.SQLBody || captured.SQLDefaults != published.SQLDefaults {
+			if captured.Revision() != 2 || published.Revision() != 7 || !routine.SameRoutineDeclaration(published, captured) || captured.SQL != published.SQL || captured.SQLBody != published.SQLBody || captured.SQLDefaults != published.SQLDefaults {
 				t.Fatal("current and historical declarations lost original shared payload authority")
 			}
 			wantLeaf := leaf

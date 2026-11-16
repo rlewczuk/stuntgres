@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
@@ -144,7 +143,7 @@ func compatibleTemporaryPolicyBuiltin(current catalog.Read, next *catalog.State,
 	switch old := current.Get(address).(type) {
 	case *catalog.Procedure:
 		replacement, ok := next.Get(address).(*catalog.Procedure)
-		return ok && exec.SameRoutineDeclaration(replacement, old) && (stored.ProcedureProvider{}).Validate(current, old) == nil && (stored.ProcedureProvider{}).Validate(candidate, replacement) == nil
+		return ok && routine.SameRoutineDeclaration(replacement, old) && (stored.ProcedureProvider{}).Validate(current, old) == nil && (stored.ProcedureProvider{}).Validate(candidate, replacement) == nil
 	case *catalog.Operator:
 		replacement, ok := next.Get(address).(*catalog.Operator)
 		return ok && *replacement == *old && (routine.OperatorProvider{}).Validate(current, old) == nil && (routine.OperatorProvider{}).Validate(candidate, replacement) == nil

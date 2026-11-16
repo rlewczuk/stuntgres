@@ -2,9 +2,9 @@ package stored
 
 import (
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/sequence"
 	"stuntgres/internal/sqltype"
 )
@@ -134,7 +134,7 @@ func ViewReferenceValid(view catalog.Read, consumer *catalog.Relation, ref ids.O
 		}
 		return ok && old.Address() == address && old.Revision() != 0 &&
 			old.Owner.ID() != 0 && old.Owner == view.CatalogOwner().Principals.Principal(old.Owner.ID()) &&
-			exec.SameRoutineDeclaration(actual, old)
+			routine.SameRoutineDeclaration(actual, old)
 	}
 	return false
 }

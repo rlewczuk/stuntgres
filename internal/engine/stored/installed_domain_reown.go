@@ -4,10 +4,10 @@ import (
 	"fmt"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -31,7 +31,7 @@ func installedDomainCheckRecipes(d *catalog.Type) bool {
 func validateInstalledDomainCheckSource(view catalog.Read, domain *catalog.Type) error {
 	var source ids.ObjectRef
 	for _, check := range domain.DomainChecks {
-		captured, err := exec.ExpressionRoutineDescriptor(check.Expression)
+		captured, err := routine.ExpressionRoutineDescriptor(check.Expression)
 		if err != nil || captured == nil || len(check.Dependencies) == 0 {
 			return fmt.Errorf("stuntgres: missing installed CHECK source capture")
 		}

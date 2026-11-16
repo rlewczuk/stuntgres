@@ -169,7 +169,7 @@ func TestTriggerCorePersistence(t *testing.T) {
 		if original == nil {
 			return nil, nil
 		}
-		return exec.ValidateStoredRoutineDescriptor(cloneRead, original)
+		return routine.ValidateStoredRoutineDescriptor(cloneRead, original)
 	})
 	cloned, err := stored.CloneTrigger(cloneRead, mappedDefinition, mapped, &child, 9500020, 0, cloneProcedure)
 	if err != nil {

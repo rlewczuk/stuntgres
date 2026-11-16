@@ -8,8 +8,8 @@ import (
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
@@ -58,7 +58,7 @@ func TestRIRoutinePublicationCurrentAuthority(t *testing.T) {
 				child := e.CatalogRead().MustRelation(childRef.Address)
 				original := child.ColumnMeta.Defaults[child.Attributes[1]]
 				manifest := append([]ids.ObjectRef(nil), original.Dependencies...)
-				routine, err := exec.ExpressionRoutineDescriptor(original.Expression)
+				routine, err := routine.ExpressionRoutineDescriptor(original.Expression)
 				if err != nil || routine == nil || routine.Name() != "json_array_length" || routine.Revision() == 0 {
 					t.Fatal("missing actual immutable DEFAULT routine", routine, err)
 				}

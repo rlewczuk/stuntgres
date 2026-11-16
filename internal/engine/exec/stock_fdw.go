@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
@@ -24,7 +25,7 @@ func (c *Context) EvalStockFDW(n plan.StockFDWExpr) (sqltype.Value, error) {
 	if !preparation.StoredReferenceValid(view, c.RoutineConsumer, n.Ref) {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid installed stock FDW reference")
 	}
-	current, err := ValidateStoredRoutineDescriptor(view, captured)
+	current, err := routine.ValidateStoredRoutineDescriptor(view, captured)
 	if err != nil {
 		return sqltype.Value{}, err
 	}
@@ -43,7 +44,7 @@ func (c *Context) EvalStockFDW(n plan.StockFDWExpr) (sqltype.Value, error) {
 	if err := CheckRecipeRoutineDescriptor(c, auth, dependencies, captured); err != nil {
 		return sqltype.Value{}, err
 	}
-	current, err = ValidateRoutineDescriptor(auth.Catalog, auth.Roles, captured)
+	current, err = routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, captured)
 	if err != nil {
 		return sqltype.Value{}, err
 	}

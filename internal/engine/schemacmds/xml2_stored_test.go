@@ -10,11 +10,11 @@ import (
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -205,13 +205,13 @@ func xml2StoredIdentity(t *testing.T, sql string, slot int) {
 		t.Fatal("authentic destination remap", err)
 	}
 	mapped := query.(*plan.ValuesNode).Rows[0][0].(plan.InstalledXML2Expr)
-	if mapped.Ref.Address != imported.Members[slot] || mapped.Ref.Domain() != destination.Domain() || mapped.Ref.Epoch != destination.Epoch() || mapped.Name != n.Name || mapped.Operation != n.Operation || len(mapped.Args) != len(n.Args) || mapped.Usage != destinationResult.Usage() || mapped.Procedure == n.Procedure || mapped.RoutineReference != mapped.Procedure || !exec.SameRoutineDeclaration(destination.MustProcedure(imported.Members[slot]), mapped.Procedure) || !analyze.ValidInstalledXML2Shape(mapped) {
+	if mapped.Ref.Address != imported.Members[slot] || mapped.Ref.Domain() != destination.Domain() || mapped.Ref.Epoch != destination.Epoch() || mapped.Name != n.Name || mapped.Operation != n.Operation || len(mapped.Args) != len(n.Args) || mapped.Usage != destinationResult.Usage() || mapped.Procedure == n.Procedure || mapped.RoutineReference != mapped.Procedure || !routine.SameRoutineDeclaration(destination.MustProcedure(imported.Members[slot]), mapped.Procedure) || !analyze.ValidInstalledXML2Shape(mapped) {
 		t.Fatal("remap lost exact provider/ref/type generation", mapped)
 	}
 	if err := stored.ValidateInstalledXML2(mapped, destination); err != nil {
 		t.Fatal(err)
 	}
-	if n.Kernel != nil && (mapped.Kernel == nil || mapped.Kernel == n.Kernel || mapped.Kernel.Address() != mapping[n.Kernel.Address()] || !exec.SameRoutineDeclaration(destination.MustProcedure(mapped.Kernel.Address()), mapped.Kernel)) {
+	if n.Kernel != nil && (mapped.Kernel == nil || mapped.Kernel == n.Kernel || mapped.Kernel.Address() != mapping[n.Kernel.Address()] || !routine.SameRoutineDeclaration(destination.MustProcedure(mapped.Kernel.Address()), mapped.Kernel)) {
 		t.Fatal("remap lost original inner declaration carrier", mapped.Kernel)
 	}
 	if err := stored.ValidateInstalledXML2(n, destination); err == nil {

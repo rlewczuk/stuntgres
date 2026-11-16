@@ -18,6 +18,7 @@ import (
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
@@ -236,7 +237,7 @@ func TestMetaphoneRemap(t *testing.T) {
 	relocated := next.MustRelation(address)
 	for _, node := range []expr.Expr{relocated.ColumnMeta.Defaults[1].Expression, relocated.ColumnMeta.Generations[2].Expression, relocated.ColumnMeta.Generations[2].Planned} {
 		n := node.(plan.InstalledMetaphoneExpr)
-		if n.Ref.Address != mapping[call.Ref.Address] || n.Ref.Epoch != next.Epoch() || !exec.SameRoutineDeclaration(next.MustProcedure(n.Ref.Address), n.Procedure) || n.Procedure.Revision() != call.Procedure.Revision() {
+		if n.Ref.Address != mapping[call.Ref.Address] || n.Ref.Epoch != next.Epoch() || !routine.SameRoutineDeclaration(next.MustProcedure(n.Ref.Address), n.Procedure) || n.Procedure.Revision() != call.Procedure.Revision() {
 			t.Fatal("stale remapped authority", n.Ref)
 		}
 		if err := stored.ValidateInstalledMetaphone(n, view); err != nil {

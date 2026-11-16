@@ -16,6 +16,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -82,7 +83,7 @@ func TestTypeDescribePreparedOwnership(t *testing.T) {
 			{"SELECT pg_catalog.format_type(23,VARIADIC NULL::integer)", 1081},
 		} {
 			node := bind(tc.query)
-			declaration, err := exec.ExpressionRoutineDescriptor(node)
+			declaration, err := routine.ExpressionRoutineDescriptor(node)
 			if err != nil || declaration == nil || declaration.Address().ObjectID != tc.oid {
 				t.Fatal("fixed VARIADIC lost genuine selected provider", tc.oid, err)
 			}
@@ -142,7 +143,7 @@ func TestTypeDescribePreparedOwnership(t *testing.T) {
 			t.Fatal("missing accepted private graph")
 		}
 		for i, node := range binding.Resource.Root.Expressions {
-			declaration, err := exec.ExpressionRoutineDescriptor(node)
+			declaration, err := routine.ExpressionRoutineDescriptor(node)
 			want := []ids.OID{1619, 1081, 6315, 1619, 1619, 1619, 6315, 1081, 1619, 1619}[i]
 			if err != nil || declaration == nil || declaration.Address().ObjectID != want || node.Properties().Volatility != expr.Stable {
 				t.Fatal("selected provider authority/properties lost", i, err)

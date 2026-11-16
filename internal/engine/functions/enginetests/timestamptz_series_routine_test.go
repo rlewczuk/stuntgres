@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
 )
@@ -33,7 +34,7 @@ func TestTimestamptzSeriesRoutineAuthority(t *testing.T) {
 	} {
 		node, binder, evaluation := strictNullUnitBind(t, e, op, scope, tc.expression)
 		s := node.(plan.SeriesExpr)
-		captured, err := exec.ExpressionRoutineDescriptor(node)
+		captured, err := routine.ExpressionRoutineDescriptor(node)
 		if err != nil || captured == nil || captured.Builtin == nil {
 			t.Fatal(captured, err)
 		}
@@ -119,7 +120,7 @@ func TestTimestamptzSeriesRoutineAuthority(t *testing.T) {
 			t.Fatal(err)
 		}
 		rebound, _, reboundEvaluation := strictNullUnitBind(t, e, op, scope, text)
-		reboundDescriptor, err := exec.ExpressionRoutineDescriptor(rebound)
+		reboundDescriptor, err := routine.ExpressionRoutineDescriptor(rebound)
 		if err != nil || reboundDescriptor != captured || len(rebound.(plan.SeriesExpr).Args) != tc.arity {
 			t.Fatal("deparse identity/arity", reboundDescriptor, err)
 		}

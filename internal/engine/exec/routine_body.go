@@ -33,7 +33,7 @@ func (c *Context) consumeNativeAggregateSource(reference expr.RoutineReference, 
 	if source.self != c || source.owner != c.RoutineInitialization ||
 		source.read.CatalogOwner() != read.CatalogOwner() || source.read.Domain() != read.Domain() || source.read.Epoch() != read.Epoch() || source.read.State() != read.State() ||
 		source.aggregate == nil || source.support == nil || !valid || declaration == nil ||
-		declaration != source.support && !SameRoutineDeclaration(declaration, source.support) ||
+		declaration != source.support && !routine.SameRoutineDeclaration(declaration, source.support) ||
 		source.reference != reference || source.recipe != recipe ||
 		source.occurrence != inputs.Occurrence || source.source != inputs.Source || source.purpose != catalog.AggregateSupportDependency ||
 		inputs.AggregateOwner != nil && inputs.AggregateOwner != source.aggregate {
@@ -261,7 +261,7 @@ func (c *Context) enterNativeRoutine(entry *nativeRoutineEntry, retained *Contex
 // Original source descriptors and receipt keys remain unchanged.
 func bodyInitializationError(c *Context, outer *catalog.Procedure, failure error) error {
 	if auth, _, err := RoutineInvocationAuthority(c); err == nil && auth.Live() {
-		if current, err := ValidateStoredRoutineDescriptor(auth.Catalog, outer); err == nil {
+		if current, err := routine.ValidateStoredRoutineDescriptor(auth.Catalog, outer); err == nil {
 			outer = current
 		}
 	}

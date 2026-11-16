@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -38,7 +39,7 @@ func RefreshStoredScalarRoutine(source, target catalog.Read, before, after *cata
 		// carriers. Ordinary remap and declaration comparison stay strict.
 		expected := *before
 		expected.Configuration = after.Configuration
-		if before.Configuration == after.Configuration || !exec.SameRoutineDeclaration(after, &expected) {
+		if before.Configuration == after.Configuration || !routine.SameRoutineDeclaration(after, &expected) {
 			return nil, fmt.Errorf("stuntgres: invalid XML2 configuration publication")
 		}
 	} else if before.RoutineDefinition() == nil || after.RoutineDefinition() == nil {
@@ -172,7 +173,7 @@ func (r *scalarRoutineRefresh) expression(node expr.Expr, refs []ids.ObjectRef, 
 		if invalid != nil {
 			return
 		}
-		if selected && !exec.SameRoutineDeclaration(r.before, captured) {
+		if selected && !routine.SameRoutineDeclaration(r.before, captured) {
 			invalid = ids.ErrCatalogReplaced
 			return
 		}
@@ -226,7 +227,7 @@ func (r *scalarRoutineRefresh) expression(node expr.Expr, refs []ids.ObjectRef, 
 			if a == nil || b == nil {
 				return a == b
 			}
-			return a.Revision() != 0 && a.Revision() == b.Revision() && exec.SameRoutineDeclaration(a, b)
+			return a.Revision() != 0 && a.Revision() == b.Revision() && routine.SameRoutineDeclaration(a, b)
 		}
 		var originals map[occurrence]capture
 		plan.WalkExpression(indexDefinition, func(node expr.Expr) {
@@ -274,10 +275,10 @@ func (r *scalarRoutineRefresh) expression(node expr.Expr, refs []ids.ObjectRef, 
 	}
 	identity := func(t *sqltype.Descriptor) *sqltype.Descriptor { return t }
 	original := func(p *catalog.Procedure) (*catalog.Procedure, error) {
-		if _, err := exec.ValidateStoredRoutineDescriptor(r.source, p); err != nil {
+		if _, err := routine.ValidateStoredRoutineDescriptor(r.source, p); err != nil {
 			return nil, err
 		}
-		if _, err := exec.ValidateStoredRoutineDescriptor(r.target, p); err != nil {
+		if _, err := routine.ValidateStoredRoutineDescriptor(r.target, p); err != nil {
 			return nil, err
 		}
 		return p, nil
@@ -337,7 +338,7 @@ func (r *scalarRoutineRefresh) expression(node expr.Expr, refs []ids.ObjectRef, 
 		if _, err := currentRoutineCall(r.source, call); err != nil {
 			return nil, false, err
 		}
-		if !exec.SameRoutineDeclaration(r.before, call.Procedure) || !call.Signature.ValidFor(r.after.RoutineDefinition()) {
+		if !routine.SameRoutineDeclaration(r.before, call.Procedure) || !call.Signature.ValidFor(r.after.RoutineDefinition()) {
 			return nil, false, ids.ErrCatalogReplaced
 		}
 		var args []expr.Expr
@@ -385,16 +386,16 @@ func (r *scalarRoutineRefresh) xml2View(original *View) (*View, error) {
 		return nil, err
 	}
 	procedure := func(captured *catalog.Procedure) (*catalog.Procedure, error) {
-		if _, err := exec.ValidateStoredRoutineDescriptor(r.source, captured); err != nil {
+		if _, err := routine.ValidateStoredRoutineDescriptor(r.source, captured); err != nil {
 			return nil, err
 		}
 		if captured.Address() == r.before.Address() {
-			if !exec.SameRoutineDeclaration(r.before, captured) {
+			if !routine.SameRoutineDeclaration(r.before, captured) {
 				return nil, ids.ErrCatalogReplaced
 			}
 			return r.after, nil
 		}
-		if _, err := exec.ValidateStoredRoutineDescriptor(r.target, captured); err != nil {
+		if _, err := routine.ValidateStoredRoutineDescriptor(r.target, captured); err != nil {
 			return nil, err
 		}
 		return captured, nil

@@ -14,6 +14,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
@@ -34,7 +35,7 @@ func TestLargeObjectDescriptorCall(t *testing.T) {
 	} {
 		node, _, evaluation := strictNullUnitBind(t, e, op, scope, tc.call)
 		n := node.(functions.LargeObjectCall)
-		d, err := exec.ExpressionRoutineDescriptor(n)
+		d, err := routine.ExpressionRoutineDescriptor(n)
 		if err != nil || d == nil || d.Address().ObjectID != tc.oid || !d.Strict || d.Volatility != expr.Volatile || d.Builtin.Parallel != 'u' {
 			t.Fatal("descriptor provider identity", d, err)
 		}
@@ -219,7 +220,7 @@ func TestLargeObjectTruncateCall(t *testing.T) {
 		} {
 			node, _, evaluation := strictNullUnitBind(t, e, op, scope, tc.name+"(NULL,-1)")
 			n := node.(functions.LargeObjectCall)
-			declaration, err := exec.ExpressionRoutineDescriptor(n)
+			declaration, err := routine.ExpressionRoutineDescriptor(n)
 			if err != nil || declaration == nil || declaration.Address().ObjectID != tc.oid || !declaration.Strict || declaration.Volatility != expr.Volatile || declaration.Builtin.Parallel != 'u' {
 				t.Fatal("truncate identity", declaration, err)
 			}
@@ -454,11 +455,11 @@ func truncateRecipeOwnership(t *testing.T) {
 			if !ok || node.Name != tc.name || node.PlanningFold() != expr.FoldNever {
 				t.Fatal("truncate folded or replaced")
 			}
-			declaration, err := exec.ExpressionRoutineDescriptor(node)
+			declaration, err := routine.ExpressionRoutineDescriptor(node)
 			if err != nil || declaration == nil || declaration.Address().ObjectID != tc.oid {
 				t.Fatal("provider incarnation lost", err)
 			}
-			if _, err := exec.ValidateStoredRoutineDescriptor(e.CatalogRead(), declaration); err != nil {
+			if _, err := routine.ValidateStoredRoutineDescriptor(e.CatalogRead(), declaration); err != nil {
 				t.Fatal(err)
 			}
 			if len(accepted.Dependencies) == 0 {
@@ -482,7 +483,7 @@ func truncateRecipeOwnership(t *testing.T) {
 			if !ok || provider.Volatility != expr.Immutable {
 				t.Fatal("child lost immutable provider")
 			}
-			if _, err := exec.ValidateStoredRoutineDescriptor(e.CatalogRead(), provider); err != nil {
+			if _, err := routine.ValidateStoredRoutineDescriptor(e.CatalogRead(), provider); err != nil {
 				t.Fatal(err)
 			}
 			found := false

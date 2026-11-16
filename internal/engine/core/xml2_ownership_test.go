@@ -19,6 +19,7 @@ import (
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
@@ -658,10 +659,10 @@ func TestXML2ConfigurationPublication(t *testing.T) {
 				enginetest.Run(t, e, "ALTER FUNCTION "+wrapper.signature+" "+clause)
 				target := e.CatalogRead()
 				after := target.MustProcedure(before.Address())
-				if exec.SameRoutineDeclaration(before, after) {
+				if routine.SameRoutineDeclaration(before, after) {
 					t.Fatal("configuration publication weakened declaration equality")
 				}
-				if _, err := exec.ValidateStoredRoutineDescriptor(target, before); err == nil {
+				if _, err := routine.ValidateStoredRoutineDescriptor(target, before); err == nil {
 					t.Fatal("historical carrier acquired current configuration authority")
 				}
 				if e.Storage.IndexRoots[oldIndex.Address()] != physical || e.Storage.Relations[oldTable.Address()] != rows {

@@ -6,10 +6,10 @@ import (
 	"slices"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 )
 
 // ValidateIndexMetadataExpression validates the frozen structural catalog value,
@@ -52,7 +52,7 @@ func (r ScalarRenderer) indexMetadataRoutine(view catalog.Read, call plan.SQLRou
 	if !exists || current.Signature != captured.Signature || current.RoutineKind != captured.RoutineKind || current.Result != captured.Result || !call.Signature.ValidFor(current.RoutineDefinition()) {
 		return nil, fmt.Errorf("stuntgres: incompatible index metadata routine declaration")
 	}
-	if _, err := exec.ValidateStoredRoutineDescriptor(view, current); err != nil {
+	if _, err := routine.ValidateStoredRoutineDescriptor(view, current); err != nil {
 		return nil, err
 	}
 	r.record(call.Ref)

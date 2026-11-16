@@ -5,9 +5,9 @@ import (
 	"reflect"
 	"testing"
 
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
@@ -27,7 +27,7 @@ func TestTriggerBuiltinsRecipes(t *testing.T) {
 			e, op, scope := strictNullUnitFixture(t)
 			node, _, evaluation := strictNullUnitBind(t, e, op, scope, "pg_catalog."+tc.name+"()")
 			n := node.(functions.TriggerBuiltin)
-			d, err := exec.ExpressionRoutineDescriptor(n)
+			d, err := routine.ExpressionRoutineDescriptor(n)
 			if err != nil || d == nil || uint32(d.Address().ObjectID) != tc.oid || d.Result != 2279 || d.Strict != tc.strict || d.Volatility != expr.Volatile || d.Builtin.Parallel != 's' || d.Cost != 1 || d.Display.Source != tc.source || d.SQL != nil {
 				t.Fatal("real declaration", d, err)
 			}

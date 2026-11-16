@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/proc"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -221,7 +222,7 @@ func (s *StatementScope) fireEventTrigger(event string) error {
 				if d == nil || d.SQL == nil || d.SQL.Invocation != proc.EventTriggerInvocation {
 					failure = fmt.Errorf("stuntgres: invalid installed event function")
 				} else {
-					_, failure = exec.ValidateRoutineDescriptor(current.Catalog, current.Roles, d)
+					_, failure = routine.ValidateRoutineDescriptor(current.Catalog, current.Roles, d)
 				}
 			}
 		}

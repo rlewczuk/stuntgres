@@ -10,7 +10,6 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/functions"
@@ -20,6 +19,8 @@ import (
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
 	"testing"
+
+	"stuntgres/internal/engine/routine"
 )
 
 func hstoreRecordOwnerBinding(t *testing.T, e *core.Engine, s *session.Session) *plan.ProjectNode {
@@ -77,7 +78,7 @@ func TestHstoreRecordStoredAuthority(t *testing.T) {
 	identity := func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }
 	for i, node := range bound.Expressions {
 		call := hstoreRecordOwnerCall(t, node)
-		procedure, err := exec.ExpressionRoutineDescriptor(call)
+		procedure, err := routine.ExpressionRoutineDescriptor(call)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -197,11 +198,11 @@ func TestHstoreRecordStoredRemap(t *testing.T) {
 	project := mapped.(*plan.ProjectNode)
 	for i, node := range project.Expressions {
 		old, next := hstoreRecordOwnerCall(t, bound.Expressions[i]), hstoreRecordOwnerCall(t, node)
-		p, err := exec.ExpressionRoutineDescriptor(next)
+		p, err := routine.ExpressionRoutineDescriptor(next)
 		if err != nil || next.Ref != reference(old.Ref) || next.Ref == old.Ref || next.Hstore != targetBase.SQLType || next.Formals[0] != types(old.Formals[0]) || next.Usage.Type != types(old.Usage.Type) || next.Info.Source != old.Info.Source || next.Info.Occurrence != old.Info.Occurrence || p == old.RoutineReference || p.Revision() != old.RoutineReference.(*catalog.Procedure).Revision() {
 			t.Fatal("remap lost original record provenance", err)
 		}
-		if !exec.SameRoutineDeclaration(tv.MustProcedure(p.Address()), p) {
+		if !routine.SameRoutineDeclaration(tv.MustProcedure(p.Address()), p) {
 			t.Fatal("remapped declared pseudo signature changed")
 		}
 	}

@@ -3,11 +3,11 @@ package core
 import (
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/authorization"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 )
 
 // aggregate takes only the leaf mutex, visits occupied slots, and returns a
@@ -48,7 +48,7 @@ func (h *contribHost) PgBuffercacheAggregate(n plan.InstalledPgBuffercacheAggreg
 		return
 	}
 	current, ok := view.Catalog.Procedure(n.Ref.Address)
-	if !ok || !exec.SameRoutineDeclaration(current, n.Procedure) {
+	if !ok || !routine.SameRoutineDeclaration(current, n.Procedure) {
 		err = ids.ErrCatalogReplaced
 		return
 	}

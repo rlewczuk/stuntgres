@@ -2,8 +2,8 @@ package contrib
 
 import (
 	"fmt"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 )
 
@@ -20,7 +20,7 @@ func ValidatePgrowlocks[A Authority](h Host[A], n plan.InstalledPgrowlocksExpr) 
 		return err
 	}
 	current, ok := auth.Access().Catalog.Procedure(n.Ref.Address)
-	if !ok || n.RoutineReference != n.Procedure || !exec.SameRoutineDeclaration(current, n.Procedure) {
+	if !ok || n.RoutineReference != n.Procedure || !routine.SameRoutineDeclaration(current, n.Procedure) {
 		return fmt.Errorf("stuntgres: stale installed pgrowlocks declaration")
 	}
 	n.Procedure, n.RoutineReference = current, current

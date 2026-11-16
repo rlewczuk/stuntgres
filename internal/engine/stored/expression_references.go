@@ -5,12 +5,12 @@ import (
 	"fmt"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/regobj"
+	"stuntgres/internal/engine/routine"
 )
 
 // A collection is one PostgreSQL dependency-recording pass. Whole-relation
@@ -74,7 +74,7 @@ func (r *DependRefs) Expression(node expr.Expr) {
 		plan.ExpressionChildren(selected.Provider, r.Expression)
 		return
 	}
-	procedure, err := exec.ExpressionRoutineDescriptor(node)
+	procedure, err := routine.ExpressionRoutineDescriptor(node)
 	if err != nil {
 		r.Err = err
 		return

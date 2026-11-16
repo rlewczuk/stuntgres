@@ -8,11 +8,11 @@ import (
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
@@ -42,7 +42,7 @@ func TestAutoincDirectRecipe(t *testing.T) {
 	if !ok {
 		t.Fatalf("installed carrier lost: %T", node)
 	}
-	d, err := exec.ExpressionRoutineDescriptor(n)
+	d, err := routine.ExpressionRoutineDescriptor(n)
 	if err != nil || d != n.Procedure || extension.AutoincProviderOf(d) != extension.StockAutoinc || d.Result != 2279 || d.Strict || d.Volatility != expr.Volatile {
 		t.Fatal("selected declaration", d, err)
 	}

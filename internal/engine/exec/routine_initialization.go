@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -364,7 +365,7 @@ func beginNativeBodyInitialization(c *Context, outer *catalog.Procedure, info ex
 		if aggregateParent != nil {
 			if phase != NativeBodyInitialization || aggregateParent.self != nil ||
 				aggregateParent.owner != c.RoutineInitialization || aggregateParent.support == nil || aggregateParent.reference != outer ||
-				aggregateParent.support != outer && !SameRoutineDeclaration(aggregateParent.support, outer) ||
+				aggregateParent.support != outer && !routine.SameRoutineDeclaration(aggregateParent.support, outer) ||
 				aggregateParent.occurrence != info.Occurrence || aggregateParent.source != info.Source || aggregateParent.purpose != catalog.AggregateSupportDependency ||
 				aggregateParent.read.CatalogOwner() != c.Catalog.CatalogOwner() || aggregateParent.read.Domain() != c.Catalog.Domain() || aggregateParent.read.Epoch() != c.Catalog.Epoch() || aggregateParent.read.State() != c.Catalog.State() {
 				return Context{}, fmt.Errorf("stuntgres: foreign native aggregate body parent")
@@ -514,7 +515,7 @@ func (proof ClosedRoutineInitialization) CheckDirect(owner RoutineInitialization
 	if site.Reference.Domain() != read.Domain() || site.Reference.Epoch != read.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
-	if _, err := ValidateRoutineDescriptor(read, proof.roles, site.Routine); err != nil {
+	if _, err := routine.ValidateRoutineDescriptor(read, proof.roles, site.Routine); err != nil {
 		return err
 	}
 	if site.Source.Address.ObjectID != 0 && (site.Source.Domain() != read.Domain() || site.Source.Epoch != read.Epoch() || read.Get(site.Source.Address) == nil) {

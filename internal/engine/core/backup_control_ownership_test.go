@@ -16,6 +16,8 @@ import (
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 	"testing"
+
+	"stuntgres/internal/engine/routine"
 )
 
 // Public results are in reference/sessions; this observes actual retained definition,
@@ -56,7 +58,7 @@ func TestBackupControlPreparedOwnership(t *testing.T) {
 		if !ok || n.Kind != functions.BackupStop || n.Arity != 1 || n.Slots[0] != 0 || n.RoutineReference == nil {
 			t.Fatal("lost immutable call recipe/provenance", call)
 		}
-		d, err := exec.ExpressionRoutineDescriptor(call)
+		d, err := routine.ExpressionRoutineDescriptor(call)
 		if err != nil || d == nil || d.Address().ObjectID != 2739 {
 			t.Fatal("lost selected full declaration", d, err)
 		}
@@ -85,7 +87,7 @@ func TestBackupControlPreparedOwnership(t *testing.T) {
 	if !ok || drop.Kind != functions.BackupStop || drop.ResultUsage().Type.ID() != sqltype.ID(2249) || drop.RoutineReference == nil {
 		t.Fatal("strict NULL erased RECORD call admission")
 	}
-	descriptor, err := exec.ExpressionRoutineDescriptor(drop)
+	descriptor, err := routine.ExpressionRoutineDescriptor(drop)
 	if err != nil || descriptor == nil || descriptor.Address().ObjectID != 2739 {
 		t.Fatal("strict NULL lost selected drop declaration", descriptor, err)
 	}

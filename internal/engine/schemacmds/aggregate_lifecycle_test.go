@@ -9,8 +9,8 @@ import (
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/schemacmds"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -34,7 +34,7 @@ func TestAggregateLifecycleDescriptor(t *testing.T) {
 	if !reflect.DeepEqual(original, &snapshot) || before.MustProcedure(original.Address()) != original {
 		t.Fatal("retained descriptor mutated")
 	}
-	if current == original || current.Address() != original.Address() || current.Revision() == original.Revision() || current.Aggregate != original.Aggregate || current.SQL != original.SQL || current.Builtin != original.Builtin || !exec.SameRoutineDeclaration(current, original) {
+	if current == original || current.Address() != original.Address() || current.Revision() == original.Revision() || current.Aggregate != original.Aggregate || current.SQL != original.SQL || current.Builtin != original.Builtin || !routine.SameRoutineDeclaration(current, original) {
 		t.Fatal("identity/payload lost", current, original)
 	}
 	if after.NameAddress(key) != (ids.ObjectAddress{}) {

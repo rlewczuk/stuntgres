@@ -11,7 +11,6 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/functions"
@@ -21,6 +20,8 @@ import (
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
 	"testing"
+
+	"stuntgres/internal/engine/routine"
 )
 
 func intarraySortOwnershipBinding(t *testing.T, e *core.Engine, s *session.Session, direct bool) *plan.ProjectNode {
@@ -239,8 +240,8 @@ func intarraySortStoredRemap(t *testing.T) {
 				t.Fatal("active operand/formal ownership lost", i, j)
 			}
 		}
-		captured, err := exec.ExpressionRoutineDescriptor(next)
-		if err != nil || captured == old.RoutineReference || !exec.SameRoutineDeclaration(tv.MustProcedure(captured.Address()), captured) {
+		captured, err := routine.ExpressionRoutineDescriptor(next)
+		if err != nil || captured == old.RoutineReference || !routine.SameRoutineDeclaration(tv.MustProcedure(captured.Address()), captured) {
 			t.Fatal("remapped captured declaration", err)
 		}
 		if old.Ref.Domain() != sv.CatalogOwner().Domain || intarraySortOwnershipCall(t, bound.Expressions[i]).Formals != old.Formals {

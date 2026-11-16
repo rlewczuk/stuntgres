@@ -2,12 +2,13 @@ package enginetests_test
 
 import (
 	"reflect"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqltype"
 	"testing"
+
+	"stuntgres/internal/engine/routine"
 )
 
 func TestSessionSignalTypedRecipes(t *testing.T) {
@@ -22,7 +23,7 @@ func TestSessionSignalTypedRecipes(t *testing.T) {
 		if i == 0 {
 			oid = 2171
 		}
-		d, err := exec.ExpressionRoutineDescriptor(n)
+		d, err := routine.ExpressionRoutineDescriptor(n)
 		if err != nil || d == nil || d.Address().ObjectID != oid || d.Result != 16 || !d.Strict || d.Volatility != expr.Volatile || d.Builtin.Parallel != 's' || d.ReturnsSet() {
 			t.Fatal(d, err)
 		}

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
@@ -17,7 +18,7 @@ func (c *Context) EvalPgPrewarm(n plan.InstalledPgPrewarmExpr) (sqltype.Value, e
 	if n.Procedure == nil || n.CallRoutineReference() != n.Procedure || n.Ref.Address != n.Procedure.Address() || !preparation.StoredReferenceValid(view, c.RoutineConsumer, n.Ref) {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid installed pg_prewarm reference")
 	}
-	current, err := ValidateStoredRoutineDescriptor(view, n.Procedure)
+	current, err := routine.ValidateStoredRoutineDescriptor(view, n.Procedure)
 	if err != nil {
 		return sqltype.Value{}, err
 	}
@@ -33,7 +34,7 @@ func (c *Context) EvalPgPrewarm(n plan.InstalledPgPrewarmExpr) (sqltype.Value, e
 	if err := CheckRecipeRoutineDescriptor(c, auth, dependencies, n.Procedure); err != nil {
 		return sqltype.Value{}, err
 	}
-	current, err = ValidateRoutineDescriptor(auth.Catalog, auth.Roles, n.Procedure)
+	current, err = routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, n.Procedure)
 	if err != nil {
 		return sqltype.Value{}, err
 	}
@@ -108,7 +109,7 @@ func (c *Context) EvalPgPrewarm(n plan.InstalledPgPrewarmExpr) (sqltype.Value, e
 	if err := CheckRecipeRoutineDescriptor(c, auth, dependencies, n.Procedure); err != nil {
 		return sqltype.Value{}, err
 	}
-	current, err = ValidateRoutineDescriptor(auth.Catalog, auth.Roles, n.Procedure)
+	current, err = routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, n.Procedure)
 	if err != nil {
 		return sqltype.Value{}, err
 	}

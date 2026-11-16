@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
@@ -12,6 +11,7 @@ import (
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/sqltype"
 
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqlstate"
 )
 
@@ -105,10 +105,10 @@ func capturePageinspect[A Authority](h Host[A], n plan.InstalledPageinspectExpr,
 }
 func pageinspectAuthority(auth access.View, n plan.InstalledPageinspectExpr) error {
 	current, ok := auth.Catalog.Procedure(n.Ref.Address)
-	if !ok || n.RoutineReference != n.Procedure || !exec.SameRoutineDeclaration(current, n.Procedure) {
+	if !ok || n.RoutineReference != n.Procedure || !routine.SameRoutineDeclaration(current, n.Procedure) {
 		return ids.ErrCatalogReplaced
 	}
-	if _, err := exec.ValidateStoredRoutineDescriptor(auth.Catalog, n.Procedure); err != nil {
+	if _, err := routine.ValidateStoredRoutineDescriptor(auth.Catalog, n.Procedure); err != nil {
 		return err
 	}
 	if err := extension.ValidatePageinspectIdentity(auth.Catalog, current, n.Ref); err != nil {

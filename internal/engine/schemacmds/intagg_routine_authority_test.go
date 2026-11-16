@@ -17,6 +17,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/role"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/schemacmds"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
@@ -79,7 +80,7 @@ func TestIntaggRoutineOriginalAuthority(t *testing.T) {
 				if ref != call.Ref || ref == (ids.ObjectRef{}) {
 					t.Fatal("aggregate lost original compact authority")
 				}
-				if carrier, err := exec.ExpressionRoutineDescriptor(node); err != nil || carrier != nil {
+				if carrier, err := routine.ExpressionRoutineDescriptor(node); err != nil || carrier != nil {
 					t.Fatal("aggregate acquired scalar admission carrier", err)
 				}
 			} else {
@@ -88,7 +89,7 @@ func TestIntaggRoutineOriginalAuthority(t *testing.T) {
 					t.Fatal("lost genuine set carrier")
 				}
 				captured, ref = enum.Procedure, enum.Ref
-				carrier, err := exec.ExpressionRoutineDescriptor(node)
+				carrier, err := routine.ExpressionRoutineDescriptor(node)
 				if err != nil || carrier != captured || !core.ProcedureReturnsSet(captured) || exec.StrictScalarRoutine(captured) {
 					t.Fatal("enum selected declaration/set classification", err)
 				}
@@ -220,7 +221,7 @@ func TestIntaggRoutineOriginalAuthority(t *testing.T) {
 				bad := *captured
 				mutate(&bad)
 				auth.Catalog.State().SetDescriptor(ref.Address, &bad)
-				if _, err := exec.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, captured); err == nil {
+				if _, err := routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, captured); err == nil {
 					t.Fatal("incompatible provider/kind declaration accepted")
 				}
 				probe = evaluation
@@ -277,7 +278,7 @@ func TestIntaggRoutineOriginalAuthority(t *testing.T) {
 						t.Fatal("literal enum rendering", err)
 					}
 					rebound, _, reboundEvaluation := strictNullUnitBind(t, e, op, scope, text)
-					reboundDescriptor, err := exec.ExpressionRoutineDescriptor(rebound)
+					reboundDescriptor, err := routine.ExpressionRoutineDescriptor(rebound)
 					if err != nil || reboundDescriptor != captured {
 						t.Fatal("literal render/rebind changed selected declaration", err)
 					}
@@ -316,8 +317,8 @@ func TestIntaggRoutineOriginalAuthority(t *testing.T) {
 						t.Fatal("remap original selected enum", err)
 					}
 					relocated := remapped.(*plan.ProjectNode).Expressions[0]
-					current, err := exec.ExpressionRoutineDescriptor(relocated)
-					if err != nil || !exec.SameRoutineDeclaration(state.MustProcedure(mapping[ref.Address]), current) || current.Revision() != captured.Revision() {
+					current, err := routine.ExpressionRoutineDescriptor(relocated)
+					if err != nil || !routine.SameRoutineDeclaration(state.MustProcedure(mapping[ref.Address]), current) || current.Revision() != captured.Revision() {
 						t.Fatal("remap lost original selected declaration", err)
 					}
 					// Use the existing private catalog-authority constructor: the paired

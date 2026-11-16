@@ -10,6 +10,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/proc"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
@@ -235,7 +236,7 @@ func (a *AcceptedDefault) validate(auth RoutineAccess, occurrence AcceptedDefaul
 	}
 	// Reuse all current language/host/transform/provider validation. Equality is
 	// intentionally checked against current itself, never weakened globally.
-	if _, err := ValidateRoutineDescriptor(auth.Catalog, auth.Roles, current); err != nil {
+	if _, err := routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, current); err != nil {
 		return nil, err
 	}
 	if occurrence.node.mode == defaultCurrentPL && !currentPLDefault(current) {

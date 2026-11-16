@@ -6,6 +6,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/sepgsql"
 	"stuntgres/internal/sqlstate"
 )
@@ -43,7 +44,7 @@ func admitInquiryBody(c *exec.Context, node expr.Info) (err error) {
 		}
 	}()
 	local := *c
-	recipe, err := exec.ExpressionRecipeDescriptor(node)
+	recipe, err := routine.ExpressionRecipeDescriptor(node)
 	if err != nil {
 		return err
 	}
@@ -52,7 +53,7 @@ func admitInquiryBody(c *exec.Context, node expr.Info) (err error) {
 			return err
 		}
 	}
-	outer, err := exec.ExpressionRoutineDescriptor(node)
+	outer, err := routine.ExpressionRoutineDescriptor(node)
 	if err != nil || outer == nil {
 		return err
 	}

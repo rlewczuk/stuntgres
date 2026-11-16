@@ -1,4 +1,4 @@
-package exec
+package routine
 
 import (
 	"fmt"
@@ -183,11 +183,11 @@ func ExpressionRecipeDescriptor(node any) (expr.RoutineRecipeReference, error) {
 		return nil, nil
 	}
 	reference := carrier.CallRoutineRecipeReference()
-	_, _, err := routineRecipeParts(reference)
+	_, _, err := RoutineRecipeParts(reference)
 	return reference, err
 }
 
-func routineRecipeParts(reference expr.RoutineRecipeReference) (*catalog.Relation, catalog.ViewPayload, error) {
+func RoutineRecipeParts(reference expr.RoutineRecipeReference) (*catalog.Relation, catalog.ViewPayload, error) {
 	var owner *catalog.Relation
 	var presentation catalog.ViewPayload
 	switch recipe := reference.(type) {

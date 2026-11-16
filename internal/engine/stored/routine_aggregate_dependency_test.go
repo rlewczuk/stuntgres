@@ -13,6 +13,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/proc"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
@@ -619,7 +620,7 @@ func TestRoutineAggregatePurposeRemap(t *testing.T) {
 		if mappedProvider == provider || mappedProvider.Support.Builtin != provider.Support.Builtin || mappedProvider.Support.Revision() != provider.Support.Revision() || mappedProvider.Aggregate.Address() != replacement.Address() {
 			t.Fatal("mapped original provider association lost")
 		}
-		if captured, err := exec.ExpressionRoutineDescriptor(mappedProvider.Call); err != nil || captured != mappedProvider.Support {
+		if captured, err := routine.ExpressionRoutineDescriptor(mappedProvider.Call); err != nil || captured != mappedProvider.Support {
 			t.Fatal("synthetic provider and selected support diverged", err)
 		}
 		for _, dependency := range next.dependencies {

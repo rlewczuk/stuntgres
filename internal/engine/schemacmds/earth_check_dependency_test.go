@@ -9,11 +9,11 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 )
 
@@ -28,7 +28,7 @@ func earthCheckDependencyWitness(t *testing.T, view catalog.Read, domain *catalo
 	}
 	for _, check := range domain.DomainChecks {
 		node := check.Expression.(plan.EarthCheckExpr)
-		captured, err := exec.ExpressionRoutineDescriptor(node)
+		captured, err := routine.ExpressionRoutineDescriptor(node)
 		if err != nil || captured == nil {
 			t.Fatal("CHECK lost immutable helper capture", check.Name, err)
 		}

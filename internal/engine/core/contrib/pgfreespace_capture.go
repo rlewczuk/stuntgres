@@ -10,6 +10,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/visibility"
 	"stuntgres/internal/sqlstate"
@@ -28,7 +29,7 @@ func pgFreespaceAuthority[A Authority](auth A, n plan.InstalledPgFreespaceExpr, 
 		return ids.ErrCatalogReplaced
 	}
 	current, ok := view.Catalog.Procedure(n.Ref.Address)
-	if !ok || !exec.SameRoutineDeclaration(current, n.Procedure) {
+	if !ok || !routine.SameRoutineDeclaration(current, n.Procedure) {
 		return ids.ErrCatalogReplaced
 	}
 	if err := extension.ValidatePgFreespaceIdentity(view.Catalog, current, n.Ref); err != nil {

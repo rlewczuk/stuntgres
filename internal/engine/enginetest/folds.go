@@ -10,6 +10,7 @@ import (
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -264,7 +265,7 @@ func SamePublishedFold(a, b exec.FoldConstant) bool {
 	if !callable {
 		left, lok := a.Callable.(*catalog.Procedure)
 		right, rok := b.Callable.(*catalog.Procedure)
-		callable = lok && rok && exec.SameRoutineDeclaration(left, right)
+		callable = lok && rok && routine.SameRoutineDeclaration(left, right)
 	}
 	if a.Offset != b.Offset || a.Occurrence != b.Occurrence || a.Source != b.Source || a.Origin != b.Origin || a.Frame != b.Frame || a.Provider != b.Provider || !callable || a.Operator != b.Operator || a.Result != b.Result || !sqltype.SameDatum(a.Value, b.Value) || !a.Coercion.Equal(b.Coercion) || len(a.Inputs) != len(b.Inputs) {
 		return false

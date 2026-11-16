@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
@@ -45,7 +46,7 @@ func TestGINCleanPendingListProtocol(t *testing.T) {
 		t.Run(operand, func(t *testing.T) {
 			node, binder, evaluation := strictNullUnitBind(t, e, op, scope, "pg_catalog.gin_clean_pending_list("+operand+")")
 			n := node.(functions.GinMaintenanceCall)
-			declaration, err := exec.ExpressionRoutineDescriptor(n)
+			declaration, err := routine.ExpressionRoutineDescriptor(n)
 			if err != nil || declaration == nil || declaration.Builtin == nil {
 				t.Fatal("selected declaration", declaration, err)
 			}
@@ -160,7 +161,7 @@ func TestGINCleanPendingListProtocol(t *testing.T) {
 					if err != nil || !changed || reflect.TypeOf(planned) == reflect.TypeOf(n) {
 						t.Fatal("strict NULL must precede FoldNever", planned, changed, err)
 					}
-					if declaration, err := exec.ExpressionRoutineDescriptor(planned); err != nil || declaration != nil {
+					if declaration, err := routine.ExpressionRoutineDescriptor(planned); err != nil || declaration != nil {
 						t.Fatal("erased NULL retained invocation", declaration, err)
 					}
 					value, err := planned.Eval(&evaluation)

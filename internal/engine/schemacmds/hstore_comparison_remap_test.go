@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -136,7 +137,7 @@ func TestHstoreComparisonRemap(t *testing.T) {
 			}
 			mapped := rebound.(plan.HstoreComparisonExpr)
 			mappedRoutine, ok := mapped.RoutineReference.(*catalog.Procedure)
-			if !ok || mapped.Ref != mappedRef || !exec.SameRoutineDeclaration(current, mappedRoutine) || mappedRoutine.Revision() != captured.Revision() || mapped.Kind != original.Kind || mapped.Properties() != original.Properties() || mapped.SourcePosition() != original.SourcePosition() {
+			if !ok || mapped.Ref != mappedRef || !routine.SameRoutineDeclaration(current, mappedRoutine) || mappedRoutine.Revision() != captured.Revision() || mapped.Kind != original.Kind || mapped.Properties() != original.Properties() || mapped.SourcePosition() != original.SourcePosition() {
 				t.Fatal("lost selected routine capture", mapped)
 			}
 			for i, argument := range mapped.Args {
@@ -261,7 +262,7 @@ func TestHstoreComparisonRemap(t *testing.T) {
 			plan.WalkExpression(mapped, func(node expr.Expr) {
 				if ref := expr.InfoOf(node).RoutineReference; ref != nil {
 					captured, ok := ref.(*catalog.Procedure)
-					if !ok || !exec.SameRoutineDeclaration(current, captured) || captured.Revision() != procedure.Revision() {
+					if !ok || !routine.SameRoutineDeclaration(current, captured) || captured.Revision() != procedure.Revision() {
 						t.Fatal("incoherent original routine", ref)
 					}
 				}
@@ -270,7 +271,7 @@ func TestHstoreComparisonRemap(t *testing.T) {
 				}
 				if branch, ok := node.(plan.CaseExpr); ok {
 					for _, arm := range branch.Arms {
-						if !exec.SameRoutineDeclaration(current, arm.Routine) || arm.Routine.Revision() != procedure.Revision() || arm.RoutineRef != view.CatalogOwner().Domain.Ref(view.Epoch(), current.Address()) {
+						if !routine.SameRoutineDeclaration(current, arm.Routine) || arm.Routine.Revision() != procedure.Revision() || arm.RoutineRef != view.CatalogOwner().Domain.Ref(view.Epoch(), current.Address()) {
 							t.Fatal("source CASE branch capture retained")
 						}
 					}
@@ -284,7 +285,7 @@ func TestHstoreComparisonRemap(t *testing.T) {
 			if row, ok := mapped.(plan.RowComparisonExpr); ok {
 				for _, pair := range row.Comparisons {
 					captured, ok := pair.RoutineReference.(*catalog.Procedure)
-					if !ok || !exec.SameRoutineDeclaration(current, captured) || captured.Revision() != procedure.Revision() || pair.RoutineRef != view.CatalogOwner().Domain.Ref(view.Epoch(), current.Address()) {
+					if !ok || !routine.SameRoutineDeclaration(current, captured) || captured.Revision() != procedure.Revision() || pair.RoutineRef != view.CatalogOwner().Domain.Ref(view.Epoch(), current.Address()) {
 						t.Fatal("source row-pair routine capture retained")
 					}
 				}

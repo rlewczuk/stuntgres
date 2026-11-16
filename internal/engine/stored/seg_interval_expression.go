@@ -4,11 +4,11 @@ import (
 	"fmt"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 )
 
 func ValidateInstalledSegInterval(n plan.InstalledSegIntervalExpr, view catalog.Read) error {
@@ -17,7 +17,7 @@ func ValidateInstalledSegInterval(n plan.InstalledSegIntervalExpr, view catalog.
 }
 
 func currentSegIntervalProcedure(n plan.InstalledSegIntervalExpr, view catalog.Read) (*catalog.Procedure, error) {
-	captured, err := exec.ExpressionRoutineDescriptor(n)
+	captured, err := routine.ExpressionRoutineDescriptor(n)
 	if err != nil {
 		return nil, err
 	}

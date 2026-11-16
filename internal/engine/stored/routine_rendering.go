@@ -4,11 +4,11 @@ import (
 	"fmt"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 )
 
 // A renderable node's provider symbol is immutable executable syntax. Only a
@@ -16,14 +16,14 @@ import (
 // identity; unchanged provider formatting remains byte-for-byte unchanged.
 func currentRoutineRendering(view catalog.Read, node expr.Expr, spec expr.Rendering) (expr.Rendering, error) {
 	if call, installed := node.(functions.Tcn); installed {
-		captured, err := exec.ExpressionRoutineDescriptor(call)
+		captured, err := routine.ExpressionRoutineDescriptor(call)
 		if err != nil {
 			return spec, err
 		}
 		if captured == nil || extension.TcnProviderOf(captured) != extension.StockTcn {
 			return spec, fmt.Errorf("stuntgres: invalid tcn rendering identity")
 		}
-		current, err := exec.ValidateStoredRoutineDescriptor(view, captured)
+		current, err := routine.ValidateStoredRoutineDescriptor(view, captured)
 		if err != nil {
 			return spec, err
 		}
@@ -239,11 +239,11 @@ func currentRoutineRendering(view catalog.Read, node expr.Expr, spec expr.Render
 		return spec, nil
 	}
 	if call, installed := node.(functions.IsnValidation); installed {
-		captured, err := exec.ExpressionRoutineDescriptor(call)
+		captured, err := routine.ExpressionRoutineDescriptor(call)
 		if err != nil {
 			return spec, err
 		}
-		current, err := exec.ValidateStoredRoutineDescriptor(view, captured)
+		current, err := routine.ValidateStoredRoutineDescriptor(view, captured)
 		if err != nil {
 			return spec, err
 		}
@@ -261,7 +261,7 @@ func currentRoutineRendering(view catalog.Read, node expr.Expr, spec expr.Render
 		spec.Name, spec.Namespace, spec.Quote = current.Name(), namespace.Name(), expr.QuoteIdentifier
 		return spec, nil
 	}
-	captured, err := exec.ExpressionRoutineDescriptor(node)
+	captured, err := routine.ExpressionRoutineDescriptor(node)
 	if err != nil || captured == nil {
 		return spec, err
 	}
@@ -269,7 +269,7 @@ func currentRoutineRendering(view catalog.Read, node expr.Expr, spec expr.Render
 	if captured.Builtin == nil && !installedCast {
 		return spec, nil
 	}
-	current, err := exec.ValidateStoredRoutineDescriptor(view, captured)
+	current, err := routine.ValidateStoredRoutineDescriptor(view, captured)
 	if err != nil {
 		return spec, err
 	}

@@ -9,10 +9,10 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -105,7 +105,7 @@ func TestInsertUsernameScalarRecipe(t *testing.T) {
 	if err != nil || text != `"public"."iu_scalar_real"()` {
 		t.Fatal("scalar replay failed to use current provider name", text, err)
 	}
-	if got, err := exec.ExpressionRoutineDescriptor(n); err != nil || got != provider {
+	if got, err := routine.ExpressionRoutineDescriptor(n); err != nil || got != provider {
 		t.Fatal("presentation replaced captured original", err)
 	}
 	if n.RoutineReference != provider || n.Ref.Address != ext.Members[0] {

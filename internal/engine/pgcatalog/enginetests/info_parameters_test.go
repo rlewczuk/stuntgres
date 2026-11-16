@@ -11,12 +11,12 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/proc"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
 )
@@ -313,11 +313,11 @@ func TestInfoParametersRetainedAuthority(t *testing.T) {
 		t.Fatal("old row lost domain/backing")
 	}
 	copy := allowed
-	if !exec.SameRoutineDeclaration(&copy, &allowed) {
+	if !routine.SameRoutineDeclaration(&copy, &allowed) {
 		t.Fatal("immutable COW rejected")
 	}
 	copy.LiteralDefaults = catalog.NewRoutineLiteralDefaults(catalog.RoutineLiteral{SourceType: 23, Text: "11"})
-	if exec.SameRoutineDeclaration(&copy, &allowed) {
+	if routine.SameRoutineDeclaration(&copy, &allowed) {
 		t.Fatal("foreign recipe authority accepted")
 	}
 	foreign := engine.New()

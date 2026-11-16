@@ -14,6 +14,7 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/sequence"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
@@ -225,7 +226,7 @@ func TestPreparedFoldInvalidation(t *testing.T) {
 			ref := environment.Domain.Ref(auth.Catalog.Epoch(), callable.Address())
 			revised := *callable
 			revised.ObjectRevision = callable.Revision() + 1
-			if !exec.SameRoutineDeclaration(callable, &revised) {
+			if !routine.SameRoutineDeclaration(callable, &revised) {
 				t.Fatal("support fixture changed the immutable routine declaration")
 			}
 			state := catalog.CloneState(auth.Catalog.State())

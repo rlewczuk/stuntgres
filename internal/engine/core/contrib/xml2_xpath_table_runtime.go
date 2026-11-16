@@ -6,6 +6,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
@@ -24,7 +25,7 @@ func ValidateXML2XPathTable[A Authority](h Host[A], n plan.InstalledXML2XPathTab
 		return err
 	}
 	current, ok := auth.Access().Catalog.Procedure(n.Ref.Address)
-	if !ok || n.RoutineReference != n.Procedure || !exec.SameRoutineDeclaration(current, n.Procedure) {
+	if !ok || n.RoutineReference != n.Procedure || !routine.SameRoutineDeclaration(current, n.Procedure) {
 		return fmt.Errorf("stale installed xpath_table declaration")
 	}
 	return stored.ValidateInstalledXML2XPathTable(n, auth.Access().Catalog)

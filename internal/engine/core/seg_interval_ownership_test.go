@@ -14,6 +14,8 @@ import (
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/sqltype"
 	"testing"
+
+	"stuntgres/internal/engine/routine"
 )
 
 func TestSegIntervalExpressionOwnership(t *testing.T) {
@@ -225,11 +227,11 @@ func TestSegIntervalExpressionOwnership(t *testing.T) {
 				state = catalog.CloneState(auth.Catalog.State())
 				state.SetDescriptor(revised.Address(), &revised)
 				current = e.Catalog.Read(state)
-				if revised.Revision() == procedure.Revision() || !exec.SameRoutineDeclaration(&revised, procedure) || baseline.Valid(current, environment) || !baseline.FoldsValid(current, environment) || !core.FoldDependenciesValid(current, environment, accepted.Dependencies) {
+				if revised.Revision() == procedure.Revision() || !routine.SameRoutineDeclaration(&revised, procedure) || baseline.Valid(current, environment) || !baseline.FoldsValid(current, environment) || !core.FoldDependenciesValid(current, environment, accepted.Dependencies) {
 					t.Fatal("routine presentation revision replaced unchanged declaration")
 				}
 				revised.Volatility = expr.Volatile
-				if exec.SameRoutineDeclaration(&revised, procedure) || baseline.FoldsValid(current, environment) || core.FoldDependenciesValid(current, environment, accepted.Dependencies) {
+				if routine.SameRoutineDeclaration(&revised, procedure) || baseline.FoldsValid(current, environment) || core.FoldDependenciesValid(current, environment, accepted.Dependencies) {
 					t.Fatal("changed routine semantics retained accepted executable authority")
 				}
 				if publication, err := core.BeginFoldPublish(&first.Entry.Description, first.Entry.Body, environment, current, first); !errors.Is(err, ids.ErrCatalogReplaced) || publication != nil {

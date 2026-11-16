@@ -74,13 +74,13 @@ func (m *ViewQueryRemapper) provider(slot *functions.AggregateProvider, provider
 					continue
 				}
 				current, found := m.Catalog.Procedure(selected.Address())
-				if !found || !exec.SameRoutineDeclaration(current, selected) {
+				if !found || !routine.SameRoutineDeclaration(current, selected) {
 					return fmt.Errorf("stuntgres: mismatched aggregate support reference")
 				}
 			}
 			if combine := transition.CombinePlan; combine != nil {
 				current, found := m.Catalog.Procedure(combine.Support.Address())
-				if !found || !exec.SameRoutineDeclaration(current, combine.Support) {
+				if !found || !routine.SameRoutineDeclaration(current, combine.Support) {
 					return fmt.Errorf("stuntgres: mismatched aggregate combine reference")
 				}
 			}
@@ -142,7 +142,7 @@ func validateTransitionFrame(read catalog.Read, p *exec.TransitionAggregate) err
 		return invalid()
 	}
 	currentSupport, found := read.Procedure(p.Support.Address())
-	if !found || !exec.SameRoutineDeclaration(currentSupport, p.Support) {
+	if !found || !routine.SameRoutineDeclaration(currentSupport, p.Support) {
 		return invalid()
 	}
 	directCount := int(p.Aggregate.Aggregate.Definition.DirectArgs)
@@ -188,7 +188,7 @@ func validateTransitionFrame(read catalog.Read, p *exec.TransitionAggregate) err
 	}
 	if p.InverseSupport != nil {
 		current, found := read.Procedure(p.InverseSupport.Address())
-		if !found || !exec.SameRoutineDeclaration(current, p.InverseSupport) {
+		if !found || !routine.SameRoutineDeclaration(current, p.InverseSupport) {
 			return invalid()
 		}
 		formals, result, err := routine.AggregateSupportTypes(read, nil, p.InverseSupport, p.Aggregate.Aggregate, p.Inputs)
@@ -206,7 +206,7 @@ func validateTransitionFrame(read catalog.Read, p *exec.TransitionAggregate) err
 			return invalid()
 		}
 		currentFinal, found := read.Procedure(p.Final.Address())
-		if !found || !exec.SameRoutineDeclaration(currentFinal, p.Final) {
+		if !found || !routine.SameRoutineDeclaration(currentFinal, p.Final) {
 			return invalid()
 		}
 		finalFormals, finalResult, err := routine.AggregateSupportTypes(read, nil, p.Final, p.Aggregate.Aggregate, p.FinalInputs)
@@ -228,7 +228,7 @@ func validateTransitionFrame(read catalog.Read, p *exec.TransitionAggregate) err
 	}
 	if combine := p.CombinePlan; combine != nil {
 		current, found := read.Procedure(combine.Support.Address())
-		if !found || !exec.SameRoutineDeclaration(current, combine.Support) {
+		if !found || !routine.SameRoutineDeclaration(current, combine.Support) {
 			return invalid()
 		}
 		formals, result, err := routine.AggregateSupportTypes(read, nil, current, p.Aggregate.Aggregate, combine.Inputs)
@@ -258,12 +258,12 @@ func ExpressionDescriptorsChanged(view catalog.Read, d *catalog.Relation, typ fu
 				changed = changed || earth.Plan.Earth() != nil && earth.Plan.Earth() != typ(earth.Plan.Earth())
 			}
 			if view.State() != nil {
-				captured, err := exec.ExpressionRoutineDescriptor(child)
+				captured, err := routine.ExpressionRoutineDescriptor(child)
 				if err != nil {
 					changed = true
 				} else if captured != nil {
 					current, _ := view.Procedure(captured.Address())
-					changed = changed || !exec.SameRoutineDeclaration(current, captured)
+					changed = changed || !routine.SameRoutineDeclaration(current, captured)
 				}
 			}
 		})

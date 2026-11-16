@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/typedef"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -410,7 +411,7 @@ func (m *ViewQueryRemapper) Query(node plan.Node) (result plan.Node, err error) 
 			if selected, ok := copy.Calls[i].Provider.(*exec.TransitionAggregate); ok && err == nil {
 				if i >= len(copy.SpecIndices) || copy.SpecIndices[i] < 0 || copy.SpecIndices[i] >= len(copy.Specs) {
 					err = fmt.Errorf("stuntgres: invalid owned window specification")
-				} else if selected.Moving != analyze.MovingAggregateSelected(selected.Aggregate.Aggregate.Definition, copy.Specs[copy.SpecIndices[i]].Frame, copy.Calls[i].Arguments) || len(selected.Inputs) != len(copy.Calls[i].Arguments)+1 || !exec.SameRoutineDeclaration(selected.Aggregate, copy.Calls[i].Procedure) || selected.Result != copy.Calls[i].Expression.ResultUsage() {
+				} else if selected.Moving != analyze.MovingAggregateSelected(selected.Aggregate.Aggregate.Definition, copy.Specs[copy.SpecIndices[i]].Frame, copy.Calls[i].Arguments) || len(selected.Inputs) != len(copy.Calls[i].Arguments)+1 || !routine.SameRoutineDeclaration(selected.Aggregate, copy.Calls[i].Procedure) || selected.Result != copy.Calls[i].Expression.ResultUsage() {
 					err = fmt.Errorf("stuntgres: mismatched owned window implementation")
 				} else {
 					for j, argument := range copy.Calls[i].Arguments {

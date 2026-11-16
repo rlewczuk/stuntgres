@@ -18,6 +18,7 @@ import (
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/engine/view"
@@ -74,7 +75,7 @@ func TestArrayRandomStrictNullStoredDefaultClosure(t *testing.T) {
 				}
 				before := arrayStrictNullSnapshot(t, node)
 				manifest := slices.Clone(binder.Dependencies)
-				selected, err := exec.ExpressionRoutineDescriptor(node)
+				selected, err := routine.ExpressionRoutineDescriptor(node)
 				if err != nil || selected == nil || selected.Builtin == nil {
 					t.Fatal("stored original lost selected declaration", selected, err)
 				}
@@ -102,8 +103,8 @@ func TestArrayRandomStrictNullStoredDefaultClosure(t *testing.T) {
 				}
 				rebound, reboundBinder, reboundContext, err := arrayStrictNullBindDefault(t, e, op, scope, canonical, node.ResultUsage())
 				reboundCall, ok := rebound.(functions.ArrayRandom)
-				reboundDescriptor, descriptorErr := exec.ExpressionRoutineDescriptor(rebound)
-				if err != nil || !ok || reboundCall.Validate() != nil || descriptorErr != nil || !exec.SameRoutineDeclaration(selected, reboundDescriptor) {
+				reboundDescriptor, descriptorErr := routine.ExpressionRoutineDescriptor(rebound)
+				if err != nil || !ok || reboundCall.Validate() != nil || descriptorErr != nil || !routine.SameRoutineDeclaration(selected, reboundDescriptor) {
 					t.Fatal("symbolic DEFAULT replay changed selected original", rebound, err, descriptorErr)
 				}
 				if rebound.ResultUsage() != node.ResultUsage() {
@@ -127,7 +128,7 @@ func TestArrayRandomStrictNullStoredDefaultClosure(t *testing.T) {
 					current, _ := evaluation.Catalog.LookupType(old.ID())
 					return current
 				})
-				retaggedDescriptor, descriptorErr := exec.ExpressionRoutineDescriptor(retagged)
+				retaggedDescriptor, descriptorErr := routine.ExpressionRoutineDescriptor(retagged)
 				if _, ok := retagged.(functions.ArrayRandom); err != nil || !ok || descriptorErr != nil || retaggedDescriptor != selected || !analyze.ClosedSequenceDefault(retagged) {
 					t.Fatal("retag lost original DEFAULT carrier/declaration", retagged, err, descriptorErr)
 				}
@@ -261,7 +262,7 @@ func TestArrayRandomStrictNullStoredDefaultClosure(t *testing.T) {
 				t.Fatal("closed NULL DEFAULT laundered foreign catalog authority")
 			}
 		}
-		selected, err := exec.ExpressionRoutineDescriptor(node)
+		selected, err := routine.ExpressionRoutineDescriptor(node)
 		if err != nil || selected == nil {
 			t.Fatal("missing actual selected default declaration", err)
 		}
@@ -411,7 +412,7 @@ func arrayStrictNullStoredView(t *testing.T) {
 	}
 	outer := randomPlanningUnitDependency(t, e, manifest, "array_sample")
 	child := randomPlanningUnitDependency(t, e, manifest, "nextval")
-	selected, err := exec.ExpressionRoutineDescriptor(original)
+	selected, err := routine.ExpressionRoutineDescriptor(original)
 	if err != nil || selected == nil || selected.Address() != outer.Ref.Address || selected.Revision() != outer.Revision {
 		t.Fatal("stored literal view lost selected original declaration", selected, err)
 	}
@@ -517,7 +518,7 @@ func arrayStrictNullStoredView(t *testing.T) {
 		stillDemanded := false
 		for _, expression := range surviving.(*plan.ProjectNode).AnalysisExpressions {
 			plan.WalkExpression(expression, func(childExpr expr.Expr) {
-				descriptor, err := exec.ExpressionRoutineDescriptor(childExpr)
+				descriptor, err := routine.ExpressionRoutineDescriptor(childExpr)
 				if err != nil {
 					t.Fatal("surviving ancillary carrier", err)
 				}
@@ -600,7 +601,7 @@ func arrayStrictNullResult(t *testing.T, original, folded expr.Expr) {
 	if !reflect.DeepEqual(literal.Info, want) {
 		t.Fatalf("lost usage/typmod/collation/position/properties/recipe: got %#v, want %#v", literal.Info, want)
 	}
-	if descriptor, err := exec.ExpressionRoutineDescriptor(folded); err != nil || descriptor != nil {
+	if descriptor, err := routine.ExpressionRoutineDescriptor(folded); err != nil || descriptor != nil {
 		t.Fatal("folded literal retained callable", descriptor, err)
 	}
 	if _, composite := folded.(expr.Composite); composite {

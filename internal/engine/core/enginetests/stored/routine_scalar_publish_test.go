@@ -10,11 +10,11 @@ import (
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
@@ -63,10 +63,10 @@ func TestRoutineStoredReplacementPublication(t *testing.T) {
 			t.Fatal("routine publication rebuilt a populated index")
 		}
 	}
-	if exec.SameRoutineDeclaration(before, after) {
+	if routine.SameRoutineDeclaration(before, after) {
 		t.Fatal("replacement weakened executable declaration identity")
 	}
-	if _, err := exec.ValidateStoredRoutineDescriptor(published, before); err == nil {
+	if _, err := routine.ValidateStoredRoutineDescriptor(published, before); err == nil {
 		t.Fatal("ordinary stale carrier acquired successor authority")
 	}
 	if published.Get(unrelated.Address()) != unrelated {
@@ -292,7 +292,7 @@ func TestRoutineStoredReplacementOutputShape(t *testing.T) {
 	published := e.CatalogRead()
 	after := checkedDefaultOwnerProcedure(t, published, "scalar_tuple")
 	next := published.MustRelation(table.Address())
-	if after == before || after.SQL == definition || after.SQL.Result != shape || !after.SQL.MatchesOutputTuple(shape.Type) || exec.SameRoutineDeclaration(after, before) {
+	if after == before || after.SQL == definition || after.SQL.Result != shape || !after.SQL.MatchesOutputTuple(shape.Type) || routine.SameRoutineDeclaration(after, before) {
 		t.Fatal("replacement lost exact output shape or reused executable authority")
 	}
 	if before.SQL != definition || before.SQL.Result != shape || shape.Type.CompositeMember(0) != members[0] || shape.Type.CompositeMember(1) != members[1] || source.Get(table.Address()) != table || !reflect.DeepEqual(table.ColumnMeta.Defaults, defaults) {

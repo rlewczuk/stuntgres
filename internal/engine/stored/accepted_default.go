@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 )
 
 // AcceptedDefaultRoutine authenticates one owned original DEFAULT occurrence.
@@ -80,7 +81,7 @@ func AcceptedDefaultSource(read catalog.Read, artifact *exec.AcceptedDefault) er
 			continue
 		}
 		if old, ok := originalDependency.(*catalog.Procedure); ok {
-			if next, ok := d.(*catalog.Procedure); ok && exec.SameRoutineDeclaration(next, old) {
+			if next, ok := d.(*catalog.Procedure); ok && routine.SameRoutineDeclaration(next, old) {
 				continue
 			}
 		}
@@ -139,7 +140,7 @@ func defaultCallAtPath(read catalog.Read, root expr.Expr, path []int) (plan.SQLR
 }
 
 func sameDefaultSourceCall(n, original plan.SQLRoutineExpr) bool {
-	return exec.SameRoutineDeclaration(n.Procedure, original.Procedure) && n.Ref == original.Ref && n.Source == original.Source && n.Occurrence == original.Occurrence && n.Usage == original.Usage && n.InputCollation == original.InputCollation && n.SameArguments(original)
+	return routine.SameRoutineDeclaration(n.Procedure, original.Procedure) && n.Ref == original.Ref && n.Source == original.Source && n.Occurrence == original.Occurrence && n.Usage == original.Usage && n.InputCollation == original.InputCollation && n.SameArguments(original)
 }
 
 // Dependency enumeration is over the authentic complete source. Invocation
@@ -186,7 +187,7 @@ func pairedDefaultRoutine(read catalog.Read, original, current *catalog.Relation
 			return nil, ids.ErrCatalogReplaced
 		}
 		if publication.before.Address() == call.Ref.Address {
-			if !exec.SameRoutineDeclaration(expected, publication.after) {
+			if !routine.SameRoutineDeclaration(expected, publication.after) {
 				return nil, ids.ErrCatalogReplaced
 			}
 			mappedCall := call
@@ -202,7 +203,7 @@ func pairedDefaultRoutine(read catalog.Read, original, current *catalog.Relation
 		}
 		relation = previous
 	}
-	if !exec.SameRoutineDeclaration(expected, call.Procedure) {
+	if !routine.SameRoutineDeclaration(expected, call.Procedure) {
 		return nil, ids.ErrCatalogReplaced
 	}
 	// Only body-bearing declaration fields may differ through the authenticated
@@ -211,7 +212,7 @@ func pairedDefaultRoutine(read catalog.Read, original, current *catalog.Relation
 	compatible.SQL, compatible.SQLBody, compatible.SQLDefaults = call.Procedure.SQL, call.Procedure.SQLBody, call.Procedure.SQLDefaults
 	compatible.DeclarationBody, compatible.DeclarationDependencies, compatible.Body = call.Procedure.DeclarationBody, call.Procedure.DeclarationDependencies, call.Procedure.Body
 	compatible.Display.Source = call.Procedure.Display.Source
-	if !exec.SameRoutineDeclaration(&compatible, call.Procedure) {
+	if !routine.SameRoutineDeclaration(&compatible, call.Procedure) {
 		return nil, ids.ErrCatalogReplaced
 	}
 	return live, nil

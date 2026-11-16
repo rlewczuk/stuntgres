@@ -6,9 +6,9 @@ import (
 
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 )
 
 // GinPresentationKeyUpdate is an unpublished replacement certified against a
@@ -90,7 +90,7 @@ func ginPresentationProcedure(before, after catalog.Read, address ids.ObjectAddr
 	if !ok {
 		return false
 	}
-	if old.Implementation != extension.StockBtreeGin || old.Origin == nil || current.Origin != old.Origin || !exec.SameRoutineDeclaration(current, old) {
+	if old.Implementation != extension.StockBtreeGin || old.Origin == nil || current.Origin != old.Origin || !routine.SameRoutineDeclaration(current, old) {
 		return false
 	}
 	// OWNER rewrites grantor/grantee references, including coalesced grants.

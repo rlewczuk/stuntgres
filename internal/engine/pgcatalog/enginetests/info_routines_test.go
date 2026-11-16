@@ -11,9 +11,9 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -113,11 +113,11 @@ func TestInfoRoutinesProducer(t *testing.T) {
 	// ordinary identity/ownership publication retains it by value.
 	copy := owned
 	copy.ObjectName, copy.Owner = "renamed", f.reader
-	if copy.Display != owned.Display || !exec.SameRoutineDeclaration(&copy, &owned) {
+	if copy.Display != owned.Display || !routine.SameRoutineDeclaration(&copy, &owned) {
 		t.Fatal("COW declaration facts changed")
 	}
 	copy.Display.Source = "forged"
-	if exec.SameRoutineDeclaration(&copy, &owned) {
+	if routine.SameRoutineDeclaration(&copy, &owned) {
 		t.Fatal("forged source accepted by declaration fence")
 	}
 }

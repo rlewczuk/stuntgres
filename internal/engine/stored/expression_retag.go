@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/typedef"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -81,7 +82,7 @@ func mapExpressionWithProcedure(view catalog.Read, reader catalog.DefinitionRead
 		if err := call.ValidateStoredProvider(); err != nil {
 			return nil, false, err
 		}
-		captured, err := exec.ExpressionRoutineDescriptor(call)
+		captured, err := routine.ExpressionRoutineDescriptor(call)
 		if err != nil {
 			return nil, false, err
 		}
@@ -93,7 +94,7 @@ func mapExpressionWithProcedure(view catalog.Read, reader catalog.DefinitionRead
 			// any mapper can replace its declaration or type generations.
 			descriptor, _ := catalog.DescriptorAt(view, reader, captured.Address())
 			current, _ := descriptor.(*catalog.Procedure)
-			if !exec.SameRoutineDeclaration(current, captured) {
+			if !routine.SameRoutineDeclaration(current, captured) {
 				return nil, false, fmt.Errorf("stuntgres: stale MCV item routine declaration")
 			}
 		}
@@ -107,7 +108,7 @@ func mapExpressionWithProcedure(view catalog.Read, reader catalog.DefinitionRead
 	}
 	changed := typ != info.Usage.Type
 	info.Usage.Type = typ
-	if _, failure := exec.ExpressionRecipeDescriptor(node); failure != nil {
+	if _, failure := routine.ExpressionRecipeDescriptor(node); failure != nil {
 		return nil, false, failure
 	}
 	if recipe != nil && info.RoutineRecipeReference != recipe {
@@ -121,7 +122,7 @@ func mapExpressionWithProcedure(view catalog.Read, reader catalog.DefinitionRead
 		return next, err == nil && next != nil
 	}
 	if info.RoutineReference != nil {
-		captured, failure := exec.ExpressionRoutineDescriptor(node)
+		captured, failure := routine.ExpressionRoutineDescriptor(node)
 		if failure != nil {
 			return nil, false, failure
 		}
@@ -264,7 +265,7 @@ func mapExpressionWithProcedure(view catalog.Read, reader catalog.DefinitionRead
 				// do not replace it with the target's newer descriptor.
 				descriptor, _ := catalog.DescriptorAt(view, reader, current.Address())
 				target, _ := descriptor.(*catalog.Procedure)
-				sameSignature = exec.SameRoutineDeclaration(target, current)
+				sameSignature = routine.SameRoutineDeclaration(target, current)
 			}
 			if cube, cubeCall := node.(plan.InstalledCubeExpr); cubeCall {
 				sameSignature = ok && sameMappedCubeSignature(cube, current, retainedType)

@@ -7,6 +7,7 @@ import (
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
@@ -22,7 +23,7 @@ func (c *Context) OpenPgBuffercache(n plan.InstalledPgBuffercacheExpr) (expr.Sou
 	if n.Procedure == nil || n.RoutineReference != n.Procedure || n.Ref.Address != n.Procedure.Address() || !preparation.StoredReferenceValid(view, c.RoutineConsumer, n.Ref) {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: invalid installed pg_buffercache reference")
 	}
-	current, err := ValidateStoredRoutineDescriptor(view, n.Procedure)
+	current, err := routine.ValidateStoredRoutineDescriptor(view, n.Procedure)
 	if err != nil {
 		return expr.SourceCursor{}, err
 	}
@@ -66,7 +67,7 @@ func (c *Context) AdvancePgBuffercache(n plan.InstalledPgBuffercacheExpr, ctx co
 
 func (c *Context) pgBuffercacheRows(n plan.InstalledPgBuffercacheExpr) (expr.SourceCursor, error) {
 	view := preparation.DomainCatalog(c)
-	current, err := ValidateStoredRoutineDescriptor(view, n.Procedure)
+	current, err := routine.ValidateStoredRoutineDescriptor(view, n.Procedure)
 	if err != nil {
 		return expr.SourceCursor{}, err
 	}
@@ -80,7 +81,7 @@ func (c *Context) pgBuffercacheRows(n plan.InstalledPgBuffercacheExpr) (expr.Sou
 	if err := CheckRecipeRoutineDescriptor(c, auth, dependencies, n.Procedure); err != nil {
 		return expr.SourceCursor{}, err
 	}
-	current, err = ValidateRoutineDescriptor(auth.Catalog, auth.Roles, n.Procedure)
+	current, err = routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, n.Procedure)
 	if err != nil {
 		return expr.SourceCursor{}, err
 	}

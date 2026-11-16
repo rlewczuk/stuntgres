@@ -18,6 +18,7 @@ import (
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
@@ -273,7 +274,7 @@ func TestPgTrgmProviderIdentity(t *testing.T) {
 	if err := extension.StockPgTrgm.ValidateProcedure(e.CatalogRead(), current); err != nil {
 		t.Fatal("detached genuine original rejected", err)
 	}
-	if _, err := exec.ValidateStoredRoutineDescriptor(e.CatalogRead(), original); err != nil {
+	if _, err := routine.ValidateStoredRoutineDescriptor(e.CatalogRead(), original); err != nil {
 		t.Fatal("captured original lost lawful current declaration", err)
 	}
 }

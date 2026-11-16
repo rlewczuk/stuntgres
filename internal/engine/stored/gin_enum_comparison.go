@@ -4,11 +4,11 @@ import (
 	"fmt"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -30,7 +30,7 @@ func currentGinEnumCompare(n plan.GinEnumCompareExpr, view catalog.Read) (*catal
 	if !ok || n.ResultUsage().Type != result {
 		return nil, fmt.Errorf("stuntgres: foreign stored enum comparator result")
 	}
-	original, err := exec.ExpressionRoutineDescriptor(n)
+	original, err := routine.ExpressionRoutineDescriptor(n)
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +62,7 @@ func remapGinEnumCompare(view catalog.Read, reader catalog.DefinitionReader, cap
 	}
 	descriptor, _ := catalog.DescriptorAt(view, reader, n.Ref.Address)
 	declaration, ok := descriptor.(*catalog.Procedure)
-	if !ok || !exec.SameRoutineDeclaration(declaration, original) {
+	if !ok || !routine.SameRoutineDeclaration(declaration, original) {
 		return fmt.Errorf("stuntgres: missing remapped enum comparator declaration")
 	}
 	_, err := ginEnumProcedure(view, n.Ref, original)

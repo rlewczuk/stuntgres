@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/storage"
@@ -267,7 +266,7 @@ func retainedGinReplacementProcedure(before, after catalog.Read, address ids.OID
 	key := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: address}
 	old, oldOK := before.Procedure(key)
 	current, currentOK := after.Procedure(key)
-	if !oldOK || !currentOK || !exec.SameRoutineDeclaration(current, old) || old.GinSupport != current.GinSupport {
+	if !oldOK || !currentOK || !routine.SameRoutineDeclaration(current, old) || old.GinSupport != current.GinSupport {
 		return fmt.Errorf("stuntgres: retained GIN replacement changed callable declaration")
 	}
 	if old.Builtin == nil && old.GinSupport == 0 && old.AccessMethod == catalog.NoAccessMethod && current != old {

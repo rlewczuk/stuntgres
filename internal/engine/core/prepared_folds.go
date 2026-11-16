@@ -5,6 +5,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
@@ -52,7 +53,7 @@ func FoldDependenciesValid(read catalog.Read, env PreparedEnvironment, dependenc
 		switch original := dependency.Descriptor.(type) {
 		case *catalog.Procedure:
 			callable, ok := current.(*catalog.Procedure)
-			if ok && exec.SameRoutineDeclaration(callable, original) {
+			if ok && routine.SameRoutineDeclaration(callable, original) {
 				continue
 			}
 		case *catalog.Type:

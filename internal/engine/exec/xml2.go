@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
@@ -29,7 +30,7 @@ func preflightXML2(c *Context, original expr.Composite, call plan.InstalledXML2E
 		return nil, false, err
 	}
 	if auth.Live() {
-		current, err = ValidateStoredRoutineDescriptor(auth.Catalog, current)
+		current, err = routine.ValidateStoredRoutineDescriptor(auth.Catalog, current)
 		if err != nil {
 			return nil, false, err
 		}
@@ -100,7 +101,7 @@ func (c *Context) EvalXML2(n plan.InstalledXML2Expr) (value sqltype.Value, err e
 	if err != nil {
 		return value, err
 	}
-	outer, err := ValidateStoredRoutineDescriptor(auth.Catalog, n.Procedure)
+	outer, err := routine.ValidateStoredRoutineDescriptor(auth.Catalog, n.Procedure)
 	if err != nil {
 		return value, err
 	}
@@ -149,7 +150,7 @@ func (c *Context) EvalXML2(n plan.InstalledXML2Expr) (value sqltype.Value, err e
 	if err != nil {
 		return value, err
 	}
-	if n.Kernel == nil || !SameRoutineDeclaration(inner, n.Kernel) || extension.XML2ProviderOf(inner) != extension.StockXML2 || inner.Origin.Declaration != member.Kernel || inner.Origin.Installation.Cohort != n.Procedure.Origin.Installation.Cohort {
+	if n.Kernel == nil || !routine.SameRoutineDeclaration(inner, n.Kernel) || extension.XML2ProviderOf(inner) != extension.StockXML2 || inner.Origin.Declaration != member.Kernel || inner.Origin.Installation.Cohort != n.Procedure.Origin.Installation.Cohort {
 		return value, fmt.Errorf("stuntgres: foreign xml2 declaration kernel")
 	}
 	if null {

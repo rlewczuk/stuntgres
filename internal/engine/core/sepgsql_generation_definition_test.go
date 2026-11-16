@@ -14,10 +14,10 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/sepgsql"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/table"
@@ -200,7 +200,7 @@ func sepgsqlGenerationDefinition(t *testing.T, e *core.Engine, d *catalog.Relati
 		seen *bool
 	}{{definition.Expression, &originalAbs}, {definition.Planned, &plannedAbs}} {
 		plan.WalkExpression(selected.node, func(node expr.Expr) {
-			routine, err := exec.ExpressionRoutineDescriptor(node)
+			routine, err := routine.ExpressionRoutineDescriptor(node)
 			if err != nil {
 				t.Fatal(err)
 			}

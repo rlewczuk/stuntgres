@@ -15,6 +15,7 @@ import (
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/schemacmds"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/engine/table"
@@ -36,7 +37,7 @@ func TestUUIDOsspNamespaceExpressionIdentity(t *testing.T) {
 			if n.Name != name || !slices.Contains(ext.Members, n.Ref.Address) || n.Procedure.Name() != name || n.ResultUsage().Type.ID() != sqltype.UUID || exec.PlannedVolatility(n) != expr.Immutable || !plan.GenerationImmutable(n) || !analyze.ClosedUUIDDefault(n) {
 				t.Fatal("constant shape/identity", n)
 			}
-			if carrier, err := exec.ExpressionRoutineDescriptor(n); err != nil || carrier != n.Procedure {
+			if carrier, err := routine.ExpressionRoutineDescriptor(n); err != nil || carrier != n.Procedure {
 				t.Fatal("lost routine authority", carrier, err)
 			}
 			if err := stored.ValidateInstalledUUIDOssp(n, view); err != nil {

@@ -6,7 +6,6 @@ import (
 	"slices"
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/regobj"
@@ -28,7 +27,7 @@ func (v *View) SQLRoutineRecipeProcedure(read catalog.Read, path analyze.ViewLit
 	if _, valid := analyze.SQLCallableShape(read, nil, d, raw); !valid {
 		return nil, fmt.Errorf("stuntgres: mismatched frozen SQL routine call shape")
 	}
-	if _, err := exec.ValidateStoredRoutineDescriptor(read, d); err != nil {
+	if _, err := routine.ValidateStoredRoutineDescriptor(read, d); err != nil {
 		return nil, err
 	}
 	for _, dependency := range v.dependencies {
@@ -176,7 +175,7 @@ func (v *View) AggregateRecipeProcedure(read catalog.Read, path analyze.ViewLite
 	if _, valid := analyze.SQLCallableShape(read, nil, d, parser.FunctionExpr{Args: arguments}); !valid {
 		return nil, fmt.Errorf("stuntgres: mismatched frozen aggregate call shape")
 	}
-	if _, err := exec.ValidateStoredRoutineDescriptor(read, d); err != nil {
+	if _, err := routine.ValidateStoredRoutineDescriptor(read, d); err != nil {
 		return nil, err
 	}
 	if err := routine.ValidateAggregateDefinition(read, d); err != nil {

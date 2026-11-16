@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"reflect"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
@@ -12,6 +11,8 @@ import (
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 	"testing"
+
+	"stuntgres/internal/engine/routine"
 )
 
 var controlUnitNames = []string{"pg_control_checkpoint", "pg_control_system", "pg_control_init", "pg_control_recovery"}
@@ -24,7 +25,7 @@ func TestControlDataDeclarations(t *testing.T) {
 	for i, name := range controlUnitNames {
 		node, _, _ := strictNullUnitBind(t, e, op, scope, name+"()")
 		n := node.(functions.ControlData)
-		d, err := exec.ExpressionRoutineDescriptor(n)
+		d, err := routine.ExpressionRoutineDescriptor(n)
 		if err != nil || d == nil || d.Address() != (ids.ObjectAddress{ClassID: 1255, ObjectID: oids[i]}) || d.Result != 2249 || d.ReturnsSet() || d.RowEstimate() != 0 || d.Cost != 1 || !d.Strict || d.Volatility != expr.Volatile || d.Builtin == nil || d.Builtin.Parallel != 's' {
 			t.Fatal("declaration", d, err)
 		}

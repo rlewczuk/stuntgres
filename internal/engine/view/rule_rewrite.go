@@ -16,6 +16,7 @@ import (
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqlstate"
 )
 
@@ -238,7 +239,7 @@ func loanRuleDefaultDependencies(view catalog.Read, parent *catalog.Relation, sl
 		if failure != nil || captured == nil {
 			return
 		}
-		current, err := exec.ValidateStoredRoutineDescriptor(view, captured)
+		current, err := routine.ValidateStoredRoutineDescriptor(view, captured)
 		if err != nil {
 			failure = err
 			return
@@ -280,7 +281,7 @@ func loanRuleDefaultDependencies(view catalog.Read, parent *catalog.Relation, sl
 				record(arm.Routine)
 			}
 		}
-		captured, err := exec.ExpressionRoutineDescriptor(node)
+		captured, err := routine.ExpressionRoutineDescriptor(node)
 		if err != nil {
 			failure = err
 			return
@@ -289,9 +290,9 @@ func loanRuleDefaultDependencies(view catalog.Read, parent *catalog.Relation, sl
 		// Keep the original call's provenance failure: a bodyless builtin's
 		// successful body walk cannot certify a missing or stale outer call.
 		if captured != nil && failure == nil {
-			failure = exec.WalkRoutineBody(captured, node, func(body *catalog.Procedure) error {
+			failure = routine.WalkRoutineBody(captured, node, func(body *catalog.Procedure) error {
 				current, ok := view.Procedure(body.Address())
-				if !ok || !exec.SameRoutineDeclaration(current, body) {
+				if !ok || !routine.SameRoutineDeclaration(current, body) {
 					return fmt.Errorf("stuntgres: stale rule DEFAULT SQL body declaration")
 				}
 				// record still requires the original validated source DEFAULT ref.

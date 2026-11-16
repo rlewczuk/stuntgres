@@ -7,9 +7,9 @@ import (
 
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -55,7 +55,7 @@ func validateTriggerWhen(read catalog.Read, owner *catalog.Relation, p TriggerPa
 			return
 		}
 		if procedure, ok := expr.InfoOf(node).RoutineReference.(*catalog.Procedure); ok {
-			if _, err := exec.ValidateStoredRoutineDescriptor(read, procedure); err != nil {
+			if _, err := routine.ValidateStoredRoutineDescriptor(read, procedure); err != nil {
 				invalid = err
 				return
 			}

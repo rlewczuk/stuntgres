@@ -11,8 +11,8 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/engine/view"
 )
@@ -45,7 +45,7 @@ func TestRuleDefaultOriginalManifest(t *testing.T) {
 			attribute := source.Attributes[1]
 			definition := source.ColumnMeta.Defaults[attribute]
 			originalRefs := slices.Clone(definition.Dependencies)
-			call, err := exec.ExpressionRoutineDescriptor(definition.Expression)
+			call, err := routine.ExpressionRoutineDescriptor(definition.Expression)
 			if err != nil || call == nil || call.Name() != "json_array_length" || call.Signature != "114" || call.Result != 23 || call.Revision() == 0 {
 				t.Fatal("missing genuine json to INT4 DEFAULT descriptor", call, err)
 			}
@@ -61,7 +61,7 @@ func TestRuleDefaultOriginalManifest(t *testing.T) {
 			if original.Domain() != e.Catalog.Domain || original.Epoch != e.CatalogRead().Epoch() || original.Address.ClassID != ids.ProcedureClassID {
 				t.Fatal("DEFAULT lacks engine-owned original callable ref", original)
 			}
-			if _, err := exec.ValidateStoredRoutineDescriptor(e.CatalogRead(), call); err != nil {
+			if _, err := routine.ValidateStoredRoutineDescriptor(e.CatalogRead(), call); err != nil {
 				t.Fatal("invalid released declaration", err)
 			}
 			beforeSQL, err := stored.DefaultSQL(context.Background(), e.CatalogRead(), definition.Expression)

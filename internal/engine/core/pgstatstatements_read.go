@@ -3,9 +3,9 @@ package core
 import (
 	"fmt"
 	"stuntgres/internal/engine/authorization"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -22,7 +22,7 @@ func (h *statementHost) ValidatePgStatStatements(n plan.InstalledPgStatStatement
 		return err
 	}
 	current, ok := auth.Catalog.Procedure(n.Ref.Address)
-	if !ok || n.RoutineReference != n.Procedure || !exec.SameRoutineDeclaration(current, n.Procedure) {
+	if !ok || n.RoutineReference != n.Procedure || !routine.SameRoutineDeclaration(current, n.Procedure) {
 		return fmt.Errorf("stuntgres: stale statement statistics declaration")
 	}
 	return extension.StockPgStatStatements.ValidateProcedure(auth.Catalog, current)

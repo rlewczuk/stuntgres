@@ -16,6 +16,7 @@ import (
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqlstate"
 )
 
@@ -103,7 +104,7 @@ func ValidateExpressionJoinExecution(c *exec.Context, expression expr.Expr, cata
 	}); handled {
 		return err
 	}
-	recipe, err := exec.ExpressionRecipeDescriptor(expression)
+	recipe, err := routine.ExpressionRecipeDescriptor(expression)
 	if err != nil {
 		return err
 	}
@@ -248,7 +249,7 @@ func ValidateMarkedQueryJoin(c *exec.Context, node plan.Node, view catalog.Read,
 			}
 			for _, call := range n.Calls {
 				local := *c
-				recipe, err := exec.ExpressionRecipeDescriptor(call)
+				recipe, err := routine.ExpressionRecipeDescriptor(call)
 				if err != nil {
 					return err
 				}
@@ -282,7 +283,7 @@ func ValidateMarkedQueryJoin(c *exec.Context, node plan.Node, view catalog.Read,
 				continue
 			}
 			local := *c
-			recipe, err := exec.ExpressionRecipeDescriptor(call.Expression)
+			recipe, err := routine.ExpressionRecipeDescriptor(call.Expression)
 			if err != nil {
 				return err
 			}

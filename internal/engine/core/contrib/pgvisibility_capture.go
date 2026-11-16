@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/sqlstate"
 )
@@ -22,7 +23,7 @@ func pgvisibilityAuthority[A Authority](auth A, n plan.InstalledPgvisibilityExpr
 		return ids.ErrCatalogReplaced
 	}
 	current, ok := view.Catalog.Procedure(n.Ref.Address)
-	if !ok || !exec.SameRoutineDeclaration(current, n.Procedure) {
+	if !ok || !routine.SameRoutineDeclaration(current, n.Procedure) {
 		return ids.ErrCatalogReplaced
 	}
 	if err := extension.ValidatePgvisibilityIdentity(view.Catalog, current, n.Ref); err != nil {

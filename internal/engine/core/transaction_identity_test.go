@@ -16,6 +16,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/engine/table"
@@ -285,7 +286,7 @@ func TestTransactionIdentityBinding(t *testing.T) {
 		if err := table.ValidateGenerationPlan(e.CatalogRead(), nil, n); err != nil {
 			t.Fatal("original provider", err)
 		}
-		captured, err := exec.ExpressionRoutineDescriptor(n)
+		captured, err := routine.ExpressionRoutineDescriptor(n)
 		if err != nil || captured == nil {
 			t.Fatal("missing captured original routine", err)
 		}

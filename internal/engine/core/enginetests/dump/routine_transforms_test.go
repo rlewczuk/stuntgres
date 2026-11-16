@@ -9,9 +9,9 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/hostroutine"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -92,7 +92,7 @@ func TestRoutineTransformAssociationOwnership(t *testing.T) {
 				t.Fatal("display diverged from authority")
 			}
 		}
-		if _, err := exec.ValidateStoredRoutineDescriptor(destination, restored); err != nil {
+		if _, err := routine.ValidateStoredRoutineDescriptor(destination, restored); err != nil {
 			t.Fatal(err)
 		}
 		if oldView.Get(previous.Address()) != previous || previous.Transforms.Len() == 0 {

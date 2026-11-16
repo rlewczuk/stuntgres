@@ -293,7 +293,7 @@ func TestCubeSpatialProviderControls(t *testing.T) {
 	}
 	mapped := remapped.(*plan.ProjectNode).Expressions[0]
 	actual, ok := mapped.(plan.InstalledCubeSpatialExpr)
-	if !ok || actual.Ref.Address != mapping[call.Ref.Address] || !exec.SameRoutineDeclaration(next.MustProcedure(actual.Ref.Address), actual.Procedure) || actual.Procedure.Revision() != call.Procedure.Revision() || actual.Args[0].ResultUsage().Type != newType {
+	if !ok || actual.Ref.Address != mapping[call.Ref.Address] || !routine.SameRoutineDeclaration(next.MustProcedure(actual.Ref.Address), actual.Procedure) || actual.Procedure.Revision() != call.Procedure.Revision() || actual.Args[0].ResultUsage().Type != newType {
 		t.Fatal("remapped expression authority", mapped)
 	}
 	v, err := actual.Eval(&exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Catalog: view}})
@@ -350,7 +350,7 @@ func TestCubeSpatialProviderControls(t *testing.T) {
 							t.Fatal("remapped cache slot owns a callable", cache)
 						}
 						if owned, ok := node.(plan.InstalledCubeSpatialExpr); ok {
-							if owned.Ref.Address != mapping[call.Ref.Address] || !exec.SameRoutineDeclaration(next.MustProcedure(owned.Ref.Address), owned.Procedure) || owned.Procedure.Revision() != call.Procedure.Revision() || owned.Args[0].ResultUsage().Type != newType {
+							if owned.Ref.Address != mapping[call.Ref.Address] || !routine.SameRoutineDeclaration(next.MustProcedure(owned.Ref.Address), owned.Procedure) || owned.Procedure.Revision() != call.Procedure.Revision() || owned.Args[0].ResultUsage().Type != newType {
 								t.Fatal("producer lost reminted callable authority", owned)
 							}
 							value, failure := owned.Eval(&exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Catalog: view}})

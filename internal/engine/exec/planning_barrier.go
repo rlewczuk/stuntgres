@@ -52,7 +52,7 @@ func sepgsqlTrustedPlanning(c *Context) bool {
 	return false
 }
 func sepgsqlHookableExpression(node expr.Expr) bool {
-	declaration, err := ExpressionRoutineDescriptor(node)
+	declaration, err := routine.ExpressionRoutineDescriptor(node)
 	return err != nil || declaration != nil && !routine.FmgrBuiltin(declaration)
 }
 func sepgsqlPlanningSensitive(c *Context, node expr.Expr) bool {

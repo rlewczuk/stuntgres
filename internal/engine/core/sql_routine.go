@@ -15,6 +15,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/proc"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/engine/view"
@@ -137,7 +138,7 @@ func (parent *StatementScope) executeSQLRoutine(d *catalog.Procedure, frame *pro
 				d = current
 			}
 		} else {
-			current, err = exec.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, d)
+			current, err = routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, d)
 			if err == nil {
 				d = current
 				environment = current
@@ -145,7 +146,7 @@ func (parent *StatementScope) executeSQLRoutine(d *catalog.Procedure, frame *pro
 		}
 		if err == nil {
 			if supportOwner != nil {
-				current, failure := exec.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, supportOwner)
+				current, failure := routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, supportOwner)
 				if failure != nil {
 					e.Mu.Unlock()
 					return value, failure

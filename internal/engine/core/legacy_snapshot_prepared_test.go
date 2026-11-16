@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/sqltype"
 )
@@ -76,7 +77,7 @@ func TestLegacySnapshotPreparedOwnership(t *testing.T) {
 			t.Fatal("accepted portal's immutable literal backing replaced")
 		}
 		node := binding.Resource.Root.Expressions[2]
-		declaration, err := exec.ExpressionRoutineDescriptor(node)
+		declaration, err := routine.ExpressionRoutineDescriptor(node)
 		if err != nil || declaration == nil || declaration.Address().ObjectID != 2944 || node.ResultUsage().Type.ID() != sqltype.TxidSnapshot || expr.InfoOf(node).RoutineReference == nil {
 			t.Fatal("live legacy inquiry captured or relabeled", node, err)
 		}

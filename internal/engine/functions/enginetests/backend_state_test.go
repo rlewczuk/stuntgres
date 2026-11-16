@@ -9,6 +9,8 @@ import (
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
 	"testing"
+
+	"stuntgres/internal/engine/routine"
 )
 
 func TestBackendStateBinding(t *testing.T) {
@@ -20,7 +22,7 @@ func TestBackendStateBinding(t *testing.T) {
 		if !ok || n.Kind != kind || n.Validate() != nil || n.ValidateStoredProvider() != nil {
 			t.Fatal("typed recipe", node)
 		}
-		d, err := exec.ExpressionRoutineDescriptor(n)
+		d, err := routine.ExpressionRoutineDescriptor(n)
 		if err != nil || d == nil || uint32(d.Address().ObjectID) != oid || !d.Strict || d.ReturnsSet() || d.Volatility != expr.Stable || d.Builtin.Parallel != 'r' || d.RowEstimate() != 0 || d.CostEstimate() != 1 || string(d.Signature) != "23" {
 			t.Fatal("exact scalar declaration", d, err)
 		}

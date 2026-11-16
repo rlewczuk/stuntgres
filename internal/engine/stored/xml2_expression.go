@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 )
 
 func ValidateInstalledXML2(n plan.InstalledXML2Expr, v catalog.Read) error {
@@ -29,7 +29,7 @@ func ValidateInstalledXML2(n plan.InstalledXML2Expr, v catalog.Read) error {
 		if err != nil {
 			return err
 		}
-		captured, err := exec.ValidateStoredRoutineDescriptor(v, n.Kernel)
+		captured, err := routine.ValidateStoredRoutineDescriptor(v, n.Kernel)
 		if err != nil {
 			return err
 		}

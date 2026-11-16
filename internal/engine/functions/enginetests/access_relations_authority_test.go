@@ -13,6 +13,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
@@ -44,7 +45,7 @@ func TestAccessRelationsOriginalAuthority(t *testing.T) {
 				if !ok || call.Kind != family.kind || call.Count != len(args) || call.Validate() != nil {
 					t.Fatal("typed carrier", node)
 				}
-				captured, err := exec.ExpressionRoutineDescriptor(call)
+				captured, err := routine.ExpressionRoutineDescriptor(call)
 				if err != nil || captured == nil || captured.Builtin == nil {
 					t.Fatal("selected declaration", err)
 				}
@@ -60,7 +61,7 @@ func TestAccessRelationsOriginalAuthority(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				retained, err := exec.ExpressionRoutineDescriptor(rebuilt)
+				retained, err := routine.ExpressionRoutineDescriptor(rebuilt)
 				if err != nil || retained != captured {
 					t.Fatal("rebuild lost selected authority", err)
 				}
@@ -180,7 +181,7 @@ func TestAccessRelationsOriginalAuthority(t *testing.T) {
 				replacement := *captured
 				replacement.ObjectRevision++
 				replacement.ACL = authorization.ACLValue{Explicit: true}
-				if !exec.SameRoutineDeclaration(captured, &replacement) {
+				if !routine.SameRoutineDeclaration(captured, &replacement) {
 					t.Fatal("ACL COW changed declaration")
 				}
 				changed.Catalog.State().SetDescriptor(captured.Address(), &replacement)

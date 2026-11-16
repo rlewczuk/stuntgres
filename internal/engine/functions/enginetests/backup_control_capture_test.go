@@ -11,6 +11,7 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -48,7 +49,7 @@ func TestBackupControlStoredNamedReplay(t *testing.T) {
 			if n.Kind != tc.kind || n.Slots != tc.slots || int(n.Arity) != len(tc.labels) {
 				t.Fatal("source formal destinations", n)
 			}
-			procedure, err := exec.ExpressionRoutineDescriptor(n)
+			procedure, err := routine.ExpressionRoutineDescriptor(n)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -106,7 +107,7 @@ func TestBackupControlStoredNamedReplay(t *testing.T) {
 					t.Fatal("frozen query replay", text, err)
 				}
 				next := rebound.(functions.BackupControl)
-				selected, err := exec.ExpressionRoutineDescriptor(next)
+				selected, err := routine.ExpressionRoutineDescriptor(next)
 				if err != nil || selected == nil || selected.Address() != procedure.Address() || string(selected.Signature) != wantSignature || selected != destination.CatalogRead().MustProcedure(procedure.Address()) || selected == procedure || selected.Owner == procedure.Owner || next.Kind != n.Kind || next.Arity != n.Arity || next.Slots != n.Slots {
 					t.Fatal("destination formal identity/defaults", text, selected, err)
 				}

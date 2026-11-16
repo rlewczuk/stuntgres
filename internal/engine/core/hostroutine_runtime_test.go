@@ -10,10 +10,10 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/hostroutine"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/proc"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
@@ -262,7 +262,7 @@ func TestHostRestoreRemap(t *testing.T) {
 		if current.Host.Program.ID() != p.Host.Program.ID() || current.Host.Program.Runtime().Fingerprint() != p.Host.Program.Runtime().Fingerprint() {
 			t.Fatal("logical executable identity changed")
 		}
-		if _, err := exec.ValidateStoredRoutineDescriptor(read, current); err != nil {
+		if _, err := routine.ValidateStoredRoutineDescriptor(read, current); err != nil {
 			t.Fatal(err)
 		}
 		result, err := enginetest.Execute(target, context.Background(), enginetest.Statement(t, "SELECT owner_host_fn('a=>7'::hstore)"), nil)

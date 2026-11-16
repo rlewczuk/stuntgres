@@ -3,11 +3,11 @@ package stored
 import (
 	"fmt"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -91,7 +91,7 @@ func remapCitextStringRoutine(view catalog.Read, reader catalog.DefinitionReader
 	}
 	descriptor, _ := catalog.DescriptorAt(view, reader, call.Citext.Ref.Address)
 	current, ok := descriptor.(*catalog.Procedure)
-	if !ok || !exec.SameRoutineDeclaration(current, original) {
+	if !ok || !routine.SameRoutineDeclaration(current, original) {
 		return fmt.Errorf("stuntgres: missing remapped citext string declaration")
 	}
 	_, err := validateCitextStringDeclaration(view, original, call, types)

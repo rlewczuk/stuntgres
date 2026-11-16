@@ -11,6 +11,8 @@ import (
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/sqltype"
 	"testing"
+
+	"stuntgres/internal/engine/routine"
 )
 
 var walUnitCalls = []string{"pg_available_wal_summaries()", "pg_wal_summary_contents(1,'0/0','0/1')", "pg_get_wal_summarizer_state()"}
@@ -22,7 +24,7 @@ func TestWALSummaryDeclarations(t *testing.T) {
 	for i, call := range walUnitCalls {
 		node, _, _ := strictNullUnitBind(t, e, op, scope, call)
 		n := node.(functions.WALSummary)
-		d, err := exec.ExpressionRoutineDescriptor(n)
+		d, err := routine.ExpressionRoutineDescriptor(n)
 		rows := float32(100)
 		if i == 2 {
 			rows = 0

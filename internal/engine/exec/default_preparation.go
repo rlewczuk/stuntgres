@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/proc"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -149,7 +150,7 @@ func (p *defaultPreparation) tag(read catalog.Read, node expr.Expr, path []int) 
 		if err := source.ValidateStoredProvider(); err != nil {
 			return nil, false, err
 		}
-		current, err := ValidateStoredRoutineDescriptor(read, source.Procedure)
+		current, err := routine.ValidateStoredRoutineDescriptor(read, source.Procedure)
 		if err != nil {
 			return nil, false, err
 		}

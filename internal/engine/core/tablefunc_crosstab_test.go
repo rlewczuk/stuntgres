@@ -18,6 +18,8 @@ import (
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 	"testing"
+
+	"stuntgres/internal/engine/routine"
 )
 
 func crosstabUnitInstalled(t *testing.T, e *core.Engine) {
@@ -313,7 +315,7 @@ func TestTablefuncCrosstabMutableMembershipIdentity(t *testing.T) {
 					t.Fatal("current membership invalidated retained capture", err)
 				}
 				current, ok := view.Procedure(n.Ref.Address)
-				if !ok || !exec.SameRoutineDeclaration(current, n.Procedure) || current.Origin.Installation != installation {
+				if !ok || !routine.SameRoutineDeclaration(current, n.Procedure) || current.Origin.Installation != installation {
 					t.Fatal("membership changed released declaration authority")
 				}
 				mapped, changed, err := stored.MapExpression(view, n, func(d *sqltype.Descriptor) *sqltype.Descriptor { return d }, nil, nil, nil)
@@ -340,7 +342,7 @@ func TestTablefuncCrosstabMutableMembershipIdentity(t *testing.T) {
 			enginetest.Run(t, e, "DROP EXTENSION tablefunc")
 			validate()
 			rebound := crosstabUnitExpression(t, e, "ct_survivor", "SELECT 'g'::text,0,'v'::text", extra...)
-			if rebound.Ref.Address != n.Ref.Address || rebound.RoutineReference != rebound.Procedure || !exec.SameRoutineDeclaration(rebound.Procedure, n.Procedure) {
+			if rebound.Ref.Address != n.Ref.Address || rebound.RoutineReference != rebound.Procedure || !routine.SameRoutineDeclaration(rebound.Procedure, n.Procedure) {
 				t.Fatal("renamed survivor lost synchronized routine authority")
 			}
 			if n.Procedure.Result == 2249 {
@@ -430,7 +432,7 @@ func crosstabPreparedOwnership(t *testing.T, categories bool) {
 		if !ok || provider.Volatility != expr.Immutable {
 			t.Fatal("accepted source child lost its genuine immutable provider")
 		}
-		if _, err := exec.ValidateStoredRoutineDescriptor(e.CatalogRead(), provider); err != nil {
+		if _, err := routine.ValidateStoredRoutineDescriptor(e.CatalogRead(), provider); err != nil {
 			t.Fatal("accepted source child provider is not current", err)
 		}
 		inputSeven := false

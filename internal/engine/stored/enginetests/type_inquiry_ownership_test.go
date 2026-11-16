@@ -9,10 +9,10 @@ import (
 
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
 )
@@ -119,7 +119,7 @@ func TestTypeDescribeStoredOwnership(t *testing.T) {
 			t.Fatalf("stored inquiry is not protocol owned: %T", node)
 		}
 		info := expr.InfoOf(node)
-		declaration, err := exec.ExpressionRoutineDescriptor(node)
+		declaration, err := routine.ExpressionRoutineDescriptor(node)
 		want := []ids.OID{1619, 1081, 6315, 1619, 1619, 1619}[i]
 		if err != nil || declaration == nil || declaration.Address().ObjectID != want || info.Occurrence == 0 || info.RoutineReference == nil {
 			t.Fatal("stored selected declaration/occurrence absent", i, err)

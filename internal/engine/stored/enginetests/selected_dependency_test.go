@@ -11,11 +11,11 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
@@ -64,7 +64,7 @@ func selectedDependencySet(t *testing.T, got []ids.ObjectAddress, err error, wan
 
 func selectedDependencyProcedure(t *testing.T, node expr.Expr) *catalog.Procedure {
 	t.Helper()
-	p, err := exec.ExpressionRoutineDescriptor(node)
+	p, err := routine.ExpressionRoutineDescriptor(node)
 	if err != nil || p == nil {
 		t.Fatalf("missing real selected procedure for %T: %v", node, err)
 	}

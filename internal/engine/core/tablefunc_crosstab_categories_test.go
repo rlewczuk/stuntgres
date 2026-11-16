@@ -10,11 +10,11 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -170,7 +170,7 @@ func categoriesExpressionRemap(t *testing.T, e *core.Engine, n plan.InstalledTab
 		t.Fatal(err)
 	}
 	m := out.(*plan.ProjectNode).Expressions[0].(plan.InstalledTablefuncCrosstabExpr)
-	if !m.Categories || m.Ref != remap(n.Ref) || m.Procedure == n.Procedure || m.Procedure == &current || !exec.SameRoutineDeclaration(m.Procedure, &current) || m.Procedure.Owner != n.Procedure.Owner || m.Procedure.Revision() != n.Procedure.Revision() || m.RoutineReference != m.Procedure || &m.Args[0] == &n.Args[0] || !sqltype.SameRecordUsage(m.Usage, n.Usage) {
+	if !m.Categories || m.Ref != remap(n.Ref) || m.Procedure == n.Procedure || m.Procedure == &current || !routine.SameRoutineDeclaration(m.Procedure, &current) || m.Procedure.Owner != n.Procedure.Owner || m.Procedure.Revision() != n.Procedure.Revision() || m.RoutineReference != m.Procedure || &m.Args[0] == &n.Args[0] || !sqltype.SameRecordUsage(m.Usage, n.Usage) {
 		t.Fatal("hash remap lost original/current identity or argument ownership")
 	}
 	if err := stored.ValidateInstalledTablefuncCrosstab(m, destination); err != nil {

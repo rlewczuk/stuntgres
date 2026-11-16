@@ -6,9 +6,9 @@ import (
 
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/settings"
 )
@@ -73,7 +73,7 @@ func (h *statementHost) InitializePgcrypto(procedure *catalog.Procedure, ref ids
 	// Stored recipes retain their original declaration across compatible COW
 	// owner/ACL/remap revisions; provider validation needs the canonical current
 	// descriptor, after the original reference and ordinary admission checks.
-	current, err := exec.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, procedure)
+	current, err := routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, procedure)
 	if err != nil {
 		return err
 	}

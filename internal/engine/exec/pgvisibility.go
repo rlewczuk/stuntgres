@@ -11,6 +11,7 @@ import (
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
@@ -25,7 +26,7 @@ func (c *Context) pgvisibilityArguments(n plan.InstalledPgvisibilityExpr) (value
 		err = fmt.Errorf("stuntgres: invalid installed pg_visibility reference")
 		return
 	}
-	current, err := ValidateStoredRoutineDescriptor(view, n.Procedure)
+	current, err := routine.ValidateStoredRoutineDescriptor(view, n.Procedure)
 	if err != nil {
 		return
 	}
@@ -54,7 +55,7 @@ func (c *Context) pgvisibilityInvocation(n *plan.InstalledPgvisibilityExpr, valu
 	if err := CheckRecipeRoutineDescriptor(c, auth, dependencies, n.Procedure); err != nil {
 		return 0, 0, err
 	}
-	current, err := ValidateRoutineDescriptor(auth.Catalog, auth.Roles, n.Procedure)
+	current, err := routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, n.Procedure)
 	if err != nil {
 		return 0, 0, err
 	}

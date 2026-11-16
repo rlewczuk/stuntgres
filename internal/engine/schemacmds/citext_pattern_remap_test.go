@@ -6,11 +6,11 @@ import (
 
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
 )
@@ -122,7 +122,7 @@ func TestCitextPatternStoredRemap(t *testing.T) {
 			}
 			mapped := rebound.(plan.CitextPatternExpr)
 			mappedRoutine, ok := mapped.RoutineReference.(*catalog.Procedure)
-			if !ok || mapped.Ref != mappedRef || !exec.SameRoutineDeclaration(current, mappedRoutine) || mappedRoutine.Revision() != captured.Revision() || mapped.Kind != original.Kind || mapped.Properties() != original.Properties() || mapped.SourcePosition() != original.SourcePosition() {
+			if !ok || mapped.Ref != mappedRef || !routine.SameRoutineDeclaration(current, mappedRoutine) || mappedRoutine.Revision() != captured.Revision() || mapped.Kind != original.Kind || mapped.Properties() != original.Properties() || mapped.SourcePosition() != original.SourcePosition() {
 				t.Fatal("lost selected routine capture", mapped)
 			}
 			for _, argument := range mapped.Args {

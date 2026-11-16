@@ -7,6 +7,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/extension"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 )
 
@@ -164,7 +165,7 @@ func (h *statementHost) EnterNativeRoutineConfiguration(d *catalog.Procedure) (f
 	if err != nil {
 		return nil, err
 	}
-	current, err := exec.ValidateStoredRoutineDescriptor(auth.Catalog, d)
+	current, err := routine.ValidateStoredRoutineDescriptor(auth.Catalog, d)
 	if err != nil {
 		return nil, err
 	}

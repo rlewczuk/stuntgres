@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/authorization"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 )
 
@@ -22,7 +22,7 @@ func ValidateVerifyHeapam[A Authority](h Host[A], n plan.InstalledVerifyHeapamEx
 		return err
 	}
 	current, ok := auth.Access().Catalog.Procedure(n.Ref.Address)
-	if !ok || n.RoutineReference != n.Procedure || !exec.SameRoutineDeclaration(current, n.Procedure) {
+	if !ok || n.RoutineReference != n.Procedure || !routine.SameRoutineDeclaration(current, n.Procedure) {
 		return fmt.Errorf("stuntgres: stale installed verify_heapam declaration")
 	}
 	n.Procedure, n.RoutineReference = current, current

@@ -14,6 +14,7 @@ import (
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
@@ -38,11 +39,11 @@ func TestRoutineAlterDeclarationIdentity(t *testing.T) {
 	current.ObjectName = "renamed_abs"
 	current.ObjectNamespace = ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}
 	current.ObjectRevision++
-	if !exec.SameRoutineDeclaration(&current, captured) {
+	if !routine.SameRoutineDeclaration(&current, captured) {
 		t.Fatal("mutable labels/revision changed declaration identity")
 	}
 	current.Extension = ids.ObjectAddress{ClassID: ids.ExtensionClassID, ObjectID: 99001}
-	if !exec.SameRoutineDeclaration(&current, captured) {
+	if !routine.SameRoutineDeclaration(&current, captured) {
 		t.Fatal("current membership changed immutable declaration identity")
 	}
 	for _, mutate := range []func(*catalog.Procedure){
@@ -61,23 +62,23 @@ func TestRoutineAlterDeclarationIdentity(t *testing.T) {
 	} {
 		forged := current
 		mutate(&forged)
-		if exec.SameRoutineDeclaration(&forged, captured) {
+		if routine.SameRoutineDeclaration(&forged, captured) {
 			t.Fatal("forged declaration accepted", forged)
 		}
 	}
-	if exec.SameRoutineDeclaration(nil, captured) || exec.SameRoutineDeclaration(&current, nil) {
+	if routine.SameRoutineDeclaration(nil, captured) || routine.SameRoutineDeclaration(&current, nil) {
 		t.Fatal("nil declaration accepted")
 	}
 	bodyAddress := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 1811}
 	body := e.CatalogRead().MustProcedure(bodyAddress)
 	freshBody := engine.New().CatalogRead().MustProcedure(bodyAddress)
-	if len(body.Body) == 0 || !exec.SameRoutineDeclaration(freshBody, body) {
+	if len(body.Body) == 0 || !routine.SameRoutineDeclaration(freshBody, body) {
 		t.Fatal("equivalent bootstrap body links depend on allocator pointers")
 	}
 	forgedBody := *body
 	forgedBody.Body = append([]catalog.RoutineBodyEdge(nil), body.Body...)
 	forgedBody.Body[0].Routine = captured
-	if exec.SameRoutineDeclaration(&forgedBody, body) {
+	if routine.SameRoutineDeclaration(&forgedBody, body) {
 		t.Fatal("forged immutable body link accepted")
 	}
 }

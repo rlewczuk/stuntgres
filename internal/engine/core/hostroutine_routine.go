@@ -5,10 +5,10 @@ import (
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/hostroutine"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/proc"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -51,7 +51,7 @@ func (s *StatementScope) invokeHostRoutine(d *catalog.Procedure, frame *proc.Fra
 	if err != nil {
 		return value, err
 	}
-	if _, err = exec.ValidateRoutineDescriptor(before.Catalog, before.Roles, d); err != nil {
+	if _, err = routine.ValidateRoutineDescriptor(before.Catalog, before.Roles, d); err != nil {
 		return value, err
 	}
 	store := s.Op.EffectiveSettings()
@@ -77,7 +77,7 @@ func (s *StatementScope) invokeHostRoutine(d *catalog.Procedure, frame *proc.Fra
 		if failure != nil {
 			return failure
 		}
-		if _, failure = exec.ValidateRoutineDescriptor(current.Catalog, current.Roles, d); failure != nil {
+		if _, failure = routine.ValidateRoutineDescriptor(current.Catalog, current.Roles, d); failure != nil {
 			return failure
 		}
 		invoker := current

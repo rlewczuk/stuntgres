@@ -7,10 +7,10 @@ import (
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ddl"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/stored"
 
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqlstate"
 )
 
@@ -48,7 +48,7 @@ func SynchronizeTriggersLocked(c *catalog.Candidate, stageRead func() catalog.Re
 		if original == nil {
 			return nil, nil
 		}
-		return exec.ValidateStoredRoutineDescriptor(read, original)
+		return routine.ValidateStoredRoutineDescriptor(read, original)
 	})
 	var replacementSources map[ids.OID]bool
 	if root, ok := read.Relation(replacement.Relation); ok && root.Partition != nil && len(root.Partition.Children) != 0 {

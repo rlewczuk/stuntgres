@@ -5,10 +5,10 @@ import (
 	"fmt"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -24,8 +24,8 @@ func earthCheckSQL(view catalog.Read, n plan.EarthCheckExpr) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	captured, err := exec.ExpressionRoutineDescriptor(n)
-	if err != nil || captured == nil || captured.Address() != helper.Address() || !exec.SameRoutineDeclaration(helper, captured) {
+	captured, err := routine.ExpressionRoutineDescriptor(n)
+	if err != nil || captured == nil || captured.Address() != helper.Address() || !routine.SameRoutineDeclaration(helper, captured) {
 		return "", fmt.Errorf("stuntgres: foreign earth CHECK helper capture")
 	}
 	namespace, ok := view.Namespace(helper.Namespace())

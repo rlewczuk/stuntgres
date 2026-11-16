@@ -10,7 +10,6 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/functions"
@@ -21,6 +20,8 @@ import (
 	"stuntgres/internal/engine/typedef"
 	"stuntgres/internal/sqltype"
 	"testing"
+
+	"stuntgres/internal/engine/routine"
 )
 
 func ltreeArrayOwnershipBinding(t *testing.T, e *core.Engine, s *session.Session, direct bool) *plan.ProjectNode {
@@ -242,8 +243,8 @@ func TestLtreeArrayLifetime(t *testing.T) {
 		if next.Ref != reference(old.Ref) || next.Ref == old.Ref || next.Formals[0] != types(old.Formals[0]) || next.Formals[1] != types(old.Formals[1]) || next.Formals == old.Formals || next.Info.Source != old.Info.Source || next.Info.Occurrence != old.Info.Occurrence || next.Operation != old.Operation {
 			t.Fatal("remap lost exact ownership")
 		}
-		captured, err := exec.ExpressionRoutineDescriptor(next)
-		if err != nil || captured == old.RoutineReference || !exec.SameRoutineDeclaration(tv.MustProcedure(captured.Address()), captured) {
+		captured, err := routine.ExpressionRoutineDescriptor(next)
+		if err != nil || captured == old.RoutineReference || !routine.SameRoutineDeclaration(tv.MustProcedure(captured.Address()), captured) {
 			t.Fatal("remapped captured declaration", err)
 		}
 		if old.Ref.Domain() != sv.CatalogOwner().Domain || ltreeArrayOwnershipCall(t, bound.Expressions[i]).Formals != old.Formals {

@@ -366,7 +366,7 @@ func TestEarthPointExpression(t *testing.T) {
 		}
 		actual := remapped.(*plan.ProjectNode).Expressions[0].(plan.SelectedOperatorExpr)
 		n := actual.Provider.(plan.InstalledEarthPointExpr)
-		if actual.Ref != mapRef(selected.Ref) || actual.Operator.Address() != mapping[op.Address()] || n.Ref != mapRef(call.Ref) || !exec.SameRoutineDeclaration(after.MustProcedure(n.Ref.Address), n.Procedure) {
+		if actual.Ref != mapRef(selected.Ref) || actual.Operator.Address() != mapping[op.Address()] || n.Ref != mapRef(call.Ref) || !routine.SameRoutineDeclaration(after.MustProcedure(n.Ref.Address), n.Procedure) {
 			t.Fatal("remap shed operator/callable identity")
 		}
 		if err := stored.ValidateInstalledEarthPoint(n, after); err != nil {

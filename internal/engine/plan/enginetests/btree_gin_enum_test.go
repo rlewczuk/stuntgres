@@ -13,6 +13,7 @@ import (
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
 )
@@ -119,7 +120,7 @@ func TestBtreeGINCompoundBinding(t *testing.T) {
 	}
 	mapped := query.(*plan.ValuesNode).Rows[0][0].(plan.GinEnumCompareExpr)
 	mappedProcedure, ok := mapped.RoutineReference.(*catalog.Procedure)
-	if !ok || mapped.Ref.Domain() != currentView.CatalogOwner().Domain || mapped.Ref.Address != currentProcedure.Address() || !exec.SameRoutineDeclaration(currentProcedure, mappedProcedure) || mappedProcedure.Revision() != procedure.Revision() || mapped.Properties() != original.Properties() {
+	if !ok || mapped.Ref.Domain() != currentView.CatalogOwner().Domain || mapped.Ref.Address != currentProcedure.Address() || !routine.SameRoutineDeclaration(currentProcedure, mappedProcedure) || mappedProcedure.Revision() != procedure.Revision() || mapped.Properties() != original.Properties() {
 		t.Fatal("remap lost original callable provenance", mapped)
 	}
 	for _, arg := range mapped.Args {

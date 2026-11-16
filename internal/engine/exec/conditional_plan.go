@@ -3,6 +3,7 @@ package exec
 import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
@@ -45,7 +46,7 @@ func simplifyConditionalNode(c *Context, expression expr.Expr, decisiveDefaults 
 		c.PreparedDomainChecks = local.PreparedDomainChecks
 		return call, false, nil
 	}
-	recipe, recipeErr := ExpressionRecipeDescriptor(expression)
+	recipe, recipeErr := routine.ExpressionRecipeDescriptor(expression)
 	if recipeErr != nil {
 		return nil, false, recipeErr
 	}

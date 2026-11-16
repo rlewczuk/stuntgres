@@ -55,7 +55,7 @@ func TestCreateAggregatePayloadDeclarationFence(t *testing.T) {
 	copy := *original
 	payload := *original.Aggregate
 	copy.Aggregate = &payload
-	if !exec.SameRoutineDeclaration(original, &copy) {
+	if !routine.SameRoutineDeclaration(original, &copy) {
 		t.Fatal("equal actual definition refused")
 	}
 	for _, change := range []func(*catalog.AggregateDefinition){
@@ -67,7 +67,7 @@ func TestCreateAggregatePayloadDeclarationFence(t *testing.T) {
 	} {
 		payload = *original.Aggregate
 		change(&payload.Definition)
-		if exec.SameRoutineDeclaration(original, &copy) {
+		if routine.SameRoutineDeclaration(original, &copy) {
 			t.Fatal("changed aggregate payload silently retargeted retained declaration")
 		}
 	}

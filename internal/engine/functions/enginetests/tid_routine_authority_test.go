@@ -13,6 +13,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -59,7 +60,7 @@ func TestTIDRoutineAuthority(t *testing.T) {
 			if err != nil {
 				t.Fatal("actual TID operator selection", err)
 			}
-			outer, err := exec.ExpressionRoutineDescriptor(node)
+			outer, err := routine.ExpressionRoutineDescriptor(node)
 			if err != nil || outer == nil || outer.Builtin == nil {
 				t.Fatal("missing selected declaration", outer, err)
 			}

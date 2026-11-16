@@ -10,11 +10,11 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/hostroutine"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 )
 
@@ -70,7 +70,7 @@ func TestTransformCapturedConsumerOwnership(t *testing.T) {
 	enginetest.Run(t, e, "ALTER FUNCTION owner_chain_a(hstore) OWNER TO owner_capture_actor")
 	before := e.CatalogRead()
 	seed := checkedDefaultOwnerProcedure(t, before, "owner_chain_a")
-	if seed == historical || seed.Owner == historical.Owner || historical.SQLBody == nil || !exec.SameRoutineDeclaration(seed, historical) {
+	if seed == historical || seed.Owner == historical.Owner || historical.SQLBody == nil || !routine.SameRoutineDeclaration(seed, historical) {
 		t.Fatal("missing actual compatible historical owner COW carrier")
 	}
 	names := []string{"owner_transform", "owner_chain_a", "owner_chain_b", "owner_nested_pl", "owner_nested_default", "owner_support", "owner_aggregate_wrapper"}
@@ -169,7 +169,7 @@ func TestTransformCapturedConsumerOwnership(t *testing.T) {
 			retained = captured
 		}
 	}
-	if retained == nil || retained == historical || retained.SQLBody != nextA.SQLBody || retained.SQL != nextA.SQL || !exec.SameRoutineDeclaration(nextA, retained) {
+	if retained == nil || retained == historical || retained.SQLBody != nextA.SQLBody || retained.SQL != nextA.SQL || !routine.SameRoutineDeclaration(nextA, retained) {
 		t.Fatal("historical COW lost original-identity memo sharing/current compatibility")
 	}
 	expectedRevision := historical.Revision()
@@ -257,7 +257,7 @@ func TestTransformIncompatibleCapturePublication(t *testing.T) {
 	enginetest.Run(t, e, "CREATE OR REPLACE FUNCTION owner_cycle_a(v hstore) RETURNS hstore LANGUAGE SQL RETURN CASE WHEN exist(v,'recurse') THEN owner_cycle_b(delete(v,'recurse')) ELSE owner_transform(v) END")
 	before := e.CatalogRead()
 	a := checkedDefaultOwnerProcedure(t, before, "owner_cycle_a")
-	if exec.SameRoutineDeclaration(a, historical) || a.SQLBody == historical.SQLBody {
+	if routine.SameRoutineDeclaration(a, historical) || a.SQLBody == historical.SQLBody {
 		t.Fatal("fixture lacks genuine incompatible current/historical bodies")
 	}
 	pair := before.Get(host.Transforms.At(0).Pair).(*catalog.Transform)

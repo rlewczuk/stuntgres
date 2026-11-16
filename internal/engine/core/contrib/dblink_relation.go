@@ -6,12 +6,12 @@ import (
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/regobj"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqlstate"
 )
 
@@ -21,7 +21,7 @@ func dblinkRoutineAuthority[A Authority](auth A, procedure *catalog.Procedure, r
 		return ids.ErrCatalogReplaced
 	}
 	current, ok := view.Catalog.Procedure(ref.Address)
-	if !ok || !exec.SameRoutineDeclaration(current, procedure) {
+	if !ok || !routine.SameRoutineDeclaration(current, procedure) {
 		return ids.ErrCatalogReplaced
 	}
 	if err := extension.ValidateDblinkIdentity(view.Catalog, current, ref); err != nil {

@@ -430,7 +430,7 @@ func TestLtreeComparisonTransport(t *testing.T) {
 				}
 				if ref := expr.InfoOf(node).RoutineReference; ref != nil {
 					captured, ok := ref.(*catalog.Procedure)
-					if !ok || !exec.SameRoutineDeclaration(current, captured) || captured.Revision() != procedure.Revision() {
+					if !ok || !routine.SameRoutineDeclaration(current, captured) || captured.Revision() != procedure.Revision() {
 						t.Fatal("incoherent original routine", ref)
 					}
 				}
@@ -439,7 +439,7 @@ func TestLtreeComparisonTransport(t *testing.T) {
 				}
 				if branch, ok := node.(plan.CaseExpr); ok {
 					for _, arm := range branch.Arms {
-						if !exec.SameRoutineDeclaration(current, arm.Routine) || arm.Routine.Revision() != procedure.Revision() || arm.RoutineRef != view.CatalogOwner().Domain.Ref(view.Epoch(), current.Address()) {
+						if !routine.SameRoutineDeclaration(current, arm.Routine) || arm.Routine.Revision() != procedure.Revision() || arm.RoutineRef != view.CatalogOwner().Domain.Ref(view.Epoch(), current.Address()) {
 							t.Fatal("source CASE branch capture retained")
 						}
 					}
@@ -453,7 +453,7 @@ func TestLtreeComparisonTransport(t *testing.T) {
 			if row, ok := mapped.(plan.RowComparisonExpr); ok {
 				for _, pair := range row.Comparisons {
 					captured, ok := pair.RoutineReference.(*catalog.Procedure)
-					if !ok || !exec.SameRoutineDeclaration(current, captured) || captured.Revision() != procedure.Revision() || pair.RoutineRef != view.CatalogOwner().Domain.Ref(view.Epoch(), current.Address()) {
+					if !ok || !routine.SameRoutineDeclaration(current, captured) || captured.Revision() != procedure.Revision() || pair.RoutineRef != view.CatalogOwner().Domain.Ref(view.Epoch(), current.Address()) {
 						t.Fatal("source row-pair routine capture retained")
 					}
 				}

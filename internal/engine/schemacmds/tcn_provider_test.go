@@ -8,11 +8,11 @@ import (
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -96,7 +96,7 @@ func TestTcnProviderAuthority(t *testing.T) {
 	if rebuilt.(functions.Tcn).RoutineReference != d {
 		t.Fatal("rebuild lost authority")
 	}
-	if _, err := exec.ExpressionRoutineDescriptor(rebuilt); err != nil {
+	if _, err := routine.ExpressionRoutineDescriptor(rebuilt); err != nil {
 		t.Fatal(err)
 	}
 	enginetest.RoleExecute(t, e, op, "ALTER FUNCTION triggered_change_notification() RENAME TO real_tcn")

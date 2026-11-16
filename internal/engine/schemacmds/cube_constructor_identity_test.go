@@ -14,6 +14,7 @@ import (
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
 )
@@ -189,7 +190,7 @@ func cubeCallableIdentity(t *testing.T, first, last sqltype.CubeOperation) {
 			t.Fatal(err)
 		}
 		actual := remapped.(*plan.ProjectNode).Expressions[0].(plan.InstalledCubeExpr)
-		if !exec.SameRoutineDeclaration(after.MustProcedure(mapRef(node.Ref).Address), actual.Procedure) || actual.Procedure.Revision() != procedure.Revision() || actual.Ref != mapRef(node.Ref) || actual.CubeType != imported.SQLType || actual.Operation != operation {
+		if !routine.SameRoutineDeclaration(after.MustProcedure(mapRef(node.Ref).Address), actual.Procedure) || actual.Procedure.Revision() != procedure.Revision() || actual.Ref != mapRef(node.Ref) || actual.CubeType != imported.SQLType || actual.Operation != operation {
 			t.Fatal("remap lost authority", actual)
 		}
 		if err := stored.ValidateInstalledCube(actual, after); err != nil {

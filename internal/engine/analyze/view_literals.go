@@ -5,7 +5,6 @@ import (
 	"reflect"
 	"stuntgres/internal/engine/catalog"
 
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/functions"
@@ -525,7 +524,7 @@ func (b *Binder) captureNormalizedViewLiteralTree(raw parser.Expr, bound expr.Ex
 		}
 		_, typeNameShortcut := b.Prepared.Types[PreparedTypeKey{Offset: r.Pos.Offset, Kind: TypeNameCast}]
 		if r.Syntax == parser.FunctionCast && !typeNameShortcut {
-			procedure, err := exec.ExpressionRoutineDescriptor(bound)
+			procedure, err := routine.ExpressionRoutineDescriptor(bound)
 			if err != nil {
 				return err
 			}
@@ -708,7 +707,7 @@ func (b *Binder) captureNormalizedViewLiteralTree(raw parser.Expr, bound expr.Ex
 			}
 			return protocol(expr.WrittenFunction, r.Args)
 		}
-		if p, err := exec.ExpressionRoutineDescriptor(bound); err != nil {
+		if p, err := routine.ExpressionRoutineDescriptor(bound); err != nil {
 			return err
 		} else if p != nil {
 			ref := b.Host.CatalogOwner().Domain.Ref(b.BindingCatalog().Epoch(), p.Address())
@@ -1136,7 +1135,7 @@ func (b *Binder) captureProviderReference(path ViewLiteralPath, raw parser.Expr,
 	if ref != b.Host.CatalogOwner().Domain.Ref(read.Epoch(), p.Address()) {
 		return fmt.Errorf("stuntgres: invalid frozen provider reference")
 	}
-	if _, err := exec.ValidateStoredRoutineDescriptor(read, p); err != nil {
+	if _, err := routine.ValidateStoredRoutineDescriptor(read, p); err != nil {
 		return err
 	}
 	symbol := ""
@@ -1181,7 +1180,7 @@ func (b *Binder) captureOwnedAggregateReference(path ViewLiteralPath, raw parser
 	if ref != b.Host.CatalogOwner().Domain.Ref(read.Epoch(), procedure.Address()) {
 		return fmt.Errorf("stuntgres: invalid frozen aggregate reference")
 	}
-	if _, err := exec.ValidateStoredRoutineDescriptor(read, procedure); err != nil {
+	if _, err := routine.ValidateStoredRoutineDescriptor(read, procedure); err != nil {
 		return err
 	}
 	return b.Capture.CaptureRoutineReference(path, ref)

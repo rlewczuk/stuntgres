@@ -13,6 +13,7 @@ import (
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqlstate"
 )
 
@@ -393,7 +394,7 @@ func AdmitAggregateSupport(c *Context, call *plan.AggregateCall) error {
 		aggregate, supports := provider.AggregateSupports()
 		if aggregate != nil {
 			original, valid := aggregate.(*catalog.Procedure)
-			if !valid || original == nil || call.Procedure == nil || !SameRoutineDeclaration(original, call.Procedure) {
+			if !valid || original == nil || call.Procedure == nil || !routine.SameRoutineDeclaration(original, call.Procedure) {
 				return fmt.Errorf("stuntgres: mismatched array aggregate support owner")
 			}
 			var selected [2]*catalog.Procedure
@@ -479,7 +480,7 @@ func admitAggregateComponents(c *Context, aggregate *catalog.Procedure, componen
 	if err != nil || !auth.Live() {
 		return err
 	}
-	current, err := ValidateRoutineDescriptor(auth.Catalog, auth.Roles, aggregate)
+	current, err := routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, aggregate)
 	if err != nil {
 		return err
 	}
@@ -687,11 +688,11 @@ func validateTransitionCall(call expr.Expr, support *catalog.Procedure, result s
 		}
 		return nil
 	}
-	declaration, err := ExpressionRoutineDescriptor(call)
+	declaration, err := routine.ExpressionRoutineDescriptor(call)
 	if err != nil {
 		return err
 	}
-	if declaration == nil || declaration.Address() != support.Address() || !SameRoutineDeclaration(declaration, support) || call.ResultUsage().Type != result.Type {
+	if declaration == nil || declaration.Address() != support.Address() || !routine.SameRoutineDeclaration(declaration, support) || call.ResultUsage().Type != result.Type {
 		return fmt.Errorf("stuntgres: mismatched transition scalar declaration")
 	}
 	return nil

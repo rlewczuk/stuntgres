@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
 )
@@ -36,7 +37,7 @@ func TestTimestampSeriesRoutineAuthority(t *testing.T) {
 			if !ok || len(carrier.Args) != tc.arity || !exec.SourceAllowed(carrier) || !binder.Clause.QueryHasTargetSet {
 				t.Fatal("original SRF arity/source/project carrier", node)
 			}
-			captured, err := exec.ExpressionRoutineDescriptor(node)
+			captured, err := routine.ExpressionRoutineDescriptor(node)
 			if err != nil || captured == nil || captured.Builtin == nil {
 				t.Fatal("missing genuine selected declaration", captured, err)
 			}
@@ -146,7 +147,7 @@ func TestTimestampSeriesRoutineAuthority(t *testing.T) {
 				t.Fatal("render original carrier", err)
 			}
 			rebound, _, reboundEvaluation := strictNullUnitBind(t, e, op, scope, text)
-			reboundDescriptor, err := exec.ExpressionRoutineDescriptor(rebound)
+			reboundDescriptor, err := routine.ExpressionRoutineDescriptor(rebound)
 			if err != nil || reboundDescriptor != captured || len(rebound.(plan.SeriesExpr).Args) != tc.arity {
 				t.Fatal("render/rebind lost original full-IN declaration", reboundDescriptor, err)
 			}

@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
 )
@@ -78,7 +79,7 @@ func refreshIndexRecipe(evaluation *exec.Context, parent *catalog.Relation, depe
 					args[i] = next
 				}
 			}
-			if args == nil && exec.SameRoutineDeclaration(current, call.Procedure) {
+			if args == nil && routine.SameRoutineDeclaration(current, call.Procedure) {
 				return node, false, nil
 			}
 			if args == nil {

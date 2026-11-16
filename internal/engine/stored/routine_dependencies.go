@@ -4,9 +4,9 @@ import (
 	"fmt"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 )
 
 // Reuse the persisted recipe's actual reference when validating it. COW ACL and
@@ -54,16 +54,16 @@ func (r ScalarRenderer) recordStoredRoutine(view catalog.Read, node expr.Expr) e
 			}
 		}
 	}
-	captured, err := exec.ExpressionRoutineDescriptor(node)
+	captured, err := routine.ExpressionRoutineDescriptor(node)
 	if err != nil || captured == nil {
 		return err
 	}
 	if err := r.recordStoredRoutineDescriptor(view, captured); err != nil {
 		return err
 	}
-	return exec.WalkRoutineBody(captured, node, func(body *catalog.Procedure) error {
+	return routine.WalkRoutineBody(captured, node, func(body *catalog.Procedure) error {
 		current, ok := r.descriptor(view, body.Address()).(*catalog.Procedure)
-		if !ok || !exec.SameRoutineDeclaration(current, body) {
+		if !ok || !routine.SameRoutineDeclaration(current, body) {
 			return fmt.Errorf("stuntgres: stale stored SQL body declaration")
 		}
 		// Body links describe immutable declarations; only this renderer's
@@ -73,7 +73,7 @@ func (r ScalarRenderer) recordStoredRoutine(view catalog.Read, node expr.Expr) e
 }
 
 func (r ScalarRenderer) recordStoredRoutineDescriptor(view catalog.Read, captured *catalog.Procedure) error {
-	current, err := exec.ValidateStoredRoutineDescriptor(view, captured)
+	current, err := routine.ValidateStoredRoutineDescriptor(view, captured)
 	if err != nil {
 		return err
 	}

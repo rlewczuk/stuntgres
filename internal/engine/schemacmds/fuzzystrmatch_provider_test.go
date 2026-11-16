@@ -19,6 +19,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
@@ -369,7 +370,7 @@ func TestDaitchMokotoffRemap(t *testing.T) {
 	v, err := n.Eval(&exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}})
 	ownedArray, _ := target.CatalogRead().LookupType(1009)
 	ownedText, _ := target.CatalogRead().LookupType(sqltype.Text)
-	if err != nil || v.Type() != ownedArray || v.ArrayElement(0).Type() != ownedText || !exec.SameRoutineDeclaration(view.MustProcedure(imported.Members[0]), n.Procedure) || n.Procedure.Revision() != sourceProcedure.Revision() {
+	if err != nil || v.Type() != ownedArray || v.ArrayElement(0).Type() != ownedText || !routine.SameRoutineDeclaration(view.MustProcedure(imported.Members[0]), n.Procedure) || n.Procedure.Revision() != sourceProcedure.Revision() {
 		t.Fatal("remapped provider/generations", v, err)
 	}
 	// Foreign import can share immutable builtin TEXT/text[] descriptors.

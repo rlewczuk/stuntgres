@@ -5,7 +5,6 @@ import (
 
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/fdw"
 	"stuntgres/internal/engine/routine"
 )
@@ -207,7 +206,7 @@ func (e *Engine) retainedRoutineProcedureRemapper(current catalog.Read) catalog.
 		if original == nil {
 			return nil, nil
 		}
-		if _, err := exec.ValidateStoredRoutineDescriptor(current, original); err != nil {
+		if _, err := routine.ValidateStoredRoutineDescriptor(current, original); err != nil {
 			return nil, err
 		}
 		return graph(original)

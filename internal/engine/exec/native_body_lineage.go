@@ -7,6 +7,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/proc"
+	"stuntgres/internal/engine/routine"
 )
 
 // Established only by BeginNativeBody/BeginExpandedNativeDeclaration after the
@@ -67,7 +68,7 @@ func nativeSourceRoutineLifetime(auth RoutineAccess, source nativeRoutineSource,
 		return ids.ObjectRef{}, ids.ErrCatalogReplaced
 	}
 	if source.Recipe != nil {
-		owner, presentation, err := routineRecipeParts(source.Recipe)
+		owner, presentation, err := routine.RoutineRecipeParts(source.Recipe)
 		if err != nil {
 			return ids.ObjectRef{}, err
 		}
@@ -79,15 +80,15 @@ func nativeSourceRoutineLifetime(auth RoutineAccess, source nativeRoutineSource,
 		}
 	}
 	if source.Body.Outer != nil {
-		if _, err := ValidateStoredRoutineDescriptor(auth.Catalog, source.Body.Outer); err != nil {
+		if _, err := routine.ValidateStoredRoutineDescriptor(auth.Catalog, source.Body.Outer); err != nil {
 			return ids.ObjectRef{}, err
 		}
 	}
-	current, err := ValidateStoredRoutineDescriptor(auth.Catalog, source.Routine)
+	current, err := routine.ValidateStoredRoutineDescriptor(auth.Catalog, source.Routine)
 	if err != nil {
 		return ids.ObjectRef{}, err
 	}
-	selected, err := ValidateRoutineDescriptor(auth.Catalog, auth.Roles, captured)
+	selected, err := routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, captured)
 	if err != nil {
 		return ids.ObjectRef{}, err
 	}
@@ -105,13 +106,13 @@ func nativeSourceRoutineLifetime(auth RoutineAccess, source nativeRoutineSource,
 			if err != nil {
 				return ids.ObjectRef{}, err
 			}
-			if member.Address() == selected.Address() && SameRoutineDeclaration(member, captured) {
+			if member.Address() == selected.Address() && routine.SameRoutineDeclaration(member, captured) {
 				return auth.Ref(selected.Address()), nil
 			}
 		}
 	} else {
 		for _, edge := range current.Body {
-			if edge.Routine != nil && edge.Routine.Address() == selected.Address() && SameRoutineDeclaration(edge.Routine, captured) {
+			if edge.Routine != nil && edge.Routine.Address() == selected.Address() && routine.SameRoutineDeclaration(edge.Routine, captured) {
 				return auth.Ref(selected.Address()), nil
 			}
 		}
@@ -211,7 +212,7 @@ func validateNativeBodyCallsite(c *Context, auth RoutineAccess, captured *catalo
 			if err != nil {
 				return err
 			}
-			if member.Address() == captured.Address() && SameRoutineDeclaration(member, captured) {
+			if member.Address() == captured.Address() && routine.SameRoutineDeclaration(member, captured) {
 				return nil
 			}
 		}
@@ -231,7 +232,7 @@ func validateNativeBodyCallsite(c *Context, auth RoutineAccess, captured *catalo
 		return fmt.Errorf("stuntgres: missing native body manifest ordinal")
 	}
 	edge := outer.Body[ordinal-1]
-	if edge.Routine == nil || edge.Routine.Address() != captured.Address() || !SameRoutineDeclaration(edge.Routine, captured) {
+	if edge.Routine == nil || edge.Routine.Address() != captured.Address() || !routine.SameRoutineDeclaration(edge.Routine, captured) {
 		return fmt.Errorf("stuntgres: foreign native body manifest ordinal")
 	}
 	return nil

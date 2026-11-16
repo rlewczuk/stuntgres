@@ -6,8 +6,8 @@ import (
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 )
 
 func TestLanguageInvocationCurrentCapability(t *testing.T) {
@@ -41,10 +41,10 @@ func TestLanguageInvocationCurrentCapability(t *testing.T) {
 	if _, err := catalog.ResolveLanguageExecution(private, &replacement); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := exec.ValidateStoredRoutineDescriptor(private, declaration); err == nil {
+	if _, err := routine.ValidateStoredRoutineDescriptor(private, declaration); err == nil {
 		t.Fatal("current procedural replacement incorrectly retained captured SQL execution authority")
 	}
-	if _, err := exec.ValidateStoredRoutineDescriptor(read, declaration); err != nil {
+	if _, err := routine.ValidateStoredRoutineDescriptor(read, declaration); err != nil {
 		t.Fatal("private rejected invocation changed original authority", err)
 	}
 	if read.Get(language.Address()) != language || language.Procedural || declaration.SQL.PL != nil {

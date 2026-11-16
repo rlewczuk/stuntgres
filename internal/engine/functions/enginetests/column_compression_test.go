@@ -10,6 +10,7 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
@@ -21,7 +22,7 @@ func TestColumnCompressionProtocol(t *testing.T) {
 		t.Run(operand, func(t *testing.T) {
 			node, binder, evaluation := strictNullUnitBind(t, e, op, scope, "pg_catalog.pg_column_compression("+operand+")")
 			n := node.(functions.ColumnCompression)
-			declaration, err := exec.ExpressionRoutineDescriptor(n)
+			declaration, err := routine.ExpressionRoutineDescriptor(n)
 			if err != nil || declaration == nil || declaration.Builtin == nil {
 				t.Fatal("selected declaration", declaration, err)
 			}

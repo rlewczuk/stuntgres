@@ -20,6 +20,7 @@ import (
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
@@ -36,7 +37,7 @@ func TestUUIDOsspExpressionIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	n := node.(plan.InstalledUUIDOsspExpr)
-	if carrier, err := exec.ExpressionRoutineDescriptor(n); err != nil || carrier != n.Procedure {
+	if carrier, err := routine.ExpressionRoutineDescriptor(n); err != nil || carrier != n.Procedure {
 		t.Fatal("missing common original routine carrier", carrier, err)
 	}
 	if n.Ref.Address != ext.Members[0] || n.ResultUsage().Type.ID() != sqltype.UUID || exec.PlannedVolatility(n) != expr.Volatile || !analyze.ValidInstalledUUIDOsspShape(n) || !analyze.ClosedUUIDDefault(n) || plan.GenerationImmutable(n) {
@@ -253,7 +254,7 @@ func TestUUIDOsspRoutineOriginalAuthority(t *testing.T) {
 	}
 	node, binder, evaluation := strictNullUnitBind(t, e, op, scope, "uuid_generate_v4()")
 	n := node.(plan.InstalledUUIDOsspExpr)
-	captured, err := exec.ExpressionRoutineDescriptor(node)
+	captured, err := routine.ExpressionRoutineDescriptor(node)
 	if err != nil || captured != n.Procedure || captured.Address() != ext.Members[0] || captured.RoutineKind != catalog.FunctionRoutine || captured.Result != 2950 || captured.Signature != "" || !captured.Strict || captured.Volatility != expr.Volatile || len(captured.Body) != 0 || n.Ref.Domain() != e.Catalog.Domain {
 		t.Fatal("genuine zero-arity original declaration", captured, err)
 	}
@@ -319,7 +320,7 @@ func TestUUIDOsspRoutineOriginalAuthority(t *testing.T) {
 		auth.Catalog.State().SetDescriptor(n.Ref.Address, &bad)
 		probe := evaluation
 		probe.RoutineAuthority = &auth
-		if exec.SameRoutineDeclaration(&bad, captured) || exec.AdmitRoutineCall(&probe, node, true, false) == nil {
+		if routine.SameRoutineDeclaration(&bad, captured) || exec.AdmitRoutineCall(&probe, node, true, false) == nil {
 			t.Fatal("incompatible current provider/kind admitted")
 		}
 	}
@@ -372,8 +373,8 @@ func TestUUIDOsspRoutineOriginalAuthority(t *testing.T) {
 		t.Fatal("remap original selected uuid declaration", err)
 	}
 	relocated := remapped.(*plan.ProjectNode).Expressions[0]
-	current, err := exec.ExpressionRoutineDescriptor(relocated)
-	if err != nil || !exec.SameRoutineDeclaration(state.MustProcedure(mapping[n.Ref.Address]), current) || current.Revision() != captured.Revision() || !analyze.ValidInstalledUUIDOsspShape(relocated.(plan.InstalledUUIDOsspExpr)) {
+	current, err := routine.ExpressionRoutineDescriptor(relocated)
+	if err != nil || !routine.SameRoutineDeclaration(state.MustProcedure(mapping[n.Ref.Address]), current) || current.Revision() != captured.Revision() || !analyze.ValidInstalledUUIDOsspShape(relocated.(plan.InstalledUUIDOsspExpr)) {
 		t.Fatal("remapped common and installed carriers diverged", err)
 	}
 	auth := enginetest.CatalogAuthorization(e, view)
@@ -458,7 +459,7 @@ func TestUUIDOsspRoutineDefaultACL(t *testing.T) {
 		current := auth.Catalog.MustProcedure(address)
 		ref := e.Catalog.Domain.Ref(auth.Catalog.Epoch(), address)
 		rights, err := auth.Effective(ref, false)
-		if err != nil || current.ACL.Explicit != tc.explicit || (rights&authorization.ExecutePrivilege != 0) != tc.execute || !exec.SameRoutineDeclaration(current, original) {
+		if err != nil || current.ACL.Explicit != tc.explicit || (rights&authorization.ExecutePrivilege != 0) != tc.execute || !routine.SameRoutineDeclaration(current, original) {
 			t.Fatal("default/explicit current EXECUTE", tc.sql, current.ACL, rights, err)
 		}
 		evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}, EvalAdmission: exec.EvalAdmission{RoutineAuthority: &auth, RoutineRecipe: true, RoutineChecks: binder.Dependencies}}

@@ -8,10 +8,10 @@ import (
 	"stuntgres/internal/engine/functions"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/regobj"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
@@ -72,7 +72,7 @@ func (v *View) ProviderRecipeProcedure(read catalog.Read, path analyze.ViewLiter
 	if err := (ProcedureProvider{}).Validate(read, p); err != nil {
 		return nil, err
 	}
-	if _, err := exec.ValidateStoredRoutineDescriptor(read, p); err != nil {
+	if _, err := routine.ValidateStoredRoutineDescriptor(read, p); err != nil {
 		return nil, err
 	}
 	symbol := ""

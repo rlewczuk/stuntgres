@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -33,7 +34,7 @@ func nativeBodyRequired(root plan.Node, xml2Only bool) bool {
 		}
 		plan.QueryExpressions(node, func(expression expr.Expr) {
 			plan.WalkExpression(expression, func(selected expr.Expr) {
-				declaration, err := ExpressionRoutineDescriptor(selected)
+				declaration, err := routine.ExpressionRoutineDescriptor(selected)
 				if err != nil || declaration != nil && (xml2Only && extension.StockXML2.SupportsRoutineConfiguration(declaration) || !xml2Only && (len(declaration.Body) != 0 || declaration.DeclarationBody != nil)) {
 					required = true
 				}

@@ -10,6 +10,7 @@ import (
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/role"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
@@ -19,7 +20,7 @@ func TestRoutineDirectStrictNullLifetime(t *testing.T) {
 	readerOp, readerDone := enginetest.RoleOperation(t, e, "jsonb_authority_reader")
 	defer readerDone()
 	node, binder, evaluation := strictNullUnitBind(t, e, op, scope, "abs(NULL::integer)")
-	captured, err := exec.ExpressionRoutineDescriptor(node)
+	captured, err := routine.ExpressionRoutineDescriptor(node)
 	if err != nil || captured == nil || !exec.StrictScalarRoutine(captured) {
 		t.Fatal("missing actual strict scalar carrier", err)
 	}
@@ -68,7 +69,7 @@ func TestRoutineBoundStrictNullAdmission(t *testing.T) {
 	defer done()
 	for _, text := range []string{"abs($1::integer)", "abs(v)"} {
 		node, binder, evaluation := strictNullUnitBind(t, e, op, scope, text)
-		captured, err := exec.ExpressionRoutineDescriptor(node)
+		captured, err := routine.ExpressionRoutineDescriptor(node)
 		if err != nil || !exec.StrictScalarRoutine(captured) {
 			t.Fatal("missing strict scalar declaration", err)
 		}

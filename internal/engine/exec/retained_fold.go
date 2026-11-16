@@ -6,6 +6,7 @@ import (
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -48,7 +49,7 @@ func FoldPlanningExpression(c *Context, node expr.Expr) (sqltype.Value, error) {
 			key.Origin = FoldOrigin{Owner: c.Catalog.CatalogOwner().Domain.Ref(c.Catalog.Epoch(), recipe.Owner.Address()), Attribute: int32(-recipe.Action - 2), Definition: recipe.Rule, Revision: recipe.Presentation.DefinitionRevision()}
 		}
 	}
-	if selected, err := ExpressionRoutineDescriptor(node); err != nil {
+	if selected, err := routine.ExpressionRoutineDescriptor(node); err != nil {
 		return sqltype.Value{}, err
 	} else if selected != nil {
 		key.Callable = selected
@@ -168,7 +169,7 @@ func sameFoldCallable(a, b expr.RoutineReference) bool {
 	}
 	left, lok := a.(*catalog.Procedure)
 	right, rok := b.(*catalog.Procedure)
-	return lok && rok && SameRoutineDeclaration(left, right)
+	return lok && rok && routine.SameRoutineDeclaration(left, right)
 }
 
 // Only selected executable providers/usages enter this planning manifest. Raw

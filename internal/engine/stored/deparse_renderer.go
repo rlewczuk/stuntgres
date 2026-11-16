@@ -8,11 +8,11 @@ import (
 
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/regobj"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
@@ -861,7 +861,7 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 		if r.RoutineDeclaration {
 			procedure, err = routineMetadataProcedure(r.Catalog, n.Procedure)
 		} else {
-			procedure, err = exec.ValidateStoredRoutineDescriptor(r.Catalog, n.Procedure)
+			procedure, err = routine.ValidateStoredRoutineDescriptor(r.Catalog, n.Procedure)
 		}
 		if err != nil {
 			return "", err

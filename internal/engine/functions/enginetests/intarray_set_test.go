@@ -15,6 +15,8 @@ import (
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 	"testing"
+
+	"stuntgres/internal/engine/routine"
 )
 
 func TestIntarraySetBinding(t *testing.T) {
@@ -50,7 +52,7 @@ func TestIntarraySetBinding(t *testing.T) {
 		if !ok || node.Operation != operation || node.Member != uint8(6+operation) || node.RoutineReference != procedure || node.Ref.Address != procedure.Address() {
 			t.Fatal("selected role", bound)
 		}
-		selected, err := exec.ExpressionRoutineDescriptor(node)
+		selected, err := routine.ExpressionRoutineDescriptor(node)
 		if err != nil || selected != procedure {
 			t.Fatal("selected opaque declaration", err)
 		}

@@ -6,10 +6,10 @@ import (
 
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/parser"
 )
 
@@ -34,7 +34,7 @@ func (v *View) sampleSourceProcedure(read catalog.Read, path analyze.ViewLiteral
 		return nil, fmt.Errorf("stuntgres: mismatched frozen sampling occurrence")
 	}
 	procedure, ok := read.Procedure(ref.Address)
-	if !ok || !exec.SameRoutineDeclaration(procedure, source.Sample.Procedure) {
+	if !ok || !routine.SameRoutineDeclaration(procedure, source.Sample.Procedure) {
 		return nil, ids.ErrCatalogReplaced
 	}
 	argumentType, err := extension.SamplingArgumentType(read, procedure)

@@ -13,12 +13,12 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
@@ -119,7 +119,7 @@ func TestHstoreJSONBStoredReconstruction(t *testing.T) {
 			if err != nil || spec.Name != call.Name || spec.Namespace != call.Namespace || len(spec.Args) != 1 || spec.Args[0].Transport != expr.TransportCast || spec.Args[0].TransportType != call.Formal.Usage() {
 				t.Fatal("qualified reconstruction lost formal replay authority", err)
 			}
-			captured, err := exec.ExpressionRoutineDescriptor(call)
+			captured, err := routine.ExpressionRoutineDescriptor(call)
 			if err != nil || captured != call.RoutineReference {
 				t.Fatal("selected declaration lost", err)
 			}
@@ -243,8 +243,8 @@ func TestHstoreJSONBStoredRemapOwnership(t *testing.T) {
 		if next.Formal != targetBase.SQLType || next.Arg.ResultUsage().Type != targetBase.SQLType || next.ResultUsage().Type == old.ResultUsage().Type || next.ResultUsage().Type != types(old.ResultUsage().Type) || next.Ref != expected || next.Ref == old.Ref || next.Member != old.Member || next.Loose != old.Loose || next.Info.Source != old.Info.Source || next.Info.Occurrence != old.Info.Occurrence || next.Properties() != old.Properties() {
 			t.Fatal("authorized remap lost target generations or exact source provenance")
 		}
-		current, err := exec.ExpressionRoutineDescriptor(next)
-		if err != nil || current == old.RoutineReference || current.Address() != te.Members[next.Member] || !exec.SameRoutineDeclaration(tv.MustProcedure(current.Address()), current) || current.Revision() != old.RoutineReference.(*catalog.Procedure).Revision() {
+		current, err := routine.ExpressionRoutineDescriptor(next)
+		if err != nil || current == old.RoutineReference || current.Address() != te.Members[next.Member] || !routine.SameRoutineDeclaration(tv.MustProcedure(current.Address()), current) || current.Revision() != old.RoutineReference.(*catalog.Procedure).Revision() {
 			t.Fatal("remap substituted current declaration instead of reprovenancing original", err)
 		}
 		if sourceBase.SQLType != old.Formal || old.Ref.Domain() != sv.CatalogOwner().Domain || old.ResultUsage().Type == next.ResultUsage().Type || !reflect.DeepEqual(bound.Expressions[i], original[i]) {

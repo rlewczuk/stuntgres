@@ -14,6 +14,7 @@ import (
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -84,7 +85,7 @@ func TestINETSubnetRoutineAuthority(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		d, err := exec.ExpressionRoutineDescriptor(node)
+		d, err := routine.ExpressionRoutineDescriptor(node)
 		if err != nil || d == nil || d.Builtin == nil {
 			t.Fatal(d, err)
 		}
@@ -112,7 +113,7 @@ func TestINETSubnetRoutineAuthority(t *testing.T) {
 		if err != nil {
 			t.Fatal(tc.name, err)
 		}
-		called, err := exec.ExpressionRoutineDescriptor(call)
+		called, err := routine.ExpressionRoutineDescriptor(call)
 		if err != nil || called == nil || called.Builtin != decl {
 			t.Fatal("call did not select original operator routine", called, err)
 		}

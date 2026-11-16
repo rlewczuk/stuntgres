@@ -349,7 +349,7 @@ func (s *StatementScope) sepgsqlBodyDecision(auth AuthorizationView, d *catalog.
 	if aggregate != nil {
 		_, d, err = exec.ValidateAggregateSupportMembership(auth.Catalog, auth.Roles, aggregate, d)
 	} else {
-		d, err = exec.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, d)
+		d, err = routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, d)
 	}
 	if err != nil {
 		return "", false, err

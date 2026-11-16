@@ -6,12 +6,12 @@ import (
 
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
 )
@@ -82,7 +82,7 @@ func TestCitextRegexpRemap(t *testing.T) {
 		}
 		current := view.MustProcedure(installation.Members[42+index])
 		captured, ok := mapped.RoutineReference.(*catalog.Procedure)
-		if !ok || !exec.SameRoutineDeclaration(current, captured) || captured.Revision() != call.RoutineReference.(*catalog.Procedure).Revision() || mapped.Citext.Ref != view.CatalogOwner().Domain.Ref(view.Epoch(), current.Address()) || mapped.Args[0].ResultUsage().Type != imported.SQLType || mapped.Args[1].ResultUsage().Type != imported.SQLType {
+		if !ok || !routine.SameRoutineDeclaration(current, captured) || captured.Revision() != call.RoutineReference.(*catalog.Procedure).Revision() || mapped.Citext.Ref != view.CatalogOwner().Domain.Ref(view.Epoch(), current.Address()) || mapped.Args[0].ResultUsage().Type != imported.SQLType || mapped.Args[1].ResultUsage().Type != imported.SQLType {
 			t.Fatal("lost capture", index, mapped)
 		}
 		if call.Args[0].ResultUsage().Type != sourceType.SQLType || call.Citext.Ref.Domain() != sourceView.CatalogOwner().Domain {

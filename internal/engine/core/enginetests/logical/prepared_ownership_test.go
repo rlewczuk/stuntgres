@@ -10,10 +10,10 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 )
 
 // The permanent public PreparedAuthority scenario owns changed operands and live
@@ -62,7 +62,7 @@ func TestLogicalStreamPreparedOwnership(t *testing.T) {
 	if !ok || len(call.Args) != 4 {
 		t.Fatal("decoding operands not retained by real source", source.Calls)
 	}
-	selected, err := exec.ExpressionRoutineDescriptor(call)
+	selected, err := routine.ExpressionRoutineDescriptor(call)
 	if err != nil || selected == nil || selected.Address().ObjectID != 3784 || expr.InfoOf(call).RoutineReference == nil {
 		t.Fatal("accepted provider authority", selected, err)
 	}

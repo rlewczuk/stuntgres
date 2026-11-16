@@ -15,6 +15,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/proc"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/sepgsql"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/sqltype"
@@ -95,7 +96,7 @@ func sepgsqlInitializationBindOperation(t *testing.T, e *core.Engine, op *sessio
 
 func sepgsqlInitializationSite(t *testing.T, evaluation *exec.Context, node expr.Expr) exec.RoutineInitializationSite {
 	t.Helper()
-	p, err := exec.ExpressionRoutineDescriptor(node)
+	p, err := routine.ExpressionRoutineDescriptor(node)
 	if err != nil || p == nil {
 		t.Fatal("missing genuinely selected routine", err)
 	}
@@ -344,7 +345,7 @@ func TestSepgsqlSimulationInitialization(t *testing.T) {
 				t.Fatal("expanded CallPart adopted entered-body owner")
 			}
 		}
-		unrelated, err := exec.ExpressionRoutineDescriptor(project.Expressions[1])
+		unrelated, err := routine.ExpressionRoutineDescriptor(project.Expressions[1])
 		if err != nil || unrelated == nil {
 			t.Fatal(err)
 		}

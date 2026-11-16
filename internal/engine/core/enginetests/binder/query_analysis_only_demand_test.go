@@ -16,6 +16,7 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/engine/view"
 	"stuntgres/internal/parser"
@@ -75,7 +76,7 @@ func analysisOnlySnapshot(root plan.Node, dependencies []catalog.ExpressionDepen
 			if q, ok := node.(plan.SubqueryExpr); ok {
 				s.queries = append(s.queries, q.QueryPlan)
 			}
-			p, err := exec.ExpressionRoutineDescriptor(node)
+			p, err := routine.ExpressionRoutineDescriptor(node)
 			if err != nil {
 				panic(err)
 			}

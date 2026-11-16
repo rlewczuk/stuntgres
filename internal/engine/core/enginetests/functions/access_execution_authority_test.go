@@ -11,6 +11,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
 )
@@ -44,7 +45,7 @@ func TestAccessExecutionInquiryOriginalAuthority(t *testing.T) {
 			if !ok || call.Kind != family.kind || call.Count != len(args) || call.ResultUsage().Type.ID() != sqltype.Bool || call.Properties().Volatility != expr.Stable || call.Validate() != nil {
 				t.Fatal("typed carrier", node)
 			}
-			captured, err := exec.ExpressionRoutineDescriptor(call)
+			captured, err := routine.ExpressionRoutineDescriptor(call)
 			if err != nil || captured == nil || captured.Builtin == nil {
 				t.Fatal("selected declaration", captured, err)
 			}

@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqlstate"
 )
 
@@ -24,7 +25,7 @@ func ValidateTablefuncCrosstab[A Authority](h Host[A], n plan.InstalledTablefunc
 		return err
 	}
 	current, ok := auth.Access().Catalog.Procedure(n.Ref.Address)
-	if !ok || n.RoutineReference != n.Procedure || !exec.SameRoutineDeclaration(current, n.Procedure) {
+	if !ok || n.RoutineReference != n.Procedure || !routine.SameRoutineDeclaration(current, n.Procedure) {
 		return fmt.Errorf("stuntgres: stale installed crosstab declaration")
 	}
 	// Validate the retained capture as well as the current declaration. Replacing

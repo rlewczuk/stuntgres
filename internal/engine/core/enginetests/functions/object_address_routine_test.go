@@ -11,6 +11,7 @@ import (
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
 )
@@ -37,7 +38,7 @@ func TestObjectAddressRoutineOriginalAuthority(t *testing.T) {
 			if !ok || carrier.Slots != tc.slots || carrier.Validate() != nil {
 				t.Fatal("canonical named-slot carrier", node)
 			}
-			captured, err := exec.ExpressionRoutineDescriptor(node)
+			captured, err := routine.ExpressionRoutineDescriptor(node)
 			if err != nil || captured == nil {
 				t.Fatal("missing genuine routine reference", captured, err)
 			}

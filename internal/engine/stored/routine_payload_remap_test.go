@@ -6,7 +6,6 @@ import (
 
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
@@ -75,7 +74,7 @@ func TestRoutineHistoricalPayloadRemap(t *testing.T) {
 	if captured.SQL != published.SQL || captured.SQLBody != published.SQLBody || captured.SQLDefaults != published.SQLDefaults || captured.SQL == definition || captured.SQLBody == body || captured.SQLDefaults == defaults {
 		t.Fatal("same original payload did not receive one shared mapped identity")
 	}
-	if !exec.SameRoutineDeclaration(published, captured) || captured.Signature != "95001" || captured.Result != 95001 || captured.SQL.Formals[0].Usage.Type != types[1] || captured.SQL.Formals[1].Usage.Type != types[1] || captured.SQL.Inputs[0].Type != types[1] || captured.SQL.Result.Type != types[1] {
+	if !routine.SameRoutineDeclaration(published, captured) || captured.Signature != "95001" || captured.Result != 95001 || captured.SQL.Formals[0].Usage.Type != types[1] || captured.SQL.Formals[1].Usage.Type != types[1] || captured.SQL.Inputs[0].Type != types[1] || captured.SQL.Result.Type != types[1] {
 		t.Fatal("mapped original SQL ABI or current association lost", captured)
 	}
 	if captured.Body[0].Routine != captured || captured.Body[1].Routine != captured || published.Body[0].Routine != captured {

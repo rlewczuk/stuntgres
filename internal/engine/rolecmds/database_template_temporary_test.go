@@ -9,10 +9,10 @@ import (
 	"stuntgres/internal/engine/control"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/rolecmds"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/engine/sequence"
 	"stuntgres/internal/engine/session"
@@ -134,7 +134,7 @@ func TestDatabaseTemplateTemporaryMetadata(t *testing.T) {
 		t.Fatal("copied routine lost its destination declaration or preserved principal")
 	}
 	call, ok := cloneTable.ColumnMeta.Defaults[1].Expression.(plan.SQLRoutineExpr)
-	if !ok || call.Procedure == nil || call.Procedure == sourceProcedure || call.RoutineReference != call.Procedure || call.Procedure.Owner != cloneProcedure.Owner || !exec.SameRoutineDeclaration(cloneProcedure, call.Procedure) || call.Ref != target.Catalog.Domain.Ref(read.Epoch(), functionAddress) || call.ResultUsage() != cloneProcedure.RoutineDefinition().Result || !call.Signature.ValidFor(cloneProcedure.RoutineDefinition()) {
+	if !ok || call.Procedure == nil || call.Procedure == sourceProcedure || call.RoutineReference != call.Procedure || call.Procedure.Owner != cloneProcedure.Owner || !routine.SameRoutineDeclaration(cloneProcedure, call.Procedure) || call.Ref != target.Catalog.Domain.Ref(read.Epoch(), functionAddress) || call.ResultUsage() != cloneProcedure.RoutineDefinition().Result || !call.Signature.ValidFor(cloneProcedure.RoutineDefinition()) {
 		t.Fatal("copied function default lost destination declaration/reference/result generation")
 	}
 	if err := call.ValidateStoredProvider(); err != nil {

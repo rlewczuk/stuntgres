@@ -16,6 +16,8 @@ import (
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 	"testing"
+
+	"stuntgres/internal/engine/routine"
 )
 
 // Public results are in reference/roles; this observes actual retained definition,
@@ -56,7 +58,7 @@ func TestReplicationSlotPreparedOwnership(t *testing.T) {
 		if !ok || n.Kind != functions.SlotCreatePhysical || n.Arity != 2 || n.Slots[1] != 2 || n.Labels[1] != "temporary" || n.RoutineReference == nil {
 			t.Fatal("lost immutable call recipe/provenance", call)
 		}
-		d, err := exec.ExpressionRoutineDescriptor(call)
+		d, err := routine.ExpressionRoutineDescriptor(call)
 		if err != nil || d == nil || d.Address().ObjectID != 3779 {
 			t.Fatal("lost selected full declaration", d, err)
 		}
@@ -85,7 +87,7 @@ func TestReplicationSlotPreparedOwnership(t *testing.T) {
 	if !ok || drop.Kind != functions.SlotDrop || drop.ResultUsage().Type.ID() != sqltype.Void || drop.RoutineReference == nil {
 		t.Fatal("strict NULL erased VOID call admission")
 	}
-	descriptor, err := exec.ExpressionRoutineDescriptor(drop)
+	descriptor, err := routine.ExpressionRoutineDescriptor(drop)
 	if err != nil || descriptor == nil || descriptor.Address().ObjectID != 3780 {
 		t.Fatal("strict NULL lost selected drop declaration", descriptor, err)
 	}

@@ -11,7 +11,6 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/control"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
@@ -34,7 +33,7 @@ func TestBackupControlTypedRecipes(t *testing.T) {
 		node, _, evaluation := strictNullUnitBind(t, e, op, scope, tc.call)
 		n := node.(functions.BackupControl)
 		before := n
-		d, err := exec.ExpressionRoutineDescriptor(n)
+		d, err := routine.ExpressionRoutineDescriptor(n)
 		if err != nil || d == nil || !d.Strict || d.Volatility != expr.Volatile || d.Builtin.Parallel != 'r' || d.ReturnsSet() {
 			t.Fatal("typed declaration", d, err)
 		}
@@ -199,7 +198,7 @@ func TestBackupControlCatalogSeeds(t *testing.T) {
 	}
 	for i, call := range []string{"pg_backup_start('x')", "pg_backup_stop()"} {
 		node, _, _ := strictNullUnitBind(t, e, op, scope, call)
-		d, err := exec.ExpressionRoutineDescriptor(node)
+		d, err := routine.ExpressionRoutineDescriptor(node)
 		if err != nil {
 			t.Fatal(err)
 		}

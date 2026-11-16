@@ -9,8 +9,8 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/dml"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
@@ -58,12 +58,12 @@ func TestTriggerBuiltinsCapability(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := exec.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, &forged); err == nil {
+		if _, err := routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, &forged); err == nil {
 			t.Fatal("forged live carrier admitted")
 		}
 		_, _, foreignRead, _, _ := triggerUnitFixture(t, "BEGIN RETURN NEW; END")
 		foreignBuiltin := foreignRead.MustProcedure(d.Address())
-		if _, err := exec.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, foreignBuiltin); err == nil {
+		if _, err := routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, foreignBuiltin); err == nil {
 			t.Fatal("foreign principal carrier admitted")
 		}
 	}

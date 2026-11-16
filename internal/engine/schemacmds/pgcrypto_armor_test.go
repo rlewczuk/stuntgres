@@ -10,12 +10,12 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -176,7 +176,7 @@ func TestPgcryptoArmorRetainedSourceIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := mapped.(*plan.ProjectNode).Expressions[0].(plan.InstalledPgpArmorHeadersExpr)
-	if m.Ref != remap(n.Ref) || !exec.SameRoutineDeclaration(destination.MustProcedure(m.Ref.Address), m.Procedure) || n.Procedure != view.Get(n.Ref.Address) || query.Expressions[0].(plan.InstalledPgpArmorHeadersExpr).Ref != n.Ref || &query.Expressions[0] == &mapped.(*plan.ProjectNode).Expressions[0] {
+	if m.Ref != remap(n.Ref) || !routine.SameRoutineDeclaration(destination.MustProcedure(m.Ref.Address), m.Procedure) || n.Procedure != view.Get(n.Ref.Address) || query.Expressions[0].(plan.InstalledPgpArmorHeadersExpr).Ref != n.Ref || &query.Expressions[0] == &mapped.(*plan.ProjectNode).Expressions[0] {
 		t.Fatal("retained/remapped owner lost", m)
 	}
 	if err := stored.ValidateInstalledPgpArmorHeaders(m, destination); err != nil {

@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/extension"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
@@ -39,7 +40,7 @@ func (h *statementHost) ActivateXML2XPathTableCommand(procedure *catalog.Procedu
 		if procedure != nil {
 			current, _ = auth.Access().Catalog.Procedure(procedure.Address())
 		}
-		if current == nil || extension.XML2ProviderOf(current) != extension.StockXML2 || !exec.SameRoutineDeclaration(current, procedure) {
+		if current == nil || extension.XML2ProviderOf(current) != extension.StockXML2 || !routine.SameRoutineDeclaration(current, procedure) {
 			err = fmt.Errorf("invalid xpath_table SPI activation")
 		} else {
 			var symbol string

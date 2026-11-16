@@ -13,6 +13,7 @@ import (
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/proc"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
 )
@@ -382,7 +383,7 @@ func (s *StatementScope) fireTrigger(event afterTriggerEvent) error {
 		if !catalog.SupportsDMLTrigger(d) {
 			err = fmt.Errorf("stuntgres: invalid installed trigger function")
 		} else {
-			_, err = exec.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, d)
+			_, err = routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, d)
 			if err == nil && catalog.NativeDMLTrigger(d) && d.Builtin == nil {
 				err = (stored.ProcedureProvider{}).Validate(auth.Catalog, d)
 			}

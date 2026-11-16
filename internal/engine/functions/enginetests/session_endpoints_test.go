@@ -6,9 +6,9 @@ import (
 	"reflect"
 	"testing"
 
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
 )
@@ -28,7 +28,7 @@ func TestSessionEndpointLeafOwnership(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			node, _, evaluation := strictNullUnitBind(t, e, op, scope, tc.name+"()")
 			n := node.(functions.SessionEndpoint)
-			declaration, err := exec.ExpressionRoutineDescriptor(n)
+			declaration, err := routine.ExpressionRoutineDescriptor(n)
 			if err != nil || declaration == nil || declaration.Builtin == nil || uint32(declaration.Address().ObjectID) != tc.oid || declaration.Strict || declaration.Volatility != expr.Stable || declaration.Builtin.Parallel != 'r' || declaration.ReturnsSet() || n.ResultUsage().Type.ID() != tc.id {
 				t.Fatal("routine declaration", declaration, err)
 			}
@@ -55,7 +55,7 @@ func TestSessionEndpointLeafOwnership(t *testing.T) {
 					t.Fatal(err)
 				}
 				rebuilt := next.(functions.SessionEndpoint)
-				descriptor, err := exec.ExpressionRoutineDescriptor(rebuilt)
+				descriptor, err := routine.ExpressionRoutineDescriptor(rebuilt)
 				if err != nil || descriptor != declaration || rebuilt.Info != info || rebuilt.Kind != n.Kind || rebuilt.RoutineReference != n.RoutineReference || rebuilt.Usage.Type != n.Usage.Type || n != before {
 					t.Fatal("reconstruction ownership", rebuilt, err)
 				}

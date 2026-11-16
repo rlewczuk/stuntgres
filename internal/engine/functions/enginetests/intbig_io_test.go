@@ -18,6 +18,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/role"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
@@ -55,7 +56,7 @@ func TestIntbigGkeyIOBinding(t *testing.T) {
 			if !ok || node.Member != uint8(slot) || node.RoutineReference != procedure || node.Datum != view.MustType(ext.Installation.Members[3]).SQLType || expr.PlanningFold(node) != expr.FoldConstant || node.IntrinsicVolatility() != expr.Immutable {
 				t.Fatal("selected installed I/O ownership", bound)
 			}
-			selected, err := exec.ExpressionRoutineDescriptor(node)
+			selected, err := routine.ExpressionRoutineDescriptor(node)
 			if err != nil || selected != procedure {
 				t.Fatal("opaque routine reference changed identity", selected, err)
 			}
@@ -282,7 +283,7 @@ func TestIntbigGkeyIONullLifetimeWithoutExecute(t *testing.T) {
 	} {
 		node, dependencies := bind(raw)
 		c := exec.Context{EvalStatement: exec.EvalStatement{Context: t.Context()}, EvalAdmission: exec.EvalAdmission{RoutineAuthority: &auth, RoutineRecipe: true, RoutineChecks: dependencies}}
-		captured, err := exec.ExpressionRoutineDescriptor(node)
+		captured, err := routine.ExpressionRoutineDescriptor(node)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -345,7 +346,7 @@ func TestIntbigGkeyIODirectLifetime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	captured, err := exec.ExpressionRoutineDescriptor(node)
+	captured, err := routine.ExpressionRoutineDescriptor(node)
 	if err != nil || captured == nil {
 		t.Fatal("missing direct support declaration", err)
 	}

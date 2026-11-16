@@ -14,6 +14,7 @@ import (
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
@@ -54,7 +55,7 @@ func TestIntarraySliceBinding(t *testing.T) {
 		if !ok || node.Operation != operation || node.Member != uint8(32+operation) || node.RoutineReference != procedure || node.Ref.Address != procedure.Address() {
 			t.Fatal("selected role", bound)
 		}
-		selected, err := exec.ExpressionRoutineDescriptor(node)
+		selected, err := routine.ExpressionRoutineDescriptor(node)
 		if err != nil || selected != procedure {
 			t.Fatal("opaque selected declaration", err)
 		}

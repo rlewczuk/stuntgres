@@ -8,11 +8,11 @@ import (
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
 )
@@ -56,10 +56,10 @@ func TestDblinkConnectionIdentity(t *testing.T) {
 		if err := (stored.ProcedureProvider{}).Validate(e.Catalog.Read(state), &configured); err != nil {
 			t.Fatal("shared provider rejected current connection environment", offset, err)
 		}
-		if exec.SameRoutineDeclaration(&configured, p) {
+		if routine.SameRoutineDeclaration(&configured, p) {
 			t.Fatal("exact declaration equality relaxed for current attributes")
 		}
-		if current, err := exec.ValidateStoredRoutineDescriptor(e.Catalog.Read(state), p); err != nil || current != &configured {
+		if current, err := routine.ValidateStoredRoutineDescriptor(e.Catalog.Read(state), p); err != nil || current != &configured {
 			t.Fatal("authentic original carrier did not follow current environment", offset, err)
 		}
 		if p.SecurityDefiner != tc.definer || p.Configuration != nil || p.Parallel != 0 || p.Cost != 0 {
@@ -84,7 +84,7 @@ func TestDblinkConnectionIdentity(t *testing.T) {
 			if (stored.ProcedureProvider{}).Validate(e.Catalog.Read(state), &bad) == nil {
 				t.Fatal("shared provider accepted forged connection declaration", offset)
 			}
-			if _, err := exec.ValidateStoredRoutineDescriptor(view, &bad); err == nil {
+			if _, err := routine.ValidateStoredRoutineDescriptor(view, &bad); err == nil {
 				t.Fatal("current-environment fallback accepted forged original capture", offset)
 			}
 		}

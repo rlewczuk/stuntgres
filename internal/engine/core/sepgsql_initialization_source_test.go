@@ -13,6 +13,7 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/view"
 	"stuntgres/internal/sqltype"
 )
@@ -457,7 +458,7 @@ func TestSepgsqlSimulationInitializationNativeLineage(t *testing.T) {
 				t.Fatal("ordinary comment lost its actual statement catalog snapshot")
 			}
 			node := project.Expressions[0]
-			outer, err := exec.ExpressionRoutineDescriptor(node)
+			outer, err := routine.ExpressionRoutineDescriptor(node)
 			if err != nil || outer == nil {
 				t.Fatal(err)
 			}

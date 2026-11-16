@@ -7,6 +7,7 @@ import (
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
@@ -34,7 +35,7 @@ func (c *Context) EvalInsertUsername(n plan.InsertUsernameExpr) (sqltype.Value, 
 		}
 		ref.Epoch = auth.Catalog.Epoch()
 	}
-	current, err := ValidateRoutineDescriptor(auth.Catalog, auth.Roles, n.RoutineReference.(*catalog.Procedure))
+	current, err := routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, n.RoutineReference.(*catalog.Procedure))
 	if err != nil {
 		return sqltype.Value{}, err
 	}

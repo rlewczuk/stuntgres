@@ -10,10 +10,10 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -236,7 +236,7 @@ func TestXML2XPathTableStoredIdentity(t *testing.T) {
 		t.Fatal("current-name renderer", text, err)
 	}
 	rebound := xpathUnitExpression(t, e, "xt_current_table", "xt_current_member")
-	if rebound.Ref != n.Ref || !exec.SameRoutineDeclaration(rebound.Procedure, n.Procedure) {
+	if rebound.Ref != n.Ref || !routine.SameRoutineDeclaration(rebound.Procedure, n.Procedure) {
 		t.Fatal("detached source lost authentic routine")
 	}
 	remapped, err := stored.RemapExpression(m, func(ref ids.ObjectRef) ids.ObjectRef { return ref }, nil)

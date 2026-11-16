@@ -327,7 +327,7 @@ func TestSegIntervalStoredIdentity(t *testing.T) {
 		t.Fatal("selected operator transport", transported)
 	}
 	actual, ok := transported.Provider.(plan.InstalledSegIntervalExpr)
-	if !ok || actual.Ref.Address != mapping[call.Ref.Address] || !exec.SameRoutineDeclaration(next.MustProcedure(actual.Ref.Address), actual.Procedure) || actual.Procedure.Revision() != call.Procedure.Revision() || actual.Args[0].ResultUsage().Type != newType || actual.Plan.Operation() != sqltype.SegSame || actual.Properties() != call.Properties() {
+	if !ok || actual.Ref.Address != mapping[call.Ref.Address] || !routine.SameRoutineDeclaration(next.MustProcedure(actual.Ref.Address), actual.Procedure) || actual.Procedure.Revision() != call.Procedure.Revision() || actual.Args[0].ResultUsage().Type != newType || actual.Plan.Operation() != sqltype.SegSame || actual.Properties() != call.Properties() {
 		t.Fatal("remapped original authority", actual)
 	}
 	value, err := actual.Eval(&exec.Context{EvalStatement: exec.EvalStatement{Context: t.Context(), Catalog: view}})

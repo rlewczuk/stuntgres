@@ -10,6 +10,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/engine/table"
@@ -46,7 +47,7 @@ func (r *clusterRecipeRefresh) current(call plan.SQLRoutineExpr, dependencies []
 		return nil, catalog.Conflict{}
 	}
 	if !cached {
-		if _, err := exec.ValidateStoredRoutineDescriptor(view, current); err != nil {
+		if _, err := routine.ValidateStoredRoutineDescriptor(view, current); err != nil {
 			return nil, err
 		}
 		if r.stage.Base.Get(current.Address()) != current {
@@ -75,7 +76,7 @@ func (r *clusterRecipeRefresh) definition(node expr.Expr, dependencies []ids.Obj
 				failure = err
 				return
 			}
-			changed = changed || !exec.SameRoutineDeclaration(current, call.Procedure)
+			changed = changed || !routine.SameRoutineDeclaration(current, call.Procedure)
 		}
 		plan.ExpressionChildren(node, inspect)
 	}
@@ -108,7 +109,7 @@ func (r *clusterRecipeRefresh) definition(node expr.Expr, dependencies []ids.Obj
 				args[i] = next
 			}
 		}
-		if !copied && exec.SameRoutineDeclaration(current, call.Procedure) {
+		if !copied && routine.SameRoutineDeclaration(current, call.Procedure) {
 			return node, false, nil
 		}
 		call.Procedure, call.Info.RoutineReference = current, current

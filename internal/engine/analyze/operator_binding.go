@@ -5,7 +5,6 @@ import (
 	"strconv"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/functions"
@@ -441,7 +440,7 @@ func (b *Binder) BindSelectedOperatorRoutine(d *catalog.Procedure, args []expr.E
 	if err != nil {
 		return nil, err
 	}
-	actual, err := exec.ExpressionRoutineDescriptor(node)
+	actual, err := routine.ExpressionRoutineDescriptor(node)
 	if err != nil {
 		return nil, err
 	}

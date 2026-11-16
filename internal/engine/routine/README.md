@@ -26,6 +26,12 @@ and invalidation rules.
 - Declaration normalization, input/default/result compatibility and metadata-safe
   presentation. Display/source facts are not executable capabilities.
 - Canonical symbolic dump SQL and replay definition validation.
+- Routine descriptor carriers: reading the `*catalog.Procedure` an expression
+  node carries, checking that a captured descriptor still is the current
+  declaration (`SameRoutineDeclaration`, `ValidateRoutineDescriptor`,
+  `ValidateStoredRoutineDescriptor`), routine recipe parts and the routine body
+  walk. They read a `catalog.Read` and descriptors, never execution state;
+  `exec`, `analyze`, `stored` and core call them here.
 
 ## Invariants
 

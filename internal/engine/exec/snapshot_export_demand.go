@@ -4,6 +4,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 )
 
 // RoutineExportRootDemand follows selected immutable descriptors rather than
@@ -14,20 +15,20 @@ func RoutineExportRootDemand(read catalog.Read, routine *catalog.Procedure) bool
 	return routineExportRootDemand(read, routine, stack[:0])
 }
 
-func routineExportRootDemand(read catalog.Read, routine *catalog.Procedure, stack []*catalog.Procedure) bool {
-	if routine == nil {
+func routineExportRootDemand(read catalog.Read, procedure *catalog.Procedure, stack []*catalog.Procedure) bool {
+	if procedure == nil {
 		return false
 	}
 	for _, active := range stack {
-		if active == routine {
+		if active == procedure {
 			return false
 		}
 	}
-	if routineOwnExportRootDemand(read, routine, stack) {
+	if routineOwnExportRootDemand(read, procedure, stack) {
 		return true
 	}
 	found := false
-	_ = WalkRoutineBody(routine, nil, func(child *catalog.Procedure) error {
+	_ = routine.WalkRoutineBody(procedure, nil, func(child *catalog.Procedure) error {
 		found = found || routineOwnExportRootDemand(read, child, stack)
 		return nil
 	})

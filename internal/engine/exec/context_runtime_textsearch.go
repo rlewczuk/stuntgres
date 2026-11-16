@@ -5,6 +5,7 @@ import (
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/sqltype"
 )
 
@@ -67,7 +68,7 @@ func (c *Context) validateUnaccent(n plan.InstalledTextExpr) (ids.ObjectRef, err
 	if !preparation.StoredReferenceValid(view, c.RoutineConsumer, n.Ref) {
 		return ids.ObjectRef{}, fmt.Errorf("stuntgres: invalid installed unaccent reference")
 	}
-	current, err := ValidateStoredRoutineDescriptor(view, n.Procedure)
+	current, err := routine.ValidateStoredRoutineDescriptor(view, n.Procedure)
 	if err != nil {
 		return ids.ObjectRef{}, err
 	}

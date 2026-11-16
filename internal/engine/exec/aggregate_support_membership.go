@@ -6,6 +6,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 )
 
 // ValidateAggregateSupportMembership proves the actual owning declaration and
@@ -18,11 +19,11 @@ func ValidateAggregateSupportMembership(view catalog.Read, roles authorization.R
 	if aggregate == nil || support == nil {
 		return invalid()
 	}
-	current, err := ValidateRoutineDescriptor(view, roles, aggregate)
+	current, err := routine.ValidateRoutineDescriptor(view, roles, aggregate)
 	if err != nil {
 		return nil, nil, err
 	}
-	helper, err := ValidateRoutineDescriptor(view, roles, support)
+	helper, err := routine.ValidateRoutineDescriptor(view, roles, support)
 	if err != nil {
 		return nil, nil, err
 	}

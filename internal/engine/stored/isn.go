@@ -4,12 +4,12 @@ import (
 	"fmt"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
@@ -145,13 +145,13 @@ func remapIsnRoutine(view catalog.Read, reader catalog.DefinitionReader, capture
 	}
 	d, _ := catalog.DescriptorAt(view, reader, original.Address())
 	current, ok := d.(*catalog.Procedure)
-	if !ok || !exec.SameRoutineDeclaration(current, original) {
+	if !ok || !routine.SameRoutineDeclaration(current, original) {
 		return fmt.Errorf("stuntgres: missing remapped ISN original")
 	}
 	if captured == original && sameGeneration && original.Revision() > current.Revision() {
 		return fmt.Errorf("stuntgres: future ISN original declaration")
 	}
-	live, err := exec.ValidateStoredRoutineDescriptor(view, original)
+	live, err := routine.ValidateStoredRoutineDescriptor(view, original)
 	if err != nil {
 		return err
 	}
@@ -159,11 +159,11 @@ func remapIsnRoutine(view catalog.Read, reader catalog.DefinitionReader, capture
 }
 
 func isnNamedComparisonSQL(view catalog.Read, n plan.ComparisonExpr, render func(expr.Expr) (string, error)) (string, error) {
-	captured, err := exec.ExpressionRoutineDescriptor(n)
+	captured, err := routine.ExpressionRoutineDescriptor(n)
 	if err != nil {
 		return "", err
 	}
-	current, err := exec.ValidateStoredRoutineDescriptor(view, captured)
+	current, err := routine.ValidateStoredRoutineDescriptor(view, captured)
 	if err != nil {
 		return "", err
 	}

@@ -20,6 +20,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/schemacmds"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/engine/table"
@@ -42,7 +43,7 @@ func (c *pgcryptoProviderEvaluation) InitializePgcrypto(captured *catalog.Proced
 	if captured == nil || c.view.CatalogOwner() == nil || ref.Address != captured.Address() || ref.Domain() != c.view.CatalogOwner().Domain || ref.Epoch != c.view.Epoch() || captured.Implementation != extension.StockPgcrypto {
 		return extension.InvalidProviderDescriptor()
 	}
-	current, err := exec.ValidateStoredRoutineDescriptor(c.view, captured)
+	current, err := routine.ValidateStoredRoutineDescriptor(c.view, captured)
 	if err != nil {
 		return err
 	}

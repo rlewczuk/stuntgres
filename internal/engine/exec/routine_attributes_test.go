@@ -5,12 +5,14 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"testing"
+
+	"stuntgres/internal/engine/routine"
 )
 
 func TestRoutineAttributeDescriptorIdentity(t *testing.T) {
 	d := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 90001}, Strict: true, Volatility: expr.Immutable, SecurityDefiner: true, Parallel: 'r', Cost: 7, Rows: 12, Configuration: catalog.NewRoutineConfiguration([]string{"work_mem=64kB"})}
 	copy := *d
-	if !SameRoutineDeclaration(d, &copy) {
+	if !routine.SameRoutineDeclaration(d, &copy) {
 		t.Fatal("unchanged immutable declaration rejected")
 	}
 	for _, change := range []func(*catalog.Procedure){
@@ -23,7 +25,7 @@ func TestRoutineAttributeDescriptorIdentity(t *testing.T) {
 	} {
 		copy := *d
 		change(&copy)
-		if SameRoutineDeclaration(d, &copy) {
+		if routine.SameRoutineDeclaration(d, &copy) {
 			t.Fatal("stale semantic carrier accepted", copy)
 		}
 	}

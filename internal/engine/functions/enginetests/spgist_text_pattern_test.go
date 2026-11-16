@@ -54,7 +54,7 @@ func TestSPGiSTTextPatternProviders(t *testing.T) {
 			if !ok || operator.Function != tc.procedure || routine.OperatorRoutine(operator.Name(), operator.Left, operator.Right) != declaration {
 				t.Fatal("operator routine association", operator, declaration)
 			}
-			selected, err := exec.ExpressionRoutineDescriptor(node)
+			selected, err := routine.ExpressionRoutineDescriptor(node)
 			if err != nil || selected == nil || selected.Address().ObjectID != tc.procedure {
 				t.Fatal(selected, err)
 			}
