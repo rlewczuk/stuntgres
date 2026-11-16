@@ -5,13 +5,15 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // numericFormatInput follows template actions rather than requiring complete
 // source consumption. Nondata actions skip codepoints, never arbitrary bytes.
 func numericFormatInput(ctx context.Context, d *Descriptor, source string, t numericTemplate, env InputEnvironment) (Value, error) {
 	if t.science {
-		return Value{}, failure("0A000", `"EEEE" not supported for input`)
+		return Value{}, sqlstate.New("0A000", `"EEEE" not supported for input`)
 	}
 	numeric, monetary := env.NumericLocale.policy(), env.MonetaryLocale.policy()
 	decimalMark := "."
@@ -208,7 +210,7 @@ func numericReadRoman(ctx context.Context, s string) (int, int, error) {
 		length++
 		cursor++
 	}
-	invalid := func() (int, int, error) { return 0, 0, failure("22P02", "invalid Roman numeral") }
+	invalid := func() (int, int, error) { return 0, 0, sqlstate.New("22P02", "invalid Roman numeral") }
 	if length == 0 {
 		return invalid()
 	}

@@ -120,7 +120,7 @@ func integerCastRange(id ID) error {
 	if id == Int4 {
 		name = "integer"
 	}
-	return failure("22003", name+" out of range")
+	return sqlstate.New("22003", name+" out of range")
 }
 
 func (p CoercionPlan) applyReleased(ctx context.Context, v Value, input InputEnvironment, output OutputEnvironment) (Value, error) {
@@ -194,7 +194,7 @@ func (p CoercionPlan) applyReleased(ctx context.Context, v Value, input InputEnv
 				return target.InputWithEnvironment(ctx, v.text, -1, input)
 			}
 			if n < -128 || n > 127 {
-				return Value{}, failure("22003", "\"char\" out of range")
+				return Value{}, sqlstate.New("22003", "\"char\" out of range")
 			}
 			if n == 0 {
 				return String(target, ""), nil
@@ -233,7 +233,7 @@ func (p CoercionPlan) applyReleased(ctx context.Context, v Value, input InputEnv
 		return Value{typ: target, integer: int64(n)}, nil
 	case intervalTimeConversion:
 		if intervalInfinity(v) != 0 {
-			return Value{}, failure("22008", "cannot convert infinite interval to time")
+			return Value{}, sqlstate.New("22008", "cannot convert infinite interval to time")
 		}
 		n := v.integer % microsPerDay
 		if n < 0 {
@@ -267,7 +267,7 @@ func (p CoercionPlan) applyReleased(ctx context.Context, v Value, input InputEnv
 			return target.Input(ctx, numericOutput(number), -1)
 		}
 		kinds := [...]string{"null", "string", "numeric", "boolean", "array", "object"}
-		return Value{}, failure("22023", "cannot cast jsonb "+kinds[node.kind]+" to type "+target.DiagnosticName())
+		return Value{}, sqlstate.New("22023", "cannot cast jsonb "+kinds[node.kind]+" to type "+target.DiagnosticName())
 	case geometryCastConversion:
 		return p.geometry.Evaluate(ctx, [2]Value{v})
 	case rangeMultirangeConversion:

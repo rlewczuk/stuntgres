@@ -55,7 +55,7 @@ func binaryFormatSize(size uint64, encode bool) error {
 	if encode {
 		direction = "encoding"
 	}
-	return failure("54000", "result of "+direction+" conversion is too large")
+	return sqlstate.New("54000", "result of "+direction+" conversion is too large")
 }
 
 func binaryFormat(ctx context.Context, raw, format string, encode bool) (string, error) {
@@ -70,7 +70,7 @@ func binaryFormat(ctx context.Context, raw, format string, encode bool) (string,
 		}
 	}
 	if kind == "" {
-		return "", failure("22023", fmt.Sprintf("unrecognized encoding: \"%s\"", format))
+		return "", sqlstate.New("22023", fmt.Sprintf("unrecognized encoding: \"%s\"", format))
 	}
 	n := uint64(len(raw))
 	estimate := n
@@ -147,7 +147,7 @@ func binaryFormatPass(ctx context.Context, raw, kind string, encode bool, out *s
 				}
 				i++
 				if i == len(raw) {
-					return 0, failure("22023", "invalid hexadecimal data: odd number of digits")
+					return 0, sqlstate.New("22023", "invalid hexadecimal data: odd number of digits")
 				}
 				lo, err := hexNibble(raw[i:])
 				if err != nil {
@@ -171,7 +171,7 @@ func binaryFormatPass(ctx context.Context, raw, kind string, encode bool, out *s
 					continue
 				}
 				if i+3 >= len(raw) || raw[i+1] < '0' || raw[i+1] > '3' || raw[i+2] < '0' || raw[i+2] > '7' || raw[i+3] < '0' || raw[i+3] > '7' {
-					return 0, failure("22P02", "invalid input syntax for type bytea")
+					return 0, sqlstate.New("22P02", "invalid input syntax for type bytea")
 				}
 				emit((raw[i+1]-'0')<<6 | (raw[i+2]-'0')<<3 | (raw[i+3] - '0'))
 				i += 3
@@ -195,14 +195,14 @@ func binaryFormatPass(ctx context.Context, raw, kind string, encode bool, out *s
 						} else if pos == 3 {
 							end = 2
 						} else {
-							return 0, failure("22023", "unexpected \"=\" while decoding base64 sequence")
+							return 0, sqlstate.New("22023", "unexpected \"=\" while decoding base64 sequence")
 						}
 					}
 				} else {
 					b = binaryBase64Digit(c)
 					if b < 0 {
 						_, width := utf8.DecodeRuneInString(raw[i:])
-						return 0, failure("22023", fmt.Sprintf("invalid symbol \"%s\" found while decoding base64 sequence", raw[i:i+width]))
+						return 0, sqlstate.New("22023", fmt.Sprintf("invalid symbol \"%s\" found while decoding base64 sequence", raw[i:i+width]))
 					}
 				}
 				buf = buf<<6 + uint32(b)

@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"strings"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Only construction mutates these nodes. Published values share an immutable
@@ -104,7 +106,7 @@ func checkJSONBUniqueKeys(ctx context.Context, fields []jsonbEntry) error {
 			return err
 		}
 		if c == 0 {
-			return failure("22030", "duplicate JSON object key value")
+			return sqlstate.New("22030", "duplicate JSON object key value")
 		}
 	}
 	return ctx.Err()

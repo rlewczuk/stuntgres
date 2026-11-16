@@ -27,12 +27,12 @@ type Host interface {
 
 func transaction(h Host, label string) error {
 	if h.SubscriptionInBlock() {
-		return failure("25001", label+" cannot run inside a transaction block")
+		return sqlstate.New("25001", label+" cannot run inside a transaction block")
 	}
 	return nil
 }
 func passwordPrivilege() error {
-	e := failure("42501", "password_required=false is superuser-only")
+	e := sqlstate.New("42501", "password_required=false is superuser-only")
 	e.Hint = "Subscriptions with the password_required option set to false may only be created or modified by the superuser."
 	return e
 }
@@ -42,7 +42,7 @@ func validateConnection(text string, passwordRequired, superuser bool) error {
 		return err
 	}
 	if !superuser && passwordRequired && !password {
-		e := failure("2F003", "password is required")
+		e := sqlstate.New("2F003", "password is required")
 		e.Detail = "Non-superusers must provide a password in the connection string."
 		return e
 	}
@@ -52,7 +52,7 @@ func publications(s *parser.Subscription, old []string) ([]string, error) {
 	requested := make([]string, len(s.Publications))
 	for i, name := range s.Publications {
 		if slices.Contains(requested[:i], name.Text) {
-			return nil, failure("42710", fmt.Sprintf(`publication name "%s" used more than once`, name.Text))
+			return nil, sqlstate.New("42710", fmt.Sprintf(`publication name "%s" used more than once`, name.Text))
 		}
 		requested[i] = name.Text
 	}
@@ -64,18 +64,18 @@ func publications(s *parser.Subscription, old []string) ([]string, error) {
 		index := slices.Index(next, name)
 		if s.Action == "add" {
 			if index >= 0 {
-				return nil, failure("42710", fmt.Sprintf(`publication "%s" is already in subscription "%s"`, name, s.Name.Text))
+				return nil, sqlstate.New("42710", fmt.Sprintf(`publication "%s" is already in subscription "%s"`, name, s.Name.Text))
 			}
 			next = append(next, name)
 		} else {
 			if index < 0 {
-				return nil, failure("42P17", fmt.Sprintf(`publication "%s" is not in subscription "%s"`, name, s.Name.Text))
+				return nil, sqlstate.New("42P17", fmt.Sprintf(`publication "%s" is not in subscription "%s"`, name, s.Name.Text))
 			}
 			next = slices.Delete(next, index, index+1)
 		}
 	}
 	if len(next) == 0 {
-		return nil, failure("42P17", "cannot drop all the publications from a subscription")
+		return nil, sqlstate.New("42P17", "cannot drop all the publications from a subscription")
 	}
 	return next, nil
 }
@@ -105,7 +105,7 @@ func Stage(h Host, auth ddl.Authority, s *parser.Subscription) error {
 			}
 		}
 		if !permitted {
-			e := failure("42501", "permission denied to create subscription")
+			e := sqlstate.New("42501", "permission denied to create subscription")
 			e.Detail = `Only roles with privileges of the "pg_create_subscription" role may create subscriptions.`
 			return e
 		}
@@ -116,7 +116,7 @@ func Stage(h Host, auth ddl.Authority, s *parser.Subscription) error {
 			return passwordPrivilege()
 		}
 		if h.StageRead().NameAddress(key) != (ids.ObjectAddress{}) {
-			return failure("42710", fmt.Sprintf(`subscription "%s" already exists`, s.Name.Text))
+			return sqlstate.New("42710", fmt.Sprintf(`subscription "%s" already exists`, s.Name.Text))
 		}
 		d := &catalog.Subscription{ObjectName: s.Name.Text, Database: v.CatalogOwner.DatabaseAddress(), Owner: v.State.CurrentUser, Connection: s.Connection, SlotName: s.Name.Text, HasSlot: true, Enabled: o.enabled, Streaming: 'p', TwoPhase: 'd', PasswordRequired: true, SynchronousCommit: "off", Origin: "any"}
 		o.apply(d)
@@ -129,7 +129,7 @@ func Stage(h Host, auth ddl.Authority, s *parser.Subscription) error {
 		}
 		d.SetPublications(pubs)
 		if o.connect {
-			return failure("0A000", "subscription publisher connections are not available")
+			return sqlstate.New("0A000", "subscription publisher connections are not available")
 		}
 		oid, err := h.AllocateSharedOID()
 		if err != nil {
@@ -166,7 +166,7 @@ func Stage(h Host, auth ddl.Authority, s *parser.Subscription) error {
 			h.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf(`subscription "%s" does not exist, skipping`, s.Name.Text)})
 			return nil
 		}
-		return failure("42704", fmt.Sprintf(`subscription "%s" does not exist`, s.Name.Text))
+		return sqlstate.New("42704", fmt.Sprintf(`subscription "%s" does not exist`, s.Name.Text))
 	}
 	if s.Action == "owner" {
 		target, err := access.SchemaOwner(v, s.Target.Text, s.OwnerIdentity)
@@ -185,7 +185,7 @@ func Stage(h Host, auth ddl.Authority, s *parser.Subscription) error {
 	}
 	next := *d
 	if s.Action == "refresh" && !d.Enabled {
-		return failure("55000", "ALTER SUBSCRIPTION ... REFRESH is not allowed for disabled subscriptions")
+		return sqlstate.New("55000", "ALTER SUBSCRIPTION ... REFRESH is not allowed for disabled subscriptions")
 	}
 	o, err := parseOptions(s, h)
 	if err != nil {
@@ -197,7 +197,7 @@ func Stage(h Host, auth ddl.Authority, s *parser.Subscription) error {
 			if err = transaction(h, "DROP SUBSCRIPTION"); err != nil {
 				return err
 			}
-			return failure("0A000", "subscription replication slot removal is not available")
+			return sqlstate.New("0A000", "subscription replication slot removal is not available")
 		}
 		if origin, ok := h.StageRead().Get(h.StageRead().NameAddress(catalog.ReplicationOriginNameKey(d.ReplicationOriginName()))).(*catalog.ReplicationOrigin); ok {
 			if err := h.ClearReplicationOrigin(origin.Address().ObjectID); err != nil {
@@ -218,14 +218,14 @@ func Stage(h Host, auth ddl.Authority, s *parser.Subscription) error {
 		next.Connection = s.Connection
 	case "enable":
 		if !d.HasSlot {
-			return failure("55000", "cannot enable subscription that does not have a slot name")
+			return sqlstate.New("55000", "cannot enable subscription that does not have a slot name")
 		}
 		next.Enabled = true
 	case "disable":
 		next.Enabled = false
 	case "options":
 		if o.supplied["slot_name"] && o.values["slot_name"] == "none" && d.Enabled {
-			return failure("55000", "cannot set slot_name = NONE for enabled subscription")
+			return sqlstate.New("55000", "cannot set slot_name = NONE for enabled subscription")
 		}
 		if o.supplied["password_required"] && o.values["password_required"] == "false" && !actor.Superuser {
 			return passwordPrivilege()
@@ -235,23 +235,23 @@ func Stage(h Host, auth ddl.Authority, s *parser.Subscription) error {
 				continue
 			}
 			if d.Enabled {
-				return failure("55000", fmt.Sprintf(`cannot set option "%s" for enabled subscription`, name))
+				return sqlstate.New("55000", fmt.Sprintf(`cannot set option "%s" for enabled subscription`, name))
 			}
 			remote := name == "failover" || o.values[name] == "false"
 			if remote {
 				if !d.HasSlot {
-					return failure("55000", fmt.Sprintf(`cannot set option "%s" for a subscription that does not have a slot name`, name))
+					return sqlstate.New("55000", fmt.Sprintf(`cannot set option "%s" for a subscription that does not have a slot name`, name))
 				}
 				if err = transaction(h, `ALTER SUBSCRIPTION ... SET (`+name+`)`); err != nil {
 					return err
 				}
 				if name == "two_phase" && o.supplied["slot_name"] {
-					return failure("42601", `"slot_name" and "two_phase" cannot be altered at the same time`)
+					return sqlstate.New("42601", `"slot_name" and "two_phase" cannot be altered at the same time`)
 				}
 			}
 		}
 		if o.supplied["failover"] || o.supplied["two_phase"] && o.values["two_phase"] == "false" {
-			return failure("0A000", "subscription replication slot alteration is not available")
+			return sqlstate.New("0A000", "subscription replication slot alteration is not available")
 		}
 		o.apply(&next)
 	case "set", "add", "remove", "refresh":
@@ -264,7 +264,7 @@ func Stage(h Host, auth ddl.Authority, s *parser.Subscription) error {
 		}
 		if o.refresh {
 			if !d.Enabled {
-				e := failure("55000", "ALTER SUBSCRIPTION with refresh is not allowed for disabled subscriptions")
+				e := sqlstate.New("55000", "ALTER SUBSCRIPTION with refresh is not allowed for disabled subscriptions")
 				action := strings.ToUpper(s.Action)
 				if action == "REMOVE" {
 					action = "DROP"
@@ -282,11 +282,11 @@ func Stage(h Host, auth ddl.Authority, s *parser.Subscription) error {
 			if err = transaction(h, label); err != nil {
 				return err
 			}
-			return failure("0A000", "subscription publisher connections are not available")
+			return sqlstate.New("0A000", "subscription publisher connections are not available")
 		}
 	case "skip":
 		if !o.supplied["lsn"] {
-			return failure("42601", "must specify lsn")
+			return sqlstate.New("42601", "must specify lsn")
 		}
 		next.SkipLSN = o.lsn
 	case "rename":
@@ -294,7 +294,7 @@ func Stage(h Host, auth ddl.Authority, s *parser.Subscription) error {
 			return err
 		}
 		if h.StageRead().NameAddress(catalog.SubscriptionNameKey(d.Database, s.Target.Text)) != (ids.ObjectAddress{}) {
-			return failure("42710", fmt.Sprintf(`subscription "%s" already exists`, s.Target.Text))
+			return sqlstate.New("42710", fmt.Sprintf(`subscription "%s" already exists`, s.Target.Text))
 		}
 		next.ObjectName = s.Target.Text
 	case "owner":

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"math"
 	"strconv"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // MoneyValue stores signed minor units, never a locale or floating amount.
@@ -61,7 +63,7 @@ func (d *Descriptor) moneyInput(original string, locale Locale) (Value, error) {
 	var units int64
 	fraction, decimal := 0, false
 	overflow := func() (Value, error) {
-		return Value{}, failure("22003", "value \""+original+"\" is out of range for type money")
+		return Value{}, sqlstate.New("22003", "value \""+original+"\" is out of range for type money")
 	}
 	for i < len(original) {
 		c := original[i]
@@ -109,7 +111,7 @@ func (d *Descriptor) moneyInput(original string, locale Locale) (Value, error) {
 		case '+', ')', '$':
 		default:
 			if !moneySpace(original[i]) {
-				return Value{}, failure("22P02", "invalid input syntax for type money: \""+original+"\"")
+				return Value{}, sqlstate.New("22P02", "invalid input syntax for type money: \""+original+"\"")
 			}
 		}
 		i++
@@ -182,7 +184,7 @@ func moneyCoercion(v Value, target Usage, locale Locale) (Value, error) {
 		scale *= 10
 	}
 	if v.integer > math.MaxInt64/scale || v.integer < math.MinInt64/scale {
-		return Value{}, failure("22003", "bigint out of range")
+		return Value{}, sqlstate.New("22003", "bigint out of range")
 	}
 	return MoneyValue(target.Type, v.integer*scale)
 }
@@ -190,7 +192,7 @@ func moneyCoercion(v Value, target Usage, locale Locale) (Value, error) {
 func (p Arithmetic) moneyBinary(a, b Value) (Value, error) {
 	if p.right.id == Money && p.operator == ArithmeticDivide {
 		if b.integer == 0 {
-			return Value{}, failure("22012", "division by zero")
+			return Value{}, sqlstate.New("22012", "division by zero")
 		}
 		return p.floatingBinary(float64(a.integer), float64(b.integer))
 	}
@@ -206,7 +208,7 @@ func (p Arithmetic) moneyBinary(a, b Value) (Value, error) {
 		}
 		n := math.RoundToEven(intermediate.floating)
 		if math.IsNaN(n) || n < -9223372036854775808.0 || n >= 9223372036854775808.0 {
-			return Value{}, failure("22003", "money out of range")
+			return Value{}, sqlstate.New("22003", "money out of range")
 		}
 		return MoneyValue(p.result, int64(n))
 	}
@@ -240,7 +242,7 @@ func (p Arithmetic) moneyBinary(a, b Value) (Value, error) {
 		}
 	case ArithmeticDivide:
 		if y == 0 {
-			return Value{}, failure("22012", "division by zero")
+			return Value{}, sqlstate.New("22012", "division by zero")
 		}
 		// Deliberate safe native deviation from REL_18_0 cash_div_int64.
 		overflow = x == math.MinInt64 && y == -1
@@ -249,7 +251,7 @@ func (p Arithmetic) moneyBinary(a, b Value) (Value, error) {
 		}
 	}
 	if overflow {
-		return Value{}, failure("22003", "money out of range")
+		return Value{}, sqlstate.New("22003", "money out of range")
 	}
 	return MoneyValue(p.result, n)
 }

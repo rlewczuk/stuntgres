@@ -301,7 +301,7 @@ func validateCompositeInput(ctx context.Context, text string) error {
 }
 func (p *compositeReader) malformed(detail string) error {
 
-	err := failure("22P02", fmt.Sprintf("malformed record literal: \"%s\"", p.input)).(*sqlstate.Error)
+	err := sqlstate.New("22P02", fmt.Sprintf("malformed record literal: \"%s\"", p.input))
 	err.Detail = detail
 	return err
 }

@@ -131,7 +131,7 @@ func parseQuery(ctx context.Context, text string, normalize func(*[]queryNode, q
 			}
 		}
 		if len(ops)-frameStart == 32 {
-			return failure("XX000", "tsquery stack too small")
+			return sqlstate.New("XX000", "tsquery stack too small")
 		}
 		ops = append(ops, p)
 		return nil
@@ -168,10 +168,10 @@ func parseQuery(ctx context.Context, text string, normalize func(*[]queryNode, q
 			}
 			if normalize == nil {
 				if len(word) > maxWordBytes {
-					return nil, sqlstate.SoftInputError(failure("54000", "word is too long in tsquery: \""+text+"\""))
+					return nil, sqlstate.SoftInputError(sqlstate.New("54000", "word is too long in tsquery: \""+text+"\""))
 				}
 				if operandBytes >= maxStringOffset {
-					return nil, sqlstate.SoftInputError(failure("54000", "value is too big in tsquery: \""+text+"\""))
+					return nil, sqlstate.SoftInputError(sqlstate.New("54000", "value is too big in tsquery: \""+text+"\""))
 				}
 				operandBytes += len(word) + 1
 			}
@@ -251,7 +251,7 @@ func parseQuery(ctx context.Context, text string, normalize func(*[]queryNode, q
 						distance = distance*10 + uint64(text[l.pos]-'0')
 						l.pos++
 						if distance > 16384 {
-							return nil, failure("22023", "distance in phrase operator must be an integer value between zero and 16384 inclusive")
+							return nil, sqlstate.New("22023", "distance in phrase operator must be an integer value between zero and 16384 inclusive")
 						}
 					}
 					if start == l.pos {
@@ -271,14 +271,14 @@ func parseQuery(ctx context.Context, text string, normalize func(*[]queryNode, q
 			}
 		}
 		if queryTooBig(uint64(len(nodes)), uint64(operandBytes)) {
-			return nil, sqlstate.SoftInputError(failure("54000", "tsquery is too large"))
+			return nil, sqlstate.SoftInputError(sqlstate.New("54000", "tsquery is too large"))
 		}
 	}
 	if expecting {
 		if len(nodes) == 0 && len(ops) == 0 {
 			return &Query{root: -1}, nil
 		}
-		return nil, sqlstate.SoftInputError(failure("42601", "no operand in tsquery: \""+text+"\""))
+		return nil, sqlstate.SoftInputError(sqlstate.New("42601", "no operand in tsquery: \""+text+"\""))
 	}
 	if len(frames) != 0 {
 		return nil, l.syntax()
@@ -295,7 +295,7 @@ func parseQuery(ctx context.Context, text string, normalize func(*[]queryNode, q
 		return nil, l.syntax()
 	}
 	if queryTooBig(uint64(len(nodes)), uint64(operandBytes)) {
-		return nil, sqlstate.SoftInputError(failure("54000", "tsquery is too large"))
+		return nil, sqlstate.SoftInputError(sqlstate.New("54000", "tsquery is too large"))
 	}
 	q := &Query{nodes: nodes, root: values[0]}
 	if normalize != nil {

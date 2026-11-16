@@ -10,10 +10,6 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func failure(code, message string) *sqlstate.Error {
-	return sqlstate.New(code, message)
-}
-
 func applyOptions(d *catalog.Publication, options []parser.DictionaryOption) error {
 	seen := make(map[string]bool, len(options))
 	for _, o := range options {
@@ -21,10 +17,10 @@ func applyOptions(d *catalog.Publication, options []parser.DictionaryOption) err
 		switch name {
 		case "publish", "publish_via_partition_root", "publish_generated_columns":
 		default:
-			return failure("42601", fmt.Sprintf(`unrecognized publication parameter: "%s"`, name))
+			return sqlstate.New("42601", fmt.Sprintf(`unrecognized publication parameter: "%s"`, name))
 		}
 		if seen[name] {
-			err := failure("42601", "conflicting or redundant options")
+			err := sqlstate.New("42601", "conflicting or redundant options")
 			err.Position = fmt.Sprint(o.Name.Pos.Character)
 			return err
 		}
@@ -32,11 +28,11 @@ func applyOptions(d *catalog.Publication, options []parser.DictionaryOption) err
 		switch name {
 		case "publish":
 			if !o.Supplied {
-				return failure("42601", "publish requires a parameter")
+				return sqlstate.New("42601", "publish requires a parameter")
 			}
 			actions, err := settings.ParseIdentifierList("publish", o.Value)
 			if err != nil {
-				return failure("42601", `invalid list syntax in parameter "publish"`)
+				return sqlstate.New("42601", `invalid list syntax in parameter "publish"`)
 			}
 			d.Insert, d.Update, d.Delete, d.Truncate = false, false, false, false
 			for _, action := range actions {
@@ -50,7 +46,7 @@ func applyOptions(d *catalog.Publication, options []parser.DictionaryOption) err
 				case "truncate":
 					d.Truncate = true
 				default:
-					return failure("42601", fmt.Sprintf(`unrecognized value for publication option "publish": "%s"`, action))
+					return sqlstate.New("42601", fmt.Sprintf(`unrecognized value for publication option "publish": "%s"`, action))
 				}
 			}
 		case "publish_via_partition_root":
@@ -73,11 +69,11 @@ func applyOptions(d *catalog.Publication, options []parser.DictionaryOption) err
 			} else if value == "false" || value == "off" || o.Numeric && value == "0" {
 				d.ViaRoot = false
 			} else {
-				return failure("42601", "publish_via_partition_root requires a Boolean value")
+				return sqlstate.New("42601", "publish_via_partition_root requires a Boolean value")
 			}
 		case "publish_generated_columns":
 			if !o.Supplied {
-				return failure("42601", "publish_generated_columns requires a parameter")
+				return sqlstate.New("42601", "publish_generated_columns requires a parameter")
 			}
 			switch strings.ToLower(o.Value) {
 			case "none":
@@ -85,7 +81,7 @@ func applyOptions(d *catalog.Publication, options []parser.DictionaryOption) err
 			case "stored":
 				d.GeneratedColumns = 's'
 			default:
-				err := failure("42601", fmt.Sprintf(`invalid value for publication parameter "publish_generated_columns": "%s"`, o.Value))
+				err := sqlstate.New("42601", fmt.Sprintf(`invalid value for publication parameter "publish_generated_columns": "%s"`, o.Value))
 				err.Detail = `Valid values are "none" and "stored".`
 				return err
 			}

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"math"
 	"strings"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // A published path owns its nonempty point slice. Value copies share this
@@ -14,7 +16,9 @@ type pathPayload struct {
 }
 
 func (d *Descriptor) pathInput(text string) (Value, error) {
-	invalid := func() error { return failure("22P02", fmt.Sprintf("invalid input syntax for type path: \"%s\"", text)) }
+	invalid := func() error {
+		return sqlstate.New("22P02", fmt.Sprintf("invalid input syntax for type path: \"%s\"", text))
+	}
 	commas := strings.Count(text, ",")
 	if commas == 0 || commas%2 == 0 {
 		return Value{}, invalid()
@@ -155,5 +159,5 @@ func pathPredicate(op ComparisonOperator, a, b Value) (bool, error) {
 	case CompareGreaterEqual:
 		return x >= y, nil
 	}
-	return false, failure("42883", "incompatible comparison operands")
+	return false, sqlstate.New("42883", "incompatible comparison operands")
 }

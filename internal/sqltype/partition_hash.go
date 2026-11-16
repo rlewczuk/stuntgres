@@ -5,6 +5,8 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // PartitionHash executes registered PostgreSQL extended support. IndexHash
@@ -161,7 +163,7 @@ func (p *PartitionHash) HashWithEnvironment(ctx context.Context, v Value, seed u
 		}
 		return partitionHashJSONB(ctx, &v.jsonb.root, seed)
 	default:
-		return 0, failure("0A000", "partition hash operator class is unsupported")
+		return 0, sqlstate.New("0A000", "partition hash operator class is unsupported")
 	}
 	return result, ctx.Err()
 }

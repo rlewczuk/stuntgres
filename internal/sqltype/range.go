@@ -253,7 +253,7 @@ func (d *Descriptor) canonicalGenericBounds(ctx context.Context, flags uint8, lo
 		return 0, err
 	}
 	if cmp > 0 {
-		err := failure("22000", "range lower bound must be less than or equal to range upper bound")
+		var err error = sqlstate.New("22000", "range lower bound must be less than or equal to range upper bound")
 		if inputSave {
 			err = sqlstate.SoftInputError(err)
 		}
@@ -295,7 +295,7 @@ func (d *Descriptor) canonicalRange(ctx context.Context, x rangeDatum, inputSave
 			return x, compareErr
 		}
 		if cmp > 0 {
-			err := failure("22000", "range lower bound must be less than or equal to range upper bound")
+			var err error = sqlstate.New("22000", "range lower bound must be less than or equal to range upper bound")
 			if inputSave {
 				err = sqlstate.SoftInputError(err)
 			}
@@ -311,14 +311,14 @@ func (d *Descriptor) canonicalRange(ctx context.Context, x rangeDatum, inputSave
 	if d.id == DateRange {
 		if !lo && x.flags&rangeLowerInclusive == 0 && finiteRangeDate(x.lower.magnitude) {
 			if x.lower.magnitude == dateMaximum {
-				return x, failure("22008", "date out of range")
+				return x, sqlstate.New("22008", "date out of range")
 			}
 			x.lower.magnitude++
 			x.flags |= rangeLowerInclusive
 		}
 		if !hi && x.flags&rangeUpperInclusive != 0 && finiteRangeDate(x.upper.magnitude) {
 			if x.upper.magnitude == dateMaximum {
-				return x, failure("22008", "date out of range")
+				return x, sqlstate.New("22008", "date out of range")
 			}
 			x.upper.magnitude++
 			x.flags &^= rangeUpperInclusive
@@ -337,14 +337,14 @@ func (d *Descriptor) canonicalRange(ctx context.Context, x rangeDatum, inputSave
 	}
 	if !lo && x.flags&rangeLowerInclusive == 0 {
 		if x.lower.magnitude == maximum {
-			return x, failure("22003", name+" out of range")
+			return x, sqlstate.New("22003", name+" out of range")
 		}
 		x.lower.magnitude++
 		x.flags |= rangeLowerInclusive
 	}
 	if !hi && x.flags&rangeUpperInclusive != 0 {
 		if x.upper.magnitude == maximum {
-			return x, failure("22003", name+" out of range")
+			return x, sqlstate.New("22003", name+" out of range")
 		}
 		x.upper.magnitude++
 		x.flags &^= rangeUpperInclusive

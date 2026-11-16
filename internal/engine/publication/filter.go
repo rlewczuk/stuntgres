@@ -10,6 +10,7 @@ import (
 	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
+	"stuntgres/internal/sqlstate"
 )
 
 // ValidateFilter inspects the normal bound tree, including expanded virtual
@@ -19,7 +20,7 @@ func ValidateFilter(ctx context.Context, v catalog.Read, p *stored.Policy, posit
 		return nil, nil
 	}
 	invalid := func(detail string) error {
-		e := failure("0A000", "invalid publication WHERE expression")
+		e := sqlstate.New("0A000", "invalid publication WHERE expression")
 		e.Detail = detail
 		if position.Character > 0 {
 			e.Position = fmt.Sprint(position.Character)

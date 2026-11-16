@@ -1,6 +1,10 @@
 package sqltype
 
-import "context"
+import (
+	"context"
+
+	"stuntgres/internal/sqlstate"
+)
 
 func rangeFromBounds(lower, upper rangeDatum) rangeDatum {
 	return rangeDatum{lower: lower.lower, upper: upper.upper, flags: lower.flags&(rangeLowerInclusive|rangeLowerUnbounded) | upper.flags&(rangeUpperInclusive|rangeUpperUnbounded)}
@@ -108,7 +112,7 @@ func (p RangeOperatorPlan) evaluateSet(ctx context.Context, a, b Value, env Inpu
 					return Value{}, err
 				}
 				if !connected {
-					return Value{}, failure("22000", "result of range union would not be contiguous")
+					return Value{}, sqlstate.New("22000", "result of range union would not be contiguous")
 				}
 				x, err = r.unionRanges(ctx, x, y, env)
 				if err != nil {
@@ -132,7 +136,7 @@ func (p RangeOperatorPlan) evaluateSet(ctx context.Context, a, b Value, env Inpu
 					return Value{}, err
 				}
 				if n == 2 {
-					return Value{}, failure("22000", "result of range difference would not be contiguous")
+					return Value{}, sqlstate.New("22000", "result of range difference would not be contiguous")
 				}
 				if n == 0 {
 					x = rangeDatum{flags: rangeEmpty}

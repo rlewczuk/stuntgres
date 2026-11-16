@@ -72,17 +72,17 @@ func intervalTypmodValid(p int32) bool {
 func (d *Descriptor) intervalModifiers(mods []int32) (Usage, *sqlstate.Error, error) {
 	u := d.Usage()
 	if len(mods) < 1 || len(mods) > 2 {
-		return u, nil, failure("22023", "invalid INTERVAL type modifier")
+		return u, nil, sqlstate.New("22023", "invalid INTERVAL type modifier")
 	}
 	r := mods[0]
 	if _, ok := intervalRangeName(r); !ok {
-		return u, nil, failure("22023", "invalid INTERVAL type modifier")
+		return u, nil, sqlstate.New("22023", "invalid INTERVAL type modifier")
 	}
 	p := IntervalFullPrecision
 	if len(mods) == 2 {
 		p = mods[1]
 		if p < 0 {
-			return u, nil, failure("22023", fmt.Sprintf("INTERVAL(%d) precision must not be negative", p))
+			return u, nil, sqlstate.New("22023", fmt.Sprintf("INTERVAL(%d) precision must not be negative", p))
 		}
 	}
 	var warning *sqlstate.Error
@@ -174,7 +174,7 @@ func adjustInterval(v Value, p int32) (Value, error) {
 		}
 		rounded, ok := intervalAdd(v.integer, offset)
 		if !ok {
-			return Value{}, failure("22008", "interval out of range")
+			return Value{}, sqlstate.New("22008", "interval out of range")
 		}
 		v.integer = rounded / unit * unit
 	}
@@ -589,13 +589,13 @@ func (d *Descriptor) intervalInput(ctx context.Context, original string, pmod in
 	}
 	if !ok {
 		if rangeError {
-			return Value{}, failure("22015", fmt.Sprintf("interval field value out of range: \"%s\"", original))
+			return Value{}, sqlstate.New("22015", fmt.Sprintf("interval field value out of range: \"%s\"", original))
 		}
-		return Value{}, failure("22007", fmt.Sprintf("invalid input syntax for type interval: \"%s\"", original))
+		return Value{}, sqlstate.New("22007", fmt.Sprintf("invalid input syntax for type interval: \"%s\"", original))
 	}
 	months := parts.years*12 + parts.months
 	if months < math.MinInt32 || months > math.MaxInt32 {
-		return Value{}, failure("22008", "interval out of range")
+		return Value{}, sqlstate.New("22008", "interval out of range")
 	}
 	v, _ := IntervalValue(d, int32(months), int32(parts.days), parts.time)
 	return adjustInterval(v, pmod)

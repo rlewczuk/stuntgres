@@ -1,6 +1,10 @@
 package sqltype
 
-import "fmt"
+import (
+	"fmt"
+
+	"stuntgres/internal/sqlstate"
+)
 
 // Citext is a catalog-generation-owned string scalar. Input and output preserve
 // spelling; its existence grants no comparison or array storage authority.
@@ -26,7 +30,7 @@ func (v Value) RemapCitext(target *Descriptor) (Value, error) {
 func (p CoercionPlan) planCitext() (CoercionPlan, error) {
 	from, to := p.source.Type, p.target.Type
 	if !from.Concrete() || !to.Concrete() {
-		return p, failure("42804", "incompatible source and destination types")
+		return p, sqlstate.New("42804", "incompatible source and destination types")
 	}
 	switch {
 	case from == to:
@@ -52,5 +56,5 @@ func (p CoercionPlan) planCitext() (CoercionPlan, error) {
 		p.method = viaIO
 		return p, nil
 	}
-	return p, failure("42804", "incompatible source and destination types")
+	return p, sqlstate.New("42804", "incompatible source and destination types")
 }

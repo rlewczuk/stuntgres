@@ -5,6 +5,8 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type binarySlice struct {
@@ -36,7 +38,7 @@ func (r *binarySlice) field() (p []byte, isNull bool, err error) {
 		return nil, true, nil
 	}
 	if n < -1 || int64(n) > int64(len(r.data)-r.at) {
-		return nil, false, failure("22P03", "insufficient data left in message")
+		return nil, false, sqlstate.New("22P03", "insufficient data left in message")
 	}
 	p, err = r.take(int(n))
 	return p, false, err
@@ -48,17 +50,17 @@ func (d *Descriptor) binaryArray(ctx context.Context, p []byte, typmod int32, en
 		return Value{}, 0, err
 	}
 	if rank < 0 {
-		return Value{}, 0, failure("22P03", fmt.Sprintf("invalid number of dimensions: %d", rank))
+		return Value{}, 0, sqlstate.New("22P03", fmt.Sprintf("invalid number of dimensions: %d", rank))
 	}
 	if rank > 6 {
-		return Value{}, 0, failure("54000", fmt.Sprintf("number of array dimensions (%d) exceeds the maximum allowed (6)", rank))
+		return Value{}, 0, sqlstate.New("54000", fmt.Sprintf("number of array dimensions (%d) exceeds the maximum allowed (6)", rank))
 	}
 	flags, err := r.int32()
 	if err != nil {
 		return Value{}, 0, err
 	}
 	if flags != 0 && flags != 1 {
-		return Value{}, 0, failure("22P03", "invalid array flags")
+		return Value{}, 0, sqlstate.New("22P03", "invalid array flags")
 	}
 	oid, err := r.int32()
 	if err != nil {
@@ -79,10 +81,10 @@ func (d *Descriptor) binaryArray(ctx context.Context, p []byte, typmod int32, en
 			return Value{}, 0, err
 		}
 		if length < 0 || int64(length) > 134217727 || length != 0 && count > 134217727/int64(length) {
-			return Value{}, 0, failure("54000", "array size exceeds the maximum allowed (134217727)")
+			return Value{}, 0, sqlstate.New("54000", "array size exceeds the maximum allowed (134217727)")
 		}
 		if int64(lower)+int64(length)-1 >= math.MaxInt32 {
-			return Value{}, 0, failure("54000", fmt.Sprintf("array lower bound is too large: %d", lower))
+			return Value{}, 0, sqlstate.New("54000", fmt.Sprintf("array lower bound is too large: %d", lower))
 		}
 		shape[i] = ArrayDimension{Lower: lower, Length: length}
 		count *= int64(length)
@@ -112,7 +114,7 @@ func (d *Descriptor) binaryArray(ctx context.Context, p []byte, typmod int32, en
 			return Value{}, 0, err
 		}
 		if n != len(data) {
-			return Value{}, 0, failure("22P03", fmt.Sprintf("improper binary format in array element %d", i+1))
+			return Value{}, 0, sqlstate.New("22P03", fmt.Sprintf("improper binary format in array element %d", i+1))
 		}
 		fields = append(fields, v)
 	}
@@ -131,7 +133,7 @@ func (d *Descriptor) binaryComposite(ctx context.Context, p []byte, env InputEnv
 		return Value{}, 0, err
 	}
 	if int(count) != d.CompositeLen() {
-		return Value{}, 0, failure("42804", fmt.Sprintf("wrong number of columns: %d, expected %d", count, d.CompositeLen()))
+		return Value{}, 0, sqlstate.New("42804", fmt.Sprintf("wrong number of columns: %d, expected %d", count, d.CompositeLen()))
 	}
 	fields := make([]Value, int(count))
 	for i, member := range d.composite.members {
@@ -158,7 +160,7 @@ func (d *Descriptor) binaryComposite(ctx context.Context, p []byte, env InputEnv
 			return Value{}, 0, err
 		}
 		if n != len(data) {
-			return Value{}, 0, failure("22P03", fmt.Sprintf("improper binary format in record column %d", i+1))
+			return Value{}, 0, sqlstate.New("22P03", fmt.Sprintf("improper binary format in record column %d", i+1))
 		}
 		fields[i] = v
 	}
@@ -178,7 +180,7 @@ func appendBinaryField(ctx context.Context, dst []byte, v Value, env OutputEnvir
 	}
 	length := len(dst) - at - 4
 	if length > math.MaxInt32 {
-		return dst, failure("54000", "binary value is too large")
+		return dst, sqlstate.New("54000", "binary value is too large")
 	}
 	binary.BigEndian.PutUint32(dst[at:], uint32(length))
 	return dst, nil
@@ -292,7 +294,7 @@ func (d *Descriptor) binaryRange(ctx context.Context, p []byte, env InputEnviron
 		}
 	}
 	if r.at != len(p) {
-		return Value{}, 0, failure("08P01", "invalid message format")
+		return Value{}, 0, sqlstate.New("08P01", "invalid message format")
 	}
 	return Value{typ: d, rangeDatum: datum}, r.at, nil
 }
@@ -335,7 +337,7 @@ func (d *Descriptor) binaryMultirange(ctx context.Context, p []byte, env InputEn
 	}
 	size := uint64(uint32(count)) * 8
 	if size > 1073741823 {
-		return Value{}, 0, failure("XX000", fmt.Sprintf("invalid memory alloc request size %d", size))
+		return Value{}, 0, sqlstate.New("XX000", fmt.Sprintf("invalid memory alloc request size %d", size))
 	}
 	var members []rangeDatum
 	for range int(count) {
@@ -356,7 +358,7 @@ func (d *Descriptor) binaryMultirange(ctx context.Context, p []byte, env InputEn
 		}
 	}
 	if r.at != len(p) {
-		return Value{}, 0, failure("08P01", "invalid message format")
+		return Value{}, 0, sqlstate.New("08P01", "invalid message format")
 	}
 	members, err = d.multirangeRange.normalizeRangeMembers(ctx, members, env)
 	if err != nil {

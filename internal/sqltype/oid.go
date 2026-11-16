@@ -3,6 +3,8 @@ package sqltype
 import (
 	"fmt"
 	"strconv"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // OIDValue constructs a distinct unsigned four-byte scalar, not a regclass.
@@ -84,7 +86,7 @@ func (d *Descriptor) oidInput(text string) (Value, error) {
 	}
 	low := uint32(n)
 	if n != uint64(low) && n != uint64(int64(int32(low))) {
-		return Value{}, failure("22003", fmt.Sprintf("value \"%s\" is out of range for type %s", text, d.name))
+		return Value{}, sqlstate.New("22003", fmt.Sprintf("value \"%s\" is out of range for type %s", text, d.name))
 	}
 	if d.id == Xid {
 		return XIDValue(d, low)
@@ -102,7 +104,7 @@ func oidCoercion(v Value, target *Descriptor) (Value, error) {
 			oid = v.oid
 		} else {
 			if v.typ.id == Int8 && (v.integer < 0 || v.integer > 4294967295) {
-				return Value{}, failure("22003", "OID out of range")
+				return Value{}, sqlstate.New("22003", "OID out of range")
 			}
 			oid = uint32(v.integer)
 		}
@@ -135,7 +137,7 @@ func oidCoercion(v Value, target *Descriptor) (Value, error) {
 			return OIDValue(target, v.oid)
 		}
 		if v.typ.id == Int8 && (v.integer < 0 || v.integer > 4294967295) {
-			return Value{}, failure("22003", "OID out of range")
+			return Value{}, sqlstate.New("22003", "OID out of range")
 		}
 		return OIDValue(target, uint32(v.integer))
 	}

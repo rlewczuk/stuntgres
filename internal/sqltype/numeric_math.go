@@ -3,6 +3,8 @@ package sqltype
 import (
 	"context"
 	"math/big"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func numericModulo(ctx context.Context, a, b Value) (Value, error) {
@@ -10,7 +12,7 @@ func numericModulo(ctx context.Context, a, b Value) (Value, error) {
 		return Value{typ: a.typ, special: numericNaN}, nil
 	}
 	if b.special == numericFinite && b.text == "" {
-		return Value{}, failure("22012", "division by zero")
+		return Value{}, sqlstate.New("22012", "division by zero")
 	}
 	if a.special != numericFinite {
 		return Value{typ: a.typ, special: numericNaN}, nil
@@ -84,7 +86,7 @@ func numericCeilFloor(ctx context.Context, a Value, ceiling bool) (Value, error)
 	}
 	digits := n.String()
 	if len(digits) > 131072 {
-		return Value{}, failure("22003", "value overflows numeric format")
+		return Value{}, sqlstate.New("22003", "value overflows numeric format")
 	}
 	return normalizeNumeric(Value{typ: a.typ, text: digits, negative: a.negative}), nil
 }
@@ -94,7 +96,7 @@ func numericDivideTrunc(ctx context.Context, a, b Value) (Value, error) {
 		return Value{typ: a.typ, special: numericNaN}, nil
 	}
 	if b.special == numericFinite && b.text == "" {
-		return Value{}, failure("22012", "division by zero")
+		return Value{}, sqlstate.New("22012", "division by zero")
 	}
 	if a.special != numericFinite {
 		if b.special != numericFinite {
@@ -119,7 +121,7 @@ func numericDivideTrunc(ctx context.Context, a, b Value) (Value, error) {
 	// the borderline case still needs exact division.
 	weight := int64(len(a.text)) + a.exponent - int64(len(b.text)) - b.exponent
 	if weight > 131072 {
-		return Value{}, failure("22003", "value overflows numeric format")
+		return Value{}, sqlstate.New("22003", "value overflows numeric format")
 	}
 	if err := ctx.Err(); err != nil {
 		return Value{}, err
@@ -152,7 +154,7 @@ func numericDivideTrunc(ctx context.Context, a, b Value) (Value, error) {
 	}
 	digits := left.String()
 	if len(digits) > 131072 {
-		return Value{}, failure("22003", "value overflows numeric format")
+		return Value{}, sqlstate.New("22003", "value overflows numeric format")
 	}
 	return normalizeNumeric(Value{typ: a.typ, text: digits, negative: a.negative != b.negative}), nil
 }

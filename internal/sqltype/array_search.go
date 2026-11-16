@@ -118,7 +118,7 @@ func (p ArraySearchPlan) Evaluate(ctx context.Context, args []Value, env InputEn
 		return Null(p.result), nil
 	}
 	if (p.name == "array_position" || p.name == "array_positions") && a.ArrayRank() > 1 {
-		return Value{}, failure("0A000", "searching for elements in multidimensional arrays is not supported")
+		return Value{}, sqlstate.New("0A000", "searching for elements in multidimensional arrays is not supported")
 	}
 	if a.ArrayLen() == 0 {
 		switch p.name {
@@ -131,7 +131,7 @@ func (p ArraySearchPlan) Evaluate(ctx context.Context, args []Value, env InputEn
 		}
 	}
 	if p.name == "array_remove" && a.ArrayRank() > 1 {
-		return Value{}, failure("0A000", "removing elements from multidimensional arrays is not supported")
+		return Value{}, sqlstate.New("0A000", "removing elements from multidimensional arrays is not supported")
 	}
 	if search.IsNull() && (p.name == "array_position" || p.name == "array_positions") {
 		found := false
@@ -154,7 +154,7 @@ func (p ArraySearchPlan) Evaluate(ctx context.Context, args []Value, env InputEn
 	start := int64(a.ArrayDimension(0).Lower)
 	if p.name == "array_position" && count == 3 {
 		if args[2].IsNull() {
-			return Value{}, failure("22004", "initial position must not be null")
+			return Value{}, sqlstate.New("22004", "initial position must not be null")
 		}
 		var err error
 		start, err = args[2].Integer()

@@ -3,6 +3,8 @@ package sqltype
 import (
 	"strconv"
 	"strings"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func decodeAlternativeZoneInterval(body, qualifier string, precision int32) (ZoneInterval, bool, error) {
@@ -14,7 +16,7 @@ func decodeAlternativeZoneInterval(body, qualifier string, precision int32) (Zon
 	}
 	parts := strings.Split(body, "T")
 	bad := func() (ZoneInterval, bool, error) {
-		return ZoneInterval{}, true, failure("22007", "invalid input syntax for type interval: \"P"+body+"\"")
+		return ZoneInterval{}, true, sqlstate.New("22007", "invalid input syntax for type interval: \"P"+body+"\"")
 	}
 	if len(parts) > 2 {
 		return bad()

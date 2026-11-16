@@ -3,6 +3,8 @@ package sqltype
 import (
 	"context"
 	"fmt"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // HstoreFromRecord uses the actual tuple descriptor and each child's output
@@ -17,7 +19,7 @@ func (d *Descriptor) HstoreFromRecord(ctx context.Context, record Value, env Out
 	record = record.ActualRecord()
 	if record.typ == nil || !record.typ.BaseType().IsComposite() {
 		if record.typ != nil && record.typ.IsDeferredRecord() {
-			return Value{}, failure("42809", "record type has not been registered")
+			return Value{}, sqlstate.New("42809", "record type has not been registered")
 		}
 		return Value{}, fmt.Errorf("invalid hstore record source")
 	}
@@ -52,7 +54,7 @@ func HstorePopulateRecord(ctx context.Context, base Value, source *Descriptor, r
 		return Value{}, err
 	}
 	if base.typ == nil || !base.typ.BaseType().IsComposite() && !base.typ.IsDeferredRecord() {
-		return Value{}, failure("42804", "first argument must be a rowtype")
+		return Value{}, sqlstate.New("42804", "first argument must be a rowtype")
 	}
 	if err := replacements.checkHstore(source); err != nil {
 		return Value{}, err
@@ -63,7 +65,7 @@ func HstorePopulateRecord(ctx context.Context, base Value, source *Descriptor, r
 	original := base.typ
 	base = base.ActualRecord()
 	if !base.typ.BaseType().IsComposite() {
-		return Value{}, failure("42809", "record type has not been registered")
+		return Value{}, sqlstate.New("42809", "record type has not been registered")
 	}
 	shape := base.typ.BaseType()
 	if !base.null && !base.validCompositePayload() {

@@ -1,6 +1,10 @@
 package sqltype
 
-import "fmt"
+import (
+	"fmt"
+
+	"stuntgres/internal/sqlstate"
+)
 
 // Ismn owns an ISMN-family packed identifier and its independent invalid flag.
 func Ismn(id ID, name, declaration string) (*Descriptor, error) {
@@ -69,7 +73,7 @@ func (d *Descriptor) ismnInput(text string, weak bool) (Value, error) {
 		}
 	}
 	if family != "ISMN" {
-		return Value{}, failure("22P02", fmt.Sprintf("cannot cast %s to ISMN for number: \"%s\"", family, text))
+		return Value{}, sqlstate.New("22P02", fmt.Sprintf("cannot cast %s to ISMN for number: \"%s\"", family, text))
 	}
 	if n == 10 {
 		copy(digits[4:13], digits[1:10])
@@ -88,7 +92,7 @@ func (d *Descriptor) ismnInput(text string, weak bool) (Value, error) {
 	check := byte((10-sum%10)%10) + '0'
 	if !magic && digits[12] != check {
 		if !weak {
-			return Value{}, failure("22P02", fmt.Sprintf("invalid check digit for ISMN number: \"%s\", should be %c", text, check))
+			return Value{}, sqlstate.New("22P02", fmt.Sprintf("invalid check digit for ISMN number: \"%s\", should be %c", text, check))
 		}
 		valid = false
 	}

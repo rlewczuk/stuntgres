@@ -291,7 +291,7 @@ func (n networkDatum) valid(cidr bool) bool {
 func (d *Descriptor) networkInput(text string) (Value, error) {
 	n, ok := parseNetwork(text, d.id == Cidr)
 	if !ok {
-		return Value{}, failure("22P02", fmt.Sprintf("invalid input syntax for type %s: \"%s\"", d.name, text))
+		return Value{}, sqlstate.New("22P02", fmt.Sprintf("invalid input syntax for type %s: \"%s\"", d.name, text))
 	}
 	if d.id == Cidr && n != n.masked() {
 		return Value{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22P02", Message: fmt.Sprintf("invalid cidr value: \"%s\"", text), Detail: "Value has bits set to right of mask."}

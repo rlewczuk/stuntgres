@@ -3,6 +3,8 @@ package fts
 import (
 	"context"
 	"strings"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // normalizeDocument uses the already captured parser and dictionary chain.
@@ -38,7 +40,7 @@ func expandOperand(ctx context.Context, nodes *[]queryNode, source queryNode, no
 				return 0, err
 			}
 			if len(lexeme.Text) > maxWordBytes {
-				return 0, failure("54000", "word is too long in tsquery")
+				return 0, sqlstate.New("54000", "word is too long in tsquery")
 			}
 			if variant != -1 && group != lexeme.Variant {
 				if alternatives == -1 {
@@ -106,7 +108,7 @@ func ConvertQuery(ctx context.Context, kind ConversionKind, text string, normali
 	case WebConversion:
 		q, parsed, err = webQuery(ctx, text, normalize)
 	default:
-		return nil, false, failure("XX000", "invalid query conversion kind")
+		return nil, false, sqlstate.New("XX000", "invalid query conversion kind")
 	}
 	if err != nil {
 		return nil, false, err
@@ -189,12 +191,12 @@ func cleanupQuery(ctx context.Context, source *Query) (*Query, error) {
 			continue
 		}
 		if operandBytes > maxStringOffset {
-			return nil, failure("54000", "tsquery is too large")
+			return nil, sqlstate.New("54000", "tsquery is too large")
 		}
 		operandBytes += uint64(len(n.word)) + 1
 	}
 	if queryTooBig(uint64(len(out.nodes)), operandBytes) {
-		return nil, failure("54000", "tsquery is too large")
+		return nil, sqlstate.New("54000", "tsquery is too large")
 	}
 	rendered, err := out.render(ctx, false)
 	if err != nil {

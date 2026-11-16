@@ -5,6 +5,8 @@ import (
 	"math"
 	"math/big"
 	"strconv"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // expDecimal and expScratch are operation-local exact decimal arithmetic used
@@ -137,7 +139,7 @@ func numericExp(ctx context.Context, a Value) (Value, error) {
 	weight := int64(math.Max(-2000, math.Min(2000, estimate*0.434294481903252)))
 	scale := min(int64(1000), max(int64(0), a.scale, 16-weight))
 	if estimate >= 6000 {
-		return Value{}, failure("22003", "value overflows numeric format")
+		return Value{}, sqlstate.New("22003", "value overflows numeric format")
 	}
 	if estimate <= -6000 {
 		return Value{typ: a.typ, scale: scale}, nil
@@ -162,7 +164,7 @@ func decimalExp(ctx context.Context, x, result *expDecimal, scale int64) error {
 	}
 	estimate := decimalEstimate(x)
 	if estimate >= 6000 {
-		return failure("22003", "value overflows numeric format")
+		return sqlstate.New("22003", "value overflows numeric format")
 	}
 	if estimate <= -6000 {
 		result.coefficient.SetInt64(0)

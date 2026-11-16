@@ -19,7 +19,7 @@ func ArrayPush(ctx context.Context, a, element Value, prepend bool) (Value, erro
 		return Value{}, fmt.Errorf("invalid array push generation")
 	}
 	if a.ArrayRank() > 1 {
-		return Value{}, failure("22000", "argument must be empty or one-dimensional array")
+		return Value{}, sqlstate.New("22000", "argument must be empty or one-dimensional array")
 	}
 	dim := ArrayDimension{Lower: 1, Length: 1}
 	if a.ArrayRank() != 0 {
@@ -29,7 +29,7 @@ func ArrayPush(ctx context.Context, a, element Value, prepend bool) (Value, erro
 			next = int64(dim.Lower) - 1
 		}
 		if next < math.MinInt32 || next > math.MaxInt32 {
-			return Value{}, failure("22003", "integer out of range")
+			return Value{}, sqlstate.New("22003", "integer out of range")
 		}
 		dim.Length++
 	}
@@ -84,7 +84,7 @@ func ArrayCat(ctx context.Context, a, b Value) (Value, error) {
 		return a, nil
 	}
 	incompatible := func(detail string) (Value, error) {
-		e := failure("2202E", "cannot concatenate incompatible arrays").(*sqlstate.Error)
+		e := sqlstate.New("2202E", "cannot concatenate incompatible arrays")
 		e.Detail = detail
 		return Value{}, e
 	}
@@ -146,10 +146,10 @@ func ArrayFill(ctx context.Context, result *Descriptor, value, lengths Value, bo
 		return Value{}, fmt.Errorf("invalid array fill generation")
 	}
 	if lengths.IsNull() || bounds != nil && bounds.IsNull() {
-		return Value{}, failure("22004", "dimension array or low bound array cannot be null")
+		return Value{}, sqlstate.New("22004", "dimension array or low bound array cannot be null")
 	}
 	vectorError := func(detail string) error {
-		e := failure("2202E", "wrong number of array subscripts").(*sqlstate.Error)
+		e := sqlstate.New("2202E", "wrong number of array subscripts")
 		e.Detail = detail
 		return e
 	}
@@ -164,11 +164,11 @@ func ArrayFill(ctx context.Context, result *Descriptor, value, lengths Value, bo
 			return Value{}, err
 		}
 		if lengths.ArrayElement(i).IsNull() {
-			return Value{}, failure("22004", "dimension values cannot be null")
+			return Value{}, sqlstate.New("22004", "dimension values cannot be null")
 		}
 	}
 	if n > 6 {
-		return Value{}, failure("54000", fmt.Sprintf("number of array dimensions (%d) exceeds the maximum allowed (6)", n))
+		return Value{}, sqlstate.New("54000", fmt.Sprintf("number of array dimensions (%d) exceeds the maximum allowed (6)", n))
 	}
 	if bounds != nil {
 		if bounds.ArrayRank() > 1 {
@@ -179,7 +179,7 @@ func ArrayFill(ctx context.Context, result *Descriptor, value, lengths Value, bo
 				return Value{}, err
 			}
 			if bounds.ArrayElement(i).IsNull() {
-				return Value{}, failure("22004", "dimension values cannot be null")
+				return Value{}, sqlstate.New("22004", "dimension values cannot be null")
 			}
 		}
 		if bounds.ArrayLen() != n {
@@ -248,7 +248,7 @@ func ArrayTrim(ctx context.Context, a Value, count int64) (Value, error) {
 		n = int64(a.ArrayDimension(0).Length)
 	}
 	if count < 0 || count > n {
-		return Value{}, failure("2202E", fmt.Sprintf("number of elements to trim must be between 0 and %d", n))
+		return Value{}, sqlstate.New("2202E", fmt.Sprintf("number of elements to trim must be between 0 and %d", n))
 	}
 	if n == count {
 		if a.ArrayLen() == 0 {

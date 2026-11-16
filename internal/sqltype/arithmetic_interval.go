@@ -1,6 +1,10 @@
 package sqltype
 
-import "math"
+import (
+	"math"
+
+	"stuntgres/internal/sqlstate"
+)
 
 func arithmeticIntervalInfinity(d *Descriptor, sign int) (Value, error) {
 	if sign < 0 {
@@ -14,7 +18,7 @@ func negateInterval(v Value, d *Descriptor) (Value, error) {
 		return arithmeticIntervalInfinity(d, -sign)
 	}
 	if v.months == math.MinInt32 || v.days == math.MinInt32 || v.integer == math.MinInt64 || intervalReserved(-v.months, -v.days, -v.integer) {
-		return Value{}, failure("22008", "interval out of range")
+		return Value{}, sqlstate.New("22008", "interval out of range")
 	}
 	return IntervalValue(d, -v.months, -v.days, -v.integer)
 }
@@ -26,7 +30,7 @@ func addIntervals(a, b Value, d *Descriptor, subtract bool) (Value, error) {
 	}
 	if ai != 0 || bi != 0 {
 		if ai != 0 && bi != 0 && ai != bi {
-			return Value{}, failure("22008", "interval out of range")
+			return Value{}, sqlstate.New("22008", "interval out of range")
 		}
 		if ai != 0 {
 			return arithmeticIntervalInfinity(d, ai)
@@ -46,22 +50,22 @@ func addIntervals(a, b Value, d *Descriptor, subtract bool) (Value, error) {
 		u, ok = intervalAdd(a.integer, b.integer)
 	}
 	if !ok || m < math.MinInt32 || m > math.MaxInt32 || day < math.MinInt32 || day > math.MaxInt32 || intervalReserved(int32(m), int32(day), u) {
-		return Value{}, failure("22008", "interval out of range")
+		return Value{}, sqlstate.New("22008", "interval out of range")
 	}
 	return IntervalValue(d, int32(m), int32(day), u)
 }
 
 func scaleInterval(v Value, factor float64, d *Descriptor, divide bool) (Value, error) {
 	if divide && factor == 0 {
-		return Value{}, failure("22012", "division by zero")
+		return Value{}, sqlstate.New("22012", "division by zero")
 	}
 	if math.IsNaN(factor) {
-		return Value{}, failure("22008", "interval out of range")
+		return Value{}, sqlstate.New("22008", "interval out of range")
 	}
 	infinity := intervalInfinity(v)
 	if infinity != 0 {
 		if factor == 0 || divide && math.IsInf(factor, 0) {
-			return Value{}, failure("22008", "interval out of range")
+			return Value{}, sqlstate.New("22008", "interval out of range")
 		}
 		if factor < 0 {
 			infinity = -infinity
@@ -74,7 +78,7 @@ func scaleInterval(v Value, factor float64, d *Descriptor, divide bool) (Value, 
 		}
 		hi, lo := intervalSpan(v)
 		if hi == 0 && lo == 0 {
-			return Value{}, failure("22008", "interval out of range")
+			return Value{}, sqlstate.New("22008", "interval out of range")
 		}
 		sign := 1
 		if hi < 0 {
@@ -98,7 +102,7 @@ func scaleFiniteInterval(month, day int32, clock int64, factor float64, d *Descr
 		qm, qd, qt = float64(float64(month)*factor), float64(float64(day)*factor), float64(float64(clock)*factor)
 	}
 	if math.IsNaN(qm) || qm < -2147483648.0 || qm >= 2147483648.0 || math.IsNaN(qd) || qd < -2147483648.0 || qd >= 2147483648.0 {
-		return Value{}, failure("22008", "interval out of range")
+		return Value{}, sqlstate.New("22008", "interval out of range")
 	}
 	months, days := int32(qm), int32(qd)
 	monthRemainder := math.RoundToEven((qm-float64(months))*30*1e6) / 1e6
@@ -108,19 +112,19 @@ func scaleFiniteInterval(month, day int32, clock int64, factor float64, d *Descr
 		carry := int64(secondRemainder / 86400)
 		daySum += carry
 		if daySum < math.MinInt32 || daySum > math.MaxInt32 {
-			return Value{}, failure("22008", "interval out of range")
+			return Value{}, sqlstate.New("22008", "interval out of range")
 		}
 		secondRemainder -= float64(carry) * 86400
 	}
 	daySum += int64(monthRemainder)
 	if daySum < math.MinInt32 || daySum > math.MaxInt32 {
-		return Value{}, failure("22008", "interval out of range")
+		return Value{}, sqlstate.New("22008", "interval out of range")
 	}
 	// The explicit conversion requires a rounded product, excluding fused FMA.
 	fractionMicros := float64(secondRemainder * 1e6)
 	micros := math.RoundToEven(qt + fractionMicros)
 	if math.IsNaN(micros) || micros < -9223372036854775808.0 || micros >= 9223372036854775808.0 || intervalReserved(months, int32(daySum), int64(micros)) {
-		return Value{}, failure("22008", "interval out of range")
+		return Value{}, sqlstate.New("22008", "interval out of range")
 	}
 	return IntervalValue(d, months, int32(daySum), int64(micros))
 }

@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"strings"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // textObjectPairCount validates the common text-array shapes before key checks.
@@ -20,22 +22,22 @@ func textObjectPairCount(inputs []Value) (int, error) {
 		case 0:
 		case 1:
 			if a.ArrayLen()%2 != 0 {
-				return 0, failure("2202E", "array must have even number of elements")
+				return 0, sqlstate.New("2202E", "array must have even number of elements")
 			}
 		case 2:
 			if a.ArrayDimension(1).Length != 2 {
-				return 0, failure("2202E", "array must have two columns")
+				return 0, sqlstate.New("2202E", "array must have two columns")
 			}
 		default:
-			return 0, failure("2202E", "wrong number of array subscripts")
+			return 0, sqlstate.New("2202E", "wrong number of array subscripts")
 		}
 	} else {
 		b := inputs[1]
 		if a.ArrayRank() != b.ArrayRank() || a.ArrayRank() > 1 {
-			return 0, failure("2202E", "wrong number of array subscripts")
+			return 0, sqlstate.New("2202E", "wrong number of array subscripts")
 		}
 		if a.ArrayLen() != b.ArrayLen() {
-			return 0, failure("2202E", "mismatched array dimensions")
+			return 0, sqlstate.New("2202E", "mismatched array dimensions")
 		}
 		pairs = a.ArrayLen()
 	}
@@ -70,7 +72,7 @@ func (p BinaryPlan) textObject(ctx context.Context, inputs []Value) (Value, erro
 			key, value = a.ArrayElement(i), inputs[1].ArrayElement(i)
 		}
 		if key.null {
-			return Value{}, failure("22004", "null value not allowed for object key")
+			return Value{}, sqlstate.New("22004", "null value not allowed for object key")
 		}
 		if binary {
 			node := jsonbNode{kind: jsonbNull}

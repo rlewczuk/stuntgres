@@ -6,6 +6,7 @@ import (
 	"strings"
 	"stuntgres/internal/engine/replication"
 	"stuntgres/internal/parser"
+	"stuntgres/internal/sqlstate"
 	"testing"
 )
 
@@ -40,7 +41,7 @@ func TestSubscriptionDefElemConversions(t *testing.T) {
 				if err != nil || got != tc.boolean {
 					t.Fatalf("defGetBoolean = %t, %v", got, err)
 				}
-			} else if !reflect.DeepEqual(err, failure("42601", "binary requires a Boolean value")) {
+			} else if !reflect.DeepEqual(err, sqlstate.New("42601", "binary requires a Boolean value")) {
 				t.Fatalf("defGetBoolean error = %#v", err)
 			}
 		})
@@ -162,7 +163,7 @@ func TestSubscriptionSlotValidation(t *testing.T) {
 		{"雪", "42602", `replication slot name "雪" contains invalid character`, "Replication slot names may only contain lower case letters, numbers, and the underscore character."},
 		{"Upper", "42602", `replication slot name "Upper" contains invalid character`, "Replication slot names may only contain lower case letters, numbers, and the underscore character."},
 	} {
-		want := failure(tc.code, tc.message)
+		want := sqlstate.New(tc.code, tc.message)
 		want.Hint = tc.hint
 		if got := replication.ValidateSlotName(tc.name); !reflect.DeepEqual(got, want) {
 			t.Fatalf("slot %q = %#v", tc.name, got)
@@ -199,7 +200,7 @@ func TestSubscriptionOptionDefaultsConflicts(t *testing.T) {
 		{"skip", []parser.DictionaryOption{{CollationOption: parser.CollationOption{Name: parser.Identifier{Text: "lsn"}}}}, "lsn requires a parameter"},
 	} {
 		_, err := parseOptions(&parser.Subscription{Action: tc.action, Options: tc.options}, nil)
-		if !reflect.DeepEqual(err, failure("42601", tc.message)) {
+		if !reflect.DeepEqual(err, sqlstate.New("42601", tc.message)) {
 			t.Fatalf("%s/%v: %#v", tc.action, tc.options, err)
 		}
 	}
@@ -210,7 +211,7 @@ func TestSubscriptionOptionDefaultsConflicts(t *testing.T) {
 	repeated := validationOption("binary", "false", false)
 	repeated.Name.Pos.Character = 19
 	_, err = parseOptions(&parser.Subscription{Action: "options", Options: []parser.DictionaryOption{validationOption("binary", "true", false), repeated}}, nil)
-	want := failure("42601", "conflicting or redundant options")
+	want := sqlstate.New("42601", "conflicting or redundant options")
 	want.Position = "19"
 	if !reflect.DeepEqual(err, want) {
 		t.Fatalf("duplicate position: %#v", err)

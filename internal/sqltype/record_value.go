@@ -1,6 +1,10 @@
 package sqltype
 
-import "fmt"
+import (
+	"fmt"
+
+	"stuntgres/internal/sqlstate"
+)
 
 // RecordValue preserves an immutable actual tuple shape behind a query-only
 // generic RECORD result. It never creates a persistent composite identity.
@@ -12,7 +16,7 @@ func RecordValue(target *Descriptor, value Value) (Value, error) {
 		return Null(target), nil
 	}
 	if value.typ == nil || !value.typ.BaseType().IsComposite() && !value.typ.IsDeferredRecord() || value.composite == nil {
-		return Value{}, failure("42804", "cannot return non-composite value from function returning composite type")
+		return Value{}, sqlstate.New("42804", "cannot return non-composite value from function returning composite type")
 	}
 	shape := value.typ
 	if shape.IsDeferredRecord() {

@@ -3,6 +3,8 @@ package sqltype
 import (
 	"context"
 	"fmt"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // JSONArrayAggregatePlan owns immutable input/result generations. Mutable
@@ -152,7 +154,7 @@ func PlanJSONReturning(source, target Usage) (CoercionPlan, error) {
 		return p, err
 	}
 	if !IsCharacter(to.Type.ID()) && to.Type.ID() != Name && to.Type.ID() != Char && to.Type.ID() != Bytea {
-		return CoercionPlan{}, failure("42846", fmt.Sprintf("cannot cast type %s to %s", source.Type.DiagnosticName(), target.Type.DiagnosticName()))
+		return CoercionPlan{}, sqlstate.New("42846", fmt.Sprintf("cannot cast type %s to %s", source.Type.DiagnosticName(), target.Type.DiagnosticName()))
 	}
 	p := CoercionPlan{source: from, target: to, method: jsonReturningOutput, context: Assignment, jsonReturning: true}
 	if source.Type.IsDomain() || target.Type.IsDomain() {

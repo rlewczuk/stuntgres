@@ -2,6 +2,8 @@ package sqltype
 
 import (
 	"context"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func numericNegate(a Value) Value {
@@ -98,7 +100,7 @@ func numericDivide(ctx context.Context, a, b Value) (Value, error) {
 		return Value{typ: a.typ, special: numericNaN}, nil
 	}
 	if b.special == numericFinite && b.text == "" {
-		return Value{}, failure("22012", "division by zero")
+		return Value{}, sqlstate.New("22012", "division by zero")
 	}
 	if a.special != numericFinite {
 		if b.special != numericFinite {

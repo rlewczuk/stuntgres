@@ -3,15 +3,17 @@ package sqltype
 import (
 	"context"
 	"unsafe"
+
+	"stuntgres/internal/sqlstate"
 )
 
 const pgRegexMemoryLimit = 64 << 20
 
 func pgRegexCompileError(reason string) error {
-	return failure("2201B", "invalid regular expression: "+reason)
+	return sqlstate.New("2201B", "invalid regular expression: "+reason)
 }
 func pgRegexRuntimeError() error {
-	return failure("2201B", "regular expression failed: regular expression is too complex")
+	return sqlstate.New("2201B", "regular expression failed: regular expression is too complex")
 }
 
 type pgRegexWork struct {

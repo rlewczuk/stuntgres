@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"math"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // DatetimeJustifyPlan retains provider-owned base descriptors, never output
@@ -45,14 +47,14 @@ func (p DatetimeJustifyPlan) Evaluate(ctx context.Context, value Value) (Value, 
 		m += d / 30
 		d %= 30
 		if m < math.MinInt32 || m > math.MaxInt32 {
-			return Value{}, failure("22008", "interval out of range")
+			return Value{}, sqlstate.New("22008", "interval out of range")
 		}
 	}
 	if p.name != "justify_days" {
 		d += t / microsPerDay
 		t %= microsPerDay
 		if p.name == "justify_hours" && (d < math.MinInt32 || d > math.MaxInt32) {
-			return Value{}, failure("22008", "interval out of range")
+			return Value{}, sqlstate.New("22008", "interval out of range")
 		}
 	}
 	if p.name == "justify_interval" {
@@ -61,7 +63,7 @@ func (p DatetimeJustifyPlan) Evaluate(ctx context.Context, value Value) (Value, 
 		m += d / 30
 		d %= 30
 		if m < math.MinInt32 || m > math.MaxInt32 {
-			return Value{}, failure("22008", "interval out of range")
+			return Value{}, sqlstate.New("22008", "interval out of range")
 		}
 	}
 	if p.name == "justify_days" {

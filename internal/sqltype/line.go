@@ -11,7 +11,9 @@ func (d *Descriptor) lineInput(text string, env InputEnvironment) (Value, error)
 	if !s.take('{') {
 		return d.geometryInput(text, env)
 	}
-	invalid := func() error { return failure("22P02", fmt.Sprintf("invalid input syntax for type line: \"%s\"", text)) }
+	invalid := func() error {
+		return sqlstate.New("22P02", fmt.Sprintf("invalid input syntax for type line: \"%s\"", text))
+	}
 	var c [4]float64
 	for i := range 3 {
 		f := Descriptor{id: Float8}
@@ -35,7 +37,7 @@ func (d *Descriptor) lineInput(text string, env InputEnvironment) (Value, error)
 		return Value{}, invalid()
 	}
 	if boxFuzzyEqual(c[0], 0) && boxFuzzyEqual(c[1], 0) {
-		return Value{}, failure("22P02", "invalid line specification: A and B cannot both be zero")
+		return Value{}, sqlstate.New("22P02", "invalid line specification: A and B cannot both be zero")
 	}
 	return Value{typ: d, geometry: &geometryPayload{coordinates: c}}, nil
 }
@@ -56,7 +58,7 @@ func (d *Descriptor) lineFromPointsWithCode(p [4]float64, code string) (Value, e
 		equal = compareFloats(p[0], p[2]) == 0 && compareFloats(p[1], p[3]) == 0
 	}
 	if equal {
-		return Value{}, failure(code, "invalid line specification: must be two distinct points")
+		return Value{}, sqlstate.New(code, "invalid line specification: must be two distinct points")
 	}
 	var c [4]float64
 	switch {

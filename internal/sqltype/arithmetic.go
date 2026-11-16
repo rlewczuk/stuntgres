@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"math"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type ArithmeticOperator uint8
@@ -84,7 +86,7 @@ func (p Arithmetic) Unary(ctx context.Context, a Value, input InputEnvironment) 
 	n := a.integer
 	if p.operator == ArithmeticSubtract {
 		if n == math.MinInt64 {
-			return Value{}, failure("22003", "bigint out of range")
+			return Value{}, sqlstate.New("22003", "bigint out of range")
 		}
 		n = -n
 	}
@@ -161,7 +163,7 @@ func (p Arithmetic) Binary(ctx context.Context, a, b Value, input InputEnvironme
 		}
 	case ArithmeticDivide, ArithmeticRemainder:
 		if y == 0 {
-			return Value{}, failure("22012", "division by zero")
+			return Value{}, sqlstate.New("22012", "division by zero")
 		}
 		if p.operator == ArithmeticRemainder {
 			if y != -1 {
@@ -179,7 +181,7 @@ func (p Arithmetic) Binary(ctx context.Context, a, b Value, input InputEnvironme
 		if p.result.id == Int4 {
 			message = "integer out of range"
 		}
-		return Value{}, failure("22003", message)
+		return Value{}, sqlstate.New("22003", message)
 	}
 	return Integer(p.result, n)
 }

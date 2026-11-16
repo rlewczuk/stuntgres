@@ -1,9 +1,13 @@
 package sqltype
 
-import "fmt"
+import (
+	"fmt"
+
+	"stuntgres/internal/sqlstate"
+)
 
 func pointSyntax(text string) error {
-	return failure("22P02", fmt.Sprintf("invalid input syntax for type point: \"%s\"", text))
+	return sqlstate.New("22P02", fmt.Sprintf("invalid input syntax for type point: \"%s\"", text))
 }
 
 func (d *Descriptor) pointInput(text string) (Value, error) {
@@ -50,14 +54,14 @@ func pointSet(v Value, bounds []ArraySubscriptValue, rhs Value, slice bool) (Val
 		return v, nil
 	}
 	if slice {
-		return Value{}, failure("0A000", "updates on slices of fixed-length arrays not implemented")
+		return Value{}, sqlstate.New("0A000", "updates on slices of fixed-length arrays not implemented")
 	}
 	if len(bounds) != 1 {
-		return Value{}, failure("2202E", "wrong number of array subscripts")
+		return Value{}, sqlstate.New("2202E", "wrong number of array subscripts")
 	}
 	index := bounds[0].Upper
 	if index < 0 || index > 1 {
-		return Value{}, failure("2202E", "array subscript out of range")
+		return Value{}, sqlstate.New("2202E", "array subscript out of range")
 	}
 	if rhs.typ != d.pointFloat {
 		return Value{}, fmt.Errorf("invalid point coordinate assignment")

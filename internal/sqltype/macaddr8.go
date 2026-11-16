@@ -3,6 +3,8 @@ package sqltype
 import (
 	"context"
 	"fmt"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // MACADDR8Value stores all eight network-order octets inline, including the sign bit.
@@ -95,7 +97,7 @@ func (d *Descriptor) macaddr8Input(ctx context.Context, text string) (Value, err
 	}
 	return MACADDR8Value(d, address)
 invalid:
-	return Value{}, failure("22P02", `invalid input syntax for type macaddr8: "`+text+`"`)
+	return Value{}, sqlstate.New("22P02", `invalid input syntax for type macaddr8: "`+text+`"`)
 }
 
 func macaddr8Nibble(c byte) (byte, bool) {

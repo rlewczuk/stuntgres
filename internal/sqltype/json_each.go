@@ -6,6 +6,8 @@ import (
 
 	"stuntgres/internal/util"
 	"stuntgres/internal/workadmission"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // JSONEachPlan retains concrete usages only; all scan/iteration state belongs
@@ -71,7 +73,7 @@ func (p JSONEachPlan) Open(ctx context.Context, value Value) (JSONEachCursor, er
 			return JSONEachCursor{}, fmt.Errorf("invalid JSONB payload")
 		}
 		if value.jsonb.root.kind != jsonbObject {
-			return JSONEachCursor{}, failure("22023", "cannot call "+p.name+" on a non-object")
+			return JSONEachCursor{}, sqlstate.New("22023", "cannot call "+p.name+" on a non-object")
 		}
 		cursor.document = value
 		return cursor, nil

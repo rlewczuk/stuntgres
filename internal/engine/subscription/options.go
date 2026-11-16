@@ -12,10 +12,6 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func failure(code, message string) *sqlstate.Error {
-	return sqlstate.New(code, message)
-}
-
 type options struct {
 	values                                          map[string]string
 	supplied                                        map[string]bool
@@ -83,7 +79,7 @@ func boolean(option parser.DictionaryOption) (bool, error) {
 			return false, nil
 		}
 	}
-	return false, failure("42601", option.Name.Text+" requires a Boolean value")
+	return false, sqlstate.New("42601", option.Name.Text+" requires a Boolean value")
 }
 func parseOptions(s *parser.Subscription, h Host) (options, error) {
 	o := options{values: make(map[string]string), supplied: make(map[string]bool), connect: true, enabled: s.Action == "create", createSlot: s.Action == "create", copyData: true, refresh: true}
@@ -92,13 +88,13 @@ func parseOptions(s *parser.Subscription, h Host) (options, error) {
 	for _, option := range s.Options {
 		name := option.Name.Text
 		if !allowedOption(s.Action, name) {
-			return o, failure("42601", fmt.Sprintf(`unrecognized subscription parameter: "%s"`, name))
+			return o, sqlstate.New("42601", fmt.Sprintf(`unrecognized subscription parameter: "%s"`, name))
 		}
 		if name == "lsn" && !option.Supplied {
-			return o, failure("42601", "lsn requires a parameter")
+			return o, sqlstate.New("42601", "lsn requires a parameter")
 		}
 		if o.supplied[name] {
-			err := failure("42601", "conflicting or redundant options")
+			err := sqlstate.New("42601", "conflicting or redundant options")
 			err.Position = fmt.Sprint(option.Name.Pos.Character)
 			return o, err
 		}
@@ -107,7 +103,7 @@ func parseOptions(s *parser.Subscription, h Host) (options, error) {
 		switch name {
 		case "slot_name", "synchronous_commit", "origin", "lsn":
 			if !option.Supplied {
-				return o, failure("42601", name+" requires a parameter")
+				return o, sqlstate.New("42601", name+" requires a parameter")
 			}
 			value = optionString(option)
 			if name == "slot_name" && value != "none" {
@@ -116,7 +112,7 @@ func parseOptions(s *parser.Subscription, h Host) (options, error) {
 				}
 			}
 			if name == "origin" && !strings.EqualFold(value, "any") && !strings.EqualFold(value, "none") {
-				return o, failure("22023", fmt.Sprintf(`unrecognized origin value: "%s"`, value))
+				return o, sqlstate.New("22023", fmt.Sprintf(`unrecognized origin value: "%s"`, value))
 			}
 			if name == "synchronous_commit" {
 				if err := h.ValidateSubscriptionSync(value); err != nil {
@@ -130,7 +126,7 @@ func parseOptions(s *parser.Subscription, h Host) (options, error) {
 					return o, err
 				}
 				if o.lsn == 0 {
-					return o, failure("22023", "invalid WAL location (LSN): "+value)
+					return o, sqlstate.New("22023", "invalid WAL location (LSN): "+value)
 				}
 			}
 		case "streaming":
@@ -139,7 +135,7 @@ func parseOptions(s *parser.Subscription, h Host) (options, error) {
 			} else {
 				b, err := boolean(option)
 				if err != nil {
-					return o, failure("42601", `streaming requires a Boolean value or "parallel"`)
+					return o, sqlstate.New("42601", `streaming requires a Boolean value or "parallel"`)
 				}
 				value = "f"
 				if b {
@@ -174,7 +170,7 @@ func parseOptions(s *parser.Subscription, h Host) (options, error) {
 		if !o.connect {
 			for _, name := range []string{"enabled", "create_slot", "copy_data"} {
 				if o.supplied[name] && o.values[name] == "true" {
-					return o, failure("42601", "connect = false and "+name+" = true are mutually exclusive options")
+					return o, sqlstate.New("42601", "connect = false and "+name+" = true are mutually exclusive options")
 				}
 			}
 			o.enabled, o.createSlot, o.copyData = false, false, false
@@ -186,9 +182,9 @@ func parseOptions(s *parser.Subscription, h Host) (options, error) {
 			}{{"enabled", o.enabled}, {"create_slot", o.createSlot}} {
 				if flag.value {
 					if o.supplied[flag.name] {
-						return o, failure("42601", "slot_name = NONE and "+flag.name+" = true are mutually exclusive options")
+						return o, sqlstate.New("42601", "slot_name = NONE and "+flag.name+" = true are mutually exclusive options")
 					}
-					return o, failure("42601", "subscription with slot_name = NONE must also set "+flag.name+" = false")
+					return o, sqlstate.New("42601", "subscription with slot_name = NONE must also set "+flag.name+" = false")
 				}
 			}
 		}

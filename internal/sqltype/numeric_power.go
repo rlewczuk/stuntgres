@@ -3,6 +3,8 @@ package sqltype
 import (
 	"context"
 	"math"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func numericIntegral(v Value) bool {
@@ -50,10 +52,10 @@ func numericPower(ctx context.Context, a, b Value) (Value, error) {
 	}
 	as, bs := numericSign(a), numericSign(b)
 	if as == 0 && bs < 0 {
-		return Value{}, failure("2201F", "zero raised to a negative power is undefined")
+		return Value{}, sqlstate.New("2201F", "zero raised to a negative power is undefined")
 	}
 	if as < 0 && !numericIntegral(b) {
-		return Value{}, failure("2201F", "a negative number raised to a non-integer power yields a complex result")
+		return Value{}, sqlstate.New("2201F", "a negative number raised to a non-integer power yields a complex result")
 	}
 	if a.special != numericFinite || b.special != numericFinite {
 		if a.special == numericFinite && !a.negative && a.text == "1" && a.exponent == 0 || bs == 0 {
@@ -104,7 +106,7 @@ func numericPower(ctx context.Context, a, b Value) (Value, error) {
 	estimate := decimalEstimate(&product)
 	if math.Abs(estimate) > 6020 {
 		if estimate > 0 {
-			return Value{}, failure("22003", "value overflows numeric format")
+			return Value{}, sqlstate.New("22003", "value overflows numeric format")
 		}
 		return Value{typ: a.typ, scale: 1000}, ctx.Err()
 	}
@@ -133,7 +135,7 @@ func numericPowerInteger(ctx context.Context, a Value, exponent, expScale int64)
 		f = float64(exponent) * numericLog10Estimate(a, 4)
 	}
 	if f > 131072 {
-		return Value{}, failure("22003", "value overflows numeric format")
+		return Value{}, sqlstate.New("22003", "value overflows numeric format")
 	}
 	if f+1 < -1000 {
 		return Value{typ: a.typ, scale: 1000}, ctx.Err()
@@ -185,7 +187,7 @@ func numericPowerInteger(ctx context.Context, a Value, exponent, expScale int64)
 			}
 			if w.weight(&base) > 32767 || w.weight(&result) > 32767 {
 				if exponent > 0 {
-					return Value{}, failure("22003", "value overflows numeric format")
+					return Value{}, sqlstate.New("22003", "value overflows numeric format")
 				}
 				return Value{typ: a.typ, scale: scale}, ctx.Err()
 			}

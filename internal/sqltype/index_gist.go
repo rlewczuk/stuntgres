@@ -1,6 +1,10 @@
 package sqltype
 
-import "fmt"
+import (
+	"fmt"
+
+	"stuntgres/internal/sqlstate"
+)
 
 // GiST retains exact logical keys without a B-tree comparator or disk tree.
 func LookupGiSTIndexClass(name string) (IndexClass, bool) {
@@ -131,5 +135,5 @@ func bindGiSTExclusion(u Usage, class IndexClass, name string) (ExclusionOperato
 		p.geometryPlan, err = BindGeometryRelation(op, relationBooleanOwner(t).Usage(), [2]Usage{base, base})
 		return p, err
 	}
-	return ExclusionOperator{}, failure("42809", fmt.Sprintf(`operator %s(%s,%s) is not a member of operator family "%s"`, name, t.DiagnosticName(), t.DiagnosticName(), class.Family))
+	return ExclusionOperator{}, sqlstate.New("42809", fmt.Sprintf(`operator %s(%s,%s) is not a member of operator family "%s"`, name, t.DiagnosticName(), t.DiagnosticName(), class.Family))
 }

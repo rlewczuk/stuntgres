@@ -7,6 +7,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/parser"
+	"stuntgres/internal/sqlstate"
 )
 
 // Actions describes statement capabilities, not the actions taken by its rows.
@@ -161,7 +162,7 @@ func identityError(leaf *catalog.Relation, update bool, detail string, missing b
 	if update {
 		verb, gerund, action = "update table", "updating", "updates"
 	}
-	e := failure("42P10", "cannot "+verb+` "`+leaf.Name()+`"`)
+	e := sqlstate.New("42P10", "cannot "+verb+` "`+leaf.Name()+`"`)
 	e.Detail = detail
 	if missing {
 		e.Code = "55000"

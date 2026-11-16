@@ -25,7 +25,7 @@ func parseJSONPath(ctx context.Context, text string) (*jsonpathPayload, error) {
 		return nil, p.err
 	}
 	if p.tok.kind == "eof" {
-		return nil, failure("22P02", fmt.Sprintf("invalid input syntax for type jsonpath: \"%s\"", text))
+		return nil, sqlstate.New("22P02", fmt.Sprintf("invalid input syntax for type jsonpath: \"%s\"", text))
 	}
 	payload := &jsonpathPayload{strict: p.tok.kind == "strict"}
 	if p.tok.kind == "strict" || p.tok.kind == "lax" {
@@ -413,7 +413,7 @@ func (p *jsonpathParser) level() int32 {
 	}
 	v, err := strconv.ParseInt(text, base, 32)
 	if err != nil {
-		p.err = sqlstate.HardInputError(failure("22003", fmt.Sprintf("value \"%s\" is out of range for type integer", p.tok.text)))
+		p.err = sqlstate.HardInputError(sqlstate.New("22003", fmt.Sprintf("value \"%s\" is out of range for type integer", p.tok.text)))
 		return 0
 	}
 	p.advance()

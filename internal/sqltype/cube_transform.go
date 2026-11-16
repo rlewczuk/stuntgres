@@ -3,6 +3,8 @@ package sqltype
 import (
 	"context"
 	"fmt"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // TransformCube consumes exact, already-coerced formals and owns its result's
@@ -56,7 +58,7 @@ func TransformCube(ctx context.Context, d *Descriptor, operation CubeOperation, 
 				return Value{}, err
 			}
 			if indexes.ArrayElement(i).null {
-				return Value{}, failure("2202E", "cannot work with arrays containing NULLs")
+				return Value{}, sqlstate.New("2202E", "cannot work with arrays containing NULLs")
 			}
 		}
 		n, point = indexes.ArrayLen(), a.point
@@ -66,7 +68,7 @@ func TransformCube(ctx context.Context, d *Descriptor, operation CubeOperation, 
 		for i := range n {
 			index := indexes.ArrayElement(i).integer
 			if index <= 0 || index > int64(a.dimension) {
-				return Value{}, failure("2202E", "Index out of bounds")
+				return Value{}, sqlstate.New("2202E", "Index out of bounds")
 			}
 			scratch[i], scratch[n+i] = a.endpoints(int(index - 1))
 		}

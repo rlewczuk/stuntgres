@@ -93,10 +93,10 @@ func validateJSONPathScope(ctx context.Context, root *jsonpathNode) error {
 			continue
 		}
 		if n.kind == "@" && e.filters == 0 {
-			return sqlstate.SoftInputError(failure("42601", "@ is not allowed in root expressions"))
+			return sqlstate.SoftInputError(sqlstate.New("42601", "@ is not allowed in root expressions"))
 		}
 		if n.kind == "last" && !e.subscript {
-			return sqlstate.SoftInputError(failure("42601", "LAST is allowed only in array subscripts"))
+			return sqlstate.SoftInputError(sqlstate.New("42601", "LAST is allowed only in array subscripts"))
 		}
 		if n.next != nil {
 			stack = append(stack, entry{n.next, e.filters, e.subscript})

@@ -147,7 +147,7 @@ func (p JSONCreatePlan) Apply(ctx context.Context, values []Value, variadic bool
 			return values[i]
 		}
 		if p.kind.object() && count%2 != 0 {
-			d := failure("22023", "argument list must have even number of elements").(*sqlstate.Error)
+			d := sqlstate.New("22023", "argument list must have even number of elements")
 			d.Hint = "The arguments of " + p.kind.Name() + "() must consist of alternating keys and values."
 			return Value{}, d
 		}
@@ -167,9 +167,9 @@ func (p JSONCreatePlan) Apply(ctx context.Context, values []Value, variadic bool
 			if p.kind.object() {
 				if v.null {
 					if p.kind.binary() {
-						return Value{}, failure("22023", fmt.Sprintf("argument %d: key must not be null", i+1))
+						return Value{}, sqlstate.New("22023", fmt.Sprintf("argument %d: key must not be null", i+1))
 					}
-					return Value{}, failure("22004", "null value not allowed for object key")
+					return Value{}, sqlstate.New("22004", "null value not allowed for object key")
 				}
 				key, err := w.key(v)
 				if err != nil {
@@ -262,7 +262,7 @@ func (w *jsonCreateWriter) raw(text string) error {
 func (w *jsonCreateWriter) key(v Value) (string, error) {
 	d := v.typ.BaseType()
 	if d.IsArray() || d.IsComposite() || d.id == JSON || d.id == JSONB {
-		return "", failure("22023", "key value must be scalar, not array, composite, or json")
+		return "", sqlstate.New("22023", "key value must be scalar, not array, composite, or json")
 	}
 	return jsonCreateScalarOutput(w.ctx, v, w.env)
 }

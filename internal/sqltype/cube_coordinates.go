@@ -3,6 +3,8 @@ package sqltype
 import (
 	"context"
 	"fmt"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // CubeCoordinate selects directly from an immutable, installed cube payload.
@@ -27,7 +29,7 @@ func CubeCoordinate(ctx context.Context, d *Descriptor, value Value, operation C
 		return cubeMaximum(a, b), nil
 	case CubeRawCoordinate:
 		if index <= 0 || int64(index) > 2*int64(p.dimension) {
-			return 0, failure("2202E", fmt.Sprintf("cube index %d is out of bounds", index))
+			return 0, sqlstate.New("2202E", fmt.Sprintf("cube index %d is out of bounds", index))
 		}
 		i := int(index) - 1
 		if p.point {
@@ -36,7 +38,7 @@ func CubeCoordinate(ctx context.Context, d *Descriptor, value Value, operation C
 		return p.coordinates[i], nil
 	case CubeSignedCoordinate:
 		if index == 0 {
-			return 0, failure("2202E", "zero cube index is not defined")
+			return 0, sqlstate.New("2202E", "zero cube index is not defined")
 		}
 		// Widen before negation: INT_MIN is a padded negative projection.
 		n := int64(index)

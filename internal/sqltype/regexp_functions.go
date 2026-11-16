@@ -236,7 +236,7 @@ func regexpFlags(ctx context.Context, text string, insensitive bool) (PGRegexOpt
 		case 's':
 			o.NewlineStop, o.NewlineAnchor = false, false
 		default:
-			return o, false, failure("22023", fmt.Sprintf("invalid regular expression option: \"%c\"", r))
+			return o, false, sqlstate.New("22023", fmt.Sprintf("invalid regular expression option: \"%c\"", r))
 		}
 	}
 	return o, global, nil
@@ -296,7 +296,7 @@ func (p RegexpPlan) evaluate(ctx context.Context, args [7]Value, state *PGRegexE
 	endopt = get(p.endOption, endopt)
 	subexpr = get(p.subexpr, subexpr)
 	invalid := func(name string, v int64) error {
-		return failure("22023", fmt.Sprintf("invalid value for parameter \"%s\": %d", name, v))
+		return sqlstate.New("22023", fmt.Sprintf("invalid value for parameter \"%s\": %d", name, v))
 	}
 	if start <= 0 {
 		err = invalid("start", start)
@@ -330,7 +330,7 @@ func (p RegexpPlan) evaluate(ctx context.Context, args [7]Value, state *PGRegexE
 		return
 	}
 	if global && p.kind != RegexpMatches && p.kind != RegexpReplace {
-		err = failure("22023", p.Name()+"() does not support the \"global\" option")
+		err = sqlstate.New("22023", p.Name()+"() does not support the \"global\" option")
 		if p.kind == RegexpMatch {
 			err.(*sqlstate.Error).Hint = "Use the regexp_matches function instead."
 		}

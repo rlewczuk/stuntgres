@@ -56,7 +56,7 @@ func (p DatetimeTruncPlan) Evaluate(ctx context.Context, args []Value, env Input
 		name := datetimeTruncClip(args[2].text, 255)
 		spec, err := resolveInputZone(name, env)
 		if err != nil {
-			return Value{}, failure("22023", fmt.Sprintf("time zone \"%s\" not recognized", name))
+			return Value{}, sqlstate.New("22023", fmt.Sprintf("time zone \"%s\" not recognized", name))
 		}
 		zone = spec.zone
 		if spec.fixed {
@@ -70,12 +70,12 @@ func (p DatetimeTruncPlan) Evaluate(ctx context.Context, args []Value, env Input
 		v.months, v.days = 0, 0
 	}
 	if unit == "" {
-		return Value{}, failure("22023", fmt.Sprintf("unit \"%s\" not recognized for type %s", normalized, p.result.DiagnosticName()))
+		return Value{}, sqlstate.New("22023", fmt.Sprintf("unit \"%s\" not recognized for type %s", normalized, p.result.DiagnosticName()))
 	}
 	if unit == "timezone" || unit == "timezone_hour" || unit == "timezone_minute" || unit == "week" && p.result.ID() == Interval {
-		err := failure("0A000", fmt.Sprintf("unit \"%s\" not supported for type %s", normalized, p.result.DiagnosticName()))
+		err := sqlstate.New("0A000", fmt.Sprintf("unit \"%s\" not supported for type %s", normalized, p.result.DiagnosticName()))
 		if unit == "week" {
-			err.(*sqlstate.Error).Detail = "Months usually have fractional weeks."
+			err.Detail = "Months usually have fractional weeks."
 		}
 		return Value{}, err
 	}
@@ -157,11 +157,11 @@ func (p DatetimeTruncPlan) Evaluate(ctx context.Context, args []Value, env Input
 	// Normalize the clock before checked reconstruction, including source-offset
 	// hour truncation inside non-hour DST transitions and near int64 endpoints.
 	if day < floorDiv(timestampMinimum, microsPerDay) || day >= timestampEnd/microsPerDay {
-		return Value{}, failure("22008", "timestamp out of range")
+		return Value{}, sqlstate.New("22008", "timestamp out of range")
 	}
 	n := day*microsPerDay + clock
 	if n < timestampMinimum || n >= timestampEnd {
-		return Value{}, failure("22008", "timestamp out of range")
+		return Value{}, sqlstate.New("22008", "timestamp out of range")
 	}
 	v.integer = n
 	return v, nil

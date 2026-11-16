@@ -1,5 +1,7 @@
 package sqltype
 
+import "stuntgres/internal/sqlstate"
+
 // OperatorInputs is an ordered declared signature. Left zero denotes prefix.
 type OperatorInputs struct{ Left, Right ID }
 
@@ -208,7 +210,7 @@ func ResolveOperatorWithCoercion(candidates []OperatorInputs, left, right *Descr
 		}
 	}
 	if len(active) == 0 {
-		return -1, failure("42883", "operator does not exist")
+		return -1, sqlstate.New("42883", "operator does not exist")
 	}
 	if len(active) == 1 {
 		return active[0], nil
@@ -322,7 +324,7 @@ func ResolveOperatorWithCoercion(candidates []OperatorInputs, left, right *Descr
 			s := candidates[i]
 			if operatorImplicitInputsWithCoercion(known, known, s, false, can) {
 				if chosen >= 0 {
-					return -1, failure("42725", "operator is not unique")
+					return -1, sqlstate.New("42725", "operator is not unique")
 				}
 				chosen = i
 			}
@@ -331,5 +333,5 @@ func ResolveOperatorWithCoercion(candidates []OperatorInputs, left, right *Descr
 			return chosen, nil
 		}
 	}
-	return -1, failure("42725", "operator is not unique")
+	return -1, sqlstate.New("42725", "operator is not unique")
 }

@@ -107,7 +107,7 @@ func ConstructCube(ctx context.Context, d *Descriptor, operation CubeOperation, 
 					return Value{}, err
 				}
 				if array.ArrayElement(i).null {
-					return Value{}, failure("2202E", "cannot work with arrays containing NULLs")
+					return Value{}, sqlstate.New("2202E", "cannot work with arrays containing NULLs")
 				}
 			}
 		}
@@ -120,7 +120,7 @@ func ConstructCube(ctx context.Context, d *Descriptor, operation CubeOperation, 
 			return Value{}, cubeConstructionLimit(message)
 		}
 		if operation == CubeArrays && args[1].ArrayLen() != n {
-			return Value{}, failure("2202E", "UR and LL arrays must be of same length")
+			return Value{}, sqlstate.New("2202E", "UR and LL arrays must be of same length")
 		}
 		for i := range n {
 			scratch[i] = args[0].ArrayElement(i).floating

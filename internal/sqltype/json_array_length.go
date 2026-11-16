@@ -6,6 +6,8 @@ import (
 
 	"stuntgres/internal/util"
 	"stuntgres/internal/workadmission"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // jsonArrayLength scans validated retained JSON without decoding strings or
@@ -21,9 +23,9 @@ func jsonArrayLength(ctx context.Context, source string) (int64, error) {
 	switch l.kind {
 	case '[':
 	case '{':
-		return 0, failure("22023", "cannot get array length of a non-array")
+		return 0, sqlstate.New("22023", "cannot get array length of a non-array")
 	case 's', 'n', 't', 'f', 'z':
-		return 0, failure("22023", "cannot get array length of a scalar")
+		return 0, sqlstate.New("22023", "cannot get array length of a scalar")
 	default:
 		return 0, fmt.Errorf("invalid retained JSON root")
 	}

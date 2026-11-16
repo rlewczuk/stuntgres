@@ -22,13 +22,9 @@ type Value struct {
 // Size returns the logical EOF without traversing or copying sparse pages.
 func (v Value) Size() int64 { return v.size }
 
-func failure(code, message string) error {
-	return sqlstate.New(code, message)
-}
-
 func Seek(offset int64) error {
 	if offset < 0 || offset > MaximumSize {
-		return failure("22023", fmt.Sprintf("invalid large object seek target: %d", offset))
+		return sqlstate.New("22023", fmt.Sprintf("invalid large object seek target: %d", offset))
 	}
 	return nil
 }
@@ -55,7 +51,7 @@ func (v Value) Write(offset int64, data string) (Value, error) {
 		return Value{}, err
 	}
 	if int64(len(data)) > MaximumSize-offset {
-		return Value{}, failure("22023", fmt.Sprintf("invalid large object write request size: %d", len(data)))
+		return Value{}, sqlstate.New("22023", fmt.Sprintf("invalid large object write request size: %d", len(data)))
 	}
 	if len(data) == 0 {
 		return v, nil
@@ -86,7 +82,7 @@ func (v Value) Write(offset int64, data string) (Value, error) {
 // materialized; immutable payloads outside the changed endpoint remain shared.
 func (v Value) Truncate(length int64) (Value, error) {
 	if length < 0 || length > MaximumSize {
-		return Value{}, failure("22023", fmt.Sprintf("invalid large object truncation target: %d", length))
+		return Value{}, sqlstate.New("22023", fmt.Sprintf("invalid large object truncation target: %d", length))
 	}
 	page, within := length/PageSize, length%PageSize
 	old, present := v.pages[page]
@@ -123,7 +119,7 @@ func (v Value) Read(offset int64, length int64) (string, error) {
 		// subtraction for MinInt64 or allocating an oversized bytea.
 		if offset < 0 && v.size > MaximumRead+offset {
 			if length < 0 || length > MaximumRead {
-				return "", failure("54000", "large object read request is too large")
+				return "", sqlstate.New("54000", "large object read request is too large")
 			}
 			count = length
 		} else {
@@ -134,7 +130,7 @@ func (v Value) Read(offset int64, length int64) (string, error) {
 		}
 	}
 	if count > MaximumRead {
-		return "", failure("54000", "large object read request is too large")
+		return "", sqlstate.New("54000", "large object read request is too large")
 	}
 	if err := Seek(offset); err != nil {
 		return "", err

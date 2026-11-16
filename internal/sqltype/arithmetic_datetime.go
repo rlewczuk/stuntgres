@@ -6,6 +6,8 @@ import (
 
 	"stuntgres/internal/util"
 	"stuntgres/internal/workadmission"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func temporalArithmeticType(id ID) bool {
@@ -31,7 +33,7 @@ func timestampInfinity(n int64) int {
 
 func arithmeticTimestamp(d *Descriptor, n int64) (Value, error) {
 	if n < timestampMinimum || n >= timestampEnd {
-		return Value{}, failure("22008", "timestamp out of range")
+		return Value{}, sqlstate.New("22008", "timestamp out of range")
 	}
 	return TimestampValue(d, n)
 }
@@ -42,7 +44,7 @@ func arithmeticDateMidnight(a Value) (int64, error) {
 		return n, nil
 	}
 	if n < timestampMinimum/microsPerDay || n >= timestampEnd/microsPerDay {
-		return 0, failure("22008", "date out of range for timestamp")
+		return 0, sqlstate.New("22008", "date out of range for timestamp")
 	}
 	return n * microsPerDay, nil
 }
@@ -74,7 +76,7 @@ func (p Arithmetic) datetimeBinary(ctx context.Context, a, b Value, input InputE
 		}
 		if r == Date {
 			if timestampInfinity(a.integer) != 0 || timestampInfinity(b.integer) != 0 {
-				return Value{}, failure("22008", "cannot subtract infinite dates")
+				return Value{}, sqlstate.New("22008", "cannot subtract infinite dates")
 			}
 			return Integer(p.result, a.integer-b.integer)
 		}
@@ -100,7 +102,7 @@ func (p Arithmetic) datetimeBinary(ctx context.Context, a, b Value, input InputE
 		ai, bi := timestampInfinity(a.integer), timestampInfinity(b.integer)
 		if ai != 0 || bi != 0 {
 			if ai == bi {
-				return Value{}, failure("22008", "interval out of range")
+				return Value{}, sqlstate.New("22008", "interval out of range")
 			}
 			if ai != 0 {
 				return arithmeticIntervalInfinity(p.result, ai)
@@ -109,7 +111,7 @@ func (p Arithmetic) datetimeBinary(ctx context.Context, a, b Value, input InputE
 		}
 		u, ok := arithmeticSubtractInt64(a.integer, b.integer)
 		if !ok {
-			return Value{}, failure("22008", "interval out of range")
+			return Value{}, sqlstate.New("22008", "interval out of range")
 		}
 		return IntervalValue(p.result, 0, int32(u/microsPerDay), u%microsPerDay)
 	case Time, Timetz:
@@ -121,7 +123,7 @@ func (p Arithmetic) datetimeBinary(ctx context.Context, a, b Value, input InputE
 			if p.operator == ArithmeticSubtract {
 				message = "cannot subtract infinite interval from time"
 			}
-			return Value{}, failure("22008", message)
+			return Value{}, sqlstate.New("22008", message)
 		}
 		// PostgreSQL's clock operators wrap the raw int64 before day reduction.
 		// Unlike timestamp and component arithmetic, overflow here is intentional.
@@ -157,7 +159,7 @@ func addTimestampInterval(ctx context.Context, n int64, interval Value, d *Descr
 	ti, ii := timestampInfinity(n), intervalInfinity(interval)
 	if ti != 0 || ii != 0 {
 		if ti != 0 && ii != 0 && ti != ii {
-			return Value{}, failure("22008", "timestamp out of range")
+			return Value{}, sqlstate.New("22008", "timestamp out of range")
 		}
 		if ti != 0 {
 			return TimestampValue(d, n)
@@ -187,7 +189,7 @@ func addTimestampInterval(ctx context.Context, n int64, interval Value, d *Descr
 			yy := floorDiv(month, 12)
 			mm := month - yy*12 + 1
 			if yy < -4713 || yy > 294277 {
-				return Value{}, failure("22008", "timestamp out of range")
+				return Value{}, sqlstate.New("22008", "timestamp out of range")
 			}
 			if last := monthDays(int(yy), int(mm)); dom > last {
 				dom = last
@@ -203,28 +205,28 @@ func addTimestampInterval(ctx context.Context, n int64, interval Value, d *Descr
 			minimumDay--
 		}
 		if day < minimumDay || day > dateMaximum || day < math.MinInt64/microsPerDay || day > math.MaxInt64/microsPerDay {
-			return Value{}, failure("22008", "timestamp out of range")
+			return Value{}, sqlstate.New("22008", "timestamp out of range")
 		}
 		var ok bool
 		local, ok = intervalAdd(day*microsPerDay, clock)
 		if !ok {
-			return Value{}, failure("22008", "timestamp out of range")
+			return Value{}, sqlstate.New("22008", "timestamp out of range")
 		}
 		if d.id == Timestamptz {
 			east := input.Zone.CivilOffset(floorDiv(local, 1000000) + 946684800)
 			local, ok = arithmeticSubtractInt64(local, int64(east)*1000000)
 			if !ok {
-				return Value{}, failure("22008", "timestamp out of range")
+				return Value{}, sqlstate.New("22008", "timestamp out of range")
 			}
 		}
 		if local < timestampMinimum || local >= timestampEnd {
-			return Value{}, failure("22008", "timestamp out of range")
+			return Value{}, sqlstate.New("22008", "timestamp out of range")
 		}
 		n = local
 	}
 	n, ok := intervalAdd(n, interval.integer)
 	if !ok {
-		return Value{}, failure("22008", "timestamp out of range")
+		return Value{}, sqlstate.New("22008", "timestamp out of range")
 	}
 	return arithmeticTimestamp(d, n)
 }

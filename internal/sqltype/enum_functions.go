@@ -3,6 +3,8 @@ package sqltype
 import (
 	"context"
 	"fmt"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // EnumSupportPlan holds the exact catalog generation selected by anyenum.
@@ -63,7 +65,7 @@ func (p EnumSupportPlan) Evaluate(ctx context.Context, first, last Value, env In
 	count := len(p.enum.enum.members)
 	if p.name != "enum_range" {
 		if count == 0 {
-			return Value{}, failure("55000", fmt.Sprintf("enum %s contains no values", p.enum.DiagnosticName()))
+			return Value{}, sqlstate.New("55000", fmt.Sprintf("enum %s contains no values", p.enum.DiagnosticName()))
 		}
 		ordinal := 0
 		if p.name == "enum_last" {

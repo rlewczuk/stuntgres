@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type headlineOptions struct {
@@ -66,7 +68,7 @@ func ParseHeadlineOptions(ctx context.Context, text string, integer func(string)
 				headlineOptionEqual(value, "y") ||
 				headlineOptionEqual(value, "yes")
 		default:
-			return headlineOptions{}, failure("22023", fmt.Sprintf("unrecognized headline parameter: \"%s\"", key))
+			return headlineOptions{}, sqlstate.New("22023", fmt.Sprintf("unrecognized headline parameter: \"%s\"", key))
 		}
 	}
 	if !options.HighlightAll {
@@ -82,7 +84,7 @@ func ParseHeadlineOptions(ctx context.Context, text string, integer func(string)
 			message = "MaxFragments must be >= 0"
 		}
 		if message != "" {
-			return headlineOptions{}, failure("22023", message)
+			return headlineOptions{}, sqlstate.New("22023", message)
 		}
 	}
 	return options, ctx.Err()
@@ -108,7 +110,7 @@ func headlineOptionEqual(input, lower string) bool {
 
 func headlineParameters(ctx context.Context, text string) ([]headlineParameter, error) {
 	bad := func() ([]headlineParameter, error) {
-		return nil, failure("42601", fmt.Sprintf("invalid parameter list format: \"%s\"", text))
+		return nil, sqlstate.New("42601", fmt.Sprintf("invalid parameter list format: \"%s\"", text))
 	}
 	var parameters []headlineParameter
 	at := 0

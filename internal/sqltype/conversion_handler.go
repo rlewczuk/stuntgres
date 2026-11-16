@@ -5,6 +5,8 @@ import (
 	"fmt"
 
 	"stuntgres/internal/sqltype/pgencoding18"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // EncodingConversionHandler is an immutable release capability, independent of
@@ -44,11 +46,11 @@ func (h EncodingConversionHandler) convert(ctx context.Context, raw string, sour
 		return
 	}
 	if h.source >= 0 && source != h.source {
-		err = failure("XX000", fmt.Sprintf("expected source encoding %q, but got %q", EncodingName(h.source), EncodingName(source)))
+		err = sqlstate.New("XX000", fmt.Sprintf("expected source encoding %q, but got %q", EncodingName(h.source), EncodingName(source)))
 		return
 	}
 	if h.destination >= 0 && destination != h.destination {
-		err = failure("XX000", fmt.Sprintf("expected destination encoding %q, but got %q", EncodingName(h.destination), EncodingName(destination)))
+		err = sqlstate.New("XX000", fmt.Sprintf("expected destination encoding %q, but got %q", EncodingName(h.destination), EncodingName(destination)))
 		return
 	}
 	if !h.Supports(source, destination) {
@@ -58,11 +60,11 @@ func (h EncodingConversionHandler) convert(ctx context.Context, raw string, sour
 		}
 		switch h.name {
 		case "utf8_to_win", "win_to_utf8":
-			err = failure("XX000", fmt.Sprintf("unexpected encoding ID %d for WIN character sets", encoding))
+			err = sqlstate.New("XX000", fmt.Sprintf("unexpected encoding ID %d for WIN character sets", encoding))
 		case "utf8_to_iso8859", "iso8859_to_utf8":
-			err = failure("XX000", fmt.Sprintf("unexpected encoding ID %d for ISO 8859 character sets", encoding))
+			err = sqlstate.New("XX000", fmt.Sprintf("unexpected encoding ID %d for ISO 8859 character sets", encoding))
 		default:
-			err = failure("XX000", "unregistered encoding conversion provider")
+			err = sqlstate.New("XX000", "unregistered encoding conversion provider")
 		}
 		return
 	}

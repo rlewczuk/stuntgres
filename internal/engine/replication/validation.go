@@ -7,22 +7,19 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func failure(code, message string) *sqlstate.Error {
-	return sqlstate.New(code, message)
-}
 func ValidateSlotName(name string) error {
 	if len(name) == 0 {
-		return failure("42602", `replication slot name "" is too short`)
+		return sqlstate.New("42602", `replication slot name "" is too short`)
 	}
 	if len(name) >= 64 {
-		return failure("42622", fmt.Sprintf(`replication slot name "%s" is too long`, name))
+		return sqlstate.New("42622", fmt.Sprintf(`replication slot name "%s" is too long`, name))
 	}
 	for i := range len(name) {
 		c := name[i]
 		if c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_' {
 			continue
 		}
-		e := failure("42602", fmt.Sprintf(`replication slot name "%s" contains invalid character`, name))
+		e := sqlstate.New("42602", fmt.Sprintf(`replication slot name "%s" contains invalid character`, name))
 		e.Hint = "Replication slot names may only contain lower case letters, numbers, and the underscore character."
 		return e
 	}

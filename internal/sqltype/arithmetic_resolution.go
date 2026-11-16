@@ -1,5 +1,7 @@
 package sqltype
 
+import "stuntgres/internal/sqlstate"
+
 // ArithmeticSignature describes a PostgreSQL candidate. Resolution retains
 // NUMERIC candidates rather than routing exact decimal operands through FLOAT8.
 type ArithmeticSignature struct{ Left, Right, Result ID }
@@ -93,18 +95,18 @@ func arithmeticCandidates(operator ArithmeticOperator) []ArithmeticSignature {
 
 func ResolveArithmetic(operator ArithmeticOperator, left, right *Descriptor, unary bool) (ArithmeticSignature, error) {
 	if operator > ArithmeticPower || unary && operator > ArithmeticSubtract {
-		return ArithmeticSignature{}, failure("42883", "incompatible arithmetic operands")
+		return ArithmeticSignature{}, sqlstate.New("42883", "incompatible arithmetic operands")
 	}
 	if unary {
 		if left == nil {
 			if operator == ArithmeticAdd {
 				return ArithmeticSignature{Left: Float8, Result: Float8}, nil
 			}
-			return ArithmeticSignature{}, failure("42725", "ambiguous arithmetic operands")
+			return ArithmeticSignature{}, sqlstate.New("42725", "ambiguous arithmetic operands")
 		}
 		id := left.BaseType().ID()
 		if (equalityCategory(id) != 'N' || id == Oid || id == Money) && !(operator == ArithmeticSubtract && id == Interval) {
-			return ArithmeticSignature{}, failure("42883", "incompatible arithmetic operands")
+			return ArithmeticSignature{}, sqlstate.New("42883", "incompatible arithmetic operands")
 		}
 		return ArithmeticSignature{Left: id, Result: id}, nil
 	}
@@ -263,7 +265,7 @@ func resolveBinaryArithmetic(signatures []ArithmeticSignature, left, right *Desc
 		}
 	}
 	if count == 0 {
-		return ArithmeticSignature{}, failure("42883", "incompatible arithmetic operands")
+		return ArithmeticSignature{}, sqlstate.New("42883", "incompatible arithmetic operands")
 	}
-	return ArithmeticSignature{}, failure("42725", "ambiguous arithmetic operands")
+	return ArithmeticSignature{}, sqlstate.New("42725", "ambiguous arithmetic operands")
 }

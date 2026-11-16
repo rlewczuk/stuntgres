@@ -1,6 +1,10 @@
 package sqltype
 
-import "math"
+import (
+	"math"
+
+	"stuntgres/internal/sqlstate"
+)
 
 func logarithmRootPower(name string, x, y float64) (float64, error) {
 	switch name {
@@ -8,10 +12,10 @@ func logarithmRootPower(name string, x, y float64) (float64, error) {
 		return floatingPower(x, y)
 	case "ln", "log", "log10":
 		if x == 0 {
-			return 0, failure("2201E", "cannot take logarithm of zero")
+			return 0, sqlstate.New("2201E", "cannot take logarithm of zero")
 		}
 		if x < 0 {
-			return 0, failure("2201E", "cannot take logarithm of a negative number")
+			return 0, sqlstate.New("2201E", "cannot take logarithm of a negative number")
 		}
 		if name == "ln" {
 			return math.Log(x), nil
@@ -19,7 +23,7 @@ func logarithmRootPower(name string, x, y float64) (float64, error) {
 		return math.Log10(x), nil
 	case "sqrt":
 		if x < 0 {
-			return 0, failure("2201F", "cannot take square root of a negative number")
+			return 0, sqlstate.New("2201F", "cannot take square root of a negative number")
 		}
 		return math.Sqrt(x), nil
 	case "lgamma":
@@ -30,11 +34,11 @@ func logarithmRootPower(name string, x, y float64) (float64, error) {
 			return math.Inf(1), nil
 		}
 		if x <= 0 && math.Trunc(x) == x {
-			return 0, failure("22003", "value out of range: overflow")
+			return 0, sqlstate.New("22003", "value out of range: overflow")
 		}
 		n, _ := math.Lgamma(x)
 		if math.IsInf(n, 0) {
-			return 0, failure("22003", "value out of range: overflow")
+			return 0, sqlstate.New("22003", "value out of range: overflow")
 		}
 		return n, nil
 	}

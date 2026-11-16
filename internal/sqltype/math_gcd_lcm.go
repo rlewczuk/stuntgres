@@ -4,6 +4,8 @@ import (
 	"context"
 	"math"
 	"math/big"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func integerMagnitude(n int64) uint64 {
@@ -30,11 +32,11 @@ func integerGcdLcm(d *Descriptor, a, b int64, lcm bool) (Value, error) {
 	if lcm {
 		quotient := left / x
 		if quotient > limit/right {
-			return Value{}, failure("22003", label+" out of range")
+			return Value{}, sqlstate.New("22003", label+" out of range")
 		}
 		x = quotient * right
 	} else if x > limit {
-		return Value{}, failure("22003", label+" out of range")
+		return Value{}, sqlstate.New("22003", label+" out of range")
 	}
 	return Integer(d, int64(x))
 }

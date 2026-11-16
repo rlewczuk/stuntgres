@@ -3,6 +3,8 @@ package sqltype
 import (
 	"context"
 	"fmt"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Identities observed in the pinned PG18.0 pg_opclass oracle. Diagnostic-known
@@ -129,10 +131,10 @@ func validateHashClass(u Usage, c IndexClass) error {
 		return fmt.Errorf("non-hash class has no hash provider")
 	}
 	if !c.Accepts(u.Type) {
-		return failure("42804", fmt.Sprintf("operator class %q does not accept data type %s", c.Name, u.Type.DiagnosticName()))
+		return sqlstate.New("42804", fmt.Sprintf("operator class %q does not accept data type %s", c.Name, u.Type.DiagnosticName()))
 	}
 	if u.Type.BaseType().IsArray() || c.oid == 0 {
-		return failure("0A000", "index operator class is unsupported")
+		return sqlstate.New("0A000", "index operator class is unsupported")
 	}
 	if !u.validCollation() {
 		return fmt.Errorf("invalid hash collation")

@@ -6,6 +6,8 @@ import (
 	"math"
 	"math/bits"
 	"strings"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // BinaryPlan implements the closed selected typed scalar signatures.
@@ -241,7 +243,7 @@ func (p BinaryPlan) EncodingResult(raw string) (Value, error) {
 func integerLength(d *Descriptor, count int64, bits bool) (Value, error) {
 	if bits {
 		if count > math.MaxInt32/8 {
-			return Value{}, failure("22003", "integer out of range")
+			return Value{}, sqlstate.New("22003", "integer out of range")
 		}
 		count *= 8
 	}
@@ -325,14 +327,14 @@ func (p BinaryPlan) Evaluate(ctx context.Context, values ...Value) (Value, error
 		}
 		switch a.jsonb.root.kind {
 		case jsonbObject:
-			return Value{}, failure("22023", "cannot get array length of a non-array")
+			return Value{}, sqlstate.New("22023", "cannot get array length of a non-array")
 		case jsonbArray:
 			if err := ctx.Err(); err != nil {
 				return Value{}, err
 			}
 			return Integer(p.result.Type, int64(len(a.jsonb.root.items)))
 		case jsonbNull, jsonbString, jsonbNumber, jsonbBoolean:
-			return Value{}, failure("22023", "cannot get array length of a scalar")
+			return Value{}, sqlstate.New("22023", "cannot get array length of a scalar")
 		default:
 			return Value{}, fmt.Errorf("invalid JSONB root kind")
 		}
@@ -367,7 +369,7 @@ func (p BinaryPlan) Evaluate(ctx context.Context, values ...Value) (Value, error
 					upper = int64(len(a.text))*8 - 1
 				}
 			}
-			return Value{}, failure("2202E", fmt.Sprintf("index %d out of valid range, 0..%d", offset, upper))
+			return Value{}, sqlstate.New("2202E", fmt.Sprintf("index %d out of valid range, 0..%d", offset, upper))
 		}
 		old := a.text[int(index)]
 		var mask byte
@@ -386,7 +388,7 @@ func (p BinaryPlan) Evaluate(ctx context.Context, values ...Value) (Value, error
 		next := byte(values[2].integer)
 		if bit {
 			if values[2].integer != 0 && values[2].integer != 1 {
-				return Value{}, failure("22023", "new bit must be 0 or 1")
+				return Value{}, sqlstate.New("22023", "new bit must be 0 or 1")
 			}
 			next = old &^ mask
 			if values[2].integer == 1 {
@@ -440,7 +442,7 @@ func (p BinaryPlan) Evaluate(ctx context.Context, values ...Value) (Value, error
 	if p.name == "overlay" {
 		start := values[2].integer
 		if start <= 0 {
-			return Value{}, failure("22011", "negative substring length not allowed")
+			return Value{}, sqlstate.New("22011", "negative substring length not allowed")
 		}
 		count := int64(len(values[1].text))
 		if p.arity == 4 {
@@ -448,7 +450,7 @@ func (p BinaryPlan) Evaluate(ctx context.Context, values ...Value) (Value, error
 		}
 		end := start + count
 		if end < math.MinInt32 || end > math.MaxInt32 {
-			return Value{}, failure("22003", "integer out of range")
+			return Value{}, sqlstate.New("22003", "integer out of range")
 		}
 		lo := min(start-1, int64(len(a.text)))
 		hi := min(max(end, 1)-1, int64(len(a.text)))
@@ -541,7 +543,7 @@ func substringRange(size int, indexes []Value) (lo, hi int64, err error) {
 	if len(indexes) == 2 {
 		count := indexes[1].integer
 		if count < 0 {
-			return 0, 0, failure("22011", "negative substring length not allowed")
+			return 0, 0, sqlstate.New("22011", "negative substring length not allowed")
 		}
 		sum := start + count
 		if sum >= math.MinInt32 && sum <= math.MaxInt32 {

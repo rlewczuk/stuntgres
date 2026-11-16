@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"unicode/utf8"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // TimestampSeriesCursor owns one invocation in constant space. Returned values
@@ -69,7 +71,7 @@ func openTimestampSeries(ctx context.Context, start, stop, step Value, id ID, in
 		}
 	}
 	if intervalInfinity(step) != 0 {
-		return TimestampSeriesCursor{}, failure("22023", "step size cannot be infinite")
+		return TimestampSeriesCursor{}, sqlstate.New("22023", "step size cannot be infinite")
 	}
 	hi, lo := intervalSpan(step)
 	switch {
@@ -78,7 +80,7 @@ func openTimestampSeries(ctx context.Context, start, stop, step Value, id ID, in
 	case hi > 0 || lo != 0:
 		s.direction = 1
 	default:
-		return TimestampSeriesCursor{}, failure("22023", "step size cannot equal zero")
+		return TimestampSeriesCursor{}, sqlstate.New("22023", "step size cannot equal zero")
 	}
 	return s, nil
 }

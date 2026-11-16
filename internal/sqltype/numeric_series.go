@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"math/big"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // NumericSeriesCursor owns one invocation's exact decimal state. It must not be
@@ -45,15 +47,15 @@ func OpenNumericSeries(ctx context.Context, start, stop Value, explicitStep ...V
 		name  string
 	}{{start, "start value"}, {stop, "stop value"}, {step, "step size"}} {
 		if arg.value.special == numericNaN {
-			return NumericSeriesCursor{}, failure("22023", arg.name+" cannot be NaN")
+			return NumericSeriesCursor{}, sqlstate.New("22023", arg.name+" cannot be NaN")
 		}
 		if arg.value.special != numericFinite {
-			return NumericSeriesCursor{}, failure("22023", arg.name+" cannot be infinity")
+			return NumericSeriesCursor{}, sqlstate.New("22023", arg.name+" cannot be infinity")
 		}
 	}
 	cursor.direction = numericSign(step)
 	if cursor.direction == 0 {
-		return NumericSeriesCursor{}, failure("22023", "step size cannot equal zero")
+		return NumericSeriesCursor{}, sqlstate.New("22023", "step size cannot equal zero")
 	}
 	// Ignore zero exponents: zero needs no alignment and must not manufacture
 	// a large power merely because its display scale differs.

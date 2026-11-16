@@ -40,7 +40,7 @@ func (r castUnitDomainRule) CheckDomain(ctx context.Context, d *Descriptor, v Va
 	}
 	if v.IsNull() {
 		if d.DomainNotNull() {
-			return failure("23502", "domain "+d.Name()+" does not allow null values")
+			return sqlstate.New("23502", "domain "+d.Name()+" does not allow null values")
 		}
 		return nil
 	}
@@ -50,7 +50,7 @@ func (r castUnitDomainRule) CheckDomain(ctx context.Context, d *Descriptor, v Va
 			return e
 		}
 		if !r.negative && n <= 0 || r.negative && n >= 0 {
-			return failure("23514", "positive integer constraint")
+			return sqlstate.New("23514", "positive integer constraint")
 		}
 	}
 	return nil

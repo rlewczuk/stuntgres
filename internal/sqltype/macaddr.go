@@ -3,6 +3,8 @@ package sqltype
 import (
 	"context"
 	"fmt"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // MACADDRValue stores six octets in network order in the inline scalar payload.
@@ -92,13 +94,13 @@ func (d *Descriptor) macaddrInput(ctx context.Context, text string) (Value, erro
 		var address uint64
 		for _, octet := range octets {
 			if octet > 255 {
-				return Value{}, failure("22003", `invalid octet value in "macaddr" value: "`+text+`"`)
+				return Value{}, sqlstate.New("22003", `invalid octet value in "macaddr" value: "`+text+`"`)
 			}
 			address = address<<8 | uint64(octet)
 		}
 		return MACADDRValue(d, address)
 	}
-	return Value{}, failure("22P02", `invalid input syntax for type macaddr: "`+text+`"`)
+	return Value{}, sqlstate.New("22P02", `invalid input syntax for type macaddr: "`+text+`"`)
 }
 
 // Match the pinned Linux64 scanf %x: skip C whitespace, consume signs/prefixes

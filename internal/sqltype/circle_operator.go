@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"math"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // CircleOperator identifies actual scalar signatures, not default comparison
@@ -237,10 +239,10 @@ func geometryHypot(x, y float64) (float64, error) {
 	ratio := y / x
 	n := x * math.Sqrt(1+ratio*ratio)
 	if math.IsInf(n, 0) {
-		return 0, failure("22003", "value out of range: overflow")
+		return 0, sqlstate.New("22003", "value out of range: overflow")
 	}
 	if n == 0 {
-		return 0, failure("22003", "value out of range: underflow")
+		return 0, sqlstate.New("22003", "value out of range: underflow")
 	}
 	return n, nil
 }

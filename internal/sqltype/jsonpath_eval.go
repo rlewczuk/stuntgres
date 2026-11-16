@@ -23,7 +23,7 @@ type jsonpathStructuralError struct{ diagnostic error }
 
 func (e *jsonpathStructuralError) Error() string { return e.diagnostic.Error() }
 func jsonpathStructure(code, message string) error {
-	return &jsonpathStructuralError{failure(code, message)}
+	return &jsonpathStructuralError{sqlstate.New(code, message)}
 }
 
 // A path item borrows either an immutable JSON subtree or an invocation-owned
@@ -262,7 +262,7 @@ func (e *jsonpathExecutor) walk(path *jsonpathNode, input jsonpathItem, scope js
 				item.jsonbNode = node
 			}
 			if item.jsonbNode == nil && item.temporal == nil {
-				return false, failure("42704", fmt.Sprintf("could not find jsonpath variable \"%s\"", n.text))
+				return false, sqlstate.New("42704", fmt.Sprintf("could not find jsonpath variable \"%s\"", n.text))
 			}
 			push(n.next, item, s)
 		case "number":
@@ -412,7 +412,7 @@ func (e *jsonpathExecutor) walk(path *jsonpathNode, input jsonpathItem, scope js
 			}
 			push(n.next, jsonpathItem{jsonbNode: node}, s)
 		default:
-			return false, failure("0A000", "stuntgres: JSONPath scalar methods are unsupported")
+			return false, sqlstate.New("0A000", "stuntgres: JSONPath scalar methods are unsupported")
 		}
 		if structural != nil && e.strict && !s.ignore {
 			return false, structural

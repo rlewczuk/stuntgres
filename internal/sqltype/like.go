@@ -131,7 +131,7 @@ func matchLike(ctx context.Context, input, pattern string, binary, fold bool) (b
 				return true, nil
 			}
 			if pattern[j] == '\\' && j+1 == len(pattern) {
-				return false, failure("22025", "LIKE pattern must not end with escape character")
+				return false, sqlstate.New("22025", "LIKE pattern must not end with escape character")
 			}
 			retryInput, retryPattern = i, j
 			if i == len(input) {
@@ -148,7 +148,7 @@ func matchLike(ctx context.Context, input, pattern string, binary, fold bool) (b
 			if pattern[j] == '\\' {
 				literal++
 				if literal == len(pattern) {
-					return false, failure("22025", "LIKE pattern must not end with escape character")
+					return false, sqlstate.New("22025", "LIKE pattern must not end with escape character")
 				}
 			}
 			if likeFold(input[i], fold) == likeFold(pattern[literal], fold) {

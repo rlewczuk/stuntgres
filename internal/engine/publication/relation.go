@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/table"
+	"stuntgres/internal/sqlstate"
 )
 
 func checkRelation(v catalog.Read, r *catalog.Relation) error {
@@ -28,7 +29,7 @@ func checkRelation(v catalog.Read, r *catalog.Relation) error {
 			kind = "unlogged tables"
 		}
 	}
-	e := failure("22023", fmt.Sprintf(`cannot add relation "%s" to publication`, r.Name()))
+	e := sqlstate.New("22023", fmt.Sprintf(`cannot add relation "%s" to publication`, r.Name()))
 	e.Detail = "This operation is not supported for " + kind + "."
 	return e
 }

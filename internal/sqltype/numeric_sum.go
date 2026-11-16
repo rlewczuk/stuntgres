@@ -3,6 +3,8 @@ package sqltype
 import (
 	"fmt"
 	"math/big"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // NumericSumState owns one group's exact decimal accumulation. Finite packing
@@ -132,7 +134,7 @@ func (s *NumericSumState) Result(d *Descriptor) (Value, error) {
 	v.exponent, v.scale = s.exponent, s.scale
 	v = normalizeNumeric(v)
 	if v.scale > 16383 || v.text != "" && int64(len(v.text))+v.exponent > 131072 {
-		return Value{}, failure("22003", "value overflows numeric format")
+		return Value{}, sqlstate.New("22003", "value overflows numeric format")
 	}
 	return v, nil
 }

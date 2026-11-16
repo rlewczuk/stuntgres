@@ -46,7 +46,7 @@ func (v Value) sameGeometry(other Value) bool {
 func (d *Descriptor) geometryInput(text string, env InputEnvironment) (Value, error) {
 	s := cubeScanner{text: text}
 	invalid := func() error {
-		return failure("22P02", fmt.Sprintf("invalid input syntax for type %s: \"%s\"", d.name, text))
+		return sqlstate.New("22P02", fmt.Sprintf("invalid input syntax for type %s: \"%s\"", d.name, text))
 	}
 	var coordinates [4]float64
 	number := func() (float64, error) {
@@ -162,14 +162,14 @@ func boxArea(v Value) (float64, error) {
 	c := v.geometry.coordinates
 	width, height := c[0]-c[2], c[1]-c[3]
 	if math.IsInf(width, 0) && !math.IsInf(c[0], 0) && !math.IsInf(c[2], 0) || math.IsInf(height, 0) && !math.IsInf(c[1], 0) && !math.IsInf(c[3], 0) {
-		return 0, failure("22003", "value out of range: overflow")
+		return 0, sqlstate.New("22003", "value out of range: overflow")
 	}
 	area := width * height
 	if math.IsInf(area, 0) && !math.IsInf(width, 0) && !math.IsInf(height, 0) {
-		return 0, failure("22003", "value out of range: overflow")
+		return 0, sqlstate.New("22003", "value out of range: overflow")
 	}
 	if area == 0 && width != 0 && height != 0 {
-		return 0, failure("22003", "value out of range: underflow")
+		return 0, sqlstate.New("22003", "value out of range: underflow")
 	}
 	return area, nil
 }
@@ -195,7 +195,7 @@ func boxPredicate(op ComparisonOperator, a, b Value) (bool, error) {
 	case CompareGreaterEqual:
 		return x+1e-6 >= y, nil
 	}
-	return false, failure("42883", "incompatible comparison operands")
+	return false, sqlstate.New("42883", "incompatible comparison operands")
 }
 
 func boxSame(a, b Value) (bool, error) {
@@ -224,14 +224,14 @@ func geometryPairSet(v Value, bounds []ArraySubscriptValue, rhs Value, slice boo
 		return v, nil
 	}
 	if slice {
-		return Value{}, failure("0A000", "updates on slices of fixed-length arrays not implemented")
+		return Value{}, sqlstate.New("0A000", "updates on slices of fixed-length arrays not implemented")
 	}
 	if len(bounds) != 1 {
-		return Value{}, failure("2202E", "wrong number of array subscripts")
+		return Value{}, sqlstate.New("2202E", "wrong number of array subscripts")
 	}
 	i := bounds[0].Upper
 	if i < 0 || i > 1 {
-		return Value{}, failure("2202E", "array subscript out of range")
+		return Value{}, sqlstate.New("2202E", "array subscript out of range")
 	}
 	if v.geometry == nil || rhs.typ.BaseType().id != Point {
 		return Value{}, fmt.Errorf("invalid geometry component assignment")

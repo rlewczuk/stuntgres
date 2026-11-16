@@ -47,7 +47,7 @@ func (r ParserRuntime) CheckHeadline(ctx context.Context) error {
 		return err
 	}
 	if r.headline == 0 {
-		return failure("0A000", "text search parser does not support headline creation")
+		return sqlstate.New("0A000", "text search parser does not support headline creation")
 	}
 	if r.headline != 3720 {
 		return unsupportedParserMethod()

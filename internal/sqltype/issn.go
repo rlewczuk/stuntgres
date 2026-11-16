@@ -1,6 +1,10 @@
 package sqltype
 
-import "fmt"
+import (
+	"fmt"
+
+	"stuntgres/internal/sqlstate"
+)
 
 // Issn owns a complete serial identifier, including issue digits and validity.
 func Issn(id ID, name, declaration string) (*Descriptor, error) {
@@ -81,7 +85,7 @@ func (d *Descriptor) issnInput(text string, weak bool) (Value, error) {
 		}
 	}
 	if family != "ISSN" {
-		return Value{}, failure("22P02", fmt.Sprintf("cannot cast %s to ISSN for number: \"%s\"", family, text))
+		return Value{}, sqlstate.New("22P02", fmt.Sprintf("cannot cast %s to ISSN for number: \"%s\"", family, text))
 	}
 	if n == 8 {
 		check := issnCheck(digits[:7])
@@ -91,7 +95,7 @@ func (d *Descriptor) issnInput(text string, weak bool) (Value, error) {
 		}
 		if !magic && actual != check {
 			if !weak {
-				return Value{}, failure("22P02", fmt.Sprintf("invalid check digit for ISSN number: \"%s\", should be %c", text, check))
+				return Value{}, sqlstate.New("22P02", fmt.Sprintf("invalid check digit for ISSN number: \"%s\", should be %c", text, check))
 			}
 			valid = false
 		}
@@ -112,7 +116,7 @@ func (d *Descriptor) issnInput(text string, weak bool) (Value, error) {
 	check := byte((10-sum%10)%10) + '0'
 	if n == 13 && !magic && digits[12] != check {
 		if !weak {
-			return Value{}, failure("22P02", fmt.Sprintf("invalid check digit for ISSN number: \"%s\", should be %c", text, check))
+			return Value{}, sqlstate.New("22P02", fmt.Sprintf("invalid check digit for ISSN number: \"%s\", should be %c", text, check))
 		}
 		valid = false
 	}

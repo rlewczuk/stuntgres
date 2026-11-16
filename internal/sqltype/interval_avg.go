@@ -3,6 +3,8 @@ package sqltype
 import (
 	"fmt"
 	"math"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // IntervalAvgState owns one group's checked physical component sums for AVG
@@ -38,7 +40,7 @@ func (s *IntervalAvgState) Add(value Value) error {
 	d := int64(s.days) + int64(days)
 	u, ok := intervalAdd(s.time, micros)
 	if !ok || m < math.MinInt32 || m > math.MaxInt32 || d < math.MinInt32 || d > math.MaxInt32 || intervalReserved(int32(m), int32(d), u) {
-		return failure("22008", "interval out of range")
+		return sqlstate.New("22008", "interval out of range")
 	}
 	// Publish only a complete successful transition, even after infinity.
 	s.months, s.days, s.time = int32(m), int32(d), u
@@ -51,7 +53,7 @@ func (s *IntervalAvgState) Result(d *Descriptor) (Value, error) {
 		return Value{}, fmt.Errorf("invalid interval average descriptor or state")
 	}
 	if s.positiveInfinity && s.negativeInfinity {
-		return Value{}, failure("22008", "interval out of range")
+		return Value{}, sqlstate.New("22008", "interval out of range")
 	}
 	if s.positiveInfinity {
 		return IntervalValue(d, math.MaxInt32, math.MaxInt32, math.MaxInt64)
@@ -71,7 +73,7 @@ func (s *IntervalAvgState) SumResult(d *Descriptor) (Value, error) {
 		return Value{}, fmt.Errorf("invalid interval sum descriptor or state")
 	}
 	if s.positiveInfinity && s.negativeInfinity {
-		return Value{}, failure("22008", "interval out of range")
+		return Value{}, sqlstate.New("22008", "interval out of range")
 	}
 	if s.positiveInfinity {
 		return IntervalValue(d, math.MaxInt32, math.MaxInt32, math.MaxInt64)

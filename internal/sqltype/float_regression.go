@@ -3,6 +3,8 @@ package sqltype
 import (
 	"fmt"
 	"math"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // RegressionOperation identifies PostgreSQL floating regression finalizers.
@@ -55,7 +57,7 @@ func (s *FloatRegressionState) Add(y, x Value) error {
 			finiteX := !math.IsInf(s.sx, 0) && !math.IsInf(xv, 0)
 			finiteY := !math.IsInf(s.sy, 0) && !math.IsInf(yv, 0)
 			if (math.IsInf(sx, 0) || math.IsInf(sxx, 0)) && finiteX || (math.IsInf(sy, 0) || math.IsInf(syy, 0)) && finiteY || math.IsInf(sxy, 0) && finiteX && finiteY {
-				return failure("22003", "value out of range: overflow")
+				return sqlstate.New("22003", "value out of range: overflow")
 			}
 			if math.IsInf(sxx, 0) {
 				sxx = math.NaN()

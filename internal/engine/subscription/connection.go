@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"stuntgres/internal/sqlstate"
 )
 
 // This is REL_18_6 PQconninfoOptions, including internal keys. Parsing never
@@ -21,7 +22,7 @@ func connectionKeyword(key string) bool {
 }
 
 func connectionError(format string, args ...any) error {
-	return failure("42601", "invalid connection string syntax: "+fmt.Sprintf(format, args...)+"\n")
+	return sqlstate.New("42601", "invalid connection string syntax: "+fmt.Sprintf(format, args...)+"\n")
 }
 func connectionSpace(c byte) bool {
 	return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f'

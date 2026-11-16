@@ -19,7 +19,7 @@ func (regroleUnitProvider) ResolveRegrole(ctx context.Context, text string) (uin
 	if text == "unit_role" {
 		return 20000, nil
 	}
-	return 0, failure("42704", `role "`+text+`" does not exist`)
+	return 0, sqlstate.New("42704", `role "`+text+`" does not exist`)
 }
 func (regroleUnitProvider) FormatRegrole(id uint32) (string, error) { return "unit_role", nil }
 

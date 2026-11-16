@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strconv"
 	"unicode/utf8"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type datetimeFields struct {
@@ -560,7 +562,7 @@ func (f datetimeFields) complete(result *Descriptor, source string, env InputEnv
 	}
 	n, err := civilTimestamp(y, m, d, h, minute, second, int(fraction))
 	if err != nil {
-		return Value{}, failure("22008", "timestamp out of range")
+		return Value{}, sqlstate.New("22008", "timestamp out of range")
 	}
 	if !strict || result.id == Timestamptz {
 		east := f.zone.offsetCivil(floorDiv(n, 1000000) + 946684800)
@@ -570,7 +572,7 @@ func (f datetimeFields) complete(result *Descriptor, source string, env InputEnv
 		n -= int64(east) * 1000000
 	}
 	if n < timestampMinimum || n >= timestampEnd {
-		return Value{}, failure("22008", "timestamp out of range")
+		return Value{}, sqlstate.New("22008", "timestamp out of range")
 	}
 	precision := int32(-1)
 	if f.precision > 0 {

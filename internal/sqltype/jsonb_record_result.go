@@ -93,7 +93,7 @@ func jsonbRecordResultName(d *Descriptor, env InputEnvironment) string {
 }
 
 func jsonbRecordTupleError(detail string) error {
-	err := failure("42804", "function return row and query-specified return row do not match").(*sqlstate.Error)
+	err := sqlstate.New("42804", "function return row and query-specified return row do not match")
 	err.Detail = detail
 	return err
 }

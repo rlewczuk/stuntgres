@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"stuntgres/internal/fts"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type FTSVectorFunction uint8
@@ -268,7 +270,7 @@ func (p FTSVectorPlan) Evaluate(ctx context.Context, values [3]Value) (Value, er
 			}
 			v := values[1].ArrayElement(i)
 			if v.null {
-				return Value{}, failure("22004", "weight array may not contain nulls")
+				return Value{}, sqlstate.New("22004", "weight array may not contain nulls")
 			}
 			w, e := weight(v)
 			if e != nil {

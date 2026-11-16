@@ -15,18 +15,18 @@ import (
 func (d *Descriptor) BinaryInputWithEnvironment(ctx context.Context, p []byte, typmod int32, env InputEnvironment) (Value, error) {
 	v, n, err := d.binaryReceive(ctx, p, typmod, env)
 	if err == nil && n != len(p) {
-		err = failure("22P03", "incorrect binary data format")
+		err = sqlstate.New("22P03", "incorrect binary data format")
 	}
 	return v, err
 }
-func binaryShort() error     { return failure("08P01", "insufficient data left in message") }
-func binaryByteShort() error { return failure("08P01", "no data left in message") }
+func binaryShort() error     { return sqlstate.New("08P01", "insufficient data left in message") }
+func binaryByteShort() error { return sqlstate.New("08P01", "no data left in message") }
 func (d *Descriptor) binaryReceive(ctx context.Context, p []byte, typmod int32, env InputEnvironment) (v Value, n int, err error) {
 	if err = ctx.Err(); err != nil {
 		return
 	}
 	if d != nil && d.id == 32 {
-		return v, 0, failure("0A000", "cannot accept a value of type pg_ddl_command")
+		return v, 0, sqlstate.New("0A000", "cannot accept a value of type pg_ddl_command")
 	}
 	if d == nil || !d.Concrete() || !d.validTypmod(typmod) {
 		return v, 0, fmt.Errorf("invalid binary input usage")
@@ -124,7 +124,7 @@ func (d *Descriptor) binaryReceive(ctx context.Context, p []byte, typmod int32, 
 			math.Float64frombits(binary.BigEndian.Uint64(p[16:])),
 		}
 		if v.circle.radius < 0 {
-			err = failure("22P03", "invalid radius in external \"circle\" value")
+			err = sqlstate.New("22P03", "invalid radius in external \"circle\" value")
 		}
 	case UUID:
 		copy(v.uuid[:], p[:16])
@@ -153,7 +153,7 @@ func (d *Descriptor) binaryReceive(ctx context.Context, p []byte, typmod int32, 
 		}
 		west := int32(binary.BigEndian.Uint32(p[8:]))
 		if west <= -16*60*60 || west >= 16*60*60 {
-			return v, n, failure("22009", "time zone displacement out of range")
+			return v, n, sqlstate.New("22009", "time zone displacement out of range")
 		}
 		v.west = west
 		v.integer = roundTimestamp(v.integer, typmod)
@@ -182,7 +182,7 @@ func (d *Descriptor) binaryReceive(ctx context.Context, p []byte, typmod int32, 
 				if d.id == JSONPath {
 					message = fmt.Sprintf("unsupported jsonpath version number: %d", p[0])
 				}
-				return v, 0, failure("XX000", message)
+				return v, 0, sqlstate.New("XX000", message)
 			}
 			data = p[1:]
 		}
@@ -213,9 +213,9 @@ func (d *Descriptor) binaryReceive(ctx context.Context, p []byte, typmod int32, 
 	case Inet, Cidr:
 		return d.binaryNetwork(p)
 	case PgNDistinct, PgDependencies, PgMCVList:
-		return v, 0, failure("0A000", "cannot accept a value of type "+d.name)
+		return v, 0, sqlstate.New("0A000", "cannot accept a value of type "+d.name)
 	case PgNodeTree:
-		return v, 0, failure("0A000", "cannot accept a value of type pg_node_tree")
+		return v, 0, sqlstate.New("0A000", "cannot accept a value of type pg_node_tree")
 	case Void:
 		n = 0
 	default:
@@ -231,7 +231,7 @@ func (d *Descriptor) AppendBinaryWithEnvironment(ctx context.Context, dst []byte
 		return dst, err
 	}
 	if d != nil && d.id == 32 && v.typ == d && !v.null {
-		return dst, failure("0A000", "cannot display a value of type pg_ddl_command")
+		return dst, sqlstate.New("0A000", "cannot display a value of type pg_ddl_command")
 	}
 	if d == nil || !d.Concrete() || v.typ != d || v.null {
 		return dst, fmt.Errorf("invalid binary output value")
@@ -405,7 +405,7 @@ func (d *Descriptor) unavailableBinaryProvider(output bool) error {
 	// The same actual codec boundary serves metadata initialization and the
 	// binary receive/send dispatchers, not a second supported-type inventory.
 	if d.id == ACLItem || d.IsHstore() || d.IsSeg() || d.IsQueryInt() || d.IsIntbigGkey() || (d.IsLquery() || d.IsLtree() || d.IsLtxtquery()) || d.IsCube() || d.IsCitext() || d.IsEan13() || d.IsIsbn() || d.IsIsbn13() || d.IsIsmn() || d.IsIsmn13() || d.IsIssn() || d.IsIssn13() || d.IsUpc() {
-		return failure("42883", fmt.Sprintf("no binary %s function available for type %s", direction, d.name))
+		return sqlstate.New("42883", fmt.Sprintf("no binary %s function available for type %s", direction, d.name))
 	}
 	if d.IsCatalogVector() || IsSnapshot(d.id) || d.id == Tid || d.id == Macaddr || d.id == Macaddr8 || d.id == Lseg {
 		return d.unsupportedBinaryProvider(output)
@@ -418,7 +418,7 @@ func (d *Descriptor) unsupportedBinaryProvider(output bool) error {
 	if output {
 		direction = "output"
 	}
-	return failure("0A000", fmt.Sprintf("binary %s is not supported for type %s", direction, d.name))
+	return sqlstate.New("0A000", fmt.Sprintf("binary %s is not supported for type %s", direction, d.name))
 }
 
 func (d *Descriptor) missingBinaryProvider(output bool) error {

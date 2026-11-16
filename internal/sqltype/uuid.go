@@ -1,6 +1,10 @@
 package sqltype
 
-import "fmt"
+import (
+	"fmt"
+
+	"stuntgres/internal/sqlstate"
+)
 
 // UUIDValue stores the bytes in PostgreSQL's textual (network) order.
 func UUIDValue(d *Descriptor, bytes [16]byte) (Value, error) {
@@ -52,7 +56,7 @@ func (d *Descriptor) uuidInput(text string) (Value, error) {
 }
 
 func uuidSyntax(text string) error {
-	return failure("22P02", fmt.Sprintf("invalid input syntax for type uuid: \"%s\"", text))
+	return sqlstate.New("22P02", fmt.Sprintf("invalid input syntax for type uuid: \"%s\"", text))
 }
 
 func uuidOutput(bytes [16]byte) string {

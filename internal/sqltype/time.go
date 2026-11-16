@@ -5,6 +5,8 @@ import (
 	"math"
 	"strings"
 	"time"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // TIME is an inline civil clock, including the distinct end-of-day endpoint.
@@ -13,7 +15,7 @@ func TimeValue(d *Descriptor, n int64) (Value, error) {
 		return Value{}, fmt.Errorf("invalid time descriptor")
 	}
 	if n < 0 || n > microsPerDay {
-		return Value{}, failure("22008", "time out of range")
+		return Value{}, sqlstate.New("22008", "time out of range")
 	}
 	return Value{typ: d, integer: n}, nil
 }

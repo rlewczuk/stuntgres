@@ -35,12 +35,12 @@ func PrepareBinaryEncoding(ctx context.Context, raw, sourceName, destinationName
 	}
 	source = pgencoding18.ID(sourceName)
 	if source < 0 {
-		err = failure("22023", `invalid source encoding name "`+sourceName+`"`)
+		err = sqlstate.New("22023", `invalid source encoding name "`+sourceName+`"`)
 		return
 	}
 	destination = pgencoding18.ID(destinationName)
 	if destination < 0 {
-		err = failure("22023", `invalid destination encoding name "`+destinationName+`"`)
+		err = sqlstate.New("22023", `invalid destination encoding name "`+destinationName+`"`)
 		return
 	}
 	if err = binaryEncodingValidate(ctx, raw, source); err != nil {
@@ -60,7 +60,7 @@ func PrepareBinaryEncoding(ctx context.Context, raw, sourceName, destinationName
 }
 
 func MissingBinaryConversion(source, destination int) error {
-	return failure("42883", fmt.Sprintf("default conversion function for encoding %q to %q does not exist", pgencoding18.Name(source), pgencoding18.Name(destination)))
+	return sqlstate.New("42883", fmt.Sprintf("default conversion function for encoding %q to %q does not exist", pgencoding18.Name(source), pgencoding18.Name(destination)))
 }
 
 func emitBinaryEncoding(ctx context.Context, raw string, source, destination int) (string, error) {
@@ -118,7 +118,7 @@ func binaryEncodingBytes(raw string, id int) string {
 	return string(buf[:pos])
 }
 func binaryEncodingInvalid(raw string, id int) error {
-	return failure("22021", fmt.Sprintf("invalid byte sequence for encoding %q: %s", pgencoding18.Name(id), binaryEncodingBytes(raw, id)))
+	return sqlstate.New("22021", fmt.Sprintf("invalid byte sequence for encoding %q: %s", pgencoding18.Name(id), binaryEncodingBytes(raw, id)))
 }
 func binaryEncodingPass(ctx context.Context, raw string, source, destination int, out *strings.Builder) (int, error) {
 	if err := util.ExecutionCheckpoint(ctx, "encoding.convert"); err != nil {
@@ -138,7 +138,7 @@ func binaryEncodingPass(ctx context.Context, raw string, source, destination int
 			return 0, binaryEncodingInvalid(raw[i:], source)
 		}
 		if n == 0 {
-			return 0, failure("22P05", fmt.Sprintf("character with byte sequence %s in encoding %q has no equivalent in encoding %q", binaryEncodingBytes(raw[i:], source), pgencoding18.Name(source), pgencoding18.Name(destination)))
+			return 0, sqlstate.New("22P05", fmt.Sprintf("character with byte sequence %s in encoding %q has no equivalent in encoding %q", binaryEncodingBytes(raw[i:], source), pgencoding18.Name(source), pgencoding18.Name(destination)))
 		}
 		// A conversion step consumes at most eight input bytes. Keep each
 		// granted pass quantum within 4096 bytes, including combined maps.

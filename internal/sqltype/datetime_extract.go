@@ -6,6 +6,8 @@ import (
 	"math"
 	"strconv"
 	"unicode/utf8"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // DatetimeExtractPlan owns descriptors and the DATE wrapper cast. Session state
@@ -71,10 +73,10 @@ func (p DatetimeExtractPlan) Evaluate(ctx context.Context, args []Value, env Inp
 	}
 	normalized, unit := datetimeExtractUnit(args[0].text)
 	unsupported := func() (Value, error) {
-		return Value{}, failure("0A000", fmt.Sprintf("unit \"%s\" not supported for type %s", normalized, v.typ.DiagnosticName()))
+		return Value{}, sqlstate.New("0A000", fmt.Sprintf("unit \"%s\" not supported for type %s", normalized, v.typ.DiagnosticName()))
 	}
 	if unit == "" {
-		return Value{}, failure("22023", fmt.Sprintf("unit \"%s\" not recognized for type %s", normalized, v.typ.DiagnosticName()))
+		return Value{}, sqlstate.New("22023", fmt.Sprintf("unit \"%s\" not recognized for type %s", normalized, v.typ.DiagnosticName()))
 	}
 	infinite := 0
 	if v.typ.ID() == Interval {

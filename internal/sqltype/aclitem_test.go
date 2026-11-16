@@ -30,7 +30,7 @@ func (r *aclCodecFixture) ResolveACLRole(_ context.Context, name string) (uint32
 	case strings.Repeat("é", 31):
 		return 93, nil
 	}
-	return 0, failure("42704", `role "`+name+`" does not exist`)
+	return 0, sqlstate.New("42704", `role "`+name+`" does not exist`)
 }
 func (r *aclCodecFixture) WarnACLGrantor(context.Context) { r.warnings++ }
 func (r *aclCodecFixture) FormatACLRole(authority *ACLAuthority, id uint32) (string, error) {

@@ -5,6 +5,8 @@ import (
 	"math"
 	"strconv"
 	"strings"
+
+	"stuntgres/internal/sqlstate"
 )
 
 var jsonpathDoubleDescriptor = Descriptor{id: Float8}
@@ -66,7 +68,7 @@ func jsonpathDoubleInput(ctx context.Context, source string) (Value, error) {
 		}
 		return v, err
 	}
-	invalid := func() (Value, error) { return Value{}, failure("22P02", "invalid JSONPath double input") }
+	invalid := func() (Value, error) { return Value{}, sqlstate.New("22P02", "invalid JSONPath double input") }
 	i += 2
 	digits, nonzero, point := 0, false, false
 	for i < len(s) {

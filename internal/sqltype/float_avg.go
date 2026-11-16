@@ -3,6 +3,8 @@ package sqltype
 import (
 	"fmt"
 	"math"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // FloatAvgState retains PostgreSQL's Youngs-Cramer transition, including Sxx:
@@ -32,7 +34,7 @@ func (s *FloatAvgState) Add(v Value) error {
 		sxx += square / denominator
 		if math.IsInf(sx, 0) || math.IsInf(sxx, 0) {
 			if !math.IsInf(s.sx, 0) && !math.IsInf(x, 0) {
-				return failure("22003", "value out of range: overflow")
+				return sqlstate.New("22003", "value out of range: overflow")
 			}
 			sxx = math.NaN()
 		}

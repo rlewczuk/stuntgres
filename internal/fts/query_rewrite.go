@@ -3,6 +3,8 @@ package fts
 import (
 	"context"
 	"fmt"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func NewRewriteWorkspace(ctx context.Context, q *Query) (*RewriteWorkspace, error) {
@@ -286,12 +288,12 @@ func (w *RewriteWorkspace) Finish() (*Query, error) {
 		count++
 		if n.value.op == 'v' {
 			if bytes > maxStringOffset {
-				return nil, failure("54000", "tsquery is too large")
+				return nil, sqlstate.New("54000", "tsquery is too large")
 			}
 			bytes += uint64(len(n.value.word)) + 1
 		}
 		if queryTooBig(count, bytes) {
-			return nil, failure("54000", "tsquery is too large")
+			return nil, sqlstate.New("54000", "tsquery is too large")
 		}
 		for i := len(n.children) - 1; i >= 0; i-- {
 			pending = append(pending, n.children[i])

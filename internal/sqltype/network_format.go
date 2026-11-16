@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // NetworkFormatKind identifies only the selected network scalar signatures.
@@ -216,7 +218,7 @@ func (p NetworkFormat) Binary(ctx context.Context, a, b Value) (Value, error) {
 			mask = width
 		}
 		if mask < 0 || mask > width {
-			return Value{}, failure("22023", fmt.Sprintf("invalid mask length: %d", b.integer))
+			return Value{}, sqlstate.New("22023", fmt.Sprintf("invalid mask length: %d", b.integer))
 		}
 		n.prefix = uint8(mask)
 		if p.left.id == Cidr {
@@ -234,7 +236,7 @@ func (p NetworkFormat) Binary(ctx context.Context, a, b Value) (Value, error) {
 		return Value{}, fmt.Errorf("invalid network formatting operation")
 	}
 	if n.family != b.network.family {
-		return Value{}, failure("22023", "cannot merge addresses from different families")
+		return Value{}, sqlstate.New("22023", "cannot merge addresses from different families")
 	}
 	prefix := min(n.prefix, b.network.prefix)
 	for bit := uint8(0); bit < prefix; bit++ {

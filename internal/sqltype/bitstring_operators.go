@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"strings"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // BitStringBitwise owns a selected BIT signature. Canonical digits never pass
@@ -72,7 +74,7 @@ func (p BitStringBitwise) Binary(ctx context.Context, a, b Value) (Value, error)
 	}
 	if len(a.text) != len(b.text) {
 		name := [...]string{"AND", "OR", "XOR"}[p.operator]
-		return Value{}, failure("22026", "cannot "+name+" bit strings of different sizes")
+		return Value{}, sqlstate.New("22026", "cannot "+name+" bit strings of different sizes")
 	}
 	var out strings.Builder
 	out.Grow(len(a.text))

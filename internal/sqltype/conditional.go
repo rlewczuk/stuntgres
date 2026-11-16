@@ -1,5 +1,7 @@
 package sqltype
 
+import "stuntgres/internal/sqlstate"
+
 // EqualitySignature contains the instantiated operand targets of a selected
 // comparison. Generic targets retain their concrete descriptor identities.
 type EqualitySignature struct{ Left, Right ID }
@@ -88,7 +90,7 @@ func ResolveEquality(left, right *Descriptor) (EqualitySignature, error) {
 // filters. Provider demand is separate from generic operator selection.
 func ResolveComparison(operator ComparisonOperator, left, right *Descriptor) (EqualitySignature, error) {
 	if operator > CompareGreaterEqual {
-		return EqualitySignature{}, failure("42883", "incompatible comparison operands")
+		return EqualitySignature{}, sqlstate.New("42883", "incompatible comparison operands")
 	}
 	var l, r ID
 	if left != nil {
@@ -111,7 +113,7 @@ func ResolveComparison(operator ComparisonOperator, left, right *Descriptor) (Eq
 		// but two unresolved family members cannot determine an element type.
 		// This is analysis failure, not input or comparison-provider admission.
 		if base.id == 2277 && base.Usage().CatalogNullUsage() && (other == nil || other.BaseType().id == 2277 && other.BaseType().Usage().CatalogNullUsage()) {
-			return EqualitySignature{}, failure("42804", `cannot determine element type of "anyarray" argument`)
+			return EqualitySignature{}, sqlstate.New("42804", `cannot determine element type of "anyarray" argument`)
 		}
 		if base.IsComposite() || base.IsDeferredRecord() {
 			if other == nil || other.BaseType().IsComposite() || other.BaseType().IsDeferredRecord() {
@@ -123,20 +125,20 @@ func ResolveComparison(operator ComparisonOperator, left, right *Descriptor) (Eq
 				}
 				return EqualitySignature{base.ID(), other.BaseType().ID()}, nil
 			}
-			return EqualitySignature{}, failure("42883", "incompatible comparison operands")
+			return EqualitySignature{}, sqlstate.New("42883", "incompatible comparison operands")
 		}
 		if base.IsISN() {
 			if other == nil {
 				return EqualitySignature{base.ID(), base.ID()}, nil
 			}
 			if !isnPair(isnRole(base), isnRole(other.BaseType())) {
-				return EqualitySignature{}, failure("42883", "incompatible comparison operands")
+				return EqualitySignature{}, sqlstate.New("42883", "incompatible comparison operands")
 			}
 			return EqualitySignature{l, r}, nil
 		}
 		if base.IsHstore() {
 			if operator != CompareEqual && operator != CompareNotEqual || other != nil && other.BaseType() != base {
-				return EqualitySignature{}, failure("42883", "incompatible comparison operands")
+				return EqualitySignature{}, sqlstate.New("42883", "incompatible comparison operands")
 			}
 			return EqualitySignature{base.ID(), base.ID()}, nil
 		}
@@ -144,7 +146,7 @@ func ResolveComparison(operator ComparisonOperator, left, right *Descriptor) (Eq
 			// anyenum accepts actual enums, not domains over enums.
 			if base.IsEnum() && (known.IsDomain() || other != nil && other.IsDomain()) ||
 				other != nil && other.BaseType() != base {
-				return EqualitySignature{}, failure("42883", "incompatible comparison operands")
+				return EqualitySignature{}, sqlstate.New("42883", "incompatible comparison operands")
 			}
 			return EqualitySignature{base.ID(), base.ID()}, nil
 		}
@@ -298,9 +300,9 @@ func ResolveComparison(operator ComparisonOperator, left, right *Descriptor) (Eq
 		}
 	}
 	if count == 0 {
-		return EqualitySignature{}, failure("42883", "incompatible equality operands")
+		return EqualitySignature{}, sqlstate.New("42883", "incompatible equality operands")
 	}
-	return EqualitySignature{}, failure("42725", "ambiguous equality operands")
+	return EqualitySignature{}, sqlstate.New("42725", "ambiguous equality operands")
 }
 
 func comparisonSignatureAvailable(operator ComparisonOperator, s EqualitySignature) bool {

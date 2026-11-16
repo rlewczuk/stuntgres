@@ -128,14 +128,14 @@ func (d *Descriptor) checkEnumMember(id int64, env InputEnvironment) error {
 	if !ok {
 		return fmt.Errorf("invalid enum member")
 	}
-	err := failure("55P04", fmt.Sprintf(`unsafe use of new value "%s" of enum type %s`, d.enum.members[rank].Label, d.enumDiagnosticName(env))).(*sqlstate.Error)
+	err := sqlstate.New("55P04", fmt.Sprintf(`unsafe use of new value "%s" of enum type %s`, d.enum.members[rank].Label, d.enumDiagnosticName(env)))
 	err.Hint = "New enum values must be committed before they can be used."
 	return err
 }
 func (d *Descriptor) enumInput(text string, env InputEnvironment) (Value, error) {
 	id, ok := d.enum.byLabel[text]
 	if !ok {
-		return Value{}, failure("22P02", fmt.Sprintf(`invalid input value for enum %s: "%s"`, d.enumDiagnosticName(env), text))
+		return Value{}, sqlstate.New("22P02", fmt.Sprintf(`invalid input value for enum %s: "%s"`, d.enumDiagnosticName(env), text))
 	}
 	if err := d.checkEnumMember(id, env); err != nil {
 		return Value{}, err

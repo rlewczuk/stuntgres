@@ -5,6 +5,8 @@ import (
 	"encoding/binary"
 	"fmt"
 	"strings"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // LookupGinIndexClass supplies bootstrap facts only. Live binding uses catalog
@@ -63,7 +65,7 @@ func BindGinTokens(u Usage, class IndexClass) (GinBinding, error) {
 		base := p.element.BaseType()
 		_, ordering := ComparisonCapabilities(base)
 		if !ordering {
-			return p, failure("0A000", "GIN array element token provider is unsupported")
+			return p, sqlstate.New("0A000", "GIN array element token provider is unsupported")
 		}
 		var err error
 		p.comparison, err = BindComparison(base, base, u.Collation, false)
@@ -91,12 +93,12 @@ func BindGinTokens(u Usage, class IndexClass) (GinBinding, error) {
 		case 4037:
 			p.jsonb = ginJSONBPathOps
 		default:
-			return p, failure("0A000", "GIN JSONB token provider is unsupported")
+			return p, sqlstate.New("0A000", "GIN JSONB token provider is unsupported")
 		}
 		return p, nil
 	}
 	if class.InputOID() != uint32(TSVector) {
-		return p, failure("0A000", "GIN token provider is unsupported")
+		return p, sqlstate.New("0A000", "GIN token provider is unsupported")
 	}
 	return p, nil
 }

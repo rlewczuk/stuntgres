@@ -22,7 +22,7 @@ func (p StringPlan) evaluateReplacement(ctx context.Context, texts [4]string, va
 			return Value{}, e
 		}
 		if start <= 0 {
-			return Value{}, failure("22011", "negative substring length not allowed")
+			return Value{}, sqlstate.New("22011", "negative substring length not allowed")
 		}
 		var count int64
 		if p.count == 4 {
@@ -85,7 +85,7 @@ func stringCharacterCut(ctx context.Context, source string, count int64) (int, e
 
 func stringOutputSize(size, additional int) (int, error) {
 	if additional > int(^uint(0)>>1)-size {
-		return 0, failure("54000", "requested length too large")
+		return 0, sqlstate.New("54000", "requested length too large")
 	}
 	return size + additional, nil
 }
@@ -105,11 +105,11 @@ func stringWrite(ctx context.Context, out *strings.Builder, text string) error {
 
 func stringOverlay(ctx context.Context, source, replacement string, start, count int64) (string, error) {
 	if start <= 0 {
-		return "", failure("22011", "negative substring length not allowed")
+		return "", sqlstate.New("22011", "negative substring length not allowed")
 	}
 	end := start + count
 	if end < math.MinInt32 || end > math.MaxInt32 {
-		return "", failure("22003", "integer out of range")
+		return "", sqlstate.New("22003", "integer out of range")
 	}
 	prefix, err := stringCharacterCut(ctx, source, start-1)
 	if err != nil {

@@ -3,6 +3,8 @@ package sqltype
 import (
 	"context"
 	"fmt"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // jsonbPathConsumer retains only immutable descriptor authority. Each invocation
@@ -173,7 +175,7 @@ func (p JSONBPathMatchPlan) Evaluate(ctx context.Context, values []Value, env JS
 	if values[3].boolean {
 		return Null(p.result.Type), nil
 	}
-	return Value{}, failure("22038", "single boolean result is expected")
+	return Value{}, sqlstate.New("22038", "single boolean result is expected")
 }
 
 func (p JSONBPathQueryFirstPlan) Evaluate(ctx context.Context, values []Value, env JSONPathEnvironment) (Value, error) {

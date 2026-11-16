@@ -119,7 +119,7 @@ func PrepareMultirangeArguments(ctx context.Context, d *Descriptor, count int, m
 			continue
 		}
 		if v.IsNull() {
-			memberError = failure("22004", "multirange values cannot contain null members")
+			memberError = sqlstate.New("22004", "multirange values cannot contain null members")
 			continue
 		}
 		if v.Type() != d.multirangeRange || !v.validRange() {

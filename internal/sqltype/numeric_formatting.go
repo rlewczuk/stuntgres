@@ -176,7 +176,7 @@ func compileNumericFormat(ctx context.Context, mask string) (numericTemplate, er
 	return t, nil
 }
 func numericFormatError(message, detail string) error {
-	err := failure("42601", message).(*sqlstate.Error)
+	err := sqlstate.New("42601", message)
 	err.Detail = detail
 	return err
 }

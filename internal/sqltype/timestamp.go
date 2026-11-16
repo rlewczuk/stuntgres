@@ -78,7 +78,7 @@ func TimestampValue(d *Descriptor, n int64) (Value, error) {
 		return Value{}, fmt.Errorf("invalid timestamp descriptor")
 	}
 	if n != TimestampNegativeInfinity && n != TimestampPositiveInfinity && (n < timestampMinimum || n > timestampEnd) {
-		return Value{}, failure("22008", "timestamp out of range")
+		return Value{}, sqlstate.New("22008", "timestamp out of range")
 	}
 	return Value{typ: d, integer: n}, nil
 }
@@ -130,29 +130,29 @@ func (d *Descriptor) CheckModifierSupport() error {
 		return d.element.CheckModifierSupport()
 	}
 	if d.IsUserDefined() || d.IsDomain() {
-		return failure("42601", fmt.Sprintf(`type modifier is not allowed for type "%s"`, d.DiagnosticName()))
+		return sqlstate.New("42601", fmt.Sprintf(`type modifier is not allowed for type "%s"`, d.DiagnosticName()))
 	}
 	switch d.id {
 	case TSVector, TSQuery:
-		return failure("42601", fmt.Sprintf(`type modifier is not allowed for type "%s"`, d.DiagnosticName()))
+		return sqlstate.New("42601", fmt.Sprintf(`type modifier is not allowed for type "%s"`, d.DiagnosticName()))
 	case Bit, VarBit, Numeric, Timestamp, Time, Timestamptz, Timetz, Interval, BPChar, VarChar:
 		return nil
 	case Tid:
-		return failure("42601", `type modifier is not allowed for type "tid"`)
+		return sqlstate.New("42601", `type modifier is not allowed for type "tid"`)
 	case PgSnapshot, TxidSnapshot:
-		return failure("42601", fmt.Sprintf(`type modifier is not allowed for type "%s"`, d.DiagnosticName()))
+		return sqlstate.New("42601", fmt.Sprintf(`type modifier is not allowed for type "%s"`, d.DiagnosticName()))
 	case Macaddr, Macaddr8, Int2, Int4, Int8, Xid, Cid, Xid8, Money, JSON, JSONB, JSONPath, Int4Range, Int8Range, NumRange, DateRange, TimestampRange, TimestamptzRange, Int4Multirange, Int8Multirange, NumMultirange:
-		return failure("42601", fmt.Sprintf(`type modifier is not allowed for type "%s"`, d.DiagnosticName()))
+		return sqlstate.New("42601", fmt.Sprintf(`type modifier is not allowed for type "%s"`, d.DiagnosticName()))
 	case Text:
-		return failure("42601", `type modifier is not allowed for type "text"`)
+		return sqlstate.New("42601", `type modifier is not allowed for type "text"`)
 	case Date:
-		return failure("42601", `type modifier is not allowed for type "date"`)
+		return sqlstate.New("42601", `type modifier is not allowed for type "date"`)
 	case Bytea:
-		return failure("42601", `type modifier is not allowed for type "bytea"`)
+		return sqlstate.New("42601", `type modifier is not allowed for type "bytea"`)
 	case Char:
-		return failure("42601", `type modifier is not allowed for type "char"`)
+		return sqlstate.New("42601", `type modifier is not allowed for type "char"`)
 	case Name:
-		return failure("42601", `type modifier is not allowed for type "name"`)
+		return sqlstate.New("42601", `type modifier is not allowed for type "name"`)
 	default:
 		return fmt.Errorf("type modifiers are unsupported")
 	}
@@ -179,7 +179,7 @@ func (d *Descriptor) ResolveModifiers(modifiers ...int32) (Usage, *sqlstate.Erro
 	}
 	if d.id == BPChar || d.id == VarChar {
 		if len(modifiers) != 1 {
-			return u, nil, failure("22023", "invalid type modifier")
+			return u, nil, sqlstate.New("22023", "invalid type modifier")
 		}
 		name := "char"
 		if d.id == VarChar {
@@ -187,27 +187,27 @@ func (d *Descriptor) ResolveModifiers(modifiers ...int32) (Usage, *sqlstate.Erro
 		}
 		n := modifiers[0]
 		if n < 1 {
-			return u, nil, failure("22023", "length for type "+name+" must be at least 1")
+			return u, nil, sqlstate.New("22023", "length for type "+name+" must be at least 1")
 		}
 		if n > maximumCharacterLength {
-			return u, nil, failure("22023", "length for type "+name+" cannot exceed 10485760")
+			return u, nil, sqlstate.New("22023", "length for type "+name+" cannot exceed 10485760")
 		}
 		u.Typmod = n + 4
 		return u, nil, nil
 	}
 	if d.id == Numeric {
 		if len(modifiers) < 1 || len(modifiers) > 2 {
-			return u, nil, failure("22023", "invalid NUMERIC type modifier")
+			return u, nil, sqlstate.New("22023", "invalid NUMERIC type modifier")
 		}
 		p, s := modifiers[0], int32(0)
 		if len(modifiers) == 2 {
 			s = modifiers[1]
 		}
 		if p < 1 || p > 1000 {
-			return u, nil, failure("22023", fmt.Sprintf("NUMERIC precision %d must be between 1 and 1000", p))
+			return u, nil, sqlstate.New("22023", fmt.Sprintf("NUMERIC precision %d must be between 1 and 1000", p))
 		}
 		if s < -1000 || s > 1000 {
-			return u, nil, failure("22023", fmt.Sprintf("NUMERIC scale %d must be between -1000 and 1000", s))
+			return u, nil, sqlstate.New("22023", fmt.Sprintf("NUMERIC scale %d must be between -1000 and 1000", s))
 		}
 		u.Typmod = ((p << 16) | (s & 2047)) + 4
 		return u, nil, nil
@@ -228,7 +228,7 @@ func (d *Descriptor) ResolveModifiers(modifiers ...int32) (Usage, *sqlstate.Erro
 		name = fmt.Sprintf("%s(%d)%s", base, p, suffix)
 	}
 	if p < 0 {
-		return u, nil, failure("22023", name+" precision must not be negative")
+		return u, nil, sqlstate.New("22023", name+" precision must not be negative")
 	}
 	u.Typmod = p
 	if p > 6 {
@@ -1042,7 +1042,7 @@ func civilInputError(typeName, text, kind string, hint bool) error {
 	case "zone":
 		code, msg = "22009", fmt.Sprintf("time zone displacement out of range: \"%s\"", text)
 	}
-	e := failure(code, msg).(*sqlstate.Error)
+	e := sqlstate.New(code, msg)
 	if hint {
 		e.Hint = "Perhaps you need a different \"DateStyle\" setting."
 	}

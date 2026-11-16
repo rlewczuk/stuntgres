@@ -3,6 +3,8 @@ package sqltype
 import (
 	"context"
 	"fmt"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func hstoreText(v Value) bool { return v.typ != nil && v.typ.ID() == Text && !v.typ.IsDomain() }
@@ -35,10 +37,10 @@ func (d *Descriptor) HstoreFromArrays(ctx context.Context, keys, values Value) (
 		return Null(d), nil
 	}
 	if keys.ArrayRank() > 1 || !values.null && values.ArrayRank() > 1 {
-		return Value{}, failure("2202E", "wrong number of array subscripts")
+		return Value{}, sqlstate.New("2202E", "wrong number of array subscripts")
 	}
 	if !values.null && (keys.ArrayRank() != values.ArrayRank() || keys.ArrayRank() == 1 && keys.ArrayDimension(0) != values.ArrayDimension(0)) {
-		return Value{}, failure("2202E", "arrays must have same bounds")
+		return Value{}, sqlstate.New("2202E", "arrays must have same bounds")
 	}
 	pairs := make([]hstorePair, keys.ArrayLen())
 	for i := range pairs {
@@ -47,7 +49,7 @@ func (d *Descriptor) HstoreFromArrays(ctx context.Context, keys, values Value) (
 		}
 		key := keys.ArrayElement(i)
 		if key.null {
-			return Value{}, failure("22004", "null value not allowed for hstore key")
+			return Value{}, sqlstate.New("22004", "null value not allowed for hstore key")
 		}
 		pairs[i].key = key.text
 		pairs[i].null = values.null
@@ -73,14 +75,14 @@ func (d *Descriptor) HstoreFromArray(ctx context.Context, input Value) (Value, e
 	case 0:
 	case 1:
 		if input.ArrayLen()%2 != 0 {
-			return Value{}, failure("2202E", "array must have even number of elements")
+			return Value{}, sqlstate.New("2202E", "array must have even number of elements")
 		}
 	case 2:
 		if input.ArrayDimension(1).Length != 2 {
-			return Value{}, failure("2202E", "array must have two columns")
+			return Value{}, sqlstate.New("2202E", "array must have two columns")
 		}
 	default:
-		return Value{}, failure("2202E", "wrong number of array subscripts")
+		return Value{}, sqlstate.New("2202E", "wrong number of array subscripts")
 	}
 	pairs := make([]hstorePair, input.ArrayLen()/2)
 	for i := range pairs {
@@ -89,7 +91,7 @@ func (d *Descriptor) HstoreFromArray(ctx context.Context, input Value) (Value, e
 		}
 		key, value := input.ArrayElement(2*i), input.ArrayElement(2*i+1)
 		if key.null {
-			return Value{}, failure("22004", "null value not allowed for hstore key")
+			return Value{}, sqlstate.New("22004", "null value not allowed for hstore key")
 		}
 		pairs[i] = hstorePair{key: key.text, value: value.text, null: value.null}
 	}

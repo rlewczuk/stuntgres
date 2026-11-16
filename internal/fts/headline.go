@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/util"
 )
 
@@ -128,7 +129,7 @@ func (d *HeadlineDocument) Headline(ctx context.Context, q *Query, options headl
 	}
 	for _, marker := range []struct{ name, value string }{{"StartSel", options.StartSel}, {"StopSel", options.StopSel}, {"FragmentDelimiter", options.FragmentDelimiter}} {
 		if len(marker.value) > 32767 {
-			return "", failure("22023", fmt.Sprintf("value for \"%s\" is too long", marker.name))
+			return "", sqlstate.New("22023", fmt.Sprintf("value for \"%s\" is too long", marker.name))
 		}
 	}
 	return renderHeadlineWords(ctx, words, options)

@@ -760,10 +760,10 @@ func Integer(d *Descriptor, n int64) (Value, error) {
 		return Value{}, fmt.Errorf("invalid integer descriptor")
 	}
 	if d.id == Int2 && (n < -32768 || n > 32767) {
-		return Value{}, failure("22003", "smallint out of range")
+		return Value{}, sqlstate.New("22003", "smallint out of range")
 	}
 	if d.id == Int4 && (n < -2147483648 || n > 2147483647) {
-		return Value{}, failure("22003", "integer out of range")
+		return Value{}, sqlstate.New("22003", "integer out of range")
 	}
 	return Value{typ: d, integer: n}, nil
 }
@@ -857,9 +857,6 @@ func (v Value) Text() (string, error) {
 	return v.text, nil
 }
 
-func failure(code, message string) error {
-	return sqlstate.New(code, message)
-}
 func space(c byte) bool {
 	return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v'
 }
@@ -912,7 +909,7 @@ func (d *Descriptor) inputWithPurpose(ctx context.Context, text string, typmod i
 	// Dummy pseudo input routines report their SQL diagnostic without granting
 	// the lookup-only identity ordinary datum or codec authority.
 	if IsPseudo(d.id) && d.id != Void && d.id != Unknown && d.id != 2275 && d.id != 2249 {
-		return Value{}, failure("0A000", "cannot accept a value of type "+d.DiagnosticName())
+		return Value{}, sqlstate.New("0A000", "cannot accept a value of type "+d.DiagnosticName())
 	}
 	if !d.Concrete() || !d.validTypmod(typmod) {
 		return Value{}, fmt.Errorf("invalid input usage")
@@ -938,7 +935,7 @@ func (d *Descriptor) inputWithPurpose(ctx context.Context, text string, typmod i
 		defer body.Leave()
 	}
 	if d.IsIntbigGkey() {
-		return Value{}, failure("0A000", "cannot accept a value of type intbig_gkey")
+		return Value{}, sqlstate.New("0A000", "cannot accept a value of type intbig_gkey")
 	}
 	if d.IsCatalogVector() {
 		if err := ValidateTextInput(text); err != nil {
@@ -953,7 +950,7 @@ func (d *Descriptor) inputWithPurpose(ctx context.Context, text string, typmod i
 		return d.arrayInput(ctx, text, typmod, env)
 	}
 	if d.IsDeferredRecord() {
-		return Value{}, failure("0A000", "input of anonymous composite types is not implemented")
+		return Value{}, sqlstate.New("0A000", "input of anonymous composite types is not implemented")
 	}
 	if d.IsComposite() {
 		if err := validateCompositeInput(ctx, text); err != nil {
@@ -963,15 +960,15 @@ func (d *Descriptor) inputWithPurpose(ctx context.Context, text string, typmod i
 		// fixed RECORD formal may transport NULL on an occurrence-owned shape,
 		// but record_in cannot decode text without a named/registered layout.
 		if d.id == 2249 && typmod < 0 {
-			return Value{}, failure("0A000", "input of anonymous composite types is not implemented")
+			return Value{}, sqlstate.New("0A000", "input of anonymous composite types is not implemented")
 		}
 		return d.compositeInput(ctx, text, env)
 	}
 	if IsStatisticsType(d.id) {
-		return Value{}, failure("0A000", "cannot accept a value of type "+d.name)
+		return Value{}, sqlstate.New("0A000", "cannot accept a value of type "+d.name)
 	}
 	if d.id == PgNodeTree {
-		return Value{}, failure("0A000", "cannot accept a value of type pg_node_tree")
+		return Value{}, sqlstate.New("0A000", "cannot accept a value of type pg_node_tree")
 	}
 	if d.id == XML {
 		return XMLInput(ctx, d, text, env.XMLMode, env)
@@ -981,7 +978,7 @@ func (d *Descriptor) inputWithPurpose(ctx context.Context, text string, typmod i
 			return Value{}, err
 		}
 	} else if !utf8.ValidString(text) || strings.IndexByte(text, 0) >= 0 {
-		return Value{}, failure("22P02", "invalid textual input")
+		return Value{}, sqlstate.New("22P02", "invalid textual input")
 	}
 	if d.IsEnum() {
 		return d.enumInput(text, env)
@@ -1193,7 +1190,7 @@ func (d *Descriptor) inputWithPurpose(ctx context.Context, text string, typmod i
 				}
 			}
 		}
-		return Value{}, failure("22P02", fmt.Sprintf("invalid input syntax for type boolean: \"%s\"", text))
+		return Value{}, sqlstate.New("22P02", fmt.Sprintf("invalid input syntax for type boolean: \"%s\"", text))
 	case Int2, Int4, Int8:
 		return d.integerInput(text)
 	case Circle:
@@ -1228,10 +1225,10 @@ func (d *Descriptor) integerInput(text string) (Value, error) {
 		name, limit = "bigint", uint64(1)<<63
 	}
 	invalid := func() (Value, error) {
-		return Value{}, failure("22P02", fmt.Sprintf("invalid input syntax for type %s: \"%s\"", name, text))
+		return Value{}, sqlstate.New("22P02", fmt.Sprintf("invalid input syntax for type %s: \"%s\"", name, text))
 	}
 	overflow := func() (Value, error) {
-		return Value{}, failure("22003", fmt.Sprintf("value \"%s\" is out of range for type %s", text, name))
+		return Value{}, sqlstate.New("22003", fmt.Sprintf("value \"%s\" is out of range for type %s", text, name))
 	}
 	s := text
 	for len(s) > 0 && space(s[0]) {
@@ -1341,10 +1338,10 @@ func (d *Descriptor) outputWithPurpose(ctx context.Context, v Value, env OutputE
 		return v.statisticArrayOutput(ctx, env)
 	}
 	if d.id == 32 {
-		return "", failure("0A000", "cannot display a value of type pg_ddl_command")
+		return "", sqlstate.New("0A000", "cannot display a value of type pg_ddl_command")
 	}
 	if d.IsIntbigGkey() {
-		return "", failure("0A000", "cannot display a value of type intbig_gkey")
+		return "", sqlstate.New("0A000", "cannot display a value of type intbig_gkey")
 	}
 	if d.IsDomain() {
 		v.typ = d.BaseType()
@@ -1676,7 +1673,7 @@ func (d *Descriptor) SQLLiteral(ctx context.Context, v Value) (string, error) {
 		return "'" + text + "'", nil
 	}
 	if d.IsIntbigGkey() {
-		return "", failure("0A000", "cannot display a value of type intbig_gkey")
+		return "", sqlstate.New("0A000", "cannot display a value of type intbig_gkey")
 	}
 	if d.IsLquery() {
 		text, err := d.lqueryOutput(ctx, v)
@@ -2255,7 +2252,7 @@ func PlanCoercion(source, target Usage, context CoercionContext) (CoercionPlan, 
 	if source.Type != target.Type && source.Type.IsISN() && target.Type.IsISN() {
 		a, b := isnRole(source.Type), isnRole(target.Type)
 		if a == b || !isnPair(a, b) || context < Assignment || a == 0 && context != Explicit {
-			return p, failure("42804", "incompatible source and destination types")
+			return p, sqlstate.New("42804", "incompatible source and destination types")
 		}
 		p.method = isnConversion
 		return p, nil
@@ -2281,7 +2278,7 @@ func PlanCoercion(source, target Usage, context CoercionContext) (CoercionPlan, 
 		for _, spec := range specs {
 			if spec.source == source.Type.id && spec.target == target.Type.id {
 				if context < spec.minimum {
-					return p, failure("42804", "incompatible source and destination types")
+					return p, sqlstate.New("42804", "incompatible source and destination types")
 				}
 				p.method = spec.method
 				if p.method == geometryCastConversion {
@@ -2303,11 +2300,11 @@ func PlanCoercion(source, target Usage, context CoercionContext) (CoercionPlan, 
 			p.method = rangeMultirangeConversion
 			return p, nil
 		}
-		return p, failure("42804", "incompatible source and destination types")
+		return p, sqlstate.New("42804", "incompatible source and destination types")
 	}
 	if source.Type.IsArray() && target.Type.IsArray() {
 		if target.Type.IsCatalogVector() {
-			return p, failure("42846", "cannot cast type "+source.Type.DiagnosticName()+" to "+target.Type.DiagnosticName())
+			return p, sqlstate.New("42846", "cannot cast type "+source.Type.DiagnosticName()+" to "+target.Type.DiagnosticName())
 		}
 		from, to := source.Type.Element().Usage(), target.Type.Element().Usage()
 		from.Typmod, to.Typmod = source.Typmod, target.Typmod
@@ -2323,7 +2320,7 @@ func PlanCoercion(source, target Usage, context CoercionContext) (CoercionPlan, 
 		p.method = viaIO
 		return p, nil
 	}
-	return p, failure("42804", "incompatible source and destination types")
+	return p, sqlstate.New("42804", "incompatible source and destination types")
 }
 func (p CoercionPlan) applyBase(ctx context.Context, v Value, input InputEnvironment, output OutputEnvironment) (Value, error) {
 	if p.binary.method != binaryCoercionNone {
@@ -2378,7 +2375,7 @@ func (p CoercionPlan) applyBaseUnchecked(ctx context.Context, v Value, input Inp
 				return Value{}, err
 			}
 			if scan.duplicate {
-				return Value{}, failure("22030", "duplicate JSON object key value")
+				return Value{}, sqlstate.New("22030", "duplicate JSON object key value")
 			}
 			return Value{typ: p.target.Type, text: text}, nil
 		}
@@ -2432,7 +2429,7 @@ func (p CoercionPlan) applyBaseUnchecked(ctx context.Context, v Value, input Inp
 			return TimestampValue(p.target.Type, v.integer)
 		}
 		if v.integer < timestampMinimum/microsPerDay || v.integer >= timestampEnd/microsPerDay {
-			return Value{}, failure("22008", "date out of range for timestamp")
+			return Value{}, sqlstate.New("22008", "date out of range for timestamp")
 		}
 		return TimestampValue(p.target.Type, v.integer*microsPerDay)
 	case identity:
@@ -2491,7 +2488,7 @@ func (p CoercionPlan) applyBaseUnchecked(ctx context.Context, v Value, input Inp
 		// Check the rounded float before converting: +2^63 cannot be represented
 		// by int64, while the exactly represented -2^63 is a valid minimum.
 		if math.IsNaN(n) || n < -limit || n >= limit {
-			return Value{}, failure("22003", name+" out of range")
+			return Value{}, sqlstate.New("22003", name+" out of range")
 		}
 		return Integer(p.target.Type, int64(n))
 	case floatConversion:
@@ -2743,13 +2740,13 @@ func bindComparisonTypes(left, right *Descriptor) (Comparison, error) {
 	}
 	if left.BaseType().IsComposite() || right.BaseType().IsComposite() || left.IsDeferredRecord() || right.IsDeferredRecord() {
 		if !(left.BaseType().IsComposite() || left.IsDeferredRecord()) || !(right.BaseType().IsComposite() || right.IsDeferredRecord()) {
-			return p, failure("42883", "incompatible comparison operands")
+			return p, sqlstate.New("42883", "incompatible comparison operands")
 		}
 		return p, nil
 	}
 	if left.BaseType().IsArray() || right.BaseType().IsArray() {
 		if !left.BaseType().IsArray() || left.BaseType() != right.BaseType() {
-			return p, failure("42883", "incompatible comparison operands")
+			return p, sqlstate.New("42883", "incompatible comparison operands")
 		}
 		return p, nil
 	}
@@ -2757,7 +2754,7 @@ func bindComparisonTypes(left, right *Descriptor) (Comparison, error) {
 	// enum inputs, even when both operands name the same domain over an enum.
 	if left.BaseType().IsEnum() || right.BaseType().IsEnum() {
 		if !left.IsEnum() || !right.IsEnum() || left != right {
-			return p, failure("42883", "incompatible comparison operands")
+			return p, sqlstate.New("42883", "incompatible comparison operands")
 		}
 		return p, nil
 	}
@@ -2766,11 +2763,11 @@ func bindComparisonTypes(left, right *Descriptor) (Comparison, error) {
 		return p, err
 	}
 	if left.id == JSON || right.id == JSON || left.id == JSONPath || right.id == JSONPath {
-		return p, failure("42883", "incompatible comparison operands")
+		return p, sqlstate.New("42883", "incompatible comparison operands")
 	}
 	if left.IsRange() || right.IsRange() || left.IsMultirange() || right.IsMultirange() {
 		if left != right {
-			return p, failure("42883", "incompatible comparison operands")
+			return p, sqlstate.New("42883", "incompatible comparison operands")
 		}
 		return p, nil
 	}
@@ -2778,13 +2775,13 @@ func bindComparisonTypes(left, right *Descriptor) (Comparison, error) {
 		if isnPair(isnRole(left), isnRole(right)) {
 			return p, nil
 		}
-		return p, failure("42883", "incompatible comparison operands")
+		return p, sqlstate.New("42883", "incompatible comparison operands")
 	}
 	if IsTransactionIdentifier(left.id) || IsTransactionIdentifier(right.id) {
 		if left == right || left.id == Xid && right.id == Int4 {
 			return p, nil
 		}
-		return p, failure("42883", "incompatible comparison operands")
+		return p, sqlstate.New("42883", "incompatible comparison operands")
 	}
 	if IsNetwork(left.id) && IsNetwork(right.id) {
 		return p, nil
@@ -2814,7 +2811,7 @@ func bindComparisonTypes(left, right *Descriptor) (Comparison, error) {
 			return p, nil
 		}
 	}
-	return p, failure("42883", "incompatible comparison operands")
+	return p, sqlstate.New("42883", "incompatible comparison operands")
 }
 func (p Comparison) Compare(ctx context.Context, a, b Value, input InputEnvironment) (int, error) {
 	if err := ctx.Err(); err != nil {
@@ -3080,7 +3077,7 @@ func (p Comparison) Compare(ctx context.Context, a, b Value, input InputEnvironm
 			return 1, nil
 		}
 	default:
-		return 0, failure("0A000", "scalar comparison provider is unsupported in embedded mode")
+		return 0, sqlstate.New("0A000", "scalar comparison provider is unsupported in embedded mode")
 	}
 	return 0, nil
 }
@@ -3137,13 +3134,13 @@ func BindComparisonPredicate(operator ComparisonOperator, left, right, result *D
 	}
 	if left.BaseType().ID() == ACLItem || right.BaseType().ID() == ACLItem || left.BaseType().ID() == Line || right.BaseType().ID() == Line {
 		if left.BaseType() != right.BaseType() || collation != (CollationRef{}) || indeterminate || operator != CompareEqual {
-			return ComparisonPredicate{}, failure("42883", "incompatible comparison operands")
+			return ComparisonPredicate{}, sqlstate.New("42883", "incompatible comparison operands")
 		}
 		return ComparisonPredicate{operands: Comparison{left: left, right: right}, result: result, operator: operator}, nil
 	}
 	if left.BaseType().id == Path || right.BaseType().id == Path {
 		if left.BaseType() != right.BaseType() || operator == CompareNotEqual || collation != (CollationRef{}) || indeterminate {
-			return ComparisonPredicate{}, failure("42883", "incompatible comparison operands")
+			return ComparisonPredicate{}, sqlstate.New("42883", "incompatible comparison operands")
 		}
 		return ComparisonPredicate{operands: Comparison{left: left, right: right}, result: result, operator: operator}, nil
 	}

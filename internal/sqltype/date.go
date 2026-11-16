@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"math"
 	"time"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // PostgreSQL DATE is a civil day, not a timestamp or an instant. Julian day
@@ -20,7 +22,7 @@ func DateValue(d *Descriptor, days int64) (Value, error) {
 		return Value{}, fmt.Errorf("invalid date descriptor")
 	}
 	if days != DateNegativeInfinity && days != DatePositiveInfinity && (days < dateMinimum || days > dateMaximum) {
-		return Value{}, failure("22008", "date out of range")
+		return Value{}, sqlstate.New("22008", "date out of range")
 	}
 	return Value{typ: d, integer: days}, nil
 }

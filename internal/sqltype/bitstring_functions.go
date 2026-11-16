@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"math"
 	"strings"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // evaluateBits consumes canonical immutable digits after the owning plan has
@@ -15,14 +17,14 @@ func (p BinaryPlan) evaluateBits(ctx context.Context, values []Value) (Value, er
 	case "get_bit", "set_bit":
 		index := values[1].integer
 		if index < 0 || index >= int64(len(source)) {
-			return Value{}, failure("2202E", fmt.Sprintf("bit index %d out of valid range (0..%d)", index, len(source)-1))
+			return Value{}, sqlstate.New("2202E", fmt.Sprintf("bit index %d out of valid range (0..%d)", index, len(source)-1))
 		}
 		if p.name == "get_bit" {
 			return Integer(p.result.Type, int64(source[index]-'0'))
 		}
 		newbit := values[2].integer
 		if newbit != 0 && newbit != 1 {
-			return Value{}, failure("22023", "new bit must be 0 or 1")
+			return Value{}, sqlstate.New("22023", "new bit must be 0 or 1")
 		}
 		digit := byte('0' + newbit)
 		if source[index] == digit {
@@ -84,7 +86,7 @@ func (p BinaryPlan) evaluateBits(ctx context.Context, values []Value) (Value, er
 	case "overlay":
 		start := values[2].integer
 		if start <= 0 {
-			return Value{}, failure("22011", "negative substring length not allowed")
+			return Value{}, sqlstate.New("22011", "negative substring length not allowed")
 		}
 		replacement := values[1].text
 		count := int64(len(replacement))
@@ -94,7 +96,7 @@ func (p BinaryPlan) evaluateBits(ctx context.Context, values []Value) (Value, er
 		// Both explicit indexes are INT4; check an omitted payload length before
 		// addition as well, so even a theoretical huge replacement cannot wrap.
 		if count > math.MaxInt32-start || count < math.MinInt32-start {
-			return Value{}, failure("22003", "integer out of range")
+			return Value{}, sqlstate.New("22003", "integer out of range")
 		}
 		end := start + count
 		lo := int(min(start-1, int64(len(source))))
@@ -102,7 +104,7 @@ func (p BinaryPlan) evaluateBits(ctx context.Context, values []Value) (Value, er
 		suffix := len(source) - hi
 		maxSize := int(^uint(0) >> 1)
 		if lo > maxSize-len(replacement) || lo+len(replacement) > maxSize-suffix {
-			return Value{}, failure("22003", "integer out of range")
+			return Value{}, sqlstate.New("22003", "integer out of range")
 		}
 		if len(replacement) == 0 && lo == hi {
 			return Value{typ: p.result.Type, text: source}, nil
@@ -126,7 +128,7 @@ func (p BinaryPlan) evaluateBits(ctx context.Context, values []Value) (Value, er
 // of the much smaller maximum declared typmod.
 func bitStringConcatSize(left, right int) (int, error) {
 	if left > math.MaxInt32-7-right {
-		return 0, failure("54000", "bit string length exceeds the maximum allowed (2147483640)")
+		return 0, sqlstate.New("54000", "bit string length exceeds the maximum allowed (2147483640)")
 	}
 	return left + right, nil
 }

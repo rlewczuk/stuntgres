@@ -25,7 +25,7 @@ func BindGrouping(usage Usage) (Grouping, error) {
 		return Grouping{}, fmt.Errorf("invalid grouping usage")
 	}
 	if usage.Type.BaseType().id == JSON {
-		return Grouping{}, failure("42883", "could not identify an equality operator for type json")
+		return Grouping{}, sqlstate.New("42883", "could not identify an equality operator for type json")
 	}
 	if !usage.validCollation() {
 		return Grouping{}, fmt.Errorf("invalid grouping collation")

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // ParseWeight consumes an already converted PostgreSQL internal char.
@@ -23,7 +25,7 @@ func ParseWeight(b byte) (byte, error) {
 	if b < 32 || b > 126 {
 		display = fmt.Sprintf("\\%03o", b)
 	}
-	return 0, failure("22023", `unrecognized weight: "`+display+`"`)
+	return 0, sqlstate.New("22023", `unrecognized weight: "`+display+`"`)
 }
 
 func (v *Vector) LexemeCount() int { return len(v.lexemes) }

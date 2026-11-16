@@ -38,7 +38,7 @@ func Stage(h Host, auth ddl.Authority, s *parser.Publication, input sqltype.Inpu
 			d, _ := h.StageRead().Get(h.StageRead().NameAddress(key(name.Text))).(*catalog.Publication)
 			if d == nil {
 				if !s.IfExists {
-					return failure("42704", fmt.Sprintf(`publication "%s" does not exist`, name.Text))
+					return sqlstate.New("42704", fmt.Sprintf(`publication "%s" does not exist`, name.Text))
 				}
 				h.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf(`publication "%s" does not exist, skipping`, name.Text)})
 				continue
@@ -63,10 +63,10 @@ func Stage(h Host, auth ddl.Authority, s *parser.Publication, input sqltype.Inpu
 			return err
 		}
 		if s.AllTables && !actor.Superuser {
-			return failure("42501", "must be superuser to create FOR ALL TABLES publication")
+			return sqlstate.New("42501", "must be superuser to create FOR ALL TABLES publication")
 		}
 		if d != nil {
-			return failure("42710", fmt.Sprintf(`publication "%s" already exists`, s.Name.Text))
+			return sqlstate.New("42710", fmt.Sprintf(`publication "%s" already exists`, s.Name.Text))
 		}
 		next = catalog.Publication{ObjectName: s.Name.Text, Owner: v.State.CurrentUser, AllTables: s.AllTables, Insert: true, Update: true, Delete: true, Truncate: true, GeneratedColumns: 'n'}
 		if err = applyOptions(&next, s.Options); err != nil {
@@ -79,7 +79,7 @@ func Stage(h Host, auth ddl.Authority, s *parser.Publication, input sqltype.Inpu
 		next.ObjectAddress = ids.ObjectAddress{ClassID: ids.PublicationClassID, ObjectID: oid}
 	} else {
 		if d == nil {
-			return failure("42704", fmt.Sprintf(`publication "%s" does not exist`, s.Name.Text))
+			return sqlstate.New("42704", fmt.Sprintf(`publication "%s" does not exist`, s.Name.Text))
 		}
 		if s.Action == parser.PublicationActionOwner {
 			successor, err = access.SchemaOwner(v, s.Target.Text, s.OwnerIdentity)
@@ -106,14 +106,14 @@ func Stage(h Host, auth ddl.Authority, s *parser.Publication, input sqltype.Inpu
 				return err
 			}
 			if h.StageRead().NameAddress(key(s.Target.Text)) != (ids.ObjectAddress{}) {
-				return failure("42710", fmt.Sprintf(`publication "%s" already exists`, s.Target.Text))
+				return sqlstate.New("42710", fmt.Sprintf(`publication "%s" already exists`, s.Target.Text))
 			}
 			next.ObjectName = s.Target.Text
 		case parser.PublicationActionOwner:
 			next.Owner = successor
 		case parser.PublicationActionAdd, parser.PublicationActionSet, parser.PublicationActionRemove:
 			if d.AllTables {
-				e := failure("55000", fmt.Sprintf(`publication "%s" is defined as FOR ALL TABLES`, d.Name()))
+				e := sqlstate.New("55000", fmt.Sprintf(`publication "%s" is defined as FOR ALL TABLES`, d.Name()))
 				e.Detail = "Tables cannot be added to or dropped from FOR ALL TABLES publications."
 				for _, m := range s.Members {
 					if m.Schema.Text != "" || m.CurrentSchema {
@@ -187,7 +187,7 @@ func stageMembers(h Host, auth ddl.Authority, p *catalog.Publication, s *parser.
 				if s.Action == parser.PublicationActionCreate {
 					message = "must be superuser to create FOR TABLES IN SCHEMA publication"
 				}
-				return failure("42501", message)
+				return sqlstate.New("42501", message)
 			}
 			ns, err := h.PublicationSchema(auth, m)
 			if err != nil {
@@ -207,7 +207,7 @@ func stageMembers(h Host, auth ddl.Authority, p *catalog.Publication, s *parser.
 			}
 			if s.Action == parser.PublicationActionRemove {
 				if existing == nil {
-					return failure("42704", fmt.Sprintf(`tables from schema "%s" are not part of the publication`, ns.Name()))
+					return sqlstate.New("42704", fmt.Sprintf(`tables from schema "%s" are not part of the publication`, ns.Name()))
 				}
 				if err = h.RemoveObject(h.StageRead().Domain().Ref(h.StageRead().Epoch(), existing.Address()), false); err != nil {
 					return err
@@ -215,15 +215,15 @@ func stageMembers(h Host, auth ddl.Authority, p *catalog.Publication, s *parser.
 				continue
 			}
 			if existing != nil {
-				return failure("42710", fmt.Sprintf(`schema "%s" is already member of publication "%s"`, ns.Name(), p.Name()))
+				return sqlstate.New("42710", fmt.Sprintf(`schema "%s" is already member of publication "%s"`, ns.Name(), p.Name()))
 			}
 			if ns.Temporary != (ids.SessionToken{}) {
-				e := failure("22023", fmt.Sprintf(`cannot add schema "%s" to publication`, ns.Name()))
+				e := sqlstate.New("22023", fmt.Sprintf(`cannot add schema "%s" to publication`, ns.Name()))
 				e.Detail = "Temporary schemas cannot be replicated."
 				return e
 			}
 			if ns.Address().ObjectID == ids.PGCatalogNamespaceOID || ns.Address().ObjectID == ids.PGToastNamespaceOID {
-				e := failure("22023", fmt.Sprintf(`cannot add schema "%s" to publication`, ns.Name()))
+				e := sqlstate.New("22023", fmt.Sprintf(`cannot add schema "%s" to publication`, ns.Name()))
 				e.Detail = "This operation is not supported for system schemas."
 				return e
 			}
@@ -242,10 +242,10 @@ func stageMembers(h Host, auth ddl.Authority, p *catalog.Publication, s *parser.
 			continue
 		}
 		if s.Action == parser.PublicationActionRemove && m.Columns != nil {
-			return failure("42601", "column list must not be specified in ALTER PUBLICATION ... DROP")
+			return sqlstate.New("42601", "column list must not be specified in ALTER PUBLICATION ... DROP")
 		}
 		if s.Action == parser.PublicationActionRemove && m.Filter != nil {
-			return failure("42601", "cannot use a WHERE clause when removing a table from a publication")
+			return sqlstate.New("42601", "cannot use a WHERE clause when removing a table from a publication")
 		}
 		ref, err := h.ResolveRelation(auth, m.Table)
 		if err != nil {
@@ -267,10 +267,10 @@ func stageMembers(h Host, auth ddl.Authority, p *catalog.Publication, s *parser.
 			prior, seen := requested[r.Address()]
 			if seen {
 				if m.Filter != nil && prior.Filter != nil {
-					return failure("42710", fmt.Sprintf(`conflicting or redundant WHERE clauses for table "%s"`, r.Name()))
+					return sqlstate.New("42710", fmt.Sprintf(`conflicting or redundant WHERE clauses for table "%s"`, r.Name()))
 				}
 				if m.Columns != nil && prior.ColumnsSpecified {
-					return failure("42710", fmt.Sprintf(`conflicting or redundant column lists for table "%s"`, r.Name()))
+					return sqlstate.New("42710", fmt.Sprintf(`conflicting or redundant column lists for table "%s"`, r.Name()))
 				}
 				if m.Filter == nil && m.Columns == nil {
 					continue
@@ -285,7 +285,7 @@ func stageMembers(h Host, auth ddl.Authority, p *catalog.Publication, s *parser.
 			}
 			if s.Action == parser.PublicationActionRemove {
 				if existing == nil {
-					return failure("42704", fmt.Sprintf(`relation "%s" is not part of the publication`, r.Name()))
+					return sqlstate.New("42704", fmt.Sprintf(`relation "%s" is not part of the publication`, r.Name()))
 				}
 				if err = h.RemoveObject(h.StageRead().Domain().Ref(h.StageRead().Epoch(), existing.Address()), false); err != nil {
 					return err
@@ -294,7 +294,7 @@ func stageMembers(h Host, auth ddl.Authority, p *catalog.Publication, s *parser.
 				continue
 			}
 			if existing != nil && !seen {
-				return failure("42710", fmt.Sprintf(`relation "%s" is already member of publication "%s"`, r.Name(), p.Name()))
+				return sqlstate.New("42710", fmt.Sprintf(`relation "%s" is already member of publication "%s"`, r.Name(), p.Name()))
 			}
 			if err = checkRelation(h.StageRead(), r); err != nil {
 				return err
@@ -314,16 +314,16 @@ func stageMembers(h Host, auth ddl.Authority, p *catalog.Publication, s *parser.
 					slot, ok := r.Index[column.Text]
 					if !ok {
 						if catalog.IsSystemColumn(column.Text) {
-							return failure("42P10", fmt.Sprintf(`cannot use system column "%s" in publication column list`, column.Text))
+							return sqlstate.New("42P10", fmt.Sprintf(`cannot use system column "%s" in publication column list`, column.Text))
 						}
-						return failure("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, column.Text, r.Name()))
+						return sqlstate.New("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, column.Text, r.Name()))
 					}
 					sub := r.Attributes[slot]
 					if selected[sub] {
-						return failure("42710", fmt.Sprintf(`duplicate column "%s" in publication column list`, column.Text))
+						return sqlstate.New("42710", fmt.Sprintf(`duplicate column "%s" in publication column list`, column.Text))
 					}
 					if generation, ok := r.ColumnMeta.Generations[sub]; ok && generation.Kind == catalog.GenerationVirtual {
-						return failure("42P10", fmt.Sprintf(`cannot use virtual generated column "%s" in publication column list`, column.Text))
+						return sqlstate.New("42P10", fmt.Sprintf(`cannot use virtual generated column "%s" in publication column list`, column.Text))
 					}
 					selected[sub] = true
 				}
@@ -384,12 +384,12 @@ func validateCandidate(v catalog.Read, p *catalog.Publication, s *parser.Publica
 		r, _ := v.Relation(m.Relation)
 		if hasSchemas && m.ColumnsSpecified {
 			if addingSchema {
-				e := failure("22023", fmt.Sprintf(`cannot add schema to publication "%s"`, p.Name()))
+				e := sqlstate.New("22023", fmt.Sprintf(`cannot add schema to publication "%s"`, p.Name()))
 				e.Detail = "Schemas cannot be added if any tables that specify a column list are already part of the publication."
 				return e
 			}
 			ns := v.MustNamespace(r.Namespace())
-			e := failure("22023", fmt.Sprintf(`cannot use column list for relation "%s.%s" in publication "%s"`, ns.Name(), r.Name(), p.Name()))
+			e := sqlstate.New("22023", fmt.Sprintf(`cannot use column list for relation "%s.%s" in publication "%s"`, ns.Name(), r.Name(), p.Name()))
 			e.Detail = "Column lists cannot be specified in publications containing FOR TABLES IN SCHEMA elements."
 			return e
 		}
@@ -397,7 +397,7 @@ func validateCandidate(v catalog.Read, p *catalog.Publication, s *parser.Publica
 			continue
 		}
 		if action == parser.PublicationActionOptions {
-			e := failure("22023", fmt.Sprintf(`cannot set parameter "publish_via_partition_root" to false for publication "%s"`, p.Name()))
+			e := sqlstate.New("22023", fmt.Sprintf(`cannot set parameter "publish_via_partition_root" to false for publication "%s"`, p.Name()))
 			kind := "a WHERE clause"
 			if m.Filter == nil {
 				kind = "a column list"
@@ -406,12 +406,12 @@ func validateCandidate(v catalog.Read, p *catalog.Publication, s *parser.Publica
 			return e
 		}
 		if m.Filter != nil {
-			e := failure("22023", fmt.Sprintf(`cannot use publication WHERE clause for relation "%s"`, r.Name()))
+			e := sqlstate.New("22023", fmt.Sprintf(`cannot use publication WHERE clause for relation "%s"`, r.Name()))
 			e.Detail = "WHERE clause cannot be used for a partitioned table when publish_via_partition_root is false."
 			return e
 		}
 		ns := v.MustNamespace(r.Namespace())
-		e := failure("22023", fmt.Sprintf(`cannot use column list for relation "%s.%s" in publication "%s"`, ns.Name(), r.Name(), p.Name()))
+		e := sqlstate.New("22023", fmt.Sprintf(`cannot use column list for relation "%s.%s" in publication "%s"`, ns.Name(), r.Name(), p.Name()))
 		e.Detail = "Column lists cannot be specified for partitioned tables when publish_via_partition_root is false."
 		return e
 	}

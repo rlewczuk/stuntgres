@@ -141,7 +141,7 @@ func TestBitStringOperatorsValidation(t *testing.T) {
 			_, err := p.Binary(ctx, bitOperatorValue(t, bit, pair[0]), bitOperatorValue(t, bit, pair[1]))
 			var d *sqlstate.Error
 			want := []string{"cannot AND bit strings of different sizes", "cannot OR bit strings of different sizes", "cannot XOR bit strings of different sizes"}[op]
-			if !errors.As(err, &d) || *d != *(failure("22026", want).(*sqlstate.Error)) {
+			if !errors.As(err, &d) || *d != *(sqlstate.New("22026", want)) {
 				t.Fatal(err)
 			}
 		}

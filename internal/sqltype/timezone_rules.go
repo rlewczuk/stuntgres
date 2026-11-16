@@ -10,6 +10,8 @@ import (
 	"sort"
 	"strings"
 	"sync"
+
+	"stuntgres/internal/sqlstate"
 )
 
 //go:embed tzdata/zones.zip
@@ -93,7 +95,7 @@ func FixedZone(name string, east int32) *Zone {
 }
 func ResolveZone(name string) (*Zone, error) {
 	if len(name) > 255 {
-		return nil, failure("22023", fmt.Sprintf("time zone \"%s\" not recognized", name))
+		return nil, sqlstate.New("22023", fmt.Sprintf("time zone \"%s\" not recognized", name))
 	}
 	zones.once.Do(initializeZones)
 	if cached, ok := zones.cache.Load(name); ok {
@@ -128,7 +130,7 @@ func ResolveZone(name string) (*Zone, error) {
 		canonical := timezoneASCIIUpper(name)
 		p, ok := parsePOSIX(canonical)
 		if !ok || strings.HasPrefix(name, ":") {
-			return nil, failure("22023", fmt.Sprintf("time zone \"%s\" not recognized", name))
+			return nil, sqlstate.New("22023", fmt.Sprintf("time zone \"%s\" not recognized", name))
 		}
 		z = posixRulesZone(canonical, p)
 	}

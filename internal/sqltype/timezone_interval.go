@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // ZoneInterval is private SET TIME ZONE syntax, not a general SQL type.
@@ -18,9 +20,9 @@ func DecodeZoneInterval(text, qualifier string, precision int32) (ZoneInterval, 
 	overflow := false
 	bad := func() (ZoneInterval, error) {
 		if overflow {
-			return ZoneInterval{}, failure("22015", fmt.Sprintf("interval field value out of range: \"%s\"", text))
+			return ZoneInterval{}, sqlstate.New("22015", fmt.Sprintf("interval field value out of range: \"%s\"", text))
 		}
-		return ZoneInterval{}, failure("22007", fmt.Sprintf("invalid input syntax for type interval: \"%s\"", text))
+		return ZoneInterval{}, sqlstate.New("22007", fmt.Sprintf("invalid input syntax for type interval: \"%s\"", text))
 	}
 	s := strings.TrimSpace(text)
 	qualifier = strings.ToUpper(qualifier)
@@ -409,7 +411,7 @@ func DecodeZoneInterval(text, qualifier string, precision int32) (ZoneInterval, 
 			q--
 		}
 		if q > math.MaxInt64/unit || q < math.MinInt64/unit {
-			return ZoneInterval{}, failure("22008", "interval out of range")
+			return ZoneInterval{}, sqlstate.New("22008", "interval out of range")
 		}
 		result.Microseconds = q * unit
 	}

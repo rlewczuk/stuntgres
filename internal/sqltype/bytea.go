@@ -79,7 +79,7 @@ func hexNibble(text string) (byte, error) {
 	}
 	// Input validation guarantees UTF8; report the complete offending character.
 	_, size := utf8.DecodeRuneInString(text)
-	return 0, failure("22023", fmt.Sprintf("invalid hexadecimal digit: \"%s\"", text[:size]))
+	return 0, sqlstate.New("22023", fmt.Sprintf("invalid hexadecimal digit: \"%s\"", text[:size]))
 }
 func (d *Descriptor) byteaInput(ctx context.Context, text string) (Value, error) {
 	kind := "escape"

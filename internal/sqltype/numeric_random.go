@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"math/big"
 	"strconv"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // NumericRandom samples the inclusive decimal lattice at the greatest input
@@ -22,15 +24,15 @@ func NumericRandom(ctx context.Context, lower, upper Value, next func() uint64) 
 		name  string
 	}{{lower, "lower"}, {upper, "upper"}} {
 		if bound.value.special == numericNaN {
-			return Value{}, failure("22023", bound.name+" bound cannot be NaN")
+			return Value{}, sqlstate.New("22023", bound.name+" bound cannot be NaN")
 		}
 		if bound.value.special != numericFinite {
-			return Value{}, failure("22023", bound.name+" bound cannot be infinity")
+			return Value{}, sqlstate.New("22023", bound.name+" bound cannot be infinity")
 		}
 	}
 	order := compareNumeric(lower, upper)
 	if order > 0 {
-		return Value{}, failure("22023", "lower bound must be less than or equal to upper bound")
+		return Value{}, sqlstate.New("22023", "lower bound must be less than or equal to upper bound")
 	}
 	scale := max(lower.scale, upper.scale)
 	if order == 0 {

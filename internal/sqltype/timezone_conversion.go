@@ -1,6 +1,10 @@
 package sqltype
 
-import "fmt"
+import (
+	"fmt"
+
+	"stuntgres/internal/sqlstate"
+)
 
 const (
 	minProviderSecondsWest = -169 * 60 * 60
@@ -14,7 +18,7 @@ func TimetzValue(d *Descriptor, clock int64, west int32) (Value, error) {
 	// Literal displacements have their narrower bound in numericZone. Explicit
 	// POSIX standard/DST offsets reach 168h; default DST extends east to 169h.
 	if west < minProviderSecondsWest || west > maxProviderSecondsWest {
-		return Value{}, failure("22009", "time zone displacement out of range")
+		return Value{}, sqlstate.New("22009", "time zone displacement out of range")
 	}
 	v, err := TimeValue(d, clock)
 	v.west = west
@@ -32,7 +36,7 @@ func temporalConversion(v Value, target Usage, env InputEnvironment) (Value, err
 	infinite := n == TimestampNegativeInfinity || n == TimestampPositiveInfinity
 	if source == Date && !infinite {
 		if n < timestampMinimum/microsPerDay || n >= timestampEnd/microsPerDay {
-			return Value{}, failure("22008", "date out of range for timestamp")
+			return Value{}, sqlstate.New("22008", "date out of range for timestamp")
 		}
 		n *= microsPerDay
 	}
@@ -47,13 +51,13 @@ func temporalConversion(v Value, target Usage, env InputEnvironment) (Value, err
 			east = env.Zone.CivilOffset(floorDiv(n, 1000000) + 946684800)
 			n -= int64(east) * 1000000
 			if n < timestampMinimum || n >= timestampEnd {
-				return Value{}, failure("22008", "timestamp out of range")
+				return Value{}, sqlstate.New("22008", "timestamp out of range")
 			}
 		}
 		return TimestampValue(target.Type, roundTimestamp(n, target.Typmod))
 	case Timestamp:
 		if !infinite && (n < timestampMinimum || n >= timestampEnd) {
-			return Value{}, failure("22008", "timestamp out of range")
+			return Value{}, sqlstate.New("22008", "timestamp out of range")
 		}
 		return TimestampValue(target.Type, roundTimestamp(n, target.Typmod))
 	case Date:
@@ -123,7 +127,7 @@ func AtTimeZoneInterval(v Value, target *Descriptor, zone Value, env InputEnviro
 		if intervalInfinity(zone) != 0 {
 			reason = "must be finite"
 		}
-		return Value{}, failure("22023", fmt.Sprintf("interval time zone \"%s\" %s", text, reason))
+		return Value{}, sqlstate.New("22023", fmt.Sprintf("interval time zone \"%s\" %s", text, reason))
 	}
 	return atTimeZone(v, target, zoneSpecification{east: int32(zone.integer / 1000000), fixed: true}, env)
 }
@@ -137,7 +141,7 @@ func atTimeZone(v Value, target *Descriptor, specification zoneSpecification, en
 		east := specification.offsetCivil(floorDiv(v.integer, 1000000) + 946684800)
 		n := v.integer - int64(east)*1000000
 		if n < timestampMinimum || n >= timestampEnd {
-			return Value{}, failure("22008", "timestamp out of range")
+			return Value{}, sqlstate.New("22008", "timestamp out of range")
 		}
 		return TimestampValue(target, n)
 	case Timestamptz:
@@ -149,7 +153,7 @@ func atTimeZone(v Value, target *Descriptor, specification zoneSpecification, en
 		// rotating the instant. Preserve its defined wrapping at INT32_MIN.
 		n := v.integer - int64(-east)*1000000
 		if n < timestampMinimum || n >= timestampEnd {
-			return Value{}, failure("22008", "timestamp out of range")
+			return Value{}, sqlstate.New("22008", "timestamp out of range")
 		}
 		return TimestampValue(target, n)
 	case Timetz:

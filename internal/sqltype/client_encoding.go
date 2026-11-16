@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"stuntgres/internal/sqltype/pgencoding18"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // EncodingConversion owns only a copied concrete release capability. Catalog
@@ -46,7 +48,7 @@ func (c EncodingConversion) ConvertWithBoundary(ctx context.Context, raw string,
 	}
 	output, consumed, err := c.handler.ConvertValidatedWithBoundary(ctx, raw, c.source, c.destination, boundary)
 	if err == nil && consumed != len(raw) {
-		return "", failure("XX000", "encoding conversion did not consume complete input")
+		return "", sqlstate.New("XX000", "encoding conversion did not consume complete input")
 	}
 	return output, err
 }
@@ -126,7 +128,7 @@ type ClientEncodingPolicy struct {
 func NewClientEncodingPolicy(id int, incoming, outgoing EncodingConversionHandler) (ClientEncodingPolicy, error) {
 	p := ClientEncodingPolicy{id: id, admitted: true, incoming: NewEncodingConversion(id, 6, incoming), outgoing: NewEncodingConversion(6, id, outgoing)}
 	if !p.incoming.Available() || !p.outgoing.Available() {
-		return ClientEncodingPolicy{}, failure("0A000", "conversion between "+EncodingName(id)+" and UTF8 is not supported")
+		return ClientEncodingPolicy{}, sqlstate.New("0A000", "conversion between "+EncodingName(id)+" and UTF8 is not supported")
 	}
 	return p, nil
 }

@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // TIDValue owns an externally supplied tuple identifier, not a physical row.
@@ -31,7 +33,7 @@ func tidOutput(v Value) (string, error) {
 
 func (d *Descriptor) tidInput(ctx context.Context, text string) (Value, error) {
 	invalid := func() (Value, error) {
-		return Value{}, failure("22P02", `invalid input syntax for type tid: "`+text+`"`)
+		return Value{}, sqlstate.New("22P02", `invalid input syntax for type tid: "`+text+`"`)
 	}
 	var starts [2]int
 	n := 0

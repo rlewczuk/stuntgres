@@ -91,7 +91,7 @@ func (l *lexer) positions() ([]position, error) {
 		}
 		p := position{number: decimalPosition(l.text[start:l.pos])}
 		if p.number == 0 {
-			return nil, sqlstate.SoftInputError(failure("42601", "wrong position info in tsvector: \""+l.text+"\""))
+			return nil, sqlstate.SoftInputError(sqlstate.New("42601", "wrong position info in tsvector: \""+l.text+"\""))
 		}
 		for l.pos < len(l.text) && !space(l.text[l.pos]) && l.text[l.pos] != ',' {
 			c := l.text[l.pos]
@@ -177,7 +177,7 @@ func ParseVector(ctx context.Context, text string) (*Vector, error) {
 			return nil, err
 		}
 		if len(word) > maxWordBytes {
-			return nil, sqlstate.SoftInputError(failure("54000", fmt.Sprintf("word is too long (%d bytes, max 2046 bytes)", len(word))))
+			return nil, sqlstate.SoftInputError(sqlstate.New("54000", fmt.Sprintf("word is too long (%d bytes, max 2046 bytes)", len(word))))
 		}
 		if rawBytes > maxStringOffset {
 			return nil, sqlstate.SoftInputError(vectorSize(rawBytes))
@@ -253,7 +253,7 @@ func renderVector(ctx context.Context, merged []lexeme) (*Vector, error) {
 	return &Vector{lexemes: merged, text: out.String()}, nil
 }
 func vectorSize(n int) error {
-	return failure("54000", fmt.Sprintf("string is too long for tsvector (%d bytes, max 1048575 bytes)", n))
+	return sqlstate.New("54000", fmt.Sprintf("string is too long for tsvector (%d bytes, max 1048575 bytes)", n))
 }
 
 // ArrayVector constructs as-is, positionless lexemes from a flat SQL array.
@@ -270,13 +270,13 @@ func ArrayVector(ctx context.Context, count int, element func(int) (string, bool
 		}
 		word, present := element(i)
 		if !present {
-			return nil, failure("22004", "lexeme array may not contain nulls")
+			return nil, sqlstate.New("22004", "lexeme array may not contain nulls")
 		}
 		if len(word) == 0 {
-			return nil, failure("2200F", "lexeme array may not contain empty strings")
+			return nil, sqlstate.New("2200F", "lexeme array may not contain empty strings")
 		}
 		if len(word) > maxWordBytes {
-			return nil, failure("54000", fmt.Sprintf("word is too long (%d bytes, max 2046 bytes)", len(word)))
+			return nil, sqlstate.New("54000", fmt.Sprintf("word is too long (%d bytes, max 2046 bytes)", len(word)))
 		}
 		entries[i].word = word
 	}

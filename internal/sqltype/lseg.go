@@ -3,10 +3,12 @@ package sqltype
 import (
 	"fmt"
 	"strings"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func lsegSyntax(text string) error {
-	return failure("22P02", fmt.Sprintf("invalid input syntax for type lseg: \"%s\"", text))
+	return sqlstate.New("22P02", fmt.Sprintf("invalid input syntax for type lseg: \"%s\"", text))
 }
 
 // lsegInput follows REL_18_6 path_decode with exactly two pair_decode calls.

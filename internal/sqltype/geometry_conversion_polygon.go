@@ -24,7 +24,7 @@ func (p GeometryConversionPlan) polygonConversion(ctx context.Context, values [2
 			return Value{}, fmt.Errorf("missing PATH payload")
 		}
 		if !a.path.closed {
-			return Value{}, failure("22023", "open path cannot be converted to polygon")
+			return Value{}, sqlstate.New("22023", "open path cannot be converted to polygon")
 		}
 		points := make([]polygonPoint, len(a.path.points))
 		for i, point := range a.path.points {
@@ -54,15 +54,15 @@ func (p GeometryConversionPlan) polygonConversion(ctx context.Context, values [2
 
 func circleConversionPolygon(ctx context.Context, result *Descriptor, circle circleDatum, n int64) (Value, error) {
 	if math.Abs(circle.radius) <= 1e-6 {
-		return Value{}, failure("0A000", "cannot convert circle with radius zero to polygon")
+		return Value{}, sqlstate.New("0A000", "cannot convert circle with radius zero to polygon")
 	}
 	if n < 2 {
-		return Value{}, failure("22023", "must request at least 2 points")
+		return Value{}, sqlstate.New("22023", "must request at least 2 points")
 	}
 	// REL_18_6 uses signed-int byte counts: Point16, POLYGON header40.
 	// This is its representability guard, not an additional allocation quota.
 	if n > (math.MaxInt32-40)/16 {
-		return Value{}, failure("54000", "too many points requested")
+		return Value{}, sqlstate.New("54000", "too many points requested")
 	}
 	step, err := checkedFloatingBinary(ArithmeticDivide, Float8, 2*math.Pi, float64(n))
 	if err != nil {

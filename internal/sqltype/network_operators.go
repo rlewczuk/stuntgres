@@ -64,9 +64,9 @@ func (p NetworkBitwise) Binary(ctx context.Context, a, b Value) (Value, error) {
 	}
 	if a.network.family != b.network.family {
 		if p.operator == BitwiseAnd {
-			return Value{}, failure("22023", "cannot AND inet values of different sizes")
+			return Value{}, sqlstate.New("22023", "cannot AND inet values of different sizes")
 		}
-		return Value{}, failure("22023", "cannot OR inet values of different sizes")
+		return Value{}, sqlstate.New("22023", "cannot OR inet values of different sizes")
 	}
 	n := a.network
 	n.prefix = max(n.prefix, b.network.prefix)
@@ -134,11 +134,11 @@ func (p Arithmetic) networkBinary(a, b Value) (Value, error) {
 			return Value{}, fmt.Errorf("invalid network datum")
 		}
 		if a.network.family != b.network.family {
-			return Value{}, failure("22023", "cannot subtract inet values of different sizes")
+			return Value{}, sqlstate.New("22023", "cannot subtract inet values of different sizes")
 		}
 		n, ok := networkDifference(a.network, b.network)
 		if !ok {
-			return Value{}, failure("22003", "result is out of range")
+			return Value{}, sqlstate.New("22003", "result is out of range")
 		}
 		return Value{typ: p.result, integer: n}, nil
 	}

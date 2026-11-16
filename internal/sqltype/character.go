@@ -6,6 +6,8 @@ import (
 	"math"
 	"strings"
 	"unicode/utf8"
+
+	"stuntgres/internal/sqlstate"
 )
 
 const maximumCharacterLength int32 = 10485760
@@ -33,7 +35,7 @@ func sizeCharacter(v Value, typmod int32, explicit bool) (Value, error) {
 					if v.typ.id == VarChar {
 						name = "character varying"
 					}
-					return Value{}, failure("22001", fmt.Sprintf("value too long for type %s(%d)", name, limit))
+					return Value{}, sqlstate.New("22001", fmt.Sprintf("value too long for type %s(%d)", name, limit))
 				}
 			}
 		}
@@ -69,7 +71,7 @@ func (u Usage) Length() (int64, bool) {
 func ValidateTextInput(text string) error {
 	for i := 0; i < len(text); {
 		if text[i] == 0 {
-			return failure("22021", `invalid byte sequence for encoding "UTF8": 0x00`)
+			return sqlstate.New("22021", `invalid byte sequence for encoding "UTF8": 0x00`)
 		}
 		_, width := utf8.DecodeRuneInString(text[i:])
 		if width == 1 && text[i] >= utf8.RuneSelf {
@@ -90,7 +92,7 @@ func validateTextBytes(ctx context.Context, data []byte) error {
 			}
 		}
 		if data[i] == 0 {
-			return failure("22021", `invalid byte sequence for encoding "UTF8": 0x00`)
+			return sqlstate.New("22021", `invalid byte sequence for encoding "UTF8": 0x00`)
 		}
 		_, width := utf8.DecodeRune(data[i:])
 		if width == 1 && data[i] >= utf8.RuneSelf {
@@ -117,5 +119,5 @@ func invalidTextSequence(data []byte) error {
 	for j := range n {
 		fmt.Fprintf(&b, " 0x%02x", data[j])
 	}
-	return failure("22021", b.String())
+	return sqlstate.New("22021", b.String())
 }

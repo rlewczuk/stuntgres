@@ -54,7 +54,7 @@ func (p *hstoreParser) syntax() error {
 		_, size := utf8.DecodeRuneInString(p.text[p.pos:])
 		message = fmt.Sprintf("syntax error in hstore, near \"%s\" at position %d", p.text[p.pos:p.pos+size], p.pos)
 	}
-	return sqlstate.SoftInputError(failure("42601", message))
+	return sqlstate.SoftInputError(sqlstate.New("42601", message))
 }
 
 // Escapes can advance by two bytes, so compare against a frontier rather than
@@ -300,7 +300,7 @@ func (v Value) HstoreArray(ctx context.Context, source, result *Descriptor, matr
 	}
 	n := len(v.hstore.pairs)
 	if uint64(n) > uint64(1<<31-2)/2 {
-		return Value{}, failure("54000", "array size exceeds the maximum allowed")
+		return Value{}, sqlstate.New("54000", "array size exceeds the maximum allowed")
 	}
 	if n == 0 {
 		return OwnedArrayValue(result, nil, nil)

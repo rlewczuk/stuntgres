@@ -3,16 +3,18 @@ package sqltype
 import (
 	"context"
 	"math/big"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func numericFactorial(ctx context.Context, result *Descriptor, n int64) (Value, error) {
 	if n < 0 {
-		return Value{}, failure("22003", "factorial of a negative number is undefined")
+		return Value{}, sqlstate.New("22003", "factorial of a negative number is undefined")
 	}
 	// PostgreSQL's largest supported factorial is checked before allocating
 	// its coefficient, not after doing an unbounded multiplication loop.
 	if n > 32177 {
-		return Value{}, failure("22003", "value overflows numeric format")
+		return Value{}, sqlstate.New("22003", "value overflows numeric format")
 	}
 	var product, factor big.Int
 	product.SetInt64(1)

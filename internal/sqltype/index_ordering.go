@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"strings"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // IndexClass is an immutable released method-specific class identity. Its input
@@ -458,10 +460,10 @@ func BindIndexOrdering(u Usage, c IndexClass) (IndexComparison, error) {
 		return IndexComparison{}, fmt.Errorf("non-btree class has no ordering provider")
 	}
 	if !c.Accepts(u.Type) {
-		return IndexComparison{}, failure("42804", fmt.Sprintf("operator class %q does not accept data type %s", c.Name, u.Type.DiagnosticName()))
+		return IndexComparison{}, sqlstate.New("42804", fmt.Sprintf("operator class %q does not accept data type %s", c.Name, u.Type.DiagnosticName()))
 	}
 	if isBitString(u.Type.BaseType().ID()) {
-		return IndexComparison{}, failure("0A000", "index operator class is unsupported")
+		return IndexComparison{}, sqlstate.New("0A000", "index operator class is unsupported")
 	}
 	s := c.Support(1)
 	if u.Type.BaseType().IsISN() {
@@ -607,7 +609,7 @@ func (p *IndexComparison) Compare(ctx context.Context, a, b Value, input InputEn
 	if p.routine == 181 {
 		n := a.integer - b.integer
 		if n < -2147483648 || n > 2147483647 {
-			return 0, failure("22003", "integer out of range")
+			return 0, sqlstate.New("22003", "integer out of range")
 		}
 		return int(n), nil
 	}

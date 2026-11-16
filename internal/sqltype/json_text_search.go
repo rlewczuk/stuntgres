@@ -29,7 +29,7 @@ func ParseJSONTextSearchFlags(ctx context.Context, filter Value) (JSONTextSearch
 	}
 	root := &filter.jsonb.root
 	if root.kind == jsonbObject {
-		return 0, failure("22023", "wrong flag type, only arrays and scalars are allowed")
+		return 0, sqlstate.New("22023", "wrong flag type, only arrays and scalars are allowed")
 	}
 	var flags JSONTextSearchFlags
 	add := func(n *jsonbNode) error {
@@ -37,7 +37,7 @@ func ParseJSONTextSearchFlags(ctx context.Context, filter Value) (JSONTextSearch
 			return err
 		}
 		if n.kind == jsonbArray || n.kind == jsonbObject {
-			return failure("XX000", "unexpected end of flag array")
+			return sqlstate.New("XX000", "unexpected end of flag array")
 		}
 		hint := `Possible values are: "string", "numeric", "boolean", "key", and "all".`
 		if n.kind != jsonbString {

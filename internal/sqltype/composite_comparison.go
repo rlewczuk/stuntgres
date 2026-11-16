@@ -3,6 +3,8 @@ package sqltype
 import (
 	"context"
 	"fmt"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // A record operation admits the RECORD signature before inspecting its fields.
@@ -126,7 +128,7 @@ func (p Comparison) compareComposites(ctx context.Context, a, b Value, input Inp
 			return 0, err
 		}
 		if field.typeMismatch {
-			return 0, failure("42804", fmt.Sprintf("cannot compare dissimilar column types %s and %s at record column %d", field.operands.left.enumDiagnosticName(input), field.operands.right.enumDiagnosticName(input), i+1))
+			return 0, sqlstate.New("42804", fmt.Sprintf("cannot compare dissimilar column types %s and %s at record column %d", field.operands.left.enumDiagnosticName(input), field.operands.right.enumDiagnosticName(input), i+1))
 		}
 		if field.err != nil {
 			return 0, field.err
@@ -163,7 +165,7 @@ func (p Comparison) compareComposites(ctx context.Context, a, b Value, input Inp
 		}
 	}
 	if p.composite.countMismatch {
-		return 0, failure("42804", "cannot compare record types with different numbers of columns")
+		return 0, sqlstate.New("42804", "cannot compare record types with different numbers of columns")
 	}
 	return 0, nil
 }

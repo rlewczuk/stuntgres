@@ -3,6 +3,8 @@ package fts
 import (
 	"context"
 	"fmt"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func (q *Query) And(ctx context.Context, other *Query) (*Query, error) {
@@ -24,7 +26,7 @@ func (q *Query) compose(ctx context.Context, other *Query, op byte, distance int
 		return nil, fmt.Errorf("invalid tsquery operands")
 	}
 	if distance < 0 || distance > 16384 {
-		return nil, failure("22023", "distance in phrase operator must be an integer value between zero and 16384 inclusive")
+		return nil, sqlstate.New("22023", "distance in phrase operator must be an integer value between zero and 16384 inclusive")
 	}
 	if op == '!' && q.Empty() {
 		return q, ctx.Err()
@@ -59,13 +61,13 @@ func (q *Query) compose(ctx context.Context, other *Query, op byte, distance int
 				continue
 			}
 			if bytes > maxStringOffset {
-				return nil, failure("54000", "tsquery is too large")
+				return nil, sqlstate.New("54000", "tsquery is too large")
 			}
 			bytes += uint64(len(n.word)) + 1
 		}
 	}
 	if queryTooBig(count, bytes) {
-		return nil, failure("54000", "tsquery is too large")
+		return nil, sqlstate.New("54000", "tsquery is too large")
 	}
 	nodes := make([]queryNode, int(count))
 	copyOperand := func(operand *Query, offset int) error {

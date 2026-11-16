@@ -40,13 +40,13 @@ func ConstructArray(ctx context.Context, d *Descriptor, children []Value, multid
 		if dims == nil {
 			dims = v.array.dimensions
 			if len(dims) >= 6 {
-				return Value{}, failure("54000", "number of array dimensions (7) exceeds the maximum allowed (6)")
+				return Value{}, sqlstate.New("54000", "number of array dimensions (7) exceeds the maximum allowed (6)")
 			}
 		} else if !slices.Equal(dims, v.array.dimensions) {
-			return Value{}, failure("2202E", "multidimensional arrays must have array expressions with matching dimensions")
+			return Value{}, sqlstate.New("2202E", "multidimensional arrays must have array expressions with matching dimensions")
 		}
 		if size > math.MaxInt32-v.ArrayLen() {
-			return Value{}, failure("54000", "array size exceeds the maximum allowed")
+			return Value{}, sqlstate.New("54000", "array size exceeds the maximum allowed")
 		}
 		size += v.ArrayLen()
 	}
@@ -54,7 +54,7 @@ func ConstructArray(ctx context.Context, d *Descriptor, children []Value, multid
 		return OwnedArrayValue(d, nil, nil)
 	}
 	if empty {
-		return Value{}, failure("2202E", "multidimensional arrays must have array expressions with matching dimensions")
+		return Value{}, sqlstate.New("2202E", "multidimensional arrays must have array expressions with matching dimensions")
 	}
 	elements := make([]Value, 0, size)
 	for _, v := range children {
@@ -116,14 +116,14 @@ func ArrayFetch(ctx context.Context, v Value, indices []ArraySubscriptValue) (Va
 const maxArrayItems = 0x3fffffff / 8
 
 func arraySizeFailure() error {
-	return failure("54000", "array size exceeds the maximum allowed (134217727)")
+	return sqlstate.New("54000", "array size exceeds the maximum allowed (134217727)")
 }
 
 // Item count and bounds are separate because an empty-original assignment
 // checks source sufficiency before construct_md_array checks its lower bounds.
 func arrayItemCount(dims []ArrayDimension) (int, error) {
 	if len(dims) > 6 {
-		return 0, failure("54000", fmt.Sprintf("number of array dimensions (%d) exceeds the maximum allowed (6)", len(dims)))
+		return 0, sqlstate.New("54000", fmt.Sprintf("number of array dimensions (%d) exceeds the maximum allowed (6)", len(dims)))
 	}
 	if len(dims) == 0 {
 		return 0, nil
@@ -147,7 +147,7 @@ func arrayItemCount(dims []ArrayDimension) (int, error) {
 func arrayDimensionBounds(dims []ArrayDimension) error {
 	for _, d := range dims {
 		if int64(d.Lower)+int64(d.Length) > math.MaxInt32 {
-			return failure("54000", fmt.Sprintf("array lower bound is too large: %d", d.Lower))
+			return sqlstate.New("54000", fmt.Sprintf("array lower bound is too large: %d", d.Lower))
 		}
 	}
 	return nil
@@ -205,7 +205,7 @@ func ArraySlice(ctx context.Context, v Value, bounds []ArraySubscriptValue) (Val
 		return Null(d), nil
 	}
 	if d.id == Box || d.id == Lseg || d.id == Point {
-		return Value{}, failure("0A000", "slices of fixed-length arrays not implemented")
+		return Value{}, sqlstate.New("0A000", "slices of fixed-length arrays not implemented")
 	}
 	if v.ArrayLen() == 0 || len(bounds) > len(v.array.dimensions) {
 		return OwnedArrayValue(d, nil, nil)
@@ -244,7 +244,7 @@ func ArraySlice(ctx context.Context, v Value, bounds []ArraySubscriptValue) (Val
 func assignmentBounds(bounds []ArraySubscriptValue) error {
 	for _, b := range bounds {
 		if b.LowerNull || b.UpperNull {
-			return failure("22004", "array subscript in assignment must not be null")
+			return sqlstate.New("22004", "array subscript in assignment must not be null")
 		}
 	}
 	return nil
@@ -275,7 +275,7 @@ func ArraySetElement(ctx context.Context, v Value, bounds []ArraySubscriptValue,
 		return OwnedArrayValue(d, dims, []Value{rhs})
 	}
 	if len(bounds) != len(v.array.dimensions) {
-		return Value{}, failure("2202E", "wrong number of array subscripts")
+		return Value{}, sqlstate.New("2202E", "wrong number of array subscripts")
 	}
 	if offset, ok := arrayOffset(v.array.dimensions, bounds); ok {
 		elements := slices.Clone(v.array.elements)
@@ -286,7 +286,7 @@ func ArraySetElement(ctx context.Context, v Value, bounds []ArraySubscriptValue,
 		return OwnedArrayValue(d, v.array.dimensions, elements)
 	}
 	if len(bounds) != 1 {
-		return Value{}, failure("2202E", "array subscript out of range")
+		return Value{}, sqlstate.New("2202E", "array subscript out of range")
 	}
 	old := v.array.dimensions[0]
 	lower, upper := int64(old.Lower), int64(old.Lower)+int64(old.Length)-1
@@ -352,14 +352,14 @@ func ArraySetSlice(ctx context.Context, v Value, bounds []ArraySubscriptValue, r
 	// checks. Validate every span before canonicalizing a zero-sized result.
 	if v.ArrayLen() == 0 {
 		if len(bounds) > 6 {
-			return Value{}, failure("54000", fmt.Sprintf("number of array dimensions (%d) exceeds the maximum allowed (6)", len(bounds)))
+			return Value{}, sqlstate.New("54000", fmt.Sprintf("number of array dimensions (%d) exceeds the maximum allowed (6)", len(bounds)))
 		}
 		var storage [6]ArrayDimension
 		dims := storage[:len(bounds)]
 		for i, b := range bounds {
 			if !b.HasLower || !b.HasUpper {
-				err := failure("2202E", "array slice subscript must provide both boundaries")
-				err.(*sqlstate.Error).Detail = "When assigning to a slice of an empty array value, slice boundaries must be fully specified."
+				err := sqlstate.New("2202E", "array slice subscript must provide both boundaries")
+				err.Detail = "When assigning to a slice of an empty array value, slice boundaries must be fully specified."
 				return Value{}, err
 			}
 			delta := int64(b.Upper) - int64(b.Lower)
@@ -373,7 +373,7 @@ func ArraySetSlice(ctx context.Context, v Value, bounds []ArraySubscriptValue, r
 			return Value{}, err
 		}
 		if rhs.ArrayLen() < required {
-			return Value{}, failure("2202E", "source array too small")
+			return Value{}, sqlstate.New("2202E", "source array too small")
 		}
 		if err := arrayDimensionBounds(dims); err != nil {
 			return Value{}, err
@@ -392,7 +392,7 @@ func ArraySetSlice(ctx context.Context, v Value, bounds []ArraySubscriptValue, r
 
 	rank := len(v.array.dimensions)
 	if len(bounds) > rank {
-		return Value{}, failure("2202E", "wrong number of array subscripts")
+		return Value{}, sqlstate.New("2202E", "wrong number of array subscripts")
 	}
 	var storage [6]ArrayDimension
 	selected := storage[:rank]
@@ -409,10 +409,10 @@ func ArraySetSlice(ctx context.Context, v Value, bounds []ArraySubscriptValue, r
 			}
 		}
 		if upper < lower {
-			return Value{}, failure("2202E", "upper bound cannot be less than lower bound")
+			return Value{}, sqlstate.New("2202E", "upper bound cannot be less than lower bound")
 		}
 		if rank > 1 && (lower < int64(old.Lower) || upper >= int64(old.Lower)+int64(old.Length)) {
-			return Value{}, failure("2202E", "array subscript out of range")
+			return Value{}, sqlstate.New("2202E", "array subscript out of range")
 		}
 		length := upper - lower + 1
 		if length > math.MaxInt32 {
@@ -447,7 +447,7 @@ func ArraySetSlice(ctx context.Context, v Value, bounds []ArraySubscriptValue, r
 		return Value{}, err
 	}
 	if rhs.ArrayLen() < required {
-		return Value{}, failure("2202E", "source array too small")
+		return Value{}, sqlstate.New("2202E", "source array too small")
 	}
 	shape := v.array.dimensions
 	if enlarged {

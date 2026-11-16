@@ -27,10 +27,10 @@ func (d *Descriptor) binaryNumeric(p []byte, typmod int32) (Value, int, error) {
 	case 0xf000:
 		v.special = numericNegativeInfinity
 	default:
-		return Value{}, 0, failure("22P03", "invalid sign in external \"numeric\" value")
+		return Value{}, 0, sqlstate.New("22P03", "invalid sign in external \"numeric\" value")
 	}
 	if scale > 16383 {
-		return Value{}, 0, failure("22P03", "invalid scale in external \"numeric\" value")
+		return Value{}, 0, sqlstate.New("22P03", "invalid scale in external \"numeric\" value")
 	}
 	n := 8 + count*2
 	if len(p) < n {
@@ -43,7 +43,7 @@ func (d *Descriptor) binaryNumeric(p []byte, typmod int32) (Value, int, error) {
 	for i := range count {
 		value := binary.BigEndian.Uint16(p[8+i*2:])
 		if value >= 10000 {
-			return Value{}, 0, failure("22P03", "invalid digit in external \"numeric\" value")
+			return Value{}, 0, sqlstate.New("22P03", "invalid digit in external \"numeric\" value")
 		}
 		if v.special == numericFinite {
 			var group [4]byte
@@ -115,7 +115,7 @@ func (d *Descriptor) binaryBits(p []byte, typmod int32) (Value, int, error) {
 	// VARBITMAXLEN = INT_MAX - BITS_PER_BYTE + 1, preserving rounding headroom.
 	count := int32(binary.BigEndian.Uint32(p))
 	if count < 0 || count > 2147483640 {
-		return Value{}, 0, failure("22P03", "invalid length in external bit string")
+		return Value{}, 0, sqlstate.New("22P03", "invalid length in external bit string")
 	}
 	n := 4 + (int(count)+7)/8
 	if n > len(p) {
@@ -163,14 +163,14 @@ func (d *Descriptor) binaryNetwork(p []byte) (Value, int, error) {
 	if family == 3 {
 		length, bits = 16, 128
 	} else if family != 2 {
-		return Value{}, 0, failure("22P03", "invalid address family in external \"inet\" value")
+		return Value{}, 0, sqlstate.New("22P03", "invalid address family in external \"inet\" value")
 	}
 	prefix, err := byteValue()
 	if err != nil {
 		return Value{}, 0, err
 	}
 	if int(prefix) > bits {
-		return Value{}, 0, failure("22P03", "invalid bits in external \"inet\" value")
+		return Value{}, 0, sqlstate.New("22P03", "invalid bits in external \"inet\" value")
 	}
 	if _, err = byteValue(); err != nil {
 		return Value{}, 0, err
@@ -180,7 +180,7 @@ func (d *Descriptor) binaryNetwork(p []byte) (Value, int, error) {
 		return Value{}, 0, err
 	}
 	if int(size) != length {
-		return Value{}, 0, failure("22P03", "invalid length in external \"inet\" value")
+		return Value{}, 0, sqlstate.New("22P03", "invalid length in external \"inet\" value")
 	}
 	v := Value{typ: d}
 	v.network.family = 4
@@ -232,7 +232,7 @@ func binaryOIDMismatch(expected *Descriptor, supplied uint32, record int) error 
 		name = fmt.Sprintf("%d", supplied)
 	}
 	if record == 0 {
-		return failure("42804", fmt.Sprintf("binary data has array element type %d (%s) instead of expected %d (%s)", supplied, name, expected.id, expected.DiagnosticName()))
+		return sqlstate.New("42804", fmt.Sprintf("binary data has array element type %d (%s) instead of expected %d (%s)", supplied, name, expected.id, expected.DiagnosticName()))
 	}
-	return failure("42804", fmt.Sprintf("binary data has type %d (%s) instead of expected %d (%s) in record column %d", supplied, name, expected.id, expected.DiagnosticName(), record))
+	return sqlstate.New("42804", fmt.Sprintf("binary data has type %d (%s) instead of expected %d (%s) in record column %d", supplied, name, expected.id, expected.DiagnosticName(), record))
 }

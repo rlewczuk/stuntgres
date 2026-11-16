@@ -83,7 +83,7 @@ func similarTranslatePass(ctx context.Context, pattern, escape string, out *stri
 				case 1:
 					e = "){1,1}(?:"
 				default:
-					return 0, failure("2200C", "SQL regular expression may not contain more than two escape-double-quote separators")
+					return 0, sqlstate.New("2200C", "SQL regular expression may not contain more than two escape-double-quote separators")
 				}
 				quotes++
 			} else {

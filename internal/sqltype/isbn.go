@@ -1,6 +1,10 @@
 package sqltype
 
-import "fmt"
+import (
+	"fmt"
+
+	"stuntgres/internal/sqlstate"
+)
 
 // Isbn owns an ISBN-family packed identifier and its independent invalid flag.
 func Isbn(id ID, name, declaration string) (*Descriptor, error) {
@@ -58,7 +62,7 @@ func (d *Descriptor) isbnInput(text string, weak bool) (Value, error) {
 		}
 	}
 	if family != "ISBN" {
-		return Value{}, failure("22P02", fmt.Sprintf("cannot cast %s to ISBN for number: \"%s\"", family, text))
+		return Value{}, sqlstate.New("22P02", fmt.Sprintf("cannot cast %s to ISBN for number: \"%s\"", family, text))
 	}
 	if n == 10 {
 		sum := 0
@@ -75,7 +79,7 @@ func (d *Descriptor) isbnInput(text string, weak bool) (Value, error) {
 		}
 		if !magic && actual != check {
 			if !weak {
-				return Value{}, failure("22P02", fmt.Sprintf("invalid check digit for ISBN number: \"%s\", should be %c", text, check))
+				return Value{}, sqlstate.New("22P02", fmt.Sprintf("invalid check digit for ISBN number: \"%s\", should be %c", text, check))
 			}
 			valid = false
 		}
@@ -95,7 +99,7 @@ func (d *Descriptor) isbnInput(text string, weak bool) (Value, error) {
 	check := byte((10-sum%10)%10) + '0'
 	if n == 13 && !magic && digits[12] != check {
 		if !weak {
-			return Value{}, failure("22P02", fmt.Sprintf("invalid check digit for ISBN number: \"%s\", should be %c", text, check))
+			return Value{}, sqlstate.New("22P02", fmt.Sprintf("invalid check digit for ISBN number: \"%s\", should be %c", text, check))
 		}
 		valid = false
 	}

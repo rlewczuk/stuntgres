@@ -54,7 +54,7 @@ func BindRange(key Usage, source *Descriptor, lookup func(ID) *Descriptor, typeN
 	}
 	candidates := rangeCandidates(key.Type)
 	if len(candidates) == 0 {
-		return RangeSupport{}, Usage{}, failure("0A000", "RANGE with offset PRECEDING/FOLLOWING is not supported for column type "+rangeInputDiagnosticName(class, lookup))
+		return RangeSupport{}, Usage{}, sqlstate.New("0A000", "RANGE with offset PRECEDING/FOLLOWING is not supported for column type "+rangeInputDiagnosticName(class, lookup))
 	}
 	preferred := key.Type.BaseType().id
 	if source != nil {
@@ -93,7 +93,7 @@ func BindRange(key Usage, source *Descriptor, lookup func(ID) *Descriptor, typeN
 }
 
 func rangeInvalidOffset() error {
-	return failure("22013", "invalid preceding or following size in window function")
+	return sqlstate.New("22013", "invalid preceding or following size in window function")
 }
 func rangeComparison(sign int, less bool) bool {
 	if less {

@@ -405,7 +405,7 @@ func (p StringPlan) Evaluate(ctx context.Context, values [4]Value, input InputEn
 		}
 		form, ok := unicode16.ParseForm(spelling)
 		if !ok {
-			return Value{}, failure("22023", "invalid normalization form: "+spelling)
+			return Value{}, sqlstate.New("22023", "invalid normalization form: "+spelling)
 		}
 		if p.name == "is_normalized" {
 			yes, err := unicode16.IsNormalized(ctx, texts[0], form)

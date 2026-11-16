@@ -2,6 +2,8 @@ package sqltype
 
 import (
 	"fmt"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func lsegPredicate(op ComparisonOperator, a, b Value) (bool, error) {
@@ -34,5 +36,5 @@ func lsegPredicate(op ComparisonOperator, a, b Value) (bool, error) {
 	case CompareGreaterEqual:
 		return left+1e-6 >= right, nil
 	}
-	return false, failure("42883", "incompatible comparison operands")
+	return false, sqlstate.New("42883", "incompatible comparison operands")
 }

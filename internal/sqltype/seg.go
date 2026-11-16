@@ -249,7 +249,7 @@ func (d *Descriptor) segInput(ctx context.Context, text string) (Value, error) {
 					return Value{}, err
 				}
 				if lower > upper {
-					return Value{}, sqlstate.SoftInputError(failure("22023", fmt.Sprintf("swapped boundaries: %.6g is greater than %.6g", lower, upper)))
+					return Value{}, sqlstate.SoftInputError(sqlstate.New("22023", fmt.Sprintf("swapped boundaries: %.6g is greater than %.6g", lower, upper)))
 				}
 			}
 		} else {

@@ -122,7 +122,7 @@ func (p JSONBSetPlan) Evaluate(ctx context.Context, values []Value) (Value, erro
 }
 
 func jsonbSetTreatmentError() error {
-	return failure("22023", `null_value_treatment must be "delete_key", "return_target", "use_json_null", or "raise_exception"`)
+	return sqlstate.New("22023", `null_value_treatment must be "delete_key", "return_target", "use_json_null", or "raise_exception"`)
 }
 
 type jsonbMutationMode uint8
@@ -141,14 +141,14 @@ type jsonbSetAncestor struct {
 
 func jsonbSetPath(ctx context.Context, root jsonbNode, path Value, replacement jsonbNode, create bool, mode jsonbMutationMode) (jsonbNode, bool, error) {
 	if path.ArrayRank() > 1 {
-		return jsonbNode{}, false, failure("2202E", "wrong number of array subscripts")
+		return jsonbNode{}, false, sqlstate.New("2202E", "wrong number of array subscripts")
 	}
 	if root.kind != jsonbObject && root.kind != jsonbArray {
 		message := "cannot set path in scalar"
 		if mode == jsonbDelete {
 			message = "cannot delete path in scalar"
 		}
-		return jsonbNode{}, false, failure("22023", message)
+		return jsonbNode{}, false, sqlstate.New("22023", message)
 	}
 	if path.ArrayLen() == 0 || len(root.items) == 0 && len(root.fields) == 0 && (mode == jsonbDelete || !create) {
 		return root, false, ctx.Err()
@@ -173,7 +173,7 @@ func jsonbSetPath(ctx context.Context, root jsonbNode, path Value, replacement j
 		}
 		step := path.ArrayElement(depth)
 		if step.null {
-			return jsonbNode{}, false, failure("22004", fmt.Sprintf("path element at position %d is null", depth+1))
+			return jsonbNode{}, false, sqlstate.New("22004", fmt.Sprintf("path element at position %d is null", depth+1))
 		}
 		last := depth == path.ArrayLen()-1
 		index, exists := 0, false
@@ -327,7 +327,7 @@ func jsonbSetCopy[T any](ctx context.Context, dst, src []T, workClass workadmiss
 
 func jsonbSetIndex(ctx context.Context, text string, ordinal int) (int64, error) {
 	invalid := func() (int64, error) {
-		return 0, failure("22P02", fmt.Sprintf("path element at position %d is not an integer: \"%s\"", ordinal, text))
+		return 0, sqlstate.New("22P02", fmt.Sprintf("path element at position %d is not an integer: \"%s\"", ordinal, text))
 	}
 	i := 0
 	for i < len(text) && space(text[i]) {

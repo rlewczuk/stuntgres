@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"strings"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // BrinComparison captures datum ordering, not a B-tree support function. BRIN's
@@ -27,14 +29,14 @@ func BrinMinmaxIdentity(c IndexClass) bool {
 
 func BindBrinComparison(u Usage, c IndexClass) (BrinComparison, error) {
 	if !BrinMinmaxIdentity(c) {
-		return BrinComparison{}, failure("0A000", "index operator class is unsupported")
+		return BrinComparison{}, sqlstate.New("0A000", "index operator class is unsupported")
 	}
 	if !c.Accepts(u.Type) || !u.validCollation() {
 		return BrinComparison{}, fmt.Errorf("invalid BRIN minmax input")
 	}
 	_, orderable := ComparisonCapabilities(u.Type)
 	if !orderable {
-		return BrinComparison{}, failure("0A000", "index operator class is unsupported")
+		return BrinComparison{}, sqlstate.New("0A000", "index operator class is unsupported")
 	}
 	for slot := 1; slot <= 4; slot++ {
 		s := c.Support(slot)

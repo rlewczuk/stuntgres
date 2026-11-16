@@ -1,6 +1,10 @@
 package sqltype
 
-import "math"
+import (
+	"math"
+
+	"stuntgres/internal/sqlstate"
+)
 
 // PostgreSQL REL_18_0 uses this rounded decimal constant and these operation
 // orders, not multiplication by 180 followed by division by pi (or vice versa).
@@ -24,7 +28,7 @@ func mathConstant(name string, x float64) (float64, error) {
 			return x, nil
 		}
 		if math.IsInf(x, -1) || x == 0 || x < 0 && x == math.Trunc(x) {
-			return 0, failure("22003", "value out of range: overflow")
+			return 0, sqlstate.New("22003", "value out of range: overflow")
 		}
 		if x < -33 {
 			result = gammaNegativeReflection(x)
@@ -32,20 +36,20 @@ func mathConstant(name string, x float64) (float64, error) {
 			result = math.Gamma(x)
 		}
 		if math.IsInf(result, 0) || math.IsNaN(result) {
-			return 0, failure("22003", "value out of range: overflow")
+			return 0, sqlstate.New("22003", "value out of range: overflow")
 		}
 		if result == 0 {
-			return 0, failure("22003", "value out of range: underflow")
+			return 0, sqlstate.New("22003", "value out of range: underflow")
 		}
 		return result, nil
 	}
 	if math.IsInf(result, 0) && !math.IsInf(x, 0) {
-		return 0, failure("22003", "value out of range: overflow")
+		return 0, sqlstate.New("22003", "value out of range: overflow")
 	}
 	// The erf/erfc wrappers permit zero and subnormal tails. The pinned gamma
 	// oracle likewise accepts nonzero subnormals; Go does not expose C errno.
 	if name != "erf" && name != "erfc" && result == 0 && x != 0 {
-		return 0, failure("22003", "value out of range: underflow")
+		return 0, sqlstate.New("22003", "value out of range: underflow")
 	}
 	return result, nil
 }

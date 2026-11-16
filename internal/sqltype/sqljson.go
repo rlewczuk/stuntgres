@@ -68,7 +68,7 @@ func (p SQLJSONPlan) Apply(ctx context.Context, values []Value, env OutputEnviro
 				return Value{}, err
 			}
 			if scan.duplicate {
-				return Value{}, failure("22030", "duplicate JSON object key value")
+				return Value{}, sqlstate.New("22030", "duplicate JSON object key value")
 			}
 			return Value{typ: p.result.Type, text: v.text}, nil
 		}
@@ -119,9 +119,9 @@ func (p SQLJSONPlan) Apply(ctx context.Context, values []Value, env OutputEnviro
 				}
 				if keyValue.null {
 					if w.binary {
-						return Value{}, failure("22023", fmt.Sprintf("argument %d: key must not be null", i))
+						return Value{}, sqlstate.New("22023", fmt.Sprintf("argument %d: key must not be null", i))
 					}
-					return Value{}, failure("22004", "null value not allowed for object key")
+					return Value{}, sqlstate.New("22004", "null value not allowed for object key")
 				}
 				key, err := w.key(keyValue)
 				if err != nil {
@@ -133,7 +133,7 @@ func (p SQLJSONPlan) Apply(ctx context.Context, values []Value, env OutputEnviro
 						if !w.binary {
 							message += fmt.Sprintf(": %q", key)
 						}
-						return Value{}, failure("22030", message)
+						return Value{}, sqlstate.New("22030", message)
 					}
 					keys[key] = struct{}{}
 				}

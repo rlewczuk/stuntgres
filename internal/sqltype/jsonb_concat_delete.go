@@ -3,6 +3,8 @@ package sqltype
 import (
 	"context"
 	"fmt"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func (p BinaryPlan) jsonbConcat(ctx context.Context, left, right Value) (Value, error) {
@@ -109,11 +111,11 @@ func (p BinaryPlan) jsonbDelete(ctx context.Context, document, key Value) (Value
 		return Value{}, fmt.Errorf("invalid JSONB deletion root")
 	}
 	if root.kind != jsonbObject && root.kind != jsonbArray {
-		return Value{}, failure("22023", "cannot delete from scalar")
+		return Value{}, sqlstate.New("22023", "cannot delete from scalar")
 	}
 	if key.typ.ID() == Int4 {
 		if root.kind != jsonbArray {
-			return Value{}, failure("22023", "cannot delete from object using integer index")
+			return Value{}, sqlstate.New("22023", "cannot delete from object using integer index")
 		}
 		index := key.integer
 		if index < 0 {

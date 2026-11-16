@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"math"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // MathPlan is an immutable provider for the selected exact SQL signatures.
@@ -186,7 +188,7 @@ func (p MathPlan) Evaluate(ctx context.Context, values []Value, input InputEnvir
 			minimum, label = math.MinInt32, "integer"
 		}
 		if a.integer == minimum {
-			return Value{}, failure("22003", label+" out of range")
+			return Value{}, sqlstate.New("22003", label+" out of range")
 		}
 		n := a.integer
 		if n < 0 {
@@ -216,7 +218,7 @@ func (p MathPlan) Evaluate(ctx context.Context, values []Value, input InputEnvir
 			return numericModulo(ctx, a, b)
 		}
 		if b.integer == 0 {
-			return Value{}, failure("22012", "division by zero")
+			return Value{}, sqlstate.New("22012", "division by zero")
 		}
 		n := int64(0)
 		if b.integer != -1 {
@@ -265,10 +267,10 @@ func (p MathPlan) Evaluate(ctx context.Context, values []Value, input InputEnvir
 			// inputs that produce infinity or zero are range errors.
 			if !math.IsInf(a.floating, 0) && !math.IsNaN(a.floating) {
 				if math.IsInf(n, 0) {
-					return Value{}, failure("22003", "value out of range: overflow")
+					return Value{}, sqlstate.New("22003", "value out of range: overflow")
 				}
 				if n == 0 {
-					return Value{}, failure("22003", "value out of range: underflow")
+					return Value{}, sqlstate.New("22003", "value out of range: underflow")
 				}
 			}
 		case "sign":
@@ -327,7 +329,7 @@ func (p MathPlan) Evaluate(ctx context.Context, values []Value, input InputEnvir
 			a = truncateNumeric(a, scale)
 		}
 		if int64(len(a.text))+a.exponent > 131072 {
-			return Value{}, failure("22003", "value overflows numeric format")
+			return Value{}, sqlstate.New("22003", "value overflows numeric format")
 		}
 		if err := ctx.Err(); err != nil {
 			return Value{}, err

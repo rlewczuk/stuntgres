@@ -1,6 +1,10 @@
 package sqltype
 
-import "math"
+import (
+	"math"
+
+	"stuntgres/internal/sqlstate"
+)
 
 // hyperbolic evaluates only validated unary FLOAT8 MathPlans. Domains and poles
 // follow PostgreSQL REL_18_0 float.c's hyperbolic section:
@@ -32,12 +36,12 @@ func hyperbolic(name string, x float64) (float64, error) {
 	case "acosh":
 		// NaN bypasses comparisons and propagates; +Infinity is valid.
 		if x < 1 {
-			return 0, failure("22003", "input is out of range")
+			return 0, sqlstate.New("22003", "input is out of range")
 		}
 		return math.Acosh(x), nil
 	case "atanh":
 		if x < -1 || x > 1 {
-			return 0, failure("22003", "input is out of range")
+			return 0, sqlstate.New("22003", "input is out of range")
 		}
 		// Exactly +/-1 are successful signed infinities, not domain errors.
 		return math.Atanh(x), nil

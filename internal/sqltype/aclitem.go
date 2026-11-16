@@ -159,7 +159,7 @@ func (d *Descriptor) aclitemInput(ctx context.Context, text string, env InputEnv
 		}
 	}
 	if offset == len(text) || text[offset] != '=' {
-		return Value{}, failure("22P02", `missing "=" sign`)
+		return Value{}, sqlstate.New("22P02", `missing "=" sign`)
 	}
 	offset++
 	var privileges, options, last uint32
@@ -176,7 +176,7 @@ func (d *Descriptor) aclitemInput(ctx context.Context, text string, env InputEnv
 		} else {
 			index := strings.IndexByte(ACLPrivilegeLetters, c)
 			if index < 0 {
-				return Value{}, failure("22P02", `invalid mode character: must be one of "`+ACLPrivilegeLetters+`"`)
+				return Value{}, sqlstate.New("22P02", `invalid mode character: must be one of "`+ACLPrivilegeLetters+`"`)
 			}
 			last = 1 << index
 		}
@@ -196,7 +196,7 @@ func (d *Descriptor) aclitemInput(ctx context.Context, text string, env InputEnv
 			return Value{}, err
 		}
 		if name == "" {
-			return Value{}, failure("22P02", `a name must follow the "/" sign`)
+			return Value{}, sqlstate.New("22P02", `a name must follow the "/" sign`)
 		}
 		grantor, err = resolver.ResolveACLRole(ctx, name)
 		if err != nil {
@@ -209,7 +209,7 @@ func (d *Descriptor) aclitemInput(ctx context.Context, text string, env InputEnv
 		offset++
 	}
 	if offset != len(text) {
-		return Value{}, failure("22P02", "extra garbage at the end of the ACL specification")
+		return Value{}, sqlstate.New("22P02", "extra garbage at the end of the ACL specification")
 	}
 	return ACLItemValue(d, resolver.ACLItemAuthority(), grantee, grantor, privileges, options)
 }

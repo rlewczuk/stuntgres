@@ -1,12 +1,16 @@
 package sqltype
 
-import "context"
+import (
+	"context"
+
+	"stuntgres/internal/sqlstate"
+)
 
 // These wrappers follow REL_18_0 numeric.c's display-scale selection. Decimal
 // kernels own the computation; estimates choose precision, never result digits.
 func numericSqrt(ctx context.Context, a Value) (Value, error) {
 	if numericSign(a) < 0 && a.special != numericNaN {
-		return Value{}, failure("2201F", "cannot take square root of a negative number")
+		return Value{}, sqlstate.New("2201F", "cannot take square root of a negative number")
 	}
 	if a.special != numericFinite {
 		return a, nil
@@ -23,10 +27,10 @@ func numericSqrt(ctx context.Context, a Value) (Value, error) {
 
 func numericLogDomain(a Value) error {
 	if numericSign(a) < 0 {
-		return failure("2201E", "cannot take logarithm of a negative number")
+		return sqlstate.New("2201E", "cannot take logarithm of a negative number")
 	}
 	if numericSign(a) == 0 {
-		return failure("2201E", "cannot take logarithm of zero")
+		return sqlstate.New("2201E", "cannot take logarithm of zero")
 	}
 	return nil
 }
@@ -57,10 +61,10 @@ func numericLog(ctx context.Context, base, operand Value) (Value, error) {
 	if base.special != numericFinite || operand.special != numericFinite {
 		// Release special-value precedence checks both negatives before zeros.
 		if numericSign(base) < 0 || numericSign(operand) < 0 {
-			return Value{}, failure("2201E", "cannot take logarithm of a negative number")
+			return Value{}, sqlstate.New("2201E", "cannot take logarithm of a negative number")
 		}
 		if numericSign(base) == 0 || numericSign(operand) == 0 {
-			return Value{}, failure("2201E", "cannot take logarithm of zero")
+			return Value{}, sqlstate.New("2201E", "cannot take logarithm of zero")
 		}
 		if base.special == numericInfinity {
 			if operand.special == numericInfinity {
@@ -89,7 +93,7 @@ func numericLog(ctx context.Context, base, operand Value) (Value, error) {
 		return Value{}, err
 	}
 	if lnBase.coefficient.Sign() == 0 {
-		return Value{}, failure("22012", "division by zero")
+		return Value{}, sqlstate.New("22012", "division by zero")
 	}
 	var w expScratch
 	w.divide(&result, &lnNum, &lnBase, scale)

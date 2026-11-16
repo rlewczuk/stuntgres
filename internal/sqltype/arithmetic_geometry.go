@@ -1,6 +1,10 @@
 package sqltype
 
-import "context"
+import (
+	"context"
+
+	"stuntgres/internal/sqlstate"
+)
 
 // Keep every FLOAT8 intermediate checked and in the released expression grouping.
 func geometryTransformPoint(op ArithmeticOperator, x, y, u, v float64) (float64, float64, error) {
@@ -73,7 +77,7 @@ func geometryTransformPoint(op ArithmeticOperator, x, y, u, v float64) (float64,
 func geometryConcatCount(left, right int) (int, error) {
 	const maxPoints = (0x7fffffff - 16) / 16
 	if left < 0 || right < 0 || left > maxPoints || right > maxPoints-left {
-		return 0, failure("54000", "too many points requested")
+		return 0, sqlstate.New("54000", "too many points requested")
 	}
 	return left + right, nil
 }

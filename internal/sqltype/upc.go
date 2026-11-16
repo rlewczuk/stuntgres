@@ -1,6 +1,10 @@
 package sqltype
 
-import "fmt"
+import (
+	"fmt"
+
+	"stuntgres/internal/sqlstate"
+)
 
 // Upc owns the leading-zero EAN subset and its independent invalid-input flag.
 func Upc(id ID, name, declaration string) (*Descriptor, error) {
@@ -69,7 +73,7 @@ func (d *Descriptor) upcInput(text string, weak bool) (Value, error) {
 		}
 	}
 	if family != "UPC" {
-		return Value{}, failure("22P02", fmt.Sprintf("cannot cast %s to UPC for number: \"%s\"", family, text))
+		return Value{}, sqlstate.New("22P02", fmt.Sprintf("cannot cast %s to UPC for number: \"%s\"", family, text))
 	}
 	start, sum := 0, 0
 	if n == 13 {
@@ -87,7 +91,7 @@ func (d *Descriptor) upcInput(text string, weak bool) (Value, error) {
 	check := byte((10-sum%10)%10) + '0'
 	if !magic && digits[n-1] != check {
 		if !weak {
-			return Value{}, failure("22P02", fmt.Sprintf("invalid check digit for UPC number: \"%s\", should be %c", text, check))
+			return Value{}, sqlstate.New("22P02", fmt.Sprintf("invalid check digit for UPC number: \"%s\", should be %c", text, check))
 		}
 		valid = false
 	}

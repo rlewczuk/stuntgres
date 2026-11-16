@@ -1,6 +1,10 @@
 package sqltype
 
-import "math"
+import (
+	"math"
+
+	"stuntgres/internal/sqlstate"
+)
 
 // The degree scaling and quadrant helpers follow PostgreSQL REL_18_0 float.c:
 // https://github.com/postgres/postgres/blob/REL_18_0/src/backend/utils/adt/float.c
@@ -56,7 +60,7 @@ func inverseTrig(name string, y, x float64) (float64, error) {
 	case "acos", "acosd", "asin", "asind":
 		// NaN comparisons are false, so NaN remains a successful NaN result.
 		if y < -1 || y > 1 {
-			return 0, failure("22003", "input is out of range")
+			return 0, sqlstate.New("22003", "input is out of range")
 		}
 	case "atan2", "atan2d":
 		if math.IsNaN(y) || math.IsNaN(x) {
@@ -91,7 +95,7 @@ func inverseTrig(name string, y, x float64) (float64, error) {
 		result = math.Atan2(y, x) / inverseAtanOne * 45
 	}
 	if math.IsInf(result, 0) {
-		return 0, failure("22003", "value out of range: overflow")
+		return 0, sqlstate.New("22003", "value out of range: overflow")
 	}
 	return result, nil
 }
@@ -133,7 +137,7 @@ func directTrig(name string, x float64) (float64, error) {
 		return math.NaN(), nil
 	}
 	if math.IsInf(x, 0) {
-		return 0, failure("22003", "input is out of range")
+		return 0, sqlstate.New("22003", "input is out of range")
 	}
 	var result float64
 	switch name {
@@ -188,7 +192,7 @@ func directTrig(name string, x float64) (float64, error) {
 		}
 	}
 	if math.IsInf(result, 0) {
-		return 0, failure("22003", "value out of range: overflow")
+		return 0, sqlstate.New("22003", "value out of range: overflow")
 	}
 	return result, nil
 }

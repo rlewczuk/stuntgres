@@ -6,6 +6,8 @@ import (
 	"math"
 	"strconv"
 	"strings"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func isFloat(id ID) bool             { return id == Float4 || id == Float8 }
@@ -20,10 +22,10 @@ func Float(d *Descriptor, n float64) (Value, error) {
 	if d.id == Float4 {
 		rounded := float64(float32(n))
 		if !math.IsInf(n, 0) && math.IsInf(rounded, 0) {
-			return Value{}, failure("22003", "value out of range: overflow")
+			return Value{}, sqlstate.New("22003", "value out of range: overflow")
 		}
 		if n != 0 && rounded == 0 {
-			return Value{}, failure("22003", "value out of range: underflow")
+			return Value{}, sqlstate.New("22003", "value out of range: underflow")
 		}
 		n = rounded
 	}
@@ -79,7 +81,7 @@ func (d *Descriptor) floatInput(original string) (Value, error) {
 		name, size = "double precision", 64
 	}
 	invalid := func() (Value, error) {
-		return Value{}, failure("22P02", fmt.Sprintf("invalid input syntax for type %s: \"%s\"", name, original))
+		return Value{}, sqlstate.New("22P02", fmt.Sprintf("invalid input syntax for type %s: \"%s\"", name, original))
 	}
 	s := original
 	for len(s) > 0 && space(s[0]) {
@@ -131,7 +133,7 @@ func (d *Descriptor) floatInput(original string) (Value, error) {
 	prefix := s[:i]
 	n, err := strconv.ParseFloat(prefix, size)
 	if math.IsInf(n, 0) || n == 0 && nonzero {
-		return Value{}, failure("22003", fmt.Sprintf("\"%s\" is out of range for type %s", prefix, name))
+		return Value{}, sqlstate.New("22003", fmt.Sprintf("\"%s\" is out of range for type %s", prefix, name))
 	}
 	if err != nil || trim(s[i:]) != "" {
 		return invalid()

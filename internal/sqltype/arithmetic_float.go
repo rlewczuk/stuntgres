@@ -1,6 +1,10 @@
 package sqltype
 
-import "math"
+import (
+	"math"
+
+	"stuntgres/internal/sqlstate"
+)
 
 func (p Arithmetic) floatingBinary(x, y float64) (Value, error) {
 	if p.operator == ArithmeticPower {
@@ -46,17 +50,17 @@ func checkedFloatingBinary(operator ArithmeticOperator, result ID, x, y float64)
 		}
 	}
 	if operator == ArithmeticDivide && y == 0 && !math.IsNaN(x) {
-		return 0, failure("22012", "division by zero")
+		return 0, sqlstate.New("22012", "division by zero")
 	}
 	overflow := math.IsInf(n, 0) && !math.IsInf(x, 0)
 	if operator != ArithmeticDivide {
 		overflow = overflow && !math.IsInf(y, 0)
 	}
 	if overflow {
-		return 0, failure("22003", "value out of range: overflow")
+		return 0, sqlstate.New("22003", "value out of range: overflow")
 	}
 	if n == 0 && x != 0 && (operator == ArithmeticMultiply && y != 0 || operator == ArithmeticDivide && !math.IsInf(y, 0)) {
-		return 0, failure("22003", "value out of range: underflow")
+		return 0, sqlstate.New("22003", "value out of range: underflow")
 	}
 	return n, nil
 }
@@ -69,10 +73,10 @@ func floatingPower(x, y float64) (float64, error) {
 		return math.NaN(), nil
 	}
 	if x == 0 && y < 0 {
-		return 0, failure("2201F", "zero raised to a negative power is undefined")
+		return 0, sqlstate.New("2201F", "zero raised to a negative power is undefined")
 	}
 	if x < 0 && math.Floor(y) != y {
-		return 0, failure("2201F", "a negative number raised to a non-integer power yields a complex result")
+		return 0, sqlstate.New("2201F", "a negative number raised to a non-integer power yields a complex result")
 	}
 	if math.IsInf(y, 0) {
 		a := math.Abs(x)
@@ -99,10 +103,10 @@ func floatingPower(x, y float64) (float64, error) {
 	}
 	n := math.Pow(x, y)
 	if math.IsInf(n, 0) {
-		return 0, failure("22003", "value out of range: overflow")
+		return 0, sqlstate.New("22003", "value out of range: overflow")
 	}
 	if n == 0 && x != 0 {
-		return 0, failure("22003", "value out of range: underflow")
+		return 0, sqlstate.New("22003", "value out of range: underflow")
 	}
 	return n, nil
 }

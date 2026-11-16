@@ -5,6 +5,8 @@ import (
 	"math"
 	"strconv"
 	"strings"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // circleDatum is the fixed, immutable PostgreSQL circle representation. It does
@@ -33,7 +35,7 @@ func (s *geometryScanner) take(c byte) bool {
 	return false
 }
 func circleSyntax(text string) error {
-	return failure("22P02", fmt.Sprintf("invalid input syntax for type circle: \"%s\"", text))
+	return sqlstate.New("22P02", fmt.Sprintf("invalid input syntax for type circle: \"%s\"", text))
 }
 
 // number consumes a strtod-style prefix, including its following ASCII space.
@@ -128,7 +130,7 @@ func (s *geometryScanner) number(syntax func(string) error) (float64, error) {
 	}
 	n, err := strconv.ParseFloat(parse, 64)
 	if math.IsInf(n, 0) || n == 0 && nonzero {
-		return 0, failure("22003", fmt.Sprintf("\"%s\" is out of range for type double precision", token))
+		return 0, sqlstate.New("22003", fmt.Sprintf("\"%s\" is out of range for type double precision", token))
 	}
 	if err != nil {
 		return 0, syntax(s.text)

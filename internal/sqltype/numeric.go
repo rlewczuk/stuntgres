@@ -77,7 +77,7 @@ func (d *Descriptor) numericInput(original string, typmod int32) (Value, error) 
 // attach their catalog owner before sizing; exact providers never publish it.
 func parseNumeric(original string) (Value, error) {
 	invalid := func() (Value, error) {
-		return Value{}, failure("22P02", fmt.Sprintf("invalid input syntax for type numeric: \"%s\"", original))
+		return Value{}, sqlstate.New("22P02", fmt.Sprintf("invalid input syntax for type numeric: \"%s\"", original))
 	}
 	s := trim(original)
 	v := Value{}
@@ -216,7 +216,7 @@ func parseNumeric(original string) (Value, error) {
 					return invalid()
 				}
 				if overflow {
-					return Value{}, failure("22003", "value overflows numeric format")
+					return Value{}, sqlstate.New("22003", "value overflows numeric format")
 				}
 				if negative {
 					exponent = -exponent
@@ -239,7 +239,7 @@ func parseNumeric(original string) (Value, error) {
 
 func validateNumericFormat(v Value) error {
 	if v.special == numericFinite && (v.scale > 16383 || v.text != "" && int64(len(v.text))+v.exponent > 131072) {
-		return failure("22003", "value overflows numeric format")
+		return sqlstate.New("22003", "value overflows numeric format")
 	}
 	return nil
 }
@@ -555,12 +555,12 @@ func numericInteger(v Value, id ID) (int64, error) {
 		if v.special == numericNaN {
 			special = "NaN"
 		}
-		return 0, failure("0A000", "cannot convert "+special+" to "+name)
+		return 0, sqlstate.New("0A000", "cannot convert "+special+" to "+name)
 	}
 	rounded := roundNumeric(v, 0)
 	length := int64(len(rounded.text)) + rounded.exponent
 	if length > 19 {
-		return 0, failure("22003", name+" out of range")
+		return 0, sqlstate.New("22003", name+" out of range")
 	}
 	if !rounded.negative {
 		limit--
@@ -572,7 +572,7 @@ func numericInteger(v Value, id ID) (int64, error) {
 			digit = uint64(rounded.text[i] - '0')
 		}
 		if magnitude > (limit-digit)/10 {
-			return 0, failure("22003", name+" out of range")
+			return 0, sqlstate.New("22003", name+" out of range")
 		}
 		magnitude = magnitude*10 + digit
 	}

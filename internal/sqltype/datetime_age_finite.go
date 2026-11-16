@@ -3,6 +3,8 @@ package sqltype
 import (
 	"context"
 	"fmt"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // DatetimeAgeFinitePlan retains provider-owned descriptors, not output settings
@@ -85,7 +87,7 @@ func symbolicTimestampAge(result *Descriptor, left, right int64) (Value, error) 
 	li, ri := timestampInfinity(left), timestampInfinity(right)
 	if li != 0 || ri != 0 {
 		if li == ri {
-			return Value{}, failure("22008", "interval out of range")
+			return Value{}, sqlstate.New("22008", "interval out of range")
 		}
 		if li != 0 {
 			return arithmeticIntervalInfinity(result, li)

@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"math"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type FTSRankFunction struct{ Density, Weighted, Normalized bool }
@@ -167,24 +169,24 @@ func (p FTSRankPlan) Evaluate(ctx context.Context, values [4]Value) (Value, erro
 	if p.operation.Weighted {
 		array := values[0].array
 		if len(array.dimensions) != 1 {
-			return Value{}, failure("2202E", "array of weight must be one-dimensional")
+			return Value{}, sqlstate.New("2202E", "array of weight must be one-dimensional")
 		}
 		if len(array.elements) < 4 {
-			return Value{}, failure("2202E", "array of weight is too short")
+			return Value{}, sqlstate.New("2202E", "array of weight is too short")
 		}
 		for _, element := range array.elements {
 			if err := ctx.Err(); err != nil {
 				return Value{}, err
 			}
 			if element.null {
-				return Value{}, failure("22004", "array of weight must not contain nulls")
+				return Value{}, sqlstate.New("22004", "array of weight must not contain nulls")
 			}
 		}
 		for i := range weights {
 			w := float32(array.elements[i].floating)
 			if w >= 0 {
 				if w > 1 {
-					return Value{}, failure("22023", "weight out of range")
+					return Value{}, sqlstate.New("22023", "weight out of range")
 				}
 				weights[i] = w
 			}

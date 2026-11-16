@@ -1,6 +1,10 @@
 package sqltype
 
-import "fmt"
+import (
+	"fmt"
+
+	"stuntgres/internal/sqlstate"
+)
 
 // Ean13 owns a packed numeric identifier and its invalid-input flag. Catalog
 // identity grants neither sibling casts nor comparison/array capabilities.
@@ -35,7 +39,7 @@ func (d *Descriptor) ean13Input(text string, weak bool) (Value, error) {
 		return Value{}, err
 	}
 	if family != "" {
-		return Value{}, failure("22P02", fmt.Sprintf("cannot cast %s to EAN13 for number: \"%s\"", family, text))
+		return Value{}, sqlstate.New("22P02", fmt.Sprintf("cannot cast %s to EAN13 for number: \"%s\"", family, text))
 	}
 	sum := 0
 	var number int64
@@ -50,7 +54,7 @@ func (d *Descriptor) ean13Input(text string, weak bool) (Value, error) {
 	check := byte((10-sum%10)%10) + '0'
 	if !magic && digits[12] != check {
 		if !weak {
-			return Value{}, failure("22P02", fmt.Sprintf("invalid check digit for EAN13 number: \"%s\", should be %c", text, check))
+			return Value{}, sqlstate.New("22P02", fmt.Sprintf("invalid check digit for EAN13 number: \"%s\", should be %c", text, check))
 		}
 		valid = false
 	}

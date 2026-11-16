@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"unicode/utf8"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // StringFieldCursor owns invocation state only. Returned values reference immutable
@@ -91,7 +93,7 @@ func splitPart(ctx context.Context, source, delimiter string, index int64) (stri
 		return "", err
 	}
 	if index == 0 {
-		return "", failure("22023", "field position must not be zero")
+		return "", sqlstate.New("22023", "field position must not be zero")
 	}
 	if source == "" {
 		return "", nil

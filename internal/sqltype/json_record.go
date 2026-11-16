@@ -86,7 +86,7 @@ func (p JSONRecordPlan) Open(ctx context.Context, args []Value, env InputEnviron
 		c.base = args[p.baseIndex]
 		conversion = p.args[p.baseIndex]
 		if !conversion.Type.BaseType().IsComposite() && !conversion.Type.IsDeferredRecord() {
-			return c, failure("42804", "first argument of "+p.name+" must be a row type")
+			return c, sqlstate.New("42804", "first argument of "+p.name+" must be a row type")
 		}
 		if conversion.Type.IsDeferredRecord() && p.result.Type.IsComposite() {
 			// A contextual FROM descriptor supplies the shape of NULL::record.
@@ -178,7 +178,7 @@ func (c *JSONRecordCursor) Next(ctx context.Context) (Value, bool, error) {
 					return Value{}, false, err
 				}
 			}
-			return Value{}, false, failure("22023", "argument of "+c.plan.name+" must be an array of objects")
+			return Value{}, false, sqlstate.New("22023", "argument of "+c.plan.name+" must be an array of objects")
 		}
 		clear(c.document.nodes)
 		clear(c.document.keys)
@@ -384,7 +384,7 @@ func (d *jsonRecordDocument) convert(ctx context.Context, node int, usage Usage,
 					if n.kind == '[' {
 						kind = "an array"
 					}
-					return Value{}, failure("22023", "cannot call populate_composite on "+kind)
+					return Value{}, sqlstate.New("22023", "cannot call populate_composite on "+kind)
 				case physical.IsArray() && n.kind != 's':
 					if n.kind != '[' {
 						return Value{}, jsonRecordArrayExpected(f.key, "")
@@ -526,7 +526,7 @@ func (d *jsonRecordDocument) arrayShape(ctx context.Context, root int, key strin
 				return nil, nil, ragged()
 			}
 			if depth == 6 {
-				return nil, nil, failure("54000", "number of array dimensions (7) exceeds the maximum allowed (6)")
+				return nil, nil, sqlstate.New("54000", "number of array dimensions (7) exceeds the maximum allowed (6)")
 			}
 			stack = append(stack, frame{child: d.nodes[at].first})
 			continue

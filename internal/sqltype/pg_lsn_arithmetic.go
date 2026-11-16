@@ -42,10 +42,10 @@ func (p Arithmetic) pgLSNOffset(ctx context.Context, lsn, offset Value) (Value, 
 		if p.operator == ArithmeticSubtract {
 			action = "subtract NaN from"
 		}
-		return Value{}, failure("0A000", "cannot "+action+" pg_lsn")
+		return Value{}, sqlstate.New("0A000", "cannot "+action+" pg_lsn")
 	}
 	if offset.special != numericFinite {
-		return Value{}, failure("0A000", "cannot convert infinity to pg_lsn")
+		return Value{}, sqlstate.New("0A000", "cannot convert infinity to pg_lsn")
 	}
 	number := unsignedNumeric(offset.typ, uint64(lsn.integer), false)
 	completed, err := numericArithmetic(ctx, p.operator, number, offset)
@@ -57,7 +57,7 @@ func (p Arithmetic) pgLSNOffset(ctx context.Context, lsn, offset Value) (Value, 
 		return PGLSNValue(p.result, 0)
 	}
 	if completed.negative || completed.exponent < 0 || int64(len(completed.text))+completed.exponent > 20 {
-		return Value{}, failure("22023", "pg_lsn out of range")
+		return Value{}, sqlstate.New("22023", "pg_lsn out of range")
 	}
 	var n uint64
 	const limit = ^uint64(0)
@@ -67,7 +67,7 @@ func (p Arithmetic) pgLSNOffset(ctx context.Context, lsn, offset Value) (Value, 
 			digit = uint64(completed.text[i] - '0')
 		}
 		if n > (limit-digit)/10 {
-			return Value{}, failure("22023", "pg_lsn out of range")
+			return Value{}, sqlstate.New("22023", "pg_lsn out of range")
 		}
 		n = n*10 + digit
 	}

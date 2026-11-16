@@ -3,6 +3,8 @@ package sqltype
 import (
 	"strconv"
 	"strings"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Object identity is local to an execution and to a source/generated base. Equal
@@ -101,7 +103,7 @@ func (e *jsonpathExecutor) scalarMethod(n *jsonpathNode, v *jsonbNode) (*jsonbNo
 			return nil, jsonpathStructure("22036", "jsonpath item method .string() can only be applied to a boolean, string, numeric, or datetime value")
 		}
 	default:
-		return nil, failure("0A000", "stuntgres: JSONPath scalar methods are unsupported")
+		return nil, sqlstate.New("0A000", "stuntgres: JSONPath scalar methods are unsupported")
 	}
 }
 

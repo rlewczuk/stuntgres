@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // Equal compares bound authority structurally, not immutable child addresses.
@@ -35,13 +37,13 @@ func bindArrayComparisonElement(array *Descriptor, collation CollationRef, confl
 
 func (p Comparison) demandEquality(input InputEnvironment) error {
 	if p.missingEquality {
-		return failure("42883", "could not identify an equality operator for type "+p.left.enumDiagnosticName(input))
+		return sqlstate.New("42883", "could not identify an equality operator for type "+p.left.enumDiagnosticName(input))
 	}
 	return nil
 }
 func (p Comparison) demandOrdering(input InputEnvironment) error {
 	if p.missingOrdering {
-		return failure("42883", "could not identify a comparison function for type "+p.left.enumDiagnosticName(input))
+		return sqlstate.New("42883", "could not identify a comparison function for type "+p.left.enumDiagnosticName(input))
 	}
 	return nil
 }

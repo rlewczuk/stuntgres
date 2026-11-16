@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"math"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func (p MathPlan) Equal(other MathPlan) bool {
@@ -31,14 +33,14 @@ func (p MathPlan) thresholdBucket(ctx context.Context, operand, thresholds Value
 		return Value{}, fmt.Errorf("missing threshold array payload")
 	}
 	if thresholds.ArrayRank() > 1 {
-		return Value{}, failure("2202E", "thresholds must be one-dimensional array")
+		return Value{}, sqlstate.New("2202E", "thresholds must be one-dimensional array")
 	}
 	for i := range thresholds.ArrayLen() {
 		if err := ctx.Err(); err != nil {
 			return Value{}, err
 		}
 		if thresholds.ArrayElement(i).null {
-			return Value{}, failure("22004", "thresholds array must not contain NULLs")
+			return Value{}, sqlstate.New("22004", "thresholds array must not contain NULLs")
 		}
 	}
 	if err := p.comparison.demandOrdering(input); err != nil {
@@ -65,25 +67,25 @@ func (p MathPlan) thresholdBucket(ctx context.Context, operand, thresholds Value
 
 func widthBucket(ctx context.Context, result *Descriptor, operand, lower, upper Value, count int64) (Value, error) {
 	if count <= 0 {
-		return Value{}, failure("2201G", "count must be greater than zero")
+		return Value{}, sqlstate.New("2201G", "count must be greater than zero")
 	}
 	var direction, fromLower, fromUpper int
 	if operand.typ.id == Numeric {
 		if operand.special == numericNaN || lower.special == numericNaN || upper.special == numericNaN {
-			return Value{}, failure("2201G", "operand, lower bound, and upper bound cannot be NaN")
+			return Value{}, sqlstate.New("2201G", "operand, lower bound, and upper bound cannot be NaN")
 		}
 		if lower.special != numericFinite || upper.special != numericFinite {
-			return Value{}, failure("2201G", "lower and upper bounds must be finite")
+			return Value{}, sqlstate.New("2201G", "lower and upper bounds must be finite")
 		}
 		direction = compareNumeric(lower, upper)
 		fromLower, fromUpper = compareNumeric(operand, lower), compareNumeric(operand, upper)
 	} else {
 		x, low, high := operand.floating, lower.floating, upper.floating
 		if math.IsNaN(x) || math.IsNaN(low) || math.IsNaN(high) {
-			return Value{}, failure("2201G", "operand, lower bound, and upper bound cannot be NaN")
+			return Value{}, sqlstate.New("2201G", "operand, lower bound, and upper bound cannot be NaN")
 		}
 		if math.IsInf(low, 0) || math.IsInf(high, 0) {
-			return Value{}, failure("2201G", "lower and upper bounds must be finite")
+			return Value{}, sqlstate.New("2201G", "lower and upper bounds must be finite")
 		}
 		if low < high {
 			direction = -1
@@ -102,14 +104,14 @@ func widthBucket(ctx context.Context, result *Descriptor, operand, lower, upper 
 		}
 	}
 	if direction == 0 {
-		return Value{}, failure("2201G", "lower bound cannot equal upper bound")
+		return Value{}, sqlstate.New("2201G", "lower bound cannot equal upper bound")
 	}
 	if direction < 0 && fromLower < 0 || direction > 0 && fromLower > 0 {
 		return Integer(result, 0)
 	}
 	if direction < 0 && fromUpper >= 0 || direction > 0 && fromUpper <= 0 {
 		if count == math.MaxInt32 {
-			return Value{}, failure("22003", "integer out of range")
+			return Value{}, sqlstate.New("22003", "integer out of range")
 		}
 		return Integer(result, count+1)
 	}

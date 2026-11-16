@@ -33,7 +33,7 @@ func JSONBPopulateRecord(ctx context.Context, destination Usage, base, document 
 		if document.jsonb.root.kind == jsonbArray {
 			shape = "an array"
 		}
-		return Value{}, failure("22023", "cannot call populate_composite on "+shape)
+		return Value{}, sqlstate.New("22023", "cannot call populate_composite on "+shape)
 	}
 	return populateJSONBField(ctx, destination, base, &document.jsonb.root, env, "")
 }
@@ -55,7 +55,7 @@ func JSONBPopulateRecordset(ctx context.Context, name string, destination Usage,
 	}
 	root := &document.jsonb.root
 	if root.kind != jsonbArray {
-		return nil, failure("22023", "cannot call "+name+" on a non-array")
+		return nil, sqlstate.New("22023", "cannot call "+name+" on a non-array")
 	}
 	rows := make([]Value, len(root.items))
 	for i := range root.items {
@@ -63,7 +63,7 @@ func JSONBPopulateRecordset(ctx context.Context, name string, destination Usage,
 			return nil, err
 		}
 		if root.items[i].kind != jsonbObject {
-			return nil, failure("22023", "argument of "+name+" must be an array of objects")
+			return nil, sqlstate.New("22023", "argument of "+name+" must be an array of objects")
 		}
 		v, err := populateJSONBField(ctx, destination, base, &root.items[i], env, "")
 		if err != nil {
@@ -117,7 +117,7 @@ func populateJSONBField(ctx context.Context, u Usage, base Value, node *jsonbNod
 			if node.kind == jsonbArray {
 				shape = "an array"
 			}
-			return Value{}, failure("22023", "cannot call populate_composite on "+shape)
+			return Value{}, sqlstate.New("22023", "cannot call populate_composite on "+shape)
 		}
 		if len(node.fields) == 0 && !base.null {
 			return base, nil
@@ -175,7 +175,7 @@ func populateJSONBField(ctx context.Context, u Usage, base Value, node *jsonbNod
 }
 
 func jsonbArrayShapeError(key string, indices []int, ragged bool) error {
-	e := failure("22P02", "expected JSON array").(*sqlstate.Error)
+	e := sqlstate.New("22P02", "expected JSON array")
 	if ragged {
 		e.Message = "malformed JSON array"
 		e.Detail = "Multidimensional arrays must have sub-arrays with matching dimensions."
@@ -218,11 +218,11 @@ func populateJSONBArray(ctx context.Context, u Usage, node *jsonbNode, env Input
 			return Value{}, err
 		}
 		if len(dimensions) == 6 {
-			return Value{}, failure("54000", "number of array dimensions exceeds the maximum allowed (6)")
+			return Value{}, sqlstate.New("54000", "number of array dimensions exceeds the maximum allowed (6)")
 		}
 		length := len(leaf.items)
 		if int64(length) > math.MaxInt32 || length != 0 && count > math.MaxInt32/int64(length) {
-			return Value{}, failure("54000", "array size exceeds the maximum allowed")
+			return Value{}, sqlstate.New("54000", "array size exceeds the maximum allowed")
 		}
 		count *= int64(length)
 		dimensions = append(dimensions, ArrayDimension{Lower: 1, Length: int32(length)})

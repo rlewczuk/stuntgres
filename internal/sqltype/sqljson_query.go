@@ -180,17 +180,17 @@ func (p SQLJSONQueryPlan) evaluate(ctx context.Context, document, path Value, bi
 	}
 	if p.kind == "json_value" {
 		if count > 1 {
-			return SQLJSONQueryOutcome{Error: failure("22034", p.scalarMessage())}, nil
+			return SQLJSONQueryOutcome{Error: sqlstate.New("22034", p.scalarMessage())}, nil
 		}
 		if first.itemKind() == jsonbArray || first.itemKind() == jsonbObject {
-			return SQLJSONQueryOutcome{Error: failure("2203F", p.scalarMessage())}, nil
+			return SQLJSONQueryOutcome{Error: sqlstate.New("2203F", p.scalarMessage())}, nil
 		}
 	} else if count > 1 && (p.wrapper == "" || p.wrapper == "without") {
 		message := "JSON path expression in JSON_QUERY must return single item when no wrapper is requested"
 		if p.column != "" {
 			message = "JSON path expression for column \"" + p.column + "\" must return single item when no wrapper is requested"
 		}
-		diagnostic := failure("22034", message).(*sqlstate.Error)
+		diagnostic := sqlstate.New("22034", message)
 		diagnostic.Hint = "Use the WITH WRAPPER clause to wrap SQL/JSON items into an array."
 		return SQLJSONQueryOutcome{Error: diagnostic}, nil
 	}
@@ -300,7 +300,7 @@ func SQLJSONBehaviorError(branch, kind string, cause error) error {
 	if !sqlJSONConversionError(cause) {
 		return cause
 	}
-	diagnostic := failure("42804", "could not coerce ON "+branch+" expression ("+strings.ToUpper(kind)+") to the RETURNING type").(*sqlstate.Error)
+	diagnostic := sqlstate.New("42804", "could not coerce ON "+branch+" expression ("+strings.ToUpper(kind)+") to the RETURNING type")
 	var inner *sqlstate.Error
 	if errors.As(cause, &inner) {
 		diagnostic.Detail = inner.Message

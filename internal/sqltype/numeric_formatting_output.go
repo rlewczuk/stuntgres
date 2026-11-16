@@ -5,6 +5,8 @@ import (
 	"math"
 	"strconv"
 	"strings"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func numericFormatOutput(ctx context.Context, v Value, t numericTemplate, env OutputEnvironment) (string, error) {
@@ -96,14 +98,14 @@ func numericFormatOutput(ctx context.Context, v Value, t numericTemplate, env Ou
 				// The selected INT8 wrapper converts pow(10,n) to int8 and invokes
 				// checked int8 multiplication. This is not a general arithmetic route.
 				if t.multi > 18 {
-					return "", failure("22003", "bigint out of range")
+					return "", sqlstate.New("22003", "bigint out of range")
 				}
 				factor := int64(1)
 				for range t.multi {
 					factor *= 10
 				}
 				if v.integer > math.MaxInt64/factor || v.integer < math.MinInt64/factor {
-					return "", failure("22003", "bigint out of range")
+					return "", sqlstate.New("22003", "bigint out of range")
 				}
 				v.integer *= factor
 				x = exactOperand(v)
@@ -123,7 +125,7 @@ func numericFormatOutput(ctx context.Context, v Value, t numericTemplate, env Ou
 				x = exactOperand(v)
 			} else {
 				if t.multi >= 131072 || x.text != "" && int64(len(x.text))+x.exponent+int64(t.multi) > 131072 {
-					return "", failure("22003", "value overflows numeric format")
+					return "", sqlstate.New("22003", "value overflows numeric format")
 				}
 				if x.text != "" {
 					x.exponent += int64(t.multi)

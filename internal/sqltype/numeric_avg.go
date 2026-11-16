@@ -3,6 +3,8 @@ package sqltype
 import (
 	"fmt"
 	"math/big"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // NumericAvgState shares exact accumulation/packing with SUM and owns only
@@ -59,7 +61,7 @@ func (s *NumericAvgState) Result(d *Descriptor) (Value, error) {
 	}
 	v = normalizeNumeric(v)
 	if v.text != "" && int64(len(v.text))+v.exponent > 131072 {
-		return Value{}, failure("22003", "value overflows numeric format")
+		return Value{}, sqlstate.New("22003", "value overflows numeric format")
 	}
 	return v, nil
 }

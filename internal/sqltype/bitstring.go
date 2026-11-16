@@ -37,10 +37,10 @@ func checkBitWidth(id ID, length int64, typmod int32) error {
 		return nil
 	}
 	if id == Bit && length != int64(typmod) {
-		return failure("22026", fmt.Sprintf("bit string length %d does not match type bit(%d)", length, typmod))
+		return sqlstate.New("22026", fmt.Sprintf("bit string length %d does not match type bit(%d)", length, typmod))
 	}
 	if id == VarBit && length > int64(typmod) {
-		return failure("22001", fmt.Sprintf("bit string too long for type bit varying(%d)", typmod))
+		return sqlstate.New("22001", fmt.Sprintf("bit string too long for type bit varying(%d)", typmod))
 	}
 	return nil
 }
@@ -68,7 +68,7 @@ func (d *Descriptor) bitInput(text string, typmod int32) (Value, error) {
 	length := int64(len(text))
 	if hex {
 		if len(text) > int(^uint(0)>>1)/4 {
-			return Value{}, failure("54000", "bit string is too long")
+			return Value{}, sqlstate.New("54000", "bit string is too long")
 		}
 		length *= 4
 	}
@@ -87,7 +87,7 @@ func (d *Descriptor) bitInput(text string, typmod int32) (Value, error) {
 		if hex {
 			family = "hexadecimal"
 		}
-		return Value{}, failure("22P02", fmt.Sprintf("\"%s\" is not a valid %s digit", text[i:i+n], family))
+		return Value{}, sqlstate.New("22P02", fmt.Sprintf("\"%s\" is not a valid %s digit", text[i:i+n], family))
 	}
 	if !hex {
 		return Value{typ: d, text: text}, nil
@@ -115,14 +115,14 @@ func (d *Descriptor) bitInput(text string, typmod int32) (Value, error) {
 func (d *Descriptor) bitModifiers(modifiers []int32) (Usage, error) {
 	u := d.Usage()
 	if len(modifiers) != 1 {
-		return u, failure("22023", "invalid type modifier")
+		return u, sqlstate.New("22023", "invalid type modifier")
 	}
 	n := modifiers[0]
 	if n < 1 {
-		return u, failure("22023", "length for type "+d.name+" must be at least 1")
+		return u, sqlstate.New("22023", "length for type "+d.name+" must be at least 1")
 	}
 	if n > maximumBitLength {
-		return u, failure("22023", "length for type "+d.name+" cannot exceed 83886080")
+		return u, sqlstate.New("22023", "length for type "+d.name+" cannot exceed 83886080")
 	}
 	u.Typmod = n
 	return u, nil

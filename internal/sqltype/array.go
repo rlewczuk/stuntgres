@@ -123,7 +123,7 @@ func ownedArray(d *Descriptor, dimensions []ArrayDimension, elements []Value) (V
 			return Value{}, fmt.Errorf("invalid array dimension")
 		}
 		if product > int64(math.MaxInt32)/int64(dim.Length) {
-			return Value{}, failure("54000", "array size exceeds the maximum allowed")
+			return Value{}, sqlstate.New("54000", "array size exceeds the maximum allowed")
 		}
 		product *= int64(dim.Length)
 	}
@@ -281,7 +281,7 @@ type arrayReader struct {
 }
 
 func (p *arrayReader) malformed(detail string) error {
-	err := failure("22P02", fmt.Sprintf("malformed array literal: \"%s\"", p.input)).(*sqlstate.Error)
+	err := sqlstate.New("22P02", fmt.Sprintf("malformed array literal: \"%s\"", p.input))
 	err.Detail = detail
 	return err
 }
@@ -310,7 +310,7 @@ func (p *arrayReader) boundInteger(initial bool) (int32, error) {
 	}
 	n, err := strconv.ParseInt(p.input[start:p.at], 10, 32)
 	if err != nil {
-		return 0, sqlstate.SoftInputError(failure("54000", "array bound is out of integer range"))
+		return 0, sqlstate.SoftInputError(sqlstate.New("54000", "array bound is out of integer range"))
 	}
 	return int32(n), nil
 }
@@ -435,7 +435,7 @@ func (p *arrayReader) contents(dimensions []ArrayDimension) ([]ArrayDimension, e
 				return nil, p.malformed(`Unexpected "{" character.`)
 			}
 			if depth == len(counts) {
-				return nil, failure("54000", "number of array dimensions exceeds the maximum allowed (6)")
+				return nil, sqlstate.New("54000", "number of array dimensions exceeds the maximum allowed (6)")
 			}
 			counts[depth] = 0
 			depth++
@@ -470,7 +470,7 @@ func (p *arrayReader) contents(dimensions []ArrayDimension) ([]ArrayDimension, e
 				return dimensions, nil
 			}
 			if counts[depth-1] == math.MaxInt32 {
-				return nil, failure("54000", "array size exceeds the maximum allowed")
+				return nil, sqlstate.New("54000", "array size exceeds the maximum allowed")
 			}
 			counts[depth-1]++
 			expectDelimiter = true
@@ -506,7 +506,7 @@ func (p *arrayReader) contents(dimensions []ArrayDimension) ([]ArrayDimension, e
 				return nil, p.dimensionError(specified)
 			}
 			if counts[depth-1] == math.MaxInt32 {
-				return nil, failure("54000", "array size exceeds the maximum allowed")
+				return nil, sqlstate.New("54000", "array size exceeds the maximum allowed")
 			}
 			counts[depth-1]++
 			p.elements = append(p.elements, element)
@@ -527,7 +527,7 @@ func readArrayPayload(ctx context.Context, element *Descriptor, text string, typ
 	var dimensions []ArrayDimension
 	for p.at < len(text) && text[p.at] == '[' {
 		if len(dimensions) == 6 {
-			return Value{}, failure("54000", "number of array dimensions exceeds the maximum allowed (6)")
+			return Value{}, sqlstate.New("54000", "number of array dimensions exceeds the maximum allowed (6)")
 		}
 		p.at++
 		lower, err := p.boundInteger(true)
@@ -548,10 +548,10 @@ func readArrayPayload(ctx context.Context, element *Descriptor, text string, typ
 			return Value{}, p.malformed(`Missing "]" after array dimensions.`)
 		}
 		if upper < lower {
-			return Value{}, sqlstate.SoftInputError(failure("2202E", "upper bound cannot be less than lower bound"))
+			return Value{}, sqlstate.SoftInputError(sqlstate.New("2202E", "upper bound cannot be less than lower bound"))
 		}
 		if upper == math.MaxInt32 {
-			return Value{}, sqlstate.SoftInputError(failure("54000", "array upper bound is too large: 2147483647"))
+			return Value{}, sqlstate.SoftInputError(sqlstate.New("54000", "array upper bound is too large: 2147483647"))
 		}
 		length := int64(upper) - int64(lower) + 1
 		if length > math.MaxInt32 {

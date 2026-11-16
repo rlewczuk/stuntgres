@@ -3,6 +3,8 @@ package sqltype
 import (
 	"context"
 	"fmt"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // IndexForeignKeyComparison belongs to the selected supporting class. Operator
@@ -53,7 +55,7 @@ func BindIndexForeignKey(parent, child Usage, class IndexClass, support IndexFor
 	for _, typ := range [2]*Descriptor{parent.Type, child.Type} {
 		current, ok := lookup(typ.id)
 		if !ok || current != typ {
-			return IndexForeignKeyComparison{}, failure("42804", "incompatible foreign-key descriptor generation")
+			return IndexForeignKeyComparison{}, sqlstate.New("42804", "incompatible foreign-key descriptor generation")
 		}
 	}
 	plan := IndexForeignKeyComparison{parent: parent.Type, child: child.Type, operatorParent: parent.Type, operatorChild: child.Type}
@@ -75,7 +77,7 @@ func BindIndexForeignKey(parent, child Usage, class IndexClass, support IndexFor
 		return plan, err
 	}
 	if class.enum {
-		return plan, failure("42804", "incompatible foreign-key index inputs")
+		return plan, sqlstate.New("42804", "incompatible foreign-key index inputs")
 	}
 	input, ok := lookup(class.input)
 	if !ok || !input.Concrete() {

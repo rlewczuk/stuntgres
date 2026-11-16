@@ -6,6 +6,8 @@ import (
 
 	"stuntgres/internal/util"
 	"stuntgres/internal/workadmission"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // JSONBElementsPlan binds the two scalar-result JSONB array expansion signatures.
@@ -58,7 +60,7 @@ func (p JSONBElementsPlan) Open(ctx context.Context, value Value) (JSONBElementC
 		if value.jsonb.root.kind == jsonbObject {
 			message = "cannot extract elements from an object"
 		}
-		return JSONBElementCursor{}, failure("22023", message)
+		return JSONBElementCursor{}, sqlstate.New("22023", message)
 	}
 	c.payload = value.jsonb
 	if err := ctx.Err(); err != nil {

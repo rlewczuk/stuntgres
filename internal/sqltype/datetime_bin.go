@@ -3,6 +3,8 @@ package sqltype
 import (
 	"context"
 	"fmt"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // DatetimeBinPlan retains descriptor authority, never a session timezone.
@@ -42,31 +44,31 @@ func (p DatetimeBinPlan) Evaluate(ctx context.Context, args []Value) (Value, err
 	}
 	origin := args[2].integer
 	if timestampInfinity(origin) != 0 {
-		return Value{}, failure("22008", "origin out of range")
+		return Value{}, sqlstate.New("22008", "origin out of range")
 	}
 	stride := args[0]
 	if intervalInfinity(stride) != 0 {
-		return Value{}, failure("22008", "timestamps cannot be binned into infinite intervals")
+		return Value{}, sqlstate.New("22008", "timestamps cannot be binned into infinite intervals")
 	}
 	if stride.months != 0 {
-		return Value{}, failure("0A000", "timestamps cannot be binned into intervals containing months or years")
+		return Value{}, sqlstate.New("0A000", "timestamps cannot be binned into intervals containing months or years")
 	}
 	// Keep PostgreSQL's component-check order: an overflowing day product is
 	// invalid even when a time component could cancel it in wider arithmetic.
 	days, ok := intervalMultiply(int64(stride.days), microsPerDay)
 	if !ok {
-		return Value{}, failure("22008", "interval out of range")
+		return Value{}, sqlstate.New("22008", "interval out of range")
 	}
 	span, ok := intervalAdd(days, stride.integer)
 	if !ok {
-		return Value{}, failure("22008", "interval out of range")
+		return Value{}, sqlstate.New("22008", "interval out of range")
 	}
 	if span <= 0 {
-		return Value{}, failure("22008", "stride must be greater than zero")
+		return Value{}, sqlstate.New("22008", "stride must be greater than zero")
 	}
 	delta, ok := arithmeticSubtractInt64(result.integer, origin)
 	if !ok {
-		return Value{}, failure("22008", "interval out of range")
+		return Value{}, sqlstate.New("22008", "interval out of range")
 	}
 	remainder := delta % span
 	// delta-remainder is representable and lies between zero and delta;
@@ -75,7 +77,7 @@ func (p DatetimeBinPlan) Evaluate(ctx context.Context, args []Value) (Value, err
 	if remainder < 0 {
 		result.integer, ok = arithmeticSubtractInt64(result.integer, span)
 		if !ok || result.integer < timestampMinimum || result.integer >= timestampEnd {
-			return Value{}, failure("22008", "timestamp out of range")
+			return Value{}, sqlstate.New("22008", "timestamp out of range")
 		}
 	}
 	// Match the release branch-specific range check. Exact multiples, including

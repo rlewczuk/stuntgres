@@ -1,6 +1,10 @@
 package sqltype
 
-import "fmt"
+import (
+	"fmt"
+
+	"stuntgres/internal/sqlstate"
+)
 
 // IsISN reports the scalar datum family, not installed catalog authority.
 func (d *Descriptor) IsISN() bool { return isnRole(d) >= 0 }
@@ -76,7 +80,7 @@ func (p CoercionPlan) applyISN(v Value) (Value, error) {
 		case 5, 6:
 			target = "ISSN"
 		}
-		return Value{}, failure("22P02", fmt.Sprintf("cannot cast %s to %s for number: \"%s\"", family, target, digits[:]))
+		return Value{}, sqlstate.New("22P02", fmt.Sprintf("cannot cast %s to %s for number: \"%s\"", family, target, digits[:]))
 	}
 	return Value{typ: p.target.Type, integer: v.integer}, nil
 }

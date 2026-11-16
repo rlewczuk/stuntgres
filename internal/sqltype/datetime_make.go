@@ -99,17 +99,17 @@ func (p DatetimeMakePlan) Evaluate(ctx context.Context, args []Value, env InputE
 		shownYear = year
 	}
 	if originalYear == 0 || originalYear == math.MinInt32 || month < 1 || month > 12 || day < 1 || day > int64(monthDays(int(year), int(month))) {
-		return Value{}, failure("22008", fmt.Sprintf("date field value out of range: %d-%02d-%02d", shownYear, month, day))
+		return Value{}, sqlstate.New("22008", fmt.Sprintf("date field value out of range: %d-%02d-%02d", shownYear, month, day))
 	}
 	// REL_18_0 IS_VALID_JULIAN admits month-boundary slop before the
 	// constructor's own finite check; TIMESTAMP must still check its clock first.
 	if year < -4713 || year == -4713 && month < 11 || year > 5874898 || year == 5874898 && month >= 6 {
-		return Value{}, failure("22008", fmt.Sprintf("date out of range: %d-%02d-%02d", shownYear, month, day))
+		return Value{}, sqlstate.New("22008", fmt.Sprintf("date out of range: %d-%02d-%02d", shownYear, month, day))
 	}
 	days := civilDay(int(year), int(month), int(day))
 	if p.name == "make_date" {
 		if days < dateMinimum || days > dateMaximum {
-			return Value{}, failure("22008", fmt.Sprintf("date out of range: %d-%02d-%02d", shownYear, month, day))
+			return Value{}, sqlstate.New("22008", fmt.Sprintf("date out of range: %d-%02d-%02d", shownYear, month, day))
 		}
 		return DateValue(p.result, days)
 	}
@@ -143,7 +143,7 @@ func (p DatetimeMakePlan) Evaluate(ctx context.Context, args []Value, env InputE
 		east := specification.offsetCivil(floorDiv(n, 1000000) + 946684800)
 		rotated, ok := intervalAdd(n, -int64(east)*1000000)
 		if !ok || rotated < timestampMinimum || rotated >= timestampEnd {
-			return Value{}, failure("22008", "timestamp out of range")
+			return Value{}, sqlstate.New("22008", "timestamp out of range")
 		}
 		n = rotated
 	}
@@ -176,16 +176,16 @@ func makeSecondsText(seconds float64) string {
 	return s
 }
 func makeClockError(hour, minute int64, seconds float64) error {
-	return failure("22008", fmt.Sprintf("time field value out of range: %d:%02d:%s", hour, minute, makeSecondsText(seconds)))
+	return sqlstate.New("22008", fmt.Sprintf("time field value out of range: %d:%02d:%s", hour, minute, makeSecondsText(seconds)))
 }
 func makeTimestampRange(year, month, day, hour, minute int64, seconds float64) error {
-	return failure("22008", fmt.Sprintf("timestamp out of range: %d-%02d-%02d %d:%02d:%s", year, month, day, hour, minute, makeSecondsText(seconds)))
+	return sqlstate.New("22008", fmt.Sprintf("timestamp out of range: %d-%02d-%02d %d:%02d:%s", year, month, day, hour, minute, makeSecondsText(seconds)))
 }
 
 func makeInterval(result *Descriptor, ints [6]int64, seconds float64) (Value, error) {
 	months := ints[0] * 12
 	days := ints[2] * 7
-	invalid := func() (Value, error) { return Value{}, failure("22008", "interval out of range") }
+	invalid := func() (Value, error) { return Value{}, sqlstate.New("22008", "interval out of range") }
 	if months < math.MinInt32 || months > math.MaxInt32 || days < math.MinInt32 || days > math.MaxInt32 {
 		return invalid()
 	}
@@ -199,7 +199,7 @@ func makeInterval(result *Descriptor, ints [6]int64, seconds float64) (Value, er
 	}
 	scaled := seconds * 1000000
 	if math.IsInf(scaled, 0) {
-		return Value{}, failure("22003", "value out of range: overflow")
+		return Value{}, sqlstate.New("22003", "value out of range: overflow")
 	}
 	rounded := math.RoundToEven(scaled)
 	// float64(MaxInt64) equals +2^63: exclude that value BEFORE conversion.
@@ -219,7 +219,7 @@ func makeInterval(result *Descriptor, ints [6]int64, seconds float64) (Value, er
 
 func makeZone(name string, env InputEnvironment) (zoneSpecification, error) {
 	if len(name) > 0 && name[0] >= '0' && name[0] <= '9' {
-		err := failure("22023", fmt.Sprintf("invalid input syntax for type numeric time zone: \"%s\"", name)).(*sqlstate.Error)
+		err := sqlstate.New("22023", fmt.Sprintf("invalid input syntax for type numeric time zone: \"%s\"", name))
 		err.Hint = "Numeric time zones must have \"-\" or \"+\" as first character."
 		return zoneSpecification{}, err
 	}
@@ -229,7 +229,7 @@ func makeZone(name string, env InputEnvironment) (zoneSpecification, error) {
 			return zoneSpecification{east: numericZoneEast(name), fixed: true}, nil
 		}
 		if status == timestampZoneOverflow {
-			return zoneSpecification{}, failure("22023", fmt.Sprintf("numeric time zone \"%s\" out of range", name))
+			return zoneSpecification{}, sqlstate.New("22023", fmt.Sprintf("numeric time zone \"%s\" out of range", name))
 		}
 		// Malformed signed names can still be resolved by the existing zone provider.
 	}

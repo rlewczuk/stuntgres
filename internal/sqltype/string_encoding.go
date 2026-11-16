@@ -24,16 +24,16 @@ func (p StringPlan) evaluateEncoding(ctx context.Context, texts [4]string, value
 			return Value{}, err
 		}
 		if n < 0 {
-			return Value{}, failure("22023", "character number must be positive")
+			return Value{}, sqlstate.New("22023", "character number must be positive")
 		}
 		if n == 0 {
-			return Value{}, failure("54000", "null character not permitted")
+			return Value{}, sqlstate.New("54000", "null character not permitted")
 		}
 		if n > utf8.MaxRune {
-			return Value{}, failure("54000", fmt.Sprintf("requested character too large for encoding: %d", n))
+			return Value{}, sqlstate.New("54000", fmt.Sprintf("requested character too large for encoding: %d", n))
 		}
 		if n >= 0xD800 && n <= 0xDFFF {
-			return Value{}, failure("54000", fmt.Sprintf("requested character not valid for encoding: %d", n))
+			return Value{}, sqlstate.New("54000", fmt.Sprintf("requested character not valid for encoding: %d", n))
 		}
 		return String(p.result.Type, string(rune(n))), nil
 	case "unicode_assigned":
@@ -58,12 +58,12 @@ func (p StringPlan) evaluateEncoding(ctx context.Context, texts [4]string, value
 					return Value{}, err
 				}
 				if encoding < 0 || encoding >= int64(pgencoding18.Count) {
-					return Value{}, failure("42704", fmt.Sprintf("%d is not a valid encoding code", encoding))
+					return Value{}, sqlstate.New("42704", fmt.Sprintf("%d is not a valid encoding code", encoding))
 				}
 			} else {
 				encoding = int64(pgencoding18.ID(texts[1]))
 				if encoding < 0 {
-					return Value{}, failure("42704", texts[1]+" is not a valid encoding name")
+					return Value{}, sqlstate.New("42704", texts[1]+" is not a valid encoding name")
 				}
 			}
 		}
@@ -102,7 +102,7 @@ func stringToASCII(ctx context.Context, source string, encoding int) (string, er
 	case 29:
 		table, start = asciiWin1250, 128
 	default:
-		return "", failure("0A000", "encoding conversion from "+pgencoding18.Name(encoding)+" to ASCII not supported")
+		return "", sqlstate.New("0A000", "encoding conversion from "+pgencoding18.Name(encoding)+" to ASCII not supported")
 	}
 	var out strings.Builder
 	changed := false
@@ -159,7 +159,7 @@ func stringUnistr(ctx context.Context, source string) (string, error) {
 		}
 		if source[i] != '\\' {
 			if high != 0 {
-				return "", failure("42601", "invalid Unicode surrogate pair")
+				return "", sqlstate.New("42601", "invalid Unicode surrogate pair")
 			}
 			i++
 			continue
@@ -200,18 +200,18 @@ func stringUnistr(ctx context.Context, source string) (string, error) {
 				code = code<<4 | uint32(nibble)
 			}
 			if code == 0 || code > utf8.MaxRune {
-				return "", failure("22023", fmt.Sprintf("invalid Unicode code point: %04X", code))
+				return "", sqlstate.New("22023", fmt.Sprintf("invalid Unicode code point: %04X", code))
 			}
 		}
 		// Syntax and scalar-range diagnostics precede pending-pair diagnostics.
 		if high != 0 {
 			if slash || code < 0xDC00 || code > 0xDFFF {
-				return "", failure("42601", "invalid Unicode surrogate pair")
+				return "", sqlstate.New("42601", "invalid Unicode surrogate pair")
 			}
 			code = 0x10000 + (high-0xD800)*0x400 + (code - 0xDC00)
 			high = 0
 		} else if !slash && code >= 0xDC00 && code <= 0xDFFF {
-			return "", failure("42601", "invalid Unicode surrogate pair")
+			return "", sqlstate.New("42601", "invalid Unicode surrogate pair")
 		}
 		if !changed {
 			out.Grow(len(source))
@@ -228,7 +228,7 @@ func stringUnistr(ctx context.Context, source string) (string, error) {
 		i, copied = end, end
 	}
 	if high != 0 {
-		return "", failure("42601", "invalid Unicode surrogate pair")
+		return "", sqlstate.New("42601", "invalid Unicode surrogate pair")
 	}
 	if err := ctx.Err(); err != nil {
 		return "", err

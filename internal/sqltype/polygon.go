@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"math"
 	"strings"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // The slice is privately owned at input and is never modified or exposed.
@@ -29,7 +31,7 @@ func (v Value) samePolygon(other Value) bool {
 
 func (d *Descriptor) polygonInput(ctx context.Context, text string) (Value, error) {
 	invalid := func() error {
-		return failure("22P02", fmt.Sprintf("invalid input syntax for type polygon: \"%s\"", text))
+		return sqlstate.New("22P02", fmt.Sprintf("invalid input syntax for type polygon: \"%s\"", text))
 	}
 	// Released pair_count precedes float conversion, including range failures.
 	commas := 0

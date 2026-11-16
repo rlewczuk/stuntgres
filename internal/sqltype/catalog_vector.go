@@ -6,6 +6,8 @@ import (
 	"math"
 	"slices"
 	"strconv"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // IsCatalogVector identifies the two builtin, array-compatible catalog vectors.
@@ -149,9 +151,9 @@ func (d *Descriptor) catalogVectorInput(ctx context.Context, text string) (Value
 
 func vectorInputError(code, name, suffix string) error {
 	if code == "22003" {
-		return failure(code, fmt.Sprintf("value \"%s\" is out of range for type %s", suffix, name))
+		return sqlstate.New(code, fmt.Sprintf("value \"%s\" is out of range for type %s", suffix, name))
 	}
-	return failure(code, fmt.Sprintf("invalid input syntax for type %s: \"%s\"", name, suffix))
+	return sqlstate.New(code, fmt.Sprintf("invalid input syntax for type %s: \"%s\"", name, suffix))
 }
 
 func (d *Descriptor) catalogVectorOutput(ctx context.Context, v Value) (string, error) {

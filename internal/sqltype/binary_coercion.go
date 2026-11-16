@@ -3,6 +3,8 @@ package sqltype
 import (
 	"context"
 	"fmt"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type binaryCoercionMethod uint8
@@ -80,11 +82,11 @@ func PlanDeclaredBinaryCoercion(source, target Usage) (CoercionPlan, error) {
 }
 
 func binaryRepresentationUnsupported() error {
-	return failure("0A000", "binary cast representation is not supported")
+	return sqlstate.New("0A000", "binary cast representation is not supported")
 }
 
 func binaryValueUnsupported() error {
-	return failure("0A000", "binary cast value is not representable in embedded mode")
+	return sqlstate.New("0A000", "binary cast value is not representable in embedded mode")
 }
 
 // Apply checks exact captured source ownership even for NULL. No caller can use

@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"strings"
+
+	"stuntgres/internal/sqlstate"
 )
 
 // JSONObjectAggregatePlan captures only immutable key/value/result generations.
@@ -77,9 +79,9 @@ func (p JSONObjectAggregatePlan) Advance(ctx context.Context, s *JSONObjectAggre
 	}
 	if key.null {
 		if p.result.Type.ID() == JSONB {
-			s.failure = failure("22023", "field name must not be null")
+			s.failure = sqlstate.New("22023", "field name must not be null")
 		} else {
-			s.failure = failure("22004", "null value not allowed for object key")
+			s.failure = sqlstate.New("22004", "null value not allowed for object key")
 		}
 		return s.failure
 	}
@@ -99,7 +101,7 @@ func (p JSONObjectAggregatePlan) Advance(ctx context.Context, s *JSONObjectAggre
 			if err := writeJSONBString(ctx, &quoted, text); err != nil {
 				s.failure = err
 			} else {
-				s.failure = failure("22030", "duplicate JSON object key value: "+quoted.String())
+				s.failure = sqlstate.New("22030", "duplicate JSON object key value: "+quoted.String())
 			}
 			return s.failure
 		}

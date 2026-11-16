@@ -30,7 +30,7 @@ func StringIntegerArgument(name string, index int) bool {
 func stringPadSize(width, count int64) error {
 	const maxPayload = int64(0x3fffffff - 4)
 	if width > 0 && count > maxPayload/width {
-		return failure("54000", "requested length too large")
+		return sqlstate.New("54000", "requested length too large")
 	}
 	return nil
 }

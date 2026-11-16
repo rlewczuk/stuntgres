@@ -5,6 +5,8 @@ import (
 	"fmt"
 
 	"stuntgres/internal/workadmission"
+
+	"stuntgres/internal/sqlstate"
 )
 
 type jsonScanMode uint8
@@ -49,7 +51,7 @@ func (s *jsonScanResult) checkRoot() error {
 			if s.root == '{' {
 				kind = "an object"
 			}
-			return failure("22023", "cannot call "+s.recordName+" on "+kind)
+			return sqlstate.New("22023", "cannot call "+s.recordName+" on "+kind)
 		}
 		if s.root == '{' {
 			return nil
@@ -58,7 +60,7 @@ func (s *jsonScanResult) checkRoot() error {
 		if s.root == '[' {
 			kind = "an array"
 		}
-		return failure("22023", "cannot call populate_composite on "+kind)
+		return sqlstate.New("22023", "cannot call populate_composite on "+kind)
 	}
 	if s.extract != nil || s.classify {
 		return nil
@@ -74,21 +76,21 @@ func (s *jsonScanResult) checkRoot() error {
 		if s.root == '{' {
 			kind = "non-array"
 		}
-		return failure("22023", "cannot call "+name+" on a "+kind)
+		return sqlstate.New("22023", "cannot call "+name+" on a "+kind)
 	}
 	if s.root == '{' {
 		return nil
 	}
 	if s.mode != jsonScanKeys {
 		if s.root == '[' {
-			return failure("22023", "cannot deconstruct an array as an object")
+			return sqlstate.New("22023", "cannot deconstruct an array as an object")
 		}
-		return failure("22023", "cannot deconstruct a scalar")
+		return sqlstate.New("22023", "cannot deconstruct a scalar")
 	}
 	if s.root == '[' {
-		return failure("22023", "cannot call json_object_keys on an array")
+		return sqlstate.New("22023", "cannot call json_object_keys on an array")
 	}
-	return failure("22023", "cannot call json_object_keys on a scalar")
+	return sqlstate.New("22023", "cannot call json_object_keys on a scalar")
 }
 
 func jsonTokenKind(kind byte) string {
@@ -212,7 +214,7 @@ func (p JSONKeysPlan) Open(ctx context.Context, value Value) (JSONKeyCursor, err
 			if value.jsonb.root.kind == jsonbArray {
 				message = "cannot call jsonb_object_keys on an array"
 			}
-			return JSONKeyCursor{}, failure("22023", message)
+			return JSONKeyCursor{}, sqlstate.New("22023", message)
 		}
 		cursor.payload = value.jsonb
 	}

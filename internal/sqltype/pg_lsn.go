@@ -1,6 +1,10 @@
 package sqltype
 
-import "fmt"
+import (
+	"fmt"
+
+	"stuntgres/internal/sqlstate"
+)
 
 // PGLSNValue stores unsigned WAL positions inline, preserving all 64 bits.
 func PGLSNValue(d *Descriptor, n uint64) (Value, error) {
@@ -45,7 +49,7 @@ func (d *Descriptor) pgLSNInput(text string) (Value, error) {
 		words[word] = words[word]<<4 | uint32(digit)
 	}
 	if !valid || word != 1 || digits == 0 {
-		return Value{}, failure("22P02", "invalid input syntax for type pg_lsn: \""+text+"\"")
+		return Value{}, sqlstate.New("22P02", "invalid input syntax for type pg_lsn: \""+text+"\"")
 	}
 	return PGLSNValue(d, uint64(words[0])<<32|uint64(words[1]))
 }
