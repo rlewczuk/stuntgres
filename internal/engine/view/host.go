@@ -1,9 +1,6 @@
 package view
 
 import (
-	"context"
-
-	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ddl"
@@ -20,13 +17,10 @@ import (
 // manager and never reads a catalog stage.
 type Host interface {
 	ddl.Allocator
+	ddl.OperationContext
+	ddl.AuthorityAccess
+	ddl.RelationResolver
 
-	Context() context.Context
-	// AccessView returns the catalog, roles, state and owner of auth.
-	AccessView(ddl.Authority) access.View
-	// ResolveRelation resolves a relation name, missing ones included in the
-	// error.
-	ResolveRelation(auth ddl.Authority, name parser.ObjectName) (ids.ObjectRef, error)
 	// TemporaryOwner is the session whose temporary objects auth may read
 	// when a definition is frozen; zero without a session.
 	TemporaryOwner(auth ddl.Authority) ids.SessionToken
@@ -53,9 +47,10 @@ type Host interface {
 // SQL consumers does not require unrelated rule, policy or trigger binders.
 type CreateHost interface {
 	ddl.Host
+	ddl.RowTypeStaging
+	ddl.ArrayDisplacement
+
 	TemporaryOwner(ddl.Authority) ids.SessionToken
-	StageRowType(*catalog.Relation) error
-	DisplaceAssociatedArray(ids.ObjectAddress, string) (bool, error)
 	// ReownDisplacedTypes reowns the type generations a displacement renamed;
 	// it does nothing when the stage renamed no names.
 	ReownDisplacedTypes() error

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/session"
@@ -94,8 +95,9 @@ func UsingIndexCatalogDuplicate(parent *catalog.Relation, name string) error {
 // and the statement's notices. Neither needs Engine.mu, and attaching takes
 // none.
 type UsingIndexStage interface {
+	ddl.Notices
+
 	DescriptorStage() DescriptorStage
-	EmitNotice(session.NoticeLevel, sqlstate.Error)
 }
 
 // StageUsingIndex attaches a prepared USING INDEX to parent: it emits the

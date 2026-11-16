@@ -7,7 +7,6 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ddl"
-	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
 )
 
@@ -16,16 +15,11 @@ import (
 // OWNER checks. Every method runs with Engine.mu held, never reads a catalog
 // stage and never runs a provider callback.
 type Host interface {
-	Context() context.Context
-	// AccessView returns the catalog, roles, state and owner of auth.
-	AccessView(ddl.Authority) access.View
-	// SearchNamespaces returns the namespaces a name of class searches, in
-	// order (see ddl.Host).
-	SearchNamespaces(auth ddl.Authority, name parser.ObjectName, class ids.OID) ([]ids.ObjectAddress, error)
+	ddl.OperationContext
+	ddl.AuthorityAccess
+	ddl.NamespaceSearch
+	ddl.RelationResolver
 
-	// ResolveRelation resolves a relation named by GRANT, missing ones
-	// included in the error.
-	ResolveRelation(auth ddl.Authority, name parser.ObjectName) (ids.ObjectRef, error)
 	// ArgumentTypes captures regtype input once for auth and returns the
 	// resolver of routine argument types it binds to the operation.
 	ArgumentTypes(auth ddl.Authority) (func(context.Context, parser.TypeName) (uint32, error), error)
@@ -46,11 +40,9 @@ type Host interface {
 // removal and the stage as an OwnedCleanupStage.
 type StageHost interface {
 	ddl.Host
+	ddl.ObservedDependencies
+	ddl.DropRootSelector
 
-	// AddDomainBase records d among the stage's observed dependencies.
-	AddDomainBase(d catalog.Descriptor)
-	// SelectDropRoot validates a DROP OWNED root without retiring it.
-	SelectDropRoot(ref ids.ObjectRef, namespace bool) error
 	// OwnerStage is the statement's stage.
 	OwnerStage() OwnedCleanupStage
 }

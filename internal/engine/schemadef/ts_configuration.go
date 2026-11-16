@@ -14,10 +14,11 @@ import (
 
 type ConfigurationHost interface {
 	ddl.Host
+	ddl.ObservedDependencies
+
 	// SearchConfigurationNamespaces resolves every existing configuration DDL
 	// operand with current caller authority and semantic utility diagnostics.
 	SearchConfigurationNamespaces(ddl.Authority, parser.ObjectName, ids.OID) ([]ids.ObjectAddress, error)
-	AddDomainBase(catalog.Descriptor)
 }
 
 func configurationError(code, message string) error {

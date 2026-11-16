@@ -15,10 +15,8 @@ import (
 // ClusterStage is the existing statement-private catalog candidate. No descriptor
 // returned by StageRead is mutated; all replacements publish with the statement.
 type ClusterStage interface {
-	StageRead() catalog.Read
-	StageBase() catalog.Read
-	Stage() ddl.Stage
-	AddDomainBase(catalog.Descriptor)
+	ddl.StageAccess
+	ddl.ObservedDependencies
 }
 
 // ClusterActionsOnly bypasses inheritance shape planning for root-only metadata.

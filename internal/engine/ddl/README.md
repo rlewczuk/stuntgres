@@ -16,6 +16,7 @@ and never owns an Engine, statement scope, mutex or publication.
 - `Host` supplies captured views, namespace/name/type/routine resolution, stage
   access and diagnostics. Feature hosts embed it and declare only additional
   family capabilities, not another authority protocol.
+- `capability.go` declares the capabilities: narrow groups of Host methods that more than one decision package needs (`AuthorityAccess`, `StageAccess`, `ObservedDependencies`, `RelationResolver` and eleven more). `Host` embeds five of them; a narrower Host embeds only the ones its package calls.
 - Shared helpers pair checks with the authority's own environment, retain actual
   object references, and attach command annotations without granting publication
   authority.

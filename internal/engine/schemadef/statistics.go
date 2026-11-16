@@ -15,10 +15,11 @@ import (
 
 type StatisticsHost interface {
 	ddl.Host
+	ddl.ObservedDependencies
+	ddl.RelationResolver
+
 	StatisticsCreationNamespace(ddl.Authority, parser.ObjectName) (ids.ObjectRef, ddl.Authority, error)
 	StatisticsSchemaNamespace(ddl.Authority, parser.ObjectName) (ids.ObjectRef, ddl.Authority, error)
-	ResolveRelation(ddl.Authority, parser.ObjectName) (ids.ObjectRef, error)
-	AddDomainBase(catalog.Descriptor)
 	BindStatisticsExpression(ddl.Authority, *catalog.Relation, parser.Expr, sqltype.InputEnvironment) (catalog.StatisticsExpression, error)
 	SameStatisticsExpression(catalog.StatisticsExpression, catalog.StatisticsExpression) bool
 }

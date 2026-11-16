@@ -1,7 +1,6 @@
 package table
 
 import (
-	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ddl"
@@ -28,15 +27,12 @@ type Host interface {
 	ddl.TypeStaging
 	Resolver
 	RestoreResolver
+	ddl.RowTypeStaging
+	ddl.ColumnTypeResolver
+	ddl.TemporaryStaging
+
 	// DefaultTableAccessMethod is the command's captured current setting.
 	DefaultTableAccessMethod() string
-
-	// StageRowType stages the composite row type of relation.
-	StageRowType(relation *catalog.Relation) error
-	// ResolveType resolves a column type name with the operation's authority.
-	ResolveType(raw parser.TypeName) (sqltype.Usage, error)
-	// ResolveColumnCollation applies a COLLATE clause to a column type.
-	ResolveColumnCollation(u sqltype.Usage, raw *parser.ObjectName) (sqltype.Usage, error)
 
 	// TableStage is the stage's table slot, allocated on first use.
 	TableStage() *Stage
@@ -50,11 +46,6 @@ type Host interface {
 	// StageChanged reports whether the stage holds any descriptor, removal
 	// or vacated name.
 	StageChanged() bool
-
-	// StagedTemporary returns auth seeing namespace as its session's
-	// temporary namespace before publication, when namespace is the
-	// session's own non-TOAST temporary namespace; otherwise auth unchanged.
-	StagedTemporary(auth ddl.Authority, namespace *catalog.Namespace) ddl.Authority
 
 	// DescribeCreateTable analyzes s.
 	DescribeCreateTable(auth ddl.Authority, s *parser.CreateTable, input sqltype.InputEnvironment) (analyze.Binding, error)
@@ -80,7 +71,8 @@ type Host interface {
 // reads no stage, so DROP TABLE resolves its targets before it begins one.
 // Its methods run with Engine.mu held and never wait.
 type Resolver interface {
-	AccessView(auth ddl.Authority) access.View
+	ddl.AuthorityAccess
+
 	ResolveReference(auth ddl.Authority, name parser.ObjectName) (ids.ObjectRef, error)
 }
 

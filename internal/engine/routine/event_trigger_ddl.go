@@ -16,7 +16,7 @@ import (
 
 type EventTriggerHost interface {
 	ddl.Host
-	AddDomainBase(catalog.Descriptor)
+	ddl.ObservedDependencies
 }
 
 func StageEventTrigger(h EventTriggerHost, auth ddl.Authority, statement parser.Statement) error {

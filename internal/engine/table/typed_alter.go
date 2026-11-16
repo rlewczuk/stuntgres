@@ -5,7 +5,6 @@ import (
 	"iter"
 	"slices"
 
-	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ddl"
@@ -20,10 +19,8 @@ import (
 // authority's view and the type name lookup. Its methods run with Engine.mu
 // held and never wait.
 type TypedResolver interface {
-	AccessView(auth ddl.Authority) access.View
-	// NamedType resolves an OF type name. OF names are catalog object
-	// names, not SQL declaration aliases.
-	NamedType(auth ddl.Authority, name parser.ObjectName) (*catalog.Type, error)
+	ddl.AuthorityAccess
+	ddl.NamedTypeResolver
 }
 
 // ResolveTypedSource resolves an OF type name and the standalone composite

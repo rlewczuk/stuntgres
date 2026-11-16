@@ -1,7 +1,6 @@
 package index
 
 import (
-	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
@@ -17,10 +16,9 @@ import (
 // pass a host without one. Every method runs with Engine.mu held and never
 // waits.
 type KeyHost interface {
-	// AccessView returns the catalog, roles, state and owner of auth.
-	AccessView(auth ddl.Authority) access.View
-	// SearchNamespaces returns the namespaces a name of class searches.
-	SearchNamespaces(auth ddl.Authority, name parser.ObjectName, class ids.OID) ([]ids.ObjectAddress, error)
+	ddl.AuthorityAccess
+	ddl.NamespaceSearch
+
 	// LookupCollation resolves a COLLATE name with the operation's authority,
 	// not the statement's: 42704 when it does not exist, 0A000 when it is
 	// unsupported.
@@ -39,25 +37,16 @@ type KeyHost interface {
 type Host interface {
 	ddl.Host
 	KeyHost
+	ddl.ObservedDependencies
+	ddl.RelationDiagnostics
+	ddl.RestoreDestination
 
 	// InitializeIndexMethod invokes the selected genuine handler's static
 	// factory and returns the operation authority consumed by this DDL owner.
 	// Like the other host methods it never releases or reacquires Engine.mu.
 	InitializeIndexMethod(auth ddl.Authority, method *catalog.AccessMethod) (catalog.IndexMethod, error)
-
-	// AddDomainBase records d among the stage's observed dependencies, so a
-	// concurrent change to it rejects the publication.
-	AddDomainBase(d catalog.Descriptor)
 	// RemoveInternalObject stages a rebuild's PERFORM_DELETION_INTERNAL operation.
 	RemoveInternalObject(ref ids.ObjectRef, namespace bool) error
-	// TrustedRestoreDestination reports whether the statement restores into
-	// a trusted table destination, and fails when that Restore lacks its
-	// bootstrap superuser authority ("invalid trusted restore <what>
-	// authority").
-	TrustedRestoreDestination(auth ddl.Authority, what string) (bool, error)
-	// RelationDiagnostic returns the kind and name a relation has in
-	// diagnostics.
-	RelationDiagnostic(auth ddl.Authority, relation *catalog.Relation) (kind, name string)
 
 	// IndexStage is the stage's index slot, allocated on first use.
 	IndexStage() *Stage

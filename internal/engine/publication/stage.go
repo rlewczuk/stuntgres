@@ -16,9 +16,10 @@ import (
 
 type Host interface {
 	ddl.Host
+	ddl.ObservedDependencies
+	ddl.RelationResolver
+
 	RemoveObject(ids.ObjectRef, bool) error
-	AddDomainBase(catalog.Descriptor)
-	ResolveRelation(ddl.Authority, parser.ObjectName) (ids.ObjectRef, error)
 	PublicationSchema(ddl.Authority, parser.PublicationMember) (*catalog.Namespace, error)
 	BindPublicationFilter(ddl.Authority, *catalog.Relation, parser.Expr, sqltype.InputEnvironment) (catalog.PolicyPayload, []ids.ObjectAddress, error)
 	PublicationWALLevel() string

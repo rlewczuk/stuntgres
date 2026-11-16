@@ -1,8 +1,6 @@
 package extension
 
 import (
-	"context"
-
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
@@ -14,8 +12,8 @@ import (
 // engine's catalog mutex held and never takes or releases it.
 type Host interface {
 	ddl.Allocator
+	ddl.OperationContext
 
-	Context() context.Context
 	// Notice emits a NOTICE-level message to the statement's session.
 	Notice(sqlstate.Error)
 	// CreationPath is the explicit search path; its first entry is the
