@@ -15,22 +15,32 @@ import (
 func ExecutePolicy(e *core.Engine, scope *core.StatementScope, stmt parser.Statement, count int) (core.Result, error) {
 	op := scope.Op
 	e.Mu.Lock()
-	fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }
+	auth, change, err := planPolicyLocked(e, scope, stmt, count, op)
+	if err != nil {
+		e.Mu.Unlock()
+		return core.Result{}, err
+	}
+	return publishRelationChangeAndUnlock(e, scope, auth, change)
+}
+
+// planPolicyLocked is the lock window of ExecutePolicy.
+// Engine.Mu is held on entry and on every return.
+func planPolicyLocked(e *core.Engine, scope *core.StatementScope, stmt parser.Statement, count int, op *session.Operation) (core.AuthorizationView, view.RelationChange, error) {
 	if count != 0 {
-		return fail(fmt.Errorf("stuntgres: got %d arguments, want 0", count))
+		return core.AuthorizationView{}, view.RelationChange{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
 	auth, err := e.StatementAuthorizationLocked(op, stmt)
 	if err != nil {
-		return fail(err)
+		return core.AuthorizationView{}, view.RelationChange{}, err
 	}
 	if err = view.PolicyPreflight(op, auth.View, stmt, false); err != nil {
-		return fail(err)
+		return core.AuthorizationView{}, view.RelationChange{}, err
 	}
 	change, err := view.PlanPolicy(newViewHost(e, op, nil), auth, stmt, scope.LockedRef, scope.Input)
 	if err != nil {
-		return fail(err)
+		return core.AuthorizationView{}, view.RelationChange{}, err
 	}
-	return publishRelationChangeAndUnlock(e, scope, auth, change)
+	return auth, change, nil
 }
 
 // Engine.mu is held on entry and released on every return. Even a missing-object

@@ -23,14 +23,24 @@ func ExecuteTrigger(e *core.Engine, scope *core.StatementScope, stmt parser.Stat
 		}
 	}
 	e.Mu.Lock()
-	fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }
+	auth, change, err := planTriggerLocked(e, scope, stmt)
+	if err != nil {
+		e.Mu.Unlock()
+		return core.Result{}, err
+	}
+	return publishRelationChangeAndUnlock(e, scope, auth, change)
+}
+
+// planTriggerLocked is the lock window of ExecuteTrigger.
+// Engine.Mu is held on entry and on every return.
+func planTriggerLocked(e *core.Engine, scope *core.StatementScope, stmt parser.Statement) (core.AuthorizationView, view.RelationChange, error) {
 	auth, err := e.StatementAuthorizationLocked(scope.Op, stmt)
 	if err != nil {
-		return fail(err)
+		return core.AuthorizationView{}, view.RelationChange{}, err
 	}
 	change, err := view.PlanTrigger(newViewHost(e, scope.Op, nil), auth, stmt, scope.LockedRef, scope.Input)
 	if err != nil {
-		return fail(err)
+		return core.AuthorizationView{}, view.RelationChange{}, err
 	}
-	return publishRelationChangeAndUnlock(e, scope, auth, change)
+	return auth, change, nil
 }

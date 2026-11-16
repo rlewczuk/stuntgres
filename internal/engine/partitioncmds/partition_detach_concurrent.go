@@ -150,31 +150,11 @@ func detachPhaseAuthorityLocked(e *core.Engine, s *core.StatementScope, raw *par
 
 func publishDetachPhase(e *core.Engine, s *core.StatementScope, raw *parser.AlterTableDetachPartition, childRef ids.ObjectRef, pending, transactional bool) error {
 	e.Mu.Lock()
-	auth, parent, child, err := detachPhaseAuthorityLocked(e, s, raw, childRef, !pending && !transactional)
-	if err == nil {
-		if pending {
-			err = partition.DetachMembership(parent, child)
-		} else {
-			err = partition.RequirePending(parent, child)
-		}
-	}
-	if err == nil && pending {
-		if parent.Partition.DefaultChild != (ids.ObjectAddress{}) {
-			err = sqlstate.New("55000", "cannot detach partitions concurrently when a default partition exists")
-		} else if other := partition.PendingChild(auth.Catalog, parent); other != nil {
-			err = partition.ConcurrentPendingError(auth.Catalog, parent, other)
-		}
-	}
+	auth, parent, child, stage, err := stageDetachPhaseLocked(e, s, raw, childRef, pending, transactional)
+	e.Mu.Unlock()
 	if err != nil {
-		e.Mu.Unlock()
 		return err
 	}
-	stage := e.BeginAuthorizedCatalogStage(auth, s.Op.Session)
-	stage.Indexes().Output = s.Output
-	for a := range s.PartitionRelations {
-		stage.DomainBases = append(stage.DomainBases, auth.Catalog.Get(a))
-	}
-	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)
 	if pending {
 		child, err = stageDetachBound(e, s, auth, stage, parent, child)
@@ -205,17 +185,42 @@ func publishDetachPhase(e *core.Engine, s *core.StatementScope, raw *parser.Alte
 	return err
 }
 
+// stageDetachPhaseLocked is the lock window of publishDetachPhase.
+// Engine.Mu is held on entry and on every return.
+func stageDetachPhaseLocked(e *core.Engine, s *core.StatementScope, raw *parser.AlterTableDetachPartition, childRef ids.ObjectRef, pending bool, transactional bool) (core.AuthorizationView, *catalog.Relation, *catalog.Relation, *core.CatalogStage, error) {
+	auth, parent, child, err := detachPhaseAuthorityLocked(e, s, raw, childRef, !pending && !transactional)
+	if err == nil {
+		if pending {
+			err = partition.DetachMembership(parent, child)
+		} else {
+			err = partition.RequirePending(parent, child)
+		}
+	}
+	if err == nil && pending {
+		if parent.Partition.DefaultChild != (ids.ObjectAddress{}) {
+			err = sqlstate.New("55000", "cannot detach partitions concurrently when a default partition exists")
+		} else if other := partition.PendingChild(auth.Catalog, parent); other != nil {
+			err = partition.ConcurrentPendingError(auth.Catalog, parent, other)
+		}
+	}
+	if err != nil {
+		return core.AuthorizationView{}, nil, nil, nil, err
+	}
+	stage := e.BeginAuthorizedCatalogStage(auth, s.Op.Session)
+	stage.Indexes().Output = s.Output
+	for a := range s.PartitionRelations {
+		stage.DomainBases = append(stage.DomainBases, auth.Catalog.Get(a))
+	}
+	return auth, parent, child, stage, nil
+}
+
 func waitDetachSnapshots(e *core.Engine, s *core.StatementScope) error {
 	e.Mu.Lock()
-	xmin, err := e.VisibilitySnapshotLocked(s.TxRef, false)
+	xmin, cohort, err := detachSnapshotCohortLocked(e, s)
+	e.Mu.Unlock()
 	if err != nil {
-		e.Mu.Unlock()
 		return err
 	}
-	// FINALIZE is transactional: its owner's stable snapshot must stay advertised
-	// until normal transaction retirement. OlderSnapshotsLocked excludes self.
-	cohort := e.Visibility.OlderSnapshotsLocked(s.TxRef, xmin)
-	e.Mu.Unlock()
 	for _, ref := range cohort {
 		e.Mu.Lock()
 		eligible := e.Visibility.SnapshotOlderLocked(ref, xmin)
@@ -229,4 +234,17 @@ func waitDetachSnapshots(e *core.Engine, s *core.StatementScope) error {
 		}
 	}
 	return nil
+}
+
+// detachSnapshotCohortLocked is the lock window of waitDetachSnapshots.
+// Engine.Mu is held on entry and on every return.
+func detachSnapshotCohortLocked(e *core.Engine, s *core.StatementScope) (uint64, []ids.TxRef, error) {
+	xmin, err := e.VisibilitySnapshotLocked(s.TxRef, false)
+	if err != nil {
+		return 0, nil, err
+	}
+	// FINALIZE is transactional: its owner's stable snapshot must stay advertised
+	// until normal transaction retirement. OlderSnapshotsLocked excludes self.
+	cohort := e.Visibility.OlderSnapshotsLocked(s.TxRef, xmin)
+	return xmin, cohort, nil
 }
