@@ -94,6 +94,7 @@ func (e HstoreComparisonExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	return sqltype.Boolean(e.Usage.Type, truth), nil
 }
 func (e HstoreComparisonExpr) Children() []expr.Expr { return e.Args }
+func (HstoreComparisonExpr) LooksLikeFunction() bool { return false }
 func (e HstoreComparisonExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	e.Info = info
 	e.Args = append([]expr.Expr(nil), children...)

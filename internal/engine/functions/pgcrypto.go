@@ -207,6 +207,7 @@ func (e Pgcrypto) Reconstruct(info expr.Info, args []expr.Expr) (Pgcrypto, error
 var _ expr.Composite = Pgcrypto{}
 
 func (e Pgcrypto) Children() []expr.Expr { return e.Args }
+func (Pgcrypto) LooksLikeFunction() bool { return false }
 func (e Pgcrypto) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("Pgcrypto", children, len(e.Args)); err != nil {
 		return nil, err

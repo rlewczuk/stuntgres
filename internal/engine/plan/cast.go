@@ -47,6 +47,7 @@ func (n DatumCastExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	return result, nil
 }
 func (n DatumCastExpr) Children() []expr.Expr { return []expr.Expr{n.Child} }
+func (DatumCastExpr) LooksLikeFunction() bool { return false }
 func (n DatumCastExpr) Rebuild(info expr.Info, args []expr.Expr) (expr.Expr, error) {
 	if n.Method != "b" && n.Method != "i" {
 		return nil, fmt.Errorf("invalid cast method")

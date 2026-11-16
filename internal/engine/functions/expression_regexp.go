@@ -225,6 +225,8 @@ func (e RegexpSet) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, err
 	return RegexpSet{call}, nil
 }
 
+func (RegexpSet) LooksLikeFunction() bool { return false }
+
 func (call RegexpCall) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 
 func (e RegexpSet) PlanningFold() expr.Fold { return expr.FoldNever }

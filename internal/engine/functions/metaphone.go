@@ -69,6 +69,7 @@ func (e Metaphone) Reconstruct(info expr.Info, args []expr.Expr) (Metaphone, err
 var _ expr.Composite = Metaphone{}
 
 func (e Metaphone) Children() []expr.Expr { return e.Args }
+func (Metaphone) LooksLikeFunction() bool { return false }
 func (e Metaphone) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("Metaphone", children, len(e.Args)); err != nil {
 		return nil, err

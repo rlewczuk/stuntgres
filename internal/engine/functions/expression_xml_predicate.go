@@ -36,6 +36,7 @@ func (e XMLDocumentPredicate) Eval(c expr.Context) (sqltype.Value, error) {
 	return sqltype.Boolean(e.Usage.Type, ok), nil
 }
 func (e XMLDocumentPredicate) Children() []expr.Expr { return []expr.Expr{e.Child} }
+func (XMLDocumentPredicate) LooksLikeFunction() bool { return false }
 func (e XMLDocumentPredicate) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := e.ValidateStoredProvider(); err != nil {
 		return nil, err

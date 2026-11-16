@@ -170,6 +170,7 @@ func (e sqlJSONDocument) Eval(c expr.Context) (sqltype.Value, error) {
 	return e.Plan.Apply(ctx, value, c.FunctionInput(), c.FunctionOutput())
 }
 func (e sqlJSONDocument) Children() []expr.Expr { return []expr.Expr{e.Child} }
+func (sqlJSONDocument) LooksLikeFunction() bool { return false }
 func (e sqlJSONDocument) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if len(children) != 1 {
 		return nil, fmt.Errorf("invalid SQL/JSON document children")

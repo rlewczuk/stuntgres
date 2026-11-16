@@ -59,6 +59,7 @@ func (e GinEnumCompareExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	return sqltype.Integer(e.Usage.Type, int64(sign))
 }
 func (e GinEnumCompareExpr) Children() []expr.Expr { return e.Args[:] }
+func (GinEnumCompareExpr) LooksLikeFunction() bool { return false }
 func (e GinEnumCompareExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if len(children) != 2 || children[0] == nil || children[1] == nil {
 		return nil, fmt.Errorf("stuntgres: invalid enum comparator children")

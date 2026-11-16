@@ -156,6 +156,7 @@ func (e Cube) Validate() error {
 }
 
 func (e Cube) Children() []expr.Expr { return e.Args }
+func (Cube) LooksLikeFunction() bool { return false }
 func (e Cube) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("Cube", children, len(e.Args)); err != nil {
 		return nil, err

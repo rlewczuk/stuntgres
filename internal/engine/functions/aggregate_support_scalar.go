@@ -60,6 +60,7 @@ type int4Larger struct {
 }
 
 func (e int4Larger) Children() []expr.Expr { return e.Args[:] }
+func (int4Larger) LooksLikeFunction() bool { return false }
 func (e int4Larger) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("Int4Larger", children, 2); err != nil {
 		return nil, err

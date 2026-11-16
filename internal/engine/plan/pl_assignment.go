@@ -34,6 +34,7 @@ func (n PLAssignmentExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	return runtime.EvalPLAssignment(n)
 }
 func (n PLAssignmentExpr) Children() []expr.Expr { return []expr.Expr{n.Child} }
+func (PLAssignmentExpr) LooksLikeFunction() bool { return false }
 func (n PLAssignmentExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if len(children) != 1 || children[0] == nil {
 		return nil, fmt.Errorf("invalid PL assignment operands")

@@ -69,6 +69,7 @@ func (e XMLTable) SameSourceOccurrence(other expr.Expr) bool {
 	return ok && e.Usage == o.Usage
 }
 func (e XMLTable) Children() []expr.Expr        { return e.Args }
+func (XMLTable) LooksLikeFunction() bool        { return false }
 func (e XMLTable) WrittenChildren() []expr.Expr { return e.Args }
 func (e XMLTable) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	fields := e.Fields

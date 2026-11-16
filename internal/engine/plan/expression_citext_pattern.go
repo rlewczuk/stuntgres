@@ -47,6 +47,7 @@ func (e CitextPatternExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	return e.Pattern.Evaluate(ctx.FunctionContext(), a, b, ctx.FunctionRegexExecution())
 }
 func (e CitextPatternExpr) Children() []expr.Expr { return e.Args[:] }
+func (CitextPatternExpr) LooksLikeFunction() bool { return false }
 func (e CitextPatternExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if len(children) != 2 || children[0] == nil || children[1] == nil {
 		return nil, fmt.Errorf("stuntgres: invalid citext pattern arguments")

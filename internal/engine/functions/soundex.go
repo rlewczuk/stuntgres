@@ -62,6 +62,7 @@ func (e Soundex) Reconstruct(info expr.Info, args []expr.Expr) (Soundex, error) 
 var _ expr.Composite = Soundex{}
 
 func (e Soundex) Children() []expr.Expr { return e.Args }
+func (Soundex) LooksLikeFunction() bool { return false }
 func (e Soundex) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("Soundex", children, len(e.Args)); err != nil {
 		return nil, err

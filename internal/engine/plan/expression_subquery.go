@@ -83,6 +83,7 @@ func (n SQLRoutineExpr) Rereference(operands expr.ReferenceOperands, reference i
 }
 
 func (n SQLRoutineExpr) Children() []expr.Expr { return n.Args }
+func (SQLRoutineExpr) LooksLikeFunction() bool { return false }
 
 func (n SQLRoutineExpr) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction {

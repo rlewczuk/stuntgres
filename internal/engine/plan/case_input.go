@@ -21,6 +21,7 @@ func (n CaseTestExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	return runtime.CaseTestValue(n.Usage)
 }
 func (n CaseTestExpr) Children() []expr.Expr { return nil }
+func (CaseTestExpr) LooksLikeFunction() bool { return false }
 func (n CaseTestExpr) Rebuild(info expr.Info, args []expr.Expr) (expr.Expr, error) {
 	if len(args) != 0 {
 		return nil, fmt.Errorf("invalid CASE test children")

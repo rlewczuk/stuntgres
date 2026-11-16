@@ -27,6 +27,7 @@ func (e JSONKeys) Reconstruct(info expr.Info, args []expr.Expr) (JSONKeys, error
 var _ expr.Composite = JSONKeys{}
 
 func (e JSONKeys) Children() []expr.Expr { return e.Args }
+func (JSONKeys) LooksLikeFunction() bool { return false }
 func (e JSONKeys) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("JSONKeys", children, len(e.Args)); err != nil {
 		return nil, err
@@ -119,6 +120,7 @@ func (e JSONEach) Reconstruct(info expr.Info, args []expr.Expr) (JSONEach, error
 var _ expr.Composite = JSONEach{}
 
 func (e JSONEach) Children() []expr.Expr { return e.Args }
+func (JSONEach) LooksLikeFunction() bool { return false }
 func (e JSONEach) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("JSONEach", children, len(e.Args)); err != nil {
 		return nil, err
@@ -159,6 +161,7 @@ func (e JSONElements) Reconstruct(info expr.Info, args []expr.Expr) (JSONElement
 var _ expr.Composite = JSONElements{}
 
 func (e JSONElements) Children() []expr.Expr { return e.Args }
+func (JSONElements) LooksLikeFunction() bool { return false }
 func (e JSONElements) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("JSONElements", children, len(e.Args)); err != nil {
 		return nil, err
@@ -198,6 +201,7 @@ func (e JSONBElements) Reconstruct(info expr.Info, args []expr.Expr) (JSONBEleme
 var _ expr.Composite = JSONBElements{}
 
 func (e JSONBElements) Children() []expr.Expr { return e.Args }
+func (JSONBElements) LooksLikeFunction() bool { return false }
 func (e JSONBElements) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("JSONBElements", children, len(e.Args)); err != nil {
 		return nil, err

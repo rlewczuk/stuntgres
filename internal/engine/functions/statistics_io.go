@@ -89,6 +89,7 @@ type statisticsIO struct {
 }
 
 func (e statisticsIO) Children() []expr.Expr { return []expr.Expr{e.Arg} }
+func (statisticsIO) LooksLikeFunction() bool { return false }
 func (e statisticsIO) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("StatisticsIO", children, 1); err != nil {
 		return nil, err

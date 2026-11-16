@@ -416,7 +416,8 @@ type sourceProtocolRetainedDatum struct {
 func (e sourceProtocolRetainedDatum) Eval(expr.Context) (sqltype.Value, error) {
 	return e.value, nil
 }
-func (sourceProtocolRetainedDatum) Children() []expr.Expr { return nil }
+func (sourceProtocolRetainedDatum) Children() []expr.Expr   { return nil }
+func (sourceProtocolRetainedDatum) LooksLikeFunction() bool { return false }
 func (e sourceProtocolRetainedDatum) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if len(children) != 0 {
 		return nil, errors.New("retained datum has no children")

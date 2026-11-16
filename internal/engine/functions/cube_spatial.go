@@ -47,6 +47,7 @@ func (e CubeSpatial) Eval(c expr.Context) (sqltype.Value, error) {
 	return e.Plan.Evaluate(ctx, values)
 }
 func (e CubeSpatial) Children() []expr.Expr { return e.Args[:] }
+func (CubeSpatial) LooksLikeFunction() bool { return false }
 func (e CubeSpatial) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("CubeSpatial", children, 2); err != nil {
 		return nil, err

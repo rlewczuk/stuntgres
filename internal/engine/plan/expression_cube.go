@@ -77,6 +77,7 @@ func (e CubeComparisonExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	return sqltype.Boolean(e.Usage.Type, truth), nil
 }
 func (e CubeComparisonExpr) Children() []expr.Expr { return e.Args[:] }
+func (CubeComparisonExpr) LooksLikeFunction() bool { return false }
 func (e CubeComparisonExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if len(children) != 2 || children[0] == nil || children[1] == nil {
 		return nil, fmt.Errorf("stuntgres: invalid cube routine arguments")

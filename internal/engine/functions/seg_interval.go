@@ -42,6 +42,7 @@ func (e SegInterval) Eval(c expr.Context) (sqltype.Value, error) {
 	return e.Plan.Evaluate(ctx, values)
 }
 func (e SegInterval) Children() []expr.Expr { return e.Args[:] }
+func (SegInterval) LooksLikeFunction() bool { return false }
 func (e SegInterval) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("SegInterval", children, 2); err != nil {
 		return nil, err

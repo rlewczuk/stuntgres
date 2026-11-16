@@ -18,7 +18,8 @@ type testComposite struct {
 	failure  error
 }
 
-func (e testComposite) Children() []Expr { return e.args }
+func (e testComposite) Children() []Expr      { return e.args }
+func (testComposite) LooksLikeFunction() bool { return false }
 func (e testComposite) Rebuild(info Info, args []Expr) (Expr, error) {
 	if e.rebuilds != nil {
 		*e.rebuilds++

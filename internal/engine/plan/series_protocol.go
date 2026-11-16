@@ -8,6 +8,7 @@ import (
 )
 
 func (e SeriesExpr) Children() []expr.Expr { return e.Args }
+func (SeriesExpr) LooksLikeFunction() bool { return false }
 
 func (e SeriesExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	next, err := e.Substitute(info, children)

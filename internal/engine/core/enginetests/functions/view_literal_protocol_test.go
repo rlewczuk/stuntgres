@@ -122,6 +122,7 @@ type captureCompositeOnly struct {
 }
 
 func (e captureCompositeOnly) Children() []expr.Expr { return e.args }
+func (captureCompositeOnly) LooksLikeFunction() bool { return false }
 func (captureCompositeOnly) Rebuild(expr.Info, []expr.Expr) (expr.Expr, error) {
 	panic("capture rebuilt Composite-only node")
 }

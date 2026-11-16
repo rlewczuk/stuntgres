@@ -31,6 +31,7 @@ func (n RangeConstructorExpr) Rereference(operands expr.ReferenceOperands, refer
 }
 
 func (n RangeConstructorExpr) Children() []expr.Expr { return n.Args }
+func (RangeConstructorExpr) LooksLikeFunction() bool { return false }
 func (n RangeConstructorExpr) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction {
 		return expr.WrittenOperands{}, false, nil

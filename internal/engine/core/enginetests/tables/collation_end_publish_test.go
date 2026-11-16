@@ -72,6 +72,7 @@ type endPublicationExpression struct {
 }
 
 func (x *endPublicationExpression) Children() []expr.Expr { return []expr.Expr{x.child} }
+func (*endPublicationExpression) LooksLikeFunction() bool { return false }
 func (x *endPublicationExpression) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	return &endPublicationExpression{Info: info, child: children[0], gate: x.gate}, nil
 }

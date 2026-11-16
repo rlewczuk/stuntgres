@@ -182,6 +182,7 @@ func (e JSONTable) OpenSource(c expr.Context) (expr.SourceCursor, error) {
 	return expr.OwnedSource(e.Usage.Type, values), nil
 }
 func (e JSONTable) Children() []expr.Expr { return e.Args }
+func (JSONTable) LooksLikeFunction() bool { return false }
 func (e JSONTable) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if len(children) != len(e.Args) {
 		return nil, fmt.Errorf("invalid JSON_TABLE children")

@@ -121,6 +121,7 @@ func (e DatetimeFormatting) Reconstruct(info expr.Info, args [2]expr.Expr) (Date
 var _ expr.Composite = DatetimeFormatting{}
 
 func (e DatetimeFormatting) Children() []expr.Expr { return e.Args[:len(e.Args)] }
+func (DatetimeFormatting) LooksLikeFunction() bool { return false }
 func (e DatetimeFormatting) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("DatetimeFormatting", children, len(e.Args)); err != nil {
 		return nil, err

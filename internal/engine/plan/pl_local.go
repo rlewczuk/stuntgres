@@ -24,7 +24,8 @@ func (e PLLocalExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	return e.Value, nil
 }
 
-func (PLLocalExpr) Children() []expr.Expr { return nil }
+func (PLLocalExpr) Children() []expr.Expr   { return nil }
+func (PLLocalExpr) LooksLikeFunction() bool { return false }
 func (e PLLocalExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if len(children) != 0 || info.Usage.Type != e.Value.Type() {
 		return nil, fmt.Errorf("stuntgres: invalid PL lexical input reconstruction")

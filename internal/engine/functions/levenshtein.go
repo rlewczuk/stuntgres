@@ -80,6 +80,7 @@ func (e Levenshtein) Reconstruct(info expr.Info, args []expr.Expr) (Levenshtein,
 var _ expr.Composite = Levenshtein{}
 
 func (e Levenshtein) Children() []expr.Expr { return e.Args }
+func (Levenshtein) LooksLikeFunction() bool { return false }
 func (e Levenshtein) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("Levenshtein", children, len(e.Args)); err != nil {
 		return nil, err

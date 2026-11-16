@@ -130,6 +130,7 @@ func (e PosixSubstring) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr
 var _ expr.Composite = Posix{}
 
 func (e Posix) Children() []expr.Expr { return []expr.Expr{e.Left, e.Right} }
+func (Posix) LooksLikeFunction() bool { return false }
 func (e Posix) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("Posix", children, 2); err != nil {
 		return nil, err

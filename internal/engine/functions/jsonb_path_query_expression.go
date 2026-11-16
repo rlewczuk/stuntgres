@@ -236,6 +236,7 @@ func (e JSONBPathQuery) Reconstruct(info expr.Info, args [4]expr.Expr) (JSONBPat
 var _ expr.Composite = JSONBPathQuery{}
 
 func (e JSONBPathQuery) Children() []expr.Expr { return e.Args[:len(e.Args)] }
+func (JSONBPathQuery) LooksLikeFunction() bool { return false }
 func (e JSONBPathQuery) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("JSONBPathQuery", children, len(e.Args)); err != nil {
 		return nil, err

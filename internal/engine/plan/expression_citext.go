@@ -46,6 +46,7 @@ func (e CitextComparisonExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	return e.Comparison.Evaluate(ctx.FunctionContext(), a, b)
 }
 func (e CitextComparisonExpr) Children() []expr.Expr { return e.Args[:] }
+func (CitextComparisonExpr) LooksLikeFunction() bool { return false }
 func (e CitextComparisonExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if len(children) != 2 || children[0] == nil || children[1] == nil {
 		return nil, fmt.Errorf("stuntgres: invalid citext comparison arguments")

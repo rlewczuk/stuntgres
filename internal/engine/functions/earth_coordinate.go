@@ -183,6 +183,7 @@ func (e EarthCoordinate) Validate() error {
 func (e EarthCoordinate) ValidateStoredProvider() error        { return e.Validate() }
 func (e EarthCoordinate) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (e EarthCoordinate) Children() []expr.Expr                { return e.Args }
+func (EarthCoordinate) LooksLikeFunction() bool                { return false }
 func (e EarthCoordinate) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	return rebuilt(NewEarthCoordinate(info, e.Plan.Operation(), e.Plan.Earth(), children))
 }

@@ -40,6 +40,7 @@ func (e NumericFormatting) Reconstruct(info expr.Info, args [2]expr.Expr) (Numer
 var _ expr.Composite = NumericFormatting{}
 
 func (e NumericFormatting) Children() []expr.Expr { return e.Args[:len(e.Args)] }
+func (NumericFormatting) LooksLikeFunction() bool { return false }
 func (e NumericFormatting) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("NumericFormatting", children, len(e.Args)); err != nil {
 		return nil, err

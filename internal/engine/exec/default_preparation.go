@@ -197,6 +197,7 @@ func (n *defaultPreparationCall) valid() bool {
 		n.mode.valid(n.definition, n.source, n.prepared)
 }
 func (n *defaultPreparationCall) Children() []expr.Expr { return n.prepared.Args }
+func (*defaultPreparationCall) LooksLikeFunction() bool { return false }
 func (*defaultPreparationCall) PlanningFold() expr.Fold { return expr.FoldNever }
 func (n *defaultPreparationCall) IntrinsicVolatility() expr.Volatility {
 	return n.prepared.IntrinsicVolatility()

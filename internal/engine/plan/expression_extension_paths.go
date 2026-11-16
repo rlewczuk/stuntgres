@@ -35,6 +35,8 @@ func (e ExtensionPathsExpr) Children() []expr.Expr {
 	return []expr.Expr{e.Arg}
 }
 
+func (ExtensionPathsExpr) LooksLikeFunction() bool { return false }
+
 func (e ExtensionPathsExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	next, err := e.Substitute(info, children)
 	if err != nil {

@@ -23,6 +23,7 @@ func (n ArrayCastExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	return runtime.EvalArrayCast(n)
 }
 func (n ArrayCastExpr) Children() []expr.Expr { return []expr.Expr{n.Child, n.Element} }
+func (ArrayCastExpr) LooksLikeFunction() bool { return false }
 func (n ArrayCastExpr) Rebuild(info expr.Info, args []expr.Expr) (expr.Expr, error) {
 	if len(args) != 2 || args[0] == nil || args[1] == nil {
 		return nil, fmt.Errorf("invalid array cast children")
@@ -69,6 +70,7 @@ func (n ArrayCastElementExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	return runtime.CastArrayElement(n.Usage)
 }
 func (n ArrayCastElementExpr) Children() []expr.Expr { return nil }
+func (ArrayCastElementExpr) LooksLikeFunction() bool { return false }
 func (n ArrayCastElementExpr) Rebuild(info expr.Info, args []expr.Expr) (expr.Expr, error) {
 	if len(args) != 0 {
 		return nil, fmt.Errorf("invalid array element children")

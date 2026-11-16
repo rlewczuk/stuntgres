@@ -8,6 +8,7 @@ import (
 )
 
 func (e SubscriptsExpr) Children() []expr.Expr { return e.Args }
+func (SubscriptsExpr) LooksLikeFunction() bool { return false }
 
 func (e SubscriptsExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	next, err := e.Substitute(info, children)

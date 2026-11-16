@@ -322,6 +322,7 @@ func (n *acceptedDefaultRoot) Eval(context expr.Context) (sqltype.Value, error) 
 	return n.children[0].Eval(&local)
 }
 func (n *acceptedDefaultRoot) Children() []expr.Expr { return n.children[:] }
+func (*acceptedDefaultRoot) LooksLikeFunction() bool { return false }
 func (*acceptedDefaultRoot) PlanningFold() expr.Fold { return expr.FoldNever }
 func (n *acceptedDefaultRoot) Rebuild(expr.Info, []expr.Expr) (expr.Expr, error) {
 	return nil, ids.ErrCatalogReplaced
@@ -358,6 +359,7 @@ func sameDefaultBacking[T any](a, b []T) bool {
 }
 
 func (n *acceptedDefaultCall) Children() []expr.Expr { return n.original.Args }
+func (*acceptedDefaultCall) LooksLikeFunction() bool { return false }
 func (*acceptedDefaultCall) PlanningFold() expr.Fold { return expr.FoldNever }
 func (n *acceptedDefaultCall) Rebuild(expr.Info, []expr.Expr) (expr.Expr, error) {
 	return nil, ids.ErrCatalogReplaced

@@ -102,6 +102,7 @@ func (e EarthPoint) Eval(c expr.Context) (sqltype.Value, error) {
 	return e.Plan.Evaluate(ctx, values)
 }
 func (e EarthPoint) Children() []expr.Expr { return e.Args[:] }
+func (EarthPoint) LooksLikeFunction() bool { return false }
 func (e EarthPoint) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("EarthPoint", children, 2); err != nil {
 		return nil, err

@@ -185,6 +185,7 @@ func (e intarrayCountingOperand) Eval(expr.Context) (sqltype.Value, error) {
 	return e.Value, nil
 }
 func (e intarrayCountingOperand) Children() []expr.Expr { return nil }
+func (intarrayCountingOperand) LooksLikeFunction() bool { return false }
 func (e intarrayCountingOperand) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	e.Info = info
 	return e, nil

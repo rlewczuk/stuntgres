@@ -31,6 +31,7 @@ func (n ruleInsertDefaultExpr) Eval(context expr.Context) (sqltype.Value, error)
 	return analyze.EvalDefault(c, n.recipe, n.origin)
 }
 func (ruleInsertDefaultExpr) Children() []expr.Expr         { return nil }
+func (ruleInsertDefaultExpr) LooksLikeFunction() bool       { return false }
 func (ruleInsertDefaultExpr) PlanningFold() expr.Fold       { return expr.FoldNever }
 func (ruleInsertDefaultExpr) PreflightFold() expr.Preflight { return expr.PreflightKeep }
 func (ruleInsertDefaultExpr) ExecutionDemand()              {}

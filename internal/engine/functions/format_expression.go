@@ -106,6 +106,7 @@ func formatIntrinsicRule() expr.IntrinsicPropertyRule { return expr.ExactStable 
 var _ expr.Composite = Format{}
 
 func (e Format) Children() []expr.Expr { return e.Args }
+func (Format) LooksLikeFunction() bool { return false }
 func (e Format) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("Format", children, len(e.Args)); err != nil {
 		return nil, err

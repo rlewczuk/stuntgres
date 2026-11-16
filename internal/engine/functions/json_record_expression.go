@@ -51,6 +51,7 @@ func (e JSONRecord) Reconstruct(info expr.Info, args []expr.Expr) (JSONRecord, e
 var _ expr.Composite = JSONRecord{}
 
 func (e JSONRecord) Children() []expr.Expr { return e.Args }
+func (JSONRecord) LooksLikeFunction() bool { return false }
 func (e JSONRecord) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("JSONRecord", children, len(e.Args)); err != nil {
 		return nil, err

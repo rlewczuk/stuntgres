@@ -142,6 +142,7 @@ type xmlUnresolvedConstruct struct {
 }
 
 func (e xmlUnresolvedConstruct) Children() []expr.Expr { return slices.Clone(e.children) }
+func (xmlUnresolvedConstruct) LooksLikeFunction() bool { return false }
 func (e xmlUnresolvedConstruct) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if info.Usage != e.Usage || len(children) != len(e.children) {
 		return nil, fmt.Errorf("invalid unresolved XML analysis rebuild")

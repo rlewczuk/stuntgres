@@ -194,6 +194,7 @@ func (e SimilarEscape) Reconstruct(info expr.Info, pattern, escape expr.Expr) (S
 var _ expr.Composite = SimilarEscape{}
 
 func (e SimilarEscape) Children() []expr.Expr { return []expr.Expr{e.Pattern, e.Escape} }
+func (SimilarEscape) LooksLikeFunction() bool { return false }
 func (e SimilarEscape) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("SimilarEscape", children, 2); err != nil {
 		return nil, err
@@ -213,6 +214,7 @@ func (e SimilarSubstring) Reconstruct(info expr.Info, args [3]expr.Expr) (Simila
 var _ expr.Composite = SimilarSubstring{}
 
 func (e SimilarSubstring) Children() []expr.Expr { return e.Args[:len(e.Args)] }
+func (SimilarSubstring) LooksLikeFunction() bool { return false }
 func (e SimilarSubstring) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("SimilarSubstring", children, len(e.Args)); err != nil {
 		return nil, err
@@ -233,6 +235,7 @@ func (e LikeEscape) Reconstruct(info expr.Info, pattern, escape expr.Expr) (Like
 var _ expr.Composite = LikeEscape{}
 
 func (e LikeEscape) Children() []expr.Expr { return []expr.Expr{e.Pattern, e.Escape} }
+func (LikeEscape) LooksLikeFunction() bool { return false }
 func (e LikeEscape) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("LikeEscape", children, 2); err != nil {
 		return nil, err
@@ -244,6 +247,7 @@ func (e LikeEscape) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, er
 var _ expr.Composite = Similar{}
 
 func (e Similar) Children() []expr.Expr { return []expr.Expr{e.Left, e.Right} }
+func (Similar) LooksLikeFunction() bool { return false }
 func (e Similar) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("Similar", children, 2); err != nil {
 		return nil, err
