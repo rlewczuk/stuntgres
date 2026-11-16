@@ -116,40 +116,7 @@ func italianRV(s string) int {
 
 // Tail edits never concatenate intermediate words. Fixed region offsets refer
 // to the prelude output, including after replacements shorten the suffix.
-type italianWord struct{ prefix, tail string }
-
-func (w italianWord) length() int { return len(w.prefix) + len(w.tail) }
-func (w italianWord) hasSuffix(s string) bool {
-	if len(s) <= len(w.tail) {
-		return strings.HasSuffix(w.tail, s)
-	}
-	n := len(s) - len(w.tail)
-	return strings.HasSuffix(w.prefix, s[:n]) && s[n:] == w.tail
-}
-func (w *italianWord) truncate(n int) {
-	if n <= len(w.prefix) {
-		w.prefix, w.tail = w.prefix[:n], ""
-	} else {
-		w.tail = w.tail[:n-len(w.prefix)]
-	}
-}
-func (w italianWord) suffix(endings string, region int) string {
-	best := ""
-	for s := range strings.FieldsSeq(endings) {
-		if len(s) > len(best) && w.length()-len(s) >= region && w.hasSuffix(s) {
-			best = s
-		}
-	}
-	return best
-}
-func (w *italianWord) remove(endings string, region int) bool {
-	s := w.suffix(endings, 0)
-	if s == "" || w.length()-len(s) < region {
-		return false
-	}
-	w.truncate(w.length() - len(s))
-	return true
-}
+type italianWord struct{ tailWord }
 
 const italianPronouns = "ci gli la le li lo mi ne si ti vi sene gliela gliele glieli glielo gliene mela mele meli melo mene tela tele teli telo tene cela cele celi celo cene vela vele veli velo vene"
 const italianStandard = "anza anze ico ici ica ice iche ichi ismo ismi abile abili ibile ibili ista iste isti istà istè istì oso osi osa ose mente atrice atrici ante anti azione azioni atore atori logia logie uzione uzioni usione usioni enza enze amento amenti imento imenti amente ità ivo ivi iva ive"
@@ -219,7 +186,7 @@ func italianStem(s string) string {
 	s = italianPrelude(s)
 	rv, r1 := italianRV(s), italianRegion(s, 0)
 	r2 := italianRegion(s, r1)
-	w := italianWord{prefix: s}
+	w := italianWord{tailWord{prefix: s}}
 	w.pronoun(rv)
 	if !w.standard(rv, r1, r2) {
 		// Unlike standard among, verb among is restricted to RV before lookup.

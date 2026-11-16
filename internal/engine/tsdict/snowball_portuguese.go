@@ -73,41 +73,7 @@ func portugueseRV(s string) int {
 
 // Keep replacements separate from the retained input prefix until publication.
 // All regions refer to the prelude word, never to a newly computed region.
-type portugueseWord struct{ prefix, tail string }
-
-func (w portugueseWord) length() int { return len(w.prefix) + len(w.tail) }
-func (w portugueseWord) hasSuffix(s string) bool {
-	if len(s) <= len(w.tail) {
-		return strings.HasSuffix(w.tail, s)
-	}
-	n := len(s) - len(w.tail)
-	return strings.HasSuffix(w.prefix, s[:n]) && s[n:] == w.tail
-}
-func (w *portugueseWord) truncate(n int) {
-	if n <= len(w.prefix) {
-		w.prefix, w.tail = w.prefix[:n], ""
-	} else {
-		w.tail = w.tail[:n-len(w.prefix)]
-	}
-}
-func (w portugueseWord) suffix(endings string, region int) string {
-	best := ""
-	for s := range strings.FieldsSeq(endings) {
-		if len(s) > len(best) && w.length()-len(s) >= region && w.hasSuffix(s) {
-			best = s
-		}
-	}
-	return best
-}
-func (w *portugueseWord) remove(endings string, region int) bool {
-	// Standard/residual among chooses globally before testing the region.
-	s := w.suffix(endings, 0)
-	if s == "" || w.length()-len(s) < region {
-		return false
-	}
-	w.truncate(w.length() - len(s))
-	return true
-}
+type portugueseWord struct{ tailWord }
 
 // Released a_5 (45 entries) and a_6 (120 entries), in prelude spelling.
 const portugueseStandard = "ica ância ência logia ira adora osa ista iva eza idade ante mente amente ável ível ico ismo oso amento imento ivo aça~o uça~o ador icas ências logias iras adoras osas istas ivas ezas idades adores antes aço~es uço~es icos ismos osos amentos imentos ivos"
@@ -160,7 +126,7 @@ func portugueseStem(s string) string {
 	s = portuguesePrelude(s)
 	rv, r1 := portugueseRV(s), portugueseRegion(s, 0)
 	r2 := portugueseRegion(s, r1)
-	w := portugueseWord{prefix: s}
+	w := portugueseWord{tailWord{prefix: s}}
 	success := w.standard(rv, r1, r2)
 	if !success {
 		// Verb among is restricted to RV before choosing the longest match.

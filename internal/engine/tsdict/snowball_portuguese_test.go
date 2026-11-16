@@ -69,7 +69,7 @@ func TestSnowballPortugueseRules(t *testing.T) {
 		{"abidade", 3, 2, 4, false, "abidade"},
 		{"abacamente", 3, 2, 4, true, "abac"},
 	} {
-		w := portugueseWord{prefix: tc.word}
+		w := portugueseWord{tailWord{prefix: tc.word}}
 		if success := w.standard(tc.rv, tc.r1, tc.r2); success != tc.success || w.prefix+w.tail != tc.want {
 			t.Error("standard region/predicate", tc, success, w)
 		}

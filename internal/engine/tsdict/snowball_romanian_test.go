@@ -14,11 +14,11 @@ func TestSnowballRomanianRules(t *testing.T) {
 		{"ii iua iei iile iilor ilor ile", "i"}, {"atei", "at"}, {"ație ația", "ați"},
 	} {
 		for ending := range strings.FieldsSeq(group.endings) {
-			w := romanianWord{prefix: "bacac" + ending}
+			w := romanianWord{tailWord{prefix: "bacac" + ending}}
 			if !w.article(3) || w.prefix+w.tail != "bacac"+group.replacement {
 				t.Error("article", ending, w)
 			}
-			rejected := romanianWord{prefix: "bacac" + ending}
+			rejected := romanianWord{tailWord{prefix: "bacac" + ending}}
 			if rejected.article(6) || rejected.prefix+rejected.tail != "bacac"+ending {
 				t.Error("article R1", ending, rejected)
 			}
@@ -32,11 +32,11 @@ func TestSnowballRomanianRules(t *testing.T) {
 		{"itiv itiva itive itivi itivă ițiune itoare itor itori", "it"},
 	} {
 		for ending := range strings.FieldsSeq(group.endings) {
-			w := romanianWord{prefix: "babab" + ending}
+			w := romanianWord{tailWord{prefix: "babab" + ending}}
 			if !w.combine(3) || w.prefix+w.tail != "babab"+group.replacement {
 				t.Error("combining", ending, w)
 			}
-			rejected := romanianWord{prefix: "babab" + ending}
+			rejected := romanianWord{tailWord{prefix: "babab" + ending}}
 			if rejected.combine(6) || rejected.prefix+rejected.tail != "babab"+ending {
 				t.Error("combining R1", ending, rejected)
 			}
@@ -48,11 +48,11 @@ func TestSnowballRomanianRules(t *testing.T) {
 		{"ism isme ist ista iste isti istă iști", "babab", "bababist"},
 	} {
 		for ending := range strings.FieldsSeq(group.endings) {
-			w := romanianWord{prefix: group.prefix + ending}
+			w := romanianWord{tailWord{prefix: group.prefix + ending}}
 			if !w.standard(5) || w.prefix+w.tail != group.result {
 				t.Error("standard", ending, w)
 			}
-			rejected := romanianWord{prefix: group.prefix + ending}
+			rejected := romanianWord{tailWord{prefix: group.prefix + ending}}
 			if rejected.standard(len(group.prefix)+1) || rejected.prefix+rejected.tail != group.prefix+ending {
 				t.Error("standard R2", ending, rejected)
 			}
@@ -63,18 +63,18 @@ func TestSnowballRomanianRules(t *testing.T) {
 		"ăm ați em eți im iți âm âți seși serăm serăți seră sei se sesem seseși sese seserăm seserăți seseră",
 	} {
 		for ending := range strings.FieldsSeq(endings) {
-			w := romanianWord{prefix: "babab" + ending}
+			w := romanianWord{tailWord{prefix: "babab" + ending}}
 			if !w.verb(3) || w.prefix+w.tail != "babab" {
 				t.Error("verb", ending, w)
 			}
-			rejected := romanianWord{prefix: "babab" + ending}
+			rejected := romanianWord{tailWord{prefix: "babab" + ending}}
 			if rejected.verb(rejected.length()) {
 				t.Error("verb outside RV", ending, rejected)
 			}
 		}
 	}
 	for ending := range strings.FieldsSeq("a e i ie ă") {
-		w := romanianWord{prefix: "babab" + ending}
+		w := romanianWord{tailWord{prefix: "babab" + ending}}
 		if !w.vowel(3) || w.prefix+w.tail != "babab" {
 			t.Error("vowel", ending, w)
 		}
@@ -120,7 +120,7 @@ func TestSnowballRomanianRules(t *testing.T) {
 		{"baseră", "verb", 2, true, "ba"},
 		{"abie", "vowel", 3, false, "abie"},
 	} {
-		w := romanianWord{prefix: tc.input}
+		w := romanianWord{tailWord{prefix: tc.input}}
 		var success bool
 		switch tc.stage {
 		case "article":

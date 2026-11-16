@@ -51,40 +51,7 @@ func spanishRV(s string) int {
 
 // Replacements retain the input prefix and a literal tail, avoiding intermediate
 // strings. Region byte offsets always refer to the original input word.
-type spanishWord struct{ prefix, tail string }
-
-func (w spanishWord) length() int { return len(w.prefix) + len(w.tail) }
-func (w spanishWord) hasSuffix(s string) bool {
-	if len(s) <= len(w.tail) {
-		return strings.HasSuffix(w.tail, s)
-	}
-	n := len(s) - len(w.tail)
-	return strings.HasSuffix(w.prefix, s[:n]) && s[n:] == w.tail
-}
-func (w *spanishWord) truncate(n int) {
-	if n <= len(w.prefix) {
-		w.prefix, w.tail = w.prefix[:n], ""
-	} else {
-		w.tail = w.tail[:n-len(w.prefix)]
-	}
-}
-func (w spanishWord) suffix(endings string, region int) string {
-	best := ""
-	for s := range strings.FieldsSeq(endings) {
-		if len(s) > len(best) && w.length()-len(s) >= region && w.hasSuffix(s) {
-			best = s
-		}
-	}
-	return best
-}
-func (w *spanishWord) remove(endings string, region int) bool {
-	s := w.suffix(endings, 0)
-	if s == "" || w.length()-len(s) < region {
-		return false
-	}
-	w.truncate(w.length() - len(s))
-	return true
-}
+type spanishWord struct{ tailWord }
 
 // Released tables a_6 (46), a_8 (96), a_7 (12). Unaccented acion/ucion
 // are deliberately absent: those rules were introduced after this release.
@@ -97,7 +64,7 @@ func (w *spanishWord) pronoun(rv int) bool {
 	if pronoun == "" {
 		return false
 	}
-	verb := spanishWord{prefix: w.prefix[:len(w.prefix)-len(pronoun)]}
+	verb := spanishWord{tailWord{prefix: w.prefix[:len(w.prefix)-len(pronoun)]}}
 	ending := verb.suffix("iéndo ándo ár ér ír ando iendo ar er ir yendo", 0)
 	start := verb.length() - len(ending)
 	if ending == "" || start < rv {
@@ -205,7 +172,7 @@ func (w *spanishWord) residual(rv int) bool {
 func spanishStem(s string) string {
 	rv, r1 := spanishRV(s), spanishRegion(s, 0)
 	r2 := spanishRegion(s, r1)
-	w := spanishWord{prefix: s}
+	w := spanishWord{tailWord{prefix: s}}
 	w.pronoun(rv)
 	if !w.standard(r1, r2) && !w.yVerb(rv) {
 		w.verb(rv)

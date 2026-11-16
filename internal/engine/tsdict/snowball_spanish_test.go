@@ -44,15 +44,15 @@ func TestSnowballSpanishRules(t *testing.T) {
 	}
 	// Stage predicates distinguish global-longest rejection from RV-limited
 	// fallback, even where a later phase could obscure the primary decision.
-	w := spanishWord{prefix: "amente"}
+	w := spanishWord{tailWord{prefix: "amente"}}
 	if w.standard(2, 4) || w.prefix != "amente" {
 		t.Fatal("must not retry mente", w)
 	}
-	w = spanishWord{prefix: "barían"}
+	w = spanishWord{tailWord{prefix: "barían"}}
 	if !w.verb(3) || w.prefix != "bar" {
 		t.Fatal("RV admits ían, not arían", w)
 	}
-	w = spanishWord{prefix: "abacárselas"}
+	w = spanishWord{tailWord{prefix: "abacárselas"}}
 	rv, r1 := spanishRV(w.prefix), spanishRegion(w.prefix, 0)
 	r2 := spanishRegion(w.prefix, r1)
 	if rv != 3 || r1 != 2 || r2 != 4 || !w.pronoun(rv) || w.prefix+w.tail != "abacar" || !w.verb(rv) || w.prefix+w.tail != "abac" {

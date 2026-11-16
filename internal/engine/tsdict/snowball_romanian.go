@@ -80,32 +80,8 @@ func romanianRV(s string) int {
 
 // Retain the input prefix and a literal replacement tail until final publication.
 // Regions are byte offsets in the original normalized/prelude word.
-type romanianWord struct{ prefix, tail string }
+type romanianWord struct{ tailWord }
 
-func (w romanianWord) length() int { return len(w.prefix) + len(w.tail) }
-func (w romanianWord) hasSuffix(s string) bool {
-	if len(s) <= len(w.tail) {
-		return strings.HasSuffix(w.tail, s)
-	}
-	n := len(s) - len(w.tail)
-	return strings.HasSuffix(w.prefix, s[:n]) && s[n:] == w.tail
-}
-func (w *romanianWord) truncate(n int) {
-	if n <= len(w.prefix) {
-		w.prefix, w.tail = w.prefix[:n], ""
-	} else {
-		w.tail = w.tail[:n-len(w.prefix)]
-	}
-}
-func (w romanianWord) suffix(endings string, region int) string {
-	best := ""
-	for s := range strings.FieldsSeq(endings) {
-		if len(s) > len(best) && w.length()-len(s) >= region && w.hasSuffix(s) {
-			best = s
-		}
-	}
-	return best
-}
 func (w romanianWord) before(end int) (rune, int) {
 	if end <= len(w.prefix) {
 		return utf8.DecodeLastRuneInString(w.prefix[:end])
@@ -231,7 +207,7 @@ func romanianStem(s string) string {
 	s = romanianPrelude(s)
 	rv, r1 := romanianRV(s), romanianRegion(s, 0)
 	r2 := romanianRegion(s, r1)
-	w := romanianWord{prefix: s}
+	w := romanianWord{tailWord{prefix: s}}
 	w.article(r1)
 	combined := false
 	for w.combine(r1) {
