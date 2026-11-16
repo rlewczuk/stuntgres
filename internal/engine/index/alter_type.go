@@ -23,6 +23,13 @@ type BuildCapture struct {
 	Outputs  []storage.IndexOutput
 }
 
+// UtilitySnapshotHost is the statement host of an ALTER COLUMN TYPE index
+// rebuild. The existing index pipeline selects the actual index targets;
+// snapshot admission happens before any of their executable recipes open.
+type UtilitySnapshotHost interface {
+	PrepareUtilityIndexSnapshot(catalog.Read, []*catalog.Relation) error
+}
+
 type AlterIndexBuild struct {
 	Root    *storage.IndexRoot
 	Index   *catalog.Relation
@@ -120,7 +127,7 @@ func ValidateAlterIndexBuilds(evaluation *exec.Context, view access.View, env Di
 		}
 		return 0
 	})
-	if host := evaluation.LiveHost(); host != nil {
+	if host, ok := evaluation.LiveHost().(UtilitySnapshotHost); ok {
 		if err := host.PrepareUtilityIndexSnapshot(candidate, indexes); err != nil {
 			return nil, err
 		}

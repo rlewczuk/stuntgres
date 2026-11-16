@@ -44,7 +44,7 @@ ownership rather than importing sessions, handles or runtime monitoring history.
 - `sessionHost`: `session.Host`.
 - `statementHost`: `exec.Host`, `exec.NestedSQL`, `dml.Host`, `dml.FinishHost`,
   `index.WriteHost`, `partition.RecipeHost`, `table.CheckRecipeHost`,
-  `regobj.NoticeHost`, `fdw.WriteRuntime`, `explain.Host`, `inquiry.CatalogHost`,
+  `regobj.NoticeHost`, `fdw.WriteRuntime`, `explain.Host`, `index.UtilitySnapshotHost`, `analyze.AcceptedDefaultHost`, `inquiry.CatalogHost`,
   `inquiry.SessionHost`, `contrib.Host[AuthorizationView]`,
   `nativetrig.Host[AuthorizationView]`, `stats.Host[AuthorizationView]`,
   `tsearch.Host[AuthorizationView]`.

@@ -80,9 +80,6 @@ type Host interface {
 	ValidateRoutineInitialization(RoutineInitialization, RoutineInitializationSite) (authorization.PrincipalRef, error)
 	ValidateRoutineInitializationOwner(RoutineInitialization, catalog.Read) error
 	SealRoutineInitialization(RoutineInitialization, catalog.Read) (ClosedRoutineInitialization, error)
-	// Actual ALTER index targets are selected by the existing index pipeline;
-	// snapshot admission happens before any of their executable recipes open.
-	PrepareUtilityIndexSnapshot(catalog.Read, []*catalog.Relation) error
 
 	// Sequences: acquires the sequence lock, then reads the generator under
 	// Engine.mu.
@@ -118,7 +115,6 @@ type Host interface {
 	// plan.Runtime
 	InvokeSQLRoutine(d *catalog.Procedure, frame *proc.Frame, resultUsage sqltype.Usage, inputCollation sqltype.CollationRef, assignmentPlanning, constantPlanning bool, accepted *AcceptedDefaultInvocation, initialized RoutineInitializationCall) (sqltype.Value, error)
 	InvokeSQLRoutineSet(d *catalog.Procedure, frame *proc.Frame, resultUsage sqltype.Usage, inputCollation sqltype.CollationRef, assignmentPlanning, constantPlanning bool, initialized RoutineInitializationCall) ([]sqltype.Value, error)
-	PrepareAcceptedDefault(*Context, *catalog.Relation, FoldOrigin, DefaultPreparationPolicy) (expr.Expr, *AcceptedDefault, bool, error)
 	OpenExtensionPaths(c *Context, n plan.ExtensionPathsExpr, name string) ([]sqltype.Value, error)
 
 	// Presentation is the statement's formatter set: a pointer conversion,

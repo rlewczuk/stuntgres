@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/sqltype"
@@ -34,12 +35,18 @@ func EvalDefault(c *exec.Context, node expr.Expr, origin DefaultOrigin) (sqltype
 	return node.Eval(c)
 }
 
+// AcceptedDefaultHost is the statement host of PrepareDefault: it prepares
+// the consumed stored default of a column and retains the accepted artifact.
+type AcceptedDefaultHost interface {
+	PrepareAcceptedDefault(*exec.Context, *catalog.Relation, exec.FoldOrigin, exec.DefaultPreparationPolicy) (expr.Expr, *exec.AcceptedDefault, bool, error)
+}
+
 // PrepareDefault joins the consumed stored-column lane to source-bound typed
 // preparation. Domain/generated defaults keep their independent ordinary path.
 func PrepareDefault(c *exec.Context, node expr.Expr, origin DefaultOrigin, policy exec.DefaultPreparationPolicy) (expr.Expr, DefaultOrigin, bool, error) {
 	ApplyDefaultOrigin(origin, c)
-	if c.Host != nil && origin.Consumer != nil && origin.Consumer.ColumnMeta.Defaults[origin.Fold.Attribute].Expression != nil {
-		prepared, artifact, changed, err := c.Host.PrepareAcceptedDefault(c, origin.Consumer, origin.Fold, policy)
+	if host, ok := c.Host.(AcceptedDefaultHost); ok && origin.Consumer != nil && origin.Consumer.ColumnMeta.Defaults[origin.Fold.Attribute].Expression != nil {
+		prepared, artifact, changed, err := host.PrepareAcceptedDefault(c, origin.Consumer, origin.Fold, policy)
 		if artifact != nil {
 			original, ref, attribute, definition := artifact.Source()
 			origin.Consumer, origin.Definition, origin.Accepted = original, definition, artifact

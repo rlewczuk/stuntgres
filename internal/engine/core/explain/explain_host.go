@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/session"
@@ -28,7 +29,8 @@ type Host interface {
 	// Context is the statement's current execution context (cancellation).
 	Context() context.Context
 	Operation() *session.Operation
-	EnterDirectRoutine(*catalog.Procedure, ids.ObjectRef) (sqltype.RoutineBodyToken, error)
+	// ForeignHandlerOwner lets the renderer initialize a foreign scan's handler.
+	exec.ForeignHandlerOwner
 	Environments() (sqltype.InputEnvironment, sqltype.OutputEnvironment)
 	AdmittedPlannerMethods() settings.PlannerMethods
 	// PendingCatalog is the statement's private catalog journal.

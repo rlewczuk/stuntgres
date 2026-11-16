@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"stuntgres/internal/engine/access"
-	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
@@ -33,7 +32,6 @@ type Host interface {
 	CheckPrivilege(auth Authority, req access.Requirement) error
 	CanUse(auth Authority, ref ids.ObjectRef) error
 	StagedTemporary(auth Authority) ids.ObjectAddress
-	Roles(auth Authority) authorization.Read
 	DefinitionStamp(auth Authority, d catalog.Descriptor) ids.DefinitionRevision
 	AuthorizationStorage(auth Authority, address ids.ObjectAddress) *storage.Relation
 	AdmittedReference(auth Authority, name parser.ObjectName, ref ids.ObjectRef) (ids.ObjectRef, error)

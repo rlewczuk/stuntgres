@@ -6,6 +6,7 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/sqltype"
 )
@@ -139,6 +140,8 @@ func (s *StatementScope) NoteUtilityIndexDemandLocked(read catalog.Read, relatio
 		}
 	}
 }
+
+var _ index.UtilitySnapshotHost = (*statementHost)(nil)
 
 func (h *statementHost) PrepareUtilityIndexSnapshot(read catalog.Read, indexes []*catalog.Relation) error {
 	s := h.scope()

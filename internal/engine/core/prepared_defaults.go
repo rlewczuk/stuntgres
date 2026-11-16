@@ -40,6 +40,8 @@ func (s *StatementScope) selectAcceptedDefault(evaluation *exec.Context, origin 
 	return origin, artifact.Expression(), nil
 }
 
+var _ analyze.AcceptedDefaultHost = (*statementHost)(nil)
+
 func (h *statementHost) PrepareAcceptedDefault(c *exec.Context, consumer *catalog.Relation, fold exec.FoldOrigin, policy exec.DefaultPreparationPolicy) (expr.Expr, *exec.AcceptedDefault, bool, error) {
 	s := h.scope()
 	origin := analyze.DefaultOrigin{Consumer: consumer, Definition: consumer.ColumnMeta.Defaults[fold.Attribute], Fold: fold, Occurrence: c.DefaultOccurrence}
