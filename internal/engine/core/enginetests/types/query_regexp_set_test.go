@@ -92,14 +92,14 @@ func regexpSetUnitLayout(n *plan.SetProjectNode) *plan.SetProjectNode {
 	n.BaseWidth, n.MarkerWidth = len(n.Child.Schema()), len(n.Calls)
 	for i := range n.Calls {
 		n.CallSlots = append(n.CallSlots, i)
-		n.Steps = append(n.Steps, plan.SetStep{Kind: exec.QuerySetCallStep, Index: i})
+		n.Steps = append(n.Steps, plan.SetStep{Kind: plan.QuerySetCallStep, Index: i})
 	}
 	return n
 }
 func regexpSetUnitLower(eng *core.Engine, root plan.Node, expressions []expr.Expr, frame uint32) (plan.Node, []expr.Expr, error) {
 	found := false
 	for _, expression := range expressions {
-		found = found || exec.QuerySetDepth(expression) != 0
+		found = found || plan.QuerySetDepth(expression) != 0
 	}
 	if !found {
 		return root, expressions, nil

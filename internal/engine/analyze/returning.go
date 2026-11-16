@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/parser"
@@ -240,9 +239,9 @@ func (b *Binder) returningQualifier(name parser.ObjectName, pos parser.Position)
 func (b *Binder) returningColumnAt(slot int, pos parser.Position, newValues bool) expr.Expr {
 	column := b.columnAt(slot, pos).(plan.ColumnExpr)
 	if b.Target.returningAliases.mode == returningMerge {
-		side := exec.MergeOldSide
+		side := plan.MergeOldSide
 		if newValues {
-			side = exec.MergeNewSide
+			side = plan.MergeNewSide
 		}
 		return plan.ReturningColumnExpr{ColumnExpr: column, Old: !newValues, Merge: true, Side: side}
 	}
@@ -310,9 +309,9 @@ func (b *Binder) returningColumn(raw parser.ColumnExpr) (expr.Expr, error) {
 		n.Absent = !newValues && mode == returningInsert || newValues && mode == ReturningDelete
 		if mode == returningMerge {
 			n.Merge = true
-			n.Side = exec.MergeOldSide
+			n.Side = plan.MergeOldSide
 			if newValues {
-				n.Side = exec.MergeNewSide
+				n.Side = plan.MergeNewSide
 			}
 		}
 		return n, nil
@@ -371,9 +370,9 @@ func (b *Binder) outerReturningColumnAt(scope *queryBindingScope, slot int, pos 
 	column := b.columnAtOf(scope.relation, slot, pos).(plan.ColumnExpr)
 	column.Frame = scope.frame
 	if scope.returning.mode == returningMerge {
-		side := exec.MergeOldSide
+		side := plan.MergeOldSide
 		if newValues {
-			side = exec.MergeNewSide
+			side = plan.MergeNewSide
 		}
 		return plan.ReturningColumnExpr{ColumnExpr: column, Old: !newValues, Merge: true, Side: side}
 	}

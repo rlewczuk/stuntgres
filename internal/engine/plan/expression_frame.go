@@ -209,3 +209,9 @@ func (e ViewQualificationExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	}
 	return e.User.Eval(ctx)
 }
+
+const (
+	MergeDefaultSide MergeReturningSide = iota
+	MergeOldSide
+	MergeNewSide
+)

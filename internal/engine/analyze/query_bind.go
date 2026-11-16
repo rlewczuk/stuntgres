@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
@@ -90,7 +89,7 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 		index := 0
 		_ = parser.VisitQuerySources(&parser.Select{From: s.From}, nil, func(table *parser.TableReference, _ *parser.Select) error {
 			if index < len(selected) && selected[index].Mode != 0 {
-				b.Query.rowDiagnosticMode = exec.StrongerQueryRowMode(b.Query.rowDiagnosticMode, RowLockDiagnostic(b.Query.lockAdmission.TableMark(table)))
+				b.Query.rowDiagnosticMode = plan.StrongerQueryRowMode(b.Query.rowDiagnosticMode, RowLockDiagnostic(b.Query.lockAdmission.TableMark(table)))
 			}
 			index++
 			return nil
@@ -441,7 +440,7 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 	if b.Query.rowDiagnosticMode != 0 {
 		suffix := ""
 		for _, expression := range projection {
-			if exec.QuerySetDepth(expression) != 0 {
+			if plan.QuerySetDepth(expression) != 0 {
 				suffix = "set-returning functions in the target list"
 				break
 			}

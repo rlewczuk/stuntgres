@@ -737,5 +737,5 @@ func preflightValue(c *Context, info expr.Info, value sqltype.Value, err error) 
 // and imported parameter NULLs retain their existing execution-owned behavior.
 func ArithmeticSetConstantNull(original, current plan.ArithmeticExpr) bool {
 	return (bitwiseConstantNull(current.Left) || bitwiseConstantNull(current.Right)) &&
-		(QuerySetDepth(original) != 0 || QuerySetDepth(current) != 0)
+		(plan.QuerySetDepth(original) != 0 || plan.QuerySetDepth(current) != 0)
 }

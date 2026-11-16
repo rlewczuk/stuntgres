@@ -16,6 +16,9 @@ of execution pruning. Group/occurrence equality, structural NULL, volatility,
 generation admission, jumbling and node-tree presentation are explicit typed
 protocols, not reflection or SQL-text identity. Logical estimates consume captured
 facts without claiming physical cost or provider execution.
+Facts that follow from a typed tree alone (set-call depth, set-step schedule
+checks, FROM call width, MERGE RETURNING sides, row-mark merging) are functions
+of this package: binding, stored validation and execution share them here.
 
 ## Node runtime
 

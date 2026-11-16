@@ -3,7 +3,6 @@ package analyze
 import (
 	"errors"
 	"fmt"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
@@ -175,7 +174,7 @@ func RowLockTargets(from parser.FromItem, clauses []parser.RowLockClause, virtua
 						order++
 						mark.Order = order
 					}
-					marks[i] = exec.MergeQueryRowMark(marks[i], mark)
+					marks[i] = plan.MergeQueryRowMark(marks[i], mark)
 				}
 			}
 			continue
@@ -210,7 +209,7 @@ func RowLockTargets(from parser.FromItem, clauses []parser.RowLockClause, virtua
 						order++
 						mark.Order = order
 					}
-					marks[occurrence] = exec.MergeQueryRowMark(marks[occurrence], mark)
+					marks[occurrence] = plan.MergeQueryRowMark(marks[occurrence], mark)
 				}
 				break
 			}
@@ -320,7 +319,7 @@ func (a *LockAdmission) TableMark(table *parser.TableReference) plan.RowMark {
 	if a != nil {
 		for _, admission := range a.Ordered {
 			if index, ok := admission.Indices[table]; ok && index < len(admission.Marks) {
-				mark = exec.MergeQueryRowMark(mark, admission.Marks[index])
+				mark = plan.MergeQueryRowMark(mark, admission.Marks[index])
 			}
 		}
 	}

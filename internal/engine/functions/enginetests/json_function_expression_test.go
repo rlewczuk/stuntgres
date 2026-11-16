@@ -161,7 +161,7 @@ func TestJSONFunctionKeysRetagWalkRewriteAndDeparse(t *testing.T) {
 			walked++
 		}
 	})
-	if walked != 1 || exec.PlannedVolatility(original) != expr.Immutable || !analyze.SameGroupExpression(original, original) || exec.QuerySetDepth(original) != 1 {
+	if walked != 1 || exec.PlannedVolatility(original) != expr.Immutable || !analyze.SameGroupExpression(original, original) || plan.QuerySetDepth(original) != 1 {
 		t.Fatal("closed traversal", walked)
 	}
 	clone, err := stored.RemapExpression(original, func(r ids.ObjectRef) ids.ObjectRef { return r }, nil)

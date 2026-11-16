@@ -91,7 +91,7 @@ func TestJSONBRecordSourceProjection(t *testing.T) {
 			t.Fatal("unrelated slot, alias, or ordinal changed", out)
 		}
 	}
-	if call.ResultUsage().Type != current || exec.FunctionFromCallWidth(node.Calls[0]) != 3 || len(currentColumns) != 5 {
+	if call.ResultUsage().Type != current || plan.FunctionFromCallWidth(node.Calls[0]) != 3 || len(currentColumns) != 5 {
 		t.Fatal("projection truncated current source authority")
 	}
 	// A second lexical star has its own analyzed target list.

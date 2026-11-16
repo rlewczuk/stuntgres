@@ -32,7 +32,7 @@ func TestQuerySetStoredInheritedMarks(t *testing.T) {
 	ordinary := view.With(func(p *ViewParts) {
 		p.Query = &plan.Query{Root: &plan.ProjectNode{Child: &plan.JoinNode{Left: left, Right: right}}}
 	})
-	for i, want := range []plan.RowMark{outer, exec.MergeQueryRowMark(outer, local)} {
+	for i, want := range []plan.RowMark{outer, plan.MergeQueryRowMark(outer, local)} {
 		if got := ViewLeafRowMark(ordinary, i, outer); got != want {
 			t.Fatalf("ordinary source %d inherited mark: got %+v want %+v", i, got, want)
 		}

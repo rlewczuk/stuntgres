@@ -1,7 +1,6 @@
 package analyze
 
 import (
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
 )
@@ -10,7 +9,7 @@ func (b *Binder) lowerStringInsert(out *Binding) error {
 	row := out.Expressions[0]
 	found := false
 	for _, expr := range row {
-		found = found || exec.QuerySetDepth(expr) != 0
+		found = found || plan.QuerySetDepth(expr) != 0
 	}
 	if !found {
 		return nil

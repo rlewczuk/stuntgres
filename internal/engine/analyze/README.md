@@ -9,6 +9,11 @@ belongs to [`dml`](../dml/README.md).
 
 This package sits above the plan/execution and catalog layers and never imports
 the engine. Core constructs its hosts and owns runtime publication.
+It imports `exec` for bind-time evaluation and the records execution consumes:
+the evaluation `Context` with default preparation and folding, the source
+manifest entry `Leaf` and the aggregate provider `TransitionAggregate`. Facts
+about a typed tree come from `plan` and `expr`; routine descriptor checks come
+from `routine`.
 
 ## What it owns
 

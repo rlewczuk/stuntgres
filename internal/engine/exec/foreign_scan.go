@@ -315,7 +315,7 @@ func openForeignStage(ctx context.Context, state *State, source *Source, node *p
 			mark := plan.RowMark{}
 			for _, entry := range state.Source.Locks.Leaves {
 				if entry.Source.Foreign == f {
-					mark = MergeQueryRowMark(mark, entry.Mark)
+					mark = plan.MergeQueryRowMark(mark, entry.Mark)
 				}
 			}
 			execution.rowMark = mark

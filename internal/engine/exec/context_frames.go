@@ -211,14 +211,8 @@ func (c *Context) EvalMergeAction(e plan.MergeActionExpr) (sqltype.Value, error)
 	return sqltype.String(e.Usage.Type, text), nil
 }
 
-const (
-	MergeDefaultSide plan.MergeReturningSide = iota
-	MergeOldSide
-	MergeNewSide
-)
-
 func mergeReturningAbsent(c *Context, side plan.MergeReturningSide) bool {
-	return side == MergeOldSide && c.MergeAction == parser.MergeInsertAction || side == MergeNewSide && c.MergeAction == parser.MergeDeleteAction
+	return side == plan.MergeOldSide && c.MergeAction == parser.MergeInsertAction || side == plan.MergeNewSide && c.MergeAction == parser.MergeDeleteAction
 }
 
 func (c *Context) EvalCachedOrder(e plan.CachedOrderExpr) (sqltype.Value, error) {

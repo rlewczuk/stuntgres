@@ -2,7 +2,6 @@ package analyze
 
 import (
 	"fmt"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
@@ -37,7 +36,7 @@ func (b *Binder) jsonbRecordQualifierStar(columns []QueryColumn, frame uint32, s
 	}
 	offset := 0
 	for _, expression := range source.Calls {
-		width := exec.FunctionFromCallWidth(expression)
+		width := plan.FunctionFromCallWidth(expression)
 		if call, selected := expression.(functions.JSONBRecord); selected && call.ResultUsage().Type.BaseType().IsComposite() {
 			if offset+width > len(qualifier.Columns) {
 				return nil, fmt.Errorf("stuntgres: invalid JSONB record source span")

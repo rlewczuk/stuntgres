@@ -152,7 +152,7 @@ func (f *ForeignQuerySource) refetchRow(ctx context.Context, source *Source, vis
 	if selected.Type == catalog.ForeignRowMarkCopy || selected.Type == catalog.ForeignRowMarkReference && !reference {
 		return source.Row(visible), true, false, nil
 	}
-	if selected.Type >= catalog.ForeignRowMarkKeyShare && (mark.Mode == 0 || captured.settled.Mode != 0 && MergeQueryRowMark(captured.settled, mark) == captured.settled) {
+	if selected.Type >= catalog.ForeignRowMarkKeyShare && (mark.Mode == 0 || captured.settled.Mode != 0 && plan.MergeQueryRowMark(captured.settled, mark) == captured.settled) {
 		return row, true, captured.updated && len(row) != 0, nil
 	}
 	request = foreignMarkRequest(request.ForeignRequest, mark)
@@ -174,7 +174,7 @@ func (f *ForeignQuerySource) refetchRow(ctx context.Context, source *Source, vis
 	captured.latest = values
 	captured.updated = result.Updated
 	if !reference {
-		captured.settled = MergeQueryRowMark(captured.settled, mark)
+		captured.settled = plan.MergeQueryRowMark(captured.settled, mark)
 	}
 	return values, true, result.Updated, nil
 }

@@ -43,10 +43,10 @@ func (w SourceWalk) Closure() (SourceClosure, error) {
 	var visit func(ids.ObjectRef, lock.Mode) error
 	visit = func(ref ids.ObjectRef, mode lock.Mode) error {
 		prior, visited := c.Modes[ref]
-		if ref == (ids.ObjectRef{}) || visited && exec.StrongerQueryRowMode(prior, mode) == prior {
+		if ref == (ids.ObjectRef{}) || visited && plan.StrongerQueryRowMode(prior, mode) == prior {
 			return nil
 		}
-		c.Modes[ref] = exec.StrongerQueryRowMode(prior, mode)
+		c.Modes[ref] = plan.StrongerQueryRowMode(prior, mode)
 		d, ok := w.Catalog.Relation(ref.Address)
 		if ref.Domain() != w.Domain || ref.Epoch != w.Epoch || !ok {
 			return ids.ErrCatalogReplaced
@@ -62,7 +62,7 @@ func (w SourceWalk) Closure() (SourceClosure, error) {
 		for _, leaf := range w.Leaves {
 			if leaf.Ref == ref {
 				admitted = true
-				admittedMode = exec.StrongerQueryRowMode(admittedMode, leaf.Mark.Mode)
+				admittedMode = plan.StrongerQueryRowMode(admittedMode, leaf.Mark.Mode)
 			}
 		}
 		if !admitted && !visited || admitted && mode != 0 && prior == 0 && admittedMode == 0 {

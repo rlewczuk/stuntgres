@@ -174,7 +174,7 @@ func TestStringSplitExpansion(t *testing.T) {
 					project := private.(*plan.ProjectNode)
 					expansion := project.Child.(*plan.SetProjectNode)
 					for _, scalar := range expansion.Scalars {
-						if exec.QuerySetDepth(scalar) != 0 || scalar.ResultUsage().Type == nil {
+						if plan.QuerySetDepth(scalar) != 0 || scalar.ResultUsage().Type == nil {
 							t.Fatal("effective scalar retained an executable set marker or unresolved usage", scalar)
 						}
 					}
@@ -335,7 +335,7 @@ func TestStringSplitExpansion(t *testing.T) {
 	first := stringSplitMarker(t, b, 1, input, delimiter, marker)
 	second := stringSplitMarker(t, b, 2, stringSplitLiteral(b, "x"), stringSplitLiteral(b, ","))
 	scalar := mathObservedArgument{Info: expr.Info{Usage: text.Usage(), Property: expr.Properties{Volatility: expr.Volatile}}, value: sqltype.String(text, "s"), order: &order, index: 3}
-	node := &plan.SetProjectNode{Child: &plan.SingletonNode{}, Calls: []expr.Expr{first, second}, CallSlots: []int{0, 1}, MarkerWidth: 2, Scalars: []expr.Expr{scalar}, ScalarSlots: []int{0}, Steps: []plan.SetStep{{Kind: exec.QuerySetCallStep, Index: 0}, {Kind: exec.QuerySetCallStep, Index: 1}, {Kind: exec.QuerySetScalarStep, Index: 0}}, Frame: 1, QuerySchema: plan.QuerySchema{{Usage: text.Usage()}, {Usage: text.Usage()}, {Usage: text.Usage()}}}
+	node := &plan.SetProjectNode{Child: &plan.SingletonNode{}, Calls: []expr.Expr{first, second}, CallSlots: []int{0, 1}, MarkerWidth: 2, Scalars: []expr.Expr{scalar}, ScalarSlots: []int{0}, Steps: []plan.SetStep{{Kind: plan.QuerySetCallStep, Index: 0}, {Kind: plan.QuerySetCallStep, Index: 1}, {Kind: plan.QuerySetScalarStep, Index: 0}}, Frame: 1, QuerySchema: plan.QuerySchema{{Usage: text.Usage()}, {Usage: text.Usage()}, {Usage: text.Usage()}}}
 	t.Run("sparse_slot_invariants", func(t *testing.T) {
 		for _, tc := range []struct {
 			name, message string
@@ -382,11 +382,11 @@ func TestStringSplitExpansion(t *testing.T) {
 	t.Run("invalid_target_schedule", func(t *testing.T) {
 		for _, steps := range [][]plan.SetStep{
 			nil,
-			{{Kind: plan.SetStepKind(255), Index: 0}, {Kind: exec.QuerySetCallStep, Index: 1}, {Kind: exec.QuerySetScalarStep, Index: 0}},
-			{{Kind: exec.QuerySetCallStep, Index: -1}, {Kind: exec.QuerySetCallStep, Index: 1}, {Kind: exec.QuerySetScalarStep, Index: 0}},
-			{{Kind: exec.QuerySetCallStep, Index: 2}, {Kind: exec.QuerySetCallStep, Index: 1}, {Kind: exec.QuerySetScalarStep, Index: 0}},
-			{{Kind: exec.QuerySetCallStep, Index: 0}, {Kind: exec.QuerySetCallStep, Index: 0}, {Kind: exec.QuerySetScalarStep, Index: 0}},
-			{{Kind: exec.QuerySetCallStep, Index: 0}, {Kind: exec.QuerySetCallStep, Index: 1}, {Kind: exec.QuerySetScalarStep, Index: 1}},
+			{{Kind: plan.SetStepKind(255), Index: 0}, {Kind: plan.QuerySetCallStep, Index: 1}, {Kind: plan.QuerySetScalarStep, Index: 0}},
+			{{Kind: plan.QuerySetCallStep, Index: -1}, {Kind: plan.QuerySetCallStep, Index: 1}, {Kind: plan.QuerySetScalarStep, Index: 0}},
+			{{Kind: plan.QuerySetCallStep, Index: 2}, {Kind: plan.QuerySetCallStep, Index: 1}, {Kind: plan.QuerySetScalarStep, Index: 0}},
+			{{Kind: plan.QuerySetCallStep, Index: 0}, {Kind: plan.QuerySetCallStep, Index: 0}, {Kind: plan.QuerySetScalarStep, Index: 0}},
+			{{Kind: plan.QuerySetCallStep, Index: 0}, {Kind: plan.QuerySetCallStep, Index: 1}, {Kind: plan.QuerySetScalarStep, Index: 1}},
 		} {
 			private := *node
 			private.Steps = steps
@@ -395,8 +395,8 @@ func TestStringSplitExpansion(t *testing.T) {
 				t.Fatal("malformed target schedule admitted", steps)
 			}
 		}
-		if err := exec.ValidateQuerySetStageOrder(
-			[]plan.SetStep{{Kind: exec.QuerySetCallStep, Index: 0}, {Kind: exec.QuerySetScalarStep, Index: 0}, {Kind: exec.QuerySetCallStep, Index: 1}},
+		if err := plan.ValidateQuerySetStageOrder(
+			[]plan.SetStep{{Kind: plan.QuerySetCallStep, Index: 0}, {Kind: plan.QuerySetScalarStep, Index: 0}, {Kind: plan.QuerySetCallStep, Index: 1}},
 			node.Steps, node.CallSlots, node.ScalarSlots, len(node.Scalars)); err == nil {
 			t.Fatal("valid event coverage concealed a reordered schedule")
 		}
@@ -512,7 +512,7 @@ func TestStringSplitFrames(t *testing.T) {
 	}
 	upper := root.(*plan.SetProjectNode)
 	lower := upper.Child.(*plan.SetProjectNode)
-	if len(lower.Calls) != 2 || len(upper.Calls) != 1 || len(upper.Schema()) != 3 || exec.QuerySetDepth(projection[0]) != 0 || exec.QuerySetDepth(projection[1]) != 0 {
+	if len(lower.Calls) != 2 || len(upper.Calls) != 1 || len(upper.Schema()) != 3 || plan.QuerySetDepth(projection[0]) != 0 || plan.QuerySetDepth(projection[1]) != 0 {
 		t.Fatal("wrong expansion levels", lower, upper)
 	}
 	if projection[1].(plan.ColumnExpr).Slot != companion[0].(plan.ColumnExpr).Slot || projection[0].(plan.ColumnExpr).Frame != 7 {
@@ -615,8 +615,8 @@ func TestStringSplitLifecycle(t *testing.T) {
 		frame := uint32(1)
 		makeStage := func(analysis plan.UnknownOutput) *plan.SetProjectNode {
 			return &plan.SetProjectNode{Child: &plan.SingletonNode{}, Calls: []expr.Expr{call}, CallSlots: []int{0},
-				MarkerWidth: 1, Frame: frame, QuerySchema: plan.QuerySchema{{Usage: call.ResultUsage()}}, Steps: []plan.SetStep{{Kind: exec.QuerySetCallStep, Index: 0}},
-				Template: &plan.SetTemplate{Group: &frame, Expressions: []expr.Expr{analysis, call}, Origins: []expr.Expr{call}, Attempts: true, Steps: []plan.SetStep{{Kind: exec.QuerySetCallStep, Index: 0}}}}
+				MarkerWidth: 1, Frame: frame, QuerySchema: plan.QuerySchema{{Usage: call.ResultUsage()}}, Steps: []plan.SetStep{{Kind: plan.QuerySetCallStep, Index: 0}},
+				Template: &plan.SetTemplate{Group: &frame, Expressions: []expr.Expr{analysis, call}, Origins: []expr.Expr{call}, Attempts: true, Steps: []plan.SetStep{{Kind: plan.QuerySetCallStep, Index: 0}}}}
 		}
 		for _, kind := range []parser.ValueKind{parser.NullValue, parser.StringValue} {
 			stage := makeStage(plan.UnknownOutput{Raw: parser.LiteralExpr{Value: parser.Value{Kind: kind, Text: "retained"}}})
@@ -631,19 +631,19 @@ func TestStringSplitLifecycle(t *testing.T) {
 				if mapped.(*plan.SetProjectNode).Template.Group != stage.Template.Group {
 					t.Fatal("capture changed local-group identity")
 				}
-				if !reflect.DeepEqual(mapped.(*plan.SetProjectNode).Steps, []plan.SetStep{{Kind: exec.QuerySetCallStep, Index: 0}}) ||
-					!reflect.DeepEqual(mapped.(*plan.SetProjectNode).Template.Steps, []plan.SetStep{{Kind: exec.QuerySetCallStep, Index: 0}}) {
+				if !reflect.DeepEqual(mapped.(*plan.SetProjectNode).Steps, []plan.SetStep{{Kind: plan.QuerySetCallStep, Index: 0}}) ||
+					!reflect.DeepEqual(mapped.(*plan.SetProjectNode).Template.Steps, []plan.SetStep{{Kind: plan.QuerySetCallStep, Index: 0}}) {
 					t.Fatal("capture changed target schedule")
 				}
 			}
 		}
-		for _, program := range [][]plan.SetStep{nil, {{Kind: plan.SetStepKind(255), Index: 0}}, {{Kind: exec.QuerySetCallStep, Index: 1}}} {
+		for _, program := range [][]plan.SetStep{nil, {{Kind: plan.SetStepKind(255), Index: 0}}, {{Kind: plan.QuerySetCallStep, Index: 1}}} {
 			stage := makeStage(plan.UnknownOutput{Raw: parser.LiteralExpr{Value: parser.Value{Kind: parser.NullValue}}})
 			stage.Steps = program
 			if err := stored.ValidateViewLeaves(b.BindingCatalog(), stored.NewView(stored.ViewParts{Query: &plan.Query{Root: stage}})); err == nil {
 				t.Fatal("stored executable schedule admitted malformed event", program)
 			}
-			stage.Steps = []plan.SetStep{{Kind: exec.QuerySetCallStep, Index: 0}}
+			stage.Steps = []plan.SetStep{{Kind: plan.QuerySetCallStep, Index: 0}}
 			stage.Template.Steps = program
 			if err := stored.ValidateViewLeaves(b.BindingCatalog(), stored.NewView(stored.ViewParts{Query: &plan.Query{Root: stage}})); err == nil {
 				t.Fatal("stored template schedule admitted malformed event", program)
@@ -664,7 +664,7 @@ func TestStringSplitLifecycle(t *testing.T) {
 		call := stringSplitMarker(t, b, 31, stringSplitLiteral(b, "a,b"), stringSplitLiteral(b, ","))
 		scalar := stringSplitLiteral(b, "s")
 		frame := uint32(1)
-		program := []plan.SetStep{{Kind: exec.QuerySetScalarStep, Index: 0}, {Kind: exec.QuerySetCallStep, Index: 0}}
+		program := []plan.SetStep{{Kind: plan.QuerySetScalarStep, Index: 0}, {Kind: plan.QuerySetCallStep, Index: 0}}
 		makeStage := func() *plan.SetProjectNode {
 			return &plan.SetProjectNode{Child: &plan.SingletonNode{}, Frame: frame, Calls: []expr.Expr{call}, CallSlots: []int{0},
 				MarkerWidth: 1, Scalars: []expr.Expr{scalar}, Steps: program,

@@ -67,7 +67,7 @@ func QueryTableRefs(a access.View, env RelationAdmission, invoker authorization.
 			if principal == (authorization.PrincipalRef{}) {
 				principal = invoker
 			}
-			if err := authorize(leaf.Ref, principal, exec.MergeQueryRowMark(inherited, leaf.Mark)); err != nil {
+			if err := authorize(leaf.Ref, principal, plan.MergeQueryRowMark(inherited, leaf.Mark)); err != nil {
 				return nil, err
 			}
 		}

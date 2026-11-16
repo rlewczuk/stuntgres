@@ -285,3 +285,26 @@ type SQLJSONArrayQuery struct {
 type ArraySubqueryQuery struct {
 	Plan *functions.ArrayAggregateProvider
 }
+
+func StrongerQueryRowMode(a, b lock.Mode) lock.Mode {
+	for _, mode := range [...]lock.Mode{lock.ForUpdate, lock.ForNoKeyUpdate, lock.ForShare, lock.ForKeyShare} {
+		if a == mode || b == mode {
+			return mode
+		}
+	}
+	return 0
+}
+
+func MergeQueryRowMark(a, b RowMark) RowMark {
+	if a.DiagnosticMode == 0 {
+		a.DiagnosticMode = b.DiagnosticMode
+	}
+	if a.Mode == 0 {
+		a.Order = b.Order
+	}
+	a.Mode = StrongerQueryRowMode(a.Mode, b.Mode)
+	if b.Wait > a.Wait {
+		a.Wait = b.Wait
+	}
+	return a
+}

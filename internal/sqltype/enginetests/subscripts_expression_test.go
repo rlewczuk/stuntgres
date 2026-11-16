@@ -235,7 +235,7 @@ func TestSubscriptsExpressionHooks(t *testing.T) {
 			walked++
 		}
 	})
-	if walked != 3 || exec.PlannedVolatility(original) != expr.Immutable || exec.QuerySetDepth(original) != 1 || !analyze.SameGroupExpression(original, original) {
+	if walked != 3 || exec.PlannedVolatility(original) != expr.Immutable || plan.QuerySetDepth(original) != 1 || !analyze.SameGroupExpression(original, original) {
 		t.Fatal("visitor identity", walked)
 	}
 	other := subscriptsUnit(t, view, []sqltype.ArrayDimension{{Lower: 3, Length: 3}}, 1, false)
@@ -447,7 +447,7 @@ func seriesUnit(t *testing.T, d *sqltype.Descriptor, values ...int64) plan.Serie
 func regexpSetUnitLower(eng *core.Engine, root plan.Node, expressions []expr.Expr, frame uint32) (plan.Node, []expr.Expr, error) {
 	found := false
 	for _, expression := range expressions {
-		found = found || exec.QuerySetDepth(expression) != 0
+		found = found || plan.QuerySetDepth(expression) != 0
 	}
 	if !found {
 		return root, expressions, nil

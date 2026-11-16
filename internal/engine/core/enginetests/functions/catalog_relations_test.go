@@ -100,7 +100,7 @@ func TestCatalogRelationsConsumers(t *testing.T) {
 	if !ok {
 		t.Fatal("catalog set was not lowered")
 	}
-	if err := exec.ValidateQuerySetSteps(stage.Steps, len(stage.Calls), len(stage.Scalars)); err != nil {
+	if err := plan.ValidateQuerySetSteps(stage.Steps, len(stage.Calls), len(stage.Scalars)); err != nil {
 		t.Fatal("catalog set occurrence lost its schedule", err)
 	}
 	if _, ok := requests[0].(plan.ColumnExpr); !ok {

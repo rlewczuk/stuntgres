@@ -46,7 +46,7 @@ func TestJSONElementsMarkerRetagAndTraversal(t *testing.T) {
 		if original.ResultUsage().Type != b.Type(id) || original.ResultUsage().Type.IsComposite() || !stored.ValidExpressionUsage(view, original.ResultUsage()) {
 			t.Fatal("scalar result usage", original)
 		}
-		if !original.Properties().StageDependent || original.Properties().Volatility != expr.Immutable || !b.Clause.QueryHasTargetSet || !expr.IsSetSource(original) || exec.QuerySetDepth(original) != 1 {
+		if !original.Properties().StageDependent || original.Properties().Volatility != expr.Immutable || !b.Clause.QueryHasTargetSet || !expr.IsSetSource(original) || plan.QuerySetDepth(original) != 1 {
 			t.Fatal("set properties", original)
 		}
 		fresh := jsonObjectUnitTypes()
@@ -112,7 +112,7 @@ func TestJSONElementsMarkerRetagAndTraversal(t *testing.T) {
 		if err := exec.ValidateFunctionFromLayout(root); err != nil {
 			t.Fatal(err)
 		}
-		if exec.FunctionFromCallWidth(original) != 1 || expr.SourceOutName(original) != "value" {
+		if plan.FunctionFromCallWidth(original) != 1 || expr.SourceOutName(original) != "value" {
 			t.Fatal("scalar OUT layout", original)
 		}
 		if expr.SourceOutName(original.Args[0]) != "" {

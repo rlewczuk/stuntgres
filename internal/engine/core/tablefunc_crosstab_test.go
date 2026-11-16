@@ -141,7 +141,7 @@ func TestTablefuncCrosstabDeferredRecordContext(t *testing.T) {
 		QuerySchema: plan.QuerySchema{{Usage: call.Usage}},
 		Child:       &plan.SingletonNode{}, Calls: []expr.Expr{call.TablefuncCrosstab},
 		Frame: 1, MarkerWidth: 1, CallSlots: []int{0},
-		Steps: []plan.SetStep{{Kind: exec.QuerySetCallStep, Index: 0}},
+		Steps: []plan.SetStep{{Kind: plan.QuerySetCallStep, Index: 0}},
 	}
 	state := &exec.State{Source: &exec.Source{}}
 	stage, err := exec.OpenSetProjectNode(context.Background(), state, node)

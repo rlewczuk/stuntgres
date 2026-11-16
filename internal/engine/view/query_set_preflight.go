@@ -41,7 +41,7 @@ func preflightQuerySet(c *exec.Context, n *plan.SetProjectNode) (plan.Node, erro
 	if !template.Attempts {
 		maxDepth = 0
 		for _, marker := range live {
-			maxDepth = max(maxDepth, exec.QuerySetDepth(marker))
+			maxDepth = max(maxDepth, plan.QuerySetDepth(marker))
 		}
 	}
 	base := n.Child
@@ -66,7 +66,7 @@ func preflightQuerySet(c *exec.Context, n *plan.SetProjectNode) (plan.Node, erro
 		next, _, err := stored.MapExpressionReader(c.Catalog, nil, bound, func(d *sqltype.Descriptor) *sqltype.Descriptor { return d },
 			func(root plan.Node) (plan.Node, error) { return root, nil }, nil, true, func(e expr.Expr) (expr.Expr, bool, error) {
 				for i, original := range template.Origins {
-					if analyze.SameQuerySetOccurrence(e, original) && exec.QuerySetDepth(e) < beforeDepth {
+					if analyze.SameQuerySetOccurrence(e, original) && plan.QuerySetDepth(e) < beforeDepth {
 						return column(original, i), true, nil
 					}
 				}
@@ -88,7 +88,7 @@ func preflightQuerySet(c *exec.Context, n *plan.SetProjectNode) (plan.Node, erro
 		if err != nil {
 			return nil, err
 		}
-		scheduled := !scalarUpper && exec.QuerySetDepth(effective) == 0
+		scheduled := !scalarUpper && plan.QuerySetDepth(effective) == 0
 		if !scalarUpper && !scheduled {
 			effective, err = rewrite(roots[request], maxDepth+1)
 			if err != nil {
@@ -102,7 +102,7 @@ func preflightQuerySet(c *exec.Context, n *plan.SetProjectNode) (plan.Node, erro
 		node := &plan.SetProjectNode{Child: root, QuerySchema: n.QuerySchema, Frame: n.Frame,
 			BaseWidth: n.BaseWidth, MarkerWidth: n.MarkerWidth}
 		for i, marker := range live {
-			if marker == nil || exec.QuerySetDepth(marker) != level+1 {
+			if marker == nil || plan.QuerySetDepth(marker) != level+1 {
 				continue
 			}
 			call := marker

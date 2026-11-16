@@ -2,7 +2,6 @@ package analyze
 
 import (
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
 )
@@ -22,7 +21,7 @@ func (b *Binder) LowerQuerySets(root plan.Node, requests []expr.Expr, companions
 	for level := range maxDepth {
 		for _, bound := range requests {
 			plan.WalkExpression(bound, func(e expr.Expr) {
-				if !expr.IsSetSource(e) || exec.QuerySetDepth(e) != level+1 {
+				if !expr.IsSetSource(e) || plan.QuerySetDepth(e) != level+1 {
 					return
 				}
 				for _, previous := range template.Origins {
@@ -45,7 +44,7 @@ func (b *Binder) LowerQuerySets(root plan.Node, requests []expr.Expr, companions
 	for request, expression := range requests {
 		for i, scalarRequest := range template.ScalarRequests {
 			if request == scalarRequest {
-				template.Steps = append(template.Steps, plan.SetStep{Kind: exec.QuerySetScalarStep, Index: i})
+				template.Steps = append(template.Steps, plan.SetStep{Kind: plan.QuerySetScalarStep, Index: i})
 			}
 		}
 		plan.WalkExpression(expression, func(marker expr.Expr) {
@@ -53,7 +52,7 @@ func (b *Binder) LowerQuerySets(root plan.Node, requests []expr.Expr, companions
 				if !SameQuerySetOccurrence(marker, original) {
 					continue
 				}
-				step := plan.SetStep{Kind: exec.QuerySetCallStep, Index: i}
+				step := plan.SetStep{Kind: plan.QuerySetCallStep, Index: i}
 				for _, previous := range template.Steps {
 					if previous == step {
 						return
@@ -79,7 +78,7 @@ func (b *Binder) LowerQuerySets(root plan.Node, requests []expr.Expr, companions
 	rewrite := func(bound expr.Expr, sql99 bool, beforeDepth int) (expr.Expr, error) {
 		return b.MapQuerySetStage(bound, func(e expr.Expr) (expr.Expr, bool, error) {
 			for i, original := range template.Origins {
-				if (SameQuerySetOccurrence(e, original) || sql99 && expr.IsSetSource(e) && b.SameGroupExpression(e, original)) && exec.QuerySetDepth(e) < beforeDepth {
+				if (SameQuerySetOccurrence(e, original) || sql99 && expr.IsSetSource(e) && b.SameGroupExpression(e, original)) && plan.QuerySetDepth(e) < beforeDepth {
 					return column(original, i), true, nil
 				}
 			}
@@ -90,7 +89,7 @@ func (b *Binder) LowerQuerySets(root plan.Node, requests []expr.Expr, companions
 		node := &plan.SetProjectNode{Child: root, QuerySchema: schema, Frame: b.FrameID(), Template: template,
 			BaseWidth: base, MarkerWidth: len(template.Origins)}
 		for i, original := range template.Origins {
-			if exec.QuerySetDepth(original) != level+1 {
+			if plan.QuerySetDepth(original) != level+1 {
 				continue
 			}
 			call := original
@@ -115,7 +114,7 @@ func (b *Binder) LowerQuerySets(root plan.Node, requests []expr.Expr, companions
 				if err != nil {
 					return nil, err
 				}
-				if exec.QuerySetDepth(effective) == 0 {
+				if plan.QuerySetDepth(effective) == 0 {
 					node.AppendScalar(effective, i, len(template.Scalars))
 				}
 			}
@@ -127,7 +126,7 @@ func (b *Binder) LowerQuerySets(root plan.Node, requests []expr.Expr, companions
 	for i, expr := range requests {
 		cached := false
 		for local := range owner.Scalars {
-			scalar := exec.QuerySetScalarSlot(owner.ScalarSlots, local)
+			scalar := plan.QuerySetScalarSlot(owner.ScalarSlots, local)
 			if template.ScalarRequests[scalar] == i {
 				requests[i] = column(template.Scalars[scalar], len(template.Origins)+scalar)
 				cached = true

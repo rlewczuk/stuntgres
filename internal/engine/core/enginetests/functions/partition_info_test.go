@@ -161,7 +161,7 @@ func TestPartitionInfoProtocol(t *testing.T) {
 			if !ok || len(stage.Calls) != 1 {
 				t.Fatal("missing set stage")
 			}
-			if err := exec.ValidateQuerySetSteps(stage.Steps, len(stage.Calls), len(stage.Scalars)); err != nil {
+			if err := plan.ValidateQuerySetSteps(stage.Steps, len(stage.Calls), len(stage.Scalars)); err != nil {
 				t.Fatal(err)
 			}
 		}

@@ -125,7 +125,7 @@ func TestTablespaceInfoProtocol(t *testing.T) {
 			if !ok || len(stage.Calls) != 1 {
 				t.Fatal("missing selected set stage")
 			}
-			if err := exec.ValidateQuerySetSteps(stage.Steps, len(stage.Calls), len(stage.Scalars)); err != nil {
+			if err := plan.ValidateQuerySetSteps(stage.Steps, len(stage.Calls), len(stage.Scalars)); err != nil {
 				t.Fatal("missing set occurrence schedule", err)
 			}
 			if _, ok := requests[0].(plan.ColumnExpr); !ok {

@@ -327,7 +327,7 @@ func (e *Engine) capturePreparedQuerySourcesRelock(scope *StatementScope, prepar
 			}
 			continue
 		}
-		mark := exec.EffectiveQueryRowMark(leaf.Relation, exec.MergeQueryRowMark(inherited, leaf.Mark))
+		mark := exec.EffectiveQueryRowMark(leaf.Relation, plan.MergeQueryRowMark(inherited, leaf.Mark))
 		var source *exec.Source
 		program := prepared.occurrences[i].program
 		captureForeign := func(child exec.Leaf) (*exec.Source, error) {

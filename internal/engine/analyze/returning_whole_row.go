@@ -3,7 +3,6 @@ package analyze
 import (
 	"fmt"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
@@ -16,14 +15,14 @@ func (b *Binder) returningWholeRow(name string, relation *catalog.Relation, fram
 		return nil, false, nil
 	}
 	old := false
-	side := exec.MergeDefaultSide
+	side := plan.MergeDefaultSide
 	switch {
 	case name == aliases.target:
 	case aliases.old != "" && name == aliases.old:
 		old = true
-		side = exec.MergeOldSide
+		side = plan.MergeOldSide
 	case aliases.new != "" && name == aliases.new:
-		side = exec.MergeNewSide
+		side = plan.MergeNewSide
 	default:
 		return nil, false, nil
 	}
@@ -39,7 +38,7 @@ func (b *Binder) returningWholeRow(name string, relation *catalog.Relation, fram
 	members := make([]expr.Expr, len(relation.Columns))
 	scope := &queryBindingScope{relation: relation, frame: frame, returning: aliases}
 	for i := range members {
-		if aliases.mode == returningMerge && side == exec.MergeDefaultSide {
+		if aliases.mode == returningMerge && side == plan.MergeDefaultSide {
 			column := b.columnAtOf(relation, i, pos).(plan.ColumnExpr)
 			column.Frame = frame
 			members[i] = column

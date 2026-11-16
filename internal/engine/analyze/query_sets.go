@@ -1,7 +1,6 @@
 package analyze
 
 import (
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
 )
@@ -23,7 +22,7 @@ func SameQuerySetOccurrence(a, b expr.Expr) bool {
 func QuerySetStageSteps(original []plan.SetStep, callSlots, scalarSlots []int, scalars int) []plan.SetStep {
 	steps := make([]plan.SetStep, 0, len(callSlots)+scalars)
 	for _, step := range original {
-		if local, present := exec.StringSetLocalStep(step, callSlots, scalarSlots, scalars); present {
+		if local, present := plan.StringSetLocalStep(step, callSlots, scalarSlots, scalars); present {
 			steps = append(steps, local)
 		}
 	}
@@ -36,7 +35,7 @@ func QuerySetStageSteps(original []plan.SetStep, callSlots, scalarSlots []int, s
 func QuerySetProjectionDepth(expressions []expr.Expr) (int, bool) {
 	depth, upper := 0, false
 	for _, expression := range expressions {
-		current := exec.QuerySetDepth(expression)
+		current := plan.QuerySetDepth(expression)
 		if current > depth {
 			depth, upper = current, !expr.IsSetSource(expression)
 		} else if current > 0 && current == depth && !expr.IsSetSource(expression) {
@@ -113,7 +112,7 @@ func sameQueryScalarProjection(a, b expr.Expr) bool {
 func QuerySetPeerClosure(requests []expr.Expr, companions [][]expr.Expr) ([]expr.Expr, []expr.Expr) {
 	depth := 0
 	for _, expression := range requests {
-		depth = max(depth, exec.QuerySetDepth(expression))
+		depth = max(depth, plan.QuerySetDepth(expression))
 	}
 	if depth == 0 {
 		return requests, nil
@@ -123,7 +122,7 @@ func QuerySetPeerClosure(requests []expr.Expr, companions [][]expr.Expr) ([]expr
 		templates = append(templates, expressions...)
 		for _, expression := range expressions {
 			plan.WalkExpression(expression, func(marker expr.Expr) {
-				if expr.IsSetSource(marker) && exec.QuerySetDepth(marker) <= depth {
+				if expr.IsSetSource(marker) && plan.QuerySetDepth(marker) <= depth {
 					requests = append(requests, marker)
 				}
 			})

@@ -485,7 +485,7 @@ func TestPartialIndexCandidateFallback(t *testing.T) {
 				leaf.PartialCandidate = nil
 			}
 			f.e.Mu.Lock()
-			mask := core.EngineCapturePartialMaskLocked(f.e, scope, leaf, view, exec.MergeQueryRowMark(inherited, leaf.Mark))
+			mask := core.EngineCapturePartialMaskLocked(f.e, scope, leaf, view, plan.MergeQueryRowMark(inherited, leaf.Mark))
 			f.e.Mu.Unlock()
 			if mask != nil {
 				t.Fatal("unsafe mask attached")

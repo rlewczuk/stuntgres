@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/parser"
@@ -70,15 +69,6 @@ type QueryLockLineage struct {
 	CurrentOrder     []sqltype.Value
 	CurrentIndex     int
 	state            *State
-}
-
-func StrongerQueryRowMode(a, b lock.Mode) lock.Mode {
-	for _, mode := range [...]lock.Mode{lock.ForUpdate, lock.ForNoKeyUpdate, lock.ForShare, lock.ForKeyShare} {
-		if a == mode || b == mode {
-			return mode
-		}
-	}
-	return 0
 }
 
 func QuerySourceAt(bundle *Source, occurrence int) *Source {
@@ -350,12 +340,12 @@ func ArbitrateViewQuery(ctx context.Context, state *State, node plan.Node, child
 	due := make([]plan.RowMark, len(locks.Leaves))
 	for _, mark := range child.Pending {
 		for _, occurrence := range mark.Occurrences {
-			due[occurrence] = MergeQueryRowMark(due[occurrence], mark.Mark)
+			due[occurrence] = plan.MergeQueryRowMark(due[occurrence], mark.Mark)
 		}
 	}
 	for i, mark := range due {
 		if mark.Mode != 0 {
-			due[i] = MergeQueryRowMark(mark, locks.Leaves[i].Mark)
+			due[i] = plan.MergeQueryRowMark(mark, locks.Leaves[i].Mark)
 		}
 	}
 	occurrences := AppendQueryOccurrences(nil, child.Source)
@@ -701,20 +691,6 @@ func EffectiveQueryRowMark(relation *catalog.Relation, mark plan.RowMark) plan.R
 		return plan.RowMark{}
 	}
 	return mark
-}
-
-func MergeQueryRowMark(a, b plan.RowMark) plan.RowMark {
-	if a.DiagnosticMode == 0 {
-		a.DiagnosticMode = b.DiagnosticMode
-	}
-	if a.Mode == 0 {
-		a.Order = b.Order
-	}
-	a.Mode = StrongerQueryRowMode(a.Mode, b.Mode)
-	if b.Wait > a.Wait {
-		a.Wait = b.Wait
-	}
-	return a
 }
 
 // Resolve the physical expansion once at each existing demand frontier. The

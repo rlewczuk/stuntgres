@@ -3,7 +3,6 @@ package stored
 import (
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/plan"
@@ -49,7 +48,7 @@ func ViewRowLockLegality(d *View, mode lock.Mode) error {
 func ViewLeafRowMark(view *View, occurrence int, inherited plan.RowMark) plan.RowMark {
 	mark := view.Sources()[occurrence].Mark
 	if inherited.Mode != 0 && analyze.QueryRowMarkReachesSource(view.Query().Root, occurrence) {
-		mark = exec.MergeQueryRowMark(inherited, mark)
+		mark = plan.MergeQueryRowMark(inherited, mark)
 	}
 	return mark
 }

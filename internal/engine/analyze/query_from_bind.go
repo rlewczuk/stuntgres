@@ -169,9 +169,9 @@ func (b *Binder) queryColumn(raw parser.ColumnExpr) (expr.Expr, error) {
 				n.Absent = !newValues && mode == returningInsert || newValues && mode == ReturningDelete
 				if mode == returningMerge {
 					n.Merge = true
-					n.Side = exec.MergeOldSide
+					n.Side = plan.MergeOldSide
 					if newValues {
-						n.Side = exec.MergeNewSide
+						n.Side = plan.MergeNewSide
 					}
 				}
 				return n, nil
@@ -995,7 +995,7 @@ func (b *Binder) BindMixedFunctionTable(rawCalls []parser.FunctionExpr, ordinali
 					return nil, QueryNamespace{}, fmt.Errorf("stuntgres: invalid function result declaration")
 				}
 			}
-			for j := range exec.FunctionFromCallWidth(node) {
+			for j := range plan.FunctionFromCallWidth(node) {
 				member := shape.CompositeMember(j)
 				column := catalog.Column{Name: member.Name, Usage: member.Usage}
 				if declaration != nil {

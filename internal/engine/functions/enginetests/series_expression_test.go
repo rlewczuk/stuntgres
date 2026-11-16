@@ -174,11 +174,11 @@ func TestSeriesExpressionHooks(t *testing.T) {
 		} {
 			node, changed, err := fold()
 			value, ok := node.(plan.LiteralExpr)
-			if err != nil || !changed || !ok || !value.Value.IsNull() || value.ResultUsage() != wrapper.ResultUsage() || exec.QuerySetDepth(node) != 0 {
+			if err != nil || !changed || !ok || !value.Value.IsNull() || value.ResultUsage() != wrapper.ResultUsage() || plan.QuerySetDepth(node) != 0 {
 				t.Fatal("strict set wrapper retained cardinality", node, changed, err)
 			}
 		}
-		if exec.QuerySetDepth(wrapper) != 1 || exec.QuerySetDepth(original) != 1 {
+		if plan.QuerySetDepth(wrapper) != 1 || plan.QuerySetDepth(original) != 1 {
 			t.Fatal("mutated analyzed marker")
 		}
 		parameter := null
@@ -226,7 +226,7 @@ func TestSeriesExpressionHooks(t *testing.T) {
 			walked++
 		}
 	})
-	if walked != 3 || exec.PlannedVolatility(original) != expr.Immutable || exec.QuerySetDepth(original) != 1 || !analyze.SameGroupExpression(original, original) {
+	if walked != 3 || exec.PlannedVolatility(original) != expr.Immutable || plan.QuerySetDepth(original) != 1 || !analyze.SameGroupExpression(original, original) {
 		t.Fatal(walked)
 	}
 	if analyze.SameGroupExpression(original, seriesUnit(t, d, 1, 3, 2)) || analyze.SameGroupExpression(original, seriesUnit(t, fresh, 1, 3, 1)) {
@@ -455,7 +455,7 @@ func TestSeriesFinalization(t *testing.T) {
 func regexpSetUnitLower(eng *core.Engine, root plan.Node, expressions []expr.Expr, frame uint32) (plan.Node, []expr.Expr, error) {
 	found := false
 	for _, expression := range expressions {
-		found = found || exec.QuerySetDepth(expression) != 0
+		found = found || plan.QuerySetDepth(expression) != 0
 	}
 	if !found {
 		return root, expressions, nil

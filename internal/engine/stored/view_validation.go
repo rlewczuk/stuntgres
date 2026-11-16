@@ -238,13 +238,13 @@ func validateViewLeaves(catalog catalog.Read, definition *View, modifier func(*p
 				n.ScalarSlots != nil && len(n.ScalarSlots) != len(n.Scalars) {
 				return fmt.Errorf("stuntgres: invalid stored string set frame")
 			}
-			if err := exec.ValidateQuerySetSteps(n.Template.Steps, len(n.Template.Origins), len(n.Template.Scalars)); err != nil {
+			if err := plan.ValidateQuerySetSteps(n.Template.Steps, len(n.Template.Origins), len(n.Template.Scalars)); err != nil {
 				return err
 			}
-			if err := exec.ValidateQuerySetSteps(n.Steps, len(n.Calls), len(n.Scalars)); err != nil {
+			if err := plan.ValidateQuerySetSteps(n.Steps, len(n.Calls), len(n.Scalars)); err != nil {
 				return err
 			}
-			if err := exec.ValidateQuerySetStageOrder(n.Template.Steps, n.Steps, n.CallSlots, n.ScalarSlots, len(n.Scalars)); err != nil {
+			if err := plan.ValidateQuerySetStageOrder(n.Template.Steps, n.Steps, n.CallSlots, n.ScalarSlots, len(n.Scalars)); err != nil {
 				return err
 			}
 			base := n.BaseWidth
@@ -282,12 +282,12 @@ func validateViewLeaves(catalog catalog.Read, definition *View, modifier func(*p
 				}
 			}
 			for i, scalar := range n.Scalars {
-				slot := exec.QuerySetScalarSlot(n.ScalarSlots, i)
-				if slot < 0 || slot >= len(n.Template.Scalars) || scalar == nil || exec.QuerySetDepth(scalar) != 0 || scalar.ResultUsage() != n.Schema()[base+n.MarkerWidth+slot].Usage || scalar.SourcePosition() != n.Template.Scalars[slot].SourcePosition() {
+				slot := plan.QuerySetScalarSlot(n.ScalarSlots, i)
+				if slot < 0 || slot >= len(n.Template.Scalars) || scalar == nil || plan.QuerySetDepth(scalar) != 0 || scalar.ResultUsage() != n.Schema()[base+n.MarkerWidth+slot].Usage || scalar.SourcePosition() != n.Template.Scalars[slot].SourcePosition() {
 					return fmt.Errorf("stuntgres: invalid stored string scalar usage")
 				}
 				for previous := range i {
-					if exec.QuerySetScalarSlot(n.ScalarSlots, previous) == slot {
+					if plan.QuerySetScalarSlot(n.ScalarSlots, previous) == slot {
 						return fmt.Errorf("stuntgres: duplicate stored string scalar slot")
 					}
 				}

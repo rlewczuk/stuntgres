@@ -50,7 +50,7 @@ func TestJSONEachMarkerRetagWalkAndReconstruction(t *testing.T) {
 		if shape.ID() != 2249 || shape.CompositeLen() != 2 || shape.CompositeMember(0).Name != "key" || shape.CompositeMember(1).Name != "value" || shape.CompositeMember(0).Usage.Type != b.Type(sqltype.Text) || shape.CompositeMember(1).Usage.Type != b.Type(valueID) || !stored.ValidExpressionUsage(view, original.ResultUsage()) {
 			t.Fatal("analysis shape", shape)
 		}
-		if !original.Properties().StageDependent || original.Properties().Volatility != expr.Immutable || !b.Clause.QueryHasTargetSet || !expr.IsSetSource(original) || exec.QuerySetDepth(original) != 1 {
+		if !original.Properties().StageDependent || original.Properties().Volatility != expr.Immutable || !b.Clause.QueryHasTargetSet || !expr.IsSetSource(original) || plan.QuerySetDepth(original) != 1 {
 			t.Fatal("set properties", original)
 		}
 		fresh := jsonObjectUnitTypes()
@@ -177,7 +177,7 @@ func regexpSetUnitLayout(n *plan.SetProjectNode) *plan.SetProjectNode {
 	n.BaseWidth, n.MarkerWidth = len(n.Child.Schema()), len(n.Calls)
 	for i := range n.Calls {
 		n.CallSlots = append(n.CallSlots, i)
-		n.Steps = append(n.Steps, plan.SetStep{Kind: exec.QuerySetCallStep, Index: i})
+		n.Steps = append(n.Steps, plan.SetStep{Kind: plan.QuerySetCallStep, Index: i})
 	}
 	return n
 }

@@ -2,7 +2,6 @@ package analyze
 
 import (
 	"fmt"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/plan"
 
@@ -121,7 +120,7 @@ func QueryRowLockLegality(root plan.Node, mode lock.Mode) error {
 			if n.CTE != nil {
 				return QueryRowLockLegality(n.Query.Root, QueryRootRowMode(n.Query.Root))
 			}
-			return QueryRowLockLegality(n.Query.Root, exec.StrongerQueryRowMode(mode, QueryRootRowMode(n.Query.Root)))
+			return QueryRowLockLegality(n.Query.Root, plan.StrongerQueryRowMode(mode, QueryRootRowMode(n.Query.Root)))
 		case *plan.JoinNode:
 			if err := from(n.Left); err != nil {
 				return err
@@ -165,7 +164,7 @@ func QueryRowMarkReachesSource(node plan.Node, occurrence int) bool {
 // QueryOccurrenceMark merges the inherited mark with an occurrence's own mark.
 func QueryOccurrenceMark(marks []plan.RowMark, occurrence int, inherited plan.RowMark) plan.RowMark {
 	if occurrence < len(marks) {
-		return exec.MergeQueryRowMark(inherited, marks[occurrence])
+		return plan.MergeQueryRowMark(inherited, marks[occurrence])
 	}
 	return inherited
 }

@@ -465,7 +465,7 @@ func ValidateMarkedQueryJoin(c *exec.Context, node plan.Node, view catalog.Read,
 			local := make([]plan.RowMark, width)
 			copy(local, marks)
 			for i, mark := range n.Marks {
-				local[i] = exec.MergeQueryRowMark(local[i], mark)
+				local[i] = plan.MergeQueryRowMark(local[i], mark)
 			}
 			marks = local
 		}

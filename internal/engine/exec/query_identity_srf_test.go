@@ -184,7 +184,7 @@ func TestQueryIdentitySetProjectAdapters(t *testing.T) {
 			columns = append(columns, catalog.Column{Name: "expanded", Usage: f.integer.Usage()})
 			node := &plan.SetProjectNode{QuerySchema: columns, Child: &plan.SourceNode{Ref: input.Ref, QuerySchema: schema},
 				BaseWidth: 2, MarkerWidth: 1, Calls: []expr.Expr{queryIdentitySRF(t, f.integer)}, CallSlots: []int{0},
-				Steps: []plan.SetStep{{Kind: QuerySetCallStep}}, Frame: 1}
+				Steps: []plan.SetStep{{Kind: plan.QuerySetCallStep}}, Frame: 1}
 			state := &State{Source: input, IdentityReads: locks != nil && kind != "locator", Retain: true, methodsCaptured: true, asyncCaptured: true}
 			// The dispatcher installs invocation retention on the opened stage.
 			// Keep that actual owner alive through EOF and lineage inspection.

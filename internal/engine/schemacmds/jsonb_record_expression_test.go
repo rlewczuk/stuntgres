@@ -95,7 +95,7 @@ func TestJSONBRecordBinding(t *testing.T) {
 		t.Fatal(err)
 	}
 	set := node.(*plan.FunctionFromNode).Calls[0]
-	if !expr.IsSetSource(set) || exec.FunctionFromCallWidth(set) != 2 || !set.Properties().StageDependent {
+	if !expr.IsSetSource(set) || plan.FunctionFromCallWidth(set) != 2 || !set.Properties().StageDependent {
 		t.Fatal("recordset placement/width", set)
 	}
 	cursor, err := exec.OpenFunctionSource(eval, set)

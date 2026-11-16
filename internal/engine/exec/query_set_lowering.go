@@ -12,95 +12,6 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func QuerySetDepth(bound expr.Expr) int {
-	depth := 0
-	plan.ExpressionChildren(bound, func(child expr.Expr) {
-		if d := QuerySetDepth(child); d > depth {
-			depth = d
-		}
-	})
-	if expr.IsSetSource(bound) {
-		depth++
-	}
-	return depth
-}
-
-func QuerySetScalarSlot(slots []int, index int) int {
-	if slots == nil {
-		return index
-	}
-	return slots[index]
-}
-
-func StringSetLocalStep(step plan.SetStep, callSlots, scalarSlots []int, scalars int) (plan.SetStep, bool) {
-	slots := callSlots
-	switch step.Kind {
-	case QuerySetCallStep:
-	case QuerySetScalarStep:
-		if scalarSlots == nil {
-			return step, step.Index >= 0 && step.Index < scalars
-		}
-		slots = scalarSlots
-	default:
-		return plan.SetStep{}, false
-	}
-	for i, slot := range slots {
-		if slot == step.Index {
-			step.Index = i
-			return step, true
-		}
-	}
-	return plan.SetStep{}, false
-}
-
-func ValidateQuerySetSteps(steps []plan.SetStep, calls, scalars int) error {
-	if len(steps) != calls+scalars {
-		return fmt.Errorf("stuntgres: incomplete string set schedule")
-	}
-	for i, step := range steps {
-		width := calls
-		switch step.Kind {
-		case QuerySetCallStep:
-		case QuerySetScalarStep:
-			width = scalars
-		default:
-			return fmt.Errorf("stuntgres: invalid string set schedule kind")
-		}
-		if step.Index < 0 || step.Index >= width {
-			return fmt.Errorf("stuntgres: invalid string set schedule index")
-		}
-		for _, previous := range steps[:i] {
-			if previous == step {
-				return fmt.Errorf("stuntgres: duplicate string set schedule event")
-			}
-		}
-	}
-	return nil
-}
-
-func ValidateQuerySetStageOrder(original, executable []plan.SetStep, callSlots, scalarSlots []int, scalars int) error {
-	position := 0
-	for _, original := range original {
-		step, present := StringSetLocalStep(original, callSlots, scalarSlots, scalars)
-		if !present {
-			continue
-		}
-		if position >= len(executable) || executable[position] != step {
-			return fmt.Errorf("stuntgres: invalid string set schedule order")
-		}
-		position++
-	}
-	if position != len(executable) {
-		return fmt.Errorf("stuntgres: invalid string set schedule owner")
-	}
-	return nil
-}
-
-const (
-	QuerySetCallStep plan.SetStepKind = iota
-	QuerySetScalarStep
-)
-
 type FunctionSetInvocation struct{ Cursors []expr.SourceCursor }
 
 func (s *FunctionSetInvocation) Close() {
@@ -312,28 +223,28 @@ func OpenSetProjectNode(ctx context.Context, state *State, n *plan.SetProjectNod
 	}
 	scalarWidth := width - base - callWidth
 	for i := range n.Scalars {
-		slot := QuerySetScalarSlot(n.ScalarSlots, i)
-		if slot < 0 || slot >= scalarWidth || n.Scalars[i] == nil || QuerySetDepth(n.Scalars[i]) != 0 || n.Scalars[i].ResultUsage() != n.Schema()[base+callWidth+slot].Usage {
+		slot := plan.QuerySetScalarSlot(n.ScalarSlots, i)
+		if slot < 0 || slot >= scalarWidth || n.Scalars[i] == nil || plan.QuerySetDepth(n.Scalars[i]) != 0 || n.Scalars[i].ResultUsage() != n.Schema()[base+callWidth+slot].Usage {
 			child.Close()
 			return Stage{}, fmt.Errorf("stuntgres: invalid string set scalar slot")
 		}
 		for previous := range i {
-			if QuerySetScalarSlot(n.ScalarSlots, previous) == slot {
+			if plan.QuerySetScalarSlot(n.ScalarSlots, previous) == slot {
 				child.Close()
 				return Stage{}, fmt.Errorf("stuntgres: duplicate string set scalar slot")
 			}
 		}
 	}
-	if err := ValidateQuerySetSteps(n.Steps, len(n.Calls), len(n.Scalars)); err != nil {
+	if err := plan.ValidateQuerySetSteps(n.Steps, len(n.Calls), len(n.Scalars)); err != nil {
 		child.Close()
 		return Stage{}, err
 	}
 	if n.Template != nil {
-		if err := ValidateQuerySetSteps(n.Template.Steps, len(n.Template.Origins), len(n.Template.Scalars)); err != nil {
+		if err := plan.ValidateQuerySetSteps(n.Template.Steps, len(n.Template.Origins), len(n.Template.Scalars)); err != nil {
 			child.Close()
 			return Stage{}, err
 		}
-		if err := ValidateQuerySetStageOrder(n.Template.Steps, n.Steps, n.CallSlots, n.ScalarSlots, len(n.Scalars)); err != nil {
+		if err := plan.ValidateQuerySetStageOrder(n.Template.Steps, n.Steps, n.CallSlots, n.ScalarSlots, len(n.Scalars)); err != nil {
 			child.Close()
 			return Stage{}, err
 		}
@@ -373,7 +284,7 @@ func OpenSetProjectNode(ctx context.Context, state *State, n *plan.SetProjectNod
 				if err := sampleCheckpoint(ctx); err != nil {
 					return false, err
 				}
-				if step.Kind == QuerySetScalarStep {
+				if step.Kind == plan.QuerySetScalarStep {
 					value, err := n.Scalars[step.Index].Eval(&evaluation)
 					if err != nil {
 						return false, err
@@ -381,7 +292,7 @@ func OpenSetProjectNode(ctx context.Context, state *State, n *plan.SetProjectNod
 					if err := sampleCheckpoint(ctx); err != nil {
 						return false, err
 					}
-					frame[base+callWidth+QuerySetScalarSlot(n.ScalarSlots, step.Index)] = value
+					frame[base+callWidth+plan.QuerySetScalarSlot(n.ScalarSlots, step.Index)] = value
 					continue
 				}
 				call := n.Calls[step.Index]
@@ -429,15 +340,6 @@ func OpenSetProjectNode(ctx context.Context, state *State, n *plan.SetProjectNod
 	return out, nil
 }
 
-// Result usages are the immutable source of FROM spans. Targets continue to
-// occupy one record-valued marker slot; only FROM expands member columns.
-func FunctionFromCallWidth(call expr.Expr) int {
-	if typ := call.ResultUsage().Type.BaseType(); typ.IsComposite() {
-		return typ.CompositeLen()
-	}
-	return 1
-}
-
 func ValidateFunctionFromLayout(n *plan.FunctionFromNode) error {
 	if len(n.Calls) == 0 {
 		return fmt.Errorf("stuntgres: empty function source")
@@ -458,7 +360,7 @@ func ValidateFunctionFromLayout(n *plan.FunctionFromNode) error {
 				return fmt.Errorf("stuntgres: invalid function source scalar plan")
 			}
 		}
-		width := FunctionFromCallWidth(call)
+		width := plan.FunctionFromCallWidth(call)
 		if !expr.AllowsSource(call) || width < 0 || offset+width > len(n.Schema()) {
 			return fmt.Errorf("stuntgres: invalid function source layout")
 		}
@@ -499,7 +401,7 @@ func (s *FunctionSetInvocation) NextFrom(ctx context.Context, calls []expr.Expr,
 		if err := sampleCheckpoint(ctx); err != nil {
 			return false, err
 		}
-		width := FunctionFromCallWidth(calls[i])
+		width := plan.FunctionFromCallWidth(calls[i])
 		if base := typ.BaseType(); base.IsComposite() {
 			if ok && (value.Type() != typ || !value.IsNull() && value.CompositeLen() != width) {
 				return false, fmt.Errorf("stuntgres: invalid function record")

@@ -52,7 +52,7 @@ func (r *Renderer) sourceDetails(tree *Tree, source *plan.SourceNode, relation *
 		// A stored producer resets all three flags. An ordinary derived query
 		// preserves Outer/Invocation but recomputes identity demand.
 		r.foreign = explainForeignContext{}
-		inherited := exec.MergeQueryRowMark(r.inheritedMark, leaf.Mark)
+		inherited := plan.MergeQueryRowMark(r.inheritedMark, leaf.Mark)
 		r.inheritedMark = plan.RowMark{}
 		r.frames, r.occurrences, r.auth = maps.Clone(frames), maps.Clone(occurrences), auth
 		r.leaves = make([]exec.Leaf, len(definition.Sources()))

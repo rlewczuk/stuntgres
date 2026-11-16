@@ -1,7 +1,6 @@
 package analyze
 
 import (
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
 )
@@ -18,7 +17,7 @@ func (b *Binder) ScheduleQueryProjection(root plan.Node, projection []expr.Expr,
 	}
 	var late []expr.Expr
 	for i, bound := range projection {
-		if exec.QuerySetDepth(bound) != 0 {
+		if plan.QuerySetDepth(bound) != 0 {
 			continue
 		}
 		if bound.ResultUsage().Type == nil {

@@ -2,7 +2,6 @@ package analyze
 
 import (
 	"strconv"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/parser"
@@ -198,7 +197,7 @@ func (b *Binder) FinishDistinctOn(root plan.Node, order, on []plan.SortKey, fami
 	} else {
 		early := make([]expr.Expr, 0)
 		for i, e := range projection {
-			if exec.QuerySetDepth(e) != 0 {
+			if plan.QuerySetDepth(e) != 0 {
 				continue
 			}
 			if e.Properties().Volatility == expr.Volatile || e.ResultUsage().Type == nil {

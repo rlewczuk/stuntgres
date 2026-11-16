@@ -42,7 +42,7 @@ func (r *Renderer) foreignScanRelock(tree *Tree, node *plan.SourceNode, relation
 	if node.Occurrence >= 0 && node.Occurrence < len(r.leaves) {
 		leaf := r.leaves[node.Occurrence]
 		if leaf.Ref.Address == node.Ref.Address {
-			mark = exec.MergeQueryRowMark(mark, leaf.Mark)
+			mark = plan.MergeQueryRowMark(mark, leaf.Mark)
 			uses = leaf.Uses
 			if uses == nil {
 				uses = []int{}

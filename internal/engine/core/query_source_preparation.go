@@ -79,7 +79,7 @@ func (e *Engine) prepareQuerySourcesRelock(s *StatementScope, leaves []exec.Leaf
 		if leaf.AnalysisOnly {
 			continue
 		}
-		mark := exec.EffectiveQueryRowMark(leaf.Relation, exec.MergeQueryRowMark(inherited, leaf.Mark))
+		mark := exec.EffectiveQueryRowMark(leaf.Relation, plan.MergeQueryRowMark(inherited, leaf.Mark))
 		command := catalog.PolicySelect
 		if mark.Mode != 0 {
 			command = catalog.PolicyUpdate
