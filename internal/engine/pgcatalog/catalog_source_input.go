@@ -215,9 +215,9 @@ type RewriteCatalogFact struct {
 	Qual, Action sqltype.Value
 }
 
-// Capabilities take values, not query bindings or live authority objects.
-// Constructing the adapter does not perform any of these operations.
-type Runtime interface {
+// EngineFacts are the Runtime methods the engine answers itself: session
+// registries, statistics, progress and parameter validation.
+type EngineFacts interface {
 	CursorCount() int
 	VisitCursors(func(CursorFact) error) error
 	PreparedStatementCount() int
@@ -245,6 +245,13 @@ type Runtime interface {
 	VisitCopyProgress(context.Context, func(CopyProgressFact) error) error
 	VisitCreateIndexProgress(context.Context, func(CreateIndexProgressFact) error) error
 	VisitAnalyzeProgress(context.Context, func(AnalyzeProgressFact) error) error
+	ValidateParameter(catalog.Read, *catalog.Parameter) error
+}
+
+// Capabilities take values, not query bindings or live authority objects.
+// Constructing the adapter does not perform any of these operations.
+type Runtime interface {
+	EngineFacts
 	TimezoneInput() sqltype.InputEnvironment
 	DatabaseName() string
 	TemporaryOwner() ids.SessionToken
@@ -253,7 +260,6 @@ type Runtime interface {
 	Effective(ids.ObjectRef, bool) (authorization.Privileges, error)
 	CanUse(ids.ObjectRef) error
 	SelectColumns(ids.ObjectRef, *catalog.Relation) error
-	ValidateParameter(catalog.Read, *catalog.Parameter) error
 	ForeignServerVisible(*catalog.ForeignObject, authorization.PrincipalRef) (bool, error)
 	VisitCheckAttributes(context.Context, *catalog.Relation, expr.Expr, func(int32) error) error
 	ExpressionReferences(context.Context, catalog.Read, expr.Expr) ([]ids.ObjectAddress, error)

@@ -19,7 +19,6 @@ import (
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/sqltype"
-	"time"
 )
 
 // Runtime implements pgcatalog.Runtime for one catalog source capture.
@@ -49,34 +48,7 @@ type Host interface {
 	RestrictedRelations() settings.RestrictedRelationKinds
 	// CatalogOwner is the backing engine's catalog owner, or nil without one.
 	CatalogOwner() *catalog.Owner
-	CursorCount() int
-	VisitCursors(func(pgcatalog.CursorFact) error) error
-	PreparedStatementCount() int
-	VisitPreparedStatements(context.Context, func(pgcatalog.PreparedStatementFact) error) error
-	SessionSettings(context.Context) ([]pgcatalog.SettingsFact, error)
-	TwoPhaseCount() int
-	VisitTwoPhaseTransactions(context.Context, func(pgcatalog.TwoPhaseFact) error) error
-	ValidateParameter(catalog.Read, *catalog.Parameter) error
-	Maintenance(ids.ObjectAddress) (pgcatalog.MaintenanceFact, bool)
-	TableStatistics(ids.ObjectAddress) pgcatalog.MaintenanceFact
-	XactRelationStatistics(ids.ObjectAddress) pgcatalog.XactRelationFact
-	XactFunctionStatistics(ids.ObjectAddress) (pgcatalog.FunctionFact, bool)
-	FunctionStatistics(ids.ObjectAddress) (pgcatalog.FunctionFact, bool)
-	TableBlockStatistics(ids.ObjectAddress) pgcatalog.IndexBlockFact
-	SequenceIOStatistics(ids.ObjectAddress) int64
-	IndexStatistics(ids.ObjectAddress) pgcatalog.IndexStatisticsFact
-	IndexBlockStatistics(ids.ObjectAddress) pgcatalog.IndexBlockFact
-	DatabaseStatistics(ids.OID) pgcatalog.DatabaseStatisticsFact
-	IOStatisticsReset() time.Time
-	VisitExtendedStatistics(context.Context, func(ids.OID, bool, sqltype.Value, sqltype.Value, sqltype.Value, sqltype.Value) error) error
-	VisitAttributeStatistics(context.Context, *catalog.Relation, func([]sqltype.Value) error) error
-	VisitExtendedStatisticsView(context.Context, *catalog.Relation, func([]sqltype.Value) error) error
-	DatabaseFrozenXID() uint64
-	VisitVacuumProgress(context.Context, func(pgcatalog.VacuumProgressFact) error) error
-	VisitClusterProgress(context.Context, func(pgcatalog.ClusterProgressFact) error) error
-	VisitCopyProgress(context.Context, func(pgcatalog.CopyProgressFact) error) error
-	VisitCreateIndexProgress(context.Context, func(pgcatalog.CreateIndexProgressFact) error) error
-	VisitAnalyzeProgress(context.Context, func(pgcatalog.AnalyzeProgressFact) error) error
+	pgcatalog.EngineFacts
 }
 
 var _ pgcatalog.Runtime = Runtime{}
