@@ -61,14 +61,14 @@ func EnginePreparePrivateCatalog(x *Engine, ctx context.Context, c *session.Jour
 	return x.preparePrivateCatalog(ctx, c, epoch)
 }
 
-// PreparedCatalogPublishEpoch returns x.epoch.
-func PreparedCatalogPublishEpoch(x *PreparedCatalogPublish) ids.CatalogEpoch { return x.epoch }
+// ValidatedCatalogPublishEpoch returns x.epoch.
+func ValidatedCatalogPublishEpoch(x *ValidatedCatalogPublish) ids.CatalogEpoch { return x.epoch }
 
-// PreparedCatalogPublishStage returns x.stage.
-func PreparedCatalogPublishStage(x *PreparedCatalogPublish) *CatalogStage { return x.stage }
+// ValidatedCatalogPublishStage returns x.stage.
+func ValidatedCatalogPublishStage(x *ValidatedCatalogPublish) *CatalogStage { return x.stage }
 
-// SetPreparedCatalogPublishCtx sets x.ctx.
-func SetPreparedCatalogPublishCtx(x *PreparedCatalogPublish, v context.Context) { x.ctx = v }
+// SetValidatedCatalogPublishCtx sets x.ctx.
+func SetValidatedCatalogPublishCtx(x *ValidatedCatalogPublish, v context.Context) { x.ctx = v }
 
 // CatalogRoleReadFenceFields holds the catalogRoleReadFence fields tests set.
 type CatalogRoleReadFenceFields struct {

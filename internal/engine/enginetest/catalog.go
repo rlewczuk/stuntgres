@@ -48,8 +48,8 @@ func RoleTableRef(t testing.TB, e *core.Engine, name string) ids.ObjectRef {
 }
 
 // PublishCatalog publishes p outside any operation or statement.
-func PublishCatalog(e *core.Engine, p *core.PreparedCatalogPublish, token core.PublishToken) (core.ChangeSet, error) {
-	return e.PublishPreparedCatalog(nil, nil, p, token)
+func PublishCatalog(e *core.Engine, p *core.ValidatedCatalogPublish, token core.PublishToken) (core.ChangeSet, error) {
+	return e.PublishValidatedCatalog(nil, nil, p, token)
 }
 
 // ValidateObjectRef checks, under e.Mu, that view and ref belong to e.

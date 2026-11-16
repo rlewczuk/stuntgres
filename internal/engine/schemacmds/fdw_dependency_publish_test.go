@@ -82,7 +82,7 @@ func fdwLateUnitSetup(t *testing.T, edge string) (*core.Engine, *session.Session
 	return e, a, b, drop, create, target
 }
 
-func fdwPrepareLateUnitDrop(t *testing.T, e *core.Engine, scope *core.StatementScope, query string) *core.PreparedCatalogPublish {
+func fdwPrepareLateUnitDrop(t *testing.T, e *core.Engine, scope *core.StatementScope, query string) *core.ValidatedCatalogPublish {
 	t.Helper()
 	stmt := enginetest.Statement(t, query)
 	var stage *core.CatalogStage
@@ -153,7 +153,7 @@ func TestFDWLateDependencyPublication(t *testing.T) {
 					// not merely before preparation of the retirement candidate.
 					enginetest.SessionSQL(t, b, create)
 					before := e.Catalog.State
-					_, err = e.PublishCatalogOperation(op, nil, prepared, core.PublishToken{Epoch: core.PreparedCatalogPublishEpoch(prepared)})
+					_, err = e.PublishCatalogOperation(op, nil, prepared, core.PublishToken{Epoch: core.ValidatedCatalogPublishEpoch(prepared)})
 					fdwLateUnitConflict(t, err, e, before)
 				case "active":
 					enginetest.SessionSQL(t, a, "BEGIN")
@@ -161,7 +161,7 @@ func TestFDWLateDependencyPublication(t *testing.T) {
 						// Public explicit DROP SCHEMA is deliberately excluded.
 						// Exercise the existing eligible private catalog publisher
 						// with a genuine prepared schema retirement stage instead.
-						if err := fdwApplyLateUnitStage(t, e, a, func(scope *core.StatementScope) (*core.PreparedCatalogPublish, error) {
+						if err := fdwApplyLateUnitStage(t, e, a, func(scope *core.StatementScope) (*core.ValidatedCatalogPublish, error) {
 							return fdwPrepareLateUnitDrop(t, e, scope, drop), nil
 						}); err != nil {
 							t.Fatal(err)
@@ -188,7 +188,7 @@ func TestFDWLateDependencyPublication(t *testing.T) {
 						err := message.scope.Gate(enginetest.Statement(t, "SELECT 1"))
 						if err == nil {
 							prepared := fdwPrepareLateUnitDrop(t, e, message.scope, drop)
-							_, err = e.PublishCatalogOperation(message.op, message.scope, prepared, core.PublishToken{Epoch: core.PreparedCatalogPublishEpoch(prepared)})
+							_, err = e.PublishCatalogOperation(message.op, message.scope, prepared, core.PublishToken{Epoch: core.ValidatedCatalogPublishEpoch(prepared)})
 						}
 						if finish := message.scope.Finish(err); err == nil {
 							err = finish
@@ -222,7 +222,7 @@ func TestFDWLateDependencyPublication(t *testing.T) {
 				}
 				defer scope.Finish(context.Canceled)
 				prepared := fdwPrepareLateUnitDrop(t, e, scope, drop)
-				if _, err := e.PublishCatalogOperation(op, nil, prepared, core.PublishToken{Epoch: core.PreparedCatalogPublishEpoch(prepared)}); err != nil {
+				if _, err := e.PublishCatalogOperation(op, nil, prepared, core.PublishToken{Epoch: core.ValidatedCatalogPublishEpoch(prepared)}); err != nil {
 					t.Fatal(err)
 				}
 			case "active":
@@ -350,7 +350,7 @@ func TestFDWLateDependencyPublication(t *testing.T) {
 				defer scope.Finish(context.Canceled)
 				prepared := fdwPrepareLateUnitDrop(t, e, scope, drop)
 				enginetest.SessionSQL(t, b, "ALTER SERVER fdw_unrelated_server OPTIONS(tag 'changed')")
-				_, err = e.PublishCatalogOperation(op, nil, prepared, core.PublishToken{Epoch: core.PreparedCatalogPublishEpoch(prepared)})
+				_, err = e.PublishCatalogOperation(op, nil, prepared, core.PublishToken{Epoch: core.ValidatedCatalogPublishEpoch(prepared)})
 			case "active":
 				enginetest.SessionSQL(t, a, "BEGIN")
 				enginetest.SessionSQL(t, a, drop)
@@ -412,7 +412,7 @@ func TestFDWLateDependencyOwnRewire(t *testing.T) {
 	}
 }
 
-func fdwApplyLateUnitStage(t *testing.T, e *core.Engine, session *session.Session, prepare func(*core.StatementScope) (*core.PreparedCatalogPublish, error)) error {
+func fdwApplyLateUnitStage(t *testing.T, e *core.Engine, session *session.Session, prepare func(*core.StatementScope) (*core.ValidatedCatalogPublish, error)) error {
 	t.Helper()
 	op, err := session.Acquire(context.Background())
 	if err != nil {
@@ -431,10 +431,10 @@ func fdwApplyLateUnitStage(t *testing.T, e *core.Engine, session *session.Sessio
 	}
 	prepared, err := prepare(scope)
 	if prepared != nil {
-		defer e.DiscardCatalogStage(core.PreparedCatalogPublishStage(prepared))
+		defer e.DiscardCatalogStage(core.ValidatedCatalogPublishStage(prepared))
 	}
 	if err == nil {
-		_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: core.PreparedCatalogPublishEpoch(prepared)})
+		_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: core.ValidatedCatalogPublishEpoch(prepared)})
 	}
 	if finish := scope.Finish(err); err == nil {
 		err = finish
@@ -444,7 +444,7 @@ func fdwApplyLateUnitStage(t *testing.T, e *core.Engine, session *session.Sessio
 
 func fdwEditLateUnitServer(t *testing.T, e *core.Engine, session *session.Session, address ids.ObjectAddress, edit func(*core.CatalogStage, *catalog.ForeignObject) error) error {
 	t.Helper()
-	return fdwApplyLateUnitStage(t, e, session, func(scope *core.StatementScope) (*core.PreparedCatalogPublish, error) {
+	return fdwApplyLateUnitStage(t, e, session, func(scope *core.StatementScope) (*core.ValidatedCatalogPublish, error) {
 		e.Mu.Lock()
 		auth, err := e.AuthorizationLocked(scope.Op)
 		var stage *core.CatalogStage

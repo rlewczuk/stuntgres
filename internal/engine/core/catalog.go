@@ -199,7 +199,7 @@ func (s *CatalogStage) cascadeMetadataRevision(revision ids.DefinitionRevision) 
 	return revision + 1, nil
 }
 
-type PreparedCatalogPublish struct {
+type ValidatedCatalogPublish struct {
 	stage *CatalogStage
 	epoch ids.CatalogEpoch
 	ctx   context.Context
@@ -555,7 +555,7 @@ func (e *Engine) validateCatalogDescriptor(s *CatalogStage, read catalog.Read, d
 	return err
 }
 
-func (e *Engine) ValidateCatalogStage(ctx context.Context, s *CatalogStage) (*PreparedCatalogPublish, error) {
+func (e *Engine) ValidateCatalogStage(ctx context.Context, s *CatalogStage) (*ValidatedCatalogPublish, error) {
 	if err := e.normalizeCatalogStage(ctx, s); err != nil {
 		return nil, err
 	}
@@ -593,7 +593,7 @@ func (e *Engine) ValidateCatalogStage(ctx context.Context, s *CatalogStage) (*Pr
 		return nil, err
 	}
 	s.Lifecycle = catalogValidated
-	return &PreparedCatalogPublish{stage: s, epoch: s.Base.Epoch(), ctx: ctx}, nil
+	return &ValidatedCatalogPublish{stage: s, epoch: s.Base.Epoch(), ctx: ctx}, nil
 }
 
 func (s *StatementScope) acquireCatalogStageInputs(stage *CatalogStage) error {
@@ -638,7 +638,7 @@ func (s *StatementScope) UsesCatalogOverlay() bool {
 	return s != nil && (s.Owner.State == session.TxActive || s.EventCommand != nil && s.EventCommand.holdsEffects || s.Catalog != nil || s.invocation.depth != 0)
 }
 
-func (e *Engine) PublishCatalogOperation(op *session.Operation, scope *StatementScope, p *PreparedCatalogPublish, token PublishToken) (ChangeSet, error) {
+func (e *Engine) PublishCatalogOperation(op *session.Operation, scope *StatementScope, p *ValidatedCatalogPublish, token PublishToken) (ChangeSet, error) {
 	if p == nil || p.stage == nil || p.stage.Owner != e || p.stage.Lifecycle != catalogValidated {
 		return ChangeSet{}, fmt.Errorf("stuntgres: invalid catalog publication")
 	}
@@ -673,13 +673,13 @@ func (e *Engine) PublishCatalogOperation(op *session.Operation, scope *Statement
 		}
 		return catalogStageChanges(p.stage), nil
 	}
-	changes, err := e.PublishPreparedCatalog(op, scope, p, token)
+	changes, err := e.PublishValidatedCatalog(op, scope, p, token)
 	if err == nil && scope != nil && scope.EventCommand != nil && scope.EventCommand.CollectDDL {
 		scope.EventCommand.Commands = append(scope.EventCommand.Commands, p.stage.DDLCommands...)
 	}
 	return changes, err
 }
-func (e *Engine) PublishPreparedCatalog(op *session.Operation, scope *StatementScope, p *PreparedCatalogPublish, token PublishToken) (ChangeSet, error) {
+func (e *Engine) PublishValidatedCatalog(op *session.Operation, scope *StatementScope, p *ValidatedCatalogPublish, token PublishToken) (ChangeSet, error) {
 	if p == nil || p.stage == nil || p.stage.Owner != e || p.stage.Lifecycle != catalogValidated {
 		return ChangeSet{}, fmt.Errorf("stuntgres: invalid catalog publication")
 	}
@@ -1010,7 +1010,7 @@ type catalogPublishInputs struct {
 // capturePublishInputsLocked rechecks every fence of a validated stage against
 // the current catalog and storage and captures the roots the unlocked build
 // starts from. It leaves the committed roots unchanged.
-func (e *Engine) capturePublishInputsLocked(op *session.Operation, scope *StatementScope, p *PreparedCatalogPublish, token PublishToken) (catalogPublishInputs, error) {
+func (e *Engine) capturePublishInputsLocked(op *session.Operation, scope *StatementScope, p *ValidatedCatalogPublish, token PublishToken) (catalogPublishInputs, error) {
 	s := p.stage
 	if s.Lifecycle != catalogValidated {
 		return catalogPublishInputs{}, fmt.Errorf("stuntgres: invalid catalog publication")

@@ -164,7 +164,7 @@ func TestRLSPolicyPublicationCanceled(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	core.SetPreparedCatalogPublishCtx(prepared, ctx)
+	core.SetValidatedCatalogPublishCtx(prepared, ctx)
 	if _, err = enginetest.PublishCatalog(e, prepared, core.PublishToken{Epoch: base.Epoch()}); err == nil {
 		t.Fatal("canceled stage published")
 	}

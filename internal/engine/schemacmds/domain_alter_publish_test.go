@@ -20,7 +20,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func domainAlterPublicationFixture(t *testing.T) (*core.Engine, *session.Operation, func(), *catalog.Type, *catalog.Relation, *core.CatalogStage, *core.PreparedCatalogPublish) {
+func domainAlterPublicationFixture(t *testing.T) (*core.Engine, *session.Operation, func(), *catalog.Type, *catalog.Relation, *core.CatalogStage, *core.ValidatedCatalogPublish) {
 	t.Helper()
 	e := engine.New()
 	op, done := enginetest.RoleOperation(t, e, "postgres")
@@ -141,7 +141,7 @@ func TestDomainAlterConstraintPublication(t *testing.T) {
 			if mode == "cancel_after" {
 				barrier.late = cancel
 			}
-			core.SetPreparedCatalogPublishCtx(prepared, barrier)
+			core.SetValidatedCatalogPublishCtx(prepared, barrier)
 			before, store := e.Catalog.State, e.Storage.Relations[table.Address()]
 			finished := make(chan error, 1)
 			joined := false

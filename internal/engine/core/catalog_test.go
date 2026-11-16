@@ -248,7 +248,7 @@ func TestCatalogStageAddressCollision(t *testing.T) {
 	base := e.CatalogRead()
 	ns := ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: enginetest.CatalogUnitOID(t, e)}
-	prepare := func(name string) *core.PreparedCatalogPublish {
+	prepare := func(name string) *core.ValidatedCatalogPublish {
 		t.Helper()
 		stage := e.BeginCatalogStage(base)
 		d := &catalog.Relation{ObjectAddress: address, Owner: e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres"), ObjectNamespace: ns, ObjectName: name, ObjectRevision: 1, Columns: []catalog.Column{{Name: "id", Usage: enginetest.Usage(e, sqltype.Int4)}}, Index: map[string]int{"id": 0}, Attributes: []int32{1}}

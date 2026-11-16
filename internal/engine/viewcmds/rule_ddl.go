@@ -266,7 +266,7 @@ func publishRelationChangeAndUnlock(e *core.Engine, scope *core.StatementScope, 
 	}
 	err := stage.Replace(change.Next)
 	if err == nil {
-		var prepared *core.PreparedCatalogPublish
+		var prepared *core.ValidatedCatalogPublish
 		prepared, err = e.ValidateCatalogStage(scope.Op.Context(), stage)
 		if err == nil {
 			_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublishToken{Epoch: change.Ref.Epoch})

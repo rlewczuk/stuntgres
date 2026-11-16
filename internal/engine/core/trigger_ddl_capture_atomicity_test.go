@@ -130,7 +130,7 @@ func triggerCaptureAtomicTransfer(t *testing.T) {
 				if explicit {
 					err = e.StageCatalogOverlay(scope, stage, scope.PendingCatalog().Clone())
 				} else {
-					_, err = e.PublishPreparedCatalog(op, scope, prepared, core.PublishToken{Epoch: before.Epoch()})
+					_, err = e.PublishValidatedCatalog(op, scope, prepared, core.PublishToken{Epoch: before.Epoch()})
 				}
 				if reason == "accepted" {
 					if err != nil {

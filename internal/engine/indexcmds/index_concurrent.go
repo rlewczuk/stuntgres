@@ -128,7 +128,7 @@ func publishConcurrentIndexRoot(e *core.Engine, scope *core.StatementScope, synt
 		stage.Indexes().Candidates = map[ids.ObjectAddress]index.RootCandidate{address: {Root: root, Index: &next, Storage: store, Generation: snapshot.Generation, Ends: snapshot.Ends, Length: len(snapshot.Versions)}}
 		err = stage.Replace(&next)
 		if err == nil {
-			var prepared *core.PreparedCatalogPublish
+			var prepared *core.ValidatedCatalogPublish
 			prepared, err = e.ValidateCatalogStage(scope.Op.Context(), stage)
 			if err == nil {
 				_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublishToken{Epoch: auth.Catalog.Epoch()})
@@ -183,7 +183,7 @@ func publishConcurrentIndexValid(e *core.Engine, scope *core.StatementScope, syn
 		e.Mu.Unlock()
 		err = stage.Replace(&next)
 		if err == nil {
-			var prepared *core.PreparedCatalogPublish
+			var prepared *core.ValidatedCatalogPublish
 			prepared, err = e.ValidateCatalogStage(scope.Op.Context(), stage)
 			if err == nil {
 				_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublishToken{Epoch: auth.Catalog.Epoch()})

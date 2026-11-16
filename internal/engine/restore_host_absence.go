@@ -161,7 +161,7 @@ func afterRestoreHostAbsences(r *restoreRun, op *session.Operation, statement pa
 		if err != nil {
 			return err
 		}
-		if _, err = e.PublishPreparedCatalog(op, nil, prepared, core.PublishToken{Epoch: read.Epoch()}); err != nil {
+		if _, err = e.PublishValidatedCatalog(op, nil, prepared, core.PublishToken{Epoch: read.Epoch()}); err != nil {
 			return err
 		}
 	}

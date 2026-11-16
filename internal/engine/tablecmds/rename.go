@@ -138,7 +138,7 @@ func RenameRelationAndUnlock(e *core.Engine, scope *core.StatementScope, op *ses
 		if err != nil {
 			return core.Result{}, err
 		}
-		var prepared *core.PreparedCatalogPublish
+		var prepared *core.ValidatedCatalogPublish
 		prepared, err = e.ValidateCatalogStage(op.Context(), stage)
 		if err == nil {
 			_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: ref.Epoch})

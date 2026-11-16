@@ -261,7 +261,7 @@ func TestDomainAlterDefaultNullabilityPublication(t *testing.T) {
 				case "cancel":
 					ctx, cancel := context.WithCancel(context.Background())
 					cancel()
-					core.SetPreparedCatalogPublishCtx(prepared, ctx)
+					core.SetValidatedCatalogPublishCtx(prepared, ctx)
 				case "root", "length", "generation", "ends":
 					copy := *e.Storage.Relations[table.Address()]
 					switch kind {

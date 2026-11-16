@@ -334,7 +334,7 @@ func pgLocksUnitAssignmentRoute(t *testing.T, route string) {
 		next := *d
 		next.ObjectRevision++
 		if err = stage.Replace(&next); err == nil {
-			var publication *core.PreparedCatalogPublish
+			var publication *core.ValidatedCatalogPublish
 			publication, err = e.ValidateCatalogStage(context.Background(), stage)
 			if err == nil {
 				_, err = e.PublishCatalogOperation(op, scope, publication, core.PublishToken{Epoch: ref.Epoch})

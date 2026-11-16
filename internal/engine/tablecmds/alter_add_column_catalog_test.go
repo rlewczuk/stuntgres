@@ -168,6 +168,6 @@ func TestAlterAddColumnNativeImportPreservesCeilingAndSource(t *testing.T) {
 }
 
 // publishCatalog publishes p outside any operation or statement.
-func publishCatalog(e *core.Engine, p *core.PreparedCatalogPublish, token core.PublishToken) (core.ChangeSet, error) {
-	return e.PublishPreparedCatalog(nil, nil, p, token)
+func publishCatalog(e *core.Engine, p *core.ValidatedCatalogPublish, token core.PublishToken) (core.ChangeSet, error) {
+	return e.PublishValidatedCatalog(nil, nil, p, token)
 }

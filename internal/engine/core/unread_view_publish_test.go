@@ -80,7 +80,7 @@ func unreadPublicationSource(t *testing.T, v *stored.View, address ids.ObjectAdd
 // production ALTER TYPE owner before ReownStagedTypeGenerationsLocked refreshes
 // the dependent view. The INCLUDE column makes the index genuinely affected.
 // A NULL enum cell needs no invented conversion or test-only type equivalence.
-func unreadPublicationStage(t *testing.T, e *core.Engine) (*core.CatalogStage, *core.PreparedCatalogPublish, *catalog.Relation, *catalog.Relation) {
+func unreadPublicationStage(t *testing.T, e *core.Engine) (*core.CatalogStage, *core.ValidatedCatalogPublish, *catalog.Relation, *catalog.Relation) {
 	t.Helper()
 	base := e.CatalogRead()
 	old := unreadPublicationRelation(t, e, base, "unread_source")
@@ -198,7 +198,7 @@ func TestUnreadViewRefreshPublicationFences(t *testing.T) {
 			if phase == "index" && (winner.Get(oldIndex.Address()) == oldIndex || e.Storage.IndexRoots[oldIndex.Address()] == oldIndexRoot) {
 				t.Fatal("REINDEX fixture did not replace its observed descriptor and authentic index root")
 			}
-			_, err = e.PublishPreparedCatalog(op, nil, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
+			_, err = e.PublishValidatedCatalog(op, nil, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
 			if phase == "commit" || phase == "unrelated" {
 				if err != nil {
 					t.Fatal(err)

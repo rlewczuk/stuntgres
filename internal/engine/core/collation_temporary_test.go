@@ -226,7 +226,7 @@ func TestClientEncodingTemporaryPublication(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	barrier := &temporaryPublicationContext{Context: ctx, engine: e, entered: make(chan struct{}), release: make(chan struct{})}
-	core.SetPreparedCatalogPublishCtx(prepared, barrier)
+	core.SetValidatedCatalogPublishCtx(prepared, barrier)
 	done := make(chan error, 1)
 	joined := false
 	defer func() {
@@ -245,7 +245,7 @@ func TestClientEncodingTemporaryPublication(t *testing.T) {
 		}
 	}()
 	go func() {
-		_, err := e.PublishPreparedCatalog(nil, nil, prepared, core.PublishToken{Epoch: base.Epoch()})
+		_, err := e.PublishValidatedCatalog(nil, nil, prepared, core.PublishToken{Epoch: base.Epoch()})
 		done <- err
 	}()
 	select {

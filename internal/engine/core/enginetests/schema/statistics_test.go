@@ -176,7 +176,7 @@ func TestStatisticsObjectPublicationConcurrentSource(t *testing.T) {
 	var admission sync.Once
 	e.Catalog.Providers[ids.StatisticExtClassID] = alterDropProvider{original, func() { admission.Do(func() { close(entered); <-release }) }}
 	type statisticsPublicationResult struct {
-		prepared *core.PreparedCatalogPublish
+		prepared *core.ValidatedCatalogPublish
 		err      error
 	}
 	finished := make(chan statisticsPublicationResult, 1)

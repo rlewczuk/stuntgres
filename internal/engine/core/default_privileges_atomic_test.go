@@ -278,7 +278,7 @@ func TestDefaultPrivilegesCreationFence(t *testing.T) {
 			var once sync.Once
 			f.e.Catalog.Providers[ids.RelationClassID] = alterDropProvider{Provider: provider, callback: func() { once.Do(func() { close(entered); <-release }) }}
 			type result struct {
-				p   *core.PreparedCatalogPublish
+				p   *core.ValidatedCatalogPublish
 				err error
 			}
 			resultCh := make(chan result, 1)

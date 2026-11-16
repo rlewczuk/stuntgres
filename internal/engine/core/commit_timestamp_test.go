@@ -155,7 +155,7 @@ func commitTimePublicationWindows(t *testing.T, originAware bool) {
 				}
 				xid := e.Visibility.Entries[ref].AssignedXID
 				old := e.Catalog.State
-				var prepared *core.PreparedCatalogPublish
+				var prepared *core.ValidatedCatalogPublish
 				var writes map[ids.ObjectAddress][]storage.RowVersion
 				var rowStore *storage.Relation
 				if route != "empty" {
@@ -192,7 +192,7 @@ func commitTimePublicationWindows(t *testing.T, originAware bool) {
 				barrier := &transactionBarrierContext{Context: ctx, entered: make(chan struct{}), release: make(chan struct{})}
 				if route == "catalog" {
 					// Two existing final p.ctx checks surround authority validation.
-					core.SetPreparedCatalogPublishCtx(prepared, barrier)
+					core.SetValidatedCatalogPublishCtx(prepared, barrier)
 					barrier.checks.Store(1)
 				} else {
 					// With no indexes, both row paths have one final operation preflight.

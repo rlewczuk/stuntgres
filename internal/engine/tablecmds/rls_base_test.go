@@ -152,7 +152,7 @@ func TestRLSBaseCancellationAndLocks(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	core.SetPreparedCatalogPublishCtx(prepared, ctx)
+	core.SetValidatedCatalogPublishCtx(prepared, ctx)
 	if _, err := publishCatalog(e, prepared, core.PublishToken{Epoch: base.Epoch()}); err == nil {
 		t.Fatal("canceled flags published")
 	}
