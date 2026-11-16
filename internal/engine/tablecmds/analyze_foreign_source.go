@@ -114,23 +114,7 @@ type analyzeForeignSample struct {
 
 func (f *analyzeForeignSource) acquire(e *core.Engine, s *core.StatementScope, auth core.AuthorizationView, target int, verbose bool) (*analyzeForeignSample, error) {
 	e.Mu.Lock()
-	current, err := e.AuthorizationLocked(s.Op)
-	if err == nil && (current.Catalog.State() != auth.Catalog.State() || current.Roles != auth.Roles) {
-		err = ids.ErrCatalogReplaced
-	}
-	if err == nil {
-		err = s.Op.Context().Err()
-	}
-	if err != nil {
-		e.Mu.Unlock()
-		return nil, err
-	}
-	importer, exporter, codecs := e.Foreign.Codecs()
-	if !codecs {
-		e.Mu.Unlock()
-		return nil, fmt.Errorf("stuntgres: foreign value codecs are not installed")
-	}
-	_, request, err := fdw.ScanRequest(current.View, f.relation.Owner, f.relation, nil, current.RestrictedRelations())
+	current, importer, exporter, request, err := f.captureSourceLocked(e, s, auth)
 	e.Mu.Unlock()
 	if err != nil {
 		return nil, err
@@ -163,6 +147,27 @@ func (f *analyzeForeignSource) acquire(e *core.Engine, s *core.StatementScope, a
 		slots[i] = f.relation.IndexForAttribute(attribute)
 	}
 	return &analyzeForeignSample{ForeignSample: sample, source: &exec.ForeignQuerySource{Wrapper: f.wrapper, Request: request, Columns: f.relation.Columns, ImportValue: importer, ExportValue: exporter}, slots: slots}, nil
+}
+
+// captureSourceLocked is the lock window of acquire.
+// Engine.Mu is held on entry and on every return.
+func (f *analyzeForeignSource) captureSourceLocked(e *core.Engine, s *core.StatementScope, auth core.AuthorizationView) (core.AuthorizationView, exec.ForeignValueImporter, exec.ForeignValueExporter, catalog.ForeignRequest, error) {
+	current, err := e.AuthorizationLocked(s.Op)
+	if err == nil && (current.Catalog.State() != auth.Catalog.State() || current.Roles != auth.Roles) {
+		err = ids.ErrCatalogReplaced
+	}
+	if err == nil {
+		err = s.Op.Context().Err()
+	}
+	if err != nil {
+		return core.AuthorizationView{}, nil, nil, catalog.ForeignRequest{}, err
+	}
+	importer, exporter, codecs := e.Foreign.Codecs()
+	if !codecs {
+		return core.AuthorizationView{}, nil, nil, catalog.ForeignRequest{}, fmt.Errorf("stuntgres: foreign value codecs are not installed")
+	}
+	_, request, err := fdw.ScanRequest(current.View, f.relation.Owner, f.relation, nil, current.RestrictedRelations())
+	return current, importer, exporter, request, err
 }
 
 func (sample *analyzeForeignSample) each(evaluation *exec.Context, yield func([]sqltype.Value) error) error {

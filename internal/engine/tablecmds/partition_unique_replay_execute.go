@@ -2,6 +2,7 @@ package tablecmds
 
 import (
 	"fmt"
+	"stuntgres/internal/engine/partition"
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
@@ -22,20 +23,11 @@ func executePartitionUniqueReplayAndUnlock(e *core.Engine, scope *core.Statement
 		return core.Result{}, err
 	}
 	e.Mu.Lock()
-	auth, err := e.StatementAuthorizationLocked(op, raw)
-	if err == nil && !core.PartitionUniqueReplayAllowed(op, auth, raw, table) {
-		err = ids.ErrCatalogReplaced
-	}
+	stage, auth, err := stagePartitionUniqueReplayLocked(e, scope, op, raw, table, origin)
+	e.Mu.Unlock()
 	if err != nil {
-		e.Mu.Unlock()
 		return core.Result{}, err
 	}
-	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
-	stage.Indexes().Output = scope.Output
-	for _, descriptor := range origin.Descriptors {
-		stage.DomainBases = append(stage.DomainBases, descriptor)
-	}
-	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)
 	next, err := stageAddedUnique(e, op, auth, stage, table, origin.Definition)
 	if err != nil {
@@ -62,4 +54,23 @@ func executePartitionUniqueReplayAndUnlock(e *core.Engine, scope *core.Statement
 		return core.Result{}, err
 	}
 	return core.Result{}, e.StageCatalogOverlay(scope, stage, scope.PendingCatalog().Clone())
+}
+
+// stagePartitionUniqueReplayLocked is the lock window of executePartitionUniqueReplayAndUnlock.
+// Engine.Mu is held on entry and on every return.
+func stagePartitionUniqueReplayLocked(e *core.Engine, scope *core.StatementScope, op *session.Operation, raw *parser.AlterTable, table *catalog.Relation, origin *partition.UniqueReplay) (*core.CatalogStage, core.AuthorizationView, error) {
+	var auth core.AuthorizationView
+	auth, err := e.StatementAuthorizationLocked(op, raw)
+	if err == nil && !core.PartitionUniqueReplayAllowed(op, auth, raw, table) {
+		err = ids.ErrCatalogReplaced
+	}
+	if err != nil {
+		return nil, auth, err
+	}
+	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
+	stage.Indexes().Output = scope.Output
+	for _, descriptor := range origin.Descriptors {
+		stage.DomainBases = append(stage.DomainBases, descriptor)
+	}
+	return stage, auth, nil
 }

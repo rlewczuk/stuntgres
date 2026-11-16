@@ -446,25 +446,12 @@ func dropSequences(e *core.Engine, scope *core.StatementScope, s *parser.DropSeq
 		}
 	}
 	e.Mu.Lock()
-	auth, err = e.AuthorizationLocked(scope.Op)
-	if err != nil {
-		e.Mu.Unlock()
-		return core.Result{}, err
-	}
-	changes := scope.PendingCatalog().Clone()
-	targets := make([]ids.ObjectAddress, len(refs))
-	for i, ref := range refs {
-		targets[i] = ref.Address
-	}
-	// Every stored-expression owner shares one private dependency closure.
-	checkStage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
-	defer e.DiscardCatalogStage(checkStage)
-	checkStage.Drop.DependencyPath, err = core.ReferencePath(auth)
-	if err != nil {
-		e.Mu.Unlock()
-		return core.Result{}, err
-	}
+	changes, targets, checkStage, auth, err := stageSequenceDropLocked(e, scope, refs)
 	e.Mu.Unlock()
+	defer e.DiscardCatalogStage(checkStage)
+	if err != nil {
+		return core.Result{}, err
+	}
 	drop := core.StageDropProvider(scope.Op.Context(), checkStage, scope, changes, nil)
 	dependencies, err := drop.PrepareExpressionDependencies(targets, s.Mode, ids.ObjectAddress{})
 	if err != nil {
@@ -533,4 +520,27 @@ func dropSequences(e *core.Engine, scope *core.StatementScope, s *parser.DropSeq
 	scope.RecordDroppedObjects(checkStage.DropRecords)
 	view.EmitCascade(scope.Op, cascade)
 	return core.Result{}, nil
+}
+
+// stageSequenceDropLocked is the lock window of dropSequences.
+// Engine.Mu is held on entry and on every return.
+func stageSequenceDropLocked(e *core.Engine, scope *core.StatementScope, refs []ids.ObjectRef) (*session.Journal, []ids.ObjectAddress, *core.CatalogStage, core.AuthorizationView, error) {
+	var auth core.AuthorizationView
+	var err error
+	auth, err = e.AuthorizationLocked(scope.Op)
+	if err != nil {
+		return nil, nil, nil, auth, err
+	}
+	changes := scope.PendingCatalog().Clone()
+	targets := make([]ids.ObjectAddress, len(refs))
+	for i, ref := range refs {
+		targets[i] = ref.Address
+	}
+	// Every stored-expression owner shares one private dependency closure.
+	checkStage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
+	checkStage.Drop.DependencyPath, err = core.ReferencePath(auth)
+	if err != nil {
+		return nil, nil, checkStage, auth, err
+	}
+	return changes, targets, checkStage, auth, nil
 }
