@@ -152,53 +152,8 @@ func (h *statementHost) TrackForeignModification(m *fdw.Modification) {
 // foreignWrites is the statement's foreign write runtime.
 func (s *StatementScope) foreignWrites() fdw.WriteRuntime { return (*statementHost)(s) }
 
-func (h *statementHost) FormatRegclass(id uint32) (string, error) {
-	return h.scope().FormatRegclass(id)
-}
-
-func (h *statementHost) FormatRegtype(id uint32) (string, error) {
-	return h.scope().FormatRegtype(id)
-}
-
-func (h *statementHost) FormatRegproc(id uint32) (string, error) {
-	return h.scope().FormatRegproc(id)
-}
-
-func (h *statementHost) FormatRegprocedure(id uint32) (string, error) {
-	return h.scope().FormatRegprocedure(id)
-}
-
-func (h *statementHost) FormatRegrole(id uint32) (string, error) {
-	return h.scope().FormatRegrole(id)
-}
-
-func (h *statementHost) FormatRegoper(id uint32) (string, error) {
-	return h.scope().FormatRegoper(id)
-}
-
-func (h *statementHost) FormatRegoperator(id uint32) (string, error) {
-	return h.scope().FormatRegoperator(id)
-}
-
-func (h *statementHost) FormatRegcollation(id uint32) (string, error) {
-	return h.scope().FormatRegcollation(id)
-}
-
-func (h *statementHost) FormatRegnamespace(id uint32) (string, error) {
-	return h.scope().FormatRegnamespace(id)
-}
-
-func (h *statementHost) FormatRegconfig(id uint32) (string, error) {
-	return h.scope().FormatRegconfig(id)
-}
-
-func (h *statementHost) FormatRegdictionary(id uint32) (string, error) {
-	return h.scope().FormatRegdictionary(id)
-}
-
-func (h *statementHost) FormatACLRole(authority *sqltype.ACLAuthority, id uint32) (string, error) {
-	return h.scope().FormatACLRole(authority, id)
-}
+// Presentation implements exec.Host: the scope formats reg* and aclitem output.
+func (h *statementHost) Presentation() exec.PresentationFormatters { return h.scope() }
 
 // TypeNameNotice implements regobj.NoticeHost: a type-name notice goes to the
 // operation of the current execution, if there is one.

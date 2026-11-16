@@ -438,7 +438,7 @@ func (c *Context) Presentation() PresentationFormatters {
 		return DetachedPresentation{}
 	}
 	if host := c.LiveHost(); host != nil {
-		return host
+		return host.Presentation()
 	}
 	return DetachedPresentation{}
 }

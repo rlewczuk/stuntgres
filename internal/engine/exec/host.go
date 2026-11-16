@@ -121,7 +121,9 @@ type Host interface {
 	PrepareAcceptedDefault(*Context, *catalog.Relation, FoldOrigin, DefaultPreparationPolicy) (expr.Expr, *AcceptedDefault, bool, error)
 	OpenExtensionPaths(c *Context, n plan.ExtensionPathsExpr, name string) ([]sqltype.Value, error)
 
-	PresentationFormatters
+	// Presentation is the statement's formatter set: a pointer conversion,
+	// never an allocation or nil.
+	Presentation() PresentationFormatters
 }
 
 // PresentationFormatters are the nine sqltype output formatters. Each call

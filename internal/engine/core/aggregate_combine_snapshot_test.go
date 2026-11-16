@@ -45,11 +45,22 @@ func (h *aggregateSnapshotHost) Environments() (sqltype.InputEnvironment, sqltyp
 	return h.StatementHost.Environments()
 }
 
-func (h *aggregateSnapshotHost) FormatRegclass(id uint32) (string, error) {
-	if h.active.Load() {
-		h.activeReads.Add(1)
+// Presentation wraps the statement's formatter set so that a regclass read
+// during the active phase is counted and the live set stays recognisable.
+func (h *aggregateSnapshotHost) Presentation() exec.PresentationFormatters {
+	return aggregateSnapshotPresentation{PresentationFormatters: h.StatementHost.Presentation(), host: h}
+}
+
+type aggregateSnapshotPresentation struct {
+	exec.PresentationFormatters
+	host *aggregateSnapshotHost
+}
+
+func (p aggregateSnapshotPresentation) FormatRegclass(id uint32) (string, error) {
+	if p.host.active.Load() {
+		p.host.activeReads.Add(1)
 	}
-	return h.StatementHost.FormatRegclass(id)
+	return p.PresentationFormatters.FormatRegclass(id)
 }
 
 func (h *aggregateSnapshotHost) CTEInvocation() *exec.CTEInvocation {
@@ -129,7 +140,7 @@ type aggregateSnapshotInitializer struct {
 func (p *aggregateSnapshotInitializer) InitWithContext(ctx context.Context, evaluation expr.Context) (any, error) {
 	c := evaluation.(*exec.Context)
 	if exec.InParallelWorker(ctx) {
-		if !exec.InParallelOperation(ctx) || c.ClosedEvaluation == nil || c.Presentation() == p.host {
+		if live, ok := c.Presentation().(aggregateSnapshotPresentation); !exec.InParallelOperation(ctx) || c.ClosedEvaluation == nil || ok && live.host == p.host {
 			return nil, fmt.Errorf("worker lost closed evaluation ownership")
 		}
 		p.capturesMu.Lock()
