@@ -3,6 +3,7 @@ package stored
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 
 	"stuntgres/internal/engine/catalog"
@@ -18,125 +19,52 @@ type installedForm struct {
 	customCall                        bool
 }
 
-var installedForms = [...]installedForm{
-	{invalidReference: "stuntgres: invalid stored amcheck reference", deparseNamespace: "stuntgres: missing amcheck namespace", storedNamespace: "stuntgres: missing amcheck namespace", customCall: true},                                                            // InstalledAmcheckExpr
-	{invalidReference: "stuntgres: invalid stored autoinc reference", deparseNamespace: "stuntgres: missing autoinc namespace", storedNamespace: "stuntgres: missing autoinc namespace", customCall: false},                                                           // InstalledAutoincExpr
-	{invalidReference: "", deparseNamespace: "stuntgres: missing connectby namespace", storedNamespace: "stuntgres: missing stored connectby namespace", customCall: false},                                                                                           // InstalledConnectbyExpr
-	{invalidReference: "stuntgres: invalid stored crypto reference", deparseNamespace: "stuntgres: missing crypto function namespace", storedNamespace: "stuntgres: missing stored crypto namespace", customCall: false},                                              // InstalledCryptoExpr
-	{invalidReference: "stuntgres: invalid stored cube reference", deparseNamespace: "stuntgres: missing cube function namespace", storedNamespace: "stuntgres: missing stored cube namespace", customCall: false},                                                    // InstalledCubeExpr
-	{invalidReference: "stuntgres: invalid stored cube spatial reference", deparseNamespace: "stuntgres: missing cube spatial function namespace", storedNamespace: "stuntgres: missing stored cube spatial namespace", customCall: false},                            // InstalledCubeSpatialExpr
-	{invalidReference: "stuntgres: invalid stored dblink reference", deparseNamespace: "stuntgres: missing dblink namespace", storedNamespace: "stuntgres: missing dblink namespace", customCall: true},                                                               // InstalledDblinkBuildSQLDeleteExpr
-	{invalidReference: "stuntgres: invalid stored dblink reference", deparseNamespace: "stuntgres: missing dblink namespace", storedNamespace: "stuntgres: missing dblink namespace", customCall: true},                                                               // InstalledDblinkBuildSQLInsertExpr
-	{invalidReference: "stuntgres: invalid stored dblink reference", deparseNamespace: "stuntgres: missing dblink namespace", storedNamespace: "stuntgres: missing dblink namespace", customCall: true},                                                               // InstalledDblinkBuildSQLUpdateExpr
-	{invalidReference: "stuntgres: invalid stored dblink reference", deparseNamespace: "stuntgres: missing dblink namespace", storedNamespace: "stuntgres: missing dblink namespace", customCall: true},                                                               // InstalledDblinkConnectionExpr
-	{invalidReference: "", deparseNamespace: "stuntgres: missing dblink_get_pkey namespace", storedNamespace: "stuntgres: missing dblink_get_pkey namespace", customCall: false},                                                                                      // InstalledDblinkGetPkeyExpr
-	{invalidReference: "invalid stored earth reference", deparseNamespace: "missing earth function namespace", storedNamespace: "missing earth function namespace", customCall: false},                                                                                // InstalledEarthExpr
-	{invalidReference: "stuntgres: invalid stored earth point reference", deparseNamespace: "stuntgres: missing earth point function namespace", storedNamespace: "stuntgres: missing stored earth point namespace", customCall: false},                               // InstalledEarthPointExpr
-	{invalidReference: "stuntgres: invalid stored Levenshtein reference", deparseNamespace: "stuntgres: missing Levenshtein function namespace", storedNamespace: "stuntgres: missing stored Levenshtein namespace", customCall: false},                               // InstalledLevenshteinExpr
-	{invalidReference: "stuntgres: invalid stored Metaphone reference", deparseNamespace: "stuntgres: missing Metaphone function namespace", storedNamespace: "stuntgres: missing stored Metaphone namespace", customCall: false},                                     // InstalledMetaphoneExpr
-	{invalidReference: "stuntgres: invalid stored pageinspect reference", deparseNamespace: "stuntgres: missing pageinspect namespace", storedNamespace: "stuntgres: missing pageinspect namespace", customCall: true},                                                // InstalledPageinspectExpr
-	{invalidReference: "stuntgres: invalid stored pg_buffercache aggregate reference", deparseNamespace: "stuntgres: missing pg_buffercache aggregate namespace", storedNamespace: "stuntgres: missing stored pg_buffercache aggregate namespace", customCall: false}, // InstalledPgBuffercacheAggregateExpr
-	{invalidReference: "stuntgres: invalid stored pg_buffercache eviction reference", deparseNamespace: "stuntgres: missing pg_buffercache eviction namespace", storedNamespace: "stuntgres: missing stored pg_buffercache eviction namespace", customCall: false},    // InstalledPgBuffercacheEvictionExpr
-	{invalidReference: "", deparseNamespace: "stuntgres: missing pg_buffercache namespace", storedNamespace: "stuntgres: missing stored pg_buffercache namespace", customCall: false},                                                                                 // InstalledPgBuffercacheExpr
-	{invalidReference: "stuntgres: invalid stored pg_freespace reference", deparseNamespace: "stuntgres: missing pg_freespace namespace", storedNamespace: "stuntgres: missing pg_freespace namespace", customCall: true},                                             // InstalledPgFreespaceExpr
-	{invalidReference: "stuntgres: invalid stored pg_prewarm reference", deparseNamespace: "stuntgres: missing pg_prewarm namespace", storedNamespace: "stuntgres: missing pg_prewarm namespace", customCall: true},                                                   // InstalledPgPrewarmExpr
-	{invalidReference: "", deparseNamespace: "stuntgres: missing statement statistics namespace", storedNamespace: "stuntgres: missing stored statement statistics namespace", customCall: false},                                                                     // InstalledPgStatStatementsExpr
-	{invalidReference: "", deparseNamespace: "stuntgres: missing statement statistics reset namespace", storedNamespace: "stuntgres: missing stored statement statistics reset namespace", customCall: true},                                                          // InstalledPgStatStatementsResetExpr
-	{invalidReference: "", deparseNamespace: "stuntgres: missing pgp_armor_headers namespace", storedNamespace: "stuntgres: missing stored pgp_armor_headers namespace", customCall: false},                                                                           // InstalledPgpArmorHeadersExpr
-	{invalidReference: "", deparseNamespace: "stuntgres: missing pgrowlocks namespace", storedNamespace: "stuntgres: missing stored pgrowlocks namespace", customCall: false},                                                                                         // InstalledPgrowlocksExpr
-	{invalidReference: "stuntgres: invalid stored pgstattuple reference", deparseNamespace: "stuntgres: missing pgstattuple namespace", storedNamespace: "stuntgres: missing pgstattuple namespace", customCall: true},                                                // InstalledPgstattupleExpr
-	{invalidReference: "stuntgres: invalid stored pgstatindex reference", deparseNamespace: "stuntgres: missing pgstatindex namespace", storedNamespace: "stuntgres: missing pgstatindex namespace", customCall: true},                                                // InstalledPgstattupleStatsExpr
-	{invalidReference: "stuntgres: invalid stored pg_surgery reference", deparseNamespace: "stuntgres: missing pg_surgery namespace", storedNamespace: "stuntgres: missing pg_surgery namespace", customCall: true},                                                   // InstalledPgsurgeryExpr
-	{invalidReference: "stuntgres: invalid stored pg_visibility reference", deparseNamespace: "stuntgres: missing pg_visibility namespace", storedNamespace: "stuntgres: missing pg_visibility namespace", customCall: true},                                          // InstalledPgvisibilityExpr
-	{invalidReference: "stuntgres: invalid stored sslinfo reference", deparseNamespace: "stuntgres: missing sslinfo function namespace", storedNamespace: "stuntgres: missing stored sslinfo namespace", customCall: false},                                           // InstalledSSLInfoExpr
-	{invalidReference: "stuntgres: invalid stored seg interval reference", deparseNamespace: "stuntgres: missing seg interval function namespace", storedNamespace: "stuntgres: missing stored seg interval namespace", customCall: false},                            // InstalledSegIntervalExpr
-	{invalidReference: "stuntgres: invalid stored Soundex reference", deparseNamespace: "stuntgres: missing Soundex function namespace", storedNamespace: "stuntgres: missing stored Soundex namespace", customCall: false},                                           // InstalledSoundexExpr
-	{invalidReference: "", deparseNamespace: "stuntgres: missing crosstab namespace", storedNamespace: "stuntgres: missing stored crosstab namespace", customCall: false},                                                                                             // InstalledTablefuncCrosstabExpr
-	{invalidReference: "", deparseNamespace: "stuntgres: missing normal_rand namespace", storedNamespace: "stuntgres: missing stored normal_rand namespace", customCall: false},                                                                                       // InstalledTablefuncNormalExpr
-	{invalidReference: "stuntgres: invalid stored uuid-ossp reference", deparseNamespace: "stuntgres: missing uuid-ossp function namespace", storedNamespace: "stuntgres: missing stored uuid-ossp namespace", customCall: false},                                     // InstalledUUIDOsspExpr
-	{invalidReference: "", deparseNamespace: "stuntgres: missing verify_heapam namespace", storedNamespace: "stuntgres: missing stored verify_heapam namespace", customCall: false},                                                                                   // InstalledVerifyHeapamExpr
-	{invalidReference: "", deparseNamespace: "missing xpath_table namespace", storedNamespace: "missing stored xpath_table namespace", customCall: false},                                                                                                             // InstalledXML2XPathTableExpr
+// installedForms has one row per installed wrapper type that the renderers
+// route through installedSQL. installedFormOf finds the row by the dynamic
+// type of the node, so a row cannot be attached to the wrong wrapper.
+var installedForms = map[reflect.Type]*installedForm{
+	reflect.TypeFor[plan.InstalledAmcheckExpr]():                {invalidReference: "stuntgres: invalid stored amcheck reference", deparseNamespace: "stuntgres: missing amcheck namespace", storedNamespace: "stuntgres: missing amcheck namespace", customCall: true},
+	reflect.TypeFor[plan.InstalledAutoincExpr]():                {invalidReference: "stuntgres: invalid stored autoinc reference", deparseNamespace: "stuntgres: missing autoinc namespace", storedNamespace: "stuntgres: missing autoinc namespace", customCall: false},
+	reflect.TypeFor[plan.InstalledConnectbyExpr]():              {invalidReference: "", deparseNamespace: "stuntgres: missing connectby namespace", storedNamespace: "stuntgres: missing stored connectby namespace", customCall: false},
+	reflect.TypeFor[plan.InstalledCryptoExpr]():                 {invalidReference: "stuntgres: invalid stored crypto reference", deparseNamespace: "stuntgres: missing crypto function namespace", storedNamespace: "stuntgres: missing stored crypto namespace", customCall: false},
+	reflect.TypeFor[plan.InstalledCubeExpr]():                   {invalidReference: "stuntgres: invalid stored cube reference", deparseNamespace: "stuntgres: missing cube function namespace", storedNamespace: "stuntgres: missing stored cube namespace", customCall: false},
+	reflect.TypeFor[plan.InstalledCubeSpatialExpr]():            {invalidReference: "stuntgres: invalid stored cube spatial reference", deparseNamespace: "stuntgres: missing cube spatial function namespace", storedNamespace: "stuntgres: missing stored cube spatial namespace", customCall: false},
+	reflect.TypeFor[plan.InstalledDblinkBuildSQLDeleteExpr]():   {invalidReference: "stuntgres: invalid stored dblink reference", deparseNamespace: "stuntgres: missing dblink namespace", storedNamespace: "stuntgres: missing dblink namespace", customCall: true},
+	reflect.TypeFor[plan.InstalledDblinkBuildSQLInsertExpr]():   {invalidReference: "stuntgres: invalid stored dblink reference", deparseNamespace: "stuntgres: missing dblink namespace", storedNamespace: "stuntgres: missing dblink namespace", customCall: true},
+	reflect.TypeFor[plan.InstalledDblinkBuildSQLUpdateExpr]():   {invalidReference: "stuntgres: invalid stored dblink reference", deparseNamespace: "stuntgres: missing dblink namespace", storedNamespace: "stuntgres: missing dblink namespace", customCall: true},
+	reflect.TypeFor[plan.InstalledDblinkConnectionExpr]():       {invalidReference: "stuntgres: invalid stored dblink reference", deparseNamespace: "stuntgres: missing dblink namespace", storedNamespace: "stuntgres: missing dblink namespace", customCall: true},
+	reflect.TypeFor[plan.InstalledDblinkGetPkeyExpr]():          {invalidReference: "", deparseNamespace: "stuntgres: missing dblink_get_pkey namespace", storedNamespace: "stuntgres: missing dblink_get_pkey namespace", customCall: false},
+	reflect.TypeFor[plan.InstalledEarthExpr]():                  {invalidReference: "invalid stored earth reference", deparseNamespace: "missing earth function namespace", storedNamespace: "missing earth function namespace", customCall: false},
+	reflect.TypeFor[plan.InstalledEarthPointExpr]():             {invalidReference: "stuntgres: invalid stored earth point reference", deparseNamespace: "stuntgres: missing earth point function namespace", storedNamespace: "stuntgres: missing stored earth point namespace", customCall: false},
+	reflect.TypeFor[plan.InstalledLevenshteinExpr]():            {invalidReference: "stuntgres: invalid stored Levenshtein reference", deparseNamespace: "stuntgres: missing Levenshtein function namespace", storedNamespace: "stuntgres: missing stored Levenshtein namespace", customCall: false},
+	reflect.TypeFor[plan.InstalledMetaphoneExpr]():              {invalidReference: "stuntgres: invalid stored Metaphone reference", deparseNamespace: "stuntgres: missing Metaphone function namespace", storedNamespace: "stuntgres: missing stored Metaphone namespace", customCall: false},
+	reflect.TypeFor[plan.InstalledPageinspectExpr]():            {invalidReference: "stuntgres: invalid stored pageinspect reference", deparseNamespace: "stuntgres: missing pageinspect namespace", storedNamespace: "stuntgres: missing pageinspect namespace", customCall: true},
+	reflect.TypeFor[plan.InstalledPgBuffercacheAggregateExpr](): {invalidReference: "stuntgres: invalid stored pg_buffercache aggregate reference", deparseNamespace: "stuntgres: missing pg_buffercache aggregate namespace", storedNamespace: "stuntgres: missing stored pg_buffercache aggregate namespace", customCall: false},
+	reflect.TypeFor[plan.InstalledPgBuffercacheEvictionExpr]():  {invalidReference: "stuntgres: invalid stored pg_buffercache eviction reference", deparseNamespace: "stuntgres: missing pg_buffercache eviction namespace", storedNamespace: "stuntgres: missing stored pg_buffercache eviction namespace", customCall: false},
+	reflect.TypeFor[plan.InstalledPgBuffercacheExpr]():          {invalidReference: "", deparseNamespace: "stuntgres: missing pg_buffercache namespace", storedNamespace: "stuntgres: missing stored pg_buffercache namespace", customCall: false},
+	reflect.TypeFor[plan.InstalledPgFreespaceExpr]():            {invalidReference: "stuntgres: invalid stored pg_freespace reference", deparseNamespace: "stuntgres: missing pg_freespace namespace", storedNamespace: "stuntgres: missing pg_freespace namespace", customCall: true},
+	reflect.TypeFor[plan.InstalledPgPrewarmExpr]():              {invalidReference: "stuntgres: invalid stored pg_prewarm reference", deparseNamespace: "stuntgres: missing pg_prewarm namespace", storedNamespace: "stuntgres: missing pg_prewarm namespace", customCall: true},
+	reflect.TypeFor[plan.InstalledPgStatStatementsExpr]():       {invalidReference: "", deparseNamespace: "stuntgres: missing statement statistics namespace", storedNamespace: "stuntgres: missing stored statement statistics namespace", customCall: false},
+	reflect.TypeFor[plan.InstalledPgStatStatementsResetExpr]():  {invalidReference: "", deparseNamespace: "stuntgres: missing statement statistics reset namespace", storedNamespace: "stuntgres: missing stored statement statistics reset namespace", customCall: true},
+	reflect.TypeFor[plan.InstalledPgpArmorHeadersExpr]():        {invalidReference: "", deparseNamespace: "stuntgres: missing pgp_armor_headers namespace", storedNamespace: "stuntgres: missing stored pgp_armor_headers namespace", customCall: false},
+	reflect.TypeFor[plan.InstalledPgrowlocksExpr]():             {invalidReference: "", deparseNamespace: "stuntgres: missing pgrowlocks namespace", storedNamespace: "stuntgres: missing stored pgrowlocks namespace", customCall: false},
+	reflect.TypeFor[plan.InstalledPgstattupleExpr]():            {invalidReference: "stuntgres: invalid stored pgstattuple reference", deparseNamespace: "stuntgres: missing pgstattuple namespace", storedNamespace: "stuntgres: missing pgstattuple namespace", customCall: true},
+	reflect.TypeFor[plan.InstalledPgstattupleStatsExpr]():       {invalidReference: "stuntgres: invalid stored pgstatindex reference", deparseNamespace: "stuntgres: missing pgstatindex namespace", storedNamespace: "stuntgres: missing pgstatindex namespace", customCall: true},
+	reflect.TypeFor[plan.InstalledPgsurgeryExpr]():              {invalidReference: "stuntgres: invalid stored pg_surgery reference", deparseNamespace: "stuntgres: missing pg_surgery namespace", storedNamespace: "stuntgres: missing pg_surgery namespace", customCall: true},
+	reflect.TypeFor[plan.InstalledPgvisibilityExpr]():           {invalidReference: "stuntgres: invalid stored pg_visibility reference", deparseNamespace: "stuntgres: missing pg_visibility namespace", storedNamespace: "stuntgres: missing pg_visibility namespace", customCall: true},
+	reflect.TypeFor[plan.InstalledSSLInfoExpr]():                {invalidReference: "stuntgres: invalid stored sslinfo reference", deparseNamespace: "stuntgres: missing sslinfo function namespace", storedNamespace: "stuntgres: missing stored sslinfo namespace", customCall: false},
+	reflect.TypeFor[plan.InstalledSegIntervalExpr]():            {invalidReference: "stuntgres: invalid stored seg interval reference", deparseNamespace: "stuntgres: missing seg interval function namespace", storedNamespace: "stuntgres: missing stored seg interval namespace", customCall: false},
+	reflect.TypeFor[plan.InstalledSoundexExpr]():                {invalidReference: "stuntgres: invalid stored Soundex reference", deparseNamespace: "stuntgres: missing Soundex function namespace", storedNamespace: "stuntgres: missing stored Soundex namespace", customCall: false},
+	reflect.TypeFor[plan.InstalledTablefuncCrosstabExpr]():      {invalidReference: "", deparseNamespace: "stuntgres: missing crosstab namespace", storedNamespace: "stuntgres: missing stored crosstab namespace", customCall: false},
+	reflect.TypeFor[plan.InstalledTablefuncNormalExpr]():        {invalidReference: "", deparseNamespace: "stuntgres: missing normal_rand namespace", storedNamespace: "stuntgres: missing stored normal_rand namespace", customCall: false},
+	reflect.TypeFor[plan.InstalledUUIDOsspExpr]():               {invalidReference: "stuntgres: invalid stored uuid-ossp reference", deparseNamespace: "stuntgres: missing uuid-ossp function namespace", storedNamespace: "stuntgres: missing stored uuid-ossp namespace", customCall: false},
+	reflect.TypeFor[plan.InstalledVerifyHeapamExpr]():           {invalidReference: "", deparseNamespace: "stuntgres: missing verify_heapam namespace", storedNamespace: "stuntgres: missing stored verify_heapam namespace", customCall: false},
+	reflect.TypeFor[plan.InstalledXML2XPathTableExpr]():         {invalidReference: "", deparseNamespace: "missing xpath_table namespace", storedNamespace: "missing stored xpath_table namespace", customCall: false},
 }
 
 // installedFormOf returns immutable diagnostics, never captured catalog authority.
 func installedFormOf(node expr.Expr) *installedForm {
-	switch node.(type) {
-	case plan.InstalledAmcheckExpr:
-		return &installedForms[0]
-	case plan.InstalledAutoincExpr:
-		return &installedForms[1]
-	case plan.InstalledConnectbyExpr:
-		return &installedForms[2]
-	case plan.InstalledCryptoExpr:
-		return &installedForms[3]
-	case plan.InstalledCubeExpr:
-		return &installedForms[4]
-	case plan.InstalledCubeSpatialExpr:
-		return &installedForms[5]
-	case plan.InstalledDblinkBuildSQLDeleteExpr:
-		return &installedForms[6]
-	case plan.InstalledDblinkBuildSQLInsertExpr:
-		return &installedForms[7]
-	case plan.InstalledDblinkBuildSQLUpdateExpr:
-		return &installedForms[8]
-	case plan.InstalledDblinkConnectionExpr:
-		return &installedForms[9]
-	case plan.InstalledDblinkGetPkeyExpr:
-		return &installedForms[10]
-	case plan.InstalledEarthExpr:
-		return &installedForms[11]
-	case plan.InstalledEarthPointExpr:
-		return &installedForms[12]
-	case plan.InstalledLevenshteinExpr:
-		return &installedForms[13]
-	case plan.InstalledMetaphoneExpr:
-		return &installedForms[14]
-	case plan.InstalledPageinspectExpr:
-		return &installedForms[15]
-	case plan.InstalledPgBuffercacheAggregateExpr:
-		return &installedForms[16]
-	case plan.InstalledPgBuffercacheEvictionExpr:
-		return &installedForms[17]
-	case plan.InstalledPgBuffercacheExpr:
-		return &installedForms[18]
-	case plan.InstalledPgFreespaceExpr:
-		return &installedForms[19]
-	case plan.InstalledPgPrewarmExpr:
-		return &installedForms[20]
-	case plan.InstalledPgStatStatementsExpr:
-		return &installedForms[21]
-	case plan.InstalledPgStatStatementsResetExpr:
-		return &installedForms[22]
-	case plan.InstalledPgpArmorHeadersExpr:
-		return &installedForms[23]
-	case plan.InstalledPgrowlocksExpr:
-		return &installedForms[24]
-	case plan.InstalledPgstattupleExpr:
-		return &installedForms[25]
-	case plan.InstalledPgstattupleStatsExpr:
-		return &installedForms[26]
-	case plan.InstalledPgsurgeryExpr:
-		return &installedForms[27]
-	case plan.InstalledPgvisibilityExpr:
-		return &installedForms[28]
-	case plan.InstalledSSLInfoExpr:
-		return &installedForms[29]
-	case plan.InstalledSegIntervalExpr:
-		return &installedForms[30]
-	case plan.InstalledSoundexExpr:
-		return &installedForms[31]
-	case plan.InstalledTablefuncCrosstabExpr:
-		return &installedForms[32]
-	case plan.InstalledTablefuncNormalExpr:
-		return &installedForms[33]
-	case plan.InstalledUUIDOsspExpr:
-		return &installedForms[34]
-	case plan.InstalledVerifyHeapamExpr:
-		return &installedForms[35]
-	case plan.InstalledXML2XPathTableExpr:
-		return &installedForms[36]
-	}
-	return nil
+	return installedForms[reflect.TypeOf(node)]
 }
 
 // installedSQL preserves each installed wrapper's original validation and rendering order.
