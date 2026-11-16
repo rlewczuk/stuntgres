@@ -69,7 +69,7 @@ func (s *StatementScope) acquireRoutineRetirements(stage *CatalogStage) error {
 			addresses = append(addresses, address)
 		}
 	}
-	slices.SortFunc(addresses, func(a, b ids.ObjectAddress) int { return cmp.Compare(a.ObjectID, b.ObjectID) })
+	slices.SortFunc(addresses, ids.CompareObjectID)
 	for _, address := range addresses {
 		if err := s.AcquireCatalogResource(lock.Resource{ObjectRef: stage.Base.Domain().Ref(stage.Base.Epoch(), address)}, lock.AccessExclusive); err != nil {
 			return err

@@ -119,14 +119,6 @@ func TypedSortedAddresses(tables []*catalog.Relation) []ids.ObjectAddress {
 	for i, table := range tables {
 		addresses[i] = table.Address()
 	}
-	slices.SortFunc(addresses, func(a, b ids.ObjectAddress) int {
-		if a.ObjectID < b.ObjectID {
-			return -1
-		}
-		if a.ObjectID > b.ObjectID {
-			return 1
-		}
-		return 0
-	})
+	slices.SortFunc(addresses, ids.CompareObjectID)
 	return addresses
 }

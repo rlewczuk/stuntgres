@@ -1,7 +1,6 @@
 package table
 
 import (
-	"cmp"
 	"fmt"
 	"slices"
 
@@ -20,9 +19,7 @@ func PartitionRenameOrder(view catalog.Read, root *catalog.Relation, selectChild
 	var children []ids.ObjectAddress
 	for i := 0; i < len(targets); i++ {
 		children = append(children[:0], selectChildren(targets[i])...)
-		slices.SortFunc(children, func(a, b ids.ObjectAddress) int {
-			return cmp.Compare(a.ObjectID, b.ObjectID)
-		})
+		slices.SortFunc(children, ids.CompareObjectID)
 		for _, address := range children {
 			if !seen[address] {
 				seen[address] = true

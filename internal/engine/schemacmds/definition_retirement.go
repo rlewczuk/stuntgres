@@ -25,7 +25,7 @@ func admitDefinitionRetirement(s *core.StatementScope, stage *core.CatalogStage,
 	}
 	var scratch [4]ids.ObjectAddress
 	addresses := append(scratch[:0], stage.DomainTargets...)
-	slices.SortFunc(addresses, core.DefinitionAddressOrder)
+	slices.SortFunc(addresses, ids.CompareClassObject)
 	e := s.Engine()
 	for _, a := range addresses {
 		ref := e.Catalog.Domain.Ref(stage.Base.Epoch(), a)

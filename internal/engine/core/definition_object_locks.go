@@ -1,7 +1,6 @@
 package core
 
 import (
-	"cmp"
 	"slices"
 
 	"stuntgres/internal/engine/catalog"
@@ -11,13 +10,6 @@ import (
 
 func DefinitionObjectClass(class ids.OID) bool {
 	return class == ids.TransformClassID || class == ids.ReplicationOriginClassID || class == ids.PublicationClassID || class == ids.LanguageClassID || class == ids.SubscriptionClassID || class == ids.StatisticExtClassID || class == ids.EventTriggerClassID || class == ids.CollationClassID || class == ids.ConversionClassID || class == ids.CastClassID || class == ids.ProcedureClassID || class == ids.TSDictionaryClassID || class == ids.TSConfigurationClassID || class == ids.TSParserClassID
-}
-
-func CompareDefinitionAddress(a, b ids.ObjectAddress) int {
-	if n := cmp.Compare(a.ClassID, b.ClassID); n != 0 {
-		return n
-	}
-	return cmp.Compare(a.ObjectID, b.ObjectID)
 }
 
 // Declaration consumers retain only actual dependencies, never runtime lookup
@@ -87,7 +79,7 @@ func (s *StatementScope) acquireDefinitionObjectDependencies(stage *CatalogStage
 			}
 		}
 	}
-	slices.SortFunc(addresses, CompareDefinitionAddress)
+	slices.SortFunc(addresses, ids.CompareClassObject)
 	addresses = slices.Compact(addresses)
 	for _, address := range addresses {
 		// A dependency created by this very stage has no incumbent to retire.
@@ -133,7 +125,7 @@ func (s *StatementScope) acquireRetiredDefinitionObjects(base catalog.Read, targ
 			addresses = append(addresses, address)
 		}
 	}
-	slices.SortFunc(addresses, CompareDefinitionAddress)
+	slices.SortFunc(addresses, ids.CompareClassObject)
 	addresses = slices.Compact(addresses)
 	for _, address := range addresses {
 		resource := lock.Resource{ObjectRef: s.Engine().Catalog.Domain.Ref(base.Epoch(), address)}

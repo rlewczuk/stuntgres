@@ -1,7 +1,6 @@
 package schemacmds
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -36,7 +35,7 @@ func acquireSchemaDrop(s *core.StatementScope, stmt *parser.DropSchema) (schemad
 			refs = append(refs, target.Ref)
 		}
 	}
-	slices.SortFunc(refs, func(a, b ids.ObjectRef) int { return cmp.Compare(a.Address.ObjectID, b.Address.ObjectID) })
+	slices.SortFunc(refs, ids.CompareRefObjectID)
 	refs = slices.Compact(refs)
 	for _, ref := range refs {
 		if err := s.AcquireCatalogResource(lock.Resource{ObjectRef: ref}, lock.AccessExclusive); err != nil {

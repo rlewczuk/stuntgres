@@ -1,7 +1,6 @@
 package index
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -178,8 +177,8 @@ func (g *MaintenanceGrant) FinishPlan(view access.View, stmt parser.Statement) e
 // SortLockOrder orders the parents and indexes by object ID, the order they
 // are locked in.
 func (g *MaintenanceGrant) SortLockOrder() {
-	slices.SortFunc(g.Parents, func(a, b ids.ObjectRef) int { return cmp.Compare(a.Address.ObjectID, b.Address.ObjectID) })
-	slices.SortFunc(g.Indexes, func(a, b ids.ObjectRef) int { return cmp.Compare(a.Address.ObjectID, b.Address.ObjectID) })
+	slices.SortFunc(g.Parents, ids.CompareRefObjectID)
+	slices.SortFunc(g.Indexes, ids.CompareRefObjectID)
 }
 
 // ParentMode is the lock mode of the parents: ACCESS EXCLUSIVE to drop or

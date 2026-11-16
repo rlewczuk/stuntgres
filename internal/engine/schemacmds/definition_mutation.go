@@ -63,7 +63,7 @@ func admitDefinitionMutation(s *core.StatementScope, stage *core.CatalogStage, s
 				relations = append(relations, original.Address())
 			}
 		}
-		slices.SortFunc(relations, core.CompareDefinitionAddress)
+		slices.SortFunc(relations, ids.CompareClassObject)
 		relations = slices.Compact(relations)
 	}
 	if alter {
@@ -91,7 +91,7 @@ func admitDefinitionMutation(s *core.StatementScope, stage *core.CatalogStage, s
 	if len(addresses) == 0 && len(relations) == 0 {
 		return stage, nil
 	}
-	slices.SortFunc(addresses, core.CompareDefinitionAddress)
+	slices.SortFunc(addresses, ids.CompareClassObject)
 	addresses = slices.Compact(addresses)
 	for _, address := range addresses {
 		ref := s.Engine().Catalog.Domain.Ref(stage.Base.Epoch(), address)

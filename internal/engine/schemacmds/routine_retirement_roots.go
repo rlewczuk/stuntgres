@@ -1,7 +1,6 @@
 package schemacmds
 
 import (
-	"cmp"
 	"slices"
 
 	"stuntgres/internal/engine/catalog"
@@ -16,7 +15,7 @@ import (
 func acquireRoutineRetirementRoots(s *core.StatementScope, stage *core.CatalogStage) error {
 	var scratch [8]ids.ObjectAddress
 	addresses := append(scratch[:0], stage.DomainTargets...)
-	slices.SortFunc(addresses, func(a, b ids.ObjectAddress) int { return cmp.Compare(a.ObjectID, b.ObjectID) })
+	slices.SortFunc(addresses, ids.CompareObjectID)
 	for _, address := range addresses {
 		resource := lock.Resource{ObjectRef: stage.Base.Domain().Ref(stage.Base.Epoch(), address)}
 		if err := s.AcquireCatalogResource(resource, lock.AccessExclusive); err != nil {

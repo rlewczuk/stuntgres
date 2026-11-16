@@ -107,7 +107,7 @@ func (s *StatementScope) acquireCatalogNames(stage *CatalogStage) error {
 	if len(claims) == 0 {
 		return nil
 	}
-	slices.SortFunc(namespaces, func(a, b ids.ObjectAddress) int { return cmp.Compare(a.ObjectID, b.ObjectID) })
+	slices.SortFunc(namespaces, ids.CompareObjectID)
 	namespaces = slices.Compact(namespaces)
 	for _, address := range namespaces {
 		if err := s.AcquireCatalogNamespace(stage.Base, address, stage.CreationName); err != nil {
@@ -183,7 +183,7 @@ func (s *StatementScope) deferAlterCatalogNames(stage *CatalogStage) error {
 			namespaces = append(namespaces, key.Namespace)
 		}
 	}
-	slices.SortFunc(namespaces, func(a, b ids.ObjectAddress) int { return cmp.Compare(a.ObjectID, b.ObjectID) })
+	slices.SortFunc(namespaces, ids.CompareObjectID)
 	for _, address := range slices.Compact(namespaces) {
 		if err := s.AcquireCatalogNamespace(stage.Base, address, stage.CreationName); err != nil {
 			return err

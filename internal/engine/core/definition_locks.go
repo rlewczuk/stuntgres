@@ -1,7 +1,6 @@
 package core
 
 import (
-	"cmp"
 	"slices"
 
 	"stuntgres/internal/engine/catalog"
@@ -23,13 +22,6 @@ func definitionEndpoint(d catalog.Descriptor) bool {
 	return false
 }
 
-func DefinitionAddressOrder(a, b ids.ObjectAddress) int {
-	if n := cmp.Compare(a.ClassID, b.ClassID); n != 0 {
-		return n
-	}
-	return cmp.Compare(a.ObjectID, b.ObjectID)
-}
-
 // Dependency records hold the actual non-pinned endpoint, never a method-wide
 // default-class absence key. This runs outside Engine.mu and shares the normal
 // transaction ticket, cancellation and savepoint ownership of catalog locks.
@@ -46,7 +38,7 @@ func (s *StatementScope) acquireDefinitionDependencyLocks(stage *CatalogStage) e
 			return err
 		}
 	}
-	slices.SortFunc(addresses, DefinitionAddressOrder)
+	slices.SortFunc(addresses, ids.CompareClassObject)
 	for _, a := range addresses {
 		ref := s.Engine().Catalog.Domain.Ref(stage.Base.Epoch(), a)
 		if err := s.AcquireCatalogResource(lock.Resource{ObjectRef: ref}, lock.AccessShare); err != nil {

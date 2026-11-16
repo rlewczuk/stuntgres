@@ -32,15 +32,7 @@ func InheritanceDropClosure(view catalog.Read, roots []ids.ObjectAddress) []ids.
 	for _, root := range roots {
 		visit(root)
 	}
-	slices.SortFunc(tables, func(a, b ids.ObjectAddress) int {
-		if a.ObjectID < b.ObjectID {
-			return -1
-		}
-		if a.ObjectID > b.ObjectID {
-			return 1
-		}
-		return 0
-	})
+	slices.SortFunc(tables, ids.CompareObjectID)
 	return tables
 }
 

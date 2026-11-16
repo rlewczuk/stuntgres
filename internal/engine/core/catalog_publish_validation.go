@@ -43,7 +43,7 @@ func validatePublishedCatalog(read catalog.Read, current, next *catalog.State, s
 		}
 	} else {
 		// Sorted so that the first failure does not depend on map order.
-		slices.SortFunc(staged, CompareDefinitionAddress)
+		slices.SortFunc(staged, ids.CompareClassObject)
 		for _, address := range staged {
 			if descriptor := next.Get(address); descriptor != nil {
 				if err := validateTypeUsers(read, descriptor); err != nil {

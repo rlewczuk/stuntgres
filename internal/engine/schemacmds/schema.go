@@ -233,15 +233,7 @@ func ExecuteSchema(e *core.Engine, scope *core.StatementScope, op *session.Opera
 			removedRelations = append(removedRelations, ref.Address)
 		}
 	}
-	slices.SortFunc(removedRelations, func(a, b ids.ObjectAddress) int {
-		if a.ObjectID < b.ObjectID {
-			return -1
-		}
-		if a.ObjectID > b.ObjectID {
-			return 1
-		}
-		return 0
-	})
+	slices.SortFunc(removedRelations, ids.CompareObjectID)
 	for _, address := range removedRelations {
 		ref := e.Catalog.Domain.Ref(stage.Base.Epoch(), address)
 		if err := scope.AcquireSequence(ref, lock.AccessExclusive, true); err != nil {

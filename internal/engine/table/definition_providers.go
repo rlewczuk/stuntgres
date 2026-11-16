@@ -89,15 +89,7 @@ func (s *Stage) DefinitionProviders(base catalog.Read, staged ddl.Stage, descrip
 			return nil, nil, err
 		}
 	}
-	slices.SortFunc(refs, func(a, b ids.ObjectRef) int {
-		if a.Address.ObjectID < b.Address.ObjectID {
-			return -1
-		}
-		if a.Address.ObjectID > b.Address.ObjectID {
-			return 1
-		}
-		return 0
-	})
+	slices.SortFunc(refs, ids.CompareRefObjectID)
 	requests := make([]DefinitionProviderRequest, len(refs))
 	for i, ref := range refs {
 		mode := lock.AccessShare

@@ -1,7 +1,6 @@
 package stored
 
 import (
-	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -118,7 +117,7 @@ func validateTriggerParts(p TriggerParts) error {
 func NewTrigger(p TriggerParts) (Trigger, error) {
 	p.Mode = p.Mode.Normalized()
 	p.AutoExtensions = slices.Clone(p.AutoExtensions)
-	slices.SortFunc(p.AutoExtensions, func(a, b ids.ObjectAddress) int { return cmp.Compare(a.ObjectID, b.ObjectID) })
+	slices.SortFunc(p.AutoExtensions, ids.CompareObjectID)
 	p.AutoExtensions = slices.Compact(p.AutoExtensions)
 	if err := validateTriggerParts(p); err != nil {
 		return Trigger{}, err

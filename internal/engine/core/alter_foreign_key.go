@@ -1,7 +1,6 @@
 package core
 
 import (
-	"cmp"
 	"errors"
 	"slices"
 	"stuntgres/internal/engine/access"
@@ -200,7 +199,7 @@ func (s *StatementScope) acquireAlterForeignKeys(raw *parser.AlterTable) error {
 		}
 	}
 	e.Mu.Unlock()
-	slices.SortFunc(refs, func(a, b ids.ObjectRef) int { return cmp.Compare(a.Address.ObjectID, b.Address.ObjectID) })
+	slices.SortFunc(refs, ids.CompareRefObjectID)
 	for _, ref := range refs {
 		mode := modes[ref.Address]
 		if err := s.ForeignKeyGrant(ref, storage.RowVersion{}, mode, stores[ref.Address]); err != nil {

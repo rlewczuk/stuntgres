@@ -33,7 +33,7 @@ func (s *StatementScope) acquireTruncateSequences(stmt *parser.Truncate) error {
 	if err != nil {
 		return err
 	}
-	slices.SortFunc(s.truncateOrZero().Sequences, func(a, b dml.TruncateSequence) int { return dml.CompareTruncateAddress(a.Ref.Address, b.Ref.Address) })
+	slices.SortFunc(s.truncateOrZero().Sequences, func(a, b dml.TruncateSequence) int { return ids.CompareObjectID(a.Ref.Address, b.Ref.Address) })
 	for _, observed := range s.truncateOrZero().Sequences {
 		if err = s.AcquireSequence(observed.Ref, lock.AccessExclusive, true); err != nil {
 			return err

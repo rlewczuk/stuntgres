@@ -1,7 +1,6 @@
 package tablecmds
 
 import (
-	"cmp"
 	"fmt"
 	"slices"
 
@@ -51,7 +50,7 @@ func DropTableAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.
 	// supply this hold for nonpartitioned tables. Readmit the captured group
 	// after all waits, before constructing its one private candidate.
 	e.Mu.Unlock()
-	slices.SortFunc(refs, func(a, b ids.ObjectRef) int { return cmp.Compare(a.Address.ObjectID, b.Address.ObjectID) })
+	slices.SortFunc(refs, ids.CompareRefObjectID)
 	for _, ref := range refs {
 		if err := scope.AcquireSequence(ref, lock.AccessExclusive, true); err != nil {
 			return core.Result{}, err
@@ -78,7 +77,7 @@ func DropTableAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.
 		e.Mu.Unlock()
 		return core.Result{}, ids.ErrCatalogReplaced
 	}
-	slices.SortFunc(fresh, func(a, b ids.ObjectRef) int { return cmp.Compare(a.Address.ObjectID, b.Address.ObjectID) })
+	slices.SortFunc(fresh, ids.CompareRefObjectID)
 	for i := range refs {
 		if fresh[i] != refs[i] {
 			e.Mu.Unlock()

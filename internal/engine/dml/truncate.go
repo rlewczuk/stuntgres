@@ -32,16 +32,6 @@ func TruncateOtherTemporary(catalog catalog.Read, relation *catalog.Relation, to
 
 type truncateReferencer struct{ Relation, Parent *catalog.Relation }
 
-func CompareTruncateAddress(a, b ids.ObjectAddress) int {
-	if a.ObjectID < b.ObjectID {
-		return -1
-	}
-	if a.ObjectID > b.ObjectID {
-		return 1
-	}
-	return 0
-}
-
 // FK definitions alone decide closure, including empty referencing tables.
 func TruncateReferencers(view catalog.Read, selected map[ids.ObjectAddress]int) []truncateReferencer {
 	var result []truncateReferencer
@@ -61,7 +51,7 @@ func TruncateReferencers(view catalog.Read, selected map[ids.ObjectAddress]int) 
 		}
 	}
 	slices.SortFunc(result, func(a, b truncateReferencer) int {
-		return CompareTruncateAddress(a.Relation.Address(), b.Relation.Address())
+		return ids.CompareObjectID(a.Relation.Address(), b.Relation.Address())
 	})
 	return result
 }

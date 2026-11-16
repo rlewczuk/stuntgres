@@ -139,7 +139,7 @@ func (s *StatementScope) acquireTruncate(stmt *parser.Truncate) error {
 					}
 					children = append(children, child)
 				}
-				slices.SortFunc(children, func(a, b *catalog.Relation) int { return dml.CompareTruncateAddress(a.Address(), b.Address()) })
+				slices.SortFunc(children, func(a, b *catalog.Relation) int { return ids.CompareObjectID(a.Address(), b.Address()) })
 			}
 		}
 		e.Mu.Unlock()

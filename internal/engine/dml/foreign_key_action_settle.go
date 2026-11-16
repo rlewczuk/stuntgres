@@ -27,7 +27,7 @@ func PrepareForeignKeyActions(h FinishHost) ([]ForeignKeyJob, Authority, error) 
 	for ref := range modes {
 		refs = append(refs, ref)
 	}
-	slices.SortFunc(refs, func(a, b ids.ObjectRef) int { return cmp.Compare(a.Address.ObjectID, b.Address.ObjectID) })
+	slices.SortFunc(refs, ids.CompareRefObjectID)
 	for _, ref := range refs {
 		if err = h.GrantForeignKey(ref, storage.RowVersion{}, modes[ref], nil); err != nil {
 			return nil, auth, err

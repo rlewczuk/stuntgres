@@ -70,15 +70,7 @@ func (e *Engine) remintSubscriptionsLocked(ctx context.Context, next *catalog.St
 	for address := range e.Catalog.Read(next).Subscriptions() {
 		addresses = append(addresses, address)
 	}
-	slices.SortFunc(addresses, func(a, b ids.ObjectAddress) int {
-		if a.ObjectID < b.ObjectID {
-			return -1
-		}
-		if a.ObjectID > b.ObjectID {
-			return 1
-		}
-		return 0
-	})
+	slices.SortFunc(addresses, ids.CompareObjectID)
 	for _, address := range addresses {
 		d := e.Catalog.Read(next).Get(address).(*catalog.Subscription)
 		oid, err := catalog.DatabaseOIDLocked(floor, &e.Catalog, e.Cluster.Catalogs)

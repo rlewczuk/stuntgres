@@ -105,15 +105,7 @@ func TypedPropagationOrder(view catalog.Read, source ids.ObjectAddress) []*catal
 	for address := range selected {
 		addresses = append(addresses, address)
 	}
-	slices.SortFunc(addresses, func(a, b ids.ObjectAddress) int {
-		if a.ObjectID < b.ObjectID {
-			return -1
-		}
-		if a.ObjectID > b.ObjectID {
-			return 1
-		}
-		return 0
-	})
+	slices.SortFunc(addresses, ids.CompareObjectID)
 	for _, address := range addresses {
 		visit(selected[address])
 	}

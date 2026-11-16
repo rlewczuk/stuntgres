@@ -112,14 +112,6 @@ func TypedSources(drop bool, dropped []ids.ObjectAddress, staged iter.Seq2[ids.O
 	for source := range sources {
 		addresses = append(addresses, source)
 	}
-	slices.SortFunc(addresses, func(a, b ids.ObjectAddress) int {
-		if a.ObjectID < b.ObjectID {
-			return -1
-		}
-		if a.ObjectID > b.ObjectID {
-			return 1
-		}
-		return 0
-	})
+	slices.SortFunc(addresses, ids.CompareObjectID)
 	return addresses
 }

@@ -1,7 +1,6 @@
 package core
 
 import (
-	"cmp"
 	"fmt"
 	"slices"
 	"stuntgres/internal/engine/analyze"
@@ -160,7 +159,7 @@ func (s *StatementScope) acquireForeignKeyCreation(raw *parser.CreateTable) erro
 	}
 	e.Mu.Unlock()
 	s.foreignKeys().KeyTargets = targets
-	slices.SortFunc(refs, func(a, b ids.ObjectRef) int { return cmp.Compare(a.Address.ObjectID, b.Address.ObjectID) })
+	slices.SortFunc(refs, ids.CompareRefObjectID)
 	for _, ref := range refs {
 		if err := s.ForeignKeyGrant(ref, storage.RowVersion{}, lock.ShareRowExclusive, nil); err != nil {
 			return err

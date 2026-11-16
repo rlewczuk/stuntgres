@@ -1,15 +1,17 @@
 # internal/engine/ids
 
 Identity values shared by every engine subsystem. The package has no behavior
-beyond one class predicate and imports only the standard library.
-Any engine subpackage may import it.
+beyond one class predicate and three comparators, and imports only the standard
+library. Any engine subpackage may import it.
 
 ## What it holds
 
 - **Catalog identity:** `OID`, `CatalogEpoch`, `DefinitionRevision`,
   `ObjectAddress`, `ObjectRef`, `NameKey`, `ObjectKind` and its constants, the
   catalog class IDs (`*ClassID`), `IsForeignCatalogClass` (the SQL/MED
-  wrapper, server and user-mapping classes) and the builtin namespace OIDs.
+  wrapper, server and user-mapping classes) and the builtin namespace OIDs,
+  and the comparators `CompareObjectID`, `CompareClassObject` and
+  `CompareRefObjectID`, each named for the fields it compares.
 - **Runtime identity:** `SessionID`, `SessionToken`, `TxID`, `TxRef`,
   `CommandID`, `CommandIdentity` (a transaction's command: the phase that
   prepared domain checks and partition routines record), `CommitSeq`,

@@ -162,13 +162,5 @@ func definitionProvider(base catalog.Read, address ids.ObjectAddress, f catalog.
 }
 
 func sortRefs(refs []ids.ObjectRef) {
-	slices.SortFunc(refs, func(a, b ids.ObjectRef) int {
-		if a.Address.ObjectID < b.Address.ObjectID {
-			return -1
-		}
-		if a.Address.ObjectID > b.Address.ObjectID {
-			return 1
-		}
-		return 0
-	})
+	slices.SortFunc(refs, ids.CompareRefObjectID)
 }

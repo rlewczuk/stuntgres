@@ -74,15 +74,7 @@ func PrepareConstraintDrop(op *session.Operation, stage index.DropStage, removal
 			plan.Roots = append(plan.Roots, address)
 		}
 	}
-	slices.SortFunc(plan.Roots, func(a, b ids.ObjectAddress) int {
-		if a.ObjectID < b.ObjectID {
-			return -1
-		}
-		if a.ObjectID > b.ObjectID {
-			return 1
-		}
-		return 0
-	})
+	slices.SortFunc(plan.Roots, ids.CompareObjectID)
 	return plan, nil
 }
 
