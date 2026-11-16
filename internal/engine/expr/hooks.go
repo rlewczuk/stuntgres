@@ -288,6 +288,15 @@ type FunctionSyntax interface {
 	LooksLikeFunction() bool
 }
 
+// LooksLikeFunction returns node's FunctionSyntax answer; a node without the
+// hook does not look like a function call.
+func LooksLikeFunction(node Expr) bool {
+	if hook, ok := node.(FunctionSyntax); ok {
+		return hook.LooksLikeFunction()
+	}
+	return false
+}
+
 // Substitutable nodes replace their metadata and children while keeping their
 // provider and every input derived at binding. Passes that substitute
 // equivalent children (statement preflight, grouping rewrite) use it instead of

@@ -8,11 +8,6 @@ import (
 
 // FunctionSyntax pins which nodes pg_get_indexdef prints bare.
 
-func looksLikeFunction(node expr.Expr) bool {
-	hook, ok := node.(expr.FunctionSyntax)
-	return ok && hook.LooksLikeFunction()
-}
-
 func TestFunctionSyntaxFollowsSpelling(t *testing.T) {
 	for _, c := range []struct {
 		node expr.Expr
@@ -28,7 +23,7 @@ func TestFunctionSyntaxFollowsSpelling(t *testing.T) {
 		{Posix{}, false},
 		{JSONEach{}, false},
 	} {
-		if got := looksLikeFunction(c.node); got != c.want {
+		if got := expr.LooksLikeFunction(c.node); got != c.want {
 			t.Errorf("%T%+v: looks like a function %v, want %v", c.node, c.node, got, c.want)
 		}
 	}

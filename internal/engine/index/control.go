@@ -291,7 +291,7 @@ func OptionsSQL(options []catalog.RelationOption) string {
 // SQL-special COALESCE/NULLIF/MinMax and SQL-value forms, not only FuncExpr.
 // Inquiry and original TYPE buffers share this rule; canonical Dump does not.
 func PGIndexFunctionExpression(node expr.Expr) bool {
-	switch n := node.(type) {
+	switch node.(type) {
 	case plan.InstalledUUIDOsspExpr, plan.InstalledSSLInfoExpr:
 		return true
 	case plan.UnnestExpr:
@@ -300,10 +300,8 @@ func PGIndexFunctionExpression(node expr.Expr) bool {
 		return true
 	case plan.ConditionalExpr:
 		return true
-	case expr.FunctionSyntax:
-		return n.LooksLikeFunction()
 	default:
-		return false
+		return expr.LooksLikeFunction(node)
 	}
 }
 

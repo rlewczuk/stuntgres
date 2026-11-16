@@ -83,8 +83,5 @@ func statisticsFunctionShape(node expr.Expr) (bool, error) {
 			return false, nil
 		}
 	}
-	if syntax, ok := node.(expr.FunctionSyntax); ok {
-		return syntax.LooksLikeFunction(), nil
-	}
-	return false, nil
+	return expr.LooksLikeFunction(node), nil
 }
