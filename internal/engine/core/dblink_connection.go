@@ -63,7 +63,7 @@ func dblinkOpenError(err error) error {
 // native expression body initialization alone does not install that environment.
 func (s *StatementScope) dblinkConnection(n plan.InstalledDblinkConnectionExpr, values [2]sqltype.Value, caller authorization.PrincipalRef) (result sqltype.Value, err error) {
 	e := s.Engine()
-	s.foreignUnlocked()
+	s.ReleaseReplacementRead()
 	// Installed admission, not an inherited host callback bearer, owns this path.
 	// Preserve cancellation while removing any enclosing FDW-private context tag.
 	ctx := catalog.WithoutExternalSQLContext(s.executionContext())

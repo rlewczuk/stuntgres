@@ -213,7 +213,7 @@ func (s *StatementScope) Finish(err error) (result error) {
 	}
 	if t.State == session.TxImplicit && err != nil && ownerHasForeign(t) {
 		t.Mu.Unlock()
-		s.foreignUnlocked()
+		s.ReleaseReplacementRead()
 		discardStatementStatsPortals(t)
 		_ = disposeSQLCursors(s.Op.Context(), PayloadOf(t.Session).Cursors.endTransaction(t.Ref), s)
 		t.Mu.Lock()

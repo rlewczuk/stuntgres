@@ -61,7 +61,7 @@ func (h *statementHost) TouchForeignScan(ctx context.Context, source *exec.Forei
 				return errors.New("stuntgres: foreign transaction is already disposed")
 			}
 			if slices.Contains(f.statements, admitted.participant) {
-				s.foreignUnlocked()
+				s.ReleaseReplacementRead()
 				return nil
 			}
 			break
@@ -71,17 +71,11 @@ func (h *statementHost) TouchForeignScan(ctx context.Context, source *exec.Forei
 	_, err := s.enlistForeign(ctx, source, &r, false)
 	return err
 }
-func (s *StatementScope) foreignUnlocked() {
-	if s.ReplacementRead {
-		s.Engine().ReplacementMu.RUnlock()
-		s.ReplacementRead = false
-	}
-}
 
 // Owner admission serializes this slice; mutexes protect only state capture and
 // fences, never application I/O. No registry or context outlives this owner.
 func (s *StatementScope) enlistForeign(ctx context.Context, source *exec.ForeignQuerySource, request *catalog.ForeignRequest, writing bool) (catalog.ForeignTransaction, error) {
-	s.foreignUnlocked()
+	s.ReleaseReplacementRead()
 	if err := s.externalSQLCapability(source.Handler, request); err != nil {
 		return nil, err
 	}
@@ -153,7 +147,7 @@ func (s *StatementScope) enlistForeign(ctx context.Context, source *exec.Foreign
 
 func (s *StatementScope) finishForeignModifications(primary error) error {
 	if len(s.foreignTablesOrZero().modifications) != 0 {
-		s.foreignUnlocked()
+		s.ReleaseReplacementRead()
 	}
 	for _, modification := range s.foreignTablesOrZero().modifications {
 		if err := modification.End(s.Op.Context()); primary == nil {
@@ -167,7 +161,7 @@ func (s *StatementScope) finishForeignModifications(primary error) error {
 }
 func (s *StatementScope) finishForeignStatements(primary error) error {
 	if len(s.foreignTablesOrZero().statements) != 0 {
-		s.foreignUnlocked()
+		s.ReleaseReplacementRead()
 	}
 	primary = fdw.EndStatements(s.Op.Context(), s.foreignTablesOrZero().statements, primary)
 	s.foreignTablesSlot.clearStatements()

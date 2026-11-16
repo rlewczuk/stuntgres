@@ -194,6 +194,8 @@ then checks the original destination predecessors before publishing; it never
 silently adopts a newer destination. Destination TEMP and physical resources
 remain with their retention owners.
 
+A statement executor begins its stage with `BeginAuthorizedCatalogStage`, discards it with `DiscardCatalogStage` on every path, gives up replacement admission with `StatementScope.ReleaseReplacementRead` before work that may replace the catalog, and finishes with `ValidateAndPublishCatalogStage`. An executor's lock window that can fail is a `…Locked` function that returns what the unlocked tail needs; the executor takes and releases `Engine.Mu` around that one call.
+
 ## Function runtimes
 
 `functions` owns immutable recipes and argument demand; core runtime bodies own

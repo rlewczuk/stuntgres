@@ -11,7 +11,7 @@ func (s *StatementScope) discardForeignHoldPromotions(primary error) error {
 	if len(promotions) == 0 {
 		return primary
 	}
-	s.foreignUnlocked()
+	s.ReleaseReplacementRead()
 	registry := PayloadOf(s.Op.Session).Cursors
 	for _, promoted := range promotions {
 		for name, current := range registry.Entries {

@@ -11,7 +11,7 @@ import (
 
 // ActivateRuntime is called only by serial runtime owners after Engine.Mu and all
 // state/store mutexes have been released, before opening providers or workers.
-// Like foreignUnlocked, it hands off the replacement reservation before external
+// Like ReleaseReplacementRead, it hands off the replacement reservation before external
 // admission or a closed pause, including requests with no workload policy.
 // Captured inputs and owner/epoch publication fences remain authoritative.
 // The physical transaction's command admission remains owned (busy-connection
@@ -21,7 +21,7 @@ func (s *StatementScope) ActivateRuntime(ctx context.Context) context.Context {
 	if policy == nil && !util.HasExecutionPause(ctx) {
 		return ctx
 	}
-	s.releaseCatalogReservation()
+	s.ReleaseReplacementRead()
 	ctx = util.ActivateExecutionPause(ctx)
 	if policy == nil {
 		return ctx
@@ -33,7 +33,7 @@ func (s *StatementScope) ActivateRuntime(ctx context.Context) context.Context {
 		// all workers before resuming mutation. Do not touch scope lock state
 		// from workers. Nested SQL owns and hands off its own scope.
 		if !exec.InParallelWorker(effective) || effective.Value(aggregateInvocationKey{}) == s {
-			s.releaseCatalogReservation()
+			s.ReleaseReplacementRead()
 		}
 		if err := policy(effective, class); err != nil {
 			return err

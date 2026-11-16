@@ -140,7 +140,7 @@ func (s *StatementScope) BeginPLException() (*plExceptionCheckpoint, error) {
 	mark.Internal = true
 	mark.StatementCatalog = s.Catalog
 	t.Mu.Unlock()
-	s.foreignUnlocked()
+	s.ReleaseReplacementRead()
 	if err := foreignSavepoint(t, s.Op.Context(), 0, mark.Serial); err != nil {
 		return nil, &proc.PLExceptionCleanupError{Primary: err, Cleanup: errors.New("exception mark acquisition failed")}
 	}
@@ -187,7 +187,7 @@ func (s *StatementScope) EndPLException(c *plExceptionCheckpoint, rollback bool,
 	mark := t.Savepoints[n]
 	t.Mu.Unlock()
 	c.disposed = true
-	s.foreignUnlocked()
+	s.ReleaseReplacementRead()
 	var cleanup error
 	if rollback {
 		// Modification resources belong to the failed suffix. Participant

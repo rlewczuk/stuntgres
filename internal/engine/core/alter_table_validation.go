@@ -12,8 +12,8 @@ import (
 // and physical stages. The registered providers are demanded once by the final
 // fresh validation stage, after every relation's physical work has completed.
 func (e *Engine) TransferAlterStage(scope *StatementScope, stage *CatalogStage) error {
-	defer scope.releaseCatalogReservation()
-	scope.releaseCatalogReservation()
+	defer scope.ReleaseReplacementRead()
+	scope.ReleaseReplacementRead()
 	if err := e.normalizeCatalogStage(scope.Op.Context(), stage); err != nil {
 		return err
 	}
@@ -55,7 +55,7 @@ func (e *Engine) TransferAlterStage(scope *StatementScope, stage *CatalogStage) 
 	if err := scope.AcquireRoutineDefinitionProviders(stage); err != nil {
 		return err
 	}
-	scope.releaseCatalogReservation()
+	scope.ReleaseReplacementRead()
 	return e.StageCatalogOverlay(scope, stage, scope.PendingCatalog().Clone())
 }
 
@@ -73,7 +73,7 @@ func (phase AlterMetadataPhase) Record(stage *CatalogStage) {
 // replacement, revision, or resurrection. Prior genuine transfers retain their
 // original committed catalog, graph, index and storage publication fences.
 func (e *Engine) FinishAlterValidation(scope *StatementScope, phase AlterMetadataPhase) error {
-	defer scope.releaseCatalogReservation()
+	defer scope.ReleaseReplacementRead()
 	e.Mu.Lock()
 	auth, err := e.AuthorizationLocked(scope.Op)
 	if err != nil {
@@ -95,7 +95,7 @@ func (e *Engine) FinishAlterValidation(scope *StatementScope, phase AlterMetadat
 	}
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)
-	scope.releaseCatalogReservation()
+	scope.ReleaseReplacementRead()
 	prepared, err := e.ValidateCatalogStage(scope.Op.Context(), stage)
 	if err != nil {
 		return err

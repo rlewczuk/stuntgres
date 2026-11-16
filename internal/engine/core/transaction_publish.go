@@ -815,7 +815,7 @@ func (e *Engine) publishRowsTwoPhase(op *session.Operation, ref ids.TxRef, write
 		sess.Mu.Unlock()
 		e.Mu.Unlock()
 		if scope != nil && len(postgresCleanup) != 0 {
-			scope.foreignUnlocked()
+			scope.ReleaseReplacementRead()
 		}
 		return closePostgresCleanup(postgresCleanup)
 	}

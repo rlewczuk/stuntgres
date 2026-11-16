@@ -147,7 +147,7 @@ func (s *StatementScope) executeSavepoint(control *parser.SavepointControl, coun
 	if control.Kind == parser.ReleaseSavepoint {
 		kind = 2
 	}
-	s.foreignUnlocked()
+	s.ReleaseReplacementRead()
 	t.Mu.Unlock()
 	hookErr := foreignSavepoint(t, s.Op.Context(), kind, mark.Serial)
 	t.Mu.Lock()

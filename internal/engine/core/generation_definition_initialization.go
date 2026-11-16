@@ -97,7 +97,7 @@ func (h DDLHost) SimplifyGenerationDefinitionRelock(auth AuthorizationView, eval
 		scope.RoutineAuth, scope.RoutineDependencies = previousAuth, previousDependencies
 		evaluation.Host, evaluation.Context = previousHost, previousContext
 	}()
-	scope.releaseCatalogReservation()
+	scope.ReleaseReplacementRead()
 	h.E.Mu.Unlock()
 	var node expr.Expr
 	func() {

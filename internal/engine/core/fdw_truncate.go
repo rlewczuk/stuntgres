@@ -21,7 +21,7 @@ func (s *StatementScope) prepareForeignTruncate() ([]fdw.TruncateGroup, error) {
 		if err != nil {
 			return nil, err
 		}
-		s.foreignUnlocked()
+		s.ReleaseReplacementRead()
 		if err := source.Foreign.InitializeHandler(HostOf(s)); err != nil {
 			return nil, err
 		}
@@ -48,7 +48,7 @@ func (s *StatementScope) prepareForeignTruncate() ([]fdw.TruncateGroup, error) {
 	return groups, nil
 }
 func (s *StatementScope) executeForeignTruncate(groups []fdw.TruncateGroup) error {
-	s.foreignUnlocked()
+	s.ReleaseReplacementRead()
 	for _, g := range groups {
 		ctx := catalog.ExternalSQLExecutionContext(s.Op.Context(), g.Source.Request.ExternalSQL)
 		if err := g.Source.Wrapper.(catalog.ForeignTruncater).ExecForeignTruncate(ctx, g.Request); err != nil {

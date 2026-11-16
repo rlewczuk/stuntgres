@@ -186,7 +186,7 @@ func (s *StatementScope) copyProtocol(syntax *parser.Copy, source io.Reader, des
 		if captureErr != nil {
 			return 0, captureErr
 		}
-		s.foreignUnlocked()
+		s.ReleaseReplacementRead()
 		if err := target.Foreign.InitializeHandler(HostOf(s)); err != nil {
 			return 0, err
 		}

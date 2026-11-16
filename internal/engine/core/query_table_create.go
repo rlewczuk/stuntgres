@@ -232,7 +232,7 @@ func (e *Engine) publishQueryTable(scope *StatementScope, stage *CatalogStage) e
 				if err = scope.acquireCatalogStageAdmissions(stage); err != nil {
 					return err
 				}
-				defer scope.releaseCatalogReservation()
+				defer scope.ReleaseReplacementRead()
 			}
 			err = e.StageCatalogOverlay(scope, stage, scope.PendingCatalog().Clone())
 		} else {

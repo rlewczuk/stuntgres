@@ -94,7 +94,7 @@ func (s *StatementScope) invokeHostRoutine(d *catalog.Procedure, frame *proc.Fra
 		return nil
 	}
 	admit := func() error { e.Mu.Lock(); defer e.Mu.Unlock(); return readmit() }
-	s.releaseCatalogReservation()
+	s.ReleaseReplacementRead()
 	e.Mu.Unlock()
 	var output hostroutine.SQLValue
 	func() {

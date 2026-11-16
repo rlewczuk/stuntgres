@@ -39,7 +39,7 @@ func (e *Engine) executeForeignCommandAndUnlock(s *StatementScope, stmt parser.S
 		}
 		return Result{}, err
 	}
-	s.foreignUnlocked()
+	s.ReleaseReplacementRead()
 	outcome, err := dml.ExecuteForeign(s.WriteHost(), dml.ForeignCommand{
 		Binding: b, Op: op, Foreign: target.Foreign, Inputs: inputs, Parameters: parameters,
 		Evaluation: execution.evaluation, QueryRoot: execution.queryRoot,

@@ -49,7 +49,10 @@ func (s *StatementScope) acquireCatalogStageAdmissions(stage *CatalogStage) erro
 	return s.CheckPendingRelationDrops(stage)
 }
 
-func (s *StatementScope) releaseCatalogReservation() {
+// ReleaseReplacementRead gives up the statement's read admission against
+// catalog replacement (Engine.ReplacementMu) if the statement still holds it.
+// It neither needs nor changes Engine.Mu.
+func (s *StatementScope) ReleaseReplacementRead() {
 	if s.ReplacementRead {
 		s.Engine().ReplacementMu.RUnlock()
 		s.ReplacementRead = false
@@ -81,7 +84,7 @@ func (e *Engine) PublishCatalogOperation(op *session.Operation, scope *Statement
 		return e.stageMessageCatalog(op, p, token)
 	}
 	if scope.UsesCatalogOverlay() {
-		defer scope.releaseCatalogReservation()
+		defer scope.ReleaseReplacementRead()
 		if scope.Op == nil || scope.Op != op || p == nil || p.stage == nil || p.stage.Owner != e || p.stage.Lifecycle != catalogValidated {
 			return ChangeSet{}, fmt.Errorf("stuntgres: invalid catalog publication")
 		}
@@ -411,7 +414,7 @@ func (e *Engine) PublishValidatedCatalog(op *session.Operation, scope *Statement
 			return ChangeSet{}, err
 		}
 		if scope != nil && len(postgresCleanup) != 0 {
-			scope.foreignUnlocked()
+			scope.ReleaseReplacementRead()
 		}
 		if err := closePostgresCleanup(postgresCleanup); err != nil {
 			return changes, err

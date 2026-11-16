@@ -125,7 +125,7 @@ func (h *statementHost) CTEInvocation() *exec.CTEInvocation { return h.cteInvoca
 // QueryLocks is the statement's row-lock context, read at recheck time.
 func (h *statementHost) QueryLocks() *exec.LockContext { return h.QueryLockContext }
 
-func (h *statementHost) ReleaseReplacementRead() { h.scope().foreignUnlocked() }
+func (h *statementHost) ReleaseReplacementRead() { h.scope().ReleaseReplacementRead() }
 func (h *statementHost) EnlistForeign(ctx context.Context, source *exec.ForeignQuerySource, request *catalog.ForeignRequest, writing bool) (catalog.ForeignTransaction, error) {
 	return h.scope().enlistForeign(ctx, source, request, writing)
 }

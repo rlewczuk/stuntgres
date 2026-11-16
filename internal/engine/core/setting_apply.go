@@ -54,7 +54,7 @@ func (e *Engine) applySetting(ctx context.Context, op *session.Operation, owner 
 			// reentrant native replacement proceed. ApplyLocked readmits the
 			// live operation/store before installing the parsed value.
 			if scope := ActiveScopeOfLease(op.Lease); scope != nil {
-				scope.releaseCatalogReservation()
+				scope.ReleaseReplacementRead()
 			}
 		}
 		v, parseNotice, err := owner.ParseValue(d, *input)

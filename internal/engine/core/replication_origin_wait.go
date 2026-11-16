@@ -25,7 +25,7 @@ func (e *Engine) waitOriginReleaseLocked(op *session.Operation, id ids.OID) erro
 		}
 		released := owner.released
 		if scope != nil {
-			scope.releaseCatalogReservation()
+			scope.ReleaseReplacementRead()
 		}
 		e.Mu.Unlock()
 		func() {

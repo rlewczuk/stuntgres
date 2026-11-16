@@ -201,7 +201,7 @@ func (e *Engine) endAdmitted(op *session.Operation, t *session.TransactionOwner,
 			}
 		}
 		if scope != nil && ownerHasForeign(t) {
-			scope.foreignUnlocked()
+			scope.ReleaseReplacementRead()
 		}
 		if err != nil {
 			discardStatementStatsPortals(t)

@@ -133,7 +133,7 @@ func (e *Engine) executeExplain(scope *StatementScope, statement *parser.Explain
 	captured := auth.Catalog.State()
 	_, exportValue, _ := e.Foreign.Codecs()
 	e.Mu.Unlock()
-	scope.foreignUnlocked()
+	scope.ReleaseReplacementRead()
 	// Import arguments before provider planning, without evaluating expressions.
 	frame := make([]sqltype.Value, description.Parameters.Count)
 	if importFrame != nil {

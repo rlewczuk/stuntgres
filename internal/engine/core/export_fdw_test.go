@@ -64,9 +64,9 @@ func ScopeForeignTables(x *StatementScope) *foreignTableScope {
 	return x.foreignTables()
 }
 
-// ScopeForeignUnlocked calls x.foreignUnlocked.
+// ScopeForeignUnlocked calls x.ReleaseReplacementRead.
 func ScopeForeignUnlocked(x *StatementScope) {
-	x.foreignUnlocked()
+	x.ReleaseReplacementRead()
 }
 
 // ForeignTableScopeHoldPromotions returns x.holdPromotions.

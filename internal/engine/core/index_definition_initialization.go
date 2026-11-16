@@ -42,7 +42,7 @@ func (h DDLHost) PreflightIndexDefinitionRelock(auth AuthorizationView, parent *
 	scope.RoutineAuth, scope.RoutineDependencies = auth, evaluation.RoutineChecks
 	defer func() { scope.RoutineAuth, scope.RoutineDependencies = previousAuth, previousDependencies }()
 	evaluation.Host = HostOf(scope)
-	scope.releaseCatalogReservation()
+	scope.ReleaseReplacementRead()
 	h.E.Mu.Unlock()
 	var node expr.Expr
 	func() {

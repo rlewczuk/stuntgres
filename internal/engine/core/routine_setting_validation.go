@@ -88,7 +88,7 @@ func (h DDLHost) ValidateRoutineSettingRelock(actor ddl.Authority, clause *parse
 			h.CatalogStage.RoutineSettingNormalized = true
 		}
 		if scope != nil {
-			scope.releaseCatalogReservation()
+			scope.ReleaseReplacementRead()
 		}
 		h.E.Mu.Unlock()
 		// Relock even if a native callback panics: the command's lock owner
