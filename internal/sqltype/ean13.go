@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"stuntgres/internal/sqlstate"
+	"stuntgres/internal/sqltype/isnranges"
 )
 
 // Ean13 owns a packed numeric identifier and its invalid-input flag. Catalog
@@ -84,17 +85,17 @@ func compareEanPrefix(digits []byte, pattern string) int {
 	return 0
 }
 
-func eanPattern(digits []byte, ranges []eanRange) string {
+func eanPattern(digits []byte, ranges []isnranges.Range) string {
 	low, high := 0, len(ranges)
 	for low < high {
 		mid := low + (high-low)/2
 		r := ranges[mid]
-		if compareEanPrefix(digits, r.low) < 0 {
+		if compareEanPrefix(digits, r.Low) < 0 {
 			high = mid
-		} else if compareEanPrefix(digits, r.high) > 0 {
+		} else if compareEanPrefix(digits, r.High) > 0 {
 			low = mid + 1
 		} else {
-			return r.low
+			return r.Low
 		}
 	}
 	return ""
@@ -117,19 +118,19 @@ func isnLongOutput(packed int64) string {
 	}
 	var separators [13]bool
 	separators[12] = true
-	if eanPattern(digits[:], eanEAN13_range[:]) != "" {
+	if eanPattern(digits[:], isnranges.EAN13[:]) != "" {
 		separators[3] = true
-		var ranges []eanRange
+		var ranges []isnranges.Range
 		switch string(digits[:3]) {
 		case "978":
-			ranges = eanISBN_range[:]
+			ranges = isnranges.ISBN[:]
 		case "977":
-			ranges = eanISSN_range[:]
+			ranges = isnranges.ISSN[:]
 		case "979":
 			if digits[3] == '0' {
-				ranges = eanISMN_range[:]
+				ranges = isnranges.ISMN[:]
 			} else {
-				ranges = eanISBN_range_new[:]
+				ranges = isnranges.ISBNNew[:]
 			}
 		}
 		pattern := eanPattern(digits[3:], ranges)

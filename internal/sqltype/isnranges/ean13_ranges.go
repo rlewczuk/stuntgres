@@ -1,4 +1,5 @@
-package sqltype
+// Package isnranges holds the hyphenation range tables of the ISN types.
+package isnranges
 
 /*
 Range data from PostgreSQL REL_18_6 contrib/isn/{EAN13,ISBN,ISMN,ISSN,UPC}.h.
@@ -31,9 +32,9 @@ ON AN "AS IS" BASIS, AND THE UNIVERSITY OF CALIFORNIA HAS NO OBLIGATIONS TO
 PROVIDE MAINTENANCE, SUPPORT, UPDATES, ENHANCEMENTS, OR MODIFICATIONS.
 */
 
-type eanRange struct{ low, high string }
+type Range struct{ Low, High string }
 
-var eanEAN13_range = [...]eanRange{
+var EAN13 = [...]Range{
 	{"000", "019"},
 	{"020", "029"},
 	{"030", "039"},
@@ -155,7 +156,7 @@ var eanEAN13_range = [...]eanRange{
 	{"990", "999"},
 }
 
-var eanISBN_range = [...]eanRange{
+var ISBN = [...]Range{
 	{"0-00", "0-19"},
 	{"0-200", "0-699"},
 	{"0-7000", "0-8499"},
@@ -1068,7 +1069,7 @@ var eanISBN_range = [...]eanRange{
 	{"99967-600", "99967-899"},
 }
 
-var eanISBN_range_new = [...]eanRange{
+var ISBNNew = [...]Range{
 	{"10-00", "10-19"},
 	{"10-200", "10-699"},
 	{"10-7000", "10-8999"},
@@ -1076,7 +1077,7 @@ var eanISBN_range_new = [...]eanRange{
 	{"10-976000", "10-999999"},
 }
 
-var eanISMN_range = [...]eanRange{
+var ISMN = [...]Range{
 	{"0-000", "0-099"},
 	{"0-1000", "0-3999"},
 	{"0-40000", "0-69999"},
@@ -1084,6 +1085,6 @@ var eanISMN_range = [...]eanRange{
 	{"0-9000000", "0-9999999"},
 }
 
-var eanISSN_range = [...]eanRange{
+var ISSN = [...]Range{
 	{"0000-000", "9999-999"},
 }

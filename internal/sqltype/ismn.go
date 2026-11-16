@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"stuntgres/internal/sqlstate"
+	"stuntgres/internal/sqltype/isnranges"
 )
 
 // Ismn owns an ISMN-family packed identifier and its independent invalid flag.
@@ -115,7 +116,7 @@ func (d *Descriptor) ismnOutput(v Value) (string, error) {
 	}
 	var separators [13]bool
 	separators[4], separators[12] = true, true
-	pattern := eanPattern(digits[3:], eanISMN_range[:])
+	pattern := eanPattern(digits[3:], isnranges.ISMN[:])
 	pos := 3
 	for i := range len(pattern) {
 		if pattern[i] == '-' {

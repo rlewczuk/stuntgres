@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"stuntgres/internal/sqlstate"
+	"stuntgres/internal/sqltype/isnranges"
 )
 
 // Isbn owns an ISBN-family packed identifier and its independent invalid flag.
@@ -123,10 +124,10 @@ func (d *Descriptor) isbnOutput(v Value) (string, error) {
 	var separators [13]bool
 	separators[12] = true
 	start := 0
-	ranges := eanISBN_range_new[:]
+	ranges := isnranges.ISBNNew[:]
 	if digits[2] == '8' {
 		start = 3
-		ranges = eanISBN_range[:]
+		ranges = isnranges.ISBN[:]
 		sum := 0
 		for i, c := range digits[3:12] {
 			sum += int(c-'0') * (10 - i)

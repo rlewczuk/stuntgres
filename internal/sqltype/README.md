@@ -13,6 +13,8 @@ encoding providers. Generated Unicode tables are rebuilt by `make generate`.
 Encoding and embedded time-zone provenance live in the
 [pgencoding18](pgencoding18/README.md) and [tzdata](tzdata/README.md) READMEs.
 Runtime behavior must not depend on host Unicode, codecs or time-zone data.
+The ISN hyphenation range tables are the data-only subpackage
+[isnranges](isnranges/README.md).
 
 ## Descriptors, values and ownership
 
