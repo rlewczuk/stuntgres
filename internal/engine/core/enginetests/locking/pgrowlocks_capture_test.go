@@ -85,7 +85,7 @@ func TestPgrowlocksCapture(t *testing.T) {
 	if !reflect.DeepEqual(rows[0].Members, want) {
 		t.Fatal("retained output mutated", rows)
 	}
-	e.Locks.DetachPrepared(a)
+	e.Locks.DetachTwoPhase(a)
 	detached := pgrowlocksUnitCapture(t, e, observer, tuple, false)
 	if detached[0].Members[0].PID != 0 {
 		t.Fatal("prepared owner retained backend PID", detached)

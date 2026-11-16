@@ -53,7 +53,7 @@ func TestBlockingPidsSafeAuthority(t *testing.T) {
 	for _, mutate := range []func(){
 		func() { r.Deferrable = false }, func() { r.ReadOnly = false }, func() { r.Captured = false },
 		func() { r.Resolved = true }, func() { r.Aborted = true }, func() { r.Ended = true },
-		func() { r.Committed = true }, func() { r.Prepared = true }, func() { r.Ready = nil },
+		func() { r.Committed = true }, func() { r.TwoPhase = true }, func() { r.Ready = nil },
 	} {
 		e.Mu.Lock()
 		original := *r
@@ -67,7 +67,7 @@ func TestBlockingPidsSafeAuthority(t *testing.T) {
 	// Each retained prepared SSI owner is a distinct candidate, even when
 	// both projections are zero. Preparing does not resolve safe acquisition.
 	e.Mu.Lock()
-	w.Prepared, w2.Prepared = true, true
+	w.TwoPhase, w2.TwoPhase = true, true
 	e.Mu.Unlock()
 	blockingUnitSafeWant(t, e, reader.SessionToken.ID(), 0, 0)
 	e.Mu.Lock()
@@ -100,7 +100,7 @@ func TestBlockingPidsSafeAuthority(t *testing.T) {
 	blockingUnitSafeWant(t, e, reader.SessionToken.ID())
 	// Exercise native overflow separately from prepared zero classification.
 	e.Mu.Lock()
-	w.Aborted, w.Ended, w.Prepared = false, false, false
+	w.Aborted, w.Ended, w.TwoPhase = false, false, false
 	delete(e.Visibility.Serializable.Nodes, w.Ref)
 	w.Ref = withTxSession(w.Ref, withSessionID(w.Ref.Session(), math.MaxInt32+1))
 	e.Visibility.Serializable.Nodes[w.Ref] = w

@@ -32,12 +32,12 @@ func (m *Manager) RegisterSession(token ids.SessionToken) (*Ticket, error) {
 
 type Participant struct {
 	Session  ids.SessionToken
-	Prepared ids.TxRef
+	TwoPhase ids.TxRef
 }
 
 func (t *Ticket) participant() Participant {
 	if t.detached {
-		return Participant{Prepared: t.ref}
+		return Participant{TwoPhase: t.ref}
 	}
 	return Participant{Session: t.session}
 }
@@ -47,7 +47,7 @@ func sameLockSession(a, b *Ticket) bool { return a.participant() == b.participan
 // PREPARE publication has completed and transaction metadata is released, but
 // the originating statement still owns admission. Concurrent completion may
 // already have retired the ticket; never resurrect it or fail after publication.
-func (m *Manager) DetachPrepared(t *Ticket) {
+func (m *Manager) DetachTwoPhase(t *Ticket) {
 	m.mu.Lock()
 	if m.valid(t) && !t.persistent {
 		t.detached = true
@@ -204,7 +204,7 @@ func (m *Manager) unlockAdvisoryHoldsLocked(t *Ticket) *relationRequest {
 
 // Caller owns the serialized transaction operation, but no transaction,
 // session or engine metadata. Only genuine overlapping grants restrict PREPARE.
-func (m *Manager) CheckPreparedAdvisory(t *Ticket) error {
+func (m *Manager) CheckTwoPhaseAdvisory(t *Ticket) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if !m.valid(t) || t.persistent || t.detached {

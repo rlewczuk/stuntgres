@@ -166,7 +166,7 @@ func TestRoleTransactionalLockLifecycle(t *testing.T) {
 			t.Fatal("lock timeout not terminal/released", err)
 		}
 		completion := a.request(x, CompletionOf(y), TransactionCompletion)
-		a.m.DetachPrepared(y)
+		a.m.DetachTwoPhase(y)
 		a.m.End(y)
 		if err := a.result(completion); err != nil {
 			t.Fatal("prepared completion not released", err)

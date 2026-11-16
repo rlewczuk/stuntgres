@@ -93,9 +93,9 @@ func EnginePublishRows(x *Engine, op *session.Operation, ref ids.TxRef, writes m
 	return x.publishRows(op, ref, writes, deletes, c, authority, scope)
 }
 
-// EnginePublishRowsPrepared calls x.publishRowsPrepared.
-func EnginePublishRowsPrepared(x *Engine, op *session.Operation, ref ids.TxRef, writes map[ids.ObjectAddress][]storage.RowVersion, deletes map[ids.ObjectAddress]*visibility.PrivateDeletes, c *session.Journal, authority *session.CatalogAuthority, phase *session.TwoPhasePublish, scope *StatementScope) error {
-	return x.publishRowsPrepared(op, ref, writes, deletes, c, authority, phase, scope)
+// EnginePublishRowsTwoPhase calls x.publishRowsTwoPhase.
+func EnginePublishRowsTwoPhase(x *Engine, op *session.Operation, ref ids.TxRef, writes map[ids.ObjectAddress][]storage.RowVersion, deletes map[ids.ObjectAddress]*visibility.PrivateDeletes, c *session.Journal, authority *session.CatalogAuthority, phase *session.TwoPhasePublish, scope *StatementScope) error {
+	return x.publishRowsTwoPhase(op, ref, writes, deletes, c, authority, phase, scope)
 }
 
 // EnginePublishWrites calls x.publishWrites.

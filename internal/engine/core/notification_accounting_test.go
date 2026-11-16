@@ -153,7 +153,7 @@ func TestNotificationQueueAccountingPublication(t *testing.T) {
 			if catalog {
 				changes = session.NewJournal()
 			}
-			err := core.EnginePublishRowsPrepared(e, op, ref, nil, nil, changes, nil, nil, nil)
+			err := core.EnginePublishRowsTwoPhase(e, op, ref, nil, nil, changes, nil, nil, nil)
 			var sqlerr *sqlstate.Error
 			if !errors.As(err, &sqlerr) || sqlerr.Code != "54000" || sqlerr.Message != "too many notifications in the NOTIFY queue" {
 				t.Fatal("capacity diagnostic", err)

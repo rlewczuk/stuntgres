@@ -82,7 +82,7 @@ func TestPgvisibilityTupleLockFacts(t *testing.T) {
 		t.Fatal("fixture did not reach own-updater filter", filtered, err)
 	}
 	capture(true)
-	manager.DetachPrepared(a)
+	manager.DetachTwoPhase(a)
 	capture(true)
 	manager.End(a)
 	capture(true)

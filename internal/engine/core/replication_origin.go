@@ -16,7 +16,7 @@ type replicationOriginReservation struct {
 	Ref      ids.TxRef
 	Address  ids.ObjectAddress
 	Stage    *CatalogStage
-	Prepared bool
+	TwoPhase bool
 	// Zero denotes a standalone claim; subscription claims retain this scope
 	// through journal, savepoint and prepared ownership transfers.
 	SubscriptionDatabase ids.ObjectAddress
@@ -128,7 +128,7 @@ func (e *Engine) reconcileReplicationOriginsLocked(t *session.TransactionOwner) 
 
 func (e *Engine) reconcileStatementReplicationOriginsLocked(t *session.TransactionOwner, statement *session.Journal) {
 	for id, reservation := range e.Cluster.origins.reservations {
-		if reservation.Ref != t.Ref || reservation.Prepared || reservation.Stage != nil {
+		if reservation.Ref != t.Ref || reservation.TwoPhase || reservation.Stage != nil {
 			continue
 		}
 		retained := journalOwnsReplicationOrigin(t.Catalog, id, reservation.Address) || journalOwnsReplicationOrigin(statement, id, reservation.Address)
@@ -143,7 +143,7 @@ func (e *Engine) reconcileStatementReplicationOriginsLocked(t *session.Transacti
 
 func (e *Engine) releaseReplicationOriginsLocked(ref ids.TxRef) {
 	for id, reservation := range e.Cluster.origins.reservations {
-		if reservation.Ref == ref && !reservation.Prepared {
+		if reservation.Ref == ref && !reservation.TwoPhase {
 			delete(e.Cluster.origins.reservations, id)
 		}
 	}
@@ -159,7 +159,7 @@ func releaseReplicationOrigins(t *session.TransactionOwner) {
 func (e *Engine) prepareReplicationOriginsLocked(ref ids.TxRef, prepared bool) {
 	for id, reservation := range e.Cluster.origins.reservations {
 		if reservation.Ref == ref {
-			reservation.Prepared = prepared
+			reservation.TwoPhase = prepared
 			e.Cluster.origins.reservations[id] = reservation
 		}
 	}

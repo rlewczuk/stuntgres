@@ -144,7 +144,7 @@ func pgLockRow(d *catalog.Relation, database uint32, record lock.Record, mode, o
 	}
 	text(0, kind)
 	text(10, ownerText)
-	if !record.Owner.Prepared {
+	if !record.Owner.TwoPhase {
 		integer(11, int64(record.Owner.Session))
 	}
 	text(12, mode)

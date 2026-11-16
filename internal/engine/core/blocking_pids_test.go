@@ -217,7 +217,7 @@ func TestBlockingPidsOrdinaryAuthority(t *testing.T) {
 			if err := e.Locks.Acquire(context.Background(), owner, resource, lock.AccessShare); err != nil {
 				t.Fatal(err)
 			}
-			e.Locks.DetachPrepared(owner)
+			e.Locks.DetachTwoPhase(owner)
 		}
 		cr := deadlockRequest(t, e, ct, resource, lock.AccessExclusive)
 		if cr == nil {

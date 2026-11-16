@@ -32,7 +32,7 @@ func (e *Engine) installTwoPhaseLocked(p *session.TwoPhasePublish) {
 		prepare.origin = uint32(c.id)
 	}
 	e.appendLogicalPrepareLocked(p.Entry, prepare)
-	e.Visibility.SerializablePreparedLocked(p.Entry.Ref)
+	e.Visibility.SerializableTwoPhaseLocked(p.Entry.Ref)
 	e.Visibility.DropSnapshotLocked(p.Entry.Ref)
 	e.twoPhase.InstallLocked(p.Entry)
 	p.Origin.Ticket = nil
@@ -91,7 +91,7 @@ func (s *StatementScope) executeTwoPhase(control *parser.TransactionControl, ste
 			e.Mu.Unlock()
 			s.attachTransactionLocked()
 			t.Mu.Unlock()
-			err = e.Locks.CheckPreparedAdvisory(entry.Ticket)
+			err = e.Locks.CheckTwoPhaseAdvisory(entry.Ticket)
 			if err == nil {
 				err = e.checkTransactionConstraints(s)
 			}
@@ -102,7 +102,7 @@ func (s *StatementScope) executeTwoPhase(control *parser.TransactionControl, ste
 				entry.GinRevision = t.GinRevision
 				entry.Roots, entry.Frontier = t.Roots, t.Frontier
 				t.Mu.Unlock()
-				err = e.publishRowsPrepared(s.Op, ref, entry.Writes, entry.Deletes, entry.Catalog, s.CatalogAuthority, &session.TwoPhasePublish{Entry: entry, Preparing: true, Origin: t}, s)
+				err = e.publishRowsTwoPhase(s.Op, ref, entry.Writes, entry.Deletes, entry.Catalog, s.CatalogAuthority, &session.TwoPhasePublish{Entry: entry, Preparing: true, Origin: t}, s)
 			}
 			t.Mu.Lock()
 		}
@@ -125,7 +125,7 @@ func (s *StatementScope) executeTwoPhase(control *parser.TransactionControl, ste
 	}
 	t.Session.Settings.FinishTransaction(true)
 	t.Mu.Unlock()
-	e.Locks.DetachPrepared(entry.Ticket)
+	e.Locks.DetachTwoPhase(entry.Ticket)
 	return nil
 }
 
@@ -145,7 +145,7 @@ func (e *Engine) completeTwoPhase(op *session.Operation, gid string, commit bool
 		return err
 	}
 	if commit {
-		err = e.publishRowsPrepared(op, captured.Ref, captured.Writes, captured.Deletes, captured.Catalog, nil, &session.TwoPhasePublish{Entry: entry}, nil)
+		err = e.publishRowsTwoPhase(op, captured.Ref, captured.Writes, captured.Deletes, captured.Catalog, nil, &session.TwoPhasePublish{Entry: entry}, nil)
 	} else {
 		e.Mu.Lock()
 		op.Session.Mu.Lock()

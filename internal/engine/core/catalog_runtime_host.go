@@ -177,13 +177,13 @@ func (r *catalogRuntime) SessionSettings(ctx context.Context) ([]pgcatalog.Setti
 	}
 	return facts, nil
 }
-func (r *catalogRuntime) PreparedCount() int { return r.engine.twoPhase.Len() }
-func (r *catalogRuntime) VisitTwoPhaseTransactions(ctx context.Context, visit func(pgcatalog.PreparedFact) error) error {
+func (r *catalogRuntime) TwoPhaseCount() int { return r.engine.twoPhase.Len() }
+func (r *catalogRuntime) VisitTwoPhaseTransactions(ctx context.Context, visit func(pgcatalog.TwoPhaseFact) error) error {
 	for _, entry := range r.engine.twoPhase.All() {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		fact := pgcatalog.PreparedFact{XID: r.engine.Visibility.AssignedXIDLocked(entry.Ref), GID: entry.GID, Prepared: entry.TwoPhase, Database: entry.Database}
+		fact := pgcatalog.TwoPhaseFact{XID: r.engine.Visibility.AssignedXIDLocked(entry.Ref), GID: entry.GID, Prepared: entry.TwoPhase, Database: entry.Database}
 		if role, ok := r.engine.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).Find(entry.Owner); ok {
 			fact.Owner, fact.OwnerPresent = role.Name, true
 		}

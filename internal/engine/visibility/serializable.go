@@ -28,7 +28,7 @@ type SerializableTx struct {
 	CommitFrontier                                      ids.CommitSeq
 	CommitOrder                                         uint64
 	DidWrite, Doomed, Committed, Ended, Aborted, Exempt bool
-	Finalized, Prepared                                 bool
+	Finalized, TwoPhase                                 bool
 	Reads                                               map[ids.ObjectAddress]struct{}
 	Writes                                              map[ids.ObjectAddress]map[WriteKey]SerializableWrite
 	Incoming, Outgoing                                  map[*SerializableTx]struct{}
@@ -156,7 +156,7 @@ func (reg *Registry) SerializablePrecommitLocked(ref ids.TxRef) error {
 		return nil
 	}
 	for pivot := range node.Incoming {
-		if !serializableRelevant(pivot) || !pivot.Prepared || pivot.Doomed {
+		if !serializableRelevant(pivot) || !pivot.TwoPhase || pivot.Doomed {
 			continue
 		}
 		for in := range pivot.Incoming {
@@ -197,16 +197,16 @@ func (reg *Registry) SerializableCommittedLocked(ref ids.TxRef, frontier ids.Com
 	reg.resolveSerializableCandidatesLocked(node)
 }
 
-// SerializablePreparedLocked finalizes ref's order at PREPARE TRANSACTION.
+// SerializableTwoPhaseLocked finalizes ref's order at PREPARE TRANSACTION.
 // Caller holds Engine.mu.
-func (reg *Registry) SerializablePreparedLocked(ref ids.TxRef) {
+func (reg *Registry) SerializableTwoPhaseLocked(ref ids.TxRef) {
 	node := reg.Serializable.Nodes[ref]
 	if !serializableRelevant(node) {
 		return
 	}
 	reg.Serializable.order++
 	node.Order = reg.Serializable.order
-	node.Finalized, node.Prepared = true, true
+	node.Finalized, node.TwoPhase = true, true
 }
 
 func (reg *Registry) resolveSerializableCandidatesLocked(writer *SerializableTx) {

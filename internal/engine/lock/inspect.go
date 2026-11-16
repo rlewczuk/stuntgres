@@ -162,7 +162,7 @@ func (s Snapshot) Valid(t *Ticket) bool {
 // own transaction once prepared.
 func (s Snapshot) Participant(t *Ticket) Participant {
 	if s.Detached[t] {
-		return Participant{Prepared: t.ref}
+		return Participant{TwoPhase: t.ref}
 	}
 	return Participant{Session: t.session}
 }

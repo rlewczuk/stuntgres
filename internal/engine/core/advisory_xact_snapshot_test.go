@@ -23,7 +23,7 @@ func TestAdvisoryXactPreparedOwnership(t *testing.T) {
 		mark := e.Locks.Checkpoint(a.Transactions.Ticket)
 		advisoryXactUnitGrant(t, a, key, lock.AdvisoryExclusive, true)
 		advisoryXactUnitGrant(t, a, key, sessionMode, false)
-		err := e.Locks.CheckPreparedAdvisory(a.Transactions.Ticket)
+		err := e.Locks.CheckTwoPhaseAdvisory(a.Transactions.Ticket)
 		var d *sqlstate.Error
 		if !errors.As(err, &d) || d.Code != "0A000" || d.Message != "cannot PREPARE while holding both session-level and transaction-level locks on the same object" {
 			t.Fatal("mixed actual tags", err)
@@ -31,7 +31,7 @@ func TestAdvisoryXactPreparedOwnership(t *testing.T) {
 		// A rolled-back transaction contribution is absent even when the persistent
 		// hold and its genuine resource journal still exist.
 		e.Locks.Restore(a.Transactions.Ticket, mark)
-		if err := e.Locks.CheckPreparedAdvisory(a.Transactions.Ticket); err != nil {
+		if err := e.Locks.CheckTwoPhaseAdvisory(a.Transactions.Ticket); err != nil {
 			t.Fatal("restriction on journal rather than grant", err)
 		}
 		pair := key

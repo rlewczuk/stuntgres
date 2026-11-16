@@ -15,7 +15,7 @@ import (
 func (e *Engine) capturePGPredicateLocksLocked() ([]lock.Record, error) {
 	var records []lock.Record
 	for _, holder := range e.Visibility.PredicateLocksLocked(e.Catalog.State.Epoch()) {
-		owner, visible, err := lock.PublicOwner(e.Catalog.Domain, holder.Ref, holder.Prepared)
+		owner, visible, err := lock.PublicOwner(e.Catalog.Domain, holder.Ref, holder.TwoPhase)
 		if err != nil {
 			return nil, err
 		}

@@ -91,7 +91,7 @@ func TestNotificationPublicationAtomicity(t *testing.T) {
 				case "xid":
 					e.Visibility.SetLastAssignedXIDLocked(^uint64(0))
 				}
-				err = core.EnginePublishRowsPrepared(e, op, ref, nil, nil, changes, nil, nil, nil)
+				err = core.EnginePublishRowsTwoPhase(e, op, ref, nil, nil, changes, nil, nil, nil)
 				if failure != "success" {
 					if err == nil {
 						t.Fatal("failed preflight published")
@@ -164,7 +164,7 @@ func TestNotificationPublicationRoots(t *testing.T) {
 			if catalog {
 				changes = session.NewJournal()
 			}
-			if err := core.EnginePublishRowsPrepared(e, op, ref, nil, nil, changes, nil, nil, nil); err != nil {
+			if err := core.EnginePublishRowsTwoPhase(e, op, ref, nil, nil, changes, nil, nil, nil); err != nil {
 				t.Fatal(err)
 			}
 			if !ctx.changed {

@@ -212,7 +212,7 @@ func TestPGLocksWaitDependencies(t *testing.T) {
 		if before.Kind != lock.VirtualRecord || before.Target.Local != holder.Ref().ID() || before.Target.Session != holder.Ref().Session().ID() {
 			t.Fatal("live index completion target", before)
 		}
-		e.Locks.DetachPrepared(holder)
+		e.Locks.DetachTwoPhase(holder)
 		after := pgLocksUnitWait(t, e, waiter)
 		if after.Kind != lock.TransactionRecord || after.XID != xid || after.WaitStart != before.WaitStart || after.WaitStart != pgLocksUnitWaiter(e, request).EnqueuedAt {
 			t.Fatal("prepared target did not retarget same original wait", before, after)
@@ -225,7 +225,7 @@ func TestPGLocksWaitDependencies(t *testing.T) {
 			t.Fatal("prepared target retained retired VXID", records)
 		}
 		xids := pgLocksUnitOwnerRecords(records, holder, lock.TransactionRecord)
-		if len(xids) != 1 || !xids[0].Owner.Prepared || xids[0].XID != xid {
+		if len(xids) != 1 || !xids[0].Owner.TwoPhase || xids[0].XID != xid {
 			t.Fatal("prepared target lost genuine XID ownership", records)
 		}
 		// Real completion publication can precede atomic manager release.

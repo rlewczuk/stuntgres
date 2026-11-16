@@ -9,7 +9,7 @@ import (
 // it only while Engine.mu is still held.
 type PredicateLockHolder struct {
 	Ref      ids.TxRef
-	Prepared bool
+	TwoPhase bool
 	Reads    map[ids.ObjectAddress]struct{}
 }
 
@@ -21,7 +21,7 @@ func (reg *Registry) PredicateLocksLocked(epoch ids.CatalogEpoch) []PredicateLoc
 		if ref.Epoch() != epoch || node.Ref != ref || !serializableRelevant(node) {
 			continue
 		}
-		holders = append(holders, PredicateLockHolder{Ref: ref, Prepared: node.Prepared, Reads: node.Reads})
+		holders = append(holders, PredicateLockHolder{Ref: ref, TwoPhase: node.TwoPhase, Reads: node.Reads})
 	}
 	return holders
 }

@@ -129,7 +129,7 @@ func TestTransactionControlsPublicationBoundary(t *testing.T) {
 				// Gate checks Active and endPreflight. With default utility
 				// tracking, normalization of this operation's empty OriginalSQL
 				// checks the lexer EOF once; CHAIN then checks its reservation.
-				// The fifth Err is publishRowsPrepared's final operation fence
+				// The fifth Err is publishRowsTwoPhase's final operation fence
 				// under Engine.Mu and Session.Mu, after both row candidates exist.
 				barrier.checks.Store(-2)
 				release := func() {

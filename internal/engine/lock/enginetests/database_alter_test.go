@@ -96,7 +96,7 @@ func TestDatabaseAlterSharedLocks(t *testing.T) {
 	if err := waiting.Wait(); err != nil {
 		t.Fatal(err)
 	}
-	manager.DetachPrepared(first)
+	manager.DetachTwoPhase(first)
 	third := transaction(b, 4)
 	queued, err := manager.StartAcquire(ctx, third, object, lock.AccessExclusive, lock.Policy{})
 	if err != nil || queued == nil {
@@ -195,7 +195,7 @@ func TestDatabaseAlterStartupBlockingPids(t *testing.T) {
 				}
 				wantPID := int32(11)
 				if prepared {
-					manager.DetachPrepared(holder)
+					manager.DetachTwoPhase(holder)
 					wantPID = 0
 				}
 				startup, err := manager.RegisterSession(b.Session(22))
@@ -232,7 +232,7 @@ func TestDatabaseAlterStartupBlockingPids(t *testing.T) {
 							}
 							waits++
 						} else {
-							if record.Owner != (lock.RecordOwner{Session: 11, Local: 1, Prepared: prepared}) || record.Mode != lock.AccessExclusive {
+							if record.Owner != (lock.RecordOwner{Session: 11, Local: 1, TwoPhase: prepared}) || record.Mode != lock.AccessExclusive {
 								t.Fatal("holder lock and inquiry disagree", record)
 							}
 							grants++

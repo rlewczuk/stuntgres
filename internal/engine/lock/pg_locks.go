@@ -25,7 +25,7 @@ const (
 type RecordOwner struct {
 	Session  ids.SessionID
 	Local    ids.TxID
-	Prepared bool
+	TwoPhase bool
 }
 
 // Manager membership is stable while capturing, but canonical assignment and
@@ -58,7 +58,7 @@ func PublicOwner(domain *ids.Domain, ref ids.TxRef, prepared bool) (RecordOwner,
 	if !prepared && token.ID() > math.MaxInt32 {
 		return RecordOwner{}, false, fmt.Errorf("stuntgres: lock session identity exceeds integer range")
 	}
-	return RecordOwner{Session: token.ID(), Local: ref.ID(), Prepared: prepared}, true, nil
+	return RecordOwner{Session: token.ID(), Local: ref.ID(), TwoPhase: prepared}, true, nil
 }
 
 func (m *Manager) pgLockOwner(t *Ticket) (RecordOwner, bool, error) {
@@ -228,9 +228,9 @@ func (m *Manager) PGLocks(domain *ids.Domain, epoch ids.CatalogEpoch) ([]Record,
 					return nil, fmt.Errorf("stuntgres: catalog claim dependency lacks live transaction identity")
 				}
 				record = Record{Kind: VirtualRecord, Owner: owner, Target: targetIdentity.owner}
-				if (purpose == CompletionTransaction || targetIdentity.owner.Prepared) && targetIdentity.xid != 0 {
+				if (purpose == CompletionTransaction || targetIdentity.owner.TwoPhase) && targetIdentity.xid != 0 {
 					record.Kind, record.XID = TransactionRecord, targetIdentity.xid
-				} else if targetIdentity.owner.Prepared {
+				} else if targetIdentity.owner.TwoPhase {
 					return nil, fmt.Errorf("stuntgres: lock dependency lacks live transaction identity")
 				}
 			} else {

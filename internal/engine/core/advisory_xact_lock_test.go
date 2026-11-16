@@ -154,7 +154,7 @@ func TestAdvisoryXactOwnershipCompatibility(t *testing.T) {
 		if _, err := e.Locks.StartAcquire(context.Background(), foreign.Transactions.Ticket, key, lock.AdvisoryExclusive, lock.Policy{}); !errors.Is(err, ids.ErrCatalogReplaced) {
 			t.Fatal("foreign owner", err)
 		}
-		e.Locks.DetachPrepared(a.Transactions.Ticket)
+		e.Locks.DetachTwoPhase(a.Transactions.Ticket)
 		if _, err := advisoryXactUnitAcquire(t, a, pair, lock.AdvisoryShare, true, true); err == nil {
 			t.Fatal("detached requester admitted")
 		}

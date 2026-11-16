@@ -273,7 +273,7 @@ func TestAdvisorySessionQueueTimersDeadlock(t *testing.T) {
 		detached := lockState.Detached[old]
 		participant := lockState.Participant(old)
 		same := participant == lockState.Participant(a.Transactions.Ticket)
-		if !detached || participant.Prepared != ra || participant.Session != (ids.SessionToken{}) || same || advisoryUnitHold(a, key).Exclusive != 1 {
+		if !detached || participant.TwoPhase != ra || participant.Session != (ids.SessionToken{}) || same || advisoryUnitHold(a, key).Exclusive != 1 {
 			t.Fatal("prepared identity/counts", detached, participant, same)
 		}
 		if _, err := e.Locks.StartAcquire(context.Background(), a.Transactions.Ticket, ordinary, lock.AccessExclusive, lock.Policy{NoWait: true}); !errors.Is(err, lock.ErrUnavailable) {
@@ -288,7 +288,7 @@ func TestAdvisorySessionQueueTimersDeadlock(t *testing.T) {
 		if err := deadlockResult(t, request); err != nil {
 			t.Fatal("prepared completion did not wake", err)
 		}
-		e.Locks.DetachPrepared(old)
+		e.Locks.DetachTwoPhase(old)
 		lockState = e.Locks.Inspect(old)
 		resurrected := lockState.Owners[ra] != nil
 		oldResources := len(lockState.Journals[old])

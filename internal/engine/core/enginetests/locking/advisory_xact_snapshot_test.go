@@ -91,7 +91,7 @@ func TestAdvisoryXactLockSnapshot(t *testing.T) {
 	for _, r := range records {
 		if r.Kind == lock.AdvisoryRecord && r.Object == other.Low && r.Class == other.High {
 			detached++
-			if !r.Owner.Prepared || r.Owner.Local != old.Ref().ID() {
+			if !r.Owner.TwoPhase || r.Owner.Local != old.Ref().ID() {
 				t.Fatal("detached capture lost origin", r)
 			}
 		}

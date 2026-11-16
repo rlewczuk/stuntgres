@@ -167,7 +167,7 @@ type SettingsFact struct {
 	Source        string
 	ResetCaptured bool // Persisted/provider capture overrides nullable native reset.
 }
-type PreparedFact struct {
+type TwoPhaseFact struct {
 	XID          uint32
 	GID          string
 	Prepared     time.Time
@@ -223,8 +223,8 @@ type Runtime interface {
 	PreparedStatementCount() int
 	VisitPreparedStatements(context.Context, func(PreparedStatementFact) error) error
 	SessionSettings(context.Context) ([]SettingsFact, error)
-	PreparedCount() int
-	VisitTwoPhaseTransactions(context.Context, func(PreparedFact) error) error
+	TwoPhaseCount() int
+	VisitTwoPhaseTransactions(context.Context, func(TwoPhaseFact) error) error
 	Maintenance(ids.ObjectAddress) (MaintenanceFact, bool)
 	TableStatistics(ids.ObjectAddress) MaintenanceFact
 	XactRelationStatistics(ids.ObjectAddress) XactRelationFact

@@ -119,8 +119,8 @@ func TestPreparedSerializableOutcomeAndPivot(t *testing.T) {
 	if err := e.Visibility.SerializableEdgeLocked(pivot, pivot, out); err != nil {
 		t.Fatal(err)
 	}
-	e.Visibility.SerializablePreparedLocked(pivot.Ref)
-	if pivot.Committed || pivot.Ended || !pivot.Finalized || !pivot.Prepared {
+	e.Visibility.SerializableTwoPhaseLocked(pivot.Ref)
+	if pivot.Committed || pivot.Ended || !pivot.Finalized || !pivot.TwoPhase {
 		t.Fatal("prepare resolved actual outcome")
 	}
 	serializableUnitDiagnostic(t, e.Visibility.SerializablePrecommitLocked(out.Ref), "Canceled on commit attempt with conflict in from prepared pivot.")
@@ -139,7 +139,7 @@ func TestPreparedSerializableOverlapUsesActualOutcome(t *testing.T) {
 	writer := serializableUnitNode(t, e, false)
 	e.Mu.Lock()
 	writer.DidWrite = true
-	e.Visibility.SerializablePreparedLocked(writer.Ref)
+	e.Visibility.SerializableTwoPhaseLocked(writer.Ref)
 	prepareOrder := writer.Order
 	e.Mu.Unlock()
 	reader := serializableUnitNode(t, e, false)

@@ -42,7 +42,7 @@ func (e *Engine) safeSnapshotBlockingPidsLocked(pid ids.SessionID, typ *sqltype.
 	var values []sqltype.Value
 	for _, writer := range e.Visibility.SafeSnapshotBlockersLocked(e.Catalog.Domain, e.Catalog.State.Epoch(), e.Catalog.Domain.Session(pid)) {
 		var err error
-		values, err = appendBlockingPid(values, typ, writer.Session, writer.Prepared, e.Catalog.Domain)
+		values, err = appendBlockingPid(values, typ, writer.Session, writer.TwoPhase, e.Catalog.Domain)
 		if err != nil {
 			return nil, err
 		}

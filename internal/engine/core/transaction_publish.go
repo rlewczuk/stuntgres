@@ -40,7 +40,7 @@ func (e *Engine) publishRows(op *session.Operation, ref ids.TxRef, writes map[id
 	if err != nil {
 		return err
 	}
-	return e.publishRowsPrepared(op, ref, writes, deletes, c, authority, nil, scope)
+	return e.publishRowsTwoPhase(op, ref, writes, deletes, c, authority, nil, scope)
 }
 
 // A reserved empty container is not a write. PREPARE is the explicit exception:
@@ -67,7 +67,7 @@ func publishNeedsXID(writes map[ids.ObjectAddress][]storage.RowVersion, deletes 
 	return false
 }
 
-func (e *Engine) publishRowsPrepared(op *session.Operation, ref ids.TxRef, writes map[ids.ObjectAddress][]storage.RowVersion, deletes map[ids.ObjectAddress]*visibility.PrivateDeletes, c *session.Journal, authority *session.CatalogAuthority, phase *session.TwoPhasePublish, scope *StatementScope) error {
+func (e *Engine) publishRowsTwoPhase(op *session.Operation, ref ids.TxRef, writes map[ids.ObjectAddress][]storage.RowVersion, deletes map[ids.ObjectAddress]*visibility.PrivateDeletes, c *session.Journal, authority *session.CatalogAuthority, phase *session.TwoPhasePublish, scope *StatementScope) error {
 	materialize := phase == nil || !phase.Preparing
 	actions, events, err := notificationEffects(op, ref, phase, scope)
 	if err != nil {

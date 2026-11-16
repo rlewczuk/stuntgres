@@ -225,7 +225,7 @@ func commitTimePublicationWindows(t *testing.T, originAware bool) {
 						_, failure := e.PublishCatalogOperation(op, nil, prepared, core.PublishToken{Epoch: old.Epoch()})
 						done <- failure
 					} else {
-						done <- core.EnginePublishRowsPrepared(e, op, ref, writes, nil, nil, nil, nil, nil)
+						done <- core.EnginePublishRowsTwoPhase(e, op, ref, writes, nil, nil, nil, nil, nil)
 					}
 				}()
 				select {

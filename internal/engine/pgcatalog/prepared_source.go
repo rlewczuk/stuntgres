@@ -8,8 +8,8 @@ import (
 // never retain entries or session attachments.
 func capturePreparedSource(in Input) ([][]sqltype.Value, error) {
 	source := in.Source
-	rows := make([][]sqltype.Value, 0, in.Runtime.PreparedCount())
-	err := in.Runtime.VisitTwoPhaseTransactions(in.Context, func(fact PreparedFact) error {
+	rows := make([][]sqltype.Value, 0, in.Runtime.TwoPhaseCount())
+	err := in.Runtime.VisitTwoPhaseTransactions(in.Context, func(fact TwoPhaseFact) error {
 		xid, err := sqltype.XIDValue(source.Columns[0].Usage.Type, fact.XID)
 		if err != nil {
 			return err

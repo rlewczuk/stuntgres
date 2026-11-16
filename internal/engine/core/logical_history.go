@@ -44,7 +44,7 @@ type logicalCommitIdentity struct {
 }
 
 // recordLogicalCommitLocked records an ordinary commit, or the COMMIT PREPARED
-// of phase. PREPARE itself is recorded at installPreparedLocked.
+// of phase. PREPARE itself is recorded at installTwoPhaseLocked.
 func (e *Engine) recordLogicalCommitLocked(commit logicalCommitIdentity, phase *session.TwoPhasePublish, changes []logical.Change, c *session.Journal) {
 	if phase != nil {
 		if !phase.Preparing {

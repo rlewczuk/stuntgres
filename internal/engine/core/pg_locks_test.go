@@ -170,7 +170,7 @@ func TestPGLocksTransactionLifetime(t *testing.T) {
 		// boundary. In particular, a detached completion wait must retain its
 		// real XID through the publication-to-manager-end interval.
 		xid = pgLocksUnitAssign(t, e, ticket)
-		e.Locks.DetachPrepared(ticket)
+		e.Locks.DetachTwoPhase(ticket)
 		_, waiter := blockingUnitOwner(t, e)
 		request, _ := pgLocksUnitRequest(t, e, waiter, lock.CompletionOf(ticket), lock.TransactionCompletion, lock.CompletionVirtual)
 		e.Mu.Lock()
@@ -185,7 +185,7 @@ func TestPGLocksTransactionLifetime(t *testing.T) {
 			t.Fatal("prepared owns live VXID")
 		}
 		xids := pgLocksUnitOwnerRecords(records, ticket, lock.TransactionRecord)
-		if len(xids) != 1 || xids[0].XID != xid || !xids[0].Owner.Prepared {
+		if len(xids) != 1 || xids[0].XID != xid || !xids[0].Owner.TwoPhase {
 			t.Fatal("prepared identity", xids)
 		}
 		e.EndLockOwner(ticket)
@@ -281,7 +281,7 @@ func TestPGLocksTransactionLifetime(t *testing.T) {
 		if _, _, err := lock.PublicOwner(e.Catalog.Domain, ref, false); err == nil || err.Error() != "stuntgres: lock session identity exceeds integer range" {
 			t.Fatal("PID overflow", err)
 		}
-		if owner, ok, err := lock.PublicOwner(e.Catalog.Domain, ref, true); err != nil || !ok || !owner.Prepared {
+		if owner, ok, err := lock.PublicOwner(e.Catalog.Domain, ref, true); err != nil || !ok || !owner.TwoPhase {
 			t.Fatal("prepared PID must be NULL", owner, ok, err)
 		}
 		ref = withTxSession(ref, e.Catalog.Domain.PrivateSession(&session.Session{}))
@@ -343,9 +343,9 @@ func pgLocksUnitAssignmentRoute(t *testing.T, route string) {
 	case "prepare":
 		core.EngineTwoPhaseRef(e).ReserveLocked()
 		entry := &session.TwoPhaseTransaction{Ref: ticket.Ref(), Ticket: ticket, GID: "pg_locks_unit_prepare"}
-		err = core.EnginePublishRowsPrepared(e, op, ticket.Ref(), nil, nil, nil, nil, &session.TwoPhasePublish{Entry: entry, Preparing: true, Origin: scope.Owner}, scope)
+		err = core.EnginePublishRowsTwoPhase(e, op, ticket.Ref(), nil, nil, nil, nil, &session.TwoPhasePublish{Entry: entry, Preparing: true, Origin: scope.Owner}, scope)
 		if err == nil {
-			e.Locks.DetachPrepared(ticket)
+			e.Locks.DetachTwoPhase(ticket)
 		}
 	}
 	if err != nil {
@@ -384,9 +384,9 @@ func TestPGLocksPredicateLifetime(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(before, after) {
 		t.Fatal("committed overlap changed original owner", before, after, err)
 	}
-	first.Prepared = true
+	first.TwoPhase = true
 	prepared, err := core.EngineCapturePGPredicateLocksLocked(e)
-	if err != nil || len(prepared) != 1 || !prepared[0].Owner.Prepared {
+	if err != nil || len(prepared) != 1 || !prepared[0].Owner.TwoPhase {
 		t.Fatal("prepared SSI association", prepared, err)
 	}
 	first.Aborted = true

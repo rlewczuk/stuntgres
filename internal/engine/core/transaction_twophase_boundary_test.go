@@ -565,7 +565,7 @@ func TestPreparedCompetingGIDDisposesWholeLoser(t *testing.T) {
 	if e.Locks.TransactionTicket(refs[loser.owner]) != nil || len(e.Locks.Inspect(tickets[loser.owner]).Journals[tickets[loser.owner]]) != 0 || e.Locks.TransactionTicket(refs[winner.owner]) != entry.Ticket {
 		t.Fatal("loser released winner or retained its own holds")
 	}
-	if node := e.Visibility.Serializable.Nodes[refs[loser.owner]]; node != nil && (!node.Aborted || !node.Ended || node.Prepared) {
+	if node := e.Visibility.Serializable.Nodes[refs[loser.owner]]; node != nil && (!node.Aborted || !node.Ended || node.TwoPhase) {
 		t.Fatal("loser SSI incarnation survived")
 	}
 	if err := preparedUnitControl(t, e, owners[loser.owner], parser.KindCommitPrepared, "race"); err != nil {
