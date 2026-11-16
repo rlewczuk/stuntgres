@@ -1045,7 +1045,7 @@ func (v *QueryRenderer) ExpressionSQLAt(ctx context.Context, catalogView catalog
 				return "'" + strconv.FormatUint(uint64(ref.Address.ObjectID), 10) + "'", nil
 			}
 			name := catalog.QuoteIdentifier(catalogView.Get(d.Namespace()).Name()) + "." + catalog.QuoteIdentifier(d.Name())
-			return "'" + strings.ReplaceAll(name, "'", "''") + "'", nil
+			return sqltype.QuoteLiteral(name), nil
 		}
 		if (path.Clause == analyze.ViewGroupLiteral || path.Clause == analyze.ViewOrderLiteral || path.Clause == analyze.ViewDistinctOnLiteral || path.Clause == analyze.ViewValuesOrderLiteral) && path.Node == 0 && e.Value.Kind == parser.IntegerValue {
 			return strconv.FormatInt(e.Value.Integer, 10), nil

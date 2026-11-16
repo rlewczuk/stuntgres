@@ -3,6 +3,8 @@ package proc
 import (
 	"strconv"
 	"strings"
+
+	"stuntgres/internal/sqltype"
 )
 
 // declarationPartKind is the closed set of release-analyzed metadata slots.
@@ -112,7 +114,7 @@ func declarationString(value string) string {
 	if strings.Contains(value, "\\") {
 		return "E'" + strings.ReplaceAll(strings.ReplaceAll(value, "\\", "\\\\"), "'", "''") + "'"
 	}
-	return "'" + strings.ReplaceAll(value, "'", "''") + "'"
+	return sqltype.QuoteLiteral(value)
 }
 func (r DeclarationRecipe) source() string {
 	var out strings.Builder

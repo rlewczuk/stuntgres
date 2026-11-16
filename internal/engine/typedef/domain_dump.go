@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/dump"
+	"stuntgres/internal/sqltype"
 )
 
 func domainDumpStatement(ctx context.Context, p dump.Presenter, view catalog.Read, roles authorization.Read, d *catalog.Type, replayNames *DomainReplayNames, creation TypeDumpCreation) (dump.Statement, error) {
@@ -32,7 +33,7 @@ func domainDumpStatement(ctx context.Context, p dump.Presenter, view catalog.Rea
 	if d.SQLType.IsEnum() {
 		labels := d.SQLType.EnumLabels()
 		for i, label := range labels {
-			labels[i] = "'" + strings.ReplaceAll(label, "'", "''") + "'"
+			labels[i] = sqltype.QuoteLiteral(label)
 		}
 		return dump.Statement{Owner: owner.Name, SQL: "CREATE TYPE " + qualified + " AS ENUM (" + strings.Join(labels, ", ") + ");\n"}, nil
 	}

@@ -188,7 +188,7 @@ func literalWithACLAt(ctx context.Context, view catalog.Read, reader catalog.Def
 			if err != nil {
 				return "", err
 			}
-			literal = "'" + strings.ReplaceAll(text, "'", "''") + "'"
+			literal = sqltype.QuoteLiteral(text)
 		}
 		return "CAST(" + literal + " AS " + declaration + ")", nil
 	}

@@ -279,7 +279,7 @@ func OptionsSQL(options []catalog.RelationOption) string {
 		sql.WriteString(catalog.Identifier(option.Name))
 		sql.WriteByte('=')
 		if parser.IdentifierNeedsQuotes(option.Text) {
-			sql.WriteString("'" + strings.ReplaceAll(option.Text, "'", "''") + "'")
+			sql.WriteString(sqltype.QuoteLiteral(option.Text))
 		} else {
 			sql.WriteString(option.Text)
 		}

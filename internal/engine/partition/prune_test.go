@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"testing"
 
+	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
@@ -52,7 +53,7 @@ func pruningProofFixture(t *testing.T) (pruneProof, plan.ColumnExpr, *sqltype.De
 }
 func pruningComparison(t *testing.T, column plan.ColumnExpr, boolean *sqltype.Descriptor, op string, n int64) expr.Expr {
 	t.Helper()
-	operator, ok := pruneOperator(op)
+	operator, ok := analyze.ComparisonOperator(op)
 	if !ok {
 		t.Fatal(op)
 	}

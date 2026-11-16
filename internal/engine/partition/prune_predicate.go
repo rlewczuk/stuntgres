@@ -2,6 +2,7 @@ package partition
 
 import (
 	"context"
+	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
@@ -150,23 +151,6 @@ func reversedPruneOperator(op string) string {
 	}
 	return op
 }
-func pruneOperator(op string) (sqltype.ComparisonOperator, bool) {
-	switch op {
-	case "=":
-		return sqltype.CompareEqual, true
-	case "<>", "!=":
-		return sqltype.CompareNotEqual, true
-	case "<":
-		return sqltype.CompareLess, true
-	case "<=":
-		return sqltype.CompareLessEqual, true
-	case ">":
-		return sqltype.CompareGreater, true
-	case ">=":
-		return sqltype.CompareGreaterEqual, true
-	}
-	return 0, false
-}
 
 // check=true recognizes the CHECK acceptance domain (TRUE or UNKNOWN), not
 // WHERE's TRUE-only domain. No speculative evaluation of functions/coercions.
@@ -227,7 +211,7 @@ func (p *pruneProof) normalize(node expr.Expr, check bool) (int, error) {
 		if term < 0 || value.Type() != key.ResultUsage().Type {
 			return 0, nil
 		}
-		op, ok := pruneOperator(comparison.Operator)
+		op, ok := analyze.ComparisonOperator(comparison.Operator)
 		if !ok {
 			return 0, nil
 		}

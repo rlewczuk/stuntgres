@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/sqltype"
 )
 
 type subscriptionReplay struct{ owner, sql, finalSQL string }
@@ -27,7 +28,6 @@ func collectSubscriptionDump(_ context.Context, c *dumpCollection, _ ids.ObjectA
 	return nil
 }
 func (s *dumpScript) prepareSubscriptions(ctx context.Context) error {
-	quote := func(text string) string { return "'" + strings.ReplaceAll(text, "'", "''") + "'" }
 	if len(s.Subscriptions) == 0 {
 		return nil
 	}
@@ -80,7 +80,7 @@ func (s *dumpScript) prepareSubscriptions(ctx context.Context) error {
 			creationName = reserved[d.SlotName]
 		}
 		var b strings.Builder
-		b.WriteString("CREATE SUBSCRIPTION " + creationName + " CONNECTION " + quote(d.Connection) + " PUBLICATION ")
+		b.WriteString("CREATE SUBSCRIPTION " + creationName + " CONNECTION " + sqltype.QuoteLiteral(d.Connection) + " PUBLICATION ")
 		for i, pub := range d.Publications() {
 			if i != 0 {
 				b.WriteString(", ")
@@ -99,7 +99,7 @@ func (s *dumpScript) prepareSubscriptions(ctx context.Context) error {
 		} else if d.Streaming == 't' {
 			stream = "true"
 		}
-		fmt.Fprintf(&b, ", binary = %t, streaming = %s, two_phase = %t, disable_on_error = %t, password_required = %t, run_as_owner = %t, failover = %t, synchronous_commit = %s, origin = %s);\n", d.Binary, stream, d.TwoPhase == 'p', d.DisableOnError, d.PasswordRequired, d.RunAsOwner, d.Failover, quote(d.SynchronousCommit), quote(d.Origin))
+		fmt.Fprintf(&b, ", binary = %t, streaming = %s, two_phase = %t, disable_on_error = %t, password_required = %t, run_as_owner = %t, failover = %t, synchronous_commit = %s, origin = %s);\n", d.Binary, stream, d.TwoPhase == 'p', d.DisableOnError, d.PasswordRequired, d.RunAsOwner, d.Failover, sqltype.QuoteLiteral(d.SynchronousCommit), sqltype.QuoteLiteral(d.Origin))
 		if creationName != stagedName {
 			b.WriteString("ALTER SUBSCRIPTION " + creationName + " RENAME TO " + stagedName + ";\n")
 		}

@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/regobj"
 	"stuntgres/internal/parser"
+	"stuntgres/internal/sqltype"
 )
 
 func (v *QueryRenderer) renderJSONTableSQL(ctx context.Context, view catalog.Read, raw *parser.JSONTable, ns analyze.ViewNamespace, name ruleRangeName) (viewRenderFrom, error) {
@@ -29,12 +30,11 @@ func (v *QueryRenderer) renderJSONTableSQL(ctx context.Context, view catalog.Rea
 		}
 		parts[i] = text
 	}
-	quote := func(text string) string { return "'" + strings.ReplaceAll(text, "'", "''") + "'" }
 	path := func(raw parser.Expr) string {
 		if raw == nil {
 			return ""
 		}
-		return quote(raw.(parser.LiteralExpr).Value.Text)
+		return sqltype.QuoteLiteral(raw.(parser.LiteralExpr).Value.Text)
 	}
 	pathName := func(name *parser.Identifier) string {
 		if name == nil {

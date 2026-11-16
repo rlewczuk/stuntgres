@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/engine/dump"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/sqltype"
 )
 
 // TriggerDumpGroups emits portable definitions, never invocation frames.
@@ -187,7 +188,7 @@ func TriggerDumpGroups(ctx context.Context, read catalog.Read, roles authorizati
 			}
 			args := make([]string, len(p.Arguments))
 			for i, arg := range p.Arguments {
-				args[i] = "'" + strings.ReplaceAll(arg, "'", "''") + "'"
+				args[i] = sqltype.QuoteLiteral(arg)
 			}
 			sql.WriteString(" EXECUTE FUNCTION " + catalog.QuoteIdentifier(functionNS.Name()) + "." + catalog.QuoteIdentifier(function.Name()) + "(" + strings.Join(args, ",") + ");\n")
 			text := sql.String()

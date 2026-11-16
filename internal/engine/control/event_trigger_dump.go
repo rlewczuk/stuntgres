@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/sqltype"
 )
 
 type eventTriggerReplay struct {
@@ -53,7 +54,7 @@ func (s *dumpScript) prepareEventTriggers(ctx context.Context) error {
 				if i != 0 {
 					sql.WriteString(", ")
 				}
-				sql.WriteString("'" + strings.ReplaceAll(tag, "'", "''") + "'")
+				sql.WriteString(sqltype.QuoteLiteral(tag))
 			}
 			sql.WriteString(")")
 		}

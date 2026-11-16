@@ -1622,7 +1622,7 @@ func (d *Descriptor) SQLLiteral(ctx context.Context, v Value) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		return "'" + strings.ReplaceAll(text, "'", "''") + "'", nil
+		return QuoteLiteral(text), nil
 	}
 	if d.IsCatalogVector() {
 		text, err := d.catalogVectorOutput(ctx, v)
@@ -1642,14 +1642,14 @@ func (d *Descriptor) SQLLiteral(ctx context.Context, v Value) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		return "'" + strings.ReplaceAll(text, "'", "''") + "'", nil
+		return QuoteLiteral(text), nil
 	}
 	if d.IsRange() || d.IsMultirange() {
 		text, err := d.Output(ctx, v)
 		if err != nil {
 			return "", err
 		}
-		return "'" + strings.ReplaceAll(text, "'", "''") + "'", nil
+		return QuoteLiteral(text), nil
 	}
 	if d.IsSeg() {
 		text, err := d.segOutput(ctx, v)
@@ -1663,7 +1663,7 @@ func (d *Descriptor) SQLLiteral(ctx context.Context, v Value) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		return "'" + strings.ReplaceAll(text, "'", "''") + "'", nil
+		return QuoteLiteral(text), nil
 	}
 	if d.IsQueryInt() {
 		text, err := d.queryIntOutput(ctx, v)
@@ -1704,7 +1704,7 @@ func (d *Descriptor) SQLLiteral(ctx context.Context, v Value) (string, error) {
 		return "'" + text + "'", nil
 	}
 	if d.IsCitext() {
-		return "'" + strings.ReplaceAll(v.text, "'", "''") + "'", nil
+		return QuoteLiteral(v.text), nil
 	}
 	if d.IsEan13() {
 		text, err := d.ean13Output(v)
@@ -1782,7 +1782,7 @@ func (d *Descriptor) SQLLiteral(ctx context.Context, v Value) (string, error) {
 				return "", err
 			}
 		}
-		return "'" + strings.ReplaceAll(text, "'", "''") + "'", nil
+		return QuoteLiteral(text), nil
 	case Tid:
 		text, err := tidOutput(v)
 		if err != nil {
@@ -1838,7 +1838,7 @@ func (d *Descriptor) SQLLiteral(ctx context.Context, v Value) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		return "'" + strings.ReplaceAll(text, "'", "''") + "'", nil
+		return QuoteLiteral(text), nil
 	case Regtype:
 		id, err := v.TypeOID()
 		if err != nil {
@@ -1880,15 +1880,15 @@ func (d *Descriptor) SQLLiteral(ctx context.Context, v Value) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		return "'" + strings.ReplaceAll(text, "'", "''") + "'", nil
+		return QuoteLiteral(text), nil
 	case Refcursor, Text, BPChar, VarChar, Name, JSON, 2275:
-		return "'" + strings.ReplaceAll(v.text, "'", "''") + "'", nil
+		return QuoteLiteral(v.text), nil
 	case JSONB, JSONPath:
 		text, err := d.Output(ctx, v)
 		if err != nil {
 			return "", err
 		}
-		return "'" + strings.ReplaceAll(text, "'", "''") + "'", nil
+		return QuoteLiteral(text), nil
 	case PgLSN:
 		return "'" + pgLSNOutput(uint64(v.integer)) + "'::pg_lsn", nil
 	case PgSnapshot, TxidSnapshot:

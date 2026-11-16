@@ -13,6 +13,7 @@ import (
 	"stuntgres/internal/engine/regobj"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/engine/view"
+	"stuntgres/internal/sqltype"
 )
 
 func (r Runtime) ViewCapabilities(ctx context.Context, read catalog.Read, relation *catalog.Relation) (pgcatalog.ViewCapability, error) {
@@ -178,7 +179,7 @@ func (r Runtime) builtinViewName(read catalog.Read, name pgcatalog.BuiltinViewNa
 		}
 	}
 	if name.RegclassLiteral {
-		return "'" + strings.ReplaceAll(spelling, "'", "''") + "'", nil
+		return sqltype.QuoteLiteral(spelling), nil
 	}
 	return spelling, nil
 }

@@ -79,7 +79,7 @@ func operatorAlterOption(o parser.OperatorOption) parser.OperatorOption {
 }
 
 func OperatorInputName(v catalog.Read, left, right ids.OID, name parser.ObjectName) string {
-	n := objectNameText(name)
+	n := catalog.ObjectNameText(name)
 	if left != 0 {
 		t, _ := v.LookupType(sqltype.ID(left))
 		n = t.DiagnosticName() + " " + n
@@ -95,7 +95,7 @@ func OperatorInputName(v catalog.Read, left, right ids.OID, name parser.ObjectNa
 // exist. Inputs are lookup identities, not callable provider declarations.
 func operatorEstimatorVariant(name parser.ObjectName, five catalog.RoutineIdentity, fiveCount int, four catalog.RoutineIdentity, fourCount int) (catalog.RoutineIdentity, int, error) {
 	if fiveCount != 0 && fourCount != 0 {
-		return catalog.RoutineIdentity{}, 0, sqlstate.New("42725", "join estimator function "+objectNameText(name)+" has multiple matches")
+		return catalog.RoutineIdentity{}, 0, sqlstate.New("42725", "join estimator function "+catalog.ObjectNameText(name)+" has multiple matches")
 	}
 	if fiveCount != 0 {
 		return five, fiveCount, nil
@@ -115,7 +115,7 @@ func validateOperatorEstimatorMetadata(name parser.ObjectName, join bool, result
 		if join {
 			kind = "join"
 		}
-		return sqlstate.New("42P17", kind+" estimator function "+objectNameText(name)+" must return type float8")
+		return sqlstate.New("42P17", kind+" estimator function "+catalog.ObjectNameText(name)+" must return type float8")
 	}
 	return nil
 }

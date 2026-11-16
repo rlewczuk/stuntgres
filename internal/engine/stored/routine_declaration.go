@@ -22,7 +22,7 @@ func (r Deparser) StringLiteral(value string) string {
 	if r.NonstandardStrings {
 		value = strings.ReplaceAll(value, "\\", "\\\\")
 	}
-	return "'" + strings.ReplaceAll(value, "'", "''") + "'"
+	return sqltype.QuoteLiteral(value)
 }
 
 // RoutineDeclarationSQL discloses a private release-analyzed metadata recipe.

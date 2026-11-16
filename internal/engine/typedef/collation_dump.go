@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/dump"
+	"stuntgres/internal/sqltype"
 )
 
 func CollationDumpStatements(ctx context.Context, view catalog.Read, roles authorization.Read, definitions []*catalog.Collation) ([]dump.Statement, error) {
@@ -16,7 +17,6 @@ func CollationDumpStatements(ctx context.Context, view catalog.Read, roles autho
 		return CollationSQLName(view, uint32(definitions[i].OID)) < CollationSQLName(view, uint32(definitions[j].OID))
 	})
 	statements := make([]dump.Statement, 0, len(definitions))
-	literal := func(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
 	for _, d := range definitions {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -74,7 +74,7 @@ func CollationDumpStatements(ctx context.Context, view catalog.Read, roles autho
 				value *string
 			}{{"LC_COLLATE", d.Collate}, {"LC_CTYPE", d.CType}, {"LOCALE", d.Locale}, {"RULES", d.Rules}, {"VERSION", d.Version}} {
 				if option.value != nil {
-					definition.WriteString(", " + option.name + " = " + literal(*option.value))
+					definition.WriteString(", " + option.name + " = " + sqltype.QuoteLiteral(*option.value))
 				}
 			}
 			definition.WriteString(");\n")

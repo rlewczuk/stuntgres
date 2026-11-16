@@ -161,7 +161,7 @@ func (t *DumpRelation) EmitRows(ctx context.Context, catalogView catalog.Read, e
 				}
 				node := typedef.DomainReplayNode{Kind: "timestamp_exact", Scalar: &text}
 				replayCells = append(replayCells, typedef.DomainReplayCell{Column: t.Columns[i].Name, Value: &node})
-				literal = "'" + strings.ReplaceAll(text, "'", "''") + "'"
+				literal = sqltype.QuoteLiteral(text)
 			} else if typedef.ContainsStoredDomainNull(v) {
 				node, captureErr := CaptureDomainReplayNode(ctx, catalogView, t.Columns[i].Usage, v)
 				if captureErr != nil {

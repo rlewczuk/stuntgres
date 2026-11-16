@@ -103,11 +103,10 @@ func WithPublicSchemaUnitOwner(t testing.TB, e *core.Engine, owner string, body 
 		t.Fatal(err)
 	}
 	defer admin.Done()
-	quote := func(name string) string { return `"` + strings.ReplaceAll(name, `"`, `""`) + `"` }
 	// Restore while the borrowed operation and the prior owner are still live,
 	// including when the body terminates through testing.T.Fatal.
 	defer func() {
-		restore, err := parser.Parse("ALTER SCHEMA public OWNER TO " + quote(prior.Name))
+		restore, err := parser.Parse("ALTER SCHEMA public OWNER TO " + catalog.QuoteIdentifier(prior.Name))
 		if err != nil {
 			t.Error("parsing public schema owner restoration:", err)
 			return
@@ -120,7 +119,7 @@ func WithPublicSchemaUnitOwner(t testing.TB, e *core.Engine, owner string, body 
 			t.Error("restoring public schema owner:", err)
 		}
 	}()
-	RoleExecute(t, e, admin, "ALTER SCHEMA public OWNER TO "+quote(owner))
+	RoleExecute(t, e, admin, "ALTER SCHEMA public OWNER TO "+catalog.QuoteIdentifier(owner))
 	body()
 }
 
