@@ -9,9 +9,9 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/fdw"
-	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/regobj"
 	"stuntgres/internal/engine/session"
+	"stuntgres/internal/engine/settings"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
@@ -136,9 +136,9 @@ func (h *statementHost) AsyncAppendEnabled() bool {
 	return h != nil && h.Op != nil && h.Op.CommandAdmission && h.Op.AsyncAppend
 }
 
-func (h *statementHost) AdmittedPlannerMethods() plan.PlannerMethods {
+func (h *statementHost) AdmittedPlannerMethods() settings.PlannerMethods {
 	if h == nil {
-		return plan.PlannerMethods{}
+		return settings.PlannerMethods{}
 	}
 	return h.PlannerMethods
 }

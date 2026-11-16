@@ -40,7 +40,7 @@ func parallelTransactionOccurrences(t *testing.T) {
 				t.Fatal(err)
 			}
 			captured.Close()
-			input.PlannerCosts = plan.PlannerCosts{Tuple: .01, IndexTuple: .005, Operator: .0025}
+			input.PlannerCosts = settings.PlannerCosts{Tuple: .01, IndexTuple: .005, Operator: .0025}
 			input.PlannerRows, input.PlannerColumns = 1000, 3
 			if _, _, ok := exec.ParallelQueryPlan(query.Root, input); !ok {
 				t.Fatal("selected own-write physical scan not eligible")
@@ -148,7 +148,7 @@ func parallelMergeCancellationProof(t *testing.T) {
 	ordered := project.Child.(*plan.SortNode)
 	var runs []exec.QueryParallelRun
 	for i := range 2 {
-		run, err := exec.RunParallelQuery(context.Background(), project, source, nil, i*2, (i+1)*2, sqltype.InputEnvironment{}, sqltype.OutputEnvironment{}, true, plan.PlannerMethods{}, nil, nil)
+		run, err := exec.RunParallelQuery(context.Background(), project, source, nil, i*2, (i+1)*2, sqltype.InputEnvironment{}, sqltype.OutputEnvironment{}, true, settings.PlannerMethods{}, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -14,6 +14,7 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/settings"
 	"stuntgres/internal/engine/view"
 	"stuntgres/internal/sqltype"
 )
@@ -49,7 +50,7 @@ func sepgsqlInitializationSource(t *testing.T, scope *core.StatementScope, evalu
 	t.Cleanup(source.Close)
 	source.Host = core.HostOf(scope)
 	source.Authority = &exec.Authority{Host: core.HostOf(scope), RoutineInitialization: evaluation.RoutineInitialization, RoutineCatalog: evaluation.Catalog}
-	source.PlannerCosts = plan.DefaultPlannerCosts()
+	source.PlannerCosts = settings.DefaultPlannerCosts()
 	source.PlannerCosts.ParallelSetup, source.PlannerCosts.ParallelTuple, source.PlannerCosts.MinParallelTableBlocks = 0, 0, 0
 	source.PlannerRows, source.PlannerColumns = 1000, len(evaluation.Catalog.MustRelation(ref.Address).Columns)
 	return source

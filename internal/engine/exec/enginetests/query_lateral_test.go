@@ -10,6 +10,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/settings"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
@@ -71,7 +72,7 @@ func lateralInvocationRows(t *testing.T) {
 	}
 	ancestor := &exec.Context{EvalFrame: exec.EvalFrame{Scope: 1, Frame: 3, Row: []sqltype.Value{value(100)}}}
 	for _, values := range []bool{false, true} {
-		state := &exec.State{Source: &exec.Source{}, SourceMode: exec.SourceReusable, Frame: 7, Outer: ancestor, Parameters: []sqltype.Value{value(10)}, Methods: plan.PlannerMethods{NoHashJoin: true}}
+		state := &exec.State{Source: &exec.Source{}, SourceMode: exec.SourceReusable, Frame: 7, Outer: ancestor, Parameters: []sqltype.Value{value(10)}, Methods: settings.PlannerMethods{NoHashJoin: true}}
 		leftSchema := plan.QuerySchema{{Name: "id", Usage: integer.Usage()}}
 		left := &plan.ValuesNode{QuerySchema: leftSchema, Rows: [][]expr.Expr{}}
 		for _, n := range []int64{1, 2, 3} {

@@ -7,6 +7,7 @@ import (
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/settings"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
@@ -30,7 +31,7 @@ func QueryFixture(t testing.TB, e *core.Engine, sql string) (*plan.Query, *exec.
 	}
 	captured.Close()
 	// This low-level fixture explicitly requests the real worker alternative.
-	source.PlannerCosts = plan.DefaultPlannerCosts()
+	source.PlannerCosts = settings.DefaultPlannerCosts()
 	source.PlannerCosts.ParallelSetup, source.PlannerCosts.ParallelTuple, source.PlannerCosts.MinParallelTableBlocks = 0, 0, 0
 	source.PlannerRows, source.PlannerColumns = 1000, 3
 	t.Cleanup(source.Close)

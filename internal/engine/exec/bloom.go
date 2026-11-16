@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/settings"
 	"stuntgres/internal/engine/storage"
 )
 
@@ -31,7 +32,7 @@ func bloomProbeKey(capture CapturedBloomIndex, probe plan.BloomProbe) int {
 
 // ChooseBloomScan adds a distinct method without changing hash's established
 // policy. Inputs are detached metadata; no probe evaluation occurs here.
-func ChooseBloomScan(current plan.ScanDecision, filter *plan.FilterNode, ref ids.ObjectRef, scope, frame uint32, methods plan.PlannerMethods, costs plan.PlannerCosts, rows, fraction float64, indexes []CapturedBloomIndex) plan.ScanDecision {
+func ChooseBloomScan(current plan.ScanDecision, filter *plan.FilterNode, ref ids.ObjectRef, scope, frame uint32, methods settings.PlannerMethods, costs settings.PlannerCosts, rows, fraction float64, indexes []CapturedBloomIndex) plan.ScanDecision {
 	if methods.NoIndexScan || filter == nil || len(indexes) == 0 {
 		return current
 	}
@@ -46,7 +47,7 @@ func ChooseBloomScan(current plan.ScanDecision, filter *plan.FilterNode, ref ids
 		if count == 0 {
 			continue
 		}
-		candidate := costs.BloomScan(rows, fraction, capture.Address, capture.Name, capture.Root.Bloom.Options.Words, count)
+		candidate := plan.DecideBloomScan(costs, rows, fraction, capture.Address, capture.Name, capture.Root.Bloom.Options.Words, count)
 		if methods.NoSeqScan {
 			candidate.Method = plan.BloomCandidates
 		}

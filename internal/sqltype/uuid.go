@@ -2,9 +2,24 @@ package sqltype
 
 import (
 	"fmt"
+	"runtime"
 
 	"stuntgres/internal/sqlstate"
 )
+
+func UUIDClockStep() int64 {
+	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
+		return 977
+	}
+	return 245
+}
+
+func UUIDAscendingTime(previous, observed, step int64) int64 {
+	if previous+step >= observed {
+		return previous + step
+	}
+	return observed
+}
 
 // UUIDValue stores the bytes in PostgreSQL's textual (network) order.
 func UUIDValue(d *Descriptor, bytes [16]byte) (Value, error) {

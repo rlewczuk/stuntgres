@@ -27,12 +27,12 @@ func (r *Renderer) explainScan(filter *plan.FilterNode, frame uint32) (plan.Scan
 	costs := r.host.Operation().PlannerCosts
 	leaf, ok := filter.Child.(*plan.SourceNode)
 	if !ok {
-		return costs.Scan(1000, 1, ids.ObjectAddress{}, ""), nil
+		return plan.DecideScan(costs, 1000, 1, ids.ObjectAddress{}, ""), nil
 	}
 	engineStore := r.host.EngineStorageLocked()
 	store := r.statisticsStorage(leaf.Ref.Address)
 	rows := PlannerSourceRows(store)
-	full := costs.Scan(rows, 1, ids.ObjectAddress{}, "")
+	full := plan.DecideScan(costs, rows, 1, ids.ObjectAddress{}, "")
 	if !r.host.ImplicitStatement() || len(r.leaves) != 1 || r.leaves[0].Mark.Mode != 0 {
 		return full, nil
 	}

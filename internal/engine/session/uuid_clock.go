@@ -4,7 +4,7 @@ import (
 	"sync"
 	"time"
 
-	"stuntgres/internal/engine/functions"
+	"stuntgres/internal/sqltype"
 )
 
 // Session-owned, nontransactional clock. Only the clock update holds mu;
@@ -18,6 +18,6 @@ type uuidClock struct {
 func (s *uuidClock) Now() int64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.previous = functions.UUIDAscendingTime(s.previous, time.Now().UnixNano(), functions.UUIDClockStep())
+	s.previous = sqltype.UUIDAscendingTime(s.previous, time.Now().UnixNano(), sqltype.UUIDClockStep())
 	return s.previous
 }

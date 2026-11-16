@@ -16,8 +16,8 @@ import (
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/logical"
 	"stuntgres/internal/engine/partition"
-	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/session"
+	"stuntgres/internal/engine/settings"
 	"stuntgres/internal/engine/statistics"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/table"
@@ -92,8 +92,8 @@ type lexicalState struct {
 	cteInvocation  *exec.CTEInvocation
 	stmtStats      statementStatsState
 	autoExp        autoExplainState
-	PlannerMethods plan.PlannerMethods // Immutable effective statement admission.
-	rlsDataRefs    []ids.ObjectRef     // Complete prepared physical union before the first snapshot.
+	PlannerMethods settings.PlannerMethods // Immutable effective statement admission.
+	rlsDataRefs    []ids.ObjectRef         // Complete prepared physical union before the first snapshot.
 	authority      *exec.Authority
 	// Borrowed only during this statement's admission/execution. Admission
 	// refreshes this coherent snapshot serially before publishing parallel reads;

@@ -10,6 +10,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/settings"
 	"stuntgres/internal/engine/statistics"
 	"stuntgres/internal/sqltype"
 )
@@ -41,7 +42,7 @@ func FinalizeSelect(ctx context.Context, root plan.Node, source *Source, paramet
 	}
 	workers := QueryParallelWorkers(ceiling, source.Count())
 	methods := sourcePlannerMethods(source)
-	if aggregate, eligible := ParallelAggregatePlan(root, source); !methods.NoHashAgg && eligible && workers >= 2 && source.PlannerCosts.LocalParallel(source.PlannerRows, source.PlannerColumns, workers) {
+	if aggregate, eligible := ParallelAggregatePlan(root, source); !methods.NoHashAgg && eligible && workers >= 2 && plan.LocalParallelCheaper(source.PlannerCosts, source.PlannerRows, source.PlannerColumns, workers) {
 		return FinalizeParallelAggregate(ctx, root, aggregate, source, parameters, workers)
 	}
 	if source != nil && source.Foreign != nil && source.Anonymous != nil && len(source.Anonymous) == 0 {
@@ -52,7 +53,7 @@ func FinalizeSelect(ctx context.Context, root plan.Node, source *Source, paramet
 		}
 	}
 	project, ordered, eligible := ParallelQueryPlan(root, source)
-	if !eligible || workers < 2 || ordered != nil && methods.NoGatherMerge || source.Foreign == nil && !source.PlannerCosts.LocalParallel(source.PlannerRows, source.PlannerColumns, workers) {
+	if !eligible || workers < 2 || ordered != nil && methods.NoGatherMerge || source.Foreign == nil && !plan.LocalParallelCheaper(source.PlannerCosts, source.PlannerRows, source.PlannerColumns, workers) {
 		return Finalize(ctx, root, source, parameters)
 	}
 	return FinalizeParallelQuery(ctx, project, ordered, source, parameters, workers)
@@ -255,7 +256,7 @@ func parallelProjectionSlots(project *plan.ProjectNode) ([]int, bool) {
 	return slots, true
 }
 
-func RunParallelQuery(ctx context.Context, project *plan.ProjectNode, source *Source, parameters []sqltype.Value, start, end int, input sqltype.InputEnvironment, output sqltype.OutputEnvironment, direct bool, methods plan.PlannerMethods, capture *EvaluationCapture, readLease SourceReadLease) (run QueryParallelRun, err error) {
+func RunParallelQuery(ctx context.Context, project *plan.ProjectNode, source *Source, parameters []sqltype.Value, start, end int, input sqltype.InputEnvironment, output sqltype.OutputEnvironment, direct bool, methods settings.PlannerMethods, capture *EvaluationCapture, readLease SourceReadLease) (run QueryParallelRun, err error) {
 	worker, err := ParallelQuerySource(source)
 	if err != nil {
 		return run, err

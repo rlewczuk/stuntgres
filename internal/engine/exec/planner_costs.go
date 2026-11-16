@@ -3,12 +3,13 @@ package exec
 import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/settings"
 )
 
 // ChooseScan is metadata-only: it neither evaluates nor hashes the probe. The
 // final source visibility/root checks remain at hashFilterCandidates.
-func ChooseScan(filter *plan.FilterNode, ref ids.ObjectRef, scope, frame uint32, methods plan.PlannerMethods, costs plan.PlannerCosts, rows, fraction float64, indexes []CapturedHashIndex) plan.ScanDecision {
-	full := costs.Scan(rows, fraction, ids.ObjectAddress{}, "")
+func ChooseScan(filter *plan.FilterNode, ref ids.ObjectRef, scope, frame uint32, methods settings.PlannerMethods, costs settings.PlannerCosts, rows, fraction float64, indexes []CapturedHashIndex) plan.ScanDecision {
+	full := plan.DecideScan(costs, rows, fraction, ids.ObjectAddress{}, "")
 	if methods.NoIndexScan || filter == nil {
 		return full
 	}
@@ -19,7 +20,7 @@ func ChooseScan(filter *plan.FilterNode, ref ids.ObjectRef, scope, frame uint32,
 	for _, capture := range indexes {
 		key := capture.Definition.Keys[0]
 		if key.Derived == nil && key.Attribute == column.Origin.Address.SubID && column.Slot == capture.Root.Binding.Slot && capture.Usage == column.ResultUsage() && capture.Root.Binding.Provider.OrdinaryEquality() {
-			decision := costs.Scan(rows, fraction, capture.Address, capture.Name)
+			decision := plan.DecideScan(costs, rows, fraction, capture.Address, capture.Name)
 			if methods.NoSeqScan {
 				decision.Method = plan.HashCandidates
 			}

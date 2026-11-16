@@ -46,7 +46,7 @@ func TestPlannerSettingsAdmissionSnapshots(t *testing.T) {
 	original := op.PlannerMethods
 	assertPlannerAdmissionSentinels(t, op)
 	plannerStoreValue(sess.Settings, false)
-	if op.PlannerMethods != original || original != (plan.PlannerMethods{}) {
+	if op.PlannerMethods != original || original != (settings.PlannerMethods{}) {
 		t.Fatal("operation retained live settings", op.PlannerMethods)
 	}
 	scope := core.NewStatementScope(op, sess.Transactions, op.StatementStart())
@@ -55,7 +55,7 @@ func TestPlannerSettingsAdmissionSnapshots(t *testing.T) {
 	}
 	state := exec.State{Source: &exec.Source{Host: core.HostOf(scope)}}
 	state.CapturePlannerAdmission()
-	scope.PlannerMethods = plan.PlannerMethods{NoHashJoin: true}
+	scope.PlannerMethods = settings.PlannerMethods{NoHashJoin: true}
 	state.CapturePlannerAdmission()
 	if state.Methods != original {
 		t.Fatal("retained state reread rebound host")
@@ -65,19 +65,19 @@ func TestPlannerSettingsAdmissionSnapshots(t *testing.T) {
 	detached := op.EffectiveSettings()
 	plannerStoreValue(detached, true)
 	inner := core.NewStatementScope(op, sess.Transactions, op.StatementStart())
-	if inner.PlannerMethods != (plan.PlannerMethods{}) {
+	if inner.PlannerMethods != (settings.PlannerMethods{}) {
 		t.Fatal("detached effective settings ignored")
 	}
 	plannerStoreValue(detached, false)
 	later := core.NewStatementScope(op, sess.Transactions, op.StatementStart())
-	allOff := plan.PlannerMethods{NoHashJoin: true, NoHashAgg: true, NoIndexScan: true, NoPartitionPruning: true, NoGatherMerge: true}
-	if later.PlannerMethods != allOff || inner.PlannerMethods != (plan.PlannerMethods{}) {
+	allOff := settings.PlannerMethods{NoHashJoin: true, NoHashAgg: true, NoIndexScan: true, NoPartitionPruning: true, NoGatherMerge: true}
+	if later.PlannerMethods != allOff || inner.PlannerMethods != (settings.PlannerMethods{}) {
 		t.Fatal("nested SQL snapshot lifetime")
 	}
 	assertPlannerAdmissionSentinels(t, op)
 	saved := later.PlannerMethods
 	restore := later.ActivateSQLRoutine(nil, catalog.Read{})
-	later.PlannerMethods = plan.PlannerMethods{}
+	later.PlannerMethods = settings.PlannerMethods{}
 	if err := restore(nil); err != nil || later.PlannerMethods != saved {
 		t.Fatal("routine scratch did not restore immutable methods", err)
 	}
@@ -109,7 +109,7 @@ func TestPlannerSettingsAdmissionSnapshots(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cs.PlannerMethods = plan.PlannerMethods{}
+	cs.PlannerMethods = settings.PlannerMethods{}
 	retained := core.CursorExecutionState(cursor)
 	retained.CapturePlannerAdmission()
 	if retained.Methods != allOff {
@@ -132,7 +132,7 @@ func TestPlannerSettingsPortalSnapshots(t *testing.T) {
 	integer, _ := e.CatalogRead().LookupType(sqltype.Int4)
 	seven, _ := sqltype.Integer(integer, 7)
 	root := &plan.ProjectNode{QuerySchema: []catalog.Column{{Name: "k", Usage: integer.Usage()}}, Child: &plan.SingletonNode{}, Expressions: []expr.Expr{plan.LiteralExpr{Info: expr.Info{Usage: integer.Usage()}, Value: seven}}}
-	methods := plan.PlannerMethods{NoHashAgg: true, NoHashJoin: true, NoPartitionPruning: true, NoIndexScan: true, NoGatherMerge: true}
+	methods := settings.PlannerMethods{NoHashAgg: true, NoHashJoin: true, NoPartitionPruning: true, NoIndexScan: true, NoGatherMerge: true}
 	s.PlannerMethods = methods
 	core.SetScopeAuthority(s, &exec.Authority{Host: core.HostOf(s)})
 	s.FoldCaptures = &exec.FoldCaptureCandidate{Sealed: true}
@@ -147,7 +147,7 @@ func TestPlannerSettingsPortalSnapshots(t *testing.T) {
 	if producer == nil {
 		t.Fatal("no actual retained producer")
 	}
-	s.PlannerMethods = plan.PlannerMethods{}
+	s.PlannerMethods = settings.PlannerMethods{}
 	state := core.CursorExecutionState(producer)
 	state.CapturePlannerAdmission()
 	if state.Methods != methods {
@@ -317,7 +317,7 @@ func TestPlannerSettingsRoutineAdmission(t *testing.T) {
 			column := plan.ColumnExpr{Info: expr.Info{Usage: integer.Usage(), Property: expr.Properties{RowDependent: true}}, Scope: 1, Frame: 1, Slot: 0}
 			distinct := &plan.DistinctNode{QuerySchema: schema, Child: &plan.SourceNode{QuerySchema: schema}, Expressions: []expr.Expr{column}, Grouping: []plan.Grouping{{Grouping: grouping}}}
 			project := &plan.ProjectNode{QuerySchema: schema, Child: distinct, Frame: 1, Expressions: []expr.Expr{column}}
-			scope.PlannerMethods = plan.PlannerMethods{NoHashAgg: true}
+			scope.PlannerMethods = settings.PlannerMethods{NoHashAgg: true}
 			childHash := false
 			childCtx := &plannerRoutineContext{Context: context.Background(), observe: func(hash, equality bool) {
 				childHash = childHash || hash

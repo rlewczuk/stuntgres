@@ -17,6 +17,7 @@ import (
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/settings"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/visibility"
 	"stuntgres/internal/sqltype"
@@ -271,7 +272,7 @@ func TestQueryParallelSnapshot(t *testing.T) {
 	}()
 	for i := range 2 {
 		go func(i int) {
-			r, err := exec.RunParallelQuery(ctx, project, source, nil, i*2, (i+1)*2, sqltype.InputEnvironment{}, sqltype.OutputEnvironment{}, false, plan.PlannerMethods{}, nil, nil)
+			r, err := exec.RunParallelQuery(ctx, project, source, nil, i*2, (i+1)*2, sqltype.InputEnvironment{}, sqltype.OutputEnvironment{}, false, settings.PlannerMethods{}, nil, nil)
 			done[i] <- workerOutcome{r, err}
 		}(i)
 	}

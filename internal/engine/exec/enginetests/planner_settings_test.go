@@ -18,6 +18,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/routine"
+	"stuntgres/internal/engine/settings"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/visibility"
 	"stuntgres/internal/parser"
@@ -99,7 +100,7 @@ func TestPlannerSettingsAggregateSelection(t *testing.T) {
 	for _, disabled := range []bool{false, true} {
 		for _, distinct := range []bool{false, true} {
 			source := &exec.Source{Kind: exec.SourceAnonymous, Anonymous: plannerValues(t, integer)}
-			state := &exec.State{Source: source, Methods: plan.PlannerMethods{NoHashAgg: disabled}}
+			state := &exec.State{Source: source, Methods: settings.PlannerMethods{NoHashAgg: disabled}}
 			leaf := &plan.SourceNode{QuerySchema: schema}
 			var root plan.Node
 			want := 3
@@ -150,10 +151,10 @@ func TestPlannerSettingsAggregateSelection(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer scope.Finish(nil)
-		scope.PlannerMethods = plan.PlannerMethods{NoHashAgg: true}
+		scope.PlannerMethods = settings.PlannerMethods{NoHashAgg: true}
 		parent := &exec.State{Source: &exec.Source{Kind: exec.SourceAnonymous, Anonymous: plannerValues(t, integer), Host: core.HostOf(scope)}}
 		parent.CapturePlannerAdmission()
-		scope.PlannerMethods = plan.PlannerMethods{}
+		scope.PlannerMethods = settings.PlannerMethods{}
 		leaf := &plan.SourceNode{QuerySchema: schema}
 		distinct := &plan.DistinctNode{QuerySchema: schema, Child: leaf, Expressions: []expr.Expr{column}, Grouping: []plan.Grouping{{Grouping: grouping}}}
 		project := &plan.ProjectNode{QuerySchema: schema, Child: distinct, Frame: 1, Expressions: []expr.Expr{column}}
@@ -189,7 +190,7 @@ func TestPlannerSettingsJoinSelection(t *testing.T) {
 		rows := plannerValues(t, integer)
 		source := &exec.Source{Sources: []*exec.Source{{Kind: exec.SourceAnonymous, Anonymous: rows, Occurrence: 0}, {Kind: exec.SourceAnonymous, Anonymous: rows, Occurrence: 1}}}
 		ctx := &plannerExecutionContext{Context: context.Background()}
-		stage, err := exec.OpenNode(ctx, &exec.State{Source: source, Methods: plan.PlannerMethods{NoHashJoin: disabled}}, join)
+		stage, err := exec.OpenNode(ctx, &exec.State{Source: source, Methods: settings.PlannerMethods{NoHashJoin: disabled}}, join)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -244,13 +245,13 @@ func TestPlannerSettingsIndexSelection(t *testing.T) {
 	}
 	root := &storage.HashRoot{Binding: storage.HashBinding{Slot: 0, Usage: usage, Class: class, Provider: provider}, Buckets: map[uint64][]storage.HashEntry{hash: {{Key: value, Row: 1, Version: 1, Position: 0}, {Key: value, Row: 2, Version: 2, Position: 1}}}}
 	for _, disabled := range []bool{false, true} {
-		source := &exec.Source{Ref: ref, PlannerCosts: plan.DefaultPlannerCosts(), PlannerRows: 1000, Committed: []storage.RowVersion{{Row: 1, Version: 1, Values: []sqltype.Value{value}}, {Row: 2, Version: 2, Values: []sqltype.Value{value}}}, HashIndexes: []exec.CapturedHashIndex{{Name: "pm_idx", Definition: &catalog.IndexDefinition{Keys: []catalog.IndexKey{{Attribute: 1}}}, Root: root, Usage: usage}}}
+		source := &exec.Source{Ref: ref, PlannerCosts: settings.DefaultPlannerCosts(), PlannerRows: 1000, Committed: []storage.RowVersion{{Row: 1, Version: 1, Values: []sqltype.Value{value}}, {Row: 2, Version: 2, Values: []sqltype.Value{value}}}, HashIndexes: []exec.CapturedHashIndex{{Name: "pm_idx", Definition: &catalog.IndexDefinition{Keys: []catalog.IndexKey{{Attribute: 1}}}, Root: root, Usage: usage}}}
 		source.View = visibility.NewView(&visibility.Data{Catalog: view})
 		defer source.Close()
 		leaf := &plan.SourceNode{QuerySchema: plan.QuerySchema{{Usage: usage}}, Ref: ref}
 		filter := &plan.FilterNode{QuerySchema: leaf.Schema(), Child: leaf, Predicate: plan.ComparisonExpr{Info: expr.Info{Usage: boolean.Usage()}, Left: column, Right: plan.LiteralExpr{Info: expr.Info{Usage: usage}, Value: value}, Operator: "=", Predicate: predicate}}
 		exec.AdmitScan(&plan.ProjectNode{QuerySchema: leaf.Schema(), Child: filter, Frame: 1}, source)
-		state := &exec.State{Source: source, HashFilter: filter, Methods: plan.PlannerMethods{NoIndexScan: disabled}}
+		state := &exec.State{Source: source, HashFilter: filter, Methods: settings.PlannerMethods{NoIndexScan: disabled}}
 		ctx := &plannerExecutionContext{Context: context.Background()}
 		stage, err := exec.OpenNode(ctx, state, filter)
 		if err != nil {
@@ -301,7 +302,7 @@ func TestPlannerSettingsGatherSelection(t *testing.T) {
 	ordered := &plan.SortNode{QuerySchema: schema, Child: leaf, Keys: []plan.SortKey{{Expression: column, Slot: 0, Cache: -1, Comparison: comparison}}}
 	for _, disabled := range []bool{false, true} {
 		for _, sorted := range []bool{false, true} {
-			scope.PlannerMethods = plan.PlannerMethods{NoGatherMerge: disabled}
+			scope.PlannerMethods = settings.PlannerMethods{NoGatherMerge: disabled}
 			rows := plannerValues(t, integer)
 			// Force both worker-local sorting and cross-run merging to do work.
 			rows[0], rows[2] = rows[2], rows[0]
@@ -309,7 +310,7 @@ func TestPlannerSettingsGatherSelection(t *testing.T) {
 			for i, row := range rows {
 				committed[i] = storage.RowVersion{Row: ids.RowID(i + 1), Version: ids.VersionID(i + 1), Values: row}
 			}
-			source := &exec.Source{Ref: ref, View: visibility.NewView(&visibility.Data{Catalog: view}), Committed: committed, Host: core.HostOf(scope), PlannerCosts: plan.PlannerCosts{Tuple: 1}, PlannerRows: float64(len(rows)), PlannerColumns: 1}
+			source := &exec.Source{Ref: ref, View: visibility.NewView(&visibility.Data{Catalog: view}), Committed: committed, Host: core.HostOf(scope), PlannerCosts: settings.PlannerCosts{Tuple: 1}, PlannerRows: float64(len(rows)), PlannerColumns: 1}
 			var child plan.Node = leaf
 			if sorted {
 				child = ordered
@@ -350,13 +351,13 @@ func TestPlannerSettingsGatherSelection(t *testing.T) {
 			}
 			result.Close()
 		}
-		scope.PlannerMethods = plan.PlannerMethods{NoHashAgg: disabled}
+		scope.PlannerMethods = settings.PlannerMethods{NoHashAgg: disabled}
 		rows := plannerValues(t, integer)
 		committed := make([]storage.RowVersion, len(rows))
 		for i, row := range rows {
 			committed[i] = storage.RowVersion{Row: ids.RowID(i + 1), Version: ids.VersionID(i + 1), Values: row}
 		}
-		source := &exec.Source{Ref: ref, View: visibility.NewView(&visibility.Data{Catalog: view}), Committed: committed, Host: core.HostOf(scope), PlannerCosts: plan.PlannerCosts{Tuple: 1}, PlannerRows: float64(len(rows)), PlannerColumns: 1}
+		source := &exec.Source{Ref: ref, View: visibility.NewView(&visibility.Data{Catalog: view}), Committed: committed, Host: core.HostOf(scope), PlannerCosts: settings.PlannerCosts{Tuple: 1}, PlannerRows: float64(len(rows)), PlannerColumns: 1}
 		out := append(append(plan.QuerySchema(nil), schema...), catalog.Column{Name: "count", Usage: bigint.Usage()})
 		aggregate := &plan.AggregateNode{QuerySchema: out, Child: leaf, Keys: []expr.Expr{column}, Grouping: []plan.Grouping{{Grouping: grouping}}, Calls: []plan.AggregateCall{{Provider: functions.NewCountProvider(bigint.Usage())}}}
 		project := &plan.ProjectNode{QuerySchema: out, Child: aggregate, Frame: 1, Expressions: []expr.Expr{column, plannerColumn(bigint, 1)}}

@@ -22,6 +22,10 @@ return notices for the caller to emit; they do not call providers or read sessio
 Boot metadata, native startup values, reset sources and current formatted output
 are separate fields, not interchangeable strings.
 
+`PlannerCosts` and `PlannerMethods` are the typed values of the planner cost and
+planner method settings that one command is admitted with. Session fills them at
+command admission; `plan` and `exec` read them and never consult live settings.
+
 ## Invariants
 
 - Build a Registry once, then treat it as immutable. Core stores it by value and

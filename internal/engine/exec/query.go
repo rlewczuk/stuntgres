@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/settings"
 	"time"
 
 	"stuntgres/internal/engine/ids"
@@ -81,7 +82,7 @@ type Source struct {
 	Visible          []int
 	HashIndexes      []CapturedHashIndex
 	BloomIndexes     []CapturedBloomIndex
-	PlannerCosts     plan.PlannerCosts
+	PlannerCosts     settings.PlannerCosts
 	PlannerRows      float64 // Detached maintenance estimate, or the logical default.
 	PlannerColumns   int
 	ScanFraction     float64 // Declaration-captured cursor fraction; ordinary sources use 1.
@@ -320,7 +321,7 @@ const (
 // delegates to the sole expression evaluator; each stage owns its private state.
 type State struct {
 	observation            *Observation
-	Methods                plan.PlannerMethods
+	Methods                settings.PlannerMethods
 	methodsCaptured        bool
 	foreignParallelMaximum int // Only admitted eager top-level SELECT may set this.
 	AsyncAppend            bool

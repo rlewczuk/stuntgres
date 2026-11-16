@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/proc"
+	"stuntgres/internal/engine/settings"
 	"stuntgres/internal/engine/statistics"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/sqltype"
@@ -50,7 +51,7 @@ type Host interface {
 	EnlistForeign(ctx context.Context, source *ForeignQuerySource, request *catalog.ForeignRequest, writing bool) (catalog.ForeignTransaction, error)
 	ForeignCharacteristics() (*catalog.ForeignTransactionCharacteristics, error)
 	AsyncAppendEnabled() bool
-	AdmittedPlannerMethods() plan.PlannerMethods
+	AdmittedPlannerMethods() settings.PlannerMethods
 	// Capture once at a reached search; row events touch only owner-local state.
 	CaptureIndexAccess(ids.ObjectRef) statistics.IndexAccess
 	CaptureRelationAccess(ids.ObjectRef) statistics.RelationAccess

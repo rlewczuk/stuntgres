@@ -1,6 +1,6 @@
 package exec
 
-import "stuntgres/internal/engine/plan"
+import "stuntgres/internal/engine/settings"
 
 // CapturePlannerAdmission must precede source/host rebinding for retained streams.
 func (s *State) CapturePlannerAdmission() {
@@ -15,11 +15,11 @@ func (s *State) CapturePlannerAdmission() {
 	}
 }
 
-func sourcePlannerMethods(source *Source) plan.PlannerMethods {
+func sourcePlannerMethods(source *Source) settings.PlannerMethods {
 	if source != nil {
 		if host := source.LiveHost(); host != nil {
 			return host.AdmittedPlannerMethods()
 		}
 	}
-	return plan.PlannerMethods{}
+	return settings.PlannerMethods{}
 }

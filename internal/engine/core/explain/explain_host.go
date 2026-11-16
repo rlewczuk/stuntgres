@@ -30,7 +30,7 @@ type Host interface {
 	Operation() *session.Operation
 	EnterDirectRoutine(*catalog.Procedure, ids.ObjectRef) (sqltype.RoutineBodyToken, error)
 	Environments() (sqltype.InputEnvironment, sqltype.OutputEnvironment)
-	AdmittedPlannerMethods() plan.PlannerMethods
+	AdmittedPlannerMethods() settings.PlannerMethods
 	// PendingCatalog is the statement's private catalog journal.
 	PendingCatalog() *session.Journal
 	CatalogDomain() *ids.Domain

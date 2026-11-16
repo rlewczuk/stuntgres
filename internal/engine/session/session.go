@@ -12,7 +12,6 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
-	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/settings"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/util"
@@ -128,8 +127,8 @@ type Session struct {
 // CommandSettings is the snapshot of settings taken when a command is admitted. It is immutable for the command.
 type CommandSettings struct {
 	LockTimeout              time.Duration
-	ParallelWorkers          int               // Immutable prior-setting snapshot at command admission.
-	PlannerCosts             plan.PlannerCosts // Immutable command admission; retained sources copy it.
+	ParallelWorkers          int                   // Immutable prior-setting snapshot at command admission.
+	PlannerCosts             settings.PlannerCosts // Immutable command admission; retained sources copy it.
 	StatisticsTarget         int
 	ConstraintExclusion      string
 	TableAccessMethod        string // Captured current default for execution-time DDL.
@@ -138,8 +137,8 @@ type CommandSettings struct {
 	TempTablespaceAssignment *TempTablespaceAssignment
 	CursorTupleFraction      float64
 	RecursiveWorktableFactor float64
-	AsyncAppend              bool                // Immutable prior-setting snapshot at command admission.
-	PlannerMethods           plan.PlannerMethods // Immutable effective command admission.
+	AsyncAppend              bool                    // Immutable prior-setting snapshot at command admission.
+	PlannerMethods           settings.PlannerMethods // Immutable effective command admission.
 }
 
 // Operation is pointer-owned; copying it is invalid. Done releases its lease once.
@@ -202,11 +201,11 @@ func (s *Session) Operation(ctx context.Context, private bool) *Operation {
 func (s *Session) newOperation() *Operation {
 	if s.Host != nil {
 		op := s.Host.NewOperation(s)
-		op.PlannerCosts = plan.DefaultPlannerCosts()
+		op.PlannerCosts = settings.DefaultPlannerCosts()
 		op.StatisticsTarget, op.ConstraintExclusion, op.CursorTupleFraction, op.RecursiveWorktableFactor = 100, "partition", .1, 10
 		return op
 	}
-	op := &Operation{Session: s, CommandSettings: CommandSettings{PlannerCosts: plan.DefaultPlannerCosts(), StatisticsTarget: 100, ConstraintExclusion: "partition", CursorTupleFraction: .1, RecursiveWorktableFactor: 10}}
+	op := &Operation{Session: s, CommandSettings: CommandSettings{PlannerCosts: settings.DefaultPlannerCosts(), StatisticsTarget: 100, ConstraintExclusion: "partition", CursorTupleFraction: .1, RecursiveWorktableFactor: 10}}
 	op.Self = op
 	return op
 }

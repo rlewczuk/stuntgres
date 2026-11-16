@@ -13,6 +13,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/settings"
 	"stuntgres/internal/sqltype"
 )
 
@@ -178,7 +179,7 @@ func TestGroupDependencyParallelPayload(t *testing.T) {
 	}
 	groupDependencyAssertPayloadRows(t, groupDependencyExecutionRows(t, serialRows))
 	query, source, aggregate := groupDependencyExecutionFixture(t, e, "gd_parallel", sql, true)
-	source.PlannerCosts = plan.DefaultPlannerCosts()
+	source.PlannerCosts = settings.DefaultPlannerCosts()
 	source.PlannerCosts.ParallelSetup, source.PlannerCosts.ParallelTuple, source.PlannerCosts.MinParallelTableBlocks = 0, 0, 0
 	source.PlannerRows, source.PlannerColumns = 1000, 3
 	admitted, eligible := exec.ParallelAggregatePlan(query.Root, source)

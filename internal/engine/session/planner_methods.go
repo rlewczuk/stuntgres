@@ -1,10 +1,10 @@
 package session
 
-import "stuntgres/internal/engine/plan"
+import "stuntgres/internal/engine/settings"
 
 // PlannerMethodsLocked captures effective values while the caller holds Mu.
-func (s *SettingsStore) PlannerMethodsLocked() plan.PlannerMethods {
-	return plan.PlannerMethods{
+func (s *SettingsStore) PlannerMethodsLocked() settings.PlannerMethods {
+	return settings.PlannerMethods{
 		NoHashJoin:         !s.TypedValue("enable_hashjoin").Boolean,
 		NoHashAgg:          !s.TypedValue("enable_hashagg").Boolean,
 		NoIndexScan:        !s.TypedValue("enable_indexscan").Boolean,

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"runtime"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
@@ -14,18 +13,6 @@ import (
 const uuidEpochMicroseconds int64 = 946684800000000
 const uuidMaxUnixMicroseconds int64 = ((1 << 48) - 1) * 1000
 
-func UUIDClockStep() int64 {
-	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
-		return 977
-	}
-	return 245
-}
-func UUIDAscendingTime(previous, observed, step int64) int64 {
-	if previous+step >= observed {
-		return previous + step
-	}
-	return observed
-}
 func uuidPackV4(entropy [16]byte) [16]byte {
 	entropy[6] = entropy[6]&0x0f | 0x40
 	entropy[8] = entropy[8]&0x3f | 0x80
@@ -161,7 +148,7 @@ func (e UUIDGeneration) Eval(c expr.Context) (sqltype.Value, error) {
 	if err := c.FunctionUUIDEntropy(entropy[8:]); err != nil {
 		return sqltype.Value{}, sqlstate.New("XX000", "could not generate random values")
 	}
-	return sqltype.UUIDValue(e.Usage.Type, uuidPackV7(ms, fraction, entropy, UUIDClockStep() == 977))
+	return sqltype.UUIDValue(e.Usage.Type, uuidPackV7(ms, fraction, entropy, sqltype.UUIDClockStep() == 977))
 }
 
 // Core V4 and the installed pgcrypto alias use one entropy/packing path.

@@ -10,6 +10,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/settings"
 	"stuntgres/internal/engine/statistics"
 	"stuntgres/internal/sqltype"
 )
@@ -328,7 +329,7 @@ func FinalizeParallelAggregate(ctx context.Context, root plan.Node, aggregate *p
 	return result, count, nil
 }
 
-func runAggregatePartition(ctx context.Context, aggregate *plan.AggregateNode, source *Source, parameters []sqltype.Value, start, end int, capture *EvaluationCapture, admission *parallelAggregateAdmission, ctes *CTEInvocation, methods plan.PlannerMethods, scanCounts *relationScanCounts, facts *statistics.DatabaseFact, readLease SourceReadLease) ([]QueryGroup, error) {
+func runAggregatePartition(ctx context.Context, aggregate *plan.AggregateNode, source *Source, parameters []sqltype.Value, start, end int, capture *EvaluationCapture, admission *parallelAggregateAdmission, ctes *CTEInvocation, methods settings.PlannerMethods, scanCounts *relationScanCounts, facts *statistics.DatabaseFact, readLease SourceReadLease) ([]QueryGroup, error) {
 	if observer, _ := ctx.Value(observationKey{}).(*Observation); observer != nil && !observer.presentationOnly {
 		work := observer.stage(aggregate)
 		work.startWork()

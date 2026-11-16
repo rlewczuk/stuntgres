@@ -4,19 +4,8 @@ import (
 	"math"
 
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/settings"
 )
-
-// PlannerCosts is a command-admitted value, never a live settings provider.
-// Only work implemented by the memory executor contributes to these models.
-type PlannerCosts struct {
-	Tuple, IndexTuple, Operator  float64
-	ParallelSetup, ParallelTuple float64
-	MinParallelTableBlocks       float64
-}
-
-func DefaultPlannerCosts() PlannerCosts {
-	return PlannerCosts{Tuple: .01, IndexTuple: .005, Operator: .0025, ParallelSetup: 1000, ParallelTuple: .1, MinParallelTableBlocks: 1024}
-}
 
 type ScanMethod uint8
 
@@ -49,7 +38,7 @@ func (d ScanDecision) Cost() float64 {
 	return d.FullCost
 }
 
-func (c PlannerCosts) Scan(rows, fraction float64, index ids.ObjectAddress, name string) ScanDecision {
+func DecideScan(c settings.PlannerCosts, rows, fraction float64, index ids.ObjectAddress, name string) ScanDecision {
 	rows = max(0, rows)
 	// Zero asks for very few rows, not an empty cursor.
 	if fraction == 0 {
@@ -83,8 +72,8 @@ func (d ScanDecision) CandidateScore() float64 {
 	return d.candidateWork
 }
 
-func (c PlannerCosts) BloomScan(rows, fraction float64, index ids.ObjectAddress, name string, words, probes int) ScanDecision {
-	d := c.Scan(rows, fraction, ids.ObjectAddress{}, "")
+func DecideBloomScan(c settings.PlannerCosts, rows, fraction float64, index ids.ObjectAddress, name string, words, probes int) ScanDecision {
+	d := DecideScan(c, rows, fraction, ids.ObjectAddress{}, "")
 	d.Index, d.IndexName = index, name
 	scale := max(c.Tuple, c.IndexTuple, c.Operator)
 	if scale == 0 {
@@ -117,9 +106,9 @@ func displayPlannerCost(normalized, scale float64) float64 {
 	return normalized * scale
 }
 
-// LocalParallel uses a logical header plus value slots, not physical disk size
+// LocalParallelCheaper uses a logical header plus value slots, not physical disk size
 // or measured allocations. The worker owner supplies its existing safety count.
-func (c PlannerCosts) LocalParallel(rows float64, columns, workers int) bool {
+func LocalParallelCheaper(c settings.PlannerCosts, rows float64, columns, workers int) bool {
 	rows = max(0, rows)
 	blocks := math.Ceil(rows * (24 + 8*float64(columns)) / 8192)
 	if workers < 2 || blocks < c.MinParallelTableBlocks {

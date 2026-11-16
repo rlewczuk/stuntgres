@@ -124,7 +124,7 @@ func TestUUIDGenerationPacking(t *testing.T) {
 func TestUUIDGenerationAscendingClock(t *testing.T) {
 	for _, step := range []int64{245, 977} {
 		for _, tc := range []struct{ previous, observed, want int64 }{{1000, 1000, 1000 + step}, {1000, 999, 1000 + step}, {1000, 1000 + step, 1000 + step}, {1000, 3000, 3000}, {999999, 1000000, 999999 + step}} {
-			if got := UUIDAscendingTime(tc.previous, tc.observed, step); got != tc.want {
+			if got := sqltype.UUIDAscendingTime(tc.previous, tc.observed, step); got != tc.want {
 				t.Fatal(step, tc, got)
 			}
 		}
