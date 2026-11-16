@@ -303,6 +303,18 @@ func (j *StatementJumble) utilitySyntax(node any, anchor *int) {
 	}
 }
 
+// utilityNode opens the fingerprint of one syntax node. A nil node is encoded
+// as the number 0 and utilityNode reports false; for any other node it emits
+// the tag and reports true, and the caller lists the fields of the node.
+func utilityNode[T any](j *StatementJumble, n *T, tag string) bool {
+	if n == nil {
+		j.number(0)
+		return false
+	}
+	j.text(tag)
+	return true
+}
+
 func utilitySlice[T any](j *StatementJumble, values []T, anchor *int) {
 	j.number(uint64(len(values)))
 	// Interface and pointer slices already carry their operands indirectly.
