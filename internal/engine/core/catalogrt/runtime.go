@@ -430,9 +430,6 @@ func VisitSequenceOverlay(base *catalog.State, own *session.Journal, check func(
 	}
 	return nil
 }
-func (r Runtime) ExpressionTree(typ *sqltype.Descriptor, expression expr.Expr) (sqltype.Value, error) {
-	return plan.CatalogTree(typ, expression)
-}
 func (r Runtime) PolicyTree(ctx context.Context, view catalog.Read, relation *catalog.Relation, typ *sqltype.Descriptor, payload catalog.PolicyPayload) (sqltype.Value, error) {
 	return stored.PolicyTree(ctx, view, relation, typ, payload)
 }
@@ -492,7 +489,4 @@ func (r Runtime) OperatorSeeded(d *catalog.Operator) bool {
 }
 func (r Runtime) OperatorDependencies(view catalog.Read, d *catalog.Operator) []ids.ObjectAddress {
 	return routine.OperatorDependencyAddresses(view, d)
-}
-func (r Runtime) InstalledProcedure(d *catalog.Procedure) bool {
-	return d.Implementation != nil
 }

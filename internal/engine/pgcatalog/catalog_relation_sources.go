@@ -5,6 +5,7 @@ import (
 	"sort"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/sqltype"
 )
 
@@ -114,14 +115,14 @@ func capturePGAttrdef(in Input) ([][]sqltype.Value, error) {
 			return nil, err
 		}
 		for attribute, definition := range relation.ColumnMeta.Defaults {
-			tree, err := in.Runtime.ExpressionTree(source.Columns[3].Usage.Type, definition.Expression)
+			tree, err := plan.CatalogTree(source.Columns[3].Usage.Type, definition.Expression)
 			if err != nil {
 				return nil, err
 			}
 			rows = append(rows, []sqltype.Value{oid(0, uint32(definition.OID)), oid(1, uint32(relation.Address().ObjectID)), integer(2, int64(attribute)), tree})
 		}
 		for attribute, definition := range relation.ColumnMeta.Generations {
-			tree, err := in.Runtime.ExpressionTree(source.Columns[3].Usage.Type, definition.Expression)
+			tree, err := plan.CatalogTree(source.Columns[3].Usage.Type, definition.Expression)
 			if err != nil {
 				return nil, err
 			}

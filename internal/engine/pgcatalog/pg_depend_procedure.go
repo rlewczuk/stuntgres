@@ -42,7 +42,7 @@ func (r *dependCollector) procedure(d *catalog.Procedure, procedureReferences ma
 	}) {
 		return nil, ids.ErrCatalogReplaced, true
 	}
-	if r.runtime.InstalledProcedure(d) {
+	if d.Implementation != nil {
 		if !d.Origin.Valid(d.Address()) || d.Implementation == nil || d.Origin.Installation.Implementation != d.Implementation {
 			return nil, fmt.Errorf("stuntgres: missing installed codec authority"), true
 		}

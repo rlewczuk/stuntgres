@@ -284,7 +284,6 @@ type Runtime interface {
 	VisitTriggerCatalog(context.Context, catalog.Read, *catalog.Relation, *sqltype.Descriptor, func(TriggerCatalogFact) error) error
 	IndexKey(*catalog.Relation, catalog.IndexKey) (int32, expr.Expr, error)
 	VisitSequenceDefinitions(context.Context, func(catalog.Descriptor) error) error
-	ExpressionTree(*sqltype.Descriptor, expr.Expr) (sqltype.Value, error)
 	PolicyTree(context.Context, catalog.Read, *catalog.Relation, *sqltype.Descriptor, catalog.PolicyPayload) (sqltype.Value, error)
 	PolicyDisplay(context.Context, catalog.Read, *catalog.Relation, catalog.PolicyPayload) (string, error)
 	VisitPublicationTables(context.Context, catalog.Read, *catalog.Publication, func(PublicationTableFact) error) error
@@ -296,5 +295,4 @@ type Runtime interface {
 	Pinned(catalog.Read, ids.ObjectAddress) bool
 	OperatorSeeded(*catalog.Operator) bool
 	OperatorDependencies(catalog.Read, *catalog.Operator) []ids.ObjectAddress
-	InstalledProcedure(*catalog.Procedure) bool
 }

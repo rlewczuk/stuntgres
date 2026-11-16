@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
@@ -89,7 +90,7 @@ func capturePGConstraint(in Input) ([][]sqltype.Value, error) {
 				builder.oid(row, 9, domain.Address().ObjectID)
 				builder.boolean(row, 7, !check.NotValid)
 				var err error
-				row[27], err = in.Runtime.ExpressionTree(types[27], check.Expression)
+				row[27], err = plan.CatalogTree(types[27], check.Expression)
 				if err != nil {
 					return nil, err
 				}
@@ -156,7 +157,7 @@ func capturePGConstraint(in Input) ([][]sqltype.Value, error) {
 			builder.integer(row, 17, count)
 			builder.boolean(row, 18, c.NoInherit)
 			builder.checkKeys(ctx, in.Runtime, row, table, c.Expression)
-			row[27], err = in.Runtime.ExpressionTree(types[27], c.Expression)
+			row[27], err = plan.CatalogTree(types[27], c.Expression)
 			if err != nil {
 				return nil, err
 			}

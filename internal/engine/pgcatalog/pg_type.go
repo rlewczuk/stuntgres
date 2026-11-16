@@ -7,6 +7,7 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/sqltype"
 )
 
@@ -233,7 +234,7 @@ func capturePGType(in Input) ([][]sqltype.Value, error) {
 				row[i] = sqltype.Null(column.Usage.Type)
 				if f.HasDefaultTree {
 					if d.DomainDefault != nil && !d.SQLType.IsBuiltin() {
-						row[i], err = in.Runtime.ExpressionTree(column.Usage.Type, d.DomainDefault.Expression)
+						row[i], err = plan.CatalogTree(column.Usage.Type, d.DomainDefault.Expression)
 					} else {
 						row[i], err = sqltype.Tree(column.Usage.Type, pgTypeDefaultTree(f.DefaultTree))
 					}
