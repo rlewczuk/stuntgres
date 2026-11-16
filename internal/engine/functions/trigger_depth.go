@@ -93,7 +93,6 @@ func (n TriggerDepth) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 func (TriggerDepth) IntrinsicVolatility() expr.Volatility    { return expr.Stable }
 func (TriggerDepth) PlanningFold() expr.Fold                 { return expr.FoldNever }
 func (TriggerDepth) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
-func (TriggerDepth) LooksLikeFunction() bool                 { return true }
 func (TriggerDepth) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (TriggerDepth) SourceAllowed() (bool, bool)             { return true, false }
 func (TriggerDepth) Children() []expr.Expr                   { return nil }

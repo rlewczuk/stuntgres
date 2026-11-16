@@ -132,7 +132,6 @@ func (OptionsToTable) IntrinsicVolatility() expr.Volatility           { return e
 func (OptionsToTable) PlanningFold() expr.Fold                        { return expr.FoldNever }
 func (OptionsToTable) StrictNull() expr.Strict                        { return expr.StrictAfterBare }
 func (OptionsToTable) ResultNullability(expr.ResultSite) (bool, bool) { return true, true }
-func (OptionsToTable) LooksLikeFunction() bool                        { return true }
 func (n OptionsToTable) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(OptionsToTable)
 	return ok && same(n.Arg, o.Arg)

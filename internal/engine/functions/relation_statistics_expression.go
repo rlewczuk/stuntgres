@@ -134,7 +134,6 @@ func (n relationStatistics) Render() (expr.Rendering, error) {
 	return spec, nil
 }
 
-func (n relationStatistics) LooksLikeFunction() bool                 { return true }
 func (n relationStatistics) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (n relationStatistics) SourceAllowed() (bool, bool)             { return true, false }
 func (n relationStatistics) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {

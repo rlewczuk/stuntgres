@@ -53,7 +53,6 @@ func (n InsertUsernameExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, err
 func (InsertUsernameExpr) IntrinsicVolatility() expr.Volatility    { return expr.Volatile }
 func (InsertUsernameExpr) PlanningFold() expr.Fold                 { return expr.FoldNever }
 func (InsertUsernameExpr) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
-func (InsertUsernameExpr) LooksLikeFunction() bool                 { return true }
 func (InsertUsernameExpr) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (InsertUsernameExpr) SourceAllowed() (bool, bool)             { return true, false }
 func (InsertUsernameExpr) Children() []expr.Expr                   { return nil }

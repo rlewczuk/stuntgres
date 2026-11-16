@@ -249,7 +249,6 @@ func (e ftsConversion) IntrinsicVolatility() expr.Volatility {
 	return expr.Stable
 }
 func (ftsConversion) PreflightFold() expr.Preflight { return expr.PreflightNullOrEvaluate }
-func (ftsConversion) LooksLikeFunction() bool       { return true }
 func (ftsConversion) ClosureTransparent()           {}
 func (e ftsConversion) Render() (expr.Rendering, error) {
 	if err := e.Validate(); err != nil {

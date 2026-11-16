@@ -75,4 +75,3 @@ func (DblinkGetPkey) SourceAllowed() (bool, bool)          { return true, true }
 func (DblinkGetPkey) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (DblinkGetPkey) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (DblinkGetPkey) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
-func (DblinkGetPkey) LooksLikeFunction() bool              { return true }

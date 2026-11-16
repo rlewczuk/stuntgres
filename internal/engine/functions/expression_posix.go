@@ -210,9 +210,6 @@ func (e Posix) PreflightFold() expr.Preflight { return expr.PreflightRegexNullOr
 // PreflightFold implements expr.Preflighting.
 func (e PosixSubstring) PreflightFold() expr.Preflight { return expr.PreflightRegexNullOrEvaluate }
 
-// LooksLikeFunction implements expr.FunctionSyntax.
-func (e PosixSubstring) LooksLikeFunction() bool { return true }
-
 // Substitute implements expr.Substitutable.
 func (e PosixSubstring) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("PosixSubstring", children, len(e.Args)); err != nil {

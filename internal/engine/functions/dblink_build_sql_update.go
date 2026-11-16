@@ -100,7 +100,6 @@ func (DblinkBuildSQLUpdate) PlanningFold() expr.Fold              { return expr.
 func (DblinkBuildSQLUpdate) SourceAllowed() (bool, bool)          { return true, false }
 func (DblinkBuildSQLUpdate) StrictNull() expr.Strict              { return expr.StrictAfterBare }
 func (DblinkBuildSQLUpdate) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
-func (DblinkBuildSQLUpdate) LooksLikeFunction() bool              { return true }
 func (n DblinkBuildSQLUpdate) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	return expr.WrittenOperands{Args: n.Args[:], Count: len(n.Args)}, kind == expr.WrittenFunction, nil
 }

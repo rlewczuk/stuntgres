@@ -82,7 +82,6 @@ func (e LtreeLtxtquery) ValidateStoredProvider() error        { return e.Validat
 func (e LtreeLtxtquery) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (e LtreeLtxtquery) StrictNull() expr.Strict              { return expr.StrictAfter }
 func (e LtreeLtxtquery) PreflightFold() expr.Preflight        { return expr.PreflightRegexNullOrEvaluate }
-func (e LtreeLtxtquery) LooksLikeFunction() bool              { return true }
 func (e LtreeLtxtquery) ClosureTransparent()                  {}
 func (e LtreeLtxtquery) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction && kind != expr.WrittenOperator {

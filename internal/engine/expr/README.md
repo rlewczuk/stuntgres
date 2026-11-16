@@ -172,7 +172,9 @@ functions instead of asserting the interface.
   `MapSubstituted` maps through it and follows **`EvaluationOrdered`**, so
   preflight errors keep formal-slot precedence.
 - **`FunctionSyntax`** (`LooksLikeFunction`): index keys that
-  `pg_get_indexdef` prints bare.
+  `pg_get_indexdef` prints bare. `expr.LooksLikeFunction(node)` answers: a call
+  node (`Composite`) without the hook looks like a function call, so only
+  operator-like call nodes declare the method, returning `false`.
 - **`ConditionalClosure`** (`ClosedDefault`) and **`ClosureTransparent`**:
   closed-DEFAULT admission. A node may refuse, defer to its children through the
   caller's predicate, or be transparent; inspection never evaluates or mutates.

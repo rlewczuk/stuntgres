@@ -102,7 +102,6 @@ func (e IntarraySort) ValidateStoredProvider() error        { return e.Validate(
 func (e IntarraySort) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (e IntarraySort) StrictNull() expr.Strict              { return expr.StrictAfter }
 func (e IntarraySort) PreflightFold() expr.Preflight        { return expr.PreflightNullOrEvaluate }
-func (e IntarraySort) LooksLikeFunction() bool              { return true }
 func (e IntarraySort) ClosureTransparent()                  {}
 func (e IntarraySort) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction && kind != expr.WrittenOperator {

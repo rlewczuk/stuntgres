@@ -142,8 +142,7 @@ func (e macaddr8Comparison) SameGroup(other expr.Expr, same func(expr.Expr, expr
 	o, ok := other.(macaddr8Comparison)
 	return ok && e.Name == o.Name && e.Predicate == o.Predicate && same(e.Args[0], o.Args[0]) && same(e.Args[1], o.Args[1])
 }
-func (e macaddr8Comparison) LooksLikeFunction() bool { return true }
-func (e macaddr8Comparison) ClosureTransparent()     {}
+func (e macaddr8Comparison) ClosureTransparent() {}
 func (e macaddr8Comparison) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction {
 		return expr.WrittenOperands{}, false, nil

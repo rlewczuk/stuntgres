@@ -142,4 +142,3 @@ func (n XML2XPathTable) OpenSource(ctx expr.Context) (expr.SourceCursor, error) 
 func (XML2XPathTable) IntrinsicVolatility() expr.Volatility { return expr.Stable }
 func (XML2XPathTable) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (XML2XPathTable) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
-func (XML2XPathTable) LooksLikeFunction() bool              { return true }

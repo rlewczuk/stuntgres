@@ -241,7 +241,6 @@ func (n BackendCurrent) OpenSource(ctx expr.Context) (expr.SourceCursor, error) 
 func (n BackendCurrent) IntrinsicVolatility() expr.Volatility  { return n.Kind.volatility() }
 func (BackendCurrent) PlanningFold() expr.Fold                 { return expr.FoldNever }
 func (BackendCurrent) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
-func (BackendCurrent) LooksLikeFunction() bool                 { return true }
 func (BackendCurrent) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (n BackendCurrent) SourceAllowed() (bool, bool)           { return true, n.Kind != BackendWAL }
 func (n BackendCurrent) Children() []expr.Expr                 { return []expr.Expr{n.Argument} }

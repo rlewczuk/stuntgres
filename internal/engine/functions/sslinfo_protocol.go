@@ -9,7 +9,6 @@ import (
 func (SSLInfo) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (SSLInfo) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (SSLInfo) PreflightFold() expr.Preflight        { return expr.PreflightKeep }
-func (SSLInfo) LooksLikeFunction() bool              { return true }
 func (n SSLInfo) SourceAllowed() (bool, bool) {
 	member, ok := sslInfoLookup(n.Name)
 	return ok, member.Set

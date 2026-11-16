@@ -150,9 +150,6 @@ func (e RangeInspect) SameGroup(other expr.Expr, same func(a, b expr.Expr) bool,
 	return true
 }
 
-// LooksLikeFunction implements expr.FunctionSyntax.
-func (e RangeInspect) LooksLikeFunction() bool { return true }
-
 // Substitute implements expr.Substitutable.
 func (e RangeInspect) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("RangeInspect", children, len(e.Args)); err != nil {

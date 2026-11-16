@@ -13,7 +13,6 @@ func (n SessionActivity) IntrinsicVolatility() expr.Volatility {
 }
 func (SessionActivity) PlanningFold() expr.Fold                 { return expr.FoldNever }
 func (SessionActivity) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
-func (SessionActivity) LooksLikeFunction() bool                 { return true }
 func (SessionActivity) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (SessionActivity) SourceAllowed() (bool, bool)             { return true, false }
 func (SessionActivity) Children() []expr.Expr                   { return nil }

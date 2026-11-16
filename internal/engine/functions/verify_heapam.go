@@ -159,7 +159,6 @@ func (n VerifyHeapam) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 func (VerifyHeapam) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (VerifyHeapam) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (VerifyHeapam) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
-func (VerifyHeapam) LooksLikeFunction() bool              { return true }
 
 // WrittenArguments maps source syntax back to canonical children for the shared
 // stored-literal capture protocol; omitted defaults have no source occurrence.

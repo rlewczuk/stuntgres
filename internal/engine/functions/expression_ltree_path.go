@@ -109,7 +109,6 @@ func (e LtreePath) ValidateStoredProvider() error        { return e.Validate() }
 func (e LtreePath) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (e LtreePath) StrictNull() expr.Strict              { return expr.StrictAfter }
 func (e LtreePath) PreflightFold() expr.Preflight        { return expr.PreflightRegexNullOrEvaluate }
-func (e LtreePath) LooksLikeFunction() bool              { return true }
 func (e LtreePath) ClosureTransparent()                  {}
 func (e LtreePath) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction && kind != expr.WrittenOperator {

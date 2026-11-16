@@ -296,8 +296,6 @@ func (n AccessInquiry) IntrinsicVolatility() expr.Volatility { return expr.Stabl
 // PlanningFold: planning never evaluates access inquiries.
 func (n AccessInquiry) PlanningFold() expr.Fold { return expr.FoldNever }
 
-func (n AccessInquiry) LooksLikeFunction() bool { return true }
-
 // PreflightFold: preparation only preflights the children.
 func (n AccessInquiry) PreflightFold() expr.Preflight { return expr.PreflightChildren }
 

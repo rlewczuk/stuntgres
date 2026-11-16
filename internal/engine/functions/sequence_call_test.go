@@ -177,7 +177,7 @@ func TestSequenceCallProtocols(t *testing.T) {
 	if _, err := n.Rebuild(info, []expr.Expr{a}); err == nil {
 		t.Fatal("wrong child count accepted")
 	}
-	if n.PlanningFold() != expr.FoldNever || n.PreflightFold() != expr.PreflightChildren || !n.LooksLikeFunction() {
+	if n.PlanningFold() != expr.FoldNever || n.PreflightFold() != expr.PreflightChildren || !expr.LooksLikeFunction(n) {
 		t.Fatal("fold/preflight/syntax")
 	}
 	operands, ok, err := n.Written(expr.WrittenFunction)

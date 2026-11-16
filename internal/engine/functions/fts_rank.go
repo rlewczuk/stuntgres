@@ -67,7 +67,6 @@ func (e FTSRank) Validate() error {
 func (e FTSRank) ValidateStoredProvider() error        { return e.Validate() }
 func (e FTSRank) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (e FTSRank) PreflightFold() expr.Preflight        { return expr.PreflightNullOrEvaluate }
-func (e FTSRank) LooksLikeFunction() bool              { return true }
 func (FTSRank) ClosureTransparent()                    {}
 func (e FTSRank) Render() (expr.Rendering, error) {
 	if err := e.Validate(); err != nil {

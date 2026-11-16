@@ -54,7 +54,7 @@ func TestPGLSNDiffProviderLifecycle(t *testing.T) {
 			t.Fatal(out, tc.want, err)
 		}
 	}
-	if n.ValidateStoredProvider() != nil || n.IntrinsicVolatility() != expr.Immutable || !n.LooksLikeFunction() {
+	if n.ValidateStoredProvider() != nil || n.IntrinsicVolatility() != expr.Immutable || !expr.LooksLikeFunction(n) {
 		t.Fatal("immutable provider contract")
 	}
 	if folding, ok := any(n).(expr.Folding); ok && folding.PlanningFold() != expr.FoldConstant {

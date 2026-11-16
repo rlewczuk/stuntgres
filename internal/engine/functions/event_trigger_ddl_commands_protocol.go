@@ -10,7 +10,6 @@ import (
 func (EventTriggerDDLCommands) IntrinsicVolatility() expr.Volatility { return expr.Stable }
 func (EventTriggerDDLCommands) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (EventTriggerDDLCommands) PreflightFold() expr.Preflight        { return expr.PreflightKeep }
-func (EventTriggerDDLCommands) LooksLikeFunction() bool              { return true }
 func (EventTriggerDDLCommands) ClosedDefault(func(expr.Expr) bool) bool {
 	return false
 }

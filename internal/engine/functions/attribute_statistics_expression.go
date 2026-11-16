@@ -132,7 +132,6 @@ func (n attributeStatistics) Render() (expr.Rendering, error) {
 	return spec, nil
 }
 
-func (n attributeStatistics) LooksLikeFunction() bool                 { return true }
 func (n attributeStatistics) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (n attributeStatistics) SourceAllowed() (bool, bool)             { return true, false }
 func (n attributeStatistics) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {

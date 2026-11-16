@@ -71,7 +71,6 @@ func (n currentSchemas) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr
 func (n currentSchemas) IntrinsicVolatility() expr.Volatility { return n.Property.Volatility }
 func (currentSchemas) PlanningFold() expr.Fold                { return expr.FoldNever }
 func (currentSchemas) PreflightFold() expr.Preflight          { return expr.PreflightChildren }
-func (currentSchemas) LooksLikeFunction() bool                { return true }
 func (n currentSchemas) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(currentSchemas)
 	return ok && same(n.Arg, o.Arg)

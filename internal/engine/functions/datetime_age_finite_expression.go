@@ -256,9 +256,6 @@ func (e DatetimeAgeFinite) SameGroup(other expr.Expr, same func(a, b expr.Expr) 
 	return true
 }
 
-// LooksLikeFunction implements expr.FunctionSyntax.
-func (e DatetimeAgeFinite) LooksLikeFunction() bool { return true }
-
 // Substitute implements expr.Substitutable.
 func (e DatetimeAgeFinite) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("DatetimeAgeFinite", children, len(e.Args[:e.Count])); err != nil {

@@ -138,8 +138,7 @@ func (e MACUnary) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) boo
 	o, ok := other.(MACUnary)
 	return ok && e.Name == o.Name && e.Provider == o.Provider && same(e.Arg, o.Arg)
 }
-func (e MACUnary) LooksLikeFunction() bool { return true }
-func (e MACUnary) ClosureTransparent()     {}
+func (e MACUnary) ClosureTransparent() {}
 func (e MACUnary) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction {
 		return expr.WrittenOperands{}, false, nil

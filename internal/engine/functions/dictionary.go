@@ -137,7 +137,6 @@ func (e dictionaryLexize) Rebuild(info expr.Info, children []expr.Expr) (expr.Ex
 func (e dictionaryLexize) ValidateStoredProvider() error      { return e.Validate() }
 func (dictionaryLexize) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (dictionaryLexize) PreflightFold() expr.Preflight        { return expr.PreflightNullOrEvaluate }
-func (dictionaryLexize) LooksLikeFunction() bool              { return true }
 func (dictionaryLexize) ClosureTransparent()                  {}
 func (e dictionaryLexize) Render() (expr.Rendering, error) {
 	if err := e.Validate(); err != nil {

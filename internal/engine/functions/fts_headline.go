@@ -99,7 +99,6 @@ func (e FTSHeadline) IntrinsicVolatility() expr.Volatility {
 	return expr.Stable
 }
 func (e FTSHeadline) PreflightFold() expr.Preflight { return expr.PreflightNullOrEvaluate }
-func (e FTSHeadline) LooksLikeFunction() bool       { return true }
 func (FTSHeadline) ClosureTransparent()             {}
 func (e FTSHeadline) Render() (expr.Rendering, error) {
 	if err := e.Validate(); err != nil {

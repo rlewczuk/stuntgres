@@ -213,7 +213,6 @@ func (e sqljsonQuery) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, 
 func (e sqljsonQuery) IntrinsicVolatility() expr.Volatility { return e.Property.Volatility }
 func (e sqljsonQuery) ValidateStoredProvider() error        { return nil }
 func (e sqljsonQuery) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
-func (e sqljsonQuery) LooksLikeFunction() bool              { return true }
 func (e sqljsonQuery) ClosureTransparent()                  {}
 func (e sqljsonQuery) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenSQLJSON {

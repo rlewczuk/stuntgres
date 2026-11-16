@@ -107,8 +107,6 @@ func (n ObjectACL) IntrinsicVolatility() expr.Volatility { return expr.Stable }
 // PlanningFold: planning never evaluates catalog inquiries.
 func (n ObjectACL) PlanningFold() expr.Fold { return expr.FoldNever }
 
-func (n ObjectACL) LooksLikeFunction() bool { return true }
-
 // PreflightFold: preparation only preflights the children.
 func (n ObjectACL) PreflightFold() expr.Preflight { return expr.PreflightChildren }
 

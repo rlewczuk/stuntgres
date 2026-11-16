@@ -19,9 +19,6 @@ func (CurrentLogfile) PlanningFold() expr.Fold                    { return expr.
 func (RuntimeCapability) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
 func (LoadedModules) PreflightFold() expr.Preflight               { return expr.PreflightKeep }
 func (CurrentLogfile) PreflightFold() expr.Preflight              { return expr.PreflightKeep }
-func (RuntimeCapability) LooksLikeFunction() bool                 { return true }
-func (LoadedModules) LooksLikeFunction() bool                     { return true }
-func (CurrentLogfile) LooksLikeFunction() bool                    { return true }
 func (RuntimeCapability) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (LoadedModules) ClosedDefault(func(expr.Expr) bool) bool     { return false }
 func (CurrentLogfile) ClosedDefault(func(expr.Expr) bool) bool    { return false }

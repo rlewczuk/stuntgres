@@ -53,7 +53,6 @@ func (e XMLTextCall) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, e
 func (e XMLTextCall) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (e XMLTextCall) PreflightFold() expr.Preflight        { return expr.PreflightNullOrEvaluate }
 func (e XMLTextCall) StrictNull() expr.Strict              { return expr.StrictAfter }
-func (e XMLTextCall) LooksLikeFunction() bool              { return true }
 func (e XMLTextCall) ClosureTransparent()                  {}
 func (e XMLTextCall) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	return expr.WrittenOperands{Count: 1, Inline: [2]expr.Expr{e.Child}}, kind == expr.WrittenFunction, nil

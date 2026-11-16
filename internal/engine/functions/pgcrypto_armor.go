@@ -84,7 +84,6 @@ func (PgpArmorHeaders) SourceAllowed() (bool, bool)          { return true, true
 func (PgpArmorHeaders) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (PgpArmorHeaders) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (PgpArmorHeaders) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
-func (PgpArmorHeaders) LooksLikeFunction() bool              { return true }
 
 func ValidatePgpArmorShape(usage sqltype.Usage) error {
 	shape := usage.Type

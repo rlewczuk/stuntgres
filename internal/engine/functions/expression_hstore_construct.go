@@ -229,8 +229,7 @@ func (e HstoreConstruct) PreflightFold() expr.Preflight {
 	}
 	return expr.PreflightEvaluate
 }
-func (e HstoreConstruct) LooksLikeFunction() bool { return true }
-func (e HstoreConstruct) ClosureTransparent()     {}
+func (e HstoreConstruct) ClosureTransparent() {}
 func (e HstoreConstruct) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction && kind != expr.WrittenOperator {
 		return expr.WrittenOperands{}, false, nil

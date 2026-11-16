@@ -19,7 +19,6 @@ func (n CommentInquiry) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr
 func (n CommentInquiry) IntrinsicVolatility() expr.Volatility { return n.Property.Volatility }
 func (CommentInquiry) PlanningFold() expr.Fold                { return expr.FoldNever }
 func (CommentInquiry) PreflightFold() expr.Preflight          { return expr.PreflightChildren }
-func (CommentInquiry) LooksLikeFunction() bool                { return true }
 func (CommentInquiry) CallCost() int                          { return 100 }
 func (CommentInquiry) SnapshotDemand(func(expr.Expr) bool) (bool, bool, bool) {
 	return true, false, false

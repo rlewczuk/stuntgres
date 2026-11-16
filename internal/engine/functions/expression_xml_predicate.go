@@ -121,7 +121,6 @@ func (XMLExists) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (XMLExists) ExecutionDemand()                     {}
 func (XMLExists) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
 func (XMLExists) StrictNull() expr.Strict              { return expr.StrictAfter }
-func (XMLExists) LooksLikeFunction() bool              { return true }
 func (XMLExists) ClosureTransparent()                  {}
 func xmlPredicateOperand(e expr.Expr, id sqltype.ID) bool {
 	return e != nil && e.ResultUsage().Type != nil && e.ResultUsage().Type.BaseType().ID() == id
@@ -199,7 +198,6 @@ func (xmlValidator) PlanningFold() expr.Fold       { return expr.FoldNever }
 func (xmlValidator) ExecutionDemand()              {}
 func (xmlValidator) PreflightFold() expr.Preflight { return expr.PreflightChildren }
 func (xmlValidator) StrictNull() expr.Strict       { return expr.StrictAfter }
-func (xmlValidator) LooksLikeFunction() bool       { return true }
 func (xmlValidator) ClosureTransparent()           {}
 func (e xmlValidator) ValidateStoredProvider() error {
 	if !xmlPredicateOperand(e.Child, sqltype.Text) || e.Usage.Type == nil || e.Usage.Type.ID() != sqltype.Bool {

@@ -295,9 +295,6 @@ func (e StringVariadic) SameGroup(other expr.Expr, same func(a, b expr.Expr) boo
 	return true
 }
 
-// LooksLikeFunction implements expr.FunctionSyntax.
-func (e StringVariadic) LooksLikeFunction() bool { return true }
-
 // Substitute implements expr.Substitutable.
 func (e StringVariadic) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("StringVariadic", children, len(e.Args)); err != nil {

@@ -10,7 +10,6 @@ func (n transactionIdentityExpression) IntrinsicVolatility() expr.Volatility {
 }
 func (n transactionIdentityExpression) PlanningFold() expr.Fold       { return expr.FoldNever }
 func (n transactionIdentityExpression) PreflightFold() expr.Preflight { return expr.PreflightChildren }
-func (n transactionIdentityExpression) LooksLikeFunction() bool       { return true }
 func (n transactionIdentityExpression) ValidateStoredProvider() error { return n.validate() }
 
 func (n transactionIdentityExpression) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {

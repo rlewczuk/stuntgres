@@ -10,8 +10,6 @@ func (CatalogUserName) PlanningFold() expr.Fold                          { retur
 func (CatalogForeignKeys) PlanningFold() expr.Fold                       { return expr.FoldNever }
 func (CatalogUserName) PreflightFold() expr.Preflight                    { return expr.PreflightChildren }
 func (CatalogForeignKeys) PreflightFold() expr.Preflight                 { return expr.PreflightKeep }
-func (CatalogUserName) LooksLikeFunction() bool                          { return true }
-func (CatalogForeignKeys) LooksLikeFunction() bool                       { return true }
 func (CatalogUserName) CallCost() int                                    { return 10 }
 func (n CatalogUserName) ClosedDefault(closed func(expr.Expr) bool) bool { return closed(n.Arg) }
 func (CatalogForeignKeys) ClosedDefault(func(expr.Expr) bool) bool       { return false }

@@ -108,7 +108,6 @@ func (StatisticsMCVItems) IntrinsicVolatility() expr.Volatility    { return expr
 func (StatisticsMCVItems) PlanningFold() expr.Fold                 { return expr.FoldNever }
 func (StatisticsMCVItems) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
 func (StatisticsMCVItems) StrictNull() expr.Strict                 { return expr.StrictAfterBare }
-func (StatisticsMCVItems) LooksLikeFunction() bool                 { return true }
 func (StatisticsMCVItems) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (n StatisticsMCVItems) SnapshotDemand(literalNull func(expr.Expr) bool) (bool, bool, bool) {
 	return false, !literalNull(n.Arg), false

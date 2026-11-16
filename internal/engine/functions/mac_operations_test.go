@@ -92,7 +92,7 @@ func TestMACOperationsProviderLifecycle(t *testing.T) {
 			if err != nil || bits != tc.want {
 				t.Fatal(bits, tc.want, err)
 			}
-			if n.IntrinsicVolatility() != expr.Immutable || n.ValidateStoredProvider() != nil || !n.LooksLikeFunction() {
+			if n.IntrinsicVolatility() != expr.Immutable || n.ValidateStoredProvider() != nil || !expr.LooksLikeFunction(n) {
 				t.Fatal("function protocol")
 			}
 			for _, rebuild := range []func(expr.Info, []expr.Expr) (expr.Expr, error){n.Rebuild, func(i expr.Info, c []expr.Expr) (expr.Expr, error) { return expr.Substitute(n, i, c) }} {

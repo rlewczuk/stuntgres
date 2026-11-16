@@ -13,7 +13,6 @@ func (n LargeObjectCall) Rebuild(info expr.Info, children []expr.Expr) (expr.Exp
 }
 func (LargeObjectCall) PlanningFold() expr.Fold       { return expr.FoldNever }
 func (LargeObjectCall) PreflightFold() expr.Preflight { return expr.PreflightChildren }
-func (LargeObjectCall) LooksLikeFunction() bool       { return true }
 func (n LargeObjectCall) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(LargeObjectCall)
 	return ok && n.Name == o.Name && sameChildren(n.Args, o.Args, same)

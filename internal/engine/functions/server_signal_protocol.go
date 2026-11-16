@@ -9,7 +9,6 @@ func (ServerSignal) IntrinsicVolatility() expr.Volatility    { return expr.Volat
 func (ServerSignal) PlanningFold() expr.Fold                 { return expr.FoldNever }
 func (ServerSignal) StrictNull() expr.Strict                 { return expr.StrictAfterBare }
 func (ServerSignal) PreflightFold() expr.Preflight           { return expr.PreflightNullBare }
-func (ServerSignal) LooksLikeFunction() bool                 { return true }
 func (ServerSignal) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (ServerSignal) SourceAllowed() (bool, bool)             { return true, false }
 func (n ServerSignal) Children() []expr.Expr {

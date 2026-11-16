@@ -128,7 +128,6 @@ func (n Pgrowlocks) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 func (Pgrowlocks) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (Pgrowlocks) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (Pgrowlocks) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
-func (Pgrowlocks) LooksLikeFunction() bool              { return true }
 
 func pgrowlocksNamed(raw parser.FunctionExpr) bool {
 	return len(raw.ArgNames) == 1 && raw.ArgNames[0].Text == "relname"

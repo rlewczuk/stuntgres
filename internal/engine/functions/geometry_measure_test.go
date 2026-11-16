@@ -88,7 +88,7 @@ func TestGeometryMeasureProviderLifecycle(t *testing.T) {
 			}
 			n, fresh := makeNode(), makeNode()
 			c := &stringUnitContext{Context: context.Background()}
-			if n.ValidateStoredProvider() != nil || n.IntrinsicVolatility() != expr.Immutable || !n.LooksLikeFunction() {
+			if n.ValidateStoredProvider() != nil || n.IntrinsicVolatility() != expr.Immutable || !expr.LooksLikeFunction(n) {
 				t.Fatal("provider contract")
 			}
 			if _, err := n.Eval(c); err != nil {

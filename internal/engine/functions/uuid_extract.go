@@ -142,9 +142,6 @@ func (e UUIDExtract) SameGroup(other expr.Expr, same func(a, b expr.Expr) bool, 
 	return ok && e.Kind == o.Kind && same(e.Arg, o.Arg)
 }
 
-// LooksLikeFunction implements expr.FunctionSyntax.
-func (e UUIDExtract) LooksLikeFunction() bool { return true }
-
 // Substitute implements expr.Substitutable.
 func (e UUIDExtract) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("UUIDExtract", children, 1); err != nil {

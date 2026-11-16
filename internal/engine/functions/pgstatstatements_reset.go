@@ -190,7 +190,6 @@ func (n PgStatStatementsReset) Rebuild(info expr.Info, children []expr.Expr) (ex
 func (PgStatStatementsReset) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (PgStatStatementsReset) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (PgStatStatementsReset) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
-func (PgStatStatementsReset) LooksLikeFunction() bool              { return true }
 func (n PgStatStatementsReset) WrittenArguments(raw parser.FunctionExpr) ([]expr.Expr, error) {
 	slots, valid := namedSlots(raw, pgStatStatementsResetNames[:], 0)
 	if !valid || len(raw.Args) != int(n.WrittenCount) {

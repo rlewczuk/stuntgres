@@ -63,7 +63,6 @@ func (e XMLParse) PlanningFold() expr.Fold              { return expr.FoldNever 
 func (e XMLParse) ExecutionDemand()                     {}
 func (e XMLParse) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
 func (e XMLParse) StrictNull() expr.Strict              { return expr.StrictAfter }
-func (e XMLParse) LooksLikeFunction() bool              { return true }
 func (e XMLParse) ClosureTransparent()                  {}
 
 func (e XMLParse) ValidateStoredProvider() error {
@@ -161,7 +160,6 @@ func (e XMLSerialize) IntrinsicVolatility() expr.Volatility { return expr.Immuta
 func (e XMLSerialize) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (e XMLSerialize) ExecutionDemand()                     {}
 func (e XMLSerialize) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
-func (e XMLSerialize) LooksLikeFunction() bool              { return true }
 func (e XMLSerialize) ClosureTransparent()                  {}
 
 func (e XMLSerialize) StrictNull() expr.Strict { return expr.StrictAfter }

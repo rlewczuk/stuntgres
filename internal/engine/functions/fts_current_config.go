@@ -100,7 +100,6 @@ func (n FTSCurrentConfig) ValidateStoredProvider() error      { return n.Validat
 func (FTSCurrentConfig) IntrinsicVolatility() expr.Volatility { return expr.Stable }
 func (FTSCurrentConfig) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (FTSCurrentConfig) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
-func (FTSCurrentConfig) LooksLikeFunction() bool              { return true }
 func (FTSCurrentConfig) ClosureTransparent()                  {}
 func (n FTSCurrentConfig) Render() (expr.Rendering, error) {
 	if err := n.Validate(); err != nil {

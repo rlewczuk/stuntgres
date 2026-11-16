@@ -206,9 +206,6 @@ func (e DatetimeTrunc) SameGroup(other expr.Expr, same func(a, b expr.Expr) bool
 	return true
 }
 
-// LooksLikeFunction implements expr.FunctionSyntax.
-func (e DatetimeTrunc) LooksLikeFunction() bool { return true }
-
 // Substitute implements expr.Substitutable.
 func (e DatetimeTrunc) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("DatetimeTrunc", children, len(e.Args[:e.Count])); err != nil {

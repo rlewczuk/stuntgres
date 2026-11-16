@@ -119,7 +119,6 @@ func (n TriggerBuiltin) OpenSource(ctx expr.Context) (expr.SourceCursor, error) 
 func (TriggerBuiltin) IntrinsicVolatility() expr.Volatility    { return expr.Volatile }
 func (TriggerBuiltin) PlanningFold() expr.Fold                 { return expr.FoldNever }
 func (TriggerBuiltin) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
-func (TriggerBuiltin) LooksLikeFunction() bool                 { return true }
 func (TriggerBuiltin) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (TriggerBuiltin) SourceAllowed() (bool, bool)             { return true, false }
 func (TriggerBuiltin) Children() []expr.Expr                   { return nil }

@@ -177,7 +177,6 @@ func (n PgStatStatements) SourceAllowed() (bool, bool)        { return true, !n.
 func (PgStatStatements) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (PgStatStatements) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (PgStatStatements) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
-func (PgStatStatements) LooksLikeFunction() bool              { return true }
 
 func pgStatStatementsNamed(raw parser.FunctionExpr) bool {
 	return len(raw.ArgNames) == 1 && raw.ArgNames[0].Text == "showtext"

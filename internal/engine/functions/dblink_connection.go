@@ -178,7 +178,6 @@ func (n DblinkConnection) StrictNull() expr.Strict {
 	return expr.StrictAfterBare
 }
 func (DblinkConnection) PreflightFold() expr.Preflight { return expr.PreflightChildren }
-func (DblinkConnection) LooksLikeFunction() bool       { return true }
 func (n DblinkConnection) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	return expr.WrittenOperands{Args: n.Children(), Count: n.Count}, kind == expr.WrittenFunction, nil
 }

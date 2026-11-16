@@ -84,7 +84,6 @@ func (e XMLXPath) Retag(info expr.Info, children []expr.Expr, changed bool, env 
 func (XMLXPath) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (XMLXPath) PreflightFold() expr.Preflight        { return expr.PreflightXPath }
 func (XMLXPath) StrictNull() expr.Strict              { return expr.StrictAfter }
-func (XMLXPath) LooksLikeFunction() bool              { return true }
 func (XMLXPath) ClosureTransparent()                  {}
 func (e XMLXPath) WithWrapperRoute(wrapper bool) XMLXPath {
 	e.Wrapper = len(e.Args) == 2 && wrapper

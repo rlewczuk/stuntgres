@@ -118,7 +118,6 @@ func (n Pgstattuple) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, e
 func (Pgstattuple) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (Pgstattuple) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (Pgstattuple) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
-func (Pgstattuple) LooksLikeFunction() bool              { return true }
 func (n Pgstattuple) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	return expr.WrittenOperands{Args: n.Args, Count: 1}, kind == expr.WrittenFunction, nil
 }

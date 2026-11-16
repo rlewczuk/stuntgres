@@ -227,7 +227,7 @@ func TestRegLookupCollRoleProtocol(t *testing.T) {
 	role, _ := regLookupBind(t, `SELECT to_regrole('pg_monitor')`)
 	same := func(a, b expr.Expr) bool { return reflect.DeepEqual(a, b) }
 	for _, n := range []functions.RegLookup{collation, role} {
-		if n.Properties().Volatility != expr.Stable || n.IntrinsicVolatility() != expr.Stable || n.PlanningFold() != expr.FoldNever || n.PreflightFold() != expr.PreflightChildren || !n.LooksLikeFunction() || expr.CallCost(n) != 1 {
+		if n.Properties().Volatility != expr.Stable || n.IntrinsicVolatility() != expr.Stable || n.PlanningFold() != expr.FoldNever || n.PreflightFold() != expr.PreflightChildren || !expr.LooksLikeFunction(n) || expr.CallCost(n) != 1 {
 			t.Fatal("stable runtime fold policy", n)
 		}
 		original := n

@@ -205,7 +205,6 @@ func (n BackendState) PreflightFold() expr.Preflight {
 	}
 	return expr.PreflightNullBare
 }
-func (BackendState) LooksLikeFunction() bool                 { return true }
 func (BackendState) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (BackendState) SourceAllowed() (bool, bool)             { return true, false }
 func (n BackendState) Children() []expr.Expr                 { return []expr.Expr{n.Argument} }

@@ -99,7 +99,6 @@ func (e IntbigIO) ValidateStoredProvider() error        { return e.Validate() }
 func (e IntbigIO) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (e IntbigIO) StrictNull() expr.Strict              { return expr.StrictAfter }
 func (e IntbigIO) PreflightFold() expr.Preflight        { return expr.PreflightNullOrEvaluate }
-func (e IntbigIO) LooksLikeFunction() bool              { return true }
 func (e IntbigIO) ClosureTransparent()                  {}
 func (e IntbigIO) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction && kind != expr.WrittenOperator {

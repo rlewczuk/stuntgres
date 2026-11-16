@@ -96,7 +96,6 @@ func (TablefuncNormal) ScalarSourceOutName() string          { return "normal_ra
 func (TablefuncNormal) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (TablefuncNormal) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (TablefuncNormal) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
-func (TablefuncNormal) LooksLikeFunction() bool              { return true }
 
 type tablefuncNormalCursor struct {
 	remaining       int64

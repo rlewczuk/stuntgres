@@ -429,9 +429,6 @@ func (e ArrayTransform) EvaluationOrder() []int {
 	return order
 }
 
-// LooksLikeFunction implements expr.FunctionSyntax.
-func (e ArrayTransform) LooksLikeFunction() bool { return true }
-
 // Substitute implements expr.Substitutable.
 func (e ArrayTransform) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("ArrayTransform", children, len(e.Args)); err != nil {

@@ -9,7 +9,6 @@ import (
 func (ControlData) IntrinsicVolatility() expr.Volatility    { return expr.Volatile }
 func (ControlData) PlanningFold() expr.Fold                 { return expr.FoldNever }
 func (ControlData) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
-func (ControlData) LooksLikeFunction() bool                 { return true }
 func (ControlData) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (ControlData) SourceAllowed() (bool, bool)             { return true, false }
 func (ControlData) Children() []expr.Expr                   { return nil }

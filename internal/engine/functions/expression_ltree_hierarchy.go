@@ -82,7 +82,6 @@ func (e LtreeHierarchy) ValidateStoredProvider() error        { return e.Validat
 func (e LtreeHierarchy) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (e LtreeHierarchy) StrictNull() expr.Strict              { return expr.StrictAfter }
 func (e LtreeHierarchy) PreflightFold() expr.Preflight        { return expr.PreflightRegexNullOrEvaluate }
-func (e LtreeHierarchy) LooksLikeFunction() bool              { return true }
 func (e LtreeHierarchy) ClosureTransparent()                  {}
 func (e LtreeHierarchy) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction && kind != expr.WrittenOperator {

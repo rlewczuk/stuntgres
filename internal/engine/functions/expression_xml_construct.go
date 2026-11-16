@@ -235,7 +235,6 @@ func (e XMLConstruct) IntrinsicVolatility() expr.Volatility {
 func (e XMLConstruct) PlanningFold() expr.Fold       { return expr.FoldNever }
 func (e XMLConstruct) PreflightFold() expr.Preflight { return expr.PreflightChildren }
 func (e XMLConstruct) ExecutionDemand()              {}
-func (e XMLConstruct) LooksLikeFunction() bool       { return true }
 func (e XMLConstruct) ClosureTransparent()           {}
 func (e XMLConstruct) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	return expr.WrittenOperands{Count: len(e.children), Indexed: true, XMLSources: true}, kind == expr.WrittenXMLConstruct, nil

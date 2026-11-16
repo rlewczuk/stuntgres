@@ -312,9 +312,6 @@ func (e DatetimeSleep) SameGroup(other expr.Expr, same func(a, b expr.Expr) bool
 // PreflightFold implements expr.Preflighting.
 func (x DatetimeSleep) PreflightFold() expr.Preflight { return expr.PreflightNullBare }
 
-// LooksLikeFunction implements expr.FunctionSyntax.
-func (x DatetimeSleep) LooksLikeFunction() bool { return true }
-
 // Substitute implements expr.Substitutable.
 func (x DatetimeSleep) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("DatetimeSleep", children, 1); err != nil {

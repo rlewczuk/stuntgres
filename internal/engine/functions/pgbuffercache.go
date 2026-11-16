@@ -74,7 +74,6 @@ func (PgBuffercache) SourceAllowed() (bool, bool)          { return true, true }
 func (PgBuffercache) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (PgBuffercache) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (PgBuffercache) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
-func (PgBuffercache) LooksLikeFunction() bool              { return true }
 func (PgBuffercache) OpenSource(expr.Context) (expr.SourceCursor, error) {
 	return expr.SourceCursor{}, fmt.Errorf("stuntgres: pg_buffercache lacks installed authority")
 }

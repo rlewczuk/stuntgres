@@ -90,9 +90,6 @@ func (e DatetimeJustify) SameGroup(other expr.Expr, same func(a, b expr.Expr) bo
 	return ok && e.Plan.Name() == o.Plan.Name() && same(e.Arg, o.Arg)
 }
 
-// LooksLikeFunction implements expr.FunctionSyntax.
-func (e DatetimeJustify) LooksLikeFunction() bool { return true }
-
 // Substitute implements expr.Substitutable.
 func (e DatetimeJustify) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("DatetimeJustify", children, 1); err != nil {

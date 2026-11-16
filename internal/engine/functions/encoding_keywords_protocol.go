@@ -11,8 +11,6 @@ func (EncodingNameCall) PlanningFold() expr.Fold                          { retu
 func (Keywords) PlanningFold() expr.Fold                                  { return expr.FoldNever }
 func (EncodingNameCall) PreflightFold() expr.Preflight                    { return expr.PreflightChildren }
 func (Keywords) PreflightFold() expr.Preflight                            { return expr.PreflightKeep }
-func (EncodingNameCall) LooksLikeFunction() bool                          { return true }
-func (Keywords) LooksLikeFunction() bool                                  { return true }
 func (Keywords) CallCost() int                                            { return 10 }
 func (n EncodingNameCall) ClosedDefault(closed func(expr.Expr) bool) bool { return closed(n.Arg) }
 func (Keywords) ClosedDefault(func(expr.Expr) bool) bool                  { return false }

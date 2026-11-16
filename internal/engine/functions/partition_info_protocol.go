@@ -18,9 +18,6 @@ func (partitionAncestors) PlanningFold() expr.Fold                     { return 
 func (PartitionRoot) StrictNull() expr.Strict                          { return expr.StrictAfter }
 func (partitionTree) PreflightFold() expr.Preflight                    { return expr.PreflightChildren }
 func (partitionAncestors) PreflightFold() expr.Preflight               { return expr.PreflightChildren }
-func (partitionTree) LooksLikeFunction() bool                          { return true }
-func (partitionAncestors) LooksLikeFunction() bool                     { return true }
-func (PartitionRoot) LooksLikeFunction() bool                          { return true }
 func (n PartitionRoot) ClosedDefault(closed func(expr.Expr) bool) bool { return closed(n.Arg) }
 func (partitionTree) ClosedDefault(func(expr.Expr) bool) bool          { return false }
 func (partitionAncestors) ClosedDefault(func(expr.Expr) bool) bool     { return false }

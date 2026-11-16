@@ -87,8 +87,7 @@ func (e integerIndexSupport) SameGroup(other expr.Expr, same func(expr.Expr, exp
 	}
 	return true
 }
-func (e integerIndexSupport) LooksLikeFunction() bool { return true }
-func (e integerIndexSupport) ClosureTransparent()     {}
+func (e integerIndexSupport) ClosureTransparent() {}
 func (e integerIndexSupport) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction {
 		return expr.WrittenOperands{}, false, nil

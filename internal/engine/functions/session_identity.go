@@ -154,7 +154,6 @@ func (n Identity) IntrinsicVolatility() expr.Volatility { return n.Property.Vola
 func (Identity) PlanningFold() expr.Fold                { return expr.FoldNever }
 func (Identity) PreflightFold() expr.Preflight          { return expr.PreflightKeep }
 func (Identity) GroupLeaf()                             {}
-func (Identity) LooksLikeFunction() bool                { return true }
 func (n Identity) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(Identity)
 	return ok && n.Kind == o.Kind && (!definition || n.OrdinaryCall == o.OrdinaryCall)

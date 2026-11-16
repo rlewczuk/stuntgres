@@ -76,7 +76,6 @@ func (e HstoreArray) ValidateStoredProvider() error        { return e.Validate()
 func (e HstoreArray) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (e HstoreArray) StrictNull() expr.Strict              { return expr.StrictAfter }
 func (e HstoreArray) PreflightFold() expr.Preflight        { return expr.PreflightRegexNullOrEvaluate }
-func (e HstoreArray) LooksLikeFunction() bool              { return true }
 func (e HstoreArray) ClosureTransparent()                  {}
 func (e HstoreArray) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction && kind != expr.WrittenOperator {

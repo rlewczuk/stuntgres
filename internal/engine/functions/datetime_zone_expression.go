@@ -277,9 +277,6 @@ func (e DatetimeZoneCalendar) SameGroup(other expr.Expr, same func(a, b expr.Exp
 // PreflightFold implements expr.Preflighting.
 func (e DatetimeZoneCalendar) PreflightFold() expr.Preflight { return expr.PreflightNullFirst }
 
-// LooksLikeFunction implements expr.FunctionSyntax.
-func (e DatetimeZoneCalendar) LooksLikeFunction() bool { return true }
-
 // Substitute implements expr.Substitutable.
 func (e DatetimeZoneCalendar) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("DatetimeZoneCalendar", children, e.Count); err != nil {

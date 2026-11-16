@@ -21,7 +21,6 @@ func (Advisory) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (Advisory) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (Advisory) StrictNull() expr.Strict              { return expr.StrictAfterBare }
 func (Advisory) PreflightFold() expr.Preflight        { return expr.PreflightNullBare }
-func (Advisory) LooksLikeFunction() bool              { return true }
 
 func (n Advisory) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(Advisory)

@@ -383,15 +383,6 @@ func (e JSONBPathQuery) SameGroup(other expr.Expr, same func(a, b expr.Expr) boo
 	return true
 }
 
-// LooksLikeFunction implements expr.FunctionSyntax.
-func (e JSONBPathExists) LooksLikeFunction() bool { return true }
-
-// LooksLikeFunction implements expr.FunctionSyntax.
-func (e JSONBPathMatch) LooksLikeFunction() bool { return true }
-
-// LooksLikeFunction implements expr.FunctionSyntax.
-func (e JSONBPathQueryFirst) LooksLikeFunction() bool { return true }
-
 // Substitute implements expr.Substitutable.
 func (e JSONBPathExists) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("JSONBPathExists", children, len(e.Args)); err != nil {

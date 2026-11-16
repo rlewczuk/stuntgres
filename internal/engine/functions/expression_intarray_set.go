@@ -77,7 +77,6 @@ func (e IntarraySet) ValidateStoredProvider() error        { return e.Validate()
 func (e IntarraySet) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (e IntarraySet) StrictNull() expr.Strict              { return expr.StrictAfter }
 func (e IntarraySet) PreflightFold() expr.Preflight        { return expr.PreflightNullOrEvaluate }
-func (e IntarraySet) LooksLikeFunction() bool              { return true }
 func (e IntarraySet) ClosureTransparent()                  {}
 func (e IntarraySet) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction && kind != expr.WrittenOperator {

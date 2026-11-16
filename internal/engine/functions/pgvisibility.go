@@ -171,7 +171,6 @@ func (n Pgvisibility) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, 
 func (Pgvisibility) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (Pgvisibility) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (Pgvisibility) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
-func (Pgvisibility) LooksLikeFunction() bool              { return true }
 func (n Pgvisibility) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	return expr.WrittenOperands{Args: n.Args, Count: len(n.Args)}, kind == expr.WrittenFunction, nil
 }

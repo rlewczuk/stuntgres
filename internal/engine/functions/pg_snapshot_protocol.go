@@ -77,7 +77,6 @@ func (n snapshotExpression) SameSourceOccurrence(other expr.Expr) bool {
 	return ok && n.legacy == o.legacy && n.kind == snapshotXip && o.kind == snapshotXip && n.ResultUsage() == o.ResultUsage()
 }
 func (n snapshotExpression) PreflightFold() expr.Preflight { return expr.PreflightChildren }
-func (n snapshotExpression) LooksLikeFunction() bool       { return true }
 func (n snapshotExpression) ValidateStoredProvider() error { return n.validate() }
 func (n snapshotExpression) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(snapshotExpression)

@@ -8,7 +8,6 @@ import (
 func (WALSummary) IntrinsicVolatility() expr.Volatility    { return expr.Volatile }
 func (WALSummary) PlanningFold() expr.Fold                 { return expr.FoldNever }
 func (WALSummary) PreflightFold() expr.Preflight           { return expr.PreflightChildren }
-func (WALSummary) LooksLikeFunction() bool                 { return true }
 func (WALSummary) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (n WALSummary) SourceAllowed() (bool, bool)           { return true, n.Kind != walSummaryState }
 func (n WALSummary) Children() []expr.Expr                 { return n.Args[:n.Arity] }

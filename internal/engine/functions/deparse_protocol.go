@@ -18,7 +18,6 @@ func (n Deparse) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error
 func (n Deparse) IntrinsicVolatility() expr.Volatility { return n.Property.Volatility }
 func (Deparse) PlanningFold() expr.Fold                { return expr.FoldNever }
 func (Deparse) PreflightFold() expr.Preflight          { return expr.PreflightChildren }
-func (Deparse) LooksLikeFunction() bool                { return true }
 func (n Deparse) SnapshotDemand(literalNull func(expr.Expr) bool) (bool, bool, bool) {
 	for _, arg := range n.Args {
 		if literalNull(arg) {

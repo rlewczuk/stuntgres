@@ -13,7 +13,6 @@ func (n WALName) IntrinsicVolatility() expr.Volatility {
 	return expr.Immutable
 }
 func (WALName) StrictNull() expr.Strict { return expr.StrictAfter }
-func (WALName) LooksLikeFunction() bool { return true }
 func (n WALName) ClosedDefault(closed func(expr.Expr) bool) bool {
 	return n.Arg != nil && closed(n.Arg)
 }

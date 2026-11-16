@@ -125,7 +125,6 @@ func (Connectby) SourceAllowed() (bool, bool)          { return true, true }
 func (Connectby) IntrinsicVolatility() expr.Volatility { return expr.Stable }
 func (Connectby) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (Connectby) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
-func (Connectby) LooksLikeFunction() bool              { return true }
 
 type ConnectbyRequest struct {
 	Relation, Key, Parent, Order, Start, Delimiter string

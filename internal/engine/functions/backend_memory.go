@@ -112,7 +112,6 @@ func (n BackendMemoryContexts) OpenSource(ctx expr.Context) (expr.SourceCursor, 
 func (BackendMemoryContexts) IntrinsicVolatility() expr.Volatility    { return expr.Volatile }
 func (BackendMemoryContexts) PlanningFold() expr.Fold                 { return expr.FoldNever }
 func (BackendMemoryContexts) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
-func (BackendMemoryContexts) LooksLikeFunction() bool                 { return true }
 func (BackendMemoryContexts) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (BackendMemoryContexts) SourceAllowed() (bool, bool)             { return true, true }
 func (BackendMemoryContexts) Children() []expr.Expr                   { return nil }

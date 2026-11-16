@@ -31,7 +31,6 @@ func (n BlockingInquiry) Substitute(info expr.Info, children []expr.Expr) (expr.
 func (BlockingInquiry) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (BlockingInquiry) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (BlockingInquiry) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
-func (BlockingInquiry) LooksLikeFunction() bool              { return true }
 
 func (n BlockingInquiry) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(BlockingInquiry)

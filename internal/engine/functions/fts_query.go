@@ -110,7 +110,6 @@ func (e ftsQuery) PreflightFold() expr.Preflight {
 	}
 	return expr.PreflightNullOrEvaluate
 }
-func (e ftsQuery) LooksLikeFunction() bool { return true }
 func (e ftsQuery) Render() (expr.Rendering, error) {
 	if err := e.Validate(); err != nil {
 		return expr.Rendering{}, err

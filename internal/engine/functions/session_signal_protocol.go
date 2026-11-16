@@ -10,7 +10,6 @@ func (SessionSignal) IntrinsicVolatility() expr.Volatility    { return expr.Vola
 func (SessionSignal) PlanningFold() expr.Fold                 { return expr.FoldNever }
 func (SessionSignal) StrictNull() expr.Strict                 { return expr.StrictAfterBare }
 func (SessionSignal) PreflightFold() expr.Preflight           { return expr.PreflightNullBare }
-func (SessionSignal) LooksLikeFunction() bool                 { return true }
 func (SessionSignal) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (SessionSignal) SourceAllowed() (bool, bool)             { return true, false }
 func (n SessionSignal) Children() []expr.Expr                 { return n.Args[:min(n.Arity, 2)] }

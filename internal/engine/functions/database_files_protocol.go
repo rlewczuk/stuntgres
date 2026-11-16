@@ -8,7 +8,6 @@ import (
 func (DatabaseFilesInquiry) IntrinsicVolatility() expr.Volatility { return expr.Stable }
 func (DatabaseFilesInquiry) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (DatabaseFilesInquiry) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
-func (DatabaseFilesInquiry) LooksLikeFunction() bool              { return true }
 func (DatabaseFilesInquiry) SourceAllowed() (bool, bool)          { return true, false }
 func (n DatabaseFilesInquiry) ClosedDefault(closed func(expr.Expr) bool) bool {
 	return closed(n.Arg) && (n.Second == nil || closed(n.Second))

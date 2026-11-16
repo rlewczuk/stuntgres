@@ -157,7 +157,6 @@ func (n StatsResetShared) StrictNull() expr.Strict {
 	return expr.StrictNone
 }
 func (StatsResetShared) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
-func (StatsResetShared) LooksLikeFunction() bool                 { return true }
 func (StatsResetShared) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (StatsResetShared) SourceAllowed() (bool, bool)             { return true, false }
 func (n StatsResetShared) Children() []expr.Expr                 { return []expr.Expr{n.Argument} }

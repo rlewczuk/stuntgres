@@ -7,7 +7,6 @@ func (n commitTimestampExpression) IntrinsicVolatility() expr.Volatility {
 }
 func (n commitTimestampExpression) PlanningFold() expr.Fold       { return expr.FoldNever }
 func (n commitTimestampExpression) PreflightFold() expr.Preflight { return expr.PreflightChildren }
-func (n commitTimestampExpression) LooksLikeFunction() bool       { return true }
 func (n commitTimestampExpression) ValidateStoredProvider() error { return n.validate() }
 
 func (n commitTimestampExpression) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {

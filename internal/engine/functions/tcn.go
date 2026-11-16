@@ -76,7 +76,6 @@ func (n Tcn) OpenSource(c expr.Context) (expr.SourceCursor, error) {
 func (Tcn) IntrinsicVolatility() expr.Volatility    { return expr.Volatile }
 func (Tcn) PlanningFold() expr.Fold                 { return expr.FoldNever }
 func (Tcn) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
-func (Tcn) LooksLikeFunction() bool                 { return true }
 func (Tcn) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (Tcn) SourceAllowed() (bool, bool)             { return true, false }
 func (Tcn) Children() []expr.Expr                   { return nil }

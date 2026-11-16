@@ -36,7 +36,7 @@ func TestSessionEndpointLeafOwnership(t *testing.T) {
 			if !found || n.Usage.Type != expectedType || uint32(declaration.Result) != uint32(tc.id) {
 				t.Fatal("catalog-owned result descriptor", n.Usage.Type, expectedType)
 			}
-			if n.Kind != functions.SessionEndpointKind(i) || n.Validate() != nil || n.IntrinsicVolatility() != expr.Stable || n.PlanningFold() != expr.FoldNever || n.PreflightFold() != expr.PreflightKeep || !n.LooksLikeFunction() || n.ClosedDefault(func(expr.Expr) bool { return true }) || len(n.Children()) != 0 || n.ValidateStoredProvider() != nil {
+			if n.Kind != functions.SessionEndpointKind(i) || n.Validate() != nil || n.IntrinsicVolatility() != expr.Stable || n.PlanningFold() != expr.FoldNever || n.PreflightFold() != expr.PreflightKeep || !expr.LooksLikeFunction(n) || n.ClosedDefault(func(expr.Expr) bool { return true }) || len(n.Children()) != 0 || n.ValidateStoredProvider() != nil {
 				t.Fatal("leaf protocol", n)
 			}
 			if admitted, set := n.SourceAllowed(); !admitted || set {

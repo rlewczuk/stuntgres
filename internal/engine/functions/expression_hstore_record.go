@@ -120,7 +120,6 @@ func (e HstoreRecord) Eval(c expr.Context) (sqltype.Value, error) {
 func (e HstoreRecord) ValidateStoredProvider() error        { return e.Validate() }
 func (e HstoreRecord) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (e HstoreRecord) PreflightFold() expr.Preflight        { return expr.PreflightEvaluate }
-func (e HstoreRecord) LooksLikeFunction() bool              { return true }
 func (e HstoreRecord) ClosureTransparent()                  {}
 func (e HstoreRecord) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction && kind != expr.WrittenOperator {

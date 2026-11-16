@@ -217,7 +217,6 @@ func (n publicationInfo) StrictNull() expr.Strict {
 	return expr.StrictAfter
 }
 func (publicationInfo) PreflightFold() expr.Preflight           { return expr.PreflightChildren }
-func (publicationInfo) LooksLikeFunction() bool                 { return true }
 func (publicationInfo) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (n publicationInfo) SourceAllowed() (bool, bool)           { return true, n.Tables }
 func (n publicationInfo) Children() []expr.Expr                 { return []expr.Expr{n.Arg} }

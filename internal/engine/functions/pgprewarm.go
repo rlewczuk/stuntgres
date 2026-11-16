@@ -131,7 +131,6 @@ func (n PgPrewarm) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, err
 func (PgPrewarm) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (PgPrewarm) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (PgPrewarm) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
-func (PgPrewarm) LooksLikeFunction() bool              { return true }
 func (PgPrewarm) SourceAllowed() (bool, bool)          { return true, false }
 func (n PgPrewarm) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	return expr.WrittenOperands{Args: n.Args, Count: len(n.Args)}, kind == expr.WrittenFunction, nil

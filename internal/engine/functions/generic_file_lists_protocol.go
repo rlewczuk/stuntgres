@@ -9,7 +9,6 @@ import (
 func (GenericFileList) IntrinsicVolatility() expr.Volatility    { return expr.Volatile }
 func (GenericFileList) PlanningFold() expr.Fold                 { return expr.FoldNever }
 func (GenericFileList) PreflightFold() expr.Preflight           { return expr.PreflightChildren }
-func (GenericFileList) LooksLikeFunction() bool                 { return true }
 func (GenericFileList) CallCost() int                           { return 10 }
 func (GenericFileList) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (GenericFileList) SourceAllowed() (bool, bool)             { return true, true }

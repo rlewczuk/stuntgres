@@ -9,7 +9,6 @@ import (
 func (LogicalDecoding) IntrinsicVolatility() expr.Volatility    { return expr.Volatile }
 func (LogicalDecoding) PlanningFold() expr.Fold                 { return expr.FoldNever }
 func (LogicalDecoding) PreflightFold() expr.Preflight           { return expr.PreflightChildren }
-func (LogicalDecoding) LooksLikeFunction() bool                 { return true }
 func (LogicalDecoding) CallCost() int                           { return 1000 }
 func (LogicalDecoding) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (LogicalDecoding) SourceAllowed() (bool, bool)             { return true, true }

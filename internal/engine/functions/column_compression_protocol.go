@@ -22,7 +22,6 @@ func (n ColumnCompression) Rebuild(info expr.Info, children []expr.Expr) (expr.E
 func (ColumnCompression) IntrinsicVolatility() expr.Volatility { return expr.Stable }
 func (ColumnCompression) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (ColumnCompression) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
-func (ColumnCompression) LooksLikeFunction() bool              { return true }
 func (ColumnCompression) SourceAllowed() (bool, bool)          { return true, false }
 func (n ColumnCompression) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, _ bool) bool {
 	o, ok := other.(ColumnCompression)

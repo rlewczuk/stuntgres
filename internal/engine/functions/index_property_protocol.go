@@ -56,7 +56,6 @@ func (n indexProperty) Retag(info expr.Info, children []expr.Expr, changed bool,
 func (n indexProperty) IntrinsicVolatility() expr.Volatility { return n.Property.Volatility }
 func (indexProperty) PlanningFold() expr.Fold                { return expr.FoldNever }
 func (indexProperty) PreflightFold() expr.Preflight          { return expr.PreflightChildren }
-func (indexProperty) LooksLikeFunction() bool                { return true }
 func (n indexProperty) SnapshotDemand(func(expr.Expr) bool) (bool, bool, bool) {
 	return true, false, false
 }

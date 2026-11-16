@@ -125,7 +125,6 @@ func (n EventTriggerRewrite) ScalarSourceOutName() string {
 func (EventTriggerRewrite) IntrinsicVolatility() expr.Volatility    { return expr.Stable }
 func (EventTriggerRewrite) PlanningFold() expr.Fold                 { return expr.FoldNever }
 func (EventTriggerRewrite) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
-func (EventTriggerRewrite) LooksLikeFunction() bool                 { return true }
 func (EventTriggerRewrite) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (EventTriggerRewrite) SourceAllowed() (bool, bool)             { return true, false }
 func (EventTriggerRewrite) Children() []expr.Expr                   { return nil }

@@ -11,8 +11,6 @@ func (TablespaceLocation) PlanningFold() expr.Fold                          { re
 func (TablespaceDatabases) PlanningFold() expr.Fold                         { return expr.FoldNever }
 func (TablespaceLocation) PreflightFold() expr.Preflight                    { return expr.PreflightChildren }
 func (TablespaceDatabases) PreflightFold() expr.Preflight                   { return expr.PreflightChildren }
-func (TablespaceLocation) LooksLikeFunction() bool                          { return true }
-func (TablespaceDatabases) LooksLikeFunction() bool                         { return true }
 func (TablespaceLocation) CallCost() int                                    { return 10 }
 func (n TablespaceLocation) ClosedDefault(closed func(expr.Expr) bool) bool { return closed(n.Arg) }
 func (TablespaceDatabases) ClosedDefault(func(expr.Expr) bool) bool         { return false }

@@ -19,7 +19,6 @@ func (n GenericFileRead) PreflightFold() expr.Preflight {
 	}
 	return expr.PreflightNullBare
 }
-func (GenericFileRead) LooksLikeFunction() bool                 { return true }
 func (GenericFileRead) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (GenericFileRead) SourceAllowed() (bool, bool)             { return true, false }
 func (n GenericFileRead) Children() []expr.Expr                 { return n.Args[:n.Arity] }

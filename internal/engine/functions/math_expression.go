@@ -416,9 +416,6 @@ func (e Math) SameGroup(other expr.Expr, same func(a, b expr.Expr) bool, definit
 	return true
 }
 
-// LooksLikeFunction implements expr.FunctionSyntax.
-func (e Math) LooksLikeFunction() bool { return true }
-
 // Substitute implements expr.Substitutable.
 func (e Math) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("Math", children, len(e.Args)); err != nil {

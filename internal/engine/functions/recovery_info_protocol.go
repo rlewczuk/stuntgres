@@ -8,7 +8,6 @@ import (
 func (RecoveryInfo) IntrinsicVolatility() expr.Volatility    { return expr.Volatile }
 func (RecoveryInfo) PlanningFold() expr.Fold                 { return expr.FoldNever }
 func (RecoveryInfo) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
-func (RecoveryInfo) LooksLikeFunction() bool                 { return true }
 func (RecoveryInfo) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (RecoveryInfo) SourceAllowed() (bool, bool)             { return true, false }
 func (RecoveryInfo) Children() []expr.Expr                   { return nil }
@@ -46,7 +45,6 @@ func (n RecoveryInfo) ValidateStoredProvider() error { return n.Validate() }
 func (WALResourceManagers) IntrinsicVolatility() expr.Volatility    { return expr.Volatile }
 func (WALResourceManagers) PlanningFold() expr.Fold                 { return expr.FoldNever }
 func (WALResourceManagers) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
-func (WALResourceManagers) LooksLikeFunction() bool                 { return true }
 func (WALResourceManagers) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (WALResourceManagers) SourceAllowed() (bool, bool)             { return true, true }
 func (WALResourceManagers) Children() []expr.Expr                   { return nil }

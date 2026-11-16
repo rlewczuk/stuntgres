@@ -132,7 +132,6 @@ func (e HstoreRows) AdvanceSource(ctx context.Context, evaluation expr.Context, 
 }
 func (e HstoreRows) ValidateStoredProvider() error        { return e.Validate() }
 func (e HstoreRows) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
-func (e HstoreRows) LooksLikeFunction() bool              { return true }
 func (e HstoreRows) ClosureTransparent()                  {}
 func (e HstoreRows) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction {

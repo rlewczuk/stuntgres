@@ -10,7 +10,6 @@ import (
 func (EventTriggerDroppedObjects) IntrinsicVolatility() expr.Volatility { return expr.Stable }
 func (EventTriggerDroppedObjects) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (EventTriggerDroppedObjects) PreflightFold() expr.Preflight        { return expr.PreflightKeep }
-func (EventTriggerDroppedObjects) LooksLikeFunction() bool              { return true }
 func (EventTriggerDroppedObjects) ClosedDefault(func(expr.Expr) bool) bool {
 	return false
 }

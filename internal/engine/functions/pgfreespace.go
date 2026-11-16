@@ -169,7 +169,6 @@ func (n PgFreespace) StrictNull() expr.Strict {
 	}
 	return expr.StrictNone
 }
-func (PgFreespace) LooksLikeFunction() bool { return true }
 func (n PgFreespace) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	return expr.WrittenOperands{Args: n.Args, Count: len(n.Args)}, kind == expr.WrittenFunction, nil
 }

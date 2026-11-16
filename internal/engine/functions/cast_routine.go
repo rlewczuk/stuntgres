@@ -132,7 +132,6 @@ func (n CastRoutine) ValidateStoredProvider() error {
 	return nil
 }
 func (n CastRoutine) IntrinsicVolatility() expr.Volatility { return n.Volatility }
-func (CastRoutine) LooksLikeFunction() bool                { return true }
 func (CastRoutine) ClosureTransparent()                    {}
 func (n CastRoutine) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction {

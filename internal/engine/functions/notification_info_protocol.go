@@ -11,8 +11,6 @@ func (ListeningChannels) PlanningFold() expr.Fold                      { return 
 func (NotificationQueueUsage) PlanningFold() expr.Fold                 { return expr.FoldNever }
 func (ListeningChannels) PreflightFold() expr.Preflight                { return expr.PreflightKeep }
 func (NotificationQueueUsage) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
-func (ListeningChannels) LooksLikeFunction() bool                      { return true }
-func (NotificationQueueUsage) LooksLikeFunction() bool                 { return true }
 func (ListeningChannels) ClosedDefault(func(expr.Expr) bool) bool      { return false }
 func (NotificationQueueUsage) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (ListeningChannels) SourceAllowed() (bool, bool)                  { return true, true }

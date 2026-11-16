@@ -9,7 +9,6 @@ import (
 func (SessionEndpoint) IntrinsicVolatility() expr.Volatility    { return expr.Stable }
 func (SessionEndpoint) PlanningFold() expr.Fold                 { return expr.FoldNever }
 func (SessionEndpoint) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
-func (SessionEndpoint) LooksLikeFunction() bool                 { return true }
 func (SessionEndpoint) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (SessionEndpoint) SourceAllowed() (bool, bool)             { return true, false }
 func (SessionEndpoint) Children() []expr.Expr                   { return nil }

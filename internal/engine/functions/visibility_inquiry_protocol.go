@@ -18,7 +18,6 @@ func (n VisibilityInquiry) Rebuild(info expr.Info, children []expr.Expr) (expr.E
 func (n VisibilityInquiry) IntrinsicVolatility() expr.Volatility { return n.Property.Volatility }
 func (VisibilityInquiry) PlanningFold() expr.Fold                { return expr.FoldNever }
 func (VisibilityInquiry) PreflightFold() expr.Preflight          { return expr.PreflightChildren }
-func (VisibilityInquiry) LooksLikeFunction() bool                { return true }
 func (VisibilityInquiry) CallCost() int                          { return 10 }
 func (VisibilityInquiry) SnapshotDemand(func(expr.Expr) bool) (bool, bool, bool) {
 	return false, false, true

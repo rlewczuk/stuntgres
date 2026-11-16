@@ -134,7 +134,7 @@ func TestACLNodesProtocol(t *testing.T) {
 		if got := expr.PlanningFold(tc.node); got != expr.FoldNever {
 			t.Fatalf("%T folds during planning", tc.node)
 		}
-		if !tc.node.(expr.FunctionSyntax).LooksLikeFunction() {
+		if !expr.LooksLikeFunction(tc.node) {
 			t.Fatalf("%T index key is not function syntax", tc.node)
 		}
 		if got := expr.PreflightFold(tc.node); got != expr.PreflightChildren {

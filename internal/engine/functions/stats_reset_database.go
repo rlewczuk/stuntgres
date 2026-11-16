@@ -163,7 +163,6 @@ func (n StatsResetDatabase) StrictNull() expr.Strict {
 	return expr.StrictAfter
 }
 func (StatsResetDatabase) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
-func (StatsResetDatabase) LooksLikeFunction() bool                 { return true }
 func (StatsResetDatabase) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (StatsResetDatabase) SourceAllowed() (bool, bool)             { return true, false }
 func (n StatsResetDatabase) Children() []expr.Expr {

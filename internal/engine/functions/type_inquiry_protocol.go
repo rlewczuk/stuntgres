@@ -113,7 +113,6 @@ func (n TypeInquiry) Retag(info expr.Info, children []expr.Expr, changed bool, e
 func (TypeInquiry) IntrinsicVolatility() expr.Volatility { return expr.Stable }
 func (TypeInquiry) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (TypeInquiry) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
-func (TypeInquiry) LooksLikeFunction() bool              { return true }
 func (n TypeInquiry) SnapshotDemand(func(expr.Expr) bool) (bool, bool, bool) {
 	return false, false, n.Kind != typeofInquiry
 }

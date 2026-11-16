@@ -303,9 +303,6 @@ func (e Random) SameGroup(other expr.Expr, same func(a, b expr.Expr) bool, defin
 // PreflightFold implements expr.Preflighting.
 func (e Random) PreflightFold() expr.Preflight { return expr.PreflightNullBare }
 
-// LooksLikeFunction implements expr.FunctionSyntax.
-func (e Random) LooksLikeFunction() bool { return true }
-
 // Substitute implements expr.Substitutable.
 func (e Random) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("Random", children, len(e.Args)); err != nil {

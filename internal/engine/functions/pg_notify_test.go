@@ -98,7 +98,7 @@ func TestPGNotifyNodeProtocol(t *testing.T) {
 	}
 
 	first, second := n.SourceAllowed()
-	if n.IntrinsicVolatility() != expr.Volatile || n.PlanningFold() != expr.FoldNever || expr.StrictNull(n) != expr.StrictNone || n.PreflightFold() != expr.PreflightKeep || !n.LooksLikeFunction() || n.ClosedDefault(nil) || !first || second {
+	if n.IntrinsicVolatility() != expr.Volatile || n.PlanningFold() != expr.FoldNever || expr.StrictNull(n) != expr.StrictNone || n.PreflightFold() != expr.PreflightKeep || !expr.LooksLikeFunction(n) || n.ClosedDefault(nil) || !first || second {
 		t.Fatal("node declaration protocol")
 	}
 	if len(n.Children()) != 2 {

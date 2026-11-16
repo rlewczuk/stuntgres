@@ -108,7 +108,6 @@ func (n StatsSnapshot) IntrinsicVolatility() expr.Volatility {
 }
 func (StatsSnapshot) PlanningFold() expr.Fold                 { return expr.FoldNever }
 func (StatsSnapshot) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
-func (StatsSnapshot) LooksLikeFunction() bool                 { return true }
 func (StatsSnapshot) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (StatsSnapshot) SourceAllowed() (bool, bool)             { return true, false }
 func (StatsSnapshot) Children() []expr.Expr                   { return nil }

@@ -213,7 +213,6 @@ func (BackendIdentity) IntrinsicVolatility() expr.Volatility    { return expr.St
 func (BackendIdentity) PlanningFold() expr.Fold                 { return expr.FoldNever }
 func (BackendIdentity) StrictNull() expr.Strict                 { return expr.StrictAfterBare }
 func (BackendIdentity) PreflightFold() expr.Preflight           { return expr.PreflightNullBare }
-func (BackendIdentity) LooksLikeFunction() bool                 { return true }
 func (BackendIdentity) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (n BackendIdentity) SourceAllowed() (bool, bool)           { return true, n.Kind == BackendIDSet }
 func (n BackendIdentity) Children() []expr.Expr {

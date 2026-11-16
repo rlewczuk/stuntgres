@@ -102,7 +102,6 @@ func (e IntarraySlice) ValidateStoredProvider() error        { return e.Validate
 func (e IntarraySlice) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (e IntarraySlice) StrictNull() expr.Strict              { return expr.StrictAfter }
 func (e IntarraySlice) PreflightFold() expr.Preflight        { return expr.PreflightNullOrEvaluate }
-func (e IntarraySlice) LooksLikeFunction() bool              { return true }
 func (e IntarraySlice) ClosureTransparent()                  {}
 func (e IntarraySlice) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction && kind != expr.WrittenOperator {

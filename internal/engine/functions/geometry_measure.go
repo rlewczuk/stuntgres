@@ -71,7 +71,6 @@ func (e geometryMeasure) Validate() error {
 }
 func (e geometryMeasure) ValidateStoredProvider() error        { return e.Validate() }
 func (e geometryMeasure) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
-func (e geometryMeasure) LooksLikeFunction() bool              { return true }
 func (e geometryMeasure) ClosureTransparent()                  {}
 func (e geometryMeasure) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction {

@@ -141,7 +141,6 @@ func (n Pgsurgery) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, err
 func (Pgsurgery) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (Pgsurgery) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (Pgsurgery) StrictNull() expr.Strict              { return expr.StrictAfter }
-func (Pgsurgery) LooksLikeFunction() bool              { return true }
 func (n Pgsurgery) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	return expr.WrittenOperands{Args: n.Args, Count: len(n.Args)}, kind == expr.WrittenFunction, nil
 }

@@ -10,7 +10,6 @@ func (e FTSParser) IntrinsicVolatility() expr.Volatility {
 }
 func (FTSParser) PlanningFold() expr.Fold                                  { return expr.FoldNever }
 func (FTSParser) PreflightFold() expr.Preflight                            { return expr.PreflightChildren }
-func (FTSParser) LooksLikeFunction() bool                                  { return true }
 func (FTSParser) ClosedDefault(func(expr.Expr) bool) bool                  { return false }
 func (e FTSParser) ValidateStoredProvider() error                          { return e.Validate() }
 func (FTSParser) ClosureTransparent()                                      {}

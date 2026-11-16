@@ -21,7 +21,6 @@ func (n SequenceCall) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, 
 
 func (SequenceCall) PlanningFold() expr.Fold       { return expr.FoldNever }
 func (SequenceCall) PreflightFold() expr.Preflight { return expr.PreflightChildren }
-func (SequenceCall) LooksLikeFunction() bool       { return true }
 
 // SameGroup compares the bound provider and its TEMP provenance, not the
 // identity marker, which grouping never sees on identity DEFAULT recipes.

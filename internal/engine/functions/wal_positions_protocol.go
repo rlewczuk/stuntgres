@@ -9,7 +9,6 @@ import (
 func (WALPosition) IntrinsicVolatility() expr.Volatility    { return expr.Volatile }
 func (WALPosition) PlanningFold() expr.Fold                 { return expr.FoldNever }
 func (WALPosition) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
-func (WALPosition) LooksLikeFunction() bool                 { return true }
 func (WALPosition) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (WALPosition) SourceAllowed() (bool, bool)             { return true, false }
 func (n WALPosition) Children() []expr.Expr {

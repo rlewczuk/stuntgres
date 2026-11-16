@@ -108,8 +108,7 @@ func (e lineEquality) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr)
 	o, ok := other.(lineEquality)
 	return ok && e.Predicate == o.Predicate && same(e.Args[0], o.Args[0]) && same(e.Args[1], o.Args[1])
 }
-func (e lineEquality) LooksLikeFunction() bool { return true }
-func (e lineEquality) ClosureTransparent()     {}
+func (e lineEquality) ClosureTransparent() {}
 func (e lineEquality) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction {
 		return expr.WrittenOperands{}, false, nil

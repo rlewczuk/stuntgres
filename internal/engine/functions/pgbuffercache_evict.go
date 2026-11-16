@@ -133,7 +133,6 @@ func (n PgBuffercacheEviction) Rebuild(info expr.Info, children []expr.Expr) (ex
 func (PgBuffercacheEviction) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (PgBuffercacheEviction) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (PgBuffercacheEviction) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
-func (PgBuffercacheEviction) LooksLikeFunction() bool              { return true }
 func (n PgBuffercacheEviction) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	return expr.WrittenOperands{Args: n.Args, Count: len(n.Args)}, kind == expr.WrittenFunction, nil
 }

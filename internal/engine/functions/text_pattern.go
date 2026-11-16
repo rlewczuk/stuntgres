@@ -158,8 +158,7 @@ func (e TextPatternComparison) SameGroup(other expr.Expr, same func(expr.Expr, e
 	o, ok := other.(TextPatternComparison)
 	return ok && e.Name == o.Name && e.Predicate == o.Predicate && same(e.Args[0], o.Args[0]) && same(e.Args[1], o.Args[1])
 }
-func (e TextPatternComparison) LooksLikeFunction() bool { return true }
-func (e TextPatternComparison) ClosureTransparent()     {}
+func (e TextPatternComparison) ClosureTransparent() {}
 func (e TextPatternComparison) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction {
 		return expr.WrittenOperands{}, false, nil

@@ -265,7 +265,6 @@ func (n Pageinspect) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, e
 func (Pageinspect) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (Pageinspect) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (Pageinspect) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
-func (Pageinspect) LooksLikeFunction() bool              { return true }
 func (n Pageinspect) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	return expr.WrittenOperands{Args: n.Args, Count: len(n.Args)}, kind == expr.WrittenFunction, nil
 }

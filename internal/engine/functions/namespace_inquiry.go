@@ -191,7 +191,6 @@ func (n NamespaceInquiry) Rebuild(info expr.Info, children []expr.Expr) (expr.Ex
 func (n NamespaceInquiry) IntrinsicVolatility() expr.Volatility { return n.Property.Volatility }
 func (NamespaceInquiry) PlanningFold() expr.Fold                { return expr.FoldNever }
 func (NamespaceInquiry) PreflightFold() expr.Preflight          { return expr.PreflightChildren }
-func (NamespaceInquiry) LooksLikeFunction() bool                { return true }
 func (n NamespaceInquiry) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(NamespaceInquiry)
 	return ok && n.Kind == o.Kind && (n.Arg == nil && o.Arg == nil || n.Arg != nil && o.Arg != nil && same(n.Arg, o.Arg))

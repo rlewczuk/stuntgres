@@ -168,7 +168,6 @@ func (e FTSInspection) IntrinsicVolatility() expr.Volatility {
 }
 func (FTSInspection) PlanningFold() expr.Fold                 { return expr.FoldNever }
 func (FTSInspection) PreflightFold() expr.Preflight           { return expr.PreflightChildren }
-func (FTSInspection) LooksLikeFunction() bool                 { return true }
 func (FTSInspection) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (e FTSInspection) ValidateStoredProvider() error         { return e.Validate() }
 func (FTSInspection) ClosureTransparent()                     {}

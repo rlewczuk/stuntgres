@@ -260,7 +260,6 @@ func (e PgTrgm) PlanningFold() expr.Fold {
 }
 func (e PgTrgm) StrictNull() expr.Strict       { return expr.StrictAfter }
 func (e PgTrgm) PreflightFold() expr.Preflight { return expr.PreflightNullOrEvaluate }
-func (e PgTrgm) LooksLikeFunction() bool       { return true }
 func (e PgTrgm) ClosureTransparent()           {}
 func (e PgTrgm) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction && kind != expr.WrittenOperator {

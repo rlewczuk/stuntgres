@@ -108,7 +108,6 @@ func (n Setting) StrictNull() expr.Strict {
 func (Setting) ResultNullability(expr.ResultSite) (nullable, known bool) {
 	return true, true
 }
-func (Setting) LooksLikeFunction() bool { return true }
 func (n Setting) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(Setting)
 	return ok && n.Name == o.Name && sameChildren(n.Args, o.Args, same)

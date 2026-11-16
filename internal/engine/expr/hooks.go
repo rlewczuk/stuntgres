@@ -282,19 +282,20 @@ type EvaluationOrdered interface {
 
 // FunctionSyntax answers PostgreSQL's looks_like_function for index
 // definitions: pg_get_indexdef prints a key that looks like a function call
-// bare and parenthesizes every other expression. Nodes without the hook are
-// parenthesized.
+// bare and parenthesizes every other expression. A call node without the hook
+// looks like a function call; any other node without it is parenthesized.
 type FunctionSyntax interface {
 	LooksLikeFunction() bool
 }
 
-// LooksLikeFunction returns node's FunctionSyntax answer; a node without the
-// hook does not look like a function call.
+// LooksLikeFunction returns node's FunctionSyntax answer. Without the hook a
+// call node (Composite) looks like a function call and any other node does not.
 func LooksLikeFunction(node Expr) bool {
 	if hook, ok := node.(FunctionSyntax); ok {
 		return hook.LooksLikeFunction()
 	}
-	return false
+	_, call := node.(Composite)
+	return call
 }
 
 // Substitutable nodes replace their metadata and children while keeping their

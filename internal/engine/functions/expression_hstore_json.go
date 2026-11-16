@@ -99,7 +99,6 @@ func (e HstoreJSON) ValidateStoredProvider() error        { return e.Validate() 
 func (e HstoreJSON) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (e HstoreJSON) StrictNull() expr.Strict              { return expr.StrictAfter }
 func (e HstoreJSON) PreflightFold() expr.Preflight        { return expr.PreflightRegexNullOrEvaluate }
-func (e HstoreJSON) LooksLikeFunction() bool              { return true }
 func (e HstoreJSON) ClosureTransparent()                  {}
 func (e HstoreJSON) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction {

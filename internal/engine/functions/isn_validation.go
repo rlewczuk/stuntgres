@@ -146,7 +146,6 @@ func (n IsnValidation) PlanningFold() expr.Fold {
 }
 func (IsnValidation) StrictNull() expr.Strict { return expr.StrictAfterBare }
 func (IsnValidation) ClosureTransparent()     {}
-func (IsnValidation) LooksLikeFunction() bool { return true }
 func (n IsnValidation) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, _ bool) bool {
 	o, ok := other.(IsnValidation)
 	return ok && n.Operation == o.Operation && n.RoutineRef == o.RoutineRef && n.Count == o.Count && sameChildren(n.Children(), o.Children(), same)

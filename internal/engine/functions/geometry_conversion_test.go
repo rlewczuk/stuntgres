@@ -56,7 +56,7 @@ func TestGeometryConversionProviderLifecycle(t *testing.T) {
 	for op := sqltype.BoxCircle; op <= sqltype.PolygonPath; op++ {
 		n, c, order := conversionProviderUnit(t, op)
 		fresh, _, _ := conversionProviderUnit(t, op)
-		if n.ValidateStoredProvider() != nil || n.IntrinsicVolatility() != expr.Immutable || !n.LooksLikeFunction() {
+		if n.ValidateStoredProvider() != nil || n.IntrinsicVolatility() != expr.Immutable || !expr.LooksLikeFunction(n) {
 			t.Fatal("provider contract", op)
 		}
 		if _, err := n.Eval(c); err != nil {

@@ -177,7 +177,6 @@ func (e XMLMapping) IntrinsicVolatility() expr.Volatility {
 }
 func (XMLMapping) PreflightFold() expr.Preflight { return expr.PreflightChildren }
 func (XMLMapping) PlanningFold() expr.Fold       { return expr.FoldNever }
-func (XMLMapping) LooksLikeFunction() bool       { return true }
 func (XMLMapping) ClosureTransparent()           {}
 func (e XMLMapping) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if err := checkChildren("XMLMapping", children, e.Operation.Arity()); err != nil {

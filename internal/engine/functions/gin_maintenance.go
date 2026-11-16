@@ -130,7 +130,6 @@ func (n GinMaintenanceCall) Rebuild(info expr.Info, children []expr.Expr) (expr.
 }
 func (GinMaintenanceCall) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (GinMaintenanceCall) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
-func (GinMaintenanceCall) LooksLikeFunction() bool              { return true }
 func (GinMaintenanceCall) IntrinsicVolatility() expr.Volatility { return expr.Volatile }
 func (GinMaintenanceCall) StrictNull() expr.Strict              { return expr.StrictAfter }
 func (GinMaintenanceCall) SourceAllowed() (bool, bool)          { return true, false }

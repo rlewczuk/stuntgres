@@ -54,7 +54,6 @@ func (n StockFDWExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 func (StockFDWExpr) IntrinsicVolatility() expr.Volatility    { return expr.Volatile }
 func (StockFDWExpr) PlanningFold() expr.Fold                 { return expr.FoldNever }
 func (StockFDWExpr) PreflightFold() expr.Preflight           { return expr.PreflightKeep }
-func (StockFDWExpr) LooksLikeFunction() bool                 { return true }
 func (StockFDWExpr) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (StockFDWExpr) SourceAllowed() (bool, bool)             { return true, false }
 func (n StockFDWExpr) Children() []expr.Expr                 { return n.Args }

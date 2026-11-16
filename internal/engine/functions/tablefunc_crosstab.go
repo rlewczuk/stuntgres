@@ -158,4 +158,3 @@ func (n TablefuncCrosstab) OpenSource(ctx expr.Context) (expr.SourceCursor, erro
 func (TablefuncCrosstab) IntrinsicVolatility() expr.Volatility { return expr.Stable }
 func (TablefuncCrosstab) PlanningFold() expr.Fold              { return expr.FoldNever }
 func (TablefuncCrosstab) PreflightFold() expr.Preflight        { return expr.PreflightChildren }
-func (TablefuncCrosstab) LooksLikeFunction() bool              { return true }
