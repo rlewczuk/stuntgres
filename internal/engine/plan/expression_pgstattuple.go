@@ -37,11 +37,7 @@ func (n InstalledPgstattupleExpr) Eval(ctx expr.Context) (sqltype.Value, error) 
 	return runtime.EvalPgstattuple(n)
 }
 func (n InstalledPgstattupleExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	v, err := n.Eval(ctx)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(v), nil
+	return expr.EvaluatedSource(n.Eval(ctx))
 }
 func (n InstalledPgstattupleExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if info.RoutineReference != n.Procedure {

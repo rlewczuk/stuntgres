@@ -12,11 +12,7 @@ func (ReplicationSlot) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (ReplicationSlot) SourceAllowed() (bool, bool)             { return true, false }
 func (n ReplicationSlot) Children() []expr.Expr                 { return n.Args[:n.Arity] }
 func (n ReplicationSlot) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	v, err := n.Eval(ctx)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(v), nil
+	return expr.EvaluatedSource(n.Eval(ctx))
 }
 func (n ReplicationSlot) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(ReplicationSlot)

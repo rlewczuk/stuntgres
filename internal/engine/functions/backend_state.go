@@ -190,11 +190,7 @@ func (n BackendState) Eval(ctx expr.Context) (sqltype.Value, error) {
 	return runtime.BackendStateValue(n.Kind, id, n.Usage.Type)
 }
 func (n BackendState) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	value, err := n.Eval(ctx)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(value), nil
+	return expr.EvaluatedSource(n.Eval(ctx))
 }
 func (BackendState) IntrinsicVolatility() expr.Volatility { return expr.Stable }
 func (BackendState) PlanningFold() expr.Fold              { return expr.FoldNever }

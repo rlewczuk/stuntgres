@@ -44,11 +44,7 @@ func (n InstalledDblinkBuildSQLDeleteExpr) Eval(ctx expr.Context) (sqltype.Value
 	return runtime.EvalDblinkBuildSQLDelete(n)
 }
 func (n InstalledDblinkBuildSQLDeleteExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	value, err := n.Eval(ctx)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(value), nil
+	return expr.EvaluatedSource(n.Eval(ctx))
 }
 func (n InstalledDblinkBuildSQLDeleteExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if info.RoutineReference != n.Procedure {

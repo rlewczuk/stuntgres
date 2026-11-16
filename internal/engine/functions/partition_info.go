@@ -216,11 +216,7 @@ func openPartitionInfo(ctx expr.Context, arg expr.Expr, result *sqltype.Descript
 	return runtime.PartitionAncestors(oid, result)
 }
 func (n PartitionRoot) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	value, err := n.Eval(ctx)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(value), nil
+	return expr.EvaluatedSource(n.Eval(ctx))
 }
 func (partitionAncestors) ScalarSourceOutName() string { return "relid" }
 

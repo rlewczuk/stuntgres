@@ -99,11 +99,7 @@ func (e LtreePath) Eval(c expr.Context) (sqltype.Value, error) {
 // The shared source cursor owns only the evaluated value, never this call/frame.
 func (e LtreePath) SourceAllowed() (bool, bool) { return true, false }
 func (e LtreePath) OpenSource(c expr.Context) (expr.SourceCursor, error) {
-	value, err := e.Eval(c)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(value), nil
+	return expr.EvaluatedSource(e.Eval(c))
 }
 func (e LtreePath) ValidateStoredProvider() error        { return e.Validate() }
 func (e LtreePath) IntrinsicVolatility() expr.Volatility { return expr.Immutable }

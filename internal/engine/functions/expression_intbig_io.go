@@ -89,11 +89,7 @@ func (e IntbigIO) Eval(c expr.Context) (sqltype.Value, error) {
 }
 func (e IntbigIO) SourceAllowed() (bool, bool) { return true, false }
 func (e IntbigIO) OpenSource(c expr.Context) (expr.SourceCursor, error) {
-	value, err := e.Eval(c)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(value), nil
+	return expr.EvaluatedSource(e.Eval(c))
 }
 func (e IntbigIO) ValidateStoredProvider() error        { return e.Validate() }
 func (e IntbigIO) IntrinsicVolatility() expr.Volatility { return expr.Immutable }

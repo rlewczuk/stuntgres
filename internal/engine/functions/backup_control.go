@@ -235,9 +235,5 @@ func (n BackupControl) Eval(ctx expr.Context) (sqltype.Value, error) {
 	return sqltype.Value{}, sqlstate.New("0A000", n.Kind.Name()+" physical online backup lifecycle is unsupported in embedded mode")
 }
 func (n BackupControl) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	value, err := n.Eval(ctx)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(value), nil
+	return expr.EvaluatedSource(n.Eval(ctx))
 }

@@ -110,6 +110,15 @@ func ScalarSource(value sqltype.Value) SourceCursor {
 	return NewSourceCursor(SourceCursor{Type: value.Type(), Value: value, Advance: nextScalarSource})
 }
 
+// EvaluatedSource turns the result of one Eval into the source of a scalar
+// call placed in FROM: a single-row source of value, or err.
+func EvaluatedSource(value sqltype.Value, err error) (SourceCursor, error) {
+	if err != nil {
+		return SourceCursor{}, err
+	}
+	return ScalarSource(value), nil
+}
+
 func nextScalarSource(_ context.Context, s *SourceCursor) (sqltype.Value, bool, error) {
 	if s.Position != 0 {
 		return sqltype.Value{}, false, nil

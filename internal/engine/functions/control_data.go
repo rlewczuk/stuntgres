@@ -142,9 +142,5 @@ func (n ControlData) Eval(ctx expr.Context) (sqltype.Value, error) {
 	return sqltype.Value{}, expr.ErrorAt("0A000", n.Kind.Name()+" physical control-file access is unsupported in embedded mode", parser.Position{})
 }
 func (n ControlData) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	value, err := n.Eval(ctx)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(value), nil
+	return expr.EvaluatedSource(n.Eval(ctx))
 }

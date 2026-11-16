@@ -15,9 +15,5 @@ func (e HstoreRecord) SameSourceOccurrence(other expr.Expr) bool {
 }
 
 func (e HstoreRecord) OpenSource(c expr.Context) (expr.SourceCursor, error) {
-	value, err := e.Eval(c)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(value), nil
+	return expr.EvaluatedSource(e.Eval(c))
 }

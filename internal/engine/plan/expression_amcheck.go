@@ -43,11 +43,7 @@ func (n InstalledAmcheckExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 func (InstalledAmcheckExpr) SourceAllowed() (bool, bool) { return true, false }
 
 func (n InstalledAmcheckExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	value, err := n.Eval(ctx)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(value), nil
+	return expr.EvaluatedSource(n.Eval(ctx))
 }
 func (n InstalledAmcheckExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	call, err := n.Amcheck.Rebuild(info, children)

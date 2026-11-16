@@ -137,11 +137,7 @@ func (n relationStatistics) Render() (expr.Rendering, error) {
 func (n relationStatistics) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (n relationStatistics) SourceAllowed() (bool, bool)             { return true, false }
 func (n relationStatistics) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	v, err := n.Eval(ctx)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(v), nil
+	return expr.EvaluatedSource(n.Eval(ctx))
 }
 func (n relationStatistics) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(relationStatistics)

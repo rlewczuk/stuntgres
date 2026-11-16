@@ -94,11 +94,7 @@ func (n StatsSnapshot) Eval(ctx expr.Context) (sqltype.Value, error) {
 	return runtime.StatsSnapshotValue(n.Clear, n.Usage.Type)
 }
 func (n StatsSnapshot) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	v, err := n.Eval(ctx)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(v), nil
+	return expr.EvaluatedSource(n.Eval(ctx))
 }
 func (n StatsSnapshot) IntrinsicVolatility() expr.Volatility {
 	if n.Clear {

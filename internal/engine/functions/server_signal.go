@@ -172,9 +172,5 @@ func (n ServerSignal) Eval(ctx expr.Context) (sqltype.Value, error) {
 }
 
 func (n ServerSignal) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	value, err := n.Eval(ctx)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(value), nil
+	return expr.EvaluatedSource(n.Eval(ctx))
 }

@@ -10,11 +10,7 @@ import (
 
 func (EncodingNameCall) SourceAllowed() (bool, bool) { return true, false }
 func (n EncodingNameCall) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	value, err := n.Eval(ctx)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(value), nil
+	return expr.EvaluatedSource(n.Eval(ctx))
 }
 func (Keywords) SourceAllowed() (bool, bool) { return true, true }
 func (n Keywords) SameSourceOccurrence(other expr.Expr) bool {

@@ -44,11 +44,7 @@ func (n InstalledDblinkConnectionExpr) Eval(ctx expr.Context) (sqltype.Value, er
 	return runtime.EvalDblinkConnection(n)
 }
 func (n InstalledDblinkConnectionExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	value, err := n.Eval(ctx)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(value), nil
+	return expr.EvaluatedSource(n.Eval(ctx))
 }
 func (n InstalledDblinkConnectionExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if info.RoutineReference != n.Procedure {

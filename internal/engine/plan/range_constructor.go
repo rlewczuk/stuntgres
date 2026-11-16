@@ -200,10 +200,6 @@ func (n RangeConstructorExpr) Eval(c expr.Context) (sqltype.Value, error) {
 }
 func (RangeConstructorExpr) SourceAllowed() (bool, bool) { return true, false }
 func (n RangeConstructorExpr) OpenSource(c expr.Context) (expr.SourceCursor, error) {
-	v, err := n.Eval(c)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(v), nil
+	return expr.EvaluatedSource(n.Eval(c))
 }
 func (n RangeConstructorExpr) ScalarSourceOutName() string { return n.Procedure.Name() }

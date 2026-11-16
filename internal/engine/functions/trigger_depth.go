@@ -84,11 +84,7 @@ func (n TriggerDepth) Eval(ctx expr.Context) (sqltype.Value, error) {
 	return runtime.TriggerDepthValue(n.Usage.Type)
 }
 func (n TriggerDepth) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	value, err := n.Eval(ctx)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(value), nil
+	return expr.EvaluatedSource(n.Eval(ctx))
 }
 func (TriggerDepth) IntrinsicVolatility() expr.Volatility    { return expr.Stable }
 func (TriggerDepth) PlanningFold() expr.Fold                 { return expr.FoldNever }

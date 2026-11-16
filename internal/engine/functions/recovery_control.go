@@ -195,9 +195,5 @@ func (n RecoveryControl) Eval(ctx expr.Context) (sqltype.Value, error) {
 	return sqltype.Value{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "55000", Message: "recovery is not in progress", Hint: "Recovery control functions can only be executed during recovery."}
 }
 func (n RecoveryControl) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	value, err := n.Eval(ctx)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(value), nil
+	return expr.EvaluatedSource(n.Eval(ctx))
 }

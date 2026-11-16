@@ -110,11 +110,7 @@ func (n TriggerBuiltin) Eval(ctx expr.Context) (sqltype.Value, error) {
 	return sqltype.Value{}, sqlstate.New("XX000", "tsvector_update_trigger: not fired by trigger manager")
 }
 func (n TriggerBuiltin) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	value, err := n.Eval(ctx)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(value), nil
+	return expr.EvaluatedSource(n.Eval(ctx))
 }
 func (TriggerBuiltin) IntrinsicVolatility() expr.Volatility    { return expr.Volatile }
 func (TriggerBuiltin) PlanningFold() expr.Fold                 { return expr.FoldNever }

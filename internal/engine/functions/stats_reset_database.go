@@ -172,11 +172,7 @@ func (n StatsResetDatabase) Children() []expr.Expr {
 	return []expr.Expr{n.Argument}
 }
 func (n StatsResetDatabase) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	v, err := n.Eval(ctx)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(v), nil
+	return expr.EvaluatedSource(n.Eval(ctx))
 }
 func (n StatsResetDatabase) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(StatsResetDatabase)

@@ -51,11 +51,7 @@ type DatetimeSleep struct {
 func (DatetimeSleep) SourceAllowed() (bool, bool) { return true, false }
 
 func (x DatetimeSleep) OpenSource(c expr.Context) (expr.SourceCursor, error) {
-	value, err := x.Eval(c)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(value), nil
+	return expr.EvaluatedSource(x.Eval(c))
 }
 
 func (x DatetimeSleep) Validate(intrinsicMatch, argPresent bool) bool {

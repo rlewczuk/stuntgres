@@ -43,10 +43,5 @@ func (e ObjectAddress) Substitute(info expr.Info, children []expr.Expr) (expr.Ex
 func (e ObjectAddress) SourceAllowed() (bool, bool) { return true, false }
 
 func (e ObjectAddress) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	c := ctx
-	value, err := e.Eval(c)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(value), nil
+	return expr.EvaluatedSource(e.Eval(ctx))
 }

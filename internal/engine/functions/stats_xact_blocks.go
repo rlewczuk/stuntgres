@@ -151,11 +151,7 @@ func (n StatsXactBlocks) Eval(ctx expr.Context) (sqltype.Value, error) {
 	return runtime.StatsXactBlocksValue(n.Kind, oid, n.Usage.Type)
 }
 func (n StatsXactBlocks) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	value, err := n.Eval(ctx)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(value), nil
+	return expr.EvaluatedSource(n.Eval(ctx))
 }
 func (StatsXactBlocks) IntrinsicVolatility() expr.Volatility    { return expr.Volatile }
 func (StatsXactBlocks) PlanningFold() expr.Fold                 { return expr.FoldNever }

@@ -135,11 +135,7 @@ func (n attributeStatistics) Render() (expr.Rendering, error) {
 func (n attributeStatistics) ClosedDefault(func(expr.Expr) bool) bool { return false }
 func (n attributeStatistics) SourceAllowed() (bool, bool)             { return true, false }
 func (n attributeStatistics) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	v, err := n.Eval(ctx)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(v), nil
+	return expr.EvaluatedSource(n.Eval(ctx))
 }
 func (n attributeStatistics) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(attributeStatistics)

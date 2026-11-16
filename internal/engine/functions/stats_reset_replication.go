@@ -146,11 +146,7 @@ func (StatsResetReplication) ClosedDefault(func(expr.Expr) bool) bool { return f
 func (StatsResetReplication) SourceAllowed() (bool, bool)             { return true, false }
 func (n StatsResetReplication) Children() []expr.Expr                 { return []expr.Expr{n.Argument} }
 func (n StatsResetReplication) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	v, err := n.Eval(ctx)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(v), nil
+	return expr.EvaluatedSource(n.Eval(ctx))
 }
 func (n StatsResetReplication) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(StatsResetReplication)

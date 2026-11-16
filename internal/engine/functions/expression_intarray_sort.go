@@ -133,9 +133,5 @@ func (e IntarraySort) Render() (expr.Rendering, error) {
 }
 func (e IntarraySort) SourceAllowed() (bool, bool) { return true, false }
 func (e IntarraySort) OpenSource(c expr.Context) (expr.SourceCursor, error) {
-	value, err := e.Eval(c)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(value), nil
+	return expr.EvaluatedSource(e.Eval(c))
 }

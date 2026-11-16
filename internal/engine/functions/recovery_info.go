@@ -159,11 +159,7 @@ func (n RecoveryInfo) Eval(ctx expr.Context) (sqltype.Value, error) {
 }
 
 func (n RecoveryInfo) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	value, err := n.Eval(ctx)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(value), nil
+	return expr.EvaluatedSource(n.Eval(ctx))
 }
 
 func (WALResourceManagers) Eval(expr.Context) (sqltype.Value, error) {

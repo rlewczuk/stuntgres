@@ -39,10 +39,5 @@ func (e CatalogUserName) Substitute(info expr.Info, children []expr.Expr) (expr.
 func (e CatalogUserName) SourceAllowed() (bool, bool) { return true, false }
 
 func (e CatalogUserName) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	c := ctx
-	value, err := e.Eval(c)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(value), nil
+	return expr.EvaluatedSource(e.Eval(ctx))
 }

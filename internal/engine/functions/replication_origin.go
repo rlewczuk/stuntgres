@@ -196,9 +196,5 @@ func (n ReplicationOrigin) Eval(ctx expr.Context) (sqltype.Value, error) {
 	return runtime.ReplicationOrigin(n.Kind, values, n.Usage.Type)
 }
 func (n ReplicationOrigin) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	value, err := n.Eval(ctx)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(value), nil
+	return expr.EvaluatedSource(n.Eval(ctx))
 }

@@ -44,11 +44,7 @@ func (n InsertUsernameExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	return runtime.EvalInsertUsername(n)
 }
 func (n InsertUsernameExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	v, err := n.Eval(ctx)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(v), nil
+	return expr.EvaluatedSource(n.Eval(ctx))
 }
 func (InsertUsernameExpr) IntrinsicVolatility() expr.Volatility    { return expr.Volatile }
 func (InsertUsernameExpr) PlanningFold() expr.Fold                 { return expr.FoldNever }

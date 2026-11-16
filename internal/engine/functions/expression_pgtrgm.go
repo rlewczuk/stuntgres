@@ -238,11 +238,7 @@ func (e PgTrgm) Eval(c expr.Context) (sqltype.Value, error) {
 // The invocation-private cursor owns only the evaluated datum, never the recipe.
 func (e PgTrgm) SourceAllowed() (bool, bool) { return true, false }
 func (e PgTrgm) OpenSource(c expr.Context) (expr.SourceCursor, error) {
-	value, err := e.Eval(c)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(value), nil
+	return expr.EvaluatedSource(e.Eval(c))
 }
 
 func (e PgTrgm) ValidateStoredProvider() error { return e.Validate() }

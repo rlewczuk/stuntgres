@@ -57,11 +57,7 @@ func (n InstalledPgStatStatementsResetExpr) Eval(ctx expr.Context) (sqltype.Valu
 	return runtime.EvalPgStatStatementsReset(n)
 }
 func (n InstalledPgStatStatementsResetExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	value, err := n.Eval(ctx)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(value), nil
+	return expr.EvaluatedSource(n.Eval(ctx))
 }
 func (n InstalledPgStatStatementsResetExpr) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(InstalledPgStatStatementsResetExpr)

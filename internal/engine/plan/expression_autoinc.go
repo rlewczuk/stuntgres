@@ -46,11 +46,7 @@ func (n InstalledAutoincExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	return runtime.EvalInstalledAutoinc(n)
 }
 func (n InstalledAutoincExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	v, err := n.Eval(ctx)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(v), nil
+	return expr.EvaluatedSource(n.Eval(ctx))
 }
 func (n InstalledAutoincExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	value, err := n.TriggerBuiltin.Rebuild(info, children)

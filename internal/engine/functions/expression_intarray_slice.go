@@ -133,9 +133,5 @@ func (e IntarraySlice) Render() (expr.Rendering, error) {
 }
 func (e IntarraySlice) SourceAllowed() (bool, bool) { return true, false }
 func (e IntarraySlice) OpenSource(c expr.Context) (expr.SourceCursor, error) {
-	value, err := e.Eval(c)
-	if err != nil {
-		return expr.SourceCursor{}, err
-	}
-	return expr.ScalarSource(value), nil
+	return expr.EvaluatedSource(e.Eval(c))
 }
