@@ -30,10 +30,10 @@ Store the selected recipe, not merely source/result endpoints. Conversions,
 written/formal operand order, source occurrences, collation/type generations,
 provider identity and analyzed dependencies survive pruning and remapping.
 Expression protocol substitution must not reselect a provider or invent new
-source association. Installed wrappers authenticate genuine sealed declarations,
+source association. Installed wrappers authenticate sealed declarations,
 not current spelling or extension membership alone.
 
-Historical recipe remapping preserves genuine original declarations/manifests;
+Historical recipe remapping preserves original declarations/manifests;
 current-compatible reownership requires independently validated destination
 identity. Names, OIDs and structural payload equality are insufficient. TEMP
 retention follows actual destination ownership, not imported source resources.

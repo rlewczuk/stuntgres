@@ -58,6 +58,6 @@ or commit protocol themselves.
 ## Testing
 
 Pure journal/settings/protocol/lifecycle helpers are tested here. Core tests cover
-real admitted owner transitions, callbacks and the publish step. Use genuine immutable
+real admitted owner transitions, callbacks and the publish step. Use immutable
 roots and deterministic joined lifecycle controls; public SQL belongs to reference
 packages under [docs/TESTING.md](../../../docs/TESTING.md).

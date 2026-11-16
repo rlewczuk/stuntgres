@@ -11,7 +11,7 @@ ordered option transforms; row-identity membership; modification and participant
 state; DDL/import decisions; logical dump prerequisites. Public optional scan,
 planning, rowmark, sampling and explain records live in `catalog`.
 
-Metadata selection and handler invocation are distinct. The selected genuine
+Metadata selection and handler invocation are distinct. The selected
 procedure/ref authorizes only its declared capability. Actual provider demand
 borrows current live host authority; it is not initialized by Prepare or an
 undemanded capture. Names and handler metadata alone grant no invocation.

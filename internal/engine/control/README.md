@@ -25,7 +25,7 @@ Output ordering and canonical SQL bytes are compatibility contracts.
 ### Ordering and replay rules
 
 Dependencies order declarations, memberships, data and completion events rather
-than relying on allocator order. Logical identities and genuine installed-provider
+than relying on allocator order. Logical identities and installed-provider
 requirements travel in scripts; source handles, callbacks, physical resources and
 transaction/session state do not.
 

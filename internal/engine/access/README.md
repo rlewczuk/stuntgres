@@ -24,7 +24,7 @@ the engine and adds no mutex or engine callback.
   frontiers. It is pointer-stable and never copied; the engine mutex protects
   every field and `Locked` mutation. Accepted reservations survive merge and
   rollback leaves nonreusable gaps; speculative reads/candidates reserve nothing.
-- **Replacement helpers** map principals and ACL values into genuine destination
+- **Replacement helpers** map principals and ACL values into destination
   authority. Private Restore captures omit persisted defaults: those remain
   destination cluster state.
 - **Ownership, namespace and dependency helpers** provide shared decisions for

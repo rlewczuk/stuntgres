@@ -31,10 +31,10 @@ versions and end roots.
   facts. Same RowID or equal payloads do not prove successor ownership.
 - Snapshot/export advertisements and tuple-retention horizons have explicit
   lifetime distinct from XID allocation and display. Maintenance never retires
-  versions needed by genuine retained readers or active/prepared owners.
+  versions needed by retained readers or active/prepared owners.
 - SSI records real read/write evidence; safe read-only snapshots wait through
   core's unlocked completion path and install only the accepted coherent pair.
-  Imported snapshot/SSI evidence retains genuine source lineage and does not
+  Imported snapshot/SSI evidence retains source lineage and does not
   weaken local catalog, owner or publication checks.
 
 ## What stays in the engine

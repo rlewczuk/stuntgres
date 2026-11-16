@@ -33,7 +33,7 @@ assertions protect the seams. Pre-stage decisions receive a host without a stage
 `extension` owns records, providers, staging decisions and immutable installation
 identity. The executor owns readiness, operation context, stage cleanup and
 unlocked provider/runtime validation. Script consumers bind through the same
-unpublished stage; accepted definitions retain genuine provider/dependency
+unpublished stage; accepted definitions retain provider/dependency
 provenance. Membership/name changes do not synthesize executable capability.
 Physical initialization belongs to the current session owner and is not rolled
 back by pretending to reverse a catalog descriptor edit.
@@ -41,7 +41,7 @@ back by pretending to reverse a catalog descriptor edit.
 ## Testing
 
 External `schemacmds_test` tests use composed engines and `enginetest` fixtures.
-Use genuine staged provider installations and admitted runtime contexts.
+Use staged provider installations and admitted runtime contexts.
 Test-only accessors stay beside their owner; public SQL lives in reference
 schema, extension, routine and type packages under
 [docs/TESTING.md](../../../docs/TESTING.md).

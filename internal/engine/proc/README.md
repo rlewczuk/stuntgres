@@ -29,7 +29,7 @@ assignment and transaction capabilities. Lexical slots and RECORD shapes belong
 to the current activation.
 
 Control transfers use non-error flow. Exception marks and source diagnostics
-retain genuine command/checkpoint ownership; success releases marks and errors
+retain command/checkpoint ownership; success releases marks and errors
 restore/format through the ordinary owner. Static/dynamic SQL uses the admitted
 statement and restores lexical query/parameter/snapshot state on every exit.
 Sequential assignment and captured row/cardinality semantics stay explicit in

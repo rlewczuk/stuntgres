@@ -1,6 +1,6 @@
 # internal/engine/remote
 
-Host-supplied external SQL connections for genuine physical sessions. It imports
+Host-supplied external SQL connections for physical sessions. It imports
 lower catalog/execution/session contracts, never core, the driver or a network
 library. Public standard-value records live in catalog; gateways own registration
 and current FDW/caller authority.

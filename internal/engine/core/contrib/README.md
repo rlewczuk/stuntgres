@@ -11,14 +11,14 @@ interfaces in `functions` and the installed plan wrappers' declared validation
 interfaces; `contribHost` implements executor-owned evaluators in
 `exec.ContribRuntime`. Both enter these runtime bodies through the supplied
 statement host.
-Declaration validators authenticate current owner, epoch, genuine provider,
+Declaration validators authenticate current owner, epoch, provider,
 formal/result generations and routine authority at the defined demand boundary.
 Public names and extension membership alone never select executable capability.
 Captured metadata does not retain an invocation or provider handle.
 
 Logical models consume actual immutable captured roots and return detached owned
 values. They do not claim physical PostgreSQL pages, WAL or OS activity. Nested
-SQL uses `exec.NestedSQL` within the caller's genuine admitted operation.
+SQL uses `exec.NestedSQL` within the caller's admitted operation.
 
 ## Host and authority
 

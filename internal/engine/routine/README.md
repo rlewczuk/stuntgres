@@ -21,7 +21,7 @@ and invalidation rules.
 
 - Immutable builtin/operator declaration lookup and fresh seed constructors.
 - One catalog-aware index-support binding path using actual method/class/family
-  identities and genuine selected routine signatures.
+  identities and selected routine signatures.
 - Routine/operator/cast/aggregate candidate decisions and shared utility selection.
 - Declaration normalization, input/default/result compatibility and metadata-safe
   presentation. Display/source facts are not executable capabilities.

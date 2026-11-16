@@ -55,7 +55,7 @@ nullable metadata and exact endpoint identities rather than reparsing SQL.
 ## Testing
 
 Pure registry/projection helpers are tested here without an engine. Producer
-fixtures requiring genuine seeded catalog/type/role authority live in
+fixtures requiring seeded catalog/type/role authority live in
 `enginetests` and core. Assert owned rows and rejection of stale/foreign sources
 separately from public SQL, which belongs to reference packages under
 [docs/TESTING.md](../../../docs/TESTING.md).

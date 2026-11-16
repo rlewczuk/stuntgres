@@ -12,7 +12,7 @@ the publish step; this package never imports core or the root.
 - Openers, nested/CTE row owners, stored-view producers and cursor-motion helpers
   retain exact source/frame membership and release resources at their own exits.
 - Expression preflight builds private typed plans/folds before execution. Accepted
-  artifacts carry genuine source/occurrence provenance; a supplied expression
+  artifacts carry source/occurrence provenance; a supplied expression
   cannot mint DEFAULT or fold authority.
 - Routine frames/arguments and row-policy programs are invocation-owned. Selected
   routine identity and defining manifests are distinct from current admission.

@@ -192,7 +192,7 @@ local roots install in one callback-free region. Allocation frontiers commit onl
 with successful installation. Replacement performs unlocked fallible repair,
 then checks the original destination predecessors before publishing; it never
 silently adopts a newer destination. Destination TEMP and physical resources
-remain with their genuine retention owners.
+remain with their retention owners.
 
 ## Function runtimes
 
@@ -223,7 +223,7 @@ Use [`enginetest`](../enginetest/README.md) for common admitted fixtures.
 Tests are external except pure units and area-owned `export_<area>_test.go`
 accessors. Keep test-only accessors with their declaring owner; family tests
 assert through exported APIs rather than core-private accessors. Composed tests
-retain genuine accepted artifacts to check identity/backing and rejected
+retain accepted artifacts to check identity/backing and rejected
 publish steps independently of SQL result equality.
 
 Fixtures acquire actual statement `Gate` admission before relation waits or

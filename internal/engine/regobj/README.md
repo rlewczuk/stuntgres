@@ -9,7 +9,7 @@ stored definitions, never imports core, and owns no engine state or mutex.
 
 Captured resolvers consume exact catalog/role/definition/path inputs. Shared
 spellings and literal renderers preserve canonical SQL, quoting and selected
-identity; stored-value walkers/remappers authenticate genuine destination types
+identity; stored-value walkers/remappers authenticate destination types
 and principals. Inquiries project actual descriptors rather than infer identity
 from presentation text or same-number objects.
 
@@ -38,7 +38,7 @@ cells, lock windows, replacement staging and atomic publication.
 
 ## Testing
 
-Pure resolver/literal/remap units use small genuine catalog captures. Engine
+Pure resolver/literal/remap units use small catalog captures. Engine
 fixtures test live capture, prepared generation and replacement ownership;
 public SQL remains in reference packages under
 [docs/TESTING.md](../../../docs/TESTING.md).

@@ -25,7 +25,7 @@ and tablecmds own those orchestration windows.
 Relationship candidates retain complete lexical endpoints, original descriptors
 and exact current-stage topology. Names and numeric constraint equality do not
 establish ancestry; column/constraint origins retain immediate-parent identity.
-Inherited recipe remap preserves its genuine defining provider/dependencies and
+Inherited recipe remap preserves its defining provider/dependencies and
 original source occurrence instead of recapturing them as fresh authority.
 
 ## Invariants
@@ -37,7 +37,7 @@ original source occurrence instead of recapturing them as fresh authority.
   row validation keep their specified order; no publish step occurs until all
   required work validates. Failure preserves identities, rows and roots.
 - Stable physical attributes are not dense projection slots. Layout evolution
-  retains surviving IDs and genuine storage/index generation provenance.
+  retains surviving IDs and storage/index generation provenance.
 - Prepared DROP captures immutable admitted closure and replays ordinary semantic
   retirement/effects; it does not grant authority from names or bypass dependency
   revalidation.
@@ -55,7 +55,7 @@ transaction completion and the atomic publish step.
 
 ## Testing
 
-Pure decisions use fake hosts or small genuine catalog fixtures. Engine tests
+Pure decisions use fake hosts or small catalog fixtures. Engine tests
 live in tablecmds/core and their owner fixtures. Public SQL belongs to reference
 table/inheritance/maintenance packages under
 [docs/TESTING.md](../../../docs/TESTING.md).

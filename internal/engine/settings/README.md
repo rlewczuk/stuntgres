@@ -41,7 +41,7 @@ current read/write authority belong to core/session. The session action stack
 owns LOCAL/SAVE/default/reset/savepoint semantics and physical initialization.
 Parameter ACLs use the same immutable registry for canonical names, not a second
 setting/permission store. Routine environments restore effective values on every
-exit while preserving genuine physical-session initialization.
+exit while preserving physical-session initialization.
 
 ## Testing
 

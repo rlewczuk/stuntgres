@@ -9,7 +9,7 @@ function facilities, never core, the binder or a statement scope.
 `Node`/`Query` and query records retain analyzed source/frame occurrences,
 projections, grouping, windows, CTEs and dependencies. Expression nodes preserve
 selected types, conversions, routines and lexical children. Installed wrappers
-retain genuine procedure/ref authority around leaf kernels, not mutable spelling.
+retain procedure/ref authority around leaf kernels, not mutable spelling.
 
 Shared walkers and copy-on-change mappers preserve analyzed metadata independently
 of execution pruning. Group/occurrence equality, structural NULL, volatility,

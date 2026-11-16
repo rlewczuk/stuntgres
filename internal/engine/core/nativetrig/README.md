@@ -29,6 +29,6 @@ core-owned on every exit.
 
 ## Testing
 
-Pure body helper units live here. Composed core tests exercise genuine frames,
+Pure body helper units live here. Composed core tests exercise frames,
 provider identity, atomic invocation and cleanup. Public trigger SQL belongs to
 reference packages under [docs/TESTING.md](../../../../docs/TESTING.md).

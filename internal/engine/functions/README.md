@@ -18,7 +18,7 @@ and `NamedCall` are effect-free selection hooks: losing candidates never bind,
 infer parameters, coerce values, capture dependencies or evaluate. Resolution
 failure/ambiguity does not retry through a builtin fallback.
 
-Installed discovery uses the genuine selected declaration and provider family.
+Installed discovery uses the selected declaration and provider family.
 Public names and executable symbols are not invocation authority or aliases.
 Syntax/operator-only paths call exported bind/finish/select helpers directly.
 

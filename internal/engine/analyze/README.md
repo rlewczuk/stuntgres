@@ -22,7 +22,7 @@ the engine. Core constructs its hosts and owns runtime publication.
 - **`Expected`** carries the fixed held-description signature and lifetime checks.
 - **Lookup and privilege walkers** share resolution and semantic demand across
   ordinary queries and stored consumers.
-- **Default preparation** retains the genuine source-bound typed recipe, original
+- **Default preparation** retains the source-bound typed recipe, original
   consumer and occurrence. Evaluation installs that origin only for the selected
   artifact; it cannot replace current write, body or constraint authority.
 - **Statement jumbling** projects typed discriminators and selected fields before
@@ -57,7 +57,7 @@ attachment. Declared inputs rank candidates; concrete invocation targets govern
 coercion. Failure or ambiguity never falls back to a different provider.
 
 Catalog-aware coercion retains selected conversion identity and full Usage.
-Installed callable spelling is discovery/presentation only: genuine declaration,
+Installed callable spelling is discovery/presentation only: declaration,
 provider and current authority authorize execution. Neither names nor mutable
 extension membership synthesize capability.
 

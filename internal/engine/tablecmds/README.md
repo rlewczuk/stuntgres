@@ -21,7 +21,7 @@ identity, storage, namespace and role authority.
 
 ALTER processes ordered metadata phases and then detached physical demand over
 accepted candidates. Private descriptor/row/index changes share the real stage
-and journal. Reusing produced keys, transporting type generations and genuine
+and journal. Reusing produced keys, transporting type generations and
 rebuild intent are distinct; no later metadata edit silently reevaluates prior
 private writes or waives predecessor checks.
 
@@ -51,6 +51,6 @@ Families build the host they own; pre-stage decisions do not borrow a stale stag
 ## Testing
 
 External `tablecmds_test` tests use composed engines and `enginetest` fixtures.
-Test-only accessors expose genuine stage/owner boundaries, not alternative
+Test-only accessors expose stage/owner boundaries, not alternative
 executors. Public table, inheritance and maintenance SQL belongs to reference
 packages under [docs/TESTING.md](../../../docs/TESTING.md).

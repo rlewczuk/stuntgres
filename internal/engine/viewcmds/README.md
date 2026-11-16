@@ -20,7 +20,7 @@ through interleaved binding and unlocked admission.
 `RefreshMaterializedAndUnlock` enters with Engine.Mu held and the view admitted,
 and releases it on return. Rows execute as the view owner, not the caller.
 Source capture, destination storage and index roots retain exact generation and
-incarnation fences. Concurrent reconciliation reuses genuine eligible keys and
+incarnation fences. Concurrent reconciliation reuses eligible keys and
 compatible lineage; ordinary refresh owns a destructive successor.
 
 Native snapshot/clone import runs on the authenticated isolated stage. Actual

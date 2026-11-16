@@ -26,14 +26,14 @@ Structural metadata is independent of a viewer's current DML privileges.
   handoff and automatic write lowering retain distinct ownership; namespace,
   owner or spelling does not grant an exemption.
 - Rewrite ordering, recursion/event ancestry, command bounds and RETURNING
-  ownership are explicit. Actions execute under the genuine rule owner and
+  ownership are explicit. Actions execute under the rule owner and
   restore caller authority for residual work.
 - Stored call lifetime belongs to its original definition/presentation slot;
   NEW substitution never manufactures a new defining manifest or invocation grant.
 - Trigger synchronization preserves exact Parent/OID lineage and rejects
   descendant collisions before publication. It uses the canonical stage path,
   not a second trigger registry or catalog sweep for unrelated publications.
-- Concurrent refresh checks genuine eligible key coverage, duplicates and source
+- Concurrent refresh checks eligible key coverage, duplicates and source
   lineage. Snapshot import admits only emitted bounded typed shapes and authentic
   providers under isolated-import authority, never arbitrary privileged SQL.
 - Diagnostics, first-error order and canonical serialization are contracts.

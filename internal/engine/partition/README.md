@@ -30,14 +30,14 @@ Pruning never relaxes query locks, source authority or tuple visibility.
 ## Invariants
 
 - Virtual roots/intermediates own descriptors, not physical heaps. Native and
-  foreign leaves retain their genuine independent storage/handler authority.
+  foreign leaves retain their independent storage/handler authority.
 - Routing is deterministic for typed keys and reuses command scratch rather than
   allocating per row. Row generation and write movement retain DML's order.
 - Stable attributes, partition membership and constraint origins retain exact
   immediate-parent provenance, not same-name/global-OID inference.
 - Lock orchestration captures original identities, waits unlocked in the prescribed
   parent/candidate/default/descendant order, then rechecks authority before effects.
-- Adoption preserves genuine provider/backing identities and complete coverage;
+- Adoption preserves provider/backing identities and complete coverage;
   unsupported or unproven constraints cannot waive row validation.
 - Dump ordering and serializer bytes are deterministic; replay parsers stay with
   their emitters and confer no authority on ordinary SQL.

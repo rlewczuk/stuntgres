@@ -31,7 +31,7 @@ captured values and accepted versions, not a live mutable engine root.
 Wait/exclusion registries are runtime-owned. Journal, stage and scope slots carry
 private roots, constraint modes/events and savepoint snapshots. Their owners
 recover slots through checked helpers; mutable slot state clones before writes.
-PREPARE transfers the same genuine roots/events rather than replaying them.
+PREPARE transfers the same roots/events rather than replaying them.
 
 ## Invariants
 
@@ -40,19 +40,19 @@ PREPARE transfers the same genuine roots/events rather than replaying them.
   Failed batches, waits, builds or the publish step preserve predecessors.
 - Class identity requires actual catalog method/family/member authority, not a
   physical method enum or structural equality. Installed support routines retain
-  their genuine declaration and current validation.
+  their declaration and current validation.
 - Membership, positions and dirty probes refer to exact RowID/VersionID and
   storage provenance. Equal payloads or row numbers do not establish ancestry.
-- Definition changes, metadata-only transport, produced-key reuse and genuine
+- Definition changes, metadata-only transport, produced-key reuse and
   rebuild intent are separate. Transport never silently reevaluates prior writes
   or erases construction history/debt.
 - Constraint events record actual potential conflicts; transient modes/events
   are transaction state, never serialized catalog defaults.
 - Partitioned roots own metadata; physical leaf providers enforce entries.
-  Coverage/adoption preserves genuine constraint/backing identity.
+  Coverage/adoption preserves constraint/backing identity.
 - Summary/bitmap candidates are conservative and require ordinary SQL recheck.
   Unsupported optimization evidence falls back rather than proving absence.
-- Independent remint assigns destination identities from genuine captured tuples;
+- Independent remint assigns destination identities from captured tuples;
   source allocation order and equal values are not replacement authority.
 
 ## What stays in the engine

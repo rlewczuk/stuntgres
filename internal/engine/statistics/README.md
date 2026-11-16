@@ -17,7 +17,7 @@ PREPARE transfers unresolved work rather than publishing or replaying it at the
 preparing session's exit. Ordinary read/maintenance events retain distinct
 nontransactional ownership and do not become tuple ledger effects.
 
-Only genuine idle outside-transaction boundaries flush settled pending batches.
+Only idle outside-transaction boundaries flush settled pending batches.
 Publication is throttled per writer; reset/generation and late-entry retirement
 fences remain independent of retry eligibility. Core owns lifecycle callbacks,
 nonblocking admission and cancel/join of deferred flush work outside locks.
@@ -35,7 +35,7 @@ or prove that a recycled numeric session/PID is the same physical owner.
 
 Native technical metrics model explicit logical events, not PostgreSQL physical
 pages, WAL, workers or OS activity. Runtime collectors own what happened;
-producers project detached facts and preserve genuine absence without guessing.
+producers project detached facts and preserve absence without guessing.
 
 `Statements` is a separate bounded cluster accumulator with a leaf mutex. Active
 scalar admissions, planning/execution phases, representative text and reset/

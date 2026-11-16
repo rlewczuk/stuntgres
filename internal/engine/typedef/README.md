@@ -16,7 +16,7 @@ Input/output and executable provider capability remain independently authenticat
 Logical type identity, immutable executable definition and analysis stamp are
 separate. Pure identity edits preserve logical values and eligible stamps;
 semantic mutations invalidate through their owning generation rules. Surviving
-companions and concrete members retain genuine exact-generation authority.
+companions and concrete members retain exact-generation authority.
 Removal/recreation never retargets old values by same name or numeric OID.
 
 ## The stage host

@@ -5,7 +5,7 @@ This leaf owns no catalog, binder, session, transaction or mutable name fallback
 
 `New` validates shape without calling application code and copies declaration
 slices. Program/runtime/conversion tokens are immutable. Program declarations use
-logical types; catalog owners resolve genuine directional conversions from SQL
+logical types; catalog owners resolve directional conversions from SQL
 associations or registered language defaults.
 
 `Program.Invoke` checks runtime/type/direction for captured tokens. Its caller

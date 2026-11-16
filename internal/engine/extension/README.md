@@ -1,7 +1,7 @@
 # internal/engine/extension
 
 Installed-extension providers, control data, registration, staging and identity
-remapping below the engine. Providers describe genuine released declarations;
+remapping below the engine. Providers describe released declarations;
 core and statement families own execution and publication.
 
 ## Imports
@@ -14,7 +14,7 @@ core or the root. It adds no engine state or mutex.
 - Immutable providers implement control/version metadata and catalog validation.
   `Control` and `Versions` return detached copies.
 - Registration owns provider identity and version/update paths. Every installed
-  member retains its genuine implementation pointer and sealed declaration.
+  member retains its implementation pointer and sealed declaration.
   The stock table (`Stock`) is the only list of stock extensions; the engine registers its rows in order.
 - `Stage`, installer actions and create/update/drop decisions build one private
   catalog candidate through the supplied Host. Complete preflight precedes effects.
@@ -30,7 +30,7 @@ core or the root. It adds no engine state or mutex.
   or alternate extension lifecycle.
 - Locked stage/import/update decisions run under caller-owned `Engine.Mu` and
   never reacquire it. Final provider validation runs outside that mutex.
-- Genuine provider pointer, family/signature and companion-type validation remain
+- Provider pointer, family/signature and companion-type validation remain
   required through copies, rename, detach and remapping. Names never repair a
   missing capability or create callable members.
 - Speculative work reserves no identity. Accepted member ordering and diagnostic
@@ -48,6 +48,6 @@ execute application workload while metadata locks are held.
 ## Testing
 
 Pure registration/provider/staging units live here; engine-seeded provider tests
-live in `enginetests` and composed family/core tests. Use genuine installations
+live in `enginetests` and composed family/core tests. Use installations
 and descriptors for identity/remap fixtures. Public SQL belongs to reference
 extension packages under [docs/TESTING.md](../../../docs/TESTING.md).

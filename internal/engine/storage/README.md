@@ -35,11 +35,11 @@ visibility/private-overlay capture and authorization before unlocked computation
   same-row siblings never establish physical successor ancestry.
 - Actual rewrite, preserving codec transport, concurrent compatible lineage and
   destructive replacement carry separate provenance. A copy cannot infer or
-  refresh an earlier maintenance predecessor. The final publish step fences genuine
+  refresh an earlier maintenance predecessor. The final publish step fences
   observations against their original storage owner.
 - Sequence generators are nontransactional and distinct from catalog options and
   per-session sequence memories. Definition rollback is not counter undo.
-- Maintenance copies retain genuine tuple publisher/provenance and survivor
+- Maintenance copies retain tuple publisher/provenance and survivor
   payloads. Imported estimates and collected typed metadata are independent of
   physical heap identity, allocator frontiers and visibility.
 

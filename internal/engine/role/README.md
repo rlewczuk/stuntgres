@@ -16,7 +16,7 @@ the same dependency and principal authority as ordinary DDL.
 
 - Authority is a per-call captured `access.View` plus its Environment, never a
   cached grant or engine callback. Principal references, not names, establish
-  identity; settings/default scopes use genuine database incarnations.
+  identity; settings/default scopes use database incarnations.
 - Admission and target preflight precede waiting/effects; original descriptors,
   role roots and diagnostic order are retained through final validation.
 - The package has no mutex, stage lifetime or publish authority. Host methods

@@ -31,7 +31,7 @@ and the standard library.
   exact child syntax and admitted target, without an executable UNKNOWN value.
   Direct inputs need no chain allocation; identity retag preserves backing.
 - **`InputCaster`**: optional logical input-cast capture on one existing executable
-  coercion. Genuine source/target/syntax remain separate from ordered outer
+  coercion. Source/target/syntax remain separate from ordered outer
   transparent steps; no no-op creates another IO operation or runtime authority.
 - **`RoutineReference`/`RoutineRecipeReference`**: opaque identity tokens for
   the selected routine and the stored recipe a grafted node came from; they

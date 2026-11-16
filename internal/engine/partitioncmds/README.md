@@ -26,7 +26,7 @@ transactional teardown and canonical virtual-completion/snapshot waits. Readers
 derive effective pending topology without mutating canonical catalog membership.
 
 Restore hooks run only on the authenticated isolated import. Lifecycle captures
-retain genuine destination references, owners, revisions and completed effects;
+retain destination references, owners, revisions and completed effects;
 reserved names alone grant no teardown or ownership authority. Repairs reuse
 ordinary dependency-aware execution and final catalog validation. Failure and
 run disposal retire transient statement leases.

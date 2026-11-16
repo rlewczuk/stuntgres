@@ -19,7 +19,7 @@ current engine host rather than a retained permission or source name.
 
 Generators retain monotonic reservation/tail ownership. Rollback of a definition
 or savepoint does not invent counter undo, while failed private publication
-cannot install a replacement generator. Copies/remint use genuine source and
+cannot install a replacement generator. Copies/remint use source and
 destination authority, not equal OIDs or value tails.
 
 ## Prepared sequence literals

@@ -14,7 +14,7 @@ not a production runtime dependency.
   Operation helpers return cleanup that releases the operation and ends its
   session; callers own cleanup for error-returning startup helpers.
 - Public startup and private Restore startup are distinct fixtures with real
-  ownership. Detached catalog fixtures use genuine admitted source transactions;
+  ownership. Detached catalog fixtures use admitted source transactions;
   publishing a stage and completing that source owner are separate steps.
 
 ## Helpers
@@ -25,7 +25,7 @@ helpers. Prepared-fold and catalog-stage helpers retain actual accepted artifact
 for ownership assertions. Consult their declarations for signatures instead of
 copying package-specific fixtures here.
 
-Captured query helpers retain their genuine statement owner through release,
+Captured query helpers retain their statement owner through release,
 installing the description's authorization and dependency manifest before source
 capture. Async helpers cancel and join workers on cleanup. Neither an empty
 fabricated authority nor SQL result equality substitutes for owner/backing checks.
