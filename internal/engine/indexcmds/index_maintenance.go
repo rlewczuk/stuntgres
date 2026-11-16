@@ -59,8 +59,7 @@ func ExecuteIndexMaintenance(e *core.Engine, scope *core.StatementScope, stmt pa
 	if s, ok := stmt.(*parser.AlterIndex); ok && s.Action == parser.AlterIndexActionRename {
 		return tablecmds.RenameRelationAndUnlock(e, scope, scope.Op, auth, s.Name, "", s.Target.Text, s.IfExists, false, false, false, count)
 	}
-	stage := e.BeginCatalogStage(auth.Catalog)
-	stage.AuthorizeLocked(auth, scope.Op.Session)
+	stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
 	stage.Indexes().Output = scope.Output
 	if _, drop := stmt.(*parser.DropIndex); drop {
 		path, err := core.ReferencePath(auth)
@@ -116,11 +115,7 @@ func ExecuteIndexMaintenance(e *core.Engine, scope *core.StatementScope, stmt pa
 			return core.Result{}, err
 		}
 	}
-	prepared, err := e.ValidateCatalogStage(scope.Op.Context(), stage)
-	if err != nil {
-		return core.Result{}, err
-	}
-	_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublishToken{Epoch: auth.Catalog.Epoch()})
+	err = e.ValidateAndPublishCatalogStage(scope, stage, auth.Catalog.Epoch())
 	if err != nil {
 		return core.Result{}, err
 	}

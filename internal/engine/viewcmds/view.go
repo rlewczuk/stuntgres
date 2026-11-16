@@ -87,10 +87,7 @@ func ExecuteCreateView(e *core.Engine, scope *core.StatementScope, createView *p
 	if err := acquireViewDefinitionReferences(scope, b); err != nil {
 		return core.Result{}, err
 	}
-	if scope.ReplacementRead {
-		e.ReplacementMu.RUnlock()
-		scope.ReplacementRead = false
-	}
+	scope.ReleaseReplacementRead()
 	prepared, err := e.ValidateCatalogStage(op.Context(), stage)
 	if err != nil {
 		e.DiscardCatalogStage(stage)

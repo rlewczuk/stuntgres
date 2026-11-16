@@ -47,10 +47,7 @@ func ExecuteAlterView(e *core.Engine, scope *core.StatementScope, s *parser.Alte
 	if err = view.AlterViewAuthority(auth.View, auth, ref, s); err != nil {
 		return fail(err)
 	}
-	if scope.ReplacementRead {
-		e.ReplacementMu.RUnlock()
-		scope.ReplacementRead = false
-	}
+	scope.ReleaseReplacementRead()
 	switch s.Action {
 	case parser.AlterViewActionRename, parser.AlterViewActionColumn:
 		return tablecmds.RenameRelationAndUnlock(e, scope, scope.Op, auth, s.Name, s.Column.Text, s.Target.Text, s.IfExists, s.Action == parser.AlterViewActionColumn, s.Materialized && s.Action == parser.AlterViewActionColumn, false, count)
@@ -61,16 +58,12 @@ func ExecuteAlterView(e *core.Engine, scope *core.StatementScope, s *parser.Alte
 	if err != nil {
 		return fail(err)
 	}
-	stage := e.BeginCatalogStage(auth.Catalog)
-	stage.AuthorizeLocked(auth, scope.Op.Session)
+	stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
 	if extension != nil {
 		stage.QuerySources = []catalog.Descriptor{extension}
 	}
 	e.Mu.Unlock()
-	if scope.ReplacementRead {
-		e.ReplacementMu.RUnlock()
-		scope.ReplacementRead = false
-	}
+	scope.ReleaseReplacementRead()
 	defer e.DiscardCatalogStage(stage)
 	if next != nil {
 		err = stage.Replace(next)
@@ -79,11 +72,7 @@ func ExecuteAlterView(e *core.Engine, scope *core.StatementScope, s *parser.Alte
 		}
 	}
 	if err == nil {
-		var prepared *core.ValidatedCatalogPublish
-		prepared, err = e.ValidateCatalogStage(scope.Op.Context(), stage)
-		if err == nil {
-			_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublishToken{Epoch: ref.Epoch})
-		}
+		err = e.ValidateAndPublishCatalogStage(scope, stage, ref.Epoch)
 	}
 	if err == nil {
 		tag := "ALTER VIEW"
@@ -126,20 +115,14 @@ func ExecuteDropView(e *core.Engine, scope *core.StatementScope, s *parser.DropV
 	for _, ref := range refs {
 		request, err := e.Locks.StartAcquire(scope.Op.Context(), scope.LockTicket, lock.Resource{ObjectRef: ref}, lock.AccessExclusive, policy)
 		if request != nil {
-			if scope.ReplacementRead {
-				e.ReplacementMu.RUnlock()
-				scope.ReplacementRead = false
-			}
+			scope.ReleaseReplacementRead()
 			err = request.Wait()
 		}
 		if err != nil {
 			return core.Result{}, err
 		}
 	}
-	if scope.ReplacementRead {
-		e.ReplacementMu.RUnlock()
-		scope.ReplacementRead = false
-	}
+	scope.ReleaseReplacementRead()
 	e.Mu.Lock()
 	auth, err = e.StatementAuthorizationLocked(scope.Op, s)
 	if err != nil {
@@ -154,8 +137,7 @@ func ExecuteDropView(e *core.Engine, scope *core.StatementScope, s *parser.DropV
 		e.Mu.Unlock()
 		return core.Result{}, err
 	}
-	stage := e.BeginCatalogStage(auth.Catalog)
-	stage.AuthorizeLocked(auth, scope.Op.Session)
+	stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
 	stage.Drop.DependencyPath, err = core.ReferencePath(auth)
 	if err != nil {
 		e.Mu.Unlock()
@@ -202,10 +184,7 @@ func ExecuteDropView(e *core.Engine, scope *core.StatementScope, s *parser.DropV
 			return core.Result{}, err
 		}
 	}
-	prepared, err := e.ValidateCatalogStage(scope.Op.Context(), stage)
-	if err == nil {
-		_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublishToken{Epoch: epoch})
-	}
+	err = e.ValidateAndPublishCatalogStage(scope, stage, epoch)
 	if err != nil {
 		return core.Result{}, err
 	}

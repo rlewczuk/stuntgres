@@ -58,8 +58,7 @@ func RefreshMaterializedAndUnlock(e *core.Engine, scope *core.StatementScope, ca
 		oldEntries = root.Entries
 		ownRows, ownDeletes = scope.ColumnProjectionRoots(d.Address())
 	}
-	stage := e.BeginCatalogStage(caller.Catalog)
-	stage.AuthorizeLocked(caller, scope.Op.Session)
+	stage := e.BeginAuthorizedCatalogStage(caller, scope.Op.Session)
 	stage.QuerySources = scope.MaterializedOrZero().Sources
 	materializedStage(stage).SourceView = scope.MaterializedOrZero().SourceView
 	stage.Indexes().Output = scope.Output
@@ -110,14 +109,8 @@ func RefreshMaterializedAndUnlock(e *core.Engine, scope *core.StatementScope, ca
 	materializedStage(stage).Replacement.Concurrent = concurrent
 	// Provider validation may replace the catalog. Exact stage fences, not this
 	// admission lease, decide whether this original target can still publish.
-	if scope.ReplacementRead {
-		e.ReplacementMu.RUnlock()
-		scope.ReplacementRead = false
-	}
-	prepared, err := e.ValidateCatalogStage(scope.Op.Context(), stage)
-	if err == nil {
-		_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
-	}
+	scope.ReleaseReplacementRead()
+	err := e.ValidateAndPublishCatalogStage(scope, stage, stage.Base.Epoch())
 	if err == nil {
 		scope.CompleteStatsPopulation()
 		scope.RecordDDLCommand("REFRESH MATERIALIZED VIEW", ref.Address)

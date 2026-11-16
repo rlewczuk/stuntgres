@@ -95,8 +95,7 @@ func ImportPendingDetaches(e *core.Engine, ctx context.Context, op *session.Oper
 		e.Mu.Unlock()
 		return err
 	}
-	stage := e.BeginCatalogStage(auth.Catalog)
-	stage.AuthorizeLocked(auth, op.Session)
+	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)
 	input, _ := op.Session.Settings.Presentation()

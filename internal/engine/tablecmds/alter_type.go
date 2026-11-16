@@ -30,8 +30,7 @@ func stageAlterIdentityTypes(e *core.Engine, scope *core.StatementScope, op *ses
 				if scope.Inheritance.Alter != nil {
 					stage = scope.Inheritance.Alter.Stage
 				} else {
-					stage = e.BeginCatalogStage(auth.Catalog)
-					stage.AuthorizeLocked(auth, op.Session)
+					stage = e.BeginAuthorizedCatalogStage(auth, op.Session)
 				}
 			}
 			if err := alterIdentityTypeSequence(e, scope, stage, original, attribute, identity.Sequence, prepared[index].Usage); err != nil {

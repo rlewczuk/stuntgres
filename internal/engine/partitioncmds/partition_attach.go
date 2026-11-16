@@ -38,8 +38,7 @@ func AttachPartitionAndUnlock(e *core.Engine, scope *core.StatementScope, op *se
 	if err = partitionAttachName(e, lookupAuth, raw.Name, scope.LockedRef); err != nil {
 		return fail(err)
 	}
-	stage := e.BeginCatalogStage(auth.Catalog)
-	stage.AuthorizeLocked(auth, op.Session)
+	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
 	bound, err := partition.PrepareBounds(parent, raw.Bound)
 	if err != nil {
 		e.DiscardCatalogStage(stage)
@@ -137,8 +136,7 @@ func AttachPartitionAndUnlock(e *core.Engine, scope *core.StatementScope, op *se
 	}
 	child = auth.Catalog.MustRelation(candidate.Address)
 	e.DiscardCatalogStage(pending.Stage)
-	stage = e.BeginCatalogStage(auth.Catalog)
-	stage.AuthorizeLocked(auth, op.Session)
+	stage = e.BeginAuthorizedCatalogStage(auth, op.Session)
 	stage.Indexes().Output = scope.Output
 	pending.Stage, pending.Auth, pending.Child = stage, auth, child
 	for address := range scope.PartitionRelations {

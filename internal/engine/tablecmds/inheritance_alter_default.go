@@ -27,8 +27,7 @@ func alterInheritanceDefaultAndUnlock(e *core.Engine, scope *core.StatementScope
 			return core.Result{}, err
 		}
 	}
-	stage := e.BeginCatalogStage(auth.Catalog)
-	stage.AuthorizeLocked(auth, op.Session)
+	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)
 	for _, old := range targets {
@@ -86,10 +85,7 @@ func alterInheritanceDefaultAndUnlock(e *core.Engine, scope *core.StatementScope
 	if err := scope.AcquireDefinitionProviders(stage); err != nil {
 		return core.Result{}, err
 	}
-	prepared, err := e.ValidateCatalogStage(op.Context(), stage)
-	if err == nil {
-		_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: auth.Catalog.Epoch()})
-	}
+	err = e.ValidateAndPublishCatalogStage(scope, stage, auth.Catalog.Epoch())
 	if err == nil {
 		scope.CompleteUtility()
 	}

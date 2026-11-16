@@ -91,8 +91,7 @@ func AlterDefaultAndUnlock(e *core.Engine, scope *core.StatementScope, op *sessi
 	if original != nil {
 		length, generation, ends = len(original.Versions), original.Generation, original.Ends
 	}
-	stage := e.BeginCatalogStage(auth.Catalog)
-	stage.AuthorizeLocked(auth, op.Session)
+	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)
 	if original == nil {

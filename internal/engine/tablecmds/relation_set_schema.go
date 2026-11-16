@@ -91,10 +91,7 @@ func AlterSchemaAndUnlock(e *core.Engine, scope *core.StatementScope, op *sessio
 	}
 	// Dependency admission does not reserve replacement; release any existing
 	// admission before validation, whose provider may replace the catalog.
-	if scope.ReplacementRead {
-		e.ReplacementMu.RUnlock()
-		scope.ReplacementRead = false
-	}
+	scope.ReleaseReplacementRead()
 	e.Mu.Lock()
 	auth, err = e.StatementAuthorizationLocked(op, s)
 	if err != nil {
@@ -128,8 +125,7 @@ func AlterSchemaAndUnlock(e *core.Engine, scope *core.StatementScope, op *sessio
 	if err != nil {
 		return fail(err)
 	}
-	stage := e.BeginCatalogStage(auth.Catalog)
-	stage.AuthorizeLocked(auth, op.Session)
+	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)
 	for i := range next {
@@ -140,10 +136,7 @@ func AlterSchemaAndUnlock(e *core.Engine, scope *core.StatementScope, op *sessio
 			return core.Result{}, err
 		}
 	}
-	prepared, err := e.ValidateCatalogStage(op.Context(), stage)
-	if err == nil {
-		_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: ref.Epoch})
-	}
+	err = e.ValidateAndPublishCatalogStage(scope, stage, ref.Epoch)
 	if _, conflict := err.(catalog.Conflict); conflict {
 		e.Mu.Lock()
 		current := e.StageCatalogBaseLocked(stage)

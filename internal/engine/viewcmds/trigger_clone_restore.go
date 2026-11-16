@@ -94,8 +94,7 @@ func ImportTriggerCloneLinks(e *core.Engine, ctx context.Context, op *session.Op
 		return fmt.Errorf("stuntgres: invalid trigger clone import authority")
 	}
 	auth.State.CurrentUser = bootstrap.Ref
-	stage := e.BeginCatalogStage(auth.Catalog)
-	stage.AuthorizeLocked(auth, op.Session)
+	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
 	changes := make(map[ids.ObjectAddress]*catalog.Relation)
 	for _, capture := range records {
 		if err = ctx.Err(); err != nil {

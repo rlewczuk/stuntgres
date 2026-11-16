@@ -179,10 +179,7 @@ func ExecuteAlterDatabase(e *core.Engine, scope *core.StatementScope, statement 
 		e.DiscardCatalogStage(stage)
 		return core.Result{}, err
 	}
-	if scope.ReplacementRead {
-		e.ReplacementMu.RUnlock()
-		scope.ReplacementRead = false
-	}
+	scope.ReleaseReplacementRead()
 	result, err := core.PublishOwnership(e, scope, stage)
 	if err == nil && notice != nil {
 		scope.Op.EmitNotice(session.LevelNotice, *notice)

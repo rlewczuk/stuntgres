@@ -35,8 +35,7 @@ func stageRowSecurityFlagsAndUnlock(e *core.Engine, scope *core.StatementScope, 
 		return core.Result{}, fmt.Errorf("stuntgres: definition revision exhausted")
 	}
 	next.ObjectRevision = old.Revision() + 1
-	stage := e.BeginCatalogStage(auth.Catalog)
-	stage.AuthorizeLocked(auth, op.Session)
+	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
 	defer e.DiscardCatalogStage(stage)
 	if err := stage.Replace(next); err != nil {
 		return core.Result{}, err

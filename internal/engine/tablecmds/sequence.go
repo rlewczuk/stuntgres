@@ -457,8 +457,7 @@ func dropSequences(e *core.Engine, scope *core.StatementScope, s *parser.DropSeq
 		targets[i] = ref.Address
 	}
 	// Every stored-expression owner shares one private dependency closure.
-	checkStage := e.BeginCatalogStage(auth.Catalog)
-	checkStage.AuthorizeLocked(auth, scope.Op.Session)
+	checkStage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
 	defer e.DiscardCatalogStage(checkStage)
 	checkStage.Drop.DependencyPath, err = core.ReferencePath(auth)
 	if err != nil {

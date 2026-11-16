@@ -21,8 +21,7 @@ func StageDictionaryDetached(e *core.Engine, op *session.Operation, stmt parser.
 		e.Mu.Unlock()
 		return nil, err
 	}
-	stage := e.BeginCatalogStage(auth.Catalog)
-	stage.AuthorizeLocked(auth, op.Session)
+	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
 	preparation, err := extension.PrepareDictionary(newSchemaHost(e, op, stage), auth, stmt)
 	e.Mu.Unlock()
 	if err == nil {

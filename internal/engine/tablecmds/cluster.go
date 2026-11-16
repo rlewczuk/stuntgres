@@ -209,8 +209,7 @@ func clusterRelation(e *core.Engine, s *core.StatementScope, raw *parser.Cluster
 		return false, ids.ErrCatalogReplaced
 	}
 	s.Catalog = s.PendingCatalog().Clone()
-	stage := e.BeginCatalogStage(auth.Catalog)
-	stage.AuthorizeLocked(auth, s.Op.Session)
+	stage := e.BeginAuthorizedCatalogStage(auth, s.Op.Session)
 	stage.DomainBases = append(stage.DomainBases, parent, selected)
 	s.LockedRef, s.LockedDescriptor, s.LockedStorage = target.ref, parent, store
 	_, err = table.ClusterCandidate(core.DDLHost{E: e, Op: s.Op, CatalogStage: stage}, parent, parent, parser.AlterTableAction{Action: parser.ClusterOn, ClusterIndex: parser.Identifier{Text: selected.Name()}})
@@ -235,10 +234,7 @@ func clusterRelation(e *core.Engine, s *core.StatementScope, raw *parser.Cluster
 		if err := util.ExecutionCheckpoint(s.ActivateRuntime(s.Op.Context()), "cluster.publish"); err != nil {
 			return err
 		}
-		prepared, err := e.ValidateCatalogStage(s.Op.Context(), stage)
-		if err == nil {
-			_, err = e.PublishCatalogOperation(s.Op, s, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
-		}
+		err := e.ValidateAndPublishCatalogStage(s, stage, stage.Base.Epoch())
 		return err
 	})
 	return err == nil, err

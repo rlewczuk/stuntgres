@@ -30,10 +30,7 @@ func executeForeignImport(e *core.Engine, scope *core.StatementScope, s *parser.
 	if err != nil {
 		return core.Result{}, err
 	}
-	if scope.ReplacementRead {
-		e.ReplacementMu.RUnlock()
-		scope.ReplacementRead = false
-	}
+	scope.ReleaseReplacementRead()
 	methods, err := selection.Methods(core.HostOf(scope))
 	if err != nil {
 		return core.Result{}, err
@@ -69,11 +66,7 @@ func executeForeignImport(e *core.Engine, scope *core.StatementScope, s *parser.
 	if err = scope.AcquireDefinitionProviders(stage); err != nil {
 		return core.Result{}, err
 	}
-	prepared, err := e.ValidateCatalogStage(scope.Op.Context(), stage)
-	if err != nil {
-		return core.Result{}, err
-	}
-	_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
+	err = e.ValidateAndPublishCatalogStage(scope, stage, stage.Base.Epoch())
 	return core.Result{}, err
 }
 
@@ -90,8 +83,7 @@ func executeImportedDefinition(e *core.Engine, scope *core.StatementScope, table
 		e.Mu.Unlock()
 		return fdw.ImportError(err, name)
 	}
-	stage := e.BeginCatalogStage(auth.Catalog)
-	stage.AuthorizeLocked(auth, scope.Op.Session)
+	stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
 	validations, _, err := fdw.StageTable(tablecmds.NewTableHost(e, scope.Op, stage), auth, table, scope.Input)
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)

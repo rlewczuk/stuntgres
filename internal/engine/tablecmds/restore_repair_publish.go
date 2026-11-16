@@ -13,8 +13,7 @@ import (
 // statement scope. The caller holds e.mu; this releases it before
 // validation and publication, and discards the stage on every exit.
 func PublishRestoreRepairAndUnlock(e *core.Engine, op *session.Operation, auth core.AuthorizationView, next *catalog.Relation, epoch ids.CatalogEpoch) error {
-	stage := e.BeginCatalogStage(auth.Catalog)
-	stage.AuthorizeLocked(auth, op.Session)
+	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)
 	if err := stage.Replace(next); err != nil {

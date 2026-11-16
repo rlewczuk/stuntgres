@@ -151,10 +151,7 @@ func ExecuteAlterDomain(e *core.Engine, scope *core.StatementScope, raw *parser.
 			}
 		}
 	}
-	if scope.ReplacementRead {
-		e.ReplacementMu.RUnlock()
-		scope.ReplacementRead = false
-	}
+	scope.ReleaseReplacementRead()
 	prepared, err := e.ValidateCatalogStage(op.Context(), stage)
 	if err != nil {
 		return core.Result{}, err

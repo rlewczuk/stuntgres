@@ -72,7 +72,7 @@ func captureAnalyzeForeign(e *core.Engine, s *core.StatementScope, auth core.Aut
 		}
 	}
 	e.Mu.Unlock()
-	core.HostOf(s).ReleaseReplacementRead()
+	s.ReleaseReplacementRead()
 	// Invoke the genuine handler before testing its optional analysis methods;
 	// its trusted entry unwinds before any provider callback.
 	methods, err := selection.Methods(core.HostOf(s))
@@ -135,7 +135,7 @@ func (f *analyzeForeignSource) acquire(e *core.Engine, s *core.StatementScope, a
 	if err != nil {
 		return nil, err
 	}
-	core.HostOf(s).ReleaseReplacementRead()
+	s.ReleaseReplacementRead()
 	if verbose {
 		s.Op.EmitNotice(session.LevelInfo, sqlstate.Error{Severity: "INFO", SeverityUnlocalized: "INFO", Code: "00000", Message: fmt.Sprintf(`analyzing "%s"`, f.qualified)})
 	}

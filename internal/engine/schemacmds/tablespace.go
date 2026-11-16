@@ -63,10 +63,7 @@ func ExecuteRenameTablespace(e *core.Engine, scope *core.StatementScope, stmt *p
 		err = stage.Replace(&next)
 	}
 	e.Mu.Unlock()
-	if scope.ReplacementRead {
-		e.ReplacementMu.RUnlock()
-		scope.ReplacementRead = false
-	}
+	scope.ReleaseReplacementRead()
 	if err != nil {
 		e.DiscardCatalogStage(stage)
 		return core.Result{}, err

@@ -169,8 +169,7 @@ func publishDetachPhase(e *core.Engine, s *core.StatementScope, raw *parser.Alte
 		e.Mu.Unlock()
 		return err
 	}
-	stage := e.BeginCatalogStage(auth.Catalog)
-	stage.AuthorizeLocked(auth, s.Op.Session)
+	stage := e.BeginAuthorizedCatalogStage(auth, s.Op.Session)
 	stage.Indexes().Output = s.Output
 	for a := range s.PartitionRelations {
 		stage.DomainBases = append(stage.DomainBases, auth.Catalog.Get(a))

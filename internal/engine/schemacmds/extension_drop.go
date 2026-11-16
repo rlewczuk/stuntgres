@@ -73,10 +73,7 @@ func ExecuteDropExtension(e *core.Engine, scope *core.StatementScope, s *parser.
 	if err = drop.ApplyOwnedExpressionDependencies(dependencies); err != nil {
 		return core.Result{}, err
 	}
-	if scope.ReplacementRead {
-		e.ReplacementMu.RUnlock()
-		scope.ReplacementRead = false
-	}
+	scope.ReleaseReplacementRead()
 	result, err := core.PublishOwnership(e, scope, stage)
 	if err == nil && s.Mode == parser.DropCascade && len(stage.Drop.CascadeNames) > 0 {
 		message, detail := stage.Drop.CascadeNames[0], ""

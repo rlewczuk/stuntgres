@@ -112,8 +112,7 @@ func RenameRelationAndUnlock(e *core.Engine, scope *core.StatementScope, op *ses
 			}
 		}
 	}
-	stage := e.BeginCatalogStage(auth.Catalog)
-	stage.AuthorizeLocked(auth, op.Session)
+	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
 	if !columnRename && old.SQLIndex != nil && old.SQLIndex.Constraint != nil {
 		if err = index.StageBackingIndexRename(stage, &next); err != nil {
 			e.Mu.Unlock()
@@ -122,10 +121,7 @@ func RenameRelationAndUnlock(e *core.Engine, scope *core.StatementScope, op *ses
 		}
 	}
 	e.Mu.Unlock()
-	if scope.ReplacementRead {
-		e.ReplacementMu.RUnlock()
-		scope.ReplacementRead = false
-	}
+	scope.ReleaseReplacementRead()
 	defer e.DiscardCatalogStage(stage)
 	if err = stage.Replace(&next); err == nil {
 		if columnRename {
@@ -138,11 +134,7 @@ func RenameRelationAndUnlock(e *core.Engine, scope *core.StatementScope, op *ses
 		if err != nil {
 			return core.Result{}, err
 		}
-		var prepared *core.ValidatedCatalogPublish
-		prepared, err = e.ValidateCatalogStage(op.Context(), stage)
-		if err == nil {
-			_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: ref.Epoch})
-		}
+		err = e.ValidateAndPublishCatalogStage(scope, stage, ref.Epoch)
 	}
 	if _, conflict := err.(catalog.Conflict); conflict && !columnRename {
 		e.Mu.Lock()

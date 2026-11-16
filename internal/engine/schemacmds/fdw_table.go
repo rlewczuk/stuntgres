@@ -144,8 +144,7 @@ func executeForeignTableAlter(e *core.Engine, scope *core.StatementScope, s *par
 		tail.TableActions = append(tail.TableActions, s.TableActions[i+1:]...)
 		return executeForeignTableAlter(e, scope, &tail)
 	}
-	stage := e.BeginCatalogStage(auth.Catalog)
-	stage.AuthorizeLocked(auth, scope.Op.Session)
+	stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
 	h.CatalogStage = stage
 	wrapper, err := fdw.AlterBases(h, auth, old)
 	e.Mu.Unlock()
@@ -179,10 +178,7 @@ func executeForeignTableAlter(e *core.Engine, scope *core.StatementScope, s *par
 	if err = scope.AcquireDefinitionProviders(stage); err != nil {
 		return core.Result{}, err
 	}
-	if scope.ReplacementRead {
-		e.ReplacementMu.RUnlock()
-		scope.ReplacementRead = false
-	}
+	scope.ReleaseReplacementRead()
 	if err = fdw.RunValidations(scope.Op.Context(), scope, jobs); err != nil {
 		return core.Result{}, err
 	}

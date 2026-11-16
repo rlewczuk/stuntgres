@@ -56,10 +56,7 @@ func ExecuteOwnership(e *core.Engine, scope *core.StatementScope, s *parser.Alte
 			}
 		}
 	}
-	if scope.ReplacementRead {
-		e.ReplacementMu.RUnlock()
-		scope.ReplacementRead = false
-	}
+	scope.ReleaseReplacementRead()
 	if err != nil {
 		e.DiscardCatalogStage(stage)
 		return core.Result{}, err
@@ -124,10 +121,7 @@ func executeUnqualifiedOwnership(e *core.Engine, scope *core.StatementScope, s *
 		e.DiscardCatalogStage(stage)
 		return core.Result{}, err
 	}
-	if scope.ReplacementRead {
-		e.ReplacementMu.RUnlock()
-		scope.ReplacementRead = false
-	}
+	scope.ReleaseReplacementRead()
 	if s.Kind != parser.AlterOwnerKindDatabase {
 		stage.RecordDDLCommand("ALTER "+strings.ToUpper(string(s.Kind)), change.Object.Address())
 	}

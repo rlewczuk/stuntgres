@@ -26,8 +26,7 @@ func AlterTableOfAndUnlock(e *core.Engine, scope *core.StatementScope, op *sessi
 	if err != nil {
 		return fail(err)
 	}
-	stage := e.BeginCatalogStage(auth.Catalog)
-	stage.AuthorizeLocked(auth, op.Session)
+	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
 	if next.OfType != (ids.ObjectAddress{}) {
 		stage.DomainBases = append(stage.DomainBases, auth.Catalog.Get(next.OfType))
 	}
@@ -53,10 +52,7 @@ func AlterTableOfAndUnlock(e *core.Engine, scope *core.StatementScope, op *sessi
 			scope.ReplacementRead = false
 		}
 	}
-	prepared, err := e.ValidateCatalogStage(op.Context(), stage)
-	if err == nil {
-		_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
-	}
+	err = e.ValidateAndPublishCatalogStage(scope, stage, stage.Base.Epoch())
 	if err == nil {
 		scope.RecordDDLCommand("ALTER TABLE", next.Address())
 		scope.CompleteUtility()

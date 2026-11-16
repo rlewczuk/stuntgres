@@ -45,8 +45,7 @@ func RenameConstraintAndUnlock(e *core.Engine, scope *core.StatementScope, op *s
 	if (kind == 'n' || kind == 'c') && catalog.InheritanceParticipant(auth.Catalog, parent) {
 		return renameInheritanceConstraintAndUnlock(e, scope, op, auth, raw, parent, kind)
 	}
-	stage := e.BeginCatalogStage(auth.Catalog)
-	stage.AuthorizeLocked(auth, op.Session)
+	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
 	err = table.StageRenameConstraint(stage, auth.Catalog, parent, raw, kind, backing)
 	if err == nil && backing != (ids.ObjectAddress{}) {
 		if next, ok := stage.Get(backing).(*catalog.Relation); ok {

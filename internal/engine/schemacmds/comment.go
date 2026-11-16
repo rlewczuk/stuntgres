@@ -17,7 +17,6 @@ func ExecuteComment(e *core.Engine, scope *core.StatementScope, s *parser.Commen
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
-	op := scope.Op
 	e.Mu.Lock()
 	stage, err := stageCommentLocked(e, scope, s)
 	e.Mu.Unlock()
@@ -25,11 +24,7 @@ func ExecuteComment(e *core.Engine, scope *core.StatementScope, s *parser.Commen
 		return core.Result{}, err
 	}
 	defer e.DiscardCatalogStage(stage)
-	prepared, err := e.ValidateCatalogStage(op.Context(), stage)
-	if err != nil {
-		return core.Result{}, err
-	}
-	_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
+	err = e.ValidateAndPublishCatalogStage(scope, stage, stage.Base.Epoch())
 	return core.Result{}, err
 }
 
@@ -118,8 +113,7 @@ func stageCommentLocked(e *core.Engine, scope *core.StatementScope, s *parser.Co
 	if err != nil {
 		return nil, err
 	}
-	stage := e.BeginCatalogStage(auth.Catalog)
-	stage.AuthorizeLocked(auth, op.Session)
+	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
 	if err := stage.Replace(updated); err != nil {
 		return nil, err
 	}

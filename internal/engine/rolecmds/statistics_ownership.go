@@ -76,10 +76,7 @@ func executeStatisticsOwnership(e *core.Engine, scope *core.StatementScope, s *p
 	stage := core.OwnershipStage(e, auth, scope.Op)
 	err = role.StageOwnership(stage, change.Object, change.Target)
 	e.Mu.Unlock()
-	if scope.ReplacementRead {
-		e.ReplacementMu.RUnlock()
-		scope.ReplacementRead = false
-	}
+	scope.ReleaseReplacementRead()
 	if err != nil {
 		e.DiscardCatalogStage(stage)
 		return core.Result{}, err

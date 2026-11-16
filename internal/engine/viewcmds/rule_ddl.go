@@ -253,23 +253,15 @@ func publishRelationChangeAndUnlock(e *core.Engine, scope *core.StatementScope, 
 	if change.Skip != "" {
 		return finishPolicyNoticeAndUnlock(e, scope, change.Skip)
 	}
-	stage := e.BeginCatalogStage(auth.Catalog)
-	stage.AuthorizeLocked(auth, scope.Op.Session)
+	stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
 	stage.TriggerReplacement = change.Replacement
 	stage.QuerySources = append(stage.QuerySources, change.Sources...)
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)
-	if scope.ReplacementRead {
-		e.ReplacementMu.RUnlock()
-		scope.ReplacementRead = false
-	}
+	scope.ReleaseReplacementRead()
 	err := stage.Replace(change.Next)
 	if err == nil {
-		var prepared *core.ValidatedCatalogPublish
-		prepared, err = e.ValidateCatalogStage(scope.Op.Context(), stage)
-		if err == nil {
-			_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublishToken{Epoch: change.Ref.Epoch})
-		}
+		err = e.ValidateAndPublishCatalogStage(scope, stage, change.Ref.Epoch)
 	}
 	if err != nil {
 		return core.Result{}, err

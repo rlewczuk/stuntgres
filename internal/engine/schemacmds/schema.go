@@ -271,10 +271,7 @@ func ExecuteSchema(e *core.Engine, scope *core.StatementScope, op *session.Opera
 			return core.Result{}, err
 		}
 	}
-	if scope.ReplacementRead {
-		e.ReplacementMu.RUnlock()
-		scope.ReplacementRead = false
-	}
+	scope.ReleaseReplacementRead()
 	prepared, err := e.ValidateCatalogStage(op.Context(), stage)
 	if err != nil {
 		return core.Result{}, err
@@ -319,8 +316,7 @@ func prepareCollationCreateLocked(e *core.Engine, op *session.Operation, stmt *p
 	if err != nil {
 		return nil, typedef.CollationCreatePlan{}, err
 	}
-	stage := e.BeginCatalogStage(auth.Catalog)
-	stage.AuthorizeLocked(auth, op.Session)
+	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
 	plan, err := typedef.PrepareCreateCollationLocked(tablecmds.NewTypeHost(e, op, stage), auth, stmt)
 	return stage, plan, err
 }
@@ -373,8 +369,7 @@ func stageSchemaDropLocked(e *core.Engine, op *session.Operation, stmt *parser.D
 	if err != nil {
 		return nil, err
 	}
-	stage := e.BeginCatalogStage(auth.Catalog)
-	stage.AuthorizeLocked(auth, op.Session)
+	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
 	if staged, err := schemadef.StageDropSchema(newSchemaHost(e, op, stage), auth, stmt, manifest); err != nil || !staged {
 		return nil, err
 	}
@@ -389,8 +384,7 @@ func stageSchemaLocked(e *core.Engine, op *session.Operation, stmt parser.Statem
 	if err != nil {
 		return nil, err
 	}
-	stage := e.BeginCatalogStage(auth.Catalog)
-	stage.AuthorizeLocked(auth, op.Session)
+	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
 	host := core.DDLHost{E: e, Op: op, CatalogStage: stage}
 	typeHost, routineHost, schemaHost := tablecmds.TypeHost{tablecmds.TableHost{host}}, RoutineHost{host}, SchemaHost{host}
 	switch s := stmt.(type) {

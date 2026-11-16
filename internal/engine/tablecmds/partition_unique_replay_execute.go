@@ -30,8 +30,7 @@ func executePartitionUniqueReplayAndUnlock(e *core.Engine, scope *core.Statement
 		e.Mu.Unlock()
 		return core.Result{}, err
 	}
-	stage := e.BeginCatalogStage(auth.Catalog)
-	stage.AuthorizeLocked(auth, op.Session)
+	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
 	stage.Indexes().Output = scope.Output
 	for _, descriptor := range origin.Descriptors {
 		stage.DomainBases = append(stage.DomainBases, descriptor)

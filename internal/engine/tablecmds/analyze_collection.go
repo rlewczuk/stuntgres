@@ -103,7 +103,7 @@ func (r *analyzeRun) captureNative(relations []*catalog.Relation) error {
 // Scalar acquisition completes before any extended expression is evaluated.
 // Replay retains native source/rank recipes and only necessary owned foreign rows.
 func (r *analyzeRun) collect(inherited bool, visits []*analyzeSegment, sampled *float64) (*storage.RelationStatistics, uint64, error) {
-	core.HostOf(r.s).ReleaseReplacementRead()
+	r.s.ReleaseReplacementRead()
 	columns := r.columns
 	for i := range columns {
 		columns[i].Key.Inherited = inherited

@@ -76,8 +76,7 @@ func ExecuteSecurityLabel(e *core.Engine, op *session.Operation, stmt *parser.Se
 	}
 	var stage *core.CatalogStage
 	if err == nil {
-		stage = e.BeginCatalogStage(current.Catalog)
-		stage.AuthorizeLocked(current, op.Session)
+		stage = e.BeginAuthorizedCatalogStage(current, op.Session)
 		err = core.StageSepgsqlRelabel(current, stage, target, stmt.Text, stmt.Null)
 	}
 	e.Mu.Unlock()

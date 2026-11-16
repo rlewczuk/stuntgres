@@ -54,8 +54,7 @@ func ExecuteEnumDDL(e *core.Engine, scope *core.StatementScope, stmt parser.Stat
 		return core.Result{}, err
 	}
 	changes := scope.PendingCatalog().Clone()
-	stage := e.BeginCatalogStage(auth.Catalog)
-	stage.AuthorizeLocked(auth, op.Session)
+	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
 	defer e.DiscardCatalogStage(stage)
 	host := tablecmds.NewTypeHost(e, op, stage)
 	var created ids.ObjectRef

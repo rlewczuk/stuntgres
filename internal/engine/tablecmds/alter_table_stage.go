@@ -11,8 +11,7 @@ import (
 // auth's full authority when it is nil.
 func authorizedStage(e *core.Engine, stage *core.CatalogStage, auth core.AuthorizationView, s *session.Session) *core.CatalogStage {
 	if stage == nil {
-		stage = e.BeginCatalogStage(auth.Catalog)
-		stage.AuthorizeLocked(auth, s)
+		stage = e.BeginAuthorizedCatalogStage(auth, s)
 	}
 	return stage
 }

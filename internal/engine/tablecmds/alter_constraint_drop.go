@@ -18,8 +18,7 @@ func stageDroppedConstraintIndexes(e *core.Engine, scope *core.StatementScope, a
 		return next, stage, nil
 	}
 	if stage == nil {
-		stage = e.BeginCatalogStage(auth.Catalog)
-		stage.AuthorizeLocked(auth, scope.Op.Session)
+		stage = e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
 	}
 	next, err := table.DropConstraintIndexes(core.StageDropProvider(scope.Op.Context(), stage, scope, changes, nil), old, next, actions)
 	return next, stage, err

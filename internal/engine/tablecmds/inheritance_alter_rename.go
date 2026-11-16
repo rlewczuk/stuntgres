@@ -32,8 +32,7 @@ func renameInheritanceColumnAndUnlock(e *core.Engine, scope *core.StatementScope
 		}
 		root = current
 	}
-	stage := e.BeginCatalogStage(auth.Catalog)
-	stage.AuthorizeLocked(auth, op.Session)
+	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)
 	selected := make(map[ids.ObjectAddress]bool, len(targets))
@@ -57,10 +56,7 @@ func renameInheritanceColumnAndUnlock(e *core.Engine, scope *core.StatementScope
 	if err := scope.AcquireDefinitionProviders(stage); err != nil {
 		return core.Result{}, err
 	}
-	prepared, err := e.ValidateCatalogStage(op.Context(), stage)
-	if err == nil {
-		_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: auth.Catalog.Epoch()})
-	}
+	err = e.ValidateAndPublishCatalogStage(scope, stage, auth.Catalog.Epoch())
 	if err == nil {
 		scope.CompleteUtility()
 	}
@@ -80,8 +76,7 @@ func renameInheritanceConstraintAndUnlock(e *core.Engine, scope *core.StatementS
 		return core.Result{}, err
 	}
 	root = targets[0]
-	stage := e.BeginCatalogStage(auth.Catalog)
-	stage.AuthorizeLocked(auth, op.Session)
+	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)
 	selected := make(map[ids.ObjectAddress]bool, len(targets))
@@ -97,10 +92,7 @@ func renameInheritanceConstraintAndUnlock(e *core.Engine, scope *core.StatementS
 			return core.Result{}, err
 		}
 	}
-	prepared, err := e.ValidateCatalogStage(op.Context(), stage)
-	if err == nil {
-		_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: auth.Catalog.Epoch()})
-	}
+	err = e.ValidateAndPublishCatalogStage(scope, stage, auth.Catalog.Epoch())
 	if err == nil {
 		scope.CompleteUtility()
 	}

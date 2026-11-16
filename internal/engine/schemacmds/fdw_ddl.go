@@ -32,8 +32,7 @@ func ExecuteForeignDDL(e *core.Engine, scope *core.StatementScope, s *parser.For
 		e.Mu.Unlock()
 		return core.Result{}, err
 	}
-	stage := e.BeginCatalogStage(auth.Catalog)
-	stage.AuthorizeLocked(auth, op.Session)
+	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
 	var pending *tablecmds.PendingPartitionDefinition
 	var jobs []fdw.Validation
 	var roots []ids.ObjectAddress
@@ -74,10 +73,7 @@ func ExecuteForeignDDL(e *core.Engine, scope *core.StatementScope, s *parser.For
 			return core.Result{}, err
 		}
 	}
-	if scope.ReplacementRead {
-		e.ReplacementMu.RUnlock()
-		scope.ReplacementRead = false
-	}
+	scope.ReleaseReplacementRead()
 	if s.Kind == "table" && s.Action == "create" {
 		created, err := finishForeignTableCreation(e, scope, stage, jobs)
 		return core.Result{Created: created}, err
@@ -85,11 +81,7 @@ func ExecuteForeignDDL(e *core.Engine, scope *core.StatementScope, s *parser.For
 	if err := fdw.RunValidations(op.Context(), scope, jobs); err != nil {
 		return core.Result{}, err
 	}
-	prepared, err := e.ValidateCatalogStage(op.Context(), stage)
-	if err != nil {
-		return core.Result{}, err
-	}
-	_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
+	err = e.ValidateAndPublishCatalogStage(scope, stage, stage.Base.Epoch())
 	return core.Result{}, err
 }
 

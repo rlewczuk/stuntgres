@@ -34,14 +34,10 @@ func renamePartitionColumnAndUnlock(e *core.Engine, scope *core.StatementScope, 
 		e.Mu.Unlock()
 		return core.Result{}, err
 	}
-	stage := e.BeginCatalogStage(auth.Catalog)
-	stage.AuthorizeLocked(auth, op.Session)
+	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
 	e.Mu.Unlock()
 	// Provider callbacks may replace the catalog; publication retains the epoch fence.
-	if scope.ReplacementRead {
-		e.ReplacementMu.RUnlock()
-		scope.ReplacementRead = false
-	}
+	scope.ReleaseReplacementRead()
 	defer e.DiscardCatalogStage(stage)
 	// Descendants in breadth-first order, then the addressed root last.
 	for i := range targets {
@@ -62,10 +58,7 @@ func renamePartitionColumnAndUnlock(e *core.Engine, scope *core.StatementScope, 
 	if err := scope.AcquireDefinitionProviders(stage); err != nil {
 		return core.Result{}, err
 	}
-	prepared, err := e.ValidateCatalogStage(op.Context(), stage)
-	if err == nil {
-		_, err = e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: auth.Catalog.Epoch()})
-	}
+	err = e.ValidateAndPublishCatalogStage(scope, stage, auth.Catalog.Epoch())
 	if err == nil {
 		scope.CompleteUtility()
 	}

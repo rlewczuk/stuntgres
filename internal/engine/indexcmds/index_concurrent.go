@@ -104,8 +104,7 @@ func publishConcurrentIndexRoot(e *core.Engine, scope *core.StatementScope, synt
 			e.Mu.Unlock()
 			return 0, err
 		}
-		stage := e.BeginCatalogStage(auth.Catalog)
-		stage.AuthorizeLocked(auth, scope.Op.Session)
+		stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
 		stage.Indexes().Parents = map[ids.ObjectAddress]*catalog.Relation{parent.Address(): parent}
 		stage.Indexes().Progress = scope.BeginCreateIndexProgressLocked(parent.Address(), address)
 		namespace := auth.Catalog.Get(parent.Namespace()).Name()
@@ -128,11 +127,7 @@ func publishConcurrentIndexRoot(e *core.Engine, scope *core.StatementScope, synt
 		stage.Indexes().Candidates = map[ids.ObjectAddress]index.RootCandidate{address: {Root: root, Index: &next, Storage: store, Generation: snapshot.Generation, Ends: snapshot.Ends, Length: len(snapshot.Versions)}}
 		err = stage.Replace(&next)
 		if err == nil {
-			var prepared *core.ValidatedCatalogPublish
-			prepared, err = e.ValidateCatalogStage(scope.Op.Context(), stage)
-			if err == nil {
-				_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublishToken{Epoch: auth.Catalog.Epoch()})
-			}
+			err = e.ValidateAndPublishCatalogStage(scope, stage, auth.Catalog.Epoch())
 		}
 		e.DiscardCatalogStage(stage)
 		if _, conflict := err.(catalog.Conflict); conflict {
@@ -177,17 +172,12 @@ func publishConcurrentIndexValid(e *core.Engine, scope *core.StatementScope, syn
 			e.Mu.Unlock()
 			return err
 		}
-		stage := e.BeginCatalogStage(auth.Catalog)
-		stage.AuthorizeLocked(auth, scope.Op.Session)
+		stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
 		stage.Indexes().Parents = map[ids.ObjectAddress]*catalog.Relation{parent.Address(): parent}
 		e.Mu.Unlock()
 		err = stage.Replace(&next)
 		if err == nil {
-			var prepared *core.ValidatedCatalogPublish
-			prepared, err = e.ValidateCatalogStage(scope.Op.Context(), stage)
-			if err == nil {
-				_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublishToken{Epoch: auth.Catalog.Epoch()})
-			}
+			err = e.ValidateAndPublishCatalogStage(scope, stage, auth.Catalog.Epoch())
 		}
 		e.DiscardCatalogStage(stage)
 		if _, conflict := err.(catalog.Conflict); conflict {
