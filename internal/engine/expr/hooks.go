@@ -45,6 +45,14 @@ type ExportRootDemander interface {
 // CallCoster supplies an existing builtin procost distinction to inline policy.
 type CallCoster interface{ CallCost() int }
 
+// CallCost returns node's CallCoster answer; a node without the hook costs 1.
+func CallCost(node Expr) int {
+	if hook, ok := node.(CallCoster); ok {
+		return hook.CallCost()
+	}
+	return 1
+}
+
 // Intrinsic reports a node's own planned volatility, excluding its children.
 // Planning merges it with the children's planned volatility, so dependence that
 // analysis retained from eliminated CASE or COALESCE arms does not leak into
@@ -74,6 +82,15 @@ type Folding interface {
 	PlanningFold() Fold
 }
 
+// PlanningFold returns node's Folding answer; a node without the hook is
+// FoldConstant.
+func PlanningFold(node Expr) Fold {
+	if hook, ok := node.(Folding); ok {
+		return hook.PlanningFold()
+	}
+	return FoldConstant
+}
+
 // ExecutionDemand marks providers whose diagnostics belong to demanded runtime
 // evaluation, even beneath an otherwise preflight-evaluable enclosing expression.
 // Unlike node-local FoldNever, this barrier propagates through enclosing nodes.
@@ -101,6 +118,15 @@ const (
 // StrictFolding selects a node's Strict; nodes without it use StrictNone.
 type StrictFolding interface {
 	StrictNull() Strict
+}
+
+// StrictNull returns node's StrictFolding answer; a node without the hook is
+// StrictNone.
+func StrictNull(node Expr) Strict {
+	if hook, ok := node.(StrictFolding); ok {
+		return hook.StrictNull()
+	}
+	return StrictNone
 }
 
 // StoredProvider marks a node that a stored generation plan may contain.
@@ -227,6 +253,15 @@ const (
 // PreflightSimplify.
 type Preflighting interface {
 	PreflightFold() Preflight
+}
+
+// PreflightFold returns node's Preflighting answer; a node without the hook
+// is PreflightSimplify.
+func PreflightFold(node Expr) Preflight {
+	if hook, ok := node.(Preflighting); ok {
+		return hook.PreflightFold()
+	}
+	return PreflightSimplify
 }
 
 // ConstantTemplate nodes specialize their provider for a literal template

@@ -95,6 +95,12 @@ that prologue. Other runtime capabilities still use executor forwarding.
 Each hook (`hooks.go`) answers one switch's question; a node without it gets the
 switch's generic behavior.
 
+For `Folding`, `Preflighting`, `StrictFolding` and `CallCoster` the package
+function named like the hook method (`expr.PlanningFold(node)`,
+`expr.PreflightFold(node)`, `expr.StrictNull(node)`, `expr.CallCost(node)`)
+returns the node's answer or the default. Consumers and tests call these
+functions instead of asserting the interface.
+
 - **`ResultNullability(ResultSite)`**: a pure claim about the top-level
   expression at `ResultSelect` or `ResultReturning`, independent of `Composite`.
   A missing hook or `known=false` leaves the descriptor untouched. Answers use

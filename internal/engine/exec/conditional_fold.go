@@ -11,10 +11,7 @@ import (
 // applies its strict-NULL and fold hooks. done reports that the result skips
 // the shared constant fold.
 func simplifyCompositeNode(c *Context, node expr.Composite, decisiveDefaults bool) (result expr.Expr, changed, done bool, err error) {
-	strict := expr.StrictNone
-	if hook, ok := node.(expr.StrictFolding); ok {
-		strict = hook.StrictNull()
-	}
+	strict := expr.StrictNull(node)
 	if strict == expr.StrictBefore && anyRandomLiteralNull(node.Children()) && !sepgsqlPlanningSensitive(c, node) {
 		return strictNullLiteral(node, strict), true, true, nil
 	}
@@ -60,10 +57,7 @@ func planningFold(node expr.Expr) expr.Fold {
 	if expr.IsSetSource(node) {
 		return expr.FoldNever
 	}
-	if hook, ok := node.(expr.Folding); ok {
-		return hook.PlanningFold()
-	}
-	return expr.FoldConstant
+	return expr.PlanningFold(node)
 }
 
 func anyRandomLiteralNull(children []expr.Expr) bool {

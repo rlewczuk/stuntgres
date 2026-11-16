@@ -10,10 +10,7 @@ import (
 // preflightComposite preflights a function node's children and then applies
 // the fold the node names through expr.Preflighting.
 func preflightComposite(c *Context, node expr.Composite, decisiveDefaults bool) (expr.Expr, bool, error) {
-	kind := expr.PreflightSimplify
-	if hook, ok := node.(expr.Preflighting); ok {
-		kind = hook.PreflightFold()
-	}
+	kind := expr.PreflightFold(node)
 	switch kind {
 	case expr.PreflightKeep:
 		return node, false, nil

@@ -57,8 +57,6 @@ func OverlapsNodeCost(node expr.Expr) int {
 			cost++
 		}
 		return cost
-	case expr.CallCoster:
-		return n.CallCost()
 	case functions.DatetimeAgeFinite:
 		if n.Plan.Name() == "age" && n.Count == 1 {
 			return 3
@@ -80,7 +78,7 @@ func OverlapsNodeCost(node expr.Expr) int {
 		}
 		return cost
 	default:
-		return 1
+		return expr.CallCost(node)
 	}
 }
 

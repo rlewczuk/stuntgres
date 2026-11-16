@@ -112,8 +112,8 @@ func (s *FunctionSetInvocation) Close() {
 
 func StrictScalarFunctionSource(call expr.Expr) bool {
 	source, admitted := call.(expr.Source)
-	strict, folds := call.(expr.StrictFolding)
-	if !admitted || !folds || (strict.StrictNull() != expr.StrictAfter && strict.StrictNull() != expr.StrictAfterBare) {
+	strict := expr.StrictNull(call)
+	if !admitted || (strict != expr.StrictAfter && strict != expr.StrictAfterBare) {
 		return false
 	}
 	allowed, set := source.SourceAllowed()
