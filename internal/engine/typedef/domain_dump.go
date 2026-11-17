@@ -126,23 +126,3 @@ func writeDomainCheckDump(text *strings.Builder, qualified, expression string, c
 	}
 	text.WriteString(";\n")
 }
-
-func domainInvalidDumpStatement(ctx context.Context, p dump.Presenter, view catalog.Read, domain *catalog.Type) (string, error) {
-	qualified, err := p.TypeDeclaration(view, nil, domain.SQLType.Usage())
-	if err != nil {
-		return "", err
-	}
-	base := domain.SQLType.DomainBase()
-	var text strings.Builder
-	for _, check := range domain.DomainChecks {
-		if !check.NotValid {
-			continue
-		}
-		expression, err := p.DomainCheck(ctx, view, base, check.Expression)
-		if err != nil {
-			return "", err
-		}
-		writeDomainCheckDump(&text, qualified, expression, check)
-	}
-	return text.String(), nil
-}
