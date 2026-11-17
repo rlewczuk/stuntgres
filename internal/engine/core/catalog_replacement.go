@@ -249,7 +249,18 @@ func (e *Engine) replaceCatalogContents(ctx context.Context, source *Engine, rep
 				return ChangeSet{}, err
 			}
 		}
-		e.installReplacementLocked(next, relations, sequences, metadata, roots, nextRow, nextVersion, nextRevision, oids.Next, progress)
+		e.installReplacementLocked(installReplacementLockedInput{
+			Next:         next,
+			Relations:    relations,
+			Sequences:    sequences,
+			Metadata:     metadata,
+			Roots:        roots,
+			NextRow:      nextRow,
+			NextVersion:  nextVersion,
+			NextRevision: nextRevision,
+			NextOID:      oids.Next,
+			Progress:     progress,
+		})
 		dblinkCleanup = e.detachDblinkLocked()
 		postgresCleanup = e.invalidatePostgresLocked(e.Catalog.Current(), true, nil)
 		installed = next.Epoch()
@@ -332,7 +343,20 @@ func (e *Engine) replaceCatalogContents(ctx context.Context, source *Engine, rep
 	if !e.Catalog.State.StandaloneOriginsUnchanged(parameterPredecessor) || !e.Catalog.State.ParametersUnchanged(parameterPredecessor) {
 		return ChangeSet{}, ids.ErrCatalogReplaced
 	}
-	if err := e.installForeignCatalogLocked(ctx, next, relations, sequences, nextRevision, prepared, oids, extendedStatistics, attributeStatistics, relationStatistics, originPredecessor, originProgress, controlAuthority); err != nil {
+	if err := e.installForeignCatalogLocked(ctx, installForeignCatalogLockedInput{
+		Next:                next,
+		Relations:           relations,
+		Sequences:           sequences,
+		NextRevision:        nextRevision,
+		Prepared:            prepared,
+		Oids:                oids,
+		ExtendedStatistics:  extendedStatistics,
+		AttributeStatistics: attributeStatistics,
+		RelationStatistics:  relationStatistics,
+		OriginPredecessor:   originPredecessor,
+		OriginProgress:      originProgress,
+		ControlAuthority:    controlAuthority,
+	}); err != nil {
 		return ChangeSet{}, err
 	}
 	e.Foreign.AdoptNamespaces(sourceForeign)
@@ -342,27 +366,43 @@ func (e *Engine) replaceCatalogContents(ctx context.Context, source *Engine, rep
 	return ChangeSet{Replacement: true}, nil
 }
 
+// installForeignCatalogLockedInput carries the arguments of installForeignCatalogLocked.
+type installForeignCatalogLockedInput struct {
+	Next                *catalog.State
+	Relations           map[ids.ObjectAddress]*storage.Relation
+	Sequences           map[ids.ObjectAddress]*storage.SequenceGenerator
+	NextRevision        ids.DefinitionRevision
+	Prepared            index.RemintedIndexStorage
+	Oids                catalog.OIDReservation
+	ExtendedStatistics  []storage.ExtendedStatisticsSnapshot
+	AttributeStatistics []storage.AttributeStatisticsSnapshot
+	RelationStatistics  []storage.RelationStatisticsSnapshot
+	OriginPredecessor   originProgressPredecessor
+	OriginProgress      map[replicationOriginProgressKey]uint64
+	ControlAuthority    *ControlSepgsqlAuthority
+}
+
 // installForeignCatalogLocked owns the final cancellation boundary and the
 // indivisible installation of a prepared foreign generation. The caller holds
 // replacementMu and mu and has validated capacity, descriptors and authority.
 // Storage vectors and sequence generator scalars are private copies; payload
 // values remain immutable. All prepared containers publish at the same boundary.
-func (e *Engine) installForeignCatalogLocked(ctx context.Context, next *catalog.State, relations map[ids.ObjectAddress]*storage.Relation, sequences map[ids.ObjectAddress]*storage.SequenceGenerator, nextRevision ids.DefinitionRevision, prepared index.RemintedIndexStorage, oids catalog.OIDReservation, extendedStatistics []storage.ExtendedStatisticsSnapshot, attributeStatistics []storage.AttributeStatisticsSnapshot, relationStatistics []storage.RelationStatisticsSnapshot, originPredecessor originProgressPredecessor, originProgress map[replicationOriginProgressKey]uint64, controlAuthority *ControlSepgsqlAuthority) error {
-	if prepared.Catalog != next || prepared.BaseCatalog != e.Catalog.State || prepared.BaseRow != e.Storage.RowFrontier() || prepared.BaseVersion != e.Storage.VersionFrontier() || prepared.Frontier != e.Visibility.CommitSeq() || e.Catalog.NextOID() != oids.Base || !e.sharedOIDReservationCurrentLocked(oids) {
+func (e *Engine) installForeignCatalogLocked(ctx context.Context, in installForeignCatalogLockedInput) error {
+	if in.Prepared.Catalog != in.Next || in.Prepared.BaseCatalog != e.Catalog.State || in.Prepared.BaseRow != e.Storage.RowFrontier() || in.Prepared.BaseVersion != e.Storage.VersionFrontier() || in.Prepared.Frontier != e.Visibility.CommitSeq() || e.Catalog.NextOID() != in.Oids.Base || !e.sharedOIDReservationCurrentLocked(in.Oids) {
 		return ids.ErrCatalogReplaced
 	}
-	if err := e.validateReplacementReplicationOriginsLocked(next); err != nil {
+	if err := e.validateReplacementReplicationOriginsLocked(in.Next); err != nil {
 		return err
 	}
 	if err := e.checkReplacementSlotsLocked(); err != nil {
 		return err
 	}
-	metadata, err := e.prepareRetainedRelationMetadataLocked(ctx, next, relations)
+	metadata, err := e.prepareRetainedRelationMetadataLocked(ctx, in.Next, in.Relations)
 	if err != nil {
 		return err
 	}
-	read := e.Catalog.Read(next)
-	imported, err := storage.RestoreExtendedStatisticsSnapshots(ctx, read, extendedStatistics, StatisticsSnapshotCodec(ctx, e, read))
+	read := e.Catalog.Read(in.Next)
+	imported, err := storage.RestoreExtendedStatisticsSnapshots(ctx, read, in.ExtendedStatistics, StatisticsSnapshotCodec(ctx, e, read))
 	if err != nil {
 		return err
 	}
@@ -374,7 +414,7 @@ func (e *Engine) installForeignCatalogLocked(ctx context.Context, next *catalog.
 			metadata[address] = entry
 		}
 	}
-	attributes, err := storage.RestoreAttributeStatisticsSnapshots(ctx, read, attributeStatistics, StatisticsSnapshotCodec(ctx, e, read))
+	attributes, err := storage.RestoreAttributeStatisticsSnapshots(ctx, read, in.AttributeStatistics, StatisticsSnapshotCodec(ctx, e, read))
 	if err != nil {
 		return err
 	}
@@ -388,34 +428,45 @@ func (e *Engine) installForeignCatalogLocked(ctx context.Context, next *catalog.
 			metadata[address] = entry
 		}
 	}
-	relationMetadata, err := storage.RestoreRelationStatisticsSnapshots(ctx, read, relationStatistics)
+	relationMetadata, err := storage.RestoreRelationStatisticsSnapshots(ctx, read, in.RelationStatistics)
 	if err != nil {
 		return err
 	}
 	metadata = storage.MergeRelationStatisticsMetadata(metadata, relationMetadata)
-	if e.originProgressPredecessorLocked() != originPredecessor || prepared.BaseCatalog != e.Catalog.State || e.Catalog.NextOID() != oids.Base || !e.sharedOIDReservationCurrentLocked(oids) {
+	if e.originProgressPredecessorLocked() != in.OriginPredecessor || in.Prepared.BaseCatalog != e.Catalog.State || e.Catalog.NextOID() != in.Oids.Base || !e.sharedOIDReservationCurrentLocked(in.Oids) {
 		return ids.ErrCatalogReplaced
 	}
 	// External preparation may have released Engine.Mu.
-	if err := e.validateReplacementReplicationOriginsLocked(next); err != nil {
+	if err := e.validateReplacementReplicationOriginsLocked(in.Next); err != nil {
 		return err
 	}
 	if err := e.checkReplacementSlotsLocked(); err != nil {
 		return err
 	}
-	progress, err := e.prepareReplacementOriginProgressLocked(next, originProgress)
+	progress, err := e.prepareReplacementOriginProgressLocked(in.Next, in.OriginProgress)
 	if err != nil {
 		return err
 	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if controlAuthority != nil {
-		if err := e.checkControlSepgsqlLocked(ctx, next, controlAuthority); err != nil {
+	if in.ControlAuthority != nil {
+		if err := e.checkControlSepgsqlLocked(ctx, in.Next, in.ControlAuthority); err != nil {
 			return err
 		}
 	}
-	e.installReplacementLocked(next, relations, sequences, metadata, prepared.Roots, prepared.NextRow, prepared.NextVersion, nextRevision, oids.Next, progress)
+	e.installReplacementLocked(installReplacementLockedInput{
+		Next:         in.Next,
+		Relations:    in.Relations,
+		Sequences:    in.Sequences,
+		Metadata:     metadata,
+		Roots:        in.Prepared.Roots,
+		NextRow:      in.Prepared.NextRow,
+		NextVersion:  in.Prepared.NextVersion,
+		NextRevision: in.NextRevision,
+		NextOID:      in.Oids.Next,
+		Progress:     progress,
+	})
 	return nil
 }
 
@@ -428,43 +479,57 @@ func (e *Engine) replacementACLsLocked(next *catalog.State) (ids.DefinitionRevis
 	return catalog.RevisionFrontier(e.Catalog.NextRevision(), next.Descriptors()), nil
 }
 
+// installReplacementLockedInput carries the arguments of installReplacementLocked.
+type installReplacementLockedInput struct {
+	Next         *catalog.State
+	Relations    map[ids.ObjectAddress]*storage.Relation
+	Sequences    map[ids.ObjectAddress]*storage.SequenceGenerator
+	Metadata     map[ids.ObjectAddress]*storage.RelationMetadata
+	Roots        map[ids.ObjectAddress]*storage.IndexRoot
+	NextRow      uint64
+	NextVersion  uint64
+	NextRevision ids.DefinitionRevision
+	NextOID      ids.OID
+	Progress     map[ids.OID]uint64
+}
+
 // installReplacementLocked installs a validated replacement generation: its
 // catalog, rows, index roots and sequences publish at one boundary, and the
 // reserved OID, row, version, commit and serializable frontiers publish together.
 // The caller holds replacementMu and mu.
-func (e *Engine) installReplacementLocked(next *catalog.State, relations map[ids.ObjectAddress]*storage.Relation, sequences map[ids.ObjectAddress]*storage.SequenceGenerator, metadata map[ids.ObjectAddress]*storage.RelationMetadata, roots map[ids.ObjectAddress]*storage.IndexRoot, nextRow, nextVersion uint64, nextRevision ids.DefinitionRevision, nextOID ids.OID, progress map[ids.OID]uint64) {
-	sharedRoots := e.Catalog.ProjectSharedLocked(next, e.Cluster.Catalogs)
+func (e *Engine) installReplacementLocked(in installReplacementLockedInput) {
+	sharedRoots := e.Catalog.ProjectSharedLocked(in.Next, e.Cluster.Catalogs)
 	e.invalidateReplacedOriginSessionsLocked()
 	e.dropReplacedSlotsLocked()
-	e.replaceStatsLocked(next, relations)
-	e.Storage.SetFrontierLocked(nextRow, nextVersion)
-	e.Storage.ReplaceIndexRootsLocked(roots)
+	e.replaceStatsLocked(in.Next, in.Relations)
+	e.Storage.SetFrontierLocked(in.NextRow, in.NextVersion)
+	e.Storage.ReplaceIndexRootsLocked(in.Roots)
 	e.Visibility.AdvanceCommitSeqLocked()
-	next.SetEpoch(e.Catalog.State.Epoch() + 1)
-	e.installCatalogLocked(catalogInstall{next: next, relations: relations, metadata: metadata, database: DatabasePublish{Roots: sharedRoots}})
+	in.Next.SetEpoch(e.Catalog.State.Epoch() + 1)
+	e.installCatalogLocked(catalogInstall{next: in.Next, relations: in.Relations, metadata: in.Metadata, database: DatabasePublish{Roots: sharedRoots}})
 	e.retireReplacedReplicationOriginsLocked()
 	if e.Cluster != nil {
-		e.Cluster.origins.progress = progress
+		e.Cluster.origins.progress = in.Progress
 		e.bumpOriginProgressScopeLocked(ids.ObjectAddress{})
 		e.bumpOriginProgressScopeLocked(e.Catalog.DatabaseAddress())
 	}
-	e.Catalog.InstallOIDFrontierLocked(nextOID)
+	e.Catalog.InstallOIDFrontierLocked(in.NextOID)
 	for store := range e.Cluster.Catalogs {
-		store.InstallOIDFrontierLocked(max(store.NextOID(), nextOID))
+		store.InstallOIDFrontierLocked(max(store.NextOID(), in.NextOID))
 	}
 	e.DatabaseFrozenXID = 0
 	e.Progress.VacuumByTx = nil
 	e.Progress.ClusterByTx = nil
-	for address, store := range relations {
-		if relation, ok := next.Relation(address); ok && relation.RelationKind.Stored() {
+	for address, store := range in.Relations {
+		if relation, ok := in.Next.Relation(address); ok && relation.RelationKind.Stored() {
 			e.Visibility.InitializeMaintenanceLocked(store)
 		}
 	}
 	e.UpdateDatabaseMaintenanceLocked()
 	e.Exclusions.ResetLocked()
-	e.Storage.ReplaceSequencesLocked(sequences)
+	e.Storage.ReplaceSequencesLocked(in.Sequences)
 	e.clearPersistentSequenceMemoryLocked()
-	e.Catalog.InstallRevisionFrontierLocked(nextRevision)
+	e.Catalog.InstallRevisionFrontierLocked(in.NextRevision)
 	e.fenceSerializableLocked()
 	e.Visibility.RetireCommitTimestampsLocked()
 }

@@ -45,7 +45,18 @@ func (h *statementHost) InvokeSQLRoutine(d *catalog.Procedure, frame *proc.Frame
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	return h.scope().executeSQLRoutine(d, frame, resultUsage, nil, inputCollation, assignmentPlanning, constantPlanning, nil, admission, accepted)
+	return h.scope().executeSQLRoutine(executeSQLRoutineInput{
+		Procedure:          d,
+		Frame:              frame,
+		ResultUsage:        resultUsage,
+		SupportOwner:       nil,
+		InputCollation:     inputCollation,
+		AssignmentPlanning: assignmentPlanning,
+		ConstantPlanning:   constantPlanning,
+		Values:             nil,
+		Admission:          admission,
+		Accepted:           accepted,
+	})
 }
 
 func (h *statementHost) InvokeSQLRoutineSet(d *catalog.Procedure, frame *proc.Frame, resultUsage sqltype.Usage, collation sqltype.CollationRef, assignmentPlanning, constantPlanning bool, initialized exec.RoutineInitializationCall) ([]sqltype.Value, error) {
@@ -54,7 +65,18 @@ func (h *statementHost) InvokeSQLRoutineSet(d *catalog.Procedure, frame *proc.Fr
 	if err != nil {
 		return nil, err
 	}
-	_, err = h.scope().executeSQLRoutine(d, frame, resultUsage, nil, collation, assignmentPlanning, constantPlanning, &values, admission, nil)
+	_, err = h.scope().executeSQLRoutine(executeSQLRoutineInput{
+		Procedure:          d,
+		Frame:              frame,
+		ResultUsage:        resultUsage,
+		SupportOwner:       nil,
+		InputCollation:     collation,
+		AssignmentPlanning: assignmentPlanning,
+		ConstantPlanning:   constantPlanning,
+		Values:             &values,
+		Admission:          admission,
+		Accepted:           nil,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -110,12 +132,39 @@ const (
 // invokeSQLRoutine borrows the admitted operation/transaction. It never acquires
 // a driver connection, starts a root command, calls Finish or ends the operation.
 func (parent *StatementScope) invokeSQLRoutine(d *catalog.Procedure, frame *proc.Frame, resultUsage sqltype.Usage, supportOwner *catalog.Procedure, inputCollation sqltype.CollationRef, assignmentPlanning, constantPlanning bool, values *[]sqltype.Value) (value sqltype.Value, err error) {
-	return parent.executeSQLRoutine(d, frame, resultUsage, supportOwner, inputCollation, assignmentPlanning, constantPlanning, values, explicitSQLRoutineAdmission, nil)
+	return parent.executeSQLRoutine(executeSQLRoutineInput{
+		Procedure:          d,
+		Frame:              frame,
+		ResultUsage:        resultUsage,
+		SupportOwner:       supportOwner,
+		InputCollation:     inputCollation,
+		AssignmentPlanning: assignmentPlanning,
+		ConstantPlanning:   constantPlanning,
+		Values:             values,
+		Admission:          explicitSQLRoutineAdmission,
+		Accepted:           nil,
+	})
+}
+
+// executeSQLRoutineInput carries the arguments of executeSQLRoutine.
+type executeSQLRoutineInput struct {
+	Procedure          *catalog.Procedure
+	Frame              *proc.Frame
+	ResultUsage        sqltype.Usage
+	SupportOwner       *catalog.Procedure
+	InputCollation     sqltype.CollationRef
+	AssignmentPlanning bool
+	ConstantPlanning   bool
+	Values             *[]sqltype.Value
+	Admission          sqlRoutineAdmission
+	Accepted           *exec.AcceptedDefaultInvocation
 }
 
 // executeSQLRoutine shares descriptor validation, body authority and unwind.
 // Catalog-selected FDW invocation omits only the explicit-call EXECUTE check.
-func (parent *StatementScope) executeSQLRoutine(d *catalog.Procedure, frame *proc.Frame, resultUsage sqltype.Usage, supportOwner *catalog.Procedure, inputCollation sqltype.CollationRef, assignmentPlanning, constantPlanning bool, values *[]sqltype.Value, admission sqlRoutineAdmission, accepted *exec.AcceptedDefaultInvocation) (value sqltype.Value, err error) {
+func (parent *StatementScope) executeSQLRoutine(in executeSQLRoutineInput) (value sqltype.Value, err error) {
+	d := in.Procedure
+	inputCollation := in.InputCollation
 	restoreRelations := parent.installNamedRelations(nil)
 	defer restoreRelations()
 	if err = parent.invocation.enter(); err != nil {
@@ -125,15 +174,15 @@ func (parent *StatementScope) executeSQLRoutine(d *catalog.Procedure, frame *pro
 	e := parent.Engine()
 	environment := d
 	e.Mu.Lock()
-	if e.Sepgsql != nil && admission == explicitSQLRoutineAdmission && supportOwner == nil {
+	if e.Sepgsql != nil && in.Admission == explicitSQLRoutineAdmission && in.SupportOwner == nil {
 		e.Mu.Unlock()
 		return value, fmt.Errorf("stuntgres: missing ordinary routine initialization receipt")
 	}
 	auth, err := parent.RoutineAuthorizationLocked()
 	if err == nil {
 		var current *catalog.Procedure
-		if accepted != nil {
-			environment, current, err = accepted.Validate(auth.routineAccess(), HostOf(parent), d)
+		if in.Accepted != nil {
+			environment, current, err = in.Accepted.Validate(auth.routineAccess(), HostOf(parent), d)
 			if err == nil {
 				d = current
 			}
@@ -145,16 +194,16 @@ func (parent *StatementScope) executeSQLRoutine(d *catalog.Procedure, frame *pro
 			}
 		}
 		if err == nil {
-			if supportOwner != nil {
-				current, failure := routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, supportOwner)
+			if in.SupportOwner != nil {
+				current, failure := routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, in.SupportOwner)
 				if failure != nil {
 					e.Mu.Unlock()
 					return value, failure
 				}
 				auth.State.CurrentUser = current.Owner
 			}
-			if admission == explicitSQLRoutineAdmission {
-				err = auth.Check(access.Requirement{Object: e.Catalog.Domain.Ref(auth.Catalog.Epoch(), d.Address()), Privileges: authorization.ExecutePrivilege, RoutineACLOnly: supportOwner != nil})
+			if in.Admission == explicitSQLRoutineAdmission {
+				err = auth.Check(access.Requirement{Object: e.Catalog.Domain.Ref(auth.Catalog.Epoch(), d.Address()), Privileges: authorization.ExecutePrivilege, RoutineACLOnly: in.SupportOwner != nil})
 			}
 		}
 	}
@@ -178,12 +227,12 @@ func (parent *StatementScope) executeSQLRoutine(d *catalog.Procedure, frame *pro
 		return value, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "trigger functions can only be called as triggers", Context: fmt.Sprintf("compilation of PL/pgSQL function %q near line 1", d.Name())}
 	}
 	if d.Strict {
-		for _, argument := range frame.Parameters {
+		for _, argument := range in.Frame.Parameters {
 			if argument.IsNull() {
 				if err = parent.executionContext().Err(); err != nil {
 					return value, err
 				}
-				return sqltype.Null(resultUsage.Type), nil
+				return sqltype.Null(in.ResultUsage.Type), nil
 			}
 		}
 	}
@@ -195,25 +244,25 @@ func (parent *StatementScope) executeSQLRoutine(d *catalog.Procedure, frame *pro
 		return value, err
 	}
 	defer func() { err = leaveEnvironment(err) }()
-	leavePolicy := parent.activateRoutineCommandPolicy(d, constantPlanning)
+	leavePolicy := parent.activateRoutineCommandPolicy(d, in.ConstantPlanning)
 	defer leavePolicy()
-	stats := parent.beginStatsFunction(e.Catalog.Domain.Ref(read.Epoch(), d.Address()), statsFunctionLanguage(d), constantPlanning)
+	stats := parent.beginStatsFunction(e.Catalog.Domain.Ref(read.Epoch(), d.Address()), statsFunctionLanguage(d), in.ConstantPlanning)
 	defer func() { parent.endStatsFunction(stats, err == nil) }()
 	if d.Sepgsql != nil {
-		return parent.invokeSepgsql(d, frame, resultUsage)
+		return parent.invokeSepgsql(d, in.Frame, in.ResultUsage)
 	}
 	if d.Host != nil {
 		if d.Host.Layout.Procedure {
-			scalar, failure := parent.invokeHostRoutine(d, frame, catalog.HostResultUsage(d.Host.Layout), auth)
+			scalar, failure := parent.invokeHostRoutine(d, in.Frame, catalog.HostResultUsage(d.Host.Layout), auth)
 			if failure != nil {
 				return value, failure
 			}
-			return d.Host.WrapResult(parent.executionContext(), scalar, resultUsage, parent.Input, parent.Output)
+			return d.Host.WrapResult(parent.executionContext(), scalar, in.ResultUsage, parent.Input, parent.Output)
 		}
-		return parent.invokeHostRoutine(d, frame, resultUsage, auth)
+		return parent.invokeHostRoutine(d, in.Frame, in.ResultUsage, auth)
 	}
 	if d.RoutineDefinition().Kind == proc.PLpgSQLBody {
-		return parent.invokePLRoutineSpecialized(d, frame, read, inputCollation, resultUsage, values)
+		return parent.invokePLRoutineSpecialized(d, in.Frame, read, inputCollation, in.ResultUsage, in.Values)
 	}
 	// SQL-language body utilities run in an atomic query context, even when
 	// the procedure's outer CALL was non-atomic. The invocation defer restores
@@ -247,11 +296,11 @@ func (parent *StatementScope) executeSQLRoutine(d *catalog.Procedure, frame *pro
 	if len(statements) == 0 && !d.SQL.Void() {
 		name, failure := CaptureTypeDiagnosticName(auth)
 		if failure == nil {
-			failure = SQLRoutineFinalError(resultUsage, name)
+			failure = SQLRoutineFinalError(in.ResultUsage, name)
 		}
 		return value, exec.SQLRoutineStatementContext(failure, d.Name(), 1)
 	}
-	signature := proc.InvocationSignature{Inputs: frame.Inputs, Result: resultUsage}
+	signature := proc.InvocationSignature{Inputs: in.Frame.Inputs, Result: in.ResultUsage}
 	if retained.definition != d.SQL || retained.name != d.Name() || retained.inputCollation != inputCollation || !retained.signature.Equal(signature) || len(retained.descriptions) != len(statements) {
 		retained = sqlRoutineAnalysis{definition: d.SQL, name: d.Name(), statements: statements, descriptions: make([]Description, len(statements)), inputCollation: inputCollation, signature: signature}
 		retained.activation, err = d.SQL.Specialize(signature)
@@ -259,7 +308,7 @@ func (parent *StatementScope) executeSQLRoutine(d *catalog.Procedure, frame *pro
 			return value, exec.SQLRoutineStatementContext(err, d.Name(), 1)
 		}
 	}
-	value = sqltype.Null(resultUsage.Type)
+	value = sqltype.Null(in.ResultUsage.Type)
 	live := routineLive{parent: parent.invocation.live, sqlName: d.Name()}
 	parent.invocation.live = &live
 	defer func() { parent.invocation.live = live.parent; live = routineLive{} }()
@@ -267,7 +316,7 @@ func (parent *StatementScope) executeSQLRoutine(d *catalog.Procedure, frame *pro
 		live.statement = i + 1
 		terminal := i == len(statements)-1 && !d.SQL.Void()
 		binding := initializing
-		value, err = parent.executeSQLRoutineCommand(d, retained.activation, program, frame, statement, i, terminal, read, &retained.descriptions[i], resultUsage, inputCollation, assignmentPlanning, values, &binding)
+		value, err = parent.executeSQLRoutineCommand(d, retained.activation, program, in.Frame, statement, i, terminal, read, &retained.descriptions[i], in.ResultUsage, inputCollation, in.AssignmentPlanning, in.Values, &binding)
 		if err != nil {
 			// Classify a genuine user cancel while the reached SQL frame still
 			// owns its context. Aggregate support also retains its statement

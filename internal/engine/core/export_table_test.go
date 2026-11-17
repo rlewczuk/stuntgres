@@ -15,7 +15,17 @@ import (
 
 // StagePrivateColumnShape calls stagePrivateColumnShape.
 func StagePrivateColumnShape(evaluation *exec.Context, stage *CatalogStage, changes *session.Journal, old *catalog.Relation, next *catalog.Relation, writes []storage.RowVersion, deletes *visibility.PrivateDeletes, snapshot visibility.Root, snapshotExists bool, stable bool) ([]storage.RowVersion, *visibility.PrivateDeletes, bool, error) {
-	return stagePrivateColumnShape(evaluation, stage, changes, old, next, writes, deletes, snapshot, snapshotExists, stable)
+	return stagePrivateColumnShape(evaluation, stagePrivateColumnShapeInput{
+		Stage:          stage,
+		Changes:        changes,
+		Old:            old,
+		Next:           next,
+		Writes:         writes,
+		Deletes:        deletes,
+		Snapshot:       snapshot,
+		SnapshotExists: snapshotExists,
+		Stable:         stable,
+	})
 }
 
 // ScopeCheckConstraintCommandEvents calls x.checkConstraintCommandEvents.

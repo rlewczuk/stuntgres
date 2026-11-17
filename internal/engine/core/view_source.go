@@ -16,19 +16,32 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
+// openRelationSourceAndUnlockInput carries the arguments of openRelationSourceAndUnlock.
+type openRelationSourceAndUnlockInput struct {
+	Ref                     ids.ObjectRef
+	Invoker                 authorization.PrincipalRef
+	Mark                    plan.RowMark
+	Locks                   *exec.LockContext
+	OutputUses              []int
+	Keep                    pgcatalog.Keep
+	Capture                 bool
+	SuppressScalarStatsRead bool
+	FunctionStats           *catalogrt.FunctionStatsDemand
+}
+
 // openRelationSourceAndUnlock consumes e.mu on every return. Definition relation
 // principals affect ACL and row-security checks; expressions keep the invoker.
 // keep is the catalog producer row test (see catalogSourceKeep), or zero.
 // capture is false only for this SELECT's proven undemanded catalog input.
 // Scalar statistics suppression preserves separately admitted getter ACLs.
-func (e *Engine) openRelationSourceAndUnlock(scope *StatementScope, ref ids.ObjectRef, invoker authorization.PrincipalRef, mark plan.RowMark, locks *exec.LockContext, outputUses []int, keep pgcatalog.Keep, capture, suppressScalarStatsRead bool, functionStats *catalogrt.FunctionStatsDemand) (*exec.Source, error) {
+func (e *Engine) openRelationSourceAndUnlock(scope *StatementScope, in openRelationSourceAndUnlockInput) (*exec.Source, error) {
 	ctx := scope.Op.Context()
 	if err := ctx.Err(); err != nil {
 		e.Mu.Unlock()
 		return nil, err
 	}
-	d, exists := e.PrivateCatalogLocked(scope.PendingCatalog()).Relation(ref.Address)
-	if ref.Domain() != e.Catalog.Domain || ref.Epoch != e.Catalog.State.Epoch() || !exists {
+	d, exists := e.PrivateCatalogLocked(scope.PendingCatalog()).Relation(in.Ref.Address)
+	if in.Ref.Domain() != e.Catalog.Domain || in.Ref.Epoch != e.Catalog.State.Epoch() || !exists {
 		e.Mu.Unlock()
 		return nil, ids.ErrCatalogReplaced
 	}
@@ -38,20 +51,20 @@ func (e *Engine) openRelationSourceAndUnlock(scope *StatementScope, ref ids.Obje
 	}
 	switch d.RelationKind {
 	case catalog.ForeignRelation:
-		source, err := e.captureForeignSourceLocked(scope, ref, d, invoker, outputUses, mark)
+		source, err := e.captureForeignSourceLocked(scope, in.Ref, d, in.Invoker, in.OutputUses, in.Mark)
 		e.Mu.Unlock()
 		return source, err
 	case catalog.CatalogRelation:
 		// Common SELECT admission and current descriptor/view validation remain
 		// mandatory. Only a proven undemanded input elides its producer/getter.
 		// Scalar statistics getter ACLs were already admitted during preparation.
-		if !capture {
+		if !in.Capture {
 			e.Mu.Unlock()
-			return &exec.Source{Ref: ref, Kind: exec.SourceMaterialized, FlatWidth: len(d.Columns), Anonymous: [][]sqltype.Value{}}, nil
+			return &exec.Source{Ref: in.Ref, Kind: exec.SourceMaterialized, FlatWidth: len(d.Columns), Anonymous: [][]sqltype.Value{}}, nil
 		}
-		return e.openCatalogSourceAndUnlock(scope, ref, d, keep, outputUses, suppressScalarStatsRead, functionStats)
+		return e.openCatalogSourceAndUnlock(scope, in.Ref, d, in.Keep, in.OutputUses, in.SuppressScalarStatsRead, in.FunctionStats)
 	case catalog.SequenceRelation:
-		source, err := e.captureSequenceSourceLocked(scope, ref, d)
+		source, err := e.captureSequenceSourceLocked(scope, in.Ref, d)
 		e.Mu.Unlock()
 		return source, err
 	case catalog.ViewRelation:
@@ -64,21 +77,21 @@ func (e *Engine) openRelationSourceAndUnlock(scope *StatementScope, ref ids.Obje
 		views := scope.viewCreation()
 		views.Active = append(views.Active, d.Address())
 		defer func() { views.Active = views.Active[:len(views.Active)-1] }()
-		root, source, err := e.PrepareStoredQueryAndUnlock(scope, ref, stored.ViewOf(d), invoker, mark, locks, outputUses)
+		root, source, err := e.PrepareStoredQueryAndUnlock(scope, in.Ref, stored.ViewOf(d), in.Invoker, in.Mark, in.Locks, in.OutputUses)
 		if err != nil {
 			return nil, err
 		}
-		bridge := &exec.Source{Ref: ref, Authority: scope.authority, Locks: locks, NestedRoot: root, NestedInputs: source, Kind: exec.SourceMaterialized, FlatWidth: len(root.Schema()), Inherited: mark}
+		bridge := &exec.Source{Ref: in.Ref, Authority: scope.authority, Locks: in.Locks, NestedRoot: root, NestedInputs: source, Kind: exec.SourceMaterialized, FlatWidth: len(root.Schema()), Inherited: in.Mark}
 		borrowQueryAuthority(bridge, scope)
-		if locks != nil {
+		if in.Locks != nil {
 			occurrences := exec.QueryTreeOccurrences(root, source, nil)
 			bridge.Lineage = &exec.QueryLockLineage{Root: root, Inputs: source, Stage: &exec.Source{Kind: exec.SourceMaterialized, Occurrences: occurrences}}
 		}
 		return bridge, nil
 	case catalog.PartitionedRelation:
 		var leaves [1]exec.Leaf
-		leaves[0] = exec.Leaf{Ref: ref, Relation: d}
-		source, err := e.CaptureQuerySourcesForInvokerRelock(scope, leaves[:], false, invoker, mark, locks)
+		leaves[0] = exec.Leaf{Ref: in.Ref, Relation: d}
+		source, err := e.CaptureQuerySourcesForInvokerRelock(scope, leaves[:], false, in.Invoker, in.Mark, in.Locks)
 		e.Mu.Unlock()
 		if err != nil {
 			return nil, err

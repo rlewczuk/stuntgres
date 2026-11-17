@@ -71,32 +71,83 @@ func (scope *StatementScope) StageColumnShape(stage *CatalogStage, changes *sess
 	snapshot, snapshotExists := scope.Owner.Roots[old.Address()]
 	stage.Owner.Mu.Unlock()
 	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: scope.executionContext(), Host: HostOf(scope), Input: scope.Input, Output: scope.Output}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
-	writes, deletes, projected, err := stagePrivateColumnShapeMetadata(&evaluation, stage, changes, old, next, writes, deletes, snapshot, snapshotExists, scope.Owner.Isolation.Stable(), metadataPrepared)
+	writes, deletes, projected, err := stagePrivateColumnShapeMetadata(&evaluation, stagePrivateColumnShapeMetadataInput{
+		Stage:            stage,
+		Changes:          changes,
+		Old:              old,
+		Next:             next,
+		Writes:           writes,
+		Deletes:          deletes,
+		Snapshot:         snapshot,
+		SnapshotExists:   snapshotExists,
+		Stable:           scope.Owner.Isolation.Stable(),
+		MetadataPrepared: metadataPrepared,
+	})
 	if err == nil && projected {
 		scope.StageProjectedColumnRoots(old.Address(), writes, deletes)
 	}
 	return err
 }
 
-func stagePrivateColumnShape(evaluation *exec.Context, stage *CatalogStage, changes *session.Journal, old, next *catalog.Relation, writes []storage.RowVersion, deletes *visibility.PrivateDeletes, snapshot visibility.Root, snapshotExists, stable bool) ([]storage.RowVersion, *visibility.PrivateDeletes, bool, error) {
-	return stagePrivateColumnShapeMetadata(evaluation, stage, changes, old, next, writes, deletes, snapshot, snapshotExists, stable, false)
+// stagePrivateColumnShapeInput carries the arguments of stagePrivateColumnShape.
+type stagePrivateColumnShapeInput struct {
+	Stage          *CatalogStage
+	Changes        *session.Journal
+	Old            *catalog.Relation
+	Next           *catalog.Relation
+	Writes         []storage.RowVersion
+	Deletes        *visibility.PrivateDeletes
+	Snapshot       visibility.Root
+	SnapshotExists bool
+	Stable         bool
+}
+
+func stagePrivateColumnShape(evaluation *exec.Context, in stagePrivateColumnShapeInput) ([]storage.RowVersion, *visibility.PrivateDeletes, bool, error) {
+	return stagePrivateColumnShapeMetadata(evaluation, stagePrivateColumnShapeMetadataInput{
+		Stage:            in.Stage,
+		Changes:          in.Changes,
+		Old:              in.Old,
+		Next:             in.Next,
+		Writes:           in.Writes,
+		Deletes:          in.Deletes,
+		Snapshot:         in.Snapshot,
+		SnapshotExists:   in.SnapshotExists,
+		Stable:           in.Stable,
+		MetadataPrepared: false,
+	})
+}
+
+// stagePrivateColumnShapeMetadataInput carries the arguments of stagePrivateColumnShapeMetadata.
+type stagePrivateColumnShapeMetadataInput struct {
+	Stage            *CatalogStage
+	Changes          *session.Journal
+	Old              *catalog.Relation
+	Next             *catalog.Relation
+	Writes           []storage.RowVersion
+	Deletes          *visibility.PrivateDeletes
+	Snapshot         visibility.Root
+	SnapshotExists   bool
+	Stable           bool
+	MetadataPrepared bool
 }
 
 // The prepared path consumes the same physical projector after the immutable
 // descriptor/index/lineage effects have been applied to this sole stage.
-func stagePrivateColumnShapeMetadata(evaluation *exec.Context, stage *CatalogStage, changes *session.Journal, old, next *catalog.Relation, writes []storage.RowVersion, deletes *visibility.PrivateDeletes, snapshot visibility.Root, snapshotExists, stable, metadataPrepared bool) ([]storage.RowVersion, *visibility.PrivateDeletes, bool, error) {
+func stagePrivateColumnShapeMetadata(evaluation *exec.Context, in stagePrivateColumnShapeMetadataInput) ([]storage.RowVersion, *visibility.PrivateDeletes, bool, error) {
+	writes := in.Writes
+	deletes := in.Deletes
 	ctx := evaluation.Context
-	e := stage.Owner
+	e := in.Stage.Owner
 	e.Mu.Lock()
-	original := e.Storage.Relations[old.Address()]
-	store := e.PrivateStorageLocked(changes, old.Address())
-	shape, exists := changes.Storage[old.Address()]
+	original := e.Storage.Relations[in.Old.Address()]
+	store := e.PrivateStorageLocked(in.Changes, in.Old.Address())
+	shape, exists := in.Changes.Storage[in.Old.Address()]
 	if store == nil || original == nil && !exists {
 		e.Mu.Unlock()
 		return nil, nil, false, fmt.Errorf("stuntgres: relation storage is missing")
 	}
 	if !exists {
-		storageOwner, ok := stage.Base.Relation(old.Address())
+		storageOwner, ok := in.Stage.Base.Relation(in.Old.Address())
 		if !ok {
 			e.Mu.Unlock()
 			return nil, nil, false, fmt.Errorf("stuntgres: relation storage descriptor is missing")
@@ -105,28 +156,28 @@ func stagePrivateColumnShapeMetadata(evaluation *exec.Context, stage *CatalogSta
 	}
 	e.Mu.Unlock()
 	sourceWrites := writes
-	shape, writes, deletes, err := session.ProjectColumnShapeRoots(ctx, stable, shape.Relation, next, store, shape, snapshot, snapshotExists, writes, deletes)
+	shape, writes, deletes, err := session.ProjectColumnShapeRoots(ctx, in.Stable, shape.Relation, in.Next, store, shape, in.Snapshot, in.SnapshotExists, writes, deletes)
 	if err != nil {
 		return nil, nil, false, err
 	}
-	if !metadataPrepared {
-		if err = stage.Replace(next); err != nil {
+	if !in.MetadataPrepared {
+		if err = in.Stage.Replace(in.Next); err != nil {
 			return nil, nil, false, err
 		}
 	}
 	e.Mu.Lock()
-	if !metadataPrepared {
-		err = EvolveStageIndexesLocked(stage, old.Address(), nil)
+	if !in.MetadataPrepared {
+		err = EvolveStageIndexesLocked(in.Stage, in.Old.Address(), nil)
 	}
 	if err == nil {
-		for address, descriptor := range stage.Descriptors() {
+		for address, descriptor := range in.Stage.Descriptors() {
 			index, ok := descriptor.(*catalog.Relation)
-			if ok && index.SQLIndex != nil && index.SQLIndex.Parent == old.Address() {
-				e.CatalogChangeLocked(changes, address, index)
+			if ok && index.SQLIndex != nil && index.SQLIndex.Parent == in.Old.Address() {
+				e.CatalogChangeLocked(in.Changes, address, index)
 			}
 		}
 	}
-	evaluation.Catalog = e.StageRead(stage)
+	evaluation.Catalog = e.StageRead(in.Stage)
 	e.Mu.Unlock()
 	if err != nil {
 		return nil, nil, false, err
@@ -137,13 +188,13 @@ func stagePrivateColumnShapeMetadata(evaluation *exec.Context, stage *CatalogSta
 	} else {
 		evaluation.Context = util.ActivateExecutionPause(ctx)
 	}
-	changes.Storage[old.Address()] = shape
+	in.Changes.Storage[in.Old.Address()] = shape
 	var transported bool
-	writes, transported, err = TransportIndexLayouts(evaluation, stage, changes, next, store, shape.Replacement, sourceWrites, writes)
+	writes, transported, err = TransportIndexLayouts(evaluation, in.Stage, in.Changes, in.Next, store, shape.Replacement, sourceWrites, writes)
 	if err != nil {
 		return nil, nil, false, err
 	}
-	if err = index.PrepareAlterIndexRoots(evaluation, changes, stage.Base, next, shape.Replacement, nil, false); err != nil {
+	if err = index.PrepareAlterIndexRoots(evaluation, in.Changes, in.Stage.Base, in.Next, shape.Replacement, nil, false); err != nil {
 		return nil, nil, false, err
 	}
 	return writes, deletes, shape.Replacement != store || transported, nil

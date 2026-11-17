@@ -185,7 +185,17 @@ func ScopeExecuteSavepoint(x *StatementScope, control *parser.SavepointControl, 
 
 // EngineOpenRelationSourceAndUnlock calls x.openRelationSourceAndUnlock.
 func EngineOpenRelationSourceAndUnlock(x *Engine, scope *StatementScope, ref ids.ObjectRef, invoker authorization.PrincipalRef, mark plan.RowMark, locks *exec.LockContext, outputUses []int) (*exec.Source, error) {
-	return x.openRelationSourceAndUnlock(scope, ref, invoker, mark, locks, outputUses, pgcatalog.Keep{}, true, false, nil)
+	return x.openRelationSourceAndUnlock(scope, openRelationSourceAndUnlockInput{
+		Ref:                     ref,
+		Invoker:                 invoker,
+		Mark:                    mark,
+		Locks:                   locks,
+		OutputUses:              outputUses,
+		Keep:                    pgcatalog.Keep{},
+		Capture:                 true,
+		SuppressScalarStatsRead: false,
+		FunctionStats:           nil,
+	})
 }
 
 // ScopeAcquireMaterializedRefresh calls x.acquireMaterializedRefresh.

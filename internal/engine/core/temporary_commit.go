@@ -83,7 +83,17 @@ func (e *Engine) prepareTemporaryCommit(op *session.Operation, ref ids.TxRef, wr
 		project := func(old, replacement *catalog.Relation) error {
 			owner := op.Session.Transactions
 			snapshot, exists := owner.Roots[old.Address()]
-			rows, deleted, _, err := stagePrivateColumnShape(&evaluation, stage, next, old, replacement, nextWrites[old.Address()], nextDeletes[old.Address()], snapshot, exists, owner.Isolation.Stable())
+			rows, deleted, _, err := stagePrivateColumnShape(&evaluation, stagePrivateColumnShapeInput{
+				Stage:          stage,
+				Changes:        next,
+				Old:            old,
+				Next:           replacement,
+				Writes:         nextWrites[old.Address()],
+				Deletes:        nextDeletes[old.Address()],
+				Snapshot:       snapshot,
+				SnapshotExists: exists,
+				Stable:         owner.Isolation.Stable(),
+			})
 			if err != nil {
 				return err
 			}

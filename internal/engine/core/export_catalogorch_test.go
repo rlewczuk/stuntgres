@@ -32,7 +32,20 @@ func EngineCatalogAuthorityPreflightLocked(x *Engine, a *session.CatalogAuthorit
 
 // EngineInstallForeignCatalogLocked calls x.installForeignCatalogLocked.
 func EngineInstallForeignCatalogLocked(x *Engine, ctx context.Context, next *catalog.State, relations map[ids.ObjectAddress]*storage.Relation, sequences map[ids.ObjectAddress]*storage.SequenceGenerator, nextRevision ids.DefinitionRevision, prepared index.RemintedIndexStorage, oids catalog.OIDReservation) error {
-	return x.installForeignCatalogLocked(ctx, next, relations, sequences, nextRevision, prepared, oids, nil, nil, nil, x.originProgressPredecessorLocked(), nil, nil)
+	return x.installForeignCatalogLocked(ctx, installForeignCatalogLockedInput{
+		Next:                next,
+		Relations:           relations,
+		Sequences:           sequences,
+		NextRevision:        nextRevision,
+		Prepared:            prepared,
+		Oids:                oids,
+		ExtendedStatistics:  nil,
+		AttributeStatistics: nil,
+		RelationStatistics:  nil,
+		OriginPredecessor:   x.originProgressPredecessorLocked(),
+		OriginProgress:      nil,
+		ControlAuthority:    nil,
+	})
 }
 
 // EnginePrepareCatalogOverlayIndexes calls x.prepareCatalogOverlayIndexes.
