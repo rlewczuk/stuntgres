@@ -173,7 +173,7 @@ func TestCircleOperators(t *testing.T) {
 			}
 		}
 	}
-	for op := CircleEqual; op <= CircleGreaterEqual; op++ {
+	for op := CircleEqual; op <= circleGreaterEqual; op++ {
 		p, _ := BindCircle(op, types[Bool].Usage(), d.Usage(), d.Usage())
 		nan := circleUnitInput(t, d, "0,0,NaN")
 		v, err := p.Evaluate(ctx, [2]Value{nan, nan})
@@ -185,7 +185,7 @@ func TestCircleOperators(t *testing.T) {
 		a, b string
 		want float64
 	}{{"0,0,1", "5,0,1", 3}, {"0,0,2", "1,0,1", 0}} {
-		p, _ := BindCircle(CircleDistance, types[Float8].Usage(), d.Usage(), d.Usage())
+		p, _ := BindCircle(circleDistance, types[Float8].Usage(), d.Usage(), d.Usage())
 		v, err := p.Evaluate(ctx, [2]Value{circleUnitInput(t, d, tc.a), circleUnitInput(t, d, tc.b)})
 		if err != nil || v.floating != tc.want {
 			t.Fatal(v, err)
@@ -268,7 +268,7 @@ func TestCircleDefaultCapabilities(t *testing.T) {
 func circleUnitDistanceEdges(t *testing.T) {
 	types := testTypes()
 	d := types[Circle]
-	p, err := BindCircle(CircleDistance, types[Float8].Usage(), d.Usage(), d.Usage())
+	p, err := BindCircle(circleDistance, types[Float8].Usage(), d.Usage(), d.Usage())
 	if err != nil {
 		t.Fatal(err)
 	}

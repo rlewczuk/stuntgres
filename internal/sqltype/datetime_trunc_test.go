@@ -245,11 +245,11 @@ func TestDatetimeTruncCapturedAbbreviations(t *testing.T) {
 		set                     TimezoneAbbreviations
 		y, m, day, hour, minute int
 	}{
-		{"UTC", "EST", TimezoneAbbreviationsDefault, 2004, 7, 1, 5, 0},
+		{"UTC", "EST", timezoneAbbreviationsDefault, 2004, 7, 1, 5, 0},
 		{"UTC", "EST", TimezoneAbbreviationsAustralia, 2004, 6, 30, 14, 0},
 		{"America/New_York", "EST", TimezoneAbbreviationsAustralia, 2004, 7, 1, 5, 0},
 		{"America/New_York", "CST", TimezoneAbbreviationsAustralia, 2004, 6, 30, 14, 30},
-		{"UTC", "CST", TimezoneAbbreviationsDefault, 2004, 7, 1, 6, 0},
+		{"UTC", "CST", timezoneAbbreviationsDefault, 2004, 7, 1, 6, 0},
 	} {
 		zone, err := ResolveZone(tc.session)
 		if err != nil {

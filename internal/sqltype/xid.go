@@ -20,7 +20,7 @@ func (v Value) XID() (uint32, error) {
 // IsTransactionIdentifier classifies scalar identity, not array executability.
 func IsTransactionIdentifier(id ID) bool { return id == Xid || id == Cid || id == Xid8 }
 
-func CIDValue(d *Descriptor, n uint32) (Value, error) {
+func cidValue(d *Descriptor, n uint32) (Value, error) {
 	if d == nil || d.id != Cid {
 		return Value{}, fmt.Errorf("invalid cid descriptor")
 	}

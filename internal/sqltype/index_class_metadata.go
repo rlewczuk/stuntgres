@@ -121,9 +121,9 @@ func IndexClassMetadataAt(index int) (IndexClassMetadata, bool) {
 	} else if fact.method == 405 {
 		class, ok = LookupHashIndexClass(fact.name)
 	} else if fact.method == 4000 {
-		class, ok = LookupSPGiSTIndexClass(fact.name)
+		class, ok = lookupSPGiSTIndexClass(fact.name)
 	} else if fact.method == 2742 {
-		class, ok = LookupGinIndexClass(fact.name)
+		class, ok = lookupGinIndexClass(fact.name)
 	} else {
 		class, ok = LookupGiSTIndexClass(fact.name)
 	}
@@ -137,14 +137,14 @@ func IndexClassMetadataAt(index int) (IndexClassMetadata, bool) {
 	return IndexClassMetadata{OID: class.OID(), Method: fact.method, Family: fact.family, Input: input, KeyType: fact.keyType, Name: class.Name, Default: !fact.nondefault}, true
 }
 
-// IndexFamilyMetadata identifies an already referenced family, not a new index
+// indexFamilyMetadata identifies an already referenced family, not a new index
 // provider or SQL catalog. Released names cannot be derived from class names.
-type IndexFamilyMetadata struct {
+type indexFamilyMetadata struct {
 	OID, Method uint32
 	Name        string
 }
 
-func IndexFamilyMetadataByOID(oid uint32) (IndexFamilyMetadata, bool) {
+func indexFamilyMetadataByOID(oid uint32) (indexFamilyMetadata, bool) {
 	for _, f := range brinIndexFamilies {
 		if f.OID == oid {
 			return f, true
@@ -294,7 +294,7 @@ func IndexFamilyMetadataByOID(oid uint32) (IndexFamilyMetadata, bool) {
 	case 627:
 		name, method = "array_ops", 405
 	default:
-		return IndexFamilyMetadata{}, false
+		return indexFamilyMetadata{}, false
 	}
-	return IndexFamilyMetadata{OID: oid, Method: method, Name: name}, true
+	return indexFamilyMetadata{OID: oid, Method: method, Name: name}, true
 }

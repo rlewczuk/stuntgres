@@ -3,7 +3,7 @@ package sqltype
 import "fmt"
 
 func dateStyledOutput(day int64, style DateStyle) string {
-	if day == DateNegativeInfinity || day == DatePositiveInfinity {
+	if day == dateNegativeInfinity || day == datePositiveInfinity {
 		return dateOutput(day)
 	}
 	y, m, d := dayCivil(day)
@@ -24,7 +24,7 @@ func formattedDate(y, m, d int, style DateStyle) string {
 			return fmt.Sprintf("%02d/%02d/%04d", d, m, y)
 		}
 		return fmt.Sprintf("%02d/%02d/%04d", m, d, y)
-	case DatePostgres:
+	case datePostgres:
 		if style.Order == DateDMY {
 			return fmt.Sprintf("%02d-%02d-%04d", d, m, y)
 		}
@@ -48,7 +48,7 @@ func timestampStyledOutput(n int64, style DateStyle, zone string, east int32, zo
 	}
 	time := timeOutput(clock)
 	var text string
-	if style.Style == DatePostgres {
+	if style.Style == datePostgres {
 		weekday := int((day - unixEpochCivilDay + 4) % 7)
 		if weekday < 0 {
 			weekday += 7
@@ -64,7 +64,7 @@ func timestampStyledOutput(n int64, style DateStyle, zone string, east int32, zo
 		text = formattedDate(y, m, d, style) + " " + time
 	}
 	if zoned {
-		if style.Style == DateISO {
+		if style.Style == dateISO {
 			text += zoneOffsetOutput(east)
 		} else {
 			if len(zone) > 10 {

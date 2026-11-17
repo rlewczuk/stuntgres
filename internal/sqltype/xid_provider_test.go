@@ -162,7 +162,7 @@ func TestIdentifierScalarProviders(t *testing.T) {
 		if _, err := XIDValue(foreign, 1); err == nil {
 			t.Fatal("foreign xid constructor")
 		}
-		if _, err := CIDValue(foreign, 1); err == nil {
+		if _, err := cidValue(foreign, 1); err == nil {
 			t.Fatal("foreign cid constructor")
 		}
 		if _, err := XID8Value(foreign, 1); err == nil {

@@ -14,7 +14,7 @@ func TestGeometryConversionCEdges(t *testing.T) {
 	bits := [4]float64{math.Copysign(0, -1), math.SmallestNonzeroFloat64, math.Float64frombits(0xfff8000000000042), -3}
 	box := Value{typ: types[Box], geometry: &geometryPayload{coordinates: bits}}
 	original := box.geometry.coordinates
-	got, err := conversionUnitPlan(t, types, PolygonBox).Evaluate(ctx, [2]Value{box})
+	got, err := conversionUnitPlan(t, types, polygonBox).Evaluate(ctx, [2]Value{box})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +38,7 @@ func TestGeometryConversionCEdges(t *testing.T) {
 		}
 	}
 	inverted := Value{typ: types[Box], geometry: &geometryPayload{coordinates: [4]float64{-2, -3, 4, 5}}}
-	got, err = conversionUnitPlan(t, types, PolygonBox).Evaluate(ctx, [2]Value{inverted})
+	got, err = conversionUnitPlan(t, types, polygonBox).Evaluate(ctx, [2]Value{inverted})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestGeometryConversionCEdges(t *testing.T) {
 	open := Value{typ: types[Path], path: &pathPayload{closed: false, points: [][2]float64{{0, 0}, {1, 1}, {0, 0}}}}
 	_, err = conversionUnitPlan(t, types, PolygonPath).Evaluate(ctx, [2]Value{open})
 	circleUnitError(t, err, "22023", "open path cannot be converted to polygon")
-	circlePlan := conversionUnitPlan(t, types, PolygonCirclePoints)
+	circlePlan := conversionUnitPlan(t, types, polygonCirclePoints)
 	circleCall := func(n int64, c circleDatum) (Value, error) {
 		return circlePlan.Evaluate(ctx, [2]Value{{typ: types[Int4], integer: n}, {typ: types[Circle], circle: c}})
 	}
@@ -143,7 +143,7 @@ func TestGeometryConversionCEdges(t *testing.T) {
 			t.Fatal("infinite x sign")
 		}
 	}
-	_, err = conversionUnitPlan(t, types, PolygonCircle).Evaluate(ctx, [2]Value{{typ: types[Circle], circle: circleDatum{}}})
+	_, err = conversionUnitPlan(t, types, polygonCircle).Evaluate(ctx, [2]Value{{typ: types[Circle], circle: circleDatum{}}})
 	var diagnostic *sqlstate.Error
 	if !errors.As(err, &diagnostic) || diagnostic.Context != "SQL function \"polygon\" statement 1" {
 		t.Fatal("unary wrapper context", err)
@@ -152,7 +152,7 @@ func TestGeometryConversionCEdges(t *testing.T) {
 		op    GeometryConversion
 		value Value
 	}{
-		{PolygonBox, Value{typ: types[Box]}},
+		{polygonBox, Value{typ: types[Box]}},
 		{PolygonPath, Value{typ: types[Path]}},
 		{PolygonPath, Value{typ: types[Path], path: &pathPayload{closed: true}}},
 	} {
@@ -167,7 +167,7 @@ func TestGeometryConversionCEdges(t *testing.T) {
 		values [2]Value
 	}{
 		{PolygonPath, [2]Value{{typ: types[Path], path: &pathPayload{closed: true, points: [][2]float64{{0, 0}, {1, 1}, {2, 0}}}}}},
-		{PolygonCirclePoints, [2]Value{{typ: types[Int4], integer: 12}, {typ: types[Circle], circle: circleDatum{radius: 1}}}},
+		{polygonCirclePoints, [2]Value{{typ: types[Int4], integer: 12}, {typ: types[Circle], circle: circleDatum{radius: 1}}}},
 	} {
 		cancel := &arrayOrderCancelContext{Context: ctx, remaining: 3}
 		v, err := conversionUnitPlan(t, types, tc.op).Evaluate(cancel, tc.values)
@@ -179,7 +179,7 @@ func TestGeometryConversionCEdges(t *testing.T) {
 
 func TestGeometryConversionCAuthority(t *testing.T) {
 	types, foreign := testTypes(), testTypes()
-	for _, op := range []GeometryConversion{PolygonBox, PolygonCircle, PolygonCirclePoints, PolygonPath} {
+	for _, op := range []GeometryConversion{polygonBox, polygonCircle, polygonCirclePoints, PolygonPath} {
 		var inputs [2]Usage
 		for i := range op.Arity() {
 			inputs[i] = types[op.Formal(i)].Usage()
@@ -211,7 +211,7 @@ func TestGeometryConversionCAuthority(t *testing.T) {
 			}
 		}
 	}
-	p := conversionUnitPlan(t, types, PolygonCirclePoints)
+	p := conversionUnitPlan(t, types, polygonCirclePoints)
 	for _, args := range [][2]Value{
 		{Null(foreign[Int4]), Null(types[Circle])},
 		{Null(types[Int4]), Null(foreign[Circle])},
@@ -231,7 +231,7 @@ func TestGeometryConversionCAuthority(t *testing.T) {
 		} else {
 			copy.polygonInt = foreign[Int4]
 		}
-		if _, err := BindGeometryConversion(PolygonCirclePoints, copy.Usage(), [2]Usage{types[Int4].Usage(), types[Circle].Usage()}); err == nil {
+		if _, err := BindGeometryConversion(polygonCirclePoints, copy.Usage(), [2]Usage{types[Int4].Usage(), types[Circle].Usage()}); err == nil {
 			t.Fatal("INT4 authority missing/foreign")
 		}
 	}

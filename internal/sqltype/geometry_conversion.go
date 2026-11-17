@@ -12,25 +12,25 @@ type GeometryConversion uint8
 
 const (
 	BoxCircle GeometryConversion = iota
-	BoxPoint
-	BoxPoints
-	BoxPolygon
-	BoundBox
-	CircleBox
-	CirclePoint
-	CirclePolygon
-	LinePoints
-	LsegBox
-	LsegPoints
-	PathPolygon
+	boxPoint
+	boxPoints
+	boxPolygon
+	boundBox
+	circleBox
+	circlePoint
+	circlePolygon
+	linePoints
+	lsegBox
+	lsegPoints
+	pathPolygon
 	PointCoordinates
 	PointBox
-	PointCircle
-	PointLseg
-	PointPolygon
-	PolygonBox
-	PolygonCircle
-	PolygonCirclePoints
+	pointCircle
+	pointLseg
+	pointPolygon
+	polygonBox
+	polygonCircle
+	polygonCirclePoints
 	PolygonPath
 )
 
@@ -152,18 +152,18 @@ func (p GeometryConversionPlan) Evaluate(ctx context.Context, values [2]Value) (
 	var c [4]float64
 	a := values[0]
 	switch p.operation {
-	case PolygonBox, PolygonPath, PolygonCircle, PolygonCirclePoints:
+	case polygonBox, PolygonPath, polygonCircle, polygonCirclePoints:
 		return p.polygonConversion(ctx, values)
-	case LsegBox:
+	case lsegBox:
 		if a.geometry == nil {
 			return Value{}, fmt.Errorf("missing BOX payload")
 		}
 		return Value{typ: p.result, geometry: a.geometry}, nil
 	case PointCoordinates:
 		return pointValue(p.result, a.floating, values[1].floating), nil
-	case PointCircle:
+	case pointCircle:
 		return pointValue(p.result, a.circle.x, a.circle.y), nil
-	case PathPolygon:
+	case pathPolygon:
 		if !a.validPolygon() {
 			return Value{}, fmt.Errorf("missing polygon payload")
 		}
@@ -175,7 +175,7 @@ func (p GeometryConversionPlan) Evaluate(ctx context.Context, values [2]Value) (
 			points[i] = [2]float64{v.x, v.y}
 		}
 		return Value{typ: p.result, path: &pathPayload{closed: true, points: points}}, nil
-	case PointBox, PointLseg:
+	case PointBox, pointLseg:
 		if a.geometry == nil {
 			return Value{}, fmt.Errorf("missing geometry payload")
 		}
@@ -184,23 +184,23 @@ func (p GeometryConversionPlan) Evaluate(ctx context.Context, values [2]Value) (
 			return Value{}, err
 		}
 		return pointValue(p.result, center[0], center[1]), nil
-	case BoxPoint, BoxPoints, LinePoints, LsegPoints:
+	case boxPoint, boxPoints, linePoints, lsegPoints:
 		c[0], c[1] = pointCoordinates(a)
 		c[2], c[3] = c[0], c[1]
-		if p.operation != BoxPoint {
+		if p.operation != boxPoint {
 			c[2], c[3] = pointCoordinates(values[1])
 		}
-		if p.operation == LinePoints {
+		if p.operation == linePoints {
 			return p.result.lineFromPointsWithCode(c, "22023")
 		}
-		if p.operation == BoxPoints {
+		if p.operation == boxPoints {
 			for i := range 2 {
 				if compareFloats(c[i], c[i+2]) <= 0 {
 					c[i], c[i+2] = c[i+2], c[i]
 				}
 			}
 		}
-	case BoxPolygon:
+	case boxPolygon:
 		if !a.validPolygon() {
 			return Value{}, fmt.Errorf("missing polygon payload")
 		}
@@ -240,7 +240,7 @@ func (p GeometryConversionPlan) Evaluate(ctx context.Context, values [2]Value) (
 				return Value{}, err
 			}
 		}
-	case BoundBox:
+	case boundBox:
 		if a.geometry == nil || values[1].geometry == nil {
 			return Value{}, fmt.Errorf("missing BOX payload")
 		}
@@ -254,10 +254,10 @@ func (p GeometryConversionPlan) Evaluate(ctx context.Context, values [2]Value) (
 				c[i+2] = other[i+2]
 			}
 		}
-	case CirclePoint:
+	case circlePoint:
 		x, y := pointCoordinates(a)
 		return Value{typ: p.result, circle: circleDatum{x: x, y: y, radius: values[1].floating}}, nil
-	case CircleBox:
+	case circleBox:
 		if a.geometry == nil {
 			return Value{}, fmt.Errorf("missing BOX payload")
 		}
@@ -278,12 +278,12 @@ func (p GeometryConversionPlan) Evaluate(ctx context.Context, values [2]Value) (
 			return Value{}, err
 		}
 		return Value{typ: p.result, circle: circleDatum{x: center[0], y: center[1], radius: radius}}, nil
-	case CirclePolygon, PointPolygon:
+	case circlePolygon, pointPolygon:
 		center, err := polygonConversionCircle(ctx, a)
 		if err != nil {
 			return Value{}, err
 		}
-		if p.operation == PointPolygon {
+		if p.operation == pointPolygon {
 			return pointValue(p.result, center.x, center.y), nil
 		}
 		return Value{typ: p.result, circle: center}, nil

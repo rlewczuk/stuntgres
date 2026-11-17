@@ -49,7 +49,7 @@ func TestPointPredicates(t *testing.T) {
 			}
 		}
 	}
-	for alias, want := range map[string]PointOperator{"!=": PointNotEqual, "<^": PointBelow, ">^": PointAbove} {
+	for alias, want := range map[string]PointOperator{"!=": pointNotEqual, "<^": pointBelow, ">^": pointAbove} {
 		if got, ok := PointKind(alias); !ok || got != want {
 			t.Fatal(alias, got, ok)
 		}

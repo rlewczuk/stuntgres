@@ -7,9 +7,9 @@ import (
 	"unicode/utf8"
 )
 
-// TranslateSimilar implements the SQL frontend, not a public POSIX interface.
+// translateSimilar implements the SQL frontend, not a public POSIX interface.
 // The caller supplies backslash for an omitted ESCAPE; empty disables escaping.
-func TranslateSimilar(ctx context.Context, pattern, escape string) (string, error) {
+func translateSimilar(ctx context.Context, pattern, escape string) (string, error) {
 	return translateSimilarBudget(ctx, pattern, escape, pgRegexMemoryLimit)
 }
 

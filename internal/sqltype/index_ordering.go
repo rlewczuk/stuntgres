@@ -244,12 +244,12 @@ func DefaultIndexClass(t *Descriptor) (IndexClass, bool) {
 	if t.BaseType().IsEnum() {
 		return LookupIndexClass("enum_ops")
 	}
-	return DefaultIndexClassID(t.BaseType().id)
+	return defaultIndexClassID(t.BaseType().id)
 }
 
-// DefaultIndexClassID supports released system-attribute diagnostic identities
+// defaultIndexClassID supports released system-attribute diagnostic identities
 // without constructing/admitting a new storage type or comparison provider.
-func DefaultIndexClassID(id ID) (IndexClass, bool) {
+func defaultIndexClassID(id ID) (IndexClass, bool) {
 	var name string
 	switch id {
 	case Bool:

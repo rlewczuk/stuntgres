@@ -27,26 +27,26 @@ func TestIntarraySetValues(t *testing.T) {
 	}{
 		{IntarrayOverlap, "{3,1,3,2}", "{2,4,2}", "t"},
 		{IntarrayOverlap, "{}", "{}", "f"},
-		{IntarrayContains, "{1}", "{1,1}", "t"},
+		{intarrayContains, "{1}", "{1,1}", "t"},
 		{IntarrayContained, "{1,1}", "{1}", "t"},
-		{IntarrayContains, "{}", "{}", "t"},
+		{intarrayContains, "{}", "{}", "t"},
 		{IntarrayContained, "{}", "{1}", "t"},
-		{IntarrayContains, "{}", "{1}", "f"},
+		{intarrayContains, "{}", "{1}", "f"},
 		{IntarrayPushElem, "{{3,1},{3,2}}", "", "{3,1,3,2,3}"},
-		{IntarrayPushArray, "{3,1,3,2}", "{2,4,2}", "{3,1,3,2,2,4,2}"},
+		{intarrayPushArray, "{3,1,3,2}", "{2,4,2}", "{3,1,3,2,2,4,2}"},
 		{IntarrayDeleteElem, "{3,1,3,2}", "", "{1,2}"},
 		{IntarrayDeleteElem, "[0:3]={3,2,1,2}", "", "[0:2]={2,1,2}"},
 		{IntarrayDeleteElem, "{{3,2},{1,2}}", "", "{{2},{1},{2}}"},
 		{IntarrayDeleteElem, "{{{3,1},{3,2}}}", "", "{{{1}},{{2}}}"},
 		{IntarrayDeleteElem, "{{{3,3}}}", "", "{}"},
 		{IntarrayDeleteElem, "[0:1]={1,2}", "", "[0:1]={1,2}"},
-		{IntarraySubtract, "{3,1,3,2}", "{2}", "{1,3}"},
-		{IntarraySubtract, "{3,1,3,2}", "{}", "{1,2,3}"},
+		{intarraySubtract, "{3,1,3,2}", "{2}", "{1,3}"},
+		{intarraySubtract, "{3,1,3,2}", "{}", "{1,2,3}"},
 		{IntarrayUnionElem, "{3,1,3,2}", "", "{1,2,3}"},
-		{IntarrayUnion, "{3,1,3,2}", "{2,4,2}", "{1,2,3,4}"},
-		{IntarrayUnion, "{2147483647,-2147483648}", "{0,-2147483648}", "{-2147483648,0,2147483647}"},
-		{IntarrayIntersect, "{3,1,3,2}", "{2,4,2}", "{2}"},
-		{IntarrayIntersect, "{3}", "{2}", "{}"},
+		{intarrayUnion, "{3,1,3,2}", "{2,4,2}", "{1,2,3,4}"},
+		{intarrayUnion, "{2147483647,-2147483648}", "{0,-2147483648}", "{-2147483648,0,2147483647}"},
+		{intarrayIntersect, "{3,1,3,2}", "{2,4,2}", "{2}"},
+		{intarrayIntersect, "{3}", "{2}", "{}"},
 	} {
 		left, right, result := input(tc.left), scalar, array
 		if tc.right != "" {
@@ -125,7 +125,7 @@ func TestIntarraySetValues(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := IntarrayUnion.Eval(ctx, empty, empty, array, array, array); !errors.Is(err, context.Canceled) {
+	if _, err := intarrayUnion.Eval(ctx, empty, empty, array, array, array); !errors.Is(err, context.Canceled) {
 		t.Fatal("cancelled kernel", err)
 	}
 }

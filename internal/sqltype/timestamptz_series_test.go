@@ -97,13 +97,13 @@ func TestTimestamptzSeriesZones(t *testing.T) {
 		name    string
 		dst     bool
 	}{
-		{nil, TimezoneAbbreviationsDefault, "america/new_york", true},
-		{nil, TimezoneAbbreviationsDefault, "US/Eastern", true},
-		{nil, TimezoneAbbreviationsDefault, "EST5EDT", true},
-		{nil, TimezoneAbbreviationsDefault, "EST", false},
+		{nil, timezoneAbbreviationsDefault, "america/new_york", true},
+		{nil, timezoneAbbreviationsDefault, "US/Eastern", true},
+		{nil, timezoneAbbreviationsDefault, "EST5EDT", true},
+		{nil, timezoneAbbreviationsDefault, "EST", false},
 		{ny, TimezoneAbbreviationsAustralia, "EST", false},
 		{nil, TimezoneAbbreviationsIndia, "IST", false},
-		{nil, TimezoneAbbreviationsDefault, strings.Repeat("A", 254) + "0BAD", false},
+		{nil, timezoneAbbreviationsDefault, strings.Repeat("A", 254) + "0BAD", false},
 	} {
 		s := timestamptzSeriesUnit(t, start, stop, 0, 1, 0, InputEnvironment{Zone: tc.session, TimezoneAbbreviations: tc.set}, tc.name)
 		want := []int64{start, 8835*microsPerDay + 17*hour, 8836*microsPerDay + 17*hour}

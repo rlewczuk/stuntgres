@@ -113,7 +113,7 @@ func TestTimezoneCrossComparisonAndStyles(t *testing.T) {
 	for _, tc := range []struct {
 		order DateOrder
 		want  string
-	}{{DateMDY, "2003-01-02"}, {DateDMY, "2003-02-01"}, {DateYMD, "2001-02-03"}} {
+	}{{DateMDY, "2003-01-02"}, {DateDMY, "2003-02-01"}, {dateYMD, "2001-02-03"}} {
 		v, err := types[Date].InputWithEnvironment(ctx, "01/02/03", -1, InputEnvironment{DateStyle: DateStyle{Order: tc.order}})
 		got, outputErr := types[Date].Output(ctx, v)
 		if err != nil || outputErr != nil || got != tc.want {
@@ -284,7 +284,7 @@ func TestTimezoneRebasedCivilCarryAndDateStyle(t *testing.T) {
 		order DateOrder
 		want  string
 	}{{DateMDY, "12-17-1997"}, {DateDMY, "17-12-1997"}} {
-		text, err := types[Date].OutputWithEnvironment(ctx, date, OutputEnvironment{DateStyle: DateStyle{Style: DatePostgres, Order: tc.order}})
+		text, err := types[Date].OutputWithEnvironment(ctx, date, OutputEnvironment{DateStyle: DateStyle{Style: datePostgres, Order: tc.order}})
 		if err != nil || text != tc.want {
 			t.Fatal(tc, text, err)
 		}

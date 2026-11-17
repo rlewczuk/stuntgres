@@ -59,12 +59,12 @@ func TestTimezoneDateStyleStateAndLists(t *testing.T) {
 		text string
 		want DateStyle
 	}{
-		{"", current}, {"ISO", DateStyle{Style: DateISO, Order: DateDMY}},
+		{"", current}, {"ISO", DateStyle{Style: dateISO, Order: DateDMY}},
 		{"DEFAULT, SQL", DateStyle{Style: DateSQL, Order: DateMDY}},
 		{"SQL, DEFAULT", DateStyle{Style: DateSQL, Order: DateMDY}},
 		{`"ISO", "MDY"`, DateStyle{}},
 		{"German, MDY, German", DateStyle{Style: DateGerman, Order: DateMDY}},
-		{"PostgresAnything, Euro", DateStyle{Style: DatePostgres, Order: DateDMY}},
+		{"PostgresAnything, Euro", DateStyle{Style: datePostgres, Order: DateDMY}},
 		{"NonEuro", DateStyle{Style: DateSQL, Order: DateMDY}},
 	} {
 		got, detail := ParseDateStyle(tc.text, current, defaults)

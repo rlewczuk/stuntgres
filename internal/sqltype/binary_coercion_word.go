@@ -27,9 +27,9 @@ func binaryEncode32(v Value) (uint32, error) {
 		return v.float4Bits(), nil
 	case Date:
 		switch v.integer {
-		case DateNegativeInfinity:
+		case dateNegativeInfinity:
 			return 0x80000000, nil
-		case DatePositiveInfinity:
+		case datePositiveInfinity:
 			return 0x7fffffff, nil
 		}
 		return uint32(v.integer), nil
@@ -54,9 +54,9 @@ func binaryDecode32(d *Descriptor, word uint32) (Value, error) {
 		n := int64(int32(word))
 		switch word {
 		case 0x80000000:
-			n = DateNegativeInfinity
+			n = dateNegativeInfinity
 		case 0x7fffffff:
-			n = DatePositiveInfinity
+			n = datePositiveInfinity
 		default:
 			if n < dateMinimum || n > dateMaximum {
 				return Value{}, binaryValueUnsupported()

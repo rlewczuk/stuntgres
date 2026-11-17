@@ -153,7 +153,7 @@ func TestIndexClausesSystemIdentity(t *testing.T) {
 		if id != tc.id || name != tc.name {
 			t.Fatal(tc, id, name)
 		}
-		class, exists := DefaultIndexClassID(id)
+		class, exists := defaultIndexClassID(id)
 		if exists != (tc.defaultClass != "") || class.Name != tc.defaultClass {
 			t.Fatal(tc, class, exists)
 		}
@@ -183,7 +183,7 @@ func TestIndexClausesSystemIdentity(t *testing.T) {
 			if !d.Concrete() || !d.Usage().Valid() {
 				t.Fatal("identifier lost scalar admission", d)
 			}
-			if _, exists := DefaultIndexClassID(d.ID()); exists {
+			if _, exists := defaultIndexClassID(d.ID()); exists {
 				t.Fatal("identifier acquired a btree storage operator class", d)
 			}
 			_, err := BindOrdering(d.Usage())

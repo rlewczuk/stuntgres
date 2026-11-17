@@ -34,7 +34,7 @@ func LookupGiSTIndexClass(name string) (IndexClass, bool) {
 	return c.withSeedIdentity(783), true
 }
 
-func DefaultGiSTIndexClass(t *Descriptor) (IndexClass, bool) {
+func defaultGiSTIndexClass(t *Descriptor) (IndexClass, bool) {
 	if t == nil || !t.Concrete() {
 		return IndexClass{}, false
 	}
@@ -45,9 +45,9 @@ func DefaultGiSTIndexClass(t *Descriptor) (IndexClass, bool) {
 	if t.IsMultirange() {
 		return LookupGiSTIndexClass("multirange_ops")
 	}
-	return DefaultGiSTIndexClassID(t.ID())
+	return defaultGiSTIndexClassID(t.ID())
 }
-func DefaultGiSTIndexClassID(id ID) (IndexClass, bool) {
+func defaultGiSTIndexClassID(id ID) (IndexClass, bool) {
 	var name string
 	switch id {
 	case Box:

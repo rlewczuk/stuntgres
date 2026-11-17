@@ -181,7 +181,7 @@ func (p PgcryptoPlan) Evaluate(ctx context.Context, notice func(sqlstate.Error),
 		if err != nil {
 			return sqltype.Value{}, err
 		}
-		data, err := PgcryptoDearmor(ctx, text)
+		data, err := pgcryptoDearmor(ctx, text)
 		if err != nil {
 			return sqltype.Value{}, err
 		}

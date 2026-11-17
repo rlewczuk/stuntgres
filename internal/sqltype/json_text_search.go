@@ -14,10 +14,10 @@ type JSONTextSearchFlags uint8
 
 const (
 	JSONTextSearchString JSONTextSearchFlags = 1 << iota
-	JSONTextSearchNumeric
-	JSONTextSearchBoolean
-	JSONTextSearchKey
-	JSONTextSearchAll = JSONTextSearchString | JSONTextSearchNumeric | JSONTextSearchBoolean | JSONTextSearchKey
+	jsonTextSearchNumeric
+	jsonTextSearchBoolean
+	jsonTextSearchKey
+	jsonTextSearchAll = JSONTextSearchString | jsonTextSearchNumeric | jsonTextSearchBoolean | jsonTextSearchKey
 )
 
 func ParseJSONTextSearchFlags(ctx context.Context, filter Value) (JSONTextSearchFlags, error) {
@@ -59,13 +59,13 @@ func ParseJSONTextSearchFlags(ctx context.Context, filter Value) (JSONTextSearch
 			case strings.EqualFold(keyword, "string"):
 				flags |= JSONTextSearchString
 			case strings.EqualFold(keyword, "numeric"):
-				flags |= JSONTextSearchNumeric
+				flags |= jsonTextSearchNumeric
 			case strings.EqualFold(keyword, "boolean"):
-				flags |= JSONTextSearchBoolean
+				flags |= jsonTextSearchBoolean
 			case strings.EqualFold(keyword, "key"):
-				flags |= JSONTextSearchKey
+				flags |= jsonTextSearchKey
 			case strings.EqualFold(keyword, "all"):
-				flags |= JSONTextSearchAll
+				flags |= jsonTextSearchAll
 			default:
 				ascii = false
 			}
@@ -90,7 +90,7 @@ func ParseJSONTextSearchFlags(ctx context.Context, filter Value) (JSONTextSearch
 // WalkJSONTextSearch borrows immutable input and invokes visit synchronously.
 // Text JSON retains source order/duplicates; JSONB retains its own field order.
 func WalkJSONTextSearch(ctx context.Context, document Value, flags JSONTextSearchFlags, visit func(string) error) error {
-	if document.typ == nil || document.null || visit == nil || flags & ^JSONTextSearchAll != 0 {
+	if document.typ == nil || document.null || visit == nil || flags & ^jsonTextSearchAll != 0 {
 		return fmt.Errorf("invalid JSON text search traversal")
 	}
 	switch document.typ.BaseType().id {
@@ -162,7 +162,7 @@ func walkJSONTextSearch(ctx context.Context, source string, flags JSONTextSearch
 					return fmt.Errorf("invalid retained JSON key")
 				}
 				p.key = true
-				if flags&JSONTextSearchKey != 0 {
+				if flags&jsonTextSearchKey != 0 {
 					key, keyPending = l.decoded, true
 				}
 				continue
@@ -177,11 +177,11 @@ func walkJSONTextSearch(ctx context.Context, source string, flags JSONTextSearch
 				scalar, scalarPending = l.decoded, true
 			}
 		case 'n':
-			if flags&JSONTextSearchNumeric != 0 {
+			if flags&jsonTextSearchNumeric != 0 {
 				scalar, scalarPending = source[l.start:l.end], true
 			}
 		case 't', 'f':
-			if flags&JSONTextSearchBoolean != 0 {
+			if flags&jsonTextSearchBoolean != 0 {
 				scalar, scalarPending = source[l.start:l.end], true
 			}
 		case 'z':
@@ -205,7 +205,7 @@ func walkJSONBTextSearch(ctx context.Context, root *jsonbNode, flags JSONTextSea
 		case jsonbString:
 			text, selected = n.text, flags&JSONTextSearchString != 0
 		case jsonbNumber:
-			if flags&JSONTextSearchNumeric != 0 {
+			if flags&jsonTextSearchNumeric != 0 {
 				var b strings.Builder
 				if err := appendNumericOutput(ctx, &b, n.number.value()); err != nil {
 					return err
@@ -213,7 +213,7 @@ func walkJSONBTextSearch(ctx context.Context, root *jsonbNode, flags JSONTextSea
 				text, selected = b.String(), true
 			}
 		case jsonbBoolean:
-			text, selected = "false", flags&JSONTextSearchBoolean != 0
+			text, selected = "false", flags&jsonTextSearchBoolean != 0
 			if n.boolean {
 				text = "true"
 			}
@@ -243,7 +243,7 @@ func walkJSONBTextSearch(ctx context.Context, root *jsonbNode, flags JSONTextSea
 				break
 			}
 			if f.node.kind == jsonbObject && i < len(f.node.fields) {
-				if flags&JSONTextSearchKey != 0 {
+				if flags&jsonTextSearchKey != 0 {
 					if err := visit(f.node.fields[i].key); err != nil {
 						return err
 					}

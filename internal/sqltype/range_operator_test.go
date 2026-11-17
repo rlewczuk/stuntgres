@@ -92,7 +92,7 @@ func TestRangeOperatorAuthorityNullAndAllocations(t *testing.T) {
 			text = "{[1,3),[7,9)}"
 		}
 		a := inspectUnitInput(t, d, text)
-		for op := RangeContains; op <= RangeDifference; op++ {
+		for op := RangeContains; op <= rangeDifference; op++ {
 			p := operatorUnitPlan(t, op, d, d)
 			result := p.result
 			if _, err := BindRangeOperator(op, fresh[result.id].Usage(), d.Usage(), d.Usage()); err == nil {
@@ -159,11 +159,11 @@ func TestRangeOperatorDifferenceAndBoundSelection(t *testing.T) {
 		fails   bool
 	}{
 		{RangeUnion, "[1.0,2.00]", "[1.000,2.0]", "[1.000,2.0]", false},
-		{RangeIntersection, "[1.0,2.00]", "[1.000,2.0]", "[1.0,2.00]", false},
-		{RangeDifference, "[1,2]", "(1,2)", "", true},
-		{RangeDifference, "[1,9)", "[3,7)", "", true},
-		{RangeDifference, "[1,9)", "[1,3)", "[3,9)", false},
-		{RangeDifference, "[1,9)", "[7,9)", "[1,7)", false},
+		{rangeIntersection, "[1.0,2.00]", "[1.000,2.0]", "[1.0,2.00]", false},
+		{rangeDifference, "[1,2]", "(1,2)", "", true},
+		{rangeDifference, "[1,9)", "[3,7)", "", true},
+		{rangeDifference, "[1,9)", "[1,3)", "[3,9)", false},
+		{rangeDifference, "[1,9)", "[7,9)", "[1,7)", false},
 		{RangeUnion, "(1,2)", "(2,3)", "", true},
 	} {
 		a, b := inspectUnitInput(t, d, tc.a), inspectUnitInput(t, d, tc.b)

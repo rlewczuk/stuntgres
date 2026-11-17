@@ -72,7 +72,7 @@ var brinIndexClasses = [...]IndexClassMetadata{
 	{OID: 10152, Method: 3580, Family: 4080, Input: 1562, KeyType: 1562, Name: "varbit_minmax_ops", Default: true},
 }
 
-var brinIndexFamilies = [...]IndexFamilyMetadata{
+var brinIndexFamilies = [...]indexFamilyMetadata{
 	{OID: 4079, Method: 3580, Name: "bit_minmax_ops"},
 	{OID: 4586, Method: 3580, Name: "bpchar_bloom_ops"},
 	{OID: 4076, Method: 3580, Name: "bpchar_minmax_ops"},
@@ -130,7 +130,7 @@ var brinIndexFamilies = [...]IndexFamilyMetadata{
 func LookupBrinIndexClass(name string) (IndexClass, bool) {
 	for _, f := range brinIndexClasses {
 		if f.Name == name {
-			family, _ := IndexFamilyMetadataByOID(f.Family)
+			family, _ := indexFamilyMetadataByOID(f.Family)
 			return NewIndexClass(IndexClassDefinition{OID: f.OID, Method: f.Method, Family: f.Family, Input: f.Input, Storage: f.KeyType, Name: f.Name, FamilyName: family.Name, Brin: true}), true
 		}
 	}

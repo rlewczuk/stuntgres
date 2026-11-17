@@ -564,7 +564,7 @@ func (d *Descriptor) writeRangeDatum(out *strings.Builder, r rangeDatum, env Out
 }
 
 func finiteRangeDate(day int64) bool {
-	return day != DateNegativeInfinity && day != DatePositiveInfinity
+	return day != dateNegativeInfinity && day != datePositiveInfinity
 }
 
 func validRangeDateBound(b rangeBound) bool {

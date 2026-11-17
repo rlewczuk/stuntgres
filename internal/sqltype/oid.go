@@ -92,7 +92,7 @@ func (d *Descriptor) oidInput(text string) (Value, error) {
 		return XIDValue(d, low)
 	}
 	if d.id == Cid {
-		return CIDValue(d, low)
+		return cidValue(d, low)
 	}
 	return OIDValue(d, low)
 }

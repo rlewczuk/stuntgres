@@ -71,7 +71,7 @@ func TestCastDefinitionBinaryDatum(t *testing.T) {
 		for _, tc := range []struct {
 			days int64
 			word uint32
-		}{{0, 0}, {1, 1}, {-1, 0xffffffff}, {dateMinimum, uint32(0xffda97a7)}, {DatePositiveInfinity, 0x7fffffff}, {DateNegativeInfinity, 0x80000000}} {
+		}{{0, 0}, {1, 1}, {-1, 0xffffffff}, {dateMinimum, uint32(0xffda97a7)}, {datePositiveInfinity, 0x7fffffff}, {dateNegativeInfinity, 0x80000000}} {
 			date, err := DateValue(types[Date], tc.days)
 			if err != nil {
 				t.Fatal(err)

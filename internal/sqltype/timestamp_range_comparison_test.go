@@ -19,7 +19,7 @@ func TestRangeOperatorComparisonAdmission(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, pair := range [][2]*Descriptor{{d, d}, {domain, domain}, {nested, nested}, {domain, d}, {d, nested}, {domain, nested}, {nested, domain}} {
-			if err := CheckComparisonTypes(pair[0], pair[1]); err != nil {
+			if err := checkComparisonTypes(pair[0], pair[1]); err != nil {
 				t.Fatal(id, err)
 			}
 			p, err := BindComparison(pair[0], pair[1], CollationRef{}, false)
@@ -36,7 +36,7 @@ func TestRangeOperatorComparisonAdmission(t *testing.T) {
 				t.Fatal(id, got, err)
 			}
 			for _, op := range []ComparisonOperator{CompareEqual, CompareNotEqual, CompareLess, CompareLessEqual, CompareGreater, CompareGreaterEqual} {
-				if err := CheckComparisonOperator(op, pair[0], pair[1]); err != nil {
+				if err := checkComparisonOperator(op, pair[0], pair[1]); err != nil {
 					t.Fatal(id, op, err)
 				}
 				if _, err := BindComparisonPredicate(op, pair[0], pair[1], types[Bool], CollationRef{}, false); err != nil {

@@ -28,7 +28,7 @@ func TestDateIndependentDayConstants(t *testing.T) {
 	}{
 		{"2000-01-01", 0}, {"1970-01-01", -10957}, {"2000-02-29", 59},
 		{"4714-11-24 BC", -2451545}, {"5874897-12-31", 2145031948},
-		{"-infinity", DateNegativeInfinity}, {"infinity", DatePositiveInfinity},
+		{"-infinity", dateNegativeInfinity}, {"infinity", datePositiveInfinity},
 	} {
 		v, err := d.Input(ctx, tc.input, -1)
 		if err != nil {

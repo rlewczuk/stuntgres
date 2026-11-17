@@ -11,8 +11,8 @@ import (
 // PostgreSQL DATE is a civil day, not a timestamp or an instant. Julian day
 // zero and DATE_END_JULIAN-1 are the inclusive finite endpoints (REL_18_0).
 const (
-	DateNegativeInfinity int64 = math.MinInt64
-	DatePositiveInfinity int64 = math.MaxInt64
+	dateNegativeInfinity int64 = math.MinInt64
+	datePositiveInfinity int64 = math.MaxInt64
 	dateMinimum          int64 = -2451545
 	dateMaximum          int64 = 2145031948
 )
@@ -21,7 +21,7 @@ func DateValue(d *Descriptor, days int64) (Value, error) {
 	if d == nil || d.id != Date {
 		return Value{}, fmt.Errorf("invalid date descriptor")
 	}
-	if days != DateNegativeInfinity && days != DatePositiveInfinity && (days < dateMinimum || days > dateMaximum) {
+	if days != dateNegativeInfinity && days != datePositiveInfinity && (days < dateMinimum || days > dateMaximum) {
 		return Value{}, sqlstate.New("22008", "date out of range")
 	}
 	return Value{typ: d, integer: days}, nil
@@ -69,10 +69,10 @@ func DateFromTime(d *Descriptor, t time.Time) (Value, error) {
 }
 
 func dateOutput(days int64) string {
-	if days == DateNegativeInfinity {
+	if days == dateNegativeInfinity {
 		return "-infinity"
 	}
-	if days == DatePositiveInfinity {
+	if days == datePositiveInfinity {
 		return "infinity"
 	}
 	y, m, day := dayCivil(days)

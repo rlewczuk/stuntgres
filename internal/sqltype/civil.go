@@ -316,12 +316,12 @@ func (d *Descriptor) civilInput(text string, typmod int32, env InputEnvironment)
 		return TimestampValue(d, roundTimestamp(v, typmod))
 	case positiveInfinityResult:
 		if d.id == Date {
-			return DateValue(d, DatePositiveInfinity)
+			return DateValue(d, datePositiveInfinity)
 		}
 		return TimestampValue(d, TimestampPositiveInfinity)
 	case negativeInfinityResult:
 		if d.id == Date {
-			return DateValue(d, DateNegativeInfinity)
+			return DateValue(d, dateNegativeInfinity)
 		}
 		return TimestampValue(d, TimestampNegativeInfinity)
 	}

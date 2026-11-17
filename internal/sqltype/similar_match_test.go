@@ -11,7 +11,7 @@ import (
 
 func similarTestProgram(t *testing.T, pattern, escape string, collation uint32) *PGRegexProgram {
 	t.Helper()
-	canonical, err := TranslateSimilar(context.Background(), pattern, escape)
+	canonical, err := translateSimilar(context.Background(), pattern, escape)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +112,7 @@ func TestSimilarCompilerDiagnostics(t *testing.T) {
 		{`\u123`, "invalid escape \\ sequence"}, {`\UFFFFFFFF`, "invalid escape \\ sequence"}, {`[\A]`, "invalid escape \\ sequence"},
 		{`[\1]`, "invalid escape \\ sequence"}, {`[[=a=]-z]`, "invalid character range"},
 	} {
-		canonical, err := TranslateSimilar(context.Background(), tc.pattern, "\\")
+		canonical, err := translateSimilar(context.Background(), tc.pattern, "\\")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -122,7 +122,7 @@ func TestSimilarCompilerDiagnostics(t *testing.T) {
 			t.Fatal(tc, err)
 		}
 	}
-	canonical, err := TranslateSimilar(context.Background(), `#"a#1#"`, "#")
+	canonical, err := translateSimilar(context.Background(), `#"a#1#"`, "#")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func TestSimilarCompilerDiagnostics(t *testing.T) {
 	}
 }
 func TestSimilarBudgetsAndCancellation(t *testing.T) {
-	canonical, err := TranslateSimilar(context.Background(), "a%", "\\")
+	canonical, err := translateSimilar(context.Background(), "a%", "\\")
 	if err != nil {
 		t.Fatal(err)
 	}

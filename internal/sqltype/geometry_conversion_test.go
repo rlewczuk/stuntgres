@@ -28,26 +28,26 @@ func TestGeometryConversionKernel(t *testing.T) {
 		want   string
 	}{
 		{BoxCircle, [2]string{"<(0,0),2>"}, "(1.414213562373095,1.414213562373095),(-1.414213562373095,-1.414213562373095)"},
-		{BoxPoint, [2]string{"(1,0)"}, "(1,0),(1,0)"},
-		{BoxPoints, [2]string{"(0,1)", "(1,0)"}, "(1,1),(0,0)"},
-		{BoxPolygon, [2]string{"((0,0),(1,1),(2,0))"}, "(2,1),(0,0)"},
-		{BoundBox, [2]string{"(1,1),(0,0)", "(4,4),(3,3)"}, "(4,4),(0,0)"},
-		{CircleBox, [2]string{"(6,8),(0,0)"}, "<(3,4),5>"},
-		{CirclePoint, [2]string{"(0,0)", "-1"}, "<(0,0),-1>"},
-		{CirclePolygon, [2]string{"((0,0),(1,3),(2,0))"}, "<(1,1),1.6094757082487299>"},
-		{LinePoints, [2]string{"(-1,0)", "(1,0)"}, "{0,-1,0}"},
-		{LsegBox, [2]string{"(1,0),(-1,0)"}, "[(1,0),(-1,0)]"},
-		{LsegPoints, [2]string{"(-1,0)", "(1,0)"}, "[(-1,0),(1,0)]"},
-		{PathPolygon, [2]string{"((0,0),(1,1),(2,0))"}, "((0,0),(1,1),(2,0))"},
+		{boxPoint, [2]string{"(1,0)"}, "(1,0),(1,0)"},
+		{boxPoints, [2]string{"(0,1)", "(1,0)"}, "(1,1),(0,0)"},
+		{boxPolygon, [2]string{"((0,0),(1,1),(2,0))"}, "(2,1),(0,0)"},
+		{boundBox, [2]string{"(1,1),(0,0)", "(4,4),(3,3)"}, "(4,4),(0,0)"},
+		{circleBox, [2]string{"(6,8),(0,0)"}, "<(3,4),5>"},
+		{circlePoint, [2]string{"(0,0)", "-1"}, "<(0,0),-1>"},
+		{circlePolygon, [2]string{"((0,0),(1,3),(2,0))"}, "<(1,1),1.6094757082487299>"},
+		{linePoints, [2]string{"(-1,0)", "(1,0)"}, "{0,-1,0}"},
+		{lsegBox, [2]string{"(1,0),(-1,0)"}, "[(1,0),(-1,0)]"},
+		{lsegPoints, [2]string{"(-1,0)", "(1,0)"}, "[(-1,0),(1,0)]"},
+		{pathPolygon, [2]string{"((0,0),(1,1),(2,0))"}, "((0,0),(1,1),(2,0))"},
 		{PointCoordinates, [2]string{"23.4", "-44.5"}, "(23.4,-44.5)"},
 		{PointBox, [2]string{"(6,8),(0,0)"}, "(3,4)"},
-		{PointCircle, [2]string{"<(2,3),4>"}, "(2,3)"},
-		{PointLseg, [2]string{"[(2,4),(8,10)]"}, "(5,7)"},
-		{PointPolygon, [2]string{"((0,0),(0,0),(6,0))"}, "(2,0)"},
-		{PolygonBox, [2]string{"(1,1),(0,0)"}, "((0,0),(0,1),(1,1),(1,0))"},
+		{pointCircle, [2]string{"<(2,3),4>"}, "(2,3)"},
+		{pointLseg, [2]string{"[(2,4),(8,10)]"}, "(5,7)"},
+		{pointPolygon, [2]string{"((0,0),(0,0),(6,0))"}, "(2,0)"},
+		{polygonBox, [2]string{"(1,1),(0,0)"}, "((0,0),(0,1),(1,1),(1,0))"},
 		{PolygonPath, [2]string{"((0,0),(1,1),(0,0))"}, "((0,0),(1,1),(0,0))"},
-		{PolygonCircle, [2]string{"<(0,0),NaN>"}, "((NaN,NaN),(NaN,NaN),(NaN,NaN),(NaN,NaN),(NaN,NaN),(NaN,NaN),(NaN,NaN),(NaN,NaN),(NaN,NaN),(NaN,NaN),(NaN,NaN),(NaN,NaN))"},
-		{PolygonCirclePoints, [2]string{"2", "<(0,0),1>"}, "((-1,0),(1,1.2246467991473515e-16))"},
+		{polygonCircle, [2]string{"<(0,0),NaN>"}, "((NaN,NaN),(NaN,NaN),(NaN,NaN),(NaN,NaN),(NaN,NaN),(NaN,NaN),(NaN,NaN),(NaN,NaN),(NaN,NaN),(NaN,NaN),(NaN,NaN),(NaN,NaN))"},
+		{polygonCirclePoints, [2]string{"2", "<(0,0),1>"}, "((-1,0),(1,1.2246467991473515e-16))"},
 	} {
 		t.Run(tc.op.Name()+tc.want, func(t *testing.T) {
 			p := conversionUnitPlan(t, types, tc.op)
@@ -96,7 +96,7 @@ func TestGeometryConversionKernel(t *testing.T) {
 		})
 	}
 	point := pointValue(types[Point], math.Copysign(0, -1), math.Float64frombits(0xfff8000000000001))
-	box, err := conversionUnitPlan(t, types, BoxPoint).Evaluate(ctx, [2]Value{point})
+	box, err := conversionUnitPlan(t, types, boxPoint).Evaluate(ctx, [2]Value{point})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func TestGeometryConversionKernel(t *testing.T) {
 			t.Fatal("point bits lost")
 		}
 	}
-	negative, err := conversionUnitPlan(t, types, CirclePoint).Evaluate(ctx, [2]Value{pointValue(types[Point], 0, 0), circleUnitInput(t, types[Float8], "-1")})
+	negative, err := conversionUnitPlan(t, types, circlePoint).Evaluate(ctx, [2]Value{pointValue(types[Point], 0, 0), circleUnitInput(t, types[Float8], "-1")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestGeometryConversionKernel(t *testing.T) {
 	if err != nil || raw.geometry.coordinates[0] >= raw.geometry.coordinates[2] {
 		t.Fatal("negative radius normalized", raw, err)
 	}
-	_, err = conversionUnitPlan(t, types, CircleBox).Evaluate(ctx, [2]Value{circleUnitInput(t, types[Box], "(1e308,1e308),(1e308,1e308)")})
+	_, err = conversionUnitPlan(t, types, circleBox).Evaluate(ctx, [2]Value{circleUnitInput(t, types[Box], "(1e308,1e308),(1e308,1e308)")})
 	circleUnitError(t, err, "22003", "value out of range: overflow")
 }
 
@@ -121,7 +121,7 @@ func TestGeometryConversionLineErrors(t *testing.T) {
 	types := testTypes()
 	for _, endpoints := range [][2]string{{"(1,1)", "(1,1)"}, {"(0,0)", "(0.000001,0.000001)"}, {"(NaN,2)", "(NaN,2)"}} {
 		args := [2]Value{circleUnitInput(t, types[Point], endpoints[0]), circleUnitInput(t, types[Point], endpoints[1])}
-		_, err := conversionUnitPlan(t, types, LinePoints).Evaluate(context.Background(), args)
+		_, err := conversionUnitPlan(t, types, linePoints).Evaluate(context.Background(), args)
 		circleUnitError(t, err, "22023", "invalid line specification: must be two distinct points")
 		_, err = types[Line].Input(context.Background(), "["+endpoints[0]+","+endpoints[1]+"]", -1)
 		circleUnitError(t, err, "22P02", "invalid line specification: must be two distinct points")
@@ -132,7 +132,7 @@ func TestCircleConstructorReplay(t *testing.T) {
 	types, ctx := testTypes(), context.Background()
 	center := pointValue(types[Point], math.Copysign(0, -1), math.Float64frombits(0xfff8000000000001))
 	radius := circleUnitInput(t, types[Float8], "-1")
-	value, err := conversionUnitPlan(t, types, CirclePoint).Evaluate(ctx, [2]Value{center, radius})
+	value, err := conversionUnitPlan(t, types, circlePoint).Evaluate(ctx, [2]Value{center, radius})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +145,7 @@ func TestCircleConstructorReplay(t *testing.T) {
 	}
 	_, err = types[Circle].Input(ctx, "<(0,0),-1>", -1)
 	circleUnitError(t, err, "22P02", "invalid input syntax for type circle: \"<(0,0),-1>\"")
-	for _, op := range []CircleOperator{CircleRadius, CircleSame, CircleEqual, CircleDistance, CircleContains} {
+	for _, op := range []CircleOperator{CircleRadius, circleSame, CircleEqual, circleDistance, circleContains} {
 		result := types[op.ResultID()].Usage()
 		p, err := BindCircle(op, result, types[Circle].Usage(), types[Circle].Usage())
 		if err != nil {

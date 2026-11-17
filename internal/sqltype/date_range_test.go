@@ -28,12 +28,12 @@ func TestDateRangeCanonicalDatum(t *testing.T) {
 		{"(5874897-12-31,5874897-12-31]", "empty", rangeDatum{flags: rangeEmpty}},
 		{`["4714-11-24 BC",5874897-12-31)`, `["4714-11-24 BC",5874897-12-31)`, rangeDatum{rangeBound{magnitude: -2451545}, rangeBound{magnitude: 2145031948}, rangeLowerInclusive}},
 		{"[5874897-12-31,)", "[5874897-12-31,)", rangeDatum{lower: rangeBound{magnitude: 2145031948}, flags: rangeLowerInclusive | rangeUpperUnbounded}},
-		{"[-infinity,infinity]", "[-infinity,infinity]", rangeDatum{rangeBound{magnitude: DateNegativeInfinity}, rangeBound{magnitude: DatePositiveInfinity}, rangeLowerInclusive | rangeUpperInclusive}},
-		{"[infinity,infinity]", "[infinity,infinity]", rangeDatum{rangeBound{magnitude: DatePositiveInfinity}, rangeBound{magnitude: DatePositiveInfinity}, rangeLowerInclusive | rangeUpperInclusive}},
-		{"[-infinity,-infinity]", "[-infinity,-infinity]", rangeDatum{rangeBound{magnitude: DateNegativeInfinity}, rangeBound{magnitude: DateNegativeInfinity}, rangeLowerInclusive | rangeUpperInclusive}},
+		{"[-infinity,infinity]", "[-infinity,infinity]", rangeDatum{rangeBound{magnitude: dateNegativeInfinity}, rangeBound{magnitude: datePositiveInfinity}, rangeLowerInclusive | rangeUpperInclusive}},
+		{"[infinity,infinity]", "[infinity,infinity]", rangeDatum{rangeBound{magnitude: datePositiveInfinity}, rangeBound{magnitude: datePositiveInfinity}, rangeLowerInclusive | rangeUpperInclusive}},
+		{"[-infinity,-infinity]", "[-infinity,-infinity]", rangeDatum{rangeBound{magnitude: dateNegativeInfinity}, rangeBound{magnitude: dateNegativeInfinity}, rangeLowerInclusive | rangeUpperInclusive}},
 		{"[infinity,infinity)", "empty", rangeDatum{flags: rangeEmpty}},
-		{"(infinity,)", "(infinity,)", rangeDatum{lower: rangeBound{magnitude: DatePositiveInfinity}, flags: rangeUpperUnbounded}},
-		{"(,-infinity)", "(,-infinity)", rangeDatum{upper: rangeBound{magnitude: DateNegativeInfinity}, flags: rangeLowerUnbounded}},
+		{"(infinity,)", "(infinity,)", rangeDatum{lower: rangeBound{magnitude: datePositiveInfinity}, flags: rangeUpperUnbounded}},
+		{"(,-infinity)", "(,-infinity)", rangeDatum{upper: rangeBound{magnitude: dateNegativeInfinity}, flags: rangeLowerUnbounded}},
 		{"[,]", "(,)", rangeDatum{flags: rangeLowerUnbounded | rangeUpperUnbounded}},
 		{"empty", "empty", rangeDatum{flags: rangeEmpty}},
 	} {
@@ -158,7 +158,7 @@ func TestDateRangeEnvironments(t *testing.T) {
 	}{
 		{DateMDY, "[2003-01-02,2003-01-03)"}, {DateDMY, "[2003-02-01,2003-03-01)"},
 	} {
-		v, err := d.InputWithEnvironment(ctx, "[01/02/03,01/03/03)", -1, InputEnvironment{DateStyle: DateStyle{Style: DateISO, Order: tc.order}})
+		v, err := d.InputWithEnvironment(ctx, "[01/02/03,01/03/03)", -1, InputEnvironment{DateStyle: DateStyle{Style: dateISO, Order: tc.order}})
 		if err != nil {
 			t.Fatal(err)
 		}

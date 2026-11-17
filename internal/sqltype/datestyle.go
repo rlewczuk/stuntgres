@@ -13,15 +13,15 @@ type DateStyleFormat uint8
 type DateOrder uint8
 
 const (
-	DateISO DateStyleFormat = iota
+	dateISO DateStyleFormat = iota
 	DateSQL
-	DatePostgres
+	datePostgres
 	DateGerman
 )
 const (
 	DateMDY DateOrder = iota
 	DateDMY
-	DateYMD
+	dateYMD
 )
 
 func (s DateStyle) String() string {
@@ -41,11 +41,11 @@ func ParseDateStyle(text string, current, defaults DateStyle) (DateStyle, string
 		isStyle, isOrder := false, false
 		switch {
 		case key == "iso":
-			style, isStyle = DateISO, true
+			style, isStyle = dateISO, true
 		case key == "sql":
 			style, isStyle = DateSQL, true
 		case strings.HasPrefix(key, "postgres"):
-			style, isStyle = DatePostgres, true
+			style, isStyle = datePostgres, true
 		case key == "german":
 			style, isStyle = DateGerman, true
 			if !orderSet {
@@ -56,7 +56,7 @@ func ParseDateStyle(text string, current, defaults DateStyle) (DateStyle, string
 		case key == "dmy" || strings.HasPrefix(key, "euro"):
 			order, isOrder = DateDMY, true
 		case key == "ymd":
-			order, isOrder = DateYMD, true
+			order, isOrder = dateYMD, true
 		case key == "default":
 			if !styleSet {
 				result.Style = defaults.Style

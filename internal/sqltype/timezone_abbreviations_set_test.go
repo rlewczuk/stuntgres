@@ -11,7 +11,7 @@ func TestTimezoneAbbreviationsStockSets(t *testing.T) {
 		set           TimezoneAbbreviations
 		ist, est, cst int32
 	}{
-		{"Default", TimezoneAbbreviationsDefault, 7200, -18000, -21600},
+		{"Default", timezoneAbbreviationsDefault, 7200, -18000, -21600},
 		{"Australia", TimezoneAbbreviationsAustralia, 7200, 36000, 34200},
 		{"India", TimezoneAbbreviationsIndia, 19800, -18000, -21600},
 	} {
@@ -39,7 +39,7 @@ func TestTimezoneAbbreviationsStockSets(t *testing.T) {
 			t.Fatal(name)
 		}
 	}
-	if _, ok := lookupZoneAbbreviation("SAT", TimezoneAbbreviationsDefault); ok {
+	if _, ok := lookupZoneAbbreviation("SAT", timezoneAbbreviationsDefault); ok {
 		t.Fatal("Default SAT must remain weekday")
 	}
 	entry, ok := lookupZoneAbbreviation("SAT", TimezoneAbbreviationsAustralia)
@@ -62,7 +62,7 @@ func TestTimezoneAbbreviationsConcurrentPriority(t *testing.T) {
 		t.Fatal(spec, err)
 	}
 	var group sync.WaitGroup
-	for set := TimezoneAbbreviationsDefault; set <= TimezoneAbbreviationsIndia; set++ {
+	for set := timezoneAbbreviationsDefault; set <= TimezoneAbbreviationsIndia; set++ {
 		group.Go(func() {
 			want := int32(7200)
 			if set == TimezoneAbbreviationsIndia {

@@ -10,16 +10,16 @@ type RangeOperator uint8
 
 const (
 	RangeContains RangeOperator = iota
-	RangeContained
-	RangeOverlap
-	RangeLeft
-	RangeRight
-	RangeNotRight
-	RangeNotLeft
-	RangeAdjacent
+	rangeContained
+	rangeOverlap
+	rangeLeft
+	rangeRight
+	rangeNotRight
+	rangeNotLeft
+	rangeAdjacent
 	RangeUnion
-	RangeIntersection
-	RangeDifference
+	rangeIntersection
+	rangeDifference
 )
 
 func RangeOperatorKind(name string) (RangeOperator, bool) {
@@ -27,25 +27,25 @@ func RangeOperatorKind(name string) (RangeOperator, bool) {
 	case "@>":
 		return RangeContains, true
 	case "<@":
-		return RangeContained, true
+		return rangeContained, true
 	case "&&":
-		return RangeOverlap, true
+		return rangeOverlap, true
 	case "<<":
-		return RangeLeft, true
+		return rangeLeft, true
 	case ">>":
-		return RangeRight, true
+		return rangeRight, true
 	case "&<":
-		return RangeNotRight, true
+		return rangeNotRight, true
 	case "&>":
-		return RangeNotLeft, true
+		return rangeNotLeft, true
 	case "-|-":
-		return RangeAdjacent, true
+		return rangeAdjacent, true
 	case "+":
 		return RangeUnion, true
 	case "*":
-		return RangeIntersection, true
+		return rangeIntersection, true
 	case "-":
-		return RangeDifference, true
+		return rangeDifference, true
 	}
 	return 0, false
 }
@@ -53,25 +53,25 @@ func (o RangeOperator) Name() string {
 	switch o {
 	case RangeContains:
 		return "@>"
-	case RangeContained:
+	case rangeContained:
 		return "<@"
-	case RangeOverlap:
+	case rangeOverlap:
 		return "&&"
-	case RangeLeft:
+	case rangeLeft:
 		return "<<"
-	case RangeRight:
+	case rangeRight:
 		return ">>"
-	case RangeNotRight:
+	case rangeNotRight:
 		return "&<"
-	case RangeNotLeft:
+	case rangeNotLeft:
 		return "&>"
-	case RangeAdjacent:
+	case rangeAdjacent:
 		return "-|-"
 	case RangeUnion:
 		return "+"
-	case RangeIntersection:
+	case rangeIntersection:
 		return "*"
-	case RangeDifference:
+	case rangeDifference:
 		return "-"
 	}
 	return ""
@@ -104,7 +104,7 @@ func RangeOperatorResult(op RangeOperator, left, right *Descriptor) *Descriptor 
 		return nil
 	}
 	if op >= RangeUnion {
-		if op > RangeDifference || left != right || lr == nil {
+		if op > rangeDifference || left != right || lr == nil {
 			return nil
 		}
 		return left
@@ -115,7 +115,7 @@ func RangeOperatorResult(op RangeOperator, left, right *Descriptor) *Descriptor 
 		}
 		return r.rangeBoolean
 	}
-	if op == RangeContains && lr != nil && right == r.rangeSubtype || op == RangeContained && rr != nil && left == r.rangeSubtype {
+	if op == RangeContains && lr != nil && right == r.rangeSubtype || op == rangeContained && rr != nil && left == r.rangeSubtype {
 		return r.rangeBoolean
 	}
 	return nil
@@ -180,7 +180,7 @@ func (p RangeOperatorPlan) EvaluateWithEnvironment(ctx context.Context, values [
 	a, b := &values[0], &values[1]
 	op := p.operation
 	ak, bk := p.leftKind, p.rightKind
-	if op == RangeContained {
+	if op == rangeContained {
 		a, b = b, a
 		ak, bk = bk, ak
 		op = RangeContains
@@ -276,7 +276,7 @@ func (p RangeOperatorPlan) EvaluateWithEnvironment(ctx context.Context, values [
 				break
 			}
 		}
-	case RangeOverlap:
+	case rangeOverlap:
 		i, j := 0, 0
 		for i < len(aa) && j < len(bb) {
 			if (i+j)&255 == 0 {
@@ -308,19 +308,19 @@ func (p RangeOperatorPlan) EvaluateWithEnvironment(ctx context.Context, values [
 			var cmp int
 			var err error
 			switch op {
-			case RangeLeft:
+			case rangeLeft:
 				cmp, err = r.compareRangeEndpoint(ctx, lastA, false, firstB, true, env)
 				yes = cmp < 0
-			case RangeRight:
+			case rangeRight:
 				cmp, err = r.compareRangeEndpoint(ctx, firstA, true, lastB, false, env)
 				yes = cmp > 0
-			case RangeNotRight:
+			case rangeNotRight:
 				cmp, err = r.compareRangeEndpoint(ctx, lastA, false, lastB, false, env)
 				yes = cmp <= 0
-			case RangeNotLeft:
+			case rangeNotLeft:
 				cmp, err = r.compareRangeEndpoint(ctx, firstA, true, firstB, true, env)
 				yes = cmp >= 0
-			case RangeAdjacent:
+			case rangeAdjacent:
 				yes, err = r.rangeBoundsAdjacent(ctx, lastA, firstB, env)
 				if err == nil && !yes {
 					yes, err = r.rangeBoundsAdjacent(ctx, lastB, firstA, env)

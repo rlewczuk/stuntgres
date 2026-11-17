@@ -29,9 +29,9 @@ func (d *Descriptor) RebindCatalogVector(element *Descriptor) (*Descriptor, erro
 	return &copy, nil
 }
 
-// CatalogVectorValue freezes borrowed elements. Text input and catalog producers
+// catalogVectorValue freezes borrowed elements. Text input and catalog producers
 // transfer their exclusively owned buffer through OwnedCatalogVectorValue.
-func CatalogVectorValue(d *Descriptor, elements []Value) (Value, error) {
+func catalogVectorValue(d *Descriptor, elements []Value) (Value, error) {
 	v, err := OwnedCatalogVectorValue(d, elements)
 	if err != nil {
 		return Value{}, err

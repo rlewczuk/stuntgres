@@ -185,7 +185,7 @@ func TestCatalogVectorGeneration(t *testing.T) {
 		}
 		v := vectorUnitInput(t, old[id], "1 2")
 		borrowed := []Value{v.ArrayElement(0), v.ArrayElement(1)}
-		frozen, err := CatalogVectorValue(old[id], borrowed)
+		frozen, err := catalogVectorValue(old[id], borrowed)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -255,7 +255,7 @@ func TestJSONCreatePrivateCarriersAndTemporal(t *testing.T) {
 		{Value{typ: types[Date], integer: 0}, `"2000-01-01"`},
 		{Value{typ: types[Timestamp], integer: 123400}, `"2000-01-01T00:00:00.1234"`},
 		{Value{typ: types[Timestamptz], integer: 0}, `"2000-01-01T00:00:00+00:00"`},
-		{Value{typ: types[Date], integer: DateNegativeInfinity}, `"-infinity"`},
+		{Value{typ: types[Date], integer: dateNegativeInfinity}, `"-infinity"`},
 		{Value{typ: types[Timestamptz], integer: TimestampPositiveInfinity}, `"infinity"`},
 	} {
 		for _, kind := range []JSONCreateKind{ToJSON, ToJSONB} {

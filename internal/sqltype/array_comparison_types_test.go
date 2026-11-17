@@ -39,7 +39,7 @@ func TestArrayCompareTypeCompatibility(t *testing.T) {
 		{"incompatible", types[Int4], types[Bool], false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			err := CheckComparisonTypes(tc.left, tc.right)
+			err := checkComparisonTypes(tc.left, tc.right)
 			if tc.valid {
 				if err != nil {
 					t.Fatal(err)
@@ -58,7 +58,7 @@ func TestArrayCompareTypeCompatibility(t *testing.T) {
 		t.Fatal("final predicate admitted missing input collation")
 	}
 	for _, pair := range [][2]*Descriptor{{nil, types[Int4]}, {types[Int4], nil}} {
-		err := CheckComparisonTypes(pair[0], pair[1])
+		err := checkComparisonTypes(pair[0], pair[1])
 		var diagnostic *sqlstate.Error
 		if err == nil || errors.As(err, &diagnostic) {
 			t.Fatal("invalid analysis descriptor must retain ordinary invariant error", err)

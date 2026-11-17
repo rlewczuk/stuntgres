@@ -14,24 +14,24 @@ type CircleOperator uint8
 
 const (
 	CircleEqual CircleOperator = iota
-	CircleNotEqual
-	CircleLess
-	CircleGreater
-	CircleLessEqual
-	CircleGreaterEqual
-	CircleSame
-	CircleLeft
-	CircleRight
+	circleNotEqual
+	circleLess
+	circleGreater
+	circleLessEqual
+	circleGreaterEqual
+	circleSame
+	circleLeft
+	circleRight
 	CircleOverleft
-	CircleOverright
-	CircleBelow
-	CircleAbove
+	circleOverright
+	circleBelow
+	circleAbove
 	CircleOverbelow
-	CircleOverabove
-	CircleContains
-	CircleContained
+	circleOverabove
+	circleContains
+	circleContained
 	CircleOverlap
-	CircleDistance
+	circleDistance
 	CircleRadius
 )
 
@@ -72,7 +72,7 @@ func (o CircleOperator) Arity() int {
 	return 2
 }
 func (o CircleOperator) ResultID() ID {
-	if o == CircleRadius || o == CircleDistance {
+	if o == CircleRadius || o == circleDistance {
 		return Float8
 	}
 	return Bool
@@ -119,7 +119,7 @@ func (p CirclePlan) Evaluate(ctx context.Context, values [2]Value) (Value, error
 	if p.operation == CircleRadius {
 		return Float(p.result, a.radius)
 	}
-	if p.operation == CircleSame {
+	if p.operation == circleSame {
 		center := circleFPeq(a.x, b.x) && circleFPeq(a.y, b.y)
 		if math.IsNaN(a.x) || math.IsNaN(a.y) || math.IsNaN(b.x) || math.IsNaN(b.y) {
 			center = compareFloats(a.x, b.x) == 0 && compareFloats(a.y, b.y) == 0
@@ -130,23 +130,23 @@ func (p CirclePlan) Evaluate(ctx context.Context, values [2]Value) (Value, error
 	var err error
 	op := p.operation
 	switch {
-	case op <= CircleGreaterEqual:
+	case op <= circleGreaterEqual:
 		x, err = circleArea(a.radius)
 		if err == nil {
 			y, err = circleArea(b.radius)
 		}
-	case op >= CircleLeft && op <= CircleOverabove:
+	case op >= circleLeft && op <= circleOverabove:
 		ax, bx := a.x, b.x
-		if op >= CircleBelow {
+		if op >= circleBelow {
 			ax, bx = a.y, b.y
 		}
 		first, second := ArithmeticAdd, ArithmeticAdd
 		switch op {
-		case CircleLeft, CircleBelow:
+		case circleLeft, circleBelow:
 			second = ArithmeticSubtract
-		case CircleRight, CircleAbove:
+		case circleRight, circleAbove:
 			first = ArithmeticSubtract
-		case CircleOverright, CircleOverabove:
+		case circleOverright, circleOverabove:
 			first, second = ArithmeticSubtract, ArithmeticSubtract
 		}
 		x, err = checkedFloatingBinary(first, Float8, ax, a.radius)
@@ -157,9 +157,9 @@ func (p CirclePlan) Evaluate(ctx context.Context, values [2]Value) (Value, error
 		x, err = circleCenterDistance(a, b)
 		if err == nil {
 			switch op {
-			case CircleContains:
+			case circleContains:
 				y, err = checkedFloatingBinary(ArithmeticSubtract, Float8, a.radius, b.radius)
-			case CircleContained:
+			case circleContained:
 				y, err = checkedFloatingBinary(ArithmeticSubtract, Float8, b.radius, a.radius)
 			default:
 				y, err = checkedFloatingBinary(ArithmeticAdd, Float8, a.radius, b.radius)
@@ -169,7 +169,7 @@ func (p CirclePlan) Evaluate(ctx context.Context, values [2]Value) (Value, error
 	if err != nil {
 		return Value{}, err
 	}
-	if op == CircleDistance {
+	if op == circleDistance {
 		n, err := checkedFloatingBinary(ArithmeticSubtract, Float8, x, y)
 		if err != nil {
 			return Value{}, err
@@ -183,13 +183,13 @@ func (p CirclePlan) Evaluate(ctx context.Context, values [2]Value) (Value, error
 	switch op {
 	case CircleEqual:
 		match = circleFPeq(x, y)
-	case CircleNotEqual:
+	case circleNotEqual:
 		match = x != y && math.Abs(x-y) > 1e-6
-	case CircleLess, CircleLeft, CircleBelow:
+	case circleLess, circleLeft, circleBelow:
 		match = x+1e-6 < y
-	case CircleGreater, CircleRight, CircleAbove:
+	case circleGreater, circleRight, circleAbove:
 		match = x > y+1e-6
-	case CircleGreaterEqual, CircleOverright, CircleOverabove:
+	case circleGreaterEqual, circleOverright, circleOverabove:
 		match = x+1e-6 >= y
 	default:
 		match = x <= y+1e-6

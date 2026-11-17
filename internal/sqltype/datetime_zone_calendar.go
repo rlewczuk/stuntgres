@@ -20,7 +20,7 @@ func CalendarArithmetic(ctx context.Context, p Arithmetic, stamp, interval Value
 	}
 	// lookup_timezone uses the Default abbreviation set, not a session's
 	// abbreviation override; dynamic abbreviations select their full owner.
-	specification, err := resolveInputZone(name, InputEnvironment{TimezoneAbbreviations: TimezoneAbbreviationsDefault})
+	specification, err := resolveInputZone(name, InputEnvironment{TimezoneAbbreviations: timezoneAbbreviationsDefault})
 	if err != nil {
 		return Value{}, err
 	}

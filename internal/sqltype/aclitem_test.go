@@ -157,9 +157,9 @@ func TestACLItemCodec(t *testing.T) {
 			t.Fatal(tc.input, text, err, r.warnings-before, tc.output)
 		}
 	}
-	for i := range len(ACLPrivilegeLetters) {
+	for i := range len(aclPrivilegeLetters) {
 		bit := uint32(1) << i
-		text := "A=" + string(ACLPrivilegeLetters[i]) + "*/B"
+		text := "A=" + string(aclPrivilegeLetters[i]) + "*/B"
 		value, err := types[ACLItem].InputWithEnvironment(context.Background(), text, -1, input)
 		if err != nil {
 			t.Fatal(err)

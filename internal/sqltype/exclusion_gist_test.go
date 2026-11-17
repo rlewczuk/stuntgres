@@ -62,10 +62,10 @@ func TestExclusionGiSTOperators(t *testing.T) {
 			}
 		})
 	}
-	if _, ok := DefaultGiSTIndexClass(types[Inet]); ok {
+	if _, ok := defaultGiSTIndexClass(types[Inet]); ok {
 		t.Fatal("released INET class is not default")
 	}
-	if c, ok := DefaultGiSTIndexClass(types[Int4Range]); !ok || c.OID() != 10078 {
+	if c, ok := defaultGiSTIndexClass(types[Int4Range]); !ok || c.OID() != 10078 {
 		t.Fatal(c, ok)
 	}
 	if _, err := (ExclusionOperator{}).OperatorInputs(); err == nil {

@@ -17,9 +17,9 @@ func TestFTSOpsTypedPlan(t *testing.T) {
 		want    string
 		boolean bool
 	}{
-		{FTSAnd, "'a' & 'b'", false}, {FTSOr, "'a' | 'b'", false}, {FTSNot, "!'a'", false},
-		{FTSPhrase, "'a' <-> 'b'", false}, {FTSPhraseDistance, "'a' <2> 'b'", false},
-		{FTSContains, "", false}, {FTSContained, "", false}, {FTSConcat, "'a' 'b'", false},
+		{FTSAnd, "'a' & 'b'", false}, {ftsOr, "'a' | 'b'", false}, {FTSNot, "!'a'", false},
+		{ftsPhrase, "'a' <-> 'b'", false}, {FTSPhraseDistance, "'a' <2> 'b'", false},
+		{ftsContains, "", false}, {ftsContained, "", false}, {FTSConcat, "'a' 'b'", false},
 	} {
 		op := tc.op
 		var usages [3]Usage

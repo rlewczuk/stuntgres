@@ -124,9 +124,9 @@ func TestDatetimeAgeFiniteInfinityAndNull(t *testing.T) {
 			var arg Value
 			switch id {
 			case Date:
-				n := DatePositiveInfinity
+				n := datePositiveInfinity
 				if sign < 0 {
-					n = DateNegativeInfinity
+					n = dateNegativeInfinity
 				}
 				arg, _ = DateValue(d[id], n)
 			case Timestamp:

@@ -27,19 +27,19 @@ type IntervalStyle uint8
 
 const (
 	IntervalPostgres IntervalStyle = iota
-	IntervalPostgresVerbose
+	intervalPostgresVerbose
 	IntervalSQLStandard
-	IntervalISO8601
+	intervalISO8601
 )
 
 func ParseIntervalStyle(s string) IntervalStyle {
 	switch s {
 	case "postgres_verbose":
-		return IntervalPostgresVerbose
+		return intervalPostgresVerbose
 	case "sql_standard":
 		return IntervalSQLStandard
 	case "iso_8601":
-		return IntervalISO8601
+		return intervalISO8601
 	}
 	return IntervalPostgres
 }
@@ -250,7 +250,7 @@ func intervalClock(n int64, padded bool) string {
 	return hours + fmt.Sprintf(":%02d:", u/60000000%60) + intervalSeconds(u%60000000, true)
 }
 func intervalOutput(v Value, style IntervalStyle) (string, error) {
-	if style > IntervalISO8601 {
+	if style > intervalISO8601 {
 		return "", fmt.Errorf("invalid interval style")
 	}
 	if i := intervalInfinity(v); i != 0 {
@@ -289,7 +289,7 @@ func intervalOutput(v Value, style IntervalStyle) (string, error) {
 		}
 		return prefix + intervalClock(t, false), nil
 	}
-	if style == IntervalISO8601 {
+	if style == intervalISO8601 {
 		if y == 0 && m == 0 && d == 0 && t == 0 {
 			return "PT0S", nil
 		}
@@ -350,7 +350,7 @@ func intervalOutput(v Value, style IntervalStyle) (string, error) {
 		}
 		parts = append(parts, text+" "+unit)
 	}
-	verbose := style == IntervalPostgresVerbose
+	verbose := style == intervalPostgresVerbose
 	add(y, "year", verbose)
 	add(m, "mon", verbose)
 	add(d, "day", verbose)

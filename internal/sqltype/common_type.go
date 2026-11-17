@@ -25,16 +25,16 @@ func CommonTypeCategory(t *Descriptor) byte {
 	return 0
 }
 
-// CommonTypePreferred reports the existing common-selection preference.
-func CommonTypePreferred(t *Descriptor) bool {
+// commonTypePreferred reports the existing common-selection preference.
+func commonTypePreferred(t *Descriptor) bool {
 	t = t.BaseType()
 	return t.ID() == Inet || t.ID() == Oid || t.ID() == Text || t.ID() == Float8 || t.ID() == Bool
 }
 
-// CommonTypeCandidate folds two known, domain-normalized candidates. The bool
+// commonTypeCandidate folds two known, domain-normalized candidates. The bool
 // reports category compatibility, not whether every input can be coerced to the
 // result. Callers own domain preservation and subsequent conversion checks.
-func CommonTypeCandidate(candidate, next *Descriptor) (*Descriptor, bool) {
+func commonTypeCandidate(candidate, next *Descriptor) (*Descriptor, bool) {
 	return commonTypeCandidateWithCoercion(candidate, next, nil)
 }
 
@@ -45,7 +45,7 @@ func commonTypeCandidateWithCoercion(candidate, next *Descriptor, can func(*Desc
 	if CommonTypeCategory(candidate) != CommonTypeCategory(next) {
 		return candidate, false
 	}
-	if !CommonTypePreferred(candidate) {
+	if !commonTypePreferred(candidate) {
 		if can != nil {
 			if can(candidate, next.ID()) && !can(next, candidate.ID()) {
 				return next, true

@@ -11,35 +11,35 @@ import (
 type RegexpKind uint8
 
 const (
-	RegexpCount RegexpKind = iota + 1
-	RegexpInstr
-	RegexpLike
-	RegexpMatch
+	regexpCount RegexpKind = iota + 1
+	regexpInstr
+	regexpLike
+	regexpMatch
 	RegexpMatches
-	RegexpReplace
-	RegexpSplitArray
+	regexpReplace
+	regexpSplitArray
 	RegexpSplitTable
-	RegexpSubstr
+	regexpSubstr
 )
 
 func RegexpFunctionKind(name string) RegexpKind {
 	switch name {
 	case "regexp_count":
-		return RegexpCount
+		return regexpCount
 	case "regexp_instr":
-		return RegexpInstr
+		return regexpInstr
 	case "regexp_substr":
-		return RegexpSubstr
+		return regexpSubstr
 	case "regexp_like":
-		return RegexpLike
+		return regexpLike
 	case "regexp_match":
-		return RegexpMatch
+		return regexpMatch
 	case "regexp_matches":
 		return RegexpMatches
 	case "regexp_replace":
-		return RegexpReplace
+		return regexpReplace
 	case "regexp_split_to_array":
-		return RegexpSplitArray
+		return regexpSplitArray
 	case "regexp_split_to_table":
 		return RegexpSplitTable
 	}
@@ -60,21 +60,21 @@ type RegexpPlan struct {
 
 func (p RegexpPlan) Name() string {
 	switch p.kind {
-	case RegexpCount:
+	case regexpCount:
 		return "regexp_count"
-	case RegexpInstr:
+	case regexpInstr:
 		return "regexp_instr"
-	case RegexpSubstr:
+	case regexpSubstr:
 		return "regexp_substr"
-	case RegexpLike:
+	case regexpLike:
 		return "regexp_like"
-	case RegexpMatch:
+	case regexpMatch:
 		return "regexp_match"
 	case RegexpMatches:
 		return "regexp_matches"
-	case RegexpReplace:
+	case regexpReplace:
 		return "regexp_replace"
-	case RegexpSplitArray:
+	case regexpSplitArray:
 		return "regexp_split_to_array"
 	case RegexpSplitTable:
 		return "regexp_split_to_table"
@@ -93,7 +93,7 @@ func BindRegexpFunction(name string, args []Usage, result Usage, collation Colla
 	n := len(args)
 	valid := n >= 2 && n <= 7 && result.Valid()
 	switch p.kind {
-	case RegexpCount:
+	case regexpCount:
 		valid = valid && n <= 4
 		if n >= 3 {
 			p.start = 2
@@ -101,7 +101,7 @@ func BindRegexpFunction(name string, args []Usage, result Usage, collation Colla
 		if n == 4 {
 			p.flags = 3
 		}
-	case RegexpInstr:
+	case regexpInstr:
 		if n >= 3 {
 			p.start = 2
 		}
@@ -117,7 +117,7 @@ func BindRegexpFunction(name string, args []Usage, result Usage, collation Colla
 		if n == 7 {
 			p.subexpr = 6
 		}
-	case RegexpSubstr:
+	case regexpSubstr:
 		valid = valid && n <= 6
 		if n >= 3 {
 			p.start = 2
@@ -131,12 +131,12 @@ func BindRegexpFunction(name string, args []Usage, result Usage, collation Colla
 		if n == 6 {
 			p.subexpr = 5
 		}
-	case RegexpLike, RegexpMatch, RegexpMatches, RegexpSplitArray, RegexpSplitTable:
+	case regexpLike, regexpMatch, RegexpMatches, regexpSplitArray, RegexpSplitTable:
 		valid = valid && n <= 3
 		if n == 3 {
 			p.flags = 2
 		}
-	case RegexpReplace:
+	case regexpReplace:
 		valid = valid && n >= 3 && n <= 6
 		p.replacement = 2
 		if n == 4 && args[3].Type != nil && args[3].Type.ID() == Text {
@@ -168,11 +168,11 @@ func BindRegexpFunction(name string, args []Usage, result Usage, collation Colla
 	}
 	id := Text
 	switch p.kind {
-	case RegexpCount, RegexpInstr:
+	case regexpCount, regexpInstr:
 		id = Int4
-	case RegexpLike:
+	case regexpLike:
 		id = Bool
-	case RegexpMatch, RegexpMatches, RegexpSplitArray:
+	case regexpMatch, RegexpMatches, regexpSplitArray:
 		id = 1009
 	}
 	if result.Type.ID() != id {
@@ -188,7 +188,7 @@ func BindCitextRegexpFunction(name string, args []Usage, result, text Usage, col
 		return RegexpPlan{}, fmt.Errorf("invalid citext regexp signature")
 	}
 	kind := RegexpFunctionKind(name)
-	if kind != RegexpMatch && kind != RegexpMatches && kind != RegexpReplace && kind != RegexpSplitArray && kind != RegexpSplitTable || kind != RegexpReplace && len(args) > 3 {
+	if kind != regexpMatch && kind != RegexpMatches && kind != regexpReplace && kind != regexpSplitArray && kind != RegexpSplitTable || kind != regexpReplace && len(args) > 3 {
 		return RegexpPlan{}, fmt.Errorf("invalid citext regexp member")
 	}
 	var adapted [4]Usage
@@ -302,7 +302,7 @@ func (p RegexpPlan) evaluate(ctx context.Context, args [7]Value, state *PGRegexE
 		err = invalid("start", start)
 		return
 	}
-	if (p.kind == RegexpInstr || p.kind == RegexpSubstr) && n <= 0 || p.kind == RegexpReplace && n < 0 {
+	if (p.kind == regexpInstr || p.kind == regexpSubstr) && n <= 0 || p.kind == regexpReplace && n < 0 {
 		err = invalid("n", n)
 		return
 	}
@@ -322,16 +322,16 @@ func (p RegexpPlan) evaluate(ctx context.Context, args [7]Value, state *PGRegexE
 	var global bool
 	options, global, err = regexpFlags(ctx, flagtext, p.citext)
 	if err != nil {
-		if p.kind == RegexpReplace && p.flags == 3 && len(flagtext) > 0 && flagtext[0] >= '0' && flagtext[0] <= '9' {
+		if p.kind == regexpReplace && p.flags == 3 && len(flagtext) > 0 && flagtext[0] >= '0' && flagtext[0] <= '9' {
 			if e, ok := err.(*sqlstate.Error); ok {
 				e.Hint = "If you meant to use regexp_replace() with a start parameter, cast the fourth argument to integer explicitly."
 			}
 		}
 		return
 	}
-	if global && p.kind != RegexpMatches && p.kind != RegexpReplace {
+	if global && p.kind != RegexpMatches && p.kind != regexpReplace {
 		err = sqlstate.New("22023", p.Name()+"() does not support the \"global\" option")
-		if p.kind == RegexpMatch {
+		if p.kind == regexpMatch {
 			err.(*sqlstate.Error).Hint = "Use the regexp_matches function instead."
 		}
 		return
@@ -368,14 +368,14 @@ func (p RegexpPlan) evaluate(ctx context.Context, args [7]Value, state *PGRegexE
 	if char < start {
 		pos = len(source) + 1
 	}
-	demand := PGRegexWhole
-	if p.kind == RegexpLike {
-		demand = PGRegexBoolean
+	demand := pgRegexWhole
+	if p.kind == regexpLike {
+		demand = pgRegexBoolean
 	}
-	if p.kind == RegexpMatch || p.kind == RegexpMatches || p.kind == RegexpReplace || (p.kind == RegexpInstr || p.kind == RegexpSubstr) && subexpr > 0 {
-		demand = PGRegexCaptures
+	if p.kind == regexpMatch || p.kind == RegexpMatches || p.kind == regexpReplace || (p.kind == regexpInstr || p.kind == regexpSubstr) && subexpr > 0 {
+		demand = pgRegexCaptures
 	}
-	if p.kind == RegexpReplace && p.occurrence < 0 {
+	if p.kind == regexpReplace && p.occurrence < 0 {
 		if global {
 			n = 0
 		}
@@ -402,7 +402,7 @@ func (p RegexpPlan) evaluate(ctx context.Context, args [7]Value, state *PGRegexE
 			return nil
 		}
 		element := p.result.Type
-		if p.kind == RegexpSplitArray {
+		if p.kind == regexpSplitArray {
 			element = element.Element()
 		}
 		return appendValue(&fields, String(element, text))
@@ -476,11 +476,11 @@ func (p RegexpPlan) evaluate(ctx context.Context, args [7]Value, state *PGRegexE
 		}
 		seen++
 		switch p.kind {
-		case RegexpLike:
+		case regexpLike:
 			value = Boolean(p.result.Type, true)
 			return
-		case RegexpCount:
-		case RegexpInstr, RegexpSubstr:
+		case regexpCount:
+		case regexpInstr, regexpSubstr:
 			if seen == n {
 				span := m.Whole
 				if subexpr > 0 {
@@ -494,7 +494,7 @@ func (p RegexpPlan) evaluate(ctx context.Context, args [7]Value, state *PGRegexE
 						span = m.Captures[subexpr-1]
 					}
 				}
-				if p.kind == RegexpSubstr {
+				if p.kind == regexpSubstr {
 					value = Null(p.result.Type)
 					if span.Start >= 0 {
 						value = String(p.result.Type, source[span.Start:span.End])
@@ -520,13 +520,13 @@ func (p RegexpPlan) evaluate(ctx context.Context, args [7]Value, state *PGRegexE
 				value, err = Integer(p.result.Type, index)
 				return
 			}
-		case RegexpMatch, RegexpMatches:
+		case regexpMatch, RegexpMatches:
 			var v Value
 			v, err = capture(m)
 			if err != nil {
 				return
 			}
-			if p.kind == RegexpMatch {
+			if p.kind == regexpMatch {
 				value = v
 				return
 			}
@@ -537,7 +537,7 @@ func (p RegexpPlan) evaluate(ctx context.Context, args [7]Value, state *PGRegexE
 			if !global {
 				return
 			}
-		case RegexpReplace:
+		case regexpReplace:
 			if n == 0 || seen == n {
 				err = appendText(source[last:m.Whole.Start])
 				if err != nil {
@@ -602,7 +602,7 @@ func (p RegexpPlan) evaluate(ctx context.Context, args [7]Value, state *PGRegexE
 					continue
 				}
 			}
-		case RegexpSplitArray, RegexpSplitTable:
+		case regexpSplitArray, RegexpSplitTable:
 			if m.Whole.Start < len(source) && m.Whole.End > previousEnd {
 				err = appendField(source[last:m.Whole.Start])
 				if err != nil {
@@ -622,15 +622,15 @@ func (p RegexpPlan) evaluate(ctx context.Context, args [7]Value, state *PGRegexE
 		}
 	}
 	switch p.kind {
-	case RegexpCount:
+	case regexpCount:
 		value, err = Integer(p.result.Type, seen)
-	case RegexpInstr:
+	case regexpInstr:
 		value, err = Integer(p.result.Type, 0)
-	case RegexpLike:
+	case regexpLike:
 		value = Boolean(p.result.Type, false)
-	case RegexpMatch, RegexpSubstr:
+	case regexpMatch, regexpSubstr:
 		value = Null(p.result.Type)
-	case RegexpReplace:
+	case regexpReplace:
 		if last == 0 && len(output) == 0 {
 			value = String(p.result.Type, source)
 			return
@@ -641,7 +641,7 @@ func (p RegexpPlan) evaluate(ctx context.Context, args [7]Value, state *PGRegexE
 		}
 		// output is invocation-owned and never mutated after publication.
 		value = String(p.result.Type, unsafe.String(unsafe.SliceData(output), len(output)))
-	case RegexpSplitArray, RegexpSplitTable:
+	case regexpSplitArray, RegexpSplitTable:
 		err = appendField(source[last:])
 		if err != nil {
 			return

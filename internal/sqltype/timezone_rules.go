@@ -77,9 +77,9 @@ func initializeZones() {
 		zones.members[strings.ToLower(f.Name)] = f
 		zones.names = append(zones.names, f.Name)
 	}
-	zones.abbreviations[TimezoneAbbreviationsDefault] = stockAbbreviations(defaultZoneAbbreviations, nil)
-	zones.abbreviations[TimezoneAbbreviationsAustralia] = stockAbbreviations(australiaZoneAbbreviations, zones.abbreviations[TimezoneAbbreviationsDefault])
-	zones.abbreviations[TimezoneAbbreviationsIndia] = stockAbbreviations(indiaZoneAbbreviations, zones.abbreviations[TimezoneAbbreviationsDefault])
+	zones.abbreviations[timezoneAbbreviationsDefault] = stockAbbreviations(defaultZoneAbbreviations, nil)
+	zones.abbreviations[TimezoneAbbreviationsAustralia] = stockAbbreviations(australiaZoneAbbreviations, zones.abbreviations[timezoneAbbreviationsDefault])
+	zones.abbreviations[TimezoneAbbreviationsIndia] = stockAbbreviations(indiaZoneAbbreviations, zones.abbreviations[timezoneAbbreviationsDefault])
 	sort.Strings(zones.names)
 	for set, table := range zones.abbreviations {
 		entries := make([]timezoneViewAbbreviation, 0, len(table))

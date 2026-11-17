@@ -58,7 +58,7 @@ func TestGeometryMeasureArithmeticOrder(t *testing.T) {
 
 func TestGeometryMeasureAuthority(t *testing.T) {
 	types, foreign := testTypes(), testTypes()
-	for op := AreaBox; op <= DiameterCircle; op++ {
+	for op := AreaBox; op <= diameterCircle; op++ {
 		p := measureUnitPlan(t, types, op)
 		if _, err := BindGeometryMeasure(op, foreign[op.ResultID()].Usage(), [2]Usage{types[op.Formal(0)].Usage()}); err == nil {
 			t.Fatal("foreign result admitted", op)
@@ -125,7 +125,7 @@ func TestGeometryMeasureCenterBits(t *testing.T) {
 	} {
 		v := Value{typ: types[Circle], circle: circleDatum{x: math.Float64frombits(bits[0]), y: math.Float64frombits(bits[1]), radius: -2}}
 		original := v
-		got, err := measureUnitPlan(t, types, CenterCircle).Evaluate(ctx, [2]Value{v})
+		got, err := measureUnitPlan(t, types, centerCircle).Evaluate(ctx, [2]Value{v})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -147,11 +147,11 @@ func TestGeometryMeasureBoxLineKernel(t *testing.T) {
 		want  float64
 	}{
 		{WidthBox, "(4,6),(1,2)", 3},
-		{HeightBox, "(4,6),(1,2)", 4},
+		{heightBox, "(4,6),(1,2)", 4},
 		{WidthBox, "(1,2),(1,2)", 0},
-		{HeightBox, "(1,2),(1,2)", 0},
+		{heightBox, "(1,2),(1,2)", 0},
 		{WidthBox, "(4,1e308),(1,-1e308)", 3},
-		{HeightBox, "(1e308,6),(-1e308,2)", 4},
+		{heightBox, "(1e308,6),(-1e308,2)", 4},
 	} {
 		v := circleUnitInput(t, types[Box], tc.input)
 		got, err := measureUnitPlan(t, types, tc.op).Evaluate(ctx, [2]Value{v})
@@ -163,7 +163,7 @@ func TestGeometryMeasureBoxLineKernel(t *testing.T) {
 	for _, tc := range []struct {
 		op   GeometryMeasure
 		want float64
-	}{{WidthBox, -1}, {HeightBox, -2}} {
+	}{{WidthBox, -1}, {heightBox, -2}} {
 		got, err := measureUnitPlan(t, types, tc.op).Evaluate(ctx, [2]Value{raw})
 		if err != nil || got.floating != tc.want {
 			t.Fatal("raw corners normalized", got, err)
@@ -175,7 +175,7 @@ func TestGeometryMeasureBoxLineKernel(t *testing.T) {
 		{math.Copysign(0, -1), 0, math.Float64frombits(0xfff8000000000001), math.SmallestNonzeroFloat64},
 	} {
 		a := Value{typ: types[Box], geometry: &geometryPayload{coordinates: coordinates}}
-		got, err := measureUnitPlan(t, types, DiagonalBox).Evaluate(ctx, [2]Value{a})
+		got, err := measureUnitPlan(t, types, diagonalBox).Evaluate(ctx, [2]Value{a})
 		if err != nil || got.Type() != types[Lseg] || got.geometry != a.geometry {
 			t.Fatal("diagonal payload/authority", got, err)
 		}
@@ -258,7 +258,7 @@ func TestGeometryMeasureBoxLineCancellation(t *testing.T) {
 
 func TestGeometryMeasurePathAuthority(t *testing.T) {
 	types, foreign := testTypes(), testTypes()
-	for op := IsClosedPath; op <= NPointsPolygon; op++ {
+	for op := isClosedPath; op <= NPointsPolygon; op++ {
 		inputs := [2]Usage{types[op.Formal(0)].Usage()}
 		plan := measureUnitPlan(t, types, op)
 		if _, err := BindGeometryMeasure(op, foreign[op.ResultID()].Usage(), inputs); err == nil {
@@ -301,10 +301,10 @@ func TestGeometryMeasurePathClosureBits(t *testing.T) {
 	}
 	for _, closed := range []bool{false, true} {
 		source := Value{typ: types[Path], path: &pathPayload{closed: closed, points: points}}
-		for _, op := range []GeometryMeasure{ClosePath, OpenPath} {
+		for _, op := range []GeometryMeasure{closePath, openPath} {
 			plan := measureUnitPlan(t, types, op)
 			got, err := plan.Evaluate(context.Background(), [2]Value{source})
-			wantClosed := op == ClosePath
+			wantClosed := op == closePath
 			if err != nil || got.Type() != types[Path] || got.path.closed != wantClosed || source.path.closed != closed {
 				t.Fatal("closure/source authority", op, got, err)
 			}
@@ -336,13 +336,13 @@ func TestGeometryMeasurePathLengthKernel(t *testing.T) {
 		input string
 		want  float64
 	}{
-		{LengthPath, "[(0,0),(4,0),(0,3)]", 9},
-		{LengthPath, "((0,0),(4,0),(0,3))", 12},
-		{LengthPath, "[(NaN,Infinity)]", 0},
-		{LengthPath, "((NaN,Infinity))", math.NaN()},
-		{LengthLseg, "[(3,4),(0,0)]", 5},
-		{LengthLseg, "[(0,0),(Infinity,NaN)]", math.Inf(1)},
-		{LengthLseg, "[(0,0),(5e-324,0)]", math.SmallestNonzeroFloat64},
+		{lengthPath, "[(0,0),(4,0),(0,3)]", 9},
+		{lengthPath, "((0,0),(4,0),(0,3))", 12},
+		{lengthPath, "[(NaN,Infinity)]", 0},
+		{lengthPath, "((NaN,Infinity))", math.NaN()},
+		{lengthLseg, "[(3,4),(0,0)]", 5},
+		{lengthLseg, "[(0,0),(Infinity,NaN)]", math.Inf(1)},
+		{lengthLseg, "[(0,0),(5e-324,0)]", math.SmallestNonzeroFloat64},
 	} {
 		v := circleUnitInput(t, types[tc.op.Formal(0)], tc.input)
 		got, err := measureUnitPlan(t, types, tc.op).Evaluate(context.Background(), [2]Value{v})
@@ -354,9 +354,9 @@ func TestGeometryMeasurePathLengthKernel(t *testing.T) {
 		op    GeometryMeasure
 		input string
 	}{
-		{LengthLseg, "[(-1e308,0),(1e308,0)]"},
-		{LengthLseg, "[(0,0),(1.3e308,1.3e308)]"},
-		{LengthPath, "[(0,0),(1e308,0),(0,0)]"},
+		{lengthLseg, "[(-1e308,0),(1e308,0)]"},
+		{lengthLseg, "[(0,0),(1.3e308,1.3e308)]"},
+		{lengthPath, "[(0,0),(1e308,0),(0,0)]"},
 	} {
 		v := circleUnitInput(t, types[tc.op.Formal(0)], tc.input)
 		got, err := measureUnitPlan(t, types, tc.op).Evaluate(context.Background(), [2]Value{v})
@@ -369,7 +369,7 @@ func TestGeometryMeasurePathLengthKernel(t *testing.T) {
 
 func TestGeometryMeasurePathLengthOrderCancellation(t *testing.T) {
 	types := testTypes()
-	plan := measureUnitPlan(t, types, LengthPath)
+	plan := measureUnitPlan(t, types, lengthPath)
 	points := [][2]float64{{-1e308, 0}, {0, 0}, {1e308, 0}}
 	// Closed traversal must evaluate last->first before the cancelable adjacent
 	// loop. Open traversal instead reaches cancellation before any segment.

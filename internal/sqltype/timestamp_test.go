@@ -459,7 +459,7 @@ func TestTimestampEnvironmentAndCivilTime(t *testing.T) {
 			t.Fatal(name)
 		}
 	}
-	for name := range zones.abbreviations[TimezoneAbbreviationsDefault] {
+	for name := range zones.abbreviations[timezoneAbbreviationsDefault] {
 		v, e := d.Input(ctx, "1999-01-08 04:05:06 "+name, -1)
 		out, _ := d.Output(ctx, v)
 		if e != nil || out != "1999-01-08 04:05:06" {

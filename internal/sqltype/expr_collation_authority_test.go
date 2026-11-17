@@ -133,7 +133,7 @@ func TestExprCollationKeyAuthority(t *testing.T) {
 			if err != nil || btree.comparison.inputCollation != ref {
 				t.Fatal(btree, err)
 			}
-			hashClass, ok := DefaultHashIndexClassID(usage.Type.BaseType().ID())
+			hashClass, ok := defaultHashIndexClassID(usage.Type.BaseType().ID())
 			if !ok {
 				t.Fatal("missing hash family")
 			}

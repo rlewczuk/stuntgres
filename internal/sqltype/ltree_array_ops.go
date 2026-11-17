@@ -11,17 +11,17 @@ type LtreeArrayOperation uint8
 
 const (
 	LtreeArrayAncestor LtreeArrayOperation = iota
-	LtreeArrayAncestorReverse
-	LtreeArrayDescendant
-	LtreeArrayDescendantReverse
+	ltreeArrayAncestorReverse
+	ltreeArrayDescendant
+	ltreeArrayDescendantReverse
 	LtreeArrayQuery
 	LtreeArrayQueryReverse
-	LtreeQueryArray
-	LtreeQueryArrayReverse
+	ltreeQueryArray
+	ltreeQueryArrayReverse
 	LtreeArraysQuery
 	LtreeArraysQueryReverse
 	LtreeArrayTextQuery
-	LtreeArrayTextQueryReverse
+	ltreeArrayTextQueryReverse
 	LtreeArrayFirstAncestor
 	LtreeArrayFirstDescendant
 	LtreeArrayFirstQuery
@@ -42,15 +42,15 @@ func (op LtreeArrayOperation) Validate(left, right, result *Descriptor) error {
 	}
 	valid := false
 	switch op {
-	case LtreeArrayAncestor, LtreeArrayAncestorReverse, LtreeArrayDescendant, LtreeArrayDescendantReverse, LtreeArrayFirstAncestor, LtreeArrayFirstDescendant:
+	case LtreeArrayAncestor, ltreeArrayAncestorReverse, ltreeArrayDescendant, ltreeArrayDescendantReverse, LtreeArrayFirstAncestor, LtreeArrayFirstDescendant:
 		valid = array(a, false) && b.IsLtree() && a.Element() == b
 	case LtreeArrayQuery, LtreeArrayQueryReverse, LtreeArrayFirstQuery:
 		valid = array(a, false) && b.IsLquery()
-	case LtreeQueryArray, LtreeQueryArrayReverse:
+	case ltreeQueryArray, ltreeQueryArrayReverse:
 		valid = a.IsLtree() && array(b, true)
 	case LtreeArraysQuery, LtreeArraysQueryReverse:
 		valid = array(a, false) && array(b, true)
-	case LtreeArrayTextQuery, LtreeArrayTextQueryReverse, LtreeArrayFirstTextQuery:
+	case LtreeArrayTextQuery, ltreeArrayTextQueryReverse, LtreeArrayFirstTextQuery:
 		valid = array(a, false) && b.IsLtxtquery()
 	}
 	if op >= LtreeArrayFirstAncestor {
@@ -109,7 +109,7 @@ func (op LtreeArrayOperation) Eval(ctx context.Context, left, right Value, leftT
 		return Value{}, fmt.Errorf("invalid ltree operation payload")
 	}
 	var scratch ltreeMatchScratch
-	if op >= LtreeQueryArray && op <= LtreeArraysQueryReverse {
+	if op >= ltreeQueryArray && op <= LtreeArraysQueryReverse {
 		if err := validateLtreeArray(ctx, b); err != nil {
 			return Value{}, err
 		}
@@ -154,13 +154,13 @@ func (op LtreeArrayOperation) Eval(ctx context.Context, left, right Value, leftT
 		var matched bool
 		var err error
 		switch op {
-		case LtreeArrayAncestor, LtreeArrayAncestorReverse, LtreeArrayFirstAncestor:
+		case LtreeArrayAncestor, ltreeArrayAncestorReverse, LtreeArrayFirstAncestor:
 			matched = ltreeAncestor(path.ltree, b.ltree)
-		case LtreeArrayDescendant, LtreeArrayDescendantReverse, LtreeArrayFirstDescendant:
+		case ltreeArrayDescendant, ltreeArrayDescendantReverse, LtreeArrayFirstDescendant:
 			matched = ltreeAncestor(b.ltree, path.ltree)
 		case LtreeArrayQuery, LtreeArrayQueryReverse, LtreeArrayFirstQuery:
 			matched, err = scratch.query(ctx, path.ltree, b.lquery)
-		case LtreeArrayTextQuery, LtreeArrayTextQueryReverse, LtreeArrayFirstTextQuery:
+		case LtreeArrayTextQuery, ltreeArrayTextQueryReverse, LtreeArrayFirstTextQuery:
 			matched, err = scratch.textQuery(ctx, path.ltree, b.ltxtquery)
 		}
 		if err != nil {

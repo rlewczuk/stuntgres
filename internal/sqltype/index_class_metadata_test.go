@@ -3,8 +3,8 @@ package sqltype
 import (
 	"errors"
 	"reflect"
-	"stuntgres/internal/sqlstate"
 	"strings"
+	"stuntgres/internal/sqlstate"
 	"testing"
 )
 
@@ -204,7 +204,7 @@ func TestIndexClassMetadataProviders(t *testing.T) {
 	for i := range IndexClassMetadataCount() {
 		m, _ := IndexClassMetadataAt(i)
 		if m.Method == 2742 {
-			c, ok := LookupGinIndexClass(m.Name)
+			c, ok := lookupGinIndexClass(m.Name)
 			if !ok || !c.IsGin() || c.IsHash() || c.IsGiST() || c.OID() != m.OID || c.MethodOID() != m.Method || c.FamilyOID() != m.Family || c.InputOID() != m.Input || c.StorageOID() != m.KeyType {
 				t.Fatal("GIN catalog identity", m, c)
 			}
@@ -247,7 +247,7 @@ func TestIndexClassMetadataProviders(t *testing.T) {
 			continue
 		}
 		if m.Method == 4000 {
-			c, ok := LookupSPGiSTIndexClass(m.Name)
+			c, ok := lookupSPGiSTIndexClass(m.Name)
 			if !ok || !c.IsSPGiST() || c.IsGiST() || c.OID() != m.OID || c.FamilyOID() != m.Family || c.StorageOID() != m.KeyType {
 				t.Fatal("SP-GiST identity", m, c)
 			}
@@ -381,14 +381,14 @@ func TestIndexClassMetadataProviders(t *testing.T) {
 }
 
 func TestIndexFamilyMetadataAuthority(t *testing.T) {
-	seen := map[uint32]IndexFamilyMetadata{}
+	seen := map[uint32]indexFamilyMetadata{}
 	keys := map[struct {
 		method uint32
 		name   string
 	}]uint32{}
 	for i := range IndexClassMetadataCount() {
 		class, _ := IndexClassMetadataAt(i)
-		family, ok := IndexFamilyMetadataByOID(class.Family)
+		family, ok := indexFamilyMetadataByOID(class.Family)
 		if !ok || family.OID != class.Family || family.Method != class.Method || family.Name == "" {
 			t.Fatal("unresolved owned family", class, family, ok)
 		}
@@ -402,23 +402,23 @@ func TestIndexFamilyMetadataAuthority(t *testing.T) {
 		keys[key] = family.OID
 		seen[family.OID] = family
 	}
-	for _, want := range []IndexFamilyMetadata{{2789, 403, "tid_ops"}, {2227, 405, "tid_ops"}} {
+	for _, want := range []indexFamilyMetadata{{2789, 403, "tid_ops"}, {2227, 405, "tid_ops"}} {
 		if got := seen[want.OID]; got != want {
 			t.Fatal("released TID family", got, want)
 		}
 	}
-	for _, want := range []IndexFamilyMetadata{{1976, 403, "integer_ops"}, {1977, 405, "integer_ops"}, {434, 403, "datetime_ops"}, {1974, 403, "network_ops"}, {1994, 403, "text_ops"}, {1995, 405, "text_ops"}, {2229, 405, "text_pattern_ops"}} {
+	for _, want := range []indexFamilyMetadata{{1976, 403, "integer_ops"}, {1977, 405, "integer_ops"}, {434, 403, "datetime_ops"}, {1974, 403, "network_ops"}, {1994, 403, "text_ops"}, {1995, 405, "text_ops"}, {2229, 405, "text_pattern_ops"}} {
 		if got := seen[want.OID]; got != want {
 			t.Fatal("released family", got, want)
 		}
 	}
-	for _, want := range []IndexFamilyMetadata{{397, 403, "array_ops"}, {627, 405, "array_ops"}} {
+	for _, want := range []indexFamilyMetadata{{397, 403, "array_ops"}, {627, 405, "array_ops"}} {
 		if got := seen[want.OID]; got != want {
 			t.Fatal("released array family", got, want)
 		}
 	}
 	for _, id := range []uint32{0, 999999} {
-		if got, ok := IndexFamilyMetadataByOID(id); ok || got != (IndexFamilyMetadata{}) {
+		if got, ok := indexFamilyMetadataByOID(id); ok || got != (indexFamilyMetadata{}) {
 			t.Fatal("unowned family advertised", id, got, ok)
 		}
 	}

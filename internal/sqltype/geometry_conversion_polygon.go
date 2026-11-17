@@ -11,7 +11,7 @@ import (
 func (p GeometryConversionPlan) polygonConversion(ctx context.Context, values [2]Value) (Value, error) {
 	a := values[0]
 	switch p.operation {
-	case PolygonBox:
+	case polygonBox:
 		if a.geometry == nil {
 			return Value{}, fmt.Errorf("missing BOX payload")
 		}
@@ -36,13 +36,13 @@ func (p GeometryConversionPlan) polygonConversion(ctx context.Context, values [2
 		return Value{typ: p.result, polygon: &polygonPayload{points: points}}, nil
 	}
 	n := int64(12)
-	if p.operation == PolygonCirclePoints {
+	if p.operation == polygonCirclePoints {
 		n, a = a.integer, values[1]
 	}
 	v, err := circleConversionPolygon(ctx, p.result, a.circle, n)
 	// Only the released unary SQL wrapper adds this function context. Operand
 	// evaluation/input errors have already returned before entering this kernel.
-	if p.operation == PolygonCircle {
+	if p.operation == polygonCircle {
 		if diagnostic, ok := err.(*sqlstate.Error); ok {
 			copy := *diagnostic
 			copy.Context = "SQL function \"polygon\" statement 1"

@@ -265,7 +265,7 @@ func TestDatetimeArithmeticInfinityAndCheckedBounds(t *testing.T) {
 		{ArithmeticSubtract, negative, positive, Interval, negative, ""},
 		{ArithmeticAdd, Value{typ: d[Timestamp], integer: TimestampPositiveInfinity}, negative, Timestamp, Value{}, "timestamp out of range"},
 		{ArithmeticSubtract, Value{typ: d[Timestamp], integer: TimestampNegativeInfinity}, Value{typ: d[Timestamp], integer: TimestampNegativeInfinity}, Interval, Value{}, "interval out of range"},
-		{ArithmeticSubtract, Value{typ: d[Date], integer: DatePositiveInfinity}, Value{typ: d[Date], integer: 0}, Int4, Value{}, "cannot subtract infinite dates"},
+		{ArithmeticSubtract, Value{typ: d[Date], integer: datePositiveInfinity}, Value{typ: d[Date], integer: 0}, Int4, Value{}, "cannot subtract infinite dates"},
 		{ArithmeticAdd, Value{typ: d[Time], integer: 0}, positive, Time, Value{}, "cannot add infinite interval to time"},
 		{ArithmeticSubtract, Value{typ: d[Timetz], integer: 0}, negative, Timetz, Value{}, "cannot subtract infinite interval from time"},
 		{ArithmeticAdd, Value{typ: d[Timestamp], integer: 1}, Value{typ: d[Interval], integer: math.MaxInt64 - 1}, Timestamp, Value{}, "timestamp out of range"},
@@ -311,9 +311,9 @@ func TestDatetimeArithmeticIntervalOutputCoercion(t *testing.T) {
 		want  string
 	}{
 		{IntervalPostgres, "1 day 01:00:00"},
-		{IntervalPostgresVerbose, "@ 1 day 1 hour"},
+		{intervalPostgresVerbose, "@ 1 day 1 hour"},
 		{IntervalSQLStandard, "1 1:00:00"},
-		{IntervalISO8601, "P1DT1H"},
+		{intervalISO8601, "P1DT1H"},
 	} {
 		result, err := plan.Apply(context.Background(), v, InputEnvironment{}, OutputEnvironment{IntervalStyle: tc.style})
 		if err != nil {

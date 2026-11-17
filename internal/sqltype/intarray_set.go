@@ -12,15 +12,15 @@ type IntarraySetOperation uint8
 
 const (
 	IntarrayOverlap IntarraySetOperation = iota
-	IntarrayContains
+	intarrayContains
 	IntarrayContained
 	IntarrayPushElem
-	IntarrayPushArray
+	intarrayPushArray
 	IntarrayDeleteElem
-	IntarraySubtract
+	intarraySubtract
 	IntarrayUnionElem
-	IntarrayUnion
-	IntarrayIntersect
+	intarrayUnion
+	intarrayIntersect
 	IntarraySetOperationCount
 )
 
@@ -89,7 +89,7 @@ func (op IntarraySetOperation) Eval(ctx context.Context, left, right Value, left
 		}
 		return OwnedArrayValue(result, dimensions, elements)
 	}
-	if op == IntarrayPushElem || op == IntarrayPushArray {
+	if op == IntarrayPushElem || op == intarrayPushArray {
 		n := 1
 		if rightType.IsArray() {
 			n = right.ArrayLen()
@@ -133,7 +133,7 @@ func (op IntarraySetOperation) Eval(ctx context.Context, left, right Value, left
 	// NULL-element validation above precedes even predetermined empty answers.
 	if op <= IntarrayContained && (left.ArrayLen() == 0 || right.ArrayLen() == 0) {
 		answer := false
-		if op == IntarrayContains {
+		if op == intarrayContains {
 			answer = right.ArrayLen() == 0
 		}
 		if op == IntarrayContained {
@@ -141,7 +141,7 @@ func (op IntarraySetOperation) Eval(ctx context.Context, left, right Value, left
 		}
 		return Boolean(result, answer), nil
 	}
-	if op == IntarrayIntersect && (left.ArrayLen() == 0 || right.ArrayLen() == 0) || op == IntarraySubtract && left.ArrayLen() == 0 {
+	if op == intarrayIntersect && (left.ArrayLen() == 0 || right.ArrayLen() == 0) || op == intarraySubtract && left.ArrayLen() == 0 {
 		return flat(nil)
 	}
 	sorted := func(v Value) []int32 {
@@ -185,10 +185,10 @@ func (op IntarraySetOperation) Eval(ctx context.Context, left, right Value, left
 		return Boolean(result, op != IntarrayOverlap && j == len(b)), nil
 	}
 	capacity := len(a) + len(b)
-	if op == IntarraySubtract {
+	if op == intarraySubtract {
 		capacity = len(a)
 	}
-	if op == IntarrayIntersect {
+	if op == intarrayIntersect {
 		capacity = min(len(a), len(b))
 	}
 	elements := make([]Value, 0, capacity)
@@ -199,17 +199,17 @@ func (op IntarraySetOperation) Eval(ctx context.Context, left, right Value, left
 			return Value{}, err
 		}
 		if j == len(b) || i < len(a) && a[i] < b[j] {
-			if op != IntarrayIntersect {
+			if op != intarrayIntersect {
 				emit(a[i])
 			}
 			i++
 		} else if i == len(a) || b[j] < a[i] {
-			if op == IntarrayUnion || op == IntarrayUnionElem {
+			if op == intarrayUnion || op == IntarrayUnionElem {
 				emit(b[j])
 			}
 			j++
 		} else {
-			if op != IntarraySubtract {
+			if op != intarraySubtract {
 				emit(a[i])
 			}
 			i++

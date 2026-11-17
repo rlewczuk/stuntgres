@@ -6,23 +6,23 @@ import (
 )
 
 func (p *PGRegexProgram) Match(ctx context.Context, source string, wantCaptures bool) (PGRegexMatch, error) {
-	demand := PGRegexBoolean
+	demand := pgRegexBoolean
 	if wantCaptures {
-		demand = PGRegexCaptures
+		demand = pgRegexCaptures
 	}
 	return p.MatchFrom(ctx, source, 0, demand)
 }
 
-type PGRegexDemand uint8
+type pgRegexDemand uint8
 
 const (
-	PGRegexBoolean PGRegexDemand = iota
-	PGRegexWhole
-	PGRegexCaptures
+	pgRegexBoolean pgRegexDemand = iota
+	pgRegexWhole
+	pgRegexCaptures
 )
 
 // MatchFrom searches the original source, retaining preceding assertion context.
-func (p *PGRegexProgram) MatchFrom(ctx context.Context, source string, start int, demand PGRegexDemand) (PGRegexMatch, error) {
+func (p *PGRegexProgram) MatchFrom(ctx context.Context, source string, start int, demand pgRegexDemand) (PGRegexMatch, error) {
 	if start < 0 || start > len(source) || start < len(source) && !utf8.RuneStart(source[start]) {
 		return PGRegexMatch{Whole: PGRegexSpan{-1, -1}}, ctx.Err()
 	}
@@ -32,9 +32,9 @@ func (p *PGRegexProgram) MatchFrom(ctx context.Context, source string, start int
 	p.matchWork = pgRegexWork{ctx: ctx}
 	p.budget.work = &p.matchWork
 	defer func() { p.budget.work = nil; p.matchWork.ctx = nil }()
-	if demand != PGRegexBoolean || p.backrefs {
+	if demand != pgRegexBoolean || p.backrefs {
 		result, err := p.matchPGRegexTagged(&p.matchWork, source, start, demand)
-		if demand == PGRegexBoolean {
+		if demand == pgRegexBoolean {
 			result.Whole, result.Captures = PGRegexSpan{-1, -1}, nil
 		}
 		return result, err
@@ -322,8 +322,8 @@ func (p *PGRegexProgram) betterPGRegex(w *pgRegexWork, a, b []int) (bool, error)
 	}
 	return false, nil
 }
-func (p *PGRegexProgram) matchPGRegexTagged(w *pgRegexWork, source string, start int, demand PGRegexDemand) (PGRegexMatch, error) {
-	wantCaptures := demand == PGRegexCaptures
+func (p *PGRegexProgram) matchPGRegexTagged(w *pgRegexWork, source string, start int, demand pgRegexDemand) (PGRegexMatch, error) {
+	wantCaptures := demand == pgRegexCaptures
 	captureBase := 3
 	rankBase := captureBase + 2*p.captures
 	progressBase := rankBase + 2*len(p.preferences)
@@ -378,7 +378,7 @@ func (p *PGRegexProgram) matchPGRegexTagged(w *pgRegexWork, source string, start
 			pc, pos := p.current[0], p.current[1]
 			i := p.code[pc]
 			if i.op == pgRegexAccept {
-				if demand == PGRegexBoolean {
+				if demand == pgRegexBoolean {
 					return PGRegexMatch{Matched: true, Whole: PGRegexSpan{-1, -1}}, w.ctx.Err()
 				}
 				if best < 0 {

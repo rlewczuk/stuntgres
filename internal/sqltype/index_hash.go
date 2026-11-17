@@ -99,17 +99,17 @@ func DefaultHashIndexClass(t *Descriptor) (IndexClass, bool) {
 	if t.BaseType().IsArray() {
 		return LookupHashIndexClass("array_ops")
 	}
-	return DefaultHashIndexClassID(t.BaseType().id)
+	return defaultHashIndexClassID(t.BaseType().id)
 }
 
-func DefaultHashIndexClassID(id ID) (IndexClass, bool) {
+func defaultHashIndexClassID(id ID) (IndexClass, bool) {
 	if id == 28 {
 		return LookupHashIndexClass("xid_ops")
 	}
 	if id == 29 {
 		return LookupHashIndexClass("cid_ops")
 	}
-	c, ok := DefaultIndexClassID(id)
+	c, ok := defaultIndexClassID(id)
 	if !ok {
 		return IndexClass{}, false
 	}
@@ -181,7 +181,7 @@ func BindIndexHash(u Usage, c IndexClass) (IndexHash, error) {
 		return IndexHash{}, fmt.Errorf("unknown hash support provider")
 	}
 	n, ok := NativeIndexRoutineByOID(s.Routine)
-	if !ok || n.Kind != IndexHashRoutine || n.Left != s.Left || s.Left != s.Right || s.Member == 0 {
+	if !ok || n.Kind != indexHashRoutine || n.Left != s.Left || s.Left != s.Right || s.Member == 0 {
 		return IndexHash{}, fmt.Errorf("index hash has no registered native support")
 	}
 	// Equality uses concrete datum comparison, while hashing invokes the

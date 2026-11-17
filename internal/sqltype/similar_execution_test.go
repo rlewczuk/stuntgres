@@ -28,7 +28,7 @@ func similarExecutionBudgetFixture(t *testing.T) PGRegexExecution {
 	t.Helper()
 	ctx := context.Background()
 	collation := CollationRef{ID: 100, Derivation: Default}
-	canonical, err := TranslateSimilar(ctx, "a", "#")
+	canonical, err := translateSimilar(ctx, "a", "#")
 	if err != nil {
 		t.Fatal(err)
 	}

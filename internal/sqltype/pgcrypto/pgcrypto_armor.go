@@ -329,7 +329,7 @@ func armorDecode(ctx context.Context, text string, body *strings.Builder, checks
 	return count, ctx.Err()
 }
 
-func PgcryptoDearmor(ctx context.Context, text string) (string, error) {
+func pgcryptoDearmor(ctx context.Context, text string) (string, error) {
 	_, start, footer, err := armorRegion(ctx, text)
 	if err != nil {
 		return "", err

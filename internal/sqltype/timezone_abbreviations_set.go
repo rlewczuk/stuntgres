@@ -11,7 +11,7 @@ import (
 type TimezoneAbbreviations uint8
 
 const (
-	TimezoneAbbreviationsDefault TimezoneAbbreviations = iota
+	timezoneAbbreviationsDefault TimezoneAbbreviations = iota
 	TimezoneAbbreviationsAustralia
 	TimezoneAbbreviationsIndia
 )
@@ -19,7 +19,7 @@ const (
 func ParseTimezoneAbbreviations(name string) (TimezoneAbbreviations, bool) {
 	switch name {
 	case "Default":
-		return TimezoneAbbreviationsDefault, true
+		return timezoneAbbreviationsDefault, true
 	case "Australia":
 		return TimezoneAbbreviationsAustralia, true
 	case "India":
@@ -31,7 +31,7 @@ func ParseTimezoneAbbreviations(name string) (TimezoneAbbreviations, bool) {
 
 func (s TimezoneAbbreviations) String() string {
 	switch s {
-	case TimezoneAbbreviationsDefault:
+	case timezoneAbbreviationsDefault:
 		return "Default"
 	case TimezoneAbbreviationsAustralia:
 		return "Australia"

@@ -9,12 +9,12 @@ type FTSOperator uint8
 
 const (
 	FTSAnd FTSOperator = iota
-	FTSOr
+	ftsOr
 	FTSNot
-	FTSPhrase
+	ftsPhrase
 	FTSPhraseDistance
-	FTSContains
-	FTSContained
+	ftsContains
+	ftsContained
 	FTSConcat
 	FTSMatchVQ
 	FTSMatchQV
@@ -95,7 +95,7 @@ func (o FTSOperator) ResultID() ID {
 	if o == FTSConcat {
 		return TSVector
 	}
-	if o == FTSContains || o == FTSContained || o >= FTSMatchVQ && o <= FTSMatchTQ {
+	if o == ftsContains || o == ftsContained || o >= FTSMatchVQ && o <= FTSMatchTQ {
 		return Bool
 	}
 	return TSQuery
@@ -186,19 +186,19 @@ func (p FTSPlan) Evaluate(ctx context.Context, values [3]Value) (Value, error) {
 	switch p.operation {
 	case FTSAnd:
 		result.ftsQuery, err = a.And(ctx, b)
-	case FTSOr:
+	case ftsOr:
 		result.ftsQuery, err = a.Or(ctx, b)
 	case FTSNot:
 		result.ftsQuery, err = a.Not(ctx)
-	case FTSPhrase, FTSPhraseDistance:
+	case ftsPhrase, FTSPhraseDistance:
 		distance := int32(1)
 		if p.operation == FTSPhraseDistance {
 			distance = int32(values[2].integer)
 		}
 		result.ftsQuery, err = a.Phrase(ctx, b, distance)
-	case FTSContains:
+	case ftsContains:
 		result.boolean, err = a.Contains(ctx, b)
-	case FTSContained:
+	case ftsContained:
 		result.boolean, err = b.Contains(ctx, a)
 	case FTSConcat:
 		result.ftsVector, err = values[0].ftsVector.Concat(ctx, values[1].ftsVector)

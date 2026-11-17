@@ -294,7 +294,7 @@ func TestIntervalClockMagnitudeEndpoint(t *testing.T) {
 		if _, ok, over := intervalParseClock(tc.input, IntervalFullRange); ok || !over {
 			t.Fatal(tc.input, ok, over)
 		}
-		for style := IntervalPostgres; style <= IntervalISO8601; style++ {
+		for style := IntervalPostgres; style <= intervalISO8601; style++ {
 			_, err := d.InputWithEnvironment(context.Background(), tc.input, -1, InputEnvironment{IntervalStyle: style})
 			intervalBoundaryError(t, err, tc.code, tc.primary+": \""+tc.input+"\"")
 		}
@@ -354,7 +354,7 @@ func TestIntervalMinimumTimeCanonical(t *testing.T) {
 			t.Fatal(literal, err, tc.literal)
 		}
 		input := literal[len("INTERVAL '") : len(literal)-1]
-		for style := IntervalPostgres; style <= IntervalISO8601; style++ {
+		for style := IntervalPostgres; style <= intervalISO8601; style++ {
 			got, err := d.InputWithEnvironment(ctx, input, -1, InputEnvironment{IntervalStyle: style})
 			if err != nil || !SameDatum(got, v) {
 				t.Fatal(style, got, err)

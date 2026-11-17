@@ -9,9 +9,9 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-// LookupGinIndexClass supplies bootstrap facts only. Live binding uses catalog
+// lookupGinIndexClass supplies bootstrap facts only. Live binding uses catalog
 // descriptors and the selected family's registered support capabilities.
-func LookupGinIndexClass(name string) (IndexClass, bool) {
+func lookupGinIndexClass(name string) (IndexClass, bool) {
 	d := IndexClassDefinition{Name: name, FamilyName: name, Method: 2742, Gin: true}
 	switch name {
 	case "array_ops":

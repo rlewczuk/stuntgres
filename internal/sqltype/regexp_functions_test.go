@@ -36,11 +36,11 @@ func regexpUnitPlan(t *testing.T, name string, raw ...any) (RegexpPlan, [7]Value
 	}
 	id := Text
 	switch RegexpFunctionKind(name) {
-	case RegexpCount, RegexpInstr:
+	case regexpCount, regexpInstr:
 		id = Int4
-	case RegexpLike:
+	case regexpLike:
 		id = Bool
-	case RegexpMatch, RegexpMatches, RegexpSplitArray:
+	case regexpMatch, RegexpMatches, regexpSplitArray:
 		id = 1009
 	}
 	p, err := BindRegexpFunction(name, usages, types[id].Usage(), CollationRef{ID: 950}, false)
@@ -104,7 +104,7 @@ func TestRegexpFunctionsOriginalStart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	match, err := program.MatchFrom(context.Background(), "é🙂x", 2, PGRegexWhole)
+	match, err := program.MatchFrom(context.Background(), "é🙂x", 2, pgRegexWhole)
 	if err != nil || match.Whole != (PGRegexSpan{2, 6}) || match.Captures != nil {
 		t.Fatal(match, err)
 	}

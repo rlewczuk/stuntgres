@@ -62,7 +62,7 @@ func (p DatetimeAgeFinitePlan) Evaluate(ctx context.Context, args []Value, env I
 		finite := true
 		switch p.input.ID() {
 		case Date:
-			finite = args[0].integer != DateNegativeInfinity && args[0].integer != DatePositiveInfinity
+			finite = args[0].integer != dateNegativeInfinity && args[0].integer != datePositiveInfinity
 		case Timestamp:
 			finite = timestampInfinity(args[0].integer) == 0
 		case Interval:

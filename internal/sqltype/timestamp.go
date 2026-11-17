@@ -791,7 +791,7 @@ func (p *timestampDecoder) number(s string, textMonth bool) timestampDecodeStatu
 	}
 	switch p.mask {
 	case 0:
-		if len(s) >= 3 || p.order == DateYMD {
+		if len(s) >= 3 || p.order == dateYMD {
 			p.y = n
 			p.short = len(s) <= 2
 			p.mask |= dateYear

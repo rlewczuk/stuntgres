@@ -130,10 +130,10 @@ func (w *nativeDatumWriter) datum(v Value) error {
 		return w.word(8, math.Float64bits(v.floating))
 	case Date:
 		n := v.integer
-		if n == DatePositiveInfinity {
+		if n == datePositiveInfinity {
 			n = math.MaxInt32
 		}
-		if n == DateNegativeInfinity {
+		if n == dateNegativeInfinity {
 			n = math.MinInt32
 		}
 		return w.word(4, uint64(n))

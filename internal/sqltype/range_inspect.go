@@ -14,8 +14,8 @@ const (
 	RangeIsEmpty
 	RangeLowerInclusive
 	RangeUpperInclusive
-	RangeLowerInfinite
-	RangeUpperInfinite
+	rangeLowerInfinite
+	rangeUpperInfinite
 	RangeMerge
 	RangeConstruct
 )
@@ -32,9 +32,9 @@ func (o RangeInspectOperation) Name() string {
 		return "lower_inc"
 	case RangeUpperInclusive:
 		return "upper_inc"
-	case RangeLowerInfinite:
+	case rangeLowerInfinite:
 		return "lower_inf"
-	case RangeUpperInfinite:
+	case rangeUpperInfinite:
 		return "upper_inf"
 	case RangeMerge:
 		return "range_merge"
@@ -56,9 +56,9 @@ func RangeInspectKind(name string) (RangeInspectOperation, bool) {
 	case "upper_inc":
 		return RangeUpperInclusive, true
 	case "lower_inf":
-		return RangeLowerInfinite, true
+		return rangeLowerInfinite, true
 	case "upper_inf":
-		return RangeUpperInfinite, true
+		return rangeUpperInfinite, true
 	case "range_merge":
 		return RangeMerge, true
 	case "multirange":
@@ -100,7 +100,7 @@ func RangeInspectResult(operation RangeInspectOperation, input *Descriptor) *Des
 		return input.multirangeCompanion
 	case RangeLower, RangeUpper:
 		return r.rangeSubtype
-	case RangeIsEmpty, RangeLowerInclusive, RangeUpperInclusive, RangeLowerInfinite, RangeUpperInfinite:
+	case RangeIsEmpty, RangeLowerInclusive, RangeUpperInclusive, rangeLowerInfinite, rangeUpperInfinite:
 		if r.rangeBoolean == nil || r.rangeBoolean.id != Bool || !r.rangeBoolean.Concrete() {
 			return nil
 		}
@@ -252,9 +252,9 @@ func (p RangeInspectPlan) EvaluateWithEnvironment(ctx context.Context, values [2
 		return Boolean(p.result, !empty && first.flags&rangeLowerInclusive != 0), nil
 	case RangeUpperInclusive:
 		return Boolean(p.result, !empty && last.flags&rangeUpperInclusive != 0), nil
-	case RangeLowerInfinite:
+	case rangeLowerInfinite:
 		return Boolean(p.result, !empty && first.flags&rangeLowerUnbounded != 0), nil
-	case RangeUpperInfinite:
+	case rangeUpperInfinite:
 		return Boolean(p.result, !empty && last.flags&rangeUpperUnbounded != 0), nil
 	}
 	return Value{}, fmt.Errorf("invalid range inspection operation")

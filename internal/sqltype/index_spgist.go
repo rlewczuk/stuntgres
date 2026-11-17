@@ -1,8 +1,8 @@
 package sqltype
 
-// LookupSPGiSTIndexClass supplies released seed identity only. Runtime class
+// lookupSPGiSTIndexClass supplies released seed identity only. Runtime class
 // selection remains catalog-owned, including SQL aliases and custom ranges.
-func LookupSPGiSTIndexClass(name string) (IndexClass, bool) {
+func lookupSPGiSTIndexClass(name string) (IndexClass, bool) {
 	c := IndexClass{Name: name, Family: name, spgist: true}
 	switch name {
 	case "inet_ops":

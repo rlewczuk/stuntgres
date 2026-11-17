@@ -15,19 +15,19 @@ const (
 	AreaPath
 	AreaCircle
 	CenterBox
-	CenterCircle
-	DiameterCircle
+	centerCircle
+	diameterCircle
 	WidthBox
-	HeightBox
-	DiagonalBox
+	heightBox
+	diagonalBox
 	SlopePoints
-	IsClosedPath
-	IsOpenPath
-	ClosePath
-	OpenPath
-	LengthLseg
-	LengthPath
-	NPointsPath
+	isClosedPath
+	isOpenPath
+	closePath
+	openPath
+	lengthLseg
+	lengthPath
+	nPointsPath
 	NPointsPolygon
 )
 
@@ -137,27 +137,27 @@ func (p GeometryMeasurePlan) Evaluate(ctx context.Context, values [2]Value) (Val
 	var n float64
 	var err error
 	switch p.operation {
-	case IsClosedPath, IsOpenPath, ClosePath, OpenPath, LengthPath, NPointsPath:
+	case isClosedPath, isOpenPath, closePath, openPath, lengthPath, nPointsPath:
 		if a.path == nil || len(a.path.points) == 0 {
 			return Value{}, fmt.Errorf("missing PATH payload")
 		}
 		switch p.operation {
-		case IsClosedPath, IsOpenPath:
+		case isClosedPath, isOpenPath:
 			closed := a.path.closed
-			if p.operation == IsOpenPath {
+			if p.operation == isOpenPath {
 				closed = !closed
 			}
 			return Value{typ: p.result, boolean: closed}, nil
-		case NPointsPath:
+		case nPointsPath:
 			return Value{typ: p.result, integer: int64(len(a.path.points))}, nil
-		case ClosePath, OpenPath:
-			closed := p.operation == ClosePath
+		case closePath, openPath:
+			closed := p.operation == closePath
 			if a.path.closed == closed {
 				return a, nil
 			}
 			// Published coordinates are immutable; only the closure header changes.
 			return Value{typ: p.result, path: &pathPayload{closed: closed, points: a.path.points}}, nil
-		case LengthPath:
+		case lengthPath:
 			points := a.path.points
 			if a.path.closed {
 				last, first := points[len(points)-1], points[0]
@@ -186,21 +186,21 @@ func (p GeometryMeasurePlan) Evaluate(ctx context.Context, values [2]Value) (Val
 			return Value{}, fmt.Errorf("missing POLYGON payload")
 		}
 		return Value{typ: p.result, integer: int64(len(a.polygon.points))}, nil
-	case LengthLseg:
+	case lengthLseg:
 		if a.geometry == nil {
 			return Value{}, fmt.Errorf("missing LSEG payload")
 		}
 		c := a.geometry.coordinates
 		n, err = geometryDistance(c[0], c[1], c[2], c[3])
-	case WidthBox, HeightBox, DiagonalBox:
+	case WidthBox, heightBox, diagonalBox:
 		if a.geometry == nil {
 			return Value{}, fmt.Errorf("missing BOX payload")
 		}
-		if p.operation == DiagonalBox {
+		if p.operation == diagonalBox {
 			return Value{typ: p.result, geometry: a.geometry}, nil
 		}
 		axis := 0
-		if p.operation == HeightBox {
+		if p.operation == heightBox {
 			axis = 1
 		}
 		n, err = checkedFloatingBinary(ArithmeticSubtract, Float8, a.geometry.coordinates[axis], a.geometry.coordinates[axis+2])
@@ -226,9 +226,9 @@ func (p GeometryMeasurePlan) Evaluate(ctx context.Context, values [2]Value) (Val
 		n, err = boxArea(a)
 	case AreaCircle:
 		n, err = circleArea(a.circle.radius)
-	case DiameterCircle:
+	case diameterCircle:
 		n, err = checkedFloatingBinary(ArithmeticMultiply, Float8, a.circle.radius, 2)
-	case CenterCircle:
+	case centerCircle:
 		return pointValue(p.result, a.circle.x, a.circle.y), nil
 	case CenterBox:
 		if a.geometry == nil {

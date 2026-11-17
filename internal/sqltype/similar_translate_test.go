@@ -25,7 +25,7 @@ func TestSimilarTranslateCanonical(t *testing.T) {
 		{"a#", "#", "^(?:a)$"},
 		{"aé", "é", "^(?:a)$"},
 	} {
-		got, err := TranslateSimilar(context.Background(), tc.pattern, tc.escape)
+		got, err := translateSimilar(context.Background(), tc.pattern, tc.escape)
 		if err != nil || got != tc.want {
 			t.Fatalf("pattern %q escape %q: got %q err %v, want %q", tc.pattern, tc.escape, got, err, tc.want)
 		}
@@ -36,7 +36,7 @@ func TestSimilarTranslateErrorsAndCancellation(t *testing.T) {
 		{"x", "ab", "22025", "invalid escape string", "Escape string must be empty or one character."},
 		{`#"#"#"`, "#", "2200C", "SQL regular expression may not contain more than two escape-double-quote separators", ""},
 	} {
-		_, err := TranslateSimilar(context.Background(), tc.pattern, tc.escape)
+		_, err := translateSimilar(context.Background(), tc.pattern, tc.escape)
 		var state *sqlstate.Error
 		if !errors.As(err, &state) || state.Code != tc.code || state.Message != tc.message || state.Hint != tc.hint {
 			t.Fatal(tc, err)
@@ -44,11 +44,11 @@ func TestSimilarTranslateErrorsAndCancellation(t *testing.T) {
 	}
 	canceled, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := TranslateSimilar(canceled, "a", "\\"); !errors.Is(err, context.Canceled) {
+	if _, err := translateSimilar(canceled, "a", "\\"); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
 	ctx := &likeCountingContext{Context: context.Background()}
-	if _, err := TranslateSimilar(ctx, strings.Repeat("é", 20000), "#"); !errors.Is(err, context.Canceled) {
+	if _, err := translateSimilar(ctx, strings.Repeat("é", 20000), "#"); !errors.Is(err, context.Canceled) {
 		t.Fatal(err, ctx.calls)
 	}
 }

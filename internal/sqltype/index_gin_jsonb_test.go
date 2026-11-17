@@ -24,7 +24,7 @@ func (c *ginJSONBWalkContext) Err() error {
 
 func ginJSONBTestBinding(t *testing.T, jsonb *Descriptor, name string) GinBinding {
 	t.Helper()
-	class, ok := LookupGinIndexClass(name)
+	class, ok := lookupGinIndexClass(name)
 	if !ok {
 		t.Fatal("missing jsonb GIN class", name)
 	}

@@ -48,7 +48,7 @@ func (m *XMLRowMapping) Append(ctx context.Context, row []Value, output OutputEn
 		if value.IsNull() {
 			continue
 		}
-		text, err := XMLValueCharacters(ctx, value, false, output)
+		text, err := xmlValueCharacters(ctx, value, false, output)
 		if err != nil {
 			return err
 		}

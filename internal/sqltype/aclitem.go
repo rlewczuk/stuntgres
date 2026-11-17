@@ -13,8 +13,8 @@ import (
 // size makes independent engines' embedded authorities distinguishable.
 type ACLAuthority struct{ identity byte }
 
-const ACLPrivilegeLetters = "arwdDxtXUCTcsAm"
-const ACLPrivilegeMask uint32 = 1<<len(ACLPrivilegeLetters) - 1
+const aclPrivilegeLetters = "arwdDxtXUCTcsAm"
+const ACLPrivilegeMask uint32 = 1<<len(aclPrivilegeLetters) - 1
 
 type aclitemDatum struct {
 	authority                             *ACLAuthority
@@ -174,9 +174,9 @@ func (d *Descriptor) aclitemInput(ctx context.Context, text string, env InputEnv
 		if c == '*' {
 			options |= last
 		} else {
-			index := strings.IndexByte(ACLPrivilegeLetters, c)
+			index := strings.IndexByte(aclPrivilegeLetters, c)
 			if index < 0 {
-				return Value{}, sqlstate.New("22P02", `invalid mode character: must be one of "`+ACLPrivilegeLetters+`"`)
+				return Value{}, sqlstate.New("22P02", `invalid mode character: must be one of "`+aclPrivilegeLetters+`"`)
 			}
 			last = 1 << index
 		}
@@ -268,10 +268,10 @@ func (v Value) aclitemOutput(env OutputEnvironment) (string, error) {
 	output.Grow(granteeLength + grantorLength + bits.OnesCount32(privileges) + bits.OnesCount32(options) + 2)
 	writeACLName(&output, granteeName, quoteGrantee)
 	output.WriteByte('=')
-	for i := range len(ACLPrivilegeLetters) {
+	for i := range len(aclPrivilegeLetters) {
 		bit := uint32(1) << i
 		if privileges&bit != 0 {
-			output.WriteByte(ACLPrivilegeLetters[i])
+			output.WriteByte(aclPrivilegeLetters[i])
 			if options&bit != 0 {
 				output.WriteByte('*')
 			}

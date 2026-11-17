@@ -83,10 +83,10 @@ func nativeDatumPayload(d *Descriptor, p string) (Value, error) {
 		n := int32(native32(p))
 		v.integer = int64(n)
 		if n == math.MaxInt32 {
-			v.integer = DatePositiveInfinity
+			v.integer = datePositiveInfinity
 		}
 		if n == math.MinInt32 {
-			v.integer = DateNegativeInfinity
+			v.integer = dateNegativeInfinity
 		}
 	case Timetz:
 		v.integer = int64(native64(p))

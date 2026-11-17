@@ -320,13 +320,13 @@ func comparisonSignatureAvailable(operator ComparisonOperator, s EqualitySignatu
 }
 
 func compareDateTimestamp(day, stamp int64) int {
-	if day == DateNegativeInfinity || stamp == TimestampPositiveInfinity {
+	if day == dateNegativeInfinity || stamp == TimestampPositiveInfinity {
 		if day == stamp {
 			return 0
 		}
 		return -1
 	}
-	if day == DatePositiveInfinity || stamp == TimestampNegativeInfinity {
+	if day == datePositiveInfinity || stamp == TimestampNegativeInfinity {
 		if day == stamp {
 			return 0
 		}

@@ -126,7 +126,7 @@ func TestIntervalStylesAndCanonical(t *testing.T) {
 	v, _ := IntervalValue(d, -14, 3, -14706000000)
 	outputs := []string{"-1 years -2 mons +3 days -04:05:06", "@ 1 year 2 mons -3 days 4 hours 5 mins 6 secs ago", "-1-2 +3 -4:05:06", "P-1Y-2M3DT-4H-5M-6S"}
 	zeros := []string{"00:00:00", "@ 0", "0", "PT0S"}
-	for style := IntervalPostgres; style <= IntervalISO8601; style++ {
+	for style := IntervalPostgres; style <= intervalISO8601; style++ {
 		out, e := d.OutputWithEnvironment(ctx, v, OutputEnvironment{IntervalStyle: style})
 		if e != nil || out != outputs[style] {
 			t.Fatal(style, out, e)

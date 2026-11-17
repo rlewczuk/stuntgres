@@ -90,7 +90,7 @@ func XMLElement(ctx context.Context, d *Descriptor, name string, names []string,
 		if value.IsNull() {
 			continue
 		}
-		text, err := XMLValueCharacters(ctx, value, i < len(names), env)
+		text, err := xmlValueCharacters(ctx, value, i < len(names), env)
 		if err != nil {
 			return Value{}, err
 		}
@@ -117,7 +117,7 @@ func XMLForest(ctx context.Context, d *Descriptor, names []string, values []Valu
 		if value.IsNull() {
 			continue
 		}
-		text, err := XMLValueCharacters(ctx, value, false, env)
+		text, err := xmlValueCharacters(ctx, value, false, env)
 		if err != nil {
 			return Value{}, err
 		}
@@ -133,9 +133,9 @@ func XMLForest(ctx context.Context, d *Descriptor, names []string, values []Valu
 	return xmlConstructed(d, result, err)
 }
 
-// XMLValueCharacters uses actual typed output authority. No environment survives
+// xmlValueCharacters uses actual typed output authority. No environment survives
 // the call; XML child notices originate in this mapping, not in retained values.
-func XMLValueCharacters(ctx context.Context, v Value, attribute bool, env OutputEnvironment) (string, error) {
+func xmlValueCharacters(ctx context.Context, v Value, attribute bool, env OutputEnvironment) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
@@ -157,7 +157,7 @@ func XMLValueCharacters(ctx context.Context, v Value, attribute bool, env Output
 			if child.IsNull() {
 				continue
 			}
-			mapped, e := XMLValueCharacters(ctx, child, false, env)
+			mapped, e := xmlValueCharacters(ctx, child, false, env)
 			if e != nil {
 				return "", e
 			}
@@ -175,7 +175,7 @@ func XMLValueCharacters(ctx context.Context, v Value, attribute bool, env Output
 				text = "false"
 			}
 		case Date, Timestamp, Timestamptz:
-			if v.integer == DateNegativeInfinity || v.integer == DatePositiveInfinity {
+			if v.integer == dateNegativeInfinity || v.integer == datePositiveInfinity {
 				message, detail := "timestamp out of range", "XML does not support infinite timestamp values."
 				if d.id == Date {
 					message, detail = "date out of range", "XML does not support infinite date values."

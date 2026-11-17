@@ -117,7 +117,7 @@ func TestRegexpSubstrDemandAndOwnership(t *testing.T) {
 	if err != nil || first.text != "🙂" {
 		t.Fatal(first, err)
 	}
-	match, err := state.program.MatchFrom(context.Background(), "é🙂x", 2, PGRegexWhole)
+	match, err := state.program.MatchFrom(context.Background(), "é🙂x", 2, pgRegexWhole)
 	if err != nil || match.Captures != nil || match.Whole != (PGRegexSpan{2, 6}) {
 		t.Fatal(match, err)
 	}

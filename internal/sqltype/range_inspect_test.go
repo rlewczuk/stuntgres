@@ -44,7 +44,7 @@ func TestRangeInspectPlanMatrix(t *testing.T) {
 	} {
 		d := types[tc.id]
 		finite := inspectUnitInput(t, d, tc.input)
-		for _, op := range []RangeInspectOperation{RangeLower, RangeUpper, RangeIsEmpty, RangeLowerInclusive, RangeUpperInclusive, RangeLowerInfinite, RangeUpperInfinite} {
+		for _, op := range []RangeInspectOperation{RangeLower, RangeUpper, RangeIsEmpty, RangeLowerInclusive, RangeUpperInclusive, rangeLowerInfinite, rangeUpperInfinite} {
 			result := RangeInspectResult(op, d)
 			p, err := BindRangeInspect(op, result.Usage(), d.Usage())
 			if err != nil {
@@ -89,7 +89,7 @@ func TestRangeInspectPlanMatrix(t *testing.T) {
 						t.Fatal("missing bound")
 					}
 				} else {
-					want := input == "empty" && op == RangeIsEmpty || input == "(,)" && (op == RangeLowerInfinite || op == RangeUpperInfinite)
+					want := input == "empty" && op == RangeIsEmpty || input == "(,)" && (op == rangeLowerInfinite || op == rangeUpperInfinite)
 					if got.boolean != want {
 						t.Fatal("empty/omission flags", op, input, got)
 					}
@@ -110,7 +110,7 @@ func TestRangeInspectAuthorityAndCancellation(t *testing.T) {
 	ctx := context.Background()
 	for _, id := range []ID{Int4Range, Int8Range, NumRange, DateRange, TimestampRange, TimestamptzRange, Int4Multirange, Int8Multirange, NumMultirange} {
 		d := types[id]
-		for _, op := range []RangeInspectOperation{RangeLower, RangeUpper, RangeIsEmpty, RangeLowerInclusive, RangeUpperInclusive, RangeLowerInfinite, RangeUpperInfinite, RangeMerge} {
+		for _, op := range []RangeInspectOperation{RangeLower, RangeUpper, RangeIsEmpty, RangeLowerInclusive, RangeUpperInclusive, rangeLowerInfinite, rangeUpperInfinite, RangeMerge} {
 			result := RangeInspectResult(op, d)
 			args := []Usage{d.Usage()}
 			if op == RangeMerge && isRange(id) {

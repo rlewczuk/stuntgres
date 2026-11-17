@@ -39,7 +39,7 @@ func TestHashIndexClassProviders(t *testing.T) {
 				if !c.AcceptsID(tc.id) {
 					t.Fatal("released diagnostic input rejected", tc)
 				}
-				defaultClass, ok := DefaultHashIndexClassID(tc.id)
+				defaultClass, ok := defaultHashIndexClassID(tc.id)
 				if !ok || defaultClass.Name != tc.name || defaultClass.OID() != tc.oid {
 					t.Fatal("released diagnostic default lost", tc, defaultClass, ok)
 				}

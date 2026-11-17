@@ -60,7 +60,7 @@ func TestPgcryptoArmorKernelVectors(t *testing.T) {
 		if err != nil || crc != tc.crc {
 			t.Fatal(crc, tc.crc, err)
 		}
-		decoded, err := PgcryptoDearmor(context.Background(), tc.frame)
+		decoded, err := pgcryptoDearmor(context.Background(), tc.frame)
 		if err != nil || decoded != tc.data {
 			t.Fatal(decoded, err)
 		}
@@ -87,7 +87,7 @@ func TestPgcryptoArmorKernelVectors(t *testing.T) {
 		if body.String() != base64.StdEncoding.EncodeToString(data) {
 			t.Fatal("binary body", size, text)
 		}
-		decoded, err := PgcryptoDearmor(context.Background(), text)
+		decoded, err := pgcryptoDearmor(context.Background(), text)
 		if err != nil || decoded != string(data) {
 			t.Fatal("binary decode", size, err)
 		}
@@ -98,7 +98,7 @@ func TestPgcryptoArmorParserModes(t *testing.T) {
 	ctx := context.Background()
 	packet := "-----BEGIN PGP MESSAGE-----\nfoo: bar\n\nem9va2E=\n=D5cR\n-----END PGP MESSAGE-----\n"
 	for _, text := range []string{packet, strings.ReplaceAll(packet, "\n", "\r\n"), strings.TrimSuffix(packet, "\n"), "ignored\n" + packet + "ignored", strings.ReplaceAll(strings.ReplaceAll(packet, "BEGIN PGP MESSAGE", "BEGIN generic"), "END PGP MESSAGE", "END different")} {
-		got, err := PgcryptoDearmor(ctx, text)
+		got, err := pgcryptoDearmor(ctx, text)
 		if err != nil || got != "zooka" {
 			t.Fatal(got, err)
 		}
@@ -112,19 +112,19 @@ func TestPgcryptoArmorParserModes(t *testing.T) {
 		if err != nil || text[start:stop] != "foo: bar\n" {
 			t.Fatal(start, stop, err)
 		}
-		if _, err := PgcryptoDearmor(ctx, text); err == nil {
+		if _, err := pgcryptoDearmor(ctx, text); err == nil {
 			t.Fatal("decoder accepted bad body/CRC")
 		}
 	}
 	badHeader := strings.Replace(packet, "foo: bar", "invalid header", 1)
-	if got, err := PgcryptoDearmor(ctx, badHeader); err != nil || got != "zooka" {
+	if got, err := pgcryptoDearmor(ctx, badHeader); err != nil || got != "zooka" {
 		t.Fatal(got, err)
 	}
 	if _, _, err := PgcryptoArmorHeaderRegion(ctx, badHeader); err == nil {
 		t.Fatal("invalid header admitted")
 	}
 	for _, text := range []string{"", " " + packet, strings.Replace(packet, "=D5cR", "=D5c!", 1), strings.Replace(packet, "-----END", "x-----END", 1)} {
-		_, err := PgcryptoDearmor(ctx, text)
+		_, err := pgcryptoDearmor(ctx, text)
 		var diagnostic *sqlstate.Error
 		if !errors.As(err, &diagnostic) || diagnostic.Code != "39000" || diagnostic.Message != "Corrupt ascii-armor" {
 			t.Fatal(err)
@@ -132,7 +132,7 @@ func TestPgcryptoArmorParserModes(t *testing.T) {
 	}
 	canceled, cancel := context.WithCancel(ctx)
 	cancel()
-	if _, err := PgcryptoDearmor(canceled, packet); !errors.Is(err, context.Canceled) {
+	if _, err := pgcryptoDearmor(canceled, packet); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
 }

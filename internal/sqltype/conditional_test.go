@@ -65,7 +65,7 @@ func TestConditionalTemporalAndNameCoercion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, tc := range []struct{ day, want int64 }{{0, 0}, {1, microsPerDay}, {-1, -microsPerDay}, {DateNegativeInfinity, TimestampNegativeInfinity}, {DatePositiveInfinity, TimestampPositiveInfinity}} {
+	for _, tc := range []struct{ day, want int64 }{{0, 0}, {1, microsPerDay}, {-1, -microsPerDay}, {dateNegativeInfinity, TimestampNegativeInfinity}, {datePositiveInfinity, TimestampPositiveInfinity}} {
 		v, err := DateValue(types[Date], tc.day)
 		if err != nil {
 			t.Fatal(err)
@@ -92,7 +92,7 @@ func TestConditionalTemporalAndNameCoercion(t *testing.T) {
 	for _, tc := range []struct {
 		day, stamp int64
 		sign       int
-	}{{dateMaximum, 0, 1}, {0, 1, -1}, {-1, -1, -1}, {0, 0, 0}, {DatePositiveInfinity, TimestampPositiveInfinity, 0}, {DateNegativeInfinity, TimestampNegativeInfinity, 0}, {DateNegativeInfinity, 0, -1}, {0, TimestampPositiveInfinity, -1}} {
+	}{{dateMaximum, 0, 1}, {0, 1, -1}, {-1, -1, -1}, {0, 0, 0}, {datePositiveInfinity, TimestampPositiveInfinity, 0}, {dateNegativeInfinity, TimestampNegativeInfinity, 0}, {dateNegativeInfinity, 0, -1}, {0, TimestampPositiveInfinity, -1}} {
 		a, _ := DateValue(types[Date], tc.day)
 		b, _ := TimestampValue(types[Timestamp], tc.stamp)
 		p, err := BindComparison(types[Date], types[Timestamp], CollationRef{}, false)

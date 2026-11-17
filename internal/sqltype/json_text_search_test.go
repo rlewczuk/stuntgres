@@ -19,8 +19,8 @@ func TestJSONTextSearchFilters(t *testing.T) {
 		hint          bool
 	}{
 		{`"string"`, JSONTextSearchString, "", "", false},
-		{`["NUMERIC","boolean","key","string","string"]`, JSONTextSearchAll, "", "", false},
-		{`"ALL"`, JSONTextSearchAll, "", "", false}, {`[]`, 0, "", "", false},
+		{`["NUMERIC","boolean","key","string","string"]`, jsonTextSearchAll, "", "", false},
+		{`"ALL"`, jsonTextSearchAll, "", "", false}, {`[]`, 0, "", "", false},
 		{`{}`, 0, "22023", "wrong flag type, only arrays and scalars are allowed", false},
 		{`null`, 0, "22023", "flag array element is not a string", true},
 		{`true`, 0, "22023", "flag array element is not a string", true},
@@ -75,12 +75,12 @@ func TestJSONTextSearchTraversal(t *testing.T) {
 	}{
 		{JSON, `{"k":"cat","k":"dog"}`, JSONTextSearchString, []string{"cat", "dog"}},
 		{JSONB, `{"k":"cat","k":"dog"}`, JSONTextSearchString, []string{"dog"}},
-		{JSON, `{"outer":["red",{"inner":"blue"}]}`, JSONTextSearchAll, []string{"outer", "red", "inner", "blue"}},
-		{JSONB, `{"outer":["red",{"inner":"blue"}]}`, JSONTextSearchAll, []string{"outer", "red", "inner", "blue"}},
-		{JSON, `[1e2,1.00,-0]`, JSONTextSearchNumeric, []string{"1e2", "1.00", "-0"}},
-		{JSONB, `[1e2,1.00,-0]`, JSONTextSearchNumeric, []string{"100", "1.00", "0"}},
-		{JSON, `[true,false,null,"",{"\u006b":"a\nb"}]`, JSONTextSearchAll, []string{"true", "false", "", "k", "a\nb"}},
-		{JSONB, `[123456789012345678901234567890.00]`, JSONTextSearchNumeric, []string{"123456789012345678901234567890.00"}},
+		{JSON, `{"outer":["red",{"inner":"blue"}]}`, jsonTextSearchAll, []string{"outer", "red", "inner", "blue"}},
+		{JSONB, `{"outer":["red",{"inner":"blue"}]}`, jsonTextSearchAll, []string{"outer", "red", "inner", "blue"}},
+		{JSON, `[1e2,1.00,-0]`, jsonTextSearchNumeric, []string{"1e2", "1.00", "-0"}},
+		{JSONB, `[1e2,1.00,-0]`, jsonTextSearchNumeric, []string{"100", "1.00", "0"}},
+		{JSON, `[true,false,null,"",{"\u006b":"a\nb"}]`, jsonTextSearchAll, []string{"true", "false", "", "k", "a\nb"}},
+		{JSONB, `[123456789012345678901234567890.00]`, jsonTextSearchNumeric, []string{"123456789012345678901234567890.00"}},
 		{JSON, strings.Repeat("[", 10000) + `"deep"` + strings.Repeat("]", 10000), JSONTextSearchString, []string{"deep"}},
 	} {
 		value, err := types[tc.id].Input(t.Context(), tc.source, -1)
@@ -116,7 +116,7 @@ func TestJSONTextSearchTraversal(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		err = WalkJSONTextSearch(t.Context(), value, JSONTextSearchAll, func(string) error { return sentinel })
+		err = WalkJSONTextSearch(t.Context(), value, jsonTextSearchAll, func(string) error { return sentinel })
 		if err != sentinel {
 			t.Fatal("callback timing", err)
 		}
@@ -147,7 +147,7 @@ func TestJSONTextSearchCancellation(t *testing.T) {
 			}
 			ctx, cancel := context.WithCancel(t.Context())
 			cancel()
-			if err := WalkJSONTextSearch(ctx, value, JSONTextSearchAll, func(string) error { return nil }); !errors.Is(err, context.Canceled) {
+			if err := WalkJSONTextSearch(ctx, value, jsonTextSearchAll, func(string) error { return nil }); !errors.Is(err, context.Canceled) {
 				t.Fatal(err)
 			}
 		}

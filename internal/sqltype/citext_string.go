@@ -153,7 +153,7 @@ func (p StringPlan) EvaluateCitext(ctx context.Context, values [4]Value, input I
 		text := p.text
 		plan := RegexpPlan{kind: RegexpSplitTable, argCount: 3, args: [7]Usage{text, text, text}, result: text, collation: text.Collation, replacement: -1, start: -1, occurrence: -1, endOption: -1, flags: 2, subexpr: -1}
 		if p.name == "replace" {
-			plan.kind, plan.argCount, plan.replacement, plan.flags = RegexpReplace, 4, 2, 3
+			plan.kind, plan.argCount, plan.replacement, plan.flags = regexpReplace, 4, 2, 3
 			plan.args[3] = text
 		}
 		if p.name == "split_part" {

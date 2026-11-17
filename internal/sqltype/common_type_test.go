@@ -22,7 +22,7 @@ func TestCommonTypeCandidate(t *testing.T) {
 		if got := CommonTypeCategory(types[tc.id]); got != tc.category {
 			t.Errorf("type %d category=%q want=%q", tc.id, got, tc.category)
 		}
-		if got := CommonTypePreferred(types[tc.id]); got != tc.preferred {
+		if got := commonTypePreferred(types[tc.id]); got != tc.preferred {
 			t.Errorf("type %d preferred=%t want=%t", tc.id, got, tc.preferred)
 		}
 	}
@@ -40,7 +40,7 @@ func TestCommonTypeCandidate(t *testing.T) {
 		{Time, Timestamp, Time, true}, {Timestamp, Time, Timestamp, true},
 		{Int4, Int4, Int4, true},
 	} {
-		got, ok := CommonTypeCandidate(types[tc.first], types[tc.second])
+		got, ok := commonTypeCandidate(types[tc.first], types[tc.second])
 		if ok != tc.compatible || got != types[tc.want] {
 			t.Errorf("%d/%d: candidate=%v compatible=%t want=%d/%t", tc.first, tc.second, got, ok, tc.want, tc.compatible)
 		}

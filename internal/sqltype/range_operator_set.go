@@ -119,7 +119,7 @@ func (p RangeOperatorPlan) evaluateSet(ctx context.Context, a, b Value, env Inpu
 					return Value{}, err
 				}
 			}
-		case RangeIntersection:
+		case rangeIntersection:
 			if xe || ye {
 				x = rangeDatum{flags: rangeEmpty}
 			} else {
@@ -129,7 +129,7 @@ func (p RangeOperatorPlan) evaluateSet(ctx context.Context, a, b Value, env Inpu
 					return Value{}, err
 				}
 			}
-		case RangeDifference:
+		case rangeDifference:
 			if !xe && !ye {
 				lo, _, n, err := r.subtractRange(ctx, x, y, env)
 				if err != nil {
@@ -155,7 +155,7 @@ func (p RangeOperatorPlan) evaluateSet(ctx context.Context, a, b Value, env Inpu
 		return a, nil
 	}
 	if len(bb) == 0 {
-		if p.operation == RangeIntersection {
+		if p.operation == rangeIntersection {
 			return b, nil
 		}
 		return a, nil
@@ -206,7 +206,7 @@ func (p RangeOperatorPlan) evaluateSet(ctx context.Context, a, b Value, env Inpu
 				out = append(out, x)
 			}
 		}
-	case RangeIntersection:
+	case rangeIntersection:
 		i, j, steps := 0, 0, 0
 		for i < len(aa) && j < len(bb) {
 			if steps&255 == 0 {
@@ -233,7 +233,7 @@ func (p RangeOperatorPlan) evaluateSet(ctx context.Context, a, b Value, env Inpu
 				j++
 			}
 		}
-	case RangeDifference:
+	case rangeDifference:
 		j := 0
 		steps := 0
 		for index, a := range aa {

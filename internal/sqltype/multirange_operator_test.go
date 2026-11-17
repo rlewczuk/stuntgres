@@ -17,11 +17,11 @@ func TestMultirangeOperatorSetsAndImmutability(t *testing.T) {
 			a, b, w string
 		}{
 			{RangeUnion, "{[1,3),[7,9)}", "{[2,8)}", "{[1,9)}"},
-			{RangeIntersection, "{[1,3),[7,9)}", "{[2,8)}", "{[2,3),[7,8)}"},
-			{RangeDifference, "{[1,9)}", "{[2,3),[4,5),[6,7)}", "{[1,2),[3,4),[5,6),[7,9)}"},
-			{RangeDifference, "{[1,3),[7,9)}", "{[2,8)}", "{[1,2),[8,9)}"},
-			{RangeDifference, "{[1,3),[7,9)}", "{(,)}", "{}"},
-			{RangeDifference, "{(,)}", "{[1,3),[7,9)}", "{(,1),[3,7),[9,)}"},
+			{rangeIntersection, "{[1,3),[7,9)}", "{[2,8)}", "{[2,3),[7,8)}"},
+			{rangeDifference, "{[1,9)}", "{[2,3),[4,5),[6,7)}", "{[1,2),[3,4),[5,6),[7,9)}"},
+			{rangeDifference, "{[1,3),[7,9)}", "{[2,8)}", "{[1,2),[8,9)}"},
+			{rangeDifference, "{[1,3),[7,9)}", "{(,)}", "{}"},
+			{rangeDifference, "{(,)}", "{[1,3),[7,9)}", "{(,1),[3,7),[9,)}"},
 		} {
 			a, b := inspectUnitInput(t, d, tc.a), inspectUnitInput(t, d, tc.b)
 			beforeA, beforeB := slices.Clone(a.multirange.members), slices.Clone(b.multirange.members)
@@ -61,8 +61,8 @@ func TestMultirangeOperatorOuterAdjacencyAndContainment(t *testing.T) {
 		input string
 		want  bool
 	}{
-		{RangeAdjacent, "[3,7)", false}, {RangeAdjacent, "[9,10)", true},
-		{RangeContains, "[2,8)", false}, {RangeOverlap, "[2,8)", true},
+		{rangeAdjacent, "[3,7)", false}, {rangeAdjacent, "[9,10)", true},
+		{RangeContains, "[2,8)", false}, {rangeOverlap, "[2,8)", true},
 		{RangeContains, "empty", true},
 	} {
 		p := operatorUnitPlan(t, tc.op, d, r)
@@ -84,7 +84,7 @@ func TestMultirangeOperatorBoundedCancellation(t *testing.T) {
 		return Value{typ: d, multirange: &multirangePayload{members}}
 	}
 	a, b := makeMembers(0), makeMembers(2)
-	for _, op := range []RangeOperator{RangeContains, RangeOverlap, RangeUnion, RangeIntersection, RangeDifference} {
+	for _, op := range []RangeOperator{RangeContains, rangeOverlap, RangeUnion, rangeIntersection, rangeDifference} {
 		args := [2]Value{a, b}
 		if op == RangeContains {
 			args[1] = a

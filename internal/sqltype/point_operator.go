@@ -11,12 +11,12 @@ type PointOperator uint8
 
 const (
 	PointSame PointOperator = iota
-	PointNotEqual
-	PointLeft
-	PointRight
-	PointBelow
-	PointAbove
-	PointHorizontal
+	pointNotEqual
+	pointLeft
+	pointRight
+	pointBelow
+	pointAbove
+	pointHorizontal
 	PointVertical
 )
 
@@ -103,17 +103,17 @@ func (p PointPlan) Evaluate(ctx context.Context, values [2]Value) (Value, error)
 	switch p.operation {
 	case PointSame:
 		truth = pointSame(ax, ay, bx, by)
-	case PointNotEqual:
+	case pointNotEqual:
 		truth = !pointSame(ax, ay, bx, by)
-	case PointLeft:
+	case pointLeft:
 		truth = ax+1e-6 < bx
-	case PointRight:
+	case pointRight:
 		truth = ax > bx+1e-6
-	case PointBelow:
+	case pointBelow:
 		truth = ay+1e-6 < by
-	case PointAbove:
+	case pointAbove:
 		truth = ay > by+1e-6
-	case PointHorizontal:
+	case pointHorizontal:
 		truth = boxFuzzyEqual(ay, by)
 	case PointVertical:
 		truth = boxFuzzyEqual(ax, bx)

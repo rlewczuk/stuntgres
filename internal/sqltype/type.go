@@ -119,8 +119,8 @@ type Usage struct {
 	Collation CollationRef
 }
 
-// Codec text output is independent of SQL quoting and driver export.
-type Codec interface {
+// codec text output is independent of SQL quoting and driver export.
+type codec interface {
 	Input(context.Context, string, int32) (Value, error)
 	Output(context.Context, Value) (string, error)
 	SQLLiteral(context.Context, Value) (string, error)
@@ -1912,7 +1912,7 @@ func (d *Descriptor) SQLLiteral(ctx context.Context, v Value) (string, error) {
 	return d.Output(ctx, v)
 }
 
-var _ Codec = (*Descriptor)(nil)
+var _ codec = (*Descriptor)(nil)
 
 type CoercionContext uint8
 
@@ -2425,7 +2425,7 @@ func (p CoercionPlan) applyBaseUnchecked(ctx context.Context, v Value, input Inp
 	case datetimeConversion:
 		return temporalConversion(v, p.target, input)
 	case dateTimestampConversion:
-		if v.integer == DateNegativeInfinity || v.integer == DatePositiveInfinity {
+		if v.integer == dateNegativeInfinity || v.integer == datePositiveInfinity {
 			return TimestampValue(p.target.Type, v.integer)
 		}
 		if v.integer < timestampMinimum/microsPerDay || v.integer >= timestampEnd/microsPerDay {
@@ -2697,16 +2697,16 @@ func (p Comparison) SessionDependent() bool {
 	return p.left != nil && p.right != nil && p.left.BaseType().id != p.right.BaseType().id && (p.left.BaseType().id == Timestamptz || p.right.BaseType().id == Timestamptz)
 }
 
-// CheckComparisonTypes validates SQL operand compatibility during analysis,
+// checkComparisonTypes validates SQL operand compatibility during analysis,
 // before contextual input conversion. Array signatures are independent of
 // demand-driven element capabilities; BindComparison retains their authority.
-func CheckComparisonTypes(left, right *Descriptor) error {
+func checkComparisonTypes(left, right *Descriptor) error {
 	_, err := bindComparisonTypes(left, right)
 	return err
 }
 
-// CheckComparisonOperator separates SQL operator admission from datum providers.
-func CheckComparisonOperator(operator ComparisonOperator, left, right *Descriptor) error {
+// checkComparisonOperator separates SQL operator admission from datum providers.
+func checkComparisonOperator(operator ComparisonOperator, left, right *Descriptor) error {
 	_, err := ResolveComparison(operator, left, right)
 	return err
 }
@@ -3144,14 +3144,14 @@ func BindComparisonPredicate(operator ComparisonOperator, left, right, result *D
 		}
 		return ComparisonPredicate{operands: Comparison{left: left, right: right}, result: result, operator: operator}, nil
 	}
-	if err := CheckComparisonOperator(operator, left, right); err != nil {
+	if err := checkComparisonOperator(operator, left, right); err != nil {
 		return ComparisonPredicate{}, err
 	}
 	if left.id == Point && right.id == Point {
 		if collation != (CollationRef{}) || indeterminate {
 			return ComparisonPredicate{}, fmt.Errorf("invalid point comparison collation")
 		}
-		provider, err := BindPoint(PointNotEqual, result.Usage(), left.Usage(), right.Usage())
+		provider, err := BindPoint(pointNotEqual, result.Usage(), left.Usage(), right.Usage())
 		if err != nil {
 			return ComparisonPredicate{}, err
 		}
@@ -3161,7 +3161,7 @@ func BindComparisonPredicate(operator ComparisonOperator, left, right, result *D
 		if collation != (CollationRef{}) || indeterminate {
 			return ComparisonPredicate{}, fmt.Errorf("invalid circle comparison collation")
 		}
-		operations := [...]CircleOperator{CircleEqual, CircleNotEqual, CircleLess, CircleLessEqual, CircleGreater, CircleGreaterEqual}
+		operations := [...]CircleOperator{CircleEqual, circleNotEqual, circleLess, circleLessEqual, circleGreater, circleGreaterEqual}
 		provider, err := BindCircle(operations[operator], result.Usage(), left.Usage(), right.Usage())
 		if err != nil {
 			return ComparisonPredicate{}, err
