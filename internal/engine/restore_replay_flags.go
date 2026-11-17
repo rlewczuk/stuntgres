@@ -14,8 +14,8 @@ import (
 // and insertAuthority stay set until the next statement's prepare.
 func prepareRestoreReplayFlags(r *restoreRun, op *session.Operation, stmt parser.Statement) error {
 	replay := core.OperationReplay(op)
-	replay.Ambient.TableDestination = restoreTableDestination(stmt) || r.cur.attributeConstruction
-	_, replay.Ambient.InsertAuthority = stmt.(*parser.Insert)
+	_, insert := stmt.(*parser.Insert)
+	replay.Ambient = core.ReplayAmbient{TableDestination: restoreTableDestination(stmt) || r.cur.attributeConstruction, InsertAuthority: insert}
 	_, replay.CommentAuthority = stmt.(*parser.Comment)
 	_, replay.Execution.DefaultReplay = stmt.(*parser.AlterTableDefault)
 	_, replay.Execution.PartitionAttach = stmt.(*parser.AlterTableAttachPartition)
