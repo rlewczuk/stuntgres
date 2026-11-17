@@ -40,7 +40,7 @@ func (e *Engine) publishRows(op *session.Operation, ref ids.TxRef, writes map[id
 	if err != nil {
 		return err
 	}
-	return e.publishRowsTwoPhase(op, ref, writes, deletes, c, authority, nil, scope)
+	return e.publishTransaction(op, ref, writes, deletes, c, authority, nil, scope)
 }
 
 // A reserved empty container is not a write. PREPARE is the explicit exception:
@@ -67,7 +67,12 @@ func publishNeedsXID(writes map[ids.ObjectAddress][]storage.RowVersion, deletes 
 	return false
 }
 
-func (e *Engine) publishRowsTwoPhase(op *session.Operation, ref ids.TxRef, writes map[ids.ObjectAddress][]storage.RowVersion, deletes map[ids.ObjectAddress]*visibility.PrivateDeletes, c *session.Journal, authority *session.CatalogAuthority, phase *session.TwoPhasePublish, scope *StatementScope) error {
+// publishTransaction publishes one transaction's private rows, catalog
+// journal and queued effects (notifications, logical changes, origin
+// progress, statistics). phase is nil for an ordinary commit, has Preparing
+// set for PREPARE TRANSACTION, and otherwise names the two-phase entry that
+// COMMIT PREPARED publishes. Engine.Mu is not held on entry or on return.
+func (e *Engine) publishTransaction(op *session.Operation, ref ids.TxRef, writes map[ids.ObjectAddress][]storage.RowVersion, deletes map[ids.ObjectAddress]*visibility.PrivateDeletes, c *session.Journal, authority *session.CatalogAuthority, phase *session.TwoPhasePublish, scope *StatementScope) error {
 	materialize := phase == nil || !phase.Preparing
 	actions, events, err := notificationEffects(op, ref, phase, scope)
 	if err != nil {

@@ -343,7 +343,7 @@ func pgLocksUnitAssignmentRoute(t *testing.T, route string) {
 	case "prepare":
 		core.EngineTwoPhaseRef(e).ReserveLocked()
 		entry := &session.TwoPhaseTransaction{Ref: ticket.Ref(), Ticket: ticket, GID: "pg_locks_unit_prepare"}
-		err = core.EnginePublishRowsTwoPhase(e, op, ticket.Ref(), nil, nil, nil, nil, &session.TwoPhasePublish{Entry: entry, Preparing: true, Origin: scope.Owner}, scope)
+		err = core.EnginePublishTransaction(e, op, ticket.Ref(), nil, nil, nil, nil, &session.TwoPhasePublish{Entry: entry, Preparing: true, Origin: scope.Owner}, scope)
 		if err == nil {
 			e.Locks.DetachTwoPhase(ticket)
 		}

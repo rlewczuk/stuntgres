@@ -102,7 +102,7 @@ func (s *StatementScope) executeTwoPhase(control *parser.TransactionControl, ste
 				entry.GinRevision = t.GinRevision
 				entry.Roots, entry.Frontier = t.Roots, t.Frontier
 				t.Mu.Unlock()
-				err = e.publishRowsTwoPhase(s.Op, ref, entry.Writes, entry.Deletes, entry.Catalog, s.CatalogAuthority, &session.TwoPhasePublish{Entry: entry, Preparing: true, Origin: t}, s)
+				err = e.publishTransaction(s.Op, ref, entry.Writes, entry.Deletes, entry.Catalog, s.CatalogAuthority, &session.TwoPhasePublish{Entry: entry, Preparing: true, Origin: t}, s)
 			}
 			t.Mu.Lock()
 		}
@@ -145,7 +145,7 @@ func (e *Engine) completeTwoPhase(op *session.Operation, gid string, commit bool
 		return err
 	}
 	if commit {
-		err = e.publishRowsTwoPhase(op, captured.Ref, captured.Writes, captured.Deletes, captured.Catalog, nil, &session.TwoPhasePublish{Entry: entry}, nil)
+		err = e.publishTransaction(op, captured.Ref, captured.Writes, captured.Deletes, captured.Catalog, nil, &session.TwoPhasePublish{Entry: entry}, nil)
 	} else {
 		e.Mu.Lock()
 		op.Session.Mu.Lock()
