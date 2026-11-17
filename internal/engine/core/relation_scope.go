@@ -720,7 +720,7 @@ func (s *StatementScope) checkPartitionCreationNamespaceLocked(auth Authorizatio
 		return nil
 	}
 	ns, deferredTemp, err := s.Engine().creationNamespaceDestination(auth, creation.Name, false)
-	if err == nil && !deferredTemp && !OperationReplayOrZero(s.Op).TableDestination {
+	if err == nil && !deferredTemp && !OperationReplayOrZero(s.Op).Ambient.TableDestination {
 		err = auth.CheckCreate(ns)
 	}
 	if err != nil {

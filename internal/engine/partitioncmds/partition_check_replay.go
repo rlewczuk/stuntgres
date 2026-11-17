@@ -20,7 +20,7 @@ func BeginPartitionCheckReplay(e *core.Engine, op *session.Operation, raw *parse
 	if op == nil {
 		return fmt.Errorf("stuntgres: invalid trusted restore partition CHECK operation")
 	}
-	core.OperationReplay(op).PartitionCheck = nil
+	core.OperationReplay(op).Execution.PartitionCheck = nil
 	if !partition.CheckReplayActions(raw) {
 		return nil
 	}
@@ -45,7 +45,7 @@ func BeginPartitionCheckReplay(e *core.Engine, op *session.Operation, raw *parse
 		return ids.ErrCatalogReplaced
 	}
 	if partition.CheckReplayTarget(auth.Catalog, d) {
-		core.OperationReplay(op).PartitionCheck = d
+		core.OperationReplay(op).Execution.PartitionCheck = d
 	}
 	return nil
 }

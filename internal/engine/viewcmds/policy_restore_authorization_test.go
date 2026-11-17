@@ -57,7 +57,7 @@ func TestRLSPolicyRestoreAuthorization(t *testing.T) {
 		t.Fatal("ordinary capture lost actual session state")
 	}
 	assertTargets(ordinary, ordinary.State.CurrentUser)
-	core.OperationReplay(op).TableDestination = true
+	core.OperationReplay(op).Ambient.TableDestination = true
 	trusted := capture()
 	if trusted.State.CurrentUser != ordinary.State.Authenticated || trusted.SessionRoleState != ordinary.State || op.RoleState() != ordinary.State {
 		t.Fatal("trusted capture did not separate authority and session semantics")
@@ -65,10 +65,10 @@ func TestRLSPolicyRestoreAuthorization(t *testing.T) {
 	assertTargets(trusted, ordinary.State.CurrentUser)
 	// A fresh execution capture must observe a subsequent real session change;
 	// the immutable earlier preflight snapshot must not change retroactively.
-	core.OperationReplay(op).TableDestination = false
+	core.OperationReplay(op).Ambient.TableDestination = false
 	enginetest.RoleExecute(t, stage, op, "RESET SESSION AUTHORIZATION")
 	enginetest.RoleExecute(t, stage, op, "SET SESSION AUTHORIZATION next_owner")
-	core.OperationReplay(op).TableDestination = true
+	core.OperationReplay(op).Ambient.TableDestination = true
 	fresh := capture()
 	if fresh.Revision == trusted.Revision || fresh.SessionRoleState.CurrentUser == trusted.SessionRoleState.CurrentUser || fresh.State.CurrentUser != trusted.State.CurrentUser {
 		t.Fatal("fresh capture reused old semantics or lost trusted authority")
@@ -79,7 +79,7 @@ func TestRLSPolicyRestoreAuthorization(t *testing.T) {
 		t.Fatal("retained semantic snapshot mutated")
 	}
 	// The flag alone still grants no trusted authority on a live engine.
-	core.OperationReplay(sourceOp).TableDestination = true
+	core.OperationReplay(sourceOp).Ambient.TableDestination = true
 	source.Mu.Lock()
 	_, err := source.StatementAuthorizationLocked(sourceOp, creation)
 	source.Mu.Unlock()

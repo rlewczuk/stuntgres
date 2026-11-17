@@ -92,7 +92,7 @@ func (h *extensionHost) CreationPath() ([]ids.ObjectAddress, error) {
 	return path, err
 }
 func (h *extensionHost) ReplayingTableDestination() bool {
-	return core.OperationReplayOrZero(h.Op).TableDestination
+	return core.OperationReplayOrZero(h.Op).Ambient.TableDestination
 }
 func (h *extensionHost) BootstrapSuperuser() authorization.PrincipalRef {
 	return h.Engine.RoleStore.Domain.Principal(10)

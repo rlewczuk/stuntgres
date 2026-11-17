@@ -80,7 +80,7 @@ func (s *StatementScope) statementStatsPolicy(utility bool) (enabled, planning b
 }
 
 func (s *StatementScope) statementStatsPolicyAt(utility, topLevel bool) (enabled, planning bool) {
-	if OperationReplayOrZero(s.Op).TableDestination || OperationReplayOrZero(s.Op).InsertAuthority {
+	if OperationReplayOrZero(s.Op).Ambient.TableDestination || OperationReplayOrZero(s.Op).Ambient.InsertAuthority {
 		return false, false
 	}
 	store := s.Op.EffectiveSettings()

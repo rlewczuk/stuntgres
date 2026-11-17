@@ -74,13 +74,13 @@ func prepareRestoreGinRow(r *restoreRun, op *session.Operation, statement parser
 		return fmt.Errorf("stuntgres: missing native GIN row target")
 	}
 	replay := core.OperationReplay(op)
-	if !replay.StagingEffects || !replay.InsertAuthority || replay.GinInsert != nil {
+	if !replay.Run.StagingEffects || !replay.Ambient.InsertAuthority || replay.Statement.GinInsert != nil {
 		return fmt.Errorf("stuntgres: invalid native GIN row capture")
 	}
 	r.cur.ginInsert = core.RestoreInsertCapture{Statement: insertion, Target: r.stage.Catalog.Domain.Ref(r.stage.Catalog.State.Epoch(), target.Address()), Store: r.stage.Storage.Relations[target.Address()]}
-	replay.GinInsert = &r.cur.ginInsert
+	replay.Statement.GinInsert = &r.cur.ginInsert
 	if err := op.Context().Err(); err != nil {
-		replay.GinInsert = nil
+		replay.Statement.GinInsert = nil
 		r.cur.ginInsert = core.RestoreInsertCapture{}
 		return err
 	}
@@ -95,7 +95,7 @@ func afterRestoreGinRow(r *restoreRun, op *session.Operation, statement parser.S
 	if !ok {
 		return nil
 	}
-	core.OperationReplay(op).GinInsert = nil
+	core.OperationReplay(op).Statement.GinInsert = nil
 	r.stage.Mu.Lock()
 	defer r.stage.Mu.Unlock()
 	target := ginRestoreRelation(r.stage.Catalog.Current(), record.Schema, record.Table)

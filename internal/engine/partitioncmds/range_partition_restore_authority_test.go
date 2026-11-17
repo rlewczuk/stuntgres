@@ -28,8 +28,8 @@ func TestRangePartitionPublicationTrustedImporterProvenance(t *testing.T) {
 	op, done := enginetest.RestoreOperation(t, stage, "postgres")
 	defer done()
 	enginetest.RoleExecute(t, stage, op, "SET SESSION AUTHORIZATION child_owner")
-	core.OperationReplay(op).TableDestination = true
-	core.OperationReplay(op).DefaultReplay = true
+	core.OperationReplay(op).Ambient.TableDestination = true
+	core.OperationReplay(op).Execution.DefaultReplay = true
 	create := enginetest.Statement(t, "CREATE TABLE child PARTITION OF parent DEFAULT").(*parser.CreateTable)
 	alter := enginetest.Statement(t, "ALTER TABLE parent ALTER COLUMN k SET DEFAULT 1").(*parser.AlterTableDefault)
 	auth, err := core.OperationAuthorization(op)
@@ -79,12 +79,12 @@ func TestRangePartitionPublicationTrustedImporterProvenance(t *testing.T) {
 			}
 		})
 	}
-	core.OperationReplay(op).TableDestination = false
+	core.OperationReplay(op).Ambient.TableDestination = false
 	ordinary, err := stage.PartitionParentAuthorization(op, auth, create)
 	if err != nil || ordinary.State.CurrentUser != original {
 		t.Fatal("ordinary authority was elevated", err)
 	}
-	core.OperationReplay(op).TableDestination = true
+	core.OperationReplay(op).Ambient.TableDestination = true
 	dropped := *alter
 	dropped.Action = parser.DropDefault
 	dropped.Expression = nil
@@ -97,8 +97,8 @@ func TestRangePartitionPublicationTrustedImporterProvenance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	core.OperationReplay(actorOp).TableDestination = true
-	core.OperationReplay(actorOp).DefaultReplay = true
+	core.OperationReplay(actorOp).Ambient.TableDestination = true
+	core.OperationReplay(actorOp).Execution.DefaultReplay = true
 	if _, err := core.OperationAuthorization(actorOp); err == nil {
 		t.Fatal("nonbootstrap importer marker granted live lookup authority")
 	}
@@ -143,13 +143,13 @@ func TestRangePartitionPublicationTrustedImporterProvenance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	core.OperationReplay(sourceOp).TableDestination = true
-	core.OperationReplay(sourceOp).DefaultReplay = true
+	core.OperationReplay(sourceOp).Ambient.TableDestination = true
+	core.OperationReplay(sourceOp).Execution.DefaultReplay = true
 	if _, err := source.PartitionParentAuthorization(sourceOp, liveAuth, create); err == nil || core.PartitionDefaultReplayAllowed(source, sourceOp, liveAuth, alter) {
 		t.Fatal("live bootstrap forged importer flag accepted", err)
 	}
-	core.OperationReplay(sourceOp).TableDestination = false
-	core.OperationReplay(sourceOp).DefaultReplay = false
+	core.OperationReplay(sourceOp).Ambient.TableDestination = false
+	core.OperationReplay(sourceOp).Execution.DefaultReplay = false
 }
 
 func TestRangePartitionPublicationMixedOwnerRestore(t *testing.T) {

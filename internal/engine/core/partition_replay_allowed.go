@@ -20,19 +20,19 @@ func PartitionConstraintReplayImport(e *Engine, op *session.Operation, auth Auth
 }
 
 func partitionCheckReplayAllowed(op *session.Operation, auth AuthorizationView, raw *parser.AlterTable, d *catalog.Relation) bool {
-	return op != nil && OperationReplayOrZero(op).PartitionCheck == d && partition.CheckReplayTarget(auth.Catalog, d) && partition.CheckReplayActions(raw) && PartitionConstraintReplayImport(operationEngine(op), op, auth)
+	return op != nil && OperationReplayOrZero(op).Execution.PartitionCheck == d && partition.CheckReplayTarget(auth.Catalog, d) && partition.CheckReplayActions(raw) && PartitionConstraintReplayImport(operationEngine(op), op, auth)
 }
 
 func PartitionUniqueReplayAllowed(op *session.Operation, auth AuthorizationView, raw *parser.AlterTable, table *catalog.Relation) bool {
-	if op == nil || raw == nil || OperationReplayOrZero(op).PartitionUnique == nil || !PartitionConstraintReplayImport(operationEngine(op), op, auth) {
+	if op == nil || raw == nil || OperationReplayOrZero(op).Execution.PartitionUnique == nil || !PartitionConstraintReplayImport(operationEngine(op), op, auth) {
 		return false
 	}
-	return OperationReplayOrZero(op).PartitionUnique.Matches(auth.Catalog, raw, table)
+	return OperationReplayOrZero(op).Execution.PartitionUnique.Matches(auth.Catalog, raw, table)
 }
 
 func partitionUsingIndexReplayAllowed(op *session.Operation, auth AuthorizationView, raw *parser.AlterTable, table *catalog.Relation) bool {
-	if op == nil || raw == nil || OperationReplayOrZero(op).PartitionUsingIndex == nil {
+	if op == nil || raw == nil || OperationReplayOrZero(op).Execution.PartitionUsingIndex == nil {
 		return false
 	}
-	return OperationReplayOrZero(op).PartitionUsingIndex.Matches(auth.Catalog, raw, table) && PartitionConstraintReplayImport(operationEngine(op), op, auth)
+	return OperationReplayOrZero(op).Execution.PartitionUsingIndex.Matches(auth.Catalog, raw, table) && PartitionConstraintReplayImport(operationEngine(op), op, auth)
 }

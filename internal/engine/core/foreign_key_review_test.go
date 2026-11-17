@@ -23,7 +23,7 @@ func TestForeignKeyTrustedReplayNamespacePrincipal(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer op.Done()
-	core.OperationReplay(op).InsertAuthority = true
+	core.OperationReplay(op).Ambient.InsertAuthority = true
 	e.Mu.Lock()
 	originalTargets := e.Import.Targets
 	e.Import.Targets = make(map[authorization.PrincipalRef]authorization.PrincipalRef)

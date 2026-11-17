@@ -36,7 +36,7 @@ func TestPartitionAttachCheckReplayAuthority(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if core.OperationReplayOrZero(op).PartitionCheck != child || !core.PartitionCheckReplayAllowed(op, auth, raw, child) {
+	if core.OperationReplayOrZero(op).Execution.PartitionCheck != child || !core.PartitionCheckReplayAllowed(op, auth, raw, child) {
 		t.Fatal("genuine leased physical replay rejected")
 	}
 	if err := partition.ConsumerBoundary(auth.Catalog, raw, child, core.PartitionReplayAllowed(op, auth)); err != nil {
@@ -66,17 +66,17 @@ func TestPartitionAttachCheckReplayAuthority(t *testing.T) {
 	}
 	virtual := *child
 	virtual.Partition = parent.Partition
-	core.OperationReplay(op).PartitionCheck = &virtual
+	core.OperationReplay(op).Execution.PartitionCheck = &virtual
 	if core.PartitionCheckReplayAllowed(op, auth, raw, &virtual) {
 		t.Fatal("virtual CHECK granted")
 	}
-	core.OperationReplay(op).PartitionCheck = nil
+	core.OperationReplay(op).Execution.PartitionCheck = nil
 	publicOp, publicDone := roleOperation(t, source, "postgres")
 	defer publicDone()
 	if err := partitioncmds.BeginPartitionCheckReplay(source, publicOp, raw); err == nil {
 		t.Fatal("public bootstrap forged private import")
 	}
-	core.OperationReplay(op).PartitionCheck = child
+	core.OperationReplay(op).Execution.PartitionCheck = child
 	done()
 	if core.PartitionCheckReplayAllowed(op, auth, raw, child) {
 		t.Fatal("ended lease retained capability")

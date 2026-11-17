@@ -17,9 +17,9 @@ type restoreMembershipHistoryKey struct {
 
 func clearRestoreMembershipHistory(op *session.Operation) {
 	replay := core.OperationReplay(op)
-	replay.ExtensionMembershipReplayRoot = ids.ObjectRef{}
-	replay.ExtensionMembershipReplayExtension = ids.ObjectRef{}
-	replay.ExtensionMembershipReplayAction = ""
+	replay.Statement.ExtensionMembershipReplayRoot = ids.ObjectRef{}
+	replay.Statement.ExtensionMembershipReplayExtension = ids.ObjectRef{}
+	replay.Statement.ExtensionMembershipReplayAction = ""
 }
 
 // Only decoded native installation metadata can identify reconstruction rather
@@ -56,8 +56,8 @@ func prepareRestoreMembershipHistory(r *restoreRun, op *session.Operation, stmt 
 	}
 	r.extensions.membershipHistoryRepairs[key] = true
 	replay := core.OperationReplay(op)
-	replay.ExtensionMembershipReplayRoot = key.root
-	replay.ExtensionMembershipReplayExtension = key.extension
-	replay.ExtensionMembershipReplayAction = string(s.Action)
+	replay.Statement.ExtensionMembershipReplayRoot = key.root
+	replay.Statement.ExtensionMembershipReplayExtension = key.extension
+	replay.Statement.ExtensionMembershipReplayAction = string(s.Action)
 	return nil
 }

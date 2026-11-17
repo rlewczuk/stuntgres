@@ -272,7 +272,7 @@ func (h *BindingHost) EmitNotice(diagnostic sqlstate.Error) {
 }
 
 func (h *BindingHost) ReplayInsertAuthority() bool {
-	return h.Op != nil && OperationReplayOrZero(h.Op).InsertAuthority
+	return h.Op != nil && OperationReplayOrZero(h.Op).Ambient.InsertAuthority
 }
 
 func (h *BindingHost) ReplayConstructorCall(raw parser.FunctionExpr) bool {

@@ -25,7 +25,7 @@ func partitionReplayAllowed(op *session.Operation, auth AuthorizationView) func(
 }
 
 func PartitionDefaultReplayAllowed(e *Engine, op *session.Operation, auth AuthorizationView, statement *parser.AlterTableDefault) bool {
-	if e == nil || op == nil || op.Self != op || !OperationReplayOrZero(op).DefaultReplay || op.Session == nil || EngineOf(op.Session) != e || e.Import.Targets == nil || auth.CatalogOwner != &e.Catalog.Owner || auth.Session != op.Session || auth.RoleRecord != e.RoleStore.Published || auth.Catalog.CatalogOwner() == nil || auth.Catalog.CatalogOwner().Domain != e.Catalog.Domain || auth.Catalog.State() != e.Catalog.State || auth.Catalog.Epoch() != e.Catalog.State.Epoch() || statement == nil || statement.Action != parser.SetDefault || statement.Expression == nil {
+	if e == nil || op == nil || op.Self != op || !OperationReplayOrZero(op).Execution.DefaultReplay || op.Session == nil || EngineOf(op.Session) != e || e.Import.Targets == nil || auth.CatalogOwner != &e.Catalog.Owner || auth.Session != op.Session || auth.RoleRecord != e.RoleStore.Published || auth.Catalog.CatalogOwner() == nil || auth.Catalog.CatalogOwner().Domain != e.Catalog.Domain || auth.Catalog.State() != e.Catalog.State || auth.Catalog.Epoch() != e.Catalog.State.Epoch() || statement == nil || statement.Action != parser.SetDefault || statement.Expression == nil {
 		return false
 	}
 	if err := e.validateOperation(op); err != nil {
@@ -39,7 +39,7 @@ func PartitionDefaultReplayAllowed(e *Engine, op *session.Operation, auth Author
 // importer can open their parent as its bootstrap principal; the child owner
 // and all type and scalar-expression authority remain the named CurrentUser.
 func (e *Engine) PartitionParentAuthorization(op *session.Operation, auth AuthorizationView, syntax *parser.CreateTable) (AuthorizationView, error) {
-	if syntax == nil || syntax.PartitionOf == nil || op == nil || !OperationReplayOrZero(op).TableDestination {
+	if syntax == nil || syntax.PartitionOf == nil || op == nil || !OperationReplayOrZero(op).Ambient.TableDestination {
 		return auth, nil
 	}
 	if e == nil || op.Self != op || op.Session == nil || EngineOf(op.Session) != e || e.Import.Targets == nil || auth.CatalogOwner != &e.Catalog.Owner || auth.Session != op.Session || auth.RoleRecord != e.RoleStore.Published || auth.Catalog.CatalogOwner() == nil || auth.Catalog.CatalogOwner().Domain != e.Catalog.Domain || auth.Catalog.State() != e.Catalog.State || auth.Catalog.Epoch() != e.Catalog.State.Epoch() {

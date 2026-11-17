@@ -182,7 +182,7 @@ func (h DDLHost) ValidateRoutineSettingRelock(actor ddl.Authority, clause *parse
 // no live settings or transaction journals are installed. Private replay keeps
 // its separate source-only SQL and checked-PL admission contracts.
 func (h DDLHost) ValidateRoutineConfiguration(d *catalog.Procedure) (bool, error) {
-	if OperationReplayOrZero(h.Op).SQLBodies {
+	if OperationReplayOrZero(h.Op).Run.SQLBodies {
 		return false, nil
 	}
 	store := h.Op.EffectiveSettings()

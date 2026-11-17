@@ -188,7 +188,7 @@ func (e *Engine) StatementAuthorizationLocked(op *session.Operation, stmt parser
 		return AuthorizationView{}, err
 	}
 	replay := OperationReplayOrZero(op)
-	if name, insert := trustedRestoreForm(stmt); name != "" && (insert && replay.InsertAuthority || !insert && replay.TableDestination) {
+	if name, insert := trustedRestoreForm(stmt); name != "" && (insert && replay.Ambient.InsertAuthority || !insert && replay.Ambient.TableDestination) {
 		if err := e.trustRestoreBootstrap(&auth, name); err != nil {
 			return AuthorizationView{}, err
 		}
@@ -340,9 +340,9 @@ func (e *Engine) AuthorizationLocked(op *session.Operation) (AuthorizationView, 
 	// An ambient INSERT marker is not definition authority outside the isolated
 	// import. Its row-literal lookup permission also stops at a routine invocation:
 	// lazy body analysis and dynamic source SQL retain the ordinary caller's ACLs.
-	insertLookup := replay.InsertAuthority && e.Import.Targets != nil &&
+	insertLookup := replay.Ambient.InsertAuthority && e.Import.Targets != nil &&
 		(authorization.Statement == nil || authorization.Statement.invocation.depth == 0)
-	if replay.TableDestination || insertLookup {
+	if replay.Ambient.TableDestination || insertLookup {
 		if !bootstrap.Superuser || e.Import.Targets == nil {
 			return AuthorizationView{}, fmt.Errorf("stuntgres: invalid trusted restore definition lookup authority")
 		}

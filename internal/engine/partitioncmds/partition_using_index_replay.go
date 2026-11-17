@@ -19,7 +19,7 @@ func BeginPartitionUsingIndexReplay(e *core.Engine, op *session.Operation, raw *
 	if op == nil {
 		return fmt.Errorf("stuntgres: invalid trusted restore partition index operation")
 	}
-	core.OperationReplay(op).PartitionUsingIndex = nil
+	core.OperationReplay(op).Execution.PartitionUsingIndex = nil
 	if raw == nil || len(raw.Actions) != 1 || raw.Actions[0].Action != parser.AddUsingIndex || raw.Actions[0].UsingIndex == nil {
 		return nil
 	}
@@ -40,6 +40,6 @@ func BeginPartitionUsingIndexReplay(e *core.Engine, op *session.Operation, raw *
 	if !ok {
 		return ids.ErrCatalogReplaced
 	}
-	core.OperationReplay(op).PartitionUsingIndex = partition.CaptureUsingIndexReplay(auth.Catalog, raw, table)
+	core.OperationReplay(op).Execution.PartitionUsingIndex = partition.CaptureUsingIndexReplay(auth.Catalog, raw, table)
 	return nil
 }

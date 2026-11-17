@@ -52,7 +52,7 @@ func (s *StatementScope) prepareViewCreation(createView *parser.CreateView) erro
 	if table, ok := changes.Descriptors[ns.Address].(*catalog.Namespace); ok && !table.TemporaryToast && table.Temporary == s.Op.Session.SessionToken {
 		auth.StagedTemporary = table.Address()
 	}
-	if err := auth.CheckCreate(ns); err != nil && !OperationReplayOrZero(s.Op).TableDestination {
+	if err := auth.CheckCreate(ns); err != nil && !OperationReplayOrZero(s.Op).Ambient.TableDestination {
 		return err
 	}
 	persistence, err = access.AdjustRelationCreationPersistence(auth.View, auth, ns, persistence)

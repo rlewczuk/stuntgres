@@ -28,7 +28,7 @@ func AttachPartitionAndUnlock(e *core.Engine, scope *core.StatementScope, op *se
 		return tablecmds.SkipMissingRelationAndUnlock(e, scope, op, raw.Name.Parts[len(raw.Name.Parts)-1].Text, true)
 	}
 	parent := scope.LockedDescriptor.(*catalog.Relation)
-	if err := partition.CheckAttachTarget(parent, core.OperationReplayOrZero(op).PartitionAttach); err != nil {
+	if err := partition.CheckAttachTarget(parent, core.OperationReplayOrZero(op).Execution.PartitionAttach); err != nil {
 		return fail(err)
 	}
 	lookupAuth, err := e.PartitionAttachAuthorization(op, auth)

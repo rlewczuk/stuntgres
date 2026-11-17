@@ -42,7 +42,7 @@ func validateRestoredSQLRoutines(e *core.Engine, ctx context.Context, op *sessio
 				}
 				continue
 			}
-			if core.OperationReplayOrZero(op).SQLBodies && !d.SQL.Standard {
+			if core.OperationReplayOrZero(op).Run.SQLBodies && !d.SQL.Standard {
 				continue
 			}
 			_, _, bindErr := schemacmds.BindSQLRoutineLocked(e, op, auth, d, input, true)

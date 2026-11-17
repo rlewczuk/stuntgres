@@ -16,7 +16,7 @@ func (e *Engine) conversionCheckCreate(op *session.Operation, auth Authorization
 		return nil
 	}
 	denied, ok := err.(*sqlstate.Error)
-	if op == nil || !OperationReplayOrZero(op).TableDestination || !ok || denied.Code != "42501" {
+	if op == nil || !OperationReplayOrZero(op).Ambient.TableDestination || !ok || denied.Code != "42501" {
 		return err
 	}
 	actor, actorErr := auth.Roles.Descriptor(auth.State.Authenticated)

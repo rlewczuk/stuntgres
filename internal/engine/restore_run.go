@@ -220,22 +220,22 @@ func (h *restoreHost) Start(ctx context.Context) (*session.Operation, func(), er
 		endSession()
 		return nil, nil, err
 	}
-	core.OperationReplay(op).StagingEffects = true
-	core.OperationReplay(op).TablespaceRepairs = &h.run.tablespaceRepairs
+	core.OperationReplay(op).Run.StagingEffects = true
+	core.OperationReplay(op).Run.TablespaceRepairs = &h.run.tablespaceRepairs
 	end := func() {
 		clearRestoreMembershipHistory(op)
 		clear(h.run.partitions.teardowns)
-		core.OperationReplay(op).StagingEffects = false
-		core.OperationReplay(op).TablespaceRepairs = nil
-		core.OperationReplay(op).SQLBodies = false
-		core.OperationReplay(op).PLChecked = nil
-		core.OperationReplay(op).GinInsert = nil
-		core.OperationReplay(op).DefaultReplay = false
-		core.OperationReplay(op).LargeObjectAuthority = false
-		core.OperationReplay(op).PartitionAttach = false
-		core.OperationReplay(op).PartitionCheck = nil
-		core.OperationReplay(op).PartitionUsingIndex = nil
-		core.OperationReplay(op).PartitionUnique = nil
+		core.OperationReplay(op).Run.StagingEffects = false
+		core.OperationReplay(op).Run.TablespaceRepairs = nil
+		core.OperationReplay(op).Run.SQLBodies = false
+		core.OperationReplay(op).Statement.PLChecked = nil
+		core.OperationReplay(op).Statement.GinInsert = nil
+		core.OperationReplay(op).Execution.DefaultReplay = false
+		core.OperationReplay(op).Execution.LargeObjectAuthority = false
+		core.OperationReplay(op).Execution.PartitionAttach = false
+		core.OperationReplay(op).Execution.PartitionCheck = nil
+		core.OperationReplay(op).Execution.PartitionUsingIndex = nil
+		core.OperationReplay(op).Execution.PartitionUnique = nil
 		op.Done()
 		endSession()
 	}
@@ -269,11 +269,11 @@ func (h *restoreHost) Publish(ctx context.Context, op *session.Operation) error 
 // execute runs one admitted statement on the stage, then clears the
 // per-statement replay flags, closes any rows and detaches the notices.
 func (r *restoreRun) execute(op *session.Operation, stmt parser.Statement) (control.Outcome, error) {
-	defer func() { core.OperationReplay(op).PLChecked = nil }()
+	defer func() { core.OperationReplay(op).Statement.PLChecked = nil }()
 	defer clearRestoreMembershipHistory(op)
 	var err error
 	defer func() {
-		core.OperationReplay(op).GinInsert = nil
+		core.OperationReplay(op).Statement.GinInsert = nil
 		if err != nil {
 			r.cur.ginInsert = core.RestoreInsertCapture{}
 		}
@@ -294,12 +294,12 @@ func (r *restoreRun) execute(op *session.Operation, stmt parser.Statement) (cont
 	} else {
 		result, err = r.stage.Execute(op, stmt, 0, nil)
 	}
-	core.OperationReplay(op).DefaultReplay = false
-	core.OperationReplay(op).LargeObjectAuthority = false
-	core.OperationReplay(op).PartitionAttach = false
-	core.OperationReplay(op).PartitionCheck = nil
-	core.OperationReplay(op).PartitionUsingIndex = nil
-	core.OperationReplay(op).PartitionUnique = nil
+	core.OperationReplay(op).Execution.DefaultReplay = false
+	core.OperationReplay(op).Execution.LargeObjectAuthority = false
+	core.OperationReplay(op).Execution.PartitionAttach = false
+	core.OperationReplay(op).Execution.PartitionCheck = nil
+	core.OperationReplay(op).Execution.PartitionUsingIndex = nil
+	core.OperationReplay(op).Execution.PartitionUnique = nil
 	if selected, ok := stmt.(*parser.Select); ok && control.RestoresReplicationOrigin(selected) && err == nil {
 		if result.Rows == nil {
 			err = sqlstate.New("0A000", "restore replication origin state requires exactly one scalar result")

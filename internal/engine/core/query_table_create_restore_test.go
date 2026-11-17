@@ -29,7 +29,7 @@ func TestQueryTableCreateRestoreColumnAuthority(t *testing.T) {
 		}
 		t.Cleanup(done)
 		if mode != "raw" {
-			core.OperationReplay(op).TableDestination = true
+			core.OperationReplay(op).Ambient.TableDestination = true
 		}
 		if mode == "isolated" {
 			e.Import.Targets = make(map[authorization.PrincipalRef]authorization.PrincipalRef)

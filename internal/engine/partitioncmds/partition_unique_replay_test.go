@@ -102,7 +102,7 @@ func TestPartitionDetachUniqueReplayAuthority(t *testing.T) {
 		t.Fatal("changed subtree authorized")
 	}
 	e.Catalog.State.SetDescriptor(leaf.Address(), leaf)
-	core.OperationReplay(op).PartitionUnique = nil
+	core.OperationReplay(op).Execution.PartitionUnique = nil
 	if partition.ConsumerBoundary(auth.Catalog, raw, mid, core.PartitionReplayAllowed(op, auth)) == nil {
 		t.Fatal("public hierarchy ADD widened")
 	}

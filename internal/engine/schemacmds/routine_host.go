@@ -134,7 +134,7 @@ func (h RoutineHost) ResolveRegtype(a ddl.Authority, raw parser.TypeName) (ids.O
 // BindSQLRoutine uses the declaration's scoped validator policy. Private replay
 // and checked-PL leases retain their independent admission rules.
 func (h RoutineHost) BindSQLRoutine(a ddl.Authority, d *catalog.Procedure, input sqltype.InputEnvironment, validateBody bool) error {
-	if !d.SQL.Standard && d.SQL.Kind != proc.PLpgSQLBody && (!validateBody || core.OperationReplayOrZero(h.Op).SQLBodies) {
+	if !d.SQL.Standard && d.SQL.Kind != proc.PLpgSQLBody && (!validateBody || core.OperationReplayOrZero(h.Op).Run.SQLBodies) {
 		return nil
 	}
 	previous := h.Op.Definition
@@ -147,7 +147,7 @@ func (h RoutineHost) BindSQLRoutine(a ddl.Authority, d *catalog.Procedure, input
 		if !ok {
 			return fmt.Errorf("stuntgres: missing routine language")
 		}
-		if capture := core.OperationReplayOrZero(h.Op).PLChecked; capture != nil {
+		if capture := core.OperationReplayOrZero(h.Op).Statement.PLChecked; capture != nil {
 			s := capture.Statement
 			if s == nil || capture.Consumed || d.SQL.Position != s.BodyPos || d.SQL.Source != s.Body || d.Name() != s.Name.Parts[len(s.Name.Parts)-1].Text || language.Validator != (ids.ObjectAddress{}) {
 				return fmt.Errorf("stuntgres: mismatched checked PL replay lease")
@@ -162,7 +162,7 @@ func (h RoutineHost) BindSQLRoutine(a ddl.Authority, d *catalog.Procedure, input
 			capture.Consumed = true
 			return nil
 		}
-		if language.Validator == (ids.ObjectAddress{}) || !validateBody && !core.OperationReplayOrZero(h.Op).SQLBodies {
+		if language.Validator == (ids.ObjectAddress{}) || !validateBody && !core.OperationReplayOrZero(h.Op).Run.SQLBodies {
 			return nil
 		}
 		return h.E.CompilePLRoutineLocked(h.Op, auth, d)

@@ -48,7 +48,7 @@ func ginRestoreIdentityFixture(t *testing.T, incumbents int, routed bool) (*rest
 	if incumbents != 0 {
 		setup("INSERT INTO public." + replayTable + " VALUES " + strings.Repeat("(1,'{2}'),", incumbents-1) + "(1,'{2}')")
 	}
-	core.OperationReplay(op).InsertAuthority = true
+	core.OperationReplay(op).Ambient.InsertAuthority = true
 	insertion := statement(t, "INSERT INTO public."+replayTable+" VALUES(1,'{2}')").(*parser.Insert)
 	r.gin.rowPairs = map[*parser.Insert]index.GinDumpRow{insertion: {Schema: "public", Table: "gin_restore_rows", Ordinal: 1, ReplaySchema: "public", ReplayTable: replayTable}}
 	return r, op, insertion
@@ -64,7 +64,7 @@ func ginRestoreIdentityExecute(t *testing.T, r *restoreRun, op *session.Operatio
 	if err != nil {
 		t.Fatal(err)
 	}
-	if core.OperationReplayOrZero(op).GinInsert != nil {
+	if core.OperationReplayOrZero(op).Statement.GinInsert != nil {
 		t.Fatal("execution retained the producer capture")
 	}
 	capture := r.cur.ginInsert
@@ -98,7 +98,7 @@ func TestGINMaintenanceRestoreIdentityCapture(t *testing.T) {
 			}
 			// Native Dump carries pending-empty indexes too. Replay the real
 			// duplicate/routed row stream through the complete control protocol.
-			core.OperationReplay(op).InsertAuthority = false
+			core.OperationReplay(op).Ambient.InsertAuthority = false
 			if _, err := r.stage.Execute(op, statement(t, "CREATE INDEX gin_restore_rows_i ON public.gin_restore_rows USING gin(a)"), 0, nil); err != nil {
 				t.Fatal(err)
 			}
@@ -289,7 +289,7 @@ func TestGINMaintenanceRestoreIdentityAtomic(t *testing.T) {
 			if err := afterRestoreGinRow(r, op, insertion, outcome); err == nil {
 				t.Fatal("invalid/stale producer receipt acquired ordinal authority")
 			}
-			if _, _, accepted := r.cur.ginInsert.Identity(); accepted || core.OperationReplayOrZero(op).GinInsert != nil {
+			if _, _, accepted := r.cur.ginInsert.Identity(); accepted || core.OperationReplayOrZero(op).Statement.GinInsert != nil {
 				t.Fatal("failed consumption retained a reusable receipt")
 			}
 			if target.CatalogRead().State() != before || !maps.Equal(stores, target.Storage.Relations) || !maps.Equal(roots, target.Storage.IndexRoots) {

@@ -44,7 +44,7 @@ func TestPartitionDetachUsingIndexReplayAuthority(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !core.PartitionUsingIndexReplayAllowed(op, auth, raw, child) || core.OperationReplayOrZero(op).PartitionUsingIndex.Index != index {
+	if !core.PartitionUsingIndexReplayAllowed(op, auth, raw, child) || core.OperationReplayOrZero(op).Execution.PartitionUsingIndex.Index != index {
 		t.Fatal("exact private physical/index origin not captured")
 	}
 	if err := partition.ConsumerBoundary(auth.Catalog, raw, child, core.PartitionReplayAllowed(op, auth)); err != nil {
@@ -67,12 +67,12 @@ func TestPartitionDetachUsingIndexReplayAuthority(t *testing.T) {
 	if core.PartitionUsingIndexReplayAllowed(op, auth, &other, child) {
 		t.Fatal("different syntax granted")
 	}
-	origin := core.OperationReplayOrZero(op).PartitionUsingIndex
-	core.OperationReplay(op).PartitionUsingIndex = nil
+	origin := core.OperationReplayOrZero(op).Execution.PartitionUsingIndex
+	core.OperationReplay(op).Execution.PartitionUsingIndex = nil
 	if err := partition.ConsumerBoundary(auth.Catalog, raw, child, core.PartitionReplayAllowed(op, auth)); err == nil {
 		t.Fatal("public hierarchy ADD USING INDEX admitted")
 	}
-	core.OperationReplay(op).PartitionUsingIndex = origin
+	core.OperationReplay(op).Execution.PartitionUsingIndex = origin
 	next := catalog.CloneState(e.Catalog.State)
 	changed := *index
 	changed.ObjectRevision++

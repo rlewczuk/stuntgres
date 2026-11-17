@@ -511,7 +511,7 @@ func (e *Engine) executeBoundCommandAndUnlock(scope *StatementScope, stmt parser
 			// authenticated reconstruction authority. Reject its actual
 			// foreign target before capability admission or provider capture,
 			// without a second lookup or changes to ordinary diagnostics.
-			if OperationReplayOrZero(op).InsertAuthority {
+			if OperationReplayOrZero(op).Ambient.InsertAuthority {
 				e.Mu.Unlock()
 				return Result{}, sqlstate.New("0A000", "restore cannot write foreign tables")
 			}

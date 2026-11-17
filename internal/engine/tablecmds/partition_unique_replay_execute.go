@@ -17,7 +17,7 @@ import (
 // recursive virtual-index producer, validator and Finish overlay own all effects.
 func executePartitionUniqueReplayAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, raw *parser.AlterTable, table *catalog.Relation) (core.Result, error) {
 	ref := e.Catalog.Domain.Ref(auth.Catalog.Epoch(), table.Address())
-	origin := core.OperationReplayOrZero(op).PartitionUnique
+	origin := core.OperationReplayOrZero(op).Execution.PartitionUnique
 	e.Mu.Unlock()
 	if err := scope.AcquirePartitionDescendants(ref, lock.AccessExclusive); err != nil {
 		return core.Result{}, err

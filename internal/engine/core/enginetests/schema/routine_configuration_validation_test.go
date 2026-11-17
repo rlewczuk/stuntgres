@@ -53,8 +53,8 @@ func TestRoutineConfigurationValidatorAdmission(t *testing.T) {
 						return nil, err
 					}
 					stage := e.BeginCatalogStage(auth.Catalog)
-					core.OperationReplay(scope.Op).SQLBodies = replay
-					defer func() { core.OperationReplay(scope.Op).SQLBodies = false }()
+					core.OperationReplay(scope.Op).Run.SQLBodies = replay
+					defer func() { core.OperationReplay(scope.Op).Run.SQLBodies = false }()
 					err = routine.StageCreateFunction(schemacmds.RoutineHost{DDLHost: core.DDLHost{E: e, Op: scope.Op, CatalogStage: stage}}, auth, raw, sqltype.InputEnvironment{})
 					return stage, err
 				}

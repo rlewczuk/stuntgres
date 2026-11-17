@@ -112,10 +112,10 @@ func sepgsqlGenerationRuntimeBinding(t *testing.T, e *core.Engine, source *sessi
 	if err != nil {
 		t.Fatal(err)
 	}
-	if core.OperationReplayOrZero(source).StagingEffects {
-		core.OperationReplay(op).StagingEffects = true
+	if core.OperationReplayOrZero(source).Run.StagingEffects {
+		core.OperationReplay(op).Run.StagingEffects = true
 	}
-	t.Cleanup(func() { core.OperationReplay(op).StagingEffects = false; op.Done() })
+	t.Cleanup(func() { core.OperationReplay(op).Run.StagingEffects = false; op.Done() })
 	scope, err := e.StartStatement(op)
 	if err != nil {
 		t.Fatal(err)
@@ -339,8 +339,8 @@ func sepgsqlGenerationRuntimeReject(t *testing.T, invalid string) {
 		defer restore()
 		message = "stuntgres: missing actual routine initialization owner"
 	case "staging":
-		core.OperationReplay(op).StagingEffects = false
-		defer func() { core.OperationReplay(op).StagingEffects = true }()
+		core.OperationReplay(op).Run.StagingEffects = false
+		defer func() { core.OperationReplay(op).Run.StagingEffects = true }()
 		message = "stuntgres: missing actual routine initialization policy"
 	case "finished":
 		if err := scope.Finish(nil); err != nil {

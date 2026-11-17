@@ -14,14 +14,14 @@ import (
 // and insertAuthority stay set until the next statement's prepare.
 func prepareRestoreReplayFlags(r *restoreRun, op *session.Operation, stmt parser.Statement) error {
 	replay := core.OperationReplay(op)
-	replay.TableDestination = restoreTableDestination(stmt) || r.cur.attributeConstruction
-	_, replay.InsertAuthority = stmt.(*parser.Insert)
+	replay.Ambient.TableDestination = restoreTableDestination(stmt) || r.cur.attributeConstruction
+	_, replay.Ambient.InsertAuthority = stmt.(*parser.Insert)
 	_, replay.CommentAuthority = stmt.(*parser.Comment)
-	_, replay.DefaultReplay = stmt.(*parser.AlterTableDefault)
-	_, replay.PartitionAttach = stmt.(*parser.AlterTableAttachPartition)
-	replay.LargeObjectAuthority = false
+	_, replay.Execution.DefaultReplay = stmt.(*parser.AlterTableDefault)
+	_, replay.Execution.PartitionAttach = stmt.(*parser.AlterTableAttachPartition)
+	replay.Execution.LargeObjectAuthority = false
 	if selected, ok := stmt.(*parser.Select); ok {
-		replay.LargeObjectAuthority = largeobject.RestoresBytes(selected)
+		replay.Execution.LargeObjectAuthority = largeobject.RestoresBytes(selected)
 	}
 	return prepareRestoreMembershipHistory(r, op, stmt)
 }

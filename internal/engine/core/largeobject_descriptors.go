@@ -141,7 +141,7 @@ func (s *StatementScope) largeObjectDescriptorLocked(e *Engine, r functions.Larg
 		if d == nil {
 			return out, LargeObjectMissingError(r.OID)
 		}
-		if !OperationReplayOrZero(s.Op).LargeObjectAuthority {
+		if !OperationReplayOrZero(s.Op).Execution.LargeObjectAuthority {
 			auth.Recapture(view)
 			privileges := authorization.SelectPrivilege
 			if writable {

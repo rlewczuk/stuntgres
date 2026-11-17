@@ -20,7 +20,7 @@ func BeginPartitionUniqueReplay(e *core.Engine, op *session.Operation, raw *pars
 	if op == nil {
 		return fmt.Errorf("stuntgres: invalid trusted restore partition unique operation")
 	}
-	core.OperationReplay(op).PartitionUnique = nil
+	core.OperationReplay(op).Execution.PartitionUnique = nil
 	if raw == nil || raw.Only || raw.IfExists || len(raw.Actions) != 1 || raw.Actions[0].Action != parser.AddUnique || raw.Actions[0].Unique == nil {
 		return nil
 	}
@@ -49,6 +49,6 @@ func BeginPartitionUniqueReplay(e *core.Engine, op *session.Operation, raw *pars
 	if err != nil {
 		return err
 	}
-	core.OperationReplay(op).PartitionUnique = captured
+	core.OperationReplay(op).Execution.PartitionUnique = captured
 	return nil
 }

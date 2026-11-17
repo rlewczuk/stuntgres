@@ -115,7 +115,7 @@ func (h TableHost) OperationDefinition() catalog.DefinitionReader { return h.Op.
 func (h TableHost) LiveEpoch() ids.CatalogEpoch { return h.E.Catalog.State.Epoch() }
 
 func (h TableHost) TrustedRestoreDestination(a ddl.Authority, what string) (bool, error) {
-	if h.Op == nil || !core.OperationReplayOrZero(h.Op).TableDestination {
+	if h.Op == nil || !core.OperationReplayOrZero(h.Op).Ambient.TableDestination {
 		return false, nil
 	}
 	auth := core.DDLAuthorityOf(a)

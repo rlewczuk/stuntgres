@@ -40,25 +40,25 @@ func TestPGInitPrivsMembershipReplayGuard(t *testing.T) {
 				replay := core.OperationReplay(op)
 				before := *replay
 				defer func() { *replay = before }()
-				replay.StagingEffects = true
-				replay.ExtensionMembershipReplayRoot = view.CatalogOwner().Domain.Ref(view.Epoch(), address)
-				replay.ExtensionMembershipReplayExtension = view.CatalogOwner().Domain.Ref(view.Epoch(), extension)
-				replay.ExtensionMembershipReplayAction = action
+				replay.Run.StagingEffects = true
+				replay.Statement.ExtensionMembershipReplayRoot = view.CatalogOwner().Domain.Ref(view.Epoch(), address)
+				replay.Statement.ExtensionMembershipReplayExtension = view.CatalogOwner().Domain.Ref(view.Epoch(), extension)
+				replay.Statement.ExtensionMembershipReplayAction = action
 				switch mismatch {
 				case "ordinary":
 					e.Import.Targets = nil
 				case "effects":
-					replay.StagingEffects = false
+					replay.Run.StagingEffects = false
 				case "action":
-					replay.ExtensionMembershipReplayAction = "schema"
+					replay.Statement.ExtensionMembershipReplayAction = "schema"
 				case "root":
-					replay.ExtensionMembershipReplayRoot.Address.ObjectID++
+					replay.Statement.ExtensionMembershipReplayRoot.Address.ObjectID++
 				case "extension":
-					replay.ExtensionMembershipReplayExtension.Address.ObjectID++
+					replay.Statement.ExtensionMembershipReplayExtension.Address.ObjectID++
 				case "domain":
-					replay.ExtensionMembershipReplayRoot = (&ids.Domain{}).Ref(view.Epoch(), address)
+					replay.Statement.ExtensionMembershipReplayRoot = (&ids.Domain{}).Ref(view.Epoch(), address)
 				case "epoch":
-					replay.ExtensionMembershipReplayRoot.Epoch++
+					replay.Statement.ExtensionMembershipReplayRoot.Epoch++
 				}
 				run("ALTER EXTENSION pageinspect " + action + " TABLE ip_repair")
 				current := e.CatalogRead()

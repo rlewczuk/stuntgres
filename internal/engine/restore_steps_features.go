@@ -108,7 +108,7 @@ func prepareRestorePartitionUnique(r *restoreRun, op *session.Operation, stmt pa
 	if err := partitioncmds.BeginPartitionUniqueReplay(r.stage, op, alteration); err != nil {
 		return err
 	}
-	if len(alteration.Actions) == 1 && alteration.Actions[0].Action == parser.AddUnique && core.OperationReplayOrZero(op).PartitionUnique == nil && r.cur.physicalConstructor == nil {
+	if len(alteration.Actions) == 1 && alteration.Actions[0].Action == parser.AddUnique && core.OperationReplayOrZero(op).Execution.PartitionUnique == nil && r.cur.physicalConstructor == nil {
 		return sqlstate.New("0A000", "restore accepts only captured private virtual unique definitions")
 	}
 	return nil
@@ -191,7 +191,7 @@ func beforeRestoreRoutineDirective(r *restoreRun, op *session.Operation, stmt pa
 	if !routine.ReplayDirective(r.source, stmt) {
 		return false, nil
 	}
-	core.OperationReplay(op).SQLBodies = true
+	core.OperationReplay(op).Run.SQLBodies = true
 	return true, nil
 }
 

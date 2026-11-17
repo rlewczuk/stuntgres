@@ -102,7 +102,7 @@ func (h *statementHost) LargeObject(r functions.LargeObjectRequest) (functions.L
 		}
 	}
 	if r.Name == "lo_put" || r.Name == "lo_from_bytea" {
-		if !OperationReplayOrZero(s.Op).LargeObjectAuthority {
+		if !OperationReplayOrZero(s.Op).Execution.LargeObjectAuthority {
 			if err := auth.Check(access.Requirement{Object: auth.Ref(a), Privileges: authorization.SelectPrivilege | authorization.UpdatePrivilege}); err != nil {
 				return out, err
 			}

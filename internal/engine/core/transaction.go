@@ -240,7 +240,7 @@ func newStatementScope(op *session.Operation, owner *session.TransactionOwner, s
 	// Only private Restore INSERT replay owns this authority. The same input
 	// flows to literal analysis and execution-time coercions; ordinary scopes
 	// (including statements after Restore) retain normal BOX normalization.
-	s.Input.RawBoxReplay = OperationReplayOrZero(op).InsertAuthority
+	s.Input.RawBoxReplay = OperationReplayOrZero(op).Ambient.InsertAuthority
 	settings := op.EffectiveSettings()
 	settings.Mu.Lock()
 	s.RowSecurity = settings.Value("row_security") == "on"

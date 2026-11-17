@@ -156,9 +156,9 @@ func TestDDLHostConfigurationSourceNamespaces(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.Import.Targets = make(map[authorization.PrincipalRef]authorization.PrincipalRef)
-	core.OperationReplay(op).TableDestination = true
+	core.OperationReplay(op).Ambient.TableDestination = true
 	defer func() {
-		core.OperationReplay(op).TableDestination = false
+		core.OperationReplay(op).Ambient.TableDestination = false
 		e.Import.Targets = nil
 	}()
 	trusted, err := e.AuthorizationLocked(op)

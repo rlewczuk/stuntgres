@@ -72,7 +72,7 @@ func stageCreateViewLocked(e *core.Engine, scope *core.StatementScope, createVie
 	}
 	if err == nil {
 		err = auth.CheckCreate(ns)
-		if core.OperationReplayOrZero(op).TableDestination {
+		if core.OperationReplayOrZero(op).Ambient.TableDestination {
 			bootstrap, guardErr := auth.Roles.Descriptor(auth.State.Authenticated)
 			if guardErr != nil || !bootstrap.Superuser || e.Import.Targets == nil {
 				return analyze.Binding{}, catalog.Read{}, nil, fmt.Errorf("stuntgres: invalid trusted restore destination authority")

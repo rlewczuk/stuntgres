@@ -85,7 +85,7 @@ func newSepgsqlRepairFixture(t *testing.T, route string) *sepgsqlRepairFixture {
 		}
 	})
 	op := f.operation(t, t.Context())
-	defer func() { core.OperationReplay(op).StagingEffects = false; op.Done() }()
+	defer func() { core.OperationReplay(op).Run.StagingEffects = false; op.Done() }()
 	definition := "CREATE TABLE repair_import(payload json,g bigint GENERATED ALWAYS AS(CASE WHEN tableoid<>0::oid THEN tableoid::bigint+json_array_length(payload) ELSE 0 END) STORED)"
 	if route == "index" {
 		definition = "CREATE TABLE repair_import(payload json)"
@@ -123,8 +123,8 @@ func (f *sepgsqlRepairFixture) operation(t *testing.T, ctx context.Context) *ses
 	if err != nil {
 		t.Fatal(err)
 	}
-	core.OperationReplay(op).StagingEffects = true
-	t.Cleanup(func() { core.OperationReplay(op).StagingEffects = false; op.Done() })
+	core.OperationReplay(op).Run.StagingEffects = true
+	t.Cleanup(func() { core.OperationReplay(op).Run.StagingEffects = false; op.Done() })
 	return op
 }
 
@@ -313,10 +313,10 @@ func sepgsqlRepairRun(t *testing.T, route string, supplied, cancelRepair bool) {
 	if sepgsqlRepairOriginOf(stage) != original {
 		t.Fatal("repair mutated or rebound original origin after completion")
 	}
-	if supplied && !core.OperationReplay(op).StagingEffects {
+	if supplied && !core.OperationReplay(op).Run.StagingEffects {
 		t.Fatal("repair cleared caller-owned staging provenance")
 	}
-	if !supplied && core.OperationReplay(scope.Op).StagingEffects {
+	if !supplied && core.OperationReplay(scope.Op).Run.StagingEffects {
 		t.Fatal("owned repair leaked staging provenance")
 	}
 	if reflect.ValueOf(scope).Elem().FieldByName("receipts").FieldByName("routineInitializations").Len() != 0 {
@@ -331,7 +331,7 @@ func sepgsqlRepairReject(t *testing.T, invalid string) {
 	op := f.operation(t, t.Context())
 	foreign, foreignOp := sepgsqlTrustedReplayOperation(t, f.target)
 	if invalid == "staging" {
-		core.OperationReplay(op).StagingEffects = false
+		core.OperationReplay(op).Run.StagingEffects = false
 	} else if invalid == "foreign_operation" {
 		op = foreignOp
 	} else {

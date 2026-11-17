@@ -175,7 +175,7 @@ func (e *Engine) admitDataStatementLocked(scope *StatementScope, op *session.Ope
 	// Trusted Restore insertion elevates permissions, not session identity.
 	// Defaults and CHECK providers must observe the actual owner directive.
 	identityAuth := auth
-	if _, inserting := stmt.(*parser.Insert); inserting && OperationReplayOrZero(op).InsertAuthority {
+	if _, inserting := stmt.(*parser.Insert); inserting && OperationReplayOrZero(op).Ambient.InsertAuthority {
 		identityAuth, err = e.AuthorizationLocked(op)
 		if err != nil {
 			return AuthorizationView{}, err

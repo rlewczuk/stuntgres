@@ -193,8 +193,8 @@ func (e *Engine) publishRowsTwoPhase(op *session.Operation, ref ids.TxRef, write
 	}
 	e.Mu.Unlock()
 	var ginInsert *RestoreInsertCapture
-	if replay, ok := op.ReplaySlot.(*restoreReplay); ok && replay.StagingEffects && replay.InsertAuthority {
-		ginInsert = replay.GinInsert
+	if replay, ok := op.ReplaySlot.(*restoreReplay); ok && replay.Run.StagingEffects && replay.Ambient.InsertAuthority {
+		ginInsert = replay.Statement.GinInsert
 	}
 	// Before the first physical cleanup, no accepted output can have advanced
 	// to main placement. Keep that ordinary publication path free of alias

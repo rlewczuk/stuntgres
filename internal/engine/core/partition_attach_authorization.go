@@ -9,7 +9,7 @@ import (
 // Private import executes the same utility against captured definitions. Only
 // its authenticated bootstrap may check the independently owned attachments.
 func (e *Engine) PartitionAttachAuthorization(op *session.Operation, auth AuthorizationView) (AuthorizationView, error) {
-	if !OperationReplayOrZero(op).PartitionAttach {
+	if !OperationReplayOrZero(op).Execution.PartitionAttach {
 		return auth, nil
 	}
 	if op.Self != op || op.Session == nil || EngineOf(op.Session) != e || e.Import.Targets == nil || auth.CatalogOwner != &e.Catalog.Owner || auth.Session != op.Session || auth.Catalog.CatalogOwner() == nil || auth.Catalog.CatalogOwner().Domain != e.Catalog.Domain || auth.Catalog.State() != e.Catalog.State {

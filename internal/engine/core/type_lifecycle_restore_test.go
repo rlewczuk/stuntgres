@@ -40,8 +40,8 @@ func TestTypeLifecycleRestoreLookupAuthority(t *testing.T) {
 		op.Session.Mu.Lock()
 		op.Session.Authorization.State = original
 		op.Session.Mu.Unlock()
-		core.OperationReplay(op).TableDestination = false
-		core.OperationReplay(op).InsertAuthority = false
+		core.OperationReplay(op).Ambient.TableDestination = false
+		core.OperationReplay(op).Ambient.InsertAuthority = false
 		e.Import.Targets = nil
 		e.Mu.Unlock()
 	}()
@@ -64,7 +64,7 @@ func TestTypeLifecycleRestoreLookupAuthority(t *testing.T) {
 		return err
 	}
 	checkCode(resolve(raw), "42501")
-	core.OperationReplay(op).TableDestination = true
+	core.OperationReplay(op).Ambient.TableDestination = true
 	e.Mu.Lock()
 	_, err := e.AuthorizationLocked(op)
 	e.Mu.Unlock()
@@ -92,12 +92,12 @@ func TestTypeLifecycleRestoreLookupAuthority(t *testing.T) {
 	old := raw
 	old.Name = "previous"
 	checkCode(resolve(old), "42704")
-	core.OperationReplay(op).TableDestination = false
+	core.OperationReplay(op).Ambient.TableDestination = false
 	checkCode(resolve(raw), "42501")
 	// An ambient insert marker must not change ordinary authorization after
 	// isolated replay ends. Inside a genuine import it admits literal lookup,
 	// but still cannot adopt an unprivileged authenticated principal.
-	core.OperationReplay(op).InsertAuthority = true
+	core.OperationReplay(op).Ambient.InsertAuthority = true
 	e.Mu.Lock()
 	e.Import.Targets = nil
 	e.Mu.Unlock()
@@ -120,8 +120,8 @@ func TestTypeLifecycleRestoreLookupAuthority(t *testing.T) {
 	if err == nil {
 		t.Fatal("insert marker adopted non-bootstrap authenticated principal")
 	}
-	core.OperationReplay(op).InsertAuthority = false
-	core.OperationReplay(op).TableDestination = true
+	core.OperationReplay(op).Ambient.InsertAuthority = false
+	core.OperationReplay(op).Ambient.TableDestination = true
 	// Both the isolated marker and a live authenticated bootstrap are required.
 	e.Mu.Lock()
 	op.Session.Mu.Lock()

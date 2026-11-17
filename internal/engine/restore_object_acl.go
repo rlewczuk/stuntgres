@@ -186,11 +186,11 @@ func restoreObjectACL(e *core.Engine, op *session.Operation, raw *parser.Update)
 	}
 	if repair.Class == ids.TablespaceClassID {
 		replay := core.OperationReplayOrZero(op)
-		if !replay.StagingEffects || session.PrivateSessionOf(op.Session.SessionToken) == nil {
+		if !replay.Run.StagingEffects || session.PrivateSessionOf(op.Session.SessionToken) == nil {
 			e.Mu.Unlock()
 			return fmt.Errorf("stuntgres: tablespace repair requires private native Restore")
 		}
-		if err := replay.TablespaceRepairs.Touch(address, repair.Owner); err != nil {
+		if err := replay.Run.TablespaceRepairs.Touch(address, repair.Owner); err != nil {
 			e.Mu.Unlock()
 			return err
 		}

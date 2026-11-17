@@ -46,7 +46,7 @@ func databaseAlterExplicitPublication(t *testing.T) {
 			}
 			defer op.Done()
 			replay := core.OperationReplay(op)
-			replay.StagingEffects, replay.TablespaceRepairs = true, &repairs
+			replay.Run.StagingEffects, replay.Run.TablespaceRepairs = true, &repairs
 			value := *stage.Catalog.State.Get(address).(*catalog.Tablespace)
 			value.Owner = stage.Roles().LookupRef("pg_read_all_data")
 			value.ACL = authorization.ACLValue{Explicit: true}

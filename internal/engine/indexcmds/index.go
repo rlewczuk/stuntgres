@@ -21,7 +21,7 @@ func ExecuteCreateIndex(e *core.Engine, scope *core.StatementScope, s *parser.Cr
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
-	if core.OperationReplayOrZero(scope.Op).TableDestination && s.Concurrent.Character != 0 {
+	if core.OperationReplayOrZero(scope.Op).Ambient.TableDestination && s.Concurrent.Character != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: restore cannot execute concurrent index phases")
 	}
 	scope.Owner.Mu.Lock()
@@ -80,7 +80,7 @@ func ExecuteCreateIndex(e *core.Engine, scope *core.StatementScope, s *parser.Cr
 			return core.Result{}, nil
 		}
 		d := created.Relation
-		if !core.OperationReplayOrZero(scope.Op).StagingEffects && !core.OperationReplayOrZero(scope.Op).TableDestination {
+		if !core.OperationReplayOrZero(scope.Op).Run.StagingEffects && !core.OperationReplayOrZero(scope.Op).Ambient.TableDestination {
 			stage.Indexes().Progress = scope.BeginCreateIndexProgressLocked(parent.Address(), d.Address())
 		}
 		if s.Concurrent.Character != 0 {

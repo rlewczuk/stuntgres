@@ -50,7 +50,7 @@ func prepareRestorePLChecked(r *restoreRun, op *session.Operation, statement par
 	}
 	capture := &core.PLCheckedReplayCapture{Statement: create, Owner: owner.Ref}
 	r.cur.plChecked = capture
-	core.OperationReplay(op).PLChecked = capture
+	core.OperationReplay(op).Statement.PLChecked = capture
 	return nil
 }
 

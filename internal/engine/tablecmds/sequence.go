@@ -88,7 +88,7 @@ func ExecuteSequenceDDL(e *core.Engine, scope *core.StatementScope, stmt parser.
 		if table, ok := changes.Descriptors[ns.Address].(*catalog.Namespace); ok && !table.TemporaryToast && table.Temporary == op.Session.SessionToken {
 			auth.StagedTemporary = table.Address()
 		}
-		if err = auth.CheckCreate(ns); err != nil && !core.OperationReplayOrZero(op).TableDestination {
+		if err = auth.CheckCreate(ns); err != nil && !core.OperationReplayOrZero(op).Ambient.TableDestination {
 			e.Mu.Unlock()
 			return core.Result{}, err
 		}

@@ -88,8 +88,8 @@ func TestNominalTypeRestoreDestinationFence(t *testing.T) {
 			op, done := enginetest.RoleOperation(t, e, "postgres")
 			defer done()
 			before := e.Catalog.State
-			core.OperationReplay(op).TableDestination = true
-			defer func() { core.OperationReplay(op).TableDestination = false }()
+			core.OperationReplay(op).Ambient.TableDestination = true
+			defer func() { core.OperationReplay(op).Ambient.TableDestination = false }()
 			_, err := e.Execute(op, enginetest.Statement(t, tc.query), 0, nil)
 			if err == nil || e.Catalog.State != before {
 				t.Fatal("destination flag bypassed isolated importer fence", err)
@@ -104,8 +104,8 @@ func TestNominalTypeRestoreDestinationFence(t *testing.T) {
 			defer done()
 			before := e.Catalog.State
 			e.Import.Targets = make(map[authorization.PrincipalRef]authorization.PrincipalRef)
-			core.OperationReplay(op).TableDestination = true
-			defer func() { core.OperationReplay(op).TableDestination = false; e.Import.Targets = nil }()
+			core.OperationReplay(op).Ambient.TableDestination = true
+			defer func() { core.OperationReplay(op).Ambient.TableDestination = false; e.Import.Targets = nil }()
 			_, err := e.Execute(op, enginetest.Statement(t, tc.query), 0, nil)
 			if err == nil || e.Catalog.State != before {
 				t.Fatal("ordinary authenticator bypassed importer fence", err)

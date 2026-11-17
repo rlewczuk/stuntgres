@@ -40,7 +40,7 @@ func sepgsqlTrustedReplayOperation(t *testing.T, source *core.Engine) (*core.Eng
 		t.Fatal(err)
 	}
 	t.Cleanup(op.Done)
-	core.OperationReplay(op).StagingEffects = true
+	core.OperationReplay(op).Run.StagingEffects = true
 	return stage, op
 }
 
@@ -113,7 +113,7 @@ func TestSepgsqlSimulationTrustedReplayInitialization(t *testing.T) {
 		cycle := s.NewProtocolCycle()
 		command := func(fn func(*core.StatementScope) error) {
 			enginetest.PreparedFoldProtocolCommand(t, stage, s, cycle, func(scope *core.StatementScope) error {
-				core.OperationReplay(scope.Op).StagingEffects = true
+				core.OperationReplay(scope.Op).Run.StagingEffects = true
 				return fn(scope)
 			})
 		}
@@ -215,7 +215,7 @@ func TestSepgsqlSimulationTrustedReplayInitialization(t *testing.T) {
 				restore := core.SubstituteRestoreInitializationOrigin(stage, foreign, invalid)
 				defer restore()
 			case "staging":
-				core.OperationReplay(op).StagingEffects = false
+				core.OperationReplay(op).Run.StagingEffects = false
 			case "targets":
 				targets := stage.Import.Targets
 				stage.Import.Targets = nil
@@ -293,7 +293,7 @@ func TestSepgsqlSimulationTrustedReplayInitialization(t *testing.T) {
 		if err = scope.Gate(enginetest.Statement(t, "SELECT 9")); err != nil {
 			t.Fatal(err)
 		}
-		core.OperationReplay(publicOp).StagingEffects = true
+		core.OperationReplay(publicOp).Run.StagingEffects = true
 		if _, err = core.HostOf(scope).NewRoutineInitialization(); err == nil {
 			t.Fatal("ordinary physical session borrowed bound importer origin")
 		}
@@ -331,7 +331,7 @@ func TestSepgsqlSimulationTrustedReplayInitialization(t *testing.T) {
 			before := scope.MarkSepgsqlObservations()
 			switch invalid {
 			case "staging":
-				core.OperationReplay(op).StagingEffects = false
+				core.OperationReplay(op).Run.StagingEffects = false
 			case "targets":
 				targets := stage.Import.Targets
 				stage.Import.Targets = nil
@@ -396,8 +396,8 @@ func TestSepgsqlSimulationTrustedReplayInitialization(t *testing.T) {
 			}
 			e.Import.Targets = make(map[authorization.PrincipalRef]authorization.PrincipalRef)
 			t.Cleanup(func() { e.Import.Targets = nil })
-			core.OperationReplay(op).StagingEffects = mode != "destination"
-			core.OperationReplay(op).TableDestination = mode == "destination"
+			core.OperationReplay(op).Run.StagingEffects = mode != "destination"
+			core.OperationReplay(op).Ambient.TableDestination = mode == "destination"
 			_, scope, project, evaluation := sepgsqlInitializationBindOperation(t, e, op, "SELECT abs(9)")
 			err := exec.AdmitExpression(evaluation, project.Expressions[0], evaluation.Catalog)
 			if err == nil || err.Error() != "stuntgres: missing actual routine initialization policy" {

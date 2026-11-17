@@ -58,14 +58,14 @@ func captureTablespaceRepairs(source *Engine, view catalog.Read, op *session.Ope
 		return input, nil
 	}
 	replay := OperationReplayOrZero(op)
-	if replay.TablespaceRepairs == nil {
+	if replay.Run.TablespaceRepairs == nil {
 		return input, nil
 	}
-	input.repairs = *replay.TablespaceRepairs
+	input.repairs = *replay.Run.TablespaceRepairs
 	if !input.repairs[0].Owner && !input.repairs[0].ACL && !input.repairs[1].Owner && !input.repairs[1].ACL {
 		return input, nil
 	}
-	if !replay.StagingEffects || op.Session == nil || session.PrivateSessionOf(op.Session.SessionToken) != op.Session || EngineOf(op.Session) != source {
+	if !replay.Run.StagingEffects || op.Session == nil || session.PrivateSessionOf(op.Session.SessionToken) != op.Session || EngineOf(op.Session) != source {
 		return tablespaceRepairInput{}, fmt.Errorf("stuntgres: invalid explicit tablespace repair source")
 	}
 	if err := session.ValidateOperation(source.Catalog.Domain, op); err != nil {

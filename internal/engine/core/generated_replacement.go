@@ -110,7 +110,7 @@ func (e *Engine) repairRemappedGenerationsRelock(ctx context.Context, next *cata
 			origin.epoch != stage.Catalog.State.Epoch() || origin.policy == nil || origin.policy != stage.Sepgsql ||
 			stage.Import.Targets == nil ||
 			(op == nil && origin.session != nil) ||
-			(op != nil && (origin.session != op.Session || !OperationReplayOrZero(op).StagingEffects)) {
+			(op != nil && (origin.session != op.Session || !OperationReplayOrZero(op).Run.StagingEffects)) {
 			err = fmt.Errorf("stuntgres: invalid trusted restore initialization session")
 		} else {
 			// Only the detached evaluation clone adopts the authentic importer
@@ -169,9 +169,9 @@ func (e *Engine) repairRemappedGenerationsRelock(ctx context.Context, next *cata
 		if err != nil {
 			return installedStage, err
 		}
-		OperationReplay(op).StagingEffects = true
+		OperationReplay(op).Run.StagingEffects = true
 		defer func() {
-			OperationReplay(op).StagingEffects = false
+			OperationReplay(op).Run.StagingEffects = false
 			op.Done()
 		}()
 	}

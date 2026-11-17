@@ -38,14 +38,14 @@ func CreateTableAndUnlock(e *core.Engine, scope *core.StatementScope, op *sessio
 	if table, ok := changes.Descriptors[ns.Address].(*catalog.Namespace); ok && !table.TemporaryToast && table.Temporary == op.Session.SessionToken {
 		auth.StagedTemporary = table.Address()
 	}
-	if core.OperationReplayOrZero(op).TableDestination {
+	if core.OperationReplayOrZero(op).Ambient.TableDestination {
 		bootstrap, er := auth.Roles.Descriptor(auth.State.Authenticated)
 		if er != nil || !bootstrap.Superuser || e.Import.Targets == nil {
 			e.Mu.Unlock()
 			return core.Result{}, fmt.Errorf("stuntgres: invalid trusted restore destination authority")
 		}
 	}
-	if err = auth.CheckCreate(ns); err != nil && !core.OperationReplayOrZero(op).TableDestination {
+	if err = auth.CheckCreate(ns); err != nil && !core.OperationReplayOrZero(op).Ambient.TableDestination {
 		e.Mu.Unlock()
 		return core.Result{}, ddl.CreationError(err, s.Name)
 	}

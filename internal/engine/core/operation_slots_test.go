@@ -29,7 +29,7 @@ func TestOperationAnalysisSlotHoldsItsHost(t *testing.T) {
 func TestOperationReplaySlot(t *testing.T) {
 	op := &session.Operation{}
 	allocs := testing.AllocsPerRun(10, func() {
-		if core.OperationReplayOrZero(op).TableDestination {
+		if core.OperationReplayOrZero(op).Ambient.TableDestination {
 			t.Fatal("missing replay state does not read as zero")
 		}
 	})
@@ -37,8 +37,8 @@ func TestOperationReplaySlot(t *testing.T) {
 		t.Fatalf("reading missing replay state allocated (%v allocs, slot %v)", allocs, op.ReplaySlot)
 	}
 	r := core.OperationReplay(op)
-	r.TableDestination = true
-	if core.OperationReplay(op) != r || !core.OperationReplayOrZero(op).TableDestination {
+	r.Ambient.TableDestination = true
+	if core.OperationReplay(op) != r || !core.OperationReplayOrZero(op).Ambient.TableDestination {
 		t.Fatal("operationReplay did not keep one replay state")
 	}
 }

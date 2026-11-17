@@ -17,24 +17,51 @@ import (
 // population state. Only Restore and materialized population write it, so
 // ordinary statements keep a nil slot.
 type restoreReplay struct {
-	StagingEffects         bool               // Entire private Restore operation, including nested execution.
-	TablespaceRepairs      *TablespaceRepairs // Explicit native OWNER/ACL fields only.
-	TableDestination       bool
-	InsertAuthority        bool
 	CommentAuthority       bool
-	LargeObjectAuthority   bool                       // Only exact generated private-stage byte replay.
-	MaterializedPopulation bool                       // Operation-local execution path, never session settings.
-	MaterializedOwner      authorization.PrincipalRef // Population-only effective principal; session_user is unchanged.
-	DefaultReplay          bool
-	SQLBodies              bool // Isolated Restore validator deferral, never a session setting.
-	PartitionAttach        bool
-	PartitionCheck         *catalog.Relation           // Exact leased private-import physical CHECK target.
-	PartitionUsingIndex    *partition.UsingIndexReplay // Exact leased private-import physical target/index.
-	PartitionUnique        *partition.UniqueReplay     // Exact private virtual definition/subtree lease.
+	MaterializedPopulation bool                        // Operation-local execution path, never session settings.
+	MaterializedOwner      authorization.PrincipalRef  // Population-only effective principal; session_user is unchanged.
 	DomainReplay           *DomainReplayCapture        // Exact private native INSERT's immutable captured cells.
-	GinInsert              *RestoreInsertCapture       // One annotated INSERT's actual final publication receipt.
 	DomainDefault          *DomainDefaultReplayCapture // Paired CREATE only; no ordinary SQL authority.
-	PLChecked              *PLCheckedReplayCapture     // Exact paired CREATE only, before its staged publication.
+	Run                    ReplayRun
+	Ambient                ReplayAmbient
+	Execution              ReplayExecution
+	Statement              ReplayStatement
+}
+
+// ReplayRun is the replay state of one whole Restore: the host sets it when
+// the restore operation starts and resets it when the operation ends.
+type ReplayRun struct {
+	StagingEffects    bool               // Entire private Restore operation, including nested execution.
+	TablespaceRepairs *TablespaceRepairs // Explicit native OWNER/ACL fields only.
+	SQLBodies         bool               // Isolated Restore validator deferral, never a session setting.
+}
+
+// ReplayAmbient is the trusted importer authority of the statement prepared
+// last. Each statement prepare replaces it; it stays in force until the next
+// one.
+type ReplayAmbient struct {
+	TableDestination bool
+	InsertAuthority  bool
+}
+
+// ReplayExecution is the replay authority of one statement execution: prepared
+// before Engine.Execute, reset as soon as it returns and when the restore
+// operation ends.
+type ReplayExecution struct {
+	LargeObjectAuthority bool // Only exact generated private-stage byte replay.
+	DefaultReplay        bool
+	PartitionAttach      bool
+	PartitionCheck       *catalog.Relation           // Exact leased private-import physical CHECK target.
+	PartitionUsingIndex  *partition.UsingIndexReplay // Exact leased private-import physical target/index.
+	PartitionUnique      *partition.UniqueReplay     // Exact private virtual definition/subtree lease.
+}
+
+// ReplayStatement is the replay state paired with one statement: prepared
+// before it executes, reset when the Restore host's execute returns and when
+// the restore operation ends.
+type ReplayStatement struct {
+	GinInsert *RestoreInsertCapture   // One annotated INSERT's actual final publication receipt.
+	PLChecked *PLCheckedReplayCapture // Exact paired CREATE only, before its staged publication.
 	// Exact decoded native membership reconstruction for one prepared statement.
 	// Composition owns admission and clearing; ordinary SQL never sets these.
 	ExtensionMembershipReplayRoot      ids.ObjectRef
@@ -65,7 +92,7 @@ func OperationReplayOrZero(op *session.Operation) restoreReplay {
 // CheckRestoreEffect guards an actual non-retractable capability, not function
 // names, volatility or statement-local reconstruction authority.
 func CheckRestoreEffect(op *session.Operation) error {
-	if op != nil && OperationReplayOrZero(op).StagingEffects {
+	if op != nil && OperationReplayOrZero(op).Run.StagingEffects {
 		return sqlstate.New("0A000", "restore cannot stage non-retractable effects")
 	}
 	return nil

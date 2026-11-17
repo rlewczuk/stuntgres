@@ -105,7 +105,7 @@ func (e *Engine) prepareQueryTableLocked(scope *StatementScope, auth Authorizati
 		}
 	}
 	owner := auth.State.CurrentUser
-	if s.Form == parser.CreateMaterializedView && OperationReplayOrZero(op).TableDestination {
+	if s.Form == parser.CreateMaterializedView && OperationReplayOrZero(op).Ambient.TableDestination {
 		directive, err := e.AuthorizationLocked(op)
 		if err != nil {
 			return nil, nil, false, err
